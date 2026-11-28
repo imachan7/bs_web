@@ -26,7 +26,7 @@ const VALID_ACTIONS = new Set(Object.keys(ACTION_HANDLERS))
 const VALID_PAY_TYPES = new Set<string>(PAYABLE_TYPES)
 const VALID_KEYWORDS = new Set(Object.keys(KEYWORDS))
 const VALID_COLORS = new Set(Object.keys(COLOR_LABELS))
-const VALID_TYPES = new Set(["spirit", "nexus", "magic", "brave"])
+const VALID_TYPES = new Set(["spirit", "nexus", "magic", "brave", "ultimate"])
 
 // TriggerEvent（server/src/type.ts）に対応する誘発イベント名。
 // cards.json は型検査対象外のため、trigger 名の改名・削除がここで検出されないと
