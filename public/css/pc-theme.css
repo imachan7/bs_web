@@ -1572,6 +1572,16 @@
         background: var(--t-surface-hover);
         border-color: var(--t-gold);
     }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip-red { border-bottom: 3px solid #D94E42; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip-purple { border-bottom: 3px solid #9D55DB; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip-green { border-bottom: 3px solid #42B85E; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip-white { border-bottom: 3px solid #E5E7EB; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip-yellow { border-bottom: 3px solid #E6C43E; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip-blue { border-bottom: 3px solid #4A8CF0; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .type-spirit { border-bottom: 3px solid #6EA8FF; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .type-brave { border-bottom: 3px solid #E6C43E; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .type-nexus { border-bottom: 3px solid #42B85E; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .type-magic { border-bottom: 3px solid #A87DF5; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.cost {
         background: var(--t-gold);
         border-color: var(--t-gold);
