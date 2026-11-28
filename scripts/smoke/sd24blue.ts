@@ -67,7 +67,8 @@ export function costSpiritConditionScenes(ult: string, name: string, cost: numbe
             t.act("me", { type: "summon", handIndex: 0, paySources: [{ instanceId: t.id("槍兵のジェフリー"), count: 1 }] })
         },
         expect: [`自分.手札: ${name} → なし`, `自分.${name}.場所: なし → アルティメット`, "自分.槍兵のジェフリー.場所: フィールド → なし", "自分.トラッシュ: なし → 槍兵のジェフリー"],
-        ignore: new RegExp(`リザーブ|トラッシュのコア|^自分\\.${name}\\.(疲労|コア|Lv|BP)$`),
+        // 召喚時効果（009 の相手のデッキのオープンと破棄など）で動く相手のデッキとトラッシュは、この場面（召喚条件）では見ない
+        ignore: new RegExp(`リザーブ|トラッシュのコア|^自分\\.${name}\\.(疲労|コア|Lv|BP)$|^相手\\.(デッキ枚数|トラッシュ)$`),
     })
     // コスト0のスピリットだけでは召喚できない
     scenario({

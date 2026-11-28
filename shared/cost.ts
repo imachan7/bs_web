@@ -708,28 +708,42 @@ export function cardMatchesSummonPick(c: CardData, pick: CardPick): boolean {
     return true
 }
 
-function summoningSymbolBonus(board: Board, pid: PlayerId, cardData: CardData, color: Color): number {
-    if (cardData.type !== "spirit" && cardData.type !== "brave") return 0
-    let n = 0
+// 召喚するカードに対して有効な symbolWhenSummoning エントリ（件数は count×追加先の数）
+function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData): { color: Color | "summoned"; n: number }[] {
+    const out: { color: Color | "summoned"; n: number }[] = []
+    if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") return out
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "symbolWhenSummoning" || effect.color !== color) continue
+            if (effect.kind !== "symbolWhenSummoning") continue
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.ownMainStepOnly && (board.phase !== "main" || board.turnPlayer !== pid)) continue
             if (effect.team !== undefined && !cardHasTeam(cardData, effect.team)) continue
             if (effect.minCost !== undefined && cardData.cost < effect.minCost) continue
-            // pick.cardType を書かないエントリは従来どおりスピリットだけ（ブレイヴへ効かせるには cardType:"brave" を明示する）
-            if (cardData.type === "brave" && !(effect.pick?.cardType !== undefined)) continue
+            // pick.cardType を書かないエントリは従来どおりスピリットだけ（ブレイヴ・アルティメットへ効かせるには cardType を明示する）
+            if (cardData.type !== "spirit" && !(effect.pick?.cardType !== undefined)) continue
             if (effect.pick && !cardMatchesSummonPick(cardData, effect.pick)) continue
             if (effect.opponentSpiritVanishedThisTurn && board.spiritVanishedThisTurn?.[pid === "p1" ? "p2" : "p1"] !== true) continue
             noteCoverage(effect, "symbolWhenSummoning")
             const toCost = effect.toOwnSpiritsCost
             const targets = toCost === undefined ? 1 : board.players[pid].field.spirits.filter((s) => instMatchesCostFilter(s, { in: [toCost] })).length
-            n += (effect.count ?? 1) * targets
+            out.push({ color: effect.color, n: (effect.count ?? 1) * targets })
         }
     }
-    return n
+    return out
+}
+
+function summoningSymbolBonus(board: Board, pid: PlayerId, cardData: CardData, color: Color): number {
+    return activeSummoningSymbolEffects(board, pid, cardData).reduce((n, e) => (e.color === color ? n + e.n : n), 0)
+}
+
+// color:"summoned"：追加するシンボル1つ1つが、召喚するカードの色のどれとしても数えられる（多色でも総数は増えない。SD24-007・2026-11-29 ユーザー確認）
+function summonedColorUnits(board: Board, pid: PlayerId, cardData: CardData): SymbolMark[][] {
+    const units: SymbolMark[][] = []
+    for (const e of activeSummoningSymbolEffects(board, pid, cardData)) {
+        if (e.color === "summoned") for (let i = 0; i < e.n; i++) units.push([...cardData.colors])
+    }
+    return units
 }
 
 function ownFamilySpiritCostAdjust(board: Board, pid: PlayerId, cardData: CardData, viaSoryo: boolean): number {
@@ -824,7 +838,7 @@ export function effectiveCost(
             if (fullReduction) {
                 reduction += reductionColors.length
             } else {
-                const units: SymbolMark[][] = flexibleSymbolUnits(board.players[pid], cardData.type === "spirit")
+                const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], cardData.type === "spirit"), ...summonedColorUnits(board, pid, cardData)]
                 for (const color of new Set([...reductionColors, ...alsoColors])) {
                     for (let i = haveOf(color); i > 0; i--) units.push([color])
                 }

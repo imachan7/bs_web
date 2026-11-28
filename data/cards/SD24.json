@@ -692,6 +692,20 @@
     ]
    },
    {
+    "id": "SD24-007-e3",
+    "kind": "symbolWhenSummoning",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "color": "summoned",
+    "count": 2,
+    "pick": {
+     "cardType": "ultimate"
+    }
+   },
+   {
     "id": "SD24-007-e4",
     "kind": "triggered",
     "trigger": "onBattleStart",
@@ -870,6 +884,40 @@
   "effect": "【召喚条件：自分のコスト1以上のスピリット1体以上】\nLv3･Lv4『このアルティメットの召喚時』\n相手のデッキを上から3枚オープンできる。その中のカード1枚を破棄する。\n残ったカードは好きな順番でデッキの上に戻す。\n【Uトリガー】Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のバースト1つを破棄する。\nそのカードがマジックカードなら、相手のライフのコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
   "summonConditionText": "自分のコスト1以上のスピリット1体以上",
   "effects": [
+   {
+    "id": "SD24-009-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     3,
+     4
+    ],
+    "optional": true,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "from": "opponentDeck",
+       "count": 3
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "trash",
+       "pick": {}
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "deckTop"
+      }
+     ]
+    }
+   },
    {
     "id": "SD24-009-e2",
     "kind": "triggered",
