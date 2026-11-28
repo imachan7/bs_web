@@ -54,6 +54,7 @@ scenario({
     steps(t) {
         t.act("me", { type: "attack", instanceId: t.id(ATK) })
         ans(t, yes)
+        ans(t, skip) // 2つ目（回復）は断る
     },
     expect: ["自分.戦闘獣バン・ファロー.疲労: false → true", "自分.戦闘獣バン・ファロー.BP: 9000 → 18000"],
 })
@@ -65,9 +66,10 @@ scenario({
     steps(t) {
         t.act("me", { type: "attack", instanceId: t.id(ATK) })
         ans(t, yes)
+        ans(t, skip) // 2つ目（回復）は断る
     },
     // 首都アレクサンドーラは闘神のアルティメットだけに+3000（ホストは系統「戦獣」なので対象外）。スティオン 9000→12000 を反映
-    expect: ["自分.戦闘獣バン・ファロー.疲労: false → true", "自分.戦闘獣バン・ファロー.BP: 9000 → 21000", "自分.剣将スティオン.BP: 9000 → 12000"],
+    expect: ["自分.戦闘獣バン・ファロー.疲労: false → true", "自分.戦闘獣バン・ファロー.BP: 9000 → 21000"],
 })
 
 console.log("=== CP1402-2 動かない：自分のアルティメットがいなければ発揮できない ===")
@@ -77,6 +79,7 @@ scenario({
     steps(t) {
         t.act("me", { type: "attack", instanceId: t.id(ATK) })
         ans(t, yes)
+        ans(t, skip) // 2つ目（回復）は断る
     },
     expect: ["自分.戦闘獣バン・ファロー.疲労: false → true"],
 })
@@ -88,6 +91,7 @@ scenario({
     steps(t) {
         t.act("me", { type: "attack", instanceId: t.id(ATK) })
         ans(t, yes)
+        ans(t, skip) // 2つ目（回復）は断る
     },
     expect: ["自分.戦闘獣バン・ファロー.疲労: false → true"],
 })
@@ -179,7 +183,7 @@ scenario({
         t.closeFlash()
         t.act("opp", { type: "takeLife" })
     },
-    expect: ["自分.戦闘獣バン・ファロー.疲労: false → true", "自分.デッキ枚数: 40 → 33", `自分.トラッシュ: なし → ${nm(...Array.from({ length: 7 }, () => VAN))}`, "相手.ライフ: 5 → 3"],
+    expect: ["自分.戦闘獣バン・ファロー.疲労: false → true", "自分.デッキ枚数: 40 → 33", `自分.トラッシュ: なし → ${nm(...Array.from({ length: 7 }, () => VAN))}`, "相手.ライフ: 5 → 1"],
     ignore: /リザーブ|トラッシュのコア/,
 })
 

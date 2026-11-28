@@ -8,6 +8,7 @@ const C002 = "SD24-002"
 const C003 = "SD24-003"
 const C004 = "SD24-004"
 const U008 = "SD24-008"
+const U009 = "SD24-009"
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -47,6 +48,7 @@ scenario({
     expect: [
         "自分.巨人兵士マキウス.場所: フィールド → なし",
         `自分.手札: なし → ${nm(NEXUS)}`,
+        "自分.デッキ枚数: 40 → 39",
         "自分.トラッシュ: なし → 巨人兵士マキウス",
         "相手.メタルバーン.疲労: false → true",
     ],
@@ -122,7 +124,7 @@ scenario({
 console.log("=== 002-1 動く：自分のアルティメットがいればコスト3以下（攻撃してきたメタルバーン）を破壊する ===")
 scenario({
     name: "sd24-002-cost3",
-    start: { turn: "opp", phase: "attack", me: { spirits: [{ card: C002 }], ultimates: [{ card: U008 }] }, opp: { spirits: [{ card: R3 }] } },
+    start: { turn: "opp", phase: "attack", me: { spirits: [{ card: C002 }], ultimates: [{ card: U009 }] }, opp: { spirits: [{ card: R3 }] } },
     steps(t) {
         oppAttackAndBlock(t, "黒き戦士クレイトス")
     },

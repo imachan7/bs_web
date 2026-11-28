@@ -372,7 +372,7 @@ scenario({
 console.log("=== 015-1 動く（後者）：コスト3以下の相手のスピリット1体を破壊する ===")
 scenario({
     name: "sd24-015-destroy",
-    start: { turn: "opp", phase: "attack", me: { hand: [C015] }, opp: { spirits: [{ card: R3 }] } },
+    start: { turn: "opp", phase: "attack", interactive: true, me: { hand: [C015] }, opp: { spirits: [{ card: R3 }] } },
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("メタルバーン") })
         t.act("me", { type: "castMagic", handIndex: 0, timing: "flash" })

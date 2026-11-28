@@ -292,7 +292,7 @@ const flashAt = (xCores: number, hostCard: string, hostLabel: string, name: stri
         start: { phase: "attack", me: { ultimates: [{ card: X01, cores: xCores }], spirits: [{ card: hostCard }] }, opp: { hand: [MAGIC_FLASH_DESTROY] } },
         steps(t) {
             t.act("me", { type: "attack", instanceId: t.id("アルティメット・アレクサンダー") })
-            if (expect.length > 1) t.act("opp", { type: "castMagic", handIndex: 0, timing: "flash", targetInstanceId: t.id(hostLabel) })
+            if (expect.some(l => l.startsWith("相手.手札"))) t.act("opp", { type: "castMagic", handIndex: 0, timing: "flash", targetInstanceId: t.id(hostLabel) })
             else t.actRejected("opp", { type: "castMagic", handIndex: 0, timing: "flash", targetInstanceId: t.id(hostLabel) })
         },
         expect,
@@ -300,7 +300,11 @@ const flashAt = (xCores: number, hostCard: string, hostLabel: string, name: stri
     })
 
 console.log("=== X01-4 動く：Lv4 の自分のアタックステップ、闘神の自分のスピリットは相手のマジックの対象にならない ===")
-flashAt(4, B1, "槍兵のジェフリー", "sd24-x01-immune-lv4", ["自分.アルティメット・アレクサンダー.疲労: false → true"])
+flashAt(4, B1, "槍兵のジェフリー", "sd24-x01-immune-lv4", [
+    "自分.アルティメット・アレクサンダー.疲労: false → true",
+    "相手.デッキ枚数: 40 → 39",
+    "相手.トラッシュ: なし → ロクケラトプス",
+])
 
 console.log("=== X01-4 動かない：Lv3 では相手のマジックを受ける ===")
 flashAt(1, B1, "槍兵のジェフリー", "sd24-x01-immune-lv3", [
@@ -308,7 +312,8 @@ flashAt(1, B1, "槍兵のジェフリー", "sd24-x01-immune-lv3", [
     "自分.槍兵のジェフリー.場所: フィールド → なし",
     "自分.トラッシュ: なし → 槍兵のジェフリー",
     "相手.手札: フレイムサイクロン → なし",
-    "相手.トラッシュ: なし → フレイムサイクロン",
+    "相手.デッキ枚数: 40 → 39",
+    "相手.トラッシュ: なし → フレイムサイクロン、ロクケラトプス",
 ])
 
 console.log("=== X01-4 動かない：系統「闘神」を持たないスピリットはマジックを受ける ===")
@@ -317,7 +322,8 @@ flashAt(4, B0, "戦闘獣ブルトップ", "sd24-x01-not-tojin", [
     "自分.戦闘獣ブルトップ.場所: フィールド → なし",
     "自分.トラッシュ: なし → 戦闘獣ブルトップ",
     "相手.手札: フレイムサイクロン → なし",
-    "相手.トラッシュ: なし → フレイムサイクロン",
+    "相手.デッキ枚数: 40 → 39",
+    "相手.トラッシュ: なし → フレイムサイクロン、ロクケラトプス",
 ])
 
 console.log("すべてのチェックに合格しました 🎉（part1083）")
