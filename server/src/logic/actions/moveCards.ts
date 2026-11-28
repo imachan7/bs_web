@@ -124,7 +124,7 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
                 nameOk(id) &&
                 (action.dest !== "summon" || !summonDenial(state, { pid: owner, cardId: id, from: action.from === "hand" ? "hand" : action.from === "deck" ? "deck" : "trash", cause: "effect", mayCombine: true, ...(action.pay === "cost" ? { paid: true as const } : {}) })) &&
                 (action.dest !== "placeNexus" || placeDenial(id, action.pay !== undefined) === null) &&
-                (!action.onlyEventCard || id === targetInstanceId) &&
+                (action.onlyCardIds !== undefined ? action.onlyCardIds.includes(id) : !action.onlyEventCard || id === targetInstanceId) &&
                 (action.from !== "trash" || !isTrashCardProtected(id, state)) &&
                 (fromEventIdx === undefined || fromEventIdx.has(j)) &&
                 (lastMoved === undefined || lastMoved.includes(id)),

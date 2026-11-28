@@ -317,6 +317,13 @@ function burstActivationBlocked(
 }
 
 
+// 同時に破壊された全員を「破壊されたそのカード」の候補にする（1体のときは destroyedCardId を対象として渡す従来の経路）
+function withEventCards(a: EffectAction, ids: string[]): EffectAction {
+    if (a.type === "moveCards" && a.onlyEventCard) return { ...a, onlyCardIds: ids }
+    if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withEventCards(x, ids)) }
+    return a
+}
+
 export function fireBurstOnEvent(
     state: GameState,
     pid: PlayerId,
@@ -330,6 +337,7 @@ export function fireBurstOnEvent(
         costs?: number[]
         members?: { colors: Color[]; cost: number; families: string[] }[]
         lifeLossByNoOwnBurst?: boolean
+        destroyedCardIds?: string[]
     },
     setCardId?: string | null, // 確認を後回しにした経路だけ渡る（EventBurstCheck.setCardId）
 ): void {
@@ -395,6 +403,7 @@ export function fireBurstOnEvent(
             event: effect.event,
             ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
             ...(destroyedCardId !== undefined ? { destroyedCardId } : {}),
+            ...(effect.destroyedAsTarget && eventInfo?.destroyedCardIds !== undefined ? { destroyedCardIds: eventInfo.destroyedCardIds } : {}),
             ...(alsoDraw ? { alsoDraw: true as const } : {}),
             ...(distinctCosts.length > 0 ? { eventCost: Math.max(...distinctCosts) } : {}),
             ...(eventColors && eventColors.length > 0 ? { eventColors } : {}),
@@ -475,7 +484,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     // destroyedMinBp：破壊の出来事の BP が足りなければ不発（トラッシュへ。発動自体は取り消されない）
     const minBpMet = effect.destroyedMinBp === undefined || (d.destroyedBp ?? 0) >= effect.destroyedMinBp
     const baseAction: EffectAction = burstConditionMet(state, d.pid, effect.condition, d.members) && !blocked && minBpMet ? markPayConfirmed(effect.action) : { type: "noop" }
-    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, baseAction)
+    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, d.destroyedCardIds ? withEventCards(baseAction, d.destroyedCardIds) : baseAction)
     const before = fieldInstanceIdsOf(state, d.pid)
     // EffectCounter "burstEventCost"・条件 {burstDestroyedColor} などが読む出来事の情報。別の宣言の値と混ざらないよう、適用の直前に立てる
     if (d.eventCost !== undefined) state.burstEventCost = d.eventCost

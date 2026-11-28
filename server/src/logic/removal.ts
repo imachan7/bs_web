@@ -850,13 +850,14 @@ export function fireQueuedDestroyBursts(state: GameState): void {
             destroyedBp = Math.max(destroyedBp, m.destroyedBp)
             byOpponentEffect ||= m.byOpponentEffect
         }
-        // destroyedAsTarget：グループが1体だけのときのみ cardId を渡す（複数体では1枚に決まらないため対象外。簡略化）
+        // destroyedAsTarget：1体なら cardId を対象として、2体以上なら全員の cardId を候補として渡す（戻す1枚は持ち主が選ぶ。SD23_PLAN 013-1）
         const selfOverride = { pid, ...(members.length === 1 ? { cardId: members[0]!.cardId } : {}) }
         fireBurstOnEvent(state, pid, "ownSpiritDestroyed", selfOverride, [...colors], undefined, {
             byOpponentEffect,
             destroyedBp,
             costs,
             members: memberInfos,
+            ...(members.length > 1 ? { destroyedCardIds: members.map((m) => m.cardId) } : {}),
         }, members[0]!.setCardId)
     }
 }

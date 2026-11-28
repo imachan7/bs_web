@@ -32,6 +32,7 @@ export type DeclaredBurst = {
     event: FieldEvent // 一致したバースト効果の event
     targetInstanceId?: string
     destroyedCardId?: string // destroyedAsTarget：破壊されたスピリットの cardId（トラッシュには cardId でしか残らない）
+    destroyedCardIds?: string[] // destroyedAsTarget で同時に2体以上破壊されたとき、その全員の cardId（戻す1枚は持ち主が選ぶ。SD23_PLAN 013-1）
     alsoDraw?: true // alsoDrawIfDestroyedColor を宣言の時点の色で判定した結果
     eventCost?: number // GameState.burstEventCost へ、適用の直前に立てる
     eventColors?: Color[]
