@@ -1,14 +1,13 @@
 // PC版デザイン比較用のテーマ切替UI（ロビー・バトル・デッキビルダー共通）
-// URLパラメータ ?theme=3a|3b|3c|0（または tabletop / obsidian / light / legacy）と localStorage を同期する
+// URLパラメータ ?theme=arena|obsidian|legacy（または 1|2|0）と localStorage を同期する
 
-export type PcThemeId = "tabletop" | "obsidian" | "light" | "legacy"
+export type PcThemeId = "arena" | "obsidian" | "legacy"
 
-const STORAGE_KEY = "bs.pcThemeV2"
+const STORAGE_KEY = "bs.pcThemeV3"
 
 const THEMES: ReadonlyArray<{ id: PcThemeId; aliases: string[]; label: string }> = [
-    { id: "tabletop", aliases: ["3", "3a", "1"], label: "案3A 実卓マット" },
-    { id: "obsidian", aliases: ["3b", "2"], label: "案3B 黒檀×金" },
-    { id: "light", aliases: ["3c", "4"], label: "案3C 白マット" },
+    { id: "arena", aliases: ["1", "3", "3a", "tabletop"], label: "新案A 実卓アリーナ" },
+    { id: "obsidian", aliases: ["2", "3b"], label: "新案B 黒檀×金" },
     { id: "legacy", aliases: ["0"], label: "現行UI" },
 ]
 
@@ -55,18 +54,18 @@ function applyTheme(id: PcThemeId, updateUrl: boolean): void {
 export function installPcThemeSwitcher(): void {
     const params = new URLSearchParams(location.search)
     const fromUrl = normalizeTheme(params.get("theme"))
-    const initial: PcThemeId = fromUrl ?? readStoredTheme() ?? "tabletop"
+    const initial: PcThemeId = fromUrl ?? readStoredTheme() ?? "arena"
     applyTheme(initial, false)
 
     if (document.getElementById("pc-theme-switcher")) return
 
     const bar = document.createElement("aside")
     bar.id = "pc-theme-switcher"
-    bar.setAttribute("aria-label", "PCデザイン案の切替")
+    bar.setAttribute("aria-label", "PCデザイン切替")
 
     const title = document.createElement("span")
     title.className = "pc-theme-title"
-    title.textContent = "デザイン"
+    title.textContent = "表示切替"
     bar.appendChild(title)
 
     for (const theme of THEMES) {
@@ -86,7 +85,7 @@ export function installPcThemeSwitcher(): void {
     foldBtn.textContent = "×"
     foldBtn.addEventListener("click", () => {
         const folded = bar.classList.toggle("folded")
-        foldBtn.textContent = folded ? "案" : "×"
+        foldBtn.textContent = folded ? "切替" : "×"
         foldBtn.title = folded ? "切替バーを開く" : "切替バーを折りたたむ"
     })
     bar.appendChild(foldBtn)
