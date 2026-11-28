@@ -70,6 +70,7 @@ export interface CardInstance {
     coresAtDestruction?: number // 破壊直前に置かれていたコア数（destroySpiritが記録。漆黒鳥ヤタグロス）
     levelCostBonusContinuous?: number // 継続的な「Lvコストを+Nする」。各レベルに必要なコア数がこの数だけ増える（維持コア＝Lv1のコストも上がるので、下回った個体は消滅する）。EffectModules.refreshLevelAsOverridesが毎回再計算し、shared/rules.instLevels が反映する（BS09-017蛇凰神バァラルLv2-3。2026-08-14 ユーザー確認）
     levelAsContinuous?: number // 継続的な「Lv◯として扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（ナイフ投げのジャグリーン／トパーズの流星）
+    bpZeroTurn?: number // 最後に BP が 0超→0 になったターン（firstZeroOfSpiritThisTurn 用。recordBp と fireBpReachedTriggers が書く）
     timedLevel?: number // 期間つき効果の「Lv◯として扱う」の写し（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す。直接書かない）
     lifeCapThisTurn?: number // 期間つき効果（lifeCap）から作り直す写し。このスピリットがこのターンに同じ側のライフを減らせる合計の上限（lifeDealtThisTurn と比べる。26RBS03-079）
     lifeDamageNegatedFor?: PlayerId // 期間つき効果の一覧（noLifeDamage）から作り直す写し。守られるプレイヤー＝記録を出した側
@@ -175,7 +176,7 @@ export type WaitingState =
     | { kind: "vanish"; event: string; byOpponent?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy }
     // resolving＝誘発の列を始めた（flushBounces が付ける）。列が選択待ちで止まっている間に flushBounces がもう一度呼ばれても、列を始め直さない
     // rank：効果の中で控えた「移す順番」（好きな順にデッキへ戻す）。出口で流すときに order へ戻す
-    | { kind: "return"; event: string; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true; braveCantRemain?: true; resolving?: true; rank?: number }
+    | { kind: "return"; event: string; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true; sourceType?: CardType; braveCantRemain?: true; resolving?: true; rank?: number }
 
 // 効果の中で待機に入った破壊・消滅が、効果の出口（derivedSettle）で列を集めるために持つ控え。effectId は出口で集めたら消す
 export type DerivedDestroy = {

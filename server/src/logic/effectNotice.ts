@@ -16,6 +16,7 @@ const TRIGGERED: Record<string, { head?: RegExp; trig?: RegExp }> = {
     onDestroy: { head: /破壊時/, trig: /破壊された/ },
     onBlocked: { head: /ブロックされ/, trig: /ブロックされ|ブロック(を)?宣言/ },
     onBattleStart: { head: /バトル時/ },
+    onBattleResolve: { trig: /バトル解決時/ },
     onBattleEnd: { head: /バトル終了時/, trig: /バトル終了/ },
     onRefreshed: { head: /回復/, trig: /回復/ },
     onBattleWin: { trig: /破壊したとき|破壊するたび|勝った|勝利/ },
@@ -57,6 +58,7 @@ const FIELD_EVENT: Record<string, RegExp> = {
     anySpiritRefreshed: /回復/,
     ownSpiritRefreshed: /回復/,
     ownSpiritReturnedToHand: /手札/,
+    ownSpiritReturned: /手札|デッキ/,
     anySpiritReturnedToHand: /手札/,
     coresGainedFromVoid: /ボイド/,
 }

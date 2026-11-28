@@ -2,6 +2,7 @@
 import { rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
 import { countEffectCounter, fireFieldEventTriggers } from "../EffectModules"
+import { bpWatched } from "../stepTriggers"
 import type { CardInstance, Color, SymbolMark, GameState, PlayerId, ResolvedTargetFilter, TimedRecord, PlayerRuleDef } from "../../type"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, rawLevel } from "../GameState"
 import { ownFieldSymbolColors } from "../../../../shared/cost"
@@ -168,7 +169,11 @@ export function recordPlayerRule(state: GameState, pid: PlayerId, rule: PlayerRu
 
 // 1体を BP+（このターン／このバトルの間）。ownerPid＝効果を出した側
 export function recordBp(state: GameState, ownerPid: PlayerId, inst: CardInstance, amount: number, until: "turn" | "battle"): void {
+    // 見張りの効果が場にいなければ fireBpReachedTriggers が観測しないので、ここで BP0 に届いたターンを残す（いれば観測側が書く）
+    const holder = amount < 0 && !bpWatched(state) ? (["p1", "p2"] as PlayerId[]).find((p) => battlers(state.players[p]).includes(inst)) : undefined
+    const before = holder ? effectiveBp(state, holder, inst) : 0
     recordTimed(state, { content: [{ type: "bp", amount }], target: { kind: "instance", instanceId: inst.instanceId }, until, ownerPid })
+    if (holder && before > 0 && effectiveBp(state, holder, inst) <= 0) inst.bpZeroTurn = state.turn
     // 「このスピリットの効果でBP0になったとき」の発生源判定用に、効果による下げの原因を残す
     // マジックには発生源の個体が無いので、lendSelfThisTurn で貸した仮想発生源を原因にする（P13-15「この効果で」）
     const src = state.currentEffectSource

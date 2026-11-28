@@ -80,6 +80,8 @@ export function fireFieldEventTriggers(
     eventInfo?: {
         // その誘発のまとまりの体（「BP0になったスピリットすべて」など）。効果の filter.eventTargets をこの一覧に置き換えてから解決する
         eventTargetIds?: string[]
+        // event: "opponentSpiritBpReachedZero" 限定：今ターン初めて BP0 になった個体（firstZeroOfSpiritThisTurn の判定に使う）
+        firstZeroIds?: string[]
         vanilla?: boolean
         byBattle?: boolean
         // event: "ownSpiritDestroyed" 限定：破壊されたスピリットがそのバトルのアタッカーだったか（attackerOnly の判定に使う）
@@ -105,6 +107,8 @@ export function fireFieldEventTriggers(
         bySpiritEffect?: boolean
         // event: "ownSpiritDestroyed" 限定：破壊した効果の発生源の種別（opponentEffectSourceTypes の判定に使う）
         destroySourceType?: CardType
+        // event: "ownSpiritReturned" 限定：戻した効果の発生源の種別
+        returnSourceType?: CardType
         // 同上：その効果を発揮したスピリットのインスタンスID（byOpponentSpiritEffectOnly 指定時の対象決定に使う。BS10-012/BS10-014）。
         // event: "ownSpiritSummoned" 限定：**召喚されたスピリット自身**のインスタンスID（summonedSpiritAsTarget が読む。BS13-053モクバオー）
         sourceInstanceId?: string
@@ -345,6 +349,10 @@ export function fireFieldEventTriggers(
             if (effect.attackerOnly && !eventInfo?.wasAttacker) continue
             // 「このスピリットのアタック時」限定（BS16-027）：発生源自身が現在のバトルのアタッカーであるときだけ。
             // 合体中のブレイヴが発生源ならアタッカーはホスト（合体スピリットは1体）
+            if (effect.firstZeroOfSpiritThisTurn) {
+                const ids = eventInfo?.eventTargetIds ?? (selfOverride ? [selfOverride.inst.instanceId] : [])
+                if (!ids.some((id) => eventInfo?.firstZeroIds?.includes(id))) continue
+            }
             if (effect.duringSelfAttack) {
                 const selfAttacker = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
                 if (state.battle?.attackerInstanceId !== selfAttacker.instanceId) continue
@@ -352,7 +360,8 @@ export function fireFieldEventTriggers(
             // 「相手のスピリット/ネクサス/マジックの効果で破壊されたとき」（BS07の各色ネクサス6枚・BS12-023ウドウ）：
             // 自分の効果による破壊・発生源が不明な破壊・バトルでの破壊では発火しない（「相手によって」は byOpponentOnly）
             if (effect.byOpponentEffectOnly && !(eventInfo?.byOpponentEffect && !eventInfo.byBattle)) continue
-            if (effect.opponentEffectSourceTypes && !(eventInfo?.destroySourceType !== undefined && effect.opponentEffectSourceTypes.includes(eventInfo.destroySourceType))) continue
+            if (effect.opponentEffectSourceTypes && event !== "ownSpiritReturned" && !(eventInfo?.destroySourceType !== undefined && effect.opponentEffectSourceTypes.includes(eventInfo.destroySourceType))) continue
+            if (event === "ownSpiritReturned" && effect.opponentEffectSourceTypes && !(eventInfo?.returnSourceType !== undefined && effect.opponentEffectSourceTypes.includes(eventInfo.returnSourceType))) continue
             // 「相手の〜の効果で増えたとき」：効果の持ち主が発生源の持ち主でないことも見る
             if (event === "coresGainedFromVoid" && effect.opponentEffectSourceTypes && eventInfo?.causePid === pid) continue
             if (effect.causedByOpponent && !(eventInfo?.causePid !== undefined && eventInfo.causePid !== pid)) continue
@@ -631,7 +640,7 @@ export function fireFieldEventTriggers(
     // 「手札に戻るとき／戻ったとき」は、解決する時点で主語のスピリットが戻す待機でなくなっていれば発揮しない
     // （同じ列で先に解決した効果に破壊されて、待機が変わった。PENDING_STATE §3 P6・C4）
     const returnGuard =
-        (event === "ownSpiritReturnedToHand" || event === "anySpiritReturnedToHand") && selfOverride !== undefined && isReturnWaiting(selfOverride.inst)
+        (event === "ownSpiritReturnedToHand" || event === "ownSpiritReturned" || event === "anySpiritReturnedToHand") && selfOverride !== undefined && isReturnWaiting(selfOverride.inst)
             ? selfOverride.inst.instanceId
             : undefined
     const related = isLeaveRelatedTrigger(event)

@@ -30,7 +30,36 @@
   "rarity": "",
   "limited": false,
   "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\nカード名に「妖精」と入っている自分のスピリットがいるとき、自分はデッキから2枚ドローする。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-001-e1",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": {
+       "ownSpirits": {
+        "nameContains": "妖精"
+       }
+      },
+      "atLeast": 1
+     },
+     "then": {
+      "type": "draw",
+      "count": 2
+     }
+    }
+   }
+  ]
  },
  {
   "cardId": "SD23-002",
@@ -65,7 +94,53 @@
   "rarity": "",
   "limited": false,
   "effect": "Lv2『お互いのアタックステップ』\nバトル解決時、バトルしている相手のスピリットがBP3000以下のとき、自分のデッキを上から1枚オープンできる。\nそのカードが黄のアルティメットカードのとき手札に加える。他のカードのときは破棄する。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-002-e1",
+    "kind": "triggered",
+    "trigger": "onBattleResolve",
+    "eventTarget": "ignore",
+    "levels": [
+     2
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    },
+    "optional": true,
+    "condition": {
+     "battleOpponentMatches": {
+      "maxBp": 3000
+     }
+    },
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 1
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "hand",
+       "pick": {
+        "cardType": "ultimate",
+        "color": "yellow"
+       }
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "trash"
+      }
+     ]
+    }
+   }
+  ]
  },
  {
   "cardId": "SD23-003",
@@ -105,7 +180,42 @@
   "rarity": "",
   "limited": false,
   "effect": "Lv2･Lv3『このスピリットのアタック時』\nこのバトルの間、相手のスピリット1体をBP-3000する。\nその相手のスピリットがターンで初めてBP0になったとき、自分はデッキから1枚ドローする。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-003-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "bpMinus",
+     "amount": 3000,
+     "count": 1,
+     "scope": "battle"
+    }
+   },
+   {
+    "id": "SD23-003-e2",
+    "kind": "fieldEvent",
+    "event": "opponentSpiritBpReachedZero",
+    "levels": [
+     2,
+     3
+    ],
+    "bySelfEffectOnly": true,
+    "duringSelfAttack": true,
+    "selfMode": "source",
+    "optional": false,
+    "firstZeroOfSpiritThisTurn": true,
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   }
+  ]
  },
  {
   "cardId": "SD23-004",
@@ -141,7 +251,23 @@
   "rarity": "",
   "limited": false,
   "effect": "Lv1･Lv2『このスピリットの召喚時』\nこのターンの間、相手のスピリット1体をBP-3000する。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-004-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "bpMinus",
+     "amount": 3000,
+     "count": 1
+    }
+   }
+  ]
  },
  {
   "cardId": "SD23-005",
@@ -182,7 +308,46 @@
   "rarity": "",
   "limited": false,
   "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのバトルの間、相手のスピリット1体をBP-3000する。\nその相手のスピリットがBP0になったとき、そのスピリットを破壊する。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-005-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "bpMinus",
+     "amount": 3000,
+     "count": 1,
+     "scope": "battle"
+    }
+   },
+   {
+    "id": "SD23-005-e2",
+    "kind": "fieldEvent",
+    "event": "opponentSpiritBpReachedZero",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "bySelfEffectOnly": true,
+    "duringSelfAttack": true,
+    "selfMode": "source",
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "all": true,
+     "filter": {
+      "eventTargets": true
+     }
+    }
+   }
+  ]
  },
  {
   "cardId": "SD23-006",
@@ -218,7 +383,68 @@
   "rarity": "U",
   "limited": false,
   "effect": "Lv1･Lv2『相手のアタックステップ』\nバトル解決時、バトルしている相手のスピリットがBP3000以下のとき、そのスピリットのアタックでは自分のライフは減らない。\nLv2『お互いのアタックステップ』\nバトル解決時、バトルしている相手のスピリットがBP3000以下のとき、ボイドからコア1個を自分のリザーブに置く。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-006-e1",
+    "kind": "triggered",
+    "trigger": "onBattleResolve",
+    "eventTarget": "ignore",
+    "levels": [
+     1,
+     2
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "opponent"
+    },
+    "optional": false,
+    "condition": {
+     "battleOpponentMatches": {
+      "maxBp": 3000
+     }
+    },
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "playerRule",
+       "rule": {
+        "type": "lifeGuard",
+        "from": "attack",
+        "max": 0
+       }
+      }
+     ],
+     "duration": "battle",
+     "side": "own"
+    }
+   },
+   {
+    "id": "SD23-006-e2",
+    "kind": "triggered",
+    "trigger": "onBattleResolve",
+    "eventTarget": "ignore",
+    "levels": [
+     2
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    },
+    "optional": false,
+    "condition": {
+     "battleOpponentMatches": {
+      "maxBp": 3000
+     }
+    },
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "reserve",
+     "count": 1
+    }
+   }
+  ]
  },
  {
   "cardId": "SD23-007",
@@ -260,7 +486,79 @@
   "rarity": "U",
   "limited": false,
   "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのバトルの間、相手のスピリット1体をBP-5000する。\nLv2･Lv3『お互いのアタックステップ』\nバトル解決時、バトルしている相手のスピリットがBP3000以下のとき、そのスピリットを破壊する。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-007-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "bpMinus",
+     "amount": 5000,
+     "count": 1,
+     "scope": "battle"
+    }
+   },
+   {
+    "id": "SD23-007-e2",
+    "kind": "triggered",
+    "trigger": "onBattleResolve",
+    "eventTarget": "ignore",
+    "levels": [
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "optional": false,
+    "condition": {
+     "battleOpponentMatches": {
+      "maxBp": 3000
+     }
+    },
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "blocking": true
+     }
+    }
+   },
+   {
+    "id": "SD23-007-e3",
+    "kind": "triggered",
+    "trigger": "onBattleResolve",
+    "eventTarget": "ignore",
+    "levels": [
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "opponent"
+    },
+    "optional": false,
+    "condition": {
+     "battleOpponentMatches": {
+      "maxBp": 3000
+     }
+    },
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "attackingOnly": true
+     }
+    }
+   }
+  ]
  },
  {
   "cardId": "SD23-008",
@@ -419,7 +717,72 @@
   "rarity": "U",
   "limited": false,
   "effect": "Lv1･Lv2\n系統：「天霊」を持つ自分のスピリットが相手のスピリット/マジックの効果で手札/デッキに戻ったとき、戻ったスピリット1体につき、ボイドからコア1個を自分のライフに置く。\nLv2『お互いのアタックステップ』\nバトルしている相手のスピリットがターンで初めてBP0になったとき、自分はデッキから1枚ドローする。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-011-e1",
+    "kind": "fieldEvent",
+    "event": "ownSpiritReturned",
+    "levels": [
+     1,
+     2
+    ],
+    "subjectFilter": {
+     "family": "天霊"
+    },
+    "byOpponentOnly": true,
+    "opponentEffectSourceTypes": [
+     "spirit",
+     "magic"
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "life",
+     "count": 1
+    }
+   },
+   {
+    "id": "SD23-011-e2",
+    "kind": "fieldEvent",
+    "event": "opponentSpiritBpReachedZero",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "subjectFilter": {
+     "blocking": true
+    },
+    "firstZeroOfSpiritThisTurn": true,
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 1
+    },
+    "selfMode": "source"
+   },
+   {
+    "id": "SD23-011-e3",
+    "kind": "fieldEvent",
+    "event": "opponentSpiritBpReachedZero",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "subjectFilter": {
+     "attackingOnly": true
+    },
+    "firstZeroOfSpiritThisTurn": true,
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 1
+    },
+    "selfMode": "source"
+   }
+  ]
  },
  {
   "cardId": "SD23-012",
@@ -439,7 +802,36 @@
   "rarity": "",
   "limited": false,
   "effect": "フラッシュ：\nこのターンの間、相手のスピリット1体をBP-2000する。\nこのマジックカードを相手のターンで使用したとき、さらに自分の黄のスピリット1体を回復させる。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-012-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "bpMinus",
+       "amount": 2000,
+       "count": 1
+      },
+      {
+       "type": "if",
+       "cond": {
+        "opponentTurn": true
+       },
+       "then": {
+        "type": "refresh",
+        "count": 1,
+        "filter": {
+         "color": "yellow"
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
  },
  {
   "cardId": "SD23-013",

@@ -6,5 +6,41 @@
         "カードの効果を実装したら、この一覧から該当 cardId を消すこと（消し忘れも検出される）。",
         "「意図的に実装しない」ものは data/card-notes.json に理由を書けば、そちらで宣言済みとして扱われる。"
     ],
-    "known": {}
+    "known": {
+        "SD23-009": {
+            "name": "アルティメット・バーチュ",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD23-010": {
+            "name": "アルティメット・エクスシア",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD23-013": {
+            "name": "シンフォニックバースト",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD23-014": {
+            "name": "バーストスナップ",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD23-015": {
+            "name": "エンジェルストライク",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD23-016": {
+            "name": "リバーサルフォース",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD23-X01": {
+            "name": "アルティメット・ヴァリエル",
+            "textBlocks": 1,
+            "implCount": 0
+        }
+    }
 }

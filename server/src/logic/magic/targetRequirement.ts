@@ -22,7 +22,10 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         // 自分のブレイヴを破壊できなければ、後半（剣使がいれば手札に戻る）が出せても使えない（BS23-075。2026-11-08 ユーザー確認）
         if (action.actions.some((a) => a.type === "destroyOwnBrave" && ownBraveCandidates(state, pid).length === 0)) return true
         const results: (boolean | null)[] = []
-        action.actions.forEach((a, i) => results.push(i > 0 && dependsOnPrev(a) ? results[i - 1]! : targetMissing(state, pid, a, card)))
+        // 「このマジックを相手のターンで使用したとき、さらに〜」（使った時のターンだけを条件にする if）は前半への上乗せで、
+        // それだけでは使用できる理由にならない（SD23-012：相手のスピリットがいなければ使用できない。SD23_PLAN 012-1）
+        const turnAddOn = (a: EffectAction): boolean => a.type === "if" && a.cond !== undefined && Object.keys(a.cond as object).every((k) => k === "opponentTurn" || k === "ownTurn")
+        action.actions.forEach((a, i) => results.push(i > 0 && (dependsOnPrev(a) || turnAddOn(a)) ? results[i - 1]! : targetMissing(state, pid, a, card)))
         if (results.some((r) => r === null)) return null
         return results.every((r) => r === true)
     }
@@ -41,6 +44,13 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         const attacker = state.battle?.attackerInstanceId
         const matches = (s: CardInstance) => s.instanceId !== attacker && matchesTarget(state, opp, s, (action.filter ?? {}) as never)
         return pickEnemyCandidates(state, opp, Infinity, matches, card.colors, "magic", "exhaust").length === 0
+    }
+    if (action.type === "bpMinus") {
+        // 相手のスピリット1体を選ぶ形だけ（「すべて」は対象を取らない）
+        if (action.all || action.filter?.lastTarget) return null
+        const opp = opponentOf(pid)
+        const filter = (action.filter ?? {}) as never
+        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), card.colors, "magic", "other").length === 0
     }
     if (action.type === "removeCores") {
         // 相手のスピリット1体を選ぶ形だけ。コア数は問わない（1個しか無い相手にも使え、何も起きない）

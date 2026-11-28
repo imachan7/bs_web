@@ -1439,7 +1439,7 @@ export function markBounce(
     // 解決中の効果の持ち主が「このターンの間、自分の効果で手札に戻るスピリットは持ち主のデッキの上に戻る」を張っていれば、
     // 手札への戻しをデッキの上へ振り替える。手札への戻しはすべてここを通るので、「〜を手札に戻すことで」のコスト支払いも同じ扱いになる
     const srcPid = state.currentEffectSource?.pid
-    inst.waiting = { kind: "return", event: inst.instanceId, to: to === "hand" && bouncesToDeckTop(state) ? "deckTop" : to, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}) }
+    inst.waiting = { kind: "return", event: inst.instanceId, to: to === "hand" && bouncesToDeckTop(state) ? "deckTop" : to, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}) }
     recordLeftCost(state, inst.cardId, instBaseCost(inst))
     if (sourceName !== undefined) bounceSourceNames.set(inst.instanceId, sourceName)
     return true
@@ -1485,7 +1485,9 @@ export function flushBounces(state: GameState, order?: string[]): void {
     for (const m of fresh) {
         const w = m.inst.waiting
         // 分身は手札に入らないので「手札に戻ったとき」は誘発しない（Q788）
-        if (w?.kind !== "return" || w.to !== "hand" || m.inst.bunshinOf !== undefined) continue
+        if (w?.kind !== "return" || m.inst.bunshinOf !== undefined) continue
+        if (w.to !== "burst") fireFieldEventTriggers(state, m.pid, "ownSpiritReturned", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true, ...(w.sourceType !== undefined ? { returnSourceType: w.sourceType } : {}) }, undefined, undefined, undefined, true, items)
+        if (w.to !== "hand") continue
         fireFieldEventTriggers(state, m.pid, "ownSpiritReturnedToHand", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true }, undefined, undefined, undefined, true, items)
         // 「**相手の**スピリットが手札に戻ったとき」を書けるように、両者のフィールド発生源にも配る（subjectSide で主体の陣営を絞る）
         for (const pid of ["p1", "p2"] as PlayerId[]) {

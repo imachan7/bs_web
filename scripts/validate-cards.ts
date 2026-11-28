@@ -34,7 +34,7 @@ const VALID_TYPES = new Set(["spirit", "nexus", "magic", "brave", "ultimate"])
 // TriggerEvent を追加・改名したらここにも追記すること
 const VALID_TRIGGERS = new Set([
     "onSummon", "onDeploy", "onAttack", "onDestroy", "onBattleWin", "onBattleDestroy", "onBattleStart", "onBattleLose",
-    "onBlock", "onBlocked", "onUnblocked", "onBattleEnd", "onLifeDealt", "onLifeReduced", "onRefreshed", "onTenshoTarget",
+    "onBlock", "onBlocked", "onUnblocked", "onBattleResolve", "onBattleEnd", "onLifeDealt", "onLifeReduced", "onRefreshed", "onTenshoTarget",
 ])
 
 // 『』で囲まれた効果は**カテゴリ**で、効果を借りる／発揮させない器は『』付きしか対象にできない
@@ -681,7 +681,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // イベント対象を行動に渡すか（triggers.ts）。書き忘れると「新たに選ぶ」行動がアタッカー等に当たる
             if (
                 e.kind === "triggered" &&
-                (e.trigger === "onBlock" || e.trigger === "onBlocked" || e.trigger === "onBattleStart" || e.trigger === "onBattleEnd") &&
+                (e.trigger === "onBlock" || e.trigger === "onBlocked" || e.trigger === "onBattleStart" || e.trigger === "onBattleResolve" || e.trigger === "onBattleEnd") &&
                 e.eventTarget !== "use" &&
                 e.eventTarget !== "ignore"
             ) {

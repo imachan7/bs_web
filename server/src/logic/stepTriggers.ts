@@ -499,7 +499,7 @@ function trashReturnFrame(state: GameState, e: TrashReturn): ResumeFrame {
 }
 
 // BP0到達・BP到達の観測が要るカードが場にいるか（fireBpReachedTriggers と ensureBpSeen の共有判定）
-function bpWatched(state: GameState): boolean {
+export function bpWatched(state: GameState): boolean {
     return (["p1", "p2"] as PlayerId[]).some((pid) => effectSources(state, pid).some((inst) => getCard(inst.cardId).effects.some((e) => e.kind === "fieldEvent" && (e.event === "ownSpiritBpReached" || e.event === "opponentSpiritBpReachedZero"))))
 }
 
@@ -550,6 +550,14 @@ export function fireBpReachedTriggers(state: GameState): void {
         g.insts.push(r.inst)
         zeroGroups.set(key, g)
     }
+    // 「今ターン初めて」は記録を書く前の値で決める（recordBp は見張りがいないときだけ書くので、同じ BP0 を二重に数えない）
+    const firstZeroIds: string[] = []
+    for (const g of zeroGroups.values()) {
+        for (const inst of g.insts) {
+            if (inst.bpZeroTurn !== state.turn) firstZeroIds.push(inst.instanceId)
+            inst.bpZeroTurn = state.turn
+        }
+    }
     const fired = new Set<string>() // 発火済みのまとまりの体（中断で残りを戻すとき、もう一度 BP0 到達として拾わないように）
     for (const [i, r] of reached.entries()) {
         if (state.winner) return
@@ -566,6 +574,7 @@ export function fireBpReachedTriggers(state: GameState): void {
             for (const inst of group.insts) fired.add(inst.instanceId)
             fireFieldEventTriggers(state, opponentOf(group.pid), "opponentSpiritBpReachedZero", { pid: group.pid, inst: r.inst }, instColors(r.inst), undefined, undefined, {
                 eventTargetIds: group.insts.map((x) => x.instanceId),
+                firstZeroIds,
                 ...(group.source === undefined ? {} : { sourceInstanceId: group.source }),
             })
         }
