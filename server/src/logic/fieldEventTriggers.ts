@@ -17,6 +17,9 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { revertOncePerTurn, revertDestroyGroupUsage, fireTrigger, activationPrompt, confirmPromptIfOptional, isStillOnField } from "./triggers"
 import { derivedHoldId, holdDerived } from "./derivedSettle"
 
+// 主体がアルティメット自身の出来事（主体の既定がスピリットでも止めない）
+const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered"])
+
 // フィールドイベント誘発：「フィールド上の他の何かに起きたこと」に対してネクサス／スピリットが反応する。
 //   ownLifeDamaged: pid のライフが（相手によって）減らされたとき
 //   ownSpiritDestroyed: pid のスピリットが破壊（または消滅）されたとき
@@ -227,7 +230,7 @@ export function fireFieldEventTriggers(
             // 主体の陣営だけを条件にしたいときに使う（SD01-028 呪われし神殿Lv2）
             // 主体・相手役の絞り込み。判定は matchesTarget に一本化（色・系統・バニラ・コストは付与込みで、場を離れる直前の個体を見る）
             // 主体の種別の既定はスピリット（ULTIMATE_PLAN B1・B9）。アルティメットを含めるなら subjectFilter.kinds に書く
-            if (effect.subjectFilter === undefined && selfOverride !== undefined && getCard(selfOverride.inst.cardId).type === "ultimate") continue
+            if (effect.subjectFilter === undefined && !ULTIMATE_SUBJECT_EVENTS.has(event) && selfOverride !== undefined && getCard(selfOverride.inst.cardId).type === "ultimate") continue
             if (effect.subjectFilter !== undefined) {
                 if (selfOverride === undefined) continue
                 if (!matchesTarget(state, selfOverride.pid, selfOverride.inst, effect.subjectFilter, inst.instanceId)) continue
