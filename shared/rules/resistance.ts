@@ -131,7 +131,8 @@ export function boardResistanceAgainst(
     if (hasHeavyArmorAgainst(target, attempt.sourceColors)) {
         return { category: "armor", label: `【${KEYWORDS.heavyArmor.label}】` }
     }
-    if (!armorDisabled && attempt.sourceType !== "brave" && hasArmorAgainst(board, target, attempt.sourceColors)) {
+    // アルティメットの効果も【装甲】では防げない（ULTIMATE_PLAN B10・Q490・Q492。【重装甲】は上で防ぐ）
+    if (!armorDisabled && attempt.sourceType !== "brave" && attempt.sourceType !== "ultimate" && hasArmorAgainst(board, target, attempt.sourceColors)) {
         return { category: "armor", label: `【${KEYWORDS.armor.label}】` }
     }
     if (attempt.burst === true && activeConstraints(board, targetOwnerPid, target, false).some((c) => c.type === "immuneToEffects" && (Array.isArray(c.against) ? c.against.includes("burst") : c.against === "burst"))) {

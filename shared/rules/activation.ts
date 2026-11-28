@@ -20,7 +20,7 @@ import { summonVoidToll } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
 import { activeConstraints, canDiscardHand, costExhaustLocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
 import { hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
-import { matchesTarget } from "./targetFilter"
+import { fieldCandidates, matchesTarget } from "./targetFilter"
 import { instanceSymbolCount } from "./symbols"
 import { boardResistanceAgainst, type EffectAttempt } from "./resistance"
 import { entryActive } from "./effectStop"
@@ -349,7 +349,7 @@ function timedTargetsExist(board: Board, pid: PlayerId, source: CardInstance, ac
     const filter = action.filter as unknown as Parameters<typeof matchesTarget>[3]
     const pids: PlayerId[] = action.side === "own" ? [pid] : action.side === "both" ? [pid, opp] : [opp]
     const n = pids.flatMap((p) =>
-        board.players[p].field.spirits.filter((s) => matchesTarget(board, p, s, filter, source.instanceId) && ((p === pid || !isWaiting(s)) && boardResistanceAgainst(board, p, s, attempt) === null)),
+        fieldCandidates(board.players[p], action.filter).filter((s) => matchesTarget(board, p, s, filter, source.instanceId) && ((p === pid || !isWaiting(s)) && boardResistanceAgainst(board, p, s, attempt) === null)),
     ).length
     return n >= (action.all || typeof action.count !== "number" ? 1 : action.count)
 }

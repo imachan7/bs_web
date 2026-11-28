@@ -4,6 +4,7 @@
 import { markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked } from "../../../../shared/rules/constraints"
 import { bounceDenial } from "../bounceGate"
+import { fieldCandidates } from "../../../../shared/rules/targetFilter"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteKeyword } from "../../../../shared/coverage"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -161,7 +162,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostZero")) return true
         const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
         const pids = action.side === "own" ? [owner] : action.side === "both" ? [owner, opponentOf(owner)] : [opponentOf(owner)]
-        return pids.some((pid) => state.players[pid].field.spirits.some((s) => matchesTarget(state, pid, s, filter, self?.instanceId)))
+        return pids.some((pid) => fieldCandidates(state.players[pid], action.filter).some((s) => matchesTarget(state, pid, s, filter, self?.instanceId)))
     },
     destroy: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "destroy") return false
@@ -672,12 +673,12 @@ const isReserveToll = (a: EffectAction): a is Extract<EffectAction, { type: "rem
     a.type === "removeCores" && a.from?.length === 1 && a.from[0] === "reserve" && a.to === "trash" && typeof a.count === "number" && a.countCounter === undefined && a.chooser === undefined && a.reserveOnly === undefined
 
 // pay.oncePerTurn の枠の键となる効果 idを、発生源カードの効果木からこの pay と同じ cost/then の節を探して得る
-function oncePayEffectId(cardId: string | undefined, action: Extract<EffectAction, { type: "pay" }>): string | undefined {
-    if (cardId === undefined) return undefined
+// ブレイヴが付ける効果は発生源（self）がホストなので、合体しているブレイヴのカードの効果木も探す
+function oncePayEffectId(cardIds: string[], action: Extract<EffectAction, { type: "pay" }>): string | undefined {
     // 【連鎖】の節の印（markRensa が解決中に足す rensa）は形に入れない（データ側には無い）
     const shapeOf = (cost: unknown, then: unknown) => JSON.stringify({ cost, then }, (k, x) => (k === "rensa" ? undefined : x))
     const shape = shapeOf(action.cost, action.then)
-    for (const effect of getCard(cardId).effects) {
+    for (const effect of cardIds.flatMap((id) => getCard(id).effects)) {
         let hit = false
         const walk = (v: unknown): void => {
             if (hit || v === null || typeof v !== "object") return
@@ -730,7 +731,10 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     // cost/then の中身と键順は変わらない）
     let payOnceKey: string | undefined
     if (action.oncePerTurn === true) {
-        payOnceKey = oncePayEffectId(ctx.sourceCardId ?? self?.cardId, action)
+        payOnceKey = oncePayEffectId(
+            [ctx.sourceCardId ?? self?.cardId, ...(self ? bravesOf(state.players[owner], self).map((b) => b.cardId) : [])].filter((id): id is string => id !== undefined),
+            action,
+        )
         if (!self || payOnceKey === undefined || isOnceUsed(state, owner, self, { id: payOnceKey }, "triggeredUsedTurn")) {
             log(state, `${sourceName}：ターンに1回までのため発動しなかった。`)
             return
