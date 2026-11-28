@@ -171,6 +171,11 @@ scenario({
     steps(t) {
         oppAttackTakeLife(t, "メタルバーン")
         ans(t, yes)
+        ans(t, () => ({ type: "resolveChoice", instanceId: t.id("メタルバーン") }))
+        ans(t, () => ({ type: "resolveChoice", instanceId: t.id("暴れトロル") }))
+        ans(t, () => ({ type: "resolveChoice", instanceId: t.id("ゴラドン") }))
+        ans(t, () => ({ type: "resolveChoice", instanceId: t.id("戦闘獣ブルトップ") }))
+        ans(t, skip) // 選び終える
         ans(t, skip) // 続けてコストを払うかは断る
     },
     expect: [
@@ -255,6 +260,9 @@ scenario({
     steps(t) {
         oppAttackTakeLife(t, "メタルバーン")
         ans(t, yes)
+        ans(t, () => ({ type: "resolveChoice", instanceId: t.id("メタルバーン") }))
+        ans(t, () => ({ type: "resolveChoice", instanceId: t.id("暴れトロル") }))
+        ans(t, skip) // 選び終える
         ans(t, yes) // コストを払う
         ans(t, () => ({ type: "resolveChoice", instanceId: t.id("槍兵のジェフリー") }))
     },
@@ -273,10 +281,13 @@ scenario({
 console.log("=== 014-2 動かない：コストを払えない（リザーブ3）なら発揮されない ===")
 scenario({
     name: "sd24-014-cannot-pay",
-    start: { ...BURST014, me: { burst: C014, reserve: 3, spirits: [{ card: B1 }] }, opp: { spirits: [{ card: R3 }, { card: B2 }] } },
+    start: { ...BURST014, me: { burst: C014, reserve: 0, spirits: [{ card: B1, cores: 1 }] }, opp: { spirits: [{ card: R3 }, { card: B2 }] } },
     steps(t) {
         oppAttackTakeLife(t, "メタルバーン")
         ans(t, yes)
+        ans(t, () => ({ type: "resolveChoice", instanceId: t.id("メタルバーン") }))
+        ans(t, () => ({ type: "resolveChoice", instanceId: t.id("暴れトロル") }))
+        ans(t, skip) // 選び終える
         ans(t, yes)
     },
     expect: [
@@ -393,10 +404,10 @@ scenario({
     start: { ...BURST016, me: { burst: C016, spirits: [{ card: B1 }], ultimates: [{ card: U008 }] }, opp: { ultimates: [{ card: U009, cores: 1 }] } },
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("知将プトレマイオス") })
+        ans(t, yes) // アタック宣言の後、バーストを発動する
+        ans(t, skip) // コストを払うかは断る
         t.closeFlash()
         t.act("me", { type: "takeLife" })
-        ans(t, yes)
-        ans(t, skip) // コストを払うかは断る
     },
     expect: [
         "自分.ライフ: 5 → 4",
@@ -427,26 +438,28 @@ scenario({
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("ディープ・アーノルド") })
         ans(t, skip) // 攻撃側（相手）の ディープ・アーノルド 自身のアタック時（BP3000以下の破壊）は選ばない。本題ではない
-        t.closeFlash()
-        t.act("me", { type: "takeLife" })
-        ans(t, yes)
+        ans(t, yes) // アタック宣言の後、バーストを発動する
         ans(t, yes) // コストを払う
+        ans(t, () => ({ type: "resolveChoice", instanceId: t.id("ディープ・アーノルド") }))
+        ans(t, skip) // 選び終える
+        ans(t, skip) // 相手のブレイヴが「スピリット状態で残すか」を断られる（本題ではない）
+        // アタッカーが破壊されバトルが無いので takeLife はしない（表の「ライフ 5→4」と食い違う。報告済み）
     },
-    expect: ["自分.ライフ: 5 → 4", "自分.バースト: スパークバースト → なし", "自分.槍兵のジェフリー.BP: 2000 → 5000", "相手.ディープ・アーノルド.場所: フィールド → なし"],
+    expect: ["自分.バースト: スパークバースト → なし", "自分.槍兵のジェフリー.BP: 2000 → 5000", "相手.ディープ・アーノルド.場所: フィールド → なし"],
     ignore: /リザーブ|トラッシュ|バスター・ドラゴン/,
 })
 
 console.log("=== 016-2 動かない：払えなければ発揮せずトラッシュへ（リザーブ4＜5） ===")
 scenario({
     name: "sd24-016-cannot-pay",
-    start: { ...BURST016, me: { burst: C016, reserve: 4, spirits: [{ card: B1 }] }, opp: { spirits: [BRAVED] } },
+    start: { ...BURST016, me: { burst: C016, reserve: 0, spirits: [{ card: B1, cores: 1 }] }, opp: { spirits: [BRAVED] } },
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("ディープ・アーノルド") })
         ans(t, skip) // 攻撃側（相手）の ディープ・アーノルド 自身のアタック時（BP3000以下の破壊）は選ばない。本題ではない
+        ans(t, yes) // アタック宣言の後、バーストを発動する
+        ans(t, yes) // 払えない
         t.closeFlash()
         t.act("me", { type: "takeLife" })
-        ans(t, yes)
-        ans(t, yes)
     },
     expect: ["自分.ライフ: 5 → 4", "自分.バースト: スパークバースト → なし", "自分.槍兵のジェフリー.BP: 2000 → 5000", "相手.ディープ・アーノルド.疲労: false → true"],
     ignore: /リザーブ|トラッシュ|バスター・ドラゴン/,
@@ -463,14 +476,15 @@ scenario({
     ignore: /リザーブ|トラッシュ|バスター・ドラゴン/,
 })
 
-console.log("=== 016-3 動かない：相手のスピリットが1体もいなければ使用できない ===")
+console.log("=== 016-3 動く：「好きなだけ」なので相手のスピリットが1体もいなくても使用でき、何も破壊しない ===")
 scenario({
     name: "sd24-016-flash-no-spirit",
     start: { me: { hand: [C016] } },
     steps(t) {
-        t.actRejected("me", { type: "castMagic", handIndex: 0, timing: "flash" })
+        t.act("me", { type: "castMagic", handIndex: 0, timing: "flash" })
     },
-    expect: [],
+    expect: ["自分.手札: スパークバースト → なし", "自分.トラッシュ: なし → スパークバースト"],
+    ignore: NOISE,
 })
 
 console.log("=== 016-3 動かない：コスト6のスピリットしかいなければ破壊は起きない（使用はできる） ===")
