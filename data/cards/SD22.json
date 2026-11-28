@@ -63,7 +63,14 @@
   "rarity": "",
   "limited": false,
   "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD22-002-e1",
+    "kind": "keyword",
+    "keyword": "soku",
+    "levels": null
+   }
+  ]
  },
  {
   "cardId": "SD22-003",
@@ -98,7 +105,49 @@
   "rarity": "",
   "limited": false,
   "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を系統：「新生」/「刃虫」を持つ自分のスピリット/アルティメットに置く。\nLv2『このスピリットのアタック時』\nボイドからコア1個を自分のリザーブに置く。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD22-003-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "count": 1,
+     "filter": {
+      "family": [
+       "新生",
+       "刃虫"
+      ],
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   },
+   {
+    "id": "SD22-003-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "reserve",
+     "count": 1
+    }
+   }
+  ]
  },
  {
   "cardId": "SD22-004",
@@ -134,7 +183,42 @@
   "rarity": "",
   "limited": false,
   "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv2『このスピリットの破壊時』\n自分のアルティメットがいるとき、ボイドからコア1個を自分のリザーブに置く。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD22-004-e1",
+    "kind": "keyword",
+    "keyword": "soku",
+    "levels": null
+   },
+   {
+    "id": "SD22-004-e2",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": {
+       "ownSpirits": {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      },
+      "atLeast": 1
+     },
+     "then": {
+      "type": "placeCores",
+      "from": "void",
+      "to": "reserve",
+      "count": 1
+     }
+    }
+   }
+  ]
  },
  {
   "cardId": "SD22-005",
@@ -171,7 +255,34 @@
   "rarity": "",
   "limited": false,
   "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n『お互いのアタックステップ』で召喚されたとき、ボイドからコア1個を自分のリザーブに置く。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD22-005-e1",
+    "kind": "keyword",
+    "keyword": "soku",
+    "levels": null
+   },
+   {
+    "id": "SD22-005-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    },
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "reserve",
+     "count": 1
+    }
+   }
+  ]
  },
  {
   "cardId": "SD22-006",
@@ -214,7 +325,38 @@
   "rarity": "U",
   "limited": false,
   "effect": "Lv1\nこのスピリットの色とシンボルは紫としても扱う。\nLv2\nこのスピリットの色とシンボルは赤としても扱う。\nLv3\nこのスピリットの色とシンボルは白としても扱う。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD22-006-e1",
+    "kind": "colorAs",
+    "levels": [
+     1
+    ],
+    "colors": [
+     "purple"
+    ]
+   },
+   {
+    "id": "SD22-006-e2",
+    "kind": "colorAs",
+    "levels": [
+     2
+    ],
+    "colors": [
+     "red"
+    ]
+   },
+   {
+    "id": "SD22-006-e3",
+    "kind": "colorAs",
+    "levels": [
+     3
+    ],
+    "colors": [
+     "white"
+    ]
+   }
+  ]
  },
  {
   "cardId": "SD22-007",
@@ -256,7 +398,57 @@
   "rarity": "",
   "limited": false,
   "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n【神速】を持つ自分のスピリット/アルティメットすべてをBP+3000する。\nLv2･Lv3『このスピリットのアタック時』\nボイドからコア1個ずつを、【神速】を持つ自分のスピリット/アルティメット2体に置く。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD22-007-e1",
+    "kind": "aura",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "amount": 3000,
+     "filter": {
+      "keyword": "soku",
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     },
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "own"
+     }
+    }
+   },
+   {
+    "id": "SD22-007-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "count": 1,
+     "targets": 2,
+     "filter": {
+      "keyword": "soku",
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
  },
  {
   "cardId": "SD22-008",
@@ -294,7 +486,58 @@
   "limited": false,
   "effect": "【召喚条件：自分の緑スピリット1体以上】\nフラッシュ【神速】\n手札にあるこのアルティメットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\n【Uトリガー】Lv4『このアルティメットのバトル時』\nUトリガーがヒットしたとき、BPを比べ相手のスピリットだけを破壊したら、このアルティメットは回復する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
   "summonConditionText": "自分の緑スピリット1体以上",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD22-008-e1",
+    "kind": "keyword",
+    "keyword": "soku",
+    "levels": null
+   },
+   {
+    "id": "SD22-008-e2",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "eventTarget": "ignore",
+    "levels": [
+     4
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "grantTrigger",
+         "trigger": "onBattleWin",
+         "targetFilter": {
+          "kinds": [
+           "spirit"
+          ]
+         },
+         "action": {
+          "type": "refresh",
+          "target": "self"
+         }
+        }
+       ],
+       "duration": "battle",
+       "target": "self"
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "green"
+    }
+   },
+   "atLeast": 1
+  }
  },
  {
   "cardId": "SD22-009",
@@ -338,7 +581,47 @@
   "limited": false,
   "effect": "【召喚条件：自分の緑スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、自分の手札にある【神速】を持つスピリットカード/アルティメットカード1枚を、コストを支払わずに召喚できる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
   "summonConditionText": "自分の緑スピリット1体以上",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD22-009-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "moveCards",
+       "from": "hand",
+       "count": 1,
+       "dest": "summon",
+       "ask": true,
+       "pick": {
+        "cardType": [
+         "spirit",
+         "ultimate"
+        ],
+        "keyword": "soku"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "green"
+    }
+   },
+   "atLeast": 1
+  }
  },
  {
   "cardId": "SD22-010",
@@ -382,7 +665,59 @@
   "limited": false,
   "effect": "【召喚条件：自分の緑スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手は、相手のスピリット2体を疲労させる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『このアルティメットのバトル時』\n相手はバーストを発動できない。",
   "summonConditionText": "自分の緑スピリット1体以上",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD22-010-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "exhaust",
+       "count": 2,
+       "chooserIsTarget": true
+      }
+     ]
+    }
+   },
+   {
+    "id": "SD22-010-e2",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "eventTarget": "use",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "battleLock",
+       "lock": "burst"
+      }
+     ],
+     "duration": "battle"
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "green"
+    }
+   },
+   "atLeast": 1
+  }
  },
  {
   "cardId": "SD22-011",
@@ -415,7 +750,65 @@
   "rarity": "U",
   "limited": false,
   "effect": "Lv1･Lv2『お互いのアタックステップ』\n【神速】を持つ自分のスピリット/アルティメットが召喚されたとき、このターンの間、そのスピリット/アルティメットをBP+4000する。\nLv2『お互いのアタックステップ』\n【神速】を持つ自分のスピリット/アルティメットが召喚されたとき、ボイドからコア1個をそのスピリット/アルティメットに置く。\nこの効果はターンに1回しか使えない。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD22-011-e1",
+    "kind": "fieldEvent",
+    "event": "ownSpiritSummoned",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "attack",
+    "turn": "both",
+    "subjectFilter": {
+     "keyword": "soku",
+     "kinds": [
+      "spirit",
+      "ultimate"
+     ]
+    },
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 4000
+      }
+     ],
+     "duration": "turn",
+     "target": "self"
+    }
+   },
+   {
+    "id": "SD22-011-e2",
+    "kind": "fieldEvent",
+    "event": "ownSpiritSummoned",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "both",
+    "oncePerTurn": true,
+    "onceScope": "name",
+    "subjectFilter": {
+     "keyword": "soku",
+     "kinds": [
+      "spirit",
+      "ultimate"
+     ]
+    },
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "target": "self",
+     "count": 1
+    }
+   }
+  ]
  },
  {
   "cardId": "SD22-012",
@@ -449,7 +842,47 @@
   "rarity": "U",
   "limited": false,
   "effect": "Lv1･Lv2『相手のアタックステップ』\n相手のスピリット/アルティメットによって自分のライフが減ったとき、自分はデッキから1枚ドローする。\nLv2\n自分のアルティメットが召喚されたとき、相手のスピリット1体を疲労させる。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD22-012-e1",
+    "kind": "fieldEvent",
+    "event": "ownLifeDamaged",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "sourceTypes": [
+     "spirit",
+     "ultimate"
+    ],
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   },
+   {
+    "id": "SD22-012-e2",
+    "kind": "fieldEvent",
+    "event": "ownSpiritSummoned",
+    "levels": [
+     2
+    ],
+    "turn": "both",
+    "subjectFilter": {
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "optional": false,
+    "action": {
+     "type": "exhaust",
+     "count": 1
+    }
+   }
+  ]
  },
  {
   "cardId": "SD22-013",
@@ -469,7 +902,64 @@
   "rarity": "R",
   "limited": false,
   "effect": "【バースト：相手のスピリットのアタック後】\n自分の手札にあるコスト4以下のスピリットカード/アルティメットカード1枚を召喚する。\nただし、『このスピリット/アルティメットの召喚時』効果は発揮されない。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手のスピリット1体を疲労させる。\nまたは、コスト4以下の相手のスピリット3体を疲労させる。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD22-013-e1",
+    "kind": "burst",
+    "event": "anySpiritAttacked",
+    "subjectSide": "opponent",
+    "action": {
+     "type": "moveCards",
+     "from": "hand",
+     "count": 1,
+     "dest": "summon",
+     "skipOnSummon": true,
+     "pick": {
+      "cardType": [
+       "spirit",
+       "ultimate"
+      ],
+      "cost": {
+       "max": 4
+      }
+     }
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "SD22-013-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "chooseActionMode",
+     "modes": [
+      {
+       "label": "相手のスピリット1体を疲労",
+       "actions": [
+        {
+         "type": "exhaust",
+         "count": 1
+        }
+       ]
+      },
+      {
+       "label": "コスト4以下の相手のスピリット3体を疲労",
+       "actions": [
+        {
+         "type": "exhaust",
+         "count": 3,
+         "filter": {
+          "cost": {
+           "max": 4
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
  },
  {
   "cardId": "SD22-014",
@@ -491,7 +981,55 @@
   "rarity": "",
   "limited": false,
   "effect": "メイン：\nこのターンの間、【神速】を持つ自分のスピリット/アルティメットすべてをBP+5000する。\nフラッシュ：\nこのターンの間、スピリット/アルティメット1体をBP+5000する。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD22-014-e1",
+    "kind": "magic",
+    "timing": "main",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 5000
+      }
+     ],
+     "duration": "turn",
+     "all": true,
+     "side": "own",
+     "filter": {
+      "keyword": "soku",
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   },
+   {
+    "id": "SD22-014-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 5000
+      }
+     ],
+     "duration": "turn",
+     "side": "both",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
  },
  {
   "cardId": "SD22-015",
@@ -513,7 +1051,49 @@
   "rarity": "",
   "limited": false,
   "effect": "メイン：\n自分の手札すべてを破棄することで(最低1枚)、自分はデッキから3枚ドローする。\nフラッシュ：\nこのターンの間、スピリット/アルティメット1体をBP+5000する。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD22-015-e1",
+    "kind": "magic",
+    "timing": "main",
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "discard",
+      "from": "hand",
+      "side": "own",
+      "count": "all"
+     },
+     "then": {
+      "type": "draw",
+      "count": 3
+     }
+    }
+   },
+   {
+    "id": "SD22-015-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 5000
+      }
+     ],
+     "duration": "turn",
+     "side": "both",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
  },
  {
   "cardId": "SD22-016",
@@ -535,7 +1115,33 @@
   "rarity": "U",
   "limited": false,
   "effect": "【バースト：自分のライフ減少後】\n相手のスピリット1体を疲労させる。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手のスピリット/アルティメット1体を疲労させる。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD22-016-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "exhaust",
+     "count": 1
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "SD22-016-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "exhaust",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
  },
  {
   "cardId": "SD22-X01",
@@ -579,6 +1185,75 @@
   "limited": false,
   "effect": "【召喚条件：自分の緑スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手は、相手のスピリット2体を疲労させる。\n【クリティカルヒット】：ヒットしたカードのコストが3以下なら、さらに、相手のライフのコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『このアルティメットのアタック時』\nこのアルティメットのコア1個につき、このアルティメットをBP+1000する。",
   "summonConditionText": "自分の緑スピリット1体以上",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD22-X01-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "exhaust",
+       "count": 2,
+       "chooserIsTarget": true
+      }
+     ],
+     "hitBonus": [
+      {
+       "need": 1,
+       "pick": {
+        "cost": {
+         "max": 3
+        }
+       },
+       "actions": [
+        {
+         "type": "lifeCrush",
+         "count": 1
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "SD22-X01-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 1000,
+       "amountCounter": "selfCores"
+      }
+     ],
+     "duration": "battle",
+     "target": "self"
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "green"
+    }
+   },
+   "atLeast": 1
+  }
  }
 ]

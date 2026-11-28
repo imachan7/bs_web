@@ -237,6 +237,7 @@ export function fireTrigger(
     collect?: CollectedTrigger[], // 渡されたら解決せず、同時発揮の1件ずつとして積んで返る（blockDeclared.ts）
     asCard?: { cardId: string; level: number }, // 別カードの効果エントリを selfInstance が発揮したものとして解く（replayOpponentSummonEffect）。Lv は記録した値、ブレイヴと付与分は見ない
     byBurst?: boolean, // onSummon限定：バーストの効果による召喚か（burstSummonOnly の判定）
+    battleOpponentId?: string, // onBattleWin／onBattleDestroy：バトルの相手（敗者）。grantTrigger の targetFilter だけが読む。action には渡さない（既存の効果が指定済みの対象と取り違えるため）
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
     if (!canFireWhileWaiting(selfInstance, event)) return
@@ -492,7 +493,8 @@ export function fireTrigger(
         .filter((g) => !stopped(printedTrigger(g, side)) || noteStopped())
         .filter((g) => {
             if (g.targetFilter === undefined) return true
-            const other = targetInstanceId !== undefined ? findSpiritAny(state, targetInstanceId) : null
+            const otherId = targetInstanceId ?? battleOpponentId
+            const other = otherId !== undefined ? findSpiritAny(state, otherId) : null
             return other != null && matchesTarget(state, other.pid, other.inst, g.targetFilter as unknown as ResolvedTargetFilter)
         })
         .map((g): EffectAction => (g.optional ? { type: "grantedTriggerAskInternal", action: g.action } : g.action))

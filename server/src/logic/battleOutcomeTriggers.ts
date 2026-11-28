@@ -23,8 +23,8 @@ export function collectBattleOutcomeTriggers(
     const winnerInst = findBattler(state.players[winner.pid], winner.instanceId)
     if (!winnerInst) return
     const raw: CollectedTrigger[] = []
-    fireTrigger(state, winner.pid, winnerInst, "onBattleWin", winner.role, undefined, undefined, undefined, undefined, undefined, raw)
-    fireTrigger(state, winner.pid, winnerInst, "onBattleDestroy", winner.role, undefined, undefined, undefined, undefined, undefined, raw)
+    fireTrigger(state, winner.pid, winnerInst, "onBattleWin", winner.role, undefined, undefined, undefined, undefined, undefined, raw, undefined, undefined, loser.instanceId)
+    fireTrigger(state, winner.pid, winnerInst, "onBattleDestroy", winner.role, undefined, undefined, undefined, undefined, undefined, raw, undefined, undefined, loser.instanceId)
     fireBattleWonTriggers(state, winner.pid, winnerInst, winner.role, raw)
     fireFieldEventTriggers(state, winner.pid, "ownSpiritBattleWon", { pid: winner.pid, inst: winnerInst }, instColors(winnerInst), undefined, undefined, undefined, undefined, undefined, undefined, undefined, raw)
     fireFieldEventTriggers(state, loserPid, "ownSpiritBattleLost", { pid: loserPid, inst: loser }, instColors(loser), undefined, undefined, undefined, undefined, undefined, undefined, undefined, raw)
