@@ -1016,6 +1016,43 @@
      }
     },
     "thenPay": "flash"
+   },
+   {
+    "id": "SD19-014-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "destroy",
+      "side": "own",
+      "count": 1,
+      "filter": {
+       "color": "red"
+      }
+     },
+     "then": {
+      "type": "timedEffect",
+      "content": [
+       {
+        "type": "playerRule",
+        "rule": {
+         "type": "lifeGuard",
+         "from": "attack",
+         "source": {
+          "kinds": [
+           "spirit"
+          ]
+         },
+         "max": 1,
+         "total": true
+        }
+       }
+      ],
+      "duration": "turn",
+      "side": "own"
+     }
+    }
    }
   ]
  },

@@ -233,7 +233,14 @@ export function tryAns(t: ScenarioCtx, ...actions: (GameAction | (() => GameActi
     const pc = t.state.pendingChoice
     if (!pc) return
     for (const a of actions) {
-        if (act(t.state, pc.pid, typeof a === "function" ? a() : a) === null) return
+        // 答えを関数で渡したもの（場の個体を名前で引く）は、その個体がもう場にいなければ飛ばす（候補が1体だけで自動で解決した後など）
+        let action: GameAction
+        try {
+            action = typeof a === "function" ? a() : a
+        } catch {
+            continue
+        }
+        if (act(t.state, pc.pid, action) === null) return
     }
 }
 

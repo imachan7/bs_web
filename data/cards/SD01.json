@@ -2195,6 +2195,11 @@
               "rule": {
                 "type": "lifeGuard",
                 "from": "attack",
+                "source": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                },
                 "max": 1,
                 "total": true
               }

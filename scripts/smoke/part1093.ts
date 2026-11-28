@@ -121,6 +121,25 @@ scenario({
     ignore: NOISE,
 })
 
+console.log("=== 014-3 動く：使ってからこのターンの合計で1まで。2回目のアタックではライフが減らない（ブリザードウォールと同じ。2026-11-29 ユーザー確認） ===")
+scenario({
+    name: "sd19-014-3-total",
+    start: { ...BURST, me: { hand: [M014], spirits: [{ card: VAN }] }, opp: { spirits: [{ card: DOUBLE, cores: 3, label: "攻撃役" }, { card: DOUBLE, cores: 3, label: "二番手" }] } },
+    steps(t) {
+        t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
+        t.act("me", { type: "castMagic", handIndex: 0, timing: "flash" })
+        tryAns(t, yes, id(t, "ロクケラトプス"))
+        tryAns(t, yes, id(t, "ロクケラトプス"))
+        t.closeFlash()
+        t.act("me", { type: "takeLife" })
+        t.act("opp", { type: "attack", instanceId: t.id("二番手") })
+        t.closeFlash()
+        t.act("me", { type: "takeLife" })
+    },
+    expect: ["自分.ライフ: 5 → 4", "自分.手札: ブレイジングバースト → なし", `自分.トラッシュ: なし → ${nm(M014, VAN)}`, "自分.ロクケラトプス.場所: フィールド → なし", "相手.攻撃役.疲労: false → true", "相手.二番手.疲労: false → true"],
+    ignore: NOISE,
+})
+
 console.log("=== 014-3 動かない：赤のスピリットがいなければ（白のスピリットだけでは）発揮できない ===")
 scenario({
     name: "sd19-014-3-no-red",
