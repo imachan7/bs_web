@@ -30,6 +30,10 @@ console.log("=== 前提: カードの機械確認 ===")
 const oppSummonGrip = (t: Parameters<Parameters<typeof scenario>[0]["steps"]>[0]): void => {
     t.act("opp", { type: "summon", handIndex: 0 })
 }
+// 3枚引いた後の「手札から1枚破棄」は手札の先頭（引いた3枚はどれも同じバニラ）で答える（card 型の待ちは cardIndex で答える）
+const discardOne = (t: Parameters<Parameters<typeof scenario>[0]["steps"]>[0]): void => {
+    ans(t, () => ({ type: "resolveChoice", cardIndex: 0 }))
+}
 const BASE013 = { turn: "opp" as const, interactive: true }
 
 console.log("=== 013-1・013-2 動く：相手のスピリットの召喚時の後に発動し、3枚引いて1枚破棄、コストを払ってフラッシュ効果（コスト4以上の相手はアタックできない） ===")
@@ -39,6 +43,7 @@ scenario({
     steps(t) {
         oppSummonGrip(t)
         ans(t, yes) // バーストを発動する
+        discardOne(t)
         ans(t, yes) // コストを支払ってフラッシュ効果を発揮する
         t.act("opp", { type: "nextPhase" })
         t.actRejected("opp", { type: "attack", instanceId: t.id("ワイアーム") })
@@ -77,6 +82,7 @@ scenario({
     steps(t) {
         oppSummonGrip(t)
         ans(t, yes)
+        discardOne(t)
         ans(t, yes)
         t.act("opp", { type: "nextPhase" })
         t.act("opp", { type: "attack", instanceId: t.id("ワイアーム") })
@@ -101,6 +107,7 @@ scenario({
     steps(t) {
         oppSummonGrip(t)
         ans(t, yes)
+        discardOne(t)
         ans(t, skip)
         t.act("opp", { type: "nextPhase" })
         t.act("opp", { type: "attack", instanceId: t.id("ワイアーム") })
@@ -123,11 +130,12 @@ scenario({
     name: "sd24-013-flash",
     start: { turn: "opp", phase: "attack", me: { hand: [C013] }, opp: { spirits: [{ card: R4, cores: 2 }, { card: R3 }], ultimates: [{ card: U008 }] } },
     steps(t) {
-        t.act("me", { type: "castMagic", handIndex: 0, timing: "flash" })
-        t.actRejected("opp", { type: "attack", instanceId: t.id("ワイアーム") })
+        // フラッシュはバトル中にしか使えないので、まず相手のコスト3（メタルバーン）のアタック中に使う
         t.act("opp", { type: "attack", instanceId: t.id("メタルバーン") })
+        t.act("me", { type: "castMagic", handIndex: 0, timing: "flash" })
         t.closeFlash()
         t.act("me", { type: "takeLife" })
+        t.actRejected("opp", { type: "attack", instanceId: t.id("ワイアーム") })
         t.act("opp", { type: "attack", instanceId: t.id("剣将スティオン") })
     },
     expect: ["自分.手札: キングスコマンド → なし", "自分.トラッシュ: なし → キングスコマンド", "自分.ライフ: 5 → 4", "相手.メタルバーン.疲労: false → true", "相手.剣将スティオン.疲労: false → true"],
@@ -139,9 +147,12 @@ scenario({
     name: "sd24-013-flash-no-target",
     start: { turn: "opp", phase: "attack", me: { hand: [C013] }, opp: { spirits: [{ card: R3 }] } },
     steps(t) {
+        t.act("opp", { type: "attack", instanceId: t.id("メタルバーン") }) // フラッシュはバトル中にしか使えない
         t.act("me", { type: "castMagic", handIndex: 0, timing: "flash" })
+        t.closeFlash()
+        t.act("me", { type: "takeLife" })
     },
-    expect: ["自分.手札: キングスコマンド → なし", "自分.トラッシュ: なし → キングスコマンド"],
+    expect: ["自分.手札: キングスコマンド → なし", "自分.トラッシュ: なし → キングスコマンド", "自分.ライフ: 5 → 4", "相手.メタルバーン.疲労: false → true"],
     ignore: NOISE,
 })
 
@@ -285,6 +296,7 @@ scenario({
     start: { phase: "attack", me: { hand: [C014], spirits: [{ card: B4 }] }, opp: { ultimates: [{ card: U008 }] } },
     steps(t) {
         t.act("me", { type: "attack", instanceId: t.id("ディープ・アーノルド") })
+        t.act("opp", { type: "pass" }) // 防御側が先に譲る
         t.act("me", { type: "castMagic", handIndex: 0, timing: "flash", targetInstanceId: t.id("剣将スティオン") })
     },
     expect: ["自分.ディープ・アーノルド.疲労: false → true", "自分.手札: フラッドストリーム → なし", "自分.トラッシュ: なし → フラッドストリーム", "相手.剣将スティオン.BP: 9000 → 13000"],
@@ -414,6 +426,7 @@ scenario({
     start: { ...BURST016, me: { burst: C016, spirits: [{ card: B1 }] }, opp: { spirits: [BRAVED] } },
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("ディープ・アーノルド") })
+        ans(t, skip) // 攻撃側（相手）の ディープ・アーノルド 自身のアタック時（BP3000以下の破壊）は選ばない。本題ではない
         t.closeFlash()
         t.act("me", { type: "takeLife" })
         ans(t, yes)
@@ -429,6 +442,7 @@ scenario({
     start: { ...BURST016, me: { burst: C016, reserve: 4, spirits: [{ card: B1 }] }, opp: { spirits: [BRAVED] } },
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("ディープ・アーノルド") })
+        ans(t, skip) // 攻撃側（相手）の ディープ・アーノルド 自身のアタック時（BP3000以下の破壊）は選ばない。本題ではない
         t.closeFlash()
         t.act("me", { type: "takeLife" })
         ans(t, yes)

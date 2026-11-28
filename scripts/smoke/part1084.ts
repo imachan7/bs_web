@@ -199,6 +199,7 @@ scenario({
 // 012-3：効果の id は「カード番号-e3」（1つ目 trashImmunity・2つ目 lifeDamageResolve・3つ目のフラッシュの並びを想定）
 const flash012 = (t: Parameters<Parameters<typeof scenario>[0]["steps"]>[0], attacker: string): void => {
     t.act("me", { type: "attack", instanceId: t.id(attacker) })
+    t.act("opp", { type: "pass" }) // アタック後のフラッシュは防御側から優先権を持つ。防御側が譲ってから攻撃側が使う
 }
 
 console.log("=== 012-3 動く：Lv2 のフラッシュでこのネクサスを破壊し、闘神のアルティメットをこのターン BP+5000 ===")
