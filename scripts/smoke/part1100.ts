@@ -50,7 +50,8 @@ scenario({
     expect: SUMMON,
     ignore: ignU,
 })
-console.log("=== X01-2 動かない：【装甲：白】の相手は選べない ===")
+// アルティメットの効果は【装甲】で防げない（ULTIMATE_PLAN B10・Q492）
+console.log("=== X01-2 動く：【装甲：白】の相手も戻る ===")
 scenario({
     name: "sd20-X01-summon-armor",
     start: S012({ spirits: [{ card: FRES, rested: true, label: "装甲" }] }),
@@ -58,7 +59,7 @@ scenario({
         t.act("me", { type: "summon", handIndex: 0 })
         ans(t, pick(t, "装甲"))
     },
-    expect: SUMMON,
+    expect: [...SUMMON, `相手.手札: なし → ${nm(FRES)}`, "相手.装甲.場所: フィールド → なし"],
     ignore: ignU,
 })
 

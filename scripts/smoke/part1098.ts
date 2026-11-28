@@ -89,7 +89,7 @@ scenario({
         t.act("me", { type: "castMagic", handIndex: 0, timing: "flash", targetInstanceId: t.id("ロクケラトプス") })
         t.act("me", { type: "summon", handIndex: 0 })
     },
-    expect: [...HAND13, "自分.ロクケラトプス.BP: 1000 → 4000", "自分.手札: バーサーカー・ガン → なし", "自分.バーサーカー・ガン.場所: なし → フィールド", "自分.バーサーカー・ガン.BP: なし → 1000"],
+    expect: [`自分.手札: ${C13}、${nm(WGUN)} → なし`, HAND13[1]!, "自分.ロクケラトプス.BP: 1000 → 4000", "自分.バーサーカー・ガン.場所: なし → フィールド", "自分.バーサーカー・ガン.BP: なし → 1000"],
     ignore: new RegExp(`${NOISE.source}|^自分\\.バーサーカー・ガン\\.(疲労|コア|Lv)$`),
 })
 
@@ -100,11 +100,11 @@ const oppAttackTakeLife = (t: ScenarioCtx, attacker: string): void => {
     t.closeFlash()
     t.act("me", { type: "takeLife" })
 }
-// バーストの確認に答え、コアを置く先（白のスピリット）を選び、最後にコストを払うかに答える
+// バーストの確認に答え（白のスピリットが1体ならコアの置き先は自動）、コストを払うかに答え、払うなら支払いを確定する
 const burstFlow = (t: ScenarioCtx, pay: boolean): void => {
     tryAns(t, yes)
-    tryAns(t, pick(t, "白"))
     tryAns(t, pay ? yes : skip)
+    if (pay) tryAns(t, { type: "resolveChoice", option: "支払う" })
 }
 const OPP2 = { spirits: [{ card: MEGA, label: "攻撃役" }, { card: MEGA, label: "二体目" }] }
 const BURST_LINES = ["自分.バースト: バーストシールド → なし", `自分.トラッシュ: なし → ${nm(M014)}`]
@@ -148,17 +148,18 @@ scenario({
     expect: ["自分.ライフ: 5 → 4", ...BURST_LINES, ...TIRED2],
     ignore: NOISE,
 })
-console.log("=== 014-1 動かない：払えない（リザーブ0・場のコアも足りない）なら、発動はできてコアは置かれるが、フラッシュ効果は発揮されない ===")
+// 減ったライフのコア1個はリザーブへ行くので、白のスピリット（置かれたコアを含む）がいると3を払えてしまう。払えない盤面は白のスピリットなしで組む
+console.log("=== 014-1 動かない：払えない（リザーブ0・場のコアも足りない）なら、発動はできるが、フラッシュ効果は発揮されない ===")
 scenario({
     name: "sd20-014-burst-cannot-pay",
-    start: { ...BURST, me: { reserve: 0, burst: M014, spirits: [{ card: WGUN, cores: 1, label: "白" }] }, opp: OPP2 },
+    start: { ...BURST, me: { reserve: 0, burst: M014, spirits: [{ card: VAN, cores: 1, label: "赤" }] }, opp: OPP2 },
     steps(t) {
         oppAttackTakeLife(t, "攻撃役")
         burstFlow(t, true)
         oppAttackTakeLife(t, "二体目")
     },
-    expect: ["自分.ライフ: 5 → 3", ...BURST_LINES, W, ...TIRED2],
-    ignore: ignW,
+    expect: ["自分.ライフ: 5 → 3", ...BURST_LINES, ...TIRED2],
+    ignore: NOISE,
 })
 console.log("=== 014-1 動く：相手のアルティメットのアタックによるライフ減少でも発動する ===")
 scenario({
@@ -221,7 +222,7 @@ scenario({
 console.log("=== 014-2 動かない：アルティメットの効果による減少は止まらない（コスト4のアルティメットがヒットし、ブロックして効果でライフ1減る） ===")
 scenario({
     name: "sd20-014-flash-ult-effect",
-    start: FL({ spirits: [{ card: VAN, label: "ブロック役" }] }, { ultimates: [{ card: OPP_U, cores: 3, label: "攻撃役" }], deck: [B4, ...Array.from({ length: 39 }, () => VAN)] }),
+    start: FL({ spirits: [{ card: VAN, label: "ブロック役" }] }, { ultimates: [{ card: OPP_U, cores: 3, label: "攻撃役" }] }),
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
         t.act("me", { type: "castMagic", handIndex: 0, timing: "flash" })
@@ -230,7 +231,7 @@ scenario({
         t.act("me", { type: "block", instanceId: t.id("ブロック役") })
         t.closeFlash()
     },
-    expect: [...H14, "自分.ライフ: 5 → 4", "自分.ブロック役.場所: フィールド → なし", `自分.トラッシュ: なし → ${nm(M014, VAN)}`, "相手.攻撃役.疲労: false → true", "相手.デッキ枚数: 40 → 39", `相手.トラッシュ: なし → ${nm(B4)}`],
+    expect: [H14[0]!, "自分.ライフ: 5 → 4", "自分.ブロック役.場所: フィールド → なし", `自分.トラッシュ: なし → ${nm(M014, VAN, VAN)}`, "相手.攻撃役.疲労: false → true", "自分.デッキ枚数: 40 → 39"],
     ignore: NOISE,
 })
 console.log("=== 014-2 動く：合体スピリットは、スピリットとブレイヴのコストの合計（3＋3＝6）で見る ===")
@@ -255,7 +256,7 @@ scenario({
         t.closeFlash()
         t.act("me", { type: "takeLife" })
     },
-    expect: [...H14, `自分.手札: ${nm(BREAK)} → なし`, `自分.トラッシュ: なし → ${nm(M014, BREAK)}`, "自分.ライフ: 5 → 4", "相手.ブレイヴ.場所: 合体 → なし", `相手.トラッシュ: なし → ${nm(BRAVE)}`, "相手.攻撃役.疲労: false → true"],
+    expect: [`自分.手札: ${nm(M014, BREAK)} → なし`, `自分.トラッシュ: なし → ${nm(M014, BREAK)}`, "自分.ライフ: 5 → 4", "相手.ブレイヴ.場所: 合体 → なし", `相手.トラッシュ: なし → ${nm(BRAVE)}`, "相手.攻撃役.疲労: false → true"],
     ignore: ignComb,
 })
 void HOLY
