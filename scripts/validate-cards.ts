@@ -806,7 +806,7 @@ const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
 const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05"])
-const AWAITING_MIGRATION = new Set<string>(["uTrigger"]) // アルティメットのカードを取り込むときに使う（ULTIMATE_STAGE6）
+const AWAITING_MIGRATION = new Set<string>([])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの（2026-10-15 に bs_web_standard から持ち込み）
 const STANDARD_POOL_ONLY = new Set<string>([
     "bpBuffAll", "bpMinus", "designate", "exhaustOwnNexuses", "fireSoryoSelf", "grantKeywordThisTurn", "heavyExhaust",

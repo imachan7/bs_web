@@ -1367,7 +1367,14 @@ const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
 const destroyEntryHandler: ActionHandler<"destroy"> = (ctx, action) => {
     if (action.target === "self") return destroySelfHandler(ctx)
     if (action.budget?.atLeast !== undefined) return destroyAtLeastCost(ctx, action)
-    if (action.budget) return destroyWithinBudget(ctx, action)
+    if (action.budget) {
+        // 合計の範囲で選ぶ形も破壊したカードを lastMoved に残す（「そうしたなら」が読む）。
+        // 選択待ちで抜けた回は書かない：予算を lastMoved から引く形（maxCostAsLast 等）が、選び直しの再入で読むため
+        const scope = currentRecordScope(ctx.state)
+        const ids = recordDestroysOf(ctx.destroyContext, () => destroyWithinBudget(ctx, action))
+        if (ids.length > 0 || !ctx.state.pendingChoice) recordMoved(ctx.state, ids, scope)
+        return
+    }
     if (action.nexus === "only") {
         const { count } = action
         if (count === "any") destroyOwnNexusesAny(ctx, action)

@@ -1626,7 +1626,7 @@ function doActivateAbility(
     // ネクサスの起動能力と、【合体時】の起動能力を持つ合体中のブレイヴも通す
     const brave = player.field.combinedBraves.find((b) => b.instanceId === instanceId)
     const inst =
-        findSpirit(player, instanceId) ??
+        findBattler(player, instanceId) ??
         player.field.nexuses.find((n) => n.instanceId === instanceId) ??
         brave
     if (!inst) return "対象のカードが見つかりません"
