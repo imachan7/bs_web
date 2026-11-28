@@ -81,6 +81,7 @@ export type EffectDefTrigger =
           // effectSources には入れない＝継続効果（aura/constraint 等）の発生源にはならない
           event: FieldEvent // 既存のFieldEventを流用
           subjectSide?: "own" | "opponent" // fieldEvent の同名軸と同じ意味
+          subjectKinds?: ("spirit" | "ultimate")[] // 事象の主体の種別。省略はスピリットだけ（TargetFilter.kinds と同じ読み方）
           byOpponentEffectOnly?: true // ownSpiritDestroyed 限定
           destroyedColorFilter?: Color // ownSpiritDestroyed 限定
           destroyedMinBp?: number // ownSpiritDestroyed 限定。発動の条件ではなく効果の条件（満たさなければ発動して不発）

@@ -888,18 +888,18 @@ function budgetOf(state: GameState, owner: PlayerId, self: CardInstance | null, 
 export function budgetDestroyHasTarget(state: GameState, owner: PlayerId, self: CardInstance | null, action: DestroyAction, srcColors: Color[] | undefined, srcType: CardType | undefined): boolean {
     const opp = opponentOf(owner)
     const budget = budgetOf(state, owner, self, action, srcType)
-    const weightOf = (sp: CardInstance): number => (action.budget!.by === "bp" ? effectiveBp(state, opp, sp) : getCard(sp.cardId).cost)
+    const weightOf = (sp: CardInstance): number => (action.budget!.by === "bp" ? effectiveBp(state, opp, sp) : instBaseCost(sp))
     return budget > 0 && pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= budget, srcColors, srcType).length >= 1
 }
 
 // 「BP／コスト合計○○まで、相手のスピリットを好きなだけ破壊する」（destroy の budget 軸。ACTION_UNIFY_PLAN §4 PR 8）。
 // 対話はトグルで選ばせ、非対話は残り予算内で重いものから貪欲に選ぶ（コストが同じなら実効BP最大）。
-// コストは印刷コスト。先に選び切ってからまとめて破壊する（復活の確認で中断してもバッチが続きを回せるように）
+// コストは今のコスト（instBaseCost。合体はブレイヴ込み、braveCostZero 後はその値）。先に選び切ってからまとめて破壊する（復活の確認で中断してもバッチが続きを回せるように）
 export function destroyWithinBudget(ctx: ActionCtx, action: DestroyAction): void {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext } = ctx
     const byBp = action.budget!.by === "bp"
     const budget = budgetOf(state, owner, self, action, srcType)
-    const weightOf = (sp: CardInstance): number => (byBp ? effectiveBp(state, opp, sp) : getCard(sp.cardId).cost)
+    const weightOf = (sp: CardInstance): number => (byBp ? effectiveBp(state, opp, sp) : instBaseCost(sp))
     const unit = byBp ? "BP" : "コスト"
     if (budgetToggleDestroy(ctx, action, budget, unit, weightOf)) return
     let remaining = budget

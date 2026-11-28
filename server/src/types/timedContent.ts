@@ -26,7 +26,7 @@ export type TimedContent =
     | { type: "braveBpBonusZero" } // 効くのは target.kind:"player" の持ち主の合体スピリット。TimedRecord.sourceInstanceId の発生源が場を離れたら戻る（Q20310・Q20311）
     | { type: "braveCostZero" } // 合体スピリットのコストからブレイヴ分を引く。期間 effect は効果の解決が終わるまで（Q4418・Q4419）
     | { type: "bp"; amount: number; amountCounter?: EffectCounter; countOnce?: true }
-    | { type: "keyword"; keyword: Keyword; colors?: Color[] } // colors＝【装甲】の色
+    | { type: "keyword"; keyword: Keyword; colors?: Color[]; count?: number } // colors＝【装甲】の色。count＝【強襲：N】の N（省略は1）
     | { type: "playerRule"; rule: PlayerRuleDef; activeWhile?: { handAtLeast: number } } // プレイヤーに掛かる「このターンの間」の制約。効くプレイヤーは timedEffect の side。activeWhile＝制限を受ける側の手札がその枚数以上の間だけ効く（毎回判定）
     | { type: "unblockable"; from?: ResolvedTargetFilter; fromMaxBpSelf?: true; opponentOnly?: true } // 相手のスピリットにブロックされない。from に合う相手からだけ（省くとどの相手からも）。opponentOnly＝効果文が「相手のスピリットに」と陣営を指定している（強制ブロックでアタッカーと同じ陣営の個体には効かない。2026-10-23 ユーザー裁定）。条件つきでも「ブロックされない効果を持つ」に数える（2026-09-25 ユーザー決定）。fromMaxBpSelf＝置く時点の self の実効BP以下の相手からだけ（値は置く時点で固定。26RBS02-X11「そのBP以下の相手のスピリットから」）
     | { type: "battleLock"; lock: "flash" | "burst" | "magic"; colors?: Color[] } // colors＝lock:"burst"限定：その色のバーストカードだけ発動できない（BS19-060「相手は白のバーストを発動できない」）

@@ -169,7 +169,8 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     // 「自分の**スピリット**が召喚されたとき」（BS08海底に眠りし古代都市など）なので、
     // 合体した状態で出たブレイヴは対象にならない（合体スピリットは既に場にいたものが状態を変えただけ）。
     // 単体でスピリットとして召喚されたブレイヴは field.spirits に入るので、そちらは対象になる
-    const stillOnField = (): boolean => player.field.spirits.some((s) => s.instanceId === inst.instanceId)
+    // アルティメットも召喚の出来事を起こす。受け手が主体の種別で絞る（fieldEvent・burst とも既定はスピリットだけ）
+    const stillOnField = (): boolean => [...player.field.spirits, ...player.field.ultimates].some((s) => s.instanceId === inst.instanceId)
     if (!state.winner && stillOnField()) {
         // 【不死】による召喚も「召喚」なのでこのイベントを起こす。byFushi は
         // 「【不死】の効果で召喚されたとき」（BS09-013ミミズクロ）を絞り込むためだけに渡す

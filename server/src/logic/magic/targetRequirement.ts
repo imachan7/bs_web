@@ -64,8 +64,12 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
     // 「その〜」（前の効果の対象）は前の部分が対象を取れなければ何もしない
     if (a.filter?.lastTarget) return true
     if (action.type === "timedEffect" && action.content.every((c) => c.type === "playerRule")) return null
+    // braveCostZero だけの節は後ろの破壊の補正で、単独では対象を要らない（sequence では後続の節が可否を決める）
+    if (action.type === "timedEffect" && action.content.every((c) => c.type === "braveCostZero")) return true
     // 「ブロックしている自分のスピリット1体は〜」は指定ではない（フェザーバリアはブロック前にも使え、対象がいなければ何も起きない）
     if (action.type === "timedEffect" && action.content.every((c) => c.type === "immune")) return null
+    // 「コスト合計○○まで好きなだけ破壊する」は0体も選べるので、選べる相手がいなくても使用できる（0体を選んだ扱い。CONFIRMED_RULES §11、2026-11-28 ユーザー確認）
+    if (action.type === "destroy" && action.budget !== undefined) return null
     const one = "count" in action && typeof action.count === "number" ? ({ ...action, count: 1 } as EffectAction) : action
     return !canPayResolve(state, pid, null, one, card.colors, "magic")
 }

@@ -1221,7 +1221,7 @@ export function timedRecordsOn(
 }
 
 // この個体に期間つき効果で与えられたキーワード（colors＝【装甲】の色）
-export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyword; colors?: Color[] }[] {
+export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyword; colors?: Color[]; count?: number }[] {
     return timedRecordsOn(board, inst, false, (r) => r.content.some((c) => c.type === "keyword"))
         .flatMap((r) => r.content)
         .flatMap((c) => (c.type === "keyword" ? [c] : []))
