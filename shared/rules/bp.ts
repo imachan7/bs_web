@@ -143,6 +143,13 @@ export function countAuraCounter(
         return board.players[sourcePid].field.spirits.filter((s) => card(s.cardId).type === "brave").length
     }
     // selfCores／battlingOpponent* は timedEffect／aura の target:"self" 経由でのみ使うため、targetInst は常に発生源自身
+    if (typeof counter === "object" && "bpOfInstance" in counter) {
+        for (const pid of ["p1", "p2"] as PlayerId[]) {
+            const found = battlers(board.players[pid]).find((s) => s.instanceId === counter.bpOfInstance)
+            if (found) return effectiveBp(board, pid, found)
+        }
+        return 0
+    }
     if (counter === "selfCores") return targetInst?.cores ?? 0
     if (counter === "targetCores") return targetInst?.cores ?? 0
     if (counter === "battlingOpponentSymbols" || counter === "battlingOpponentCombinedSymbols") {

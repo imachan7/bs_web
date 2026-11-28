@@ -205,7 +205,9 @@ export type EffectDefCost =
           id: string
           kind: "reductionAlsoColor" // 持ち主の手札の対象カードの軽減シンボルすべてを、印刷の色のまま color としても数える（追加。赤の軽減も残る：BS22 Q22534）
           levels: number[] | null
-          color: Color
+          color?: Color
+          colors?: Color[] // scope:"self" のとき複数色を1エントリで書く
+          scope?: "self" // 手札のこのカード自身の軽減シンボルに効く（場に無くても発揮。selfOnly の reductionGrant と同じ扱い）
           cardColor?: Color
           cardTypes?: CardType[]
           phase?: Phase

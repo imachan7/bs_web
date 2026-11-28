@@ -522,7 +522,7 @@ function checkTimedCounters(cardId: string, node: unknown, add: (cardId: string,
     if (obj["type"] === "timedEffect") {
         for (const c of (obj["content"] as Record<string, unknown>[] | undefined) ?? []) {
             const counter = c["amountCounter"] as EffectCounter | undefined
-            if (c["type"] === "bp" && counter !== undefined && c["countOnce"] !== true && !isAllowedRuleCounter(counter)) {
+            if (c["type"] === "bp" && counter !== undefined && c["countOnce"] !== true && !isAllowedRuleCounter(counter) && !(typeof counter === "object" && "lastTargetBp" in counter)) {
                 add(cardId, `timedEffect の BP の数え方 ${JSON.stringify(counter)} は共有層で数え直せない（shared/rules.ts の countAuraCounter に足すか、countOnce を書く）`)
             }
         }

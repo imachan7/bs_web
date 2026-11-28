@@ -16,7 +16,7 @@ const designateHandler: ActionHandler<"designate"> = (ctx, action) => {
     const finish = (ids: string[]): void => {
         recordTargets(state, action.add ? [...lastTargetsOf(state), ...ids] : ids)
         if (ids.length === 0) log(state, `${sourceName}：指定できる対象がいなかった。`)
-        else log(state, `${sourceName}：${ids.map((id) => getCard(state.players[pid].field.spirits.find((s) => s.instanceId === id)!.cardId).name).join("、")}を指定した。`)
+        else log(state, `${sourceName}：${ids.map((id) => getCard([...state.players[pid].field.spirits, ...state.players[pid].field.ultimates].find((s) => s.instanceId === id)!.cardId).name).join("、")}を指定した。`)
     }
     if (filter === SELF_REQUIRED) {
         finish([])

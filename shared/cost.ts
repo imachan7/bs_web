@@ -116,15 +116,21 @@ function reductionAlsoColors(board: Board, pid: PlayerId, cardData: CardData): C
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "reductionAlsoColor" || !entryActive(board, pid, source, effect, level)) continue
+            if (effect.kind !== "reductionAlsoColor" || effect.scope === "self" || !entryActive(board, pid, source, effect, level)) continue
             if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor)) continue
             if (effect.cardTypes !== undefined && !effect.cardTypes.includes(cardData.type)) continue
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn === "own" && pid !== board.turnPlayer) continue
             if (effect.turn === "opponent" && pid === board.turnPlayer) continue
             noteCoverage(effect, "reductionAlsoColor")
-            out.push(effect.color)
+            if (effect.color !== undefined) out.push(effect.color)
         }
+    }
+    // scope:"self"：召喚するカード自身のエントリ。場の発生源ではないので、レベルは見ない（手札のカードにレベルは無い）
+    for (const effect of cardData.effects) {
+        if (effect.kind !== "reductionAlsoColor" || effect.scope !== "self") continue
+        noteCoverage(effect, "reductionAlsoColor")
+        out.push(...(effect.colors ?? []))
     }
     return out
 }

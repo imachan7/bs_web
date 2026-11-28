@@ -43,6 +43,44 @@
   "braveConditionText": "コスト5以上",
   "effects": [
    {
+    "id": "CP14-02-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "whileCombined": true,
+    "levels": null,
+    "optional": true,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "designate",
+       "side": "own",
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      },
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "bp",
+         "amount": 1,
+         "amountCounter": {
+          "lastTargetBp": true
+         }
+        }
+       ],
+       "duration": "battle",
+       "target": "self",
+       "side": "own"
+      }
+     ]
+    }
+   },
+   {
     "id": "CP14-02-e2",
     "kind": "triggered",
     "trigger": "onAttack",
@@ -626,6 +664,19 @@
   "limited": false,
   "effect": "このスピリットカードの軽減シンボルは紫/緑/白/黄/青としても扱う。\nLv1･Lv2･Lv3\nこのスピリットのシンボルは紫/緑/白/黄/青としても扱う。\nLv1･Lv2･Lv3【スピリットソウル：∞】\n自分がアルティメットカードを召喚するとき、このスピリットに[赤]/[紫]/[緑]/[白]/[黄]/[青](召喚するアルティメットカードと同じ色のシンボル2つ)を追加する。\nLv2･Lv3『このスピリットのバトル時』\n自分はデッキから1枚ドローする。\n自分のアルティメットがいる間、さらに、このスピリットをBP+4000する。",
   "effects": [
+   {
+    "id": "SD24-007-e1",
+    "kind": "reductionAlsoColor",
+    "levels": null,
+    "scope": "self",
+    "colors": [
+     "purple",
+     "green",
+     "white",
+     "yellow",
+     "blue"
+    ]
+   },
    {
     "id": "SD24-007-e2",
     "kind": "colorAs",
@@ -1477,6 +1528,24 @@
          "min": 5
         }
        }
+      }
+     ],
+     "hitBonus": [
+      {
+       "need": 1,
+       "pick": {
+        "cardType": "magic"
+       },
+       "actions": [
+        {
+         "type": "if",
+         "oncePerTurn": "SD24-X01-crit",
+         "then": {
+          "type": "refresh",
+          "target": "self"
+         }
+        }
+       ]
       }
      ]
     }

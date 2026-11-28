@@ -4,6 +4,7 @@ import type { ActionCtx } from "./actions/types"
 import type { CardInstance, EffectAction, FieldEvent, UTriggerProgress } from "../type"
 import { getCard, log } from "./GameState"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
+import { matchesPick } from "./actions/revealAction"
 import { isWaiting } from "../../../shared/rules/waiting"
 import { instBaseCost } from "../../../shared/rules/level"
 import { clearUTriggerHitter, isUTriggerGuard, uTriggerVerdict } from "../../../shared/rules/uTrigger"
@@ -59,7 +60,11 @@ function uTriggerStart(ctx: ActionCtx, action: UTriggerAction): void {
     if (n >= 1 && stillOnField(ctx, self)) {
         progress.hitFired = true
         actions.push(...action.hit)
-        for (const b of action.hitBonus ?? []) if (b.need === "all" ? n === action.count : n >= b.need) actions.push(...b.actions)
+        for (const b of action.hitBonus ?? []) {
+            // pick があるときは、ヒットした札のうち pick に合う枚数だけで need と比べる（"all" は置いた枚数 count との一致）
+            const m = b.pick ? placed.filter((p) => p.verdict === "hit" && matchesPick(p.cardId, b.pick)).length : n
+            if (b.need === "all" ? m === action.count : m >= b.need) actions.push(...b.actions)
+        }
         log(ctx.state, `${ctx.sourceName}のUトリガー：ヒット（${n}枚）。`)
     } else if (n === 0 && placed.length > 0) log(ctx.state, `${ctx.sourceName}のUトリガー：ヒットしなかった。`)
     ctx.resolve({ type: "sequence", actions: [...actions, { ...action, progress }] })

@@ -1231,6 +1231,9 @@ export function countEffectCounter(
             sourceType,
         )
     }
+    // timedEffect の target:"self" は置くときに束縛するので、ここへ来るのは解決時に1回だけ数える経路（countOnce など）
+    if ("lastTargetBp" in counter) return countEffectCounter(state, owner, self, "lastBp", sourceType)
+    if ("bpOfInstance" in counter) return countAuraCounter(state, owner, counter)
     if ("ownNexusColor" in counter) {
         return state.players[owner].field.nexuses.filter((n) =>
             instHasColor(n, counter.ownNexusColor),

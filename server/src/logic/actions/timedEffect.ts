@@ -108,7 +108,7 @@ const RULE_COUNTERS = [
 ] as const satisfies readonly (AuraCounter & EffectCounter)[]
 
 // RULE_COUNTERS は文字列軸だけなので、オブジェクト形の軸（{ownFamily}等）はキー名で許可する
-const RULE_COUNTER_KEYS = ["ownFamily", "ownNameIncludes", "anyNameIncludes", "ownColor", "ownNexusColor", "ownKeyword", "enemyCost"] as const
+const RULE_COUNTER_KEYS = ["bpOfInstance", "ownFamily", "ownNameIncludes", "anyNameIncludes", "ownColor", "ownNexusColor", "ownKeyword", "enemyCost"] as const
 
 export function isAllowedRuleCounter(counter: EffectCounter): boolean {
     if (typeof counter === "string") return (RULE_COUNTERS as readonly string[]).includes(counter)
@@ -271,8 +271,12 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
 // target:"self"：「このスピリット自身をBP+」（旧 selfBuff の置き換え。対象は常に発生源自身で、filter/side/count/targetInstanceIdは見ない）
 function placeSelfBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
     const { state, owner, self, sourceName, srcType } = ctx
-    const content = action.content.find((c): c is Extract<Content, { type: "bp" }> => c.type === "bp")
-    if (!content || !self) return
+    const found = action.content.find((c): c is Extract<Content, { type: "bp" }> => c.type === "bp")
+    if (!found || !self) return
+    // 「指定した個体の BP」：指定（designate）した個体を、置くこの時点で amountCounter に束縛する。指定が無ければ 0 として扱う
+    const content: typeof found = typeof found.amountCounter === "object" && "lastTargetBp" in found.amountCounter
+        ? { ...found, amountCounter: { bpOfInstance: lastTargetsOf(state)[0] ?? "" } }
+        : found
     if (content.amount > 0 && isBpBuffSuppressed(state, owner)) {
         log(state, `${sourceName}：BPを+する効果は発揮されなかった。`)
         return
