@@ -601,7 +601,59 @@
   "limited": false,
   "effect": "【召喚条件：自分の黄スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このバトルの間、相手のスピリット1体をBP-5000する。\nこのアルティメットが相手のスピリットにブロックされたら、相手のライフのコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
   "summonConditionText": "自分の黄スピリット1体以上",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-008-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "bpMinus",
+       "amount": 5000,
+       "count": 1,
+       "scope": "battle"
+      },
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "grantTrigger",
+         "trigger": "onBlocked",
+         "targetFilter": {
+          "kinds": [
+           "spirit"
+          ]
+         },
+         "action": {
+          "type": "lifeCrush",
+          "count": 1
+         }
+        }
+       ],
+       "duration": "battle",
+       "target": "self"
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "yellow"
+    }
+   },
+   "atLeast": 1
+  }
  },
  {
   "cardId": "SD23-009",
@@ -640,7 +692,84 @@
   "limited": false,
   "effect": "【召喚条件：自分の黄スピリット1体以上】\nLv3･Lv4『このアルティメットのバトル時』\n自分の手札にあるマジックカードすべてのコストを-1する。\n【Uトリガー】Lv3･Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このバトルの間、相手のスピリット1体をBP-10000する。\nこのアルティメットが相手のスピリットにブロックされたら、相手のライフのコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
   "summonConditionText": "自分の黄スピリット1体以上",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-009-e1",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "eventTarget": "ignore",
+    "levels": [
+     3,
+     4
+    ],
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "playerRule",
+       "rule": {
+        "type": "handCostDeltaForPid",
+        "amount": -1,
+        "cardType": "magic"
+       }
+      }
+     ],
+     "duration": "battle",
+     "side": "own"
+    }
+   },
+   {
+    "id": "SD23-009-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "bpMinus",
+       "amount": 10000,
+       "count": 1,
+       "scope": "battle"
+      },
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "grantTrigger",
+         "trigger": "onBlocked",
+         "targetFilter": {
+          "kinds": [
+           "spirit"
+          ]
+         },
+         "action": {
+          "type": "lifeCrush",
+          "count": 1
+         }
+        }
+       ],
+       "duration": "battle",
+       "target": "self"
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "yellow"
+    }
+   },
+   "atLeast": 1
+  }
  },
  {
   "cardId": "SD23-010",
@@ -683,7 +812,68 @@
   "limited": false,
   "effect": "【召喚条件：自分の黄スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このバトルの間、相手のスピリット1体をBP-10000する。\nその相手のスピリットがBP0になったとき、そのスピリットを破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv5【光芒】『このアルティメットのアタック時』\nバトル終了時、自分がこのバトルで使用したマジックカードすべては手札に戻る。",
   "summonConditionText": "自分の黄スピリット1体以上",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-010-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "bpMinus",
+       "amount": 10000,
+       "count": 1,
+       "scope": "battle"
+      }
+     ]
+    }
+   },
+   {
+    "id": "SD23-010-e2",
+    "kind": "fieldEvent",
+    "event": "opponentSpiritBpReachedZero",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "bySelfEffectOnly": true,
+    "duringSelfAttack": true,
+    "selfMode": "source",
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "all": true,
+     "filter": {
+      "eventTargets": true
+     }
+    }
+   },
+   {
+    "id": "SD23-010-e3",
+    "kind": "keyword",
+    "keyword": "kobo",
+    "levels": [
+     5
+    ]
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "yellow"
+    }
+   },
+   "atLeast": 1
+  }
  },
  {
   "cardId": "SD23-011",
@@ -852,7 +1042,39 @@
   "rarity": "R",
   "limited": false,
   "effect": "【バースト：相手による自分のスピリット破壊後】\nこのバースト発動時に破壊された、自分のトラッシュにあるコスト5以下のスピリットカード1枚を手札に戻す。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nこのバトルが終了したとき、自分のライフのコアが2個以下なら、アタックステップを終了する。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-013-e1",
+    "kind": "burst",
+    "event": "ownSpiritDestroyed",
+    "subjectSide": "own",
+    "byOpponentEffectOnly": true,
+    "destroyedAsTarget": true,
+    "action": {
+     "type": "moveCards",
+     "from": "trash",
+     "count": 1,
+     "dest": "hand",
+     "pick": {
+      "cardType": "spirit",
+      "cost": {
+       "max": 5
+      }
+     },
+     "onlyEventCard": true
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "SD23-013-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "endAttackStepAfterBattle",
+     "ifOwnLifeAtMost": 2
+    }
+   }
+  ]
  },
  {
   "cardId": "SD23-014",
@@ -873,7 +1095,70 @@
   "rarity": "",
   "limited": false,
   "effect": "【バースト：自分のライフ減少後】\nこのターンの間、相手のコスト0/1/3/5/7/9/11のスピリットのアタックでは、自分のライフは減らない。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手のスピリット1体を指定する。\nこのターンの間、そのスピリットはアタック/ブロックできず、効果すべてを失い、新たに得ることもない。\nそのスピリットは効果の記述を持たないスピリットとして扱う。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-014-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "playerRule",
+       "rule": {
+        "type": "lifeGuard",
+        "from": "attack",
+        "source": {
+         "kinds": [
+          "spirit"
+         ],
+         "cost": {
+          "in": [
+           0,
+           1,
+           3,
+           5,
+           7,
+           9,
+           11
+          ]
+         }
+        },
+        "max": 0
+       }
+      }
+     ],
+     "duration": "turn",
+     "side": "own"
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "SD23-014-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "effectsDisabled"
+      },
+      {
+       "type": "vanillaAs"
+      },
+      {
+       "type": "cantAttack"
+      },
+      {
+       "type": "cantBlock"
+      }
+     ],
+     "duration": "turn",
+     "side": "opponent",
+     "count": 1
+    }
+   }
+  ]
  },
  {
   "cardId": "SD23-015",
@@ -895,7 +1180,59 @@
   "rarity": "U",
   "limited": false,
   "effect": "フラッシュ：\nこのターンの間、相手のスピリット/アルティメット1体をBP-5000する。\nこの効果でBP0になったスピリット/アルティメットを破壊する。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-015-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "lendSelfThisTurn"
+      },
+      {
+       "type": "bpMinus",
+       "amount": 5000,
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "spirit",
+         "ultimate"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "SD23-015-e2",
+    "kind": "fieldEvent",
+    "event": "opponentSpiritBpReachedZero",
+    "levels": null,
+    "lentOnly": true,
+    "bySelfEffectOnly": true,
+    "selfMode": "source",
+    "subjectFilter": {
+     "kinds": [
+      "spirit",
+      "ultimate"
+     ]
+    },
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "all": true,
+     "filter": {
+      "eventTargets": true,
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
  },
  {
   "cardId": "SD23-016",
@@ -917,7 +1254,17 @@
   "rarity": "U",
   "limited": false,
   "effect": "フラッシュ：\n疲労状態のスピリットすべてを回復し、回復状態のスピリットすべてを疲労させる。\nこの効果は、『自分のターン』で使えない。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-016-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "ownTurnForbidden": true,
+    "action": {
+     "type": "swapRested"
+    }
+   }
+  ]
  },
  {
   "cardId": "SD23-X01",
@@ -961,6 +1308,109 @@
   "limited": false,
   "effect": "【召喚条件：自分の黄スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットは、このアルティメットより低いLvの相手のスピリット/アルティメットからブロックされない。\n【クリティカルヒット】：ヒットしたカードがマジックカードなら、さらに、自分のトラッシュにあるマジックカード1色すべてを手札に戻す。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『このアルティメットのバトル時』\nこのターンの間、相手のスピリット/アルティメット1体をBP-3000する。",
   "summonConditionText": "自分の黄スピリット1体以上",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD23-X01-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "unblockable",
+         "from": {
+          "kinds": [
+           "spirit",
+           "ultimate"
+          ]
+         },
+         "fromLowerLevelSelf": true,
+         "opponentOnly": true
+        }
+       ],
+       "duration": "battle",
+       "target": "self"
+      }
+     ],
+     "hitBonus": [
+      {
+       "need": 1,
+       "pick": {
+        "cardType": "magic"
+       },
+       "actions": [
+        {
+         "type": "declare",
+         "what": "color",
+         "options": [
+          "red",
+          "purple",
+          "yellow",
+          "green",
+          "blue",
+          "white"
+         ],
+         "autoFrom": {
+          "ownTrash": {
+           "cardType": "magic"
+          }
+         },
+         "then": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": "all",
+          "dest": "hand",
+          "pick": {
+           "cardType": "magic",
+           "declared": "match"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "SD23-X01-e2",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "eventTarget": "ignore",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "bpMinus",
+     "amount": 3000,
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "yellow"
+    }
+   },
+   "atLeast": 1
+  }
  }
 ]

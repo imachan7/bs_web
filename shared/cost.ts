@@ -600,6 +600,18 @@ export function costSetOverride(
     return result
 }
 
+function handCostDelta(board: Board, pid: PlayerId, cardData: CardData, fromHand: boolean): number {
+    if (!fromHand) return 0
+    let delta = 0
+    for (const r of timedPlayerRules(board, pid)) {
+        if (r.type !== "handCostDeltaForPid") continue
+        if (r.cardType !== undefined && cardData.type !== r.cardType) continue
+        if (r.cardIds !== undefined && !r.cardIds.includes(cardData.cardId)) continue
+        delta += r.amount
+    }
+    return delta
+}
+
 // BS10-092／BS10-X05：この cardData がトラッシュのシンボルでも軽減できるか。
 // self（X05：手札にあるカード自身の効果）は effectSources では拾えないので cardData.effects を直接見る。
 // ownHand（092：ネクサス）は発生源側の走査で cardType/cardColor の絞り込みを効かせる
@@ -786,7 +798,8 @@ export function effectiveCost(
     // コスト置換（BS05パントマイスター／ゴッドスピード等「コストを◯にする」）は①で総コストを決めるだけなので、
     // **置換したコストからさらに軽減できる**（2026-09-16 ユーザー確定。以前は置換すると軽減を一切適用しなかった）
     // 軽減の前に足すコスト増（beforeReduction:true。「コスト+1する」＝軽減で打ち消せる。BS15共通器：虚神）
-    const totalCost = (selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand) ?? cardData.cost) + costModTotal(board, pid, cardData, true) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo)
+    const baseCost = Math.max(0, (selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand))
+    const totalCost = baseCost + costModTotal(board, pid, cardData, true) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo)
     let base: number
     {
         // handReductionColorAsForPid（BS12-042ヒノキ・ゴレムLv1）：このターンの間、手札にある該当カード種別の

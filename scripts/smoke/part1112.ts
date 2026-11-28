@@ -138,7 +138,7 @@ scenario({
         t.closeFlash()
         t.act("opp", { type: "takeLife" })
     },
-    expect: ["自分.先鋒.疲労: false → true", T(UN10), "自分.手札: フレイムサイクロン → なし", "自分.トラッシュ: なし → フレイムサイクロン", "自分.リザーブ: 10 → 5", "相手.敵A.場所: フィールド → なし", `相手.トラッシュ: なし → ${foeName(500)}`, "相手.ライフ: 5 → 3", "相手.リザーブ: 10 → 13"],
+    expect: ["自分.先鋒.疲労: false → true", T(UN10), "自分.手札: フレイムサイクロン → なし", "自分.トラッシュ: なし → フレイムサイクロン", "自分.リザーブ: 10 → 6", "相手.敵A.場所: フィールド → なし", `相手.トラッシュ: なし → ${foeName(500)}`, "相手.ライフ: 5 → 3", "相手.リザーブ: 10 → 13"],
     ignore: /トラッシュのコア/,
 })
 
@@ -163,13 +163,14 @@ scenario({
     start: ux({ deck: deckOf(B6), spirits: [{ card: LVS, cores: 1, label: "Lv1" }, { card: LVS, cores: 3, label: "Lv3" }], ultimates: [{ card: LVU, cores: 1, label: "U3" }] }),
     steps(t) {
         atkX(t)
+        t.act("me", pick(t, "Lv1")()) // Lv4 の X01-4（バトル時 BP-3000）の対象。BP0 でも破壊されない
         t.closeFlash()
         tryBlock(t, "Lv1")
         tryBlock(t, "Lv3")
         tryBlock(t, "U3")
         t.act("opp", { type: "takeLife" })
     },
-    expect: [T(UX), ...deckLines(B6), "相手.ライフ: 5 → 4", "相手.リザーブ: 10 → 11"],
+    expect: [T(UX), ...deckLines(B6), "相手.Lv1.BP: 1000 → 0", "相手.ライフ: 5 → 4", "相手.リザーブ: 10 → 11"],
     ignore: /トラッシュのコア/,
 })
 console.log("=== X01-2 動く：Lv4 のスピリットはブロックできる（同じ Lv 以上） ===")
@@ -221,7 +222,7 @@ scenario({
         tryBlock(t, "装甲持ち")
         t.act("opp", { type: "takeLife" })
     },
-    expect: [T(UX), ...deckLines(B6), "相手.ライフ: 5 → 4", "相手.リザーブ: 10 → 11"],
+    expect: [T(UX), ...deckLines(B6), "相手.装甲持ち.BP: 1000 → 0", "相手.ライフ: 5 → 4", "相手.リザーブ: 10 → 11"],
     ignore: /トラッシュのコア/,
 })
 

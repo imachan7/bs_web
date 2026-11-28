@@ -17,6 +17,7 @@ import { beginMagicUse, finishMagicUseOrDefer } from "./inUse"
 import { handCardBanned, matchesTarget, magicPayAssistCandidates, battlers } from "../../../../shared/rules"
 import { noteCoverage } from "../../../../shared/coverage"
 import { validateCastMagic } from "../RuleValidator"
+import { consumeHandCostDelta } from "../summonCostRules"
 import { magicUseTiming } from "../../../../shared/magicTiming"
 import { passFlashPriority, MAGIC_FREE_OPTIONS, COUNT_IS_BODIES } from "../GameEngine"
 
@@ -164,7 +165,7 @@ export function usableMagicTarget(
     const found = findInstanceAnywhere(state, targetInstanceId)
     if (!found) return targetInstanceId // 見つからない対象は validateCastMagic 側の判定に任せる
     const p1 = state.players.p1.field
-    const ownerPid = [...p1.spirits, ...p1.nexuses, ...p1.combinedBraves].includes(found) ? "p1" : "p2"
+    const ownerPid = [...p1.spirits, ...p1.ultimates, ...p1.nexuses, ...p1.combinedBraves].includes(found) ? "p1" : "p2"
     // 陣営違い（相手限定の効果に自分のスピリット）も捨てる。渡したままだと解決時に「対象にできない」で不発になる
     const sided = action as { side?: string; anySide?: true }
     const side = sided.anySide || sided.side === "both" || sided.side === "any" ? undefined
@@ -318,6 +319,7 @@ export function doCastMagic(
         if (playableIdx !== -1) player.tegamotoPlayable.splice(playableIdx, 1)
     } else {
         player.hand.splice(handIndex, 1)
+        consumeHandCostDelta(state, pid, cardId)
     }
     // 解決し終えるまでは使用中（トラッシュへは最後に置く。magic/inUse.ts）
     beginMagicUse(state, pid, cardId)

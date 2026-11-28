@@ -18,6 +18,17 @@ export function consumeSummonPayByNexusExhaust(state: GameState, pid: PlayerId):
     consumeRule(state, pid, (r) => r.type === "summonPayByNexusExhaustForPid")
 }
 
+export function consumeHandCostDelta(state: GameState, pid: PlayerId, cardId: string): void {
+    for (const r of state.timedEffects) {
+        if (r.target.kind !== "player" || r.target.pid !== pid) continue
+        for (const c of r.content) {
+            if (c.type !== "playerRule" || c.rule.type !== "handCostDeltaForPid" || !c.rule.cardIds) continue
+            const idx = c.rule.cardIds.indexOf(cardId)
+            if (idx !== -1) c.rule.cardIds.splice(idx, 1)
+        }
+    }
+}
+
 // summonExtraDiscard：破棄する手札のインデックス（召喚するカード自身・コストの手札破棄で使うカードは除く）。
 // indices 省略時は条件に合う手札の末尾から自動で選ぶ（UI で選ばせるまでの簡略化。AI・手元からの召喚が通る）
 export function summonExtraDiscardPlan(state: GameState, pid: PlayerId, handIndex: number, card: CardData, indices?: number[], costDiscardIndices?: number[]): { error: string } | { indices: number[] } {

@@ -50,8 +50,10 @@ scenario({
         t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
         t.act("me", { type: "pass" })
         t.act("opp", { type: "castMagic", handIndex: 0, timing: "flash" })
-        t.closeFlash()
-        tryAns(t, yes)
+        t.act("opp", pick(t, IV)())
+        t.act("opp", pick(t, AE)())
+        // 発動の確認で、どちらの破壊を発動の元にするかを選ぶ（戻せるのはその1枚：onlyEventCard）
+        t.act("me", { type: "resolveChoice", option: "コスト2で発動する" })
         tryAns(t, { type: "resolveChoice", cardIndex: 0 })
         tryAns(t, skip)
         t.closeFlash()
@@ -114,10 +116,19 @@ scenario({
     name: "sd23-013-3-ends",
     start: burstSet({ life: 2, spirits: [{ card: C003 }] }, atkers),
     steps(t) {
-        flow(t, IV, true)
+        // 戻せる候補が1枚なので手札に戻すカードは自動で決まる（flow の cardIndex を送らない）
+        t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
+        t.closeFlash()
+        t.act("me", { type: "block", instanceId: t.id(IV) })
+        t.closeFlash()
+        tryAns(t, yes)
+        tryAns(t, yes)
+        tryAns(t, PAY)
+        t.closeFlash()
         t.actRejected("opp", { type: "attack", instanceId: t.id("攻撃役B") })
     },
-    expect: [T_A, `自分.${IV}.場所: フィールド → なし`, `自分.手札: なし → ${IV}`, ...BURST_USED, `自分.トラッシュ: なし → ${N13}`],
+    // アタックステップが終わり、自分のターンのドローまで進む
+    expect: [T_A, `自分.${IV}.場所: フィールド → なし`, "自分.デッキ枚数: 40 → 39", `自分.手札: なし → ${nm(VAN, C003)}`, ...BURST_USED, `自分.トラッシュ: なし → ${N13}`],
     ignore: NOISE,
 })
 console.log("=== 013-3 動かない：バトル終了時にライフのコアが3個以上なら終わらない（次のアタックができる） ===")
@@ -230,7 +241,8 @@ scenario({
         t.closeFlash()
         tryAns(t, yes)
     },
-    expect: ["相手.攻撃役.疲労: false → true", "自分.味方.疲労: false → true"],
+    // BP1000 同士で相打ち（ライフは減らない）
+    expect: ["相手.攻撃役.場所: フィールド → なし", "相手.トラッシュ: なし → 敵BP1000コスト2", "自分.味方.場所: フィールド → なし", "自分.トラッシュ: なし → ロクケラトプス"],
     ignore: NOISE,
 })
 console.log("=== 014-2・014-3 動く：コスト4を払い、相手のスピリット1体を指定すると、そのスピリットはこのターンアタックできない ===")

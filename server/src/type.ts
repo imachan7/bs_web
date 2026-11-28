@@ -339,6 +339,7 @@ export type PlayerRuleDef =
     | { type: "skipSteps"; steps: ("core" | "draw")[] } // 寿命 nextRefresh 専用：行わないステップは開始・終了の誘発も発揮されない。コア・ドローは前のリフレッシュより先に来るので消費せず、リフレッシュステップが使い切る
     | { type: "skipMainStep" } // 寿命 nextRefresh 専用：次の自分のターンのメインステップを行わずアタックステップへ進む（リフレッシュステップで使い切り、そのターンのメインステップ区間で消費）
     | { type: "handCostSetForPid"; value: number } // 手札にあるカードすべてのコストを value にする（後から手札に入ったカードにも効く。軽減はそのコストから適用。複数なら最小）
+    | { type: "handCostDeltaForPid"; amount: number; cardType?: CardType; cardIds?: string[] } // 解決時に手札にあった該当カードの総コストを増減する（手札は cardId 配列で個体IDを持たないため解決時の cardId 多重集合を cardIds に束縛し、使用時に1枚ずつ消費。同名の2枚目を後から引いて両方手札にある間だけ区別できない簡略化）
     | { type: "summonCostSetOnceForPid"; counter: "ownLife"; nameContains: string; cardType: CardType } // 手札の該当カード**1枚**の召喚コストを counter の値にする。対象は召喚するときに宣言する（Q4458）ので、最初に召喚した該当カードで使い切る（summonCostRules.ts）
     | { type: "summonPayByNexusExhaustForPid" } // このターン、スピリット/ブレイヴ**1枚**の召喚で、回復状態の自分のネクサスを好きなだけ疲労させ、1つにつき1コスト払ったことにできる（Q25253〜Q25255。使ったら使い切り）
     | { type: "armorDisabledForPid" } // スピリットの【装甲】が働かない（持っている分もこのターンに得た分も。2026-08-16 ユーザー判断）

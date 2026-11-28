@@ -850,7 +850,18 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
         logTotal: state.log.length,
         winner: state.winner,
         you: viewer,
-        timedEffects: [...state.timedEffects],
+        timedEffects: state.timedEffects.map((r) =>
+            r.target.kind === "player" && r.target.pid !== viewer && r.content.some((c) => c.type === "playerRule" && c.rule.type === "handCostDeltaForPid" && c.rule.cardIds !== undefined)
+                ? {
+                      ...r,
+                      content: r.content.map((c) =>
+                          c.type === "playerRule" && c.rule.type === "handCostDeltaForPid" && c.rule.cardIds !== undefined
+                              ? { ...c, rule: { ...c.rule, cardIds: [] } }
+                              : c,
+                      ),
+                  }
+                : r,
+        ),
         ...(state.extraMainStep ? { extraMainStep: true as const } : {}),
         ...(state.secondMainStep ? { secondMainStep: true as const } : {}),
         ...(state.turnPlayer === viewer && !state.winner && validateEndTurn(state, viewer) !== null ? { endTurnBlocked: true as const } : {}),

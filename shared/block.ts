@@ -168,6 +168,7 @@ export function canBlock(
         for (const c of timedContentsOn(board, attackerInst)) {
             if (c.type !== "unblockable") continue
             if (c.opponentOnly && blockerPid === attackerPid) continue
+            if (c.fromLowerLevelSelf && !(currentLevel(blockerInst).level < currentLevel(attackerInst).level)) continue
             if (c.from === undefined) return "このスピリットはブロックされません"
             if (matchesTarget(board, blockerPid, blockerInst, c.from)) return "このスピリットはこの相手にブロックされません"
         }

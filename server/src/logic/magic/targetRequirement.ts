@@ -50,7 +50,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         if (action.all || action.filter?.lastTarget) return null
         const opp = opponentOf(pid)
         const filter = (action.filter ?? {}) as never
-        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), card.colors, "magic", "other").length === 0
+        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), card.colors, "magic", "other", filter).length === 0
     }
     if (action.type === "removeCores") {
         // 相手のスピリット1体を選ぶ形だけ。コア数は問わない（1個しか無い相手にも使え、何も起きない）
@@ -60,6 +60,12 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         const opp = opponentOf(pid)
         const filter = (action.filter ?? {}) as never
         return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), card.colors, "magic", "other").length === 0
+    }
+    if (action.type === "lendSelfThisTurn") {
+        // 自身の他の節が対象に作用したときしか発火しない見張り（bySelfEffectOnly）だけを貸す節は、単独では対象を取らない効果にならない
+        const lent = card.effects.filter((e) => (e as { lentOnly?: boolean }).lentOnly === true)
+        if (lent.length > 0 && lent.every((e) => (e as { bySelfEffectOnly?: boolean }).bySelfEffectOnly === true)) return true
+        return null
     }
     if (action.type === "exhaust" || (action.type === "refresh" && action.target !== "self") || action.type === "placeCores") return anyStateMissing(state, pid, action, card)
     if (!ONE_TARGET_TYPES.has(action.type)) return null
