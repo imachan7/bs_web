@@ -122,17 +122,7 @@ scenario({
     expect: [],
     ignore: NOISE,
 })
-console.log("=== 015-1 動かない：破棄を断れば何も起きない ===")
-scenario({
-    name: "sd22-015-decline",
-    start: { interactive: true, me: { hand: [M015, G1], deck: deck3() } },
-    steps(t) {
-        cast(t, "main")
-        tryAns(t, skip)
-    },
-    expect: [`自分.手札: ${nm(M015, G1)} → ${nm(G1)}`, `自分.トラッシュ: なし → ${nm(M015)}`],
-    ignore: NOISE,
-})
+// マジックの「〜することで」は使用したことで確認済み。pay の中で聞き直さない（COST_MODEL §10。2026-09-29 ユーザー確定）。断る＝使わない、なので場面は作らない
 console.log("=== 015-2 動く：アタック中のフラッシュで自分のアルティメットを選んで BP+5000 ===")
 scenario({
     name: "sd22-015-flash",

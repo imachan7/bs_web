@@ -2,6 +2,7 @@
 import { scenario } from "./scenario"
 import type { ScenarioCtx } from "./scenario"
 import { B3, B4, B5, G1, MEGA, NOISE, OPP_U, SOKU, U008, U009, VAN, deckLines, deckOf, greenSpiritConditionScenes, nm, skip, sokuScenes, tryAns, verify, verifyParts, verifySD22, yes } from "./sd22green"
+import { pickOption } from "./sd24blue"
 
 console.log("=== 前提: カードの機械確認 ===")
 verifySD22()
@@ -107,6 +108,7 @@ const go9 = (t: ScenarioCtx, answer = yes): void => {
     atk(t, N9)
     tryAns(t, answer)
     tryAns(t, answer) // 候補が2枚以上で選ぶ待ちが出たときのため（出なければ何もしない）
+    if (t.state.pendingChoice?.options?.[0]?.startsWith("コア")) pickOption(t, 0) // 召喚する置くコアの数（Lv）
 }
 console.log("=== 009-2 動く：コスト4の札でヒットし、手札の【神速】持ちのスピリットを無償で召喚できる ===")
 scenario({

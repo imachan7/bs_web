@@ -240,11 +240,12 @@ scenario({
     expect: BURST_LINES,
     ignore: NOISE,
 })
-console.log("=== 013-3 動かない：相手の回復状態のスピリットが（攻撃役の疲労後）いなければ使用できない ===")
+// 「または」の選択肢は対象がいなくても全部出す（2026-08-16 ユーザー確認。control.ts）。どちらを選んでも何も起きない
+console.log("=== 013-3 動かない：相手の回復状態のスピリットが（攻撃役の疲労後）いなければ、どちらを選んでも何も起きない ===")
 scenario({
     name: "sd22-013-pay-no-target",
     start: burst13({}, ATKV),
-    steps: (t) => flow(t, true),
+    steps: (t) => flow(t, true, () => { if (t.state.pendingChoice?.kind === "option") pickOption(t, 0) }),
     expect: BURST_LINES,
     ignore: NOISE,
 })
