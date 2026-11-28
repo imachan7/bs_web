@@ -54,7 +54,7 @@ import {
     instHasTriggerEffect,
     isUntargetableByOpponent, isVirtualSource,
     cardNameContains,
-    matchesTarget,
+    matchesTarget, fieldCandidates,
     timedContentsFor,
     timedContentsOn,
     KEYWORDS,
@@ -305,7 +305,7 @@ export function fireTrigger(
                 if (colors.size < effect.condition.opponentNexusColorsAtLeast) return false
             } else if ("ownSpiritMatches" in effect.condition) {
                 const filter = effect.condition.ownSpiritMatches
-                if (!state.players[owner].field.spirits.some((s) => matchesTarget(state, owner, s, filter, src.instanceId))) return false
+                if (!fieldCandidates(state.players[owner], filter).some((s) => matchesTarget(state, owner, s, filter, src.instanceId))) return false
             } else if ("ownFieldHasColorNexus" in effect.condition) {
                 // 天使キュリオ：発生源の持ち主のフィールドに指定色のネクサスがあるときのみ発火
                 const color = effect.condition.ownFieldHasColorNexus

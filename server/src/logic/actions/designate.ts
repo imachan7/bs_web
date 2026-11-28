@@ -29,7 +29,7 @@ const designateHandler: ActionHandler<"designate"> = (ctx, action) => {
     }
     const matches = (s: Parameters<typeof matchesTarget>[2]): boolean => !chosen.includes(s.instanceId) && matchesTarget(state, pid, s, filter, self?.instanceId)
     // 相手のスピリットは装甲などの「指定されない」を通す（自分のスピリットには働かない）
-    const candidates = action.side === "opponent" ? pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType) : targetableSpirits(state, owner, matches)
+    const candidates = action.side === "opponent" ? pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "other", filter) : targetableSpirits(state, owner, matches, filter)
     const count = action.count ?? 1
     if (action.picked?.settled === true) {
         settleAndFinish(action.picked.ids, candidates.map((s) => s.instanceId))

@@ -22,7 +22,7 @@ import { revertDestroyGroupUsage } from "./triggers"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import { destroySpirit, destroyNexus, returnSpiritToHand } from "./removal"
 import { returnWaitingSpiritToHand } from "./actions/bounce"
-import { matchesTarget } from "../../../shared/rules/targetFilter"
+import { fieldCandidates, matchesTarget } from "../../../shared/rules/targetFilter"
 import { detachBravesOnLeave, detachBravesOnLeaveFree } from "./brave"
 import { unpayableLine } from "./actions/pay"
 import { removeFromField } from "./leaveField"
@@ -1319,7 +1319,7 @@ function tryReviveOnDestroy(
         condition?: { opponentFieldSymbolColorsAtMost: number } | { ownBurstSet: boolean } | { ownFieldOnlyColor: Color; spiritsOnly?: true } | { ownHandAtLeast: number } | { ownSpiritMatches: ResolvedTargetFilter },
     ): boolean => {
         if (!condition) return true
-        if ("ownSpiritMatches" in condition) return player.field.spirits.some((s) => matchesTarget(state, ownerPid, s, condition.ownSpiritMatches, inst.instanceId))
+        if ("ownSpiritMatches" in condition) return fieldCandidates(player, condition.ownSpiritMatches).some((s) => matchesTarget(state, ownerPid, s, condition.ownSpiritMatches, inst.instanceId))
         if ("ownHandAtLeast" in condition) return state.players[ownerPid].hand.length >= condition.ownHandAtLeast
         if ("ownBurstSet" in condition) return (player.burst !== null) === condition.ownBurstSet
         if ("ownFieldOnlyColor" in condition) return ownFieldOnlyColor(state, ownerPid, condition.ownFieldOnlyColor, condition.spiritsOnly)

@@ -87,13 +87,14 @@ export function pickAnySideCandidates(
     sourceColors?: Color[],
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
+    filter?: { kinds?: ("spirit" | "ultimate")[] },
 ): CardInstance[] {
     const opp = opponentOf(owner)
     // 封印された魔導書Lv1：マジックの効果なら、片側だけに変更する選択が済んでいる場合がある
     return applyBothSidesRedirectToCandidates(state, sourceType, [
-        ...pickEnemyCandidates(state, opp, Infinity, matches, sourceColors, sourceType, op),
+        ...pickEnemyCandidates(state, opp, Infinity, matches, sourceColors, sourceType, op, filter),
         // 自分側も待機状態は同じ判定
-        ...targetableSpirits(state, owner, matches),
+        ...targetableSpirits(state, owner, matches, filter),
     ])
 }
 

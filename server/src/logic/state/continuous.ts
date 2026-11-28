@@ -21,7 +21,7 @@ import {
     instIsVanilla,
     isVirtualSource,
     cardNameContains,
-    matchesTarget,
+    matchesTarget, fieldCandidates,
     timedContentsOn,
     timedRecordsOn,
     matchesFamilyFilter,
@@ -795,7 +795,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         if (player.field.spirits.length >= oppCount) continue
                     } else if ("ownSpiritMatches" in effect.condition) {
                         const filter = effect.condition.ownSpiritMatches
-                        if (!player.field.spirits.some((s) => matchesTarget(state, pid, s, filter, source.instanceId))) continue
+                        if (!fieldCandidates(player, filter).some((s) => matchesTarget(state, pid, s, filter, source.instanceId))) continue
                     } else if ("ownBurstSet" in effect.condition) {
                         // SD06-003ワン・ケンゴー：自分がバーストをセットしている間だけ有効
                         if (!player.burstSet) continue

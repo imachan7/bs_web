@@ -666,12 +666,17 @@ export function instCostCantAct(board: Board, inst: CardInstance): boolean {
     return levelCantAct(board, currentLevel(inst).level)
 }
 
+// 「スピリットはアタックできない」と書いた効果はアルティメットに当たらない（ULTIMATE_PLAN B1）。minCost はコスト○以上
+function costBlocksAttack(inst: CardInstance, costs: number[], minCost: number | undefined): boolean {
+    if (card(inst.cardId).type === "ultimate") return false
+    return instAllCosts(inst).some((cost) => costs.includes(cost) || (minCost !== undefined && cost >= minCost))
+}
+
 // BS12-X05戦神乙女ヴィエルジェ：発生源の持ち主から見た**相手**のスピリットのうち、コストが
 // 配列のいずれかと完全一致するものはアタックできない（ブロックは可能。片側限定。cantSpiritStateBraveと同じ
 // 「相手側だけを見る」パターン）
 export function instCantAttackByOpponentCost(board: Board, attackerPid: PlayerId, inst: CardInstance): boolean {
     const opp = attackerPid === "p1" ? "p2" : "p1"
-    const attackerCosts = instAllCosts(inst)
     for (const source of effectSources(board, opp)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -687,7 +692,7 @@ export function instCantAttackByOpponentCost(board: Board, attackerPid: PlayerId
                 (effect.turn === "own") !== (board.turnPlayer === opp)
             )
                 continue
-            if (constraint.type === "opponentCantAttackByCores" ? inst.cores === constraint.cores : attackerCosts.some((cost) => constraint.costs.includes(cost))) {
+            if (constraint.type === "opponentCantAttackByCores" ? inst.cores === constraint.cores : costBlocksAttack(inst, constraint.costs, constraint.minCost)) {
                 noteCoverage(effect, "globalConstraint")
                 return true
             }
@@ -699,13 +704,12 @@ export function instCantAttackByOpponentCost(board: Board, attackerPid: PlayerId
 // 期間つき効果（playerRule "cantAttackByCostForPid"）：コストが配列のいずれかと一致するこのプレイヤーの
 // スピリットはアタックできない（ブロックは可能。globalConstraint opponentCantAttackByCost と同じ判定の期間つき版）
 export function timedCantAttackByCost(board: Board, pid: PlayerId, inst: CardInstance): boolean {
-    return timedPlayerRules(board, pid).some((r) => r.type === "cantAttackByCostForPid" && instAllCosts(inst).some((cost) => r.costs.includes(cost)))
+    return timedPlayerRules(board, pid).some((r) => r.type === "cantAttackByCostForPid" && costBlocksAttack(inst, r.costs, r.minCost))
 }
 
 // 器AW：globalConstraint "cantAttackByCost"（両陣営）：コストが配列のいずれかと完全一致するスピリットは
 // 持ち主を問わずアタックできない（ブロックは可能。opponentCantAttackByCostの両陣営版。BS13-035オリンピアの天使オク）
 export function instCantAttackByCost(board: Board, inst: CardInstance): boolean {
-    const costsOfAttacker = instAllCosts(inst)
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
             const level = currentLevel(source).level
@@ -722,7 +726,7 @@ export function instCantAttackByCost(board: Board, inst: CardInstance): boolean 
                     (effect.turn === "own") !== (board.turnPlayer === pid)
                 )
                     continue
-                if (costsOfAttacker.some((cost) => constraint.costs.includes(cost))) {
+                if (costBlocksAttack(inst, constraint.costs, constraint.minCost)) {
                     noteCoverage(effect, "globalConstraint")
                     return true
                 }
@@ -1141,6 +1145,7 @@ function hasImmunityAgainst(
             }
             // target:"self"＝**発生源自身だけ**（「このスピリットは〜受けない」。SD01-005 タルタルガー）
             if (effect.target === "self" && inst.instanceId !== source.instanceId) continue
+            if (effect.target === "ownAll" && !(effect.kinds ?? ["spirit"]).includes(card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit")) continue
             // familyFilter一致（配列＝OR。matchesFamilyFilterで判定） ‖ includeSelf指定時は発生源自身も対象
             // （BS05白亜の竜使いアルブス：自身は対象系統を持たないが対象に含む）
             if (effect.familyFilter !== undefined) {

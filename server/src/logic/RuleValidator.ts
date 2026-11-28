@@ -770,11 +770,11 @@ export function validateCastMagic(
 
     if (targetInstanceId !== undefined) {
         const exists =
-            findSpirit(state.players[pid], targetInstanceId) !== undefined ||
-            findSpirit(state.players[opponentOf(pid)], targetInstanceId) !==
+            findBattler(state.players[pid], targetInstanceId) !== undefined ||
+            findBattler(state.players[opponentOf(pid)], targetInstanceId) !==
                 undefined
         if (!exists) return "対象のスピリットが見つかりません"
-        const enemyTarget = findSpirit(
+        const enemyTarget = findBattler(
             state.players[opponentOf(pid)],
             targetInstanceId,
         )

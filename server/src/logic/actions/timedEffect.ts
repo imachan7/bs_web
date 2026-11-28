@@ -127,7 +127,7 @@ function rulePid(ctx: Parameters<ActionHandler<"timedEffect">>[0], side: TimedEf
 }
 
 function pickOwnBpTarget(state: GameState, owner: PlayerId, filter: ResolvedTargetFilter, selfInstanceId?: string): CardInstance | null {
-    const mine = targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, selfInstanceId))
+    const mine = targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, selfInstanceId), filter)
     if (state.battle) {
         const battling = mine.find((s) => s.instanceId === state.battle?.attackerInstanceId || s.instanceId === state.battle?.blockerInstanceId)
         if (battling) return battling
@@ -141,7 +141,7 @@ function settleOneTimed(ctx: Parameters<ActionHandler<"timedEffect">>[0], action
     const reentry = redirectReentryId(action)
     const from = reentry !== undefined ? findSpiritAny(state, reentry)?.inst : target
     if (!from) return target
-    const candidates = pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType).map((s) => s.instanceId)
+    const candidates = pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "other", action.filter).map((s) => s.instanceId)
     return settleOne(ctx, action, from, candidates, attemptOf(ctx, "other", "targeted"))
 }
 
@@ -171,7 +171,7 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
     // ponytail: 「まで」も常に N 体まで選ぶ（BP+ は減らす理由が無い）。途中で止めさせるなら skip 付きの選択にする
     if (action.side === "own" && typeof action.count === "number" && action.count > 1 && content.amountCounter === undefined) {
         const chosen = action.chosenIds ?? []
-        const candidates = targetableSpirits(state, owner, (s) => !chosen.includes(s.instanceId) && matchesTarget(state, owner, s, filter, self?.instanceId))
+        const candidates = targetableSpirits(state, owner, (s) => !chosen.includes(s.instanceId) && matchesTarget(state, owner, s, filter, self?.instanceId), filter)
         if (targetInstanceId === undefined && tryInteractiveTargetChoice(state, owner, self, `${sourceName}：BPを増加するスピリットを選んでください（残り${action.count - chosen.length}体）`, candidates, action, null)) return
         const t = targetInstanceId !== undefined ? candidates.find((s) => s.instanceId === targetInstanceId) : [...candidates].sort((a, b) => effectiveBp(state, owner, b) - effectiveBp(state, owner, a))[0]
         if (!t) {
@@ -189,7 +189,7 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
     // 付け替えの答えでの再入では、targetInstanceId は付け替え先の答えなので、選んだ対象は picked から取る
     const attempt = attemptOf(ctx, "other", "targeted")
     const settleCandidateIds = (): string[] =>
-        pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType).map((s) => s.instanceId)
+        pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter).map((s) => s.instanceId)
     if (action.picked) {
         const ids = settleTargets(ctx, action, action.picked.ids, settleCandidateIds(), attempt)
         target = (ids?.[0] !== undefined ? findSpiritAny(state, ids[0])?.inst : undefined) ?? null
@@ -197,7 +197,7 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
         const found = findSpiritAny(state, targetInstanceId)
         if (found && matchesTarget(state, found.pid, found.inst, filter, self?.instanceId)) target = found.inst
     } else if (action.side === "both" && state.interactiveTargets) {
-        const candidates = pickAnySideCandidates(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), srcColors, srcType)
+        const candidates = pickAnySideCandidates(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
         if (candidates.length >= 2) {
             requestChoice(
                 state,
@@ -213,7 +213,7 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
         target = candidates[0] ?? null
     } else if (action.side === "own" && state.interactiveTargets && !filter.lastTarget && !filter.lastBpBuffTarget) {
         // 自分のスピリットが2体以上なら選ばせる（移行で自動選択に落ちていた。2026-10-22 発見）
-        const candidates = targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId))
+        const candidates = targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), filter)
         if (tryInteractiveTargetChoice(state, owner, self, `${sourceName}：BPを増加するスピリットを選んでください`, candidates, action, null)) return
     }
     if (!target && targetInstanceId === undefined) {
@@ -223,7 +223,7 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
                 : pickOwnBpTarget(state, owner, filter, self?.instanceId)
         // 自動で選ぶときは自分のスピリットを優先し、いなければ相手のスピリットから選ぶ
         if (!target && action.side === "both") {
-            target = pickAnySideCandidates(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), srcColors, srcType)[0] ?? null
+            target = pickAnySideCandidates(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), srcColors, srcType, "other", filter)[0] ?? null
         }
     }
     if (!target) {
@@ -373,7 +373,7 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
     // 使った時点の対象を付け替えられる。付け替えた後はその個体だけに効き、後から出たスピリットには効かない（2026-11-19 ユーザー確認）。
     // 個体の記録で置けない content（recorded 以外）が混ざるときは付け替えを聞かず、ルールのまま置く
     if (action.content.every(isRecorded)) {
-        const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId)))
+        const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId), filter))
         const settled = settleList(ctx, action, now, attemptOf(ctx, "other", "area"))
         if (settled === null) return
         // 付け替えたかは持ち主の答えで見る（該当が元から1体だけでも、付け替えたら後から出たものには効かない）
@@ -635,8 +635,8 @@ function placeUnblockable(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
     } else {
         const candidates =
             action.side === "both"
-                ? pickAnySideCandidates(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), ctx.srcColors, ctx.srcType)
-                : targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId))
+                ? pickAnySideCandidates(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), ctx.srcColors, ctx.srcType, "other", filter)
+                : targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), filter)
         if (candidates.length === 0) {
             log(state, `${sourceName}：条件に合うスピリットがいなかった。`)
             return
@@ -755,8 +755,8 @@ function placeOwnOne(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: T
         return
     }
     const candidates = enemy
-        ? pickEnemyCandidates(state, ctx.opp, Infinity, (s) => matchesTarget(state, ctx.opp, s, filter, self?.instanceId), ctx.srcColors, ctx.srcType)
-        : targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId))
+        ? pickEnemyCandidates(state, ctx.opp, Infinity, (s) => matchesTarget(state, ctx.opp, s, filter, self?.instanceId), ctx.srcColors, ctx.srcType, "other", filter)
+        : targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), filter)
     if (candidates.length === 0) {
         log(state, `${sourceName}：対象のスピリットがいなかった。`)
         return
@@ -847,7 +847,7 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
         // count 体に1体ずつ（選んだ個体は chosenIds で除く）
         const total = typeof action.count === "number" ? action.count : 1
         const chosen = action.chosenIds ?? []
-        const candidates = targetableSpirits(state, owner, (s) => !chosen.includes(s.instanceId) && matchesTarget(state, owner, s, filter, self?.instanceId))
+        const candidates = targetableSpirits(state, owner, (s) => !chosen.includes(s.instanceId) && matchesTarget(state, owner, s, filter, self?.instanceId), filter)
         if (targetInstanceId === undefined && tryInteractiveTargetChoice(state, owner, self, `${sourceName}：シンボルを追加するスピリットを選んでください`, candidates, action, null)) return
         const target = targetInstanceId !== undefined ? candidates.find((s) => s.instanceId === targetInstanceId) : candidates[0]
         if (!target) {
@@ -909,7 +909,7 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             target = moved ?? null
         }
     } else if (action.side === undefined && action.target !== "self") {
-        const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => matchesFilter(s, opp), srcColors, srcType)
+        const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => matchesFilter(s, opp), srcColors, srcType, "other", filter)
         if (tryInteractiveTargetChoice(state, owner, self, `${sourceName}：シンボルを変えるスピリットを選んでください`, candidates, action, null)) return
         const best = pickEnemyByBp(state, opp, Infinity, (s) => matchesFilter(s, opp), srcColors, srcType)
         if (best) {
@@ -957,7 +957,7 @@ function placeSymbolLossRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], a
     }
     // 色は action に焼き込む（付け替えの確認を挟んでも、再入で色を選び直さない）
     const settledAction: TimedEffect = { ...action, content: [{ ...content, color }] }
-    const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId)))
+    const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId), filter))
     const settled = settleList(ctx, settledAction, now, attemptOf(ctx, "other", "area"))
     if (settled === null) return
     if (action.picked?.settled === true && settled.length === 1 && ctx.targetInstanceId === settled[0]!.instanceId) {

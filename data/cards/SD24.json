@@ -1033,6 +1033,29 @@
       ]
      }
     }
+   },
+   {
+    "id": "SD24-011-e2",
+    "kind": "aura",
+    "levels": [
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "amount": 3000,
+     "filter": {
+      "family": "闘神",
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     },
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "own"
+     }
+    }
    }
   ]
  },
@@ -1176,17 +1199,8 @@
        "type": "playerRule",
        "rule": {
         "type": "cantAttackByCostForPid",
-        "costs": [
-         4,
-         5,
-         6,
-         7,
-         8,
-         9,
-         10,
-         11,
-         12
-        ]
+        "costs": [],
+        "minCost": 4
        }
       }
      ],
@@ -1437,6 +1451,24 @@
        }
       }
      ]
+    }
+   },
+   {
+    "id": "SD24-X01-e2",
+    "kind": "immunityGrant",
+    "levels": [
+     4
+    ],
+    "target": "ownAll",
+    "familyFilter": "闘神",
+    "against": "magic",
+    "kinds": [
+     "spirit",
+     "ultimate"
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
     }
    }
   ],

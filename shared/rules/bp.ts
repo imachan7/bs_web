@@ -312,7 +312,7 @@ export function checkAuraCondition(
     }
     if ("ownSpiritMatches" in condition) {
         const filter = condition.ownSpiritMatches as unknown as ResolvedTargetFilter
-        return player.field.spirits.some((s) => matchesTarget(board, sourcePid, s, filter))
+        return fieldCandidates(player, filter).some((s) => matchesTarget(board, sourcePid, s, filter))
     }
     if ("opponentSpiritMatches" in condition) {
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
@@ -432,7 +432,7 @@ export function auraAppliesTo(
     }
     // target === "ownAll"：発生源の持ち主のスピリットすべて（ネクサスは対象外）
     if (sourcePid !== targetOwnerPid) return false
-    if (!isSpiritOnField(board, targetOwnerPid, targetInst.instanceId)) return false
+    if (!fieldCandidates(board.players[targetOwnerPid], aura.filter).some((s) => s.instanceId === targetInst.instanceId)) return false
     if (aura.filter && !matchesTarget(board, targetOwnerPid, targetInst, aura.filter, sourceInst.instanceId)) return false
     if (aura.refreshedOnly === true && targetInst.isRested) return false
     if (aura.summonedByFilter !== undefined && targetInst.summonedBy !== aura.summonedByFilter) {
