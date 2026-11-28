@@ -37,7 +37,7 @@ const ult = [
 const spi = [{ name: "オードラン", c: "red", lv: 1, bp: 1000, cores: 2 }, { name: "槍兵のジェフリー", c: "blue", lv: 1, bp: 2000, cores: 1 }]
 function card(x, isUlt) {
   const sub = x.c2 ?? x.c
-  const sym = isUlt ? `<span class="sym-icon" style="background:linear-gradient(135deg,#f1d27a,#8a6a1c)" data-color-label="極"></span>` : `<span class="sym-icon bg-${x.c}" data-color-label=""></span>`
+  const sym = isUlt ? `<span class="sym-icon bg-ultimate" data-color-label=""></span>` : `<span class="sym-icon bg-${x.c}" data-color-label=""></span>`
   return `<div class="card${isUlt ? " ultimate" : ""}" title="${x.name}" style="--c-main: var(--c-${x.c}); --c-sub: var(--c-${sub}); --frame: linear-gradient(var(--c-${x.c}), var(--c-${sub}));">
     <div class="name">${x.name}</div>
     <div class="cost-badge cost-spirit">${isUlt ? 6 : 1}</div>
