@@ -831,7 +831,7 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
         return
     }
     player.life -= count
-    recordLifeLoss(state, owner, count, self)
+    recordLifeLoss(state, owner, count, self, "cost")
     depositTo(state, owner, action.to ?? "trash", count, "ライフ")
     if (settleLifeZero(state, owner) !== "lost" && count > 0) fireFieldEventTriggers(state, owner, "ownLifeLost")
 }
@@ -853,7 +853,7 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
         return
     }
     player.life -= n
-    recordLifeLoss(state, opp, n, self)
+    recordLifeLoss(state, opp, n, self, "effect")
     depositTo(state, opp, action.to ?? "reserve", n, "ライフ")
     settleLifeZero(state, opp)
 }

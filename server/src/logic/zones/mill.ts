@@ -389,7 +389,7 @@ export function payDeckMillNegateCost(
     if ("ownLifeToReserve" in effect.cost) {
         const paid = effect.cost.ownLifeToReserve
         player.life -= paid
-        recordLifeLoss(state, pid, paid, source)
+        recordLifeLoss(state, pid, paid, source, "cost")
         player.reserve += paid
         log(
             state,

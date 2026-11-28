@@ -350,7 +350,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             return
         }
         player.life -= dealt
-        recordLifeLoss(state, opp, dealt, self)
+        recordLifeLoss(state, opp, dealt, self, "effect")
         // dest:"trash" はトラッシュ行き（リザーブと違い、そのままでは再利用されない。BS08機神獣インフェニット・ヴォルスLv3）
         // dest:"void" はボイド行き（ゲームから完全に取り除く。BS15-027虚天帝ホウオウガ）
         if (action.dest === "trash") player.trashCores += dealt

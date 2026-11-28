@@ -120,7 +120,7 @@ function applyNormalLifeDamage(state: GameState, attackerPid: PlayerId, attacker
     const toVoid = activeConstraints(state, attackerPid, attacker).some((c) => c.type === "lifeDamageToVoid") || timedTo === "void"
     const toTrash = !toVoid && (timedTo === "trash" || lifeDamageToTrashByOwnerSource(state, attackerPid, attacker))
     defender.life -= dealt
-    recordLifeLoss(state, defenderPid, dealt, attacker)
+    recordLifeLoss(state, defenderPid, dealt, attacker, "attack")
     noteLifeGuardTotal(state, { pid: defenderPid, amount: dealt, cause: "attack", actorPid: attackerPid, sourceInstance: attacker }, dealt)
     if (toVoid) {
         log(

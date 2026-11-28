@@ -96,6 +96,7 @@ export interface CardInstance {
     kyoshuUsed?: { turn: number; count: number } // 【強襲】をこのターン何回使ったか（turnがstate.turnと一致する間だけ有効。BS07）
     timedSymbolsAdded?: Color[] // このターンの間の色指定の追加シンボル（timedExtraSymbols と同じく写し。symbolAdd.color）
     timedExtraSymbols?: number // このターンの間の追加シンボル数（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）
+    lifeDealtGuardedThisTurn?: Record<string, Partial<Record<PlayerId, number>>> // lifeGuard per:"sourceWhileActive" 用。キー＝その lifeGuard を持つ効果の id。ターン終了で消える
     lifeDealtThisTurn?: Partial<Record<PlayerId, number>> // このターンにこのスピリットがライフを減らした量。減らされた側のプレイヤーごとの累計（アタック・効果・コストの合算。SD06-010 / BS15共通器はプレイヤーごとに数える）
     // （ブロック時には発揮しない。ターン終了でリセット。fireTriggerが参照。GameState の同名フラグは両陣営全体版で、こちらは個体単位。BS07マクラーンスラッシュ）
     heavyArmorColorsGranted?: Color[] // 【重装甲】の対象色のうち、**毎回算出が要るもの**（合体中のブレイヴが持つ静的【重装甲】のホストへの反映と、colorsFrom:"selfColors"＝【重装甲：可変】）。

@@ -16,7 +16,7 @@ const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ct
         return
     }
     target.life -= moved
-    recordLifeLoss(state, opp, moved, ctx.self)
+    recordLifeLoss(state, opp, moved, ctx.self, "effect")
     target.reserve += moved
     log(state, `${sourceName}：${target.name}のライフのコア${moved}個をリザーブに置いた。`)
     if (settleLifeZero(state, opp) === "lost") return

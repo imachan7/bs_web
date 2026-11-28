@@ -72,7 +72,7 @@ function take(ctx: ActionCtx, src: Src, n: number): number {
         // 払えばライフが0になる分は、床の効果があれば払えない（COST_MODEL §9）
         if (t <= 0 || !canPayLife(state, lifeCostQuery(owner, t, ctx.self))) return 0
         player.life -= t
-        recordLifeLoss(state, owner, t, ctx.self)
+        recordLifeLoss(state, owner, t, ctx.self, "cost")
         settleLifeZero(state, owner)
         return t
     }

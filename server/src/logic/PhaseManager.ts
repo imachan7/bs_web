@@ -504,6 +504,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
                 inst.blockConstraintNegatedThisTurn = false
                 inst.tempAlsoCosts = []
                 delete inst.lifeDealtThisTurn
+                delete inst.lifeDealtGuardedThisTurn
             }
         }
         // このターンの間スピリットとして扱われていたネクサス（BS03ゴーレムクラフト）をネクサスへ戻す。
