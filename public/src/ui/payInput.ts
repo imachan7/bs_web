@@ -28,7 +28,7 @@ export function savePayMode(mode: "auto" | "manual"): void {
 }
 
 export function payModeLabel(mode: "auto" | "manual"): string {
-    return mode === "manual" ? "🪙 支払い：手動" : "🪙 支払い：自動"
+    return mode === "manual" ? "支払い：手動" : "支払い：自動"
 }
 
 export function payModeHint(mode: "auto" | "manual"): string {

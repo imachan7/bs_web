@@ -47,6 +47,7 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
 
     const reserve = slotOf("reserve", side, "リザーブ", String(p.reserve))
     if (reserve) {
+        reserve.classList.add("mat-reserve")
         reserve.appendChild(cores(p.reserve))
         if (p.soulCore?.zone === "reserve") reserve.firstElementChild!.append(Object.assign(document.createElement("img"), { src: "/imgs/soulcore.png", className: "soul-core-inline", alt: "[ソウルコア]" }))
         // renderInfo のリザーブ欄と同じ判定（コアの移動元・取り先として押せる）
@@ -60,8 +61,16 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
 
     const deck = slotOf("deck", side, "デッキ", "")
     if (deck) {
+        deck.classList.add("mat-deck")
+        if (p.deckCount === 0) deck.classList.add("is-empty")
         deck.dataset.millBox = pid
         markMillCount(deck.querySelector<HTMLElement>(".mat-n")!, "deck", pid, p.deckCount, "", "枚")
+        const body = document.createElement("div")
+        body.className = "mat-deck-body"
+        const stack = document.createElement("div")
+        stack.className = "mat-deck-stack"
+        body.appendChild(stack)
+        deck.appendChild(body)
     }
 
     const trash = slotOf("trash", side, "トラッシュ", "")

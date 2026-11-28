@@ -45,7 +45,7 @@ export function renderInfo(
     // ライフダメージのGameEventがあれば演出用クラスを付与（一過性のアニメーションなので毎描画で再生されるだけでよい）
     const items: [string, string][] = [
         // 名前だけ出す。「あなた:」「相手:」は場の位置と枠の色で分かる（2026-11-25 ユーザー指摘）
-        ["", p.name],
+        ["player-name", p.name],
         // 「⏵ターン中」は出さない。上の行の「ターンN（あなた／相手）」と場の枠の色で分かり、同じことの二重だった（2026-11-25 ユーザー指摘で PC も外した）
         ["life" + (lifeDamaged ? " life-changed" : ""), `❤ ${p.life}`],
         // ソウルコアはコア数値に含まれない（docs/design/SOULCORE.md 案A-outside）。
@@ -60,10 +60,10 @@ export function renderInfo(
         // セットしているかはバーストの枠（裏面）で分かるので文字にしない（2026-11-24 ユーザー）。
         // ターン1回の制限を使ったことは枠からは分からないので、自分側だけ残す
         ...((isSelf && p.burstSet && p.burstSetThisTurn
-            ? [["", "バーストはこのターンセット済み"]]
+            ? [["burst-status", "バーストはこのターンセット済み"]]
             : []) as [string, string][]),
         ["deck-n", `デッキ ${p.deckCount}枚`],
-        ["", isSelf ? `手札 ${p.handCount}枚` : `相手手札 ${p.handCount}枚`],
+        ["hand-count", isSelf ? `手札 ${p.handCount}枚` : `相手手札 ${p.handCount}枚`],
         ["trash-n", `トラッシュ ${p.trashCards.length}枚`],
     ]
 

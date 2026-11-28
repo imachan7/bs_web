@@ -682,7 +682,9 @@ export function render(view: GameView, ui: UiState): void {
             .join(" / ")
     }
 
-    $("turn-info").textContent = `ターン${view.turn}（${myTurn ? "あなた" : "相手"}）`
+    const turnInfo = $("turn-info")
+    turnInfo.textContent = `ターン${view.turn}（${myTurn ? "あなた" : "相手"}）`
+    turnInfo.dataset.turn = myTurn ? "mine" : "opp"
     document.querySelectorAll(".phase-step").forEach(el => {
         el.classList.remove("active")
         if ((el as HTMLElement).dataset.phase === view.phase) {

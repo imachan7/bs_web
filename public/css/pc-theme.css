@@ -1,0 +1,1788 @@
+/* ============================================================================
+   PC版（デスクトップ）専用デザイン：実卓マット基調＋くっきり縁（3案比較）
+   - グラデーション・グラスモーフィズム・ぼかし影・絵文字・英字キャッチコピーを排除
+   - 面ごとの明度差（外卓 ＜ パネル ＜ フィールド枠）と明確な 1px〜1.5px の縁で視認性を確保
+   - モバイル・タブレット幅（900px未満 / バトル1100px未満）には一切影響しない
+   ============================================================================ */
+
+/* ---- テーマ切替バー（PC幅のみ表示） ---- */
+#pc-theme-switcher {
+    display: none;
+}
+
+@media (min-width: 900px) {
+    #pc-theme-switcher {
+        position: fixed;
+        left: 14px;
+        bottom: 14px;
+        z-index: 950;
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 4px;
+        background: var(--t-panel, #1b201c);
+        border: 1.5px solid var(--t-border-strong, #6b776d);
+        border-radius: 3px;
+        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", sans-serif;
+        font-size: 11px;
+        line-height: 1;
+    }
+
+    #pc-theme-switcher .pc-theme-title {
+        padding: 0 7px;
+        color: var(--t-muted, #aba698);
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    #pc-theme-switcher button {
+        padding: 5px 9px;
+        border: 1px solid transparent;
+        border-radius: 2px;
+        background: transparent;
+        color: var(--t-text, #f0ebe0);
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.2;
+        cursor: pointer;
+        box-shadow: none;
+        transition: background-color 0.12s, border-color 0.12s;
+    }
+
+    #pc-theme-switcher button:hover {
+        background: var(--t-surface, #262c28);
+        border-color: var(--t-border, #4a544c);
+        transform: none;
+    }
+
+    #pc-theme-switcher button.active {
+        background: var(--t-accent, #c99d4a);
+        border-color: var(--t-accent, #c99d4a);
+        color: var(--t-accent-fg, #111311);
+        font-weight: 700;
+    }
+
+    #pc-theme-switcher .pc-theme-fold {
+        margin-left: 2px;
+        padding: 5px 7px;
+        color: var(--t-muted, #aba698);
+        border-left: 1px solid var(--t-border, #4a544c);
+        border-radius: 0 2px 2px 0;
+    }
+
+    #pc-theme-switcher.folded .pc-theme-title,
+    #pc-theme-switcher.folded button[data-theme] {
+        display: none;
+    }
+
+    #pc-theme-switcher.folded .pc-theme-fold {
+        margin-left: 0;
+        border-left: none;
+        border-radius: 2px;
+        color: var(--t-text, #f0ebe0);
+        font-weight: 700;
+    }
+}
+
+/* ============================================================================
+   テーマ別カラートークン（縁の明確さと面の明度差を重視した3案）
+   ============================================================================ */
+
+/* 案3A: 実卓マット（深緑灰フェルト × くっきり象牙・真鍮縁 × 朱） */
+:root[data-pc-theme="tabletop"] {
+    --t-bg: #101412;
+    --t-table-bg: #0D110F;
+    --t-panel: #191F1B;
+    --t-surface: #222924;
+    --t-surface-hover: #2B342E;
+    --t-field-opp: #1B1D1C;
+    --t-field-self: #18201B;
+    --t-pod-head: #242B26;
+    --t-border: #49544C;
+    --t-border-strong: #6E7D72;
+    --t-border-opp: #B0544A;
+    --t-border-self: #B59352;
+    --t-border-life: #C75246;
+    --t-border-reserve: #6E95AD;
+    --t-border-burst: #C29644;
+    --t-head-life: #2E1A18;
+    --t-head-reserve: #17252E;
+    --t-head-burst: #2A2214;
+    --t-text: #F2EDE2;
+    --t-muted: #B0AB9D;
+    --t-accent: #CC9F4B;
+    --t-accent-hover: #DCB262;
+    --t-accent-fg: #121412;
+    --t-danger: #B83A2E;
+    --t-danger-hover: #CF4436;
+    --t-danger-bg: #2D1816;
+    --t-danger-border: #C4564B;
+    --t-danger-text: #F7B6AE;
+    --t-warn: #CC9F4B;
+    --t-warn-bg: #2B2314;
+    --t-warn-border: #B58C3F;
+    --t-warn-text: #F2D38F;
+    --t-ok: #3B9960;
+    --t-ok-hover: #47B070;
+    --t-ok-bg: #16291D;
+    --t-ok-text: #8AE0AB;
+    --t-life: #F27466;
+    --t-reserve: #8CC4E6;
+    --t-phase-active-bg: #CC9F4B;
+    --t-phase-active-fg: #121412;
+    --t-card-bg: #222824;
+    --t-card-border: #6E7D72;
+    --t-card-text: #F2EDE2;
+    --t-card-muted: #B8B3A5;
+    --t-nexus-bg: #242C27;
+    --t-zone-stamp: rgba(242, 237, 226, 0.24);
+    --t-radius: 3px;
+    --t-font: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+}
+
+/* 案3B: 黒檀×シャンパン金（競合系クラシック漆黒 × くっきり銀灰・シャンパン金縁） */
+:root[data-pc-theme="obsidian"] {
+    --t-bg: #0D0F13;
+    --t-table-bg: #0A0C0F;
+    --t-panel: #151920;
+    --t-surface: #1E232D;
+    --t-surface-hover: #282F3C;
+    --t-field-opp: #18171C;
+    --t-field-self: #151A22;
+    --t-pod-head: #202631;
+    --t-border: #464F60;
+    --t-border-strong: #6A768C;
+    --t-border-opp: #B5544C;
+    --t-border-self: #C7B082;
+    --t-border-life: #CC5449;
+    --t-border-reserve: #6E97BD;
+    --t-border-burst: #CCB381;
+    --t-head-life: #2E1918;
+    --t-head-reserve: #162330;
+    --t-head-burst: #292319;
+    --t-text: #F3F0EA;
+    --t-muted: #A9B0BE;
+    --t-accent: #D9C296;
+    --t-accent-hover: #E6D2AB;
+    --t-accent-fg: #111317;
+    --t-danger: #BA3B30;
+    --t-danger-hover: #D14539;
+    --t-danger-bg: #2D1817;
+    --t-danger-border: #C4584E;
+    --t-danger-text: #F8B9B2;
+    --t-warn: #D9B76E;
+    --t-warn-bg: #292216;
+    --t-warn-border: #B89852;
+    --t-warn-text: #F2DB9F;
+    --t-ok: #3B9663;
+    --t-ok-hover: #47AD73;
+    --t-ok-bg: #15281E;
+    --t-ok-text: #8AE0B0;
+    --t-life: #F5786C;
+    --t-reserve: #91C2EC;
+    --t-phase-active-bg: #D9C296;
+    --t-phase-active-fg: #111317;
+    --t-card-bg: #1D222B;
+    --t-card-border: #6A768C;
+    --t-card-text: #F3F0EA;
+    --t-card-muted: #B0B7C4;
+    --t-nexus-bg: #222732;
+    --t-zone-stamp: rgba(243, 240, 234, 0.22);
+    --t-radius: 3px;
+    --t-font: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+}
+
+/* 案3C: 白マット（印刷プレイマット × くっきり墨縁） */
+:root[data-pc-theme="light"] {
+    --t-bg: #F3F2EE;
+    --t-table-bg: #E5E3DC;
+    --t-panel: #FFFFFF;
+    --t-surface: #F7F6F2;
+    --t-surface-hover: #ECEAE3;
+    --t-field-opp: #FAF8F6;
+    --t-field-self: #FFFFFF;
+    --t-pod-head: #F1EFE9;
+    --t-border: #B9B6AC;
+    --t-border-strong: #6E6C64;
+    --t-border-opp: #B84238;
+    --t-border-self: #1E3A5F;
+    --t-border-life: #B83A2E;
+    --t-border-reserve: #2B5B84;
+    --t-border-burst: #9C7228;
+    --t-head-life: #FBECEB;
+    --t-head-reserve: #EBF2F8;
+    --t-head-burst: #FBF4E4;
+    --t-text: #141413;
+    --t-muted: #52514C;
+    --t-accent: #141413;
+    --t-accent-hover: #2E2D2A;
+    --t-accent-fg: #FFFFFF;
+    --t-danger: #B3261E;
+    --t-danger-hover: #931D16;
+    --t-danger-bg: #FCECEB;
+    --t-danger-border: #C45249;
+    --t-danger-text: #8C1D18;
+    --t-warn: #9A5B13;
+    --t-warn-bg: #FDF4E1;
+    --t-warn-border: #C48E35;
+    --t-warn-text: #7A460B;
+    --t-ok: #1B6E3D;
+    --t-ok-hover: #14572F;
+    --t-ok-bg: #EAF6EE;
+    --t-ok-text: #155A31;
+    --t-life: #B3261E;
+    --t-reserve: #1E4E79;
+    --t-phase-active-bg: #141413;
+    --t-phase-active-fg: #FFFFFF;
+    --t-card-bg: #FFFFFF;
+    --t-card-border: #7A7870;
+    --t-card-text: #141413;
+    --t-card-muted: #4A4944;
+    --t-nexus-bg: #ECEAE3;
+    --t-zone-stamp: rgba(20, 20, 19, 0.25);
+    --t-radius: 3px;
+    --t-font: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+}
+
+/* ============================================================================
+   1. PC ロビー画面（min-width: 900px / legacy以外）
+   ============================================================================ */
+@media (min-width: 900px) {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) body {
+        font-family: var(--t-font);
+        background: var(--t-bg);
+        color: var(--t-text);
+        font-size: 14px;
+        line-height: 1.6;
+        min-height: 100vh;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) button {
+        border-radius: var(--t-radius);
+        box-shadow: none;
+        font-family: inherit;
+        transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) button:active {
+        transform: none;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 32px 36px 76px;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        text-align: left;
+    }
+
+    /* ヘッダー */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-top {
+        align-items: center;
+        padding-bottom: 16px;
+        margin-bottom: 22px;
+        border-bottom: 1.5px solid var(--t-border-strong);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby .lobby-top h1 {
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        color: var(--t-text);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-links {
+        gap: 10px;
+        font-size: 13px;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-links a {
+        color: var(--t-text);
+        padding: 5px 11px;
+        border: 1px solid var(--t-border);
+        border-radius: var(--t-radius);
+        background: var(--t-panel);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-links a:hover {
+        border-color: var(--t-border-strong);
+        background: var(--t-surface);
+    }
+
+    /* 名前・デッキバー */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-player {
+        grid-template-columns: minmax(0, 210px) minmax(0, 1fr) auto;
+        gap: 10px 16px;
+        padding: 16px 20px;
+        background: var(--t-panel);
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-field {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--t-muted);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-field input,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-field select,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode-inline input,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode-inline select {
+        padding: 9px 12px;
+        border-radius: var(--t-radius);
+        border: 1px solid var(--t-border-strong);
+        background: var(--t-bg);
+        color: var(--t-text);
+        font-size: 14px;
+        line-height: 1.4;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-field input:focus,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-field select:focus,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode-inline input:focus,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode-inline select:focus {
+        outline: none;
+        border-color: var(--t-accent);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby .lobby-player #deck-builder-link {
+        padding: 9px 16px;
+        border: 1.5px solid var(--t-accent);
+        border-radius: var(--t-radius);
+        background: var(--t-surface);
+        color: var(--t-text);
+        font-size: 13.5px;
+        font-weight: 700;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby .lobby-player #deck-builder-link:hover {
+        background: var(--t-accent);
+        color: var(--t-accent-fg);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .starter-toggle {
+        font-size: 12.5px;
+        color: var(--t-muted);
+        opacity: 1;
+    }
+
+    /* ロビー本体 */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-body {
+        grid-template-columns: minmax(0, 1fr) 340px;
+        gap: 28px 32px;
+        margin-top: 26px;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-heading {
+        font-size: 13.5px;
+        font-weight: 700;
+        color: var(--t-text);
+        margin: 0 0 12px;
+        padding-bottom: 8px;
+        border-bottom: 1.5px solid var(--t-border-strong);
+    }
+
+    /* 対戦モード：くっきり1.5px外枠＋1px罫線の4区画 */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0;
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+        background: var(--t-panel);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode {
+        padding: 18px 20px;
+        border: none;
+        border-radius: 0;
+        background: transparent;
+        gap: 6px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode:nth-child(odd) {
+        border-right: 1px solid var(--t-border);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode:nth-child(-n+2) {
+        border-bottom: 1px solid var(--t-border);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode-primary {
+        background: var(--t-surface);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode h3 {
+        font-size: 15.5px;
+        font-weight: 700;
+        color: var(--t-text);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode > p {
+        font-size: 13px;
+        line-height: 1.6;
+        color: var(--t-muted);
+        margin: 0 0 12px;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #random-match-btn {
+        background: var(--t-accent);
+        color: var(--t-accent-fg);
+        border: 1.5px solid var(--t-accent);
+        font-weight: 700;
+        font-size: 14px;
+        padding: 10px 16px;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #random-match-btn:hover {
+        background: var(--t-accent-hover);
+        border-color: var(--t-accent-hover);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode .btn-outline {
+        background: var(--t-surface);
+        border: 1px solid var(--t-border-strong);
+        color: var(--t-text);
+        font-weight: 700;
+        font-size: 13.5px;
+        padding: 9px 14px;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode .btn-outline:hover {
+        background: var(--t-surface-hover);
+        border-color: var(--t-accent);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .cancel-btn {
+        background: var(--t-danger);
+        color: #FFFFFF;
+        border: 1px solid var(--t-danger);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .cancel-btn:hover {
+        background: var(--t-danger-hover);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .match-waiting-text,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #waiting-message {
+        color: var(--t-warn-text);
+        animation: none;
+    }
+
+    /* いまのロビー */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-live {
+        padding: 16px 18px;
+        background: var(--t-panel);
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-counts {
+        padding: 9px 12px;
+        margin: 0 0 10px;
+        background: var(--t-surface);
+        border: 1px solid var(--t-border);
+        border-radius: var(--t-radius);
+        color: var(--t-text);
+        font-size: 13px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-live .lobby-rooms li {
+        border-top: 1px solid var(--t-border);
+        padding: 10px 4px;
+        font-size: 13.5px;
+        color: var(--t-muted);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-live .lobby-rooms button {
+        background: var(--t-accent);
+        color: var(--t-accent-fg);
+        font-size: 12px;
+        font-weight: 700;
+        padding: 5px 12px;
+    }
+
+    /* 最新のアップデート */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby .lobby-announcements {
+        padding: 16px 20px;
+        background: var(--t-panel);
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+        box-shadow: none;
+        backdrop-filter: none;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .announcement-header {
+        font-size: 13.5px;
+        font-weight: 700;
+        color: var(--t-text);
+        border-bottom: 1.5px solid var(--t-border-strong);
+        padding-bottom: 8px;
+        margin-bottom: 0;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .announcement-list {
+        gap: 0;
+        max-height: 250px;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .announcement-item {
+        display: grid;
+        grid-template-columns: 168px minmax(0, 1fr);
+        align-items: baseline;
+        gap: 12px;
+        padding: 10px 6px;
+        border: none;
+        border-bottom: 1px solid var(--t-border);
+        border-radius: 0;
+        background: transparent;
+        transition: background-color 0.1s;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .announcement-item:last-child {
+        border-bottom: none;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .announcement-item:hover {
+        background: var(--t-surface);
+        transform: none;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .announcement-meta {
+        gap: 8px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .announcement-meta .date {
+        font-size: 12px;
+        color: var(--t-muted);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .announcement-meta .badge {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 1px 7px;
+        border-radius: 2px;
+        box-shadow: none;
+        background: var(--t-surface);
+        color: var(--t-text);
+        border: 1px solid var(--t-border-strong);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .badge.new {
+        background: var(--t-ok-bg);
+        color: var(--t-ok-text);
+        border-color: var(--t-ok);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .badge.fix {
+        background: var(--t-danger-bg);
+        color: var(--t-danger-text);
+        border-color: var(--t-danger-border);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .badge.update,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .badge.info {
+        background: var(--t-surface);
+        color: var(--t-muted);
+        border-color: var(--t-border);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .announcement-text {
+        font-size: 13.5px;
+        line-height: 1.6;
+        color: var(--t-text);
+    }
+
+    /* 説明フッター */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby .seo-description {
+        margin-top: 28px !important;
+        padding: 18px 20px !important;
+        background: var(--t-panel) !important;
+        border: 1px solid var(--t-border) !important;
+        border-radius: var(--t-radius) !important;
+        color: var(--t-muted) !important;
+        font-size: 13px !important;
+        line-height: 1.7 !important;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby .seo-description h2,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby .seo-description h3 {
+        color: var(--t-text) !important;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby .seo-description > div {
+        border-top-color: var(--t-border) !important;
+        color: var(--t-muted) !important;
+    }
+}
+
+/* ============================================================================
+   2. PC バトル画面（min-width: 1100px / legacy以外）
+   ============================================================================ */
+@media (min-width: 1100px) {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:not(.hidden) {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background: var(--t-table-bg);
+        color: var(--t-text);
+    }
+
+    /* ---- 上部ステータスバー ---- */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar {
+        position: sticky;
+        top: 0;
+        z-index: 140;
+        gap: 6px;
+        padding: 6px 16px;
+        background: var(--t-panel);
+        border-bottom: 1.5px solid var(--t-border-strong);
+        font-size: 12.5px;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar #btn-toggle-trash {
+        display: none;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar .log-toggle-btn {
+        padding: 4px 11px;
+        font-size: 12px;
+        font-weight: 700;
+        border-radius: var(--t-radius);
+        background: var(--t-surface);
+        border: 1px solid var(--t-border-strong);
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar .log-toggle-btn:hover {
+        background: var(--t-surface-hover);
+        border-color: var(--t-accent);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar #btn-bug-report.log-toggle-btn {
+        color: var(--t-warn-text) !important;
+        border-color: var(--t-warn-border) !important;
+        background: var(--t-warn-bg);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar #btn-surrender.log-toggle-btn {
+        color: var(--t-danger-text) !important;
+        border-color: var(--t-danger-border) !important;
+        background: var(--t-danger-bg);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .display-settings {
+        padding: 10px 12px;
+        background: var(--t-panel);
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+        box-shadow: none;
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .display-settings legend {
+        color: var(--t-muted);
+    }
+
+    /* ターンバッジ */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #turn-info {
+        font-size: 12.5px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        padding: 4px 12px;
+        border-radius: var(--t-radius);
+        border: 1.5px solid var(--t-border-strong);
+        background: var(--t-surface);
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #turn-info[data-turn="mine"] {
+        background: var(--t-accent);
+        border-color: var(--t-accent);
+        color: var(--t-accent-fg);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #turn-info[data-turn="opp"] {
+        background: var(--t-danger-bg);
+        border-color: var(--t-danger-border);
+        color: var(--t-danger-text);
+    }
+
+    /* フェーズステップバー（くっきり区切り枠） */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #phase-bar {
+        margin-left: 6px;
+        gap: 0;
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+        overflow: hidden;
+        background: var(--t-bg);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .phase-step {
+        padding: 4px 10px;
+        font-size: 11.5px;
+        font-weight: 600;
+        border-radius: 0;
+        background: transparent;
+        color: var(--t-muted);
+        border-right: 1px solid var(--t-border);
+        transition: background-color 0.12s, color 0.12s;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .phase-step:last-child {
+        border-right: none;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .phase-step.active {
+        background: var(--t-phase-active-bg);
+        color: var(--t-phase-active-fg);
+        font-weight: 700;
+        transform: none;
+        box-shadow: none;
+    }
+
+    /* ---- 盤面（実卓プレイマット） ---- */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #board {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        background: var(--t-table-bg);
+        box-shadow: none;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #board.your-priority {
+        box-shadow: inset 0 0 0 3px var(--t-warn);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #board.opp-thinking {
+        box-shadow: inset 0 0 0 2px var(--t-border-strong);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .player-area {
+        padding: 6px 18px;
+        gap: 6px;
+        flex: 0 1 auto;
+        border-left: none;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #player-area {
+        padding-bottom: 10px;
+        flex: 1;
+        justify-content: flex-start;
+    }
+
+    /* プレイヤー情報行 */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .player-info {
+        align-items: center;
+        gap: 10px;
+        padding: 4px 12px;
+        background: var(--t-panel);
+        border: 1px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+        font-size: 12px;
+        color: var(--t-muted);
+        font-variant-numeric: tabular-nums;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area .player-info {
+        border-left: 4px solid var(--t-border-opp);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #player-area .player-info {
+        border-left: 4px solid var(--t-border-self);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .player-info .player-name {
+        font-weight: 700;
+        color: var(--t-text);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .player-info .hand-count,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .player-info .soul-core,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .player-info .burst-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 1px 8px;
+        border-radius: 2px;
+        border: 1px solid var(--t-border-strong);
+        background: var(--t-surface);
+        color: var(--t-text);
+        font-size: 11.5px;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .player-info .burst-status {
+        border-color: var(--t-danger-border);
+        background: var(--t-danger-bg);
+        color: var(--t-danger-text);
+    }
+
+    /* ---- フィールド枠（くっきり1.5px縁＋自陣/敵陣の色分け＋内側印刷線） ---- */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row {
+        grid-template-columns: 164px minmax(0, 1fr) 164px;
+        gap: 7px 12px;
+        flex: 0 1 auto;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone {
+        position: relative;
+        border-radius: var(--t-radius);
+        border: 1.5px solid var(--t-border-self);
+        background: var(--t-field-self);
+        box-shadow: none;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area .spirit-zone,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area .nexus-zone {
+        border-color: var(--t-border-opp);
+        background: var(--t-field-opp);
+    }
+
+    :root[data-pc-theme="tabletop"] .spirit-zone,
+    :root[data-pc-theme="tabletop"] .nexus-zone {
+        outline: 1px solid rgba(242, 237, 226, 0.12);
+        outline-offset: -4px;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone {
+        min-height: 116px;
+        padding: 8px 12px;
+        align-items: center;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row .nexus-zone {
+        min-height: 62px;
+        padding: 5px 12px;
+        align-items: center;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone:empty::after,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone:empty::after {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.28em;
+        color: var(--t-zone-stamp);
+        pointer-events: none;
+        user-select: none;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone:empty::after {
+        content: "スピリット";
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone:empty::after {
+        content: "ネクサス";
+    }
+
+    /* ---- プレイマット各ポッド（ヘッダー帯＋1.5px縁で境界を明確化） ---- */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-box,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row .burst-zone {
+        position: relative;
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+        background: var(--t-panel);
+        box-shadow: none;
+        padding: 0 0 7px;
+        min-height: 54px;
+        overflow: hidden;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-head {
+        position: static;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 4px 9px;
+        margin-bottom: 5px;
+        background: var(--t-pod-head);
+        border-bottom: 1px solid var(--t-border);
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--t-text);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-head > span:first-child,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-n {
+        background: transparent;
+        padding: 0;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-n {
+        font-size: 15px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--t-text);
+        line-height: 1;
+    }
+
+    /* ライフ枠 */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-life {
+        border-color: var(--t-border-life);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-life .mat-head {
+        background: var(--t-head-life);
+        border-bottom-color: var(--t-border-life);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-life .mat-n {
+        font-size: 21px;
+        color: var(--t-life);
+    }
+
+    /* リザーブ枠 */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-reserve {
+        border-color: var(--t-border-reserve);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-reserve .mat-head {
+        background: var(--t-head-reserve);
+        border-bottom-color: var(--t-border-reserve);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-reserve .mat-n {
+        font-size: 18px;
+        color: var(--t-reserve);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-cores {
+        padding: 0 9px;
+        gap: 2px;
+        font-size: 18px;
+        min-height: 18px;
+        align-items: center;
+    }
+
+    /* デッキ枠 */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-deck-body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2px 9px 1px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-deck-stack {
+        width: 26px;
+        height: 36px;
+        border-radius: 2px;
+        background: url("/imgs/card-back.jpg") center / cover no-repeat;
+        border: 1px solid var(--t-border-strong);
+        box-shadow: 2px 2px 0 var(--t-border-strong);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-deck.is-empty .mat-deck-stack {
+        background: var(--t-surface);
+        border-style: dashed;
+        box-shadow: none;
+    }
+
+    /* トラッシュ枠 */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-half {
+        font-size: 12px;
+        color: var(--t-text);
+        font-variant-numeric: tabular-nums;
+        padding: 3px 9px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-half + .mat-half {
+        border-top: 1px solid var(--t-border);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) [id^="mat-trash"]::after {
+        content: "中身を見る ›";
+        display: block;
+        text-align: center;
+        margin: 5px 8px 0;
+        padding: 3px 6px;
+        border: 1px solid var(--t-border-strong);
+        border-radius: 2px;
+        background: var(--t-surface);
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) [id^="mat-trash"]:hover {
+        border-color: var(--t-accent);
+        background: var(--t-surface);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) [id^="mat-trash"]:hover::after {
+        border-color: var(--t-accent);
+        background: var(--t-accent);
+        color: var(--t-accent-fg);
+    }
+
+    /* バースト枠 */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row .burst-zone {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        align-items: center;
+        gap: 5px;
+        padding: 0 0 6px;
+        min-height: 0;
+        border-color: var(--t-border-burst);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row .burst-zone::before {
+        position: static;
+        display: block;
+        width: 100%;
+        padding: 4px 9px;
+        background: var(--t-head-burst);
+        border-bottom: 1px solid var(--t-border-burst);
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--t-text);
+        text-align: left;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .burst-zone .burst-slot {
+        zoom: 0.85;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .burst-empty {
+        border: 1px dashed var(--t-border-strong);
+        color: var(--t-muted);
+        background: var(--t-surface);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-box.targetable,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-half.targetable {
+        outline: 2px solid var(--t-accent);
+        outline-offset: -1px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-box.milling {
+        border-color: var(--t-warn);
+        outline: 2px solid var(--t-warn);
+    }
+
+    /* ---- 中央境界線・通知帯 ---- */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #center-info-area {
+        position: relative;
+        min-height: 18px;
+        padding: 3px 18px;
+        border-top: none;
+        border-bottom: none;
+        background: transparent;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #center-info-area::before {
+        content: "";
+        position: absolute;
+        left: 18px;
+        right: 18px;
+        top: 50%;
+        height: 2px;
+        background: var(--t-border);
+        pointer-events: none;
+        z-index: 0;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #center-info-area > * {
+        position: relative;
+        z-index: 1;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #battle-info {
+        margin-bottom: 0;
+        padding: 8px 16px;
+        background: var(--t-danger-bg);
+        border: 1.5px solid var(--t-danger-border);
+        border-left: 4px solid var(--t-danger);
+        border-radius: var(--t-radius);
+        color: var(--t-danger-text);
+        font-size: 13.5px;
+        font-weight: 700;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #targeting-info {
+        padding: 8px 16px;
+        border-radius: var(--t-radius);
+        background: var(--t-warn-bg);
+        border: 1.5px solid var(--t-warn-border);
+        border-left: 4px solid var(--t-warn);
+        color: var(--t-warn-text);
+        font-size: 14px;
+        font-weight: 700;
+        text-shadow: none;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-notice {
+        padding: 8px 14px;
+        border-radius: var(--t-radius);
+        background: var(--t-panel);
+        border: 1.5px solid var(--t-border-strong);
+        border-left-width: 4px;
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-notice.effect-mine {
+        border-left-color: var(--t-accent);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-notice.effect-opp {
+        border-left-color: var(--t-danger);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .effect-notice-body {
+        color: var(--t-muted);
+    }
+
+    /* ---- 右下操作ボタン群 ---- */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons-container {
+        position: fixed;
+        right: 18px;
+        bottom: 16px;
+        top: auto;
+        transform: none;
+        z-index: 125;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons {
+        gap: 8px;
+        align-items: stretch;
+        min-width: 184px;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons button {
+        padding: 10px 20px;
+        font-size: 14px;
+        font-weight: 700;
+        border-radius: var(--t-radius);
+        background: var(--t-surface);
+        border: 1.5px solid var(--t-border-strong);
+        color: var(--t-text);
+        box-shadow: none;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons button:hover {
+        transform: none;
+        background: var(--t-surface-hover);
+        border-color: var(--t-accent);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-attack-phase {
+        background: var(--t-danger);
+        border-color: var(--t-danger-border);
+        color: #FFFFFF;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-attack-phase:hover {
+        background: var(--t-danger-hover);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-end-turn {
+        background: var(--t-panel);
+        border-color: var(--t-border-strong);
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-end-turn:hover {
+        background: var(--t-surface-hover);
+        border-color: var(--t-accent);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-take-life {
+        background: var(--t-danger);
+        border-color: var(--t-danger-border);
+        color: #FFFFFF;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-take-life:hover {
+        background: var(--t-danger-hover);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-pass {
+        background: var(--t-accent);
+        border-color: var(--t-accent);
+        color: var(--t-accent-fg);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-pass:hover {
+        background: var(--t-accent-hover);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-pass.pulse {
+        animation: none;
+        outline: 2px solid var(--t-warn);
+        outline-offset: 2px;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-confirm-pay {
+        background: var(--t-ok);
+        border-color: var(--t-ok);
+        color: #FFFFFF;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-confirm-pay:hover {
+        background: var(--t-ok-hover);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-cancel-target {
+        background: var(--t-danger-bg);
+        border-color: var(--t-danger-border);
+        color: var(--t-danger-text);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-counter {
+        background: var(--t-panel);
+        border: 1.5px solid var(--t-border-strong);
+        color: var(--t-text);
+        border-radius: var(--t-radius);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options:not(.hidden) {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px;
+        border-radius: var(--t-radius);
+        background: var(--t-panel);
+        border: 1.5px solid var(--t-border-strong);
+        max-height: 46vh;
+        overflow-y: auto;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options button {
+        padding: 8px 12px;
+        font-size: 13px;
+    }
+
+    /* ---- 手札エリア＆カード ---- */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .my-hand-area {
+        margin-top: auto;
+        padding: 4px 210px 6px 24px;
+        background: var(--t-panel);
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+    }
+    @media (min-width: 1280px) {
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .my-hand-area {
+            padding: 4px 210px 6px 210px;
+        }
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand {
+        gap: 10px;
+        padding-top: 8px;
+        padding-bottom: 2px;
+        justify-content: center;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card {
+        zoom: 1.02;
+        box-shadow: none;
+        border-radius: var(--t-radius);
+        transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card:not(.has-art) {
+        background: var(--t-card-bg);
+        border: 1.5px solid var(--t-card-border);
+        color: var(--t-card-text);
+        padding: 10px 8px 8px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card:not(.has-art) .name {
+        padding-left: 14px;
+        color: var(--t-card-text);
+        margin-bottom: 5px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card:not(.has-art) .stats {
+        color: var(--t-card-muted);
+        line-height: 1.4;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card.clickable:hover {
+        transform: translateY(-10px);
+        z-index: 30;
+        box-shadow: none;
+        outline: 2px solid var(--t-accent);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card.usable {
+        box-shadow: 0 0 0 2px var(--t-accent);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card.selected {
+        box-shadow: 0 0 0 2.5px var(--t-accent);
+        filter: none;
+    }
+
+    /* フィールドカード */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone > .card,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone > .card,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone > .nexus-slot {
+        zoom: 1.12;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card {
+        box-shadow: none;
+        border-radius: var(--t-radius);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card:not(.has-art) {
+        background:
+            linear-gradient(var(--t-card-bg), var(--t-card-bg)) padding-box,
+            var(--frame, linear-gradient(135deg, var(--c-main, #555), var(--c-sub, #555))) border-box;
+        color: var(--t-card-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card:not(.has-art) .name {
+        margin-top: 8px;
+        color: var(--t-card-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card:not(.has-art) .stats {
+        color: var(--t-card-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card:not(.has-art) .cores {
+        color: var(--t-reserve);
+    }
+
+    :root[data-pc-theme="light"] .nexus-zone .card:not(.has-art),
+    :root[data-pc-theme="light"] .nexus-zone .card:not(.has-art) .stats,
+    :root[data-pc-theme="light"] .nexus-zone .card:not(.has-art) .cores {
+        color: var(--t-card-text);
+    }
+    :root[data-pc-theme="light"] .nexus-zone .card:not(.has-art)::after {
+        background: color-mix(in srgb, var(--c-main, #999) 22%, var(--t-nexus-bg));
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card.clickable:hover {
+        box-shadow: none;
+        outline: 2px solid var(--t-accent);
+        outline-offset: 1px;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .core-buttons button {
+        background: var(--t-panel);
+        border: 1px solid var(--t-border-strong);
+        color: var(--t-text);
+        box-shadow: none;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .core-buttons button:hover {
+        background: var(--t-accent);
+        border-color: var(--t-accent);
+        color: var(--t-accent-fg);
+    }
+
+    @media (min-height: 980px) {
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card { zoom: 1.14; }
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone > .card,
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone > .card,
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone > .nexus-slot { zoom: 1.2; }
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone { min-height: 140px; }
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row .nexus-zone { min-height: 80px; }
+    }
+
+    /* ---- パネル・ツールチップ・バナー ---- */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #log-panel,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #trash-panel,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #tegamoto-panel,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #reveal-panel,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #mill-panel {
+        background: var(--t-panel);
+        backdrop-filter: none;
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+        box-shadow: none;
+        color: var(--t-text);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #log-panel .log-header,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #trash-panel .trash-header,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #tegamoto-panel .trash-header {
+        background: var(--t-pod-head);
+        border-bottom: 1px solid var(--t-border-strong);
+        color: var(--t-text);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .trash-tabs button {
+        color: var(--t-muted);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .trash-tabs button.active {
+        color: var(--t-text);
+        border-bottom-color: var(--t-accent);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #log {
+        color: var(--t-muted);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #log .log-turn {
+        color: var(--t-text);
+        border-top-color: var(--t-border);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #log .log-phase {
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #log .log-important {
+        color: var(--t-warn-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #log .log-card-name {
+        background: var(--t-surface);
+        border-color: var(--t-border-strong);
+        color: var(--t-text);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-tooltip,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #global-tooltip {
+        background: var(--t-panel);
+        backdrop-filter: none;
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+        box-shadow: none;
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-tooltip .tooltip-name {
+        color: var(--t-accent);
+        border-bottom-color: var(--t-border);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-tooltip .tooltip-effect-highlight {
+        color: var(--t-text);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .event-banner,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .event-detail {
+        background: var(--t-panel);
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+        color: var(--t-text);
+        box-shadow: none;
+        font-size: 14px;
+        padding: 8px 16px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .event-banner.event-summon {
+        border-left: 4px solid var(--t-ok);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .event-banner.event-destroy {
+        border-left: 4px solid var(--t-danger);
+        color: var(--t-danger-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .event-detail-body {
+        color: var(--t-muted);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .reveal-card {
+        background: var(--t-surface);
+        border: 1px solid var(--t-border-strong);
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .reveal-close {
+        color: var(--t-text);
+        border-color: var(--t-border-strong);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #toast {
+        background: var(--t-panel);
+        border: 1.5px solid var(--t-border-strong);
+        border-left: 4px solid var(--t-danger);
+        border-radius: var(--t-radius);
+        color: var(--t-text);
+        box-shadow: none;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #result-overlay {
+        background: rgba(10, 12, 11, 0.8);
+        backdrop-filter: none;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #result-message {
+        color: #FFFFFF;
+        text-shadow: none;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-return-lobby {
+        background: var(--t-accent) !important;
+        color: var(--t-accent-fg) !important;
+        border: 1.5px solid var(--t-accent) !important;
+        border-radius: var(--t-radius) !important;
+        box-shadow: none !important;
+    }
+}
+
+/* ============================================================================
+   3. PC デッキビルダー画面（新Svelte 3カラム構成 / min-width: 900px）
+   ============================================================================ */
+@media (min-width: 900px) {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #topbar {
+        padding: 10px 20px;
+        background: var(--t-panel);
+        border-bottom: 1.5px solid var(--t-border-strong);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #topbar h1 {
+        font-size: 17px;
+        font-weight: 700;
+        color: var(--t-text);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #topbar-note {
+        color: var(--t-muted);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #topbar-links a {
+        color: var(--t-muted);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #topbar-links a:hover {
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #topbar-links #lobby-link {
+        color: var(--t-text);
+        font-weight: 700;
+        padding: 4px 12px;
+        border: 1px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+        background: var(--t-surface);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #topbar-links #lobby-link:hover {
+        text-decoration: none;
+        border-color: var(--t-accent);
+        background: var(--t-surface-hover);
+    }
+
+    /* 3カラムの土台とくっきりした縦区切り線 */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app {
+        background: var(--t-table-bg);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .layout {
+        background: var(--t-bg);
+        border-left: 1px solid var(--t-border);
+        border-right: 1px solid var(--t-border);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deck {
+        border-left: 1.5px solid var(--t-border-strong);
+        background: var(--t-panel);
+    }
+
+    /* 共通入力・ボタン */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app input,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app select {
+        background: var(--t-bg);
+        border: 1px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app input:focus,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app select:focus {
+        outline: none;
+        border-color: var(--t-accent);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app button {
+        border-radius: var(--t-radius);
+        background: var(--t-surface);
+        border: 1px solid var(--t-border-strong);
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app button:hover:not(:disabled) {
+        background: var(--t-surface-hover);
+        border-color: var(--t-accent);
+    }
+
+    /* フィルタ帯（Filters.svelte） */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .pool > .filters {
+        margin: 0;
+        padding: 10px 14px;
+        background: var(--t-panel);
+        border-bottom: 1.5px solid var(--t-border-strong);
+        border-radius: 0;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .label,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .count {
+        color: var(--t-muted);
+        font-weight: 600;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip {
+        background: var(--t-surface);
+        color: var(--t-text);
+        border: 1px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip:hover {
+        background: var(--t-surface-hover);
+        border-color: var(--t-accent);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.cost {
+        background: var(--t-accent);
+        border-color: var(--t-accent);
+        color: var(--t-accent-fg);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.chip-red { background: #B83A2E; border-color: #B83A2E; color: #FFFFFF; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.chip-purple { background: #6E34A0; border-color: #6E34A0; color: #FFFFFF; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.chip-green { background: #2A7A42; border-color: #2A7A42; color: #FFFFFF; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.chip-white { background: #E5E7EB; border-color: #9CA3AF; color: #111827; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.chip-yellow { background: #C49A24; border-color: #C49A24; color: #111827; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.chip-blue { background: #2656A6; border-color: #2656A6; color: #FFFFFF; }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .detailbtn {
+        border-color: var(--t-accent);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .detailbtn.used,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .win .apply {
+        background: var(--t-accent);
+        border-color: var(--t-accent);
+        color: var(--t-accent-fg);
+        font-weight: 700;
+    }
+
+    /* 詳しい絞り込みモーダル（Filters.svelte .win） */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .win {
+        background: var(--t-panel);
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+        box-shadow: none;
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .winhead,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .winfoot,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .win .sec {
+        border-color: var(--t-border);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .win h3 {
+        color: var(--t-text);
+        border-left-color: var(--t-accent);
+    }
+
+    /* カードプール本体（Pool.svelte / PoolTile.svelte / PoolRow.svelte） */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .pool .body {
+        padding: 12px 14px 68px;
+        background: var(--t-bg);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .tile {
+        border: 1px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .tile:hover {
+        border-color: var(--t-accent);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .tile.pinned {
+        outline: 2px solid var(--t-accent);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .tile .count {
+        background: var(--t-accent);
+        color: var(--t-accent-fg);
+        border-radius: 2px;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .list .row {
+        background: var(--t-panel);
+        border: 1px solid var(--t-border);
+        border-left: 4px solid var(--c-main);
+        border-radius: var(--t-radius);
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .list .row:hover {
+        background: var(--t-surface);
+        border-color: var(--t-border-strong);
+        border-left-color: var(--c-main);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .list .row .type {
+        color: var(--t-muted);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .list .row .count {
+        color: var(--t-accent);
+    }
+
+    /* 中央：詳細カラム（DetailColumn.svelte / CardText.svelte） */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .col {
+        padding: 14px;
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .hint,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .meta {
+        color: var(--t-muted);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .pin,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .n {
+        color: var(--t-accent);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .art {
+        border: 1px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .effect {
+        background: var(--t-surface);
+        border: 1px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+        color: var(--t-text);
+        line-height: 1.75;
+    }
+
+    /* 右：デッキカラム（DeckPane / DeckStats / DeckCategory / SavedDecks / DeckIo） */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane {
+        padding: 12px 14px 68px;
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .progress {
+        background: var(--t-surface);
+        border: 1px solid var(--t-border);
+        border-radius: 2px;
+        height: 7px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .progress div {
+        background: var(--t-accent);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .total {
+        color: var(--t-danger-text);
+        font-variant-numeric: tabular-nums;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .total.ok,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .valid {
+        color: var(--t-ok-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .errors {
+        color: var(--t-danger-text);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .stats h4,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane section h3 {
+        color: var(--t-text);
+        font-weight: 700;
+        padding-bottom: 4px;
+        border-bottom: 1px solid var(--t-border);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .stats .chip {
+        background: var(--t-surface);
+        border: 1px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+        color: var(--t-muted);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .stats .chip b {
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .stats .col {
+        background: var(--t-surface);
+        border: 1px solid var(--t-border);
+        border-radius: 2px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .stats .bar {
+        background: var(--t-border-strong);
+        border-radius: 0;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .stats .bar.peak {
+        background: var(--t-accent);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .stats .bar span {
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .stats .labels {
+        color: var(--t-muted);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .stats .stack {
+        background: var(--t-surface);
+        border: 1px solid var(--t-border);
+        border-radius: 2px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .stats .toggle {
+        border: none;
+        border-top: 1px solid var(--t-border-strong);
+        background: transparent;
+        color: var(--t-text);
+    }
+
+    /* 保存・書き出しセクション */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane h2 {
+        color: var(--t-text);
+        font-size: 13px;
+        font-weight: 700;
+        padding-bottom: 4px;
+        border-bottom: 1px solid var(--t-border);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .list {
+        background: var(--t-bg);
+        border: 1px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .btn {
+        background: var(--t-surface);
+        border: 1px solid var(--t-border-strong);
+        border-radius: var(--t-radius);
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .btn:hover {
+        background: var(--t-surface-hover);
+        border-color: var(--t-accent);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .danger {
+        background: var(--t-danger-bg);
+        border-color: var(--t-danger-border);
+        color: var(--t-danger-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .badge {
+        background: var(--t-warn-bg);
+        border: 1px solid var(--t-warn-border);
+        color: var(--t-warn-text);
+        border-radius: 2px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .deckpane .badge.valid {
+        background: var(--t-ok-bg);
+        border-color: var(--t-ok);
+        color: var(--t-ok-text);
+    }
+}
