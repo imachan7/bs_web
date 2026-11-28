@@ -6,6 +6,7 @@
 import { act, assert, createGame, createInstance, currentLevel, effectiveBp, getCard, refreshLevelAsOverrides } from "./helpers"
 import type { GameAction, GameState, PlayerId } from "./helpers"
 import type { CardInstance, SoulCoreLocation } from "../../server/src/type"
+import { attachBrave } from "../../server/src/logic/brave"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
 
@@ -14,6 +15,7 @@ export interface InstanceSpec {
     label?: string // 省略時はカード名。同じ盤面に同名が2体いるなら必ず付ける
     cores?: number
     rested?: boolean
+    brave?: { card: string; label?: string } // 合体済みのブレイヴ（spirits / ultimates の個体にだけ付けられる）
 }
 
 export interface SideSpec {
@@ -25,6 +27,7 @@ export interface SideSpec {
     // ソウルコアの置き場（"リザーブ" か、その陣営の個体の label）。数えるコア数には含まれる（案B-inside）。省略時はソウルコアなし
     soulCore?: string
     spirits?: InstanceSpec[]
+    ultimates?: InstanceSpec[] // field.ultimates（アルティメットの置き場。spirits には置かない）
     nexuses?: InstanceSpec[]
     burst?: string
 }
@@ -53,6 +56,8 @@ export interface ScenarioSpec {
     // 1行＝「キー: 前 → 後」。キーは写像のもの（例「自分.レオ.疲労」）。並びは問わない
     expect: string[]
     mirror?: boolean
+    // 写像のキーがこれに当たる行は、実際の変化・expect の両方から外す（コアの出入りなど、場面の本題でない付随の変化用）
+    ignore?: RegExp
 }
 
 type Snapshot = Map<string, string>
@@ -77,6 +82,7 @@ function setupSide(s: GameState, pid: PlayerId, side: Side, spec: SideSpec, labe
     p.deck = [...(spec.deck ?? Array.from({ length: 40 }, () => VANILLA))]
     p.trashCards = [...(spec.trash ?? [])]
     p.field.spirits = []
+    p.field.ultimates = []
     p.field.nexuses = []
     p.field.combinedBraves = []
     p.burst = spec.burst ?? null
@@ -89,9 +95,17 @@ function setupSide(s: GameState, pid: PlayerId, side: Side, spec: SideSpec, labe
             if ([...labels.values()].includes(label)) throw new Error(`ラベルが重複: ${label}（label を付けること）`)
             labels.set(inst.instanceId, label)
             zone.push(inst)
+            if (x.brave) {
+                const b = createInstance(x.brave.card, s.turn - 1, 0)
+                const bl = `${sideName(side)}.${x.brave.label ?? getCard(x.brave.card).name}`
+                if ([...labels.values()].includes(bl)) throw new Error(`ラベルが重複: ${bl}（label を付けること）`)
+                labels.set(b.instanceId, bl)
+                attachBrave(s, pid, inst, b)
+            }
         }
     }
     place(spec.spirits, p.field.spirits)
+    place(spec.ultimates, p.field.ultimates)
     place(spec.nexuses, p.field.nexuses)
     p.soulCore = null
     if (spec.soulCore === undefined) return
@@ -146,6 +160,7 @@ function snapshot(s: GameState, me: PlayerId, labels: Labels): Snapshot {
             if (withBp) out.set(`${l}.BP`, String(effectiveBp(s, pid, inst)))
         }
         for (const x of p.field.spirits) put(x, "フィールド", true)
+        for (const x of p.field.ultimates) put(x, "アルティメット", true)
         for (const x of p.field.nexuses) put(x, "ネクサス", false)
         for (const x of p.field.combinedBraves) put(x, "合体", false)
     }
@@ -187,8 +202,8 @@ function runOnce(spec: ScenarioSpec, me: PlayerId): void {
     refreshLevelAsOverrides(s)
 
     const find = (label: string): CardInstance => {
-        const all = [...s.players.p1.field.spirits, ...s.players.p1.field.nexuses, ...s.players.p1.field.combinedBraves,
-            ...s.players.p2.field.spirits, ...s.players.p2.field.nexuses, ...s.players.p2.field.combinedBraves]
+        const all = [...s.players.p1.field.spirits, ...s.players.p1.field.ultimates, ...s.players.p1.field.nexuses, ...s.players.p1.field.combinedBraves,
+            ...s.players.p2.field.spirits, ...s.players.p2.field.ultimates, ...s.players.p2.field.nexuses, ...s.players.p2.field.combinedBraves]
         const hits = all.filter((x) => labels.get(x.instanceId) === label || labels.get(x.instanceId)?.split(".")[1] === label)
         if (hits.length > 1) throw new Error(`${tag} 「${label}」が両陣営にいる（「自分.${label}」の形で書くこと）`)
         const hit = hits[0]
@@ -214,7 +229,7 @@ function runOnce(spec: ScenarioSpec, me: PlayerId): void {
         id: (label) => find(label).instanceId,
         inst: find,
         closeFlash() {
-            while (s.isFlashTiming && s.battle) {
+            while (s.isFlashTiming && s.battle && !s.pendingChoice) { // 選択待ちが残っていたら閉じない（写像の「選択待ち」の行に出る）
                 const err = act(s, s.priorityPlayer, { type: "pass" })
                 if (err) throw new Error(`${tag} フラッシュを閉じられない: ${err}`)
             }
@@ -223,8 +238,9 @@ function runOnce(spec: ScenarioSpec, me: PlayerId): void {
 
     const before = snapshot(s, me, labels)
     spec.steps(t)
-    const actual = diff(before, snapshot(s, me, labels))
-    const expected = [...spec.expect].map((l) => l.trim()).sort()
+    const skipKey = (l: string) => spec.ignore?.test(l.slice(0, l.indexOf(": "))) ?? false
+    const actual = diff(before, snapshot(s, me, labels)).filter((l) => !skipKey(l))
+    const expected = [...spec.expect].map((l) => l.trim()).filter((l) => !skipKey(l)).sort()
     const missing = expected.filter((l) => !actual.includes(l))
     const extra = actual.filter((l) => !expected.includes(l))
     assert(

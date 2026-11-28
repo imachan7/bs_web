@@ -22,6 +22,7 @@ export function countCards(state: GameState): number {
             p.excludedCards.length +
             p.tegamoto.length +
             p.field.spirits.length +
+            p.field.ultimates.length +
             // スピリットの下に裏向きで置いたカード（BS19-X02）。フィールド走査の対象ではないが
             // カードとしては場に存在するので保存則には数える
             p.field.spirits.reduce((n, s) => n + (s.underCards?.length ?? 0), 0) +
