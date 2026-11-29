@@ -642,7 +642,7 @@ function extractMagicSummary(card: CardData | null, timing: "main" | "flash" | u
 }
 
 // ---------------------------------------------------------------------------
-// 3. バースト発動演出（覇王風：バースト枠衝撃 → 属性色の光柱＆放射閃光 → 裏→表3Dカード反転＆破片飛散）
+// 3. バースト発動演出（裏向きカードの周囲に属性色の波動が広がる → 裏返る → カード画像と名前を表示）
 // ---------------------------------------------------------------------------
 function playBurstActivationVfx(
     card: CardData | null,
@@ -657,7 +657,7 @@ function playBurstActivationVfx(
     const color: Color = overrideColor ?? card?.colors[0] ?? "red"
     const theme = BURST_COLOR_THEME[color]
 
-    // 1. バースト枠からの属性カラー衝撃波＆枠フラッシュ
+    // 1. バースト枠からの属性カラー波紋＆枠フラッシュ
     const burstZone = document.getElementById(isMine ? "my-burst" : "opp-burst")
     if (burstZone) {
         burstZone.style.setProperty("--vfx-b-main", theme.main)
@@ -682,7 +682,7 @@ function playBurstActivationVfx(
 
     if (mode === "minimal") return
 
-    // 2. 属性色別のフルバースト開放シーケンス（光柱＋放射閃光＋8方向破片＋裏→表3Dフリップカード＋帯）
+    // 2. カード単体フォーカスのバースト反転演出（光柱や全幅帯は使わず、カード周囲の属性波動→反転→カード＆名前表示）
     clearActiveCenterCutin(layers.overlay)
 
     const stage = document.createElement("div")
@@ -693,48 +693,29 @@ function playBurstActivationVfx(
     stage.style.setProperty("--vfx-b-mid", theme.mid)
     stage.style.setProperty("--vfx-b-stripe", theme.stripe)
 
-    // (A) 盤面を貫く属性色の光柱
-    const pillar = document.createElement("div")
-    pillar.className = "pc-vfx-burst-pillar"
-    stage.appendChild(pillar)
+    const center = document.createElement("div")
+    center.className = "pc-vfx-burst-center"
 
-    // (B) 放射状の幾何学バースト閃光レイ
-    const rays = document.createElement("div")
-    rays.className = "pc-vfx-burst-rays"
-    stage.appendChild(rays)
+    // カード周囲に広がる属性色の演出レイヤー（裏向きカードの外縁から幾重にも広がる波動＋反転時の弾け）
+    const cardWrap = document.createElement("div")
+    cardWrap.className = "pc-vfx-burst-card-wrap"
 
-    // (C) 対角に走る封印解除エネルギー斬撃
-    const slash = document.createElement("div")
-    slash.className = "pc-vfx-burst-slash"
-    stage.appendChild(slash)
+    const aura1 = document.createElement("div")
+    aura1.className = "pc-vfx-burst-aura wave-1"
+    const aura2 = document.createElement("div")
+    aura2.className = "pc-vfx-burst-aura wave-2"
+    const aura3 = document.createElement("div")
+    aura3.className = "pc-vfx-burst-aura wave-3"
+    const corona = document.createElement("div")
+    corona.className = "pc-vfx-burst-corona"
+    const popRing = document.createElement("div")
+    popRing.className = "pc-vfx-burst-flip-pop"
 
-    // (D) 8方向へ飛び散る属性カラーの菱形エネルギー破片
-    const shardAngles = [-155, -125, -62, -26, 22, 58, 128, 158]
-    const shardBox = document.createElement("div")
-    shardBox.className = "pc-vfx-burst-shards"
-    for (let i = 0; i < shardAngles.length; i++) {
-        const s = document.createElement("span")
-        s.className = "pc-vfx-burst-shard"
-        const deg = shardAngles[i]!
-        const rad = (deg * Math.PI) / 180
-        const dist = i % 2 === 0 ? 290 : 210
-        s.style.setProperty("--sx", `${Math.round(Math.cos(rad) * dist)}px`)
-        s.style.setProperty("--sy", `${Math.round(Math.sin(rad) * dist * 0.65)}px`)
-        s.style.setProperty("--srot", `${deg}deg`)
-        shardBox.appendChild(s)
-    }
-    stage.appendChild(shardBox)
+    cardWrap.append(aura1, aura2, aura3, corona, popRing, buildBurstFlipCard(card, cardName, color))
 
-    // (E) 中央カットイン帯（左に裏向き→表向き3Dフリップカード、右にバースト発動見出し＆カード名）
-    const band = document.createElement("div")
-    band.className = "pc-vfx-burst-band"
-
-    const visual = document.createElement("div")
-    visual.className = "pc-vfx-burst-visual"
-    visual.appendChild(buildBurstFlipCard(card, cardName, color))
-
-    const copy = document.createElement("div")
-    copy.className = "pc-vfx-burst-copy"
+    // 反転後にカード下へすっきり出るカード名プレート
+    const caption = document.createElement("div")
+    caption.className = "pc-vfx-burst-caption"
 
     const meta = document.createElement("div")
     meta.className = "pc-vfx-burst-meta"
@@ -748,11 +729,7 @@ function playBurstActivationVfx(
     tag.className = "pc-vfx-burst-tag"
     tag.textContent = isMine ? "バースト発動" : "相手バースト発動"
 
-    const callEl = document.createElement("span")
-    callEl.className = "pc-vfx-burst-callsign"
-    callEl.textContent = theme.callSign
-
-    meta.append(icon, tag, callEl)
+    meta.append(icon, tag)
 
     const cond = extractBurstCondition(card)
     if (cond) {
@@ -770,15 +747,15 @@ function playBurstActivationVfx(
     sub.className = "pc-vfx-burst-sub"
     sub.textContent = card ? `${CARD_TYPE_LABELS[card.type]}  /  コスト ${card.cost}` : "伏せカード開放"
 
-    copy.append(meta, title, sub)
-    band.append(visual, copy)
-    stage.appendChild(band)
+    caption.append(meta, title, sub)
+    center.append(cardWrap, caption)
+    stage.appendChild(center)
     layers.overlay.appendChild(stage)
 
     activeCutinTimer = window.setTimeout(() => {
         stage.remove()
         activeCutinTimer = null
-    }, 1820)
+    }, 2050)
 }
 
 // 裏面（/imgs/card-back.jpg）から表面（カード画像 or 属性クレスト面）へ高速3D回転して開くカード要素
@@ -2105,7 +2082,7 @@ function flashHideStudioForDemo(kind: string): void {
     const panel = document.getElementById("pc-vfx-studio")
     if (!panel || panel.classList.contains("hidden")) return
     const duration =
-        kind.startsWith("burst") ? 1850
+        kind.startsWith("burst") ? 2080
             : kind.startsWith("summon") && kind !== "summon-normal" ? 1600
                 : kind.startsWith("magic") ? 1400
                     : 1250
