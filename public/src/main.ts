@@ -1,6 +1,8 @@
 // サーバー通信、ユーザー操作の受付、状態購読
 import type { CardData, GameAction, GameView, PlayerId } from "../../server/src/type"
 import { master, render, setCardDb, showToast, showWaiting, hideWaiting, type UiState } from "./renderer"
+import { handCardEl } from "./ui/hand"
+import { effectiveCost } from "../../shared/cost"
 import { attachCardArt, installSecretCardArt, preloadCardArt } from "./cardArt"
 import { onPayStageClick, openBravePay, openEffectSummonPay, openEffectSummonScreen, installPayStages } from "./ui/payStages"
 import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
@@ -255,27 +257,31 @@ function renderTegamotoPanel(view: GameView, tab: "mine" | "opp"): void {
     const tegamoto = view.players[pid].tegamoto || []
     
     tegamoto.forEach((cardId, index) => {
+        // 自分の欄は手札と同じ札（今のコスト・使える印）。ネクサスを手元に置く効果は無いので配置の経路は持たない
+        if (tab === "mine") {
+            const el = handCardEl(view, ui, cardId, index, "tegamoto")
+            if (master(cardId).type !== "nexus") el.classList.add("clickable")
+            tegamotoContent.appendChild(el)
+            return
+        }
+        // 相手の欄は、絵・名前・今のコストだけ（使える印は要らない）
         const m = master(cardId)
         const el = document.createElement("div")
         el.className = "card"
         el.style.setProperty("--c-main", `var(--c-${m.colors[0]})`)
         el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
-        
         const name = document.createElement("div")
         name.className = "name"
         name.textContent = m.name
-        name.style.fontSize = "10px"
-        name.style.whiteSpace = "nowrap"
-        name.style.overflow = "hidden"
-        name.style.textOverflow = "ellipsis"
         el.appendChild(name)
-        
+        const costBadge = document.createElement("div")
+        costBadge.className = `cost-badge cost-${m.type}`
+        const cost = effectiveCost(view, pid, m)
+        if (cost < m.cost) costBadge.classList.add("discounted")
+        costBadge.textContent = String(cost)
+        el.appendChild(costBadge)
+        attachCardArt(el, cardId, m.name)
         el.dataset.cardId = cardId // enable tooltip
-        el.dataset.tegamotoIndex = String(index)
-        // 手元のカードはどの効果で置いても手札と同様に使える（2026-11-29 ユーザー）。ネクサスを手元に置く効果は無いので配置の経路は持たない
-        if (tab === "mine" && m.type !== "nexus") {
-            el.classList.add("clickable")
-        }
         tegamotoContent.appendChild(el)
     })
 }

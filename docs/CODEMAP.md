@@ -1878,6 +1878,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/ui/hand.ts
 
 - `renderHand`（fn）
+- `handCardEl`（fn）：手札・手元で同じ札（コスト・使える印・神速など）を出す。zone が "tegamoto" のときは
 
 ## public/src/ui/infoPanels.ts
 
