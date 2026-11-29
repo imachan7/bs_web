@@ -1,5 +1,6 @@
 // ステップの開始・終了、バトルに勝ったとき、BP が達したときの誘発
 import type { CollectedTrigger } from "./blockDeclared"
+import { emitReservedNotice } from "./effectNotice"
 import { levelStillMet } from "./levelRecheck"
 import { noteCoverage } from "../../../shared/coverage"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -373,6 +374,7 @@ export function fireStepTriggers(
             }
             if (e.kind === "atEndStep") {
                 log(state, `${state.players[e.pid].name}の${e.sourceCardId ? getCard(e.sourceCardId).name : "効果"}の効果が発動した。（エンドステップ）`)
+                emitReservedNotice(state, e.pid, e.sourceCardId, "エンドステップ")
                 resolveAction(state, e.pid, null, e.action, undefined, undefined, undefined, undefined, undefined, e.sourceCardId)
                 return
             }

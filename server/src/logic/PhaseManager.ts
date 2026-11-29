@@ -5,6 +5,7 @@ import { moveSoulCore, soulCoreInTrash } from "./soulCore"
 import { currentLevel, draw, getCard, log, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 import { cardNameContains, effectActiveOn, effectSources, instIsCombined, isEndStepLocked, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, battlers } from "../../../shared/rules"
 import { timedPlayerRules } from "../../../shared/rules/constraints"
+import { emitReservedNotice } from "./effectNotice"
 import { activeConstraints, coreStepBonusFor, coreStepToLifeActive, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
 
 const SECOND_MAIN_STEP = false
@@ -531,8 +532,10 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
             const items = state.turnEndActions.filter((r) => r.atEndStep !== true)
             state.turnEndActions = []
             resolveInOrder(state, items, {
-                resolve: (item) =>
-                    resolveAction(state, item.ownerPid, null, item.action, undefined, undefined, undefined, undefined, undefined, item.sourceCardId),
+                resolve: (item) => {
+                    emitReservedNotice(state, item.ownerPid, item.sourceCardId, "ターン終了時")
+                    resolveAction(state, item.ownerPid, null, item.action, undefined, undefined, undefined, undefined, undefined, item.sourceCardId)
+                },
                 frame: (item) => ({ kind: "action", selfInstanceId: null, actorPid: item.ownerPid, action: item.action }),
             })
             if (state.winner) return
