@@ -53,6 +53,8 @@ const SIGNATURE_PATTERNS: ReadonlyArray<{ match: (card: CardData) => boolean; sp
 // キーワードごとの専用演出スタイル定義
 type KeywordVisualStyle =
     | "clash"
+    | "ambush"
+    | "batto"
     | "speed"
     | "gale"
     | "curse"
@@ -74,8 +76,8 @@ interface KeywordVfxSpec {
 
 const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     clash: { label: "激突", caption: "相手は可能ならブロック", color: "#D9432F", style: "clash" },
-    soku: { label: "神速", caption: "フラッシュ急襲召喚", color: "#2FA85A", style: "speed" },
-    resshinsoku: { label: "烈神速", caption: "烈風の急襲召喚", color: "#36C269", style: "speed" },
+    soku: { label: "神速", caption: "手札から急襲召喚", color: "#2FA85A", style: "ambush" },
+    resshinsoku: { label: "烈神速", caption: "手札から烈風急襲", color: "#36C269", style: "ambush" },
     bofu: { label: "暴風", caption: "疾風疲労", color: "#2F9E5A", style: "gale" },
     jugeki: { label: "呪撃", caption: "バトル後 破壊の呪い", color: "#8F4FC4", style: "curse" },
     jumetsugeki: { label: "呪滅撃", caption: "ライフ貫通の呪い", color: "#A24FD4", style: "curse" },
@@ -96,7 +98,7 @@ const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     fushi: { label: "不死", caption: "トラッシュからの蘇生", color: "#8C4CC2", style: "soul" },
     rensa: { label: "連鎖", caption: "混色シンボル連動", color: "#D4A64A", style: "chain" },
     kyoka: { label: "強化", caption: "BP破壊上限・効果増幅", color: "#D95932", style: "awaken" },
-    batto: { label: "抜刀", caption: "ブレイヴ即時展開", color: "#D4A64A", style: "speed" },
+    batto: { label: "抜刀", caption: "一閃・ブレイヴ展開", color: "#E2B857", style: "batto" },
     bunshin: { label: "分身", caption: "分身スピリット展開", color: "#36A868", style: "speed" },
     meisai: { label: "迷彩", caption: "対象選択耐性", color: "#6A9E7D", style: "shield" },
     zofuku: { label: "増幅", caption: "効果増幅", color: "#D95A38", style: "awaken" },
@@ -711,14 +713,18 @@ function playBurstActivationVfx(
     const popRing = document.createElement("div")
     popRing.className = "pc-vfx-burst-flip-pop"
 
-    // 小さく現れて回転しながら広がる、属性色の格子の円盤（広がり切ったところでカードが裏返る）
+    // 小さく現れて回転しながら広がる、属性色の複雑なデジタル格子円盤（広がり切ったところでカードが裏返る）
     const gridDisc = document.createElement("div")
     gridDisc.className = "pc-vfx-burst-grid"
-    gridDisc.style.clipPath = steppedCirclePolygon(26)
-    const gridInner = document.createElement("div")
-    gridInner.className = "pc-vfx-burst-grid-inner"
-    gridInner.style.clipPath = steppedCirclePolygon(18)
-    gridDisc.appendChild(gridInner)
+    const outerImg = document.createElement("img")
+    outerImg.className = "pc-vfx-burst-grid-img outer"
+    outerImg.alt = ""
+    outerImg.src = getBurstGridTexture(color, "outer")
+    const innerImg = document.createElement("img")
+    innerImg.className = "pc-vfx-burst-grid-img inner"
+    innerImg.alt = ""
+    innerImg.src = getBurstGridTexture(color, "inner")
+    gridDisc.append(outerImg, innerImg)
 
     cardWrap.append(gridDisc, aura1, aura2, aura3, corona, popRing, buildBurstFlipCard(card, cardName, color))
 
@@ -767,23 +773,260 @@ function playBurstActivationVfx(
     }, 2250)
 }
 
-// 格子のマス目に沿ったギザギザの円形（clip-path 用）。rows 段に分け、段ごとの横幅をマス目単位に丸める
-function steppedCirclePolygon(rows: number): string {
-    const step = 100 / rows
-    const right: string[] = []
-    const left: string[] = []
-    for (let i = 0; i < rows; i++) {
-        const yTop = i * step
-        const yBottom = (i + 1) * step
-        const yMid = (yTop + yBottom) / 2 - 50
-        const half = Math.sqrt(Math.max(0, 50 * 50 - yMid * yMid))
-        // 段ごとに1マスぶん揺らして、手描きの格子のような不揃いな縁にする
-        const jitter = i % 3 === 0 ? step : i % 4 === 1 ? -step : 0
-        const snapped = Math.max(step, Math.min(50, Math.round((half + jitter * 0.5) / step) * step))
-        right.push(`${(50 + snapped).toFixed(2)}% ${yTop.toFixed(2)}%`, `${(50 + snapped).toFixed(2)}% ${yBottom.toFixed(2)}%`)
-        left.unshift(`${(50 - snapped).toFixed(2)}% ${yBottom.toFixed(2)}%`, `${(50 - snapped).toFixed(2)}% ${yTop.toFixed(2)}%`)
+// バースト用の高密度デジタル格子円盤を Canvas でプロシージャル生成して色別キャッシュする
+const burstGridTextureCache = new Map<string, string>()
+
+function seededRng(seed: number): () => number {
+    let s = seed >>> 0
+    return () => {
+        s = (s + 0x6D2B79F5) >>> 0
+        let t = Math.imul(s ^ (s >>> 15), 1 | s)
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
     }
-    return `polygon(${[...right, ...left].join(", ")})`
+}
+
+function getBurstGridTexture(color: Color, layer: "outer" | "inner"): string {
+    const key = `${color}:${layer}`
+    const cached = burstGridTextureCache.get(key)
+    if (cached) return cached
+
+    const theme = BURST_COLOR_THEME[color]
+    const size = layer === "outer" ? 512 : 340
+    const canvas = document.createElement("canvas")
+    canvas.width = size
+    canvas.height = size
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return ""
+
+    const rng = seededRng(layer === "outer" ? 0x5B2A91F3 : 0x9C4E12B7)
+    const gridN = layer === "outer" ? 40 : 28
+    const cell = size / gridN
+    const mid = (gridN - 1) / 2
+    const baseR = gridN * (layer === "outer" ? 0.452 : 0.435)
+
+    // 1. 不揃いな階段状の円形ビットマップマスクを構築（外縁が細かな矩形の段差でギザギザになる）
+    const mask: boolean[][] = Array.from({ length: gridN }, () => Array<boolean>(gridN).fill(false))
+    for (let gy = 0; gy < gridN; gy++) {
+        for (let gx = 0; gx < gridN; gx++) {
+            const dx = gx - mid
+            const dy = gy - mid
+            const dist = Math.hypot(dx, dy)
+            const ang = Math.atan2(dy, dx)
+            // 角度ごとの多周波うねり＋セル単位の揺らぎで非対称なピクセル円輪郭を作る
+            const wave =
+                Math.sin(ang * 7 + 0.4) * 0.95 +
+                Math.cos(ang * 13 - 1.1) * 0.65 +
+                Math.sin(ang * 19 + 2.3) * 0.45 +
+                (rng() - 0.5) * 1.15
+            if (dist <= baseR + wave) {
+                mask[gy]![gx] = true
+            }
+        }
+    }
+
+    // 階段状シルエットのクリッピングパスを作成
+    ctx.save()
+    ctx.beginPath()
+    for (let gy = 0; gy < gridN; gy++) {
+        for (let gx = 0; gx < gridN; gx++) {
+            if (mask[gy]![gx]) {
+                ctx.rect(gx * cell, gy * cell, cell + 0.35, cell + 0.35)
+            }
+        }
+    }
+    ctx.clip()
+
+    // 2. 下地の暗色グラデーション（中央がやや明るく、中周に暗めのリング帯、外周にかけて再び濃密）
+    if (layer === "outer") {
+        const bg = ctx.createRadialGradient(size / 2, size / 2, size * 0.04, size / 2, size / 2, size * 0.5)
+        bg.addColorStop(0, theme.mid)
+        bg.addColorStop(0.36, theme.deep)
+        bg.addColorStop(0.54, "#080507")
+        bg.addColorStop(0.76, theme.mid)
+        bg.addColorStop(1, theme.deep)
+        ctx.globalAlpha = 0.88
+        ctx.fillStyle = bg
+        ctx.fillRect(0, 0, size, size)
+    }
+
+    // 以降は加算合成で重なる格子線・ドット・交点が自然に発光するように描く
+    ctx.globalCompositeOperation = "lighter"
+
+    // 3. ランダムな矩形ブロックの微光パネル＆高密度マイクロドット・マトリクス（参考画像の細かな点描感）
+    for (let gy = 0; gy < gridN; gy++) {
+        for (let gx = 0; gx < gridN; gx++) {
+            if (!mask[gy]![gx]) continue
+            const distRatio = Math.hypot(gx - mid, gy - mid) / baseR
+            const x0 = gx * cell
+            const y0 = gy * cell
+
+            // わずかに光るデータブロック面（外周ほど密度高め）
+            const blockChance = distRatio > 0.62 ? 0.34 : distRatio > 0.42 ? 0.14 : 0.2
+            if (rng() < blockChance) {
+                ctx.fillStyle = rng() < 0.25 ? theme.bright : theme.main
+                ctx.globalAlpha = (layer === "outer" ? 0.08 : 0.05) + rng() * 0.14
+                ctx.fillRect(x0 + 1, y0 + 1, cell - 2, cell - 2)
+            }
+
+            // マス内部の3×3 / 4×4マイクロドット点描
+            const dotChance = layer === "outer" ? (distRatio > 0.55 ? 0.56 : 0.34) : 0.26
+            if (rng() < dotChance) {
+                const sub = rng() < 0.55 ? 4 : 3
+                const step = cell / sub
+                ctx.fillStyle = rng() < 0.22 ? theme.bright : theme.main
+                ctx.globalAlpha = 0.18 + rng() * 0.36
+                for (let sy = 0; sy < sub; sy++) {
+                    for (let sx = 0; sx < sub; sx++) {
+                        if (rng() < 0.72) {
+                            ctx.fillRect(x0 + sx * step + 1.2, y0 + sy * step + 1.2, 1.35, 1.35)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 4. 規則的なコア格子線（中央～全体に走るメイン格子）
+    for (let i = 1; i < gridN; i++) {
+        const pos = i * cell
+        const norm = Math.abs(i - mid) / baseR
+        const isMajor = i % 2 === 0
+        ctx.strokeStyle = isMajor ? theme.main : theme.bright
+        ctx.lineWidth = isMajor ? 1.35 : 0.7
+        ctx.globalAlpha = layer === "outer"
+            ? (norm < 0.42 ? 0.58 : norm < 0.6 ? 0.3 : 0.46)
+            : 0.28
+
+        ctx.beginPath()
+        ctx.moveTo(0, pos)
+        ctx.lineTo(size, pos)
+        ctx.stroke()
+
+        ctx.beginPath()
+        ctx.moveTo(pos, 0)
+        ctx.lineTo(pos, size)
+        ctx.stroke()
+    }
+
+    // 5. 不規則な多層直交ライン（密集した配線束・部分的な細線・強弱のついた水平/垂直コード）
+    const lineCount = layer === "outer" ? 130 : 54
+    for (let k = 0; k < lineCount; k++) {
+        const horizontal = k % 2 === 0
+        // 外周寄り・ランダム位置に配線を密集させる
+        const t = rng()
+        const pos = t * size
+        const spanStart = rng() < 0.45 ? 0 : rng() * size * 0.45
+        const spanEnd = rng() < 0.45 ? size : size - rng() * size * 0.45
+        if (spanEnd - spanStart < size * 0.18) continue
+
+        const isHot = rng() < 0.18
+        ctx.strokeStyle = isHot ? theme.bright : theme.main
+        ctx.lineWidth = isHot ? 1.6 : 0.65 + rng() * 0.95
+        ctx.globalAlpha = (isHot ? 0.48 : 0.16) + rng() * 0.34
+
+        ctx.beginPath()
+        if (horizontal) {
+            ctx.moveTo(spanStart, pos)
+            ctx.lineTo(spanEnd, pos)
+        } else {
+            ctx.moveTo(pos, spanStart)
+            ctx.lineTo(pos, spanEnd)
+        }
+        ctx.stroke()
+
+        // 25%の確率で数px隣に細い平行ラインを重ねて回路バス感を出す
+        if (rng() < 0.28) {
+            const offset = (rng() < 0.5 ? 2.5 : 4.2) * (rng() < 0.5 ? 1 : -1)
+            ctx.lineWidth = 0.65
+            ctx.globalAlpha *= 0.65
+            ctx.beginPath()
+            if (horizontal) {
+                ctx.moveTo(spanStart, pos + offset)
+                ctx.lineTo(spanEnd, pos + offset)
+            } else {
+                ctx.moveTo(pos + offset, spanStart)
+                ctx.lineTo(pos + offset, spanEnd)
+            }
+            ctx.stroke()
+        }
+    }
+
+    // 6. 中央～外周の明るい格子交点スパーク（白熱した交差ハイライト）
+    const sparkCount = layer === "outer" ? 110 : 36
+    for (let s = 0; s < sparkCount; s++) {
+        const gx = Math.floor(rng() * (gridN - 2)) + 1
+        const gy = Math.floor(rng() * (gridN - 2)) + 1
+        if (!mask[gy]![gx]) continue
+        const px = gx * cell
+        const py = gy * cell
+        const arm = 3 + rng() * 6
+        ctx.strokeStyle = rng() < 0.35 ? "#FFFFFF" : theme.bright
+        ctx.lineWidth = 1.1
+        ctx.globalAlpha = 0.32 + rng() * 0.42
+        ctx.beginPath()
+        ctx.moveTo(px - arm, py)
+        ctx.lineTo(px + arm, py)
+        ctx.moveTo(px, py - arm)
+        ctx.lineTo(px, py + arm)
+        ctx.stroke()
+    }
+
+    // 7. 中央の暗い八角リング調の奥行きコントラスト（参考画像の中心周囲のリング構造）
+    if (layer === "outer") {
+        ctx.globalCompositeOperation = "source-over"
+        const ringGrad = ctx.createRadialGradient(size / 2, size / 2, size * 0.16, size / 2, size / 2, size * 0.34)
+        ringGrad.addColorStop(0, "rgba(0,0,0,0)")
+        ringGrad.addColorStop(0.55, "rgba(0,0,0,0.34)")
+        ringGrad.addColorStop(1, "rgba(0,0,0,0)")
+        ctx.fillStyle = ringGrad
+        ctx.fillRect(0, 0, size, size)
+    }
+
+    ctx.restore()
+
+    // 8. 階段状シルエットの露出外縁を鮮やかに縁取り発光させる
+    if (layer === "outer") {
+        ctx.save()
+        ctx.globalCompositeOperation = "lighter"
+        ctx.strokeStyle = theme.bright
+        ctx.lineWidth = 1.8
+        ctx.shadowColor = theme.main
+        ctx.shadowBlur = 10
+        ctx.globalAlpha = 0.92
+        ctx.beginPath()
+        for (let gy = 0; gy < gridN; gy++) {
+            for (let gx = 0; gx < gridN; gx++) {
+                if (!mask[gy]![gx]) continue
+                const x0 = gx * cell
+                const y0 = gy * cell
+                const x1 = x0 + cell
+                const y1 = y0 + cell
+                if (gy === 0 || !mask[gy - 1]![gx]) {
+                    ctx.moveTo(x0, y0)
+                    ctx.lineTo(x1, y0)
+                }
+                if (gy === gridN - 1 || !mask[gy + 1]![gx]) {
+                    ctx.moveTo(x0, y1)
+                    ctx.lineTo(x1, y1)
+                }
+                if (gx === 0 || !mask[gy]![gx - 1]) {
+                    ctx.moveTo(x0, y0)
+                    ctx.lineTo(x0, y1)
+                }
+                if (gx === gridN - 1 || !mask[gy]![gx + 1]) {
+                    ctx.moveTo(x1, y0)
+                    ctx.lineTo(x1, y1)
+                }
+            }
+        }
+        ctx.stroke()
+        ctx.restore()
+    }
+
+    const url = canvas.toDataURL("image/png")
+    burstGridTextureCache.set(key, url)
+    return url
 }
 
 // 裏面（/imgs/card-back.jpg）から表面（カード画像 or 属性クレスト面）へ高速3D回転して開くカード要素
@@ -907,8 +1150,72 @@ function playKeywordVfx(
             }
             break
         }
+        case "ambush": {
+            // 【神速】【烈神速】：手札から盤面へ一気に割り込んで突然着地する急襲演出
+            const handEl = actorIsMine
+                ? document.getElementById("hand")
+                : (document.querySelector("#opponent-area .opp-hand-area") ?? document.getElementById("opp-info"))
+            const fieldEl = document.getElementById(actorIsMine ? "my-spirits" : "opp-spirits")
+            const dest = cardPos ?? (fieldEl ? centerInBoard(fieldEl) : null)
+            const origin = handEl ? centerInBoard(handEl) : (dest ? { x: dest.x, y: actorIsMine ? window.innerHeight - 40 : 40 } : null)
+
+            if (origin && dest) {
+                // 手札→着地点への鋭い疾風軌跡（SVG）
+                drawSokuZipTrail(layers.svg, origin.x, origin.y, dest.x, dest.y, spec.color)
+
+                // 手札から飛び出す残像カード3枚（時間差で一気に盤面へ割り込む）
+                for (let i = 0; i < 3; i++) {
+                    const phantom = document.createElement("div")
+                    phantom.className = `pc-vfx-soku-phantom trail-${i}`
+                    phantom.style.setProperty("--vfx-kw-color", spec.color)
+                    phantom.style.setProperty("--sx", `${origin.x}px`)
+                    phantom.style.setProperty("--sy", `${origin.y}px`)
+                    phantom.style.setProperty("--ex", `${dest.x}px`)
+                    phantom.style.setProperty("--ey", `${dest.y}px`)
+                    layers.overlay.appendChild(phantom)
+                    window.setTimeout(() => phantom.remove(), 580)
+                }
+
+                // 着地瞬間の割り込み衝撃（十字閃光＋衝撃ダイヤ＋水平風切り線）
+                const impact = document.createElement("div")
+                impact.className = "pc-vfx-soku-impact"
+                impact.style.left = `${dest.x}px`
+                impact.style.top = `${dest.y}px`
+                impact.style.setProperty("--vfx-kw-color", spec.color)
+                layers.overlay.appendChild(impact)
+                window.setTimeout(() => impact.remove(), 760)
+            }
+            break
+        }
+        case "batto": {
+            // 【抜刀】：鯉口を切る鍔の閃光 → 弧を描く日本刀の抜刀一閃 → 斬光線＆火花
+            const fieldEl = document.getElementById(actorIsMine ? "my-spirits" : "opp-spirits")
+            const target = cardPos ?? (fieldEl ? centerInBoard(fieldEl) : null)
+            const cx = target ? target.x : window.innerWidth * 0.5
+            const cy = target ? target.y : window.innerHeight * 0.52
+
+            // 1. 左下（鞘元）でキラッと光る鯉口フラッシュ
+            const glint = document.createElement("div")
+            glint.className = "pc-vfx-batto-glint"
+            glint.style.left = `${cx - 168}px`
+            glint.style.top = `${cy + 66}px`
+            layers.overlay.appendChild(glint)
+            window.setTimeout(() => glint.remove(), 480)
+
+            // 2. 左下から右上へ薙ぎ払う湾曲した抜刀軌跡（SVG 刀身＋黄金の残光＋火花）
+            drawBattoSlashSvg(layers.svg, cx, cy)
+
+            // 3. 斬撃ライン上の鋭利な白金フラッシュ
+            const cut = document.createElement("div")
+            cut.className = "pc-vfx-batto-cut"
+            cut.style.left = `${cx}px`
+            cut.style.top = `${cy}px`
+            layers.overlay.appendChild(cut)
+            window.setTimeout(() => cut.remove(), 820)
+            break
+        }
         case "speed": {
-            // 【神速】【烈神速】【抜刀】【分身】：高速スピードスラッシュ線
+            // 【分身】【響走】【Fチェンジ】：高速スピードスラッシュ線
             const slash = document.createElement("div")
             slash.className = "pc-vfx-kw-speed-lines"
             slash.style.setProperty("--vfx-kw-color", spec.color)
@@ -1252,6 +1559,145 @@ function spawnActionTag(
     }
     overlay.appendChild(tag)
     window.setTimeout(() => tag.remove(), 1100)
+}
+
+function drawSokuZipTrail(
+    svg: SVGSVGElement,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    colorHex: string,
+): void {
+    const ns = "http://www.w3.org/2000/svg"
+    const g = document.createElementNS(ns, "g")
+    g.setAttribute("class", "pc-vfx-soku-trail")
+
+    const dx = x2 - x1
+    const dy = y2 - y1
+    const dist = Math.hypot(dx, dy)
+    if (dist < 16) return
+    const nx = -dy / dist
+    const ny = dx / dist
+
+    // メインの鋭い稲妻風ジグザグ疾風ライン（手札→フィールドへ一直線に割り込む）
+    const p1x = x1 + dx * 0.34 + nx * 18
+    const p1y = y1 + dy * 0.34 + ny * 18
+    const p2x = x1 + dx * 0.68 - nx * 14
+    const p2y = y1 + dy * 0.68 - ny * 14
+    const approxLen = Math.ceil(dist * 1.2)
+
+    const outer = document.createElementNS(ns, "path")
+    outer.setAttribute("d", `M ${x1} ${y1} L ${p1x} ${p1y} L ${p2x} ${p2y} L ${x2} ${y2}`)
+    outer.setAttribute("fill", "none")
+    outer.setAttribute("stroke", colorHex)
+    outer.setAttribute("stroke-width", "7")
+    outer.setAttribute("stroke-linecap", "square")
+    outer.setAttribute("opacity", "0.75")
+    outer.style.setProperty("--vfx-len", String(approxLen))
+    outer.setAttribute("class", "pc-vfx-soku-path")
+    g.appendChild(outer)
+
+    const core = document.createElementNS(ns, "path")
+    core.setAttribute("d", `M ${x1} ${y1} L ${p1x} ${p1y} L ${p2x} ${p2y} L ${x2} ${y2}`)
+    core.setAttribute("fill", "none")
+    core.setAttribute("stroke", "#D9FFE6")
+    core.setAttribute("stroke-width", "2.4")
+    core.setAttribute("stroke-linecap", "square")
+    core.style.setProperty("--vfx-len", String(approxLen))
+    core.setAttribute("class", "pc-vfx-soku-path")
+    g.appendChild(core)
+
+    // 脇を走る2本のスピード風切り線
+    for (const side of [-1, 1]) {
+        const sub = document.createElementNS(ns, "line")
+        sub.setAttribute("x1", String(x1 + nx * 24 * side))
+        sub.setAttribute("y1", String(y1 + ny * 24 * side))
+        sub.setAttribute("x2", String(x2 + nx * 10 * side))
+        sub.setAttribute("y2", String(y2 + ny * 10 * side))
+        sub.setAttribute("stroke", "#8CF5B2")
+        sub.setAttribute("stroke-width", "1.5")
+        sub.setAttribute("opacity", "0.7")
+        sub.style.setProperty("--vfx-len", String(approxLen))
+        sub.setAttribute("class", "pc-vfx-soku-path")
+        g.appendChild(sub)
+    }
+
+    svg.appendChild(g)
+    window.setTimeout(() => g.remove(), 620)
+}
+
+function drawBattoSlashSvg(svg: SVGSVGElement, cx: number, cy: number): void {
+    const ns = "http://www.w3.org/2000/svg"
+    const g = document.createElementNS(ns, "g")
+    g.setAttribute("class", "pc-vfx-batto-svg")
+
+    // 左下（鞘元）から右上へ鋭く振り抜く三日月型の抜刀アーク
+    const x0 = cx - 178
+    const y0 = cy + 72
+    const x1 = cx + 216
+    const y1 = cy - 88
+    const ctrlX = cx - 12
+    const ctrlY = cy - 78
+    const approxLen = 520
+
+    // 1. 黄金の抜刀オーラ弧（太い残光）
+    const wake = document.createElementNS(ns, "path")
+    wake.setAttribute("d", `M ${x0} ${y0} Q ${ctrlX} ${ctrlY} ${x1} ${y1}`)
+    wake.setAttribute("fill", "none")
+    wake.setAttribute("stroke", "#E2B857")
+    wake.setAttribute("stroke-width", "16")
+    wake.setAttribute("stroke-linecap", "round")
+    wake.setAttribute("opacity", "0.52")
+    wake.style.setProperty("--vfx-len", String(approxLen))
+    wake.setAttribute("class", "pc-vfx-batto-arc wake")
+    g.appendChild(wake)
+
+    // 2. 鋼銀の刀身アーク（中太）
+    const steel = document.createElementNS(ns, "path")
+    steel.setAttribute("d", `M ${x0} ${y0} Q ${ctrlX} ${ctrlY} ${x1} ${y1}`)
+    steel.setAttribute("fill", "none")
+    steel.setAttribute("stroke", "#E4EDF5")
+    steel.setAttribute("stroke-width", "7")
+    steel.setAttribute("stroke-linecap", "round")
+    steel.style.setProperty("--vfx-len", String(approxLen))
+    steel.setAttribute("class", "pc-vfx-batto-arc steel")
+    g.appendChild(steel)
+
+    // 3. 白刃の鋭利な刃先ライン（純白コア）
+    const edge = document.createElementNS(ns, "path")
+    edge.setAttribute("d", `M ${x0} ${y0} Q ${ctrlX} ${ctrlY - 4} ${x1 + 12} ${y1 - 4}`)
+    edge.setAttribute("fill", "none")
+    edge.setAttribute("stroke", "#FFFFFF")
+    edge.setAttribute("stroke-width", "2.5")
+    edge.setAttribute("stroke-linecap", "round")
+    edge.style.setProperty("--vfx-len", String(approxLen))
+    edge.setAttribute("class", "pc-vfx-batto-arc edge")
+    g.appendChild(edge)
+
+    // 4. 刀の軌跡に沿って飛び散る鋭い金属火花（6本）
+    const sparks: ReadonlyArray<[number, number, number, number]> = [
+        [cx - 88, cy + 8, cx - 122, cy - 18],
+        [cx - 24, cy - 22, cx - 44, cy - 58],
+        [cx + 38, cy - 38, cx + 62, cy - 76],
+        [cx + 96, cy - 52, cx + 138, cy - 78],
+        [cx + 22, cy - 14, cx + 56, cy + 12],
+        [cx - 48, cy + 16, cx - 22, cy + 44],
+    ]
+    for (const [sx1, sy1, sx2, sy2] of sparks) {
+        const sp = document.createElementNS(ns, "line")
+        sp.setAttribute("x1", String(sx1))
+        sp.setAttribute("y1", String(sy1))
+        sp.setAttribute("x2", String(sx2))
+        sp.setAttribute("y2", String(sy2))
+        sp.setAttribute("stroke", "#FFF1B8")
+        sp.setAttribute("stroke-width", "2")
+        sp.setAttribute("class", "pc-vfx-batto-spark")
+        g.appendChild(sp)
+    }
+
+    svg.appendChild(g)
+    window.setTimeout(() => g.remove(), 820)
 }
 
 function drawCurvedReturnArc(

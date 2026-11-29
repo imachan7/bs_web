@@ -3280,46 +3280,49 @@
         animation: pcVfxBurstAuraExpand 0.46s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
     }
 
-    /* 小さく現れ、回転しながら広がる属性色の格子円盤。広がり切った直後にカードが裏返る */
+    /* 小さく現れ、回転しながら広がる属性色の複雑なデジタル格子円盤。広がり切った直後にカードが裏返る */
     @keyframes pcVfxBurstGridSpin {
         0% { transform: translate(-50%, -50%) scale(0.12) rotate(-140deg); opacity: 0; }
-        6% { opacity: 1; }
+        7% { opacity: 1; }
         36% { transform: translate(-50%, -50%) scale(1) rotate(0deg); opacity: 1; }
-        42% { transform: translate(-50%, -50%) scale(1.05) rotate(8deg); opacity: 0.95; }
-        62% { transform: translate(-50%, -50%) scale(1.1) rotate(16deg); opacity: 0; }
-        100% { transform: translate(-50%, -50%) scale(1.1) rotate(16deg); opacity: 0; }
+        43% { transform: translate(-50%, -50%) scale(1.06) rotate(8deg); opacity: 0.96; }
+        64% { transform: translate(-50%, -50%) scale(1.12) rotate(16deg); opacity: 0; }
+        100% { transform: translate(-50%, -50%) scale(1.12) rotate(16deg); opacity: 0; }
     }
     @keyframes pcVfxBurstGridInnerSpin {
-        0% { transform: translate(-50%, -50%) rotate(60deg); }
-        36% { transform: translate(-50%, -50%) rotate(-30deg); }
-        100% { transform: translate(-50%, -50%) rotate(-50deg); }
+        0% { transform: translate(-50%, -50%) rotate(75deg) scale(0.92); opacity: 0.55; }
+        36% { transform: translate(-50%, -50%) rotate(-25deg) scale(1); opacity: 0.85; }
+        100% { transform: translate(-50%, -50%) rotate(-55deg) scale(1.04); opacity: 0; }
     }
     .pc-vfx-burst-grid {
         position: absolute;
         left: 50%;
         top: 50%;
         z-index: 0;
-        width: 460px;
-        height: 460px;
-        background:
-            repeating-linear-gradient(0deg, var(--vfx-b-main, #E03A24) 0 1.5px, transparent 1.5px 18px),
-            repeating-linear-gradient(90deg, var(--vfx-b-main, #E03A24) 0 1.5px, transparent 1.5px 18px),
-            repeating-linear-gradient(0deg, var(--vfx-b-stripe, rgba(232, 74, 46, 0.22)) 0 1px, transparent 1px 6px),
-            repeating-linear-gradient(90deg, var(--vfx-b-stripe, rgba(232, 74, 46, 0.22)) 0 1px, transparent 1px 6px),
-            radial-gradient(circle, var(--vfx-b-mid, #42110E) 0%, var(--vfx-b-deep, #240807) 70%);
+        width: 490px;
+        height: 490px;
+        pointer-events: none;
         opacity: 0;
+        filter: drop-shadow(0 0 12px var(--vfx-b-main, #E03A24));
         animation: pcVfxBurstGridSpin 2.2s cubic-bezier(0.22, 0.9, 0.3, 1) forwards;
     }
-    .pc-vfx-burst-grid-inner {
+    .pc-vfx-burst-grid-img {
         position: absolute;
         left: 50%;
         top: 50%;
-        width: 62%;
-        height: 62%;
-        background:
-            repeating-linear-gradient(0deg, var(--vfx-b-bright, #FFB15E) 0 1px, transparent 1px 12px),
-            repeating-linear-gradient(90deg, var(--vfx-b-bright, #FFB15E) 0 1px, transparent 1px 12px);
-        opacity: 0.55;
+        display: block;
+        pointer-events: none;
+        user-select: none;
+    }
+    .pc-vfx-burst-grid-img.outer {
+        width: 100%;
+        height: 100%;
+        transform: translate(-50%, -50%);
+    }
+    .pc-vfx-burst-grid-img.inner {
+        width: 66%;
+        height: 66%;
+        mix-blend-mode: screen;
         animation: pcVfxBurstGridInnerSpin 2.2s cubic-bezier(0.22, 0.9, 0.3, 1) forwards;
     }
 
@@ -3606,7 +3609,211 @@
         transform: translate(-50%, -50%);
     }
 
-    /* 【神速】【烈神速】【抜刀】【分身】：水平スピードスラッシュ */
+    /* 【神速】【烈神速】：手札から一気に割り込む残像カード＋着地十字閃光＋疾風軌跡 */
+    @keyframes pcVfxSokuPhantom {
+        0% {
+            left: var(--sx);
+            top: var(--sy);
+            transform: translate(-50%, -50%) scale(0.72) skewX(-16deg);
+            opacity: 0;
+        }
+        16% {
+            opacity: 0.95;
+        }
+        72% {
+            left: var(--ex);
+            top: var(--ey);
+            transform: translate(-50%, -50%) scale(1.12) skewX(4deg);
+            opacity: 0.92;
+        }
+        100% {
+            left: var(--ex);
+            top: var(--ey);
+            transform: translate(-50%, -50%) scale(1.24) skewX(0deg);
+            opacity: 0;
+        }
+    }
+    .pc-vfx-soku-phantom {
+        position: absolute;
+        z-index: 66;
+        width: 78px;
+        height: 112px;
+        background: linear-gradient(155deg, rgba(160, 255, 198, 0.48) 0%, rgba(47, 168, 90, 0.24) 55%, rgba(16, 46, 26, 0.72) 100%);
+        border: 2px solid #9EFFBE;
+        outline: 2px solid var(--vfx-kw-color, #2FA85A);
+        outline-offset: 2px;
+        pointer-events: none;
+        animation: pcVfxSokuPhantom 0.36s cubic-bezier(0.1, 0.92, 0.24, 1) forwards;
+    }
+    .pc-vfx-soku-phantom.trail-1 {
+        opacity: 0.65;
+        animation-delay: 0.045s;
+        filter: brightness(1.1);
+    }
+    .pc-vfx-soku-phantom.trail-2 {
+        opacity: 0.42;
+        animation-delay: 0.09s;
+    }
+
+    @keyframes pcVfxSokuPath {
+        0% { stroke-dashoffset: var(--vfx-len, 400); opacity: 0; }
+        18% { opacity: 1; }
+        58% { stroke-dashoffset: 0; opacity: 1; }
+        100% { stroke-dashoffset: 0; opacity: 0; }
+    }
+    .pc-vfx-soku-path {
+        stroke-dasharray: var(--vfx-len, 400);
+        stroke-dashoffset: var(--vfx-len, 400);
+        animation: pcVfxSokuPath 0.56s cubic-bezier(0.12, 0.95, 0.25, 1) forwards;
+    }
+
+    @keyframes pcVfxSokuImpact {
+        0% { transform: translate(-50%, -50%) scale(0.25) rotate(45deg); opacity: 0; }
+        20% { transform: translate(-50%, -50%) scale(1.08) rotate(45deg); opacity: 1; }
+        100% { transform: translate(-50%, -50%) scale(1.85) rotate(45deg); opacity: 0; }
+    }
+    @keyframes pcVfxSokuCross {
+        0% { transform: translate(-50%, -50%) scaleX(0.1); opacity: 0; }
+        22% { transform: translate(-50%, -50%) scaleX(1.1); opacity: 1; }
+        100% { transform: translate(-50%, -50%) scaleX(1.45); opacity: 0; }
+    }
+    .pc-vfx-soku-impact {
+        position: absolute;
+        z-index: 67;
+        width: 112px;
+        height: 112px;
+        border: 3px solid #B5FFD0;
+        outline: 2.5px solid var(--vfx-kw-color, #2FA85A);
+        outline-offset: 6px;
+        opacity: 0;
+        animation: pcVfxSokuImpact 0.56s cubic-bezier(0.12, 0.92, 0.25, 1) 0.14s forwards;
+    }
+    .pc-vfx-soku-impact::before,
+    .pc-vfx-soku-impact::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        background: linear-gradient(90deg, transparent 0%, #B5FFD0 30%, #FFFFFF 50%, #B5FFD0 70%, transparent 100%);
+        opacity: 0;
+        animation: pcVfxSokuCross 0.46s cubic-bezier(0.12, 0.92, 0.25, 1) 0.14s forwards;
+    }
+    .pc-vfx-soku-impact::before {
+        width: 240px;
+        height: 4px;
+    }
+    .pc-vfx-soku-impact::after {
+        width: 190px;
+        height: 3px;
+        rotate: 90deg;
+    }
+
+    @keyframes pcVfxCardAmbushPop {
+        0% { transform: translateY(34px) scale(0.82); filter: brightness(1.65); }
+        42% { transform: translateY(-6px) scale(1.08); filter: brightness(1.25); }
+        100% { transform: translateY(0) scale(1); filter: brightness(1); }
+    }
+    .card.vfx-kw-card-ambush {
+        outline: 2.5px solid #4EE083;
+        outline-offset: 2px;
+        z-index: 10;
+        animation: pcVfxCardAmbushPop 0.48s cubic-bezier(0.12, 0.95, 0.25, 1) both;
+    }
+
+    /* 【抜刀】：鯉口の閃光 → 湾曲する日本刀の抜刀軌跡 → 斜め白刃フラッシュ */
+    @keyframes pcVfxBattoGlint {
+        0% { transform: translate(-50%, -50%) scale(0.15) rotate(0deg); opacity: 0; }
+        28% { transform: translate(-50%, -50%) scale(1.2) rotate(22deg); opacity: 1; }
+        100% { transform: translate(-50%, -50%) scale(0.4) rotate(45deg); opacity: 0; }
+    }
+    .pc-vfx-batto-glint {
+        position: absolute;
+        z-index: 68;
+        width: 68px;
+        height: 68px;
+        pointer-events: none;
+        animation: pcVfxBattoGlint 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-batto-glint::before,
+    .pc-vfx-batto-glint::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        background: linear-gradient(90deg, transparent 0%, #FFE79A 38%, #FFFFFF 50%, #FFE79A 62%, transparent 100%);
+        transform: translate(-50%, -50%);
+    }
+    .pc-vfx-batto-glint::before {
+        width: 72px;
+        height: 4px;
+    }
+    .pc-vfx-batto-glint::after {
+        width: 4px;
+        height: 72px;
+        background: linear-gradient(180deg, transparent 0%, #FFE79A 38%, #FFFFFF 50%, #FFE79A 62%, transparent 100%);
+    }
+
+    @keyframes pcVfxBattoArcDraw {
+        0% { stroke-dashoffset: var(--vfx-len, 520); opacity: 0; }
+        12% { opacity: 1; }
+        46% { stroke-dashoffset: 0; opacity: 1; }
+        100% { stroke-dashoffset: -120; opacity: 0; }
+    }
+    .pc-vfx-batto-arc {
+        stroke-dasharray: var(--vfx-len, 520);
+        stroke-dashoffset: var(--vfx-len, 520);
+        animation: pcVfxBattoArcDraw 0.66s cubic-bezier(0.1, 0.92, 0.22, 1) 0.08s forwards;
+    }
+    .pc-vfx-batto-arc.wake {
+        filter: drop-shadow(0 0 8px rgba(226, 184, 87, 0.85));
+    }
+    .pc-vfx-batto-arc.edge {
+        animation-duration: 0.56s;
+    }
+
+    @keyframes pcVfxBattoSpark {
+        0% { opacity: 0; transform: scale(0.3); }
+        25% { opacity: 1; transform: scale(1.1); }
+        100% { opacity: 0; transform: scale(1.35); }
+    }
+    .pc-vfx-batto-spark {
+        transform-box: fill-box;
+        transform-origin: center;
+        opacity: 0;
+        animation: pcVfxBattoSpark 0.44s ease-out 0.2s forwards;
+    }
+
+    @keyframes pcVfxBattoCutFlash {
+        0% { transform: translate(-50%, -50%) rotate(-23deg) scaleX(0.08); opacity: 0; }
+        24% { transform: translate(-50%, -50%) rotate(-23deg) scaleX(1.06); opacity: 1; }
+        65% { transform: translate(-50%, -50%) rotate(-23deg) scaleX(1.12) scaleY(0.45); opacity: 0.72; }
+        100% { transform: translate(-50%, -50%) rotate(-23deg) scaleX(1.22) scaleY(0.1); opacity: 0; }
+    }
+    .pc-vfx-batto-cut {
+        position: absolute;
+        z-index: 67;
+        width: 480px;
+        height: 10px;
+        background: linear-gradient(90deg, transparent 0%, #E2B857 18%, #FFFFFF 50%, #E2B857 82%, transparent 100%);
+        opacity: 0;
+        pointer-events: none;
+        animation: pcVfxBattoCutFlash 0.62s cubic-bezier(0.12, 0.94, 0.24, 1) 0.14s forwards;
+    }
+
+    @keyframes pcVfxCardBattoJerk {
+        0% { transform: translateX(0) rotate(0deg); filter: brightness(1); }
+        24% { transform: translateX(-8px) rotate(-3deg); filter: brightness(1.35); }
+        52% { transform: translateX(6px) rotate(2deg); filter: brightness(1.18); }
+        100% { transform: translateX(0) rotate(0deg); filter: brightness(1); }
+    }
+    .card.vfx-kw-card-batto {
+        outline: 2.5px solid #F4D58D;
+        outline-offset: 2px;
+        z-index: 10;
+        animation: pcVfxCardBattoJerk 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    /* 【分身】【響走】【Fチェンジ】：水平スピードスラッシュ */
     @keyframes pcVfxSpeedLines {
         0% { transform: translateY(-50%) translateX(-40%); opacity: 0; }
         25% { transform: translateY(-50%) translateX(0); opacity: 1; }
