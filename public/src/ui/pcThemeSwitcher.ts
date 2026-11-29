@@ -40,6 +40,9 @@ function applyTheme(id: PcThemeId, updateUrl: boolean): void {
     for (const btn of document.querySelectorAll<HTMLButtonElement>("#pc-theme-switcher button[data-theme]")) {
         btn.classList.toggle("active", btn.dataset.theme === id)
     }
+    for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="ui-theme"]')) {
+        radio.checked = radio.value === id
+    }
     if (updateUrl) {
         try {
             const url = new URL(location.href)
@@ -56,6 +59,13 @@ export function installPcThemeSwitcher(): void {
     const fromUrl = normalizeTheme(params.get("theme"))
     const initial: PcThemeId = fromUrl ?? readStoredTheme() ?? "arena"
     applyTheme(initial, false)
+
+    for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="ui-theme"]')) {
+        radio.addEventListener("change", () => {
+            const next = normalizeTheme(radio.value)
+            if (next) applyTheme(next, true)
+        })
+    }
 
     if (document.getElementById("pc-theme-switcher")) return
 

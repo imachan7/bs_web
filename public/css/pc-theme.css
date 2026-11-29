@@ -1837,9 +1837,9 @@
 }
 
 /* ============================================================================
-   4. PC グラフィカル・デッキケース選択（ロビー左レール＋AI欄＋共通デッキ棚モーダル）
+   4. グラフィカル・デッキケース選択＆バトル演出（PC・スマホ共通ベース）
    ============================================================================ */
-@media (min-width: 900px) {
+@media all {
     /* ロビー左レール：標準プルダウンの代わりに選択中デッキのパッケージカードを表示 */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-field-deck #deck-select {
         display: none;
@@ -4836,9 +4836,560 @@
     .pc-vfx-studio-btn.tone-gold { border-left-color: #E2B857; }
 }
 
-/* モバイル・タブレット幅では PC専用設定欄を隠す */
-@media (max-width: 1099px) {
-    .pc-only-setting {
+/* ============================================================================
+   5. スマホ・タブレット版デザイン（実卓アリーナ／黒檀×金）＋コンパクト演出最適化
+      - battle-mobile.css の1画面高さ計算（--zone-h / --nexus-h / --info-h / --card-w）は一切崩さない
+      - 色・縁取り・質感・デッキ棚・バトル演出サイズをスマホ幅（〜899px）へ最適化
+   ============================================================================ */
+@media (max-width: 899px) {
+    /* テーマ切替バー：ロビー・デッキビルダーでは下端にコンパクト表示。対戦中は手札を隠さないよう非表示（≡→表示から切替） */
+    #pc-theme-switcher {
+        position: fixed;
+        right: 8px;
+        bottom: calc(8px + env(safe-area-inset-bottom));
+        z-index: 950;
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 3px;
+        background: var(--t-rail, #121714);
+        border: 1.5px solid var(--t-border-strong, #738377);
+        border-radius: 2px;
+        font-size: 10.5px;
+        line-height: 1;
+    }
+    body:has(#game:not(.hidden)) #pc-theme-switcher {
         display: none;
+    }
+    #pc-theme-switcher .pc-theme-title {
+        display: none;
+    }
+    #pc-theme-switcher button {
+        padding: 5px 7px;
+        border: 1px solid transparent;
+        border-radius: 2px;
+        background: transparent;
+        color: var(--t-text, #F4EFE4);
+        font-size: 10.5px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    #pc-theme-switcher button.active {
+        background: var(--t-gold, #D4A64A);
+        color: var(--t-gold-fg, #111411);
+    }
+    #pc-theme-switcher .pc-theme-fold {
+        padding: 5px 6px;
+        color: var(--t-muted, #B2ADA0);
+        border-left: 1px solid var(--t-border, #4D5950);
+    }
+    #pc-theme-switcher.folded button[data-theme] {
+        display: none;
+    }
+    #pc-theme-switcher.folded .pc-theme-fold {
+        border-left: none;
+        color: var(--t-text, #F4EFE4);
+    }
+
+    /* ---- 5.1 スマホ版ロビー：実卓テイスト＆グラフィカル・デッキ選択 ---- */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) body {
+        background: var(--t-desk);
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby {
+        background: var(--t-desk);
+        padding-bottom: 58px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby h1 {
+        font-family: var(--t-font-display, "Hiragino Mincho ProN", serif);
+        letter-spacing: 0.08em;
+        color: var(--t-text);
+        border-bottom: 2px solid var(--t-gold);
+        padding-bottom: 6px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby .lobby-panel,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby .mode,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby .announcements,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby .lobby-live {
+        background: var(--t-panel);
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: 3px;
+        box-shadow: none;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby .mode h3 {
+        font-family: var(--t-font-display, "Hiragino Mincho ProN", serif);
+        color: var(--t-gold);
+        border-left: 3px solid var(--t-gold);
+        padding-left: 8px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby input[type="text"],
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby select {
+        background: var(--t-outer);
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: 2px;
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby .btn-primary,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby #random-match-btn {
+        background: var(--t-gold);
+        border: 1.5px solid var(--t-gold-hover);
+        border-radius: 2px;
+        color: var(--t-gold-fg);
+        font-weight: 800;
+        box-shadow: none;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby .btn-outline,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby button:not(.deck-showcase-card):not(.btn-primary):not(#random-match-btn):not(.dp-tab):not(.dp-color):not(.dp-close):not(.dp-btn):not(.deck-case-select):not(.deck-case-subbtn):not(.dp-cover-tile) {
+        background: var(--t-surface);
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: 2px;
+        color: var(--t-text);
+        font-weight: 700;
+        box-shadow: none;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby #deck-builder-link {
+        background: var(--t-surface);
+        border: 1.5px solid var(--t-gold);
+        border-radius: 2px;
+        color: var(--t-gold);
+        font-weight: 700;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby .deck-showcase-card .deck-case-cover {
+        height: 98px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby-deck-showcase {
+        margin-top: 2px;
+    }
+
+    /* スマホ版デッキ棚モーダル：2列グリッド＆片手操作向けコンパクト設計 */
+    #pc-deck-picker-backdrop {
+        padding: 8px;
+        align-items: flex-end;
+    }
+    #pc-deck-picker-modal {
+        width: 100%;
+        height: 90dvh;
+        border-width: 1.5px;
+    }
+    .dp-head {
+        padding: 10px 12px;
+    }
+    .dp-title {
+        font-size: 15px;
+    }
+    .dp-tools {
+        padding: 8px 12px;
+        gap: 8px;
+    }
+    .dp-tabs {
+        width: 100%;
+    }
+    .dp-tab {
+        flex: 1;
+        padding: 7px 8px;
+        font-size: 12px;
+        text-align: center;
+    }
+    .dp-colors {
+        width: 100%;
+        overflow-x: auto;
+        padding-bottom: 2px;
+        scrollbar-width: none;
+    }
+    .dp-color {
+        flex-shrink: 0;
+        padding: 5px 9px;
+        font-size: 11.5px;
+    }
+    .dp-search {
+        margin-left: 0;
+        width: 100%;
+        min-width: 0;
+        font-size: 13px;
+    }
+    .dp-grid-wrap {
+        padding: 10px 12px 18px;
+    }
+    .dp-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .deck-case-cover {
+        height: 102px;
+        padding: 6px 7px;
+    }
+    .deck-case-symbols img {
+        width: 24px;
+        height: 24px;
+    }
+    .deck-case-info {
+        padding: 7px 8px 8px;
+    }
+    .deck-case-title {
+        font-size: 12px;
+    }
+    .deck-case-meta {
+        font-size: 10px;
+    }
+    .deck-case-foot {
+        padding: 5px 6px 7px;
+        gap: 3px;
+    }
+    .deck-case-subbtn {
+        font-size: 10px;
+        padding: 4px 3px;
+    }
+
+    /* ---- 5.2 スマホ版デッキビルダー：実卓カラー＆デッキ棚・表紙ボタン表示 ---- */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-row {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 8px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-btn {
+        flex: 1;
+        padding: 8px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        background: var(--t-panel);
+        border: 1.5px solid var(--t-gold);
+        border-radius: 2px;
+        color: var(--t-gold);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .cover-btn {
+        display: inline-flex;
+        align-items: center;
+        padding: 5px 9px;
+        font-size: 11.5px;
+        font-weight: 700;
+        background: var(--t-panel);
+        border: 1px solid var(--t-gold);
+        border-radius: 2px;
+        color: var(--t-gold);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .cover-btn.is-cover {
+        background: var(--t-gold);
+        color: var(--t-gold-fg);
+    }
+
+    /* ---- 5.3 スマホ版バトル画面：1画面高さ計算を維持したまま実卓テイストへ統一 ---- */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game {
+        background: var(--t-outer);
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar {
+        background: var(--t-rail);
+        border-bottom: 1.5px solid var(--t-border-strong);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar #turn-info {
+        padding: 2px 7px;
+        background: var(--t-gold);
+        color: var(--t-gold-fg);
+        font-weight: 800;
+        font-size: 11px;
+        border-radius: 2px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #phase-bar {
+        gap: 2px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #phase-bar .phase-step {
+        background: var(--t-panel);
+        border: 1px solid var(--t-border);
+        border-radius: 2px;
+        color: var(--t-muted);
+        font-weight: 700;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #phase-bar .phase-step.active {
+        background: var(--t-gold);
+        border-color: var(--t-gold);
+        color: var(--t-gold-fg);
+        font-weight: 900;
+    }
+
+    /* 相手陣地（紅枠）・自分陣地（金枠）のフェルト盤面 */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #board {
+        background:
+            radial-gradient(ellipse at 50% 50%, var(--t-desk) 0%, var(--t-outer) 100%);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area .spirit-zone,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area .nexus-zone {
+        background: var(--t-field-opp);
+        border: 1px solid var(--t-border-opp);
+        border-radius: 2px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #player-area .spirit-zone,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #player-area .nexus-zone {
+        background: var(--t-field-self);
+        border: 1px solid var(--t-border-self);
+        border-radius: 2px;
+    }
+
+    /* ライフ・リザーブ・バースト・デッキ・トラッシュの各マット枠 */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .mat-box {
+        background: var(--t-panel);
+        border: 1px solid var(--t-border-strong);
+        border-radius: 2px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > [id^="mat-life"].mat-box {
+        border-color: var(--t-border-life);
+        background: var(--t-head-life);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > [id^="mat-reserve"].mat-box {
+        border-color: var(--t-border-reserve);
+        background: var(--t-head-reserve);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .burst-zone .burst-slot {
+        border-color: var(--t-border-burst);
+        background: var(--t-head-burst);
+        border-radius: 2px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > [id^="mat-trash"] {
+        border-color: var(--t-gold);
+        background: var(--t-surface);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > [id^="mat-trash"]::after {
+        color: var(--t-gold);
+    }
+
+    /* 中央の帯＆右端の「≡」メニューボタン＆下から開くメニュー欄 */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #center-info-area {
+        border-top: 1px solid var(--t-border);
+        border-bottom: 1px solid var(--t-border);
+        background: rgba(11, 14, 12, 0.72);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #center-info-area > :not(.hidden) {
+        background: var(--t-panel);
+        border: 1px solid var(--t-gold);
+        border-radius: 2px;
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #center-info-area > #btn-status-menu {
+        background: var(--t-surface);
+        border: 1.5px solid var(--t-gold);
+        border-radius: 3px;
+        color: var(--t-gold);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar.menu-open #status-menu {
+        background: var(--t-rail);
+        border: 1.5px solid var(--t-gold);
+        border-radius: 3px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-menu .log-toggle-btn {
+        background: var(--t-surface);
+        border: 1px solid var(--t-border-strong);
+        border-radius: 2px;
+        color: var(--t-text);
+        font-weight: 700;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-menu .display-settings {
+        background: var(--t-panel);
+        border: 1px solid var(--t-border-strong);
+        border-radius: 2px;
+    }
+
+    /* 手札＆下部コマンドボタン */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand-area {
+        background: var(--t-rail);
+        border-top: 1px solid var(--t-border);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-attack-phase {
+        background: #9B2E24;
+        border: 1.5px solid #DF6A5D;
+        border-radius: 2px;
+        color: #FFFDF8;
+        font-weight: 800;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-end-turn {
+        background: var(--t-surface);
+        border: 1.5px solid var(--t-gold);
+        border-radius: 2px;
+        color: var(--t-gold);
+        font-weight: 800;
+    }
+
+    /* ---- 5.4 スマホ版コンパクト・バトル演出（375px〜430px幅でもはみ出さず視認できるサイズ） ---- */
+    .pc-vfx-cutin-band {
+        min-height: 88px;
+        padding: 8px 14px;
+        gap: 12px;
+    }
+    .pc-vfx-cutin-art-frame {
+        width: 58px;
+    }
+    .pc-vfx-crest {
+        width: 56px;
+        height: 56px;
+    }
+    .pc-vfx-crest-sym {
+        width: 30px;
+        height: 30px;
+    }
+    .pc-vfx-cutin-name {
+        font-size: 18px;
+    }
+    .pc-vfx-cutin-specs {
+        font-size: 10.5px;
+    }
+
+    .pc-vfx-magic-seal {
+        width: 150px;
+        height: 150px;
+    }
+    .pc-vfx-magic-stage {
+        width: 94vw;
+    }
+    .pc-vfx-magic-plate {
+        padding: 10px 14px;
+        gap: 12px;
+    }
+    .pc-vfx-magic-art-frame {
+        width: 56px;
+    }
+    .pc-vfx-magic-crest {
+        width: 56px;
+        height: 56px;
+    }
+    .pc-vfx-magic-name {
+        font-size: 18px;
+    }
+    .pc-vfx-magic-sub {
+        font-size: 10.5px;
+    }
+
+    /* スマホ版バースト演出（格子円盤・反転カード・カード名プレートを画面幅に収める） */
+    .pc-vfx-burst-center {
+        gap: 12px;
+        transform: translateY(-16px);
+    }
+    .pc-vfx-burst-card-wrap {
+        width: 124px;
+    }
+    .pc-vfx-burst-grid {
+        width: 320px;
+        height: 320px;
+    }
+    .pc-vfx-burst-corona {
+        width: 260px;
+        height: 300px;
+    }
+    .pc-vfx-burst-caption {
+        min-width: 0;
+        width: min(340px, 92vw);
+        padding: 8px 14px;
+    }
+    .pc-vfx-burst-name {
+        font-size: 18px;
+    }
+    .pc-vfx-burst-sub {
+        font-size: 11px;
+    }
+
+    /* スマホ版アルティメットトリガー（UT）演出 */
+    .pc-vfx-ut-stage {
+        gap: 10px;
+        transform: translateY(-12px);
+    }
+    .pc-vfx-ut-head {
+        max-width: 94vw;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+        padding: 6px 14px;
+    }
+    .pc-vfx-ut-uname {
+        font-size: 14px;
+    }
+    .pc-vfx-ut-ucost {
+        font-size: 11.5px;
+    }
+    .pc-vfx-ut-cards {
+        gap: 12px;
+    }
+    .pc-vfx-ut-card-wrap {
+        width: 114px;
+    }
+    .pc-vfx-ut-stage.multi .pc-vfx-ut-card-wrap {
+        width: 96px;
+    }
+    .pc-vfx-ut-reticle {
+        top: 82px;
+        width: 132px;
+        height: 184px;
+    }
+    .pc-vfx-ut-stage.multi .pc-vfx-ut-reticle {
+        top: 70px;
+        width: 110px;
+        height: 156px;
+    }
+    .pc-vfx-ut-compare {
+        font-size: 11px;
+        padding: 3px 8px;
+    }
+    .pc-vfx-ut-verdict {
+        min-width: 220px;
+        max-width: 92vw;
+        padding: 8px 20px;
+    }
+    .pc-vfx-ut-verdict-main {
+        font-size: 23px;
+    }
+
+    /* スマホ版キーワード帯＆抜刀光条＆BP激突＆アタック帯 */
+    .pc-vfx-kw-banner {
+        max-width: 94vw;
+        gap: 8px;
+        padding: 5px 12px 5px 8px;
+    }
+    .pc-vfx-kw-badge {
+        font-size: 14px;
+        padding: 1px 6px;
+    }
+    .pc-vfx-kw-caption {
+        font-size: 11px;
+    }
+    .pc-vfx-kw-source {
+        display: none;
+    }
+    .pc-vfx-batto-stage {
+        transform: translate(-50%, -50%) rotate(-19deg) scale(0.68);
+    }
+    .pc-vfx-attack-ribbon {
+        max-width: 94vw;
+        padding: 5px 12px;
+        gap: 8px;
+    }
+    .pc-vfx-attack-name {
+        font-size: 14px;
+    }
+    .pc-vfx-clash-plate {
+        max-width: 94vw;
+        padding: 8px 14px;
+        gap: 10px;
+    }
+    .pc-vfx-clash-bp {
+        font-size: 17px;
+    }
+    .pc-vfx-clash-name {
+        max-width: 110px;
+        font-size: 10px;
+    }
+    .pc-vfx-phase-main {
+        font-size: 17px;
+    }
+
+    /* スマホ版「演出テスト」パネル：画面下から開くコンパクトシート */
+    .pc-vfx-studio {
+        top: auto;
+        left: 8px;
+        right: 8px;
+        bottom: calc(8px + env(safe-area-inset-bottom));
+        width: auto;
+        max-height: 58dvh;
+    }
+    .pc-vfx-studio-mini {
+        display: none;
+    }
+    .pc-vfx-studio.playing-hidden {
+        transform: translateY(20px);
     }
 }

@@ -159,14 +159,20 @@
                         <label><input type="radio" name="frame-style" value="on"> あり</label>
                         <label><input type="radio" name="frame-style" value="off"> なし</label>
                     </fieldset>
-                    <fieldset class="pc-only-setting">
-                        <legend>バトル演出（PC）</legend>
+                    <fieldset class="vfx-setting-group">
+                        <legend>バトル演出</legend>
                         <label><input type="radio" name="vfx-style" value="on"> 通常</label>
                         <label><input type="radio" name="vfx-style" value="minimal"> 控えめ</label>
                         <label><input type="radio" name="vfx-style" value="off"> なし</label>
                         <div class="vfx-preview-row single">
                             <button type="button" id="btn-open-vfx-studio">演出テスト一覧を開く</button>
                         </div>
+                    </fieldset>
+                    <fieldset class="theme-setting-group">
+                        <legend>画面デザイン</legend>
+                        <label><input type="radio" name="ui-theme" value="arena"> 実卓アリーナ</label>
+                        <label><input type="radio" name="ui-theme" value="obsidian"> 黒檀×金</label>
+                        <label><input type="radio" name="ui-theme" value="legacy"> 現行UI</label>
                     </fieldset>
                     <fieldset class="mobile-only">
                         <legend>操作の寄せ（下に出る選択肢・メニュー）</legend>
@@ -181,7 +187,7 @@
                     </fieldset>
                 </div>
             </span>
-            <button id="btn-vfx-studio" class="log-toggle-btn pc-only-setting" aria-expanded="false" aria-controls="pc-vfx-studio">演出テスト</button>
+            <button id="btn-vfx-studio" class="log-toggle-btn" aria-expanded="false" aria-controls="pc-vfx-studio">演出テスト</button>
             <button id="btn-bug-report" class="log-toggle-btn" style="color: #ffcc00; border-color: #ffaa00;">バグ報告</button>
             <button id="btn-pay-mode" class="log-toggle-btn">支払い：自動</button>
             <button id="btn-surrender" class="log-toggle-btn" style="color: #ff8888; border-color: #cc4444;">降参</button>

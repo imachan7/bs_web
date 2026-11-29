@@ -257,7 +257,6 @@ function currentVfxMode(): VfxMode {
 function isPcVfxEnabled(): boolean {
     if (typeof window === "undefined") return false
     if (currentVfxMode() === "off") return false
-    if (!window.matchMedia("(min-width: 1100px)").matches) return false
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false
     return true
 }
@@ -2437,7 +2436,6 @@ function findSampleCard(ids: string[]): CardData | null {
 
 // 表示設定パネル・演出テストパネルから個別再生できるデモ実行関数（実戦と同じ関数で再生する）
 export function previewBattleVfx(kind: string): void {
-    if (!window.matchMedia("(min-width: 1100px)").matches) return
     const layers = ensureLayers()
     if (!layers) return
 
@@ -2913,6 +2911,10 @@ export function toggleVfxTestPanel(forceOpen?: boolean): void {
     if (!panel) return
     const nextOpen = forceOpen ?? panel.classList.contains("hidden")
     panel.classList.toggle("hidden", !nextOpen)
+    if (nextOpen) {
+        document.getElementById("status-bar")?.classList.remove("menu-open")
+        document.getElementById("btn-status-menu")?.setAttribute("aria-expanded", "false")
+    }
     const btn = document.getElementById("btn-vfx-studio")
     if (btn) btn.setAttribute("aria-expanded", String(nextOpen))
 }
