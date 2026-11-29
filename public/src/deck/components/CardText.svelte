@@ -33,7 +33,7 @@
     })
     const levelText = $derived.by(() => {
         if (card.levels.length === 0) return ""
-        if (card.type === "spirit" || card.type === "brave") return card.levels.map((lv) => `Lv${lv.level}(コア${lv.cores}) BP${lv.bp}`).join(" / ")
+        if (card.type === "spirit" || card.type === "brave" || card.type === "ultimate") return card.levels.map((lv) => `Lv${lv.level}(コア${lv.cores}) BP${lv.bp}`).join(" / ")
         if (card.type === "nexus") return card.levels.map((lv) => `Lv${lv.level}(維持コア${lv.cores})`).join(" / ")
         return ""
     })
