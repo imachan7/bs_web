@@ -488,7 +488,7 @@ export function magicEffectiveColors(board: Board, pid: PlayerId, cardData: Card
 // symbolAs：指定系統を持つ個体のシンボルを color としても数える（ソウルマジックの使用可否の判定でだけ渡す）
 export function ownFieldSymbolColors(board: Board, pid: PlayerId, symbolAs?: { family: string; color: Color }): Set<Color> {
     const colors = new Set<Color>()
-    const all = [...board.players[pid].field.spirits, ...board.players[pid].field.nexuses]
+    const all = [...board.players[pid].field.spirits, ...board.players[pid].field.ultimates, ...board.players[pid].field.nexuses]
     for (const inst of all) {
         // countSymbols と同じ規則で数える（同じ symbolsOf を通す。#508）:
         // 待機状態も数える／色とシンボルを無いものとして扱う個体は飛ばす／固定・合体ブレイヴ・追加・失うを反映する／

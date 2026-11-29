@@ -6522,6 +6522,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "bpMinus",
+    "exceptUltimate": true,
     "levels": [
      1
     ]
@@ -6531,6 +6532,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "bpMinus",
+    "exceptUltimate": true,
     "levels": null,
     "whileCombined": true
    },

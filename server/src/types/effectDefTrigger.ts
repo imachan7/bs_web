@@ -289,6 +289,7 @@ export type EffectDefTrigger =
           magicCostEquals?: number // opponentMagicUsed 限定
           magicTiming?: "main" | "flash" // opponentMagicUsed 限定
           magicPick?: CardPick // ownMagicUsed 限定。eventInfo.magicCardId で判定
+          hitCardPick?: CardPick // ownUTriggerHit 限定。ヒットした札のうち1枚でも合えば発揮（ダブルヒットでも1回。eventInfo.uTriggerHitCardIds で判定）
           paidCostOnly?: true // ownMagicUsed／anyBraveSummoned 限定（召喚は state.summoningPaid）。「コストを支払わずに使用」経由の使用だけが除外される（2026-09-07確認）
           magicFreeUseMaxPerTurn?: number // ownMagicUsed 限定。発生源が実際に無償使用を行った回数（CardInstance.magicFreeUseCount）がこの値未満のときのみ
           // 確認で「使わない」を選んだ・候補が無く不発だったときは消費しない（2026-09-07確認）

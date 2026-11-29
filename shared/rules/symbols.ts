@@ -98,7 +98,7 @@ export function instanceSymbolCount(inst: CardInstance): number {
 // symbolsForSummonReduction（BS11-039 天使ティアエル＝召喚の軽減の間だけ黄3つ）を使う
 export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummon = false, skipGranted = false): number {
     let count = 0
-    const all = [...player.field.spirits, ...player.field.nexuses]
+    const all = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses]
     for (const inst of all) {
         // 待機状態（破壊・消滅・戻す）のシンボルも軽減に使える（待機状態の統一。PENDING_STATE.md §1）
         // colorless（器S）：色とシンボルを無いものとして扱う個体は軽減の数からまるごと飛ばす
@@ -128,7 +128,7 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
 // 1つのシンボルで軽減シンボル複数は満たせないので、countSymbols(skipGranted) と対にして、どの色に当てるかは呼び出し側が最適に割り当てる
 export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false): SymbolMark[][] {
     const units: SymbolMark[][] = []
-    for (const inst of [...player.field.spirits, ...player.field.nexuses]) {
+    for (const inst of [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses]) {
         if (inst.colorless) continue
         const granted = grantedColorsOf(inst)
         if (granted.length === 0) continue

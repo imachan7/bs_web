@@ -503,13 +503,14 @@ export function consumeSummonHandDiscardPay(state: GameState, pid: PlayerId): vo
 }
 
 // 発生源の持ち主のスピリット/マジックの効果による「BP◯以下を破壊する」判定の閾値ボーナス合計（kind:"destroyBpThresholdBonus"）。
-// ブレイヴ自身・ネクサスの効果には効かないので、呼び出し側が srcType が spirit|magic のときだけ呼ぶこと
-export function destroyBpThresholdBonusFor(state: GameState, ownerPid: PlayerId): number {
+// ブレイヴ自身・ネクサスの効果には効かない。forUltimate の欄は srcType が ultimate で上限が数値のときだけ乗る
+export function destroyBpThresholdBonusFor(state: GameState, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean): number {
     let total = 0
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "destroyBpThresholdBonus") continue
+            if (effect.forUltimate ? !(srcType === "ultimate" && numeric) : !(srcType === "spirit" || srcType === "magic")) continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
             noteCoverage(effect, "destroyBpThresholdBonus")
             total += effect.amount

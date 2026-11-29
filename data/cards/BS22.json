@@ -6487,6 +6487,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "exhaust",
+    "exceptUltimate": true,
     "levels": [
      2,
      3
@@ -7008,6 +7009,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "exhaust",
+    "exceptUltimate": true,
     "levels": [
      1
     ]
@@ -7017,6 +7019,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "exhaust",
+    "exceptUltimate": true,
     "levels": null,
     "whileCombined": true
    },

@@ -97,9 +97,9 @@ export function destroyCandidateCountForPay(
     }
     if (action.side === "own") return ownSideDestroyCandidates(state, owner, selfInstanceId, filter).length
     // ハンドラと同じ「BP◯以下」の閾値加算（destroyBpThresholdBonus）
-    if (filter.maxBp !== undefined && (srcType === "spirit" || srcType === "magic")) filter.maxBp += destroyBpThresholdBonusFor(state, owner)
+    if (filter.maxBp !== undefined) filter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, typeof action.filter?.maxBp === "number")
     // ハンドラと同じ【強化】（赤）の上限加算（数値で書かれた上限だけ：Q756）
-    if (filter.maxBp !== undefined && typeof action.filter?.maxBp === "number") filter.maxBp += kyokaBonus(state, owner, "bpDestroy") * 1000
+    if (filter.maxBp !== undefined && typeof action.filter?.maxBp === "number") filter.maxBp += kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
     const matches = (s: CardInstance) => matchesTarget(state, opp, s, filter, selfInstanceId)
     if (action.anySide) return pickAnySideCandidates(state, owner, matches, srcColors, srcType).length
     return pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "other", filter).length
@@ -228,13 +228,13 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         const filter = normalizeFilter(ctx, action)
         // 器BS16：destroyBpThresholdBonus（BS16-061暗雲射す鬼ヶ島）。自分のスピリット/マジックの
         // 効果による破壊のときだけ、「BP◯以下を破壊する」の閾値に加算する（ブレイヴ・ネクサスの効果には効かない）
-        if (filter !== SELF_REQUIRED && filter.maxBp !== undefined && (srcType === "spirit" || srcType === "magic")) {
-            const bonus = destroyBpThresholdBonusFor(state, owner)
+        if (filter !== SELF_REQUIRED && filter.maxBp !== undefined) {
+            const bonus = destroyBpThresholdBonusFor(state, owner, srcType, typeof action.filter?.maxBp === "number")
             if (bonus > 0) filter.maxBp += bonus
         }
         // 【強化】（赤・BS19）：BP破壊効果の上限+1000×n。数値で書かれた上限だけ（「このスピリットのBP以下」には効かない：Q756）
         if (filter !== SELF_REQUIRED && filter.maxBp !== undefined && typeof action.filter?.maxBp === "number") {
-            const kyoka = kyokaBonus(state, owner, "bpDestroy") * 1000
+            const kyoka = kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
             if (kyoka > 0) filter.maxBp += kyoka
         }
         // highestBp（BS19-X01「最もBPの高い相手のスピリット1体を破壊する」）：候補の実効BPの最大値を
@@ -421,7 +421,7 @@ export function destroyAllTargetList(ctx: ActionCtx, action: AllTargetsSpec): { 
         if (areaFilter === SELF_REQUIRED) return SELF_REQUIRED
         // 【強化】（赤）：destroy{all} の「BP◯以下をすべて破壊する」も数値で書かれた上限なら同じく+1000×n（Q756）
         if (areaFilter.maxBp !== undefined && typeof action.filter?.maxBp === "number") {
-            const kyoka = kyokaBonus(state, owner, "bpDestroy") * 1000
+            const kyoka = kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
             if (kyoka > 0) areaFilter.maxBp += kyoka
         }
         const oppTargets = action.side === "own" ? [] : fieldCandidates(state.players[opp], areaFilter)
@@ -880,7 +880,7 @@ function budgetOf(state: GameState, owner: PlayerId, self: CardInstance | null, 
             .reduce((sum, s) => sum + effectiveBp(state, owner, s), 0)
     }
     // 【強化】（赤）は数値で書かれた予算だけに足す（counter・BP合計参照は除く：Q756）
-    const kyoka = b.by === "bp" && b.counter === undefined && b.amount !== undefined ? kyokaBonus(state, owner, "bpDestroy") * 1000 : 0
+    const kyoka = b.by === "bp" && b.counter === undefined && b.amount !== undefined ? kyokaBonus(state, owner, "bpDestroy", srcType) * 1000 : 0
     return (b.counter !== undefined ? countedAmount(state, owner, self, b.amount ?? 1, b.counter, srcType) : (b.amount ?? 0)) + kyoka
 }
 

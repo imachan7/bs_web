@@ -1,5 +1,6 @@
 // smoke パート1124（SD26 赤 012〜015：処理順の表 SD26_PLAN_red.md の「テスト」欄。期待値役が効果文だけから書いた）
 import { assert } from "./helpers"
+import { getCard } from "../../server/src/logic/GameState"
 import {
     B3, BRAVE0, C012, C013, C014, C015, DOUBLE, N012, N013, N014, N015, NBRAVE0, NOISE, R3, RATA, SD19_U009, VAN, WGUN, B4,
     ans, bpNow, cardPick, castAfterBlock, deckLines, drain, foe, foeName, foeUlt, foeUltName, gone, nm, pick, scenario, skip, tired, top, tryAns, verifyParts, verifySD26, yes, PAY,
@@ -235,13 +236,14 @@ const b14 = (me: Record<string, unknown>, opp: Record<string, unknown>) => ({ tu
 const oppAtk = { spirits: [{ card: foe(3000), label: "攻撃役" }] }
 // 相手のアタックを受ける → バーストの発動 →（対象）→ 続けて払うか。pay: true＝払う／false＝断る／null＝確認なし
 const flow14 = (t: ScenarioCtx, pay: boolean | null, target?: string): void => {
+    // バーストの発動の確認はアタック宣言の直後（part1085 と同じ）
     t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
-    t.closeFlash()
-    t.act("me", { type: "takeLife" })
     tryAns(t, yes)
     if (target) tryAns(t, pick(t, target))
     if (pay !== null) tryAns(t, pay ? yes : skip)
     if (pay) tryAns(t, PAY)
+    t.closeFlash()
+    t.act("me", { type: "takeLife" })
     t.closeFlash()
 }
 const used14 = [`自分.バースト: ${N014} → なし`]
@@ -288,7 +290,7 @@ scenario({
     name: "sd26-014-2-pay",
     start: b14({}, oppAtk),
     steps: (t) => flow14(t, true),
-    expect: [tired("相手", "攻撃役"), "自分.ライフ: 5 → 4", ...used14, gone("自分", "味方"), `自分.トラッシュ: なし → ${nm(C014, foe(1000))}`],
+    expect: [tired("相手", "攻撃役"), "自分.ライフ: 5 → 4", ...used14, gone("自分", "味方"), `自分.トラッシュ: なし → ${nm(C014, foe(1000))}`, "自分.デッキ枚数: 40 → 39", "自分.手札: なし → ロクケラトプス"],
     ignore: NOISE,
 })
 console.log("=== 014-2 動かない：払えなければ発揮せずトラッシュへ（リザーブ0・場のコア1個では4個に足りない） ===")
@@ -314,7 +316,7 @@ scenario({
         t.act("me", { type: "takeLife" })
         t.actRejected("opp", { type: "attack", instanceId: t.id("攻撃役2") })
     },
-    expect: [tired("相手", "攻撃役1"), "自分.ライフ: 5 → 4", `自分.手札: ${N014} → なし`, gone("自分", "犠牲"), `自分.トラッシュ: なし → ${nm(C014, foe(1000))}`],
+    expect: [tired("相手", "攻撃役1"), "自分.ライフ: 5 → 4", "自分.デッキ枚数: 40 → 39", `自分.手札: ${N014} → ロクケラトプス`, gone("自分", "犠牲"), `自分.トラッシュ: なし → ${nm(C014, foe(1000))}`],
     ignore: NOISE,
 })
 console.log("=== 014-3 動かない：赤のスピリットがいなければ（白だけでも）使えない ===")
@@ -463,6 +465,35 @@ scenario({
     steps: flow15,
     expect: [gone("自分", "合体役"), ...cast15.slice(0, 1), gone("相手", "ブロッカー"), `相手.トラッシュ: なし → ${foeName(3000)}`],
     ignore: new RegExp(`リザーブ|トラッシュのコア|^自分\\.(トラッシュ|${NBRAVE0}\\.)`),
+})
+
+// 015-1：【トリガーカウンター】の使用もマジックの使用（使用時の誘発と使用回数。effectUse.ts 冒頭・2026-11-14 ユーザー確認）
+const MIKA = "BS08-X33" // 堕天使ミカファール（Lv3 のとき相手がマジックを使用したらアタックステップ中に1枚引く）
+assert(getCard(MIKA).name === "堕天使ミカファール", "ミカファールの cardId")
+console.log("=== 015-1 相手が使うマジック使用時の誘発：相手が【トリガーカウンター】を使ったら、こちらの opponentMagicUsed が起きる ===")
+scenario({
+    name: "sd26-015-1-used-trigger",
+    start: tc({ deck: top(R3) }, { spirits: [{ card: MIKA, cores: 5, label: "ミカ" }] }),
+    steps(t) {
+        t.act("opp", { type: "attack", instanceId: t.id("相手のU") })
+        drain(t, 4, yes, cardPick(0), PAY)
+        t.closeFlash()
+    },
+    expect: [TU, ...drew2(), `自分.トラッシュ: なし → ${nm(R3, C015)}`, `相手.手札: なし → ${nm(VAN)}`, "相手.デッキ枚数: 40 → 39"],
+    ignore: NOISE,
+})
+console.log("=== 015-1 使用回数：【トリガーカウンター】を使うと magicUsedThisTurn が1増える ===")
+scenario({
+    name: "sd26-015-1-used-count",
+    start: tc({ deck: top(R3) }),
+    steps(t) {
+        const before = t.state.magicUsedThisTurn.p1 + t.state.magicUsedThisTurn.p2
+        t.act("opp", { type: "attack", instanceId: t.id("相手のU") })
+        drain(t, 4, yes, cardPick(0), PAY)
+        assert(t.state.magicUsedThisTurn.p1 + t.state.magicUsedThisTurn.p2 === before + 1, "使用回数が1増える")
+    },
+    expect: [],
+    ignore: /.*/,
 })
 
 console.log("すべてのチェックに合格しました 🎉（part1124）")

@@ -261,7 +261,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
         // 【強化】（緑）：相手のスピリットへの疲労効果の体数+n体（重疲労も含む：Q770。追加の対象も元の効果の絞り込みに従う）。
         // ここより上の分岐（【暴風】・untilRefreshedCount・好きだけ派生）は数値で書かれた体数ではないので効かない
         if (typeof action.count === "number" && action.kyokaSettled !== true && !action.anySide && action.side !== "own") {
-            const n = kyokaBonus(state, owner, "exhaust")
+            const n = kyokaBonus(state, owner, "exhaust", srcType)
             if (n > 0) action = { ...action, count: action.count + n, kyokaSettled: true }
         }
         // 絞り込みは共通の TargetFilter に一本化（level/cost の2軸）
@@ -666,7 +666,7 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
     }
     // 【強化】（緑）：重疲労も疲労効果の体数に含める（Q770）
     if (action.kyokaSettled !== true) {
-        const n = kyokaBonus(state, owner, "exhaust")
+        const n = kyokaBonus(state, owner, "exhaust", srcType)
         if (n > 0) action = { ...action, count: (action.count ?? 1) + n, kyokaSettled: true }
     }
     const filter = normalizeFilter(ctx, action)
@@ -740,7 +740,7 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
         }
         // 【強化】（白）：自身以外への回復効果の体数+n体。「このスピリットを回復」（target:"self"）は別経路で増えない（Q762）
         if (action.kyokaSettled !== true && action.target !== "self" && !action.eventTargetOnly && !action.all) {
-            const n = kyokaBonus(state, owner, "refresh")
+            const n = kyokaBonus(state, owner, "refresh", srcType)
             if (n > 0) action = { ...action, count: (action.count ?? 1) + n, kyokaSettled: true }
         }
         // eventTargetOnly（BS15-067雪の結晶樹Lv2）：誘発が渡すtargetInstanceIdだけを対象にする

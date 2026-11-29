@@ -272,6 +272,7 @@ export type EffectDefContinuous =
           onlyWhileSpiritState?: true // whileCombinedの逆。combinedBravesは合体中もeffectSourcesに含まれ続けるため、付けない継続付与は既定では合体後も効き続ける
           keyword: Keyword
           kyoka?: "bpDestroy" | "coreRemove" | "exhaust" | "refresh" | "bpMinus" | "deckMill" // keyword:"kyoka" のとき、与える【強化】の種類（kyokaBonus が付与分を数える）
+          exceptUltimate?: true // keyword:"kyoka" の付与がアルティメットの効果には乗らない（keyword エントリの同名欄と同じ）
           target: "ownAll"
           filter?: ResolvedTargetFilter // 付与先の絞り込み（keywordFilter の統一軸。ラベル専用キーワードの参照＝【連鎖】持ちなどはここに書く。Q774：Lvで判定される）
           combinedFilter?: true
@@ -431,6 +432,7 @@ export type EffectDefContinuous =
           kind: "destroyBpThresholdBonus" // ブレイヴ自身・ネクサスの効果には効かない（Q22378〜Q22382）
           levels: number[] | null
           amount: number
+          forUltimate?: true // アルティメットの効果（合体中のブレイヴ側の効果も、合体アルティメット1体として）の、数値で書かれた上限だけに乗る。省略時はスピリット・マジックの効果にだけ乗る（SD26-006）
       }
     | {
           id: string

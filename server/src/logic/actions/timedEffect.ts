@@ -1096,7 +1096,7 @@ const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
     // 【強化】（黄）：負の BP（BP-効果）は -1000×n だけ深くする（可変量の amountCounter には足さない）。
     // 置き方（指定・すべて・ルール）は下流の placement がそのまま使う
     if (action.kyokaSettled !== true) {
-        const kyoka = kyokaBonus(state, owner, "bpMinus") * 1000
+        const kyoka = kyokaBonus(state, owner, "bpMinus", srcType) * 1000
         if (kyoka > 0 && action.content.some((c) => c.type === "bp" && c.amount < 0 && c.amountCounter === undefined)) {
             action = {
                 ...action,

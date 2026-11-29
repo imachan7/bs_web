@@ -3409,6 +3409,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "bpMinus",
+    "exceptUltimate": true,
     "levels": [
      1,
      2,
@@ -7062,6 +7063,7 @@
     ],
     "keyword": "kyoka",
     "kyoka": "bpDestroy",
+    "exceptUltimate": true,
     "target": "ownAll",
     "filter": {
      "color": "red"
@@ -7172,6 +7174,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "coreRemove",
+    "exceptUltimate": true,
     "levels": [
      3
     ]
@@ -7802,6 +7805,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "coreRemove",
+    "exceptUltimate": true,
     "levels": null,
     "whileCombined": true
    },

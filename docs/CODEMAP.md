@@ -1438,6 +1438,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `resolveUTrigger`（fn）
 
+## server/src/logic/uTriggerCounter.ts
+
+- `counterEntryOf`（fn）
+- `counterCandidates`（fn）：手札のうち今使えるもの（同じカードが複数枚あっても1つ）。払えること・マジックの使用制限に当たらないことを見る。
+- `guardsHit`（fn）：ガードになるか：ヒットした札が guardIfHitCard に合うか（C8）
+- `useTriggerCounter`（fn）：使用者は ctx.opp（ヒットされた側）。手札から抜いて使用中に置き、払って効果を解決し、トラッシュへ置く
+
 ## server/src/logic/zones/fieldMagic.ts
 
 - `trashFieldMagic`（fn）：フィールドに置いてあるマジック1枚を持ち主のトラッシュへ破棄する（破棄条件の fieldEvent から呼ぶ）

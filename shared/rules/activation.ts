@@ -326,10 +326,16 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     if (action.type !== "destroy" || action.nexus !== undefined || action.side === "own" || action.anySide || action.all || action.countCounter || action.countPerOpponentTrashMagicColors) return true
     const filter = { ...(action.filter ?? {}) } as unknown as NonNullable<Parameters<typeof matchesTarget>[3]>
     if ([filter.maxBp, filter.minBp, filter.exactBp].some((v) => typeof v === "string")) return true
-    if (filter.maxBp !== undefined && card(source.cardId).type === "spirit") {
+    const srcKind = card(source.cardId).type
+    if (filter.maxBp !== undefined && (srcKind === "spirit" || srcKind === "ultimate")) {
+        // forUltimate の欄はアルティメットの効果で数値の上限のときだけ。destroyBpThresholdBonusFor と同じ条件
+        const numeric = typeof action.filter?.maxBp === "number"
         for (const s of effectSources(board, pid)) {
             const lv = currentLevel(s).level
-            for (const e of card(s.cardId).effects) if (e.kind === "destroyBpThresholdBonus" && entryActive(board, pid, s, e, lv)) filter.maxBp += e.amount
+            for (const e of card(s.cardId).effects) {
+                if (e.kind !== "destroyBpThresholdBonus" || !entryActive(board, pid, s, e, lv)) continue
+                if (e.forUltimate ? srcKind === "ultimate" && numeric : srcKind === "spirit") filter.maxBp += e.amount
+            }
         }
     }
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"

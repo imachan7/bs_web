@@ -6439,6 +6439,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "refresh",
+    "exceptUltimate": true,
     "levels": [
      2,
      3
@@ -6744,6 +6745,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "refresh",
+    "exceptUltimate": true,
     "levels": [
      1
     ]
@@ -6753,6 +6755,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "refresh",
+    "exceptUltimate": true,
     "levels": null,
     "whileCombined": true
    },

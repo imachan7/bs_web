@@ -3730,6 +3730,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "deckMill",
+    "exceptUltimate": true,
     "levels": [
      1,
      2
@@ -3818,6 +3819,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "deckMill",
+    "exceptUltimate": true,
     "levels": [
      1,
      2,
@@ -8342,6 +8344,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "deckMill",
+    "exceptUltimate": true,
     "levels": [
      1
     ]
@@ -8351,6 +8354,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "deckMill",
+    "exceptUltimate": true,
     "levels": null,
     "whileCombined": true
    },

@@ -60,11 +60,12 @@ export type SummonTail = { stage: number; paidCost: boolean; end?: number } // e
 
 // 【Uトリガー】の途中経過。カードデータには書かない（再開フレームの action に載って中断をまたぐ。ULTIMATE_STAGE6.md）
 export type UTriggerProgress = {
-    stage: "after"
+    stage: "after" | "window" // window＝【トリガーカウンター】の窓（段3）。使うたびに窓へ戻り、使い切る・使わない・ガード・アルティメットが場を離れたら段4 へ進む
     ultimateInstanceId: string
     placed: { cardId: string; verdict: "hit" | "miss" | "guard" }[]
     guardedAll?: true
     hitFired?: boolean
+    counterCardId?: string // window 限定：使うと決めたカード。ダブルヒットの札の選択待ちをまたぐ間だけ持つ
 }
 
 export type EffectAction =
@@ -179,9 +180,10 @@ export type EffectAction =
  | { type: "mutualDestroyChoice"; chosenOwn?: string; chosenOpp?: string; awaiting?: "own" | "opponent"; keywordExclude?: Keyword; eachOwn?: true } // keywordExclude＝そのキーワードを持たないスピリットだけが候補（一時付与・継続付与も見る）。destroyAllExceptChosenColorsと同じ二段階choice：発生源の持ち主→相手の順にフィールド（両陣営どちらでも可）から1体を指定し、2体（重複可）をそれぞれ破壊する。進捗はchosenOwn/chosenOpp/awaiting。自動選択は各プレイヤーが相手フィールドの実効BP最大（決定的簡略化）
  | { type: "mutualKeepChoice"; chosenOwn?: string; chosenOpp?: string; awaiting?: "own" | "opponent" } // mutualDestroyChoiceの否定版：各自は**自分の**フィールドから1体を指定し、その2体を除く両陣営のスピリットすべてを破壊する。破壊待機中のself自身は候補に含めない。自動選択は各自の実効BP最大（決定的簡略化）
  | { type: "summonSequence"; byFushi?: true; byBurst?: true; triggerOnly?: true; tail?: SummonTail } // byFushi＝【不死】による召喚として「自分のスピリットが召喚されたとき」を発火する（fieldEvent.fushiSummonOnlyの判定に使う）。**内部専用**：【転召】の対象選択で中断したとき、GameEngineがpendingChoice.queueへ積んで選択の解決後に合流させる
- | { type: "useMagicCard"; cardId: string; timing: "main" | "flash"; paidCost: boolean; usedVia?: "majutsu"; inUse?: true } // **内部専用**。ゾーンから抜いて支払いを済ませたマジック1枚を「使用」する（支払いの選択の後の続き。magic/effectUse.ts）
+ | { type: "useMagicCard"; cardId: string; timing: "main" | "flash" | "triggerCounter"; paidCost: boolean; usedVia?: "majutsu"; inUse?: true } // **内部専用**。ゾーンから抜いて支払いを済ませたマジック1枚を「使用」する（支払いの選択の後の続き。magic/effectUse.ts）
+ | { type: "uTriggerCounterUse"; cardId: string; guard: boolean; ultimateInstanceId: string } // **内部専用**。ヒットされた側が手札の【トリガーカウンター】1枚を使う（logic/uTriggerCounter.ts）。guard はヒットした札が guardIfHitCard に合ったこと
  | { type: "finishMagicUse" } // **内部専用**。選択待ちで止まったマジックを、解決し終えた時点でトラッシュ（または変えた行き先）へ置く
- | { type: "resumeMagicAfterEffects"; cardId: string; timing: "main" | "flash"; targetInstanceId?: string; paidCost: boolean; repeatSourceId?: string; triggers: MagicUsedDecision } // **内部専用**。選択待ちで止まったマジックの、効果を解決し終えたあとの再発揮の確認と「マジックを使用したとき」の誘発
+ | { type: "resumeMagicAfterEffects"; cardId: string; timing: "main" | "flash" | "triggerCounter"; targetInstanceId?: string; paidCost: boolean; repeatSourceId?: string; triggers: MagicUsedDecision } // **内部専用**。選択待ちで止まったマジックの、効果を解決し終えたあとの再発揮の確認と「マジックを使用したとき」の誘発
  | { type: "resumeMagicEntry"; cardId: string; effectId: string } // **内部専用**。選択待ちで止まったマジックの残りのエントリ1つを、条件の判定から解決し直す
  | { type: "magicMirrorRepeat" } // 相手が直前に使用したマジックの効果を自分が使用したものとして解決し直す（対象・コストは無償の再現。GameState.lastMagicCast。相手の使用でなければ不発。[マジックミラー]自身は対象にできない＝連鎖ミラー防止）
  | { type: "magicFreeUseFromHandOrTegamoto"; colorFilter?: Color; familyFilter?: FamilyFilter; anyTegamoto?: true } // 手札/手元(tegamoto。要tegamotoPlayable)のマジック1枚をコストを支払わずに使用（任意。候補0なら不発）。自動選択は手札→手元の順でコスト最大（決定的簡略化）。paidCost=false で解決するので ownMagicUsed の paidCostOnly は連鎖しない。カード側で optional:true と併用する。anyTegamoto＝手元は使用権の無いカードも候補（Q3417）。familyFilter の配列＝OR

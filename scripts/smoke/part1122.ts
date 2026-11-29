@@ -66,7 +66,7 @@ scenario({
     name: "sd26-007-2-lv4",
     start: u7(3, { deck: [B3, ...Array(39).fill(VAN)], spirits: [{ card: foe(18000), label: "ブロッカー" }] }),
     steps: blockFlow,
-    expect: [T7, ...deckLines(B3, [foe(18000)]), gone("相手", "ブロッカー")],
+    expect: [T7, ...deckLines(B3, [foe(18000)]), gone("相手", "ブロッカー"), "自分.デッキ枚数: 40 → 39", "自分.手札: なし → ロクケラトプス"],
     ignore: NOISE,
 })
 console.log("=== 007-2 動く：相手のアタックをブロックしたときにも行い、ヒットなら BP+10000 で攻撃側に勝つ ===")

@@ -192,10 +192,9 @@ export function recordBp(state: GameState, ownerPid: PlayerId, inst: CardInstanc
 // ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
 export function braveCompositeOf(state: GameState, pid: PlayerId, braves: CardInstance[]): NonNullable<CardInstance["braveComposite"]> {
     const composite = { cost: 0, colors: [] as Color[], symbols: [] as SymbolMark[], grantedColors: [] as Color[] }
-    const costZero = braveCostZeroFor(state, pid)
     for (const brave of braves) {
         const master = getCard(brave.cardId)
-        if (!costZero) composite.cost += master.cost
+        if (!braveCostZeroFor(state, pid, brave)) composite.cost += master.cost
         for (const c of master.colors) if (!composite.colors.includes(c)) composite.colors.push(c)
         composite.symbols.push(...master.symbol)
         // ブレイヴに与えられた色（「本来の色とは別に与える」）は、合体スピリットに与えられた色になる（#507）

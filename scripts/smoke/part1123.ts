@@ -250,7 +250,7 @@ scenario({
         t.closeFlash()
         t.act("opp", { type: "takeLife" })
     },
-    expect: [tired("自分", "ドラグノ究極兵"), ...deckLines(B5), "相手.ライフ: 5 → 4"],
+    expect: [tired("自分", "ドラグノ究極兵"), ...deckLines(B5), "相手.ライフ: 5 → 3"],
     ignore: NOISE,
 })
 
@@ -327,7 +327,7 @@ scenario({
     start: n11(0),
     steps(t) {
         flame(t, "リューマン")
-        ans(t, yes)
+        ans(t, { type: "resolveChoice", option: "復活させる" })
         t.closeFlash()
     },
     expect: [...oppCast, tired("自分", "リューマン")],
@@ -339,7 +339,7 @@ scenario({
     start: n11(1),
     steps(t) {
         flame(t, "リューマン")
-        ans(t, yes)
+        ans(t, { type: "resolveChoice", option: "復活させる" })
         t.closeFlash()
     },
     expect: [...oppCast, tired("自分", "リューマン")],

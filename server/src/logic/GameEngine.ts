@@ -1075,7 +1075,7 @@ function doCombineBrave(state: GameState, pid: PlayerId, braveInstanceId: string
     if (error) return error
     const player = state.players[pid]
     const brave = findSpirit(player, braveInstanceId)
-    const host = findSpirit(player, hostInstanceId)
+    const host = battlers(player).find((sp) => sp.instanceId === hostInstanceId)
     if (!brave || !host) return "対象のカードが見つかりません"
     const moved = brave.cores
     attachBrave(state, pid, host, brave)
@@ -1105,7 +1105,7 @@ function doExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: strin
     const swap = braveExchangeMode(state, pid, braveInstanceId, toInstanceId) === "swap"
     const player = state.players[pid]
     const from = battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
-    const to = findSpirit(player, toInstanceId)
+    const to = battlers(player).find((sp) => sp.instanceId === toInstanceId)
     if (!from || !to) return "対象のカードが見つかりません"
     const take = (host: CardInstance, id: string): CardInstance | undefined => {
         host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== id)

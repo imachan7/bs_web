@@ -39,7 +39,7 @@ function resolveMagicInner(
     state: GameState,
     owner: PlayerId,
     cardId: string,
-    timing: "main" | "flash",
+    timing: "main" | "flash" | "triggerCounter",
     targetInstanceId?: string,
     // 「コストを支払って」使用されたか（BS11-X05 魔導双神ジェミナイズ用。既定はtrue＝通常の使用手続き。
     // 軽減で実質0コストでも支払った扱い。「コストを支払わずに使用」の経路だけがfalseを渡す）
@@ -59,6 +59,8 @@ function resolveMagicInner(
         }
         state.battle.usedMagicCardIds[owner].push(cardId)
     }
+    // 対象の絞り込み・通知・使用時の誘発は main/flash の2値なので、【トリガーカウンター】は flash 扱い。効果を選ぶ timing は元のまま運ぶ
+    const flashTiming = timing === "triggerCounter" ? "flash" : timing
     const card = getCard(cardId)
     // oncePerBattle の無償化（BS07大天使イスフィール＝「マジックカード1枚を」）は、ここで使い切る。
     // 再発揮（magicRepeatGrant）の消費は resolveMagicEffects 側で別に記録するので、
@@ -68,9 +70,9 @@ function resolveMagicInner(
     const declinedFree = state.magicFreeDeclined === true
     delete state.magicFreeDeclined
     if (!declinedFree) consumeOncePerBattleMagicFree(state, owner, card)
-    emitEvent(state, { type: "magic", pid: owner, cardName: card.name, cardId, timing, logAt: state.log.length })
+    emitEvent(state, { type: "magic", pid: owner, cardName: card.name, cardId, timing: flashTiming, logAt: state.log.length })
     // 「マジックを使用したとき」に反応するものは、コストを払い終えた今ここで決める（効果の解決中に出たものは入らない）
-    const triggers = decideMagicUsedTriggers(state, owner, card, timing, paidCost)
+    const triggers = decideMagicUsedTriggers(state, owner, card, flashTiming, paidCost)
 
     // マジックの無効化（鏡の回廊Lv2／今後の【氷壁】）。効果を1つも解決する前に判定する。
     // 実対戦（interactiveTargets）では防御側に「無効にするか」を確認し、
@@ -105,7 +107,7 @@ function resolveMagicInner(
         return
     }
 
-    if (askBothSidesRedirect(state, owner, card, timing, targetInstanceId, paidCost, triggers)) return
+    if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers)) return
     resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers)
 }
 

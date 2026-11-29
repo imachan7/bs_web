@@ -1,7 +1,7 @@
 // カード効果の定義（いつ・どんな条件で・何をするか）。type.ts の肥大化を避けるため 2026-09-12 に切り出した（type.tsがre-export）。
 
 import type {
-    Color, EffectAction, FamilyFilter, Keyword, Phase
+    CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase
 } from "../type"
 import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
@@ -30,6 +30,7 @@ export type EffectDef =
           dest?: "trash" | "void" // 転召用: コアの行き先（trash=持ち主のトラッシュ、void=消滅）
           triggerCosts?: number[] // 不死用: 引き金になる自分のスピリットのコスト（省略時は「キーワードを持つ」宣言だけ）
           kyoka?: "bpDestroy" | "coreRemove" | "exhaust" | "refresh" | "bpMinus" | "deckMill" // 強化用: 数値を足す効果の種類（BS19_PLAN §2.1）
+          exceptUltimate?: true // 強化用: 「アルティメット以外の自分の…」。アルティメットの効果には乗らない（SD26-006。【強化】が発生源の種別を見る唯一の欄）
           triggerFamilies?: FamilyFilter // 不死用: 引き金になる自分のスピリットの系統。triggerCostsとはどちらか一致で可
       }
     | {
@@ -40,7 +41,8 @@ export type EffectDef =
           id: string
           kind: "magic"
           keyword?: Keyword // 【連鎖】のように効果の見出しに付くキーワードのラベル（triggered と同型。マジックは場の個体でないため参照側は無いが、効果の分類のために付ける）
-          timing: "main" | "flash"
+          timing: "main" | "flash" | "triggerCounter" // triggerCounter は手札から通常の使用はできず、相手のUトリガーのヒットの窓（logic/uTriggerCounter.ts）でだけ使う
+          guardIfHitCard?: CardPick // timing:"triggerCounter" 限定。ヒットした札（ダブルヒットなら使う側が選んだ1枚）が合えば、そのUトリガー全体をガードする。{} は無条件
           action: EffectAction
           afterBlockForbidden?: true // trueならブロック宣言後のフラッシュタイミングでは使用不可
           useWindow?: "beforeBlock" // 相手のアタックのブロック宣言前のフラッシュタイミングでだけ使用できる（メイン・ブロック後・自分のアタックでは不可）

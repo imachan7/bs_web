@@ -55,7 +55,7 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
     // 複数体のとき「それらがBP0なら」が読む控え。count 回の再帰の初回で空に戻し、BP-できた個体を足していく
     if (action.excludeIds === undefined) recordTargets(state, [])
     if (filter === SELF_REQUIRED) return
-    const amount = action.amount + (action.per ? countEffectCounter(state, owner, self, action.per.counter, srcType) * action.per.amount : 0) + kyokaBonus(state, owner, "bpMinus") * 1000
+    const amount = action.amount + (action.per ? countEffectCounter(state, owner, self, action.per.counter, srcType) * action.per.amount : 0) + kyokaBonus(state, owner, "bpMinus", srcType) * 1000
     if (action.all) {
         const settled = settleList(ctx, action, targetableSpirits(state, opp, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), filter), attemptOf(ctx, "other", "area"))
         if (settled === null) return

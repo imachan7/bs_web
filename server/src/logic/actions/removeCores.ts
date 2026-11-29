@@ -55,7 +55,7 @@ export function removeCoresKyokaBonus(state: GameState, owner: PlayerId, action:
     if (!takesSpirits(from) || from.includes("life")) return 0
     // Q761 が除くのは「1個残して残りすべて」（count:"all"）だけ。数値の count に「0個にはできない」が付いた除去には足す（2026-11-08）
     if (action.downTo !== undefined || (action.leaveAtLeast !== undefined && action.count === "all")) return 0
-    return kyokaBonus(state, owner, "coreRemove")
+    return kyokaBonus(state, owner, "coreRemove", srcType)
 }
 
 // countCounter を解決した後の count（typeof action.count === "number" のときだけ EffectCounter を適用）

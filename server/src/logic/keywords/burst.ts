@@ -179,7 +179,7 @@ function tryBurstMagicFreeOrThenPay(
     const canPay = payEntry !== undefined && canPayMagicCost(state, pid, payCost)
     const resolveFree = (entry: ReturnType<typeof magicEntry>): void => {
         if (!entry) return
-        announceBurstMagicEffect(state, pid, cardId, entry.timing)
+        announceBurstMagicEffect(state, pid, cardId, entry.timing as "main" | "flash")
         // マジックの「使用」ではないのでresolveMagicは通さない（Q22399。docs/design/BURST.md §7.1）
         resolveAction(state, pid, null, markPayConfirmed(entry.action), undefined, magicEffectiveColors(state, pid, card), "magic", undefined, undefined, cardId)
     }
@@ -188,7 +188,7 @@ function tryBurstMagicFreeOrThenPay(
         if (flashEntry) return resolveFree(flashEntry)
         if (mainEntry) return resolveFree(mainEntry)
         if (canPay && payEntry) {
-            announceBurstMagicEffect(state, pid, cardId, payEntry.timing)
+            announceBurstMagicEffect(state, pid, cardId, payEntry.timing as "main" | "flash")
             payMagicCostThenResolve(state, pid, cardId, payCost, payEntry.action)
         }
         return

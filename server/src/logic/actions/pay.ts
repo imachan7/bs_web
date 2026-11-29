@@ -155,14 +155,17 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // 自分自身に置くものは自分が場にいること。プレイヤーに掛ける制約（playerRule／battleLock）は対象を要らないので常に成立
     // target 未指定（相手のスピリットを1体指定する書き方）は、filter に合う相手のスピリットが1体以上いること
-    timedEffect: (state, owner, self, action) => {
+    timedEffect: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "timedEffect") return false
         if (action.target === "self") return self !== null
         if (action.target === "lastBuffed") return state.lastBpBuffTargetId !== undefined && findSpiritAny(state, state.lastBpBuffTargetId) !== null
         if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostZero")) return true
         const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
         const pids = action.side === "own" ? [owner] : action.side === "both" ? [owner, opponentOf(owner)] : [opponentOf(owner)]
-        return pids.some((pid) => fieldCandidates(state.players[pid], action.filter).some((s) => matchesTarget(state, pid, s, filter, self?.instanceId)))
+        // 相手側は【装甲】・指定不可を除いて数える（使用の時点で、相手が【装甲】持ちだけなら使えない）
+        return pids.some((pid) => pid === owner
+            ? fieldCandidates(state.players[pid], action.filter).some((s) => matchesTarget(state, pid, s, filter, self?.instanceId))
+            : pickEnemyCandidates(state, pid, Infinity, (s) => matchesTarget(state, pid, s, filter, self?.instanceId), srcColors, srcType, "other", action.filter).length > 0)
     },
     destroy: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "destroy") return false
@@ -226,7 +229,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             ? (self ? bofuCountFor(state, owner, self) : 0)
             : (action.countCounter !== undefined
               ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
-              : action.count) + (action.anySide || action.nexus || action.all ? 0 : kyokaBonus(state, owner, "exhaust"))
+              : action.count) + (action.anySide || action.nexus || action.all ? 0 : kyokaBonus(state, owner, "exhaust", srcType))
         if (need <= 0) return false
         const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
         const opp = opponentOf(owner)
@@ -244,6 +247,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
                       action.countMax !== undefined ? action.countMax + millCapBonusFor(state, owner) : undefined,
                   )
                 : action.count,
+            srcType,
         )
         const targetPid = action.side === "own" ? owner : opponentOf(owner)
         return state.players[targetPid].deck.length >= count && millAllowed(state, { pid: targetPid, count, actorPid: owner, sourceType: srcType }) >= count
