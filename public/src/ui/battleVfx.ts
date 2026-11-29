@@ -711,7 +711,16 @@ function playBurstActivationVfx(
     const popRing = document.createElement("div")
     popRing.className = "pc-vfx-burst-flip-pop"
 
-    cardWrap.append(aura1, aura2, aura3, corona, popRing, buildBurstFlipCard(card, cardName, color))
+    // 小さく現れて回転しながら広がる、属性色の格子の円盤（広がり切ったところでカードが裏返る）
+    const gridDisc = document.createElement("div")
+    gridDisc.className = "pc-vfx-burst-grid"
+    gridDisc.style.clipPath = steppedCirclePolygon(26)
+    const gridInner = document.createElement("div")
+    gridInner.className = "pc-vfx-burst-grid-inner"
+    gridInner.style.clipPath = steppedCirclePolygon(18)
+    gridDisc.appendChild(gridInner)
+
+    cardWrap.append(gridDisc, aura1, aura2, aura3, corona, popRing, buildBurstFlipCard(card, cardName, color))
 
     // 反転後にカード下へすっきり出るカード名プレート
     const caption = document.createElement("div")
@@ -755,7 +764,26 @@ function playBurstActivationVfx(
     activeCutinTimer = window.setTimeout(() => {
         stage.remove()
         activeCutinTimer = null
-    }, 2050)
+    }, 2250)
+}
+
+// 格子のマス目に沿ったギザギザの円形（clip-path 用）。rows 段に分け、段ごとの横幅をマス目単位に丸める
+function steppedCirclePolygon(rows: number): string {
+    const step = 100 / rows
+    const right: string[] = []
+    const left: string[] = []
+    for (let i = 0; i < rows; i++) {
+        const yTop = i * step
+        const yBottom = (i + 1) * step
+        const yMid = (yTop + yBottom) / 2 - 50
+        const half = Math.sqrt(Math.max(0, 50 * 50 - yMid * yMid))
+        // 段ごとに1マスぶん揺らして、手描きの格子のような不揃いな縁にする
+        const jitter = i % 3 === 0 ? step : i % 4 === 1 ? -step : 0
+        const snapped = Math.max(step, Math.min(50, Math.round((half + jitter * 0.5) / step) * step))
+        right.push(`${(50 + snapped).toFixed(2)}% ${yTop.toFixed(2)}%`, `${(50 + snapped).toFixed(2)}% ${yBottom.toFixed(2)}%`)
+        left.unshift(`${(50 - snapped).toFixed(2)}% ${yBottom.toFixed(2)}%`, `${(50 - snapped).toFixed(2)}% ${yTop.toFixed(2)}%`)
+    }
+    return `polygon(${[...right, ...left].join(", ")})`
 }
 
 // 裏面（/imgs/card-back.jpg）から表面（カード画像 or 属性クレスト面）へ高速3D回転して開くカード要素
@@ -2082,7 +2110,7 @@ function flashHideStudioForDemo(kind: string): void {
     const panel = document.getElementById("pc-vfx-studio")
     if (!panel || panel.classList.contains("hidden")) return
     const duration =
-        kind.startsWith("burst") ? 2080
+        kind.startsWith("burst") ? 2280
             : kind.startsWith("summon") && kind !== "summon-normal" ? 1600
                 : kind.startsWith("magic") ? 1400
                     : 1250
