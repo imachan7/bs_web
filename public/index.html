@@ -164,13 +164,8 @@
                         <label><input type="radio" name="vfx-style" value="on"> 通常</label>
                         <label><input type="radio" name="vfx-style" value="minimal"> 控えめ</label>
                         <label><input type="radio" name="vfx-style" value="off"> なし</label>
-                        <div class="vfx-preview-row">
-                            <button type="button" data-vfx-preview="summon">召喚試写</button>
-                            <button type="button" data-vfx-preview="attack">攻撃試写</button>
-                            <button type="button" data-vfx-preview="magic">マジック試写</button>
-                            <button type="button" data-vfx-preview="burst">バースト試写</button>
-                            <button type="button" data-vfx-preview="keyword">激突試写</button>
-                            <button type="button" data-vfx-preview="removal">破壊/戻し試写</button>
+                        <div class="vfx-preview-row single">
+                            <button type="button" id="btn-open-vfx-studio">演出テスト一覧を開く</button>
                         </div>
                     </fieldset>
                     <fieldset class="mobile-only">
@@ -186,6 +181,7 @@
                     </fieldset>
                 </div>
             </span>
+            <button id="btn-vfx-studio" class="log-toggle-btn pc-only-setting" aria-expanded="false" aria-controls="pc-vfx-studio">演出テスト</button>
             <button id="btn-bug-report" class="log-toggle-btn" style="color: #ffcc00; border-color: #ffaa00;">バグ報告</button>
             <button id="btn-pay-mode" class="log-toggle-btn">支払い：自動</button>
             <button id="btn-surrender" class="log-toggle-btn" style="color: #ff8888; border-color: #cc4444;">降参</button>

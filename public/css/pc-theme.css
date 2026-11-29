@@ -2395,8 +2395,12 @@
        ぼやけたネオン発光・グラスモーフィズムを避け、実卓の硬質な金属・刃物表現で統一
        ========================================================================= */
 
-    .pc-only-setting {
+    fieldset.pc-only-setting {
         display: block;
+    }
+    button.pc-only-setting {
+        display: inline-flex;
+        align-items: center;
     }
 
     .vfx-preview-row {
@@ -2404,6 +2408,9 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 5px;
         margin-top: 6px;
+    }
+    .vfx-preview-row.single {
+        grid-template-columns: 1fr;
     }
     .vfx-preview-row button {
         padding: 4px 6px;
@@ -3733,6 +3740,118 @@
         overflow: hidden;
         text-overflow: ellipsis;
     }
+
+    /* --- 11. PC専用「演出テストパネル」（開いたまま各演出をワンクリック再生） --- */
+    #btn-vfx-studio[aria-expanded="true"] {
+        border-color: var(--t-gold, #D4A64A) !important;
+        color: var(--t-gold, #D4A64A) !important;
+    }
+
+    .pc-vfx-studio {
+        position: fixed;
+        top: 54px;
+        left: 12px;
+        width: 300px;
+        max-height: calc(100vh - 114px);
+        z-index: 980;
+        display: flex;
+        flex-direction: column;
+        background: var(--t-panel, #171D19);
+        border: 1.5px solid var(--t-gold, #D4A64A);
+        color: var(--t-text, #F4EFE4);
+    }
+    .pc-vfx-studio.hidden {
+        display: none !important;
+    }
+    .pc-vfx-studio-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 10px 9px 12px;
+        background: var(--t-outer, #101512);
+        border-bottom: 1.5px solid var(--t-border-strong, #5B6B60);
+        flex-shrink: 0;
+    }
+    .pc-vfx-studio-title {
+        font-family: var(--t-font-display, "Hiragino Mincho ProN", serif);
+        font-size: 14px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        color: var(--t-gold, #D4A64A);
+    }
+    .pc-vfx-studio-hint {
+        font-size: 11px;
+        color: var(--t-muted, #A5B0A8);
+        margin-right: auto;
+    }
+    .pc-vfx-studio-close {
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        background: var(--t-surface, #202823);
+        border: 1px solid var(--t-border-strong, #6D7D72);
+        color: var(--t-text, #F4EFE4);
+        font-size: 15px;
+        line-height: 1;
+        cursor: pointer;
+    }
+    .pc-vfx-studio-close:hover {
+        border-color: var(--t-gold, #D4A64A);
+        color: var(--t-gold, #D4A64A);
+    }
+    .pc-vfx-studio-body {
+        overflow-y: auto;
+        padding: 10px 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .pc-vfx-studio-group h3 {
+        margin: 0 0 6px;
+        padding-left: 7px;
+        border-left: 3px solid var(--t-gold, #D4A64A);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        color: var(--t-gold, #D4A64A);
+    }
+    .pc-vfx-studio-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 5px;
+    }
+    .pc-vfx-studio-btn {
+        padding: 6px 7px;
+        text-align: left;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1.25;
+        background: var(--t-surface, #202823);
+        border: 1px solid var(--t-border, #434E46);
+        border-left: 3px solid var(--t-border-strong, #738377);
+        border-radius: 2px;
+        color: var(--t-text, #F4EFE4);
+        cursor: pointer;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .pc-vfx-studio-btn:hover {
+        background: var(--t-outer, #121714);
+        border-color: var(--t-gold, #D4A64A);
+        color: #FCF9F0;
+    }
+    .pc-vfx-studio-btn:active {
+        transform: translateY(1px);
+    }
+    .pc-vfx-studio-btn.tone-red { border-left-color: #D24332; }
+    .pc-vfx-studio-btn.tone-crimson { border-left-color: #E35D4F; }
+    .pc-vfx-studio-btn.tone-purple { border-left-color: #9358C7; }
+    .pc-vfx-studio-btn.tone-green { border-left-color: #36A860; }
+    .pc-vfx-studio-btn.tone-white { border-left-color: #CBD6DF; }
+    .pc-vfx-studio-btn.tone-yellow { border-left-color: #DFB342; }
+    .pc-vfx-studio-btn.tone-blue { border-left-color: #3D8CD4; }
+    .pc-vfx-studio-btn.tone-gold { border-left-color: #E2B857; }
 }
 
 /* モバイル・タブレット幅では PC専用設定欄を隠す */

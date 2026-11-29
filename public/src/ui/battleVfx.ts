@@ -1523,56 +1523,270 @@ function findSampleCard(ids: string[]): CardData | null {
     return null
 }
 
-// 表示設定パネルから即時プレビューできる試写関数（実戦と同じコンポーネントで再生する）
-export function previewBattleVfx(kind: PreviewVfxKind): void {
+// 表示設定パネル・演出テストパネルから個別再生できるデモ実行関数（実戦と同じ関数で再生する）
+export function previewBattleVfx(kind: string): void {
     if (!window.matchMedia("(min-width: 1100px)").matches) return
     const layers = ensureLayers()
     if (!layers) return
 
-    if (kind === "summon") {
-        const card = findSampleCard(["BS09-X35", "BS01-X01", "BS13-X01", "BS14-X01", "BS06-X22", "BS10-X04"])
-        if (!card) return
-        const spec = resolveAceSpec(card, new Set()) ?? { callSign: "龍皇降臨", subtitle: "Xレア 降臨", accent: "gold" as const }
-        const maxBp = card.levels.length > 0 ? Math.max(...card.levels.map((l) => l.bp)) : null
-        showAceSummonCutin(card, card.colors[0] ?? "red", card.colors[1] ?? card.colors[0] ?? "red", maxBp, spec, "演出試写", true)
+    // --- 召喚カットイン（各色・名スピリット別） ---
+    const summonMap: Record<string, { ids: string[]; fallbackColor: Color; fallbackName: string }> = {
+        summon: { ids: ["BS09-X35", "BS01-X01"], fallbackColor: "red", fallbackName: "超神星龍ジークヴルム・ノヴァ" },
+        "summon-nova": { ids: ["BS09-X35"], fallbackColor: "red", fallbackName: "超神星龍ジークヴルム・ノヴァ" },
+        "summon-darknova": { ids: ["BS11-X02", "BS06-X22"], fallbackColor: "purple", fallbackName: "滅神星龍ダークヴルム・ノヴァ" },
+        "summon-hououga": { ids: ["BS06-X23", "BS01-X03"], fallbackColor: "green", fallbackName: "天帝ホウオウガ" },
+        "summon-ragna": { ids: ["BS09-X37", "BS10-X04"], fallbackColor: "white", fallbackName: "終焉の騎神ラグナ・ロック" },
+        "summon-mika": { ids: ["BS02-X08", "BS05-X17"], fallbackColor: "yellow", fallbackName: "大天使ミカファール" },
+        "summon-castle": { ids: ["BS04-X16", "BS03-X12"], fallbackColor: "blue", fallbackName: "機動要塞キャッスル・ゴレム" },
+        "summon-yamato": { ids: ["BS14-X01", "BS16-X01"], fallbackColor: "red", fallbackName: "龍の覇王ジーク・ヤマト・フリード" },
+    }
+    if (kind in summonMap) {
+        const entry = summonMap[kind]!
+        const card = findSampleCard(entry.ids)
+        if (card) {
+            const spec = resolveAceSpec(card, new Set()) ?? { callSign: "Xレア降臨", subtitle: "切り札召喚", accent: "gold" as const }
+            const maxBp = card.levels.length > 0 ? Math.max(...card.levels.map((l) => l.bp)) : null
+            showAceSummonCutin(card, card.colors[0] ?? entry.fallbackColor, card.colors[1] ?? card.colors[0] ?? entry.fallbackColor, maxBp, spec, "演出テスト", true)
+        }
         return
     }
 
-    if (kind === "magic") {
-        const card = findSampleCard(["BS14-099", "BS01-144", "SD01-033", "SD01-039", "BS01-125"])
+    if (kind === "summon-normal") {
+        const myCard = document.querySelector<HTMLElement>("#my-spirits .card")
+        if (myCard?.dataset.instanceId) {
+            playLandingPulse(myCard.dataset.instanceId, "red", false)
+            return
+        }
+        const zone = document.getElementById("my-spirits")
+        const pos = zone ? centerInBoard(zone) : null
+        if (pos) {
+            const ring = document.createElement("div")
+            ring.className = "pc-vfx-ring"
+            ring.style.left = `${pos.x}px`
+            ring.style.top = `${pos.y}px`
+            ring.style.setProperty("--vfx-color", COLOR_HEX.red)
+            layers.overlay.appendChild(ring)
+            window.setTimeout(() => ring.remove(), 520)
+        }
+        return
+    }
+
+    // --- マジック・バースト ---
+    if (kind === "magic" || kind === "magic-flash") {
+        const card = findSampleCard(["BS14-099", "SD01-039", "BS01-144"])
         playMagicCastVfx(card, card?.name ?? "絶甲氷盾", "flash", true, "on")
         return
     }
-
-    if (kind === "burst") {
-        const card = findSampleCard(["BS14-X01", "BS14-099", "BS16-X01", "BS14-090"])
+    if (kind === "magic-main") {
+        const card = findSampleCard(["SD01-033", "BS01-118", "SD01-034"])
+        playMagicCastVfx(card, card?.name ?? "ヴィクトリーファイア", "main", true, "on")
+        return
+    }
+    if (kind === "burst" || kind === "burst-mine") {
+        const card = findSampleCard(["BS14-X01", "BS14-099", "BS16-X01"])
         playBurstActivationVfx(card, card?.name ?? "龍の覇王ジーク・ヤマト・フリード", true, "on")
         return
     }
+    if (kind === "burst-opp") {
+        const card = findSampleCard(["BS14-099", "BS16-X01", "BS14-X01"])
+        playBurstActivationVfx(card, card?.name ?? "絶甲氷盾", false, "on")
+        return
+    }
+    if (kind === "burst-magic") {
+        const card = findSampleCard(["BS14-099", "SD01-039"])
+        playMagicCastVfx(card, card?.name ?? "絶甲氷盾", "flash", true, "on", true)
+        return
+    }
 
+    // --- キーワード個別再生（kw:<keyword>） ---
     if (kind === "keyword") {
         playKeywordVfx("clash", "龍星皇メテオヴルム", true, "on", undefined, "【激突】")
         return
     }
+    if (kind.startsWith("kw:")) {
+        const kw = kind.slice(3) as Keyword
+        if (kw in KEYWORD_VFX_MAP) {
+            const sampleNames: Partial<Record<Keyword, string>> = {
+                clash: "龍星皇メテオヴルム",
+                soku: "天帝ホウオウガ",
+                bofu: "剣王獣ビャク・ガロウ",
+                jugeki: "魔界七将デスペラード",
+                funsai: "機動要塞キャッスル・ゴレム",
+                superAwaken: "超神星龍ジークヴルム・ノヴァ",
+                seimei: "幻獣王リーン",
+                kyoshu: "巨人大帝アレクサンダー",
+                armor: "要塞皇オーディーン",
+                hyoheki: "鎧神機ヴァルハランス",
+                kobo: "大天使イスフィール",
+                tensho: "魔龍帝ジークフリード",
+                fushi: "魔界七将ベルゼビート",
+                rensa: "輝龍シャイニング・ドラゴン",
+                kyoka: "龍の覇王ジーク・ヤマト・フリード",
+                batto: "光輝龍皇シャイニング・ドラゴン・アーク",
+                bunshin: "烈の覇王セイリュービ",
+                meisai: "黒皇機獣ダークネス・グリフォン",
+            }
+            const myCard = document.querySelector<HTMLElement>("#my-spirits .card")
+            playKeywordVfx(kw, sampleNames[kw] ?? KEYWORD_VFX_MAP[kw].label, true, "on", myCard?.dataset.instanceId)
+        }
+        return
+    }
 
+    // --- 破壊・消滅・バウンス・デッキ戻し・デッキ破棄 ---
+    const oppTargetPos = (): { x: number; y: number } => {
+        const oppCard = document.querySelector<HTMLElement>("#opp-spirits .card")
+        const pos = oppCard ? centerInBoard(oppCard) : centerInBoard(document.getElementById("opp-spirits")!)
+        return pos ? { x: pos.x, y: pos.y } : { x: window.innerWidth * 0.5, y: window.innerHeight * 0.28 }
+    }
     if (kind === "removal") {
-        const oppZone = document.getElementById("opp-spirits")
-        const pos = oppZone ? centerInBoard(oppZone) : { x: window.innerWidth * 0.5, y: window.innerHeight * 0.28 }
-        if (!pos) return
-        // 左側で破壊スラッシュ、中央で消滅、右側で手札バウンス軌跡を同時デモ
+        const pos = oppTargetPos()
         playDestroyVfx({ x: pos.x - 190, y: pos.y }, "サンプル破壊スピリット", false)
         playDestroyVfx({ x: pos.x, y: pos.y }, "サンプル消滅スピリット", true)
         playBounceToHandVfx({ x: pos.x + 190, y: pos.y }, "サンプルバウンススピリット", false)
         return
     }
+    if (kind === "removal-destroy") {
+        playDestroyVfx(oppTargetPos(), "龍皇ジークフリード", false)
+        return
+    }
+    if (kind === "removal-vanish") {
+        playDestroyVfx(oppTargetPos(), "ボーン・ドッグ", true)
+        return
+    }
+    if (kind === "removal-bounce") {
+        playBounceToHandVfx(oppTargetPos(), "要塞皇オーディーン", false)
+        return
+    }
+    if (kind === "removal-deck-top") {
+        playReturnToDeckVfx(oppTargetPos(), "天帝ホウオウガ", false, "top")
+        return
+    }
+    if (kind === "removal-deck-bottom") {
+        playReturnToDeckVfx(oppTargetPos(), "巨神機トール", false, "bottom")
+        return
+    }
+    if (kind === "removal-mill") {
+        playDeckMillVfx(false, 5)
+        return
+    }
 
-    // attack 試写
+    // --- バトル・ライフ・効果タグ・フェーズ帯 ---
+    if (kind === "block-clash") {
+        const oppCard = document.querySelector<HTMLElement>("#opp-spirits .card")
+        const myCard = document.querySelector<HTMLElement>("#my-spirits .card")
+        const pA = myCard ? centerInBoard(myCard) : centerInBoard(document.getElementById("my-spirits")!)
+        const pB = oppCard ? centerInBoard(oppCard) : centerInBoard(document.getElementById("opp-spirits")!)
+        if (oppCard) {
+            oppCard.classList.remove("vfx-block-guard")
+            void oppCard.offsetWidth
+            oppCard.classList.add("vfx-block-guard")
+            window.setTimeout(() => oppCard.classList.remove("vfx-block-guard"), 480)
+        }
+        if (pB) {
+            const cx = pA ? (pA.x + pB.x) / 2 : pB.x
+            const cy = pA ? (pA.y + pB.y) / 2 : pB.y
+            const spark = document.createElement("div")
+            spark.className = "pc-vfx-clash-spark"
+            spark.style.left = `${cx}px`
+            spark.style.top = `${cy}px`
+            layers.overlay.appendChild(spark)
+            window.setTimeout(() => spark.remove(), 550)
+        }
+        layers.overlay.querySelector(".pc-vfx-clash-plate")?.remove()
+        const plate = document.createElement("div")
+        plate.className = "pc-vfx-clash-plate"
+        plate.innerHTML =
+            `<div class="pc-vfx-clash-side win"><span class="pc-vfx-clash-role">アタック</span><strong class="pc-vfx-clash-bp">15,000</strong><span class="pc-vfx-clash-name">超神星龍ジークヴルム・ノヴァ</span></div>` +
+            `<div class="pc-vfx-clash-vs">VS</div>` +
+            `<div class="pc-vfx-clash-side"><span class="pc-vfx-clash-role">ブロック</span><strong class="pc-vfx-clash-bp">10,000</strong><span class="pc-vfx-clash-name">要塞皇オーディーン</span></div>`
+        layers.overlay.appendChild(plate)
+        window.setTimeout(() => plate.remove(), 1150)
+        return
+    }
+
+    if (kind === "life-opp" || kind === "life-self") {
+        const isMine = kind === "life-self"
+        const pod = document.getElementById(isMine ? "mat-life-self" : "mat-life-opp")
+        if (pod) {
+            pod.classList.remove("vfx-life-hit")
+            void pod.offsetWidth
+            pod.classList.add("vfx-life-hit")
+            window.setTimeout(() => pod.classList.remove("vfx-life-hit"), 560)
+            const pos = centerInBoard(pod)
+            if (pos) {
+                const ring = document.createElement("div")
+                ring.className = "pc-vfx-ring life-dmg"
+                ring.style.left = `${pos.x}px`
+                ring.style.top = `${pos.y}px`
+                layers.overlay.appendChild(ring)
+                window.setTimeout(() => ring.remove(), 680)
+                const pop = document.createElement("div")
+                pop.className = "pc-vfx-life-pop"
+                pop.style.left = `${pos.x}px`
+                pop.style.top = `${pos.y}px`
+                pop.textContent = "-1"
+                layers.overlay.appendChild(pop)
+                window.setTimeout(() => pop.remove(), 980)
+            }
+        }
+        if (isMine) {
+            const game = document.getElementById("game")
+            if (game) {
+                game.classList.remove("vfx-board-hit")
+                void game.offsetWidth
+                game.classList.add("vfx-board-hit")
+                window.setTimeout(() => game.classList.remove("vfx-board-hit"), 420)
+            }
+        }
+        return
+    }
+
+    if (kind === "effect-trigger") {
+        const myCard = document.querySelector<HTMLElement>("#my-spirits .card")
+        const pos = myCard ? centerInBoard(myCard) : centerInBoard(document.getElementById("my-spirits")!)
+        if (myCard) {
+            myCard.classList.remove("vfx-effect-pulse")
+            void myCard.offsetWidth
+            myCard.classList.add("vfx-effect-pulse")
+            myCard.style.setProperty("--vfx-color", COLOR_HEX.red)
+            window.setTimeout(() => myCard.classList.remove("vfx-effect-pulse"), 720)
+        }
+        if (pos) {
+            const tag = document.createElement("div")
+            tag.className = "pc-vfx-effect-tag"
+            tag.style.left = `${pos.x}px`
+            tag.style.top = `${Math.max(24, pos.y - 40)}px`
+            tag.style.setProperty("--vfx-color", COLOR_HEX.red)
+            tag.textContent = "アタック時効果"
+            layers.overlay.appendChild(tag)
+            window.setTimeout(() => tag.remove(), 1100)
+        }
+        return
+    }
+
+    if (kind === "phase-turn") {
+        showPhaseRibbon("あなたのターン", "ターン 4", "mine")
+        return
+    }
+    if (kind === "phase-attack") {
+        showPhaseRibbon("アタックステップ", "攻撃フェイズ", "attack")
+        return
+    }
+
+    // --- アタック宣言（通常 / エース） ---
+    const isAceAtk = kind !== "attack-normal"
     const myCard = document.querySelector<HTMLElement>("#my-spirits .card") ?? document.getElementById("my-spirits")
     const oppLife = document.getElementById("mat-life-opp") ?? document.getElementById("opponent-area")
     const from = myCard ? centerInBoard(myCard) : null
     const to = oppLife ? centerInBoard(oppLife) : null
+    if (myCard?.classList.contains("card")) {
+        myCard.classList.remove("vfx-lunge-up")
+        void myCard.offsetWidth
+        myCard.classList.add("vfx-lunge-up")
+        window.setTimeout(() => myCard.classList.remove("vfx-lunge-up"), 460)
+    }
     if (from && to) {
-        drawAttackVector(layers.svg, from.x, from.y, to.x, to.y, COLOR_HEX.red, true)
+        drawAttackVector(layers.svg, from.x, from.y, to.x, to.y, isAceAtk ? COLOR_HEX.red : COLOR_HEX.blue, isAceAtk)
     }
 
     layers.overlay.querySelector(".pc-vfx-attack-ribbon")?.remove()
@@ -1581,27 +1795,191 @@ export function previewBattleVfx(kind: PreviewVfxKind): void {
         activeAttackRibbonTimer = null
     }
     const ribbon = document.createElement("div")
-    ribbon.className = "pc-vfx-attack-ribbon mine ace"
-    ribbon.style.setProperty("--vfx-c1", COLOR_HEX.red)
+    ribbon.className = `pc-vfx-attack-ribbon mine${isAceAtk ? " ace" : ""}`
+    ribbon.style.setProperty("--vfx-c1", isAceAtk ? COLOR_HEX.red : COLOR_HEX.blue)
     const sym = document.createElement("img")
-    sym.src = SYMBOL_IMG.red
+    sym.src = isAceAtk ? SYMBOL_IMG.red : SYMBOL_IMG.blue
     sym.alt = ""
     sym.className = "pc-vfx-ribbon-sym"
     const tag = document.createElement("span")
     tag.className = "pc-vfx-attack-tag"
-    tag.textContent = "エースアタック"
+    tag.textContent = isAceAtk ? "エースアタック" : "アタック宣言"
     const name = document.createElement("span")
     name.className = "pc-vfx-attack-name"
-    name.textContent = "超神星龍ジークヴルム・ノヴァ"
+    name.textContent = isAceAtk ? "超神星龍ジークヴルム・ノヴァ" : "ライト・ブレイドラ"
     const stats = document.createElement("span")
     stats.className = "pc-vfx-attack-bp"
-    stats.textContent = "BP 15,000  /  シンボル 2"
+    stats.textContent = isAceAtk ? "BP 15,000  /  シンボル 2" : "BP 3,000"
     ribbon.append(sym, tag, name, stats)
     layers.overlay.appendChild(ribbon)
     activeAttackRibbonTimer = window.setTimeout(() => {
         ribbon.remove()
         activeAttackRibbonTimer = null
     }, 1200)
+}
+
+// ---------------------------------------------------------------------------
+// 8. PC専用「演出テストパネル」（開いたまま各演出をワンクリックで連続再生できる）
+// ---------------------------------------------------------------------------
+interface StudioSection {
+    title: string
+    items: ReadonlyArray<{ id: string; label: string; tone?: string }>
+}
+
+const STUDIO_SECTIONS: readonly StudioSection[] = [
+    {
+        title: "召喚カットイン",
+        items: [
+            { id: "summon-nova", label: "ジークヴルム・ノヴァ", tone: "red" },
+            { id: "summon-darknova", label: "ダークヴルム・ノヴァ", tone: "purple" },
+            { id: "summon-hououga", label: "天帝ホウオウガ", tone: "green" },
+            { id: "summon-ragna", label: "ラグナ・ロック", tone: "white" },
+            { id: "summon-mika", label: "大天使ミカファール", tone: "yellow" },
+            { id: "summon-castle", label: "キャッスル・ゴレム", tone: "blue" },
+            { id: "summon-yamato", label: "ヤマト・フリード", tone: "red" },
+            { id: "summon-normal", label: "通常召喚リング" },
+        ],
+    },
+    {
+        title: "マジック・バースト",
+        items: [
+            { id: "magic-flash", label: "フラッシュマジック", tone: "gold" },
+            { id: "magic-main", label: "メインマジック", tone: "red" },
+            { id: "burst-mine", label: "バースト発動（自分）", tone: "crimson" },
+            { id: "burst-opp", label: "バースト発動（相手）", tone: "crimson" },
+            { id: "burst-magic", label: "バースト後マジック", tone: "gold" },
+        ],
+    },
+    {
+        title: "アタック・バトル・被弾",
+        items: [
+            { id: "attack-normal", label: "通常アタック" },
+            { id: "attack", label: "エースアタック", tone: "gold" },
+            { id: "block-clash", label: "ブロック＆BP激突", tone: "gold" },
+            { id: "effect-trigger", label: "アタック時効果タグ" },
+            { id: "life-opp", label: "相手ライフ -1", tone: "crimson" },
+            { id: "life-self", label: "自分ライフ -1", tone: "crimson" },
+            { id: "phase-turn", label: "ターン開始帯" },
+            { id: "phase-attack", label: "アタックステップ帯", tone: "crimson" },
+        ],
+    },
+    {
+        title: "キーワード効果",
+        items: [
+            { id: "kw:clash", label: "【激突】", tone: "red" },
+            { id: "kw:soku", label: "【神速】", tone: "green" },
+            { id: "kw:bofu", label: "【暴風】", tone: "green" },
+            { id: "kw:jugeki", label: "【呪撃】", tone: "purple" },
+            { id: "kw:funsai", label: "【粉砕】", tone: "blue" },
+            { id: "kw:superAwaken", label: "【超覚醒】", tone: "gold" },
+            { id: "kw:seimei", label: "【聖命】", tone: "yellow" },
+            { id: "kw:kyoshu", label: "【強襲】", tone: "red" },
+            { id: "kw:armor", label: "【装甲】", tone: "white" },
+            { id: "kw:hyoheki", label: "【氷壁】", tone: "white" },
+            { id: "kw:kobo", label: "【光芒】", tone: "yellow" },
+            { id: "kw:tensho", label: "【転召】", tone: "gold" },
+            { id: "kw:fushi", label: "【不死】", tone: "purple" },
+            { id: "kw:rensa", label: "【連鎖】", tone: "gold" },
+            { id: "kw:kyoka", label: "【強化】", tone: "red" },
+            { id: "kw:batto", label: "【抜刀】", tone: "gold" },
+            { id: "kw:bunshin", label: "【分身】", tone: "green" },
+            { id: "kw:meisai", label: "【迷彩】", tone: "green" },
+        ],
+    },
+    {
+        title: "破壊・消滅・領域移動",
+        items: [
+            { id: "removal-destroy", label: "破壊（X字斬撃）", tone: "crimson" },
+            { id: "removal-vanish", label: "消滅（破線消散）", tone: "blue" },
+            { id: "removal-bounce", label: "手札に戻す", tone: "blue" },
+            { id: "removal-deck-top", label: "デッキ上へ戻す", tone: "gold" },
+            { id: "removal-deck-bottom", label: "デッキ下へ戻す", tone: "gold" },
+            { id: "removal-mill", label: "デッキ破棄 ×5", tone: "blue" },
+        ],
+    },
+]
+
+export function toggleVfxTestPanel(forceOpen?: boolean): void {
+    const panel = ensureVfxTestPanel()
+    if (!panel) return
+    const nextOpen = forceOpen ?? panel.classList.contains("hidden")
+    panel.classList.toggle("hidden", !nextOpen)
+    const btn = document.getElementById("btn-vfx-studio")
+    if (btn) btn.setAttribute("aria-expanded", String(nextOpen))
+}
+
+function ensureVfxTestPanel(): HTMLElement | null {
+    const host = document.getElementById("game")
+    if (!host) return null
+    let panel = document.getElementById("pc-vfx-studio") as HTMLElement | null
+    if (panel) return panel
+
+    panel = document.createElement("aside")
+    panel.id = "pc-vfx-studio"
+    panel.className = "pc-vfx-studio hidden"
+    panel.setAttribute("aria-label", "バトル演出テストパネル")
+
+    const header = document.createElement("div")
+    header.className = "pc-vfx-studio-head"
+
+    const heading = document.createElement("div")
+    heading.className = "pc-vfx-studio-title"
+    heading.textContent = "演出テスト"
+
+    const hint = document.createElement("span")
+    hint.className = "pc-vfx-studio-hint"
+    hint.textContent = "ボタンを押して個別再生"
+
+    const closeBtn = document.createElement("button")
+    closeBtn.type = "button"
+    closeBtn.className = "pc-vfx-studio-close"
+    closeBtn.setAttribute("aria-label", "演出テストを閉じる")
+    closeBtn.textContent = "×"
+    closeBtn.addEventListener("click", () => toggleVfxTestPanel(false))
+
+    header.append(heading, hint, closeBtn)
+
+    const body = document.createElement("div")
+    body.className = "pc-vfx-studio-body"
+
+    for (const sec of STUDIO_SECTIONS) {
+        const group = document.createElement("section")
+        group.className = "pc-vfx-studio-group"
+
+        const h = document.createElement("h3")
+        h.textContent = sec.title
+        group.appendChild(h)
+
+        const grid = document.createElement("div")
+        grid.className = "pc-vfx-studio-grid"
+        for (const item of sec.items) {
+            const b = document.createElement("button")
+            b.type = "button"
+            b.className = `pc-vfx-studio-btn${item.tone ? ` tone-${item.tone}` : ""}`
+            b.dataset.vfxDemo = item.id
+            b.textContent = item.label
+            b.addEventListener("click", () => previewBattleVfx(item.id))
+            grid.appendChild(b)
+        }
+        group.appendChild(grid)
+        body.appendChild(group)
+    }
+
+    panel.append(header, body)
+    host.appendChild(panel)
+    return panel
+}
+
+export function installVfxTestPanel(): void {
+    const toggleBtn = document.getElementById("btn-vfx-studio")
+    toggleBtn?.addEventListener("click", () => toggleVfxTestPanel())
+
+    const openFromSettings = document.getElementById("btn-open-vfx-studio")
+    openFromSettings?.addEventListener("click", () => {
+        document.getElementById("display-settings")?.classList.add("hidden")
+        document.getElementById("btn-display-settings")?.setAttribute("aria-expanded", "false")
+        toggleVfxTestPanel(true)
+    })
 }
 
 // renderer.ts の render() 末尾（フィールドDOM描画完了後）から毎回呼ぶ

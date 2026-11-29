@@ -18,7 +18,7 @@ import { installSpiritLayout } from "./ui/spiritLayout"
 import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, setShowcaseCards } from "./ui/deckShowcase"
-import { previewBattleVfx, type PreviewVfxKind } from "./ui/battleVfx"
+import { installVfxTestPanel } from "./ui/battleVfx"
 import { randomId } from "../../shared/randomId"
 
 // socket.io クライアントは /socket.io/socket.io.js から読み込まれる
@@ -1398,13 +1398,5 @@ function installDisplaySettings(): void {
         panel.classList.add("hidden")
         btn.setAttribute("aria-expanded", "false")
     })
-    for (const previewBtn of document.querySelectorAll<HTMLButtonElement>("[data-vfx-preview]")) {
-        previewBtn.addEventListener("click", () => {
-            const kind = previewBtn.dataset.vfxPreview as PreviewVfxKind | undefined
-            if (!kind) return
-            panel.classList.add("hidden")
-            btn.setAttribute("aria-expanded", "false")
-            previewBattleVfx(kind)
-        })
-    }
+    installVfxTestPanel()
 }
