@@ -10,7 +10,7 @@
 
     let { onclose }: { onclose: () => void } = $props()
 
-    const ORDER: CardType[] = ["spirit", "brave", "nexus", "magic"]
+    const ORDER: CardType[] = ["spirit", "ultimate", "brave", "nexus", "magic"]
     const entries = $derived.by(() => {
         const list: DeckEntry[] = []
         for (const [id, count] of deckCards) {

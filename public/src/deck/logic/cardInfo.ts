@@ -3,7 +3,7 @@ import type { CardData, BraveCondition } from "../../../../server/src/type"
 
 // スピリット状態の最高レベルBP（ネクサス・マジックは null）。ブレイヴもスピリット状態のBPを表示する
 export function maxBp(card: CardData): number | null {
-    if ((card.type !== "spirit" && card.type !== "brave") || card.levels.length === 0) return null
+    if ((card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") || card.levels.length === 0) return null
     return Math.max(...card.levels.map((lv) => lv.bp))
 }
 

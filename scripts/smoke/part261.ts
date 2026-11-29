@@ -28,18 +28,20 @@ console.log("=== ブレイヴを含むレシピは、合体できるスピリッ
         const braves = ids.filter((id) => getCard(id).type === "brave")
         if (braves.length === 0) continue
         recipesWithBrave++
-        const spirits = ids.filter((id) => getCard(id).type === "spirit")
+        // アルティメットにだけ合体できるブレイヴ（SD26・SD28）があるので、合体先にはアルティメットも入れる
+        const spirits = ids.filter((id) => getCard(id).type === "spirit" || getCard(id).type === "ultimate")
         for (const braveId of braves) {
             // 同じレシピのスピリットを1体ずつ場に置いて、合体条件を満たすものがあるか調べる
             const found = spirits.some((spiritId) => {
                 const card = getCard(spiritId)
                 if (card.levels.length === 0) return false
                 const host = createInstance(spiritId, s.turn, card.levels[0]!.cores)
-                s.players.p1.field.spirits = [host]
+                s.players.p1.field.spirits = card.type === "ultimate" ? [] : [host]
+                s.players.p1.field.ultimates = card.type === "ultimate" ? [host] : []
                 refreshLevelAsOverrides(s)
                 return matchesBraveCondition(s, "p1", host, braveId)
             })
-            assert(found, `${name}: ${getCard(braveId).name} は同じデッキのスピリットに合体できる`)
+            assert(found, `${name}: ${getCard(braveId).name} は同じデッキのスピリットかアルティメットに合体できる`)
         }
     }
     assert(recipesWithBrave > 0, "ブレイヴを含むプリセットデッキが1つ以上ある（0だと対戦者がブレイヴを引けない）")
