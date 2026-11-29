@@ -31,11 +31,10 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
     const handCandidates = player.hand
         .map((id, i) => ({ id, i, zone: "hand" as const }))
         .filter(({ id }) => matchesFilter(id) && handCardBanned(state, owner, id) === null)
-    // 手元(tegamoto)は tegamotoPlayable にある（＝手札同様に使用できる権利がある）カードだけが対象。
-    // anyTegamoto は権利を問わず手元のカードすべて（BS14-055 ミスティック・ヒミコ Lv3。Q3417「手札かオープンしているマジック」）
+    // 手元のカードはどの効果で置いても手札と同様に使える（基本ルール。2026-11-29 ユーザー）
     const tegamotoCandidates = player.tegamoto
         .map((id, i) => ({ id, i, zone: "tegamoto" as const }))
-        .filter(({ id }) => matchesFilter(id) && (action.anyTegamoto === true || player.tegamotoPlayable.includes(id)))
+        .filter(({ id }) => matchesFilter(id))
     const all = [...handCandidates, ...tegamotoCandidates]
     if (all.length === 0) {
         log(state, `${sourceName}：コストを支払わずに使用できるマジックカードがなかった。`)
@@ -47,8 +46,6 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
             player.hand.splice(idx, 1)
         } else {
             player.tegamoto.splice(idx, 1)
-            const playableIdx = player.tegamotoPlayable.indexOf(cardId)
-            if (playableIdx !== -1) player.tegamotoPlayable.splice(playableIdx, 1)
         }
         const usedSoFar = self.magicFreeUseTurn === state.turn ? (self.magicFreeUseCount ?? 0) : 0
         self.magicFreeUseTurn = state.turn
@@ -130,7 +127,6 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
         }
         player.hand.splice(chosenCardIndex, 1)
         player.tegamoto.push(cardId)
-        if (action.playable) player.tegamotoPlayable.push(cardId)
         log(state, `${player.name}は${getCard(cardId).name}を手元に置いた。`)
         const next = [...placed, cardId]
         if (next.length >= limit) {
@@ -172,7 +168,6 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
     const ids = take.map((i) => player.hand[i]!)
     player.hand = player.hand.filter((_, i) => !take.includes(i))
     player.tegamoto.push(...ids)
-    if (action.playable) player.tegamotoPlayable.push(...ids)
     log(state, `${player.name}は手元に「${ids.map((id) => getCard(id).name).join("、")}」を置いた。`)
     finish([...placed, ...ids])
 }

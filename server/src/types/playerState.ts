@@ -25,7 +25,6 @@ export interface PlayerState {
     // **tegamoto の並びとは独立に持つ**：同じ cardId ならどれを使っても同じなので、
     // 並び替えやインデックスのズレに強い。使用・破棄のたびに1件ずつ取り除く。
     // マジックブックが置いたカードはここに入らない（あちらはミカファールLv2の無償化がないと使えない）
-    tegamotoPlayable: string[]
     field: {
         spirits: CardInstance[]
         ultimates: CardInstance[] // スピリット指定の走査に混ぜないための別置き場（docs/design/ULTIMATE.md §2）

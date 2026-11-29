@@ -169,8 +169,7 @@
        "cost": {
         "min": 8
        }
-      },
-      "playable": true
+      }
      },
      "then": {
       "type": "draw",

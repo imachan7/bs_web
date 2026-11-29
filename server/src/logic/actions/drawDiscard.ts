@@ -108,7 +108,6 @@ function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string):
     }
     target.trashCards.push(...ids)
     target.tegamoto = []
-    target.tegamotoPlayable = [] // 手元が空になるので使用権も残さない
     log(state, `${sourceName}：${target.name}の手元「${ids.map((id) => getCard(id).name).join("、")}」を破棄した。`)
 }
 
