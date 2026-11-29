@@ -272,7 +272,8 @@ function renderTegamotoPanel(view: GameView, tab: "mine" | "opp"): void {
         
         el.dataset.cardId = cardId // enable tooltip
         el.dataset.tegamotoIndex = String(index)
-        if (tab === "mine" && (m.type === "magic" || m.type === "spirit" || m.type === "brave")) {
+        // 手元のカードはどの効果で置いても手札と同様に使える（2026-11-29 ユーザー）。ネクサスを手元に置く効果は無いので配置の経路は持たない
+        if (tab === "mine" && m.type !== "nexus") {
             el.classList.add("clickable")
         }
         tegamotoContent.appendChild(el)

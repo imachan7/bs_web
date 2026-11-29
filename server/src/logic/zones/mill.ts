@@ -279,7 +279,6 @@ export function collectMilledMagicToTegamoto(state: GameState, pid: PlayerId, mi
         if (takeFromTrash(state, pid, idx, "effect") === null) continue
         noteCoverage(effectSources(state, pid).flatMap((s) => getCard(s.cardId).effects).find((e) => e.kind === "milledMagicToTegamoto"), "milledMagicToTegamoto")
         player.tegamoto.push(cardId)
-        player.tegamotoPlayable.push(cardId)
         moved.push(getCard(cardId).name)
     }
     if (moved.length > 0) {

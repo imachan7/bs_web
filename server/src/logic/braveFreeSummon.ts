@@ -31,7 +31,6 @@ export function tryBraveFreeSummon(state: GameState, pid: PlayerId, action: Summ
     const player = state.players[pid]
     const cardId = action.fromTegamoto ? player.tegamoto[action.handIndex] : player.hand[action.handIndex]
     if (cardId === undefined || getCard(cardId).type !== "brave") return undefined
-    if (action.fromTegamoto && !player.tegamotoPlayable.includes(cardId)) return undefined
     const source = braveFreeSource(state, pid)
     if (source === null) return undefined
     const card = getCard(cardId)
@@ -68,7 +67,6 @@ export function tryBraveFreeSummon(state: GameState, pid: PlayerId, action: Summ
     let handIndex = action.handIndex
     if (action.fromTegamoto) {
         player.tegamoto.splice(action.handIndex, 1)
-        player.tegamotoPlayable.splice(player.tegamotoPlayable.indexOf(cardId), 1)
         player.hand.push(cardId)
         handIndex = player.hand.length - 1
     }

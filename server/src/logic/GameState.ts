@@ -179,7 +179,6 @@ function createPlayer(id: PlayerId, name: string, deckSpec: DeckSpec): PlayerSta
         trashCards: [],
         excludedCards: [],
         tegamoto: [],
-        tegamotoPlayable: [],
         field: { spirits: [], ultimates: [], nexuses: [], combinedBraves: [], magics: [] },
         turnVirtualInstances: [],
         battleVirtualInstances: [],

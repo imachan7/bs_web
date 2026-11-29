@@ -29,7 +29,6 @@ console.log("=== 封渦斬：手元のマジックも使用できない ===")
     resolveAction(s, "p2", null, burst, undefined, undefined, "magic")
     s.players.p1.hand = [DELIVERY]
     s.players.p1.tegamoto = [DELIVERY]
-    s.players.p1.tegamotoPlayable = [DELIVERY]
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0, fromTegamoto: true, timing: "flash" }) !== null, "手元からも使用できない")
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) !== null, "手札からも使用できない")
 }
@@ -40,7 +39,6 @@ console.log("=== 「黄以外の手札のカードを使えない」：手元か
     resolveAction(s, "p2", null, { type: "timedEffect", content: [{ type: "playerRule", rule: { type: "cantUseHandCardsForPid", allowedColor: "yellow" } }], duration: "turn" } as never, undefined, undefined, "magic")
     s.players.p1.hand = [VANILLA]
     s.players.p1.tegamoto = [VANILLA]
-    s.players.p1.tegamotoPlayable = [VANILLA]
     assert(handleAction(s, "p1", { type: "summon", handIndex: 0 }) !== null, "テスト前提: 手札からは召喚できない")
     const err = handleAction(s, "p1", { type: "summon", handIndex: 0, fromTegamoto: true })
     assert(err === null, `手元からは召喚できる（${err}）`)

@@ -55,7 +55,6 @@ console.log("=== #512 手元からの召喚：フィールドのコアを支払�
     const payer = createInstance(PAYER, s.turn, 4)
     s.players.p1.field.spirits.push(payer)
     s.players.p1.tegamoto = [VANILLA]
-    s.players.p1.tegamotoPlayable = [VANILLA]
     assert(handleAction(s, "p1", { type: "summon", handIndex: 0, fromTegamoto: true }) !== null, "支払い元なし（リザーブだけ）では拒否される")
     // ゴラドンの赤シンボルで軽減されてコスト0。払うのは Lv1 の維持コア1個だけ
     const err = handleAction(s, "p1", { type: "summon", handIndex: 0, fromTegamoto: true, paySources: [{ instanceId: payer.instanceId, count: 1 }] })

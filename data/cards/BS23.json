@@ -3197,7 +3197,6 @@
       "type": "toTegamoto",
       "count": "any",
       "upTo": 3,
-      "playable": true,
       "pick": {
        "cardType": "brave",
        "color": "yellow"

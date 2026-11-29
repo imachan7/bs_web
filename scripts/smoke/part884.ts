@@ -115,7 +115,7 @@ console.log("=== Lv3：黄と白の多色マジック（激翔）は「黄のマ
     assert(cast(s, 0, mine.instanceId) === null, "リザーブ0で使用できる")
 }
 
-console.log("=== Lv3：手元（tegamoto）の黄のマジックは無償・黄以外は不可 ===")
+console.log("=== Lv3：手元（tegamoto）の黄のマジックは無償・黄以外はコストを払って使う ===")
 {
     const a = setup("tego-y", { cores: 5, turn: "me", tegamoto: [Y_FLASH] })
     assert(cast(a.s, 0, a.mine.instanceId, true) === null, "手元の黄は無償で使える")
@@ -124,8 +124,8 @@ console.log("=== Lv3：手元（tegamoto）の黄のマジックは無償・黄�
     assert(cast(b.s, 0, b.mine.instanceId, true) !== null, "手元の緑はリザーブ0では拒否される")
     assert(b.s.players.p1.tegamoto.includes(G_FLASH), "拒否されたら手元に残る")
     const c = setup("tego-g-paid", { cores: 5, turn: "me", tegamoto: [G_FLASH], reserve: 10 })
-    // 手元のカードは、使用を許す効果（アンブロシウスは黄だけ）が無ければ、コストを払っても使えない
-    assert(cast(c.s, 0, c.mine.instanceId, true) !== null && c.s.players.p1.reserve === 10, "手元の緑は、リザーブがあっても使用できない")
+    // 手元のカードはどの効果で置いても手札と同様に使える（2026-11-29 ユーザー）。無償になるのは黄だけで、緑はコストを払って使う
+    assert(cast(c.s, 0, c.mine.instanceId, true) === null && c.s.players.p1.reserve < 10, "手元の緑は、コストを払えば使用できる")
 }
 
 console.log("=== Lv2（効果はLv3のみ）：アタックステップでも無償にならない ===")

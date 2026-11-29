@@ -3503,8 +3503,7 @@
     "optional": true,
     "action": {
      "type": "magicFreeUseFromHandOrTegamoto",
-     "colorFilter": "yellow",
-     "anyTegamoto": true
+     "colorFilter": "yellow"
     }
    }
   ]
