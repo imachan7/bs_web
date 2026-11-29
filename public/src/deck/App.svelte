@@ -23,10 +23,20 @@
     $effect(() => {
         const note = document.getElementById("topbar-note")
         if (!note || !cardStore.loaded) return
-        const sets = cardStore.cards.map((c) => c.cardId.split("-")[0] ?? "").filter((s) => s.startsWith("BS")).sort()
-        const first = sets[0]
-        const last = sets[sets.length - 1]
-        note.textContent = first && last ? `${first}〜${last}（全${cardStore.cards.length}枚）` : `全${cardStore.cards.length}枚`
+        // 弾（BSnn）と構築済み（SDnn）の範囲を番号で並べて出す。BSC05 のような記号つきの商品は「ほか」にまとめる（文字順だと BSC05 が最後に来た）
+        // 配布カード1枚だけの番号（BS55-XX01 など）で範囲が伸びないよう、10枚以上ある商品だけ数える
+        const counts = new Map<string, number>()
+        for (const c of cardStore.cards) {
+            const p = c.cardId.split("-")[0] ?? ""
+            counts.set(p, (counts.get(p) ?? 0) + 1)
+        }
+        const prefixes = [...counts].filter(([, n]) => n >= 10).map(([p]) => p)
+        const range = (head: string): string => {
+            const nums = prefixes.map((p) => p.match(new RegExp(`^${head}(\\d+)$`))?.[1]).filter((n): n is string => n !== undefined).sort((x, y) => Number(x) - Number(y))
+            return nums.length === 0 ? "" : `${head}${nums[0]}〜${head}${nums[nums.length - 1]}`
+        }
+        const parts = [range("BS"), range("SD")].filter((x) => x !== "")
+        note.textContent = parts.length > 0 ? `${parts.join("・")} ほか（全${cardStore.cards.length}枚）` : `全${cardStore.cards.length}枚`
     })
     // スマホでだけ意味を持つ。PC ではどちらの値でも3カラムが全部出る
     let showDeck = $state(false)

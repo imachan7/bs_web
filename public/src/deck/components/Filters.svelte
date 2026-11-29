@@ -58,7 +58,7 @@
     }
 
     const COLORS = [["red", "赤"], ["purple", "紫"], ["green", "緑"], ["white", "白"], ["yellow", "黄"], ["blue", "青"]] as const
-    const TYPES = [["spirit", "スピリット"], ["nexus", "ネクサス"], ["magic", "マジック"], ["brave", "ブレイヴ"]] as const
+    const TYPES = [["spirit", "スピリット"], ["ultimate", "アルティメット"], ["nexus", "ネクサス"], ["magic", "マジック"], ["brave", "ブレイヴ"]] as const
     const COSTS = Array.from({ length: COST_CHIP_MAX + 1 }, (_, i) => i)
     const FLAGS = [["burst", "バーストあり"], ["flash", "フラッシュマジック"]] as const
     const NOTES = [["unimplemented", "未実装"], ["partial", "一部未実装"], ["simplified", "簡略化"]] as const
@@ -228,10 +228,12 @@
     .type-brave { box-shadow: inset 0 -3px 0 #f7ce46; }
     .type-nexus { box-shadow: inset 0 -3px 0 #46a758; }
     .type-magic { box-shadow: inset 0 -3px 0 #b18cff; }
+    .type-ultimate { box-shadow: inset 0 -3px 0 #e9c46a; }
     .chip.active.type-spirit { background: #3e6fc4; border-color: #6ea8ff; }
     .chip.active.type-brave { background: #b8962a; border-color: #f7ce46; color: #1a1d2b; }
     .chip.active.type-nexus { background: #2f7a3a; border-color: #46a758; }
     .chip.active.type-magic { background: #6e4ab8; border-color: #b18cff; }
+    .chip.active.type-ultimate { background: #a37a1f; border-color: #e9c46a; color: #1a1d2b; }
     /* コストは色の付かない段（白で塗る） */
     .chip.active.cost { background: #e8e8e8; border-color: #e8e8e8; color: #111; font-weight: bold; }
     /* 注意はプールの注記バッジと同じ色 */
