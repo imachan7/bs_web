@@ -2400,12 +2400,12 @@
     }
 
     .vfx-preview-row {
-        display: flex;
-        gap: 6px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 5px;
         margin-top: 6px;
     }
     .vfx-preview-row button {
-        flex: 1;
         padding: 4px 6px;
         font-size: 11px;
         font-weight: 700;
@@ -2414,6 +2414,7 @@
         border-radius: 2px;
         color: var(--t-text, #f4efe4);
         cursor: pointer;
+        white-space: nowrap;
     }
     .vfx-preview-row button:hover {
         border-color: var(--t-gold, #d4a64a);
@@ -3021,6 +3022,716 @@
         font-weight: 900;
         letter-spacing: 0.14em;
         color: #F8F4EA;
+    }
+
+    /* --- 7. マジック使用演出（メイン / フラッシュ別の幾何学魔法陣＆カットインプレート） --- */
+    @keyframes pcVfxMagicSealSpin {
+        0% { transform: translate(-50%, -50%) rotate(0deg) scale(0.35); opacity: 0; }
+        22% { transform: translate(-50%, -50%) rotate(32deg) scale(1); opacity: 0.92; }
+        76% { transform: translate(-50%, -50%) rotate(74deg) scale(1.12); opacity: 0.55; }
+        100% { transform: translate(-50%, -50%) rotate(95deg) scale(1.38); opacity: 0; }
+    }
+    .pc-vfx-magic-seal {
+        position: absolute;
+        left: 50%;
+        top: 43%;
+        width: 220px;
+        height: 220px;
+        z-index: 62;
+        border: 2px solid var(--vfx-c1, #D4A64A);
+        animation: pcVfxMagicSealSpin 0.88s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-magic-seal::before {
+        content: "";
+        position: absolute;
+        inset: 14px;
+        border: 1.5px solid #E2B857;
+        transform: rotate(45deg);
+    }
+    .pc-vfx-magic-seal.flash {
+        border-color: #F4D58D;
+    }
+    .pc-vfx-magic-seal.flash::before {
+        border-color: var(--vfx-c1, #C83B2B);
+    }
+
+    @keyframes pcVfxFlashBeam {
+        0% { transform: translateY(-50%) scaleX(0); opacity: 1; }
+        32% { transform: translateY(-50%) scaleX(1); opacity: 1; }
+        100% { transform: translateY(-50%) scaleX(1.04); opacity: 0; }
+    }
+    .pc-vfx-flash-beam {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 50%;
+        height: 4px;
+        background: linear-gradient(90deg, transparent 0%, #F4D58D 20%, #FFFDF5 50%, #F4D58D 80%, transparent 100%);
+        animation: pcVfxFlashBeam 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes pcVfxMagicStage {
+        0% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+        14% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        82% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        100% { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
+    }
+    .pc-vfx-magic-stage {
+        position: absolute;
+        left: 50%;
+        top: 43%;
+        width: min(740px, 86vw);
+        z-index: 69;
+        animation: pcVfxMagicStage 1.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-magic-plate {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        padding: 14px 28px;
+        background:
+            linear-gradient(
+                105deg,
+                color-mix(in srgb, var(--vfx-c1, #2E75B6) 36%, #0D1210) 0%,
+                #101513 52%,
+                color-mix(in srgb, var(--vfx-c2, #D4A64A) 22%, #0D1210) 100%
+            );
+        border: 2px solid var(--vfx-c1, #D4A64A);
+        clip-path: polygon(16px 0%, 100% 0%, calc(100% - 16px) 100%, 0% 100%);
+    }
+    .pc-vfx-magic-stage.timing-flash .pc-vfx-magic-plate {
+        border-color: #F0C96A;
+        outline: 1.5px solid var(--vfx-c1, #C83B2B);
+        outline-offset: -5px;
+    }
+    .pc-vfx-magic-visual {
+        flex-shrink: 0;
+    }
+    .pc-vfx-magic-art-frame {
+        width: 82px;
+        aspect-ratio: 675 / 985;
+        background: #0A0D0B;
+        border: 2px solid #E2B857;
+        overflow: hidden;
+    }
+    .pc-vfx-magic-art-frame img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+    .pc-vfx-magic-crest {
+        position: relative;
+        width: 78px;
+        height: 78px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #0C100E;
+        border: 1.5px solid var(--vfx-c1, #D4A64A);
+    }
+    .pc-vfx-magic-crest-diamond {
+        position: absolute;
+        inset: 8px;
+        border: 1.5px solid #E2B857;
+        transform: rotate(45deg);
+    }
+    .pc-vfx-magic-crest .pc-vfx-crest-sym {
+        position: relative;
+        z-index: 2;
+        width: 42px;
+        height: 42px;
+    }
+    .pc-vfx-magic-copy {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+    .pc-vfx-magic-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .pc-vfx-timing-img {
+        height: 20px;
+        width: auto;
+        object-fit: contain;
+        flex-shrink: 0;
+    }
+    .pc-vfx-magic-kind {
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        color: #F4D58D;
+    }
+    .pc-vfx-magic-name {
+        font-family: var(--t-font-display, "Hiragino Mincho ProN", serif);
+        font-size: 26px;
+        font-weight: 900;
+        letter-spacing: 0.05em;
+        color: #FCF9F0;
+        text-shadow: 2px 2px 0 #090C0A;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .pc-vfx-magic-sub {
+        font-size: 12px;
+        font-weight: 600;
+        color: #D2CDC0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* --- 8. バースト発動専用演出（バースト枠衝撃＋封印解除カットイン帯） --- */
+    @keyframes pcVfxBurstZone {
+        0% { outline: 3px solid #E2B857; outline-offset: 0; filter: brightness(1.4); }
+        50% { outline: 3px solid #DF5245; outline-offset: 5px; filter: brightness(1.15); }
+        100% { outline: 0 solid transparent; outline-offset: 10px; filter: brightness(1); }
+    }
+    #my-burst.vfx-burst-erupt,
+    #opp-burst.vfx-burst-erupt {
+        animation: pcVfxBurstZone 0.7s ease-out both;
+    }
+    .pc-vfx-ring.burst-open {
+        width: 112px;
+        height: 112px;
+        border: 3px solid #E2B857;
+        outline: 2.5px solid #DF5245;
+        outline-offset: 6px;
+        animation: pcVfxRingExpand 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes pcVfxBurstSlash {
+        0% { transform: translate(-50%, -50%) rotate(-14deg) scaleX(0); opacity: 1; }
+        34% { transform: translate(-50%, -50%) rotate(-14deg) scaleX(1.1); opacity: 1; }
+        100% { transform: translate(-50%, -50%) rotate(-14deg) scaleX(1.15); opacity: 0; }
+    }
+    .pc-vfx-burst-stage {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 43%;
+        z-index: 72;
+        animation: pcVfxCutinFlow 1.54s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-burst-slash {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 120vw;
+        height: 6px;
+        background: linear-gradient(90deg, transparent 0%, #DF5245 18%, #FFE29A 50%, #DF5245 82%, transparent 100%);
+        z-index: 4;
+        animation: pcVfxBurstSlash 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-burst-band {
+        position: relative;
+        width: 100%;
+        min-height: 128px;
+        padding: 16px 48px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 28px;
+        background:
+            repeating-linear-gradient(
+                -45deg,
+                rgba(223, 82, 69, 0.14) 0px,
+                rgba(223, 82, 69, 0.14) 12px,
+                transparent 12px,
+                transparent 26px
+            ),
+            linear-gradient(90deg, rgba(16, 8, 9, 0.96) 0%, #2B1012 30%, #241213 70%, rgba(16, 8, 9, 0.96) 100%);
+        border-top: 2.5px solid #DF5245;
+        border-bottom: 2.5px solid #E2B857;
+        box-sizing: border-box;
+    }
+    .pc-vfx-burst-visual {
+        flex-shrink: 0;
+        animation: pcVfxCutinVisualRise 1.54s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-burst-art-frame {
+        width: 108px;
+        aspect-ratio: 675 / 985;
+        margin: -30px 0;
+        background: #0D090A;
+        border: 2px solid #DF5245;
+        outline: 2px solid #E2B857;
+        outline-offset: 2px;
+        overflow: hidden;
+    }
+    .pc-vfx-burst-art-frame img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+    .pc-vfx-burst-crest {
+        width: 96px;
+        height: 96px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        background: #1A0B0D;
+        border: 2px solid #DF5245;
+        outline: 1.5px solid #E2B857;
+        outline-offset: -6px;
+    }
+    .pc-vfx-burst-crest-tag {
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.16em;
+        color: #F4D58D;
+    }
+    .pc-vfx-burst-copy {
+        min-width: 0;
+        max-width: 680px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        animation: pcVfxCutinSlide 1.54s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-burst-meta {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .pc-vfx-burst-tag {
+        padding: 2px 10px;
+        background: #C83B2B;
+        border: 1px solid #F4D58D;
+        color: #FFFDF8;
+        font-size: 12px;
+        font-weight: 900;
+        letter-spacing: 0.14em;
+    }
+    .pc-vfx-burst-cond {
+        font-size: 13px;
+        font-weight: 800;
+        color: #F4D58D;
+        letter-spacing: 0.04em;
+    }
+    .pc-vfx-burst-name {
+        font-family: var(--t-font-display, "Hiragino Mincho ProN", serif);
+        font-size: 32px;
+        font-weight: 900;
+        line-height: 1.18;
+        letter-spacing: 0.05em;
+        color: #FCF9F0;
+        text-shadow: 2px 2px 0 #120607;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .pc-vfx-burst-sub {
+        font-size: 13px;
+        font-weight: 700;
+        color: #E2C6C0;
+        letter-spacing: 0.06em;
+    }
+
+    /* --- 9. キーワード効果ごとの専用演出（激突・神速・暴風・呪撃・粉砕・覚醒・聖命・強襲・装甲等） --- */
+    @keyframes pcVfxKwBannerIn {
+        0% { opacity: 0; transform: translate(-50%, -10px) scale(0.92); }
+        16% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+        82% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+        100% { opacity: 0; transform: translate(-50%, -6px) scale(0.96); }
+    }
+    .pc-vfx-kw-banner {
+        position: absolute;
+        left: 50%;
+        top: 34%;
+        z-index: 68;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 7px 18px 7px 12px;
+        background: #0E1311;
+        border: 1.5px solid var(--vfx-kw-color, #D4A64A);
+        border-left: 6px solid var(--vfx-kw-color, #D4A64A);
+        clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+        color: #F4EFE4;
+        white-space: nowrap;
+        animation: pcVfxKwBannerIn 1.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-kw-badge {
+        font-family: var(--t-font-display, "Hiragino Mincho ProN", serif);
+        font-size: 18px;
+        font-weight: 900;
+        letter-spacing: 0.06em;
+        color: #FCF9F0;
+        padding: 1px 8px;
+        background: color-mix(in srgb, var(--vfx-kw-color, #D4A64A) 78%, #101412);
+    }
+    .pc-vfx-kw-caption {
+        font-size: 13px;
+        font-weight: 800;
+        color: #F4D58D;
+        letter-spacing: 0.06em;
+    }
+    .pc-vfx-kw-source {
+        padding-left: 10px;
+        border-left: 1px solid #59675D;
+        font-size: 12px;
+        font-weight: 700;
+        color: #CFCAC0;
+        max-width: 240px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* 【激突】：相手スピリット欄強制ロック枠＋交差衝撃マーク */
+    @keyframes pcVfxZoneClash {
+        0% { outline: 3px solid #E2513C; outline-offset: -3px; }
+        40% { outline: 3px solid #F4D58D; outline-offset: -1px; }
+        100% { outline: 0 solid transparent; outline-offset: 4px; }
+    }
+    #opp-spirits.vfx-zone-clash,
+    #my-spirits.vfx-zone-clash {
+        animation: pcVfxZoneClash 0.82s ease-out both;
+    }
+    @keyframes pcVfxClashLock {
+        0% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+        25% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        78% { transform: translate(-50%, -50%) scale(0.96); opacity: 0.9; }
+        100% { transform: translate(-50%, -50%) scale(0.86); opacity: 0; }
+    }
+    .pc-vfx-kw-clash-lock {
+        position: absolute;
+        width: 132px;
+        height: 132px;
+        border: 2.5px solid #E2513C;
+        animation: pcVfxClashLock 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-kw-clash-lock::before,
+    .pc-vfx-kw-clash-lock::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        background: #F4D58D;
+    }
+    .pc-vfx-kw-clash-lock::before {
+        width: 152px;
+        height: 2px;
+        transform: translate(-50%, -50%);
+    }
+    .pc-vfx-kw-clash-lock::after {
+        width: 2px;
+        height: 152px;
+        transform: translate(-50%, -50%);
+    }
+
+    /* 【神速】【烈神速】【抜刀】【分身】：水平スピードスラッシュ */
+    @keyframes pcVfxSpeedLines {
+        0% { transform: translateY(-50%) translateX(-40%); opacity: 0; }
+        25% { transform: translateY(-50%) translateX(0); opacity: 1; }
+        100% { transform: translateY(-50%) translateX(45%); opacity: 0; }
+    }
+    .pc-vfx-kw-speed-lines {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 50%;
+        height: 54px;
+        background: repeating-linear-gradient(
+            0deg,
+            transparent 0px,
+            transparent 10px,
+            var(--vfx-kw-color, #2FA85A) 10px,
+            var(--vfx-kw-color, #2FA85A) 12px,
+            transparent 12px,
+            transparent 24px
+        );
+        animation: pcVfxSpeedLines 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 【暴風】：斜めの烈風刃 */
+    @keyframes pcVfxGaleSweep {
+        0% { transform: translateY(-50%) translateX(-60%) skewX(-28deg); opacity: 0; }
+        28% { transform: translateY(-50%) translateX(0) skewX(-28deg); opacity: 0.95; }
+        100% { transform: translateY(-50%) translateX(60%) skewX(-28deg); opacity: 0; }
+    }
+    .pc-vfx-kw-gale {
+        position: absolute;
+        left: 10%;
+        right: 10%;
+        top: 28%;
+        height: 84px;
+        background: repeating-linear-gradient(
+            90deg,
+            transparent 0px,
+            transparent 48px,
+            rgba(54, 194, 105, 0.72) 48px,
+            rgba(54, 194, 105, 0.72) 54px,
+            transparent 54px,
+            transparent 92px
+        );
+        border-top: 2px solid #43D17A;
+        border-bottom: 2px solid #43D17A;
+        animation: pcVfxGaleSweep 0.74s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 【呪撃】【呪滅撃】：紫黒のX字呪印 */
+    @keyframes pcVfxCurseSeal {
+        0% { transform: translate(-50%, -50%) scale(0.4) rotate(0deg); opacity: 0; }
+        24% { transform: translate(-50%, -50%) scale(1.08) rotate(8deg); opacity: 1; }
+        100% { transform: translate(-50%, -50%) scale(1.38) rotate(12deg); opacity: 0; }
+    }
+    .pc-vfx-kw-curse {
+        position: absolute;
+        width: 118px;
+        height: 118px;
+        border: 2.5px solid #9B56D6;
+        animation: pcVfxCurseSeal 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-kw-curse::before,
+    .pc-vfx-kw-curse::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 140px;
+        height: 4px;
+        background: #B97AEF;
+    }
+    .pc-vfx-kw-curse::before { transform: translate(-50%, -50%) rotate(45deg); }
+    .pc-vfx-kw-curse::after { transform: translate(-50%, -50%) rotate(-45deg); }
+
+    /* 【粉砕】【大粉砕】：相手デッキの蒼い破砕ショック */
+    .pc-vfx-kw-crush {
+        position: absolute;
+        width: 108px;
+        height: 108px;
+        border: 3px solid #3B95E6;
+        outline: 2px solid #B5DCFF;
+        outline-offset: 4px;
+        animation: pcVfxRingExpand 0.74s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 【覚醒】【超覚醒】【強化】：紅金の垂直収束柱 */
+    @keyframes pcVfxAwakenPillar {
+        0% { transform: translate(-50%, -50%) scaleY(0.2) scaleX(1.3); opacity: 0; }
+        28% { transform: translate(-50%, -50%) scaleY(1) scaleX(1); opacity: 0.95; }
+        100% { transform: translate(-50%, -50%) scaleY(1.35) scaleX(0.45); opacity: 0; }
+    }
+    .pc-vfx-kw-awaken {
+        position: absolute;
+        width: 84px;
+        height: 196px;
+        border-left: 3px solid var(--vfx-kw-color, #E6A635);
+        border-right: 3px solid var(--vfx-kw-color, #E6A635);
+        background: linear-gradient(180deg, transparent 0%, rgba(230, 166, 53, 0.24) 50%, transparent 100%);
+        animation: pcVfxAwakenPillar 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 【聖命】：金色光輪 */
+    .pc-vfx-kw-holy {
+        position: absolute;
+        width: 96px;
+        height: 96px;
+        border: 3px solid #F0CB5A;
+        border-radius: 50%;
+        outline: 2px solid #FFF3C4;
+        outline-offset: 5px;
+        animation: pcVfxRingExpand 0.84s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 【強襲】：回復回転フレーム */
+    @keyframes pcVfxAssaultSpin {
+        0% { transform: translate(-50%, -50%) rotate(0deg) scale(0.6); opacity: 1; }
+        100% { transform: translate(-50%, -50%) rotate(180deg) scale(1.45); opacity: 0; }
+    }
+    .pc-vfx-kw-assault {
+        position: absolute;
+        width: 96px;
+        height: 96px;
+        border: 3px solid #E67535;
+        outline: 2px solid #F4D58D;
+        outline-offset: 6px;
+        animation: pcVfxAssaultSpin 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 【装甲】【重装甲】【氷壁】【迷彩】：六角防壁プレート */
+    @keyframes pcVfxShieldPlate {
+        0% { transform: translate(-50%, -50%) scale(0.65); opacity: 0; }
+        22% { transform: translate(-50%, -50%) scale(1.04); opacity: 0.95; }
+        80% { transform: translate(-50%, -50%) scale(1); opacity: 0.85; }
+        100% { transform: translate(-50%, -50%) scale(1.16); opacity: 0; }
+    }
+    .pc-vfx-kw-shield {
+        position: absolute;
+        width: 112px;
+        height: 112px;
+        background: rgba(198, 211, 222, 0.14);
+        border: 2.5px solid var(--vfx-kw-color, #C6D3DE);
+        clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%);
+        animation: pcVfxShieldPlate 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* キーワード発動元カード本体の強調モーション */
+    .card.vfx-kw-card-clash,
+    .card.vfx-kw-card-speed,
+    .card.vfx-kw-card-gale,
+    .card.vfx-kw-card-curse,
+    .card.vfx-kw-card-crush,
+    .card.vfx-kw-card-awaken,
+    .card.vfx-kw-card-holy,
+    .card.vfx-kw-card-assault,
+    .card.vfx-kw-card-shield,
+    .card.vfx-kw-card-radiance,
+    .card.vfx-kw-card-soul,
+    .card.vfx-kw-card-chain {
+        outline: 2.5px solid var(--vfx-kw-color, #D4A64A);
+        outline-offset: 2px;
+        z-index: 9;
+    }
+
+    /* --- 10. 破壊・消滅・手札戻し（バウンス）・デッキ戻し・デッキ破棄ごとの専用演出 --- */
+    @keyframes pcVfxDestroySlash {
+        0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+        36% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+        100% { transform: translate(-50%, -50%) scale(1.4); opacity: 0; }
+    }
+    .pc-vfx-destroy-slash {
+        position: absolute;
+        width: 110px;
+        height: 110px;
+        z-index: 65;
+        animation: pcVfxDestroySlash 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-destroy-slash::before,
+    .pc-vfx-destroy-slash::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 124px;
+        height: 4px;
+        background: linear-gradient(90deg, #C83B2B 0%, #FFE4A8 50%, #C83B2B 100%);
+    }
+    .pc-vfx-destroy-slash::before { transform: translate(-50%, -50%) rotate(42deg); }
+    .pc-vfx-destroy-slash::after { transform: translate(-50%, -50%) rotate(-42deg); }
+
+    @keyframes pcVfxVanishDissolve {
+        0% { transform: translate(-50%, -50%) scale(1.1); opacity: 0.95; }
+        50% { transform: translate(-50%, -62%) scale(0.75); opacity: 0.85; }
+        100% { transform: translate(-50%, -95%) scale(0.25); opacity: 0; }
+    }
+    .pc-vfx-vanish {
+        position: absolute;
+        width: 82px;
+        height: 108px;
+        z-index: 65;
+        border: 2px dashed #82C4E8;
+        background: repeating-linear-gradient(
+            0deg,
+            rgba(130, 196, 232, 0.25) 0px,
+            rgba(130, 196, 232, 0.25) 4px,
+            transparent 4px,
+            transparent 11px
+        );
+        animation: pcVfxVanishDissolve 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes pcVfxBounceRipple {
+        0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0.95; }
+        100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+    }
+    .pc-vfx-bounce-ripple {
+        position: absolute;
+        width: 84px;
+        height: 84px;
+        z-index: 64;
+        border: 2.5px solid #6AC4E8;
+        border-radius: 50%;
+        outline: 1.5px solid #D9F1FC;
+        outline-offset: 4px;
+        animation: pcVfxBounceRipple 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .pc-vfx-arc-path {
+        stroke-dasharray: var(--vfx-len, 360);
+        stroke-dashoffset: var(--vfx-len, 360);
+        animation: pcVfxBeamDraw 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes pcVfxDeckMillShake {
+        0% { transform: translateX(0); outline: 2px solid #4B97E0; }
+        25% { transform: translateX(-5px); }
+        50% { transform: translateX(5px); }
+        75% { transform: translateX(-3px); }
+        100% { transform: translateX(0); outline: 0 solid transparent; }
+    }
+    #mat-deck-self.vfx-deck-mill,
+    #mat-deck-opp.vfx-deck-mill {
+        animation: pcVfxDeckMillShake 0.56s linear both;
+    }
+
+    /* 破壊・消滅・バウンス・デッキ戻し・破棄の種別ラベル */
+    @keyframes pcVfxActionTagRise {
+        0% { opacity: 0; transform: translate(-50%, 8px) scale(0.9); }
+        16% { opacity: 1; transform: translate(-50%, -10px) scale(1); }
+        80% { opacity: 1; transform: translate(-50%, -18px) scale(1); }
+        100% { opacity: 0; transform: translate(-50%, -30px) scale(0.96); }
+    }
+    .pc-vfx-action-tag {
+        position: absolute;
+        z-index: 68;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        background: #0F1411;
+        border: 1.5px solid #D4A64A;
+        white-space: nowrap;
+        animation: pcVfxActionTagRise 1.08s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-action-tag.kind-destroy {
+        background: #280E0E;
+        border-color: #E35D4F;
+    }
+    .pc-vfx-action-tag.kind-vanish {
+        background: #0E1B26;
+        border-color: #7EC3E8;
+    }
+    .pc-vfx-action-tag.kind-bounce {
+        background: #0E1D24;
+        border-color: #6AC4E8;
+    }
+    .pc-vfx-action-tag.kind-deck {
+        background: #1C170D;
+        border-color: #D4A64A;
+    }
+    .pc-vfx-action-tag.kind-mill {
+        background: #0E1A2A;
+        border-color: #4B97E0;
+    }
+    .pc-vfx-action-verb {
+        font-size: 12px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        color: #FFFDF8;
+    }
+    .pc-vfx-action-tag.kind-destroy .pc-vfx-action-verb { color: #FFB3A8; }
+    .pc-vfx-action-tag.kind-vanish .pc-vfx-action-verb,
+    .pc-vfx-action-tag.kind-bounce .pc-vfx-action-verb { color: #B5E6FA; }
+    .pc-vfx-action-tag.kind-deck .pc-vfx-action-verb { color: #F4D58D; }
+    .pc-vfx-action-tag.kind-mill .pc-vfx-action-verb { color: #9ED0FF; }
+    .pc-vfx-action-name {
+        font-size: 11px;
+        font-weight: 700;
+        color: #DDD8CA;
+        max-width: 160px;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 }
 

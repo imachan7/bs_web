@@ -1,15 +1,21 @@
-// PC版バトル演出システム（特定スピリット召喚カットイン・アタック宣言・ブロック衝突・ライフダメージ・フェーズ帯）
+// PC版バトル演出システム
+// - 特定スピリット・Xレア・表紙カードの召喚カットイン＋着地衝撃波
+// - マジック使用演出（メイン / フラッシュ別の幾何学魔法陣＆カットイン）
+// - バースト発動演出（バースト枠衝撃波＋専用バースト開放カットイン）
+// - キーワード効果ごとの専用演出（激突・神速・暴風・呪撃・粉砕・覚醒・聖命・強襲・装甲・氷壁・光芒・転召・不死・連鎖・強化・抜刀・分身等）
+// - 破壊・消滅・手札戻し（バウンス）・デッキ戻し・デッキ破棄ごとの専用演出
+// - アタック宣言軌跡・ブロックBP激突・ライフダメージ衝撃・ターン/ステップ帯
 // サーバー変更なし・クライアントの GameView 差分と GameEvent のみで駆動する
-// 非ブロッキング（pointer-events: none）・PC幅（>=1100px）限定・表示設定で「通常 / 控えめ / なし」切替可
 
-import type { CardData, CardInstance, Color, GameEvent, GameView, PlayerId } from "../../../server/src/type"
+import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../data/constants"
-import { effectiveBp, instColors, instanceSymbolUnits } from "../../../shared/rules"
+import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../shared/rules"
 import { cardImageUrl } from "../cardArt"
 import { master } from "../renderer"
 import { getAllDeckCoverIds, SYMBOL_IMG } from "./deckVisuals"
 
 export type VfxMode = "on" | "minimal" | "off"
+export type PreviewVfxKind = "summon" | "attack" | "magic" | "burst" | "keyword" | "removal"
 
 interface SignatureSpec {
     callSign: string
@@ -17,8 +23,7 @@ interface SignatureSpec {
     accent?: "gold" | "crimson" | "violet" | "emerald" | "silver" | "amber" | "azure"
 }
 
-// 代表的な名スピリット・切り札向けの専用称号（カード名の部分一致・完全一致で判定）
-// 上から優先マッチするため、固有の強い進化系・派生系を先に並べる
+// 代表的な名スピリット・切り札向けの専用称号（上から優先マッチ）
 const SIGNATURE_PATTERNS: ReadonlyArray<{ match: (card: CardData) => boolean; spec: SignatureSpec }> = [
     { match: (c) => c.name.includes("ジークヴルム・ノヴァ"), spec: { callSign: "超星覚醒", subtitle: "超神星龍 降臨", accent: "crimson" } },
     { match: (c) => c.name.includes("ダークヴルム・ノヴァ"), spec: { callSign: "滅神降臨", subtitle: "滅神星龍 覚醒", accent: "violet" } },
@@ -45,6 +50,86 @@ const SIGNATURE_PATTERNS: ReadonlyArray<{ match: (card: CardData) => boolean; sp
     { match: (c) => c.name.includes("覇王"), spec: { callSign: "覇王降臨", subtitle: "覇王カード 顕現", accent: "gold" } },
 ]
 
+// キーワードごとの専用演出スタイル定義
+type KeywordVisualStyle =
+    | "clash"
+    | "speed"
+    | "gale"
+    | "curse"
+    | "crush"
+    | "awaken"
+    | "holy"
+    | "assault"
+    | "shield"
+    | "radiance"
+    | "soul"
+    | "chain"
+
+interface KeywordVfxSpec {
+    label: string
+    caption: string
+    color: string
+    style: KeywordVisualStyle
+}
+
+const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
+    clash: { label: "激突", caption: "相手は可能ならブロック", color: "#D9432F", style: "clash" },
+    soku: { label: "神速", caption: "フラッシュ急襲召喚", color: "#2FA85A", style: "speed" },
+    resshinsoku: { label: "烈神速", caption: "烈風の急襲召喚", color: "#36C269", style: "speed" },
+    bofu: { label: "暴風", caption: "疾風疲労", color: "#2F9E5A", style: "gale" },
+    jugeki: { label: "呪撃", caption: "バトル後 破壊の呪い", color: "#8F4FC4", style: "curse" },
+    jumetsugeki: { label: "呪滅撃", caption: "ライフ貫通の呪い", color: "#A24FD4", style: "curse" },
+    funsai: { label: "粉砕", caption: "相手デッキ破棄", color: "#2F80C7", style: "crush" },
+    daifunsai: { label: "大粉砕", caption: "大規模デッキ破棄", color: "#3695E6", style: "crush" },
+    awaken: { label: "覚醒", caption: "コア集結", color: "#D94A32", style: "awaken" },
+    superAwaken: { label: "超覚醒", caption: "コア集結・回復", color: "#E6A635", style: "awaken" },
+    reawaken: { label: "Re覚醒", caption: "再覚醒", color: "#D95638", style: "awaken" },
+    seimei: { label: "聖命", caption: "ライフ回復", color: "#E0B642", style: "holy" },
+    kyoshu: { label: "強襲", caption: "ネクサス疲労で回復", color: "#D9662F", style: "assault" },
+    armor: { label: "装甲", caption: "指定色の効果無効", color: "#C6D3DE", style: "shield" },
+    heavyArmor: { label: "重装甲", caption: "指定色の効果完全無効", color: "#DCE6EF", style: "shield" },
+    hyoheki: { label: "氷壁", caption: "相手マジック無効", color: "#88C5E8", style: "shield" },
+    kobo: { label: "光芒", caption: "使用マジック回収", color: "#E8C24E", style: "radiance" },
+    makobo: { label: "魔光芒", caption: "魔力のマジック回収", color: "#B57AE0", style: "radiance" },
+    tensho: { label: "転召", caption: "魂の継承召喚", color: "#C78B36", style: "soul" },
+    burstTensho: { label: "バースト転召", caption: "バースト継承召喚", color: "#D95A3A", style: "soul" },
+    fushi: { label: "不死", caption: "トラッシュからの蘇生", color: "#8C4CC2", style: "soul" },
+    rensa: { label: "連鎖", caption: "混色シンボル連動", color: "#D4A64A", style: "chain" },
+    kyoka: { label: "強化", caption: "BP破壊上限・効果増幅", color: "#D95932", style: "awaken" },
+    batto: { label: "抜刀", caption: "ブレイヴ即時展開", color: "#D4A64A", style: "speed" },
+    bunshin: { label: "分身", caption: "分身スピリット展開", color: "#36A868", style: "speed" },
+    meisai: { label: "迷彩", caption: "対象選択耐性", color: "#6A9E7D", style: "shield" },
+    zofuku: { label: "増幅", caption: "効果増幅", color: "#D95A38", style: "awaken" },
+    suiryu: { label: "水流", caption: "蒼海効果発動", color: "#3286CC", style: "crush" },
+    chimei: { label: "地鳴", caption: "大地振動", color: "#B87A3A", style: "clash" },
+    soryo: { label: "操霊", caption: "冥界の霊力操作", color: "#8A4EC2", style: "curse" },
+    majutsu: { label: "魔述", caption: "魔導詠唱", color: "#D9B042", style: "radiance" },
+    kyoso: { label: "響走", caption: "疾走連動", color: "#32A663", style: "speed" },
+    fchange: { label: "Fチェンジ", caption: "フラッシュ交代", color: "#D4A64A", style: "speed" },
+    levelup: { label: "レベルアップ", caption: "レベル上限解放", color: "#E2B857", style: "awaken" },
+}
+
+// 攻撃宣言時に自動検出すべき代表的な攻撃系キーワード（優先度順）
+const ATTACK_CHECK_KEYWORDS: readonly Keyword[] = [
+    "clash",
+    "daifunsai",
+    "funsai",
+    "bofu",
+    "kyoshu",
+    "seimei",
+    "jumetsugeki",
+    "jugeki",
+    "batto",
+    "rensa",
+    "makobo",
+    "kobo",
+]
+
+// ラベル長降順でログ・見出しからキーワード名を照合するテーブル
+const KEYWORD_LABEL_LOOKUP: ReadonlyArray<{ kw: Keyword; label: string }> = (Object.keys(KEYWORDS) as Keyword[])
+    .map((kw) => ({ kw, label: KEYWORDS[kw].label }))
+    .sort((a, b) => b.label.length - a.label.length)
+
 const COLOR_CALLSIGN: Record<Color, string> = {
     red: "紅蓮降臨",
     purple: "冥府顕現",
@@ -63,6 +148,16 @@ const COLOR_HEX: Record<Color, string> = {
     blue: "#2E75B6",
 }
 
+interface CachedCardRect {
+    x: number
+    y: number
+    w: number
+    h: number
+    color: Color
+    name: string
+    pid: PlayerId
+}
+
 interface VfxSnapshot {
     initialized: boolean
     turn: number
@@ -71,6 +166,7 @@ interface VfxSnapshot {
     fieldIds: Set<string>
     battleKey: string | null
     blockerId: string | null
+    cardRects: Map<string, CachedCardRect>
 }
 
 let snap: VfxSnapshot = {
@@ -81,11 +177,13 @@ let snap: VfxSnapshot = {
     fieldIds: new Set(),
     battleKey: null,
     blockerId: null,
+    cardRects: new Map(),
 }
 
 let activeCutinTimer: number | null = null
 let activeAttackRibbonTimer: number | null = null
 let activePhaseRibbonTimer: number | null = null
+let activeKeywordBannerTimer: number | null = null
 
 function currentVfxMode(): VfxMode {
     const raw = document.documentElement.dataset.vfx
@@ -102,7 +200,7 @@ function isPcVfxEnabled(): boolean {
 }
 
 function ensureLayers(): { overlay: HTMLDivElement; svg: SVGSVGElement } | null {
-    // #game は相手陣地・自分陣地の両方を包む最上位コンテナ（#board だと下側陣地がクリップされる）
+    // #game は相手陣地・自分陣地の両方を包む最上位コンテナ
     const host = document.getElementById("game")
     if (!host) return null
     let overlay = document.getElementById("pc-vfx-layer") as HTMLDivElement | null
@@ -122,7 +220,6 @@ function ensureLayers(): { overlay: HTMLDivElement; svg: SVGSVGElement } | null 
     return { overlay, svg }
 }
 
-// 盤面全フィールドのインスタンスを収集する
 function collectFieldInstances(view: GameView): Array<{ pid: PlayerId; inst: CardInstance; kind: "spirit" | "ultimate" | "nexus" | "brave" }> {
     const out: Array<{ pid: PlayerId; inst: CardInstance; kind: "spirit" | "ultimate" | "nexus" | "brave" }> = []
     for (const pid of ["p1", "p2"] as const) {
@@ -135,7 +232,6 @@ function collectFieldInstances(view: GameView): Array<{ pid: PlayerId; inst: Car
     return out
 }
 
-// 切り札カットイン対象かどうかを判定し、称号情報を返す
 function resolveAceSpec(card: CardData, manualCovers: Set<string>): SignatureSpec | null {
     const rarity = card.rarity.trim().toUpperCase()
     const isHighRarity = rarity === "XX" || rarity === "X" || rarity === "PX" || rarity === "CX"
@@ -200,7 +296,41 @@ function centerInBoard(el: Element): { x: number; y: number; rect: DOMRect } | n
     }
 }
 
-// 通常召喚・配置の着地衝撃波（カード本体への軽量バウンド＋属性リング）
+// 現在のフィールド上カード位置をスナップショット記録（次フレームで破壊/バウンスされた際の発生座標に使う）
+function captureCardRects(allInsts: ReturnType<typeof collectFieldInstances>): Map<string, CachedCardRect> {
+    const map = new Map<string, CachedCardRect>()
+    for (const item of allInsts) {
+        const el = cardElementById(item.inst.instanceId)
+        if (!el) continue
+        const pos = centerInBoard(el)
+        if (!pos) continue
+        const card = master(item.inst.cardId)
+        map.set(item.inst.instanceId, {
+            x: pos.x,
+            y: pos.y,
+            w: pos.rect.width,
+            h: pos.rect.height,
+            color: primaryColorOf(item.inst, card),
+            name: card.name,
+            pid: item.pid,
+        })
+    }
+    return map
+}
+
+function clearActiveCenterCutin(overlay: HTMLDivElement): void {
+    overlay.querySelector(".pc-vfx-cutin")?.remove()
+    overlay.querySelector(".pc-vfx-magic-stage")?.remove()
+    overlay.querySelector(".pc-vfx-burst-stage")?.remove()
+    if (activeCutinTimer !== null) {
+        window.clearTimeout(activeCutinTimer)
+        activeCutinTimer = null
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 1. 召喚・着地演出
+// ---------------------------------------------------------------------------
 function playLandingPulse(instanceId: string, color: Color, isAce: boolean): void {
     const layers = ensureLayers()
     const cardEl = cardElementById(instanceId)
@@ -223,40 +353,28 @@ function playLandingPulse(instanceId: string, color: Color, isAce: boolean): voi
     window.setTimeout(() => ring.remove(), isAce ? 950 : 520)
 }
 
-// 特定スピリット・Xレア・表紙カード召喚時の水平カットイン帯
 function showAceSummonCutin(
-    view: GameView,
-    pid: PlayerId,
-    inst: CardInstance,
     card: CardData,
+    c1: Color,
+    c2: Color,
+    bp: number | null,
     spec: SignatureSpec,
+    sideLabel: string,
     isMine: boolean,
 ): void {
     const layers = ensureLayers()
     if (!layers) return
+    clearActiveCenterCutin(layers.overlay)
 
-    // 既存のカットインがあれば差し替え（連続召喚でも重ならない）
-    layers.overlay.querySelector(".pc-vfx-cutin")?.remove()
-    if (activeCutinTimer !== null) {
-        window.clearTimeout(activeCutinTimer)
-        activeCutinTimer = null
-    }
-
-    const c1 = primaryColorOf(inst, card)
-    const c2 = secondaryColorOf(inst, card)
-    const bp = card.type === "spirit" || card.type === "ultimate" ? effectiveBp(view, pid, inst) : null
     const artUrl = cardImageUrl(card.cardId, "lg")
-
     const wrap = document.createElement("div")
     wrap.className = `pc-vfx-cutin ${isMine ? "mine" : "opp"}${spec.accent ? ` accent-${spec.accent}` : ""}`
     wrap.style.setProperty("--vfx-c1", COLOR_HEX[c1])
     wrap.style.setProperty("--vfx-c2", COLOR_HEX[c2])
 
-    // 背景バンド本体
     const band = document.createElement("div")
     band.className = "pc-vfx-cutin-band"
 
-    // 左：カードアート（解放時）または属性クレスト紋章（テキスト表示時でも映える）
     const visual = document.createElement("div")
     visual.className = "pc-vfx-cutin-visual"
     if (artUrl) {
@@ -275,7 +393,6 @@ function showAceSummonCutin(
         visual.appendChild(buildSymbolCrest(c1, card.rarity))
     }
 
-    // 中央〜右：称号・カード名・スペック
     const copy = document.createElement("div")
     copy.className = "pc-vfx-cutin-copy"
 
@@ -284,7 +401,7 @@ function showAceSummonCutin(
 
     const sideBadge = document.createElement("span")
     sideBadge.className = "pc-vfx-side-badge"
-    sideBadge.textContent = isMine ? "あなたの召喚" : "相手の召喚"
+    sideBadge.textContent = sideLabel
 
     const callsign = document.createElement("span")
     callsign.className = "pc-vfx-callsign"
@@ -302,10 +419,7 @@ function showAceSummonCutin(
 
     const specs = document.createElement("div")
     specs.className = "pc-vfx-cutin-specs"
-    const specParts: string[] = [
-        `${CARD_TYPE_LABELS[card.type]}`,
-        `コスト ${card.cost}`,
-    ]
+    const specParts: string[] = [CARD_TYPE_LABELS[card.type], `コスト ${card.cost}`]
     if (bp !== null) specParts.push(`BP ${bp.toLocaleString()}`)
     if (card.family.length > 0) specParts.push(card.family.slice(0, 2).join("・"))
     specs.textContent = specParts.join("  /  ")
@@ -321,7 +435,7 @@ function showAceSummonCutin(
     }, 1550)
 }
 
-function buildSymbolCrest(color: Color, rarity: string): HTMLElement {
+function buildSymbolCrest(color: Color, tagText: string): HTMLElement {
     const crest = document.createElement("div")
     crest.className = "pc-vfx-crest"
     const sym = document.createElement("img")
@@ -330,12 +444,715 @@ function buildSymbolCrest(color: Color, rarity: string): HTMLElement {
     sym.className = "pc-vfx-crest-sym"
     const tag = document.createElement("span")
     tag.className = "pc-vfx-crest-tag"
-    tag.textContent = rarity.toUpperCase()
+    tag.textContent = tagText.toUpperCase()
     crest.append(sym, tag)
     return crest
 }
 
-// アタック宣言演出（カード踏み込み＋SVG攻撃軌跡＋アタック宣言帯）
+// ---------------------------------------------------------------------------
+// 2. マジック使用演出（メイン / フラッシュ別の幾何学魔法陣＆カード詠唱）
+// ---------------------------------------------------------------------------
+function playMagicCastVfx(
+    card: CardData | null,
+    cardName: string,
+    timing: "main" | "flash" | undefined,
+    isMine: boolean,
+    mode: VfxMode,
+    fromBurst = false,
+): void {
+    const layers = ensureLayers()
+    if (!layers) return
+
+    const color: Color = card?.colors[0] ?? "red"
+    const c2: Color = card?.colors[1] ?? color
+    const hex = COLOR_HEX[color]
+    const isFlash = timing === "flash"
+
+    // 幾何学魔法陣リング（minimalでも中央に一瞬展開して視認性を確保）
+    const seal = document.createElement("div")
+    seal.className = `pc-vfx-magic-seal ${isFlash ? "flash" : "main"}`
+    seal.style.setProperty("--vfx-c1", hex)
+    layers.overlay.appendChild(seal)
+    window.setTimeout(() => seal.remove(), 900)
+
+    if (mode === "minimal") return
+
+    clearActiveCenterCutin(layers.overlay)
+
+    const stage = document.createElement("div")
+    stage.className = `pc-vfx-magic-stage ${isFlash ? "timing-flash" : "timing-main"} ${isMine ? "mine" : "opp"}`
+    stage.style.setProperty("--vfx-c1", hex)
+    stage.style.setProperty("--vfx-c2", COLOR_HEX[c2])
+
+    // フラッシュ使用時は横に走る鋭い閃光スリットを追加
+    if (isFlash) {
+        const flashLine = document.createElement("div")
+        flashLine.className = "pc-vfx-flash-beam"
+        stage.appendChild(flashLine)
+    }
+
+    const plate = document.createElement("div")
+    plate.className = "pc-vfx-magic-plate"
+
+    const artUrl = card ? cardImageUrl(card.cardId, "lg") : null
+    const visual = document.createElement("div")
+    visual.className = "pc-vfx-magic-visual"
+    if (artUrl) {
+        const frame = document.createElement("div")
+        frame.className = "pc-vfx-magic-art-frame"
+        const img = document.createElement("img")
+        img.src = artUrl
+        img.alt = ""
+        img.onerror = () => {
+            frame.remove()
+            visual.appendChild(buildMagicSealCrest(color, isFlash))
+        }
+        frame.appendChild(img)
+        visual.appendChild(frame)
+    } else {
+        visual.appendChild(buildMagicSealCrest(color, isFlash))
+    }
+
+    const copy = document.createElement("div")
+    copy.className = "pc-vfx-magic-copy"
+
+    const head = document.createElement("div")
+    head.className = "pc-vfx-magic-meta"
+
+    const timingImg = document.createElement("img")
+    timingImg.className = "pc-vfx-timing-img"
+    timingImg.src = isFlash ? "/imgs/timing/flash.png" : "/imgs/timing/main.png"
+    timingImg.alt = isFlash ? "フラッシュ" : "メイン"
+
+    const sideBadge = document.createElement("span")
+    sideBadge.className = "pc-vfx-side-badge"
+    sideBadge.textContent = isMine ? "あなたのマジック" : "相手のマジック"
+
+    const kindBadge = document.createElement("span")
+    kindBadge.className = "pc-vfx-magic-kind"
+    kindBadge.textContent = fromBurst
+        ? (isFlash ? "バースト後・フラッシュ発揮" : "バースト後・メイン発揮")
+        : (isFlash ? "フラッシュ発動" : "メインマジック発動")
+
+    head.append(timingImg, sideBadge, kindBadge)
+
+    const title = document.createElement("div")
+    title.className = "pc-vfx-magic-name"
+    title.textContent = cardName
+
+    const sub = document.createElement("div")
+    sub.className = "pc-vfx-magic-sub"
+    const summary = extractMagicSummary(card, timing)
+    sub.textContent = card
+        ? `コスト ${card.cost}${summary ? `  /  ${summary}` : ""}`
+        : summary
+
+    copy.append(head, title, sub)
+    plate.append(visual, copy)
+    stage.appendChild(plate)
+    layers.overlay.appendChild(stage)
+
+    activeCutinTimer = window.setTimeout(() => {
+        stage.remove()
+        activeCutinTimer = null
+    }, 1350)
+}
+
+function buildMagicSealCrest(color: Color, isFlash: boolean): HTMLElement {
+    const box = document.createElement("div")
+    box.className = `pc-vfx-magic-crest ${isFlash ? "flash" : "main"}`
+    const outer = document.createElement("div")
+    outer.className = "pc-vfx-magic-crest-diamond"
+    const sym = document.createElement("img")
+    sym.src = SYMBOL_IMG[color]
+    sym.alt = ""
+    sym.className = "pc-vfx-crest-sym"
+    box.append(outer, sym)
+    return box
+}
+
+function extractMagicSummary(card: CardData | null, timing: "main" | "flash" | undefined): string {
+    if (!card?.effect) return ""
+    const text = card.effect
+    const marker = timing === "flash" ? "フラッシュ：" : timing === "main" ? "メイン：" : ""
+    const idx = marker ? text.indexOf(marker) : -1
+    const body = (idx >= 0 ? text.slice(idx + marker.length) : text).replace(/\s+/g, " ").trim()
+    return body.length > 46 ? `${body.slice(0, 46)}…` : body
+}
+
+// ---------------------------------------------------------------------------
+// 3. バースト発動演出（バースト枠衝撃波＋専用バースト開放カットイン）
+// ---------------------------------------------------------------------------
+function playBurstActivationVfx(card: CardData | null, cardName: string, isMine: boolean, mode: VfxMode): void {
+    const layers = ensureLayers()
+    if (!layers) return
+
+    const color: Color = card?.colors[0] ?? "red"
+    const hex = COLOR_HEX[color]
+
+    // 1. バースト枠からの衝撃波＆枠フラッシュ
+    const burstZone = document.getElementById(isMine ? "my-burst" : "opp-burst")
+    if (burstZone) {
+        burstZone.classList.remove("vfx-burst-erupt")
+        void burstZone.offsetWidth
+        burstZone.classList.add("vfx-burst-erupt")
+        window.setTimeout(() => burstZone.classList.remove("vfx-burst-erupt"), 750)
+
+        const pos = centerInBoard(burstZone)
+        if (pos) {
+            const ring = document.createElement("div")
+            ring.className = "pc-vfx-ring burst-open"
+            ring.style.left = `${pos.x}px`
+            ring.style.top = `${pos.y}px`
+            ring.style.setProperty("--vfx-color", hex)
+            layers.overlay.appendChild(ring)
+            window.setTimeout(() => ring.remove(), 820)
+        }
+    }
+
+    if (mode === "minimal") return
+
+    // 2. 専用バースト開放カットイン帯（斜めスラッシュ＋警戒帯＋バースト条件見出し）
+    clearActiveCenterCutin(layers.overlay)
+
+    const stage = document.createElement("div")
+    stage.className = `pc-vfx-burst-stage ${isMine ? "mine" : "opp"}`
+    stage.style.setProperty("--vfx-c1", hex)
+
+    // 対角に走る封印解除スラッシュ
+    const slash = document.createElement("div")
+    slash.className = "pc-vfx-burst-slash"
+    stage.appendChild(slash)
+
+    const band = document.createElement("div")
+    band.className = "pc-vfx-burst-band"
+
+    const artUrl = card ? cardImageUrl(card.cardId, "lg") : null
+    const visual = document.createElement("div")
+    visual.className = "pc-vfx-burst-visual"
+    if (artUrl) {
+        const frame = document.createElement("div")
+        frame.className = "pc-vfx-burst-art-frame"
+        const img = document.createElement("img")
+        img.src = artUrl
+        img.alt = ""
+        img.onerror = () => {
+            frame.remove()
+            visual.appendChild(buildBurstCrest(color))
+        }
+        frame.appendChild(img)
+        visual.appendChild(frame)
+    } else {
+        visual.appendChild(buildBurstCrest(color))
+    }
+
+    const copy = document.createElement("div")
+    copy.className = "pc-vfx-burst-copy"
+
+    const meta = document.createElement("div")
+    meta.className = "pc-vfx-burst-meta"
+
+    const icon = document.createElement("img")
+    icon.className = "pc-vfx-timing-img"
+    icon.src = "/imgs/timing/burst.png"
+    icon.alt = "バースト"
+
+    const tag = document.createElement("span")
+    tag.className = "pc-vfx-burst-tag"
+    tag.textContent = isMine ? "バースト発動" : "相手バースト発動"
+
+    const cond = extractBurstCondition(card)
+    if (cond) {
+        const condEl = document.createElement("span")
+        condEl.className = "pc-vfx-burst-cond"
+        condEl.textContent = cond
+        meta.append(icon, tag, condEl)
+    } else {
+        meta.append(icon, tag)
+    }
+
+    const title = document.createElement("div")
+    title.className = "pc-vfx-burst-name"
+    title.textContent = cardName
+
+    const sub = document.createElement("div")
+    sub.className = "pc-vfx-burst-sub"
+    sub.textContent = card ? `${CARD_TYPE_LABELS[card.type]}  /  コスト ${card.cost}` : "伏せカード開放"
+
+    copy.append(meta, title, sub)
+    band.append(visual, copy)
+    stage.appendChild(band)
+    layers.overlay.appendChild(stage)
+
+    activeCutinTimer = window.setTimeout(() => {
+        stage.remove()
+        activeCutinTimer = null
+    }, 1580)
+}
+
+function buildBurstCrest(color: Color): HTMLElement {
+    const crest = document.createElement("div")
+    crest.className = "pc-vfx-burst-crest"
+    const sym = document.createElement("img")
+    sym.src = SYMBOL_IMG[color]
+    sym.alt = ""
+    sym.className = "pc-vfx-crest-sym"
+    const tag = document.createElement("span")
+    tag.className = "pc-vfx-burst-crest-tag"
+    tag.textContent = "BURST"
+    crest.append(sym, tag)
+    return crest
+}
+
+function extractBurstCondition(card: CardData | null): string {
+    if (!card?.effect) return ""
+    const m = card.effect.match(/【バースト[：:]([^】]+)】/)
+    return m ? m[1]!.trim() : ""
+}
+
+// ---------------------------------------------------------------------------
+// 4. キーワード効果ごとの専用演出（激突・神速・暴風・呪撃・粉砕・覚醒・聖命・強襲・装甲・氷壁・光芒 等）
+// ---------------------------------------------------------------------------
+function detectKeywordFromText(text: string): Keyword | null {
+    if (!text.includes("【")) return null
+    for (const { kw, label } of KEYWORD_LABEL_LOOKUP) {
+        if (text.includes(`【${label}】`) || text.includes(`【${label}：`) || text.includes(`【${label}:`)) {
+            return kw
+        }
+    }
+    return null
+}
+
+function playKeywordVfx(
+    kw: Keyword,
+    sourceName: string,
+    actorIsMine: boolean,
+    mode: VfxMode,
+    sourceInstanceId?: string,
+    explicitHeading?: string,
+): void {
+    const layers = ensureLayers()
+    if (!layers) return
+
+    const spec = KEYWORD_VFX_MAP[kw]
+    const cardEl = sourceInstanceId ? cardElementById(sourceInstanceId) : null
+    const cardPos = cardEl ? centerInBoard(cardEl) : null
+
+    // 1. 発動元カードのハイライト＆専用モーション
+    if (cardEl) {
+        const cls = `vfx-kw-card-${spec.style}`
+        cardEl.classList.remove(cls)
+        void cardEl.offsetWidth
+        cardEl.classList.add(cls)
+        cardEl.style.setProperty("--vfx-kw-color", spec.color)
+        window.setTimeout(() => cardEl.classList.remove(cls), 820)
+    }
+
+    // 2. キーワード種別ごとの盤面専用エフェクト
+    switch (spec.style) {
+        case "clash": {
+            // 【激突】：相手スピリット欄へ強制ロックの紅枠フラッシュ＋交差衝撃波
+            const oppZone = document.getElementById(actorIsMine ? "opp-spirits" : "my-spirits")
+            if (oppZone) {
+                oppZone.classList.remove("vfx-zone-clash")
+                void oppZone.offsetWidth
+                oppZone.classList.add("vfx-zone-clash")
+                window.setTimeout(() => oppZone.classList.remove("vfx-zone-clash"), 850)
+                const zPos = centerInBoard(oppZone)
+                if (zPos) {
+                    const mark = document.createElement("div")
+                    mark.className = "pc-vfx-kw-clash-lock"
+                    mark.style.left = `${zPos.x}px`
+                    mark.style.top = `${zPos.y}px`
+                    layers.overlay.appendChild(mark)
+                    window.setTimeout(() => mark.remove(), 920)
+                }
+            }
+            break
+        }
+        case "speed": {
+            // 【神速】【烈神速】【抜刀】【分身】：高速スピードスラッシュ線
+            const slash = document.createElement("div")
+            slash.className = "pc-vfx-kw-speed-lines"
+            slash.style.setProperty("--vfx-kw-color", spec.color)
+            if (cardPos) slash.style.top = `${cardPos.y}px`
+            layers.overlay.appendChild(slash)
+            window.setTimeout(() => slash.remove(), 680)
+            break
+        }
+        case "gale": {
+            // 【暴風】：相手スピリット欄を斜めに吹き抜ける翠の烈風刃
+            const targetZone = document.getElementById(actorIsMine ? "opp-spirits" : "my-spirits")
+            const zPos = targetZone ? centerInBoard(targetZone) : null
+            const gale = document.createElement("div")
+            gale.className = "pc-vfx-kw-gale"
+            if (zPos) gale.style.top = `${zPos.y}px`
+            layers.overlay.appendChild(gale)
+            window.setTimeout(() => gale.remove(), 760)
+            break
+        }
+        case "curse": {
+            // 【呪撃】【呪滅撃】【操霊】：紫黒の十字呪印スラッシュ
+            const cx = cardPos ? cardPos.x : window.innerWidth / 2
+            const cy = cardPos ? cardPos.y : window.innerHeight * 0.43
+            const curse = document.createElement("div")
+            curse.className = "pc-vfx-kw-curse"
+            curse.style.left = `${cx}px`
+            curse.style.top = `${cy}px`
+            layers.overlay.appendChild(curse)
+            window.setTimeout(() => curse.remove(), 820)
+            break
+        }
+        case "crush": {
+            // 【粉砕】【大粉砕】【水流】：相手デッキに蒼い粉砕ショック枠
+            const oppDeck = document.getElementById(actorIsMine ? "mat-deck-opp" : "mat-deck-self")
+            if (oppDeck) {
+                oppDeck.classList.remove("vfx-deck-mill")
+                void oppDeck.offsetWidth
+                oppDeck.classList.add("vfx-deck-mill")
+                window.setTimeout(() => oppDeck.classList.remove("vfx-deck-mill"), 700)
+                const dPos = centerInBoard(oppDeck)
+                if (dPos) {
+                    const shatter = document.createElement("div")
+                    shatter.className = "pc-vfx-kw-crush"
+                    shatter.style.left = `${dPos.x}px`
+                    shatter.style.top = `${dPos.y}px`
+                    layers.overlay.appendChild(shatter)
+                    window.setTimeout(() => shatter.remove(), 780)
+                }
+            }
+            break
+        }
+        case "awaken": {
+            // 【覚醒】【超覚醒】【強化】：発動カードから立ち上る紅金の収束柱
+            if (cardPos) {
+                const pillar = document.createElement("div")
+                pillar.className = "pc-vfx-kw-awaken"
+                pillar.style.left = `${cardPos.x}px`
+                pillar.style.top = `${cardPos.y}px`
+                pillar.style.setProperty("--vfx-kw-color", spec.color)
+                layers.overlay.appendChild(pillar)
+                window.setTimeout(() => pillar.remove(), 820)
+            }
+            break
+        }
+        case "holy": {
+            // 【聖命】：自分のライフポッドに金色光輪
+            const myLife = document.getElementById(actorIsMine ? "mat-life-self" : "mat-life-opp")
+            const lPos = myLife ? centerInBoard(myLife) : null
+            if (lPos) {
+                const halo = document.createElement("div")
+                halo.className = "pc-vfx-kw-holy"
+                halo.style.left = `${lPos.x}px`
+                halo.style.top = `${lPos.y}px`
+                layers.overlay.appendChild(halo)
+                window.setTimeout(() => halo.remove(), 880)
+            }
+            break
+        }
+        case "assault": {
+            // 【強襲】：発動カードに二重の回復回転リング
+            if (cardPos) {
+                const ring = document.createElement("div")
+                ring.className = "pc-vfx-kw-assault"
+                ring.style.left = `${cardPos.x}px`
+                ring.style.top = `${cardPos.y}px`
+                layers.overlay.appendChild(ring)
+                window.setTimeout(() => ring.remove(), 760)
+            }
+            break
+        }
+        case "shield": {
+            // 【装甲】【重装甲】【氷壁】【迷彩】：白銀の六角防壁プレート
+            const target = cardPos ?? (() => {
+                const area = document.getElementById(actorIsMine ? "my-spirits" : "opp-spirits")
+                return area ? centerInBoard(area) : null
+            })()
+            if (target) {
+                const shield = document.createElement("div")
+                shield.className = "pc-vfx-kw-shield"
+                shield.style.left = `${target.x}px`
+                shield.style.top = `${target.y}px`
+                shield.style.setProperty("--vfx-kw-color", spec.color)
+                layers.overlay.appendChild(shield)
+                window.setTimeout(() => shield.remove(), 820)
+            }
+            break
+        }
+        case "radiance":
+        case "soul":
+        case "chain": {
+            if (cardPos) {
+                const ring = document.createElement("div")
+                ring.className = "pc-vfx-ring ace"
+                ring.style.left = `${cardPos.x}px`
+                ring.style.top = `${cardPos.y}px`
+                ring.style.setProperty("--vfx-color", spec.color)
+                layers.overlay.appendChild(ring)
+                window.setTimeout(() => ring.remove(), 800)
+            }
+            break
+        }
+    }
+
+    if (mode === "minimal") return
+
+    // 3. キーワード専用スタンプ帯（アタック帯と重ならないよう上下に分離配置）
+    layers.overlay.querySelector(".pc-vfx-kw-banner")?.remove()
+    if (activeKeywordBannerTimer !== null) {
+        window.clearTimeout(activeKeywordBannerTimer)
+        activeKeywordBannerTimer = null
+    }
+
+    const banner = document.createElement("div")
+    banner.className = `pc-vfx-kw-banner style-${spec.style}`
+    banner.style.setProperty("--vfx-kw-color", spec.color)
+
+    // 見出しに「【暴風：2】」のような数値がある場合はそのまま見せる
+    const exactMatch = explicitHeading?.match(new RegExp(`【${spec.label}(?:[：:][^】]+)?】`))
+    const badgeText = exactMatch ? exactMatch[0] : `【${spec.label}】`
+
+    const badge = document.createElement("span")
+    badge.className = "pc-vfx-kw-badge"
+    badge.textContent = badgeText
+
+    const caption = document.createElement("span")
+    caption.className = "pc-vfx-kw-caption"
+    caption.textContent = spec.caption
+
+    const src = document.createElement("span")
+    src.className = "pc-vfx-kw-source"
+    src.textContent = sourceName
+
+    banner.append(badge, caption, src)
+    layers.overlay.appendChild(banner)
+
+    activeKeywordBannerTimer = window.setTimeout(() => {
+        banner.remove()
+        activeKeywordBannerTimer = null
+    }, 1250)
+}
+
+// ---------------------------------------------------------------------------
+// 5. 破壊・消滅・手札戻し（バウンス）・デッキ戻し・デッキ破棄ごとの専用演出
+// ---------------------------------------------------------------------------
+function resolveLeaveOrigin(instanceId: string | undefined, pid: PlayerId, isMine: boolean): { x: number; y: number; color: Color } | null {
+    if (instanceId) {
+        const cached = snap.cardRects.get(instanceId)
+        if (cached) return { x: cached.x, y: cached.y, color: cached.color }
+        const slot = document.querySelector<HTMLElement>(`.leave-slot[data-slot="${CSS.escape(instanceId)}"]`)
+        const pos = slot ? centerInBoard(slot) : null
+        if (pos) return { x: pos.x, y: pos.y, color: "red" }
+        const cardEl = cardElementById(instanceId)
+        const cPos = cardEl ? centerInBoard(cardEl) : null
+        if (cPos) return { x: cPos.x, y: cPos.y, color: "red" }
+    }
+    const zone = document.getElementById(isMine ? "my-spirits" : "opp-spirits")
+    const pos = zone ? centerInBoard(zone) : null
+    if (!pos) return null
+    return { x: pos.x, y: pos.y, color: pid === "p1" ? "red" : "blue" }
+}
+
+function playDestroyVfx(origin: { x: number; y: number }, cardName: string, vanish: boolean): void {
+    const layers = ensureLayers()
+    if (!layers) return
+
+    if (vanish) {
+        // 消滅：蒼白の収束粒子＆垂直消散ライン
+        const vfx = document.createElement("div")
+        vfx.className = "pc-vfx-vanish"
+        vfx.style.left = `${origin.x}px`
+        vfx.style.top = `${origin.y}px`
+        layers.overlay.appendChild(vfx)
+        window.setTimeout(() => vfx.remove(), 820)
+
+        spawnActionTag(layers.overlay, origin.x, origin.y, "消滅", cardName, "vanish")
+        return
+    }
+
+    // 破壊：紅金の鋭利なX字斬撃＋破砕ショックリング
+    const slash = document.createElement("div")
+    slash.className = "pc-vfx-destroy-slash"
+    slash.style.left = `${origin.x}px`
+    slash.style.top = `${origin.y}px`
+    layers.overlay.appendChild(slash)
+    window.setTimeout(() => slash.remove(), 760)
+
+    const ring = document.createElement("div")
+    ring.className = "pc-vfx-ring life-dmg"
+    ring.style.left = `${origin.x}px`
+    ring.style.top = `${origin.y}px`
+    layers.overlay.appendChild(ring)
+    window.setTimeout(() => ring.remove(), 680)
+
+    spawnActionTag(layers.overlay, origin.x, origin.y, "破壊", cardName, "destroy")
+}
+
+function playBounceToHandVfx(origin: { x: number; y: number }, cardName: string, ownerIsMine: boolean): void {
+    const layers = ensureLayers()
+    if (!layers) return
+
+    const handEl = ownerIsMine
+        ? document.getElementById("hand")
+        : (document.querySelector("#opponent-area .opp-hand-area") ?? document.getElementById("opp-info"))
+    const dest = handEl ? centerInBoard(handEl) : null
+
+    // 起点の蒼白バウンス波紋
+    const ripple = document.createElement("div")
+    ripple.className = "pc-vfx-bounce-ripple"
+    ripple.style.left = `${origin.x}px`
+    ripple.style.top = `${origin.y}px`
+    layers.overlay.appendChild(ripple)
+    window.setTimeout(() => ripple.remove(), 720)
+
+    // 起点 → 持ち主の手札への曲線バウンス軌跡
+    if (dest) {
+        drawCurvedReturnArc(layers.svg, origin.x, origin.y, dest.x, dest.y, "#6AC4E8", "bounce")
+    }
+
+    spawnActionTag(layers.overlay, origin.x, origin.y, "手札へ戻す", cardName, "bounce")
+}
+
+function playReturnToDeckVfx(
+    origin: { x: number; y: number },
+    cardName: string,
+    ownerIsMine: boolean,
+    position: "top" | "bottom",
+): void {
+    const layers = ensureLayers()
+    if (!layers) return
+
+    const deckEl = document.getElementById(ownerIsMine ? "mat-deck-self" : "mat-deck-opp")
+    const dest = deckEl ? centerInBoard(deckEl) : null
+
+    if (dest) {
+        drawCurvedReturnArc(layers.svg, origin.x, origin.y, dest.x, dest.y, "#D4A64A", "deck")
+        const ring = document.createElement("div")
+        ring.className = "pc-vfx-ring"
+        ring.style.left = `${dest.x}px`
+        ring.style.top = `${dest.y}px`
+        ring.style.setProperty("--vfx-color", "#D4A64A")
+        layers.overlay.appendChild(ring)
+        window.setTimeout(() => ring.remove(), 620)
+    }
+
+    spawnActionTag(
+        layers.overlay,
+        origin.x,
+        origin.y,
+        position === "top" ? "デッキ上へ" : "デッキ下へ",
+        cardName,
+        "deck",
+    )
+}
+
+function playDeckMillVfx(ownerIsMine: boolean, count: number): void {
+    const layers = ensureLayers()
+    if (!layers) return
+
+    const deckEl = document.getElementById(ownerIsMine ? "mat-deck-self" : "mat-deck-opp")
+    const trashEl = document.getElementById(ownerIsMine ? "mat-trash-self" : "mat-trash-opp")
+    if (deckEl) {
+        deckEl.classList.remove("vfx-deck-mill")
+        void deckEl.offsetWidth
+        deckEl.classList.add("vfx-deck-mill")
+        window.setTimeout(() => deckEl.classList.remove("vfx-deck-mill"), 640)
+    }
+    const from = deckEl ? centerInBoard(deckEl) : null
+    const to = trashEl ? centerInBoard(trashEl) : null
+    if (from && to) {
+        drawCurvedReturnArc(layers.svg, from.x, from.y, to.x, to.y, "#4B97E0", "mill")
+    }
+    if (from) {
+        spawnActionTag(layers.overlay, from.x, from.y, `デッキ破棄 ×${count}`, "", "mill")
+    }
+}
+
+function spawnActionTag(
+    overlay: HTMLDivElement,
+    x: number,
+    y: number,
+    verb: string,
+    cardName: string,
+    kind: "destroy" | "vanish" | "bounce" | "deck" | "mill",
+): void {
+    const tag = document.createElement("div")
+    tag.className = `pc-vfx-action-tag kind-${kind}`
+    tag.style.left = `${x}px`
+    tag.style.top = `${y}px`
+
+    const v = document.createElement("span")
+    v.className = "pc-vfx-action-verb"
+    v.textContent = verb
+    tag.appendChild(v)
+
+    if (cardName) {
+        const n = document.createElement("span")
+        n.className = "pc-vfx-action-name"
+        n.textContent = cardName
+        tag.appendChild(n)
+    }
+    overlay.appendChild(tag)
+    window.setTimeout(() => tag.remove(), 1100)
+}
+
+function drawCurvedReturnArc(
+    svg: SVGSVGElement,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    colorHex: string,
+    kind: "bounce" | "deck" | "mill",
+): void {
+    const ns = "http://www.w3.org/2000/svg"
+    const g = document.createElementNS(ns, "g")
+    g.setAttribute("class", `pc-vfx-return-arc kind-${kind}`)
+
+    const mx = (x1 + x2) / 2
+    const my = (y1 + y2) / 2
+    const dx = x2 - x1
+    const dy = y2 - y1
+    const dist = Math.hypot(dx, dy)
+    if (dist < 12) return
+
+    // 曲線コントロール点（緩やかな放物線）
+    const bend = Math.min(90, dist * 0.24)
+    const cx = mx - (dy / dist) * bend * 0.45
+    const cy = my + (dx / dist) * bend * 0.45
+
+    const path = document.createElementNS(ns, "path")
+    path.setAttribute("d", `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`)
+    path.setAttribute("fill", "none")
+    path.setAttribute("stroke", colorHex)
+    path.setAttribute("stroke-width", "3")
+    path.setAttribute("stroke-linecap", "square")
+    const approxLen = Math.ceil(dist * 1.25)
+    path.style.setProperty("--vfx-len", String(approxLen))
+    path.setAttribute("class", "pc-vfx-arc-path")
+    g.appendChild(path)
+
+    // 先端の矢じり（接線方向 = 制御点→終点）
+    const angle = Math.atan2(y2 - cy, x2 - cx)
+    const headLen = 13
+    const spread = 0.46
+    const p1x = x2 - headLen * Math.cos(angle - spread)
+    const p1y = y2 - headLen * Math.sin(angle - spread)
+    const p2x = x2 - headLen * Math.cos(angle + spread)
+    const p2y = y2 - headLen * Math.sin(angle + spread)
+    const arrow = document.createElementNS(ns, "polygon")
+    arrow.setAttribute("points", `${x2},${y2} ${p1x},${p1y} ${p2x},${p2y}`)
+    arrow.setAttribute("fill", colorHex)
+    arrow.setAttribute("class", "pc-vfx-beam-head")
+    g.appendChild(arrow)
+
+    svg.appendChild(g)
+    window.setTimeout(() => g.remove(), 820)
+}
+
+// ---------------------------------------------------------------------------
+// 6. アタック宣言・ブロック激突・ライフダメージ・効果発動タグ・フェーズ帯
+// ---------------------------------------------------------------------------
 function playAttackDeclaration(view: GameView, mode: VfxMode): void {
     const battle = view.battle
     if (!battle) return
@@ -355,7 +1172,6 @@ function playAttackDeclaration(view: GameView, mode: VfxMode): void {
     const symCount = instanceSymbolUnits(attacker).length
     const isAce = resolveAceSpec(card, getAllDeckCoverIds()) !== null
 
-    // 1. アタッカーカードの踏み込みモーション
     const attackerEl = cardElementById(attacker.instanceId)
     if (attackerEl) {
         const lungeCls = isMine ? "vfx-lunge-up" : "vfx-lunge-down"
@@ -365,7 +1181,6 @@ function playAttackDeclaration(view: GameView, mode: VfxMode): void {
         window.setTimeout(() => attackerEl.classList.remove(lungeCls), 460)
     }
 
-    // 2. 攻撃先（指定アタック対象スピリット or 相手のライフポッド）への SVG 斬撃軌跡
     const targetEl = battle.directedTargetInstanceId
         ? cardElementById(battle.directedTargetInstanceId)
         : document.getElementById(isMine ? "mat-life-opp" : "mat-life-self")
@@ -376,9 +1191,16 @@ function playAttackDeclaration(view: GameView, mode: VfxMode): void {
         drawAttackVector(layers.svg, from.x, from.y, to.x, to.y, hex, isAce)
     }
 
+    // アタッカーが【激突】等の攻撃キーワードを現在レベルで持つ場合、専用キーワード演出を発火
+    for (const kw of ATTACK_CHECK_KEYWORDS) {
+        if (spiritHasKeyword(view, attackerPid, attacker, kw)) {
+            playKeywordVfx(kw, card.name, isMine, mode, attacker.instanceId)
+            break
+        }
+    }
+
     if (mode === "minimal") return
 
-    // 3. コンパクトなアタック宣言スリット帯
     layers.overlay.querySelector(".pc-vfx-attack-ribbon")?.remove()
     if (activeAttackRibbonTimer !== null) {
         window.clearTimeout(activeAttackRibbonTimer)
@@ -415,7 +1237,6 @@ function playAttackDeclaration(view: GameView, mode: VfxMode): void {
     }, 1200)
 }
 
-// SVGでアタッカー→対象への鋭い軌跡ライン＆着弾菱形フラッシュを描画
 function drawAttackVector(
     svg: SVGSVGElement,
     x1: number,
@@ -435,7 +1256,6 @@ function drawAttackVector(
     if (len < 12) return
     const angle = Math.atan2(dy, dx)
 
-    // 主軌跡ライン
     const line = document.createElementNS(ns, "line")
     line.setAttribute("x1", String(x1))
     line.setAttribute("y1", String(y1))
@@ -448,7 +1268,6 @@ function drawAttackVector(
     line.setAttribute("class", "pc-vfx-beam-line")
     g.appendChild(line)
 
-    // エース時は金色の細芯を重ねる
     if (isAce) {
         const core = document.createElementNS(ns, "line")
         core.setAttribute("x1", String(x1))
@@ -462,7 +1281,6 @@ function drawAttackVector(
         g.appendChild(core)
     }
 
-    // 先端の矢じり（鋭角ポリゴン）
     const headLen = isAce ? 18 : 13
     const headSpread = 0.42
     const p1x = x2 - headLen * Math.cos(angle - headSpread)
@@ -477,7 +1295,6 @@ function drawAttackVector(
     arrow.setAttribute("class", "pc-vfx-beam-head")
     g.appendChild(arrow)
 
-    // 着弾点の幾何学ダイヤ衝撃
     const r = isAce ? 20 : 14
     const diamond = document.createElementNS(ns, "polygon")
     diamond.setAttribute("points", `${x2},${y2 - r} ${x2 + r},${y2} ${x2},${y2 + r} ${x2 - r},${y2}`)
@@ -491,7 +1308,6 @@ function drawAttackVector(
     window.setTimeout(() => g.remove(), 750)
 }
 
-// ブロック宣言＆BP激突演出
 function playBlockClash(view: GameView, mode: VfxMode): void {
     const battle = view.battle
     if (!battle || !battle.blockerInstanceId) return
@@ -515,7 +1331,6 @@ function playBlockClash(view: GameView, mode: VfxMode): void {
         window.setTimeout(() => blockerEl.classList.remove("vfx-block-guard"), 480)
     }
 
-    // 衝突ポイントのX字スパーク
     const pA = attackerEl ? centerInBoard(attackerEl) : null
     const pB = blockerEl ? centerInBoard(blockerEl) : null
     if (pB) {
@@ -531,7 +1346,6 @@ function playBlockClash(view: GameView, mode: VfxMode): void {
 
     if (mode === "minimal") return
 
-    // BP対決プレート
     const atkCard = master(attacker.cardId)
     const blkCard = master(blocker.cardId)
     const atkBp = effectiveBp(view, attackerPid, attacker)
@@ -560,7 +1374,6 @@ function playBlockClash(view: GameView, mode: VfxMode): void {
     window.setTimeout(() => plate.remove(), 1150)
 }
 
-// ライフダメージ衝撃演出（ライフポッド振動＋衝撃波＋「-N」ダメージ浮上）
 function playLifeDamageVfx(view: GameView, pid: PlayerId, amount: number): void {
     const layers = ensureLayers()
     if (!layers) return
@@ -592,7 +1405,6 @@ function playLifeDamageVfx(view: GameView, pid: PlayerId, amount: number): void 
         }
     }
 
-    // 自分のライフ減少時は画面外周に一瞬の紅枠フラッシュ
     if (isMine && currentVfxMode() === "on") {
         const game = document.getElementById("game")
         if (game) {
@@ -604,7 +1416,6 @@ function playLifeDamageVfx(view: GameView, pid: PlayerId, amount: number): void 
     }
 }
 
-// ターン開始・アタックステップ突入のスリム帯
 function showPhaseRibbon(label: string, sub: string, tone: "mine" | "opp" | "attack"): void {
     const layers = ensureLayers()
     if (!layers) return
@@ -638,18 +1449,24 @@ function showPhaseRibbon(label: string, sub: string, tone: "mine" | "opp" | "att
     }, 900)
 }
 
-// スピリット等の効果発動（アタック時・召喚時・ブロック時等）を盤面の該当カード上で視覚化する
-function playCardEffectTrigger(ev: Extract<GameEvent, { type: "effect" }>): void {
+function playCardEffectTrigger(view: GameView, ev: Extract<GameEvent, { type: "effect" }>, mode: VfxMode): boolean {
     const layers = ensureLayers()
-    if (!layers || !ev.instanceId) return
-
-    const cardEl = cardElementById(ev.instanceId)
-    if (!cardEl) return
+    if (!layers) return false
 
     const card = master(ev.cardId)
+    const heading = ev.heading ?? ""
+    const kw = detectKeywordFromText(heading)
+    if (kw) {
+        playKeywordVfx(kw, card.name, ev.pid === view.you, mode, ev.instanceId, heading)
+        return true
+    }
+
+    if (!ev.instanceId) return false
+    const cardEl = cardElementById(ev.instanceId)
+    if (!cardEl) return false
+
     const color = card.colors[0] ?? "red"
     const hex = COLOR_HEX[color]
-
     cardEl.classList.remove("vfx-effect-pulse")
     void cardEl.offsetWidth
     cardEl.classList.add("vfx-effect-pulse")
@@ -657,10 +1474,8 @@ function playCardEffectTrigger(ev: Extract<GameEvent, { type: "effect" }>): void
     window.setTimeout(() => cardEl.classList.remove("vfx-effect-pulse"), 720)
 
     const pos = centerInBoard(cardEl)
-    if (!pos) return
+    if (!pos) return false
 
-    // 見出しから短い発動ラベルを抽出する
-    const heading = ev.heading ?? ""
     let label = "効果発動"
     if (heading.includes("アタック時") || ev.trigger === "onAttack") label = "アタック時効果"
     else if (heading.includes("召喚時") || ev.trigger === "onSummon") label = "召喚時効果"
@@ -677,39 +1492,12 @@ function playCardEffectTrigger(ev: Extract<GameEvent, { type: "effect" }>): void
     tag.textContent = label
     layers.overlay.appendChild(tag)
     window.setTimeout(() => tag.remove(), 1100)
+    return false
 }
 
-// バースト発動のフラッシュ帯
-function playBurstCutin(view: GameView, ev: Extract<GameEvent, { type: "burst" }>): void {
-    const layers = ensureLayers()
-    if (!layers) return
-    const isMine = ev.pid === view.you
-    const card = ev.cardId ? master(ev.cardId) : null
-    const color: Color = card?.colors[0] ?? "red"
-
-    layers.overlay.querySelector(".pc-vfx-attack-ribbon")?.remove()
-    const ribbon = document.createElement("div")
-    ribbon.className = `pc-vfx-attack-ribbon burst ${isMine ? "mine" : "opp"}`
-    ribbon.style.setProperty("--vfx-c1", COLOR_HEX[color])
-
-    const sym = document.createElement("img")
-    sym.src = SYMBOL_IMG[color]
-    sym.alt = ""
-    sym.className = "pc-vfx-ribbon-sym"
-
-    const tag = document.createElement("span")
-    tag.className = "pc-vfx-attack-tag"
-    tag.textContent = isMine ? "バースト発動" : "相手バースト発動"
-
-    const name = document.createElement("span")
-    name.className = "pc-vfx-attack-name"
-    name.textContent = ev.cardName
-
-    ribbon.append(sym, tag, name)
-    layers.overlay.appendChild(ribbon)
-    window.setTimeout(() => ribbon.remove(), 1350)
-}
-
+// ---------------------------------------------------------------------------
+// 7. リセット・試写・メイン同期エントリポイント
+// ---------------------------------------------------------------------------
 export function resetBattleVfx(): void {
     snap = {
         initialized: false,
@@ -719,105 +1507,66 @@ export function resetBattleVfx(): void {
         fieldIds: new Set(),
         battleKey: null,
         blockerId: null,
+        cardRects: new Map(),
     }
     document.getElementById("pc-vfx-layer")?.remove()
 }
 
+function findSampleCard(ids: string[]): CardData | null {
+    for (const id of ids) {
+        try {
+            return master(id)
+        } catch {
+            // 次の候補へ
+        }
+    }
+    return null
+}
+
 // 表示設定パネルから即時プレビューできる試写関数（実戦と同じコンポーネントで再生する）
-export function previewBattleVfx(kind: "summon" | "attack"): void {
+export function previewBattleVfx(kind: PreviewVfxKind): void {
     if (!window.matchMedia("(min-width: 1100px)").matches) return
     const layers = ensureLayers()
     if (!layers) return
 
     if (kind === "summon") {
-        const sampleIds = ["BS09-X35", "BS01-X01", "BS13-X01", "BS14-X01", "BS06-X22", "BS10-X04"]
-        let card: CardData | null = null
-        for (const id of sampleIds) {
-            try {
-                card = master(id)
-                break
-            } catch {
-                // 次の候補へ
-            }
-        }
+        const card = findSampleCard(["BS09-X35", "BS01-X01", "BS13-X01", "BS14-X01", "BS06-X22", "BS10-X04"])
         if (!card) return
         const spec = resolveAceSpec(card, new Set()) ?? { callSign: "龍皇降臨", subtitle: "Xレア 降臨", accent: "gold" as const }
-        const artUrl = cardImageUrl(card.cardId, "lg")
-        const c1 = card.colors[0] ?? "red"
-        const c2 = card.colors[1] ?? c1
         const maxBp = card.levels.length > 0 ? Math.max(...card.levels.map((l) => l.bp)) : null
-
-        layers.overlay.querySelector(".pc-vfx-cutin")?.remove()
-        if (activeCutinTimer !== null) {
-            window.clearTimeout(activeCutinTimer)
-            activeCutinTimer = null
-        }
-
-        const wrap = document.createElement("div")
-        wrap.className = `pc-vfx-cutin mine${spec.accent ? ` accent-${spec.accent}` : ""}`
-        wrap.style.setProperty("--vfx-c1", COLOR_HEX[c1])
-        wrap.style.setProperty("--vfx-c2", COLOR_HEX[c2])
-
-        const band = document.createElement("div")
-        band.className = "pc-vfx-cutin-band"
-
-        const visual = document.createElement("div")
-        visual.className = "pc-vfx-cutin-visual"
-        if (artUrl) {
-            const frame = document.createElement("div")
-            frame.className = "pc-vfx-cutin-art-frame"
-            const img = document.createElement("img")
-            img.src = artUrl
-            img.alt = ""
-            img.onerror = () => {
-                frame.remove()
-                visual.appendChild(buildSymbolCrest(c1, card!.rarity))
-            }
-            frame.appendChild(img)
-            visual.appendChild(frame)
-        } else {
-            visual.appendChild(buildSymbolCrest(c1, card.rarity))
-        }
-
-        const copy = document.createElement("div")
-        copy.className = "pc-vfx-cutin-copy"
-        const meta = document.createElement("div")
-        meta.className = "pc-vfx-cutin-meta"
-        const sideBadge = document.createElement("span")
-        sideBadge.className = "pc-vfx-side-badge"
-        sideBadge.textContent = "演出試写"
-        const callsign = document.createElement("span")
-        callsign.className = "pc-vfx-callsign"
-        callsign.textContent = spec.callSign
-        const rarityChip = document.createElement("span")
-        rarityChip.className = "pc-vfx-rarity"
-        rarityChip.textContent = card.rarity.toUpperCase()
-        meta.append(sideBadge, callsign, rarityChip)
-
-        const title = document.createElement("div")
-        title.className = "pc-vfx-cutin-name"
-        title.textContent = card.name
-
-        const specs = document.createElement("div")
-        specs.className = "pc-vfx-cutin-specs"
-        const parts = [CARD_TYPE_LABELS[card.type], `コスト ${card.cost}`]
-        if (maxBp !== null) parts.push(`最大BP ${maxBp.toLocaleString()}`)
-        if (card.family.length > 0) parts.push(card.family.slice(0, 2).join("・"))
-        specs.textContent = parts.join("  /  ")
-
-        copy.append(meta, title, specs)
-        band.append(visual, copy)
-        wrap.appendChild(band)
-        layers.overlay.appendChild(wrap)
-
-        activeCutinTimer = window.setTimeout(() => {
-            wrap.remove()
-            activeCutinTimer = null
-        }, 1550)
+        showAceSummonCutin(card, card.colors[0] ?? "red", card.colors[1] ?? card.colors[0] ?? "red", maxBp, spec, "演出試写", true)
         return
     }
 
-    // アタック軌跡＋宣言帯の試写
+    if (kind === "magic") {
+        const card = findSampleCard(["BS14-099", "BS01-144", "SD01-033", "SD01-039", "BS01-125"])
+        playMagicCastVfx(card, card?.name ?? "絶甲氷盾", "flash", true, "on")
+        return
+    }
+
+    if (kind === "burst") {
+        const card = findSampleCard(["BS14-X01", "BS14-099", "BS16-X01", "BS14-090"])
+        playBurstActivationVfx(card, card?.name ?? "龍の覇王ジーク・ヤマト・フリード", true, "on")
+        return
+    }
+
+    if (kind === "keyword") {
+        playKeywordVfx("clash", "龍星皇メテオヴルム", true, "on", undefined, "【激突】")
+        return
+    }
+
+    if (kind === "removal") {
+        const oppZone = document.getElementById("opp-spirits")
+        const pos = oppZone ? centerInBoard(oppZone) : { x: window.innerWidth * 0.5, y: window.innerHeight * 0.28 }
+        if (!pos) return
+        // 左側で破壊スラッシュ、中央で消滅、右側で手札バウンス軌跡を同時デモ
+        playDestroyVfx({ x: pos.x - 190, y: pos.y }, "サンプル破壊スピリット", false)
+        playDestroyVfx({ x: pos.x, y: pos.y }, "サンプル消滅スピリット", true)
+        playBounceToHandVfx({ x: pos.x + 190, y: pos.y }, "サンプルバウンススピリット", false)
+        return
+    }
+
+    // attack 試写
     const myCard = document.querySelector<HTMLElement>("#my-spirits .card") ?? document.getElementById("my-spirits")
     const oppLife = document.getElementById("mat-life-opp") ?? document.getElementById("opponent-area")
     const from = myCard ? centerInBoard(myCard) : null
@@ -862,13 +1611,13 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
     const currentBattleKey = view.battle ? `${view.turn}:${view.battle.attackerInstanceId}` : null
     const currentBlockerId = view.battle?.blockerInstanceId ?? null
 
-    // 新しい対戦に切り替わったら前回スナップショットを破棄する
     const isNewMatch =
         !snap.initialized ||
         (view.turn === 1 && snap.turn > 1) ||
         view.log.length < snap.logLen
 
     if (isNewMatch) {
+        const rects = captureCardRects(allInsts)
         snap = {
             initialized: true,
             turn: view.turn,
@@ -877,8 +1626,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
             fieldIds: currentFieldIds,
             battleKey: currentBattleKey,
             blockerId: currentBlockerId,
+            cardRects: rects,
         }
-        // 新規対戦の開幕ターン帯だけ表示する
         if (isPcVfxEnabled() && currentVfxMode() === "on" && view.turn === 1 && !view.winner) {
             const mine = view.turnPlayer === view.you
             showPhaseRibbon(mine ? "あなたのターン" : "相手のターン", `ターン ${view.turn}`, mine ? "mine" : "opp")
@@ -891,12 +1640,12 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
 
     if (enabled && !view.winner) {
         let majorCutinShown = false
+        let keywordShownThisFrame = false
 
-        // 1. 新規召喚・配置の検出（前回スナップショットに無かった instanceId）
+        // 1. 新規召喚・配置の検出
         const newlyEntered = allInsts.filter((item) => !snap.fieldIds.has(item.inst.instanceId))
         if (newlyEntered.length > 0) {
             const manualCovers = getAllDeckCoverIds()
-            // 複数同時に出た場合は一番格の高い切り札をカットイン代表にする
             let aceCandidate: { item: (typeof newlyEntered)[number]; card: CardData; spec: SignatureSpec } | null = null
             for (const item of newlyEntered) {
                 const card = master(item.inst.cardId)
@@ -908,13 +1657,17 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                 }
             }
             if (aceCandidate && mode === "on") {
+                const c = aceCandidate.card
+                const bp = c.type === "spirit" || c.type === "ultimate" ? effectiveBp(view, aceCandidate.item.pid, aceCandidate.item.inst) : null
+                const isMine = aceCandidate.item.pid === view.you
                 showAceSummonCutin(
-                    view,
-                    aceCandidate.item.pid,
-                    aceCandidate.item.inst,
-                    aceCandidate.card,
+                    c,
+                    primaryColorOf(aceCandidate.item.inst, c),
+                    secondaryColorOf(aceCandidate.item.inst, c),
+                    bp,
                     aceCandidate.spec,
-                    aceCandidate.item.pid === view.you,
+                    isMine ? "あなたの召喚" : "相手の召喚",
+                    isMine,
                 )
                 majorCutinShown = true
             }
@@ -932,19 +1685,78 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
             majorCutinShown = true
         }
 
-        // 4. ライフダメージ・効果発動・バースト発動イベント
+        // 4. ゲームイベント別演出（マジック・バースト・破壊・消滅・バウンス・デッキ戻し・デッキ破棄・効果発動・ライフ被弾）
         for (const ev of newEvents) {
-            if (ev.type === "lifeDamage" && ev.amount > 0) {
-                playLifeDamageVfx(view, ev.pid, ev.amount)
-            } else if (ev.type === "effect" && ev.instanceId) {
-                playCardEffectTrigger(ev)
-            } else if (ev.type === "burst" && mode === "on") {
-                playBurstCutin(view, ev)
-                majorCutinShown = true
+            const isMine = ev.pid === view.you
+            switch (ev.type) {
+                case "magic": {
+                    const card = ev.cardId ? master(ev.cardId) : null
+                    playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, false)
+                    majorCutinShown = true
+                    break
+                }
+                case "burst": {
+                    const card = ev.cardId ? master(ev.cardId) : null
+                    playBurstActivationVfx(card, ev.cardName, isMine, mode)
+                    majorCutinShown = true
+                    break
+                }
+                case "burstMagicEffect": {
+                    const card = master(ev.cardId)
+                    playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, true)
+                    majorCutinShown = true
+                    break
+                }
+                case "destroy": {
+                    const origin = resolveLeaveOrigin(ev.instanceId, ev.pid, isMine)
+                    if (origin) playDestroyVfx(origin, ev.cardName, ev.vanish === true)
+                    break
+                }
+                case "returnToHand": {
+                    const origin = resolveLeaveOrigin(ev.instanceId, ev.pid, isMine)
+                    if (origin) playBounceToHandVfx(origin, ev.cardName, isMine)
+                    break
+                }
+                case "returnToDeck": {
+                    const origin = resolveLeaveOrigin(ev.instanceId, ev.pid, isMine)
+                    if (origin) playReturnToDeckVfx(origin, ev.cardName, isMine, ev.position)
+                    break
+                }
+                case "mill": {
+                    if (ev.cardIds.length > 0) playDeckMillVfx(isMine, ev.cardIds.length)
+                    break
+                }
+                case "lifeDamage": {
+                    if (ev.amount > 0) playLifeDamageVfx(view, ev.pid, ev.amount)
+                    break
+                }
+                case "effect": {
+                    if (playCardEffectTrigger(view, ev, mode)) keywordShownThisFrame = true
+                    break
+                }
+                default:
+                    break
             }
         }
 
-        // 5. ターン切替 / アタックステップ突入帯（重要カットインと重ならないときのみ）
+        // 5. ログ差分から、個別 effect イベントを経由しないキーワード発動（【呪撃】【光芒】【超覚醒】【転召】【氷壁】【分身】【神速】等）を拾う
+        if (!keywordShownThisFrame && view.log.length > snap.logLen) {
+            const addedLogs = view.log.slice(snap.logLen)
+            for (const line of addedLogs) {
+                // 不発メッセージは演出を出さない
+                if (line.includes("いなかった") || line.includes("しなかった") || line.includes("できなかった") || line.includes("持たない")) continue
+                const kw = detectKeywordFromText(line)
+                if (!kw) continue
+                const myName = view.players[view.you].name
+                const actorIsMine = myName ? line.includes(myName) : view.turnPlayer === view.you
+                const srcName = line.split(/[：:の]/)[0]?.replace(/【[^】]+】/g, "").trim() || KEYWORDS[kw].label
+                playKeywordVfx(kw, srcName, actorIsMine, mode)
+                keywordShownThisFrame = true
+                break
+            }
+        }
+
+        // 6. ターン切替 / アタックステップ突入帯（重要カットインと重ならないときのみ）
         if (mode === "on" && !majorCutinShown) {
             if (view.turn !== snap.turn) {
                 const mine = view.turnPlayer === view.you
@@ -963,5 +1775,6 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
         fieldIds: currentFieldIds,
         battleKey: currentBattleKey,
         blockerId: currentBlockerId,
+        cardRects: captureCardRects(allInsts),
     }
 }

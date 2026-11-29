@@ -165,8 +165,12 @@
                         <label><input type="radio" name="vfx-style" value="minimal"> 控えめ</label>
                         <label><input type="radio" name="vfx-style" value="off"> なし</label>
                         <div class="vfx-preview-row">
-                            <button type="button" id="btn-vfx-preview-summon">召喚試写</button>
-                            <button type="button" id="btn-vfx-preview-attack">攻撃試写</button>
+                            <button type="button" data-vfx-preview="summon">召喚試写</button>
+                            <button type="button" data-vfx-preview="attack">攻撃試写</button>
+                            <button type="button" data-vfx-preview="magic">マジック試写</button>
+                            <button type="button" data-vfx-preview="burst">バースト試写</button>
+                            <button type="button" data-vfx-preview="keyword">激突試写</button>
+                            <button type="button" data-vfx-preview="removal">破壊/戻し試写</button>
                         </div>
                     </fieldset>
                     <fieldset class="mobile-only">
