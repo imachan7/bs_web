@@ -16,6 +16,7 @@ const TRIGGERED: Record<string, { head?: RegExp; trig?: RegExp }> = {
     onDestroy: { head: /破壊時/, trig: /破壊された/ },
     onBlocked: { head: /ブロックされ/, trig: /ブロックされ|ブロック(を)?宣言/ },
     onBattleStart: { head: /バトル時/ },
+    onBattleResolve: { trig: /バトル解決時/ },
     onBattleEnd: { head: /バトル終了時/, trig: /バトル終了/ },
     onRefreshed: { head: /回復/, trig: /回復/ },
     onBattleWin: { trig: /破壊したとき|破壊するたび|勝った|勝利/ },
@@ -57,6 +58,7 @@ const FIELD_EVENT: Record<string, RegExp> = {
     anySpiritRefreshed: /回復/,
     ownSpiritRefreshed: /回復/,
     ownSpiritReturnedToHand: /手札/,
+    ownSpiritReturned: /手札|デッキ/,
     anySpiritReturnedToHand: /手札/,
     coresGainedFromVoid: /ボイド/,
 }
@@ -158,17 +160,53 @@ function effectOf(card: CardData, action: EffectAction): EffectDef | undefined {
     return card.effects.find((e) => "action" in e && e.action === action)
 }
 
+// timedEffect の grantTrigger で与えられた誘発の中身（バトル終了時など）は、カードの効果の入れ子の奥にある。
+// 与えた側の効果の見出しと、与えた誘発の名前（TRIGGERED の見出しの語）を返す
+function grantedNoticeOf(card: CardData, action: EffectAction): { heading?: string; trigger?: string } | undefined {
+    const inner = action.type === "grantedTriggerAskInternal" ? action.action : action
+    const find = (node: unknown, parent: EffectDef | undefined): { parent: EffectDef; trigger: string } | undefined => {
+        if (node === null || typeof node !== "object") return undefined
+        const o = node as Record<string, unknown>
+        if (o.type === "grantTrigger" && o.action === inner && parent !== undefined) return { parent, trigger: String(o.trigger) }
+        for (const v of Object.values(o)) { const r = find(v, parent); if (r) return r }
+        return undefined
+    }
+    for (const e of card.effects) {
+        const hit = find(e, e)
+        if (!hit) continue
+        const { heading } = noticeOf(card.cardId, hit.parent)
+        const trig = TRIGGERED[hit.trigger]?.head?.source
+        return { ...(heading !== undefined ? { heading } : {}), ...(trig !== undefined ? { trigger: trig } : {}) }
+    }
+    return undefined
+}
+
 export function emitEffectNotice(state: GameState, owner: PlayerId, self: CardInstance, action: EffectAction): void {
-    emitEffectNoticeFor(state, owner, self, effectOf(getCard(self.cardId), action))
+    const card = getCard(self.cardId)
+    const effect = effectOf(card, action)
+    if (effect === undefined) {
+        const granted = grantedNoticeOf(card, action)
+        if (granted) return emitNotice(state, owner, self, granted)
+    }
+    emitEffectNoticeFor(state, owner, self, effect)
+}
+
+// 発生源の個体を持たない予約（ターン終了時・エンドステップ）の解決通知。どのカードの予約かは action の記録（sourceCardId）が運ぶ
+export function emitReservedNotice(state: GameState, owner: PlayerId, sourceCardId: string | undefined, trigger: string): void {
+    if (sourceCardId === undefined) return
+    emitEvent(state, { type: "effect", pid: owner, cardId: sourceCardId, cardName: getCard(sourceCardId).name, trigger, logAt: state.log.length })
+}
+
+function emitNotice(state: GameState, owner: PlayerId, source: CardInstance, n: { heading?: string; trigger?: string }): void {
+    const last = state.events[state.events.length - 1]
+    if (last?.type === "effect" && last.instanceId === source.instanceId) return
+    emitEvent(state, { type: "effect", pid: owner, cardId: source.cardId, cardName: getCard(source.cardId).name, instanceId: source.instanceId, ...(n.heading !== undefined ? { heading: n.heading } : {}), ...(n.trigger !== undefined ? { trigger: n.trigger } : {}), logAt: state.log.length })
 }
 
 // 効果の定義が手元にある入口（fieldEvent の解決）から直接出す。fieldEvent は self がイベントの主語になることがあり、
 // resolveAction の入口では発生源が分からないため（2026-11-24 ユーザー報告：破壊・BP勝ちの誘発が出ない）
 export function emitEffectNoticeFor(state: GameState, owner: PlayerId, source: CardInstance, effect: EffectDef | undefined): void {
     // 同じ発生源の通知が直前に出ていれば重ねない（fieldEvent の入口と resolveAction の入口の両方を通る場合）
-    const last = state.events[state.events.length - 1]
-    if (last?.type === "effect" && last.instanceId === source.instanceId) return
-    const card = getCard(source.cardId)
     const { heading, trigger } = effect ? noticeOf(source.cardId, effect) : ({} as { heading?: string; trigger?: string })
-    emitEvent(state, { type: "effect", pid: owner, cardId: source.cardId, cardName: card.name, instanceId: source.instanceId, ...(heading !== undefined ? { heading } : {}), ...(trigger !== undefined ? { trigger } : {}), logAt: state.log.length })
+    emitNotice(state, owner, source, { ...(heading !== undefined ? { heading } : {}), ...(trigger !== undefined ? { trigger } : {}) })
 }

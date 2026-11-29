@@ -2,6 +2,7 @@
 import { rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
 import { countEffectCounter, fireFieldEventTriggers } from "../EffectModules"
+import { bpWatched } from "../stepTriggers"
 import type { CardInstance, Color, SymbolMark, GameState, PlayerId, ResolvedTargetFilter, TimedRecord, PlayerRuleDef } from "../../type"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, rawLevel } from "../GameState"
 import { ownFieldSymbolColors } from "../../../../shared/cost"
@@ -21,7 +22,7 @@ import {
     instIsVanilla,
     isVirtualSource,
     cardNameContains,
-    matchesTarget,
+    matchesTarget, fieldCandidates,
     timedContentsOn,
     timedRecordsOn,
     matchesFamilyFilter,
@@ -80,6 +81,7 @@ function applyTimedCopies(state: GameState): void {
             delete inst.timedSymbolsOverride
             delete inst.timedSymbolLoss
             delete inst.timedEffectsDisabled
+            delete inst.timedVanillaAs
             delete inst.timedAttackStepEffectsDisabled
         }
         // 合体中のブレイヴにも写す。スピリット状態で与えた色は合体しても残る（#507。2026-11-14 ユーザー確認）
@@ -93,9 +95,10 @@ function applyTimedCopies(state: GameState): void {
             if (c.type === "color" && c.color !== undefined && !inst.timedColors.includes(c.color)) inst.timedColors.push(c.color)
             // bpAs は「すべて」の記録からも写す（下の1体指定だけのループに置かない）
             if (c.type === "bpAs") inst.battleBpAs = { levels: [...c.levels], amount: c.amount }
-            if (c.type === "symbolAdd" && c.color) (inst.timedSymbolsAdded ??= []).push(...new Array<Color>(c.count ?? 1).fill(c.color))
+            if (c.type === "symbolAdd" && c.color) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark>(c.count ?? 1).fill(c.color))
             else if (c.type === "symbolAdd") inst.timedExtraSymbols = (inst.timedExtraSymbols ?? 0) + 1
             if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
+            if (c.type === "vanillaAs") inst.timedVanillaAs = true
             if (c.type === "ownAttackStepEffectsDisabled") inst.timedAttackStepEffectsDisabled = true
             if (c.type === "colorless") inst.colorless = true
             if (c.type === "alsoCost" && !inst.tempAlsoCosts.includes(c.cost)) inst.tempAlsoCosts.push(c.cost)
@@ -168,7 +171,11 @@ export function recordPlayerRule(state: GameState, pid: PlayerId, rule: PlayerRu
 
 // 1体を BP+（このターン／このバトルの間）。ownerPid＝効果を出した側
 export function recordBp(state: GameState, ownerPid: PlayerId, inst: CardInstance, amount: number, until: "turn" | "battle"): void {
+    // 見張りの効果が場にいなければ fireBpReachedTriggers が観測しないので、ここで BP0 に届いたターンを残す（いれば観測側が書く）
+    const holder = amount < 0 && !bpWatched(state) ? (["p1", "p2"] as PlayerId[]).find((p) => battlers(state.players[p]).includes(inst)) : undefined
+    const before = holder ? effectiveBp(state, holder, inst) : 0
     recordTimed(state, { content: [{ type: "bp", amount }], target: { kind: "instance", instanceId: inst.instanceId }, until, ownerPid })
+    if (holder && before > 0 && effectiveBp(state, holder, inst) <= 0) inst.bpZeroTurn = state.turn
     // 「このスピリットの効果でBP0になったとき」の発生源判定用に、効果による下げの原因を残す
     // マジックには発生源の個体が無いので、lendSelfThisTurn で貸した仮想発生源を原因にする（P13-15「この効果で」）
     const src = state.currentEffectSource
@@ -183,12 +190,11 @@ export function recordBp(state: GameState, ownerPid: PlayerId, inst: CardInstanc
 }
 
 // ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
-export function braveCompositeOf(state: GameState, pid: PlayerId, braves: CardInstance[]): NonNullable<CardInstance["braveComposite"]> {
+export function braveCompositeOf(state: GameState, pid: PlayerId, braves: CardInstance[], host?: CardInstance): NonNullable<CardInstance["braveComposite"]> {
     const composite = { cost: 0, colors: [] as Color[], symbols: [] as SymbolMark[], grantedColors: [] as Color[] }
-    const costZero = braveCostZeroFor(state, pid)
     for (const brave of braves) {
         const master = getCard(brave.cardId)
-        if (!costZero) composite.cost += master.cost
+        if (!braveCostZeroFor(state, pid, brave, host)) composite.cost += master.cost
         for (const c of master.colors) if (!composite.colors.includes(c)) composite.colors.push(c)
         composite.symbols.push(...master.symbol)
         // ブレイヴに与えられた色（「本来の色とは別に与える」）は、合体スピリットに与えられた色になる（#507）
@@ -211,6 +217,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
             delete inst.levelCostBonusContinuous
             delete inst.namesAsContinuous
             delete inst.colorsAsContinuous
+            delete inst.ultimateSymbolAsContinuous
             delete inst.symbolsOverrideContinuous
             delete inst.symbolsAddedContinuous
             delete inst.symbolsForSummonReduction
@@ -243,7 +250,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
         for (const host of battlers(player)) {
             const braves = bravesOf(player, host)
             if (braves.length === 0) continue
-            const composite = braveCompositeOf(state, pid, braves)
+            const composite = braveCompositeOf(state, pid, braves, host)
             host.braveComposite = composite
             for (const brave of braves) {
                 // 合体状態のレベル表を引かせる目印と、判定に使うコア数（＝ホストのコア数）。
@@ -566,6 +573,16 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     }
                     continue
                 }
+                if (effect.kind === "ultimateSymbolAs") {
+                    if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    noteCoverage(effect, "ultimateSymbolAs")
+                    for (const target of player.field.ultimates) {
+                        if (!matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
+                        if (!target.ultimateSymbolAsContinuous) target.ultimateSymbolAsContinuous = []
+                        if (!target.ultimateSymbolAsContinuous.includes(effect.color)) target.ultimateSymbolAsContinuous.push(effect.color)
+                    }
+                    continue
+                }
                 if (effect.kind === "symbolAddGrant") {
                     // 継続的な「シンボルを追加する」（BS12初出。BS12-006竜拳士アルディ・バロン／
                     // BS12-X01金牛龍神ドラゴニック・タウラス）。盤面のシンボル数に効く（軽減計算・ライフダメージ両方）
@@ -795,7 +812,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         if (player.field.spirits.length >= oppCount) continue
                     } else if ("ownSpiritMatches" in effect.condition) {
                         const filter = effect.condition.ownSpiritMatches
-                        if (!player.field.spirits.some((s) => matchesTarget(state, pid, s, filter, source.instanceId))) continue
+                        if (!fieldCandidates(player, filter).some((s) => matchesTarget(state, pid, s, filter, source.instanceId))) continue
                     } else if ("ownBurstSet" in effect.condition) {
                         // SD06-003ワン・ケンゴー：自分がバーストをセットしている間だけ有効
                         if (!player.burstSet) continue

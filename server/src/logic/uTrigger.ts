@@ -2,17 +2,28 @@
 // 段1 置く → 段2 判定 → 段3 窓 → 段4 ヒット効果 → 段5 派生。段1〜3 は同期。段4 以降の中断は sequence の再開スタックに乗る
 import type { ActionCtx } from "./actions/types"
 import type { CardInstance, EffectAction, FieldEvent, UTriggerProgress } from "../type"
-import { getCard, log } from "./GameState"
+import { getCard, log, opponentOf } from "./GameState"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
+import { matchesPick } from "./actions/revealAction"
 import { isWaiting } from "../../../shared/rules/waiting"
+import { timedContentsOn } from "../../../shared/rules"
 import { instBaseCost } from "../../../shared/rules/level"
-import { clearUTriggerHitter, isUTriggerGuard, uTriggerVerdict } from "../../../shared/rules/uTrigger"
+import { isUTriggerGuard, uTriggerVerdict } from "../../../shared/rules/uTrigger"
+import { requestChoice } from "./targeting"
+import { emitEvent } from "./EffectModules"
+import { counterCandidates, counterEntryOf, guardsHit } from "./uTriggerCounter"
 
 type UTriggerAction = Extract<EffectAction, { type: "uTrigger" }>
 
 export function resolveUTrigger(ctx: ActionCtx, action: UTriggerAction): void {
-    if (action.progress !== undefined) uTriggerAfter(ctx, action, action.progress)
-    else uTriggerStart(ctx, action)
+    const progress = action.progress
+    if (progress === undefined && ctx.self !== null && timedContentsOn(ctx.state, ctx.self).some((c) => c.type === "uTriggerSuppressed")) {
+        log(ctx.state, `${ctx.sourceName}：このターンはUトリガーを行わない。`)
+        return
+    }
+    if (progress === undefined) uTriggerStart(ctx, action)
+    else if (progress.stage === "window") uTriggerWindow(ctx, action, progress)
+    else uTriggerAfter(ctx, action, progress)
 }
 
 function stillOnField(ctx: ActionCtx, ult: CardInstance | null): ult is CardInstance {
@@ -41,25 +52,98 @@ function uTriggerJudge(ult: CardInstance, placedIds: string[]): UTriggerProgress
     })
 }
 
-// 段3：【トリガーカウンター】の窓（C6）。BS26 を入れるとき、ここに選択待ちを足して再開フレームで続ける。ヒットのときだけ呼ぶ
-// 全体がガードされたら clearUTriggerHitter(ctx.state, progress.ultimateInstanceId) で印を外す
-function uTriggerWindow(_ctx: ActionCtx, _progress: UTriggerProgress): void {}
+// ヒット札数 n を countCounter:"uTriggerHits" の action に書き換えて運ぶ
+function withUTriggerHits(a: EffectAction, hits: number): EffectAction {
+    if ("countCounter" in a && a.countCounter === "uTriggerHits") {
+        const { countCounter: _cc, ...rest } = a
+        const base = "count" in a && typeof a.count === "number" ? a.count : 1
+        return { ...rest, count: base * hits } as EffectAction
+    }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withUTriggerHits(x, hits)) }
+    if (a.type === "if") {
+        return { ...a, then: withUTriggerHits(a.then, hits), ...(a.else !== undefined ? { else: withUTriggerHits(a.else, hits) } : {}) }
+    }
+    if (a.type === "chooseActionMode") {
+        return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withUTriggerHits(x, hits)) })) }
+    }
+    return a
+}
 
-// 段4：ヒット効果とダブルヒット等を1本の列にし、その後ろに段5 を積む。同じ effectId のまま解決するので C11 の「1回」は出口の派生の列がまとめる
+// 画面に置いた札とコストの比べ方を見せる（判定は済んだ値をそのまま渡す）
+function emitUTriggerView(ctx: ActionCtx, ult: CardInstance, placed: UTriggerProgress["placed"], guarded?: true): void {
+    emitEvent(ctx.state, { type: "uTrigger", pid: ctx.owner, ultimateName: ctx.sourceName, ultimateCost: instBaseCost(ult), placed: placed.map((p) => ({ cardId: p.cardId, cost: getCard(p.cardId).cost, hit: p.verdict })), ...(guarded ? { guarded } : {}), logAt: ctx.state.log.length })
+}
+
+// 段2 のあと：ヒットなら窓（段3）を挟んで段4 へ
 function uTriggerStart(ctx: ActionCtx, action: UTriggerAction): void {
     const { self } = ctx
     if (self === null) return
     const placed = uTriggerJudge(self, uTriggerPlace(ctx, action.count))
+    if (placed.length > 0) emitUTriggerView(ctx, self, placed)
     const progress: UTriggerProgress = { stage: "after", ultimateInstanceId: self.instanceId, placed }
     const n = placed.filter((p) => p.verdict === "hit").length
     const battle = ctx.state.battle
     if (n >= 1 && battle) battle.uTriggerHitters = [...new Set([...(battle.uTriggerHitters ?? []), self.instanceId])]
-    if (n >= 1) uTriggerWindow(ctx, progress)
+    if (n >= 1) uTriggerWindow(ctx, action, { ...progress, stage: "window" })
+    else uTriggerHitEffects(ctx, action, progress)
+}
+
+// 段3：【トリガーカウンター】の窓（C6〜C8）。ヒット効果が発揮できなくても開く。使うたびに窓へ戻る。
+// 非対話（テスト・自動解決）では窓を開かない。ガード・アルティメットが場を離れたら残りは使えない（C7）
+function uTriggerWindow(ctx: ActionCtx, action: UTriggerAction, progress: UTriggerProgress): void {
+    const { state, opp, self, chosenOption } = ctx
+    const next: UTriggerProgress = { ...progress, stage: "after" }
+    const done = (): void => uTriggerHitEffects(ctx, action, next)
+    if (!stillOnField(ctx, self) || progress.guardedAll === true || !state.interactiveTargets) return done()
+    const hits = progress.placed.filter((p) => p.verdict === "hit").map((p) => p.cardId)
+    // 窓は必ず「使う／使わない」の答えで再入する。使うカードが決まったあと、ダブルヒットの札の選択待ちを1度挟みうる
+    const use = (cardId: string, hitCardId: string): void => {
+        const guard = guardsHit(getCard(cardId), hitCardId)
+        const again: UTriggerProgress = { ...progress, ...(guard ? { guardedAll: true as const } : {}) }
+        delete again.counterCardId
+        if (guard && self !== null) emitUTriggerView(ctx, self, progress.placed, true)
+        ctx.resolve({ type: "sequence", actions: [{ type: "uTriggerCounterUse", cardId, guard, ultimateInstanceId: progress.ultimateInstanceId }, { ...action, progress: again }] })
+    }
+    if (chosenOption !== undefined) {
+        if (progress.counterCardId !== undefined) {
+            // 札の選択の答え（「名前」または「名前（n枚目）」。重複名は番号つき）
+            const index = hitLabels(hits).indexOf(chosenOption)
+            return use(progress.counterCardId, hits[index === -1 ? 0 : index]!)
+        }
+        if (chosenOption === DECLINE) return done()
+        const cardId = counterCandidates(state, opp).find((id) => counterLabel(id, counterCandidates(state, opp)) === chosenOption)
+        if (cardId === undefined) return done()
+        if (hits.length >= 2 && counterEntryOf(getCard(cardId))?.guardIfHitCard !== undefined) {
+            requestChoice(state, ctx.owner, `${getCard(cardId).name}：ガードの判定に使うヒットした札を選んでください`, [], false, { ...action, progress: { ...progress, counterCardId: cardId } }, self, "option", hitLabels(hits), opp)
+            return
+        }
+        return use(cardId, hits[0]!)
+    }
+    const candidates = counterCandidates(state, opp)
+    if (candidates.length === 0) return done()
+    requestChoice(state, ctx.owner, `${ctx.sourceName}のUトリガーがヒットしました。【トリガーカウンター】を使いますか？`, [], false, { ...action, progress }, self, "option", [...candidates.map((id) => counterLabel(id, candidates)), DECLINE], opp)
+}
+
+const DECLINE = "使わない"
+// 候補が1枚なら確認の形（発動する）、2枚以上ならカード名で選ぶ
+const counterLabel = (cardId: string, candidates: string[]): string => (candidates.length === 1 ? "発動する" : getCard(cardId).name)
+const hitLabels = (hits: string[]): string[] => hits.map((id, i) => (hits.filter((x) => getCard(x).name === getCard(id).name).length > 1 ? `${getCard(id).name}（${i + 1}枚目）` : getCard(id).name))
+
+// 段4：ヒット効果とダブルヒット等を1本の列にし、その後ろに段5 を積む。同じ effectId のまま解決するので C11 の「1回」は出口の派生の列がまとめる
+function uTriggerHitEffects(ctx: ActionCtx, action: UTriggerAction, progress: UTriggerProgress): void {
+    const { self } = ctx
+    if (self === null) return
+    const placed = progress.placed
+    const n = placed.filter((p) => p.verdict === "hit").length
     const actions: EffectAction[] = []
-    if (n >= 1 && stillOnField(ctx, self)) {
+    if (n >= 1 && stillOnField(ctx, self) && progress.guardedAll !== true) {
         progress.hitFired = true
-        actions.push(...action.hit)
-        for (const b of action.hitBonus ?? []) if (b.need === "all" ? n === action.count : n >= b.need) actions.push(...b.actions)
+        actions.push(...action.hit.map((a) => withUTriggerHits(a, n)))
+        for (const b of action.hitBonus ?? []) {
+            // pick があるときは、ヒットした札のうち pick に合う枚数だけで need と比べる（"all" は置いた枚数 count との一致）
+            const m = b.pick ? placed.filter((p) => p.verdict === "hit" && matchesPick(p.cardId, b.pick)).length : n
+            if (b.need === "all" ? m === action.count : m >= b.need) actions.push(...b.actions.map((a) => withUTriggerHits(a, n)))
+        }
         log(ctx.state, `${ctx.sourceName}のUトリガー：ヒット（${n}枚）。`)
     } else if (n === 0 && placed.length > 0) log(ctx.state, `${ctx.sourceName}のUトリガー：ヒットしなかった。`)
     ctx.resolve({ type: "sequence", actions: [...actions, { ...action, progress }] })
@@ -69,12 +153,14 @@ function uTriggerStart(ctx: ActionCtx, action: UTriggerAction): void {
 function uTriggerAfter(ctx: ActionCtx, action: UTriggerAction, progress: UTriggerProgress): void {
     const { state, owner, self } = ctx
     const onField = stillOnField(ctx, self)
-    const fire = (event: FieldEvent, withExtra = false): void => {
-        fireFieldEventTriggers(state, owner, event, self ? { pid: owner, inst: self } : undefined, undefined, undefined, undefined, undefined, withExtra && self ? [self] : undefined)
+    const fire = (event: FieldEvent, withExtra = false, eventInfo?: Parameters<typeof fireFieldEventTriggers>[7]): void => {
+        fireFieldEventTriggers(state, owner, event, self ? { pid: owner, inst: self } : undefined, undefined, undefined, undefined, eventInfo, withExtra && self ? [self] : undefined)
     }
-    if (progress.hitFired === true && onField) fire("ownUTriggerHit")
+    if (progress.hitFired === true && onField) fire("ownUTriggerHit", false, { uTriggerHitCardIds: progress.placed.filter((p) => p.verdict === "hit").map((p) => p.cardId) })
     if ((progress.guardedAll === true || progress.placed.some((p) => p.verdict === "guard")) && onField) fire("ownUTriggerGuarded")
     fire("ownUTriggered", !onField)
+    // 置かれた札は防御側のデッキのもの。置いた枚数が0（デッキ切れ）なら出さない
+    if (progress.placed.length > 0) fireFieldEventTriggers(state, opponentOf(owner), "opponentUTriggerPlaced", undefined, undefined, undefined, undefined, { uTriggerPlacedCardIds: progress.placed.map((p) => p.cardId) })
     // 段6：XU（C14）は派生がすべて解決した後。ガードされていても、デッキが0枚でも行う（Q818・Q836）
     if (action.xu && action.xu.length > 0) ctx.resolve({ type: "sequence", actions: [{ type: "settleDerived" }, ...action.xu] })
 }

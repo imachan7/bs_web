@@ -1,6 +1,7 @@
 // ライフを減らす処理の入口。制限の判定本体は shared/rules/constraints.ts の lifeLossAllowed（クライアントのアタック判定と共有するため）
 import type { CardInstance, GameState, PlayerId } from "../type"
-import { lifeLossAllowed } from "../../../shared/rules"
+import { lifeLossAllowed, noteLifeGuardedDealt } from "../../../shared/rules"
+import { ownerPidOfInstance } from "./oncePerTurn"
 import type { LifeLossQuery } from "../../../shared/rules"
 import { recordLifeLost } from "./record"
 import { getCard, log, opponentOf } from "./GameState"
@@ -23,9 +24,13 @@ export const lifeCostQuery = (pid: PlayerId, amount: number, source: CardInstanc
 })
 
 // 減らしたあとの記録。「スピリット×減らされた側」の組ごとに累計する
-export function recordLifeLoss(state: GameState, pid: PlayerId, amount: number, sourceInstance?: CardInstance | null): void {
+// 呼ぶのはライフを減らした直後。cause は lifeGuard の per:"sourceWhileActive" の累計が原因（アタック・効果・コスト）で当たりを分けるために要る
+export function recordLifeLoss(state: GameState, pid: PlayerId, amount: number, sourceInstance: CardInstance | null | undefined, cause: LifeLossQuery["cause"]): void {
     recordLifeLost(state, pid, amount)
-    if (sourceInstance) addLifeDealt(sourceInstance, pid, amount)
+    if (!sourceInstance) return
+    addLifeDealt(sourceInstance, pid, amount)
+    const actorPid = ownerPidOfInstance(state, sourceInstance)
+    if (actorPid) noteLifeGuardedDealt(state, { pid, amount, cause, actorPid, sourceType: getCard(sourceInstance.cardId).type, sourceInstance }, amount)
 }
 
 // ライフ置換（コアが別の経路で動いた）のときだけ、グローバルな記録なしで累計だけ足す

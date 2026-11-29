@@ -17,7 +17,7 @@ import {
 } from "../EffectModules"
 import { coreIntakeRefused, effectiveBp, hasGlobalConstraint, isEndStepLocked, noteHeldKeyword, spiritHasKeyword, battlers } from "../../../../shared/rules"
 import { takeCoresFromSpirit } from "../removal"
-import { matchesTarget } from "../../../../shared/rules"
+import { matchesTarget, fieldCandidates } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
 import { recordTargets } from "../record"
@@ -160,7 +160,7 @@ export function placeCoresPoolCandidates(
 ): CardInstance[] | typeof SELF_REQUIRED {
     const { state, owner, self } = ctx
     const player = state.players[owner]
-    const pool = action.anyField ? [...battlers(player), ...player.field.nexuses] : action.anySide ? [...player.field.spirits, ...state.players[opponentOf(owner)].field.spirits] : action.to === "spirit" ? player.field.spirits : player.field.nexuses
+    const pool = action.anyField ? [...battlers(player), ...player.field.nexuses] : action.anySide ? [...player.field.spirits, ...state.players[opponentOf(owner)].field.spirits] : action.to === "spirit" ? fieldCandidates(player, action.filter) : player.field.nexuses
     const resolvedFilter = normalizeFilter(ctx, action)
     if (resolvedFilter === SELF_REQUIRED) return SELF_REQUIRED
     return pool.filter((inst) => matchesTarget(state, owner, inst, resolvedFilter, self?.instanceId) && !coreIntakeRefused(inst, self?.instanceId))
@@ -263,7 +263,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
 
     if (wantsSpiritOrNexus && action.upToTargetId !== undefined) {
         // upTo（true）の個数選択（stepper）から戻ってきた再入：対象は既に決めてあるので選び直さない
-        const pool = action.to === "spirit" ? player.field.spirits : player.field.nexuses
+        const pool = action.to === "spirit" ? fieldCandidates(player, action.filter) : player.field.nexuses
         const found = pool.find((c) => c.instanceId === action.upToTargetId)
         if (!found) {
             log(state, `${sourceName}：対象がいなかった。`)
@@ -300,7 +300,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             // 自身のコアを動かす（from:"self"）ときは、自身への移動は何も起こらないので候補から外す
             const open = candidates.filter((c) => !action.excludeIds?.includes(c.instanceId) && !(action.from === "self" && c === self))
             // バースト等が渡すきっかけの対象（相手のアタッカー・破壊済みの個体）は自分の置き先の指定ではないので無視する
-            const givenTarget = targetInstanceId && [...(action.anyField ? battlers(player) : player.field.spirits), ...player.field.nexuses, ...(action.anySide ? state.players[opponentOf(owner)].field.spirits : [])].some((c) => c.instanceId === targetInstanceId) ? targetInstanceId : undefined
+            const givenTarget = targetInstanceId && [...(action.anyField ? battlers(player) : fieldCandidates(player, action.filter)), ...player.field.nexuses, ...(action.anySide ? state.players[opponentOf(owner)].field.spirits : [])].some((c) => c.instanceId === targetInstanceId) ? targetInstanceId : undefined
             if (givenTarget) {
                 const found = open.find((c) => c.instanceId === givenTarget)
                 if (!found) {

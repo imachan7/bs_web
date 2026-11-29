@@ -54,7 +54,7 @@ import {
     instHasTriggerEffect,
     isUntargetableByOpponent, isVirtualSource,
     cardNameContains,
-    matchesTarget,
+    matchesTarget, fieldCandidates,
     timedContentsFor,
     timedContentsOn,
     KEYWORDS,
@@ -237,6 +237,7 @@ export function fireTrigger(
     collect?: CollectedTrigger[], // 渡されたら解決せず、同時発揮の1件ずつとして積んで返る（blockDeclared.ts）
     asCard?: { cardId: string; level: number }, // 別カードの効果エントリを selfInstance が発揮したものとして解く（replayOpponentSummonEffect）。Lv は記録した値、ブレイヴと付与分は見ない
     byBurst?: boolean, // onSummon限定：バーストの効果による召喚か（burstSummonOnly の判定）
+    battleOpponentId?: string, // onBattleWin／onBattleDestroy：バトルの相手（敗者）。grantTrigger の targetFilter だけが読む。action には渡さない（既存の効果が指定済みの対象と取り違えるため）
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
     if (!canFireWhileWaiting(selfInstance, event)) return
@@ -305,7 +306,7 @@ export function fireTrigger(
                 if (colors.size < effect.condition.opponentNexusColorsAtLeast) return false
             } else if ("ownSpiritMatches" in effect.condition) {
                 const filter = effect.condition.ownSpiritMatches
-                if (!state.players[owner].field.spirits.some((s) => matchesTarget(state, owner, s, filter, src.instanceId))) return false
+                if (!fieldCandidates(state.players[owner], filter).some((s) => matchesTarget(state, owner, s, filter, src.instanceId))) return false
             } else if ("ownFieldHasColorNexus" in effect.condition) {
                 // 天使キュリオ：発生源の持ち主のフィールドに指定色のネクサスがあるときのみ発火
                 const color = effect.condition.ownFieldHasColorNexus
@@ -492,7 +493,8 @@ export function fireTrigger(
         .filter((g) => !stopped(printedTrigger(g, side)) || noteStopped())
         .filter((g) => {
             if (g.targetFilter === undefined) return true
-            const other = targetInstanceId !== undefined ? findSpiritAny(state, targetInstanceId) : null
+            const otherId = targetInstanceId ?? battleOpponentId
+            const other = otherId !== undefined ? findSpiritAny(state, otherId) : null
             return other != null && matchesTarget(state, other.pid, other.inst, g.targetFilter as unknown as ResolvedTargetFilter)
         })
         .map((g): EffectAction => (g.optional ? { type: "grantedTriggerAskInternal", action: g.action } : g.action))
@@ -517,7 +519,7 @@ export function fireTrigger(
         ),
         // このバトルの間与えられた別カードのエントリ（イリテバンが借りた結果連動型）。「このスピリット」は借りた側（#505）
         ...(asCard !== undefined ? [] : timed).flatMap((c) =>
-            c.type === "grantEntry" ? getCard(c.cardId).effects.filter((e) => e.id === c.effectId).map((e) => ({ effect: e, src: selfInstance })) : [],
+            c.type === "grantEntry" && "cardId" in c ? getCard(c.cardId).effects.filter((e) => e.id === c.effectId).map((e) => ({ effect: e, src: selfInstance })) : [],
         ),
     ]
     const resolveEntry = (entry: { effect: EffectDef; src: CardInstance }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {

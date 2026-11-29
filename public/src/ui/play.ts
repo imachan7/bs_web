@@ -1,6 +1,6 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import type { CardData, GameAction, PaySource } from "../../../server/src/type"
-import { ownHandKeyword, onlyColors, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { battlers, ownHandKeyword, onlyColors, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { canDirectAttack, effectiveCost, magicTargetSide, master, matchesDirectedAttackFilter } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingStageNeeds } from "./paying"
@@ -23,7 +23,7 @@ import { view, ui, send, rerender, opponentOf } from "../main"
 export function confirmExtraCost(action: GameAction): boolean {
     if (!view) return true
     if (action.type === "attack") {
-        const inst = view.players[view.you].field.spirits.find((s) => s.instanceId === action.instanceId)
+        const inst = battlers(view.players[view.you]).find((s) => s.instanceId === action.instanceId)
         const toll = inst ? attackTollTotal(view, view.you, inst) - (action.paySources ? attackPayTollCount(view, view.you, inst) : 0) : 0
         if (!inst || toll === 0) return true
         return window.confirm(
@@ -33,7 +33,7 @@ export function confirmExtraCost(action: GameAction): boolean {
     }
     if (action.type === "block") {
         const battle = view.battle
-        const attacker = battle ? view.players[view.you === "p1" ? "p2" : "p1"].field.spirits.find((s) => s.instanceId === battle.attackerInstanceId) : undefined
+        const attacker = battle ? battlers(view.players[view.you === "p1" ? "p2" : "p1"]).find((s) => s.instanceId === battle.attackerInstanceId) : undefined
         const costs = attacker ? timedContentsOn(view, attacker) : []
         if (costs.some((c) => c.type === "blockCost" && c.cost === "discardHand")) {
             return window.confirm("ブロックするには、手札1枚を破棄する必要があります。\n\n破棄してブロックしますか？")
@@ -51,7 +51,7 @@ export function confirmExtraCost(action: GameAction): boolean {
 // （コアをリザーブへ引き上げて他の召喚や別のスピリットへ回すために、あえて退かせる操作。
 // 2026-08-23 ユーザー要望）。ネクサスは Lv1 が0コアなのでこの確認は出ない
 export function sendCoreRemove(instanceId: string): void {
-    const inst = view?.players[view.you].field.spirits.find((s) => s.instanceId === instanceId)
+    const inst = view ? battlers(view.players[view.you]).find((s) => s.instanceId === instanceId) : undefined
     if (inst && inst.cores - 1 < instMinLevelCores(inst)) {
         const name = master(inst.cardId).name
         const ok = window.confirm(
@@ -67,7 +67,7 @@ export function sendCoreRemove(instanceId: string): void {
 
 // [ソウルコア]をリザーブへ戻す。取り除くと維持コアを割るなら確認を取る（通常コアと同じ流れ）
 export function sendSoulCoreRemove(instanceId: string): void {
-    const inst = view?.players[view.you].field.spirits.find((s) => s.instanceId === instanceId)
+    const inst = view ? battlers(view.players[view.you]).find((s) => s.instanceId === instanceId) : undefined
     if (inst && inst.cores - 1 < instMinLevelCores(inst)) { // 案B-inside: 取り除いた後の cores で見る
         const name = master(inst.cardId).name
         const ok = window.confirm(
@@ -473,14 +473,14 @@ export function onHandClick(handIndex: number): void {
             tryPlay(handIndex, card, undefined)
             return
         }
-        if (card.type === "nexus") {
+        if (card.type === "nexus" || card.type === "ultimate") {
             tryPlay(handIndex, card, undefined)
             return
         }
     }
 
     // 神速召喚または入れ替え召喚（フラッシュで手札のスピリットを使用）
-    if ((card.type === "spirit" || card.type === "brave") && inFlash) {
+    if ((card.type === "spirit" || card.type === "brave" || card.type === "ultimate") && inFlash) {
         const swapOpt = card.type === "spirit" ? canBattleSwapSummon(view, view.you, handIndex) : null
         const tempSoku = (view.players[view.you].tempHandKeywordGrants ?? []).some(
             (g) => g.cardId === cardId && g.keyword === "soku",
@@ -592,7 +592,7 @@ export function onMySpiritClick(instanceId: string): void {
             rerender()
             return
         }
-        const target = view.players[view.you].field.spirits.find((s) => s.instanceId === instanceId)
+        const target = battlers(view.players[view.you]).find((s) => s.instanceId === instanceId)
         if (target && target.cores >= 1) {
             ui.soulSwapSelect = null
             send({ type: "swapSoulCore", fromInstanceId: from, toInstanceId: instanceId })
@@ -632,7 +632,7 @@ export function onMySpiritClick(instanceId: string): void {
         // ブロックの追加コスト（blockPayCost）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る
         const attackerPid = opponentOf(view.you)
         const attackerId = view.battle?.attackerInstanceId
-        const attacker = view.players[attackerPid].field.spirits.find((s) => s.instanceId === attackerId)
+        const attacker = battlers(view.players[attackerPid]).find((s) => s.instanceId === attackerId)
         const need = blockPayCost(view, attackerPid, attacker)
         const me = view.players[view.you]
         // [ソウルコア]が使える位置（リザーブ・自分の場）にあるときは、使うかを選ばせるため必ず支払いモードへ（2026-10-08 ユーザー要望）
@@ -647,12 +647,12 @@ export function onMySpiritClick(instanceId: string): void {
     }
 
     if (myTurn && view.phase === "attack" && !view.battle) {
-        const inst = view.players[view.you].field.spirits.find(
+        const inst = battlers(view.players[view.you]).find(
             (s) => s.instanceId === instanceId,
         )
         const filter = inst ? canDirectAttack(view, view.you, inst) : null
         const oppPid = opponentOf(view.you)
-        const oppSpirits = view.players[oppPid].field.spirits
+        const oppSpirits = battlers(view.players[oppPid])
         const currentView = view
         const hasValidTarget =
             filter !== null &&
@@ -672,7 +672,7 @@ export function onMySpiritClick(instanceId: string): void {
 
 // アタックの追加コスト（attackPayToll）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る（ブロックと同じ。2026-10-11 ユーザー確認）
 export function sendAttack(instanceId: string, targetSpiritInstanceId?: string): void {
-    const inst = view?.players[view.you].field.spirits.find((s) => s.instanceId === instanceId)
+    const inst = view ? battlers(view.players[view.you]).find((s) => s.instanceId === instanceId) : undefined
     const need = view && inst ? attackPayTollCount(view, view.you, inst) : 0
     if (view && need > 0) {
         const me = view.players[view.you]
@@ -695,10 +695,10 @@ export function onOppSpiritClick(instanceId: string): void {
     if (ui.directedAttack !== null) {
         const filter = ui.directedAttack.filter
         const oppPid = opponentOf(view.you)
-        const target = view.players[oppPid].field.spirits.find(
+        const target = battlers(view.players[oppPid]).find(
             (s) => s.instanceId === instanceId,
         )
-        const attackerInst = view.players[view.you].field.spirits.find(
+        const attackerInst = battlers(view.players[view.you]).find(
             (s) => s.instanceId === ui.directedAttack?.attackerInstanceId,
         )
         if (

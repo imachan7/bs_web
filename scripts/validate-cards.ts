@@ -26,7 +26,7 @@ const VALID_ACTIONS = new Set(Object.keys(ACTION_HANDLERS))
 const VALID_PAY_TYPES = new Set<string>(PAYABLE_TYPES)
 const VALID_KEYWORDS = new Set(Object.keys(KEYWORDS))
 const VALID_COLORS = new Set(Object.keys(COLOR_LABELS))
-const VALID_TYPES = new Set(["spirit", "nexus", "magic", "brave"])
+const VALID_TYPES = new Set(["spirit", "nexus", "magic", "brave", "ultimate"])
 
 // TriggerEvent（server/src/type.ts）に対応する誘発イベント名。
 // cards.json は型検査対象外のため、trigger 名の改名・削除がここで検出されないと
@@ -34,7 +34,7 @@ const VALID_TYPES = new Set(["spirit", "nexus", "magic", "brave"])
 // TriggerEvent を追加・改名したらここにも追記すること
 const VALID_TRIGGERS = new Set([
     "onSummon", "onDeploy", "onAttack", "onDestroy", "onBattleWin", "onBattleDestroy", "onBattleStart", "onBattleLose",
-    "onBlock", "onBlocked", "onUnblocked", "onBattleEnd", "onLifeDealt", "onLifeReduced", "onRefreshed", "onTenshoTarget",
+    "onBlock", "onBlocked", "onUnblocked", "onBattleResolve", "onBattleEnd", "onLifeDealt", "onLifeReduced", "onRefreshed", "onTenshoTarget",
 ])
 
 // 『』で囲まれた効果は**カテゴリ**で、効果を借りる／発揮させない器は『』付きしか対象にできない
@@ -86,17 +86,17 @@ const VALID_KINDS = new Set([
     "deckRule",
     "rensaIgnoreCondition", "braveExtraCombine",
     "triggered", "magic", "keyword", "constraint", "aura", "step", "fieldEvent", "jugekiCoreToVoid", "battleBpAsLevel", "destroyOpponentAtBattleEnd", "familySuppression", "handKeywordGrant", "magicNegate", "burstActivationNegate", "nexusCostMillPay", "countAsMultiple",
-    "reviveOnDestroy", "reductionGrant", "reductionAlsoColor", "levelAs", "battleWon", "magicRestriction",
+    "reviveOnDestroy", "targetKindsGrant", "reductionGrant", "reductionAlsoColor", "levelAs", "battleWon", "magicRestriction",
     "globalConstraint", "coreBonus", "coreReturnBonus", "costMod", "costDelta", "effectGrant", "colorAs", "funsaiBonus", "trashSummonOnNameSummoned", "trashReturnOnNameSummoned",
     "activated", "mustBlockGrant", "magicBuffBonus", "familyGrant", "exhaustOnManualCoreAdd",
     "magicFreeGrant", "coreStepBonus", "drawStepBonus", "immunityGrant", "constraintGrant", "drawDouble",
-    "keywordGrant", "levelCostMod", "magicNegatePayByNexusGrant", "magicNegateTurnOverrideGrant", "freeSummonFromHandOnDiscardedByOpponent", "freeSummonFromHandOnOwnNexusDeployed", "lifeDamageNegate", "exhaustImmunityGrant", "funsaiOnBlock", "kyoshuOnBlock", "flashLockWhileAttackingFamily",
+    "keywordGrant", "levelCostMod", "magicNegatePayByNexusGrant", "magicNegateTurnOverrideGrant", "freeSummonFromHandOnDiscardedByOpponent", "freeSummonFromHandOnOwnNexusDeployed", "freeSummonFromHandOnOwnUltimateSummoned", "lifeDamageNegate", "exhaustImmunityGrant", "funsaiOnBlock", "kyoshuOnBlock", "flashLockWhileAttackingFamily",
     "triggerSuppression", "alsoCostGrant", "bpBuffSuppression", "awakenFromReserve", "constraintSuppression", "targetRedirect", "sokuPaySourceGrant", "payAssistByExhaust", "summonPayOff", "burstSetCost",
     "destroyedCoresToTrash", "destroyedCoresToSelf", "nameAsGrant", "trashNameAs", "vanillaAsGrant", "nexusEffectsDisabled",
     "koboOnBlock", "attackTriggersAsBlockGrant", "summonedExhaustGrant", "millCapBonus", "uTriggerGuard",
     "spiritEffectsDisabledGrant", "magicRepeatGrant", "bofuOnBlock", "bofuChooserSelf", "blockTriggersAsAttackGrant", "lifeDamageMillGuard", "battleSwapSummon",
     "bofuCountBonus", "tenshoSelfCostBonus", "symbolFix", "onMilledFromDeck", "milledMagicToTegamoto", "jugekiOnBlockReplace", "freeSummonFromHandOnLifeDamaged", "deckMillNegate", "summonCostHandDiscardPay", "targetNegateByHandDiscard", "exhaustPreventByPay",
-    "kyoshuSelfExhaustGrant", "coresAs", "colorlessGrant",
+    "kyoshuSelfExhaustGrant", "coresAs", "colorlessGrant", "summonConditionIgnore", "ultimateSymbolAs", "exhaustKindSwitch",
     "summonNeedsCost", "noFreeSummon", "summonExtraDiscard", "braveFreeSummonByCoreTrash",
     "sokuFreeSummon",
     "trashSymbolReduction", "altSummonFromHand", "braveStatsAs", "trashImmunity", "symbolAddGrant",
@@ -494,6 +494,9 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
     if (obj["type"] === "simultaneous") {
         for (const k of ["choosing", "chosenIds"]) if (k in obj) add(cardId, `simultaneous に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
     }
+    if (obj["type"] === "directAttack") {
+        for (const k of ["designatedId", "confirmed"]) if (k in obj) add(cardId, `directAttack に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
+    }
     if (obj["type"] === "coreRemove") add(cardId, "coreRemove は廃止（removeCores に統合済み。docs/design/CORE_UNIFY_REMOVE.md §3）")
     if (obj["kind"] === "step" && "cost" in obj) add(cardId, "step に cost が書かれている（廃止済み。「〜することで」は pay で書く）")
     if (obj["type"] === "pay") {
@@ -522,7 +525,7 @@ function checkTimedCounters(cardId: string, node: unknown, add: (cardId: string,
     if (obj["type"] === "timedEffect") {
         for (const c of (obj["content"] as Record<string, unknown>[] | undefined) ?? []) {
             const counter = c["amountCounter"] as EffectCounter | undefined
-            if (c["type"] === "bp" && counter !== undefined && c["countOnce"] !== true && !isAllowedRuleCounter(counter)) {
+            if (c["type"] === "bp" && counter !== undefined && c["countOnce"] !== true && !isAllowedRuleCounter(counter) && !(typeof counter === "object" && "lastTargetBp" in counter)) {
                 add(cardId, `timedEffect の BP の数え方 ${JSON.stringify(counter)} は共有層で数え直せない（shared/rules.ts の countAuraCounter に足すか、countOnce を書く）`)
             }
         }
@@ -573,7 +576,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         //    軽減の計算（shared/cost.ts）は色ごとに数えるので engine 側の変更は要らない。
         //    自色が1つも無いものだけを取り込みミスとして拾う形に弱めてある
         if (Array.isArray(c.colors) && (c.reduction ?? []).length > 0) {
-            if (!(c.reduction ?? []).some((col) => (c.colors as string[]).includes(col))) {
+            // アルティメットの極シンボルだけの軽減（SD27-006）は自色を含まないが、軽減の計算は極シンボルを数える
+            if (!(c.reduction ?? []).some((col) => col === "ultimate" || (c.colors as string[]).includes(col))) {
                 add(id, `reduction に自色が1つも含まれない（colors=${c.colors.join("/")} / reduction=${(c.reduction ?? []).join("/")}）`)
             }
         }
@@ -625,7 +629,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 const keys = Object.keys(t as Record<string, unknown>)
                 if (keys.length === 0) add(id, "braveCondition の項が空")
                 for (const k of keys) {
-                    if (!["family", "minCost", "maxCost", "minSymbols", "symbolColor", "cardName", "vanilla", "keyword"].includes(k)) add(id, `braveCondition に未知のキー: ${k}`)
+                    if (!["family", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "cardName", "vanilla", "keyword"].includes(k)) add(id, `braveCondition に未知のキー: ${k}`)
                 }
             }
         } else if (c.braveLevels !== undefined || c.braveCondition !== undefined) {
@@ -681,7 +685,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // イベント対象を行動に渡すか（triggers.ts）。書き忘れると「新たに選ぶ」行動がアタッカー等に当たる
             if (
                 e.kind === "triggered" &&
-                (e.trigger === "onBlock" || e.trigger === "onBlocked" || e.trigger === "onBattleStart" || e.trigger === "onBattleEnd") &&
+                (e.trigger === "onBlock" || e.trigger === "onBlocked" || e.trigger === "onBattleStart" || e.trigger === "onBattleResolve" || e.trigger === "onBattleEnd") &&
                 e.eventTarget !== "use" &&
                 e.eventTarget !== "ignore"
             ) {
@@ -770,7 +774,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
 // 「先に仕組みだけ入れる」用途でここに載せない（カードが入った時点で落ちて気づけるが、載せっぱなしの原因になる）
 const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
     ["rensaActivated", "【連鎖】の[色]の節（if の then）の解決後に if ハンドラが積む（keywords/rensa.ts。027・033 の「【連鎖】が発揮したとき」用）"],
-    ["resolveHandFreeSummonOnDestroy", "破壊で誘発した効果の列に並ぶ、手札の「〜が破壊されたときコストを支払わずに召喚できる」1枚分（removal.ts。手札が発生源なのでカードデータには書かない）"],
+    ["uTriggerCounterUse", "ヒットされた側が手札の【トリガーカウンター】1枚を使う（logic/uTriggerCounter.ts。uTrigger の窓から積まれる内部専用で、カードデータには書かない）"],
+    ["resolveHandFreeSummon", "破壊・アルティメットの召喚で誘発した効果の列に並ぶ、手札の「〜のときコストを支払わずに召喚できる」1枚分（removal.ts。手札が発生源なのでカードデータには書かない）"],
     ["funsaiOnBlock", "ブロック宣言時の同時発揮で【粉砕】を他の誘発と同じ列に並べるための再開フレーム（blockDeclared.ts）"],
     ["tenshoCoreDump", "【転召】のコア支払いを resolveTensho が内部で呼ぶ"],
     ["tenshoSubstituteChoice", "【転召】の「疲労で代替する」選択を内部で出す"],
@@ -806,7 +811,7 @@ const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
 const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05"])
-const AWAITING_MIGRATION = new Set<string>(["uTrigger"]) // アルティメットのカードを取り込むときに使う（ULTIMATE_STAGE6）
+const AWAITING_MIGRATION = new Set<string>([])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの（2026-10-15 に bs_web_standard から持ち込み）
 const STANDARD_POOL_ONLY = new Set<string>([
     "bpBuffAll", "bpMinus", "designate", "exhaustOwnNexuses", "fireSoryoSelf", "grantKeywordThisTurn", "heavyExhaust",

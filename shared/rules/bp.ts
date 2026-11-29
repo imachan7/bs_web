@@ -1,6 +1,6 @@
 // 常時BP修正（オーラ）と実効BP、数を数えるときの重み（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { continuousEffectReaches } from "./resistance"
-import { battlers } from "./level"
+import { battlers, hostsOf } from "./level"
 import { uTriggerHittingNow } from "./uTrigger"
 import { noteCoverage } from "../coverage"
 
@@ -143,6 +143,13 @@ export function countAuraCounter(
         return board.players[sourcePid].field.spirits.filter((s) => card(s.cardId).type === "brave").length
     }
     // selfCores／battlingOpponent* は timedEffect／aura の target:"self" 経由でのみ使うため、targetInst は常に発生源自身
+    if (typeof counter === "object" && "bpOfInstance" in counter) {
+        for (const pid of ["p1", "p2"] as PlayerId[]) {
+            const found = battlers(board.players[pid]).find((s) => s.instanceId === counter.bpOfInstance)
+            if (found) return effectiveBp(board, pid, found)
+        }
+        return 0
+    }
     if (counter === "selfCores") return targetInst?.cores ?? 0
     if (counter === "targetCores") return targetInst?.cores ?? 0
     if (counter === "battlingOpponentSymbols" || counter === "battlingOpponentCombinedSymbols") {
@@ -312,7 +319,7 @@ export function checkAuraCondition(
     }
     if ("ownSpiritMatches" in condition) {
         const filter = condition.ownSpiritMatches as unknown as ResolvedTargetFilter
-        return player.field.spirits.some((s) => matchesTarget(board, sourcePid, s, filter))
+        return fieldCandidates(player, filter).some((s) => matchesTarget(board, sourcePid, s, filter))
     }
     if ("opponentSpiritMatches" in condition) {
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
@@ -344,6 +351,11 @@ export function checkAuraCondition(
     if ("ownNexusColorAtLeast" in condition) {
         const { color, count } = condition.ownNexusColorAtLeast
         return player.field.nexuses.filter((n) => instHasColor(n, color)).length >= count
+    }
+    if ("selfSpiritCores" in condition) {
+        if (sourceInst === undefined) return false
+        const cores = (hostsOf(player, sourceInst)[0] ?? sourceInst).cores
+        return cores >= (condition.selfSpiritCores.atLeast ?? 0) && cores <= (condition.selfSpiritCores.atMost ?? Infinity)
     }
     if ("ownColorSymbolsAtLeast" in condition) {
         return countSymbols(player, [condition.ownColorSymbolsAtLeast.color]) >= condition.ownColorSymbolsAtLeast.count
@@ -432,7 +444,7 @@ export function auraAppliesTo(
     }
     // target === "ownAll"：発生源の持ち主のスピリットすべて（ネクサスは対象外）
     if (sourcePid !== targetOwnerPid) return false
-    if (!isSpiritOnField(board, targetOwnerPid, targetInst.instanceId)) return false
+    if (!fieldCandidates(board.players[targetOwnerPid], aura.filter).some((s) => s.instanceId === targetInst.instanceId)) return false
     if (aura.filter && !matchesTarget(board, targetOwnerPid, targetInst, aura.filter, sourceInst.instanceId)) return false
     if (aura.refreshedOnly === true && targetInst.isRested) return false
     if (aura.summonedByFilter !== undefined && targetInst.summonedBy !== aura.summonedByFilter) {

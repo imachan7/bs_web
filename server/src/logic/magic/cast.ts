@@ -17,6 +17,7 @@ import { beginMagicUse, finishMagicUseOrDefer } from "./inUse"
 import { handCardBanned, matchesTarget, magicPayAssistCandidates, battlers } from "../../../../shared/rules"
 import { noteCoverage } from "../../../../shared/coverage"
 import { validateCastMagic } from "../RuleValidator"
+import { consumeHandCostDelta } from "../summonCostRules"
 import { magicUseTiming } from "../../../../shared/magicTiming"
 import { passFlashPriority, MAGIC_FREE_OPTIONS, COUNT_IS_BODIES } from "../GameEngine"
 
@@ -38,7 +39,7 @@ function resolveMagicInner(
     state: GameState,
     owner: PlayerId,
     cardId: string,
-    timing: "main" | "flash",
+    timing: "main" | "flash" | "triggerCounter",
     targetInstanceId?: string,
     // 「コストを支払って」使用されたか（BS11-X05 魔導双神ジェミナイズ用。既定はtrue＝通常の使用手続き。
     // 軽減で実質0コストでも支払った扱い。「コストを支払わずに使用」の経路だけがfalseを渡す）
@@ -58,6 +59,8 @@ function resolveMagicInner(
         }
         state.battle.usedMagicCardIds[owner].push(cardId)
     }
+    // 対象の絞り込み・通知・使用時の誘発は main/flash の2値なので、【トリガーカウンター】は flash 扱い。効果を選ぶ timing は元のまま運ぶ
+    const flashTiming = timing === "triggerCounter" ? "flash" : timing
     const card = getCard(cardId)
     // oncePerBattle の無償化（BS07大天使イスフィール＝「マジックカード1枚を」）は、ここで使い切る。
     // 再発揮（magicRepeatGrant）の消費は resolveMagicEffects 側で別に記録するので、
@@ -69,7 +72,7 @@ function resolveMagicInner(
     if (!declinedFree) consumeOncePerBattleMagicFree(state, owner, card)
     emitEvent(state, { type: "magic", pid: owner, cardName: card.name, cardId, timing, logAt: state.log.length })
     // 「マジックを使用したとき」に反応するものは、コストを払い終えた今ここで決める（効果の解決中に出たものは入らない）
-    const triggers = decideMagicUsedTriggers(state, owner, card, timing, paidCost)
+    const triggers = decideMagicUsedTriggers(state, owner, card, flashTiming, paidCost)
 
     // マジックの無効化（鏡の回廊Lv2／今後の【氷壁】）。効果を1つも解決する前に判定する。
     // 実対戦（interactiveTargets）では防御側に「無効にするか」を確認し、
@@ -104,7 +107,7 @@ function resolveMagicInner(
         return
     }
 
-    if (askBothSidesRedirect(state, owner, card, timing, targetInstanceId, paidCost, triggers)) return
+    if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers)) return
     resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers)
 }
 
@@ -164,7 +167,7 @@ export function usableMagicTarget(
     const found = findInstanceAnywhere(state, targetInstanceId)
     if (!found) return targetInstanceId // 見つからない対象は validateCastMagic 側の判定に任せる
     const p1 = state.players.p1.field
-    const ownerPid = [...p1.spirits, ...p1.nexuses, ...p1.combinedBraves].includes(found) ? "p1" : "p2"
+    const ownerPid = [...p1.spirits, ...p1.ultimates, ...p1.nexuses, ...p1.combinedBraves].includes(found) ? "p1" : "p2"
     // 陣営違い（相手限定の効果に自分のスピリット）も捨てる。渡したままだと解決時に「対象にできない」で不発になる
     const sided = action as { side?: string; anySide?: true }
     const side = sided.anySide || sided.side === "both" || sided.side === "any" ? undefined
@@ -318,6 +321,7 @@ export function doCastMagic(
         if (playableIdx !== -1) player.tegamotoPlayable.splice(playableIdx, 1)
     } else {
         player.hand.splice(handIndex, 1)
+        consumeHandCostDelta(state, pid, cardId)
     }
     // 解決し終えるまでは使用中（トラッシュへは最後に置く。magic/inUse.ts）
     beginMagicUse(state, pid, cardId)

@@ -1022,24 +1022,16 @@
         }
       },
       {
-        "id": "BS16-X06-e4",
-        "kind": "triggered",
-        "trigger": "onAttack",
-        "levels": [
-          3
-        ],
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "battleLock",
-              "lock": "magic"
-            }
-          ],
-          "duration": "battle",
-          "side": "opponent"
-        }
+       "id": "BS16-X06-e4",
+       "kind": "globalConstraint",
+       "levels": [
+        3
+       ],
+       "constraint": {
+        "type": "battleLockWhileBattling",
+        "lock": "magic",
+        "role": "attacker"
+       }
       }
     ]
   }

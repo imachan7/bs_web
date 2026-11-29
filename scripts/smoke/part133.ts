@@ -57,7 +57,7 @@ for (const c of cards) {
         if (bp.amountCounter !== undefined) continue
         const filter = bp.filter
         const filterKeys = Object.keys(filter ?? {})
-        if (filterKeys.some((k) => k !== "minSymbols" && k !== "nameContains" && k !== "family" && k !== "combined" && k !== "vanilla")) {
+        if (filterKeys.some((k) => k !== "minSymbols" && k !== "nameContains" && k !== "family" && k !== "combined" && k !== "vanilla" && k !== "kinds")) {
             unexpectedFilters.push(`${c.cardId} ${c.name}（${filterKeys.join(",")}）`)
             continue
         }

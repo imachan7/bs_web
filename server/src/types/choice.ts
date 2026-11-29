@@ -18,7 +18,7 @@ export type EventBurstCheck = {
     subject?: { pid: PlayerId; cardId?: string }
     colors?: Color[]
     targetInstanceId?: string
-    info?: { byOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: { colors: Color[]; cost: number; families: string[] }[]; lifeLossByNoOwnBurst?: boolean }
+    info?: { count?: number; byOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: { colors: Color[]; cost: number; families: string[] }[]; lifeLossByNoOwnBurst?: boolean }
     // 確認を後回しにしたとき、条件を満たした時点でセットされていたカード（null＝セットなし）。確認の時点で違えば発動しない
     // （条件の後にセットしたバーストは、その条件では発動できない。BURST.md §1.4）
     setCardId?: string | null
@@ -32,11 +32,13 @@ export type DeclaredBurst = {
     event: FieldEvent // 一致したバースト効果の event
     targetInstanceId?: string
     destroyedCardId?: string // destroyedAsTarget：破壊されたスピリットの cardId（トラッシュには cardId でしか残らない）
+    destroyedCardIds?: string[] // destroyedAsTarget で同時に2体以上破壊されたとき、その全員の cardId（戻す1枚は持ち主が選ぶ。SD23_PLAN 013-1）
     alsoDraw?: true // alsoDrawIfDestroyedColor を宣言の時点の色で判定した結果
     eventCost?: number // GameState.burstEventCost へ、適用の直前に立てる
     eventColors?: Color[]
     lifeDamagerId?: string
     members?: { colors: Color[]; cost: number; families: string[] }[]
+    eventCount?: number // opponentHandAdded：増えた枚数。適用の直前に placeCores.countCounter:"burstEventCount" の count へ置き換える
     destroyedBp?: number // 破壊後バーストの出来事で破壊されたスピリットの BP（同時破壊は最大値）。destroyedMinBp を適用時に見るため値で運ぶ
 }
 
@@ -88,7 +90,7 @@ export interface PendingChoice {
         // （doResolveChoice が resolveMagicEffects を呼び直す）。BS02鏡の回廊Lv2／今後の【氷壁】
         casterPid: PlayerId // マジックの使用者
         cardId: string
-        timing: "main" | "flash"
+        timing: "main" | "flash" | "triggerCounter"
         targetInstanceId: string | undefined
         sourceInstanceId: string // 無効化する側の発生源（コストの支払い元）
         paidCost: boolean // 使用者が「コストを支払って」使用したか（BS11-X05 魔導双神ジェミナイズ用。中断をまたいで持ち回す）
@@ -300,7 +302,7 @@ export interface PendingChoice {
         // 1周目が解決しきってから聞く（『効果発揮後』なので順序が決まっている）
         casterPid: PlayerId
         cardId: string
-        timing: "main" | "flash"
+        timing: "main" | "flash" | "triggerCounter"
         targetInstanceId: string | undefined
         sourceInstanceId: string // 再発揮を与えている発生源
         paidCost: boolean // magicNegate と同じ（BS11-X05 用）
@@ -559,6 +561,11 @@ export type ResumeFrame =
           // ＞６に入る直前の写しを持ち回る（coresAtDestruction は destroySpirit と同じく破壊直前のコア数）
           attackerSnapshot: CardInstance
           blockerSnapshot: CardInstance
+      }
+    | {
+          // 「バトル解決時」誘発（resolveBattle の BP 比較の前）の列が中断したあと、BP 比較へ進む続き。
+          // 続きは state.battle の2体から読み直すので値は持たない
+          kind: "battleResolveStart"
       }
     | {
           // ライフで受けたバトルの、ライフが減ったあと 〜 ＞７のバトル終了宣言の続き。

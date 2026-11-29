@@ -35,9 +35,9 @@ const exhaustAndForceBlockHandler: ActionHandler<"exhaustAndForceBlock"> = (ctx,
     const reentry = redirectReentryId(action)
     let target = reentry !== undefined || targetInstanceId !== undefined ? findSpiritAny(state, reentry ?? targetInstanceId!) : null
     if (targetInstanceId === undefined && reentry === undefined) {
-        const candidates = pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "exhaust")
+        const candidates = pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "exhaust", filter)
         if (tryInteractiveTargetChoice(state, owner, self, `${sourceName}：疲労させてブロックさせる相手のスピリットを選んでください`, candidates, action, null)) return
-        const picked = pickEnemyByBp(state, opp, Infinity, matches, srcColors, srcType, "exhaust")
+        const picked = pickEnemyByBp(state, opp, Infinity, matches, srcColors, srcType, "exhaust", filter)
         target = picked ? { pid: opp, inst: picked } : null
     }
     if (!target || target.pid !== opp || !matches(target.inst)) {
@@ -45,7 +45,7 @@ const exhaustAndForceBlockHandler: ActionHandler<"exhaustAndForceBlock"> = (ctx,
         return
     }
     const attempt = attemptOf(ctx, "exhaust", "targeted")
-    const candidateIds = pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "exhaust").map((s) => s.instanceId)
+    const candidateIds = pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "exhaust", filter).map((s) => s.instanceId)
     const moved = settleOne(ctx, action, target.inst, candidateIds, attempt)
     if (moved === null) return
     target = { pid: target.pid, inst: moved }

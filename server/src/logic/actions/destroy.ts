@@ -49,7 +49,7 @@ import { payCoresFromFieldOrReserveToTrash } from "./cores"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { countedAmount } from "../counted"
 import { tryNexusReviveOnDestroy } from "../revive"
-import { recordDestroysOf, resolveHandFreeSummonOnDestroy } from "../removal"
+import { recordDestroysOf, resolveHandFreeSummon } from "../removal"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
 import { destroyDenial } from "../destroyGate"
@@ -97,9 +97,9 @@ export function destroyCandidateCountForPay(
     }
     if (action.side === "own") return ownSideDestroyCandidates(state, owner, selfInstanceId, filter).length
     // ハンドラと同じ「BP◯以下」の閾値加算（destroyBpThresholdBonus）
-    if (filter.maxBp !== undefined && (srcType === "spirit" || srcType === "magic")) filter.maxBp += destroyBpThresholdBonusFor(state, owner)
+    if (filter.maxBp !== undefined) filter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, typeof action.filter?.maxBp === "number")
     // ハンドラと同じ【強化】（赤）の上限加算（数値で書かれた上限だけ：Q756）
-    if (filter.maxBp !== undefined && typeof action.filter?.maxBp === "number") filter.maxBp += kyokaBonus(state, owner, "bpDestroy") * 1000
+    if (filter.maxBp !== undefined && typeof action.filter?.maxBp === "number") filter.maxBp += kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
     const matches = (s: CardInstance) => matchesTarget(state, opp, s, filter, selfInstanceId)
     if (action.anySide) return pickAnySideCandidates(state, owner, matches, srcColors, srcType).length
     return pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "other", filter).length
@@ -228,13 +228,13 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         const filter = normalizeFilter(ctx, action)
         // 器BS16：destroyBpThresholdBonus（BS16-061暗雲射す鬼ヶ島）。自分のスピリット/マジックの
         // 効果による破壊のときだけ、「BP◯以下を破壊する」の閾値に加算する（ブレイヴ・ネクサスの効果には効かない）
-        if (filter !== SELF_REQUIRED && filter.maxBp !== undefined && (srcType === "spirit" || srcType === "magic")) {
-            const bonus = destroyBpThresholdBonusFor(state, owner)
+        if (filter !== SELF_REQUIRED && filter.maxBp !== undefined) {
+            const bonus = destroyBpThresholdBonusFor(state, owner, srcType, typeof action.filter?.maxBp === "number")
             if (bonus > 0) filter.maxBp += bonus
         }
         // 【強化】（赤・BS19）：BP破壊効果の上限+1000×n。数値で書かれた上限だけ（「このスピリットのBP以下」には効かない：Q756）
         if (filter !== SELF_REQUIRED && filter.maxBp !== undefined && typeof action.filter?.maxBp === "number") {
-            const kyoka = kyokaBonus(state, owner, "bpDestroy") * 1000
+            const kyoka = kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
             if (kyoka > 0) filter.maxBp += kyoka
         }
         // highestBp（BS19-X01「最もBPの高い相手のスピリット1体を破壊する」）：候補の実効BPの最大値を
@@ -421,7 +421,7 @@ export function destroyAllTargetList(ctx: ActionCtx, action: AllTargetsSpec): { 
         if (areaFilter === SELF_REQUIRED) return SELF_REQUIRED
         // 【強化】（赤）：destroy{all} の「BP◯以下をすべて破壊する」も数値で書かれた上限なら同じく+1000×n（Q756）
         if (areaFilter.maxBp !== undefined && typeof action.filter?.maxBp === "number") {
-            const kyoka = kyokaBonus(state, owner, "bpDestroy") * 1000
+            const kyoka = kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
             if (kyoka > 0) areaFilter.maxBp += kyoka
         }
         const oppTargets = action.side === "own" ? [] : fieldCandidates(state.players[opp], areaFilter)
@@ -880,7 +880,7 @@ function budgetOf(state: GameState, owner: PlayerId, self: CardInstance | null, 
             .reduce((sum, s) => sum + effectiveBp(state, owner, s), 0)
     }
     // 【強化】（赤）は数値で書かれた予算だけに足す（counter・BP合計参照は除く：Q756）
-    const kyoka = b.by === "bp" && b.counter === undefined && b.amount !== undefined ? kyokaBonus(state, owner, "bpDestroy") * 1000 : 0
+    const kyoka = b.by === "bp" && b.counter === undefined && b.amount !== undefined ? kyokaBonus(state, owner, "bpDestroy", srcType) * 1000 : 0
     return (b.counter !== undefined ? countedAmount(state, owner, self, b.amount ?? 1, b.counter, srcType) : (b.amount ?? 0)) + kyoka
 }
 
@@ -888,18 +888,18 @@ function budgetOf(state: GameState, owner: PlayerId, self: CardInstance | null, 
 export function budgetDestroyHasTarget(state: GameState, owner: PlayerId, self: CardInstance | null, action: DestroyAction, srcColors: Color[] | undefined, srcType: CardType | undefined): boolean {
     const opp = opponentOf(owner)
     const budget = budgetOf(state, owner, self, action, srcType)
-    const weightOf = (sp: CardInstance): number => (action.budget!.by === "bp" ? effectiveBp(state, opp, sp) : getCard(sp.cardId).cost)
+    const weightOf = (sp: CardInstance): number => (action.budget!.by === "bp" ? effectiveBp(state, opp, sp) : instBaseCost(sp))
     return budget > 0 && pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= budget, srcColors, srcType).length >= 1
 }
 
 // 「BP／コスト合計○○まで、相手のスピリットを好きなだけ破壊する」（destroy の budget 軸。ACTION_UNIFY_PLAN §4 PR 8）。
 // 対話はトグルで選ばせ、非対話は残り予算内で重いものから貪欲に選ぶ（コストが同じなら実効BP最大）。
-// コストは印刷コスト。先に選び切ってからまとめて破壊する（復活の確認で中断してもバッチが続きを回せるように）
+// コストは今のコスト（instBaseCost。合体はブレイヴ込み、braveCostZero 後はその値）。先に選び切ってからまとめて破壊する（復活の確認で中断してもバッチが続きを回せるように）
 export function destroyWithinBudget(ctx: ActionCtx, action: DestroyAction): void {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext } = ctx
     const byBp = action.budget!.by === "bp"
     const budget = budgetOf(state, owner, self, action, srcType)
-    const weightOf = (sp: CardInstance): number => (byBp ? effectiveBp(state, opp, sp) : getCard(sp.cardId).cost)
+    const weightOf = (sp: CardInstance): number => (byBp ? effectiveBp(state, opp, sp) : instBaseCost(sp))
     const unit = byBp ? "BP" : "コスト"
     if (budgetToggleDestroy(ctx, action, budget, unit, weightOf)) return
     let remaining = budget
@@ -1347,8 +1347,8 @@ const resolveFushiSummonHandler: ActionHandler<"resolveFushiSummon"> = (ctx, act
 }
 
 // 同じ列の手札の「〜が破壊されたときコストを支払わずに召喚できる」1枚分。手札からカードIDで引き直す
-const resolveHandFreeSummonOnDestroyHandler: ActionHandler<"resolveHandFreeSummonOnDestroy"> = (ctx, action) => {
-    resolveHandFreeSummonOnDestroy(ctx.state, action.pid, action.cardId)
+const resolveHandFreeSummonHandler: ActionHandler<"resolveHandFreeSummon"> = (ctx, action) => {
+    resolveHandFreeSummon(ctx.state, action.pid, action.cardId)
 }
 
 // 破壊したカードを lastMoved に残す（if の cond.last・カウンタ lastCost が読む。IF_UNIFY.md §5）。
@@ -1367,7 +1367,14 @@ const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
 const destroyEntryHandler: ActionHandler<"destroy"> = (ctx, action) => {
     if (action.target === "self") return destroySelfHandler(ctx)
     if (action.budget?.atLeast !== undefined) return destroyAtLeastCost(ctx, action)
-    if (action.budget) return destroyWithinBudget(ctx, action)
+    if (action.budget) {
+        // 合計の範囲で選ぶ形も破壊したカードを lastMoved に残す（「そうしたなら」が読む）。
+        // 選択待ちで抜けた回は書かない：予算を lastMoved から引く形（maxCostAsLast 等）が、選び直しの再入で読むため
+        const scope = currentRecordScope(ctx.state)
+        const ids = recordDestroysOf(ctx.destroyContext, () => destroyWithinBudget(ctx, action))
+        if (ids.length > 0 || !ctx.state.pendingChoice) recordMoved(ctx.state, ids, scope)
+        return
+    }
     if (action.nexus === "only") {
         const { count } = action
         if (count === "any") destroyOwnNexusesAny(ctx, action)
@@ -1444,7 +1451,7 @@ function destroyOwnNexusesAny(ctx: ActionCtx, action: DestroyNexusAction): void 
 
 const handlers = {
     resolveFushiSummon: resolveFushiSummonHandler,
-    resolveHandFreeSummonOnDestroy: resolveHandFreeSummonOnDestroyHandler,
+    resolveHandFreeSummon: resolveHandFreeSummonHandler,
     resolveOwnDestroyTriggers: resolveOwnDestroyTriggersHandler,
     resolveOwnBattleLoseTriggers: resolveOwnBattleLoseTriggersHandler,
     applyReviveOnDestroy: applyReviveOnDestroyHandler,

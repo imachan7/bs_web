@@ -4,6 +4,7 @@
 import { markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked } from "../../../../shared/rules/constraints"
 import { bounceDenial } from "../bounceGate"
+import { fieldCandidates } from "../../../../shared/rules/targetFilter"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteKeyword } from "../../../../shared/coverage"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -41,6 +42,7 @@ import { matchesPick } from "./revealAction"
 import { deckDiscardKyokaCount } from "./mill"
 import { soulCoreToTrashPossible } from "../soulCore"
 import { lastBurstAction } from "./repeatBurst"
+import { grantedTargetKinds } from "../targetKindsGrant"
 
 // 手札・バースト・手元の破棄が払えるか（判定表の discard から呼ぶ）
 function discardPayable(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" }>): boolean {
@@ -154,14 +156,21 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // 自分自身に置くものは自分が場にいること。プレイヤーに掛ける制約（playerRule／battleLock）は対象を要らないので常に成立
     // target 未指定（相手のスピリットを1体指定する書き方）は、filter に合う相手のスピリットが1体以上いること
-    timedEffect: (state, owner, self, action) => {
+    timedEffect: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "timedEffect") return false
         if (action.target === "self") return self !== null
         if (action.target === "lastBuffed") return state.lastBpBuffTargetId !== undefined && findSpiritAny(state, state.lastBpBuffTargetId) !== null
         if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostZero")) return true
         const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
+        if (filter.kinds === undefined) {
+            const alsoKinds = grantedTargetKinds(state, owner, self)
+            if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
+        }
         const pids = action.side === "own" ? [owner] : action.side === "both" ? [owner, opponentOf(owner)] : [opponentOf(owner)]
-        return pids.some((pid) => state.players[pid].field.spirits.some((s) => matchesTarget(state, pid, s, filter, self?.instanceId)))
+        // 相手側は【装甲】・指定不可を除いて数える（使用の時点で、相手が【装甲】持ちだけなら使えない）
+        return pids.some((pid) => pid === owner
+            ? fieldCandidates(state.players[pid], filter).some((s) => matchesTarget(state, pid, s, filter, self?.instanceId))
+            : pickEnemyCandidates(state, pid, Infinity, (s) => matchesTarget(state, pid, s, filter, self?.instanceId), srcColors, srcType, "other", filter).length > 0)
     },
     destroy: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "destroy") return false
@@ -225,7 +234,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             ? (self ? bofuCountFor(state, owner, self) : 0)
             : (action.countCounter !== undefined
               ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
-              : action.count) + (action.anySide || action.nexus || action.all ? 0 : kyokaBonus(state, owner, "exhaust"))
+              : action.count) + (action.anySide || action.nexus || action.all ? 0 : kyokaBonus(state, owner, "exhaust", srcType))
         if (need <= 0) return false
         const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
         const opp = opponentOf(owner)
@@ -243,6 +252,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
                       action.countMax !== undefined ? action.countMax + millCapBonusFor(state, owner) : undefined,
                   )
                 : action.count,
+            srcType,
         )
         const targetPid = action.side === "own" ? owner : opponentOf(owner)
         return state.players[targetPid].deck.length >= count && millAllowed(state, { pid: targetPid, count, actorPid: owner, sourceType: srcType }) >= count
@@ -672,12 +682,12 @@ const isReserveToll = (a: EffectAction): a is Extract<EffectAction, { type: "rem
     a.type === "removeCores" && a.from?.length === 1 && a.from[0] === "reserve" && a.to === "trash" && typeof a.count === "number" && a.countCounter === undefined && a.chooser === undefined && a.reserveOnly === undefined
 
 // pay.oncePerTurn の枠の键となる効果 idを、発生源カードの効果木からこの pay と同じ cost/then の節を探して得る
-function oncePayEffectId(cardId: string | undefined, action: Extract<EffectAction, { type: "pay" }>): string | undefined {
-    if (cardId === undefined) return undefined
+// ブレイヴが付ける効果は発生源（self）がホストなので、合体しているブレイヴのカードの効果木も探す
+function oncePayEffectId(cardIds: string[], action: Extract<EffectAction, { type: "pay" }>): string | undefined {
     // 【連鎖】の節の印（markRensa が解決中に足す rensa）は形に入れない（データ側には無い）
     const shapeOf = (cost: unknown, then: unknown) => JSON.stringify({ cost, then }, (k, x) => (k === "rensa" ? undefined : x))
     const shape = shapeOf(action.cost, action.then)
-    for (const effect of getCard(cardId).effects) {
+    for (const effect of cardIds.flatMap((id) => getCard(id).effects)) {
         let hit = false
         const walk = (v: unknown): void => {
             if (hit || v === null || typeof v !== "object") return
@@ -730,7 +740,10 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     // cost/then の中身と键順は変わらない）
     let payOnceKey: string | undefined
     if (action.oncePerTurn === true) {
-        payOnceKey = oncePayEffectId(ctx.sourceCardId ?? self?.cardId, action)
+        payOnceKey = oncePayEffectId(
+            [ctx.sourceCardId ?? self?.cardId, ...(self ? bravesOf(state.players[owner], self).map((b) => b.cardId) : [])].filter((id): id is string => id !== undefined),
+            action,
+        )
         if (!self || payOnceKey === undefined || isOnceUsed(state, owner, self, { id: payOnceKey }, "triggeredUsedTurn")) {
             log(state, `${sourceName}：ターンに1回までのため発動しなかった。`)
             return

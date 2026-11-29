@@ -617,7 +617,7 @@ const burstMagicFreeOrThenPayHandler: ActionHandler<"burstMagicFreeOrThenPay"> =
         card.effects.find((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === timing)
     const resolveFree = (entry: ReturnType<typeof magicEntry>): void => {
         if (!entry) return
-        announceBurstMagicEffect(state, owner, action.cardId, entry.timing)
+        announceBurstMagicEffect(state, owner, action.cardId, entry.timing as "main" | "flash")
         resolveAction(state, owner, null, entry.action, undefined, magicEffectiveColors(state, owner, card), "magic", undefined, undefined, action.cardId)
     }
     if (chosenOption === BURST_MAGIC_FREE_MAIN_LABEL) {

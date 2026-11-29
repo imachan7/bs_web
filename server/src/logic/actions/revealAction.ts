@@ -144,7 +144,8 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             log(state, `${player.name}は${sourceName}の効果で、${card.name}を手札に加えた。`)
             return
         case "trash":
-            player.trashCards.push(cardId)
+            // 公開したカードは持ち主のトラッシュへ置く。公開ゾーンの破棄はデッキ破棄ではない（Q256・2026-11-29 ユーザー確認）
+            state.players[action.srcPid].trashCards.push(cardId)
             log(state, `${player.name}は${sourceName}の効果で、${card.name}を破棄した。`)
             return
         case "deckBottom":

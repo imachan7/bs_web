@@ -207,6 +207,7 @@ export function continuousKeywordGrantCount(
     inst: CardInstance,
     keyword: Keyword,
     kyoka?: string, // keyword:"kyoka" の付与のうち、この種類（bpDestroy 等）だけを数える
+    excludeExceptUltimate = false, // true のとき exceptUltimate の付与は数えない（アルティメットの効果に対する【強化】）
 ): number {
     const sources = effectSources(board, ownerPid)
     for (const source of sources) {
@@ -216,6 +217,7 @@ export function continuousKeywordGrantCount(
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (effect.keyword !== keyword) continue
             if (kyoka !== undefined && effect.kyoka !== kyoka) continue
+            if (excludeExceptUltimate && effect.exceptUltimate) continue
             // 【合体時】＝発生源自身が合体しているときだけ（BS13-005強暴竜ディラノ・レックス【合体時】Lv3）
             if (!effectActiveOn(source, effect, sourceLevel)) continue
             // onlyWhileSpiritState＝whileCombinedの逆。発生源自身が合体しているときは発揮しない（BS13-056ホーク・ブレイカー）

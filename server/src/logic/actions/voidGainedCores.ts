@@ -21,7 +21,7 @@ const voidGainedCoresHandler: ActionHandler<"voidGainedCores"> = (ctx) => {
         } else if (pl.where === "life") {
             const n = lifeLossAllowed(state, { pid: g.gainerPid, amount: Math.min(pl.n, gp.life), cause: "effect", actorPid: owner, sourceType: ctx.srcType, sourceInstance: ctx.self ?? undefined })
             gp.life -= n
-            recordLifeLoss(state, g.gainerPid, n, ctx.self)
+            recordLifeLoss(state, g.gainerPid, n, ctx.self, "effect")
             if (n > 0) log(state, `${gp.name}のライフのコア${n}個をボイドに置いた。`)
             settleLifeZero(state, g.gainerPid)
         } else {

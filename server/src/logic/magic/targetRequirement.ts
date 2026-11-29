@@ -1,9 +1,13 @@
 // マジックは、使うタイミングの効果に対象を取る部分しかなく、その対象が1つもいなければ使用できない
 // （2026-10-22 ユーザー確認。対象を取らない部分が同じタイミングにあれば使えて、可能な限り解決する）
 import type { CardData, CardInstance, EffectAction, GameState, PlayerId } from "../../type"
+import type { ActionCtx } from "../actions/types"
 import { getCard, opponentOf } from "../GameState"
 import { canPayResolve } from "../actions/pay"
+import { normalizeFilter, SELF_REQUIRED } from "../actions/filter"
+import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { pickEnemyCandidates } from "../targeting"
+import { countEffectCounter } from "../EffectModules"
 import { ownBraveCandidates } from "../actions/destroyOwnBrave"
 import { matchesTarget } from "../../../../shared/rules"
 
@@ -22,9 +26,24 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         // 自分のブレイヴを破壊できなければ、後半（剣使がいれば手札に戻る）が出せても使えない（BS23-075。2026-11-08 ユーザー確認）
         if (action.actions.some((a) => a.type === "destroyOwnBrave" && ownBraveCandidates(state, pid).length === 0)) return true
         const results: (boolean | null)[] = []
-        action.actions.forEach((a, i) => results.push(i > 0 && dependsOnPrev(a) ? results[i - 1]! : targetMissing(state, pid, a, card)))
+        // 「このマジックを相手のターンで使用したとき、さらに〜」（使った時のターンだけを条件にする if）は前半への上乗せで、
+        // それだけでは使用できる理由にならない（SD23-012：相手のスピリットがいなければ使用できない。SD23_PLAN 012-1）。__eid は coverage:effects が足す計測用の印
+        const turnAddOn = (a: EffectAction): boolean => a.type === "if" && a.cond !== undefined && Object.keys(a.cond as object).every((k) => k === "opponentTurn" || k === "ownTurn" || k === "__eid")
+        action.actions.forEach((a, i) => results.push(i > 0 && (dependsOnPrev(a) || turnAddOn(a)) ? results[i - 1]! : targetMissing(state, pid, a, card)))
         if (results.some((r) => r === null)) return null
         return results.every((r) => r === true)
+    }
+    if (action.type === "chooseActionMode") {
+        const modeResults = action.modes.map((m) => targetMissing(state, pid, { type: "sequence", actions: m.actions }, card))
+        if (modeResults.some((r) => r === null)) return null
+        return modeResults.every((r) => r === true)
+    }
+    if (action.type === "destroyBrave") {
+        if (action.side === "own" || action.allHosts) return null
+        const ctx = { state, owner: pid, opp: opponentOf(pid), self: null, srcColors: card.colors, srcType: "magic" as const }
+        const filter = action.filter === undefined ? undefined : normalizeFilter(ctx as ActionCtx, { filter: action.filter })
+        if (filter === SELF_REQUIRED) return true
+        return destroyBraveHostCandidates(ctx, "targeted", filter).length === 0
     }
     if (action.type === "destroyOwnBrave") return ownBraveCandidates(state, pid).length === 0
     if (action.type === "declare") {
@@ -42,6 +61,13 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         const matches = (s: CardInstance) => s.instanceId !== attacker && matchesTarget(state, opp, s, (action.filter ?? {}) as never)
         return pickEnemyCandidates(state, opp, Infinity, matches, card.colors, "magic", "exhaust").length === 0
     }
+    if (action.type === "bpMinus") {
+        // 相手のスピリット1体を選ぶ形だけ（「すべて」は対象を取らない）
+        if (action.all || action.filter?.lastTarget) return null
+        const opp = opponentOf(pid)
+        const filter = (action.filter ?? {}) as never
+        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), card.colors, "magic", "other", filter).length === 0
+    }
     if (action.type === "removeCores") {
         // 相手のスピリット1体を選ぶ形だけ。コア数は問わない（1個しか無い相手にも使え、何も起きない）
         if (action.side !== undefined && action.side !== "opponent") return null
@@ -50,6 +76,12 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         const opp = opponentOf(pid)
         const filter = (action.filter ?? {}) as never
         return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), card.colors, "magic", "other").length === 0
+    }
+    if (action.type === "lendSelfThisTurn") {
+        // 自身の他の節が対象に作用したときしか発火しない見張り（bySelfEffectOnly）だけを貸す節は、単独では対象を取らない効果にならない
+        const lent = card.effects.filter((e) => (e as { lentOnly?: boolean }).lentOnly === true)
+        if (lent.length > 0 && lent.every((e) => (e as { bySelfEffectOnly?: boolean }).bySelfEffectOnly === true)) return true
+        return null
     }
     if (action.type === "exhaust" || (action.type === "refresh" && action.target !== "self") || action.type === "placeCores") return anyStateMissing(state, pid, action, card)
     if (!ONE_TARGET_TYPES.has(action.type)) return null
@@ -64,8 +96,12 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
     // 「その〜」（前の効果の対象）は前の部分が対象を取れなければ何もしない
     if (a.filter?.lastTarget) return true
     if (action.type === "timedEffect" && action.content.every((c) => c.type === "playerRule")) return null
+    // braveCostZero だけの節は後ろの破壊の補正で、単独では対象を要らない（sequence では後続の節が可否を決める）
+    if (action.type === "timedEffect" && action.content.every((c) => c.type === "braveCostZero")) return true
     // 「ブロックしている自分のスピリット1体は〜」は指定ではない（フェザーバリアはブロック前にも使え、対象がいなければ何も起きない）
     if (action.type === "timedEffect" && action.content.every((c) => c.type === "immune")) return null
+    // 「コスト合計○○まで好きなだけ破壊する」は0体も選べるので、選べる相手がいなくても使用できる（0体を選んだ扱い。CONFIRMED_RULES §11、2026-11-28 ユーザー確認）
+    if (action.type === "destroy" && action.budget !== undefined) return null
     const one = "count" in action && typeof action.count === "number" ? ({ ...action, count: 1 } as EffectAction) : action
     return !canPayResolve(state, pid, null, one, card.colors, "magic")
 }
@@ -75,7 +111,9 @@ function anyStateMissing(state: GameState, pid: PlayerId, action: Extract<Effect
     const opp = opponentOf(pid)
     let pids: PlayerId[]
     if (action.type === "exhaust") {
-        if (action.all || action.target === "self" || action.nexus || action.nexusOnly || action.countCounter !== undefined || action.countFromBofu) return null
+        if (action.all || action.target === "self" || action.nexus || action.nexusOnly || action.countFromBofu) return null
+        // 数え方つき（「手札2枚につき1体」）は、数が0なら疲労させる対象を取れず使用できない
+        if (action.countCounter !== undefined && countEffectCounter(state, pid, null, action.countCounter) === 0) return true
         pids = action.anySide ? [pid, opp] : action.side === "own" ? [pid] : [opp]
     } else if (action.type === "refresh") {
         if (action.all || action.eventTargetOnly || action.countCounter !== undefined) return null

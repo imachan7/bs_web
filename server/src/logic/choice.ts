@@ -52,7 +52,7 @@ import { resumeBraveDestroy } from "./brave"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
 import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit, revertActivatedUse } from "./GameEngine"
-import { resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
+import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { newRecordScope } from "./record"
 import { levelStillMet } from "./levelRecheck"
 
@@ -953,6 +953,10 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         if (frame.kind === "battleResolve") {
             // 中断していたバトル解決（＞６破壊処理〜＞７バトル終了）を続きのステップから再開する
             resumeBattleResolution(state, frame)
+            continue
+        }
+        if (frame.kind === "battleResolveStart") {
+            resumeBattleCompare(state)
             continue
         }
         if (frame.kind === "lifeDamageResolve") {

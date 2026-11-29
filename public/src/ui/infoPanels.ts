@@ -4,7 +4,7 @@ import { renderMat } from "./mat"
 import { attachCardArt } from "../cardArt"
 import { markMillCount, refreshMillTexts } from "./millCount"
 import type { GameView, PlayerId } from "../../../server/src/type"
-import { effectiveBp, coreZoneChoiceId, canAwakenFromReserve, timedFlashLocked } from "../../../shared/rules"
+import { battlers, effectiveBp, coreZoneChoiceId, canAwakenFromReserve, timedFlashLocked } from "../../../shared/rules"
 import { master, UiState, $ } from "../renderer"
 
 // [ソウルコア]の所在を info パネルの「魂: …」項目用の文字列にする（docs/design/SOULCORE.md 案A-outside。
@@ -15,7 +15,7 @@ export function soulCoreWhereText(view: GameView, pid: PlayerId): string | null 
     if (soul.zone === "reserve") return "リザーブ"
     if (soul.zone === "trash") return "トラッシュ"
     const p = view.players[pid]
-    const inst = [...p.field.spirits, ...p.field.nexuses].find((s) => s.instanceId === soul.instanceId)
+    const inst = [...battlers(p), ...p.field.nexuses].find((s) => s.instanceId === soul.instanceId)
     return inst ? master(inst.cardId).name : "フィールド"
 }
 
@@ -32,7 +32,7 @@ export function renderInfo(
     el.innerHTML = ""
     // 覚醒モード中にリザーブからコアを移せるか（ディノゾールLv2の効果）
     const awakenInstForHighlight = ui.awakenTarget !== null
-        ? view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenTarget)
+        ? battlers(view.players[view.you]).find((s) => s.instanceId === ui.awakenTarget)
         : undefined
     const reserveHighlight = isSelf
         && ui.awakenTarget !== null
@@ -197,7 +197,7 @@ export function renderBattle(view: GameView): void {
     el.classList.remove("hidden")
 
     const attackerPid = view.turnPlayer
-    const attacker = view.players[attackerPid].field.spirits.find(
+    const attacker = battlers(view.players[attackerPid]).find(
         (s) => s.instanceId === view.battle?.attackerInstanceId,
     )
     if (!attacker) {
@@ -216,7 +216,7 @@ export function renderBattle(view: GameView): void {
     if (blocked) {
         // 強制ブロック（相手の効果でアタッカー側のスピリットがブロックする）はブロッカーがアタッカーと同じ陣営
         const defenderPid: PlayerId = view.battle.blockerPid ?? (attackerPid === "p1" ? "p2" : "p1")
-        const blocker = view.players[defenderPid].field.spirits.find(
+        const blocker = battlers(view.players[defenderPid]).find(
             (s) => s.instanceId === view.battle?.blockerInstanceId,
         )
         if (blocker) {
@@ -261,7 +261,7 @@ export function renderBattle(view: GameView): void {
     // 強制ブロックが予約されている間：フラッシュが閉じれば防御側の宣言なしに自動で宣言される
     const forcedId = view.battle.forcedBlockerInstanceId
     if (forcedId && !blocked) {
-        const forced = view.players[attackerPid].field.spirits.find((s) => s.instanceId === forcedId)
+        const forced = battlers(view.players[attackerPid]).find((s) => s.instanceId === forcedId)
         if (forced) message += ` ${master(forced.cardId).name}が疲労し、フラッシュ終了後にこのスピリットがブロックを宣言します（ブロックの選択はありません）。`
     }
 

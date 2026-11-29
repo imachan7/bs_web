@@ -355,7 +355,7 @@ export interface BraveConditionTerm {
 | 5 | `TargetFilter.kinds`（§2.2）＝「スピリット指定効果が当たらない」。**済み**（2026-11-27。既定は ["spirit"]。候補の列挙は `fieldCandidates`（shared/rules/targetFilter.ts）、`matchesTarget` は全経路で kinds を見る。kinds:["…","ultimate"] で候補にアルティメットが出るのは破壊・疲労・counter の ownSpirits／opponentSpirits だけ。ほかのアクション（手札に戻す・BP・コア・付与・指定 など約120か所）は、そのアクションを「スピリット/アルティメット」で使うカードを入れるときに `fieldCandidates` へ寄せる。smoke part1075。変異：既定を ["spirit","ultimate"] にすると5件落ちる） | **アルティメットが破壊されないこと**の smoke |
 | 6 | 【Uトリガー】（§7） | ヒット/ミス/ダブルヒット・`opponentDeckMilled` が発火しないこと |
 | 6c | **済み**（2026-11-27。合体条件の項に `kind`（省略はスピリットだけ）、`matchesBraveCondition` で判定、ホストの列挙と braveComposite をアルティメットへ。smoke part1079。**カードを入れるときの確認**：アルティメットが「合体条件を無視する」効果（ignoreBraveCondition・extraCombine）を受けるとき B13 より優先するか／「ブレイヴが合体している〜」と書いたカードの分離の候補）アルティメットとの合体（§8）：合体先ホストの列挙・`braveComposite`（合体コスト）・合体条件の判定にアルティメットを入れる（2026-11-27 に段6a で漏れが分かり足した。ULTIMATE_STAGE6.md §10） | 合体アルティメットのコストで Uトリガーを判定する smoke |
-| 7 | 実カードの構造化（まずアポロドラゴン1枚を通す） | カードごとの smoke |
+| 7 | 実カードの構造化。商品ごとに入れる。**SD24 済み**（2026-11-29。設計メモ `SD24_IMPL.md`、期待値 part1080〜1087。足した部品は P1〜P12：kinds をアルティメットへ広げる・出来事の主体の種類（Uトリガーの出来事は一覧で除く）・合計コストは今のコスト・オープンの破棄は持ち主のトラッシュ（Q256）・ヒット札の絞り込み・指定した個体の今の BP・手札のカード自身の軽減色・スピリットソウルの召喚色。全カードの火入れ part197 はアルティメットを置けないので SD24-003-e1・004-e3 は基準入り） | カードごとの smoke |
 | 8 | クライアント（極シンボル表示・アルティメット枠）※ Gemini 担当 | 目視 |
 
 **段5には必ず変異テストを使う**（`docs/archive/HANDOFF_DESIGN.md` §4.1）。

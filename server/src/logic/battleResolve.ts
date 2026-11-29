@@ -3,7 +3,8 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { addLifeDealt, recordLifeLoss, settleLifeZero } from "./lifeGate"
 import type { CardInstance, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
-import { clearBattle, currentLevel, findSpirit, findBattler, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames } from "./GameState"
+import { clearBattle, currentLevel, findSpirit, findBattler, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveInOrder } from "./GameState"
+import type { CollectedTrigger } from "./blockDeclared"
 import { destroyTargetsBatch, fireQueuedDestroyBursts } from "./removal"
 import { reserveBlockerDestroyByEntries } from "./battleEndDestroy"
 import { destroyCombinedBrave } from "./brave"
@@ -120,7 +121,7 @@ function applyNormalLifeDamage(state: GameState, attackerPid: PlayerId, attacker
     const toVoid = activeConstraints(state, attackerPid, attacker).some((c) => c.type === "lifeDamageToVoid") || timedTo === "void"
     const toTrash = !toVoid && (timedTo === "trash" || lifeDamageToTrashByOwnerSource(state, attackerPid, attacker))
     defender.life -= dealt
-    recordLifeLoss(state, defenderPid, dealt, attacker)
+    recordLifeLoss(state, defenderPid, dealt, attacker, "attack")
     noteLifeGuardTotal(state, { pid: defenderPid, amount: dealt, cause: "attack", actorPid: attackerPid, sourceInstance: attacker }, dealt)
     if (toVoid) {
         log(
@@ -243,7 +244,7 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
     if (step === 0) {
         // フィールドイベント誘発「相手によって自分のライフが減らされたとき」（命の果実）とライフ減少後バースト。
         // targetInstanceIdにアタッカーを渡す（BS08竜騎集う円卓：BP5000以下のアタックによって減らされたとき、そのスピリットを破壊する）
-        if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeDamaged", undefined, undefined, attacker.instanceId, undefined, undefined, undefined, undefined, undefined, true)
+        if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeDamaged", undefined, undefined, attacker.instanceId, undefined, { causeType: getCard(attacker.cardId).type }, undefined, undefined, undefined, true)
         if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeLost")
     } else if (step === 1) {
         if (f.lifeTriggers) fireFieldEventTriggers(state, attackerPid, "opponentLifeDamaged")
@@ -365,30 +366,38 @@ function recordBlockerTrashCost(state: GameState, defenderPid: PlayerId): void {
 }
 
 // ブロック成立後のバトル解決：BP比較で敗者を破壊（同値は相打ち）
+// ブロッカーが場を離れてバトルが不成立になったときの終わり方（resolveBattle の冒頭と、解決時の誘発の後で共有）
+function endBattleWithoutBlocker(state: GameState, attackerPid: PlayerId, blockerPid: PlayerId, attacker: CardInstance | undefined): void {
+    // フラッシュ②の間にブロッカーが場を離れてバトルが不成立になった場合も、このバトルは
+    // ここで終わる。生存しているアタッカーの『バトル終了時』誘発は発火する（26系【地鳴】。
+    // 減算記録はこの時点で確定させる＝ブロッカーがトラッシュに無ければ減らない）
+    if (attacker) {
+        recordBlockerTrashCost(state, blockerPid)
+        fireBattleEndFor(state, attackerPid, attacker, "attacker", state.battle?.blockerInstanceId ?? undefined)
+    }
+    destroyMarkedAtBattleEnd(state)
+    if (attacker) resolveKoboOnBattleEnd(state, attackerPid, attacker)
+    clearBattle(state)
+}
+
+function battlersOf(state: GameState) {
+    const battle = state.battle!
+    const attackerPid = state.turnPlayer
+    const blockerPid = battle.blockerPid ?? opponentOf(attackerPid)
+    const attacker = findBattler(state.players[attackerPid], battle.attackerInstanceId)
+    const blocker = battle.blockerInstanceId ? findBattler(state.players[blockerPid], battle.blockerInstanceId) : undefined
+    return { attackerPid, blockerPid, attacker, blocker }
+}
+
+// ブロック成立後のバトル解決：BP比較で敗者を破壊（同値は相打ち）
+// 前半（ここ）は「バトル解決時」誘発（TIMING_CHART ＞５の前）まで。BP比較以降は compareBattle
 export function resolveBattle(state: GameState): void {
     if (!state.battle) return
-    const attackerPid = state.turnPlayer
-    const defenderPid = opponentOf(attackerPid)
-    const attacker = findBattler(
-        state.players[attackerPid],
-        state.battle.attackerInstanceId,
-    )
-    const blockerPid = state.battle.blockerPid ?? defenderPid
-    const blocker = state.battle.blockerInstanceId
-        ? findBattler(state.players[blockerPid], state.battle.blockerInstanceId)
-        : undefined
+    const defenderPid = opponentOf(state.turnPlayer)
+    const { attackerPid, blockerPid, attacker, blocker } = battlersOf(state)
 
     if (!attacker || !blocker) {
-        // フラッシュ②の間にブロッカーが場を離れてバトルが不成立になった場合も、このバトルは
-        // ここで終わる。生存しているアタッカーの『バトル終了時』誘発は発火する（26系【地鳴】。
-        // 減算記録はこの時点で確定させる＝ブロッカーがトラッシュに無ければ減らない）
-        if (attacker) {
-            recordBlockerTrashCost(state, blockerPid)
-            fireBattleEndFor(state, attackerPid, attacker, "attacker", state.battle.blockerInstanceId ?? undefined)
-        }
-        destroyMarkedAtBattleEnd(state)
-        if (attacker) resolveKoboOnBattleEnd(state, attackerPid, attacker)
-        clearBattle(state)
+        endBattleWithoutBlocker(state, attackerPid, blockerPid, attacker)
         return
     }
 
@@ -408,7 +417,6 @@ export function resolveBattle(state: GameState): void {
     state.lastBattleBlockerTrashCost = 0
 
     // ブロッカーの疲労（と「ブロックしても疲労しない」の判定）はブロック宣言時に済んでいる（exhaustDeclaredBlocker）
-    const attackerColors = instColors(attacker)
     // 【暴風】を『このスピリットのブロック時』へ差し替える継続付与（BS07大風車の丘Lv2）。
     // 本来は「アタックしてブロックされたとき」だが、これがある間はブロックした側が発揮する。
     // 疲労させられるのはアタッカー側で、既に疲労しているアタッカー自身は除く（excludeTarget）
@@ -434,6 +442,40 @@ export function resolveBattle(state: GameState): void {
         clearBattle(state)
         return
     }
+    // 「バトル解決時」：BP比較の前に、バトルしている2体の誘発を1つの列にして解決する（同時発揮はターンプレイヤーが順を決める。
+    // BP は解決時の値で見る＝フラッシュで下がっても発揮する。Q4805・Q16693）。ブロックされなかったアタックには来ない
+    // （相手のスピリットが居ないので、バトル相手を条件にする効果はどれも発揮しない）
+    const items: CollectedTrigger[] = []
+    fireTrigger(state, attackerPid, attacker, "onBattleResolve", "attacker", blocker.instanceId, undefined, undefined, undefined, undefined, items)
+    fireTrigger(state, blockerPid, blocker, "onBattleResolve", "blocker", attacker.instanceId, undefined, undefined, undefined, undefined, items)
+    resolveInOrder(state, items, {
+        skip: (i) => i.skip?.() === true,
+        resolve: (i) => i.run(),
+        frame: (i) => i.frame,
+        askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+    })
+    if (state.winner) return
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [{ kind: "battleResolveStart" }])
+        return
+    }
+    compareBattle(state)
+}
+
+// 「バトル解決時」誘発が中断したあとの続き（drainResumeStack から呼ぶ）。誘発で2体のどちらかが場を離れていたら BP を比べない
+export function resumeBattleCompare(state: GameState): void {
+    if (state.battle) compareBattle(state)
+}
+
+function compareBattle(state: GameState): void {
+    if (!state.battle) return
+    const defenderPid = opponentOf(state.turnPlayer)
+    const { attackerPid, blockerPid, attacker, blocker } = battlersOf(state)
+    if (!attacker || !blocker) {
+        endBattleWithoutBlocker(state, attackerPid, blockerPid, attacker)
+        return
+    }
+    const attackerColors = instColors(attacker)
     // 「BPを比べずブロックされなかったものとして扱う」＝ライフに通る。どちらも破壊されず、
     // ブロッカーは疲労したまま場に残る（BS09_PLAN.md §4。2026-08-14 ユーザー確認）
     const unblocked = (state.battle.treatAsUnblocked ?? []).find(
