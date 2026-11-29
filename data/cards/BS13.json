@@ -680,7 +680,7 @@
   "braveConditionText": "コスト5以上",
   "effects": [
    {
-    "id": "BS13-050-e1",
+    "id": "BS13-050-e1", "selfOnly": true,
     "kind": "battleWon",
     "role": "attacker",
     "levels": [
@@ -2369,7 +2369,7 @@
     }
    },
    {
-    "id": "X005A-e2",
+    "id": "X005A-e2", "selfOnly": true,
     "kind": "battleWon",
     "role": "attacker",
     "levels": [
@@ -2983,7 +2983,7 @@
     "optional": true
    },
    {
-    "id": "BS13-053-e2",
+    "id": "BS13-053-e2", "selfOnly": true,
     "kind": "battleWon",
     "role": "any",
     "levels": [
@@ -3372,7 +3372,7 @@
     }
    },
    {
-    "id": "BS13-X03-e2",
+    "id": "BS13-X03-e2", "selfOnly": true,
     "kind": "battleWon",
     "role": "any",
     "levels": [
@@ -3468,7 +3468,7 @@
     }
    },
    {
-    "id": "X005E-e2",
+    "id": "X005E-e2", "selfOnly": true,
     "kind": "battleWon",
     "role": "attacker",
     "levels": [
@@ -4673,7 +4673,7 @@
     }
    },
    {
-    "id": "X005D-e2",
+    "id": "X005D-e2", "selfOnly": true,
     "kind": "battleWon",
     "role": "attacker",
     "levels": [
@@ -5810,7 +5810,7 @@
     }
    },
    {
-    "id": "X005T-e2",
+    "id": "X005T-e2", "selfOnly": true,
     "kind": "battleWon",
     "role": "attacker",
     "levels": [
@@ -7004,7 +7004,7 @@
     }
    },
    {
-    "id": "X005S-e2",
+    "id": "X005S-e2", "selfOnly": true,
     "kind": "battleWon",
     "role": "attacker",
     "levels": [

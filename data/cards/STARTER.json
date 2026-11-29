@@ -8363,7 +8363,7 @@
         }
       },
       {
-        "id": "SD17-X01-e2",
+        "id": "SD17-X01-e2", "selfOnly": true,
         "kind": "battleWon",
         "role": "attacker",
         "levels": [
