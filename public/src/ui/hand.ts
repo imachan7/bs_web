@@ -15,15 +15,6 @@ export function renderHand(view: GameView, ui: UiState): void {
     const hand = view.players[view.you].hand
     if (!hand) return
 
-    const myTurn = view.turnPlayer === view.you
-    const myMainFree = myTurn && view.phase === "main" && !view.battle
-    // フラッシュ中で自分が優先権を持つとき（攻撃側・防御側どちらでも使用可）
-    const inFlash =
-        !!view.battle && view.isFlashTiming && view.priorityPlayer === view.you
-    // ディバインチェイン等でこのバトルの間フラッシュの手札使用を封じられているか
-    const flashLocked = timedFlashLocked(view, view.you)
-    const reserve = view.players[view.you].reserve
-
     // 効果解決中の選択待ち（自分宛・kind:"card"・cardZone:"hand"）：候補インデックスをハイライトする
     const handChoiceIndices =
         view.pendingChoice &&
@@ -32,13 +23,6 @@ export function renderHand(view: GameView, ui: UiState): void {
         view.pendingChoice.cardZone === "hand"
             ? new Set(view.pendingChoice.cardIndices ?? [])
             : null
-
-    // grantKeywordToHandCard（ビートプリースト等）で一時的に神速を付与された手札カードのcardId一覧
-    const tempSokuCardIds = new Set(
-        (view.players[view.you].tempHandKeywordGrants ?? [])
-            .filter((g) => g.keyword === "soku")
-            .map((g) => g.cardId),
-    )
 
     const groupedHand = new Map<string, { count: number, indices: number[] }>()
     hand.forEach((cardId, index) => {
@@ -51,7 +35,40 @@ export function renderHand(view: GameView, ui: UiState): void {
     })
 
     groupedHand.forEach((g, cardId) => {
-        const index = g.indices[0]
+        handEl.appendChild(handCardEl(view, ui, cardId, g.indices[0]!, "hand", g, handChoiceIndices))
+    })
+}
+
+// 手札・手元で同じ札（コスト・使える印・神速など）を出す。zone が "tegamoto" のときは
+// 手札だけに効く判定（手札の使用禁止・手札の選択待ち・手札破棄の支払い・手札から使う効果ボタン）を掛けない（#760）
+export function handCardEl(
+    view: GameView,
+    ui: UiState,
+    cardId: string,
+    index: number,
+    zone: "hand" | "tegamoto",
+    group?: { count: number, indices: number[] },
+    handChoiceIndices: Set<number> | null = null,
+): HTMLElement {
+    const isHand = zone === "hand"
+    const g = group ?? { count: 1, indices: [index] }
+    const myTurn = view.turnPlayer === view.you
+    const myMainFree = myTurn && view.phase === "main" && !view.battle
+    // フラッシュ中で自分が優先権を持つとき（攻撃側・防御側どちらでも使用可）
+    const inFlash =
+        !!view.battle && view.isFlashTiming && view.priorityPlayer === view.you
+    // ディバインチェイン等でこのバトルの間フラッシュの手札使用を封じられているか
+    const flashLocked = timedFlashLocked(view, view.you)
+    const reserve = view.players[view.you].reserve
+
+    // grantKeywordToHandCard（ビートプリースト等）で一時的に神速を付与された手札カードのcardId一覧
+    const tempSokuCardIds = new Set(
+        (view.players[view.you].tempHandKeywordGrants ?? [])
+            .filter((g) => g.keyword === "soku")
+            .map((g) => g.cardId),
+    )
+
+    {
         const m = master(cardId)
         const cost = effectiveCost(view, view.you, m)
         const lv1 = m.levels.find((l) => l.level === 1)
@@ -82,7 +99,7 @@ export function renderHand(view: GameView, ui: UiState): void {
             m.type === "magic" &&
             (timedMagicLocked(view, view.you) ||
                 magicColorBanned(view, view.you, m.colors, m.cost) ||
-                handCardBanned(view, view.you, cardId) !== null ||
+                (isHand && handCardBanned(view, view.you, cardId) !== null) ||
                 (inFlash && isFlashLockedFor(view, view.you, "magic")) ||
                 magicUseWindowDenial(view, view.you, cardId, "flash") !== null)
 
@@ -98,7 +115,7 @@ export function renderHand(view: GameView, ui: UiState): void {
 
         let targetable = false
         let activeIndex = index
-        const toggle = handChoiceIndices ? handToggleTarget(g.indices, handChoiceIndices, view) : null
+        const toggle = isHand && handChoiceIndices ? handToggleTarget(g.indices, handChoiceIndices, view) : null
         if (toggle?.target !== undefined) {
             targetable = true
             activeIndex = toggle.target
@@ -108,7 +125,8 @@ export function renderHand(view: GameView, ui: UiState): void {
         el.className = "card"
         el.style.setProperty("--c-main", `var(--c-${m.colors[0]})`)
         el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
-        el.dataset.handIndex = String(activeIndex)
+        if (isHand) el.dataset.handIndex = String(activeIndex)
+        else el.dataset.tegamotoIndex = String(index)
         el.dataset.cardId = cardId
         attachCardArt(el, cardId, m.name)
         
@@ -143,7 +161,7 @@ export function renderHand(view: GameView, ui: UiState): void {
         // 召喚・配置・マジック使用のために選択されたカードをハイライト
         // 手元から出しているときは、手札の同じ添字のカードを光らせない
         const selectingTegamoto = (ui.paying ?? ui.soulCoreOnlySelect ?? ui.exReductionSelect)?.fromTegamoto === true
-        const selectedHandIndex = selectingTegamoto ? null :
+        const selectedHandIndex = !isHand || selectingTegamoto ? null :
             ui.paying?.handIndex ??
             ui.soulCoreOnlySelect?.handIndex ??
             ui.magicTimingSelect?.handIndex ??
@@ -152,10 +170,13 @@ export function renderHand(view: GameView, ui: UiState): void {
         if (selectedHandIndex !== null && g.indices.includes(selectedHandIndex)) {
             el.classList.add("selected")
         }
+        if (!isHand && selectingTegamoto && (ui.paying ?? ui.soulCoreOnlySelect ?? ui.exReductionSelect)?.handIndex === index) {
+            el.classList.add("selected")
+        }
 
         // 支払いモードで「破棄してコストに充てる」ために選んだ手札（BS08ビクティム）。
         // 手札は同名カードをまとめて表示しているので、この束から何枚選ばれているかを出す
-        if (ui.paying !== null) {
+        if (isHand && ui.paying !== null) {
             const picked = g.indices.filter((i) => ui.paying!.discardHandIndices.includes(i)).length
             if (picked > 0) {
                 el.classList.add("pay-discard")
@@ -235,7 +256,7 @@ export function renderHand(view: GameView, ui: UiState): void {
         // バーストセットボタン（docs/design/BURST.md）：kind:"burst"を持つカードにだけ出す。
         // 通常のカード種別ごとの使い方（召喚・配置・使用）とは別枠の操作なので、
         // カード本体のクリックとは独立したバッジボタンとして重ねる
-        if (m.effects.some((e) => e.kind === "burst")) {
+        if (isHand && m.effects.some((e) => e.kind === "burst")) {
             const burstSetThisTurn = view.players[view.you].burstSetThisTurn
             // BS16-067氷聖女の塔Lv2：相手の効果でリザーブのコアが足りなければセットできない
             const burstCoresRequired = burstSetCoresRequired(view, view.you)
@@ -257,7 +278,7 @@ export function renderHand(view: GameView, ui: UiState): void {
         // 手札から使う効果ボタン（kind:"handActivated"。BS15-011ミーアバット）。
         // 神速召喚の召喚ボタンと同じ並びで、カード本体のクリックとは独立したバッジボタンにする
         // （マジックではないので castMagic の対象選択UIには乗せない。サーバーは useHandAbility を送る）
-        const handAbility = zoneSpiritEffectsDisabled(view, cardId) ? undefined : m.effects.find((e) => e.kind === "handActivated")
+        const handAbility = !isHand || zoneSpiritEffectsDisabled(view, cardId) ? undefined : m.effects.find((e) => e.kind === "handActivated")
         if (handAbility && handAbility.kind === "handActivated") {
             const phaseOk = handAbility.phase === undefined || view.phase === handAbility.phase
             const canUseAbility = inFlash && !flashLocked && phaseOk && !view.pendingChoice
@@ -272,7 +293,7 @@ export function renderHand(view: GameView, ui: UiState): void {
         }
 
         // 手札のバースト効果を使うボタン（handBurstEffectGrant）。通常の使用とは別操作で、使える場面でだけ出す
-        if (handBurstEffectDenial(view, view.you, cardId) === null) {
+        if (isHand && handBurstEffectDenial(view, view.you, cardId) === null) {
             const canUse = !view.pendingChoice && reserve + fieldCores >= cost
             const badge = document.createElement("button")
             badge.className = "hand-ability-badge" + (canUse ? "" : " disabled")
@@ -283,6 +304,6 @@ export function renderHand(view: GameView, ui: UiState): void {
             el.appendChild(badge)
         }
 
-        handEl.appendChild(el)
-    })
+        return el
+    }
 }
