@@ -124,6 +124,19 @@ function main(): void {
             bad++
         }
     }
+    // 確認ページの回答：ng のまま・メモ付きの ok で、表か確定規則へ移したしるし（reflected）が無いものは残りの仕事
+    for (const plan of new Set(plans.map((p) => path.basename(p).split("_")[0]!))) {
+        const file = path.join(__dirname, "../docs/design/answers", `${plan}.json`)
+        if (!fs.existsSync(file)) continue
+        const ans = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, { verdict: string; note?: string; reflected?: true }>
+        for (const [id, a] of Object.entries(ans)) {
+            if (a.reflected) continue
+            if (a.verdict !== "ok") console.log(`❌ ${plan}-${id} の回答が ng のまま（表を直して回答を消すか、reflected を付ける）：${(a.note ?? "").slice(0, 60)}`)
+            else if ((a.note ?? "").trim() !== "") console.log(`❌ ${plan}-${id} のメモが表・確定規則に移っていない（移したら reflected: true）：${a.note!.slice(0, 60)}`)
+            else continue
+            bad++
+        }
+    }
     console.log(bad === 0 ? "食い違いの候補なし" : `候補 ${bad} 件（人が読んで決める）`)
     process.exit(bad === 0 ? 0 : 1)
 }
