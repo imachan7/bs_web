@@ -42,7 +42,7 @@ import { payableFieldCores, payingIsCostOnly, payingNeed, payingRemaining, Payin
 import { renderField } from "./ui/fieldCard"
 import { renderCardDock } from "./ui/cardDock"
 import { layoutSpirits, revealBattlingSpirits, saveSpiritScroll } from "./ui/spiritLayout"
-import { syncEffectNotice } from "./ui/effectNotice"
+import { syncEffectNotice, showEffectEvent, clearEffectNotice, setNoticeSkip } from "./ui/effectNotice"
 import { renderHand } from "./ui/hand"
 import { renderInfo, renderBurst, renderBattle, flashBurstReveal } from "./ui/infoPanels"
 export { activeConstraints, cantActByTimed, hasArmorAgainst, hasGlobalConstraint, hasKeyword, instHasCost, instHasColor, isUntargetableByOpponent }
@@ -314,6 +314,7 @@ function eventBannerText(ev: GameEvent, you: PlayerId): string | null {
         case "magic": return `${ev.cardName} 使用`
         case "burst": return null // 詳しい表示（showDetailBanner）で出す
         case "burstMagicEffect": return null // 同上
+        case "uTrigger": return null // 詳しい表示（showUTriggerBanner）で出す
         case "effect": return null // 解決中の効果の表示（ui/effectNotice.ts）で出す
         case "draw":
             // 自分のドローは手札の増加で分かるため表示しない。相手のドローのみ通知する
@@ -398,9 +399,41 @@ function showDetailBanner(layer: HTMLElement, kind: string, title: string, body:
     b.className = "event-detail-body"
     b.textContent = body
     banner.append(t, b)
-    banner.addEventListener("click", () => banner.remove())
+    banner.addEventListener("click", () => { if (!skipNotice()) banner.remove() })
+    mountDetail(layer, banner, mine)
+}
+
+// 効果の通知は最新の1つだけ。前の通知は置き換える（2026-11-29 ユーザー指摘：いま処理している効果と表示がずれた）
+function mountDetail(layer: HTMLElement, banner: HTMLElement, mine: boolean): void {
+    for (const old of layer.querySelectorAll(".event-detail")) old.remove()
     layer.appendChild(banner)
     setTimeout(() => banner.remove(), mine ? 4000 : 8000)
+}
+
+// 【Uトリガー】で置いた札を並べ、札ごとに「コスト2 ＜ 5 ヒット」と出す。両プレイヤーに出す（ヒットされた側がカウンターを使うか決める）
+function showUTriggerBanner(layer: HTMLElement, ev: Extract<GameEvent, { type: "uTrigger" }>, mine: boolean): void {
+    const banner = document.createElement("div")
+    banner.className = "event-detail event-utrigger"
+    banner.dataset.scene = detailScene
+    banner.dataset.at = String(Date.now())
+    const t = document.createElement("div")
+    t.className = "event-detail-title"
+    t.textContent = `${mine ? "あなた" : "相手"}の ${ev.ultimateName} のUトリガー（コスト${ev.ultimateCost}）${ev.guarded ? "：ガード" : ""}`
+    const row = document.createElement("div")
+    row.className = "utrigger-row"
+    for (const p of ev.placed) {
+        const cell = document.createElement("div")
+        cell.className = `utrigger-cell utrigger-${p.hit}`
+        const verdict = p.hit === "hit" ? `コスト${p.cost} ＜ ${ev.ultimateCost} ヒット` : p.hit === "guard" ? `コスト${p.cost} ガード` : `コスト${p.cost} ≧ ${ev.ultimateCost} ヒットしない`
+        const v = document.createElement("div")
+        v.className = "utrigger-verdict"
+        v.textContent = verdict
+        cell.append(revealCardEl(p.cardId), v)
+        row.appendChild(cell)
+    }
+    banner.append(t, row)
+    banner.addEventListener("click", () => { if (!skipNotice()) banner.remove() })
+    mountDetail(layer, banner, mine)
 }
 
 // 場を離れたカードの位置に、消えていく写しを重ねる（描き直す前に呼ぶ。急に消えたように見えないため）
@@ -572,12 +605,42 @@ export function revealCardEl(id: string, artSize: "lg" | "md" = "md"): HTMLDivEl
 // view.events のうち前回描画より新しいものだけを処理する：
 // 召喚・破壊・マジック・相手ドローはオーバーレイのバナー通知、ライフダメージは
 // 対象プレイヤーのpidを集めて返す（renderInfoでの life-changed クラス付与に使う）
+// 通知の再生。途中のものは短く、Uトリガーの公開はカードとコストを見比べる分だけ長く出す。最後のものは各通知の表示時間のまま残す。
+// 次の回の通知が来たら残りは捨てる（古いものを後から出さない）。通知を押すと次へ進む
+interface NoticeStep { hold: number; run: () => void }
+const HOLD_MS = 1200
+const HOLD_UTRIGGER_MS = 2500
+let playRest: NoticeStep[] = []
+let playTimer: number | undefined
+function playNotices(steps: NoticeStep[]): void {
+    clearTimeout(playTimer)
+    playRest = steps
+    advanceNotice()
+}
+function advanceNotice(): void {
+    clearTimeout(playTimer)
+    const step = playRest.shift()
+    if (!step) return
+    document.getElementById("event-layer")?.querySelectorAll(".event-detail").forEach((e) => e.remove())
+    clearEffectNotice()
+    step.run()
+    if (playRest.length > 0) playTimer = window.setTimeout(advanceNotice, step.hold)
+}
+// 再生の途中なら次へ進む。進めたら true
+function skipNotice(): boolean {
+    if (playRest.length === 0) return false
+    advanceNotice()
+    return true
+}
+setNoticeSkip(skipNotice)
 let effectNoticeEvents: GameEvent[] = []
 function processNewEvents(view: GameView): Set<PlayerId> {
     const layer = document.getElementById("event-layer")
     const lifeDamagedPids = new Set<PlayerId>()
     const newEvents = view.events.filter((ev) => ev.seq > lastEventSeq)
     detailScene = sceneOf(view)
+    // 同じ回に届いた通知は届いた順に1つずつ再生する（最後の1つだけだと、Uトリガーの公開が一瞬も出ずに消えた。2026-11-29）
+    const steps: NoticeStep[] = []
     for (const ev of newEvents) {
         if (ev.type === "lifeDamage") {
             lifeDamagedPids.add(ev.pid)
@@ -589,8 +652,16 @@ function processNewEvents(view: GameView): Set<PlayerId> {
             pendingLeaves.set(ev.instanceId, ev.type === "destroy" ? (ev.vanish ? "vanish" : "destroy") : "bounce")
         }
         const mine = ev.pid === view.you
+        if (ev.type === "effect") {
+            steps.push({ hold: HOLD_MS, run: () => showEffectEvent(ev, view) })
+            continue
+        }
+        if (ev.type === "uTrigger") {
+            if (layer) steps.push({ hold: HOLD_UTRIGGER_MS, run: () => showUTriggerBanner(layer, ev, mine) })
+            continue
+        }
         if (ev.type === "magic" && layer) {
-            showDetailBanner(layer, "magic", `${mine ? "あなた" : "相手"}が ${ev.cardName} を${ev.timing === "triggerCounter" ? "【トリガーカウンター】で使用" : `使用${ev.timing === "flash" ? "（フラッシュ）" : ev.timing === "main" ? "（メイン）" : ""}`}`, ev.cardId !== undefined ? magicEffectText(ev.cardId, ev.timing) : "", mine, ev.timing === "triggerCounter" ? "flash" : ev.timing)
+            steps.push({ hold: HOLD_MS, run: () => showDetailBanner(layer, "magic", `${mine ? "あなた" : "相手"}が ${ev.cardName} を${ev.timing === "triggerCounter" ? "【トリガーカウンター】で使用" : `使用${ev.timing === "flash" ? "（フラッシュ）" : ev.timing === "main" ? "（メイン）" : ""}`}`, ev.cardId !== undefined ? magicEffectText(ev.cardId, ev.timing) : "", mine, ev.timing === "triggerCounter" ? "flash" : ev.timing) })
             continue
         }
         if (ev.type === "burst" && layer) {
@@ -598,13 +669,13 @@ function processNewEvents(view: GameView): Set<PlayerId> {
                 flashBurstReveal(ev.pid, ev.cardId)
                 showBurstCard(ev.cardId, mine)
             }
-            showDetailBanner(layer, "burst", `${mine ? "あなた" : "相手"}の ${ev.cardName} バースト発動`, ev.cardId !== undefined ? burstEffectText(ev.cardId) : "", mine, "burst")
+            steps.push({ hold: HOLD_MS, run: () => showDetailBanner(layer, "burst", `${mine ? "あなた" : "相手"}の ${ev.cardName} バースト発動`, ev.cardId !== undefined ? burstEffectText(ev.cardId) : "", mine, "burst") })
             continue
         }
         // バーストのあとに発揮するメイン効果・フラッシュ効果。何の効果を発揮したかを出す（2026-11-25 ユーザー指摘：絶甲氷盾のフラッシュ効果の中身が分からなかった）
         if (ev.type === "burstMagicEffect" && layer) {
             const label = ev.timing === "flash" ? "フラッシュ" : "メイン"
-            showDetailBanner(layer, "burst", `${mine ? "あなた" : "相手"}の ${ev.cardName} の${label}効果を発揮`, magicEffectText(ev.cardId, ev.timing), mine, ev.timing)
+            steps.push({ hold: HOLD_MS, run: () => showDetailBanner(layer, "burst", `${mine ? "あなた" : "相手"}の ${ev.cardName} の${label}効果を発揮`, magicEffectText(ev.cardId, ev.timing), mine, ev.timing) })
             continue
         }
         if (ev.type === "reveal") {
@@ -622,6 +693,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
     if (newEvents.length > 0) {
         lastEventSeq = newEvents.reduce((max, ev) => Math.max(max, ev.seq), lastEventSeq)
     }
+    if (steps.length > 0) playNotices(steps)
     flushPendingLeaves(view)
     closeStaleDetails()
     effectNoticeEvents = newEvents

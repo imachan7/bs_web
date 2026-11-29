@@ -55,6 +55,28 @@ function dismiss(): void {
     showNext()
 }
 
+// 通知の再生（renderer.ts）が次の通知へ移るとき、この帯を消す
+export function clearEffectNotice(): void {
+    queue = []
+    if (current?.timer !== undefined) clearTimeout(current.timer)
+    current = null
+    document.getElementById("effect-notice")?.remove()
+}
+
+// 再生中に通知を押したとき、次へ進める側（renderer.ts）に任せる。進めたら true
+let skipHook: () => boolean = () => false
+export function setNoticeSkip(fn: () => boolean): void {
+    skipHook = fn
+}
+
+// 効果の通知を、待たせずにいま出す（再生の順番は renderer.ts が決める）
+export function showEffectEvent(ev: EffectEvent, view: GameView): void {
+    lastView = view
+    clearEffectNotice()
+    queue = [{ ev }]
+    showNext()
+}
+
 function showNext(): void {
     const item = queue.shift()
     const host = document.getElementById("center-info-area")
@@ -86,6 +108,7 @@ function showNext(): void {
     text.appendChild(b)
     // 中身が途中で切れているときは、1回目のタップで全部を開き（開いている間は時間で消さない）、2回目で閉じる
     box.addEventListener("click", () => {
+        if (skipHook()) return
         if (box.classList.contains("truncated") && !box.classList.contains("expanded")) {
             box.classList.add("expanded")
             return
@@ -106,7 +129,6 @@ function showNext(): void {
 export function syncEffectNotice(view: GameView, newEvents: GameEvent[]): void {
     lastView = view
     for (const ev of newEvents) {
-        if (ev.type === "effect") queue.push({ ev })
         if (ev.type === "magic" || ev.type === "burst" || ev.type === "burstMagicEffect") cuts.push(ev.logAt)
     }
     // 出している通知より前の位置は要らない

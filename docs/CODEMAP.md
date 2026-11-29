@@ -1860,6 +1860,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/ui/effectNotice.ts
 
 - `effectBodyText`（fn）：見出し行から次の見出し行の手前までの本文。見出し行は Lv1･Lv2『…』／【合体時】Lv2『…』のように行頭が見出しの形
+- `clearEffectNotice`（fn）：通知の再生（renderer.ts）が次の通知へ移るとき、この帯を消す
+- `setNoticeSkip`（fn）
+- `showEffectEvent`（fn）：効果の通知を、待たせずにいま出す（再生の順番は renderer.ts が決める）
 - `syncEffectNotice`（fn）：描画のたびに呼ぶ。新しい出来事を並べ、選び終わっていれば消し、発生源のカードを光らせ直す（描き直しで class が落ちるため）
 
 ## public/src/ui/fieldCard.ts

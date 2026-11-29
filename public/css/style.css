@@ -431,12 +431,12 @@ button:active {
 #event-layer {
     position: absolute;
     top: 60px;
-    left: 50%;
-    transform: translateX(-50%);
+    left: 16px;
+    max-width: 320px;
     z-index: 50;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     gap: 6px;
     pointer-events: none;
 }
@@ -2439,7 +2439,7 @@ body:has(#notice-banner:not(.hidden)) {
 .event-detail {
     pointer-events: auto;
     cursor: pointer;
-    max-width: min(560px, calc(100vw - 32px));
+    max-width: min(320px, calc(100vw - 32px));
     padding: 12px 18px;
     border-radius: 10px;
     background: rgba(26, 29, 36, 0.95);
@@ -2451,6 +2451,14 @@ body:has(#notice-banner:not(.hidden)) {
 .event-detail.event-magic { border-color: #8e6cf0; }
 .event-detail.event-burst { border-color: #e0524a; }
 .event-detail.event-reveal { border-color: #4fb3d9; }
+.event-detail.event-utrigger { border-color: #e8b64a; }
+.utrigger-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.utrigger-cell { width: 84px; }
+.utrigger-cell .reveal-card { width: 84px; min-height: 118px; }
+.utrigger-verdict { margin-top: 3px; font-size: 11px; font-weight: 700; text-align: center; }
+.utrigger-hit .utrigger-verdict { color: #e0524a; }
+.utrigger-guard .utrigger-verdict { color: #4fb3d9; }
+.utrigger-miss .utrigger-verdict { color: var(--text-muted); }
 .event-detail-title { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
 .timing-icon { width: 1.25em; height: 1.25em; vertical-align: -0.25em; margin-right: 4px; }
 .event-detail-body { font-size: 13px; line-height: 1.5; white-space: pre-wrap; color: var(--text-muted); }
@@ -2968,3 +2976,15 @@ body:has(#notice-banner:not(.hidden)) {
 /* アルティメットの縁：色と金が斜めに混ざる（案B。2026-11-29 ユーザー決定。見本は public/dev/ultimate-look.html）。
    fieldCard.ts がインラインで --frame を入れるので、上書きには !important が要る */
 .spirit-zone .card.ultimate { --frame: linear-gradient(135deg, var(--c-main) 0%, var(--c-main) 18%, #f6dc8a 30%, #a37a1f 38%, var(--c-main) 50%, var(--c-sub) 62%, #f6dc8a 74%, #a37a1f 82%, var(--c-sub) 100%) !important; border-width: 4px; }
+
+/* PC は効果の通知（#effect-notice）も #event-layer と同じ左上に出す。再生は1つずつ（renderer.ts の playNotices）なので両方は重ならない。スマホは盤面中央の帯のまま */
+@media (min-width: 769px) {
+    #effect-notice {
+        position: fixed;
+        top: 60px;
+        left: 16px;
+        z-index: 50;
+        width: 320px;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    }
+}

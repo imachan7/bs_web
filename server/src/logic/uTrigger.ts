@@ -10,6 +10,7 @@ import { timedContentsOn } from "../../../shared/rules"
 import { instBaseCost } from "../../../shared/rules/level"
 import { isUTriggerGuard, uTriggerVerdict } from "../../../shared/rules/uTrigger"
 import { requestChoice } from "./targeting"
+import { emitEvent } from "./EffectModules"
 import { counterCandidates, counterEntryOf, guardsHit } from "./uTriggerCounter"
 
 type UTriggerAction = Extract<EffectAction, { type: "uTrigger" }>
@@ -68,11 +69,17 @@ function withUTriggerHits(a: EffectAction, hits: number): EffectAction {
     return a
 }
 
+// 画面に置いた札とコストの比べ方を見せる（判定は済んだ値をそのまま渡す）
+function emitUTriggerView(ctx: ActionCtx, ult: CardInstance, placed: UTriggerProgress["placed"], guarded?: true): void {
+    emitEvent(ctx.state, { type: "uTrigger", pid: ctx.owner, ultimateName: ctx.sourceName, ultimateCost: instBaseCost(ult), placed: placed.map((p) => ({ cardId: p.cardId, cost: getCard(p.cardId).cost, hit: p.verdict })), ...(guarded ? { guarded } : {}), logAt: ctx.state.log.length })
+}
+
 // 段2 のあと：ヒットなら窓（段3）を挟んで段4 へ
 function uTriggerStart(ctx: ActionCtx, action: UTriggerAction): void {
     const { self } = ctx
     if (self === null) return
     const placed = uTriggerJudge(self, uTriggerPlace(ctx, action.count))
+    if (placed.length > 0) emitUTriggerView(ctx, self, placed)
     const progress: UTriggerProgress = { stage: "after", ultimateInstanceId: self.instanceId, placed }
     const n = placed.filter((p) => p.verdict === "hit").length
     const battle = ctx.state.battle
@@ -94,6 +101,7 @@ function uTriggerWindow(ctx: ActionCtx, action: UTriggerAction, progress: UTrigg
         const guard = guardsHit(getCard(cardId), hitCardId)
         const again: UTriggerProgress = { ...progress, ...(guard ? { guardedAll: true as const } : {}) }
         delete again.counterCardId
+        if (guard && self !== null) emitUTriggerView(ctx, self, progress.placed, true)
         ctx.resolve({ type: "sequence", actions: [{ type: "uTriggerCounterUse", cardId, guard, ultimateInstanceId: progress.ultimateInstanceId }, { ...action, progress: again }] })
     }
     if (chosenOption !== undefined) {
