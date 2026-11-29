@@ -148,6 +148,67 @@ const COLOR_HEX: Record<Color, string> = {
     blue: "#2E75B6",
 }
 
+// バースト発動時の6色別ビジュアルパレット（覇王アニメ風の光柱・放射閃光・破片カラー）
+interface BurstColorTheme {
+    main: string
+    bright: string
+    deep: string
+    mid: string
+    stripe: string
+    callSign: string
+}
+
+const BURST_COLOR_THEME: Record<Color, BurstColorTheme> = {
+    red: {
+        main: "#E03A24",
+        bright: "#FFB15E",
+        deep: "#240807",
+        mid: "#42110E",
+        stripe: "rgba(232, 74, 46, 0.22)",
+        callSign: "紅蓮バースト",
+    },
+    purple: {
+        main: "#9345DE",
+        bright: "#DF9EFF",
+        deep: "#180926",
+        mid: "#31124D",
+        stripe: "rgba(155, 82, 230, 0.22)",
+        callSign: "冥紫バースト",
+    },
+    green: {
+        main: "#27AD54",
+        bright: "#96F5B0",
+        deep: "#081F11",
+        mid: "#113D22",
+        stripe: "rgba(52, 204, 106, 0.2)",
+        callSign: "疾風バースト",
+    },
+    white: {
+        main: "#C2D8E8",
+        bright: "#F7FCFF",
+        deep: "#121C26",
+        mid: "#233545",
+        stripe: "rgba(206, 228, 245, 0.18)",
+        callSign: "白銀バースト",
+    },
+    yellow: {
+        main: "#E5B429",
+        bright: "#FFF3A8",
+        deep: "#241B05",
+        mid: "#45330B",
+        stripe: "rgba(238, 194, 56, 0.22)",
+        callSign: "聖光バースト",
+    },
+    blue: {
+        main: "#267FE0",
+        bright: "#8AD0FF",
+        deep: "#07182E",
+        mid: "#10325C",
+        stripe: "rgba(54, 146, 240, 0.22)",
+        callSign: "蒼海バースト",
+    },
+}
+
 interface CachedCardRect {
     x: number
     y: number
@@ -581,22 +642,30 @@ function extractMagicSummary(card: CardData | null, timing: "main" | "flash" | u
 }
 
 // ---------------------------------------------------------------------------
-// 3. バースト発動演出（バースト枠衝撃波＋専用バースト開放カットイン）
+// 3. バースト発動演出（覇王風：バースト枠衝撃 → 属性色の光柱＆放射閃光 → 裏→表3Dカード反転＆破片飛散）
 // ---------------------------------------------------------------------------
-function playBurstActivationVfx(card: CardData | null, cardName: string, isMine: boolean, mode: VfxMode): void {
+function playBurstActivationVfx(
+    card: CardData | null,
+    cardName: string,
+    isMine: boolean,
+    mode: VfxMode,
+    overrideColor?: Color,
+): void {
     const layers = ensureLayers()
     if (!layers) return
 
-    const color: Color = card?.colors[0] ?? "red"
-    const hex = COLOR_HEX[color]
+    const color: Color = overrideColor ?? card?.colors[0] ?? "red"
+    const theme = BURST_COLOR_THEME[color]
 
-    // 1. バースト枠からの衝撃波＆枠フラッシュ
+    // 1. バースト枠からの属性カラー衝撃波＆枠フラッシュ
     const burstZone = document.getElementById(isMine ? "my-burst" : "opp-burst")
     if (burstZone) {
+        burstZone.style.setProperty("--vfx-b-main", theme.main)
+        burstZone.style.setProperty("--vfx-b-bright", theme.bright)
         burstZone.classList.remove("vfx-burst-erupt")
         void burstZone.offsetWidth
         burstZone.classList.add("vfx-burst-erupt")
-        window.setTimeout(() => burstZone.classList.remove("vfx-burst-erupt"), 750)
+        window.setTimeout(() => burstZone.classList.remove("vfx-burst-erupt"), 850)
 
         const pos = centerInBoard(burstZone)
         if (pos) {
@@ -604,47 +673,65 @@ function playBurstActivationVfx(card: CardData | null, cardName: string, isMine:
             ring.className = "pc-vfx-ring burst-open"
             ring.style.left = `${pos.x}px`
             ring.style.top = `${pos.y}px`
-            ring.style.setProperty("--vfx-color", hex)
+            ring.style.setProperty("--vfx-b-main", theme.main)
+            ring.style.setProperty("--vfx-b-bright", theme.bright)
             layers.overlay.appendChild(ring)
-            window.setTimeout(() => ring.remove(), 820)
+            window.setTimeout(() => ring.remove(), 880)
         }
     }
 
     if (mode === "minimal") return
 
-    // 2. 専用バースト開放カットイン帯（斜めスラッシュ＋警戒帯＋バースト条件見出し）
+    // 2. 属性色別のフルバースト開放シーケンス（光柱＋放射閃光＋8方向破片＋裏→表3Dフリップカード＋帯）
     clearActiveCenterCutin(layers.overlay)
 
     const stage = document.createElement("div")
-    stage.className = `pc-vfx-burst-stage ${isMine ? "mine" : "opp"}`
-    stage.style.setProperty("--vfx-c1", hex)
+    stage.className = `pc-vfx-burst-stage color-${color} ${isMine ? "mine" : "opp"}`
+    stage.style.setProperty("--vfx-b-main", theme.main)
+    stage.style.setProperty("--vfx-b-bright", theme.bright)
+    stage.style.setProperty("--vfx-b-deep", theme.deep)
+    stage.style.setProperty("--vfx-b-mid", theme.mid)
+    stage.style.setProperty("--vfx-b-stripe", theme.stripe)
 
-    // 対角に走る封印解除スラッシュ
+    // (A) 盤面を貫く属性色の光柱
+    const pillar = document.createElement("div")
+    pillar.className = "pc-vfx-burst-pillar"
+    stage.appendChild(pillar)
+
+    // (B) 放射状の幾何学バースト閃光レイ
+    const rays = document.createElement("div")
+    rays.className = "pc-vfx-burst-rays"
+    stage.appendChild(rays)
+
+    // (C) 対角に走る封印解除エネルギー斬撃
     const slash = document.createElement("div")
     slash.className = "pc-vfx-burst-slash"
     stage.appendChild(slash)
 
+    // (D) 8方向へ飛び散る属性カラーの菱形エネルギー破片
+    const shardAngles = [-155, -125, -62, -26, 22, 58, 128, 158]
+    const shardBox = document.createElement("div")
+    shardBox.className = "pc-vfx-burst-shards"
+    for (let i = 0; i < shardAngles.length; i++) {
+        const s = document.createElement("span")
+        s.className = "pc-vfx-burst-shard"
+        const deg = shardAngles[i]!
+        const rad = (deg * Math.PI) / 180
+        const dist = i % 2 === 0 ? 290 : 210
+        s.style.setProperty("--sx", `${Math.round(Math.cos(rad) * dist)}px`)
+        s.style.setProperty("--sy", `${Math.round(Math.sin(rad) * dist * 0.65)}px`)
+        s.style.setProperty("--srot", `${deg}deg`)
+        shardBox.appendChild(s)
+    }
+    stage.appendChild(shardBox)
+
+    // (E) 中央カットイン帯（左に裏向き→表向き3Dフリップカード、右にバースト発動見出し＆カード名）
     const band = document.createElement("div")
     band.className = "pc-vfx-burst-band"
 
-    const artUrl = card ? cardImageUrl(card.cardId, "lg") : null
     const visual = document.createElement("div")
     visual.className = "pc-vfx-burst-visual"
-    if (artUrl) {
-        const frame = document.createElement("div")
-        frame.className = "pc-vfx-burst-art-frame"
-        const img = document.createElement("img")
-        img.src = artUrl
-        img.alt = ""
-        img.onerror = () => {
-            frame.remove()
-            visual.appendChild(buildBurstCrest(color))
-        }
-        frame.appendChild(img)
-        visual.appendChild(frame)
-    } else {
-        visual.appendChild(buildBurstCrest(color))
-    }
+    visual.appendChild(buildBurstFlipCard(card, cardName, color))
 
     const copy = document.createElement("div")
     copy.className = "pc-vfx-burst-copy"
@@ -661,14 +748,18 @@ function playBurstActivationVfx(card: CardData | null, cardName: string, isMine:
     tag.className = "pc-vfx-burst-tag"
     tag.textContent = isMine ? "バースト発動" : "相手バースト発動"
 
+    const callEl = document.createElement("span")
+    callEl.className = "pc-vfx-burst-callsign"
+    callEl.textContent = theme.callSign
+
+    meta.append(icon, tag, callEl)
+
     const cond = extractBurstCondition(card)
     if (cond) {
         const condEl = document.createElement("span")
         condEl.className = "pc-vfx-burst-cond"
         condEl.textContent = cond
-        meta.append(icon, tag, condEl)
-    } else {
-        meta.append(icon, tag)
+        meta.appendChild(condEl)
     }
 
     const title = document.createElement("div")
@@ -687,20 +778,61 @@ function playBurstActivationVfx(card: CardData | null, cardName: string, isMine:
     activeCutinTimer = window.setTimeout(() => {
         stage.remove()
         activeCutinTimer = null
-    }, 1580)
+    }, 1820)
 }
 
-function buildBurstCrest(color: Color): HTMLElement {
+// 裏面（/imgs/card-back.jpg）から表面（カード画像 or 属性クレスト面）へ高速3D回転して開くカード要素
+function buildBurstFlipCard(card: CardData | null, cardName: string, color: Color): HTMLElement {
+    const scene = document.createElement("div")
+    scene.className = "pc-vfx-burst-flip-scene"
+
+    const inner = document.createElement("div")
+    inner.className = "pc-vfx-burst-flip-card"
+
+    // 裏面（セット状態のバトスピカード裏）
+    const back = document.createElement("div")
+    back.className = "pc-vfx-burst-face back"
+    const backImg = document.createElement("img")
+    backImg.src = "/imgs/card-back.jpg"
+    backImg.alt = ""
+    back.appendChild(backImg)
+
+    // 表面（アート解放時は実カード絵、未解放時は属性シンボル紋章カード）
+    const front = document.createElement("div")
+    front.className = "pc-vfx-burst-face front"
+    const artUrl = card ? cardImageUrl(card.cardId, "lg") : null
+    if (artUrl) {
+        const img = document.createElement("img")
+        img.src = artUrl
+        img.alt = ""
+        img.onerror = () => {
+            img.remove()
+            front.appendChild(buildBurstCrestFace(color, cardName))
+        }
+        front.appendChild(img)
+    } else {
+        front.appendChild(buildBurstCrestFace(color, cardName))
+    }
+
+    inner.append(back, front)
+    scene.appendChild(inner)
+    return scene
+}
+
+function buildBurstCrestFace(color: Color, cardName: string): HTMLElement {
     const crest = document.createElement("div")
     crest.className = "pc-vfx-burst-crest"
+    const topTag = document.createElement("span")
+    topTag.className = "pc-vfx-burst-crest-tag"
+    topTag.textContent = "BURST"
     const sym = document.createElement("img")
     sym.src = SYMBOL_IMG[color]
     sym.alt = ""
     sym.className = "pc-vfx-crest-sym"
-    const tag = document.createElement("span")
-    tag.className = "pc-vfx-burst-crest-tag"
-    tag.textContent = "BURST"
-    crest.append(sym, tag)
+    const label = document.createElement("span")
+    label.className = "pc-vfx-burst-crest-name"
+    label.textContent = cardName
+    crest.append(topTag, sym, label)
     return crest
 }
 
@@ -837,16 +969,37 @@ function playKeywordVfx(
             break
         }
         case "holy": {
-            // 【聖命】：自分のライフポッドに金色光輪
+            // 【聖命】：発動元→自分のライフポッドへの金色回復軌跡＋光輪＋「+1 ライフ回復」浮上
             const myLife = document.getElementById(actorIsMine ? "mat-life-self" : "mat-life-opp")
             const lPos = myLife ? centerInBoard(myLife) : null
+            const srcPos = cardPos ?? (() => {
+                const area = document.getElementById(actorIsMine ? "my-spirits" : "opp-spirits")
+                return area ? centerInBoard(area) : null
+            })()
+            if (myLife) {
+                myLife.classList.remove("vfx-life-heal")
+                void myLife.offsetWidth
+                myLife.classList.add("vfx-life-heal")
+                window.setTimeout(() => myLife.classList.remove("vfx-life-heal"), 820)
+            }
+            if (srcPos && lPos) {
+                drawCurvedReturnArc(layers.svg, srcPos.x, srcPos.y, lPos.x, lPos.y, "#F0CB5A", "deck")
+            }
             if (lPos) {
                 const halo = document.createElement("div")
                 halo.className = "pc-vfx-kw-holy"
                 halo.style.left = `${lPos.x}px`
                 halo.style.top = `${lPos.y}px`
                 layers.overlay.appendChild(halo)
-                window.setTimeout(() => halo.remove(), 880)
+                window.setTimeout(() => halo.remove(), 920)
+
+                const pop = document.createElement("div")
+                pop.className = "pc-vfx-life-heal-pop"
+                pop.style.left = `${lPos.x}px`
+                pop.style.top = `${lPos.y}px`
+                pop.textContent = "+1 聖命"
+                layers.overlay.appendChild(pop)
+                window.setTimeout(() => pop.remove(), 1100)
             }
             break
         }
@@ -1582,18 +1735,43 @@ export function previewBattleVfx(kind: string): void {
         playMagicCastVfx(card, card?.name ?? "ヴィクトリーファイア", "main", true, "on")
         return
     }
-    if (kind === "burst" || kind === "burst-mine") {
-        const card = findSampleCard(["BS14-X01", "BS14-099", "BS16-X01"])
-        playBurstActivationVfx(card, card?.name ?? "龍の覇王ジーク・ヤマト・フリード", true, "on")
+    if (kind === "burst" || kind === "burst-mine" || kind === "burst-red") {
+        const card = findSampleCard(["BS14-X01", "BS16-X01", "SD06-X01", "BS14-091"])
+        playBurstActivationVfx(card, card?.name ?? "龍の覇王ジーク・ヤマト・フリード", true, "on", "red")
+        return
+    }
+    if (kind === "burst-purple") {
+        const card = findSampleCard(["BS14-X02", "BS14-096", "BS14-095", "BS14-020"])
+        playBurstActivationVfx(card, card?.name ?? "呪の覇王カオティック・セイメイ", true, "on", "purple")
+        return
+    }
+    if (kind === "burst-green") {
+        const card = findSampleCard(["BS14-X03", "BS14-099", "BS14-030"])
+        playBurstActivationVfx(card, card?.name ?? "風の覇王ドルクス・ウシワカ", true, "on", "green")
+        return
+    }
+    if (kind === "burst-white") {
+        const card = findSampleCard(["BS14-X04", "SD06-016", "BS14-103", "BS14-105"])
+        playBurstActivationVfx(card, card?.name ?? "氷の覇王ミブロック・バラガン", true, "on", "white")
+        return
+    }
+    if (kind === "burst-yellow") {
+        const card = findSampleCard(["BS15-X05", "BS14-055", "BS14-107"])
+        playBurstActivationVfx(card, card?.name ?? "光の覇王ルナアーク・カグヤ", true, "on", "yellow")
+        return
+    }
+    if (kind === "burst-blue") {
+        const card = findSampleCard(["BS15-X06", "BS14-061", "BS14-112"])
+        playBurstActivationVfx(card, card?.name ?? "鉄の覇王サイゴード・ゴレム", true, "on", "blue")
         return
     }
     if (kind === "burst-opp") {
-        const card = findSampleCard(["BS14-099", "BS16-X01", "BS14-X01"])
-        playBurstActivationVfx(card, card?.name ?? "絶甲氷盾", false, "on")
+        const card = findSampleCard(["BS14-X04", "BS14-103", "BS14-X01"])
+        playBurstActivationVfx(card, card?.name ?? "氷の覇王ミブロック・バラガン", false, "on")
         return
     }
     if (kind === "burst-magic") {
-        const card = findSampleCard(["BS14-099", "SD01-039"])
+        const card = findSampleCard(["SD06-016", "BS14-103", "BS14-099"])
         playMagicCastVfx(card, card?.name ?? "絶甲氷盾", "flash", true, "on", true)
         return
     }
@@ -1841,13 +2019,23 @@ const STUDIO_SECTIONS: readonly StudioSection[] = [
         ],
     },
     {
-        title: "マジック・バースト",
+        title: "バースト発動（6色別）",
+        items: [
+            { id: "burst-red", label: "バースト：赤", tone: "red" },
+            { id: "burst-purple", label: "バースト：紫", tone: "purple" },
+            { id: "burst-green", label: "バースト：緑", tone: "green" },
+            { id: "burst-white", label: "バースト：白", tone: "white" },
+            { id: "burst-yellow", label: "バースト：黄", tone: "yellow" },
+            { id: "burst-blue", label: "バースト：青", tone: "blue" },
+            { id: "burst-opp", label: "相手バースト発動", tone: "white" },
+            { id: "burst-magic", label: "バースト後マジック", tone: "gold" },
+        ],
+    },
+    {
+        title: "マジック",
         items: [
             { id: "magic-flash", label: "フラッシュマジック", tone: "gold" },
             { id: "magic-main", label: "メインマジック", tone: "red" },
-            { id: "burst-mine", label: "バースト発動（自分）", tone: "crimson" },
-            { id: "burst-opp", label: "バースト発動（相手）", tone: "crimson" },
-            { id: "burst-magic", label: "バースト後マジック", tone: "gold" },
         ],
     },
     {
@@ -1908,6 +2096,27 @@ export function toggleVfxTestPanel(forceOpen?: boolean): void {
     if (btn) btn.setAttribute("aria-expanded", String(nextOpen))
 }
 
+let studioAutoHideTimer: number | null = null
+let studioAutoHideEnabled = true
+
+// 演出再生中、テストパネルを一時的に退避して盤面の隅（自分のライフ・バースト枠等）まで完全に視認できるようにする
+function flashHideStudioForDemo(kind: string): void {
+    if (!studioAutoHideEnabled) return
+    const panel = document.getElementById("pc-vfx-studio")
+    if (!panel || panel.classList.contains("hidden")) return
+    const duration =
+        kind.startsWith("burst") ? 1850
+            : kind.startsWith("summon") && kind !== "summon-normal" ? 1600
+                : kind.startsWith("magic") ? 1400
+                    : 1250
+    panel.classList.add("playing-hidden")
+    if (studioAutoHideTimer !== null) window.clearTimeout(studioAutoHideTimer)
+    studioAutoHideTimer = window.setTimeout(() => {
+        panel.classList.remove("playing-hidden")
+        studioAutoHideTimer = null
+    }, duration)
+}
+
 function ensureVfxTestPanel(): HTMLElement | null {
     const host = document.getElementById("game")
     if (!host) return null
@@ -1926,9 +2135,15 @@ function ensureVfxTestPanel(): HTMLElement | null {
     heading.className = "pc-vfx-studio-title"
     heading.textContent = "演出テスト"
 
-    const hint = document.createElement("span")
-    hint.className = "pc-vfx-studio-hint"
-    hint.textContent = "ボタンを押して個別再生"
+    const sideBtn = document.createElement("button")
+    sideBtn.type = "button"
+    sideBtn.className = "pc-vfx-studio-mini"
+    sideBtn.textContent = "右へ"
+    sideBtn.title = "パネルを左右に切り替え"
+    sideBtn.addEventListener("click", () => {
+        const right = panel!.classList.toggle("dock-right")
+        sideBtn.textContent = right ? "左へ" : "右へ"
+    })
 
     const closeBtn = document.createElement("button")
     closeBtn.type = "button"
@@ -1937,7 +2152,21 @@ function ensureVfxTestPanel(): HTMLElement | null {
     closeBtn.textContent = "×"
     closeBtn.addEventListener("click", () => toggleVfxTestPanel(false))
 
-    header.append(heading, hint, closeBtn)
+    header.append(heading, sideBtn, closeBtn)
+
+    // 再生中にパネルを自動退避するスイッチ（左端のライフ・バースト演出を遮らないため既定ON）
+    const optBar = document.createElement("label")
+    optBar.className = "pc-vfx-studio-opt"
+    const chk = document.createElement("input")
+    chk.type = "checkbox"
+    chk.checked = true
+    chk.addEventListener("change", () => {
+        studioAutoHideEnabled = chk.checked
+        if (!studioAutoHideEnabled) panel!.classList.remove("playing-hidden")
+    })
+    const optText = document.createElement("span")
+    optText.textContent = "再生中だけパネルを隠して全体を見る"
+    optBar.append(chk, optText)
 
     const body = document.createElement("div")
     body.className = "pc-vfx-studio-body"
@@ -1958,14 +2187,17 @@ function ensureVfxTestPanel(): HTMLElement | null {
             b.className = `pc-vfx-studio-btn${item.tone ? ` tone-${item.tone}` : ""}`
             b.dataset.vfxDemo = item.id
             b.textContent = item.label
-            b.addEventListener("click", () => previewBattleVfx(item.id))
+            b.addEventListener("click", () => {
+                flashHideStudioForDemo(item.id)
+                previewBattleVfx(item.id)
+            })
             grid.appendChild(b)
         }
         group.appendChild(grid)
         body.appendChild(group)
     }
 
-    panel.append(header, body)
+    panel.append(header, optBar, body)
     host.appendChild(panel)
     return panel
 }
