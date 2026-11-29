@@ -6,7 +6,7 @@ export type EffectDefCost =
           id: string
           kind: "symbolWhenSummoning" // 自分が team／minCost に合うスピリットカードを召喚する時、このカードに color のシンボルを count 個（省略時1）追加する（shared/cost.ts の軽減計算で足す）
           levels: number[] | null
-          color: Color
+          color: Color | "summoned" // "summoned"＝追加する各シンボルが、召喚するカードの色のどれとしても数えられる
           count?: number
           team?: string
           minCost?: number
@@ -54,6 +54,7 @@ export type EffectDefCost =
           kind: "summonPayOff" // 発生源が場にありレベル有効の間、持ち主が pick に合う手札のカードを召喚するとき、destroy の個体を破壊することを追加コストに、召喚コストを treatAs の形で払ったものとして扱える（任意。Summon アクションの payOffInstanceId で指定）。【合体時】は whileCombined
           levels: number[] | null
           pick: CardPick
+          payBy?: "exhaust" // 省略＝破壊。exhaust は破壊でなく疲労（destroy:"self" のときだけ。回復状態の発生源だけが候補）
           destroy: "self" | "brave" // brave＝発生源に合体しているブレイヴ1つ
           treatAs: "braveCost" | "fullReduction" // braveCost＝軽減後の支払うコストから、破壊したブレイヴの印刷コストだけ引く（Q4478）。fullReduction＝軽減シンボルをすべて満たしたものとして軽減を計算する（Q4566）
           whileCombined?: true
@@ -205,7 +206,9 @@ export type EffectDefCost =
           id: string
           kind: "reductionAlsoColor" // 持ち主の手札の対象カードの軽減シンボルすべてを、印刷の色のまま color としても数える（追加。赤の軽減も残る：BS22 Q22534）
           levels: number[] | null
-          color: Color
+          color?: Color
+          colors?: Color[] // scope:"self" のとき複数色を1エントリで書く
+          scope?: "self" // 手札のこのカード自身の軽減シンボルに効く（場に無くても発揮。selfOnly の reductionGrant と同じ扱い）
           cardColor?: Color
           cardTypes?: CardType[]
           phase?: Phase

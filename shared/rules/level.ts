@@ -206,7 +206,7 @@ export function isTrashReturnAtEndStep(cardId: string): boolean {
 // （kind:"vanillaAsGrant"。refreshLevelAsOverrides が CardInstance.treatedAsVanillaContinuous を都度再構築する）。
 // **場のインスタンスを判定するときは必ずこちらを使う**（isVanillaCard を直接呼ぶと付与が無言で無視される）
 export function instIsVanilla(inst: CardInstance): boolean {
-    if (inst.treatedAsVanillaContinuous === true) return true
+    if (inst.treatedAsVanillaContinuous === true || inst.timedVanillaAs === true) return true
     // このターンだけスピリットとして扱われているネクサスは「効果の記述なし」（BS03ゴーレムクラフト）
     if (inst.asSpiritThisTurn !== undefined) return true
     return isVanillaCard(card(inst.cardId))

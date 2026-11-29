@@ -5,6 +5,7 @@ import { battlers } from "../../../../shared/rules/level"
 import { requestActivationConfirm } from "../targeting"
 import { markPayConfirmed, unpayableLine } from "../actions/pay"
 import { negateBurstActivation } from "../burstNegate"
+import { withBurstEventCount, withEventCards } from "../eventCards"
 import { burstActivationFee, burstFeeUnpayable, payBurstActivationFee } from "../burstActivationFee"
 import { withEffectTax } from "../effectTax"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
@@ -179,7 +180,7 @@ function tryBurstMagicFreeOrThenPay(
     const canPay = payEntry !== undefined && canPayMagicCost(state, pid, payCost)
     const resolveFree = (entry: ReturnType<typeof magicEntry>): void => {
         if (!entry) return
-        announceBurstMagicEffect(state, pid, cardId, entry.timing)
+        announceBurstMagicEffect(state, pid, cardId, entry.timing as "main" | "flash")
         // マジックの「使用」ではないのでresolveMagicは通さない（Q22399。docs/design/BURST.md §7.1）
         resolveAction(state, pid, null, markPayConfirmed(entry.action), undefined, magicEffectiveColors(state, pid, card), "magic", undefined, undefined, cardId)
     }
@@ -188,7 +189,7 @@ function tryBurstMagicFreeOrThenPay(
         if (flashEntry) return resolveFree(flashEntry)
         if (mainEntry) return resolveFree(mainEntry)
         if (canPay && payEntry) {
-            announceBurstMagicEffect(state, pid, cardId, payEntry.timing)
+            announceBurstMagicEffect(state, pid, cardId, payEntry.timing as "main" | "flash")
             payMagicCostThenResolve(state, pid, cardId, payCost, payEntry.action)
         }
         return
@@ -259,6 +260,8 @@ export function finishSummonEffect(state: GameState): void {
     const src = state.summonEffectSources?.pop()
     if (src === undefined) return
     if (!src.resolved || state.winner) return
+    // 「相手の『召喚時』発揮後」は、アルティメットの召喚時には発動しない（B9）。lastOpponentSummonEffect も立てない
+    if (src.cardId !== undefined && getCard(src.cardId).type === "ultimate") return
     if (src.cardId !== undefined && src.level !== undefined) state.lastOpponentSummonEffect = { cardId: src.cardId, level: src.level }
     fireFieldEventTriggers(state, opponentOf(src.pid), "opponentSummonEffectResolved", undefined, src.colors, undefined, undefined, { costs: [src.cost] })
 }
@@ -328,6 +331,8 @@ export function fireBurstOnEvent(
         costs?: number[]
         members?: { colors: Color[]; cost: number; families: string[] }[]
         lifeLossByNoOwnBurst?: boolean
+        destroyedCardIds?: string[]
+        count?: number
     },
     setCardId?: string | null, // 確認を後回しにした経路だけ渡る（EventBurstCheck.setCardId）
 ): void {
@@ -342,7 +347,12 @@ export function fireBurstOnEvent(
         if (burstCardId === null) continue
         if (setCardId !== undefined && setCardId !== burstCardId) continue
         // 宣言済みで適用を待っているバーストは、同じ解決の中の次の条件で宣言し直さない
-        if (state.declaredBursts?.some((d) => d.pid === holderPid && d.cardId === burstCardId)) continue
+        // opponentHandAdded は、同じ効果の中の2回目以降に増えた枚数を宣言済みの分へ足す（2枚引いてさらに2枚引けば4。Q26608）
+        const declared = state.declaredBursts?.find((d) => d.pid === holderPid && d.cardId === burstCardId)
+        if (declared !== undefined) {
+            if (event === "opponentHandAdded" && declared.event === event && eventInfo?.count !== undefined) declared.eventCount = (declared.eventCount ?? 0) + eventInfo.count
+            continue
+        }
         let effect = getCard(burstCardId).effects.find(
             (e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst" && e.event === event,
         )
@@ -371,6 +381,8 @@ export function fireBurstOnEvent(
         // subjectSide：fieldEvent の同名軸と同じ判定（own=バーストの持ち主自身の事象、opponent=その相手の事象）
         if (effect.subjectSide === "own" && selfOverride?.pid !== holderPid) continue
         if (effect.subjectSide === "opponent" && (selfOverride === undefined || selfOverride.pid === holderPid)) continue
+        // 主体の種別（既定はスピリット。B9：「スピリットの〜後」はアルティメットでは発動しない）。cardId の無い軽量な selfOverride はスピリット扱い
+        if (selfOverride?.cardId !== undefined && !(effect.subjectKinds ?? ["spirit"]).includes(getCard(selfOverride.cardId).type === "ultimate" ? "ultimate" : "spirit")) continue
         // byOpponentEffectOnly / destroyedColorFilter：fieldEvent の同名軸と同じ判定（event: "ownSpiritDestroyed" 限定）
         if (effect.byOpponentEffectOnly && !eventInfo?.byOpponentEffect) continue
         if (effect.destroyedColorFilter !== undefined && !(eventColors ?? []).includes(effect.destroyedColorFilter)) continue
@@ -391,12 +403,14 @@ export function fireBurstOnEvent(
             event: effect.event,
             ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
             ...(destroyedCardId !== undefined ? { destroyedCardId } : {}),
+            ...(effect.destroyedAsTarget && eventInfo?.destroyedCardIds !== undefined ? { destroyedCardIds: eventInfo.destroyedCardIds } : {}),
             ...(alsoDraw ? { alsoDraw: true as const } : {}),
             ...(distinctCosts.length > 0 ? { eventCost: Math.max(...distinctCosts) } : {}),
             ...(eventColors && eventColors.length > 0 ? { eventColors } : {}),
             ...(lifeDamagerId !== undefined ? { lifeDamagerId } : {}),
             ...(eventInfo?.members !== undefined ? { members: eventInfo.members } : {}),
             ...(eventInfo?.destroyedBp !== undefined ? { destroyedBp: eventInfo.destroyedBp } : {}),
+            ...(eventInfo?.count !== undefined ? { eventCount: eventInfo.count } : {}),
         }
         noteCoverage(effect, "burst")
         // 発動（宣言）は常に任意。実対戦では確認を出し、非対話（テスト）では自動で宣言する
@@ -471,7 +485,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     // destroyedMinBp：破壊の出来事の BP が足りなければ不発（トラッシュへ。発動自体は取り消されない）
     const minBpMet = effect.destroyedMinBp === undefined || (d.destroyedBp ?? 0) >= effect.destroyedMinBp
     const baseAction: EffectAction = burstConditionMet(state, d.pid, effect.condition, d.members) && !blocked && minBpMet ? markPayConfirmed(effect.action) : { type: "noop" }
-    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, baseAction)
+    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstEventCount(d.destroyedCardIds ? withEventCards(baseAction, d.destroyedCardIds) : baseAction, d.eventCount))
     const before = fieldInstanceIdsOf(state, d.pid)
     // EffectCounter "burstEventCost"・条件 {burstDestroyedColor} などが読む出来事の情報。別の宣言の値と混ざらないよう、適用の直前に立てる
     if (d.eventCost !== undefined) state.burstEventCost = d.eventCost

@@ -3,7 +3,7 @@
 // カードの色ではなく効果の種類で効くので、既存の弾の効果（マジック・ネクサス・バーストも）にも乗る（Q758）
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
-import type { GameState, PlayerId } from "../../type"
+import type { CardType, GameState, PlayerId } from "../../type"
 import { getCard } from "../GameState"
 import { currentLevel, effectSources, hasGlobalConstraint, instEffectsSuppressed, battlers } from "../../../../shared/rules"
 import { continuousKeywordGrantCount } from "../../../../shared/rules/keywordState"
@@ -13,7 +13,8 @@ export type KyokaKind = "bpDestroy" | "coreRemove" | "exhaust" | "refresh" | "bp
 
 // 効果の使用者（発生源の持ち主）pid の【強化】（種類 kind）の数。effectSources＝発生源のうち
 // Lv・whileCombined を満たし、効果が止められていないもの（仮想発生源も含む）
-export function kyokaBonus(state: GameState, pid: PlayerId, kind: KyokaKind): number {
+// srcType が ultimate のとき、exceptUltimate の【強化】（「アルティメット以外の自分の…」）は数えない
+export function kyokaBonus(state: GameState, pid: PlayerId, kind: KyokaKind, srcType?: CardType): number {
     // BS21-053 Lv2：発生源の持ち主の相手の【強化】は発揮されない
     if (hasGlobalConstraint(state, "opponentKyokaSuppressed", (_e, srcPid) => srcPid !== pid)) return 0
     let total = 0
@@ -21,6 +22,7 @@ export function kyokaBonus(state: GameState, pid: PlayerId, kind: KyokaKind): nu
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "keyword" || effect.keyword !== "kyoka" || effect.kyoka !== kind) continue
+            if (effect.exceptUltimate && srcType === "ultimate") continue
             if (!entryActive(state, pid, source, effect, level)) continue
             noteCoverage(effect, "keyword")
             total++
@@ -29,7 +31,7 @@ export function kyokaBonus(state: GameState, pid: PlayerId, kind: KyokaKind): nu
     // 継続付与（keywordGrant）で与えられた【強化】：付与先1体につき1つ。同じ付与が複数あっても1体1つに丸める
     for (const target of battlers(state.players[pid])) {
         if (instEffectsSuppressed(target)) continue
-        if (continuousKeywordGrantCount(state, pid, target, "kyoka", kind) > 0) total++
+        if (continuousKeywordGrantCount(state, pid, target, "kyoka", kind, srcType === "ultimate") > 0) total++
     }
     return total
 }

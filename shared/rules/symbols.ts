@@ -98,7 +98,7 @@ export function instanceSymbolCount(inst: CardInstance): number {
 // symbolsForSummonReduction（BS11-039 天使ティアエル＝召喚の軽減の間だけ黄3つ）を使う
 export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummon = false, skipGranted = false): number {
     let count = 0
-    const all = [...player.field.spirits, ...player.field.nexuses]
+    const all = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses]
     for (const inst of all) {
         // 待機状態（破壊・消滅・戻す）のシンボルも軽減に使える（待機状態の統一。PENDING_STATE.md §1）
         // colorless（器S）：色とシンボルを無いものとして扱う個体は軽減の数からまるごと飛ばす
@@ -110,11 +110,13 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
         // 元の色を失うわけではないので、緑1シンボルの個体が白としても扱われるなら
         // 「緑シンボル1つ」としても「白シンボル1つ」としても数える（置き換えではない）
         const grantedColors = grantedColorsOf(inst)
-        if (skipGranted && grantedColors.length > 0) continue
+        const ultimateAs = inst.ultimateSymbolAsContinuous ?? []
+        if (skipGranted && (grantedColors.length > 0 || ultimateAs.length > 0)) continue
         const grantedMatches = grantedColors.some((c) => colors.includes(c))
+        const ultimateMatches = ultimateAs.some((c) => colors.includes(c))
         let matched = false
         for (const sym of cardSymbols) {
-            if (colors.includes(sym) || (grantedMatches && sym !== "ultimate")) {
+            if (colors.includes(sym) || (grantedMatches && sym !== "ultimate") || (ultimateMatches && sym === "ultimate")) {
                 count++
                 matched = true
             }
@@ -128,14 +130,15 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
 // 1つのシンボルで軽減シンボル複数は満たせないので、countSymbols(skipGranted) と対にして、どの色に当てるかは呼び出し側が最適に割り当てる
 export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false): SymbolMark[][] {
     const units: SymbolMark[][] = []
-    for (const inst of [...player.field.spirits, ...player.field.nexuses]) {
+    for (const inst of [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses]) {
         if (inst.colorless) continue
         const granted = grantedColorsOf(inst)
-        if (granted.length === 0) continue
+        const ultimateAs = inst.ultimateSymbolAsContinuous ?? []
+        if (granted.length === 0 && ultimateAs.length === 0) continue
         const { symbols, fixed } = symbolsOf(inst, forSummon)
         const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0
-        // 極のシンボルは色を付与されても極のまま（極の枠にしか使えない）
-        const unit = (sym: SymbolMark): SymbolMark[] => (sym === "ultimate" ? [sym] : [sym, ...granted])
+        // 極のシンボルは colorAs 系の付与では極のまま（極の枠にしか使えない）。ultimateSymbolAs だけが色としても数える
+        const unit = (sym: SymbolMark): SymbolMark[] => (sym === "ultimate" ? [sym, ...ultimateAs] : [sym, ...granted])
         for (const sym of symbols) units.push(unit(sym))
         if (symbols.length > 0) for (let i = 0; i < extra; i++) units.push(unit(symbols[0]!))
     }

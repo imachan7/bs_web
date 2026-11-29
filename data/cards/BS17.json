@@ -1330,22 +1330,15 @@
   "effects": [
    {
     "id": "BS17-021-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "globalConstraint",
     "levels": [
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "battleLock",
-       "lock": "burst"
-      }
-     ],
-     "duration": "battle"
-    },
-    "optional": false
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "attacker"
+    }
    }
   ]
  },
@@ -3894,27 +3887,18 @@
    },
    {
     "id": "BS17-057-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "globalConstraint",
     "levels": null,
     "whileCombined": true,
-    "optional": false,
-    "action": {
-     "type": "if",
-     "cond": {
-      "count": "selfCores",
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "attacker"
+    },
+    "condition": {
+     "selfSpiritCores": {
       "atLeast": 2,
       "atMost": 2
-     },
-     "then": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "battleLock",
-        "lock": "burst"
-       }
-      ],
-      "duration": "battle"
      }
     }
    }

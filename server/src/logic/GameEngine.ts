@@ -5,7 +5,7 @@ import { takeFromTrash } from "./zones/trash"
 import { settleAllLifeZero } from "./lifeGate"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { askSurchargePay, payFreeSummonSurcharge, payVoidToll } from "./summonSurcharge"
-import { consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, noteSummonExtraDiscard, summonExtraDiscardPlan } from "./summonCostRules"
+import { consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, noteSummonExtraDiscard, summonExtraDiscardPlan } from "./summonCostRules"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { exSymbolsOfTrashCard, findSokuFreeSummonSource, selfSetCost, summonSurcharge } from "../../../shared/cost"
@@ -687,6 +687,7 @@ export function doSummon(
     const extraPlan = summonExtraDiscardPlan(state, pid, handIndex, card, extraDiscardHandIndices, discardHandIndices)
     const extraIds = "indices" in extraPlan ? extraPlan.indices.map((i) => player.hand[i]!) : []
     consumeSummonCostSetOnce(state, pid, card)
+    consumeHandCostDelta(state, pid, cardId)
     // **召喚するカードを先に手札から抜く**：破棄の対象に自分自身が混ざらないようにする
     player.hand.splice(handIndex, 1)
     if (extraIds.length > 0) {
@@ -778,6 +779,11 @@ function payOffDestroy(state: GameState, pid: PlayerId, option: SummonPayOffOpti
     const host = findBattler(player, option.sourceInstanceId)
     if (host === undefined) return
     noteCoverage(getCard(host.cardId).effects.find((e) => e.kind === "summonPayOff"), "summonPayOff")
+    if (option.payBy === "exhaust") {
+        log(state, `${player.name}は${getCard(host.cardId).name}を疲労させることで、召喚コストの軽減をすべて満たしたものとして扱った。`)
+        exhaustSpirit(state, pid, host)
+        return
+    }
     if (option.treatAs === "fullReduction") {
         log(state, `${player.name}は${getCard(host.cardId).name}を破壊することで、召喚コストの軽減をすべて満たしたものとして扱った。`)
         destroySpirit(state, pid, host.instanceId)
@@ -1074,7 +1080,7 @@ function doCombineBrave(state: GameState, pid: PlayerId, braveInstanceId: string
     if (error) return error
     const player = state.players[pid]
     const brave = findSpirit(player, braveInstanceId)
-    const host = findSpirit(player, hostInstanceId)
+    const host = battlers(player).find((sp) => sp.instanceId === hostInstanceId)
     if (!brave || !host) return "対象のカードが見つかりません"
     const moved = brave.cores
     attachBrave(state, pid, host, brave)
@@ -1104,7 +1110,7 @@ function doExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: strin
     const swap = braveExchangeMode(state, pid, braveInstanceId, toInstanceId) === "swap"
     const player = state.players[pid]
     const from = battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
-    const to = findSpirit(player, toInstanceId)
+    const to = battlers(player).find((sp) => sp.instanceId === toInstanceId)
     if (!from || !to) return "対象のカードが見つかりません"
     const take = (host: CardInstance, id: string): CardInstance | undefined => {
         host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== id)
@@ -1626,7 +1632,7 @@ function doActivateAbility(
     // ネクサスの起動能力と、【合体時】の起動能力を持つ合体中のブレイヴも通す
     const brave = player.field.combinedBraves.find((b) => b.instanceId === instanceId)
     const inst =
-        findSpirit(player, instanceId) ??
+        findBattler(player, instanceId) ??
         player.field.nexuses.find((n) => n.instanceId === instanceId) ??
         brave
     if (!inst) return "対象のカードが見つかりません"

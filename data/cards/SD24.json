@@ -1,0 +1,1627 @@
+[
+ {
+  "cardId": "CP14-02",
+  "name": "ネオ・ケルベロード",
+  "type": "brave",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "異合",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "合体条件：コスト5以上\n【合体時】『このスピリットの合体アタック時』\n自分のアルティメット1体を指定し、このスピリットをBP+(指定したアルティメットのBP)できる。\n自分のアルティメットがいるとき、このスピリットは、ターンに1回、自分のデッキを上から7枚破棄することで回復する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト5以上",
+  "effects": [
+   {
+    "id": "CP14-02-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "whileCombined": true,
+    "levels": null,
+    "optional": true,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "designate",
+       "side": "own",
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      },
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "bp",
+         "amount": 1,
+         "amountCounter": {
+          "lastTargetBp": true
+         }
+        }
+       ],
+       "duration": "battle",
+       "target": "self"
+      }
+     ]
+    }
+   },
+   {
+    "id": "CP14-02-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "whileCombined": true,
+    "levels": null,
+    "optional": true,
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": {
+       "ownSpirits": {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      },
+      "atLeast": 1
+     },
+     "then": {
+      "type": "pay",
+      "cost": {
+       "type": "discard",
+       "from": "deck",
+       "side": "own",
+       "count": 7
+      },
+      "then": {
+       "type": "refresh",
+       "target": "self"
+      },
+      "oncePerTurn": true
+     }
+    }
+   }
+  ],
+  "braveCondition": {
+   "minCost": 5
+  }
+ },
+ {
+  "cardId": "SD24-001",
+  "name": "巨人兵士マキウス",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 1,
+  "reduction": [
+   "blue"
+  ],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\n自分のデッキを上から3枚オープンできる。その中のネクサスカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの上に戻す。",
+  "effects": [
+   {
+    "id": "SD24-001-e1",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "optional": true,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 3
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "hand",
+       "pick": {
+        "cardType": "nexus"
+       }
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "deckTop"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "SD24-002",
+  "name": "黒き戦士クレイトス",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 2,
+  "reduction": [
+   "blue"
+  ],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの破壊時』\nコスト2以下の相手のスピリット1体を破壊する。\n自分のアルティメットがいるとき、かわりに、コスト3以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "SD24-002-e1",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": {
+       "ownSpirits": {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      },
+      "atLeast": 1
+     },
+     "then": {
+      "type": "destroy",
+      "count": 1,
+      "filter": {
+       "cost": {
+        "max": 3
+       }
+      }
+     },
+     "else": {
+      "type": "destroy",
+      "count": 1,
+      "filter": {
+       "cost": {
+        "max": 2
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "SD24-003",
+  "name": "巨人教師アリストテレス",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のメインステップ』\n系統：「闘神」を持つ自分のアルティメットが召喚されたとき、ボイドからコア1個をこのスピリットに置く。",
+  "effects": [
+   {
+    "id": "SD24-003-e1",
+    "kind": "fieldEvent",
+    "event": "ownSpiritSummoned",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "main",
+    "turn": "own",
+    "selfMode": "source",
+    "subjectFilter": {
+     "kinds": [
+      "ultimate"
+     ],
+     "family": "闘神"
+    },
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "target": "self",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "SD24-004",
+  "name": "騎将フィロタス",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【強襲：1】『このスピリットのアタック時』\nこのスピリットは、ターンに1回まで、自分のネクサス1つを疲労させることで回復できる。\nLv2･Lv3『自分のアタックステップ』\n【強襲】を持つ自分のスピリットが相手のアルティメットにブロックされたとき、そのスピリットをBP+10000する。",
+  "effects": [
+   {
+    "id": "SD24-004-e1",
+    "kind": "keyword",
+    "keyword": "kyoshu",
+    "count": 1,
+    "levels": [
+     1,
+     2,
+     3
+    ]
+   },
+   {
+    "id": "SD24-004-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "exhaust",
+      "side": "own",
+      "nexusOnly": true,
+      "count": 1
+     },
+     "then": {
+      "type": "refresh",
+      "target": "self"
+     },
+     "limitByKeyword": "kyoshu"
+    }
+   },
+   {
+    "id": "SD24-004-e3",
+    "kind": "fieldEvent",
+    "event": "ownSpiritBlocked",
+    "levels": [
+     2,
+     3
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "subjectFilter": {
+     "keyword": "kyoshu"
+    },
+    "partnerFilter": {
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 10000
+      }
+     ],
+     "duration": "battle",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "SD24-005",
+  "name": "戦馬ブケファロス",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "戦獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nその後、自分は手札1枚を破棄する。\nLv1･Lv2･Lv3\n自分のアルティメットがいる間、このスピリットは最高Lvとして扱う。",
+  "effects": [
+   {
+    "id": "SD24-005-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 1
+      },
+      {
+       "type": "discard",
+       "from": "hand",
+       "side": "own",
+       "count": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "SD24-005-e2",
+    "kind": "levelAs",
+    "levels": null,
+    "target": "self",
+    "treatAs": "max",
+    "condition": {
+     "ownSpiritMatches": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "SD24-006",
+  "name": "勇将クラテロス",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 8,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\nこのスピリットカードを召喚する。\nLv1･Lv2･Lv3【強襲：1】『このスピリットのアタック時』\nこのスピリットは、ターンに1回まで、自分のネクサス1つを疲労させることで回復できる。",
+  "effects": [
+   {
+    "id": "SD24-006-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "summon",
+     "from": "burst"
+    }
+   },
+   {
+    "id": "SD24-006-e2",
+    "kind": "keyword",
+    "keyword": "kyoshu",
+    "count": 1,
+    "levels": [
+     1,
+     2,
+     3
+    ]
+   },
+   {
+    "id": "SD24-006-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "exhaust",
+      "side": "own",
+      "nexusOnly": true,
+      "count": 1
+     },
+     "then": {
+      "type": "refresh",
+      "target": "self"
+     },
+     "limitByKeyword": "kyoshu"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "SD24-007",
+  "name": "ムゲンドラゴン・ノヴァ",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "新生"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "このスピリットカードの軽減シンボルは紫/緑/白/黄/青としても扱う。\nLv1･Lv2･Lv3\nこのスピリットのシンボルは紫/緑/白/黄/青としても扱う。\nLv1･Lv2･Lv3【スピリットソウル：∞】\n自分がアルティメットカードを召喚するとき、このスピリットに[赤]/[紫]/[緑]/[白]/[黄]/[青](召喚するアルティメットカードと同じ色のシンボル2つ)を追加する。\nLv2･Lv3『このスピリットのバトル時』\n自分はデッキから1枚ドローする。\n自分のアルティメットがいる間、さらに、このスピリットをBP+4000する。",
+  "effects": [
+   {
+    "id": "SD24-007-e1",
+    "kind": "reductionAlsoColor",
+    "levels": null,
+    "scope": "self",
+    "colors": [
+     "purple",
+     "green",
+     "white",
+     "yellow",
+     "blue"
+    ]
+   },
+   {
+    "id": "SD24-007-e2",
+    "kind": "colorAs",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "colors": [
+     "purple",
+     "green",
+     "white",
+     "yellow",
+     "blue"
+    ]
+   },
+   {
+    "id": "SD24-007-e3",
+    "kind": "symbolWhenSummoning",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "color": "summoned",
+    "count": 2,
+    "pick": {
+     "cardType": "ultimate"
+    }
+   },
+   {
+    "id": "SD24-007-e4",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "eventTarget": "ignore",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   },
+   {
+    "id": "SD24-007-e5",
+    "kind": "aura",
+    "levels": [
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amount": 4000,
+     "filter": {
+      "inBattle": true
+     },
+     "condition": {
+      "ownSpiritMatches": {
+       "kinds": [
+        "ultimate"
+       ]
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "SD24-008",
+  "name": "剣将スティオン",
+  "type": "ultimate",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "次代",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 9000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 12000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：自分のコスト1以上のスピリット1体以上】\nLv3･Lv4･Lv5『相手のアタックステップ』\nコスト3以下の相手のスピリットはアタックできない。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、自分はデッキから2枚ドローする。その後、自分は手札1枚を破棄する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "自分のコスト1以上のスピリット1体以上",
+  "effects": [
+   {
+    "id": "SD24-008-e1",
+    "kind": "globalConstraint",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "constraint": {
+     "type": "opponentCantAttackByCost",
+     "costs": [
+      0,
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   {
+    "id": "SD24-008-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "draw",
+       "count": 2
+      },
+      {
+       "type": "discard",
+       "from": "hand",
+       "side": "own",
+       "count": 1
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  }
+ },
+ {
+  "cardId": "SD24-009",
+  "name": "知将プトレマイオス",
+  "type": "ultimate",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "ultimate"
+  ],
+  "family": [
+   "次代",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 9000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【召喚条件：自分のコスト1以上のスピリット1体以上】\nLv3･Lv4『このアルティメットの召喚時』\n相手のデッキを上から3枚オープンできる。その中のカード1枚を破棄する。\n残ったカードは好きな順番でデッキの上に戻す。\n【Uトリガー】Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のバースト1つを破棄する。\nそのカードがマジックカードなら、相手のライフのコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "自分のコスト1以上のスピリット1体以上",
+  "effects": [
+   {
+    "id": "SD24-009-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     3,
+     4
+    ],
+    "optional": true,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "from": "opponentDeck",
+       "count": 3
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "trash",
+       "pick": {}
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "deckTop"
+      }
+     ]
+    }
+   },
+   {
+    "id": "SD24-009-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "revealOpponentBurst"
+      },
+      {
+       "type": "discard",
+       "from": "burst",
+       "side": "opponent"
+      },
+      {
+       "type": "if",
+       "cond": {
+        "last": {
+         "cardType": "magic"
+        }
+       },
+       "then": {
+        "type": "lifeCrush",
+        "count": 1
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  }
+ },
+ {
+  "cardId": "SD24-010",
+  "name": "烈将アンティゴノス",
+  "type": "ultimate",
+  "colors": [
+   "blue"
+  ],
+  "cost": 7,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "次代",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 12000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 14000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 22000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：自分のコスト1以上のスピリット1体以上】\nLv3･Lv4･Lv5\nお互いの合体スピリットのブレイヴすべてをコスト0として扱う。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、コスト6以下の相手のスピリット1体を破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "自分のコスト1以上のスピリット1体以上",
+  "effects": [
+   {
+    "id": "SD24-010-e1",
+    "kind": "globalConstraint",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "constraint": {
+     "type": "braveCostZero"
+    }
+   },
+   {
+    "id": "SD24-010-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "cost": {
+         "max": 6
+        }
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  }
+ },
+ {
+  "cardId": "SD24-011",
+  "name": "首都アレクサンドーラ",
+  "type": "nexus",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このネクサスの配置時』\nこのターンの間、系統：「闘神」を持つ自分のアルティメット1体に“【強襲：1】『このアルティメットのアタック時』このアルティメットは、ターンに1回まで、自分のネクサス1つを疲労させることで回復できる”を与える。\nLv2『自分のアタックステップ』\n系統：「闘神」を持つ自分のスピリット/アルティメットすべてをBP+3000する。",
+  "effects": [
+   {
+    "id": "SD24-011-e1",
+    "kind": "triggered",
+    "trigger": "onDeploy",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "keyword",
+       "keyword": "kyoshu",
+       "count": 1
+      },
+      {
+       "type": "grantTrigger",
+       "trigger": "onAttack",
+       "action": {
+        "type": "pay",
+        "cost": {
+         "type": "exhaust",
+         "side": "own",
+         "nexusOnly": true,
+         "count": 1
+        },
+        "then": {
+         "type": "refresh",
+         "target": "self"
+        },
+        "limitByKeyword": "kyoshu"
+       }
+      }
+     ],
+     "duration": "turn",
+     "side": "own",
+     "count": 1,
+     "filter": {
+      "family": "闘神",
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    }
+   },
+   {
+    "id": "SD24-011-e2",
+    "kind": "aura",
+    "levels": [
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "amount": 3000,
+     "filter": {
+      "family": "闘神",
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     },
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "own"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "SD24-012",
+  "name": "ガルガンドの城門",
+  "type": "nexus",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "トラッシュにあるこのカードは、一切の効果を受けない。\nLv1･Lv2『お互いのアタックステップ』\nお互いのライフは、アタックごとにスピリット1体から1しか減らない。\nLv2：フラッシュ\nこのネクサスを破壊することで、このターンの間、系統：「闘神」を持つ自分のアルティメット1体をBP+5000する。",
+  "effects": [
+   {
+    "id": "SD24-012-e1",
+    "kind": "trashImmunity"
+   },
+   {
+    "id": "SD24-012-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "attack",
+    "constraint": {
+     "type": "lifeGuard",
+     "from": "attack",
+     "max": 1,
+     "source": {}
+    }
+   },
+   {
+    "id": "SD24-012-e3",
+    "kind": "activated",
+    "timing": "flash",
+    "levels": [
+     2
+    ],
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "destroy",
+      "target": "self",
+      "count": 1
+     },
+     "then": {
+      "type": "timedEffect",
+      "content": [
+       {
+        "type": "bp",
+        "amount": 5000
+       }
+      ],
+      "duration": "turn",
+      "side": "own",
+      "count": 1,
+      "filter": {
+       "family": "闘神",
+       "kinds": [
+        "ultimate"
+       ]
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "SD24-013",
+  "name": "キングスコマンド",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\n自分はデッキから3枚ドローした後、手札1枚を破棄する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nこのターンの間、コスト4以上の相手のスピリットすべてはアタックできない。",
+  "effects": [
+   {
+    "id": "SD24-013-e1",
+    "kind": "burst",
+    "event": "opponentSummonEffectResolved",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 3
+      },
+      {
+       "type": "discard",
+       "from": "hand",
+       "side": "own",
+       "count": 1
+      }
+     ]
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "SD24-013-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "playerRule",
+       "rule": {
+        "type": "cantAttackByCostForPid",
+        "costs": [],
+        "minCost": 4
+       }
+      }
+     ],
+     "duration": "turn",
+     "side": "opponent"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "SD24-014",
+  "name": "フラッドストリーム",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\nコスト合計5まで相手のスピリットを好きなだけ破壊する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nこのターンの間、スピリット/アルティメット1体をBP+4000する。",
+  "effects": [
+   {
+    "id": "SD24-014-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "destroy",
+     "count": "any",
+     "budget": {
+      "by": "cost",
+      "amount": 5
+     }
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "SD24-014-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 4000
+      }
+     ],
+     "duration": "turn",
+     "side": "both",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "SD24-015",
+  "name": "マッスルウォール",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ：\nこのターンの間、回復状態の相手のスピリットのアタックでは自分のライフは減らない。\nまたは、コスト3以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "SD24-015-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "chooseActionMode",
+     "modes": [
+      {
+       "label": "回復状態の相手のスピリットのアタックではライフが減らない",
+       "actions": [
+        {
+         "type": "timedEffect",
+         "content": [
+          {
+           "type": "playerRule",
+           "rule": {
+            "type": "lifeGuard",
+            "from": "attack",
+            "source": {
+             "refreshed": true
+            },
+            "max": 0
+           }
+          }
+         ],
+         "duration": "turn",
+         "side": "own"
+        }
+       ]
+      },
+      {
+       "label": "コスト3以下の相手のスピリット1体を破壊",
+       "actions": [
+        {
+         "type": "destroy",
+         "count": 1,
+         "filter": {
+          "cost": {
+           "max": 3
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "SD24-016",
+  "name": "スパークバースト",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "【バースト：相手のスピリット/アルティメットのアタック後】\nこのターンの間、自分のスピリットすべてをBP+3000する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手の合体スピリットのブレイヴすべてをコスト0として扱い、コスト合計5まで相手のスピリットを好きなだけ破壊する。",
+  "effects": [
+   {
+    "id": "SD24-016-e1",
+    "kind": "burst",
+    "event": "anySpiritAttacked",
+    "subjectSide": "opponent",
+    "subjectKinds": [
+     "spirit",
+     "ultimate"
+    ],
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 3000
+      }
+     ],
+     "duration": "turn",
+     "all": true,
+     "side": "own"
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "SD24-016-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "braveCostZero"
+        }
+       ],
+       "duration": "effect",
+       "side": "opponent"
+      },
+      {
+       "type": "destroy",
+       "count": "any",
+       "budget": {
+        "by": "cost",
+        "amount": 5
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "SD24-X01",
+  "name": "アルティメット・アレクサンダー",
+  "type": "ultimate",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "新生",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 11000
+   },
+   {
+    "level": 4,
+    "cores": 4,
+    "bp": 21000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【召喚条件：自分の青スピリット1体以上】\n【Uトリガー】Lv3･Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手は、コスト5以上の相手のスピリット1体を破壊する。\n【クリティカルヒット】：ヒットしたカードがマジックカードなら、さらに、ターンに1回、このアルティメットは回復する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4『自分のアタックステップ』\n系統：「闘神」を持つ自分のスピリット/アルティメットすべては、相手のマジックの効果を受けない。",
+  "summonConditionText": "自分の青スピリット1体以上",
+  "effects": [
+   {
+    "id": "SD24-X01-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "chooserIsTarget": true,
+       "filter": {
+        "cost": {
+         "min": 5
+        }
+       }
+      }
+     ],
+     "hitBonus": [
+      {
+       "need": 1,
+       "pick": {
+        "cardType": "magic"
+       },
+       "actions": [
+        {
+         "type": "if",
+         "oncePerTurn": "SD24-X01-crit",
+         "then": {
+          "type": "refresh",
+          "target": "self"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "SD24-X01-e2",
+    "kind": "immunityGrant",
+    "levels": [
+     4
+    ],
+    "target": "ownAll",
+    "familyFilter": "闘神",
+    "against": "magic",
+    "kinds": [
+     "spirit",
+     "ultimate"
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "blue"
+    }
+   },
+   "atLeast": 1
+  }
+ }
+]

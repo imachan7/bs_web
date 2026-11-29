@@ -2,7 +2,7 @@
 // 出口は constraints.ts の lifeLossAllowed（原因を問わない）と lifeDamageLimit（アタック）の2つで、どちらもここで集めた結果を畳む
 import { noteCoverage } from "../coverage"
 
-import type { CardInstance, LifeGuardDef, PlayerId } from "../../server/src/type"
+import type { CardInstance, EffectDef, LifeGuardDef, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { entryActive } from "./effectStop"
@@ -13,8 +13,8 @@ import { timedPlayerRules } from "./constraints"
 import type { LifeLossQuery } from "./constraints"
 
 // 場にいる発生源の lifeGuard で、pid のライフを守る側に立つもの＋pid に積まれた期間つきの lifeGuard
-function guardsProtecting(board: Board, pid: PlayerId): { guard: LifeGuardDef; effect?: Parameters<typeof noteCoverage>[0] }[] {
-    const found: { guard: LifeGuardDef; effect?: Parameters<typeof noteCoverage>[0] }[] = []
+function guardsProtecting(board: Board, pid: PlayerId): { guard: LifeGuardDef; effect?: Extract<EffectDef, { kind: "globalConstraint" }> }[] {
+    const found: { guard: LifeGuardDef; effect?: Extract<EffectDef, { kind: "globalConstraint" }> }[] = []
     for (const owner of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, owner)) {
             for (const effect of card(source.cardId).effects) {
@@ -41,6 +41,7 @@ function appliesTo(board: Board, g: LifeGuardDef, q: LifeLossQuery, spirit: Card
     if (g.byOpponentOnly && q.actorPid === q.pid) return false
     if (g.effectSource?.sourceTypes && !(q.sourceType !== undefined && g.effectSource.sourceTypes.includes(q.sourceType))) return false
     if (g.per === "spirit" && !spirit) return false
+    if (g.per === "sourceWhileActive" && !q.sourceInstance) return false
     // 持ち主の引き方：付与キーワード（keywordExclude）は持ち主基準で見るので、減らす側（actorPid）を渡す
     if (g.source && !(q.sourceInstance && matchesTarget(board, q.actorPid, q.sourceInstance, g.source))) return false
     return true
@@ -48,12 +49,16 @@ function appliesTo(board: Board, g: LifeGuardDef, q: LifeLossQuery, spirit: Card
 
 // この減少に当たる lifeGuard を集める。アタックでは sourceInstance がアタッカー
 export function lifeGuardsApplying(board: Board, q: LifeLossQuery): LifeGuardDef[] {
+    return applyingEntries(board, q).map((e) => e.guard)
+}
+
+function applyingEntries(board: Board, q: LifeLossQuery): ReturnType<typeof guardsProtecting> {
     const spirit = q.sourceInstance && card(q.sourceInstance.cardId).type === "spirit" ? q.sourceInstance : undefined
-    const hits: LifeGuardDef[] = []
-    for (const { guard, effect } of guardsProtecting(board, q.pid)) {
-        if (!appliesTo(board, guard, q, spirit)) continue
-        if (effect) noteCoverage(effect, "globalConstraint")
-        hits.push(guard)
+    const hits: ReturnType<typeof guardsProtecting> = []
+    for (const entry of guardsProtecting(board, q.pid)) {
+        if (!appliesTo(board, entry.guard, q, spirit)) continue
+        if (entry.effect) noteCoverage(entry.effect, "globalConstraint")
+        hits.push(entry)
     }
     return hits
 }
@@ -62,9 +67,15 @@ export function lifeGuardsApplying(board: Board, q: LifeLossQuery): LifeGuardDef
 export function lifeGuardBounds(board: Board, q: LifeLossQuery): { max: number; floor: number } {
     let max = Number.POSITIVE_INFINITY
     let floor = 0
-    for (const g of lifeGuardsApplying(board, q)) {
+    for (const { guard: g, effect } of applyingEntries(board, q)) {
         if (g.max !== undefined) {
-            const dealt = g.total ? (g.used ?? 0) : g.per === "spirit" ? (q.sourceInstance?.lifeDealtThisTurn?.[q.pid] ?? 0) : 0
+            const dealt = g.total
+                ? (g.used ?? 0)
+                : g.per === "spirit"
+                  ? (q.sourceInstance?.lifeDealtThisTurn?.[q.pid] ?? 0)
+                  : g.per === "sourceWhileActive" && effect
+                    ? (q.sourceInstance?.lifeDealtGuardedThisTurn?.[effect.id]?.[q.pid] ?? 0)
+                    : 0
             max = Math.min(max, Math.max(0, g.max - dealt))
         }
         if (g.floor !== undefined) floor = Math.max(floor, g.floor)
@@ -79,5 +90,23 @@ export function noteLifeGuardTotal(board: Board, q: LifeLossQuery, dealt: number
     const spirit = q.sourceInstance && card(q.sourceInstance.cardId).type === "spirit" ? q.sourceInstance : undefined
     for (const rule of timedPlayerRules(board, q.pid)) {
         if (rule.type === "lifeGuard" && rule.total && appliesTo(board, rule, q, spirit)) rule.used = (rule.used ?? 0) + dealt
+    }
+}
+
+// per:"sourceWhileActive" の累計に足す。ライフが減る前の盤面でこの制限が効いていたかを見るので、呼び出し側が
+// 先に board のライフを減らしてあるときは、減らす前の値に戻して判定する（ライフが3以下になる減少そのものは数えない。Q24180）
+export function noteLifeGuardedDealt(board: Board, q: LifeLossQuery, dealt: number): void {
+    if (dealt <= 0 || !q.sourceInstance) return
+    const player = board.players[q.pid]
+    player.life += dealt
+    try {
+        for (const { guard, effect } of applyingEntries(board, q)) {
+            if (guard.per !== "sourceWhileActive" || !effect) continue
+            const byEffect = (q.sourceInstance.lifeDealtGuardedThisTurn ??= {})
+            const byPlayer = (byEffect[effect.id] ??= {})
+            byPlayer[q.pid] = (byPlayer[q.pid] ?? 0) + dealt
+        }
+    } finally {
+        player.life -= dealt
     }
 }

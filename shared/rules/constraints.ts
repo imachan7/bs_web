@@ -21,7 +21,7 @@ import { card } from "../cardDb"
 import { isEndStepLocked } from "./activation"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
-import { hasKeyword, instColors, bravesOf, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
+import { hostsOf, hasKeyword, instColors, bravesOf, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { entryActive } from "./effectStop"
 import { rensaIgnoresCondition } from "./rensa"
 import { continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
@@ -438,15 +438,26 @@ export function deckMillBlockedByRule(board: Board, pid: PlayerId, byOpponent: b
     })
 }
 
+const withoutWhileCombined = <T extends { whileCombined?: true }>(e: T): Omit<T, "whileCombined"> => {
+    const { whileCombined: _, ...rest } = e
+    return rest
+}
+
+const hostHasActiveXU = (board: Board, pid: PlayerId, host: CardInstance): boolean =>
+    card(host.cardId).effects.some((e) => e.kind === "triggered" && e.action.type === "uTrigger" && (e.action.xu?.length ?? 0) > 0 && entryActive(board, pid, host, e, currentLevel(host).level))
+
 // 合体スピリットのコストからブレイヴ分を引くか（050 の継続・054 の期間つき）。refreshLevelAsOverrides が braveComposite を組むときに読む
-export function braveCostZeroFor(board: Board, hostPid: PlayerId): boolean {
+export function braveCostZeroFor(board: Board, hostPid: PlayerId, brave?: { instanceId: string }, host?: CardInstance): boolean {
     if (board.timedEffects.some((r) => r.target.kind === "player" && r.target.pid === hostPid && r.content.some((c) => c.type === "braveCostZero"))) return true
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of effectSources(board, pid)) {
             const level = currentLevel(inst).level
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "braveCostZero") continue
-                if (!entryActive(board, pid, inst, effect, level)) continue
+                // selfOnly は braveCompositeOf が合体の印（braveCombined）を立てる前に呼ばれる。brave が合体中なのは呼び出し側が保証するので whileCombined は外して見る
+                if (effect.constraint.selfOnly && inst.instanceId !== brave?.instanceId) continue
+                if (effect.constraint.unlessHostHasXU && host !== undefined && hostHasActiveXU(board, hostPid, host)) continue
+                if (!entryActive(board, pid, inst, effect.constraint.selfOnly ? withoutWhileCombined(effect) : effect, level)) continue
                 noteCoverage(effect, "globalConstraint")
                 return true
             }
@@ -666,12 +677,17 @@ export function instCostCantAct(board: Board, inst: CardInstance): boolean {
     return levelCantAct(board, currentLevel(inst).level)
 }
 
+// 「スピリットはアタックできない」と書いた効果はアルティメットに当たらない（ULTIMATE_PLAN B1）。minCost はコスト○以上
+function costBlocksAttack(inst: CardInstance, costs: number[], minCost: number | undefined): boolean {
+    if (card(inst.cardId).type === "ultimate") return false
+    return instAllCosts(inst).some((cost) => costs.includes(cost) || (minCost !== undefined && cost >= minCost))
+}
+
 // BS12-X05戦神乙女ヴィエルジェ：発生源の持ち主から見た**相手**のスピリットのうち、コストが
 // 配列のいずれかと完全一致するものはアタックできない（ブロックは可能。片側限定。cantSpiritStateBraveと同じ
 // 「相手側だけを見る」パターン）
 export function instCantAttackByOpponentCost(board: Board, attackerPid: PlayerId, inst: CardInstance): boolean {
     const opp = attackerPid === "p1" ? "p2" : "p1"
-    const attackerCosts = instAllCosts(inst)
     for (const source of effectSources(board, opp)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -687,7 +703,7 @@ export function instCantAttackByOpponentCost(board: Board, attackerPid: PlayerId
                 (effect.turn === "own") !== (board.turnPlayer === opp)
             )
                 continue
-            if (constraint.type === "opponentCantAttackByCores" ? inst.cores === constraint.cores : attackerCosts.some((cost) => constraint.costs.includes(cost))) {
+            if (constraint.type === "opponentCantAttackByCores" ? inst.cores === constraint.cores : costBlocksAttack(inst, constraint.costs, constraint.minCost)) {
                 noteCoverage(effect, "globalConstraint")
                 return true
             }
@@ -699,13 +715,12 @@ export function instCantAttackByOpponentCost(board: Board, attackerPid: PlayerId
 // 期間つき効果（playerRule "cantAttackByCostForPid"）：コストが配列のいずれかと一致するこのプレイヤーの
 // スピリットはアタックできない（ブロックは可能。globalConstraint opponentCantAttackByCost と同じ判定の期間つき版）
 export function timedCantAttackByCost(board: Board, pid: PlayerId, inst: CardInstance): boolean {
-    return timedPlayerRules(board, pid).some((r) => r.type === "cantAttackByCostForPid" && instAllCosts(inst).some((cost) => r.costs.includes(cost)))
+    return timedPlayerRules(board, pid).some((r) => r.type === "cantAttackByCostForPid" && costBlocksAttack(inst, r.costs, r.minCost))
 }
 
 // 器AW：globalConstraint "cantAttackByCost"（両陣営）：コストが配列のいずれかと完全一致するスピリットは
 // 持ち主を問わずアタックできない（ブロックは可能。opponentCantAttackByCostの両陣営版。BS13-035オリンピアの天使オク）
 export function instCantAttackByCost(board: Board, inst: CardInstance): boolean {
-    const costsOfAttacker = instAllCosts(inst)
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
             const level = currentLevel(source).level
@@ -722,7 +737,7 @@ export function instCantAttackByCost(board: Board, inst: CardInstance): boolean 
                     (effect.turn === "own") !== (board.turnPlayer === pid)
                 )
                     continue
-                if (costsOfAttacker.some((cost) => constraint.costs.includes(cost))) {
+                if (costBlocksAttack(inst, constraint.costs, constraint.minCost)) {
                     noteCoverage(effect, "globalConstraint")
                     return true
                 }
@@ -1115,12 +1130,21 @@ export function hasBounceImmunity(
     return hasImmunityAgainst(board, ownerPid, inst, "bounce", sourceType, to)
 }
 
-// hasMagicImmunity / hasBounceImmunity 共通の判定本体（kind:"immunityGrant" の against で分岐）
+export function hasDestroyImmunity(
+    board: Board,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    sourceType?: CardType,
+): boolean {
+    return hasImmunityAgainst(board, ownerPid, inst, "destroy", sourceType)
+}
+
+// hasMagicImmunity / hasBounceImmunity / hasDestroyImmunity 共通の判定本体（kind:"immunityGrant" の against で分岐）
 function hasImmunityAgainst(
     board: Board,
     ownerPid: PlayerId,
     inst: CardInstance,
-    against: "magic" | "bounce",
+    against: "magic" | "bounce" | "destroy",
     sourceType?: CardType,
     to?: "hand" | "deck",
 ): boolean {
@@ -1141,6 +1165,7 @@ function hasImmunityAgainst(
             }
             // target:"self"＝**発生源自身だけ**（「このスピリットは〜受けない」。SD01-005 タルタルガー）
             if (effect.target === "self" && inst.instanceId !== source.instanceId) continue
+            if (effect.target === "ownAll" && !(effect.kinds ?? ["spirit"]).includes(card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit")) continue
             // familyFilter一致（配列＝OR。matchesFamilyFilterで判定） ‖ includeSelf指定時は発生源自身も対象
             // （BS05白亜の竜使いアルブス：自身は対象系統を持たないが対象に含む）
             if (effect.familyFilter !== undefined) {
@@ -1216,7 +1241,7 @@ export function timedRecordsOn(
 }
 
 // この個体に期間つき効果で与えられたキーワード（colors＝【装甲】の色）
-export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyword; colors?: Color[] }[] {
+export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyword; colors?: Color[]; count?: number }[] {
     return timedRecordsOn(board, inst, false, (r) => r.content.some((c) => c.type === "keyword"))
         .flatMap((r) => r.content)
         .flatMap((c) => (c.type === "keyword" ? [c] : []))
@@ -1271,9 +1296,36 @@ export function timedBattleContents(board: Board): TimedContent[] {
     return board.timedEffects.flatMap((r) => (r.target.kind === "battle" ? r.content : []))
 }
 
+// globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
+// 現在のバトルの role である間だけ。見る側は発生源の持ち主の相手（holderPid の相手側の発生源を走査する）
+export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash", burstCardId?: string): boolean {
+    if (!board.battle) return false
+    const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
+    for (const source of effectSources(board, opp)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "battleLockWhileBattling") continue
+            const c = effect.constraint
+            if (c.lock !== lock) continue
+            if (c.colors !== undefined && (burstCardId === undefined || !card(burstCardId).colors.some((col) => c.colors!.includes(col)))) continue
+            const body = c.ownBattler !== undefined
+                ? battlers(board.players[opp]).find((b) => (b.instanceId === board.battle!.attackerInstanceId || b.instanceId === board.battle!.blockerInstanceId) && matchesTarget(board, opp, b, c.ownBattler))
+                : hostsOf(board.players[opp], source)[0] ?? source
+            if (body === undefined) continue
+            const isAttacker = board.battle.attackerInstanceId === body.instanceId
+            const isBlocker = board.battle.blockerInstanceId === body.instanceId
+            if (!(c.role === "attacker" ? isAttacker : c.role === "blocker" ? isBlocker : isAttacker || isBlocker)) continue
+            if (!entryActive(board, opp, source, effect, level)) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
+}
+
 // 期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか
 export function timedFlashLocked(board: Board, pid: PlayerId): boolean {
-    return timedContentsFor(board, pid).some((c) => c.type === "battleLock" && c.lock === "flash")
+    return timedContentsFor(board, pid).some((c) => c.type === "battleLock" && c.lock === "flash") || battleLockedByConstraint(board, pid, "flash")
 }
 
 // 期間つき効果で、このマジックの色が使用禁止か（cantUseMagicForPid。手札・手元・トラッシュなど使用元は問わない）
@@ -1295,7 +1347,7 @@ export function magicColorBanned(board: Board, pid: PlayerId, colors: Color[], c
 
 // 期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない
 export function timedMagicLocked(board: Board, pid: PlayerId): boolean {
-    return timedContentsFor(board, pid).some((c) => c.type === "battleLock" && c.lock === "magic")
+    return timedContentsFor(board, pid).some((c) => c.type === "battleLock" && c.lock === "magic") || battleLockedByConstraint(board, pid, "magic")
 }
 
 // 期間つき効果でアタック／ブロックできないか
@@ -1316,6 +1368,7 @@ function globalConstraintWindowOpen(board: Board, effect: { phase?: string; turn
 // burstCardId は色の軸（noBurstActivationByColor・battleLock colors）の判定に使う。省略時は色の軸を見ない
 export function burstActivationForbidden(board: Board, holderPid: PlayerId, event: FieldEvent, burstCardId?: string): boolean {
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
+    if (battleLockedByConstraint(board, holderPid, "burst", burstCardId)) return true
     for (const source of effectSources(board, opp)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {

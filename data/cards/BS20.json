@@ -6160,26 +6160,6 @@
        "rensa": true,
        "cond": {
         "count": {
-         "ownColorSymbols": "green"
-        },
-        "atLeast": 1
-       },
-       "then": {
-        "type": "timedEffect",
-        "content": [
-         {
-          "type": "battleLock",
-          "lock": "burst"
-         }
-        ],
-        "duration": "battle"
-       }
-      },
-      {
-       "type": "if",
-       "rensa": true,
-       "cond": {
-        "count": {
          "ownColorSymbols": "yellow"
         },
         "atLeast": 1
@@ -6198,6 +6178,26 @@
       }
      ]
     }
+   },
+   {
+    "id": "BS20-X04-e3",
+    "kind": "globalConstraint",
+    "levels": [
+     2,
+     3
+    ],
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "either"
+    },
+    "condition": {
+     "ownColorSymbolsAtLeast": {
+      "color": "green",
+      "count": 1
+     }
+    },
+    "keyword": "rensa"
    }
   ]
  },
@@ -6359,46 +6359,43 @@
     ],
     "optional": false,
     "action": {
-     "type": "sequence",
-     "actions": [
-      {
-       "type": "timedEffect",
-       "content": [
-        {
-         "type": "battleLock",
-         "lock": "magic"
-        }
-       ],
-       "duration": "battle",
-       "side": "opponent"
+     "type": "if",
+     "rensa": true,
+     "cond": {
+      "count": {
+       "ownColorSymbols": "green"
       },
-      {
-       "type": "if",
-       "rensa": true,
-       "cond": {
-        "count": {
-         "ownColorSymbols": "green"
-        },
-        "atLeast": 1
-       },
-       "then": {
-        "type": "timedEffect",
-        "content": [
-         {
-          "type": "grantTrigger",
-          "trigger": "onBattleWin",
-          "battleRole": "attacker",
-          "action": {
-           "type": "lifeCrush",
-           "count": 2
-          }
-         }
-        ],
-        "duration": "battle",
-        "target": "self"
+      "atLeast": 1
+     },
+     "then": {
+      "type": "timedEffect",
+      "content": [
+       {
+        "type": "grantTrigger",
+        "trigger": "onBattleWin",
+        "battleRole": "attacker",
+        "action": {
+         "type": "lifeCrush",
+         "count": 2
+        }
        }
-      }
-     ]
+      ],
+      "duration": "battle",
+      "target": "self"
+     }
+    }
+   },
+   {
+    "id": "BS20-X06-e3",
+    "kind": "globalConstraint",
+    "levels": [
+     2,
+     3
+    ],
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "magic",
+     "role": "attacker"
     }
    }
   ]
@@ -6522,6 +6519,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "bpMinus",
+    "exceptUltimate": true,
     "levels": [
      1
     ]
@@ -6531,6 +6529,7 @@
     "kind": "keyword",
     "keyword": "kyoka",
     "kyoka": "bpMinus",
+    "exceptUltimate": true,
     "levels": null,
     "whileCombined": true
    },

@@ -19,6 +19,7 @@ import type { EventBurstCheck, ResumeFrame, SummonTail } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { bravesOf, currentLevel, battlers } from "../../../shared/rules"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
+import { ultimateSummonedHandItems } from "./removal"
 import { effectiveCost } from "../../../shared/cost"
 import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
 import { resolveTensho } from "./keywords/tensho"
@@ -169,7 +170,8 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     // 「自分の**スピリット**が召喚されたとき」（BS08海底に眠りし古代都市など）なので、
     // 合体した状態で出たブレイヴは対象にならない（合体スピリットは既に場にいたものが状態を変えただけ）。
     // 単体でスピリットとして召喚されたブレイヴは field.spirits に入るので、そちらは対象になる
-    const stillOnField = (): boolean => player.field.spirits.some((s) => s.instanceId === inst.instanceId)
+    // アルティメットも召喚の出来事を起こす。受け手が主体の種別で絞る（fieldEvent・burst とも既定はスピリットだけ）
+    const stillOnField = (): boolean => [...player.field.spirits, ...player.field.ultimates].some((s) => s.instanceId === inst.instanceId)
     if (!state.winner && stillOnField()) {
         // 【不死】による召喚も「召喚」なのでこのイベントを起こす。byFushi は
         // 「【不死】の効果で召喚されたとき」（BS09-013ミミズクロ）を絞り込むためだけに渡す
@@ -205,6 +207,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             checks.push({ pid: ev.pid, event: ev.event, subject: { pid, cardId: inst.cardId }, colors, info: summonedInfo })
         }
     }
+    if (!state.winner && stillOnField() && getCard(inst.cardId).type === "ultimate") items.push(...ultimateSummonedHandItems(state, pid))
     if (holdId !== undefined) holdDerived(state, holdId, items)
     else resolveInOrder(state, items, {
         skip: (i) => i.skip?.() === true,

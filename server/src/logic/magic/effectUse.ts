@@ -20,15 +20,16 @@ export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: Card
 }
 
 // 使用を確定して解決する。カードは呼び出し側がゾーンから抜き、コストも払い済み
-export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string, timing: "main" | "flash", paidCost: boolean, usedVia?: "majutsu", inUse = false): void {
+export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", paidCost: boolean, usedVia?: "majutsu", inUse = false): void {
     // inUse：余分の支払い待ちの間から使用中に置いてある（magic/freeUseSurcharge.ts）
     if (!inUse) beginMagicUse(state, pid, cardId)
-    recordMagicUse(state, pid, getCard(cardId), timing)
+    // 【トリガーカウンター】も通常の使用と同じ記録・誘発の対象（使用時の誘発は flash 扱い）
+    recordMagicUse(state, pid, getCard(cardId), timing === "triggerCounter" ? "flash" : timing)
     // マジックミラー用の記録（解決中に書き換わっていれば＝使ったカード自身がマジックミラーなら上書きしない）
     const before = state.lastMagicCast
     state.keishoExcludedCardIds = []
     resolveMagic(state, pid, cardId, timing, undefined, paidCost, usedVia)
-    if (state.lastMagicCast === before) state.lastMagicCast = { pid, cardId, timing }
+    if (state.lastMagicCast === before) state.lastMagicCast = { pid, cardId, timing: timing === "triggerCounter" ? "flash" : timing }
     finishMagicUseOrDefer(state)
 }
 

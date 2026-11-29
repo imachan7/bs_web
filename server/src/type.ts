@@ -114,6 +114,7 @@ export interface ResolvedTargetFilter extends Omit<TargetFilter, "maxBp" | "minB
     minBp?: number
     exactBp?: number
     colorAny?: Color[] // sameIceWallColorAs の解決先。いずれかの色を持てば一致（OR。colorが単色専用なのに対しこちらは複数色）
+    alsoKinds?: { pid: PlayerId; kinds: ("spirit" | "ultimate")[] } // targetKindsGrant の解決先。pid 側の候補にだけ kinds を足す
     instanceIn?: string[] // bofuExhausted/damagedOwnLife の解決先（内部専用）。指定時はinstanceIdがこの配列に含まれるものだけ一致
 }
 
@@ -133,6 +134,7 @@ export type TriggerEvent =
     | "onBlock" // ブロック時
     | "onUnblocked" // 防御側がブロックしないと宣言した時点で、アタック中の自分スピリットに発火（self=アタッカー）。後から「ブロックされなかった」扱いになっても出ない（Q20334・Q20335）
     | "onBlocked" // アタック中の自分スピリットが相手のブロック宣言を受けたとき（self=アタッカー）
+    | "onBattleResolve" // バトル解決時（resolveBattle の BP 比較の前。バトルしている2体に発火。ブロックされなかったアタックには来ない）
     | "onBattleEnd" // バトル終了時（GameEngine.resolveBattleの最後。バトル参加者のうちまだ生存している個体に発火。コリスタル）
     | "onLifeDealt" // このスピリットのアタックによって相手のライフを減らしたとき（アタッカー側で発火。老賢樹トレントン）
     | "onLifeReduced" // このスピリットが相手のライフを減らしたとき（アタックでも、このスピリットの効果でも。onLifeDealt の効果版を含む。与える誘発「それが相手のライフを減らした時」用）
@@ -174,7 +176,10 @@ export type GameEvent =
     | { seq: number; type: "mill"; pid: PlayerId; cardIds: string[] } // デッキを上から破棄した（コストの破棄も含む）。破棄したカードはトラッシュに表向きで置かれる公開情報。画面が枚数を1枚ずつ減らし、カードを並べて見せる
     | { seq: number; type: "lifeDamage"; pid: PlayerId; amount: number } // ライフのコアが減った（このpidが被弾した側）
     // logAt（magic・burst）＝出した時点の state.log の行数。画面の効果の通知が、前の効果の中身をここで切る（2026-11-25）
-    | { seq: number; type: "magic"; pid: PlayerId; cardName: string; cardId?: string; timing?: "main" | "flash"; logAt: number } // マジック使用。画面が使った効果の文面を出す
+    | { seq: number; type: "magic"; pid: PlayerId; cardName: string; cardId?: string; timing?: "main" | "flash" | "triggerCounter"; logAt: number } // マジック使用。画面が使った効果の文面を出す
+    // 【Uトリガー】で置いた札と判定。pid＝アルティメットの持ち主。cost は置いた札の印刷コスト、ultimateCost は判定に使った今のコスト。
+    // guarded＝【トリガーカウンター】でヒットがガードされた（置いた札の判定は変わらないので、同じ内容でもう一度出る）
+    | { seq: number; type: "uTrigger"; pid: PlayerId; ultimateName: string; ultimateCost: number; placed: { cardId: string; cost: number; hit: "hit" | "miss" | "guard" }[]; guarded?: true; logAt: number }
     // スピリット・ネクサス・ブレイヴの効果が解決を始めた（マジック・バーストは上の出来事）。heading は効果文の見出し行（Lv1･Lv2『このスピリットのアタック時』）
     | { seq: number; type: "effect"; pid: PlayerId; cardId: string; cardName: string; instanceId?: string; heading?: string; trigger?: string; logAt: number } // logAt＝出した時点の state.log の行数。画面がこの効果で増えたログの行（発揮した内容）を切り出すのに使う
     | { seq: number; type: "reveal"; pid: PlayerId; cardIds: string[] } // デッキ・バーストのカードをオープンした（pid＝オープンしたカードの持ち主）
@@ -338,6 +343,7 @@ export type PlayerRuleDef =
     | { type: "skipSteps"; steps: ("core" | "draw")[] } // 寿命 nextRefresh 専用：行わないステップは開始・終了の誘発も発揮されない。コア・ドローは前のリフレッシュより先に来るので消費せず、リフレッシュステップが使い切る
     | { type: "skipMainStep" } // 寿命 nextRefresh 専用：次の自分のターンのメインステップを行わずアタックステップへ進む（リフレッシュステップで使い切り、そのターンのメインステップ区間で消費）
     | { type: "handCostSetForPid"; value: number } // 手札にあるカードすべてのコストを value にする（後から手札に入ったカードにも効く。軽減はそのコストから適用。複数なら最小）
+    | { type: "handCostDeltaForPid"; amount: number; cardType?: CardType; cardIds?: string[] } // 解決時に手札にあった該当カードの総コストを増減する（手札は cardId 配列で個体IDを持たないため解決時の cardId 多重集合を cardIds に束縛し、使用時に1枚ずつ消費。同名の2枚目を後から引いて両方手札にある間だけ区別できない簡略化）
     | { type: "summonCostSetOnceForPid"; counter: "ownLife"; nameContains: string; cardType: CardType } // 手札の該当カード**1枚**の召喚コストを counter の値にする。対象は召喚するときに宣言する（Q4458）ので、最初に召喚した該当カードで使い切る（summonCostRules.ts）
     | { type: "summonPayByNexusExhaustForPid" } // このターン、スピリット/ブレイヴ**1枚**の召喚で、回復状態の自分のネクサスを好きなだけ疲労させ、1つにつき1コスト払ったことにできる（Q25253〜Q25255。使ったら使い切り）
     | { type: "armorDisabledForPid" } // スピリットの【装甲】が働かない（持っている分もこのターンに得た分も。2026-08-16 ユーザー判断）
@@ -354,7 +360,7 @@ export type PlayerRuleDef =
     | { type: "cantUseMagicForPid"; colors?: Color[] | "event"; allowColors?: "opponentFieldSymbols"; costs?: number[] | "ownerRestedNexuses"; declared?: "match" } // allowColors は、掛かった側のフィールドにシンボルを持つ色のマジックだけ使える（使うたびに見る）。costs は印刷コストが一致するマジックを禁じ、"ownerRestedNexuses" は掛けた側の疲労状態のネクサスのコストを使うたびに集める。declared は declare の then の中だけ（costs に置き換わる）。手札・手元・トラッシュなどどこからでも、その色をいずれか持つマジックを使用できない。"event"は置く時点で、直前に召喚時効果を発揮したカードの色すべてに解く（timedEffect.ts）
     | { type: "effectTaxForPid"; on: "magic" | "burst"; cost: EffectAction; source?: string } // 課された側が使うマジック／発動するバーストの効果は、cost を支払わなければ発揮できない（使用・発動は成立する。effectTax.ts）。source は確認文に出す税の発生源名で、timedEffect が置くときに埋める（カードデータには書かない）
     | { type: "ignoreUnblockableForPid" } // このプレイヤーのスピリットは「ブロックされない」効果を持つスピリットもブロックできる
-    | { type: "cantAttackByCostForPid"; costs: number[] } // このプレイヤーのスピリットのうち、コストが配列のいずれかと一致するものはアタックできない（ブロックは可。globalConstraint opponentCantAttackByCost の期間つき版）
+    | { type: "cantAttackByCostForPid"; costs: number[]; minCost?: number } // このプレイヤーのスピリットのうち、コストが配列のいずれかと一致するものはアタックできない（ブロックは可。globalConstraint opponentCantAttackByCost の期間つき版）
     | { type: "trashCardAsEx"; cardId: string; color: Color } // トラッシュにある cardId の1枚のシンボル1つを color のEXシンボルとして扱う（寿命 step。《継召》の除外候補になる。26RBS03-X04）
     | { type: "noBurstActivation"; byEvent?: FieldEvent } // このプレイヤーはバーストを発動できない（セットは残る。判定は fireBurstOnEvent）。byEvent＝そのバースト条件（【自分のライフ減少後】等）のバーストだけ
 

@@ -89,7 +89,9 @@
     #effect-notice.truncated:not(.expanded) .effect-notice-text::after { content: "▼ 押すと全部"; display: block; font-size: 9px; color: var(--accent-hover); text-align: right; }
     /* 召喚・破壊などの通知は小さくし、新しい2件だけ出す（大きいまま積み重なって相手の場が埋まっていた） */
     .event-banner { padding: 3px 10px; font-size: 12px; border-radius: 6px; }
-    #event-layer { gap: 3px; }
+    #event-layer { gap: 3px; left: 8px; right: 8px; max-width: none; }
+    .utrigger-cell, .utrigger-cell .reveal-card { width: 64px; }
+    .utrigger-cell .reveal-card { min-height: 88px; }
     #event-layer > .event-banner:nth-last-child(n+3) { display: none; }
     #center-info-area > :not(.hidden) { max-width: 100%; box-sizing: border-box; min-width: 0; background: var(--bg-panel); border-radius: 6px; padding: 2px 8px; font-size: 12px; text-align: center; box-shadow: 0 2px 8px #000a; }
     .player-area { padding: 4px 8px; gap: 2px; justify-content: flex-start; }

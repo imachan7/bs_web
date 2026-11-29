@@ -3,7 +3,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId } from "../../type"
 import { currentLevel, getCard } from "../GameState"
-import { bravesOf, effectActiveAtLevel, battlers } from "../../../../shared/rules"
+import { bravesOf, effectActiveAtLevel, battlers, timedKeywords } from "../../../../shared/rules"
 import { continuousKeywordGrantCount } from "../EffectModules"
 
 // 持ち主のフィールドに kyoshuOnBlock（BS07蹴撃の戦場跡Lv2）が有効な発生源があるか。
@@ -35,7 +35,8 @@ export function kyoshuLimitOf(state: GameState, owner: PlayerId, self: CardInsta
         )
         if (entry && entry.kind === "keyword") staticLimit = Math.max(staticLimit, entry.count ?? 1)
     }
-    return Math.max(staticLimit, continuousKeywordGrantCount(state, owner, self, "kyoshu"))
+    const timedLimit = Math.max(0, ...timedKeywords(state, self).filter((k) => k.keyword === "kyoshu").map((k) => k.count ?? 1))
+    return Math.max(staticLimit, timedLimit, continuousKeywordGrantCount(state, owner, self, "kyoshu"))
 }
 
 export function kyoshuUsedOf(state: GameState, self: CardInstance): number {

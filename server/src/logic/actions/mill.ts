@@ -17,9 +17,9 @@ export type DeckDiscard = Extract<EffectAction, { type: "discard"; from: "deck" 
 
 // 【強化】（青）：相手へのデッキ破棄効果の枚数+n枚。1枚以上破棄するときだけ（Q766）、
 // 上限（countMax）のある破棄は上限を超えない（Q764）。ハンドラと pay 判定の両方から使う
-export function deckDiscardKyokaCount(state: GameState, owner: PlayerId, action: DeckDiscard, count: number): number {
+export function deckDiscardKyokaCount(state: GameState, owner: PlayerId, action: DeckDiscard, count: number, srcType?: CardType): number {
     if (action.side !== "opponent" || count < 1) return count
-    const kyoka = kyokaBonus(state, owner, "deckMill")
+    const kyoka = kyokaBonus(state, owner, "deckMill", srcType)
     if (kyoka === 0) return count
     return action.countMax !== undefined ? Math.min(count + kyoka, action.countMax + millCapBonusFor(state, owner)) : count + kyoka
 }
@@ -53,7 +53,7 @@ export function discardFromDeck(ctx: ActionCtx, action: DeckDiscard): void {
         const scope = currentRecordScope(state)
         const beforeLen = state.players[targetPid].trashCards.length
         const until = action.until
-        const millCount = action.downTo !== undefined ? Math.max(0, state.players[targetPid].deck.length - action.downTo) : deckDiscardKyokaCount(state, owner, action, count)
+        const millCount = action.downTo !== undefined ? Math.max(0, state.players[targetPid].deck.length - action.downTo) : deckDiscardKyokaCount(state, owner, action, count, srcType)
         const actual = millDeck(state, targetPid, millCount, owner, srcType ? { sourceType: srcType } : undefined, until ? { until: (id) => matchesPick(id, until) } : undefined)
         recordMoved(state, state.players[targetPid].trashCards.slice(beforeLen, beforeLen + actual), scope)
         if (chimei && actual > 0 && self) fireFieldEventTriggers(state, owner, "ownChimeiMilled", { pid: owner, inst: self }, undefined, undefined, actual)

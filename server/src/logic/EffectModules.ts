@@ -503,13 +503,14 @@ export function consumeSummonHandDiscardPay(state: GameState, pid: PlayerId): vo
 }
 
 // 発生源の持ち主のスピリット/マジックの効果による「BP◯以下を破壊する」判定の閾値ボーナス合計（kind:"destroyBpThresholdBonus"）。
-// ブレイヴ自身・ネクサスの効果には効かないので、呼び出し側が srcType が spirit|magic のときだけ呼ぶこと
-export function destroyBpThresholdBonusFor(state: GameState, ownerPid: PlayerId): number {
+// ブレイヴ自身・ネクサスの効果には効かない。forUltimate の欄は srcType が ultimate で上限が数値のときだけ乗る
+export function destroyBpThresholdBonusFor(state: GameState, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean): number {
     let total = 0
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "destroyBpThresholdBonus") continue
+            if (effect.forUltimate ? !(srcType === "ultimate" && numeric) : !(srcType === "spirit" || srcType === "magic")) continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
             noteCoverage(effect, "destroyBpThresholdBonus")
             total += effect.amount
@@ -867,7 +868,7 @@ export function payCost(
     let soulPlacedFromField = 0 // フィールドの[ソウルコア]を維持コア（→新しい個体）に使った個数
     if (paySources && paySources.length > 0) {
         for (const src of paySources) {
-            const inst = findSpirit(player, src.instanceId) ?? findNexus(player, src.instanceId)
+            const inst = findBattler(player, src.instanceId) ?? findNexus(player, src.instanceId)
             if (!inst) continue
             // [ソウルコア]の使い分け（2026-10-06 ユーザー確認）:
             //  - includeSoulCore → コストとしてトラッシュへ
@@ -914,11 +915,11 @@ export function payCost(
         const placedNote = placedFromField > 0 ? `（うち${placedFromField}個は置くコアに充当）` : ""
         log(state, `${player.name}はフィールドのコア${takenFromField}個を含めて支払った。${placedNote}`)
     }
-    // （ここは意図的に findSpirit のみを検索する。ネクサスは維持コアの概念がなく
+    // （ここは意図的に findBattler（スピリット・アルティメット）のみを検索する。ネクサスは維持コアの概念がなく
     //   自然に消滅対象から外れるため、findNexus を併用しないこと）
     if (paySources) {
         for (const src of paySources) {
-            const inst = findSpirit(player, src.instanceId)
+            const inst = findBattler(player, src.instanceId)
             if (inst && !isTrashWaiting(inst) && wouldDeplete(state, pid, inst)) {
                 destroySpirit(state, pid, inst.instanceId, "deplete")
             }
@@ -1090,6 +1091,7 @@ export function countEffectCounter(
         return instBaseCost(self)
     }
     if (counter === "burstEventCost") return state.burstEventCost ?? 0
+    if (counter === "burstEventCount") return 0 // 適用の直前に count へ書き換え済み（withBurstEventCount）。ここへ来るのは宣言に枚数が載らなかった経路だけ
     if (counter === "blockerCost") {
         const b = state.battle?.blockerInstanceId
         const f = b ? findSpiritAny(state, b) : undefined
@@ -1133,6 +1135,7 @@ export function countEffectCounter(
     if (counter === "targetSymbols") return 0
     // targetSameFamilyOwn も同様（logic/counted.ts が対象を選んだ後に数える）
     if (counter === "targetSameFamilyOwn" || counter === "targetBofuCount") return 0
+    if (counter === "uTriggerHits") throw new Error("uTriggerHits は uTrigger の外では使えない")
     if (counter === "restedEnemyNexuses") {
         return state.players[opp].field.nexuses.filter((n) => n.isRested).length
     }
@@ -1231,6 +1234,9 @@ export function countEffectCounter(
             sourceType,
         )
     }
+    // timedEffect の target:"self" は置くときに束縛するので、ここへ来るのは解決時に1回だけ数える経路（countOnce など）
+    if ("lastTargetBp" in counter) return countEffectCounter(state, owner, self, "lastBp", sourceType)
+    if ("bpOfInstance" in counter) return countAuraCounter(state, owner, counter)
     if ("ownNexusColor" in counter) {
         return state.players[owner].field.nexuses.filter((n) =>
             instHasColor(n, counter.ownNexusColor),

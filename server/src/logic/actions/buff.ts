@@ -55,9 +55,9 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
     // 複数体のとき「それらがBP0なら」が読む控え。count 回の再帰の初回で空に戻し、BP-できた個体を足していく
     if (action.excludeIds === undefined) recordTargets(state, [])
     if (filter === SELF_REQUIRED) return
-    const amount = action.amount + (action.per ? countEffectCounter(state, owner, self, action.per.counter, srcType) * action.per.amount : 0) + kyokaBonus(state, owner, "bpMinus") * 1000
+    const amount = action.amount + (action.per ? countEffectCounter(state, owner, self, action.per.counter, srcType) * action.per.amount : 0) + kyokaBonus(state, owner, "bpMinus", srcType) * 1000
     if (action.all) {
-        const settled = settleList(ctx, action, targetableSpirits(state, opp, (s) => matchesTarget(state, opp, s, filter, self?.instanceId)), attemptOf(ctx, "other", "area"))
+        const settled = settleList(ctx, action, targetableSpirits(state, opp, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), filter), attemptOf(ctx, "other", "area"))
         if (settled === null) return
         for (const t of settled) {
             const resisted = resistanceAgainst(state, opp, t, attemptOf(ctx, "other", "area"))
@@ -72,7 +72,7 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         return
     }
     const excluded = action.excludeIds ?? []
-    const list = pickEnemyCandidates(state, opp, Infinity, (s) => !excluded.includes(s.instanceId) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType)
+    const list = pickEnemyCandidates(state, opp, Infinity, (s) => !excluded.includes(s.instanceId) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
     // count 体を1体ずつ、選んだ個体を除いて繰り返す（exhaust と同じ形）
     const next = (t: CardInstance): void => {
         const { chosenByPlayer: _c, picked: _p, ...rest } = action

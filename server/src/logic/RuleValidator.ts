@@ -8,7 +8,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { moveCardCandidates } from "./actions/moveCards"
-import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, PaySource, PlayerId } from "../type"
+import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, PaySource, PlayerId, TimedContent } from "../type"
 import { summonFromHandFreeCandidateMatches } from "./summon"
 import { summonDenial } from "./summonGate"
 import { summonExtraDiscardPlan } from "./summonCostRules"
@@ -121,7 +121,7 @@ export function validatePaySources(
             if (!soulCoreOnInstance(player, src.instanceId)) return "その支払い元に[ソウルコア]が載っていません"
             soulIncluded = true
         }
-        const inst = findSpirit(player, src.instanceId) ?? findNexus(player, src.instanceId)
+        const inst = findBattler(player, src.instanceId) ?? findNexus(player, src.instanceId)
         if (!inst) return "支払い元が見つかりません"
         if (src.count < 1) return "支払うコア数が不正です"
         // 案B-inside: coresには[ソウルコア]が含まれる。[ソウルコア]込みの指定なら全コア、
@@ -770,11 +770,11 @@ export function validateCastMagic(
 
     if (targetInstanceId !== undefined) {
         const exists =
-            findSpirit(state.players[pid], targetInstanceId) !== undefined ||
-            findSpirit(state.players[opponentOf(pid)], targetInstanceId) !==
+            findBattler(state.players[pid], targetInstanceId) !== undefined ||
+            findBattler(state.players[opponentOf(pid)], targetInstanceId) !==
                 undefined
         if (!exists) return "対象のスピリットが見つかりません"
-        const enemyTarget = findSpirit(
+        const enemyTarget = findBattler(
             state.players[opponentOf(pid)],
             targetInstanceId,
         )
@@ -1024,7 +1024,7 @@ export function validateActivateAbility(
     // 【合体時】の起動能力は合体しているブレイヴが持つので combinedBraves も探す（その場合レベル・バトル参加・疲労はホストを見る）
     const brave = state.players[pid].field.combinedBraves.find((b) => b.instanceId === instanceId)
     const inst =
-        findSpirit(state.players[pid], instanceId) ??
+        findBattler(state.players[pid], instanceId) ??
         state.players[pid].field.nexuses.find((n) => n.instanceId === instanceId) ??
         brave
     if (!inst) return "対象のカードが見つかりません"
@@ -1066,6 +1066,11 @@ export function validateActivateAbility(
         if (!inBattleFlash && !inOwnMain) {
             return "フラッシュタイミングではありません"
         }
+    }
+    // 「〜することで」を払えないなら起動できない（COST_MODEL §1。マジックの使用と同じ）
+    if (effect.action.type === "pay") {
+        const payFailure = unpayablePayReason(state, pid, effect.action, getCard(inst.cardId), inst)
+        if (payFailure !== null) return `${payFailure}ため、発動できません`
     }
     if (effect.action.type === "combineOwnBrave" && effect.action.hostSelf && braveCombineOntoSelfCandidates(state, pid, inst).length === 0) {
         return "合体させられるブレイヴがいません"
@@ -1347,6 +1352,7 @@ export function validateBlock(
     instanceId: string,
     paySources?: PaySource[],
     paySoulCoreFromReserve?: boolean,
+    checkingDuty = false,
 ): string | null {
     if (!state.battle) return "バトルが発生していません"
     if (pid !== opponentOf(state.turnPlayer)) return "防御側ではありません"
@@ -1394,6 +1400,11 @@ export function validateBlock(
     if (reserveToll > 0 && normalReserveOf(state.players[pid]) < reserveToll) return `リザーブのコアが${String(reserveToll)}個ないためブロックできません`
     if (blockExhaustSpiritRequired(state, opponentOf(pid), costAttacker) && !state.players[pid].field.spirits.some((sp) => sp.instanceId !== instanceId && !sp.isRested)) {
         return "疲労させるスピリットがいないためブロックできません"
+    }
+    // 義務があり、ブロックできるスピリットがいるなら、アルティメットで済ませて義務を逃れることはできない（2026-11-29 ユーザー確認）
+    if (!checkingDuty && getCard(inst.cardId).type === "ultimate") {
+        const duty = blockDuty(state, pid)
+        if (duty !== null && !duty.includeUltimate) return "可能ならばスピリットでブロックしなければなりません"
     }
     const forced = forcedBlockers(state, pid)
     if (forced.length > 0 && !forced.some((s) => s.instanceId === instanceId)) return "相手の効果により、指定されたスピリットでブロックしなければなりません"
@@ -1487,8 +1498,9 @@ function hasMustBlockAgainst(
     state: GameState,
     attackerPid: PlayerId,
     attacker: CardInstance,
-): { blockerMaxBp?: number; source: CardInstance } | null {
-    if (timedContentsOn(state, attacker).some((c) => c.type === "opponentMustBlock")) return { source: attacker }
+): { blockerMaxBp?: number; source: CardInstance; includeUltimate?: true } | null {
+    const timed = timedContentsOn(state, attacker).filter((c): c is Extract<TimedContent, { type: "opponentMustBlock" }> => c.type === "opponentMustBlock")
+    if (timed.length > 0) return { source: attacker, ...(timed.some((c) => c.includeUltimate === true) ? { includeUltimate: true as const } : {}) }
     // effectSources() でこのターンだけの仮想発生源（マジックが貸した継続効果）も含めて走査する
     for (const inst of effectSources(state, attackerPid)) {
         const level = currentLevel(inst).level
@@ -1525,11 +1537,13 @@ function hasLegalBlocker(
     // 【激突】も強制ブロックも「相手のスピリットを対象とした効果」なので、装甲などで防げる
     // （バトスピ Wiki「激突」：赤に対する装甲を持つスピリットしかいなければ強制を無視できる。
     //  2026-08-16 ユーザー指摘で判明。それまでブロック可否しか見ておらず耐性を素通りしていた）
-    forcedBy?: { pid: PlayerId; inst: CardInstance },
+    forcedBy?: { pid: PlayerId; inst: CardInstance; includeUltimate?: true },
 ): boolean {
     return battlers(state.players[pid]).some((s) => {
+        // 義務は既定でスピリットにだけ掛かる（ULTIMATE_PLAN B4。2026-11-29 ユーザー確認）。includeUltimate の効果だけ両方を見る
+        if (forcedBy && !forcedBy.includeUltimate && getCard(s.cardId).type === "ultimate") return false
         if (maxBp !== undefined && effectiveBp(state, pid, s) > maxBp) return false
-        if (validateBlock(state, pid, s.instanceId) !== null) return false
+        if (validateBlock(state, pid, s.instanceId, undefined, undefined, true) !== null) return false
         // コストの支払いは任意なので、支払いが要るブロックは強制できない
         if (state.battle) {
             const atk = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
@@ -1559,6 +1573,27 @@ function blockForceResisted(
     )
 }
 
+// 「可能ならば必ずブロックする」義務が今かかっているか。ブロックできるスピリットがいるときだけ掛かる（アルティメットは義務を負わない）。
+// 【激突】持ちのアタック時の判定は kind:"keyword" 宣言の levels を尊重する（Lv2書きはLv1アタックでは強制しない。一時付与・継続付与も spiritHasKeyword で拾う）。
+// hasBlocker だと cantBlock 等でブロックできない個体を数えて防御側が詰むので hasLegalBlocker で見る（part65 §C）
+function blockDuty(state: GameState, pid: PlayerId): { kind: "clash" | "effect"; includeUltimate?: true } | null {
+    if (!state.battle) return null
+    const attacker = findBattler(state.players[state.turnPlayer], state.battle.attackerInstanceId)
+    if (!attacker) return null
+    if (
+        spiritHasKeyword(state, state.turnPlayer, attacker, "clash") &&
+        hasLegalBlocker(state, pid, undefined, { pid: state.turnPlayer, inst: attacker })
+    ) {
+        noteHeldKeyword(state, state.turnPlayer, attacker, "clash")
+        return { kind: "clash" }
+    }
+    const mustBlock = hasMustBlockAgainst(state, state.turnPlayer, attacker)
+    if (mustBlock && hasLegalBlocker(state, pid, mustBlock.blockerMaxBp, { pid: state.turnPlayer, inst: mustBlock.source, ...(mustBlock.includeUltimate ? { includeUltimate: true } : {}) })) {
+        return { kind: "effect", ...(mustBlock.includeUltimate ? { includeUltimate: true } : {}) }
+    }
+    return null
+}
+
 export function validateTakeLife(state: GameState, pid: PlayerId): string | null {
     if (!state.battle) return "バトルが発生していません"
     if (pid !== opponentOf(state.turnPlayer)) return "防御側ではありません"
@@ -1573,30 +1608,9 @@ export function validateTakeLife(state: GameState, pid: PlayerId): string | null
     if (state.isFlashTiming) {
         return "フラッシュタイミング中はライフで受けられません"
     }
-    const attacker = findBattler(
-        state.players[state.turnPlayer],
-        state.battle.attackerInstanceId,
-    )
-    // 【激突】持ちのアタック時はブロック強制。判定は kind:"keyword" 宣言の levels を尊重する
-    // （Lv2書きはLv1アタックでは強制しない。一時付与・継続付与も spiritHasKeyword で拾う）。
-    // hasBlocker（疲労とレベルしか見ない）だと cantBlock 等でブロックできない個体を数えて防御側が詰むため
-    // hasLegalBlocker（validateBlock を実際に通る個体）で判定する（part65 §C）。強制ブロック（mustBlockGrant）と同じ「可能ならば」の解釈
-    if (
-        attacker &&
-        spiritHasKeyword(state, state.turnPlayer, attacker, "clash") &&
-        hasLegalBlocker(state, pid, undefined, { pid: state.turnPlayer, inst: attacker })
-    ) {
-        noteHeldKeyword(state, state.turnPlayer, attacker, "clash")
-        return "【激突】によりブロックしなければなりません"
-    }
+    const duty = blockDuty(state, pid)
+    if (duty?.kind === "clash") return "【激突】によりブロックしなければなりません"
     if (forcedBlockers(state, pid).length > 0) return "相手の効果により、指定されたスピリットでブロックしなければなりません"
-    // 強制ブロック（mustBlockGrant）。ブロック宣言が実際に通るスピリットがいるときのみ強制する（「可能ならば」）
-    const mustBlock = attacker && hasMustBlockAgainst(state, state.turnPlayer, attacker)
-    if (
-        mustBlock &&
-        hasLegalBlocker(state, pid, mustBlock.blockerMaxBp, { pid: state.turnPlayer, inst: mustBlock.source })
-    ) {
-        return "相手の効果により、可能ならば必ずブロックしなければなりません"
-    }
+    if (duty?.kind === "effect") return "相手の効果により、可能ならば必ずブロックしなければなりません"
     return null
 }

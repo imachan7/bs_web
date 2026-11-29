@@ -22,7 +22,7 @@ import { revertDestroyGroupUsage } from "./triggers"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import { destroySpirit, destroyNexus, returnSpiritToHand } from "./removal"
 import { returnWaitingSpiritToHand } from "./actions/bounce"
-import { matchesTarget } from "../../../shared/rules/targetFilter"
+import { fieldCandidates, matchesTarget } from "../../../shared/rules/targetFilter"
 import { detachBravesOnLeave, detachBravesOnLeaveFree } from "./brave"
 import { unpayableLine } from "./actions/pay"
 import { removeFromField } from "./leaveField"
@@ -1099,7 +1099,7 @@ function tryReviveOnDestroy(
             if (player.life <= 0) return false
             if (!canPayLife(state, lifeCostQuery(ownerPid, 1, inst))) return false
             player.life -= 1
-            recordLifeLoss(state, ownerPid, 1, inst)
+            recordLifeLoss(state, ownerPid, 1, inst, "cost")
             log(state, `${player.name}はライフのコア1個をボイドに置いた。（残りライフ${player.life}）`)
             if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost")
             return true
@@ -1109,7 +1109,7 @@ function tryReviveOnDestroy(
             if (player.life <= 0) return false
             if (!canPayLife(state, lifeCostQuery(ownerPid, 1, inst))) return false
             player.life -= 1
-            recordLifeLoss(state, ownerPid, 1, inst)
+            recordLifeLoss(state, ownerPid, 1, inst, "cost")
             player.reserve += 1
             log(state, `${player.name}はライフのコア1個を自分のリザーブに置いた。（残りライフ${player.life}）`)
             if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost")
@@ -1134,7 +1134,7 @@ function tryReviveOnDestroy(
             if (oppPlayer.life <= 0) return false
             if (!canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid))) return false
             oppPlayer.life -= 1
-            recordLifeLoss(state, oppPid, 1, inst)
+            recordLifeLoss(state, oppPid, 1, inst, "cost")
             oppPlayer.trashCores += 1
             log(state, `${oppPlayer.name}はライフのコア1個をトラッシュに置いた。（残りライフ${oppPlayer.life}）`)
             // 王都は相手の効果で0になる瞬間も守る（コスト自体は支払われたうえで0を回避する）
@@ -1319,7 +1319,7 @@ function tryReviveOnDestroy(
         condition?: { opponentFieldSymbolColorsAtMost: number } | { ownBurstSet: boolean } | { ownFieldOnlyColor: Color; spiritsOnly?: true } | { ownHandAtLeast: number } | { ownSpiritMatches: ResolvedTargetFilter },
     ): boolean => {
         if (!condition) return true
-        if ("ownSpiritMatches" in condition) return player.field.spirits.some((s) => matchesTarget(state, ownerPid, s, condition.ownSpiritMatches, inst.instanceId))
+        if ("ownSpiritMatches" in condition) return fieldCandidates(player, condition.ownSpiritMatches).some((s) => matchesTarget(state, ownerPid, s, condition.ownSpiritMatches, inst.instanceId))
         if ("ownHandAtLeast" in condition) return state.players[ownerPid].hand.length >= condition.ownHandAtLeast
         if ("ownBurstSet" in condition) return (player.burst !== null) === condition.ownBurstSet
         if ("ownFieldOnlyColor" in condition) return ownFieldOnlyColor(state, ownerPid, condition.ownFieldOnlyColor, condition.spiritsOnly)

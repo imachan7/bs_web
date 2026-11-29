@@ -24,11 +24,11 @@ export function resolveMagicEffects(
     state: GameState,
     owner: PlayerId,
     cardId: string,
-    timing: "main" | "flash",
+    timing: "main" | "flash" | "triggerCounter",
     targetInstanceId?: string,
     paidCost = true,
     // コストを払った時点で決めた「マジック使用時」の誘発。省略時（コストの無い経路）はここで決める
-    triggers: MagicUsedDecision = decideMagicUsedTriggers(state, owner, getCard(cardId), timing, paidCost),
+    triggers: MagicUsedDecision = decideMagicUsedTriggers(state, owner, getCard(cardId), timing === "triggerCounter" ? "flash" : timing, paidCost),
 ): void {
     // BS07大天使イスフィール：使用者のフィールドに magicRepeatGrant が有効な発生源があれば、
     // 効果の並びをもう1周する。判定は1周目を始める前に固定する（1周目の結果で発生源が場を離れても
@@ -44,7 +44,7 @@ export function resolveMagicEffects(
     finishMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, repeatSource, triggers)
 }
 
-function pushMagicAfterEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision): void {
+function pushMagicAfterEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision): void {
     pushResumeFrames(state, [
         {
             kind: "action",
@@ -60,7 +60,7 @@ export const resumeMagicAfterEffectsHandler: ActionHandler<"resumeMagicAfterEffe
     finishMagicEffects(ctx.state, ctx.owner, action.cardId, action.timing, action.targetInstanceId, action.paidCost, repeatSource, action.triggers)
 }
 
-function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision): void {
+function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision): void {
     if (repeatSource && !state.winner) {
         // 「もう1度だけ発揮**できる**」＝任意なので、1周目が解決しきってから聞く（2026-08-15 ユーザー確認）。
         // 非対話（テスト・自動解決）では従来どおり自動で2周目を走らせる
@@ -207,7 +207,7 @@ export function runMagicActions(
     state: GameState,
     owner: PlayerId,
     cardId: string,
-    timing: "main" | "flash",
+    timing: "main" | "flash" | "triggerCounter",
     targetInstanceId?: string,
 ): void {
     const card = getCard(cardId)

@@ -272,6 +272,7 @@ export type EffectDefContinuous =
           onlyWhileSpiritState?: true // whileCombinedの逆。combinedBravesは合体中もeffectSourcesに含まれ続けるため、付けない継続付与は既定では合体後も効き続ける
           keyword: Keyword
           kyoka?: "bpDestroy" | "coreRemove" | "exhaust" | "refresh" | "bpMinus" | "deckMill" // keyword:"kyoka" のとき、与える【強化】の種類（kyokaBonus が付与分を数える）
+          exceptUltimate?: true // keyword:"kyoka" の付与がアルティメットの効果には乗らない（keyword エントリの同名欄と同じ）
           target: "ownAll"
           filter?: ResolvedTargetFilter // 付与先の絞り込み（keywordFilter の統一軸。ラベル専用キーワードの参照＝【連鎖】持ちなどはここに書く。Q774：Lvで判定される）
           combinedFilter?: true
@@ -360,10 +361,44 @@ export type EffectDefContinuous =
           combinedFilter?: true
           vanillaFilter?: true
           nameIncludes?: string[] // 配列＝OR・部分一致（constraintGrant.nameIncludes と同じ）
-          against: "magic" | "bounce" // 自分自身の効果によるバウンスは対象外
+          kinds?: ("spirit" | "ultimate")[] // target:"ownAll" で届く種別。省略はスピリットだけ（「スピリット」と書いた効果はアルティメットに当たらない）
+          against: "magic" | "bounce" | "destroy" // 自分自身の効果によるバウンス・破壊は対象外
           toDeck?: true // against:"bounce"限定。デッキの上/下に戻す効果も防ぐ（省略時は手札に戻す効果だけ防ぐ）
-          sourceTypes?: CardType[] // bounce：防ぐ相手の効果の種類（省略＝すべて）。ブレイヴ自身の効果は "brave"、【合体時】は "spirit"
+          sourceTypes?: CardType[] // bounce・destroy：防ぐ相手の効果の種類（省略＝すべて）。ブレイヴ自身の効果は "brave"、【合体時】は "spirit"
           condition?: { ownCostCountAtLeast: { cost: number; count: number } }
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          // sourceFamily の自分のスピリットの効果が選ぶ・当たる相手の側に、アルティメットも加える（SD27-005。Q19723）。
+          // 数える効果・ブロックの人数の制限には効かない（Q19725・Q19726）
+          id: string
+          kind: "targetKindsGrant"
+          levels: number[] | null
+          turn: "own"
+          sourceFamily: FamilyFilter
+          kinds: "ultimate"[]
+      }
+    | {
+          // 自分の colorFilter のアルティメットカードの召喚条件を無視する（SD28-007）。バースト効果による召喚には効かない（Q19740）
+          id: string
+          kind: "summonConditionIgnore"
+          levels: number[] | null
+          colorFilter?: Color
+      }
+    | {
+          // familyFilter の自分のアルティメットの究極シンボルを color のシンボルとしても扱う（SD28-007）。シンボルの数は変えない
+          id: string
+          kind: "ultimateSymbolAs"
+          levels: number[] | null
+          familyFilter: FamilyFilter
+          color: Color
+      }
+    | {
+          // この合体スピリットの「相手への疲労効果」の対象をスピリットからアルティメットに、効果ごとの確認つきで変える（SD28-006）
+          id: string
+          kind: "exhaustKindSwitch"
+          levels: number[] | null
+          whileCombined?: true
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
@@ -430,6 +465,7 @@ export type EffectDefContinuous =
           kind: "destroyBpThresholdBonus" // ブレイヴ自身・ネクサスの効果には効かない（Q22378〜Q22382）
           levels: number[] | null
           amount: number
+          forUltimate?: true // アルティメットの効果（合体中のブレイヴ側の効果も、合体アルティメット1体として）の、数値で書かれた上限だけに乗る。省略時はスピリット・マジックの効果にだけ乗る（SD26-006）
       }
     | {
           id: string

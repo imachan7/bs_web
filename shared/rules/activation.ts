@@ -20,7 +20,7 @@ import { summonVoidToll } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
 import { activeConstraints, canDiscardHand, costExhaustLocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
 import { hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
-import { matchesTarget } from "./targetFilter"
+import { fieldCandidates, matchesTarget } from "./targetFilter"
 import { instanceSymbolCount } from "./symbols"
 import { boardResistanceAgainst, type EffectAttempt } from "./resistance"
 import { entryActive } from "./effectStop"
@@ -326,10 +326,16 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     if (action.type !== "destroy" || action.nexus !== undefined || action.side === "own" || action.anySide || action.all || action.countCounter || action.countPerOpponentTrashMagicColors) return true
     const filter = { ...(action.filter ?? {}) } as unknown as NonNullable<Parameters<typeof matchesTarget>[3]>
     if ([filter.maxBp, filter.minBp, filter.exactBp].some((v) => typeof v === "string")) return true
-    if (filter.maxBp !== undefined && card(source.cardId).type === "spirit") {
+    const srcKind = card(source.cardId).type
+    if (filter.maxBp !== undefined && (srcKind === "spirit" || srcKind === "ultimate")) {
+        // forUltimate の欄はアルティメットの効果で数値の上限のときだけ。destroyBpThresholdBonusFor と同じ条件
+        const numeric = typeof action.filter?.maxBp === "number"
         for (const s of effectSources(board, pid)) {
             const lv = currentLevel(s).level
-            for (const e of card(s.cardId).effects) if (e.kind === "destroyBpThresholdBonus" && entryActive(board, pid, s, e, lv)) filter.maxBp += e.amount
+            for (const e of card(s.cardId).effects) {
+                if (e.kind !== "destroyBpThresholdBonus" || !entryActive(board, pid, s, e, lv)) continue
+                if (e.forUltimate ? srcKind === "ultimate" && numeric : srcKind === "spirit") filter.maxBp += e.amount
+            }
         }
     }
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
@@ -349,7 +355,7 @@ function timedTargetsExist(board: Board, pid: PlayerId, source: CardInstance, ac
     const filter = action.filter as unknown as Parameters<typeof matchesTarget>[3]
     const pids: PlayerId[] = action.side === "own" ? [pid] : action.side === "both" ? [pid, opp] : [opp]
     const n = pids.flatMap((p) =>
-        board.players[p].field.spirits.filter((s) => matchesTarget(board, p, s, filter, source.instanceId) && ((p === pid || !isWaiting(s)) && boardResistanceAgainst(board, p, s, attempt) === null)),
+        fieldCandidates(board.players[p], action.filter).filter((s) => matchesTarget(board, p, s, filter, source.instanceId) && ((p === pid || !isWaiting(s)) && boardResistanceAgainst(board, p, s, attempt) === null)),
     ).length
     return n >= (action.all || typeof action.count !== "number" ? 1 : action.count)
 }

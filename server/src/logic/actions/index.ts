@@ -16,6 +16,7 @@ import destroy from "./destroy"
 import drawDiscard from "./drawDiscard"
 import exhaustPrevent from "./exhaustPrevent"
 import exhaustRefresh from "./exhaustRefresh"
+import swapRested from "./swapRested"
 import grant from "./grant"
 import life from "./life"
 import loseGame from "./loseGame"
@@ -61,6 +62,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...drawDiscard,
     ...exhaustPrevent,
     ...exhaustRefresh,
+    ...swapRested,
     ...grant,
     ...life,
     ...loseGame,

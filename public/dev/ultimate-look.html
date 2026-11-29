@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>アルティメットの見せ方を比べる</title>
+<link rel="stylesheet" href="/css/style.css">
+<style>
+/* このページだけの並べ方。カード自体の見た目は本物の style.css＋下の案ごとのクラス */
+body { background: #14161c; color: #ddd; font: 14px sans-serif; margin: 12px; }
+h1 { font-size: 17px; } h2 { font-size: 15px; margin: 22px 0 4px; } p { color: #aaa; font-size: 13px; margin: 4px 0 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-end; }
+.cell > small { max-width: 96px; text-align: center; }
+.cell { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.cell > small { color: #999; font-size: 11px; }
+.row .card { position: relative; }
+
+/* ---- 案A：金の外枠＋色の内枠（二重の枠） ---- */
+.lookA .card.ultimate { box-shadow: 0 0 0 3px #d9b24a, 0 0 0 4px #6b5212, 0 0 10px 2px rgba(233, 196, 90, 0.45); }
+
+/* ---- 案B：色と金が斜めに混ざる枠（実物のカードに近い） ---- */
+.lookB .card.ultimate { --frame: linear-gradient(135deg, var(--c-main) 0%, var(--c-main) 18%, #f6dc8a 30%, #a37a1f 38%, var(--c-main) 50%, var(--c-sub) 62%, #f6dc8a 74%, #a37a1f 82%, var(--c-sub) 100%) !important; border-width: 4px; }
+
+/* ---- 案C：色の枠のまま、名前の帯を金にして角に「極」 ---- */
+.lookC .card.ultimate .name { background: linear-gradient(90deg, #8a6a1c, #f1d27a 50%, #8a6a1c); color: #2a1d00; text-shadow: none; border-radius: 3px; }
+.lookC .card.ultimate::after { content: "極"; position: absolute; top: -8px; right: -8px; width: 18px; height: 18px; border-radius: 50%; background: #f1d27a; color: #3b2a00; font: bold 11px/18px sans-serif; text-align: center; box-shadow: 0 0 0 1px #6b5212; z-index: 5; }
+</style></head><body>
+<h1>場のアルティメットの見せ方（3案）</h1>
+<p>どの案も、スピリットと同じ大きさ・同じ並びで、枠の色はカードの色のまま。下にふつうのスピリットを並べて見比べられるようにした。</p>
+<div id="out"></div>
+<script>
+const COLORS = { red: "赤", blue: "青", white: "白", yellow: "黄", green: "緑", purple: "紫" }
+const ult = [
+  { name: "アルティメット・ジークフリード", c: "red", lv: 3, bp: 10000, cores: 1 },
+  { name: "アルティメット・アレクサンダー", c: "blue", lv: 4, bp: 21000, cores: 4 },
+  { name: "白の例", c: "white", lv: 3, bp: 9000, cores: 1 },
+  { name: "黄の例", c: "yellow", lv: 3, bp: 9000, cores: 1 },
+  { name: "白赤の例（多色）", c: "white", c2: "red", lv: 3, bp: 12000, cores: 1 },
+]
+const spi = [{ name: "オードラン", c: "red", lv: 1, bp: 1000, cores: 2 }, { name: "槍兵のジェフリー", c: "blue", lv: 1, bp: 2000, cores: 1 }]
+function card(x, isUlt) {
+  const sub = x.c2 ?? x.c
+  const sym = isUlt ? `<span class="sym-icon bg-ultimate" data-color-label=""></span>` : `<span class="sym-icon bg-${x.c}" data-color-label=""></span>`
+  return `<div class="card${isUlt ? " ultimate" : ""}" title="${x.name}" style="--c-main: var(--c-${x.c}); --c-sub: var(--c-${sub}); --frame: linear-gradient(var(--c-${x.c}), var(--c-${sub}));">
+    <div class="name">${x.name}</div>
+    <div class="cost-badge cost-spirit">${isUlt ? 6 : 1}</div>
+    <div class="card-overlay"><div class="stats"><span class="stat-lv">Lv${x.lv}</span> <span class="stat-bp"><span class="stat-label">BP</span>${x.bp}</span></div>
+    <div class="cores"><img class="core-icon" src="/imgs/ui/core.png" alt=""><span class="stat-label">コア </span>${x.cores}</div></div>
+    <div class="symbols">${sym}</div></div>`
+}
+const looks = [["lookA", "案A　金の外枠＋色の内枠"], ["lookB", "案B　色と金が斜めに混ざる枠（実物に近い）"], ["lookC", "案C　色の枠のまま、名前の帯を金・角に「極」"]]
+document.getElementById("out").innerHTML = looks.map(([cls, title]) => `<h2>${title}</h2><div class="${cls}"><div class="row spirit-zone">${ult.map((u) => `<div class="cell">${card(u, true)}<small>${u.name}</small></div>`).join("")}${spi.map((s) => `<div class="cell">${card(s, false)}<small>スピリット：${s.name}</small></div>`).join("")}</div></div>`).join("")
+</script></body></html>

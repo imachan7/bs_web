@@ -1,7 +1,7 @@
 // コスト支払いの入力（自動／手動の切り替え、コアの割り当て、支払いの送信）
 import type { GameView, PaySource } from "../../../server/src/type"
 import { effectiveCost, master } from "../renderer"
-import { ownHandKeyword } from "../../../shared/rules"
+import { battlers, ownHandKeyword } from "../../../shared/rules"
 import { payingAltPay, spendableNormals } from "./paying"
 import { flashSummonFromHandNow, placedCoresForSummon, summonLevelCostBonus, summonMinCores, minLevelCores, sokuPayableInstanceIds } from "../../../shared/rules"
 import { view, ui, send, rerender } from "../main"
@@ -221,7 +221,7 @@ export function assignPayCore(instanceId: string): void {
     }
     const player = view.players[view.you]
     const inst =
-        player.field.spirits.find((s) => s.instanceId === instanceId) ??
+        battlers(player).find((s) => s.instanceId === instanceId) ??
         player.field.nexuses.find((n) => n.instanceId === instanceId)
     if (!inst) return
     // 残すブレイヴに置くコア（BRAVE.md §6.3）。起点は場のどこにも無いので必要数は選択待ちから来る

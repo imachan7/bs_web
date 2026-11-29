@@ -87,7 +87,7 @@ import { flushBraveKeeps } from "../brave"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { effectiveCost } from "../RuleValidator"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
-import { affectableBraves, gateBraveTargets } from "../braveTargetGate"
+import { affectableBraves, destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
 import { redirectReentryId, settleOne } from "../designation"
 import { countedAmount } from "../counted"
 import { currentRecordScope, lastTargetsOf, recordDestroyedCount, recordMoved } from "../record"
@@ -350,7 +350,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             return
         }
         player.life -= dealt
-        recordLifeLoss(state, opp, dealt, self)
+        recordLifeLoss(state, opp, dealt, self, "effect")
         // dest:"trash" はトラッシュ行き（リザーブと違い、そのままでは再利用されない。BS08機神獣インフェニット・ヴォルスLv3）
         // dest:"void" はボイド行き（ゲームから完全に取り除く。BS15-027虚天帝ホウオウガ）
         if (action.dest === "trash") player.trashCores += dealt
@@ -362,13 +362,13 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         if (dealt > 0) emitEvent(state, { type: "lifeDamage", pid: opp, amount: dealt })
         if (player.life <= 0 && !state.winner) {
             if (settleLifeZero(state, opp) === "saved") {
-                fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true)
+                fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, srcType !== undefined ? { causeType: srcType } : undefined, undefined, undefined, undefined, true)
                 fireFieldEventTriggers(state, owner, "opponentLifeDamaged")
                 fireFieldEventTriggers(state, opp, "ownLifeLost")
             }
         } else if (dealt > 0) {
             // 相手（opp）から見て「相手（owner）によって自分のライフが減らされたとき」に該当（命の果実）
-            fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true)
+            fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, srcType !== undefined ? { causeType: srcType } : undefined, undefined, undefined, undefined, true)
             fireFieldEventTriggers(state, owner, "opponentLifeDamaged")
             fireFieldEventTriggers(state, opp, "ownLifeLost")
             if (srcType === "spirit" && self) fireFieldEventTriggers(state, owner, "ownSpiritReducedLife", { pid: owner, inst: self })
@@ -1101,9 +1101,8 @@ const destroyBraveHandler: ActionHandler<"destroyBrave"> = (ctx, action) => {
     const scope = action.allHosts ? "area" : "targeted"
     const braveFilter = action.filter === undefined ? undefined : normalizeFilter(ctx, { filter: action.filter })
     if (braveFilter === SELF_REQUIRED) return
-    const candidates = (host: CardInstance): CardInstance[] =>
-        affectableBraves(ctx, opp, host, "destroy", scope, bravesOf(oppPlayer, host).filter((b) => braveFilter === undefined || matchesTarget(state, opp, b, braveFilter, self?.instanceId)))
-    const hosts = targetableSpirits(state, opp, (sp) => candidates(sp).length > 0)
+    const candidates = (host: CardInstance): CardInstance[] => destroyableBravesOfHost(ctx, host, scope, braveFilter)
+    const hosts = destroyBraveHostCandidates(ctx, scope, braveFilter)
     if (hosts.length === 0) {
         log(state, `${sourceName}：ブレイヴを破壊できる相手の合体スピリットがいなかった。`)
         return
@@ -1438,12 +1437,34 @@ const borrowOptionLabels = (effectText: string, count: number): string[] => {
     return Array.from({ length: count }, (_, k) => `効果${k + 1}`)
 }
 
+// 指定した個体の instanceId を、続く action 内の空の instanceIds へ書き換えて運ぶ（入れ子の directAttack は触らない）
+function withDesignatedInstanceIds(node: unknown, ids: string[]): unknown {
+    if (Array.isArray(node)) return node.map((x) => withDesignatedInstanceIds(x, ids))
+    if (node === null || typeof node !== "object") return node
+    const obj = node as Record<string, unknown>
+    if (obj["type"] === "directAttack") return obj
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(obj)) {
+        out[k] = k === "instanceIds" && Array.isArray(v) && v.length === 0 ? ids : withDesignatedInstanceIds(v, ids)
+    }
+    return out
+}
+
 // 器：指定アタック（canDirectAttack）を借りて発揮したとき、アタック中に相手のスピリット1体を指定先として立てる
 // （BS13-049イリテバンが BS20-058 等の指定を借りた場合）。指定の確定は今と同じくフラッシュ①を閉じる時（settleDirectedAttack）
 // 対話では任意（選ばない＝指定しない）。「〜できる」は確認式なので、候補が1体でも自動では決めない
 const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
-    const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
+    const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
     const battle = state.battle
+    if (action.designatedId !== undefined && action.confirmed) {
+        if (!self || !battle || battle.blockerInstanceId !== null || battle.directedTargetInstanceId !== undefined || battle.attackerInstanceId !== self.instanceId) return
+        const target = state.players[opp].field.spirits.find((c) => c.instanceId === action.designatedId)
+        if (!target) return
+        battle.directed = true
+        battle.directedTargetInstanceId = target.instanceId
+        log(state, `${state.players[owner].name}の${getCard(self.cardId).name}は${getCard(target.cardId).name}を指定してアタックする。`)
+        return
+    }
     if (!self || !battle || battle.blockerInstanceId !== null || battle.directedTargetInstanceId !== undefined || battle.attackerInstanceId !== self.instanceId) {
         log(state, `${sourceName}：指定してアタックする相手を立てられなかった。`)
         return
@@ -1467,21 +1488,62 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
         chosen = candidates.find((c) => c.instanceId === targetInstanceId)
         if (!chosen) return
     } else if (state.interactiveTargets) {
-        requestUpToChoice(
-            state,
-            owner,
-            `${sourceName}：指定してアタックする相手のスピリットを選んでください`,
-            candidates.map((c) => c.instanceId),
-            { type: "directAttack", constraint: action.constraint, ...(action.condition !== undefined ? { condition: action.condition } : {}) },
-            self,
-        )
+        if (action.optional) {
+            // 指定そのものは強制、そのスピリットにアタックするかだけが任意（Q19704・Q19706・Q19707）
+            suspend(state, {
+                pid: owner,
+                kind: "target",
+                prompt: `${sourceName}：指定する相手のスピリットを選んでください`,
+                candidates: candidates.map((c) => c.instanceId),
+                optional: false,
+                action,
+                selfInstanceId: self.instanceId,
+            })
+        } else {
+            requestUpToChoice(
+                state,
+                owner,
+                `${sourceName}：指定してアタックする相手のスピリットを選んでください`,
+                candidates.map((c) => c.instanceId),
+                { type: "directAttack", constraint: action.constraint, ...(action.condition !== undefined ? { condition: action.condition } : {}), ...(action.then ? { then: action.then } : {}) },
+                self,
+            )
+        }
         return
     } else {
         chosen = candidates.reduce((best, c) => (effectiveBp(state, opp, c) < effectiveBp(state, opp, best) ? c : best))
     }
+    const nextActions = (action.then ?? []).map((a) => withDesignatedInstanceIds(a, [chosen.instanceId]) as EffectAction)
+    if (action.optional && state.interactiveTargets) {
+        log(state, `${sourceName}：${getCard(chosen.cardId).name}を指定した。`)
+        const scope = currentRecordScope(state)
+        requestActivationConfirm(
+            state,
+            owner,
+            `${sourceName}：${getCard(chosen.cardId).name}にアタックしますか？`,
+            { type: "directAttack", constraint: action.constraint, optional: true, designatedId: chosen.instanceId, confirmed: true },
+            self,
+        )
+        if (nextActions.length > 0) {
+            pushResumeFrames(
+                state,
+                nextActions.map((a) => ({
+                    kind: "action" as const,
+                    selfInstanceId: self.instanceId,
+                    action: a,
+                    actorPid: owner,
+                    recordScope: scope,
+                    ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+                    ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                })),
+            )
+        }
+        return
+    }
     battle.directed = true
     battle.directedTargetInstanceId = chosen.instanceId
     log(state, `${state.players[owner].name}の${getCard(self.cardId).name}は${getCard(chosen.cardId).name}を指定してアタックする。`)
+    if (nextActions.length > 0) ctx.resolve({ type: "sequence", keepScope: true, actions: nextActions })
 }
 
 

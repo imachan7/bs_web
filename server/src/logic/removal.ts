@@ -20,6 +20,7 @@ import { coreRemovalAllowed } from "./coreGate"
 
 import { eventBurstsFrame, fireBurstOnEvent, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
+import { braveCombineCandidates } from "../../../shared/summon"
 import { hasGrantedTrigger, notifySpiritCoresRemovedByOpponent } from "./triggers"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
@@ -226,6 +227,21 @@ function enterDestroyWaiting(
         bounceSourceNames.delete(inst.instanceId)
     }
     const master = getCard(inst.cardId)
+    // バトルの破壊は attackerContext も sourceType を持つため battle の有無で除く
+    if (cause === "destroy" && context?.sourceType !== undefined && context.battle === undefined && context.sourcePid !== undefined && context.sourcePid !== ownerPid) {
+        const denial = destroyDenial(state, {
+            ownerPid,
+            target: inst,
+            cause: "effect",
+            actorPid: context.sourcePid,
+            sourceType: context.sourceType,
+            ...(context.sourceColors !== undefined ? { sourceColors: context.sourceColors } : {}),
+        })
+        if (denial !== null) {
+            log(state, `${player.name}の${master.name}は破壊されなかった（${denial}）。`)
+            return null
+        }
+    }
 
     // 相手のスピリット/ブレイヴ/マジックの効果でコアが0個になったときは、維持コア割れ（deplete＝消滅・onDestroy不発火）ではなく
     // 最高Lvとして破壊される（onDestroy誘発あり）。誰の効果の解決中かは currentEffectSource で読む（EFFECT_SOURCE_CONTEXT.md）
@@ -406,7 +422,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                 groupOnce: `handFreeSummon:${inst.waiting?.event ?? ""}:${ownerPid}:${cardId}:${nth}`, // 手札の1枚につき1回
                 key: `handFreeSummonOnDestroy:${ownerPid}:${cardId}`,
                 label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
-                action: { type: "resolveHandFreeSummonOnDestroy", pid: ownerPid, cardId },
+                action: { type: "resolveHandFreeSummon", pid: ownerPid, cardId },
                 selfInstanceId: null,
                 actorPid: ownerPid,
                 requiresPendingDestructionOf: inst.instanceId,
@@ -850,13 +866,14 @@ export function fireQueuedDestroyBursts(state: GameState): void {
             destroyedBp = Math.max(destroyedBp, m.destroyedBp)
             byOpponentEffect ||= m.byOpponentEffect
         }
-        // destroyedAsTarget：グループが1体だけのときのみ cardId を渡す（複数体では1枚に決まらないため対象外。簡略化）
+        // destroyedAsTarget：1体なら cardId を対象として、2体以上なら全員の cardId を候補として渡す（戻す1枚は持ち主が選ぶ。SD23_PLAN 013-1）
         const selfOverride = { pid, ...(members.length === 1 ? { cardId: members[0]!.cardId } : {}) }
         fireBurstOnEvent(state, pid, "ownSpiritDestroyed", selfOverride, [...colors], undefined, {
             byOpponentEffect,
             destroyedBp,
             costs,
             members: memberInfos,
+            ...(members.length > 1 ? { destroyedCardIds: members.map((m) => m.cardId) } : {}),
         }, members[0]!.setCardId)
     }
 }
@@ -947,12 +964,47 @@ export function applyHandFreeSummon(
 ): void {
     const index = state.players[info.pid].hand.indexOf(info.cardId)
     if (index === -1) return
+    // ブレイヴは効果による召喚と同じ合体先の選択（選ばなければスピリット状態）。選択の解決は summon{from:"hand"} の combineHandIndex が受ける
+    if (getCard(info.cardId).type === "brave" && state.interactiveTargets) {
+        const hosts = braveCombineCandidates(state, info.pid, info.cardId)
+        if (hosts.length > 0) {
+            suspend(state, {
+                pid: info.pid,
+                kind: "target",
+                prompt: `${getCard(info.cardId).name}を合体させるスピリットを選んでください（選ばない場合は単体で召喚します）`,
+                candidates: hosts,
+                optional: true,
+                resolveOnSkip: true,
+                action: { type: "summon", from: "hand", bravesOnly: true, combineHandIndex: index },
+                selfInstanceId: null,
+            })
+            return
+        }
+    }
     summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index)
+}
+
+// アルティメットが召喚されたときの、手札の「自分のアルティメットが召喚されたとき、コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。SD28-X02）
+export function ultimateSummonedHandItems(state: GameState, pid: PlayerId): CollectedTrigger[] {
+    const items: CollectedTrigger[] = []
+    for (const cardId of state.players[pid].hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnOwnUltimateSummoned")
+        if (!effect) continue
+        noteCoverage(effect, "freeSummonFromHandOnOwnUltimateSummoned")
+        items.push({
+            key: `handFreeSummonOnUltimate:${pid}:${cardId}`,
+            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
+            frame: { kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "resolveHandFreeSummon", pid, cardId } },
+            run: () => resolveHandFreeSummon(state, pid, cardId),
+        })
+    }
+    return items
 }
 
 // 破壊で誘発した効果の列に並んだ「〜が破壊されたときコストを支払わずに召喚できる」1枚分。
 // 実対戦では確認を出し、非対話では自動で召喚する
-export function resolveHandFreeSummonOnDestroy(state: GameState, pid: PlayerId, cardId: string): void {
+export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: string): void {
     if (state.pendingChoice || state.winner) return
     const index = state.players[pid].hand.indexOf(cardId)
     if (index === -1) return
@@ -1439,7 +1491,7 @@ export function markBounce(
     // 解決中の効果の持ち主が「このターンの間、自分の効果で手札に戻るスピリットは持ち主のデッキの上に戻る」を張っていれば、
     // 手札への戻しをデッキの上へ振り替える。手札への戻しはすべてここを通るので、「〜を手札に戻すことで」のコスト支払いも同じ扱いになる
     const srcPid = state.currentEffectSource?.pid
-    inst.waiting = { kind: "return", event: inst.instanceId, to: to === "hand" && bouncesToDeckTop(state) ? "deckTop" : to, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}) }
+    inst.waiting = { kind: "return", event: inst.instanceId, to: to === "hand" && bouncesToDeckTop(state) ? "deckTop" : to, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}) }
     recordLeftCost(state, inst.cardId, instBaseCost(inst))
     if (sourceName !== undefined) bounceSourceNames.set(inst.instanceId, sourceName)
     return true
@@ -1485,7 +1537,9 @@ export function flushBounces(state: GameState, order?: string[]): void {
     for (const m of fresh) {
         const w = m.inst.waiting
         // 分身は手札に入らないので「手札に戻ったとき」は誘発しない（Q788）
-        if (w?.kind !== "return" || w.to !== "hand" || m.inst.bunshinOf !== undefined) continue
+        if (w?.kind !== "return" || m.inst.bunshinOf !== undefined) continue
+        if (w.to !== "burst") fireFieldEventTriggers(state, m.pid, "ownSpiritReturned", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true, ...(w.sourceType !== undefined ? { returnSourceType: w.sourceType } : {}) }, undefined, undefined, undefined, true, items)
+        if (w.to !== "hand") continue
         fireFieldEventTriggers(state, m.pid, "ownSpiritReturnedToHand", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true }, undefined, undefined, undefined, true, items)
         // 「**相手の**スピリットが手札に戻ったとき」を書けるように、両者のフィールド発生源にも配る（subjectSide で主体の陣営を絞る）
         for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -1508,7 +1562,7 @@ export function flushBounces(state: GameState, order?: string[]): void {
 
 // 誘発の列を解決し終えた後：この出来事でまだ戻す待機のカードを移す。途中で破壊されて待機が変わったカードは、ここでは移さない（C4）
 export function moveReturned(state: GameState, event: string, order?: string[]): void {
-    const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true }[] = []
+    const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true; sourcePid?: PlayerId }[] = []
     const rank = (inst: CardInstance): number => {
         if (!order) return 0
         const i = order.indexOf(inst.instanceId)
@@ -1567,13 +1621,13 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                     ...(sourceName !== undefined ? { sourceName } : {}),
                 })
             }
-            moved.push({ pid, inst, to: pb.to, ...(pb.byOpponent ? { byOpponent: true as const } : {}) })
+            moved.push({ pid, inst, to: pb.to, ...(pb.byOpponent ? { byOpponent: true as const } : {}), ...(pb.sourcePid !== undefined ? { sourcePid: pb.sourcePid } : {}) })
         }
     }
     if (moved.length === 0) return
     for (const pid of ["p1", "p2"] as PlayerId[]) {
-        const n = moved.filter((m) => m.pid === pid && m.to === "hand" && !isTokenCard(m.inst.cardId)).length
-        if (n > 0) notifyHandGained(state, pid, n)
+        const gained = moved.filter((m) => m.pid === pid && m.to === "hand" && !isTokenCard(m.inst.cardId))
+        if (gained.length > 0) notifyHandGained(state, pid, gained.length, gained.find((m) => m.sourcePid !== undefined)?.sourcePid)
     }
     flushBraveKeeps(state)
     if (state.pendingChoice) {

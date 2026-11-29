@@ -116,15 +116,21 @@ function reductionAlsoColors(board: Board, pid: PlayerId, cardData: CardData): C
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "reductionAlsoColor" || !entryActive(board, pid, source, effect, level)) continue
+            if (effect.kind !== "reductionAlsoColor" || effect.scope === "self" || !entryActive(board, pid, source, effect, level)) continue
             if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor)) continue
             if (effect.cardTypes !== undefined && !effect.cardTypes.includes(cardData.type)) continue
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn === "own" && pid !== board.turnPlayer) continue
             if (effect.turn === "opponent" && pid === board.turnPlayer) continue
             noteCoverage(effect, "reductionAlsoColor")
-            out.push(effect.color)
+            if (effect.color !== undefined) out.push(effect.color)
         }
+    }
+    // scope:"self"：召喚するカード自身のエントリ。場の発生源ではないので、レベルは見ない（手札のカードにレベルは無い）
+    for (const effect of cardData.effects) {
+        if (effect.kind !== "reductionAlsoColor" || effect.scope !== "self") continue
+        noteCoverage(effect, "reductionAlsoColor")
+        out.push(...(effect.colors ?? []))
     }
     return out
 }
@@ -482,7 +488,7 @@ export function magicEffectiveColors(board: Board, pid: PlayerId, cardData: Card
 // symbolAs：指定系統を持つ個体のシンボルを color としても数える（ソウルマジックの使用可否の判定でだけ渡す）
 export function ownFieldSymbolColors(board: Board, pid: PlayerId, symbolAs?: { family: string; color: Color }): Set<Color> {
     const colors = new Set<Color>()
-    const all = [...board.players[pid].field.spirits, ...board.players[pid].field.nexuses]
+    const all = [...board.players[pid].field.spirits, ...board.players[pid].field.ultimates, ...board.players[pid].field.nexuses]
     for (const inst of all) {
         // countSymbols と同じ規則で数える（同じ symbolsOf を通す。#508）:
         // 待機状態も数える／色とシンボルを無いものとして扱う個体は飛ばす／固定・合体ブレイヴ・追加・失うを反映する／
@@ -544,7 +550,8 @@ export function costSetOverride(
             if (board.players[pid].field.spirits.length > 0) continue
         }
         noteCoverage(effect, "costMod")
-        if (result === undefined || effect.setTo < result) result = effect.setTo
+        const selfSetTo = effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo
+        if (result === undefined || selfSetTo < result) result = selfSetTo
     }
     // handCostSetForPid：手札のカードだけ（両陣営に掛かる＝timedEffect side:"both"）
     if (fromHand) {
@@ -592,6 +599,18 @@ export function costSetOverride(
         }
     }
     return result
+}
+
+function handCostDelta(board: Board, pid: PlayerId, cardData: CardData, fromHand: boolean): number {
+    if (!fromHand) return 0
+    let delta = 0
+    for (const r of timedPlayerRules(board, pid)) {
+        if (r.type !== "handCostDeltaForPid") continue
+        if (r.cardType !== undefined && cardData.type !== r.cardType) continue
+        if (r.cardIds !== undefined && !r.cardIds.includes(cardData.cardId)) continue
+        delta += r.amount
+    }
+    return delta
 }
 
 // BS10-092／BS10-X05：この cardData がトラッシュのシンボルでも軽減できるか。
@@ -702,28 +721,42 @@ export function cardMatchesSummonPick(c: CardData, pick: CardPick): boolean {
     return true
 }
 
-function summoningSymbolBonus(board: Board, pid: PlayerId, cardData: CardData, color: Color): number {
-    if (cardData.type !== "spirit" && cardData.type !== "brave") return 0
-    let n = 0
+// 召喚するカードに対して有効な symbolWhenSummoning エントリ（件数は count×追加先の数）
+function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData): { color: Color | "summoned"; n: number }[] {
+    const out: { color: Color | "summoned"; n: number }[] = []
+    if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") return out
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "symbolWhenSummoning" || effect.color !== color) continue
+            if (effect.kind !== "symbolWhenSummoning") continue
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.ownMainStepOnly && (board.phase !== "main" || board.turnPlayer !== pid)) continue
             if (effect.team !== undefined && !cardHasTeam(cardData, effect.team)) continue
             if (effect.minCost !== undefined && cardData.cost < effect.minCost) continue
-            // pick.cardType を書かないエントリは従来どおりスピリットだけ（ブレイヴへ効かせるには cardType:"brave" を明示する）
-            if (cardData.type === "brave" && !(effect.pick?.cardType !== undefined)) continue
+            // pick.cardType を書かないエントリは従来どおりスピリットだけ（ブレイヴ・アルティメットへ効かせるには cardType を明示する）
+            if (cardData.type !== "spirit" && !(effect.pick?.cardType !== undefined)) continue
             if (effect.pick && !cardMatchesSummonPick(cardData, effect.pick)) continue
             if (effect.opponentSpiritVanishedThisTurn && board.spiritVanishedThisTurn?.[pid === "p1" ? "p2" : "p1"] !== true) continue
             noteCoverage(effect, "symbolWhenSummoning")
             const toCost = effect.toOwnSpiritsCost
             const targets = toCost === undefined ? 1 : board.players[pid].field.spirits.filter((s) => instMatchesCostFilter(s, { in: [toCost] })).length
-            n += (effect.count ?? 1) * targets
+            out.push({ color: effect.color, n: (effect.count ?? 1) * targets })
         }
     }
-    return n
+    return out
+}
+
+function summoningSymbolBonus(board: Board, pid: PlayerId, cardData: CardData, color: Color): number {
+    return activeSummoningSymbolEffects(board, pid, cardData).reduce((n, e) => (e.color === color ? n + e.n : n), 0)
+}
+
+// color:"summoned"：追加するシンボル1つ1つが、召喚するカードの色のどれとしても数えられる（多色でも総数は増えない。SD24-007・2026-11-29 ユーザー確認）
+function summonedColorUnits(board: Board, pid: PlayerId, cardData: CardData): SymbolMark[][] {
+    const units: SymbolMark[][] = []
+    for (const e of activeSummoningSymbolEffects(board, pid, cardData)) {
+        if (e.color === "summoned") for (let i = 0; i < e.n; i++) units.push([...cardData.colors])
+    }
+    return units
 }
 
 function ownFamilySpiritCostAdjust(board: Board, pid: PlayerId, cardData: CardData, viaSoryo: boolean): number {
@@ -766,7 +799,8 @@ export function effectiveCost(
     // コスト置換（BS05パントマイスター／ゴッドスピード等「コストを◯にする」）は①で総コストを決めるだけなので、
     // **置換したコストからさらに軽減できる**（2026-09-16 ユーザー確定。以前は置換すると軽減を一切適用しなかった）
     // 軽減の前に足すコスト増（beforeReduction:true。「コスト+1する」＝軽減で打ち消せる。BS15共通器：虚神）
-    const totalCost = (selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand) ?? cardData.cost) + costModTotal(board, pid, cardData, true) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo)
+    const baseCost = Math.max(0, (selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand))
+    const totalCost = baseCost + costModTotal(board, pid, cardData, true) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo)
     let base: number
     {
         // handReductionColorAsForPid（BS12-042ヒノキ・ゴレムLv1）：このターンの間、手札にある該当カード種別の
@@ -818,7 +852,7 @@ export function effectiveCost(
             if (fullReduction) {
                 reduction += reductionColors.length
             } else {
-                const units: SymbolMark[][] = flexibleSymbolUnits(board.players[pid], cardData.type === "spirit")
+                const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], cardData.type === "spirit"), ...summonedColorUnits(board, pid, cardData)]
                 for (const color of new Set([...reductionColors, ...alsoColors])) {
                     for (let i = haveOf(color); i > 0; i--) units.push([color])
                 }

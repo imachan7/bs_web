@@ -42,6 +42,7 @@ const LEAVE_RELATED_TRIGGERS = new Set<string>([
     "ownSpiritBattleLost",
     "anySpiritReturnedToHand",
     "ownSpiritReturnedToHand",
+    "ownSpiritReturned",
     "ownTensho",
 ])
 

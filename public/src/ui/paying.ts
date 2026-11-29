@@ -2,7 +2,7 @@
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { CardData, Color, GameView } from "../../../server/src/type"
 import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, effectiveCost, exSymbolsOfTrashCard } from "../../../shared/cost"
-import { ownHandKeyword, flashSummonFromHandNow, hasKeyword, minLevelCores, placedCoresForSummon, summonLevelCostBonus, sokuPayableInstanceIds, handSizeOf, payAssistCandidates } from "../../../shared/rules"
+import { battlers, ownHandKeyword, flashSummonFromHandNow, hasKeyword, minLevelCores, placedCoresForSummon, summonLevelCostBonus, sokuPayableInstanceIds, handSizeOf, payAssistCandidates } from "../../../shared/rules"
 import { master } from "../renderer"
 
 // 支払いに使える自分のフィールドのコア総数（スピリット/ネクサス上）。
@@ -14,7 +14,7 @@ export function payableFieldCores(view: GameView, cardId: string): number {
     const isSoku = view.isFlashTiming && (card.type === "spirit" || card.type === "brave") && (ownHandKeyword(view, cardId, "soku") || flashSummonFromHandNow(view, view.you, cardId))
     const allowed = isSoku ? sokuPayableInstanceIds(view, view.you) : null
     // コアの下限（天守閣・マサムネなど）で取れないぶんは数えない。下限の判定はサーバーにしか無いので GameView.costSpendable を使う（#743）
-    return [...player.field.spirits, ...player.field.nexuses]
+    return [...battlers(player), ...player.field.nexuses]
         .filter((i) => allowed === null || allowed.has(i.instanceId))
         .reduce((sum, i) => sum + (view.costSpendable?.[i.instanceId] ?? i.cores), 0)
 }
@@ -227,11 +227,11 @@ export function payingCardId(view: GameView, paying: PayingState): string | unde
     if (paying.forMeisai !== undefined) return paying.forMeisai.cardId
     if (paying.forBlock !== undefined) {
         const blockerId = paying.forBlock.instanceId
-        return player.field.spirits.find((s) => s.instanceId === blockerId)?.cardId
+        return battlers(player).find((s) => s.instanceId === blockerId)?.cardId
     }
     if (paying.forAttack !== undefined) {
         const attackerId = paying.forAttack.instanceId
-        return player.field.spirits.find((s) => s.instanceId === attackerId)?.cardId
+        return battlers(player).find((s) => s.instanceId === attackerId)?.cardId
     }
     if (paying.forDetachBraveInstanceId !== undefined) {
         return player.field.combinedBraves.find((b) => b.instanceId === paying.forDetachBraveInstanceId)?.cardId

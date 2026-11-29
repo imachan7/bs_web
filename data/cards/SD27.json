@@ -1,0 +1,767 @@
+[
+ {
+  "cardId": "SD27-001",
+  "name": "ピクシスリザード",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 1,
+  "reduction": [
+   "red"
+  ],
+  "family": [
+   "爬獣",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": true,
+  "effect": "Lv1･Lv2･Lv3【スピリットソウル：赤】\n自分がアルティメットカードを召喚するとき、このスピリットに[赤](赤のシンボル1つ)を追加する。\nLv2･Lv3『自分のメインステップ』\n自分の手札にある/手元に置いてある系統：「光導」を持つスピリットカードすべてをコスト5にする。",
+  "effects": [
+   {
+    "id": "SD27-001-e1",
+    "kind": "symbolWhenSummoning",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "color": "red",
+    "count": 1,
+    "pick": {
+     "cardType": "ultimate"
+    }
+   },
+   {
+    "id": "SD27-001-e2",
+    "kind": "costMod",
+    "levels": [
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "main",
+     "turn": "own"
+    },
+    "mode": "set",
+    "setTo": 5,
+    "familyFilter": "光導",
+    "cardTypeFilter": "spirit",
+    "fromHandOnly": true
+   }
+  ]
+ },
+ {
+  "cardId": "SD27-002",
+  "name": "ワイバーン・ベラ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 2,
+  "reduction": [
+   "red"
+  ],
+  "family": [
+   "翼竜",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「光導」を持つスピリットカード/系統：「神星」を持つアルティメットカードを好きなだけオープンして手元に置くことで、オープンしたカード1枚につき、自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "SD27-002-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "toTegamoto",
+      "count": "any",
+      "pick": {
+       "anyOf": [
+        {
+         "cardType": "spirit",
+         "family": "光導"
+        },
+        {
+         "cardType": "ultimate",
+         "family": "神星"
+        }
+       ]
+      }
+     },
+     "then": {
+      "type": "draw",
+      "count": 1,
+      "countCounter": "lastMoved"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "SD27-003",
+  "name": "エリダヌス・ドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "翼竜",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nコスト3以下の自分のスピリットすべては、相手の効果で破壊されたとき、疲労状態でフィールドに残ることができる。\nLv2『自分のメインステップ』\n系統：「光導」を持つ自分のスピリットカードを召喚するとき、このスピリットを疲労させることで、そのスピリットカードの軽減すべてを満たしたものとして扱う。",
+  "effects": [
+   {
+    "id": "SD27-003-e1",
+    "kind": "reviveOnDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "scope": "ownAll",
+    "perDestroyed": true,
+    "filter": {
+     "cost": {
+      "max": 3
+     }
+    },
+    "when": {
+     "byOpponentEffect": true
+    },
+    "revived": {
+     "rested": true
+    },
+    "optional": true
+   },
+   {
+    "id": "SD27-003-e2",
+    "kind": "summonPayOff",
+    "levels": [
+     2
+    ],
+    "phaseTurn": {
+     "phase": "main",
+     "turn": "own"
+    },
+    "pick": {
+     "cardType": "spirit",
+     "family": "光導"
+    },
+    "destroy": "self",
+    "payBy": "exhaust",
+    "treatAs": "fullReduction"
+   }
+  ]
+ },
+ {
+  "cardId": "SD27-004",
+  "name": "時の監視者ホロロ・ギウム",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [],
+  "family": [
+   "星将",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "手札にあるこのスピリットカードのコストを、自分のライフと同じ数にする。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「光導」を持つブレイヴカードを、コストを支払わずに好きなだけ召喚できる。\nLv1･Lv2･Lv3\nこのスピリットのシンボルは紫/緑/白/黄/青としても扱う。",
+  "effects": [
+   {
+    "id": "SD27-004-e1",
+    "kind": "costMod",
+    "levels": null,
+    "mode": "set",
+    "setTo": 0,
+    "setToCounter": "ownLife",
+    "scope": "self"
+   },
+   {
+    "id": "SD27-004-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "action": {
+     "type": "moveCards",
+     "from": "hand",
+     "dest": "summon",
+     "count": "all",
+     "upTo": true,
+     "pick": {
+      "cardType": "brave",
+      "family": "光導"
+     }
+    }
+   },
+   {
+    "id": "SD27-004-e3",
+    "kind": "colorAs",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "colors": [
+     "purple",
+     "green",
+     "white",
+     "yellow",
+     "blue"
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "SD27-005",
+  "name": "創星龍バイアー",
+  "type": "ultimate",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "次代",
+   "神星"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4･Lv5『自分のターン』\n系統：「光導」を持つ自分のスピリットの効果で、相手のスピリットを対象にするとき、相手のアルティメットも対象にできる。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、自分のトラッシュにあるスピリットカード1枚を手札に戻す。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "effects": [
+   {
+    "id": "SD27-005-e1",
+    "kind": "targetKindsGrant",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "turn": "own",
+    "sourceFamily": "光導",
+    "kinds": [
+     "ultimate"
+    ]
+   },
+   {
+    "id": "SD27-005-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "moveCards",
+       "from": "trash",
+       "count": 1,
+       "dest": "hand",
+       "pick": {
+        "cardType": "spirit"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  }
+ },
+ {
+  "cardId": "SD27-006",
+  "name": "光導星剣ゾディアックソード",
+  "type": "brave",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "ultimate"
+  ],
+  "family": [
+   "剣刃",
+   "光導"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\n相手の合体スピリットのブレイヴ1つを破壊する。\n合体条件：光導\n合体条件：コスト6以上のアルティメット\n【合体中】『このスピリット/アルティメットのアタック時』\n相手のバースト1つを破棄することで、ボイドからコア2個をこのスピリット/アルティメットに置く。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "光導/コスト6以上のアルティメット",
+  "effects": [
+   {
+    "id": "SD27-006-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroyBrave"
+    }
+   },
+   {
+    "id": "SD27-006-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "discard",
+      "from": "burst",
+      "side": "opponent"
+     },
+     "then": {
+      "type": "placeCores",
+      "from": "void",
+      "to": "spirit",
+      "target": "self",
+      "count": 2,
+      "filter": {
+       "kinds": [
+        "spirit",
+        "ultimate"
+       ]
+      }
+     }
+    }
+   }
+  ],
+  "braveCondition": [
+   {
+    "family": "光導"
+   },
+   {
+    "kind": "ultimate",
+    "minCost": 6
+   }
+  ]
+ },
+ {
+  "cardId": "SD27-X01",
+  "name": "創星龍トレミー",
+  "type": "ultimate",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "次代",
+   "神星"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 15000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【召喚条件：コスト3以上の自分のスピリット1体以上】\n【バースト：自分のライフ減少後】\nこのアルティメットカードをコストを支払わずに召喚する。\nその後、自分のライフが3以下のとき、BP12000以下の相手のスピリット/アルティメット1体を破壊する。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のネクサスすべてを破壊し、自分はデッキから2枚ドローする。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト3以上の自分のスピリット1体以上",
+  "effects": [
+   {
+    "id": "SD27-X01-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "summon",
+       "from": "burst"
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": "ownLife",
+        "atMost": 3
+       },
+       "then": {
+        "type": "destroy",
+        "count": 1,
+        "filter": {
+         "maxBp": 12000,
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "SD27-X01-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "destroy",
+       "nexus": "only",
+       "count": 1,
+       "all": true
+      },
+      {
+       "type": "draw",
+       "count": 2
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 3
+     }
+    }
+   },
+   "atLeast": 1
+  }
+ },
+ {
+  "cardId": "SD27-X02",
+  "name": "究極星アルティメット・ゾディアック",
+  "type": "ultimate",
+  "colors": [
+   "red"
+  ],
+  "cost": 9,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "ultimate",
+   "ultimate"
+  ],
+  "family": [
+   "新生",
+   "神星"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 16000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 26000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 33000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【召喚条件：自分の赤スピリット/アルティメット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、自分のデッキを上から12枚まで好きなだけオープンする。\nその中の系統：「光導」を持つスピリットカードを、コストを支払わずに好きなだけ召喚する。\n残ったカードは破棄する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5\n系統：「光導」を持つ自分のスピリットすべてを、そのスピリットが持つ最高Lvとして扱い、BP+5000する。",
+  "summonConditionText": "自分の赤スピリット/アルティメット1体以上",
+  "effects": [
+   {
+    "id": "SD27-X02-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "declare",
+       "what": "count",
+       "options": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+       ],
+       "then": {
+        "type": "sequence",
+        "keepScope": true,
+        "actions": [
+         {
+          "type": "revealOpen",
+          "declared": "match"
+         },
+         {
+          "type": "moveCards",
+          "from": "revealed",
+          "count": 12,
+          "upTo": true,
+          "dest": "summon",
+          "pick": {
+           "cardType": "spirit",
+           "family": "光導"
+          }
+         },
+         {
+          "type": "moveCards",
+          "from": "revealed",
+          "count": "all",
+          "dest": "trash"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "SD27-X02-e2",
+    "kind": "levelAs",
+    "levels": null,
+    "sourceMinLevel": 4,
+    "target": "ownSpiritsByFamily",
+    "familyFilter": "光導",
+    "treatAs": "max"
+   },
+   {
+    "id": "SD27-X02-e3",
+    "kind": "aura",
+    "levels": [
+     4,
+     5
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "family": "光導"
+     },
+     "amount": 5000
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "red",
+     "kinds": [
+      "spirit",
+      "ultimate"
+     ]
+    }
+   },
+   "atLeast": 1
+  }
+ }
+]

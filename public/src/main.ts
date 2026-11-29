@@ -6,7 +6,7 @@ import { onPayStageClick, openBravePay, openEffectSummonPay, openEffectSummonScr
 import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
 import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbolsFor, payingCardId, payingIsCostOnly, payingRemaining } from "./ui/paying"
 import { setupEffectTooltip } from "./ui/tooltip"
-import { AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores } from "../../shared/rules"
+import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores } from "../../shared/rules"
 import { braveCombineCandidates, braveExchangeTargets } from "../../shared/summon"
 import { DECK_STORAGE_KEY, CUSTOM_DECK_PREFIX, customDecks, deckRecipes, setDeckRecipes, rebuildDeckSelects, rememberDeckSelection, rememberLobbyInputs, loadChangelog } from "./ui/lobby"
 import { loadPayMode, savePayMode, payModeLabel, payModeHint, submitPaying, changeAltPay, startChoicePaying, assignPayCore } from "./ui/payInput"
@@ -604,7 +604,7 @@ function cardButtonAction(t: HTMLElement): boolean {
     if (combineBtn) {
         if (!view) return true
         const braveInstanceId = String(combineBtn.dataset.combine)
-        const brave = view.players[view.you].field.spirits.find((sp) => sp.instanceId === braveInstanceId)
+        const brave = battlers(view.players[view.you]).find((sp) => sp.instanceId === braveInstanceId)
         if (brave) {
             ui.combineBrave = {
                 braveInstanceId,

@@ -163,41 +163,7 @@ console.log("=== E. 非対話：指定は実効BPが最も低い相手になる 
     assert(closeFlash(s) === b.oppB.instanceId, "実効BPが最も低いBがブロッカーになる")
 }
 
-// F 系：BS23-060 日輪丸は『アタック時』の見出しが2つ（e1 バースト封じ／e2 【分身】の発揮）。借りるのは見出し1つ
-// 分身の発揮は host（BS23-025 JU＝分身持ち）の分身が作られるかで見る（part859 の 060 と同じ観測）
-console.log("=== F. 対話：日輪丸の見出しが2つ → 『相手はバーストを発動できない』を選ぶと、その効果だけが発揮される ===")
-{
-    const s = game("p968-f", true)
-    const b = board(s, "BS23-025", "BS23-060")
-    const brave = s.players.p1.field.spirits.find((x) => x.cardId === "BS23-060")!
-    attackWith(s, b.host)
-    let labels: string[] = []
-    // 確認（「発動する」1つ）の選択肢は除き、見出しの選択肢（2つ）だけを記録する
-    drive(s, { borrow: brave.instanceId, option: "相手はバーストを発動できない。", onOption: (o) => { if (o.length > 1) labels = o } })
-    assert(labels.length === 2 && labels[0] === "相手はバーストを発動できない。" && labels[1]?.includes("分身") === true, `見出しの選択肢は2つ（${labels.join(" / ")}）`)
-    assert(lockedFor(s, "p2", "burst"), "e1：相手はバーストを発動できない（借りた見出し）")
-    assert(!s.players.p1.field.spirits.some((x) => x.bunshinOf !== undefined), "e2：【分身】は発揮されない（借りていない見出し）")
-}
-
-console.log("=== F2. 非対話：日輪丸は1つ目の見出し（バースト封じ）だけが発揮される ===")
-{
-    const s = game("p968-f2", false)
-    const b = board(s, "BS23-025", "BS23-060")
-    attackWith(s, b.host)
-    assert(lockedFor(s, "p2", "burst"), "1つ目の見出し：相手はバーストを発動できない")
-    assert(!s.players.p1.field.spirits.some((x) => x.bunshinOf !== undefined), "2つ目の見出し（【分身】）は発揮されない")
-}
-
-console.log("=== F3. 対照：2つ目の見出し（【分身】）を選ぶと分身が作られ、バーストは封じられない ===")
-{
-    const s = game("p968-f3", true)
-    const b = board(s, "BS23-025", "BS23-060")
-    const brave = s.players.p1.field.spirits.find((x) => x.cardId === "BS23-060")!
-    attackWith(s, b.host)
-    drive(s, { borrow: brave.instanceId, option: "このスピリットが持つ【分身】を発揮させる。" })
-    assert(s.players.p1.field.spirits.some((x) => x.bunshinOf !== undefined), "【分身】が発揮されて分身ができる")
-    assert(!lockedFor(s, "p2", "burst"), "バースト封じは掛からない")
-}
+// F 系（日輪丸の見出し2つから1つを選ぶ）は削除：バースト封じが継続効果へ移り、日輪丸の『アタック時』見出しが【分身】の1つになったため。part1133 が日輪丸のバースト封じを見る
 
 console.log("=== G. 指定の条件は指定を立てる時点で判定する：コア除去の解決中に自分の赤シンボルが無くなると、指定は出ない ===")
 {
