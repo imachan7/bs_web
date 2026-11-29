@@ -218,7 +218,8 @@ function turnStartSegments(state: GameState): (() => void)[] {
                 if (stepBlocked.has(inst.instanceId)) continue
                 // 「合体していないスピリットは1体しか回復できない」ときは、ここでは回復させず
                 // ステップ誘発のあとにまとめて1体だけ選ばせる（下の refresh）
-                if (limits.onlyOneUncombined && !isNexus && !instIsCombined(inst)) continue
+                // 「合体していないスピリット」に当たるのはスピリットだけ（アルティメットは当たらない。ULTIMATE_PLAN B1。2026-11-29 ユーザー指摘）
+                if (limits.onlyOneUncombined && !isNexus && !player.field.ultimates.includes(inst) && !instIsCombined(inst)) continue
                 if (inst.isRested) refreshedInstanceIds.add(inst.instanceId)
                 // 回復は refreshSpirit を通す（「このスピリットが回復したとき」＝onRefreshed を発火させる唯一の入口）
                 if (refreshSpirit(state, pid, inst, undefined, true) && !firstRefreshed) firstRefreshed = inst
