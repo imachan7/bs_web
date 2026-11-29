@@ -7,6 +7,7 @@ import { canPayResolve } from "../actions/pay"
 import { normalizeFilter, SELF_REQUIRED } from "../actions/filter"
 import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { pickEnemyCandidates } from "../targeting"
+import { countEffectCounter } from "../EffectModules"
 import { ownBraveCandidates } from "../actions/destroyOwnBrave"
 import { matchesTarget } from "../../../../shared/rules"
 
@@ -110,7 +111,9 @@ function anyStateMissing(state: GameState, pid: PlayerId, action: Extract<Effect
     const opp = opponentOf(pid)
     let pids: PlayerId[]
     if (action.type === "exhaust") {
-        if (action.all || action.target === "self" || action.nexus || action.nexusOnly || action.countCounter !== undefined || action.countFromBofu) return null
+        if (action.all || action.target === "self" || action.nexus || action.nexusOnly || action.countFromBofu) return null
+        // 数え方つき（「手札2枚につき1体」）は、数が0なら疲労させる対象を取れず使用できない
+        if (action.countCounter !== undefined && countEffectCounter(state, pid, null, action.countCounter) === 0) return true
         pids = action.anySide ? [pid, opp] : action.side === "own" ? [pid] : [opp]
     } else if (action.type === "refresh") {
         if (action.all || action.eventTargetOnly || action.countCounter !== undefined) return null

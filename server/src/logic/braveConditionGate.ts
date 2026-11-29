@@ -57,7 +57,7 @@ function matchesWithout(state: GameState, pid: PlayerId, host: CardInstance, bra
     const rest = braves.filter((b) => b !== brave)
     try {
         host.braveRefs = (refs ?? []).filter((r) => r.instanceId !== brave.instanceId)
-        host.braveComposite = braveCompositeOf(state, pid, rest)
+        host.braveComposite = braveCompositeOf(state, pid, rest, host)
         return matchesBraveCondition(state, pid, host, brave.cardId, false, ignoreExtraMinCost)
     } finally {
         if (refs === undefined) delete host.braveRefs

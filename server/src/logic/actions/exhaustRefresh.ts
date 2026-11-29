@@ -44,6 +44,7 @@ import { countedAmount } from "../counted"
 import { exhaustWithinBudget } from "./exhaustBudget"
 import { kyoshuLimitOf, kyoshuUsedOf } from "../keywords/kyoshu"
 import { kyokaBonus } from "../keywords/kyoka"
+import { grantedExhaustSwitch } from "../exhaustKindSwitch"
 
 // 疲労させたときのログ。**どのカードの効果で疲労したのか**が対戦者に分かるように発生源を前に置く
 // （2026-08-10 ユーザー要望。【暴風】由来のときはキーワード名まで出す＝颶風高原がどれを戻すのか追えるように）
@@ -57,8 +58,17 @@ type ExhaustNum = Omit<Extract<EffectAction, { type: "exhaust" }>, "count"> & { 
 // 「この効果で疲労した」の記録（lastMoved）。効果の解決前後で疲労状態に変わった個体を差分で取る。
 // recordAppend を内側の action に載せて、選択の再入（spread で引き継がれる）では追記にする
 let exhaustDepth = 0
+const KIND_SWITCH_ULTIMATE = "アルティメットに変更する"
 const exhaustHandler: ActionHandler<"exhaust"> = (ctx, action) => {
     const { state } = ctx
+    // exhaustKindSwitch：相手への疲労効果（既定の対象はスピリット）ごとに、対象をアルティメットへ変えるかを持ち主に確認する
+    if (action.kindSwitch === undefined && action.side === undefined && action.target === undefined && !action.nexus && !action.nexusOnly && action.filter?.kinds === undefined && grantedExhaustSwitch(state, ctx.owner, ctx.self)) {
+        requestChoice(state, ctx.owner, `${ctx.sourceName}：疲労させる対象をスピリットからアルティメットに変更しますか？`, [], false, { ...action, kindSwitch: "asked" }, ctx.self, "option", [KIND_SWITCH_ULTIMATE, "変更しない"])
+        return
+    }
+    if (action.kindSwitch === "asked") {
+        action = { ...action, kindSwitch: "done", ...(ctx.chosenOption === KIND_SWITCH_ULTIMATE ? { filter: { ...action.filter, kinds: ["ultimate" as const] } } : {}) }
+    }
     const scope = currentRecordScope(state)
     const spirits = () => [...state.players.p1.field.spirits, ...state.players.p2.field.spirits]
     const before = new Set(spirits().filter((s) => s.isRested).map((s) => s.instanceId))
@@ -627,6 +637,7 @@ export function refreshOneOwnCandidates(
         state,
         owner,
         (s) => s.isRested && matchesTarget(state, owner, s, filter, self?.instanceId),
+        filter,
     )
 }
 
@@ -770,7 +781,7 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
             let refreshed = 0
             const ids: string[] = []
             for (const pid of action.anySide ? bothSidesPids(state, srcType, true) : [owner]) {
-                for (const s of [...state.players[pid].field.spirits]) {
+                for (const s of [...fieldCandidates(state.players[pid], filter)]) {
                     if (!s.isRested || !matchesTarget(state, pid, s, filter, self?.instanceId)) continue
                     // 回復は相手側には耐性を見ない（得な効果）。自分側だけ「自分の効果も受けない」を見る
                     if (pid === owner && isResisted(state, pid, s, attemptOf(ctx, "other", "area"))) continue

@@ -2,10 +2,11 @@
 // 段1 置く → 段2 判定 → 段3 窓 → 段4 ヒット効果 → 段5 派生。段1〜3 は同期。段4 以降の中断は sequence の再開スタックに乗る
 import type { ActionCtx } from "./actions/types"
 import type { CardInstance, EffectAction, FieldEvent, UTriggerProgress } from "../type"
-import { getCard, log } from "./GameState"
+import { getCard, log, opponentOf } from "./GameState"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { matchesPick } from "./actions/revealAction"
 import { isWaiting } from "../../../shared/rules/waiting"
+import { timedContentsOn } from "../../../shared/rules"
 import { instBaseCost } from "../../../shared/rules/level"
 import { isUTriggerGuard, uTriggerVerdict } from "../../../shared/rules/uTrigger"
 import { requestChoice } from "./targeting"
@@ -15,6 +16,10 @@ type UTriggerAction = Extract<EffectAction, { type: "uTrigger" }>
 
 export function resolveUTrigger(ctx: ActionCtx, action: UTriggerAction): void {
     const progress = action.progress
+    if (progress === undefined && ctx.self !== null && timedContentsOn(ctx.state, ctx.self).some((c) => c.type === "uTriggerSuppressed")) {
+        log(ctx.state, `${ctx.sourceName}：このターンはUトリガーを行わない。`)
+        return
+    }
     if (progress === undefined) uTriggerStart(ctx, action)
     else if (progress.stage === "window") uTriggerWindow(ctx, action, progress)
     else uTriggerAfter(ctx, action, progress)
@@ -146,6 +151,8 @@ function uTriggerAfter(ctx: ActionCtx, action: UTriggerAction, progress: UTrigge
     if (progress.hitFired === true && onField) fire("ownUTriggerHit", false, { uTriggerHitCardIds: progress.placed.filter((p) => p.verdict === "hit").map((p) => p.cardId) })
     if ((progress.guardedAll === true || progress.placed.some((p) => p.verdict === "guard")) && onField) fire("ownUTriggerGuarded")
     fire("ownUTriggered", !onField)
+    // 置かれた札は防御側のデッキのもの。置いた枚数が0（デッキ切れ）なら出さない
+    if (progress.placed.length > 0) fireFieldEventTriggers(state, opponentOf(owner), "opponentUTriggerPlaced", undefined, undefined, undefined, undefined, { uTriggerPlacedCardIds: progress.placed.map((p) => p.cardId) })
     // 段6：XU（C14）は派生がすべて解決した後。ガードされていても、デッキが0枚でも行う（Q818・Q836）
     if (action.xu && action.xu.length > 0) ctx.resolve({ type: "sequence", actions: [{ type: "settleDerived" }, ...action.xu] })
 }

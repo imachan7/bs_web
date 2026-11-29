@@ -49,7 +49,7 @@ import { payCoresFromFieldOrReserveToTrash } from "./cores"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { countedAmount } from "../counted"
 import { tryNexusReviveOnDestroy } from "../revive"
-import { recordDestroysOf, resolveHandFreeSummonOnDestroy } from "../removal"
+import { recordDestroysOf, resolveHandFreeSummon } from "../removal"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
 import { destroyDenial } from "../destroyGate"
@@ -1347,8 +1347,8 @@ const resolveFushiSummonHandler: ActionHandler<"resolveFushiSummon"> = (ctx, act
 }
 
 // 同じ列の手札の「〜が破壊されたときコストを支払わずに召喚できる」1枚分。手札からカードIDで引き直す
-const resolveHandFreeSummonOnDestroyHandler: ActionHandler<"resolveHandFreeSummonOnDestroy"> = (ctx, action) => {
-    resolveHandFreeSummonOnDestroy(ctx.state, action.pid, action.cardId)
+const resolveHandFreeSummonHandler: ActionHandler<"resolveHandFreeSummon"> = (ctx, action) => {
+    resolveHandFreeSummon(ctx.state, action.pid, action.cardId)
 }
 
 // 破壊したカードを lastMoved に残す（if の cond.last・カウンタ lastCost が読む。IF_UNIFY.md §5）。
@@ -1451,7 +1451,7 @@ function destroyOwnNexusesAny(ctx: ActionCtx, action: DestroyNexusAction): void 
 
 const handlers = {
     resolveFushiSummon: resolveFushiSummonHandler,
-    resolveHandFreeSummonOnDestroy: resolveHandFreeSummonOnDestroyHandler,
+    resolveHandFreeSummon: resolveHandFreeSummonHandler,
     resolveOwnDestroyTriggers: resolveOwnDestroyTriggersHandler,
     resolveOwnBattleLoseTriggers: resolveOwnBattleLoseTriggersHandler,
     applyReviveOnDestroy: applyReviveOnDestroyHandler,

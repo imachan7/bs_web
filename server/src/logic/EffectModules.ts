@@ -1091,6 +1091,7 @@ export function countEffectCounter(
         return instBaseCost(self)
     }
     if (counter === "burstEventCost") return state.burstEventCost ?? 0
+    if (counter === "burstEventCount") return 0 // 適用の直前に count へ書き換え済み（withBurstEventCount）。ここへ来るのは宣言に枚数が載らなかった経路だけ
     if (counter === "blockerCost") {
         const b = state.battle?.blockerInstanceId
         const f = b ? findSpiritAny(state, b) : undefined

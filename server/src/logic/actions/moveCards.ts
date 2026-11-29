@@ -112,6 +112,8 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
     const zone = zoneOf(player, action.from)
     // fromEvent：その回に破棄されたカード（state.lastDeckMill）だけ。同じ cardId が複数あるときは新しい方から枚数ぶん当てる
     const fromEventIdx = action.fromEvent ? millEventIndices(zone, state.lastDeckMill?.pid === zonePid ? state.lastDeckMill.cardIds : []) : undefined
+    // onlyCardIds：同じ cardId が前からゾーンにあっても取り違えないよう、新しい方から枚数ぶん当てる
+    const onlyIdx = action.onlyCardIds !== undefined ? millEventIndices(zone, action.onlyCardIds) : undefined
     const lastMoved = action.lastMovedOnly ? lastMovedOf(state) : undefined
     // トラッシュのカード名は trashNameAs の別名でも一致する
     const { nameIncludes, ...pickRest } = action.pick ?? {}
@@ -124,7 +126,7 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
                 nameOk(id) &&
                 (action.dest !== "summon" || !summonDenial(state, { pid: owner, cardId: id, from: action.from === "hand" ? "hand" : action.from === "deck" ? "deck" : "trash", cause: "effect", mayCombine: true, ...(action.pay === "cost" ? { paid: true as const } : {}) })) &&
                 (action.dest !== "placeNexus" || placeDenial(id, action.pay !== undefined) === null) &&
-                (action.onlyCardIds !== undefined ? action.onlyCardIds.includes(id) : !action.onlyEventCard || id === targetInstanceId) &&
+                (onlyIdx !== undefined ? onlyIdx.has(j) : !action.onlyEventCard || id === targetInstanceId) &&
                 (action.from !== "trash" || !isTrashCardProtected(id, state)) &&
                 (fromEventIdx === undefined || fromEventIdx.has(j)) &&
                 (lastMoved === undefined || lastMoved.includes(id)),

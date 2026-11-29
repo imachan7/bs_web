@@ -443,8 +443,11 @@ const withoutWhileCombined = <T extends { whileCombined?: true }>(e: T): Omit<T,
     return rest
 }
 
+const hostHasActiveXU = (board: Board, pid: PlayerId, host: CardInstance): boolean =>
+    card(host.cardId).effects.some((e) => e.kind === "triggered" && e.action.type === "uTrigger" && (e.action.xu?.length ?? 0) > 0 && entryActive(board, pid, host, e, currentLevel(host).level))
+
 // 合体スピリットのコストからブレイヴ分を引くか（050 の継続・054 の期間つき）。refreshLevelAsOverrides が braveComposite を組むときに読む
-export function braveCostZeroFor(board: Board, hostPid: PlayerId, brave?: { instanceId: string }): boolean {
+export function braveCostZeroFor(board: Board, hostPid: PlayerId, brave?: { instanceId: string }, host?: CardInstance): boolean {
     if (board.timedEffects.some((r) => r.target.kind === "player" && r.target.pid === hostPid && r.content.some((c) => c.type === "braveCostZero"))) return true
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of effectSources(board, pid)) {
@@ -453,6 +456,7 @@ export function braveCostZeroFor(board: Board, hostPid: PlayerId, brave?: { inst
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "braveCostZero") continue
                 // selfOnly は braveCompositeOf が合体の印（braveCombined）を立てる前に呼ばれる。brave が合体中なのは呼び出し側が保証するので whileCombined は外して見る
                 if (effect.constraint.selfOnly && inst.instanceId !== brave?.instanceId) continue
+                if (effect.constraint.unlessHostHasXU && host !== undefined && hostHasActiveXU(board, hostPid, host)) continue
                 if (!entryActive(board, pid, inst, effect.constraint.selfOnly ? withoutWhileCombined(effect) : effect, level)) continue
                 noteCoverage(effect, "globalConstraint")
                 return true

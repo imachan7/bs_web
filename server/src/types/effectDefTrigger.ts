@@ -168,6 +168,11 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "freeSummonFromHandOnOwnUltimateSummoned" // 手札にあるこのカード自身の効果（「できる」＝任意）。召喚されたアルティメットの『召喚時』と同じ列に並ぶ（SD28-X02）
+          levels: null // 手札のカードにレベルは無いので常にnull
+      }
+    | {
+          id: string
           kind: "freeSummonFromHandOnOwnSpiritDestroyed" // 手札にあるこのカード自身の効果（「できる」＝任意）。破壊で誘発した効果の列に並ぶ（2026-11-05ユーザー確認・TIMING_CHART）
           levels: null // 手札のカードにレベルは無いので常にnull
           filter?: TargetFilter // 破壊された自分のスピリットの絞り込み（色・コスト）
@@ -290,6 +295,7 @@ export type EffectDefTrigger =
           magicTiming?: "main" | "flash" // opponentMagicUsed 限定
           magicPick?: CardPick // ownMagicUsed 限定。eventInfo.magicCardId で判定
           hitCardPick?: CardPick // ownUTriggerHit 限定。ヒットした札のうち1枚でも合えば発揮（ダブルヒットでも1回。eventInfo.uTriggerHitCardIds で判定）
+          placedPick?: CardPick // opponentUTriggerPlaced 限定。置かれた札のうち合うものが1枚でもあれば発揮し、onlyEventCard の候補は合う札だけになる
           paidCostOnly?: true // ownMagicUsed／anyBraveSummoned 限定（召喚は state.summoningPaid）。「コストを支払わずに使用」経由の使用だけが除外される（2026-09-07確認）
           magicFreeUseMaxPerTurn?: number // ownMagicUsed 限定。発生源が実際に無償使用を行った回数（CardInstance.magicFreeUseCount）がこの値未満のときのみ
           // 確認で「使わない」を選んだ・候補が無く不発だったときは消費しない（2026-09-07確認）

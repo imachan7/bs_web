@@ -937,10 +937,19 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withDeckMillTax`（fn）：デッキ破棄への税（on:"deckMill"）。破棄する側（payer）が相手のデッキを破棄する action を pay で包む。
 - `hasDeckMillTax`（const）
 
+## server/src/logic/eventCards.ts
+
+- `withEventCards`（fn）
+- `withBurstEventCount`（fn）：「このバースト発動時に増えた相手のカード1枚につき」。増えた枚数は宣言に載せて運び、適用の直前に count へ書き換える
+
 ## server/src/logic/exhaustGate.ts
 
 - `ExhaustAttempt`（型）
 - `exhaustDenial`（fn）
+
+## server/src/logic/exhaustKindSwitch.ts
+
+- `grantedExhaustSwitch`（fn）
 
 ## server/src/logic/fieldEventTriggers.ts
 
@@ -953,7 +962,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `notifyNexusDeployed`（fn）：フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
 - `tryHandFreeSummonOnOwnNexusDeployed`（fn）：手札のカード自身が持つ「自分のネクサスが配置されたとき、コストを支払わずに召喚できる」
 - `fireNexusDeployed`（fn）：ネクサスが「配置」されたときの発火をまとめたもの。通知は2種類あり別物:
-- `bindEventTargets`（fn）：filter.eventTargets（「その誘発のまとまりの体」）を、発火元が渡した一覧（instanceIn）に置き換えた action を返す。
+- `bindEventTargets`（fn）
 
 ## server/src/logic/forcedBlock.ts
 
@@ -1237,7 +1246,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tryFreeSummonOnHandDiscard`（fn）：手札のカード自身が持つ「相手のスピリットの効果で手札から破棄されたとき、コストを支払わずに召喚できる」。
 - `tryHandFreeSummonOnLifeDamaged`（fn）：ownLifeDamaged の発火点から呼ぶ。実対戦では確認を出し、非対話では自動で召喚する
 - `applyHandFreeSummon`（fn）：確認を出したあとに手札から失われていた場合は何もしない
-- `resolveHandFreeSummonOnDestroy`（fn）：破壊で誘発した効果の列に並んだ「〜が破壊されたときコストを支払わずに召喚できる」1枚分。
+- `ultimateSummonedHandItems`（fn）：アルティメットが召喚されたときの、手札の「自分のアルティメットが召喚されたとき、コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。SD28-X02）
+- `resolveHandFreeSummon`（fn）：破壊で誘発した効果の列に並んだ「〜が破壊されたときコストを支払わずに召喚できる」1枚分。
 - `destroyTargetsBatch`（fn）：同時破壊。選択待ちで止まったら destroyBatch フレームに続きを預けて返るので、
 - `runDestroyQueue`（fn）：待機に入った全員ぶんの誘発を1本の列で解決し、確定する。列が選択待ちで止まったら、確定は finish フレームに預ける
 - `resumeDestroyBatch`（fn）：state.destroyGroup は中断をまたいでそのまま（積み直すだけで触らない）

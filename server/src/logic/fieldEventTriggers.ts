@@ -7,7 +7,8 @@ import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
-import type { CardInstance, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
+import { withEventCards } from "./eventCards"
+import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
 import { countSpiritsWeighted, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget } from "../../../shared/rules"
 import { findSpiritAny, requestActivationConfirm, resolveAction, summonFreeFromHandIndex } from "./EffectModules"
@@ -140,6 +141,8 @@ export function fireFieldEventTriggers(
         magicCardId?: string
         // event: "ownUTriggerHit" 限定：ヒットした札の cardId（hitCardPick の判定に使う）
         uTriggerHitCardIds?: string[]
+        // event: "opponentUTriggerPlaced" 限定：相手のUトリガーで自分のデッキからトラッシュに置かれた札の cardId（placedPick の判定と、moveCards.onlyEventCard の候補に使う）
+        uTriggerPlacedCardIds?: string[]
         // 集める時点（collect）ではなく、frame を処理する時点で「ターンに1回」を消費する（マジック使用時の誘発。決めたあとに不発になった分の枠を使わないため）
         claimOnceAtResolve?: true
         // event: "ownBurstActivated" 限定：発動したバーストのカードのコスト（docs/design/BURST.md）
@@ -444,6 +447,7 @@ export function fireFieldEventTriggers(
             // このカード自身の無償使用（paidCost:false）からは連鎖しない
             if (effect.paidCostOnly && eventInfo?.paidCost !== true) continue
             if (effect.hitCardPick && !eventInfo?.uTriggerHitCardIds?.some((id) => matchesPick(id, effect.hitCardPick!))) continue
+            if (effect.placedPick && !eventInfo?.uTriggerPlacedCardIds?.some((id) => matchesPick(id, effect.placedPick!))) continue
             if (effect.magicPick && !(eventInfo?.magicCardId && matchesPick(eventInfo.magicCardId, effect.magicPick))) continue
             // 「ターンに2回しか使えない」：実際に無償使用した回数（confirmで断った・候補が無かった場合は含まない）で絞る
             if (effect.magicFreeUseMaxPerTurn !== undefined) {
@@ -687,7 +691,7 @@ export function fireFieldEventTriggers(
                     state,
                     c.actionPid,
                     activationPrompt(e.inst),
-                    bindEventTargets(e.effect.action, eventInfo?.eventTargetIds),
+                    bindEventAction(e.effect, eventInfo),
                     c.actionSelf,
                     // oncePerTurn／同時破壊グループの仮消費どちらも、断ったときにここで戻す
                     // （revertDestroyGroupUsageは対象キーが無ければ何もしないので常に渡してよい）
@@ -697,7 +701,7 @@ export function fireFieldEventTriggers(
             } else {
                 delete state.effectFizzled
                 // 中の pay が確認で止まったとき、断った／不発で消費を戻せるよう渡す（triggered と同じ）
-                const action = markPays(bindEventTargets(e.effect.action, eventInfo?.eventTargetIds), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } })
+                const action = markPays(bindEventAction(e.effect, eventInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } })
                 emitEffectNoticeFor(state, c.actionPid, e.inst, e.effect)
                 resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId)
                 // コストを払えないなどで何も起きなかったら、「ターンに1回」／同時破壊グループの消費を戻す（2026-09-16／fix/destroyed-trigger-once）
@@ -731,7 +735,7 @@ export function fireFieldEventTriggers(
                 kind: "action" as const,
                 selfInstanceId: c.actionSelf.instanceId,
                 ...frameWaitingEvent(related, subjectOf(e)),
-                action: claimsAtResolve(e) ? markPays(bindEventTargets(e.effect.action, eventInfo?.eventTargetIds), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } }) : bindEventTargets(e.effect.action, eventInfo?.eventTargetIds),
+                action: claimsAtResolve(e) ? markPays(bindEventAction(e.effect, eventInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } }) : bindEventAction(e.effect, eventInfo),
                 actorPid: c.actionPid,
                 levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
                 ...(claimsAtResolve(e) ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id } } : {}),
@@ -767,7 +771,11 @@ export function fireFieldEventTriggers(
                   ...(selfOverride ? { subject: { pid: selfOverride.pid, cardId: selfOverride.inst.cardId } } : {}),
                   ...(eventColors !== undefined ? { colors: eventColors } : {}),
                   ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
-                  ...(eventInfo !== undefined ? { info: eventInfo } : {}),
+                  ...(event === "opponentHandAdded"
+                      ? { info: { ...eventInfo, ...(eventCount !== undefined ? { count: eventCount } : {}), byOpponentEffect: eventInfo?.byOpponentEffect ?? (state.currentEffectSource !== undefined && state.currentEffectSource.pid !== pid) } }
+                      : eventInfo !== undefined
+                        ? { info: eventInfo }
+                        : {}),
               }
     // 効果の中の出来事は、出来事の時点で誘発を集め、効果の出口でまとめて解決する（derivedSettle.ts）
     const holdFor = collect === undefined && !skipBurst ? derivedHoldId(state, event) : undefined
@@ -808,9 +816,10 @@ export function fireFieldEventTriggers(
 // 手札を得たプレイヤー(gainerPid)の相手側フィールドから発火する（犬人マードック／英雄の喪失）。
 // ドロー・トラッシュ回収・deckReveal・バウンス（ネクサス／スピリット）・reviveOnDestroy の
 // toHand など、初期手札配布を除く手札加入箇所すべてから呼ぶ。count省略時/0以下・勝敗確定後は何もしない
-export function notifyHandGained(state: GameState, gainerPid: PlayerId, count: number): void {
+// effectPid：手札を増やした効果の持ち主。戻す待機の移動は効果の解決の後に行われ currentEffectSource が無いので、待機に控えた値を渡す
+export function notifyHandGained(state: GameState, gainerPid: PlayerId, count: number, effectPid?: PlayerId): void {
     if (count < 1 || state.winner) return
-    fireFieldEventTriggers(state, opponentOf(gainerPid), "opponentHandAdded", undefined, undefined, undefined, count)
+    fireFieldEventTriggers(state, opponentOf(gainerPid), "opponentHandAdded", undefined, undefined, undefined, count, effectPid !== undefined ? { byOpponentEffect: effectPid === gainerPid } : undefined)
 }
 
 // フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
@@ -877,6 +886,12 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
 
 // filter.eventTargets（「その誘発のまとまりの体」）を、発火元が渡した一覧（instanceIn）に置き換えた action を返す。
 // action に入れるので、確認の中断や後回しのフレームを挟んでも対象が一緒に運ばれる（CLAUDE.md 設計の3原則の3）
+function bindEventAction(effect: { action: EffectAction; placedPick?: CardPick }, eventInfo: { eventTargetIds?: string[]; uTriggerPlacedCardIds?: string[] } | undefined): EffectAction {
+    const action = bindEventTargets(effect.action, eventInfo?.eventTargetIds)
+    const placed = eventInfo?.uTriggerPlacedCardIds
+    return placed === undefined ? action : withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {})))
+}
+
 export function bindEventTargets(action: EffectAction, ids: string[] | undefined): EffectAction {
     if (ids === undefined) return action
     const bind = (v: unknown): unknown => {

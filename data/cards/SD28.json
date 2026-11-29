@@ -30,7 +30,14 @@
   "rarity": "",
   "limited": false,
   "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-001-e1",
+    "kind": "keyword",
+    "keyword": "soku",
+    "levels": null
+   }
+  ]
  },
  {
   "cardId": "SD28-002",
@@ -65,7 +72,41 @@
   "rarity": "",
   "limited": false,
   "effect": "Lv1･Lv2【スピリットソウル：緑】\n自分がアルティメットカードを召喚するとき、このスピリットに[緑](緑のシンボル1つ)を追加する。\nLv1･Lv2『このスピリットの破壊時』\n相手の合体していないアルティメット1体を疲労させる。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-002-e1",
+    "kind": "symbolWhenSummoning",
+    "levels": [
+     1,
+     2
+    ],
+    "color": "green",
+    "count": 1,
+    "pick": {
+     "cardType": "ultimate"
+    }
+   },
+   {
+    "id": "SD28-002-e2",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "exhaust",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "combined": false
+     }
+    }
+   }
+  ]
  },
  {
   "cardId": "SD28-003",
@@ -100,7 +141,51 @@
   "rarity": "",
   "limited": false,
   "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のリザーブに置く。\nLv2\n系統：「殻人」を持つ自分のアルティメットがバトルしている間、相手はバーストを発動できない。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-003-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "reserve",
+     "count": 1
+    }
+   },
+   {
+    "id": "SD28-003-e2",
+    "kind": "effectGrant",
+    "levels": [
+     2
+    ],
+    "target": "ownAll",
+    "familyFilter": "殻人",
+    "filter": {
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "granted": {
+     "trigger": "onBattleStart",
+     "action": {
+      "type": "timedEffect",
+      "content": [
+       {
+        "type": "battleLock",
+        "lock": "burst"
+       }
+      ],
+      "duration": "battle"
+     }
+    }
+   }
+  ]
  },
  {
   "cardId": "SD28-004",
@@ -137,7 +222,39 @@
   "rarity": "U",
   "limited": false,
   "effect": "Lv1･Lv2\nこのスピリットは、相手の効果で破壊されない。\nLv2『お互いのアタックステップ』\n自分の緑のカードが相手のUトリガーでトラッシュに置かれたとき、Uトリガー後、それらのカードすべてを手札に加えることができる。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-004-e1",
+    "kind": "immunityGrant",
+    "levels": [
+     1,
+     2
+    ],
+    "target": "self",
+    "against": "destroy"
+   },
+   {
+    "id": "SD28-004-e2",
+    "kind": "fieldEvent",
+    "event": "opponentUTriggerPlaced",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "both",
+    "placedPick": {
+     "color": "green"
+    },
+    "optional": true,
+    "action": {
+     "type": "moveCards",
+     "from": "trash",
+     "dest": "hand",
+     "count": "all",
+     "onlyEventCard": true
+    }
+   }
+  ]
  },
  {
   "cardId": "SD28-005",
@@ -175,7 +292,35 @@
   "rarity": "",
   "limited": false,
   "effect": "Lv1･Lv2『お互いのアタックステップ』\n系統：「殻人」/「刃虫」を持つ自分のスピリット/アルティメットすべてをBP+3000する。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-005-e1",
+    "kind": "aura",
+    "levels": [
+     1,
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "family": [
+       "殻人",
+       "刃虫"
+      ],
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     },
+     "amount": 3000,
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "both"
+     }
+    }
+   }
+  ]
  },
  {
   "cardId": "SD28-006",
@@ -218,7 +363,53 @@
   "rarity": "U",
   "limited": false,
   "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「剣刃」を持つ緑のブレイヴカード1枚を、コストを支払わずに召喚できる。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を疲労させる。\n【合体時】Lv3『自分のアタックステップ』\nこのスピリットの「相手への疲労効果」の対象をスピリットからアルティメットに変更できる。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-006-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "summon",
+     "declinable": true,
+     "from": "hand",
+     "bravesOnly": true,
+     "familyFilter": "剣刃",
+     "colorFilter": "green"
+    }
+   },
+   {
+    "id": "SD28-006-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "exhaust",
+     "count": 1
+    }
+   },
+   {
+    "id": "SD28-006-e3",
+    "kind": "exhaustKindSwitch",
+    "levels": [
+     3
+    ],
+    "whileCombined": true,
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    }
+   }
+  ]
  },
  {
   "cardId": "SD28-007",
@@ -256,7 +447,56 @@
   "limited": false,
   "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4\n自分の緑のアルティメットカードの召喚条件を無視する。\n系統：「殻人」を持つ自分のアルティメットの究極シンボルすべてを緑のシンボルとしても扱う。\n【Uトリガー】Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のスピリット2体を疲労させる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
   "summonConditionText": "コスト1以上の自分のスピリット1体以上",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-007-e1",
+    "kind": "summonConditionIgnore",
+    "levels": [
+     3,
+     4
+    ],
+    "colorFilter": "green"
+   },
+   {
+    "id": "SD28-007-e2",
+    "kind": "ultimateSymbolAs",
+    "levels": [
+     3,
+     4
+    ],
+    "familyFilter": "殻人",
+    "color": "green"
+   },
+   {
+    "id": "SD28-007-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "exhaust",
+       "count": 2
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  }
  },
  {
   "cardId": "SD28-008",
@@ -297,7 +537,62 @@
   "limited": false,
   "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4『このアルティメットのバトル時』\nコスト5以下の相手のスピリット1体を疲労させる。\n【合体時】【Uトリガー】Lv4『このアルティメットの合体アタック時』\nUトリガーがヒットしたとき、疲労状態の相手のスピリット1体をデッキの上に戻す。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
   "summonConditionText": "コスト1以上の自分のスピリット1体以上",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-008-e1",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "levels": [
+     3,
+     4
+    ],
+    "optional": false,
+    "action": {
+     "type": "exhaust",
+     "count": 1,
+     "filter": {
+      "cost": {
+       "max": 5
+      }
+     }
+    },
+    "eventTarget": "ignore"
+   },
+   {
+    "id": "SD28-008-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "return",
+       "to": "deckTop",
+       "count": 1,
+       "filter": {
+        "rested": true
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  }
  },
  {
   "cardId": "SD28-009",
@@ -341,7 +636,85 @@
   "limited": false,
   "effect": "【召喚条件：コスト3以上の自分のスピリット1体以上】\nLv3･Lv4･Lv5『このアルティメットの召喚時』\nボイドからコア2個をこのアルティメットに置く。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のスピリット2体を疲労させる。\nUトリガー後、自分のライフが3以下なら、さらに、XUトリガーを行う。\n【XUトリガー】XUトリガーがヒットしたとき、相手のライフのコア1個を相手のトラッシュに置く。\n(Uトリガー/XUトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
   "summonConditionText": "コスト3以上の自分のスピリット1体以上",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-009-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "target": "self",
+     "count": 2,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    }
+   },
+   {
+    "id": "SD28-009-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "exhaust",
+       "count": 2
+      }
+     ],
+     "xu": [
+      {
+       "type": "if",
+       "cond": {
+        "count": "ownLife",
+        "atMost": 3
+       },
+       "then": {
+        "type": "uTrigger",
+        "count": 1,
+        "hit": [
+         {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+           "life"
+          ],
+          "to": "trash",
+          "count": 1
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 3
+     }
+    }
+   },
+   "atLeast": 1
+  }
  },
  {
   "cardId": "SD28-010",
@@ -377,7 +750,38 @@
    }
   ],
   "braveConditionText": "コスト3以上のアルティメット",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-010-e1",
+    "kind": "keyword",
+    "keyword": "soku",
+    "levels": null
+   },
+   {
+    "id": "SD28-010-e2",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "eventTarget": "use",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 5000
+      }
+     ],
+     "duration": "battle",
+     "target": "self"
+    }
+   }
+  ],
+  "braveCondition": {
+   "kind": "ultimate",
+   "minCost": 3
+  }
  },
  {
   "cardId": "SD28-011",
@@ -414,7 +818,86 @@
    }
   ],
   "braveConditionText": "コスト3以上のスピリット/アルティメット",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-011-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    }
+   },
+   {
+    "id": "SD28-011-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "self": {
+       "kinds": [
+        "spirit"
+       ]
+      }
+     },
+     "then": {
+      "type": "timedEffect",
+      "content": [
+       {
+        "type": "bp",
+        "amount": 5000
+       }
+      ],
+      "duration": "battle",
+      "target": "self"
+     }
+    }
+   },
+   {
+    "id": "SD28-011-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "self": {
+       "kinds": [
+        "ultimate"
+       ]
+      }
+     },
+     "then": {
+      "type": "exhaust",
+      "count": 1
+     }
+    }
+   }
+  ],
+  "braveCondition": {
+   "kind": [
+    "spirit",
+    "ultimate"
+   ],
+   "minCost": 3
+  }
  },
  {
   "cardId": "SD28-012",
@@ -448,7 +931,66 @@
   "rarity": "C,U",
   "limited": false,
   "effect": "Lv1･Lv2『相手のアタックステップ』\n自分のライフが減ったとき、自分はデッキから1枚ドローする。\nLv2：フラッシュ『お互いのアタックステップ』\nこのネクサスを疲労させることで、自分のデッキを上から2枚オープンする。\nその中の系統：「剣刃」を持つ緑のブレイヴカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-012-e1",
+    "kind": "fieldEvent",
+    "event": "ownLifeDamaged",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   },
+   {
+    "id": "SD28-012-e2",
+    "kind": "activated",
+    "timing": "flash",
+    "levels": [
+     2
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    },
+    "cost": {
+     "exhaustSelf": true
+    },
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 2
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "hand",
+       "pick": {
+        "cardType": "brave",
+        "family": "剣刃",
+        "color": "green"
+       }
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "deckBottom"
+      }
+     ]
+    }
+   }
+  ]
  },
  {
   "cardId": "SD28-013",
@@ -468,7 +1010,29 @@
   "rarity": "",
   "limited": false,
   "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■ヒットしたカードが緑のカードならガードとする。\nフラッシュ：\n相手のスピリット1体を疲労させる。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-013-e1",
+    "kind": "magic",
+    "timing": "triggerCounter",
+    "guardIfHitCard": {
+     "color": "green"
+    },
+    "action": {
+     "type": "sequence",
+     "actions": []
+    }
+   },
+   {
+    "id": "SD28-013-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "exhaust",
+     "count": 1
+    }
+   }
+  ]
  },
  {
   "cardId": "SD28-014",
@@ -489,7 +1053,37 @@
   "rarity": "",
   "limited": false,
   "effect": "【バースト：相手の効果によって相手の手札が増えた後】\nこのバースト発動時に増えた相手のカード1枚につき、ボイドからコア1個を自分のリザーブに置く。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手の手札2枚につき、相手のスピリット1体を疲労させる。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-014-e1",
+    "kind": "burst",
+    "event": "opponentHandAdded",
+    "byOpponentEffectOnly": true,
+    "thenPay": "flash",
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "reserve",
+     "count": 1,
+     "countCounter": "burstEventCount"
+    }
+   },
+   {
+    "id": "SD28-014-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "exhaust",
+     "count": 1,
+     "countCounter": {
+      "div": [
+       "opponentHand",
+       2
+      ]
+     }
+    }
+   }
+  ]
  },
  {
   "cardId": "SD28-015",
@@ -511,7 +1105,44 @@
   "rarity": "R",
   "limited": false,
   "effect": "フラッシュ：\n自分の合体アルティメットすべてを回復させる。\nこのターンの間、この効果で回復したアルティメットすべてのUトリガーは発揮しない。",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-015-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "refresh",
+       "all": true,
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "ultimate"
+        ],
+        "combined": true
+       }
+      },
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "uTriggerSuppressed"
+        }
+       ],
+       "duration": "turn",
+       "filter": {
+        "kinds": [
+         "ultimate"
+        ]
+       },
+       "target": "lastTargets"
+      }
+     ]
+    }
+   }
+  ]
  },
  {
   "cardId": "SD28-X01",
@@ -555,7 +1186,118 @@
   "limited": false,
   "effect": "【召喚条件：自分の緑スピリット/アルティメット1体以上】\n【バースト：相手による自分のスピリット/アルティメット破壊後】\n相手のスピリット2体か、相手のアルティメット1体を疲労させる。\nこの効果発揮後、このアルティメットカードを召喚する。\n【Uトリガー】Lv4･Lv5『このアルティメットのバトル時』\nUトリガーがヒットしたとき、バトル終了時、このアルティメットを手札に戻すことで、自分のアルティメット1体を回復させる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
   "summonConditionText": "自分の緑スピリット/アルティメット1体以上",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-X01-e1",
+    "kind": "burst",
+    "event": "ownSpiritDestroyed",
+    "subjectSide": "own",
+    "subjectKinds": [
+     "spirit",
+     "ultimate"
+    ],
+    "byOpponentEffectOnly": true,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "chooseActionMode",
+       "modes": [
+        {
+         "label": "相手のスピリット2体を疲労",
+         "actions": [
+          {
+           "type": "exhaust",
+           "count": 2
+          }
+         ]
+        },
+        {
+         "label": "相手のアルティメット1体を疲労",
+         "actions": [
+          {
+           "type": "exhaust",
+           "count": 1,
+           "filter": {
+            "kinds": [
+             "ultimate"
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "settleDerived"
+      },
+      {
+       "type": "summon",
+       "from": "burst"
+      }
+     ]
+    }
+   },
+   {
+    "id": "SD28-X01-e2",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "grantTrigger",
+         "trigger": "onBattleEnd",
+         "optional": true,
+         "action": {
+          "type": "pay",
+          "cost": {
+           "type": "return",
+           "to": "hand",
+           "target": "self",
+           "count": 1
+          },
+          "then": {
+           "type": "refresh",
+           "count": 1,
+           "filter": {
+            "kinds": [
+             "ultimate"
+            ]
+           }
+          }
+         }
+        }
+       ],
+       "duration": "battle",
+       "target": "self"
+      }
+     ]
+    },
+    "eventTarget": "ignore"
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "green",
+     "kinds": [
+      "spirit",
+      "ultimate"
+     ]
+    }
+   },
+   "atLeast": 1
+  }
  },
  {
   "cardId": "SD28-X02",
@@ -595,6 +1337,46 @@
    }
   ],
   "braveConditionText": "コスト5以上のアルティメット",
-  "effects": []
+  "effects": [
+   {
+    "id": "SD28-X02-e1",
+    "kind": "freeSummonFromHandOnOwnUltimateSummoned",
+    "levels": null
+   },
+   {
+    "id": "SD28-X02-e2",
+    "kind": "globalConstraint",
+    "levels": null,
+    "whileCombined": true,
+    "constraint": {
+     "type": "braveCostZero",
+     "selfOnly": true,
+     "unlessHostHasXU": true
+    }
+   },
+   {
+    "id": "SD28-X02-e3",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "eventTarget": "use",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "battleLock",
+       "lock": "burst"
+      }
+     ],
+     "duration": "battle"
+    }
+   }
+  ],
+  "braveCondition": {
+   "kind": "ultimate",
+   "minCost": 5
+  }
  }
 ]

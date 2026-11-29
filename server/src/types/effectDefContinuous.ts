@@ -379,6 +379,29 @@ export type EffectDefContinuous =
           kinds: "ultimate"[]
       }
     | {
+          // 自分の colorFilter のアルティメットカードの召喚条件を無視する（SD28-007）。バースト効果による召喚には効かない（Q19740）
+          id: string
+          kind: "summonConditionIgnore"
+          levels: number[] | null
+          colorFilter?: Color
+      }
+    | {
+          // familyFilter の自分のアルティメットの究極シンボルを color のシンボルとしても扱う（SD28-007）。シンボルの数は変えない
+          id: string
+          kind: "ultimateSymbolAs"
+          levels: number[] | null
+          familyFilter: FamilyFilter
+          color: Color
+      }
+    | {
+          // この合体スピリットの「相手への疲労効果」の対象をスピリットからアルティメットに、効果ごとの確認つきで変える（SD28-006）
+          id: string
+          kind: "exhaustKindSwitch"
+          levels: number[] | null
+          whileCombined?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
           id: string
           kind: "colorlessGrant"
           levels: number[] | null

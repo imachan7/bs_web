@@ -190,11 +190,11 @@ export function recordBp(state: GameState, ownerPid: PlayerId, inst: CardInstanc
 }
 
 // ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
-export function braveCompositeOf(state: GameState, pid: PlayerId, braves: CardInstance[]): NonNullable<CardInstance["braveComposite"]> {
+export function braveCompositeOf(state: GameState, pid: PlayerId, braves: CardInstance[], host?: CardInstance): NonNullable<CardInstance["braveComposite"]> {
     const composite = { cost: 0, colors: [] as Color[], symbols: [] as SymbolMark[], grantedColors: [] as Color[] }
     for (const brave of braves) {
         const master = getCard(brave.cardId)
-        if (!braveCostZeroFor(state, pid, brave)) composite.cost += master.cost
+        if (!braveCostZeroFor(state, pid, brave, host)) composite.cost += master.cost
         for (const c of master.colors) if (!composite.colors.includes(c)) composite.colors.push(c)
         composite.symbols.push(...master.symbol)
         // ブレイヴに与えられた色（「本来の色とは別に与える」）は、合体スピリットに与えられた色になる（#507）
@@ -217,6 +217,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
             delete inst.levelCostBonusContinuous
             delete inst.namesAsContinuous
             delete inst.colorsAsContinuous
+            delete inst.ultimateSymbolAsContinuous
             delete inst.symbolsOverrideContinuous
             delete inst.symbolsAddedContinuous
             delete inst.symbolsForSummonReduction
@@ -249,7 +250,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
         for (const host of battlers(player)) {
             const braves = bravesOf(player, host)
             if (braves.length === 0) continue
-            const composite = braveCompositeOf(state, pid, braves)
+            const composite = braveCompositeOf(state, pid, braves, host)
             host.braveComposite = composite
             for (const brave of braves) {
                 // 合体状態のレベル表を引かせる目印と、判定に使うコア数（＝ホストのコア数）。
@@ -569,6 +570,16 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         for (const c of effect.colors) {
                             if (!target.colorsAsContinuous.includes(c)) target.colorsAsContinuous.push(c)
                         }
+                    }
+                    continue
+                }
+                if (effect.kind === "ultimateSymbolAs") {
+                    if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    noteCoverage(effect, "ultimateSymbolAs")
+                    for (const target of player.field.ultimates) {
+                        if (!matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
+                        if (!target.ultimateSymbolAsContinuous) target.ultimateSymbolAsContinuous = []
+                        if (!target.ultimateSymbolAsContinuous.includes(effect.color)) target.ultimateSymbolAsContinuous.push(effect.color)
                     }
                     continue
                 }

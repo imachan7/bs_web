@@ -31,6 +31,7 @@ export type FieldEvent =
     | "ownChimeiMilled" // 自分のスピリットの【地鳴】が相手のデッキをトラッシュへ送ったとき（mill ハンドラが発火。**self には【地鳴】の持ち主のスピリットが渡る**ので subjectFilter.excludeSelf で「このスピリット以外の」を表す。condition {lastMilledHasEx} で「EXシンボルを持つカードを破棄した」）
     | "ownUTriggerHit" // 自分のアルティメットのUトリガーがヒットし、ヒット効果の段に進んだとき（uTriggerAfter から発火。self＝そのアルティメット。ヒット効果の対象がいなくても出る。ダブルヒットでも1回。C12）
     | "ownUTriggerGuarded" // 自分のアルティメットのUトリガーで、置かれた札が1枚でもガードしたか全体がガードされたとき。ヒット効果が出たかは問わない（Q871）。アルティメットが場にいないときは出ない
+    | "opponentUTriggerPlaced" // 相手のUトリガーで自分のデッキの札がトラッシュに置かれた後（uTriggerAfter から、置かれた側＝防御側のフィールドへ発火。置かれた札は eventInfo.uTriggerPlacedCardIds。ミス・ガードでも置かれていれば出る。SD28-004）
     | "ownUTriggered" // 自分のアルティメットのUトリガーが発揮された後（デッキ0枚・ミス・場を離れていても常に。Q836）
     | "ownDeckMilled" // 自分のデッキが破棄されたとき（eventCount＝破棄枚数）
     | "ownDeckMillPrevented" // 自分の効果による相手のデッキ破棄が、相手の効果で1枚も破棄できなかったとき（破棄を起こした側のフィールドから発火。self＝破棄を起こした発生源のスピリット。デッキ切れの0枚は含まない。BS19-X06）

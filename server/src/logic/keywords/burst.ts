@@ -5,6 +5,7 @@ import { battlers } from "../../../../shared/rules/level"
 import { requestActivationConfirm } from "../targeting"
 import { markPayConfirmed, unpayableLine } from "../actions/pay"
 import { negateBurstActivation } from "../burstNegate"
+import { withBurstEventCount, withEventCards } from "../eventCards"
 import { burstActivationFee, burstFeeUnpayable, payBurstActivationFee } from "../burstActivationFee"
 import { withEffectTax } from "../effectTax"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
@@ -317,13 +318,6 @@ function burstActivationBlocked(
 }
 
 
-// 同時に破壊された全員を「破壊されたそのカード」の候補にする（1体のときは destroyedCardId を対象として渡す従来の経路）
-function withEventCards(a: EffectAction, ids: string[]): EffectAction {
-    if (a.type === "moveCards" && a.onlyEventCard) return { ...a, onlyCardIds: ids }
-    if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withEventCards(x, ids)) }
-    return a
-}
-
 export function fireBurstOnEvent(
     state: GameState,
     pid: PlayerId,
@@ -338,6 +332,7 @@ export function fireBurstOnEvent(
         members?: { colors: Color[]; cost: number; families: string[] }[]
         lifeLossByNoOwnBurst?: boolean
         destroyedCardIds?: string[]
+        count?: number
     },
     setCardId?: string | null, // 確認を後回しにした経路だけ渡る（EventBurstCheck.setCardId）
 ): void {
@@ -352,7 +347,12 @@ export function fireBurstOnEvent(
         if (burstCardId === null) continue
         if (setCardId !== undefined && setCardId !== burstCardId) continue
         // 宣言済みで適用を待っているバーストは、同じ解決の中の次の条件で宣言し直さない
-        if (state.declaredBursts?.some((d) => d.pid === holderPid && d.cardId === burstCardId)) continue
+        // opponentHandAdded は、同じ効果の中の2回目以降に増えた枚数を宣言済みの分へ足す（2枚引いてさらに2枚引けば4。Q26608）
+        const declared = state.declaredBursts?.find((d) => d.pid === holderPid && d.cardId === burstCardId)
+        if (declared !== undefined) {
+            if (event === "opponentHandAdded" && declared.event === event && eventInfo?.count !== undefined) declared.eventCount = (declared.eventCount ?? 0) + eventInfo.count
+            continue
+        }
         let effect = getCard(burstCardId).effects.find(
             (e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst" && e.event === event,
         )
@@ -410,6 +410,7 @@ export function fireBurstOnEvent(
             ...(lifeDamagerId !== undefined ? { lifeDamagerId } : {}),
             ...(eventInfo?.members !== undefined ? { members: eventInfo.members } : {}),
             ...(eventInfo?.destroyedBp !== undefined ? { destroyedBp: eventInfo.destroyedBp } : {}),
+            ...(eventInfo?.count !== undefined ? { eventCount: eventInfo.count } : {}),
         }
         noteCoverage(effect, "burst")
         // 発動（宣言）は常に任意。実対戦では確認を出し、非対話（テスト）では自動で宣言する
@@ -484,7 +485,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     // destroyedMinBp：破壊の出来事の BP が足りなければ不発（トラッシュへ。発動自体は取り消されない）
     const minBpMet = effect.destroyedMinBp === undefined || (d.destroyedBp ?? 0) >= effect.destroyedMinBp
     const baseAction: EffectAction = burstConditionMet(state, d.pid, effect.condition, d.members) && !blocked && minBpMet ? markPayConfirmed(effect.action) : { type: "noop" }
-    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, d.destroyedCardIds ? withEventCards(baseAction, d.destroyedCardIds) : baseAction)
+    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstEventCount(d.destroyedCardIds ? withEventCards(baseAction, d.destroyedCardIds) : baseAction, d.eventCount))
     const before = fieldInstanceIdsOf(state, d.pid)
     // EffectCounter "burstEventCost"・条件 {burstDestroyedColor} などが読む出来事の情報。別の宣言の値と混ざらないよう、適用の直前に立てる
     if (d.eventCost !== undefined) state.burstEventCost = d.eventCost
