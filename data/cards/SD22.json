@@ -690,23 +690,15 @@
    },
    {
     "id": "SD22-010-e2",
-    "kind": "triggered",
-    "trigger": "onBattleStart",
-    "eventTarget": "use",
+    "kind": "globalConstraint",
     "levels": [
      4,
      5
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "battleLock",
-       "lock": "burst"
-      }
-     ],
-     "duration": "battle"
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "either"
     }
    }
   ],

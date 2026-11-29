@@ -1,6 +1,6 @@
 // 常時BP修正（オーラ）と実効BP、数を数えるときの重み（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { continuousEffectReaches } from "./resistance"
-import { battlers } from "./level"
+import { battlers, hostsOf } from "./level"
 import { uTriggerHittingNow } from "./uTrigger"
 import { noteCoverage } from "../coverage"
 
@@ -351,6 +351,11 @@ export function checkAuraCondition(
     if ("ownNexusColorAtLeast" in condition) {
         const { color, count } = condition.ownNexusColorAtLeast
         return player.field.nexuses.filter((n) => instHasColor(n, color)).length >= count
+    }
+    if ("selfSpiritCores" in condition) {
+        if (sourceInst === undefined) return false
+        const cores = (hostsOf(player, sourceInst)[0] ?? sourceInst).cores
+        return cores >= (condition.selfSpiritCores.atLeast ?? 0) && cores <= (condition.selfSpiritCores.atMost ?? Infinity)
     }
     if ("ownColorSymbolsAtLeast" in condition) {
         return countSymbols(player, [condition.ownColorSymbolsAtLeast.color]) >= condition.ownColorSymbolsAtLeast.count

@@ -160,28 +160,19 @@
    },
    {
     "id": "SD28-003-e2",
-    "kind": "effectGrant",
+    "kind": "globalConstraint",
     "levels": [
      2
     ],
-    "target": "ownAll",
-    "familyFilter": "殻人",
-    "filter": {
-     "kinds": [
-      "ultimate"
-     ]
-    },
-    "granted": {
-     "trigger": "onBattleStart",
-     "action": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "battleLock",
-        "lock": "burst"
-       }
-      ],
-      "duration": "battle"
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "either",
+     "ownBattler": {
+      "family": "殻人",
+      "kinds": [
+       "ultimate"
+      ]
      }
     }
    }
@@ -1356,21 +1347,13 @@
    },
    {
     "id": "SD28-X02-e3",
-    "kind": "triggered",
-    "trigger": "onBattleStart",
-    "eventTarget": "use",
+    "kind": "globalConstraint",
     "levels": null,
     "whileCombined": true,
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "battleLock",
-       "lock": "burst"
-      }
-     ],
-     "duration": "battle"
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "either"
     }
    }
   ],

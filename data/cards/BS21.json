@@ -6299,22 +6299,15 @@
    },
    {
     "id": "BS21-X03-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "globalConstraint",
     "levels": [
      2,
      3
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "battleLock",
-       "lock": "burst"
-      }
-     ],
-     "duration": "battle"
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "attacker"
     }
    },
    {

@@ -3873,35 +3873,33 @@
     ],
     "optional": false,
     "action": {
-     "type": "sequence",
-     "actions": [
-      {
-       "type": "timedEffect",
-       "content": [
-        {
-         "type": "battleLock",
-         "lock": "burst",
-         "colors": [
-          "white"
-         ]
-        }
-       ],
-       "duration": "battle"
+     "type": "if",
+     "rensa": true,
+     "cond": {
+      "count": {
+       "ownColorSymbols": "red"
       },
-      {
-       "type": "if",
-       "rensa": true,
-       "cond": {
-        "count": {
-         "ownColorSymbols": "red"
-        },
-        "atLeast": 1
-       },
-       "then": {
-        "type": "draw",
-        "count": 1
-       }
-      }
+      "atLeast": 1
+     },
+     "then": {
+      "type": "draw",
+      "count": 1
+     }
+    }
+   },
+   {
+    "id": "BS19-060-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     1,
+     2
+    ],
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "attacker",
+     "colors": [
+      "white"
      ]
     }
    }
@@ -8264,21 +8262,13 @@
    },
    {
     "id": "BS19-X07-e2",
-    "kind": "triggered",
-    "trigger": "onBattleStart",
-    "eventTarget": "use",
+    "kind": "globalConstraint",
     "levels": null,
     "whileCombined": true,
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "battleLock",
-       "lock": "burst"
-      }
-     ],
-     "duration": "battle"
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "either"
     }
    },
    {

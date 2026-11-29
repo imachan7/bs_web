@@ -21,7 +21,7 @@ import { card } from "../cardDb"
 import { isEndStepLocked } from "./activation"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
-import { hasKeyword, instColors, bravesOf, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
+import { hostsOf, hasKeyword, instColors, bravesOf, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { entryActive } from "./effectStop"
 import { rensaIgnoresCondition } from "./rensa"
 import { continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
@@ -1296,9 +1296,36 @@ export function timedBattleContents(board: Board): TimedContent[] {
     return board.timedEffects.flatMap((r) => (r.target.kind === "battle" ? r.content : []))
 }
 
+// globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
+// 現在のバトルの role である間だけ。見る側は発生源の持ち主の相手（holderPid の相手側の発生源を走査する）
+export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash", burstCardId?: string): boolean {
+    if (!board.battle) return false
+    const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
+    for (const source of effectSources(board, opp)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "battleLockWhileBattling") continue
+            const c = effect.constraint
+            if (c.lock !== lock) continue
+            if (c.colors !== undefined && (burstCardId === undefined || !card(burstCardId).colors.some((col) => c.colors!.includes(col)))) continue
+            const body = c.ownBattler !== undefined
+                ? battlers(board.players[opp]).find((b) => (b.instanceId === board.battle!.attackerInstanceId || b.instanceId === board.battle!.blockerInstanceId) && matchesTarget(board, opp, b, c.ownBattler))
+                : hostsOf(board.players[opp], source)[0] ?? source
+            if (body === undefined) continue
+            const isAttacker = board.battle.attackerInstanceId === body.instanceId
+            const isBlocker = board.battle.blockerInstanceId === body.instanceId
+            if (!(c.role === "attacker" ? isAttacker : c.role === "blocker" ? isBlocker : isAttacker || isBlocker)) continue
+            if (!entryActive(board, opp, source, effect, level)) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
+}
+
 // 期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか
 export function timedFlashLocked(board: Board, pid: PlayerId): boolean {
-    return timedContentsFor(board, pid).some((c) => c.type === "battleLock" && c.lock === "flash")
+    return timedContentsFor(board, pid).some((c) => c.type === "battleLock" && c.lock === "flash") || battleLockedByConstraint(board, pid, "flash")
 }
 
 // 期間つき効果で、このマジックの色が使用禁止か（cantUseMagicForPid。手札・手元・トラッシュなど使用元は問わない）
@@ -1320,7 +1347,7 @@ export function magicColorBanned(board: Board, pid: PlayerId, colors: Color[], c
 
 // 期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない
 export function timedMagicLocked(board: Board, pid: PlayerId): boolean {
-    return timedContentsFor(board, pid).some((c) => c.type === "battleLock" && c.lock === "magic")
+    return timedContentsFor(board, pid).some((c) => c.type === "battleLock" && c.lock === "magic") || battleLockedByConstraint(board, pid, "magic")
 }
 
 // 期間つき効果でアタック／ブロックできないか
@@ -1341,6 +1368,7 @@ function globalConstraintWindowOpen(board: Board, effect: { phase?: string; turn
 // burstCardId は色の軸（noBurstActivationByColor・battleLock colors）の判定に使う。省略時は色の軸を見ない
 export function burstActivationForbidden(board: Board, holderPid: PlayerId, event: FieldEvent, burstCardId?: string): boolean {
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
+    if (battleLockedByConstraint(board, holderPid, "burst", burstCardId)) return true
     for (const source of effectSources(board, opp)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {

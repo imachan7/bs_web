@@ -6062,24 +6062,16 @@
   "effects": [
    {
     "id": "BS15-X03-e1",
-    "kind": "triggered",
-    "trigger": "onBattleStart",
-    "eventTarget": "use",
+    "kind": "globalConstraint",
     "levels": [
      1,
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "battleLock",
-       "lock": "burst"
-      }
-     ],
-     "duration": "battle"
-    },
-    "optional": false
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "either"
+    }
    },
    {
     "id": "BS15-X03-e2",
