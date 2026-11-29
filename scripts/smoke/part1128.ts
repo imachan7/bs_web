@@ -4,6 +4,8 @@ import {
     foe, foeName, foeUlt, gone, nm, pickLabel, scenario, settle, sokuSpiritScenes, tired, top, tryAct, tryAns, skip, verifyParts, verifySD28,
 } from "./sd28green"
 import type { InstanceSpec, ScenarioCtx } from "./sd28green"
+import { CARD_DB } from "../../server/src/logic/GameState"
+import { getCard } from "./helpers"
 
 console.log("=== 前提: カードの機械確認 ===")
 verifySD28()
@@ -167,6 +169,28 @@ console.log("=== 003-2 動かない：殻人でないアルティメットのバ
 scenario({ name: "sd28-003-2-other-ult", start: { ...nb(2, "ult"), me: { spirits: [{ card: C003, cores: 2, label: N003 }], ultimates: [{ card: OTHER_U, label: "攻撃役" }] } }, steps: nbFlow, expect: [...nbBase, ...burstFires], ignore: NOISE })
 console.log("=== 003-2 動かない：殻人のスピリット（アルティメットでない）のバトルでは発動できる ===")
 scenario({ name: "sd28-003-2-spirit", start: nb(2, "spirit"), steps: nbFlow, expect: [...nbBase, ...burstFires], ignore: NOISE })
+
+
+// 003-2（2026-11-29 ユーザー確認）：ライフが減るのはバトル解決時。ライフ減少後のバーストもバトル中なので、封じられる
+const BURST_L = "TEST-BURST-L"
+CARD_DB.set(BURST_L, { ...getCard("SD06-016"), cardId: BURST_L, name: "ライフ減少後ドロー", cost: 1, reduction: [], effects: [{ id: "TBL-e1", kind: "burst", event: "ownLifeDamaged", action: { type: "draw", count: 1 } }] } as never)
+const lf = (cores: number, ult: string) => ({
+    phase: "attack" as const, interactive: true,
+    me: { spirits: [{ card: C003, cores, label: N003 }], ultimates: [{ card: ult, label: "攻撃役" }] },
+    opp: { burst: BURST_L },
+})
+const lfFlow = (t: ScenarioCtx): void => {
+    t.act("me", { type: "attack", instanceId: t.id("攻撃役") })
+    t.closeFlash()
+    t.act("opp", { type: "takeLife" })
+    settle(t, 4)
+}
+console.log("=== 003-2 動く：ブロックされずライフが減っても、相手の【バースト：自分のライフ減少後】は発動できない（確認が出ず、セットされたまま） ===")
+scenario({ name: "sd28-003-2-life-lock", start: lf(2, KARA_U), steps: lfFlow, expect: [tired("自分", "攻撃役"), "相手.ライフ: 5 → 4"], ignore: NOISE })
+console.log("=== 003-2 動かない：Lv1 なら同じ盤面でライフ減少後のバーストが発動できる ===")
+scenario({ name: "sd28-003-2-life-lv1", start: lf(1, KARA_U), steps: lfFlow, expect: [tired("自分", "攻撃役"), "相手.ライフ: 5 → 4", "相手.バースト: ライフ減少後ドロー → なし", `相手.トラッシュ: なし → ${nm(BURST_L)}`, "相手.手札: なし → ロクケラトプス", "相手.デッキ枚数: 40 → 39"], ignore: NOISE })
+console.log("=== 003-2 動かない：殻人でないアルティメットなら Lv2 でも発動できる ===")
+scenario({ name: "sd28-003-2-life-other", start: lf(2, OTHER_U), steps: lfFlow, expect: [tired("自分", "攻撃役"), "相手.ライフ: 5 → 4", "相手.バースト: ライフ減少後ドロー → なし", `相手.トラッシュ: なし → ${nm(BURST_L)}`, "相手.手札: なし → ロクケラトプス", "相手.デッキ枚数: 40 → 39"], ignore: NOISE })
 
 // ---- 004 アカガネ（スピリット・コスト3・護将/殻人・Lv1＝1コア BP3000／Lv2＝3コア BP5000） ----
 // 004-1：Lv1･Lv2 このスピリットは、相手の効果で破壊されない
