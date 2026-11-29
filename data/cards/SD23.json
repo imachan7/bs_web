@@ -410,7 +410,12 @@
        "type": "playerRule",
        "rule": {
         "type": "lifeGuard",
-        "from": "attack",
+        "source": {
+         "kinds": [
+          "spirit"
+         ]
+        },
+        "byOpponentOnly": true,
         "max": 0
        }
       }

@@ -23,8 +23,8 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         if (action.actions.some((a) => a.type === "destroyOwnBrave" && ownBraveCandidates(state, pid).length === 0)) return true
         const results: (boolean | null)[] = []
         // 「このマジックを相手のターンで使用したとき、さらに〜」（使った時のターンだけを条件にする if）は前半への上乗せで、
-        // それだけでは使用できる理由にならない（SD23-012：相手のスピリットがいなければ使用できない。SD23_PLAN 012-1）
-        const turnAddOn = (a: EffectAction): boolean => a.type === "if" && a.cond !== undefined && Object.keys(a.cond as object).every((k) => k === "opponentTurn" || k === "ownTurn")
+        // それだけでは使用できる理由にならない（SD23-012：相手のスピリットがいなければ使用できない。SD23_PLAN 012-1）。__eid は coverage:effects が足す計測用の印
+        const turnAddOn = (a: EffectAction): boolean => a.type === "if" && a.cond !== undefined && Object.keys(a.cond as object).every((k) => k === "opponentTurn" || k === "ownTurn" || k === "__eid")
         action.actions.forEach((a, i) => results.push(i > 0 && (dependsOnPrev(a) || turnAddOn(a)) ? results[i - 1]! : targetMissing(state, pid, a, card)))
         if (results.some((r) => r === null)) return null
         return results.every((r) => r === true)

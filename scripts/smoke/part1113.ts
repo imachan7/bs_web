@@ -117,6 +117,17 @@ scenario({
     expect: ["自分.攻撃役.疲労: false → true", "相手.ブロッカー.疲労: false → true", "相手.ブロッカー.BP: 3000 → 0", "自分.手札: エンジェリックプレッシャー → ロクケラトプス", ...MAG, "自分.デッキ枚数: 40 → 39"],
     ignore: NOISE,
 })
+console.log("=== 011-2 動く：相手のアタックステップでも、アタックしている相手のスピリットを BP0 にして1枚引く ===")
+scenario({
+    name: "sd23-011-2-opp-turn",
+    start: { turn: "opp", phase: "attack", me: { nexuses: [nex(1)], hand: [ANGEL] }, opp: { spirits: [{ card: foe(3000), label: "攻撃役" }] } },
+    steps(t) {
+        t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
+        bpZero(t, "攻撃役")
+    },
+    expect: ["相手.攻撃役.疲労: false → true", "相手.攻撃役.BP: 3000 → 0", "自分.手札: エンジェリックプレッシャー → ロクケラトプス", ...MAG, "自分.デッキ枚数: 40 → 39"],
+    ignore: NOISE,
+})
 console.log("=== 011-2 動く：別のバトルで別の相手のスピリットが初めて BP0 になれば再度引く ===")
 scenario({
     name: "sd23-011-2-twice",

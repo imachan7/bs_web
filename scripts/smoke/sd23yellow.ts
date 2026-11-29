@@ -84,7 +84,7 @@ export function foeUlt(bp: number): string {
     return id
 }
 export const foeUltName = (bp: number): string => `敵アルティメットBP${bp}`
-// アタックがブロックされたとき、相手（防御側）のライフのコア1個をリザーブへ置く効果を持つスピリット（【貫通】相当。プールに実在カードが無いので偽。006-1 用）。BP は引数
+// アタック時、そのバトルを BP を比べずブロックされなかったものとして扱うスピリット（プールに無いので偽。006-1 用。ブロック宣言の時点で減るライフは 006 で止まらないので、バトル解決でライフが減る形にした。2026-11-29 ユーザー確認）。BP は引数
 export function piercer(bp: number): string {
     const id = `TEST-PIERCER-${bp}`
     CARD_DB.set(id, {
@@ -93,11 +93,40 @@ export function piercer(bp: number): string {
         name: `貫通役BP${bp}`,
         cost: 1,
         levels: [{ level: 1, cores: 1, bp }],
-        effects: [{ id: `${id}-e1`, kind: "triggered", trigger: "onBlocked", heading: "attack", eventTarget: "ignore", levels: null, action: { type: "lifeCrush", count: 1 } }],
+        effects: [{ id: `${id}-e1`, kind: "triggered", trigger: "onAttack", levels: null, optional: false, action: { type: "treatAsUnblocked" } }],
     } as never)
     return id
 }
 export const piercerName = (bp: number): string => `貫通役BP${bp}`
+// アタックがブロックされたとき相手のライフのコア1個をリザーブへ置くスピリット（偽。006-1 の「ブロック宣言の時点の減少は止まらない」用。2026-11-29 ユーザー確認）
+export function blockCrusher(bp: number): string {
+    const id = `TEST-BLOCKCRUSH-${bp}`
+    CARD_DB.set(id, {
+        ...getCard(VAN),
+        cardId: id,
+        name: `ブロック時減らし役BP${bp}`,
+        cost: 1,
+        levels: [{ level: 1, cores: 1, bp }],
+        effects: [{ id: `${id}-e1`, kind: "triggered", trigger: "onBlocked", heading: "attack", eventTarget: "ignore", levels: null, action: { type: "lifeCrush", count: 1 } }],
+    } as never)
+    return id
+}
+// 貫通役に加え、バトル終了時に相手のライフのコア1個をリザーブへ置くスピリット（偽。006-1 の「このバトルの間は相手のスピリットの効果による減少も止める」用）
+export function endCrusher(bp: number): string {
+    const id = `TEST-ENDCRUSH-${bp}`
+    CARD_DB.set(id, {
+        ...getCard(VAN),
+        cardId: id,
+        name: `終了時減らし役BP${bp}`,
+        cost: 1,
+        levels: [{ level: 1, cores: 1, bp }],
+        effects: [
+            { id: `${id}-e1`, kind: "triggered", trigger: "onAttack", levels: null, optional: false, action: { type: "treatAsUnblocked" } },
+            { id: `${id}-e2`, kind: "triggered", trigger: "onBattleEnd", heading: "attack", eventTarget: "ignore", levels: null, optional: false, action: { type: "lifeCrush", count: 1 } },
+        ],
+    } as never)
+    return id
+}
 // 相手の山の上にカードを置く（アルティメットのUトリガーで開くのは防御側のデッキ）
 export const deckOf = (...cards: string[]): string[] => top(...cards)
 // 印刷コスト c の札

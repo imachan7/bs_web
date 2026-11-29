@@ -1,7 +1,7 @@
 // smoke パート1110（SD23 黄 005・006・007：処理順の表 SD23_PLAN_yellow.md の「テスト」欄。期待値役が効果文だけから書いた）
 import { scenario } from "./scenario"
 import type { ScenarioCtx } from "./scenario"
-import { ANGEL, C005, C006, C007, LOWU, NOISE, VAN, ans, foe, foeName, nm, pick, piercer, piercerName, verifyParts, verifySD23 } from "./sd23yellow"
+import { ANGEL, C005, C006, C007, LOWU, NOISE, VAN, ans, foe, foeName, nm, pick, blockCrusher, endCrusher, piercer, verifyParts, verifySD23 } from "./sd23yellow"
 
 console.log("=== 前提: カードの機械確認 ===")
 verifySD23()
@@ -96,20 +96,36 @@ const atkAc = (t: ScenarioCtx): void => {
     t.closeFlash()
 }
 const ign6 = /トラッシュのコア/
-console.log("=== 006-1 動く：Lv1 で相手の BP3000 のスピリットのアタックをブロックし、そのアタックでライフが減らない（ブロック後にライフを減らす効果でも） ===")
+console.log("=== 006-1 動く：Lv1 で相手の BP3000 のスピリットのアタックをブロックし、BP を比べずブロックされなかったものとして扱うアタックでもライフが減らない ===")
 scenario({
     name: "sd23-006-no-life-loss",
     start: { turn: "opp", phase: "attack", me: { spirits: [{ card: C006, cores: 1 }] }, opp: { spirits: [{ card: piercer(3000), label: "攻撃役" }] } },
     steps: defendAc,
-    expect: [gone("攻撃役"), `相手.トラッシュ: なし → ${piercerName(3000)}`, "自分.妖精アクティア.場所: フィールド → なし", "自分.トラッシュ: なし → 妖精アクティア", "相手.リザーブ: 10 → 11", "自分.リザーブ: 10 → 11"],
+    expect: [tired("相手", "攻撃役"), tired("自分", AC)],
     ignore: ign6,
 })
-console.log("=== 006-1 動かない：相手のスピリットが BP4000 なら効かず、ライフのコア1個がリザーブへ ===")
+console.log("=== 006-1 動かない：相手のスピリットが BP4000 なら効かず、ブロックされなかったものとして扱うアタックでライフのコア1個がリザーブへ ===")
 scenario({
     name: "sd23-006-bp4000",
     start: { turn: "opp", phase: "attack", me: { spirits: [{ card: C006, cores: 1 }] }, opp: { spirits: [{ card: piercer(4000), label: "攻撃役" }] } },
     steps: defendAc,
-    expect: [tired("相手", "攻撃役"), "自分.妖精アクティア.場所: フィールド → なし", "自分.トラッシュ: なし → 妖精アクティア", "自分.ライフ: 5 → 4", "自分.リザーブ: 10 → 12"],
+    expect: [tired("相手", "攻撃役"), tired("自分", AC), "自分.ライフ: 5 → 4", "自分.リザーブ: 10 → 11"],
+    ignore: ign6,
+})
+console.log("=== 006-1 動かない：ブロック宣言の時点で減ったライフは止まらない（2026-11-29 ユーザー確認） ===")
+scenario({
+    name: "sd23-006-block-time-loss",
+    start: { turn: "opp", phase: "attack", me: { spirits: [{ card: C006, cores: 1 }] }, opp: { spirits: [{ card: blockCrusher(3000), label: "攻撃役" }] } },
+    steps: defendAc,
+    expect: [gone("攻撃役"), "相手.トラッシュ: なし → ブロック時減らし役BP3000", "自分.妖精アクティア.場所: フィールド → なし", "自分.トラッシュ: なし → 妖精アクティア", "自分.ライフ: 5 → 4", "相手.リザーブ: 10 → 11", "自分.リザーブ: 10 → 12"],
+    ignore: ign6,
+})
+console.log("=== 006-1 動く：このバトルの間は、相手のスピリットの効果（バトル終了時）でもライフが減らない ===")
+scenario({
+    name: "sd23-006-battle-end-effect",
+    start: { turn: "opp", phase: "attack", me: { spirits: [{ card: C006, cores: 1 }] }, opp: { spirits: [{ card: endCrusher(3000), label: "攻撃役" }] } },
+    steps: defendAc,
+    expect: [tired("相手", "攻撃役"), tired("自分", AC)],
     ignore: ign6,
 })
 console.log("=== 006-1・006-2 動く：Lv2 の相手のアタックステップで両方発揮する（ライフは減らず、コア1個がリザーブへ） ===")
@@ -117,7 +133,7 @@ scenario({
     name: "sd23-006-lv2-defend",
     start: { turn: "opp", phase: "attack", me: { spirits: [{ card: C006, cores: 3 }] }, opp: { spirits: [{ card: piercer(3000), label: "攻撃役" }] } },
     steps: defendAc,
-    expect: [gone("攻撃役"), `相手.トラッシュ: なし → ${piercerName(3000)}`, "相手.リザーブ: 10 → 11", tired("自分", AC), "自分.リザーブ: 10 → 11"],
+    expect: [tired("相手", "攻撃役"), tired("自分", AC), "自分.リザーブ: 10 → 11"],
     ignore: ign6,
 })
 console.log("=== 006-2 動く：Lv2 で自分のアタックがブロックされ、相手の BP3000 のスピリットとのバトルでコア1個がリザーブへ ===")
