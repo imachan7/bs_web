@@ -77,6 +77,11 @@ export function getDeckCover(deckName: string): string | null {
     return readCovers()[deckName] ?? null
 }
 
+// 保存済みデッキに設定されている表紙カードIDをすべて返す（バトル時の切り札演出に使用）
+export function getAllDeckCoverIds(): Set<string> {
+    return new Set(Object.values(readCovers()))
+}
+
 export function setDeckCover(deckName: string, cardId: string | null): void {
     const map = readCovers()
     if (cardId === null) delete map[deckName]

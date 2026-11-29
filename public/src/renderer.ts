@@ -42,6 +42,7 @@ import { renderField } from "./ui/fieldCard"
 import { renderCardDock } from "./ui/cardDock"
 import { layoutSpirits, revealBattlingSpirits, saveSpiritScroll } from "./ui/spiritLayout"
 import { syncEffectNotice } from "./ui/effectNotice"
+import { syncBattleVfx } from "./ui/battleVfx"
 import { renderHand } from "./ui/hand"
 import { renderInfo, renderBurst, renderBattle, flashBurstReveal } from "./ui/infoPanels"
 export { activeConstraints, cantActByTimed, hasArmorAgainst, hasGlobalConstraint, hasKeyword, instHasCost, instHasColor, isUntargetableByOpponent }
@@ -1218,6 +1219,7 @@ export function render(view: GameView, ui: UiState): void {
 
     // 再描画でホバー中のカードがDOMから外れた場合、ツールチップを消す
     if (currentHoverCard !== null && !document.body.contains(currentHoverCard)) hideEffectTooltip()
+    syncBattleVfx(view, effectNoticeEvents)
     syncEffectNotice(view, effectNoticeEvents)
     effectNoticeEvents = []
 }

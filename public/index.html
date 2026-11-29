@@ -159,6 +159,16 @@
                         <label><input type="radio" name="frame-style" value="on"> あり</label>
                         <label><input type="radio" name="frame-style" value="off"> なし</label>
                     </fieldset>
+                    <fieldset class="pc-only-setting">
+                        <legend>バトル演出（PC）</legend>
+                        <label><input type="radio" name="vfx-style" value="on"> 通常</label>
+                        <label><input type="radio" name="vfx-style" value="minimal"> 控えめ</label>
+                        <label><input type="radio" name="vfx-style" value="off"> なし</label>
+                        <div class="vfx-preview-row">
+                            <button type="button" id="btn-vfx-preview-summon">召喚試写</button>
+                            <button type="button" id="btn-vfx-preview-attack">攻撃試写</button>
+                        </div>
+                    </fieldset>
                     <fieldset class="mobile-only">
                         <legend>操作の寄せ（下に出る選択肢・メニュー）</legend>
                         <label><input type="radio" name="hand-style" value="center"> 中央</label>

@@ -18,6 +18,7 @@ import { installSpiritLayout } from "./ui/spiritLayout"
 import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, setShowcaseCards } from "./ui/deckShowcase"
+import { previewBattleVfx } from "./ui/battleVfx"
 import { randomId } from "../../shared/randomId"
 
 // socket.io クライアントは /socket.io/socket.io.js から読み込まれる
@@ -1360,7 +1361,7 @@ void init()
 // brave：合体したブレイヴを art＝イラストだけ／full＝カード全体。frame：スピリットの色の縁 on／off
 function installDisplaySettings(): void {
     // hand・menuside はスマホだけで使う（片手で操作する手に合わせる。2026-11-25 ユーザー案）
-    const settings = { brave: { key: "bs.braveStyle", values: ["art", "full"] }, frame: { key: "bs.frameStyle", values: ["on", "off"] }, hand: { key: "bs.handStyle", values: ["center", "left", "right"] }, menuside: { key: "bs.menuSide", values: ["right", "left"] } } as const
+    const settings = { brave: { key: "bs.braveStyle", values: ["art", "full"] }, frame: { key: "bs.frameStyle", values: ["on", "off"] }, vfx: { key: "bs.pcVfx", values: ["on", "minimal", "off"] }, hand: { key: "bs.handStyle", values: ["center", "left", "right"] }, menuside: { key: "bs.menuSide", values: ["right", "left"] } } as const
     const apply = (name: keyof typeof settings, value: string) => {
         document.documentElement.dataset[name] = value
         const radio = document.querySelector<HTMLInputElement>(`input[name="${name}-style"][value="${value}"]`)
@@ -1396,5 +1397,15 @@ function installDisplaySettings(): void {
         if (panel.classList.contains("hidden") || (e.target as HTMLElement).closest(".display-settings-wrap")) return
         panel.classList.add("hidden")
         btn.setAttribute("aria-expanded", "false")
+    })
+    document.getElementById("btn-vfx-preview-summon")?.addEventListener("click", () => {
+        panel.classList.add("hidden")
+        btn.setAttribute("aria-expanded", "false")
+        previewBattleVfx("summon")
+    })
+    document.getElementById("btn-vfx-preview-attack")?.addEventListener("click", () => {
+        panel.classList.add("hidden")
+        btn.setAttribute("aria-expanded", "false")
+        previewBattleVfx("attack")
     })
 }
