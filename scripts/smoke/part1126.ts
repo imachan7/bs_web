@@ -1,5 +1,6 @@
 // smoke パート1126（SD27 赤 004・005・006：処理順の表 SD27_PLAN_red.md の「テスト」欄。期待値役が効果文だけから書いた）
 import { assert, getCard } from "./helpers"
+import { CARD_DB } from "../../server/src/logic/GameState"
 import {
     B006, B3, B4, BRAVE3, C004, FLAME, MYOL, N004, N005, N006, NX01, OPP_U, RATA, RW, SHIELD, U005, U009, U010, U6, ULT_BRAVE, UX01, VAN,
     ans, costConditionScenes, destroyer, drive, foe, foeUlt, foeUltName, light, lightBrave, nm, pick, pickCards, plain, plainBrave, scenario, uScene, verify, verifyParts, verifySD27,
@@ -269,7 +270,7 @@ scenario({
     name: "sd27-006-1-combine",
     start: { me: { spirits: [{ card: HOST }], hand: [B006] }, opp: { spirits: [oppHosted()] } },
     steps: combine,
-    expect: [`自分.手札: ${nm(B006)} → なし`, `自分.${N006}.場所: なし → 合体`, "相手.敵ブレイヴ.場所: 合体 → なし", `相手.トラッシュ: なし → ${nmBrave3}`],
+    expect: [`自分.手札: ${nm(B006)} → なし`, `自分.${N006}.場所: なし → 合体`, "相手.敵ブレイヴ.場所: 合体 → なし", `相手.トラッシュ: なし → ${nmBrave3}`, "相手.敵ホスト.BP: 3000 → 1000"],
     ignore: swordIgnore,
 })
 console.log("=== 006-1 動く：スピリット状態で召喚しても発揮する（Q23198） ===")
@@ -277,7 +278,7 @@ scenario({
     name: "sd27-006-1-spirit-state",
     start: { me: { hand: [B006] }, opp: { spirits: [oppHosted()] } },
     steps: summon0,
-    expect: [`自分.手札: ${nm(B006)} → なし`, `自分.${N006}.場所: なし → フィールド`, "相手.敵ブレイヴ.場所: 合体 → なし", `相手.トラッシュ: なし → ${nmBrave3}`],
+    expect: [`自分.手札: ${nm(B006)} → なし`, `自分.${N006}.場所: なし → フィールド`, "相手.敵ブレイヴ.場所: 合体 → なし", `相手.トラッシュ: なし → ${nmBrave3}`, "相手.敵ホスト.BP: 3000 → 1000"],
     ignore: swordIgnore,
 })
 console.log("=== 006-1 動く：相手の合体スピリットが2体いれば、自分が選んだほうのブレイヴだけを破壊する ===")
@@ -288,7 +289,7 @@ scenario({
         combine(t)
         drive(t, { hosts: ["敵ホストB", "敵ブレイヴB"] })
     },
-    expect: [`自分.手札: ${nm(B006)} → なし`, `自分.${N006}.場所: なし → 合体`, "相手.敵ブレイヴB.場所: 合体 → なし", `相手.トラッシュ: なし → ${nmBrave3}`],
+    expect: [`自分.手札: ${nm(B006)} → なし`, `自分.${N006}.場所: なし → 合体`, "相手.敵ブレイヴB.場所: 合体 → なし", `相手.トラッシュ: なし → ${nmBrave3}`, "相手.敵ホストB.BP: 3000 → 1000"],
     ignore: swordIgnore,
 })
 console.log("=== 006-1 動かない：相手の合体アルティメットのブレイヴには当たらない（バイアーが場にいても同じ） ===")
@@ -310,10 +311,19 @@ scenario({
     expect: [`自分.手札: ${nm(B006)} → なし`, `自分.${N006}.場所: なし → 合体`],
     ignore: swordIgnore,
 })
-console.log("=== 006-1 動かない：ホストが相手の効果を受けない（ラタトスカ【装甲：赤】）なら破壊されない ===")
+// 発生源はブレイヴなので【装甲】では防げず、【重装甲】だけが防ぐ（BRAVE.md §12.1。表の「【装甲】が効く」は書き誤り）
+console.log("=== 006-1 動く：ホストの【装甲：赤】（ラタトスカ）ではブレイヴの効果を防げない ===")
 scenario({
     name: "sd27-006-1-armor",
     start: { me: { spirits: [{ card: HOST }], hand: [B006] }, opp: { spirits: [{ card: RATA, label: "装甲ホスト", brave: { card: ULT_BRAVE, label: "敵ブレイヴ" } }] } },
+    steps: combine,
+    expect: [`自分.手札: ${nm(B006)} → なし`, `自分.${N006}.場所: なし → 合体`, "相手.敵ブレイヴ.場所: 合体 → なし", `相手.トラッシュ: なし → ${nmBrave3}`, "相手.装甲ホスト.BP: 3000 → 1000"],
+    ignore: swordIgnore,
+})
+console.log("=== 006-1 動かない：ホストが【重装甲：赤】（SD20-005 トルーパーモービル）なら破壊されない ===")
+scenario({
+    name: "sd27-006-1-heavy-armor",
+    start: { me: { spirits: [{ card: HOST }], hand: [B006] }, opp: { spirits: [{ card: "SD20-005", cores: 1, label: "重装甲ホスト", brave: { card: ULT_BRAVE, label: "敵ブレイヴ" } }] } },
     steps: combine,
     expect: [`自分.手札: ${nm(B006)} → なし`, `自分.${N006}.場所: なし → 合体`],
     ignore: swordIgnore,
@@ -432,6 +442,32 @@ scenario({
     },
     expect: [`自分.${nmHost}.疲労: false → true`, "相手.攻撃.場所: フィールド → なし", `相手.トラッシュ: なし → ${nm(foe(100))}`],
     ignore: hostIgnore,
+})
+
+// ---- 005-2 の広がり（Q19723）：範囲の効果・義務にも相手のアルティメットが入る ----
+const areaId = "TEST-AREA-DESTROYER"
+CARD_DB.set(areaId, { ...getCard(LD), cardId: areaId, name: "光導範囲破壊役", effects: [{ id: `${areaId}-e1`, kind: "triggered", trigger: "onSummon", levels: [1], optional: false, action: { type: "destroy", all: true, filter: { maxBp: 6000 } } }] } as never)
+console.log("=== 005-2 広がり：光導スピリットの範囲の破壊で、相手のアルティメット（BP5000）も破壊される ===")
+scenario({
+    name: "sd27-005-2-area",
+    start: { interactive: true, me: { ultimates: [{ card: U005, cores: 1 }], hand: [areaId] }, opp: oppField },
+    steps: summon0,
+    expect: [`自分.手札: 光導範囲破壊役 → なし`, "相手.敵U.場所: アルティメット → なし", "相手.敵スピリットA.場所: フィールド → なし", "相手.敵スピリットB.場所: フィールド → なし", `相手.トラッシュ: なし → ${nm(eu, foe3, foe3)}`],
+    ignore: sm("光導範囲破壊役", "^自分\\.光導範囲破壊役\\.場所$"),
+})
+const dutyId = "TEST-DUTY-ATTACKER"
+CARD_DB.set(dutyId, { ...getCard(LD), cardId: dutyId, name: "光導義務役", effects: [{ id: `${dutyId}-e1`, kind: "triggered", trigger: "onAttack", levels: [1], optional: false, action: { type: "timedEffect", content: [{ type: "opponentMustBlock" }], duration: "battle", target: "self" } }] } as never)
+console.log("=== 005-2 広がり：光導スピリットの『ブロックしなければならない』は相手のアルティメットにも掛かる（ブロックしない選択ができない） ===")
+scenario({
+    name: "sd27-005-2-duty",
+    start: { interactive: true, phase: "attack", me: { ultimates: [{ card: U005, cores: 1 }], spirits: [{ card: dutyId, label: "義務役" }] }, opp: { ultimates: [{ card: eu, label: "敵U" }] } },
+    steps(t) {
+        t.act("me", { type: "attack", instanceId: t.id("義務役") })
+        t.closeFlash()
+        t.actRejected("opp", { type: "takeLife" })
+    },
+    expect: ["自分.義務役.疲労: false → true"],
+    ignore: sm("義務役"),
 })
 
 console.log("すべてのチェックに合格しました 🎉（part1126）")

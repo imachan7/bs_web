@@ -23,6 +23,7 @@ function valuesOf(what: DeclareAction["what"], inst: CardInstance): Value[] {
 function labelOf(what: DeclareAction["what"], v: Value): string {
     if (what === "color") return COLOR_LABELS[v as Color]
     if (what === "cost") return `コスト${String(v)}`
+    if (what === "count") return `${String(v)}枚`
     return String(v)
 }
 
@@ -56,6 +57,7 @@ function substitute(node: unknown, what: DeclareAction["what"], values: Value[])
         if (what === "color") out["color"] = v
         else if (what === "family") out["family"] = v
         else if (what === "level") out["level"] = [v]
+        else if (what === "count") out["count"] = v
         else if (what === "name") out["nameIs"] = v
         else out["cost"] = { min: v, max: v }
     }
@@ -71,6 +73,8 @@ const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
         return action.from === "nexuses" ? state.players[side].field.nexuses : state.players[side].field.spirits
     }
     const candidatesFor = (pid: PlayerId): Value[] => {
+        // 枚数は自分のデッキにある枚数までしか宣言できない（デッキ0枚なら0だけ）
+        if (action.what === "count") return (action.options ?? []).filter((v) => (v as number) <= state.players[pid].deck.length).length > 0 ? (action.options ?? []).filter((v) => (v as number) <= state.players[pid].deck.length) : [0]
         if (action.options) return action.options
         if (action.from) {
             const zone = zoneOf(pid)
@@ -94,7 +98,9 @@ const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
             picked[next] = "" // 指定できる値がない側は指定なし
         } else if (candidates.length === 1 || !state.interactiveTargets) {
             // 自動選択：autoFrom があればその基準、from があれば選ぶ人の場で最多、系統は自分の場、色・コストは相手の場で最多
-            if (action.autoFrom) {
+            if (action.what === "count") {
+                picked[next] = Math.max(...(candidates as number[]))
+            } else if (action.autoFrom) {
                 const pick = action.autoFrom.ownTrash
                 const ids = state.players[next].trashCards.filter((id) => matchesPick(id, pick))
                 picked[next] = mostFrequent(candidates, ids.map((id) => cardValuesOf(action.what, id)))
@@ -107,7 +113,7 @@ const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
                 picked[next] = mostFrequent(candidates, pool.map((i) => valuesOf(action.what, i)))
             }
         } else {
-            const what = { color: "色", family: "系統", name: "カード名", level: "Lv" }[action.what as string] ?? "コスト"
+            const what = { color: "色", family: "系統", name: "カード名", level: "Lv", count: "枚数" }[action.what as string] ?? "コスト"
             requestChoice(
                 state,
                 owner,

@@ -165,6 +165,8 @@ export interface Drive {
 }
 export function drive(t: ScenarioCtx, o: Drive = {}): void {
     const left = [...(o.cards ?? [])]
+    // 今召喚しているブレイヴ（「合体させるスピリットを選んでください」は名前を出さないので、手札から選んだ順で追う）
+    let current: string | undefined
     let last = ""
     for (let n = 0; n < 40; n++) {
         const pc = t.state.pendingChoice
@@ -179,12 +181,16 @@ export function drive(t: ScenarioCtx, o: Drive = {}): void {
                 t.act(who, { type: "resolveChoice" })
                 left.length = 0
             } else {
-                left.shift()
+                current = left.shift()
                 t.act(who, { type: "resolveChoice", cardIndex: i })
             }
             continue
         }
         if (pc.kind === "target") {
+            if (pc.prompt.includes("合体させる") && current !== undefined && o.braves?.[current] === "spirit") {
+                t.act(who, { type: "resolveChoice" })
+                continue
+            }
             let id: string | undefined
             for (const label of o.hosts ?? []) {
                 try {

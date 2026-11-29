@@ -369,6 +369,16 @@ export type EffectDefContinuous =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
+          // sourceFamily の自分のスピリットの効果が選ぶ・当たる相手の側に、アルティメットも加える（SD27-005。Q19723）。
+          // 数える効果・ブロックの人数の制限には効かない（Q19725・Q19726）
+          id: string
+          kind: "targetKindsGrant"
+          levels: number[] | null
+          turn: "own"
+          sourceFamily: FamilyFilter
+          kinds: "ultimate"[]
+      }
+    | {
           id: string
           kind: "colorlessGrant"
           levels: number[] | null

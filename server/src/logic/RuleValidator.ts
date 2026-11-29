@@ -121,7 +121,7 @@ export function validatePaySources(
             if (!soulCoreOnInstance(player, src.instanceId)) return "その支払い元に[ソウルコア]が載っていません"
             soulIncluded = true
         }
-        const inst = findSpirit(player, src.instanceId) ?? findNexus(player, src.instanceId)
+        const inst = findBattler(player, src.instanceId) ?? findNexus(player, src.instanceId)
         if (!inst) return "支払い元が見つかりません"
         if (src.count < 1) return "支払うコア数が不正です"
         // 案B-inside: coresには[ソウルコア]が含まれる。[ソウルコア]込みの指定なら全コア、

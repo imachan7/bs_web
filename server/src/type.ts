@@ -114,6 +114,7 @@ export interface ResolvedTargetFilter extends Omit<TargetFilter, "maxBp" | "minB
     minBp?: number
     exactBp?: number
     colorAny?: Color[] // sameIceWallColorAs の解決先。いずれかの色を持てば一致（OR。colorが単色専用なのに対しこちらは複数色）
+    alsoKinds?: { pid: PlayerId; kinds: ("spirit" | "ultimate")[] } // targetKindsGrant の解決先。pid 側の候補にだけ kinds を足す
     instanceIn?: string[] // bofuExhausted/damagedOwnLife の解決先（内部専用）。指定時はinstanceIdがこの配列に含まれるものだけ一致
 }
 

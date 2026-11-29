@@ -86,7 +86,7 @@ const VALID_KINDS = new Set([
     "deckRule",
     "rensaIgnoreCondition", "braveExtraCombine",
     "triggered", "magic", "keyword", "constraint", "aura", "step", "fieldEvent", "jugekiCoreToVoid", "battleBpAsLevel", "destroyOpponentAtBattleEnd", "familySuppression", "handKeywordGrant", "magicNegate", "burstActivationNegate", "nexusCostMillPay", "countAsMultiple",
-    "reviveOnDestroy", "reductionGrant", "reductionAlsoColor", "levelAs", "battleWon", "magicRestriction",
+    "reviveOnDestroy", "targetKindsGrant", "reductionGrant", "reductionAlsoColor", "levelAs", "battleWon", "magicRestriction",
     "globalConstraint", "coreBonus", "coreReturnBonus", "costMod", "costDelta", "effectGrant", "colorAs", "funsaiBonus", "trashSummonOnNameSummoned", "trashReturnOnNameSummoned",
     "activated", "mustBlockGrant", "magicBuffBonus", "familyGrant", "exhaustOnManualCoreAdd",
     "magicFreeGrant", "coreStepBonus", "drawStepBonus", "immunityGrant", "constraintGrant", "drawDouble",
@@ -576,7 +576,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         //    軽減の計算（shared/cost.ts）は色ごとに数えるので engine 側の変更は要らない。
         //    自色が1つも無いものだけを取り込みミスとして拾う形に弱めてある
         if (Array.isArray(c.colors) && (c.reduction ?? []).length > 0) {
-            if (!(c.reduction ?? []).some((col) => (c.colors as string[]).includes(col))) {
+            // アルティメットの極シンボルだけの軽減（SD27-006）は自色を含まないが、軽減の計算は極シンボルを数える
+            if (!(c.reduction ?? []).some((col) => col === "ultimate" || (c.colors as string[]).includes(col))) {
                 add(id, `reduction に自色が1つも含まれない（colors=${c.colors.join("/")} / reduction=${(c.reduction ?? []).join("/")}）`)
             }
         }

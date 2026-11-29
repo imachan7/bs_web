@@ -1044,7 +1044,7 @@ export function render(view: GameView, ui: UiState): void {
                     const name = inst ? master(inst.cardId).name : o.targetInstanceId
                     const on = ui.paying!.payOffInstanceId === o.targetInstanceId
                     const what = o.treatAs === "fullReduction" ? "軽減をすべて満たしたものとして扱う" : "そのコストぶん支払ったものとして扱う"
-                    return `<button data-payoff="${o.targetInstanceId}">${on ? "☑" : "☐"} ${name}を破壊して${what}</button>`
+                    return `<button data-payoff="${o.targetInstanceId}">${on ? "☑" : "☐"} ${name}を${o.payBy === "exhaust" ? "疲労させて" : "破壊して"}${what}</button>`
                 })
                 .join(" ")
             $("targeting-info").innerHTML += `<br>${buttons}`

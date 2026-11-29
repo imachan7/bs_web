@@ -14,7 +14,7 @@ export function payableFieldCores(view: GameView, cardId: string): number {
     const isSoku = view.isFlashTiming && (card.type === "spirit" || card.type === "brave") && (ownHandKeyword(view, cardId, "soku") || flashSummonFromHandNow(view, view.you, cardId))
     const allowed = isSoku ? sokuPayableInstanceIds(view, view.you) : null
     // コアの下限（天守閣・マサムネなど）で取れないぶんは数えない。下限の判定はサーバーにしか無いので GameView.costSpendable を使う（#743）
-    return [...player.field.spirits, ...player.field.nexuses]
+    return [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses]
         .filter((i) => allowed === null || allowed.has(i.instanceId))
         .reduce((sum, i) => sum + (view.costSpendable?.[i.instanceId] ?? i.cores), 0)
 }

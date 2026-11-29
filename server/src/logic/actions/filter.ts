@@ -16,6 +16,7 @@ import { effectiveBp, iceWallColorsOf, instAllCosts, matchesFamilyFilter, matche
 import { currentLevel, findInstanceAnywhere, getCard } from "../GameState"
 import type { ActionCtx } from "./types"
 import { countEffectCounter } from "../EffectModules"
+import { grantedTargetKinds } from "../targetKindsGrant"
 import { lastMovedOf, lastTargetsOf } from "../record"
 
 // 耐性判定（EffectModules.resistanceAgainst / isResisted）へ渡す「何をしようとしているか」を
@@ -300,5 +301,9 @@ export function normalizeFilter(
     if (resolved.instanceIn !== undefined && resolved.instanceIn.length === 0) return SELF_REQUIRED
     if (resolved.instanceIds !== undefined && resolved.instanceIds.length === 0) return SELF_REQUIRED
 
+    if (resolved.kinds === undefined) {
+        const alsoKinds = grantedTargetKinds(ctx.state, ctx.owner, ctx.self)
+        if (alsoKinds !== undefined) resolved.alsoKinds = alsoKinds
+    }
     return resolved
 }

@@ -6,6 +6,7 @@ import { currentLevel, getCard, log, suspend } from "../GameState"
 import { applyMagicBuffBonus, gateTargetedApply, recordBp, findSpiritAny, pickAnySideByBp, pickAnySideCandidates, resistanceAgainst, pickEnemyByBp, pickEnemyCandidates, pickOwnKeywordTarget, recordTimed, refreshLevelAsOverrides, requestChoice, tryInteractiveTargetChoice } from "../EffectModules"
 import { KEYWORDS, bravesOf, countAuraCounter, effectiveBp, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, printedSides, battlers } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
+import { grantedTargetKinds } from "../targetKindsGrant"
 import { countedAmount } from "../counted"
 import { bothSidesPids } from "../magic/redirect"
 import { redirectReentryId, settleList, settleOne, settleTargets } from "../designation"
@@ -1161,7 +1162,9 @@ const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
     }
     if (action.target === "self" && action.content.some((c) => c.type === "opponentMustBlock")) {
         if (!self) return
-        pushInstanceRecord(state, owner, self, action.content.filter(isRecorded), action.duration)
+        // targetKindsGrant：義務の掛かる相手にアルティメットも入れる
+        const withUlt = grantedTargetKinds(state, owner, self) !== undefined
+        pushInstanceRecord(state, owner, self, action.content.filter(isRecorded).map((c) => (c.type === "opponentMustBlock" && withUlt ? { ...c, includeUltimate: true as const } : c)), action.duration)
         log(state, `${sourceName}：このバトルの間、${getCard(self.cardId).name}のアタックに対し、相手は可能ならば必ずブロックする。`)
         return
     }

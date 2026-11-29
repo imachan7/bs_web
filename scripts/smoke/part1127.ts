@@ -81,10 +81,11 @@ scenario({
     expect: ["自分.ライフ: 4 → 3", `自分.バースト: ${NX01} → なし`, `自分.トラッシュ: なし → ${nm(UX01)}`, "相手.攻撃.疲労: false → true", "相手.敵12000.場所: フィールド → なし", `相手.トラッシュ: なし → ${nm(f12)}`],
     ignore: x01Ignore,
 })
+// アタックしてきたスピリットも候補になるので、攻撃役も BP13000 にする
 console.log("=== X01-2 動かない：BP13000の相手しかいなければ破壊は不発（召喚はする） ===")
 scenario({
     name: "sd27-X01-2-bp13000",
-    start: burstBoard({ life: 4, oppSpirits: [{ card: VAN, label: "攻撃" }, { card: f13, label: "敵13000" }] }),
+    start: burstBoard({ life: 4, oppSpirits: [{ card: f13, label: "攻撃" }, { card: f13, label: "敵13000" }] }),
     steps(t) {
         attacked(t)
         drive(t, { hosts: ["敵13000"] })

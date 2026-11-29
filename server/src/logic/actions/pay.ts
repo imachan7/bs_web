@@ -42,6 +42,7 @@ import { matchesPick } from "./revealAction"
 import { deckDiscardKyokaCount } from "./mill"
 import { soulCoreToTrashPossible } from "../soulCore"
 import { lastBurstAction } from "./repeatBurst"
+import { grantedTargetKinds } from "../targetKindsGrant"
 
 // 手札・バースト・手元の破棄が払えるか（判定表の discard から呼ぶ）
 function discardPayable(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" }>): boolean {
@@ -161,11 +162,15 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.target === "lastBuffed") return state.lastBpBuffTargetId !== undefined && findSpiritAny(state, state.lastBpBuffTargetId) !== null
         if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostZero")) return true
         const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
+        if (filter.kinds === undefined) {
+            const alsoKinds = grantedTargetKinds(state, owner, self)
+            if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
+        }
         const pids = action.side === "own" ? [owner] : action.side === "both" ? [owner, opponentOf(owner)] : [opponentOf(owner)]
         // 相手側は【装甲】・指定不可を除いて数える（使用の時点で、相手が【装甲】持ちだけなら使えない）
         return pids.some((pid) => pid === owner
-            ? fieldCandidates(state.players[pid], action.filter).some((s) => matchesTarget(state, pid, s, filter, self?.instanceId))
-            : pickEnemyCandidates(state, pid, Infinity, (s) => matchesTarget(state, pid, s, filter, self?.instanceId), srcColors, srcType, "other", action.filter).length > 0)
+            ? fieldCandidates(state.players[pid], filter).some((s) => matchesTarget(state, pid, s, filter, self?.instanceId))
+            : pickEnemyCandidates(state, pid, Infinity, (s) => matchesTarget(state, pid, s, filter, self?.instanceId), srcColors, srcType, "other", filter).length > 0)
     },
     destroy: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "destroy") return false

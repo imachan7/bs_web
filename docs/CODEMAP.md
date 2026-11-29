@@ -359,7 +359,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/targetFilter.ts
 
-- `filterKinds`（fn）：対象インスタンス1体が ResolvedTargetFilter の全条件を満たすかを判定する純粋な述語。
+- `filterKinds`（fn）
 - `fieldCandidates`（fn）：対象の候補を場から集める共通の入口。kinds に ultimate があるときだけ field.ultimates も含める
 - `matchesTarget`（fn）
 - `resolveSelfRelative`（fn）：self 相対の軸を、ActionCtx なしで self の個体から数値の軸へ解決する（block.ts／GameEngine 用。クライアントも通る）。
@@ -1395,6 +1395,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payFreeSummonSurcharge`（fn）：払えたら true（置くコアは考えない。余分が無い・同じ召喚で払済みも true）。払えないときは何も動かさず false
 - `askCostPay`（fn）：対話中で支払い元を選べる場面なら、コストの支払い待ち（effectCostPay）を立てて true を返す。
 - `askSurchargePay`（fn）：無償召喚の余分の支払い待ち。resume には余分を払い済みとして扱う続きを渡す
+
+## server/src/logic/targetKindsGrant.ts
+
+- `grantedTargetKinds`（fn）
 
 ## server/src/logic/targeting.ts
 

@@ -868,7 +868,7 @@ export function payCost(
     let soulPlacedFromField = 0 // フィールドの[ソウルコア]を維持コア（→新しい個体）に使った個数
     if (paySources && paySources.length > 0) {
         for (const src of paySources) {
-            const inst = findSpirit(player, src.instanceId) ?? findNexus(player, src.instanceId)
+            const inst = findBattler(player, src.instanceId) ?? findNexus(player, src.instanceId)
             if (!inst) continue
             // [ソウルコア]の使い分け（2026-10-06 ユーザー確認）:
             //  - includeSoulCore → コストとしてトラッシュへ
@@ -915,11 +915,11 @@ export function payCost(
         const placedNote = placedFromField > 0 ? `（うち${placedFromField}個は置くコアに充当）` : ""
         log(state, `${player.name}はフィールドのコア${takenFromField}個を含めて支払った。${placedNote}`)
     }
-    // （ここは意図的に findSpirit のみを検索する。ネクサスは維持コアの概念がなく
+    // （ここは意図的に findBattler（スピリット・アルティメット）のみを検索する。ネクサスは維持コアの概念がなく
     //   自然に消滅対象から外れるため、findNexus を併用しないこと）
     if (paySources) {
         for (const src of paySources) {
-            const inst = findSpirit(player, src.instanceId)
+            const inst = findBattler(player, src.instanceId)
             if (inst && !isTrashWaiting(inst) && wouldDeplete(state, pid, inst)) {
                 destroySpirit(state, pid, inst.instanceId, "deplete")
             }

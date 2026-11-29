@@ -779,6 +779,11 @@ function payOffDestroy(state: GameState, pid: PlayerId, option: SummonPayOffOpti
     const host = findBattler(player, option.sourceInstanceId)
     if (host === undefined) return
     noteCoverage(getCard(host.cardId).effects.find((e) => e.kind === "summonPayOff"), "summonPayOff")
+    if (option.payBy === "exhaust") {
+        log(state, `${player.name}は${getCard(host.cardId).name}を疲労させることで、召喚コストの軽減をすべて満たしたものとして扱った。`)
+        exhaustSpirit(state, pid, host)
+        return
+    }
     if (option.treatAs === "fullReduction") {
         log(state, `${player.name}は${getCard(host.cardId).name}を破壊することで、召喚コストの軽減をすべて満たしたものとして扱った。`)
         destroySpirit(state, pid, host.instanceId)

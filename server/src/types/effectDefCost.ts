@@ -54,6 +54,7 @@ export type EffectDefCost =
           kind: "summonPayOff" // 発生源が場にありレベル有効の間、持ち主が pick に合う手札のカードを召喚するとき、destroy の個体を破壊することを追加コストに、召喚コストを treatAs の形で払ったものとして扱える（任意。Summon アクションの payOffInstanceId で指定）。【合体時】は whileCombined
           levels: number[] | null
           pick: CardPick
+          payBy?: "exhaust" // 省略＝破壊。exhaust は破壊でなく疲労（destroy:"self" のときだけ。回復状態の発生源だけが候補）
           destroy: "self" | "brave" // brave＝発生源に合体しているブレイヴ1つ
           treatAs: "braveCost" | "fullReduction" // braveCost＝軽減後の支払うコストから、破壊したブレイヴの印刷コストだけ引く（Q4478）。fullReduction＝軽減シンボルをすべて満たしたものとして軽減を計算する（Q4566）
           whileCombined?: true

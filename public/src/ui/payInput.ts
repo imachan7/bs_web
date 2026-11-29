@@ -222,6 +222,7 @@ export function assignPayCore(instanceId: string): void {
     const player = view.players[view.you]
     const inst =
         player.field.spirits.find((s) => s.instanceId === instanceId) ??
+        player.field.ultimates.find((s) => s.instanceId === instanceId) ??
         player.field.nexuses.find((n) => n.instanceId === instanceId)
     if (!inst) return
     // 残すブレイヴに置くコア（BRAVE.md §6.3）。起点は場のどこにも無いので必要数は選択待ちから来る

@@ -7,41 +7,6 @@
         "「意図的に実装しない」ものは data/card-notes.json に理由を書けば、そちらで宣言済みとして扱われる。"
     ],
     "known": {
-        "SD27-001": {
-            "name": "ピクシスリザード",
-            "textBlocks": 2,
-            "implCount": 0
-        },
-        "SD27-002": {
-            "name": "ワイバーン・ベラ",
-            "textBlocks": 1,
-            "implCount": 0
-        },
-        "SD27-003": {
-            "name": "エリダヌス・ドラゴン",
-            "textBlocks": 2,
-            "implCount": 0
-        },
-        "SD27-004": {
-            "name": "時の監視者ホロロ・ギウム",
-            "textBlocks": 2,
-            "implCount": 0
-        },
-        "SD27-005": {
-            "name": "創星龍バイアー",
-            "textBlocks": 1,
-            "implCount": 0
-        },
-        "SD27-006": {
-            "name": "光導星剣ゾディアックソード",
-            "textBlocks": 1,
-            "implCount": 0
-        },
-        "SD27-X02": {
-            "name": "究極星アルティメット・ゾディアック",
-            "textBlocks": 1,
-            "implCount": 0
-        },
         "SD28-002": {
             "name": "コクワン",
             "textBlocks": 2,

@@ -6,12 +6,14 @@ import type { Board } from "./board"
 import { card } from "./cardDb"
 import { cardMatchesSummonPick, effectiveCost } from "./cost"
 import { bravesOf, currentLevel, effectSources } from "./rules/level"
+import { isWaiting } from "./rules/waiting"
 import { entryActive } from "./rules/effectStop"
 
 export type SummonPayOffOption = {
     targetInstanceId: string // 破壊する個体（treatAs:"braveCost" ならブレイヴ、"fullReduction" なら発生源自身）
     sourceInstanceId: string
     treatAs: "braveCost" | "fullReduction"
+    payBy?: "exhaust"
 }
 
 // 破壊は召喚コストの支払いの一部なので、手札の cardId を召喚するときに使える個体を列挙する。
@@ -29,9 +31,11 @@ export function summonPayOffOptions(board: Board, pid: PlayerId, cardId: string)
             if (effect.whileCombined === true && bravesOf(player, source).length === 0) continue
             if (effect.phaseTurn && (effect.phaseTurn.phase !== board.phase || (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer))) continue
             if (!cardMatchesSummonPick(summoned, effect.pick)) continue
+            // 待機状態・疲労状態のカードは疲労できない（RULES_BATSPI_WIKI §1）
+            if (effect.payBy === "exhaust" && (source.isRested || isWaiting(source))) continue
             const targets = effect.destroy === "self" ? [source] : bravesOf(player, source)
             for (const t of targets) {
-                if (!result.some((r) => r.targetInstanceId === t.instanceId)) result.push({ targetInstanceId: t.instanceId, sourceInstanceId: source.instanceId, treatAs: effect.treatAs })
+                if (!result.some((r) => r.targetInstanceId === t.instanceId)) result.push({ targetInstanceId: t.instanceId, sourceInstanceId: source.instanceId, treatAs: effect.treatAs, ...(effect.payBy !== undefined ? { payBy: effect.payBy } : {}) })
             }
         }
     }

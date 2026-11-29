@@ -550,7 +550,8 @@ export function costSetOverride(
             if (board.players[pid].field.spirits.length > 0) continue
         }
         noteCoverage(effect, "costMod")
-        if (result === undefined || effect.setTo < result) result = effect.setTo
+        const selfSetTo = effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo
+        if (result === undefined || selfSetTo < result) result = selfSetTo
     }
     // handCostSetForPid：手札のカードだけ（両陣営に掛かる＝timedEffect side:"both"）
     if (fromHand) {

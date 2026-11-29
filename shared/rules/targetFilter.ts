@@ -27,13 +27,16 @@ import { instanceSymbolCount } from "./symbols"
 // 装甲・免疫・untargetable の判定はここには含まない（対象の「絞り込み」ではなく
 // 「そもそも対象に取れるか」の判定であり、pickEnemyCandidates 側の責務）
 // kinds の省略時は spirit だけ。判定は置き場でなくカードの種別で行う（ネクサスなどスピリット以外は spirit の側に入る）
-export function filterKinds(filter: { kinds?: ("spirit" | "ultimate")[] } | undefined): ("spirit" | "ultimate")[] {
-    return filter?.kinds ?? ["spirit"]
+// alsoKinds（targetKindsGrant）は pid 側の候補にだけ足す。pid を渡さない呼び出しは足さない
+type KindsFilter = { kinds?: ("spirit" | "ultimate")[]; alsoKinds?: { pid: PlayerId; kinds: ("spirit" | "ultimate")[] } }
+export function filterKinds(filter: KindsFilter | undefined, pid?: PlayerId): ("spirit" | "ultimate")[] {
+    const base = filter?.kinds ?? ["spirit"]
+    return pid !== undefined && filter?.alsoKinds?.pid === pid ? [...new Set([...base, ...filter.alsoKinds.kinds])] : base
 }
 
 // 対象の候補を場から集める共通の入口。kinds に ultimate があるときだけ field.ultimates も含める
-export function fieldCandidates(player: Board["players"][PlayerId], filter: { kinds?: ("spirit" | "ultimate")[] } | undefined): CardInstance[] {
-    const kinds = filterKinds(filter)
+export function fieldCandidates(player: Board["players"][PlayerId], filter: KindsFilter | undefined): CardInstance[] {
+    const kinds = filterKinds(filter, player.id)
     return [...(kinds.includes("spirit") ? player.field.spirits : []), ...(kinds.includes("ultimate") ? player.field.ultimates : [])]
 }
 
@@ -45,7 +48,7 @@ export function matchesTarget(
     selfInstanceId?: string,
 ): boolean {
     if (!filter) return true
-    if (!filterKinds(filter).includes(card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit")) return false
+    if (!filterKinds(filter, ownerPid).includes(card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit")) return false
     if (filter.maxBp !== undefined && effectiveBp(board, ownerPid, inst) > filter.maxBp && !(filter.orMinBp !== undefined && effectiveBp(board, ownerPid, inst) >= filter.orMinBp)) return false
     if (filter.minBp !== undefined && effectiveBp(board, ownerPid, inst) < filter.minBp) return false
     if (filter.exactBp !== undefined && effectiveBp(board, ownerPid, inst) !== filter.exactBp) return false
