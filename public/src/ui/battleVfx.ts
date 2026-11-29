@@ -1192,15 +1192,15 @@ function playKeywordVfx(
             break
         }
         case "batto": {
-            // 【抜刀】：鯉口を切る閃光 → 鞘から白銀の刀身が一直線に引き抜かれる → 刃先の煌めき
+            // 【抜刀】：実物の刀は描かず、鯉口の閃光→一直線に伸びる白刃の光条→刃先の煌めきをエフェクトのみで表現
             const fieldEl = document.getElementById(actorIsMine ? "my-spirits" : "opp-spirits")
             const target = cardPos ?? (fieldEl ? centerInBoard(fieldEl) : null)
             const cx = target ? target.x : window.innerWidth * 0.5
             const cy = target ? target.y : window.innerHeight * 0.52
 
-            const stage = buildBattoUnsheatheStage(cx, cy)
+            const stage = buildBattoDrawEffect(cx, cy)
             layers.overlay.appendChild(stage)
-            window.setTimeout(() => stage.remove(), 1120)
+            window.setTimeout(() => stage.remove(), 980)
             break
         }
         case "speed": {
@@ -1248,45 +1248,21 @@ function playKeywordVfx(
             break
         }
         case "crush": {
-            // 【粉砕】【大粉砕】【水流】：相手デッキにひび割れ衝撃＋カード片が相手トラッシュへ飛散
+            // 【粉砕】【大粉砕】【水流】：相手デッキに蒼い粉砕ショック枠
             const oppDeck = document.getElementById(actorIsMine ? "mat-deck-opp" : "mat-deck-self")
-            const oppTrash = document.getElementById(actorIsMine ? "mat-trash-opp" : "mat-trash-self")
             if (oppDeck) {
                 oppDeck.classList.remove("vfx-deck-mill")
                 void oppDeck.offsetWidth
                 oppDeck.classList.add("vfx-deck-mill")
-                window.setTimeout(() => oppDeck.classList.remove("vfx-deck-mill"), 720)
+                window.setTimeout(() => oppDeck.classList.remove("vfx-deck-mill"), 700)
                 const dPos = centerInBoard(oppDeck)
-                const tPos = oppTrash ? centerInBoard(oppTrash) : null
                 if (dPos) {
-                    drawFunsaiCrackSvg(layers.svg, dPos.x, dPos.y)
                     const shatter = document.createElement("div")
                     shatter.className = "pc-vfx-kw-crush"
                     shatter.style.left = `${dPos.x}px`
                     shatter.style.top = `${dPos.y}px`
                     layers.overlay.appendChild(shatter)
                     window.setTimeout(() => shatter.remove(), 780)
-
-                    // デッキからトラッシュへ破棄されるカード片（大粉砕は多め）
-                    const shardCount = kw === "daifunsai" ? 8 : 5
-                    const tx = tPos ? tPos.x : dPos.x
-                    const ty = tPos ? tPos.y : dPos.y - 120
-                    for (let i = 0; i < shardCount; i++) {
-                        const shard = document.createElement("div")
-                        shard.className = "pc-vfx-funsai-shard"
-                        const spreadX = (i - (shardCount - 1) / 2) * 26
-                        const spreadY = ((i % 2 === 0 ? -1 : 1) * 18)
-                        shard.style.setProperty("--sx", `${dPos.x + spreadX * 0.25}px`)
-                        shard.style.setProperty("--sy", `${dPos.y + spreadY * 0.25}px`)
-                        shard.style.setProperty("--mx", `${(dPos.x + tx) / 2 + spreadX}px`)
-                        shard.style.setProperty("--my", `${(dPos.y + ty) / 2 + spreadY - 24}px`)
-                        shard.style.setProperty("--ex", `${tx}px`)
-                        shard.style.setProperty("--ey", `${ty}px`)
-                        shard.style.setProperty("--rot", `${(i % 2 === 0 ? 1 : -1) * (140 + i * 35)}deg`)
-                        shard.style.animationDelay = `${60 + i * 48}ms`
-                        layers.overlay.appendChild(shard)
-                        window.setTimeout(() => shard.remove(), 920)
-                    }
                 }
             }
             break
@@ -1754,79 +1730,41 @@ function drawSokuZipTrail(
     window.setTimeout(() => g.remove(), 620)
 }
 
-// 【抜刀】：鞘（さや）から白銀の刀身を軸に沿ってスッと引き抜く専用SVGステージ
-function buildBattoUnsheatheStage(cx: number, cy: number): HTMLElement {
+// 【抜刀】：実物の刀を描かず、鯉口の閃光リング → 軸に沿って一直線に引き抜かれる白銀・金色の光条 → 抜刀気流のみで表現
+function buildBattoDrawEffect(cx: number, cy: number): HTMLElement {
     const stage = document.createElement("div")
     stage.className = "pc-vfx-batto-stage"
     stage.style.left = `${cx}px`
     stage.style.top = `${cy}px`
 
-    const clipId = `batto-mouth-${Date.now()}`
-    const gradId = `batto-steel-${Date.now()}`
-    const glintId = `batto-glint-${Date.now()}`
+    // 1. 左端（鯉口点）で「カチン」と開く十字閃光＆縦リング
+    const koiguchi = document.createElement("div")
+    koiguchi.className = "pc-vfx-batto-koiguchi"
+    const koiguchiRing = document.createElement("div")
+    koiguchiRing.className = "pc-vfx-batto-koiguchi-ring"
 
-    // 左に黒漆の鞘（x=12..198）、右に柄＆鍔が収まった状態から、
-    // 鯉口を切る閃光→刀身＋鍔＋柄が右へ一直線に引き抜かれ、クリップ境界（x=196）から白銀の刀身が現れる
-    stage.innerHTML = `
-        <svg class="pc-vfx-batto-weapon" viewBox="0 0 520 120" width="520" height="120" aria-hidden="true">
-            <defs>
-                <clipPath id="${clipId}">
-                    <rect x="194" y="0" width="330" height="120" />
-                </clipPath>
-                <linearGradient id="${gradId}" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stop-color="#FFFFFF" />
-                    <stop offset="38%" stop-color="#E6F0FA" />
-                    <stop offset="56%" stop-color="#9DB2C6" />
-                    <stop offset="100%" stop-color="#D4E2F0" />
-                </linearGradient>
-                <linearGradient id="${glintId}" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stop-color="rgba(255,255,255,0)" />
-                    <stop offset="50%" stop-color="rgba(255,252,235,0.95)" />
-                    <stop offset="100%" stop-color="rgba(255,255,255,0)" />
-                </linearGradient>
-            </defs>
-            <!-- 鞘から引き抜かれる刀身（鞘の口 x>=194 のみ表示） -->
-            <g clip-path="url(#${clipId})">
-                <g class="pc-vfx-batto-draw-group">
-                    <!-- 刀身（緩やかな反りと切っ先） -->
-                    <path d="M 10 55 L 222 52 L 222 65 L 10 64 Z" fill="url(#${gradId})" stroke="#FFFFFF" stroke-width="0.8" />
-                    <path d="M -20 55 L 12 55 L 12 64 L -6 64 Q -22 62 -32 57 Z" fill="url(#${gradId})" />
-                    <!-- 刃文ハイライト -->
-                    <line x1="-18" y1="56.5" x2="220" y2="54" stroke="#FFFFFF" stroke-width="1.6" />
-                    <!-- 抜き切った直後に走る白刃の煌めき -->
-                    <rect class="pc-vfx-batto-blade-glint" x="-40" y="48" width="76" height="24" fill="url(#${glintId})" />
-                </g>
-            </g>
-            <!-- 鍔（つば）と柄（つか）：刀身と一緒に右へ引き抜かれる -->
-            <g class="pc-vfx-batto-draw-group">
-                <!-- 金色の鍔 -->
-                <rect x="200" y="34" width="9" height="49" rx="2" fill="#E2B857" stroke="#FFF3C2" stroke-width="1.2" />
-                <!-- 柄（黒地＋金の菱巻き） -->
-                <rect x="209" y="51" width="78" height="15" rx="2" fill="#181C20" stroke="#D4A64A" stroke-width="1.2" />
-                <path d="M 218 51 L 228 66 M 234 51 L 244 66 M 250 51 L 260 66 M 266 51 L 276 66" stroke="#C89B3C" stroke-width="2" />
-                <path d="M 228 51 L 218 66 M 244 51 L 234 66 M 260 51 L 250 66 M 276 51 L 266 66" stroke="#C89B3C" stroke-width="1.6" />
-                <!-- 柄頭（つかがしら） -->
-                <rect x="285" y="50" width="7" height="17" rx="1.5" fill="#E2B857" />
-            </g>
-            <!-- 鞘（さや）：抜刀の反動でわずかに左へ引く -->
-            <g class="pc-vfx-batto-scabbard">
-                <path d="M 16 53 L 196 49 L 196 68 L 16 67 Q 8 60 16 53 Z" fill="#14181C" stroke="#8C99A6" stroke-width="1.4" />
-                <!-- 鞘の栗形・下げ緒アクセント -->
-                <rect x="136" y="49" width="16" height="19" fill="#9E2B25" opacity="0.88" />
-                <!-- 鯉口（こいくち）の金金具 -->
-                <rect x="188" y="48.5" width="9" height="20" fill="#D4A64A" stroke="#FFF2B8" stroke-width="1" />
-                <!-- 鞘尻（こじり）金具 -->
-                <path d="M 16 53 L 26 52.8 L 26 67.2 L 16 67 Q 8 60 16 53 Z" fill="#D4A64A" />
-            </g>
-            <!-- 鞘口から飛び散る抜刀火花＆風切り線 -->
-            <g class="pc-vfx-batto-mouth-sparks">
-                <line x1="198" y1="54" x2="246" y2="32" stroke="#FFF1B8" stroke-width="2" />
-                <line x1="198" y1="62" x2="252" y2="82" stroke="#E2B857" stroke-width="1.8" />
-                <line x1="202" y1="58" x2="278" y2="58" stroke="#FFFFFF" stroke-width="2.2" />
-            </g>
-        </svg>
-        <div class="pc-vfx-batto-koiguchi-glint"></div>
-    `
+    // 2. 鯉口点から右へ一直線に引き抜かれて伸びる白刃の光条（本体＋金色オーラ＋走る白銀ハイライト）
+    const beamTrack = document.createElement("div")
+    beamTrack.className = "pc-vfx-batto-beam-track"
+    const beamAura = document.createElement("div")
+    beamAura.className = "pc-vfx-batto-beam-aura"
+    const beamCore = document.createElement("div")
+    beamCore.className = "pc-vfx-batto-beam-core"
+    const beamSheen = document.createElement("div")
+    beamSheen.className = "pc-vfx-batto-beam-sheen"
+    beamTrack.append(beamAura, beamCore, beamSheen)
+
+    // 3. 引き抜く軸に沿って前後へ走る細い気流・火花スリット（上下2本）
+    const windTop = document.createElement("div")
+    windTop.className = "pc-vfx-batto-wind top"
+    const windBot = document.createElement("div")
+    windBot.className = "pc-vfx-batto-wind bot"
+
+    // 4. 抜き切った先端で一瞬弾ける切っ先フラッシュ
+    const tipFlash = document.createElement("div")
+    tipFlash.className = "pc-vfx-batto-tip-flash"
+
+    stage.append(koiguchiRing, koiguchi, windTop, windBot, beamTrack, tipFlash)
     return stage
 }
 
@@ -1877,43 +1815,6 @@ function drawBofuVortexSvg(svg: SVGSVGElement, cx: number, cy: number, width: nu
 
     svg.appendChild(g)
     window.setTimeout(() => g.remove(), 860)
-}
-
-// 【粉砕】【大粉砕】：相手デッキ上に走る蒼白のひび割れ亀裂（SVG）
-function drawFunsaiCrackSvg(svg: SVGSVGElement, cx: number, cy: number): void {
-    const ns = "http://www.w3.org/2000/svg"
-    const g = document.createElementNS(ns, "g")
-    g.setAttribute("class", "pc-vfx-funsai-cracks")
-
-    const cracks = [
-        `M ${cx} ${cy} L ${cx - 22} ${cy - 18} L ${cx - 48} ${cy - 42}`,
-        `M ${cx} ${cy} L ${cx + 26} ${cy - 14} L ${cx + 52} ${cy - 36}`,
-        `M ${cx} ${cy} L ${cx + 18} ${cy + 24} L ${cx + 44} ${cy + 46}`,
-        `M ${cx} ${cy} L ${cx - 24} ${cy + 16} L ${cx - 46} ${cy + 44}`,
-        `M ${cx} ${cy} L ${cx + 4} ${cy - 30} L ${cx - 10} ${cy - 54}`,
-        `M ${cx} ${cy} L ${cx - 6} ${cy + 28} L ${cx + 12} ${cy + 52}`,
-    ]
-    for (const d of cracks) {
-        const glow = document.createElementNS(ns, "path")
-        glow.setAttribute("d", d)
-        glow.setAttribute("fill", "none")
-        glow.setAttribute("stroke", "#3B95E6")
-        glow.setAttribute("stroke-width", "5")
-        glow.setAttribute("opacity", "0.75")
-        glow.setAttribute("class", "pc-vfx-funsai-crack-line")
-        g.appendChild(glow)
-
-        const core = document.createElementNS(ns, "path")
-        core.setAttribute("d", d)
-        core.setAttribute("fill", "none")
-        core.setAttribute("stroke", "#E6F5FF")
-        core.setAttribute("stroke-width", "1.8")
-        core.setAttribute("class", "pc-vfx-funsai-crack-line")
-        g.appendChild(core)
-    }
-
-    svg.appendChild(g)
-    window.setTimeout(() => g.remove(), 760)
 }
 
 function drawCurvedReturnArc(

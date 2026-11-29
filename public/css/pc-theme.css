@@ -3720,110 +3720,185 @@
         animation: pcVfxCardAmbushPop 0.48s cubic-bezier(0.12, 0.95, 0.25, 1) both;
     }
 
-    /* 【抜刀】：鯉口の閃光 → 鞘から白銀の刀身が一直線に引き抜かれる → 刃先の煌めき */
+    /* 【抜刀】：実物を描かず、鯉口閃光リング → 軸に沿って一直線に引き抜かれる白銀・金色の光条 → 抜刀気流で表現 */
     @keyframes pcVfxBattoStageLife {
-        0% { opacity: 0; transform: translate(-50%, -50%) rotate(-18deg) scale(0.92); }
-        10% { opacity: 1; transform: translate(-50%, -50%) rotate(-18deg) scale(1); }
-        82% { opacity: 1; transform: translate(-50%, -50%) rotate(-18deg) scale(1); }
-        100% { opacity: 0; transform: translate(-50%, -50%) rotate(-18deg) scale(1.03); }
+        0% { opacity: 0; }
+        8% { opacity: 1; }
+        84% { opacity: 1; }
+        100% { opacity: 0; }
     }
     .pc-vfx-batto-stage {
         position: absolute;
         z-index: 68;
-        width: 520px;
-        height: 120px;
+        width: 460px;
+        height: 96px;
+        transform: translate(-50%, -50%) rotate(-19deg);
         pointer-events: none;
-        animation: pcVfxBattoStageLife 1.08s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-    .pc-vfx-batto-weapon {
-        display: block;
-        width: 100%;
-        height: 100%;
-        overflow: visible;
-        filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.72));
+        animation: pcVfxBattoStageLife 0.94s ease-out forwards;
     }
 
-    /* 鯉口を切る（わずかに押し出し）→ 一気に右へ引き抜く */
-    @keyframes pcVfxBattoDrawOut {
-        0% { transform: translateX(0); }
-        12% { transform: translateX(10px); }
-        18% { transform: translateX(10px); }
-        52% { transform: translateX(218px); }
-        100% { transform: translateX(226px); }
-    }
-    .pc-vfx-batto-draw-group {
-        animation: pcVfxBattoDrawOut 1.04s cubic-bezier(0.14, 0.92, 0.24, 1) forwards;
-    }
-
-    /* 鞘は引き抜く反動でわずかに左へ引く */
-    @keyframes pcVfxBattoScabbardRecoil {
-        0%, 16% { transform: translateX(0); }
-        46% { transform: translateX(-18px); }
-        100% { transform: translateX(-22px); opacity: 0.75; }
-    }
-    .pc-vfx-batto-scabbard {
-        animation: pcVfxBattoScabbardRecoil 1.04s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
-    /* 抜き切った刀身の根元から切っ先へ走る白刃の煌めき */
-    @keyframes pcVfxBattoBladeGlint {
-        0%, 44% { transform: translateX(220px); opacity: 0; }
-        52% { opacity: 1; }
-        76% { transform: translateX(-60px); opacity: 0.95; }
-        88%, 100% { transform: translateX(-80px); opacity: 0; }
-    }
-    .pc-vfx-batto-blade-glint {
-        opacity: 0;
-        animation: pcVfxBattoBladeGlint 1.04s ease-out forwards;
-    }
-
-    /* 鞘口から飛び散る抜刀火花＆風切り線 */
-    @keyframes pcVfxBattoMouthSparks {
-        0%, 16% { opacity: 0; transform: translateX(0) scaleX(0.3); }
-        26% { opacity: 1; transform: translateX(10px) scaleX(1.1); }
-        52% { opacity: 0; transform: translateX(46px) scaleX(1.3); }
+    /* 1. 鯉口点（左寄り）で最初に「カチン」と弾ける縦リング＆十字閃光 */
+    @keyframes pcVfxBattoKoiguchiRing {
+        0% { transform: translate(-50%, -50%) scaleY(0.2) scaleX(0.4); opacity: 0; }
+        18% { transform: translate(-50%, -50%) scaleY(1.1) scaleX(1); opacity: 1; }
+        52% { transform: translate(-50%, -50%) scaleY(1.45) scaleX(1.6); opacity: 0; }
         100% { opacity: 0; }
     }
-    .pc-vfx-batto-mouth-sparks {
-        transform-box: fill-box;
-        transform-origin: left center;
-        opacity: 0;
-        animation: pcVfxBattoMouthSparks 1.04s ease-out forwards;
-    }
-
-    /* 鯉口（鞘の口・x=196付近）で最初に光る十字フラッシュ */
-    @keyframes pcVfxBattoKoiguchiGlint {
-        0% { transform: translate(-50%, -50%) scale(0.15) rotate(0deg); opacity: 0; }
-        16% { transform: translate(-50%, -50%) scale(1.25) rotate(22deg); opacity: 1; }
-        34% { transform: translate(-50%, -50%) scale(0.35) rotate(45deg); opacity: 0; }
-        100% { opacity: 0; }
-    }
-    .pc-vfx-batto-koiguchi-glint {
+    .pc-vfx-batto-koiguchi-ring {
         position: absolute;
-        left: 198px;
-        top: 58px;
-        width: 72px;
-        height: 72px;
-        pointer-events: none;
-        animation: pcVfxBattoKoiguchiGlint 0.92s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        left: 72px;
+        top: 50%;
+        width: 24px;
+        height: 68px;
+        border: 2.5px solid #FFE8A3;
+        outline: 1.5px solid #D4A64A;
+        outline-offset: 3px;
+        border-radius: 50%;
+        animation: pcVfxBattoKoiguchiRing 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
-    .pc-vfx-batto-koiguchi-glint::before,
-    .pc-vfx-batto-koiguchi-glint::after {
+
+    @keyframes pcVfxBattoKoiguchi {
+        0% { transform: translate(-50%, -50%) scale(0.15) rotate(0deg); opacity: 0; }
+        16% { transform: translate(-50%, -50%) scale(1.25) rotate(18deg); opacity: 1; }
+        38% { transform: translate(-50%, -50%) scale(0.35) rotate(45deg); opacity: 0; }
+        100% { opacity: 0; }
+    }
+    .pc-vfx-batto-koiguchi {
+        position: absolute;
+        left: 72px;
+        top: 50%;
+        width: 78px;
+        height: 78px;
+        animation: pcVfxBattoKoiguchi 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-batto-koiguchi::before,
+    .pc-vfx-batto-koiguchi::after {
         content: "";
         position: absolute;
         left: 50%;
         top: 50%;
         transform: translate(-50%, -50%);
     }
-    .pc-vfx-batto-koiguchi-glint::before {
-        width: 76px;
-        height: 4px;
+    .pc-vfx-batto-koiguchi::before {
+        width: 82px;
+        height: 3.5px;
         background: linear-gradient(90deg, transparent 0%, #FFE79A 38%, #FFFFFF 50%, #FFE79A 62%, transparent 100%);
     }
-    .pc-vfx-batto-koiguchi-glint::after {
-        width: 4px;
-        height: 76px;
+    .pc-vfx-batto-koiguchi::after {
+        width: 3.5px;
+        height: 82px;
         background: linear-gradient(180deg, transparent 0%, #FFE79A 38%, #FFFFFF 50%, #FFE79A 62%, transparent 100%);
+    }
+
+    /* 2. 鯉口点から右へ一直線に引き抜かれて伸びる白刃の光条 */
+    @keyframes pcVfxBattoBeamPull {
+        0%, 10% { transform: translateY(-50%) scaleX(0); opacity: 0; }
+        16% { opacity: 1; }
+        46% { transform: translateY(-50%) scaleX(1); opacity: 1; }
+        76% { transform: translateY(-50%) scaleX(1.04) scaleY(0.55); opacity: 0.78; }
+        100% { transform: translateY(-50%) scaleX(1.08) scaleY(0.1); opacity: 0; }
+    }
+    .pc-vfx-batto-beam-track {
+        position: absolute;
+        left: 72px;
+        top: 50%;
+        width: 344px;
+        height: 18px;
+        transform-origin: left center;
+        opacity: 0;
+        animation: pcVfxBattoBeamPull 0.88s cubic-bezier(0.12, 0.94, 0.24, 1) forwards;
+    }
+    .pc-vfx-batto-beam-aura {
+        position: absolute;
+        inset: 2px 0;
+        background: linear-gradient(90deg, rgba(226, 184, 87, 0.15) 0%, rgba(226, 184, 87, 0.78) 28%, rgba(255, 245, 210, 0.92) 86%, transparent 100%);
+        clip-path: polygon(0% 50%, 6% 10%, 92% 0%, 100% 50%, 92% 100%, 6% 90%);
+        filter: drop-shadow(0 0 8px rgba(226, 184, 87, 0.85));
+    }
+    .pc-vfx-batto-beam-core {
+        position: absolute;
+        left: 0;
+        right: 4px;
+        top: 50%;
+        height: 5px;
+        transform: translateY(-50%);
+        background: linear-gradient(90deg, #DDEAF5 0%, #FFFFFF 45%, #FFFFFF 88%, transparent 100%);
+        clip-path: polygon(0% 50%, 4% 0%, 94% 12%, 100% 50%, 94% 88%, 4% 100%);
+    }
+    @keyframes pcVfxBattoSheenRun {
+        0%, 34% { transform: translateX(-20px); opacity: 0; }
+        44% { opacity: 1; }
+        74% { transform: translateX(310px); opacity: 0.95; }
+        84%, 100% { transform: translateX(340px); opacity: 0; }
+    }
+    .pc-vfx-batto-beam-sheen {
+        position: absolute;
+        left: 0;
+        top: -2px;
+        width: 64px;
+        height: 22px;
+        background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.96) 50%, transparent 100%);
+        opacity: 0;
+        animation: pcVfxBattoSheenRun 0.88s ease-out forwards;
+    }
+
+    /* 3. 引き抜く軸の上下を走る鋭い抜刀気流スリット */
+    @keyframes pcVfxBattoWindSlide {
+        0%, 14% { transform: translateX(-20px) scaleX(0.15); opacity: 0; }
+        30% { opacity: 0.85; }
+        68% { transform: translateX(130px) scaleX(1.1); opacity: 0; }
+        100% { opacity: 0; }
+    }
+    .pc-vfx-batto-wind {
+        position: absolute;
+        left: 96px;
+        width: 220px;
+        height: 2px;
+        background: linear-gradient(90deg, transparent 0%, #FFE8A3 40%, #FFFFFF 75%, transparent 100%);
+        transform-origin: left center;
+        opacity: 0;
+        animation: pcVfxBattoWindSlide 0.82s cubic-bezier(0.14, 0.92, 0.26, 1) forwards;
+    }
+    .pc-vfx-batto-wind.top {
+        top: calc(50% - 14px);
+    }
+    .pc-vfx-batto-wind.bot {
+        top: calc(50% + 14px);
+        animation-delay: 0.05s;
+    }
+
+    /* 4. 抜き切った先端で弾ける切っ先フラッシュ */
+    @keyframes pcVfxBattoTipFlash {
+        0%, 40% { transform: translate(-50%, -50%) scale(0.1); opacity: 0; }
+        50% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+        76%, 100% { transform: translate(-50%, -50%) scale(0.35); opacity: 0; }
+    }
+    .pc-vfx-batto-tip-flash {
+        position: absolute;
+        left: 410px;
+        top: 50%;
+        width: 58px;
+        height: 58px;
+        opacity: 0;
+        animation: pcVfxBattoTipFlash 0.88s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-batto-tip-flash::before,
+    .pc-vfx-batto-tip-flash::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+    }
+    .pc-vfx-batto-tip-flash::before {
+        width: 60px;
+        height: 3px;
+        background: linear-gradient(90deg, transparent 0%, #FFFFFF 50%, transparent 100%);
+    }
+    .pc-vfx-batto-tip-flash::after {
+        width: 3px;
+        height: 60px;
+        background: linear-gradient(180deg, transparent 0%, #FFE8A3 35%, #FFFFFF 50%, #FFE8A3 65%, transparent 100%);
     }
 
     @keyframes pcVfxCardBattoJerk {
@@ -3912,7 +3987,7 @@
     .pc-vfx-kw-curse::before { transform: translate(-50%, -50%) rotate(45deg); }
     .pc-vfx-kw-curse::after { transform: translate(-50%, -50%) rotate(-45deg); }
 
-    /* 【粉砕】【大粉砕】：相手デッキの蒼いひび割れ亀裂＋トラッシュへ飛散するカード片 */
+    /* 【粉砕】【大粉砕】：相手デッキの蒼い破砕ショック */
     .pc-vfx-kw-crush {
         position: absolute;
         width: 108px;
@@ -3921,52 +3996,6 @@
         outline: 2px solid #B5DCFF;
         outline-offset: 4px;
         animation: pcVfxRingExpand 0.74s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-    @keyframes pcVfxFunsaiCrack {
-        0% { stroke-dashoffset: 140; opacity: 0; }
-        20% { stroke-dashoffset: 0; opacity: 1; }
-        75% { stroke-dashoffset: 0; opacity: 0.9; }
-        100% { stroke-dashoffset: 0; opacity: 0; }
-    }
-    .pc-vfx-funsai-crack-line {
-        stroke-dasharray: 140;
-        stroke-dashoffset: 140;
-        animation: pcVfxFunsaiCrack 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-    @keyframes pcVfxFunsaiShard {
-        0% {
-            left: var(--sx);
-            top: var(--sy);
-            transform: translate(-50%, -50%) rotate(0deg) scale(0.95);
-            opacity: 0;
-        }
-        16% {
-            opacity: 1;
-        }
-        54% {
-            left: var(--mx);
-            top: var(--my);
-            transform: translate(-50%, -50%) rotate(calc(var(--rot) * 0.55)) scale(1.05);
-            opacity: 0.95;
-        }
-        100% {
-            left: var(--ex);
-            top: var(--ey);
-            transform: translate(-50%, -50%) rotate(var(--rot)) scale(0.45);
-            opacity: 0;
-        }
-    }
-    .pc-vfx-funsai-shard {
-        position: absolute;
-        z-index: 67;
-        width: 24px;
-        height: 32px;
-        background: linear-gradient(145deg, #9FD5FF 0%, #266DB8 55%, #0D1C2E 100%);
-        border: 1.5px solid #D9EEFF;
-        clip-path: polygon(10% 0%, 100% 8%, 88% 100%, 0% 86%);
-        opacity: 0;
-        pointer-events: none;
-        animation: pcVfxFunsaiShard 0.64s cubic-bezier(0.22, 0.85, 0.32, 1) forwards;
     }
 
     /* 【覚醒】【超覚醒】【強化】：リザーブ等から飛来するコア粒の収束＋紅金バースト柱 */
