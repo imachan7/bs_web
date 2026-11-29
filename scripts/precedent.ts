@@ -61,6 +61,12 @@ function main(): void {
             const seen = new Set<string>()
             const picked = best.filter((p) => !seen.has(p.card.cardId) && (seen.add(p.card.cardId), true)).slice(0, top)
             console.log(`### ${cardId.replace(/-(\d+|X\d+)$/, "")}-${r[1]}`)
+            // シリーズ共通のキーワード（【Uハンド】【スピリットソウル】【Uトリガー】【召喚条件】など）は、文面が違っても同じ部品で書く。
+            // 同じキーワードを持つ実装済みカードを、言い回しの近さと別に必ず出す
+            for (const kw of new Set([...r[2]!.matchAll(/【([^】：:]+)/g)].map((m) => m[1]!))) {
+                const same = [...new Set(pool.filter((p) => p.clause.includes(`【${kw}`)).map((p) => p.card.cardId))]
+                console.log(same.length === 0 ? `- 【${kw}】：実装済みのカードなし（新しい共通部品。ULTIMATE_PARTS.md を見る）` : `- 【${kw}】：実装済み ${same.length} 枚（${same.slice(0, 4).join("・")}${same.length > 4 ? " ほか" : ""}）`)
+            }
             if (picked.length === 0) {
                 console.log("- 先例なし\n")
                 continue
