@@ -3,7 +3,8 @@
     import { cardImageUrl } from "../../cardArt"
     import { cardStore } from "../state/cards.svelte"
     import CardText from "./CardText.svelte"
-    import { deckCards } from "../state/deck.svelte"
+    import { deck, deckCards } from "../state/deck.svelte"
+    import { deckCoverOf, updateDeckCover } from "../state/savedDecks.svelte"
     import { detail, unpinDetail } from "../state/detail.svelte"
     import AdjustButtons from "./AdjustButtons.svelte"
 
@@ -13,6 +14,8 @@
     const card = $derived(cardStore.cards.find((c) => c.cardId === detail.cardId))
     const art = $derived(card ? cardImageUrl(card.cardId, "lg") : null)
     let artFailed = $state("")
+    const inDeckCount = $derived(card ? (deckCards.get(card.cardId) ?? 0) : 0)
+    const isCover = $derived(card !== undefined && deck.name.trim() !== "" && deckCoverOf(deck.name.trim()) === card.cardId)
 </script>
 
 <!-- スマホは片手で閉じられるよう、× を右上に置かず、下の「閉じる」とボタン以外のタップで閉じる（2026-11-24 ユーザー） -->
@@ -34,7 +37,15 @@
         <CardText {card} />
         <div class="adjust">
             <AdjustButtons {card} />
-            <span class="n">採用 {deckCards.get(card.cardId) ?? 0} 枚</span>
+            <span class="n">採用 {inDeckCount} 枚</span>
+            {#if !mobile && inDeckCount > 0}
+                <button
+                    type="button"
+                    class="cover-btn"
+                    class:is-cover={isCover}
+                    onclick={() => updateDeckCover(deck.name, isCover ? null : card.cardId)}
+                >{isCover ? "表紙に設定中" : "表紙にする"}</button>
+            {/if}
         </div>
     {/if}
     {#if mobile}<button type="button" class="closebar" onclick={() => (detail.mobile = false)}>閉じる</button>{/if}

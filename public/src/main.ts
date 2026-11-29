@@ -17,6 +17,7 @@ import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
 import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
+import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, setShowcaseCards } from "./ui/deckShowcase"
 import { randomId } from "../../shared/randomId"
 
 // socket.io クライアントは /socket.io/socket.io.js から読み込まれる
@@ -559,8 +560,9 @@ export function opponentOf(pid: PlayerId): PlayerId {
 
 
 window.addEventListener("storage", (e) => {
-    if (e.key === DECK_STORAGE_KEY) {
+    if (e.key === DECK_STORAGE_KEY || e.key === "bsweb:deckCovers") {
         rebuildDeckSelects()
+        refreshLobbyDeckShowcase()
     }
 })
 
@@ -742,17 +744,22 @@ async function init(): Promise<void> {
     // カードデータは弾ごとに分割されているため、結合済みを返すサーバーのAPIから取る
     const cards = (await (await fetch(assetUrl("/api/cards"))).json()) as CardData[]
     setCardDb(cards)
+    setShowcaseCards(cards)
     setDeckRecipes(await (await fetch("/api/deck-recipes")).json())
     // ページを読み直した・タブを開き直したときは、こちらから繋いで席に戻る（盤面を描くのにカードデータが要るので、読み終えてから）
     if (inMatch) socket.connect()
     rebuildDeckSelects()
     rememberDeckSelection()
+    installLobbyDeckShowcase()
     rememberLobbyInputs()
     setupEffectTooltip()
 
     // お知らせ（Gitコミット履歴）を非同期で取得・表示
     loadChangelog()
-    installSecretCardArt(showToast)
+    installSecretCardArt((msg) => {
+        showToast(msg)
+        refreshLobbyDeckShowcase()
+    })
     installDisplaySettings()
     installCardDock(cardButtonAction)
     installPayStages({ view: () => view, ui, rerender, submitPaying })

@@ -7,7 +7,11 @@
    ============================================================================ */
 
 /* ---- テーマ切替バー（PC幅のみ表示） ---- */
-#pc-theme-switcher {
+#pc-theme-switcher,
+#lobby-deck-showcase,
+#ai-deck-visual-btn,
+.shelf-row,
+.cover-btn {
     display: none;
 }
 
@@ -1792,5 +1796,597 @@
         background: var(--t-ok-bg);
         border-color: var(--t-ok);
         color: var(--t-ok-text);
+    }
+
+    /* ---- デッキビルダー：デッキ棚ボタン＆表紙カード設定ボタン ---- */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-row {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 8px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-btn {
+        flex: 1;
+        padding: 8px 10px;
+        font-size: 12.5px;
+        font-weight: 700;
+        background: var(--t-panel);
+        border: 1.5px solid var(--t-gold);
+        color: var(--t-gold);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .shelf-btn:hover {
+        background: var(--t-gold);
+        color: var(--t-gold-fg);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .cover-btn {
+        display: inline-flex;
+        align-items: center;
+        margin-left: auto;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        background: var(--t-panel);
+        border: 1px solid var(--t-gold);
+        color: var(--t-gold);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .cover-btn:hover,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .detail .cover-btn.is-cover {
+        background: var(--t-gold);
+        color: var(--t-gold-fg);
+    }
+}
+
+/* ============================================================================
+   4. PC グラフィカル・デッキケース選択（ロビー左レール＋AI欄＋共通デッキ棚モーダル）
+   ============================================================================ */
+@media (min-width: 900px) {
+    /* ロビー左レール：標準プルダウンの代わりに選択中デッキのパッケージカードを表示 */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .lobby-field-deck #deck-select {
+        display: none;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lobby-deck-showcase {
+        display: block;
+        margin-top: -6px;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .deck-showcase-card {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        padding: 0;
+        text-align: left;
+        background: var(--t-panel);
+        border: 1.5px solid var(--t-gold);
+        border-radius: 3px;
+        overflow: hidden;
+        cursor: pointer;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .deck-showcase-card:hover {
+        border-color: var(--t-gold-hover);
+        background: var(--t-surface);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .deck-showcase-card .deck-case-cover {
+        height: 112px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .deck-showcase-body {
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .deck-showcase-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--t-text);
+        line-height: 1.35;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .deck-showcase-meta {
+        font-size: 11.5px;
+        color: var(--t-muted);
+        font-variant-numeric: tabular-nums;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .deck-showcase-cta {
+        margin-top: 4px;
+        padding-top: 6px;
+        border-top: 1px solid var(--t-border);
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--t-gold);
+    }
+
+    /* AI対戦欄の相手デッキ選択トリガー */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode #ai-opp-deck-select {
+        display: none;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #ai-deck-visual-btn {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex: 1;
+        min-width: 0;
+        padding: 9px 11px;
+        background: var(--t-outer);
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: 2px;
+        color: var(--t-text);
+        font-size: 13px;
+        text-align: left;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #ai-deck-visual-btn:hover {
+        border-color: var(--t-gold);
+        background: var(--t-surface);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .ai-deck-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        flex-shrink: 0;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .ai-deck-code {
+        font-size: 10.5px;
+        font-weight: 700;
+        padding: 1px 5px;
+        border: 1px solid var(--t-border-strong);
+        background: var(--t-panel);
+        color: var(--t-gold);
+        flex-shrink: 0;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .ai-deck-name {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .ai-deck-arrow {
+        color: var(--t-muted);
+        flex-shrink: 0;
+    }
+
+    /* ---- 共通：グラフィカル・デッキ棚モーダル（ロビー＆デッキビルダー共用） ---- */
+    #pc-deck-picker-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 980;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(6, 8, 7, 0.8);
+        padding: 24px;
+    }
+
+    #pc-deck-picker-modal {
+        width: min(1160px, 94vw);
+        height: min(820px, 88vh);
+        display: flex;
+        flex-direction: column;
+        background: var(--t-desk, #171d19);
+        border: 2px solid var(--t-gold, #d4a64a);
+        border-radius: 3px;
+        color: var(--t-text, #f4efe4);
+        overflow: hidden;
+    }
+
+    .dp-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 20px;
+        background: var(--t-rail, #121714);
+        border-bottom: 1.5px solid var(--t-border-strong, #738377);
+    }
+
+    .dp-title {
+        font-family: var(--t-font-display, serif);
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        padding-left: 10px;
+        border-left: 3px solid var(--t-gold, #d4a64a);
+    }
+
+    .dp-head-actions {
+        display: flex;
+        gap: 8px;
+    }
+
+    .dp-close,
+    .dp-btn {
+        padding: 6px 14px;
+        font-size: 12.5px;
+        font-weight: 700;
+        background: var(--t-surface, #252e28);
+        border: 1px solid var(--t-border-strong, #738377);
+        border-radius: 2px;
+        color: var(--t-text, #f4efe4);
+        cursor: pointer;
+    }
+    .dp-close:hover,
+    .dp-btn:hover {
+        border-color: var(--t-gold, #d4a64a);
+        background: var(--t-surface-hover, #2e3932);
+    }
+
+    .dp-tools {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px 16px;
+        padding: 12px 20px;
+        background: var(--t-panel, #1d2420);
+        border-bottom: 1.5px solid var(--t-border, #4d5950);
+    }
+
+    .dp-tabs {
+        display: flex;
+        gap: 4px;
+    }
+
+    .dp-tab {
+        padding: 6px 14px;
+        font-size: 12.5px;
+        font-weight: 700;
+        background: var(--t-surface, #252e28);
+        border: 1px solid var(--t-border-strong, #738377);
+        border-radius: 2px;
+        color: var(--t-text, #f4efe4);
+        cursor: pointer;
+    }
+    .dp-tab.active {
+        background: var(--t-gold, #d4a64a);
+        border-color: var(--t-gold, #d4a64a);
+        color: var(--t-gold-fg, #111411);
+    }
+
+    .dp-colors {
+        display: flex;
+        gap: 4px;
+    }
+    .dp-color {
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        background: var(--t-surface, #252e28);
+        border: 1px solid var(--t-border-strong, #738377);
+        border-radius: 2px;
+        color: var(--t-text, #f4efe4);
+        cursor: pointer;
+    }
+    .dp-color.chip-red { border-bottom: 3px solid #D94E42; }
+    .dp-color.chip-purple { border-bottom: 3px solid #9D55DB; }
+    .dp-color.chip-green { border-bottom: 3px solid #42B85E; }
+    .dp-color.chip-white { border-bottom: 3px solid #E5E7EB; }
+    .dp-color.chip-yellow { border-bottom: 3px solid #E6C43E; }
+    .dp-color.chip-blue { border-bottom: 3px solid #4A8CF0; }
+    .dp-color.active.chip-red { background: #B83A2E; border-color: #B83A2E; color: #FFFFFF; }
+    .dp-color.active.chip-purple { background: #6E34A0; border-color: #6E34A0; color: #FFFFFF; }
+    .dp-color.active.chip-green { background: #2A7A42; border-color: #2A7A42; color: #FFFFFF; }
+    .dp-color.active.chip-white { background: #E5E7EB; border-color: #9CA3AF; color: #111827; }
+    .dp-color.active.chip-yellow { background: #C49A24; border-color: #C49A24; color: #111827; }
+    .dp-color.active.chip-blue { background: #2656A6; border-color: #2656A6; color: #FFFFFF; }
+
+    .dp-search {
+        margin-left: auto;
+        min-width: 220px;
+        padding: 7px 11px;
+        background: var(--t-outer, #0b0e0c);
+        border: 1.5px solid var(--t-border-strong, #738377);
+        border-radius: 2px;
+        color: var(--t-text, #f4efe4);
+        font-size: 13px;
+    }
+    .dp-search:focus {
+        outline: none;
+        border-color: var(--t-gold, #d4a64a);
+    }
+
+    .dp-grid-wrap {
+        flex: 1;
+        overflow-y: auto;
+        padding: 18px 20px 24px;
+    }
+
+    .dp-empty {
+        padding: 48px 16px;
+        text-align: center;
+        color: var(--t-muted, #b2ada0);
+        font-size: 14px;
+    }
+
+    .dp-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+        gap: 14px;
+    }
+
+    /* ---- デッキケース（パッケージ風グラフィカルカード） ---- */
+    .deck-case {
+        display: flex;
+        flex-direction: column;
+        background: var(--t-panel, #1d2420);
+        border: 1.5px solid var(--t-border-strong, #738377);
+        border-radius: 3px;
+        overflow: hidden;
+        transition: border-color 0.14s, transform 0.14s;
+    }
+    .deck-case:hover {
+        border-color: var(--t-gold, #d4a64a);
+        transform: translateY(-2px);
+    }
+    .deck-case.is-selected {
+        border: 2px solid var(--t-gold, #d4a64a);
+    }
+    .deck-case.is-invalid {
+        opacity: 0.65;
+    }
+
+    .deck-case-select {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        padding: 0;
+        border: none !important;
+        background: transparent !important;
+        color: inherit;
+        text-align: left;
+        cursor: pointer;
+        flex: 1;
+    }
+    .deck-case-select:disabled {
+        cursor: not-allowed;
+    }
+
+    /* デッキケースのカバー窓（イラストON時は切り札イラスト／OFF時は属性パッケージ意匠） */
+    .deck-case-cover {
+        position: relative;
+        height: 136px;
+        width: 100%;
+        padding: 8px 10px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        overflow: hidden;
+        background:
+            linear-gradient(
+                135deg,
+                color-mix(in srgb, var(--dc-main, #ef4444) 38%, #141916) 0%,
+                color-mix(in srgb, var(--dc-main, #ef4444) 24%, #101412) 48%,
+                color-mix(in srgb, var(--dc-sub, #ef4444) 34%, #0d110f) 100%
+            );
+        border-top: 4px solid var(--dc-main, #ef4444);
+    }
+
+    .deck-case-art {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 50% 18%;
+        opacity: 0;
+        pointer-events: none;
+    }
+    .deck-case-cover.has-art .deck-case-art {
+        opacity: 0.92;
+    }
+    .deck-case-cover.has-art::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+            to bottom,
+            rgba(8, 11, 9, 0.58) 0%,
+            rgba(8, 11, 9, 0.12) 42%,
+            rgba(8, 11, 9, 0.88) 100%
+        );
+        pointer-events: none;
+    }
+
+    .deck-case-top,
+    .deck-case-symbols,
+    .deck-case-ace {
+        position: relative;
+        z-index: 2;
+    }
+
+    .deck-case-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .deck-case-code {
+        padding: 2px 7px;
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        border-radius: 2px;
+        background: rgba(12, 16, 13, 0.86);
+        border: 1px solid var(--t-gold, #d4a64a);
+        color: var(--t-gold, #d4a64a);
+    }
+    .deck-case-code.custom {
+        background: var(--t-gold, #d4a64a);
+        color: var(--t-gold-fg, #111411);
+    }
+
+    .deck-case-count {
+        padding: 2px 7px;
+        font-size: 11px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        border-radius: 2px;
+        background: rgba(12, 16, 13, 0.86);
+        border: 1px solid rgba(244, 239, 228, 0.35);
+        color: #F4EFE4;
+    }
+    .deck-case-count.invalid {
+        border-color: var(--t-crimson-border, #cf5b4f);
+        color: var(--t-crimson-text, #fac0b9);
+    }
+
+    /* バトスピ公式風シンボルエンブレム */
+    .deck-case-symbols {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        margin: auto 0;
+    }
+    .deck-case-symbols img {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(255, 255, 255, 0.45);
+        background: rgba(0, 0, 0, 0.45);
+    }
+    .deck-case-cover.has-art .deck-case-symbols img {
+        width: 24px;
+        height: 24px;
+    }
+
+    .deck-case-ace {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 7px;
+        background: rgba(10, 13, 11, 0.86);
+        border: 1px solid rgba(244, 239, 228, 0.22);
+        border-radius: 2px;
+        min-width: 0;
+    }
+    .deck-case-ace-tag {
+        flex-shrink: 0;
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--t-gold, #d4a64a);
+    }
+    .deck-case-ace-name {
+        flex: 1;
+        min-width: 0;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #F4EFE4;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* 色構成バー */
+    .deck-case-cbar {
+        display: flex;
+        width: 100%;
+        height: 4px;
+        background: var(--t-outer, #0b0e0c);
+    }
+
+    .deck-case-info {
+        padding: 10px 12px 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .deck-case-title {
+        font-size: 13.5px;
+        font-weight: 700;
+        line-height: 1.38;
+        color: var(--t-text, #f4efe4);
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+    }
+
+    .deck-case-meta {
+        font-size: 11px;
+        color: var(--t-muted, #b2ada0);
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* マイデッキ下部の操作バー（表紙変更・編集・複製・削除） */
+    .deck-case-foot {
+        display: flex;
+        gap: 4px;
+        padding: 7px 10px 9px;
+        border-top: 1px solid var(--t-border, #4d5950);
+        background: var(--t-rail, #121714);
+    }
+
+    .deck-case-subbtn {
+        flex: 1;
+        padding: 4px 6px;
+        font-size: 11px;
+        font-weight: 700;
+        text-align: center;
+        text-decoration: none;
+        background: var(--t-surface, #252e28);
+        border: 1px solid var(--t-border-strong, #738377);
+        border-radius: 2px;
+        color: var(--t-text, #f4efe4);
+        cursor: pointer;
+    }
+    .deck-case-subbtn:hover {
+        border-color: var(--t-gold, #d4a64a);
+        color: var(--t-gold, #d4a64a);
+    }
+    .deck-case-subbtn.danger {
+        background: var(--t-crimson-bg, #301715);
+        border-color: var(--t-crimson-border, #cf5b4f);
+        color: var(--t-crimson-text, #fac0b9);
+    }
+
+    /* 表紙カード変更ピッカー */
+    .dp-cover-grid {
+        flex: 1;
+        overflow-y: auto;
+        padding: 18px 20px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+        grid-auto-rows: max-content;
+        gap: 10px;
+    }
+
+    .dp-cover-tile {
+        position: relative;
+        aspect-ratio: 675 / 985;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        text-align: left;
+        background: color-mix(in srgb, var(--dc-main, #ef4444) 36%, #141916);
+        border: 1.5px solid var(--t-border-strong, #738377);
+        border-radius: 3px;
+        overflow: hidden;
+        cursor: pointer;
+    }
+    .dp-cover-tile:hover {
+        border-color: var(--t-gold, #d4a64a);
+    }
+    .dp-cover-tile.selected {
+        border: 2.5px solid var(--t-gold, #d4a64a);
+    }
+    .dp-cover-tile img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        pointer-events: none;
+    }
+    .dp-cover-label {
+        position: relative;
+        z-index: 2;
+        padding: 4px 6px;
+        background: rgba(10, 13, 11, 0.88);
+        border-radius: 2px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #F4EFE4;
+        line-height: 1.3;
     }
 }

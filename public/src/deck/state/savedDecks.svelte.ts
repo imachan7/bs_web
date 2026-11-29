@@ -1,6 +1,23 @@
 // ブラウザ保存のデッキ。キーと形はロビー（ui/lobby.ts）と旧デッキ画面が読むので変えない
 import { deck, deckCards, replaceDeck } from "./deck.svelte"
 import { showToast } from "./toast.svelte"
+import { deleteDeckCover, getDeckCover, renameDeckCover, setDeckCover } from "../../ui/deckVisuals"
+
+// 表紙カード変更をリアクティブに反映するためのカウンタ
+export const coverEpoch = $state({ n: 0 })
+
+export function deckCoverOf(deckName: string): string | null {
+    void coverEpoch.n
+    return getDeckCover(deckName)
+}
+
+export function updateDeckCover(deckName: string, cardId: string | null): void {
+    const trimmed = deckName.trim()
+    if (!trimmed) return showToast("先にデッキ名を入力してください")
+    setDeckCover(trimmed, cardId)
+    coverEpoch.n++
+    showToast(cardId ? `「${trimmed}」の表紙カードを設定しました` : `「${trimmed}」の表紙を自動選出に戻しました`)
+}
 
 // ui/lobby.ts の DECK_STORAGE_KEY と同じ値。lobby.ts は main.ts を巻き込むので import しない
 const DECK_STORAGE_KEY = "bsweb:decks"
@@ -63,6 +80,8 @@ export function deleteSaved(name: string): void {
         const i = decks.findIndex((d) => d.name === name)
         if (i >= 0) decks.splice(i, 1)
     })
+    deleteDeckCover(name)
+    coverEpoch.n++
     showToast(`「${name}」を削除しました`)
 }
 
@@ -73,6 +92,11 @@ export function duplicateSaved(source: SavedDeck): void {
         rest.push({ name, cards: { ...source.cards }, updatedAt: new Date().toISOString() })
         decks.splice(0, decks.length, ...rest)
     })
+    const cover = getDeckCover(source.name)
+    if (cover) {
+        setDeckCover(name, cover)
+        coverEpoch.n++
+    }
     showToast(`「${name}」として複製しました`)
 }
 
@@ -83,6 +107,8 @@ export function renameSaved(oldName: string, newName: string): void {
         const target = decks.find((d) => d.name === oldName)
         if (target) target.name = newName
     })
+    renameDeckCover(oldName, newName)
+    coverEpoch.n++
     // 編集中のデッキなら名前欄も追従させる（古い名前のまま保存すると別のデッキができてしまう）
     if (deck.name.trim() === oldName) deck.name = newName
     showToast("名前を変更しました")

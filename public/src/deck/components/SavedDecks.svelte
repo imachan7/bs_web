@@ -3,8 +3,16 @@
     import { deckCards, replaceDeck } from "../state/deck.svelte"
     import { recipes, loadRecipes } from "../state/recipes.svelte"
     import { DECK_MIN_SIZE } from "../../../../data/constants"
+    import DeckShelfModal from "./DeckShelfModal.svelte"
 
     loadRecipes()
+    let shelfOpen = $state(false)
+    let shelfTab = $state<"custom" | "starter">("starter")
+
+    function openShelf(tab: "custom" | "starter") {
+        shelfTab = tab
+        shelfOpen = true
+    }
 
     function clear() {
         if (deckCards.size === 0) return
@@ -27,6 +35,10 @@
 
 <section>
     <h2>保存・読み込み</h2>
+    <div class="row shelf-row">
+        <button type="button" class="shelf-btn" onclick={() => openShelf("custom")}>マイデッキ棚（{saved.list.length}）</button>
+        <button type="button" class="shelf-btn" onclick={() => openShelf("starter")}>構築済みデッキ棚（{recipes.list.length}）</button>
+    </div>
     <div class="row">
         <button type="button" onclick={saveCurrentDeck}>ブラウザに保存</button>
         <button type="button" onclick={clear}>デッキを空にする</button>
@@ -61,6 +73,8 @@
         </div>
     {/if}
 </section>
+
+<DeckShelfModal open={shelfOpen} initialTab={shelfTab} onclose={() => (shelfOpen = false)} />
 
 <style>
     section { flex-shrink: 0; }
