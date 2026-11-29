@@ -109,13 +109,13 @@ scenario({
     expect: [tired("自分", N005), gone("相手", "相手のU", "アルティメット"), `相手.トラッシュ: なし → ${foeUltName(2000)}`],
     ignore: NOISE,
 })
-console.log("=== 005-3 動く：ブロックできるスピリットがいる間は、アルティメットでブロックできない（スピリットがブロックする） ===")
+console.log("=== 005-3 動く：スピリットとアルティメットがいれば、相手はどちらでもブロックでき、ライフでは受けられない ===")
 scenario({
     name: "sd26-005-3-spirit-first",
     start: atk5(2, { spirits: [{ card: VAN, label: "ブロッカー" }], ultimates: [{ card: foeUlt(2000), label: "相手のU" }] }),
     steps(t) {
         atkDecl(t)
-        t.actRejected("opp", { type: "block", instanceId: t.id("相手のU") })
+        // 【真・激突】はスピリット/アルティメットのどれでブロックするかを相手が選ぶ（表 005-3。2026-11-28 確認ページで ok）。ライフでは受けられない
         t.actRejected("opp", { type: "takeLife" })
         t.act("opp", { type: "block", instanceId: t.id("ブロッカー") })
         t.closeFlash()
