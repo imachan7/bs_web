@@ -1,6 +1,7 @@
 // 受け取った状態をDOMへ反映する描画処理
 import { isWaiting } from "../../shared/rules/waiting"
 import { onlyColors } from "../../shared/rules/symbols"
+import { battlers } from "../../shared/rules/level"
 import { summonPayOffOptions } from "../../shared/summonPayOff"
 import type {
     CardData,
@@ -331,9 +332,14 @@ function eventBannerText(ev: GameEvent, you: PlayerId): string | null {
 }
 
 // マジックの効果文から、使ったタイミングの部分（「フラッシュ：」以下など）だけを取り出す
-function magicEffectText(cardId: string, timing: "main" | "flash" | undefined): string {
+function magicEffectText(cardId: string, timing: "main" | "flash" | "triggerCounter" | undefined): string {
     const text = master(cardId).effect
     if (timing === undefined) return text
+    // 【トリガーカウンター】で発揮するのは「■」の行だけ（フラッシュ効果は発揮しない）
+    if (timing === "triggerCounter") {
+        const m = text.match(/■([\s\S]*?)(?=(メイン|フラッシュ)：|$)/)
+        return m ? m[1]!.trim() : text
+    }
     const head = timing === "flash" ? "フラッシュ：" : "メイン："
     const at = text.indexOf(head)
     if (at === -1) return text
@@ -584,7 +590,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
         }
         const mine = ev.pid === view.you
         if (ev.type === "magic" && layer) {
-            showDetailBanner(layer, "magic", `${mine ? "あなた" : "相手"}が ${ev.cardName} を使用${ev.timing === "flash" ? "（フラッシュ）" : ev.timing === "main" ? "（メイン）" : ""}`, ev.cardId !== undefined ? magicEffectText(ev.cardId, ev.timing) : "", mine, ev.timing)
+            showDetailBanner(layer, "magic", `${mine ? "あなた" : "相手"}が ${ev.cardName} を${ev.timing === "triggerCounter" ? "【トリガーカウンター】で使用" : `使用${ev.timing === "flash" ? "（フラッシュ）" : ev.timing === "main" ? "（メイン）" : ""}`}`, ev.cardId !== undefined ? magicEffectText(ev.cardId, ev.timing) : "", mine, ev.timing === "triggerCounter" ? "flash" : ev.timing)
             continue
         }
         if (ev.type === "burst" && layer) {
@@ -905,7 +911,7 @@ export function render(view: GameView, ui: UiState): void {
         single.textContent = "スピリット状態で召喚"
         choiceOptionsEl.appendChild(single)
         for (const hostId of ui.braveSummonSelect.candidateIds) {
-            const host = view.players[view.you].field.spirits.find((s) => s.instanceId === hostId)
+            const host = battlers(view.players[view.you]).find((s) => s.instanceId === hostId)
             if (host === undefined) continue
             const b = document.createElement("button")
             b.dataset.braveSummon = hostId
@@ -972,7 +978,7 @@ export function render(view: GameView, ui: UiState): void {
                 ? `💎 アタックのコスト: 残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
                 : ui.paying.forBlock !== undefined
                 ? `💎 ブロックのコスト: 残り ${remaining} コア。フィールドのコアを割り当てられます（そのまま確定すればリザーブから払います）`
-                : `💎 コアの支払い: 残り ${remaining} コア。フィールドのスピリット/ネクサス上のコアを割り当ててください（コストと置くコアのどちらにも使えます）`
+                : `💎 コアの支払い: 残り ${remaining} コア。フィールドのスピリット/アルティメット/ネクサス上のコアを割り当ててください（コストと置くコアのどちらにも使えます）`
         if (alt.kind === "handDiscard") {
             // 破棄する手札は「どれを捨てるか」を選ぶので、手札そのものをクリックさせる
             $("targeting-info").textContent =
@@ -1025,7 +1031,7 @@ export function render(view: GameView, ui: UiState): void {
         if (shinsokuCandidates.length > 0) {
             const buttons = shinsokuCandidates
                 .map((c) => {
-                    const inst = [...view.players[view.you].field.spirits, ...view.players[view.you].field.nexuses].find((s) => s.instanceId === c.instanceId)
+                    const inst = [...battlers(view.players[view.you]), ...view.players[view.you].field.nexuses].find((s) => s.instanceId === c.instanceId)
                     const name = inst ? master(inst.cardId).name : c.instanceId
                     const on = (ui.paying!.shinsokuAssistInstanceIds ?? []).includes(c.instanceId)
                     return `<button data-shinsokuassist="${c.instanceId}">${on ? "☑" : "☐"} ${name}を疲労させてコスト${c.discount}までを肩代わり</button>`
@@ -1040,7 +1046,7 @@ export function render(view: GameView, ui: UiState): void {
             const p = view.players[view.you]
             const buttons = payOffOptions
                 .map((o) => {
-                    const inst = [...p.field.spirits, ...p.field.combinedBraves].find((s) => s.instanceId === o.targetInstanceId)
+                    const inst = [...battlers(p), ...p.field.combinedBraves].find((s) => s.instanceId === o.targetInstanceId)
                     const name = inst ? master(inst.cardId).name : o.targetInstanceId
                     const on = ui.paying!.payOffInstanceId === o.targetInstanceId
                     const what = o.treatAs === "fullReduction" ? "軽減をすべて満たしたものとして扱う" : "そのコストぶん支払ったものとして扱う"

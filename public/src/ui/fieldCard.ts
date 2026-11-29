@@ -4,7 +4,7 @@ import type { CardInstance, Color, GameView, PlayerId } from "../../../server/sr
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl } from "../cardArt"
-import { activeConstraints, cantActByTimed, instCostCantAct, effectiveBp, hasGlobalConstraint, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, instanceSymbolUnits, instColors, instBaseCost } from "../../../shared/rules"
+import { activeConstraints, cantActByTimed, instCostCantAct, effectiveBp, hasGlobalConstraint, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost } from "../../../shared/rules"
 import { payingCardId, spendableNormals } from "./paying"
 import { coreAllocCanMove } from "./coreAllocSheet"
 import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbility, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
@@ -46,7 +46,7 @@ export function renderField(
     spiritZone.innerHTML = ""
     nexusZone.innerHTML = ""
 
-    for (const inst of player.field.spirits) {
+    for (const inst of battlers(player)) {
         spiritZone.appendChild(fieldCardEl(view, ui, inst, isMine, pid))
     }
     for (const inst of player.field.nexuses) {
@@ -174,13 +174,13 @@ export function fieldCardEl(
     const canDefend = isDefender && !view.isFlashTiming
     // ブロック判定用：現在のバトルのアタッカー（攻撃側は常にターンプレイヤー）
     const attacker = view.battle
-        ? view.players[view.turnPlayer].field.spirits.find(
+        ? battlers(view.players[view.turnPlayer]).find(
               (s) => s.instanceId === view.battle?.attackerInstanceId,
           )
         : undefined
 
     const el = document.createElement("div")
-    el.className = "card"
+    el.className = m.type === "ultimate" ? "card ultimate" : "card"
     el.style.setProperty("--c-main", `var(--c-${m.colors[0]})`)
     el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
     // 縁は**今の色**（合体したブレイヴ・付与された色を含む）。多色はカードの周りを等分に塗り分ける
@@ -375,13 +375,21 @@ export function fieldCardEl(
     const symbolsDiv = document.createElement("div")
     symbolsDiv.className = "symbols"
     const symbols = instanceSymbolUnits(inst)
-    if (symbols.length === 0) {
+    // 極は色ではないので instanceSymbolUnits に出ない。元のシンボルのぶんだけ極の印を先に並べる
+    const ultimateMarks = inst.colorless ? 0 : m.symbol.filter((s) => s === "ultimate").length
+    for (let i = 0; i < ultimateMarks; i++) {
+        const mark = document.createElement("span")
+        mark.className = "sym-icon bg-ultimate"
+        mark.dataset.colorLabel = ""
+        mark.title = "極シンボル"
+        symbolsDiv.appendChild(mark)
+    }
+    if (symbols.length === 0 && ultimateMarks === 0) {
         symbolsDiv.textContent = "無"
         symbolsDiv.style.color = "var(--text-muted)"
         symbolsDiv.style.fontSize = "10px"
-    } else {
-        symbols.forEach((colors) => symbolsDiv.appendChild(symbolIcon(displayOrder(colors))))
     }
+    symbols.forEach((colors) => symbolsDiv.appendChild(symbolIcon(displayOrder(colors))))
     el.appendChild(symbolsDiv)
 
 
@@ -706,7 +714,7 @@ export function fieldCardEl(
     } else {
         // 指定アタックの対象選択モード中：フィルタに合う相手スピリットのみ選択可能
         if (ui.directedAttack !== null) {
-            const attackerInst = view.players[view.you].field.spirits.find(
+            const attackerInst = battlers(view.players[view.you]).find(
                 (s) => s.instanceId === ui.directedAttack?.attackerInstanceId,
             )
             const attacker = attackerInst ? { pid: view.you, inst: attackerInst } : undefined

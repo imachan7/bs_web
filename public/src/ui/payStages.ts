@@ -2,7 +2,7 @@
 // 状態は PayingState の step／costAssigned／costReserve／placeReserve に持つ。①②は画面の上で分けて数えるだけで、
 // サーバーへ送る形（assigned の合計＝paySources）は変えない。リザーブの取り分はサーバーが残りから取るので送らない
 import type { CardInstance, GameView } from "../../../server/src/type"
-import { flashSummonFromHandNow, minLevelCores, ownHandKeyword, sokuPayableInstanceIds, summonLevelCostBonus, summonMinCores } from "../../../shared/rules"
+import { battlers, flashSummonFromHandNow, minLevelCores, ownHandKeyword, sokuPayableInstanceIds, summonLevelCostBonus, summonMinCores } from "../../../shared/rules"
 import { master } from "../renderer"
 import type { UiState } from "../renderer"
 import { payableFieldCores, payingCardId, payingStageFilled, payingStageNeeds, type PayingState } from "./paying"
@@ -26,7 +26,7 @@ const sum = (r: Record<string, number>): number => Object.values(r).reduce((a, b
 
 function fieldInsts(v: GameView): Inst[] {
     const p = v.players[v.you]
-    return [...p.field.spirits, ...p.field.nexuses]
+    return [...battlers(p), ...p.field.nexuses]
 }
 
 // 通常コアのリザーブ（[ソウルコア]は専用の選び方があるので数えない）
@@ -331,7 +331,7 @@ function levelFor(v: GameView, pay: PayingState, placed: number): number {
 }
 
 function vanishingNote(v: GameView, assigned: Record<string, number>): string {
-    const names = v.players[v.you].field.spirits
+    const names = battlers(v.players[v.you])
         .filter((sp) => (assigned[sp.instanceId] ?? 0) > 0 && sp.cores - (assigned[sp.instanceId] ?? 0) < minLevelCores(master(sp.cardId)))
         .map((sp) => master(sp.cardId).name)
     return names.length > 0 ? `⚠️ ${names.join("、")}が消滅します` : ""

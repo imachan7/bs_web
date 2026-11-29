@@ -2963,3 +2963,7 @@ body:has(#notice-banner:not(.hidden)) {
 #choice-options .pay-nav:has([data-skip-choice]) { display: flex; flex-direction: row; gap: 6px; }
 #choice-options .pay-nav:has([data-skip-choice]) > button { flex: 2 1 0; }
 #choice-options .pay-nav:has([data-skip-choice]) > [data-skip-choice] { flex: 1 1 0; white-space: nowrap; }
+
+/* アルティメットの縁：色と金が斜めに混ざる（案B。2026-11-29 ユーザー決定。見本は public/dev/ultimate-look.html）。
+   fieldCard.ts がインラインで --frame を入れるので、上書きには !important が要る */
+.spirit-zone .card.ultimate { --frame: linear-gradient(135deg, var(--c-main) 0%, var(--c-main) 18%, #f6dc8a 30%, #a37a1f 38%, var(--c-main) 50%, var(--c-sub) 62%, #f6dc8a 74%, #a37a1f 82%, var(--c-sub) 100%) !important; border-width: 4px; }
