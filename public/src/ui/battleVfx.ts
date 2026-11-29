@@ -1103,6 +1103,9 @@ function detectKeywordFromText(text: string): Keyword | null {
     return null
 }
 
+// 常在効果キーワードは発動演出を出さない
+const PASSIVE_KEYWORDS = new Set<Keyword>(["armor", "heavyArmor", "meisai"])
+
 function playKeywordVfx(
     kw: Keyword,
     sourceName: string,
@@ -1111,6 +1114,7 @@ function playKeywordVfx(
     sourceInstanceId?: string,
     explicitHeading?: string,
 ): void {
+    if (PASSIVE_KEYWORDS.has(kw)) return
     const layers = ensureLayers()
     if (!layers) return
 
@@ -1188,30 +1192,15 @@ function playKeywordVfx(
             break
         }
         case "batto": {
-            // 【抜刀】：鯉口を切る鍔の閃光 → 弧を描く日本刀の抜刀一閃 → 斬光線＆火花
+            // 【抜刀】：鯉口を切る閃光 → 鞘から白銀の刀身が一直線に引き抜かれる → 刃先の煌めき
             const fieldEl = document.getElementById(actorIsMine ? "my-spirits" : "opp-spirits")
             const target = cardPos ?? (fieldEl ? centerInBoard(fieldEl) : null)
             const cx = target ? target.x : window.innerWidth * 0.5
             const cy = target ? target.y : window.innerHeight * 0.52
 
-            // 1. 左下（鞘元）でキラッと光る鯉口フラッシュ
-            const glint = document.createElement("div")
-            glint.className = "pc-vfx-batto-glint"
-            glint.style.left = `${cx - 168}px`
-            glint.style.top = `${cy + 66}px`
-            layers.overlay.appendChild(glint)
-            window.setTimeout(() => glint.remove(), 480)
-
-            // 2. 左下から右上へ薙ぎ払う湾曲した抜刀軌跡（SVG 刀身＋黄金の残光＋火花）
-            drawBattoSlashSvg(layers.svg, cx, cy)
-
-            // 3. 斬撃ライン上の鋭利な白金フラッシュ
-            const cut = document.createElement("div")
-            cut.className = "pc-vfx-batto-cut"
-            cut.style.left = `${cx}px`
-            cut.style.top = `${cy}px`
-            layers.overlay.appendChild(cut)
-            window.setTimeout(() => cut.remove(), 820)
+            const stage = buildBattoUnsheatheStage(cx, cy)
+            layers.overlay.appendChild(stage)
+            window.setTimeout(() => stage.remove(), 1120)
             break
         }
         case "speed": {
@@ -1225,14 +1214,25 @@ function playKeywordVfx(
             break
         }
         case "gale": {
-            // 【暴風】：相手スピリット欄を斜めに吹き抜ける翠の烈風刃
+            // 【暴風】：相手スピリット欄を翠の渦巻き疾風が吹き抜け、スピリットを煽って疲労させる演出
             const targetZone = document.getElementById(actorIsMine ? "opp-spirits" : "my-spirits")
             const zPos = targetZone ? centerInBoard(targetZone) : null
-            const gale = document.createElement("div")
-            gale.className = "pc-vfx-kw-gale"
-            if (zPos) gale.style.top = `${zPos.y}px`
-            layers.overlay.appendChild(gale)
-            window.setTimeout(() => gale.remove(), 760)
+            if (zPos) {
+                drawBofuVortexSvg(layers.svg, zPos.x, zPos.y, Math.max(420, zPos.rect.width * 0.92))
+            }
+            if (targetZone) {
+                const cards = targetZone.querySelectorAll<HTMLElement>(".card")
+                cards.forEach((el, idx) => {
+                    el.classList.remove("vfx-bofu-blown")
+                    void el.offsetWidth
+                    el.style.animationDelay = `${idx * 55}ms`
+                    el.classList.add("vfx-bofu-blown")
+                    window.setTimeout(() => {
+                        el.classList.remove("vfx-bofu-blown")
+                        el.style.animationDelay = ""
+                    }, 760)
+                })
+            }
             break
         }
         case "curse": {
@@ -1248,35 +1248,105 @@ function playKeywordVfx(
             break
         }
         case "crush": {
-            // 【粉砕】【大粉砕】【水流】：相手デッキに蒼い粉砕ショック枠
+            // 【粉砕】【大粉砕】【水流】：相手デッキにひび割れ衝撃＋カード片が相手トラッシュへ飛散
             const oppDeck = document.getElementById(actorIsMine ? "mat-deck-opp" : "mat-deck-self")
+            const oppTrash = document.getElementById(actorIsMine ? "mat-trash-opp" : "mat-trash-self")
             if (oppDeck) {
                 oppDeck.classList.remove("vfx-deck-mill")
                 void oppDeck.offsetWidth
                 oppDeck.classList.add("vfx-deck-mill")
-                window.setTimeout(() => oppDeck.classList.remove("vfx-deck-mill"), 700)
+                window.setTimeout(() => oppDeck.classList.remove("vfx-deck-mill"), 720)
                 const dPos = centerInBoard(oppDeck)
+                const tPos = oppTrash ? centerInBoard(oppTrash) : null
                 if (dPos) {
+                    drawFunsaiCrackSvg(layers.svg, dPos.x, dPos.y)
                     const shatter = document.createElement("div")
                     shatter.className = "pc-vfx-kw-crush"
                     shatter.style.left = `${dPos.x}px`
                     shatter.style.top = `${dPos.y}px`
                     layers.overlay.appendChild(shatter)
                     window.setTimeout(() => shatter.remove(), 780)
+
+                    // デッキからトラッシュへ破棄されるカード片（大粉砕は多め）
+                    const shardCount = kw === "daifunsai" ? 8 : 5
+                    const tx = tPos ? tPos.x : dPos.x
+                    const ty = tPos ? tPos.y : dPos.y - 120
+                    for (let i = 0; i < shardCount; i++) {
+                        const shard = document.createElement("div")
+                        shard.className = "pc-vfx-funsai-shard"
+                        const spreadX = (i - (shardCount - 1) / 2) * 26
+                        const spreadY = ((i % 2 === 0 ? -1 : 1) * 18)
+                        shard.style.setProperty("--sx", `${dPos.x + spreadX * 0.25}px`)
+                        shard.style.setProperty("--sy", `${dPos.y + spreadY * 0.25}px`)
+                        shard.style.setProperty("--mx", `${(dPos.x + tx) / 2 + spreadX}px`)
+                        shard.style.setProperty("--my", `${(dPos.y + ty) / 2 + spreadY - 24}px`)
+                        shard.style.setProperty("--ex", `${tx}px`)
+                        shard.style.setProperty("--ey", `${ty}px`)
+                        shard.style.setProperty("--rot", `${(i % 2 === 0 ? 1 : -1) * (140 + i * 35)}deg`)
+                        shard.style.animationDelay = `${60 + i * 48}ms`
+                        layers.overlay.appendChild(shard)
+                        window.setTimeout(() => shard.remove(), 920)
+                    }
                 }
             }
             break
         }
         case "awaken": {
-            // 【覚醒】【超覚醒】【強化】：発動カードから立ち上る紅金の収束柱
-            if (cardPos) {
+            // 【覚醒】【超覚醒】【Re覚醒】【強化】：リザーブ＆盤面から光のコア粒が飛来・収束 → 紅金の覚醒バースト
+            const fieldEl = document.getElementById(actorIsMine ? "my-spirits" : "opp-spirits")
+            const dest = cardPos ?? (fieldEl ? centerInBoard(fieldEl) : null)
+            const reserveEl = document.getElementById(actorIsMine ? "mat-reserve-self" : "mat-reserve-opp")
+            const resPos = reserveEl ? centerInBoard(reserveEl) : null
+
+            if (dest) {
+                const sources: Array<{ x: number; y: number }> = []
+                if (resPos) {
+                    sources.push(
+                        { x: resPos.x - 16, y: resPos.y - 6 },
+                        { x: resPos.x + 12, y: resPos.y + 8 },
+                        { x: resPos.x - 4, y: resPos.y + 14 },
+                        { x: resPos.x + 18, y: resPos.y - 10 },
+                    )
+                }
+                // 周囲のフィールドからもコア粒を集結させる
+                sources.push(
+                    { x: dest.x - 155, y: dest.y + 34 },
+                    { x: dest.x + 150, y: dest.y + 28 },
+                    { x: dest.x + 115, y: dest.y - 46 },
+                )
+
+                if (resPos) {
+                    drawCurvedReturnArc(layers.svg, resPos.x, resPos.y, dest.x, dest.y, "#F0C96A", "deck")
+                }
+
+                sources.forEach((src, i) => {
+                    const orb = document.createElement("div")
+                    orb.className = "pc-vfx-awaken-orb"
+                    orb.style.setProperty("--sx", `${src.x}px`)
+                    orb.style.setProperty("--sy", `${src.y}px`)
+                    orb.style.setProperty("--ex", `${dest.x}px`)
+                    orb.style.setProperty("--ey", `${dest.y}px`)
+                    orb.style.animationDelay = `${i * 34}ms`
+                    layers.overlay.appendChild(orb)
+                    window.setTimeout(() => orb.remove(), 760)
+                })
+
+                // コア集結の瞬間に立ち上る紅金の収束柱＋衝撃リング
                 const pillar = document.createElement("div")
                 pillar.className = "pc-vfx-kw-awaken"
-                pillar.style.left = `${cardPos.x}px`
-                pillar.style.top = `${cardPos.y}px`
+                pillar.style.left = `${dest.x}px`
+                pillar.style.top = `${dest.y}px`
                 pillar.style.setProperty("--vfx-kw-color", spec.color)
                 layers.overlay.appendChild(pillar)
-                window.setTimeout(() => pillar.remove(), 820)
+                window.setTimeout(() => pillar.remove(), 980)
+
+                const burst = document.createElement("div")
+                burst.className = "pc-vfx-awaken-burst"
+                burst.style.left = `${dest.x}px`
+                burst.style.top = `${dest.y}px`
+                burst.style.setProperty("--vfx-kw-color", spec.color)
+                layers.overlay.appendChild(burst)
+                window.setTimeout(() => burst.remove(), 960)
             }
             break
         }
@@ -1344,8 +1414,65 @@ function playKeywordVfx(
             }
             break
         }
+        case "soul": {
+            if (kw === "fushi") {
+                // 【不死】：自分のトラッシュから紫の霊火＆カード残像が這い上がって蘇生する演出
+                const trashEl = document.getElementById(actorIsMine ? "mat-trash-self" : "mat-trash-opp")
+                const fieldEl = document.getElementById(actorIsMine ? "my-spirits" : "opp-spirits")
+                const tPos = trashEl ? centerInBoard(trashEl) : null
+                const dest = cardPos ?? (fieldEl ? centerInBoard(fieldEl) : null)
+
+                if (trashEl) {
+                    trashEl.classList.remove("vfx-trash-revive")
+                    void trashEl.offsetWidth
+                    trashEl.classList.add("vfx-trash-revive")
+                    window.setTimeout(() => trashEl.classList.remove("vfx-trash-revive"), 860)
+                }
+                if (tPos) {
+                    // トラッシュから立ち昇る紫の霊火（5発）
+                    for (let i = 0; i < 5; i++) {
+                        const wisp = document.createElement("div")
+                        wisp.className = "pc-vfx-fushi-wisp"
+                        wisp.style.left = `${tPos.x + (i - 2) * 18}px`
+                        wisp.style.top = `${tPos.y}px`
+                        wisp.style.animationDelay = `${i * 55}ms`
+                        layers.overlay.appendChild(wisp)
+                        window.setTimeout(() => wisp.remove(), 860)
+                    }
+                }
+                if (tPos && dest) {
+                    drawCurvedReturnArc(layers.svg, tPos.x, tPos.y, dest.x, dest.y, "#B366F0", "bounce")
+                    const phantom = document.createElement("div")
+                    phantom.className = "pc-vfx-fushi-phantom"
+                    phantom.style.setProperty("--sx", `${tPos.x}px`)
+                    phantom.style.setProperty("--sy", `${tPos.y}px`)
+                    phantom.style.setProperty("--ex", `${dest.x}px`)
+                    phantom.style.setProperty("--ey", `${dest.y}px`)
+                    layers.overlay.appendChild(phantom)
+                    window.setTimeout(() => phantom.remove(), 820)
+                }
+                if (dest) {
+                    const seal = document.createElement("div")
+                    seal.className = "pc-vfx-fushi-seal"
+                    seal.style.left = `${dest.x}px`
+                    seal.style.top = `${dest.y}px`
+                    layers.overlay.appendChild(seal)
+                    window.setTimeout(() => seal.remove(), 960)
+                }
+                break
+            }
+            if (cardPos) {
+                const ring = document.createElement("div")
+                ring.className = "pc-vfx-ring ace"
+                ring.style.left = `${cardPos.x}px`
+                ring.style.top = `${cardPos.y}px`
+                ring.style.setProperty("--vfx-color", spec.color)
+                layers.overlay.appendChild(ring)
+                window.setTimeout(() => ring.remove(), 800)
+            }
+            break
+        }
         case "radiance":
-        case "soul":
         case "chain": {
             if (cardPos) {
                 const ring = document.createElement("div")
@@ -1627,77 +1754,166 @@ function drawSokuZipTrail(
     window.setTimeout(() => g.remove(), 620)
 }
 
-function drawBattoSlashSvg(svg: SVGSVGElement, cx: number, cy: number): void {
+// 【抜刀】：鞘（さや）から白銀の刀身を軸に沿ってスッと引き抜く専用SVGステージ
+function buildBattoUnsheatheStage(cx: number, cy: number): HTMLElement {
+    const stage = document.createElement("div")
+    stage.className = "pc-vfx-batto-stage"
+    stage.style.left = `${cx}px`
+    stage.style.top = `${cy}px`
+
+    const clipId = `batto-mouth-${Date.now()}`
+    const gradId = `batto-steel-${Date.now()}`
+    const glintId = `batto-glint-${Date.now()}`
+
+    // 左に黒漆の鞘（x=12..198）、右に柄＆鍔が収まった状態から、
+    // 鯉口を切る閃光→刀身＋鍔＋柄が右へ一直線に引き抜かれ、クリップ境界（x=196）から白銀の刀身が現れる
+    stage.innerHTML = `
+        <svg class="pc-vfx-batto-weapon" viewBox="0 0 520 120" width="520" height="120" aria-hidden="true">
+            <defs>
+                <clipPath id="${clipId}">
+                    <rect x="194" y="0" width="330" height="120" />
+                </clipPath>
+                <linearGradient id="${gradId}" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#FFFFFF" />
+                    <stop offset="38%" stop-color="#E6F0FA" />
+                    <stop offset="56%" stop-color="#9DB2C6" />
+                    <stop offset="100%" stop-color="#D4E2F0" />
+                </linearGradient>
+                <linearGradient id="${glintId}" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="rgba(255,255,255,0)" />
+                    <stop offset="50%" stop-color="rgba(255,252,235,0.95)" />
+                    <stop offset="100%" stop-color="rgba(255,255,255,0)" />
+                </linearGradient>
+            </defs>
+            <!-- 鞘から引き抜かれる刀身（鞘の口 x>=194 のみ表示） -->
+            <g clip-path="url(#${clipId})">
+                <g class="pc-vfx-batto-draw-group">
+                    <!-- 刀身（緩やかな反りと切っ先） -->
+                    <path d="M 10 55 L 222 52 L 222 65 L 10 64 Z" fill="url(#${gradId})" stroke="#FFFFFF" stroke-width="0.8" />
+                    <path d="M -20 55 L 12 55 L 12 64 L -6 64 Q -22 62 -32 57 Z" fill="url(#${gradId})" />
+                    <!-- 刃文ハイライト -->
+                    <line x1="-18" y1="56.5" x2="220" y2="54" stroke="#FFFFFF" stroke-width="1.6" />
+                    <!-- 抜き切った直後に走る白刃の煌めき -->
+                    <rect class="pc-vfx-batto-blade-glint" x="-40" y="48" width="76" height="24" fill="url(#${glintId})" />
+                </g>
+            </g>
+            <!-- 鍔（つば）と柄（つか）：刀身と一緒に右へ引き抜かれる -->
+            <g class="pc-vfx-batto-draw-group">
+                <!-- 金色の鍔 -->
+                <rect x="200" y="34" width="9" height="49" rx="2" fill="#E2B857" stroke="#FFF3C2" stroke-width="1.2" />
+                <!-- 柄（黒地＋金の菱巻き） -->
+                <rect x="209" y="51" width="78" height="15" rx="2" fill="#181C20" stroke="#D4A64A" stroke-width="1.2" />
+                <path d="M 218 51 L 228 66 M 234 51 L 244 66 M 250 51 L 260 66 M 266 51 L 276 66" stroke="#C89B3C" stroke-width="2" />
+                <path d="M 228 51 L 218 66 M 244 51 L 234 66 M 260 51 L 250 66 M 276 51 L 266 66" stroke="#C89B3C" stroke-width="1.6" />
+                <!-- 柄頭（つかがしら） -->
+                <rect x="285" y="50" width="7" height="17" rx="1.5" fill="#E2B857" />
+            </g>
+            <!-- 鞘（さや）：抜刀の反動でわずかに左へ引く -->
+            <g class="pc-vfx-batto-scabbard">
+                <path d="M 16 53 L 196 49 L 196 68 L 16 67 Q 8 60 16 53 Z" fill="#14181C" stroke="#8C99A6" stroke-width="1.4" />
+                <!-- 鞘の栗形・下げ緒アクセント -->
+                <rect x="136" y="49" width="16" height="19" fill="#9E2B25" opacity="0.88" />
+                <!-- 鯉口（こいくち）の金金具 -->
+                <rect x="188" y="48.5" width="9" height="20" fill="#D4A64A" stroke="#FFF2B8" stroke-width="1" />
+                <!-- 鞘尻（こじり）金具 -->
+                <path d="M 16 53 L 26 52.8 L 26 67.2 L 16 67 Q 8 60 16 53 Z" fill="#D4A64A" />
+            </g>
+            <!-- 鞘口から飛び散る抜刀火花＆風切り線 -->
+            <g class="pc-vfx-batto-mouth-sparks">
+                <line x1="198" y1="54" x2="246" y2="32" stroke="#FFF1B8" stroke-width="2" />
+                <line x1="198" y1="62" x2="252" y2="82" stroke="#E2B857" stroke-width="1.8" />
+                <line x1="202" y1="58" x2="278" y2="58" stroke="#FFFFFF" stroke-width="2.2" />
+            </g>
+        </svg>
+        <div class="pc-vfx-batto-koiguchi-glint"></div>
+    `
+    return stage
+}
+
+// 【暴風】：相手スピリット欄を横切る翠の渦巻き疾風リボン（SVG）
+function drawBofuVortexSvg(svg: SVGSVGElement, cx: number, cy: number, width: number): void {
     const ns = "http://www.w3.org/2000/svg"
     const g = document.createElementNS(ns, "g")
-    g.setAttribute("class", "pc-vfx-batto-svg")
+    g.setAttribute("class", "pc-vfx-bofu-svg")
 
-    // 左下（鞘元）から右上へ鋭く振り抜く三日月型の抜刀アーク
-    const x0 = cx - 178
-    const y0 = cy + 72
-    const x1 = cx + 216
-    const y1 = cy - 88
-    const ctrlX = cx - 12
-    const ctrlY = cy - 78
-    const approxLen = 520
+    const halfW = width / 2
+    const xL = cx - halfW
+    const xR = cx + halfW
+    const len = Math.ceil(width * 1.45)
 
-    // 1. 黄金の抜刀オーラ弧（太い残光）
-    const wake = document.createElementNS(ns, "path")
-    wake.setAttribute("d", `M ${x0} ${y0} Q ${ctrlX} ${ctrlY} ${x1} ${y1}`)
-    wake.setAttribute("fill", "none")
-    wake.setAttribute("stroke", "#E2B857")
-    wake.setAttribute("stroke-width", "16")
-    wake.setAttribute("stroke-linecap", "round")
-    wake.setAttribute("opacity", "0.52")
-    wake.style.setProperty("--vfx-len", String(approxLen))
-    wake.setAttribute("class", "pc-vfx-batto-arc wake")
-    g.appendChild(wake)
-
-    // 2. 鋼銀の刀身アーク（中太）
-    const steel = document.createElementNS(ns, "path")
-    steel.setAttribute("d", `M ${x0} ${y0} Q ${ctrlX} ${ctrlY} ${x1} ${y1}`)
-    steel.setAttribute("fill", "none")
-    steel.setAttribute("stroke", "#E4EDF5")
-    steel.setAttribute("stroke-width", "7")
-    steel.setAttribute("stroke-linecap", "round")
-    steel.style.setProperty("--vfx-len", String(approxLen))
-    steel.setAttribute("class", "pc-vfx-batto-arc steel")
-    g.appendChild(steel)
-
-    // 3. 白刃の鋭利な刃先ライン（純白コア）
-    const edge = document.createElementNS(ns, "path")
-    edge.setAttribute("d", `M ${x0} ${y0} Q ${ctrlX} ${ctrlY - 4} ${x1 + 12} ${y1 - 4}`)
-    edge.setAttribute("fill", "none")
-    edge.setAttribute("stroke", "#FFFFFF")
-    edge.setAttribute("stroke-width", "2.5")
-    edge.setAttribute("stroke-linecap", "round")
-    edge.style.setProperty("--vfx-len", String(approxLen))
-    edge.setAttribute("class", "pc-vfx-batto-arc edge")
-    g.appendChild(edge)
-
-    // 4. 刀の軌跡に沿って飛び散る鋭い金属火花（6本）
-    const sparks: ReadonlyArray<[number, number, number, number]> = [
-        [cx - 88, cy + 8, cx - 122, cy - 18],
-        [cx - 24, cy - 22, cx - 44, cy - 58],
-        [cx + 38, cy - 38, cx + 62, cy - 76],
-        [cx + 96, cy - 52, cx + 138, cy - 78],
-        [cx + 22, cy - 14, cx + 56, cy + 12],
-        [cx - 48, cy + 16, cx - 22, cy + 44],
+    const ribbons: ReadonlyArray<{ d: string; color: string; w: number; delay: string }> = [
+        {
+            d: `M ${xL} ${cy + 26} C ${cx - halfW * 0.45} ${cy - 68}, ${cx + halfW * 0.1} ${cy + 64}, ${xR} ${cy - 28}`,
+            color: "#29B35C",
+            w: 11,
+            delay: "0s",
+        },
+        {
+            d: `M ${xL + 18} ${cy - 22} C ${cx - halfW * 0.25} ${cy + 62}, ${cx + halfW * 0.35} ${cy - 64}, ${xR - 12} ${cy + 20}`,
+            color: "#7AF2A6",
+            w: 5.5,
+            delay: "0.06s",
+        },
+        {
+            d: `M ${xL - 10} ${cy} C ${cx - halfW * 0.35} ${cy - 44}, ${cx + halfW * 0.25} ${cy + 44}, ${xR + 10} ${cy - 6}`,
+            color: "#E4FFF0",
+            w: 2.6,
+            delay: "0.11s",
+        },
     ]
-    for (const [sx1, sy1, sx2, sy2] of sparks) {
-        const sp = document.createElementNS(ns, "line")
-        sp.setAttribute("x1", String(sx1))
-        sp.setAttribute("y1", String(sy1))
-        sp.setAttribute("x2", String(sx2))
-        sp.setAttribute("y2", String(sy2))
-        sp.setAttribute("stroke", "#FFF1B8")
-        sp.setAttribute("stroke-width", "2")
-        sp.setAttribute("class", "pc-vfx-batto-spark")
-        g.appendChild(sp)
+
+    for (const r of ribbons) {
+        const p = document.createElementNS(ns, "path")
+        p.setAttribute("d", r.d)
+        p.setAttribute("fill", "none")
+        p.setAttribute("stroke", r.color)
+        p.setAttribute("stroke-width", String(r.w))
+        p.setAttribute("stroke-linecap", "round")
+        p.style.setProperty("--vfx-len", String(len))
+        p.style.animationDelay = r.delay
+        p.setAttribute("class", "pc-vfx-bofu-ribbon")
+        g.appendChild(p)
     }
 
     svg.appendChild(g)
-    window.setTimeout(() => g.remove(), 820)
+    window.setTimeout(() => g.remove(), 860)
+}
+
+// 【粉砕】【大粉砕】：相手デッキ上に走る蒼白のひび割れ亀裂（SVG）
+function drawFunsaiCrackSvg(svg: SVGSVGElement, cx: number, cy: number): void {
+    const ns = "http://www.w3.org/2000/svg"
+    const g = document.createElementNS(ns, "g")
+    g.setAttribute("class", "pc-vfx-funsai-cracks")
+
+    const cracks = [
+        `M ${cx} ${cy} L ${cx - 22} ${cy - 18} L ${cx - 48} ${cy - 42}`,
+        `M ${cx} ${cy} L ${cx + 26} ${cy - 14} L ${cx + 52} ${cy - 36}`,
+        `M ${cx} ${cy} L ${cx + 18} ${cy + 24} L ${cx + 44} ${cy + 46}`,
+        `M ${cx} ${cy} L ${cx - 24} ${cy + 16} L ${cx - 46} ${cy + 44}`,
+        `M ${cx} ${cy} L ${cx + 4} ${cy - 30} L ${cx - 10} ${cy - 54}`,
+        `M ${cx} ${cy} L ${cx - 6} ${cy + 28} L ${cx + 12} ${cy + 52}`,
+    ]
+    for (const d of cracks) {
+        const glow = document.createElementNS(ns, "path")
+        glow.setAttribute("d", d)
+        glow.setAttribute("fill", "none")
+        glow.setAttribute("stroke", "#3B95E6")
+        glow.setAttribute("stroke-width", "5")
+        glow.setAttribute("opacity", "0.75")
+        glow.setAttribute("class", "pc-vfx-funsai-crack-line")
+        g.appendChild(glow)
+
+        const core = document.createElementNS(ns, "path")
+        core.setAttribute("d", d)
+        core.setAttribute("fill", "none")
+        core.setAttribute("stroke", "#E6F5FF")
+        core.setAttribute("stroke-width", "1.8")
+        core.setAttribute("class", "pc-vfx-funsai-crack-line")
+        g.appendChild(core)
+    }
+
+    svg.appendChild(g)
+    window.setTimeout(() => g.remove(), 760)
 }
 
 function drawCurvedReturnArc(
@@ -2241,10 +2457,11 @@ export function previewBattleVfx(kind: string): void {
                 bofu: "剣王獣ビャク・ガロウ",
                 jugeki: "魔界七将デスペラード",
                 funsai: "機動要塞キャッスル・ゴレム",
+                daifunsai: "機動要塞キャッスル・ゴレム",
+                awaken: "龍皇ジークフリード",
                 superAwaken: "超神星龍ジークヴルム・ノヴァ",
                 seimei: "幻獣王リーン",
                 kyoshu: "巨人大帝アレクサンダー",
-                armor: "要塞皇オーディーン",
                 hyoheki: "鎧神機ヴァルハランス",
                 kobo: "大天使イスフィール",
                 tensho: "魔龍帝ジークフリード",
@@ -2253,7 +2470,6 @@ export function previewBattleVfx(kind: string): void {
                 kyoka: "龍の覇王ジーク・ヤマト・フリード",
                 batto: "光輝龍皇シャイニング・ドラゴン・アーク",
                 bunshin: "烈の覇王セイリュービ",
-                meisai: "黒皇機獣ダークネス・グリフォン",
             }
             const myCard = document.querySelector<HTMLElement>("#my-spirits .card")
             playKeywordVfx(kw, sampleNames[kw] ?? KEYWORD_VFX_MAP[kw].label, true, "on", myCard?.dataset.instanceId)
@@ -2507,22 +2723,21 @@ const STUDIO_SECTIONS: readonly StudioSection[] = [
         items: [
             { id: "kw:clash", label: "【激突】", tone: "red" },
             { id: "kw:soku", label: "【神速】", tone: "green" },
+            { id: "kw:batto", label: "【抜刀】", tone: "gold" },
             { id: "kw:bofu", label: "【暴風】", tone: "green" },
-            { id: "kw:jugeki", label: "【呪撃】", tone: "purple" },
             { id: "kw:funsai", label: "【粉砕】", tone: "blue" },
+            { id: "kw:awaken", label: "【覚醒】", tone: "red" },
             { id: "kw:superAwaken", label: "【超覚醒】", tone: "gold" },
+            { id: "kw:fushi", label: "【不死】", tone: "purple" },
+            { id: "kw:jugeki", label: "【呪撃】", tone: "purple" },
             { id: "kw:seimei", label: "【聖命】", tone: "yellow" },
             { id: "kw:kyoshu", label: "【強襲】", tone: "red" },
-            { id: "kw:armor", label: "【装甲】", tone: "white" },
             { id: "kw:hyoheki", label: "【氷壁】", tone: "white" },
             { id: "kw:kobo", label: "【光芒】", tone: "yellow" },
             { id: "kw:tensho", label: "【転召】", tone: "gold" },
-            { id: "kw:fushi", label: "【不死】", tone: "purple" },
             { id: "kw:rensa", label: "【連鎖】", tone: "gold" },
             { id: "kw:kyoka", label: "【強化】", tone: "red" },
-            { id: "kw:batto", label: "【抜刀】", tone: "gold" },
             { id: "kw:bunshin", label: "【分身】", tone: "green" },
-            { id: "kw:meisai", label: "【迷彩】", tone: "green" },
         ],
     },
     {
