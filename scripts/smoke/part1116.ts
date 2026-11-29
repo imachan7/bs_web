@@ -194,7 +194,7 @@ const magicSetup = (cores: number, hand: string[]) => ({
     me: { spirits: [{ card: C002, cores }] },
     opp: { hand, spirits: [{ card: foe(1000), label: "攻撃役" }, { card: foe(1000), label: "標的" }] },
 })
-console.log("=== 002-3 動く：Lv2 のアスケラは相手のマジックの破壊の対象に選べず、破壊されない（ほかの標的が壊れる） ===")
+console.log("=== 002-3 動く：Lv2 のアスケラは相手のマジックの破壊の対象には選べるが、破壊されない ===")
 scenario({
     name: "sd25-002-3-lv2",
     start: magicSetup(2, [FLAME]),
@@ -202,11 +202,11 @@ scenario({
         t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
         t.act("me", { type: "pass" })
         t.act("opp", { type: "castMagic", handIndex: 0, timing: "flash" })
-        t.actRejected("opp", pick(t, N002)())
-        t.act("opp", pick(t, "標的")())
+        // 「破壊されない」は対象に取られることを防がない（Q1711・EFFECT_GATE。2026-10-30 ユーザー確認）。選べるが破壊されない
+        t.act("opp", pick(t, N002)())
         t.closeFlash()
     },
-    expect: [tired("相手", "攻撃役"), gone("相手", "標的"), `相手.手札: ${FLAME_NAME} → なし`, `相手.トラッシュ: なし → ${nm(FLAME, foe(1000))}`],
+    expect: [tired("相手", "攻撃役"), `相手.手札: ${FLAME_NAME} → なし`, `相手.トラッシュ: なし → ${FLAME_NAME}`],
     ignore: NOISE,
 })
 console.log("=== 002-3 動かない：Lv1 のアスケラは相手のマジックで破壊される ===")

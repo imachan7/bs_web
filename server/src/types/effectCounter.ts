@@ -89,3 +89,4 @@ export type EffectCounter =
     // トラッシュ内の同名カードは区別しない簡略化）
     | { const: number } // 定数（減算算術の被減数に使う。【地鳴：N】のN）
     | "selfBofuCount"
+    | "uTriggerHits" // 【Uトリガー】の中でヒットした札の枚数（uTriggerStart が action.count に書き換えて運ぶ）

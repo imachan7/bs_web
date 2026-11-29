@@ -6,5 +6,181 @@
         "カードの効果を実装したら、この一覧から該当 cardId を消すこと（消し忘れも検出される）。",
         "「意図的に実装しない」ものは data/card-notes.json に理由を書けば、そちらで宣言済みとして扱われる。"
     ],
-    "known": {}
+    "known": {
+        "SD26-001": {
+            "name": "スラスト・シェパード",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD26-002": {
+            "name": "リューマン・チャージャー",
+            "textBlocks": 2,
+            "implCount": 0
+        },
+        "SD26-003": {
+            "name": "リューマン・ウィソード",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD26-004": {
+            "name": "リューマン・リベリオン",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD26-005": {
+            "name": "テスタロッサ・ドラゴン",
+            "textBlocks": 2,
+            "implCount": 0
+        },
+        "SD26-006": {
+            "name": "アルティメット・ブロンズ・ヴルム",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD26-007": {
+            "name": "リューマン・スカイハイ",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD26-008": {
+            "name": "アルティメット・ドラコレックス",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD26-009": {
+            "name": "火槍アルタイル",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD26-010": {
+            "name": "炎星斧エルナト",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD26-011": {
+            "name": "燃える竜人の聖地",
+            "textBlocks": 2,
+            "implCount": 0
+        },
+        "SD26-012": {
+            "name": "大旗艦ドラグニック",
+            "textBlocks": 2,
+            "implCount": 0
+        },
+        "SD26-013": {
+            "name": "フェイタルドロー",
+            "textBlocks": 2,
+            "implCount": 0
+        },
+        "SD26-014": {
+            "name": "ドラゴニックウォール",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD26-015": {
+            "name": "サンブレイカー",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD27-001": {
+            "name": "ピクシスリザード",
+            "textBlocks": 2,
+            "implCount": 0
+        },
+        "SD27-002": {
+            "name": "ワイバーン・ベラ",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD27-003": {
+            "name": "エリダヌス・ドラゴン",
+            "textBlocks": 2,
+            "implCount": 0
+        },
+        "SD27-004": {
+            "name": "時の監視者ホロロ・ギウム",
+            "textBlocks": 2,
+            "implCount": 0
+        },
+        "SD27-005": {
+            "name": "創星龍バイアー",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD27-006": {
+            "name": "光導星剣ゾディアックソード",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD27-X02": {
+            "name": "究極星アルティメット・ゾディアック",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD28-002": {
+            "name": "コクワン",
+            "textBlocks": 2,
+            "implCount": 0
+        },
+        "SD28-003": {
+            "name": "ウスバアゲハ",
+            "textBlocks": 2,
+            "implCount": 0
+        },
+        "SD28-004": {
+            "name": "アカガネ",
+            "textBlocks": 2,
+            "implCount": 0
+        },
+        "SD28-005": {
+            "name": "ゴロンゴロー",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD28-006": {
+            "name": "閃の剣聖ドルサリス",
+            "textBlocks": 2,
+            "implCount": 0
+        },
+        "SD28-007": {
+            "name": "コガネヒメ",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD28-008": {
+            "name": "剛の剣聖ルビート",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD28-009": {
+            "name": "終焉甲帝",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD28-011": {
+            "name": "星獣刃プロキオン",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD28-012": {
+            "name": "翡翠の剣刃探知機",
+            "textBlocks": 2,
+            "implCount": 0
+        },
+        "SD28-013": {
+            "name": "カウンターバインド",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD28-014": {
+            "name": "エグゾーストエンド",
+            "textBlocks": 1,
+            "implCount": 0
+        },
+        "SD28-015": {
+            "name": "アルティメットゲイン",
+            "textBlocks": 1,
+            "implCount": 0
+        }
+    }
 }

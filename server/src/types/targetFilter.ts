@@ -109,6 +109,7 @@ export interface TargetFilter {
     lastTarget?: true // 直前の対象（recordTargets の記録。placeCores で置き先にした個体など）
     eventTargets?: true // その誘発のまとまりの体（「BP0になったスピリットすべて」）。発火元が渡した一覧へ fieldEventTriggers.bindEventTargets が instanceIn として置き換える
     instanceIn?: string[] // 内部用：対象をこの個体に限る（bindEventTargets が書く。カードデータには書かない）
+    instanceIds?: string[] // 指定した個体の instanceId（directAttack が続く action へ書き換えて運ぶ）
     highestBp?: true // 候補の中で実効BPが最も高いものだけ（同値が複数なら対象選択で使い側が選ぶ。destroy の相手側プールで解決）
     highestLevel?: true // 候補の中で現在Lvが最も高いものだけ（同Lvが複数なら対象選択で使い側が選ぶ。exhaust の相手側プールで解決）
 }

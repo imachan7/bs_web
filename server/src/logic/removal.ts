@@ -226,6 +226,21 @@ function enterDestroyWaiting(
         bounceSourceNames.delete(inst.instanceId)
     }
     const master = getCard(inst.cardId)
+    // バトルの破壊は attackerContext も sourceType を持つため battle の有無で除く
+    if (cause === "destroy" && context?.sourceType !== undefined && context.battle === undefined && context.sourcePid !== undefined && context.sourcePid !== ownerPid) {
+        const denial = destroyDenial(state, {
+            ownerPid,
+            target: inst,
+            cause: "effect",
+            actorPid: context.sourcePid,
+            sourceType: context.sourceType,
+            ...(context.sourceColors !== undefined ? { sourceColors: context.sourceColors } : {}),
+        })
+        if (denial !== null) {
+            log(state, `${player.name}の${master.name}は破壊されなかった（${denial}）。`)
+            return null
+        }
+    }
 
     // 相手のスピリット/ブレイヴ/マジックの効果でコアが0個になったときは、維持コア割れ（deplete＝消滅・onDestroy不発火）ではなく
     // 最高Lvとして破壊される（onDestroy誘発あり）。誰の効果の解決中かは currentEffectSource で読む（EFFECT_SOURCE_CONTEXT.md）

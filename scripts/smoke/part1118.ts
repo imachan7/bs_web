@@ -1,7 +1,7 @@
 // smoke パート1118（SD25 赤 005・X02：処理順の表 SD25_PLAN_red.md の「テスト」欄。期待値役が効果文だけから書いた）
 // 005-3 は「相手は可能ならスピリット/アルティメットでブロックする」なので、アルティメットも義務を負う（表の読み。SD19 の uTriggerScenes とは違う）
 import {
-    B3, B4, B5, B6, B7, BRAVE3, LOWU, N005, NOISE, NX02, RATA, U005, UX02, VAN,
+    B3, B4, B5, B6, B7, BRAVE3, ULT_BRAVE, LOWU, N005, NOISE, NX02, RATA, U005, UX02, VAN,
     ans, deckLines, foe, foeName, foeUlt, nm, orderFirst, pick, redSpiritConditionScenes, scenario, summonLines, summoned, tired, gone, top, tryAns, verifyParts, verifySD25, yes,
 } from "./sd25red"
 import type { ScenarioCtx } from "./sd25red"
@@ -47,7 +47,7 @@ scenario({
 console.log("=== 005-2 動かない：合体アルティメットのブレイヴは「合体スピリットのブレイヴ」に当たらない ===")
 scenario({
     name: "sd25-005-2-ult-brave",
-    ...sum005({ ultimates: [{ card: LOWU, label: "相手のU", brave: { card: BRAVE3, label: "ブレイヴ" } }] }, "^相手\\.相手のU\\.BP$"),
+    ...sum005({ ultimates: [{ card: LOWU, label: "相手のU", brave: { card: ULT_BRAVE, label: "ブレイヴ" } }] }, "^相手\\.相手のU\\.BP$"),
     expect: handLines,
 })
 
@@ -275,13 +275,7 @@ scenario({
     expect: [TX, ...wuLines(B7, B7, target16), gone("相手", "指定先")],
     ignore: NOISE,
 })
-console.log("=== X02-4 動かない：指定をWUより先に解決すると指定の時点ではヒットしていないので、あとでヒットしても置かない ===")
-scenario({
-    ...designated(top(B6, B7), "指定"),
-    name: "sd25-X02-4-designate-first",
-    expect: [TX, ...wuLines(B6, B7, target16), gone("相手", "指定先")],
-    ignore: NOISE,
-})
+// 「指定をWUより先に解決する」場面は作れない：同じカードの複数の効果はテキスト順で、WU（X02-2）が先に解決する（CONFIRMED_RULES §2）
 console.log("=== X02-4 動かない：相手のアルティメットは指定できない（指定の選択が出ず、通常のアタック） ===")
 scenario({
     name: "sd25-X02-4-ult",

@@ -8,7 +8,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { moveCardCandidates } from "./actions/moveCards"
-import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, PaySource, PlayerId } from "../type"
+import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, PaySource, PlayerId, TimedContent } from "../type"
 import { summonFromHandFreeCandidateMatches } from "./summon"
 import { summonDenial } from "./summonGate"
 import { summonExtraDiscardPlan } from "./summonCostRules"
@@ -1352,6 +1352,7 @@ export function validateBlock(
     instanceId: string,
     paySources?: PaySource[],
     paySoulCoreFromReserve?: boolean,
+    checkingDuty = false,
 ): string | null {
     if (!state.battle) return "バトルが発生していません"
     if (pid !== opponentOf(state.turnPlayer)) return "防御側ではありません"
@@ -1401,7 +1402,10 @@ export function validateBlock(
         return "疲労させるスピリットがいないためブロックできません"
     }
     // 義務があり、ブロックできるスピリットがいるなら、アルティメットで済ませて義務を逃れることはできない（2026-11-29 ユーザー確認）
-    if (getCard(inst.cardId).type === "ultimate" && blockDuty(state, pid) !== null) return "可能ならばスピリットでブロックしなければなりません"
+    if (!checkingDuty && getCard(inst.cardId).type === "ultimate") {
+        const duty = blockDuty(state, pid)
+        if (duty !== null && !duty.includeUltimate) return "可能ならばスピリットでブロックしなければなりません"
+    }
     const forced = forcedBlockers(state, pid)
     if (forced.length > 0 && !forced.some((s) => s.instanceId === instanceId)) return "相手の効果により、指定されたスピリットでブロックしなければなりません"
     const payNeed = blockPayCost(state, opponentOf(pid), costAttacker)
@@ -1494,8 +1498,9 @@ function hasMustBlockAgainst(
     state: GameState,
     attackerPid: PlayerId,
     attacker: CardInstance,
-): { blockerMaxBp?: number; source: CardInstance } | null {
-    if (timedContentsOn(state, attacker).some((c) => c.type === "opponentMustBlock")) return { source: attacker }
+): { blockerMaxBp?: number; source: CardInstance; includeUltimate?: true } | null {
+    const timed = timedContentsOn(state, attacker).filter((c): c is Extract<TimedContent, { type: "opponentMustBlock" }> => c.type === "opponentMustBlock")
+    if (timed.length > 0) return { source: attacker, ...(timed.some((c) => c.includeUltimate === true) ? { includeUltimate: true as const } : {}) }
     // effectSources() でこのターンだけの仮想発生源（マジックが貸した継続効果）も含めて走査する
     for (const inst of effectSources(state, attackerPid)) {
         const level = currentLevel(inst).level
@@ -1532,13 +1537,13 @@ function hasLegalBlocker(
     // 【激突】も強制ブロックも「相手のスピリットを対象とした効果」なので、装甲などで防げる
     // （バトスピ Wiki「激突」：赤に対する装甲を持つスピリットしかいなければ強制を無視できる。
     //  2026-08-16 ユーザー指摘で判明。それまでブロック可否しか見ておらず耐性を素通りしていた）
-    forcedBy?: { pid: PlayerId; inst: CardInstance },
+    forcedBy?: { pid: PlayerId; inst: CardInstance; includeUltimate?: true },
 ): boolean {
     return battlers(state.players[pid]).some((s) => {
-        // 義務はスピリットにだけ掛かる（ULTIMATE_PLAN B4。2026-11-29 ユーザー確認）
-        if (forcedBy && getCard(s.cardId).type === "ultimate") return false
+        // 義務は既定でスピリットにだけ掛かる（ULTIMATE_PLAN B4。2026-11-29 ユーザー確認）。includeUltimate の効果だけ両方を見る
+        if (forcedBy && !forcedBy.includeUltimate && getCard(s.cardId).type === "ultimate") return false
         if (maxBp !== undefined && effectiveBp(state, pid, s) > maxBp) return false
-        if (validateBlock(state, pid, s.instanceId) !== null) return false
+        if (validateBlock(state, pid, s.instanceId, undefined, undefined, true) !== null) return false
         // コストの支払いは任意なので、支払いが要るブロックは強制できない
         if (state.battle) {
             const atk = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
@@ -1571,7 +1576,7 @@ function blockForceResisted(
 // 「可能ならば必ずブロックする」義務が今かかっているか。ブロックできるスピリットがいるときだけ掛かる（アルティメットは義務を負わない）。
 // 【激突】持ちのアタック時の判定は kind:"keyword" 宣言の levels を尊重する（Lv2書きはLv1アタックでは強制しない。一時付与・継続付与も spiritHasKeyword で拾う）。
 // hasBlocker だと cantBlock 等でブロックできない個体を数えて防御側が詰むので hasLegalBlocker で見る（part65 §C）
-function blockDuty(state: GameState, pid: PlayerId): "clash" | "effect" | null {
+function blockDuty(state: GameState, pid: PlayerId): { kind: "clash" | "effect"; includeUltimate?: true } | null {
     if (!state.battle) return null
     const attacker = findBattler(state.players[state.turnPlayer], state.battle.attackerInstanceId)
     if (!attacker) return null
@@ -1580,10 +1585,12 @@ function blockDuty(state: GameState, pid: PlayerId): "clash" | "effect" | null {
         hasLegalBlocker(state, pid, undefined, { pid: state.turnPlayer, inst: attacker })
     ) {
         noteHeldKeyword(state, state.turnPlayer, attacker, "clash")
-        return "clash"
+        return { kind: "clash" }
     }
     const mustBlock = hasMustBlockAgainst(state, state.turnPlayer, attacker)
-    if (mustBlock && hasLegalBlocker(state, pid, mustBlock.blockerMaxBp, { pid: state.turnPlayer, inst: mustBlock.source })) return "effect"
+    if (mustBlock && hasLegalBlocker(state, pid, mustBlock.blockerMaxBp, { pid: state.turnPlayer, inst: mustBlock.source, ...(mustBlock.includeUltimate ? { includeUltimate: true } : {}) })) {
+        return { kind: "effect", ...(mustBlock.includeUltimate ? { includeUltimate: true } : {}) }
+    }
     return null
 }
 
@@ -1602,8 +1609,8 @@ export function validateTakeLife(state: GameState, pid: PlayerId): string | null
         return "フラッシュタイミング中はライフで受けられません"
     }
     const duty = blockDuty(state, pid)
-    if (duty === "clash") return "【激突】によりブロックしなければなりません"
+    if (duty?.kind === "clash") return "【激突】によりブロックしなければなりません"
     if (forcedBlockers(state, pid).length > 0) return "相手の効果により、指定されたスピリットでブロックしなければなりません"
-    if (duty === "effect") return "相手の効果により、可能ならば必ずブロックしなければなりません"
+    if (duty?.kind === "effect") return "相手の効果により、可能ならば必ずブロックしなければなりません"
     return null
 }

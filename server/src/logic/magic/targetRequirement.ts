@@ -1,8 +1,11 @@
 // マジックは、使うタイミングの効果に対象を取る部分しかなく、その対象が1つもいなければ使用できない
 // （2026-10-22 ユーザー確認。対象を取らない部分が同じタイミングにあれば使えて、可能な限り解決する）
 import type { CardData, CardInstance, EffectAction, GameState, PlayerId } from "../../type"
+import type { ActionCtx } from "../actions/types"
 import { getCard, opponentOf } from "../GameState"
 import { canPayResolve } from "../actions/pay"
+import { normalizeFilter, SELF_REQUIRED } from "../actions/filter"
+import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { pickEnemyCandidates } from "../targeting"
 import { ownBraveCandidates } from "../actions/destroyOwnBrave"
 import { matchesTarget } from "../../../../shared/rules"
@@ -28,6 +31,18 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         action.actions.forEach((a, i) => results.push(i > 0 && (dependsOnPrev(a) || turnAddOn(a)) ? results[i - 1]! : targetMissing(state, pid, a, card)))
         if (results.some((r) => r === null)) return null
         return results.every((r) => r === true)
+    }
+    if (action.type === "chooseActionMode") {
+        const modeResults = action.modes.map((m) => targetMissing(state, pid, { type: "sequence", actions: m.actions }, card))
+        if (modeResults.some((r) => r === null)) return null
+        return modeResults.every((r) => r === true)
+    }
+    if (action.type === "destroyBrave") {
+        if (action.side === "own" || action.allHosts) return null
+        const ctx = { state, owner: pid, opp: opponentOf(pid), self: null, srcColors: card.colors, srcType: "magic" as const }
+        const filter = action.filter === undefined ? undefined : normalizeFilter(ctx as ActionCtx, { filter: action.filter })
+        if (filter === SELF_REQUIRED) return true
+        return destroyBraveHostCandidates(ctx, "targeted", filter).length === 0
     }
     if (action.type === "destroyOwnBrave") return ownBraveCandidates(state, pid).length === 0
     if (action.type === "declare") {

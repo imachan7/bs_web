@@ -190,6 +190,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `noReductionBySummonCost`（fn）：フィールド全体制約 noReductionBySummonCost（両陣営）：コストがmaxCost以下のスピリットカードを
 - `hasMagicImmunity`（fn）：⚠️ **これは boardResistanceAgainst の内部実装**。個別に呼ぶと他の耐性軸が抜けるので、
 - `hasBounceImmunity`（fn）：発生源の持ち主の familyFilter/colorFilter 一致スピリットは、相手の効果によるバウンス
+- `hasDestroyImmunity`（fn）
 - `hasTimedUnblockable`（fn）：この個体にいま掛かっている期間つき効果の内容（docs/design/TIMED_EFFECTS.md）。1体指定と「すべて」の両方を追加順に返す。
 - `timedContentsOn`（fn）
 - `timedRecordsOn`（fn）：記録を出した側（ownerPid）が要る判定のために、当たった記録そのものを記録順で返す
@@ -843,6 +844,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/braveTargetGate.ts
 
 - `affectableBraves`（fn）：候補を数える用（probing）：ホストが受けるなら、受けるブレイヴを返す。ホストが受けなければ空
+- `destroyableBravesOfHost`（fn）：相手の合体スピリット（ホストがスピリット）1体について、破壊できるブレイヴの一覧
+- `destroyBraveHostCandidates`（fn）：相手の合体スピリット（ホストがスピリット）のうち、破壊できるブレイヴを1つ以上持つホストの一覧
 - `gateBraveTargets`（fn）：実際に適用する前の関所：ホスト→ブレイヴの順に耐性を通し、受けるブレイヴを返す。
 
 ## server/src/logic/burstActivationFee.ts

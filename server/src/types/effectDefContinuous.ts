@@ -361,9 +361,9 @@ export type EffectDefContinuous =
           vanillaFilter?: true
           nameIncludes?: string[] // 配列＝OR・部分一致（constraintGrant.nameIncludes と同じ）
           kinds?: ("spirit" | "ultimate")[] // target:"ownAll" で届く種別。省略はスピリットだけ（「スピリット」と書いた効果はアルティメットに当たらない）
-          against: "magic" | "bounce" // 自分自身の効果によるバウンスは対象外
+          against: "magic" | "bounce" | "destroy" // 自分自身の効果によるバウンス・破壊は対象外
           toDeck?: true // against:"bounce"限定。デッキの上/下に戻す効果も防ぐ（省略時は手札に戻す効果だけ防ぐ）
-          sourceTypes?: CardType[] // bounce：防ぐ相手の効果の種類（省略＝すべて）。ブレイヴ自身の効果は "brave"、【合体時】は "spirit"
+          sourceTypes?: CardType[] // bounce・destroy：防ぐ相手の効果の種類（省略＝すべて）。ブレイヴ自身の効果は "brave"、【合体時】は "spirit"
           condition?: { ownCostCountAtLeast: { cost: number; count: number } }
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }

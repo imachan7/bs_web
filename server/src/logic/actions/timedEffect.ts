@@ -1,7 +1,7 @@
 // 継続効果を期間つきで置く（ACTION_VOCABULARY §3「期間つきの継続効果」）
 import { targetableSpirits } from "../targeting"
 import type { ActionHandler, ActionRegistry } from "./types"
-import type { AuraCounter, CardInstance, CardType, Color, EffectAction, EffectCounter, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
+import type { AuraCounter, CardInstance, CardType, Color, EffectAction, EffectCounter, GameState, PlayerId, ResolvedTargetFilter, SymbolMark } from "../../type"
 import { currentLevel, getCard, log, suspend } from "../GameState"
 import { applyMagicBuffBonus, gateTargetedApply, recordBp, findSpiritAny, pickAnySideByBp, pickAnySideCandidates, resistanceAgainst, pickEnemyByBp, pickEnemyCandidates, pickOwnKeywordTarget, recordTimed, refreshLevelAsOverrides, requestChoice, tryInteractiveTargetChoice } from "../EffectModules"
 import { KEYWORDS, bravesOf, countAuraCounter, effectiveBp, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, printedSides, battlers } from "../../../../shared/rules"
@@ -23,8 +23,9 @@ const bpUntil = (action: TimedEffect): "turn" | "battle" => (action.duration ===
 type Content = TimedEffect["content"][number]
 
 // 一覧 state.timedEffects に記録する内容（docs/design/TIMED_EFFECTS.md。移し終えたものから増やす）
-const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "opponentMustBlock", "canBlockWhileRested", "suppressTrigger", "ownAttackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless"] as const
+const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "opponentMustBlock", "canBlockWhileRested", "suppressTrigger", "ownAttackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless"] as const
 const isRecorded = (c: Content): boolean => (RECORDED as readonly string[]).includes(c.type)
+const symbolLabel = (s: SymbolMark): string => (s === "ultimate" ? "究極" : COLOR_LABELS[s])
 
 // 効果の期間つき記録は、発生源（種別・色）を必ず持たせる。相手の「すべて」の記録を【装甲】などで防ぐ判定（timedRecordsOn）が読むため
 // （以前は多くの記録が持たず、色が分からないので防げなかった：バキュームシンボル。2026-11-12）
@@ -44,7 +45,7 @@ function pushInstanceRecord(state: GameState, owner: PlayerId, inst: CardInstanc
 // 強制アタック・トリガー抑止は、既に掛かっている個体もそのまま選べる（2026-09-25 ユーザー確認）
 function has(state: GameState, inst: CardInstance, action: TimedEffect): boolean {
     return action.content.every((c) => {
-        if (c.type === "mustAttack" || c.type === "suppressTrigger" || c.type === "bp" || c.type === "bpAs") return false
+        if (c.type === "mustAttack" || c.type === "suppressTrigger" || c.type === "bp" || c.type === "bpAs" || c.type === "grantEntry") return false
         if (!isRecorded(c)) return false
         return state.timedEffects.some(
             (r) => r.target.kind === "instance" && r.target.instanceId === inst.instanceId && r.until === action.duration && r.content.some((x) => x.type === c.type),
@@ -74,14 +75,14 @@ function contentLabel(action: TimedEffect): string {
     const stepOff = action.content.some((c) => c.type === "ownAttackStepEffectsDisabled") ? ["『自分のアタックステップ』の効果が発揮されない"] : []
     const rested = action.content.some((c) => c.type === "canBlockWhileRested") ? ["疲労状態でもブロックできる"] : []
     const mustBlock = action.content.some((c) => c.type === "mustBlock") ? ["可能ならばブロックしなければならない"] : []
-    const granted = action.content.some((c) => c.type === "grantTrigger") ? ["効果を持つ"] : []
+    const granted = action.content.some((c) => c.type === "grantTrigger" || c.type === "grantEntry") ? ["効果を持つ"] : []
     const keywords = action.content.flatMap((c) => (c.type === "keyword" ? [`【${KEYWORDS[c.keyword].label}】を持つ`] : []))
     const bpAs = action.content.flatMap((c) => (c.type === "bpAs" ? [`Lv${c.levels.join("/")}のBPを${c.amount}として扱う`] : []))
     const colorless = action.content.some((c) => c.type === "colorless") ? ["色を無いものとして扱う"] : []
     const blockCost = action.content.some((c) => c.type === "blockCost") ? ["ブロックするには支払いが要る"] : []
     const skipRefresh = action.content.some((c) => c.type === "cantRefresh") ? ["回復できない"] : []
     const untargetable = action.content.some((c) => c.type === "untargetableByOpponentMagic") ? ["相手のマジックの効果では指定されない"] : []
-    const symbolAdd = action.content.flatMap((c) => (c.type === "symbolAdd" ? [`${c.color !== undefined ? `${COLOR_LABELS[c.color]}の` : ""}シンボルを${c.count ?? 1}つ追加する`] : []))
+    const symbolAdd = action.content.flatMap((c) => (c.type === "symbolAdd" ? [`${c.color !== undefined ? `${symbolLabel(c.color)}の` : ""}シンボルを${c.count ?? 1}つ追加する`] : []))
     return [...bp, ...untargetable, ...(cant.length > 0 ? [`${cant.join("と")}ができない`] : []), ...must, ...suppress, ...disabled, ...vanilla, ...stepOff, ...rested, ...mustBlock, ...granted, ...keywords, ...bpAs, ...blockCost, ...skipRefresh, ...symbolAdd, ...colorless].join("、")
 }
 
@@ -242,7 +243,7 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
     for (const c of action.content) {
         if (c.type !== "symbolAdd" || !c.color) continue
         recordFrom(ctx, { content: [c], target: { kind: "instance", instanceId: target.instanceId }, until: action.duration, ownerPid: owner })
-        log(state, `${getCard(target.cardId).name}は${COLOR_LABELS[c.color]}のシンボルを${c.count ?? 1}つ追加した（${action.duration === "battle" ? "このバトルの間" : "ターン終了時まで"}）。`)
+        log(state, `${getCard(target.cardId).name}は${symbolLabel(c.color)}のシンボルを${c.count ?? 1}つ追加した（${action.duration === "battle" ? "このバトルの間" : "ターン終了時まで"}）。`)
     }
     const untilLabel = action.duration === "battle" ? "このバトルの間" : "ターン終了時まで"
     if (content.amountCounter === undefined) {
@@ -855,8 +856,8 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             log(state, `${sourceName}：シンボルを追加する対象がいなかった。`)
             return
         }
-        recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: self.instanceId }, until: "turn", ownerPid: owner })
-        log(state, `${sourceName}：${getCard(self.cardId).name}に、このターンの間${content.color}シンボル${content.count ?? 1}つを追加した。`)
+        recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: self.instanceId }, until: action.duration, ownerPid: owner })
+        log(state, `${sourceName}：${getCard(self.cardId).name}に、${action.duration === "battle" ? "このバトルの間" : "このターンの間"}${symbolLabel(content.color)}シンボル${content.count ?? 1}つを追加した。`)
         return
     }
     if (content.type === "symbolAdd" && content.color) {
@@ -870,8 +871,8 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             log(state, `${sourceName}：シンボルを追加する対象がいなかった。`)
             return
         }
-        recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: target.instanceId }, until: "turn", ownerPid: owner })
-        log(state, `${sourceName}：${getCard(target.cardId).name}に、このターンの間${content.color}シンボル${content.count ?? 1}つを追加した。`)
+        recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: target.instanceId }, until: action.duration, ownerPid: owner })
+        log(state, `${sourceName}：${getCard(target.cardId).name}に、${action.duration === "battle" ? "このバトルの間" : "このターンの間"}${symbolLabel(content.color)}シンボル${content.count ?? 1}つを追加した。`)
         if (chosen.length + 1 < total) ctx.resolve({ ...action, chosenIds: [...chosen, target.instanceId] })
         return
     }

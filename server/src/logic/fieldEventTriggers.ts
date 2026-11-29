@@ -1,8 +1,8 @@
 // 盤面の出来事（fieldEvent）で起きる誘発の収集と解決。手札を得た・ネクサスを配置したときの通知もここ
 import { emitEffectNoticeFor } from "./effectNotice"
-import { canFireWhileWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
+import { canFireWhileWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
 import { levelStillMet } from "./levelRecheck"
-import { zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { timedContentsOn, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { markPays } from "./actions/pay"
@@ -208,7 +208,10 @@ export function fireFieldEventTriggers(
         if (!canFireWhileWaiting(inst, event)) continue
         const card = getCard(inst.cardId)
         const level = currentLevel(inst).level
-        for (const effect of card.effects) {
+        const grantedEntries = timedContentsOn(state, inst).flatMap((c) =>
+            c.type === "grantEntry" ? ("entry" in c ? [c.entry] : getCard(c.cardId).effects.filter((e) => e.id === c.effectId)) : [],
+        )
+        for (const effect of [...card.effects, ...grantedEntries]) {
             if (effect.kind !== "fieldEvent") continue
             if (effect.event !== event || (event === "ownTensho" && inst.noOnSummon)) continue
             // lentOnly：仮想発生源からのみ有効（実在カードが同じエントリを持っても恒久化させない）
@@ -339,6 +342,7 @@ export function fireFieldEventTriggers(
                     if (!src || !spiritHasKeywordOrLabel(state, src.pid, src.inst, want.sourceKeyword)) continue
                 }
             }
+            if (effect.destroyedByOwn && (selfOverride === undefined || isVanishWaiting(selfOverride.inst) || !eventInfo?.byOpponentEffect)) continue
             if (effect.destroyedMaxBp !== undefined && !(eventInfo?.destroyedBp !== undefined && eventInfo.destroyedBp <= effect.destroyedMaxBp)) continue
             if (effect.byBattleOnly && !eventInfo?.byBattle) continue
             // 「相手のスピリットのアタックによって自分のライフが減るまで」（BS19-103・110・112）：

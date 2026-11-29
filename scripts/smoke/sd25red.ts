@@ -88,3 +88,6 @@ export function orderFirst(t: ScenarioCtx, keyword: string): void {
     t.act(pc.pid === t.me ? "me" : "opp", { type: "resolveChoice", option })
 }
 export const PAY = { type: "resolveChoice" as const, option: "支払う" }
+// アルティメットにも合体できるブレイヴ（偽。BRAVE3 は合体条件が無くスピリットにしか合体できないので、005-2 の「合体アルティメットのブレイヴ」に使う）
+export const ULT_BRAVE = "TEST-ULT-BRAVE"
+CARD_DB.set(ULT_BRAVE, { ...getCard(BRAVE3), cardId: ULT_BRAVE, name: "アルティメット合体役", braveCondition: { kind: ["spirit", "ultimate"] } } as never)

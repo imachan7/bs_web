@@ -169,6 +169,7 @@ export function matchesTarget(
     if (filter.bunshin && inst.bunshinOf === undefined) return false
     if (filter.hasTrigger !== undefined && !instHasTriggerEffect(inst, filter.hasTrigger)) return false
     if (filter.instanceIn !== undefined && !filter.instanceIn.includes(inst.instanceId)) return false
+    if (filter.instanceIds !== undefined && !filter.instanceIds.includes(inst.instanceId)) return false
     return true
 }
 

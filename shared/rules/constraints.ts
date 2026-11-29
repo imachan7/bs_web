@@ -1119,12 +1119,21 @@ export function hasBounceImmunity(
     return hasImmunityAgainst(board, ownerPid, inst, "bounce", sourceType, to)
 }
 
-// hasMagicImmunity / hasBounceImmunity 共通の判定本体（kind:"immunityGrant" の against で分岐）
+export function hasDestroyImmunity(
+    board: Board,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    sourceType?: CardType,
+): boolean {
+    return hasImmunityAgainst(board, ownerPid, inst, "destroy", sourceType)
+}
+
+// hasMagicImmunity / hasBounceImmunity / hasDestroyImmunity 共通の判定本体（kind:"immunityGrant" の against で分岐）
 function hasImmunityAgainst(
     board: Board,
     ownerPid: PlayerId,
     inst: CardInstance,
-    against: "magic" | "bounce",
+    against: "magic" | "bounce" | "destroy",
     sourceType?: CardType,
     to?: "hand" | "deck",
 ): boolean {

@@ -5,7 +5,7 @@
 import type { GameState } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, log } from "./GameState"
 import { ownerPidOfInstance } from "./oncePerTurn"
-import { effectActiveAtLevel } from "../../../shared/rules"
+import { effectActiveAtLevel, timedContentsOn } from "../../../shared/rules"
 
 export interface LevelRecheck {
     instanceId: string
@@ -16,7 +16,8 @@ export interface LevelRecheck {
 export function levelStillMet(state: GameState, ref: LevelRecheck): boolean {
     const src = findInstanceAnywhere(state, ref.instanceId)
     if (!src || ownerPidOfInstance(state, src) === undefined) return true
-    const effect = getCard(src.cardId).effects.find((e) => e.id === ref.effectId)
+    const granted = timedContentsOn(state, src).flatMap((c) => (c.type === "grantEntry" ? ("entry" in c ? [c.entry] : getCard(c.cardId).effects.filter((e) => e.id === c.effectId)) : []))
+    const effect = getCard(src.cardId).effects.find((e) => e.id === ref.effectId) ?? granted.find((e) => e.id === ref.effectId)
     if (!effect || !("levels" in effect)) return true
     const level = currentLevel(src).level
     if (effectActiveAtLevel(effect.levels ?? null, level)) return true

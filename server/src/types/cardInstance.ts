@@ -96,7 +96,7 @@ export interface CardInstance {
     // kind:"battleWon" の winnerIsLentBuffTarget が読む。効果文が「**そのスピリットが**、BPを比べ〜したとき」と
     // 前の文を指しているカード用（BS07ニードルショット）。GameState.lastBpBuffTargetId 経由で受け取る
     kyoshuUsed?: { turn: number; count: number } // 【強襲】をこのターン何回使ったか（turnがstate.turnと一致する間だけ有効。BS07）
-    timedSymbolsAdded?: Color[] // このターンの間の色指定の追加シンボル（timedExtraSymbols と同じく写し。symbolAdd.color）
+    timedSymbolsAdded?: SymbolMark[] // このターンの間の色・究極指定の追加シンボル（timedExtraSymbols と同じく写し。symbolAdd.color）
     timedExtraSymbols?: number // このターンの間の追加シンボル数（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）
     lifeDealtGuardedThisTurn?: Record<string, Partial<Record<PlayerId, number>>> // lifeGuard per:"sourceWhileActive" 用。キー＝その lifeGuard を持つ効果の id。ターン終了で消える
     lifeDealtThisTurn?: Partial<Record<PlayerId, number>> // このターンにこのスピリットがライフを減らした量。減らされた側のプレイヤーごとの累計（アタック・効果・コストの合算。SD06-010 / BS15共通器はプレイヤーごとに数える）

@@ -298,6 +298,7 @@ export function normalizeFilter(
         resolved.instanceIn = []
     }
     if (resolved.instanceIn !== undefined && resolved.instanceIn.length === 0) return SELF_REQUIRED
+    if (resolved.instanceIds !== undefined && resolved.instanceIds.length === 0) return SELF_REQUIRED
 
     return resolved
 }

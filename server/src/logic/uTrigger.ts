@@ -46,6 +46,23 @@ function uTriggerJudge(ult: CardInstance, placedIds: string[]): UTriggerProgress
 // 全体がガードされたら clearUTriggerHitter(ctx.state, progress.ultimateInstanceId) で印を外す
 function uTriggerWindow(_ctx: ActionCtx, _progress: UTriggerProgress): void {}
 
+// ヒット札数 n を countCounter:"uTriggerHits" の action に書き換えて運ぶ
+function withUTriggerHits(a: EffectAction, hits: number): EffectAction {
+    if ("countCounter" in a && a.countCounter === "uTriggerHits") {
+        const { countCounter: _cc, ...rest } = a
+        const base = "count" in a && typeof a.count === "number" ? a.count : 1
+        return { ...rest, count: base * hits } as EffectAction
+    }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withUTriggerHits(x, hits)) }
+    if (a.type === "if") {
+        return { ...a, then: withUTriggerHits(a.then, hits), ...(a.else !== undefined ? { else: withUTriggerHits(a.else, hits) } : {}) }
+    }
+    if (a.type === "chooseActionMode") {
+        return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withUTriggerHits(x, hits)) })) }
+    }
+    return a
+}
+
 // 段4：ヒット効果とダブルヒット等を1本の列にし、その後ろに段5 を積む。同じ effectId のまま解決するので C11 の「1回」は出口の派生の列がまとめる
 function uTriggerStart(ctx: ActionCtx, action: UTriggerAction): void {
     const { self } = ctx
@@ -59,11 +76,11 @@ function uTriggerStart(ctx: ActionCtx, action: UTriggerAction): void {
     const actions: EffectAction[] = []
     if (n >= 1 && stillOnField(ctx, self)) {
         progress.hitFired = true
-        actions.push(...action.hit)
+        actions.push(...action.hit.map((a) => withUTriggerHits(a, n)))
         for (const b of action.hitBonus ?? []) {
             // pick があるときは、ヒットした札のうち pick に合う枚数だけで need と比べる（"all" は置いた枚数 count との一致）
             const m = b.pick ? placed.filter((p) => p.verdict === "hit" && matchesPick(p.cardId, b.pick)).length : n
-            if (b.need === "all" ? m === action.count : m >= b.need) actions.push(...b.actions)
+            if (b.need === "all" ? m === action.count : m >= b.need) actions.push(...b.actions.map((a) => withUTriggerHits(a, n)))
         }
         log(ctx.state, `${ctx.sourceName}のUトリガー：ヒット（${n}枚）。`)
     } else if (n === 0 && placed.length > 0) log(ctx.state, `${ctx.sourceName}のUトリガー：ヒットしなかった。`)
