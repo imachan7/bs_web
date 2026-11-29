@@ -1,6 +1,6 @@
 // smoke パート1132（SD28 緑 015・X01・X02：処理順の表 SD28_PLAN_green.md の「テスト」欄。期待値役が効果文だけから書いた）
 import {
-    B5, BURST_D, BX02, FLAME, G1, GREEN_NEXUS, KARA_U, LOWU, M015, N009, N015, NOISE, NX01, NX02, R3, UG4, UG5, ULT3, ULT4, ULT5, ULT_BRAVE, UX01, U009S, U_DRAW, U_HIT5, VAN,
+    B5, BURST_D, BX02, FLAME, G1, GREEN_NEXUS, KARA_U, LOWU, M015, N009, N015, NOISE, NX01, NX02, R3, UG4, UG5, ULT3, ULT4, ULT5, ULT_BRAVE, UX01, KARA_U5, U009S, U_DRAW, U_HIT5, VAN,
     assert, combineScenes, drive, foe, foeName, foeUlt, gone, nm, pickLabel, scenario, settle, tired, top, tryAct, uScene, verifyParts, verifySD28, B3, B7, cardOfCost, yes, skip,
 } from "./sd28green"
 import type { ScenarioCtx } from "./sd28green"
@@ -371,7 +371,8 @@ scenario({
     name: "sd28-X02-3-zero",
     start: h3(U_HIT5, 1, true, [B5], { spirits: AB }),
     steps: atk3,
-    expect: [tired("自分", "合体先"), "相手.デッキ枚数: 40 → 39", `相手.トラッシュ: なし → ${nm(B5)}`, "相手.ライフ: 5 → 4"],
+    // X02 は緑のシンボルを持つので、合体するとシンボル2つで相手のライフが2減る（確定規則）
+    expect: [tired("自分", "合体先"), "相手.デッキ枚数: 40 → 39", `相手.トラッシュ: なし → ${nm(B5)}`, "相手.ライフ: 5 → 3"],
     ignore: ign3,
 })
 console.log("=== X02-3 動かない：終焉甲帝が Lv4 になると XU を持つので、ガイアノホコのコスト5が足されて合計12になり、コスト7の札でもヒットして疲労させる ===")
@@ -379,7 +380,7 @@ scenario({
     name: "sd28-X02-3-xu-lv4",
     start: h3(U009S, 3, true, [B7], { spirits: AB }),
     steps: atk3,
-    expect: [tired("自分", "合体先"), tired("相手", "a"), tired("相手", "b"), "相手.デッキ枚数: 40 → 39", `相手.トラッシュ: なし → ${nm(B7)}`, "相手.ライフ: 5 → 4"],
+    expect: [tired("自分", "合体先"), tired("相手", "a"), tired("相手", "b"), "相手.デッキ枚数: 40 → 39", `相手.トラッシュ: なし → ${nm(B7)}`, "相手.ライフ: 5 → 3"], // X02 は緑のシンボルを持つので、合体するとシンボル2つ（ライフが2減る）
     ignore: ign3,
 })
 console.log("=== X02-3 動かない：合体していない終焉甲帝 Lv4 ではコスト7の札はヒットしない ===")
@@ -392,9 +393,10 @@ scenario({
 })
 
 // X02-4：【合体中】『このアルティメットのアタック/ブロック時』相手のバーストは発動できない
+// X02 の合体条件はコスト5以上のアルティメット（確定規則）なので、コスト2の KARA_U ではなくコスト5の殻人のアルティメットを合体先にする
 const nb = (brave: boolean, me: Record<string, unknown> = {}, opp: Record<string, unknown> = {}) => ({
     phase: "attack" as const, interactive: true,
-    me: { ultimates: [{ card: KARA_U, label: "合体先", ...(brave ? { brave: { card: BX02, label: "ガイア" } } : {}) }], ...me },
+    me: { ultimates: [{ card: KARA_U5, label: "合体先", ...(brave ? { brave: { card: BX02, label: "ガイア" } } : {}) }], ...me },
     opp: { burst: BURST_D, spirits: [{ card: foe(1000), label: "ブロッカー" }], ...opp },
 })
 const nbFlow = (t: ScenarioCtx): void => {
@@ -413,7 +415,7 @@ scenario({ name: "sd28-X02-4-attack", start: nb(true), steps: nbFlow, expect: [.
 console.log("=== X02-4 動く：ブロックしたときも同様（相手のアタッカーが破壊されても相手のバーストが発動できない） ===")
 scenario({
     name: "sd28-X02-4-block",
-    start: { turn: "opp", phase: "attack", interactive: true, me: { ultimates: [{ card: KARA_U, label: "合体先", brave: { card: BX02, label: "ガイア" } }] }, opp: { burst: BURST_D, spirits: [{ card: foe(1000), label: "攻撃役" }] } },
+    start: { turn: "opp", phase: "attack", interactive: true, me: { ultimates: [{ card: KARA_U5, label: "合体先", brave: { card: BX02, label: "ガイア" } }] }, opp: { burst: BURST_D, spirits: [{ card: foe(1000), label: "攻撃役" }] } },
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
         t.closeFlash()

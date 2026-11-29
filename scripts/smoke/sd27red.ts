@@ -187,7 +187,9 @@ export function drive(t: ScenarioCtx, o: Drive = {}): void {
             continue
         }
         if (pc.kind === "target") {
-            if (pc.prompt.includes("合体させる") && current !== undefined && o.braves?.[current] === "spirit") {
+            // 手札から選んだ順を持たない無償召喚（【X02】など）は、プロンプトに出るブレイヴ名でスピリット状態かを決める
+            const named = current ?? Object.keys(o.braves ?? {}).find((name) => pc.prompt.includes(name))
+            if (pc.prompt.includes("合体させる") && named !== undefined && o.braves?.[named] === "spirit") {
                 t.act(who, { type: "resolveChoice" })
                 continue
             }
@@ -209,6 +211,11 @@ export function drive(t: ScenarioCtx, o: Drive = {}): void {
             t.act(who, o.confirm === false ? { type: "resolveChoice" } : { type: "resolveChoice", option: "発動する" })
             if (o.confirm === false) return
             continue
+        }
+        // 「召喚する」の確認（手札からの無償召喚）は、confirm: false なら断って終える
+        if (opts.includes("召喚する") && o.confirm === false) {
+            t.act(who, { type: "resolveChoice" })
+            return
         }
         const braveName = Object.keys(o.braves ?? {}).find((name) => pc.prompt.includes(name))
         if (braveName !== undefined) {

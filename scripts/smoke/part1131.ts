@@ -31,7 +31,8 @@ scenario({
     name: "sd28-011-1-combine",
     start: s1({ ultimates: [{ card: ULT4, label: H }] }),
     steps(t) {
-        t.act("me", { type: "summon", handIndex: 0 })
+        // 手札から通常召喚するブレイヴの合体先は summon の braveTargetInstanceId で指定する（確定規則）
+        t.act("me", { type: "summon", handIndex: 0, braveTargetInstanceId: t.id(H) })
         drive(t, { braves: { [N011S]: "combine" }, hosts: [H] })
     },
     expect: [`自分.手札: ${N011S} → なし`, `自分.${N011S}.場所: なし → 合体`],
@@ -102,7 +103,11 @@ console.log("=== 011-3 動かない：合体先がアルティメットなら +5
 scenario({
     name: "sd28-011-3-ult-host",
     start: { phase: "attack", interactive: true, me: { ultimates: [{ card: ULT4, label: H, brave: { card: B011, label: "プロキオン" } }] }, opp: { spirits: [{ card: foe(9000), label: "ブロッカー" }, { card: foe(1000), label: "囮" }] } },
-    steps: (t) => blockFlow(t, "囮"),
+    // 合体先が破壊されると、ブレイヴを残すかの確認が出る（ブレイヴ規則）ので「残す」と答える（プロキオンの変化は ign113 で見ない）
+    steps(t) {
+        blockFlow(t, "囮")
+        settle(t, 2)
+    },
     expect: [gone("自分", H, "アルティメット"), "自分.トラッシュ: なし → コスト4のU", tired("相手", "囮"), tired("相手", "ブロッカー")],
     ignore: ign113,
 })
@@ -125,8 +130,9 @@ const atk4 = (t: ScenarioCtx): void => {
 const hostU = { ultimates: [{ card: ULT4, label: H, brave: { card: B011, label: "プロキオン" } }] }
 console.log("=== 011-4 動く：アルティメットに合体してアタックし、相手の回復状態のスピリット1体を自分が選んで疲労 ===")
 scenario({ name: "sd28-011-4-ok", start: a4(hostU, { spirits: [{ card: foe(1000), label: "a" }, { card: foe(2000), label: "b" }] }), steps: atk4, expect: [tired("自分", H), tired("相手", "a")], ignore: ign113 })
+// スピリットに合体しているので 011-3（合体アタック時 BP+5000）は働く（確定規則）。疲労のほうは働かない
 console.log("=== 011-4 動かない：スピリットに合体した場合は働かない ===")
-scenario({ name: "sd28-011-4-spirit-host", start: a4({ spirits: [hostSp(true)] }, { spirits: [{ card: foe(1000), label: "a" }] }), steps: atk4, expect: [tired("自分", H)], ignore: ign113 })
+scenario({ name: "sd28-011-4-spirit-host", start: a4({ spirits: [hostSp(true)] }, { spirits: [{ card: foe(1000), label: "a" }] }), steps: atk4, expect: [tired("自分", H), "自分.host.BP: 5000 → 10000"], ignore: ign113 })
 console.log("=== 011-4 動かない：相手がアルティメットしかいなければ不発 ===")
 scenario({ name: "sd28-011-4-ult-only", start: a4(hostU, { ultimates: [{ card: LOWU, label: "敵U" }] }), steps: atk4, expect: [tired("自分", H)], ignore: ign113 })
 
@@ -189,7 +195,7 @@ scenario({
         use2(N011S)(t)
         bottom(t, B3)
     },
-    expect: [T_ATK, tired("自分", "探知機"), `自分.手札: なし → ${N011S}`],
+    expect: [T_ATK, tired("自分", "探知機"), `自分.手札: なし → ${N011S}`, "自分.デッキ枚数: 40 → 39"], // オープンして手札に加えた1枚ぶんデッキが減る
     ignore: NOISE,
 })
 console.log("=== 012-2 動く：2枚とも剣刃の緑のブレイヴなら1枚だけ選んで加え、もう1枚はデッキの下 ===")
@@ -200,7 +206,7 @@ scenario({
         use2(N010)(t)
         bottom(t, B011)
     },
-    expect: [T_ATK, tired("自分", "探知機"), `自分.手札: なし → ${N010}`],
+    expect: [T_ATK, tired("自分", "探知機"), `自分.手札: なし → ${N010}`, "自分.デッキ枚数: 40 → 39"], // 手札に加えた1枚ぶんデッキが減る
     ignore: NOISE,
 })
 console.log("=== 012-2 動く：該当する札が無くても起動でき、2枚ともデッキの下に戻る ===")
@@ -258,7 +264,7 @@ scenario({
         pickCards(t, N011S)
         settle(t, 4)
     },
-    expect: [tired("自分", "攻撃役"), tired("自分", "探知機"), `自分.手札: なし → ${N011S}`],
+    expect: [tired("自分", "攻撃役"), tired("自分", "探知機"), `自分.手札: なし → ${N011S}`, "自分.デッキ枚数: 40 → 39"], // 手札に加えた1枚ぶんデッキが減る
     ignore: NOISE,
 })
 
@@ -374,21 +380,24 @@ scenario({
     expect: [T_ATK, tired("相手", "相手A"), `自分.手札: ${N013} → なし`, `自分.トラッシュ: なし → ${N013}`],
     ignore: NOISE,
 })
-console.log("=== 013-2 動かない：相手のスピリットが全員疲労済みなら使用できない ===")
+// 疲労状態のスピリットも「疲労させる」の対象に選べる（確定規則 2026-10-22）ので、全員疲労済みでも使用でき、疲労状態のまま
+console.log("=== 013-2 動く：相手のスピリットが全員疲労済みでも使用でき、疲労状態のまま ===")
 scenario({
     name: "sd28-013-2-all-rested",
     start: f2({ spirits: [{ card: foe(1000), label: "攻撃役" }, { card: foe(2000), label: "相手A", rested: true }] }),
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
-        t.actRejected("me", { type: "castMagic", handIndex: 0, timing: "flash" })
+        t.act("me", { type: "castMagic", handIndex: 0, timing: "flash", targetInstanceId: t.id("相手A") })
+        settle(t, 3)
     },
-    expect: [T_ATK],
+    expect: [T_ATK, `自分.手札: ${N013} → なし`, `自分.トラッシュ: なし → ${N013}`],
     ignore: NOISE,
 })
 console.log("=== 013-2 動かない：相手のアルティメットしかいなければ使用できない ===")
 scenario({
     name: "sd28-013-2-ult-only",
-    start: f2({ spirits: [{ card: foe(1000), label: "攻撃役" }], ultimates: [{ card: LOWU, label: "敵U" }] }),
+    // 攻撃役もアルティメットにして、相手の場に本当にアルティメットしかいない盤面にする（スピリットが1体でもいれば使用できてしまう）
+    start: f2({ ultimates: [{ card: foeUlt(3000), label: "攻撃役" }, { card: LOWU, label: "敵U" }] }),
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
         t.actRejected("me", { type: "castMagic", handIndex: 0, timing: "flash" })
@@ -551,7 +560,8 @@ scenario({ name: "sd28-014-3-one-spirit", start: f3(4, [A3[0] as never]), steps:
 console.log("=== 014-3 動かない：相手のアルティメットしかいなければ使用できない ===")
 scenario({
     name: "sd28-014-3-ult-only",
-    start: f3(5, [], { ultimates: [{ card: LOWU, label: "敵U" }] }),
+    // 攻撃役もアルティメットにして、相手の場に本当にアルティメットしかいない盤面にする
+    start: { ...f3(5, [], { ultimates: [{ card: foeUlt(3000), label: "攻撃役" }, { card: LOWU, label: "敵U" }] }), opp: { hand: Array.from({ length: 5 }, () => VAN), ultimates: [{ card: foeUlt(3000), label: "攻撃役" }, { card: LOWU, label: "敵U" }] } },
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
         t.actRejected("me", { type: "castMagic", handIndex: 0, timing: "flash" })

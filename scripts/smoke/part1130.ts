@@ -86,7 +86,8 @@ scenario({
     name: "sd28-008-3-x02-hit",
     start: s3(3, BX02, [B5], [REST, ACT]),
     steps: atk83,
-    expect: [tired("自分", N008), gone("相手", "疲労中"), `相手.トラッシュ: なし → ${nm(B5)}`, "相手.ライフ: 5 → 4"],
+    // X02 は緑のシンボルを持つので、合体したアルティメットのシンボルは2つ（相手のライフが2減る）
+    expect: [tired("自分", N008), gone("相手", "疲労中"), `相手.トラッシュ: なし → ${nm(B5)}`, "相手.ライフ: 5 → 3"],
     ignore: ign83,
 })
 console.log("=== 008-3 動かない：ガイアノホコと合体でコスト6の札はヒットしない（同じはヒットしない） ===")
@@ -94,7 +95,8 @@ scenario({
     name: "sd28-008-3-x02-miss",
     start: s3(3, BX02, [B6], [REST, ACT]),
     steps: atk83,
-    expect: [tired("自分", N008), ...milled(B6), "相手.ライフ: 5 → 4"],
+    // X02 は緑のシンボルを持つので、合体したアルティメットのシンボルは2つ（相手のライフが2減る）
+    expect: [tired("自分", N008), ...milled(B6), "相手.ライフ: 5 → 3"],
     ignore: ign83,
 })
 console.log("=== 008-3 動かない：合体していなければ行わない（相手のデッキは動かない） ===")
@@ -239,10 +241,11 @@ scenario({
     start: fl({ hand: [B010], reserve: 4, ultimates: [hostU], spirits: [src] }),
     steps(t) {
         t.act("opp", { type: "attack", instanceId: t.id("攻撃役") })
-        t.act("me", { type: "summon", handIndex: 0 })
+        // 手札から通常召喚するブレイヴの合体先は summon の braveTargetInstanceId で指定する（確定規則）
+        t.act("me", { type: "summon", handIndex: 0, braveTargetInstanceId: t.id(H) })
         drive(t, { braves: { [N010]: "combine" }, hosts: [H] })
     },
-    expect: [`自分.手札: ${N010} → なし`, `自分.${N010}.場所: なし → 合体`, "相手.攻撃役.疲労: false → true"],
+    expect: [`自分.手札: ${N010} → なし`, `自分.${N010}.場所: なし → 合体`, "自分.host.BP: 5000 → 7000", "相手.攻撃役.疲労: false → true"],
     ignore: ign10,
 })
 console.log("=== 010-1 動かない：リザーブが足りなければ（場のコアがあっても）召喚できない ===")

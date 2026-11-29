@@ -126,6 +126,8 @@ export const UCOND = "TEST-UCOND"
 CARD_DB.set(UCOND, { ...getCard(OPP_U), cardId: UCOND, name: "条件つき緑のU", colors: ["green"], cost: 4, reduction: ["green", "green"], family: [], levels: lv3(5000), effects: [] } as never)
 // 系統「殻人」のアルティメット（Lv3＝1コア BP8000。緑）
 export const KARA_U = mk("TEST-KARA-U", OPP_U, { name: "殻人のU", colors: ["green"], cost: 2, reduction: [], family: ["殻人"], levels: lv3(8000) })
+// コスト5の殻人のアルティメット（X02 の合体先。Lv3＝1コア BP8000。緑）
+export const KARA_U5 = mk("TEST-KARA-U5", OPP_U, { name: "殻人のコスト5U", colors: ["green"], cost: 5, reduction: [], family: ["殻人"], levels: lv3(8000) })
 // 系統「殻人」でない緑のアルティメット（Lv3＝1コア BP8000）
 export const OTHER_U = mk("TEST-OTHER-U", OPP_U, { name: "殻人でないU", colors: ["green"], cost: 2, reduction: [], family: ["次代"], levels: lv3(8000) })
 // コスト別の効果の無いアルティメット（合体条件の場面用。緑・Lv3＝1コア BP5000）
@@ -252,11 +254,11 @@ export function sokuSpiritScenes(card: string, name: string, cost: number, bp: n
 export function cost1ConditionScenes(ult: string, name: string, cost: number): void {
     scenario({
         name: `sd28-${ult}-cond-ok`,
-        start: { me: { spirits: [{ card: VAN }], hand: [ult], reserve: cost - 1 } },
+        start: { me: { spirits: [{ card: G1 }], hand: [ult], reserve: cost - 1 } },
         steps(t) {
-            t.act("me", { type: "summon", handIndex: 0, paySources: [{ instanceId: t.id("ロクケラトプス"), count: 1 }] })
+            t.act("me", { type: "summon", handIndex: 0, paySources: [{ instanceId: t.id("フライングミラージュ"), count: 1 }] })
         },
-        expect: [`自分.手札: ${name} → なし`, `自分.${name}.場所: なし → アルティメット`, "自分.ロクケラトプス.場所: フィールド → なし", "自分.トラッシュ: なし → ロクケラトプス"],
+        expect: [`自分.手札: ${name} → なし`, `自分.${name}.場所: なし → アルティメット`, "自分.フライングミラージュ.場所: フィールド → なし", "自分.トラッシュ: なし → フライングミラージュ"],
         ignore: new RegExp(`リザーブ|トラッシュのコア|^自分\\.${name}\\.(疲労|コア|Lv|BP)$|^相手\\.`),
     })
     scenario({

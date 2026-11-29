@@ -104,6 +104,9 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             if (!trigger) continue
             // 【合体時】の付与（BS19-033）は付与元を合体させる場面が要るので、この総当たりでは組まない（part734 が見る）
             if (entry["whileCombined"] === true) continue
+            // 付与先がアルティメットだけの付与（SD28-003）は、ここではスピリットしか付与先に組まないので飛ばす（part1128 が見る）
+            const fltKinds = (entry["filter"] as { kinds?: string[] } | undefined)?.kinds
+            if (fltKinds !== undefined && !fltKinds.includes("spirit")) continue
             // 付与先の絞り込みは**系統だけではない**（名前・色・キーワードもある）。
             // どれか1つでも見落とすと、その付与は永久に働かない
             const fam = entry["familyFilter"]

@@ -46,7 +46,8 @@ scenario({
 console.log("=== 002-1 動かない：召喚後はシンボルが元の数に戻る（1回目の召喚後、2枚目はリザーブ5個では召喚できない） ===")
 scenario({
     name: "sd28-002-1-revert",
-    start: { me: { spirits: [{ card: C002, label: "コクワン" }], hand: [UG6, UG6], reserve: 10 } },
+    // 召喚コストは場のコアからも払える（基本ルール）ので、1枚目で場のコアも含めて払い切り、2枚目が本当に払えない盤面にする
+    start: { me: { spirits: [{ card: C002, label: "コクワン" }], hand: [UG6, UG6], reserve: 5 } },
     steps(t) {
         t.act("me", { type: "summon", handIndex: 0 })
         t.actRejected("me", { type: "summon", handIndex: 0 })
