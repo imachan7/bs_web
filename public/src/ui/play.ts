@@ -1,7 +1,7 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import type { CardData, GameAction, PaySource } from "../../../server/src/type"
 import { battlers, ownHandKeyword, onlyColors, zoneSpiritEffectsDisabled } from "../../../shared/rules"
-import { canDirectAttack, effectiveCost, magicTargetSide, master, matchesDirectedAttackFilter } from "../renderer"
+import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingStageNeeds } from "./paying"
 import { canAltSummonFromHand, flashSummonFromHandNow, attackTollTotal, attackPayTollCount, instMinLevelCores, placedCoresForSummon, summonLevelCostBonus, summonMinCores, timedContentsOn } from "../../../shared/rules"
@@ -524,16 +524,11 @@ export function onHandClick(handIndex: number): void {
     }
 }
 
-// 使うタイミングが決まったマジックを、対象選択か使用へ進める。選ばせたときだけ timing を送信に付ける
+// 使うタイミングが決まったマジックを使用へ進める。選ばせたときだけ timing を送信に付ける
+// 対象は先に選ばない：コストを払ってからサーバーの選択待ちで選ぶ（バトスピ Wiki「マジック」の使用手順。2026-11-30 ユーザー指摘）
 export function startMagic(handIndex: number, card: CardData, timing: "main" | "flash", chosen = false): void {
     if (chosen) ui.magicTiming = timing
-    const side = magicTargetSide(card, timing)
-    if (side) {
-        ui.targeting = { handIndex, side }
-        rerender()
-    } else {
-        tryPlay(handIndex, card, undefined)
-    }
+    tryPlay(handIndex, card, undefined)
 }
 
 // pendingChoiceが自分宛かつクリックしたinstanceIdが候補内なら resolveChoice を送信する。
