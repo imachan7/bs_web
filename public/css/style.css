@@ -2988,3 +2988,8 @@ body:has(#notice-banner:not(.hidden)) {
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
     }
 }
+/* PC は左の欄の下が空いているので、効果文を切らずに全部出す（3行で切ると効果が読めない。2026-11-29 ユーザー指摘）。画面の高さを超えるときだけ欄の中をスクロール */
+@media (min-width: 769px) {
+    .effect-notice-body { -webkit-line-clamp: unset; display: block; overflow: visible; }
+    #effect-notice, .event-detail { max-height: calc(100dvh - 90px); overflow-y: auto; }
+}
