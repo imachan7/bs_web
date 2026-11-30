@@ -1371,16 +1371,23 @@ function resolveChoiceSource(
 ): { cardId: string | undefined; instanceId: string | undefined; heading: string | undefined; baseLabel: string | undefined } {
     const instId = choice.effectSource?.instanceId ?? activeEffectCtx?.instanceId
     const inst = instId ? findInstanceOnBoard(view, instId) : undefined
+    // prompt の先頭「カード名：…」からもフォールバックで発生源カードを特定する
+    const promptHead = choice.prompt.split(/[：:]/)[0]?.trim()
+    const cardByPrompt = promptHead ? cardNameMap.get(promptHead) : undefined
+    // バトル中のアタック時誘発（【強襲】のネクサス疲労など）で sourceCardId が無い場合のフォールバック
+    const attackerInst = view.battle?.attackerInstanceId ? findInstanceOnBoard(view, view.battle.attackerInstanceId) : undefined
     const cardId =
         choice.sourceCardId ??
         choice.burst?.cardId ??
         choice.handFreeSummon?.cardId ??
         choice.trashFreeSummon?.cardId ??
         inst?.cardId ??
-        activeEffectCtx?.cardId
+        cardByPrompt?.cardId ??
+        activeEffectCtx?.cardId ??
+        attackerInst?.cardId
     const heading = activeEffectCtx && (!cardId || activeEffectCtx.cardId === cardId) ? activeEffectCtx.heading : undefined
     const baseLabel = activeEffectCtx && (!cardId || activeEffectCtx.cardId === cardId) ? activeEffectCtx.label : undefined
-    return { cardId, instanceId: instId, heading, baseLabel }
+    return { cardId, instanceId: instId ?? (attackerInst && attackerInst.cardId === cardId ? attackerInst.instanceId : undefined), heading, baseLabel }
 }
 
 function detectProcessLabel(
@@ -1389,19 +1396,26 @@ function detectProcessLabel(
     baseLabel: string | undefined,
     card: CardData | null,
 ): string {
-    // 1. prompt や heading の【キーワード】を最優先で拾う（例：【強襲】【転召】【覚醒】【不死】等）
+    const isNexusExhaustPrompt = choice.prompt.includes("ネクサス") && choice.prompt.includes("疲労")
+    // 1. 【強襲】のコスト支払い（ネクサス疲労選択）や発動確認は、汎用「コスト支払い」より先に明確に【強襲】と表示する
+    if (isNexusExhaustPrompt && (card?.effect.includes("【強襲") || heading?.includes("【強襲"))) {
+        return "強襲（コスト）"
+    }
+    // 2. prompt や heading の【キーワード】を最優先で拾う（例：【強襲】【転召】【覚醒】【不死】等）
     const combined = `${choice.prompt} ${heading ?? ""} ${(choice.options ?? []).join(" ")}`
     const kwMatch = combined.match(/【([^】]+)】/)
     if (kwMatch && kwMatch[1]) {
-        return kwMatch[1].replace(/[：:].*$/, "").trim()
+        const kwName = kwMatch[1].replace(/[：:].*$/, "").trim()
+        return choice.effectCostPay || choice.prompt.includes("コスト") ? `${kwName}（コスト）` : kwName
+    }
+    // 3. 「コストを支払って効果を発揮しますか？」等で発生源カードが【強襲】を持つ場合
+    if (card?.effect.includes("【強襲") && (choice.prompt.includes("コスト") || choice.prompt.includes("支払"))) {
+        return "強襲（コスト）"
     }
     if (choice.burst) return "バースト"
     if (choice.magicNegate) return "マジック無効化"
     if (choice.effectCostPay) return "効果のコスト支払い"
     if (choice.reviveNexusConfirm || choice.revivePickMany) return "破壊耐性・復帰"
-    if (choice.prompt.includes("ネクサス") && choice.prompt.includes("疲労") && card?.effect.includes("【強襲")) {
-        return "強襲"
-    }
     if (heading?.includes("召喚時") || choice.prompt.includes("召喚時")) return "召喚時効果"
     if (heading?.includes("破壊時") || choice.prompt.includes("破壊時")) return "破壊時効果"
     if (heading?.includes("アタック時") || choice.prompt.includes("アタック時")) return "アタック時効果"
@@ -1417,7 +1431,8 @@ function extractEffectExcerpt(card: CardData | null, processLabel: string, headi
     if (!card?.effect) return null
     const lines = card.effect.split("\n").map((l) => l.trim()).filter((l) => l.length > 0)
     if (lines.length === 0) return null
-    let idx = lines.findIndex((l) => l.includes(`【${processLabel}`))
+    const baseKw = processLabel.replace(/（.*）$/, "")
+    let idx = lines.findIndex((l) => l.includes(`【${baseKw}`))
     if (idx === -1 && heading) {
         idx = lines.findIndex((l) => l.startsWith(heading) || l.includes(heading))
     }
