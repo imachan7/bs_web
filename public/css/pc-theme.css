@@ -5160,6 +5160,22 @@
         overflow-wrap: anywhere;
     }
 
+    /* Uトリガー判定・バースト・マジック演出の再生中は、結果を見る前に選択UIが先に出てネタバレしないよう一時的に伏せる（PC・スマホ共通） */
+    #game.vfx-choice-defer #targeting-info,
+    #game.vfx-choice-defer #choice-options,
+    #game.vfx-choice-defer #choice-counter,
+    #game.vfx-choice-defer #btn-skip-choice,
+    #game.vfx-choice-defer #effect-notice {
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+    #game.vfx-choice-defer .card.targetable {
+        outline: none !important;
+        box-shadow: none !important;
+        animation: none !important;
+        pointer-events: none !important;
+    }
+
     /* --- ドロー演出（デッキ→手札への光カード軌跡＋枚数ポップ） --- */
     @keyframes pcVfxDrawFly {
         0% {

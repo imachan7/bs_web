@@ -263,6 +263,7 @@ interface VfxQueueStep {
     tone: VfxChainTone
     holdMs: number
     derived?: boolean | undefined
+    deferChoice?: boolean | undefined
     run: () => void
 }
 
@@ -294,6 +295,10 @@ export function onVfxQueueIdle(cb: () => void): void {
     vfxIdleListeners.push(cb)
 }
 
+function setChoiceDefer(active: boolean): void {
+    document.getElementById("game")?.classList.toggle("vfx-choice-defer", active)
+}
+
 function stopVfxQueue(notifyIdle = true): void {
     if (vfxQueueTimer !== null) {
         window.clearTimeout(vfxQueueTimer)
@@ -306,6 +311,7 @@ function stopVfxQueue(notifyIdle = true): void {
     vfxQueueSteps = []
     vfxQueueIndex = -1
     vfxQueueCompleted = false
+    setChoiceDefer(false)
     document.getElementById("pc-vfx-chain-tracker")?.remove()
     if (notifyIdle) notifyVfxQueueIdle()
 }
@@ -435,6 +441,7 @@ function advanceVfxQueue(): void {
     vfxQueueIndex++
     if (vfxQueueIndex >= vfxQueueSteps.length) {
         vfxQueueCompleted = true
+        setChoiceDefer(false)
         updateChainTrackerUI(true)
         notifyVfxQueueIdle()
         if (vfxChainDismissTimer !== null) window.clearTimeout(vfxChainDismissTimer)
@@ -443,6 +450,9 @@ function advanceVfxQueue(): void {
     }
     vfxQueueCompleted = false
     const step = vfxQueueSteps[vfxQueueIndex]!
+    // 残りのステップに deferChoice（Uトリガー判定・バースト・マジック等）があれば、その判定が終わるまで選択UIを伏せてネタバレを防ぐ
+    const stillDeferring = vfxQueueSteps.slice(vfxQueueIndex).some((s) => s.deferChoice === true)
+    setChoiceDefer(stillDeferring)
     updateChainTrackerUI(false)
     step.run()
 
@@ -3855,6 +3865,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                         tone: isCounter ? "blue" : "gold",
                         holdMs: 1200,
                         derived: markDerived(),
+                        deferChoice: true,
                         run: () => playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, false),
                     })
                     majorCutinShown = true
@@ -3868,6 +3879,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                         tone: "crimson",
                         holdMs: 2050,
                         derived: markDerived(),
+                        deferChoice: true,
                         run: () => playBurstActivationVfx(card, ev.cardName, isMine, mode),
                     })
                     majorCutinShown = true
@@ -3882,6 +3894,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                         tone: "gold",
                         holdMs: 1200,
                         derived: markDerived(),
+                        deferChoice: true,
                         run: () => playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, true),
                     })
                     majorCutinShown = true
@@ -3896,6 +3909,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                         tone: ev.guarded ? "blue" : hitCount > 0 ? "gold" : "neutral",
                         holdMs: 2560,
                         derived: markDerived(),
+                        deferChoice: true,
                         run: () => playUltimateTriggerVfx(ev.ultimateName, ev.ultimateCost, ev.placed, isMine, mode, ev.guarded === true),
                     })
                     majorCutinShown = true
