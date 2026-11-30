@@ -1174,13 +1174,14 @@
         font-size: 11.5px;
         font-weight: 600;
         color: #D2CBB8;
-        line-height: 1.38;
+        line-height: 1.45;
         padding-left: 8px;
         border-left: 2px solid rgba(212, 166, 74, 0.55);
-        max-width: 680px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        max-width: min(680px, 86vw);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 6.5em;
+        overflow-y: auto;
     }
     .card.effect-source-active {
         outline: 2.5px solid #FFE285 !important;
@@ -5881,10 +5882,8 @@
         width: 50px;
     }
     .choice-ctx-excerpt {
-        white-space: normal;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
+        max-width: 90vw;
+        max-height: 5.5em;
         font-size: 10.5px;
     }
     .choice-ctx-prompt {

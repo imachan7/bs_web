@@ -1408,13 +1408,14 @@ function extractEffectExcerpt(card: CardData | null, processLabel: string, headi
         idx = lines.findIndex((l) => l.startsWith(heading) || l.includes(heading))
     }
     if (idx === -1) return null
-    const first = lines[idx]!
-    const next = lines[idx + 1]
-    // 見出し行だけで終わっているときは次の本文行も繋げて「何をする効果か」まで一目で読めるようにする
-    if (next && !/^(Lv\d|『|メイン：|フラッシュ：|【バースト)/.test(next)) {
-        return `${first} ${next}`
+    const out: string[] = [lines[idx]!]
+    // 次の見出し行が来るまで該当効果の本文をすべて連結して見切れを防ぐ
+    for (let i = idx + 1; i < lines.length; i++) {
+        const line = lines[i]!
+        if (/^(Lv\d(･Lv\d)*($|『|：|【)|(【[^】]*】)+($|Lv|『)|『|メイン：|フラッシュ：|【バースト)/.test(line)) break
+        out.push(line)
     }
-    return first
+    return out.join("\n")
 }
 
 function renderPendingChoiceBanner(
