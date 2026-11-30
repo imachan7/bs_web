@@ -2683,10 +2683,37 @@ body:has(#notice-banner:not(.hidden)) {
 .spirit-zone .card[data-side="opp"].has-art.rested { margin-left: 40px; margin-right: 18px; }
 .spirit-zone .card[data-side="opp"].has-art.rested.heavy-rested { margin-left: 0; margin-right: 0; }
 
-/* 画像なし（文字表示）は、並びを逆にして各要素を逆回転し、文字を正位置に戻す。疲労中は自分側と同じく回したまま */
+/* 画像なし（文字表示）は、並びを逆にして各要素を逆回転し、文字を正位置に戻す */
 .card[data-side="opp"]:not(.has-art):not(.rested) { flex-direction: column-reverse; }
 .card[data-side="opp"]:not(.has-art):not(.rested) > *:not(.card-art),
 .card[data-side="opp"]:not(.has-art):not(.rested) > .card-overlay > * { transform: rotate(180deg); }
+
+/* 疲労時（90度／-90度回転）は画像あり・画像なし問わず、カード本体は横向きのまま中身の文字・コスト・シンボルを正位置へ揃える */
+.card.rested:not(.has-art) > .card-overlay {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .cost-badge,
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .symbols,
+.card.rested:not([data-side="opp"]):not(.heavy-rested):not(.has-art) > .card-overlay,
+.card.rested:not([data-side="opp"]):not(.heavy-rested):not(.has-art) > .name {
+    transform: rotate(-90deg);
+}
+.card[data-side="opp"].rested:not(.heavy-rested) > .cost-badge,
+.card[data-side="opp"].rested:not(.heavy-rested) > .symbols,
+.card[data-side="opp"].rested:not(.heavy-rested):not(.has-art) > .card-overlay,
+.card[data-side="opp"].rested:not(.heavy-rested):not(.has-art) > .name {
+    transform: rotate(90deg);
+}
+/* 重疲労時（自分180度回転）のコスト・シンボル・文字も正位置へ揃える */
+.card.rested.heavy-rested:not([data-side="opp"]) > .cost-badge,
+.card.rested.heavy-rested:not([data-side="opp"]) > .symbols,
+.card.rested.heavy-rested:not([data-side="opp"]):not(.has-art) > .card-overlay,
+.card.rested.heavy-rested:not([data-side="opp"]):not(.has-art) > .name {
+    transform: rotate(180deg);
+}
 
 /* 画像表示の能力値の枠（.card-overlay）は、自分のカードと同じくカードの文字欄（回した後は見た目の上半分）に置き、イラストに重ねない。
    枠だけ逆回転して文字を正位置にし、文字は外側（見た目の上端）に寄せる（2026-11-17 ユーザー指摘：イラストと重なっていた） */
@@ -2695,8 +2722,20 @@ body:has(#notice-banner:not(.hidden)) {
     justify-content: flex-start;
     background: linear-gradient(to top, transparent, rgba(10, 12, 18, 0.8) 35%);
 }
-.spirit-zone .card[data-side="opp"].has-art.rested > .card-overlay { top: 50%; bottom: auto; transform: translate(-50%, -50%) rotate(90deg); }
-.nexus-zone .card[data-side="opp"].has-art.rested > .card-overlay { top: 0; bottom: 50%; transform: rotate(90deg); }
+.spirit-zone .card[data-side="opp"].has-art.rested > .card-overlay {
+    top: 50%;
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    transform: translate(-50%, -50%) rotate(90deg);
+    justify-content: flex-end;
+    background: linear-gradient(to bottom, transparent, rgba(10, 12, 18, 0.82) 35%);
+}
+.nexus-zone .card[data-side="opp"].has-art.rested > .card-overlay {
+    top: 0;
+    bottom: 50%;
+    transform: rotate(90deg);
+}
 .card[data-side="opp"].has-art.rested.heavy-rested > .card-overlay {
     top: 50%;
     left: 0;
@@ -2705,6 +2744,8 @@ body:has(#notice-banner:not(.hidden)) {
     width: auto;
     height: auto;
     transform: none;
+    justify-content: flex-end;
+    background: linear-gradient(to bottom, transparent, rgba(10, 12, 18, 0.82) 35%);
 }
 
 /* ---- ロビーの組み立て（2026-11-24）----
