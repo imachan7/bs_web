@@ -13,6 +13,7 @@ import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeywor
 import { cardImageUrl } from "../cardArt"
 import { master } from "../renderer"
 import { getAllDeckCoverIds, SYMBOL_IMG } from "./deckVisuals"
+import { blockObligationReason } from "./infoPanels"
 
 export type VfxMode = "on" | "minimal" | "off"
 export type PreviewVfxKind = "summon" | "attack" | "magic" | "burst" | "keyword" | "removal"
@@ -2311,14 +2312,18 @@ function playAttackDeclaration(view: GameView, mode: VfxMode): void {
         window.setTimeout(() => attackerEl.classList.remove(lungeCls), 460)
     }
 
-    const targetEl = battle.directedTargetInstanceId
-        ? cardElementById(battle.directedTargetInstanceId)
-        : document.getElementById(isMine ? "mat-life-opp" : "mat-life-self")
+    const defenderPid: PlayerId = attackerPid === "p1" ? "p2" : "p1"
+    const mustBlock = !battle.directedTargetInstanceId && blockObligationReason(view, defenderPid) !== null
+    if (!mustBlock) {
+        const targetEl = battle.directedTargetInstanceId
+            ? cardElementById(battle.directedTargetInstanceId)
+            : document.getElementById(isMine ? "mat-life-opp" : "mat-life-self")
 
-    const from = attackerEl ? centerInBoard(attackerEl) : null
-    const to = targetEl ? centerInBoard(targetEl) : null
-    if (from && to) {
-        drawAttackVector(layers.svg, from.x, from.y, to.x, to.y, hex, isAce)
+        const from = attackerEl ? centerInBoard(attackerEl) : null
+        const to = targetEl ? centerInBoard(targetEl) : null
+        if (from && to) {
+            drawAttackVector(layers.svg, from.x, from.y, to.x, to.y, hex, isAce)
+        }
     }
 
     // アタッカーが【激突】等の攻撃キーワードを現在レベルで持つ場合、専用キーワード演出を発火
