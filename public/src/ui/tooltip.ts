@@ -145,7 +145,7 @@ export function setupEffectTooltip(): void {
             m.levels.forEach(lv => {
                 const lvLine = document.createElement("div")
                 let text = `Lv${lv.level} (維持コア${lv.cores})`
-                if (m.type === "spirit" && lv.bp !== undefined) {
+                if ((m.type === "spirit" || m.type === "ultimate") && lv.bp !== undefined) {
                     text += ` BP ${lv.bp}`
                 }
                 lvLine.textContent = text
@@ -178,32 +178,66 @@ export function setupEffectTooltip(): void {
         
         tip.style.maxHeight = ""
         tip.classList.remove("hidden")
-        // 位置決め: カードの上に出し、画面上端にかかるならカードの下へ。左右は画面内へクランプ
         const rect = card.getBoundingClientRect()
         const tipRect = tip.getBoundingClientRect()
-        let top = rect.top - tipRect.height - 8
-        if (top < 4) top = rect.bottom + 8
-        // スマホは画面の下端に押したカードの欄（#card-dock。高さ最大約140px）と操作ボタンが出る。タップでも mouseover が来て欄と同時に開くので、
-        // 欄が開く前のこの時点で、欄の上端より上（下から DOCK_RESERVE px）に収まるようずらす。視線の移動が少ないようカードの近くに置く（2026-11-24 ユーザー）
+        const vw = window.innerWidth
+        const vh = window.innerHeight
+        const margin = 8
+        const gap = 8
+
         const mobile = window.matchMedia("(max-width: 768px)").matches
         tip.classList.toggle("touch-art", mobile && art !== null)
+
+        let top = rect.top - tipRect.height - gap
+        let left = rect.left + rect.width / 2 - tipRect.width / 2
+
         if (mobile && art !== null) {
             // 絵を出すと高くなりカードの近くに置けないので、画面の真ん中に置く。入らなければ中を指でスクロールする
-            const h = Math.min(tipRect.height, window.innerHeight - 16)
+            const h = Math.min(tipRect.height, vh - 16)
             tip.style.maxHeight = `${h}px`
-            top = Math.max(8, (window.innerHeight - h) / 2)
+            top = Math.max(margin, (vh - h) / 2)
+            left = (vw - tipRect.width) / 2
         } else if (mobile) {
             // カードを隠さないよう、上と下の空いている広い側に置き、入りきらなければその側の高さに縮めて中をスクロールさせる
-            const limit = window.innerHeight - DOCK_RESERVE
-            const roomAbove = Math.min(rect.top, limit) - 8 - 4
-            const roomBelow = limit - rect.bottom - 8
+            const limit = vh - DOCK_RESERVE
+            const roomAbove = Math.min(rect.top, limit) - gap - 4
+            const roomBelow = limit - rect.bottom - gap
             const h = Math.min(tipRect.height, Math.max(roomAbove, roomBelow))
             tip.style.maxHeight = `${Math.max(80, h)}px`
-            top = roomAbove >= tipRect.height || roomAbove >= roomBelow ? Math.min(rect.top, limit) - 8 - h : rect.bottom + 8
+            top = roomAbove >= tipRect.height || roomAbove >= roomBelow ? Math.min(rect.top, limit) - gap - h : rect.bottom + gap
             top = Math.max(4, top)
+        } else {
+            // PC: 画面内に必ず全体が収まるように配置を決める（上 → 下 → 右横 → 左横 → 画面内クランプ）
+            const tipH = Math.min(tipRect.height, vh - margin * 2)
+            const tipW = tipRect.width
+            tip.style.maxHeight = `${vh - margin * 2}px`
+
+            const fitsAbove = rect.top - gap - tipH >= margin
+            const fitsBelow = rect.bottom + gap + tipH <= vh - margin
+            const fitsRight = rect.right + gap + tipW <= vw - margin
+            const fitsLeft = rect.left - gap - tipW >= margin
+
+            if (fitsAbove) {
+                top = rect.top - tipH - gap
+            } else if (fitsBelow) {
+                top = rect.bottom + gap
+            } else if (fitsRight) {
+                // 上下どちらにも収まらない長文カードは、カードの横に出して画面縦いっぱいに全文を見せる
+                left = rect.right + gap
+                top = Math.max(margin, Math.min(rect.top + rect.height / 2 - tipH / 2, vh - tipH - margin))
+            } else if (fitsLeft) {
+                left = rect.left - tipW - gap
+                top = Math.max(margin, Math.min(rect.top + rect.height / 2 - tipH / 2, vh - tipH - margin))
+            } else {
+                // 画面幅も狭い場合は広い側へ寄せつつ必ず上下クランプして見切れを防ぐ
+                const roomAbove = rect.top - margin
+                const roomBelow = vh - rect.bottom - margin
+                top = roomAbove >= roomBelow ? rect.top - tipH - gap : rect.bottom + gap
+                top = Math.max(margin, Math.min(top, vh - tipH - margin))
+            }
         }
-        let left = tip.classList.contains("touch-art") ? (window.innerWidth - tipRect.width) / 2 : rect.left + rect.width / 2 - tipRect.width / 2
-        left = Math.max(4, Math.min(left, window.innerWidth - tipRect.width - 4))
+        left = Math.max(margin, Math.min(left, vw - tipRect.width - margin))
+        top = Math.max(4, Math.min(top, vh - Math.min(tipRect.height, vh - 8) - 4))
         tip.style.top = `${top}px`
         tip.style.left = `${left}px`
     }
