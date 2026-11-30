@@ -4834,6 +4834,169 @@
     .pc-vfx-studio-btn.tone-yellow { border-left-color: #DFB342; }
     .pc-vfx-studio-btn.tone-blue { border-left-color: #3D8CD4; }
     .pc-vfx-studio-btn.tone-gold { border-left-color: #E2B857; }
+
+    /* --- 12. 連続自動処理「処理の流れ」チェーン・トラッカー --- */
+    @keyframes pcVfxChainIn {
+        0% { opacity: 0; transform: translateX(16px); }
+        100% { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes pcVfxChainProgress {
+        0% { transform: scaleX(0); }
+        100% { transform: scaleX(1); }
+    }
+    .pc-vfx-chain-tracker {
+        position: fixed;
+        top: 56px;
+        right: 14px;
+        width: 308px;
+        z-index: 970;
+        background: rgba(14, 18, 16, 0.96);
+        border: 1.5px solid var(--t-gold, #D4A64A);
+        border-radius: 3px;
+        color: var(--t-text, #F4EFE4);
+        animation: pcVfxChainIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-chain-tracker.is-complete {
+        border-color: var(--t-border-strong, #738377);
+    }
+    .pc-vfx-chain-head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 9px 7px 11px;
+        background: var(--t-outer, #0B0E0C);
+        border-bottom: 1px solid var(--t-border, #4D5950);
+    }
+    .pc-vfx-chain-title {
+        font-family: var(--t-font-display, "Hiragino Mincho ProN", serif);
+        font-size: 12.5px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        color: var(--t-gold, #D4A64A);
+    }
+    .pc-vfx-chain-count {
+        margin-right: auto;
+        font-size: 11px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        color: var(--t-muted, #B2ADA0);
+    }
+    .pc-vfx-chain-btn {
+        padding: 3px 8px;
+        background: var(--t-gold, #D4A64A);
+        border: 1px solid var(--t-gold, #D4A64A);
+        border-radius: 2px;
+        color: var(--t-gold-fg, #111411);
+        font-size: 10.5px;
+        font-weight: 800;
+        cursor: pointer;
+    }
+    .pc-vfx-chain-btn.ghost {
+        background: var(--t-surface, #252E28);
+        border-color: var(--t-border-strong, #738377);
+        color: var(--t-text, #F4EFE4);
+    }
+    .pc-vfx-chain-list {
+        margin: 0;
+        padding: 7px 8px 8px;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+    .pc-vfx-chain-item {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 5px 8px;
+        background: var(--t-panel, #1D2420);
+        border: 1px solid var(--t-border, #4D5950);
+        border-left: 3px solid var(--t-border-strong, #738377);
+        border-radius: 2px;
+        overflow: hidden;
+        transition: opacity 0.16s ease, border-color 0.16s ease;
+    }
+    .pc-vfx-chain-item.tone-gold { border-left-color: #E2B857; }
+    .pc-vfx-chain-item.tone-crimson { border-left-color: #E35D4F; }
+    .pc-vfx-chain-item.tone-blue { border-left-color: #4A97E0; }
+    .pc-vfx-chain-item.tone-purple { border-left-color: #A55EE0; }
+    .pc-vfx-chain-item.tone-green { border-left-color: #36B868; }
+    .pc-vfx-chain-item.is-pending {
+        opacity: 0.54;
+    }
+    .pc-vfx-chain-item.is-done {
+        opacity: 0.62;
+        background: rgba(20, 25, 22, 0.72);
+    }
+    .pc-vfx-chain-item.is-active {
+        opacity: 1;
+        background: #252E28;
+        border-color: var(--t-gold, #D4A64A);
+    }
+    .pc-vfx-chain-num {
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--t-outer, #0B0E0C);
+        border: 1px solid var(--t-border-strong, #738377);
+        font-size: 10.5px;
+        font-weight: 900;
+        font-variant-numeric: tabular-nums;
+        color: var(--t-muted, #B2ADA0);
+    }
+    .pc-vfx-chain-item.is-active .pc-vfx-chain-num {
+        background: var(--t-gold, #D4A64A);
+        border-color: var(--t-gold, #D4A64A);
+        color: var(--t-gold-fg, #111411);
+    }
+    .pc-vfx-chain-item.is-done .pc-vfx-chain-num {
+        border-color: #5C8A69;
+        color: #8FD4A4;
+    }
+    .pc-vfx-chain-badge {
+        flex-shrink: 0;
+        padding: 1px 6px;
+        background: rgba(11, 14, 12, 0.85);
+        border: 1px solid var(--t-border-strong, #738377);
+        font-size: 10px;
+        font-weight: 800;
+        color: #FFE499;
+    }
+    .pc-vfx-chain-item.tone-crimson .pc-vfx-chain-badge { color: #FFB3A8; border-color: #C94B3E; }
+    .pc-vfx-chain-item.tone-blue .pc-vfx-chain-badge { color: #A6D6FF; border-color: #3A7EC2; }
+    .pc-vfx-chain-item.tone-purple .pc-vfx-chain-badge { color: #E2B8FF; border-color: #8E4BC4; }
+    .pc-vfx-chain-item.tone-green .pc-vfx-chain-badge { color: #9CF2BC; border-color: #2E9455; }
+    .pc-vfx-chain-label {
+        flex: 1;
+        min-width: 0;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #F4EFE4;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .pc-vfx-chain-bar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 2px;
+        background: var(--t-gold, #D4A64A);
+        transform-origin: left center;
+        transform: scaleX(0);
+    }
+    .pc-vfx-chain-item.is-active .pc-vfx-chain-bar {
+        animation: pcVfxChainProgress var(--hold-ms, 1000ms) linear forwards;
+    }
+    .pc-vfx-chain-item.is-done .pc-vfx-chain-bar {
+        transform: scaleX(1);
+        background: #4F7D5E;
+    }
 }
 
 /* ============================================================================
@@ -5391,5 +5554,24 @@
     }
     .pc-vfx-studio.playing-hidden {
         transform: translateY(20px);
+    }
+    /* スマホ版「処理の流れ」チェーン・トラッカー：上部にコンパクト配置 */
+    .pc-vfx-chain-tracker {
+        top: 42px;
+        left: 8px;
+        right: 8px;
+        width: auto;
+    }
+    .pc-vfx-chain-list {
+        max-height: 126px;
+        overflow-y: auto;
+        padding: 5px 6px 6px;
+        gap: 4px;
+    }
+    .pc-vfx-chain-item {
+        padding: 4px 6px;
+    }
+    .pc-vfx-chain-label {
+        font-size: 11px;
     }
 }

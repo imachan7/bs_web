@@ -248,6 +248,168 @@ let activeAttackRibbonTimer: number | null = null
 let activePhaseRibbonTimer: number | null = null
 let activeKeywordBannerTimer: number | null = null
 
+// ---------------------------------------------------------------------------
+// 0. 連続自動処理の順次再生キュー＆「処理の流れ」チェーン・トラッカー
+// ---------------------------------------------------------------------------
+type VfxChainTone = "gold" | "crimson" | "blue" | "purple" | "green" | "neutral"
+
+interface VfxQueueStep {
+    badge: string
+    label: string
+    tone: VfxChainTone
+    holdMs: number
+    run: () => void
+}
+
+let vfxQueueSteps: VfxQueueStep[] = []
+let vfxQueueIndex = -1
+let vfxQueueTimer: number | null = null
+let vfxChainDismissTimer: number | null = null
+
+function stopVfxQueue(): void {
+    if (vfxQueueTimer !== null) {
+        window.clearTimeout(vfxQueueTimer)
+        vfxQueueTimer = null
+    }
+    if (vfxChainDismissTimer !== null) {
+        window.clearTimeout(vfxChainDismissTimer)
+        vfxChainDismissTimer = null
+    }
+    vfxQueueSteps = []
+    vfxQueueIndex = -1
+    document.getElementById("pc-vfx-chain-tracker")?.remove()
+}
+
+function renderChainTracker(): HTMLElement | null {
+    const host = document.getElementById("game")
+    if (!host) return null
+    document.getElementById("pc-vfx-chain-tracker")?.remove()
+
+    const box = document.createElement("aside")
+    box.id = "pc-vfx-chain-tracker"
+    box.className = "pc-vfx-chain-tracker"
+    box.setAttribute("aria-live", "polite")
+
+    const head = document.createElement("div")
+    head.className = "pc-vfx-chain-head"
+
+    const title = document.createElement("span")
+    title.className = "pc-vfx-chain-title"
+    title.textContent = "処理の流れ"
+
+    const count = document.createElement("span")
+    count.className = "pc-vfx-chain-count"
+    count.textContent = `1 / ${vfxQueueSteps.length}`
+
+    const nextBtn = document.createElement("button")
+    nextBtn.type = "button"
+    nextBtn.className = "pc-vfx-chain-btn"
+    nextBtn.textContent = "次へ"
+    nextBtn.addEventListener("click", () => advanceVfxQueue())
+
+    const skipBtn = document.createElement("button")
+    skipBtn.type = "button"
+    skipBtn.className = "pc-vfx-chain-btn ghost"
+    skipBtn.textContent = "スキップ"
+    skipBtn.addEventListener("click", () => stopVfxQueue())
+
+    head.append(title, count, nextBtn, skipBtn)
+
+    const list = document.createElement("ol")
+    list.className = "pc-vfx-chain-list"
+    vfxQueueSteps.forEach((step, idx) => {
+        const li = document.createElement("li")
+        li.className = `pc-vfx-chain-item tone-${step.tone} is-pending`
+        li.dataset.idx = String(idx)
+
+        const num = document.createElement("span")
+        num.className = "pc-vfx-chain-num"
+        num.textContent = String(idx + 1)
+
+        const badge = document.createElement("span")
+        badge.className = "pc-vfx-chain-badge"
+        badge.textContent = step.badge
+
+        const label = document.createElement("span")
+        label.className = "pc-vfx-chain-label"
+        label.textContent = step.label
+
+        const bar = document.createElement("span")
+        bar.className = "pc-vfx-chain-bar"
+        bar.style.setProperty("--hold-ms", `${step.holdMs}ms`)
+
+        li.append(num, badge, label, bar)
+        list.appendChild(li)
+    })
+
+    box.append(head, list)
+    host.appendChild(box)
+    return box
+}
+
+function updateChainTrackerUI(doneAll: boolean): void {
+    const box = document.getElementById("pc-vfx-chain-tracker")
+    if (!box) return
+    const total = vfxQueueSteps.length
+    const countEl = box.querySelector(".pc-vfx-chain-count")
+    if (countEl) {
+        countEl.textContent = doneAll ? `解決完了 (${total}件)` : `${Math.min(vfxQueueIndex + 1, total)} / ${total}`
+    }
+    if (doneAll) {
+        box.classList.add("is-complete")
+        const nextBtn = box.querySelector<HTMLButtonElement>(".pc-vfx-chain-btn:not(.ghost)")
+        if (nextBtn) nextBtn.style.display = "none"
+        const skipBtn = box.querySelector<HTMLButtonElement>(".pc-vfx-chain-btn.ghost")
+        if (skipBtn) skipBtn.textContent = "閉じる"
+    }
+    const items = box.querySelectorAll<HTMLLIElement>(".pc-vfx-chain-item")
+    items.forEach((li, idx) => {
+        li.classList.remove("is-done", "is-active", "is-pending")
+        if (doneAll || idx < vfxQueueIndex) li.classList.add("is-done")
+        else if (idx === vfxQueueIndex) li.classList.add("is-active")
+        else li.classList.add("is-pending")
+    })
+}
+
+function advanceVfxQueue(): void {
+    if (vfxQueueTimer !== null) {
+        window.clearTimeout(vfxQueueTimer)
+        vfxQueueTimer = null
+    }
+    vfxQueueIndex++
+    if (vfxQueueIndex >= vfxQueueSteps.length) {
+        updateChainTrackerUI(true)
+        if (vfxChainDismissTimer !== null) window.clearTimeout(vfxChainDismissTimer)
+        vfxChainDismissTimer = window.setTimeout(() => stopVfxQueue(), 2400)
+        return
+    }
+    const step = vfxQueueSteps[vfxQueueIndex]!
+    updateChainTrackerUI(false)
+    step.run()
+
+    if (vfxQueueIndex < vfxQueueSteps.length - 1) {
+        vfxQueueTimer = window.setTimeout(() => advanceVfxQueue(), step.holdMs)
+    } else {
+        vfxQueueTimer = window.setTimeout(() => {
+            updateChainTrackerUI(true)
+            vfxChainDismissTimer = window.setTimeout(() => stopVfxQueue(), 2400)
+        }, step.holdMs)
+    }
+}
+
+function playVfxQueue(steps: VfxQueueStep[]): void {
+    if (steps.length === 0) return
+    stopVfxQueue()
+    if (steps.length === 1) {
+        steps[0]!.run()
+        return
+    }
+    vfxQueueSteps = steps
+    vfxQueueIndex = -1
+    renderChainTracker()
+    advanceVfxQueue()
+}
+
 function currentVfxMode(): VfxMode {
     const raw = document.documentElement.dataset.vfx
     if (raw === "minimal" || raw === "off") return raw
@@ -2410,6 +2572,7 @@ function playCardEffectTrigger(view: GameView, ev: Extract<GameEvent, { type: "e
 // 7. リセット・試写・メイン同期エントリポイント
 // ---------------------------------------------------------------------------
 export function resetBattleVfx(): void {
+    stopVfxQueue()
     snap = {
         initialized: false,
         turn: 0,
@@ -2438,6 +2601,86 @@ function findSampleCard(ids: string[]): CardData | null {
 export function previewBattleVfx(kind: string): void {
     const layers = ensureLayers()
     if (!layers) return
+
+    // --- 連続自動処理（チェーン順次再生デモ） ---
+    if (kind === "chain-demo") {
+        const oppPos = (): { x: number; y: number } => {
+            const oppCard = document.querySelector<HTMLElement>("#opp-spirits .card")
+            const pos = oppCard ? centerInBoard(oppCard) : centerInBoard(document.getElementById("opp-spirits")!)
+            return pos ? { x: pos.x, y: pos.y } : { x: window.innerWidth * 0.5, y: window.innerHeight * 0.28 }
+        }
+        const revealed = findSampleCard(["SD19-001", "BS01-001"])
+        const burstCard = findSampleCard(["BS14-X01", "BS16-X01", "SD06-X01"])
+        playVfxQueue([
+            {
+                badge: "Uトリガー",
+                label: "アルティメット・ジークフリード（ヒット）",
+                tone: "gold",
+                holdMs: 2150,
+                run: () => playUltimateTriggerVfx(
+                    "アルティメット・ジークフリード",
+                    6,
+                    [{ cardId: revealed?.cardId ?? "BS01-001", cost: revealed?.cost ?? 3, hit: "hit" }],
+                    true,
+                    "on",
+                    false,
+                ),
+            },
+            {
+                badge: "破壊",
+                label: "要塞皇オーディーン",
+                tone: "crimson",
+                holdMs: 900,
+                run: () => playDestroyVfx(oppPos(), "要塞皇オーディーン", false),
+            },
+            {
+                badge: "バースト",
+                label: burstCard?.name ?? "龍の覇王ジーク・ヤマト・フリード",
+                tone: "crimson",
+                holdMs: 2100,
+                run: () => playBurstActivationVfx(burstCard, burstCard?.name ?? "龍の覇王ジーク・ヤマト・フリード", false, "on", "red"),
+            },
+            {
+                badge: "ライフ",
+                label: "相手ライフ -1",
+                tone: "crimson",
+                holdMs: 950,
+                run: () => previewBattleVfx("life-opp"),
+            },
+        ])
+        return
+    }
+    if (kind === "chain-combo") {
+        const oppPos = (): { x: number; y: number } => {
+            const oppCard = document.querySelector<HTMLElement>("#opp-spirits .card")
+            const pos = oppCard ? centerInBoard(oppCard) : centerInBoard(document.getElementById("opp-spirits")!)
+            return pos ? { x: pos.x, y: pos.y } : { x: window.innerWidth * 0.5, y: window.innerHeight * 0.28 }
+        }
+        playVfxQueue([
+            {
+                badge: "神速",
+                label: "天帝ホウオウガ（手札から急襲）",
+                tone: "green",
+                holdMs: 1050,
+                run: () => playKeywordVfx("soku", "天帝ホウオウガ", true, "on"),
+            },
+            {
+                badge: "暴風",
+                label: "剣王獣ビャク・ガロウ（疲労）",
+                tone: "green",
+                holdMs: 1000,
+                run: () => playKeywordVfx("bofu", "剣王獣ビャク・ガロウ", true, "on"),
+            },
+            {
+                badge: "手札戻し",
+                label: "要塞皇オーディーン",
+                tone: "blue",
+                holdMs: 950,
+                run: () => playBounceToHandVfx(oppPos(), "要塞皇オーディーン", false),
+            },
+        ])
+        return
+    }
 
     // --- 召喚カットイン（各色・名スピリット別） ---
     const summonMap: Record<string, { ids: string[]; fallbackColor: Color; fallbackName: string }> = {
@@ -2817,6 +3060,13 @@ interface StudioSection {
 
 const STUDIO_SECTIONS: readonly StudioSection[] = [
     {
+        title: "連続自動処理（順番再生）",
+        items: [
+            { id: "chain-demo", label: "4連続：UT→破壊→バースト→被弾", tone: "gold" },
+            { id: "chain-combo", label: "3連続：神速→暴風→手札戻し", tone: "green" },
+        ],
+    },
+    {
         title: "召喚カットイン",
         items: [
             { id: "summon-nova", label: "ジークヴルム・ノヴァ", tone: "red" },
@@ -2928,11 +3178,13 @@ function flashHideStudioForDemo(kind: string): void {
     const panel = document.getElementById("pc-vfx-studio")
     if (!panel || panel.classList.contains("hidden")) return
     const duration =
-        kind.startsWith("ut-") ? 2500
-            : kind.startsWith("burst") ? 2280
-                : kind.startsWith("summon") && kind !== "summon-normal" ? 1600
-                    : kind.startsWith("magic") ? 1400
-                        : 1250
+        kind === "chain-demo" ? 6200
+            : kind === "chain-combo" ? 3150
+                : kind.startsWith("ut-") ? 2500
+                    : kind.startsWith("burst") ? 2280
+                        : kind.startsWith("summon") && kind !== "summon-normal" ? 1600
+                            : kind.startsWith("magic") ? 1400
+                                : 1250
     panel.classList.add("playing-hidden")
     if (studioAutoHideTimer !== null) window.clearTimeout(studioAutoHideTimer)
     studioAutoHideTimer = window.setTimeout(() => {
@@ -3075,6 +3327,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
     if (enabled && !view.winner) {
         let majorCutinShown = false
         let keywordShownThisFrame = false
+        const queue: VfxQueueStep[] = []
 
         // 1. 新規召喚・配置の検出
         const newlyEntered = allInsts.filter((item) => !snap.fieldIds.has(item.inst.instanceId))
@@ -3094,83 +3347,182 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                 const c = aceCandidate.card
                 const bp = c.type === "spirit" || c.type === "ultimate" ? effectiveBp(view, aceCandidate.item.pid, aceCandidate.item.inst) : null
                 const isMine = aceCandidate.item.pid === view.you
-                showAceSummonCutin(
-                    c,
-                    primaryColorOf(aceCandidate.item.inst, c),
-                    secondaryColorOf(aceCandidate.item.inst, c),
-                    bp,
-                    aceCandidate.spec,
-                    isMine ? "あなたの召喚" : "相手の召喚",
-                    isMine,
-                )
+                const c1 = primaryColorOf(aceCandidate.item.inst, c)
+                const c2 = secondaryColorOf(aceCandidate.item.inst, c)
+                const spec = aceCandidate.spec
+                queue.push({
+                    badge: "召喚",
+                    label: c.name,
+                    tone: "gold",
+                    holdMs: 1350,
+                    run: () => showAceSummonCutin(c, c1, c2, bp, spec, isMine ? "あなたの召喚" : "相手の召喚", isMine),
+                })
                 majorCutinShown = true
             }
         }
 
         // 2. アタック宣言の検出
         if (currentBattleKey !== null && currentBattleKey !== snap.battleKey) {
-            playAttackDeclaration(view, mode)
+            const attackerPid = view.turnPlayer
+            const atkInst = view.battle
+                ? (view.players[attackerPid].field.spirits.find((s) => s.instanceId === view.battle!.attackerInstanceId)
+                    ?? view.players[attackerPid].field.ultimates.find((s) => s.instanceId === view.battle!.attackerInstanceId))
+                : undefined
+            const atkName = atkInst ? master(atkInst.cardId).name : "アタック宣言"
+            queue.push({
+                badge: "アタック",
+                label: atkName,
+                tone: "crimson",
+                holdMs: 920,
+                run: () => playAttackDeclaration(view, mode),
+            })
             majorCutinShown = true
         }
 
         // 3. ブロック宣言・BP激突の検出
         if (currentBlockerId !== null && currentBlockerId !== snap.blockerId) {
-            playBlockClash(view, mode)
+            queue.push({
+                badge: "ブロック",
+                label: "BP激突",
+                tone: "gold",
+                holdMs: 980,
+                run: () => playBlockClash(view, mode),
+            })
             majorCutinShown = true
         }
 
-        // 4. ゲームイベント別演出（マジック・バースト・破壊・消滅・バウンス・デッキ戻し・デッキ破棄・効果発動・ライフ被弾）
+        // 4. ゲームイベント別演出を発生順にキュー積載（同時発火による見落としを防ぐ）
         for (const ev of newEvents) {
             const isMine = ev.pid === view.you
             switch (ev.type) {
                 case "magic": {
                     const card = ev.cardId ? master(ev.cardId) : null
-                    playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, false)
+                    const isCounter = ev.timing === "triggerCounter"
+                    queue.push({
+                        badge: isCounter ? "Tカウンター" : "マジック",
+                        label: ev.cardName,
+                        tone: isCounter ? "blue" : "gold",
+                        holdMs: 1200,
+                        run: () => playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, false),
+                    })
                     majorCutinShown = true
                     break
                 }
                 case "burst": {
                     const card = ev.cardId ? master(ev.cardId) : null
-                    playBurstActivationVfx(card, ev.cardName, isMine, mode)
+                    queue.push({
+                        badge: "バースト",
+                        label: ev.cardName,
+                        tone: "crimson",
+                        holdMs: 2050,
+                        run: () => playBurstActivationVfx(card, ev.cardName, isMine, mode),
+                    })
                     majorCutinShown = true
                     break
                 }
                 case "burstMagicEffect": {
                     const card = master(ev.cardId)
-                    playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, true)
+                    queue.push({
+                        badge: "バースト効果",
+                        label: ev.cardName,
+                        tone: "gold",
+                        holdMs: 1200,
+                        run: () => playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, true),
+                    })
                     majorCutinShown = true
                     break
                 }
                 case "uTrigger": {
-                    playUltimateTriggerVfx(ev.ultimateName, ev.ultimateCost, ev.placed, isMine, mode, ev.guarded === true)
+                    const hitCount = ev.placed.filter((p) => p.hit === "hit").length
+                    const verdictTag = ev.guarded ? "ガード" : hitCount > 0 ? "ヒット" : "不発"
+                    queue.push({
+                        badge: "Uトリガー",
+                        label: `${ev.ultimateName}（${verdictTag}）`,
+                        tone: ev.guarded ? "blue" : hitCount > 0 ? "gold" : "neutral",
+                        holdMs: 2250,
+                        run: () => playUltimateTriggerVfx(ev.ultimateName, ev.ultimateCost, ev.placed, isMine, mode, ev.guarded === true),
+                    })
                     majorCutinShown = true
                     break
                 }
                 case "destroy": {
                     const origin = resolveLeaveOrigin(ev.instanceId, ev.pid, isMine)
-                    if (origin) playDestroyVfx(origin, ev.cardName, ev.vanish === true)
+                    if (origin) {
+                        const vanish = ev.vanish === true
+                        queue.push({
+                            badge: vanish ? "消滅" : "破壊",
+                            label: ev.cardName,
+                            tone: vanish ? "blue" : "crimson",
+                            holdMs: 740,
+                            run: () => playDestroyVfx(origin, ev.cardName, vanish),
+                        })
+                    }
                     break
                 }
                 case "returnToHand": {
                     const origin = resolveLeaveOrigin(ev.instanceId, ev.pid, isMine)
-                    if (origin) playBounceToHandVfx(origin, ev.cardName, isMine)
+                    if (origin) {
+                        queue.push({
+                            badge: "手札戻し",
+                            label: ev.cardName,
+                            tone: "blue",
+                            holdMs: 740,
+                            run: () => playBounceToHandVfx(origin, ev.cardName, isMine),
+                        })
+                    }
                     break
                 }
                 case "returnToDeck": {
                     const origin = resolveLeaveOrigin(ev.instanceId, ev.pid, isMine)
-                    if (origin) playReturnToDeckVfx(origin, ev.cardName, isMine, ev.position)
+                    if (origin) {
+                        queue.push({
+                            badge: ev.position === "top" ? "デッキ上" : "デッキ下",
+                            label: ev.cardName,
+                            tone: "gold",
+                            holdMs: 740,
+                            run: () => playReturnToDeckVfx(origin, ev.cardName, isMine, ev.position),
+                        })
+                    }
                     break
                 }
                 case "mill": {
-                    if (ev.cardIds.length > 0) playDeckMillVfx(isMine, ev.cardIds.length)
+                    if (ev.cardIds.length > 0) {
+                        const cnt = ev.cardIds.length
+                        queue.push({
+                            badge: "デッキ破棄",
+                            label: `${isMine ? "自分" : "相手"} ${cnt}枚`,
+                            tone: "blue",
+                            holdMs: 740,
+                            run: () => playDeckMillVfx(isMine, cnt),
+                        })
+                    }
                     break
                 }
                 case "lifeDamage": {
-                    if (ev.amount > 0) playLifeDamageVfx(view, ev.pid, ev.amount)
+                    if (ev.amount > 0) {
+                        const amt = ev.amount
+                        queue.push({
+                            badge: "ライフ",
+                            label: `${isMine ? "自分" : "相手"} -${amt}`,
+                            tone: "crimson",
+                            holdMs: 780,
+                            run: () => playLifeDamageVfx(view, ev.pid, amt),
+                        })
+                    }
                     break
                 }
                 case "effect": {
-                    if (playCardEffectTrigger(view, ev, mode)) keywordShownThisFrame = true
+                    const heading = ev.heading ?? ""
+                    const kw = detectKeywordFromText(heading)
+                    if (kw && !PASSIVE_KEYWORDS.has(kw)) keywordShownThisFrame = true
+                    const badge = kw && !PASSIVE_KEYWORDS.has(kw) ? KEYWORDS[kw].label : "効果発動"
+                    queue.push({
+                        badge,
+                        label: ev.cardName,
+                        tone: kw === "soku" || kw === "bofu" ? "green" : kw === "fushi" || kw === "jugeki" ? "purple" : "gold",
+                        holdMs: 880,
+                        run: () => { playCardEffectTrigger(view, ev, mode) },
+                    })
                     break
                 }
                 default:
@@ -3185,18 +3537,28 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                 // 不発メッセージは演出を出さない
                 if (line.includes("いなかった") || line.includes("しなかった") || line.includes("できなかった") || line.includes("持たない")) continue
                 const kw = detectKeywordFromText(line)
-                if (!kw) continue
+                if (!kw || PASSIVE_KEYWORDS.has(kw)) continue
                 const myName = view.players[view.you].name
                 const actorIsMine = myName ? line.includes(myName) : view.turnPlayer === view.you
                 const srcName = line.split(/[：:の]/)[0]?.replace(/【[^】]+】/g, "").trim() || KEYWORDS[kw].label
-                playKeywordVfx(kw, srcName, actorIsMine, mode)
+                queue.push({
+                    badge: KEYWORDS[kw].label,
+                    label: srcName,
+                    tone: kw === "soku" || kw === "bofu" ? "green" : kw === "fushi" || kw === "jugeki" ? "purple" : "gold",
+                    holdMs: 900,
+                    run: () => playKeywordVfx(kw, srcName, actorIsMine, mode),
+                })
                 keywordShownThisFrame = true
                 break
             }
         }
 
+        if (queue.length > 0) {
+            playVfxQueue(queue)
+        }
+
         // 6. ターン切替 / アタックステップ突入帯（重要カットインと重ならないときのみ）
-        if (mode === "on" && !majorCutinShown) {
+        if (mode === "on" && !majorCutinShown && queue.length === 0) {
             if (view.turn !== snap.turn) {
                 const mine = view.turnPlayer === view.you
                 showPhaseRibbon(mine ? "あなたのターン" : "相手のターン", `ターン ${view.turn}`, mine ? "mine" : "opp")
