@@ -272,8 +272,29 @@ let vfxQueueIndex = -1
 let vfxQueueCompleted = false
 let vfxQueueTimer: number | null = null
 let vfxChainDismissTimer: number | null = null
+const vfxIdleListeners: Array<() => void> = []
 
-function stopVfxQueue(): void {
+function notifyVfxQueueIdle(): void {
+    if (vfxIdleListeners.length === 0) return
+    const cbs = vfxIdleListeners.splice(0, vfxIdleListeners.length)
+    for (const cb of cbs) cb()
+}
+
+// 現在の演出キューが再生中か（AI戦の次状態反映を演出完了まで待つために使う）
+export function isVfxQueueBusy(): boolean {
+    return !vfxQueueCompleted && vfxQueueSteps.length > 0 && vfxQueueIndex >= 0 && vfxQueueIndex < vfxQueueSteps.length
+}
+
+// 演出キューが完走またはスキップで終了した瞬間に1回呼ばれるコールバックを登録
+export function onVfxQueueIdle(cb: () => void): void {
+    if (!isVfxQueueBusy()) {
+        cb()
+        return
+    }
+    vfxIdleListeners.push(cb)
+}
+
+function stopVfxQueue(notifyIdle = true): void {
     if (vfxQueueTimer !== null) {
         window.clearTimeout(vfxQueueTimer)
         vfxQueueTimer = null
@@ -286,6 +307,7 @@ function stopVfxQueue(): void {
     vfxQueueIndex = -1
     vfxQueueCompleted = false
     document.getElementById("pc-vfx-chain-tracker")?.remove()
+    if (notifyIdle) notifyVfxQueueIdle()
 }
 
 function buildChainItemEl(step: VfxQueueStep, idx: number): HTMLLIElement {
@@ -414,8 +436,9 @@ function advanceVfxQueue(): void {
     if (vfxQueueIndex >= vfxQueueSteps.length) {
         vfxQueueCompleted = true
         updateChainTrackerUI(true)
+        notifyVfxQueueIdle()
         if (vfxChainDismissTimer !== null) window.clearTimeout(vfxChainDismissTimer)
-        vfxChainDismissTimer = window.setTimeout(() => stopVfxQueue(), 2400)
+        vfxChainDismissTimer = window.setTimeout(() => stopVfxQueue(false), 2400)
         return
     }
     vfxQueueCompleted = false
@@ -454,7 +477,7 @@ function enqueueVfxSteps(steps: VfxQueueStep[], replace = false): void {
         return
     }
 
-    stopVfxQueue()
+    stopVfxQueue(false)
     vfxQueueSteps = steps.slice(0, MAX_VFX_QUEUE_STEPS)
     vfxQueueIndex = -1
     vfxQueueCompleted = false

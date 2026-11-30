@@ -18,7 +18,7 @@ import { installSpiritLayout } from "./ui/spiritLayout"
 import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, setShowcaseCards } from "./ui/deckShowcase"
-import { installVfxTestPanel } from "./ui/battleVfx"
+import { installVfxTestPanel, isVfxQueueBusy, onVfxQueueIdle } from "./ui/battleVfx"
 import { randomId } from "../../shared/randomId"
 
 // socket.io クライアントは /socket.io/socket.io.js から読み込まれる
@@ -189,11 +189,46 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
     } catch {
         return fallback()
     }
+    // AI戦では破壊・召喚・マジック等の演出キュー再生中に次のAIの手が先走って盤面を上書きしないよう、
+    // 演出完了（またはスキップ）を待ってから1手ずつ順番に状態へ反映する
+    const aiStateQueue: GameView[] = []
+    let aiStateDraining = false
+    const drainAiStates = (): void => {
+        if (aiStateDraining) return
+        aiStateDraining = true
+        while (aiStateQueue.length > 0) {
+            if (isVfxQueueBusy()) {
+                aiStateDraining = false
+                onVfxQueueIdle(drainAiStates)
+                return
+            }
+            const next = aiStateQueue.shift()!
+            gameHandlers["state"]?.(next)
+        }
+        aiStateDraining = false
+    }
+
     worker.onerror = fallback
     worker.onmessage = (e: MessageEvent<{ event: string; payload?: unknown }>) => {
         if (e.data.event === "crash") return reportAiCrash(e.data.payload as AiCrash)
-        if (e.data.event !== "state") restore() // joined か、デッキ不正などの errorMessage
-        gameHandlers[e.data.event]?.(e.data.payload)
+        if (e.data.event !== "state") {
+            restore() // joined か、デッキ不正などの errorMessage
+            gameHandlers[e.data.event]?.(e.data.payload)
+            return
+        }
+        const nextView = e.data.payload as GameView
+        // 勝敗確定は待たずに即反映する
+        if (nextView?.winner) {
+            aiStateQueue.length = 0
+            gameHandlers["state"]?.(nextView)
+            return
+        }
+        if (isVfxQueueBusy() || aiStateQueue.length > 0) {
+            aiStateQueue.push(nextView)
+            onVfxQueueIdle(drainAiStates)
+        } else {
+            gameHandlers["state"]?.(nextView)
+        }
     }
     aiWorker = worker
     aiCrashReported = false
