@@ -1116,6 +1116,77 @@
         text-shadow: none;
     }
 
+    /* 選択待ち中の「処理中の効果」コンテキスト表示（強襲・コスト支払い・対象選択など） */
+    .choice-ctx-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        text-align: left;
+    }
+    .choice-ctx-head {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px;
+    }
+    .choice-ctx-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        background: #D4A64A;
+        color: #111411;
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.06em;
+        border-radius: 2px;
+        white-space: nowrap;
+    }
+    .choice-ctx-badge.is-opp {
+        background: #7A8680;
+        color: #101412;
+    }
+    .choice-ctx-source {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 1px 8px 1px 3px;
+        background: rgba(11, 14, 12, 0.78);
+        border: 1px solid #D4A64A;
+        border-radius: 2px;
+        color: #FCF9F0;
+        font-size: 11.5px;
+        font-weight: 800;
+        cursor: help;
+    }
+    .choice-ctx-thumb {
+        width: 18px;
+        height: 26px;
+        object-fit: cover;
+        border-radius: 1px;
+        display: block;
+    }
+    .choice-ctx-prompt {
+        font-size: 13.5px;
+        font-weight: 700;
+        line-height: 1.4;
+    }
+    .choice-ctx-excerpt {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #D2CBB8;
+        line-height: 1.38;
+        padding-left: 8px;
+        border-left: 2px solid rgba(212, 166, 74, 0.55);
+        max-width: 680px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .card.effect-source-active {
+        outline: 2.5px solid #FFE285 !important;
+        outline-offset: 2px;
+    }
+
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-notice {
         padding: 9px 16px;
         border-radius: 2px;
@@ -2451,33 +2522,33 @@
 
     /* --- 1. カード本体の着地・アタック踏み込み・ブロック・効果発動モーション --- */
     @keyframes pcVfxCardLand {
-        0% { transform: scale(1.16) translateY(-10px); filter: brightness(1.3); }
-        55% { transform: scale(0.98) translateY(1px); filter: brightness(1.08); }
-        100% { transform: scale(1) translateY(0); filter: brightness(1); }
+        0% { scale: 1.16; translate: 0 -10px; filter: brightness(1.3); }
+        55% { scale: 0.98; translate: 0 1px; filter: brightness(1.08); }
+        100% { scale: 1; translate: 0 0; filter: brightness(1); }
     }
     @keyframes pcVfxCardLandAce {
-        0% { transform: scale(1.26) translateY(-14px); filter: brightness(1.45); }
-        45% { transform: scale(0.97) translateY(2px); filter: brightness(1.18); }
-        100% { transform: scale(1) translateY(0); filter: brightness(1); }
+        0% { scale: 1.26; translate: 0 -14px; filter: brightness(1.45); }
+        45% { scale: 0.97; translate: 0 2px; filter: brightness(1.18); }
+        100% { scale: 1; translate: 0 0; filter: brightness(1); }
     }
     @keyframes pcVfxLungeUp {
-        0% { transform: translateY(0) scale(1); }
-        25% { transform: translateY(7px) scale(0.97); }
-        55% { transform: translateY(-22px) scale(1.07); }
-        100% { transform: translateY(0) scale(1); }
+        0% { translate: 0 0; scale: 1; }
+        25% { translate: 0 7px; scale: 0.97; }
+        55% { translate: 0 -22px; scale: 1.07; }
+        100% { translate: 0 0; scale: 1; }
     }
     @keyframes pcVfxLungeDown {
-        0% { transform: translateY(0) scale(1); }
-        25% { transform: translateY(-7px) scale(0.97); }
-        55% { transform: translateY(22px) scale(1.07); }
-        100% { transform: translateY(0) scale(1); }
+        0% { translate: 0 0; scale: 1; }
+        25% { translate: 0 -7px; scale: 0.97; }
+        55% { translate: 0 22px; scale: 1.07; }
+        100% { translate: 0 0; scale: 1; }
     }
     @keyframes pcVfxBlockGuard {
-        0% { transform: translateX(0) scale(1); }
-        20% { transform: translateX(-6px) scale(1.05); }
-        45% { transform: translateX(6px) scale(1.05); }
-        70% { transform: translateX(-3px) scale(1.02); }
-        100% { transform: translateX(0) scale(1); }
+        0% { translate: 0 0; scale: 1; }
+        20% { translate: -6px 0; scale: 1.05; }
+        45% { translate: 6px 0; scale: 1.05; }
+        70% { translate: -3px 0; scale: 1.02; }
+        100% { translate: 0 0; scale: 1; }
     }
     @keyframes pcVfxEffectPulse {
         0% { outline: 3px solid var(--vfx-color, #D4A64A); outline-offset: 0px; filter: brightness(1.28); }
@@ -5808,5 +5879,15 @@
     }
     .pc-vfx-reveal-card {
         width: 50px;
+    }
+    .choice-ctx-excerpt {
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        font-size: 10.5px;
+    }
+    .choice-ctx-prompt {
+        font-size: 12px;
     }
 }

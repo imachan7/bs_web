@@ -1058,13 +1058,13 @@ button:active {
 }
 
 .card.clickable:hover {
-    transform: translateY(-6px);
+    translate: 0 -6px;
     box-shadow: 0 8px 16px rgba(0, 0, 0, 0.5);
     border-color: #555;
 }
 
 .card.rested.clickable:hover {
-    transform: rotate(90deg) translateX(-6px);
+    translate: 0 -4px;
 }
 
 .card.usable {
@@ -1590,14 +1590,14 @@ button:active {
     z-index: -1;
 }
 
-/* ホバー時の上書き（トークン用） */
+/* ホバー時の上書き（トークン用。transform を使うと相手の rotate(180deg) や疲労の rotate(±90deg) を打ち消してくるくる回るため translate を使う） */
 .spirit-zone .card.clickable:hover {
-    transform: translateY(-4px);
+    translate: 0 -4px;
     box-shadow: 0 8px 16px rgba(0,0,0,0.5);
 }
 
 .nexus-zone .card.clickable:hover {
-    transform: translateY(-4px);
+    translate: 0 -4px;
 }
 
 /* 状態バッジの上書き（トークン用） */
@@ -2193,13 +2193,13 @@ button:active {
     margin-right: 40px;
 }
 .spirit-zone .card.rested.clickable:hover {
-    transform: rotate(90deg) translateX(-4px);
+    translate: 0 -4px;
 }
 
 /* ---- 重疲労（26系）は逆さ＝180度 ----
    疲労の90度より後に書いて上書きする。縦長のまま回るので余白は足さず、能力値の枠は逆回転で正位置に戻す */
 .card.rested.heavy-rested { transform: rotate(180deg); }
-.card.rested.heavy-rested.clickable:hover { transform: rotate(180deg) translateY(6px); }
+.card.rested.heavy-rested.clickable:hover { translate: 0 -4px; }
 .spirit-zone .card.has-art.rested.heavy-rested { margin-left: 0; margin-right: 0; }
 .spirit-zone .card.has-art.rested.heavy-rested > .card-overlay {
     top: 50%;
