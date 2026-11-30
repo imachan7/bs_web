@@ -42,7 +42,7 @@ function usableOn(v: GameView, pay: PayingState, inst: Inst): number {
     const cardId = payingCardId(v, pay)
     if (pay.forMeisai === undefined && cardId !== undefined && v.isFlashTiming) {
         const t = master(cardId).type
-        const soku = (t === "spirit" || t === "brave") && (ownHandKeyword(v, cardId, "soku") || flashSummonFromHandNow(v, v.you, cardId))
+        const soku = (t === "spirit" || t === "brave" || t === "ultimate") && (ownHandKeyword(v, cardId, "soku") || flashSummonFromHandNow(v, v.you, cardId))
         if (soku && !sokuPayableInstanceIds(v, v.you).has(inst.instanceId)) return 0
     }
     // コアの下限で取れないぶんは除く（GameView.costSpendable。#743）
