@@ -635,10 +635,19 @@ function skipNotice(): boolean {
 }
 setNoticeSkip(skipNotice)
 let effectNoticeEvents: GameEvent[] = []
+function isVfxQueueHandlingEvents(): boolean {
+    if (typeof document === "undefined") return false
+    const mode = document.documentElement.dataset.vfx
+    if (mode === "off") return false
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false
+    return true
+}
+
 function processNewEvents(view: GameView): Set<PlayerId> {
     const layer = document.getElementById("event-layer")
     const lifeDamagedPids = new Set<PlayerId>()
     const newEvents = view.events.filter((ev) => ev.seq > lastEventSeq)
+    const vfxHandled = isVfxQueueHandlingEvents()
     detailScene = sceneOf(view)
     // 同じ回に届いた通知は届いた順に1つずつ再生する（最後の1つだけだと、Uトリガーの公開が一瞬も出ずに消えた。2026-11-29）
     const steps: NoticeStep[] = []
@@ -649,7 +658,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
         }
         // 枚数を1枚ずつ数える（バナーは下の通常の流れで出す）
         if (ev.type === "mill") startMillCount(ev.pid, ev.cardIds, ev.pid === view.you)
-        if ((ev.type === "destroy" || ev.type === "returnToHand" || ev.type === "returnToDeck") && ev.instanceId !== undefined) {
+        if (!vfxHandled && (ev.type === "destroy" || ev.type === "returnToHand" || ev.type === "returnToDeck") && ev.instanceId !== undefined) {
             pendingLeaves.set(ev.instanceId, ev.type === "destroy" ? (ev.vanish ? "vanish" : "destroy") : "bounce")
         }
         const mine = ev.pid === view.you
@@ -658,7 +667,8 @@ function processNewEvents(view: GameView): Set<PlayerId> {
             continue
         }
         if (ev.type === "uTrigger") {
-            if (layer) steps.push({ hold: HOLD_UTRIGGER_MS, run: () => showUTriggerBanner(layer, ev, mine) })
+            // VFXキュー有効時は中央の3D Uトリガー演出と順番制御に一本化し、旧バナーとの二重表示・同時発火を防ぐ
+            if (layer && !vfxHandled) steps.push({ hold: HOLD_UTRIGGER_MS, run: () => showUTriggerBanner(layer, ev, mine) })
             continue
         }
         if (ev.type === "magic" && layer) {
@@ -668,7 +678,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
         if (ev.type === "burst" && layer) {
             if (ev.cardId !== undefined) {
                 flashBurstReveal(ev.pid, ev.cardId)
-                showBurstCard(ev.cardId, mine)
+                if (!vfxHandled) showBurstCard(ev.cardId, mine)
             }
             steps.push({ hold: HOLD_MS, run: () => showDetailBanner(layer, "burst", `${mine ? "あなた" : "相手"}の ${ev.cardName} バースト発動`, ev.cardId !== undefined ? burstEffectText(ev.cardId) : "", mine, "burst") })
             continue
@@ -683,6 +693,10 @@ function processNewEvents(view: GameView): Set<PlayerId> {
             revealShown = { pid: ev.pid, cardIds: ev.cardIds }
             continue
         }
+        // VFXキュー有効時は破壊・バウンス等の即時旧バナーを出さず、キューの順番どおり（例：UT判定完了→破壊）に再生する
+        if (vfxHandled && (ev.type === "destroy" || ev.type === "returnToHand" || ev.type === "returnToDeck")) {
+            continue
+        }
         const text = eventBannerText(ev, view.you)
         if (text === null || !layer) continue
         const banner = document.createElement("div")
@@ -695,7 +709,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
         lastEventSeq = newEvents.reduce((max, ev) => Math.max(max, ev.seq), lastEventSeq)
     }
     if (steps.length > 0) playNotices(steps)
-    flushPendingLeaves(view)
+    if (!vfxHandled) flushPendingLeaves(view)
     closeStaleDetails()
     effectNoticeEvents = newEvents
     return lifeDamagedPids

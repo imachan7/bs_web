@@ -3894,7 +3894,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                         badge: "Uトリガー",
                         label: `${ev.ultimateName}（${verdictTag}）`,
                         tone: ev.guarded ? "blue" : hitCount > 0 ? "gold" : "neutral",
-                        holdMs: 2250,
+                        holdMs: 2560,
                         derived: markDerived(),
                         run: () => playUltimateTriggerVfx(ev.ultimateName, ev.ultimateCost, ev.placed, isMine, mode, ev.guarded === true),
                     })
