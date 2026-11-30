@@ -143,60 +143,6 @@ export { effectiveCost }
 // マジックが対象を必要とするか（"opponent" = 相手スピリット、"self" = 自分スピリット）
 export type TargetSide = "self" | "opponent"
 
-// timing: メイン効果とフラッシュ効果で対象側が異なるカード（例: BS01-131）があるため、
-// 実際に使用するタイミングに一致する効果だけを見て判定する
-// （メイン・フラッシュ双方の効果を持つカードで対象側を混同するとサーバー側の
-// 対象検索が両陣営から検索するため誤ったスピリットを対象にしてしまう）
-export function magicTargetSide(
-    card: CardData,
-    timing: "main" | "flash",
-): TargetSide | null {
-    const effect = card.effects.find(
-        (e) => e.kind === "magic" && e.timing === timing,
-    )
-    if (!effect || effect.kind !== "magic") return null
-    // anySide（陣営を書いていない「スピリット1体を〜」。フレイムダンス／ダークコフィン等8枚）は
-    // **対象を先取りしない**。ここは片側しか選ばせられず、選べるはずの側が選べなくなるため、
-    // サーバー側の pendingChoice へ委ねる（対象選択はサーバーへ一本化する方針。2026-08-21 利用者確定）
-    if ((effect.action as { anySide?: true }).anySide) return null
-    // 体数を数え上げで決める効果（countCounter）も1体だけ先取りできないので、サーバーの自動選択に委ねる
-    if ((effect.action as { countCounter?: unknown }).countCounter !== undefined) return null
-    // ネクサス・自分自身・自分側や両陣営・すべて、を壊す destroy は相手のスピリットを対象に取らない
-    if (effect.action.type === "destroy") {
-        const a = effect.action
-        if (a.nexus || a.target === "self" || a.side !== undefined || a.all) return null
-    }
-    if (effect.action.type === "return" && effect.action.to !== "deckBottom" && effect.action.nexus === "only") return null
-    if (
-        effect.action.type === "destroy" ||
-        effect.action.type === "exhaust" ||
-        effect.action.type === "return"
-    ) {
-        return "opponent"
-    }
-    // 先取りするのは「相手のスピリット1体から取る」形だけ。複数から1個ずつ・取り先が並ぶ・相手が選ぶ等はサーバーの選択待ちに任せる
-    if (effect.action.type === "removeCores") {
-        const a = effect.action
-        const simple = a.side === undefined && a.target === undefined && a.targets === undefined && a.from === undefined
-        return simple && a.chooser === undefined && a.filter === undefined ? "opponent" : null
-    }
-    if (
-        (effect.action.type === "placeCores" &&
-            effect.action.to === "spirit" &&
-            (effect.action.target ?? "one") === "one" &&
-            (effect.action.targets ?? 1) === 1 &&
-            // 絞り込みがあると、先取りした対象が条件に合わず不発になりうる（選択はサーバーの選択待ちに任せる）
-            effect.action.filter === undefined)
-    )
-        return "self"
-    // timedEffect の1体指定：side:"both"（陣営を問わず選ぶ）は先取りしない、side:"own"は"self"、既定（相手）は"opponent"
-    if (effect.action.type === "timedEffect" && effect.action.content.some((c) => c.type === "bp" || c.type === "keyword" || (c.type === "level" && c.up !== undefined) || (c.type === "triggerSwap" && c.from === "onAttack")) && !effect.action.all) {
-        if (effect.action.side === "both") return null
-        return effect.action.side === "own" ? "self" : "opponent"
-    }
-    return null
-}
-
 // 【覚醒】を現在レベルで持っているか（判定はサーバー validateAwaken と同一の共有実装）
 export function canAwaken(view: GameView, inst: CardInstance): boolean {
     return sharedCanAwaken(view, view.you, inst)
