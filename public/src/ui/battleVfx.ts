@@ -113,12 +113,12 @@ const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
 }
 
 // 攻撃宣言時に自動検出すべき代表的な攻撃系キーワード（優先度順）
+// ※【強襲】はコスト（ネクサス疲労）を支払って解決した瞬間に専用検出で発火させるためここには入れない
 const ATTACK_CHECK_KEYWORDS: readonly Keyword[] = [
     "clash",
     "daifunsai",
     "funsai",
     "bofu",
-    "kyoshu",
     "seimei",
     "jumetsugeki",
     "jugeki",
@@ -228,6 +228,7 @@ interface VfxSnapshot {
     phase: string
     logLen: number
     fieldIds: Set<string>
+    restedIds: Set<string>
     battleKey: string | null
     blockerId: string | null
     cardRects: Map<string, CachedCardRect>
@@ -239,6 +240,7 @@ let snap: VfxSnapshot = {
     phase: "",
     logLen: 0,
     fieldIds: new Set(),
+    restedIds: new Set(),
     battleKey: null,
     blockerId: null,
     cardRects: new Map(),
@@ -1556,6 +1558,7 @@ function playKeywordVfx(
     mode: VfxMode,
     sourceInstanceId?: string,
     explicitHeading?: string,
+    originInstanceId?: string,
 ): void {
     if (PASSIVE_KEYWORDS.has(kw)) return
     const layers = ensureLayers()
@@ -1805,14 +1808,58 @@ function playKeywordVfx(
             break
         }
         case "assault": {
-            // 【強襲】：発動カードに二重の回復回転リング
-            if (cardPos) {
+            // 【強襲】：コストで疲労させたネクサスから、回復したスピリットへ紅金のエネルギービーム＆光粒が移る演出
+            const spiritZone = document.getElementById(actorIsMine ? "my-spirits" : "opp-spirits")
+            const nexusZone = document.getElementById(actorIsMine ? "my-nexuses" : "opp-nexuses")
+            const dest = cardPos ?? (spiritZone ? centerInBoard(spiritZone) : null)
+            const nexusEl =
+                (originInstanceId ? cardElementById(originInstanceId) : null) ??
+                nexusZone?.querySelector<HTMLElement>(".card.rested") ??
+                nexusZone?.querySelector<HTMLElement>(".card") ??
+                nexusZone
+            const origin = nexusEl ? centerInBoard(nexusEl) : null
+
+            if (origin && dest) {
+                // 1. ネクサス側のエネルギー放出リング
+                const srcPulse = document.createElement("div")
+                srcPulse.className = "pc-vfx-kyoshu-source"
+                srcPulse.style.left = `${origin.x}px`
+                srcPulse.style.top = `${origin.y}px`
+                layers.overlay.appendChild(srcPulse)
+                window.setTimeout(() => srcPulse.remove(), 680)
+
+                // 2. ネクサス → スピリットへの2重エネルギービーム（紅炎オーラ＋白金コア）
+                drawKyoshuEnergyBeam(layers.svg, origin.x, origin.y, dest.x, dest.y)
+
+                // 3. ビームに沿って駆け上がる高輝度エネルギー光球4粒
+                for (let i = 0; i < 4; i++) {
+                    const orb = document.createElement("div")
+                    orb.className = "pc-vfx-kyoshu-orb"
+                    orb.style.setProperty("--sx", `${origin.x}px`)
+                    orb.style.setProperty("--sy", `${origin.y}px`)
+                    orb.style.setProperty("--ex", `${dest.x}px`)
+                    orb.style.setProperty("--ey", `${dest.y}px`)
+                    orb.style.animationDelay = `${i * 55}ms`
+                    layers.overlay.appendChild(orb)
+                    window.setTimeout(() => orb.remove(), 680 + i * 55)
+                }
+            }
+
+            // 4. スピリット着弾＆回復バースト＋二重回復リング
+            if (dest) {
+                const burst = document.createElement("div")
+                burst.className = "pc-vfx-kyoshu-burst"
+                burst.style.left = `${dest.x}px`
+                burst.style.top = `${dest.y}px`
+                layers.overlay.appendChild(burst)
+                window.setTimeout(() => burst.remove(), 920)
+
                 const ring = document.createElement("div")
                 ring.className = "pc-vfx-kw-assault"
-                ring.style.left = `${cardPos.x}px`
-                ring.style.top = `${cardPos.y}px`
+                ring.style.left = `${dest.x}px`
+                ring.style.top = `${dest.y}px`
                 layers.overlay.appendChild(ring)
-                window.setTimeout(() => ring.remove(), 760)
+                window.setTimeout(() => ring.remove(), 860)
             }
             break
         }
@@ -2312,6 +2359,56 @@ function drawCurvedReturnArc(
 
     svg.appendChild(g)
     window.setTimeout(() => g.remove(), 820)
+}
+
+// 【強襲】：疲労させたネクサスから回復したスピリットへ走る紅金エネルギービーム（SVG）
+function drawKyoshuEnergyBeam(
+    svg: SVGSVGElement,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+): void {
+    const ns = "http://www.w3.org/2000/svg"
+    const dx = x2 - x1
+    const dy = y2 - y1
+    const dist = Math.hypot(dx, dy)
+    if (dist < 10) return
+
+    const g = document.createElementNS(ns, "g")
+    // わずかに弧を描くエネルギー流路
+    const mx = (x1 + x2) / 2
+    const my = (y1 + y2) / 2
+    const nx = -dy / dist
+    const ny = dx / dist
+    const bend = Math.min(46, Math.max(18, dist * 0.16)) * (dx >= 0 ? -1 : 1)
+    const cx = mx + nx * bend
+    const cy = my + ny * bend
+    const d = `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`
+    const approxLen = Math.ceil(dist * 1.2)
+
+    const aura = document.createElementNS(ns, "path")
+    aura.setAttribute("d", d)
+    aura.setAttribute("fill", "none")
+    aura.setAttribute("stroke", "#E85527")
+    aura.setAttribute("stroke-width", "8")
+    aura.setAttribute("stroke-linecap", "round")
+    aura.setAttribute("stroke-opacity", "0.62")
+    aura.style.setProperty("--vfx-len", String(approxLen))
+    aura.setAttribute("class", "pc-vfx-kyoshu-beam-aura")
+
+    const core = document.createElementNS(ns, "path")
+    core.setAttribute("d", d)
+    core.setAttribute("fill", "none")
+    core.setAttribute("stroke", "#FFF3B0")
+    core.setAttribute("stroke-width", "3")
+    core.setAttribute("stroke-linecap", "round")
+    core.style.setProperty("--vfx-len", String(approxLen))
+    core.setAttribute("class", "pc-vfx-kyoshu-beam-core")
+
+    g.append(aura, core)
+    svg.appendChild(g)
+    window.setTimeout(() => g.remove(), 780)
 }
 
 // ---------------------------------------------------------------------------
@@ -2891,6 +2988,7 @@ export function resetBattleVfx(): void {
         phase: "",
         logLen: 0,
         fieldIds: new Set(),
+        restedIds: new Set(),
         battleKey: null,
         blockerId: null,
         cardRects: new Map(),
@@ -3722,6 +3820,7 @@ export function installVfxTestPanel(): void {
 export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
     const allInsts = collectFieldInstances(view)
     const currentFieldIds = new Set(allInsts.map((x) => x.inst.instanceId))
+    const currentRestedIds = new Set(allInsts.filter((x) => x.inst.isRested).map((x) => x.inst.instanceId))
     const currentBattleKey = view.battle ? `${view.turn}:${view.battle.attackerInstanceId}` : null
     const currentBlockerId = view.battle?.blockerInstanceId ?? null
 
@@ -3738,6 +3837,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
             phase: view.phase,
             logLen: view.log.length,
             fieldIds: currentFieldIds,
+            restedIds: currentRestedIds,
             battleKey: currentBattleKey,
             blockerId: currentBlockerId,
             cardRects: rects,
@@ -4022,6 +4122,11 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                 case "effect": {
                     const heading = ev.heading ?? ""
                     const meta = classifyEffectEvent(heading, ev.trigger)
+                    // 【強襲】はコスト（ネクサス疲労）を払って解決した瞬間に下の専用検出でネクサス→スピリットのエネルギー移送を出すため、
+                    // 発動確認／コスト選択の段階では演出を出さない
+                    if (meta.kw === "kyoshu") {
+                        break
+                    }
                     if (meta.kw) keywordShownThisFrame = true
                     const detail = extractLogDetail(ev.logAt)
                     const fallbackOrigin = ev.instanceId ? (destroyedOrigins.get(ev.instanceId) ?? null) : null
@@ -4047,6 +4152,43 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
             }
         }
 
+        // 4.5 【強襲】のコスト支払い完了検出：新たに疲労したネクサス＋同じ陣営の【強襲】スピリット回復が起きた瞬間に
+        //     そのネクサスから回復したスピリットへエネルギービームを飛ばす
+        const newlyRestedNexuses = allInsts.filter(
+            (item) => item.kind === "nexus" && item.inst.isRested && !snap.restedIds.has(item.inst.instanceId),
+        )
+        if (newlyRestedNexuses.length > 0) {
+            const addedLogText = view.log.length > snap.logLen ? view.log.slice(snap.logLen).join("\n") : ""
+            for (const nex of newlyRestedNexuses) {
+                const refreshedKyoshu = allInsts.find(
+                    (item) =>
+                        item.pid === nex.pid &&
+                        (item.kind === "spirit" || item.kind === "ultimate") &&
+                        !item.inst.isRested &&
+                        spiritHasKeyword(view, item.pid, item.inst, "kyoshu") &&
+                        (snap.restedIds.has(item.inst.instanceId) ||
+                            view.battle?.attackerInstanceId === item.inst.instanceId ||
+                            addedLogText.includes("回復")),
+                )
+                if (refreshedKyoshu) {
+                    const spCard = master(refreshedKyoshu.inst.cardId)
+                    const nexCard = master(nex.inst.cardId)
+                    const isMine = refreshedKyoshu.pid === view.you
+                    queue.push({
+                        badge: "強襲",
+                        label: spCard.name,
+                        detail: `${nexCard.name}を疲労させて回復`,
+                        tone: "crimson",
+                        holdMs: 960,
+                        derived: markDerived(),
+                        run: () => playKeywordVfx("kyoshu", spCard.name, isMine, mode, refreshedKyoshu.inst.instanceId, "【強襲】", nex.inst.instanceId),
+                    })
+                    keywordShownThisFrame = true
+                    break
+                }
+            }
+        }
+
         // 5. ログ差分から、個別 effect イベントを経由しないキーワード発動（【呪撃】【光芒】【超覚醒】【転召】【氷壁】【分身】【神速】等）を拾う
         if (!keywordShownThisFrame && view.log.length > snap.logLen) {
             const addedLogs = view.log.slice(snap.logLen)
@@ -4054,7 +4196,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                 // 不発メッセージは演出を出さない
                 if (line.includes("いなかった") || line.includes("しなかった") || line.includes("できなかった") || line.includes("持たない")) continue
                 const kw = detectKeywordFromText(line)
-                if (!kw || PASSIVE_KEYWORDS.has(kw)) continue
+                if (!kw || PASSIVE_KEYWORDS.has(kw) || kw === "kyoshu") continue
                 const myName = view.players[view.you].name
                 const actorIsMine = myName ? line.includes(myName) : view.turnPlayer === view.you
                 const srcName = line.split(/[：:の]/)[0]?.replace(/【[^】]+】/g, "").trim() || KEYWORDS[kw].label
@@ -4092,6 +4234,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
         phase: view.phase,
         logLen: view.log.length,
         fieldIds: currentFieldIds,
+        restedIds: currentRestedIds,
         battleKey: currentBattleKey,
         blockerId: currentBlockerId,
         cardRects: captureCardRects(allInsts),
