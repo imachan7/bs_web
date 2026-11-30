@@ -4970,15 +4970,230 @@
     .pc-vfx-chain-item.tone-blue .pc-vfx-chain-badge { color: #A6D6FF; border-color: #3A7EC2; }
     .pc-vfx-chain-item.tone-purple .pc-vfx-chain-badge { color: #E2B8FF; border-color: #8E4BC4; }
     .pc-vfx-chain-item.tone-green .pc-vfx-chain-badge { color: #9CF2BC; border-color: #2E9455; }
-    .pc-vfx-chain-label {
+    .pc-vfx-chain-item.is-derived {
+        margin-left: 12px;
+        border-left-width: 2.5px;
+    }
+    .pc-vfx-chain-branch {
+        flex-shrink: 0;
+        font-size: 11px;
+        font-weight: 900;
+        color: var(--t-gold, #D4A64A);
+        opacity: 0.85;
+        margin-right: -2px;
+    }
+    .pc-vfx-chain-text {
         flex: 1;
         min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+    }
+    .pc-vfx-chain-label {
         font-size: 11.5px;
         font-weight: 700;
         color: #F4EFE4;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+    }
+    .pc-vfx-chain-detail {
+        font-size: 10px;
+        font-weight: 600;
+        color: var(--t-muted, #B2ADA0);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* --- 効果発揮プレート（破壊時・消滅時・召喚時など、場から離れたカードでも一目で視認できる中央コンパクトプレート） --- */
+    @keyframes pcVfxEffectPlateIn {
+        0% { opacity: 0; transform: translate(-50%, -44%) scale(0.92); }
+        16% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        82% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        100% { opacity: 0; transform: translate(-50%, -56%) scale(0.96); }
+    }
+    .pc-vfx-effect-plate {
+        position: absolute;
+        left: 50%;
+        top: 44%;
+        z-index: 67;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        max-width: min(440px, 90vw);
+        padding: 9px 18px 9px 10px;
+        background: #101512;
+        border: 1.5px solid var(--vfx-color, #D4A64A);
+        border-left: 5px solid var(--vfx-color, #D4A64A);
+        clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+        color: #F4EFE4;
+        animation: pcVfxEffectPlateIn 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-effect-plate-art {
+        flex-shrink: 0;
+        width: 44px;
+        aspect-ratio: 59 / 86;
+        border: 1px solid var(--vfx-color, #D4A64A);
+        background: #0B0E0C;
+        overflow: hidden;
+    }
+    .pc-vfx-effect-plate-art img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+    .pc-vfx-effect-plate-body {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .pc-vfx-effect-plate-head {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+    }
+    .pc-vfx-effect-plate-badge {
+        padding: 1px 7px;
+        background: color-mix(in srgb, var(--vfx-color, #D4A64A) 75%, #0C100E);
+        font-size: 10.5px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        color: #FFFDF8;
+        white-space: nowrap;
+    }
+    .pc-vfx-effect-plate-owner {
+        font-size: 10px;
+        font-weight: 700;
+        color: #B2ADA0;
+        white-space: nowrap;
+    }
+    .pc-vfx-effect-plate-name {
+        font-family: var(--t-font-display, "Hiragino Mincho ProN", serif);
+        font-size: 15.5px;
+        font-weight: 900;
+        color: #FCF9F0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .pc-vfx-effect-plate-sub {
+        font-size: 11px;
+        font-weight: 700;
+        color: #F4D58D;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* --- ドロー演出（デッキ→手札への光カード軌跡＋枚数ポップ） --- */
+    @keyframes pcVfxDrawFly {
+        0% {
+            left: var(--sx);
+            top: var(--sy);
+            transform: translate(-50%, -50%) scale(0.75) rotate(-8deg);
+            opacity: 0;
+        }
+        20% {
+            opacity: 0.95;
+        }
+        80% {
+            left: var(--ex);
+            top: var(--ey);
+            transform: translate(-50%, -50%) scale(1.02) rotate(4deg);
+            opacity: 0.92;
+        }
+        100% {
+            left: var(--ex);
+            top: var(--ey);
+            transform: translate(-50%, -50%) scale(0.85) rotate(0deg);
+            opacity: 0;
+        }
+    }
+    .pc-vfx-draw-card {
+        position: absolute;
+        z-index: 64;
+        width: 34px;
+        height: 48px;
+        background: linear-gradient(155deg, #2B3B4E 0%, #141B24 100%);
+        border: 1.5px solid #FFE285;
+        border-radius: 2px;
+        opacity: 0;
+        animation: pcVfxDrawFly 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .pc-vfx-draw-pop {
+        position: absolute;
+        z-index: 66;
+        padding: 3px 10px;
+        background: #10161B;
+        border: 1.5px solid #6BB8FF;
+        color: #DDF0FF;
+        font-size: 12px;
+        font-weight: 900;
+        letter-spacing: 0.06em;
+        white-space: nowrap;
+        transform: translate(-50%, -50%);
+        animation: pcVfxEffectTagUp 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* --- カードオープン演出（デッキトップ等を中央に展開） --- */
+    @keyframes pcVfxRevealStage {
+        0% { opacity: 0; transform: translate(-50%, -44%) scale(0.92); }
+        16% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        82% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        100% { opacity: 0; transform: translate(-50%, -54%) scale(0.96); }
+    }
+    .pc-vfx-reveal-stage {
+        position: absolute;
+        left: 50%;
+        top: 44%;
+        z-index: 67;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 16px 12px;
+        background: #101512;
+        border: 1.5px solid #D4A64A;
+        animation: pcVfxRevealStage 1.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-reveal-head {
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.1em;
+        color: #FFE499;
+    }
+    .pc-vfx-reveal-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+    }
+    .pc-vfx-reveal-card {
+        width: 64px;
+        aspect-ratio: 59 / 86;
+        border: 1.5px solid #D4A64A;
+        background: #0B0E0C;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .pc-vfx-reveal-card img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+    .pc-vfx-reveal-fallback {
+        padding: 4px;
+        font-size: 9px;
+        font-weight: 800;
+        color: #F4EFE4;
+        text-align: center;
+        line-height: 1.25;
     }
     .pc-vfx-chain-bar {
         position: absolute;
@@ -5571,7 +5786,27 @@
     .pc-vfx-chain-item {
         padding: 4px 6px;
     }
+    .pc-vfx-chain-item.is-derived {
+        margin-left: 8px;
+    }
     .pc-vfx-chain-label {
         font-size: 11px;
+    }
+    .pc-vfx-chain-detail {
+        font-size: 9.5px;
+    }
+    .pc-vfx-effect-plate {
+        max-width: 92vw;
+        padding: 7px 12px 7px 8px;
+        gap: 9px;
+    }
+    .pc-vfx-effect-plate-art {
+        width: 36px;
+    }
+    .pc-vfx-effect-plate-name {
+        font-size: 13.5px;
+    }
+    .pc-vfx-reveal-card {
+        width: 50px;
     }
 }

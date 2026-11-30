@@ -250,19 +250,25 @@ let activeKeywordBannerTimer: number | null = null
 
 // ---------------------------------------------------------------------------
 // 0. 連続自動処理の順次再生キュー＆「処理の流れ」チェーン・トラッカー
+//    - ほぼ全ての演出・ゲームイベントをこのキュー経由で順番に再生する
+//    - 進行中のキューがある間に派生イベントが届いたら上書きせず末尾に追記する
 // ---------------------------------------------------------------------------
 type VfxChainTone = "gold" | "crimson" | "blue" | "purple" | "green" | "neutral"
 
 interface VfxQueueStep {
     badge: string
     label: string
+    detail?: string | undefined
     tone: VfxChainTone
     holdMs: number
+    derived?: boolean | undefined
     run: () => void
 }
 
+const MAX_VFX_QUEUE_STEPS = 10
 let vfxQueueSteps: VfxQueueStep[] = []
 let vfxQueueIndex = -1
+let vfxQueueCompleted = false
 let vfxQueueTimer: number | null = null
 let vfxChainDismissTimer: number | null = null
 
@@ -277,7 +283,51 @@ function stopVfxQueue(): void {
     }
     vfxQueueSteps = []
     vfxQueueIndex = -1
+    vfxQueueCompleted = false
     document.getElementById("pc-vfx-chain-tracker")?.remove()
+}
+
+function buildChainItemEl(step: VfxQueueStep, idx: number): HTMLLIElement {
+    const li = document.createElement("li")
+    li.className = `pc-vfx-chain-item tone-${step.tone} is-pending${step.derived ? " is-derived" : ""}`
+    li.dataset.idx = String(idx)
+
+    if (step.derived) {
+        const arrow = document.createElement("span")
+        arrow.className = "pc-vfx-chain-branch"
+        arrow.textContent = "↳"
+        li.appendChild(arrow)
+    }
+
+    const num = document.createElement("span")
+    num.className = "pc-vfx-chain-num"
+    num.textContent = String(idx + 1)
+
+    const badge = document.createElement("span")
+    badge.className = "pc-vfx-chain-badge"
+    badge.textContent = step.badge
+
+    const textWrap = document.createElement("span")
+    textWrap.className = "pc-vfx-chain-text"
+
+    const label = document.createElement("span")
+    label.className = "pc-vfx-chain-label"
+    label.textContent = step.label
+    textWrap.appendChild(label)
+
+    if (step.detail) {
+        const detail = document.createElement("span")
+        detail.className = "pc-vfx-chain-detail"
+        detail.textContent = step.detail
+        textWrap.appendChild(detail)
+    }
+
+    const bar = document.createElement("span")
+    bar.className = "pc-vfx-chain-bar"
+    bar.style.setProperty("--hold-ms", `${step.holdMs}ms`)
+
+    li.append(num, badge, textWrap, bar)
+    return li
 }
 
 function renderChainTracker(): HTMLElement | null {
@@ -318,28 +368,7 @@ function renderChainTracker(): HTMLElement | null {
     const list = document.createElement("ol")
     list.className = "pc-vfx-chain-list"
     vfxQueueSteps.forEach((step, idx) => {
-        const li = document.createElement("li")
-        li.className = `pc-vfx-chain-item tone-${step.tone} is-pending`
-        li.dataset.idx = String(idx)
-
-        const num = document.createElement("span")
-        num.className = "pc-vfx-chain-num"
-        num.textContent = String(idx + 1)
-
-        const badge = document.createElement("span")
-        badge.className = "pc-vfx-chain-badge"
-        badge.textContent = step.badge
-
-        const label = document.createElement("span")
-        label.className = "pc-vfx-chain-label"
-        label.textContent = step.label
-
-        const bar = document.createElement("span")
-        bar.className = "pc-vfx-chain-bar"
-        bar.style.setProperty("--hold-ms", `${step.holdMs}ms`)
-
-        li.append(num, badge, label, bar)
-        list.appendChild(li)
+        list.appendChild(buildChainItemEl(step, idx))
     })
 
     box.append(head, list)
@@ -355,19 +384,23 @@ function updateChainTrackerUI(doneAll: boolean): void {
     if (countEl) {
         countEl.textContent = doneAll ? `解決完了 (${total}件)` : `${Math.min(vfxQueueIndex + 1, total)} / ${total}`
     }
-    if (doneAll) {
-        box.classList.add("is-complete")
-        const nextBtn = box.querySelector<HTMLButtonElement>(".pc-vfx-chain-btn:not(.ghost)")
-        if (nextBtn) nextBtn.style.display = "none"
-        const skipBtn = box.querySelector<HTMLButtonElement>(".pc-vfx-chain-btn.ghost")
-        if (skipBtn) skipBtn.textContent = "閉じる"
-    }
+    box.classList.toggle("is-complete", doneAll)
+    const nextBtn = box.querySelector<HTMLButtonElement>(".pc-vfx-chain-btn:not(.ghost)")
+    if (nextBtn) nextBtn.style.display = doneAll ? "none" : ""
+    const skipBtn = box.querySelector<HTMLButtonElement>(".pc-vfx-chain-btn.ghost")
+    if (skipBtn) skipBtn.textContent = doneAll ? "閉じる" : "スキップ"
+
     const items = box.querySelectorAll<HTMLLIElement>(".pc-vfx-chain-item")
     items.forEach((li, idx) => {
         li.classList.remove("is-done", "is-active", "is-pending")
-        if (doneAll || idx < vfxQueueIndex) li.classList.add("is-done")
-        else if (idx === vfxQueueIndex) li.classList.add("is-active")
-        else li.classList.add("is-pending")
+        if (doneAll || idx < vfxQueueIndex) {
+            li.classList.add("is-done")
+        } else if (idx === vfxQueueIndex) {
+            li.classList.add("is-active")
+            li.scrollIntoView({ block: "nearest", behavior: "smooth" })
+        } else {
+            li.classList.add("is-pending")
+        }
     })
 }
 
@@ -378,36 +411,60 @@ function advanceVfxQueue(): void {
     }
     vfxQueueIndex++
     if (vfxQueueIndex >= vfxQueueSteps.length) {
+        vfxQueueCompleted = true
         updateChainTrackerUI(true)
         if (vfxChainDismissTimer !== null) window.clearTimeout(vfxChainDismissTimer)
         vfxChainDismissTimer = window.setTimeout(() => stopVfxQueue(), 2400)
         return
     }
+    vfxQueueCompleted = false
     const step = vfxQueueSteps[vfxQueueIndex]!
     updateChainTrackerUI(false)
     step.run()
 
-    if (vfxQueueIndex < vfxQueueSteps.length - 1) {
-        vfxQueueTimer = window.setTimeout(() => advanceVfxQueue(), step.holdMs)
-    } else {
-        vfxQueueTimer = window.setTimeout(() => {
-            updateChainTrackerUI(true)
-            vfxChainDismissTimer = window.setTimeout(() => stopVfxQueue(), 2400)
-        }, step.holdMs)
+    vfxQueueTimer = window.setTimeout(() => advanceVfxQueue(), step.holdMs)
+}
+
+// 演出ステップをキューに投入する。
+// replace=false（既定）のとき、未完走のキューが動いていれば上書きせず末尾へ派生ステップとして継ぎ足す。
+function enqueueVfxSteps(steps: VfxQueueStep[], replace = false): void {
+    if (steps.length === 0) return
+
+    const canAppend = !replace && !vfxQueueCompleted && vfxQueueSteps.length > 0 && vfxQueueIndex >= 0 && vfxQueueIndex < vfxQueueSteps.length
+    if (canAppend) {
+        const room = Math.max(0, MAX_VFX_QUEUE_STEPS - vfxQueueSteps.length)
+        const toAdd = steps.slice(0, room).map((s) => ({ ...s, derived: s.derived ?? true }))
+        if (toAdd.length === 0) return
+
+        const startIdx = vfxQueueSteps.length
+        vfxQueueSteps.push(...toAdd)
+
+        const existingBox = document.getElementById("pc-vfx-chain-tracker")
+        if (!existingBox) {
+            // 単発実行中だったところに派生イベントが繋がった：ここでトラッカーを展開する
+            renderChainTracker()
+        } else {
+            const list = existingBox.querySelector(".pc-vfx-chain-list")
+            if (list) {
+                toAdd.forEach((s, i) => list.appendChild(buildChainItemEl(s, startIdx + i)))
+            }
+        }
+        updateChainTrackerUI(false)
+        return
     }
+
+    stopVfxQueue()
+    vfxQueueSteps = steps.slice(0, MAX_VFX_QUEUE_STEPS)
+    vfxQueueIndex = -1
+    vfxQueueCompleted = false
+    if (vfxQueueSteps.length >= 2) {
+        renderChainTracker()
+    }
+    advanceVfxQueue()
 }
 
 function playVfxQueue(steps: VfxQueueStep[]): void {
-    if (steps.length === 0) return
-    stopVfxQueue()
-    if (steps.length === 1) {
-        steps[0]!.run()
-        return
-    }
-    vfxQueueSteps = steps
-    vfxQueueIndex = -1
-    renderChainTracker()
-    advanceVfxQueue()
+    enqueueVfxSteps(steps, true)
 }
 
 function currentVfxMode(): VfxMode {
@@ -2522,49 +2579,266 @@ function showPhaseRibbon(label: string, sub: string, tone: "mine" | "opp" | "att
     }, 900)
 }
 
-function playCardEffectTrigger(view: GameView, ev: Extract<GameEvent, { type: "effect" }>, mode: VfxMode): boolean {
+interface EffectMeta {
+    badge: string
+    plateLabel: string
+    tone: VfxChainTone
+    kw: Keyword | null
+    showPlateWhenMissing: boolean
+}
+
+function classifyEffectEvent(heading: string, trigger?: string): EffectMeta {
+    const kw = detectKeywordFromText(heading)
+    if (kw && !PASSIVE_KEYWORDS.has(kw)) {
+        const tone: VfxChainTone =
+            kw === "soku" || kw === "resshinsoku" || kw === "bofu" || kw === "bunshin" ? "green"
+                : kw === "fushi" || kw === "jugeki" || kw === "jumetsugeki" ? "purple"
+                    : kw === "funsai" || kw === "daifunsai" || kw === "hyoheki" ? "blue"
+                        : "gold"
+        return {
+            badge: KEYWORDS[kw].label,
+            plateLabel: `【${KEYWORDS[kw].label}】`,
+            tone,
+            kw,
+            showPlateWhenMissing: true,
+        }
+    }
+    if (heading.includes("破壊時") || trigger === "onDestroy") {
+        return { badge: "破壊時効果", plateLabel: "破壊時効果 発揮", tone: "purple", kw: null, showPlateWhenMissing: true }
+    }
+    if (heading.includes("消滅時")) {
+        return { badge: "消滅時効果", plateLabel: "消滅時効果 発揮", tone: "blue", kw: null, showPlateWhenMissing: true }
+    }
+    if (heading.includes("召喚時") || trigger === "onSummon") {
+        return { badge: "召喚時効果", plateLabel: "召喚時効果 発揮", tone: "gold", kw: null, showPlateWhenMissing: true }
+    }
+    if (heading.includes("配置時")) {
+        return { badge: "配置時効果", plateLabel: "配置時効果 発揮", tone: "gold", kw: null, showPlateWhenMissing: true }
+    }
+    if (heading.includes("アタック時") || trigger === "onAttack") {
+        return { badge: "アタック時", plateLabel: "アタック時効果", tone: "crimson", kw: null, showPlateWhenMissing: true }
+    }
+    if (heading.includes("ブロック時") || trigger === "onBlock") {
+        return { badge: "ブロック時", plateLabel: "ブロック時効果", tone: "blue", kw: null, showPlateWhenMissing: true }
+    }
+    if (heading.includes("合体時")) {
+        return { badge: "合体時効果", plateLabel: "合体時効果", tone: "gold", kw: null, showPlateWhenMissing: true }
+    }
+    if (heading.includes("バトル時")) {
+        return { badge: "バトル時", plateLabel: "バトル時効果", tone: "crimson", kw: null, showPlateWhenMissing: true }
+    }
+    return { badge: "効果発動", plateLabel: "効果発揮", tone: "gold", kw: null, showPlateWhenMissing: true }
+}
+
+// 破壊時・消滅時など既に盤面から消えたカード（または重要な誘発効果）のための中央コンパクト効果発揮プレート
+function playEffectPlateVfx(
+    card: CardData | null,
+    cardName: string,
+    badgeLabel: string,
+    isMine: boolean,
+    colorHex: string,
+    detailText?: string,
+    origin?: { x: number; y: number } | null,
+): void {
+    const layers = ensureLayers()
+    if (!layers) return
+
+    if (origin) {
+        const ring = document.createElement("div")
+        ring.className = "pc-vfx-ring"
+        ring.style.left = `${origin.x}px`
+        ring.style.top = `${origin.y}px`
+        ring.style.setProperty("--vfx-color", colorHex)
+        layers.overlay.appendChild(ring)
+        window.setTimeout(() => ring.remove(), 620)
+    }
+
+    layers.overlay.querySelector(".pc-vfx-effect-plate")?.remove()
+    const plate = document.createElement("div")
+    plate.className = "pc-vfx-effect-plate"
+    plate.style.setProperty("--vfx-color", colorHex)
+
+    const artUrl = card ? cardImageUrl(card.cardId, "md") : null
+    if (artUrl) {
+        const artBox = document.createElement("div")
+        artBox.className = "pc-vfx-effect-plate-art"
+        const img = document.createElement("img")
+        img.src = artUrl
+        img.alt = ""
+        img.onerror = () => artBox.remove()
+        artBox.appendChild(img)
+        plate.appendChild(artBox)
+    }
+
+    const body = document.createElement("div")
+    body.className = "pc-vfx-effect-plate-body"
+
+    const head = document.createElement("div")
+    head.className = "pc-vfx-effect-plate-head"
+
+    const badge = document.createElement("span")
+    badge.className = "pc-vfx-effect-plate-badge"
+    badge.textContent = badgeLabel
+
+    const owner = document.createElement("span")
+    owner.className = "pc-vfx-effect-plate-owner"
+    owner.textContent = isMine ? "あなたの効果" : "相手の効果"
+
+    head.append(badge, owner)
+
+    const name = document.createElement("div")
+    name.className = "pc-vfx-effect-plate-name"
+    name.textContent = cardName
+
+    body.append(head, name)
+
+    if (detailText) {
+        const sub = document.createElement("div")
+        sub.className = "pc-vfx-effect-plate-sub"
+        sub.textContent = detailText
+        body.appendChild(sub)
+    }
+
+    plate.appendChild(body)
+    layers.overlay.appendChild(plate)
+    window.setTimeout(() => plate.remove(), 1280)
+}
+
+// ドロー演出（デッキ→手札への光カード軌跡＋枚数ポップ）
+function playDrawVfx(isMine: boolean, count: number): void {
+    const layers = ensureLayers()
+    if (!layers || count <= 0) return
+
+    const deckEl = document.getElementById(isMine ? "mat-deck-self" : "mat-deck-opp")
+    const handEl = isMine
+        ? document.getElementById("hand")
+        : (document.querySelector<HTMLElement>("#opponent-area .opp-hand-area") ?? document.getElementById("opp-info"))
+    const from = deckEl ? centerInBoard(deckEl) : null
+    const to = handEl ? centerInBoard(handEl) : (from ? { x: window.innerWidth * 0.5, y: isMine ? window.innerHeight - 40 : 40 } : null)
+
+    if (from && to) {
+        const flyCount = Math.min(count, 3)
+        for (let i = 0; i < flyCount; i++) {
+            const card = document.createElement("div")
+            card.className = "pc-vfx-draw-card"
+            card.style.setProperty("--sx", `${from.x}px`)
+            card.style.setProperty("--sy", `${from.y}px`)
+            card.style.setProperty("--ex", `${to.x + (i - 1) * 20}px`)
+            card.style.setProperty("--ey", `${to.y}px`)
+            card.style.animationDelay = `${i * 85}ms`
+            layers.overlay.appendChild(card)
+            window.setTimeout(() => card.remove(), 740 + i * 85)
+        }
+        const pop = document.createElement("div")
+        pop.className = "pc-vfx-draw-pop"
+        pop.style.left = `${from.x}px`
+        pop.style.top = `${Math.max(28, from.y - 24)}px`
+        pop.textContent = `+${count}枚ドロー`
+        layers.overlay.appendChild(pop)
+        window.setTimeout(() => pop.remove(), 920)
+    }
+}
+
+// カードオープン演出（デッキトップやバースト公開を中央へコンパクト展開）
+function playRevealCardsVfx(cardIds: readonly string[], isMine: boolean): void {
+    const layers = ensureLayers()
+    if (!layers || cardIds.length === 0) return
+
+    layers.overlay.querySelector(".pc-vfx-reveal-stage")?.remove()
+    const stage = document.createElement("div")
+    stage.className = "pc-vfx-reveal-stage"
+
+    const head = document.createElement("div")
+    head.className = "pc-vfx-reveal-head"
+    head.textContent = `${isMine ? "あなた" : "相手"}のカードオープン（${cardIds.length}枚）`
+
+    const row = document.createElement("div")
+    row.className = "pc-vfx-reveal-row"
+    for (const cid of cardIds.slice(0, 4)) {
+        const card = findSampleCard([cid])
+        const slot = document.createElement("div")
+        slot.className = "pc-vfx-reveal-card"
+        const url = card ? cardImageUrl(card.cardId, "md") : null
+        if (url) {
+            const img = document.createElement("img")
+            img.src = url
+            img.alt = card?.name ?? cid
+            img.onerror = () => {
+                img.remove()
+                const fb = document.createElement("span")
+                fb.className = "pc-vfx-reveal-fallback"
+                fb.textContent = card?.name ?? cid
+                slot.appendChild(fb)
+            }
+            slot.appendChild(img)
+        } else {
+            const fb = document.createElement("span")
+            fb.className = "pc-vfx-reveal-fallback"
+            fb.textContent = card?.name ?? cid
+            slot.appendChild(fb)
+        }
+        row.appendChild(slot)
+    }
+
+    stage.append(head, row)
+    layers.overlay.appendChild(stage)
+    window.setTimeout(() => stage.remove(), 1340)
+}
+
+function playCardEffectTrigger(
+    view: GameView,
+    ev: Extract<GameEvent, { type: "effect" }>,
+    mode: VfxMode,
+    detailText?: string,
+    fallbackOrigin?: { x: number; y: number } | null,
+): boolean {
     const layers = ensureLayers()
     if (!layers) return false
 
     const card = master(ev.cardId)
     const heading = ev.heading ?? ""
-    const kw = detectKeywordFromText(heading)
-    if (kw) {
-        playKeywordVfx(kw, card.name, ev.pid === view.you, mode, ev.instanceId, heading)
+    const isMine = ev.pid === view.you
+    const meta = classifyEffectEvent(heading, ev.trigger)
+
+    if (meta.kw) {
+        playKeywordVfx(meta.kw, card.name, isMine, mode, ev.instanceId, heading)
         return true
     }
 
-    if (!ev.instanceId) return false
-    const cardEl = cardElementById(ev.instanceId)
-    if (!cardEl) return false
-
     const color = card.colors[0] ?? "red"
     const hex = COLOR_HEX[color]
-    cardEl.classList.remove("vfx-effect-pulse")
-    void cardEl.offsetWidth
-    cardEl.classList.add("vfx-effect-pulse")
-    cardEl.style.setProperty("--vfx-color", hex)
-    window.setTimeout(() => cardEl.classList.remove("vfx-effect-pulse"), 720)
+    const cardEl = ev.instanceId ? cardElementById(ev.instanceId) : null
 
-    const pos = centerInBoard(cardEl)
-    if (!pos) return false
+    if (cardEl) {
+        cardEl.classList.remove("vfx-effect-pulse")
+        void cardEl.offsetWidth
+        cardEl.classList.add("vfx-effect-pulse")
+        cardEl.style.setProperty("--vfx-color", hex)
+        window.setTimeout(() => cardEl.classList.remove("vfx-effect-pulse"), 720)
 
-    let label = "効果発動"
-    if (heading.includes("アタック時") || ev.trigger === "onAttack") label = "アタック時効果"
-    else if (heading.includes("召喚時") || ev.trigger === "onSummon") label = "召喚時効果"
-    else if (heading.includes("ブロック時") || ev.trigger === "onBlock") label = "ブロック時効果"
-    else if (heading.includes("破壊時") || ev.trigger === "onDestroy") label = "破壊時効果"
-    else if (heading.includes("バトル時")) label = "バトル時効果"
-    else if (heading.includes("配置時")) label = "配置時効果"
+        const pos = centerInBoard(cardEl)
+        if (pos) {
+            const tag = document.createElement("div")
+            tag.className = "pc-vfx-effect-tag"
+            tag.style.left = `${pos.x}px`
+            tag.style.top = `${Math.max(24, pos.y - pos.rect.height / 2 - 6)}px`
+            tag.style.setProperty("--vfx-color", hex)
+            tag.textContent = meta.badge
+            layers.overlay.appendChild(tag)
+            window.setTimeout(() => tag.remove(), 1100)
+        }
+        // 召喚時・破壊時などの重要誘発はカードタグに加えてコンパクトプレートでも視認させる
+        if (mode === "on" && (meta.badge === "破壊時効果" || meta.badge === "消滅時効果" || meta.badge === "召喚時効果")) {
+            playEffectPlateVfx(card, card.name, meta.plateLabel, isMine, hex, detailText)
+        }
+        return false
+    }
 
-    const tag = document.createElement("div")
-    tag.className = "pc-vfx-effect-tag"
-    tag.style.left = `${pos.x}px`
-    tag.style.top = `${Math.max(24, pos.y - pos.rect.height / 2 - 6)}px`
-    tag.style.setProperty("--vfx-color", hex)
-    tag.textContent = label
-    layers.overlay.appendChild(tag)
-    window.setTimeout(() => tag.remove(), 1100)
+    // 破壊時効果など既に盤面から離れたカード：消えた位置のリング＋中央コンパクト効果プレートを必ず出す
+    if (mode !== "off") {
+        const origin = fallbackOrigin ?? resolveLeaveOrigin(ev.instanceId, ev.pid, isMine)
+        playEffectPlateVfx(card, card.name, meta.plateLabel, isMine, hex, detailText, origin)
+    }
     return false
 }
 
@@ -2603,6 +2877,97 @@ export function previewBattleVfx(kind: string): void {
     if (!layers) return
 
     // --- 連続自動処理（チェーン順次再生デモ） ---
+    if (kind === "chain-magic-destroy") {
+        const oppPos = (): { x: number; y: number } => {
+            const oppCard = document.querySelector<HTMLElement>("#opp-spirits .card")
+            const pos = oppCard ? centerInBoard(oppCard) : centerInBoard(document.getElementById("opp-spirits")!)
+            return pos ? { x: pos.x, y: pos.y } : { x: window.innerWidth * 0.5, y: window.innerHeight * 0.28 }
+        }
+        const magicCard = findSampleCard(["BS01-118", "SD01-033", "BS02-093"])
+        const destroyedCard = findSampleCard(["BS01-040", "BS01-034", "BS02-025", "SD01-011"])
+        const dName = destroyedCard?.name ?? "スケルトン・ヴァイパー"
+        playVfxQueue([
+            {
+                badge: "マジック",
+                label: magicCard?.name ?? "フレイムテンペスト",
+                detail: "BP3000以下の相手スピリットを破壊",
+                tone: "gold",
+                holdMs: 1280,
+                run: () => playMagicCastVfx(magicCard, magicCard?.name ?? "フレイムテンペスト", "main", true, "on"),
+            },
+            {
+                badge: "破壊",
+                label: dName,
+                tone: "crimson",
+                holdMs: 840,
+                derived: true,
+                run: () => playDestroyVfx(oppPos(), dName, false),
+            },
+            {
+                badge: "破壊時効果",
+                label: dName,
+                detail: "デッキから1枚ドローする",
+                tone: "purple",
+                holdMs: 1240,
+                derived: true,
+                run: () => playEffectPlateVfx(destroyedCard, dName, "破壊時効果 発揮", false, COLOR_HEX.purple, "デッキから1枚ドローする", oppPos()),
+            },
+            {
+                badge: "ドロー",
+                label: "相手 +1枚",
+                tone: "blue",
+                holdMs: 860,
+                derived: true,
+                run: () => playDrawVfx(false, 1),
+            },
+        ])
+        return
+    }
+    if (kind === "chain-summon") {
+        const aceCard = findSampleCard(["BS09-X35", "BS01-X01"])
+        const revealIds = ["BS01-001", "SD01-033", "BS14-099"]
+        playVfxQueue([
+            {
+                badge: "召喚",
+                label: aceCard?.name ?? "超神星龍ジークヴルム・ノヴァ",
+                tone: "gold",
+                holdMs: 1400,
+                run: () => {
+                    if (aceCard) {
+                        const spec = resolveAceSpec(aceCard, new Set()) ?? { callSign: "Xレア降臨", subtitle: "切り札召喚", accent: "gold" as const }
+                        const maxBp = aceCard.levels.length > 0 ? Math.max(...aceCard.levels.map((l) => l.bp)) : null
+                        showAceSummonCutin(aceCard, aceCard.colors[0] ?? "red", aceCard.colors[1] ?? "red", maxBp, spec, "あなたの召喚", true)
+                    }
+                },
+            },
+            {
+                badge: "召喚時効果",
+                label: aceCard?.name ?? "超神星龍ジークヴルム・ノヴァ",
+                detail: "デッキの上から3枚オープン",
+                tone: "gold",
+                holdMs: 1200,
+                derived: true,
+                run: () => playEffectPlateVfx(aceCard, aceCard?.name ?? "超神星龍ジークヴルム・ノヴァ", "召喚時効果 発揮", true, COLOR_HEX.red, "デッキの上から3枚オープン"),
+            },
+            {
+                badge: "オープン",
+                label: "デッキから3枚公開",
+                tone: "gold",
+                holdMs: 1280,
+                derived: true,
+                run: () => playRevealCardsVfx(revealIds, true),
+            },
+            {
+                badge: "ドロー",
+                label: "自分 +2枚",
+                tone: "blue",
+                holdMs: 840,
+                derived: true,
+                run: () => playDrawVfx(true, 2),
+            },
+        ])
+        return
+    }
     if (kind === "chain-demo") {
         const oppPos = (): { x: number; y: number } => {
             const oppCard = document.querySelector<HTMLElement>("#opp-spirits .card")
@@ -2631,6 +2996,7 @@ export function previewBattleVfx(kind: string): void {
                 label: "要塞皇オーディーン",
                 tone: "crimson",
                 holdMs: 900,
+                derived: true,
                 run: () => playDestroyVfx(oppPos(), "要塞皇オーディーン", false),
             },
             {
@@ -2638,6 +3004,7 @@ export function previewBattleVfx(kind: string): void {
                 label: burstCard?.name ?? "龍の覇王ジーク・ヤマト・フリード",
                 tone: "crimson",
                 holdMs: 2100,
+                derived: true,
                 run: () => playBurstActivationVfx(burstCard, burstCard?.name ?? "龍の覇王ジーク・ヤマト・フリード", false, "on", "red"),
             },
             {
@@ -2645,6 +3012,7 @@ export function previewBattleVfx(kind: string): void {
                 label: "相手ライフ -1",
                 tone: "crimson",
                 holdMs: 950,
+                derived: true,
                 run: () => previewBattleVfx("life-opp"),
             },
         ])
@@ -2669,6 +3037,7 @@ export function previewBattleVfx(kind: string): void {
                 label: "剣王獣ビャク・ガロウ（疲労）",
                 tone: "green",
                 holdMs: 1000,
+                derived: true,
                 run: () => playKeywordVfx("bofu", "剣王獣ビャク・ガロウ", true, "on"),
             },
             {
@@ -2676,9 +3045,23 @@ export function previewBattleVfx(kind: string): void {
                 label: "要塞皇オーディーン",
                 tone: "blue",
                 holdMs: 950,
+                derived: true,
                 run: () => playBounceToHandVfx(oppPos(), "要塞皇オーディーン", false),
             },
         ])
+        return
+    }
+    if (kind === "effect-destroy") {
+        const card = findSampleCard(["BS01-040", "BS01-034", "BS02-025"])
+        playEffectPlateVfx(card, card?.name ?? "スケルトン・ヴァイパー", "破壊時効果 発揮", false, COLOR_HEX.purple, "デッキから1枚ドローする")
+        return
+    }
+    if (kind === "draw-vfx") {
+        playDrawVfx(true, 2)
+        return
+    }
+    if (kind === "reveal-vfx") {
+        playRevealCardsVfx(["BS01-001", "SD01-033", "BS14-099"], true)
         return
     }
 
@@ -3062,7 +3445,9 @@ const STUDIO_SECTIONS: readonly StudioSection[] = [
     {
         title: "連続自動処理（順番再生）",
         items: [
+            { id: "chain-magic-destroy", label: "4連続：マジック→破壊→破壊時→ドロー", tone: "purple" },
             { id: "chain-demo", label: "4連続：UT→破壊→バースト→被弾", tone: "gold" },
+            { id: "chain-summon", label: "4連続：召喚→召喚時→オープン→ドロー", tone: "gold" },
             { id: "chain-combo", label: "3連続：神速→暴風→手札戻し", tone: "green" },
         ],
     },
@@ -3144,14 +3529,17 @@ const STUDIO_SECTIONS: readonly StudioSection[] = [
         ],
     },
     {
-        title: "破壊・消滅・領域移動",
+        title: "破壊・消滅・領域移動・ドロー",
         items: [
             { id: "removal-destroy", label: "破壊（X字斬撃）", tone: "crimson" },
             { id: "removal-vanish", label: "消滅（破線消散）", tone: "blue" },
+            { id: "effect-destroy", label: "破壊時効果プレート", tone: "purple" },
             { id: "removal-bounce", label: "手札に戻す", tone: "blue" },
             { id: "removal-deck-top", label: "デッキ上へ戻す", tone: "gold" },
             { id: "removal-deck-bottom", label: "デッキ下へ戻す", tone: "gold" },
             { id: "removal-mill", label: "デッキ破棄 ×5", tone: "blue" },
+            { id: "draw-vfx", label: "ドロー (+2枚)", tone: "blue" },
+            { id: "reveal-vfx", label: "カードオープン (×3)", tone: "gold" },
         ],
     },
 ]
@@ -3179,12 +3567,14 @@ function flashHideStudioForDemo(kind: string): void {
     if (!panel || panel.classList.contains("hidden")) return
     const duration =
         kind === "chain-demo" ? 6200
-            : kind === "chain-combo" ? 3150
-                : kind.startsWith("ut-") ? 2500
-                    : kind.startsWith("burst") ? 2280
-                        : kind.startsWith("summon") && kind !== "summon-normal" ? 1600
-                            : kind.startsWith("magic") ? 1400
-                                : 1250
+            : kind === "chain-magic-destroy" ? 4400
+                : kind === "chain-summon" ? 4900
+                    : kind === "chain-combo" ? 3150
+                        : kind.startsWith("ut-") ? 2500
+                            : kind.startsWith("burst") ? 2280
+                                : kind.startsWith("summon") && kind !== "summon-normal" ? 1600
+                                    : kind.startsWith("magic") ? 1400
+                                        : 1250
     panel.classList.add("playing-hidden")
     if (studioAutoHideTimer !== null) window.clearTimeout(studioAutoHideTimer)
     studioAutoHideTimer = window.setTimeout(() => {
@@ -3328,19 +3718,34 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
         let majorCutinShown = false
         let keywordShownThisFrame = false
         const queue: VfxQueueStep[] = []
+        // 破壊された個体の直前座標を同フレーム内の「破壊時効果」でも使えるよう記憶しておく
+        const destroyedOrigins = new Map<string, { x: number; y: number }>()
+        const markDerived = (): boolean => queue.length > 0
 
-        // 1. 新規召喚・配置の検出
+        // effect イベントの logAt から直後のログ1行目を要約として拾う
+        const extractLogDetail = (logAt: number): string | undefined => {
+            const first = view.logTotal - view.log.length
+            const idx = Math.max(0, logAt - first)
+            const line = view.log[idx]
+            if (!line) return undefined
+            const trimmed = line.trim()
+            return trimmed.length > 34 ? `${trimmed.slice(0, 33)}…` : trimmed
+        }
+
+        // 1. 新規召喚・配置の検出（エースはカットイン、通常召喚・配置も着地演出としてキューに載せる）
         const newlyEntered = allInsts.filter((item) => !snap.fieldIds.has(item.inst.instanceId))
         if (newlyEntered.length > 0) {
             const manualCovers = getAllDeckCoverIds()
             let aceCandidate: { item: (typeof newlyEntered)[number]; card: CardData; spec: SignatureSpec } | null = null
+            const normalEntered: Array<{ item: (typeof newlyEntered)[number]; card: CardData; color: Color }> = []
             for (const item of newlyEntered) {
                 const card = master(item.inst.cardId)
                 const spec = resolveAceSpec(card, manualCovers)
                 const color = primaryColorOf(item.inst, card)
-                playLandingPulse(item.inst.instanceId, color, spec !== null)
                 if (spec !== null && (!aceCandidate || card.cost >= aceCandidate.card.cost)) {
                     aceCandidate = { item, card, spec }
+                } else {
+                    normalEntered.push({ item, card, color })
                 }
             }
             if (aceCandidate && mode === "on") {
@@ -3350,14 +3755,30 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                 const c1 = primaryColorOf(aceCandidate.item.inst, c)
                 const c2 = secondaryColorOf(aceCandidate.item.inst, c)
                 const spec = aceCandidate.spec
+                const instId = aceCandidate.item.inst.instanceId
                 queue.push({
                     badge: "召喚",
                     label: c.name,
                     tone: "gold",
                     holdMs: 1350,
-                    run: () => showAceSummonCutin(c, c1, c2, bp, spec, isMine ? "あなたの召喚" : "相手の召喚", isMine),
+                    run: () => {
+                        playLandingPulse(instId, c1, true)
+                        showAceSummonCutin(c, c1, c2, bp, spec, isMine ? "あなたの召喚" : "相手の召喚", isMine)
+                    },
                 })
                 majorCutinShown = true
+            }
+            for (const entry of normalEntered) {
+                const instId = entry.item.inst.instanceId
+                const isNexus = entry.card.type === "nexus"
+                queue.push({
+                    badge: isNexus ? "配置" : "召喚",
+                    label: entry.card.name,
+                    tone: isNexus ? "blue" : "gold",
+                    holdMs: 560,
+                    derived: markDerived(),
+                    run: () => playLandingPulse(instId, entry.color, false),
+                })
             }
         }
 
@@ -3391,7 +3812,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
             majorCutinShown = true
         }
 
-        // 4. ゲームイベント別演出を発生順にキュー積載（同時発火による見落としを防ぐ）
+        // 4. ゲームイベント別演出を発生順にキュー積載（マジック→破壊→破壊時効果→ドロー等の派生連鎖を順番に可視化）
+        const hasNonDrawEvents = newEvents.some((e) => e.type !== "draw") || queue.length > 0
         for (const ev of newEvents) {
             const isMine = ev.pid === view.you
             switch (ev.type) {
@@ -3399,10 +3821,12 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                     const card = ev.cardId ? master(ev.cardId) : null
                     const isCounter = ev.timing === "triggerCounter"
                     queue.push({
-                        badge: isCounter ? "Tカウンター" : "マジック",
+                        badge: isCounter ? "Tカウンター" : ev.timing === "flash" ? "フラッシュ" : "マジック",
                         label: ev.cardName,
+                        detail: extractLogDetail(ev.logAt),
                         tone: isCounter ? "blue" : "gold",
                         holdMs: 1200,
+                        derived: markDerived(),
                         run: () => playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, false),
                     })
                     majorCutinShown = true
@@ -3415,6 +3839,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                         label: ev.cardName,
                         tone: "crimson",
                         holdMs: 2050,
+                        derived: markDerived(),
                         run: () => playBurstActivationVfx(card, ev.cardName, isMine, mode),
                     })
                     majorCutinShown = true
@@ -3425,8 +3850,10 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                     queue.push({
                         badge: "バースト効果",
                         label: ev.cardName,
+                        detail: extractLogDetail(ev.logAt),
                         tone: "gold",
                         holdMs: 1200,
+                        derived: markDerived(),
                         run: () => playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, true),
                     })
                     majorCutinShown = true
@@ -3440,6 +3867,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                         label: `${ev.ultimateName}（${verdictTag}）`,
                         tone: ev.guarded ? "blue" : hitCount > 0 ? "gold" : "neutral",
                         holdMs: 2250,
+                        derived: markDerived(),
                         run: () => playUltimateTriggerVfx(ev.ultimateName, ev.ultimateCost, ev.placed, isMine, mode, ev.guarded === true),
                     })
                     majorCutinShown = true
@@ -3448,12 +3876,14 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                 case "destroy": {
                     const origin = resolveLeaveOrigin(ev.instanceId, ev.pid, isMine)
                     if (origin) {
+                        if (ev.instanceId) destroyedOrigins.set(ev.instanceId, origin)
                         const vanish = ev.vanish === true
                         queue.push({
                             badge: vanish ? "消滅" : "破壊",
                             label: ev.cardName,
                             tone: vanish ? "blue" : "crimson",
-                            holdMs: 740,
+                            holdMs: 760,
+                            derived: markDerived(),
                             run: () => playDestroyVfx(origin, ev.cardName, vanish),
                         })
                     }
@@ -3466,7 +3896,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                             badge: "手札戻し",
                             label: ev.cardName,
                             tone: "blue",
-                            holdMs: 740,
+                            holdMs: 760,
+                            derived: markDerived(),
                             run: () => playBounceToHandVfx(origin, ev.cardName, isMine),
                         })
                     }
@@ -3479,7 +3910,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                             badge: ev.position === "top" ? "デッキ上" : "デッキ下",
                             label: ev.cardName,
                             tone: "gold",
-                            holdMs: 740,
+                            holdMs: 760,
+                            derived: markDerived(),
                             run: () => playReturnToDeckVfx(origin, ev.cardName, isMine, ev.position),
                         })
                     }
@@ -3492,7 +3924,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                             badge: "デッキ破棄",
                             label: `${isMine ? "自分" : "相手"} ${cnt}枚`,
                             tone: "blue",
-                            holdMs: 740,
+                            holdMs: 760,
+                            derived: markDerived(),
                             run: () => playDeckMillVfx(isMine, cnt),
                         })
                     }
@@ -3505,23 +3938,65 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                             badge: "ライフ",
                             label: `${isMine ? "自分" : "相手"} -${amt}`,
                             tone: "crimson",
-                            holdMs: 780,
+                            holdMs: 800,
+                            derived: markDerived(),
                             run: () => playLifeDamageVfx(view, ev.pid, amt),
+                        })
+                    }
+                    break
+                }
+                case "draw": {
+                    if (ev.count > 0) {
+                        // ドローステップの通常1枚ドロー単発は静かに流し、効果や複数枚ドロー・派生チェーンではキューに載せる
+                        const isPlainTurnDraw = !hasNonDrawEvents && ev.count === 1 && view.phase === "draw"
+                        if (!isPlainTurnDraw) {
+                            const cnt = ev.count
+                            queue.push({
+                                badge: "ドロー",
+                                label: `${isMine ? "自分" : "相手"} +${cnt}枚`,
+                                tone: "blue",
+                                holdMs: 720,
+                                derived: markDerived(),
+                                run: () => playDrawVfx(isMine, cnt),
+                            })
+                        }
+                    }
+                    break
+                }
+                case "reveal": {
+                    if (ev.cardIds.length > 0) {
+                        const ids = [...ev.cardIds]
+                        queue.push({
+                            badge: "オープン",
+                            label: `${isMine ? "自分" : "相手"} ${ids.length}枚公開`,
+                            tone: "gold",
+                            holdMs: 1180,
+                            derived: markDerived(),
+                            run: () => playRevealCardsVfx(ids, isMine),
                         })
                     }
                     break
                 }
                 case "effect": {
                     const heading = ev.heading ?? ""
-                    const kw = detectKeywordFromText(heading)
-                    if (kw && !PASSIVE_KEYWORDS.has(kw)) keywordShownThisFrame = true
-                    const badge = kw && !PASSIVE_KEYWORDS.has(kw) ? KEYWORDS[kw].label : "効果発動"
+                    const meta = classifyEffectEvent(heading, ev.trigger)
+                    if (meta.kw) keywordShownThisFrame = true
+                    const detail = extractLogDetail(ev.logAt)
+                    const fallbackOrigin = ev.instanceId ? (destroyedOrigins.get(ev.instanceId) ?? null) : null
+                    const isPlateEffect =
+                        meta.badge === "破壊時効果" ||
+                        meta.badge === "消滅時効果" ||
+                        meta.badge === "召喚時効果" ||
+                        !ev.instanceId ||
+                        !cardElementById(ev.instanceId)
                     queue.push({
-                        badge,
+                        badge: meta.badge,
                         label: ev.cardName,
-                        tone: kw === "soku" || kw === "bofu" ? "green" : kw === "fushi" || kw === "jugeki" ? "purple" : "gold",
-                        holdMs: 880,
-                        run: () => { playCardEffectTrigger(view, ev, mode) },
+                        detail,
+                        tone: meta.tone,
+                        holdMs: isPlateEffect ? 1150 : 880,
+                        derived: markDerived(),
+                        run: () => { playCardEffectTrigger(view, ev, mode, detail, fallbackOrigin) },
                     })
                     break
                 }
@@ -3546,6 +4021,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                     label: srcName,
                     tone: kw === "soku" || kw === "bofu" ? "green" : kw === "fushi" || kw === "jugeki" ? "purple" : "gold",
                     holdMs: 900,
+                    derived: markDerived(),
                     run: () => playKeywordVfx(kw, srcName, actorIsMine, mode),
                 })
                 keywordShownThisFrame = true
@@ -3554,7 +4030,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
         }
 
         if (queue.length > 0) {
-            playVfxQueue(queue)
+            enqueueVfxSteps(queue, false)
         }
 
         // 6. ターン切替 / アタックステップ突入帯（重要カットインと重ならないときのみ）
