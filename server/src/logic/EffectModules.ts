@@ -1136,6 +1136,7 @@ export function countEffectCounter(
     // targetSameFamilyOwn も同様（logic/counted.ts が対象を選んだ後に数える）
     if (counter === "targetSameFamilyOwn" || counter === "targetBofuCount") return 0
     if (counter === "uTriggerHits") throw new Error("uTriggerHits は uTrigger の外では使えない")
+    if (counter === "uTriggerHitCardCost") throw new Error("uTriggerHitCardCost は uTrigger の外では使えない")
     if (counter === "restedEnemyNexuses") {
         return state.players[opp].field.nexuses.filter((n) => n.isRested).length
     }

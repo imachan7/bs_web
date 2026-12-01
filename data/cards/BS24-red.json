@@ -812,5 +812,732 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS24-058",
+    "name": "アルティメット・ドラグサウルス",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "新生",
+      "爬獣"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤スピリット1体以上】\nLv3･Lv4『このアルティメットの召喚時』\n相手のネクサス1つを破壊する。\n【Uトリガー】Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、トラッシュに置いたカードのコスト1につき、BP10000以下の相手のスピリット1体を破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS24-058-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "nexus": "only",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS24-058-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "countCounter": "uTriggerHitCardCost",
+              "filter": {
+                "maxBp": 10000
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-059",
+    "name": "アルティメット・プテラトマホーク",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "新生",
+      "空牙"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤スピリット1体以上】\nLv3･Lv4･Lv5『このアルティメットの召喚時』\nシンボル2つ以上を持つ相手のスピリット1体を破壊する。\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手は可能ならブロックする。ただし、アルティメットはブロックしなくてもよい。\n相手のスピリットにブロックされたら、相手のライフのコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS24-059-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "minSymbols": 2
+          }
+        }
+      },
+      {
+        "id": "BS24-059-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "opponentMustBlock"
+                },
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onBlocked",
+                  "targetFilter": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "action": {
+                    "type": "lifeCrush",
+                    "count": 1
+                  }
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-079",
+    "name": "プテルファイター",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "white"
+    ],
+    "family": [
+      "空牙"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\n自分のトラッシュにある系統：「竜人」/「甲竜」を持つスピリットカード1枚を手札に戻す。\n合体条件：コスト3以上\n【合体時】『このスピリットの合体アタック時』\nBP6000以下の相手のスピリット1体を指定し、そのスピリットにアタックできる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト3以上",
+    "braveCondition": {
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "BS24-079-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "cardType": "spirit",
+            "family": [
+              "竜人",
+              "甲竜"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS24-079-e2",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "targetMaxBp": 6000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-085",
+    "name": "破滅への序曲",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n自分が系統：「滅龍」を持つコスト7以上のスピリットカードを召喚するとき、系統：「竜人」/「星竜」を持つ自分のスピリットすべてに赤のシンボル1つを追加する。\nLv2『自分のドローステップ』\n系統：「竜人」を持つ自分のスピリットがいるとき、ドローの枚数を+1枚する。",
+    "effects": [
+      {
+        "id": "BS24-085-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "color": "red",
+        "count": 1,
+        "minCost": 7,
+        "pick": {
+          "cardType": "spirit",
+          "family": "滅龍"
+        },
+        "toOwnSpiritsFamily": [
+          "竜人",
+          "星竜"
+        ],
+        "ownMainStepOnly": true
+      },
+      {
+        "id": "BS24-085-e2",
+        "kind": "step",
+        "step": "draw",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "ownFamilyCountAtLeast": {
+            "family": [
+              "竜人"
+            ],
+            "count": 1
+          }
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-086",
+    "name": "燃え尽きた戦場",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n自分のアルティメットが召喚されたとき、自分はデッキから1枚ドローする。\nこの効果はターンに1回しか使えない。\nLv2『相手のアタックステップ』\n自分のライフが減ったとき、このネクサスのコア1個につき、BP4000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS24-086-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "main",
+        "turn": "own",
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS24-086-e2",
+        "kind": "fieldEvent",
+        "event": "ownLifeLost",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "countCounter": "selfCores",
+          "filter": {
+            "maxBp": 4000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-097",
+    "name": "ブレイヴデストラクション",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n相手の合体スピリットのブレイヴ1つを破壊する。\nまたは、BP3000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS24-097-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手の合体スピリットのブレイヴを破壊する",
+              "actions": [
+                {
+                  "type": "destroyBrave"
+                }
+              ]
+            },
+            {
+              "label": "BP3000以下の相手のスピリットを破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "maxBp": 3000
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-098",
+    "name": "ジャッジメントコール",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン：\n自分のデッキを上から6枚オープンする。\nその中の系統：「滅龍」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nこの効果でカード名：「断罪の滅龍ジャッジメント・ドラゴニス」を手札に加えたとき、BP7000以下の相手のスピリット1体を破壊する。\nフラッシュ：\nこのターンの間、スピリット/アルティメット1体をBP+2000する。",
+    "effects": [
+      {
+        "id": "BS24-098-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 6
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "family": "滅龍"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "name": "断罪の滅龍ジャッジメント・ドラゴニス"
+                }
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "maxBp": 7000
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS24-098-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-099",
+    "name": "フレイムブリーズ",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "フラッシュ：\nBP4000以下のスピリット1体を破壊する。\nこの効果では、相手はバースト条件が【相手による自分のスピリット破壊後】のバーストを発動できない。\n【連鎖：条件《緑シンボル》】\n(自分の緑シンボルがあるとき、下の効果を続けて発揮する)\n[緑]：BP4000以下の相手のスピリット1体を疲労させる。\n[緑][緑]：相手のスピリット1体を疲労させる。",
+    "effects": []
+  },
+  {
+    "cardId": "CP14-X02R",
+    "name": "魔龍帝アルティメット・ジークフリード",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "新生",
+      "龍帝"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットが相手のスピリットにブロックされたら、相手のライフのコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『このアルティメットのアタック時』\nこのアルティメットのアタックによって相手のライフを減らしたとき、相手の合体スピリット1体を破壊する。\nまたは、相手の合体スピリットのブレイヴ1つを破壊する。",
+    "summonConditionText": "自分の赤スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "CP14-X02R-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onBlocked",
+                  "targetFilter": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "action": {
+                    "type": "lifeCrush",
+                    "count": 1
+                  }
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CP14-X02R-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "grantTrigger",
+              "trigger": "onLifeDealt",
+              "battleRole": "attacker",
+              "action": {
+                "type": "chooseActionMode",
+                "modes": [
+                  {
+                    "label": "相手の合体スピリットを破壊する",
+                    "actions": [
+                      {
+                        "type": "destroy",
+                        "count": 1,
+                        "filter": {
+                          "combined": true
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "相手の合体スピリットのブレイヴを破壊する",
+                    "actions": [
+                      {
+                        "type": "destroyBrave"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
   }
 ]

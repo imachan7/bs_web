@@ -52,19 +52,25 @@ function uTriggerJudge(ult: CardInstance, placedIds: string[]): UTriggerProgress
     })
 }
 
-// ヒット札数 n を countCounter:"uTriggerHits" の action に書き換えて運ぶ
-function withUTriggerHits(a: EffectAction, hits: number): EffectAction {
+// ヒット札数 n を countCounter:"uTriggerHits" の action に書き換えて運ぶ。
+// ヒットした札の印刷コスト合計も同じ形で運ぶ（"uTriggerHitCardCost"。BS24-058「コスト1につき」）
+function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number): EffectAction {
     if ("countCounter" in a && a.countCounter === "uTriggerHits") {
         const { countCounter: _cc, ...rest } = a
         const base = "count" in a && typeof a.count === "number" ? a.count : 1
         return { ...rest, count: base * hits } as EffectAction
     }
-    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withUTriggerHits(x, hits)) }
+    if ("countCounter" in a && a.countCounter === "uTriggerHitCardCost") {
+        const { countCounter: _cc, ...rest } = a
+        const base = "count" in a && typeof a.count === "number" ? a.count : 1
+        return { ...rest, count: base * hitCostSum } as EffectAction
+    }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withUTriggerHits(x, hits, hitCostSum)) }
     if (a.type === "if") {
-        return { ...a, then: withUTriggerHits(a.then, hits), ...(a.else !== undefined ? { else: withUTriggerHits(a.else, hits) } : {}) }
+        return { ...a, then: withUTriggerHits(a.then, hits, hitCostSum), ...(a.else !== undefined ? { else: withUTriggerHits(a.else, hits, hitCostSum) } : {}) }
     }
     if (a.type === "chooseActionMode") {
-        return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withUTriggerHits(x, hits)) })) }
+        return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withUTriggerHits(x, hits, hitCostSum)) })) }
     }
     return a
 }
@@ -135,14 +141,15 @@ function uTriggerHitEffects(ctx: ActionCtx, action: UTriggerAction, progress: UT
     if (self === null) return
     const placed = progress.placed
     const n = placed.filter((p) => p.verdict === "hit").length
+    const hitCostSum = placed.filter((p) => p.verdict === "hit").reduce((sum, p) => sum + getCard(p.cardId).cost, 0)
     const actions: EffectAction[] = []
     if (n >= 1 && stillOnField(ctx, self) && progress.guardedAll !== true) {
         progress.hitFired = true
-        actions.push(...action.hit.map((a) => withUTriggerHits(a, n)))
+        actions.push(...action.hit.map((a) => withUTriggerHits(a, n, hitCostSum)))
         for (const b of action.hitBonus ?? []) {
             // pick があるときは、ヒットした札のうち pick に合う枚数だけで need と比べる（"all" は置いた枚数 count との一致）
             const m = b.pick ? placed.filter((p) => p.verdict === "hit" && matchesPick(p.cardId, b.pick)).length : n
-            if (b.need === "all" ? m === action.count : m >= b.need) actions.push(...b.actions.map((a) => withUTriggerHits(a, n)))
+            if (b.need === "all" ? m === action.count : m >= b.need) actions.push(...b.actions.map((a) => withUTriggerHits(a, n, hitCostSum)))
         }
         log(ctx.state, `${ctx.sourceName}のUトリガー：ヒット（${n}枚）。`)
     } else if (n === 0 && placed.length > 0) log(ctx.state, `${ctx.sourceName}のUトリガー：ヒットしなかった。`)

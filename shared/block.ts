@@ -237,6 +237,13 @@ export function matchesDirectedAttackFilter(
     ) {
         return `BP${filter.targetMinBp}以上のスピリットしか指定できません`
     }
+    // targetMinBp の鏡（BS24-079：BP6000以下のみ指定できる）
+    if (
+        filter.targetMaxBp !== undefined &&
+        effectiveBp(board, targetPid, target) > filter.targetMaxBp
+    ) {
+        return `BP${filter.targetMaxBp}以下のスピリットしか指定できません`
+    }
     // BS05天焦がす大聖火Lv2：コスト5以上のみ指定できる（道化師クランの付与コストも見る）
     if (
         filter.targetMinCost !== undefined &&

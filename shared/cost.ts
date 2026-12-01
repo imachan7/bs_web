@@ -743,7 +743,11 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
             if (effect.opponentSpiritVanishedThisTurn && board.spiritVanishedThisTurn?.[pid === "p1" ? "p2" : "p1"] !== true) continue
             noteCoverage(effect, "symbolWhenSummoning")
             const toCost = effect.toOwnSpiritsCost
-            const targets = toCost === undefined ? 1 : board.players[pid].field.spirits.filter((s) => instMatchesCostFilter(s, { in: [toCost] })).length
+            const toFamily = effect.toOwnSpiritsFamily
+            const targets = toCost === undefined && toFamily === undefined ? 1
+                : board.players[pid].field.spirits.filter((s) =>
+                    (toCost === undefined || instMatchesCostFilter(s, { in: [toCost] })) &&
+                    (toFamily === undefined || matchesFamilyFilter(board, pid, s, toFamily))).length
             out.push({ color: effect.color, n: (effect.count ?? 1) * targets })
         }
     }

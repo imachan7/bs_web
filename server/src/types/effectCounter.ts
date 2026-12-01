@@ -91,3 +91,4 @@ export type EffectCounter =
     | { const: number } // 定数（減算算術の被減数に使う。【地鳴：N】のN）
     | "selfBofuCount"
     | "uTriggerHits" // 【Uトリガー】の中でヒットした札の枚数（uTriggerStart が action.count に書き換えて運ぶ）
+    | "uTriggerHitCardCost" // 【Uトリガー】の中でヒットした札の印刷コストの合計（uTriggerHitEffects が action.count に書き換えて運ぶ。「コスト1につき」BS24-058）
