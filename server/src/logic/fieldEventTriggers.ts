@@ -19,7 +19,7 @@ import { revertOncePerTurn, revertDestroyGroupUsage, fireTrigger, activationProm
 import { derivedHoldId, holdDerived } from "./derivedSettle"
 
 // 主体がアルティメット自身の出来事（主体の既定がスピリットでも止めない）
-const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered"])
+const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "ownUltimateBattled"])
 
 // フィールドイベント誘発：「フィールド上の他の何かに起きたこと」に対してネクサス／スピリットが反応する。
 //   ownLifeDamaged: pid のライフが（相手によって）減らされたとき

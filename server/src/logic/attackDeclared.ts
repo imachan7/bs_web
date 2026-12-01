@@ -43,6 +43,10 @@ export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: Car
     fireTrigger(state, pid, inst, "onAttack", undefined, undefined, undefined, undefined, undefined, undefined, items)
     if (!directed) fireTrigger(state, pid, inst, "onBattleStart", "attacker", undefined, undefined, undefined, undefined, undefined, items)
     const colors = instColors(inst)
+    // 自分のアルティメットがバトルしたとき（BS24-053）。『バトル時』と同じ地点・同じ条件で発火する
+    if (!directed && getCard(inst.cardId).type === "ultimate") {
+        fireFieldEventTriggers(state, pid, "ownUltimateBattled", { pid, inst }, colors, undefined, undefined, undefined, undefined, undefined, undefined, undefined, items)
+    }
     // instAllCosts：本来のコストに加え、道化師クランの付与コストも含める（costFilter で絞る効果のため）
     const attacked = { costs: instAllCosts(inst) }
     const events = [

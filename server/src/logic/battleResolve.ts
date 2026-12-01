@@ -348,6 +348,10 @@ export function resolveDirectedBlock(state: GameState): void {
     // 発揮するので、二重には発揮しない
     if (!state.winner && state.battle && attacker) {
         fireTrigger(state, state.turnPlayer, attacker, "onBattleStart", "attacker")
+        // 自分のアルティメットがバトルしたとき（BS24-053）。指定アタックも『バトル時』と同じ地点で発火する
+        if (getCard(attacker.cardId).type === "ultimate") {
+            fireFieldEventTriggers(state, state.turnPlayer, "ownUltimateBattled", { pid: state.turnPlayer, inst: attacker }, instColors(attacker))
+        }
     }
 }
 

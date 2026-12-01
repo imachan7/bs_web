@@ -1,0 +1,657 @@
+[
+  {
+    "cardId": "BS24-049",
+    "name": "ドライアン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 0,
+    "reduction": [],
+    "family": [
+      "新生"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS24-050",
+    "name": "クォーツ・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 1,
+    "reduction": [],
+    "family": [
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのバトル時』\n相手のデッキを上から1枚破棄する。",
+    "effects": [
+      {
+        "id": "BS24-050-e1",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 1
+        },
+        "eventTarget": "use"
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-051",
+    "name": "巨人航海士トービー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n系統：「造兵」を持つコスト4以下の自分のスピリットが召喚されたとき、ボイドからコア1個をこのスピリットに置く。\nこの効果はターンに1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS24-051-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "main",
+        "turn": "own",
+        "selfMode": "source",
+        "subjectFilter": {
+          "family": "造兵",
+          "cost": {
+            "max": 4
+          }
+        },
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-052",
+    "name": "ライオット・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【粉砕】『このスピリットのアタック時』\n相手のデッキを上から、このスピリットのLvと同じ枚数破棄する。\nLv2･Lv3『このスピリットの破壊時』\n自分のネクサス1つを疲労させることで、このスピリットは回復状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BS24-052-e1",
+        "kind": "keyword",
+        "keyword": "funsai",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS24-052-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "self",
+        "when": {},
+        "revived": {
+          "rested": false
+        },
+        "optional": true,
+        "cost": {
+          "exhaustOwnNexusOne": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-053",
+    "name": "キャラベル・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "white"
+    ],
+    "family": [
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\n自分の白/青のアルティメットがバトルしたとき、ボイドからコア1個をこのスピリットに置く。\nLv1･Lv2『お互いのアタックステップ』\n系統：「造兵」を持つ自分のアルティメットすべてのLvを、1つ上のものとして扱う。\n【連鎖：条件《白シンボル》】\n(自分の白シンボルがあるとき、下の効果を続けて発揮する)\n[白]：このスピリットは、相手のスピリットの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS24-053-e1",
+        "kind": "fieldEvent",
+        "event": "ownUltimateBattled",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "selfMode": "source",
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ],
+          "color": [
+            "white",
+            "blue"
+          ]
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS24-053-e2",
+        "kind": "levelAs",
+        "levels": null,
+        "sourceLevels": [
+          1,
+          2
+        ],
+        "target": "ownSpiritsByFamily",
+        "kinds": [
+          "ultimate"
+        ],
+        "familyFilter": "造兵",
+        "treatAs": {
+          "plus": 1
+        },
+        "phase": "attack"
+      },
+      {
+        "id": "BS24-053-e3",
+        "kind": "constraint",
+        "keyword": "rensa",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "ownColorSymbolsAtLeast": {
+            "color": "white",
+            "count": 1
+          }
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": "spirit"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-054",
+    "name": "海賊巨人キッド",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の系統：「造兵」/「闘神」を持つアルティメットカードすべてを手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2･Lv3『このスピリットのバトル時』\nコスト1以下の相手のスピリット1体を破壊する。\n自分のアルティメットがいるとき、さらに、コスト3の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS24-054-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand",
+              "pick": {
+                "cardType": "ultimate",
+                "family": [
+                  "造兵",
+                  "闘神"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS24-054-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "levels": [
+          2,
+          3
+        ],
+        "eventTarget": "ignore",
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "eachFilter": [
+              {
+                "cost": {
+                  "max": 1
+                }
+              },
+              {
+                "cost": {
+                  "min": 3,
+                  "max": 3
+                }
+              }
+            ]
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 1
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-055",
+    "name": "ベアーケンタウロス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nコスト5以下の相手のスピリット1体を破壊する。自分のアルティメット1体につき、この効果で破壊するコストを+5する。\nLv2【強襲：2】『このスピリットのアタック時』\nこのスピリットは、ターンに2回まで、自分のネクサス1つを疲労させることで回復できる。",
+    "effects": [
+      {
+        "id": "BS24-055-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 5
+            },
+            "maxCostPerOwn": {
+              "per": {
+                "kinds": [
+                  "ultimate"
+                ]
+              },
+              "amount": 5
+            }
+          }
+        }
+      },
+      {
+        "id": "BS24-055-e2",
+        "kind": "keyword",
+        "keyword": "kyoshu",
+        "count": 2,
+        "levels": [
+          2
+        ]
+      },
+      {
+        "id": "BS24-055-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          },
+          "limitByKeyword": "kyoshu"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-057",
+    "name": "鮫首竜シャークハイドラ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 9,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "海首"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "blue",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\nコスト8以上のスピリットが破壊されたとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS24-057-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "cost": {
+            "min": 8
+          }
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS24-057-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "cost": {
+            "min": 8
+          }
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  }
+]
