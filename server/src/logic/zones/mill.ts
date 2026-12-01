@@ -463,12 +463,15 @@ export function resolveMilledFromDeck(
     pid: PlayerId,
     milled: string[],
     cause?: { sourceType?: CardType },
+    onlyAlsoByUTrigger?: true,
 ): void {
     const player = state.players[pid]
     for (const cardId of milled) {
         if (trashCardEffectsDisabled(state, cardId)) continue
         for (const effect of getCard(cardId).effects) {
             if (effect.kind !== "onMilledFromDeck") continue
+            // 相手のUトリガーで置かれた経路（onlyAlsoByUTrigger）は、alsoByOpponentUTrigger 持ちの札だけ
+            if (onlyAlsoByUTrigger === true && effect.alsoByOpponentUTrigger !== true) continue
             // 「相手の**スピリット**の効果で」（BS08鳳翼の聖剣）は発生源の種別まで一致を要求する。
             // 種別が渡っていない呼び出しでは、限定を緩めない側に倒して発火させない
             if (effect.by === "opponentSpiritEffect" && cause?.sourceType !== "spirit") continue

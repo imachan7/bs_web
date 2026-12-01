@@ -2,8 +2,9 @@
 // 段1 置く → 段2 判定 → 段3 窓 → 段4 ヒット効果 → 段5 派生。段1〜3 は同期。段4 以降の中断は sequence の再開スタックに乗る
 import type { ActionCtx } from "./actions/types"
 import type { CardInstance, EffectAction, FieldEvent, UTriggerProgress } from "../type"
-import { getCard, log, opponentOf } from "./GameState"
+import { getCard, log, opponentOf, pushResumeFrames } from "./GameState"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
+import { resolveMilledFromDeck } from "./zones/mill"
 import { matchesPick } from "./actions/revealAction"
 import { isWaiting } from "../../../shared/rules/waiting"
 import { timedContentsOn } from "../../../shared/rules"
@@ -82,14 +83,25 @@ function emitUTriggerView(ctx: ActionCtx, ult: CardInstance, placed: UTriggerPro
 
 // 段2 のあと：ヒットなら窓（段3）を挟んで段4 へ
 function uTriggerStart(ctx: ActionCtx, action: UTriggerAction): void {
-    const { self } = ctx
+    const { self, state, opp } = ctx
     if (self === null) return
-    const placed = uTriggerJudge(self, uTriggerPlace(ctx, action.count))
+    const placedIds = uTriggerPlace(ctx, action.count)
+    const placed = uTriggerJudge(self, placedIds)
     if (placed.length > 0) emitUTriggerView(ctx, self, placed)
     const progress: UTriggerProgress = { stage: "after", ultimateInstanceId: self.instanceId, placed }
     const n = placed.filter((p) => p.verdict === "hit").length
     const battle = ctx.state.battle
     if (n >= 1 && battle) battle.uTriggerHitters = [...new Set([...(battle.uTriggerHitters ?? []), self.instanceId])]
+    // 置いた札の onMilledFromDeck（alsoByOpponentUTrigger 持ちだけ。C2）。召喚の確認で中断したら、
+    // 残りの段（窓・ヒット効果）は再開フレームに積んで答えの後へ回す
+    const milled = placedIds.filter((cardId) => getCard(cardId).effects.some((e) => e.kind === "onMilledFromDeck" && e.alsoByOpponentUTrigger === true))
+    if (milled.length > 0) {
+        resolveMilledFromDeck(state, opp, milled, undefined, true)
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [{ kind: "action", selfInstanceId: self.instanceId, action: { ...action, progress: { ...progress, stage: n >= 1 ? "window" : "after" } }, actorPid: ctx.owner }])
+            return
+        }
+    }
     if (n >= 1) uTriggerWindow(ctx, action, { ...progress, stage: "window" })
     else uTriggerHitEffects(ctx, action, progress)
 }

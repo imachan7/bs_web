@@ -1400,7 +1400,247 @@
     "rarity": "U",
     "limited": false,
     "effect": "フラッシュ：\nBP4000以下のスピリット1体を破壊する。\nこの効果では、相手はバースト条件が【相手による自分のスピリット破壊後】のバーストを発動できない。\n【連鎖：条件《緑シンボル》】\n(自分の緑シンボルがあるとき、下の効果を続けて発揮する)\n[緑]：BP4000以下の相手のスピリット1体を疲労させる。\n[緑][緑]：相手のスピリット1体を疲労させる。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS24-099-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 4000
+          },
+          "anySide": true,
+          "forbidOpponentDestroyBurst": true
+        }
+      },
+      {
+        "id": "BS24-099-e2",
+        "kind": "magic",
+        "keyword": "rensa",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "green"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "exhaust",
+                "count": 1,
+                "filter": {
+                  "maxBp": 4000
+                }
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "green"
+                },
+                "atLeast": 2
+              },
+              "then": {
+                "type": "exhaust",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-X01",
+    "name": "断罪の滅龍ジャッジメント・ドラゴニス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 10,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "滅龍"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ開始時』\n自分の手札にある赤のカード1枚を破棄することで、このターンの間、自分のスピリットすべてをBP+5000する。\nLv2･Lv3【激突】『このスピリットのアタック時』\n相手のスピリットは、可能ならブロックする。\nLv3『このスピリットのアタック時』\n〔ゲームに1回：同名〕このターン終了後、自分のターンを行う。",
+    "effects": [
+      {
+        "id": "BS24-X01-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "both",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "trash",
+            "count": 1,
+            "pick": {
+              "color": "red"
+            }
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "bp",
+                "amount": 5000
+              }
+            ],
+            "duration": "turn",
+            "side": "own",
+            "all": true
+          }
+        }
+      },
+      {
+        "id": "BS24-X01-e2",
+        "kind": "keyword",
+        "keyword": "clash",
+        "levels": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS24-X01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "oncePerGameByName": true,
+        "action": {
+          "type": "extraTurnAfterThis"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CP14-X01R",
+    "name": "不滅龍エターナル・ドラゴニス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "滅龍"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このスピリットカードは、相手のUトリガー/「デッキ破棄効果」によって自分のデッキからトラッシュに置かれたとき、コストを支払わずに召喚できる。\nLv3『このスピリットのアタック時』\n自分か相手のアルティメットがいる間、このスピリットに赤のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "CP14-X01R-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "then": "summonThisSpiritFree",
+        "optional": true,
+        "alsoByOpponentUTrigger": true
+      },
+      {
+        "id": "CP14-X01R-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "anySideSpiritMatches": {
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        },
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "symbolAdd",
+              "color": "red",
+              "count": 1
+            }
+          ],
+          "duration": "turn",
+          "target": "self"
+        }
+      }
+    ]
   },
   {
     "cardId": "CP14-X02R",

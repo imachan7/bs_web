@@ -310,7 +310,7 @@ function enterDestroyWaiting(
     // 強制ブロックで同じ陣営どうしが戦ったバトル（context.sourcePid が持ち主自身）は相手による破壊ではない
     const byOpponentEffect = byOpponentEffectOf(context, ownerPid) || (byBattle && context?.sourcePid !== ownerPid)
     // 破壊後バースト用の控え。BP は破壊直前（まだ場にいてコアも乗ったまま）のこの時点で確定させる
-    waiting.burstInfo = { byOpponentEffect, bp: effectiveBp(state, ownerPid, inst), ...(context?.sourceType !== undefined ? { sourceType: context.sourceType } : {}) }
+    waiting.burstInfo = { byOpponentEffect, bp: effectiveBp(state, ownerPid, inst), ...(context?.sourceType !== undefined ? { sourceType: context.sourceType } : {}), ...(context?.forbidOpponentDestroyBurst === true && context.sourcePid !== undefined ? { forbiddenBy: context.sourcePid } : {}) }
     // 効果の中なら、列の解決と確定は効果の出口へ送る。復活を断った後の破壊（skipRevive）は、出口の列の中の続きなのでその場で行う
     const effectId = options?.skipRevive || byBattle ? undefined : (context?.effectId ?? state.currentEffectSource?.effectId)
     if (effectId !== undefined) {
@@ -745,6 +745,7 @@ export function commitPendingDestruction(
         braves: bravesOf(player, inst).map((b) => ({ instanceId: b.instanceId, cost: instAllCosts(b)[0]! })),
         byOpponentEffect: burstInfo?.byOpponentEffect ?? false,
         destroyedBp: burstInfo?.bp ?? 0,
+        ...(burstInfo?.forbiddenBy !== undefined ? { forbiddenBy: burstInfo.forbiddenBy } : {}),
         setCardId: player.burst,
     })
     removeFromField(state, ownerPid, inst)
@@ -856,6 +857,7 @@ export function fireQueuedDestroyBursts(state: GameState): void {
         const memberInfos: { colors: Color[]; cost: number; families: string[] }[] = []
         let destroyedBp = 0
         let byOpponentEffect = false
+        let forbiddenBy: PlayerId | undefined
         for (const m of members) {
             for (const c of m.colors) colors.add(c)
             const braveCost = m.braves
@@ -865,6 +867,7 @@ export function fireQueuedDestroyBursts(state: GameState): void {
             memberInfos.push({ colors: m.colors, cost: m.hostCost + braveCost, families: m.families })
             destroyedBp = Math.max(destroyedBp, m.destroyedBp)
             byOpponentEffect ||= m.byOpponentEffect
+            forbiddenBy ??= m.forbiddenBy
         }
         // destroyedAsTarget：1体なら cardId を対象として、2体以上なら全員の cardId を候補として渡す（戻す1枚は持ち主が選ぶ。SD23_PLAN 013-1）
         const selfOverride = { pid, ...(members.length === 1 ? { cardId: members[0]!.cardId } : {}) }
@@ -873,6 +876,7 @@ export function fireQueuedDestroyBursts(state: GameState): void {
             destroyedBp,
             costs,
             members: memberInfos,
+            ...(forbiddenBy !== undefined ? { destroyBurstForbiddenBy: forbiddenBy } : {}),
             ...(members.length > 1 ? { destroyedCardIds: members.map((m) => m.cardId) } : {}),
         }, members[0]!.setCardId)
     }

@@ -195,4 +195,4 @@ export type DerivedDestroy = {
 // ネクサスの破壊が、効果の出口で列を集めるために持つ控え（after＝破壊した側の「破壊したとき〜」）
 export type DerivedNexusDestroy = { byOpponentEffect: boolean; after?: { actorPid: PlayerId; action: EffectAction } }
 
-export type DestroyBurstInfo = { byOpponentEffect: boolean; bp: number; sourceType?: CardType }
+export type DestroyBurstInfo = { byOpponentEffect: boolean; bp: number; sourceType?: CardType; forbiddenBy?: PlayerId }

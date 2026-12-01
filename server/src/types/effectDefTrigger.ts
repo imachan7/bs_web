@@ -31,6 +31,7 @@ export type EffectDefTrigger =
           eventTarget?: "use" | "ignore" // onBlock/onBlocked/onBattleStart/onBattleResolve/onBattleEnd では必須。"ignore"＝行動に渡さない（condition 等の判定には常に渡す）
           oncePerTurn?: true // 発生源1体につきターン1回
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
+          oncePerGameByName?: true // 〔ゲームに1回：同名〕。プレイヤーごとに、同じカード名で2回目以降は発揮できない
           heading?: "attack" | "block" | "attackOrBlock" // 印刷された見出し（『このスピリットのアタック時』等）。結果連動型（onBattleWin 等）にだけ書く。onAttack／onBlock は trigger から導く（shared/rules/effectHeading.ts。#505）
           fromHandOnly?: true // trigger:"onDeploy" 限定。手札から配置されたときのみ
           burstSummonOnly?: true // バースト効果の解決中の召喚のみ（バーストで自身を召喚した場合を含む）
@@ -38,6 +39,7 @@ export type EffectDefTrigger =
           condition?:
               | { opponentNexusColorsAtLeast: number } // 色数は重複除く
               | { ownSpiritMatches: ResolvedTargetFilter } // 自分のスピリットのうち絞り込みに合うものが1体以上いる（発生源自身も数える。AuraCondition.ownSpiritMatches と同じ判定）
+              | { anySideSpiritMatches: ResolvedTargetFilter } // 自分か相手のフィールドのいずれかに絞り込みに合うものが1体以上いる（ownSpiritMatches の両陣営版。CP14-X01R）
               | { ownFieldHasColorNexus: Color } // 自分のフィールド
               | { targetSameLevelAsSelf: true } // onBlocked 用
               | { firstAttackOfTurn: true }
@@ -330,6 +332,7 @@ export type EffectDefTrigger =
           // destroyMillSource＝破棄を引き起こした相手のスピリットを破壊（発生源はトラッシュに残る）。最初の1枚で打ち切る（2026-09-21）
           // voidOpponentLife＝lifeCrush count:1 dest:"void" に委譲し、相手のライフのコア1個をボイドに置く
           optional?: true // summonThisSpiritFree 専用。非対話は自動召喚
+          alsoByOpponentUTrigger?: true // 相手の【Uトリガー】でデッキからトラッシュに置かれたときも発揮（ULTIMATE_PLAN C2：Uトリガーはデッキ破棄ではないので、この欄が無い札は発揮しない）
           thenProtectDeckThisTurn?: true // 破棄された時点で（召喚の成否・確認より先に）このターンの間デッキは相手の効果では破棄されなくなり、その回の残りの破棄も止まる
           thenBlockAllDeckMillThisTurn?: true // then:"destroyMillSource" 専用。破壊解決後、このターンの間自分の効果も含めデッキは破棄されなくなる
       }

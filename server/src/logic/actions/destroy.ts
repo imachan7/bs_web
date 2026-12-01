@@ -162,6 +162,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         ...(action.suppressOnDestroy || action.suppressOwnEffects ? { suppressOnDestroy: true as const } : {}),
         ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
         ...(action.braveCantRemain ? { braveCantRemain: true as const } : {}),
+        ...(action.forbidOpponentDestroyBurst ? { forbidOpponentDestroyBurst: true as const } : {}),
     }
     const marked = Object.keys(marks).length > 0
     const destroyContext = marked ? { ...ctx.destroyContext, ...marks } : ctx.destroyContext

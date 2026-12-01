@@ -953,6 +953,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `grantedExhaustSwitch`（fn）
 
+## server/src/logic/extraTurn.ts
+
+- `consumePendingExtraTurn`（fn）：endTurn のターン交代の直前で呼ぶ。積みがあれば1減らして true（呼び出し側はターンプレイヤーを変えずに
+
 ## server/src/logic/fieldEventTriggers.ts
 
 - `FieldEventExtraItem`（型）：フィールドイベント誘発：「フィールド上の他の何かに起きたこと」に対してネクサス／スピリットが反応する。
