@@ -49,6 +49,7 @@ function costModSum(board: Board, usingPid: PlayerId, cardData: CardData, before
                 if (effect.side === "opponent" && usingPid === pid) continue
                 if (effect.side === "own" && usingPid !== pid) continue
                 if (effect.cardName !== undefined && cardData.name !== effect.cardName) continue
+                if (effect.keywordFilter !== undefined && !hasKeyword(cardData.cardId, effect.keywordFilter)) continue
                 if (effect.phaseTurn) {
                     if (board.phase !== effect.phaseTurn.phase) continue
                     if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue

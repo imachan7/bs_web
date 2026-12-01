@@ -46,6 +46,11 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "voidCoreRedirect" // 相手が効果でボイドからコアを増やすとき、その置き先をこのスピリットに変更する（BS24-013。Q4648〜Q4653）
+          levels: number[] | null
+      }
+    | {
+          id: string
           kind: "countAsMultiple" // 持ち主の効果が「スピリットの数を数える」とき、この個体をcount体分として数える
           levels: number[] | null
           count: number

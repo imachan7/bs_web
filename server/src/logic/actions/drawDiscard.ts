@@ -111,6 +111,59 @@ function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string):
     log(state, `${sourceName}：${target.name}の手元「${ids.map((id) => getCard(id).name).join("、")}」を破棄した。`)
 }
 
+// 個数指定の手元破棄（BS24-012）。手元は公開情報なので、破棄するカードは効果の持ち主が選ぶ（Q4646）
+function discardTegamotoCount(ctx: ActionCtx, action: DiscardAction, pid: PlayerId): void {
+    const { state, owner, self, sourceName } = ctx
+    const target = state.players[pid]
+    if (action.count === "all") {
+        discardTegamotoOf(state, pid, sourceName)
+        return
+    }
+    // 選択の再入：直前に選ばれた1枚（targetInstanceId）をトラッシュへ移して残り枚数を数える
+    if (ctx.targetInstanceId !== undefined) {
+        const i = target.tegamoto.indexOf(ctx.targetInstanceId)
+        if (i >= 0) {
+            const [cardId] = target.tegamoto.splice(i, 1)
+            if (cardId !== undefined) {
+                target.trashCards.push(cardId)
+                recordMoved(state, [cardId])
+                log(state, `${sourceName}：${target.name}の手元「${getCard(cardId).name}」を破棄した。`)
+            }
+        }
+    }
+    const count = action.count ?? 1
+    if (count <= 0 || target.tegamoto.length === 0) {
+        if (ctx.targetInstanceId === undefined) {
+            recordMoved(state, [])
+            log(state, `${sourceName}：${target.name}の手元にカードがなかった。`)
+        }
+        return
+    }
+    if (target.tegamoto.length <= count) {
+        discardTegamotoOf(state, pid, sourceName)
+        return
+    }
+    if (state.interactiveTargets) {
+        requestChoice(
+            state,
+            owner,
+            `${sourceName}：破棄する手元のカードを選んでください（あと${count}枚）`,
+            [...target.tegamoto],
+            false,
+            { ...action, count: count - 1 },
+            self,
+        )
+        return
+    }
+    // 非対話の自動選択はコスト最大から（決定的簡略化）。手元は cardId の配列で同名が並ぶので番号で扱う
+    const indices = target.tegamoto.map((_, i) => i).sort((a, b) => getCard(target.tegamoto[b]!).cost - getCard(target.tegamoto[a]!).cost).slice(0, count)
+    const ids = indices.map((i) => target.tegamoto[i]!)
+    for (const i of indices.sort((a, b) => b - a)) target.tegamoto.splice(i, 1)
+    target.trashCards.push(...ids)
+    recordMoved(state, ids)
+    log(state, `${sourceName}：${target.name}の手元「${ids.map((id) => getCard(id).name).join("、")}」を破棄した。`)
+}
+
 const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     if (action.from === "deck") return discardFromDeck(ctx, action)
     const { state, owner, opp, self, srcType, srcColors, sourceName } = ctx
@@ -134,7 +187,8 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     for (const pid of [owner, opp]) {
         if (!sides.includes(pid)) continue
         if (action.from === "burst") discardBurstOf(state, pid, sourceName)
-        else discardTegamotoOf(state, pid, sourceName)
+        else if (action.count === "all") discardTegamotoOf(state, pid, sourceName)
+        else discardTegamotoCount(ctx, action, pid)
     }
 }
 
