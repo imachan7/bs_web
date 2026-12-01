@@ -21,6 +21,11 @@
 
 ## 1. いまの本線と次の一手
 
+### 進行中：効果文コンパイラ（ワークツリー compiler・ブランチ `feat/effect-compiler`。2026-12-02〜）
+
+- 設計は [EFFECT_COMPILER.md](./docs/design/EFFECT_COMPILER.md)。型 `scripts/effect-compiler/types.ts` は固定済み。M0（A 見出し・B 突き合わせ・H 組み立て）から vibe（GLM）で進める
+- テストは軽め（2026-12-02 ユーザー「そこまでテストを要件として凝らなくてもいい。守るべきは既存の実装や処理の正しい順番」）。表テストは実装役が書いてよい
+
 ### 進行中：スマホの対戦画面（ブランチ `feat/mobile-battle-layout`。ユーザーに見せてから PR）
 
 - 状態（11-25 夜）：ユーザーが実機（Android 412×830 相当）で触りながら直している。点検ページ `/dev/ui-gallery.html`（場面×大きさ5、崩れを自動点検）で各回確かめている
