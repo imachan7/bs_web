@@ -10,6 +10,24 @@ import type { ParseContext, Parsed } from "../types"
 import type { VerbRule } from "./index"
 import { readPrefix } from "./prefix"
 
+// 読み取りの本体（verb.bp 規則と下の外部期間の入口で共有。期間の値だけ差し替える）
+function matchBp(prefix: NonNullable<ReturnType<typeof readPrefix>>, duration: "turn" | "battle"): EffectAction | null {
+    const t = prefix.target
+    if (!t) return null
+    if (t.ref !== undefined) return null
+    const m = prefix.rest.replace(/^、/, "").match(/^BP\+(\d+)する。$/)
+    if (!m) return null
+    const amount = Number(m[1])
+    const bp = prefix.amount?.countCounter ? { type: "bp" as const, amount, amountCounter: prefix.amount.countCounter } : { type: "bp" as const, amount }
+    const action: EffectAction = { type: "timedEffect", content: [bp], duration }
+    if (t.target === "self") action.target = "self"
+    else if (t.anySide) action.side = "both"
+    else if (t.side) action.side = t.side
+    if (t.all) action.all = true
+    if (t.filter) action.filter = t.filter
+    return action
+}
+
 const RULES: VerbRule[] = [
     {
         id: "verb.bp",
@@ -20,20 +38,8 @@ const RULES: VerbRule[] = [
             const prefix = readPrefix(clause, ctx)
             if (!prefix) return null
             if ("kind" in prefix.duration) return null // 期間の語が無ければ lower が見出しで決める
-            const t = prefix.target
-            if (!t) return null
-            if (t.ref !== undefined) return null
-            const m = prefix.rest.replace(/^、/, "").match(/^BP\+(\d+)する。$/)
-            if (!m) return null
-            const amount = Number(m[1])
-            const bp = prefix.amount?.countCounter ? { type: "bp" as const, amount, amountCounter: prefix.amount.countCounter } : { type: "bp" as const, amount }
-            const action: EffectAction = { type: "timedEffect", content: [bp], duration: prefix.duration.duration }
-            if (t.target === "self") action.target = "self"
-            else if (t.anySide) action.side = "both"
-            else if (t.side) action.side = t.side
-            if (t.all) action.all = true
-            if (t.filter) action.filter = t.filter
-            return { action }
+            const action = matchBp(prefix, prefix.duration.duration)
+            return action ? { action } : null
         },
     },
 ]
@@ -44,4 +50,17 @@ export const parseBp = (clause: string, ctx: ParseContext): Parsed<EffectAction>
     const hits = RULES.map((r) => ({ r, m: r.match(clause, ctx) })).filter((h) => h.m !== null)
     if (hits.length !== 1) return null
     return { value: hits[0]!.m!.action, rest: "", consumed: clause.length, rule: hits[0]!.r.id }
+}
+
+// 期間を外から渡す入口（lower が使う）。見出しが『このスピリットのアタック時』などバトル中の
+// 見出しのとき、期間の語が本文に書かれていない BP 付与はバトルが終わるまで（TIMED_EFFECTS §4。
+// 2026-10-01・2026-10-02 ユーザー確認。#489 の間違いの元）。期間の語が節に書かれている場合は
+// この入口を使わない（既存の verb.bp 規則が読む）
+export const parseBpWithExternalDuration = (clause: string, ctx: ParseContext, duration: "turn" | "battle"): Parsed<EffectAction> | null => {
+    const prefix = readPrefix(clause, ctx)
+    if (!prefix) return null
+    if (!("kind" in prefix.duration)) return null
+    const action = matchBp(prefix, duration)
+    if (!action) return null
+    return { value: action, rest: "", consumed: clause.length, rule: "verb.bp.battleByHeading" }
 }
