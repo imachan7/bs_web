@@ -53,10 +53,14 @@ export function compareCard(
     }
     const handwrittenOnly = [...remaining.entries()].filter(([, n]) => n > 0).map(([i]) => handwritten[i]!)
 
+    // 手書き側の残りが0件なら、読めなかった所があっても食い違いは無い（§5.1 の表の「残り方」は
+    // 残っているものについての分類。残り0件で mismatch を返すと、全エントリ一致のカードの
+    // 読めた割合が 0% になってしまう）
+    const hasLeftover = handwrittenOnly.length > 0
     return {
         matched,
         compilerOnly,
         handwrittenOnly,
-        handwrittenOnlyClass: unparsedCount > 0 ? "unparsed" : "mismatch",
+        handwrittenOnlyClass: hasLeftover && unparsedCount === 0 ? "mismatch" : "unparsed",
     }
 }

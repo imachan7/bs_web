@@ -38,7 +38,13 @@ const RULES: VerbRule[] = [
             if (!prefix) return null
             // 「〜につき」が間に来る形（BS03-087）は数の部品を呼んで読む
             let m = prefix.rest.match(/^相手のデッキを上から、?(\d+)枚破棄する。$/)
-            if (m) return { action: { type: "discard", from: "deck", side: "opponent", count: Number(m[1]) } }
+            if (m) {
+                // 「〜1体につき、相手のデッキを…」と節の頭に来る形（BS11-048）は readPrefix が読んだ
+                // countCounter を引き継ぐ（draw と同じ扱い）
+                const action: EffectAction = { type: "discard", from: "deck", side: "opponent", count: Number(m[1]) }
+                if (prefix.amount?.countCounter) action.countCounter = prefix.amount.countCounter
+                return { action }
+            }
             m = prefix.rest.match(/^相手のデッキを上から、?/)
             if (!m) return null
             let rest = prefix.rest.slice(m[0].length)

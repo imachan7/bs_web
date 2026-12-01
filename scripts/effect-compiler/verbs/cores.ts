@@ -201,6 +201,9 @@ const RULES: VerbRule[] = [
                 to = "reserve"
             }
             if (form === undefined || to === undefined) return null
+            // 「すべての上から、コアN個ずつを」（BS04-021）は「すべて」の各個体からN個ずつ。
+            // perSpirit の形に見えるが、手書きは target:"all" + count:N（allEach）
+            if (form === "perSpirit" && t?.all === true) form = "allEach"
             // 対象の個体数の欄（single・perSpirit・leaveAll は対象が個体を数えている）
             const spiritCount = t?.count
             if ((form === "single" || form === "perSpirit" || form === "leaveAll") && spiritCount === undefined) return null

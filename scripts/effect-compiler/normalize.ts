@@ -71,6 +71,68 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
             if (action?.type === "refresh" && action.count === 1) delete action.count
         },
     },
+    {
+        id: "removecores-default-side-from-to",
+        what: "アクション removeCores の side:\\\"opponent\\\"・from:[\\\"spirit\\\"]・to:\\\"reserve\\\" は省略に等しい",
+        evidence: "server/src/logic/actions/removeCores.ts:212 `pidsFor(action.side ?? \\\"opponent\\\", …)`・:294 `action.from ?? [\\\"spirit\\\"]`・:249 `action.to ?? \\\"reserve\\\"`（他の経路でも同じ既定値：:305・:368・:379・:625・:631）",
+        apply: (e) => {
+            const action = e.action as Record<string, unknown> | undefined
+            if (action?.type !== "removeCores") return
+            if (action.side === "opponent") delete action.side
+            if (JSON.stringify(action.from) === JSON.stringify(["spirit"])) delete action.from
+            if (action.to === "reserve") delete action.to
+        },
+    },
+    {
+        id: "placecores-target-one",
+        what: "アクション placeCores の target:\\\"one\\\" は省略に等しい",
+        evidence: "server/src/logic/actions/placeCores.ts:297-299（target が \\\"self\\\"/\\\"all\\\" 以外のときの既定の分岐。コメント「\\\"one\\\"（既定）」と `const picks = action.targets ?? 1`）",
+        apply: (e) => {
+            const action = e.action as Record<string, unknown> | undefined
+            if (action?.type === "placeCores" && action.target === "one") delete action.target
+        },
+    },
+    {
+        id: "timedeffect-count-1",
+        what: "アクション timedEffect の count:1 は省略に等しい",
+        evidence: "server/src/logic/actions/timedEffect.ts:1273 `(action.count ?? 1)`・:866 `typeof action.count === \\\"number\\\" ? action.count : 1`（count:1 と省略は同じ1体分として読む）",
+        apply: (e) => {
+            const action = e.action as Record<string, unknown> | undefined
+            if (action?.type === "timedEffect" && action.count === 1) delete action.count
+        },
+    },
+    {
+        id: "return-decktop-nexus-count-1",
+        what: "アクション return の to:\\\"deckTop\\\"・nexus:\\\"only\\\" の count:1 は省略に等しい",
+        evidence: "server/src/logic/actions/bounce.ts:418（ネクサス戻しのハンドラ。`for (let i = action.bounceProgress ?? 0; i < (action.count ?? 1); i++)`）",
+        apply: (e) => {
+            const action = e.action as Record<string, unknown> | undefined
+            if (action?.type === "return" && action.to === "deckTop" && action.nexus === "only" && action.count === 1) delete action.count
+        },
+    },
+    {
+        id: "filter-family-single-element",
+        what: "filter.family・filter.familyExclude の1要素の配列は文字列と同じ意味（配列＝いずれかのOR）",
+        evidence: "shared/rules/keywordState.ts:424-427 matchesFamilyFilter（`Array.isArray(filter) ? filter.some(…) : spiritHasFamily(…, filter)`。1要素の配列は文字列と同じ判定になる）",
+        apply: (e) => {
+            // family/familyExclude は TargetFilter の欄で、アクションの filter・aura の filter など
+            // 入れ子のどこにあっても同じ関数で読まれるため、再帰的に1要素の配列を文字列へ戻す
+            const walk = (value: unknown): void => {
+                if (Array.isArray(value)) {
+                    for (const v of value) walk(v)
+                    return
+                }
+                if (value === null || typeof value !== "object") return
+                const obj = value as Record<string, unknown>
+                for (const key of ["family", "familyExclude"]) {
+                    const v = obj[key]
+                    if (Array.isArray(v) && v.length === 1) obj[key] = v[0]
+                }
+                for (const v of Object.values(obj)) walk(v)
+            }
+            walk(e)
+        },
+    },
 ]
 
 function deepClone<T>(value: T): T {

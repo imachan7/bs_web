@@ -57,6 +57,9 @@ console.log("=== 4. 読めなかった所があるカードの手書き側だけ
 {
     const r = compareCard([], 1, [stepEffect("e", 1)])
     assert(r.handwrittenOnly.length === 1 && r.handwrittenOnlyClass === "unparsed", "unparsed があるときは未対応に分類")
+    // 手書き側の残りが0件なら、読めなかった所があっても mismatch にはしない（読めた割合の分子になる）
+    const r0 = compareCard([asCompiled(stepEffect("e2", 1))], 1, [stepEffect("e3", 1)])
+    assert(r0.handwrittenOnly.length === 0 && r0.handwrittenOnlyClass !== "mismatch", "手書き側の残り0件なら mismatch にしない")
 }
 
 console.log("=== 5. 既定値の省略は一致になる ===")

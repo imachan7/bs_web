@@ -19,8 +19,18 @@ import { readPrefix } from "./verbs/prefix"
 // （アタック時とブロック時の両方）はバトルが終わるまで）
 const BATTLE_HEADINGS = /アタック時|ブロック時|バトル時/
 
+// 「このターンの間、自分のスピリットすべてをBP+Nする」は、解決より後に場に出たスピリットにも
+// 効く（TEST_STRATEGY §6）。手書きデータはそれを lendSelfThisTurn（発生源をこのターンの間の
+// 仮想発生源として貸す）＋aura(lentOnly) の2エントリで書く（BS01-055・BS01-060・BS03-145）。
+// ここで1エントリの timedEffect にすると後から出た個体に効かなくなるので、同じ形を出す
+function isLendSelfAllBp(action: EffectAction): boolean {
+    if (action.type !== "timedEffect" || action.duration !== "turn") return false
+    if (action.side !== "own" || action.all !== true) return false
+    return action.content.length === 1 && action.content[0]!.type === "bp"
+}
+
 // キーワードの無いブロックを1文の本文なら kinds＋verbs で読む。読めなければブロック全体の Unparsed
-function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null): CompileResult["entries"][number] | CompileResult["unparsed"][number] {
+function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null): { entries: CompileResult["entries"] } | CompileResult["unparsed"][number] {
     const text = effect.slice(block.span.start, block.span.end)
     const fail = (reason: string): CompileResult["unparsed"][number] => ({ span: block.span, text, reason })
 
@@ -69,11 +79,27 @@ function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null)
     if (block.whileCombined) entryEffect.whileCombined = true
     if (condition !== null) entryEffect.condition = condition
     if (rule.outer.kind === "triggered") entryEffect.optional = /(?:することが)?できる。$/.test(body)
+    const spans = [block.span]
+    if (isLendSelfAllBp(action)) {
+        // 手書きと同じ2エントリ（BS01-055 など）。aura 側は levels:null・lentOnly で、
+        // 発生源のエントリは action を lendSelfThisTurn に置き換える。敷き詰めの文字は
+        // 発生源側のエントリが覆うので、aura 側の spans は空
+        const bp = (action as { content: { type: "bp"; amount: number }[] }).content[0]!
+        const aura: Record<string, unknown> = { type: "bp", target: "ownAll", amount: bp.amount, lentOnly: true }
+        if ((action as { filter?: unknown }).filter) aura.filter = (action as { filter?: unknown }).filter
+        entryEffect.action = { type: "lendSelfThisTurn" }
+        return {
+            entries: [
+                { effect: entryEffect as CompileResult["entries"][number]["effect"], spans, rules: [rule.id, ...verbRules] },
+                { effect: { kind: "aura", levels: null, aura } as CompileResult["entries"][number]["effect"], spans: [], rules: [rule.id, ...verbRules, "lower.lendSelfThisTurn"] },
+            ],
+        }
+    }
     entryEffect.action = action
     return {
-        effect: entryEffect as CompileResult["entries"][number]["effect"],
-        spans: [block.span],
-        rules: [rule.id, ...verbRules],
+        entries: [
+            { effect: entryEffect as CompileResult["entries"][number]["effect"], spans, rules: [rule.id, ...verbRules] },
+        ],
     }
 }
 
@@ -84,7 +110,7 @@ export const compileCard: CompileCard = (card) => {
         const block = blocks[i]!
         if (block.keywords.length === 0) {
             const compiled = compileVerbBlock(card.effect, block, blocks[i + 1] ?? null)
-            if ("effect" in compiled) entries.push(compiled)
+            if ("entries" in compiled) entries.push(...compiled.entries)
             else unparsed.push(compiled)
             continue
         }

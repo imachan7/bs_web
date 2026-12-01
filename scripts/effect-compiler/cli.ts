@@ -83,8 +83,14 @@ function runAudit(audits: CardAudit[], update: boolean, check: boolean): number 
     }
 
     if (update) {
+        // triage（§5.1 の3分類）は --update でも保持する。今回一致したカードの仕分けは消す
+        const baseline = JSON.parse(fs.readFileSync(BASELINE_PATH, "utf-8")) as { triage?: Record<string, unknown> }
         const matched = audits.filter((a) => a.consistent).map((a) => a.cardId).sort()
-        fs.writeFileSync(BASELINE_PATH, JSON.stringify({ matched }, null, 4) + "\n")
+        const triage: Record<string, unknown> = {}
+        for (const [cardId, entry] of Object.entries(baseline.triage ?? {})) {
+            if (!matched.includes(cardId)) triage[cardId] = entry
+        }
+        fs.writeFileSync(BASELINE_PATH, JSON.stringify({ matched, triage }, null, 4) + "\n")
         console.log(`\n--update: 一致したカード ${matched.length}枚を ${path.relative(process.cwd(), BASELINE_PATH)} に書いた`)
     }
     if (check) {
