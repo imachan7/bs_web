@@ -6,6 +6,8 @@ import { getCard, log } from "../GameState"
 import { fireFieldEventTriggers, placeCoresOnSpirit, requestChoice } from "../EffectModules"
 import { normalCoresOn, normalReserveOf, normalTrashOf } from "../soulCore"
 import { takeCoresFromSpirit } from "../removal"
+import { matchesTarget } from "../../../../shared/rules"
+import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { minLevelCores, battlers } from "../../../../shared/rules"
 
@@ -28,9 +30,14 @@ function sourcesOf(ctx: ActionCtx, action: WidePlaceCores): Src[] {
     const { state, owner, self } = ctx
     const player = state.players[owner]
     const destSelf = action.to === "self" ? self : null
+    // 行き先がスピリット/ネクサスのとき filter は置き先の絞り込み（placeCores.ts の通常経路）。
+    // それ以外（to:"life" 等）では取り元の絞り込みとして使う（BS24-064「自分のアルティメットのコア1個を自分のライフに」）
+    const srcFilter =
+        action.filter !== undefined && action.to !== "spirit" && action.to !== "nexus" ? normalizeFilter(ctx, action) : undefined
     const out: Src[] = []
     const addInst = (inst: CardInstance, label: string): void => {
         if (inst === destSelf || out.some((s) => s.key === inst.instanceId)) return
+        if (srcFilter !== undefined && srcFilter !== SELF_REQUIRED && !matchesTarget(state, owner, inst, srcFilter, self?.instanceId)) return
         const cap = normalCoresOn(player, inst)
         if (cap > 0) out.push({ key: inst.instanceId, label, cap, inst, spare: battlers(player).includes(inst) ? Math.max(0, inst.cores - minLevelCores(getCard(inst.cardId))) : cap })
     }

@@ -216,6 +216,7 @@ export type EffectDefTrigger =
           event: FieldEvent // 既存のFieldEventを流用
           levels: number[] | null
           perDestroyed?: true // ownSpiritDestroyed | opponentSpiritDestroyed 限定。同時破壊でも破壊体数ぶん発火（「1体につき」「すべて」用）。省略時は同時破壊グループにつき1回＝Q22359
+          oncePerSimultaneousExhaust?: true // ownSpiritExhausted | anySpiritExhausted 限定。1回の効果で同時に何体疲労しても1回（Q22561）。省略時は疲労した1体ごと（既存カードの挙動。全体に広げるかは未決 2026-12-02）
           oncePerTurn?: true // 発生源1体につきターン1回
           maxPerTurn?: number // 発生源1体につき、このターンにこの回数まで（oncePerTurn の回数版。BS19-X06「ターンに3回まで」）
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
@@ -421,5 +422,6 @@ export type EffectDefTrigger =
           kind: "trashSummonOnNameSummoned" // トラッシュにあるこのカード自身の効果：持ち主のフィールドに nameIncludes を含むスピリットが召喚されたとき、無償召喚できる（任意）
           // 【不死】と同じくトラッシュのカードが発生源なので effectSources では拾えず、fireSummonSequence が持ち主のトラッシュを走査する。維持コアはリザーブから払う
           levels: null
-          nameIncludes: string
+          nameIncludes?: string
+          family?: FamilyFilter // nameIncludes の代わりに、召喚されたスピリットの系統で見る（BS24-080アーマードハーレー「系統：「呪鬼」を持つ自分のスピリットが召喚されたとき」）
       }

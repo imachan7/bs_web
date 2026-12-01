@@ -669,6 +669,7 @@ export type EffectDefContinuous =
           combinedBraveColors?: Color[]
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           turn?: "own" | "opponent" | "both"
+          alsoJumetsugekiCost?: true // constraint:{type:"lifeDamageToVoid"} 限定。Q4730：この制約の持ち主が【呪滅撃】のコスト（opponentLifeOneToTrash）で置く相手のライフのコアもボイドへ（BS24-X02 Lv2-3。スライミー等の既存の付与には付けない）
           constraint: ConstraintDef
       }
     | {

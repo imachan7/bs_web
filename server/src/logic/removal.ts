@@ -565,6 +565,17 @@ function collectDestroyTriggers(
         families,
         costs: instAllCosts(inst),
     }, undefined, undefined, undefined, undefined, items)
+    // 「自分のコア除去効果で相手のスピリットが消滅したとき」（BS24-064）。消滅の待機に載せた原因の側のフィールドで発火する。
+    // 誘発は消滅の列の中で解決するので、解決する時点で待機が残っているかは fieldEventTriggers のガードが見る
+    const vanishWaiting = inst.waiting?.kind === "vanish" ? inst.waiting : undefined
+    if (vanishWaiting?.coreRemoval !== undefined) {
+        fireFieldEventTriggers(state, vanishWaiting.coreRemoval.actorPid, "opponentSpiritVanished", { pid: ownerPid, inst }, colors, undefined, undefined, {
+            ...(vanishWaiting.coreRemoval.srcType !== undefined ? { causeType: vanishWaiting.coreRemoval.srcType } : {}),
+            vanishEvent: vanishWaiting.event,
+            families,
+            costs: instAllCosts(inst),
+        }, [inst], undefined, undefined, true, items)
+    }
     if (battleWinner) collectBattleOutcomeTriggers(state, ownerPid, inst, battleWinner, items)
     return { pid: opponentOf(ownerPid), event: "opponentSpiritDestroyed", subject: { pid: ownerPid, cardId: inst.cardId }, colors, info: { destroyedBp: effectiveBp(state, ownerPid, inst), costs: instAllCosts(inst) } }
 }
@@ -1765,6 +1776,7 @@ export function removeCores(
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
         destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+        markVanishByCoreRemoval(inst, actorPid, srcType)
     }
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
         notifySpiritCoresRemovedByOpponent(state, ownerPid, 1, removed)
@@ -1811,6 +1823,7 @@ export function removeCoresToTrash(
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
         destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+        markVanishByCoreRemoval(inst, actorPid, srcType)
     }
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
         notifySpiritCoresRemovedByOpponent(state, ownerPid, 1, removed)
@@ -1820,6 +1833,16 @@ export function removeCoresToTrash(
 
 // スピリットからコアを取る共通部分（行き先への加算とログは呼び出し側）。自分の効果で動かすときも保護・下限を見る
 // （2026-09-26 ユーザー確認）。removeCoresToVoid も同じ中身だがログの順が違うので、取り除く系の器を作るときにまとめる
+
+// コア除去で維持コア割れしたとき、消滅待機に原因（誰の効果か）を載せる。opponentSpiritVanished が確定の時点まで運ぶ
+// （actorPid が渡されていない＝効果によらない取り除きなら載せない）
+function markVanishByCoreRemoval(inst: CardInstance, actorPid: PlayerId | undefined, srcType: CardType | undefined): void {
+    if (actorPid === undefined) return
+    const w = inst.waiting
+    if (w?.kind !== "vanish" || w.coreRemoval !== undefined) return
+    w.coreRemoval = { actorPid, ...(srcType !== undefined ? { srcType } : {}) }
+}
+
 export function takeCoresFromSpirit(
     state: GameState,
     ownerPid: PlayerId,
@@ -1833,6 +1856,7 @@ export function takeCoresFromSpirit(
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
         destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+        markVanishByCoreRemoval(inst, actorPid, srcType)
     }
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
         notifySpiritCoresRemovedByOpponent(state, ownerPid, 1, removed)
@@ -1861,6 +1885,7 @@ export function removeCoresToVoid(
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
         destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+        markVanishByCoreRemoval(inst, actorPid, srcType)
     }
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
         notifySpiritCoresRemovedByOpponent(state, ownerPid, 1, removed)

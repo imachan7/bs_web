@@ -51,6 +51,7 @@ import {
     ownFieldOnlyColor,
     timedPlayerRules,
     hasGlobalConstraint,
+    activeConstraintsWithSource,
     zoneSpiritEffectsDisabled,
     trashCardEffectsDisabled,
     battlers,
@@ -1133,10 +1134,16 @@ function tryReviveOnDestroy(
             const oppPlayer = state.players[oppPid]
             if (oppPlayer.life <= 0) return false
             if (!canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid))) return false
+            // Q4730：lifeDamageToVoid の付与（BS24-X02 Lv2-3）が【呪滅撃】のコストにも効くときはボイドへ。
+            // 付与のない既存カード（BS14-X02）はトラッシュのまま
+            const toVoid = activeConstraintsWithSource(state, ownerPid, inst).some((c) => c.constraint.type === "lifeDamageToVoid" && c.alsoJumetsugekiCost === true)
             oppPlayer.life -= 1
             recordLifeLoss(state, oppPid, 1, inst, "cost")
-            oppPlayer.trashCores += 1
-            log(state, `${oppPlayer.name}はライフのコア1個をトラッシュに置いた。（残りライフ${oppPlayer.life}）`)
+            if (toVoid) log(state, `${oppPlayer.name}はライフのコア1個をボイドに置いた。（残りライフ${oppPlayer.life}）`)
+            else {
+                oppPlayer.trashCores += 1
+                log(state, `${oppPlayer.name}はライフのコア1個をトラッシュに置いた。（残りライフ${oppPlayer.life}）`)
+            }
             // 王都は相手の効果で0になる瞬間も守る（コスト自体は支払われたうえで0を回避する）
             if (settleLifeZero(state, oppPid) !== "lost") fireFieldEventTriggers(state, oppPid, "ownLifeLost")
             return true

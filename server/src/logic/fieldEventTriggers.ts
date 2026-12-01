@@ -61,6 +61,18 @@ export function restStateHolds(state: GameState, g: { instanceId: string; rested
     return inst != null && (inst.isRested === true) === g.rested
 }
 
+// opponentSpiritVanished：解決する時点で、同時に消滅したグループ（vanishEvent）の消滅待機が1体でも場に残っているか。
+// 効果で場に戻るなどして全員の待機が解けていたら発揮しない（CONFIRMED_RULES 2026-11-26）
+function vanishWaitingHolds(state: GameState, eventInfo: { vanishEvent?: string } | undefined): boolean {
+    if (eventInfo?.vanishEvent === undefined) return false
+    for (const pid of ["p1", "p2"] as const) {
+        for (const inst of [...state.players[pid].field.spirits, ...state.players[pid].field.ultimates]) {
+            if (inst.waiting?.kind === "vanish" && inst.waiting.event === eventInfo.vanishEvent) return true
+        }
+    }
+    return false
+}
+
 // 同時破壊につき1回の項目（groupOnce）が、この同時破壊で既に解決されたか
 export function groupOnceUsed(state: GameState, key: string | undefined): boolean {
     return key !== undefined && state.destroyGroup?.used.includes(key) === true
@@ -99,6 +111,9 @@ export function fireFieldEventTriggers(
         // 疲労イベント限定：疲労させた効果の実行者と発生源種別（効果によらない疲労＝アタック宣言等では undefined。causedByOwnEffect の判定に使う）
         causePid?: PlayerId
         causeType?: CardType
+        // event: "opponentSpiritVanished" 限定：同時に消滅したグループの待機の出来事の id。
+        // 解決する時点でこの待機が1体でも残っていれば発揮する（CONFIRMED_RULES 2026-11-26）
+        vanishEvent?: string
         // event: "opponentSpiritDestroyed" 限定：破壊した側（発火する側）の効果による破壊のときの、その発生源の種別とカードID（destroyedByOwnEffect の判定に使う）
         ownEffectSourceType?: CardType
         ownEffectSourceCardId?: string
@@ -544,9 +559,15 @@ export function fireFieldEventTriggers(
             // グループにつき1回だけ（perDestroyed 指定は対象外。公式Q&A Q22359。fix/destroyed-trigger-once）。
             // 当てはまる破壊誘発元ごとに項目を作り、解決する時点で消費する（使用済みなら空振り）。先頭の破壊誘発元が
             // 「残る」で待機でなくなっても、次の破壊誘発元の項目が発揮する。断った／不発なら revertDestroyGroupUsage で戻す
+            // 消滅の待機はグループが出来る前（コアが0になった時点）に入るので waiting.event は個体ごとのid。
+            // 同時消滅の単位は derivedSettle が作るグループ（CONFIRMED_RULES 26行）なので、メンバーはグループのidで鍵を立てる
+            const onceEventOf =
+                event === "opponentSpiritVanished" && state.destroyGroup !== undefined && state.destroyGroup.memberIds.includes(selfOverride?.inst.instanceId ?? "")
+                    ? state.destroyGroup.id
+                    : selfOverride?.inst.waiting?.event ?? ""
             const groupOnce =
-                (event === "ownSpiritDestroyed" || event === "opponentSpiritDestroyed") && state.destroyGroup && effect.perDestroyed !== true
-                    ? `${selfOverride?.inst.waiting?.event ?? ""}|${inst.instanceId}:${effect.id}` // 出来事ごとに1回（効果の出口で別の出来事が1本の列に並ぶ）
+                (event === "ownSpiritDestroyed" || event === "opponentSpiritDestroyed" || event === "opponentSpiritVanished") && state.destroyGroup && effect.perDestroyed !== true
+                    ? `${onceEventOf}|${inst.instanceId}:${effect.id}` // 出来事ごとに1回（効果の出口で別の出来事が1本の列に並ぶ）
                     : undefined
             // 「この効果は重複しない」：同じ持ち主の同名の発生源の同じ効果idが、この出来事で既に候補に入っていたら出さない
             if (effect.noStackByName) {
@@ -674,6 +695,7 @@ export function fireFieldEventTriggers(
             (e.extra === undefined && destroyGuard !== undefined && !isTrashWaiting(findInstanceAnywhere(state, destroyGuard))) ||
             (e.extra === undefined && restGuard !== undefined && !restStateHolds(state, restGuard)) ||
             (e.extra === undefined && returnGuard !== undefined && !isReturnWaiting(findInstanceAnywhere(state, returnGuard))) ||
+            (e.extra === undefined && event === "opponentSpiritVanished" && !vanishWaitingHolds(state, eventInfo)) ||
             (e.extra === undefined && !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id })),
         resolve: (e) => withWaitingEvent(state, waitingEventFor(related || e.extra !== undefined, subjectOf(e), state.waitingEvent), () => {
             claimGroupOnce(state, groupOnceOf(e))
@@ -790,6 +812,11 @@ export function fireFieldEventTriggers(
                 frame: handlers.frame(e),
                 skip: () => handlers.skip?.(e) === true,
                 run: () => handlers.resolve(e),
+                // 疲労の出来事（Q22561）：1回の効果の解決で同じ効果エントリが2体ぶん積まれても、
+                // 束の中では1項目にまとめる（oncePerSimultaneousExhaust の効果だけ）
+                ...((event === "ownSpiritExhausted" || event === "anySpiritExhausted") && e.extra === undefined && e.effect.oncePerSimultaneousExhaust === true
+                    ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` }
+                    : {}),
             })
         }
         if (holdFor === undefined) return

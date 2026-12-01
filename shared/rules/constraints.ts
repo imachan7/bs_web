@@ -39,6 +39,9 @@ import { lifeGuardBounds } from "./lifeGuard"
 export interface ConstraintWithSource {
     constraint: ConstraintDef
     sourceInstanceId: string
+    // constraintGrant の alsoJumetsugekiCost（Q4730：この制約の持ち主が【呪滅撃】のコストで置くライフのコアもボイドへ）を
+    // 付与元の効果から写した印。lifeDamageToVoid の付与だけが付き得る
+    alsoJumetsugekiCost?: true
 }
 
 // 制約だけが要る呼び出し（大多数）はこちら。判定の本体は activeConstraintsWithSource に1本化してある
@@ -153,7 +156,7 @@ export function activeConstraintsWithSource(
             if (effect.turn === "opponent" && pid === board.turnPlayer) continue
             if (!combinedBraveColorsOk(board.players[pid], source, effect.combinedBraveColors)) continue
             noteCoverage(effect, "constraintGrant")
-            granted.push({ constraint: effect.constraint, sourceInstanceId: source.instanceId })
+            granted.push({ constraint: effect.constraint, sourceInstanceId: source.instanceId, ...(effect.alsoJumetsugekiCost === true ? { alsoJumetsugekiCost: true } : {}) })
         }
     }
     // target:"opponentAll"（N9）：発生源の持ち主から見て相手の側（pid）に効く制約。
@@ -181,7 +184,7 @@ export function activeConstraintsWithSource(
             // 【装甲】などで防げる（天眼機神ディアリーン Lv3 の強制アタック。Q686 と同じ形）
             if (!continuousEffectReaches(board, pid, inst, { pid: oppPid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId })) continue
             noteCoverage(effect, "constraintGrant")
-            granted.push({ constraint: effect.constraint, sourceInstanceId: source.instanceId })
+            granted.push({ constraint: effect.constraint, sourceInstanceId: source.instanceId, ...(effect.alsoJumetsugekiCost === true ? { alsoJumetsugekiCost: true } : {}) })
         }
     }
     // tenshoCoreSubstitute の familyFilter/costFilter 指定（BS12-061剣の誕生地）：

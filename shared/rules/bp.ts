@@ -139,6 +139,10 @@ export function countAuraCounter(
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
         return board.players[opp].trashCores
     }
+    if (counter === "opponentReserveTrashCores") {
+        const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
+        return board.players[opp].reserve + board.players[opp].trashCores
+    }
     if (counter === "ownBraveSpirits") {
         return board.players[sourcePid].field.spirits.filter((s) => card(s.cardId).type === "brave").length
     }
