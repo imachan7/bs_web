@@ -86,6 +86,14 @@ console.log("=== 5. 既定値の省略は一致になる ===")
         { kind: "colorAs", id: "h", levels: null, colors: ["white"], target: "ownAll" } as unknown as EffectDef,
     ])
     assert(r3.matched.length === 0 && r3.handwrittenOnlyClass === "mismatch", "colorAs の target:\"ownAll\" は省略と一致しない")
+    // destroy の all:true のとき count はハンドラが読まない（destroy.ts:170-172）。0 と 1 は一致
+    // （BS01-023 の手書きは count:1、BS01-120 の手書きは count:0）
+    const allDestroy1 = { kind: "magic", timing: "flash", action: { type: "destroy", count: 1, all: true, anySide: true, filter: { maxBp: 3000 } } }
+    const allDestroy0 = { kind: "magic", timing: "flash", action: { type: "destroy", count: 0, all: true, anySide: true, filter: { maxBp: 3000 } } }
+    assert(
+        JSON.stringify(normalizeEffect(allDestroy1)) === JSON.stringify(normalizeEffect(allDestroy0)),
+        "destroy all:true の count:1 と count:0 は一致",
+    )
 }
 
 console.log("=== 6. 構造の書き換えをしない（sequence の入れ子はそのまま比べる） ===")

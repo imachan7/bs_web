@@ -71,7 +71,8 @@ const ROWS: Row[] = [
     { cardId: "BS01-030", text: "自分はデッキから1枚ドローする。", expected: { type: "draw", count: 1 } },
     { cardId: "BS01-042", text: "自分はデッキから3枚ドローする。", expected: { type: "draw", count: 3 } },
     { cardId: "BS03-136", text: "【光芒】を持つ自分のスピリット1体につき、自分はデッキから1枚ドローする。", expected: { type: "draw", count: 1, countCounter: { ownKeyword: "kobo" } } },
-    { cardId: "BS05-014", text: "ドローの枚数を+1枚する。", expected: { type: "draw", count: 1 } },
+    // 「ドローの枚数を+N枚する」は手書きが step+draw と drawStepBonus に割れるため読まない（未対応）
+    { cardId: "BS05-014", text: "ドローの枚数を+1枚する。", expected: null },
     { cardId: "BS02-009", text: "自分か相手のフィールドにあるネクサスが破壊されたとき、破壊されたネクサス1つにつき、自分はデッキから1枚ドローする。", expected: null },
     // --- 疲労させる（exhaust） ---
     { cardId: "BS01-063", text: "相手のスピリット1体を疲労させる。", expected: { type: "exhaust", count: 1 } },

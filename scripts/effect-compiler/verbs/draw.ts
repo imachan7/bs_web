@@ -1,8 +1,8 @@
 // 効果文コンパイラ ⑤-動詞：デッキからN枚ドローする（docs/design/EFFECT_COMPILER.md §6 単位F・M1）
 //
 // 手書きデータの形そのまま：{type:"draw", count:N}（count 必須）。「〜につき」は countCounter。
-// 「ドローの枚数を+1枚する」はドローステップの加算だが、開発用の弾の手書き 2件中2件が
-// draw count:1 として書かれているので、その形のまま出す。
+// 「ドローの枚数を+N枚する」は読まない：手書きが step+draw count:N（BS04-052・BS05-014 など
+// 7件）と drawStepBonus（BS06-073）に割れており1通りに決まらないため、 unparsed にする
 import type { EffectAction } from "../../../server/src/type"
 import type { ParseContext, Parsed } from "../types"
 import type { VerbRule } from "./index"
@@ -22,19 +22,6 @@ const RULES: VerbRule[] = [
             const action: EffectAction = { type: "draw", count: Number(m[1]) }
             if (prefix.amount?.countCounter) action.countCounter = prefix.amount.countCounter
             return { action }
-        },
-    },
-    {
-        id: "verb.drawStepPlus",
-        source:
-            "開発用の弾の「ドローの枚数を+1枚する」2件（BS04-052・BS05-014）の手書きがどちらも draw count:1（ドローステップの加算を draw で書く慣行）",
-        example: { cardId: "BS05-014", text: "ドローの枚数を+1枚する。" },
-        match(clause, ctx) {
-            const prefix = readPrefix(clause, ctx)
-            if (!prefix) return null
-            const m = prefix.rest.match(/^ドローの枚数を\+1枚する。$/)
-            if (!m) return null
-            return { action: { type: "draw", count: 1 } }
         },
     },
 ]

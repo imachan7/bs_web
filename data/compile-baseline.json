@@ -80,6 +80,7 @@
         "BS01-096",
         "BS01-097",
         "BS01-098",
+        "BS01-099",
         "BS01-100",
         "BS01-101",
         "BS01-102",
@@ -1645,11 +1646,6 @@
         "X016"
     ],
     "triage": {
-        "BS01-099": {
-            "class": "compiler",
-            "reason": "Lv1 ブロックの本文が2文（「ドロー後、自分は手札1枚を破棄する」）で未対応（単位E）。手書きは Lv1-2 を1エントリに統合しているため、コンパイラの Lv2 だけのエントリが対にならない",
-            "issue": ""
-        },
         "BS01-145": {
             "class": "handwritten",
             "reason": "「このターンの間、自分のスピリットすべてをBP+Nする」が timedEffect で書かれている。このターンの間の「すべて」は解決より後に場に出たスピリットにも効く（TEST_STRATEGY §6）ため、BS01-055・BS01-060 と同じ lendSelfThisTurn＋aura(lentOnly) の形が正しい",
@@ -1723,6 +1719,26 @@
         "SD10-011": {
             "class": "sameMeaning",
             "reason": "手書きは1要素の sequence に折り込んでいる。同じ意味だが、構造の書き換えは正規化に入れられない（§5.1.1）",
+            "issue": ""
+        },
+        "BS16-083": {
+            "class": "handwritten",
+            "reason": "「このターンの間、自分のスピリットすべてをBP+Nする」が timedEffect で書かれている。このターンの間の「すべて」は解決より後に場に出たスピリットにも効く（TEST_STRATEGY §6）ため、BS01-055・BS01-060 と同じ lendSelfThisTurn＋aura(lentOnly) の形が正しい",
+            "issue": ""
+        },
+        "BS16-078": {
+            "class": "handwritten",
+            "reason": "「このターンの間、自分のスピリットすべてをBP+Nする」が timedEffect で書かれている。このターンの間の「すべて」は解決より後に場に出たスピリットにも効く（TEST_STRATEGY §6）ため、BS01-055・BS01-060 と同じ lendSelfThisTurn＋aura(lentOnly) の形が正しい",
+            "issue": ""
+        },
+        "BS20-077": {
+            "class": "handwritten",
+            "reason": "「このターンの間、自分のスピリットすべてをBP+Nする」が timedEffect で書かれている。このターンの間の「すべて」は解決より後に場に出たスピリットにも効く（TEST_STRATEGY §6）ため、BS01-055・BS01-060 と同じ lendSelfThisTurn＋aura(lentOnly) の形が正しい",
+            "issue": ""
+        },
+        "KF-09": {
+            "class": "sameMeaning",
+            "reason": "破壊時の「自分のスピリット1体」に手書きが excludeSelf を付けている。破壊時の自身を選べるかは手書きの判断であり、コンパイラは効果文からは読み取れない",
             "issue": ""
         }
     }

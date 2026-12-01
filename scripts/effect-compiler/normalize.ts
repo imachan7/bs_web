@@ -111,6 +111,15 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
         },
     },
     {
+        id: "destroy-all-ignores-count",
+        what: "アクション destroy の all:true のとき count:0 と count:1 は同じ意味（ハンドラは all のとき count を読まない）",
+        evidence: "server/src/logic/actions/destroy.ts:170-172（`if (action.all) { destroyAllTargets(ctx, action); return }` と count を読む前に委譲）・:744-746（「all指定時はcountを無視」。destroyAllTargets は count を読まない）",
+        apply: (e) => {
+            const action = e.action as Record<string, unknown> | undefined
+            if (action?.type === "destroy" && action.all === true && (action.count === 0 || action.count === 1)) delete action.count
+        },
+    },
+    {
         id: "filter-family-single-element",
         what: "filter.family・filter.familyExclude の1要素の配列は文字列と同じ意味（配列＝いずれかのOR）",
         evidence: "shared/rules/keywordState.ts:424-427 matchesFamilyFilter（`Array.isArray(filter) ? filter.some(…) : spiritHasFamily(…, filter)`。1要素の配列は文字列と同じ判定になる）",

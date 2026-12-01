@@ -73,12 +73,27 @@ function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null)
     const prefix = readPrefix(body, ctx)
     const condition = prefix?.condition ?? null
 
+    // 誘発（triggered）の「〜がN体以上いるとき」は、手書きが condition 欄（BS09-X38・BS08-050 は
+    // 手札の枚数で condition）と action の if（cond に count/atLeast。BS02-010）に割れており、
+    // 体数の形は開発用の弾に実例が無く1通りに決まらないため、読めなかったことにする
+    if (rule.outer.kind === "triggered" && condition !== null && typeof condition === "object" &&
+        ("ownFamilyCountAtLeast" in condition || "ownColorSpiritsAtLeast" in condition || "ownColorTotalAtLeast" in condition)) {
+        return fail("誘発の「〜がN体以上いるとき」は手書きが condition と action の if に割れている（開発用に体数の実例が無い）")
+    }
+
     // 外枠（kinds）＋levels・whileCombined（見出し）＋condition・optional・action（本文）
     const entryEffect: Record<string, unknown> = { ...rule.outer }
     if (rule.takesLevels) entryEffect.levels = block.levels
     if (block.whileCombined) entryEffect.whileCombined = true
     if (condition !== null) entryEffect.condition = condition
     if (rule.outer.kind === "triggered") entryEffect.optional = /(?:することが)?できる。$/.test(body)
+    // 『自分のバースト発動後』で「このスピリットは回復する」：イベントの主語は発動したバースト
+    // カードでこのスピリットではないため、手書きは selfMode:"source" を付ける（開発用の弾の
+    // fieldEvent＋refresh target:"self" のうち、主語が別の個体のイベントはすべてこの形）
+    if (rule.outer.kind === "fieldEvent" && (rule.outer as { event?: string }).event === "ownBurstActivated" &&
+        action.type === "refresh" && (action as { target?: string }).target === "self") {
+        entryEffect.selfMode = "source"
+    }
     const spans = [block.span]
     if (isLendSelfAllBp(action)) {
         // 手書きと同じ2エントリ（BS01-055 など）。aura 側は levels:null・lentOnly で、

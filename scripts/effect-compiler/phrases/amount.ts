@@ -50,16 +50,21 @@ const KEYWORD_WORDS: Record<string, Keyword> = {
 // 「〜N枚につき」：数え方（EFFECT_SPEC_RULES §2.4「〜につき」＝ amount の数え方。
 // ACTION_VOCABULARY「組み合わせ方」。欄の値は開発用の弾の手書きデータから数えて、
 // 1通りに決まる形だけを並べてある）
+//
+// どの規則も N＝1 だけを読む。N≥2 の「N枚につき／N個につき」は手書きデータの
+// {div:[カウンタ, N]}（EffectCounter の切り捨て除算）の形だが、開発用の弾に実例が
+// 無くカウンタの対応が決められないため、読めなかったことにする（N を無視して
+// 1個につきのカウンタを出すのは当てはめすぎなのでしない）
 const PER_RULES: Rule[] = [
-    rule("amount.perOpponentFieldColors", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 6件中6件が countCounter:\"opponentFieldColors\"", { cardId: "BS15-004", text: "相手のフィールドのスピリット/ネクサスの色1色につき、コアが1個しか置かれていない相手のスピリット1体を破壊する。" }, /^相手のフィールドのスピリット\/ネクサスの色(\d+)色につき/, () => ({ countCounter: "opponentFieldColors" })),
-    rule("amount.perOwnNexuses", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 6件中6件が countCounter:\"ownNexuses\"", { cardId: "BS03-030", text: "自分のフィールドにあるネクサス1つにつき、コア1個をこのスピリット上に置く。" }, /^自分の(?:フィールドにある)?ネクサス(\d+)つにつき/, () => ({ countCounter: "ownNexuses" })),
-    rule("amount.perAllNexuses", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 2件中2件が countCounter:\"allNexuses\"", { cardId: "BS01-X04", text: "お互いのネクサス1つにつき、このスピリットをBP+1000する。" }, /^お互いの(?:フィールドにある)?ネクサス(\d+)つにつき/, () => ({ countCounter: "allNexuses" })),
+    rule("amount.perOpponentFieldColors", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 6件中6件が countCounter:\"opponentFieldColors\"", { cardId: "BS15-004", text: "相手のフィールドのスピリット/ネクサスの色1色につき、コアが1個しか置かれていない相手のスピリット1体を破壊する。" }, /^相手のフィールドのスピリット\/ネクサスの色1色につき/, () => ({ countCounter: "opponentFieldColors" })),
+    rule("amount.perOwnNexuses", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 6件中6件が countCounter:\"ownNexuses\"", { cardId: "BS03-030", text: "自分のフィールドにあるネクサス1つにつき、コア1個をこのスピリット上に置く。" }, /^自分の(?:フィールドにある)?ネクサス1つにつき/, () => ({ countCounter: "ownNexuses" })),
+    rule("amount.perAllNexuses", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 2件中2件が countCounter:\"allNexuses\"", { cardId: "BS01-X04", text: "お互いのネクサス1つにつき、このスピリットをBP+1000する。" }, /^お互いの(?:フィールドにある)?ネクサス1つにつき/, () => ({ countCounter: "allNexuses" })),
     {
         id: "amount.perOwnFamily",
         source: "EFFECT_SPEC_RULES §2.4（〜につき）。系統は手書きデータの countCounter {ownFamily}。/ 区切りは配列＝OR（EffectCounter の ownFamily と同じ）。開発用の弾の手書き 15件以上すべて",
         example: { cardId: "BS02-103", text: "系統：「武装」を持つ自分のスピリット1体につき、ボイドからコア1個を自分のリザーブに置く。" },
         match(text) {
-            const m = text.match(/^系統：「([^」]+)」(?:\/「([^」]+)」)*を持つ(?:自分の|フィールドにいる)スピリット(\d+)体につき/)
+            const m = text.match(/^系統：「([^」]+)」(?:\/「([^」]+)」)*を持つ(?:自分の|フィールドにいる)スピリット1体につき/)
             if (!m) return null
             const families = [...m[0].matchAll(/「([^」]+)」/g)].map((x) => x[1]!)
             return { fields: { countCounter: { ownFamily: families.length === 1 ? families[0]! : families } }, consumed: m[0].length }
@@ -70,26 +75,26 @@ const PER_RULES: Rule[] = [
         source: "EFFECT_SPEC_RULES §2.4（〜につき）。キーワードは手書きデータの countCounter {ownKeyword}。開発用の弾の手書き 3件（光芒・呪撃・粉砕）",
         example: { cardId: "BS03-136", text: "【光芒】を持つ自分のスピリット1体につき、自分はデッキから1枚ドローする。" },
         match(text) {
-            const m = text.match(/^【([^】]+)】を持つ自分のスピリット(\d+)体につき/)
+            const m = text.match(/^【([^】]+)】を持つ自分のスピリット1体につき/)
             if (!m) return null
             const value = KEYWORD_WORDS[m[1]!]
             if (value === undefined) return null // 名前が対応表に無ければ読めない
             return { fields: { countCounter: { ownKeyword: value } }, consumed: m[0].length }
         },
     },
-    rule("amount.perReadyEnemies", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 2件中2件が countCounter:\"readyEnemies\"", { cardId: "BS01-016", text: "相手の回復状態のスピリット1体につき、このスピリットをBP+1000する。" }, /^相手の回復状態のスピリット(\d+)体につき/, () => ({ countCounter: "readyEnemies" })),
-    rule("amount.perExhaustedEnemies", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 1件が countCounter:\"exhaustedEnemies\"", { cardId: "BS01-128", text: "相手の疲労状態のスピリット1体につき1枚、自分はデッキからカードをドローする。" }, /^相手の疲労状態のスピリット(\d+)体につき/, () => ({ countCounter: "exhaustedEnemies" })),
-    rule("amount.perOwnExhausted", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 1件が countCounter:\"ownExhausted\"", { cardId: "BS03-128", text: "疲労状態の自分のスピリット1体につき、ボイドからコア1個を自分のリザーブに置く。" }, /^疲労状態の自分のスピリット(\d+)体につき/, () => ({ countCounter: "ownExhausted" })),
-    rule("amount.perAllExhausted", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 1件が countCounter:\"allExhausted\"", { cardId: "BS05-X20", text: "疲労状態のスピリット1体につき、ボイドからコア1個をこのスピリット上に置く。" }, /^疲労状態のスピリット(\d+)体につき/, () => ({ countCounter: "allExhausted" })),
-    rule("amount.perRestedEnemyNexuses", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 1件が countCounter:\"restedEnemyNexuses\"", { cardId: "BS09-080", text: "疲労状態の相手のネクサス1つにつき、【転召】を持たない相手のスピリット1体を破壊する。" }, /^疲労状態の相手のネクサス(\d+)つにつき/, () => ({ countCounter: "restedEnemyNexuses" })),
-    rule("amount.perOpponentHand", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 2件中2件が countCounter:\"opponentHand\"", { cardId: "BS01-138", text: "相手の手札1枚につき、自分はデッキから1枚ドローする。" }, /^相手の手札(\d+)枚につき/, () => ({ countCounter: "opponentHand" })),
-    rule("amount.perSelfSymbols", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 2件中2件が countCounter:\"selfSymbols\"", { cardId: "BS11-052", text: "このスピリットのシンボル1つにつき、相手のスピリット上のコア1個を相手のリザーブに置く。" }, /^このスピリットのシンボル(\d+)つにつき/, () => ({ countCounter: "selfSymbols" })),
-    rule("amount.perOwnOtherSpirits", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 1件が countCounter:\"ownOtherSpirits\"", { cardId: "BS01-X03", text: "このスピリット以外の自分のスピリット1体につき、ボイドからコア1個をこのスピリット上に置く。" }, /^このスピリット以外の自分のスピリット(\d+)体につき/, () => ({ countCounter: "ownOtherSpirits" })),
-    rule("amount.perOwnCombinedSpirits", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 1件が countCounter:\"ownCombinedSpirits\"", { cardId: "BS10-029", text: "自分の合体スピリット1体につき、相手のスピリット1体を疲労させる。" }, /^自分の合体スピリット(\d+)体につき/, () => ({ countCounter: "ownCombinedSpirits" })),
-    rule("amount.perSelfCoresAtDestruction", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 2件中2件が countCounter:\"selfCoresAtDestruction\"（どちらも破壊時の効果）", { cardId: "BS02-035", text: "このスピリット上に置かれたコア1個につきコア1個を自分のリザーブに置く。" }, /^このスピリット上に置かれ(?:た|ている)コア(\d+)個につき/, () => ({ countCounter: "selfCoresAtDestruction" })),
-    rule("amount.perLastCost", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 1件が countCounter:\"lastCost\"", { cardId: "BS02-099", text: "破壊したスピリットのコスト1につき、コア1個を自分のリザーブに置く。" }, /^破壊したスピリットのコスト(\d+)につき/, () => ({ countCounter: "lastCost" })),
-    rule("amount.perOwnReserve", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 3件中3件が countCounter:\"ownReserve\"", { cardId: "BS01-072", text: "自分のリザーブにあるコア1個につき、このスピリットをBP+1000する。" }, /^自分のリザーブ(?:にある|の)コア(\d+)個につき/, () => ({ countCounter: "ownReserve" })),
-    rule("amount.perLastMoved", "EFFECT_SPEC_RULES §2.4（〜につき）。直前に動いたカードの枚数は手書きデータの countCounter:\"lastMoved\"。開発用の弾の「〜たカードN枚につき」7件中7件（破棄・オープン・手元に置き・破壊のカード枚数。スピリットの体数は lastMoved と lastDestroyedCount に割れているため含めない）", { cardId: "BS04-094", text: "その破棄したカード1枚につき、相手のスピリット1体のコア1個を相手のトラッシュに置く。" }, /^(?:その|この効果で)?(?:破棄し|オープンし|手元に置い)た(?:ネクサス|マジック)?カード(\d+)枚につき/, () => ({ countCounter: "lastMoved" })),
+    rule("amount.perReadyEnemies", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 2件中2件が countCounter:\"readyEnemies\"", { cardId: "BS01-016", text: "相手の回復状態のスピリット1体につき、このスピリットをBP+1000する。" }, /^相手の回復状態のスピリット1体につき/, () => ({ countCounter: "readyEnemies" })),
+    rule("amount.perExhaustedEnemies", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 1件が countCounter:\"exhaustedEnemies\"", { cardId: "BS01-128", text: "相手の疲労状態のスピリット1体につき1枚、自分はデッキからカードをドローする。" }, /^相手の疲労状態のスピリット1体につき/, () => ({ countCounter: "exhaustedEnemies" })),
+    rule("amount.perOwnExhausted", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 1件が countCounter:\"ownExhausted\"", { cardId: "BS03-128", text: "疲労状態の自分のスピリット1体につき、ボイドからコア1個を自分のリザーブに置く。" }, /^疲労状態の自分のスピリット1体につき/, () => ({ countCounter: "ownExhausted" })),
+    rule("amount.perAllExhausted", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 1件が countCounter:\"allExhausted\"", { cardId: "BS05-X20", text: "疲労状態のスピリット1体につき、ボイドからコア1個をこのスピリット上に置く。" }, /^疲労状態のスピリット1体につき/, () => ({ countCounter: "allExhausted" })),
+    rule("amount.perRestedEnemyNexuses", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 1件が countCounter:\"restedEnemyNexuses\"", { cardId: "BS09-080", text: "疲労状態の相手のネクサス1つにつき、【転召】を持たない相手のスピリット1体を破壊する。" }, /^疲労状態の相手のネクサス1つにつき/, () => ({ countCounter: "restedEnemyNexuses" })),
+    rule("amount.perOpponentHand", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 2件中2件が countCounter:\"opponentHand\"", { cardId: "BS01-138", text: "相手の手札1枚につき、自分はデッキから1枚ドローする。" }, /^相手の手札1枚につき/, () => ({ countCounter: "opponentHand" })),
+    rule("amount.perSelfSymbols", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 2件中2件が countCounter:\"selfSymbols\"", { cardId: "BS11-052", text: "このスピリットのシンボル1つにつき、相手のスピリット上のコア1個を相手のリザーブに置く。" }, /^このスピリットのシンボル1つにつき/, () => ({ countCounter: "selfSymbols" })),
+    rule("amount.perOwnOtherSpirits", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 1件が countCounter:\"ownOtherSpirits\"", { cardId: "BS01-X03", text: "このスピリット以外の自分のスピリット1体につき、ボイドからコア1個をこのスピリット上に置く。" }, /^このスピリット以外の自分のスピリット1体につき/, () => ({ countCounter: "ownOtherSpirits" })),
+    rule("amount.perOwnCombinedSpirits", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 1件が countCounter:\"ownCombinedSpirits\"", { cardId: "BS10-029", text: "自分の合体スピリット1体につき、相手のスピリット1体を疲労させる。" }, /^自分の合体スピリット1体につき/, () => ({ countCounter: "ownCombinedSpirits" })),
+    rule("amount.perSelfCoresAtDestruction", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 2件中2件が countCounter:\"selfCoresAtDestruction\"（どちらも破壊時の効果）", { cardId: "BS02-035", text: "このスピリット上に置かれたコア1個につきコア1個を自分のリザーブに置く。" }, /^このスピリット上に置かれ(?:た|ている)コア1個につき/, () => ({ countCounter: "selfCoresAtDestruction" })),
+    rule("amount.perLastCost", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 1件が countCounter:\"lastCost\"", { cardId: "BS02-099", text: "破壊したスピリットのコスト1につき、コア1個を自分のリザーブに置く。" }, /^破壊したスピリットのコスト1につき/, () => ({ countCounter: "lastCost" })),
+    rule("amount.perOwnReserve", "EFFECT_SPEC_RULES §2.4（〜につき）。開発用の弾の手書き 3件中3件が countCounter:\"ownReserve\"", { cardId: "BS01-072", text: "自分のリザーブにあるコア1個につき、このスピリットをBP+1000する。" }, /^自分のリザーブ(?:にある|の)コア1個につき/, () => ({ countCounter: "ownReserve" })),
+    rule("amount.perLastMoved", "EFFECT_SPEC_RULES §2.4（〜につき）。直前に動いたカードの枚数は手書きデータの countCounter:\"lastMoved\"。開発用の弾の「〜たカードN枚につき」7件中7件（破棄・オープン・手元に置き・破壊のカード枚数。スピリットの体数は lastMoved と lastDestroyedCount に割れているため含めない）", { cardId: "BS04-094", text: "その破棄したカード1枚につき、相手のスピリット1体のコア1個を相手のトラッシュに置く。" }, /^(?:その|この効果で)?(?:破棄し|オープンし|手元に置い)た(?:ネクサス|マジック)?カード1枚につき/, () => ({ countCounter: "lastMoved" })),
 ]
 
 // 「〜につき」でない数
