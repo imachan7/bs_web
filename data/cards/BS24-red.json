@@ -1,0 +1,816 @@
+[
+  {
+    "cardId": "BS24-001",
+    "name": "リューマン・クロウ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 0,
+    "reduction": [],
+    "family": [
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【スピリットソウル：赤】\n自分がアルティメットカードを召喚するとき、このスピリットに[赤](赤のシンボル1つ)を追加する。",
+    "effects": [
+      {
+        "id": "BS24-001-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "color": "red",
+        "count": 1,
+        "pick": {
+          "cardType": "ultimate"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-002",
+    "name": "バジリアックス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 1,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "爬獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nこのスピリットをBP+2000する。自分のアルティメットがいる間、さらに、このスピリットをBP+2000する。",
+    "effects": [
+      {
+        "id": "BS24-002-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS24-002-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 2000,
+          "filter": {
+            "attackingOnly": true
+          },
+          "condition": {
+            "ownSpiritMatches": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-003",
+    "name": "拳獣キングルー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "皇獣",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nBP5000以下のスピリットの破壊では、お互いはバースト条件が【相手による自分のスピリット破壊後】のバーストを発動できない。\nLv2･Lv3\nこのスピリットの色とシンボルは緑としても扱う。",
+    "effects": [
+      {
+        "id": "BS24-003-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "noBurstActivationByEvent",
+          "events": [
+            "ownSpiritDestroyed"
+          ],
+          "destroyedMaxBp": 5000,
+          "bothSides": true
+        }
+      },
+      {
+        "id": "BS24-003-e2",
+        "kind": "colorAs",
+        "levels": [
+          2,
+          3
+        ],
+        "colors": [
+          "green"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-004",
+    "name": "リューマン・フェニック",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n自分のスピリットが2体以下の間、このスピリットはLv3として扱う。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS24-004-e1",
+        "kind": "levelAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "treatAs": 3,
+        "condition": {
+          "maxOwnSpirits": 2
+        }
+      },
+      {
+        "id": "BS24-004-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-005",
+    "name": "アロカノンサウルス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP2000以下の相手のスピリット1体を破壊する。\n【連鎖：条件《緑シンボル》】\n(自分の緑シンボルがあるとき、下の効果を続けて発揮する)\n[緑]：相手の合体していないスピリット1体を疲労させる。\n[緑][緑]：ボイドからコア1個を自分の赤のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS24-005-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 2000
+          }
+        }
+      },
+      {
+        "id": "BS24-005-e2",
+        "kind": "triggered",
+        "keyword": "rensa",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "rensa": true,
+          "cond": {
+            "count": {
+              "ownColorSymbols": "green"
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 1,
+            "filter": {
+              "uncombined": true
+            }
+          }
+        }
+      },
+      {
+        "id": "BS24-005-e3",
+        "kind": "triggered",
+        "keyword": "rensa",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "rensa": true,
+          "cond": {
+            "count": {
+              "ownColorSymbols": "green"
+            },
+            "atLeast": 2
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "count": 1,
+            "filter": {
+              "color": "red"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-006",
+    "name": "リューマン・バルカ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「滅龍」を持つ自分のスピリットすべてのLvを、1つ上のものとして扱う。\nLv2･Lv3『自分のアタックステップ』\n自分の赤のスピリットすべては、アタックするときコスト3以下の相手のスピリット1体を指定し、そのスピリットにアタックできる。",
+    "effects": [
+      {
+        "id": "BS24-006-e1",
+        "kind": "levelAs",
+        "levels": null,
+        "sourceLevels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownSpiritsByFamily",
+        "familyFilter": "滅龍",
+        "treatAs": {
+          "plus": 1
+        },
+        "phase": "attack",
+        "turn": "own"
+      },
+      {
+        "id": "BS24-006-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "color": "red"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "targetMaxCost": 3
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-007",
+    "name": "スチーム・トリケラ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "white"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3：フラッシュ【覚醒】\n自分のスピリットのコアを、好きなだけこのスピリットに置くことができる。\nLv2･Lv3『このスピリットのバトル時』\nターンで最初のバトルの間、このスピリットをBP+6000する。",
+    "effects": [
+      {
+        "id": "BS24-007-e1",
+        "kind": "keyword",
+        "keyword": "awaken",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS24-007-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "firstBattleOfTurn": true
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "bp",
+                "amount": 6000
+              }
+            ],
+            "duration": "battle",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-008",
+    "name": "エクリプス・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\nこのスピリットカードを召喚する。\nLv1･Lv2･Lv3【強化】\nアルティメット以外の自分の「BP破壊効果」の上限を+1000する。\nLv1･Lv2･Lv3『お互いのアタックステップ』\nコスト3以下のスピリットのアタックでは、お互いのライフは減らない。",
+    "effects": [
+      {
+        "id": "BS24-008-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "BS24-008-e2",
+        "kind": "keyword",
+        "keyword": "kyoka",
+        "kyoka": "bpDestroy",
+        "exceptUltimate": true,
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS24-008-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "lifeGuard",
+          "from": "attack",
+          "source": {
+            "cost": {
+              "max": 3
+            }
+          },
+          "max": 0
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-009",
+    "name": "フレイム・ガンドラグナー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP6000以下の相手のスピリット1体を破壊する。\n自分のアルティメットがいるとき、かわりに、BP12000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS24-009-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 12000
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 6000
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-010",
+    "name": "リューマン・ブレイド",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "竜人",
+      "剣使"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "自分のアルティメットがいる間、手札にあるこのスピリットカードをコスト5にする。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nシンボル2つ以上を持つスピリットすべてを破壊する。\nLv3『このスピリットのアタック時』\nこのスピリットに赤のシンボル1つを追加し、このスピリットのシンボル1つにつき、このスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "BS24-010-e1",
+        "kind": "costMod",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "mode": "set",
+        "setTo": 5,
+        "scope": "self",
+        "condition": {
+          "ownUltimateAtLeast": 1
+        }
+      },
+      {
+        "id": "BS24-010-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "all": true,
+          "anySide": true,
+          "filter": {
+            "minSymbols": 2
+          }
+        }
+      },
+      {
+        "id": "BS24-010-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "symbolAdd",
+              "color": "red",
+              "count": 1
+            },
+            {
+              "type": "bp",
+              "amount": 5000,
+              "amountCounter": "targetSymbols"
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  }
+]

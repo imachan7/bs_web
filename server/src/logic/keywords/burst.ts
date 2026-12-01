@@ -302,13 +302,13 @@ function burstActivationBlocked(
     holderPid: PlayerId,
     burstCardId: string,
     event: FieldEvent,
-    eventInfo?: { lifeLossByNoOwnBurst?: boolean },
+    eventInfo?: { lifeLossByNoOwnBurst?: boolean; destroyedBp?: number },
 ): boolean {
     if (burstCardIgnoresEffects(burstCardId)) return false
     // noOwnBurst 付きの placeCores で減ったライフ（N14）：その減少では、ライフが減った本人のバーストは発動できない（相手のバーストは別）
     if (eventInfo?.lifeLossByNoOwnBurst === true) return true
     // 相手の noBurstActivationByEvent／ByColor／burstOnlyOwnFieldSymbolColors
-    if (burstActivationForbidden(state, holderPid, event, burstCardId)) return true
+    if (burstActivationForbidden(state, holderPid, event, burstCardId, eventInfo?.destroyedBp)) return true
     if (burstFeeUnpayable(state, holderPid, burstCardId)) return true
     const timed = timedContentsFor(state, holderPid)
     // 「このスピリットのバトル時、相手はバーストを発動できない」（BS15-X03）。colors 指定時はその色のバーストカードだけ（BS19-060）

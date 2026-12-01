@@ -549,6 +549,10 @@ export function costSetOverride(
         if (effect.condition !== undefined && "ownNoSpirit" in effect.condition) {
             if (board.players[pid].field.spirits.length > 0) continue
         }
+        // BS24-010：自分のアルティメットがいる間だけ（アルティメットはスピリットとは別置き。ULTIMATE_PLAN B1・B7）
+        if (effect.condition !== undefined && "ownUltimateAtLeast" in effect.condition) {
+            if (board.players[pid].field.ultimates.length < effect.condition.ownUltimateAtLeast) continue
+        }
         noteCoverage(effect, "costMod")
         const selfSetTo = effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo
         if (result === undefined || selfSetTo < result) result = selfSetTo

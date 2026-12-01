@@ -1366,7 +1366,7 @@ function globalConstraintWindowOpen(board: Board, effect: { phase?: string; turn
 
 // globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動できないか。
 // burstCardId は色の軸（noBurstActivationByColor・battleLock colors）の判定に使う。省略時は色の軸を見ない
-export function burstActivationForbidden(board: Board, holderPid: PlayerId, event: FieldEvent, burstCardId?: string): boolean {
+export function burstActivationForbidden(board: Board, holderPid: PlayerId, event: FieldEvent, burstCardId?: string, destroyedBp?: number): boolean {
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     if (battleLockedByConstraint(board, holderPid, "burst", burstCardId)) return true
     for (const source of effectSources(board, opp)) {
@@ -1377,6 +1377,7 @@ export function burstActivationForbidden(board: Board, holderPid: PlayerId, even
             if (c.type === "noBurstActivationByEvent") {
                 if (!c.events.includes(event) || !entryActive(board, opp, source, effect, level)) continue
                 if (!globalConstraintWindowOpen(board, effect, opp)) continue
+                if (c.destroyedMaxBp !== undefined && (destroyedBp === undefined || destroyedBp > c.destroyedMaxBp)) continue
                 if (c.whileOwnAttackerFamily !== undefined) {
                     const attacker = board.battle && board.turnPlayer === opp ? battlers(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
                     if (!attacker || !matchesFamilyFilter(board, opp, attacker, c.whileOwnAttackerFamily)) continue
@@ -1403,6 +1404,21 @@ export function burstActivationForbidden(board: Board, holderPid: PlayerId, even
                 noteCoverage(effect, "globalConstraint")
                 return true
             }
+        }
+    }
+    // bothSides（「お互いは発動できない」。BS24-003。2026-11-23 表）：発生源の持ち主自身のバーストも、
+    // 同じ出来事・同じBP絞り込みで止める。上の走査は持ち主から見た相手の発生源しか見ないため、ここで別に見る
+    for (const source of effectSources(board, holderPid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint") continue
+            const c = effect.constraint
+            if (c.type !== "noBurstActivationByEvent" || !c.bothSides) continue
+            if (!c.events.includes(event) || !entryActive(board, holderPid, source, effect, level)) continue
+            if (!globalConstraintWindowOpen(board, effect, holderPid)) continue
+            if (c.destroyedMaxBp !== undefined && (destroyedBp === undefined || destroyedBp > c.destroyedMaxBp)) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
         }
     }
     return false
