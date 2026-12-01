@@ -7,6 +7,7 @@
 // カード名による指定など）はすべて null になり、単位E/F の節読みで unparsed になる。
 import type { Parsed, ParseContext, PhraseParser } from "../types"
 import type { TargetFilter } from "../../../server/src/types/targetFilter"
+import type { Keyword } from "../../../server/src/type"
 
 // 手書きデータのアクションの欄の形そのまま（陣営・数・filter）。lower がこの値をそのまま
 // action に入れられる。ref だけは action の欄ではなく「その」の解決結果（EFFECT_SPEC_RULES §2.1.1
@@ -20,7 +21,7 @@ export type TargetPhrase = {
     target?: "self" // 「このスピリット」（EFFECT_SPEC_RULES §2.1 の target.ref = source）
     ref?: "prevClause" // 「そのスピリット」（直前の節の名詞句。ctx.nouns が空なら読めない）
     nexus?: "only" // 「ネクサス」（destroy/return の nexus 欄）
-    filter?: Pick<TargetFilter, "maxBp" | "minBp" | "color" | "family" | "cost" | "rested" | "refreshed" | "combined" | "excludeSelf">
+    filter?: Pick<TargetFilter, "maxBp" | "minBp" | "exactBp" | "color" | "family" | "cost" | "rested" | "refreshed" | "combined" | "excludeSelf" | "keyword" | "keywords" | "keywordExclude" | "level" | "minLevel" | "inBattle" | "blocking">
 }
 
 // §4.5 の Rule 形。読み取りの本体は match（使う欄と読んだ文字数を返す。読めなければ null）
@@ -38,6 +39,27 @@ const COLOR_WORDS: Record<string, NonNullable<TargetFilter["color"]>> = {
     白: "white",
     黄: "yellow",
     青: "blue",
+}
+
+// 【キーワード名】→ 手書きデータの keyword 値（server/src/types/keyword.ts の値と、
+// 開発用の弾の手書きデータで【名】と値が並んで出現する対応）。ここに無い名前は読めない
+const KEYWORD_WORDS: Record<string, Keyword> = {
+    神速: "soku",
+    覚醒: "awaken",
+    超覚醒: "superAwaken",
+    呪撃: "jugeki",
+    光芒: "kobo",
+    粉砕: "funsai",
+    大粉砕: "daifunsai",
+    装甲: "armor",
+    重装甲: "heavyArmor",
+    暴風: "bofu",
+    聖命: "seimei",
+    強襲: "kyoshu",
+    激突: "clash",
+    転召: "tensho",
+    氷壁: "hyoheki",
+    不死: "fushi",
 }
 
 function rule(id: string, source: string, example: { cardId: string; text: string }, re: RegExp, fields: (m: RegExpMatchArray) => Partial<TargetPhrase>): Rule {
@@ -116,6 +138,37 @@ const SEGMENT_RULES: Rule[] = [
     rule("filter.costMax", "EFFECT_SPEC_RULES §2（コストの上限。手書きデータの filter.cost.max）", { cardId: "BS04-011", text: "コスト3以下の相手のスピリット1体を破壊する。" }, /^コスト(\d+)以下の/, (m) => ({ filter: { cost: { max: Number(m[1]) } } })),
     rule("filter.costMin", "EFFECT_SPEC_RULES §2（コストの下限。手書きデータの filter.cost.min）", { cardId: "BS05-066", text: "コスト5以上の相手のスピリット1体を指定し、そのスピリットにアタックできる。" }, /^コスト(\d+)以上の/, (m) => ({ filter: { cost: { min: Number(m[1]) } } })),
     rule("filter.costExact", "EFFECT_SPEC_RULES §2（コストの一致。開発用の弾の手書きは filter.cost {min,max} の両方）", { cardId: "BS02-106", text: "コスト2のスピリットすべてを回復させる。" }, /^コスト(\d+)の/, (m) => ({ filter: { cost: { min: Number(m[1]), max: Number(m[1]) } } })),
+    {
+        id: "filter.keyword",
+        source: "EFFECT_SPEC_RULES §2（【キーワード】を持つ。開発用の弾の手書きの filter.keyword 50件・keywords 2件。/ 区切りは配列＝OR）",
+        example: { cardId: "BS01-024", text: "【神速】を持つスピリット1体を破壊できる。" },
+        match(text) {
+            const m = text.match(/^【[^】]+】(?:\/【[^】]+】)*を持つ/)
+            if (!m) return null
+            const names = [...m[0].matchAll(/【([^】]+)】/g)].map((x) => x[1]!)
+            const values = names.map((n) => KEYWORD_WORDS[n])
+            if (values.some((v) => v === undefined)) return null // 名前が対応表に無ければ読めない
+            return { fields: { filter: values.length === 1 ? { keyword: values[0]! } : { keywords: values as Keyword[] } }, consumed: m[0].length }
+        },
+    },
+    {
+        id: "filter.keywordExclude",
+        source: "EFFECT_SPEC_RULES §2（【キーワード】を持たない。開発用の弾の手書きの filter.keywordExclude 10件中10件が【転召】）",
+        example: { cardId: "BS07-035", text: "【転召】を持たない相手のスピリット1体を手札に戻す。" },
+        match(text) {
+            const m = text.match(/^【([^】]+)】を持たない/)
+            if (!m) return null
+            const value = KEYWORD_WORDS[m[1]!]
+            if (value === undefined) return null
+            return { fields: { filter: { keywordExclude: value } }, consumed: m[0].length }
+        },
+    },
+    rule("filter.level", "EFFECT_SPEC_RULES §2（Lv N スピリット。開発用の弾の手書き 3件中3件が filter.level:[N]）", { cardId: "BS03-032", text: "相手のLv1スピリット1体を疲労させる。" }, /^Lv(\d+)(?=スピリット)/, (m) => ({ filter: { level: [Number(m[1])] } })),
+    rule("filter.minLevel", "EFFECT_SPEC_RULES §2（Lv N 以上。開発用の弾の手書き 2件中2件が filter.minLevel）", { cardId: "BS13-023", text: "Lv2以上の自分のスピリットすべてを回復させる。" }, /^Lv(\d+)以上の/, (m) => ({ filter: { minLevel: Number(m[1]) } })),
+    rule("filter.inBattle", "TargetFilter の inBattle 軸（アタック/ブロックしている。開発用の弾では「アタックかブロックをしている」が inBattle:true。メインループ 2026-11 指示で「バトルしている」も同じ軸に読む。BS12-039 の手書きはこの軸を持たない＝突き合わせで出る食い違い）", { cardId: "BS01-106", text: "アタックかブロックをしている自分のスピリットすべてを、疲労状態の自分のスピリット1体につき、BP+1000する。" }, /^(?:バトルしている|アタックかブロックをしている)/, () => ({ filter: { inBattle: true } })),
+    rule("filter.blocking", "TargetFilter の blocking 軸（ブロックしている。開発用の弾の手書き 3件中3件が blocking:true）", { cardId: "BS01-145", text: "ブロックしている自分のスピリットすべてをBP+3000する。" }, /^ブロックしている/, () => ({ filter: { blocking: true } })),
+    rule("filter.maxBpSelf", "EFFECT_SPEC_RULES §2（発生源のBP以下。手書きデータの filter.maxBp:\"selfBp\"。開発用の弾の手書き 4件）", { cardId: "BS14-X01", text: "このスピリットのBP以下の相手のスピリット1体を破壊する。" }, /^このスピリットのBP以下の/, () => ({ filter: { maxBp: "selfBp" } })),
+    rule("filter.exactBpSelf", "EFFECT_SPEC_RULES §2（発生源と同じBP。手書きデータの filter.exactBp:\"selfBp\"。開発用の弾の手書き 3件）", { cardId: "BS02-006", text: "このスピリットと同じBPの相手のスピリット1体を破壊できる。" }, /^このスピリットと同じBP(?:の|を持つ)/, () => ({ filter: { exactBp: "selfBp" } })),
     rule("side.own", "EFFECT_SPEC_RULES §2.2（「自分」＝発生源の持ち主。手書きデータの side:\"own\"）", { cardId: "BS01-093", text: "自分のスピリット1体を回復させる。" }, /^自分の/, () => ({ side: "own" })),
     rule("side.any", "EFFECT_SPEC_RULES §2（陣営を自分か相手から選ぶ。手書きデータの anySide:true）", { cardId: "BS01-040", text: "自分か相手の疲労状態のスピリット1体を破壊する。" }, /^自分か相手の/, () => ({ anySide: true })),
     rule("side.opponent", "EFFECT_SPEC_RULES §2.2（「相手」＝相手プレイヤー。手書きデータは side 省略＝相手）", { cardId: "BS01-112", text: "相手のネクサス1つを相手の手札に戻す。" }, /^相手の/, () => ({})),
@@ -187,6 +240,9 @@ export const parseTarget: PhraseParser<TargetPhrase> = (text: string, ctx: Parse
             used.push(countHits[0]!.r.id)
             rest = rest.slice(countHits[0]!.m!.consumed)
         }
+        // 「X以外の」「Xが…」は対象の言い回しでない（colorExclude の軸・主語）。部分読みを
+        // 返さず null にする（rest が残る形で返すと節全体の検査をすり抜ける恐れがあるため）
+        if (/^(?:以外|が)/.test(rest)) return null
         // 「すべて」のときの手書きデータの慣行：スピリットは count:1 を併せて持ち
         // （開発用の弾の destroy40件・exhaust13件・return6件がすべて count:1）、ネクサスは count:0
         // （同 7件中5件。destroy/return の nexus:"only" は count が必須のため埋める）
@@ -198,9 +254,13 @@ export const parseTarget: PhraseParser<TargetPhrase> = (text: string, ctx: Parse
     if (particle) rest = rest.slice(particle[0].length)
 
     // 陣営を書かない文は anySide（手書きデータの「BP2000以下のスピリット1体を」＝ anySide:true）。
-    // 「このスピリット以外の」は除く（BS01-066 の手書きは anySide を持たない）
+    // 「このスピリット以外の」は除く（BS01-066 の手書きは anySide を持たない）。
+    // 例外（メインループ 2026-11 指示）：陣営の書かれていない「ネクサスすべて」はお互いの意味
+    // （EFFECT_SPEC_RULES §2.2 の主語の規則に準じる）なので side:"both"。開発用の弾の手書き 7件中5件。
+    // 合わない残り2件は突き合わせで出るので、手書きには合わせない
     if (!sideWritten && phrase.filter?.excludeSelf === undefined && phrase.target === undefined && phrase.ref === undefined) {
-        phrase.anySide = true
+        if (phrase.nexus === "only" && phrase.all === true) phrase.side = "both"
+        else phrase.anySide = true
     }
     return { value: phrase, rest, consumed: text.length - rest.length, rule: used.join(",") }
 }

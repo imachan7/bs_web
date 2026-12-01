@@ -56,13 +56,24 @@ const ROWS: Row[] = [
     { cardId: "BS05-007", text: "このスピリットを疲労させることで、このスピリット上のコアすべてを指定場所に置いたものとして扱う。", expected: { target: "self", count: 1 }, expectedRest: "疲労させることで、このスピリット上のコアすべてを指定場所に置いたものとして扱う。" },
     { cardId: "BS01-066", text: "このスピリット以外のスピリット1体の上にコア1個を置く。", expected: { filter: { excludeSelf: true }, count: 1 }, expectedRest: "の上にコア1個を置く。" },
     { cardId: "BS01-037", text: "そのスピリットにアタックできる。", nouns: ["スピリット"], expected: { ref: "prevClause", count: 1 }, expectedRest: "アタックできる。" },
+    // --- キーワード・Lv・バトル・相対BP（メインループ 2026-11 指示で追加） ---
+    { cardId: "BS01-024", text: "【神速】を持つスピリット1体を破壊できる。", expected: { filter: { keyword: "soku" }, count: 1, anySide: true }, expectedRest: "破壊できる。" },
+    { cardId: "BS09-068", text: "【覚醒】/【呪撃】/【神速】/【光芒】/【粉砕】を持つ相手のスピリット1体を破壊する。", expected: { filter: { keywords: ["awaken", "jugeki", "soku", "kobo", "funsai"] }, count: 1 }, expectedRest: "破壊する。" },
+    { cardId: "BS07-035", text: "【転召】を持たない相手のスピリット1体を手札に戻す。", expected: { filter: { keywordExclude: "tensho" }, count: 1 }, expectedRest: "手札に戻す。" },
+    { cardId: "BS03-032", text: "相手のLv1スピリット1体を疲労させる。", expected: { filter: { level: [1] }, count: 1 }, expectedRest: "疲労させる。" },
+    { cardId: "BS13-023", text: "Lv2以上の自分のスピリットすべてを回復させる。", expected: { filter: { minLevel: 2 }, side: "own", all: true, count: 1 }, expectedRest: "回復させる。" },
+    { cardId: "BS01-106", text: "アタックかブロックをしている自分のスピリットすべてを、疲労状態の自分のスピリット1体につき、BP+1000する。", expected: { filter: { inBattle: true }, side: "own", all: true, count: 1 }, expectedRest: "、疲労状態の自分のスピリット1体につき、BP+1000する。" },
+    { cardId: "BS12-039", text: "バトルしている回復状態の相手のスピリット1体を破壊する。", expected: { filter: { inBattle: true, refreshed: true }, count: 1 }, expectedRest: "破壊する。" },
+    { cardId: "BS01-145", text: "ブロックしている自分のスピリットすべてをBP+3000する。", expected: { filter: { blocking: true }, side: "own", all: true, count: 1 }, expectedRest: "BP+3000する。" },
+    { cardId: "BS14-X01", text: "このスピリットのBP以下の相手のスピリット1体を破壊する。", expected: { filter: { maxBp: "selfBp" }, count: 1 }, expectedRest: "破壊する。" },
+    { cardId: "BS02-006", text: "このスピリットと同じBPの相手のスピリット1体を破壊できる。", expected: { filter: { exactBp: "selfBp" }, count: 1 }, expectedRest: "破壊できる。" },
+    // --- 陣営の書かれていない「ネクサスすべて」はお互い（メインループ 2026-11 指示） ---
+    { cardId: "BS01-120", text: "ネクサスすべてを破壊する。", expected: { nexus: "only", all: true, count: 0, side: "both" }, expectedRest: "破壊する。" },
     // --- 読めないはずの文（推測しない） ---
-    { cardId: "BS12-039", text: "バトルしている回復状態の相手のスピリット1体を破壊する。", expected: null }, // 「バトルしている」に規則が無い
-    { cardId: "BS01-024", text: "【神速】を持つスピリット1体を破壊できる。", expected: null }, // キーワードの軸はこの単位の範囲外
-    { cardId: "BS02-006", text: "このスピリットと同じBPの相手のスピリット1体を破壊できる。", expected: null }, // 発生源とのBP比較はこの単位の範囲外
     { cardId: "BS03-012", text: "コアが3個以下のスピリット1体を破壊できる。", expected: null }, // コア数の軸はこの単位の範囲外
     { cardId: "BS08-055", text: "そのスピリットを破壊する。", nouns: [], expected: null }, // 受ける名詞句が決まらない
     { cardId: "BS02-050", text: "このスピリットは、バトル終了時に破壊される。", expected: null }, // 「このスピリットは」は対象でなく主語
+    { cardId: "BS07-038", text: "アタックしている【聖命】を持つ自分のスピリット1体をBP+2000する。", expected: null }, // 「アタックしている」は手書きで inBattle と attackingOnly に割れているため規則にしない
 ]
 
 // 欄の並び順に依存せず比べる（手書きデータの欄の形と同じ値であることだけを見る）
