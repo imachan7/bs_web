@@ -10,6 +10,7 @@ export type EffectCounter =
     | "ownAttacksThisTurn" // 自分のターンならこのターンのアタック回数（state.attacksThisTurn）、相手のターンなら0
     | "exhaustedEnemies" // 相手フィールドの疲労状態スピリット数
     | "opponentHand" // 相手の手札枚数
+    | "opponentHandPlusTegamoto" // 相手の手札と手元のカードの合計枚数（BS24-112「手札にある/手元に置いてあるカードが合計5枚以上」）
     | "ownHand" // 自分の手札枚数（IfCond count「自分の手札が4枚以下なら」。26RBS01-107 ほか）
     | "lastDestroyedChimei" // 直前に破壊したカードの【地鳴】で指定された枚数（効果で増えたぶん込み。26RBS01-125）
     | "opponentCoresTotal" // 相手のフィールド・リザーブ・トラッシュのコアの合計（ownCoresTotal の相手版）

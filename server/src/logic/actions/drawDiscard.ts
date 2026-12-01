@@ -59,7 +59,77 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
         return
 }
 
-type DiscardAction = Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" }>
+type DiscardAction = Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>
+
+// from:"handAndTegamoto"＋downTo（BS24-112）：手札と手元を合わせた枚数が downTo になるまで破棄する。
+// 選ぶのは破棄される側（Q25282：手札/手元の配分はそのプレイヤーが自由）。手札が効果を受けない状態なら
+// 手元からだけ破棄する（Q25283）。1枚破棄するごとに同じアクションで再入し、残り枚数はその都度数え直す
+function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: DiscardAction): void {
+    const { state, owner, opp, self, srcType, sourceName, chosenOption } = ctx
+    const targetPid = action.side === "own" ? owner : opp
+    const target = state.players[targetPid]
+    const downTo = action.downTo ?? 0
+    const handUsable = canDiscardHand(state, targetPid) && !(owner !== targetPid && handImmuneFor(state, targetPid, srcType))
+    if (chosenOption !== undefined) {
+        const zone = chosenOption.startsWith("手札：") ? "hand" : "tegamoto"
+        const cardName = chosenOption.slice(3)
+        const pool = zone === "hand" ? (handUsable ? target.hand : []) : target.tegamoto
+        const idx = pool.findIndex((id) => getCard(id).name === cardName)
+        if (idx >= 0) {
+            const [cardId] = pool.splice(idx, 1)
+            if (cardId !== undefined) {
+                target.trashCards.push(cardId)
+                recordMoved(state, [cardId])
+                log(state, `${target.name}は${zone === "hand" ? "手札" : "手元"}「${getCard(cardId).name}」を破棄した。`)
+                if (zone === "hand") tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+            }
+        }
+    }
+    const total = (handUsable ? target.hand.length : 0) + target.tegamoto.length
+    const remaining = total - downTo
+    if (remaining <= 0) {
+        if (chosenOption === undefined) {
+            recordMoved(state, [])
+            log(state, `${sourceName}：${target.name}の手札/手元の合計が${downTo}枚以下のため発動しなかった。`)
+        }
+        return
+    }
+    const options = [
+        ...(handUsable ? target.hand.map((id) => `手札：${getCard(id).name}`) : []),
+        ...target.tegamoto.map((id) => `手元：${getCard(id).name}`),
+    ]
+    if (options.length === 0) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：${target.name}が破棄できるカードがなかった。`)
+        return
+    }
+    if (state.interactiveTargets) {
+        requestChoice(
+            state,
+            targetPid,
+            `${sourceName}：手札/手元を合計${downTo}枚になるように破棄するカードを選んでください（あと${remaining}枚）`,
+            [],
+            false,
+            action,
+            self,
+            "option",
+            options,
+        )
+        return
+    }
+    // 非対話の自動選択は手札の末尾から、尽きたら手元の末尾から（決定的簡略化）
+    let left = remaining
+    while (left > 0 && (handUsable ? target.hand.length > 0 || target.tegamoto.length > 0 : target.tegamoto.length > 0)) {
+        const fromHand = handUsable && target.hand.length > 0
+        const pool = fromHand ? target.hand : target.tegamoto
+        const cardId = pool.pop()!
+        target.trashCards.push(cardId)
+        recordMoved(state, [cardId])
+        log(state, `${target.name}は${fromHand ? "手札" : "手元"}「${getCard(cardId).name}」を破棄した。`)
+        if (fromHand) tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+        left--
+    }
+}
 
 // side:"both" は自分→相手の順に各自が自分で選ぶ。自分側が選択待ちに入ったら相手側は再開スタックへ回す
 // （外側から積むので、自分の残り枚数のフレームより後に実行される）
@@ -176,6 +246,10 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
         }
         const { countCounter: _cc, ...rest } = action
         ctx.resolve({ ...rest, count: n })
+        return
+    }
+    if (action.from === "handAndTegamoto") {
+        discardHandAndTegamotoDownTo(ctx, action)
         return
     }
     if (action.from === "hand") {

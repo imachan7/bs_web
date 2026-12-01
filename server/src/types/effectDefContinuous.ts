@@ -140,6 +140,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "noDeckMillSuppression" // 相手の（発生源の持ち主から見て）コストmaxCost以下のスピリット/ネクサスがフィールドで持つ「デッキは破棄されない」効果を無効にする（BS24-X08）
+          levels: number[] | null
+          maxCost: number
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
           kind: "constraintSuppression" // 持ち主の対象スピリットが持つ指定タイプの制約を発揮させない
           levels: number[] | null
           target: "ownAll"

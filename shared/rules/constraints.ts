@@ -427,6 +427,27 @@ export function hasGlobalConstraint(
     return false
 }
 
+// BS24-X08：noDeckMill の発生源が、相手のコストmaxCost以下のフィールドのスピリット/ネクサスなら打ち消す。
+// トラッシュ・手元で発揮する効果（Q19121・Q19122）と、発揮済みでターンの間だけ効くもの（Q19116）は対象外
+function noDeckMillSuppressedByCost(board: Board, sourcePid: PlayerId, source: CardInstance): boolean {
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        if (pid === sourcePid) continue // 「相手のスピリット/ネクサス」だけ
+        for (const inst of effectSources(board, pid)) {
+            const level = currentLevel(inst).level
+            for (const effect of card(inst.cardId).effects) {
+                if (effect.kind !== "noDeckMillSuppression") continue
+                if (!entryActive(board, pid, inst, effect, level)) continue
+                const p = board.players[sourcePid]
+                if (!p.field.spirits.includes(source) && !p.field.nexuses.includes(source)) continue
+                if (!instMatchesCostFilter(source, { max: effect.maxCost })) continue
+                noteCoverage(effect, "noDeckMillSuppression")
+                return true
+            }
+        }
+    }
+    return false
+}
+
 // pid のデッキが破棄できないか（globalConstraint／このターンの playerRule の noDeckMill）。mill・コスト・【粉砕】の判定はここ1か所。
 export function deckMillBlockedByRule(board: Board, pid: PlayerId, byOpponent: boolean): boolean {
     if (timedPlayerRules(board, pid).some((r) => r.type === "noDeckMill" && (r.by !== "opponent" || byOpponent))) return true
@@ -437,6 +458,7 @@ export function deckMillBlockedByRule(board: Board, pid: PlayerId, byOpponent: b
         if (c.by === "opponent" && !byOpponent) return false
         if (effect.phase !== undefined && effect.phase !== board.phase) return false
         if (c.whileSourceDeployedTurnOnly && source.summonedTurn !== board.turn) return false
+        if (noDeckMillSuppressedByCost(board, sourcePid, source)) return false
         return true
     })
 }
