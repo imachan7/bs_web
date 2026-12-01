@@ -76,6 +76,21 @@ function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number): Ef
     return a
 }
 
+// ヒット効果の中のデッキ破棄に印を付ける（BS24-095「自分のUトリガーのデッキ破棄効果」の判定用。
+// withUTriggerHits が countCounter を解決したあとの木に対して、ネストの底まで付けて回る。
+// discard のハンドラが millDeck の原因へ運び、opponentDeckMilled の eventInfo.byUTriggerHit になる）
+function stampUTriggerMill(a: EffectAction): EffectAction {
+    if (a.type === "discard" && a.from === "deck") return { ...a, fromUTriggerHit: true }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map(stampUTriggerMill) }
+    if (a.type === "if") {
+        return { ...a, then: stampUTriggerMill(a.then), ...(a.else !== undefined ? { else: stampUTriggerMill(a.else) } : {}) }
+    }
+    if (a.type === "chooseActionMode") {
+        return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map(stampUTriggerMill) })) }
+    }
+    return a
+}
+
 // 画面に置いた札とコストの比べ方を見せる（判定は済んだ値をそのまま渡す）
 function emitUTriggerView(ctx: ActionCtx, ult: CardInstance, placed: UTriggerProgress["placed"], guarded?: true): void {
     emitEvent(ctx.state, { type: "uTrigger", pid: ctx.owner, ultimateName: ctx.sourceName, ultimateCost: instBaseCost(ult), placed: placed.map((p) => ({ cardId: p.cardId, cost: getCard(p.cardId).cost, hit: p.verdict })), ...(guarded ? { guarded } : {}), logAt: ctx.state.log.length })
@@ -157,11 +172,11 @@ function uTriggerHitEffects(ctx: ActionCtx, action: UTriggerAction, progress: UT
     const actions: EffectAction[] = []
     if (n >= 1 && stillOnField(ctx, self) && progress.guardedAll !== true) {
         progress.hitFired = true
-        actions.push(...action.hit.map((a) => withUTriggerHits(a, n, hitCostSum)))
+        actions.push(...action.hit.map((a) => stampUTriggerMill(withUTriggerHits(a, n, hitCostSum))))
         for (const b of action.hitBonus ?? []) {
             // pick があるときは、ヒットした札のうち pick に合う枚数だけで need と比べる（"all" は置いた枚数 count との一致）
             const m = b.pick ? placed.filter((p) => p.verdict === "hit" && matchesPick(p.cardId, b.pick)).length : n
-            if (b.need === "all" ? m === action.count : m >= b.need) actions.push(...b.actions.map((a) => withUTriggerHits(a, n, hitCostSum)))
+            if (b.need === "all" ? m === action.count : m >= b.need) actions.push(...b.actions.map((a) => stampUTriggerMill(withUTriggerHits(a, n, hitCostSum))))
         }
         log(ctx.state, `${ctx.sourceName}のUトリガー：ヒット（${n}枚）。`)
     } else if (n === 0 && placed.length > 0) log(ctx.state, `${ctx.sourceName}のUトリガー：ヒットしなかった。`)

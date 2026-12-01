@@ -54,7 +54,7 @@ export function discardFromDeck(ctx: ActionCtx, action: DeckDiscard): void {
         const beforeLen = state.players[targetPid].trashCards.length
         const until = action.until
         const millCount = action.downTo !== undefined ? Math.max(0, state.players[targetPid].deck.length - action.downTo) : deckDiscardKyokaCount(state, owner, action, count, srcType)
-        const actual = millDeck(state, targetPid, millCount, owner, srcType ? { sourceType: srcType } : undefined, until ? { until: (id) => matchesPick(id, until) } : undefined)
+        const actual = millDeck(state, targetPid, millCount, owner, { ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(action.fromUTriggerHit === true ? { uTriggerHit: true } : {}) }, until ? { until: (id) => matchesPick(id, until) } : undefined)
         recordMoved(state, state.players[targetPid].trashCards.slice(beforeLen, beforeLen + actual), scope)
         if (chimei && actual > 0 && self) fireFieldEventTriggers(state, owner, "ownChimeiMilled", { pid: owner, inst: self }, undefined, undefined, actual)
         return

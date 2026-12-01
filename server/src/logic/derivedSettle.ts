@@ -45,7 +45,7 @@ const HELD_EVENTS = new Set<string>([
     "opponentCorePlaced", "coresGainedFromVoid", "lifeCorePlaced", "ownSeimeiLifeCharged", "opponentLifeCoreFromVoid",
     "opponentSpiritCoresEmptied", "ownSpiritCoresRemovedByOpponent", "opponentSpiritCoresToReserve",
     "ownLifeLost", "ownChimeiMilled", "ownSpiritReducedLife",
-    "opponentDeckMilled", "ownDeckMilled", "ownDeckMillPrevented",
+    "opponentDeckMilled", "ownDeckMilled", "ownDeckMillPrevented", "ownUltimateDeckMilledMagic",
     "ownSpiritSummoned", "anySpiritSummoned", "anyBraveSummoned", "anySpiritCombined",
     "ownBurstSet", "ownTensho", "ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "opponentUTriggerPlaced", "ownNexusDeployed", "ownKeywordActivated", "ownHyohekiUsed", "ownBunshinPlaced",
 ])

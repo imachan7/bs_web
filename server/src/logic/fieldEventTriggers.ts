@@ -121,6 +121,9 @@ export function fireFieldEventTriggers(
         ownEffectSourceInstanceId?: string
         // event: "ownSpiritDestroyed" 限定：**相手のスピリットの**効果による破壊か（byOpponentSpiritEffectOnly の判定に使う）
         bySpiritEffect?: boolean
+        // event: "opponentDeckMilled" 限定：その破棄が自分のUトリガーのヒット効果の破棄だったか
+        // （discard の fromUTriggerHit が millDeck の原因を経てここへ届く。BS24-095）
+        byUTriggerHit?: boolean
         // event: "ownSpiritDestroyed" 限定：破壊した効果の発生源の種別（opponentEffectSourceTypes の判定に使う）
         destroySourceType?: CardType
         // event: "ownSpiritReturned" 限定：戻した効果の発生源の種別
@@ -424,6 +427,10 @@ export function fireFieldEventTriggers(
             }
             // 「一度に◯枚以上破棄したとき」（アリゲイド）：eventCount が閾値以上のときのみ
             if (effect.minEventCount !== undefined && (eventCount ?? 0) < effect.minEventCount) continue
+            // 「◯枚以下しか破棄されなかったとき」（BS24-095）：eventCount が閾値以下のときのみ
+            if (effect.maxEventCount !== undefined && (eventCount ?? 0) > effect.maxEventCount) continue
+            // 「自分のUトリガーのヒット効果の破棄」（BS24-095）：【粉砕】など通常の破棄では発火しない
+            if (effect.byOwnUTriggerHitOnly && eventInfo?.byUTriggerHit !== true) continue
             // 相手のマジック使用（氷の女神フリッグ）：コスト／タイミングの一致で絞る
             if (effect.magicCostEquals !== undefined && eventInfo?.magicCost !== effect.magicCostEquals) continue
             if (effect.magicTiming !== undefined && eventInfo?.magicTiming !== effect.magicTiming) continue

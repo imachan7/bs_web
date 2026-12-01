@@ -1146,6 +1146,7 @@ export function countEffectCounter(
     // 直前の【粉砕】で破棄した総枚数／うちスピリットカードの枚数（resolveFunsai が記録）
     if (counter === "lastFunsaiTotal") return state.lastFunsai?.total ?? 0
     if (counter === "lastFunsaiSpirits") return state.lastFunsai?.spirits ?? 0
+    if (counter === "lastMilledMagic") return state.lastDeckMill?.cardIds.filter((id) => getCard(id).type === "magic").length ?? 0
     if (counter === "ownCombinedSpirits") {
         return state.players[owner].field.spirits.filter((s) => instIsCombined(s)).length
     }

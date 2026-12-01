@@ -294,6 +294,8 @@ export type EffectDefTrigger =
           countMode?: "cores" | "funsaiSpirits" // ownSpiritCoresRemovedByOpponent 限定。repeatPerCount の回数を「取り除かれたコア数」にする
           // "funsaiSpirits"：event: "ownFunsaiMilled" 限定。回数を直前の【粉砕】で破棄したスピリット枚数にする
           minEventCount?: number // eventCountがこの値以上のときのみ
+          maxEventCount?: number // eventCountがこの値以下のときのみ（minEventCount の兄弟。「6枚以下しか破棄されなかった」BS24-095）
+          byOwnUTriggerHitOnly?: true // event:"opponentDeckMilled" 限定。自分のUトリガーのヒット効果の破棄のときだけ（eventInfo.byUTriggerHit で判定。【粉砕】などの通常の破棄では発火しない。BS24-095）
           magicCostEquals?: number // opponentMagicUsed 限定
           magicTiming?: "main" | "flash" // opponentMagicUsed 限定
           magicPick?: CardPick // ownMagicUsed 限定。eventInfo.magicCardId で判定

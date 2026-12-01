@@ -245,6 +245,17 @@ export function fireOwnBurstActivated(
         undefined,
         excludeInstanceIds,
     )
+    // 相手のバースト発動後（BS24-095）。バーストを発動した側の相手のフィールドへ発火する
+    fireFieldEventTriggers(
+        state,
+        opponentOf(pid),
+        "opponentBurstActivated",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { burstCost: getCard(cardId).cost },
+    )
 }
 
 // 召喚時効果を発揮した印（効果を解決した・確認で「発動する」を押した）。入れ子のどの段でも、その発生源の分に付ける

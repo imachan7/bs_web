@@ -71,9 +71,11 @@ export type FieldEvent =
     | "ownBurstSet" // 自分がバーストをセットしたとき（効果によるセットも含む。setBurst / setBurstFromHand の両方から発火）
     | "opponentBurstSet" // 相手がバーストをセットしたとき
     | "ownBurstActivated" // 自分のバーストの解決がすべて終わった後。eventInfo.burstCost に発動したカードのコストを載せる
+    | "opponentBurstActivated" // 相手のバーストの解決がすべて終わった後（ownBurstActivated の鏡。バーストを発動した側の相手のフィールドへ発火。eventInfo.burstCost に発動したカードのコストを載せる。BS24-095）
     | "ownKeywordActivated"
     | "ownBunshinPlaced" // 自分の【分身】で分身スピリットが場に置かれたとき（召喚ではないので ownSpiritSummoned は起きない。Q789）。**self には置かれた分身スピリットが渡る**。BS23-019
     | "opponentSpiritCoresToReserve" // 自分の効果（sourceTypes で種別を指定。省略時はスピリット/ブレイヴ）で、相手のスピリットのコアがリザーブに置かれたとき。**self にはコアを取られたスピリットが渡る**。取られた体ごとに発火する（BS22-058）
     | "opponentSpiritCoresEmptied" // 自分のスピリット/ブレイヴの効果の解決で、相手のスピリットのコアが0個になったとき（効果1回の解決につき1回。2体同時に0個でも1回）。removeCores が、効果の持ち主のフィールドへ発火。**self にはコアが0個になったスピリットが渡る**（この時点で消滅済みのこともある）。BS20-017
     | "opponentSpiritVanished" // 自分のコア除去効果で相手のスピリットが消滅したとき（維持コア割れの待機に入ったとき。原因は消滅待機の coreRemoval に載せて運ぶ）。消滅の列の中で解決するので、解決する時点で同時の消滅待機が1つも残っていなければ発揮しない（CONFIRMED_RULES 2026-11-26）。同時の消滅グループにつき1回（Q22561 と同じ形）。BS24-064
+    | "ownUltimateDeckMilledMagic" // 自分のアルティメットの「デッキ破棄効果」で、相手のデッキからマジックカードが破棄されたとき（millDeck から発火。eventCount＝破棄されたマジックの枚数。Uトリガーの「置く」は millDeck を通らないので含まない C2。BS24-056・BS24-078）
     | "opponentSpiritExhaustedByOwnSpiritEffect" // 自分のスピリット/ブレイヴ/マジックの効果で相手のスピリットを疲労させたとき（実際に疲労状態になったときだけ。効果1回の解決につき1回＝2体疲労させても1回）。exhaustSpirit から効果の持ち主のフィールドへ発火。**self には疲労したスピリットが渡る**。eventInfo.causeType に疲労させた効果の種別（sourceTypes の絞り込みに使う。sourceTypes 省略のエントリはスピリット/ブレイヴの効果だけ）

@@ -28,7 +28,7 @@ import { placeBurst } from "../../server/src/logic/EffectModules"
 import { fireStepTriggers, fireBattleWonTriggers } from "../../server/src/logic/stepTriggers"
 import { notifyNexusDeployed } from "../../server/src/logic/fieldEventTriggers"
 import { attachBrave } from "../../server/src/logic/brave"
-import { braveBpBonus, attackOncePerTurnByCostLimitApplies, noSummonTriggerByCost } from "../../shared/rules"
+import { braveBpBonus, attackTotalOncePerTurnLimitApplies, noSummonTriggerByCost } from "../../shared/rules"
 import { hasMagicRestriction } from "../../shared/cost"
 import { validateCastMagic } from "../../server/src/logic/RuleValidator"
 
@@ -286,9 +286,14 @@ console.log("=== BS14-088青玉の巨大迷宮：コスト3以下は1ターン1�
 {
     const s = game("t318-088-a")
     putNexus(s, "p1", "BS14-088", 0)
-    const cheap = put(s, "p2", "BS01-001", 1)
-    cheap.attackedThisTurn = true
-    assert(attackOncePerTurnByCostLimitApplies(s, cheap), "コスト3以下のスピリットはターンに1回しかアタックできない（両陣営）")
+    const first = put(s, "p2", "BS01-001", 1)
+    first.attackedThisTurn = true
+    // アタック宣言と同じ形で記録する（GameEngine が minAttackCostThisTurn に書く値）
+    s.players.p2.minAttackCostThisTurn = 1
+    const second = put(s, "p2", "BS01-001", 1)
+    assert(attackTotalOncePerTurnLimitApplies(s, "p2", second), "コスト3以下が1体アタックしたら、同じ区分のもう1体はそのターンアタックできない（合計1回。2026-11-29 ユーザー確認）")
+    const pricey = put(s, "p2", "BS14-072", 1)
+    assert(!attackTotalOncePerTurnLimitApplies(s, "p2", pricey), "コスト4以上のスピリットは制限されない")
 }
 {
     const s = game("t318-088-b")
