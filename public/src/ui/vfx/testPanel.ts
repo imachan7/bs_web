@@ -1,5 +1,5 @@
-import { isDevHost } from "../pcThemeSwitcher"
 // PC専用「演出テストパネル」（開いたまま各演出をワンクリックで連続再生できる）
+import { isDevHost } from "../pcThemeSwitcher"
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"

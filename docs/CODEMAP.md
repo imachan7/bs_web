@@ -1687,6 +1687,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/cardArt.ts
 
 - `cardImageUrl`（fn）
+- `cardImageSrcset`（fn）：高精細の画面（devicePixelRatio 2 以上）でだけ lg（幅360px）を読ませる srcset。md（幅144px）を
 - `cardSetDir`（fn）：画像の置き場の弾フォルダ。プロモ（P001・PX01・X014）は番号に「-」が無いので英字の部分で分ける。
 - `installSecretCardArt`（fn）
 - `preloadCardArt`（fn）：対戦で使うデッキの画像を先に読んでおく（画面に出た時点で初めて読むと、出た瞬間に絵が無い・遅れて出る）。
@@ -1794,6 +1795,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/deck/state/savedDecks.svelte.ts
 
+- `coverEpoch`（const）：表紙カード変更をリアクティブに反映するためのカウンタ
+- `deckCoverOf`（fn）
+- `updateDeckCover`（fn）
 - `SavedDeck`（型）
 - `saved`（const）
 - `saveCurrentDeck`（fn）
@@ -1880,6 +1884,26 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `coreIcon`（fn）：コアの画像。文字の高さに合わせるため大きさは CSS（.core-icon）で em 指定
 
+## public/src/ui/deckShowcase.ts
+
+- `setShowcaseCards`（fn）
+- `openDeckPicker`（fn）
+- `refreshLobbyDeckShowcase`（fn）
+- `installLobbyDeckShowcase`（fn）
+
+## public/src/ui/deckVisuals.ts
+
+- `SYMBOL_IMG`（const）
+- `DeckColorSlice`（型）
+- `DeckVisualSummary`（型）
+- `getDeckCover`（fn）
+- `getAllDeckCoverIds`（fn）：保存済みデッキに設定されている表紙カードIDをすべて返す（バトル時の切り札演出に使用）
+- `setDeckCover`（fn）
+- `renameDeckCover`（fn）
+- `deleteDeckCover`（fn）
+- `parseStarterLabel`（fn）：構築済みデッキの表示名から商品コード（SD01 等）とタイトル本体を切り分ける
+- `summarizeDeck`（fn）：デッキ内のカード一覧から表紙（切り札）・色構成・タイプ内訳を算出する
+
 ## public/src/ui/declineLabel.ts
 
 - `declineLabelOf`（fn）：断るボタンの既定の文言。「発動しますか」型の確認（confirm）は、選択肢の動詞の打ち消しにする（「発動する」→「発動しない」、「戻す」→「戻さない」）。
@@ -1907,6 +1931,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/ui/infoPanels.ts
 
+- `blockObligationReason`（fn）：【激突】や強制ブロック効果により、防御側が「ライフで受ける」を選べない理由を返す（受けられるなら null）。
 - `soulCoreWhereText`（fn）：[ソウルコア]の所在を info パネルの「魂: …」項目用の文字列にする（docs/design/SOULCORE.md 案A-outside。
 - `renderInfo`（fn）
 - `flashBurstReveal`（fn）
@@ -1992,6 +2017,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payingShinsokuAssistCandidates`（fn）：kind:"payAssistByExhaust"：この支払いで選べる肩代わり候補
 - `payingShinsokuAssistDiscount`（fn）：選択済みの肩代わり候補ぶんの合計割引
 
+## public/src/ui/pcThemeSwitcher.ts
+
+- `PcThemeId`（型）
+- `installPcThemeSwitcher`（fn）
+- `isDevHost`（fn）：手元の開発環境（localhost）か。テスト用の部品を本番に出さないために見る
+
 ## public/src/ui/play.ts
 
 - `confirmExtraCost`（fn）：器BM（BS13-043 鳥人イカロッシュ）／器BU（BS13-047 深海大帝ノーグ・デンス）：
@@ -2029,3 +2060,140 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `suppressEffectTooltip`（fn）
 - `hideEffectTooltip`（fn）
 - `setupEffectTooltip`（fn）
+
+## public/src/ui/vfx/battle.ts
+
+- `playAttackDeclaration`（fn）：6. アタック宣言・ブロック激突・ライフダメージ・効果発動タグ・フェーズ帯
+- `drawAttackVector`（fn）
+- `playBlockClash`（fn）
+- `playLifeDamageVfx`（fn）
+- `showPhaseRibbon`（fn）
+- `EffectMeta`（型）
+- `classifyEffectEvent`（fn）
+- `playEffectPlateVfx`（fn）：破壊時・消滅時など既に盤面から消えたカード（または重要な誘発効果）のための中央コンパクト効果発揮プレート
+- `playDrawVfx`（fn）：ドロー演出（デッキ→手札への光カード軌跡＋枚数ポップ）
+- `playRevealCardsVfx`（fn）：カードオープン演出（デッキトップやバースト公開を中央へコンパクト展開）
+- `playCardEffectTrigger`（fn）
+
+## public/src/ui/vfx/burst.ts
+
+- `playBurstActivationVfx`（fn）：3. バースト発動演出（裏向きカードの周囲に属性色の波動が広がる → 裏返る → カード画像と名前を表示）
+- `burstGridTextureCache`（const）：バースト用の高密度デジタル格子円盤を Canvas でプロシージャル生成して色別キャッシュする
+- `seededRng`（fn）
+- `getBurstGridTexture`（fn）
+- `buildBurstFlipCard`（fn）：裏面（/imgs/card-back.jpg）から表面（カード画像 or 属性クレスト面）へ高速3D回転して開くカード要素
+- `buildBurstCrestFace`（fn）
+- `extractBurstCondition`（fn）
+
+## public/src/ui/vfx/common.ts
+
+- `VfxMode`（型）
+- `PreviewVfxKind`（型）
+- `SignatureSpec`（型）
+- `SIGNATURE_PATTERNS`（const）：代表的な名スピリット・切り札向けの専用称号（上から優先マッチ）
+- `KeywordVisualStyle`（型）：キーワードごとの専用演出スタイル定義
+- `KeywordVfxSpec`（型）
+- `KEYWORD_VFX_MAP`（const）
+- `ATTACK_CHECK_KEYWORDS`（const）：攻撃宣言の時点で演出を出すキーワード（優先度順）。アタック宣言そのもので効果が出るものだけ。
+- `KEYWORD_LABEL_LOOKUP`（const）：ラベル長降順でログ・見出しからキーワード名を照合するテーブル
+- `COLOR_CALLSIGN`（const）
+- `COLOR_HEX`（const）
+- `BurstColorTheme`（型）：バースト発動時の6色別ビジュアルパレット（覇王アニメ風の光柱・放射閃光・破片カラー）
+- `BURST_COLOR_THEME`（const）
+- `CachedCardRect`（型）
+- `VfxSnapshot`（型）
+- `snap`（const）
+- `activeCutinTimer`（const）
+- `activeAttackRibbonTimer`（const）
+- `activePhaseRibbonTimer`（const）
+- `activeKeywordBannerTimer`（const）
+
+## public/src/ui/vfx/keywords.ts
+
+- `detectKeywordFromText`（fn）：4. キーワード効果ごとの専用演出（激突・神速・暴風・呪撃・粉砕・覚醒・聖命・強襲・装甲・氷壁・光芒 等）
+- `PASSIVE_KEYWORDS`（const）：常在効果キーワードは発動演出を出さない
+- `playKeywordVfx`（fn）
+
+## public/src/ui/vfx/magic.ts
+
+- `playMagicCastVfx`（fn）：2. マジック使用演出（メイン / フラッシュ別の幾何学魔法陣＆カード詠唱）
+- `buildMagicSealCrest`（fn）
+- `extractMagicSummary`（fn）
+
+## public/src/ui/vfx/queue.ts
+
+- `VfxChainTone`（型）：0. 連続自動処理の順次再生キュー＆「処理の流れ」チェーン・トラッカー
+- `VfxQueueStep`（型）
+- `MAX_VFX_QUEUE_STEPS`（const）
+- `vfxQueueSteps`（let）
+- `vfxQueueIndex`（let）
+- `vfxQueueCompleted`（let）
+- `vfxQueueTimer`（let）
+- `vfxChainDismissTimer`（let）
+- `vfxIdleListeners`（const）
+- `notifyVfxQueueIdle`（fn）
+- `isVfxQueueBusy`（fn）：現在の演出キューが再生中か（AI戦の次状態反映を演出完了まで待つために使う）
+- `onVfxQueueIdle`（fn）：演出キューが完走またはスキップで終了した瞬間に1回呼ばれるコールバックを登録
+- `setChoiceDefer`（fn）
+- `stopVfxQueue`（fn）
+- `buildChainItemEl`（fn）
+- `renderChainTracker`（fn）
+- `updateChainTrackerUI`（fn）
+- `advanceVfxQueue`（fn）
+- `enqueueVfxSteps`（fn）：演出ステップをキューに投入する。
+- `playVfxQueue`（fn）
+- `currentVfxMode`（fn）
+- `isPcVfxEnabled`（fn）
+- `ensureLayers`（fn）
+- `collectFieldInstances`（fn）
+- `resolveAceSpec`（fn）：名前を大きく出す演出は X 系のレアとデッキの切り札だけ。アルティメット全部・コスト5以上・M レアにも出ていて多すぎた（2026-12-02 ユーザー指摘）
+- `primaryColorOf`（fn）
+- `secondaryColorOf`（fn）
+- `cardElementById`（fn）
+- `centerInBoard`（fn）：盤面要素の相対座標（#pc-vfx-layer 基準）を取得する
+- `captureCardRects`（fn）：現在のフィールド上カード位置をスナップショット記録（次フレームで破壊/バウンスされた際の発生座標に使う）
+- `clearActiveCenterCutin`（fn）
+
+## public/src/ui/vfx/removal.ts
+
+- `resolveLeaveOrigin`（fn）：5. 破壊・消滅・手札戻し（バウンス）・デッキ戻し・デッキ破棄ごとの専用演出
+- `playDestroyVfx`（fn）
+- `playBounceToHandVfx`（fn）
+- `playReturnToDeckVfx`（fn）
+- `playDeckMillVfx`（fn）
+- `spawnActionTag`（fn）
+- `drawSokuZipTrail`（fn）
+- `buildBattoDrawEffect`（fn）：【抜刀】：実物の刀を描かず、鯉口の閃光リング → 軸に沿って一直線に引き抜かれる白銀・金色の光条 → 抜刀気流のみで表現
+- `drawBofuVortexSvg`（fn）：【暴風】：相手スピリット欄を横切る翠の渦巻き疾風リボン（SVG）
+- `drawCurvedReturnArc`（fn）
+- `drawKyoshuEnergyBeam`（fn）：【強襲】：疲労させたネクサスから回復したスピリットへ走る紅金エネルギービーム（SVG）
+
+## public/src/ui/vfx/summon.ts
+
+- `playLandingPulse`（fn）：1. 召喚・着地演出
+- `showAceSummonCutin`（fn）
+- `buildSymbolCrest`（fn）
+
+## public/src/ui/vfx/sync.ts
+
+- `resetBattleVfx`（fn）：7. リセット・試写・メイン同期エントリポイント
+- `findSampleCard`（fn）
+- `previewBattleVfx`（fn）：表示設定パネル・演出テストパネルから個別再生できるデモ実行関数（実戦と同じ関数で再生する）
+- `syncBattleVfx`（fn）：renderer.ts の render() 末尾（フィールドDOM描画完了後）から毎回呼ぶ
+
+## public/src/ui/vfx/testPanel.ts
+
+- `StudioSection`（型）：8. PC専用「演出テストパネル」（開いたまま各演出をワンクリックで連続再生できる）
+- `STUDIO_SECTIONS`（const）
+- `toggleVfxTestPanel`（fn）
+- `studioAutoHideTimer`（let）
+- `studioAutoHideEnabled`（let）
+- `flashHideStudioForDemo`（fn）：演出再生中、テストパネルを一時的に退避して盤面の隅（自分のライフ・バースト枠等）まで完全に視認できるようにする
+- `ensureVfxTestPanel`（fn）
+- `installVfxTestPanel`（fn）
+
+## public/src/ui/vfx/uTrigger.ts
+
+- `UTriggerPlacedItem`（型）：3.5 アルティメットトリガー（Uトリガー）専用演出（ロックオン → デッキトップ3D反転＆コスト比較 → ヒット／ガード判定）
+- `playUltimateTriggerVfx`（fn）
+- `buildUtFallbackFace`（fn）
