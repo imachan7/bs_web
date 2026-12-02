@@ -191,6 +191,10 @@ export function updateChainTrackerUI(doneAll: boolean): void {
     })
 }
 
+// 演出と演出の間。各演出の holdMs のままだと次々に出て何が起きたか追えなかった（2026-12-03 ユーザー指摘）ので、全体を伸ばす
+const VFX_PACE = 1.5
+const VFX_MIN_HOLD_MS = 1100
+
 export function advanceVfxQueue(): void {
     if (vfxQueueTimer !== null) {
         window.clearTimeout(vfxQueueTimer)
@@ -214,7 +218,7 @@ export function advanceVfxQueue(): void {
     updateChainTrackerUI(false)
     step.run()
 
-    vfxQueueTimer = window.setTimeout(() => advanceVfxQueue(), step.holdMs)
+    vfxQueueTimer = window.setTimeout(() => advanceVfxQueue(), Math.max(step.holdMs * VFX_PACE, VFX_MIN_HOLD_MS))
 }
 
 // 演出ステップをキューに投入する。
