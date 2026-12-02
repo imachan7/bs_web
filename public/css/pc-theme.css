@@ -1208,9 +1208,7 @@
         bottom: 18px;
         top: auto;
         transform: none;
-        /* 操作ボタンは右下から上へ積むので、候補が多いと上の方（対象選択をやめる）が右側のログ（150）・処理の流れ（970）・
-           オープンしたカード（975）の下に入って押せなかった。操作が優先なのでそれらより上。デッキ選び（980）・通知（1000）よりは下 */
-        z-index: 978;
+        z-index: 978; /* style.css の末尾と同じ理由（右側の情報の欄より上） */
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons {

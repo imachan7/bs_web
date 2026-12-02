@@ -2577,8 +2577,7 @@ body:has(#notice-banner:not(.hidden)) {
     right: 12px;
     top: 50%;
     transform: translateY(-50%);
-    /* × で閉じる欄なので、右側に重なるログ（150）・処理の流れ（970）より上に出す。通知（1000）よりは下 */
-    z-index: 975;
+    z-index: 45;
     max-width: min(420px, calc(100vw - 24px));
     padding: 10px 12px;
     border-radius: 10px;
@@ -3051,4 +3050,13 @@ body:has(#notice-banner:not(.hidden)) {
 @media (min-width: 769px) {
     .effect-notice-body { -webkit-line-clamp: unset; display: block; overflow: visible; }
     #effect-notice, .event-detail { max-height: calc(100dvh - 90px); overflow-y: auto; }
+}
+
+/* PC の幅では、右側の情報の欄（ログ 150・処理の流れ 970）が × で閉じる欄と操作ボタンの上に重なって押せなかった
+   （2026-12-02 確認。オープン欄の × がログの閉じるボタンに、対象選択をやめるが処理の流れの欄にふさがれた）。
+   操作できるものをそれらより上に出す。デッキ選び（980）・通知（1000）よりは下。スマホはメニュー（300）より上に
+   出すとふさぐので、PC の幅だけ */
+@media (min-width: 769px) {
+    #reveal-panel, #mill-panel { z-index: 975; }
+    #action-buttons-container { z-index: 978; }
 }
