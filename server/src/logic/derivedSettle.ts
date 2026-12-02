@@ -41,7 +41,7 @@ export function pendingEffectIds(state: GameState): string[] {
 const HELD_EVENTS = new Set<string>([
     "ownSpiritExhausted", "anySpiritExhausted", "ownNexusExhausted", "ownBofuExhausted", "opponentSpiritExhaustedByOwnSpiritEffect",
     "onRefreshed", "ownSpiritRefreshed", "anySpiritRefreshed",
-    "opponentDrew", "opponentDrewByEffect", "opponentHandAdded",
+    "opponentDrew", "opponentDrewByEffect", "ownDrew", "opponentHandAdded",
     "opponentCorePlaced", "coresGainedFromVoid", "lifeCorePlaced", "ownSeimeiLifeCharged", "opponentLifeCoreFromVoid",
     "opponentSpiritCoresEmptied", "ownSpiritCoresRemovedByOpponent", "opponentSpiritCoresToReserve",
     "ownLifeLost", "ownChimeiMilled", "ownSpiritReducedLife",

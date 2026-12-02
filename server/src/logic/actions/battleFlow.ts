@@ -362,13 +362,13 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         if (dealt > 0) emitEvent(state, { type: "lifeDamage", pid: opp, amount: dealt })
         if (player.life <= 0 && !state.winner) {
             if (settleLifeZero(state, opp) === "saved") {
-                fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, srcType !== undefined ? { causeType: srcType } : undefined, undefined, undefined, undefined, true)
+                fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, srcType !== undefined ? { causeType: srcType, lifeReduced: dealt } : { lifeReduced: dealt }, undefined, undefined, undefined, true)
                 fireFieldEventTriggers(state, owner, "opponentLifeDamaged")
                 fireFieldEventTriggers(state, opp, "ownLifeLost")
             }
         } else if (dealt > 0) {
             // 相手（opp）から見て「相手（owner）によって自分のライフが減らされたとき」に該当（命の果実）
-            fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, srcType !== undefined ? { causeType: srcType } : undefined, undefined, undefined, undefined, true)
+            fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, srcType !== undefined ? { causeType: srcType, lifeReduced: dealt } : { lifeReduced: dealt }, undefined, undefined, undefined, true)
             fireFieldEventTriggers(state, owner, "opponentLifeDamaged")
             fireFieldEventTriggers(state, opp, "ownLifeLost")
             if (srcType === "spirit" && self) fireFieldEventTriggers(state, owner, "ownSpiritReducedLife", { pid: owner, inst: self })

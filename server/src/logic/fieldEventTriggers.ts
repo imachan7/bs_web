@@ -7,7 +7,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
-import { withEventCards } from "./eventCards"
+import { withEventCards, withLifeReducedCount } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
 import { countSpiritsWeighted, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget } from "../../../shared/rules"
@@ -143,6 +143,8 @@ export function fireFieldEventTriggers(
         // event: "ownSpiritCoresRemovedByOpponent" 限定：実際に取り除かれたコア数。
         // effect.countMode === "cores" のエントリのみ repeatPerCount の繰り返し回数として使う（BS06希望の大灯台Lv1）
         coresRemoved?: number
+        // event: "ownLifeDamaged" 限定：その出来事で減ったライフの数。draw の countCounter:"lifeReducedThisEvent" の count へ書き換える（BS24-090）
+        lifeReduced?: number
         // event: "ownSpiritSummoned" 限定：その召喚が【不死】によるものだったか（fushiSummonOnly の判定に使う。BS09-013ミミズクロ）
         byFushi?: boolean
         // 同上：その召喚が【神速】によるものだったか（sokuSummonOnly の判定に使う。BS11-065 満天の牧草地Lv2）
@@ -920,8 +922,11 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
 
 // filter.eventTargets（「その誘発のまとまりの体」）を、発火元が渡した一覧（instanceIn）に置き換えた action を返す。
 // action に入れるので、確認の中断や後回しのフレームを挟んでも対象が一緒に運ばれる（CLAUDE.md 設計の3原則の3）
-function bindEventAction(effect: { action: EffectAction; placedPick?: CardPick }, eventInfo: { eventTargetIds?: string[]; uTriggerPlacedCardIds?: string[] } | undefined): EffectAction {
-    const action = bindEventTargets(effect.action, eventInfo?.eventTargetIds)
+function bindEventAction(
+    effect: { action: EffectAction; placedPick?: CardPick },
+    eventInfo: { eventTargetIds?: string[]; uTriggerPlacedCardIds?: string[]; lifeReduced?: number } | undefined,
+): EffectAction {
+    const action = withLifeReducedCount(bindEventTargets(effect.action, eventInfo?.eventTargetIds), eventInfo?.lifeReduced)
     const placed = eventInfo?.uTriggerPlacedCardIds
     return placed === undefined ? action : withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {})))
 }

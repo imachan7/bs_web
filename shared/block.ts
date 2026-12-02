@@ -52,6 +52,10 @@ export function blockRequiredCount(
     for (const c of activeConstraints(board, attackerPid, attackerInst)) {
         if (c.type === "blockRequiresCount" && c.count > required) required = c.count
     }
+    // 期間つき版（Uトリガーのヒット効果で「このアタックの間だけ」掛かる BS24-066・BS24-067）
+    for (const c of timedContentsOn(board, attackerInst)) {
+        if (c.type === "blockRequiresCount" && c.count > required) required = c.count
+    }
     return required
 }
 
