@@ -580,9 +580,9 @@ const nexusAsSpiritThisStepHandler: ActionHandler<"nexusAsSpiritThisStep"> = (ct
 }
 
 // 使ったマジックを効果発揮後に手札へ戻す（旧【光芒】と同じ戻し方。ただしバトル終了時ではなく、使用した直後）
-const returnLastUsedMagicToHandHandler: ActionHandler<"returnLastUsedMagicToHand"> = (ctx) => {
+const returnLastUsedMagicToHandHandler: ActionHandler<"returnLastUsedMagicToHand"> = (ctx, action) => {
     const { state, owner, sourceName } = ctx
-    const used = state.lastMagicUsed
+    const used = action.explicitCardId !== undefined ? { pid: owner, cardId: action.explicitCardId } : state.lastMagicUsed
     const player = state.players[owner]
     // 保留：トラッシュからの戻しを止める禁止は付けていない（使うカードがプールに無い。EFFECT_GATE.md 5a）
     if (handGainDenial(state, { pid: owner, from: "other", cause: "effect" })) {

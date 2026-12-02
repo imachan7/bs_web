@@ -30,6 +30,7 @@ export type AuraCounter =
     | "targetSameFamilyOwn" // AuraCounter版＝継続オーラ用。対象（targetInst）と系統を1つ以上共有する自分のスピリット数（対象自身も数える）
     | "readyEnemies" // AuraCounter版＝継続オーラ用。EffectCounterの同名軸と同じ判定（相手フィールドの回復状態スピリット数）
     | "opponentTrashCores" // AuraCounter版＝継続オーラ用。EffectCounterの同名軸と同じ判定（相手のトラッシュのコア数。selfBuff由来はowner基準で対象に依らない）
+    | "opponentReserveTrashCores" // 相手のリザーブとトラッシュのコア数の合計（BS24-X04「相手のリザーブ/トラッシュのコア1個につき」）
     | "ownBraveSpirits" // AuraCounter版＝継続オーラ用。EffectCounterの同名軸と同じ判定（自分フィールドのスピリット状態のブレイヴ数）
     | { bpOfInstance: string } // 束縛した個体（instanceId）の今の実効 BP。場を離れたら 0。EffectCounter の { lastTargetBp } を timedEffect が置くときに束縛した形
     | "selfCores" // AuraCounter版＝継続オーラ用。**対象自身**（targetInst）の上に置かれているコア数（timedEffect の target:"self"／aura の target:"self" でのみ使う＝targetInstは常に発生源自身）

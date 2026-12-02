@@ -894,7 +894,10 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 } else if (effect.target === "ownSpiritsByFamily") {
                     // マッスルチャージ：familyFilterの系統（配列＝OR）を持つ持ち主のスピリットすべてを
                     // それぞれの最高Lvとして扱う（BS06。matchesFamilyFilterはtempKeywords等の付与も考慮する）
-                    for (const spirit of player.field.spirits) {
+                    // kinds でアルティメットも対象に含める（BS24-053「自分のアルティメットすべてのLvを」）
+                    const kindList = effect.kinds ?? ["spirit"]
+                    const subjects = [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
+                    for (const spirit of subjects) {
                         if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
                         noteCoverage(effect, "levelAs")
                         spirit.levelAsContinuous = resolveTreatAs(effect.treatAs, spirit)

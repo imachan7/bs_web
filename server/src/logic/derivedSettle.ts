@@ -41,11 +41,11 @@ export function pendingEffectIds(state: GameState): string[] {
 const HELD_EVENTS = new Set<string>([
     "ownSpiritExhausted", "anySpiritExhausted", "ownNexusExhausted", "ownBofuExhausted", "opponentSpiritExhaustedByOwnSpiritEffect",
     "onRefreshed", "ownSpiritRefreshed", "anySpiritRefreshed",
-    "opponentDrew", "opponentDrewByEffect", "opponentHandAdded",
+    "opponentDrew", "opponentDrewByEffect", "ownDrew", "opponentHandAdded",
     "opponentCorePlaced", "coresGainedFromVoid", "lifeCorePlaced", "ownSeimeiLifeCharged", "opponentLifeCoreFromVoid",
     "opponentSpiritCoresEmptied", "ownSpiritCoresRemovedByOpponent", "opponentSpiritCoresToReserve",
     "ownLifeLost", "ownChimeiMilled", "ownSpiritReducedLife",
-    "opponentDeckMilled", "ownDeckMilled", "ownDeckMillPrevented",
+    "opponentDeckMilled", "ownDeckMilled", "ownDeckMillPrevented", "ownUltimateDeckMilledMagic",
     "ownSpiritSummoned", "anySpiritSummoned", "anyBraveSummoned", "anySpiritCombined",
     "ownBurstSet", "ownTensho", "ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "opponentUTriggerPlaced", "ownNexusDeployed", "ownKeywordActivated", "ownHyohekiUsed", "ownBunshinPlaced",
 ])
@@ -63,13 +63,20 @@ export function derivedHoldId(state: GameState, event: string): string | undefin
 export function holdDerived(state: GameState, effectId: string, items: CollectedTrigger[]): void {
     const frames = items.map((i) => {
         if (i.frame.kind !== "action") throw new Error(`派生の項目が action フレームでない: ${i.frame.kind}`)
-        return { key: i.key, label: i.label, frame: i.frame }
+        return { key: i.key, label: i.label, frame: i.frame, ...(i.mergeKey !== undefined ? { mergeKey: i.mergeKey } : {}) }
     })
     if (frames.length === 0) return
     const list = (state.derivedItems ??= [])
     const slot = list.find((d) => d.effectId === effectId)
-    if (slot) slot.items.push(...frames)
-    else list.push({ effectId, items: frames })
+    // 疲労の出来事の mergeKey（Q22561）：同じ効果の解決の束の中で、同じ効果エントリの項目は1つだけ残す
+    const target = slot ?? { effectId, items: [] }
+    if (!slot) list.push(target)
+    const seen = new Set(target.items.map((x) => x.mergeKey).filter((k) => k !== undefined))
+    for (const f of frames) {
+        if (f.mergeKey !== undefined && seen.has(f.mergeKey)) continue
+        if (f.mergeKey !== undefined) seen.add(f.mergeKey)
+        target.items.push(f)
+    }
 }
 
 function takeDerived(state: GameState, effectId: string): { items: CollectedTrigger[] } {

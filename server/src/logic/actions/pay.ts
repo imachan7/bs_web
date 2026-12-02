@@ -45,13 +45,14 @@ import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
 
 // 手札・バースト・手元の破棄が払えるか（判定表の discard から呼ぶ）
-function discardPayable(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" }>): boolean {
+function discardPayable(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>): boolean {
     const pids: PlayerId[] =
         action.side === "both" ? [owner, opponentOf(owner)] : [action.forcedTargetPid ?? (action.side === "own" ? owner : opponentOf(owner))]
     return pids.every((pid) => {
         const p = state.players[pid]
         if (action.from === "burst") return p.burst !== null
         if (action.from === "tegamoto") return p.tegamoto.length >= 1
+        if (action.from === "handAndTegamoto") return p.hand.length + p.tegamoto.length >= 1
         if (action.count === "all") return p.hand.length >= 1 && canDiscardHand(state, pid)
         const n = action.cardTypeFilter ? p.hand.filter((id) => getCard(id).type === action.cardTypeFilter).length : p.hand.length
         return n >= (action.count ?? 1)

@@ -1,7 +1,7 @@
 // キーワード効果・誘発効果ハンドラの集約と実行
 // キーワードごとの処理は keywords/（【バースト】は keywords/burst.ts）、デッキ破棄は zones/mill.ts、疲労・回復は state/exhaust.ts、
 // 継続効果の再計算は state/continuous.ts、対象の選び方と選択待ちの発行は targeting.ts、召喚時の誘発と無償召喚は summon.ts に分けてある。
-import { isTrashWaiting } from "../../../shared/rules/waiting"
+import { isTrashWaiting, isWaiting } from "../../../shared/rules/waiting"
 import { coreRemovalAllowed } from "./coreGate"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteAction, noteCoverage } from "../../../shared/coverage"
@@ -1007,6 +1007,7 @@ export function countEffectCounter(
     }
     if (counter === "exhaustedEnemies") return countExhaustedEnemies(state, owner, opp, sourceType)
     if (counter === "opponentHand") return state.players[opp].hand.length
+    if (counter === "opponentHandPlusTegamoto") return state.players[opp].hand.length + state.players[opp].tegamoto.length
     if (counter === "ownHand") return state.players[owner].hand.length
     if (counter === "lastDestroyedChimei") return lastMovedOf(state).filter((id) => chimeiBase(id) > 0).reduce((n, id) => n + chimeiBase(id) + chimeiBonus(state, owner), 0)
     if (counter === "ownOtherSpirits") {
@@ -1092,6 +1093,7 @@ export function countEffectCounter(
     }
     if (counter === "burstEventCost") return state.burstEventCost ?? 0
     if (counter === "burstEventCount") return 0 // 適用の直前に count へ書き換え済み（withBurstEventCount）。ここへ来るのは宣言に枚数が載らなかった経路だけ
+    if (counter === "lifeReducedThisEvent") return 0 // 適用の直前に count へ書き換え済み（withLifeReducedCount）。ここへ来るのは eventInfo に減少数が載らなかった経路だけ
     if (counter === "blockerCost") {
         const b = state.battle?.blockerInstanceId
         const f = b ? findSpiritAny(state, b) : undefined
@@ -1136,6 +1138,7 @@ export function countEffectCounter(
     // targetSameFamilyOwn も同様（logic/counted.ts が対象を選んだ後に数える）
     if (counter === "targetSameFamilyOwn" || counter === "targetBofuCount") return 0
     if (counter === "uTriggerHits") throw new Error("uTriggerHits は uTrigger の外では使えない")
+    if (counter === "uTriggerHitCardCost") throw new Error("uTriggerHitCardCost は uTrigger の外では使えない")
     if (counter === "restedEnemyNexuses") {
         return state.players[opp].field.nexuses.filter((n) => n.isRested).length
     }
@@ -1145,6 +1148,7 @@ export function countEffectCounter(
     // 直前の【粉砕】で破棄した総枚数／うちスピリットカードの枚数（resolveFunsai が記録）
     if (counter === "lastFunsaiTotal") return state.lastFunsai?.total ?? 0
     if (counter === "lastFunsaiSpirits") return state.lastFunsai?.spirits ?? 0
+    if (counter === "lastMilledMagic") return state.lastDeckMill?.cardIds.filter((id) => getCard(id).type === "magic").length ?? 0
     if (counter === "ownCombinedSpirits") {
         return state.players[owner].field.spirits.filter((s) => instIsCombined(s)).length
     }
@@ -1262,8 +1266,10 @@ export function countEffectCounter(
 }
 
 // 効果ドロー倍化：owner のフィールドにレベル有効かつ phaseTurn 一致の kind:"drawDouble" があれば2を返す（複数あっても2倍まで）。
-// draw アクションの枚数確定箇所からのみ参照する（deckReveal・通常のドローステップは対象外）
-export function drawDoubleMultiplier(state: GameState, owner: PlayerId): number {
+// draw アクションの枚数確定箇所からのみ参照する（deckReveal・通常のドローステップは対象外）。
+// opts.srcType＝ドローする効果の発生源の種別（sourceTypes 持ちのエントリの絞り込み。BS24-094「自分のマジックの効果で」）。
+// opts.paidInstanceId＝cost 持ちのエントリで、この個体の疲労を払ったときのみ2にする（払わなければ効かない）
+export function drawDoubleMultiplier(state: GameState, owner: PlayerId, opts?: { srcType?: CardType; paidInstanceId?: string }): number {
     const player = state.players[owner]
     const sources = [...battlers(player), ...player.field.nexuses]
     for (const source of sources) {
@@ -1273,11 +1279,33 @@ export function drawDoubleMultiplier(state: GameState, owner: PlayerId): number 
             if (!entryActive(state, owner, source, effect, level)) continue
             if (state.phase !== effect.phaseTurn.phase) continue
             if (effect.phaseTurn.turn === "own" && owner !== state.turnPlayer) continue
+            if (effect.sourceTypes !== undefined && (opts?.srcType === undefined || !effect.sourceTypes.includes(opts.srcType))) continue
+            if (effect.cost !== undefined && source.instanceId !== opts?.paidInstanceId) continue
             noteCoverage(effect, "drawDouble")
             return 2
         }
     }
     return 1
+}
+
+// drawDouble の払い（BS24-094「このネクサスを疲労させることで」）：ドローの直前に持ち主が払うかを聞く。
+// 答えは draw アクションの drawDoublePaid に溜めて再入する（removeCores の floorPayAnswers と同じ形）。
+// 非対話は自動で払う（coreFloorByPay と同じ）。疲労済み・待機状態なら払えない
+export function drawDoubleCostSource(state: GameState, owner: PlayerId, srcType?: CardType): CardInstance | null {
+    const player = state.players[owner]
+    for (const source of player.field.nexuses) {
+        if (source.isRested || isWaiting(source)) continue
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "drawDouble" || effect.cost === undefined) continue
+            if (!entryActive(state, owner, source, effect, level)) continue
+            if (state.phase !== effect.phaseTurn.phase) continue
+            if (effect.phaseTurn.turn === "own" && owner !== state.turnPlayer) continue
+            if (effect.sourceTypes !== undefined && (srcType === undefined || !effect.sourceTypes.includes(srcType))) continue
+            return source
+        }
+    }
+    return null
 }
 
 // 効果アクションを実行する。owner = 効果の使用者、self = 効果の発生源スピリット（マジックは null）。

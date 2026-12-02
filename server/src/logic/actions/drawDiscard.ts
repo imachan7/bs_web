@@ -3,7 +3,8 @@ import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { EffectAction, GameState, PlayerId } from "../../type"
 import { draw, getCard, log, opponentOf, pushResumeFrames } from "../GameState"
-import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleMultiplier, findSpiritAny, handImmuneFor, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
+import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, handImmuneFor, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
+import { exhaustNexus } from "../state/exhaust"
 import { KEYWORDS, canDiscardHand, instanceSymbolCount, hasGlobalConstraint, hasKeyword } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
 import { recordDrawn, recordMoved } from "../record"
@@ -43,23 +44,116 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
             return
         }
         const handBefore = state.players[owner].hand.length
+        // drawDouble の払い（BS24-094「このネクサスを疲労させることで、ドロー枚数を倍にする」）：
+        // 自分のドローの直前に持ち主が払うかを聞き、答えは drawDoublePaid で再入する。side:"both" では聞かない
+        let paidInstanceId: string | undefined
+        if (action.side !== "both" && action.nth === undefined) {
+            const dd = drawDoubleCostSource(state, owner, srcType)
+            if (dd && count > 0) {
+                if (typeof action.drawDoublePaid === "string") paidInstanceId = action.drawDoublePaid
+                else if (action.drawDoublePaid !== "declined" && action.drawDoublePaid !== "asking" && !state.interactiveTargets) {
+                    exhaustNexus(state, owner, dd, owner, srcType)
+                    log(state, `${getCard(dd.cardId).name}を疲労させ、ドロー枚数を倍にする。`)
+                    paidInstanceId = dd.instanceId
+                } else if (action.drawDoublePaid === "asking") {
+                    if (ctx.chosenOption === "疲労させて倍にする") {
+                        exhaustNexus(state, owner, dd, owner, srcType)
+                        log(state, `${getCard(dd.cardId).name}を疲労させ、ドロー枚数を倍にする。`)
+                        paidInstanceId = dd.instanceId
+                    }
+                } else if (state.interactiveTargets) {
+                    requestChoice(state, owner, `${getCard(dd.cardId).name}を疲労させてドロー枚数を倍にしますか？`, [], false, { ...action, drawDoublePaid: "asking" }, self, "option", ["疲労させて倍にする", "しない"])
+                    return
+                }
+            }
+        }
         // side:"both"指定時は自分→相手の順で両者が引く（BS03巨猫ブリンクス：お互いドロー）。
         // 封印された魔導書Lv1が働くと片側だけになる（ドローは受ける側の利得なので相手が外れる）
         if (action.side === "both") {
             const pids = bothSidesPids(state, srcType, true)
             for (const pid of [owner, opp]) {
                 if (!pids.includes(pid)) continue
-                draw(state, pid, count * drawDoubleMultiplier(state, pid), undefined, action.nth)
+                draw(state, pid, count * drawDoubleMultiplier(state, pid, srcType !== undefined ? { srcType } : {}), undefined, action.nth)
             }
         } else {
-            draw(state, owner, count * drawDoubleMultiplier(state, owner), undefined, action.nth)
+            draw(state, owner, count * drawDoubleMultiplier(state, owner, { ...(srcType !== undefined ? { srcType } : {}), ...(paidInstanceId !== undefined ? { paidInstanceId } : {}) }), undefined, action.nth)
         }
         // 「ドローしたカード1枚につき」が読む（自分が引いたカードだけ）
         recordDrawn(state, state.players[owner].hand.length - handBefore)
         return
 }
 
-type DiscardAction = Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" }>
+type DiscardAction = Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>
+
+// from:"handAndTegamoto"＋downTo（BS24-112）：手札と手元を合わせた枚数が downTo になるまで破棄する。
+// 選ぶのは破棄される側（Q25282：手札/手元の配分はそのプレイヤーが自由）。手札が効果を受けない状態なら
+// 手元からだけ破棄する（Q25283）。1枚破棄するごとに同じアクションで再入し、残り枚数はその都度数え直す
+function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: DiscardAction): void {
+    const { state, owner, opp, self, srcType, sourceName, chosenOption } = ctx
+    const targetPid = action.side === "own" ? owner : opp
+    const target = state.players[targetPid]
+    const downTo = action.downTo ?? 0
+    const handUsable = canDiscardHand(state, targetPid) && !(owner !== targetPid && handImmuneFor(state, targetPid, srcType))
+    if (chosenOption !== undefined) {
+        const zone = chosenOption.startsWith("手札：") ? "hand" : "tegamoto"
+        const cardName = chosenOption.slice(3)
+        const pool = zone === "hand" ? (handUsable ? target.hand : []) : target.tegamoto
+        const idx = pool.findIndex((id) => getCard(id).name === cardName)
+        if (idx >= 0) {
+            const [cardId] = pool.splice(idx, 1)
+            if (cardId !== undefined) {
+                target.trashCards.push(cardId)
+                recordMoved(state, [cardId])
+                log(state, `${target.name}は${zone === "hand" ? "手札" : "手元"}「${getCard(cardId).name}」を破棄した。`)
+                if (zone === "hand") tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+            }
+        }
+    }
+    const total = (handUsable ? target.hand.length : 0) + target.tegamoto.length
+    const remaining = total - downTo
+    if (remaining <= 0) {
+        if (chosenOption === undefined) {
+            recordMoved(state, [])
+            log(state, `${sourceName}：${target.name}の手札/手元の合計が${downTo}枚以下のため発動しなかった。`)
+        }
+        return
+    }
+    const options = [
+        ...(handUsable ? target.hand.map((id) => `手札：${getCard(id).name}`) : []),
+        ...target.tegamoto.map((id) => `手元：${getCard(id).name}`),
+    ]
+    if (options.length === 0) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：${target.name}が破棄できるカードがなかった。`)
+        return
+    }
+    if (state.interactiveTargets) {
+        requestChoice(
+            state,
+            targetPid,
+            `${sourceName}：手札/手元を合計${downTo}枚になるように破棄するカードを選んでください（あと${remaining}枚）`,
+            [],
+            false,
+            action,
+            self,
+            "option",
+            options,
+        )
+        return
+    }
+    // 非対話の自動選択は手札の末尾から、尽きたら手元の末尾から（決定的簡略化）
+    let left = remaining
+    while (left > 0 && (handUsable ? target.hand.length > 0 || target.tegamoto.length > 0 : target.tegamoto.length > 0)) {
+        const fromHand = handUsable && target.hand.length > 0
+        const pool = fromHand ? target.hand : target.tegamoto
+        const cardId = pool.pop()!
+        target.trashCards.push(cardId)
+        recordMoved(state, [cardId])
+        log(state, `${target.name}は${fromHand ? "手札" : "手元"}「${getCard(cardId).name}」を破棄した。`)
+        if (fromHand) tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+        left--
+    }
+}
 
 // side:"both" は自分→相手の順に各自が自分で選ぶ。自分側が選択待ちに入ったら相手側は再開スタックへ回す
 // （外側から積むので、自分の残り枚数のフレームより後に実行される）
@@ -111,6 +205,59 @@ function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string):
     log(state, `${sourceName}：${target.name}の手元「${ids.map((id) => getCard(id).name).join("、")}」を破棄した。`)
 }
 
+// 個数指定の手元破棄（BS24-012）。手元は公開情報なので、破棄するカードは効果の持ち主が選ぶ（Q4646）
+function discardTegamotoCount(ctx: ActionCtx, action: DiscardAction, pid: PlayerId): void {
+    const { state, owner, self, sourceName } = ctx
+    const target = state.players[pid]
+    if (action.count === "all") {
+        discardTegamotoOf(state, pid, sourceName)
+        return
+    }
+    // 選択の再入：直前に選ばれた1枚（targetInstanceId）をトラッシュへ移して残り枚数を数える
+    if (ctx.targetInstanceId !== undefined) {
+        const i = target.tegamoto.indexOf(ctx.targetInstanceId)
+        if (i >= 0) {
+            const [cardId] = target.tegamoto.splice(i, 1)
+            if (cardId !== undefined) {
+                target.trashCards.push(cardId)
+                recordMoved(state, [cardId])
+                log(state, `${sourceName}：${target.name}の手元「${getCard(cardId).name}」を破棄した。`)
+            }
+        }
+    }
+    const count = action.count ?? 1
+    if (count <= 0 || target.tegamoto.length === 0) {
+        if (ctx.targetInstanceId === undefined) {
+            recordMoved(state, [])
+            log(state, `${sourceName}：${target.name}の手元にカードがなかった。`)
+        }
+        return
+    }
+    if (target.tegamoto.length <= count) {
+        discardTegamotoOf(state, pid, sourceName)
+        return
+    }
+    if (state.interactiveTargets) {
+        requestChoice(
+            state,
+            owner,
+            `${sourceName}：破棄する手元のカードを選んでください（あと${count}枚）`,
+            [...target.tegamoto],
+            false,
+            { ...action, count: count - 1 },
+            self,
+        )
+        return
+    }
+    // 非対話の自動選択はコスト最大から（決定的簡略化）。手元は cardId の配列で同名が並ぶので番号で扱う
+    const indices = target.tegamoto.map((_, i) => i).sort((a, b) => getCard(target.tegamoto[b]!).cost - getCard(target.tegamoto[a]!).cost).slice(0, count)
+    const ids = indices.map((i) => target.tegamoto[i]!)
+    for (const i of indices.sort((a, b) => b - a)) target.tegamoto.splice(i, 1)
+    target.trashCards.push(...ids)
+    recordMoved(state, ids)
+    log(state, `${sourceName}：${target.name}の手元「${ids.map((id) => getCard(id).name).join("、")}」を破棄した。`)
+}
+
 const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     if (action.from === "deck") return discardFromDeck(ctx, action)
     const { state, owner, opp, self, srcType, srcColors, sourceName } = ctx
@@ -125,6 +272,10 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
         ctx.resolve({ ...rest, count: n })
         return
     }
+    if (action.from === "handAndTegamoto") {
+        discardHandAndTegamotoDownTo(ctx, action)
+        return
+    }
     if (action.from === "hand") {
         if (action.side === "both") discardBothHands(ctx, action)
         else discardHand(ctx, action)
@@ -134,7 +285,8 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     for (const pid of [owner, opp]) {
         if (!sides.includes(pid)) continue
         if (action.from === "burst") discardBurstOf(state, pid, sourceName)
-        else discardTegamotoOf(state, pid, sourceName)
+        else if (action.count === "all") discardTegamotoOf(state, pid, sourceName)
+        else discardTegamotoCount(ctx, action, pid)
     }
 }
 

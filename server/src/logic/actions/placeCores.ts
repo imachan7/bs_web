@@ -15,7 +15,9 @@ import {
     requestChoice,
     voidCoreToOwnTrash,
 } from "../EffectModules"
-import { coreIntakeRefused, effectiveBp, hasGlobalConstraint, isEndStepLocked, noteHeldKeyword, spiritHasKeyword, battlers } from "../../../../shared/rules"
+import { coreIntakeRefused, effectiveBp, hasGlobalConstraint, isEndStepLocked, noteHeldKeyword, spiritHasKeyword, battlers, currentLevel } from "../../../../shared/rules"
+import { entryActive } from "../../../../shared/rules/effectStop"
+import { noteCoverage } from "../../../../shared/coverage"
 import { takeCoresFromSpirit } from "../removal"
 import { matchesTarget, fieldCandidates } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
@@ -210,8 +212,29 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
     }
 }
 
+// BS24-013（kind:"voidCoreRedirect"）：コアを置く側から見た相手が、効果でボイドからコアを置くとき、
+// 置き先をこのスピリットに差し替える。変更であって防止ではないので、コアを置く側の耐性・【重装甲】は絡まない（Q4652）
+function voidCoreRedirectAction(ctx: ActionCtx, action: WidePlaceCores): WidePlaceCores | null {
+    const { state, owner } = ctx
+    const foePid = opponentOf(owner)
+    for (const inst of battlers(state.players[foePid])) {
+        for (const effect of getCard(inst.cardId).effects) {
+            if (effect.kind !== "voidCoreRedirect") continue
+            if (!entryActive(state, foePid, inst, effect, currentLevel(inst).level)) continue
+            noteCoverage(effect, "voidCoreRedirect")
+            const { spread: _sp, spreadRemaining: _spr, spreadChosen: _spc, fillTo: _ft, upToLevel: _ul, anyField: _af, targets: _tg, ...rest } = action
+            return { ...rest, to: "spirit", anySide: true, filter: { onlyInstanceId: inst.instanceId }, target: "one" }
+        }
+    }
+    return null
+}
+
 const placeCoresHandler: ActionHandler<"placeCores"> = (ctx, wide) => {
     if (!isLegacyPlaceCores(wide)) return placeCoresGather(ctx, wide)
+    if (wide.from === "void") {
+        const redirected = voidCoreRedirectAction(ctx, wide)
+        if (redirected) return placeCoresLegacy(ctx, redirected as PlaceCoresAction)
+    }
     // pay が払ったスピリットを instanceId で渡された形。取り元の「破壊されたスピリット」はその個体
     if (wide.from === "destroyed" && wide.fromInstanceId !== undefined) return placeCoresLegacy({ ...ctx, self: findInstanceAnywhere(ctx.state, wide.fromInstanceId) ?? null }, wide)
     return placeCoresLegacy(ctx, wide)
