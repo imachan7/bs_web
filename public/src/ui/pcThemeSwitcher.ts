@@ -67,7 +67,8 @@ export function installPcThemeSwitcher(): void {
         })
     }
 
-    if (document.getElementById("pc-theme-switcher")) return
+    // 案を見比べるための切替バーは手元の開発環境だけ（本番は「⚙ 表示」の画面デザインで選ぶ。2026-12-03 ユーザー指示）
+    if (!isDevHost() || document.getElementById("pc-theme-switcher")) return
 
     const bar = document.createElement("aside")
     bar.id = "pc-theme-switcher"
@@ -101,4 +102,9 @@ export function installPcThemeSwitcher(): void {
     bar.appendChild(foldBtn)
 
     document.body.appendChild(bar)
+}
+
+// 手元の開発環境（localhost）か。テスト用の部品を本番に出さないために見る
+export function isDevHost(): boolean {
+    return location.hostname === "localhost" || location.hostname === "127.0.0.1"
 }

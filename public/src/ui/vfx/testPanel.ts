@@ -1,3 +1,4 @@
+import { isDevHost } from "../pcThemeSwitcher"
 // PC専用「演出テストパネル」（開いたまま各演出をワンクリックで連続再生できる）
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
@@ -252,6 +253,12 @@ export function ensureVfxTestPanel(): HTMLElement | null {
 }
 
 export function installVfxTestPanel(): void {
+    // 演出テストは手元の開発環境だけ（本番に出さない。2026-12-03 ユーザー指示）
+    if (!isDevHost()) {
+        document.getElementById("btn-vfx-studio")?.remove()
+        document.getElementById("btn-open-vfx-studio")?.closest(".vfx-preview-row")?.remove()
+        return
+    }
     const toggleBtn = document.getElementById("btn-vfx-studio")
     toggleBtn?.addEventListener("click", () => toggleVfxTestPanel())
 
