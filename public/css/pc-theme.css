@@ -6001,3 +6001,29 @@
         font-size: 12px;
     }
 }
+
+/* 処理の流れの一覧が上部に横幅いっぱい・最大約170pxで出て、「起きたこと」の通知や AI の手の帯に重なった（2026-12-03 ユーザー指摘）。
+   769〜899px は PC と同じ右上に置き（通知は左上）、スマホは再生中の1行だけの細い帯にして、AI の手の帯はその下へずらす */
+@media (min-width: 769px) and (max-width: 899px) {
+    .pc-vfx-chain-tracker {
+        top: 56px;
+        left: auto;
+        right: 14px;
+        width: 308px;
+    }
+}
+@media (max-width: 768px) {
+    .pc-vfx-chain-tracker .pc-vfx-chain-item:not(.is-active) {
+        display: none;
+    }
+    .pc-vfx-chain-tracker .pc-vfx-chain-head {
+        padding: 3px 8px;
+    }
+    .pc-vfx-chain-tracker .pc-vfx-chain-item.is-active .pc-vfx-chain-detail {
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+    }
+    body:has(.pc-vfx-chain-tracker) #ai-step-label {
+        top: 146px;
+    }
+}
