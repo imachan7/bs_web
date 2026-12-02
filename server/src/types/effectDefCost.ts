@@ -191,6 +191,7 @@ export type EffectDefCost =
           keywordFilter?: Keyword // 対象手札カードがこのキーワードを静的に持つ場合のみ付与
           familyFilter?: FamilyFilter // 対象カードが持つ系統（カード静的なfamilyのみ）。配列＝OR
           selfOnly?: true // 対象を発生源自身のカード（手札にあるこのカード）だけに絞る
+          zone?: "hand" | "trash" // 付与対象カードのあるゾーン（省略時はゾーン不問）。コスト計算時のゾーンと一致するときだけ付与する（BS11-013グラシャハウンド：トラッシュの【不死】のみが対象で、手札召喚には効かない。#777）
           symbolCountFromFamily?: FamilyFilter // symbolsを固定1組ではなく、持ち主のフィールドの指定系統（配列＝OR）のスピリット数ぶん繰り返し付与する
           symbols: Color[] // 与える軽減シンボル（symbolCountFromFamily指定時は先頭の1色を繰り返す）
           vanillaFilter?: true // 指定時は対象カードが効果の記述を持たない（バニラ）ときのみ付与
