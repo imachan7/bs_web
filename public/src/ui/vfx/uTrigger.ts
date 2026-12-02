@@ -136,7 +136,7 @@ export function playUltimateTriggerVfx(
         cardsRow.appendChild(slot)
     })
 
-    // 下部：最終判定スタンプ（ヒット！ / ガード！ / ヒットしない）＋衝撃閃光
+    // 下部：最終判定スタンプ（ヒット！ / ガード！）＋衝撃閃光。コストが低くなく当たらなかったときも「ガード」と出す（2026-12-03 ユーザー指示）
     const verdict = document.createElement("div")
     verdict.className = `pc-vfx-ut-verdict outcome-${overall}`
 
@@ -150,7 +150,7 @@ export function playUltimateTriggerVfx(
             ? (hitCount >= 2 ? `ヒット！ ×${hitCount}` : "ヒット！")
             : overall === "guard"
                 ? "ガード！"
-                : "ヒットしない"
+                : "ガード！"
 
     const verdictSub = document.createElement("div")
     verdictSub.className = "pc-vfx-ut-verdict-sub"
@@ -161,7 +161,7 @@ export function playUltimateTriggerVfx(
                 ? "トリガーカウンターによりガード"
                 : overall === "guard"
                     ? "アルティメットトリガーをガード"
-                    : "コスト条件を満たさず不発"
+                    : "コストが低くないのでガード"
 
     verdict.append(verdictFlash, verdictMain, verdictSub)
 

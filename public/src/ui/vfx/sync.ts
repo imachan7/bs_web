@@ -802,7 +802,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                 }
                 case "uTrigger": {
                     const hitCount = ev.placed.filter((p) => p.hit === "hit").length
-                    const verdictTag = ev.guarded ? "ガード" : hitCount > 0 ? "ヒット" : "不発"
+                    const verdictTag = ev.guarded ? "ガード" : hitCount > 0 ? "ヒット" : "ガード"
                     queue.push({
                         badge: "Uトリガー",
                         label: `${ev.ultimateName}（${verdictTag}）`,

@@ -384,7 +384,7 @@ function showUTriggerBanner(layer: HTMLElement, ev: Extract<GameEvent, { type: "
     for (const p of ev.placed) {
         const cell = document.createElement("div")
         cell.className = `utrigger-cell utrigger-${p.hit}`
-        const verdict = p.hit === "hit" ? `コスト${p.cost} ＜ ${ev.ultimateCost} ヒット` : p.hit === "guard" ? `コスト${p.cost} ガード` : `コスト${p.cost} ≧ ${ev.ultimateCost} ヒットしない`
+        const verdict = p.hit === "hit" ? `コスト${p.cost} ＜ ${ev.ultimateCost} ヒット` : p.hit === "guard" ? `コスト${p.cost} ガード` : `コスト${p.cost} ≧ ${ev.ultimateCost} ガード`
         const v = document.createElement("div")
         v.className = "utrigger-verdict"
         v.textContent = verdict
