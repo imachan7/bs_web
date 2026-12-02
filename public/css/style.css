@@ -3120,4 +3120,9 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
     .choice-ctx-thumb { display: none; }
     .choice-ctx-wrap { grid-template-columns: 1fr; }
     .choice-ctx-wrap > *:not(.choice-ctx-head), .choice-ctx-badge { grid-column: 1; }
+    /* 効果文が欄の中でさらに枠とスクロールを持ち、窓が2つあるように見えた（2026-12-02 ユーザー指摘）。枠を外し3行で切る */
+    .choice-ctx-excerpt {
+        border-left: none !important; padding-left: 0 !important; max-height: none !important; overflow: hidden !important;
+        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3;
+    }
 }

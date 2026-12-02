@@ -1414,7 +1414,8 @@ function detectProcessLabel(
 
 function extractEffectExcerpt(card: CardData | null, processLabel: string, heading: string | undefined, nth = 0): string | null {
     if (!card?.effect) return null
-    const lines = card.effect.split("\n").map((l) => l.trim()).filter((l) => l.length > 0)
+    // 「(Uトリガー：〜)」のような括弧の注釈は、何をどれにする効果かの判断に要らないので出さない（2026-12-02 ユーザー指摘）
+    const lines = card.effect.split("\n").map((l) => l.trim()).filter((l) => l.length > 0 && !/^[（(].*[)）]$/.test(l))
     if (lines.length === 0) return null
     const baseKw = processLabel.replace(/（.*）$/, "")
     let idx = lines.findIndex((l) => l.includes(`【${baseKw}`))
