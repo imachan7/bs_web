@@ -2,7 +2,7 @@
     // PC用：マイデッキ＆構築済みデッキをグラフィカルなデッキケース一覧で閲覧・読み込み・表紙変更できる棚モーダル
     import type { CardData, Color } from "../../../../server/src/type"
     import { COLOR_LABELS } from "../../../../data/constants"
-    import { cardImageUrl } from "../../cardArt"
+    import { cardImageSrcset, cardImageUrl } from "../../cardArt"
     import { cardOf, deck, deckCards, replaceDeck } from "../state/deck.svelte"
     import { recipes } from "../state/recipes.svelte"
     import { coverEpoch, deckCoverOf, deleteSaved, duplicateSaved, loadSaved, renameSaved, saved, updateDeckCover, type SavedDeck } from "../state/savedDecks.svelte"
@@ -43,10 +43,11 @@
         return parts.join(" / ")
     }
 
-    function artFor(cardId: string | undefined): string | null {
+    // size：パッケージ（deck-case-art）は幅いっぱいに切り抜いて出すので lg、カバー選びの小さい札は md
+    function artFor(cardId: string | undefined, size: "md" | "lg" = "md"): string | null {
         void artEpoch.n
         if (!cardId) return null
-        const url = cardImageUrl(cardId, "md")
+        const url = cardImageUrl(cardId, size)
         if (!url || failedArt[url]) return null
         return url
     }
@@ -139,7 +140,7 @@
                             onclick={() => { updateDeckCover(target.name, item.card.cardId); coverTarget = null }}
                         >
                             {#if imgUrl}
-                                <img src={imgUrl} alt={item.card.name} loading="lazy" onerror={() => (failedArt = { ...failedArt, [imgUrl]: true })} />
+                                <img src={imgUrl} srcset={cardImageSrcset(item.card.cardId) ?? undefined} alt={item.card.name} loading="lazy" onerror={() => (failedArt = { ...failedArt, [imgUrl]: true })} />
                             {/if}
                             <div class="dp-cover-label">{item.card.name}（×{item.count}）</div>
                         </button>
@@ -182,7 +183,7 @@
                         {:else}
                             <div class="dp-grid">
                                 {#each customItems as { deck: d, summary } (d.name)}
-                                    {@const imgUrl = artFor(summary.aceCard?.cardId)}
+                                    {@const imgUrl = artFor(summary.aceCard?.cardId, "lg")}
                                     <div class="deck-case" class:is-selected={deck.name.trim() === d.name} class:is-invalid={!summary.valid}>
                                         <button type="button" class="deck-case-select" onclick={() => pickCustom(d.name)}>
                                             <div
@@ -238,7 +239,7 @@
                         {:else}
                             <div class="dp-grid">
                                 {#each starterItems as { recipe, code, title, summary } (recipe.key)}
-                                    {@const imgUrl = artFor(summary.aceCard?.cardId)}
+                                    {@const imgUrl = artFor(summary.aceCard?.cardId, "lg")}
                                     <div class="deck-case">
                                         <button type="button" class="deck-case-select" onclick={() => pickStarter(title, recipe.cards)}>
                                             <div

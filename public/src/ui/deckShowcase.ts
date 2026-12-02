@@ -2,7 +2,7 @@
 // 裏側の <select id="deck-select"> / <select id="ai-opp-deck-select"> と完全同期するため、既存の対戦開始処理は一切壊さない
 import type { CardData, Color } from "../../../server/src/type"
 import { COLOR_LABELS } from "../../../data/constants"
-import { cardImageUrl } from "../cardArt"
+import { cardImageSrcset, cardImageUrl } from "../cardArt"
 import { CUSTOM_DECK_PREFIX, deckRecipes, loadSavedDecks, showStarterDecks } from "./lobby"
 import { getDeckCover, parseStarterLabel, setDeckCover, summarizeDeck, SYMBOL_IMG, type DeckVisualSummary } from "./deckVisuals"
 
@@ -100,7 +100,8 @@ function createDeckCaseCover(entry: DeckEntry): HTMLDivElement {
     cover.style.setProperty("--dc-sub", `var(--c-${summary.secondaryColor})`)
 
     // パッケージの背景イラスト（画像有効時は切り札のカードイラスト、無効時は属性エンブレム＆切り札名）
-    const artUrl = summary.aceCard ? cardImageUrl(summary.aceCard.cardId, "md") : null
+    // パッケージは幅いっぱい×136px に切り抜いて出すので、md（幅144px）では引き伸ばされて粗い。lg を使う
+    const artUrl = summary.aceCard ? cardImageUrl(summary.aceCard.cardId, "lg") : null
     if (artUrl) {
         const img = document.createElement("img")
         img.className = "deck-case-art"
@@ -337,6 +338,7 @@ function renderCoverPicker(modal: HTMLElement, entry: DeckEntry): void {
         if (url) {
             const img = document.createElement("img")
             img.src = url
+            img.srcset = cardImageSrcset(item.cardId) ?? ""
             img.alt = item.card.name
             img.loading = "lazy"
             img.onload = () => tile.classList.add("has-art")
