@@ -20,6 +20,7 @@ const GATE_KINDS = new Set([
     "deckMillNegate",
     "targetNegateByHandDiscard",
     "exhaustPreventByPay",
+    "coreFloorByPay",
     "nexusCostMillPay",
     "battleSwapSummon",
     "altSummonFromHand",
@@ -48,6 +49,8 @@ const VERIFIED: Record<string, string> = {
     "BS22-024": "BS22-X03 と同じ（【分身】）",
     "BS23-022": "BS22-X03 と同じ（【分身】）",
     "BS23-025": "BS22-X03 と同じ（【分身】）",
+    "BS24-024": "BS22-X03 と同じ（【分身】の「置くことで」。【神速】の「ことで」は soku キーワードで関門を通る）",
+    "BS24-027": "BS22-X03 と同じ（【分身】）",
     "SJ13-25": "BS22-X03 と同じ（【分身】）",
     "BS17-043": "「ことで」は手札のバースト効果を使う操作（useHandBurstEffect）のコストの支払いそのもので、払うかは操作を選んだ時点で決まる",
 }

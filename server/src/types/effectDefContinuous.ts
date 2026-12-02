@@ -178,6 +178,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "coreFloorByPay" // 発生源自身のコアが相手の効果で取り除かれ、その除去でLv1コストを下回るとき、cost を払ってコアの数をLv1コストで止められる（BS24-022）
+          // removeCores 系（取り除く効果の唯一の入口）で判定する。1回の除去につき1回だけ払う
+          levels: number[] | null
+          cost: EffectAction // 払えるかは pay と同じ canPayResolve で判定。払わなければ床は無い
+      }
+    | {
+          id: string
           kind: "deckMillNegate" // 持ち主のデッキが破棄されるとき、コストを払って無効にできる
           // 任意コストなので確認を出す。破棄処理の途中では中断できないため、millDeckは見送ってpendingDeckMillNegatesへ積みhandleActionの末尾で確認する。非対話（smoke）では自動で支払う
           levels: number[] | null

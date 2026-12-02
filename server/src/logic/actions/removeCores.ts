@@ -5,7 +5,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInclusionDecision } from "../soulCore"
 import type { ActionCtx } from "./types"
-import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
+import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
 import { coresForLevel, getCard, log, opponentOf, pushResumeFrames, findBattler } from "../GameState"
 import {
     askPayToNegateIfNeeded,
@@ -27,6 +27,9 @@ import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, lastEmp
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { kyokaBonus } from "../keywords/kyoka"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
+import { coreFloorPayApplicable, revealFloorPayCard } from "../state/coreFloorPay"
+import { matchesPick } from "./revealAction"
+import { requestCardChoice } from "../targeting"
 
 type RemoveCoresAction = Extract<EffectAction, { type: "removeCores" }>
 type Zone = "spirit" | "nexus" | "field" | "reserve" | "trash" | "life"
@@ -112,6 +115,57 @@ function soulFor(ctx: ActionCtx, resume0: RemoveCoresAction, pid: PlayerId, inst
     return soulCoreInclusionDecision(ctx.state, ctx.owner, pid, inst, to, resume, ctx.self, ctx.sourceName, ctx.chosenOption)
 }
 
+// coreFloorByPay（BS24-022）：相手の効果でコアを取り除きLv1コストを下回るとき、持ち主がコストを払うかを聞く。
+// 答えは action.floorPayAnswers に溜める。resume は「この個体の続きから」解決し直すアクション。
+// ソウルコアの確認より先に聞く（何個取られるかが決まってからソウルコアを聞く）。非対話は取り除く瞬間に自動で払う
+function floorPayFor(ctx: ActionCtx, resume0: RemoveCoresAction, pid: PlayerId, inst: CardInstance, amount: number): boolean | "asked" {
+    const resume = continueWith(ctx, resume0)
+    if (!battlers(ctx.state.players[pid]).includes(inst)) return false
+    if (!coreFloorPayApplicable(ctx.state, pid, inst, amount, ctx.owner, ctx.srcType)) return false
+    const answered = resume.floorPayAnswers?.[inst.instanceId]
+    if (answered === "paid") return true
+    if (answered === false) return false
+    if (!ctx.state.interactiveTargets) return false
+    if (answered === true) {
+        // 見せる旨の答えが戻っている：コストを払う（見せる手札が複数なら持ち主に選ばせる）
+        const effect = getCard(inst.cardId).effects.find((e) => e.kind === "coreFloorByPay") as { cost: { type: "revealHandCard"; pick?: CardPick } } | undefined
+        const hand = ctx.state.players[pid].hand
+        const indices = hand.flatMap((id, i) => (matchesPick(id, effect?.cost.pick, undefined, ctx.sourceCardId) ? [i] : []))
+        if (indices.length <= 1) {
+            if (indices[0] !== undefined) revealFloorPayCard(ctx.state, pid, hand[indices[0]]!)
+            resume0.floorPayAnswers = { ...resume0.floorPayAnswers, [inst.instanceId]: "paid" }
+            return true
+        }
+        requestCardChoice(
+            ctx.state,
+            ctx.owner,
+            `${ctx.sourceName}：${getCard(inst.cardId).name}のコアを守るために、相手に見せる手札のアルティメットカードを選んでください`,
+            "hand",
+            indices,
+            false,
+            { ...resume, floorPayTarget: inst.instanceId, floorPayRevealPick: true },
+            ctx.self,
+            false,
+            false,
+            pid, // 選ぶのは対象の持ち主。効果の解決は発動者側のまま
+        )
+        return "asked"
+    }
+    requestChoice(
+        ctx.state,
+        ctx.owner,
+        `${ctx.sourceName}：${getCard(inst.cardId).name}からコアを取り除く際、手札のアルティメットカード1枚を見せて、コアの数をLv1コストより少なくしませんか？`,
+        [],
+        false,
+        { ...resume, floorPayTarget: inst.instanceId },
+        ctx.self,
+        "option",
+        ["見せる", "見せない"],
+        pid, // 選ぶのは対象の持ち主。効果の解決は発動者側のまま
+    )
+    return "asked"
+}
+
 // 中断・再入の続きのアクション。ここまでに0個にした体数を持たせる（入口で記録をこの値から数え直す）
 function continueWith(ctx: ActionCtx, action: RemoveCoresAction): RemoveCoresAction {
     return { ...action, emptiedSoFar: lastEmptiedSpiritsOf(ctx.state) }
@@ -132,11 +186,11 @@ function noteEmptied(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, before: 
 
 // スピリット／ネクサス1体から amount 個取る（スピリットは保護・下限・維持コア割れを見る removeCores* を通す。
 // ネクサスは装甲・維持コアの概念が無いので直接動かす＝bothSidesCoreToVoid等と同じ扱い）
-function applyToIndividual(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, includeSoul = false): void {
+function applyToIndividual(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, includeSoul = false, floorPayAnswer: boolean | undefined = undefined): void {
     const { state, owner, srcType } = ctx
     if (battlers(state.players[pid]).includes(inst)) {
         const before = inst.cores
-        applyToSpirit(ctx, pid, inst, amount, to, includeSoul)
+        applyToSpirit(ctx, pid, inst, amount, to, includeSoul, floorPayAnswer)
         noteEmptied(ctx, pid, inst, before)
         return
     }
@@ -145,13 +199,13 @@ function applyToIndividual(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, am
     depositTo(state, pid, to, taken, `${getCard(inst.cardId).name}（ネクサス）`)
 }
 
-function applyToSpirit(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, includeSoul = false): void {
+function applyToSpirit(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, includeSoul = false, floorPayAnswer: boolean | undefined = undefined): void {
     const { state, owner, srcType } = ctx
-    if (to === "void") removeCoresToVoid(state, pid, inst, amount, owner, srcType)
-    else if (to === "trash") removeCoresToTrash(state, pid, inst, amount, owner, includeSoul, srcType)
+    if (to === "void") removeCoresToVoid(state, pid, inst, amount, owner, srcType, floorPayAnswer)
+    else if (to === "trash") removeCoresToTrash(state, pid, inst, amount, owner, includeSoul, srcType, floorPayAnswer)
     else if (to === "life") {
         // removeCores はリザーブへ置くところまで面倒を見るので、実際に取り除けたぶんだけリザーブからライフへ移す
-        const taken = removeCores(state, pid, inst, amount, owner, srcType, undefined, true)
+        const taken = removeCores(state, pid, inst, amount, owner, srcType, undefined, true, floorPayAnswer)
         if (taken > 0) {
             const moved = Math.min(taken, state.players[pid].reserve)
             state.players[pid].reserve -= moved
@@ -159,7 +213,7 @@ function applyToSpirit(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount
             log(state, `${state.players[pid].name}は${getCard(inst.cardId).name}から取り除いたコア${moved}個をライフに置いた。`)
         }
     }
-    else removeCores(state, pid, inst, amount, owner, srcType, includeSoul)
+    else removeCores(state, pid, inst, amount, owner, srcType, includeSoul, undefined, floorPayAnswer)
 }
 
 // side:"both" は removeCoresHandler が dispatchByTarget へ渡す前に own/opponent へ分解済みなので、
@@ -266,7 +320,7 @@ const resolveSelfTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
 
 const resolveEventTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     const { state, sourceName } = ctx
-    const targetInstanceId = ctx.targetInstanceId ?? action.soulChoiceTarget
+    const targetInstanceId = ctx.targetInstanceId ?? action.soulChoiceTarget ?? action.floorPayTarget
     const to = action.to ?? "reserve"
     if (targetInstanceId === undefined) {
         log(state, `${sourceName}のコア除去：対象が見つからなかった。`)
@@ -281,9 +335,11 @@ const resolveEventTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => 
     if (count === 0) return
     const amount = amountFor(found.inst, count, action.leaveAtLeast)
     if (amount <= 0) return
+    const floorPay = floorPayFor(ctx, action, found.pid, found.inst, amount)
+    if (floorPay === "asked") return
     const soul = soulFor(ctx, action, found.pid, found.inst, to)
     if (soul === "asked") return
-    applyToIndividual(ctx, found.pid, found.inst, amount, to, soul)
+    applyToIndividual(ctx, found.pid, found.inst, amount, to, soul, floorPay === true)
 }
 
 // ============ target: "all" ============
@@ -336,14 +392,18 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         const ids = settledList.map((t) => t.inst.instanceId)
         action = { ...action, picked: { ids, passed: ids, failed: [] } }
     }
-    // 1体も動かす前に全員ぶん聞き終える（中断後の再入で二重に取り除かないため）
+    // 1体も動かす前に全員ぶん聞き終える（中断後の再入で二重に取り除かないため）。coreFloorByPay の確認を先にする
+    for (const { pid, inst } of settledList) {
+        const amount = amountFor(inst, count, action.leaveAtLeast)
+        if (amount > 0 && floorPayFor(ctx, action, pid, inst, amount) === "asked") return
+    }
     for (const { pid, inst } of settledList) {
         if (amountFor(inst, count, action.leaveAtLeast) > 0 && soulFor(ctx, action, pid, inst, to) === "asked") return
     }
     for (const { pid, inst } of settledList) {
         const amount = amountFor(inst, count, action.leaveAtLeast)
         if (amount <= 0) continue
-        applyToIndividual(ctx, pid, inst, amount, to, soulFor(ctx, action, pid, inst, to) === true)
+        applyToIndividual(ctx, pid, inst, amount, to, soulFor(ctx, action, pid, inst, to) === true, floorPayFor(ctx, action, pid, inst, amount) === true)
     }
 }
 
@@ -352,7 +412,7 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
 const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     const { state, owner, self, sourceName, srcColors, srcType } = ctx
     const reentry = redirectReentryId(action)
-    const targetInstanceId = reentry ?? ctx.targetInstanceId ?? action.soulChoiceTarget
+    const targetInstanceId = reentry ?? ctx.targetInstanceId ?? action.soulChoiceTarget ?? action.floorPayTarget
     // 体数をカウンタで決める（「破棄した枚数と同じ数の相手のスピリットから1個ずつ」）。最初に一度だけ数えて固定する
     if (action.targetsCounter !== undefined) {
         const { targetsCounter, ...rest } = action
@@ -427,9 +487,11 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         // 「そのスピリットのコスト」を後ろで読むため、コアを取り除いた個体を書く（カード自体は動かない）
         recordMoved(state, [inst.cardId])
         recordLeftCost(state, inst.cardId, instBaseCost(inst))
+        const floorPay = floorPayFor(ctx, resume, pid, inst, amount)
+        if (floorPay === "asked") return true
         const soul = soulFor(ctx, resume, pid, inst, to)
         if (soul === "asked") return true
-        applyToIndividual(ctx, pid, inst, amount, to, soul)
+        applyToIndividual(ctx, pid, inst, amount, to, soul, floorPay === true)
         return false
     }
 
@@ -443,8 +505,8 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         }
         if (applyOne(found.pid, found.inst)) return
         if (picks > 1) {
-            const { soulChoiceTarget: _answered, ...withoutSoulTarget } = action
-            ctx.resolve(continueWith(ctx, { ...withoutSoulTarget, targets: picks - 1, excludeIds: [...excludeIds, found.inst.instanceId] }))
+            const { soulChoiceTarget: _answered, floorPayTarget: _answeredFloor, ...withoutAnsweredTarget } = action
+            ctx.resolve(continueWith(ctx, { ...withoutAnsweredTarget, targets: picks - 1, excludeIds: [...excludeIds, found.inst.instanceId] }))
         }
         return
     }
@@ -569,7 +631,7 @@ function spreadCandidatesFor(
 }
 
 // 選ばれた1つから1個だけ移す。実際に取れた数（0/1）を返す
-function takeOneFromSource(ctx: ActionCtx, s: RemoveSource, to: Dest, includeSoul = false): number {
+function takeOneFromSource(ctx: ActionCtx, s: RemoveSource, to: Dest, includeSoul = false, floorPayAnswer: boolean | undefined = undefined): number {
     const { state, owner, srcType } = ctx
     const player = state.players[s.pid]
     // 案B-inside: [ソウルコア]は明示的な指定でだけ動く。ここでは通常コアだけ移す
@@ -596,17 +658,17 @@ function takeOneFromSource(ctx: ActionCtx, s: RemoveSource, to: Dest, includeSou
     const sp = findBattler(player, s.inst!.instanceId)
     if (!sp) return 0
     const before = sp.cores
-    const taken = takeOneFromSpirit(ctx, s.pid, sp, to, includeSoul)
+    const taken = takeOneFromSpirit(ctx, s.pid, sp, to, includeSoul, floorPayAnswer)
     noteEmptied(ctx, s.pid, sp, before)
     return taken
 }
 
-function takeOneFromSpirit(ctx: ActionCtx, pid: PlayerId, sp: CardInstance, to: Dest, includeSoul: boolean): number {
+function takeOneFromSpirit(ctx: ActionCtx, pid: PlayerId, sp: CardInstance, to: Dest, includeSoul: boolean, floorPayAnswer: boolean | undefined = undefined): number {
     const { state, owner, srcType } = ctx
-    if (to === "void") return removeCoresToVoid(state, pid, sp, 1, owner, srcType)
-    if (to === "trash") return removeCoresToTrash(state, pid, sp, 1, owner, includeSoul, srcType)
+    if (to === "void") return removeCoresToVoid(state, pid, sp, 1, owner, srcType, floorPayAnswer)
+    if (to === "trash") return removeCoresToTrash(state, pid, sp, 1, owner, includeSoul, srcType, floorPayAnswer)
     if (to === "life") {
-        const taken = removeCores(state, pid, sp, 1, owner, srcType, undefined, true)
+        const taken = removeCores(state, pid, sp, 1, owner, srcType, undefined, true, floorPayAnswer)
         if (taken > 0) {
             const moved = Math.min(taken, state.players[pid].reserve)
             state.players[pid].reserve -= moved
@@ -614,7 +676,7 @@ function takeOneFromSpirit(ctx: ActionCtx, pid: PlayerId, sp: CardInstance, to: 
         }
         return taken
     }
-    return removeCores(state, pid, sp, 1, owner, srcType, includeSoul)
+    return removeCores(state, pid, sp, 1, owner, srcType, includeSoul, undefined, floorPayAnswer)
 }
 
 // target:"spread" と downTo（1個ずつ委譲された結果）の共通解決。pids/from/to/filter/leaveAtLeast/chooserは
@@ -680,21 +742,25 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         // どちらの陣営からでも選べるときは、奪う側の得になる相手側を優先する
         const oppSide = candidates.filter((c) => c.pid !== chooserPid)
         const picked = pickAutoSource(state, drainPid === undefined && oppSide.length > 0 ? oppSide : candidates, hurting)
+        const floorPay = picked.kind === "spirit" ? floorPayFor(ctx, { ...action, spreadRemaining: left, excludeIds }, picked.pid, picked.inst!, 1) : false
+        if (floorPay === "asked") return
         const soul = picked.kind === "spirit" ? soulFor(ctx, { ...action, spreadRemaining: left, excludeIds }, picked.pid, picked.inst!, to) : false
         if (soul === "asked") return
-        const taken = takeOneFromSource(ctx, picked, to, soul)
+        const taken = takeOneFromSource(ctx, picked, to, soul, floorPay === true)
         step(left - (taken > 0 ? 1 : 0), taken > 0 ? excludeIds : [...excludeIds, sourceIdOf(picked)])
     }
 
     // 対話の再入：選ばれた1つから1個取り、続きを解決する
-    const reTarget = targetInstanceId ?? action.soulChoiceTarget
+    const reTarget = targetInstanceId ?? action.soulChoiceTarget ?? action.floorPayTarget
     if (action.spreadRemaining !== undefined && reTarget !== undefined) {
         const candidates = candidatesOf()
         const chosen = candidates.find((c) => sourceIdOf(c) === reTarget)
         if (chosen) {
+            const floorPay = chosen.kind === "spirit" ? floorPayFor(ctx, action, chosen.pid, chosen.inst!, 1) : false
+            if (floorPay === "asked") return
             const soul = chosen.kind === "spirit" ? soulFor(ctx, action, chosen.pid, chosen.inst!, to) : false
             if (soul === "asked") return
-            takeOneFromSource(ctx, chosen, to, soul)
+            takeOneFromSource(ctx, chosen, to, soul, floorPay === true)
         }
         step(action.spreadRemaining - 1, action.excludeIds ?? [])
         return
@@ -788,9 +854,21 @@ const resolveAny = (ctx: ActionCtx, action: RemoveCoresAction): void => {
 const removeCoresHandler: ActionHandler<"removeCores"> = (ctx, action0) => {
     const { state, owner, opp, srcType } = ctx
     // [ソウルコア]の質問の答えが戻ってきた再入：答えを記録して続きを解決する
-    const action: RemoveCoresAction = action0.soulChoiceTarget !== undefined && ctx.chosenOption !== undefined
+    let action: RemoveCoresAction = action0.soulChoiceTarget !== undefined && ctx.chosenOption !== undefined
         ? { ...action0, soulAnswers: { ...action0.soulAnswers, [action0.soulChoiceTarget]: ctx.chosenOption.includes("[ソウルコア]を含める") } }
         : action0
+    // coreFloorByPay の質問の答えが戻ってきた再入：答えを記録して続きを解決する
+    action = action.floorPayTarget !== undefined && ctx.chosenOption !== undefined
+        ? { ...action, floorPayAnswers: { ...action.floorPayAnswers, [action.floorPayTarget]: ctx.chosenOption.includes("見せる") } }
+        : action
+    // 見せる手札を選ぶ選択の再入：見せて（コストを払って）払い済みと記録する
+    if (action.floorPayRevealPick && action.floorPayTarget !== undefined && ctx.chosenCardIndex !== undefined) {
+        const found = findSpiritAny(state, action.floorPayTarget)
+        const cardId = found ? state.players[found.pid].hand[ctx.chosenCardIndex] : undefined
+        if (found && cardId !== undefined) revealFloorPayCard(state, found.pid, cardId)
+        const { floorPayRevealPick: _picking, ...rest } = action
+        action = { ...rest, floorPayAnswers: { ...rest.floorPayAnswers, [rest.floorPayTarget!]: "paid" } }
+    }
     recordEmptiedSpirits(state, action.emptiedSoFar ?? 0)
     if (action.count === "any") {
         resolveAny(ctx, action)

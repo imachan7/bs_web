@@ -883,6 +883,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `costSpendableOn`（fn）：支払い（コスト・置くコア）に使えるコアの数。コアの下限（天守閣・マサムネの coreFloorByCost など）と[ソウルコア]を除く（#743）。
 - `costSpendableField`（fn）
 
+## server/src/logic/coreRemoval.ts
+
+- `canTakeCoresFrom`（fn）：相手のスピリットからコアを奪う効果が、そのスピリットに届くか（＝耐性で弾かれないか）。
+- `removeCores`（fn）：コアを取り除き、維持コア（Lv1）を下回ったら消滅させる。
+- `removeCoresToTrash`（fn）：コアを取り除いて持ち主のトラッシュへ置き、維持コア（Lv1）を下回ったら消滅させる。actorPid の扱いは removeCores と同じ
+- `takeCoresFromSpirit`（fn）
+- `removeCoresToVoid`（fn）：コアを取り除いてボイドへ送る（消滅させる。リザーブ・トラッシュどちらも増えない）。
+- `coreFloorFor`（fn）：globalConstraint "coreFloorByCost"：有効な発生源があれば、スピリット上のコアはそのカードのコスト（Lv1コスト）を下回るまで取り除けない。
+
 ## server/src/logic/counted.ts
 
 - `countedAmount`（fn）
@@ -1275,12 +1284,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fireBounceTriggers`（fn）：移した後の通知：バーストとしてセットした。**選択待ちで中断したら残りを再開スタックへ送る**（docs/design/RESUME_STACK.md）
 - `returnSpiritToDeckTop`（fn）：スピリットを持ち主のデッキの一番上へ戻す。破壊ではないため onDestroy は誘発しない。
 - `returnSpiritToDeckBottom`（fn）：スピリットをデッキの一番下へ戻す（returnSpiritToDeckTop のデッキ下版）。
-- `canTakeCoresFrom`（fn）：相手のスピリットからコアを奪う効果が、そのスピリットに届くか（＝耐性で弾かれないか）。
-- `removeCores`（fn）：コアを取り除き、維持コア（Lv1）を下回ったら消滅させる。
-- `removeCoresToTrash`（fn）：コアを取り除いて持ち主のトラッシュへ置き、維持コア（Lv1）を下回ったら消滅させる。actorPid の扱いは removeCores と同じ
-- `takeCoresFromSpirit`（fn）
-- `removeCoresToVoid`（fn）：コアを取り除いてボイドへ送る（消滅させる。リザーブ・トラッシュどちらも増えない）。
-- `coreFloorFor`（fn）：globalConstraint "coreFloorByCost"：有効な発生源があれば、スピリット上のコアはそのカードのコスト（Lv1コスト）を下回るまで取り除けない。
 
 ## server/src/logic/revive.ts
 
@@ -1334,6 +1337,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `recordBp`（fn）：1体を BP+（このターン／このバトルの間）。ownerPid＝効果を出した側
 - `braveCompositeOf`（fn）：ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
 - `refreshLevelAsOverrides`（fn）
+
+## server/src/logic/state/coreFloorPay.ts
+
+- `coreFloorPayApplicable`（fn）：この個体へのこの除去に coreFloorByPay が効くか（エントリが有効で、払えて、この除去でLv1コストを下回る）。
+- `revealFloorPayCard`（fn）：見せるコストの支払い（手札の1枚を見せる。移さず lastMoved に載せる）。revealHandCard ハンドラと同じ中身
+- `coreFloorPayFor`（fn）：床の値（Lv1コスト）を返す。対話の確認（removeCores アクション）を通った答えは answer で受け取る。
 
 ## server/src/logic/state/exhaust.ts
 
