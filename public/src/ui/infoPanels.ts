@@ -336,6 +336,12 @@ export function renderBattle(view: GameView): void {
                 message = `⚔ ${m.name}（BP${bp}）はブロックされました。${blockerText}相手の対応を待っています…`
             }
         }
+    } else if (isDefender && view.pendingChoice) {
+        // ライフで受けたあとのバースト・アタック時の効果などの選択待ちの間は、ブロックの案内を出さない
+        // （「ライフで受ける」のボタンは選択待ちの間は出さないので、案内だけ残って食い違っていた。2026-12-02 ユーザー指摘）
+        message = view.pendingChoice.pid === view.you
+            ? `⚔ ${m.name}（BP${bp}）のアタックを処理中。選択してください。`
+            : `⚔ ${m.name}（BP${bp}）のアタックを処理中。相手の選択を待っています…`
     } else if (isDefender) {
         if (view.isFlashTiming && !hasPriority) {
             message = `⚔ ${m.name}（BP${bp}）がアタック中。相手がフラッシュの優先権を持っています…`

@@ -992,7 +992,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
             const addedLogs = view.log.slice(snap.current.logLen)
             for (const line of addedLogs) {
                 // 不発メッセージは演出を出さない
-                if (line.includes("いなかった") || line.includes("しなかった") || line.includes("できなかった") || line.includes("持たない")) continue
+                if (line.includes("いなかった") || line.includes("しなかった") || line.includes("できなかった") || line.includes("持たない") || line.includes("防いだ")) continue
                 const kw = detectKeywordFromText(line)
                 if (!kw || PASSIVE_KEYWORDS.has(kw) || kw === "kyoshu") continue
                 const myName = view.players[view.you].name

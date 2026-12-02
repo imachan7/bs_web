@@ -112,20 +112,15 @@ export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     levelup: { label: "レベルアップ", caption: "レベル上限解放", color: "#E2B857", style: "awaken" },
 }
 
-// 攻撃宣言時に自動検出すべき代表的な攻撃系キーワード（優先度順）
+// 攻撃宣言の時点で演出を出すキーワード（優先度順）。アタック宣言そのもので効果が出るものだけ。
+// 【呪撃】【呪滅撃】（ブロックされてバトルの後）・【聖命】（ライフを減らしたとき）・【光芒】（バトル終了時）などは、
+// 持っているだけで出すと発揮していないのに演出が出る（2026-12-02 ユーザー指摘）。発揮したときのログで出す（sync.ts の 5）
 // ※【強襲】はコスト（ネクサス疲労）を支払って解決した瞬間に専用検出で発火させるためここには入れない
 export const ATTACK_CHECK_KEYWORDS: readonly Keyword[] = [
     "clash",
     "daifunsai",
     "funsai",
     "bofu",
-    "seimei",
-    "jumetsugeki",
-    "jugeki",
-    "batto",
-    "rensa",
-    "makobo",
-    "kobo",
 ]
 
 // ラベル長降順でログ・見出しからキーワード名を照合するテーブル
