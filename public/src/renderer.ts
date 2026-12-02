@@ -859,10 +859,14 @@ export function render(view: GameView, ui: UiState): void {
             text.textContent = `${thenPay.timing === "flash" ? "フラッシュ" : "メイン"}：${magicEffectText(thenPay.cardId, thenPay.timing)}`
             choiceOptionsEl.appendChild(text)
         }
-        for (const opt of myPendingChoice.options ?? []) {
+        for (const [i, opt] of (myPendingChoice.options ?? []).entries()) {
             const b = document.createElement("button")
             b.dataset.option = opt
-            b.textContent = opt
+            // 同時誘発の解決順（triggerOrder）は、カード名だけではどの効果か分からないので
+            // 絵・名前・効果文を並べた札にする（2026-11-27 ユーザー指摘）
+            const src = myPendingChoice.triggerOrder?.cards?.[i]
+            if (src) appendTriggerOrderCard(b, src)
+            else b.textContent = opt
             choiceOptionsEl.appendChild(b)
         }
         show("choice-options", true)
@@ -1428,12 +1432,70 @@ function extractEffectExcerpt(card: CardData | null, processLabel: string, headi
     return out.join("\n")
 }
 
+// 同時誘発の解決順の札：左にカードの絵、右にカード名（太字）とその効果の文
+function appendTriggerOrderCard(b: HTMLButtonElement, src: { cardId: string; effectId?: string }): void {
+    const card = master(src.cardId)
+    b.classList.add("trigger-order-card", "tip-card")
+    b.dataset.cardId = src.cardId
+    const artUrl = cardImageUrl(src.cardId, "md")
+    if (artUrl) {
+        const img = document.createElement("img")
+        img.src = artUrl
+        img.srcset = cardImageSrcset(src.cardId) ?? ""
+        img.alt = ""
+        img.className = "trigger-order-thumb"
+        img.onerror = () => img.remove()
+        b.appendChild(img)
+    }
+    const body = document.createElement("span")
+    body.className = "trigger-order-body"
+    const name = document.createElement("span")
+    name.className = "trigger-order-name"
+    name.textContent = card.name
+    const text = document.createElement("span")
+    text.className = "trigger-order-text"
+    text.textContent = triggerOrderEffectText(card, src.effectId)
+    body.append(name, text)
+    b.appendChild(body)
+}
+
+// 誘発の種類 → 印刷された見出しの語（shared/rules/effectHeading.ts と同じ対応）
+const TRIGGER_HEADINGS: Record<string, string> = {
+    onAttack: "アタック時",
+    onBlock: "ブロック時",
+    onSummon: "召喚時",
+    onDestroy: "破壊時",
+    onBattleEnd: "バトル終了時",
+    onBattleStart: "バトル時",
+}
+
+function triggerOrderEffectText(card: CardData, effectId?: string): string {
+    if (effectId !== undefined) {
+        const entry = card.effects.find((e) => e.id === effectId)
+        const heading = entry !== undefined && "trigger" in entry ? TRIGGER_HEADINGS[entry.trigger] : undefined
+        const excerpt = heading !== undefined ? extractEffectExcerpt(card, "", heading) : null
+        if (excerpt !== null) return excerpt
+    }
+    return card.effect
+}
+
 function renderPendingChoiceBanner(
     el: HTMLElement,
     view: GameView,
     choice: NonNullable<GameView["pendingChoice"]>,
     isOpp: boolean,
 ): void {
+    // 同時誘発の解決順は発生源が選択肢ごとに違うので「処理中」の欄にカードを出さず、prompt だけ出す
+    if (!isOpp && choice.triggerOrder) {
+        const wrap = document.createElement("div")
+        wrap.className = "choice-ctx-wrap"
+        const prompt = document.createElement("div")
+        prompt.className = "choice-ctx-prompt"
+        prompt.textContent = choice.prompt
+        wrap.appendChild(prompt)
+        el.replaceChildren(wrap)
+        return
+    }
     const src = resolveChoiceSource(view, choice)
     const card = src.cardId ? master(src.cardId) : null
     const processLabel = detectProcessLabel(choice, src.heading, src.baseLabel, card)

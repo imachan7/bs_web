@@ -487,6 +487,24 @@ export function resolveInOrder<T>(
     }
 }
 
+// 誘発バッチの1グループから、画面に効果文を出すための発生源（カードと効果）を引く。
+// 効果idは「カードid-e番号」の形なので、前半が実在カードならそれが発生源
+function triggerOrderSourceCard(
+    state: GameState,
+    frames: ResumeFrame[],
+): { cardId: string; effectId?: string } | null {
+    const first = frames.find((f): f is Extract<ResumeFrame, { kind: "action" }> => f.kind === "action")
+    if (!first) return null
+    if (first.effectId !== undefined) {
+        const m = /^(.+)-e\d+$/.exec(first.effectId)
+        if (m && CARD_DB.has(m[1]!)) return { cardId: m[1]!, effectId: first.effectId }
+    }
+    const self = first.selfInstanceId !== null ? findInstanceAnywhere(state, first.selfInstanceId) : undefined
+    if (self) return { cardId: self.cardId, ...(first.effectId !== undefined ? { effectId: first.effectId } : {}) }
+    if (first.burst) return { cardId: first.burst.cardId, ...(first.effectId !== undefined ? { effectId: first.effectId } : {}) }
+    return null
+}
+
 // 誘発バッチの再開：残りが2件以上ならターンプレイヤーに解決順を聞き、
 // 選ばれた1件を解決フレームとして積む。残りはまたバッチとして積み直すので、
 // **1件解決するごとに聞き直す**（docs/design/TIMING_CHART.md §0-3）。
@@ -511,7 +529,7 @@ export function resumeTriggerBatch(
                 candidates: [],
                 options: groups.map((g) => g.label),
                 optional: false, // 解決順は必ず決める（スキップさせない）
-                triggerOrder: { count: groups.length },
+                triggerOrder: { count: groups.length, cards: groups.map((g) => triggerOrderSourceCard(state, g.frames)) },
                 action: { type: "noop" },
                 selfInstanceId: null,
             })

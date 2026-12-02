@@ -1848,6 +1848,39 @@ button:active {
     content: "💠 ";
 }
 
+/* ---- 同時誘発の解決順（PendingChoice.triggerOrder）：絵・名前・効果文を並べた札 ---- */
+#choice-options .trigger-order-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    min-height: 44px;
+}
+#choice-options .trigger-order-thumb {
+    width: 64px;
+    flex: none;
+    border-radius: 3px;
+    display: block;
+}
+#choice-options .trigger-order-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+#choice-options .trigger-order-name {
+    font-weight: 700;
+}
+#choice-options .trigger-order-text {
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    /* 効果文は長くなりうるので4行ぶんの高さでスクロールさせる */
+    max-height: 5.6em;
+    overflow-y: auto;
+}
+
 /* ---- 増減式の選択（PendingChoice.stepper） ----
    トラッシュに置くコアの数のように「どれを選ぶか」でなく個数だけを決めるものを、
    ボタンの列ではなく −／＋ で選ばせる。候補が20個を超えることがあるため */
