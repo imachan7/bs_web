@@ -6,6 +6,7 @@ import { effectiveCost, hasMagicRestriction, ownFieldSymbolColors } from "../../
 import { attachCardArt } from "../cardArt"
 import { ownHandKeyword, zoneSpiritEffectsDisabled, hasHandKeywordGrant, flashSummonFromHandNow, hasKeyword, burstSetCoresRequired, timedFlashLocked, timedMagicLocked, magicColorBanned, isFlashLockedFor, handCardBanned, onlyUsableDenial, magicUseWindowDenial } from "../../../shared/rules"
 import { handBurstEffectDenial } from "../../../shared/handBurstEffect"
+import { minLevelCores } from "../../../shared/rules/activation"
 import { payableFieldCores, payingAltPay } from "./paying"
 import { master, UiState, $ } from "../renderer"
 
@@ -71,8 +72,10 @@ export function handCardEl(
     {
         const m = master(cardId)
         const cost = effectiveCost(view, view.you, m)
-        const lv1 = m.levels.find((l) => l.level === 1)
-        const need = cost + (lv1 ? lv1.cores : 0)
+        // 置くコアはいちばん低いレベルのぶん（アルティメットは Lv3 から。Lv1 で数えるとアルティメットの置くコアが0になり、
+        // 足りないのに使える表示になっていた。2026-12-02 ユーザー指摘）。サーバーの召喚と同じ minLevelCores
+        const minLv = m.levels.reduce<(typeof m.levels)[number] | undefined>((best, l) => (best === undefined || l.level < best.level ? l : best), undefined)
+        const need = cost + minLevelCores(m)
         // 神速：静的に持つか、grantKeywordToHandCardで一時付与されているか、
         // 場の発生源から継続的に与えられているか（緑芽吹く原野Lv2。判定はサーバーと同一の共有実装）
         const flashSummonable =
@@ -108,7 +111,7 @@ export function handCardEl(
             (myMainFree) ||
             (inFlash && !flashLocked && ((m.type === "magic" && m.flash) || flashSummonable || resshinsokuReady))
 
-        const isUsableState = !view.pendingChoice && onlyUsableDenial(view, view.you, cardId) === null && !magicColorLocked && !magicBattleLocked && isTimingValid
+        const isUsableState = !view.pendingChoice && !(isHand && view.summonConditionUnmet?.includes(cardId)) && onlyUsableDenial(view, view.you, cardId) === null && !magicColorLocked && !magicBattleLocked && isTimingValid
         const usable = isUsableState && (resshinsokuReady || reserve >= need)
         const usableField = isUsableState && !usable && (reserve + fieldCores >= need)
         const unusable = !usable && !usableField
@@ -132,7 +135,7 @@ export function handCardEl(
         
         // スマホの欄に出す、必要なコアと払える元の見比べ（手札のカードは小さく「盤面コア必要」のバッジを隠している。2026-11-25 ユーザー指摘）
         if (isUsableState && need > 0) {
-            const lvPart = lv1 && lv1.cores > 0 && m.type !== "magic" ? `＋Lv1の${lv1.cores}` : ""
+            const lvPart = minLv && minLv.cores > 0 && m.type !== "magic" ? `＋Lv${minLv.level}の${minLv.cores}` : ""
             const fromField = Math.max(0, need - reserve)
             // 場のコアは、リザーブで足りないときだけ出す（足りるときに場の合計を出しても見比べに要らない）
             const fieldPart = reserve >= need ? "" : usableField ? ` → 場から${fromField}` : `・場 ${fieldCores}`
