@@ -156,7 +156,7 @@ export function playUltimateTriggerVfx(
     verdictSub.className = "pc-vfx-ut-verdict-sub"
     verdictSub.textContent =
         overall === "hit"
-            ? "クリティカルヒット効果発揮"
+            ? "コストが低いのでヒット"
             : guarded
                 ? "トリガーカウンターによりガード"
                 : overall === "guard"

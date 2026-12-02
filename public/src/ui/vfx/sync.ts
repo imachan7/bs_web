@@ -615,6 +615,21 @@ export function previewBattleVfx(kind: string): void {
 // ---------------------------------------------------------------------------
 
 // renderer.ts の render() 末尾（フィールドDOM描画完了後）から毎回呼ぶ
+// サーバーは【トリガーカウンター】でガードしたとき、ガードの判定を先に出してからカウンターのマジックを解決する。
+// 画面では「カウンターを使った → ガードになった」の順に見せる（2026-12-02 ユーザー指摘）
+function counterBeforeGuard(events: GameEvent[]): GameEvent[] {
+    const out = [...events]
+    for (let i = 0; i < out.length; i++) {
+        const ev = out[i]!
+        if (ev.type !== "uTrigger" || ev.guarded !== true) continue
+        const j = out.findIndex((e, k) => k > i && e.type === "magic" && e.timing === "triggerCounter")
+        if (j === -1) continue
+        out.splice(i, 1)
+        out.splice(j, 0, ev)
+    }
+    return out
+}
+
 export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
     const allInsts = collectFieldInstances(view)
     const currentFieldIds = new Set(allInsts.map((x) => x.inst.instanceId))
@@ -752,7 +767,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
 
         // 4. ゲームイベント別演出を発生順にキュー積載（マジック→破壊→破壊時効果→ドロー等の派生連鎖を順番に可視化）
         const hasNonDrawEvents = newEvents.some((e) => e.type !== "draw") || queue.length > 0
-        for (const ev of newEvents) {
+        for (const ev of counterBeforeGuard(newEvents)) {
             const isMine = ev.pid === view.you
             switch (ev.type) {
                 case "magic": {
