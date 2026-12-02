@@ -44,7 +44,7 @@ import { renderField } from "./ui/fieldCard"
 import { renderCardDock } from "./ui/cardDock"
 import { layoutSpirits, revealBattlingSpirits, saveSpiritScroll } from "./ui/spiritLayout"
 import { syncEffectNotice, showEffectEvent, clearEffectNotice, setNoticeSkip } from "./ui/effectNotice"
-import { syncBattleVfx } from "./ui/battleVfx"
+import { onVfxQueueIdle, syncBattleVfx } from "./ui/battleVfx"
 import { renderHand } from "./ui/hand"
 import { renderInfo, renderBurst, renderBattle, flashBurstReveal, blockObligationReason } from "./ui/infoPanels"
 export { activeConstraints, cantActByTimed, hasArmorAgainst, hasGlobalConstraint, hasKeyword, instHasCost, instHasColor, isUntargetableByOpponent }
@@ -594,6 +594,7 @@ function skipNotice(): boolean {
 }
 setNoticeSkip(skipNotice)
 let effectNoticeEvents: GameEvent[] = []
+let deferredNotices: NoticeStep[] | null = null
 function isVfxQueueHandlingEvents(): boolean {
     if (typeof document === "undefined") return false
     const mode = document.documentElement.dataset.vfx
@@ -667,7 +668,19 @@ function processNewEvents(view: GameView): Set<PlayerId> {
     if (newEvents.length > 0) {
         lastEventSeq = newEvents.reduce((max, ev) => Math.max(max, ev.seq), lastEventSeq)
     }
-    if (steps.length > 0) playNotices(steps)
+    if (steps.length > 0) {
+        // 演出の列が同じ出来事を再生している間は、通知（効果の結果の帯など）を出さずに待たせる。同時に出て重なり、
+        // 結果の文が演出より先に出ていた（2026-12-03 ユーザー指摘：相手のリューマン・ウィソードの召喚）。
+        // 演出の列はこの描画の最後（syncBattleVfx）で積まれるので、積み終えてから判断する
+        if (vfxHandled) {
+            deferredNotices = steps
+            window.setTimeout(() => onVfxQueueIdle(() => {
+                if (deferredNotices !== steps) return
+                deferredNotices = null
+                playNotices(steps)
+            }), 0)
+        } else playNotices(steps)
+    }
     if (!vfxHandled) flushPendingLeaves(view)
     closeStaleDetails()
     effectNoticeEvents = newEvents
