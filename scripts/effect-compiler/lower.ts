@@ -11,6 +11,8 @@ import { splitBlocks } from "./blocks"
 import { compileKeywordBlock } from "./keywords"
 import { kindForBlock } from "./kinds"
 import type { KindRule } from "./kinds"
+import { burstRuleFor } from "./kinds"
+import { continuousForBlock } from "./continuous"
 import { splitClauses } from "./clauses"
 import { tryVerbs } from "./verbs/index"
 import { parseBpWithExternalDuration } from "./verbs/bp"
@@ -45,6 +47,22 @@ function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null)
 
     const body = effect.slice(block.body.start, block.body.end).replace(/^\n+/, "").replace(/\n+$/, "")
     if (body === "") return fail("ブロックに本文が無い")
+    // 【バースト：条件】のブロック（単位G1）。外枠は見出しの条件の文言から決まり、本文は
+    // thenPay の定型と1文の動詞だけを読む（複数の文は手書きが欄に折り込む形に割れるため）
+    if (block.burst !== null) return compileBurstBlock(block, body, fail)
+    // 「〜として扱う」の常在の効果（単位G1）。見出しだけでは種類が決まらず、本文の定型で決まる
+    const cont = continuousForBlock(block, body)
+    if (cont !== null) {
+        const m = cont.body.exec(body)
+        if (m === null) return fail("常在の効果の規則の本文の照合に失敗した")
+        const entryEffect: Record<string, unknown> = { ...cont.outer(m) }
+        if (cont.takesLevels) entryEffect.levels = block.levels
+        return {
+            entries: [
+                { effect: entryEffect as CompileResult["entries"][number]["effect"], spans: [block.span], rules: [cont.id] },
+            ],
+        }
+    }
     const rule = kindForBlock(block, body)
     if (!rule) return fail("見出しから効果の種類が1通りに決まらない（kinds の規則なし）")
     // 本文の頭の定型が trigger の一部になる規則（単位K『バトル中の見出し』。「BPを比べ相手の
@@ -136,6 +154,52 @@ function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null)
     return {
         entries: [
             { effect: entryEffect as CompileResult["entries"][number]["effect"], spans, rules: [rule.id, ...verbRules] },
+        ],
+    }
+}
+
+// 【バースト：条件】のブロック（単位G1）。見出しの条件の文言から外枠（kinds の BURST_RULES）を
+// 決め、本文は「その後コストを支払うことで、このカードのフラッシュ/メイン効果を発揮する。」の
+// 定型（→手書きの thenPay 欄）を除いた残りが1文で verbs に読めるときだけエントリを作る。
+// 2文以上の本文は、手書きが「その後」を thenDrawFixed・returnSelfToHandAfter などの欄に折り込む
+// 形と sequence に割れるため1通りに決まらず、ブロック全体を unparsed にする
+const THEN_PAY_RE = /その後コストを支払うことで、このカードの(フラッシュ|メイン)効果を発揮する。$/
+
+function compileBurstBlock(
+    block: Block,
+    body: string,
+    fail: (reason: string) => CompileResult["unparsed"][number],
+): { entries: CompileResult["entries"] } | CompileResult["unparsed"][number] {
+    const rule = burstRuleFor(block.burst!)
+    if (!rule) return fail(`【バースト：${block.burst}】の条件の文言が1通りに決まらない（kinds の規則なし）`)
+    let bodyText = body
+    let thenPay: "main" | "flash" | null = null
+    const pay = THEN_PAY_RE.exec(bodyText)
+    if (pay) {
+        thenPay = pay[1] === "フラッシュ" ? "flash" : "main"
+        bodyText = bodyText.slice(0, pay.index).replace(/\n+$/, "")
+    }
+    if (bodyText === "") return fail("バーストの本文が thenPay の定型だけである")
+    const periods = bodyText.match(/。/g)?.length ?? 0
+    if (periods >= 2) return fail("バーストの本文が2文以上である（手書きが欄に折り込む形と sequence に割れるため未対応）")
+    if (periods !== 1) return fail(`バーストの本文が1文でない（句点 ${periods} 個）`)
+    const ctx = { block, nouns: [] }
+    const verbResult = tryVerbs(bodyText, ctx)
+    if (!("parsed" in verbResult)) return fail(`バーストの本文の動詞が読めない（${verbResult.reason}）`)
+    // 条件は節の頭の語句から（phrases/condition の値を手書きデータの condition 欄にそのまま入れる）
+    const prefix = readPrefix(bodyText, ctx)
+    const condition = prefix?.condition ?? null
+    const entryEffect: Record<string, unknown> = { ...rule.outer }
+    if (condition !== null) entryEffect.condition = condition
+    entryEffect.action = verbResult.parsed.value
+    if (thenPay !== null) entryEffect.thenPay = thenPay
+    return {
+        entries: [
+            {
+                effect: entryEffect as CompileResult["entries"][number]["effect"],
+                spans: [block.span],
+                rules: [rule.id, verbResult.parsed.rule],
+            },
         ],
     }
 }

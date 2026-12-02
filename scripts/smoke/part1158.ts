@@ -161,9 +161,8 @@ console.log("=== 3. バトル中の見出し: 本文の頭「BPを比べ…破�
         { cardId: "BS01-X03", pick: (b) => b.heading === "このスピリットのアタック時", expected: { kind: "triggered", trigger: "onBattleWin", heading: "attack" } },
         { cardId: "BS02-041", pick: (b) => b.heading === "このスピリットのブロック時", expected: { kind: "triggered", trigger: "onBattleWin", heading: "block" } },
         { cardId: "BS10-072", pick: (b) => b.heading === "このスピリットのブロック時" && b.whileCombined, expected: { kind: "triggered", trigger: "onBattleWin", heading: "block" } },
-        // 【合体時】『このスピリットの合体アタック時』×「BPを比べ…」は開発用では 1通りだが、
-        // 規則にすると確認用で 1枚が食い違いに後戻りするため規則にしていない（kinds.ts のコメント参照）
-        { cardId: "BS14-069", pick: (b) => b.heading === "このスピリットの合体アタック時", expected: null },
+        // 【合体時】『このスピリットの合体アタック時』×「BPを比べ…」は開発用で1通り（単位G1 で規則にした。2026-12-02 メインループ判定）
+        { cardId: "BS14-069", pick: (b) => b.heading === "このスピリットの合体アタック時", expected: { kind: "triggered", trigger: "onBattleWin", heading: "attack" } },
         // --- 1通りに決まらない組は null（読めなかった扱い） ---
         // 『このスピリットのバトル時』×「BPを比べ…」は 14件の onBattleWin に対し BS01-025 の1件が kind:"battleWon"
         { cardId: "BS01-025", pick: (b) => b.heading === "このスピリットのバトル時", expected: null },

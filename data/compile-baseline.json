@@ -1319,7 +1319,6 @@
         "BS14-102",
         "BS14-103",
         "BS14-104",
-        "BS14-105",
         "BS14-106",
         "BS14-107",
         "BS14-108",
@@ -1906,7 +1905,6 @@
         "BS21-056",
         "BS21-057",
         "BS21-058",
-        "BS21-059",
         "BS21-060",
         "BS21-061",
         "BS21-062",
@@ -2825,6 +2823,16 @@
         "KF-09": {
             "class": "sameMeaning",
             "reason": "破壊時の「自分のスピリット1体」に手書きが excludeSelf を付けている。破壊時の自身を選べるかは手書きの判断であり、コンパイラは効果文からは読み取れない",
+            "issue": ""
+        },
+        "BS21-059": {
+            "class": "sameMeaning",
+            "reason": "手書きは kind:\"battleWon\"（role:attacker・selfOnly）、コンパイラは triggered/onBattleWin（heading:attack）。同じ「BPを比べ相手のスピリットだけを破壊したとき」の2通りの書き方で、型の統一の候補（2026-12-02 メインループ判定）",
+            "issue": ""
+        },
+        "BS14-105": {
+            "class": "compiler",
+            "reason": "バーストの本文「相手のスピリット1体をデッキの上に戻す。」を verb.returnDeckTop が count 無しの return に読むのに対し、このカードの手書きは count:1 を書く。verb.returnDeckTop の規則は開発用の triggered/magic の手書き3件が count を書かない根拠で作られており、バーストの手書きと割れる。verbs/returnCard.ts・normalize.ts は単位G1 の担当外のため直せない",
             "issue": ""
         }
     }

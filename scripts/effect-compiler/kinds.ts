@@ -168,19 +168,79 @@ export const KIND_RULES: KindRule[] = [
         outer: { kind: "triggered", trigger: "onBattleWin", heading: "block" },
         bodyPrefix: BP_WIN_PREFIX,
     },
+    // 単位K の積み残し（2026-12-02 メインループ決定）：開発用では 3件とも triggered/onBattleWin
+    // の1通り。確認用で 1枚（battleWon 形のブレイヴ）が食い違いに後戻りするが、その1枚は
+    // data/compile-baseline.json の triage に載せてメインループが判定する
+    {
+        id: "kind.onBattleWinAttackCombined",
+        source:
+            "開発用の弾の手書きの機械集計：【合体時】『このスピリットの合体アタック時』で本文が「BPを比べ相手のスピリットだけを破壊したとき、」で始まる 3件（BS10-063・BS10-065・BS14-069。見出しに Lv は無く手書きの levels は null）の外枠は {kind:\"triggered\",trigger:\"onBattleWin\",heading:\"attack\"}＋whileCombined 1通り",
+        example: { cardId: "BS10-063", text: "【合体時】『このスピリットの合体アタック時』" },
+        headers: [{ timing: null, heading: "このスピリットの合体アタック時", whileCombined: true }],
+        takesLevels: "null",
+        outer: { kind: "triggered", trigger: "onBattleWin", heading: "attack" },
+        bodyPrefix: BP_WIN_PREFIX,
+    },
     // 規則にしなかった組（開発用の弾で手書きが1通りに決まらなかったもの。すべて unparsed のまま）：
     // ・『このスピリットのバトル時』×「BPを比べ…」：14件が triggered/onBattleWin に対し BS01-025 の
     //   1件だけが kind:"battleWon" に割れる
     // ・『このスピリットのアタック時』『バトル時』×【合体時】×「BPを比べ…」：triggered/onBattleWin と
     //   kind:"battleWon" に割れる（X005A・BS13-053 など）
+    // ・『このスピリットのアタック時』『バトル時』×【合体時】×「BPを比べ…」：triggered/onBattleWin と
+    //   kind:"battleWon" に割れる（X005A・BS13-053 など）
     // ・『このスピリットのアタック/ブロック時』：onAttack＋onBlock の2エントリに読み替えられ、
     //   eventTarget が use/ignore に割れる（BS05-X18・BS12-X04）
     // ・『このスピリットのブロック時』『バトル時』×その他の本文：eventTarget が use/ignore に割れる
-    // ・【合体時】『このスピリットの合体アタック時』×「BPを比べ…」：開発用では 3件
-    //   （BS10-063・BS10-065・BS14-069）とも triggered/onBattleWin に 1通りだが、この規則を
-    //   入れると確認用で 1枚（battleWon 形のブレイヴ）が食い違いに後戻りする（audit --check で
-    //   検出）。--check の後戻りなしを優先して規則にしない
 ]
+
+// ---- 【バースト：条件】の行（単位G1。見出しの条件の文言 → kind:"burst" の外枠） ----
+// 手書きは kind:"burst"＋event（＋subjectSide・byOpponentEffectOnly）＋本文の action。条件の文言
+// ごとに手書きの外枠を数え、1通りに決まったものだけ規則にする。本文・thenPay の定型は lower が読む
+export type BurstRule = {
+    id: string // 部品.内容
+    source: string // 出典＝手書きデータの機械集計の件数
+    example: { cardId: string; text: string } // この規則で読める実在の見出し行（開発用の弾）
+    condition: string // 【バースト：の後の文言
+    outer: Record<string, unknown> // 手書きデータの欄の形そのまま（kind:"burst" と event を含む）
+}
+
+export const BURST_RULES: BurstRule[] = [
+    {
+        id: "burst.ownLifeDamaged",
+        source:
+            "開発用の弾の手書きの機械集計：【バースト：自分のライフ減少後】のブロック 21件の手書きの外枠は {kind:\"burst\",event:\"ownLifeDamaged\"} の1通り（condition・thenPay など本文から来る欄は除く）",
+        example: { cardId: "SD06-007", text: "【バースト：自分のライフ減少後】" },
+        condition: "自分のライフ減少後",
+        outer: { kind: "burst", event: "ownLifeDamaged" },
+    },
+    {
+        id: "burst.opponentSummonEffectResolved",
+        source:
+            "開発用の弾の手書きの機械集計：【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】のブロック 13件の手書きの外枠は {kind:\"burst\",event:\"opponentSummonEffectResolved\"} の1通り",
+        example: { cardId: "SD06-010", text: "【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】" },
+        condition: "相手の『このスピリット/ブレイヴの召喚時』発揮後",
+        outer: { kind: "burst", event: "opponentSummonEffectResolved" },
+    },
+    {
+        id: "burst.anySpiritAttackedOpponent",
+        source:
+            "開発用の弾の手書きの機械集計：【バースト：相手のスピリットのアタック後】のブロック 4件（BS15-053・BS15-078・BS15-080・BS15-X01）の手書きの外枠は {kind:\"burst\",event:\"anySpiritAttacked\",subjectSide:\"opponent\"} の1通り",
+        example: { cardId: "BS15-078", text: "【バースト：相手のスピリットのアタック後】" },
+        condition: "相手のスピリットのアタック後",
+        outer: { kind: "burst", event: "anySpiritAttacked", subjectSide: "opponent" },
+    },
+    // 規則にしなかった条件（開発用の弾で手書きが1通りに決まらなかったもの。 unparsed のまま）：
+    // ・【バースト：相手による自分のスピリット破壊後】（15件）：event は ownSpiritDestroyed＋
+    //   byOpponentEffectOnly:true で一致するが、subjectSide:"own" の有無が 9件対 6件に割れる
+    //   （BS14-095 など9件が持つのに対し BS14-091・BS15-017・X013 など6件が持たない）
+]
+
+// 【バースト：条件】の条件の文言から外枠を決める。規則が2つ当たったら null（§4.3）
+export function burstRuleFor(condition: string): BurstRule | null {
+    const hits = BURST_RULES.filter((r) => r.condition === condition)
+    if (hits.length !== 1) return null
+    return hits[0]!
+}
 
 // ブロックの見出しから外枠を決める。規則が2つ当たったら・Lv が必要なのに無ければ null
 // （§4.3「候補が2つ読めたら読めなかった」。先に書いた規則を勝たせない）。
