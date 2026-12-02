@@ -2577,7 +2577,8 @@ body:has(#notice-banner:not(.hidden)) {
     right: 12px;
     top: 50%;
     transform: translateY(-50%);
-    z-index: 45;
+    /* × で閉じる欄なので、右側に重なるログ（150）・処理の流れ（970）より上に出す。通知（1000）よりは下 */
+    z-index: 975;
     max-width: min(420px, calc(100vw - 24px));
     padding: 10px 12px;
     border-radius: 10px;
