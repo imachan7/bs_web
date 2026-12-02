@@ -1535,7 +1535,8 @@ function renderPendingChoiceBanner(
 
     const prompt = document.createElement("div")
     prompt.className = "choice-ctx-prompt"
-    prompt.textContent = choice.prompt
+    // 直前にカード名を出しているので、案内の頭の「カード名：」は重ねて出さない（2026-12-02 ユーザー指摘）
+    prompt.textContent = card && choice.prompt.startsWith(`${card.name}：`) ? choice.prompt.slice(card.name.length + 1) : choice.prompt
 
     wrap.append(head, prompt)
 
