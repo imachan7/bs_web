@@ -1366,7 +1366,7 @@ const atEndStepHandler: ActionHandler<"atEndStep"> = (ctx, action) => {
     log(state, `${sourceName}：このターンのエンドステップに効果を発揮する。`)
 }
 
-// atBattleEnd：記録だけ。clearBattle がバトルの終了時に解決する（BS24-103）。バトルの外で使われたときは予約しない
+// atBattleEnd：記録だけ。バトル終了時の段（resolveBattleEndActions）が解決する（BS24-103）。バトルの外で使われたときは予約しない
 const atBattleEndHandler: ActionHandler<"atBattleEnd"> = (ctx, action) => {
     const { state, owner, sourceName, sourceCardId } = ctx
     if (!state.battle) {

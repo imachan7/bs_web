@@ -226,4 +226,26 @@ console.log("=== 12. BS24-105 分身が0体なら1体だけ疲労させる ===")
     assert(a.isRested !== b.isRested, "1体だけ疲労する")
 }
 
+console.log("=== 13. BS24-103 の回収は同じバトルの【光芒】より先に解決される ===")
+{
+    const s = game("case13")
+    const KOBO = "BS17-039" // イラス・バード（黄・Lv1から【光芒】）
+    const bird = put(s, "p1", KOBO, 1) // Lv1・BP3000・黄シンボル（連鎖の条件）
+    const blocker = put(s, "p2", VANILLA, 1) // BP1000
+    s.players.p1.hand = [CYCLE]
+    act(s, "p1", { type: "nextPhase" })
+    assert(act(s, "p1", { type: "attack", instanceId: bird.instanceId }) === null, "アタック宣言できる")
+    assert(declareBlock(s, "p2", blocker.instanceId) === null, "ブロックできる")
+    while (s.isFlashTiming && s.priorityPlayer === "p2") act(s, "p2", { type: "pass" })
+    assert(act(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash", targetInstanceId: bird.instanceId }) === null, "フラッシュ②でサイクルパワーを使える")
+    while (s.isFlashTiming) act(s, s.priorityPlayer, { type: "pass" })
+    assert(s.battle === null, "バトルが終わっている")
+    assert(s.players.p1.hand.includes(CYCLE), "バトル終了時にトラッシュから手札へ戻る")
+    const cycleLine = s.log.findIndex((l) => l.includes("サイクルパワーをトラッシュから手札に戻した"))
+    assert(cycleLine !== -1, "103の回収のログがある")
+    // 【光芒】が先に解決されていたら【光芒】のログで戻り、103は「トラッシュになかった」になる。
+    // 103が先なら【光芒】はトラッシュに戻すカードが無く、ログを出さない
+    assert(!s.log.some((l) => l.includes("【光芒】") && l.includes("手札に戻した")), "【光芒】の出番は無い（103が先に戻している）")
+}
+
 console.log("すべてのチェックに合格しました 🎉（part1156）")

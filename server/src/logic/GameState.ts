@@ -515,15 +515,23 @@ export function resumeTriggerBatch(
     pushResumeFrames(state, [...picked.frames, ...rest])
 }
 
-// バトル状態を終了させる（GameEngine の通常解決・endBattle アクションの双方から使う共有ヘルパー）
-export function clearBattle(state: GameState): void {
-    // atBattleEnd の予約（BS24-103）を解決する。『バトル終了時』の誘発の列がすべて終わった後の地点になる
+// atBattleEnd の予約（BS24-103）を解決する。バトル終了時の効果は固定の順番
+// （アタッカー→ブロッカー→この予約→印の破壊→【光芒】）。同時の列にしてターンプレイヤーが選ぶ形は未対応（別の作業）
+export function resolveBattleEndActions(state: GameState): void {
     const reserved = state.battleEndActions ?? []
+    if (reserved.length === 0) return
     state.battleEndActions = []
     for (const r of reserved) {
         if (state.winner) break
         resolveAction(state, r.ownerPid, null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
     }
+}
+
+// バトル状態を終了させる（GameEngine の通常解決・endBattle アクションの双方から使う共有ヘルパー）
+export function clearBattle(state: GameState): void {
+    // バトル終了時の段を通らずにバトルが終わる経路（endBattle アクションなど）で予約が残っていたら、
+    // ここで解決する（残すと次のバトルに持ち越すため）
+    resolveBattleEndActions(state)
     // until:"attack"（「ターンに1回だけブロックされない」）は、そのスピリットのアタックの解決（＝このバトルの終了）で使い切る。
     // ブロックされずライフに通った場合もここを通る
     const attackerId = state.battle?.attackerInstanceId
