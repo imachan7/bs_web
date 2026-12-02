@@ -14,6 +14,7 @@ import { summonDenial } from "./summonGate"
 import { summonExtraDiscardPlan } from "./summonCostRules"
 import { normalReserveOf, soulCoreInReserve, soulCoreOnInstance, keishoExcludedTeamAtLeast } from "./soulCore"
 import {
+    committedSummonReserve,
     coresForLevel,
     countSymbols,
     currentLevel,
@@ -100,7 +101,8 @@ export function validatePaySources(
     const soulFromReserve = paySoulCoreFromReserve === true
     if (soulFromReserve && !soulCoreInReserve(player)) return "リザーブに[ソウルコア]がありません"
     // 案B-inside: reserve の数値には[ソウルコア]が含まれる。使わないなら通常コアぶんを差し引く
-    const usableReserve = soulFromReserve ? player.reserve : normalReserveOf(player)
+    // 召喚中の維持コアとして確保済みのぶんも、まだ引かれていないだけで使えない（#771）
+    const usableReserve = (soulFromReserve ? player.reserve : normalReserveOf(player)) - committedSummonReserve(state, pid)
     if (!paySources || paySources.length === 0) {
         if (usableReserve < need) return "コアが足りません"
         return null
