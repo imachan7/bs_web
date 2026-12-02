@@ -5293,39 +5293,8 @@
   "limited": false,
   "effect": "フラッシュ：\n自分のスピリットの体数が相手のスピリットの体数以上のとき、このターンの間、自分のスピリットすべてをBP+3000する。",
   "effects": [
-   {
-    "id": "BS17-077-e1",
-    "kind": "magic",
-    "timing": "flash",
-    "action": {
-     "type": "if",
-     "cond": {
-      "count": {
-       "minus": [
-        {
-         "opponentSpirits": {}
-        },
-        {
-         "ownSpirits": {}
-        }
-       ]
-      },
-      "atMost": 0
-     },
-     "then": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "bp",
-        "amount": 3000
-       }
-      ],
-      "duration": "turn",
-      "all": true,
-      "side": "own"
-     }
-    }
-   }
+   {"id": "BS17-077-e1", "kind": "magic", "timing": "flash", "action": {"type": "if", "cond": {"count": {"minus": [{"opponentSpirits": {}}, {"ownSpirits": {}}]}, "atMost": 0}, "then": {"type": "lendSelfThisTurn"}}},
+   {"id": "BS17-077-e2", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 3000, "lentOnly": true}}
   ]
  },
  {

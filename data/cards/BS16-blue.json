@@ -857,29 +857,8 @@
          },
         "thenPay": "flash"
       },
-      {
-        "id": "BS16-083-e2",
-        "kind": "magic",
-        "timing": "flash",
-        "action": {
-          "type": "timedEffect",
-          "duration": "turn",
-          "side": "own",
-          "all": true,
-          "filter": {
-            "family": [
-              "覇皇",
-              "雄将"
-            ]
-          },
-          "content": [
-            {
-              "type": "bp",
-              "amount": 4000
-            }
-          ]
-        }
-      }
+      {"id": "BS16-083-e2", "kind": "magic", "timing": "flash", "action": {"type": "lendSelfThisTurn"}},
+      {"id": "BS16-083-e3", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 4000, "filter": {"family": ["覇皇", "雄将"]}, "lentOnly": true}}
     ]
   },
   {
