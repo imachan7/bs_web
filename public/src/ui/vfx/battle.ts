@@ -435,8 +435,11 @@ export function playEffectPlateVfx(
     }
 
     plate.appendChild(body)
+    // 結果の行が多いほど長く出す（行を読めるように。1行ごとに0.7秒。動きの長さも合わせる）
+    const lifeMs = 1600 + 700 * Math.max(0, (detailText?.split("\n").length ?? 1) - 1)
+    plate.style.animationDuration = `${lifeMs}ms`
     layers.overlay.appendChild(plate)
-    window.setTimeout(() => plate.remove(), 1280)
+    window.setTimeout(() => plate.remove(), lifeMs + 30)
 }
 
 // ドロー演出（デッキ→手札への光カード軌跡＋枚数ポップ）
@@ -563,7 +566,8 @@ export function playCardEffectTrigger(
             window.setTimeout(() => tag.remove(), 1100)
         }
         // 召喚時・破壊時などの重要誘発はカードタグに加えてコンパクトプレートでも視認させる
-        if (mode === "on" && (meta.badge === "破壊時効果" || meta.badge === "消滅時効果" || meta.badge === "召喚時効果")) {
+        // 結果の行がある効果も出す（効果の結果は別の通知を出さず、この札で見せる）
+        if (mode === "on" && (meta.badge === "破壊時効果" || meta.badge === "消滅時効果" || meta.badge === "召喚時効果" || detailText !== undefined)) {
             playEffectPlateVfx(card, card.name, meta.plateLabel, isMine, hex, detailText)
         }
         return false

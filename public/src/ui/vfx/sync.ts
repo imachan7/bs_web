@@ -659,6 +659,14 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
         const markDerived = (): boolean => queue.length > 0
 
         // effect イベントの logAt から直後のログ1行目を要約として拾う
+        // 効果の結果の行（この効果の位置から、次の出来事の位置の手前まで。4行まで）。効果の札に全部出し、別の通知は出さない
+        const effectLogAts = newEvents.filter((e) => "logAt" in e).map((e) => (e as { logAt: number }).logAt)
+        const extractEffectLines = (logAt: number): string | undefined => {
+            const first = view.logTotal - view.log.length
+            const end = Math.min(...effectLogAts.filter((n) => n > logAt), view.logTotal)
+            const lines = view.log.slice(Math.max(0, logAt - first), Math.max(0, end - first)).map((l) => l.trim()).filter((l) => l !== "")
+            return lines.length === 0 ? undefined : lines.slice(0, 4).join("\n")
+        }
         const extractLogDetail = (logAt: number): string | undefined => {
             const first = view.logTotal - view.log.length
             const idx = Math.max(0, logAt - first)
@@ -928,7 +936,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                         break
                     }
                     if (meta.kw) keywordShownThisFrame = true
-                    const detail = extractLogDetail(ev.logAt)
+                    const detail = extractEffectLines(ev.logAt)
                     const fallbackOrigin = ev.instanceId ? (destroyedOrigins.get(ev.instanceId) ?? null) : null
                     const isPlateEffect =
                         meta.badge === "破壊時効果" ||
@@ -941,7 +949,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                         label: ev.cardName,
                         detail,
                         tone: meta.tone,
-                        holdMs: isPlateEffect ? 1150 : 880,
+                        // 結果の行が多いほど読む時間を足す（1行ごとに0.5秒）
+                        holdMs: (isPlateEffect || detail !== undefined ? 1150 : 880) + 700 * Math.max(0, (detail?.split("\n").length ?? 1) - 1),
                         derived: markDerived(),
                         run: () => { playCardEffectTrigger(view, ev, mode, detail, fallbackOrigin) },
                     })
