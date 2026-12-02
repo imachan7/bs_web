@@ -214,7 +214,9 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
         aiStateDraining = false
     }
 
-    // 演出の終わりの合図が来なくても止まったままにしない（溜まって8秒たったら出す）
+    // 演出の終わりの合図が来なくても止まったままにしない（溜まって8秒たったら、演出が止んでいれば出す）。
+    // 再生中の演出は止めない：アタック→Uトリガー→バーストの連鎖は8秒を超えることがあり、ここで止めると
+    // Uトリガーの演出が途中で消えた（2026-12-02 ユーザー指摘）
     let aiStateWatchdog: number | null = null
     flushAiStates = () => {
         if (aiStateQueue.length === 0) return
@@ -226,7 +228,9 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
         if (aiStateWatchdog !== null) return
         aiStateWatchdog = window.setTimeout(() => {
             aiStateWatchdog = null
-            flushAiStates()
+            if (aiStateQueue.length === 0) return
+            if (isVfxQueueBusy()) return armWatchdog()
+            drainAiStates()
         }, 8000)
     }
 
