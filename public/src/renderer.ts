@@ -669,7 +669,10 @@ function processNewEvents(view: GameView): Set<PlayerId> {
         }
         const mine = ev.pid === view.you
         if (ev.type === "effect") {
-            steps.push({ hold: HOLD_MS, run: () => showEffectEvent(ev, view) })
+            // 演出の列があるときは、効果の札（vfx/sync.ts）が結果の行まで見せるので、同じ内容の通知は出さない。
+            // PC では通知と札が盤面の中央のほぼ同じ場所に続けて出て、重なって見えた（2026-12-03 ユーザー指摘：ダンデラビット）
+            // 「控えめ」では札を出さないので、通知で見せる
+            if (!vfxHandled || document.documentElement.dataset.vfx === "minimal") steps.push({ hold: HOLD_MS, run: () => showEffectEvent(ev, view) })
             continue
         }
         if (ev.type === "uTrigger") {
@@ -703,6 +706,8 @@ function processNewEvents(view: GameView): Set<PlayerId> {
         if (vfxHandled && (ev.type === "destroy" || ev.type === "returnToHand" || ev.type === "returnToDeck")) {
             continue
         }
+        // 召喚・ドロー・デッキ破棄は演出の列に専用の演出があるので、左上の一言の札は出さない（相手のトラッシュの欄に重なった）
+        if (vfxHandled && (ev.type === "summon" || ev.type === "draw" || ev.type === "mill")) continue
         const text = eventBannerText(ev, view.you)
         if (text === null || !layer) continue
         const banner = document.createElement("div")

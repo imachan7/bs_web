@@ -6002,16 +6002,7 @@
     }
 }
 
-/* 処理の流れの一覧が上部に横幅いっぱい・最大約170pxで出て、「起きたこと」の通知や AI の手の帯に重なった（2026-12-03 ユーザー指摘）。
-   769〜899px は PC と同じ右上に置く（通知は左上） */
-@media (min-width: 769px) and (max-width: 899px) {
-    .pc-vfx-chain-tracker {
-        top: 56px;
-        left: auto;
-        right: 14px;
-        width: 308px;
-    }
-}
+
 @media (max-width: 768px) {
     /* スマホは出さない。中央の演出の札が1つずつ同じ内容を見せていて、上部の一覧は公開の欄などと重なった（2026-12-03 ユーザー指摘） */
     .pc-vfx-chain-tracker {
@@ -6019,3 +6010,29 @@
     }
 }
 
+/* PC はマジックの詳しい表示と同じ左上に、見出しと再生中の1行だけの細い帯で出す。右上の一覧が相手のリザーブ・ライフの欄を覆っていた（2026-12-03 ユーザー指示）。
+   演出が終わると左上にマジックなどの詳しい表示が出るので、解決し終えたら一覧はすぐ消す */
+@media (min-width: 769px) {
+    .pc-vfx-chain-tracker {
+        top: 60px;
+        left: 16px;
+        right: auto;
+        width: 320px;
+    }
+    .pc-vfx-chain-tracker.is-complete {
+        display: none;
+    }
+    .pc-vfx-chain-tracker .pc-vfx-chain-item:not(.is-active) {
+        display: none;
+    }
+    .pc-vfx-chain-tracker .pc-vfx-chain-head {
+        padding: 3px 9px;
+    }
+    .pc-vfx-chain-tracker .pc-vfx-chain-list {
+        padding: 4px 6px 5px;
+    }
+    .pc-vfx-chain-tracker .pc-vfx-chain-item.is-active .pc-vfx-chain-detail {
+        -webkit-line-clamp: 1;
+        line-clamp: 1;
+    }
+}
