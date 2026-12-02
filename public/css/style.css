@@ -3060,3 +3060,7 @@ body:has(#notice-banner:not(.hidden)) {
     #reveal-panel, #mill-panel { z-index: 975; }
     #action-buttons-container { z-index: 978; }
 }
+
+/* アタック宣言の名前の帯が出ている間は、上の案内文（「〜がアタック！フラッシュマジックを使うか…」）を出さない。
+   帯と重なって読めなかった（2026-12-02 ユーザー指摘）。帯が消えると出る */
+body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }

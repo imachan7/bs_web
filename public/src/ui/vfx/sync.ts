@@ -730,7 +730,9 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                 badge: "アタック",
                 label: atkName,
                 tone: "crimson",
-                holdMs: 920,
+                // 名前の帯（pc-vfx-attack-ribbon）は 1200ms 出ているので、消えてから次（アタック時効果など）へ進む。
+                // 短いと帯とアタック時効果の表示が重なった（2026-12-02 ユーザー指摘）
+                holdMs: 1250,
                 run: () => playAttackDeclaration(view, mode),
             })
             majorCutinShown = true
