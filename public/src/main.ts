@@ -249,7 +249,10 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
                 onVfxQueueIdle(drainAiStates)
                 return
             }
-            const wait = lastAppliedAt + AI_STEP_MS - Date.now()
+            // ログの増えない手（コアを1個ずつ動かすなど）は待たせない。1個ずつ0.9秒かかって重く見えた（2026-12-03 ユーザー指摘）
+            const next = aiStateQueue[0]!
+            const quiet = lastApplied !== null && newLogLines(lastApplied.log, next.log).length === 0
+            const wait = quiet ? 0 : lastAppliedAt + AI_STEP_MS - Date.now()
             if (wait > 0) {
                 aiStateDraining = false
                 window.setTimeout(drainAiStates, wait)

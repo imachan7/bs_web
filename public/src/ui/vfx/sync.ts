@@ -3,7 +3,7 @@ import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, Playe
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
-import { master } from "../../renderer"
+import { master, onLeaveVfx } from "../../renderer"
 import { getAllDeckCoverIds, SYMBOL_IMG } from "../deckVisuals"
 import { blockObligationReason } from "../infoPanels"
 import { drawAttackVector, playDrawVfx, playEffectPlateVfx, playRevealCardsVfx, showPhaseRibbon } from "./battle"
@@ -834,7 +834,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                             tone: vanish ? "blue" : "crimson",
                             holdMs: 760,
                             derived: markDerived(),
-                            run: () => playDestroyVfx(origin, ev.cardName, vanish),
+                            run: () => { onLeaveVfx(ev.instanceId); playDestroyVfx(origin, ev.cardName, vanish) },
                         })
                     }
                     break
@@ -848,7 +848,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                             tone: "blue",
                             holdMs: 760,
                             derived: markDerived(),
-                            run: () => playBounceToHandVfx(origin, ev.cardName, isMine),
+                            run: () => { onLeaveVfx(ev.instanceId); playBounceToHandVfx(origin, ev.cardName, isMine) },
                         })
                     }
                     break
@@ -862,7 +862,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                             tone: "gold",
                             holdMs: 760,
                             derived: markDerived(),
-                            run: () => playReturnToDeckVfx(origin, ev.cardName, isMine, ev.position),
+                            run: () => { onLeaveVfx(ev.instanceId); playReturnToDeckVfx(origin, ev.cardName, isMine, ev.position) },
                         })
                     }
                     break
