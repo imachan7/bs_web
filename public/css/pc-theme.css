@@ -5249,7 +5249,8 @@
         opacity: 0 !important;
         pointer-events: none !important;
     }
-    #game.vfx-choice-defer .card.targetable {
+    /* リザーブ・トラッシュなどコアの置き先の枠も候補として光るので、カードに限らず伏せる（2026-12-02 ユーザー指摘：バースト演出中に輪郭が出た） */
+    #game.vfx-choice-defer .targetable {
         outline: none !important;
         box-shadow: none !important;
         animation: none !important;
