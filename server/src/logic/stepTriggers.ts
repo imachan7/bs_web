@@ -50,7 +50,8 @@ export function fireBattleWonTriggers(
             if (effect.role !== "any" && effect.role !== role) continue
             // 『このスピリットのバトル時』：発生源自身が勝利したときだけ発火する（BS01要塞龍ギガLv2）。
             // 同名の別個体が場にいても、勝っていない側では発火させない
-            if (effect.selfOnly && inst.instanceId !== winnerInst.instanceId) continue
+            // 合体中のブレイヴの『このスピリットの合体アタック時』の「このスピリット」は合体先（ホスト）。ホストが勝ったときを自身の勝利とする（#757・#762・#763）
+            if (effect.selfOnly && inst.instanceId !== winnerInst.instanceId && !hostsOf(state.players[winnerPid], inst).some((h) => h.instanceId === winnerInst.instanceId)) continue
             // lentOnly：仮想発生源からのみ有効（実在カードが同じエントリを持っても恒久化させない）
             if (effect.lentOnly && !isVirtualSource(inst)) continue
             if (effect.whileCombined && !instIsCombined(inst)) continue

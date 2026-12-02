@@ -51,8 +51,12 @@ export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: Car
         ...exhaustedEvents(pid, inst),
     ]
     for (const ev of events) {
+        // バースト判定（EventBurstCheck）にはアタックしたスピリットを target として載せる。
+        // バースト条件の targetBpAtLeast 等が ctx.targetInstanceId から読むため、載せ忘れると条件が常に不成立になる（#776）。
+        // なお fireFieldEventTriggers 側へは渡さない：観測効果の対象解決の前提が変わり、既存の選択フローが壊れるため
+        const targetId = ev.event === "anySpiritAttacked" ? inst.instanceId : undefined
         fireFieldEventTriggers(state, ev.pid, ev.event, { pid, inst }, colors, undefined, undefined, ev.info, undefined, undefined, undefined, undefined, items)
-        checks.push({ pid: ev.pid, event: ev.event, subject: { pid, cardId: inst.cardId }, colors, info: ev.info })
+        checks.push({ pid: ev.pid, event: ev.event, subject: { pid, cardId: inst.cardId }, colors, info: ev.info, ...(targetId !== undefined ? { targetInstanceId: targetId } : {}) })
     }
     resolveInOrder(state, items, {
         skip: (i) => i.skip?.() === true,

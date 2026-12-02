@@ -27,6 +27,7 @@ import {
     hasMagicImmunity,
     isUntargetableByOpponent,
     activatableAbility as sharedActivatableAbility,
+    activatableAbilities as sharedActivatableAbilities,
     canAwaken as sharedCanAwaken, canAwakenFromReserve,
     directAttackFilter,
     instHasColor,
@@ -144,60 +145,6 @@ export { effectiveCost }
 // マジックが対象を必要とするか（"opponent" = 相手スピリット、"self" = 自分スピリット）
 export type TargetSide = "self" | "opponent"
 
-// timing: メイン効果とフラッシュ効果で対象側が異なるカード（例: BS01-131）があるため、
-// 実際に使用するタイミングに一致する効果だけを見て判定する
-// （メイン・フラッシュ双方の効果を持つカードで対象側を混同するとサーバー側の
-// 対象検索が両陣営から検索するため誤ったスピリットを対象にしてしまう）
-export function magicTargetSide(
-    card: CardData,
-    timing: "main" | "flash",
-): TargetSide | null {
-    const effect = card.effects.find(
-        (e) => e.kind === "magic" && e.timing === timing,
-    )
-    if (!effect || effect.kind !== "magic") return null
-    // anySide（陣営を書いていない「スピリット1体を〜」。フレイムダンス／ダークコフィン等8枚）は
-    // **対象を先取りしない**。ここは片側しか選ばせられず、選べるはずの側が選べなくなるため、
-    // サーバー側の pendingChoice へ委ねる（対象選択はサーバーへ一本化する方針。2026-08-21 利用者確定）
-    if ((effect.action as { anySide?: true }).anySide) return null
-    // 体数を数え上げで決める効果（countCounter）も1体だけ先取りできないので、サーバーの自動選択に委ねる
-    if ((effect.action as { countCounter?: unknown }).countCounter !== undefined) return null
-    // ネクサス・自分自身・自分側や両陣営・すべて、を壊す destroy は相手のスピリットを対象に取らない
-    if (effect.action.type === "destroy") {
-        const a = effect.action
-        if (a.nexus || a.target === "self" || a.side !== undefined || a.all) return null
-    }
-    if (effect.action.type === "return" && effect.action.to !== "deckBottom" && effect.action.nexus === "only") return null
-    if (
-        effect.action.type === "destroy" ||
-        effect.action.type === "exhaust" ||
-        effect.action.type === "return"
-    ) {
-        return "opponent"
-    }
-    // 先取りするのは「相手のスピリット1体から取る」形だけ。複数から1個ずつ・取り先が並ぶ・相手が選ぶ等はサーバーの選択待ちに任せる
-    if (effect.action.type === "removeCores") {
-        const a = effect.action
-        const simple = a.side === undefined && a.target === undefined && a.targets === undefined && a.from === undefined
-        return simple && a.chooser === undefined && a.filter === undefined ? "opponent" : null
-    }
-    if (
-        (effect.action.type === "placeCores" &&
-            effect.action.to === "spirit" &&
-            (effect.action.target ?? "one") === "one" &&
-            (effect.action.targets ?? 1) === 1 &&
-            // 絞り込みがあると、先取りした対象が条件に合わず不発になりうる（選択はサーバーの選択待ちに任せる）
-            effect.action.filter === undefined)
-    )
-        return "self"
-    // timedEffect の1体指定：side:"both"（陣営を問わず選ぶ）は先取りしない、side:"own"は"self"、既定（相手）は"opponent"
-    if (effect.action.type === "timedEffect" && effect.action.content.some((c) => c.type === "bp" || c.type === "keyword" || (c.type === "level" && c.up !== undefined) || (c.type === "triggerSwap" && c.from === "onAttack")) && !effect.action.all) {
-        if (effect.action.side === "both") return null
-        return effect.action.side === "own" ? "self" : "opponent"
-    }
-    return null
-}
-
 // 【覚醒】を現在レベルで持っているか（判定はサーバー validateAwaken と同一の共有実装）
 export function canAwaken(view: GameView, inst: CardInstance): boolean {
     return sharedCanAwaken(view, view.you, inst)
@@ -211,6 +158,15 @@ export function activatableAbility(
     inst: CardInstance,
 ): { effectId: string; costLabel: string; instanceId?: string } | null {
     return sharedActivatableAbility(view, you, inst)
+}
+
+// 発動可能な起動能力をすべて列挙する（合体ブレイヴのぶん＋ホスト自身のぶん。#772）
+export function activatableAbilities(
+    view: GameView,
+    you: PlayerId,
+    inst: CardInstance,
+): { effectId: string; costLabel: string; instanceId?: string }[] {
+    return sharedActivatableAbilities(view, you, inst)
 }
 
 export interface UiState {
@@ -228,6 +184,9 @@ export interface UiState {
     exReductionSelect: { handIndex: number; fromTegamoto?: true; cardId: string; targetInstanceId?: string; phase: "ask" | "select"; groups: ExReductionGroup[] } | null // 《継召》の「する／しない」→ 対象選択（同一カードはグループまとめ）
     // 《ソウルマジック》（kind:"soulCoreOnlyCast"）の選択モード:「自分の◯シンボルがあれば[ソウルコア]だけで使用できる」
     soulCoreOnlySelect: { handIndex: number; fromTegamoto?: true; cardId: string; targetInstanceId?: string } | null
+    // 起動能力が複数発動可能な合体スピリットで「起動」を押したときの選択モード（#772）。
+    // 対象はホストの instanceId。候補は表示のたびに activatableAbilities で引き直す
+    abilitySelect: { hostInstanceId: string } | null
     // メインステップでマジックのメイン効果／フラッシュ効果を選ぶモードと、選んだ結果（castMagic を送るときに付ける）
     magicTimingSelect: { handIndex: number; cardId: string } | null
     magicTiming: "main" | "flash" | null
@@ -832,7 +791,7 @@ export function render(view: GameView, ui: UiState): void {
     )
     show("btn-pass", inFlash && !pendingChoiceActive)
     const anyMode =
-        ui.targeting !== null || ui.awakenTarget !== null || ui.paying !== null || ui.directedAttack !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.magicTimingSelect !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null
+        ui.targeting !== null || ui.awakenTarget !== null || ui.paying !== null || ui.directedAttack !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.magicTimingSelect !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null
     // 効果による召喚・配置の支払いのシートでは「対象選択をやめる」を出さない（押しても置く数の選択に戻るだけで、「召喚しない」と紛らわしい。#745）
     const inEffectSummonSheet = effectSummonSheet(view, ui.paying)
     show("btn-cancel-target", anyMode && !inEffectSummonSheet)
@@ -946,6 +905,26 @@ export function render(view: GameView, ui: UiState): void {
         flash.textContent = "フラッシュ効果を使う"
         choiceOptionsEl.append(main, flash)
         show("choice-options", true)
+    } else if (ui.abilitySelect) {
+        // 起動能力が複数ある合体スピリット：発生源ごとに1ボタン（#772）
+        const host = battlers(view.players[view.you]).find((s) => s.instanceId === ui.abilitySelect?.hostInstanceId)
+        if (host) {
+            for (const ability of activatableAbilities(view, view.you, host)) {
+                const sourceId = ability.instanceId ?? host.instanceId
+                const source = [...battlers(view.players[view.you]), ...view.players[view.you].field.combinedBraves].find((s) => s.instanceId === sourceId)
+                const b = document.createElement("button")
+                b.dataset.abilityPick = sourceId
+                b.dataset.effect = ability.effectId
+                b.textContent = `${master(source?.cardId ?? host.cardId).name}の効果`
+                b.title = ability.costLabel
+                choiceOptionsEl.appendChild(b)
+            }
+            const cancel = document.createElement("button")
+            cancel.dataset.abilityCancel = "1"
+            cancel.textContent = "やめる"
+            choiceOptionsEl.appendChild(cancel)
+            show("choice-options", true)
+        }
     } else if (ui.soulCoreOnlySelect) {
         // 《ソウルマジック》: [ソウルコア]だけで使用するか、通常どおり支払うかの2択
         const card = master(ui.soulCoreOnlySelect.cardId)
@@ -1160,6 +1139,8 @@ export function render(view: GameView, ui: UiState): void {
         $("targeting-info").textContent = "🔄 [ソウルコア]交換: 交換相手の自分のスピリット/ネクサスを選んでください（通常コア1個以上が必要）"
     } else if (ui.magicTimingSelect) {
         $("targeting-info").textContent = `${master(ui.magicTimingSelect.cardId).name}：メイン効果とフラッシュ効果のどちらを使うか選んでください`
+    } else if (ui.abilitySelect) {
+        $("targeting-info").textContent = "起動：使う効果を選んでください"
     } else if (ui.soulCoreOnlySelect) {
         $("targeting-info").textContent = "《ソウルマジック》：自分のフィールドに該当色のシンボルがあれば、[ソウルコア]1個だけで使用できます（リザーブ・自分のスピリット/ネクサスの上のどちらでも）"
     } else if (ui.exReductionSelect) {

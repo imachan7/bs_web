@@ -175,8 +175,6 @@ scenario({
     steps(t) {
         summonBella(t)
         drive(t, { cards: [NA, NB, NU] })
-        // 手元に置いたカードは手札ではないので召喚できない
-        t.actRejected("me", { type: "summon", handIndex: 0, fromTegamoto: true })
     },
     expect: [`自分.手札: ${nm(C002, A, Bb, U005)} → ${nm(VAN, VAN, VAN)}`, "自分.デッキ枚数: 5 → 2", `自分.${nmBella}.場所: なし → フィールド`],
     ignore: bellaIgnore,

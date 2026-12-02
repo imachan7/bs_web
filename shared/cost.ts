@@ -139,6 +139,9 @@ export function reductionGrantSymbols(
     board: Board,
     pid: PlayerId,
     cardData: CardData,
+    // コスト計算対象のカードが手札にあるか（false＝トラッシュの【不死】・デッキ・バースト等から出す）。
+    // zone 指定のある付与は、対象カードのゾーンと一致するときだけ効く（#777）
+    fromHand = true,
 ): { extra: Color[] } {
     const extra: Color[] = []
     // effectSources：このターンだけの仮想発生源（マジックが lendSelfThisTurn で貸した継続効果）も含める
@@ -151,6 +154,9 @@ export function reductionGrantSymbols(
             // 器BJ：selfOnly（手札にあるこのカード自身への付与）はカード自身が場に無くても発揮するため、
             // effectSources（場の発生源）経由ではなく下のcardData.effects直読みループで扱う。ここでは対象外にする
             if (effect.selfOnly) continue
+            // zone 指定：付与対象のゾーンとコスト計算時のゾーンが一致しないときは付与しない（#777）
+            if (effect.zone === "trash" && fromHand) continue
+            if (effect.zone === "hand" && !fromHand) continue
             // lentOnly：仮想発生源からのみ有効（実在スピリットが同じエントリを持っても恒久化させない）
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
@@ -820,7 +826,7 @@ export function effectiveCost(
             : handColorOverride && "color" in handColorOverride
               ? cardData.reduction.map(() => handColorOverride.color)
               : cardData.reduction
-        const grantedReduction = reductionGrantSymbols(board, pid, cardData)
+        const grantedReduction = reductionGrantSymbols(board, pid, cardData, fromHand)
         const reductionColors = [...baseReduction, ...grantedReduction.extra]
         const reductionBlocked =
             (cardData.type === "magic" && hasMagicRestriction(board, pid, "noReductionOpponent")) ||

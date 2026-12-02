@@ -1,6 +1,8 @@
 // サーバー通信、ユーザー操作の受付、状態購読
 import type { CardData, GameAction, GameView, PlayerId } from "../../server/src/type"
 import { master, render, setCardDb, showToast, showWaiting, hideWaiting, type UiState } from "./renderer"
+import { handCardEl } from "./ui/hand"
+import { effectiveCost } from "../../shared/cost"
 import { attachCardArt, installSecretCardArt, preloadCardArt } from "./cardArt"
 import { onPayStageClick, openBravePay, openEffectSummonPay, openEffectSummonScreen, installPayStages } from "./ui/payStages"
 import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
@@ -124,7 +126,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
 
 
 export let view: GameView | null = null
-export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, magicTimingSelect: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, burstResetConfirm: null }
+export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, magicTimingSelect: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, burstResetConfirm: null, abilitySelect: null }
 let activeTrashTab: "mine" | "opp" = "mine"
 let activeTegamotoTab: "mine" | "opp" = "mine"
 let lastErrorText: string = ""
@@ -293,26 +295,31 @@ function renderTegamotoPanel(view: GameView, tab: "mine" | "opp"): void {
     const tegamoto = view.players[pid].tegamoto || []
     
     tegamoto.forEach((cardId, index) => {
+        // 自分の欄は手札と同じ札（今のコスト・使える印）。ネクサスを手元に置く効果は無いので配置の経路は持たない
+        if (tab === "mine") {
+            const el = handCardEl(view, ui, cardId, index, "tegamoto")
+            if (master(cardId).type !== "nexus") el.classList.add("clickable")
+            tegamotoContent.appendChild(el)
+            return
+        }
+        // 相手の欄は、絵・名前・今のコストだけ（使える印は要らない）
         const m = master(cardId)
         const el = document.createElement("div")
         el.className = "card"
         el.style.setProperty("--c-main", `var(--c-${m.colors[0]})`)
         el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
-        
         const name = document.createElement("div")
         name.className = "name"
         name.textContent = m.name
-        name.style.fontSize = "10px"
-        name.style.whiteSpace = "nowrap"
-        name.style.overflow = "hidden"
-        name.style.textOverflow = "ellipsis"
         el.appendChild(name)
-        
+        const costBadge = document.createElement("div")
+        costBadge.className = `cost-badge cost-${m.type}`
+        const cost = effectiveCost(view, pid, m)
+        if (cost < m.cost) costBadge.classList.add("discounted")
+        costBadge.textContent = String(cost)
+        el.appendChild(costBadge)
+        attachCardArt(el, cardId, m.name)
         el.dataset.cardId = cardId // enable tooltip
-        el.dataset.tegamotoIndex = String(index)
-        if (tab === "mine" && (m.type === "magic" || m.type === "spirit" || m.type === "brave")) {
-            el.classList.add("clickable")
-        }
         tegamotoContent.appendChild(el)
     })
 }
@@ -527,6 +534,7 @@ onGame("state", (v: GameView) => {
     ui.soulCoreOnlySelect = null // 《ソウルマジック》の選択もリセット
     ui.magicTimingSelect = null
     ui.magicTiming = null
+    ui.abilitySelect = null // 起動能力の選択もリセット
     ui.soulSwapSelect = null // [ソウルコア]の交換モードもリセット
     ui.braveSummonSelect = null // ブレイヴの召喚方法選択もリセット
     ui.altSummonSelect = null // 代替召喚の方法選択もリセット
@@ -692,6 +700,13 @@ function cardButtonAction(t: HTMLElement): boolean {
             instanceId: String(activateBtn.dataset.activate),
             effectId: String(activateBtn.dataset.effect),
         })
+        return true
+    }
+    // 起動能力が複数ある合体スピリットのバッジ：まず使う効果を選ばせる（#772）
+    const activateChoiceBtn = t.closest<HTMLElement>("[data-activate-choice]")
+    if (activateChoiceBtn) {
+        ui.abilitySelect = { hostInstanceId: String(activateChoiceBtn.dataset.activateChoice) }
+        rerender()
         return true
     }
     // コア移動ボタンが先（カードクリックと区別する）
@@ -1076,6 +1091,7 @@ async function init(): Promise<void> {
         ui.soulCoreOnlySelect = null
         ui.magicTimingSelect = null
         ui.magicTiming = null
+        ui.abilitySelect = null
         ui.soulSwapSelect = null
         ui.burstResetConfirm = null
         rerender()
@@ -1217,6 +1233,20 @@ async function init(): Promise<void> {
             const { handIndex, cardId } = ui.magicTimingSelect
             ui.magicTimingSelect = null
             startMagic(handIndex, master(cardId), timingEl.dataset.magictiming === "flash" ? "flash" : "main", true)
+            return
+        }
+        const abilityPickEl = closestData(e, "data-ability-pick")
+        if (abilityPickEl && ui.abilitySelect) {
+            const instanceId = String(abilityPickEl.dataset.abilityPick)
+            const effectId = String(abilityPickEl.dataset.effect)
+            ui.abilitySelect = null
+            send({ type: "activateAbility", instanceId, effectId })
+            return
+        }
+        const abilityCancelEl = closestData(e, "data-ability-cancel")
+        if (abilityCancelEl && ui.abilitySelect) {
+            ui.abilitySelect = null
+            rerender()
             return
         }
         const soulOnlyEl = closestData(e, "data-soulonly")

@@ -860,5 +860,131 @@
     }
    }
   ]
+ },
+ {
+  "cardId": "BS24-060",
+  "name": "究極龍王リヴァイア",
+  "type": "ultimate",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "新生",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 12000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 17000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 25000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【召喚条件：自分の赤スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手は可能ならブロックする。ただし、アルティメットはブロックしなくてもよい。\n相手のスピリットにブロックされたら、相手のライフのコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『このアルティメットのアタック時』\n自分のトラッシュにある赤のスピリットカード1枚を手札に戻すことで、相手の合体スピリット1体を破壊する。",
+  "summonConditionText": "自分の赤スピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "red"
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS24-060-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "opponentMustBlock"
+        },
+        {
+         "type": "grantTrigger",
+         "trigger": "onBlocked",
+         "targetFilter": {
+          "kinds": [
+           "spirit"
+          ]
+         },
+         "action": {
+          "type": "lifeCrush",
+          "count": 1
+         }
+        }
+       ],
+       "duration": "battle",
+       "target": "self"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS24-060-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "moveCards",
+      "from": "trash",
+      "dest": "hand",
+      "count": 1,
+      "pick": {
+       "cardType": "spirit",
+       "color": [
+        "red"
+       ]
+      }
+     },
+     "then": {
+      "type": "destroy",
+      "count": 1,
+      "filter": {
+       "combined": true
+      }
+     }
+    },
+    "optional": true
+   }
+  ]
  }
 ]

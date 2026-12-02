@@ -97,7 +97,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isEndStepLocked`（fn）：エンドステップを数える封印（BS10-108 ルナティックシール）が、いま指定の制限をかけているか。
 - `summonExhausted`（fn）：globalConstraint "summonExhausted"（BS13緑バッチ 器AB）：お互い、条件を満たすカードを召喚するとき、
 - `canAwaken`（fn）
-- `activatableAbility`（fn）：起動能力（kind: "activated"）が今このスピリットで発動可能なら {effectId, costLabel} を返す。
+- `activatableAbilities`（fn）：起動能力（kind: "activated"）が今このスピリットで発動可能なら {effectId, costLabel} を返す。
+- `activatableAbility`（fn）
 - `braveCombineOntoSelfCandidates`（fn）：activatableAbility の実体。source＝効果を持つカード、host＝レベル/バトル判定に使うカード
 - `activatedActionResolvable`（fn）：起動能力の「〜することで」の後半を解決できるか（COST_MODEL §1。2026-10-16 ユーザー確認：できないなら起動できない）。
 - `DirectAttackFilter`（型）：指定アタック（canDirectAttack）の対象条件（targetFilter状態条件＋targetMinBpのBP条件）
@@ -591,6 +592,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `buildDeck`（fn）：レシピのキーまたはカスタムカードリストからデッキ（cardId の配列）を構築する
 - `createGame`（fn）：first＝先攻。実対戦は index.ts の startGame がランダムに決めて渡す（テストは既定の p1）
 - `opponentOf`（fn）
+- `committedSummonReserve`（fn）：召喚中のスピリットの維持コアとして確保済みで、まだリザーブから引かれていない数（#771）。
 - `log`（fn）
 - `withWaitingEvent`（fn）：── 中断と再開（docs/design/RESUME_STACK.md）──────────────────────────────
 - `setWaitingEvent`（fn）
@@ -1825,9 +1827,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canBlockAttacker`（fn）：ブロック可能ハイライト用: blocker が attacker をブロックできるか。
 - `hasMagicImmunityView`（const）：main.ts など既存の呼び出しを壊さないための別名（実体は shared/rules.hasMagicImmunity）
 - `TargetSide`（型）：マジックが対象を必要とするか（"opponent" = 相手スピリット、"self" = 自分スピリット）
-- `magicTargetSide`（fn）：timing: メイン効果とフラッシュ効果で対象側が異なるカード（例: BS01-131）があるため、
 - `canAwaken`（fn）：【覚醒】を現在レベルで持っているか（判定はサーバー validateAwaken と同一の共有実装）
 - `activatableAbility`（fn）：起動能力が今このスピリットで発動可能なら {effectId, costLabel} を返す
+- `activatableAbilities`（fn）：発動可能な起動能力をすべて列挙する（合体ブレイヴのぶん＋ホスト自身のぶん。#772）
 - `UiState`（型）
 - `canDirectAttack`（fn）：指定アタック（canDirectAttack）を現在レベルで持っていれば対象条件を返す（共有実装）
 - `matchesDirectedAttackFilter`（fn）：指定アタックの対象条件に相手スピリットが合致するか（判定はサーバーと同一の共有実装）。
@@ -1878,6 +1880,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/ui/hand.ts
 
 - `renderHand`（fn）
+- `handCardEl`（fn）：手札・手元で同じ札（コスト・使える印・神速など）を出す。zone が "tegamoto" のときは
 
 ## public/src/ui/infoPanels.ts
 
@@ -1978,7 +1981,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `onHandAbilityClick`（fn）：手札から使う効果（kind:"handActivated"。BS15-011ミーアバット）。
 - `onHandBurstEffectClick`（fn）：手札のマジックのバースト効果を発揮する（handBurstEffectGrant）。通常のマジック使用（onHandClick）とは別操作
 - `onHandClick`（fn）
-- `startMagic`（fn）：使うタイミングが決まったマジックを、対象選択か使用へ進める。選ばせたときだけ timing を送信に付ける
+- `startMagic`（fn）：使うタイミングが決まったマジックを使用へ進める。選ばせたときだけ timing を送信に付ける
 - `tryResolveChoice`（fn）：pendingChoiceが自分宛かつクリックしたinstanceIdが候補内なら resolveChoice を送信する。
 - `onMySpiritClick`（fn）
 - `sendAttack`（fn）：アタックの追加コスト（attackPayToll）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る（ブロックと同じ。2026-10-11 ユーザー確認）

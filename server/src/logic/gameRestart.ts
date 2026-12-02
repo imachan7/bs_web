@@ -35,7 +35,6 @@ export function restartGame(state: GameState): void {
         p.hand = p.deck.splice(0, RESTART_HAND)
         p.trashCards = []
         p.tegamoto = []
-        p.tegamotoPlayable = []
         p.field = { spirits: [], ultimates: [], nexuses: [], combinedBraves: [], magics: [] }
         p.burst = null
         p.burstSet = false

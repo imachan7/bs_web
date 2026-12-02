@@ -40,11 +40,10 @@ console.log("=== 1. エクリア：手元2枚を破棄し、2体を破壊 ===")
 {
     const s = game("eclia", false)
     s.players.p2.tegamoto = [VANILLA, VANILLA]
-    s.players.p2.tegamotoPlayable = [VANILLA]
     for (let i = 0; i < 3; i++) s.players.p2.field.spirits.push(createInstance(VANILLA, s.turn, 1))
     refreshLevelAsOverrides(s)
     resolveAction(s, "p1", null, actionOf(ECLIA, "BS03-016-e1"))
-    assert(s.players.p2.tegamoto.length === 0 && s.players.p2.tegamotoPlayable.length === 0, "手元と使用権が空になる")
+    assert(s.players.p2.tegamoto.length === 0, "手元が空になる")
     assert(s.players.p2.field.spirits.length === 1, "破棄した2枚ぶん、2体を破壊する")
 }
 {

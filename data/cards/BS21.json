@@ -4270,7 +4270,7 @@
     "color": "green"
    },
    {
-    "id": "BS21-059-e2",
+    "id": "BS21-059-e2", "selfOnly": true,
     "kind": "battleWon",
     "role": "attacker",
     "levels": [

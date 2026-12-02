@@ -170,17 +170,12 @@ console.log("=== BS06混迷する魔法実験場Lv2：破棄されたマジッ�
     const trashBefore = s.players.p1.trashCards.length
     millDeck(s, "p1", 2, "p2", { sourceType: "magic" })
     assert(s.players.p1.tegamoto.includes(magic.cardId), "破棄されたマジックが手元に置かれる")
-    assert(s.players.p1.tegamotoPlayable.includes(magic.cardId), "手札同様に使用できるものとして記録される")
     assert(!s.players.p1.trashCards.includes(magic.cardId), "トラッシュには入らない")
     assert(s.players.p1.trashCards.length === trashBefore + 1, "マジック以外（バニラ）は通常どおりトラッシュへ")
 
     // 発生源が場を離れても使用権は残る（「ゲーム終了時まで」）
     s.players.p1.field.nexuses = []
     refreshLevelAsOverrides(s)
-    assert(
-        s.players.p1.tegamotoPlayable.includes(magic.cardId),
-        "ネクサスが場を離れても、既に手元にあるカードの使用権は残る",
-    )
 }
 
 console.log("--- 手元からの使用はコストを支払う（無償化とは別の経路） ---")
@@ -211,10 +206,9 @@ console.log("--- 手元からの使用はコストを支払う（無償化とは
     )
     assert(s.players.p1.reserve < reserveBefore, "無償ではなくコストを支払う")
     assert(!s.players.p1.tegamoto.includes(magic.cardId), "使用した分は手元から無くなる")
-    assert(!s.players.p1.tegamotoPlayable.includes(magic.cardId), "使用権も1件ぶん消費される")
 }
 
-console.log("--- 発生源が無ければ手元には置かれず、手元のカードも使えない ---")
+console.log("--- 発生源が無ければ手元には置かれない。手元に置いたカードはどの効果で置いても使える ---")
 {
     const magic = CARDS.find(
         (c) => c.type === "magic" && (c.effects ?? []).length === 1 && (c.cost ?? 0) > 0,
@@ -225,10 +219,9 @@ console.log("--- 発生源が無ければ手元には置かれず、手元のカ
     assert(s.players.p1.tegamoto.length === 0, "発生源が無ければ手元に置かれない")
     assert(s.players.p1.trashCards.includes(magic.cardId), "通常どおりトラッシュへ")
 
-    // 手元に直接置いても、使用権が無ければ使えない（マジックブック経由のカードと同じ扱い）
+    // 手元のカードはどの効果で置いても手札と同様に使える（基本ルール。2026-11-29 ユーザー）
     s.players.p1.tegamoto.push(magic.cardId)
-    assert(
-        act(s, "p1", { type: "castMagic", handIndex: 0, fromTegamoto: true }) !== null,
-        "使用権が無い手元のカードは使用できない",
-    )
+    // 盤面によってはマジック自体の対象がいないこともあるので、手元だから断られるのではないことだけを見る
+    const err = act(s, "p1", { type: "castMagic", handIndex: 0, fromTegamoto: true })
+    assert(err === null || !err.includes("手元"), `手元に置いたカードは手元だからという理由では断られない（${err}）`)
 }

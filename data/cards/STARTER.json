@@ -8363,7 +8363,7 @@
         }
       },
       {
-        "id": "SD17-X01-e2",
+        "id": "SD17-X01-e2", "selfOnly": true,
         "kind": "battleWon",
         "role": "attacker",
         "levels": [
@@ -9316,26 +9316,8 @@
   "limited": false,
   "effect": "フラッシュ：\nこのターン中、ブロックしている自分のスピリットすべてをBP+3000する。",
   "effects": [
-    {
-      "id": "BS01-145-e1",
-      "kind": "magic",
-      "timing": "flash",
-      "action": {
-        "type": "timedEffect",
-        "content": [
-          {
-            "type": "bp",
-            "amount": 3000
-          }
-        ],
-        "duration": "turn",
-        "all": true,
-        "side": "own",
-        "filter": {
-          "blocking": true
-        }
-      }
-    }
+    {"id": "BS01-145-e1", "kind": "magic", "timing": "flash", "action": {"type": "lendSelfThisTurn"}},
+    {"id": "BS01-145-e2", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 3000, "filter": {"blocking": true}, "lentOnly": true}}
   ]
  },
  {

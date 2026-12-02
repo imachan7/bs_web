@@ -23,11 +23,10 @@ function game(seed: string): { s: GameState; himiko: ReturnType<typeof createIns
     return { s, himiko }
 }
 
-console.log("=== 使用権の無い手元の黄のマジックを使える ===")
+console.log("=== 手元の黄のマジックを使える ===")
 {
     const { s, himiko } = game("t931-tegamoto")
     s.players.p1.tegamoto = [DELIVERY]
-    s.players.p1.tegamotoPlayable = []
     resolveAction(s, "p1", himiko, himikoAction as never)
     assert(!s.players.p1.tegamoto.includes(DELIVERY), "手元から使用された")
     assert(s.players.p1.trashCards.includes(DELIVERY), "使用後はトラッシュへ")

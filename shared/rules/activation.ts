@@ -259,19 +259,32 @@ export function canAwaken(board: Board, ownerPid: PlayerId, inst: CardInstance):
 // ⚠️ **RuleValidator.validateActivateAbility と同じ条件をここで判定する**。
 // UIのボタン表示はこちら、サーバーの受理はあちらなので、片方だけ直すと
 // 「ボタンが出るのにサーバーが弾く」ズレが出る（過去に実際に起きている）
-export function activatableAbility(
+// 発動可能な起動能力を**すべて**列挙する（合体ブレイヴのぶん＋ホスト自身のぶん）。
+// 以前は1つしか返さず、合体ブレイヴに起動能力があるとホスト自身の起動能力が列挙されなかった（#772）
+export function activatableAbilities(
     board: Board,
     pid: PlayerId,
     inst: CardInstance,
-): { effectId: string; costLabel: string; instanceId?: string } | null {
+): { effectId: string; costLabel: string; instanceId?: string }[] {
+    const out: { effectId: string; costLabel: string; instanceId?: string }[] = []
     // 【合体時】の起動能力は**合体しているブレイヴ**が持つ（BS12-050 突機竜アーケランサー）。
     // バッジはホスト（合体スピリット）に出すので、ホストを見にきたらブレイヴのぶんも探し、
     // 起動対象としてブレイヴの instanceId を返す
     for (const brave of bravesOf(board.players[pid], inst)) {
         const found = activatableAbilityOf(board, pid, brave, inst, true)
-        if (found) return { ...found, instanceId: brave.instanceId }
+        if (found) out.push({ ...found, instanceId: brave.instanceId })
     }
-    return activatableAbilityOf(board, pid, inst, inst, false)
+    const own = activatableAbilityOf(board, pid, inst, inst, false)
+    if (own) out.push(own)
+    return out
+}
+
+export function activatableAbility(
+    board: Board,
+    pid: PlayerId,
+    inst: CardInstance,
+): { effectId: string; costLabel: string; instanceId?: string } | null {
+    return activatableAbilities(board, pid, inst)[0] ?? null
 }
 
 // activatableAbility の実体。source＝効果を持つカード、host＝レベル/バトル判定に使うカード

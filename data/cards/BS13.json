@@ -680,7 +680,7 @@
   "braveConditionText": "コスト5以上",
   "effects": [
    {
-    "id": "BS13-050-e1",
+    "id": "BS13-050-e1", "selfOnly": true,
     "kind": "battleWon",
     "role": "attacker",
     "levels": [
@@ -2369,7 +2369,7 @@
     }
    },
    {
-    "id": "X005A-e2",
+    "id": "X005A-e2", "selfOnly": true,
     "kind": "battleWon",
     "role": "attacker",
     "levels": [
@@ -2983,7 +2983,7 @@
     "optional": true
    },
    {
-    "id": "BS13-053-e2",
+    "id": "BS13-053-e2", "selfOnly": true,
     "kind": "battleWon",
     "role": "any",
     "levels": [
@@ -3372,7 +3372,7 @@
     }
    },
    {
-    "id": "BS13-X03-e2",
+    "id": "BS13-X03-e2", "selfOnly": true,
     "kind": "battleWon",
     "role": "any",
     "levels": [
@@ -3468,7 +3468,7 @@
     }
    },
    {
-    "id": "X005E-e2",
+    "id": "X005E-e2", "selfOnly": true,
     "kind": "battleWon",
     "role": "attacker",
     "levels": [
@@ -3562,41 +3562,8 @@
   "limited": false,
   "effect": "Lv1･Lv2･Lv3：フラッシュ『お互いのアタックステップ』\nこのスピリットを疲労させることで、このターンの間、系統：「光導」/「星魂」を持つ自分のスピリットすべてをBP+3000する。\nLv1･Lv2･Lv3\nお互いのデッキは、スピリット/ブレイヴ/ネクサス/マジックの効果では、ターンに3枚までしか破棄されない。",
   "effects": [
-   {
-    "id": "BS13-026-e1",
-    "kind": "activated",
-    "timing": "flash",
-    "levels": [
-     1,
-     2,
-     3
-    ],
-    "cost": {
-     "exhaustSelf": true
-    },
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 3000
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own",
-     "filter": {
-      "family": [
-       "光導",
-       "星魂"
-      ]
-     }
-    },
-    "phaseTurn": {
-     "phase": "attack",
-     "turn": "both"
-    }
-   },
+   {"id": "BS13-026-e1", "kind": "activated", "timing": "flash", "levels": [1, 2, 3], "cost": {"exhaustSelf": true}, "action": {"type": "lendSelfThisTurn"}, "phaseTurn": {"phase": "attack", "turn": "both"}},
+   {"id": "BS13-026-e3", "kind": "aura", "levels": null, "lentOnly": true, "aura": {"type": "bp", "target": "ownAll", "amount": 3000, "filter": {"family": ["光導", "星魂"]}, "lentOnly": true}},
    {
     "id": "BS13-026-e2",
     "kind": "globalConstraint",
@@ -4673,7 +4640,7 @@
     }
    },
    {
-    "id": "X005D-e2",
+    "id": "X005D-e2", "selfOnly": true,
     "kind": "battleWon",
     "role": "attacker",
     "levels": [
@@ -5810,7 +5777,7 @@
     }
    },
    {
-    "id": "X005T-e2",
+    "id": "X005T-e2", "selfOnly": true,
     "kind": "battleWon",
     "role": "attacker",
     "levels": [
@@ -7004,7 +6971,7 @@
     }
    },
    {
-    "id": "X005S-e2",
+    "id": "X005S-e2", "selfOnly": true,
     "kind": "battleWon",
     "role": "attacker",
     "levels": [

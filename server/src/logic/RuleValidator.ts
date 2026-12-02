@@ -14,6 +14,7 @@ import { summonDenial } from "./summonGate"
 import { summonExtraDiscardPlan } from "./summonCostRules"
 import { normalReserveOf, soulCoreInReserve, soulCoreOnInstance, keishoExcludedTeamAtLeast } from "./soulCore"
 import {
+    committedSummonReserve,
     coresForLevel,
     countSymbols,
     currentLevel,
@@ -100,7 +101,8 @@ export function validatePaySources(
     const soulFromReserve = paySoulCoreFromReserve === true
     if (soulFromReserve && !soulCoreInReserve(player)) return "リザーブに[ソウルコア]がありません"
     // 案B-inside: reserve の数値には[ソウルコア]が含まれる。使わないなら通常コアぶんを差し引く
-    const usableReserve = soulFromReserve ? player.reserve : normalReserveOf(player)
+    // 召喚中の維持コアとして確保済みのぶんも、まだ引かれていないだけで使えない（#771）
+    const usableReserve = (soulFromReserve ? player.reserve : normalReserveOf(player)) - committedSummonReserve(state, pid)
     if (!paySources || paySources.length === 0) {
         if (usableReserve < need) return "コアが足りません"
         return null
@@ -753,20 +755,6 @@ export function validateCastMagic(
     const bannedMagic = fromTegamoto ? null : handCardBanned(state, pid, cardId)
     if (bannedMagic) return bannedMagic
     if (card.type !== "magic") return "マジックカードではありません"
-
-    // 手元(tegamoto)からの使用は、scope:"allMagicHandAndTegamoto" の無償化が有効な場合のみ許可する
-    // （noFreeCastOpponent が有効なら無償化自体が打ち消される）
-    if (fromTegamoto) {
-        // 手元へ置かれたカードは「手札にあるときと同様に」使える（無償ではなく通常どおりコストを支払う）。使用権は PlayerState.tegamotoPlayable
-        const playableAsHand = player.tegamotoPlayable.includes(cardId)
-        if (
-            !playableAsHand &&
-            (!hasMagicFreeGrant(state, pid, card, true) ||
-                hasMagicRestriction(state, pid, "noFreeCastOpponent"))
-        ) {
-            return "手元のマジックカードを使用できる効果がありません"
-        }
-    }
 
     if (targetInstanceId !== undefined) {
         const exists =
