@@ -21,7 +21,7 @@ function base(seed: string, hostCardId: string, phase: string, flash: boolean): 
     s.phase = phase as GameState["phase"]
     s.interactiveTargets = true
     s.isFlashTiming = flash
-    if (flash) s.battle = { attackerPid: "p2", attackerInstanceId: "dummy", phase: "flash" } as GameState["battle"]
+    if (flash) s.battle = { attackerPid: "p2", attackerInstanceId: "dummy", phase: "flash" } as unknown as GameState["battle"]
     const p1 = s.players.p1
     p1.life = 5
     p1.reserve = 10
