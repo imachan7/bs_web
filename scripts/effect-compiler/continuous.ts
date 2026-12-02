@@ -1,12 +1,17 @@
-// 効果文コンパイラ ③-常在の効果（docs/design/EFFECT_COMPILER.md §4.2・§4.5・§6 単位G1）
+// 効果文コンパイラ ③-常在の効果（docs/design/EFFECT_COMPILER.md §4.2・§4.5・§6 単位G1・G2）
 //
-// 「〜として扱う」のブロック。見出しが Lv だけ（・【合体時】）で『』の見出しを持たないため
-// kinds.ts（見出し→外枠）では種類が決まらず、本文の定型で決まる。規則は開発用の弾
-// （types.ts の DEV_SETS）の手書きデータから機械的に起こす：本文の形ごとに手書きの欄を数え、
-// 1通りに決まった形だけを載せる。2つ当たったら・Lv が必要なのに見出しに無ければ読めなかった
-// 扱い（§4.3）。開発用に実例の無い形（「このスピリットは系統：「〇」としても扱う」
-// 「このブレイヴをコストNとして扱う」）は欄の形が1通りに決まらないため規則にしない
+// 見出しだけでは種類が決まらないブロック（見出しが Lv だけ・期間の見出し『自分のアタック
+// ステップ』など）の本文の定型から決める規則の表。規則は開発用の弾（types.ts の DEV_SETS）の
+// 手書きデータから機械的に起こす：見出し×本文の形ごとに手書きの欄を数え、1通りに決まった
+// 形だけを載せる。2つ当たったら・Lv が必要なのに見出しに無ければ読めなかった扱い（§4.3）。
+// 単位G2 では常時の BP 付与（手書きデータの kind:"aura"）と「〜できない」（kind:"constraint"）
+// を足す。期間の見出しのブロックも種類をここで決め、aura に足す期間は kinds.ts の
+// PERIOD_HEADING_RULES から引く（見出しは「いつ効くか」だけを決める。§7）
 import type { Block } from "./types"
+import { periodHeadingFor } from "./kinds"
+import { parseTarget } from "./phrases/target"
+import { parseAmount } from "./phrases/amount"
+import { parseCondition } from "./phrases/condition"
 
 // §4.5 の Rule 形（常在版。読み取りの本体は body の全文照合）
 export type ContinuousRule = {
@@ -16,7 +21,7 @@ export type ContinuousRule = {
     headers: { timing: Block["timing"]; heading: string | null; whileCombined: boolean }[]
     takesLevels: boolean // true なら見出しの Lv を levels に入れる（無ければ読めない）
     body: RegExp // 本文全体（頭末の改行を除く）に当たる正規表現
-    outer: (m: RegExpExecArray) => Record<string, unknown> // 手書きデータの欄の形そのまま（levels は含めない）
+    outer: (m: RegExpExecArray, block: Block) => Record<string, unknown> | null // 手書きデータの欄の形そのまま（levels は含めない）。null はこの規則が当たらないこと
 }
 
 // 色の語 → Color。phrases/target.ts の COLOR_WORDS と同じ対応（phrases/ は変更禁止のため
@@ -28,6 +33,56 @@ const COLOR_WORDS: Record<string, string> = {
     白: "white",
     黄: "yellow",
     青: "blue",
+}
+
+// 期間の見出しのブロックの headers を作る（kinds.ts の表に載っている見出しだけ）
+function periodHeaders(headings: string[]): ContinuousRule["headers"] {
+    return [
+        { timing: null, heading: null, whileCombined: false },
+        ...headings.map((h) => ({ timing: null as Block["timing"], heading: h, whileCombined: false })),
+    ]
+}
+
+// 「[対象]すべてをBP+Nする。」の対象を phrases/target.ts で読み、aura の欄の形を返す。
+// 手書きデータの慣行どおり side:"own"＋all のとき target:"ownAll"。期間の見出しのときは
+// kinds.ts の表から aura に足す期間を引く。「アタックしている」を対象に取る形は手書きが期間を
+// 写さない（BS01-098 の1件）ため、当たらないことにする
+function auraAllBpOuter(m: RegExpExecArray, block: Block): Record<string, unknown> | null {
+    const t = parseTarget(m.input, { block, nouns: [] })
+    if (!t) return null
+    if (t.rest !== `BP+${m[2]}する。`) return null
+    const p = t.value
+    if (p.side !== "own" || p.all !== true || p.target !== undefined || p.ref !== undefined || p.nexus !== undefined) return null
+    if (p.filter?.inBattle === true) return null
+    const aura: Record<string, unknown> = { type: "bp", target: "ownAll" }
+    if (p.filter) aura.filter = p.filter
+    aura.amount = Number(m[2])
+    if (block.heading !== null) {
+        const period = periodHeadingFor(block.heading)
+        if (period === null) return null
+        if (period.aura.phaseTurn !== undefined) aura.phaseTurn = period.aura.phaseTurn
+        else aura.turn = period.aura.turn
+    }
+    return { kind: "aura", aura }
+}
+
+// 「〜1体につき、このスピリットをBP+Nする。」の数え方を phrases/amount.ts で読み、aura の
+// 欄の形を返す。手書きデータの慣行どおり数え方は aura.counter（countCounter と同じ値）
+function auraPerSelfBpOuter(m: RegExpExecArray, block: Block): Record<string, unknown> | null {
+    const a = parseAmount(m.input, { block, nouns: [] })
+    if (!a) return null
+    if (a.rest !== `このスピリットをBP+${m[2]}する。`) return null
+    if (a.value.countCounter === undefined) return null
+    return { kind: "aura", aura: { type: "bp", target: "self", amountPer: Number(m[2]), counter: a.value.countCounter } }
+}
+
+// 「〜の間、このスピリットをBP+Nする。」の条件を phrases/condition.ts で読み、aura の欄の
+// 形を返す。手書きデータの慣行どおり条件は aura.condition
+function auraSelfCondBpOuter(m: RegExpExecArray, block: Block): Record<string, unknown> | null {
+    const c = parseCondition(m.input, { block, nouns: [] })
+    if (!c) return null
+    if (c.rest !== `このスピリットをBP+${m[2]}する。`) return null
+    return { kind: "aura", aura: { type: "bp", target: "self", amount: Number(m[2]), condition: c.value } }
 }
 
 export const CONTINUOUS_RULES: ContinuousRule[] = [
@@ -51,18 +106,92 @@ export const CONTINUOUS_RULES: ContinuousRule[] = [
         body: /^このスピリットはカード名[：:]「([^」]+)」としても扱う。$/,
         outer: (m) => ({ kind: "nameAsGrant", target: "self", nameIncludes: m[1]! }),
     },
+    // ---- ここから先は単位G2「常時の BP+」（手書きデータの kind:"aura"） ----
+    {
+        id: "continuous.auraAllBp",
+        source:
+            "開発用の弾の手書きの機械集計：本文が「[対象]すべてをBP+Nする。」（「〜したとき、」「〜の間、」を含まない）で手書きが {kind:\"aura\", aura:{type:\"bp\", target:\"ownAll\"}} のブロックは、見出しが Lv だけの 17件・期間の見出しの 50件（『自分のアタックステップ』32件・『相手のアタックステップ』11件・『お互いのアタックステップ』5件・『自分のターン』と『相手のターン』が各1件）で、対象が phrases/target.ts に読れるものはすべて {kind:\"aura\", aura:{type:\"bp\", target:\"ownAll\", filter, amount}}（期間の見出しのときは kinds.ts の表の期間を追加）の1通り",
+        example: { cardId: "BS02-054", text: "系統：「道化」を持つ自分のスピリットすべてをBP+1000する。" },
+        headers: periodHeaders(["自分のアタックステップ", "相手のアタックステップ", "お互いのアタックステップ", "相手のターン", "自分のターン"]),
+        takesLevels: true,
+        // 「〜したとき、」「〜の間、」を含む本文は別の種類（fieldEvent・条件つきの常在）のため
+        // 対象外（BS06-085 の magicBuffBonus・BS05-055 の条件つき aura が当たらないようにする）
+        body: /^(?![^。]*とき)(?![^。]*間)(.+)をBP\+(\d+)する。$/,
+        outer: auraAllBpOuter,
+    },
+    {
+        id: "continuous.auraPerSelfBp",
+        source:
+            "開発用の弾の手書きの機械集計：見出しが Lv だけのブロックで本文が「〜1体につき、このスピリットをBP+Nする。」のうち数え方が phrases/amount.ts に読める 9件（BS01-016 readyEnemies・BS01-072 ownReserve・BS01-088 ownNexuses・BS01-X04 allNexuses・BS06-022 など ownFamily 6件）は、すべて {kind:\"aura\", aura:{type:\"bp\", target:\"self\", amountPer, counter}} の1通り。読めない数え方（「カード名に「〇」と入っているスピリット1体につき」＝ownNameIncludes など）は当たらない",
+        example: { cardId: "BS01-072", text: "自分のリザーブにあるコア1個につき、このスピリットをBP+1000する。" },
+        headers: [{ timing: null, heading: null, whileCombined: false }],
+        takesLevels: true,
+        // 「〜の間、」を含む本文は条件つきの常在（BS14-019 の whileOwnBurstSet）のため対象外
+        body: /^(?![^。]*間)(.+)につき、このスピリットをBP\+(\d+)する。$/,
+        outer: auraPerSelfBpOuter,
+    },
+    {
+        id: "continuous.auraSelfCondBp",
+        source:
+            "開発用の弾の手書きの機械集計：見出しが Lv だけのブロックで本文が「〜の間、このスピリットをBP+Nする。」のうち条件が phrases/condition.ts に読める 3件（BS01-079 hasOwnColorSpirit・BS06-034 と SD01-018 ownLifeAtMost）は、すべて {kind:\"aura\", aura:{type:\"bp\", target:\"self\", amount, condition}} の1通り。読めない条件（「自分のフィールドに系統：「〇」を持つスピリットがいる間」＝hasOwnFamily など）は当たらない",
+        example: { cardId: "BS01-079", text: "自分のフィールドに緑のスピリットがいる間、このスピリットをBP+1000する。" },
+        headers: [{ timing: null, heading: null, whileCombined: false }],
+        takesLevels: true,
+        body: /^(.+)(?:の)?間、このスピリットをBP\+(\d+)する。$/,
+        outer: auraSelfCondBpOuter,
+    },
+    // ---- 単位G2「〜できない」（手書きデータの kind:"constraint"。見出しは種類を決めないが、
+    // 手書きは見出しの期間を写さないため、期間の見出しの規則も同じ外枠になる） ----
+    {
+        id: "continuous.constraintCantBlock",
+        source:
+            "開発用の弾の手書きの機械集計：『相手のアタックステップ』で本文が「このスピリットは、相手のスピリットをブロックできない。」の 7件（BS01-003・BS01-009・BS01-016 など）は、すべて {kind:\"constraint\", constraint:{type:\"cantBlock\"}}（見出しの期間は写さない）の1通り",
+        example: { cardId: "BS01-003", text: "このスピリットは、相手のスピリットをブロックできない。" },
+        headers: [{ timing: null, heading: "相手のアタックステップ", whileCombined: false }],
+        takesLevels: true,
+        body: /^このスピリットは、相手のスピリットをブロックできない。$/,
+        outer: () => ({ kind: "constraint", constraint: { type: "cantBlock" } }),
+    },
+    {
+        id: "continuous.constraintCantBlockLowerBp",
+        source:
+            "開発用の弾の手書きの機械集計：『相手のアタックステップ』で本文が「このスピリットは、このスピリットよりBPが低いスピリットをブロックできない。」の 2件（BS01-012・BS01-018）は {kind:\"constraint\", constraint:{type:\"cantBlockLowerBp\"}} の1通り",
+        example: { cardId: "BS01-012", text: "このスピリットは、このスピリットよりBPが低いスピリットをブロックできない。" },
+        headers: [{ timing: null, heading: "相手のアタックステップ", whileCombined: false }],
+        takesLevels: true,
+        body: /^このスピリットは、このスピリットよりBPが低いスピリットをブロックできない。$/,
+        outer: () => ({ kind: "constraint", constraint: { type: "cantBlockLowerBp" } }),
+    },
+    {
+        id: "continuous.constraintCantAttack",
+        source:
+            "開発用の弾の手書きの機械集計：本文が「このスピリットはアタックできない。」の 5件は、見出しが『自分のアタックステップ』の 3件（BS02-038・BS04-036・BS04-037 の Lv1）・Lv だけの 2件（BS11-026・BS14-034）ともに {kind:\"constraint\", constraint:{type:\"cantAttack\"}}（見出しの期間は写さない）の1通り",
+        example: { cardId: "BS02-038", text: "このスピリットはアタックできない。" },
+        headers: [
+            { timing: null, heading: null, whileCombined: false },
+            { timing: null, heading: "自分のアタックステップ", whileCombined: false },
+        ],
+        takesLevels: true,
+        body: /^このスピリットはアタックできない。$/,
+        outer: () => ({ kind: "constraint", constraint: { type: "cantAttack" } }),
+    },
 ]
 
 // ブロックの本文から常在の効果の規則を決める。規則が2つ当たったら・Lv が必要なのに無ければ
-// null（§4.3「候補が2つ読めたら読めなかった」。先に書いた規則を勝たせない）
-export function continuousForBlock(block: Block, body: string): ContinuousRule | null {
+// null（§4.3「候補が2つ読めたら読めなかった」。先に書いた規則を勝たせない）。body に当たっても
+// 対象・数え方・条件が phrases/ に読めない規則（outer が null）は当たったことにしない
+export function continuousForBlock(block: Block, body: string): { rule: ContinuousRule; effect: Record<string, unknown> } | null {
     const hits = CONTINUOUS_RULES.filter(
         (r) =>
             r.headers.some((h) => h.timing === block.timing && h.heading === block.heading && h.whileCombined === block.whileCombined) &&
             r.body.test(body),
-    )
+    ).flatMap((r) => {
+        if (r.takesLevels && block.levels === null) return []
+        const m = r.body.exec(body)
+        if (m === null) return []
+        const outer = r.outer(m, block)
+        return outer === null ? [] : [{ r, outer }]
+    })
     if (hits.length !== 1) return null
-    const rule = hits[0]!
-    if (rule.takesLevels && block.levels === null) return null
-    return rule
+    return { rule: hits[0]!.r, effect: hits[0]!.outer }
 }

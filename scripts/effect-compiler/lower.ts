@@ -13,6 +13,7 @@ import { kindForBlock } from "./kinds"
 import type { KindRule } from "./kinds"
 import { burstRuleFor } from "./kinds"
 import { continuousForBlock } from "./continuous"
+import { fieldEventRuleHits, type FieldEventRule } from "./phrases/event"
 import { splitClauses } from "./clauses"
 import { tryVerbs } from "./verbs/index"
 import { parseBpWithExternalDuration } from "./verbs/bp"
@@ -50,19 +51,23 @@ function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null)
     // 【バースト：条件】のブロック（単位G1）。外枠は見出しの条件の文言から決まり、本文は
     // thenPay の定型と1文の動詞だけを読む（複数の文は手書きが欄に折り込む形に割れるため）
     if (block.burst !== null) return compileBurstBlock(block, body, fail)
-    // 「〜として扱う」の常在の効果（単位G1）。見出しだけでは種類が決まらず、本文の定型で決まる
+    // 「〜として扱う」・常時の BP+・「〜できない」の常在の効果（単位G1・G2）。見出しだけでは
+    // 種類が決まらず、本文の定型で決まる（期間の見出しのブロックもここで種類が決まる）
     const cont = continuousForBlock(block, body)
     if (cont !== null) {
-        const m = cont.body.exec(body)
-        if (m === null) return fail("常在の効果の規則の本文の照合に失敗した")
-        const entryEffect: Record<string, unknown> = { ...cont.outer(m) }
-        if (cont.takesLevels) entryEffect.levels = block.levels
+        const entryEffect: Record<string, unknown> = { ...cont.effect }
+        if (cont.rule.takesLevels) entryEffect.levels = block.levels
         return {
             entries: [
-                { effect: entryEffect as CompileResult["entries"][number]["effect"], spans: [block.span], rules: [cont.id] },
+                { effect: entryEffect as CompileResult["entries"][number]["effect"], spans: [block.span], rules: [cont.rule.id] },
             ],
         }
     }
+    // 「〜したとき、〜する」の出来事（単位G2）。見出し（Lv だけ・期間の見出し）と本文の頭の
+    // 言い回しの組から fieldEvent の外枠が決まり、残りの本文は1文だけ verbs で読む
+    const eventHits = fieldEventRuleHits(block, body)
+    if (eventHits.length > 1) return fail("出来事の言い回しの規則が2つ当たる（先に書いた規則を勝たせない）")
+    if (eventHits.length === 1) return compileFieldEventBlock(block, body, eventHits[0]!, fail)
     const rule = kindForBlock(block, body)
     if (!rule) return fail("見出しから効果の種類が1通りに決まらない（kinds の規則なし）")
     // 本文の頭の定型が trigger の一部になる規則（単位K『バトル中の見出し』。「BPを比べ相手の
@@ -154,6 +159,43 @@ function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null)
     return {
         entries: [
             { effect: entryEffect as CompileResult["entries"][number]["effect"], spans, rules: [rule.id, ...verbRules] },
+        ],
+    }
+}
+
+// 「〜したとき、〜する」のブロック（単位G2）。見出し（Lv だけ・期間の見出し）と本文の頭の
+// 言い回しの組から fieldEvent の外枠（phrases/event.ts の表）が決まる。残りの本文は1文だけで、
+// 既存の verbs に読めるときエントリを作る。読めなければブロック全体を unparsed（部分的に
+// 読めた結果を出さない）
+function compileFieldEventBlock(
+    block: Block,
+    body: string,
+    rule: FieldEventRule,
+    fail: (reason: string) => CompileResult["unparsed"][number],
+): { entries: CompileResult["entries"] } | CompileResult["unparsed"][number] {
+    const m = rule.prefix.exec(body)
+    if (m === null) return fail("出来事の言い回しの規則の本文の照合に失敗した")
+    const rest = body.slice(m[0].length)
+    const periods = rest.match(/。/g)?.length ?? 0
+    if (periods >= 2) return fail("出来事の本文が2文以上である（手書きが欄に折り込む形と sequence に割れるため未対応）")
+    if (periods !== 1) return fail(`出来事の本文が1文でない（句点 ${periods} 個）`)
+    const ctx = { block, nouns: [] }
+    const verbResult = tryVerbs(rest, ctx)
+    if (!("parsed" in verbResult)) return fail(`出来事の本文の動詞が読めない（${verbResult.reason}）`)
+    const action = verbResult.parsed.value
+    const entryEffect: Record<string, unknown> = { kind: "fieldEvent", ...rule.outer(m) }
+    if (rule.takesLevels) entryEffect.levels = block.levels
+    if (block.whileCombined) entryEffect.whileCombined = true
+    // 「〜できる」は手書きの optional:true（付かないとき手書きは optional:false を書くが、
+    // normalize の optional-falsy で省略に等しいためどちらも書かなくて同じになる）
+    entryEffect.optional = /(?:することが)?できる。$/.test(rest)
+    // 出来事の主語が別の個体のとき、action の target:"self" は発生源を指す（手書きの selfMode:"source"）
+    if (rule.selfModeFromAction && (action as { target?: string }).target === "self") entryEffect.selfMode = "source"
+    entryEffect.action = action
+    applyNormalizeToNestedAction(entryEffect.action)
+    return {
+        entries: [
+            { effect: entryEffect as CompileResult["entries"][number]["effect"], spans: [block.span], rules: [rule.id, verbResult.parsed.rule] },
         ],
     }
 }

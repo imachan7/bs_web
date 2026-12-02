@@ -1319,6 +1319,7 @@
         "BS14-102",
         "BS14-103",
         "BS14-104",
+        "BS14-105",
         "BS14-106",
         "BS14-107",
         "BS14-108",
@@ -1596,7 +1597,6 @@
         "BS18-017",
         "BS18-018",
         "BS18-020",
-        "BS18-021",
         "BS18-022",
         "BS18-023",
         "BS18-024",
@@ -1688,7 +1688,6 @@
         "BS19-032",
         "BS19-033",
         "BS19-035",
-        "BS19-036",
         "BS19-038",
         "BS19-039",
         "BS19-040",
@@ -1983,7 +1982,6 @@
         "BS22-049",
         "BS22-050",
         "BS22-051",
-        "BS22-052",
         "BS22-053",
         "BS22-054",
         "BS22-055",
@@ -2071,7 +2069,6 @@
         "BS23-047",
         "BS23-048",
         "BS23-049",
-        "BS23-050",
         "BS23-051",
         "BS23-052",
         "BS23-053",
@@ -2257,7 +2254,6 @@
         "P049",
         "P050",
         "P051",
-        "P052",
         "P053",
         "P054",
         "P055",
@@ -2603,7 +2599,6 @@
         "SD25-005",
         "SD25-006",
         "SD25-007",
-        "SD25-X01",
         "SD25-X02",
         "SD26-001",
         "SD26-002",
@@ -2830,9 +2825,34 @@
             "reason": "手書きは kind:\"battleWon\"（role:attacker・selfOnly）、コンパイラは triggered/onBattleWin（heading:attack）。同じ「BPを比べ相手のスピリットだけを破壊したとき」の2通りの書き方で、型の統一の候補（2026-12-02 メインループ判定）",
             "issue": ""
         },
-        "BS14-105": {
+        "BS18-021": {
             "class": "compiler",
-            "reason": "バーストの本文「相手のスピリット1体をデッキの上に戻す。」を verb.returnDeckTop が count 無しの return に読むのに対し、このカードの手書きは count:1 を書く。verb.returnDeckTop の規則は開発用の triggered/magic の手書き3件が count を書かない根拠で作られており、バーストの手書きと割れる。verbs/returnCard.ts・normalize.ts は単位G1 の担当外のため直せない",
+            "reason": "単位G2 fe.ownFamilyAttackedOwnAttackStep（『自分のアタックステップ』×「系統：「〇」を持つ自分のスピリットがアタックしたとき、」）が開発用の弾の6件では ownOnly:true で1通りだが、このカードの手書きは subjectSide:\"own\" で書かれている",
+            "issue": ""
+        },
+        "BS19-036": {
+            "class": "compiler",
+            "reason": "単位G2 fe.opponentAttackedFilteredOppAttackStep（『相手のアタックステップ』×「BP N以下の相手のスピリットがアタックしたとき、」）が開発用の弾の6件では turn のみで1通りだが、このカードの手書きは phase:\"attack\"・turn・subjectSide:\"opponent\" を書いている",
+            "issue": ""
+        },
+        "BS22-052": {
+            "class": "compiler",
+            "reason": "単位G2 continuous.auraAllBp（『自分のアタックステップ』×「〜すべてをBP+Nする。」）が開発用の弾では phaseTurn {attack, own} で1通りだが、このカードの手書きはコスト5のスピリットすべてを対象に取る形で食い違いが出る",
+            "issue": ""
+        },
+        "BS23-050": {
+            "class": "compiler",
+            "reason": "単位G2 fe.ownFamilyAttackedOwnAttackStep が開発用の弾の6件では ownOnly:true で1通りだが、このカードの手書きは subjectSide を書く形に食い違う",
+            "issue": ""
+        },
+        "P052": {
+            "class": "compiler",
+            "reason": "単位G2 fe.opponentAttackedFilteredOppAttackStep が開発用の弾の6件では turn のみで1通りだが、このカードの手書きは phase・turn・subjectSide を書く形に食い違う",
+            "issue": ""
+        },
+        "SD25-X01": {
+            "class": "compiler",
+            "reason": "単位G2 fe.ownFamilyAttackedOwnAttackStep が開発用の弾の6件では ownOnly:true で1通りだが、このカードの手書きは subjectSide を書く形に食い違う",
             "issue": ""
         }
     }

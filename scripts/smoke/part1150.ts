@@ -137,7 +137,8 @@ console.log("=== 3. compileCard：読めないものは読めなかった所と�
     // 直後に【連鎖】ブロックが続くものは、このブロックだけでは外枠が1通りに決まらない
     const c17 = devCard("SD17-X01")
     const r17 = compileCard({ cardId: "SD17-X01", type: c17.type, effect: c17.effect })
-    assert(r17.entries.length === 0, "SD17-X01 は読めたエントリが無い")
+    // 『自分のアタックステップ』の常時の BP+ は単位G2 で読めるようになった（手書きと一致）。【連鎖】の続きのブロックだけが残る
+    assert(r17.entries.length === 1, "SD17-X01 は『自分のアタックステップ』の aura だけ読める")
     assert(r17.unparsed.some((u) => u.reason.includes("【連鎖】")), "SD17-X01 の『アタック時』ブロックは【連鎖】の続き書きとして読めなかった所に残る")
     assert(checkPacking(c17.effect, r17) === null, "SD17-X01 の敷き詰めが通る")
 }

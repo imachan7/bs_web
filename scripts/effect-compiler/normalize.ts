@@ -72,6 +72,15 @@ export const NORMALIZE_RULES: NormalizeRule[] = [
         },
     },
     {
+        id: "return-deck-count-1",
+        what: "アクション return の to:\"deckTop\"/\"deckBottom\" の count:1 は省略に等しい（手札に戻す方は count 必須のため対象外）",
+        evidence: "server/src/logic/actions/bounce.ts:732 `const count = action.count ?? 1`（returnToDeck。deckTop・deckBottom の両方）・:418 `(action.count ?? 1)`（bounceNexusOnly）",
+        apply: (e) => {
+            const action = e.action as Record<string, unknown> | undefined
+            if (action?.type === "return" && (action.to === "deckTop" || action.to === "deckBottom") && action.count === 1) delete action.count
+        },
+    },
+    {
         id: "removecores-default-side-from-to",
         what: "アクション removeCores の side:\\\"opponent\\\"・from:[\\\"spirit\\\"]・to:\\\"reserve\\\" は省略に等しい",
         evidence: "server/src/logic/actions/removeCores.ts:212 `pidsFor(action.side ?? \\\"opponent\\\", …)`・:294 `action.from ?? [\\\"spirit\\\"]`・:249 `action.to ?? \\\"reserve\\\"`（他の経路でも同じ既定値：:305・:368・:379・:625・:631）",

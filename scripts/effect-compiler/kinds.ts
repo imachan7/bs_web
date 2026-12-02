@@ -235,6 +235,72 @@ export const BURST_RULES: BurstRule[] = [
     //   （BS14-095 など9件が持つのに対し BS14-091・BS15-017・X013 など6件が持たない）
 ]
 
+// ---- 期間の見出し（単位G2。『自分のアタックステップ』など「いつ効くか」だけを決める見出し） ----
+// この見出しは種類を決めない（種類は本文の形で決まる。§7）。ここでは aura に足す期間の欄の形
+// （AuraDef の phaseTurn・turn）だけを規則にする：見出しごとに手書きの欄を数え、1通りに決まった
+// ものだけ載せる。fieldEvent に足す phase・turn は（見出し×出来事の言い回し）の組ごとに手書きが
+// 割れるため、ここでは決めず、phrases/event.ts の表で組ごとに決める
+export type PeriodHeadingRule = {
+    id: string // 部品.内容
+    source: string // 出典＝手書きデータの機械集計の件数
+    example: { cardId: string; text: string } // この規則で読める実在の見出し行（開発用の弾）
+    heading: string // 『』の中身
+    // aura に足す期間（手書きデータの aura.phaseTurn・aura.turn の形そのまま。どちらかだけ持つ）
+    aura: { phaseTurn?: { phase: "attack" | "main"; turn: "own" | "opponent" | "both" }; turn?: "own" | "opponent" }
+}
+
+export const PERIOD_HEADING_RULES: PeriodHeadingRule[] = [
+    {
+        id: "period.ownAttackStep",
+        source:
+            "開発用の弾の手書きの機械集計：『自分のアタックステップ』で本文が「〜すべてをBP+Nする。」の aura 32件はすべて aura.phaseTurn {phase:\"attack\",turn:\"own\"}（「アタックしている」を対象に取る BS01-098 のみ期間を写さない。continuous.ts の規則で対象から区別）",
+        example: { cardId: "BS02-054", text: "Lv1･Lv2『自分のアタックステップ』" },
+        heading: "自分のアタックステップ",
+        aura: { phaseTurn: { phase: "attack", turn: "own" } },
+    },
+    {
+        id: "period.opponentAttackStep",
+        source:
+            "開発用の弾の手書きの機械集計：『相手のアタックステップ』で本文が「〜すべてをBP+Nする。」の aura 11件はすべて aura.phaseTurn {phase:\"attack\",turn:\"opponent\"}",
+        example: { cardId: "BS02-043", text: "Lv2『相手のアタックステップ』" },
+        heading: "相手のアタックステップ",
+        aura: { phaseTurn: { phase: "attack", turn: "opponent" } },
+    },
+    {
+        id: "period.bothAttackStep",
+        source:
+            "開発用の弾の手書きの機械集計：『お互いのアタックステップ』で本文が「〜すべてをBP+Nする。」の aura 5件はすべて aura.phaseTurn {phase:\"attack\",turn:\"both\"}（BS01-106 のみ filter.inBattle で期間を写さない）",
+        example: { cardId: "BS07-065", text: "Lv2『お互いのアタックステップ』" },
+        heading: "お互いのアタックステップ",
+        aura: { phaseTurn: { phase: "attack", turn: "both" } },
+    },
+    {
+        id: "period.opponentTurn",
+        source:
+            "開発用の弾の手書きの機械集計：『相手のターン』で本文が「〜すべてをBP+Nする。」の aura は BS10-090 の1件で aura.turn \"opponent\"（ステップを絞らないため phaseTurn でなく turn。AuraDef の別軸）",
+        example: { cardId: "BS10-090", text: "Lv1･Lv2『相手のターン』" },
+        heading: "相手のターン",
+        aura: { turn: "opponent" },
+    },
+    {
+        id: "period.ownTurn",
+        source:
+            "開発用の弾の手書きの機械集計：『自分のターン』で本文が「〜すべてをBP+Nする。」の aura は BS10-079 の1件で aura.turn \"own\"（ステップを絞らないため phaseTurn でなく turn）",
+        example: { cardId: "BS10-079", text: "Lv1･Lv2『自分のターン』" },
+        heading: "自分のターン",
+        aura: { turn: "own" },
+    },
+    // 規則にしなかった見出し（開発用の弾で aura の期間の欄が1通りに決まらなかった・実例が無いもの）：
+    // ・『自分のメインステップ』『相手のメインステップ』『お互いのメインステップ』：本文が
+    //   「〜すべてをBP+Nする。」の aura の実例が開発用に無い
+]
+
+// 期間の見出しの規則を引く。2つ当たることは無い（見出しの文言で一意）。載っていなければ null
+export function periodHeadingFor(heading: string): PeriodHeadingRule | null {
+    const hits = PERIOD_HEADING_RULES.filter((r) => r.heading === heading)
+    return hits.length === 1 ? hits[0]! : null
+}
+
 // 【バースト：条件】の条件の文言から外枠を決める。規則が2つ当たったら null（§4.3）
 export function burstRuleFor(condition: string): BurstRule | null {
     const hits = BURST_RULES.filter((r) => r.condition === condition)
