@@ -5,7 +5,7 @@ import type { CardInstance, DestroyContext, GameState, PaySource, PlayerId, Resu
 import type { CollectedTrigger } from "./blockDeclared"
 import type { BraveLeaveDest } from "../types/gameState"
 import { notifyHandGained } from "./fieldEventTriggers"
-import { getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
+import { committedSummonReserve, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
 import { fireTrigger } from "./triggers"
@@ -338,7 +338,8 @@ function payableCores(state: GameState, pid: PlayerId): number {
     const player = state.players[pid]
     const onField = [...battlers(player), ...player.field.nexuses]
         .reduce((sum, inst) => sum + coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: inst.cores, cause: "cost", actorPid: pid }), 0)
-    return player.reserve + onField
+    // 召喚中の維持コアとして確保済みのぶんは、まだリザーブに残って見えても使えない（#771）
+    return player.reserve - committedSummonReserve(state, pid) + onField
 }
 
 // 脇に置いてあるブレイヴを1体ずつ決着させる。
@@ -387,12 +388,14 @@ export function flushBraveKeeps(state: GameState): void {
             return
         }
         state.pendingBraveKeeps!.shift()
-        if (!forced && (cantKeep || player.reserve < need)) {
+        // 召喚中の維持コアとして確保済みのぶんは使えない（#771）。見かけのリザーブではなく確保分を引いた額で判定する
+        const usableReserve = player.reserve - committedSummonReserve(state, entry.pid)
+        if (!forced && (cantKeep || usableReserve < need)) {
             // 残せない → **合体元と同時に同じ領域へ**（§1.4・§6.3.2）
             sendUnkeptBrave(state, entry, "コアを置けないため合体元と一緒に")
             continue
         }
-        if (forced && player.reserve < need) {
+        if (forced && usableReserve < need) {
             keepBrave(state, entry, 0)
             continue
         }
@@ -428,6 +431,12 @@ export function applyBraveKeep(
 ): void {
     const entry = takeBraveKeep(state, info.instanceId)
     if (!entry) return
+    // 確認を出した時点では召喚中の維持コア確保分が見えていなかった場合に備え、払う直前にも支払い可能額で確かめる（#771）。
+    // 足りなければ、コアを動かす前に「残せない」として合体元と同じ領域へ送る
+    if (payableCores(state, info.pid) < info.need) {
+        sendUnkeptBrave(state, entry, "コアを置けないため合体元と一緒に")
+        return
+    }
     // 支払い元の指定が無くリザーブが足りないとき（AI・自動応答）は、フィールドのコアから自動で補う。
     // 確認を出す時点で払えることは flushBraveKeeps が確かめてあるので、ここで不足することはない
     const sources = paySources ?? autoPaySources(state, info.pid, info.need)
@@ -440,7 +449,8 @@ export function applyBraveKeep(
 // 支払い元を選ばない応答（AI・自動応答）のための決定的なフォールバック
 function autoPaySources(state: GameState, pid: PlayerId, need: number): PaySource[] {
     const player = state.players[pid]
-    let short = need - player.reserve
+    // 召喚中の維持コアとして確保済みのぶんはリザーブで使える額から除く（#771）
+    let short = need - (player.reserve - committedSummonReserve(state, pid))
     if (short <= 0) return []
     const sources: PaySource[] = []
     const targets = [...battlers(player), ...player.field.nexuses]
