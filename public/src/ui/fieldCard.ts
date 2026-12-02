@@ -7,7 +7,7 @@ import { attachCardArt, cardImageUrl } from "../cardArt"
 import { activeConstraints, cantActByTimed, instCostCantAct, effectiveBp, hasGlobalConstraint, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost } from "../../../shared/rules"
 import { payingCardId, spendableNormals } from "./paying"
 import { coreAllocCanMove } from "./coreAllocSheet"
-import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbility, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
+import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbilities, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
 
 // スマホはカードの操作ボタンをカードに付けず、下の欄（ui/cardDock.ts）がここから読んで出す。カードに付けて CSS で隠すと、
 // 隠しが #game の中でしか効かず、消滅・破壊の演出でカードを写したときにボタンまで写っていた（2026-11-25 ユーザー指摘）。
@@ -443,9 +443,9 @@ export function fieldCardEl(
 
     if (isNexus) {
         // ネクサスの起動能力（BS11-067 白き楯の長城Lv2＝コアを払ってバトル終了）。
-        // 判定はスピリットと同じ共有層（activatableAbility）に任せる
+        // 判定はスピリットと同じ共有層（activatableAbilities）に任せる
         if (isMine) {
-            const nexusActivatable = activatableAbility(view, view.you, inst)
+            const nexusActivatable = activatableAbilities(view, view.you, inst)[0]
             if (nexusActivatable) {
                 const badge = document.createElement("button")
                 badge.className = "activate-badge"
@@ -642,9 +642,11 @@ export function fieldCardEl(
             el.classList.add("brave-dest", "clickable")
         }
         // 起動能力（フラッシュ中のバトル／自分のメインステップで任意発動）：バッジのクリックで発動。
-        // 出す条件は共有層の activatableAbility が一手に判定する（サーバーの受理条件と同じ実装）
-        const activatable = activatableAbility(view, view.you, inst)
-        if (activatable) {
+        // 出す条件は共有層の activatableAbilities が一手に判定する（サーバーの受理条件と同じ実装）。
+        // 複数発動可能なら（合体ブレイヴのぶん＋ホスト自身のぶん）、押してから選ばせる（#772）
+        const abilities = activatableAbilities(view, view.you, inst)
+        if (abilities.length === 1) {
+            const activatable = abilities[0]!
             const badge = document.createElement("button")
             badge.className = "activate-badge"
             // 【合体時】の起動能力はブレイヴが持つので、起動対象はそのブレイヴの instanceId になる
@@ -652,6 +654,13 @@ export function fieldCardEl(
             badge.dataset.effect = activatable.effectId
             badge.textContent = "起動"
             badge.title = activatable.costLabel
+            offer(el, badge, (b) => cardActions(el).appendChild(b))
+        } else if (abilities.length >= 2) {
+            const badge = document.createElement("button")
+            badge.className = "activate-badge"
+            badge.dataset.activateChoice = inst.instanceId
+            badge.textContent = "起動"
+            badge.title = "発動できる効果が複数あります。クリックして選ぶ"
             offer(el, badge, (b) => cardActions(el).appendChild(b))
         }
         // フィールド全体制約（魔帝の墓標）：コア1個しか置いていないスピリットはアタック/ブロック不可

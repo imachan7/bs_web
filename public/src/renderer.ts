@@ -27,6 +27,7 @@ import {
     hasMagicImmunity,
     isUntargetableByOpponent,
     activatableAbility as sharedActivatableAbility,
+    activatableAbilities as sharedActivatableAbilities,
     canAwaken as sharedCanAwaken, canAwakenFromReserve,
     directAttackFilter,
     instHasColor,
@@ -158,6 +159,15 @@ export function activatableAbility(
     return sharedActivatableAbility(view, you, inst)
 }
 
+// 発動可能な起動能力をすべて列挙する（合体ブレイヴのぶん＋ホスト自身のぶん。#772）
+export function activatableAbilities(
+    view: GameView,
+    you: PlayerId,
+    inst: CardInstance,
+): { effectId: string; costLabel: string; instanceId?: string }[] {
+    return sharedActivatableAbilities(view, you, inst)
+}
+
 export interface UiState {
     // コアの支払い方式。"manual" だとリザーブで足りても支払いモードへ入り、確定ボタンを押すまで送信しない
     payMode: "auto" | "manual"
@@ -173,6 +183,9 @@ export interface UiState {
     exReductionSelect: { handIndex: number; fromTegamoto?: true; cardId: string; targetInstanceId?: string; phase: "ask" | "select"; groups: ExReductionGroup[] } | null // 《継召》の「する／しない」→ 対象選択（同一カードはグループまとめ）
     // 《ソウルマジック》（kind:"soulCoreOnlyCast"）の選択モード:「自分の◯シンボルがあれば[ソウルコア]だけで使用できる」
     soulCoreOnlySelect: { handIndex: number; fromTegamoto?: true; cardId: string; targetInstanceId?: string } | null
+    // 起動能力が複数発動可能な合体スピリットで「起動」を押したときの選択モード（#772）。
+    // 対象はホストの instanceId。候補は表示のたびに activatableAbilities で引き直す
+    abilitySelect: { hostInstanceId: string } | null
     // メインステップでマジックのメイン効果／フラッシュ効果を選ぶモードと、選んだ結果（castMagic を送るときに付ける）
     magicTimingSelect: { handIndex: number; cardId: string } | null
     magicTiming: "main" | "flash" | null
@@ -761,7 +774,7 @@ export function render(view: GameView, ui: UiState): void {
     )
     show("btn-pass", inFlash && !pendingChoiceActive)
     const anyMode =
-        ui.targeting !== null || ui.awakenTarget !== null || ui.paying !== null || ui.directedAttack !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.magicTimingSelect !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null
+        ui.targeting !== null || ui.awakenTarget !== null || ui.paying !== null || ui.directedAttack !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.magicTimingSelect !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null
     // 効果による召喚・配置の支払いのシートでは「対象選択をやめる」を出さない（押しても置く数の選択に戻るだけで、「召喚しない」と紛らわしい。#745）
     const inEffectSummonSheet = effectSummonSheet(view, ui.paying)
     show("btn-cancel-target", anyMode && !inEffectSummonSheet)
@@ -875,6 +888,26 @@ export function render(view: GameView, ui: UiState): void {
         flash.textContent = "フラッシュ効果を使う"
         choiceOptionsEl.append(main, flash)
         show("choice-options", true)
+    } else if (ui.abilitySelect) {
+        // 起動能力が複数ある合体スピリット：発生源ごとに1ボタン（#772）
+        const host = battlers(view.players[view.you]).find((s) => s.instanceId === ui.abilitySelect?.hostInstanceId)
+        if (host) {
+            for (const ability of activatableAbilities(view, view.you, host)) {
+                const sourceId = ability.instanceId ?? host.instanceId
+                const source = [...battlers(view.players[view.you]), ...view.players[view.you].field.combinedBraves].find((s) => s.instanceId === sourceId)
+                const b = document.createElement("button")
+                b.dataset.abilityPick = sourceId
+                b.dataset.effect = ability.effectId
+                b.textContent = `${master(source?.cardId ?? host.cardId).name}の効果`
+                b.title = ability.costLabel
+                choiceOptionsEl.appendChild(b)
+            }
+            const cancel = document.createElement("button")
+            cancel.dataset.abilityCancel = "1"
+            cancel.textContent = "やめる"
+            choiceOptionsEl.appendChild(cancel)
+            show("choice-options", true)
+        }
     } else if (ui.soulCoreOnlySelect) {
         // 《ソウルマジック》: [ソウルコア]だけで使用するか、通常どおり支払うかの2択
         const card = master(ui.soulCoreOnlySelect.cardId)
@@ -1096,6 +1129,8 @@ export function render(view: GameView, ui: UiState): void {
         $("targeting-info").textContent = "🔄 [ソウルコア]交換: 交換相手の自分のスピリット/ネクサスを選んでください（通常コア1個以上が必要）"
     } else if (ui.magicTimingSelect) {
         $("targeting-info").textContent = `${master(ui.magicTimingSelect.cardId).name}：メイン効果とフラッシュ効果のどちらを使うか選んでください`
+    } else if (ui.abilitySelect) {
+        $("targeting-info").textContent = "起動：使う効果を選んでください"
     } else if (ui.soulCoreOnlySelect) {
         $("targeting-info").textContent = "《ソウルマジック》：自分のフィールドに該当色のシンボルがあれば、[ソウルコア]1個だけで使用できます（リザーブ・自分のスピリット/ネクサスの上のどちらでも）"
     } else if (ui.exReductionSelect) {

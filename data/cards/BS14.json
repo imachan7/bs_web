@@ -1464,28 +1464,8 @@
      2
     ]
    },
-   {
-    "id": "BS14-025-e2",
-    "kind": "triggered",
-    "trigger": "onSummon",
-    "levels": [
-     1,
-     2
-    ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own"
-    }
-   }
+   {"id": "BS14-025-e2", "kind": "triggered", "trigger": "onSummon", "levels": [1, 2], "optional": false, "action": {"type": "lendSelfThisTurn"}},
+   {"id": "BS14-025-e3", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 1000, "lentOnly": true}}
   ]
  },
  {

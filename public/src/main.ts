@@ -123,7 +123,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
 
 
 export let view: GameView | null = null
-export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, magicTimingSelect: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, burstResetConfirm: null }
+export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, magicTimingSelect: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, burstResetConfirm: null, abilitySelect: null }
 let activeTrashTab: "mine" | "opp" = "mine"
 let activeTegamotoTab: "mine" | "opp" = "mine"
 let lastErrorText: string = ""
@@ -496,6 +496,7 @@ onGame("state", (v: GameView) => {
     ui.soulCoreOnlySelect = null // 《ソウルマジック》の選択もリセット
     ui.magicTimingSelect = null
     ui.magicTiming = null
+    ui.abilitySelect = null // 起動能力の選択もリセット
     ui.soulSwapSelect = null // [ソウルコア]の交換モードもリセット
     ui.braveSummonSelect = null // ブレイヴの召喚方法選択もリセット
     ui.altSummonSelect = null // 代替召喚の方法選択もリセット
@@ -660,6 +661,13 @@ function cardButtonAction(t: HTMLElement): boolean {
             instanceId: String(activateBtn.dataset.activate),
             effectId: String(activateBtn.dataset.effect),
         })
+        return true
+    }
+    // 起動能力が複数ある合体スピリットのバッジ：まず使う効果を選ばせる（#772）
+    const activateChoiceBtn = t.closest<HTMLElement>("[data-activate-choice]")
+    if (activateChoiceBtn) {
+        ui.abilitySelect = { hostInstanceId: String(activateChoiceBtn.dataset.activateChoice) }
+        rerender()
         return true
     }
     // コア移動ボタンが先（カードクリックと区別する）
@@ -1039,6 +1047,7 @@ async function init(): Promise<void> {
         ui.soulCoreOnlySelect = null
         ui.magicTimingSelect = null
         ui.magicTiming = null
+        ui.abilitySelect = null
         ui.soulSwapSelect = null
         ui.burstResetConfirm = null
         rerender()
@@ -1180,6 +1189,20 @@ async function init(): Promise<void> {
             const { handIndex, cardId } = ui.magicTimingSelect
             ui.magicTimingSelect = null
             startMagic(handIndex, master(cardId), timingEl.dataset.magictiming === "flash" ? "flash" : "main", true)
+            return
+        }
+        const abilityPickEl = closestData(e, "data-ability-pick")
+        if (abilityPickEl && ui.abilitySelect) {
+            const instanceId = String(abilityPickEl.dataset.abilityPick)
+            const effectId = String(abilityPickEl.dataset.effect)
+            ui.abilitySelect = null
+            send({ type: "activateAbility", instanceId, effectId })
+            return
+        }
+        const abilityCancelEl = closestData(e, "data-ability-cancel")
+        if (abilityCancelEl && ui.abilitySelect) {
+            ui.abilitySelect = null
+            rerender()
             return
         }
         const soulOnlyEl = closestData(e, "data-soulonly")

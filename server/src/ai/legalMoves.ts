@@ -26,7 +26,7 @@ import {
     validateSummon,
     validateTakeLife,
 } from "../logic/RuleValidator"
-import { activatableAbility, battlers, activatedActionResolvable, bravesOf, mustBeAttackTargetIds } from "../../../shared/rules"
+import { activatableAbilities, battlers, activatedActionResolvable, bravesOf, mustBeAttackTargetIds } from "../../../shared/rules"
 import { mandatoryDirectAttackTargetIds } from "../../../shared/block"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { anyNode, burstRank, magicTags, tagsOfAction, type MoveTags } from "./moveTags"
@@ -260,22 +260,26 @@ function burstMoves(state: GameState, pid: PlayerId): AiMove[] {
     return moves
 }
 
-// 起動能力。発動可否は共有層の activatableAbility が一手に判定する（サーバーの受理条件と同じ実装）
+// 起動能力。発動可否は共有層の activatableAbilities が一手に判定する（サーバーの受理条件と同じ実装）。
+// 合体ブレイヴのぶんとホスト自身のぶんを**すべて**合法手にする（#772。以前は1つだけだった）
 function abilityMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
     const field = state.players[pid].field
     for (const inst of [...field.spirits, ...field.nexuses]) {
-        const ability = activatableAbility(state, pid, inst)
-        if (!ability) continue
-        if (validateActivateAbility(state, pid, inst.instanceId, ability.effectId) !== null) continue
-        // 候補の無い cancelable 召喚は押せても不発で盤面が変わらない。CPU が同じ起動を繰り返して手数上限で降参していた（#497）
-        const effect = [inst, ...bravesOf(state.players[pid], inst)].flatMap((src) => getCard(src.cardId).effects).find((e) => e.id === ability.effectId)
-        if (effect?.kind === "activated" && "cancelable" in effect.action && effect.action.cancelable === true && !activatedActionResolvable(state, pid, inst, effect.action)) continue
-        moves.push({
-            action: { type: "activateAbility", instanceId: inst.instanceId, effectId: ability.effectId },
-            reason: `${getCard(inst.cardId).name}の効果を発動`,
-            tags: effect?.kind === "activated" ? tagsOfAction([effect.action]) : undefined,
-        })
+        for (const ability of activatableAbilities(state, pid, inst)) {
+            // 起動対象は発生源（合体ブレイヴの起動能力ならブレイヴ自身）
+            const sourceId = ability.instanceId ?? inst.instanceId
+            if (validateActivateAbility(state, pid, sourceId, ability.effectId) !== null) continue
+            // 候補の無い cancelable 召喚は押せても不発で盤面が変わらない。CPU が同じ起動を繰り返して手数上限で降参していた（#497）
+            const effect = [inst, ...bravesOf(state.players[pid], inst)].flatMap((src) => getCard(src.cardId).effects).find((e) => e.id === ability.effectId)
+            if (effect?.kind === "activated" && "cancelable" in effect.action && effect.action.cancelable === true && !activatedActionResolvable(state, pid, inst, effect.action)) continue
+            const source = [inst, ...bravesOf(state.players[pid], inst)].find((src) => src.instanceId === sourceId)
+            moves.push({
+                action: { type: "activateAbility", instanceId: sourceId, effectId: ability.effectId },
+                reason: `${getCard(source?.cardId ?? inst.cardId).name}の効果を発動`,
+                tags: effect?.kind === "activated" ? tagsOfAction([effect.action]) : undefined,
+            })
+        }
     }
     return moves
 }

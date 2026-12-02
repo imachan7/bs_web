@@ -316,6 +316,7 @@
     ],
     "action": {
      "type": "destroy",
+     "anySide": true,
      "filter": {
       "exactBp": "selfBp"
      },
