@@ -305,40 +305,27 @@ export function collectFieldInstances(view: GameView): Array<{ pid: PlayerId; in
     return out
 }
 
+// 名前を大きく出す演出は X 系のレアとデッキの切り札だけ。アルティメット全部・コスト5以上・M レアにも出ていて多すぎた（2026-12-02 ユーザー指摘）
 export function resolveAceSpec(card: CardData, manualCovers: Set<string>): SignatureSpec | null {
     const rarity = card.rarity.trim().toUpperCase()
-    const isHighRarity = rarity === "XX" || rarity === "X" || rarity === "PX" || rarity === "CX"
-    const isBigM = rarity === "M" && card.cost >= 6 && (card.type === "spirit" || card.type === "ultimate")
+    // 「X,PX」のように複数のレアリティを持つカードがある
+    const isHighRarity = rarity.split(",").some((r) => ["X", "XX", "PX", "CX", "GX"].includes(r))
     const isCover = manualCovers.has(card.cardId)
+    if (!isHighRarity && !isCover) return null
 
-    for (const entry of SIGNATURE_PATTERNS) {
-        if (entry.match(card)) {
-            if (isHighRarity || isCover || card.type === "ultimate" || card.cost >= 5) {
-                return entry.spec
-            }
-        }
-    }
-    if (card.type === "ultimate") {
-        return { callSign: "アルティメット降臨", subtitle: "究極体 召喚", accent: "gold" }
-    }
+    const signature = SIGNATURE_PATTERNS.find((entry) => entry.match(card))
+    if (signature) return signature.spec
     if (isCover) {
         return { callSign: "切り札降臨", subtitle: "デッキエース 召喚", accent: "gold" }
     }
-    if (isHighRarity) {
-        const primary = card.colors[0] ?? "red"
-        const subtitle =
-            card.type === "brave"
-                ? `${rarity}レア ブレイヴ召喚`
-                : card.type === "nexus"
-                    ? `${rarity}レア ネクサス配置`
-                    : `${rarity}レア 降臨`
-        return { callSign: COLOR_CALLSIGN[primary], subtitle, accent: "gold" }
-    }
-    if (isBigM) {
-        const primary = card.colors[0] ?? "red"
-        return { callSign: COLOR_CALLSIGN[primary], subtitle: "マスターレア 召喚" }
-    }
-    return null
+    const primary = card.colors[0] ?? "red"
+    const subtitle =
+        card.type === "brave"
+            ? `${rarity}レア ブレイヴ召喚`
+            : card.type === "nexus"
+                ? `${rarity}レア ネクサス配置`
+                : `${rarity}レア 降臨`
+    return { callSign: COLOR_CALLSIGN[primary], subtitle, accent: "gold" }
 }
 
 export function primaryColorOf(inst: CardInstance, card: CardData): Color {
