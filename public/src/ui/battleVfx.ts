@@ -2,5 +2,5 @@
 // ここでは外部（main.ts / renderer.ts 等）から import されている名前を re-export するのみ
 
 export { installVfxTestPanel } from "./vfx/testPanel"
-export { isVfxQueueBusy, onVfxQueueIdle } from "./vfx/queue"
+export { isVfxQueueBusy, onVfxQueueIdle, stopVfxQueue } from "./vfx/queue"
 export { syncBattleVfx } from "./vfx/sync"

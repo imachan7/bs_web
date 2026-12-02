@@ -20,7 +20,7 @@ import { installSpiritLayout } from "./ui/spiritLayout"
 import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, setShowcaseCards } from "./ui/deckShowcase"
-import { installVfxTestPanel, isVfxQueueBusy, onVfxQueueIdle } from "./ui/battleVfx"
+import { installVfxTestPanel, isVfxQueueBusy, onVfxQueueIdle, stopVfxQueue } from "./ui/battleVfx"
 import { randomId } from "../../shared/randomId"
 
 // socket.io クライアントは /socket.io/socket.io.js から読み込まれる
@@ -136,6 +136,10 @@ let joinMode: "room" | "random" | "ai" = "room"
 // AI戦はブラウザの中の Worker（public/src/aiWorker/worker.ts）が相手をする。サーバーへは接続しない
 // （接続を張っている間ずっと Cloud Run の課金が続くため。docs/ops/DEPLOY_CLOUDRUN.md §5）
 let aiWorker: Worker | null = null
+// AI戦で、Worker から届いたが演出の再生待ちでまだ画面に出していない状態があるか／それを今すぐ全部出す。
+// 画面が1つ前の状態のまま操作すると、先に進んでいる Worker に「フラッシュタイミングではありません」と拒否される（2026-12-02 ユーザー指摘）
+let aiStatesPending = (): boolean => false
+let flushAiStates = (): void => {}
 // 対戦の進行を受けるハンドラ。サーバー（socket）と Worker が同じイベント名で送ってくる
 const gameHandlers: Record<string, (payload: any) => void> = {}
 function onGame(event: string, handler: (payload: any) => void): void {
@@ -210,6 +214,22 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
         aiStateDraining = false
     }
 
+    // 演出の終わりの合図が来なくても止まったままにしない（溜まって8秒たったら出す）
+    let aiStateWatchdog: number | null = null
+    flushAiStates = () => {
+        if (aiStateQueue.length === 0) return
+        stopVfxQueue()
+        drainAiStates()
+    }
+    aiStatesPending = () => aiStateQueue.length > 0
+    const armWatchdog = (): void => {
+        if (aiStateWatchdog !== null) return
+        aiStateWatchdog = window.setTimeout(() => {
+            aiStateWatchdog = null
+            flushAiStates()
+        }, 8000)
+    }
+
     worker.onerror = fallback
     worker.onmessage = (e: MessageEvent<{ event: string; payload?: unknown }>) => {
         if (e.data.event === "crash") return reportAiCrash(e.data.payload as AiCrash)
@@ -228,6 +248,7 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
         if (isVfxQueueBusy() || aiStateQueue.length > 0) {
             aiStateQueue.push(nextView)
             onVfxQueueIdle(drainAiStates)
+            armWatchdog()
         } else {
             gameHandlers["state"]?.(nextView)
         }
@@ -241,6 +262,12 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
 
 export function send(action: GameAction): void {
     if (!confirmExtraCost(action)) return
+    if (aiWorker && aiStatesPending()) {
+        // 古い盤面で選んだ操作は送らない。最新の盤面を出して、選び直してもらう
+        flushAiStates()
+        showToast("相手の処理の表示を最後まで進めました。もう一度操作してください")
+        return
+    }
     if (aiWorker) aiWorker.postMessage({ event: "action", payload: action })
     else socket.emit("action", action)
 }
