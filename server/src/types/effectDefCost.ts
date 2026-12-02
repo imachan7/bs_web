@@ -14,6 +14,7 @@ export type EffectDefCost =
           ownMainStepOnly?: true
           opponentSpiritVanishedThisTurn?: true // このターンに相手のスピリットが消滅（維持コア割れ）していたときだけ有効（state.spiritVanishedThisTurn）
           toOwnSpiritsCost?: number // 追加先を「コストNの自分のスピリットすべて」にする。該当する個体ごとに count 個ぶん足す（召喚中の軽減計算にだけ効く）
+          toOwnSpiritsFamily?: FamilyFilter // 追加先を「この系統を持つ自分のスピリットすべて」にする（toOwnSpiritsCost の系統版。BS24-085）
       }
     | {
           id: string
@@ -117,6 +118,7 @@ export type EffectDefCost =
           costIn?: number[] // 対象カードの印刷のコストがこの一覧のどれか
           side?: "opponent" | "own" // 指定時は「発生源の持ち主から見て相手／自分」のカードのみに適用
           cardName?: string // 対象カードのカード名（完全一致）。手札以外からの召喚は区別しない（BS23-046の簡略化）
+          keywordFilter?: Keyword // 対象カードが静的に持つキーワード（手札のカードはLv表記を問わず印刷キーワードで見る。BS24-014）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 持ち主基準のステップ・turn条件
           turn?: "own" | "opponent" // phaseTurnと違いステップを問わないturn限定
           condition?:
@@ -143,7 +145,7 @@ export type EffectDefCost =
           nameContains?: string // 対象カードのカード名にこの文字列を含むもののみ
           cardTypeFilter?: CardType // 対象カードの種別
           scope?: "self" // 指定時は「手札にあるこのカード自身」の効果
-          condition?: { ownNexusAtLeast: number } | { ownLifeAtMost: number } | { ownTrashFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownBurstSet: boolean } | { opponentSpiritCostAtMost: number } | { ownNoSpirit: true } // opponentSpiritCostAtMost＝相手のフィールドにコストがこれ以下のスピリットがいるときのみ有効／ownNoSpirit＝自分のスピリットがいないときのみ有効（26RBS03-017/037）。ownLifeAtMost＝ライフがこれ以下のときのみ有効。
+          condition?: { ownNexusAtLeast: number } | { ownLifeAtMost: number } | { ownTrashFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownBurstSet: boolean } | { opponentSpiritCostAtMost: number } | { ownNoSpirit: true } | { ownUltimateAtLeast: number } // opponentSpiritCostAtMost＝相手のフィールドにコストがこれ以下のスピリットがいるときのみ有効／ownNoSpirit＝自分のスピリットがいないときのみ有効（26RBS03-017/037）。ownLifeAtMost＝ライフがこれ以下のときのみ有効。ownUltimateAtLeast＝自分のアルティメットがこれ以上いる間だけ有効（アルティメットはスピリットの数に入らない。ULTIMATE_PLAN B1・B7。BS24-010）
           // scope:"self"用：発生源の持ち主のネクサス数がこれ以上のときのみ有効。ownBurstSet＝バーストセット中(true)／未セット(false)のみ有効
           // ownTrashFamilyCountAtLeast＝トラッシュにある指定系統（配列＝OR）のスピリットカード枚数がcount以上のときのみ有効
       }

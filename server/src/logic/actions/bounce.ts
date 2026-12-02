@@ -13,7 +13,7 @@ import { applyBothSidesRedirectToCandidates, returnNexusToDeckTop, voidCoreToOwn
 import { bravesOf, effectiveBp, heavyArmorColorsOf, instColors, hasGlobalConstraint, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { lastMovedOf, recordMoved } from "../record"
-import { detachBraveByEffect, returnCombinedBraveToHand } from "../brave"
+import { detachBraveByEffect, returnCombinedBraveToHand, returnCombinedBraveToDeckTop } from "../brave"
 import { withBounceBraveCantRemain } from "../removal"
 import { countedAmount } from "../counted"
 import { leaveField } from "../leaveField"
@@ -170,6 +170,27 @@ function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
         chosen = pairs[0]!
     }
     returnCombinedBraveToHand(state, opp, chosen.host, chosen.brave)
+    recordMoved(state, [chosen.brave.cardId])
+}
+
+// 相手の合体スピリットのブレイヴ1つをデッキの一番上に戻す（returnOpponentBrave のデッキ上版。BS24-039）
+function returnOpponentBraveToDeckTop(ctx: ActionCtx): void {
+    const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
+    const oppPlayer = state.players[opp]
+    const pairs = oppPlayer.field.spirits.flatMap((host) => bravesOf(oppPlayer, host).map((brave) => ({ host, brave })))
+    if (pairs.length === 0) {
+        log(state, `${sourceName}：デッキの上に戻せる相手のブレイヴがいなかった。`)
+        return
+    }
+    let chosen = targetInstanceId !== undefined ? pairs.find((p) => p.brave.instanceId === targetInstanceId) : undefined
+    if (!chosen) {
+        if (state.interactiveTargets && pairs.length >= 2) {
+            requestChoice(state, owner, `${sourceName}：デッキの上に戻す相手のブレイヴを選んでください`, pairs.map((p) => p.brave.instanceId), false, { type: "return", to: "deckTop", target: "opponentBrave" }, self)
+            return
+        }
+        chosen = pairs[0]!
+    }
+    returnCombinedBraveToDeckTop(state, opp, chosen.host, chosen.brave)
     recordMoved(state, [chosen.brave.cardId])
 }
 
@@ -682,7 +703,7 @@ function returnSelfToDeckBottomAsCost(ctx: ActionCtx): void {
 }
 
 const returnToDeckTopHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type: "return"; to: "deckTop" }>): void =>
-    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
+    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeckTop(ctx) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
 const returnToDeckBottomHandler = (ctx: ActionCtx, action: DeckReturnAction): void =>
     action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
 
@@ -735,7 +756,7 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             ids = pickTargets(ctx, action, {
                 candidates: pool.map((sp) => sp.instanceId),
                 count,
-                upTo: false,
+                upTo: action.upTo === true,
                 prompt: action.chooserIsTarget
                     ? `${sourceName}：デッキの${position === "top" ? "上" : "下"}に戻す自分のスピリットを選んでください`
                     : `${sourceName}のデッキ戻し：対象を選んでください`,
@@ -758,6 +779,8 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             }
         }
         if (ids.length === 0) {
+            // 「N体まで」で0体を選んだときも、直前の記録を0枚で更新する（lastMoved を数える後続が前の効果の枚数を読まないように）
+            if (action.upTo === true) recordMoved(state, [])
             log(state, `${sourceName}のデッキ戻し：対象がいなかった。`)
             return
         }

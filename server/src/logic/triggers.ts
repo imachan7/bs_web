@@ -293,6 +293,8 @@ export function fireTrigger(
         if (effect.turn === "opponent" && owner === state.turnPlayer) return false
         // 「この効果はターンに1回しか使えない」（発生源1体につき。BS11-032 天王神獣スレイ・ウラノス）
         if (effect.oncePerTurn === true && isOnceUsed(state, owner, src, effect, "triggeredUsedTurn")) return false
+        // 〔ゲームに1回：同名〕（BS24-X01）。プレイヤーごとに、同じカード名で2回目以降は発揮しない
+        if (effect.oncePerGameByName === true && (state.players[owner].usedOncePerGameNames ?? []).includes(getCard(src.cardId).name)) return false
         if (effect.condition === "selfWasAttacker") {
             // 26系【地鳴】の『アタック中』窓: selfがこのバトルのアタッカーのときだけ発火
             if (state.battle?.attackerInstanceId !== selfInstance.instanceId) return false
@@ -307,6 +309,10 @@ export function fireTrigger(
             } else if ("ownSpiritMatches" in effect.condition) {
                 const filter = effect.condition.ownSpiritMatches
                 if (!fieldCandidates(state.players[owner], filter).some((s) => matchesTarget(state, owner, s, filter, src.instanceId))) return false
+            } else if ("anySideSpiritMatches" in effect.condition) {
+                const filter = effect.condition.anySideSpiritMatches
+                const anySide = (["p1", "p2"] as PlayerId[]).some((p) => fieldCandidates(state.players[p], filter).some((s) => matchesTarget(state, owner, s, filter, src.instanceId)))
+                if (!anySide) return false
             } else if ("ownFieldHasColorNexus" in effect.condition) {
                 // 天使キュリオ：発生源の持ち主のフィールドに指定色のネクサスがあるときのみ発火
                 const color = effect.condition.ownFieldHasColorNexus
@@ -531,6 +537,13 @@ export function fireTrigger(
             markOnceUsed(state, owner, entry.src, effect, "triggeredUsedTurn")
             delete state.effectFizzled
         }
+        // 〔ゲームに1回：同名〕の消費も発揮する直前に記録する（巻き戻しは oncePerTurn と同じ条件で）
+        if (effect.oncePerGameByName === true) {
+            const name = getCard(entry.src.cardId).name
+            const names = state.players[owner].usedOncePerGameNames ?? []
+            if (!names.includes(name)) state.players[owner].usedOncePerGameNames = [...names, name]
+            delete state.effectFizzled
+        }
         // 「〜できる」（optional）は実対戦では発動可否をプレイヤーに確認する。
         // interactiveTargets=false（テスト）では従来どおり常に発動する
         if (effect.optional && state.interactiveTargets) {
@@ -553,6 +566,11 @@ export function fireTrigger(
             revertOncePerTurn(state, entry.src, effect.id)
             delete state.effectFizzled
         }
+        if (effect.oncePerGameByName === true && state.effectFizzled) {
+            const name = getCard(entry.src.cardId).name
+            state.players[owner].usedOncePerGameNames = (state.players[owner].usedOncePerGameNames ?? []).filter((n) => n !== name)
+            delete state.effectFizzled
+        }
     })
     // 後で解決するエントリのフレーム。並べ替えの列（collect）と、選択待ちで中断した残り（下のループ）の両方がこれを使う
     // （#437 F3：以前は残りを効果の中身だけのフレームで積み、発動確認・誰の効果か・対象・ターン1回の記録・対象の付け替えが落ちた）。
@@ -560,6 +578,11 @@ export function fireTrigger(
     const entryFrame = (entry: { effect: EffectDef; src: CardInstance }): ResumeFrame => {
         const effect = entry.effect as Extract<EffectDef, { kind: "triggered" }>
         if (effect.oncePerTurn === true) markOnceUsed(state, owner, entry.src, effect, "triggeredUsedTurn")
+        if (effect.oncePerGameByName === true) {
+            const name = getCard(entry.src.cardId).name
+            const names = state.players[owner].usedOncePerGameNames ?? []
+            if (!names.includes(name)) state.players[owner].usedOncePerGameNames = [...names, name]
+        }
         const target = effect.eventTarget === "ignore" ? undefined : targetInstanceId
         return {
             kind: "action",

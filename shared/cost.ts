@@ -49,6 +49,7 @@ function costModSum(board: Board, usingPid: PlayerId, cardData: CardData, before
                 if (effect.side === "opponent" && usingPid === pid) continue
                 if (effect.side === "own" && usingPid !== pid) continue
                 if (effect.cardName !== undefined && cardData.name !== effect.cardName) continue
+                if (effect.keywordFilter !== undefined && !hasKeyword(cardData.cardId, effect.keywordFilter)) continue
                 if (effect.phaseTurn) {
                     if (board.phase !== effect.phaseTurn.phase) continue
                     if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
@@ -555,6 +556,10 @@ export function costSetOverride(
         if (effect.condition !== undefined && "ownNoSpirit" in effect.condition) {
             if (board.players[pid].field.spirits.length > 0) continue
         }
+        // BS24-010：自分のアルティメットがいる間だけ（アルティメットはスピリットとは別置き。ULTIMATE_PLAN B1・B7）
+        if (effect.condition !== undefined && "ownUltimateAtLeast" in effect.condition) {
+            if (board.players[pid].field.ultimates.length < effect.condition.ownUltimateAtLeast) continue
+        }
         noteCoverage(effect, "costMod")
         const selfSetTo = effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo
         if (result === undefined || selfSetTo < result) result = selfSetTo
@@ -745,7 +750,11 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
             if (effect.opponentSpiritVanishedThisTurn && board.spiritVanishedThisTurn?.[pid === "p1" ? "p2" : "p1"] !== true) continue
             noteCoverage(effect, "symbolWhenSummoning")
             const toCost = effect.toOwnSpiritsCost
-            const targets = toCost === undefined ? 1 : board.players[pid].field.spirits.filter((s) => instMatchesCostFilter(s, { in: [toCost] })).length
+            const toFamily = effect.toOwnSpiritsFamily
+            const targets = toCost === undefined && toFamily === undefined ? 1
+                : board.players[pid].field.spirits.filter((s) =>
+                    (toCost === undefined || instMatchesCostFilter(s, { in: [toCost] })) &&
+                    (toFamily === undefined || matchesFamilyFilter(board, pid, s, toFamily))).length
             out.push({ color: effect.color, n: (effect.count ?? 1) * targets })
         }
     }

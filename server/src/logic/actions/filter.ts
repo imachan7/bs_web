@@ -241,7 +241,9 @@ export function normalizeFilter(
     if (maxCostPerOwn && resolved.cost?.max !== undefined) {
         const per = maxCostPerOwn.per as unknown as ResolvedTargetFilter
         const f = ctx.state.players[ctx.owner].field
-        const n = (maxCostPerOwn.includeNexus ? [...f.spirits, ...f.nexuses] : f.spirits).filter((s) => matchesTarget(ctx.state, ctx.owner, s, per, ctx.self?.instanceId)).length
+        // per.kinds にアルティメットを書いたときだけ field.ultimates も数える（BS24-055「自分のアルティメット1体につき」）
+        const pool = [...(maxCostPerOwn.includeNexus ? f.nexuses : []), ...f.spirits, ...(per.kinds?.includes("ultimate") ? f.ultimates : [])]
+        const n = pool.filter((s) => matchesTarget(ctx.state, ctx.owner, s, per, ctx.self?.instanceId)).length
         resolved.cost = { ...resolved.cost, max: resolved.cost.max + maxCostPerOwn.amount * n }
     }
 

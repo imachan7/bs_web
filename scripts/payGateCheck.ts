@@ -20,6 +20,8 @@ const GATE_KINDS = new Set([
     "deckMillNegate",
     "targetNegateByHandDiscard",
     "exhaustPreventByPay",
+    "coreFloorByPay",
+    "vanishSaveByPay",
     "nexusCostMillPay",
     "battleSwapSummon",
     "altSummonFromHand",
@@ -30,7 +32,7 @@ const GATE_KINDS = new Set([
     "summonPayOff", // 召喚アクションが破壊する個体を指定したときだけ使う（指定しなければ通常の召喚）
 ])
 // cost 欄があるときだけ関門になる kind
-const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated"])
+const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated", "drawDouble"]) // drawDouble の cost はドローの直前に「このネクサスを疲労させることで倍にするか」を必ず聞く（drawDiscard.ts。BS24-094）
 // キーワード（keyword エントリと handKeywordGrant の keyword）
 const GATE_KEYWORDS = new Set(["soku", "resshinsoku", "tensho", "hyoheki", "kyoshu"])
 // 支払いを引数で持つ action の欄
@@ -48,6 +50,8 @@ const VERIFIED: Record<string, string> = {
     "BS22-024": "BS22-X03 と同じ（【分身】）",
     "BS23-022": "BS22-X03 と同じ（【分身】）",
     "BS23-025": "BS22-X03 と同じ（【分身】）",
+    "BS24-024": "BS22-X03 と同じ（【分身】の「置くことで」。【神速】の「ことで」は soku キーワードで関門を通る）",
+    "BS24-027": "BS22-X03 と同じ（【分身】）",
     "SJ13-25": "BS22-X03 と同じ（【分身】）",
     "BS17-043": "「ことで」は手札のバースト効果を使う操作（useHandBurstEffect）のコストの支払いそのもので、払うかは操作を選んだ時点で決まる",
 }

@@ -5632,7 +5632,7 @@
      2
     ],
     "constraint": {
-     "type": "attackOncePerTurnByCost",
+     "type": "attackOncePerTurnTotalByCost",
      "maxCost": 3
     }
    },

@@ -18,3 +18,15 @@ export function withBurstEventCount(a: EffectAction, n: number | undefined): Eff
     if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withBurstEventCount(x, n)) }
     return a
 }
+
+// 「減ったライフ1つにつき、1枚ドロー」。減った数は eventInfo に載せて運び、適用の直前に draw の count へ書き換える。
+// ドローは1回でN枚（draw() を N 回呼ぶと opponentDrewByEffect・ownDrew がN回発揮される。Q22566。BS24-090）
+export function withLifeReducedCount(a: EffectAction, n: number | undefined): EffectAction {
+    if (n === undefined) return a
+    if (a.type === "draw" && a.countCounter === "lifeReducedThisEvent") {
+        const { countCounter: _c, ...rest } = a
+        return { ...rest, count: n }
+    }
+    if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withLifeReducedCount(x, n)) }
+    return a
+}

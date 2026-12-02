@@ -182,6 +182,21 @@ export function canAwakenFromReserve(board: Board, ownerPid: PlayerId, inst?: Ca
     return false
 }
 
+// 【分身】で置くコアの出所をボイドに置き換えられるか（kind:"bunshinCoreFromVoid" が有効な発生源が
+// 持ち主のフィールドにあるか。BS24-089）。サーバー keywords/bunshin.ts が置き換えの確認に使う
+export function canBunshinFromVoid(board: Board, ownerPid: PlayerId): boolean {
+    for (const source of effectSources(board, ownerPid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "bunshinCoreFromVoid") continue
+            if (!entryActive(board, ownerPid, source, effect, level)) continue
+            noteCoverage(effect, "bunshinCoreFromVoid")
+            return true
+        }
+    }
+    return false
+}
+
 // この個体が【超覚醒】を持つか（＝コアを置いたあと回復するか）。
 // 【覚醒】との違いはこの1点だけなので、判定もここに閉じる
 export function hasSuperAwaken(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
@@ -513,6 +528,7 @@ export interface DirectAttackFilter {
     onlyInstanceIds?: string[] // 指定時はこの個体しか指定できない（constraint mustBeAttackTarget。canDirectAttack を持たないアタッカーにも付く）
     targetHighestBp?: true // 指定時は相手のフィールドで**実効BPが最大**のスピリットしか指定できない（同値が複数なら全部が候補。BS12-008 グランド・ドラグキャッスル）
     targetMinBp?: number // 指定時は相手スピリットの実効BPがこれ以上のもののみ指定できる（BS05シンクロニシティ：BP4000以上）
+    targetMaxBp?: number // 指定時は相手スピリットの実効BPがこれ以下のもののみ指定できる（targetMinBpの鏡。BS24-079）
     targetMinCost?: number // 指定時は相手スピリットのコストがこれ以上のもののみ指定できる（BS05天焦がす大聖火Lv2：コスト5以上）
     targetMaxCost?: number // 指定時は相手スピリットのコストがこれ以下のもののみ指定できる（EX006輝星龍ジークヴルム・デネブ：コスト4以下）
     mandatory?: true // 指定できる相手のスピリットがいる間は、指定せずにアタックできない（mandatoryDirectAttackTargetIds を参照。X13-13）
@@ -526,6 +542,7 @@ export function directAttackFilterOf(
     const filter: DirectAttackFilter = { targetFilter: constraint.targetFilter }
     if (forced.length > 0) filter.onlyInstanceIds = forced
     if (constraint.targetMinBp !== undefined) filter.targetMinBp = constraint.targetMinBp
+    if (constraint.targetMaxBp !== undefined) filter.targetMaxBp = constraint.targetMaxBp
     if (constraint.targetMinCost !== undefined) filter.targetMinCost = constraint.targetMinCost
     if (constraint.targetMaxCost !== undefined) filter.targetMaxCost = constraint.targetMaxCost
     if (constraint.targetCombinedOnly) filter.targetCombinedOnly = true
