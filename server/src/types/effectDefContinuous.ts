@@ -46,6 +46,11 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "voidCoreRedirect" // 相手が効果でボイドからコアを増やすとき、その置き先をこのスピリットに変更する（BS24-013。Q4648〜Q4653）
+          levels: number[] | null
+      }
+    | {
+          id: string
           kind: "countAsMultiple" // 持ち主の効果が「スピリットの数を数える」とき、この個体をcount体分として数える
           levels: number[] | null
           count: number
@@ -135,6 +140,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "noDeckMillSuppression" // 相手の（発生源の持ち主から見て）コストmaxCost以下のスピリット/ネクサスがフィールドで持つ「デッキは破棄されない」効果を無効にする（BS24-X08）
+          levels: number[] | null
+          maxCost: number
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
           kind: "constraintSuppression" // 持ち主の対象スピリットが持つ指定タイプの制約を発揮させない
           levels: number[] | null
           target: "ownAll"
@@ -163,6 +175,21 @@ export type EffectDefContinuous =
           filter: TargetFilter
           bySourceTypes: CardType[]
           cost: EffectAction // 払えるかは pay と同じ canPayResolve で判定。払えなければ確認も出さず疲労する
+      }
+    | {
+          id: string
+          kind: "coreFloorByPay" // 発生源自身のコアが相手の効果で取り除かれ、その除去でLv1コストを下回るとき、cost を払ってコアの数をLv1コストで止められる（BS24-022）
+          // removeCores 系（取り除く効果の唯一の入口）で判定する。1回の除去につき1回だけ払う
+          levels: number[] | null
+          cost: EffectAction // 払えるかは pay と同じ canPayResolve で判定。払わなければ床は無い
+      }
+    | {
+          id: string
+          kind: "vanishSaveByPay" // filter 合致の自分のスピリットが相手のアルティメット以外の効果で消滅するとき、リザーブのコアを好きなだけ置くことで回復状態でフィールドに残る（BS24-038）
+          // 判定は coreRemoval.ts の取り除く瞬間（消滅が決まる直前）。対話では removeCores アクションが
+          // 取り除く前に「置くコアの数（0＝消滅）」を持ち主に聞き、答えは action.vanishPayAnswers で運ぶ
+          levels: number[] | null
+          filter: TargetFilter
       }
     | {
           id: string
@@ -423,6 +450,7 @@ export type EffectDefContinuous =
           keywordFilter?: Keyword // target:"opponentBlockersOfOwnKeyword"では「このキーワードを持つ自分のスピリットをブロックしている相手」を指す。ラベル系キーワード（【連鎖】等）は現在Lvで「持つ」（Q774）
           attackerOnly?: true // 対象をいまアタックしている個体（board.battle.attackerInstanceId）だけに絞る（「〜がアタックしたとき、そのスピリットは」の継続版。BS19-096）
           familyFilter?: FamilyFilter
+          kinds?: ("spirit" | "ultimate")[] // target:"ownSpiritsByFamily" 限定。対象にする場の個体の種別。省略時はスピリットだけ（ULTIMATE_PLAN B1）。「スピリット/アルティメット」「アルティメット」と書いた効果だけ書く
           effectsOnly?: true // 効果の発揮判定にだけ効かせ、displayLevelは無視する。「Lv◯効果は発揮されない」用
           summonedThisTurnOnly?: true
           phase?: Phase
@@ -574,6 +602,8 @@ export type EffectDefContinuous =
           kind: "drawDouble" // スピリット/マジックの効果によるドローのみ
           levels: number[] | null
           phaseTurn: { phase: Phase; turn: "own" }
+          sourceTypes?: CardType[] // ドローする効果の発生源の種別（省略＝スピリット/マジック。BS24-094「自分のマジックの効果で」）
+          cost?: { exhaustSelf: true } // ドロー倍化にこのネクサスの疲労が要る（任意。答えは draw アクションの drawDoublePaid に溜める。BS24-094）
       }
     | {
           id: string
@@ -664,6 +694,7 @@ export type EffectDefContinuous =
           combinedBraveColors?: Color[]
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           turn?: "own" | "opponent" | "both"
+          alsoJumetsugekiCost?: true // constraint:{type:"lifeDamageToVoid"} 限定。Q4730：この制約の持ち主が【呪滅撃】のコスト（opponentLifeOneToTrash）で置く相手のライフのコアもボイドへ（BS24-X02 Lv2-3。スライミー等の既存の付与には付けない）
           constraint: ConstraintDef
       }
     | {

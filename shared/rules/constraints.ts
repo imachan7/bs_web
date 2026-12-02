@@ -39,6 +39,9 @@ import { lifeGuardBounds } from "./lifeGuard"
 export interface ConstraintWithSource {
     constraint: ConstraintDef
     sourceInstanceId: string
+    // constraintGrant の alsoJumetsugekiCost（Q4730：この制約の持ち主が【呪滅撃】のコストで置くライフのコアもボイドへ）を
+    // 付与元の効果から写した印。lifeDamageToVoid の付与だけが付き得る
+    alsoJumetsugekiCost?: true
 }
 
 // 制約だけが要る呼び出し（大多数）はこちら。判定の本体は activeConstraintsWithSource に1本化してある
@@ -153,7 +156,7 @@ export function activeConstraintsWithSource(
             if (effect.turn === "opponent" && pid === board.turnPlayer) continue
             if (!combinedBraveColorsOk(board.players[pid], source, effect.combinedBraveColors)) continue
             noteCoverage(effect, "constraintGrant")
-            granted.push({ constraint: effect.constraint, sourceInstanceId: source.instanceId })
+            granted.push({ constraint: effect.constraint, sourceInstanceId: source.instanceId, ...(effect.alsoJumetsugekiCost === true ? { alsoJumetsugekiCost: true } : {}) })
         }
     }
     // target:"opponentAll"（N9）：発生源の持ち主から見て相手の側（pid）に効く制約。
@@ -181,7 +184,7 @@ export function activeConstraintsWithSource(
             // 【装甲】などで防げる（天眼機神ディアリーン Lv3 の強制アタック。Q686 と同じ形）
             if (!continuousEffectReaches(board, pid, inst, { pid: oppPid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId })) continue
             noteCoverage(effect, "constraintGrant")
-            granted.push({ constraint: effect.constraint, sourceInstanceId: source.instanceId })
+            granted.push({ constraint: effect.constraint, sourceInstanceId: source.instanceId, ...(effect.alsoJumetsugekiCost === true ? { alsoJumetsugekiCost: true } : {}) })
         }
     }
     // tenshoCoreSubstitute の familyFilter/costFilter 指定（BS12-061剣の誕生地）：
@@ -424,6 +427,27 @@ export function hasGlobalConstraint(
     return false
 }
 
+// BS24-X08：noDeckMill の発生源が、相手のコストmaxCost以下のフィールドのスピリット/ネクサスなら打ち消す。
+// トラッシュ・手元で発揮する効果（Q19121・Q19122）と、発揮済みでターンの間だけ効くもの（Q19116）は対象外
+function noDeckMillSuppressedByCost(board: Board, sourcePid: PlayerId, source: CardInstance): boolean {
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        if (pid === sourcePid) continue // 「相手のスピリット/ネクサス」だけ
+        for (const inst of effectSources(board, pid)) {
+            const level = currentLevel(inst).level
+            for (const effect of card(inst.cardId).effects) {
+                if (effect.kind !== "noDeckMillSuppression") continue
+                if (!entryActive(board, pid, inst, effect, level)) continue
+                const p = board.players[sourcePid]
+                if (!p.field.spirits.includes(source) && !p.field.nexuses.includes(source)) continue
+                if (!instMatchesCostFilter(source, { max: effect.maxCost })) continue
+                noteCoverage(effect, "noDeckMillSuppression")
+                return true
+            }
+        }
+    }
+    return false
+}
+
 // pid のデッキが破棄できないか（globalConstraint／このターンの playerRule の noDeckMill）。mill・コスト・【粉砕】の判定はここ1か所。
 export function deckMillBlockedByRule(board: Board, pid: PlayerId, byOpponent: boolean): boolean {
     if (timedPlayerRules(board, pid).some((r) => r.type === "noDeckMill" && (r.by !== "opponent" || byOpponent))) return true
@@ -434,6 +458,7 @@ export function deckMillBlockedByRule(board: Board, pid: PlayerId, byOpponent: b
         if (c.by === "opponent" && !byOpponent) return false
         if (effect.phase !== undefined && effect.phase !== board.phase) return false
         if (c.whileSourceDeployedTurnOnly && source.summonedTurn !== board.turn) return false
+        if (noDeckMillSuppressedByCost(board, sourcePid, source)) return false
         return true
     })
 }
@@ -1366,7 +1391,7 @@ function globalConstraintWindowOpen(board: Board, effect: { phase?: string; turn
 
 // globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動できないか。
 // burstCardId は色の軸（noBurstActivationByColor・battleLock colors）の判定に使う。省略時は色の軸を見ない
-export function burstActivationForbidden(board: Board, holderPid: PlayerId, event: FieldEvent, burstCardId?: string): boolean {
+export function burstActivationForbidden(board: Board, holderPid: PlayerId, event: FieldEvent, burstCardId?: string, destroyedBp?: number): boolean {
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     if (battleLockedByConstraint(board, holderPid, "burst", burstCardId)) return true
     for (const source of effectSources(board, opp)) {
@@ -1377,6 +1402,7 @@ export function burstActivationForbidden(board: Board, holderPid: PlayerId, even
             if (c.type === "noBurstActivationByEvent") {
                 if (!c.events.includes(event) || !entryActive(board, opp, source, effect, level)) continue
                 if (!globalConstraintWindowOpen(board, effect, opp)) continue
+                if (c.destroyedMaxBp !== undefined && (destroyedBp === undefined || destroyedBp > c.destroyedMaxBp)) continue
                 if (c.whileOwnAttackerFamily !== undefined) {
                     const attacker = board.battle && board.turnPlayer === opp ? battlers(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
                     if (!attacker || !matchesFamilyFilter(board, opp, attacker, c.whileOwnAttackerFamily)) continue
@@ -1403,6 +1429,21 @@ export function burstActivationForbidden(board: Board, holderPid: PlayerId, even
                 noteCoverage(effect, "globalConstraint")
                 return true
             }
+        }
+    }
+    // bothSides（「お互いは発動できない」。BS24-003。2026-11-23 表）：発生源の持ち主自身のバーストも、
+    // 同じ出来事・同じBP絞り込みで止める。上の走査は持ち主から見た相手の発生源しか見ないため、ここで別に見る
+    for (const source of effectSources(board, holderPid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint") continue
+            const c = effect.constraint
+            if (c.type !== "noBurstActivationByEvent" || !c.bothSides) continue
+            if (!c.events.includes(event) || !entryActive(board, holderPid, source, effect, level)) continue
+            if (!globalConstraintWindowOpen(board, effect, holderPid)) continue
+            if (c.destroyedMaxBp !== undefined && (destroyedBp === undefined || destroyedBp > c.destroyedMaxBp)) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
         }
     }
     return false

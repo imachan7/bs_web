@@ -245,6 +245,17 @@ export function fireOwnBurstActivated(
         undefined,
         excludeInstanceIds,
     )
+    // 相手のバースト発動後（BS24-095）。バーストを発動した側の相手のフィールドへ発火する
+    fireFieldEventTriggers(
+        state,
+        opponentOf(pid),
+        "opponentBurstActivated",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { burstCost: getCard(cardId).cost },
+    )
 }
 
 // 召喚時効果を発揮した印（効果を解決した・確認で「発動する」を押した）。入れ子のどの段でも、その発生源の分に付ける
@@ -302,13 +313,15 @@ function burstActivationBlocked(
     holderPid: PlayerId,
     burstCardId: string,
     event: FieldEvent,
-    eventInfo?: { lifeLossByNoOwnBurst?: boolean },
+    eventInfo?: { lifeLossByNoOwnBurst?: boolean; destroyedBp?: number; destroyBurstForbiddenBy?: PlayerId },
 ): boolean {
     if (burstCardIgnoresEffects(burstCardId)) return false
     // noOwnBurst 付きの placeCores で減ったライフ（N14）：その減少では、ライフが減った本人のバーストは発動できない（相手のバーストは別）
     if (eventInfo?.lifeLossByNoOwnBurst === true) return true
+    // この破壊では発動できるのは効果の持ち主だけ（BS24-099。破壊後バーストの列だけが渡す）
+    if (eventInfo?.destroyBurstForbiddenBy !== undefined && holderPid !== eventInfo.destroyBurstForbiddenBy) return true
     // 相手の noBurstActivationByEvent／ByColor／burstOnlyOwnFieldSymbolColors
-    if (burstActivationForbidden(state, holderPid, event, burstCardId)) return true
+    if (burstActivationForbidden(state, holderPid, event, burstCardId, eventInfo?.destroyedBp)) return true
     if (burstFeeUnpayable(state, holderPid, burstCardId)) return true
     const timed = timedContentsFor(state, holderPid)
     // 「このスピリットのバトル時、相手はバーストを発動できない」（BS15-X03）。colors 指定時はその色のバーストカードだけ（BS19-060）
@@ -333,6 +346,7 @@ export function fireBurstOnEvent(
         lifeLossByNoOwnBurst?: boolean
         destroyedCardIds?: string[]
         count?: number
+        destroyBurstForbiddenBy?: PlayerId
     },
     setCardId?: string | null, // 確認を後回しにした経路だけ渡る（EventBurstCheck.setCardId）
 ): void {

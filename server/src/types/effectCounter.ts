@@ -10,6 +10,7 @@ export type EffectCounter =
     | "ownAttacksThisTurn" // 自分のターンならこのターンのアタック回数（state.attacksThisTurn）、相手のターンなら0
     | "exhaustedEnemies" // 相手フィールドの疲労状態スピリット数
     | "opponentHand" // 相手の手札枚数
+    | "opponentHandPlusTegamoto" // 相手の手札と手元のカードの合計枚数（BS24-112「手札にある/手元に置いてあるカードが合計5枚以上」）
     | "ownHand" // 自分の手札枚数（IfCond count「自分の手札が4枚以下なら」。26RBS01-107 ほか）
     | "lastDestroyedChimei" // 直前に破壊したカードの【地鳴】で指定された枚数（効果で増えたぶん込み。26RBS01-125）
     | "opponentCoresTotal" // 相手のフィールド・リザーブ・トラッシュのコアの合計（ownCoresTotal の相手版）
@@ -57,6 +58,7 @@ export type EffectCounter =
     | "targetBofuCount" // 対象自身が持つ【暴風】の指定数（bofuCountFor）
     | "lastFunsaiTotal" // 直前の【粉砕】で破棄した総枚数（GameState.lastFunsai。次のアタック宣言でリセット。BS03巨人王ランドルフ）
     | "lastFunsaiSpirits" // 直前の【粉砕】で破棄したカードのうちスピリットカードの枚数（GameState.lastFunsai。BS04二刀流のアムブローズ）
+    | "lastMilledMagic" // 直前のデッキ破棄（GameState.lastDeckMill）で破棄したカードのうちマジックカードの枚数（BS24-084「この効果でマジックカードが破棄されるたび」）
     | "ownCombinedSpirits" // 自分のフィールドの合体スピリット数（braveRefsを持つホストの数。instIsCombinedで判定。BS10-029木星神龍ノブナガード・ゼウシスLv2-3＝「自分の合体スピリット1体につき」）
     | "ownBraveSpirits" // 自分のフィールドで**スピリット状態のブレイヴ**数（card.type==="brave"かつfield.spiritsにいる個体。合体中はfield.combinedBravesなので対象外。BS12-004ドラゴン・フェゼント：「自分のスピリット状態のブレイヴ1体につき」）
     | "ownCombinedBraves" // 自分の合体スピリットに合体しているブレイヴの合計数（braveRefs の長さの総和。スピリット状態のブレイヴは数えない）
@@ -91,3 +93,5 @@ export type EffectCounter =
     | { const: number } // 定数（減算算術の被減数に使う。【地鳴：N】のN）
     | "selfBofuCount"
     | "uTriggerHits" // 【Uトリガー】の中でヒットした札の枚数（uTriggerStart が action.count に書き換えて運ぶ）
+    | "lifeReducedThisEvent" // そのライフ減少の出来事で減ったライフの数。適用の直前に eventInfo.lifeReduced で draw の count へ書き換える（withLifeReducedCount。BS24-090）
+    | "uTriggerHitCardCost" // 【Uトリガー】の中でヒットした札の印刷コストの合計（uTriggerHitEffects が action.count に書き換えて運ぶ。「コスト1につき」BS24-058）

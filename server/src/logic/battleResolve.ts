@@ -3,7 +3,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { addLifeDealt, recordLifeLoss, settleLifeZero } from "./lifeGate"
 import type { CardInstance, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
-import { clearBattle, currentLevel, findSpirit, findBattler, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveInOrder } from "./GameState"
+import { clearBattle, currentLevel, findSpirit, findBattler, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveBattleEndActions, resolveInOrder } from "./GameState"
 import type { CollectedTrigger } from "./blockDeclared"
 import { destroyTargetsBatch, fireQueuedDestroyBursts } from "./removal"
 import { reserveBlockerDestroyByEntries } from "./battleEndDestroy"
@@ -185,8 +185,8 @@ function lifeDamageToTrashByOwnerSource(state: GameState, attackerPid: PlayerId,
 type LifeDamageResolveFrame = Extract<ResumeFrame, { kind: "lifeDamageResolve" }>
 
 // ライフが減ったあとの手順。1ステップ＝中断しうる呼び出し1つ（battleResolve と同じ形）
-// 5=『バトル終了時』誘発（onBattleEnd）／6=【光芒】／7=バトルの片付け
-const LIFE_DAMAGE_LAST_STEP = 7
+// 5=『バトル終了時』誘発（onBattleEnd）／6=atBattleEnd の予約／7=印の破壊と【光芒】／8=バトルの片付け
+const LIFE_DAMAGE_LAST_STEP = 8
 function driveLifeDamageResolution(state: GameState, frame: LifeDamageResolveFrame): void {
     for (let step = frame.step; step <= LIFE_DAMAGE_LAST_STEP; step++) {
         // ライフが減ったことで誘発する効果（0〜4）を解決しきったら、宣言されたバーストを適用する。『バトル終了時』より前のまま
@@ -244,7 +244,7 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
     if (step === 0) {
         // フィールドイベント誘発「相手によって自分のライフが減らされたとき」（命の果実）とライフ減少後バースト。
         // targetInstanceIdにアタッカーを渡す（BS08竜騎集う円卓：BP5000以下のアタックによって減らされたとき、そのスピリットを破壊する）
-        if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeDamaged", undefined, undefined, attacker.instanceId, undefined, { causeType: getCard(attacker.cardId).type }, undefined, undefined, undefined, true)
+        if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeDamaged", undefined, undefined, attacker.instanceId, undefined, { causeType: getCard(attacker.cardId).type, lifeReduced: f.dealt }, undefined, undefined, undefined, true)
         if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeLost")
     } else if (step === 1) {
         if (f.lifeTriggers) fireFieldEventTriggers(state, attackerPid, "opponentLifeDamaged")
@@ -269,9 +269,12 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
         const surviving = findBattler(state.players[attackerPid], f.attackerSnapshot.instanceId)
         if (surviving) fireBattleEndFor(state, attackerPid, surviving, "attacker")
     } else if (step === 6) {
+        // atBattleEnd の予約（BS24-103）。『バトル終了時』誘発の後、印の破壊と【光芒】の前
+        resolveBattleEndActions(state)
+    } else if (step === 7) {
         destroyMarkedAtBattleEnd(state)
         resolveKoboOnBattleEnd(state, attackerPid, attacker)
-    } else {
+    } else if (step === 8) {
         clearBattle(state)
     }
 }
@@ -302,7 +305,7 @@ function destroyMarkedAtBattleEnd(state: GameState): void {
 }
 
 // ブロックされなかったバトル（ライフ受け・ライフダメージ無効化）の終了処理。
-// driveLifeDamageResolution の step5以降を流用する（『バトル終了時』誘発→【光芒】→片付け。
+// driveLifeDamageResolution の step5以降を流用する（『バトル終了時』誘発→atBattleEnd の予約→印の破壊と【光芒】→片付け。
 // 選択待ちが入っても続きが動くようにフレームで回す）
 function finishUnblockedBattle(state: GameState, attackerPid: PlayerId, attacker: CardInstance): void {
     driveLifeDamageResolution(state, {
@@ -348,6 +351,10 @@ export function resolveDirectedBlock(state: GameState): void {
     // 発揮するので、二重には発揮しない
     if (!state.winner && state.battle && attacker) {
         fireTrigger(state, state.turnPlayer, attacker, "onBattleStart", "attacker")
+        // 自分のアルティメットがバトルしたとき（BS24-053）。指定アタックも『バトル時』と同じ地点で発火する
+        if (getCard(attacker.cardId).type === "ultimate") {
+            fireFieldEventTriggers(state, state.turnPlayer, "ownUltimateBattled", { pid: state.turnPlayer, inst: attacker }, instColors(attacker))
+        }
     }
 }
 
@@ -375,6 +382,7 @@ function endBattleWithoutBlocker(state: GameState, attackerPid: PlayerId, blocke
         recordBlockerTrashCost(state, blockerPid)
         fireBattleEndFor(state, attackerPid, attacker, "attacker", state.battle?.blockerInstanceId ?? undefined)
     }
+    resolveBattleEndActions(state)
     destroyMarkedAtBattleEnd(state)
     if (attacker) resolveKoboOnBattleEnd(state, attackerPid, attacker)
     clearBattle(state)
@@ -861,14 +869,19 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
             if (survivingBlocker) fireBattleEndFor(state, blockerPid, survivingBlocker, "blocker", f.attackerInstanceId)
             return
         }
+        // atBattleEnd の予約（BS24-103）。ブロッカーの『バトル終了時』の後、印の破壊と【光芒】の前
         case 11: {
+            resolveBattleEndActions(state)
+            return
+        }
+        case 12: {
             destroyMarkedAtBattleEnd(state)
             resolveKoboOnBattleEnd(state, attackerPid, attacker)
             return
         }
         // 星降る巡礼地Lv2：自分のスピリットの【光芒】は『ブロック時』にも発揮される。
         // ブロッカー側の使用マジックを、ブロッカーの持ち主基準でもう一度解決する
-        case 12: {
+        case 13: {
             if (!sameSide && hasKoboOnBlock(state, defenderPid)) {
                 resolveKoboOnBattleEnd(state, defenderPid, blocker)
             }

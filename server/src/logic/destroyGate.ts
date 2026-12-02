@@ -74,9 +74,13 @@ export interface DestroyDenialQuery {
 // 破壊を止める理由（ログ用）。止められないなら null。スピリットに効く禁止は bpCompare だけ
 export function destroyDenial(state: GameState, q: DestroyDenialQuery): string | null {
     if (q.cause === "bpCompare") {
-        const guarded = hasGlobalConstraint(state, "noBpCompareDestroy") || timedContentsOn(state, q.target).some((c) => c.type === "noBpCompareDestroy")
+        const guarded =
+            hasGlobalConstraint(state, "noBpCompareDestroy") ||
+            timedContentsOn(state, q.target).some((c) => c.type === "noBpCompareDestroy" || c.type === "indestructible")
         return guarded ? "BP比べでは破壊されない" : null
     }
+    // indestructible（BS24-071のUトリガー。期間 battle）：自分の効果による破壊も防ぐ（Q19092）
+    if (q.cause === "effect" && timedContentsOn(state, q.target).some((c) => c.type === "indestructible")) return "破壊されない"
     if (q.cause === "effect" && q.actorPid !== undefined && q.actorPid !== q.ownerPid && hasDestroyImmunity(state, q.ownerPid, q.target, q.sourceType)) {
         return "破壊耐性"
     }

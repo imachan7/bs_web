@@ -49,6 +49,7 @@ import fireEffect from "./fireEffect"
 import forcedBlock from "./forcedBlock"
 import underCards from "./underCards"
 import fieldMagic from "../zones/fieldMagic"
+import extraTurn from "../extraTurn"
 
 const ACTION_HANDLERS: ActionRegistry = {
     ...battleFlow,
@@ -100,6 +101,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...forcedBlock,
     ...underCards,
     ...fieldMagic,
+    ...extraTurn,
 }
 
 export default ACTION_HANDLERS

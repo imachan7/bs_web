@@ -2,8 +2,9 @@
 // 段1 置く → 段2 判定 → 段3 窓 → 段4 ヒット効果 → 段5 派生。段1〜3 は同期。段4 以降の中断は sequence の再開スタックに乗る
 import type { ActionCtx } from "./actions/types"
 import type { CardInstance, EffectAction, FieldEvent, UTriggerProgress } from "../type"
-import { getCard, log, opponentOf } from "./GameState"
+import { getCard, log, opponentOf, pushResumeFrames } from "./GameState"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
+import { resolveMilledFromDeck } from "./zones/mill"
 import { matchesPick } from "./actions/revealAction"
 import { isWaiting } from "../../../shared/rules/waiting"
 import { timedContentsOn } from "../../../shared/rules"
@@ -52,19 +53,49 @@ function uTriggerJudge(ult: CardInstance, placedIds: string[]): UTriggerProgress
     })
 }
 
-// ヒット札数 n を countCounter:"uTriggerHits" の action に書き換えて運ぶ
-function withUTriggerHits(a: EffectAction, hits: number): EffectAction {
+// ヒット札数 n を countCounter:"uTriggerHits" の action に書き換えて運ぶ。
+// ヒットした札の印刷コスト合計も同じ形で運ぶ（"uTriggerHitCardCost"。BS24-058「コスト1につき」）
+function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number): EffectAction {
     if ("countCounter" in a && a.countCounter === "uTriggerHits") {
         const { countCounter: _cc, ...rest } = a
         const base = "count" in a && typeof a.count === "number" ? a.count : 1
         return { ...rest, count: base * hits } as EffectAction
     }
-    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withUTriggerHits(x, hits)) }
+    if ("countCounter" in a && a.countCounter === "uTriggerHitCardCost") {
+        const { countCounter: _cc, ...rest } = a
+        const base = "count" in a && typeof a.count === "number" ? a.count : 1
+        return { ...rest, count: base * hitCostSum } as EffectAction
+    }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withUTriggerHits(x, hits, hitCostSum)) }
     if (a.type === "if") {
-        return { ...a, then: withUTriggerHits(a.then, hits), ...(a.else !== undefined ? { else: withUTriggerHits(a.else, hits) } : {}) }
+        return { ...a, then: withUTriggerHits(a.then, hits, hitCostSum), ...(a.else !== undefined ? { else: withUTriggerHits(a.else, hits, hitCostSum) } : {}) }
     }
     if (a.type === "chooseActionMode") {
-        return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withUTriggerHits(x, hits)) })) }
+        return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withUTriggerHits(x, hits, hitCostSum)) })) }
+    }
+    // unblockable の fromMaxCostCounter（BS24-072・073「トラッシュに置いたカードのコスト以下の相手にブロックされない」）。
+    // 置く時点で cost.max へ解決する（カウンタは uTrigger の外で読めないためここで固定する）
+    if (a.type === "timedEffect") {
+        return { ...a, content: a.content.map((c) => {
+            if (c.type !== "unblockable" || c.fromMaxCostCounter !== "uTriggerHitCardCost") return c
+            const { fromMaxCostCounter: _m, ...rest } = c
+            return { ...rest, from: { cost: { max: hitCostSum } } }
+        }) }
+    }
+    return a
+}
+
+// ヒット効果の中のデッキ破棄に印を付ける（BS24-095「自分のUトリガーのデッキ破棄効果」の判定用。
+// withUTriggerHits が countCounter を解決したあとの木に対して、ネストの底まで付けて回る。
+// discard のハンドラが millDeck の原因へ運び、opponentDeckMilled の eventInfo.byUTriggerHit になる）
+function stampUTriggerMill(a: EffectAction): EffectAction {
+    if (a.type === "discard" && a.from === "deck") return { ...a, fromUTriggerHit: true }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map(stampUTriggerMill) }
+    if (a.type === "if") {
+        return { ...a, then: stampUTriggerMill(a.then), ...(a.else !== undefined ? { else: stampUTriggerMill(a.else) } : {}) }
+    }
+    if (a.type === "chooseActionMode") {
+        return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map(stampUTriggerMill) })) }
     }
     return a
 }
@@ -76,14 +107,25 @@ function emitUTriggerView(ctx: ActionCtx, ult: CardInstance, placed: UTriggerPro
 
 // 段2 のあと：ヒットなら窓（段3）を挟んで段4 へ
 function uTriggerStart(ctx: ActionCtx, action: UTriggerAction): void {
-    const { self } = ctx
+    const { self, state, opp } = ctx
     if (self === null) return
-    const placed = uTriggerJudge(self, uTriggerPlace(ctx, action.count))
+    const placedIds = uTriggerPlace(ctx, action.count)
+    const placed = uTriggerJudge(self, placedIds)
     if (placed.length > 0) emitUTriggerView(ctx, self, placed)
     const progress: UTriggerProgress = { stage: "after", ultimateInstanceId: self.instanceId, placed }
     const n = placed.filter((p) => p.verdict === "hit").length
     const battle = ctx.state.battle
     if (n >= 1 && battle) battle.uTriggerHitters = [...new Set([...(battle.uTriggerHitters ?? []), self.instanceId])]
+    // 置いた札の onMilledFromDeck（alsoByOpponentUTrigger 持ちだけ。C2）。召喚の確認で中断したら、
+    // 残りの段（窓・ヒット効果）は再開フレームに積んで答えの後へ回す
+    const milled = placedIds.filter((cardId) => getCard(cardId).effects.some((e) => e.kind === "onMilledFromDeck" && e.alsoByOpponentUTrigger === true))
+    if (milled.length > 0) {
+        resolveMilledFromDeck(state, opp, milled, undefined, true)
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [{ kind: "action", selfInstanceId: self.instanceId, action: { ...action, progress: { ...progress, stage: n >= 1 ? "window" : "after" } }, actorPid: ctx.owner }])
+            return
+        }
+    }
     if (n >= 1) uTriggerWindow(ctx, action, { ...progress, stage: "window" })
     else uTriggerHitEffects(ctx, action, progress)
 }
@@ -136,14 +178,15 @@ function uTriggerHitEffects(ctx: ActionCtx, action: UTriggerAction, progress: UT
     if (self === null) return
     const placed = progress.placed
     const n = placed.filter((p) => p.verdict === "hit").length
+    const hitCostSum = placed.filter((p) => p.verdict === "hit").reduce((sum, p) => sum + getCard(p.cardId).cost, 0)
     const actions: EffectAction[] = []
     if (n >= 1 && stillOnField(ctx, self) && progress.guardedAll !== true) {
         progress.hitFired = true
-        actions.push(...action.hit.map((a) => withUTriggerHits(a, n)))
+        actions.push(...action.hit.map((a) => stampUTriggerMill(withUTriggerHits(a, n, hitCostSum))))
         for (const b of action.hitBonus ?? []) {
             // pick があるときは、ヒットした札のうち pick に合う枚数だけで need と比べる（"all" は置いた枚数 count との一致）
             const m = b.pick ? placed.filter((p) => p.verdict === "hit" && matchesPick(p.cardId, b.pick)).length : n
-            if (b.need === "all" ? m === action.count : m >= b.need) actions.push(...b.actions.map((a) => withUTriggerHits(a, n)))
+            if (b.need === "all" ? m === action.count : m >= b.need) actions.push(...b.actions.map((a) => stampUTriggerMill(withUTriggerHits(a, n, hitCostSum))))
         }
         log(ctx.state, `${ctx.sourceName}のUトリガー：ヒット（${n}枚）。`)
     } else if (n === 0 && placed.length > 0) log(ctx.state, `${ctx.sourceName}のUトリガー：ヒットしなかった。`)

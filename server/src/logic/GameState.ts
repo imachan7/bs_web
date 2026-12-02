@@ -33,7 +33,7 @@ import { DECK_RECIPES, TEST_DECK_RECIPES } from "../../../data/constants"
 // 反映されている）で安全に動作する。fireFieldEventTriggers（相手ドロー時の誘発）を draw() から
 // 呼ぶために必要
 import { revertAttackStepNexusAsSpirit } from "./PhaseManager"
-import { emitEvent, fireFieldEventTriggers, notifyHandGained, refreshLevelAsOverrides } from "./EffectModules"
+import { emitEvent, fireFieldEventTriggers, notifyHandGained, refreshLevelAsOverrides, resolveAction } from "./EffectModules"
 import { setCardLookup } from "../../../shared/cardDb"
 import { startCoverageIfRequested } from "./coverageRecorder"
 import { applyDeckPolicy } from "./deckPolicy"
@@ -570,8 +570,23 @@ export function resumeTriggerBatch(
     pushResumeFrames(state, [...picked.frames, ...rest])
 }
 
+// atBattleEnd の予約（BS24-103）を解決する。バトル終了時の効果は固定の順番
+// （アタッカー→ブロッカー→この予約→印の破壊→【光芒】）。同時の列にしてターンプレイヤーが選ぶ形は未対応（別の作業）
+export function resolveBattleEndActions(state: GameState): void {
+    const reserved = state.battleEndActions ?? []
+    if (reserved.length === 0) return
+    state.battleEndActions = []
+    for (const r of reserved) {
+        if (state.winner) break
+        resolveAction(state, r.ownerPid, null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
+    }
+}
+
 // バトル状態を終了させる（GameEngine の通常解決・endBattle アクションの双方から使う共有ヘルパー）
 export function clearBattle(state: GameState): void {
+    // バトル終了時の段を通らずにバトルが終わる経路（endBattle アクションなど）で予約が残っていたら、
+    // ここで解決する（残すと次のバトルに持ち越すため）
+    resolveBattleEndActions(state)
     // until:"attack"（「ターンに1回だけブロックされない」）は、そのスピリットのアタックの解決（＝このバトルの終了）で使い切る。
     // ブロックされずライフに通った場合もここを通る
     const attackerId = state.battle?.attackerInstanceId
@@ -657,6 +672,9 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
     // eventCount=count：repeatPerCount指定のエントリが「ドローしたカード1枚につき」を表現できるようにする
     // （BS08マンゴース：相手がドローしたカード1枚につき系統「剣獣」を1体回復）
     fireFieldEventTriggers(state, opponentOf(pid), "opponentDrew", undefined, undefined, undefined, count)
+    // フィールドイベント誘発「自分がドローしたとき」（BS24-088万本槍の古戦場Lv2）。eventCount を渡さないので
+    // 1回のドロー（複数枚）でも発火は1回（Q22566）。opponentDrew と同じ再帰注意がここにも当てはまる
+    fireFieldEventTriggers(state, pid, "ownDrew")
     // フィールドイベント誘発「相手が**効果で**ドローしたとき」（ドローステップの枚数増減は含まない。#26。BS13-067光導く巨塔Lv2）
     if (!fromDrawStep) {
         fireFieldEventTriggers(state, opponentOf(pid), "opponentDrewByEffect", undefined, undefined, undefined, count)

@@ -17,7 +17,7 @@ import { eventBurstsFrame, fireEventBursts } from "./EffectModules"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { EventBurstCheck, ResumeFrame, SummonTail } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { bravesOf, currentLevel, battlers } from "../../../shared/rules"
+import { bravesOf, currentLevel, battlers, matchesFamilyFilter } from "../../../shared/rules"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { ultimateSummonedHandItems } from "./removal"
 import { effectiveCost } from "../../../shared/cost"
@@ -48,7 +48,10 @@ function tryTrashSummonOnNameSummoned(state: GameState, pid: PlayerId, summoned:
         if (trashCardEffectsDisabled(state, cardId)) continue
         const card = getCard(cardId)
         const hit = card.effects.find(
-            (e) => e.kind === "trashSummonOnNameSummoned" && summonedName.includes(e.nameIncludes),
+            (e) =>
+                e.kind === "trashSummonOnNameSummoned" &&
+                ((e.nameIncludes !== undefined && summonedName.includes(e.nameIncludes)) ||
+                    (e.family !== undefined && getCard(summoned.cardId).type === "spirit" && matchesFamilyFilter(state, pid, summoned, e.family))),
         )
         if (!hit) continue
         noteCoverage(hit, "trashSummonOnNameSummoned")
@@ -77,7 +80,14 @@ function tryTrashSummonOnNameSummoned(state: GameState, pid: PlayerId, summoned:
 function hasTrashSummonTrigger(state: GameState, pid: PlayerId, summoned: CardInstance): boolean {
     const name = getCard(summoned.cardId).name
     return state.players[pid].trashCards.some((cardId) =>
-        getCard(cardId).effects.some((e) => (e.kind === "trashSummonOnNameSummoned" || e.kind === "trashReturnOnNameSummoned") && name.includes(e.nameIncludes)),
+        getCard(cardId).effects.some((e) => {
+            if (e.kind === "trashReturnOnNameSummoned") return name.includes(e.nameIncludes)
+            if (e.kind !== "trashSummonOnNameSummoned") return false
+            return (
+                (e.nameIncludes !== undefined && name.includes(e.nameIncludes)) ||
+                (e.family !== undefined && getCard(summoned.cardId).type === "spirit" && matchesFamilyFilter(state, pid, summoned, e.family))
+            )
+        }),
     )
 }
 

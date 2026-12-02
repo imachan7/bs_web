@@ -93,6 +93,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `coreZoneChoiceId`（fn）：pendingChoice の候補に混ぜる「そのプレイヤーのリザーブ／トラッシュのコア」の番兵（removeCores で取り先を1個ずつ選ぶとき）。
 - `AWAKEN_FROM_RESERVE`（const）：GameAction awaken の fromInstanceId に渡すと「自分のリザーブから」の意味になる番兵。
 - `canAwakenFromReserve`（fn）：【覚醒】のコア移動元に自分のリザーブを使えるか（kind:"awakenFromReserve" が有効な発生源が
+- `canBunshinFromVoid`（fn）：【分身】で置くコアの出所をボイドに置き換えられるか（kind:"bunshinCoreFromVoid" が有効な発生源が
 - `hasSuperAwaken`（fn）：この個体が【超覚醒】を持つか（＝コアを置いたあと回復するか）。
 - `isEndStepLocked`（fn）：エンドステップを数える封印（BS10-108 ルナティックシール）が、いま指定の制限をかけているか。
 - `summonExhausted`（fn）：globalConstraint "summonExhausted"（BS13緑バッチ 器AB）：お互い、条件を満たすカードを召喚するとき、
@@ -560,6 +561,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `applyMagicBuffBonus`（fn）：マジックによる BP バフ（timedEffect の bp）が対象に適用された直後にフックし、条件を満たせば magicBuffBonus 分の BP+ を追加する。
 - `countEffectCounter`（fn）：selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ集計。数える側の基準：
 - `drawDoubleMultiplier`（fn）：効果ドロー倍化：owner のフィールドにレベル有効かつ phaseTurn 一致の kind:"drawDouble" があれば2を返す（複数あっても2倍まで）。
+- `drawDoubleCostSource`（fn）：drawDouble の払い（BS24-094「このネクサスを疲労させることで」）：ドローの直前に持ち主が払うかを聞く。
 - `resolveAction`（fn）
 
 ## server/src/logic/GameEngine.ts
@@ -605,6 +607,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `returnTrashCardToHand`（fn）：選択待ちをはさむ間にトラッシュから無くなっていたら何もしない
 - `resolveInOrder`（fn）：複数の効果／アクションを**順に解決する**共通形（docs/design/RESUME_STACK.md §9）。
 - `resumeTriggerBatch`（fn）：誘発バッチの再開：残りが2件以上ならターンプレイヤーに解決順を聞き、
+- `resolveBattleEndActions`（fn）：atBattleEnd の予約（BS24-103）を解決する。バトル終了時の効果は固定の順番
 - `clearBattle`（fn）：バトル状態を終了させる（GameEngine の通常解決・endBattle アクションの双方から使う共有ヘルパー）
 - `draw`（fn）：デッキからドローする。引けない場合は相手の勝利（デッキアウト）
 - `rawLevel`（fn）：コア数のみによる素のレベル判定（levelAsContinuous / levelOverrideThisTurn による上書きは無視する）。
@@ -826,6 +829,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resumeBraveDestroy`（fn）
 - `returnCombinedBraveToHand`（fn）：合体中のブレイヴ**だけ**を手札へ戻す（destroyCombinedBrave のバウンス版。
 - `returnCombinedBraveToDeckBottom`（fn）：合体中のブレイヴ**だけ**をデッキの一番下へ戻す（returnCombinedBraveToHand のデッキ下版。
+- `returnCombinedBraveToDeckTop`（fn）：合体中のブレイヴ**だけ**をデッキの一番上へ戻す（returnCombinedBraveToDeckBottom のデッキ上版。BS24-039）
 - `detachBraveVoluntary`（fn）：メインステップの任意分離（§6.4）。**効果による分離（detachBraveByEffect）とは別の手順**で、// メインステップの任意分離（§6.4）。**効果による分離…
 - `detachBravesOnLeaveFree`（fn）：**ホストが場を離れるときに必ず1回だけ呼ぶ共通の入口。**
 - `detachBravesOnLeave`（fn）：deferKeeps：残すかの確認（flushBraveKeeps）を呼び出し側に任せる。まとめて移す途中で確認の中断を立てないため（flushBounces）。
@@ -884,6 +888,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `coreRemovalAllowed`（fn）：取り除いてよい数（0〜min(amount, target.cores)）
 - `costSpendableOn`（fn）：支払い（コスト・置くコア）に使えるコアの数。コアの下限（天守閣・マサムネの coreFloorByCost など）と[ソウルコア]を除く（#743）。
 - `costSpendableField`（fn）
+
+## server/src/logic/coreRemoval.ts
+
+- `canTakeCoresFrom`（fn）：相手のスピリットからコアを奪う効果が、そのスピリットに届くか（＝耐性で弾かれないか）。
+- `removeCores`（fn）：コアを取り除き、維持コア（Lv1）を下回ったら消滅させる。
+- `removeCoresToTrash`（fn）：コアを取り除いて持ち主のトラッシュへ置き、維持コア（Lv1）を下回ったら消滅させる。actorPid の扱いは removeCores と同じ
+- `takeCoresFromSpirit`（fn）
+- `removeCoresToVoid`（fn）：コアを取り除いてボイドへ送る（消滅させる。リザーブ・トラッシュどちらも増えない）。
+- `coreFloorFor`（fn）：globalConstraint "coreFloorByCost"：有効な発生源があれば、スピリット上のコアはそのカードのコスト（Lv1コスト）を下回るまで取り除けない。
 
 ## server/src/logic/counted.ts
 
@@ -945,6 +958,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `withEventCards`（fn）
 - `withBurstEventCount`（fn）：「このバースト発動時に増えた相手のカード1枚につき」。増えた枚数は宣言に載せて運び、適用の直前に count へ書き換える
+- `withLifeReducedCount`（fn）：「減ったライフ1つにつき、1枚ドロー」。減った数は eventInfo に載せて運び、適用の直前に draw の count へ書き換える。
 
 ## server/src/logic/exhaustGate.ts
 
@@ -954,6 +968,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/exhaustKindSwitch.ts
 
 - `grantedExhaustSwitch`（fn）
+
+## server/src/logic/extraTurn.ts
+
+- `consumePendingExtraTurn`（fn）：endTurn のターン交代の直前で呼ぶ。積みがあれば1減らして true（呼び出し側はターンプレイヤーを変えずに
 
 ## server/src/logic/fieldEventTriggers.ts
 
@@ -1273,12 +1291,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fireBounceTriggers`（fn）：移した後の通知：バーストとしてセットした。**選択待ちで中断したら残りを再開スタックへ送る**（docs/design/RESUME_STACK.md）
 - `returnSpiritToDeckTop`（fn）：スピリットを持ち主のデッキの一番上へ戻す。破壊ではないため onDestroy は誘発しない。
 - `returnSpiritToDeckBottom`（fn）：スピリットをデッキの一番下へ戻す（returnSpiritToDeckTop のデッキ下版）。
-- `canTakeCoresFrom`（fn）：相手のスピリットからコアを奪う効果が、そのスピリットに届くか（＝耐性で弾かれないか）。
-- `removeCores`（fn）：コアを取り除き、維持コア（Lv1）を下回ったら消滅させる。
-- `removeCoresToTrash`（fn）：コアを取り除いて持ち主のトラッシュへ置き、維持コア（Lv1）を下回ったら消滅させる。actorPid の扱いは removeCores と同じ
-- `takeCoresFromSpirit`（fn）：スピリットからコアを取る共通部分（行き先への加算とログは呼び出し側）。自分の効果で動かすときも保護・下限を見る
-- `removeCoresToVoid`（fn）：コアを取り除いてボイドへ送る（消滅させる。リザーブ・トラッシュどちらも増えない）。
-- `coreFloorFor`（fn）：globalConstraint "coreFloorByCost"：有効な発生源があれば、スピリット上のコアはそのカードのコスト（Lv1コスト）を下回るまで取り除けない。
 
 ## server/src/logic/revive.ts
 
@@ -1333,6 +1345,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `braveCompositeOf`（fn）：ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
 - `refreshLevelAsOverrides`（fn）
 
+## server/src/logic/state/coreFloorPay.ts
+
+- `coreFloorPayApplicable`（fn）：この個体へのこの除去に coreFloorByPay が効くか（エントリが有効で、払えて、この除去でLv1コストを下回る）。
+- `revealFloorPayCard`（fn）：見せるコストの支払い（手札の1枚を見せる。移さず lastMoved に載せる）。revealHandCard ハンドラと同じ中身
+- `coreFloorPayFor`（fn）：床の値（Lv1コスト）を返す。対話の確認（removeCores アクション）を通った答えは answer で受け取る。
+
 ## server/src/logic/state/exhaust.ts
 
 - `checkExhaustOnCoreChange`（fn）
@@ -1351,6 +1369,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `EXHAUST_PAY_LABEL`（const）
 - `ExhaustCause`（型）
 - `preventExhaustByPay`（fn）：true＝この疲労は呼び出し元では進めない（防いだ、または答えが出るまで保留した）。
+
+## server/src/logic/state/vanishSave.ts
+
+- `vanishSaveApplicable`（fn）：この個体へのこの除去に vanishSaveByPay が効くか（エントリが有効で、相手のアルティメット以外の効果で、
+- `vanishSaveFor`（fn）：消滅の直前（coreRemoval.ts の wouldDeplete の地点）で呼ぶ。true＝コアを置いて回復状態で残る（消滅しない）
 
 ## server/src/logic/stepTriggers.ts
 

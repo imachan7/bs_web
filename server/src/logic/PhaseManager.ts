@@ -1,6 +1,7 @@
 // ターン進行・フェーズ遷移の制御
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId, TimedRecord } from "../type"
+import { consumePendingExtraTurn } from "./extraTurn"
 import { moveSoulCore, soulCoreInTrash } from "./soulCore"
 import { currentLevel, draw, getCard, log, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 import { cardNameContains, effectActiveOn, effectSources, instIsCombined, isEndStepLocked, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, battlers } from "../../../shared/rules"
@@ -601,7 +602,8 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     }
 
     log(state, `${state.players[state.turnPlayer].name}はターンを終了した。`)
-    state.turnPlayer = state.turnPlayer === "p1" ? "p2" : "p1"
+    // 追加ターンの積み（extraTurnAfterThis）があれば、ターンプレイヤーは変えずに同じプレイヤーのターンをもう1回
+    if (!consumePendingExtraTurn(state)) state.turnPlayer = state.turnPlayer === "p1" ? "p2" : "p1"
     state.turn += 1
     runTurnStart(state)
 }

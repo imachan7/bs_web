@@ -1,0 +1,333 @@
+// 効果によるコアの除去（取り除ける上限・下限・ボーナス）
+import type { CardInstance, CardType, Color, GameState, PlayerId } from "../type"
+import { currentLevel, findBattler, getCard, log, instMinLevelCores } from "./GameState"
+import { wouldDeplete, soulCoreOnInstance, moveSoulCore } from "./soulCore"
+import { battlers, coresToOpponentReserveGoToTrash, effectActiveAtLevel, effectSources, matchesTarget, spiritHasKeywordOrLabel } from "../../../shared/rules"
+import { entryActive } from "../../../shared/rules/effectStop"
+import { noteCoverage } from "../../../shared/coverage"
+import { isResisted, checkExhaustOnCoreChange } from "./EffectModules"
+import { coreRemovalAllowed } from "./coreGate"
+import { coreFloorPayFor } from "./state/coreFloorPay"
+import { vanishSaveFor } from "./state/vanishSave"
+import { notifySpiritCoresRemovedByOpponent } from "./triggers"
+import { fireFieldEventTriggers } from "./fieldEventTriggers"
+import { leavesNothingBehind } from "./keywords/bunshin"
+import { destroySpirit } from "./removal"
+
+// 相手のスピリットからコアを奪う効果が、そのスピリットに届くか（＝耐性で弾かれないか）。
+// 範囲でまとめて奪う効果は候補を自前で走査するため pickEnemyByBp 等の経路を通らず、【装甲】を素通りしていた（2026-08-10 修正）。
+// 現在は耐性の唯一の入口（resistanceAgainst）へ委譲している。新しく書くハンドラは resistanceAgainst を直接呼んでよい
+export function canTakeCoresFrom(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    actorPid: PlayerId,
+    srcColors?: Color[],
+    srcType?: CardType,
+): boolean {
+    return !isResisted(state, ownerPid, inst, {
+        op: "coreRemove",
+        scope: "area",
+        actorPid,
+        ...(srcType !== undefined ? { sourceType: srcType } : {}),
+        ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+    })
+}
+
+// 効果で取り除ける上限（取り除けない系の禁止・バトル中の保護・下限をすべて見る）。actorPid 省略＝持ち主自身
+// desired＝この除去で取り除こうとするコアの数（ボーナス込み）。coreFloorByPay（BS24-022）の床は、
+// ほかの下限・保護だけで下回らないと判明しているときは払わせない（無駄な支払い）
+function effectCoreCap(state: GameState, ownerPid: PlayerId, inst: CardInstance, actorPid: PlayerId | undefined, srcType: CardType | undefined, toReserve = false, desired = inst.cores, floorPayAnswer: boolean | undefined = undefined): number {
+    const cap = coreRemovalAllowed(state, { ownerPid, target: inst, amount: inst.cores, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType, ...(toReserve ? { toReserve: true as const } : {}) })
+    if (cap <= inst.cores - instMinLevelCores(inst)) return cap
+    const payFloor = coreFloorPayFor(state, ownerPid, inst, desired, actorPid, srcType, floorPayAnswer)
+    return payFloor > 0 ? Math.min(cap, Math.max(0, inst.cores - payFloor)) : cap
+}
+
+// コアを取り除き、維持コア（Lv1）を下回ったら消滅させる。
+// actorPid: このコア除去を引き起こした実行者（省略時は通知なし）。actorPid !== ownerPid のときフィールドイベント「ownSpiritCoresRemovedByOpponent」を発火する
+export function removeCores(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    count: number,
+    actorPid?: PlayerId,
+    // このコア除去を引き起こした効果の種別（coresToOpponentReserveGoToTrash の判定に使う。省略時＝ネクサス扱いと同じ「対象外」に倒す）
+    srcType?: CardType,
+    // §1.3の持ち主選択で[ソウルコア]を含める答えが戻ってきたとき（ソウルコア1個ぶんも移す。案A-outsideのため数値には含めない）
+    includeSoul?: boolean,
+    // 行き先がライフのとき（リザーブを経由するだけ）。「リザーブに置かれない」保護と opponentSpiritCoresToReserve の対象にしない
+    viaLife?: boolean,
+    // coreFloorByPay の確認（actions/removeCores.ts）への持ち主の答え。undefined＝確認を出せる地点を通らない経路
+    floorPayAnswer?: boolean,
+    // vanishSaveByPay（BS24-038）の確認（置くコアの数。0＝消滅）への持ち主の答え。undefined＝確認を出せる地点を通らない経路
+    vanishPayAnswer?: number,
+): number {
+    // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
+    const player = state.players[ownerPid]
+    // coreReturnBonus：効果でリザーブへ置かれるコアの数を+する（両陣営の発生源が効く）。元のコア数を超えては取れないので inst.cores で頭打ちにする
+    const bonus = coreReturnBonusFor(state, ownerPid)
+    if (bonus > 0 && inst.cores > count) {
+        log(state, `リザーブに置かれるコアが${Math.min(bonus, inst.cores - count)}個追加された。`)
+    }
+    // coreFloorByCost：有効なら、このカードのコストを下回るまでは取り除けない
+    const allowed = effectCoreCap(state, ownerPid, inst, actorPid, srcType, !viaLife, count + bonus, floorPayAnswer)
+    // [ソウルコア]を含める指定: ソウルコア1個ぶんも移す個数に数える（案B-inside: coresには元から含まれる）。
+    // 含めない指定なら、取り除き上限は[ソウルコア]を差し引いた通常コア数
+    const soulHere = soulCoreOnInstance(player, inst.instanceId)
+    // 通常コアだけでは足りない（全部取るときを含む）なら、聞かずに[ソウルコア]も取る（SOULCORE.md §5）
+    const includeSoulUnit = soulHere && allowed > 0 && (includeSoul === true || count + bonus > allowed - 1)
+    const soulUnits = includeSoulUnit ? 1 : 0
+    const capacity = Math.max(0, allowed - (soulHere && !includeSoulUnit ? 1 : 0))
+    const removed = Math.min(count + bonus, capacity)
+    inst.cores -= Math.max(0, removed - soulUnits)
+    // coresToOpponentReserveGoToTrash：本来リザーブへ置かれるはずのコアを、発生源の持ち主から見た相手（＝ownerPid）のトラッシュへ振り替える
+    const redirectToTrash = removed > 0 && coresToOpponentReserveGoToTrash(state, ownerPid, srcType)
+    if (includeSoulUnit) moveSoulCore(player, { zone: redirectToTrash ? "trash" : "reserve" })
+    if (redirectToTrash) {
+        player.trashCores += removed - soulUnits
+        log(
+            state,
+            `${player.name}の${getCard(inst.cardId).name}からコア${removed}個を取り除き、リザーブの代わりにトラッシュに置いた。`,
+        )
+    } else {
+        player.reserve += removed - soulUnits
+        log(
+            state,
+            `${player.name}の${getCard(inst.cardId).name}からコア${removed}個を取り除いた。`,
+        )
+    }
+    if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
+    if (wouldDeplete(state, ownerPid, inst)) {
+        // vanishSaveByPay で残ったときは消滅待機にしない（コアの除去自体は起きているので、下の通知・発火はそのまま流す）
+        if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
+            destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+            markVanishByCoreRemoval(inst, actorPid, srcType)
+        }
+    }
+    if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
+        notifySpiritCoresRemovedByOpponent(state, ownerPid, 1, removed)
+    }
+    // 取られたスピリットごとに発火する（1回の効果で複数体でも体数ぶん。「その相手のスピリットすべて」を疲労させるため）
+    if (actorPid !== undefined && actorPid !== ownerPid && removed > 0 && !redirectToTrash && !viaLife && srcType !== undefined) {
+        fireFieldEventTriggers(state, actorPid, "opponentSpiritCoresToReserve", { pid: ownerPid, inst }, undefined, undefined, undefined, { causeType: srcType })
+    }
+    return removed
+}
+
+// コアを取り除いて持ち主のトラッシュへ置き、維持コア（Lv1）を下回ったら消滅させる。actorPid の扱いは removeCores と同じ
+export function removeCoresToTrash(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    count: number,
+    actorPid?: PlayerId,
+    // §1.3の持ち主選択で[ソウルコア]を含める答えが戻ってきたとき（ソウルコア1個ぶんも移す。数値には含めない）
+    includeSoul?: boolean,
+    srcType?: CardType,
+    floorPayAnswer?: boolean,
+    vanishPayAnswer?: number,
+): number {
+    // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
+    const player = state.players[ownerPid]
+    // coreReturnBonus の includeTrash 版：トラッシュ行きにも加算する
+    const bonus = coreReturnBonusFor(state, ownerPid, true)
+    if (bonus > 0 && inst.cores > count) {
+        log(state, `トラッシュに置かれるコアが${Math.min(bonus, inst.cores - count)}個追加された。`)
+    }
+    const soulHere = soulCoreOnInstance(player, inst.instanceId)
+    const allowed = effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count + bonus, floorPayAnswer)
+    // 通常コアだけでは足りない（全部取るときを含む）なら、聞かずに[ソウルコア]も取る（SOULCORE.md §5）
+    const includeSoulUnit = soulHere && allowed > 0 && (includeSoul === true || count + bonus > allowed - 1)
+    const soulUnits = includeSoulUnit ? 1 : 0
+    const capacity = Math.max(0, allowed - (soulHere && !includeSoulUnit ? 1 : 0))
+    const removed = Math.min(count + bonus, capacity)
+    inst.cores -= Math.max(0, removed - soulUnits)
+    if (includeSoulUnit) moveSoulCore(player, { zone: "trash" })
+    player.trashCores += removed - soulUnits
+    log(
+        state,
+        `${player.name}の${getCard(inst.cardId).name}のコア${removed}個をトラッシュに置いた。`,
+    )
+    if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
+    if (wouldDeplete(state, ownerPid, inst)) {
+        if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
+            destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+            markVanishByCoreRemoval(inst, actorPid, srcType)
+        }
+    }
+    if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
+        notifySpiritCoresRemovedByOpponent(state, ownerPid, 1, removed)
+    }
+    return removed
+}
+
+// スピリットからコアを取る共通部分（行き先への加算とログは呼び出し側）。自分の効果で動かすときも保護・下限を見る
+// （2026-09-26 ユーザー確認）。removeCoresToVoid も同じ中身だがログの順が違うので、取り除く系の器を作るときにまとめる
+
+// コア除去で維持コア割れしたとき、消滅待機に原因（誰の効果か）を載せる。opponentSpiritVanished が確定の時点まで運ぶ
+// （actorPid が渡されていない＝効果によらない取り除きなら載せない）
+function markVanishByCoreRemoval(inst: CardInstance, actorPid: PlayerId | undefined, srcType: CardType | undefined): void {
+    if (actorPid === undefined) return
+    const w = inst.waiting
+    if (w?.kind !== "vanish" || w.coreRemoval !== undefined) return
+    w.coreRemoval = { actorPid, ...(srcType !== undefined ? { srcType } : {}) }
+}
+
+export function takeCoresFromSpirit(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    count: number,
+    actorPid?: PlayerId,
+    srcType?: CardType,
+    floorPayAnswer?: boolean,
+    vanishPayAnswer?: number,
+): number {
+    const removed = Math.min(count, effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer))
+    inst.cores -= removed
+    if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
+    if (wouldDeplete(state, ownerPid, inst)) {
+        if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
+            destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+            markVanishByCoreRemoval(inst, actorPid, srcType)
+        }
+    }
+    if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
+        notifySpiritCoresRemovedByOpponent(state, ownerPid, 1, removed)
+    }
+    return removed
+}
+
+// コアを取り除いてボイドへ送る（消滅させる。リザーブ・トラッシュどちらも増えない）。
+// 維持コア（Lv1）を下回ったら消滅させる。actorPid の扱いは removeCores と同じ
+export function removeCoresToVoid(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    count: number,
+    actorPid?: PlayerId,
+    srcType?: CardType,
+    floorPayAnswer?: boolean,
+    vanishPayAnswer?: number,
+): number {
+    // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
+    const player = state.players[ownerPid]
+    const removed = Math.min(count, effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer))
+    inst.cores -= removed
+    log(
+        state,
+        `${player.name}の${getCard(inst.cardId).name}のコア${removed}個をボイドに置いた。`,
+    )
+    if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
+    if (wouldDeplete(state, ownerPid, inst)) {
+        if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
+            destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+            markVanishByCoreRemoval(inst, actorPid, srcType)
+        }
+    }
+    if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
+        notifySpiritCoresRemovedByOpponent(state, ownerPid, 1, removed)
+    }
+    return removed
+}
+
+// globalConstraint "coreFloorByCost"：有効な発生源があれば、スピリット上のコアはそのカードのコスト（Lv1コスト）を下回るまで取り除けない。
+// ネクサスは対象外（効果文は「スピリットすべて」なので type==="spirit" のみに適用）。
+// **コアの動かし方を問わず効く**（2026-08-24 ユーザー確認）。「少なくならない」は結果の状態を縛る
+// 書き方なので、取り除く効果だけでなく**移動・入れ替え**でも下回れない。
+// 取り除く系は removeCores/removeCoresToTrash/removeCoresToVoid が、
+// 移動・入れ替え系（moveCoresLeavingOne／swapOpponentCores）は各ハンドラがこの関数を直接見る。
+export function coreFloorFor(state: GameState, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId): number {
+    // トークンのスピリットも守る対象（「ソーディッシュ」）。ほかの下限は従来どおりカード種別が spirit のものだけ
+    if (leavesNothingBehind(inst)) return coreFloorOwnNamedFor(state, inst, ownerPid, actorPid)
+    if (getCard(inst.cardId).type !== "spirit") return 0
+    return Math.max(coreFloorByCostFor(state, inst, ownerPid, actorPid), coreFloorBlockingKeywordFor(state, inst), coreFloorOwnNamedFor(state, inst, ownerPid, actorPid))
+}
+
+// 「このスピリットと、自分の「X」すべてのコアは相手の効果では N 個より少なくならない」。actorPid が相手のときだけ
+function coreFloorOwnNamedFor(state: GameState, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId): number {
+    if (ownerPid === undefined || actorPid === undefined || actorPid === ownerPid) return 0
+    let floor = 0
+    for (const source of battlers(state.players[ownerPid])) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coreFloorOwnNamedByOpponent") continue
+            if (!effectActiveAtLevel(effect.levels, level)) continue
+            if (source.instanceId !== inst.instanceId && !getCard(inst.cardId).name.includes(effect.constraint.nameContains)) continue
+            floor = Math.max(floor, effect.constraint.floor)
+        }
+    }
+    return floor
+}
+
+// 「〜をブロックしている相手のスピリットのコアは、N個より少なくならない」。ブロックしているのは今のバトルのブロッカーだけ
+function coreFloorBlockingKeywordFor(state: GameState, inst: CardInstance): number {
+    if (state.battle?.blockerInstanceId !== inst.instanceId) return 0
+    let floor = 0
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const attacker = findBattler(state.players[pid], state.battle?.attackerInstanceId)
+        if (!attacker || battlers(state.players[pid]).some((s) => s.instanceId === inst.instanceId)) continue
+        for (const source of effectSources(state, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of getCard(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coreFloorWhileBlockingKeyword") continue
+                if (!entryActive(state, pid, source, effect, level)) continue
+                if (!spiritHasKeywordOrLabel(state, pid, attacker, effect.constraint.keyword)) continue
+                floor = Math.max(floor, effect.constraint.floor)
+            }
+        }
+    }
+    return floor
+}
+
+function coreFloorByCostFor(state: GameState, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId): number {
+    // ownOnly は発生源の持ち主のスピリットだけを守るので、どちらの発生源から来た制約かを見る必要がある
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(state, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of getCard(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint") continue
+                if (effect.constraint.type !== "coreFloorByCost") continue
+                if (!entryActive(state, pid, source, effect, level)) continue
+                if (effect.phase !== undefined && state.phase !== effect.phase) continue
+                if (effect.turn === "own" && pid !== state.turnPlayer) continue
+                if (effect.turn === "opponent" && pid === state.turnPlayer) continue
+                if (effect.constraint.ownOnly && (ownerPid === undefined || ownerPid !== pid)) continue
+                // byOpponentOnly：減らす側が actorPid で、pid（守る側）と同じなら自分自身の減少なので床を張らない
+                if (effect.constraint.byOpponentOnly && (actorPid === undefined || actorPid === pid)) continue
+                if (!matchesTarget(state, ownerPid ?? pid, inst, effect.constraint.filter, source.instanceId)) continue
+                // 「Lv1コスト」＝**Lv1に必要なコア数**（レベル表の「Lv1コスト：1」。2026-08-14 ユーザー確認）。以前はカードの召喚コストとして実装していた
+                noteCoverage(effect, "globalConstraint")
+                return effect.constraint.floor ?? instMinLevelCores(inst)
+            }
+        }
+    }
+    return 0
+}
+
+// 効果でスピリットからリザーブへ置かれるコアの追加数（coreReturnBonus）。
+// 効果文が「お互いのスピリット上に置かれたコアが」と陣営を限定していないため、**両陣営の発生源**を見る。
+// 走査は effectSources 経由＝このターンだけの仮想発生源（マジックが貸した継続効果）も含む
+// targetOwnerPid＝コアを取り除かれるスピリットの持ち主。toTrash＝行き先がトラッシュか（既定はリザーブ）
+function coreReturnBonusFor(state: GameState, targetOwnerPid: PlayerId, toTrash = false): number {
+    let bonus = 0
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(state, pid)) {
+            const level = currentLevel(source).level
+            for (const e of getCard(source.cardId).effects) {
+                if (e.kind !== "coreReturnBonus") continue
+                if (!entryActive(state, pid, source, e, level)) continue
+                // 既定はリザーブ行きだけ。includeTrash 指定時はトラッシュ行きにも効く
+                if (toTrash && !e.includeTrash) continue
+                // targetSide:"opponent"＝発生源の持ち主から見た相手のスピリットから取り除くときだけ
+                if (e.targetSide === "opponent" && targetOwnerPid === pid) continue
+                // ownBurstOnly＝発生源の持ち主のバースト効果を解決している間だけ
+                if (e.ownBurstOnly && !(state.currentEffectSource?.burst && state.currentEffectSource.pid === pid)) continue
+                noteCoverage(e, "coreReturnBonus")
+                bonus += e.amount
+            }
+        }
+    }
+    return bonus
+}

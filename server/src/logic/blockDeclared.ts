@@ -2,7 +2,7 @@
 // （TIMING_CHART ＞３-2B・§0-3。2026-10-08 ユーザー確認：解決順はターンプレイヤーが選ぶ）。
 // ブロッカーの疲労による「疲労したとき」も同じ列に入れる（2026-11-03 ユーザー確認。アタック側と同じ）
 import type { CardInstance, EventBurstCheck, GameState, PlayerId, ResumeFrame } from "../type"
-import { findSpirit, findBattler, opponentOf, pushResumeFrames, resolveInOrder } from "./GameState"
+import { findSpirit, findBattler, getCard, opponentOf, pushResumeFrames, resolveInOrder } from "./GameState"
 import {
     battleOpponentConditionedOnBattleStartIds,
     eventBurstsFrame,
@@ -23,6 +23,9 @@ export type CollectedTrigger = {
     frame: ResumeFrame
     run: () => void
     skip?: () => boolean
+    // 疲労の出来事（Q22561：同時に何体疲労しても「疲労したとき」は1回）で、同じ効果エントリぶんを
+    // 1つの派生の束に1項目だけ残すための鍵。holdDerived が重複を見て捨てる（oncePerSimultaneousExhaust の効果だけ付ける）
+    mergeKey?: string
 }
 
 // 非対話（テスト・AI）では収集順＝従来の発火順で解決する（ブロッカーの疲労による誘発が先頭）。
@@ -65,6 +68,10 @@ export function resolveBlockDeclared(
         fieldEvent(pid, "anySpiritDeclaredBlock", blocker, pid, attackerId)
         fieldEvent(opponentOf(pid), "anySpiritDeclaredBlock", blocker, pid, attackerId)
         fireTrigger(state, pid, blocker, "onBattleStart", "blocker", attackerId, undefined, undefined, undefined, undefined, items)
+        // 自分のアルティメットがバトルしたとき（BS24-053）。ブロック側も『バトル時』と同じ地点で発火する
+        if (getCard(blocker.cardId).type === "ultimate") {
+            fireFieldEventTriggers(state, pid, "ownUltimateBattled", { pid, inst: blocker }, instColors(blocker), undefined, undefined, undefined, undefined, undefined, undefined, undefined, items)
+        }
         if (hasFunsaiOnBlock(state, pid)) {
             items.push({
                 key: `funsaiOnBlock:${pid}`,

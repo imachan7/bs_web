@@ -641,9 +641,8 @@
     "action": {
      "type": "placeCores",
      "from": "trash",
-     "to": "spirit",
-     "count": "all",
-     "target": "self"
+     "to": "self",
+     "count": "any"
     }
    },
    {
@@ -5632,7 +5631,7 @@
      2
     ],
     "constraint": {
-     "type": "attackOncePerTurnByCost",
+     "type": "attackOncePerTurnTotalByCost",
      "maxCost": 3
     }
    },

@@ -247,6 +247,20 @@ export function returnCombinedBraveToDeckBottom(state: GameState, ownerPid: Play
     emitEvent(state, { type: "returnToDeck", pid: ownerPid, cardName: name, position: "bottom" })
 }
 
+// 合体中のブレイヴ**だけ**をデッキの一番上へ戻す（returnCombinedBraveToDeckBottom のデッキ上版。BS24-039）
+export function returnCombinedBraveToDeckTop(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance): void {
+    const player = state.players[ownerPid]
+    host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
+    if (host.braveRefs.length === 0) delete host.braveRefs
+    const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
+    if (at !== -1) player.field.combinedBraves.splice(at, 1)
+    player.deck.unshift(brave.cardId)
+    refreshLevelAsOverrides(state)
+    const name = getCard(brave.cardId).name
+    log(state, `${player.name}の${getCard(host.cardId).name}のブレイヴ「${name}」はデッキの一番上に戻った。`)
+    emitEvent(state, { type: "returnToDeck", pid: ownerPid, cardName: name, position: "top" })
+}
+
 // メインステップの任意分離（§6.4）。**効果による分離（detachBraveByEffect）とは別の手順**で、// メインステップの任意分離（§6.4）。**効果による分離（detachBraveByEffect）とは別の手順**で、
 // スピリット状態のLv1維持コスト以上のコアを置く必要がある。支払い可否は
 // RuleValidator.validateDetachBrave が済ませている前提で、ここは実際にコアを動かすだけ。

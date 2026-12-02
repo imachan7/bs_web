@@ -94,6 +94,11 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "bunshinCoreFromVoid" // 発生源が場にありレベル有効の間、持ち主の【分身】で置くコアをリザーブのかわりにボイドから1個ずつにできる（BS24-089。Q22562・Q22569〜Q22571。置き換えるかは【分身】のたびに持ち主が選ぶ）
+          levels: number[] | null
+      }
+    | {
+          id: string
           kind: "activated"
           keyword?: Keyword // 【増幅】等のキーワード能力を持つことを示すラベル（triggered と同型。spiritHasLabeledKeyword が判定）
           oncePerBattle?: true // 〔バトル1回〕。同バトルで発動済みなら拒否（使用済み記録は activatedUsedTurn と別のバトル単位で持ち、clearBattle で消える）
@@ -204,3 +209,4 @@ export type MagicCondition =
     | { ownFieldHasAllNames: string[] } // 自分のフィールドに指定したカード名すべてが1体ずつ揃っているときのみ実行（cardIdでなく名前の完全一致）
     | { ownNameIncludesCountAtLeast: { names: string[]; count: number } } // 自分のフィールドに names のいずれかをカード名に含むスピリットが count 体以上いるときのみ実行
     | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数がこれ以上のときのみ実行
+    | { ownUltimateAttacking: true } // いまのバトルのアタッカーが自分のアルティメットのときのみ実行（BS24-111「自分のアルティメットがアタックしている間しか使えない」）
