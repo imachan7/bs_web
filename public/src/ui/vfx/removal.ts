@@ -168,6 +168,11 @@ export function spawnActionTag(
         tag.appendChild(n)
     }
     overlay.appendChild(tag)
+    // 札は x を中心に置く（translate(-50%)）。カードが画面の端にあると札がはみ出して文字が切れたので、
+    // 欄の中に収まるように中心をずらす（2026-12-02 スマホで確認）
+    const half = tag.offsetWidth / 2
+    const width = overlay.clientWidth
+    if (width > 0) tag.style.left = `${Math.min(Math.max(x, half + 4), width - half - 4)}px`
     window.setTimeout(() => tag.remove(), 1100)
 }
 
