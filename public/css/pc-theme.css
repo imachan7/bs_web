@@ -5690,6 +5690,10 @@
         background: var(--t-head-burst);
         border-radius: 2px;
     }
+    /* 上の塗りで相手のバーストの裏面が消え、セットしているのが分かりにくかった（2026-12-03 ユーザー指摘） */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .burst-zone .burst-slot.burst-back {
+        background: url("/imgs/card-back.jpg") center / cover no-repeat;
+    }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > [id^="mat-trash"] {
         border-color: var(--t-gold);
         background: var(--t-surface);
