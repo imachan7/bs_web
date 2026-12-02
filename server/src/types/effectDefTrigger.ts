@@ -364,6 +364,7 @@ export type EffectDefTrigger =
               byBattleKillerLevel?: number // 破壊した側（勝者）の currentLevel
               byBattleKillerMaxBp?: number // 破壊した側（勝者）の実効BP
               byBattleKillerMinBp?: number // byBattleKillerMaxBp の対
+              refreshedAtDestroy?: boolean // 破壊された時点で回復状態のときのみ（BS24-033）
           }
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 発動できるステップ条件
           revived: { rested: boolean } | { keepState: true } | { toHand: true; braveStay?: "rested" | "refreshed" } | { handOrDeckTop: true; braveStay?: "rested" | "refreshed" } | { toBurst: true } // keepState＝破壊時の疲労・回復の状態のまま場に残す（BSC05-011 Lv3「同じ状態で」。待機を解くのは stayOnFieldRevived）。handOrDeckTop＝toHand と同じく場に残らず（コアはリザーブへ）、行き先を持ち主が手札かデッキの上から選ぶ（非対話は手札。選択は handleAction の末尾で出す＝pendingReviveDestinations。braveStay も toHand と同じ）。toBurst の Q3469（解決中は発動不可）は未実装（簡略化）

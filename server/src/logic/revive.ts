@@ -812,7 +812,9 @@ function tryReviveOnDestroy(
         byBattleKillerMaxBp?: number
         byBattleKillerMinBp?: number
         opponentEffectSourceTypes?: CardType[]
+        refreshedAtDestroy?: boolean
     }): boolean => {
+        if (when.refreshedAtDestroy && inst.isRested) return false
         if (when.byOpponentEffect) {
             // バトルのBP比較による破壊は「効果」ではない（BS19-X05。効果による破壊だけに効く）
             if (context?.battle !== undefined) return false

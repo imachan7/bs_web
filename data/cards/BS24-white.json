@@ -1,0 +1,699 @@
+[
+  {
+    "cardId": "BS24-030",
+    "name": "オートマチックガンナー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 1,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "武装",
+      "動器"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2【スピリットソウル：白】\n自分がアルティメットカードを召喚するとき、このスピリットに[白](白のシンボル1つ)を追加する。",
+    "effects": [
+      {
+        "id": "BS24-030-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "color": "white",
+        "count": 1,
+        "pick": {
+          "cardType": "ultimate"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-031",
+    "name": "アクアクマノミ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "空魚"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの破壊時』\nシンボル2つ以上を持つ相手のスピリットすべてを手札に戻す。",
+    "effects": [
+      {
+        "id": "BS24-031-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "all": true,
+          "filter": {
+            "minSymbols": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-032",
+    "name": "サイバー・シェパード",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "purple"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv2『このスピリットのアタック時』\n相手のネクサス1つを手札に戻す。\n【連鎖：条件《紫シンボル》】\n(自分の紫シンボルがあるとき、下の効果を続けて発揮する)\n[紫]：相手のスピリット1体のコアを、1個だけになるように相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS24-032-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "nexus": "only",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS24-032-e2",
+        "kind": "triggered",
+        "keyword": "rensa",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "rensa": true,
+          "cond": {
+            "count": {
+              "ownColorSymbols": "purple"
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "removeCores",
+            "targets": 1,
+            "count": "all",
+            "leaveAtLeast": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-033",
+    "name": "グロッシュリザード",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white",
+      "red"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、回復状態で破壊されたとき、疲労状態でフィールドに残る。\nLv2『このスピリットのブロック時』\nこのスピリットをBP+3000する。",
+    "effects": [
+      {
+        "id": "BS24-033-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "refreshedAtDestroy": true
+        },
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "BS24-033-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "use",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-034",
+    "name": "90式タンクモービル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "動器",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのブロック時』\nこのスピリットをBP+3000する。\nさらに、自分のアルティメットがいるとき、相手の合体スピリットのブレイヴ1つを手札に戻す。",
+    "effects": [
+      {
+        "id": "BS24-034-e1",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        },
+        "eventTarget": "use"
+      },
+      {
+        "id": "BS24-034-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "ownSpiritMatches": {
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        },
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "target": "opponentBrave",
+          "battlingOnly": true
+        },
+        "eventTarget": "ignore"
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-035",
+    "name": "ガーネットドラゴン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "red",
+      "red"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは赤としても扱う。\nLv1･Lv2･Lv3『相手のアタックステップ』\n系統：「甲竜」/「竜人」を持つ自分のスピリットすべては疲労状態でブロックできる。\nLv2･Lv3【重装甲：赤/紫/白/青】\nこのスピリットは、相手の赤/紫/白/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS24-035-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "BS24-035-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": [
+            "甲竜",
+            "竜人"
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      },
+      {
+        "id": "BS24-035-e3",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "colors": [
+          "red",
+          "purple",
+          "white",
+          "blue"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-036",
+    "name": "バーストタートル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "甲獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット破壊後】\n相手のスピリット1体を手札に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2\nお互いのデッキは破棄されない。\nさらに、自分のアルティメットがいる間、このスピリットは相手のスピリットの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS24-036-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS24-036-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "BS24-036-e3",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "ownSpiritMatches": {
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": "spirit"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-037",
+    "name": "スクラップマンモス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手のバースト1つを破棄することで、相手のスピリット1体を手札に戻す。\nLv2\nこのスピリットの色とシンボルは紫としても扱う。",
+    "effects": [
+      {
+        "id": "BS24-037-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "burst",
+            "side": "opponent"
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS24-037-e2",
+        "kind": "colorAs",
+        "levels": [
+          2
+        ],
+        "colors": [
+          "purple"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-039",
+    "name": "ワイバーンベリル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "自分のアルティメットがいる間、手札にあるこのスピリットカードをコスト5にする。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手の合体スピリットのブレイヴ1つをデッキの上に戻すことができる。\nLv2･Lv3『自分のアタックステップ』\n自分のアルティメットがアタックしたとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS24-039-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 5,
+        "scope": "self",
+        "condition": {
+          "ownUltimateAtLeast": 1
+        }
+      },
+      {
+        "id": "BS24-039-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "return",
+          "to": "deckTop",
+          "target": "opponentBrave",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS24-039-e3",
+        "kind": "fieldEvent",
+        "event": "ownUltimateAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "selfMode": "source",
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  }
+]

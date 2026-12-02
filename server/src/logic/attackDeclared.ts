@@ -52,6 +52,8 @@ export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: Car
     // 相手のアルティメットがアタックしたとき（BS24-X03）。アタックした側から見た相手のフィールドで発火する
     if (getCard(inst.cardId).type === "ultimate") {
         fireFieldEventTriggers(state, opponentOf(pid), "opponentUltimateAttacked", { pid, inst }, colors, undefined, undefined, attacked, undefined, undefined, undefined, undefined, items)
+        // 自分のアルティメットがアタックしたとき（BS24-039）。アタックした側のフィールドで発火する
+        fireFieldEventTriggers(state, pid, "ownUltimateAttacked", { pid, inst }, colors, undefined, undefined, attacked, undefined, undefined, undefined, undefined, items)
     }
     const events = [
         { pid, event: "anySpiritAttacked" as const, info: attacked },
