@@ -247,7 +247,7 @@ export interface PendingChoice {
         // 同時発揮の一般則（docs/design/TIMING_CHART.md §0-3）の実装
         count: number // 候補の件数（PendingChoice.options と同順）
         // 選択肢ごとの発生源のカードと効果。画面で効果文を出すため
-        cards?: ({ cardId: string; effectId?: string } | null)[]
+        cards?: ({ cardId: string; effectId?: string; targetCardId?: string } | null)[]
     }
     extraStepChoice?: {
         // アタックステップ終了後に行うステップの選択（BS15-X04 機獣要塞ナウマンガルド Lv2）。action は解決しない。

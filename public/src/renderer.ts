@@ -1412,30 +1412,35 @@ function detectProcessLabel(
     return "効果処理"
 }
 
+// 効果文の節の見出しの行（Lv の指定・【キーワード】・『〜時』・メイン：/フラッシュ：）
+const EFFECT_HEADING_LINE = /^(Lv\d(･Lv\d)*($|『|：|【)|(【[^】]*】)+($|Lv|『)|『|メイン：|フラッシュ：|【バースト)/
+
 function extractEffectExcerpt(card: CardData | null, processLabel: string, heading: string | undefined, nth = 0): string | null {
     if (!card?.effect) return null
     // 「(Uトリガー：〜)」のような括弧の注釈は、何をどれにする効果かの判断に要らないので出さない（2026-12-02 ユーザー指摘）
     const lines = card.effect.split("\n").map((l) => l.trim()).filter((l) => l.length > 0 && !/^[（(].*[)）]$/.test(l))
     if (lines.length === 0) return null
     const baseKw = processLabel.replace(/（.*）$/, "")
-    let idx = lines.findIndex((l) => l.includes(`【${baseKw}`))
+    let idx = baseKw === "" ? -1 : lines.findIndex((l) => l.includes(`【${baseKw}`))
     if (idx === -1 && heading) {
         const hits = lines.flatMap((l, i) => (l.includes(heading) ? [i] : []))
         idx = hits[nth] ?? hits[0] ?? -1
     }
     if (idx === -1) return null
+    // 本文の行で当たったら、その節の見出しの行まで戻る
+    while (idx > 0 && !EFFECT_HEADING_LINE.test(lines[idx]!)) idx--
     const out: string[] = [lines[idx]!]
     // 次の見出し行が来るまで該当効果の本文をすべて連結して見切れを防ぐ
     for (let i = idx + 1; i < lines.length; i++) {
         const line = lines[i]!
-        if (/^(Lv\d(･Lv\d)*($|『|：|【)|(【[^】]*】)+($|Lv|『)|『|メイン：|フラッシュ：|【バースト)/.test(line)) break
+        if (EFFECT_HEADING_LINE.test(line)) break
         out.push(line)
     }
     return out.join("\n")
 }
 
 // 同時誘発の解決順の札：左にカードの絵、右にカード名（太字）とその効果の文
-function appendTriggerOrderCard(b: HTMLButtonElement, src: { cardId: string; effectId?: string }): void {
+function appendTriggerOrderCard(b: HTMLButtonElement, src: { cardId: string; effectId?: string; targetCardId?: string }): void {
     const card = master(src.cardId)
     b.classList.add("trigger-order-card", "tip-card")
     b.dataset.cardId = src.cardId
@@ -1457,7 +1462,14 @@ function appendTriggerOrderCard(b: HTMLButtonElement, src: { cardId: string; eff
     const text = document.createElement("span")
     text.className = "trigger-order-text"
     text.textContent = triggerOrderEffectText(card, src.effectId)
-    body.append(name, text)
+    body.append(name)
+    if (src.targetCardId !== undefined) {
+        const target = document.createElement("span")
+        target.className = "trigger-order-target"
+        target.textContent = `対象：${master(src.targetCardId).name}`
+        body.append(target)
+    }
+    body.append(text)
     b.appendChild(body)
 }
 
@@ -1471,13 +1483,20 @@ const TRIGGER_HEADINGS: Record<string, string> = {
     onBattleStart: "バトル時",
 }
 
+const KIND_TEXT_HINTS: Record<string, string> = {
+    reviveOnDestroy: "残る",
+    fieldEvent: "とき",
+}
+
 function triggerOrderEffectText(card: CardData, effectId?: string): string {
     if (effectId !== undefined) {
         const entry = card.effects.find((e) => e.id === effectId)
         const trigger = entry !== undefined && "trigger" in entry ? entry.trigger : undefined
-        const heading = trigger !== undefined ? TRIGGER_HEADINGS[trigger] : undefined
+        // 誘発の名前が無いエントリは、本文に必ず出る語で節を探す（ネクサスの「フィールドに残る」「〜が破壊されたとき」など）
+        const heading = trigger !== undefined ? TRIGGER_HEADINGS[trigger] : entry !== undefined ? KIND_TEXT_HINTS[entry.kind] : undefined
         // 同じ見出しの効果が2つあるカードは、エントリの並び（＝印刷の順）で何番目かを見る
-        const nth = card.effects.filter((e) => "trigger" in e && e.trigger === trigger).findIndex((e) => e.id === effectId)
+        const same = (e: (typeof card.effects)[number]): boolean => (trigger !== undefined ? "trigger" in e && e.trigger === trigger : e.kind === entry?.kind)
+        const nth = card.effects.filter(same).findIndex((e) => e.id === effectId)
         const excerpt = heading !== undefined ? extractEffectExcerpt(card, "", heading, Math.max(0, nth)) : null
         if (excerpt !== null) return excerpt
     }
@@ -1496,7 +1515,10 @@ function renderPendingChoiceBanner(
         wrap.className = "choice-ctx-wrap"
         const prompt = document.createElement("div")
         prompt.className = "choice-ctx-prompt"
-        prompt.textContent = choice.prompt
+        // 同じ効果が対象ごとに並んでいるだけなら、聞いているのは「どの対象から処理するか」
+        const cards = choice.triggerOrder.cards ?? []
+        const sameEffect = cards.length > 1 && cards.every((c) => c !== null && c.targetCardId !== undefined && c.cardId === cards[0]!.cardId && c.effectId === cards[0]!.effectId)
+        prompt.textContent = sameEffect ? "この効果をどのスピリットから処理しますか？" : choice.prompt
         wrap.appendChild(prompt)
         el.replaceChildren(wrap)
         return
