@@ -254,9 +254,15 @@ export function opponentOf(pid: PlayerId): PlayerId {
 }
 
 // 召喚中のスピリットの維持コアとして確保済みで、まだリザーブから引かれていない数（#771）。
+// 確保額は doSummon が積む placeSummon フレームの reserveDelta そのものなので、
+// 一時フィールドに写さず再開スタックから読む（フレームが消化されれば確保も消える）。
 // 召喚を行っているプレイヤー以外の支払いには関係しない
 export function committedSummonReserve(state: GameState, pid: PlayerId): number {
-    return state.summoningPid === pid ? (state.summoningReserveDelta ?? 0) : 0
+    let total = 0
+    for (const frame of state.resumeStack) {
+        if (frame.kind === "placeSummon" && frame.pid === pid) total += frame.reserveDelta
+    }
+    return total
 }
 
 export function log(state: GameState, message: string): void {

@@ -431,6 +431,12 @@ export function applyBraveKeep(
 ): void {
     const entry = takeBraveKeep(state, info.instanceId)
     if (!entry) return
+    // 確認を出した時点では召喚中の維持コア確保分が見えていなかった場合に備え、払う直前にも支払い可能額で確かめる（#771）。
+    // 足りなければ、コアを動かす前に「残せない」として合体元と同じ領域へ送る
+    if (payableCores(state, info.pid) < info.need) {
+        sendUnkeptBrave(state, entry, "コアを置けないため合体元と一緒に")
+        return
+    }
     // 支払い元の指定が無くリザーブが足りないとき（AI・自動応答）は、フィールドのコアから自動で補う。
     // 確認を出す時点で払えることは flushBraveKeeps が確かめてあるので、ここで不足することはない
     const sources = paySources ?? autoPaySources(state, info.pid, info.need)

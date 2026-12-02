@@ -1,6 +1,6 @@
 // smoke パート1140（#771 の回帰テスト）
 // の途中でブレイヴを「残す」支払いが、召喚中のスピリットの維持コア（未引き落とし）のぶんまで
-// 使えてしまい、リザーブが -1 になっていた。召喚中は確保分（summoningReserveDelta）を
+// 使えてしまい、リザーブが -1 になっていた。召喚中は確保分（placeSummon フレームの reserveDelta）を
 // 支払い判定（payableCores / validatePaySources / autoPaySources）で差し引いて見る。
 import { act, assert, createGame, createInstance, getCard, refreshLevelAsOverrides} from "./helpers"
 import type { GameState} from "./helpers"
