@@ -1535,8 +1535,9 @@ function renderPendingChoiceBanner(
 
     const prompt = document.createElement("div")
     prompt.className = "choice-ctx-prompt"
-    // 直前にカード名を出しているので、案内の頭の「カード名：」は重ねて出さない（2026-12-02 ユーザー指摘）
-    prompt.textContent = card && choice.prompt.startsWith(`${card.name}：`) ? choice.prompt.slice(card.name.length + 1) : choice.prompt
+    // 直前にカード名と「処理中：〇〇効果」を出しているので、案内の頭の「カード名：」「カード名の破壊時効果：」は重ねて出さない（2026-12-02 ユーザー指摘）
+    const colon = choice.prompt.indexOf("：")
+    prompt.textContent = card && colon > 0 && choice.prompt.startsWith(card.name) ? choice.prompt.slice(colon + 1) : choice.prompt
 
     wrap.append(head, prompt)
 
