@@ -302,7 +302,9 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
         // 自分の操作の結果はすぐ出す。それに続く AI の手は間を空けて1手ずつ
         const mine = aiExpectOwnState
         aiExpectOwnState = false
-        if (mine && !isVfxQueueBusy() && aiStateQueue.length === 0) return apply(nextView, false)
+        // 演出の再生中でも待たせない（コアを動かすボタンが、前の演出が終わるまで効かず重く感じた。2026-12-03 ユーザー指摘）。
+        // 送る前に溜まっていた AI の手は send が出し切っているので、順番は崩れない
+        if (mine && aiStateQueue.length === 0) return apply(nextView, false)
         aiStateQueue.push(nextView)
         drainAiStates()
         armWatchdog()
