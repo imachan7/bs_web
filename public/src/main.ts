@@ -140,6 +140,32 @@ let aiWorker: Worker | null = null
 // 画面が1つ前の状態のまま操作すると、先に進んでいる Worker に「フラッシュタイミングではありません」と拒否される（2026-12-02 ユーザー指摘）
 let aiStatesPending = (): boolean => false
 let flushAiStates = (): void => {}
+let aiExpectOwnState = false
+const AI_STEP_MS = 900
+
+// 前の盤面のログの最後の行より後ろが、この手で増えた行（ログは末尾60行だけ届く）
+function newLogLines(prev: string[], next: string[]): string[] {
+    const last = prev[prev.length - 1]
+    if (last === undefined) return []
+    const i = next.lastIndexOf(last)
+    return (i === -1 ? next.slice(-2) : next.slice(i + 1)).filter((l) => !l.startsWith("――"))
+}
+
+let aiStepTimer: number | null = null
+function showAiStep(lines: string[]): void {
+    if (lines.length === 0) return
+    let el = document.getElementById("ai-step-label")
+    if (!el) {
+        el = document.createElement("div")
+        el.id = "ai-step-label"
+        el.setAttribute("role", "status")
+        document.body.appendChild(el)
+    }
+    el.textContent = lines.slice(0, 2).join("　")
+    el.classList.add("show")
+    if (aiStepTimer !== null) window.clearTimeout(aiStepTimer)
+    aiStepTimer = window.setTimeout(() => el!.classList.remove("show"), AI_STEP_MS + 900)
+}
 // 対戦の進行を受けるハンドラ。サーバー（socket）と Worker が同じイベント名で送ってくる
 const gameHandlers: Record<string, (payload: any) => void> = {}
 function onGame(event: string, handler: (payload: any) => void): void {
@@ -199,6 +225,21 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
     // 演出完了（またはスキップ）を待ってから1手ずつ順番に状態へ反映する
     const aiStateQueue: GameView[] = []
     let aiStateDraining = false
+    // AI の手は1手ずつ間を空けて出し、何をしたかを「相手：〜」で見せる。演出の無い手（コアの移動・レベル・ステップの移行など）が
+    // 一瞬で続けて反映され、何が起きたか分からなかった（2026-12-03 ユーザー指摘）
+    let lastApplied: GameView | null = null
+    let lastAppliedAt = 0
+    const apply = (v: GameView, paced: boolean): void => {
+        if (paced && lastApplied) {
+            const aiName = v.players[opponentOf(v.you)].name
+            const lines = newLogLines(lastApplied.log, v.log).map((l) => l.split(aiName).join("相手"))
+            const main = lines.filter((l) => !l.includes("支払った"))
+            showAiStep(main.length > 0 ? main : lines)
+        }
+        gameHandlers["state"]?.(v)
+        lastApplied = v
+        lastAppliedAt = Date.now()
+    }
     const drainAiStates = (): void => {
         if (aiStateDraining) return
         aiStateDraining = true
@@ -208,8 +249,13 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
                 onVfxQueueIdle(drainAiStates)
                 return
             }
-            const next = aiStateQueue.shift()!
-            gameHandlers["state"]?.(next)
+            const wait = lastAppliedAt + AI_STEP_MS - Date.now()
+            if (wait > 0) {
+                aiStateDraining = false
+                window.setTimeout(drainAiStates, wait)
+                return
+            }
+            apply(aiStateQueue.shift()!, true)
         }
         aiStateDraining = false
     }
@@ -221,7 +267,7 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
     flushAiStates = () => {
         if (aiStateQueue.length === 0) return
         stopVfxQueue()
-        drainAiStates()
+        while (aiStateQueue.length > 0) apply(aiStateQueue.shift()!, false)
     }
     aiStatesPending = () => aiStateQueue.length > 0
     const armWatchdog = (): void => {
@@ -239,6 +285,7 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
         if (e.data.event === "crash") return reportAiCrash(e.data.payload as AiCrash)
         if (e.data.event !== "state") {
             restore() // joined か、デッキ不正などの errorMessage
+            if (e.data.event === "errorMessage") aiExpectOwnState = false
             gameHandlers[e.data.event]?.(e.data.payload)
             return
         }
@@ -246,16 +293,16 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
         // 勝敗確定は待たずに即反映する
         if (nextView?.winner) {
             aiStateQueue.length = 0
-            gameHandlers["state"]?.(nextView)
+            apply(nextView, false)
             return
         }
-        if (isVfxQueueBusy() || aiStateQueue.length > 0) {
-            aiStateQueue.push(nextView)
-            onVfxQueueIdle(drainAiStates)
-            armWatchdog()
-        } else {
-            gameHandlers["state"]?.(nextView)
-        }
+        // 自分の操作の結果はすぐ出す。それに続く AI の手は間を空けて1手ずつ
+        const mine = aiExpectOwnState
+        aiExpectOwnState = false
+        if (mine && !isVfxQueueBusy() && aiStateQueue.length === 0) return apply(nextView, false)
+        aiStateQueue.push(nextView)
+        drainAiStates()
+        armWatchdog()
     }
     aiWorker = worker
     aiCrashReported = false
@@ -272,7 +319,10 @@ export function send(action: GameAction): void {
         showToast("相手の処理の表示を最後まで進めました。もう一度操作してください")
         return
     }
-    if (aiWorker) aiWorker.postMessage({ event: "action", payload: action })
+    if (aiWorker) {
+        aiExpectOwnState = true
+        aiWorker.postMessage({ event: "action", payload: action })
+    }
     else socket.emit("action", action)
 }
 

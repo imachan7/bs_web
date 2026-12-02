@@ -1495,7 +1495,8 @@ button:active {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    z-index: 100;
+    /* 演出の層（矢印の線など 950〜980）や操作ボタンより下にあり、勝敗の画面の上に線が出ていた（2026-12-03 ユーザー指摘） */
+    z-index: 1100;
 }
 
 #result-message {
@@ -3126,3 +3127,13 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
         display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3;
     }
 }
+
+/* AI の1手ごとの「何をしたか」（main.ts の showAiStep）。盤面を動かさないよう上に重ねる */
+#ai-step-label {
+    position: fixed; top: 44px; left: 50%; transform: translateX(-50%);
+    max-width: min(640px, calc(100vw - 32px)); padding: 6px 14px; border-radius: 4px;
+    background: rgba(12, 14, 13, 0.92); border: 1px solid #D4A64A; color: #FCF9F0;
+    font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center;
+    z-index: 979; pointer-events: none; opacity: 0; transition: opacity 0.2s;
+}
+#ai-step-label.show { opacity: 1; }
