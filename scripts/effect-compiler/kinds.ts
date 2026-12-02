@@ -15,9 +15,18 @@ export type KindRule = {
     source: string // 出典＝手書きデータの機械集計の件数
     example: { cardId: string; text: string } // この規則で読める実在の見出し行（開発用の弾）
     headers: { timing: Block["timing"]; heading: string | null; whileCombined: boolean }[]
-    takesLevels: boolean // true なら見出しの Lv を levels に入れる（Lv が無ければ読めない）
+    takesLevels: boolean | "null" // true なら見出しの Lv を levels に入れる（Lv が無ければ読めない）。"null" は見出しに Lv が無いとき限り levels:null を入れる
     outer: Record<string, unknown> // 手書きデータの欄の形そのまま（levels・action は含めない）
+    // 単位K『バトル中の見出し』：本文の頭の定型。bodyPrefix は本文がこの語で始まり、その部分を
+    // trigger の条件として読み取る（lower が本文から除く）。bodyExcludePrefix は本文がこの語で
+    // 始まるときこの規則を外す（別の規則が当たるため。2つ当たったら読めなかった扱い）
+    bodyPrefix?: RegExp
+    bodyExcludePrefix?: RegExp
 }
+
+// 「BPを比べ相手のスピリットだけを破壊したとき、」：手書きは trigger:onBattleWin が持つ条件で、
+// 見出しとこの本文の頭の組から trigger・heading が1通りに決まる（単位K）
+const BP_WIN_PREFIX = /^BPを比べ相手のスピリットだけを破壊したとき、/
 
 export const KIND_RULES: KindRule[] = [
     {
@@ -45,6 +54,7 @@ export const KIND_RULES: KindRule[] = [
         headers: [{ timing: null, heading: "このスピリットのアタック時", whileCombined: false }],
         takesLevels: true,
         outer: { kind: "triggered", trigger: "onAttack" },
+        bodyExcludePrefix: BP_WIN_PREFIX,
     },
     {
         id: "kind.onSummon",
@@ -69,6 +79,7 @@ export const KIND_RULES: KindRule[] = [
         headers: [{ timing: null, heading: "このスピリットの合体アタック時", whileCombined: true }],
         takesLevels: true,
         outer: { kind: "triggered", trigger: "onAttack" },
+        bodyExcludePrefix: BP_WIN_PREFIX,
     },
     {
         id: "kind.onDestroy",
@@ -126,16 +137,69 @@ export const KIND_RULES: KindRule[] = [
         takesLevels: true,
         outer: { kind: "fieldEvent", event: "ownBurstActivated" },
     },
+    // ---- ここから先は単位K『バトル中の見出し』（見出し×本文の頭で trigger が分かる組） ----
+    {
+        id: "kind.onBattleWinAttack",
+        source:
+            "開発用の弾の手書きの機械集計：『このスピリットのアタック時』で本文が「BPを比べ相手のスピリットだけを破壊したとき、」で始まる 23件の外枠は {kind:\"triggered\",trigger:\"onBattleWin\",heading:\"attack\"} 1通り",
+        example: { cardId: "BS01-X03", text: "Lv2･Lv3『このスピリットのアタック時』" },
+        headers: [{ timing: null, heading: "このスピリットのアタック時", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "triggered", trigger: "onBattleWin", heading: "attack" },
+        bodyPrefix: BP_WIN_PREFIX,
+    },
+    {
+        id: "kind.onBattleWinBlock",
+        source:
+            "開発用の弾の手書きの機械集計：『このスピリットのブロック時』で本文が「BPを比べ相手のスピリットだけを破壊したとき、」で始まる 7件の外枠は {kind:\"triggered\",trigger:\"onBattleWin\",heading:\"block\"} 1通り",
+        example: { cardId: "BS02-041", text: "Lv2『このスピリットのブロック時』" },
+        headers: [{ timing: null, heading: "このスピリットのブロック時", whileCombined: false }],
+        takesLevels: true,
+        outer: { kind: "triggered", trigger: "onBattleWin", heading: "block" },
+        bodyPrefix: BP_WIN_PREFIX,
+    },
+    {
+        id: "kind.onBattleWinBlockCombined",
+        source:
+            "開発用の弾の手書きの機械集計：【合体時】『このスピリットのブロック時』で本文が「BPを比べ相手のスピリットだけを破壊したとき、」で始まる 2件（BS10-072・BS11-056。見出しに Lv は無く手書きの levels は null）の外枠は {kind:\"triggered\",trigger:\"onBattleWin\",heading:\"block\"}＋whileCombined 1通り",
+        example: { cardId: "BS10-072", text: "【合体時】『このスピリットのブロック時』" },
+        headers: [{ timing: null, heading: "このスピリットのブロック時", whileCombined: true }],
+        takesLevels: "null",
+        outer: { kind: "triggered", trigger: "onBattleWin", heading: "block" },
+        bodyPrefix: BP_WIN_PREFIX,
+    },
+    // 規則にしなかった組（開発用の弾で手書きが1通りに決まらなかったもの。すべて unparsed のまま）：
+    // ・『このスピリットのバトル時』×「BPを比べ…」：14件が triggered/onBattleWin に対し BS01-025 の
+    //   1件だけが kind:"battleWon" に割れる
+    // ・『このスピリットのアタック時』『バトル時』×【合体時】×「BPを比べ…」：triggered/onBattleWin と
+    //   kind:"battleWon" に割れる（X005A・BS13-053 など）
+    // ・『このスピリットのアタック/ブロック時』：onAttack＋onBlock の2エントリに読み替えられ、
+    //   eventTarget が use/ignore に割れる（BS05-X18・BS12-X04）
+    // ・『このスピリットのブロック時』『バトル時』×その他の本文：eventTarget が use/ignore に割れる
+    // ・【合体時】『このスピリットの合体アタック時』×「BPを比べ…」：開発用では 3件
+    //   （BS10-063・BS10-065・BS14-069）とも triggered/onBattleWin に 1通りだが、この規則を
+    //   入れると確認用で 1枚（battleWon 形のブレイヴ）が食い違いに後戻りする（audit --check で
+    //   検出）。--check の後戻りなしを優先して規則にしない
 ]
 
 // ブロックの見出しから外枠を決める。規則が2つ当たったら・Lv が必要なのに無ければ null
-// （§4.3「候補が2つ読めたら読めなかった」。先に書いた規則を勝たせない）
-export function kindForBlock(block: Block): KindRule | null {
-    const hits = KIND_RULES.filter((r) =>
-        r.headers.some((h) => h.timing === block.timing && h.heading === block.heading && h.whileCombined === block.whileCombined),
-    )
+// （§4.3「候補が2つ読めたら読めなかった」。先に書いた規則を勝たせない）。
+// body は本文（単位K『バトル中の見出し』の規則が本文の頭で当たり分けるため）。省略時は
+// 本文の頭が必要な規則（bodyPrefix）を外した、見出しだけの従来の挙動になる
+export function kindForBlock(block: Block, body?: string): KindRule | null {
+    const hits = KIND_RULES.filter((r) => {
+        if (!r.headers.some((h) => h.timing === block.timing && h.heading === block.heading && h.whileCombined === block.whileCombined)) {
+            return false
+        }
+        // 本文を見ない呼び出し（従来の表テスト）では、本文の頭が必要な規則は当たったことに
+        // せず、本文の頭で除外する規則は除外しない（見出しだけの従来の挙動）
+        if (r.bodyPrefix && (body === undefined || !r.bodyPrefix.test(body))) return false
+        if (r.bodyExcludePrefix && body !== undefined && r.bodyExcludePrefix.test(body)) return false
+        return true
+    })
     if (hits.length !== 1) return null
     const rule = hits[0]!
-    if (rule.takesLevels && block.levels === null) return null
+    if (rule.takesLevels === true && block.levels === null) return null
+    if (rule.takesLevels === "null" && block.levels !== null) return null
     return rule
 }

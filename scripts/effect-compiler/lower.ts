@@ -43,17 +43,27 @@ function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null)
         return fail("直後の【連鎖】ブロックと1つの効果にまとまるため、このブロックだけでは外枠が1通りに決まらない")
     }
 
-    const rule = kindForBlock(block)
-    if (!rule) return fail("見出しから効果の種類が1通りに決まらない（kinds の規則なし）")
-
     const body = effect.slice(block.body.start, block.body.end).replace(/^\n+/, "").replace(/\n+$/, "")
     if (body === "") return fail("ブロックに本文が無い")
-    const periods = body.match(/。/g)?.length ?? 0
-    if (periods >= 2) return compileMultiClauseBlock(effect, block, rule, body)
+    const rule = kindForBlock(block, body)
+    if (!rule) return fail("見出しから効果の種類が1通りに決まらない（kinds の規則なし）")
+    // 本文の頭の定型が trigger の一部になる規則（単位K『バトル中の見出し』。「BPを比べ相手の
+    // スピリットだけを破壊したとき、」は onBattleWin の trigger が持つ条件で、手書きの欄には
+    // 現れないため、ここで読み取って本文から除く）
+    let bodySpan = block.body
+    let bodyText = body
+    if (rule.bodyPrefix) {
+        const m = rule.bodyPrefix.exec(bodyText)
+        if (!m) return fail("本文の頭が規則の定型と一致しない")
+        bodySpan = { start: block.body.start + m[0].length, end: block.body.end }
+        bodyText = bodyText.slice(m[0].length)
+    }
+    const periods = bodyText.match(/。/g)?.length ?? 0
+    if (periods >= 2) return compileMultiClauseBlock(effect, block, rule, bodyText, bodySpan)
     if (periods !== 1) return fail(`本文が1文でない（句点 ${periods} 個）`)
 
     const ctx = { block, nouns: [] }
-    const verbResult = tryVerbs(body, ctx)
+    const verbResult = tryVerbs(bodyText, ctx)
     let action: EffectAction | null = null
     let verbRules: string[] = []
     let verbReason = ""
@@ -64,7 +74,7 @@ function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null)
         verbReason = verbResult.reason
         // 動詞の規則が2つ以上に当たった場合は外から期間を渡して読み直さない（§4.3）
         if (BATTLE_HEADINGS.test(block.heading ?? "") && !verbReason.startsWith("動詞の規則が")) {
-            const bp = parseBpWithExternalDuration(body, ctx, "battle")
+            const bp = parseBpWithExternalDuration(bodyText, ctx, "battle")
             if (bp) {
                 action = bp.value
                 verbRules = [bp.rule]
@@ -75,14 +85,14 @@ function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null)
         // 1文のまま読めなかったとき、文中に区切り（「〜することで、」「〜し、」）があれば節に
         // 分けて組み立て直す。「Aだけを残し、それ以外をBに置く」のように動詞の規則が文中の
         // 「し、」まで含めて1つの動作として読む形は先に読めているのでここには来ない
-        const single = splitClauses(body, block.body)
+        const single = splitClauses(bodyText, bodySpan)
         if (single.unparsed.length > 0) return fail(single.unparsed[0]!.reason)
-        if (single.clauses.length >= 2) return compileMultiClauseBlock(effect, block, rule, body)
+        if (single.clauses.length >= 2) return compileMultiClauseBlock(effect, block, rule, bodyText, bodySpan)
         return fail(`本文の動詞が読めない（${verbReason}）`)
     }
 
     // 条件は節の頭の語句から（phrases/condition の値を手書きデータの condition 欄にそのまま入れる）
-    const prefix = readPrefix(body, ctx)
+    const prefix = readPrefix(bodyText, ctx)
     const condition = prefix?.condition ?? null
 
     // 誘発（triggered）の「〜がN体以上いるとき」は、手書きが condition 欄（BS09-X38・BS08-050 は
@@ -98,7 +108,7 @@ function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null)
     if (rule.takesLevels) entryEffect.levels = block.levels
     if (block.whileCombined) entryEffect.whileCombined = true
     if (condition !== null) entryEffect.condition = condition
-    if (rule.outer.kind === "triggered") entryEffect.optional = /(?:することが)?できる。$/.test(body)
+    if (rule.outer.kind === "triggered") entryEffect.optional = /(?:することが)?できる。$/.test(bodyText)
     // 『自分のバースト発動後』で「このスピリットは回復する」：イベントの主語は発動したバースト
     // カードでこのスピリットではないため、手書きは selfMode:"source" を付ける（開発用の弾の
     // fieldEvent＋refresh target:"self" のうち、主語が別の個体のイベントはすべてこの形）
@@ -153,11 +163,12 @@ function compileMultiClauseBlock(
     block: Block,
     rule: KindRule,
     body: string,
+    bodySpan: Span,
 ): { entries: CompileResult["entries"] } | CompileResult["unparsed"][number] {
     const text = effect.slice(block.span.start, block.span.end)
     const fail = (reason: string): CompileResult["unparsed"][number] => ({ span: block.span, text, reason })
 
-    const split = splitClauses(body, block.body)
+    const split = splitClauses(body, bodySpan)
     if (split.unparsed.length > 0) return fail(split.unparsed[0]!.reason)
     if (split.clauses.length < 2) return fail("複数の文を節に切り分けられなかった")
     if (split.clauses[0]!.linkToPrev !== null) {
@@ -278,7 +289,7 @@ export const compileCard: CompileCard = (card) => {
             continue
         }
         const compiled = compileKeywordBlock(card.effect, block)
-        if ("effect" in compiled) entries.push(compiled)
+        if ("entries" in compiled) entries.push(...compiled.entries)
         else unparsed.push(compiled)
     }
     return { cardId: card.cardId, entries, unparsed, ignored }

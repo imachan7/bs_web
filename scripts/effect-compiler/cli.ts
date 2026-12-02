@@ -13,7 +13,9 @@ import { loadCardsBySet } from "../../data/loadCards"
 import type { CardData } from "../../server/src/type"
 import { DEV_SETS } from "./types"
 import { checkPacking, compileCard } from "./lower"
-import { compareCard } from "./compare"
+import { compareCard, braveConditionMatches } from "./compare"
+import { parseBraveConditionLine } from "./blocks"
+import type { BraveCondition } from "../../server/src/type"
 
 // card-notes で意図的に実装していないカードは、手書きが空なので突き合わせから外す
 const UNIMPLEMENTED = new Set(Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname, "../../data/card-notes.json"), "utf-8")).notes as Record<string, { status?: string }>)
@@ -26,6 +28,11 @@ type CardAudit = {
     set: string // loadCardsBySet の鍵（ファイル名）。開発用/確認用の分類に使う（§5.7）
     entryCount: number
     matchedCount: number
+    // 合体条件の行の照合（単位K）。対象の2形で手書きの braveCondition と一致・不一致した行の数と、
+    // 対象の形でない行の数（効果ではないため unparsed のまま）
+    braveMatched: number
+    braveUnmatched: number
+    braveOtherForm: number
     // コンパイラの出したエントリがすべて手書きと対になり、食い違いが無いカード
     consistent: boolean
     // 全エントリが一致し「読めなかった所」も無いカード（§5.1 の読めた割合の分子）
@@ -37,6 +44,19 @@ type CardAudit = {
 function auditCard(card: CardData, set: string): CardAudit {
     const result = compileCard({ cardId: card.cardId, type: card.type, effect: card.effect })
     const packingProblem = checkPacking(card.effect, result)
+    // 合体条件の行は効果ではないため CompileResult の外で braveCondition 欄と照合する。
+    // 一致した行は「読めた」扱いに数え、それ以外は読めなかった所のまま（§5.1 の数え方）
+    let braveMatched = 0
+    let braveUnmatched = 0
+    let braveOtherForm = 0
+    for (const line of card.effect.split("\n")) {
+        if (!/^合体条件[：:]/.test(line.trim())) continue
+        const parsed: BraveCondition | null = parseBraveConditionLine(line)
+        if (parsed === null) braveOtherForm++
+        else if (braveConditionMatches(parsed, card.braveCondition)) braveMatched++
+        else braveUnmatched++
+    }
+    const unparsedOther = result.unparsed.filter((u) => !(parseBraveConditionLine(u.text) !== null && braveConditionMatches(parseBraveConditionLine(u.text)!, card.braveCondition))).length
     const cmp = compareCard(result.entries, result.unparsed.length, card.effects ?? [])
     const mismatches: CardAudit["mismatches"] = []
     for (const c of cmp.compilerOnly) mismatches.push({ side: "compiler", json: JSON.stringify(c.effect) })
@@ -51,11 +71,14 @@ function auditCard(card: CardData, set: string): CardAudit {
         consistent: packingProblem === null && cmp.compilerOnly.length === 0 && cmp.handwrittenOnlyClass !== "mismatch",
         fullyRead:
             packingProblem === null &&
-            result.unparsed.length === 0 &&
+            unparsedOther === 0 &&
             cmp.compilerOnly.length === 0 &&
             cmp.handwrittenOnlyClass !== "mismatch",
         packingProblem,
         mismatches,
+        braveMatched,
+        braveUnmatched,
+        braveOtherForm,
     }
 }
 
@@ -75,6 +98,14 @@ function runAudit(audits: CardAudit[], update: boolean, check: boolean): number 
     reportGroup("開発用", audits.filter((a) => DEV_SETS.test(a.set)))
     reportGroup("確認用", audits.filter((a) => !DEV_SETS.test(a.set)))
     reportGroup("全体", audits)
+
+    // 合体条件の一致・不一致（単位K。効果のエントリとは別に1行で出す）
+    const braveOk = audits.reduce((n, a) => n + a.braveMatched, 0)
+    const braveNg = audits.reduce((n, a) => n + a.braveUnmatched, 0)
+    const braveOther = audits.reduce((n, a) => n + a.braveOtherForm, 0)
+    console.log(
+        `\n合体条件: 読めた形（コストN以上・系統A/系統B）の行 ${braveOk + braveNg}行中 ${braveOk}行が手書きの braveCondition と一致（不一致 ${braveNg}行。対象の形でない行 ${braveOther}行は unparsed のまま）`,
+    )
 
     const mismatchList = audits.flatMap((a) => a.mismatches.map((m) => ({ cardId: a.cardId, ...m })))
     console.log(`\n食い違い: ${mismatchList.length}件（上位30件）`)

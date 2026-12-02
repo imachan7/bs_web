@@ -5,6 +5,7 @@
 // 破壊する。」）を見出しに数えないため。行頭が見出しらしくても行全体が読めなければ本文として
 // 扱わず、見出しの形と分かるものだけ unparsed に回す（§1 の「読めない所を推測で埋めない」）。
 import type { Block, Ignored, Span, Unparsed } from "./types"
+import type { BraveCondition } from "../../server/src/type"
 
 // 見出し行の形：【合体時/中】? Lv列? タイミング? (【…】|『…』|区切り)*
 // 【…】の中に『』が入る形（BS10-108【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】）
@@ -23,8 +24,24 @@ const HEADINGISH_RE =
 const REMINDER_RE = /^[（(].*[)）]$/
 
 // ブレイヴの合体条件。効果ではなくカードの属性だが CardData.effect の中に書かれている。
-// コンパイラの対象外なので、黙って捨てずに unparsed として返す（扱いはメインループへの質問事項）
+// コンパイラの対象外なので、黙って捨てずに unparsed として返す（扱いはメインループへの質問事項）。
+// 単位K：下の2つの形は cli が braveCondition 欄と別に照合する（types.ts を変えられないため
+// CompileResult の外で比べる）。それ以外の形は従来どおり unparsed のまま
 const COMBINE_CONDITION_RE = /^合体条件[：:]/
+
+// 合体条件の行のうち読める2つの形：「コストN以上」→ {minCost:N}、「系統A/系統B」→ 系統の配列。
+// それ以外の形（「効果の記述を持たない」「コスト4以上/【暴風】を持つ」・系統1つなど）は null。
+// 系統の語に数字・【】が混じる形は係統ではないため弾く
+export function parseBraveConditionLine(line: string): BraveCondition | null {
+    const t = line.trim()
+    const cost = /^合体条件[：:]コスト(\d+)以上$/.exec(t)
+    if (cost) return { minCost: Number(cost[1]) }
+    const families = /^合体条件[：:]([^：/]+(?:\/[^：/]+)+)$/.exec(t)
+    if (families && families[1]!.split("/").every((f) => /^[^0-9【】/]+$/.test(f))) {
+        return families[1]!.split("/").map((f) => ({ family: f }))
+    }
+    return null
+}
 
 // BS01 の禁止カードの表示ラベル。効果文ではない
 const BANNED_LABEL_RE = /^(?:スピリット|マジック|ブレイヴ|ネクサス)[（(]禁止カード[)）]$/

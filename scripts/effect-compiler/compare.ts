@@ -1,6 +1,6 @@
 // 手書きの effects とコンパイル結果の突き合わせ（docs/design/EFFECT_COMPILER.md §5.1）。
 // 正規化（normalize.ts）して完全一致するものどうしを対にする。順番は見ない
-import type { EffectDef } from "../../server/src/type"
+import type { BraveCondition, EffectDef } from "../../server/src/type"
 import type { CompiledEntry } from "./types"
 import { normalizeEffect } from "./normalize"
 
@@ -63,4 +63,15 @@ export function compareCard(
         handwrittenOnly,
         handwrittenOnlyClass: hasLeftover && unparsedCount === 0 ? "mismatch" : "unparsed",
     }
+}
+
+// 合体条件の行（blocks.ts の parseBraveConditionLine が出した形）と手書きの braveCondition 欄を
+// 比べる（単位K。types.ts を変えられないため CompileResult の外で照合する）。
+// 手書きは1要素の配列（[{minCost:4}]）と要素そのもの（{minCost:4}）が混ざるため、1要素の
+// 配列は要素と等しいものとして比べる（BraveConditionTerm[] は OR 条件で要素1つの配列は
+// 要素と同義。docs/design/BRAVE.md §2.2）
+export function braveConditionMatches(parsed: BraveCondition, handwritten: BraveCondition | undefined): boolean {
+    if (handwritten === undefined) return false
+    const unwrap = (c: BraveCondition): unknown => (Array.isArray(c) && c.length === 1 ? c[0] : c)
+    return canonicalKey(unwrap(parsed)) === canonicalKey(unwrap(handwritten))
 }
