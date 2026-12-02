@@ -1,6 +1,7 @@
 // GameState / PlayerState の状態生成・更新の土台
 import { takeFromTrash } from "./zones/trash"
 import { costSpendableOn } from "./coreGate"
+import { summonConditionMet } from "./summonGate"
 import { validateEndTurn } from "./RuleValidator"
 import { noteInstance } from "../../../shared/coverage"
 import { deckCopyLimit, MAX_COPIES } from "../../../shared/deckLimit"
@@ -486,6 +487,48 @@ export function resolveInOrder<T>(
     }
 }
 
+// 誘発バッチの1グループから、画面に効果文を出すための発生源（カードと効果）を引く。
+// 効果idは「カードid-e番号」の形なので、前半が実在カードならそれが発生源
+function triggerOrderSourceCard(
+    state: GameState,
+    frames: ResumeFrame[],
+): { cardId: string; effectId?: string; targetCardId?: string } | null {
+    const first = frames.find((f): f is Extract<ResumeFrame, { kind: "action" }> => f.kind === "action")
+    if (!first) return null
+    const src = triggerOrderSource(state, first)
+    if (src === null) return null
+    // 破壊の見張り先（「〜が破壊されたとき」「フィールドに残る」の対象のスピリット）が発生源と別なら、対象として添える。
+    // 同じネクサスの効果が2体ぶん並ぶと、札が同じになり区別できなかった（2026-12-03 ユーザー指摘）
+    const watched = first.requiresPendingDestructionOf !== undefined ? findInstanceAnywhere(state, first.requiresPendingDestructionOf) : undefined
+    return watched && first.levelRecheck?.instanceId !== watched.instanceId && watched.cardId !== src.cardId ? { ...src, targetCardId: watched.cardId } : src
+}
+
+function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind: "action" }>): { cardId: string; effectId?: string } | null {
+    // 誘発のフレームは発生源（合体中のブレイヴならブレイヴ自身）と効果を levelRecheck に持っている
+    if (first.levelRecheck !== undefined) {
+        const src = findInstanceAnywhere(state, first.levelRecheck.instanceId)
+        if (src) return { cardId: src.cardId, effectId: first.levelRecheck.effectId }
+    }
+    // 破壊の列の項目（「フィールドに残る」・【不死】など）は、フレームの持ち主が破壊されたスピリットなので、アクションが持つ効果・カードを先に見る
+    const a = first.action as { effectId?: unknown; cardId?: unknown }
+    const effectId = typeof a.effectId === "string" ? a.effectId : first.effectId
+    if (effectId !== undefined) {
+        const m = /^(.+)-e\d+$/.exec(effectId)
+        if (m && CARD_DB.has(m[1]!)) return { cardId: m[1]!, effectId }
+    }
+    if (typeof a.cardId === "string" && CARD_DB.has(a.cardId)) return { cardId: a.cardId }
+    const self = first.selfInstanceId !== null ? findInstanceAnywhere(state, first.selfInstanceId) : undefined
+    // 破壊されたカード自身の『破壊時』『バトルで破壊されたとき』は、そのカードの該当する最初のエントリの文を出す
+    const ownTrigger = first.action.type === "resolveOwnDestroyTriggers" ? "onDestroy" : first.action.type === "resolveOwnBattleLoseTriggers" ? "onBattleLose" : undefined
+    if (self && ownTrigger !== undefined) {
+        const entry = getCard(self.cardId).effects.find((e) => "trigger" in e && e.trigger === ownTrigger)
+        if (entry) return { cardId: self.cardId, effectId: entry.id }
+    }
+    if (self) return { cardId: self.cardId, ...(first.effectId !== undefined ? { effectId: first.effectId } : {}) }
+    if (first.burst) return { cardId: first.burst.cardId, ...(first.effectId !== undefined ? { effectId: first.effectId } : {}) }
+    return null
+}
+
 // 誘発バッチの再開：残りが2件以上ならターンプレイヤーに解決順を聞き、
 // 選ばれた1件を解決フレームとして積む。残りはまたバッチとして積み直すので、
 // **1件解決するごとに聞き直す**（docs/design/TIMING_CHART.md §0-3）。
@@ -510,7 +553,7 @@ export function resumeTriggerBatch(
                 candidates: [],
                 options: groups.map((g) => g.label),
                 optional: false, // 解決順は必ず決める（スキップさせない）
-                triggerOrder: { count: groups.length },
+                triggerOrder: { count: groups.length, cards: groups.map((g) => triggerOrderSourceCard(state, g.frames)) },
                 action: { type: "noop" },
                 selfInstanceId: null,
             })
@@ -896,6 +939,10 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
         ...(state.turnPlayer === viewer && !state.winner && validateEndTurn(state, viewer) !== null ? { endTurnBlocked: true as const } : {}),
         endStepLocks: state.endStepLocks.map((l) => ({ ...l, locks: [...l.locks] })),
         attacksThisTurn: state.attacksThisTurn,
+        ...((() => {
+            const unmet = state.players[viewer].hand.filter((id) => getCard(id).summonCondition !== undefined && !summonConditionMet(state, viewer, getCard(id)))
+            return unmet.length > 0 ? { summonConditionUnmet: unmet } : {}
+        })()),
         costSpendable: Object.fromEntries([...battlers(state.players[viewer]), ...state.players[viewer].field.nexuses].map((i) => [i.instanceId, costSpendableOn(state, viewer, i)])),
         magicUsedThisTurn: { ...state.magicUsedThisTurn },
         ...(state.lifeLostThisTurn ? { lifeLostThisTurn: state.lifeLostThisTurn } : {}),

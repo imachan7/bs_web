@@ -3,9 +3,103 @@ import { coreIcon } from "./coreIcon"
 import { renderMat } from "./mat"
 import { attachCardArt } from "../cardArt"
 import { markMillCount, refreshMillTexts } from "./millCount"
-import type { GameView, PlayerId } from "../../../server/src/type"
-import { battlers, effectiveBp, coreZoneChoiceId, canAwakenFromReserve, timedFlashLocked } from "../../../shared/rules"
+import type { CardInstance, GameView, PlayerId } from "../../../server/src/type"
+import {
+    battlers,
+    boardResistanceAgainst,
+    canAwakenFromReserve,
+    coreZoneChoiceId,
+    currentLevel,
+    effectiveBp,
+    hasGlobalConstraint,
+    instColors,
+    instCostCantAct,
+    spiritHasKeyword,
+    timedContentsOn,
+    timedFlashLocked,
+} from "../../../shared/rules"
+import {
+    blockExhaustSpiritRequired,
+    blockPayCost,
+    blockReserveToTrashCount,
+    canBlock,
+} from "../../../shared/block"
 import { master, UiState, $ } from "../renderer"
+
+// 【激突】や強制ブロック効果により、防御側が「ライフで受ける」を選べない理由を返す（受けられるなら null）。
+// 判定はすべて shared/rules.ts / shared/block.ts の共有関数を使う（RuleValidator.validateTakeLife と同じ前提）。
+export function blockObligationReason(view: GameView, defenderPid: PlayerId): string | null {
+    if (!view.battle) return null
+    const attackerPid = view.turnPlayer
+    if (defenderPid === attackerPid) return null
+    if (view.battle.blockerInstanceId) return null
+    if ((view.battle.pendingBlockerIds ?? []).length > 0) {
+        return "複数体ブロック宣言の途中です（残りのブロッカーを選んでください）"
+    }
+    const attacker = battlers(view.players[attackerPid]).find(
+        (s) => s.instanceId === view.battle?.attackerInstanceId,
+    )
+    if (!attacker) return null
+
+    // ブロックにコスト支払い・追加疲労が必要な場合は任意扱い（強制ブロックは掛からない）
+    if (
+        blockPayCost(view, attackerPid, attacker) > 0 ||
+        blockReserveToTrashCount(view, attackerPid, attacker) > 0 ||
+        blockExhaustSpiritRequired(view, attackerPid, attacker)
+    ) {
+        return null
+    }
+
+    const canLegallyBlock = (sp: CardInstance, forcedBy?: { pid: PlayerId; inst: CardInstance }): boolean => {
+        if (currentLevel(sp).level < 1) return false
+        if (sp.cores === 1 && hasGlobalConstraint(view, "singleCoreCantAct")) return false
+        if (instCostCantAct(view, sp)) return false
+        if (canBlock(view, defenderPid, sp, attackerPid, attacker) !== null) return false
+        if (forcedBy) {
+            const srcCard = master(forcedBy.inst.cardId)
+            if (
+                boardResistanceAgainst(view, defenderPid, sp, {
+                    op: "other",
+                    scope: "area",
+                    actorPid: forcedBy.pid,
+                    sourceType: srcCard.type,
+                    sourceColors: instColors(forcedBy.inst),
+                }) !== null
+            ) {
+                return false
+            }
+        }
+        return true
+    }
+
+    const defSpirits = view.players[defenderPid].field.spirits
+    const defBattlers = battlers(view.players[defenderPid])
+
+    // 1. 【激突】（アルティメットは義務を負わないので spirits のみ）
+    if (
+        spiritHasKeyword(view, attackerPid, attacker, "clash") &&
+        defSpirits.some((sp) => canLegallyBlock(sp, { pid: attackerPid, inst: attacker }))
+    ) {
+        return "【激突】により可能なら必ずブロックが必要です"
+    }
+
+    // 2. 個別指定の強制ブロック（timedContentsOn の mustBlock）
+    if (
+        defBattlers.some(
+            (sp) => timedContentsOn(view, sp).some((c) => c.type === "mustBlock") && canLegallyBlock(sp),
+        )
+    ) {
+        return "相手の効果により、指定されたスピリットでブロックが必要です"
+    }
+
+    // 3. アタッカー側の期間効果による強制ブロック（timedContentsOn の mustBlock）
+    const hasEffectMustBlock = timedContentsOn(view, attacker).some((c) => c.type === "mustBlock")
+    if (hasEffectMustBlock && defSpirits.some((sp) => canLegallyBlock(sp, { pid: attackerPid, inst: attacker }))) {
+        return "相手の効果により、可能なら必ずブロックが必要です"
+    }
+
+    return null
+}
 
 // [ソウルコア]の所在を info パネルの「魂: …」項目用の文字列にする（docs/design/SOULCORE.md 案A-outside。
 // コア数値には含まれないため、リザーブ/トラッシュの数値と別に所在だけで示す。2026-10-06 ユーザー確認）
@@ -45,7 +139,7 @@ export function renderInfo(
     // ライフダメージのGameEventがあれば演出用クラスを付与（一過性のアニメーションなので毎描画で再生されるだけでよい）
     const items: [string, string][] = [
         // 名前だけ出す。「あなた:」「相手:」は場の位置と枠の色で分かる（2026-11-25 ユーザー指摘）
-        ["", p.name],
+        ["player-name", p.name],
         // 「⏵ターン中」は出さない。上の行の「ターンN（あなた／相手）」と場の枠の色で分かり、同じことの二重だった（2026-11-25 ユーザー指摘で PC も外した）
         ["life" + (lifeDamaged ? " life-changed" : ""), `❤ ${p.life}`],
         // ソウルコアはコア数値に含まれない（docs/design/SOULCORE.md 案A-outside）。
@@ -60,10 +154,10 @@ export function renderInfo(
         // セットしているかはバーストの枠（裏面）で分かるので文字にしない（2026-11-24 ユーザー）。
         // ターン1回の制限を使ったことは枠からは分からないので、自分側だけ残す
         ...((isSelf && p.burstSet && p.burstSetThisTurn
-            ? [["", "バーストはこのターンセット済み"]]
+            ? [["burst-status", "バーストはこのターンセット済み"]]
             : []) as [string, string][]),
         ["deck-n", `デッキ ${p.deckCount}枚`],
-        ["", isSelf ? `手札 ${p.handCount}枚` : `相手手札 ${p.handCount}枚`],
+        ["hand-count", isSelf ? `手札 ${p.handCount}枚` : `相手手札 ${p.handCount}枚`],
         ["trash-n", `トラッシュ ${p.trashCards.length}枚`],
     ]
 
@@ -242,13 +336,24 @@ export function renderBattle(view: GameView): void {
                 message = `⚔ ${m.name}（BP${bp}）はブロックされました。${blockerText}相手の対応を待っています…`
             }
         }
+    } else if (isDefender && view.pendingChoice) {
+        // ライフで受けたあとのバースト・アタック時の効果などの選択待ちの間は、ブロックの案内を出さない
+        // （「ライフで受ける」のボタンは選択待ちの間は出さないので、案内だけ残って食い違っていた。2026-12-02 ユーザー指摘）
+        message = view.pendingChoice.pid === view.you
+            ? `⚔ ${m.name}（BP${bp}）のアタックを処理中。選択してください。`
+            : `⚔ ${m.name}（BP${bp}）のアタックを処理中。相手の選択を待っています…`
     } else if (isDefender) {
         if (view.isFlashTiming && !hasPriority) {
             message = `⚔ ${m.name}（BP${bp}）がアタック中。相手がフラッシュの優先権を持っています…`
         } else if (view.isFlashTiming) {
             message = `⚔ ${m.name}（BP${bp}）がアタック！ フラッシュマジックを使うか「パス」してください。`
         } else {
-            message = `⚔ ${m.name}（BP${bp}）がアタック！ フラッシュ終了。ブロックするスピリットを選ぶか「ライフで受ける」を押してください。`
+            const obligation = blockObligationReason(view, view.you)
+            if (obligation) {
+                message = `⚔ ${m.name}（BP${bp}）がアタック！ フラッシュ終了。${obligation}。ブロックするスピリットを選んでください。`
+            } else {
+                message = `⚔ ${m.name}（BP${bp}）がアタック！ フラッシュ終了。ブロックするスピリットを選ぶか「ライフで受ける」を押してください。`
+            }
         }
     } else {
         if (view.isFlashTiming && hasPriority) {

@@ -15,6 +15,14 @@ export function cardImageUrl(cardId: string, size: "lg" | "md" | "sm" | "xs" = "
     return `${cardImageBase()}/${size}/${cardSetDir(cardId)}/${cardId}.webp`
 }
 
+// 高精細の画面（devicePixelRatio 2 以上）でだけ lg（幅360px）を読ませる srcset。md（幅144px）を
+// 表示の幅いっぱいに出すと Retina では2倍に引き伸ばされて粗く見えるため。普通の画面で読む量は変えない
+export function cardImageSrcset(cardId: string): string | null {
+    const md = cardImageUrl(cardId, "md")
+    const lg = cardImageUrl(cardId, "lg")
+    return md && lg ? `${md} 1x, ${lg} 2x` : null
+}
+
 // 画像の置き場の弾フォルダ。プロモ（P001・PX01・X014）は番号に「-」が無いので英字の部分で分ける。
 // scripts/download-card-images.ts と同じ決め方
 export function cardSetDir(cardId: string): string {
@@ -83,6 +91,7 @@ export function attachCardArt(el: HTMLElement, cardId: string, name: string, siz
     // デッキ構築の一覧は全カードを一度に描くので、画面に近づいたものだけ読む（ブラウザ標準の遅延読み込み）
     art.loading = "lazy"
     art.src = url
+    if (size === "md") art.srcset = cardImageSrcset(cardId) ?? ""
     if (artLoaded.has(cardId)) el.classList.add("has-art")
     art.onload = () => {
         artLoaded.add(cardId)

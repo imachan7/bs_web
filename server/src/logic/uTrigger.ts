@@ -136,6 +136,8 @@ function uTriggerWindow(ctx: ActionCtx, action: UTriggerAction, progress: UTrigg
     const { state, opp, self, chosenOption } = ctx
     const next: UTriggerProgress = { ...progress, stage: "after" }
     const done = (): void => uTriggerHitEffects(ctx, action, next)
+    // ガードの判定は、カウンターのマジックを解決し終えてから見せる（使った→ガードになった、の順。2026-12-02 ユーザー指摘）
+    if (progress.guardedAll === true && self !== null) emitUTriggerView(ctx, self, progress.placed, true)
     if (!stillOnField(ctx, self) || progress.guardedAll === true || !state.interactiveTargets) return done()
     const hits = progress.placed.filter((p) => p.verdict === "hit").map((p) => p.cardId)
     // 窓は必ず「使う／使わない」の答えで再入する。使うカードが決まったあと、ダブルヒットの札の選択待ちを1度挟みうる
@@ -143,7 +145,6 @@ function uTriggerWindow(ctx: ActionCtx, action: UTriggerAction, progress: UTrigg
         const guard = guardsHit(getCard(cardId), hitCardId)
         const again: UTriggerProgress = { ...progress, ...(guard ? { guardedAll: true as const } : {}) }
         delete again.counterCardId
-        if (guard && self !== null) emitUTriggerView(ctx, self, progress.placed, true)
         ctx.resolve({ type: "sequence", actions: [{ type: "uTriggerCounterUse", cardId, guard, ultimateInstanceId: progress.ultimateInstanceId }, { ...action, progress: again }] })
     }
     if (chosenOption !== undefined) {

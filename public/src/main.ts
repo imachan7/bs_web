@@ -18,6 +18,9 @@ import { installCardDock } from "./ui/cardDock"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
 import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
+import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
+import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, setShowcaseCards } from "./ui/deckShowcase"
+import { installVfxTestPanel, isVfxQueueBusy, onVfxQueueIdle, stopVfxQueue } from "./ui/battleVfx"
 import { randomId } from "../../shared/randomId"
 
 // socket.io クライアントは /socket.io/socket.io.js から読み込まれる
@@ -133,6 +136,36 @@ let joinMode: "room" | "random" | "ai" = "room"
 // AI戦はブラウザの中の Worker（public/src/aiWorker/worker.ts）が相手をする。サーバーへは接続しない
 // （接続を張っている間ずっと Cloud Run の課金が続くため。docs/ops/DEPLOY_CLOUDRUN.md §5）
 let aiWorker: Worker | null = null
+// AI戦で、Worker から届いたが演出の再生待ちでまだ画面に出していない状態があるか／それを今すぐ全部出す。
+// 画面が1つ前の状態のまま操作すると、先に進んでいる Worker に「フラッシュタイミングではありません」と拒否される（2026-12-02 ユーザー指摘）
+let aiStatesPending = (): boolean => false
+let flushAiStates = (): void => {}
+let aiExpectOwnState = false
+const AI_STEP_MS = 900
+
+// 前の盤面のログの最後の行より後ろが、この手で増えた行（ログは末尾60行だけ届く）
+function newLogLines(prev: string[], next: string[]): string[] {
+    const last = prev[prev.length - 1]
+    if (last === undefined) return []
+    const i = next.lastIndexOf(last)
+    return (i === -1 ? next.slice(-2) : next.slice(i + 1)).filter((l) => !l.startsWith("――"))
+}
+
+let aiStepTimer: number | null = null
+function showAiStep(lines: string[]): void {
+    if (lines.length === 0) return
+    let el = document.getElementById("ai-step-label")
+    if (!el) {
+        el = document.createElement("div")
+        el.id = "ai-step-label"
+        el.setAttribute("role", "status")
+        document.body.appendChild(el)
+    }
+    el.textContent = lines.slice(0, 2).join("　")
+    el.classList.add("show")
+    if (aiStepTimer !== null) window.clearTimeout(aiStepTimer)
+    aiStepTimer = window.setTimeout(() => el!.classList.remove("show"), AI_STEP_MS + 900)
+}
 // 対戦の進行を受けるハンドラ。サーバー（socket）と Worker が同じイベント名で送ってくる
 const gameHandlers: Record<string, (payload: any) => void> = {}
 function onGame(event: string, handler: (payload: any) => void): void {
@@ -188,11 +221,88 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
     } catch {
         return fallback()
     }
+    // AI戦では破壊・召喚・マジック等の演出キュー再生中に次のAIの手が先走って盤面を上書きしないよう、
+    // 演出完了（またはスキップ）を待ってから1手ずつ順番に状態へ反映する
+    const aiStateQueue: GameView[] = []
+    let aiStateDraining = false
+    // AI の手は1手ずつ間を空けて出し、何をしたかを「相手：〜」で見せる。演出の無い手（コアの移動・レベル・ステップの移行など）が
+    // 一瞬で続けて反映され、何が起きたか分からなかった（2026-12-03 ユーザー指摘）
+    let lastApplied: GameView | null = null
+    let lastAppliedAt = 0
+    const apply = (v: GameView, paced: boolean): void => {
+        if (paced && lastApplied) {
+            const aiName = v.players[opponentOf(v.you)].name
+            const lines = newLogLines(lastApplied.log, v.log).map((l) => l.split(aiName).join("相手"))
+            const main = lines.filter((l) => !l.includes("支払った"))
+            showAiStep(main.length > 0 ? main : lines)
+        }
+        gameHandlers["state"]?.(v)
+        lastApplied = v
+        lastAppliedAt = Date.now()
+    }
+    const drainAiStates = (): void => {
+        if (aiStateDraining) return
+        aiStateDraining = true
+        while (aiStateQueue.length > 0) {
+            if (isVfxQueueBusy()) {
+                aiStateDraining = false
+                onVfxQueueIdle(drainAiStates)
+                return
+            }
+            const wait = lastAppliedAt + AI_STEP_MS - Date.now()
+            if (wait > 0) {
+                aiStateDraining = false
+                window.setTimeout(drainAiStates, wait)
+                return
+            }
+            apply(aiStateQueue.shift()!, true)
+        }
+        aiStateDraining = false
+    }
+
+    // 演出の終わりの合図が来なくても止まったままにしない（溜まって8秒たったら、演出が止んでいれば出す）。
+    // 再生中の演出は止めない：アタック→Uトリガー→バーストの連鎖は8秒を超えることがあり、ここで止めると
+    // Uトリガーの演出が途中で消えた（2026-12-02 ユーザー指摘）
+    let aiStateWatchdog: number | null = null
+    flushAiStates = () => {
+        if (aiStateQueue.length === 0) return
+        stopVfxQueue()
+        while (aiStateQueue.length > 0) apply(aiStateQueue.shift()!, false)
+    }
+    aiStatesPending = () => aiStateQueue.length > 0
+    const armWatchdog = (): void => {
+        if (aiStateWatchdog !== null) return
+        aiStateWatchdog = window.setTimeout(() => {
+            aiStateWatchdog = null
+            if (aiStateQueue.length === 0) return
+            if (isVfxQueueBusy()) return armWatchdog()
+            drainAiStates()
+        }, 8000)
+    }
+
     worker.onerror = fallback
     worker.onmessage = (e: MessageEvent<{ event: string; payload?: unknown }>) => {
         if (e.data.event === "crash") return reportAiCrash(e.data.payload as AiCrash)
-        if (e.data.event !== "state") restore() // joined か、デッキ不正などの errorMessage
-        gameHandlers[e.data.event]?.(e.data.payload)
+        if (e.data.event !== "state") {
+            restore() // joined か、デッキ不正などの errorMessage
+            if (e.data.event === "errorMessage") aiExpectOwnState = false
+            gameHandlers[e.data.event]?.(e.data.payload)
+            return
+        }
+        const nextView = e.data.payload as GameView
+        // 勝敗確定は待たずに即反映する
+        if (nextView?.winner) {
+            aiStateQueue.length = 0
+            apply(nextView, false)
+            return
+        }
+        // 自分の操作の結果はすぐ出す。それに続く AI の手は間を空けて1手ずつ
+        const mine = aiExpectOwnState
+        aiExpectOwnState = false
+        if (mine && !isVfxQueueBusy() && aiStateQueue.length === 0) return apply(nextView, false)
+        aiStateQueue.push(nextView)
+        drainAiStates()
+        armWatchdog()
     }
     aiWorker = worker
     aiCrashReported = false
@@ -203,7 +313,16 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
 
 export function send(action: GameAction): void {
     if (!confirmExtraCost(action)) return
-    if (aiWorker) aiWorker.postMessage({ event: "action", payload: action })
+    if (aiWorker && aiStatesPending()) {
+        // 古い盤面で選んだ操作は送らない。最新の盤面を出して、選び直してもらう
+        flushAiStates()
+        showToast("相手の処理の表示を最後まで進めました。もう一度操作してください")
+        return
+    }
+    if (aiWorker) {
+        aiExpectOwnState = true
+        aiWorker.postMessage({ event: "action", payload: action })
+    }
     else socket.emit("action", action)
 }
 
@@ -566,8 +685,9 @@ export function opponentOf(pid: PlayerId): PlayerId {
 
 
 window.addEventListener("storage", (e) => {
-    if (e.key === DECK_STORAGE_KEY) {
+    if (e.key === DECK_STORAGE_KEY || e.key === "bsweb:deckCovers") {
         rebuildDeckSelects()
+        refreshLobbyDeckShowcase()
     }
 })
 
@@ -756,17 +876,22 @@ async function init(): Promise<void> {
     // カードデータは弾ごとに分割されているため、結合済みを返すサーバーのAPIから取る
     const cards = (await (await fetch(assetUrl("/api/cards"))).json()) as CardData[]
     setCardDb(cards)
+    setShowcaseCards(cards)
     setDeckRecipes(await (await fetch("/api/deck-recipes")).json())
     // ページを読み直した・タブを開き直したときは、こちらから繋いで席に戻る（盤面を描くのにカードデータが要るので、読み終えてから）
     if (inMatch) socket.connect()
     rebuildDeckSelects()
     rememberDeckSelection()
+    installLobbyDeckShowcase()
     rememberLobbyInputs()
     setupEffectTooltip()
 
     // お知らせ（Gitコミット履歴）を非同期で取得・表示
     loadChangelog()
-    installSecretCardArt(showToast)
+    installSecretCardArt((msg) => {
+        showToast(msg)
+        refreshLobbyDeckShowcase()
+    })
     installDisplaySettings()
     installCardDock(cardButtonAction)
     installPayStages({ view: () => view, ui, rerender, submitPaying })
@@ -1375,13 +1500,14 @@ async function init(): Promise<void> {
     })
 }
 
+installPcThemeSwitcher()
 void init()
 
 // 表示の設定（上の「⚙ 表示」で開く）。<html> の data 属性で CSS を切り替え、その端末に覚える
 // brave：合体したブレイヴを art＝イラストだけ／full＝カード全体。frame：スピリットの色の縁 on／off
 function installDisplaySettings(): void {
     // hand・menuside はスマホだけで使う（片手で操作する手に合わせる。2026-11-25 ユーザー案）
-    const settings = { brave: { key: "bs.braveStyle", values: ["art", "full"] }, frame: { key: "bs.frameStyle", values: ["on", "off"] }, hand: { key: "bs.handStyle", values: ["center", "left", "right"] }, menuside: { key: "bs.menuSide", values: ["right", "left"] } } as const
+    const settings = { brave: { key: "bs.braveStyle", values: ["art", "full"] }, frame: { key: "bs.frameStyle", values: ["on", "off"] }, vfx: { key: "bs.pcVfx", values: ["on", "minimal", "off"] }, hand: { key: "bs.handStyle", values: ["center", "left", "right"] }, menuside: { key: "bs.menuSide", values: ["right", "left"] } } as const
     const apply = (name: keyof typeof settings, value: string) => {
         document.documentElement.dataset[name] = value
         const radio = document.querySelector<HTMLInputElement>(`input[name="${name}-style"][value="${value}"]`)
@@ -1418,4 +1544,5 @@ function installDisplaySettings(): void {
         panel.classList.add("hidden")
         btn.setAttribute("aria-expanded", "false")
     })
+    installVfxTestPanel()
 }

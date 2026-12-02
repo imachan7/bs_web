@@ -293,6 +293,7 @@ button:active {
 #game:has(#player-area .targetable):not(:has(#opponent-area .targetable)) #center-info-area { justify-content: flex-end; }
 
 #center-info-area > :not(.hidden) {
+    flex-shrink: 0;
     max-width: 100%;
     box-sizing: border-box;
     background: rgba(20, 23, 30, 0.96);
@@ -991,7 +992,7 @@ button:active {
     position: fixed;
     z-index: 1000;
     max-width: 340px;
-    max-height: 60vh;
+    max-height: calc(100vh - 16px);
     overflow-y: auto;
     padding: 12px;
     background: rgba(20, 22, 27, 0.95);
@@ -1069,13 +1070,13 @@ button:active {
 }
 
 .card.clickable:hover {
-    transform: translateY(-6px);
+    translate: 0 -6px;
     box-shadow: 0 8px 16px rgba(0, 0, 0, 0.5);
     border-color: #555;
 }
 
 .card.rested.clickable:hover {
-    transform: rotate(90deg) translateX(-6px);
+    translate: 0 -4px;
 }
 
 .card.usable {
@@ -1494,7 +1495,8 @@ button:active {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    z-index: 100;
+    /* 演出の層（矢印の線など 950〜980）や操作ボタンより下にあり、勝敗の画面の上に線が出ていた（2026-12-03 ユーザー指摘） */
+    z-index: 1100;
 }
 
 #result-message {
@@ -1601,14 +1603,14 @@ button:active {
     z-index: -1;
 }
 
-/* ホバー時の上書き（トークン用） */
+/* ホバー時の上書き（トークン用。transform を使うと相手の rotate(180deg) や疲労の rotate(±90deg) を打ち消してくるくる回るため translate を使う） */
 .spirit-zone .card.clickable:hover {
-    transform: translateY(-4px);
+    translate: 0 -4px;
     box-shadow: 0 8px 16px rgba(0,0,0,0.5);
 }
 
 .nexus-zone .card.clickable:hover {
-    transform: translateY(-4px);
+    translate: 0 -4px;
 }
 
 /* 状態バッジの上書き（トークン用） */
@@ -1845,6 +1847,44 @@ button:active {
 }
 #choice-options button.needs-field-cores::before {
     content: "💠 ";
+}
+
+/* ---- 同時誘発の解決順（PendingChoice.triggerOrder）：絵・名前・効果文を並べた札 ---- */
+#choice-options .trigger-order-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    min-height: 44px;
+}
+#choice-options .trigger-order-thumb {
+    width: 64px;
+    flex: none;
+    border-radius: 3px;
+    display: block;
+}
+#choice-options .trigger-order-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+#choice-options .trigger-order-name {
+    font-weight: 700;
+}
+#choice-options .trigger-order-target {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #F4D58D;
+}
+#choice-options .trigger-order-text {
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    /* 効果文は長くなりうるので4行ぶんの高さでスクロールさせる */
+    max-height: 5.6em;
+    overflow-y: auto;
 }
 
 /* ---- 増減式の選択（PendingChoice.stepper） ----
@@ -2210,13 +2250,13 @@ button:active {
     margin-right: 40px;
 }
 .spirit-zone .card.rested.clickable:hover {
-    transform: rotate(90deg) translateX(-4px);
+    translate: 0 -4px;
 }
 
 /* ---- 重疲労（26系）は逆さ＝180度 ----
    疲労の90度より後に書いて上書きする。縦長のまま回るので余白は足さず、能力値の枠は逆回転で正位置に戻す */
 .card.rested.heavy-rested { transform: rotate(180deg); }
-.card.rested.heavy-rested.clickable:hover { transform: rotate(180deg) translateY(6px); }
+.card.rested.heavy-rested.clickable:hover { translate: 0 -4px; }
 .spirit-zone .card.has-art.rested.heavy-rested { margin-left: 0; margin-right: 0; }
 .spirit-zone .card.has-art.rested.heavy-rested > .card-overlay {
     top: 50%;
@@ -2497,28 +2537,27 @@ body:has(#notice-banner:not(.hidden)) {
     cursor: pointer;
     animation: event-detail-in 180ms ease-out;
 }
-#effect-notice { display: flex; gap: 12px; align-items: flex-start; }
-.effect-notice-art { flex: none; width: 120px; aspect-ratio: 675 / 983; border-radius: 6px; }
+#effect-notice { display: flex; gap: 12px; align-items: flex-start; flex-shrink: 0; }
+.effect-notice-art { flex: none; width: 100px; height: auto; aspect-ratio: 675 / 983; object-fit: contain; border-radius: 6px; display: block; }
 .effect-notice-text { min-width: 0; flex: 1; }
 #effect-notice.effect-mine { border-color: #4fb3d9; }
 #effect-notice.effect-opp { border-color: #e0524a; }
-.effect-notice-title { font-size: 14px; font-weight: 700; }
+.effect-notice-title { font-size: 14px; font-weight: 700; line-height: 1.35; }
 .effect-notice-body {
-    margin-top: 2px;
+    margin-top: 4px;
     font-size: 12px;
-    line-height: 1.45;
+    line-height: 1.48;
     color: var(--text-muted);
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    overflow: hidden;
+    max-height: 9.5em;
+    overflow-y: auto;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 @media (max-width: 700px) {
     #effect-notice { padding: 4px 8px; gap: 8px; }
     .effect-notice-art { width: 56px; }
     .effect-notice-title { font-size: 13px; }
-    .effect-notice-body { -webkit-line-clamp: 2; font-size: 11px; }
+    .effect-notice-body { max-height: 6.5em; font-size: 11px; }
 }
 /* 発揮した内容（ログの行）を出しているときは、効果文より目立たせる */
 #effect-notice.effect-result .effect-notice-body { color: var(--text-main); }
@@ -2700,10 +2739,37 @@ body:has(#notice-banner:not(.hidden)) {
 .spirit-zone .card[data-side="opp"].has-art.rested { margin-left: 40px; margin-right: 18px; }
 .spirit-zone .card[data-side="opp"].has-art.rested.heavy-rested { margin-left: 0; margin-right: 0; }
 
-/* 画像なし（文字表示）は、並びを逆にして各要素を逆回転し、文字を正位置に戻す。疲労中は自分側と同じく回したまま */
+/* 画像なし（文字表示）は、並びを逆にして各要素を逆回転し、文字を正位置に戻す */
 .card[data-side="opp"]:not(.has-art):not(.rested) { flex-direction: column-reverse; }
 .card[data-side="opp"]:not(.has-art):not(.rested) > *:not(.card-art),
 .card[data-side="opp"]:not(.has-art):not(.rested) > .card-overlay > * { transform: rotate(180deg); }
+
+/* 疲労時（90度／-90度回転）は画像あり・画像なし問わず、カード本体は横向きのまま中身の文字・コスト・シンボルを正位置へ揃える */
+.card.rested:not(.has-art) > .card-overlay {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .cost-badge,
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .symbols,
+.card.rested:not([data-side="opp"]):not(.heavy-rested):not(.has-art) > .card-overlay,
+.card.rested:not([data-side="opp"]):not(.heavy-rested):not(.has-art) > .name {
+    transform: rotate(-90deg);
+}
+.card[data-side="opp"].rested:not(.heavy-rested) > .cost-badge,
+.card[data-side="opp"].rested:not(.heavy-rested) > .symbols,
+.card[data-side="opp"].rested:not(.heavy-rested):not(.has-art) > .card-overlay,
+.card[data-side="opp"].rested:not(.heavy-rested):not(.has-art) > .name {
+    transform: rotate(90deg);
+}
+/* 重疲労時（自分180度回転）のコスト・シンボル・文字も正位置へ揃える */
+.card.rested.heavy-rested:not([data-side="opp"]) > .cost-badge,
+.card.rested.heavy-rested:not([data-side="opp"]) > .symbols,
+.card.rested.heavy-rested:not([data-side="opp"]):not(.has-art) > .card-overlay,
+.card.rested.heavy-rested:not([data-side="opp"]):not(.has-art) > .name {
+    transform: rotate(180deg);
+}
 
 /* 画像表示の能力値の枠（.card-overlay）は、自分のカードと同じくカードの文字欄（回した後は見た目の上半分）に置き、イラストに重ねない。
    枠だけ逆回転して文字を正位置にし、文字は外側（見た目の上端）に寄せる（2026-11-17 ユーザー指摘：イラストと重なっていた） */
@@ -2712,8 +2778,20 @@ body:has(#notice-banner:not(.hidden)) {
     justify-content: flex-start;
     background: linear-gradient(to top, transparent, rgba(10, 12, 18, 0.8) 35%);
 }
-.spirit-zone .card[data-side="opp"].has-art.rested > .card-overlay { top: 50%; bottom: auto; transform: translate(-50%, -50%) rotate(90deg); }
-.nexus-zone .card[data-side="opp"].has-art.rested > .card-overlay { top: 0; bottom: 50%; transform: rotate(90deg); }
+.spirit-zone .card[data-side="opp"].has-art.rested > .card-overlay {
+    top: 50%;
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    transform: translate(-50%, -50%) rotate(90deg);
+    justify-content: flex-end;
+    background: linear-gradient(to bottom, transparent, rgba(10, 12, 18, 0.82) 35%);
+}
+.nexus-zone .card[data-side="opp"].has-art.rested > .card-overlay {
+    top: 0;
+    bottom: 50%;
+    transform: rotate(90deg);
+}
 .card[data-side="opp"].has-art.rested.heavy-rested > .card-overlay {
     top: 50%;
     left: 0;
@@ -2722,6 +2800,8 @@ body:has(#notice-banner:not(.hidden)) {
     width: auto;
     height: auto;
     transform: none;
+    justify-content: flex-end;
+    background: linear-gradient(to bottom, transparent, rgba(10, 12, 18, 0.82) 35%);
 }
 
 /* ---- ロビーの組み立て（2026-11-24）----
@@ -3010,3 +3090,55 @@ body:has(#notice-banner:not(.hidden)) {
     .effect-notice-body { -webkit-line-clamp: unset; display: block; overflow: visible; }
     #effect-notice, .event-detail { max-height: calc(100dvh - 90px); overflow-y: auto; }
 }
+
+/* PC の幅では、右側の情報の欄（ログ 150・処理の流れ 970）が × で閉じる欄と操作ボタンの上に重なって押せなかった
+   （2026-12-02 確認。オープン欄の × がログの閉じるボタンに、対象選択をやめるが処理の流れの欄にふさがれた）。
+   操作できるものをそれらより上に出す。デッキ選び（980）・通知（1000）よりは下。スマホはメニュー（300）より上に
+   出すとふさぐので、PC の幅だけ */
+@media (min-width: 769px) {
+    #reveal-panel, #mill-panel { z-index: 975; }
+    #action-buttons-container { z-index: 978; }
+}
+
+/* アタック宣言の名前の帯が出ている間は、上の案内文（「〜がアタック！フラッシュマジックを使うか…」）を出さない。
+   帯と重なって読めなかった（2026-12-02 ユーザー指摘）。帯が消えると出る */
+body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
+
+/* 「処理中：〜」の欄のカードの絵。大きさの指定が新しいテーマの幅1100px以上の中にしか無く、それより狭い画面では
+   画像の元の大きさ（116×169）のまま文字の行に出て、上下の文字に重なっていた（2026-12-02 ユーザー指摘）。
+   狭い画面では絵を幅84pxでカード名の左に並べる */
+.choice-ctx-source { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 1099px) {
+    .choice-ctx-thumb { width: 84px; height: auto; flex: none; border-radius: 3px; display: block; }
+    /* 絵の横に「処理中」の札が文字の下端で並び、残りは中央寄せで、配置がちぐはぐだった（2026-12-02 ユーザー指摘）。
+       絵を左の列に置き、右の列に札・カード名・案内・効果文を左揃えで縦に並べる */
+    .choice-ctx-wrap { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; text-align: left; align-items: start; }
+    .choice-ctx-head, .choice-ctx-source { display: contents; }
+    .choice-ctx-thumb { grid-column: 1; grid-row: 1 / span 5; }
+    .choice-ctx-wrap > *:not(.choice-ctx-head), .choice-ctx-badge, .choice-ctx-source > span { grid-column: 2; }
+    .choice-ctx-badge { justify-self: start; padding: 1px 7px; border-radius: 2px; background: #D4A64A; color: #111411; font-size: 11px; font-weight: 900; }
+    .choice-ctx-badge.is-opp { background: #7A8680; }
+    /* カード名は絵と処理中の札で足りる。長いと案内・効果文が見切れた（2026-12-02 ユーザー指摘） */
+    .choice-ctx-source > span { display: none; }
+}
+/* スマホでは絵が小さくカードの文字が読めないので出さず、効果文に幅を使う（2026-12-02 ユーザー指摘） */
+@media (max-width: 768px) {
+    .choice-ctx-thumb { display: none; }
+    .choice-ctx-wrap { grid-template-columns: 1fr; }
+    .choice-ctx-wrap > *:not(.choice-ctx-head), .choice-ctx-badge { grid-column: 1; }
+    /* 効果文が欄の中でさらに枠とスクロールを持ち、窓が2つあるように見えた（2026-12-02 ユーザー指摘）。枠を外し3行で切る */
+    .choice-ctx-excerpt {
+        border-left: none !important; padding-left: 0 !important; max-height: none !important; overflow: hidden !important;
+        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3;
+    }
+}
+
+/* AI の1手ごとの「何をしたか」（main.ts の showAiStep）。盤面を動かさないよう上に重ねる */
+#ai-step-label {
+    position: fixed; top: 44px; left: 50%; transform: translateX(-50%);
+    max-width: min(640px, calc(100vw - 32px)); padding: 6px 14px; border-radius: 4px;
+    background: rgba(12, 14, 13, 0.92); border: 1px solid #D4A64A; color: #FCF9F0;
+    font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center;
+    z-index: 979; pointer-events: none; opacity: 0; transition: opacity 0.2s;
+}
+#ai-step-label.show { opacity: 1; }
