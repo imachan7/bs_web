@@ -397,8 +397,8 @@ function showUTriggerBanner(layer: HTMLElement, ev: Extract<GameEvent, { type: "
 }
 
 // 場を離れたカードの位置に、消えていく写しを重ねる（描き直す前に呼ぶ。急に消えたように見えないため）
-function showLeaveGhost(instanceId: string, kind: "vanish" | "destroy" | "bounce"): void {
-    const el = document.querySelector<HTMLElement>(`.card[data-instance-id="${CSS.escape(instanceId)}"]`)
+function showLeaveGhost(instanceId: string, kind: "vanish" | "destroy" | "bounce", source?: HTMLElement): void {
+    const el = source ?? document.querySelector<HTMLElement>(`.card[data-instance-id="${CSS.escape(instanceId)}"]`)
     if (!el) return
     const rect = el.getBoundingClientRect()
     if (kind === "destroy") showShatter(el, rect)
@@ -413,13 +413,57 @@ function showLeaveGhost(instanceId: string, kind: "vanish" | "destroy" | "bounce
     setTimeout(() => ghost.remove(), LEAVE_MS)
     // 消えるまでは元の場所を空けておく（詰めると隣のカードが写しの下から出てくるように見えるため）
     const zone = el.parentElement
-    if (zone?.id) {
+    if (source === undefined && zone?.id) {
         leavingSlots.set(instanceId, { zoneId: zone.id, index: Array.from(zone.children).filter((c) => !c.classList.contains("sp-break")).indexOf(el), width: rect.width, height: rect.height })
         setTimeout(() => {
             leavingSlots.delete(instanceId)
             document.querySelector(`.leave-slot[data-slot="${CSS.escape(instanceId)}"]`)?.remove()
         }, LEAVE_MS)
     }
+}
+
+// 演出の列があるときは、場を離れたカードを演出の番まで元の位置に止めて残す。先にカードが消えて、
+// あとから空いた場所に破壊・消滅の演出が出ていた（2026-12-03 ユーザー指摘）。演出が始まったら（onLeaveVfx）消える動きに移る
+const heldLeaves = new Map<string, { ghost: HTMLElement; kind: "vanish" | "destroy" | "bounce"; timer: number }>()
+// 演出が先に再生されたカード（破壊待機のまま誘発を解決している間など）。場を離れたら止めずにすぐ消す
+const leaveVfxPlayed = new Set<string>()
+const HOLD_LEAVE_MAX_MS = 12000
+
+function holdLeavingCard(instanceId: string, kind: "vanish" | "destroy" | "bounce"): void {
+    const el = document.querySelector<HTMLElement>(`.card[data-instance-id="${CSS.escape(instanceId)}"]`)
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const ghost = el.cloneNode(true) as HTMLElement
+    ghost.removeAttribute("data-instance-id")
+    ghost.classList.add("leave-hold")
+    ghost.style.left = `${rect.left}px`
+    ghost.style.top = `${rect.top}px`
+    ghost.style.width = `${rect.width}px`
+    ghost.style.height = `${rect.height}px`
+    document.body.appendChild(ghost)
+    const zone = el.parentElement
+    if (zone?.id) leavingSlots.set(instanceId, { zoneId: zone.id, index: Array.from(zone.children).filter((c) => !c.classList.contains("sp-break")).indexOf(el), width: rect.width, height: rect.height })
+    // 演出が来ないまま（飛ばした・位置が取れず積まれなかった）残り続けないよう、演出の列が止んだら・一定時間で消す。
+    // 演出の列はこの描画の最後に積まれるので、積み終えてから待つ
+    const timer = window.setTimeout(() => onLeaveVfx(instanceId), HOLD_LEAVE_MAX_MS)
+    heldLeaves.set(instanceId, { ghost, kind, timer })
+    window.setTimeout(() => onVfxQueueIdle(() => onLeaveVfx(instanceId)), 0)
+}
+
+// 場を離れる演出が始まった（vfx/sync.ts から呼ぶ）
+export function onLeaveVfx(instanceId: string | undefined): void {
+    if (instanceId === undefined) return
+    const held = heldLeaves.get(instanceId)
+    if (!held) {
+        if (pendingLeaves.has(instanceId)) leaveVfxPlayed.add(instanceId)
+        return
+    }
+    heldLeaves.delete(instanceId)
+    clearTimeout(held.timer)
+    showLeaveGhost(instanceId, held.kind, held.ghost)
+    held.ghost.remove()
+    leavingSlots.delete(instanceId)
+    document.querySelector(`.leave-slot[data-slot="${CSS.escape(instanceId)}"]`)?.remove()
 }
 
 const LEAVE_MS = 1200
@@ -489,7 +533,7 @@ function restoreLeavingSlots(): void {
 
 // オープンしたカード：× で閉じるまで出す（時間で消すと、いつ消えるか分からない。2026-11-24 ユーザー指摘）。
 // 選択待ちのあいだ（公開ゾーンが残っている間）は閉じても出し直す。カードの形で並べ、カーソルを合わせると効果文
-let revealShown: { pid: PlayerId; cardIds: string[] } | null = null
+let revealShown: { pid: PlayerId; cardIds: string[]; turn?: number } | null = null
 // 自分がオープンしたカードから選ぶ場面を見せたか。選び終わったあとに同じカードを出し直すのは要らない（2026-11-24 ユーザー指摘）。
 // 相手のオープンは、相手が選んだあとも何が出たかを見られるよう残す
 let ownRevealChosen = false
@@ -502,6 +546,8 @@ function renderRevealPanel(view: GameView): void {
         ownRevealChosen = false
         revealShown = null
     }
+    // 選び終えたオープンは、ターンが変わったら消す（× を押さないと残り続けた。2026-12-03 ユーザー指示）
+    if (revealShown && revealShown.turn !== undefined && revealShown.turn !== view.turn && !(live && live.cardIds.length > 0)) revealShown = null
     const src = live && live.cardIds.length > 0 ? { pid: live.pid, cardIds: live.cardIds } : revealShown
     if (!src) {
         panel?.remove()
@@ -618,7 +664,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
         }
         // 枚数を1枚ずつ数える（バナーは下の通常の流れで出す）
         if (ev.type === "mill") startMillCount(ev.pid, ev.cardIds, ev.pid === view.you)
-        if (!vfxHandled && (ev.type === "destroy" || ev.type === "returnToHand" || ev.type === "returnToDeck") && ev.instanceId !== undefined) {
+        if ((ev.type === "destroy" || ev.type === "returnToHand" || ev.type === "returnToDeck") && ev.instanceId !== undefined) {
             pendingLeaves.set(ev.instanceId, ev.type === "destroy" ? (ev.vanish ? "vanish" : "destroy") : "bounce")
         }
         const mine = ev.pid === view.you
@@ -650,7 +696,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
             continue
         }
         if (ev.type === "reveal") {
-            revealShown = { pid: ev.pid, cardIds: ev.cardIds }
+            revealShown = { pid: ev.pid, cardIds: ev.cardIds, turn: view.turn }
             continue
         }
         // VFXキュー有効時は破壊・バウンス等の即時旧バナーを出さず、キューの順番どおり（例：UT判定完了→破壊）に再生する
@@ -681,7 +727,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
             }), 0)
         } else playNotices(steps)
     }
-    if (!vfxHandled) flushPendingLeaves(view)
+    flushPendingLeaves(view, vfxHandled)
     closeStaleDetails()
     effectNoticeEvents = newEvents
     return lifeDamagedPids
@@ -690,7 +736,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
 // 場を離れるイベントを受けたカード。エフェクトは、そのカードが実際に場から無くなった描画で出す
 // （破壊のイベントは破壊待機に入った時点で届き、誘発を解決し終えるまで場に残るため。待機から場に残ったら出さない。2026-11-13）
 const pendingLeaves = new Map<string, "vanish" | "destroy" | "bounce">()
-function flushPendingLeaves(view: GameView): void {
+function flushPendingLeaves(view: GameView, vfxHandled: boolean): void {
     const onField = new Map<string, CardInstance>()
     for (const pid of ["p1", "p2"] as const) {
         const f = view.players[pid].field
@@ -699,10 +745,14 @@ function flushPendingLeaves(view: GameView): void {
     for (const [id, kind] of pendingLeaves) {
         const inst = onField.get(id)
         if (inst === undefined) {
-            showLeaveGhost(id, kind) // 描き直す前なので、まだ元のカードの位置が取れる
+            // 描き直す前なので、まだ元のカードの位置が取れる
+            if (vfxHandled && !leaveVfxPlayed.has(id)) holdLeavingCard(id, kind)
+            else showLeaveGhost(id, kind)
+            leaveVfxPlayed.delete(id)
             pendingLeaves.delete(id)
         } else if (!isWaiting(inst)) {
             pendingLeaves.delete(id) // 「フィールドに残る」などで残った
+            leaveVfxPlayed.delete(id)
         }
     }
 }

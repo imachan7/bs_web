@@ -2564,6 +2564,12 @@ body:has(#notice-banner:not(.hidden)) {
 .card.effect-source { outline: 3px solid #f5c542; outline-offset: 2px; box-shadow: 0 0 16px 4px rgba(245, 197, 66, 0.7); }
 
 /* 場を離れたカードの写し（消滅・破壊・手札/デッキへ戻る） */
+.leave-hold {
+    position: fixed;
+    margin: 0;
+    z-index: 60;
+    pointer-events: none;
+}
 .leave-ghost {
     position: fixed;
     margin: 0;
