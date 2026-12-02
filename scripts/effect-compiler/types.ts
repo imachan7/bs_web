@@ -43,4 +43,6 @@ export type ParseContext = { block: Block; nouns: string[] }   // nouns：同じ
 export type PhraseParser<T> = (text: string, ctx: ParseContext) => Parsed<T> | null
 
 // 開発用と確認用の弾（§5.7）。実装役は確認用のカードを読まない
-export const DEV_SETS = /^(BS0[1-9]|BS1[0-5]|SD0[1-6]|STARTER)$/
+// 2026-12-02 に BS16〜21・SD07〜24 を開発用へ移した：Uトリガー・アルティメット・【連鎖】・【強化】・【召喚条件】は
+// BS19・SD19 以降にしか無く、旧い分け目では規則を作る手本が1枚も無かったため（EFFECT_COMPILER.md §5.7）
+export const DEV_SETS = /^(BS0[1-9]|BS1[0-9]|BS2[01]|SD0[1-9]|SD1[0-9]|SD2[0-4]|STARTER)$/
