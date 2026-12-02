@@ -746,6 +746,7 @@
     ],
     "cardType": "spirit",
     "keywordFilter": "fushi",
+    "zone": "trash",
     "symbols": [
      "purple"
     ]
