@@ -5059,6 +5059,7 @@
     }
     .pc-vfx-chain-item {
         position: relative;
+        flex-shrink: 0; /* 一覧の高さの上限で行が潰れ、折り返した文が上下で切れた。はみ出しは一覧のスクロールで見る */
         display: flex;
         align-items: center;
         gap: 7px;
@@ -5142,21 +5143,30 @@
         flex-direction: column;
         gap: 1px;
     }
+    /* 1行で「…」に切ると長い効果が読めなかった（2026-12-03 ユーザー指摘）。2行まで折り返し、再生中の行は全文を出す */
+    .pc-vfx-chain-label,
+    .pc-vfx-chain-detail {
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+    }
+    .pc-vfx-chain-item.is-active .pc-vfx-chain-label,
+    .pc-vfx-chain-item.is-active .pc-vfx-chain-detail {
+        -webkit-line-clamp: unset;
+        line-clamp: none;
+    }
     .pc-vfx-chain-label {
         font-size: 11.5px;
         font-weight: 700;
         color: #F4EFE4;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
     }
     .pc-vfx-chain-detail {
         font-size: 10px;
         font-weight: 600;
         color: var(--t-muted, #B2ADA0);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
     }
 
     /* --- 効果発揮プレート（破壊時・消滅時・召喚時など、場から離れたカードでも一目で視認できる中央コンパクトプレート） --- */
