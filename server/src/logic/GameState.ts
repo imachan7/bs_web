@@ -32,7 +32,7 @@ import { DECK_RECIPES, TEST_DECK_RECIPES } from "../../../data/constants"
 // 反映されている）で安全に動作する。fireFieldEventTriggers（相手ドロー時の誘発）を draw() から
 // 呼ぶために必要
 import { revertAttackStepNexusAsSpirit } from "./PhaseManager"
-import { emitEvent, fireFieldEventTriggers, notifyHandGained, refreshLevelAsOverrides } from "./EffectModules"
+import { emitEvent, fireFieldEventTriggers, notifyHandGained, refreshLevelAsOverrides, resolveAction } from "./EffectModules"
 import { setCardLookup } from "../../../shared/cardDb"
 import { startCoverageIfRequested } from "./coverageRecorder"
 import { applyDeckPolicy } from "./deckPolicy"
@@ -517,6 +517,13 @@ export function resumeTriggerBatch(
 
 // バトル状態を終了させる（GameEngine の通常解決・endBattle アクションの双方から使う共有ヘルパー）
 export function clearBattle(state: GameState): void {
+    // atBattleEnd の予約（BS24-103）を解決する。『バトル終了時』の誘発の列がすべて終わった後の地点になる
+    const reserved = state.battleEndActions ?? []
+    state.battleEndActions = []
+    for (const r of reserved) {
+        if (state.winner) break
+        resolveAction(state, r.ownerPid, null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
+    }
     // until:"attack"（「ターンに1回だけブロックされない」）は、そのスピリットのアタックの解決（＝このバトルの終了）で使い切る。
     // ブロックされずライフに通った場合もここを通る
     const attackerId = state.battle?.attackerInstanceId

@@ -94,6 +94,11 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "bunshinCoreFromVoid" // 発生源が場にありレベル有効の間、持ち主の【分身】で置くコアをリザーブのかわりにボイドから1個ずつにできる（BS24-089。Q22562・Q22569〜Q22571。置き換えるかは【分身】のたびに持ち主が選ぶ）
+          levels: number[] | null
+      }
+    | {
+          id: string
           kind: "activated"
           keyword?: Keyword // 【増幅】等のキーワード能力を持つことを示すラベル（triggered と同型。spiritHasLabeledKeyword が判定）
           oncePerBattle?: true // 〔バトル1回〕。同バトルで発動済みなら拒否（使用済み記録は activatedUsedTurn と別のバトル単位で持ち、clearBattle で消える）

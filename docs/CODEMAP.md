@@ -93,6 +93,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `coreZoneChoiceId`（fn）：pendingChoice の候補に混ぜる「そのプレイヤーのリザーブ／トラッシュのコア」の番兵（removeCores で取り先を1個ずつ選ぶとき）。
 - `AWAKEN_FROM_RESERVE`（const）：GameAction awaken の fromInstanceId に渡すと「自分のリザーブから」の意味になる番兵。
 - `canAwakenFromReserve`（fn）：【覚醒】のコア移動元に自分のリザーブを使えるか（kind:"awakenFromReserve" が有効な発生源が
+- `canBunshinFromVoid`（fn）：【分身】で置くコアの出所をボイドに置き換えられるか（kind:"bunshinCoreFromVoid" が有効な発生源が
 - `hasSuperAwaken`（fn）：この個体が【超覚醒】を持つか（＝コアを置いたあと回復するか）。
 - `isEndStepLocked`（fn）：エンドステップを数える封印（BS10-108 ルナティックシール）が、いま指定の制限をかけているか。
 - `summonExhausted`（fn）：globalConstraint "summonExhausted"（BS13緑バッチ 器AB）：お互い、条件を満たすカードを召喚するとき、

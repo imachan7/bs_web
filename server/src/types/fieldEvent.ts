@@ -12,6 +12,7 @@ export type FieldEvent =
     | "ownSpiritDestroyed" // 自分のスピリットが破壊されたとき
     | "opponentSpiritDestroyed" // **相手の**スピリットが破壊されたとき、持ち主から見た相手側のフィールドから発火（手段を問わない＝バトル・効果のどちらでも。BS04-X14 魔界七将パンデミウムLv1-3：『お互いのアタックステップ』「相手のスピリットを破壊したとき」。2026-09-12 ユーザー確認）
     | "anySpiritAttacked" // 両陣営どちらかのスピリットがアタックを宣言したとき（self はアタックしたスピリット。魔帝の墓標Lv2）
+    | "opponentUltimateAttacked" // 相手のアルティメットがアタックを宣言したとき（self はアタックしたアルティメット。anySpiritAttacked と同じ地点で、アタックした側から見た相手のフィールド発生源からだけ発火。BS24-X03）
     | "opponentDrew" // 持ち主から見て相手がデッキからカードをドローしたとき（GameState.draw から発火。シダフクロウ）
     | "opponentDrewByEffect" // 持ち主から見て相手が**効果で**（ドローステップ以外で）ドローしたとき（GameState.draw の fromDrawStep が false のときだけ発火。#26：ドローステップの枚数+2は該当しない。BS13-067光導く巨塔Lv2）
     | "ownDrew" // 持ち主自身がデッキからカードをドローしたとき（GameState.draw から発火。1回のドローで複数枚引いても1回のみ。Q22566。BS24-088）

@@ -1366,10 +1366,25 @@ const atEndStepHandler: ActionHandler<"atEndStep"> = (ctx, action) => {
     log(state, `${sourceName}：このターンのエンドステップに効果を発揮する。`)
 }
 
+// atBattleEnd：記録だけ。clearBattle がバトルの終了時に解決する（BS24-103）。バトルの外で使われたときは予約しない
+const atBattleEndHandler: ActionHandler<"atBattleEnd"> = (ctx, action) => {
+    const { state, owner, sourceName, sourceCardId } = ctx
+    if (!state.battle) {
+        log(state, `${sourceName}：バトルの外ではバトル終了時の効果は予約できない。`)
+        return
+    }
+    state.battleEndActions = [
+        ...(state.battleEndActions ?? []),
+        { ownerPid: owner, action: action.action, ...(sourceCardId !== undefined ? { sourceCardId } : {}) },
+    ]
+    log(state, `${sourceName}：このバトルの終了時に効果を発揮する。`)
+}
+
 const handlers = {
     timedEffect: timedEffectHandler,
     atTurnEnd: atTurnEndHandler,
     atEndStep: atEndStepHandler,
+    atBattleEnd: atBattleEndHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

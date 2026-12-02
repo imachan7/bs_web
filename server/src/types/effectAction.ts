@@ -84,7 +84,7 @@ export type EffectAction =
  | { type: "setBurstFromHand"; ask?: true } // ask＝「〜できる」を式の中で確認する（候補が1枚でも選択を出し、スキップ可）。外側に optional の確認が無い sequence の中で使う。 バースト専用：自分の手札のバースト効果持ち1枚をセットする。setBurst（GameAction）と違い**ターン1回制限を受けない**。自動選択はコスト最大の1枚（決定的簡略化）
 
  // chooserIsTarget（count:1・side省略時のみ対応）は破壊される側が対象を選ぶ（解決は発生源の持ち主の効果＝PendingChoice.actorPid）。chooseColor＝使用者が先に色を指定して colorFilter へ載せ解決し直す（自動選択は破壊できる数が最大の色。同数はred/purple/green/white/yellow/blueの順）。colorFilter の多色はOR
- | { type: "bunshin"; max: number; left?: number } // 【分身：N】（keywords/bunshin.ts）。left は個体ごとのコア個数の選択から戻る再入用
+ | { type: "bunshin"; max: number; left?: number; fromVoid?: boolean; voidAsked?: true } // 【分身：N】（keywords/bunshin.ts）。left は個体ごとのコア個数の選択から戻る再入用。fromVoid／voidAsked はコアの出所をボイドに置き換えるか（BS24-089）の答えと、聞いたかどうかの再入用の印
  | { type: "spawnToken"; token: string; count: number; upTo?: true } // 召喚ではない（actions/token.ts）。upTo＝「N体まで」
  | { type: "soulCoreToTrash" } // リザーブ・場の個体のどこにあっても。無いときは不発。pay の cost に書ける
  | { type: "placeUnderSelf"; from: "hand" | "deck"; upTo: number } // 自分の手札をupTo枚、発生源のスピリットの下に裏向きで置く（BS19-X02）。対話・非対話とも手札末尾から置けるだけ置く（決定的簡略化）。from:"deck" は山札の上からupTo枚（BS23-018）
@@ -161,6 +161,7 @@ export type EffectAction =
  | { type: "endStepLock"; turns: number; locks: ("attackStep" | "deckMill" | "lifeChargeFromVoidOrReserve" | "summonTrigger")[] } // summonTrigger＝お互いの『このスピリットの召喚時』効果が発揮されない（noSummonTriggerByCostが読む）。turns 回数えるまで両陣営にかける（GameState.endStepLocks）
  | { type: "atTurnEnd"; action: EffectAction } // このターン終了時に action を解決する（記録はGameState.turnEndActions）。発生源が場を離れていても解決する（公式Q&A Q22394〜Q22396）
  | { type: "atEndStep"; action: EffectAction } // このターンのエンドステップに、エンドステップの誘発と同じ列で1回だけ解決する（記録はGameState.turnEndActions・atEndStep の印つき）。atTurnEnd は「エンドステップの誘発の後」なので別物。発生源が場を離れていても解決する（BS01-124）
+ | { type: "atBattleEnd"; action: EffectAction } // いま進行中のバトルの終了時に1回だけ解決する予約（記録はGameState.battleEndActions。clearBattle が解決する）。『バトル終了時』の誘発の列がすべて終わった後になる。バトルの外で使われたときは予約しない（BS24-103）
  | { type: "burstMagicFreeOrThenPay"; cardId: string; payTiming?: "main" | "flash"; payCost?: number } // burstMagicFreeEffect（BS16-070）の選択肢の解決専用。keywords/burst.tsのtryBurstMagicFreeOrThenPayが積み、actions/control.tsのハンドラがchosenOptionの文言で分岐する
  | { type: "negateContinuousMagicByName"; nameIncludes: string } // 相手側が発揮中のendStepLockのうち、発生源カード名にこの文字列を含むものだけを解除する。トラッシュ・手札のカードには何もしない
  | { type: "lifeCoresBySymbolDiff"; selfBonusCounter?: EffectCounter } // onBlocked（self=アタッカー、targetInstanceId=ブロッカー）で解決。シンボル数の差が正のとき、その数ぶん相手のライフのコアを相手のリザーブへ（内部でlifeCrushへ委譲）。selfBonusCounter＝「この効果でシンボルの数を比べるとき」だけ自分に足すシンボル数（常時のシンボル追加にしない。軽減に効いてしまったため。2026-11-12）
@@ -191,7 +192,7 @@ export type EffectAction =
  | { type: "deployNexus"; from: "hand" | "trash"; colors?: Color[]; all?: boolean; nameContains?: string; optional?: boolean; deployIndex?: number; placeCores?: number } // deployIndex・placeCores は内部専用（置くコアの選択待ちからの再開。logic/summonCores.ts）。手札またはトラッシュから、指定色のネクサスカード1枚をコストを支払わず自分のフィールドに配置。nameContains と colors は AND。colors省略時は色を問わない。該当なしはno-op。all＝該当するネクサスカードをすべて配置。optional＝印刷テキストが「配置できる」の札に付ける（候補が1枚でも「配置しない」を選べる）
  | { type: "levelOverrideOpponentNexuses"; level: number } // 相手の全ネクサスの timedLevel を level に設定（このターンの間）
  | { type: "levelAsSelfThisBattle"; level: number } // 発生源個体（self）をこのバトルの間 level として扱う（timedLevel への書き込み。BPもそのレベルの表になる。26系【レベルアップ】）
- | { type: "returnLastUsedMagicToHand" } // 直前に自分が使用したマジック（GameState.lastMagicUsed）がトラッシュにあれば手札に戻す。ownMagicUsed の中で使う＝効果発揮後に戻る（タイミングはバトル終了時ではない。2026-10-11 ユーザー確認）
+ | { type: "returnLastUsedMagicToHand"; explicitCardId?: string } // 直前に自分が使用したマジック（GameState.lastMagicUsed）がトラッシュにあれば手札に戻す。ownMagicUsed の中で使う＝効果発揮後に戻る（タイミングはバトル終了時ではない。2026-10-11 ユーザー確認）。explicitCardId＝遅延解決（atBattleEnd）のときの予約元のカードを指定し、間に別のマジックを使われてもこのカードを戻す（BS24-103）
  | { type: "exhaustOwnNexuses"; started?: true } // 自分の回復状態のネクサスを好きなだけ（0個も可）疲労させる。実際に疲労させた数を recordTargets に残す（counter lastTargetCount で数える）。疲労状態のネクサスは候補に出さない。started は内部専用（選び直しの再入で記録を消さない印）
  | { type: "nexusAsSpiritThisStep"; target?: "self"; filter?: TargetFilter; upTo?: true; placeCores?: true; until?: "battle"; levels: LevelDef[]; chosenId?: string } // ネクサス1つ（target:"self"＝自身、省略時は filter に合う1つ）を、このステップの終わりまでスピリットとして扱う（ネクサスの効果は発揮されない）。cost・系統はネクサスカードのまま、Lv表は levels。placeCores＝先に自分のリザーブのコア1個以上をそれに置く（数は使う人が選ぶ。非対話は1個。「フィールドから」は未対応）。同じインスタンスのまま field.nexuses→field.spirits へ移し、ステップの終わりに PhaseManager.endStepScoped が戻す（コア・疲労はそのまま）。upTo＝選ばずに終えられる（対話時は候補が1つでも聞く）。until:"battle"＝戻すのがバトルの終わり（バトル外ならステップの終わり）。chosenId は内部専用
  | { type: "treatOwnNexusesAsSpiritsThisTurn"; minCores?: number; cost: number; family: string[]; levels: LevelDef[] } // minCores個以上のコアが置かれた自分のネクサス（省略時1）を、このターンの間スピリットとして扱う。field.nexusesからfield.spiritsへ**同じインスタンスのまま**移し、asSpiritThisTurn で cost/family/levels を上書き。ターン終了時に PhaseManager.endTurn が生き残りを戻す（破壊された個体はトラッシュに残る）

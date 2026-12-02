@@ -49,6 +49,10 @@ export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: Car
     }
     // instAllCosts：本来のコストに加え、道化師クランの付与コストも含める（costFilter で絞る効果のため）
     const attacked = { costs: instAllCosts(inst) }
+    // 相手のアルティメットがアタックしたとき（BS24-X03）。アタックした側から見た相手のフィールドで発火する
+    if (getCard(inst.cardId).type === "ultimate") {
+        fireFieldEventTriggers(state, opponentOf(pid), "opponentUltimateAttacked", { pid, inst }, colors, undefined, undefined, attacked, undefined, undefined, undefined, undefined, items)
+    }
     const events = [
         { pid, event: "anySpiritAttacked" as const, info: attacked },
         { pid: opponentOf(pid), event: "anySpiritAttacked" as const, info: attacked },

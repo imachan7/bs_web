@@ -182,6 +182,21 @@ export function canAwakenFromReserve(board: Board, ownerPid: PlayerId, inst?: Ca
     return false
 }
 
+// 【分身】で置くコアの出所をボイドに置き換えられるか（kind:"bunshinCoreFromVoid" が有効な発生源が
+// 持ち主のフィールドにあるか。BS24-089）。サーバー keywords/bunshin.ts が置き換えの確認に使う
+export function canBunshinFromVoid(board: Board, ownerPid: PlayerId): boolean {
+    for (const source of effectSources(board, ownerPid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "bunshinCoreFromVoid") continue
+            if (!entryActive(board, ownerPid, source, effect, level)) continue
+            noteCoverage(effect, "bunshinCoreFromVoid")
+            return true
+        }
+    }
+    return false
+}
+
 // この個体が【超覚醒】を持つか（＝コアを置いたあと回復するか）。
 // 【覚醒】との違いはこの1点だけなので、判定もここに閉じる
 export function hasSuperAwaken(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
