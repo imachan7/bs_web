@@ -33,31 +33,8 @@
   "limited": false,
   "effect": "Lv1･Lv2『このスピリットの召喚時』\nこのターンの間、系統：「地竜」を持つ自分のスピリットすべてをBP+1000する。",
   "effects": [
-   {
-    "id": "BS06-001-e1",
-    "kind": "triggered",
-    "trigger": "onSummon",
-    "levels": [
-     1,
-     2
-    ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own",
-     "filter": {
-      "family": "地竜"
-     }
-    },
-    "optional": false
-   }
+   {"id": "BS06-001-e1", "kind": "triggered", "trigger": "onSummon", "levels": [1, 2], "action": {"type": "lendSelfThisTurn"}, "optional": false},
+   {"id": "BS06-001-e2", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 1000, "filter": {"family": "地竜"}, "lentOnly": true}}
   ]
  },
  {
@@ -1512,28 +1489,8 @@
      3
     ]
    },
-   {
-    "id": "BS06-026-e2",
-    "kind": "triggered",
-    "trigger": "onDestroy",
-    "levels": [
-     2,
-     3
-    ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own"
-    },
-    "optional": false
-   }
+   {"id": "BS06-026-e2", "kind": "triggered", "trigger": "onDestroy", "levels": [2, 3], "action": {"type": "lendSelfThisTurn"}, "optional": false},
+   {"id": "BS06-026-e3", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 1000, "lentOnly": true}}
   ]
  },
  {

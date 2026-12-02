@@ -956,23 +956,8 @@
     },
     "thenPay": "flash"
    },
-   {
-    "id": "BS16-078-e2",
-    "kind": "magic",
-    "timing": "flash",
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 2000
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own"
-    }
-   }
+   {"id": "BS16-078-e2", "kind": "magic", "timing": "flash", "action": {"type": "lendSelfThisTurn"}},
+   {"id": "BS16-078-e3", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 2000, "lentOnly": true}}
   ]
  }
 ]

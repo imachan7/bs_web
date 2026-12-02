@@ -5309,26 +5309,8 @@
   "limited": false,
   "effect": "メイン：\nこのターンの間、系統：「爪鳥」を持つ自分のスピリットすべてをBP+2000する。\nフラッシュ：\n相手のスピリット1体を疲労させる。",
   "effects": [
-   {
-    "id": "BS20-077-e1",
-    "kind": "magic",
-    "timing": "main",
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 2000
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own",
-     "filter": {
-      "family": "爪鳥"
-     }
-    }
-   },
+   {"id": "BS20-077-e1", "kind": "magic", "timing": "main", "action": {"type": "lendSelfThisTurn"}},
+   {"id": "BS20-077-e3", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 2000, "filter": {"family": "爪鳥"}, "lentOnly": true}},
    {
     "id": "BS20-077-e2",
     "kind": "magic",

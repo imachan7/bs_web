@@ -5786,73 +5786,9 @@
      ]
     }
    },
-   {
-    "id": "BS18-X01-e3",
-    "kind": "triggered",
-    "trigger": "onAttack",
-    "levels": [
-     2,
-     3
-    ],
-    "optional": true,
-    "action": {
-     "type": "pay",
-     "cost": {
-      "type": "placeCores",
-      "from": [
-       "life"
-      ],
-      "to": "self",
-      "count": 1
-     },
-     "then": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "bp",
-        "amount": 5000
-       }
-      ],
-      "duration": "turn",
-      "all": true,
-      "side": "own"
-     }
-    }
-   },
-   {
-    "id": "BS18-X01-e4",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "ignore",
-    "levels": [
-     2,
-     3
-    ],
-    "optional": true,
-    "action": {
-     "type": "pay",
-     "cost": {
-      "type": "placeCores",
-      "from": [
-       "life"
-      ],
-      "to": "self",
-      "count": 1
-     },
-     "then": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "bp",
-        "amount": 5000
-       }
-      ],
-      "duration": "turn",
-      "all": true,
-      "side": "own"
-     }
-    }
-   },
+   {"id": "BS18-X01-e3", "kind": "triggered", "trigger": "onAttack", "levels": [2, 3], "optional": true, "action": {"type": "pay", "cost": {"type": "placeCores", "from": ["life"], "to": "self", "count": 1}, "then": {"type": "lendSelfThisTurn"}}},
+   {"id": "BS18-X01-e4", "kind": "triggered", "trigger": "onBlock", "eventTarget": "ignore", "levels": [2, 3], "optional": true, "action": {"type": "pay", "cost": {"type": "placeCores", "from": ["life"], "to": "self", "count": 1}, "then": {"type": "lendSelfThisTurn"}}},
+   {"id": "BS18-X01-e6", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 5000, "lentOnly": true}},
    {
     "id": "BS18-X01-e5",
     "kind": "fieldEvent",

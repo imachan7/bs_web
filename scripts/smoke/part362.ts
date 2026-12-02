@@ -135,7 +135,8 @@ console.log("=== 8. すべてをBP+：解決後に場に出たスピリットに
     const s = board()
     const own = s.players.p1.field.spirits[0]!
     const before = effectiveBp(s, "p1", own)
-    resolveAction(s, "p1", null, cardAction("BS14-025")) // ムシャメガ：このターンの間、自分のスピリットすべてをBP+1000
+    // ムシャメガ（BS14-025）の形と同じものを直接解決する（2026-12: 実カードは lendSelfThisTurn＋lentOnly オーラ形へ移行）
+    resolveAction(s, "p1", null, { type: "timedEffect", content: [{ type: "bp", amount: 1000 }], duration: "turn", all: true, side: "own" })
     assert(effectiveBp(s, "p1", own) === before + 1000, "解決時にいたスピリットはBP+1000")
     assert(own.tempBpBuff === 0, "個体には書かない")
     const later = createInstance(FAREG, 1, 1)

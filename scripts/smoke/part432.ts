@@ -33,7 +33,7 @@ console.log("=== 使ったあとに出た【暴風】持ちにも、その指定
     s.players.p1.field.spirits.push(plain)
     refreshLevelAsOverrides(s)
     const plainBefore = effectiveBp(s, "p1", plain)
-    resolveAction(s, "p1", null, mainAction())
+    resolveAction(s, "p1", null, mainAction(), undefined, undefined, "magic", undefined, undefined, SNIPING)
     const later = createInstance(BOFU1, s.turn, 1)
     const baseline = currentLevel(later).bp // 印刷の Lv1 BP
     s.players.p1.field.spirits.push(later)
@@ -49,7 +49,7 @@ console.log("=== 相手のスピリットには効かない ===")
     s.players.p2.field.spirits.push(enemy)
     refreshLevelAsOverrides(s)
     const before = effectiveBp(s, "p2", enemy)
-    resolveAction(s, "p1", null, mainAction())
+    resolveAction(s, "p1", null, mainAction(), undefined, undefined, "magic", undefined, undefined, SNIPING)
     assert(effectiveBp(s, "p2", enemy) === before, "相手の【暴風】持ちは変わらない")
 }
 

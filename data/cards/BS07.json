@@ -1227,32 +1227,8 @@
      3
     ]
    },
-   {
-    "id": "BS07-020-e2",
-    "kind": "triggered",
-    "trigger": "onSummon",
-    "levels": [
-     1,
-     2,
-     3
-    ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000
-      }
-     ],
-     "duration": "turn",
-     "all": true,
-     "side": "own",
-     "filter": {
-      "family": "剣獣"
-     }
-    },
-    "optional": false
-   }
+   {"id": "BS07-020-e2", "kind": "triggered", "trigger": "onSummon", "levels": [1, 2, 3], "action": {"type": "lendSelfThisTurn"}, "optional": false},
+   {"id": "BS07-020-e3", "kind": "aura", "levels": null, "aura": {"type": "bp", "target": "ownAll", "amount": 1000, "filter": {"family": "剣獣"}, "lentOnly": true}}
   ]
  },
  {
