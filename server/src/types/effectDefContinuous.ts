@@ -185,6 +185,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "vanishSaveByPay" // filter 合致の自分のスピリットが相手のアルティメット以外の効果で消滅するとき、リザーブのコアを好きなだけ置くことで回復状態でフィールドに残る（BS24-038）
+          // 判定は coreRemoval.ts の取り除く瞬間（消滅が決まる直前）。対話では removeCores アクションが
+          // 取り除く前に「置くコアの数（0＝消滅）」を持ち主に聞き、答えは action.vanishPayAnswers で運ぶ
+          levels: number[] | null
+          filter: TargetFilter
+      }
+    | {
+          id: string
           kind: "deckMillNegate" // 持ち主のデッキが破棄されるとき、コストを払って無効にできる
           // 任意コストなので確認を出す。破棄処理の途中では中断できないため、millDeckは見送ってpendingDeckMillNegatesへ積みhandleActionの末尾で確認する。非対話（smoke）では自動で支払う
           levels: number[] | null

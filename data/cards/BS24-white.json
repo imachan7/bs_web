@@ -695,5 +695,655 @@
         }
       }
     ]
+  },
+  {
+    "cardId": "BS24-038",
+    "name": "空の要塞皇キングフォートレス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「武装」を持つ自分のスピリット/アルティメット1体につき、相手のスピリット1体を手札に戻す。\n手札に戻したスピリット1体につき、ボイドからコア1個を自分のリザーブに置く。\nLv1･Lv2･Lv3\n系統：「武装」を持つ自分のスピリットすべては、相手のアルティメット以外の効果で消滅するとき、自分のリザーブのコアを、好きなだけそれらのスピリットに置くことで、回復状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BS24-038-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "countCounter": {
+                "ownSpirits": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "family": [
+                    "武装"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "reserve",
+              "count": 1,
+              "countCounter": "lastMoved"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS24-038-e2",
+        "kind": "vanishSaveByPay",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "filter": {
+          "family": [
+            "武装"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-068",
+    "name": "アルティメット・エムブラ",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "新生",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【召喚条件：自分の白スピリット1体以上】\nLv3･Lv4『このアルティメットのアタック時』\nシンボル2つ以上を持つ相手のスピリット1体を手札に戻す。\n【Uトリガー】Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットは相手のスピリットからブロックされない。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の白スピリット1体以上",
+    "effects": [
+      {
+        "id": "BS24-068-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "minSymbols": 2
+          }
+        }
+      },
+      {
+        "id": "BS24-068-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "unblockable",
+                  "from": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "opponentOnly": true
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "white"
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "BS24-069",
+    "name": "アルティメット・フェンリル",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "新生",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分の白スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のネクサス1つを手札に戻し、このアルティメットは相手のスピリットからブロックされない。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『相手のアタックステップ』\n自分のスピリット/アルティメットすべてをBP+3000する。",
+    "summonConditionText": "自分の白スピリット1体以上",
+    "effects": [
+      {
+        "id": "BS24-069-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "return",
+              "to": "hand",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "unblockable",
+                  "from": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "opponentOnly": true
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS24-069-e2",
+        "kind": "aura",
+        "levels": [
+          4,
+          5
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 3000,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "opponent"
+          }
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "white"
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "BS24-070",
+    "name": "アルティメット・フレイア",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "新生",
+      "氷姫"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 21000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：自分の白スピリット1体以上】\nLv3･Lv4･Lv5『このアルティメットの召喚時』\nこのターン終了時、自分の白のアルティメットすべてを回復させる。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットは相手のスピリットからブロックされない。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の白スピリット1体以上",
+    "effects": [
+      {
+        "id": "BS24-070-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "atTurnEnd",
+          "action": {
+            "type": "refresh",
+            "all": true,
+            "filter": {
+              "color": "white",
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS24-070-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "unblockable",
+                  "from": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "opponentOnly": true
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "white"
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "BS24-082",
+    "name": "バスターファルコン21",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "blue"
+    ],
+    "family": [
+      "動器"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\nBP合計5000まで相手のスピリットを好きなだけ手札に戻す。\nこの効果で手札に戻したスピリット1体につき、ボイドからコア1個を系統：「武装」を持つ自分のスピリットに置く。\n合体条件：コスト4以上",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "effects": [
+      {
+        "id": "BS24-082-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "budget": {
+                "by": "bp",
+                "amount": 5000
+              }
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "count": 1,
+              "countCounter": "lastMoved",
+              "filter": {
+                "family": [
+                  "武装"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "braveCondition": {
+      "minCost": 4
+    }
+  },
+  {
+    "cardId": "BS24-091",
+    "name": "千年雪の要塞都市",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n自分のアルティメットが召喚されたとき、召喚されたアルティメットのBP以下の相手のスピリット1体を手札に戻す。\nLv2『自分のアタックステップ』\n自分のアルティメットが相手のライフを減らしたとき、ボイドからコア1個を自分のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS24-091-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "main",
+        "turn": "own",
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "maxBpFromSelf": true
+        }
+      },
+      {
+        "id": "BS24-091-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritReducedLife",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS24-092",
+    "name": "氷宙遺跡スカイ・リオ",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n系統：「甲竜」を持つ自分のスピリットが召喚されたとき、ボイドからコア1個を自分のリザーブに置く。\nこの効果はターンに1回しか使えない。\nLv2『相手のアタックステップ』\n相手の手札が増えたとき、増えたカード1枚につき、相手は、相手の手札1枚を破棄する。\nこの効果は重複しない。",
+    "effects": [
+      {
+        "id": "BS24-092-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "main",
+        "turn": "own",
+        "subjectFilter": {
+          "family": [
+            "甲竜"
+          ]
+        },
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS24-092-e2",
+        "kind": "fieldEvent",
+        "event": "opponentHandAdded",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "repeatPerCount": true,
+        "noStackByName": true,
+        "action": {
+          "type": "discard",
+          "from": "hand",
+          "side": "opponent",
+          "count": 1
+        }
+      }
+    ]
   }
 ]

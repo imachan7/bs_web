@@ -8,6 +8,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { isResisted, checkExhaustOnCoreChange } from "./EffectModules"
 import { coreRemovalAllowed } from "./coreGate"
 import { coreFloorPayFor } from "./state/coreFloorPay"
+import { vanishSaveFor } from "./state/vanishSave"
 import { notifySpiritCoresRemovedByOpponent } from "./triggers"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { leavesNothingBehind } from "./keywords/bunshin"
@@ -59,6 +60,8 @@ export function removeCores(
     viaLife?: boolean,
     // coreFloorByPay の確認（actions/removeCores.ts）への持ち主の答え。undefined＝確認を出せる地点を通らない経路
     floorPayAnswer?: boolean,
+    // vanishSaveByPay（BS24-038）の確認（置くコアの数。0＝消滅）への持ち主の答え。undefined＝確認を出せる地点を通らない経路
+    vanishPayAnswer?: number,
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const player = state.players[ownerPid]
@@ -96,8 +99,11 @@ export function removeCores(
     }
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
-        destroySpirit(state, ownerPid, inst.instanceId, "deplete")
-        markVanishByCoreRemoval(inst, actorPid, srcType)
+        // vanishSaveByPay で残ったときは消滅待機にしない（コアの除去自体は起きているので、下の通知・発火はそのまま流す）
+        if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
+            destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+            markVanishByCoreRemoval(inst, actorPid, srcType)
+        }
     }
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
         notifySpiritCoresRemovedByOpponent(state, ownerPid, 1, removed)
@@ -120,6 +126,7 @@ export function removeCoresToTrash(
     includeSoul?: boolean,
     srcType?: CardType,
     floorPayAnswer?: boolean,
+    vanishPayAnswer?: number,
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const player = state.players[ownerPid]
@@ -144,8 +151,10 @@ export function removeCoresToTrash(
     )
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
-        destroySpirit(state, ownerPid, inst.instanceId, "deplete")
-        markVanishByCoreRemoval(inst, actorPid, srcType)
+        if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
+            destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+            markVanishByCoreRemoval(inst, actorPid, srcType)
+        }
     }
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
         notifySpiritCoresRemovedByOpponent(state, ownerPid, 1, removed)
@@ -173,13 +182,16 @@ export function takeCoresFromSpirit(
     actorPid?: PlayerId,
     srcType?: CardType,
     floorPayAnswer?: boolean,
+    vanishPayAnswer?: number,
 ): number {
     const removed = Math.min(count, effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer))
     inst.cores -= removed
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
-        destroySpirit(state, ownerPid, inst.instanceId, "deplete")
-        markVanishByCoreRemoval(inst, actorPid, srcType)
+        if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
+            destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+            markVanishByCoreRemoval(inst, actorPid, srcType)
+        }
     }
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
         notifySpiritCoresRemovedByOpponent(state, ownerPid, 1, removed)
@@ -197,6 +209,7 @@ export function removeCoresToVoid(
     actorPid?: PlayerId,
     srcType?: CardType,
     floorPayAnswer?: boolean,
+    vanishPayAnswer?: number,
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const player = state.players[ownerPid]
@@ -208,8 +221,10 @@ export function removeCoresToVoid(
     )
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
-        destroySpirit(state, ownerPid, inst.instanceId, "deplete")
-        markVanishByCoreRemoval(inst, actorPid, srcType)
+        if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
+            destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+            markVanishByCoreRemoval(inst, actorPid, srcType)
+        }
     }
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
         notifySpiritCoresRemovedByOpponent(state, ownerPid, 1, removed)

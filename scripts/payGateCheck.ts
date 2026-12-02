@@ -21,6 +21,7 @@ const GATE_KINDS = new Set([
     "targetNegateByHandDiscard",
     "exhaustPreventByPay",
     "coreFloorByPay",
+    "vanishSaveByPay",
     "nexusCostMillPay",
     "battleSwapSummon",
     "altSummonFromHand",
