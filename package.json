@@ -38,6 +38,7 @@
     "audit:parity": "tsx scripts/audit-client-server-parity.ts",
     "audit:spec": "tsx scripts/audit-spec-vs-data.ts",
     "audit:compile": "tsx scripts/effect-compiler/cli.ts audit",
+    "audit:compile:why": "tsx scripts/effect-compiler/why.ts",
     "compile:effects": "tsx scripts/effect-compiler/cli.ts draft",
     "status": "tsx scripts/status.ts"
   },
