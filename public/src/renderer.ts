@@ -533,7 +533,7 @@ function restoreLeavingSlots(): void {
 
 // オープンしたカード：× で閉じるまで出す（時間で消すと、いつ消えるか分からない。2026-11-24 ユーザー指摘）。
 // 選択待ちのあいだ（公開ゾーンが残っている間）は閉じても出し直す。カードの形で並べ、カーソルを合わせると効果文
-let revealShown: { pid: PlayerId; cardIds: string[] } | null = null
+let revealShown: { pid: PlayerId; cardIds: string[]; turn?: number } | null = null
 // 自分がオープンしたカードから選ぶ場面を見せたか。選び終わったあとに同じカードを出し直すのは要らない（2026-11-24 ユーザー指摘）。
 // 相手のオープンは、相手が選んだあとも何が出たかを見られるよう残す
 let ownRevealChosen = false
@@ -546,6 +546,8 @@ function renderRevealPanel(view: GameView): void {
         ownRevealChosen = false
         revealShown = null
     }
+    // 選び終えたオープンは、ターンが変わったら消す（× を押さないと残り続けた。2026-12-03 ユーザー指示）
+    if (revealShown && revealShown.turn !== undefined && revealShown.turn !== view.turn && !(live && live.cardIds.length > 0)) revealShown = null
     const src = live && live.cardIds.length > 0 ? { pid: live.pid, cardIds: live.cardIds } : revealShown
     if (!src) {
         panel?.remove()
@@ -694,7 +696,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
             continue
         }
         if (ev.type === "reveal") {
-            revealShown = { pid: ev.pid, cardIds: ev.cardIds }
+            revealShown = { pid: ev.pid, cardIds: ev.cardIds, turn: view.turn }
             continue
         }
         // VFXキュー有効時は破壊・バウンス等の即時旧バナーを出さず、キューの順番どおり（例：UT判定完了→破壊）に再生する
