@@ -906,9 +906,10 @@ export function render(view: GameView, ui: UiState): void {
         minus.disabled = value <= 0
         const readout = document.createElement("span")
         readout.className = "stepper-value"
-        // 数だけの選択肢は「n / 最大」、文面のある選択肢（置くコアの数など）はその文面を出す
+        // 数だけの選択肢は「その数 / 最大の数」、文面のある選択肢（置くコアの数など）はその文面を出す。
+        // 選択肢が 1 から始まる（置く数を選ぶ）とき、並びの番号を出して1少なく見えていた（2026-12-03 ユーザー指摘：マ・グー）
         const label = opts[value] ?? ""
-        readout.textContent = /^\d+$/.test(label) ? `${String(value)} / ${String(max)}` : label
+        readout.textContent = /^\d+$/.test(label) ? `${label} / ${opts[max] ?? ""}` : label
         const plus = document.createElement("button")
         plus.dataset.stepper = "+"
         plus.textContent = "＋"
