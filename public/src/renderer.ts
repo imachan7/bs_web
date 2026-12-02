@@ -1412,14 +1412,15 @@ function detectProcessLabel(
     return "効果処理"
 }
 
-function extractEffectExcerpt(card: CardData | null, processLabel: string, heading: string | undefined): string | null {
+function extractEffectExcerpt(card: CardData | null, processLabel: string, heading: string | undefined, nth = 0): string | null {
     if (!card?.effect) return null
     const lines = card.effect.split("\n").map((l) => l.trim()).filter((l) => l.length > 0)
     if (lines.length === 0) return null
     const baseKw = processLabel.replace(/（.*）$/, "")
     let idx = lines.findIndex((l) => l.includes(`【${baseKw}`))
     if (idx === -1 && heading) {
-        idx = lines.findIndex((l) => l.startsWith(heading) || l.includes(heading))
+        const hits = lines.flatMap((l, i) => (l.includes(heading) ? [i] : []))
+        idx = hits[nth] ?? hits[0] ?? -1
     }
     if (idx === -1) return null
     const out: string[] = [lines[idx]!]
@@ -1472,8 +1473,11 @@ const TRIGGER_HEADINGS: Record<string, string> = {
 function triggerOrderEffectText(card: CardData, effectId?: string): string {
     if (effectId !== undefined) {
         const entry = card.effects.find((e) => e.id === effectId)
-        const heading = entry !== undefined && "trigger" in entry ? TRIGGER_HEADINGS[entry.trigger] : undefined
-        const excerpt = heading !== undefined ? extractEffectExcerpt(card, "", heading) : null
+        const trigger = entry !== undefined && "trigger" in entry ? entry.trigger : undefined
+        const heading = trigger !== undefined ? TRIGGER_HEADINGS[trigger] : undefined
+        // 同じ見出しの効果が2つあるカードは、エントリの並び（＝印刷の順）で何番目かを見る
+        const nth = card.effects.filter((e) => "trigger" in e && e.trigger === trigger).findIndex((e) => e.id === effectId)
+        const excerpt = heading !== undefined ? extractEffectExcerpt(card, "", heading, Math.max(0, nth)) : null
         if (excerpt !== null) return excerpt
     }
     return card.effect

@@ -495,6 +495,11 @@ function triggerOrderSourceCard(
 ): { cardId: string; effectId?: string } | null {
     const first = frames.find((f): f is Extract<ResumeFrame, { kind: "action" }> => f.kind === "action")
     if (!first) return null
+    // 誘発のフレームは発生源（合体中のブレイヴならブレイヴ自身）と効果を levelRecheck に持っている
+    if (first.levelRecheck !== undefined) {
+        const src = findInstanceAnywhere(state, first.levelRecheck.instanceId)
+        if (src) return { cardId: src.cardId, effectId: first.levelRecheck.effectId }
+    }
     if (first.effectId !== undefined) {
         const m = /^(.+)-e\d+$/.exec(first.effectId)
         if (m && CARD_DB.has(m[1]!)) return { cardId: m[1]!, effectId: first.effectId }
