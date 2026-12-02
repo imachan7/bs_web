@@ -3064,3 +3064,11 @@ body:has(#notice-banner:not(.hidden)) {
 /* アタック宣言の名前の帯が出ている間は、上の案内文（「〜がアタック！フラッシュマジックを使うか…」）を出さない。
    帯と重なって読めなかった（2026-12-02 ユーザー指摘）。帯が消えると出る */
 body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
+
+/* 「処理中：〜」の欄のカードの絵。大きさの指定が新しいテーマの幅1100px以上の中にしか無く、それより狭い画面では
+   画像の元の大きさ（116×169）のまま文字の行に出て、上下の文字に重なっていた（2026-12-02 ユーザー指摘）。
+   狭い画面では絵を幅84pxでカード名の左に並べる */
+.choice-ctx-source { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 1099px) {
+    .choice-ctx-thumb { width: 84px; height: auto; flex: none; border-radius: 3px; display: block; }
+}

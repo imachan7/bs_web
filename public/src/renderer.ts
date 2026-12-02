@@ -9,7 +9,7 @@ import type {
     GameView, PlayerId
 } from "../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../data/constants"
-import { attachCardArt, cardImageUrl } from "./cardArt"
+import { attachCardArt, cardImageSrcset, cardImageUrl } from "./cardArt"
 import { startMillCount } from "./ui/millCount"
 import { setCardLookup } from "../../shared/cardDb"
 import { choiceCounterView } from "./choiceCounter"
@@ -1454,10 +1454,12 @@ function renderPendingChoiceBanner(
         const chip = document.createElement("span")
         chip.className = "tip-card choice-ctx-source"
         chip.dataset.cardId = card.cardId
-        const artUrl = cardImageUrl(card.cardId, "sm")
+        const artUrl = cardImageUrl(card.cardId, "md")
         if (artUrl) {
             const img = document.createElement("img")
             img.src = artUrl
+            // スマホでは幅84pxで出す（style.css）ので、高精細の画面では大サイズを読む
+            img.srcset = cardImageSrcset(card.cardId) ?? ""
             img.alt = ""
             img.className = "choice-ctx-thumb"
             img.onerror = () => img.remove()
