@@ -253,6 +253,12 @@ export function opponentOf(pid: PlayerId): PlayerId {
     return pid === "p1" ? "p2" : "p1"
 }
 
+// 召喚中のスピリットの維持コアとして確保済みで、まだリザーブから引かれていない数（#771）。
+// 召喚を行っているプレイヤー以外の支払いには関係しない
+export function committedSummonReserve(state: GameState, pid: PlayerId): number {
+    return state.summoningPid === pid ? (state.summoningReserveDelta ?? 0) : 0
+}
+
 export function log(state: GameState, message: string): void {
     state.log.push(message)
 }

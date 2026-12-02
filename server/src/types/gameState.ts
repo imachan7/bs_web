@@ -160,6 +160,11 @@ export interface GameState {
     summoningPaid?: true // いま解決中の召喚がコストを支払ったものか（通常召喚・payCost 付きの効果召喚）。fieldEvent.paidCostOnly（anyBraveSummoned）が読む。fireSummonSequence が消す
     summoningBySoku?: true // いま解決中の召喚が【神速】によるものか（フラッシュタイミングの手札からの召喚）。fireSummonSequence が読んで「【神速】の効果で召喚されたとき」（fieldEvent.sokuSummonOnly。BS11-065 満天の牧草地Lv2）に渡し、そこで消す
     summoningInstanceId?: string
+    summoningPid?: PlayerId // いま解決中の召喚を行っているプレイヤー（committedSummonReserve の対象判定に使う）
+    // 召喚中のスピリットの維持コアのリザーブぶん（placeSummonedSpirit で場に出すときに初めて引く）。
+    // 引くまでの間はリザーブ残高に残って見えるため、この間に割り込む支払い（ブレイヴ残存など）が
+    // 二重に使えてしまう。支払い判定では committedSummonReserve で差し引いて見る（#771）
+    summoningReserveDelta?: number
     // 保留した『転召したとき』（fieldEvent "ownTensho"）。召喚されたスピリットが場に出た時点で発火する。
     // 保留しないと、召喚されたカード自身が持つこの誘発（BS08-009関将龍皇ドラグロン等6枚。
     // 効果文では『召喚時』ブロックの一部）を拾えない

@@ -521,6 +521,8 @@ export function placeSummonedSpirit(
 ): void {
     const player = state.players[pid]
     player.reserve -= reserveDelta
+    delete state.summoningPid
+    delete state.summoningReserveDelta
     if (placeSoulOnSummoned === true && placeSoulCoreOnSummoned(player, inst)) {
         log(state, `${player.name}はリザーブの[ソウルコア]を${getCard(inst.cardId).name}の維持コアとして置いた。`)
     }
@@ -748,6 +750,10 @@ export function doSummon(
     // この時点でスピリットはまだ場に出ておらず、summoningInstanceId が立っている間は『転召したとき』の誘発が保留され、場に出た時点で発火する。
     // 召喚時効果は場に出た後（2026-08-13 修正）
     state.summoningInstanceId = inst.instanceId
+    // 維持コアのリザーブぶん（reserveDelta）は場に出すまで引かない。その間に割り込む支払い（ブレイヴ残存など）が
+    // 確保済みのぶんまで使えて二重使用にならないよう、確保額を記録しておく（#771）
+    state.summoningPid = pid
+    state.summoningReserveDelta = reserveDelta
     // 【神速】による召喚か（fieldEvent.sokuSummonOnly）。フラッシュタイミングで手札から召喚できるのは神速だけ
     if (state.isFlashTiming) {
         state.summoningBySoku = true
