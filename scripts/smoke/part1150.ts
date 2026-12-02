@@ -128,7 +128,9 @@ console.log("=== 3. compileCard：読めないものは読めなかった所と�
     assert(result.entries.length === 1, "BS14-X05 は『自分のバースト発動後』の1エントリだけ読める")
     assert(norm(result.entries[0]!.effect) === norm(card.effects!.find((e) => (e as Record<string, unknown>).kind === "fieldEvent")! as Record<string, unknown>), "BS14-X05 の fieldEvent は手書きと一致")
     assert(result.unparsed.length === 2, "BS14-X05 の残り2ブロックは読めなかった所")
-    assert(result.unparsed.some((u) => u.reason.includes("1文でない")), "2文の本文は「1文でない」で残る")
+    // M2（単位E）で2文以上の本文も節に分けて読むようになったため、読めない理由は
+    // 節ごとのものになる（BS14-X05 のこのブロックは接続の書かれていない2文）
+    assert(result.unparsed.some((u) => u.reason.includes("接続の書かれていない文")), "2文の本文は節に分けた上で「接続の書かれていない文」で残る")
     assert(result.unparsed.some((u) => u.reason.includes("動詞が読めない")), "動詞の読めない1文は「動詞が読めない」で残る")
     assert(checkPacking(card.effect, result) === null, "BS14-X05 の敷き詰めが通る")
 

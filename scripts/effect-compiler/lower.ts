@@ -10,9 +10,12 @@ import type { Block, CompileCard, CompileResult, Span } from "./types"
 import { splitBlocks } from "./blocks"
 import { compileKeywordBlock } from "./keywords"
 import { kindForBlock } from "./kinds"
+import type { KindRule } from "./kinds"
+import { splitClauses } from "./clauses"
 import { tryVerbs } from "./verbs/index"
 import { parseBpWithExternalDuration } from "./verbs/bp"
 import { readPrefix } from "./verbs/prefix"
+import { NORMALIZE_RULES } from "./normalize"
 
 // 期間の語が本文に書かれていない BP 付与を「バトルが終わるまで」と読んでよい見出し
 // （TIMED_EFFECTS §4。2026-10-01・2026-10-02 ユーザー確認：『アタック時』と『バトル時』
@@ -46,7 +49,8 @@ function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null)
     const body = effect.slice(block.body.start, block.body.end).replace(/^\n+/, "").replace(/\n+$/, "")
     if (body === "") return fail("ブロックに本文が無い")
     const periods = body.match(/。/g)?.length ?? 0
-    if (periods !== 1) return fail(`本文が1文でない（句点 ${periods} 個。複数の文は未対応）`)
+    if (periods >= 2) return compileMultiClauseBlock(effect, block, rule, body)
+    if (periods !== 1) return fail(`本文が1文でない（句点 ${periods} 個）`)
 
     const ctx = { block, nouns: [] }
     const verbResult = tryVerbs(body, ctx)
@@ -67,7 +71,15 @@ function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null)
             }
         }
     }
-    if (action === null) return fail(`本文の動詞が読めない（${verbReason}）`)
+    if (action === null) {
+        // 1文のまま読めなかったとき、文中に区切り（「〜することで、」「〜し、」）があれば節に
+        // 分けて組み立て直す。「Aだけを残し、それ以外をBに置く」のように動詞の規則が文中の
+        // 「し、」まで含めて1つの動作として読む形は先に読めているのでここには来ない
+        const single = splitClauses(body, block.body)
+        if (single.unparsed.length > 0) return fail(single.unparsed[0]!.reason)
+        if (single.clauses.length >= 2) return compileMultiClauseBlock(effect, block, rule, body)
+        return fail(`本文の動詞が読めない（${verbReason}）`)
+    }
 
     // 条件は節の頭の語句から（phrases/condition の値を手書きデータの condition 欄にそのまま入れる）
     const prefix = readPrefix(body, ctx)
@@ -116,6 +128,142 @@ function compileVerbBlock(effect: string, block: Block, nextBlock: Block | null)
             { effect: entryEffect as CompileResult["entries"][number]["effect"], spans, rules: [rule.id, ...verbRules] },
         ],
     }
+}
+
+// normalize の規則は効果の先頭の action しか見ないため、sequence・pay・if の中の action には
+// 届かない。手書きは入れ子の中も既定値を省略した形で書くため、複数の節から組み立てた
+// action の各段に、登録済みの規則（normalize.ts。変更は単位E の担当外）を再利用して
+// 当てはめる。規則をここで増やしすぎないため、apply の再利用だけにする
+function applyNormalizeToNestedAction(action: unknown): void {
+    if (action === null || typeof action !== "object") return
+    const a = action as Record<string, unknown>
+    for (const r of NORMALIZE_RULES) r.apply({ action: a })
+    for (const key of ["actions", "content", "cost", "then", "else"]) {
+        const v = a[key]
+        if (Array.isArray(v)) for (const x of v) applyNormalizeToNestedAction(x)
+        else applyNormalizeToNestedAction(v)
+    }
+}
+
+// M2：2文以上の本文を節ごとに読み、接続に従って手書きと同じ形に組み立てる（単位E）。
+// 1節でも読めなければブロック全体を unparsed（部分的に読めた結果を出さない）。
+// 組み立て方の規則は、開発用の弾の手書きを接続ごとに数えて1通りに決まったものだけ
+function compileMultiClauseBlock(
+    effect: string,
+    block: Block,
+    rule: KindRule,
+    body: string,
+): { entries: CompileResult["entries"] } | CompileResult["unparsed"][number] {
+    const text = effect.slice(block.span.start, block.span.end)
+    const fail = (reason: string): CompileResult["unparsed"][number] => ({ span: block.span, text, reason })
+
+    const split = splitClauses(body, block.body)
+    if (split.unparsed.length > 0) return fail(split.unparsed[0]!.reason)
+    if (split.clauses.length < 2) return fail("複数の文を節に切り分けられなかった")
+    if (split.clauses[0]!.linkToPrev !== null) {
+        return fail("ブロックの先頭の節に接続がある（前のブロックへの接続は未対応）")
+    }
+    for (let i = 1; i < split.clauses.length; i++) {
+        // 接続の書かれていない文は、手書きが sequence（BS02-099）と別エントリ（BS11-077 など）に
+        // 割れるため1通りに決まらない。ただし直後の「〜することで」の支払いになる節は除く
+        if (split.clauses[i]!.linkToPrev === null && split.clauses[i + 1]?.linkToPrev !== "pay") {
+            return fail("接続の書かれていない文が含まれる（前の文との関係が1通りに決まらない）")
+        }
+    }
+
+    const ctx = { block, nouns: [] }
+    const actions: EffectAction[] = []
+    const verbRules: string[] = []
+    for (let i = 0; i < split.clauses.length; i++) {
+        const clause = split.clauses[i]!
+        const r = tryVerbs(clause.text, ctx)
+        if (!("parsed" in r)) return fail(`${i + 1}文目の動詞が読めない（${r.reason}）`)
+        actions.push(r.parsed.value)
+        verbRules.push(r.parsed.rule)
+        if (isLendSelfAllBp(r.parsed.value)) {
+            return fail("「このターンの間、自分のスピリットすべてをBP+Nする」は手書きが別エントリに分ける形で、複数の文の中では1通りに決まらない")
+        }
+    }
+
+    // 条件は先頭の節から（M1 と同じ）。後続の節に条件が書かれている形は、その節の条件を
+    // 表現する欄が1通りに決まらないため読めなかったことにする
+    const prefix = readPrefix(split.clauses[0]!.text, ctx)
+    const condition = prefix?.condition ?? null
+    if (rule.outer.kind === "triggered" && condition !== null && typeof condition === "object" &&
+        ("ownFamilyCountAtLeast" in condition || "ownColorSpiritsAtLeast" in condition || "ownColorTotalAtLeast" in condition)) {
+        return fail("誘発の「〜がN体以上いるとき」は手書きが condition と action の if に割れている（開発用に体数の実例が無い）")
+    }
+    for (let i = 1; i < split.clauses.length; i++) {
+        const p = readPrefix(split.clauses[i]!.text, ctx)
+        if (p !== null && p.condition !== null) return fail(`${i + 1}文目に条件が書かれている形は未対応`)
+    }
+
+    // 「〜できる」はどれかの節にあれば optional:true（開発用の弾の手書きは、ことで15件・
+    // その後（BS08-014・BS11-038）・そうしたとき（BS12-053）すべて optional:true の1通り）。
+    // 書かれていないときは、pay を含むブロックは手書きが省略・false・true に割れるため
+    // 読めなかったことにする（それ以外は BS10-019 の optional:false 1通り）
+    const can = split.clauses.some((c) => /(?:することが)?できる。$/.test(c.text))
+    const hasPay = split.clauses.some((c) => c.linkToPrev === "pay")
+
+    // 接続ごとの組み立て。規則 id ごとの出典は下の LINK_SOURCES
+    const seq: EffectAction[] = []
+    const linkRules: string[] = []
+    for (let i = 0; i < split.clauses.length; i++) {
+        const link = i === 0 ? null : split.clauses[i]!.linkToPrev
+        const action = actions[i]!
+        if (link === null || link === "then") {
+            seq.push(action)
+            if (link === "then") linkRules.push("lower.link.then")
+        } else if (link === "afterEffect") {
+            seq.push({ type: "settleDerived" })
+            seq.push(action)
+            linkRules.push("lower.link.afterEffect")
+        } else if (link === "pay") {
+            const cost = seq.pop()
+            if (cost === undefined) return fail("「〜することで」の支払いの前に節が無い")
+            seq.push({ type: "pay", cost, then: action })
+            linkRules.push("lower.link.pay")
+        } else if (link === "ifResolved") {
+            seq.push({ type: "if", cond: { last: {} }, then: action })
+            linkRules.push("lower.link.ifResolved")
+        } else {
+            return fail("「さらに」「〜し、」の組み立て方は手書きが sequence・別エントリに割れるため1通りに決まらない")
+        }
+    }
+
+    const entryEffect: Record<string, unknown> = { ...rule.outer }
+    if (rule.takesLevels) entryEffect.levels = block.levels
+    if (block.whileCombined) entryEffect.whileCombined = true
+    if (condition !== null) entryEffect.condition = condition
+    if (rule.outer.kind === "triggered") {
+        if (!can && hasPay) {
+            return fail("「〜することで」の効果文に「〜できる」が無いとき、手書きの optional が省略・false・true に割れる")
+        }
+        entryEffect.optional = can
+    }
+    entryEffect.action = seq.length === 1 ? seq[0]! : { type: "sequence", actions: seq }
+    applyNormalizeToNestedAction(entryEffect.action)
+    return {
+        entries: [
+            {
+                effect: entryEffect as CompileResult["entries"][number]["effect"],
+                spans: [block.span],
+                rules: [rule.id, ...verbRules, ...linkRules],
+            },
+        ],
+    }
+}
+
+// 組み立ての規則の出典（開発用の弾の手書きの機械集計。rules.md の元）
+export const LINK_SOURCES: Record<string, string> = {
+    "lower.link.then":
+        "開発用の弾の「その後」を含む複数文ブロックのうち節がすべて verbs に読めた手書きは sequence 1通り（BS14-100）。読めなかった残りは sequence・別エントリ・action の欄への折り込み（thenDrawFixed・returnSelfToHandAfter など）に割れる",
+    "lower.link.afterEffect":
+        "開発用の弾の「この効果発揮後」の手書きは、A と B の間に {\"type\":\"settleDerived\"} を挟んだ sequence 1通り（BS12-078・BS14-X01・BS15-004・BS15-083・BS15-X05・X013 の6件。CONJUNCTION 早見表 2026-11-17）",
+    "lower.link.pay":
+        "開発用の弾の「〜することで」の手書きは pay{cost,then} 1通り（BS04-057・BS15-007・BS15-022 など。COST_MODEL）",
+    "lower.link.ifResolved":
+        "開発用の弾の「そうしたとき」の手書きは if（cond に last）1通り（BS12-053 のみ）",
 }
 
 export const compileCard: CompileCard = (card) => {
