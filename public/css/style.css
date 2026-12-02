@@ -3112,5 +3112,12 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
     .choice-ctx-wrap > *:not(.choice-ctx-head), .choice-ctx-badge, .choice-ctx-source > span { grid-column: 2; }
     .choice-ctx-badge { justify-self: start; padding: 1px 7px; border-radius: 2px; background: #D4A64A; color: #111411; font-size: 11px; font-weight: 900; }
     .choice-ctx-badge.is-opp { background: #7A8680; }
-    .choice-ctx-source > span { font-weight: 800; }
+    /* カード名は絵と処理中の札で足りる。長いと案内・効果文が見切れた（2026-12-02 ユーザー指摘） */
+    .choice-ctx-source > span { display: none; }
+}
+/* スマホでは絵が小さくカードの文字が読めないので出さず、効果文に幅を使う（2026-12-02 ユーザー指摘） */
+@media (max-width: 768px) {
+    .choice-ctx-thumb { display: none; }
+    .choice-ctx-wrap { grid-template-columns: 1fr; }
+    .choice-ctx-wrap > *:not(.choice-ctx-head), .choice-ctx-badge { grid-column: 1; }
 }
