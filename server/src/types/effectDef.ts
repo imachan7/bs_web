@@ -209,3 +209,4 @@ export type MagicCondition =
     | { ownFieldHasAllNames: string[] } // 自分のフィールドに指定したカード名すべてが1体ずつ揃っているときのみ実行（cardIdでなく名前の完全一致）
     | { ownNameIncludesCountAtLeast: { names: string[]; count: number } } // 自分のフィールドに names のいずれかをカード名に含むスピリットが count 体以上いるときのみ実行
     | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数がこれ以上のときのみ実行
+    | { ownUltimateAttacking: true } // いまのバトルのアタッカーが自分のアルティメットのときのみ実行（BS24-111「自分のアルティメットがアタックしている間しか使えない」）

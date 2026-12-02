@@ -871,6 +871,16 @@ function tryReviveOnDestroy(
     // 復活のコストは効果の一部なので、発生源（ネクサス、無ければ破壊されたスピリット自身）の種類で破棄の制限に聞く
     const costSourceType = (source?: CardInstance): CardType => getCard((source ?? inst).cardId).type
 
+    // 「相手の〜1体を疲労させることで」の候補（BS24-040）。待機中の個体は疲労できないので候補から除く
+    const exhaustOpponentCostCandidates = (
+        effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
+    ): CardInstance[] => {
+        const filter = effect.cost?.exhaustOpponentOne
+        if (filter === undefined) return []
+        const opp = state.players[opponentOf(ownerPid)]
+        return opp.field.spirits.filter((s) => !s.isRested && !isTrashWaiting(s) && matchesTarget(state, ownerPid, s, filter))
+    }
+
     // 「自分の〜1体を疲労させることで」の候補（exhaustOwnFamilyOne・exhaustOwnSameFamilyOne・exhaustOwnOne の共通化。
     // 破壊される個体自身は除く）
     const exhaustCostCandidates = (
@@ -1095,6 +1105,19 @@ function tryReviveOnDestroy(
             exhaustSpirit(state, ownerPid, picked)
             return true
         }
+        // 「相手の〜1体を疲労させることで」（BS24-040）。耐性で疲労させられなければ支払い不可＝不発
+        if (effect.cost?.exhaustOpponentOne) {
+            const candidates = exhaustOpponentCostCandidates(effect)
+            if (candidates.length === 0) return false
+            const picked = pickCostTarget(
+                effect, source, candidates,
+                `${getCard((source ?? inst).cardId).name}：疲労させる相手のスピリットを選んでください`,
+                (cs) => cs.reduce((min, s) => (effectiveBp(state, ownerPid, s) < effectiveBp(state, ownerPid, min) ? s : min)),
+            )
+            if (picked === "pending") return "pending"
+            if (picked === undefined) return false
+            return exhaustSpirit(state, opponentOf(ownerPid), picked, undefined, ownerPid, costSourceType(source))
+        }
         if (effect.cost?.ownLifeOneToVoid) {
             // BS08太陽石の神殿：持ち主のライフのコア1個をボイドへ（リザーブには戻らない）。
             // ライフ0なら支払い不可＝不発。支払った結果ライフが0になった場合はそのまま勝敗が決まる。
@@ -1231,6 +1254,10 @@ function tryReviveOnDestroy(
         if (cost.exhaustOwnFamilyOne || cost.exhaustOwnSameFamilyOne || cost.exhaustOwnOne) {
             const has = exhaustCostCandidates(effect).length > 0
             return has ? null : "疲労させられる自分のスピリットがいない"
+        }
+        if (cost.exhaustOpponentOne) {
+            const has = exhaustOpponentCostCandidates(effect).length > 0
+            return has ? null : "疲労させられる相手のスピリットがいない"
         }
         if (cost.destroyOwnNexusOne) return player.field.nexuses.length === 0 ? "破壊できる自分のネクサスがない" : null
         if (cost.ownLifeOneToVoid || cost.ownLifeOneToReserve) return player.life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) ? "ライフを減らせない" : null

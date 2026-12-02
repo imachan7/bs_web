@@ -756,7 +756,7 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             ids = pickTargets(ctx, action, {
                 candidates: pool.map((sp) => sp.instanceId),
                 count,
-                upTo: false,
+                upTo: action.upTo === true,
                 prompt: action.chooserIsTarget
                     ? `${sourceName}：デッキの${position === "top" ? "上" : "下"}に戻す自分のスピリットを選んでください`
                     : `${sourceName}のデッキ戻し：対象を選んでください`,
@@ -779,6 +779,8 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             }
         }
         if (ids.length === 0) {
+            // 「N体まで」で0体を選んだときも、直前の記録を0枚で更新する（lastMoved を数える後続が前の効果の枚数を読まないように）
+            if (action.upTo === true) recordMoved(state, [])
             log(state, `${sourceName}のデッキ戻し：対象がいなかった。`)
             return
         }

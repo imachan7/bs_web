@@ -3,7 +3,8 @@ import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { EffectAction, GameState, PlayerId } from "../../type"
 import { draw, getCard, log, opponentOf, pushResumeFrames } from "../GameState"
-import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleMultiplier, findSpiritAny, handImmuneFor, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
+import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, handImmuneFor, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
+import { exhaustNexus } from "../state/exhaust"
 import { KEYWORDS, canDiscardHand, instanceSymbolCount, hasGlobalConstraint, hasKeyword } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
 import { recordDrawn, recordMoved } from "../record"
@@ -43,16 +44,39 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
             return
         }
         const handBefore = state.players[owner].hand.length
+        // drawDouble の払い（BS24-094「このネクサスを疲労させることで、ドロー枚数を倍にする」）：
+        // 自分のドローの直前に持ち主が払うかを聞き、答えは drawDoublePaid で再入する。side:"both" では聞かない
+        let paidInstanceId: string | undefined
+        if (action.side !== "both" && action.nth === undefined) {
+            const dd = drawDoubleCostSource(state, owner, srcType)
+            if (dd && count > 0) {
+                if (typeof action.drawDoublePaid === "string") paidInstanceId = action.drawDoublePaid
+                else if (action.drawDoublePaid !== "declined" && action.drawDoublePaid !== "asking" && !state.interactiveTargets) {
+                    exhaustNexus(state, owner, dd, owner, srcType)
+                    log(state, `${getCard(dd.cardId).name}を疲労させ、ドロー枚数を倍にする。`)
+                    paidInstanceId = dd.instanceId
+                } else if (action.drawDoublePaid === "asking") {
+                    if (ctx.chosenOption === "疲労させて倍にする") {
+                        exhaustNexus(state, owner, dd, owner, srcType)
+                        log(state, `${getCard(dd.cardId).name}を疲労させ、ドロー枚数を倍にする。`)
+                        paidInstanceId = dd.instanceId
+                    }
+                } else if (state.interactiveTargets) {
+                    requestChoice(state, owner, `${getCard(dd.cardId).name}を疲労させてドロー枚数を倍にしますか？`, [], false, { ...action, drawDoublePaid: "asking" }, self, "option", ["疲労させて倍にする", "しない"])
+                    return
+                }
+            }
+        }
         // side:"both"指定時は自分→相手の順で両者が引く（BS03巨猫ブリンクス：お互いドロー）。
         // 封印された魔導書Lv1が働くと片側だけになる（ドローは受ける側の利得なので相手が外れる）
         if (action.side === "both") {
             const pids = bothSidesPids(state, srcType, true)
             for (const pid of [owner, opp]) {
                 if (!pids.includes(pid)) continue
-                draw(state, pid, count * drawDoubleMultiplier(state, pid), undefined, action.nth)
+                draw(state, pid, count * drawDoubleMultiplier(state, pid, srcType !== undefined ? { srcType } : {}), undefined, action.nth)
             }
         } else {
-            draw(state, owner, count * drawDoubleMultiplier(state, owner), undefined, action.nth)
+            draw(state, owner, count * drawDoubleMultiplier(state, owner, { ...(srcType !== undefined ? { srcType } : {}), ...(paidInstanceId !== undefined ? { paidInstanceId } : {}) }), undefined, action.nth)
         }
         // 「ドローしたカード1枚につき」が読む（自分が引いたカードだけ）
         recordDrawn(state, state.players[owner].hand.length - handBefore)

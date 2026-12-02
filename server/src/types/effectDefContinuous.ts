@@ -602,6 +602,8 @@ export type EffectDefContinuous =
           kind: "drawDouble" // スピリット/マジックの効果によるドローのみ
           levels: number[] | null
           phaseTurn: { phase: Phase; turn: "own" }
+          sourceTypes?: CardType[] // ドローする効果の発生源の種別（省略＝スピリット/マジック。BS24-094「自分のマジックの効果で」）
+          cost?: { exhaustSelf: true } // ドロー倍化にこのネクサスの疲労が要る（任意。答えは draw アクションの drawDoublePaid に溜める。BS24-094）
       }
     | {
           id: string

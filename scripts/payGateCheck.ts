@@ -32,7 +32,7 @@ const GATE_KINDS = new Set([
     "summonPayOff", // 召喚アクションが破壊する個体を指定したときだけ使う（指定しなければ通常の召喚）
 ])
 // cost 欄があるときだけ関門になる kind
-const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated"])
+const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated", "drawDouble"]) // drawDouble の cost はドローの直前に「このネクサスを疲労させることで倍にするか」を必ず聞く（drawDiscard.ts。BS24-094）
 // キーワード（keyword エントリと handKeywordGrant の keyword）
 const GATE_KEYWORDS = new Set(["soku", "resshinsoku", "tensho", "hyoheki", "kyoshu"])
 // 支払いを引数で持つ action の欄

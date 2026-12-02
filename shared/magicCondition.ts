@@ -64,6 +64,10 @@ export function magicConditionFailure(board: Board, owner: PlayerId, cond: Magic
         const { opponentFieldColorsAtLeast: min, spiritsOnly } = cond
         return opponentFieldColorCount(board, owner, spiritsOnly) >= min ? null : `相手のフィールドの色が${min}色未満`
     }
+    if ("ownUltimateAttacking" in cond) {
+        const attackerId = board.battle?.attackerInstanceId
+        return attackerId != null && field.ultimates.some((s) => s.instanceId === attackerId) ? null : "自分のアルティメットがアタックしていない"
+    }
     // 数え方は shared/cost.ts の ownFieldSymbolColors に一本化してある（軽減計算とそろえるため。2026-08-20）
     return ownFieldSymbolColors(board, owner).size >= cond.ownFieldSymbolColorsAtLeast ? null : `シンボルの色が${cond.ownFieldSymbolColorsAtLeast}色未満`
 }

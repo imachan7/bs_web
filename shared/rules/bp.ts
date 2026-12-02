@@ -237,7 +237,8 @@ export function countAuraCounter(
     }
     if ("ownSpiritsMatching" in counter) {
         const filter = counter.ownSpiritsMatching as unknown as ResolvedTargetFilter
-        return countSpiritsWeighted(board, sourcePid, sourcePid, (s) => matchesTarget(board, sourcePid, s, filter), countingSourceType)
+        // filter.kinds に "ultimate" があればアルティメットも数える（ULTIMATE_PLAN B7。BS24-046）
+        return countSpiritsWeighted(board, sourcePid, sourcePid, (s) => matchesTarget(board, sourcePid, s, filter), countingSourceType, filter.kinds !== undefined ? { kinds: filter.kinds } : undefined)
     }
     // { enemyCost: {max,min} }：相手フィールドのコスト条件を満たすスピリット数
     if ("enemyCost" in counter) {
@@ -355,6 +356,11 @@ export function checkAuraCondition(
     if ("ownNexusColorAtLeast" in condition) {
         const { color, count } = condition.ownNexusColorAtLeast
         return player.field.nexuses.filter((n) => instHasColor(n, color)).length >= count
+    }
+    // { ownFieldHasAllNames: string[] }：指定したカード名すべてが1体ずつ揃っている間（MagicCondition と同じ判定。名前の完全一致）
+    if ("ownFieldHasAllNames" in condition) {
+        const names = new Set(player.field.spirits.map((s) => card(s.cardId).name))
+        return condition.ownFieldHasAllNames.every((n) => names.has(n))
     }
     if ("selfSpiritCores" in condition) {
         if (sourceInst === undefined) return false

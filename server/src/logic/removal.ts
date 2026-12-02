@@ -75,6 +75,7 @@ import {
     matchesFamilyFilter,
     spiritHasFamily,
     spiritHasKeyword,
+    timedContentsOn,
     timedPlayerRules,
     timedBattleContents,
     timedContentsFor,
@@ -223,6 +224,12 @@ function enterDestroyWaiting(
         bounceSourceNames.delete(inst.instanceId)
     }
     const master = getCard(inst.cardId)
+    // indestructible（BS24-071のUトリガー。期間 battle）：自分の効果による破壊も防ぐ（Q19092）。
+    // 下の destroyDenial は相手の効果の破壊しか聞かないので、先にここで見る
+    if (cause === "destroy" && timedContentsOn(state, inst).some((c) => c.type === "indestructible")) {
+        log(state, `${player.name}の${master.name}は破壊されなかった（破壊されない）。`)
+        return null
+    }
     // バトルの破壊は attackerContext も sourceType を持つため battle の有無で除く
     if (cause === "destroy" && context?.sourceType !== undefined && context.battle === undefined && context.sourcePid !== undefined && context.sourcePid !== ownerPid) {
         const denial = destroyDenial(state, {
@@ -1556,6 +1563,16 @@ export function flushBounces(state: GameState, order?: string[]): void {
         for (const pid of ["p1", "p2"] as PlayerId[]) {
             fireFieldEventTriggers(state, pid, "anySpiritReturnedToHand", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, undefined, undefined, undefined, undefined, true, items)
         }
+    }
+    // 自分のマジックの効果で相手のスピリットが手札/デッキに戻ったとき（BS24-X07）。1回の戻しの解決につき、戻した側へ1回だけ
+    const magicReturnSides = new Set<PlayerId>()
+    for (const m of fresh) {
+        const w = m.inst.waiting
+        if (w?.kind !== "return" || w.to === "burst" || w.sourceType !== "magic" || w.byOpponent !== true) continue
+        magicReturnSides.add(opponentOf(m.pid))
+    }
+    for (const pid of magicReturnSides) {
+        fireFieldEventTriggers(state, pid, "opponentSpiritReturnedByOwnMagic", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, items)
     }
     resolveInOrder(state, items, {
         skip: (i) => i.skip?.() === true,

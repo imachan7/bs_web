@@ -72,7 +72,9 @@ export function ownSideDestroyCandidates(
     selfInstanceId: string | undefined,
     filter: ResolvedTargetFilter,
 ): CardInstance[] {
-    return targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, selfInstanceId))
+    // filter を渡すのは kinds:["ultimate"] のときアルティメットも候補へ入れるため（BS24-071 のバトル終了時の自壊。
+    // kinds が無い既存のフィルタはスピリットだけなので候補は変わらない）
+    return targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, selfInstanceId), filter)
 }
 
 // ponytail: self相対フィルタ（maxBp:"selfBp"等）は解決せずに比べる。pay で使うカードが出たら normalizeFilter を通す
