@@ -206,4 +206,4 @@ console.log("=== 6. 010-3 Lv3アタック時：赤シンボル1つを追加し�
     takeLifeAndResolve(s, "p2")
 }
 
-console.log("すべてのチェックに合格しました 🎉（part1139）")
+console.log("すべてのチェックに合格しました 🎉（part1169）")
