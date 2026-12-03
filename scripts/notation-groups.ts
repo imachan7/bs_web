@@ -35,6 +35,17 @@ export function sentences(effect: string): string[] {
     return out.map((c) => c.trim()).filter(Boolean)
 }
 
+function grams(s: string): Set<string> {
+    const g = new Set<string>()
+    for (let i = 0; i + 1 < s.length; i++) g.add(s.slice(i, i + 2))
+    return g
+}
+function jaccard(a: Set<string>, b: Set<string>): number {
+    let n = 0
+    for (const x of a) if (b.has(x)) n++
+    return n === 0 ? 0 : n / (a.size + b.size - n)
+}
+
 function main(): void {
     const args = process.argv.slice(2)
     const set = args[0]
@@ -44,6 +55,17 @@ function main(): void {
     const have = new Set(all.map((c) => c.cardId))
     const prec = new Map<string, Card>()
     for (const c of all) if (c.effect && c.effects?.length) for (const s of sentences(c.effect)) if (!prec.has(norm(s))) prec.set(norm(s), c)
+    const precGrams = [...prec].map(([k, c]) => ({ k, c, g: grams(k) }))
+    // 完全に同じ型が無い文に、2文字組の重なり（Jaccard）が 0.7 以上の既存の文を「近い前例」として添える（色・Lv・種類が1語違うだけのものが多い）
+    const near = (k: string): { c: Card; s: number } | undefined => {
+        const g = grams(k)
+        let best: { c: Card; s: number } | undefined
+        for (const p of precGrams) {
+            const j = jaccard(g, p.g)
+            if (j >= 0.7 && (!best || j > best.s)) best = { c: p.c, s: j }
+        }
+        return best
+    }
 
     const staged = (JSON.parse(fs.readFileSync(path.resolve(__dirname, `../data/staging/${set}.json`), "utf8")) as Card[]).filter(
         (c) => c.effect && !have.has(c.cardId),
@@ -59,7 +81,7 @@ function main(): void {
     for (const c of staged) units.set(find(c.cardId), [...(units.get(find(c.cardId)) ?? []), c])
 
     const lines: string[] = [`# ${set} の表記のまとまり（scripts/notation-groups.ts で生成）`, ""]
-    let nPrec = 0, nSame = 0, nNew = 0
+    let nPrec = 0, nNear = 0, nSame = 0, nNew = 0
     const sorted = [...units.values()].sort((a, b) => b.length - a.length)
     for (const u of sorted) {
         lines.push(`## ${u.length >= 2 ? "同型の塊" : "単独"}：${u.map((c) => `${c.cardId} ${c.name}`).join("・")}`, "")
@@ -71,6 +93,11 @@ function main(): void {
                 if (p) {
                     nPrec++
                     lines.push(`- 【前例 ${p.cardId}】${s}`, `  - ${p.cardId} の effects: ${JSON.stringify(p.effects).slice(0, 900)}`)
+                } else if (near(k)) {
+                    const n = near(k)!
+                    nNear++
+                    lines.push(`- 【近い前例 ${n.c.cardId} 似${n.s.toFixed(2)}】${s}`, `  - ${n.c.cardId} の文: ${sentences(n.c.effect!).find((x) => grams(norm(x)) && jaccard(grams(norm(x)), grams(k)) === n.s) ?? ""}`, `  - ${n.c.cardId} の effects: ${JSON.stringify(n.c.effects).slice(0, 900)}`)
+                    if (byKey.get(k)!.length >= 2) lines.push(`  - 【同型 ${byKey.get(k)!.filter((x) => x !== c.cardId).join("・")}】`)
                 } else if (byKey.get(k)!.length >= 2) {
                     nSame++
                     lines.push(`- 【同型 ${byKey.get(k)!.filter((x) => x !== c.cardId).join("・")}】${s}`)
@@ -82,11 +109,11 @@ function main(): void {
             lines.push("")
         }
     }
-    lines.splice(1, 0, `文 ${nPrec + nSame + nNew}：前例あり ${nPrec}／弾の中で同型 ${nSame}／新 ${nNew}。カード ${staged.length} 枚・塊 ${units.size}`, "")
+    lines.splice(1, 0, `文 ${nPrec + nNear + nSame + nNew}：前例あり ${nPrec}／近い前例 ${nNear}／弾の中で同型 ${nSame}／新 ${nNew}。カード ${staged.length} 枚・塊 ${units.size}`, "")
     const text = lines.join("\n")
     if (mdAt >= 0) fs.writeFileSync(args[mdAt + 1]!, text)
     else console.log(text)
     console.log(lines[1])
 }
 
-main()
+if (require.main === module) main()
