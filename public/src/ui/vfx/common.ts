@@ -112,6 +112,7 @@ export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     fchange: { label: "Fチェンジ", caption: "フラッシュ交代", color: "#D4A64A", style: "speed" },
     levelup: { label: "レベルアップ", caption: "レベル上限解放", color: "#E2B857", style: "awaken" },
     shorai: { label: "招雷", caption: "破壊とともに召喚", color: "#2F80C7", style: "ambush" },
+    onstage: { label: "オンステージ", caption: "入れ替えて召喚", color: "#D4A64A", style: "speed" },
 }
 
 // 攻撃宣言の時点で演出を出すキーワード（優先度順）。アタック宣言そのもので効果が出るものだけ。

@@ -24,6 +24,7 @@ import { fieldCandidates, matchesTarget } from "./targetFilter"
 import { instanceSymbolCount } from "./symbols"
 import { boardResistanceAgainst, type EffectAttempt } from "./resistance"
 import { entryActive } from "./effectStop"
+import { attackInsteadDenial } from "./onstage"
 import { bravesOf, cardHasColor, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instHasColor, keywordMatches, matchesBraveCondition } from "./level"
 
 // ---- 覚醒・起動能力・指定アタック（UIハイライトとサーバー検証で共有する判定） ----
@@ -412,7 +413,8 @@ function activatableAbilityOf(
     // バトル中のフラッシュ窓（優先権が要る）と、自分のメインステップ（バトル外）の2つがありうる
     const inBattleFlash = board.battle !== null && board.isFlashTiming && board.priorityPlayer === pid
     const inOwnMain = board.battle === null && board.turnPlayer === pid && board.phase === "main"
-    if (!inBattleFlash && !inOwnMain) return null
+    const inAttackInstead = board.battle === null && board.turnPlayer === pid && board.phase === "attack"
+    if (!inBattleFlash && !inOwnMain && !inAttackInstead) return null
     const inBattle =
         board.battle !== null &&
         (board.battle.attackerInstanceId === host.instanceId ||
@@ -427,6 +429,8 @@ function activatableAbilityOf(
         if (e.timing === "flashBattle" && !inBattleFlash) continue
         if (e.timing === "flash" && !inBattleFlash && !inOwnMain) continue
         if (e.timing === "main" && !inOwnMain) continue
+        if (e.timing === "attackInstead" && attackInsteadDenial(board, pid, host) !== null) continue
+        if (e.timing !== "attackInstead" && !inBattleFlash && !inOwnMain) continue
         // ステップ・手番の明示（『自分のアタックステップ』等）。timing だけでは絞れないぶん。
         // **サーバーの validateActivateAbility にはこの判定があり、ここには無かった**ため、
         // 相手のアタックステップや自分のメインステップでもボタンが出て、押すとサーバーに

@@ -325,6 +325,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `onlyUsableDenial`（fn）
 
+## shared/rules/onstage.ts
+
+- `attackInsteadDenial`（fn）：公式にこの枠の条件を定めた記録は無い。アタック宣言のかわりに使うので、アタックを宣言できない個体には使わせない読み（2026-12-04 実装役。要確認）。
+
 ## shared/rules/rensa.ts
 
 - `rensaIgnoresCondition`（fn）：【連鎖】の条件無視（SD11-X02【合体時】「このスピリットの【連鎖】は、条件を無視して発揮する」）。
@@ -942,6 +946,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/destroyGate.ts
 
+- `hasIndestructibleConstraint`（fn）：kind:"constraint" の indestructible（「このスピリットは破壊されない」。相手の効果に限らない）
 - `DestroyDenialQuery`（型）
 - `destroyDenial`（fn）：破壊を止める理由（ログ用）。止められないなら null。スピリットに効く禁止は bpCompare だけ
 

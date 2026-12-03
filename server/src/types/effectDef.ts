@@ -105,7 +105,7 @@ export type EffectDef =
           oncePerBattle?: true // 〔バトル1回〕。同バトルで発動済みなら拒否（使用済み記録は activatedUsedTurn と別のバトル単位で持ち、clearBattle で消える）
           whileCombined?: true
           // 起動の対象は合体中のブレイヴ自身のinstanceIdだが、効果のselfにはホスト（合体スピリット）が渡る
-          timing: "flashBattle" | "flash" | "main" // flashBattle＝フラッシュ中のバトルのみ／flash＝フラッシュで使えるタイミング全般／
+          timing: "flashBattle" | "flash" | "main" | "attackInstead" // attackInstead＝自分のアタックステップでアタックを宣言するかわりに使う（shared/rules/onstage.ts の attackInsteadDenial。優先権は見ない）／flashBattle＝フラッシュ中のバトルのみ／flash＝フラッシュで使えるタイミング全般／
           // main＝自分のメインステップ中の任意のタイミング（バトル中は不可、フラッシュ優先権も見ない）。
           // 『自分のメインステップ』としか書かれておらず「ステップ開始時」の指定が無い効果はこちら
           levels: number[] | null

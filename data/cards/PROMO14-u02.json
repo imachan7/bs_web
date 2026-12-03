@@ -1,0 +1,649 @@
+[
+ {
+  "cardId": "P14-12",
+  "name": "レッツクッキング!",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "P",
+  "limited": false,
+  "effect": "メイン：\n自分のライフが5以下のとき、ボイドからコア1個を自分のライフに置く。\nフラッシュ：\nこのターンの間、スピリット/アルティメット1体をBP+3000する。",
+  "effects": [
+   {
+    "id": "P14-12-e1",
+    "kind": "magic",
+    "timing": "main",
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": "ownLife",
+      "atMost": 5
+     },
+     "then": {
+      "type": "placeCores",
+      "from": "void",
+      "to": "life",
+      "count": 1
+     }
+    }
+   },
+   {
+    "id": "P14-12-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 3000
+      }
+     ],
+     "duration": "turn",
+     "side": "both",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "P14-16",
+  "name": "グリーフィア・ダルク",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "P",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「グリーフィア・ダルク」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-3000する。",
+  "effects": [
+   {
+    "id": "P14-16-e1",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "グリーフィア・ダルク"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "P14-16-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "bpMinus",
+     "amount": 3000,
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "P14-26",
+  "name": "四霊鳥ホウオー",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "P",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【スピリットソウル：黄】\n自分がアルティメットカードを召喚するとき、このスピリットに[黄](黄のシンボル1つ)を追加する。\nLv2･Lv3『自分のアタックステップ』\n自分の黄のアルティメットすべては、Lv1/Lv3の相手のスピリット/アルティメットからブロックされない。",
+  "effects": [
+   {
+    "id": "P14-26-e1",
+    "kind": "symbolWhenSummoning",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "color": "yellow",
+    "count": 1,
+    "pick": {
+     "cardType": "ultimate"
+    }
+   },
+   {
+    "id": "P14-26-e2",
+    "kind": "constraintGrant",
+    "levels": [
+     2,
+     3
+    ],
+    "target": "ownAll",
+    "filter": {
+     "color": "yellow",
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "constraint": {
+     "type": "unblockableBy",
+     "opponentOnly": true,
+     "filter": {
+      "level": [
+       1,
+       3
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "P14-27",
+  "name": "悠久の歌姫 ことね",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "P",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n系統：「詩姫」を持つ自分のスピリットが3体以上いる間、相手はスピリット/アルティメットを合計3体までしか召喚できない。\nLv1･Lv2･Lv3\n系統：「詩姫」を持つ自分のスピリットすべてをBP+3000する。\nLv2･Lv3『このスピリットのバトル時』\n相手のスピリット1体を指定できる。このターンの間、そのスピリットは効果すべてを失い、新たに得ることもない。",
+  "effects": [
+   {
+    "id": "P14-27-e1",
+    "kind": "globalConstraint",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "condition": {
+     "ownFamilyCountAtLeast": {
+      "family": "詩姫",
+      "count": 3
+     }
+    },
+    "constraint": {
+     "type": "opponentSpiritFieldCap",
+     "max": 3
+    }
+   },
+   {
+    "id": "P14-27-e2",
+    "kind": "aura",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "family": "詩姫"
+     },
+     "amount": 3000
+    }
+   },
+   {
+    "id": "P14-27-e3",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "eventTarget": "ignore",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "effectsDisabled"
+      }
+     ],
+     "duration": "turn",
+     "side": "opponent",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "P14-31",
+  "name": "どうぶつ達の詩姫ワルツ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "詩姫",
+   "遊精",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "P",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n系統：「詩姫」/「遊精」/「剣獣」を持つ自分のスピリットすべてをBP+1000する。",
+  "effects": [
+   {
+    "id": "P14-31-e1",
+    "kind": "aura",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "family": [
+       "詩姫",
+       "遊精",
+       "剣獣"
+      ]
+     },
+     "amount": 1000
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "P14-40",
+  "name": "［レイニースキップ］ラン・ブレイセア",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "P",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「ラン・ブレイセア」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3『このスピリットの破壊時』\n自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "P14-40-e1",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "ラン・ブレイセア"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "P14-40-e2",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "action": {
+     "type": "draw",
+     "count": 1
+    },
+    "optional": false
+   }
+  ]
+ },
+ {
+  "cardId": "P14-42",
+  "name": "［ミッションスクール］フォンニーナ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C,P",
+  "limited": false,
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「フォンニーナ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2･Lv3\nこのスピリットは、相手の効果で破壊されたとき、回復状態でフィールドに残る。",
+  "effects": [
+   {
+    "id": "P14-42-e1",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "フォンニーナ"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "P14-42-e2",
+    "kind": "reviveOnDestroy",
+    "levels": [
+     2,
+     3
+    ],
+    "scope": "self",
+    "when": {
+     "byOpponentEffect": true
+    },
+    "revived": {
+     "rested": false
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "P14-47",
+  "name": "カーテンコール",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "P",
+  "limited": false,
+  "effect": "フラッシュ：\n相手のスピリット/アルティメット1体を指定する。\nこのターンの間、そのスピリット/アルティメットは自分のライフを減らせない。",
+  "effects": [
+   {
+    "id": "P14-47-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "negateLifeDamageFromTarget",
+     "includeEffects": true,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ }
+]
