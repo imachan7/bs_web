@@ -1,0 +1,8609 @@
+[
+  {
+    "cardId": "EX13-01",
+    "name": "十字星竜サザンクロス・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "星竜",
+      "星魂"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "EX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「星竜」/「星魂」を持つ自分のスピリットすべてをBP+2000する。\nLv2･Lv3『このスピリットのアタック時』\nBP4000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "EX13-01-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": [
+              "星竜",
+              "星魂"
+            ]
+          },
+          "amount": 2000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      },
+      {
+        "id": "EX13-01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 4000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "EX13-02",
+    "name": "魔具使いのカエルム",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "無魔",
+      "星魂"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "U,EX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nコスト5以下の相手のスピリット1体のコアを、1個だけになるように相手のリザーブに置く。\nLv2･Lv3『このスピリットの破壊時』\nコアが2個以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "EX13-02-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "targets": 1,
+          "count": "all",
+          "leaveAtLeast": 1,
+          "filter": {
+            "cost": {
+              "max": 5
+            }
+          }
+        }
+      },
+      {
+        "id": "EX13-02-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cores": {
+              "max": 2
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "EX13-03",
+    "name": "コンパス・ミンゴ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥",
+      "星魂"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "EX",
+    "limited": false,
+    "effect": "Lv1･Lv2【暴風：1】『このスピリットのアタック時』\nこのスピリットがブロックされたとき、相手は、相手のスピリット1体を疲労させる。\nLv2\n系統：「爪鳥」/「星魂」を持つ自分のスピリットが相手によって破壊されたとき、ボイドからコア1個を自分のリザーブに置く。",
+    "effects": [
+      {
+        "id": "EX13-03-e1",
+        "kind": "keyword",
+        "keyword": "bofu",
+        "count": 1,
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "EX13-03-e2",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "chooserIsTarget": true,
+          "excludeTarget": true,
+          "countFromBofu": true
+        },
+        "optional": false
+      },
+      {
+        "id": "EX13-03-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2
+        ],
+        "subjectFilter": {
+          "family": [
+            "爪鳥",
+            "星魂"
+          ]
+        },
+        "byOpponentOnly": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "EX13-04",
+    "name": "衛星ロボ テレスコード",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "武装",
+      "星魂"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "EX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\nお互い、シンボル2つ以上を持つスピリットは、ターンに1回しかアタックできない。\nLv2･Lv3『相手のアタックステップ』\nシンボル1つを持つ自分のスピリットすべてをBP+2000する。",
+    "effects": [
+      {
+        "id": "EX13-04-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "attackOncePerTurnTotalBySymbolCount",
+          "minSymbols": 2
+        }
+      },
+      {
+        "id": "EX13-04-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "symbolCount": 1
+          },
+          "amount": 2000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "opponent"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "EX13-05",
+    "name": "天使コーマ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊",
+      "星魂"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "EX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を指定する。\nこのバトルの間、そのスピリットはブロックできない。\nLv2･Lv3【聖命】『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、ボイドからコア1個を自分のライフに置く。",
+    "effects": [
+      {
+        "id": "EX13-05-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "cantBlock"
+            }
+          ],
+          "duration": "battle"
+        }
+      },
+      {
+        "id": "EX13-05-e2",
+        "kind": "keyword",
+        "keyword": "seimei",
+        "levels": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": "EX13-05-e3",
+        "kind": "triggered",
+        "trigger": "onLifeDealt",
+        "heading": "attack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "EX13-06",
+    "name": "人馬巨人トロイデス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神",
+      "星魂"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "EX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【粉砕】『このスピリットのアタック時』\n相手のデッキを上から、このスピリットのLvと同じ枚数破棄する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのLv1につき、コスト3以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "EX13-06-e1",
+        "kind": "keyword",
+        "keyword": "funsai",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "EX13-06-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "countCounter": "selfLevel",
+          "filter": {
+            "cost": {
+              "max": 3
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "EX13-07",
+    "name": "火龍シャイニング・ドラゴン・フレイム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "EX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP4000以下の相手のスピリット1体を破壊する。\nこの効果でスピリットを破壊したとき、自分はデッキから1枚ドローする。\nLv3【強化】\n自分の「BP破壊効果」の上限を+1000する。",
+    "effects": [
+      {
+        "id": "EX13-07-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 4000
+          },
+          "drawPerDestroyed": 1
+        }
+      },
+      {
+        "id": "EX13-07-e2",
+        "kind": "keyword",
+        "keyword": "kyoka",
+        "kyoka": "bpDestroy",
+        "levels": [
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "EX13-08",
+    "name": "風龍シャイニング・ドラゴン・ハリケーン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "EX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体を疲労させる。\nこの効果でスピリットを疲労させたとき、自分の手札にあるコスト3以下のスピリットカード1枚を、コストを支払わずに召喚できる。\nLv3【強化】\n自分の「相手への疲労効果」の体数を+1体する。",
+    "effects": [
+      {
+        "id": "EX13-08-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "summon",
+                "declinable": true,
+                "from": "hand",
+                "costFilter": {
+                  "max": 3
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "EX13-08-e2",
+        "kind": "keyword",
+        "keyword": "kyoka",
+        "kyoka": "exhaust",
+        "levels": [
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "EX13-09",
+    "name": "水龍シャイニング・ドラゴン・ウォーター",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "EX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【粉砕】『このスピリットのアタック時』\n相手のデッキを上から、このスピリットのLvと同じ枚数破棄する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットの【粉砕】でバースト効果を持つカードを破棄したとき、相手のバースト1つを破棄する。\nLv3【強化】\n自分の「相手へのデッキ破棄効果」の枚数を+1枚する。",
+    "effects": [
+      {
+        "id": "EX13-09-e1",
+        "kind": "keyword",
+        "keyword": "funsai",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "EX13-09-e2",
+        "kind": "fieldEvent",
+        "event": "ownFunsaiMilled",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "lastFunsaiHasBurst": true
+        },
+        "action": {
+          "type": "discard",
+          "from": "burst",
+          "side": "opponent"
+        },
+        "bySelfEffectOnly": true
+      },
+      {
+        "id": "EX13-09-e3",
+        "kind": "keyword",
+        "keyword": "kyoka",
+        "kyoka": "deckMill",
+        "levels": [
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "EX13-10",
+    "name": "小さな侍イッスンアントマン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "覇皇",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "EX",
+    "limited": false,
+    "effect": "【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\n【神速】/【暴風】を持つ自分のスピリット1体を手札に戻すことで、このスピリットカードを召喚する。\nLv2『相手のアタックステップ』\nステップ開始時、このスピリットを疲労させることで、相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "EX13-10-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "keyword": [
+                "soku",
+                "bofu"
+              ]
+            }
+          },
+          "then": {
+            "type": "summon",
+            "from": "burst"
+          }
+        }
+      },
+      {
+        "id": "EX13-10-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "target": "self",
+            "count": 1
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "EX13-11",
+    "name": "ロウ・コウチュー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "雄将",
+      "華兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "EX",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nボイドからコア1個を自分のリザーブに置く。\nLv2『このスピリットのアタック時』\n自分のリザーブのコア2個を自分のトラッシュに置くことで、相手はバーストを発動できない。",
+    "effects": [
+      {
+        "id": "EX13-11-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "EX13-11-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "reserveOnly": true,
+            "side": "own",
+            "from": [
+              "reserve"
+            ],
+            "to": "trash",
+            "count": 2
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "battleLock",
+                "lock": "burst"
+              }
+            ],
+            "duration": "battle",
+            "side": "opponent"
+          }
+        },
+        "optional": true
+      }
+    ]
+  },
+  {
+    "cardId": "EX13-12",
+    "name": "サンク・シャイン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "覇皇",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C,EX",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\nこのスピリットカードを召喚する。\nその後、このターンの間、自分のスピリットすべてをBP+3000する。\nLv1･Lv2･Lv3『このスピリットのブロック時』\nボイドからコア1個をこのスピリットに置く。\nLv2･Lv3『相手のアタックステップ』\nこのスピリットは、このスピリットのコスト以下の相手のスピリットを疲労状態でブロックできる。",
+    "effects": [
+      {
+        "id": "EX13-12-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "lendSelfThisTurn"
+            }
+          ]
+        }
+      },
+      {
+        "id": "EX13-12-e2",
+        "kind": "aura",
+        "lentOnly": true,
+        "levels": null,
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 3000,
+          "lentOnly": true
+        }
+      },
+      {
+        "id": "EX13-12-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "use",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        },
+        "optional": false
+      },
+      {
+        "id": "EX13-12-e4",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canBlockWhileRested",
+          "filter": {
+            "maxCostAsSelf": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "EX13-13",
+    "name": "ヴィクトリー・ホワイト・ドラゴン",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "EX",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【合体時】【重装甲：赤/紫】\nこのスピリットは、相手の赤/紫のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "EX13-13-e1",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          1
+        ],
+        "whileCombined": true,
+        "colors": [
+          "red",
+          "purple"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "P14-01",
+    "name": "ストーンエイジ・ドラグマン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nBP3000以下の相手のスピリット1体を破壊する。\n自分のアルティメットがいるとき、かわりに、BP5000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "P14-01-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 5000
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 3000
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-02",
+    "name": "デスデーモン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nコスト3以下の相手のスピリットすべてのコア1個ずつを相手のリザーブに置く。\n自分のアルティメットがいるとき、この効果でリザーブに置かれるコアすべては相手のトラッシュに置かれる。",
+    "effects": [
+      {
+        "id": "P14-02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "trash",
+            "target": "all",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 3
+              }
+            }
+          },
+          "else": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "target": "all",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 3
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-03",
+    "name": "リーフブレイガー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nボイドからコア1個を自分のアルティメットに置く。\n【連鎖：条件《赤シンボル》】\n(自分の赤シンボルがあるとき、下の効果を続けて発揮する)\n[赤]：BP4000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "P14-03-e1",
+        "kind": "triggered",
+        "keyword": "rensa",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "red"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "maxBp": 4000
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-04",
+    "name": "爆撃兵ミッチェル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP合計5000まで相手のスピリットを好きなだけ手札に戻す。\nLv2\n自分のアルティメットがいる間、このスピリットは相手のスピリットの効果を受けない。",
+    "effects": [
+      {
+        "id": "P14-04-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "budget": {
+            "by": "bp",
+            "amount": 5000
+          }
+        }
+      },
+      {
+        "id": "P14-04-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": [
+            "爆撃兵ミッチェル"
+          ]
+        },
+        "condition": {
+          "ownSpiritMatches": {
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": "spirit"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-05",
+    "name": "天使プロティエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\n自分はデッキから1枚ドローする。\n自分のアルティメットがいるとき、さらに、このスピリットは手札に戻る。",
+    "effects": [
+      {
+        "id": "P14-05-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "kinds": [
+                      "ultimate"
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-06",
+    "name": "ローラー・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【粉砕】『このスピリットのアタック時』\n相手のデッキを上から、このスピリットのLvと同じ枚数破棄する。\nLv1･Lv2･Lv3\n自分のアルティメットがいる間、【粉砕】を持つ自分のスピリットが相手によって破壊されたとき、相手のデッキを上から、破壊されたスピリットのコストと同じ枚数破棄する。",
+    "effects": [
+      {
+        "id": "P14-06-e1",
+        "kind": "keyword",
+        "keyword": "funsai",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "P14-06-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "byOpponentOnly": true,
+        "subjectFilter": {
+          "keyword": "funsai"
+        },
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "discard",
+            "from": "deck",
+            "side": "opponent",
+            "count": 1,
+            "countCounter": "eventSubjectCost"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-07",
+    "name": "アルティメット・ワルキューレ",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "新生",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 4,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "【召喚条件：自分の白スピリット1体以上】\nLv3･Lv4『このアルティメットのブロック時』\nこのアルティメットをBP+3000する。\n【Uトリガー】Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットは相手のスピリットからブロックされない。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の白スピリット1体以上",
+    "effects": [
+      {
+        "id": "P14-07-e1",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "use",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      },
+      {
+        "id": "P14-07-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "unblockable",
+                  "from": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "opponentOnly": true
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "white"
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "P14-08",
+    "name": "最強銀河究極ゼロ",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2『このネクサスの配置時』\nBP2000以下の相手のスピリット1体を破壊する。\nLv2『自分のアタックステップ』\n自分のアルティメットすべてをBP+3000する。",
+    "effects": [
+      {
+        "id": "P14-08-e1",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 2000
+          }
+        }
+      },
+      {
+        "id": "P14-08-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "kinds": [
+              "ultimate"
+            ]
+          },
+          "amount": 3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-10",
+    "name": "タンク・モービル・チャーチル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "動器",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2【超装甲：紫】\nこのスピリットは、相手の紫のスピリット/アルティメット/ネクサス/マジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "P14-10-e1",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "purple"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "P14-11",
+    "name": "ヒートアンドクール",
+    "type": "magic",
+    "colors": [
+      "red",
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "フラッシュ：\nBP4000以下の相手のスピリット1体を破壊する。または、相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "P14-11-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "BP4000以下の相手のスピリット1体を破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "maxBp": 4000
+                  }
+                }
+              ]
+            },
+            {
+              "label": "相手のスピリット1体を手札に戻す",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "hand",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-12",
+    "name": "レッツクッキング!",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "メイン：\n自分のライフが5以下のとき、ボイドからコア1個を自分のライフに置く。\nフラッシュ：\nこのターンの間、スピリット/アルティメット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "P14-12-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownLife",
+            "atMost": 5
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "life",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "P14-12-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-13",
+    "name": "海賊騎士ブレンダン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2【招雷：コスト5】『このスピリットのバトル時』\nバトル終了時、このスピリットを破壊することで、自分の手札にあるこのスピリットと同じ系統を持つコスト5のスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "P14-13-e1",
+        "kind": "keyword",
+        "keyword": "shorai",
+        "levels": [
+          1,
+          2
+        ],
+        "shoraiCosts": [
+          5
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "P14-14",
+    "name": "冥角獣アムド・ギアス",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの破壊時』\n自分の手札1枚を破棄することで、相手の合体スピリットのブレイヴ1つを破壊する。",
+    "effects": [
+      {
+        "id": "P14-14-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "trash",
+            "count": 1
+          },
+          "then": {
+            "type": "destroyBrave"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-15",
+    "name": "アルティメット・ジュエルグα",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "新生",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "【召喚条件：自分の緑スピリット1体以上】\n【Uトリガー】Lv3･Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のスピリット1体を疲労させる。\n【クリティカルヒット】：ヒットしたカードのコストが3以下なら、さらに、相手はバーストを発動できない。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の緑スピリット1体以上",
+    "effects": [
+      {
+        "id": "P14-15-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "sequence",
+              "actions": [
+                {
+                  "type": "exhaust",
+                  "count": 1
+                },
+                {
+                  "type": "if",
+                  "cond": {
+                    "uTriggerHitCost": {
+                      "max": 3
+                    }
+                  },
+                  "then": {
+                    "type": "timedEffect",
+                    "content": [
+                      {
+                        "type": "battleLock",
+                        "lock": "burst"
+                      }
+                    ],
+                    "duration": "battle"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "green"
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "P14-16",
+    "name": "グリーフィア・ダルク",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「グリーフィア・ダルク」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-3000する。",
+    "effects": [
+      {
+        "id": "P14-16-e1",
+        "kind": "activated",
+        "keyword": "onstage",
+        "timing": "attackInstead",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckBottom",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "summon",
+                "from": "hand",
+                "count": 1,
+                "familyFilter": "衣装",
+                "nameIncludes": "グリーフィア・ダルク"
+              },
+              {
+                "type": "draw",
+                "count": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "P14-16-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "bpMinus",
+          "amount": 3000,
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-17",
+    "name": "ファーストスタードラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "星将",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\n自分の手札にある系統：「星魂」を持つブレイヴカード1枚をコストを支払わずに召喚することで、このスピリットは疲労状態でフィールドに残る。\n【合体時】Lv2･Lv3『このスピリットの合体アタック時』\nこのスピリットをBP+3000する。\n相手のアルティメットにブロックされたとき、さらに、このスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "P14-17-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "summon",
+            "from": "hand",
+            "bravesOnly": true,
+            "familyFilter": "星魂"
+          },
+          "then": {
+            "type": "remainOnFieldSelf",
+            "rested": true
+          }
+        }
+      },
+      {
+        "id": "P14-17-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      },
+      {
+        "id": "P14-17-e3",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "condition": {
+          "battleOpponentMatches": {
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        },
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 5000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-18",
+    "name": "みんなでバトスピ!",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n自分のスピリットがブロックされたとき、自分はデッキから1枚ドローする。\nLv2『自分のメインステップ』\n自分のアルティメットが召喚されたとき、BP4000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "P14-18-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBlocked",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "P14-18-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          2
+        ],
+        "phase": "main",
+        "turn": "own",
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 4000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-19",
+    "name": "結晶世界",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\nアルティメットとバトルしている自分のスピリットすべてをBP+5000する。\nLv2『自分のアタックステップ』\n自分の合体スピリットがブロックされたとき、ボイドからコア1個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "P14-19-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "inBattle": true
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "opponent"
+          },
+          "condition": {
+            "battleOpponentMatches": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          },
+          "amount": 5000
+        }
+      },
+      {
+        "id": "P14-19-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBlocked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "combined": true
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-20",
+    "name": "ブーブートラップ",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "フラッシュ：\nスピリットすべてを疲労させる。",
+    "effects": [
+      {
+        "id": "P14-20-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "all": true,
+          "anySide": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-21",
+    "name": "反逆者ベトレイヤー・デーモン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "green",
+      "white"
+    ],
+    "family": [
+      "呪鬼",
+      "殻人",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n自分の手札は相手の効果を受けない。\nLv2･Lv3『相手によるこのスピリットの消滅/破壊時』\n自分の手札1枚を破棄することで、ボイドからコア1個をこのスピリットに置き、このスピリットは疲労状態でフィールドに残る。\nLv3『自分のアタックステップ』\n自分が使用するマジックカードすべての色を無いものとして扱う。",
+    "effects": [
+      {
+        "id": "P14-21-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "handImmuneForPid",
+          "includeNexus": true
+        }
+      },
+      {
+        "id": "P14-21-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "trash",
+            "count": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              },
+              {
+                "type": "remainOnFieldSelf",
+                "rested": true
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "P14-21-e3",
+        "kind": "triggered",
+        "trigger": "onVanish",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "selfVanishedByOpponent": true
+        },
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "trash",
+            "count": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              },
+              {
+                "type": "remainOnFieldSelf",
+                "rested": true
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "P14-21-e4",
+        "kind": "ownMagicColorless",
+        "levels": [
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "useOnly": true
+      }
+    ]
+  },
+  {
+    "cardId": "P14-22",
+    "name": "重装兵長パルメニオン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2【強襲：1】『このスピリットのアタック時』\nこのスピリットは、ターンに1回まで、自分のネクサス1つを疲労させることで回復できる。\nLv1･Lv2『このスピリットのアタック時』\nコスト3以下の相手のスピリット1体を破壊する。\nこの効果で相手のスピリットを破壊したとき、このスピリットをBP+3000する。",
+    "effects": [
+      {
+        "id": "P14-22-e1",
+        "kind": "keyword",
+        "keyword": "kyoshu",
+        "count": 1,
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "P14-22-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          },
+          "limitByKeyword": "kyoshu"
+        }
+      },
+      {
+        "id": "P14-22-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 3
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "spirit"
+                }
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 3000
+                  }
+                ],
+                "duration": "battle",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-23",
+    "name": "真・守護神ダブルバーン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "ultimate"
+    ],
+    "family": [
+      "剣使",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【抜刀】『このスピリットの召喚時』\n自分の手札にあるこのスピリットと合体可能な系統：「剣刃」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\n【合体時】Lv2･Lv3『このスピリットの合体アタック時』\n系統：「剣刃」を持つブレイヴとの合体時、ターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "P14-23-e1",
+        "kind": "triggered",
+        "keyword": "batto",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "declinable": true,
+          "from": "hand",
+          "bravesOnly": true,
+          "familyFilter": "剣刃",
+          "combinableWithSelf": true
+        }
+      },
+      {
+        "id": "P14-23-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "oncePerTurn": true,
+        "optional": false,
+        "condition": {
+          "selfHasBraveFamily": "剣刃"
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-24",
+    "name": "堕天騎士ハールート",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリット以外の系統：「魔影」を持つ自分のスピリットすべてをBP+2000する。\nLv2･Lv3『このスピリットのアタック時』\n自分のトラッシュにあるカード名に「堕天騎士」と入っているスピリットカード1枚を手札に戻す。",
+    "effects": [
+      {
+        "id": "P14-24-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "魔影",
+            "excludeSelf": true
+          },
+          "amount": 2000
+        }
+      },
+      {
+        "id": "P14-24-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "堕天騎士"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-25",
+    "name": "リューマン・グランドバスター",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red",
+      "ultimate"
+    ],
+    "family": [
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nカード名に「リューマン」と入っている自分のスピリットすべては、相手の効果では、フィールドから手札/デッキに戻らない。\nLv2･Lv3『自分のアタックステップ』\n系統：「三龍神」を持つ自分のアルティメットのUトリガーがヒットしたとき、自分のトラッシュにある赤のスピリットカード1枚を手札に戻す。",
+    "effects": [
+      {
+        "id": "P14-25-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "リューマン"
+        ],
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "P14-25-e2",
+        "kind": "fieldEvent",
+        "event": "ownUTriggerHit",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": "三龍神",
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "cardType": "spirit",
+            "color": "red"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-26",
+    "name": "四霊鳥ホウオー",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【スピリットソウル：黄】\n自分がアルティメットカードを召喚するとき、このスピリットに[黄](黄のシンボル1つ)を追加する。\nLv2･Lv3『自分のアタックステップ』\n自分の黄のアルティメットすべては、Lv1/Lv3の相手のスピリット/アルティメットからブロックされない。",
+    "effects": [
+      {
+        "id": "P14-26-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "color": "yellow",
+        "count": 1,
+        "pick": {
+          "cardType": "ultimate"
+        }
+      },
+      {
+        "id": "P14-26-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "color": "yellow",
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "level": [
+              1,
+              3
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-27",
+    "name": "悠久の歌姫 ことね",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「詩姫」を持つ自分のスピリットが3体以上いる間、相手はスピリット/アルティメットを合計3体までしか召喚できない。\nLv1･Lv2･Lv3\n系統：「詩姫」を持つ自分のスピリットすべてをBP+3000する。\nLv2･Lv3『このスピリットのバトル時』\n相手のスピリット1体を指定できる。このターンの間、そのスピリットは効果すべてを失い、新たに得ることもない。",
+    "effects": [
+      {
+        "id": "P14-27-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "ownFamilyCountAtLeast": {
+            "family": "詩姫",
+            "count": 3
+          }
+        },
+        "constraint": {
+          "type": "opponentSpiritFieldCap",
+          "max": 3
+        }
+      },
+      {
+        "id": "P14-27-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "詩姫"
+          },
+          "amount": 3000
+        }
+      },
+      {
+        "id": "P14-27-e3",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "effectsDisabled"
+            }
+          ],
+          "duration": "turn",
+          "side": "opponent",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-28",
+    "name": "呪甲士コメツキ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "red"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手の合体スピリット1体を疲労させる。\n【連鎖：条件《赤シンボル》】\n(自分の赤シンボルがあるとき、下の効果を続けて発揮する)\n[赤]：相手のネクサス1つを破壊する。\n[赤][赤]：BP4000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "P14-28-e1",
+        "kind": "triggered",
+        "keyword": "rensa",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "filter": {
+                "combined": true
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "red"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroy",
+                "nexus": "only",
+                "count": 1
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "red"
+                },
+                "atLeast": 2
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "maxBp": 4000
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-29",
+    "name": "バトルシップ・モア",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "ultimate"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "U,P",
+    "limited": false,
+    "effect": "Lv1･Lv2\nお互いのデッキは破棄されない。\nLv1･Lv2『このスピリットのアタック時』\n相手のバースト1つを破棄する。\n自分のバーストをセットしているとき、さらに、コスト3以下の相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "P14-29-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "P14-29-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "discard",
+          "from": "burst",
+          "side": "opponent"
+        }
+      },
+      {
+        "id": "P14-29-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "ownBurstSet": true
+        },
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 3
+            }
+          }
+        },
+        "optional": false
+      }
+    ]
+  },
+  {
+    "cardId": "P14-30",
+    "name": "アルティメットリターン",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "yellow",
+      "blue",
+      "ultimate"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "【バースト：相手による自分のアルティメット破壊後】\nこのバースト発動時に破壊された、自分のトラッシュにある系統：「極竜」を持つアルティメットカード1枚を召喚する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nこのターンの間、スピリット/アルティメット1体をBP+4000する。",
+    "effects": [
+      {
+        "id": "P14-30-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectKinds": [
+          "ultimate"
+        ],
+        "byOpponentEffectOnly": true,
+        "destroyedAsTarget": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "pick": {
+            "cardType": "ultimate",
+            "family": "極竜"
+          },
+          "count": 1,
+          "skipOnSummon": true,
+          "onlyEventCard": true
+        },
+        "thenPay": "flash"
+      },
+      {
+        "id": "P14-30-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 4000
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-31",
+    "name": "どうぶつ達の詩姫ワルツ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "詩姫",
+      "遊精",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「詩姫」/「遊精」/「剣獣」を持つ自分のスピリットすべてをBP+1000する。",
+    "effects": [
+      {
+        "id": "P14-31-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": [
+              "詩姫",
+              "遊精",
+              "剣獣"
+            ]
+          },
+          "amount": 1000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-32",
+    "name": "咲月帝アルティメット・ウィステリア",
+    "type": "ultimate",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "次代",
+      "夜族"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 11000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 16000
+      },
+      {
+        "level": 5,
+        "cores": 6,
+        "bp": 22000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "【召喚条件：コスト3以上の自分のスピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このターンの間、相手のスピリットすべてのLvコストを+2する。\n【クリティカルヒット】：ヒットしたカードがスピリットカードなら、さらに、このターンの間、相手のネクサスすべてのLvコストを+1する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv5\nこのアルティメットは破壊されない。",
+    "summonConditionText": "コスト3以上の自分のスピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "cost": {
+            "min": 3
+          }
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "P14-32-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "levelCostUp",
+                  "amount": 2
+                }
+              ],
+              "duration": "turn",
+              "all": true
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 1,
+              "pick": {
+                "cardType": "spirit"
+              },
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "content": [
+                    {
+                      "type": "levelCostUp",
+                      "amount": 1,
+                      "nexus": true
+                    }
+                  ],
+                  "duration": "turn",
+                  "all": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "P14-32-e2",
+        "kind": "constraint",
+        "levels": [
+          5
+        ],
+        "constraint": {
+          "type": "indestructible"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-33",
+    "name": "マーレオン・ハウル",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1『自分のメインステップ』\nこのネクサスを疲労させることで、赤/紫/緑/白/黄/青の中から色1色を指定する。\nこのステップの間、このネクサスに指定した色のシンボル1つを追加する。\nLv2『自分のメインステップ』\nこのネクサスを疲労させることで、赤/紫/緑/白/黄/青の中から色2色を指定する。\nこのステップの間、このネクサスに指定した色のシンボル1つずつを追加する。",
+    "effects": [
+      {
+        "id": "P14-33-e1",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          1
+        ],
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "cost": {
+          "exhaustSelf": true
+        },
+        "action": {
+          "type": "declare",
+          "optional": true,
+          "what": "color",
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "symbolAdd",
+                "declared": "match"
+              }
+            ],
+            "duration": "step",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "P14-33-e2",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "cost": {
+          "exhaustSelf": true
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "declare",
+              "optional": true,
+              "what": "color",
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "symbolAdd",
+                    "declared": "match"
+                  }
+                ],
+                "duration": "step",
+                "target": "self"
+              }
+            },
+            {
+              "type": "declare",
+              "optional": true,
+              "what": "color",
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "symbolAdd",
+                    "declared": "match"
+                  }
+                ],
+                "duration": "step",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-34",
+    "name": "獣士ラゴス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2\nカード名に「獣士」と入っている自分のスピリットすべては、相手によって破壊されたとき、疲労状態でフィールドに残ることができる。\nLv2『自分のアタックステップ』\n系統：「極竜」を持つ自分のアルティメットすべてをBP+2000する。",
+    "effects": [
+      {
+        "id": "P14-34-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "nameContains": "獣士"
+        },
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "rested": true
+        },
+        "optional": true
+      },
+      {
+        "id": "P14-34-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "極竜",
+            "kinds": [
+              "ultimate"
+            ]
+          },
+          "amount": 2000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-35",
+    "name": "機動剣聖タンク・モービル・パットン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "ultimate"
+    ],
+    "family": [
+      "剣使",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2【抜刀】『このスピリットの召喚時』\n自分の手札にあるこのスピリットと合体可能な系統：「剣刃」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nLv2\n自分の合体スピリット/合体アルティメットすべてに“【超装甲：赤/黄】このスピリット/アルティメットは、相手の赤/黄のスピリット/アルティメット/ネクサス/マジックの効果を受けない”を与える。",
+    "effects": [
+      {
+        "id": "P14-35-e1",
+        "kind": "triggered",
+        "keyword": "batto",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "declinable": true,
+          "from": "hand",
+          "bravesOnly": true,
+          "familyFilter": "剣刃",
+          "combinableWithSelf": true
+        }
+      },
+      {
+        "id": "P14-35-e2",
+        "kind": "keywordGrant",
+        "levels": [
+          2
+        ],
+        "keyword": "superArmor",
+        "target": "ownAll",
+        "filter": {
+          "combined": true,
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "colors": [
+          "red",
+          "yellow"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "P14-36",
+    "name": "リーフピジョン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "爪鳥",
+      "星魂"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n『お互いのアタックステップ』で召喚されたとき、ボイドからコア1個ずつを、系統：「光導」を持つ自分のスピリットすべてに置く。",
+    "effects": [
+      {
+        "id": "P14-36-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "P14-36-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "anyOf": [
+              {
+                "ownAttackStepNow": true
+              },
+              {
+                "opponentAttackStepNow": true
+              }
+            ]
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "target": "all",
+            "count": 1,
+            "filter": {
+              "family": "光導"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-37",
+    "name": "碧海の剣聖マーマリアン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "green"
+    ],
+    "family": [
+      "剣使",
+      "異合",
+      "創手"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "【合体時】Lv1･Lv2･Lv3『このスピリットの合体アタック時』\n自分はデッキから2枚ドローする。その後、自分は手札1枚を破棄する。\n【連鎖：条件《緑シンボル》】\n(自分の緑シンボルがあるとき、下の効果を続けて発揮する)\n[緑]：ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "P14-37-e1",
+        "kind": "triggered",
+        "keyword": "rensa",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "trash",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "green"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-38",
+    "name": "リューマン・サージェント",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "ultimate"
+    ],
+    "family": [
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにある[リューマン・サージェント]以外のカード名に「リューマン」と入っているスピリットカードかアルティメットカード1枚を手札に戻す。\nLv2【スピリットソウル：赤】\n自分がアルティメットカードを召喚するとき、このスピリットに[赤](赤のシンボル1つ)を追加する。",
+    "effects": [
+      {
+        "id": "P14-38-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "cardType": [
+              "spirit",
+              "ultimate"
+            ],
+            "nameIncludes": "リューマン",
+            "nameExcludes": "リューマン・サージェント"
+          }
+        }
+      },
+      {
+        "id": "P14-38-e2",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          2
+        ],
+        "color": "red",
+        "count": 1,
+        "pick": {
+          "cardType": "ultimate"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-39",
+    "name": "ハイパーノヴァ・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "ultimate"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n自分のアルティメットのUトリガーがヒットしたとき、ヒットしたカードがコスト6以下なら、そのバトルの間、そのアルティメットに究極シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "P14-39-e1",
+        "kind": "fieldEvent",
+        "event": "ownUTriggerHit",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "hitCardPick": {
+          "cost": {
+            "max": 6
+          }
+        },
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "symbolAdd",
+              "color": "ultimate",
+              "count": 1
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-40",
+    "name": "［レイニースキップ］ラン・ブレイセア",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「ラン・ブレイセア」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3『このスピリットの破壊時』\n自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "P14-40-e1",
+        "kind": "activated",
+        "keyword": "onstage",
+        "timing": "attackInstead",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckBottom",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "summon",
+                "from": "hand",
+                "count": 1,
+                "familyFilter": "衣装",
+                "nameIncludes": "ラン・ブレイセア"
+              },
+              {
+                "type": "draw",
+                "count": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "P14-40-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "draw",
+          "count": 1
+        },
+        "optional": false
+      }
+    ]
+  },
+  {
+    "cardId": "P14-41",
+    "name": "星王剣アルフェッカ",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "ultimate"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\n相手の合体スピリットのブレイヴ1つを破壊する。\n自分のライフが3以下のとき、かわりに、相手の合体スピリット/合体アルティメットのブレイヴ1つを破壊する。\n合体条件：コスト3以上のスピリット/アルティメット\n【合体時】『このスピリット/アルティメットの合体アタック時』\n自分の合体スピリット/合体アルティメット1体につき、このスピリット/アルティメットをBP+2000する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "コスト3以上のスピリット/アルティメット",
+    "braveCondition": {
+      "kind": [
+        "spirit",
+        "ultimate"
+      ],
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "P14-41-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownLife",
+            "atMost": 3
+          },
+          "then": {
+            "type": "destroyBrave",
+            "hostKinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "else": {
+            "type": "destroyBrave"
+          }
+        }
+      },
+      {
+        "id": "P14-41-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000,
+              "amountCounter": {
+                "ownSpirits": {
+                  "combined": true,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              "countOnce": true
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-42",
+    "name": "［ミッションスクール］フォンニーナ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C,P",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「フォンニーナ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2･Lv3\nこのスピリットは、相手の効果で破壊されたとき、回復状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "P14-42-e1",
+        "kind": "activated",
+        "keyword": "onstage",
+        "timing": "attackInstead",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckBottom",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "summon",
+                "from": "hand",
+                "count": 1,
+                "familyFilter": "衣装",
+                "nameIncludes": "フォンニーナ"
+              },
+              {
+                "type": "draw",
+                "count": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "P14-42-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "rested": false
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-43",
+    "name": "GODZILLA ゴジラ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+10000する。",
+    "effects": [
+      {
+        "id": "P14-43-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 10000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-44",
+    "name": "ゴジラ［2000］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは破壊されない。\nLv2･Lv3『このスピリットのアタック時』\nBP7000以下の相手のスピリット1体と相手のネクサス1つを破壊する。",
+    "effects": [
+      {
+        "id": "P14-44-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "indestructible"
+        }
+      },
+      {
+        "id": "P14-44-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 7000
+              }
+            },
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-45",
+    "name": "オルガ（フェイズI）",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "P14-46",
+    "name": "オールスタードロー",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "メイン：\n自分はデッキから2枚ドローする。\nフラッシュ：\nこのターンの間、赤のスピリット/アルティメット1体をBP+5000する。",
+    "effects": [
+      {
+        "id": "P14-46-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "draw",
+          "count": 2
+        }
+      },
+      {
+        "id": "P14-46-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 5000
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "count": 1,
+          "filter": {
+            "color": "red",
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-47",
+    "name": "カーテンコール",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット/アルティメット1体を指定する。\nこのターンの間、そのスピリット/アルティメットは自分のライフを減らせない。",
+    "effects": [
+      {
+        "id": "P14-47-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "negateLifeDamageFromTarget",
+          "includeEffects": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-X01",
+    "name": "シャイニング・ペンタン・オーバーレイ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "剣使",
+      "歌鳥",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nカード名に「ペンタン」と入っている自分のスピリットすべては、赤/紫/黄のブレイヴ2つまでと合体できる。\nLv3\nカード名に「ペンタン」と入っている自分のスピリットすべてをBP+3000する。",
+    "effects": [
+      {
+        "id": "P14-X01-e1",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": "ペンタン"
+        },
+        "constraint": {
+          "type": "combineLimit",
+          "limit": 2,
+          "braveColors": [
+            "red",
+            "purple",
+            "yellow"
+          ]
+        }
+      },
+      {
+        "id": "P14-X01-e2",
+        "kind": "aura",
+        "levels": [
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "nameContains": "ペンタン"
+          },
+          "amount": 3000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-X02",
+    "name": "アルティメット・ヒーロードラゴン",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "ultimate"
+    ],
+    "family": [
+      "次代",
+      "翼竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4･Lv5\n自分の究極シンボルすべてを赤のシンボルとしても扱う。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手は可能ならスピリット/アルティメットでブロックする。\n相手のスピリットにブロックされたら、自分はデッキから1枚ドローする。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+    "effects": [
+      {
+        "id": "P14-X02-e1",
+        "kind": "ultimateSymbolAs",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "color": "red"
+      },
+      {
+        "id": "P14-X02-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "opponentMustBlock",
+                  "includeUltimate": true
+                },
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onBlocked",
+                  "targetFilter": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "action": {
+                    "type": "draw",
+                    "count": 1
+                  }
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "cost": {
+            "min": 1
+          }
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "P14-X03",
+    "name": "アルティメット・ギャラクシードラゴン",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "次代",
+      "翼竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 11000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4･Lv5\n自分の究極シンボルすべてを青のシンボルとしても扱う。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、トラッシュに置いたカードのコスト1につき、相手のデッキを上から2枚破棄する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+    "effects": [
+      {
+        "id": "P14-X03-e1",
+        "kind": "ultimateSymbolAs",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "color": "blue"
+      },
+      {
+        "id": "P14-X03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 2,
+              "countCounter": "uTriggerHitCardCost"
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "cost": {
+            "min": 1
+          }
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "P14-X04",
+    "name": "アルティメット・ガンディノス",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "新生",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 14000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 24000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤/青スピリット1体以上】\nLv3･Lv4･Lv5【強襲：2】『このアルティメットのアタック時』\nこのアルティメットは、ターンに2回まで、自分のネクサス1つを疲労させることで回復できる。\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、BP10000以下の相手のスピリット1体を破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤/青スピリット1体以上",
+    "effects": [
+      {
+        "id": "P14-X04-e1",
+        "kind": "keyword",
+        "keyword": "kyoshu",
+        "count": 2,
+        "levels": [
+          3,
+          4,
+          5
+        ]
+      },
+      {
+        "id": "P14-X04-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          },
+          "limitByKeyword": "kyoshu"
+        }
+      },
+      {
+        "id": "P14-X04-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 10000
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": [
+            "red",
+            "blue"
+          ]
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "P14-X05",
+    "name": "闇の導き手ルチル",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [],
+    "family": [
+      "先導者"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "トラッシュにあるこのスピリットカードは、【連鎖】を持つ自分のスピリットが相手によって破壊されたとき、手札に戻る。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のライフが3以下のとき、自分の手札/トラッシュにある系統：「剣刃」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "P14-X05-e1",
+        "kind": "trashReturnOnOwnKeywordSpiritDestroyed",
+        "levels": null,
+        "keyword": "rensa"
+      },
+      {
+        "id": "P14-X05-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "ownLifeAtMost": 3
+        },
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "手札のブレイヴカードを召喚する",
+              "actions": [
+                {
+                  "type": "summon",
+                  "declinable": true,
+                  "from": "hand",
+                  "bravesOnly": true,
+                  "familyFilter": "剣刃"
+                }
+              ]
+            },
+            {
+              "label": "トラッシュのブレイヴカードを召喚する",
+              "actions": [
+                {
+                  "type": "moveCards",
+                  "declinable": true,
+                  "from": "trash",
+                  "dest": "summon",
+                  "count": 1,
+                  "pick": {
+                    "cardType": "brave",
+                    "family": "剣刃"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-X06",
+    "name": "光の導き手ラピス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [],
+    "family": [
+      "先導者"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "トラッシュにあるこのスピリットカードは、【強化】を持つ自分のスピリットが相手によって破壊されたとき、手札に戻る。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のライフが3以下のとき、自分の手札にある系統：「剣使」を持つスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "P14-X06-e1",
+        "kind": "trashReturnOnOwnKeywordSpiritDestroyed",
+        "levels": null,
+        "keyword": "kyoka"
+      },
+      {
+        "id": "P14-X06-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "ownLifeAtMost": 3
+        },
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "declinable": true,
+          "from": "hand",
+          "familyFilter": "剣使"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P14-X07",
+    "name": "龍皇ジークフリード30",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "ultimate",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP3000以下の相手のスピリット/アルティメット30体を破壊する。\nLv3『このスピリットのアタック時』\n自分のスピリット/アルティメットのコスト合計が30以上のとき、BP30000以下の相手のアルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "P14-X07-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 30,
+          "filter": {
+            "maxBp": 3000,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "P14-X07-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownSpiritsCostTotal",
+            "atLeast": 30
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 30000,
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB15-01",
+    "name": "蟻王アント・レス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "怪虫",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "PB",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nさらに、召喚コストに[ソウルコア]を使用していたら、ボイドからコア3個をこのスピリットに置く。\nLv2『このスピリットのアタック時』\n自分のリザーブの[ソウルコア]をトラッシュに置ける。\nそうしたとき、相手のスピリット1体を疲労させる。\nその後、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "PB15-01-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "summonPaidWithSoulCore": true
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 3
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB15-01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "soulCoreToTrash",
+            "from": "reserve"
+          },
+          "costOnly": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "exhaust",
+                "count": 1
+              },
+              {
+                "type": "refresh",
+                "target": "self"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB15-02",
+    "name": "イケメン双子カストル＆ポルックス",
+    "type": "spirit",
+    "colors": [
+      "green",
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "red",
+      "red"
+    ],
+    "family": [
+      "道化"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "PB",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、ボイドからコア2個をこのスピリットに置く。\nまたは、自分はデッキから2枚ドローする。\nLv2『このスピリットのアタック時』\n相手のスピリット1体を疲労させる。\nLv2『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "PB15-02-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "[ソウルコア]をトラッシュに置いてコア2個を置く",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "soulCoreToTrash",
+                    "from": "self"
+                  },
+                  "then": {
+                    "type": "placeCores",
+                    "from": "void",
+                    "to": "spirit",
+                    "target": "self",
+                    "count": 2
+                  }
+                }
+              ]
+            },
+            {
+              "label": "デッキから2枚ドローする",
+              "actions": [
+                {
+                  "type": "draw",
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB15-02-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      },
+      {
+        "id": "PB15-02-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 5000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB15-03",
+    "name": "ステゴレムサウルス",
+    "type": "spirit",
+    "colors": [
+      "blue",
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "地竜",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "PB",
+    "limited": false,
+    "effect": "手札にあるこのスピリットカードは、自分の「相手へのデッキ破棄効果」でマジックカードが破棄されたとき、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3【真・激突】『このスピリットのアタック時』\n相手は可能ならスピリット/アルティメットでブロックする。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメットにブロックされたとき、そのスピリット/アルティメットのコスト1につき、相手のデッキを上から1枚破棄する。",
+    "effects": [
+      {
+        "id": "PB15-03-e1",
+        "kind": "freeSummonFromHandOnOwnDeckMill",
+        "levels": null,
+        "magicOnly": true
+      },
+      {
+        "id": "PB15-03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "opponentMustBlock",
+              "includeUltimate": true
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      },
+      {
+        "id": "PB15-03-e3",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 1,
+          "countCounter": "blockerCost"
+        },
+        "heading": "attack",
+        "eventTarget": "ignore"
+      }
+    ]
+  },
+  {
+    "cardId": "PB15-04",
+    "name": "ゴールデンハンマー",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "PB",
+    "limited": false,
+    "effect": "合体条件：コスト5以上のスピリット/アルティメット\n【合体時】\n自分のスピリット/アルティメットが「相手へのデッキ破棄効果」を発揮したとき、相手の効果で1枚も破棄できなければ、このターンの間、そのスピリット/アルティメットはブロックされない。\n【合体時】『このスピリット/アルティメットのアタック時』\nお互いのトラッシュにあるカードすべては、この効果以外の一切の効果を受けず、その効果を使えない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "コスト5以上のスピリット/アルティメット",
+    "effects": [
+      {
+        "id": "PB15-04-e1",
+        "kind": "fieldEvent",
+        "event": "ownDeckMillPrevented",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "unblockable",
+              "opponentOnly": true
+            }
+          ],
+          "duration": "turn",
+          "target": "self"
+        }
+      },
+      {
+        "id": "PB15-04-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "whileSelfAttacking": true,
+        "constraint": {
+          "type": "trashFrozen"
+        }
+      }
+    ],
+    "braveCondition": {
+      "minCost": 5
+    }
+  },
+  {
+    "cardId": "SJ14-01",
+    "name": "究極最強ドラゴン",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "新生",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手は可能ならブロックする。ただし、アルティメットはブロックしなくてもよい。\n相手のスピリットにブロックされたら、相手のライフのコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "SJ14-01-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "opponentMustBlock"
+                },
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onBlocked",
+                  "targetFilter": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "action": {
+                    "type": "lifeCrush",
+                    "count": 1
+                  }
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-02",
+    "name": "アルティメット・ジークフリード・ネオ",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "新生",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 11000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 21000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤スピリット1体以上】\n手札にあるこのアルティメットカードは、カード名に「ジークフリード」と入っている自分のスピリット/アルティメットが相手によって破壊されたとき、コストを支払わずに召喚できる。\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手は可能ならブロックする。\nただし、アルティメットはブロックしなくてもよい。\n相手のスピリットにブロックされたら、相手のライフのコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "SJ14-02-e1",
+        "kind": "freeSummonFromHandOnOwnSpiritDestroyed",
+        "levels": null,
+        "filter": {
+          "nameContains": "ジークフリード",
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "byOpponent": true
+      },
+      {
+        "id": "SJ14-02-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "opponentMustBlock"
+                },
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onBlocked",
+                  "targetFilter": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "action": {
+                    "type": "lifeCrush",
+                    "count": 1
+                  }
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-03",
+    "name": "アルティメット・ジークフリード・アッシュ",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "新生",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 11000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットが相手のスピリットにブロックされたら、相手のライフのコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv5\nカード名に「ジークフリード」と入っている自分のスピリット/アルティメットが相手によって破壊されたとき、ボイドからコア1個を自分のライフに置く。",
+    "summonConditionText": "自分の赤スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "SJ14-03-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onBlocked",
+                  "targetFilter": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "action": {
+                    "type": "lifeCrush",
+                    "count": 1
+                  }
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SJ14-03-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          5
+        ],
+        "byOpponentOnly": true,
+        "subjectFilter": {
+          "nameContains": "ジークフリード",
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-04",
+    "name": "究極北斗アポロドラゴン・ベネト",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "新生",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットの召喚時』\nUトリガーがヒットしたとき、自分の手札にある、コスト6以下の赤のスピリットカード1枚を、コストを支払わずに召喚できる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『自分のアタックステップ』\n系統：「竜人」/「星竜」を持つ自分のスピリットすべてをBP+3000する。",
+    "summonConditionText": "自分の赤スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "count": 1,
+              "dest": "summon",
+              "ask": true,
+              "pick": {
+                "cardType": "spirit",
+                "color": "red",
+                "cost": {
+                  "max": 6
+                }
+              }
+            }
+          ]
+        },
+        "id": "SJ14-04-e1"
+      },
+      {
+        "kind": "aura",
+        "levels": [
+          4,
+          5
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": [
+              "竜人",
+              "星竜"
+            ]
+          },
+          "amount": 3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        },
+        "id": "SJ14-04-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-05",
+    "name": "究極北斗アポロドラゴン・アリオト",
+    "type": "ultimate",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "新生",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の紫スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットの召喚時』\nUトリガーがヒットしたとき、自分の手札にある、コスト6以下の紫のスピリットカード1枚を、コストを支払わずに召喚できる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『自分のアタックステップ』\n系統：「呪鬼」/「冥主」を持つ自分のスピリットが相手によって破壊されたとき、相手のスピリットのコア1個を相手のリザーブに置く。",
+    "summonConditionText": "自分の紫スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "purple"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "count": 1,
+              "dest": "summon",
+              "ask": true,
+              "pick": {
+                "cardType": "spirit",
+                "color": "purple",
+                "cost": {
+                  "max": 6
+                }
+              }
+            }
+          ]
+        },
+        "id": "SJ14-05-e1"
+      },
+      {
+        "id": "SJ14-05-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          4,
+          5
+        ],
+        "byOpponentOnly": true,
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": [
+            "呪鬼",
+            "冥主"
+          ]
+        },
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "count": 1,
+          "target": "spread"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-06",
+    "name": "究極北斗アポロドラゴン・ミザール",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "新生",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の緑スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットの召喚時』\nUトリガーがヒットしたとき、自分の手札にある、コスト6以下の緑のスピリットカード1枚を、コストを支払わずに召喚できる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『自分のアタックステップ』\n系統：「剣獣」/「爪鳥」を持つ自分のスピリットがアタックしたとき、相手のスピリット1体を疲労させる。",
+    "summonConditionText": "自分の緑スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "green"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "count": 1,
+              "dest": "summon",
+              "ask": true,
+              "pick": {
+                "cardType": "spirit",
+                "color": "green",
+                "cost": {
+                  "max": 6
+                }
+              }
+            }
+          ]
+        },
+        "id": "SJ14-06-e1"
+      },
+      {
+        "id": "SJ14-06-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          4,
+          5
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": [
+            "剣獣",
+            "爪鳥"
+          ]
+        },
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-07",
+    "name": "究極北斗アポロドラゴン・フェクダ",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "新生",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の白スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットの召喚時』\nUトリガーがヒットしたとき、自分の手札にある、コスト6以下の白のスピリットカード1枚を、コストを支払わずに召喚できる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『相手のアタックステップ』\n系統：「甲竜」/「武装」を持つ自分のスピリットすべてをBP+3000する。",
+    "summonConditionText": "自分の白スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "white"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "count": 1,
+              "dest": "summon",
+              "ask": true,
+              "pick": {
+                "cardType": "spirit",
+                "color": "white",
+                "cost": {
+                  "max": 6
+                }
+              }
+            }
+          ]
+        },
+        "id": "SJ14-07-e1"
+      },
+      {
+        "kind": "aura",
+        "levels": [
+          4,
+          5
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": [
+              "甲竜",
+              "武装"
+            ]
+          },
+          "amount": 3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "opponent"
+          }
+        },
+        "id": "SJ14-07-e2"
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-08",
+    "name": "究極北斗アポロドラゴン・メグレズ",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "新生",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の黄スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットの召喚時』\nUトリガーがヒットしたとき、自分の手札にある、コスト6以下の黄のスピリットカード1枚を、コストを支払わずに召喚できる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『相手のアタックステップ』\n系統：「想獣」/「天霊」を持つ自分のスピリットすべては、相手の効果で破壊されたとき、疲労状態でフィールドに残る。",
+    "summonConditionText": "自分の黄スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "yellow"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "count": 1,
+              "dest": "summon",
+              "ask": true,
+              "pick": {
+                "cardType": "spirit",
+                "color": "yellow",
+                "cost": {
+                  "max": 6
+                }
+              }
+            }
+          ]
+        },
+        "id": "SJ14-08-e1"
+      },
+      {
+        "id": "SJ14-08-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          4,
+          5
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "family": [
+            "想獣",
+            "天霊"
+          ]
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "revived": {
+          "rested": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-09",
+    "name": "究極北斗アポロドラゴン・メラク",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "新生",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の青スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットの召喚時』\nUトリガーがヒットしたとき、自分の手札にある、コスト6以下の青のスピリットカード1枚を、コストを支払わずに召喚できる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『相手のターン』\n系統：「闘神」/「獣頭」を持つ自分のスピリットがいる間、相手はターンに1回しかマジックカードを使用できない。",
+    "summonConditionText": "自分の青スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "blue"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "count": 1,
+              "dest": "summon",
+              "ask": true,
+              "pick": {
+                "cardType": "spirit",
+                "color": "blue",
+                "cost": {
+                  "max": 6
+                }
+              }
+            }
+          ]
+        },
+        "id": "SJ14-09-e1"
+      },
+      {
+        "id": "SJ14-09-e2",
+        "kind": "magicRestriction",
+        "levels": [
+          4,
+          5
+        ],
+        "restriction": "oncePerTurnOpponent",
+        "requireOwnFamily": [
+          "闘神",
+          "獣頭"
+        ],
+        "turn": "opponent"
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-10",
+    "name": "アルティメット・クーロン",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "新生",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の白スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのブロック時』\nUトリガーがヒットしたとき、このアルティメットをBP+8000する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『このアルティメットのブロック時』\nBPを比べ相手のスピリットだけを破壊したとき、このアルティメットは回復する。",
+    "summonConditionText": "自分の白スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "white"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "SJ14-10-e1",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "use",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 8000
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SJ14-10-e2",
+        "kind": "triggered",
+        "trigger": "onBattleWin",
+        "heading": "block",
+        "levels": [
+          4,
+          5
+        ],
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        },
+        "optional": false
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-11",
+    "name": "セイクリッド・ブラスター",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのバトル時』\nこのスピリットをBP+2000する。\nLv2･Lv3『このスピリットのブロック時』\n相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "SJ14-11-e1",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "use",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      },
+      {
+        "id": "SJ14-11-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        },
+        "optional": false
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-12",
+    "name": "邪神龍ドゥーム・ドラゴン",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "次代",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 11000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 18000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 23000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4･Lv5『このアルティメットの召喚時』\n自分の手札かトラッシュにある[獣竜アルドゥーム]と[鳥竜エルドゥーム]1枚ずつを、コストを支払わずに召喚できる。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このターンの間、自分の[獣竜アルドゥーム]と[鳥竜エルドゥーム]すべてをBP+15000する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+    "effects": [
+      {
+        "id": "SJ14-12-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "declinable": true,
+          "from": "hand",
+          "alsoFrom": "trash",
+          "count": 2,
+          "namePair": [
+            "獣竜アルドゥーム",
+            "鳥竜エルドゥーム"
+          ]
+        }
+      },
+      {
+        "id": "SJ14-12-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 15000
+                }
+              ],
+              "duration": "turn",
+              "side": "own",
+              "all": true,
+              "filter": {
+                "nameContains": [
+                  "獣竜アルドゥーム",
+                  "鳥竜エルドゥーム"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "cost": {
+            "min": 1
+          }
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "SJ14-13",
+    "name": "獣竜アルドゥーム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP3000以下の相手のスピリット1体を破壊する。\n自分の[邪神龍ドゥーム・ドラゴン]がいるとき、さらに、BP10000以下の相手のスピリット1体を破壊する。\nLv2･Lv3『自分のアタックステップ』\n自分の[邪神龍ドゥーム・ドラゴン]すべてに赤のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "SJ14-13-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "nameContains": "邪神龍ドゥーム・ドラゴン",
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "eachFilter": [
+              {
+                "maxBp": 3000
+              },
+              {
+                "maxBp": 10000
+              }
+            ]
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 3000
+            }
+          }
+        }
+      },
+      {
+        "id": "SJ14-13-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": "邪神龍ドゥーム・ドラゴン",
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "color": "red",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-14",
+    "name": "鳥竜エルドゥーム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\nこのスピリットか自分の[邪神龍ドゥーム・ドラゴン]がアタックしたとき、自分はデッキから1枚ドローする。\nLv2･Lv3『自分のアタックステップ』\n自分の[邪神龍ドゥーム・ドラゴン]がいる間、このスピリットをBP+10000する。",
+    "effects": [
+      {
+        "id": "SJ14-14-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "selfOnly": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "SJ14-14-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "nameContains": "邪神龍ドゥーム・ドラゴン",
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "SJ14-14-e3",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 10000,
+          "condition": {
+            "ownSpiritMatches": {
+              "nameContains": "邪神龍ドゥーム・ドラゴン",
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-15",
+    "name": "カルネージテンペスト",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "ultimate"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "フラッシュ：\n相手の合体スピリットすべての「合体時BP+」を0として扱い、BP5000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "SJ14-15-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "braveBpBonusZero"
+                }
+              ],
+              "duration": "effect"
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 5000
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-16",
+    "name": "聖騎士セイクリッド・ブレイダー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "手札にあるこのスピリットカードは、自分の[セイクリッド・ブラスター]が相手によって破壊されたとき、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3\nこのスピリットは、[聖剣セイクリッドソード]と[聖盾セイクリッドシールド]1つずつと合体できる。\n【合体時】Lv2･Lv3『このスピリットのバトル時』\nBPを比べ相手のスピリット/アルティメットを破壊したとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "SJ14-16-e1",
+        "kind": "freeSummonFromHandOnOwnSpiritDestroyed",
+        "levels": null,
+        "filter": {
+          "nameContains": "セイクリッド・ブラスター",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "byOpponent": true
+      },
+      {
+        "id": "SJ14-16-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "combineLimit",
+          "limit": 2,
+          "braveNames": [
+            "聖剣セイクリッドソード",
+            "聖盾セイクリッドシールド"
+          ]
+        }
+      },
+      {
+        "id": "SJ14-16-e3",
+        "kind": "triggered",
+        "trigger": "onBattleDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "opponentLifeToReserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-17",
+    "name": "聖剣セイクリッドソード",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【合体時】『このスピリットのバトル時』\nこのスピリットをBP+2000する。\n相手のアルティメットとバトルしたとき、さらに、このスピリットをBP+3000する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "effects": [
+      {
+        "id": "SJ14-17-e1",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "levels": null,
+        "eventTarget": "use",
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      },
+      {
+        "id": "SJ14-17-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "levels": null,
+        "eventTarget": "use",
+        "whileCombined": true,
+        "optional": false,
+        "condition": {
+          "battleOpponentMatches": {
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        },
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ],
+    "braveCondition": {
+      "minCost": 4
+    }
+  },
+  {
+    "cardId": "SJ14-18",
+    "name": "聖盾セイクリッドシールド",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【合体時】【超装甲：赤】\nこのスピリットは、相手の赤のスピリット/アルティメット/ネクサス/マジックの効果を受けない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "effects": [
+      {
+        "id": "SJ14-18-e1",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": null,
+        "whileCombined": true,
+        "colors": [
+          "red"
+        ]
+      }
+    ],
+    "braveCondition": {
+      "minCost": 4
+    }
+  },
+  {
+    "cardId": "SJ14-19",
+    "name": "セイクリッドスラッシュ",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "フラッシュ：\n自分のスピリット1体を回復させる。\n回復したスピリットが合体スピリットのとき、さらに、このターンの間、そのスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "SJ14-19-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "refresh",
+          "thenBpIfCombined": 5000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-20",
+    "name": "究極騎士ジークフリード",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "新生",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の白スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、自分の[聖騎士セイクリッド・ブレイダー]1体を回復させ、このアルティメットは相手のスピリットからブロックされない。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5【重装甲：赤/白/青】\nこのアルティメットは、相手の赤/白/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。",
+    "summonConditionText": "自分の白スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "white"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "SJ14-20-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "refresh",
+              "filter": {
+                "nameIs": "聖騎士セイクリッド・ブレイダー"
+              }
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "unblockable",
+                  "from": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "opponentOnly": true
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SJ14-20-e2",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          4,
+          5
+        ],
+        "colors": [
+          "red",
+          "white",
+          "blue"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-21",
+    "name": "アルティメット・ロード・ドラゴン",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "新生",
+      "戦竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤/白スピリット1体以上】\n【バースト：自分のライフ減少後】\nこのアルティメットカードを召喚する。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、バトル終了時、自分の手札にあるバースト効果を持つカード1枚をセットすることで、相手のライフのコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤/白スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": [
+            "red",
+            "white"
+          ]
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "SJ14-21-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "SJ14-21-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onBattleEnd",
+                  "optional": true,
+                  "action": {
+                    "type": "pay",
+                    "cost": {
+                      "type": "setBurstFromHand"
+                    },
+                    "then": {
+                      "type": "lifeCrush",
+                      "count": 1
+                    }
+                  }
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-22",
+    "name": "エクス・ワン・ケンゴー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\nBP合計5000まで相手のスピリットを好きなだけ破壊する。\nこの効果発揮後、このスピリットカードを召喚する。\nLv2･Lv3『このスピリットのアタック時』\n回復状態の相手のスピリット1体を指定し、そのスピリットにアタックできる。",
+    "effects": [
+      {
+        "id": "SJ14-22-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": "any",
+              "budget": {
+                "by": "bp",
+                "amount": 5000
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SJ14-22-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "recovered"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-23",
+    "name": "エクス・ドス・モンキ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "ultimate"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット/アルティメット破壊後】\nこのスピリットカードを召喚する。\nLv1･Lv2【スピリットソウル：赤赤】\n自分がアルティメットカードを召喚するとき、このスピリットに[赤][赤](赤のシンボル2つ)を追加する。",
+    "effects": [
+      {
+        "id": "SJ14-23-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "SJ14-23-e2",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "color": "red",
+        "count": 2,
+        "pick": {
+          "cardType": "ultimate"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-24",
+    "name": "エクス・キジ・トリア",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "red"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【バースト：相手のスピリット/アルティメットのアタック後】\nこのスピリットカードを召喚する。\nその後、自分のアルティメットがいるとき、このターンの間、自分のスピリット/アルティメット1体をBP+2000する。\nLv2『相手のスタートステップ』\n自分のバーストをセットしていないとき、自分の手札にあるバースト効果を持つカード1枚をセットできる。",
+    "effects": [
+      {
+        "id": "SJ14-24-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "kinds": [
+                      "ultimate"
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 2000
+                  }
+                ],
+                "duration": "turn",
+                "side": "own",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SJ14-24-e2",
+        "kind": "step",
+        "step": "start",
+        "turn": "opponent",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "ownBurstSet": false
+        },
+        "optional": true,
+        "action": {
+          "type": "setBurstFromHand"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-25",
+    "name": "アルティメット・グレイザー",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 15000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X,SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の白スピリット1体以上】\n【バースト：自分のライフ減少後】\nこのカードをコストを支払わずに召喚する。\nLv3･Lv4･Lv5【重装甲：∞】\nこのアルティメットは、相手のフィールドにあるシンボルの色の相手のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック/ブロック時』\nUトリガーがヒットしたとき、相手のスピリット1体を手札に戻す。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の白スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "white"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "SJ14-25-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "SJ14-25-e2",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "colorsFrom": "opponentFieldSymbols"
+      },
+      {
+        "id": "SJ14-25-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "SJ14-25-e4",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "use",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-26",
+    "name": "アルティメット・ベルペンタン",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "次代",
+      "皇獣",
+      "歌鳥"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 5,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、ヒットしたカードのコストが0/1/2なら、自分はデッキから2枚ドローする。\n3/4なら、ボイドからコア1個を自分のライフに置く。\n5以上なら、このアルティメットはLv3以下の相手のスピリット/アルティメットからブロックされない。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "cost": {
+            "min": 1
+          }
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "SJ14-26-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "if",
+              "cond": {
+                "uTriggerHitCost": {
+                  "max": 2
+                }
+              },
+              "then": {
+                "type": "draw",
+                "count": 2
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "uTriggerHitCost": {
+                  "min": 3,
+                  "max": 4
+                }
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 1
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "uTriggerHitCost": {
+                  "min": 5
+                }
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "unblockable",
+                    "from": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ],
+                      "level": [
+                        1,
+                        2,
+                        3
+                      ]
+                    },
+                    "opponentOnly": true
+                  }
+                ],
+                "duration": "battle",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-27",
+    "name": "アルティメット・シャイニングドラゴン",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "新生",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 14000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、BP5000以下の相手のスピリット1体を破壊することで、自分の手札にある赤のブレイヴカード1枚を、コストを支払わずに召喚する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『このアルティメットのアタック時』\nこのアルティメットのUトリガーの「BP破壊効果」の上限を+10000する。",
+    "summonConditionText": "自分の赤スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "SJ14-27-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "uTriggerDestroyBpBonus",
+              "amount": 10000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      },
+      {
+        "id": "SJ14-27-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "maxBp": 5000
+                }
+              },
+              "then": {
+                "type": "summon",
+                "from": "hand",
+                "bravesOnly": true,
+                "colorFilter": "red"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-28",
+    "name": "星海槍アスピディスケ",
+    "type": "brave",
+    "colors": [
+      "blue",
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue",
+      "green"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "合体条件：コスト3以上のスピリット/アルティメット\n【合体時】『このスピリットの合体アタック時』\nコスト4以下の相手のスピリット1体を破壊する。\n【合体時】『このアルティメットの合体アタック時』\n相手の合体していないスピリット1体を疲労させる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "コスト3以上のスピリット/アルティメット",
+    "braveCondition": {
+      "kind": [
+        "spirit",
+        "ultimate"
+      ],
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "SJ14-28-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "kinds": [
+                "spirit"
+              ]
+            }
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 4
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "SJ14-28-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 1,
+            "filter": {
+              "uncombined": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ14-29",
+    "name": "ゴジラ［1995］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP12000以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "SJ14-29-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 12000,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

@@ -26,13 +26,11 @@
 - 画像は手元に取得・縮小済み。**バケット（bs-web-card-images）へ上げるのはユーザーに確かめてから**
 - 進め方（次の弾も同じ）：`npx tsx scripts/notation-groups.ts <弾>` で同じ表記を1回で書く単位にまとめ、単位表 → 実装役（同時2体）→ `merge-set.ts <弾>`
 
-### 進行中：プロモ（P14・SJ14・EX13・PB15）の取り込み（ワークツリー promo14・ブランチ `feat/promo14-cards`。#798 の上に積む。2026-12-04〜）
+### 進行中：プロモ（P14・SJ14・EX13・PB15）の PR（ブランチ `feat/promo14-cards`。#798 の上に積んだ。2026-12-04）
 
-- 表：`docs/design/PROMO14_PLAN_P14.md`・`PROMO14_PLAN_SJ.md`（読みの行は確定規則・前例・効果文で決まるので、聞かずに確定した）。単位表：`docs/design/PROMO14_UNITS.md`
-- 済み：u01・u02・u03・u07。実装指示書は scratchpad の `pu<NN>_prompt.md`（消えていたら単位表から作り直す）
-- 残り：u04・u05・u06・u08（u05 の F6 を使う）・u09（F13 は記録の枠で運ばない）・u10・u11（u05 の F12 を使う）と、ネクサスの消滅（Q19858。sweepLevelCostDepletion がスピリットしか見ない。BS15 の levelCostMod も消滅しない既存の不具合）
-- 既知の制限：【オンステージ】の召喚の候補は手札だけ（手元を含めない。衣装のカードがまだプールに無い）
-- Mistral は Vibe 枠・API 枠とも 402 で使えない（12-04）。委譲は Claude の Sonnet
+- 99枚すべて実装済み。#798 がマージされたら main を取り込み、squash の衝突を解く（squash マージ後は上の PR が衝突する。main を取り込み ours で解いてから、戻ったものを消す）
+- 表 `docs/design/PROMO14_PLAN_*.md`・単位表 `PROMO14_UNITS.md` はマージ後に消すか archive へ
+- 画像は手元に取得・縮小済み。バケットへ上げるのはユーザーの確認後。EX13-10〜13 は公式に画像が無い
 
 ### 次の PR：期間の書いていない「アタック時／ブロック時」の BP+ を常時効果にする（2026-12-03 ユーザー決定。BS25 とは別の PR）
 
