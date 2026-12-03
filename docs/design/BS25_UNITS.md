@@ -122,3 +122,7 @@
 11. 047-3「このスピリットを破壊することで、そのスピリットを疲労状態でフィールドに残す」: reviveOnDestroy の cost に「発生源自身を破壊する」が書けるか。
 12. 013-2 と X04-2: ヒット効果の召喚枚数を、013 の効果から X04-2 の summon の引数で渡せるか（state に置かない）。
 13. 処理順の表が「無い」としていたもののうち、BS24 で既に入っていたもの: ownUltimateAttacked（004-3）・ownSpiritSummoned のアルティメット（036-1）・ownUTriggerHit（050-2・066-2）・ownSpiritBlocked の partnerFilter（064-2）・treatAsUnblocked levelAtLeastBlocker（061-2）・maxBp:"selfBp"（053-2）・uTriggerGuard（019-1）・onMilledFromDeck の alsoByOpponentUTrigger（042-1・080-1）。表の読みと器の現状の食い違いはこの通り。
+
+## 4. 実装の記録
+
+- D1：13枚を入れた（2026-12-03、Large 4）。**X05 ビャク・ガロウは外した**：X05-4「バトル解決時（BP を比べる前）にデッキの下に戻す」の予約が既存の atBattleEnd（BP 比較後）・onBattleResolve（ブロックされないと来ない）のどちらでも書けない。確かめること 8 と合わせて、予約の部品を作る単位で入れる
