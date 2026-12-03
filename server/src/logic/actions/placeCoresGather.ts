@@ -155,6 +155,8 @@ export function placeCoresGather(ctx: ActionCtx, action: WidePlaceCores): void {
         if (pick !== undefined) {
             const src = sourcesOf(ctx, action).find((s) => s.key === pick)
             if (src) gathered += take(ctx, src, Math.min(Math.max(0, Number(chosenOption) || 0), src.cap, need - gathered))
+            // 取り元が1つで「好きなだけ」なら、選んだ個数で終える（続けるかを聞き直さない）
+            if (optional && sourcesOf(ctx, action).length <= 1) return finish(ctx, action, gathered, lifeTaken())
         } else {
             const src = sourcesOf(ctx, action).find((s) => s.label === chosenOption)
             if (src) {
@@ -181,10 +183,11 @@ export function placeCoresGather(ctx: ActionCtx, action: WidePlaceCores): void {
             gathered += t
             continue
         }
-        // 取り元が1つだけで必須なら、聞くのは個数だけ
-        if (srcs.length === 1 && !optional) {
+        // 取り元が1つだけなら、聞くのは個数だけ（「好きなだけ」は「やめる」も出す）
+        if (srcs.length === 1) {
             const src = srcs[0]!
-            requestChoice(state, owner, `${sourceName}：${src.label.split("：")[0]}から置くコアの数を選んでください（最大${Math.min(src.cap, need - gathered)}個）`, [], false, next({ gatherPick: src.key }), self, "option", Array.from({ length: Math.min(src.cap, need - gathered) }, (_, i) => String(i + 1)), undefined, true)
+            const counts = Array.from({ length: Math.min(src.cap, need - gathered) }, (_, i) => String(i + 1))
+            requestChoice(state, owner, `${sourceName}：${src.label.split("：")[0]}から置くコアの数を選んでください（最大${Math.min(src.cap, need - gathered)}個）`, [], false, next({ gatherPick: src.key }), self, "option", optional ? [...counts, "やめる"] : counts, undefined, true)
             return
         }
         requestChoice(state, owner, `${sourceName}：コアを取る場所を選んでください（あと${need - gathered}個${optional ? "まで" : ""}）`, [], false, next(), self, "option", [...srcs.map((s) => s.label), ...(optional ? ["やめる"] : [])])
