@@ -1,12 +1,28 @@
 // levelCostMod（BS09-017・BS15-X02・BS15-015）が、これから出すカードの置くコアに足す数。
 // 場の個体への加算は continuous.ts（levelCostBonusContinuous）が行うので、召喚・配置で置く数もここで同じ判定に揃える
 // （揃えないと、置いた瞬間に維持コアが足りず消滅する。2026-11-24 ユーザー報告）
-import type { CardData, PlayerId } from "../../server/src/type"
+import type { CardData, CardInstance, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { currentLevel, effectSources } from "./level"
 import { entryActive } from "./effectStop"
 import { minLevelCores } from "./activation"
+import { continuousEffectReaches } from "./resistance"
+
+function provisionalInstance(cardData: CardData): CardInstance {
+    return {
+        instanceId: "provisional",
+        cardId: cardData.cardId,
+        cores: minLevelCores(cardData),
+        isRested: false,
+        summonedTurn: 0,
+        tempBpBuff: 0,
+        immuneToOpponentThisTurn: false,
+        blockConstraintNegatedThisTurn: false,
+        tempAlsoCosts: [],
+        timedColors: [],
+    }
+}
 
 export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: CardData): number {
     // ブレイヴ単体は field.spirits に載るのでスピリット扱い
@@ -23,10 +39,15 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
             }
         }
     }
-    // 期間つき（levelCostUp）。これから出すカードには【装甲】の判定をしない（場の個体と違い、持つ耐性を引けないため）
+    // 期間つき（levelCostUp）。これから出すスピリットの【装甲】は、同じ判定（continuousEffectReaches）に仮の個体を通して見る。
+    // 簡略化：他の継続効果が付与する装甲（armorColorsGranted）は仮の個体に載らないので防げない
     for (const r of board.timedEffects) {
         if (r.target.kind !== "rule" || (r.target.pid !== undefined && r.target.pid !== pid)) continue
-        for (const c of r.content) if (c.type === "levelCostUp" && !nexus) sum += c.amount
+        for (const c of r.content) {
+            if (c.type !== "levelCostUp" || (c.nexus === true) !== nexus) continue
+            if (!nexus && !continuousEffectReaches(board, pid, provisionalInstance(cardData), { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors })) continue
+            sum += c.amount
+        }
     }
     return sum
 }

@@ -432,6 +432,28 @@
        "duration": "turn",
        "all": true
       }
+     ],
+     "hitBonus": [
+      {
+       "need": 1,
+       "pick": {
+        "cardType": "spirit"
+       },
+       "actions": [
+        {
+         "type": "timedEffect",
+         "content": [
+          {
+           "type": "levelCostUp",
+           "amount": 1,
+           "nexus": true
+          }
+         ],
+         "duration": "turn",
+         "all": true
+        }
+       ]
+      }
      ]
     }
    },

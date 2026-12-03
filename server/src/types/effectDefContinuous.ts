@@ -805,8 +805,10 @@ export type EffectDefContinuous =
           id: string
           kind: "ownMagicColorless" // 自分が使用する指定色のマジックの色を無いものとして扱う
           levels: number[] | null
-          color: Color
-          whileBattling: true // selfInBattleと同じ判定だが、フィールドに名前がある方が読みやすいため別名
+          color?: Color // 省略＝すべての色
+          whileBattling?: true // selfInBattleと同じ判定だが、フィールドに名前がある方が読みやすいため別名
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          useOnly?: true // バーストの発動には及ばない（Q17877：バーストの発動は使用ではない）。省略した BS15-015 は発動にも及ぶ
       }
     | {
           id: string

@@ -418,6 +418,10 @@ export function fireTrigger(
             } else if ("selfHasBraveNamed" in effect.condition) {
                 const wanted = effect.condition.selfHasBraveNamed
                 if (!bravesOf(state.players[owner], selfInstance).some((b) => getCard(b.cardId).name === wanted)) return false
+            } else if ("selfHasBraveFamily" in effect.condition) {
+                const f = effect.condition.selfHasBraveFamily
+                const wanted = Array.isArray(f) ? f : [f]
+                if (!bravesOf(state.players[owner], selfInstance).some((b) => getCard(b.cardId).family.some((x) => wanted.includes(x)))) return false
             } else if ("selfSummonedByFushi" in effect.condition) {
                 // BS13-014闇騎士アグラヴェイン：その召喚が【不死】によるものだったときのみ発火
                 if (byFushi !== true) return false

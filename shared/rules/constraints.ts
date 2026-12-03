@@ -368,8 +368,8 @@ export function hasSuperArmorAgainst(board: Board, inst: CardInstance, sourceCol
     }
     // 継続付与の【超装甲】（kind:"keywordGrant"のkeyword:"superArmor"。BS25-067）
     const instPid = battlerOwnerOf(board, inst)
+    // 発生源自身にも掛かる（P14-35：合体しているこのスピリット自身も含む。Q19862）
     for (const source of effectSources(board, instPid)) {
-        if (source.instanceId === inst.instanceId) continue
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "keywordGrant" || effect.keyword !== "superArmor") continue
@@ -1292,8 +1292,9 @@ export function timedRecordsOn(
 ): Board["timedEffects"] {
     const p1 = board.players.p1.field
     const pid: PlayerId = p1.spirits.includes(inst) || p1.nexuses.includes(inst) ? "p1" : "p2"
-    // 「〜のスピリットすべて」の記録はスピリットにだけ当たる（ネクサスは1体指定の記録でだけ受ける）
+    // 「〜のスピリットすべて」の記録はスピリットにだけ当たる（ネクサスは1体指定の記録か、levelCostUp の nexus 指定でだけ受ける）
     const isSpirit = board.players[pid].field.spirits.includes(inst)
+    const isNexus = board.players[pid].field.nexuses.includes(inst)
     return board.timedEffects.filter((r) => {
         if (pick && !pick(r)) return false
         const t = r.target
@@ -1302,7 +1303,7 @@ export function timedRecordsOn(
             : t.kind === "braveHost"
               ? bravesOf(board.players[pid], inst).some((b) => b.instanceId === t.braveInstanceId)
               : t.kind === "rule" &&
-                isSpirit &&
+                (r.content.some((c) => c.type === "levelCostUp" && c.nexus === true) ? isNexus : isSpirit) &&
                 (t.pid === undefined || t.pid === pid) &&
                 matchesTarget(board, pid, inst, t.filter, t.selfInstanceId) &&
                 (!resist || continuousEffectReaches(board, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors }))

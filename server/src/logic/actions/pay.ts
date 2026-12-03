@@ -114,7 +114,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     lendSelfThisTurn: () => true,
     // 『破壊時』の中で破壊を取り消して残る（BS25-009）：発生源自身が破壊待機中のときだけ払える
-    remainOnFieldSelf: (_state, _owner, self) => self !== null && self.waiting?.kind === "destroy",
+    remainOnFieldSelf: (_state, _owner, self) => self !== null && (self.waiting?.kind === "destroy" || self.waiting?.kind === "vanish"),
     // 「このバトルが終了したとき、アタックステップを終了する」は予約するだけなので、いつでも成立する（SD10-015）
     endAttackStepAfterBattle: () => true,
     // peekOpponentHand：相手の手札が1枚以上あるか

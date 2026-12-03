@@ -501,15 +501,22 @@ export function findSokuFreeSummonSource(board: Board, pid: PlayerId): string | 
 // 軽減・コスト計算には使わないこと）。マジックの効果解決時のsrcColorsと【氷壁】の色判定の両方で使う。
 // バーストで発揮する同色のマジックにも及ぶ（呼び出し側がバーストのresolveAction経路でも使う）。
 // BS15_PLAN.md §7.3
-export function magicEffectiveColors(board: Board, pid: PlayerId, cardData: CardData): Color[] {
+// viaBurst：バーストの発動（「使用」ではない。Q17877）から呼ぶとき true。useOnly の継続効果はそこでは働かない
+export function magicEffectiveColors(board: Board, pid: PlayerId, cardData: CardData, viaBurst?: true): Color[] {
     if (cardData.type !== "magic") return cardData.colors
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "ownMagicColorless") continue
             if (!entryActive(board, pid, source, effect, level)) continue
-            if (!cardData.colors.includes(effect.color)) continue
+            if (effect.color !== undefined && !cardData.colors.includes(effect.color)) continue
             if (effect.whileBattling && !isSelfInBattle(board, source.instanceId)) continue
+            if (effect.useOnly && viaBurst) continue
+            if (effect.phaseTurn) {
+                if (board.phase !== effect.phaseTurn.phase) continue
+                if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
+                if (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer) continue
+            }
             noteCoverage(effect, "ownMagicColorless")
             return []
         }

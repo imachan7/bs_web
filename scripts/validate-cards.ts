@@ -51,7 +51,7 @@ const TRIGGER_QUOTE_WORDS: Record<string, string[]> = {
     onDeploy: ["配置時"],
     onAttack: ["アタック時", "アタック/ブロック"],
     onDestroy: ["破壊時"],
-    onVanish: ["消滅時"],
+    onVanish: ["消滅時", "消滅/破壊時"],
     onBlock: ["ブロック時", "バトル時"],
     onBlocked: ["アタック時", "ブロック時", "バトル時"],
     onBattleStart: ["バトル時", "アタック時", "ブロック時"],

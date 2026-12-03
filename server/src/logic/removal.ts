@@ -1394,6 +1394,20 @@ export function commitPendingNexusDestruction(
     return true
 }
 
+// Lvコスト上昇でLv1コストを満たさなくなったネクサスの消滅。破壊ではないので破壊時の誘発・破壊後バーストは出ない。抜き方は commitPendingNexusDestruction と同じ
+export function vanishNexus(state: GameState, ownerPid: PlayerId, instanceId: string): void {
+    const player = state.players[ownerPid]
+    const index = player.field.nexuses.findIndex((n) => n.instanceId === instanceId)
+    if (index === -1) return
+    const inst = player.field.nexuses[index]!
+    player.field.nexuses.splice(index, 1)
+    trashUnderCards(state, ownerPid, inst)
+    player.trashCards.push(inst.cardId)
+    soulCoreLeavesField(player, inst)
+    player.reserve += inst.cores
+    log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）はLv1のコストを満たさなくなり消滅した。`)
+}
+
 // ネクサスを持ち主の手札へ戻す（バウンス）。破壊ではないため destroyNexus とは別処理
 export function returnNexusToHand(
     state: GameState,

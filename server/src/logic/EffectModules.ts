@@ -27,7 +27,7 @@ import { instLevels, battlers } from "../../../shared/rules"
 import { CARD_DB, currentLevel, findNexus, findSpirit, getCard, log, instMinLevelCores, noteMissedPayAsk, opponentOf, suspend, findBattler } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
-import { destroySpirit } from "./removal"
+import { destroySpirit, vanishNexus } from "./removal"
 import { settleDerived, hasPendingFramesOfEffect } from "./derivedSettle"
 import { wouldDeplete, soulCoreLeavesField, soulCoreInReserve, moveSoulCore, soulCoreOnInstance, normalReserveOf, normalCoresOn } from "./soulCore"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
@@ -853,6 +853,14 @@ export function sweepLevelCostDepletion(state: GameState): void {
                 destroySpirit(state, pid, inst.instanceId, "deplete")
                 destroyed = true
                 if (state.winner || state.pendingChoice) return
+            }
+        }
+        // Lv1 コストを満たさなくなったネクサスも消滅する（Q19858）
+        for (const pid of ["p1", "p2"] as PlayerId[]) {
+            for (const nexus of [...state.players[pid].field.nexuses]) {
+                if ((nexus.levelCostBonusContinuous ?? 0) === 0 || isTrashWaiting(nexus) || !wouldDeplete(state, pid, nexus)) continue
+                vanishNexus(state, pid, nexus.instanceId)
+                destroyed = true
             }
         }
         if (!destroyed) return
