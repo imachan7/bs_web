@@ -7,6 +7,7 @@
 import * as fs from "node:fs"
 import * as path from "node:path"
 import { loadAllCards } from "../data/loadCards"
+import { shapeOf } from "./effect-shape"
 
 type Card = { cardId: string; name: string; colors?: string[]; effect?: string; effects?: { id?: string }[] }
 
@@ -35,6 +36,8 @@ export function sentences(effect: string): string[] {
     return out.map((c) => c.trim()).filter(Boolean)
 }
 
+const verbsOf = (shape: string): string => shape.split("｜")[2]!
+
 function grams(s: string): Set<string> {
     const g = new Set<string>()
     for (let i = 0; i + 1 < s.length; i++) g.add(s.slice(i, i + 2))
@@ -56,6 +59,26 @@ function main(): void {
     const prec = new Map<string, Card>()
     for (const c of all) if (c.effect && c.effects?.length) for (const s of sentences(c.effect)) if (!prec.has(norm(s))) prec.set(norm(s), c)
     const precGrams = [...prec].map(([k, c]) => ({ k, c, g: grams(k) }))
+    // 表記が違っても「いつ・何をする」の型が同じ既存の文（effect-shape.ts）。型ごとに文を持つ
+    const byShape = new Map<string, { s: string; c: Card }[]>()
+    for (const c of all)
+        if (c.effect && c.effects?.length)
+            for (const s of sentences(c.effect)) {
+                const sh = shapeOf(s)
+                if (sh) byShape.set(verbsOf(sh), [...(byShape.get(verbsOf(sh)) ?? []), { s, c }])
+            }
+    const sameShape = (s: string): { s: string; c: Card; j: number }[] => {
+        const sh = shapeOf(s)
+        if (!sh) return []
+        const g = grams(norm(s))
+        const seen = new Set<string>()
+        // 動詞の組で引き、「いつ」も同じものを先に並べる
+        return (byShape.get(verbsOf(sh)) ?? [])
+            .map((x) => ({ ...x, j: jaccard(g, grams(norm(x.s))) + (shapeOf(x.s) === sh ? 1 : 0) }))
+            .sort((a, b) => b.j - a.j)
+            .filter((x) => !seen.has(x.c.cardId) && (seen.add(x.c.cardId), true))
+            .slice(0, 3)
+    }
     // 完全に同じ型が無い文に、2文字組の重なり（Jaccard）が 0.7 以上の既存の文を「近い前例」として添える（色・Lv・種類が1語違うだけのものが多い）
     const near = (k: string): { c: Card; s: number } | undefined => {
         const g = grams(k)
@@ -81,7 +104,7 @@ function main(): void {
     for (const c of staged) units.set(find(c.cardId), [...(units.get(find(c.cardId)) ?? []), c])
 
     const lines: string[] = [`# ${set} の表記のまとまり（scripts/notation-groups.ts で生成）`, ""]
-    let nPrec = 0, nNear = 0, nSame = 0, nNew = 0
+    let nPrec = 0, nNear = 0, nSame = 0, nNew = 0, nShape = 0
     const sorted = [...units.values()].sort((a, b) => b.length - a.length)
     for (const u of sorted) {
         lines.push(`## ${u.length >= 2 ? "同型の塊" : "単独"}：${u.map((c) => `${c.cardId} ${c.name}`).join("・")}`, "")
@@ -101,15 +124,20 @@ function main(): void {
                 } else if (byKey.get(k)!.length >= 2) {
                     nSame++
                     lines.push(`- 【同型 ${byKey.get(k)!.filter((x) => x !== c.cardId).join("・")}】${s}`)
+                    for (const x of sameShape(s)) lines.push(`    - 同じ処理の候補 ${x.c.cardId} ${x.c.name}：${x.s}`, `      effects: ${JSON.stringify(x.c.effects).slice(0, 700)}`)
                 } else {
                     nNew++
+                    const cands = sameShape(s)
+                    if (cands.length > 0) nShape++
                     lines.push(`- 【新】${s}`)
+                    if (cands.length > 0) lines.push(`  - 同じ処理の候補（型 ${shapeOf(s)}。表記が違う。同じ処理かは読んで確かめる）`)
+                    for (const x of cands) lines.push(`    - ${x.c.cardId} ${x.c.name}：${x.s}`, `      effects: ${JSON.stringify(x.c.effects).slice(0, 700)}`)
                 }
             }
             lines.push("")
         }
     }
-    lines.splice(1, 0, `文 ${nPrec + nNear + nSame + nNew}：前例あり ${nPrec}／近い前例 ${nNear}／弾の中で同型 ${nSame}／新 ${nNew}。カード ${staged.length} 枚・塊 ${units.size}`, "")
+    lines.splice(1, 0, `文 ${nPrec + nNear + nSame + nNew}：前例あり ${nPrec}／近い前例 ${nNear}／弾の中で同型 ${nSame}／新 ${nNew}（うち同じ処理の候補あり ${nShape}）。カード ${staged.length} 枚・塊 ${units.size}`, "")
     const text = lines.join("\n")
     if (mdAt >= 0) fs.writeFileSync(args[mdAt + 1]!, text)
     else console.log(text)
