@@ -187,6 +187,12 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "freeSummonFromHandOnOwnDeckMill" // 手札にあるこのカード自身の効果（「できる」＝任意）。自分の「相手へのデッキ破棄効果」（【粉砕】を含む。Uトリガーのヒット効果は含まない）で相手のデッキから破棄されたとき。手札に同名が複数あれば1枚ずつ（Q18344）
+          levels: null // 手札のカードにレベルは無いので常にnull
+          magicOnly?: true // 破棄されたカードにマジックが含まれるときだけ
+      }
+    | {
+          id: string
           kind: "freeSummonFromHandOnOwnSpiritDestroyed" // 手札にあるこのカード自身の効果（「できる」＝任意）。破壊で誘発した効果の列に並ぶ（2026-11-05ユーザー確認・TIMING_CHART）
           levels: null // 手札のカードにレベルは無いので常にnull
           filter?: TargetFilter // 破壊された自分のスピリットの絞り込み（色・コスト）
@@ -266,7 +272,7 @@ export type EffectDefTrigger =
           // event:"opponentSpiritBpReachedZero"。BP0 になった個体が、そのターンにまだ BP0 になっていなかったときだけ（個体ごと。oncePerTurn は発生源ごとなので別）
           firstZeroOfSpiritThisTurn?: true
           duringSelfAttack?: true // 発生源自身（合体中のブレイヴならホスト）が今のバトルのアタッカーのときだけ（opponentSpiritDestroyed・opponentSpiritBpReachedZero・opponentDeckMilled で使う）
-          selfOnly?: true // ownSpiritDestroyed | ownSpiritExhausted | ownSpiritReducedLife
+          selfOnly?: true // ownSpiritDestroyed | ownSpiritExhausted | ownSpiritReducedLife | anySpiritAttacked（イベントの主体が発生源自身のときだけ）
           causedByOpponent?: true // 疲労イベント限定。ネクサスの効果も含む（byOpponentEffectOnly は含まない）
           byOpponentOnly?: true // ownSpiritDestroyed | ownSpiritReturnedToHand 限定。後者は相手の効果で戻るときだけ（持ち主が自分の効果で戻すときは発火しない）
           opponentEffectSourceTypes?: CardType[] // 「相手のスピリット/マジックの効果で」はネクサスを含まない

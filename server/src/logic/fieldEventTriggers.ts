@@ -259,7 +259,7 @@ export function fireFieldEventTriggers(
             if (effect.event !== event || (event === "ownTensho" && inst.noOnSummon)) continue
             // lentOnly：仮想発生源からのみ有効（実在カードが同じエントリを持っても恒久化させない）
             if (effect.lentOnly && !isVirtualSource(inst)) continue
-            // selfOnly：発生源自身が破壊されたときだけ（ownSpiritDestroyed 限定。BS13-010 スカルザード）
+            // selfOnly：イベントの主体が発生源自身のときだけ（BS13-010 スカルザード・SJ14-14）
             if (effect.selfOnly && inst.instanceId !== selfOverride?.inst.instanceId) continue
             if (!effectActiveOn(inst, effect, level)) continue
             // 個体ごとの枠は集める時点で取る。名前スコープの枠は resolve の直前に取る（同名の1体目が不発なら2体目が使える）

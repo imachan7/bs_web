@@ -8,7 +8,7 @@ import { findNexus, findSpirit, getCard, log } from "../GameState"
 import { matchesTarget } from "../../../../shared/rules"
 import { requestChoice } from "../targeting"
 import { checkExhaustOnCoreChange } from "../state/exhaust"
-import { moveSoulCore, soulCoreInReserve, soulCoreInTrash, soulCoreToTrashPossible, wouldDeplete } from "../soulCore"
+import { moveSoulCore, soulCoreInReserve, soulCoreInTrash, soulCoreToTrashAllowed, wouldDeplete } from "../soulCore"
 import { destroySpirit } from "../removal"
 
 const placeSoulCoreHandler: ActionHandler<"placeSoulCore"> = (ctx, action) => {
@@ -55,11 +55,11 @@ const placeSoulCoreHandler: ActionHandler<"placeSoulCore"> = (ctx, action) => {
 }
 
 // 場の個体から取るときは、コア減少の誘発と、維持コアを下回ったときの消滅を通す
-const soulCoreToTrashHandler: ActionHandler<"soulCoreToTrash"> = (ctx) => {
-    const { state, owner, sourceName } = ctx
+const soulCoreToTrashHandler: ActionHandler<"soulCoreToTrash"> = (ctx, action) => {
+    const { state, owner, sourceName, self } = ctx
     const player = state.players[owner]
     const soul = player.soulCore
-    if (!soulCoreToTrashPossible(soul)) {
+    if (!soulCoreToTrashAllowed(soul, action.from, self?.instanceId)) {
         log(state, `${sourceName}：トラッシュに置ける[ソウルコア]がなかった。`)
         return
     }

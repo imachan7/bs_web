@@ -1034,6 +1034,28 @@ export function ownSummonedHandItems(state: GameState, pid: PlayerId, when: "ult
     return items
 }
 
+// 自分の「相手へのデッキ破棄効果」で相手のデッキが破棄されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q18344）。
+// fieldEvent opponentDeckMilled の extraItems として、破棄を起こした側の誘発と同じ列に混ぜる
+export function deckMillHandItems(state: GameState, pid: PlayerId, milledCardIds: string[]): FieldEventExtraItem[] {
+    const items: FieldEventExtraItem[] = []
+    const hasMagic = milledCardIds.some((id) => getCard(id).type === "magic")
+    for (const cardId of state.players[pid].hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnOwnDeckMill")
+        if (!effect || effect.kind !== "freeSummonFromHandOnOwnDeckMill") continue
+        if (effect.magicOnly && !hasMagic) continue
+        noteCoverage(effect, "freeSummonFromHandOnOwnDeckMill")
+        items.push({
+            key: `handFreeSummonOnDeckMill:${pid}:${cardId}`,
+            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
+            action: { type: "resolveHandFreeSummon", pid, cardId },
+            selfInstanceId: null,
+            actorPid: pid,
+        })
+    }
+    return items
+}
+
 // 破壊で誘発した効果の列に並んだ「〜が破壊されたときコストを支払わずに召喚できる」1枚分。
 // 実対戦では確認を出し、非対話では自動で召喚する
 export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: string): void {

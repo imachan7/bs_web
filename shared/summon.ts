@@ -89,6 +89,13 @@ export function canCombineBraveCount(board: Board, pid: PlayerId, host: CardInst
         const held = board.players[pid].field.combinedBraves.filter((b) => ids.includes(b.instanceId)).map((b) => b.cardId)
         if (![...held, braveCardId].every((id) => card(id).colors.some((col) => c.braveColors!.includes(col)))) limit -= c.limit - 1
     }
+    // braveNames 付きの上限（SJ14-16「[A]と[B]1つずつと合体できる」）：2つ目以降の枠は、合体中も新しいブレイヴも指定名のどれかで、同じ名前が重ならないときだけ
+    if (c && c.type === "combineLimit" && c.braveNames !== undefined && n >= 1) {
+        const ids = (host.braveRefs ?? []).map((r) => r.instanceId)
+        const held = board.players[pid].field.combinedBraves.filter((b) => ids.includes(b.instanceId)).map((b) => b.cardId)
+        const matched = [...held, braveCardId].map((id) => c.braveNames!.find((nm) => card(id).name.includes(nm)))
+        if (matched.some((m) => m === undefined) || new Set(matched).size !== matched.length) limit -= c.limit - 1
+    }
     return n < limit || extraCombineAllowed(board, pid, host, braveCardId)
 }
 

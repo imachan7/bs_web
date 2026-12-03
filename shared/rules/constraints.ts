@@ -440,6 +440,13 @@ export function costExhaustLocked(board: Board, pid: PlayerId, inst: CardInstanc
 export function ownHandKeyword(board: Board, cardId: string, keyword: Keyword): boolean {
     return hasKeyword(cardId, keyword) && !zoneSpiritEffectsDisabled(board, cardId)
 }
+// whileSelfAttacking の判定。合体中のブレイヴが発生源のときは、合体先のホストがアタッカーなら自分のアタック中とみなす
+function selfIsAttacking(board: Board, pid: PlayerId, inst: CardInstance): boolean {
+    const atk = board.battle?.attackerInstanceId
+    if (atk === undefined) return false
+    if (atk === inst.instanceId) return true
+    return hostsOf(board.players[pid], inst).some((h) => h.instanceId === atk)
+}
 // match：型ごとの追加の絞り込み（発生源の持ち主 pid とエントリを受ける）。発生源が効いているかの判定はここ1か所
 export function hasGlobalConstraint(
     board: Board,
@@ -456,7 +463,7 @@ export function hasGlobalConstraint(
                 if (!entryActive(board, pid, inst, effect, level)) continue
                 // whileOwnBurstSet：発生源の持ち主が自分のバーストをセットしている間だけ有効（docs/design/BURST.md）
                 if (effect.whileOwnBurstSet === true && !board.players[pid].burstSet) continue
-                if (effect.whileSelfAttacking === true && board.battle?.attackerInstanceId !== inst.instanceId) continue
+                if (effect.whileSelfAttacking === true && !selfIsAttacking(board, pid, inst)) continue
                 if (match && !match(effect, pid, inst)) continue
                 noteCoverage(effect, "globalConstraint")
                 return true

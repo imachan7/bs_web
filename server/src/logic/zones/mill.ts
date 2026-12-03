@@ -7,7 +7,7 @@ import { recordMoved } from "../record"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import type { CardInstance, CardType, PendingChoice, EffectDef, GameState, PlayerId, PlayerRuleDef } from "../../type"
 import { createInstance, currentLevel, getCard, log, opponentOf, suspend, findBattler } from "../GameState"
-import { returnSpiritToDeckBottom } from "../removal"
+import { returnSpiritToDeckBottom, deckMillHandItems } from "../removal"
 import { spiritMillFreeSummonOrConfirm } from "../revive"
 import { resolveMagicEffects } from "../triggers"
 import { fireFieldEventTriggers, fireNexusDeployed } from "../fieldEventTriggers"
@@ -240,7 +240,7 @@ export function millDeck(
         fireFieldEventTriggers(state, opponentOf(pid), "opponentDeckMilled", undefined, undefined, undefined, actual, {
             ...(millCauseId !== undefined ? { sourceInstanceId: millCauseId } : {}),
             ...(cause?.uTriggerHit === true ? { byUTriggerHit: true } : {}),
-        })
+        }, undefined, byOpponent && actorPid !== undefined ? deckMillHandItems(state, actorPid, milled) : undefined)
         // 自分のアルティメットの「デッキ破棄効果」でマジックが破棄されたとき（BS24-056・BS24-078）。
         // 破棄を起こした発生源がアルティメットのときだけ、破棄した側のフィールドへ発火する
         if (byOpponent && actorPid !== undefined) {

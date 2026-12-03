@@ -632,7 +632,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     if (count <= 0) continue
                     const targets =
                         effect.target === "ownAll"
-                            ? player.field.spirits.filter((sp) => matchesTarget(state, pid, sp, effect.filter as ResolvedTargetFilter | undefined))
+                            ? fieldCandidates(player, effect.filter).filter((sp) => matchesTarget(state, pid, sp, effect.filter as ResolvedTargetFilter | undefined))
                             : effect.whileCombined === true && player.field.combinedBraves.includes(source)
                               ? hostsOf(player, source) // 合体中のブレイヴの「このスピリットに」はホスト（BS23-066）
                               : [source]
