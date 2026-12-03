@@ -397,6 +397,19 @@ function showUTriggerBanner(layer: HTMLElement, ev: Extract<GameEvent, { type: "
 }
 
 // 場を離れたカードの位置に、消えていく写しを重ねる（描き直す前に呼ぶ。急に消えたように見えないため）
+// 写しは回転（疲労・相手側の向き）を残したまま、回転前の大きさで同じ中心に置く。getBoundingClientRect は回転後の外枠なので、
+// それを幅・高さにすると疲労した札が横に伸び、消える動きの transform が回転を打ち消して画像の向きがずれた（2026-12-04 ユーザー指摘）
+function placeCopy(copy: HTMLElement, el: HTMLElement, rect: DOMRect): void {
+    const w = el.offsetWidth
+    const h = el.offsetHeight
+    copy.style.left = `${rect.left + (rect.width - w) / 2}px`
+    copy.style.top = `${rect.top + (rect.height - h) / 2}px`
+    copy.style.width = `${w}px`
+    copy.style.height = `${h}px`
+    const t = getComputedStyle(el).transform
+    copy.style.setProperty("--base", t === "none" ? "rotate(0deg)" : t)
+}
+
 function showLeaveGhost(instanceId: string, kind: "vanish" | "destroy" | "bounce", source?: HTMLElement): void {
     const el = source ?? document.querySelector<HTMLElement>(`.card[data-instance-id="${CSS.escape(instanceId)}"]`)
     if (!el) return
@@ -405,10 +418,7 @@ function showLeaveGhost(instanceId: string, kind: "vanish" | "destroy" | "bounce
     const ghost = el.cloneNode(true) as HTMLElement
     ghost.classList.add("leave-ghost", `leave-${kind}`)
     ghost.removeAttribute("data-instance-id")
-    ghost.style.left = `${rect.left}px`
-    ghost.style.top = `${rect.top}px`
-    ghost.style.width = `${rect.width}px`
-    ghost.style.height = `${rect.height}px`
+    placeCopy(ghost, el, rect)
     document.body.appendChild(ghost)
     setTimeout(() => ghost.remove(), LEAVE_MS)
     // 消えるまでは元の場所を空けておく（詰めると隣のカードが写しの下から出てくるように見えるため）
@@ -436,10 +446,7 @@ function holdLeavingCard(instanceId: string, kind: "vanish" | "destroy" | "bounc
     const ghost = el.cloneNode(true) as HTMLElement
     ghost.removeAttribute("data-instance-id")
     ghost.classList.add("leave-hold")
-    ghost.style.left = `${rect.left}px`
-    ghost.style.top = `${rect.top}px`
-    ghost.style.width = `${rect.width}px`
-    ghost.style.height = `${rect.height}px`
+    placeCopy(ghost, el, rect)
     document.body.appendChild(ghost)
     const zone = el.parentElement
     if (zone?.id) leavingSlots.set(instanceId, { zoneId: zone.id, index: Array.from(zone.children).filter((c) => !c.classList.contains("sp-break")).indexOf(el), width: rect.width, height: rect.height })
@@ -462,8 +469,11 @@ export function onLeaveVfx(instanceId: string | undefined): void {
     clearTimeout(held.timer)
     showLeaveGhost(instanceId, held.kind, held.ghost)
     held.ghost.remove()
-    leavingSlots.delete(instanceId)
-    document.querySelector(`.leave-slot[data-slot="${CSS.escape(instanceId)}"]`)?.remove()
+    // 席は消える演出が終わるまで残す。演出の始まりで詰めると、破壊の最中に横のカードが寄って早すぎた（2026-12-03 ユーザー指摘）
+    window.setTimeout(() => {
+        leavingSlots.delete(instanceId)
+        document.querySelector(`.leave-slot[data-slot="${CSS.escape(instanceId)}"]`)?.remove()
+    }, LEAVE_MS)
 }
 
 const LEAVE_MS = 1200
@@ -488,10 +498,7 @@ function showShatter(el: HTMLElement, rect: DOMRect): void {
                 const piece = el.cloneNode(true) as HTMLElement
                 piece.removeAttribute("data-instance-id")
                 piece.classList.add("shatter-piece")
-                piece.style.left = `${rect.left}px`
-                piece.style.top = `${rect.top}px`
-                piece.style.width = `${rect.width}px`
-                piece.style.height = `${rect.height}px`
+                placeCopy(piece, el, rect)
                 piece.style.clipPath = `polygon(${pts.map(([x, y]) => `${x}% ${y}%`).join(",")})`
                 // 中心から外へ飛ぶ向き（破片の重心の位置で決める）
                 const cx = pts.reduce((a, p) => a + p[0], 0) / 3 - 50
@@ -927,6 +934,14 @@ export function render(view: GameView, ui: UiState): void {
             text.className = "choice-effect-text"
             text.textContent = `${thenPay.timing === "flash" ? "フラッシュ" : "メイン"}：${magicEffectText(thenPay.cardId, thenPay.timing)}`
             choiceOptionsEl.appendChild(text)
+            // 払えるか・場のコアまで使うことになるかを先に見せる（2026-12-03 ユーザー指摘）
+            const reserve = view.players[view.you].reserve
+            const pay = document.createElement("div")
+            pay.className = "choice-effect-text"
+            pay.textContent = reserve >= thenPay.cost
+                ? `コスト${thenPay.cost}：リザーブのコア${reserve}個で払えます`
+                : `コスト${thenPay.cost}：リザーブのコアは${reserve}個。足りない${thenPay.cost - reserve}個は場のコアから払います`
+            choiceOptionsEl.appendChild(pay)
         }
         for (const [i, opt] of (myPendingChoice.options ?? []).entries()) {
             const b = document.createElement("button")

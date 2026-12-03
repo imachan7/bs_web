@@ -10,6 +10,9 @@ import { KEYWORD_LABEL_LOOKUP, KEYWORD_VFX_MAP, VfxMode, activeKeywordBannerTime
 import { cardElementById, centerInBoard, ensureLayers } from "./queue"
 import { buildBattoDrawEffect, drawBofuVortexSvg, drawCurvedReturnArc, drawKyoshuEnergyBeam, drawSokuZipTrail } from "./removal"
 
+// スマホでは同時に出す粒・残像を減らす（2026-12-03 ユーザー指摘：演出が重い）
+const mobile = { get matches(): boolean { return typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches } }
+
 // 4. キーワード効果ごとの専用演出（激突・神速・暴風・呪撃・粉砕・覚醒・聖命・強襲・装甲・氷壁・光芒 等）
 // ---------------------------------------------------------------------------
 export function detectKeywordFromText(text: string): Keyword | null {
@@ -87,8 +90,8 @@ export function playKeywordVfx(
                 // 手札→着地点への鋭い疾風軌跡（SVG）
                 drawSokuZipTrail(layers.svg, origin.x, origin.y, dest.x, dest.y, spec.color)
 
-                // 手札から飛び出す残像カード3枚（時間差で一気に盤面へ割り込む）
-                for (let i = 0; i < 3; i++) {
+                // 手札から飛び出す残像カード（スマホは1枚に減らす）
+                for (let i = 0; i < (mobile.matches ? 1 : 3); i++) {
                     const phantom = document.createElement("div")
                     phantom.className = `pc-vfx-soku-phantom trail-${i}`
                     phantom.style.setProperty("--vfx-kw-color", spec.color)
@@ -204,12 +207,14 @@ export function playKeywordVfx(
                         { x: resPos.x + 18, y: resPos.y - 10 },
                     )
                 }
-                // 周囲のフィールドからもコア粒を集結させる
-                sources.push(
-                    { x: dest.x - 155, y: dest.y + 34 },
-                    { x: dest.x + 150, y: dest.y + 28 },
-                    { x: dest.x + 115, y: dest.y - 46 },
-                )
+                // 周囲のフィールドからもコア粒を集結させる（スマホは出さない）
+                if (!mobile.matches) {
+                    sources.push(
+                        { x: dest.x - 155, y: dest.y + 34 },
+                        { x: dest.x + 150, y: dest.y + 28 },
+                        { x: dest.x + 115, y: dest.y - 46 },
+                    )
+                }
 
                 if (resPos) {
                     drawCurvedReturnArc(layers.svg, resPos.x, resPos.y, dest.x, dest.y, "#F0C96A", "deck")
@@ -305,8 +310,8 @@ export function playKeywordVfx(
                 // 2. ネクサス → スピリットへの2重エネルギービーム（紅炎オーラ＋白金コア）
                 drawKyoshuEnergyBeam(layers.svg, origin.x, origin.y, dest.x, dest.y)
 
-                // 3. ビームに沿って駆け上がる高輝度エネルギー光球4粒
-                for (let i = 0; i < 4; i++) {
+                // ビームに沿って駆け上がる高輝度エネルギー光球（スマホは2粒に減らす）
+                for (let i = 0; i < (mobile.matches ? 2 : 4); i++) {
                     const orb = document.createElement("div")
                     orb.className = "pc-vfx-kyoshu-orb"
                     orb.style.setProperty("--sx", `${origin.x}px`)

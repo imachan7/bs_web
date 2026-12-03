@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>バトスピWeb対戦｜ブラウザで遊べるバトルスピリッツ 非公式シミュレーター</title>
+    <title>バトスピWeb対戦｜バトルスピリッツをブラウザでネット対戦できる非公式シミュレーター</title>
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="description" content="バトルスピリッツのカードバトルをブラウザで対戦できる非公式ファンメイドシミュレーター。第1弾〜剣刃編第1弾「聖剣時代」と構築済みデッキSD18まで全2319枚収録、デッキ構築対応、登録不要ですぐ遊べます。" />
-    <meta property="og:title" content="バトスピWeb対戦｜ブラウザで遊べるバトルスピリッツ 非公式シミュレーター" />
+    <meta property="og:title" content="バトスピWeb対戦｜バトルスピリッツをブラウザでネット対戦できる非公式シミュレーター" />
     <meta property="og:description" content="バトルスピリッツのカードバトルをブラウザで対戦できる非公式ファンメイドシミュレーター。第1弾〜剣刃編第1弾「聖剣時代」と構築済みデッキSD18まで全2319枚収録、デッキ構築対応、登録不要ですぐ遊べます。" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://bs-web-battle.app/" />
@@ -16,6 +16,15 @@
     <!-- 本番ではサーバーが ?v=<中身のハッシュ> を付ける（server/src/assetVersions.ts）。JS は assetUrl() でここから版つきの URL を引く -->
     <meta name="asset" content="/api/cards" />
     <meta name="asset" content="/dist/aiWorker.js" />
+    <!-- テーマは CSS を描く前に付ける。JS の読み込みを待つと一瞬だけ現行UIが見えた（2026-12-03 ユーザー指摘）。対応表は src/ui/pcThemeSwitcher.ts と同じ -->
+    <script>
+        (function () {
+            var m = { arena: "arena", "1": "arena", "3": "arena", "3a": "arena", tabletop: "arena", obsidian: "obsidian", "2": "obsidian", "3b": "obsidian", legacy: "legacy", "0": "legacy" }
+            var raw = new URLSearchParams(location.search).get("theme")
+            try { raw = raw || localStorage.getItem("bs.pcThemeV3") } catch (e) {}
+            document.documentElement.dataset.pcTheme = m[(raw || "").trim().toLowerCase()] || "arena"
+        })()
+    </script>
     <link rel="stylesheet" href="/css/style.css" />
     <link rel="stylesheet" href="/css/battle-mobile.css" />
     <link rel="stylesheet" href="/css/pc-theme.css" />
@@ -113,14 +122,14 @@
 
         <section class="seo-description" style="margin-top: 60px; text-align: left; padding: 20px; background: rgba(0,0,0,0.5); border-radius: 8px; font-size: 13px; color: #bbb; line-height: 1.6; max-width: 600px;">
             <h2 style="font-size: 16px; color: #fff; margin-top: 0;">バトスピWeb対戦について</h2>
-            <p>バトスピWeb対戦は、バトルスピリッツのカードバトルをブラウザ上で楽しめる非公式ファンメイドシミュレーターです。</p>
+            <p>バトスピWeb対戦は、バトルスピリッツをブラウザで遊べる非公式の対戦ゲーム（シミュレーター）です。登録不要で、友だちとのネット対戦（オンライン対戦）や AI との対戦ができます。デッキ作成ツールで3000枚以上のカードからデッキを組み、そのまま対戦に使えます。スマホでも遊べます。</p>
             
             <h3 style="font-size: 14px; color: #fff; margin-top: 16px;">収録弾・特徴</h3>
             <ul style="margin: 8px 0; padding-left: 20px;">
-                <li>第1弾〜第19弾（剣刃編「聖剣時代」）と構築済みデッキSD01〜SD18の全2319枚を収録</li>
+                <li>ブースター・構築済みデッキなど3000枚以上のカードを収録（新しい弾も順次追加）</li>
                 <li>面倒なユーザー登録は一切不要</li>
-                <li>ルームIDを共有するだけで友達とすぐに対戦可能</li>
-                <li>自由なデッキ構築ができるデッキビルダー機能搭載</li>
+                <li>ルームIDを共有するだけで友だちとネット対戦。ランダムマッチや AI 対戦（一人回し）もできます</li>
+                <li>色・タイプ・コスト・弾・系統で絞り込めるデッキ構築ツール（デッキビルダー）を搭載</li>
             </ul>
 
             <h3 style="font-size: 14px; color: #fff; margin-top: 16px;">遊び方</h3>

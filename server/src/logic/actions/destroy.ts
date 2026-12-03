@@ -245,7 +245,12 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         // maxBp へ解決する。同値が複数残れば候補全員が maxBp に一致するので、対話時は対象選択に回る
         if (filter !== SELF_REQUIRED && action.filter?.highestBp) {
             const pool = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
-            if (pool.length > 0) filter.maxBp = pool.reduce((m, s) => Math.max(m, effectiveBp(state, opp, s)), 0)
+            if (pool.length > 0) {
+                const highest = pool.reduce((m, s) => Math.max(m, effectiveBp(state, opp, s)), 0)
+                // 上限だけだとそれ以下の全員が候補に残っていた（2026-12-03 ユーザー指摘）。最大値ちょうどに絞る
+                filter.maxBp = highest
+                filter.minBp = highest
+            }
         }
         if (filter === SELF_REQUIRED) {
             log(state, `${sourceName}の破壊効果：BP参照元がいなかった。`)

@@ -30,14 +30,14 @@ const answer = (s: GameState, option: string): void => {
     act(s, "p1", { type: "resolveChoice", option } as never)
 }
 
-console.log("=== 1. 対話：置く数を選べる（2個を選ぶと2個だけ置き、トラッシュに2個残る） ===")
+console.log("=== 1. 対話：発動の後はすぐ置く数（2個を選ぶと2個だけ置き、聞き直さない） ===")
 {
     const { s, magu } = game(true)
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
     answer(s, "発動する")
-    answer(s, "トラッシュ：コア4個")
+    assert(s.pendingChoice?.options?.join(",") === "1,2,3,4,やめる", `取る場所を聞かず個数を聞く（${s.pendingChoice?.options?.join(",")}）`)
     answer(s, "2")
-    answer(s, "やめる")
+    assert(s.pendingChoice === null, "個数を選んだら終わる")
     assert(magu.cores === 3 && s.players.p1.trashCores === 2, `2個だけ置ける（コア${magu.cores}・トラッシュ${s.players.p1.trashCores}）`)
 }
 

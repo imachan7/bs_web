@@ -15,6 +15,15 @@
     <link rel="canonical" href="https://bs-web-battle.app/deck.html" />
     <!-- 本番ではサーバーが ?v=<中身のハッシュ> を付ける（server/src/assetVersions.ts）。JS は assetUrl() でここから版つきの URL を引く -->
     <meta name="asset" content="/api/cards" />
+    <!-- テーマは CSS を描く前に付ける。JS の読み込みを待つと一瞬だけ現行UIが見えた（2026-12-03 ユーザー指摘）。対応表は src/ui/pcThemeSwitcher.ts と同じ -->
+    <script>
+        (function () {
+            var m = { arena: "arena", "1": "arena", "3": "arena", "3a": "arena", tabletop: "arena", obsidian: "obsidian", "2": "obsidian", "3b": "obsidian", legacy: "legacy", "0": "legacy" }
+            var raw = new URLSearchParams(location.search).get("theme")
+            try { raw = raw || localStorage.getItem("bs.pcThemeV3") } catch (e) {}
+            document.documentElement.dataset.pcTheme = m[(raw || "").trim().toLowerCase()] || "arena"
+        })()
+    </script>
     <link rel="stylesheet" href="/css/deck-base.css" />
     <!-- 各 .svelte の <style> は esbuild がここへまとめて書き出す -->
     <link rel="stylesheet" href="/dist/deck.css" />

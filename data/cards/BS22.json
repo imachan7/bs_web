@@ -6597,37 +6597,37 @@
     "whileCombined": true,
     "optional": false,
     "action": {
-     "type": "if",
-     "oncePerTurn": "BS22-X04-e2",
-     "then": {
-      "type": "sequence",
-      "actions": [
-       {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "if",
+       "oncePerTurn": "BS22-X04-e2",
+       "then": {
         "type": "refresh",
         "target": "self"
-       },
-       {
-        "type": "if",
-        "rensa": true,
-        "cond": {
-         "count": {
-          "ownColorSymbols": "purple"
-         },
-         "atLeast": 1
-        },
-        "then": {
-         "type": "removeCores",
-         "side": "opponent",
-         "from": [
-          "spirit"
-         ],
-         "to": "trash",
-         "target": "spread",
-         "count": 2
-        }
        }
-      ]
-     }
+      },
+      {
+       "type": "if",
+       "rensa": true,
+       "cond": {
+        "count": {
+         "ownColorSymbols": "purple"
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "removeCores",
+        "side": "opponent",
+        "from": [
+         "spirit"
+        ],
+        "to": "trash",
+        "target": "spread",
+        "count": 2
+       }
+      }
+     ]
     }
    },
    {
@@ -6642,37 +6642,37 @@
     "whileCombined": true,
     "optional": false,
     "action": {
-     "type": "if",
-     "oncePerTurn": "BS22-X04-e2",
-     "then": {
-      "type": "sequence",
-      "actions": [
-       {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "if",
+       "oncePerTurn": "BS22-X04-e2",
+       "then": {
         "type": "refresh",
         "target": "self"
-       },
-       {
-        "type": "if",
-        "rensa": true,
-        "cond": {
-         "count": {
-          "ownColorSymbols": "purple"
-         },
-         "atLeast": 1
-        },
-        "then": {
-         "type": "removeCores",
-         "side": "opponent",
-         "from": [
-          "spirit"
-         ],
-         "to": "trash",
-         "target": "spread",
-         "count": 2
-        }
        }
-      ]
-     }
+      },
+      {
+       "type": "if",
+       "rensa": true,
+       "cond": {
+        "count": {
+         "ownColorSymbols": "purple"
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "removeCores",
+        "side": "opponent",
+        "from": [
+         "spirit"
+        ],
+        "to": "trash",
+        "target": "spread",
+        "count": 2
+       }
+      }
+     ]
     },
     "eventTarget": "ignore"
    }

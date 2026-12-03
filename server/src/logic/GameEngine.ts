@@ -716,7 +716,9 @@ export function doSummon(
     // 破壊する個体を指していた支払い元はリザーブ払いに読み替える（リザーブ払いは不足分の残りとして払われる）
     if (payOff !== undefined) {
         payOffDestroy(state, pid, payOff)
-        paySources = paySources?.filter((src) => src.instanceId !== payOff.targetInstanceId)
+        // 疲労させるだけ（エリダヌス・ドラゴン）ならコアは場に残るので、その個体からの支払いはそのまま払う。
+        // 読み替えるとリザーブから引かれて負になっていた（2026-12-03 ユーザー指摘）
+        if (payOff.payBy !== "exhaust") paySources = paySources?.filter((src) => src.instanceId !== payOff.targetInstanceId)
     }
     const placedFromField = payCost(state, pid, cost - discardPaid, paySources, maintain, paySoulCoreFromReserve)
     // ⚠️ 維持コアをリザーブから引くのは**場に出す時点**（placeSummonedSpirit）。
