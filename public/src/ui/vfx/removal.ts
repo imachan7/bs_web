@@ -9,6 +9,9 @@ import { blockObligationReason } from "../infoPanels"
 import { snap } from "./common"
 import { cardElementById, centerInBoard, ensureLayers } from "./queue"
 
+// スマホでは演出の要素を減らす（2026-12-03 ユーザー指摘：破壊などが重い）
+const mobile = { get matches(): boolean { return typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches } }
+
 // 5. 破壊・消滅・手札戻し（バウンス）・デッキ戻し・デッキ破棄ごとの専用演出
 // ---------------------------------------------------------------------------
 export function resolveLeaveOrigin(instanceId: string | undefined, pid: PlayerId, isMine: boolean): { x: number; y: number; color: Color } | null {
@@ -45,7 +48,7 @@ export function playDestroyVfx(origin: { x: number; y: number }, cardName: strin
         return
     }
 
-    // 破壊：紅金の鋭利なX字斬撃＋破砕ショックリング
+    // 破壊：紅金の鋭利なX字斬撃＋破砕ショックリング（スマホは斬撃と札だけに減らす）
     const slash = document.createElement("div")
     slash.className = "pc-vfx-destroy-slash"
     slash.style.left = `${origin.x}px`
@@ -53,12 +56,14 @@ export function playDestroyVfx(origin: { x: number; y: number }, cardName: strin
     layers.overlay.appendChild(slash)
     window.setTimeout(() => slash.remove(), 760)
 
-    const ring = document.createElement("div")
-    ring.className = "pc-vfx-ring life-dmg"
-    ring.style.left = `${origin.x}px`
-    ring.style.top = `${origin.y}px`
-    layers.overlay.appendChild(ring)
-    window.setTimeout(() => ring.remove(), 680)
+    if (!mobile.matches) {
+        const ring = document.createElement("div")
+        ring.className = "pc-vfx-ring life-dmg"
+        ring.style.left = `${origin.x}px`
+        ring.style.top = `${origin.y}px`
+        layers.overlay.appendChild(ring)
+        window.setTimeout(() => ring.remove(), 680)
+    }
 
     spawnActionTag(layers.overlay, origin.x, origin.y, "破壊", cardName, "destroy")
 }

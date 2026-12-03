@@ -21,6 +21,14 @@ import { PASSIVE_KEYWORDS, detectKeywordFromText } from "./keywords"
 import { VfxQueueStep, captureCardRects, cardElementById, collectFieldInstances, currentVfxMode, enqueueVfxSteps, isPcVfxEnabled, primaryColorOf, secondaryColorOf } from "./queue"
 import { resolveLeaveOrigin } from "./removal"
 
+// 効果の結果が1行で、場のカードが増えたり減ったりしないもの（ドロー・トラッシュから戻す・BP・回復・疲労・コアの移動など）は軽い効果とし、
+// 演出の表示時間を短くする（2026-12-03 ユーザー指摘：処理がほとんど無い効果で待ちすぎる）
+const HEAVY_EFFECT_DETAIL = /破壊|消滅|召喚|配置|バースト|トリガー/
+function isLightEffectDetail(detail: string | undefined): boolean {
+    if (detail === undefined || detail.includes("\n")) return false
+    return !HEAVY_EFFECT_DETAIL.test(detail)
+}
+
 // 7. リセット・試写・メイン同期エントリポイント
 // ---------------------------------------------------------------------------
 export function resetBattleVfx(): void {
@@ -771,7 +779,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                         label: ev.cardName,
                         detail: extractLogDetail(ev.logAt),
                         tone: isCounter ? "blue" : "gold",
-                        holdMs: 1200,
+                        // 結果が軽い（ドローなど）ならカットインが終わったら進む
+                        ...(isLightEffectDetail(extractLogDetail(ev.logAt)) ? { holdMs: 1000, noStretch: true } : { holdMs: 1200 }),
                         derived: markDerived(),
                         deferChoice: true,
                         run: () => playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, false),
@@ -800,7 +809,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                         label: ev.cardName,
                         detail: extractLogDetail(ev.logAt),
                         tone: "gold",
-                        holdMs: 1200,
+                        // 結果が軽い（ドローなど）ならカットインが終わったら進む
+                        ...(isLightEffectDetail(extractLogDetail(ev.logAt)) ? { holdMs: 1000, noStretch: true } : { holdMs: 1200 }),
                         derived: markDerived(),
                         deferChoice: true,
                         run: () => playMagicCastVfx(card, ev.cardName, ev.timing, isMine, mode, true),
@@ -944,13 +954,17 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                         meta.badge === "召喚時効果" ||
                         !ev.instanceId ||
                         !cardElementById(ev.instanceId)
+                    const isLight = isLightEffectDetail(detail)
                     queue.push({
                         badge: meta.badge,
                         label: ev.cardName,
                         detail,
                         tone: meta.tone,
                         // 結果の行が多いほど読む時間を足す（1行ごとに0.5秒）
-                        holdMs: (isPlateEffect || detail !== undefined ? 1150 : 880) + 700 * Math.max(0, (detail?.split("\n").length ?? 1) - 1),
+                        holdMs: isLight
+                            ? 700
+                            : (isPlateEffect || detail !== undefined ? 1100 : 880) + 500 * Math.max(0, (detail?.split("\n").length ?? 1) - 1),
+                        noStretch: true,
                         derived: markDerived(),
                         run: () => { playCardEffectTrigger(view, ev, mode, detail, fallbackOrigin) },
                     })

@@ -20,6 +20,8 @@ export interface VfxQueueStep {
     detail?: string | undefined
     tone: VfxChainTone
     holdMs: number
+    // true のとき stepHoldMs の引き伸ばし（×1.5・最低1100ms）をかけず holdMs どおりで進む（効果の結果の札）
+    noStretch?: boolean | undefined
     derived?: boolean | undefined
     deferChoice?: boolean | undefined
     run: () => void
@@ -196,8 +198,10 @@ export function updateChainTrackerUI(doneAll: boolean): void {
 const VFX_PACE = 1.5
 const VFX_MIN_HOLD_MS = 1100
 const VFX_LONG_MS = 1500
-function stepHoldMs(holdMs: number): number {
-    return holdMs >= VFX_LONG_MS ? holdMs : Math.max(holdMs * VFX_PACE, VFX_MIN_HOLD_MS)
+function stepHoldMs(step: VfxQueueStep): number {
+    // 効果の結果の札は引き伸ばさない（2026-12-03 ユーザー指摘：ドロー・トラッシュから戻すだけで待たされて不快）
+    if (step.noStretch) return step.holdMs
+    return step.holdMs >= VFX_LONG_MS ? step.holdMs : Math.max(step.holdMs * VFX_PACE, VFX_MIN_HOLD_MS)
 }
 
 export function advanceVfxQueue(): void {
@@ -223,7 +227,7 @@ export function advanceVfxQueue(): void {
     updateChainTrackerUI(false)
     step.run()
 
-    vfxQueueTimer = window.setTimeout(() => advanceVfxQueue(), stepHoldMs(step.holdMs))
+    vfxQueueTimer = window.setTimeout(() => advanceVfxQueue(), stepHoldMs(step))
 }
 
 // 演出ステップをキューに投入する。
