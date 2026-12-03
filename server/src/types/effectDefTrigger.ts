@@ -179,8 +179,9 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "freeSummonFromHandOnOwnUltimateSummoned" // 手札にあるこのカード自身の効果（「できる」＝任意）。召喚されたアルティメットの『召喚時』と同じ列に並ぶ（SD28-X02）
-          levels: null // 手札のカードにレベルは無いので常にnull
+          kind: "freeSummonFromHandOnOwnSummoned" // 手札にあるこのカード自身の効果（「できる」＝任意）。きっかけの召喚の『召喚時』と同じ列に並ぶ。召喚条件は召喚の直前に判定する（ULTIMATE_PLAN A2）。同名が複数あれば1枚ずつ（Q19150）
+          when: "ultimateSummoned" | "shoraiSummoned" // ultimateSummoned＝自分のアルティメットが召喚されたとき／shoraiSummoned＝【招雷】で自分のスピリットが召喚されたとき
+          levels: null
       }
     | {
           id: string
@@ -320,6 +321,7 @@ export type EffectDefTrigger =
           fromHandOnly?: true
           subjectNotInBattle?: true // 主体が今のバトルのアタッカーでもブロッカーでもないときのみ
           keishoSummonOnly?: true // ownSpiritSummoned 限定。《継召》（トラッシュのEXシンボル持ちを除外してコスト軽減）による召喚のみ
+          shoraiSummonOnly?: true // ownSpiritSummoned 限定。【招雷】の効果による召喚のみ（eventInfo.summonedBy === "shorai"。BS25-X02）
           byOpponentVanishOnly?: true // ownSpiritDestroyed 限定。消滅（維持コア割れ。破壊ではない）で、その原因が相手の効果のとき
           sokuSummonOnly?: true // ownSpiritSummoned 限定。⚠️ keywordFilter:"soku"（召喚されたカードが【神速】を持つ）とは別物
           fushiSummonOnly?: true // ownSpiritSummoned 限定。【不死】召喚も通常と同じくこのイベントを起こすので限定したいときだけ指定
@@ -343,9 +345,10 @@ export type EffectDefTrigger =
           // millDeck が破棄したカードを1枚ずつ見て発火。トラッシュへ入れた直後に取り除いて解決するため、破棄されたカードはトラッシュに残らない
           levels: null // デッキのカードにレベルは無いので常にnull
           by: "opponentEffect" | "opponentSpiritEffect" // opponentSpiritEffect＝相手のスピリットの効果で
-          then: "castThisMagicFree" | "deployThisNexusFree" | "summonThisSpiritFree" | "destroyMillSource" | "voidOpponentLife"
+          then: "castThisMagicFree" | "deployThisNexusFree" | "summonThisSpiritFree" | "destroyMillSource" | "voidOpponentLife" | "returnThisToHand"
           // destroyMillSource＝破棄を引き起こした相手のスピリットを破壊（発生源はトラッシュに残る）。最初の1枚で打ち切る（2026-09-21）
           // voidOpponentLife＝lifeCrush count:1 dest:"void" に委譲し、相手のライフのコア1個をボイドに置く
+          // returnThisToHand＝強制で手札に戻る（BS25-080。Uトリガーで置かれた経路でも同じく手札へ）
           optional?: true // summonThisSpiritFree 専用。非対話は自動召喚
           alsoByOpponentUTrigger?: true // 相手の【Uトリガー】でデッキからトラッシュに置かれたときも発揮（ULTIMATE_PLAN C2：Uトリガーはデッキ破棄ではないので、この欄が無い札は発揮しない）
           thenProtectDeckThisTurn?: true // 破棄された時点で（召喚の成否・確認より先に）このターンの間デッキは相手の効果では破棄されなくなり、その回の残りの破棄も止まる

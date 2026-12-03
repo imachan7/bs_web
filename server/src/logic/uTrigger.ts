@@ -48,13 +48,40 @@ function uTriggerPlace(ctx: ActionCtx, count: number): string[] {
     return placed
 }
 
-// 段2：置いた札は印刷コストで見る（デッキのカードに軽減は効かない。C3）。判定は札ごと（C4・C5）
-function uTriggerJudge(ult: CardInstance, placedIds: string[]): UTriggerProgress["placed"] {
+// 段2：置いた札は印刷コストで見る（デッキのカードに軽減は効かない。C3）。判定は札ごと（C4・C5）。
+// 置かれた側（デッキを削られた側）の uTriggerPlacedCostBonus（BS25-033-2・040-2）だけがこの値に加算する
+function uTriggerJudge(ctx: ActionCtx, ult: CardInstance, placedIds: string[]): UTriggerProgress["placed"] {
     const cost = instBaseCost(ult)
     return placedIds.map((cardId) => {
         const c = getCard(cardId)
-        return { cardId, verdict: uTriggerVerdict(c.cost, cost, isUTriggerGuard(c, ult)) }
+        const judged = c.cost + uTriggerPlacedCostDelta(ctx, cardId)
+        return { cardId, verdict: uTriggerVerdict(judged, cost, isUTriggerGuard(c, ult)) }
     })
+}
+
+// N3（BS25-033-2・040-2）：Uトリガーで置かれた札の判定コストへの加算を集める。C3「置かれた札は印刷コスト」への
+// 例外の継続効果。効果の持ち主はデッキを削られた側（ctx.opp）で、Uトリガーの使用者はその相手・アタック中の
+// ターンプレイヤーなので、「相手のUトリガー」「相手のアタックステップ」の条件はここに来る時点で満たされている
+function uTriggerPlacedCostDelta(ctx: ActionCtx, cardId: string): number {
+    const { state, opp } = ctx
+    const placed = getCard(cardId)
+    let delta = 0
+    for (const source of effectSources(state, opp)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "uTriggerPlacedCostBonus") continue
+            if (!entryActive(state, opp, source, effect, level)) continue
+            // 置かれた札はデッキのカードなので、系統はカード静的な family だけを見る
+            if (effect.familyFilter !== undefined) {
+                const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
+                if (!wanted.some((f) => placed.family.includes(f))) continue
+            }
+            if (effect.cardTypeFilter !== undefined && !effect.cardTypeFilter.includes(placed.type)) continue
+            noteCoverage(effect, "uTriggerPlacedCostBonus")
+            delta += effect.amount
+        }
+    }
+    return delta
 }
 
 // ヒット札数 n を countCounter:"uTriggerHits" の action に書き換えて運ぶ。
@@ -114,7 +141,7 @@ function uTriggerStart(ctx: ActionCtx, action: UTriggerAction): void {
     const { self, state, opp } = ctx
     if (self === null) return
     const placedIds = uTriggerPlace(ctx, action.count)
-    const placed = uTriggerJudge(self, placedIds)
+    const placed = uTriggerJudge(ctx, self, placedIds)
     if (placed.length > 0) emitUTriggerView(ctx, self, placed)
     const progress: UTriggerProgress = { stage: "after", ultimateInstanceId: self.instanceId, placed, ...(isTrashWaiting(self) ? { startedWaiting: true as const } : {}) }
     const n = placed.filter((p) => p.verdict === "hit").length
@@ -182,7 +209,10 @@ function uTriggerHitEffects(ctx: ActionCtx, action: UTriggerAction, progress: UT
     if (self === null) return
     const placed = progress.placed
     const n = placed.filter((p) => p.verdict === "hit").length
-    const hitCostSum = placed.filter((p) => p.verdict === "hit").reduce((sum, p) => sum + getCard(p.cardId).cost, 0)
+    // 「ヒットしたカードのコスト」の参照も uTriggerPlacedCostBonus の加算込みで数える（BS25-033-2 の読み）。
+    // 判定は UTriggerProgress に verdict しか載せられない（effectAction.ts は別単位の管轄）ため、ここで加算を
+    // 読み直す。窓（段3）を挟んで発生源が場を離れた場合は判定時と値が変わりうる（既知の限界）
+    const hitCostSum = placed.filter((p) => p.verdict === "hit").reduce((sum, p) => sum + getCard(p.cardId).cost + uTriggerPlacedCostDelta(ctx, p.cardId), 0)
     const actions: EffectAction[] = []
     if (n >= 1 && stillOnField(ctx, self, progress) && progress.guardedAll !== true) {
         progress.hitFired = true

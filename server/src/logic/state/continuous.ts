@@ -39,6 +39,7 @@ import {
     LABELED_KEYWORDS,
     onlyColors,
     battlers,
+    countSymbols,
 } from "../../../../shared/rules"
 
 // 期間つき効果を一覧に記録する（docs/design/TIMED_EFFECTS.md）。一覧への追加はここだけにし、記録したら必ず個体の写しを作り直す
@@ -840,6 +841,9 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         ) {
                             continue
                         }
+                    } else if ("ownColorSymbolsAtLeast" in effect.condition) {
+                        // 【連鎖：条件《青シンボル》】[青][青]：自分のフィールドの指定色のシンボルがN個以上の間だけ（BS25-X01-2）
+                        if (countSymbols(player, [effect.condition.ownColorSymbolsAtLeast.color]) < effect.condition.ownColorSymbolsAtLeast.count) continue
                     } else {
                         // 斬竜刀のガイ：自分か相手のどちらかのフィールドに指定色のスピリットがいる間有効
                         const color = effect.condition.anyFieldHasColorSpirit
@@ -891,12 +895,16 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     // keyword一致のエントリがあるか。レベル・付与は見ない）。
                     // ラベル系キーワード（【連鎖】等）は効果の見出しの keyword フィールドで判定し、
                     // 現在Lvで「持つ」（Q774。BS19-096）
-                    for (const spirit of player.field.spirits) {
+                    // kinds 指定時（BS25-050）は対象にアルティメットも含め、一時付与・継続付与で
+                    // 得たキーワードも「持つ」に含める（確定規則2026-09-25。「元から・付与されたもの」）
+                    const kindList = effect.kinds ?? ["spirit"]
+                    const subjects = [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
+                    for (const spirit of subjects) {
                         if (effect.attackerOnly && spirit.instanceId !== state.battle?.attackerInstanceId) continue
                         const hasStaticKeyword =
                             getCard(spirit.cardId).effects.some((e) => e.kind === "keyword" && e.outsideFieldOnly !== true && e.keyword === effect.keywordFilter) ||
                             (effect.keywordFilter !== undefined && LABELED_KEYWORDS.has(effect.keywordFilter) && spiritHasLabeledKeyword(state, pid, spirit, effect.keywordFilter))
-                        if (!hasStaticKeyword) continue
+                        if (!hasStaticKeyword && !(effect.kinds !== undefined && effect.keywordFilter !== undefined && spiritHasKeyword(state, pid, spirit, effect.keywordFilter))) continue
                         noteCoverage(effect, "levelAs")
                         spirit.levelAsContinuous = resolveTreatAs(effect.treatAs, spirit)
                     }

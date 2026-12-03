@@ -3,7 +3,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId, TimedRecord } from "../type"
 import { consumePendingExtraTurn } from "./extraTurn"
 import { moveSoulCore, soulCoreInTrash } from "./soulCore"
-import { currentLevel, draw, getCard, log, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
+import { currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 import { cardNameContains, effectActiveOn, effectSources, instIsCombined, isEndStepLocked, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, battlers } from "../../../shared/rules"
 import { timedPlayerRules } from "../../../shared/rules/constraints"
 import { emitReservedNotice } from "./effectNotice"
@@ -84,6 +84,57 @@ function endStepScoped(state: GameState): void {
 // skipSteps の記録は次のリフレッシュステップが消費するので、コア・ドローの区間では読むだけ
 function stepSkippedByRule(state: GameState, pid: PlayerId, step: "core" | "draw"): boolean {
     return timedPlayerRules(state, pid).some((r) => r.type === "skipSteps" && r.steps.includes(step))
+}
+
+// リフレッシュステップの本体（N4・BS25-033-3）。ターンプレイヤーの通常の回復と、
+// 「相手のリフレッシュステップに自分も行う」の追加の回復（BS25-033-3）で共有する。
+// withStepRecords=false の追加の回復では「次のリフレッシュステップで」の記録（寿命 nextRefresh）を
+// 使わない（Q4794：タイミングはあくまで『相手のリフレッシュステップ』）。ステップ誘発の発火は
+// 呼び出し側（ターンプレイヤーの回復と追加の回復を済ませたあとに1回だけ）
+function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boolean, refreshedInstanceIds: Set<string>): void {
+    const player = state.players[pid]
+    // 「次のリフレッシュステップで」の記録（寿命 nextRefresh）は、このステップで読んで使い切る
+    const nextRefresh = withStepRecords ? consumeNextRefreshRecords(state, pid) : []
+    if (nextRefresh.some((r) => r.content.some((c) => c.type === "playerRule" && c.rule.type === "skipMainStep"))) state.skipMainStepNow = true
+    if (player.trashCores > 0) {
+        const caps = nextRefresh.flatMap((r) => r.content.flatMap((c) => (c.type === "trashCoreReturnCap" ? [c.max] : [])))
+        const cap = caps.length > 0 ? Math.min(...caps) : undefined
+        // 案B-inside: トラッシュに[ソウルコア]があるときは、コアと一緒にリザーブへ戻す。
+        // これを忘れると数値だけ戻って[ソウルコア]がただの通常コアに化けて消える（2026-10-06 修正）
+        if (soulCoreInTrash(player) && (cap === undefined || cap >= 1)) {
+            moveSoulCore(player, { zone: "reserve" })
+        }
+        const moved = cap !== undefined ? Math.min(player.trashCores, cap) : player.trashCores
+        player.reserve += moved
+        player.trashCores -= moved
+        if (cap !== undefined && player.trashCores > 0) {
+            log(state, `トラッシュのコア${moved}個をリザーブに戻した（制限により${player.trashCores}個は戻せなかった）。`)
+        } else {
+            log(state, `トラッシュのコア${moved}個をリザーブに戻した。`)
+        }
+    }
+    // リフレッシュステップの制限（BS11-X04 宝瓶神機アクア・エリシオン）
+    const limits = refreshRestrictionsFor(state)
+    // ループ中の回復で場が変わっても、ステップ開始時点の判定を使う
+    const stepBlocked = new Set([...battlers(player), ...player.field.nexuses].filter((i) => refreshBlockedByRule(state, pid, i, { by: "step" })).map((i) => i.instanceId))
+    let firstRefreshed: CardInstance | undefined
+    for (const inst of [...battlers(player), ...player.field.nexuses]) {
+        // noRefresh（スクルディア Lv1-2 の自分自身）を持つスピリットはこのステップで回復しない
+        if (activeConstraints(state, pid, inst).some((c) => c.type === "noRefresh")) continue
+        // 「次のリフレッシュステップで回復できない」（BS11-055）
+        // all:true はルールとして置くので、発揮後に場に出たスピリットにも効く（SEMANTICS_AUDIT §3.12）
+        if (nextRefresh.some((r) => r.content.some((c) => c.type === "cantRefresh") && ((r.target.kind === "instance" && r.target.instanceId === inst.instanceId) || (r.target.kind === "rule" && !player.field.nexuses.includes(inst) && matchesTarget(state, pid, inst, r.target.filter, r.target.selfInstanceId))))) continue
+        const isNexus = player.field.nexuses.includes(inst)
+        if (stepBlocked.has(inst.instanceId)) continue
+        // 「合体していないスピリットは1体しか回復できない」ときは、ここでは回復させず
+        // ステップ誘発のあとにまとめて1体だけ選ばせる（turnStartSegments の refresh）
+        // 「合体していないスピリット」に当たるのはスピリットだけ（アルティメットは当たらない。ULTIMATE_PLAN B1。2026-11-29 ユーザー指摘）
+        if (limits.onlyOneUncombined && !isNexus && !player.field.ultimates.includes(inst) && !instIsCombined(inst)) continue
+        if (inst.isRested) refreshedInstanceIds.add(inst.instanceId)
+        // 回復は refreshSpirit を通す（「このスピリットが回復したとき」＝onRefreshed を発火させる唯一の入口）
+        if (refreshSpirit(state, pid, inst, undefined, true) && !firstRefreshed) firstRefreshed = inst
+    }
+    if (firstRefreshed && !state.winner) fireRefreshedSideEvents(state, pid, firstRefreshed)
 }
 
 // ターン開始処理のステップ列（start → core → draw → refresh → main）。
@@ -183,54 +234,28 @@ function turnStartSegments(state: GameState): (() => void)[] {
         // リフレッシュステップ：トラッシュのコアをリザーブに戻し、全回復
         () => {
             state.phase = "refresh"
-            // 「次のリフレッシュステップで」の記録（寿命 nextRefresh）は、このステップで読んで使い切る
-            const nextRefresh = consumeNextRefreshRecords(state, pid)
-            if (nextRefresh.some((r) => r.content.some((c) => c.type === "playerRule" && c.rule.type === "skipMainStep"))) state.skipMainStepNow = true
-            if (player.trashCores > 0) {
-                const caps = nextRefresh.flatMap((r) => r.content.flatMap((c) => (c.type === "trashCoreReturnCap" ? [c.max] : [])))
-                const cap = caps.length > 0 ? Math.min(...caps) : undefined
-                // 案B-inside: トラッシュに[ソウルコア]があるときは、コアと一緒にリザーブへ戻す。
-                // これを忘れると数値だけ戻って[ソウルコア]がただの通常コアに化けて消える（2026-10-06 修正）
-                if (soulCoreInTrash(player) && (cap === undefined || cap >= 1)) {
-                    moveSoulCore(player, { zone: "reserve" })
-                }
-                const moved = cap !== undefined ? Math.min(player.trashCores, cap) : player.trashCores
-                player.reserve += moved
-                player.trashCores -= moved
-                if (cap !== undefined && player.trashCores > 0) {
-                    log(state, `トラッシュのコア${moved}個をリザーブに戻した（制限により${player.trashCores}個は戻せなかった）。`)
-                } else {
-                    log(state, `トラッシュのコア${moved}個をリザーブに戻した。`)
-                }
-            }
             const refreshedInstanceIds = new Set<string>()
-            // リフレッシュステップの制限（BS11-X04 宝瓶神機アクア・エリシオン）
-            const limits = refreshRestrictionsFor(state)
-            // ループ中の回復で場が変わっても、ステップ開始時点の判定を使う
-            const stepBlocked = new Set([...battlers(player), ...player.field.nexuses].filter((i) => refreshBlockedByRule(state, pid, i, { by: "step" })).map((i) => i.instanceId))
-            let firstRefreshed: CardInstance | undefined
-            for (const inst of [...battlers(player), ...player.field.nexuses]) {
-                // noRefresh（スクルディア Lv1-2 の自分自身）を持つスピリットはこのステップで回復しない
-                if (activeConstraints(state, pid, inst).some((c) => c.type === "noRefresh")) continue
-                // 「次のリフレッシュステップで回復できない」（BS11-055）
-                // all:true はルールとして置くので、発揮後に場に出たスピリットにも効く（SEMANTICS_AUDIT §3.12）
-                if (nextRefresh.some((r) => r.content.some((c) => c.type === "cantRefresh") && ((r.target.kind === "instance" && r.target.instanceId === inst.instanceId) || (r.target.kind === "rule" && !player.field.nexuses.includes(inst) && matchesTarget(state, pid, inst, r.target.filter, r.target.selfInstanceId))))) continue
-                const isNexus = player.field.nexuses.includes(inst)
-                if (stepBlocked.has(inst.instanceId)) continue
-                // 「合体していないスピリットは1体しか回復できない」ときは、ここでは回復させず
-                // ステップ誘発のあとにまとめて1体だけ選ばせる（下の refresh）
-                // 「合体していないスピリット」に当たるのはスピリットだけ（アルティメットは当たらない。ULTIMATE_PLAN B1。2026-11-29 ユーザー指摘）
-                if (limits.onlyOneUncombined && !isNexus && !player.field.ultimates.includes(inst) && !instIsCombined(inst)) continue
-                if (inst.isRested) refreshedInstanceIds.add(inst.instanceId)
-                // 回復は refreshSpirit を通す（「このスピリットが回復したとき」＝onRefreshed を発火させる唯一の入口）
-                if (refreshSpirit(state, pid, inst, undefined, true) && !firstRefreshed) firstRefreshed = inst
+            refreshStepCore(state, pid, true, refreshedInstanceIds)
+            // BS25-033-3（N4）：『相手のリフレッシュステップ』自分もリフレッシュステップを行う。
+            // お互いの回復を済ませてからステップ誘発を1回だけ出す（2026-12-03 ユーザー確認の処理順）
+            const other = opponentOf(pid)
+            if (effectSources(state, other).some((source) => {
+                const level = currentLevel(source).level
+                return getCard(source.cardId).effects.some((effect) => {
+                    if (effect.kind !== "alsoRefreshAtOpponentRefreshStep") return false
+                    if (!effectActiveOn(source, effect, level)) return false
+                    noteCoverage(effect, "alsoRefreshAtOpponentRefreshStep")
+                    return true
+                })
+            })) {
+                log(state, `${state.players[other].name}もリフレッシュステップを行った。`)
+                refreshStepCore(state, other, false, refreshedInstanceIds)
             }
-            if (firstRefreshed && !state.winner) fireRefreshedSideEvents(state, pid, firstRefreshed)
             fireStepTriggers(state, "refresh", refreshedInstanceIds)
             // 1体だけの回復は既存の refresh に委譲する（**どれを回復させるかはそのステップの
             // プレイヤーが選ぶ**。対話では選択待ちで中断し、非対話は実効BP最大を自動選択する。
             // ステップ誘発のあとに置くのは、中断するとこのステップの残りが走らなくなるため）
-            if (limits.onlyOneUncombined && !state.pendingChoice && !state.winner) {
+            if (refreshRestrictionsFor(state).onlyOneUncombined && !state.pendingChoice && !state.winner) {
                 resolveAction(state, pid, null, { type: "refresh", filter: { uncombined: true } })
             }
         },

@@ -19,7 +19,7 @@ import type { EventBurstCheck, ResumeFrame, SummonTail } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { bravesOf, currentLevel, battlers, matchesFamilyFilter } from "../../../shared/rules"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
-import { ultimateSummonedHandItems } from "./removal"
+import { ownSummonedHandItems } from "./removal"
 import { effectiveCost } from "../../../shared/cost"
 import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
 import { resolveTensho } from "./keywords/tensho"
@@ -220,7 +220,9 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             checks.push({ pid: ev.pid, event: ev.event, subject: { pid, cardId: inst.cardId }, colors, info: summonedInfo })
         }
     }
-    if (!state.winner && stillOnField() && getCard(inst.cardId).type === "ultimate") items.push(...ultimateSummonedHandItems(state, pid))
+    if (!state.winner && stillOnField() && getCard(inst.cardId).type === "ultimate") items.push(...ownSummonedHandItems(state, pid, "ultimateSummoned"))
+    // 【招雷】で召喚されたスピリットの『召喚時』と同じ列に並ぶ（BS25-063）
+    if (!state.winner && stillOnField() && inst.summonedBy === "shorai") items.push(...ownSummonedHandItems(state, pid, "shoraiSummoned"))
     if (holdId !== undefined) holdDerived(state, holdId, items)
     else resolveInOrder(state, items, {
         skip: (i) => i.skip?.() === true,

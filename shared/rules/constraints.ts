@@ -20,7 +20,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { isEndStepLocked } from "./activation"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
-import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
+import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, keywordGrantTargetMatches } from "./keywordState"
 import { hostsOf, hasKeyword, instColors, bravesOf, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { entryActive } from "./effectStop"
 import { rensaIgnoresCondition } from "./rensa"
@@ -342,6 +342,45 @@ export function hasHeavyArmorAgainst(inst: CardInstance, sourceColors: Color[] |
     if (!(inst.heavyArmorColorsGranted ?? []).some((c) => sourceColors.includes(c))) return false
     noteGrantedFrom(inst, "keyword")
     return true
+}
+
+// 【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ（shared/rules/resistance.ts）。
+// ブレイヴの効果は装甲と同じく防がない。付与（keywordGrant）は hasArmorAgainst の armorColorsGranted と違い
+// ここで直接走査する（BS25-067 の付与先にアルティメットがいるため、field.spirits だけの再構築経路に載せられない）
+export function hasSuperArmorAgainst(board: Board, inst: CardInstance, sourceColors: Color[] | undefined): boolean {
+    if (sourceColors === undefined || sourceColors.length === 0) return false
+    // 「効果すべてを失い、新たに得ることもない」（BS12-081 メロディアスハープ）は、付与された装甲も持たない
+    if (instEffectsSuppressed(inst)) return false
+    const level = currentLevel(inst).level
+    const staticSuper = card(inst.cardId).effects.some(
+        (e) =>
+            e.kind === "keyword" &&
+            e.keyword === "superArmor" &&
+            effectActiveOn(inst, e, level) &&
+            (e.colors?.some((c) => sourceColors.includes(c)) ?? false),
+    )
+    if (staticSuper) {
+        noteKeyword(card(inst.cardId).effects, "superArmor", level)
+        return true
+    }
+    if (timedKeywords(board, inst).some((k) => k.keyword === "superArmor" && (k.colors?.some((c) => sourceColors.includes(c)) ?? false))) {
+        return true
+    }
+    // 継続付与の【超装甲】（kind:"keywordGrant"のkeyword:"superArmor"。BS25-067）
+    const instPid = battlerOwnerOf(board, inst)
+    for (const source of effectSources(board, instPid)) {
+        if (source.instanceId === inst.instanceId) continue
+        const sourceLevel = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "keywordGrant" || effect.keyword !== "superArmor") continue
+            if (!effectActiveOn(source, effect, sourceLevel)) continue
+            if (!keywordGrantTargetMatches(board, instPid, source, effect, inst)) continue
+            if (!(effect.colors ?? []).some((c) => sourceColors.includes(c))) continue
+            noteCoverage(effect, "keywordGrant")
+            return true
+        }
+    }
+    return false
 }
 
 // 器AJ：instがその時点で実際に持つ【重装甲】の色を列挙する（静的keyword＋heavyArmorColorsGranted。

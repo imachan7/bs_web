@@ -11,7 +11,7 @@ import type {
 } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { activeConstraints, hasArmorAgainst, hasBraveImmuneAgainst, hasFullEffectImmunity, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, timedPlayerRules } from "./constraints"
+import { activeConstraints, hasArmorAgainst, hasBraveImmuneAgainst, hasFullEffectImmunity, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, timedPlayerRules } from "./constraints"
 import { spiritHasFamily } from "./keywordState"
 import { KEYWORDS, currentLevel, effectActiveAtLevel } from "./level"
 
@@ -130,6 +130,13 @@ export function boardResistanceAgainst(
     }
     if (hasHeavyArmorAgainst(target, attempt.sourceColors)) {
         return { category: "armor", label: `【${KEYWORDS.heavyArmor.label}】` }
+    }
+    // 【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ。ブレイヴの効果は
+    // 装甲と同じく防がない（確定規則：ブレイヴの効果は【装甲】で防げない。合体中のブレイヴがホストへ
+    // 付与している効果は合体スピリット扱いで防げる）。「装甲」を名指しする効果（アーマーパージ）は届かない
+    // （重装甲と同じ扱い）
+    if (attempt.sourceType !== "brave" && hasSuperArmorAgainst(board, target, attempt.sourceColors)) {
+        return { category: "armor", label: `【${KEYWORDS.superArmor.label}】` }
     }
     // アルティメットの効果も【装甲】では防げない（ULTIMATE_PLAN B10・Q490・Q492。【重装甲】は上で防ぐ）
     if (!armorDisabled && attempt.sourceType !== "brave" && attempt.sourceType !== "ultimate" && hasArmorAgainst(board, target, attempt.sourceColors)) {

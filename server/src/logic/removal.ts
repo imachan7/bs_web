@@ -1014,16 +1014,16 @@ export function applyHandFreeSummon(
     summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index)
 }
 
-// アルティメットが召喚されたときの、手札の「自分のアルティメットが召喚されたとき、コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。SD28-X02）
-export function ultimateSummonedHandItems(state: GameState, pid: PlayerId): CollectedTrigger[] {
+// 自分の召喚をきっかけにした、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q19150）
+export function ownSummonedHandItems(state: GameState, pid: PlayerId, when: "ultimateSummoned" | "shoraiSummoned"): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     for (const cardId of state.players[pid].hand) {
         if (zoneSpiritEffectsDisabled(state, cardId)) continue
-        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnOwnUltimateSummoned")
+        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnOwnSummoned" && e.when === when)
         if (!effect) continue
-        noteCoverage(effect, "freeSummonFromHandOnOwnUltimateSummoned")
+        noteCoverage(effect, "freeSummonFromHandOnOwnSummoned")
         items.push({
-            key: `handFreeSummonOnUltimate:${pid}:${cardId}`,
+            key: `handFreeSummonOn:${when}:${pid}:${cardId}`,
             label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
             frame: { kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "resolveHandFreeSummon", pid, cardId } },
             run: () => resolveHandFreeSummon(state, pid, cardId),

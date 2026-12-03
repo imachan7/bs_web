@@ -29,7 +29,26 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         // 「このマジックを相手のターンで使用したとき、さらに〜」（使った時のターンだけを条件にする if）は前半への上乗せで、
         // それだけでは使用できる理由にならない（SD23-012：相手のスピリットがいなければ使用できない。SD23_PLAN 012-1）。__eid は coverage:effects が足す計測用の印
         const turnAddOn = (a: EffectAction): boolean => a.type === "if" && a.cond !== undefined && Object.keys(a.cond as object).every((k) => k === "opponentTurn" || k === "ownTurn" || k === "__eid")
-        action.actions.forEach((a, i) => results.push(i > 0 && (dependsOnPrev(a) || turnAddOn(a)) ? results[i - 1]! : targetMissing(state, pid, a, card)))
+        // 「相手の手札1枚を見て、そのコスト以下の〜を破壊する」の2つは1つの対象として扱う：
+        // 見たコストは使用の宣言の時点では分からないので、コストの上限を外して破壊できる候補の有無だけを見る
+        // （BS25-083。CONFIRMED_RULES §6。手札が0枚・破壊できる体がいないのどちらでも使用できない）
+        let peekDestroy: boolean | null = null
+        action.actions.forEach((a, i) => {
+            if (peekDestroy !== null) {
+                results.push(peekDestroy)
+                peekDestroy = null
+                return
+            }
+            const next = action.actions[i + 1]
+            if (a.type === "peekOpponentHand" && next?.type === "destroy" && next.filter?.maxCostAsLast === true) {
+                const { maxCostAsLast: _m, ...filter } = next.filter
+                const probe = { ...next, filter } as EffectAction
+                peekDestroy = targetMissing(state, pid, a, card) === true || !canPayResolve(state, pid, null, probe, card.colors, "magic")
+                results.push(peekDestroy)
+                return
+            }
+            results.push(i > 0 && (dependsOnPrev(a) || turnAddOn(a)) ? results[i - 1]! : targetMissing(state, pid, a, card))
+        })
         if (results.some((r) => r === null)) return null
         return results.every((r) => r === true)
     }
@@ -54,6 +73,8 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         const names = zone.map((i) => getCard(i.cardId).name)
         return !names.some((n) => names.filter((m) => m === n).length >= action.minSameName!)
     }
+    // 相手の手札1枚を見る：手札が0枚なら「対象を取る部分」が成立しない（CONFIRMED_RULES §6。BS25-083）
+    if (action.type === "peekOpponentHand") return state.players[opponentOf(pid)].hand.length === 0
     if (action.type === "exhaustAndForceBlock") {
         // 疲労済みも選べる。アタッカー自身は「アタックしていない」で除外（actions/forcedBlock.ts と同じ候補）
         const opp = opponentOf(pid)

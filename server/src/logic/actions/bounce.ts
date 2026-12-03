@@ -750,7 +750,14 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
                   ? pickAnySideCandidates(state, owner, (s) => action.excludeIds?.includes(s.instanceId) !== true, srcColors, srcType, "bounce")
                   : pickEnemyCandidates(state, opp, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce")
               ).filter((s) => action.anySide === undefined || filterOk(opp, s))
-        const count = action.count ?? 1
+        // leaveCount（BS25-X06）：countは「残す体数」。候補のうち count 体を残し、残りすべてを
+        // 選んだ順でデッキの下へ戻す（戻す側が残す体の補集合を選ぶ形。結果の分け方は同じ）
+        const leave = action.to === "deckBottom" && action.leaveCount === true
+        const count = leave ? Math.max(0, pool.length - (action.count ?? 1)) : (action.count ?? 1)
+        if (leave && count === 0) {
+            log(state, `${sourceName}：残す体数が相手のスピリットの数以上なので、デッキの下に戻さなかった。`)
+            return
+        }
         let ids: string[] | null
         if (state.interactiveTargets) {
             ids = pickTargets(ctx, action, {

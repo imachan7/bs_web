@@ -39,6 +39,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     clash: { id: "clash", label: "激突" },
     armor: { id: "armor", label: "装甲" },
     heavyArmor: { id: "heavyArmor", label: "重装甲" },
+    superArmor: { id: "superArmor", label: "超装甲" },
     jugeki: { id: "jugeki", label: "呪撃" },
     funsai: { id: "funsai", label: "粉砕" },
     daifunsai: { id: "daifunsai", label: "大粉砕" },

@@ -384,24 +384,25 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
         // 本来は「できる」＝任意発動だが、自動処理では常に発動する簡略化。
         // interactiveTargets時は選択式（選択者=使用者。cardZoneはfromに応じてhand/trash）
         const player = state.players[owner]
-        const isMatch = (cardId: string): boolean => {
+        const isMatch = (cardId: string, zone: "hand" | "trash" = action.from): boolean => {
             const c = getCard(cardId)
             // colors 省略時は色を問わない（SD02-006 鼬の暗殺者ウィゼーブ）
             if (c.type !== "nexus" || placeDenial(cardId, false) !== null) return false
-            if (action.from === "trash" && !trashTakeableByEffect(state, cardId)) return false
+            if (zone === "trash" && !trashTakeableByEffect(state, cardId)) return false
             if (action.nameContains !== undefined && !c.name.includes(action.nameContains)) return false
             return action.colors === undefined || action.colors.some((col) => cardHasColor(c, col))
         }
         // 置くコアの選択待ちを立てたら true（all は1枚ずつ聞くので、待ちが立ったらそこで止める）
-        const deployFromIndex = (idx: number, placeCores?: number): boolean => {
-            const zone = action.from === "hand" ? player.hand : player.trashCards
-            const cardId = zone[idx]
+        const deployFromIndex = (idx: number, placeCores?: number, zoneOverride?: "hand" | "trash"): boolean => {
+            const zone = zoneOverride ?? action.pendingZone ?? action.from
+            const zoneCards = zone === "hand" ? player.hand : player.trashCards
+            const cardId = zoneCards[idx]
             if (cardId === undefined) {
                 log(state, `${sourceName}：対象がいなかった。`)
                 return false
             }
             if (placeCores === undefined && askSummonCores(state, owner, getCard(cardId), 0, { ...action, deployIndex: idx })) return true
-            if (action.from === "hand") zone.splice(idx, 1)
+            if (zone === "hand") zoneCards.splice(idx, 1)
             else if (takeFromTrash(state, owner, idx, "effect") === null) return false
             const maintain = placeCores ?? summonMinCores(state, owner, getCard(cardId))
             // 選んだ数はリザーブから置く。選ばない経路は従来どおり（リザーブを減らさない）
@@ -410,7 +411,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             player.field.nexuses.push(inst)
             log(
                 state,
-                `${player.name}は${sourceName}の効果で、${action.from === "hand" ? "手札" : "トラッシュ"}から${getCard(cardId).name}をコストを支払わずに配置した。`,
+                `${player.name}は${sourceName}の効果で、${zone === "hand" ? "手札" : "トラッシュ"}から${getCard(cardId).name}をコストを支払わずに配置した。`,
             )
             fireNexusDeployed(state, owner, inst)
             return false
@@ -419,6 +420,58 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             deployFromIndex(action.deployIndex, action.placeCores)
             // all の続き：残りの該当カードを、次の1枚から聞き直す
             if (!action.all || state.pendingChoice) return
+        }
+        // alsoFrom:"trash"：手札とトラッシュのどちらから配置するか選ぶ（BS25-062「手札/トラッシュにあるネクサスカード1枚」）
+        if (action.alsoFrom === "trash") {
+            const collect = (zone: "hand" | "trash"): number[] => {
+                const zoneCards = zone === "hand" ? player.hand : player.trashCards
+                const idxs: number[] = []
+                for (let i = 0; i < zoneCards.length; i++) if (isMatch(zoneCards[i]!, zone)) idxs.push(i)
+                return idxs
+            }
+            if (chosenCardIndex !== undefined && action.pendingZone !== undefined) {
+                deployFromIndex(chosenCardIndex)
+                return
+            }
+            if (chosenOption !== undefined) {
+                const zone: "hand" | "trash" = chosenOption === "トラッシュから選ぶ" ? "trash" : "hand"
+                const idxs = collect(zone)
+                if (idxs.length === 0) {
+                    log(state, `${sourceName}：${zone === "hand" ? "手札" : "トラッシュ"}に対象のネクサスがなかった。`)
+                    return
+                }
+                requestCardChoice(state, owner, `${sourceName}：配置するネクサスを選んでください`, zone, idxs, action.optional === true, { ...action, pendingZone: zone }, self, action.optional === true)
+                return
+            }
+            const handIdxs = collect("hand")
+            const trashIdxs = collect("trash")
+            if (handIdxs.length === 0 && trashIdxs.length === 0) {
+                log(state, `${sourceName}：手札/トラッシュに対象のネクサスがなかった。`)
+                return
+            }
+            if (state.interactiveTargets && handIdxs.length > 0 && trashIdxs.length > 0) {
+                suspend(state, {
+                    pid: owner,
+                    kind: "option",
+                    prompt: `${sourceName}：配置するネクサスを手札／トラッシュのどちらから選びますか`,
+                    candidates: [],
+                    options: ["手札から選ぶ", "トラッシュから選ぶ"],
+                    optional: action.optional === true,
+                    action,
+                    selfInstanceId: self ? self.instanceId : null,
+                })
+                return
+            }
+            if (state.interactiveTargets) {
+                const zone: "hand" | "trash" = handIdxs.length > 0 ? "hand" : "trash"
+                const idxs = zone === "hand" ? handIdxs : trashIdxs
+                requestCardChoice(state, owner, `${sourceName}：配置するネクサスを選んでください`, zone, idxs, action.optional === true, { ...action, pendingZone: zone }, self, action.optional === true)
+                return
+            }
+            // 非対話の決定的自動選択（手札を優先。手札は先頭、トラッシュは末尾＝新しい方から）
+            if (handIdxs.length > 0) deployFromIndex(handIdxs[0]!, undefined, "hand")
+            else deployFromIndex(trashIdxs[trashIdxs.length - 1]!, undefined, "trash")
+            return
         }
         if (action.all) {
             // 該当するネクサスカードをすべて配置する（選択の余地がないためinteractiveTargets/chosenCardIndexは無関係）
@@ -465,7 +518,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
         // 既存の決定的自動選択（手札は先頭、トラッシュは末尾＝新しい方から）
         let idx = -1
         if (action.from === "hand") {
-            idx = player.hand.findIndex(isMatch)
+            idx = player.hand.findIndex((id) => isMatch(id))
         } else {
             // トラッシュは末尾（新しい方）から最初の一致を選ぶ（本来は好きな1枚を選べる簡略化）
             for (let j = player.trashCards.length - 1; j >= 0; j--) {

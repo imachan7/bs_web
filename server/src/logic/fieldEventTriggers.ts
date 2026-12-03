@@ -165,6 +165,8 @@ export function fireFieldEventTriggers(
         bySoku?: boolean
         // 同上：《継召》で召喚されたか（keishoSummonOnly の判定に使う。26RBS02-079）
         byKeisho?: boolean
+        // 同上：召喚の由来（CardInstance.summonedBy。【招雷】は "shorai"。shoraiSummonOnly の判定に使う。BS25-X02）
+        summonedBy?: string | undefined
         // event: "ownSpiritDestroyed" 限定：消滅（維持コア割れ）で、その原因が相手の効果だったか（byOpponentVanishOnly の判定に使う。26RBS02-079）
         vanishedByOpponent?: boolean
         // 同上：手札からの召喚だったか（fromHandOnly の判定に使う。BS11-X05 魔導双神ジェミナイズ）
@@ -492,6 +494,8 @@ export function fireFieldEventTriggers(
             if (effect.sokuSummonOnly && eventInfo?.bySoku !== true) continue
             if (effect.subjectNotInBattle && (selfOverride === undefined || selfOverride.inst.instanceId === state.battle?.attackerInstanceId || selfOverride.inst.instanceId === state.battle?.blockerInstanceId)) continue
             if (effect.keishoSummonOnly && eventInfo?.byKeisho !== true) continue
+            // 【招雷】の効果で召喚されたときのみ（BS25-X02-2）
+            if (effect.shoraiSummonOnly && eventInfo?.summonedBy !== "shorai") continue
             if (effect.byOpponentVanishOnly && eventInfo?.vanishedByOpponent !== true) continue
             if (effect.fromHandOnly && eventInfo?.fromHand !== true) continue
             // 「コストを支払って」使用されたときのみ（BS11-X05 魔導双神ジェミナイズLv2-3）。

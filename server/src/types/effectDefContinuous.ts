@@ -468,6 +468,7 @@ export type EffectDefContinuous =
               | { opponentTrashAtLeast: number } // 相手のトラッシュの枚数
               | { ownAllSpiritsHaveFamily: string[] } // 0体では不成立
               | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数
+              | { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間（ネクサスも数える。【連鎖：条件《青シンボル》】[青][青] 等。BS25-X01-2）
           sourceMinLevel?: number // 素のレベル（コア数基準。上書き無視）
           sourceLevels?: number[] // 素のレベル（上書き無視）がこのどれかのとき
       }
@@ -744,6 +745,7 @@ export type EffectDefContinuous =
           familyFilter?: FamilyFilter
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileOwnBurstSet?: true
+          condition?: { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間だけ（【連鎖】の条件。BS25-X01-2）
       }
     | {
           id: string
@@ -872,4 +874,17 @@ export type EffectDefContinuous =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition: { uTriggerHitting: ResolvedTargetFilter } // ヒットしているアルティメットの絞り込み（AuraCondition の uTriggerHitting と同じ形）
           count: number
+      }
+    | {
+          id: string
+          kind: "uTriggerPlacedCostBonus" // 相手のUトリガーで自分のデッキから置かれた札の、ヒット判定に使うコストに加算する（ULTIMATE_PLAN C3「置かれた札は印刷コスト」への例外。BS25-033-2・040-2）。判定と「ヒットしたカードのコスト」の参照の両方に効く
+          levels: number[] | null
+          amount: number
+          familyFilter?: FamilyFilter // 置かれた札の系統（配列＝OR）。省略時は系統を問わない
+          cardTypeFilter?: CardType[] // 置かれた札の種別。省略時はスピリット/アルティメットの両方
+      }
+    | {
+          id: string
+          kind: "alsoRefreshAtOpponentRefreshStep" // 『相手のリフレッシュステップ』自分もリフレッシュステップを行う（BS25-033-3）。トラッシュのコアのリザーブ戻しと全回復を行うが、『自分のリフレッシュステップ』に書かれた効果は発揮しない（Q4794）
+          levels: number[] | null
       }

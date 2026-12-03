@@ -1,0 +1,543 @@
+[
+  {
+    "cardId": "BS25-042",
+    "name": "聖騎士ペンタン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 12,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "歌鳥",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "このスピリットカードが相手のUトリガー/「デッキ破棄効果」でトラッシュに置かれたとき、このターンの間、自分のデッキは破棄されず、このスピリットカードを、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3\n相手の効果で自分のデッキは破棄されない。\nLv2･Lv3『お互いのアタックステップ』\n自分のアルティメットがいる間、このスピリットをBP+10000する。",
+    "effects": [
+      {
+        "id": "BS25-042-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "alsoByOpponentUTrigger": true,
+        "then": "summonThisSpiritFree",
+        "optional": true,
+        "thenProtectDeckThisTurn": true
+      },
+      {
+        "id": "BS25-042-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "noDeckMill",
+          "side": "own",
+          "by": "opponent"
+        }
+      },
+      {
+        "id": "BS25-042-e3",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 10000,
+          "condition": {
+            "ownSpiritMatches": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-059",
+    "name": "アルティメット・イグドラシル",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "新生",
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分の白スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のスピリット1体を手札に戻す。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『このアルティメットのアタック時』\n相手のスピリットが1体もいない間、このアルティメットはブロックされない。",
+    "summonConditionText": "自分の白スピリット1体以上",
+    "effects": [
+      {
+        "id": "BS25-059-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS25-059-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "unblockable",
+              "opponentOnly": true,
+              "whileOpponentSpiritsNone": true
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "white"
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "BS25-060",
+    "name": "アルティメット・サラティ",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "新生",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 5,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：自分の黄スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットのアタックによって相手のライフを減らしたとき、ボイドからコア1個を自分のライフに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv5【光芒】『このアルティメットのアタック時』\nバトル終了時、自分がこのバトルで使用したマジックカードすべては手札に戻る。",
+    "summonConditionText": "自分の黄スピリット1体以上",
+    "effects": [
+      {
+        "id": "BS25-060-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onLifeDealt",
+                  "battleRole": "attacker",
+                  "action": {
+                    "type": "placeCores",
+                    "from": "void",
+                    "to": "life",
+                    "count": 1
+                  }
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS25-060-e2",
+        "kind": "keyword",
+        "keyword": "kobo",
+        "levels": [
+          5
+        ]
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "yellow"
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "BS25-061",
+    "name": "アルティメット・クー・シー",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "新生",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：自分の黄スピリット1体以上】\n【Uトリガー】Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットは、このアルティメットより低いLvの相手のスピリット/アルティメットからブロックされない。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の黄スピリット1体以上",
+    "effects": [
+      {
+        "id": "BS25-061-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "unblockable",
+                  "from": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  },
+                  "fromLowerLevelSelf": true,
+                  "opponentOnly": true
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "yellow"
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "BS25-080",
+    "name": "パワーダウン",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このマジックカードは、相手のUトリガー/「デッキ破棄効果」によって自分のデッキからトラッシュに置かれたとき、手札に戻る。\nさらに、このターンの間、自分のデッキは破棄されない。\nフラッシュ：\n相手のスピリット1体をBP-3000し、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS25-080-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "alsoByOpponentUTrigger": true,
+        "then": "returnThisToHand",
+        "thenProtectDeckThisTurn": true
+      },
+      {
+        "id": "BS25-080-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "count": 1,
+              "scope": "battle"
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-X06",
+    "name": "アルティメット・グラン・ウォーデン",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "新生",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 15000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 20000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 30000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分の白スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、トラッシュに置いたカードのコストと同じ体数の相手のスピリットを残し、他の相手のスピリットすべてをデッキの下に戻す。\n【クリティカルヒット】：さらに、ヒットしたカードのコストが3以上なら、相手のスピリット3体を手札に戻す。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv5『このアルティメットのアタック時』\n系統：「武装」を持つ自分のスピリット1体を疲労させることで、相手のバースト1つを破棄する。",
+    "summonConditionText": "自分の白スピリット1体以上",
+    "effects": [
+      {
+        "id": "BS25-X06-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "countCounter": "uTriggerHitCardCost",
+              "leaveCount": true
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 1,
+              "pick": {
+                "cost": {
+                  "min": 3
+                }
+              },
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "hand",
+                  "count": 3
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS25-X06-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "family": "武装"
+            }
+          },
+          "then": {
+            "type": "discard",
+            "from": "burst",
+            "side": "opponent"
+          }
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "white"
+        }
+      },
+      "atLeast": 1
+    }
+  }
+]
