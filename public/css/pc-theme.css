@@ -745,15 +745,12 @@
     /* ---- プレイマット舞台（卓上に敷かれた実寸マット） ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #board {
         flex: 1;
+        /* 幅の上限は付けない。自分の場（#player-area）は #board の外にあって上限が無く、広い画面で相手の場だけ狭くなっていた（2026-12-04 ユーザー指摘） */
         width: 100%;
-        max-width: 1520px;
-        margin: 0 auto;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
         background: var(--t-desk);
-        border-left: 2px solid var(--t-border);
-        border-right: 2px solid var(--t-border);
         box-shadow: none;
     }
 
