@@ -1660,8 +1660,9 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .type-nexus { border-bottom: 3px solid #42B85E; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .type-magic { border-bottom: 3px solid #A87DF5; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .type-ultimate { border-bottom: 3px solid #E9C46A; }
-    /* 選んだチップは色を変える。色・コスト以外（タイプ）に active の指定が無く、上の .chip の地の色に負けて選んだか分からなかった（2026-12-04 ユーザー指摘） */
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active {
+    /* 選んだチップは色を変える。色・コスト以外（タイプ）と「詳しい絞り込み」の欄（弾・キーワード・系統など）に active の指定が無く、#deck-app button／.chip の地の色に負けて選んだか分からなかった（2026-12-04 ユーザー指摘） */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .win .chip.active {
         background: var(--t-gold);
         border-color: var(--t-gold);
         color: var(--t-gold-fg);
@@ -1670,6 +1671,9 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.type-brave { background: #C49A24; border-color: #C49A24; color: #111827; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.type-nexus { background: #2A7A42; border-color: #2A7A42; color: #FFFFFF; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.type-magic { background: #6E4AB8; border-color: #6E4AB8; color: #FFFFFF; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .win .chip.active.note-unimplemented { background: #B83A2E; border-color: #B83A2E; color: #FFFFFF; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .win .chip.active.note-partial { background: #C0702E; border-color: #C0702E; color: #FFFFFF; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .win .chip.active.note-simplified { background: #C49A24; border-color: #C49A24; color: #111827; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.type-ultimate { background: #A37A1F; border-color: #A37A1F; color: #111827; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #deck-app .filters .chip.active.cost {
         background: var(--t-gold);
