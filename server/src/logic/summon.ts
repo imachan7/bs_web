@@ -23,6 +23,7 @@ import { ultimateSummonedHandItems } from "./removal"
 import { effectiveCost } from "../../../shared/cost"
 import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
 import { resolveTensho } from "./keywords/tensho"
+import { tryTrashReturnOnShoraiSummon } from "./keywords/shorai"
 import { exhaustSpirit } from "./state/exhaust"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "./summonCores"
@@ -192,6 +193,8 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             // costFilter用：**カード静的なコスト（本来のコスト）**。軽減後の支払いコストではない（BS13-003カメレオプス）
             costs: [getCard(inst.cardId).cost],
             byFushi,
+            // 召喚の由来（【招雷】は "shorai"。051-1 の「かわりに」・082-1 のトラッシュ誘発が読む）
+            summonedBy: inst.summonedBy,
             // 【神速】による召喚か（doSummon が立てる。BS11-065 満天の牧草地Lv2）
             bySoku: state.summoningBySoku === true,
             // 《継召》での召喚か。keishoExcludedCardIds は手札からの通常召喚のたびに上書きされるので、手札からの召喚に限って読む
@@ -267,6 +270,11 @@ export function finishSummonSequence(state: GameState, pid: PlayerId, inst: Card
             if (stillOnField()) tryTrashSummonOnNameSummoned(state, pid, inst)
         },
         () => returnTrashOnNameSummoned(state, pid, inst),
+        // トラッシュにあるカードの「【招雷】で自分のスピリットが召喚されたとき〜手札に戻る」
+        // （kind:"trashReturnOnShoraiSummon"。BS25-082）
+        () => {
+            if (stillOnField()) tryTrashReturnOnShoraiSummon(state, pid, inst)
+        },
         // 天使長ファニム：召喚した側（pid）から見た相手が summonedExhaustGrant を持つ間、
         // 召喚されたこのスピリットは疲労する
         () => {

@@ -21,6 +21,7 @@ import { createInstance, currentLevel, getCard, log, instMinLevelCores, summonMi
 import { revertDestroyGroupUsage } from "./triggers"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import { destroySpirit, destroyNexus, returnSpiritToHand } from "./removal"
+import { destroyDenial } from "./destroyGate"
 import { returnWaitingSpiritToHand } from "./actions/bounce"
 import { fieldCandidates, matchesTarget } from "../../../shared/rules/targetFilter"
 import { detachBravesOnLeave, detachBravesOnLeaveFree } from "./brave"
@@ -1220,6 +1221,12 @@ function tryReviveOnDestroy(
             if (trashUnderCards(state, ownerPid, inst, 1) < 1) return false
             return true
         }
+        // 発生源自身を破壊することがコスト（BS25-047）。破壊待機中の個体は破壊し直せないので支払えない。
+        // 破壊は通常の destroySpirit 経由で行う（破壊待機・誘発・耐性を通る）
+        if (effect.cost?.destroySelf) {
+            if (!source || isTrashWaiting(source) || !battlers(player).some((s) => s.instanceId === source.instanceId)) return false
+            return destroySpirit(state, ownerPid, source.instanceId, "destroy", { sourcePid: ownerPid, sourceType: "spirit" })
+        }
         return true
     }
 
@@ -1264,6 +1271,11 @@ function tryReviveOnDestroy(
         if (cost.opponentLifeOneToTrash) return state.players[opponentOf(ownerPid)].life <= 0 || !canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid)) ? "相手のライフを減らせない" : null
         if (cost.discardOwnBurst) return player.burst === null ? "破棄できるバーストがセットされていない" : null
         if (cost.discardUnderOne) return (inst.underCards?.length ?? 0) < 1 ? "下のカードがない" : null
+        if (cost.destroySelf) {
+            if (!source || isTrashWaiting(source) || !battlers(player).some((s) => s.instanceId === source.instanceId)) return "破壊できない"
+            if (destroyDenial(state, { ownerPid: ownerPid, target: source, cause: "effect", actorPid: ownerPid, sourceType: "spirit" }) !== null) return "破壊できない"
+            return null
+        }
         if (cost.exhaustOwnNexusOne) return !canExhaustNexus(state, ownerPid) || player.field.nexuses.every((n) => n.isRested) ? "疲労させられる自分のネクサスがない" : null
         return null
     }

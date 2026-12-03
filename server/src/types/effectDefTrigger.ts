@@ -394,6 +394,7 @@ export type EffectDefTrigger =
               opponentLifeOneToTrash?: true // 相手のライフが0なら不発。結果0になれば持ち主の勝利が決まる
               discardOwnBurst?: true // 自分のバースト1つを破棄することがコスト
               discardUnderOne?: true // このスピリットの下のカード1枚を破棄することがコスト（BS19-X02）。無ければ不発
+              destroySelf?: true // 発生源自身を破壊することがコスト（BS25-047）。破壊されない状態・破壊待機中なら支払い不可＝不発
               exhaustOwnNexusOne?: true // コア最少の個体を選ぶ簡略化。候補が無い・相手のconstraintで疲労させられないなら不発
           }
           oncePerTurn?: boolean // 発生源1つにつきターン1回
@@ -428,4 +429,10 @@ export type EffectDefTrigger =
           levels: null
           nameIncludes?: string
           family?: FamilyFilter // nameIncludes の代わりに、召喚されたスピリットの系統で見る（BS24-080アーマードハーレー「系統：「呪鬼」を持つ自分のスピリットが召喚されたとき」）
+      }
+    | {
+          id: string
+          kind: "trashReturnOnShoraiSummon" // トラッシュにあるこのカード自身の効果：【招雷】で自分のスピリットが召喚されたとき、自分のフィールド（ライフ・リザーブを除く）のコア1個をトラッシュに置くことで手札に戻る（任意。同名複数はそれぞれ確認しコアも1枚につき1個。Q25301）
+          // 召喚の由来は CardInstance.summonedBy === "shorai" で判定する。fireSummonSequence の後半が持ち主のトラッシュを走査する
+          levels: null
       }

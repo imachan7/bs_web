@@ -61,3 +61,5 @@ export type Keyword =
     | "batto" // 抜刀：ラベル専用（LABELED_KEYWORDS）。手札の合体可能な剣刃ブレイヴを無償召喚する誘発効果に付け、そのLvで「【抜刀】を持つ」
     | "bunshin" // 分身：ラベル専用（LABELED_KEYWORDS）。挙動は actions の bunshin アクションと keywords/bunshin.ts
     | "levelup"
+    | "shorai" // 招雷：『このスピリットのバトル時』バトル終了時に自分を破壊することで、同じ系統の指定コストの
+    // スピリットカードを手札から無償召喚する（BS25）。宣言エントリの shoraiCosts がコストの列。挙動は logic/keywords/shorai.ts

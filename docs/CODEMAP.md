@@ -1082,6 +1082,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `offerSeimeiReplace`（fn）：置き換えの確認を立てたら true。断れば original をそのまま（seimeiChecked 付きで）解く。
 
+## server/src/logic/keywords/shorai.ts
+
+- `tryShoraiOnBattleEnd`（fn）：N5：バトル終了時の【招雷】。バトルに参加して生き残っている個体に fireBattleEndFor から呼ぶ
+- `tryTrashReturnOnShoraiSummon`（fn）：082-1：【招雷】で自分のスピリットが召喚されたとき、トラッシュのこのカード自身が手札に戻る。
+
 ## server/src/logic/keywords/tensho.ts
 
 - `TENSHO_SUBSTITUTE_REST`（const）：【転召】置換（tenshoCoreSubstitute）の選択肢ラベル。cores.ts の tenshoSubstituteChoice ハンドラと共有する

@@ -30,11 +30,12 @@ const GATE_KINDS = new Set([
     "magicNegatePayByNexusGrant",
     "payAssistByExhaust",
     "summonPayOff", // 召喚アクションが破壊する個体を指定したときだけ使う（指定しなければ通常の召喚）
+    "trashReturnOnShoraiSummon", // keywords/shorai.ts が「コア1個をトラッシュに置いて手札に戻すか」を必ず聞く（コアが置けなければ聞かない）
 ])
 // cost 欄があるときだけ関門になる kind
 const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated", "drawDouble"]) // drawDouble の cost はドローの直前に「このネクサスを疲労させることで倍にするか」を必ず聞く（drawDiscard.ts。BS24-094）
 // キーワード（keyword エントリと handKeywordGrant の keyword）
-const GATE_KEYWORDS = new Set(["soku", "resshinsoku", "tensho", "hyoheki", "kyoshu"])
+const GATE_KEYWORDS = new Set(["soku", "resshinsoku", "tensho", "hyoheki", "kyoshu", "shorai"]) // shorai は keywords/shorai.ts が「発動しますか？」を必ず出す（候補が無ければ聞かない）
 // 支払いを引数で持つ action の欄
 const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreStep", "costSkipDraw", "thenPay"]
 

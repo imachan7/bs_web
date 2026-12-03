@@ -66,6 +66,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     kyoka: { id: "kyoka", label: "強化" },
     bunshin: { id: "bunshin", label: "分身" },
     batto: { id: "batto", label: "抜刀" },
+    shorai: { id: "shorai", label: "招雷" },
 }
 
 // キーワードの**包含関係**：左のキーワードを参照する効果は、右のキーワードを持つ個体にも当たる。
