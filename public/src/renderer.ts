@@ -462,8 +462,11 @@ export function onLeaveVfx(instanceId: string | undefined): void {
     clearTimeout(held.timer)
     showLeaveGhost(instanceId, held.kind, held.ghost)
     held.ghost.remove()
-    leavingSlots.delete(instanceId)
-    document.querySelector(`.leave-slot[data-slot="${CSS.escape(instanceId)}"]`)?.remove()
+    // 席は消える演出が終わるまで残す。演出の始まりで詰めると、破壊の最中に横のカードが寄って早すぎた（2026-12-03 ユーザー指摘）
+    window.setTimeout(() => {
+        leavingSlots.delete(instanceId)
+        document.querySelector(`.leave-slot[data-slot="${CSS.escape(instanceId)}"]`)?.remove()
+    }, LEAVE_MS)
 }
 
 const LEAVE_MS = 1200
