@@ -20,8 +20,8 @@ export interface VfxQueueStep {
     detail?: string | undefined
     tone: VfxChainTone
     holdMs: number
-    // true のとき stepHoldMs の引き伸ばし（×1.5・最低1100ms）をかけず holdMs どおりで進む（軽い効果用）
-    light?: boolean | undefined
+    // true のとき stepHoldMs の引き伸ばし（×1.5・最低1100ms）をかけず holdMs どおりで進む（効果の結果の札）
+    noStretch?: boolean | undefined
     derived?: boolean | undefined
     deferChoice?: boolean | undefined
     run: () => void
@@ -199,8 +199,8 @@ const VFX_PACE = 1.5
 const VFX_MIN_HOLD_MS = 1100
 const VFX_LONG_MS = 1500
 function stepHoldMs(step: VfxQueueStep): number {
-    // 軽い効果（ドロー1枚など処理がほとんど無いもの）は引き伸ばさない（2026-12-03 ユーザー指摘：レスポンスが悪い）
-    if (step.light) return step.holdMs
+    // 効果の結果の札は引き伸ばさない（2026-12-03 ユーザー指摘：ドロー・トラッシュから戻すだけで待たされて不快）
+    if (step.noStretch) return step.holdMs
     return step.holdMs >= VFX_LONG_MS ? step.holdMs : Math.max(step.holdMs * VFX_PACE, VFX_MIN_HOLD_MS)
 }
 

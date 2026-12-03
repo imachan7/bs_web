@@ -927,6 +927,14 @@ export function render(view: GameView, ui: UiState): void {
             text.className = "choice-effect-text"
             text.textContent = `${thenPay.timing === "flash" ? "フラッシュ" : "メイン"}：${magicEffectText(thenPay.cardId, thenPay.timing)}`
             choiceOptionsEl.appendChild(text)
+            // 払えるか・場のコアまで使うことになるかを先に見せる（2026-12-03 ユーザー指摘）
+            const reserve = view.players[view.you].reserve
+            const pay = document.createElement("div")
+            pay.className = "choice-effect-text"
+            pay.textContent = reserve >= thenPay.cost
+                ? `コスト${thenPay.cost}：リザーブのコア${reserve}個で払えます`
+                : `コスト${thenPay.cost}：リザーブのコアは${reserve}個。足りない${thenPay.cost - reserve}個は場のコアから払います`
+            choiceOptionsEl.appendChild(pay)
         }
         for (const [i, opt] of (myPendingChoice.options ?? []).entries()) {
             const b = document.createElement("button")
