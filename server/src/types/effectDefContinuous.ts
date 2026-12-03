@@ -775,6 +775,7 @@ export type EffectDefContinuous =
           whileCombined?: true
           restriction:
               | "oncePerTurnAll" // お互い、ターンに1回しかマジックの効果を使用できない
+              | "oncePerTurnOpponent" // 相手は、ターンに1回しかマジックカードを使用できない（バーストの発動は「使用」ではない Q19924）
               | "noReductionOpponent" // 相手は、マジック使用時に軽減シンボルによるコスト軽減ができない
               | "noReductionOpponentNexus" // 相手は、ネクサス配置時に軽減シンボルによるコスト軽減ができない
               | "colorLockOpponent" // 相手は、自分（使用者）のフィールドのシンボルと同じ色を含まないマジックカードを使用できない
@@ -789,6 +790,7 @@ export type EffectDefContinuous =
           maxCost?: number // restriction:"costLimitAll"専用：カード記載のコスト（軽減前）がこの値以下のマジックを使用できなくする
           colors?: Color[] // restriction:"colorBanAll"専用：使用できない色
           requireOwnKeyword?: Keyword // 指定時、持ち主のフィールドにこのキーワードを持つスピリットがいる間のみ有効
+          requireOwnFamily?: FamilyFilter // 指定時、持ち主のフィールドにこの系統を持つスピリットがいる間のみ有効（アルティメットは「スピリット」に数えない）
           phase?: Phase
           turn?: "own" | "opponent" // 指定時、持ち主がturnPlayerのとき(own)／でないとき(opponent)のみ有効
       }

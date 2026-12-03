@@ -694,6 +694,10 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     if (hasMagicRestriction(state, pid, "oncePerTurnAll") && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
         return "このターンはすでにマジックの効果を使用しているため使用できません"
     }
+    // 相手フィールドに発生源があれば、相手はターンに1回しかマジックカードを使用できない（バーストの発動は含まない Q19924）
+    if (hasMagicRestriction(state, pid, "oncePerTurnOpponent") && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
+        return "このターンはすでにマジックカードを使用しているため使用できません"
+    }
     // どちらかのフィールドに発生源があれば、お互い指定コスト以下のマジックを使用できない
     if (hasMagicCostLock(state, card)) {
         return "このコストのマジックは、場の効果によって使用できません"

@@ -261,6 +261,7 @@ export function hasMagicRestriction(
     usingPid: PlayerId,
     restriction:
         | "oncePerTurnAll"
+        | "oncePerTurnOpponent"
         | "noReductionOpponent"
         | "colorLockOpponent"
         | "trashColorLockOpponent"
@@ -286,6 +287,14 @@ export function hasMagicRestriction(
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
+                if (
+                    effect.requireOwnFamily !== undefined &&
+                    !board.players[ownerPid].field.spirits.some((s) =>
+                        matchesFamilyFilter(board, ownerPid, s, effect.requireOwnFamily!),
+                    )
+                ) {
+                    continue
+                }
                 noteCoverage(effect, "magicRestriction")
                 return true
             }
