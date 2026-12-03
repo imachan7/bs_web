@@ -823,7 +823,7 @@ export function commitPendingDestruction(
     delete inst.waiting
     // 合体していたブレイヴを外す（§6.1.1）。**コアを移した後**に呼ぶ：
     // ホストのコアがリザーブに入ってからブレイヴに置くのが正しい順（§6.3.1）
-    detachBravesOnLeave(state, ownerPid, inst, false, "trash", braveCantRemain)
+    detachBravesOnLeave(state, ownerPid, inst, false, "trash", braveCantRemain, commitContext?.braveRemainedAction)
     separateBravesOverLimit(state)
 }
 

@@ -267,8 +267,10 @@ export type EffectDefCost =
           amount?: number // 増減量（setTo を書くときは省略）
           setTo?: number // 「コストNとして扱う」の置き換え（BS25-008）。複数が効いたら後から効いた発生源が上書き
           familyFilter?: FamilyFilter // target:"ownAll"用。指定系統（配列＝OR）を持つ対象のみ
+          colorFilter?: Color // target:"ownAll"用。この色を持つ対象のみ（BS25-010「紫のアルティメットすべて」）
           kinds?: ("spirit" | "ultimate")[] // target:"ownAll"用。対象にする場の個体の種別。省略時はスピリットだけ（ULTIMATE_PLAN B1）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はこのステップかつturn条件のときのみ有効
+          lentOnly?: true // 仮想発生源（lendSelfThisTurn でこのターンだけ貸したもの）からのみ有効。実在する発生源からは適用しない（BS25-010『このターンの間』。発生源が場を離れても残り、後から出た個体にも効く）
       }
     | {
           id: string

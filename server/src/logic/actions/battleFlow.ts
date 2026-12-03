@@ -15,7 +15,7 @@ import { summonBurstCardFreeHandler } from "./control"
 import { placeDenial, summonDenial } from "../summonGate"
 import { askSummonCores } from "../summonCores"
 import { resolveFunsai } from "../keywords/funsai"
-import type { CardInstance, EffectAction, EffectDef } from "../../type"
+import type { CardInstance, EffectAction, EffectDef, PlayerId } from "../../type"
 import { clearBattle, createInstance, draw, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, findBattler } from "../GameState"
 import {
     attachBrave,
@@ -1101,26 +1101,36 @@ const destroyBraveHandler: ActionHandler<"destroyBrave"> = (ctx, action) => {
     const scope = action.allHosts ? "area" : "targeted"
     const braveFilter = action.filter === undefined ? undefined : normalizeFilter(ctx, { filter: action.filter })
     if (braveFilter === SELF_REQUIRED) return
-    const candidates = (host: CardInstance): CardInstance[] => destroyableBravesOfHost(ctx, host, scope, braveFilter)
+    // side:"both"（BS25-016「合体スピリットのブレイヴすべて」）は allHosts と併用する
+    const pids: PlayerId[] = action.side === "both" ? [owner, opp] : [opp]
+    const candidates = (host: CardInstance, pid: PlayerId): CardInstance[] => destroyableBravesOfHost(ctx, host, scope, braveFilter, pid)
     const hosts = destroyBraveHostCandidates(ctx, scope, braveFilter)
-    if (hosts.length === 0) {
+    if (hosts.length === 0 && (action.side !== "both" || destroyBraveHostCandidates(ctx, scope, braveFilter, owner).length === 0)) {
         log(state, `${sourceName}：ブレイヴを破壊できる相手の合体スピリットがいなかった。`)
         return
     }
     // allHosts（BS11-016 邪眼皇ゼナス＝「合体スピリットすべてのブレイヴ1つずつ」）
     if (action.allHosts) {
         // 1つの効果で破壊するので同時破壊（PENDING_STATE §3 C8）
-        const targets: { host: CardInstance; brave: CardInstance }[] = []
-        for (const host of [...hosts]) {
-            const picked = action.allBraves ? candidates(host) : candidates(host).slice(0, 1)
-            const passed = picked.length > 0 ? gateBraveTargets(ctx, opp, host, picked, "destroy", scope, action) : []
-            if (state.pendingChoice || state.winner) return
-            for (const brave of passed ?? []) targets.push({ host, brave })
+        const targets: { pid: PlayerId; host: CardInstance; brave: CardInstance }[] = []
+        for (const pid of pids) {
+            for (const host of destroyBraveHostCandidates(ctx, scope, braveFilter, pid)) {
+                const picked = action.allBraves ? candidates(host, pid) : candidates(host, pid).slice(0, 1)
+                const passed = picked.length > 0 ? gateBraveTargets(ctx, pid, host, picked, "destroy", scope, action) : []
+                if (state.pendingChoice || state.winner) return
+                for (const brave of passed ?? []) targets.push({ pid, host, brave })
+            }
         }
-        destroyCombinedBraves(state, opp, targets, destroyContext)
+        for (const pid of pids) {
+            destroyCombinedBraves(state, pid, targets.filter((t) => t.pid === pid).map(({ host, brave }) => ({ host, brave })), destroyContext)
+        }
         return
     }
     // 対象指定（選択の再開）→ そのホストのブレイヴを壊す。手札を払って受けない確認から戻るときはブレイヴの id が来ることもある
+    if (action.side === "both") {
+        log(state, `${sourceName}：両陣営から1体選ぶブレイヴの破壊は未対応のため発揮しなかった。`)
+        return
+    }
     const chosen = targetInstanceId !== undefined ? hosts.find((h) => h.instanceId === targetInstanceId || bravesOf(oppPlayer, h).some((b) => b.instanceId === targetInstanceId)) : undefined
     if (chosen === undefined && targetInstanceId === undefined && state.interactiveTargets && hosts.length >= 2) {
         requestChoice(
@@ -1139,7 +1149,7 @@ const destroyBraveHandler: ActionHandler<"destroyBrave"> = (ctx, action) => {
         log(state, `${sourceName}：対象がいなかった。`)
         return
     }
-    const options = candidates(host)
+    const options = candidates(host, opp)
     // 対象にできるブレイヴが2つ以上なら使用者が選ぶ。再開時は targetInstanceId がそのブレイヴ
     const picked = options.find((b) => b.instanceId === targetInstanceId)
     if (picked === undefined && options.length >= 2 && state.interactiveTargets) {

@@ -18,6 +18,14 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "trashSummonAtEndStep" // トラッシュにあるこのカードは、持ち主の『自分のエンドステップ』に通常のコストを払って召喚できる（任意。Q4749・Q4750：エンドステップ開始時点でトラッシュに無いものは発揮しない。枚数ぶんそれぞれ）
+      }
+    | {
+          id: string
+          kind: "handDrawStepBonus" // 手札にあるこのカードは、持ち主のドローステップのドローの前にこのカードを破棄することでドローを1枚増やせる（任意。枚数ぶんそれぞれ。Q4758・Q4763：ドローの後には破棄できない）
+      }
+    | {
+          id: string
           kind: "triggered"
           keyword?: Keyword // ラベルのみ（spiritHasLabeledKeyword が判定）
           trigger: TriggerEvent
@@ -285,6 +293,7 @@ export type EffectDefTrigger =
               | { lastFunsaiHasCostAtLeast4: true } // ownFunsaiMilled 限定
               | { lastFunsaiHasBurst: true } // ownFunsaiMilled 限定。バースト効果を持つカードを破棄した
               | { lastMilledHasMagic: true } // ownDeckMilled 限定（state.lastDeckMill を見る）。破棄されたカードにマジックが含まれる
+              | { lastMilledHasUltimate: true } // ownDeckMilled 限定（state.lastDeckMill を見る）。破棄されたカードにアルティメットカードが含まれる（何枚でも1回。Q19133）
               | { opponentHandAtLeastOwnHand: true } // 相手の手札枚数
               | { opponentMagicUsedAtLeast: number } // opponentMagicUsed 限定。このターンの使用回数
               | { burstCostAtMost: number } // ownBurstActivated 限定
@@ -300,6 +309,7 @@ export type EffectDefTrigger =
           magicCostEquals?: number // opponentMagicUsed 限定
           magicTiming?: "main" | "flash" // opponentMagicUsed 限定
           magicPick?: CardPick // ownMagicUsed 限定。eventInfo.magicCardId で判定
+          magicHasEndAttackStep?: true // opponentMagicUsed 限定。使ったマジックの効果に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるときだけ発揮（BS25-011。Q4747）
           hitCardPick?: CardPick // ownUTriggerHit 限定。ヒットした札のうち1枚でも合えば発揮（ダブルヒットでも1回。eventInfo.uTriggerHitCardIds で判定）
           placedPick?: CardPick // opponentUTriggerPlaced 限定。置かれた札のうち合うものが1枚でもあれば発揮し、onlyEventCard の候補は合う札だけになる
           paidCostOnly?: true // ownMagicUsed／anyBraveSummoned 限定（召喚は state.summoningPaid）。「コストを支払わずに使用」経由の使用だけが除外される（2026-09-07確認）

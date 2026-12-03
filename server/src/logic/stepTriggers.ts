@@ -8,7 +8,7 @@ import { markPays } from "./actions/pay"
 import type { CardInstance, EffectAction, EffectDef, GameState, Phase, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, getCard, log, opponentOf, resolveInOrder, withWaitingEvent } from "./GameState"
 import { isWaiting, waitingEventFor } from "../../../shared/rules/waiting"
-import { countSpiritsWeighted, countSymbols, effectiveBp, effectSources, hostsOf, instColors, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, instMatchesCostFilter, matchesFamilyFilter, spiritHasKeyword, effectActiveOn, instIsCombined, cardHasColor, ownFieldOnlyColor, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, isTrashReturnAtEndStep, trashCardEffectsDisabled, battlers } from "../../../shared/rules"
+import { countSpiritsWeighted, countSymbols, effectiveBp, effectSources, hostsOf, instColors, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, instMatchesCostFilter, matchesFamilyFilter, spiritHasKeyword, effectActiveOn, instIsCombined, cardHasColor, ownFieldOnlyColor, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, isTrashReturnAtEndStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers } from "../../../shared/rules"
 import { applyDeclaredBursts, requestActivationConfirm, resolveAction } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, revertOnceUsed } from "./oncePerTurn"
 import { keishoExcludedTeamAtLeast, soulCoreInReserve } from "./soulCore"
@@ -363,14 +363,24 @@ export function fireStepTriggers(
             }
         }
     }
-    if (step === "end" && timing === "enter") firing.push(...collectTrashReturns(state), ...collectAtEndStepActions(state))
+    if (step === "end" && timing === "enter") firing.push(...collectTrashReturns(state), ...collectTrashSummons(state), ...collectAtEndStepActions(state))
+    // ドローステップのドローの前にだけ（Q4763。ドローの後の subStep:"after" には集めない）
+    if (step === "draw" && timing === "enter" && subStep === "before") firing.push(...collectHandDrawBonuses(state))
     const restartsAtStart = state.gameRestartCount ?? 0
     resolveInOrder(state, firing, {
         // 集めたあとに場を離れた発生源は発火させない（先に解決した効果で破壊されうる）。ゲームが再開されたら残りはすべて飛ばす
-        skip: (e) => (state.gameRestartCount ?? 0) !== restartsAtStart ? true : e.kind === "atEndStep" ? false : e.kind === "trashReturn" ? !state.players[e.pid].trashCards.includes(e.cardId) : !isStillOnField(state, e.pid, e.inst.instanceId) || !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id }),
+        skip: (e) => (state.gameRestartCount ?? 0) !== restartsAtStart ? true : e.kind === "atEndStep" ? false : e.kind === "trashReturn" || e.kind === "trashSummon" ? !state.players[e.pid].trashCards.includes(e.cardId) : e.kind === "handDrawBonus" ? !state.players[e.pid].hand.includes(e.cardId) : !isStillOnField(state, e.pid, e.inst.instanceId) || !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id }),
         resolve: (e) => withWaitingEvent(state, undefined, () => {
             if (e.kind === "trashReturn") {
                 resolveTrashReturn(state, e)
+                return
+            }
+            if (e.kind === "trashSummon") {
+                resolveTrashSummon(state, e)
+                return
+            }
+            if (e.kind === "handDrawBonus") {
+                resolveHandDrawBonus(state, e)
                 return
             }
             if (e.kind === "atEndStep") {
@@ -409,7 +419,7 @@ export function fireStepTriggers(
             if (state.effectFizzled) revertOnceUsed(state, e.inst, e.effect.id, "stepUsedTurn")
             delete state.effectFizzled
         }),
-        frame: (e) => e.kind === "trashReturn" ? trashReturnFrame(state, e) : e.kind === "atEndStep" ? ({
+        frame: (e) => e.kind === "trashReturn" ? trashReturnFrame(state, e) : e.kind === "trashSummon" ? trashSummonFrame(state, e) : e.kind === "handDrawBonus" ? handDrawBonusFrame(state, e) : e.kind === "atEndStep" ? ({
             kind: "action" as const,
             selfInstanceId: null,
             action: e.action,
@@ -430,10 +440,10 @@ export function fireStepTriggers(
         // 同時発揮の解決順はターンプレイヤーが決める（TIMING_CHART.md §0-3）
         askOrder: {
             pid: state.turnPlayer,
-            label: (e) => e.kind === "trashReturn" ? `${state.players[e.pid].name}の${getCard(e.cardId).name}` : e.kind === "atEndStep" ? `${state.players[e.pid].name}の${e.sourceCardId ? getCard(e.sourceCardId).name : "効果"}` : `${state.players[e.pid].name}の${getCard(e.inst.cardId).name}`,
+            label: (e) => e.kind === "trashReturn" || e.kind === "trashSummon" || e.kind === "handDrawBonus" ? `${state.players[e.pid].name}の${getCard(e.cardId).name}` : e.kind === "atEndStep" ? `${state.players[e.pid].name}の${e.sourceCardId ? getCard(e.sourceCardId).name : "効果"}` : `${state.players[e.pid].name}の${getCard(e.inst.cardId).name}`,
             // ⚠️ **カード単位**で見る（同じカードの複数エントリはテキスト順で決まっており同時発揮ではない）。
             // 持ち主が違えば別扱い（自分と相手の同名ネクサスは順序が結果を変えうる）
-            key: (e) => e.kind === "trashReturn" ? `${e.pid}:${e.cardId}` : e.kind === "atEndStep" ? `${e.pid}:${e.sourceCardId ?? ""}` : `${e.pid}:${e.inst.cardId}`,
+            key: (e) => e.kind === "trashReturn" || e.kind === "trashSummon" || e.kind === "handDrawBonus" ? `${e.pid}:${e.cardId}` : e.kind === "atEndStep" ? `${e.pid}:${e.sourceCardId ?? ""}` : `${e.pid}:${e.inst.cardId}`,
         },
     })
     // ステップの誘発を解決しきったら、次のステップへ進む前に、宣言されたバーストを適用する（効果の中から呼ばれたときは何もしない）
@@ -445,8 +455,12 @@ export function fireStepTriggers(
 type StepFiring =
     | { kind: "field"; pid: PlayerId; inst: CardInstance; self: CardInstance; effect: Extract<EffectDef, { kind: "step" }> }
     | { kind: "trashReturn"; pid: PlayerId; cardId: string }
+    | { kind: "trashSummon"; pid: PlayerId; cardId: string }
+    | { kind: "handDrawBonus"; pid: PlayerId; cardId: string }
     | { kind: "atEndStep"; pid: PlayerId; action: EffectAction; sourceCardId?: string }
 type TrashReturn = Extract<StepFiring, { kind: "trashReturn" }>
+type TrashSummon = Extract<StepFiring, { kind: "trashSummon" }>
+type HandDrawBonus = Extract<StepFiring, { kind: "handDrawBonus" }>
 
 // 記録（GameState.turnEndActions のうち atEndStep の印が付いたもの）をエンドステップの列へ集める。
 // 集めたら記録から外す（追加のエンドステップ（BS10-008）で二度解決しないため）
@@ -498,6 +512,74 @@ function trashReturnFrame(state: GameState, e: TrashReturn): ResumeFrame {
         sourceCardId: e.cardId,
         sourceColors: card.colors,
         logText: `${state.players[e.pid].name}の${card.name}の効果が発動した。（${STEP_LABELS.end}）`,
+    }
+}
+
+// ターンプレイヤーのトラッシュから、『自分のエンドステップ』に召喚できるカードを集める（kind:"trashSummonAtEndStep"）。
+// ステップ開始時点でトラッシュにある枚数ぶん（Q4750：エンドステップの途中でトラッシュに来たものは集まらない）
+function collectTrashSummons(state: GameState): StepFiring[] {
+    const pid = state.turnPlayer
+    return state.players[pid].trashCards
+        .map((cardId) => (cardId !== undefined && !trashCardEffectsDisabled(state, cardId) && getCard(cardId).effects.some((x) => x.kind === "trashSummonAtEndStep") ? { kind: "trashSummon" as const, pid, cardId } : null))
+        .filter((x): x is TrashSummon => x !== null)
+}
+
+// 召喚の発生源はトラッシュのカード自身（sourceCardId）。通常のコストを払う（Q4749）ので moveCards pay:"cost" に任せる
+function resolveTrashSummon(state: GameState, e: TrashSummon): void {
+    const card = getCard(e.cardId)
+    noteCoverage(card.effects.find((x) => x.kind === "trashSummonAtEndStep"), "trashSummonAtEndStep")
+    log(state, `${state.players[e.pid].name}の${card.name}の効果が発動した。（${STEP_LABELS.end}）`)
+    resolveAction(state, e.pid, null, { type: "moveCards", from: "trash", dest: "summon", pay: "cost", count: 1, pick: { nameIncludes: card.name } }, undefined, card.colors, card.type, undefined, undefined, e.cardId)
+}
+
+function trashSummonFrame(state: GameState, e: TrashSummon): ResumeFrame {
+    const card = getCard(e.cardId)
+    return {
+        kind: "action",
+        selfInstanceId: null,
+        action: { type: "moveCards", from: "trash", dest: "summon", pay: "cost", count: 1, pick: { nameIncludes: card.name } },
+        actorPid: e.pid,
+        waitingEvent: null,
+        sourceType: card.type,
+        sourceCardId: e.cardId,
+        sourceColors: card.colors,
+        logText: `${state.players[e.pid].name}の${card.name}の効果が発動した。（${STEP_LABELS.end}）`,
+    }
+}
+
+// ターンプレイヤーの手札から、ドローステップのドローの前に破棄してドローを増やすカードを集める（kind:"handDrawStepBonus"）。
+// 手札の枚数ぶんそれぞれ（Q4758）
+function collectHandDrawBonuses(state: GameState): StepFiring[] {
+    const pid = state.turnPlayer
+    return state.players[pid].hand
+        .map((cardId) => (cardId !== undefined && !zoneSpiritEffectsDisabled(state, cardId) && getCard(cardId).effects.some((x) => x.kind === "handDrawStepBonus") ? { kind: "handDrawBonus" as const, pid, cardId } : null))
+        .filter((x): x is HandDrawBonus => x !== null)
+}
+
+// 破棄は pay のコスト（「破棄することで」）。ドローの本体の前に解決するので、結果としてそのステップのドローが1枚増える
+function resolveHandDrawBonus(state: GameState, e: HandDrawBonus): void {
+    const card = getCard(e.cardId)
+    noteCoverage(card.effects.find((x) => x.kind === "handDrawStepBonus"), "handDrawStepBonus")
+    log(state, `${state.players[e.pid].name}の${card.name}の効果が発動した。（${STEP_LABELS.draw}）`)
+    resolveAction(state, e.pid, null, handDrawBonusAction(card), undefined, card.colors, card.type, undefined, undefined, e.cardId)
+}
+
+function handDrawBonusAction(card: { name: string }): EffectAction {
+    return { type: "pay", cost: { type: "moveCards", from: "hand", dest: "trash", count: 1, pick: { nameIncludes: card.name } }, then: { type: "draw", count: 1 } }
+}
+
+function handDrawBonusFrame(state: GameState, e: HandDrawBonus): ResumeFrame {
+    const card = getCard(e.cardId)
+    return {
+        kind: "action",
+        selfInstanceId: null,
+        action: handDrawBonusAction(card),
+        actorPid: e.pid,
+        waitingEvent: null,
+        sourceType: card.type,
+        sourceCardId: e.cardId,
+        sourceColors: card.colors,
+        logText: `${state.players[e.pid].name}の${card.name}の効果が発動した。（${STEP_LABELS.draw}）`,
     }
 }
 

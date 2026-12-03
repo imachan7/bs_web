@@ -644,6 +644,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 if (effect.kind === "costDelta") {
                     // 継続的な「コスト+N」（BS11-017 ムシャツバメLv2-3）／「コストNとして扱う」（BS25-008 アパト）
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    if (effect.lentOnly && !isVirtualSource(source)) continue
                     if (effect.phaseTurn) {
                         if (state.phase !== effect.phaseTurn.phase) continue
                         if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
@@ -655,6 +656,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         : [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
                     for (const spirit of costDeltaTargets) {
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
+                        if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
                         noteCoverage(effect, "costDelta")
                         if (effect.setTo !== undefined) spirit.costAsContinuous = effect.setTo
                         else spirit.costDeltaContinuous = (spirit.costDeltaContinuous ?? 0) + (effect.amount ?? 0)

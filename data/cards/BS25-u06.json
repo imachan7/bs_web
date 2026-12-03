@@ -1,0 +1,502 @@
+[
+  {
+    "cardId": "BS25-009",
+    "name": "冥騎獅アロケイン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 1,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2【スピリットソウル：紫】\n自分がアルティメットカードを召喚するとき、このスピリットに[紫](紫のシンボル1つ)を追加する。\nLv2『相手によるこのスピリットの破壊時』\n自分の手札にある紫のスピリットカード1枚を破棄することで、このスピリットは疲労状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BS25-009-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "color": "purple",
+        "count": 1,
+        "pick": {
+          "cardType": "ultimate"
+        }
+      },
+      {
+        "id": "BS25-009-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "trash",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": "purple"
+            }
+          },
+          "then": {
+            "type": "remainOnFieldSelf",
+            "rested": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-010",
+    "name": "ボーン・サーベルタイガー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nこのターンの間、自分の紫のアルティメットすべてのコストを+1する。\nLv1･Lv2『このスピリットの破壊時』\nこのターンの間、自分の紫のアルティメットすべてのコストを+1する。",
+    "effects": [
+      {
+        "id": "BS25-010-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "lendSelfThisTurn"
+        }
+      },
+      {
+        "id": "BS25-010-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "lendSelfThisTurn"
+        }
+      },
+      {
+        "id": "BS25-010-e3",
+        "kind": "costDelta",
+        "levels": null,
+        "target": "ownAll",
+        "kinds": [
+          "ultimate"
+        ],
+        "colorFilter": "purple",
+        "amount": 1,
+        "lentOnly": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-014",
+    "name": "冥騎兵エリゲイル",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\n自分のアルティメットがいるとき、さらに、疲労状態の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS25-014-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "kinds": [
+                      "ultimate"
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "rested": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-016",
+    "name": "ダークヴルム・ノヴァ・レムナント",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "星竜",
+      "夜族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n合体スピリットのブレイヴすべてを破壊する。\nLv1･Lv2･Lv3\nスピリットすべては合体できない。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット1体を指定し、そのスピリットにアタックできる。\n自分のアルティメットがいるとき、さらに、このスピリットをBP+10000する。",
+    "effects": [
+      {
+        "id": "BS25-016-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "detachOpponentBrave",
+          "allHosts": true,
+          "side": "both",
+          "filter": {
+            "combined": true
+          }
+        }
+      },
+      {
+        "id": "BS25-016-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroyBrave",
+          "allHosts": true,
+          "allBraves": true,
+          "side": "both"
+        }
+      },
+      {
+        "id": "BS25-016-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "constraint": {
+          "type": "cantCombine"
+        }
+      },
+      {
+        "id": "BS25-016-e4",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "opponentAll",
+        "filter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "constraint": {
+          "type": "cantCombine"
+        }
+      },
+      {
+        "id": "BS25-016-e5",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "rested"
+        }
+      },
+      {
+        "id": "BS25-016-e6",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "bp",
+                "amount": 10000
+              }
+            ],
+            "duration": "battle",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-041",
+    "name": "天使令嬢アサエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手のアタックステップ』\nバトル解決時、バトルしている相手のスピリットがBP5000以下のとき、そのスピリットのアタックでは自分のライフは減らない。\nLv2･Lv3『自分のアタックステップ』\n系統：「天霊」を持つ自分のアルティメットすべてをコスト+2する。",
+    "effects": [
+      {
+        "id": "BS25-041-e1",
+        "kind": "triggered",
+        "trigger": "onBattleResolve",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "optional": false,
+        "condition": {
+          "battleOpponentMatches": {
+            "maxBp": 5000
+          }
+        },
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "lifeGuard",
+                "source": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                },
+                "byOpponentOnly": true,
+                "max": 0
+              }
+            }
+          ],
+          "duration": "battle",
+          "side": "own"
+        }
+      },
+      {
+        "id": "BS25-041-e2",
+        "kind": "costDelta",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "kinds": [
+          "ultimate"
+        ],
+        "familyFilter": "天霊",
+        "amount": 2,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  }
+]

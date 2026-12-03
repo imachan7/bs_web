@@ -865,3 +865,11 @@ export type EffectDefContinuous =
           levels: number[] | null
           whileCombined?: true
       }
+    | {
+          id: string
+          kind: "uTriggerHitSummonCount" // 『Uトリガーがヒットしている間』型の常時効果（CONFIRMED_RULES §7 の②。【トリガーカウンター】より前に効く）。condition.uTriggerHitting に合う自分のアルティメットのUトリガーのヒット効果のうち、トラッシュ/手札からスピリットを召喚する moveCards（dest:"summon"）の枚数を count までに増やせる（任意。BS25-013-2。複数枚あっても最大値だけ効く）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition: { uTriggerHitting: ResolvedTargetFilter } // ヒットしているアルティメットの絞り込み（AuraCondition の uTriggerHitting と同じ形）
+          count: number
+      }

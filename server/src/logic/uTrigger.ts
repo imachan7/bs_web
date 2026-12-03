@@ -6,9 +6,12 @@ import { getCard, log, opponentOf, pushResumeFrames } from "./GameState"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { resolveMilledFromDeck } from "./zones/mill"
 import { matchesPick } from "./actions/revealAction"
-import { isWaiting } from "../../../shared/rules/waiting"
+import { isWaiting, isTrashWaiting } from "../../../shared/rules/waiting"
 import { timedContentsOn } from "../../../shared/rules"
-import { instBaseCost } from "../../../shared/rules/level"
+import { currentLevel, effectSources, instBaseCost } from "../../../shared/rules/level"
+import { entryActive } from "../../../shared/rules/effectStop"
+import { matchesTarget } from "../../../shared/rules/targetFilter"
+import { noteCoverage } from "../../../shared/coverage"
 import { isUTriggerGuard, uTriggerVerdict } from "../../../shared/rules/uTrigger"
 import { requestChoice } from "./targeting"
 import { emitEvent } from "./EffectModules"
@@ -27,8 +30,9 @@ export function resolveUTrigger(ctx: ActionCtx, action: UTriggerAction): void {
     else uTriggerAfter(ctx, action, progress)
 }
 
-function stillOnField(ctx: ActionCtx, ult: CardInstance | null): ult is CardInstance {
-    if (ult === null || isWaiting(ult)) return false
+function stillOnField(ctx: ActionCtx, ult: CardInstance | null, progress?: UTriggerProgress): ult is CardInstance {
+    if (ult === null) return false
+    if (isWaiting(ult)) return progress?.startedWaiting === true && isTrashWaiting(ult)
     const f = ctx.state.players[ctx.owner].field
     return f.ultimates.includes(ult) || f.spirits.includes(ult)
 }
@@ -112,7 +116,7 @@ function uTriggerStart(ctx: ActionCtx, action: UTriggerAction): void {
     const placedIds = uTriggerPlace(ctx, action.count)
     const placed = uTriggerJudge(self, placedIds)
     if (placed.length > 0) emitUTriggerView(ctx, self, placed)
-    const progress: UTriggerProgress = { stage: "after", ultimateInstanceId: self.instanceId, placed }
+    const progress: UTriggerProgress = { stage: "after", ultimateInstanceId: self.instanceId, placed, ...(isTrashWaiting(self) ? { startedWaiting: true as const } : {}) }
     const n = placed.filter((p) => p.verdict === "hit").length
     const battle = ctx.state.battle
     if (n >= 1 && battle) battle.uTriggerHitters = [...new Set([...(battle.uTriggerHitters ?? []), self.instanceId])]
@@ -138,7 +142,7 @@ function uTriggerWindow(ctx: ActionCtx, action: UTriggerAction, progress: UTrigg
     const done = (): void => uTriggerHitEffects(ctx, action, next)
     // ガードの判定は、カウンターのマジックを解決し終えてから見せる（使った→ガードになった、の順。2026-12-02 ユーザー指摘）
     if (progress.guardedAll === true && self !== null) emitUTriggerView(ctx, self, progress.placed, true)
-    if (!stillOnField(ctx, self) || progress.guardedAll === true || !state.interactiveTargets) return done()
+    if (!stillOnField(ctx, self, progress) || progress.guardedAll === true || !state.interactiveTargets) return done()
     const hits = progress.placed.filter((p) => p.verdict === "hit").map((p) => p.cardId)
     // 窓は必ず「使う／使わない」の答えで再入する。使うカードが決まったあと、ダブルヒットの札の選択待ちを1度挟みうる
     const use = (cardId: string, hitCardId: string): void => {
@@ -180,9 +184,9 @@ function uTriggerHitEffects(ctx: ActionCtx, action: UTriggerAction, progress: UT
     const n = placed.filter((p) => p.verdict === "hit").length
     const hitCostSum = placed.filter((p) => p.verdict === "hit").reduce((sum, p) => sum + getCard(p.cardId).cost, 0)
     const actions: EffectAction[] = []
-    if (n >= 1 && stillOnField(ctx, self) && progress.guardedAll !== true) {
+    if (n >= 1 && stillOnField(ctx, self, progress) && progress.guardedAll !== true) {
         progress.hitFired = true
-        actions.push(...action.hit.map((a) => stampUTriggerMill(withUTriggerHits(a, n, hitCostSum))))
+        actions.push(...action.hit.map((a) => withHitSummonCount(ctx, stampUTriggerMill(withUTriggerHits(a, n, hitCostSum)))))
         for (const b of action.hitBonus ?? []) {
             // pick があるときは、ヒットした札のうち pick に合う枚数だけで need と比べる（"all" は置いた枚数 count との一致）
             const m = b.pick ? placed.filter((p) => p.verdict === "hit" && matchesPick(p.cardId, b.pick)).length : n
@@ -193,10 +197,34 @@ function uTriggerHitEffects(ctx: ActionCtx, action: UTriggerAction, progress: UT
     ctx.resolve({ type: "sequence", actions: [...actions, { ...action, progress }] })
 }
 
+// 『Uトリガーがヒットしている間』の常時効果（uTriggerHitSummonCount。BS25-013-2）が、ヒット効果の
+// スピリット召喚（moveCards dest:"summon"）の枚数を増やす。②の常時効果は【トリガーカウンター】より前に
+// 効くが、読むのはここ（段4）でよい：窓でこの効果の発生源が消えることはあっても、ヒットした時点で
+// 決まった枚数が窓の後で増えることはない（CONFIRMED_RULES §7）
+function withHitSummonCount(ctx: ActionCtx, a: EffectAction): EffectAction {
+    const { state, owner, self } = ctx
+    if (self === null || a.type !== "moveCards" || a.dest !== "summon") return a
+    if (!(state.battle?.uTriggerHitters ?? []).includes(self.instanceId)) return a
+    let count = 0
+    for (const source of effectSources(state, owner)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "uTriggerHitSummonCount") continue
+            if (!entryActive(state, owner, source, effect, level)) continue
+            if (!matchesTarget(state, owner, self, effect.condition.uTriggerHitting, self.instanceId)) continue
+            noteCoverage(effect, "uTriggerHitSummonCount")
+            count = Math.max(count, effect.count)
+        }
+    }
+    if (count <= 1) return a
+    const { count: _c, ...rest } = a
+    return { ...rest, count, upTo: true }
+}
+
 // 段5：派生の出来事。効果の中なら出口で1本の列にまとまり、ヒット効果で起きた破壊の誘発と同じ列で解決する（C12）
 function uTriggerAfter(ctx: ActionCtx, action: UTriggerAction, progress: UTriggerProgress): void {
     const { state, owner, self } = ctx
-    const onField = stillOnField(ctx, self)
+    const onField = stillOnField(ctx, self, progress)
     const fire = (event: FieldEvent, withExtra = false, eventInfo?: Parameters<typeof fireFieldEventTriggers>[7]): void => {
         fireFieldEventTriggers(state, owner, event, self ? { pid: owner, inst: self } : undefined, undefined, undefined, undefined, eventInfo, withExtra && self ? [self] : undefined)
     }

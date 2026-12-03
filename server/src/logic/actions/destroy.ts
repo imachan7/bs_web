@@ -165,11 +165,12 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
         ...(action.braveCantRemain ? { braveCantRemain: true as const } : {}),
         ...(action.forbidOpponentDestroyBurst ? { forbidOpponentDestroyBurst: true as const } : {}),
+        ...(action.ifBraveRemained ? { braveRemainedAction: { actorPid: owner, action: action.ifBraveRemained } } : {}),
     }
     const marked = Object.keys(marks).length > 0
     const destroyContext = marked ? { ...ctx.destroyContext, ...marks } : ctx.destroyContext
-    // all／anySide など ctx.destroyContext を直接読む経路にも印を届ける
-    if (marked && !(Object.keys(marks) as (keyof DestroyContext)[]).every((k) => ctx.destroyContext?.[k] === true)) return destroyHandler({ ...ctx, destroyContext }, action)
+    // all／anySide など ctx.destroyContext を直接読む経路にも印を届ける（印は true かオブジェクトなので、鍵の有無で再入済みを見る）
+    if (marked && !(Object.keys(marks) as (keyof DestroyContext)[]).every((k) => ctx.destroyContext?.[k] !== undefined)) return destroyHandler({ ...ctx, destroyContext }, action)
         if (action.all) {
             destroyAllTargets(ctx, action)
             return

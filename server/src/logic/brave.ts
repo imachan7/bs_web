@@ -1,7 +1,7 @@
 // ブレイヴの合体・分離と、ホストが場を離れるときにブレイヴを残すかの確認（docs/design/BRAVE.md §2.3・§6・§12.5）
 
 import { coreRemovalAllowed } from "./coreGate"
-import type { CardInstance, DestroyContext, GameState, PaySource, PlayerId, ResumeFrame } from "../type"
+import type { CardInstance, DestroyContext, EffectAction, GameState, PaySource, PlayerId, ResumeFrame } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { BraveLeaveDest } from "../types/gameState"
 import { notifyHandGained } from "./fieldEventTriggers"
@@ -10,6 +10,7 @@ import { committedSummonReserve, getCard, log, instMinLevelCores, opponentOf, pu
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
 import { fireTrigger } from "./triggers"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
+import { resolveAction } from "./EffectModules"
 
 import {
     activeConstraints,
@@ -318,7 +319,8 @@ export function detachBravesOnLeaveFree(state: GameState, ownerPid: PlayerId, ho
 // deferKeeps：残すかの確認（flushBraveKeeps）を呼び出し側に任せる。まとめて移す途中で確認の中断を立てないため（flushBounces）。
 // dest：残さないときの行き先＝ホストの行き先（BRAVE.md §6.3.2）
 // noKeep：効果が「ブレイヴはフィールドに残せない」を指定している。確認を出さず、ホストと同じ領域へ（BRAVE.md §6.3.2。BS22-016・062）
-export function detachBravesOnLeave(state: GameState, ownerPid: PlayerId, host: CardInstance, deferKeeps = false, dest: BraveLeaveDest = "trash", noKeep = false): void {
+// remainedAction：破壊の確定でブレイヴがフィールドに残ったときにだけ解決するアクション（destroy の ifBraveRemained。破壊のコミット経路だけが渡す。複数のブレイヴが残っても1回だけ）
+export function detachBravesOnLeave(state: GameState, ownerPid: PlayerId, host: CardInstance, deferKeeps = false, dest: BraveLeaveDest = "trash", noKeep = false, remainedAction?: { actorPid: PlayerId; action: EffectAction }): void {
     const player = state.players[ownerPid]
     const braves = bravesOf(player, host)
     if (braves.length === 0) return
@@ -329,6 +331,7 @@ export function detachBravesOnLeave(state: GameState, ownerPid: PlayerId, host: 
     delete host.braveRefs
     const wasAttacker = state.battle?.attackerInstanceId === host.instanceId
     const wasBlocker = state.battle?.blockerInstanceId === host.instanceId
+    let carried = false
     for (const brave of braves) {
         if (battlers(player).some((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId))) {
             continue // まだ別のホストと合体している
@@ -339,8 +342,9 @@ export function detachBravesOnLeave(state: GameState, ownerPid: PlayerId, host: 
         brave.isRested = host.isRested
         state.pendingBraveKeeps = [
             ...(state.pendingBraveKeeps ?? []),
-            { pid: ownerPid, brave, wasAttacker, wasBlocker, ...(forcedKeep ? { forced: true } : {}), ...(noKeep ? { noKeep: true as const } : {}), ...(dest !== "trash" ? { dest } : {}) },
+            { pid: ownerPid, brave, wasAttacker, wasBlocker, ...(forcedKeep ? { forced: true } : {}), ...(noKeep ? { noKeep: true as const } : {}), ...(dest !== "trash" ? { dest } : {}), ...(remainedAction && !carried ? { remainedAction } : {}) },
         ]
+        if (remainedAction) carried = true
     }
     refreshLevelAsOverrides(state)
     if (!deferKeeps) flushBraveKeeps(state)
@@ -422,7 +426,7 @@ export function flushBraveKeeps(state: GameState): void {
 // コアを置いたブレイヴを、スピリット状態でフィールドへ戻す（支払いは呼び出し元が済ませてある）
 function keepBrave(
     state: GameState,
-    entry: { pid: PlayerId; brave: CardInstance; wasAttacker: boolean; wasBlocker: boolean },
+    entry: { pid: PlayerId; brave: CardInstance; wasAttacker: boolean; wasBlocker: boolean; remainedAction?: { actorPid: PlayerId; action: EffectAction } },
     need: number,
 ): void {
     const player = state.players[entry.pid]
@@ -434,6 +438,8 @@ function keepBrave(
     if (state.battle && entry.wasAttacker) state.battle.attackerInstanceId = entry.brave.instanceId
     else if (state.battle && entry.wasBlocker) state.battle.blockerInstanceId = entry.brave.instanceId
     refreshLevelAsOverrides(state)
+    // 破壊した側の「ブレイヴをフィールドに残したとき」（destroy の ifBraveRemained。BS25-074）
+    if (entry.remainedAction) resolveAction(state, entry.remainedAction.actorPid, null, entry.remainedAction.action)
 }
 
 // 「残す」が選ばれた（doResolveChoice から呼ぶ）。支払いは召喚と同じ payCost に通す

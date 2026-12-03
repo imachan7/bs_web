@@ -86,7 +86,10 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
 
     // すべて：開始時点の個体を順に。途中で場を離れた個体は飛ばし、選択で中断したら残りを積む
     if (action.all) {
-        const ids = action.instanceIds ?? player.field.spirits.filter((s) => effectGroups(state, owner, s, action.trigger).length > 0).map((s) => s.instanceId)
+        // filter（excludeSelf 等）は「すべて」でも尊重する（BS25-017「[冥猫蛇アイニ]以外の自分のスピリットすべて」）
+        const allFilter = action.trigger === "onBlock" ? {} : normalizeFilter(ctx, action)
+        if (allFilter === SELF_REQUIRED) return
+        const ids = action.instanceIds ?? player.field.spirits.filter((s) => matchesTarget(state, owner, s, allFilter, self?.instanceId) && effectGroups(state, owner, s, action.trigger).length > 0).map((s) => s.instanceId)
         if (ids.length === 0) {
             log(state, `${sourceName}：発揮できる効果を持つ自分のスピリットがいなかった。`)
             return

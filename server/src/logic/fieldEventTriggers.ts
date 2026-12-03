@@ -21,6 +21,20 @@ import { derivedHoldId, holdDerived } from "./derivedSettle"
 // 主体がアルティメット自身の出来事（主体の既定がスピリットでも止めない）
 const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "ownUltimateBattled", "opponentUltimateAttacked", "ownUltimateAttacked"])
 
+// カードの効果の中に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるか。
+// sequence・if・pay などに入れ子になった action まで辿る（magicHasEndAttackStep の判定。BS25-011）
+function treeHasEndAttackStep(node: unknown): boolean {
+    if (Array.isArray(node)) return node.some(treeHasEndAttackStep)
+    if (!node || typeof node !== "object") return false
+    const type = (node as { type?: unknown }).type
+    if (type === "endAttackStep" || type === "endAttackStepAfterBattle") return true
+    return Object.values(node).some(treeHasEndAttackStep)
+}
+// 使ったタイミング（メイン／フラッシュ）の効果だけを見る。条件で不発だった場合までは見ない（選択式のマジックで終了を持つものはプールに無い）
+function cardHasEndAttackStep(cardId: string, timing: string | undefined): boolean {
+    return getCard(cardId).effects.some((e) => (timing === undefined || (e as { timing?: string }).timing === timing) && treeHasEndAttackStep(e))
+}
+
 // フィールドイベント誘発：「フィールド上の他の何かに起きたこと」に対してネクサス／スピリットが反応する。
 //   ownLifeDamaged: pid のライフが（相手によって）減らされたとき
 //   ownSpiritDestroyed: pid のスピリットが破壊（または消滅）されたとき
@@ -447,6 +461,8 @@ export function fireFieldEventTriggers(
             // 相手のマジック使用（氷の女神フリッグ）：コスト／タイミングの一致で絞る
             if (effect.magicCostEquals !== undefined && eventInfo?.magicCost !== effect.magicCostEquals) continue
             if (effect.magicTiming !== undefined && eventInfo?.magicTiming !== effect.magicTiming) continue
+            // 「アタックステップを終了する」効果を持つマジックか（BS25-011。効果の中身まで見るので magicCostEquals 等の別軸）
+            if (effect.magicHasEndAttackStep && !(eventInfo?.magicCardId !== undefined && cardHasEndAttackStep(eventInfo.magicCardId, eventInfo.magicTiming))) continue
             // 「このスピリットが疲労したとき」（スクルディア）：イベント対象が発生源自身のときだけ
             // eventTargetIsSelf：「このスピリットが」＝inst自身が対象のとき。inst が合体中のブレイヴ自身なら
             // 「このスピリット」はホスト（合体スピリット。1体として振る舞う）を指す（selfMode:"source"と同じ考え方。
@@ -531,6 +547,9 @@ export function fireFieldEventTriggers(
                 } else if ("lastMilledHasMagic" in effect.condition) {
                     // PX10 導魔神姫ジェラルディー：破棄されたカードにマジックが含まれるときのみ（state.lastDeckMill）
                     if (!(state.lastDeckMill?.cardIds ?? []).some((id) => getCard(id).type === "magic")) continue
+                } else if ("lastMilledHasUltimate" in effect.condition) {
+                    // BS25-054：破棄されたカードにアルティメットカードが含まれるときのみ（state.lastDeckMill）
+                    if (!(state.lastDeckMill?.cardIds ?? []).some((id) => getCard(id).type === "ultimate")) continue
                 } else if ("lastFunsaiHasSpirit" in effect.condition) {
                     // BS11-042 海賊ラッコルセア：直前の【粉砕】で破棄したカードの中にスピリットカードがあったときのみ
                     // （triggered.conditionの同名軸と同じ判定。GameState.lastFunsai）
