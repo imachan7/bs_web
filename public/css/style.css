@@ -1963,8 +1963,12 @@ button:active {
 .nexus-slot {
     position: relative;
     display: inline-flex;
-    /* ボタンが右へはみ出すぶんの余白。隣のネクサスに重ねてクリックを奪わないようにする */
-    margin-right: 22px;
+}
+/* ボタンが右へはみ出すぶんの間は、包み（メインステップの自分のネクサスだけに付く）の余白でなく欄の gap で取る。
+   余白で取ると、メインとアタックで包みの有無が変わり、ネクサスの間が詰まったり開いたりして動いた（2026-12-04 ユーザー指摘）。
+   スマホは包みを使わない（ボタンは別の欄に出す）ので変えない */
+@media (min-width: 769px) {
+    .nexus-zone { column-gap: 34px; }
 }
 .nexus-slot .core-buttons {
     opacity: 0;
