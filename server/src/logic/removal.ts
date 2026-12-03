@@ -1385,6 +1385,7 @@ export function commitPendingNexusDestruction(
         return false
     }
     player.field.nexuses.splice(index, 1)
+    trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS25-069。トラッシュでは下のカードが先）
     player.trashCards.push(inst.cardId)
     // 案B-inside: 先に[ソウルコア]を退避させる（soulCoreLeavesFieldがinst.coresの数値も動かす）
     soulCoreLeavesField(player, inst)
@@ -1407,6 +1408,7 @@ export function returnNexusToHand(
     const inst = player.field.nexuses[index]
     if (!inst) return
     player.field.nexuses.splice(index, 1)
+    trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS25-069）
     // 案B-inside: 先に[ソウルコア]を退避させる（soulCoreLeavesFieldがinst.coresの数値も動かす）
     soulCoreLeavesField(player, inst)
     player.reserve += inst.cores
@@ -1430,6 +1432,7 @@ export function returnNexusToDeckBottom(
     const inst = player.field.nexuses[index]
     if (!inst) return
     player.field.nexuses.splice(index, 1)
+    trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS25-069）
     // 案B-inside: 先に[ソウルコア]を退避させる（soulCoreLeavesFieldがinst.coresの数値も動かす）
     soulCoreLeavesField(player, inst)
     player.reserve += inst.cores
@@ -1451,6 +1454,7 @@ export function returnNexusToDeckTop(
     const inst = player.field.nexuses[index]
     if (!inst) return
     player.field.nexuses.splice(index, 1)
+    trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS25-069）
     // 案B-inside: 先に[ソウルコア]を退避させる（soulCoreLeavesFieldがinst.coresの数値も動かす）
     soulCoreLeavesField(player, inst)
     player.reserve += inst.cores

@@ -1194,7 +1194,7 @@
         "subjectFilter": {
           "combined": true
         },
-        "noStackByName": true,
+        "uniqueByName": true,
         "action": {
           "type": "destroy",
           "count": 1,

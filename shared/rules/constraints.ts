@@ -1246,16 +1246,21 @@ function hasImmunityAgainst(
             if (effect.vanillaFilter === true && !instIsVanilla(inst)) continue
             if (effect.nameIncludes !== undefined && !effect.nameIncludes.some((n) => cardNameContains(inst, n))) continue
             if (effect.condition) {
-                const { cost, count } = effect.condition.ownCostCountAtLeast
-                // 場のスピリットのコストを条件にする判定なので、道化師クランの付与コストも見る（instHasCost）
-                const matchCount = countSpiritsWeighted(
-                    board,
-                    ownerPid,
-                    ownerPid,
-                    (s) => instHasCost(s, cost),
-                    card(source.cardId).type,
-                )
-                if (matchCount < count) continue
+                if ("selfRested" in effect.condition) {
+                    // BS25-038-1：回復状態の間だけ破壊を防ぐ（判定は破壊の瞬間の状態）
+                    if (source.isRested !== effect.condition.selfRested) continue
+                } else {
+                    const { cost, count } = effect.condition.ownCostCountAtLeast
+                    // 場のスピリットのコストを条件にする判定なので、道化師クランの付与コストも見る（instHasCost）
+                    const matchCount = countSpiritsWeighted(
+                        board,
+                        ownerPid,
+                        ownerPid,
+                        (s) => instHasCost(s, cost),
+                        card(source.cardId).type,
+                    )
+                    if (matchCount < count) continue
+                }
             }
             noteCoverage(effect, "immunityGrant")
             return true

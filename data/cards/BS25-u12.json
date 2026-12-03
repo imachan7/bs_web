@@ -479,26 +479,27 @@
           "count": 1,
           "hit": [
             {
-              "type": "return",
-              "to": "deckBottom",
-              "count": 1,
-              "countCounter": "uTriggerHitCardCost",
-              "leaveCount": true
-            }
-          ],
-          "hitBonus": [
-            {
-              "need": 1,
-              "pick": {
-                "cost": {
-                  "min": 3
-                }
-              },
+              "type": "simultaneous",
               "actions": [
                 {
                   "type": "return",
-                  "to": "hand",
-                  "count": 3
+                  "to": "deckBottom",
+                  "count": 1,
+                  "countCounter": "uTriggerHitCardCost",
+                  "leaveCount": true
+                },
+                {
+                  "type": "if",
+                  "cond": {
+                    "uTriggerHitCost": {
+                      "min": 3
+                    }
+                  },
+                  "then": {
+                    "type": "return",
+                    "to": "hand",
+                    "count": 3
+                  }
                 }
               ]
             }

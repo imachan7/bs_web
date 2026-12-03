@@ -41,7 +41,7 @@
 
 | # | 足りない部品（種別） | 組み合わせで書けない理由（要点） | カード | バッチ |
 | :-- | :-- | :-- | :-- | :-- |
-| N1 | 誘発の軸 `noStackByName`（同名の発生源が同じ出来事で複数誘発しても1回） | `oncePerTurn`／`onceScope:"name"` はターンの回数で、同時の重複を除けない。`uniqueByName` は継続効果だけ | 001・069・070 | 1 |
+| N1 | 誘発の軸 `uniqueByName`（同名の発生源が同じ出来事で複数誘発しても1回） | `oncePerTurn`／`onceScope:"name"` はターンの回数で、同時の重複を除けない。`uniqueByName` は継続効果だけ | 001・069・070 | 1 |
 | N2 | magicNegate の cost に `selfCoresToTrash` | cost は `selfCoresToVoid`・`exhaustSelf` だけ | X04 Lv3 | 1 |
 | N3 | 「回復できない」を陣営で絞る（globalConstraint `noRefreshByAnyEffect` に `side`、期間つき効果の内容にも同じもの） | 今は両陣営・常時だけ | 041 Lv2・048 | 1 |
 | N4 | `symbolAddGrant` に `whileSpirit`（ブレイヴがスピリット状態の間だけ） | constraint の `whileSpirit` と同じ軸が symbolAddGrant に無い | 065・（黄の1枚） | 2 |

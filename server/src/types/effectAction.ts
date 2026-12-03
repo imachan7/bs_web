@@ -49,7 +49,7 @@ export type CardPick = { declared?: "match"; cardType?: CardType | CardType[]; f
 // lastBuffed＝直前に BP を上げた個体（state.lastBpBuffTargetId）がいまもフィールドにいて filter に合う
 // lastEmptied＝直前の removeCores の解決でスピリットのコアが0個になった（lastEmptiedSpirits が1以上）
 // removeCores.emptiedSoFar＝1体ずつ選ぶ再入までに0個にした体数（入口で記録をこの値から数え直す。以前は入口で0に戻して過少に数えた。#437 R8-4）
-export type IfCond = { allOf: IfCond[] } | { anyOf: IfCond[] } | { last: CardPick } | { lastAll: CardPick } | { lastEmptied: true } | { opponentAttackStepNow: true } | { opponentMainStepNow: true } | { count: EffectCounter; atLeast?: number; atMost?: number } | { event: { destroyedColor: Color } | { targetBpAtLeast: number } } | { ownAllHaveTeam: string } | { ownAllHaveFamily: string } | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } | { soulCoreInReserve: true } | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } | { ownAttackStepNow: true } | { magicUsedVia: string } | { firstBattleOfTurn: true } | { firstBlockOfTurn: true } | { selfSummonedBy: string } | { lastBuffed: TargetFilter } | { ownMagicUsedThisTurn: CardPick } | { ownLifeLostThisTurn: true } | { opponentLifeNotLostThisTurn: true } | { keishoUsedForSummon: true } | { selfBpAtLeast: number } | { summonPaidWithSoulCore: true } | { soulCoreInTrash: true } | { ownAllSpiritsHaveFamily: string; costIn?: number[] } | { ownSpiritDestroyedThisTurn: true } | { ownSpiritDestroyedByBattleThisTurn: true } | { ownAllNexusesHaveFamily: string } | { selfBlocked: true } | { opponentTurn: true } | { ownEffectDestroyedOwnSpirit: { color: Color } } | { ownEffectRemovedOpponentSpirit: { kinds: ("destroy" | "vanish")[]; spiritMagicOnly?: true } } | { selfRested: boolean } | { blockedAttacker: TargetFilter } | { ownEffectDestroyedOwnOnDestroySpirit: true } | { ownBurstSet: boolean } | { selfNameIs: string } | { self: TargetFilter } | { uTriggerHitting: TargetFilter } | { selfSymbolColor: Color } // このスピリット（合体スピリットならブレイヴ込み）がその色のシンボルを持つとき
+export type IfCond = { allOf: IfCond[] } | { anyOf: IfCond[] } | { last: CardPick } | { lastAll: CardPick } | { lastEmptied: true } | { opponentAttackStepNow: true } | { opponentMainStepNow: true } | { count: EffectCounter; atLeast?: number; atMost?: number } | { event: { destroyedColor: Color } | { targetBpAtLeast: number } } | { ownAllHaveTeam: string } | { ownAllHaveFamily: string } | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } | { soulCoreInReserve: true } | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } | { ownAttackStepNow: true } | { magicUsedVia: string } | { firstBattleOfTurn: true } | { firstBlockOfTurn: true } | { selfSummonedBy: string } | { lastBuffed: TargetFilter } | { ownMagicUsedThisTurn: CardPick } | { ownLifeLostThisTurn: true } | { opponentLifeNotLostThisTurn: true } | { keishoUsedForSummon: true } | { selfBpAtLeast: number } | { summonPaidWithSoulCore: true } | { soulCoreInTrash: true } | { ownAllSpiritsHaveFamily: string; costIn?: number[] } | { ownSpiritDestroyedThisTurn: true } | { ownSpiritDestroyedByBattleThisTurn: true } | { ownAllNexusesHaveFamily: string } | { selfBlocked: true } | { opponentTurn: true } | { ownEffectDestroyedOwnSpirit: { color: Color } } | { ownEffectRemovedOpponentSpirit: { kinds: ("destroy" | "vanish")[]; spiritMagicOnly?: true } } | { selfRested: boolean } | { blockedAttacker: TargetFilter } | { ownEffectDestroyedOwnOnDestroySpirit: true } | { ownBurstSet: boolean } | { selfNameIs: string } | { self: TargetFilter } | { uTriggerHitting: TargetFilter } | { selfSymbolColor: Color } | { uTriggerHitCost: { min?: number; max?: number } } // このスピリット（合体スピリットならブレイヴ込み）がその色のシンボルを持つとき。uTriggerHitCost＝ヒットした札のコストの条件（【クリティカルヒット】。uTrigger の withUTriggerHits が置く時点で allOf:[]／anyOf:[] の真偽に解決する。カウンタは uTrigger の外で読めないため）
 
 // 複数の対象を選び終えた後の、耐性の確認の途中経過（logic/pickTargets.ts）
 export type PickedTargets = { ids: string[]; passed: string[]; failed: string[]; settled?: true }
@@ -60,9 +60,11 @@ export type SummonTail = { stage: number; paidCost: boolean; end?: number } // e
 
 // 【Uトリガー】の途中経過。カードデータには書かない（再開フレームの action に載って中断をまたぐ。ULTIMATE_STAGE6.md）
 export type UTriggerProgress = {
-    stage: "after" | "window" // window＝【トリガーカウンター】の窓（段3）。使うたびに窓へ戻り、使い切る・使わない・ガード・アルティメットが場を離れたら段4 へ進む
+    stage: "after" | "window" | "placedPay" // window＝【トリガーカウンター】の窓（段3）。使うたびに窓へ戻り、使い切る・使わない・ガード・アルティメットが場を離れたら段4 へ進む。placedPay＝置いた札のコスト加算の払いの確認（段2 の前。BS25-069-2）
     ultimateInstanceId: string
     placed: { cardId: string; verdict: "hit" | "miss" | "guard" }[]
+    placedCostPaid?: string[] // placedPay で下のカードを破棄してコスト加算を払った置かれた札（cardId）。判定と「ヒットしたカードのコスト」の両方に効く（BS25-069-2）
+    placedPayDeclined?: string[] // placedPay で払わなかった置かれた札（cardId）。再入時に聞き直さないための内部用
     guardedAll?: true
     startedWaiting?: true // 『破壊時』のUトリガー：始めた時点で破壊待機だった。待機のまま段4まで進む（C10）。カウンターで待機に入ったものは場を離れた扱い（Q865・Q872）
     hitFired?: boolean
@@ -90,7 +92,7 @@ export type EffectAction =
  | { type: "bunshinSeparate"; hostInstanceId: string } // 上に重ねた分身スピリットを疲労状態で分離する（BS25-023。バトル終了時の予約から）
  | { type: "spawnToken"; token: string; count: number; upTo?: true } // 召喚ではない（actions/token.ts）。upTo＝「N体まで」
  | { type: "soulCoreToTrash" } // リザーブ・場の個体のどこにあっても。無いときは不発。pay の cost に書ける
- | { type: "placeUnderSelf"; from: "hand" | "deck"; upTo: number } // 自分の手札をupTo枚、発生源のスピリットの下に裏向きで置く（BS19-X02）。対話・非対話とも手札末尾から置けるだけ置く（決定的簡略化）。from:"deck" は山札の上からupTo枚（BS23-018）
+ | { type: "placeUnderSelf"; from: "hand" | "deck"; upTo: number; count?: number; declared?: "match" } // 自分の手札をupTo枚、発生源のスピリットの下に裏向きで置く（BS19-X02）。対話・非対話とも手札末尾から置けるだけ置く（決定的簡略化）。from:"deck" は山札の上からupTo枚（BS23-018）。count／declared は declare{what:"count"} で選んだ枚数（0〜upTo。BS25-069-1）
  | { type: "discardUnder"; count: number } // 発生源のスピリットの下のカードcount枚を持ち主のトラッシュへ破棄（BS19-X02）。pay の cost に書ける
  | { type: "placeSoulCore"; from?: "reserve" | "trash"; target?: "self" | "one"; filter?: TargetFilter } // from省略時はトラッシュ。target:"self"＝効果発生源自身、省略時はfilterに合う自分の個体1体。置いた個体にはコア増加の誘発が効く
  // 対象スピリットのコアを持ち主のリザーブへ。drawIfEmptied＝**この効果で**対象のコアが0個になったときだけ自分がドロー。leaveAtLeast＝この数を下回らないところまでしか取り除かない。dest:"void"はボイド（消滅）、"trash"は持ち主のトラッシュ。anySide の自動選択は実効BP最大（同値は相手側優先）。all＝countを無視
@@ -170,6 +172,7 @@ export type EffectAction =
  | { type: "atTurnEnd"; action: EffectAction } // このターン終了時に action を解決する（記録はGameState.turnEndActions）。発生源が場を離れていても解決する（公式Q&A Q22394〜Q22396）
  | { type: "atEndStep"; action: EffectAction } // このターンのエンドステップに、エンドステップの誘発と同じ列で1回だけ解決する（記録はGameState.turnEndActions・atEndStep の印つき）。atTurnEnd は「エンドステップの誘発の後」なので別物。発生源が場を離れていても解決する（BS01-124）
  | { type: "atBattleEnd"; action: EffectAction } // いま進行中のバトルの終了時に1回だけ解決する予約（記録はGameState.battleEndActions。バトル終了時の段で解決する）。ブロッカーの『バトル終了時』の誘発の後、印の破壊と【光芒】の前になる。バトルの外で使われたときは予約しない（BS24-103）
+ | { type: "atBattleResolve"; action: EffectAction } // いま進行中のバトルの解決時に1回だけ解決する予約（記録はGameState.battleResolveActions）。BP を比べる前・ブロックされなければライフを減らす前に解決する（Q19168「はい、その通りです。」）。バトル解決を待たずにバトルが終わったときは解決せずに捨てる（BS25-X05）
  | { type: "burstMagicFreeOrThenPay"; cardId: string; payTiming?: "main" | "flash"; payCost?: number } // burstMagicFreeEffect（BS16-070）の選択肢の解決専用。keywords/burst.tsのtryBurstMagicFreeOrThenPayが積み、actions/control.tsのハンドラがchosenOptionの文言で分岐する
  | { type: "negateContinuousMagicByName"; nameIncludes: string } // 相手側が発揮中のendStepLockのうち、発生源カード名にこの文字列を含むものだけを解除する。トラッシュ・手札のカードには何もしない
  | { type: "lifeCoresBySymbolDiff"; selfBonusCounter?: EffectCounter } // onBlocked（self=アタッカー、targetInstanceId=ブロッカー）で解決。シンボル数の差が正のとき、その数ぶん相手のライフのコアを相手のリザーブへ（内部でlifeCrushへ委譲）。selfBonusCounter＝「この効果でシンボルの数を比べるとき」だけ自分に足すシンボル数（常時のシンボル追加にしない。軽減に効いてしまったため。2026-11-12）
@@ -236,7 +239,7 @@ export type EffectAction =
  // **発生源自身も数える**（効果文が「このスピリット以外の」と書いていない）。
  // interactiveTargets 時は kind:"option" で系統を選ばせ、非対話では**引ける枚数が多い方**を選ぶ決定的簡略化
  | { type: "sequence"; actions: EffectAction[]; keepScope?: true; passEventTarget?: true } // passEventTarget＝誘発が渡すイベント対象を各アクションにも渡す（既定は渡さない。eventSourceAsTarget の後ろの removeCores target:"event" 用）。keepScope＝記録の枠を新しく作らない（外の「〜したなら」が中の記録を読む）。効果文の「Aする。その後、Bする。」（CONJUNCTION.md）：actionsを常に順番どおり全部解決する。Aが不完全にしか解決できなくてもBは解決する（例：疲労させる対象がいなくてもその後の回復は行う）。選択で中断したら残りは resolveInOrder が再開スタックへ積む
- | { type: "simultaneous"; actions: EffectAction[]; choosing?: true; chosenIds?: string[]; picked?: PickedTargets } // 「Aして、B」＝同時（CONJUNCTION.md）。対象をすべて集めて1回で破壊待機に入れる。書けるのは destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}。choosing／chosenIds は内部用
+ | { type: "simultaneous"; actions: EffectAction[]; choosing?: true; chosenIds?: string[]; picked?: PickedTargets; memberChosen?: string[][]; choosingMember?: number } // 「Aして、B」＝同時（CONJUNCTION.md）。対象をすべて集めて1回で破壊待機に入れる。書けるのは destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}、および return メンバー（return{to:"deckBottom", leaveCount}・if の then の return{to:"hand"}。Q19172：デッキの下へ戻す体と手札に戻す体を同時に指定する。BS25-X06）。choosing／chosenIds・memberChosen／choosingMember は内部用
  | { type: "chooseActionMode"; modes: { label: string; actions: EffectAction[] }[]; chooser?: "opponent" } // 効果文の「〜する。**または**、〜する」。使用者が modes からどれか1つを選び、その actions を順に解決する
  // 選択肢は**常に全部出す**：破壊は「〜することで」ではないので、対象が足りなくても発揮でき、いる分だけ破壊する
  // （2026-08-16 ユーザー確認。docs/design/COST_MODEL.md の「コストではない」側）。

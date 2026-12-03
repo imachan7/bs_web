@@ -9,10 +9,12 @@ const handlers = {
         if (!self) return
         const player = state.players[owner]
         if (action.from === "deck") {
-            const ids = player.deck.splice(0, Math.min(action.upTo, player.deck.length))
+            // count（BS25-069-1）＝declare{what:"count"} で選んだ枚数（0〜upTo）。無ければ upTo まで置けるだけ
+            const n = Math.min(action.count ?? action.upTo, player.deck.length)
+            const ids = player.deck.splice(0, n)
             if (ids.length === 0) return
             ;(self.underCards ??= []).push(...ids)
-            log(state, `${sourceName}：デッキの上から${ids.length}枚をこのスピリットの下に裏向きで置いた。`)
+            log(state, `${sourceName}：デッキの上から${ids.length}枚をこのカードの下に裏向きで置いた。`)
             return
         }
         const n = Math.min(action.upTo, player.hand.length)

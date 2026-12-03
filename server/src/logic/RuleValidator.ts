@@ -31,7 +31,7 @@ import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, AWAKEN_FROM_RESERVE, ac
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, handCardBanned, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
-import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
 import {
@@ -136,6 +136,38 @@ export function validatePaySources(
     }
     if (total > need) return "必要数を超えてコアを支払うことはできません"
     if (usableReserve < need - total) return "コアが足りません"
+    return null
+}
+
+// blockCost fieldCoreToTrash（BS25-015）：ブロックの追加コストとして、フィールドのコアをトラッシュに置く。
+// リザーブからは払えないので、支払いは block アクションの paySources で全ぶん賄えていなければならない。
+// ブロックする個体自身の維持コアも使えない（制約 blockPayCost と同じ限定。宣言と同時に消滅させないため）
+function validateFieldCoreBlockToll(
+    state: GameState,
+    pid: PlayerId,
+    blockerInstanceId: string,
+    need: number,
+    paySources: PaySource[] | undefined,
+): string | null {
+    if (!paySources || paySources.length === 0) return `フィールドのコア${String(need)}個をトラッシュに置かないとブロックできません`
+    const player = state.players[pid]
+    const seen = new Set<string>()
+    let total = 0
+    for (const src of paySources) {
+        if (seen.has(src.instanceId)) return "支払い元が重複しています"
+        seen.add(src.instanceId)
+        const inst = findBattler(player, src.instanceId) ?? findNexus(player, src.instanceId)
+        if (!inst) return "支払い元が見つかりません"
+        if (src.count < 1) return "支払うコア数が不正です"
+        if (src.count > inst.cores) return "支払い元のコアが足りません"
+        if (src.instanceId === blockerInstanceId && inst.cores - src.count < instMinLevelCores(inst)) {
+            return "ブロックするスピリットの維持コアを支払いに使うことはできません"
+        }
+        // 「コアを取り除けない」は**プレイヤーの操作でも取り除けない**
+        if (coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: src.count, cause: "cost", actorPid: pid }) < src.count) return "そのカードのコアは支払いに使えません"
+        total += src.count
+    }
+    if (total !== need) return `フィールドのコア${String(need)}個をトラッシュに置かないとブロックできません`
     return null
 }
 
@@ -1328,7 +1360,7 @@ function forcedBlockers(state: GameState, pid: PlayerId): CardInstance[] {
     if (!state.battle) return []
     const attackerPid = opponentOf(pid)
     const attacker = findBattler(state.players[attackerPid], state.battle.attackerInstanceId)
-    if (blockPayCost(state, attackerPid, attacker) > 0 || blockReserveToTrashCount(state, attackerPid, attacker) > 0 || blockExhaustSpiritRequired(state, attackerPid, attacker)) return []
+    if (blockPayCost(state, attackerPid, attacker) > 0 || blockReserveToTrashCount(state, attackerPid, attacker) > 0 || blockFieldCoreTollCount(state, attacker) > 0 || blockExhaustSpiritRequired(state, attackerPid, attacker)) return []
     return battlers(state.players[pid]).filter(
         (s) => timedContentsOn(state, s).some((c) => c.type === "mustBlock") && currentLevel(s).level >= 1 && !instCostCantAct(state, s) && canBlock(state, pid, s, attackerPid, attacker) === null,
     )
@@ -1368,6 +1400,10 @@ export function validateBlock(
         if (c.type !== "blockCost") continue
         if (c.cost === "destroyOwnSpirit") continue
         if (c.cost === "reserveCoreToTrash" && normalReserveOf(state.players[pid]) < c.count) return `リザーブのコアが${String(c.count)}個ないためブロックできません`
+        if (c.cost === "fieldCoreToTrash") {
+            const tollError = validateFieldCoreBlockToll(state, pid, instanceId, c.count, paySources)
+            if (tollError) return tollError
+        }
         if (c.cost === "discardHand" && (state.players[pid].hand.length < c.count || !canDiscardHand(state, pid))) return "手札を破棄できないためブロックできません"
         if (c.cost === "discardMagic" && !canDiscardHand(state, pid)) return "手札を破棄できないためブロックできません"
         if (c.cost === "discardMagic" && state.players[pid].hand.filter((id) => getCard(id).type === "magic").length < c.count) {
@@ -1405,7 +1441,7 @@ export function validateBlock(
         if (fromSelf && inst.cores - fromSelf.count < instMinLevelCores(inst)) {
             return "ブロックするスピリットの維持コアを支払いに使うことはできません"
         }
-    } else if (paySources && paySources.length > 0) {
+    } else if (paySources && paySources.length > 0 && blockFieldCoreTollCount(state, costAttacker) === 0) {
         return "このブロックにコストは要りません"
     }
 
@@ -1537,7 +1573,7 @@ function hasLegalBlocker(
         // コストの支払いは任意なので、支払いが要るブロックは強制できない
         if (state.battle) {
             const atk = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
-            if (blockPayCost(state, opponentOf(pid), atk) > 0 || blockReserveToTrashCount(state, opponentOf(pid), atk) > 0 || blockExhaustSpiritRequired(state, opponentOf(pid), atk)) return false
+            if (blockPayCost(state, opponentOf(pid), atk) > 0 || blockReserveToTrashCount(state, opponentOf(pid), atk) > 0 || blockFieldCoreTollCount(state, atk) > 0 || blockExhaustSpiritRequired(state, opponentOf(pid), atk)) return false
         }
         if (forcedBy && blockForceResisted(state, pid, s, forcedBy)) return false
         return true

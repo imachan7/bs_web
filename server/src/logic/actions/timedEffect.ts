@@ -769,7 +769,7 @@ function placeOwnOne(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: T
     }
     // 相手のスピリット1体を「このバトル中、疲労状態でもブロックできる」にする（26RBS01-109/X01）。相手側は耐性を通す
     const enemy = action.side === undefined && action.content.every((c) => c.type === "canBlockWhileRested" || c.type === "mustBlock")
-    const okDuration = action.duration === "turn" || (action.duration === "battle" && (enemy || action.content.some((c) => c.type === "grantTrigger" || c.type === "untargetableByOpponentMagic" || c.type === "immune")))
+    const okDuration = action.duration === "turn" || (action.duration === "battle" && (enemy || action.content.some((c) => c.type === "grantTrigger" || c.type === "untargetableByOpponentMagic" || c.type === "immune" || (c.type === "blockCost" && action.side === "own"))))
     if (!okDuration || (action.side !== "own" && !enemy)) {
         log(state, `${sourceName}：この期間・陣営の指定は未対応のため発揮しなかった。`)
         return
@@ -800,6 +800,7 @@ function placeOwnOne(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: T
     pushInstanceRecord(state, owner, target, action.content.filter(isRecorded), action.duration)
     for (const c of action.content) {
         if (c.type === "canBlockWhileRested") log(state, `${sourceName}：${action.duration === "battle" ? "このバトルの間" : "このターンの間"}、${name}は疲労状態でもブロックできる。`)
+        else if (c.type === "blockCost") log(state, `${sourceName}：${action.duration === "battle" ? "このバトルの間" : "このターンの間"}、${name}のアタックに対しブロックするには支払いが要る。`)
         else if (c.type === "mustBlock") log(state, `${sourceName}：このバトルの間、${name}は可能ならばブロックしなければならない。`)
         else if (c.type === "grantTrigger" || c.type === "untargetableByOpponentMagic" || c.type === "noBpCompareDestroy" || c.type === "immune" || c.type === "colorless") log(state, `${sourceName}：${action.duration === "battle" ? "このバトルの間" : "このターンの間"}、${name}に効果を付与した。`)
     }
@@ -1171,7 +1172,7 @@ const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
         log(state, `${sourceName}：このバトルの間、${getCard(self.cardId).name}のアタックに対し、相手は可能ならば必ずブロックする。`)
         return
     }
-    if (!action.all && action.target !== "lastTargets" && action.content.some((c) => c.type === "canBlockWhileRested" || c.type === "grantTrigger" || c.type === "untargetableByOpponentMagic" || c.type === "immune" || (c.type === "colorless" && action.side === "own") || (c.type === "noBpCompareDestroy" && action.target !== "self"))) {
+    if (!action.all && action.target !== "lastTargets" && action.content.some((c) => c.type === "canBlockWhileRested" || c.type === "grantTrigger" || c.type === "untargetableByOpponentMagic" || c.type === "immune" || (c.type === "colorless" && action.side === "own") || (c.type === "noBpCompareDestroy" && action.target !== "self") || (c.type === "blockCost" && action.side === "own"))) {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return
         placeOwnOne(ctx, action, filter)
@@ -1382,11 +1383,26 @@ const atBattleEndHandler: ActionHandler<"atBattleEnd"> = (ctx, action) => {
     log(state, `${sourceName}：このバトルの終了時に効果を発揮する。`)
 }
 
+// atBattleResolve：記録だけ。バトル解決の先頭（resolveBattleResolveActions）が解決する（BS25-X05）。バトルの外で使われたときは予約しない
+const atBattleResolveHandler: ActionHandler<"atBattleResolve"> = (ctx, action) => {
+    const { state, owner, sourceName, sourceCardId } = ctx
+    if (!state.battle) {
+        log(state, `${sourceName}：バトルの外ではバトル解決時の効果は予約できない。`)
+        return
+    }
+    state.battleResolveActions = [
+        ...(state.battleResolveActions ?? []),
+        { ownerPid: owner, action: action.action, ...(sourceCardId !== undefined ? { sourceCardId } : {}) },
+    ]
+    log(state, `${sourceName}：このバトルの解決時に効果を発揮する。`)
+}
+
 const handlers = {
     timedEffect: timedEffectHandler,
     atTurnEnd: atTurnEndHandler,
     atEndStep: atEndStepHandler,
     atBattleEnd: atBattleEndHandler,
+    atBattleResolve: atBattleResolveHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

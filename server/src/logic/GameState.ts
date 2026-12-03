@@ -589,11 +589,32 @@ export function resolveBattleEndActions(state: GameState): void {
     }
 }
 
+// atBattleResolve の予約（BS25-X05）を解決する。バトル解決の先頭（BP を比べる前・ライフを減らす前）に呼ぶ
+export function resolveBattleResolveActions(state: GameState): void {
+    const reserved = state.battleResolveActions ?? []
+    if (reserved.length === 0) return
+    state.battleResolveActions = []
+    for (let i = 0; i < reserved.length; i++) {
+        const r = reserved[i]!
+        if (state.winner) break
+        resolveAction(state, r.ownerPid, null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
+        // 予約の解決が選択待ちで止まったら、残りは同じ段の続きで解決する
+        if (state.pendingChoice) {
+            const rest = reserved.slice(i + 1)
+            if (rest.length > 0) state.battleResolveActions = [...rest, ...(state.battleResolveActions ?? [])]
+            return
+        }
+    }
+}
+
 // バトル状態を終了させる（GameEngine の通常解決・endBattle アクションの双方から使う共有ヘルパー）
 export function clearBattle(state: GameState): void {
     // バトル終了時の段を通らずにバトルが終わる経路（endBattle アクションなど）で予約が残っていたら、
     // ここで解決する（残すと次のバトルに持ち越すため）
     resolveBattleEndActions(state)
+    // atBattleResolve の予約は「バトル解決時」を待つ予約なので、解決を待たずにバトルが終わったときは
+    // 発揮させずに捨てる（バトル解決の先頭で解決済みなら空になっている）
+    state.battleResolveActions = []
     // until:"attack"（「ターンに1回だけブロックされない」）は、そのスピリットのアタックの解決（＝このバトルの終了）で使い切る。
     // ブロックされずライフに通った場合もここを通る
     const attackerId = state.battle?.attackerInstanceId

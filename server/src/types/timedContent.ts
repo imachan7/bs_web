@@ -57,7 +57,7 @@ export type TimedContent =
     | { type: "destroyedCoresTo"; to: "void" | "trash"; soleOnly?: true; byBattle?: true } // このプレイヤーのスピリットが破壊されたとき、コアをリザーブではなく to に置く（void＝ゲームから取り除く。【装甲】では防げない＝RULES_BATSPI_WIKI §6）
     | { type: "lifeDamageCoresTo"; to: "void" | "trash" } // このプレイヤーがアタックで受けるライフ減少のコアを、リザーブではなく to に置く（プレイヤーに掛ける。読むのは battleResolve の applyNormalLifeDamage。効果によるライフ減少には効かない）
     | { type: "trashCoreReturnCap"; max: number } // 次のリフレッシュステップで、トラッシュのコアを max 個までしかリザーブに戻せない（寿命 nextRefresh。重なったら小さい方）
-    | { type: "blockCost"; cost: "reserveCoreToTrash" | "discardMagic" | "discardHand" | "destroyOwnSpirit"; count: number } // destroyOwnSpirit＝ブロックするスピリット以外の自分のスピリット1体を破壊（選ぶのはブロック側。いなければブロックできない。Q4429〜Q4432）。discardHand＝手札1枚を破棄（Q4615。手札が無い・破棄できないならブロックできない。ponytail: 破棄するカードは選ばせず先頭を自動で捨てる）
+    | { type: "blockCost"; cost: "reserveCoreToTrash" | "discardMagic" | "discardHand" | "destroyOwnSpirit" | "fieldCoreToTrash"; count: number } // destroyOwnSpirit＝ブロックするスピリット以外の自分のスピリット1体を破壊（選ぶのはブロック側。いなければブロックできない。Q4429〜Q4432）。discardHand＝手札1枚を破棄（Q4615。手札が無い・破棄できないならブロックできない。ponytail: 破棄するカードは選ばせず先頭を自動で捨てる）。fieldCoreToTrash＝自分のフィールド（スピリット・ネクサス・アルティメット）のコアをトラッシュへ（リザーブからは払えない。どの個体から払うかはブロック宣言の paySources で渡す。Q4752「はい、できます。」＝アルティメット上のコアでもよい。BS25-015）
     | ({ type: "coresProtected"; battle: "blocker" } & Pick<CoresProtectedRule, "causes">) // このバトルのブロッカー上のコアを取り除けない（target.kind:"battle"。アタック時にはまだブロッカーが決まっていないため）
     | { type: "refreshWhenBlockedBy"; color: Color }
     | { type: "blockRequiresCount"; count: number } // この個体のアタックに対し、スピリットでブロックするのにcount体が要る（constraintGrant の同名の期間つき版。Uトリガーのヒット効果「このアタックの間だけ」用。BS24-066・BS24-067）

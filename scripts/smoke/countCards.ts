@@ -29,6 +29,8 @@ export function countCards(state: GameState): number {
             // 分身の上に重ねられた分身（BS25-023）。フィールド走査の対象ではないがカードとしては場に存在する
             p.field.spirits.reduce((n, s) => n + (s.stackedBunshin !== undefined ? 1 : 0), 0) +
             p.field.nexuses.length +
+            // ネクサスの下に裏向きで置いたカード（BS25-069）
+            p.field.nexuses.reduce((n, x) => n + (x.underCards?.length ?? 0), 0) +
             // 合体中のブレイヴ（docs/design/BRAVE.md §2.3）。**フィールド走査の対象ではないが、
             // カードとしては場に存在する**ので保存則には数える。数え忘れると
             // 「合体するたびに1枚消えた」と誤検出される（2026-08-25 に実際に出た）

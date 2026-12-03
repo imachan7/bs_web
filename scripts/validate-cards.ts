@@ -857,7 +857,9 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
         if (r["type"] === "simultaneous") {
             for (const a of (r["actions"] as Record<string, unknown>[] | undefined) ?? []) {
                 const ok = (a["type"] === "destroy" && !a["nexus"] && (a["target"] === "self" || a["all"] === true || (a["side"] === "own" && typeof a["count"] === "number")))
-                if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数} だけ書ける" })
+                    || (a["type"] === "return" && a["to"] === "deckBottom" && a["leaveCount"] === true)
+                    || (a["type"] === "if" && (a["then"] as Record<string, unknown> | undefined)?.["type"] === "return")
+                if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数} と return メンバー（return{to:deckBottom,leaveCount}・if の then の return） だけ書ける" })
             }
         }
         for (const v of Object.values(r)) walk(v, cardId)

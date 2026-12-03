@@ -40,7 +40,7 @@ export function fireBattleWonTriggers(
     // 以前はループの中で直接解決し、選択待ちが立ったら `return` するだけだったため、
     // **同じバトルの残りの誘発が永久に失われていた**（太陽石の神殿を2枚並べると2枚目が発火しない）
     const firing: { inst: CardInstance; effect: Extract<EffectDef, { kind: "battleWon" }> }[] = []
-    // noStackByName（「この効果は重複しない」）の重複確認用。誘発が確定した候補だけを数える
+    // uniqueByName（「この効果は重複しない」）の重複確認用。誘発が確定した候補だけを数える
     const noStackSeen = new Set<string>()
     for (const inst of instances) {
         const card = getCard(inst.cardId)
@@ -123,7 +123,7 @@ export function fireBattleWonTriggers(
                 continue
             }
             // 「この効果は重複しない」：同じ持ち主の同名の発生源の同じ効果idが、このバトルで既に候補に入っていたら出さない
-            if (effect.noStackByName) {
+            if (effect.uniqueByName) {
                 const key = `${winnerPid}:${card.name}:${effect.id}`
                 if (noStackSeen.has(key)) continue
                 noStackSeen.add(key)
@@ -231,6 +231,8 @@ export function fireStepTriggers(
     // 条件（handNotGreaterThanOpponent など）は**誘発した時点**で判定する
     // self＝効果の「このスピリット」。合体中のブレイヴはホスト（合体スピリット）になる
     const firing: StepFiring[] = []
+    // 「この効果は重複しない」（uniqueByName）：同名の発生源の同じ効果idは1つのステップで1回だけ（Q4798。BS25-038-2）
+    const noStackSeen = new Set<string>()
     for (const pid of order) {
         const player = state.players[pid]
         const instances = [...battlers(player), ...player.field.nexuses]
@@ -358,6 +360,11 @@ export function fireStepTriggers(
                 if (effect.condition && typeof effect.condition === "object" && "summonedBy" in effect.condition) {
                     // 26系「【Fチェンジ】で召喚されているか」など（step軸。triggeredの条件判定と同じ。発生源自身の召喚経路と突合）
                     if (inst.summonedBy !== effect.condition.summonedBy) continue
+                }
+                if (effect.uniqueByName === true) {
+                    const key = `${pid}|${card.name}|${effect.id}`
+                    if (noStackSeen.has(key)) continue
+                    noStackSeen.add(key)
                 }
                 firing.push({ kind: "field", pid, inst, self: player.field.combinedBraves.includes(inst) ? (hostsOf(player, inst)[0] ?? inst) : inst, effect })
             }

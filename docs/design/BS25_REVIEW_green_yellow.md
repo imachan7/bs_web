@@ -29,7 +29,7 @@
 | 037-2 | 天霊BP+2000／アルティメットがいれば+4000 | 既存で書ける | `aura bp ownAll filter family`（BS08-063-e1）＋`kinds`（SD28-005-e1）＋条件 `ownUltimateAtLeast`（BS24-010-e1 に実例）。「かわりに」は条件付き2つの aura で出し分け | 条件の軸も既存 |
 | 037-3 | イスフィールのアタックで2枚ドロー | 既存で書ける | `fieldEvent anySpiritAttacked subjectFilter{nameContains, kinds}`（手本 SD26-007-e2）。draw の count を 2 に、kinds を ultimate に | 「カード名に〇〇を含むアタッカー」の絞り込みは既存 |
 | 038-1 | 回復状態では相手のスピリット/マジックの効果で破壊されない | 欄の追加 | 器：`immunityGrant`（手本 BS25-028-e1）。足す欄：「回復状態のときだけ」の条件欄と、`against` を効果の発生源の種類（スピリット/マジック）で指定する欄 | 既存の `immunityGrant` は対象と `against:"destroy"` だけ |
-| 038-2 | ドローステップ+1（3体以上・重複しない） | 欄の追加 | 器：`step step:draw`＋`condition ownFamilyCountAtLeast`（手本 BS24-085-e2）。足す欄：「重複しない」＝step 系の器に noStack 欄（`noStackByName` は fieldEvent に実例 P13-16-e2） | 条件は既存、重複しない欄が step 器に無い |
+| 038-2 | ドローステップ+1（3体以上・重複しない） | 欄の追加 | 器：`step step:draw`＋`condition ownFamilyCountAtLeast`（手本 BS24-085-e2）。足す欄：「重複しない」＝step 系の器に noStack 欄（`uniqueByName` は fieldEvent に実例 P13-16-e2） | 条件は既存、重複しない欄が step 器に無い |
 | 038-3 | コアステップ+1（3体以上・重複しない） | 欄の追加 | 器：`coreStepBonus`＋`condition`（手本 BS03-109-e2 `ownFieldHasFamily`）。足す欄：038-2 と同じ noStack 欄 | 条件欄は既存（BS03-109-e2）、重複しない欄が無い |
 | 040-1 | BP-5000→初めてBP0でトラッシュから無償召喚 | 既存で書ける | `bpMinus scope battle`（SD23-003-e1）＋`fieldEvent opponentSpiritBpReachedZero firstZeroOfSpiritThisTurn`（SD23-003-e2）＋`moveCards trash→summon`（BS17-X02-e2） | 「ターンで初めてBP0になったとき」の軸は既存 |
 | 040-2 | Uトリガーで置かれたカードのコスト+1 | 新しい部品 | Uトリガーの判定で置かれたカードのコストを増減する継続効果 | `costDelta`/`costMod` は場・手札のカード用（BS11-017-e2・BS24-010-e1）。白 BS25-033-2 と共通 |

@@ -56,7 +56,7 @@
 | 〃 | 【連鎖：赤】相手は可能ならば必ずブロックする | `triggered rensa onAttack if rensa red then timedEffect mustBlock duration:…`。手本 BS20-X02-e1 |
 | P13-15 | フラッシュ：このターン、相手1体をBP-1000。この効果でそのスピリットがターンで初めてBP0になったとき、自分の1体を回復 | `magic flash sequence[bpMinus amount:1000 count:1, if{新軸：直前の bpMinus が0超から0にした} then refresh count:1]`。**新部品 #3**。手本 SD15-007-e3（bpMinus）。Q26732：0になっても破壊されない／Q26733：別の相手スピリットなら同ターンに何度でも／Q26734：別の効果で0にした後では回復しない |
 | P13-16 | Lv1-2：自分の合体スピリットが相手によって破壊されたとき、ブレイヴを残しスピリットだけ手札へ戻せる | `reviveOnDestroy scope:ownAll filter{combined:true} when{byOpponent:true} revived{toHand:true} optional:true`。手本 BS12-068-e2（合体スピリットのブレイヴを残して戻す）・BS20-071-e2（when byOpponent）・BS12-052-e2（optional） |
-| 〃 | Lv2 自分のアタックステップ：自分の合体スピリットがアタックしたとき、BP4000以下の相手1体を破壊。この効果は重複しない | `fieldEvent anySpiritAttacked turn:own ownOnly subjectFilter{combined:true} noStackByName:true destroy filter{maxBp:4000}`。手本 BS18-X02-e2（ownOnly＋subjectFilter）・BS21-070-e2（noStackByName） |
+| 〃 | Lv2 自分のアタックステップ：自分の合体スピリットがアタックしたとき、BP4000以下の相手1体を破壊。この効果は重複しない | `fieldEvent anySpiritAttacked turn:own ownOnly subjectFilter{combined:true} uniqueByName:true destroy filter{maxBp:4000}`。手本 BS18-X02-e2（ownOnly＋subjectFilter）・BS21-070-e2（uniqueByName） |
 | P13-17 | 【合体時】このスピリットのアタック時：1枚ドローし、BP3000以下の相手1体を破壊 | `onAttack whileCombined sequence[draw 1, destroy maxBp:3000]`。手本 BS10-066-e2（whileCombined の onAttack）。「し」＝同時（CONJUNCTION） |
 | P13-18 | Lv1-2 自分のアタックステップ：自分のスピリットすべてBP+2000 | `aura bp ownAll amount:2000 phaseTurn{attack,own}`。手本 BS09-059-e1 |
 | 〃 | Lv2：自分のスピリットのアタックで相手のライフを減らしたとき1枚ドロー | `fieldEvent ownSpiritDealtLife phase:attack turn:own draw 1`。手本 BS20-071-e1 |

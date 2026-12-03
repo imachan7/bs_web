@@ -274,6 +274,11 @@ export function checkAuraCondition(
 ): boolean {
     const player = board.players[sourcePid]
     if (typeof condition === "object" && "anyOf" in condition) return condition.anyOf.some((c) => checkAuraCondition(board, sourcePid, c, sourceInst))
+    if (typeof condition === "object" && "allOf" in condition) return condition.allOf.every((c) => checkAuraCondition(board, sourcePid, c, sourceInst))
+    if (typeof condition === "object" && "selfInBattle" in condition) {
+        const battling = sourceInst !== undefined && (board.battle?.attackerInstanceId === sourceInst.instanceId || board.battle?.blockerInstanceId === sourceInst.instanceId)
+        return battling === condition.selfInBattle
+    }
     if (typeof condition === "object" && "not" in condition) return !checkAuraCondition(board, sourcePid, condition.not, sourceInst)
     if (typeof condition === "object" && "selfNotCombined" in condition) return sourceInst !== undefined && !instIsCombined(sourceInst)
     if (typeof condition === "object" && "selfRested" in condition) return sourceInst !== undefined && sourceInst.isRested === condition.selfRested

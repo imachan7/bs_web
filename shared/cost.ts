@@ -204,6 +204,10 @@ export function reductionGrantSymbols(
                     ) {
                         continue
                     }
+                } else if ("opponentBurstSet" in effect.condition) {
+                    // BS25-078-1：相手がバーストをセットしている／していない間だけ付与
+                    const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
+                    if (board.players[oppPid].burstSet !== effect.condition.opponentBurstSet) continue
                 } else {
                     const { color, count } = effect.condition.ownColorTotalAtLeast
                     const total = sources.filter((s) => instHasColor(s, color)).length
@@ -229,6 +233,11 @@ export function reductionGrantSymbols(
         if (effect.kind !== "reductionGrant" || !effect.selfOnly) continue
         if (zoneSpiritEffectsDisabled(board, cardData.cardId)) continue
         if (noReductionGrantFrom(board, cardData.type)) continue
+        // BS25-078-1：selfOnly の付与にも condition（opponentBurstSet）を効かせる
+        if (effect.condition && "opponentBurstSet" in effect.condition) {
+            const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
+            if (board.players[oppPid].burstSet !== effect.condition.opponentBurstSet) continue
+        }
         const repeated: Color[] = effect.symbolCountFromFamily
             ? new Array(
                   board.players[pid].field.spirits.filter((s) =>

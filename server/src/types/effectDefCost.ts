@@ -204,6 +204,7 @@ export type EffectDefCost =
               | { ownColorTotalAtLeast: { color: Color; count: number } } // スピリット+ネクサス合計が指定色でcount以上
               | { ownColorSpiritsAtLeast: { color: Color; count: number } } // 指定色スピリットがcount体以上
               | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数がこれ以上
+              | { opponentBurstSet: boolean } // 相手がバーストをセットしている(false=していない)間だけ付与（BS25-078-1）
       }
     | {
           id: string

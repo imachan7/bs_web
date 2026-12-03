@@ -1,10 +1,11 @@
 // 【Uトリガー】の手順（docs/design/ULTIMATE_STAGE6.md §2。規則は ULTIMATE_PLAN C1〜C13）。
 // 段1 置く → 段2 判定 → 段3 窓 → 段4 ヒット効果 → 段5 派生。段1〜3 は同期。段4 以降の中断は sequence の再開スタックに乗る
 import type { ActionCtx } from "./actions/types"
-import type { CardInstance, EffectAction, FieldEvent, UTriggerProgress } from "../type"
+import type { CardInstance, EffectAction, EffectDef, FieldEvent, UTriggerProgress } from "../type"
 import { getCard, log, opponentOf, pushResumeFrames } from "./GameState"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { resolveMilledFromDeck } from "./zones/mill"
+import { trashUnderCards } from "./zones/underCards"
 import { matchesPick } from "./actions/revealAction"
 import { isWaiting, isTrashWaiting } from "../../../shared/rules/waiting"
 import { timedContentsOn } from "../../../shared/rules"
@@ -27,6 +28,7 @@ export function resolveUTrigger(ctx: ActionCtx, action: UTriggerAction): void {
     }
     if (progress === undefined) uTriggerStart(ctx, action)
     else if (progress.stage === "window") uTriggerWindow(ctx, action, progress)
+    else if (progress.stage === "placedPay") uTriggerPlacedPay(ctx, action, progress)
     else uTriggerAfter(ctx, action, progress)
 }
 
@@ -49,12 +51,13 @@ function uTriggerPlace(ctx: ActionCtx, count: number): string[] {
 }
 
 // 段2：置いた札は印刷コストで見る（デッキのカードに軽減は効かない。C3）。判定は札ごと（C4・C5）。
-// 置かれた側（デッキを削られた側）の uTriggerPlacedCostBonus（BS25-033-2・040-2）だけがこの値に加算する
-function uTriggerJudge(ctx: ActionCtx, ult: CardInstance, placedIds: string[]): UTriggerProgress["placed"] {
+// 置かれた側（デッキを削られた側）の uTriggerPlacedCostBonus（BS25-033-2・040-2）だけがこの値に加算する。
+// paid＝下のカードを破棄して払った札（BS25-069-2。placedCostPaid）。判定の前に払いの確認が済んでいる
+function uTriggerJudge(ctx: ActionCtx, ult: CardInstance, placedIds: string[], paid: ReadonlySet<string>): UTriggerProgress["placed"] {
     const cost = instBaseCost(ult)
     return placedIds.map((cardId) => {
         const c = getCard(cardId)
-        const judged = c.cost + uTriggerPlacedCostDelta(ctx, cardId)
+        const judged = c.cost + uTriggerPlacedCostDelta(ctx, cardId) + (paid.has(cardId) ? uTriggerPlacedCostPayAmount(ctx, cardId) : 0)
         return { cardId, verdict: uTriggerVerdict(judged, cost, isUTriggerGuard(c, ult)) }
     })
 }
@@ -70,6 +73,7 @@ function uTriggerPlacedCostDelta(ctx: ActionCtx, cardId: string): number {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "uTriggerPlacedCostBonus") continue
+            if (effect.payUnderCard === true) continue // 払いで加算する分（BS25-069-2）は placedCostPaid を通してのみ効く
             if (!entryActive(state, opp, source, effect, level)) continue
             // 置かれた札はデッキのカードなので、系統はカード静的な family だけを見る
             if (effect.familyFilter !== undefined) {
@@ -82,6 +86,45 @@ function uTriggerPlacedCostDelta(ctx: ActionCtx, cardId: string): number {
         }
     }
     return delta
+}
+
+// BS25-069-2：下のカード1枚を破棄して置かれた札のコストを加算する効果（uTriggerPlacedCostBonus の
+// payUnderCard 持ち）の、払い済みの札への加算量。判定の前に破棄が済んでいるので下のカードの有無は再判定しない
+function uTriggerPlacedCostPayAmount(ctx: ActionCtx, cardId: string): number {
+    const { state, opp } = ctx
+    const placed = getCard(cardId)
+    let delta = 0
+    for (const source of effectSources(state, opp)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "uTriggerPlacedCostBonus" || effect.payUnderCard !== true) continue
+            if (!entryActive(state, opp, source, effect, level)) continue
+            if (effect.familyFilter !== undefined) {
+                const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
+                if (!wanted.some((f) => placed.family.includes(f))) continue
+            }
+            if (effect.cardTypeFilter !== undefined && !effect.cardTypeFilter.includes(placed.type)) continue
+            noteCoverage(effect, "uTriggerPlacedCostBonus")
+            delta += effect.amount
+        }
+    }
+    return delta
+}
+
+// BS25-069-2：払いを聞く相手（置かれた側の、下のカードを持つ発生源）。札ごとに1回。下のカードが無ければ聞かない
+function uTriggerPlacedCostPaySource(ctx: ActionCtx): { source: CardInstance; effect: Extract<EffectDef, { kind: "uTriggerPlacedCostBonus" }> } | null {
+    const { state, opp } = ctx
+    for (const source of effectSources(state, opp)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "uTriggerPlacedCostBonus" || effect.payUnderCard !== true) continue
+            if (!entryActive(state, opp, source, effect, level)) continue
+            if ((source.underCards?.length ?? 0) === 0) continue
+            noteCoverage(effect, "uTriggerPlacedCostBonus")
+            return { source, effect }
+        }
+    }
+    return null
 }
 
 // ヒット札数 n を countCounter:"uTriggerHits" の action に書き換えて運ぶ。
@@ -98,6 +141,13 @@ function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number): Ef
         return { ...rest, count: base * hitCostSum } as EffectAction
     }
     if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withUTriggerHits(x, hits, hitCostSum)) }
+    // 【クリティカルヒット】の条件（BS25-X06・X08）。ヒットした札のコストはカウンタと同じく外で読めないので、
+    // 置く時点で真偽に解決する（真＝allOf:[]、偽＝anyOf:[]）。単発（count:1）なら合計＝その札のコスト
+    if (a.type === "if" && a.cond !== undefined && "uTriggerHitCost" in a.cond) {
+        const c = a.cond.uTriggerHitCost
+        const met = (c.min === undefined || hitCostSum >= c.min) && (c.max === undefined || hitCostSum <= c.max)
+        return withUTriggerHits({ ...a, cond: met ? { allOf: [] } : { anyOf: [] } }, hits, hitCostSum)
+    }
     if (a.type === "if") {
         return { ...a, then: withUTriggerHits(a.then, hits, hitCostSum), ...(a.else !== undefined ? { else: withUTriggerHits(a.else, hits, hitCostSum) } : {}) }
     }
@@ -138,12 +188,63 @@ function emitUTriggerView(ctx: ActionCtx, ult: CardInstance, placed: UTriggerPro
 
 // 段2 のあと：ヒットなら窓（段3）を挟んで段4 へ
 function uTriggerStart(ctx: ActionCtx, action: UTriggerAction): void {
-    const { self, state, opp } = ctx
+    const { self } = ctx
     if (self === null) return
     const placedIds = uTriggerPlace(ctx, action.count)
-    const placed = uTriggerJudge(ctx, self, placedIds)
+    // 判定（段2）の前に、置かれた札のコスト加算の払い（BS25-069-2）を置かれた側に聞く
+    const progress: UTriggerProgress = { stage: "placedPay", ultimateInstanceId: self.instanceId, placed: uTriggerJudge(ctx, self, placedIds, new Set()), ...(isTrashWaiting(self) ? { startedWaiting: true as const } : {}) }
+    uTriggerPlacedPay(ctx, action, progress)
+}
+
+// 段1.5（BS25-069-2。Q22593「はい、できます。」）：置かれた札が分かってからヒット判定の前に、下のカード1枚を
+// 破棄してその札のコストを加算するかを置かれた側（ネクサスの持ち主）に札ごとに聞く。下のカードが無ければ聞かない。
+// 非対話では払わない（任意の支払いの自動選択は決めない）。答えは progress に載せて再入する
+const PLACED_PAY_LABEL = "破棄してコストを加算する"
+const PLACED_PAY_DECLINE = "しない"
+function uTriggerPlacedPay(ctx: ActionCtx, action: UTriggerAction, progress: UTriggerProgress): void {
+    const { self, state, opp, chosenOption } = ctx
+    if (self === null) return
+    const placedIds = progress.placed.map((p) => p.cardId)
+    const paid = new Set([...(progress.placedCostPaid ?? [])])
+    const declined = new Set([...(progress.placedPayDeclined ?? [])])
+    const pay = uTriggerPlacedCostPaySource(ctx)
+    if (pay !== null) {
+        // 前回の確認の答えを、まだ答えていない1枚に適用する（答えは1回で使い切る）
+        if (chosenOption !== undefined) {
+            const answered = placedIds.find((cardId) => !paid.has(cardId) && !declined.has(cardId))
+            if (answered !== undefined) {
+                if (chosenOption === PLACED_PAY_LABEL) {
+                    trashUnderCards(state, opp, pay.source, 1)
+                    paid.add(answered)
+                    log(state, `${getCard(pay.source.cardId).name}：下のカード1枚を破棄して、置かれた${getCard(answered).name}のコストを+${pay.effect.amount}した。`)
+                } else declined.add(answered)
+            }
+        }
+        if (state.interactiveTargets) {
+            const asking = placedIds.find((cardId) => !paid.has(cardId) && !declined.has(cardId))
+            if (asking !== undefined) {
+                requestChoice(
+                    state,
+                    ctx.owner,
+                    `${getCard(pay.source.cardId).name}：Uトリガーで置かれた${getCard(asking).name}のコストを+${pay.effect.amount}するために、下のカード1枚を破棄しますか？`,
+                    [],
+                    false,
+                    { ...action, progress: { ...progress, placedCostPaid: [...paid], placedPayDeclined: [...declined] } },
+                    self,
+                    "option",
+                    [PLACED_PAY_LABEL, PLACED_PAY_DECLINE],
+                    opp,
+                )
+                return
+            }
+        } else {
+            for (const cardId of placedIds) if (!paid.has(cardId) && !declined.has(cardId)) declined.add(cardId)
+        }
+    }
+    // 払いがあれば判定を込みでやり直して、段2 以降へ（窓・ヒット効果は今までどおり）
+    const next: UTriggerProgress = { ...progress, stage: "after", ...(paid.size > 0 ? { placed: uTriggerJudge(ctx, self, placedIds, paid) } : {}), placedCostPaid: [...paid], placedPayDeclined: [...declined] }
+    const placed = next.placed
     if (placed.length > 0) emitUTriggerView(ctx, self, placed)
-    const progress: UTriggerProgress = { stage: "after", ultimateInstanceId: self.instanceId, placed, ...(isTrashWaiting(self) ? { startedWaiting: true as const } : {}) }
     const n = placed.filter((p) => p.verdict === "hit").length
     const battle = ctx.state.battle
     if (n >= 1 && battle) battle.uTriggerHitters = [...new Set([...(battle.uTriggerHitters ?? []), self.instanceId])]
@@ -153,12 +254,12 @@ function uTriggerStart(ctx: ActionCtx, action: UTriggerAction): void {
     if (milled.length > 0) {
         resolveMilledFromDeck(state, opp, milled, undefined, true)
         if (state.pendingChoice) {
-            pushResumeFrames(state, [{ kind: "action", selfInstanceId: self.instanceId, action: { ...action, progress: { ...progress, stage: n >= 1 ? "window" : "after" } }, actorPid: ctx.owner }])
+            pushResumeFrames(state, [{ kind: "action", selfInstanceId: self.instanceId, action: { ...action, progress: { ...next, stage: n >= 1 ? "window" : "after" } }, actorPid: ctx.owner }])
             return
         }
     }
-    if (n >= 1) uTriggerWindow(ctx, action, { ...progress, stage: "window" })
-    else uTriggerHitEffects(ctx, action, progress)
+    if (n >= 1) uTriggerWindow(ctx, action, { ...next, stage: "window" })
+    else uTriggerHitEffects(ctx, action, next)
 }
 
 // 段3：【トリガーカウンター】の窓（C6〜C8）。ヒット効果が発揮できなくても開く。使うたびに窓へ戻る。
@@ -209,10 +310,11 @@ function uTriggerHitEffects(ctx: ActionCtx, action: UTriggerAction, progress: UT
     if (self === null) return
     const placed = progress.placed
     const n = placed.filter((p) => p.verdict === "hit").length
-    // 「ヒットしたカードのコスト」の参照も uTriggerPlacedCostBonus の加算込みで数える（BS25-033-2 の読み）。
-    // 判定は UTriggerProgress に verdict しか載せられない（effectAction.ts は別単位の管轄）ため、ここで加算を
-    // 読み直す。窓（段3）を挟んで発生源が場を離れた場合は判定時と値が変わりうる（既知の限界）
-    const hitCostSum = placed.filter((p) => p.verdict === "hit").reduce((sum, p) => sum + getCard(p.cardId).cost + uTriggerPlacedCostDelta(ctx, p.cardId), 0)
+    // 「ヒットしたカードのコスト」の参照も uTriggerPlacedCostBonus の加算込みで数える（BS25-033-2 の読み。
+    // 払い（BS25-069-2）の+2も同じく効く）。判定は UTriggerProgress に verdict しか載せられない
+    // （effectAction.ts は別単位の管轄）ため、ここで加算を読み直す。窓（段3）を挟んで発生源が場を
+    // 離れた場合は判定時と値が変わりうる（既知の限界）
+    const hitCostSum = placed.filter((p) => p.verdict === "hit").reduce((sum, p) => sum + getCard(p.cardId).cost + uTriggerPlacedCostDelta(ctx, p.cardId) + (progress.placedCostPaid?.includes(p.cardId) === true ? uTriggerPlacedCostPayAmount(ctx, p.cardId) : 0), 0)
     const actions: EffectAction[] = []
     if (n >= 1 && stillOnField(ctx, self, progress) && progress.guardedAll !== true) {
         progress.hitFired = true

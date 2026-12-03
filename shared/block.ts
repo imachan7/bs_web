@@ -86,6 +86,13 @@ export function blockReserveToTrashCount(board: Board, attackerPid: PlayerId, at
     return activeConstraints(board, attackerPid, attackerInst).reduce((n, c) => n + (c.type === "blockReserveToTrash" ? c.count : 0), 0)
 }
 
+// blockCost fieldCoreToTrash（BS25-015）の合計個数。ブロックの追加コストなので、義務ブロックの判定でも
+// 「支払いが要るブロックは強制できない」の側に数える
+export function blockFieldCoreTollCount(board: Board, attackerInst: CardInstance | undefined): number {
+    if (!attackerInst) return 0
+    return timedRecordsOn(board, attackerInst).reduce((n, r) => n + r.content.reduce((m, c) => m + (c.type === "blockCost" && c.cost === "fieldCoreToTrash" ? c.count : 0), 0), 0)
+}
+
 type TimedRecord = Board["timedEffects"][number]
 
 // blockCost destroyOwnSpirit の「破壊1体ぶん」を、記録の count だけ並べたもの。発生源ごとに別の破壊として1体ずつ払う

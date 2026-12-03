@@ -3,7 +3,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { addLifeDealt, recordLifeLoss, settleLifeZero } from "./lifeGate"
 import type { CardInstance, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
-import { clearBattle, currentLevel, findSpirit, findBattler, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveBattleEndActions, resolveInOrder } from "./GameState"
+import { clearBattle, currentLevel, findSpirit, findBattler, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveBattleEndActions, resolveBattleResolveActions, resolveInOrder } from "./GameState"
 import type { CollectedTrigger } from "./blockDeclared"
 import { destroyTargetsBatch, fireQueuedDestroyBursts } from "./removal"
 import { reserveBlockerDestroyByEntries } from "./battleEndDestroy"
@@ -85,6 +85,15 @@ export function resolveLifeDamage(state: GameState, unblockedFired = false): voi
     // このバトルはブロックされていないため、【地鳴】の減算記録（lastBattleBlockerTrashCost）は
     // 前のバトルの値を持ち越さず0にリセットする
     state.lastBattleBlockerTrashCost = 0
+
+    // atBattleResolve の予約（BS25-X05）。ブロックされないアタックの「バトル解決時」はライフを減らす前
+    resolveBattleResolveActions(state)
+    if (state.winner) return
+    if (state.pendingChoice) {
+        // step -1：予約の選択待ちのあと、ライフ減少の判定から続ける
+        pushResumeFrames(state, [{ kind: "lifeDamageResolve", step: -1, attackerPid, attackerSnapshot: { ...attacker }, dealt: 0, lifeTriggers: false }])
+        return
+    }
 
     // ライフが減る量の上限を**1回で求める**（shared/rules.lifeDamageLimit）。
     // 「減るか／減らないか」だった5つの門番（ダメージ打ち消し・コスト条件2種・BP条件・ターン上限）を
@@ -482,12 +491,28 @@ export function resolveBattle(state: GameState): void {
         pushResumeFrames(state, [{ kind: "battleResolveStart" }])
         return
     }
+    // atBattleResolve の予約（BS25-X05）。『バトル解決時』誘発の後、BP を比べる前に解決する（Q19168）。
+    // 予約でブロッカーが場を離れたら、下の compareBattle がブロッカー不在の終わり方を拾う
+    resolveBattleResolveActions(state)
+    if (state.winner) return
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [{ kind: "battleResolveStart" }])
+        return
+    }
     compareBattle(state)
 }
 
 // 「バトル解決時」誘発が中断したあとの続き（drainResumeStack から呼ぶ）。誘発で2体のどちらかが場を離れていたら BP を比べない
 export function resumeBattleCompare(state: GameState): void {
-    if (state.battle) compareBattle(state)
+    if (!state.battle) return
+    // atBattleResolve の予約が残っていたら、続きを解決してから BP を比べる
+    resolveBattleResolveActions(state)
+    if (state.winner) return
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [{ kind: "battleResolveStart" }])
+        return
+    }
+    compareBattle(state)
 }
 
 function compareBattle(state: GameState): void {

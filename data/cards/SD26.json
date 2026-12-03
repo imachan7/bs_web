@@ -554,7 +554,7 @@
       "ultimate"
      ]
     },
-    "noStackByName": true,
+    "uniqueByName": true,
     "action": {
      "type": "draw",
      "count": 1
