@@ -1,0 +1,1068 @@
+[
+ {
+  "cardId": "EX13-01",
+  "name": "十字星竜サザンクロス・ドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "EX",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「星竜」/「星魂」を持つ自分のスピリットすべてをBP+2000する。\nLv2･Lv3『このスピリットのアタック時』\nBP4000以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "EX13-01-e1",
+    "kind": "aura",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "family": [
+       "星竜",
+       "星魂"
+      ]
+     },
+     "amount": 2000,
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "own"
+     }
+    }
+   },
+   {
+    "id": "EX13-01-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 4000
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "EX13-02",
+  "name": "魔具使いのカエルム",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "無魔",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "U,EX",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nコスト5以下の相手のスピリット1体のコアを、1個だけになるように相手のリザーブに置く。\nLv2･Lv3『このスピリットの破壊時』\nコアが2個以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "EX13-02-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "removeCores",
+     "targets": 1,
+     "count": "all",
+     "leaveAtLeast": 1,
+     "filter": {
+      "cost": {
+       "max": 5
+      }
+     }
+    }
+   },
+   {
+    "id": "EX13-02-e2",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "cores": {
+       "max": 2
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "EX13-03",
+  "name": "コンパス・ミンゴ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "爪鳥",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "EX",
+  "limited": false,
+  "effect": "Lv1･Lv2【暴風：1】『このスピリットのアタック時』\nこのスピリットがブロックされたとき、相手は、相手のスピリット1体を疲労させる。\nLv2\n系統：「爪鳥」/「星魂」を持つ自分のスピリットが相手によって破壊されたとき、ボイドからコア1個を自分のリザーブに置く。",
+  "effects": [
+   {
+    "id": "EX13-03-e1",
+    "kind": "keyword",
+    "keyword": "bofu",
+    "count": 1,
+    "levels": [
+     1,
+     2
+    ]
+   },
+   {
+    "id": "EX13-03-e2",
+    "kind": "triggered",
+    "trigger": "onBlocked",
+    "heading": "attack",
+    "eventTarget": "ignore",
+    "levels": [
+     1,
+     2
+    ],
+    "action": {
+     "type": "exhaust",
+     "count": 1,
+     "chooserIsTarget": true,
+     "excludeTarget": true,
+     "countFromBofu": true
+    },
+    "optional": false
+   },
+   {
+    "id": "EX13-03-e3",
+    "kind": "fieldEvent",
+    "event": "ownSpiritDestroyed",
+    "levels": [
+     2
+    ],
+    "subjectFilter": {
+     "family": [
+      "爪鳥",
+      "星魂"
+     ]
+    },
+    "byOpponentOnly": true,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "reserve",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "EX13-04",
+  "name": "衛星ロボ テレスコード",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "EX",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\nお互い、シンボル2つ以上を持つスピリットは、ターンに1回しかアタックできない。\nLv2･Lv3『相手のアタックステップ』\nシンボル1つを持つ自分のスピリットすべてをBP+2000する。",
+  "effects": [
+   {
+    "id": "EX13-04-e1",
+    "kind": "globalConstraint",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "constraint": {
+     "type": "attackOncePerTurnTotalBySymbolCount",
+     "minSymbols": 2
+    }
+   },
+   {
+    "id": "EX13-04-e2",
+    "kind": "aura",
+    "levels": [
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "symbolCount": 1
+     },
+     "amount": 2000,
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "opponent"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "EX13-05",
+  "name": "天使コーマ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "天霊",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "EX",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を指定する。\nこのバトルの間、そのスピリットはブロックできない。\nLv2･Lv3【聖命】『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、ボイドからコア1個を自分のライフに置く。",
+  "effects": [
+   {
+    "id": "EX13-05-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "cantBlock"
+      }
+     ],
+     "duration": "battle"
+    }
+   },
+   {
+    "id": "EX13-05-e2",
+    "kind": "keyword",
+    "keyword": "seimei",
+    "levels": [
+     2,
+     3
+    ]
+   },
+   {
+    "id": "EX13-05-e3",
+    "kind": "triggered",
+    "trigger": "onLifeDealt",
+    "heading": "attack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "life",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "EX13-06",
+  "name": "人馬巨人トロイデス",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "闘神",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "EX",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【粉砕】『このスピリットのアタック時』\n相手のデッキを上から、このスピリットのLvと同じ枚数破棄する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのLv1につき、コスト3以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "EX13-06-e1",
+    "kind": "keyword",
+    "keyword": "funsai",
+    "levels": [
+     1,
+     2,
+     3
+    ]
+   },
+   {
+    "id": "EX13-06-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "countCounter": "selfLevel",
+     "filter": {
+      "cost": {
+       "max": 3
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "EX13-07",
+  "name": "火龍シャイニング・ドラゴン・フレイム",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "EX",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP4000以下の相手のスピリット1体を破壊する。\nこの効果でスピリットを破壊したとき、自分はデッキから1枚ドローする。\nLv3【強化】\n自分の「BP破壊効果」の上限を+1000する。",
+  "effects": [
+   {
+    "id": "EX13-07-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 4000
+     },
+     "drawPerDestroyed": 1
+    }
+   },
+   {
+    "id": "EX13-07-e2",
+    "kind": "keyword",
+    "keyword": "kyoka",
+    "kyoka": "bpDestroy",
+    "levels": [
+     3
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "EX13-08",
+  "name": "風龍シャイニング・ドラゴン・ハリケーン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "EX",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体を疲労させる。\nこの効果でスピリットを疲労させたとき、自分の手札にあるコスト3以下のスピリットカード1枚を、コストを支払わずに召喚できる。\nLv3【強化】\n自分の「相手への疲労効果」の体数を+1体する。",
+  "effects": [
+   {
+    "id": "EX13-08-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "exhaust",
+       "count": 1
+      },
+      {
+       "type": "if",
+       "cond": {
+        "last": {}
+       },
+       "then": {
+        "type": "summon",
+        "declinable": true,
+        "from": "hand",
+        "costFilter": {
+         "max": 3
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "EX13-08-e2",
+    "kind": "keyword",
+    "keyword": "kyoka",
+    "kyoka": "exhaust",
+    "levels": [
+     3
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "EX13-09",
+  "name": "水龍シャイニング・ドラゴン・ウォーター",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "EX",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【粉砕】『このスピリットのアタック時』\n相手のデッキを上から、このスピリットのLvと同じ枚数破棄する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットの【粉砕】でバースト効果を持つカードを破棄したとき、相手のバースト1つを破棄する。\nLv3【強化】\n自分の「相手へのデッキ破棄効果」の枚数を+1枚する。",
+  "effects": [
+   {
+    "id": "EX13-09-e1",
+    "kind": "keyword",
+    "keyword": "funsai",
+    "levels": [
+     1,
+     2,
+     3
+    ]
+   },
+   {
+    "id": "EX13-09-e2",
+    "kind": "fieldEvent",
+    "event": "ownFunsaiMilled",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "condition": {
+     "lastFunsaiHasBurst": true
+    },
+    "action": {
+     "type": "discard",
+     "from": "burst",
+     "side": "opponent"
+    },
+    "bySelfEffectOnly": true
+   },
+   {
+    "id": "EX13-09-e3",
+    "kind": "keyword",
+    "keyword": "kyoka",
+    "kyoka": "deckMill",
+    "levels": [
+     3
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "EX13-10",
+  "name": "小さな侍イッスンアントマン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "覇皇",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "EX",
+  "limited": false,
+  "effect": "【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\n【神速】/【暴風】を持つ自分のスピリット1体を手札に戻すことで、このスピリットカードを召喚する。\nLv2『相手のアタックステップ』\nステップ開始時、このスピリットを疲労させることで、相手のスピリット1体を疲労させる。",
+  "effects": [
+   {
+    "id": "EX13-10-e1",
+    "kind": "burst",
+    "event": "opponentSummonEffectResolved",
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "hand",
+      "side": "own",
+      "count": 1,
+      "filter": {
+       "keyword": [
+        "soku",
+        "bofu"
+       ]
+      }
+     },
+     "then": {
+      "type": "summon",
+      "from": "burst"
+     }
+    }
+   },
+   {
+    "id": "EX13-10-e2",
+    "kind": "step",
+    "step": "attack",
+    "turn": "opponent",
+    "levels": [
+     2
+    ],
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "exhaust",
+      "target": "self",
+      "count": 1
+     },
+     "then": {
+      "type": "exhaust",
+      "count": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "EX13-11",
+  "name": "ロウ・コウチュー",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "雄将",
+   "華兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "EX",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\nボイドからコア1個を自分のリザーブに置く。\nLv2『このスピリットのアタック時』\n自分のリザーブのコア2個を自分のトラッシュに置くことで、相手はバーストを発動できない。",
+  "effects": [
+   {
+    "id": "EX13-11-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "reserve",
+     "count": 1
+    }
+   },
+   {
+    "id": "EX13-11-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2
+    ],
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "removeCores",
+      "reserveOnly": true,
+      "side": "own",
+      "from": [
+       "reserve"
+      ],
+      "to": "trash",
+      "count": 2
+     },
+     "then": {
+      "type": "timedEffect",
+      "content": [
+       {
+        "type": "battleLock",
+        "lock": "burst"
+       }
+      ],
+      "duration": "battle",
+      "side": "opponent"
+     }
+    },
+    "optional": true
+   }
+  ]
+ },
+ {
+  "cardId": "EX13-12",
+  "name": "サンク・シャイン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "覇皇",
+   "機人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C,EX",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\nこのスピリットカードを召喚する。\nその後、このターンの間、自分のスピリットすべてをBP+3000する。\nLv1･Lv2･Lv3『このスピリットのブロック時』\nボイドからコア1個をこのスピリットに置く。\nLv2･Lv3『相手のアタックステップ』\nこのスピリットは、このスピリットのコスト以下の相手のスピリットを疲労状態でブロックできる。",
+  "effects": [
+   {
+    "id": "EX13-12-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "summon",
+       "from": "burst"
+      },
+      {
+       "type": "lendSelfThisTurn"
+      }
+     ]
+    }
+   },
+   {
+    "id": "EX13-12-e2",
+    "kind": "aura",
+    "lentOnly": true,
+    "levels": null,
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "amount": 3000,
+     "lentOnly": true
+    }
+   },
+   {
+    "id": "EX13-12-e3",
+    "kind": "triggered",
+    "trigger": "onBlock",
+    "eventTarget": "use",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "target": "self",
+     "count": 1
+    },
+    "optional": false
+   },
+   {
+    "id": "EX13-12-e4",
+    "kind": "constraint",
+    "levels": [
+     2,
+     3
+    ],
+    "constraint": {
+     "type": "canBlockWhileRested",
+     "filter": {
+      "maxCostAsSelf": true
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "EX13-13",
+  "name": "ヴィクトリー・ホワイト・ドラゴン",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "EX",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【合体時】【重装甲：赤/紫】\nこのスピリットは、相手の赤/紫のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "braveCondition": {
+   "minCost": 4
+  },
+  "effects": [
+   {
+    "id": "EX13-13-e1",
+    "kind": "keyword",
+    "keyword": "heavyArmor",
+    "levels": [
+     1
+    ],
+    "whileCombined": true,
+    "colors": [
+     "red",
+     "purple"
+    ]
+   }
+  ]
+ }
+]

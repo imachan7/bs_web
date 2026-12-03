@@ -37,6 +37,7 @@ export interface PlayerState {
         // 他の効果の対象にもならない（このプールを触る効果が現時点で無い）。フラッシュ効果は場からは使えない
     }
     tempHandKeywordGrants?: { cardId: string; keyword: Keyword }[] // 手札のカードに一時付与されたキーワード（grantKeywordToHandCard。ターン終了でリセット。ビートプリースト）
+    maxAttackSymbolsThisTurn?: number // このターンにアタックしたスピリットのシンボル数の最大。attackOncePerTurnTotalBySymbolCount が読む。ターン終了でリセット
     minAttackCostThisTurn?: number // このターンにアタックしたスピリットのコスト（付与込みの最小値）の最小。globalConstraint "attackOncePerTurnTotalByCost" が読む。ターン終了でリセット
     turnVirtualInstances: CardInstance[] // このターンの間だけ「フィールドにあるもの」として扱う仮想の効果発生源（マジックが貸した継続効果。lendSelfThisTurn）。
     // ターン終了でリセット（PhaseManager.endTurn）。フィールドには実在しないため、シンボル集計（countSymbols / ownFieldSymbolColors）の対象にはならない（TURN_EFFECT_SOURCES.md §1・§2.1）

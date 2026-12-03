@@ -25,6 +25,7 @@ export interface BoardPlayer {
     trashCores: number
     deckSideCores: number // デッキの横に置かれたコア（BS12-078）。公開情報
     trashCards: string[]
+    maxAttackSymbolsThisTurn?: number // attackOncePerTurnTotalBySymbolCount が読む
     minAttackCostThisTurn?: number // このターンにアタックしたスピリットのコストの最小（attackOncePerTurnTotalByCost が読む）
     excludedCards: string[] // 除外ゾーン（ゲーム外）。トラッシュとは別管理で、原則どのゾーンにも戻れない
     // 手札。**相手の手札は隠匿情報なので GameView では null になる**（PlayerView.hand と同じ形）。

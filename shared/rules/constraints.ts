@@ -614,6 +614,25 @@ export function attackTotalOncePerTurnLimitApplies(board: Board, attackerPid: Pl
     return false
 }
 
+// attackTotalOncePerTurnLimitApplies のシンボル数版（EX13-04）。シンボル minSymbols 以上のスピリットがすでにアタックしていれば、同じ区分のスピリットはもうアタックできない
+export function attackTotalBySymbolLimitApplies(board: Board, attackerPid: PlayerId, inst: CardInstance): boolean {
+    const used = board.players[attackerPid].maxAttackSymbolsThisTurn
+    if (used === undefined) return false
+    const count = instanceSymbolCount(inst)
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "attackOncePerTurnTotalBySymbolCount") continue
+                const min = effect.constraint.minSymbols
+                if (!entryActive(board, pid, source, effect, level)) continue
+                if (used >= min && count >= min) return true
+            }
+        }
+    }
+    return false
+}
+
 // 手札破棄の関門（BS11-065 満天の牧草地Lv1-2「お互い、手札を破棄できない」）。
 // pid は破棄しようとしている本人（両陣営に効く制約なので現状は参照しないが、片側限定の制約が
 // 増えたときのために引数を持たせてある）。手札破棄は約18種のアクションに散っているため、

@@ -516,6 +516,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         for (const pid of ["p1", "p2"] as const) {
             state.players[pid].tempHandKeywordGrants = []
             delete state.players[pid].minAttackCostThisTurn
+            delete state.players[pid].maxAttackSymbolsThisTurn
             // このターンだけの仮想発生源（マジックが貸した継続効果）もリセット（BS05リアニメイト。TURN_EFFECT_SOURCES.md §4.2）
             state.players[pid].turnVirtualInstances = []
             // 「ターンに1回、ブロックしても疲労しない」の消費記録（BS07ブリシンガメンの首飾りLv2）
