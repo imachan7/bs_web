@@ -33,12 +33,27 @@ function ruleBlocks(r: CoresProtectedRule, a: CoreRemovalAttempt): boolean {
     return true
 }
 
-// 個体の constraint・場全体の globalConstraint・このバトルのブロッカーへの期間つき効果のどれかが、この取り除きを止めるか
-export function coreProtectedBy(state: GameState, a: CoreRemovalAttempt): boolean {
+// 効くルールのなかで最も強い「残すコアの下限」。null＝どのルールも効かない。
+// leaveAtLeast の無いルールは全止め（下限＝今置かれているコア数）
+function ruleFloor(r: CoresProtectedRule, a: CoreRemovalAttempt): number | null {
+    if (!ruleBlocks(r, a)) return null
+    return r.leaveAtLeast ?? a.target.cores
+}
+
+export function coreProtectionFloor(state: GameState, a: CoreRemovalAttempt): number | null {
     const { ownerPid, target } = a
-    if (activeConstraints(state, ownerPid, target).some((c) => c.type === "coresProtected" && ruleBlocks(c, a))) return true
-    if (state.battle?.blockerInstanceId === target.instanceId
-        && timedBattleContents(state).some((c) => c.type === "coresProtected" && ruleBlocks(c, a))) return true
+    let floor: number | null = null
+    const see = (f: number | null) => {
+        if (f !== null && (floor === null || f > floor)) floor = f
+    }
+    for (const c of activeConstraints(state, ownerPid, target)) {
+        if (c.type === "coresProtected") see(ruleFloor(c, a))
+    }
+    if (state.battle?.blockerInstanceId === target.instanceId) {
+        for (const c of timedBattleContents(state)) {
+            if (c.type === "coresProtected") see(ruleFloor(c, a))
+        }
+    }
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of effectSources(state, sourcePid)) {
             const level = currentLevel(inst).level
@@ -53,13 +68,19 @@ export function coreProtectedBy(state: GameState, a: CoreRemovalAttempt): boolea
                 if (c.side === "opponent" && ownerPid === sourcePid) continue
                 if (c.battle === "participants" && !isInCurrentBattle(state, target)) continue
                 if (c.filter !== undefined && !matchesTarget(state, sourcePid, target, c.filter, inst.instanceId)) continue
-                if (!ruleBlocks(c, a)) continue
+                const f = ruleFloor(c, a)
+                if (f === null) continue
                 noteCoverage(effect, "globalConstraint")
-                return true
+                see(f)
             }
         }
     }
-    return false
+    return floor
+}
+
+// 個体の constraint・場全体の globalConstraint・このバトルのブロッカーへの期間つき効果のどれかが、この取り除きを止めるか
+export function coreProtectedBy(state: GameState, a: CoreRemovalAttempt): boolean {
+    return coreProtectionFloor(state, a) !== null
 }
 
 // 取り除いてよい数（0〜min(amount, target.cores)）
@@ -67,8 +88,9 @@ export function coreRemovalAllowed(state: GameState, a: CoreRemovalAttempt): num
     const { ownerPid, target, cause, actorPid } = a
     const have = Math.min(a.amount, target.cores)
     if (a.pierce === "all" && cause === "effect") return have
-    if (coreProtectedBy(state, a)) return 0
     let allowed = Math.max(0, Math.min(have, target.cores - coreFloorFor(state, target, ownerPid, actorPid)))
+    const floor = coreProtectionFloor(state, a)
+    if (floor !== null) allowed = Math.min(allowed, Math.max(0, target.cores - floor))
     // noCoreZeroOutsideEffect（BS19-103）：効果以外の手段（コア移動・コスト・【転召】）ではスピリットのコアを0個にできない。
     // 効果によるコア除去（cause:"effect"）は従来どおり通る
     if (cause !== "effect" && getCard(target.cardId).type === "spirit" && hasGlobalConstraint(state, "noCoreZeroOutsideEffect")) {

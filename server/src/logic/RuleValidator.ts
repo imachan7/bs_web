@@ -1506,9 +1506,11 @@ function hasMustBlockAgainst(
                 continue
             }
             noteCoverage(effect, "mustBlockGrant")
-            return effect.blockerMaxBp === undefined
-                ? { source: inst }
-                : { blockerMaxBp: effect.blockerMaxBp, source: inst }
+            return {
+                ...(effect.blockerMaxBp !== undefined ? { blockerMaxBp: effect.blockerMaxBp } : {}),
+                source: inst,
+                ...(effect.includeUltimate === true ? { includeUltimate: true as const } : {}),
+            }
         }
     }
     return null

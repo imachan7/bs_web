@@ -10,6 +10,7 @@ import { matchesTarget } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { minLevelCores, battlers } from "../../../../shared/rules"
+import { recordPlacedCores } from "../record"
 
 type WidePlaceCores = Extract<EffectAction, { type: "placeCores" }>
 type Single = Exclude<WidePlaceCores["from"], unknown[]>
@@ -124,6 +125,7 @@ export function placeCoresGather(ctx: ActionCtx, action: WidePlaceCores): void {
     if (!gatherPayable(ctx, { ...action, count: action.count === "all" || action.count === "any" ? action.count : 0 })) {
         log(state, `${sourceName}：コアを置けなかった。`)
         state.effectFizzled = true
+        recordPlacedCores(state, 0)
         return
     }
     const total = (): number => sourcesOf(ctx, action).reduce((sum, s) => sum + s.cap, 0)
@@ -142,6 +144,7 @@ export function placeCoresGather(ctx: ActionCtx, action: WidePlaceCores): void {
         need = Math.min(base, fill, cap)
         if (!Number.isFinite(need) || need <= 0) {
             log(state, `${sourceName}：${action.fillTo !== undefined && fill <= 0 ? `すでに${action.fillTo}以上のため、` : ""}コアは置かれなかった。`)
+            recordPlacedCores(state, 0)
             return
         }
     }
@@ -195,6 +198,7 @@ export function placeCoresGather(ctx: ActionCtx, action: WidePlaceCores): void {
 
 function finish(ctx: ActionCtx, action: WidePlaceCores, gathered: number, lifeTaken: boolean): void {
     place(ctx, action, gathered)
+    recordPlacedCores(ctx.state, gathered)
     if (!lifeTaken || ctx.state.winner) return
     fireFieldEventTriggers(ctx.state, ctx.owner, "ownLifeLost", undefined, undefined, undefined, undefined, action.noOwnBurst === true ? { lifeLossByNoOwnBurst: true } : undefined)
 }

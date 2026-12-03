@@ -1,0 +1,408 @@
+[
+  {
+    "cardId": "BS25-001",
+    "name": "デブリ・ザード",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 1,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2【スピリットソウル：赤】\n自分がアルティメットカードを召喚するとき、このスピリットに[赤](赤のシンボル1つ)を追加する。\nLv1･Lv2\nお互いの効果で、このスピリットのコアは0個にならない。",
+    "effects": [
+      {
+        "id": "BS25-001-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "color": "red",
+        "count": 1,
+        "pick": {
+          "cardType": "ultimate"
+        }
+      },
+      {
+        "id": "BS25-001-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "coresProtected",
+          "causes": [
+            "effect"
+          ],
+          "leaveAtLeast": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-003",
+    "name": "生還者ネオ・アーク",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "護将",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手の効果で破壊されない。\nLv1･Lv2･Lv3\nお互いの効果で、このスピリットのコアは0個にならない。\nLv2･Lv3『このスピリットのアタック時』\n自分のアルティメットがいるとき、このスピリットをBP+5000し、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS25-003-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "destroy"
+      },
+      {
+        "id": "BS25-003-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "coresProtected",
+          "causes": [
+            "effect"
+          ],
+          "leaveAtLeast": 1
+        }
+      },
+      {
+        "id": "BS25-003-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 5000
+                  }
+                ],
+                "duration": "battle",
+                "target": "self"
+              },
+              {
+                "type": "draw",
+                "count": 1
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-005",
+    "name": "ダークマタードラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにあるコスト5以下の赤のスピリットカード/アルティメットカード1枚を手札に戻す。\nLv1･Lv2･Lv3\nお互いの効果で、このスピリットのコアは0個にならない。\nLv1･Lv2･Lv3『自分のアタックステップ』\nカード名に「ガイ・アスラ」と入っている自分のアルティメットすべてをLv6として扱う。",
+    "effects": [
+      {
+        "id": "BS25-005-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "cardType": [
+              "spirit",
+              "ultimate"
+            ],
+            "color": "red",
+            "cost": {
+              "max": 5
+            }
+          }
+        }
+      },
+      {
+        "id": "BS25-005-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "coresProtected",
+          "causes": [
+            "effect"
+          ],
+          "leaveAtLeast": 1
+        }
+      },
+      {
+        "id": "BS25-005-e3",
+        "kind": "levelAs",
+        "levels": null,
+        "target": "ownSpiritsByFamily",
+        "kinds": [
+          "ultimate"
+        ],
+        "nameContains": "ガイ・アスラ",
+        "treatAs": 6,
+        "phase": "attack",
+        "turn": "own"
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-007",
+    "name": "爆炎象マキシマス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "自分の赤のアルティメットがいる間、手札にあるこのスピリットカードをコスト3にする。",
+    "effects": [
+      {
+        "id": "BS25-007-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 3,
+        "scope": "self",
+        "condition": {
+          "ownUltimateAtLeast": 1,
+          "color": "red"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-008",
+    "name": "恐竜空母アパト",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「新生」を持つ自分のアルティメットすべてをコスト6として扱う。\nLv3『自分のアタックステップ』\n系統：「新生」を持つ自分のアルティメットすべてをコスト7として扱う。",
+    "effects": [
+      {
+        "id": "BS25-008-e1",
+        "kind": "costDelta",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "kinds": [
+          "ultimate"
+        ],
+        "familyFilter": "新生",
+        "setTo": 6,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS25-008-e2",
+        "kind": "costDelta",
+        "levels": [
+          3
+        ],
+        "target": "ownAll",
+        "kinds": [
+          "ultimate"
+        ],
+        "familyFilter": "新生",
+        "setTo": 7,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  }
+]

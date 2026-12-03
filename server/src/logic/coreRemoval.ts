@@ -65,6 +65,7 @@ export function removeCores(
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const player = state.players[ownerPid]
+    const levelBefore = currentLevel(inst).level
     // coreReturnBonus：効果でリザーブへ置かれるコアの数を+する（両陣営の発生源が効く）。元のコア数を超えては取れないので inst.cores で頭打ちにする
     const bonus = coreReturnBonusFor(state, ownerPid)
     if (bonus > 0 && inst.cores > count) {
@@ -102,7 +103,7 @@ export function removeCores(
         // vanishSaveByPay で残ったときは消滅待機にしない（コアの除去自体は起きているので、下の通知・発火はそのまま流す）
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
             destroySpirit(state, ownerPid, inst.instanceId, "deplete")
-            markVanishByCoreRemoval(inst, actorPid, srcType)
+            markVanishByCoreRemoval(inst, actorPid, srcType, levelBefore)
         }
     }
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
@@ -130,6 +131,7 @@ export function removeCoresToTrash(
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const player = state.players[ownerPid]
+    const levelBefore = currentLevel(inst).level
     // coreReturnBonus の includeTrash 版：トラッシュ行きにも加算する
     const bonus = coreReturnBonusFor(state, ownerPid, true)
     if (bonus > 0 && inst.cores > count) {
@@ -153,7 +155,7 @@ export function removeCoresToTrash(
     if (wouldDeplete(state, ownerPid, inst)) {
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
             destroySpirit(state, ownerPid, inst.instanceId, "deplete")
-            markVanishByCoreRemoval(inst, actorPid, srcType)
+            markVanishByCoreRemoval(inst, actorPid, srcType, levelBefore)
         }
     }
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
@@ -166,12 +168,13 @@ export function removeCoresToTrash(
 // （2026-09-26 ユーザー確認）。removeCoresToVoid も同じ中身だがログの順が違うので、取り除く系の器を作るときにまとめる
 
 // コア除去で維持コア割れしたとき、消滅待機に原因（誰の効果か）を載せる。opponentSpiritVanished が確定の時点まで運ぶ
-// （actorPid が渡されていない＝効果によらない取り除きなら載せない）
-function markVanishByCoreRemoval(inst: CardInstance, actorPid: PlayerId | undefined, srcType: CardType | undefined): void {
+// （actorPid が渡されていない＝効果によらない取り除きなら載せない）。levelBefore＝取り除き直前のLv（PENDING_STATE §1「消滅の待機は直前のLvで解決する」）
+function markVanishByCoreRemoval(inst: CardInstance, actorPid: PlayerId | undefined, srcType: CardType | undefined, levelBefore: number): void {
     if (actorPid === undefined) return
     const w = inst.waiting
     if (w?.kind !== "vanish" || w.coreRemoval !== undefined) return
     w.coreRemoval = { actorPid, ...(srcType !== undefined ? { srcType } : {}) }
+    w.levelAtVanish = levelBefore
 }
 
 export function takeCoresFromSpirit(
@@ -184,13 +187,14 @@ export function takeCoresFromSpirit(
     floorPayAnswer?: boolean,
     vanishPayAnswer?: number,
 ): number {
+    const levelBefore = currentLevel(inst).level
     const removed = Math.min(count, effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer))
     inst.cores -= removed
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
             destroySpirit(state, ownerPid, inst.instanceId, "deplete")
-            markVanishByCoreRemoval(inst, actorPid, srcType)
+            markVanishByCoreRemoval(inst, actorPid, srcType, levelBefore)
         }
     }
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
@@ -213,6 +217,7 @@ export function removeCoresToVoid(
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const player = state.players[ownerPid]
+    const levelBefore = currentLevel(inst).level
     const removed = Math.min(count, effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer))
     inst.cores -= removed
     log(
@@ -223,7 +228,7 @@ export function removeCoresToVoid(
     if (wouldDeplete(state, ownerPid, inst)) {
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
             destroySpirit(state, ownerPid, inst.instanceId, "deplete")
-            markVanishByCoreRemoval(inst, actorPid, srcType)
+            markVanishByCoreRemoval(inst, actorPid, srcType, levelBefore)
         }
     }
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {

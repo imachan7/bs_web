@@ -101,10 +101,14 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // バースト条件を無視して発動：セット中のバーストが、filter の盤面に依らない軸（種類・名前など）に合うこと。
     // 払ったスピリットとの関係（maxCostAsPaid・sameColorAsPaid）は、pay が払う個体を選んで値に置き換えてから見る（payHandler）
     activateBurstIgnoringCondition: (state, owner, _self, action) => {
-        if (action.type !== "activateBurstIgnoringCondition" || action.from !== "set") return false
+        if (action.type !== "activateBurstIgnoringCondition") return false
+        const { maxCostAsPaid: _mc, sameColorAsPaid: _sc, ...rest } = action.filter ?? {}
+        if (action.from === "hand") {
+            return state.players[owner].hand.some((id) => getCard(id).effects.some((e) => e.kind === "burst") && matchesPick(id, { ...rest, hasBurst: true }))
+        }
+        if (action.from !== "set") return false
         const burstId = state.players[owner].burst
         if (burstId === null || !getCard(burstId).effects.some((e) => e.kind === "burst")) return false
-        const { maxCostAsPaid: _mc, sameColorAsPaid: _sc, ...rest } = action.filter ?? {}
         return matchesPick(burstId, rest)
     },
     lendSelfThisTurn: () => true,

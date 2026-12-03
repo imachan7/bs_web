@@ -385,7 +385,7 @@ export function instBaseCost(inst: CardInstance): number {
     // 両方が同時に載ることは現状ない（ネクサス限定 vs ブレイヴ限定）が、優先順位は明示しておく
     return Math.max(
         0,
-        (inst.braveStatsAsContinuous?.cost ?? inst.asSpiritThisTurn?.cost ?? card(inst.cardId).cost) +
+        (inst.costAsContinuous ?? inst.braveStatsAsContinuous?.cost ?? inst.asSpiritThisTurn?.cost ?? card(inst.cardId).cost) +
             instCostDelta(inst),
     )
 }

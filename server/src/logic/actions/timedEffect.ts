@@ -808,14 +808,15 @@ function placeOwnOne(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: T
 // 陣営の指定トリガーすべてを発揮させない（そのプレイヤーに掛かる記録）。絞り込みは持たない
 function placeTriggerSuppressionRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
     const { state, owner, opp, sourceName } = ctx
-    if (action.duration !== "turn" || action.filter !== undefined) {
+    // duration:"battle"＝「このアタックの間」（BS25-006-2。アタック時の誘発の解決で置き、バトル終了で切れる）
+    if ((action.duration !== "turn" && action.duration !== "battle") || action.filter !== undefined) {
         log(state, `${sourceName}：この期間・絞り込みの指定は未対応のため発揮しなかった。`)
         return
     }
     const pids: PlayerId[] = action.side === "both" ? bothSidesPids(state, ctx.srcType) : [action.side === "own" ? owner : opp]
-    for (const pid of pids) recordFrom(ctx, { content: action.content, target: { kind: "player", pid }, until: "turn", ownerPid: owner })
+    for (const pid of pids) recordFrom(ctx, { content: action.content, target: { kind: "player", pid }, until: action.duration, ownerPid: owner })
     const who = action.side === "both" ? "お互い" : state.players[pids[0]!].name
-    log(state, `${sourceName}：このターンの間、${who}のスピリットの誘発効果は発揮されない。`)
+    log(state, `${sourceName}：この${action.duration === "battle" ? "バトル" : "ターン"}の間、${who}のスピリットの誘発効果は発揮されない。`)
 }
 
 // このバトルの解決方法を変える（一覧の target.kind:"battle"）

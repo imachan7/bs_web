@@ -1,0 +1,594 @@
+[
+  {
+    "cardId": "BS25-004",
+    "name": "リューマン・ティーガー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「竜人」/「星竜」を持つ自分のスピリットすべてをBP+3000する。\n自分のアルティメットがいる間、かわりに、系統：「竜人」/「星竜」を持つ自分のスピリット/アルティメットすべてをBP+5000する。\nLv2『自分のアタックステップ』\n系統：「竜人」を持つ自分のアルティメットがアタックしたとき、自分はデッキから1枚ドローする。この効果は重複しない。",
+    "effects": [
+      {
+        "id": "BS25-004-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": [
+              "竜人",
+              "星竜"
+            ]
+          },
+          "amount": 3000,
+          "condition": {
+            "not": {
+              "ownSpiritMatches": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            }
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      },
+      {
+        "id": "BS25-004-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": [
+              "竜人",
+              "星竜"
+            ],
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "amount": 5000,
+          "condition": {
+            "ownSpiritMatches": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      },
+      {
+        "id": "BS25-004-e3",
+        "kind": "fieldEvent",
+        "event": "ownUltimateAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": [
+            "竜人"
+          ],
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "noStackByName": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-006",
+    "name": "リューマン・ライトニング",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\n系統：「新生」/「竜人」を持つ自分のスピリットが相手によって破壊されたとき、自分の手札にあるバースト効果を持つ赤のカード1枚を、バースト条件を無視して発動できる。\nLv3『このスピリットのアタック時』\n相手のスピリットすべての『このスピリットの破壊時』/『相手によるこのスピリットの破壊時』効果は発揮されない。",
+    "effects": [
+      {
+        "id": "BS25-006-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "family": [
+            "新生",
+            "竜人"
+          ]
+        },
+        "byOpponentOnly": true,
+        "action": {
+          "type": "activateBurstIgnoringCondition",
+          "from": "hand",
+          "filter": {
+            "color": "red",
+            "hasBurst": true
+          },
+          "optional": true
+        }
+      },
+      {
+        "id": "BS25-006-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "suppressTrigger",
+              "trigger": "onDestroy"
+            }
+          ],
+          "duration": "battle",
+          "all": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-037",
+    "name": "生還者天使メイル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "護将",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、相手の効果で破壊されない。\nLv1･Lv2『お互いのアタックステップ』\n系統：「天霊」を持つ自分のスピリットすべてをBP+2000する。\n自分のアルティメットがいるとき、かわりに、系統：「天霊」を持つ自分のスピリット/アルティメットすべてをBP+4000する。\nLv2『自分のアタックステップ』\nカード名に「イスフィール」と入っている自分のアルティメットがアタックしたとき、自分はデッキから2枚ドローする。",
+    "effects": [
+      {
+        "id": "BS25-037-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "destroy"
+      },
+      {
+        "id": "BS25-037-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": [
+              "天霊"
+            ]
+          },
+          "amount": 2000,
+          "condition": {
+            "not": {
+              "ownSpiritMatches": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            }
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          }
+        }
+      },
+      {
+        "id": "BS25-037-e3",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": [
+              "天霊"
+            ],
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "amount": 4000,
+          "condition": {
+            "ownSpiritMatches": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          }
+        }
+      },
+      {
+        "id": "BS25-037-e4",
+        "kind": "fieldEvent",
+        "event": "ownUltimateAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "nameContains": "イスフィール",
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "draw",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-053",
+    "name": "アルティメット・エクス・キャリバス",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "新生",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットのBP以下の相手のスピリット1体を破壊する。\n【クリティカルヒット】：ヒットしたカードのコストが3以下なら、さらに、\nBP6000以下の相手のスピリットにブロックされたとき、相手のライフのコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤スピリット1体以上",
+    "effects": [
+      {
+        "id": "BS25-053-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": "selfBp"
+              }
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 1,
+              "pick": {
+                "cost": {
+                  "max": 3
+                }
+              },
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "content": [
+                    {
+                      "type": "grantTrigger",
+                      "trigger": "onBlocked",
+                      "targetFilter": {
+                        "kinds": [
+                          "spirit"
+                        ],
+                        "maxBp": 6000
+                      },
+                      "action": {
+                        "type": "lifeCrush",
+                        "count": 1
+                      }
+                    }
+                  ],
+                  "duration": "battle",
+                  "target": "self"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "BS25-X03",
+    "name": "アルティメット・ガイ・アスラ",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "新生",
+      "神星",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 15000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 25000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 35000
+      },
+      {
+        "level": 6,
+        "cores": 10,
+        "bp": 50000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5･Lv6『このアルティメットのアタック時』\nUトリガーがヒットしたとき、自分のスピリットすべてのコアすべてをこのアルティメットに置き、コアが1個以上置かれたら、相手のライフのコア1個を相手のリザーブに置く。\n【クリティカルヒット】：ヒットしたカードがスピリットカードなら、\nさらに、自分のトラッシュにあるスピリットカード1枚を手札に戻す。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5･Lv6『このアルティメットのアタック時』\n破壊された相手のスピリットのコアすべてはボイドに置かれる。",
+    "summonConditionText": "自分の赤スピリット1体以上",
+    "effects": [
+      {
+        "id": "BS25-X03-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5,
+          6
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "placeCores",
+              "from": "ownSpirits",
+              "to": "self",
+              "count": "all"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastPlacedCores",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "lifeCrush",
+                "count": 1
+              }
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 1,
+              "pick": {
+                "cardType": "spirit"
+              },
+              "actions": [
+                {
+                  "type": "moveCards",
+                  "from": "trash",
+                  "count": 1,
+                  "dest": "hand",
+                  "pick": {
+                    "cardType": "spirit"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS25-X03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5,
+          6
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "destroyedCoresTo",
+              "to": "void"
+            }
+          ],
+          "duration": "battle"
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    }
+  }
+]

@@ -228,6 +228,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
             delete inst.grantedMagicNegate
             delete inst.alsoCostsContinuous
             delete inst.costDeltaContinuous
+            delete inst.costAsContinuous
             delete inst.alsoCostsWhenDestroyed
             delete inst.treatedAsVanillaContinuous
             delete inst.effectsDisabledContinuous
@@ -641,16 +642,22 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     continue
                 }
                 if (effect.kind === "costDelta") {
-                    // 継続的な「コスト+N」（BS11-017 ムシャツバメLv2-3）
+                    // 継続的な「コスト+N」（BS11-017 ムシャツバメLv2-3）／「コストNとして扱う」（BS25-008 アパト）
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
                     if (effect.phaseTurn) {
                         if (state.phase !== effect.phaseTurn.phase) continue
                         if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
                         if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
                     }
-                    for (const spirit of effect.target === "self" ? [source] : player.field.spirits) {
+                    const kindList = effect.kinds ?? ["spirit"]
+                    const costDeltaTargets = effect.target === "self"
+                        ? [source]
+                        : [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
+                    for (const spirit of costDeltaTargets) {
+                        if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
                         noteCoverage(effect, "costDelta")
-                        spirit.costDeltaContinuous = (spirit.costDeltaContinuous ?? 0) + effect.amount
+                        if (effect.setTo !== undefined) spirit.costAsContinuous = effect.setTo
+                        else spirit.costDeltaContinuous = (spirit.costDeltaContinuous ?? 0) + (effect.amount ?? 0)
                     }
                     continue
                 }
@@ -894,11 +901,13 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 } else if (effect.target === "ownSpiritsByFamily") {
                     // マッスルチャージ：familyFilterの系統（配列＝OR）を持つ持ち主のスピリットすべてを
                     // それぞれの最高Lvとして扱う（BS06。matchesFamilyFilterはtempKeywords等の付与も考慮する）
-                    // kinds でアルティメットも対象に含める（BS24-053「自分のアルティメットすべてのLvを」）
+                    // kinds でアルティメットも対象に含める（BS24-053「自分のアルティメットすべてのLvを」）。
+                    // nameContains は kinds:["ultimate"] と併用できる（BS25-005「カード名に「ガイ・アスラ」と入っている自分のアルティメットすべてをLv6として扱う」）
                     const kindList = effect.kinds ?? ["spirit"]
                     const subjects = [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
                     for (const spirit of subjects) {
                         if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
+                        if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                         noteCoverage(effect, "levelAs")
                         spirit.levelAsContinuous = resolveTreatAs(effect.treatAs, spirit)
                     }

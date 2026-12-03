@@ -19,7 +19,9 @@ export function levelStillMet(state: GameState, ref: LevelRecheck): boolean {
     const granted = timedContentsOn(state, src).flatMap((c) => (c.type === "grantEntry" ? ("entry" in c ? [c.entry] : getCard(c.cardId).effects.filter((e) => e.id === c.effectId)) : []))
     const effect = getCard(src.cardId).effects.find((e) => e.id === ref.effectId) ?? granted.find((e) => e.id === ref.effectId)
     if (!effect || !("levels" in effect)) return true
-    const level = currentLevel(src).level
+    // 消滅待機の個体は取り除き直前のLvで判定（PENDING_STATE §1。集める時点の fieldEventTriggers と同じ）
+    const w = src.waiting
+    const level = w?.kind === "vanish" && w.levelAtVanish !== undefined ? w.levelAtVanish : currentLevel(src).level
     if (effectActiveAtLevel(effect.levels ?? null, level)) return true
     log(state, `${getCard(src.cardId).name}はLv${level}になっていたため、その効果は発揮しなかった。`)
     return false

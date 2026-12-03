@@ -232,7 +232,9 @@ export function fireFieldEventTriggers(
         // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4。part699 R6）
         if (!canFireWhileWaiting(inst, event)) continue
         const card = getCard(inst.cardId)
-        const level = currentLevel(inst).level
+        // 消滅待機の個体は、取り除き直前のLvでエントリの発揮判定をする（PENDING_STATE §1「消滅の待機は直前のLvで解決する」）
+        const waitLevel = inst.waiting?.kind === "vanish" ? inst.waiting.levelAtVanish : undefined
+        const level = waitLevel ?? currentLevel(inst).level
         const grantedEntries = timedContentsOn(state, inst).flatMap((c) =>
             c.type === "grantEntry" ? ("entry" in c ? [c.entry] : getCard(c.cardId).effects.filter((e) => e.id === c.effectId)) : [],
         )
@@ -390,6 +392,15 @@ export function fireFieldEventTriggers(
             // 自分の効果による破壊・発生源が不明な破壊・バトルでの破壊では発火しない（「相手によって」は byOpponentOnly）
             if (effect.byOpponentEffectOnly && !(eventInfo?.byOpponentEffect && !eventInfo.byBattle)) continue
             if (effect.opponentEffectSourceTypes && event !== "ownSpiritReturned" && !(eventInfo?.destroySourceType !== undefined && effect.opponentEffectSourceTypes.includes(eventInfo.destroySourceType))) continue
+            // 「スピリット/アルティメットの効果で消滅/破壊されたとき」（BS25-002 Q4733）：両陣営の効果で、バトルは含まない。
+            // 破壊は待機の context.sourceType、消滅は coreRemoval.srcType を見る。原因が分からないときは発火しない側に倒す
+            if (effect.removedByEffectSourceTypes !== undefined && event === "ownSpiritDestroyed") {
+                const subj = selfOverride?.inst
+                const w = subj?.waiting
+                const srcType = w?.kind === "destroy" ? w.context?.sourceType : w?.kind === "vanish" ? w.coreRemoval?.srcType : undefined
+                if (w === undefined || srcType === undefined || !effect.removedByEffectSourceTypes.includes(srcType)) continue
+                if (w.kind === "destroy" && w.context?.battle !== undefined) continue
+            }
             if (event === "ownSpiritReturned" && effect.opponentEffectSourceTypes && !(eventInfo?.returnSourceType !== undefined && effect.opponentEffectSourceTypes.includes(eventInfo.returnSourceType))) continue
             // 「相手の〜の効果で増えたとき」：効果の持ち主が発生源の持ち主でないことも見る
             if (event === "coresGainedFromVoid" && effect.opponentEffectSourceTypes && eventInfo?.causePid === pid) continue
