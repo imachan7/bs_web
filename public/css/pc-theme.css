@@ -6036,3 +6036,112 @@
         line-clamp: 1;
     }
 }
+
+/* スマホ（幅768px以下）だけ演出を軽くする上書き（2026-12-03 ユーザー指摘：破壊などが重い）。
+   filter・outline・left/top を動かすアニメーションを止めて、動きは transform と opacity だけにする。
+   keyframes の再定義はこのブロックが後勝ちする。PC（769px以上）には効かない */
+@media (max-width: 768px) {
+    /* brightness を止め、scale/translate の着地アニメは残す */
+    @keyframes pcVfxCardLand {
+        0% { scale: 1.16; translate: 0 -10px; }
+        55% { scale: 0.98; translate: 0 1px; }
+        100% { scale: 1; translate: 0 0; }
+    }
+    @keyframes pcVfxCardLandAce {
+        0% { scale: 1.26; translate: 0 -14px; }
+        45% { scale: 0.97; translate: 0 2px; }
+        100% { scale: 1; translate: 0 0; }
+    }
+    @keyframes pcVfxCardAmbushPop {
+        0% { transform: translateY(34px) scale(0.82); }
+        42% { transform: translateY(-6px) scale(1.08); }
+        100% { transform: translateY(0) scale(1); }
+    }
+    @keyframes pcVfxCardBattoJerk {
+        0% { transform: translateX(0) rotate(0deg); }
+        24% { transform: translateX(-8px) rotate(-3deg); }
+        52% { transform: translateX(6px) rotate(2deg); }
+        100% { transform: translateX(0) rotate(0deg); }
+    }
+
+    /* outline＋brightness のパルスは、輪郭を出して最後に消す1回の変化に置き換える */
+    @keyframes pcVfxEffectPulse {
+        0%, 70% { outline: 3px solid var(--vfx-color, #D4A64A); outline-offset: 0; }
+        100% { outline: 0 solid transparent; outline-offset: 0; }
+    }
+    @keyframes pcVfxBurstZone {
+        0%, 70% { outline: 3px solid var(--vfx-b-bright, #FFE29A); outline-offset: 0; }
+        100% { outline: 0 solid transparent; outline-offset: 0; }
+    }
+    @keyframes pcVfxTrashRevivePulse {
+        0%, 70% { outline: 3px solid #DF9EFF; outline-offset: 0; }
+        100% { outline: 0 solid transparent; outline-offset: 0; }
+    }
+    @keyframes pcVfxLifeHealPulse {
+        0%, 70% { outline: 3px solid #FFF2B2; outline-offset: 0; }
+        100% { outline: 0 solid transparent; outline-offset: 0; }
+    }
+    @keyframes pcVfxZoneClash {
+        0%, 70% { outline: 3px solid #E2513C; outline-offset: -3px; }
+        100% { outline: 0 solid transparent; outline-offset: -3px; }
+    }
+    @keyframes pcVfxBoardHit {
+        0%, 70% { outline: 4px solid #DF5245; outline-offset: -4px; }
+        100% { outline: 0 solid transparent; outline-offset: -4px; }
+    }
+    @keyframes pcVfxDeckMillShake {
+        0% { transform: translateX(0); outline: 2px solid #4B97E0; }
+        25% { transform: translateX(-5px); }
+        50% { transform: translateX(5px); }
+        75% { transform: translateX(-3px); }
+        100% { transform: translateX(0); outline: 0 solid transparent; }
+    }
+    /* ライフの枠の色は変えず、揺れだけ残す */
+    @keyframes pcVfxLifeShake {
+        0% { transform: translateX(0); border-color: #E35D4F; }
+        18% { transform: translateX(-6px); }
+        36% { transform: translateX(6px); }
+        54% { transform: translateX(-4px); }
+        72% { transform: translateX(4px); }
+        100% { transform: translateX(0); }
+    }
+
+    /* left/top のアニメーションはレイアウトを毎フレーム起こすので、位置ごと transform で運ぶ */
+    @keyframes pcVfxAwakenOrbFly {
+        0% { transform: translate(calc(var(--sx) - 50%), calc(var(--sy) - 50%)) rotate(45deg) scale(0.5); opacity: 0; }
+        18% { opacity: 1; }
+        82% { transform: translate(calc(var(--ex) - 50%), calc(var(--ey) - 50%)) rotate(135deg) scale(1); opacity: 1; }
+        100% { transform: translate(calc(var(--ex) - 50%), calc(var(--ey) - 50%)) rotate(180deg) scale(0.2); opacity: 0; }
+    }
+    @keyframes pcVfxKyoshuOrb {
+        0% { transform: translate(calc(var(--sx) - 50%), calc(var(--sy) - 50%)) scale(0.5); opacity: 0; }
+        18% { opacity: 1; }
+        82% { transform: translate(calc(var(--ex) - 50%), calc(var(--ey) - 50%)) scale(1.05); opacity: 0.95; }
+        100% { transform: translate(calc(var(--ex) - 50%), calc(var(--ey) - 50%)) scale(0.3); opacity: 0; }
+    }
+    @keyframes pcVfxDrawFly {
+        0% { transform: translate(calc(var(--sx) - 50%), calc(var(--sy) - 50%)) scale(0.75) rotate(-8deg); opacity: 0; }
+        20% { opacity: 0.95; }
+        80% { transform: translate(calc(var(--ex) - 50%), calc(var(--ey) - 50%)) scale(1.02) rotate(4deg); opacity: 0.92; }
+        100% { transform: translate(calc(var(--ex) - 50%), calc(var(--ey) - 50%)) scale(0.85) rotate(0deg); opacity: 0; }
+    }
+    @keyframes pcVfxSokuPhantom {
+        0% { transform: translate(calc(var(--sx) - 50%), calc(var(--sy) - 50%)) scale(0.72) skewX(-16deg); opacity: 0; }
+        16% { opacity: 0.95; }
+        72% { transform: translate(calc(var(--ex) - 50%), calc(var(--ey) - 50%)) scale(1.12) skewX(4deg); opacity: 0.92; }
+        100% { transform: translate(calc(var(--ex) - 50%), calc(var(--ey) - 50%)) scale(1.24) skewX(0deg); opacity: 0; }
+    }
+    @keyframes pcVfxFushiPhantom {
+        0% { transform: translate(calc(var(--sx) - 50%), calc(var(--sy) - 50%)) scale(0.48); opacity: 0; }
+        20% { opacity: 0.92; }
+        75% { transform: translate(calc(var(--ex) - 50%), calc(var(--ey) - 50%)) scale(1.06); opacity: 0.9; }
+        100% { transform: translate(calc(var(--ex) - 50%), calc(var(--ey) - 50%)) scale(1.22); opacity: 0; }
+    }
+
+    /* drop-shadow は毎フレームのリペイントが高くつくので、スマホでは消す（形は残る） */
+    .pc-vfx-burst-grid,
+    .pc-vfx-batto-beam-aura,
+    .pc-vfx-bofu-ribbon {
+        filter: none;
+    }
+}

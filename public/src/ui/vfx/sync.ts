@@ -21,6 +21,20 @@ import { PASSIVE_KEYWORDS, detectKeywordFromText } from "./keywords"
 import { VfxQueueStep, captureCardRects, cardElementById, collectFieldInstances, currentVfxMode, enqueueVfxSteps, isPcVfxEnabled, primaryColorOf, secondaryColorOf } from "./queue"
 import { resolveLeaveOrigin } from "./removal"
 
+// 効果の結果が1行で、中身が数の変化だけ（ドロー・BP増減・回復・疲労・コアの移動）なら軽い効果とし、
+// 演出の表示時間を短くする（2026-12-03 ユーザー指摘：処理がほとんど無い効果で待ちすぎる）
+// 破壊・手札に戻す・バーストなど、目で追う必要があるものはここに入れない
+const LIGHT_EFFECT_DETAIL = /枚ドローした|BP[＋+−-]\d|回復(した|させた)|疲労(した|させた)/
+const LIGHT_CORE_DETAIL = /コア(を)?\d+個/
+const LIGHT_CORE_VERB = /(置いた|取り除いた|戻した|移した)/
+const HEAVY_EFFECT_DETAIL = /破壊|消滅|手札に戻|バースト|トリガー|トラッシュ|デッキ/
+function isLightEffectDetail(detail: string | undefined): boolean {
+    if (detail === undefined || detail.includes("\n")) return false
+    if (HEAVY_EFFECT_DETAIL.test(detail)) return false
+    if (LIGHT_CORE_DETAIL.test(detail) && LIGHT_CORE_VERB.test(detail)) return true
+    return LIGHT_EFFECT_DETAIL.test(detail)
+}
+
 // 7. リセット・試写・メイン同期エントリポイント
 // ---------------------------------------------------------------------------
 export function resetBattleVfx(): void {
@@ -944,13 +958,17 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                         meta.badge === "召喚時効果" ||
                         !ev.instanceId ||
                         !cardElementById(ev.instanceId)
+                    const isLight = isLightEffectDetail(detail)
                     queue.push({
                         badge: meta.badge,
                         label: ev.cardName,
                         detail,
                         tone: meta.tone,
                         // 結果の行が多いほど読む時間を足す（1行ごとに0.5秒）
-                        holdMs: (isPlateEffect || detail !== undefined ? 1150 : 880) + 700 * Math.max(0, (detail?.split("\n").length ?? 1) - 1),
+                        holdMs: isLight
+                            ? 700
+                            : (isPlateEffect || detail !== undefined ? 1150 : 880) + 700 * Math.max(0, (detail?.split("\n").length ?? 1) - 1),
+                        light: isLight,
                         derived: markDerived(),
                         run: () => { playCardEffectTrigger(view, ev, mode, detail, fallbackOrigin) },
                     })

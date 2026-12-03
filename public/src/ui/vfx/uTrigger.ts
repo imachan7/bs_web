@@ -122,17 +122,14 @@ export function playUltimateTriggerVfx(
 
         flipWrap.append(back, front)
 
-        // コスト比較バー
-        const compare = document.createElement("div")
-        compare.className = `pc-vfx-ut-compare outcome-${itemOutcome}`
-        compare.textContent =
-            itemOutcome === "hit"
-                ? `コスト ${item.cost} ＜ ${ultimateCost}`
-                : itemOutcome === "guard"
-                    ? `コスト ${item.cost} ガード`
-                    : `コスト ${item.cost} ≧ ${ultimateCost}`
-
-        slot.append(reticle, flipWrap, compare)
+        // コストの比べ（「0 ＜ 6」）は出さない（2026-12-03 ユーザー指摘：冷める）。複数枚のうちガード札だけ印を付ける
+        slot.append(reticle, flipWrap)
+        if (itemOutcome === "guard") {
+            const mark = document.createElement("div")
+            mark.className = "pc-vfx-ut-compare outcome-guard"
+            mark.textContent = "ガード"
+            slot.append(mark)
+        }
         cardsRow.appendChild(slot)
     })
 
@@ -152,18 +149,14 @@ export function playUltimateTriggerVfx(
                 ? "ガード！"
                 : "ガード！"
 
-    const verdictSub = document.createElement("div")
-    verdictSub.className = "pc-vfx-ut-verdict-sub"
-    verdictSub.textContent =
-        overall === "hit"
-            ? "コストが低いのでヒット"
-            : guarded
-                ? "トリガーカウンターによりガード"
-                : overall === "guard"
-                    ? "アルティメットトリガーをガード"
-                    : "コストが低くないのでガード"
-
-    verdict.append(verdictFlash, verdictMain, verdictSub)
+    verdict.append(verdictFlash, verdictMain)
+    // コストの高い低いの説明は出さない（冷める。2026-12-03 ユーザー指摘）。コスト以外の理由（トリガーカウンター）だけ添える
+    if (overall !== "hit" && guarded) {
+        const verdictSub = document.createElement("div")
+        verdictSub.className = "pc-vfx-ut-verdict-sub"
+        verdictSub.textContent = "トリガーカウンターによりガード"
+        verdict.append(verdictSub)
+    }
 
     stage.append(head, cardsRow, verdict)
     layers.overlay.appendChild(stage)
