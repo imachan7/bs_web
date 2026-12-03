@@ -1279,6 +1279,13 @@ export function timedContentsOn(board: Board, inst: CardInstance): TimedContent[
     return timedRecordsOn(board, inst).flatMap((r) => r.content)
 }
 
+// この個体（アルティメット）に掛かっている uTriggerDestroyBpBonus の合計。destroyBpThresholdBonus の期間つき版（SJ14-27-3）。
+// 数値で書かれた上限のときだけ乗る（forUltimate と同じ条件は呼び出し側で見る）
+export function uTriggerDestroyBpBonusOn(board: Board, inst: CardInstance | undefined): number {
+    if (inst === undefined) return 0
+    return timedContentsOn(board, inst).reduce((n, c) => (c.type === "uTriggerDestroyBpBonus" ? n + c.amount : n), 0)
+}
+
 // 記録を出した側（ownerPid）が要る判定のために、当たった記録そのものを記録順で返す
 // resist：相手の「すべて」の記録を、この個体の【装甲】などで防げるなら外す（バキュームシンボル。2026-11-12）。
 // 耐性の判定の内側（付与された【装甲】を読む timedKeywords）は false で呼ぶ（回り続けないため）

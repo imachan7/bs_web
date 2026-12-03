@@ -18,7 +18,7 @@ import { card } from "../cardDb"
 import { effectiveCost } from "../cost"
 import { summonVoidToll } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
-import { activeConstraints, canDiscardHand, costExhaustLocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
+import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, costExhaustLocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
 import { hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
 import { instanceSymbolCount } from "./symbols"
@@ -366,6 +366,8 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
                 if (e.forUltimate ? srcKind === "ultimate" && numeric : srcKind === "spirit") filter.maxBp += e.amount
             }
         }
+        // uTriggerDestroyBpBonus（期間つき。SJ14-27-3）も同じ条件で足す
+        if (srcKind === "ultimate" && numeric) filter.maxBp += uTriggerDestroyBpBonusOn(board, source)
     }
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     const src = card(source.cardId)

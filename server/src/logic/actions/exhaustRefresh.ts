@@ -35,6 +35,7 @@ import {
     bofuCountFor,
     continuousKeywordGrantCount,
     recordTimed,
+    recordBp,
 } from "../EffectModules"
 import { battlerOwnerOf, fieldCandidates, KEYWORDS, timedContentsOn, cardNameContains, effectActiveAtLevel, effectiveBp, hasArmorAgainst, hasFullEffectImmunity, hasMagicImmunity, instColors, instHasColor, instHasCost, isVanillaCard, matchesFamilyFilter, matchesTarget, spiritHasFamily, spiritHasKeyword, instMatchesCostFilter, instIsCombined, bravesOf } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
@@ -811,6 +812,7 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
             }
             refreshSpirit(state, owner, chosen, srcType)
             if (action.thenLevelUpThisTurn) applyLevelUpThisTurn(state, chosen)
+            applyBpIfCombined(state, owner, chosen, action.thenBpIfCombined)
             if (action.thenCantAttackThisTurn) {
                 recordTimed(state, { content: [{ type: "cantAttack" }], target: { kind: "instance", instanceId: chosen.instanceId }, until: "turn", ownerPid: owner })
                 recordTargets(state, [chosen.instanceId]) // 続く「そのスピリットをBP+」が filter.lastTarget で引く
@@ -884,12 +886,20 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
         )
         refreshSpirit(state, owner, target, srcType)
         if (action.thenLevelUpThisTurn) applyLevelUpThisTurn(state, target)
+        applyBpIfCombined(state, owner, target, action.thenBpIfCombined)
         if (action.thenCantAttackThisTurn) {
             recordTimed(state, { content: [{ type: "cantAttack" }], target: { kind: "instance", instanceId: target.instanceId }, until: "turn", ownerPid: owner })
             recordTargets(state, [target.instanceId]) // 続く「そのスピリットをBP+」が filter.lastTarget で引く
         }
         log(state, `${getCard(target.cardId).name}は回復した。`)
         return
+}
+
+// refresh.thenBpIfCombined：回復した個体が合体スピリット（ブレイヴを持つ）のときだけ、このターンの間BPを足す
+function applyBpIfCombined(state: GameState, owner: PlayerId, target: CardInstance, amount: number | undefined): void {
+    if (amount === undefined || !instIsCombined(target)) return
+    recordBp(state, owner, target, amount, "turn")
+    log(state, `${getCard(target.cardId).name}をこのターンの間BP+${String(amount)}する。`)
 }
 
 // BS15共通器：refresh.thenLevelUpThisTurn用（BS15-084爆砕轟神掌）。levelUpThisTurnと同じ計算
