@@ -1,0 +1,713 @@
+[
+ {
+  "cardId": "P14-11",
+  "name": "ヒートアンドクール",
+  "type": "magic",
+  "colors": [
+   "red",
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "P",
+  "limited": false,
+  "effect": "フラッシュ：\nBP4000以下の相手のスピリット1体を破壊する。または、相手のスピリット1体を手札に戻す。",
+  "effects": [
+   {
+    "id": "P14-11-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "chooseActionMode",
+     "modes": [
+      {
+       "label": "BP4000以下の相手のスピリット1体を破壊する",
+       "actions": [
+        {
+         "type": "destroy",
+         "count": 1,
+         "filter": {
+          "maxBp": 4000
+         }
+        }
+       ]
+      },
+      {
+       "label": "相手のスピリット1体を手札に戻す",
+       "actions": [
+        {
+         "type": "return",
+         "to": "hand",
+         "count": 1
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "P14-13",
+  "name": "海賊騎士ブレンダン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "P",
+  "limited": false,
+  "effect": "Lv1･Lv2【招雷：コスト5】『このスピリットのバトル時』\nバトル終了時、このスピリットを破壊することで、自分の手札にあるこのスピリットと同じ系統を持つコスト5のスピリットカード1枚を、コストを支払わずに召喚する。",
+  "effects": [
+   {
+    "id": "P14-13-e1",
+    "kind": "keyword",
+    "keyword": "shorai",
+    "levels": [
+     1,
+     2
+    ],
+    "shoraiCosts": [
+     5
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "P14-18",
+  "name": "みんなでバトスピ!",
+  "type": "nexus",
+  "colors": [
+   "red",
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red",
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "P",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\n自分のスピリットがブロックされたとき、自分はデッキから1枚ドローする。\nLv2『自分のメインステップ』\n自分のアルティメットが召喚されたとき、BP4000以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "P14-18-e1",
+    "kind": "fieldEvent",
+    "event": "ownSpiritBlocked",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   },
+   {
+    "id": "P14-18-e2",
+    "kind": "fieldEvent",
+    "event": "ownSpiritSummoned",
+    "levels": [
+     2
+    ],
+    "phase": "main",
+    "turn": "own",
+    "subjectFilter": {
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 4000
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "P14-20",
+  "name": "ブーブートラップ",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 7,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "P",
+  "limited": false,
+  "effect": "フラッシュ：\nスピリットすべてを疲労させる。",
+  "effects": [
+   {
+    "id": "P14-20-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "exhaust",
+     "count": 1,
+     "all": true,
+     "anySide": true
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "P14-33",
+  "name": "マーレオン・ハウル",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "P",
+  "limited": false,
+  "effect": "Lv1『自分のメインステップ』\nこのネクサスを疲労させることで、赤/紫/緑/白/黄/青の中から色1色を指定する。\nこのステップの間、このネクサスに指定した色のシンボル1つを追加する。\nLv2『自分のメインステップ』\nこのネクサスを疲労させることで、赤/紫/緑/白/黄/青の中から色2色を指定する。\nこのステップの間、このネクサスに指定した色のシンボル1つずつを追加する。",
+  "effects": [
+   {
+    "id": "P14-33-e1",
+    "kind": "activated",
+    "timing": "main",
+    "levels": [
+     1
+    ],
+    "phaseTurn": {
+     "phase": "main",
+     "turn": "own"
+    },
+    "cost": {
+     "exhaustSelf": true
+    },
+    "action": {
+     "type": "declare",
+     "optional": true,
+     "what": "color",
+     "then": {
+      "type": "timedEffect",
+      "content": [
+       {
+        "type": "symbolAdd",
+        "declared": "match"
+       }
+      ],
+      "duration": "step",
+      "target": "self"
+     }
+    }
+   },
+   {
+    "id": "P14-33-e2",
+    "kind": "activated",
+    "timing": "main",
+    "levels": [
+     2
+    ],
+    "phaseTurn": {
+     "phase": "main",
+     "turn": "own"
+    },
+    "cost": {
+     "exhaustSelf": true
+    },
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "declare",
+       "optional": true,
+       "what": "color",
+       "then": {
+        "type": "timedEffect",
+        "content": [
+         {
+          "type": "symbolAdd",
+          "declared": "match"
+         }
+        ],
+        "duration": "step",
+        "target": "self"
+       }
+      },
+      {
+       "type": "declare",
+       "optional": true,
+       "what": "color",
+       "then": {
+        "type": "timedEffect",
+        "content": [
+         {
+          "type": "symbolAdd",
+          "declared": "match"
+         }
+        ],
+        "duration": "step",
+        "target": "self"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "P14-36",
+  "name": "リーフピジョン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "爪鳥",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "P",
+  "limited": false,
+  "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n『お互いのアタックステップ』で召喚されたとき、ボイドからコア1個ずつを、系統：「光導」を持つ自分のスピリットすべてに置く。",
+  "effects": [
+   {
+    "id": "P14-36-e1",
+    "kind": "keyword",
+    "keyword": "soku",
+    "levels": [
+     1,
+     2
+    ]
+   },
+   {
+    "id": "P14-36-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "anyOf": [
+       {
+        "ownAttackStepNow": true
+       },
+       {
+        "opponentAttackStepNow": true
+       }
+      ]
+     },
+     "then": {
+      "type": "placeCores",
+      "from": "void",
+      "to": "spirit",
+      "target": "all",
+      "count": 1,
+      "filter": {
+       "family": "光導"
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "P14-41",
+  "name": "星王剣アルフェッカ",
+  "type": "brave",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "ultimate"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "P",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\n相手の合体スピリットのブレイヴ1つを破壊する。\n自分のライフが3以下のとき、かわりに、相手の合体スピリット/合体アルティメットのブレイヴ1つを破壊する。\n合体条件：コスト3以上のスピリット/アルティメット\n【合体時】『このスピリット/アルティメットの合体アタック時』\n自分の合体スピリット/合体アルティメット1体につき、このスピリット/アルティメットをBP+2000する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 2000
+   }
+  ],
+  "braveConditionText": "コスト3以上のスピリット/アルティメット",
+  "braveCondition": {
+   "kind": [
+    "spirit",
+    "ultimate"
+   ],
+   "minCost": 3
+  },
+  "effects": [
+   {
+    "id": "P14-41-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": "ownLife",
+      "atMost": 3
+     },
+     "then": {
+      "type": "destroyBrave",
+      "hostKinds": [
+       "spirit",
+       "ultimate"
+      ]
+     },
+     "else": {
+      "type": "destroyBrave"
+     }
+    }
+   },
+   {
+    "id": "P14-41-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 2000,
+       "amountCounter": {
+        "ownSpirits": {
+         "combined": true,
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        }
+       },
+       "countOnce": true
+      }
+     ],
+     "duration": "battle",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "P14-45",
+  "name": "オルガ（フェイズI）",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "P",
+  "limited": false,
+  "effect": "",
+  "effects": []
+ },
+ {
+  "cardId": "P14-X05",
+  "name": "闇の導き手ルチル",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [],
+  "family": [
+   "先導者"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "トラッシュにあるこのスピリットカードは、【連鎖】を持つ自分のスピリットが相手によって破壊されたとき、手札に戻る。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のライフが3以下のとき、自分の手札/トラッシュにある系統：「剣刃」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。",
+  "effects": [
+   {
+    "id": "P14-X05-e1",
+    "kind": "trashReturnOnOwnKeywordSpiritDestroyed",
+    "levels": null,
+    "keyword": "rensa"
+   },
+   {
+    "id": "P14-X05-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "condition": {
+     "ownLifeAtMost": 3
+    },
+    "optional": true,
+    "action": {
+     "type": "chooseActionMode",
+     "modes": [
+      {
+       "label": "手札のブレイヴカードを召喚する",
+       "actions": [
+        {
+         "type": "summon",
+         "declinable": true,
+         "from": "hand",
+         "bravesOnly": true,
+         "familyFilter": "剣刃"
+        }
+       ]
+      },
+      {
+       "label": "トラッシュのブレイヴカードを召喚する",
+       "actions": [
+        {
+         "type": "moveCards",
+         "declinable": true,
+         "from": "trash",
+         "dest": "summon",
+         "count": 1,
+         "pick": {
+          "cardType": "brave",
+          "family": "剣刃"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "P14-X06",
+  "name": "光の導き手ラピス",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [],
+  "family": [
+   "先導者"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "トラッシュにあるこのスピリットカードは、【強化】を持つ自分のスピリットが相手によって破壊されたとき、手札に戻る。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のライフが3以下のとき、自分の手札にある系統：「剣使」を持つスピリットカード1枚を、コストを支払わずに召喚できる。",
+  "effects": [
+   {
+    "id": "P14-X06-e1",
+    "kind": "trashReturnOnOwnKeywordSpiritDestroyed",
+    "levels": null,
+    "keyword": "kyoka"
+   },
+   {
+    "id": "P14-X06-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "condition": {
+     "ownLifeAtMost": 3
+    },
+    "optional": true,
+    "action": {
+     "type": "summon",
+     "declinable": true,
+     "from": "hand",
+     "familyFilter": "剣使"
+    }
+   }
+  ]
+ }
+]

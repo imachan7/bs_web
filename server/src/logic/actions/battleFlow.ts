@@ -1157,8 +1157,8 @@ const destroyBraveHandler: ActionHandler<"destroyBrave"> = (ctx, action) => {
     // side:"both"（BS25-016「合体スピリットのブレイヴすべて」）は allHosts と併用する
     const pids: PlayerId[] = action.side === "both" ? [owner, opp] : [opp]
     const candidates = (host: CardInstance, pid: PlayerId): CardInstance[] => destroyableBravesOfHost(ctx, host, scope, braveFilter, pid)
-    const hosts = destroyBraveHostCandidates(ctx, scope, braveFilter)
-    if (hosts.length === 0 && (action.side !== "both" || destroyBraveHostCandidates(ctx, scope, braveFilter, owner).length === 0)) {
+    const hosts = destroyBraveHostCandidates(ctx, scope, braveFilter, undefined, action.hostKinds)
+    if (hosts.length === 0 && (action.side !== "both" || destroyBraveHostCandidates(ctx, scope, braveFilter, owner, action.hostKinds).length === 0)) {
         log(state, `${sourceName}：ブレイヴを破壊できる相手の合体スピリットがいなかった。`)
         return
     }
@@ -1167,7 +1167,7 @@ const destroyBraveHandler: ActionHandler<"destroyBrave"> = (ctx, action) => {
         // 1つの効果で破壊するので同時破壊（PENDING_STATE §3 C8）
         const targets: { pid: PlayerId; host: CardInstance; brave: CardInstance }[] = []
         for (const pid of pids) {
-            for (const host of destroyBraveHostCandidates(ctx, scope, braveFilter, pid)) {
+            for (const host of destroyBraveHostCandidates(ctx, scope, braveFilter, pid, action.hostKinds)) {
                 const picked = action.allBraves ? candidates(host, pid) : candidates(host, pid).slice(0, 1)
                 const passed = picked.length > 0 ? gateBraveTargets(ctx, pid, host, picked, "destroy", scope, action) : []
                 if (state.pendingChoice || state.winner) return

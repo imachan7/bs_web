@@ -40,7 +40,7 @@ export type TimedContent =
     | { type: "indestructible" } // 破壊されない（期間は battle。BP比べ・効果のどちらの破壊も、自分の効果による破壊も防ぐ。Q19092：BS24-071のUトリガーが自身のバトル終了時の破壊を防ぐ）
     | { type: "swapBattleBp" } // このバトルのBP比較で、バトルしている2体のBPを入れ替える（期間は battle のみ。使用者がバトルに参加していないと不発。compareBy があればそちらが優先）
     | { type: "invertBattleWinner" } // このバトルの解決で値が高い方が破壊される（期間は battle のみ。装甲では防げない）
-    | { type: "symbolAdd"; color?: SymbolMark; count?: number } // 持っているシンボルと同じ色のシンボルを1つ追加する。color 指定時は、その色（または究極）を count 個（既定1）追加する（自分のスピリット1体を filter で選ぶ。26RBS03-X08）
+    | { type: "symbolAdd"; color?: SymbolMark; count?: number; declared?: "match" } // 持っているシンボルと同じ色のシンボルを1つ追加する。color 指定時は、その色（または究極）を count 個（既定1）追加する（自分のスピリット1体を filter で選ぶ。26RBS03-X08）
     | { type: "symbolSet"; color?: Color; count: number } // シンボルを◯色◯つとして扱う。color 省略時は対象が元々持つシンボルの1色目（kind:"symbolFix" と同じ読み）
     | { type: "symbolLoss"; color?: Color } // 指定した色のシンボルを1つ失う。color を省くと使う人が色を選ぶ
     | { type: "alsoCost"; cost: number } // 元のコストに加えて、このコストとしても扱う（PX19。tempAlsoCosts へ写す。元のコストは残る）

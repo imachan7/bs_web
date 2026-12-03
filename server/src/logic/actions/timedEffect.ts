@@ -863,7 +863,7 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             return
         }
         recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: self.instanceId }, until: action.duration, ownerPid: owner })
-        log(state, `${sourceName}：${getCard(self.cardId).name}に、${action.duration === "battle" ? "このバトルの間" : "このターンの間"}${symbolLabel(content.color)}シンボル${content.count ?? 1}つを追加した。`)
+        log(state, `${sourceName}：${getCard(self.cardId).name}に、${action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : "このターンの間"}${symbolLabel(content.color)}シンボル${content.count ?? 1}つを追加した。`)
         return
     }
     if (content.type === "symbolAdd" && content.color) {
@@ -878,7 +878,7 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             return
         }
         recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: target.instanceId }, until: action.duration, ownerPid: owner })
-        log(state, `${sourceName}：${getCard(target.cardId).name}に、${action.duration === "battle" ? "このバトルの間" : "このターンの間"}${symbolLabel(content.color)}シンボル${content.count ?? 1}つを追加した。`)
+        log(state, `${sourceName}：${getCard(target.cardId).name}に、${action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : "このターンの間"}${symbolLabel(content.color)}シンボル${content.count ?? 1}つを追加した。`)
         if (chosen.length + 1 < total) ctx.resolve({ ...action, chosenIds: [...chosen, target.instanceId] })
         return
     }
@@ -1117,8 +1117,8 @@ const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
         log(state, `${sourceName}：この期間と内容の組み合わせは未対応のため発揮しなかった。`)
         return
     }
-    // 「このステップ中」はシンボル喪失のルールとプレイヤー制約（P045 導化姫ブラックスター『お互いのアタックステップ』の軽減黄化）だけ対応（2026-10-11 ユーザー確認）
-    if (action.duration === "step" && !action.content.every((c) => c.type === "symbolLoss" || c.type === "playerRule")) {
+    // 「このステップ中」はシンボル喪失・シンボル追加のルールとプレイヤー制約（P045 導化姫ブラックスター『お互いのアタックステップ』の軽減黄化）だけ対応（2026-10-11 ユーザー確認）
+    if (action.duration === "step" && !action.content.every((c) => c.type === "symbolLoss" || c.type === "symbolAdd" || c.type === "playerRule")) {
         log(state, `${sourceName}：この期間と内容の組み合わせは未対応のため発揮しなかった。`)
         return
     }

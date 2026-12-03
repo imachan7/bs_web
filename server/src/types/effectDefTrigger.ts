@@ -435,6 +435,13 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "trashReturnOnOwnKeywordSpiritDestroyed" // トラッシュにあるこのカード自身の効果：keyword を持つ自分のスピリットが相手によって破壊されたとき手札に戻る（強制。同名が複数あればすべて戻る。バトル破壊も含む）
+          // trashReturnOnOwnSpiritDestroyed（系統指定・任意・同名ターン1回）の兄弟。発火は logic/trashReturnOnDestroyed.ts
+          levels: null
+          keyword: Keyword
+      }
+    | {
+          id: string
           kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリットが召喚されたとき、そのカード名が nameIncludes を含めば手札に戻る（強制。同名が複数あればすべて戻る：Q4462）
           levels: null
           nameIncludes: string

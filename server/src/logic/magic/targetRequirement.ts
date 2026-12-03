@@ -62,7 +62,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         const ctx = { state, owner: pid, opp: opponentOf(pid), self: null, srcColors: card.colors, srcType: "magic" as const }
         const filter = action.filter === undefined ? undefined : normalizeFilter(ctx as ActionCtx, { filter: action.filter })
         if (filter === SELF_REQUIRED) return true
-        return destroyBraveHostCandidates(ctx, "targeted", filter).length === 0
+        return destroyBraveHostCandidates(ctx, "targeted", filter, undefined, action.hostKinds).length === 0
     }
     if (action.type === "destroyOwnBrave") return ownBraveCandidates(state, pid).length === 0
     if (action.type === "declare") {

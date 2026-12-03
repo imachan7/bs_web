@@ -30,8 +30,8 @@ export function destroyableBravesOfHost(ctx: BraveProbeCtx, host: CardInstance, 
 }
 
 // 相手の合体スピリット（ホストがスピリット）のうち、破壊できるブレイヴを1つ以上持つホストの一覧
-export function destroyBraveHostCandidates(ctx: BraveProbeCtx, scope: Scope, braveFilter?: ResolvedTargetFilter, pid: PlayerId = ctx.opp): CardInstance[] {
-    return targetableSpirits(ctx.state, pid, (host) => destroyableBravesOfHost(ctx, host, scope, braveFilter, pid).length > 0)
+export function destroyBraveHostCandidates(ctx: BraveProbeCtx, scope: Scope, braveFilter?: ResolvedTargetFilter, pid: PlayerId = ctx.opp, hostKinds?: ("spirit" | "ultimate")[]): CardInstance[] {
+    return targetableSpirits(ctx.state, pid, (host) => destroyableBravesOfHost(ctx, host, scope, braveFilter, pid).length > 0, hostKinds ? { kinds: hostKinds } : undefined)
 }
 
 // 実際に適用する前の関所：ホスト→ブレイヴの順に耐性を通し、受けるブレイヴを返す。

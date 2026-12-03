@@ -627,7 +627,17 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
     }
     // 「〜できる」の召喚は、召喚できるカードが1枚もないなら確認を出さない（2026-10-02 ユーザー決定の「発動できないなら聞かない」。
     // 判定を書いたのはこの2種と pay だけ）
-    if ((action.type === "summon" && action.from === "hand") || (action.type === "moveCards" && action.dest === "summon")) {
+    const isSummonOne = (a: EffectAction): boolean => (a.type === "summon" && a.from === "hand") || (a.type === "moveCards" && a.dest === "summon")
+    // 手札/トラッシュのように置き場ごとに1つずつ書いたモード選択（P14-X05）は、どのモードも召喚できないときだけ確認を出さない
+    const modes = action.type === "chooseActionMode" && action.modes.every((m) => m.actions.length === 1 && isSummonOne(m.actions[0]!)) ? action.modes.map((m) => m.actions[0]!) : null
+    if (modes !== null) {
+        const srcType = self ? getCard(self.cardId).type : undefined
+        if (modes.some((m) => canPayResolve(state, owner, self, m, undefined, srcType))) return false
+        log(state, unpayableLine(sourceName, costReasonOf(modes[0]!)))
+        state.effectFizzled = true
+        return true
+    }
+    if (isSummonOne(action)) {
         const srcType = self ? getCard(self.cardId).type : undefined
         if (canPayResolve(state, owner, self, action, undefined, srcType)) return false
         log(state, unpayableLine(sourceName, costReasonOf(action)))
