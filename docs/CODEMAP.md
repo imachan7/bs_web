@@ -964,6 +964,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withEventCards`（fn）
 - `withBurstEventCount`（fn）：「このバースト発動時に増えた相手のカード1枚につき」。増えた枚数は宣言に載せて運び、適用の直前に count へ書き換える
 - `withLifeReducedCount`（fn）：「減ったライフ1つにつき、1枚ドロー」。減った数は eventInfo に載せて運び、適用の直前に draw の count へ書き換える。
+- `withEventSubjectCost`（fn）：「破壊されたスピリットのコストと同じ枚数」。コストは eventInfo に載せて運び、適用の直前に discard の count へ書き換える。
 
 ## server/src/logic/exhaustGate.ts
 

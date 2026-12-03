@@ -94,5 +94,6 @@ export type EffectCounter =
     | { const: number } // 定数（減算算術の被減数に使う。【地鳴：N】のN）
     | "selfBofuCount"
     | "uTriggerHits" // 【Uトリガー】の中でヒットした札の枚数（uTriggerStart が action.count に書き換えて運ぶ）
+    | "eventSubjectCost" // 出来事の主体（破壊されたスピリット）の場を離れる直前のコスト。適用の直前に eventInfo.costs[0] で discard の count へ書き換える（withEventSubjectCost。P14-06）
     | "lifeReducedThisEvent" // そのライフ減少の出来事で減ったライフの数。適用の直前に eventInfo.lifeReduced で draw の count へ書き換える（withLifeReducedCount。BS24-090）
     | "uTriggerHitCardCost" // 【Uトリガー】の中でヒットした札の印刷コストの合計（uTriggerHitEffects が action.count に書き換えて運ぶ。「コスト1につき」BS24-058）

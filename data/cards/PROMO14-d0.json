@@ -33,7 +33,45 @@
   "rarity": "P",
   "limited": false,
   "effect": "Lv1･Lv2『このスピリットのアタック時』\nBP3000以下の相手のスピリット1体を破壊する。\n自分のアルティメットがいるとき、かわりに、BP5000以下の相手のスピリット1体を破壊する。",
-  "effects": []
+  "effects": [
+   {
+    "id": "P14-01-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": {
+       "ownSpirits": {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      },
+      "atLeast": 1
+     },
+     "then": {
+      "type": "destroy",
+      "count": 1,
+      "filter": {
+       "maxBp": 5000
+      }
+     },
+     "else": {
+      "type": "destroy",
+      "count": 1,
+      "filter": {
+       "maxBp": 3000
+      }
+     }
+    }
+   }
+  ]
  },
  {
   "cardId": "P14-02",
@@ -75,7 +113,62 @@
   "rarity": "P",
   "limited": false,
   "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nコスト3以下の相手のスピリットすべてのコア1個ずつを相手のリザーブに置く。\n自分のアルティメットがいるとき、この効果でリザーブに置かれるコアすべては相手のトラッシュに置かれる。",
-  "effects": []
+  "effects": [
+   {
+    "id": "P14-02-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": {
+       "ownSpirits": {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      },
+      "atLeast": 1
+     },
+     "then": {
+      "type": "removeCores",
+      "side": "opponent",
+      "from": [
+       "spirit"
+      ],
+      "to": "trash",
+      "target": "all",
+      "count": 1,
+      "filter": {
+       "cost": {
+        "max": 3
+       }
+      }
+     },
+     "else": {
+      "type": "removeCores",
+      "side": "opponent",
+      "from": [
+       "spirit"
+      ],
+      "to": "reserve",
+      "target": "all",
+      "count": 1,
+      "filter": {
+       "cost": {
+        "max": 3
+       }
+      }
+     }
+    }
+   }
+  ]
  },
  {
   "cardId": "P14-03",
@@ -111,7 +204,52 @@
   "rarity": "P",
   "limited": false,
   "effect": "Lv1･Lv2『このスピリットのアタック時』\nボイドからコア1個を自分のアルティメットに置く。\n【連鎖：条件《赤シンボル》】\n(自分の赤シンボルがあるとき、下の効果を続けて発揮する)\n[赤]：BP4000以下の相手のスピリット1体を破壊する。",
-  "effects": []
+  "effects": [
+   {
+    "id": "P14-03-e1",
+    "kind": "triggered",
+    "keyword": "rensa",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "placeCores",
+       "from": "void",
+       "to": "spirit",
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      },
+      {
+       "type": "if",
+       "rensa": true,
+       "cond": {
+        "count": {
+         "ownColorSymbols": "red"
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "destroy",
+        "count": 1,
+        "filter": {
+         "maxBp": 4000
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
  },
  {
   "cardId": "P14-04",
@@ -148,7 +286,52 @@
   "rarity": "P",
   "limited": false,
   "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP合計5000まで相手のスピリットを好きなだけ手札に戻す。\nLv2\n自分のアルティメットがいる間、このスピリットは相手のスピリットの効果を受けない。",
-  "effects": []
+  "effects": [
+   {
+    "id": "P14-04-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "return",
+     "to": "hand",
+     "count": 1,
+     "budget": {
+      "by": "bp",
+      "amount": 5000
+     }
+    }
+   },
+   {
+    "id": "P14-04-e2",
+    "kind": "constraintGrant",
+    "levels": [
+     2
+    ],
+    "target": "ownAll",
+    "filter": {
+     "nameContains": [
+      "爆撃兵ミッチェル"
+     ]
+    },
+    "condition": {
+     "ownSpiritMatches": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    },
+    "constraint": {
+     "type": "immuneToEffects",
+     "from": "opponent",
+     "against": "spirit"
+    }
+   }
+  ]
  },
  {
   "cardId": "P14-05",
@@ -189,7 +372,49 @@
   "rarity": "P",
   "limited": false,
   "effect": "Lv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\n自分はデッキから1枚ドローする。\n自分のアルティメットがいるとき、さらに、このスピリットは手札に戻る。",
-  "effects": []
+  "effects": [
+   {
+    "id": "P14-05-e1",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 1
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": {
+         "ownSpirits": {
+          "kinds": [
+           "ultimate"
+          ]
+         }
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "return",
+        "to": "hand",
+        "target": "self"
+       }
+      }
+     ]
+    }
+   }
+  ]
  },
  {
   "cardId": "P14-06",
@@ -230,7 +455,53 @@
   "rarity": "P",
   "limited": false,
   "effect": "Lv1･Lv2･Lv3【粉砕】『このスピリットのアタック時』\n相手のデッキを上から、このスピリットのLvと同じ枚数破棄する。\nLv1･Lv2･Lv3\n自分のアルティメットがいる間、【粉砕】を持つ自分のスピリットが相手によって破壊されたとき、相手のデッキを上から、破壊されたスピリットのコストと同じ枚数破棄する。",
-  "effects": []
+  "effects": [
+   {
+    "id": "P14-06-e1",
+    "kind": "keyword",
+    "keyword": "funsai",
+    "levels": [
+     1,
+     2,
+     3
+    ]
+   },
+   {
+    "id": "P14-06-e2",
+    "kind": "fieldEvent",
+    "event": "ownSpiritDestroyed",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "byOpponentOnly": true,
+    "subjectFilter": {
+     "keyword": "funsai"
+    },
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": {
+       "ownSpirits": {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      },
+      "atLeast": 1
+     },
+     "then": {
+      "type": "discard",
+      "from": "deck",
+      "side": "opponent",
+      "count": 1,
+      "countCounter": "eventSubjectCost"
+     }
+    }
+   }
+  ]
  },
  {
   "cardId": "P14-08",
@@ -264,6 +535,45 @@
   "rarity": "P",
   "limited": false,
   "effect": "Lv1･Lv2『このネクサスの配置時』\nBP2000以下の相手のスピリット1体を破壊する。\nLv2『自分のアタックステップ』\n自分のアルティメットすべてをBP+3000する。",
-  "effects": []
+  "effects": [
+   {
+    "id": "P14-08-e1",
+    "kind": "triggered",
+    "trigger": "onDeploy",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 2000
+     }
+    }
+   },
+   {
+    "id": "P14-08-e2",
+    "kind": "aura",
+    "levels": [
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ]
+     },
+     "amount": 3000,
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "own"
+     }
+    }
+   }
+  ]
  }
 ]

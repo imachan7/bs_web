@@ -7,7 +7,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
-import { withEventCards, withLifeReducedCount } from "./eventCards"
+import { withEventCards, withEventSubjectCost, withLifeReducedCount } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
 import { countSpiritsWeighted, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget } from "../../../shared/rules"
@@ -958,9 +958,12 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
 // action に入れるので、確認の中断や後回しのフレームを挟んでも対象が一緒に運ばれる（CLAUDE.md 設計の3原則の3）
 function bindEventAction(
     effect: { action: EffectAction; placedPick?: CardPick },
-    eventInfo: { eventTargetIds?: string[]; uTriggerPlacedCardIds?: string[]; lifeReduced?: number } | undefined,
+    eventInfo: { eventTargetIds?: string[]; uTriggerPlacedCardIds?: string[]; lifeReduced?: number; costs?: number[] } | undefined,
 ): EffectAction {
-    const action = withLifeReducedCount(bindEventTargets(effect.action, eventInfo?.eventTargetIds), eventInfo?.lifeReduced)
+    const action = withEventSubjectCost(
+        withLifeReducedCount(bindEventTargets(effect.action, eventInfo?.eventTargetIds), eventInfo?.lifeReduced),
+        eventInfo?.costs?.[0],
+    )
     const placed = eventInfo?.uTriggerPlacedCardIds
     return placed === undefined ? action : withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {})))
 }
