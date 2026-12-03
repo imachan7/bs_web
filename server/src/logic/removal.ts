@@ -15,7 +15,7 @@ import type { WaitingState } from "../types/cardInstance"
 import { currentLevel, draw, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend, findBattler } from "./GameState"
 import { soulCoreOnInstance, moveSoulCore, soulCoreLeavesField } from "./soulCore"
 import { getAllFamilies, resolveAction } from "./EffectModules"
-import { destroyDenial } from "./destroyGate"
+import { destroyDenial, hasIndestructibleConstraint } from "./destroyGate"
 
 import { eventBurstsFrame, fireBurstOnEvent, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
@@ -226,7 +226,7 @@ function enterDestroyWaiting(
     const master = getCard(inst.cardId)
     // indestructible（BS24-071のUトリガー。期間 battle）：自分の効果による破壊も防ぐ（Q19092）。
     // 下の destroyDenial は相手の効果の破壊しか聞かないので、先にここで見る
-    if (cause === "destroy" && timedContentsOn(state, inst).some((c) => c.type === "indestructible")) {
+    if (cause === "destroy" && (timedContentsOn(state, inst).some((c) => c.type === "indestructible") || hasIndestructibleConstraint(state, ownerPid, inst))) {
         log(state, `${player.name}の${master.name}は破壊されなかった（破壊されない）。`)
         return null
     }

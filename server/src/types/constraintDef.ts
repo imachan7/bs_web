@@ -5,6 +5,7 @@ import { Color, FamilyFilter, ImmuneSource, Keyword, ResolvedTargetFilter } from
 
 export type ConstraintDef =
     | { type: "cantBlock" } // このスピリットはブロックできない
+    | { type: "indestructible" } // このスピリット／アルティメットは原因を問わず破壊されない（BP比べ・相手の効果・自分の効果・コストのどれでも）。消滅・手札に戻す・除外は防がない（Q17914・Q19859）。判定は destroyGate.hasIndestructibleConstraint
     | { type: "canBlockUnblockable" } // このスピリットは、「ブロックされない」効果を持つ相手のスピリットもブロックできる（継続的な制約・ターン限定の印の**どちらも**乗り越える。2026-08-14 ユーザー確認。BS09-049炎蜥蜴クトゥグマ）
     | { type: "cantBlockLowerBp" } // 自分より実効BPが低いアタッカーをブロックできない
     | { type: "unblockableBy"; opponentOnly?: true; noSoulCore?: true; filter?: ResolvedTargetFilter; fromMaxBpSelf?: true; requireOwnFieldColorNexus?: Color; requireOwnCostCountAtLeast?: { cost: number; count: number } } // このスピリットのアタックが、filter に合うスピリットにブロックされない（filter 省略＝すべてにブロックされない）。filter は AND で、self＝アタッカー（maxCostAsSelf 等）。fromMaxBpSelf＝このスピリット（アタッカー）自身の実効BP以下の相手からだけブロックされない（判定のたびにBPを引き直す継続効果用。期間つき unblockable の fromMaxBpSelf とは違い値を固定しない）。require* は持ち主の盤面が条件を満たす間だけ有効（activeConstraints が外す）

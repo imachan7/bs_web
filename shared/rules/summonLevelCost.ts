@@ -23,6 +23,11 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
             }
         }
     }
+    // 期間つき（levelCostUp）。これから出すカードには【装甲】の判定をしない（場の個体と違い、持つ耐性を引けないため）
+    for (const r of board.timedEffects) {
+        if (r.target.kind !== "rule" || (r.target.pid !== undefined && r.target.pid !== pid)) continue
+        for (const c of r.content) if (c.type === "levelCostUp" && !nexus) sum += c.amount
+    }
     return sum
 }
 
