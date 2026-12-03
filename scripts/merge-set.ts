@@ -17,28 +17,17 @@ if (!set) {
 }
 const CARDS = path.resolve(__dirname, "../data/cards")
 const STAGING = path.resolve(__dirname, "../data/staging")
-const COLORS = ["red", "purple", "green", "white", "yellow", "blue"]
-
 const order = (JSON.parse(fs.readFileSync(path.join(STAGING, `${set}.json`), "utf-8")) as CardData[]).map(
     (c) => c.cardId,
 )
 
 const byId = new Map<string, CardData>()
-const missing: string[] = []
-const fragments: string[] = []
-for (const color of COLORS) {
-    const p = path.join(CARDS, `${set}-${color}.json`)
-    if (!fs.existsSync(p)) {
-        missing.push(color)
-        continue
-    }
-    fragments.push(p)
-    for (const c of JSON.parse(fs.readFileSync(p, "utf-8")) as CardData[]) byId.set(c.cardId, c)
-}
-if (missing.length > 0) {
-    console.log(`⚠️ 未着手の色: ${missing.join(" / ")}。全色そろってから実行すること`)
-    process.exit(1)
-}
+// 色別（<弾>-red.json）でも、表記のまとまりの単位別（<弾>-u01.json）でもよい。足りないカードは下の「無い cardId」に出る
+const fragments = fs
+    .readdirSync(CARDS)
+    .filter((f) => f.startsWith(`${set}-`) && f.endsWith(".json"))
+    .map((f) => path.join(CARDS, f))
+for (const p of fragments) for (const c of JSON.parse(fs.readFileSync(p, "utf-8")) as CardData[]) byId.set(c.cardId, c)
 
 // 他の弾のファイルに既にある cardId は取り込まない（重複すると loadAllCards が2枚返す。BS14 の SD06-007）
 const existing = new Set<string>()
@@ -50,8 +39,8 @@ const merged = order.filter((id) => !existing.has(id) && byId.has(id)).map((id) 
 const unknown = [...byId.keys()].filter((id) => !order.includes(id))
 if (unknown.length > 0) console.log(`⚠️ staging に無い cardId: ${unknown.join(", ")}`)
 const notImplemented = order.filter((id) => !existing.has(id) && !byId.has(id))
-if (notImplemented.length > 0) console.log(`⚠️ 色別ファイルに無い cardId: ${notImplemented.join(", ")}`)
+if (notImplemented.length > 0) console.log(`⚠️ 分割ファイルに無い cardId: ${notImplemented.join(", ")}`)
 
 fs.writeFileSync(path.join(CARDS, `${set}.json`), `${JSON.stringify(merged, null, 1)}\n`, "utf-8")
 for (const p of fragments) fs.unlinkSync(p)
-console.log(`${merged.length}枚を data/cards/${set}.json に結合し、色別ファイル${fragments.length}件を削除しました`)
+console.log(`${merged.length}枚を data/cards/${set}.json に結合し、分割ファイル${fragments.length}件を削除しました`)
