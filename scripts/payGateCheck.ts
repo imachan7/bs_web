@@ -56,6 +56,8 @@ const VERIFIED: Record<string, string> = {
     "BS24-027": "BS22-X03 と同じ（【分身】）",
     "SJ13-25": "BS22-X03 と同じ（【分身】）",
     "BS17-043": "「ことで」は手札のバースト効果を使う操作（useHandBurstEffect）のコストの支払いそのもので、払うかは操作を選んだ時点で決まる",
+    "BS25-020": "BS22-X03 と同じ（【分身】の「置くことで」。bunshin アクションが枚数とコア個数の確認を出す）",
+    "BS25-023": "「重ねることで」は bunshinStack アクションが「重ねますか？」の確認（断れる）を必ず出す。重ねる分身がいなければ聞かない",
 }
 
 function countGates(node: unknown): number {

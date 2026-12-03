@@ -16,6 +16,9 @@ export interface CardInstance {
     underCount?: number // GameView 専用の写し（相手視点）。ロジック側では読まない
     // 【分身】の個体が裏向きで置かれた元のカードの cardId（Q790）。持ち主にだけ見せる。場を離れるとこのカードが表向きでトラッシュへ行く
     bunshinOf?: string
+    // この分身スピリットの上に重ねられた分身スピリット（BS25-023）。重ねられている間はフィールドから外れており、
+    // 体数・シンボル・効果の対象に入らない（Q4772）。バトル終了時かこの個体が場を離れるとき、疲労状態で分離する（Q4775）
+    stackedBunshin?: CardInstance
     isRested: boolean
     // 重疲労状態（26系）。立つときは isRested も必ず true（重疲労は疲労状態の一種）。
     // 回復ステップ・回復効果では回復せず疲労状態へ1段戻る（2026-10-08 ユーザー確定）。入口は heavyExhaustSpirit / refreshSpirit だけ

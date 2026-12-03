@@ -86,6 +86,8 @@ export type EffectAction =
 
  // chooserIsTarget（count:1・side省略時のみ対応）は破壊される側が対象を選ぶ（解決は発生源の持ち主の効果＝PendingChoice.actorPid）。chooseColor＝使用者が先に色を指定して colorFilter へ載せ解決し直す（自動選択は破壊できる数が最大の色。同数はred/purple/green/white/yellow/blueの順）。colorFilter の多色はOR
  | { type: "bunshin"; max: number; left?: number; fromVoid?: boolean; voidAsked?: true } // 【分身：N】（keywords/bunshin.ts）。left は個体ごとのコア個数の選択から戻る再入用。fromVoid／voidAsked はコアの出所をボイドに置き換えるか（BS24-089）の答えと、聞いたかどうかの再入用の印
+ | { type: "bunshinStack"; hostInstanceId?: string; pickedId?: string } // バトル中の自分の分身スピリット（self）に、回復状態の別の自分の分身スピリット1体を上に重ねる（BS25-023。keywords/bunshin.ts）。hostInstanceId／pickedId は選択から戻る再入用
+ | { type: "bunshinSeparate"; hostInstanceId: string } // 上に重ねた分身スピリットを疲労状態で分離する（BS25-023。バトル終了時の予約から）
  | { type: "spawnToken"; token: string; count: number; upTo?: true } // 召喚ではない（actions/token.ts）。upTo＝「N体まで」
  | { type: "soulCoreToTrash" } // リザーブ・場の個体のどこにあっても。無いときは不発。pay の cost に書ける
  | { type: "placeUnderSelf"; from: "hand" | "deck"; upTo: number } // 自分の手札をupTo枚、発生源のスピリットの下に裏向きで置く（BS19-X02）。対話・非対話とも手札末尾から置けるだけ置く（決定的簡略化）。from:"deck" は山札の上からupTo枚（BS23-018）
@@ -181,6 +183,7 @@ export type EffectAction =
  // 自動選択は従来どおり、お互い自分フィールドで最多の色を自動指定する
  | { type: "resolveOwnBattleLoseTriggers"; instanceId: string } // **内部専用**。破壊待機の列で、敗者自身（合体中のブレイヴを含む）の『BPを比べ相手のスピリットに破壊されたとき』を発揮する
  | { type: "resolveOwnDestroyTriggers"; instanceId: string; byOpponent?: true } // **内部専用**。破壊された自身の『破壊時』効果を発揮する。破壊で誘発した効果の列に「自身の破壊時ぜんぶ」を1グループとして入れるために使う（TIMING_CHART.md）
+ | { type: "resolveOwnVanishTriggers"; instanceId: string; byOpponent?: true } // **内部専用**。resolveOwnDestroyTriggers の消滅版。消滅した自身の『消滅時』効果を発揮する（BS25-020）
  | { type: "applyReviveOnDestroy"; instanceId: string; effectId: string } 
  | { type: "applyNexusReviveOnDestroy"; instanceId: string } 
  | { type: "resolveFushiSummon"; pid: PlayerId; cardId: string } // **内部専用**。破壊で誘発した効果の列に並ぶ【不死】1枚分。解決時にトラッシュからカードIDで引き直すので、位置がずれても動く // **内部専用**。指定した reviveOnDestr

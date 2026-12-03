@@ -33,7 +33,7 @@ const VALID_TYPES = new Set(["spirit", "nexus", "magic", "brave", "ultimate"])
 // 「未登録の trigger は無言で一度も発火しない」まま気づかれない（onBattle→onBattleWin改名事故の再発防止）。
 // TriggerEvent を追加・改名したらここにも追記すること
 const VALID_TRIGGERS = new Set([
-    "onSummon", "onDeploy", "onAttack", "onDestroy", "onBattleWin", "onBattleDestroy", "onBattleStart", "onBattleLose",
+    "onSummon", "onDeploy", "onAttack", "onDestroy", "onVanish", "onBattleWin", "onBattleDestroy", "onBattleStart", "onBattleLose",
     "onBlock", "onBlocked", "onUnblocked", "onBattleResolve", "onBattleEnd", "onLifeDealt", "onLifeReduced", "onRefreshed", "onTenshoTarget",
 ])
 
@@ -51,6 +51,7 @@ const TRIGGER_QUOTE_WORDS: Record<string, string[]> = {
     onDeploy: ["配置時"],
     onAttack: ["アタック時", "アタック/ブロック"],
     onDestroy: ["破壊時"],
+    onVanish: ["消滅時"],
     onBlock: ["ブロック時", "バトル時"],
     onBlocked: ["アタック時", "ブロック時", "バトル時"],
     onBattleStart: ["バトル時", "アタック時", "ブロック時"],
@@ -774,6 +775,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
 // ここに載せた action.type がカードデータに書かれていたら validate:cards で落とす（2026-09-25）。
 // 「先に仕組みだけ入れる」用途でここに載せない（カードが入った時点で落ちて気づけるが、載せっぱなしの原因になる）
 const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
+    ["resolveOwnVanishTriggers", "消滅で誘発した効果の列に「消滅したカード自身の『消滅時』ぜんぶ」を1グループとして入れるための再開フレーム（removal.ts。カードデータには書かない）"],
+    ["bunshinSeparate", "重ねた分身を分離するバトル終了時の予約（keywords/bunshin.ts の bunshinStack が atBattleEnd に積む。カードデータには書かない）"],
     ["rensaActivated", "【連鎖】の[色]の節（if の then）の解決後に if ハンドラが積む（keywords/rensa.ts。027・033 の「【連鎖】が発揮したとき」用）"],
     ["uTriggerCounterUse", "ヒットされた側が手札の【トリガーカウンター】1枚を使う（logic/uTriggerCounter.ts。uTrigger の窓から積まれる内部専用で、カードデータには書かない）"],
     ["resolveHandFreeSummon", "破壊・アルティメットの召喚で誘発した効果の列に並ぶ、手札の「〜のときコストを支払わずに召喚できる」1枚分（removal.ts。手札が発生源なのでカードデータには書かない）"],

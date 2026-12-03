@@ -262,7 +262,9 @@ export function fireTrigger(
         timed.some((c) => c.type === "suppressTrigger" && c.trigger === printed)
     let anyStopped = false
     const card = getCard(asCard?.cardId ?? selfInstance.cardId)
-    const level = asCard?.level ?? currentLevel(selfInstance).level
+    // 消滅待機の個体は、取り除き直前のLvでエントリの発揮判定をする（PENDING_STATE §1。fieldEventTriggers と同じ読み）
+    const waitLevel = selfInstance.waiting?.kind === "vanish" ? selfInstance.waiting.levelAtVanish : undefined
+    const level = asCard?.level ?? waitLevel ?? currentLevel(selfInstance).level
     // 見出しの書き換え（アタックシフト・ブレイブチャージ・ドラグノ近衛兵 等）は「追加」：元の時にも発揮する（shared/rules/effectHeading.ts）
     const rewrites = headingRewritesOn(state, owner, selfInstance)
     const side = sideOf(event, battleRole)
@@ -426,6 +428,9 @@ export function fireTrigger(
                 if (dc === undefined || dc.battle !== undefined || dc.sourcePid !== owner || !(Array.isArray(want) ? want : [want]).some((f) => fams.includes(f))) return false
             } else if ("selfDestroyedByOpponent" in effect.condition) {
                 // BS13-010スカルザード：相手によって破壊されたときのみ発火
+                if (byOpponent !== true) return false
+            } else if ("selfVanishedByOpponent" in effect.condition) {
+                // BS25-020フーガ：相手の効果でコアが0個になった消滅のときのみ発火（消滅待機の byOpponent で運ぶ）
                 if (byOpponent !== true) return false
             } else if ("ownNameIncludesCountAtLeast" in effect.condition) {
                 // BS07マカロニペンタン：持ち主のフィールドに[皇帝アンプルール]/[女帝ペンプレス]がいるときのみ発火

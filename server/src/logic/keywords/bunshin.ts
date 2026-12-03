@@ -3,10 +3,13 @@
 // 場を離れるときの扱いはトークンと違う（破壊後バーストは発動でき、元のカードが表向きでトラッシュへ行く）ので、
 // removal.ts は isTokenCard でなく leavesNothingBehind / bunshinOf で分けている
 import type { ActionHandler, ActionRegistry } from "../actions/types"
-import type { CardInstance } from "../../type"
-import { createInstance, log } from "../GameState"
-import { requestChoice } from "../EffectModules"
+import type { CardInstance, GameState, PlayerId, TimedRecord } from "../../type"
+import { createInstance, findInstanceAnywhere, getCard, log } from "../GameState"
+import { recordTimed, requestChoice, resolveAction } from "../EffectModules"
+import { destroySpirit } from "../removal"
+import { wouldDeplete } from "../soulCore"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { removeFromField } from "../leaveField"
 import { isTokenCard } from "../../../../shared/cardDb"
 import { canBunshinFromVoid } from "../../../../shared/rules/activation"
 
@@ -82,6 +85,79 @@ const bunshinHandler: ActionHandler<"bunshin"> = (ctx, action) => {
     if (placed > 0) log(state, `${sourceName}：${player.name}は【分身】で山札の上から${placed}枚を分身スピリットにした。`)
 }
 
-const handlers = { bunshin: bunshinHandler } satisfies Partial<ActionRegistry>
+// BS25-023 ナイトアイビス：分身スピリットの上に分身スピリットを重ねる（Q4771〜Q4777）。
+// 重ねられた分身はフィールドから外れて体数・シンボル・効果の対象に入らず（Q4772）、コアは下の分身へ移る（Q4773）。
+// 下の分身は“コスト6/BP20000/[緑][緑]”として扱う。分身はコスト0・BP3000・[緑]1つなので、
+// bpAs・cost+6・symbolSet の既存の期間つき効果の組み合わせでその値になる
+const bunshinStackHandler: ActionHandler<"bunshinStack"> = (ctx, action) => {
+    const { state, owner, sourceName, chosenOption } = ctx
+    const host = action.hostInstanceId !== undefined ? findInstanceAnywhere(state, action.hostInstanceId) : ctx.self
+    if (host === null || host === undefined || host.bunshinOf === undefined || host.stackedBunshin !== undefined) return
+    const player = state.players[owner]
+    const candidates = player.field.spirits.filter((s) => s.bunshinOf !== undefined && !s.isRested && s.instanceId !== host.instanceId)
+    if (candidates.length === 0) {
+        log(state, `${sourceName}：重ねる回復状態の分身スピリットがいなかった。`)
+        return
+    }
+    let picked = action.pickedId !== undefined ? candidates.find((s) => s.instanceId === action.pickedId) : undefined
+    if (picked === undefined && state.interactiveTargets && chosenOption === undefined) {
+        const labels = candidates.map((_, i) => `分身スピリット（${i + 1}体目）`)
+        requestChoice(state, owner, `${sourceName}：分身スピリットを重ねますか？`, [], false, { ...action, hostInstanceId: host.instanceId }, host, "option", [...labels, "重ねない"], undefined, true)
+        return
+    }
+    if (picked === undefined && chosenOption !== undefined && chosenOption !== "重ねない") {
+        const index = candidates.map((_, i) => `分身スピリット（${i + 1}体目）`).indexOf(chosenOption)
+        picked = index === -1 ? undefined : candidates[index]
+    }
+    if (picked === undefined && chosenOption === undefined) picked = candidates[0]
+    if (picked === undefined) return
+    removeFromField(state, owner, picked)
+    host.cores += picked.cores
+    picked.cores = 0
+    host.stackedBunshin = picked
+    log(state, `${sourceName}：分身スピリットを、バトル中の分身スピリットの上に重ねた。`)
+    const record: TimedRecord = {
+        content: [
+            { type: "bpAs", levels: [1], amount: 20000 },
+            { type: "cost", amount: 6 },
+            { type: "symbolSet", color: "green", count: 2 },
+        ],
+        target: { kind: "instance", instanceId: host.instanceId },
+        until: "battle",
+        ownerPid: owner,
+    }
+    recordTimed(state, record)
+    log(state, `${getCard(host.cardId).name}は、このバトルの間“コスト6/BP20000/[緑][緑]”の分身スピリット1体として扱う。`)
+    // 分離は2つの時点：バトル終了時（この予約）と、下の分身がフィールドを離れるとき（leaveField から separateStackedBunshin）
+    ctx.resolve({ type: "atBattleEnd", action: { type: "bunshinSeparate", hostInstanceId: host.instanceId } })
+}
+
+// 上に重ねた分身を疲労状態で分離する。コアはQ4775「はい、その通りです。」：リザーブと自分のフィールド
+// （スピリット/アルティメット/ネクサス）から持ち主が選んで置ける。placeCores の「どこから取るか持ち主が選ぶ」
+// 選択をそのまま使う。個数は1個固定（Q4775はコアの出所だけを定めている）。置けるコアがなければコア0で出る
+export function separateStackedBunshin(state: GameState, pid: PlayerId, host: CardInstance): CardInstance | null {
+    const stacked = host.stackedBunshin
+    if (stacked === undefined) return null
+    delete host.stackedBunshin
+    const player = state.players[pid]
+    stacked.isRested = true
+    stacked.cores = 0
+    player.field.spirits.push(stacked)
+    log(state, `${player.name}の分身スピリットは、疲労状態で分離した。`)
+    resolveAction(state, pid, stacked, { type: "placeCores", from: ["reserve", "field"], to: "self", count: 1 })
+    // 置くコアの選択で中断したときは、置き終わった後の消滅判定は走らない（中断中に取り元が消えてコア0のまま残る）
+    if (!state.pendingChoice && wouldDeplete(state, pid, stacked)) destroySpirit(state, pid, stacked.instanceId, "deplete")
+    return stacked
+}
+
+const bunshinSeparateHandler: ActionHandler<"bunshinSeparate"> = (ctx, action) => {
+    const host = findInstanceAnywhere(ctx.state, action.hostInstanceId)
+    if (host === undefined) return
+    const pid = (["p1", "p2"] as PlayerId[]).find((p) => ctx.state.players[p].field.spirits.includes(host))
+    if (pid === undefined) return
+    separateStackedBunshin(ctx.state, pid, host)
+}
+
+const handlers = { bunshin: bunshinHandler, bunshinStack: bunshinStackHandler, bunshinSeparate: bunshinSeparateHandler } satisfies Partial<ActionRegistry>
 
 export default handlers

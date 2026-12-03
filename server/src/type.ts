@@ -127,6 +127,7 @@ export type TriggerEvent =
     | "onDeploy" // 『このネクサスの配置時』。onSummon とは**別のカテゴリ**なので分けてある（SEMANTICS_AUDIT.md §3.17。BS10-096 最後の優勝旗／BS12-063 旅団の摩天楼）
     | "onAttack" // アタック時
     | "onDestroy" // 破壊時
+    | "onVanish" // 消滅時（維持コア割れ。破壊ではない。消滅の待機は直前の Lv で解決する（waiting.levelAtVanish）。BS25-020）
     | "onBattleWin" // BPを比べ相手のスピリットだけを破壊したとき（勝利時）。『バトル時』という表記のカードでも、効果文に『BPを比べ〜破壊したとき』が付いているものはこちら
     | "onBattleDestroy" // BP比較でバトルの相手のスピリットを破壊したとき。onBattleWin と違い相打ちでも発火し、アタック側・ブロック側のどちらでも発火する（BS22-044）。効果による破壊では発火しない
     | "onBattleStart" // バトルが成立した時点（アタック宣言時またはブロック宣言時）で発火。勝敗を問わない「このスピリットのバトル時」はこちら

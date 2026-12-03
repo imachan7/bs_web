@@ -358,6 +358,18 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
             first: true,
         })
     }
+    if (cause === "deplete" && hasOwnTrigger(state, ownerPid, inst, "onVanish")) {
+        // 消滅の列の①「消滅したカード自身の『消滅時』」。byOpponent は消滅待機の byOpponent（相手の効果でコアが0個になった）
+        extraItems.push({
+            key: `selfOnVanish:${inst.instanceId}`,
+            label: `${player.name}の${master.name}（消滅時）`,
+            action: { type: "resolveOwnVanishTriggers", instanceId: inst.instanceId, ...(inst.waiting?.kind === "vanish" && inst.waiting.byOpponent === true ? { byOpponent: true } : {}) },
+            selfInstanceId: inst.instanceId,
+            actorPid: ownerPid,
+            requiresPendingDestructionOf: inst.instanceId,
+            first: true,
+        })
+    }
     if (cause === "destroy" && context?.battleLoser && hasOwnTrigger(state, ownerPid, inst, "onBattleLose")) {
         extraItems.push({
             key: `selfBattleLose:${inst.instanceId}`,
@@ -648,7 +660,7 @@ export function resumeDestroyCommit(
 }
 
 // 合体中のブレイヴの【合体時】も含める（含めないと、ホストが破壊時効果を持たない合体スピリットでブレイヴ側が発揮しない。BS15-055）
-function hasOwnTrigger(state: GameState, pid: PlayerId, inst: CardInstance, trigger: "onDestroy" | "onBattleLose"): boolean {
+function hasOwnTrigger(state: GameState, pid: PlayerId, inst: CardInstance, trigger: "onDestroy" | "onBattleLose" | "onVanish"): boolean {
     return (
         [inst, ...bravesOf(state.players[pid], inst)].some((src) => getCard(src.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === trigger)) ||
         hasGrantedTrigger(state, pid, inst, trigger)

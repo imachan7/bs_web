@@ -41,6 +41,17 @@ import {
 import { finishBlockDeclaration } from "./GameEngine"
 import { startLifeDamageReplace } from "./lifeDamageReplace"
 
+// Q4774「はい、その通りです。」：バトル中のスピリットが消滅・破壊されて、分離した分身が残ったら、
+// その分身がそのバトルのアタック/ブロックを引き継ぐ。BP比較より前（フラッシュ中の効果）なら、
+// 引き継いだ分身でBP比較まで進む。BP比較による破壊の後は、以後の段は battleResolve フレームが
+// 破壊時の写しと共に進むので、ここで入れ替えても比べ直さない
+export function takeOverBattle(state: GameState, leavingInstanceId: string, successorInstanceId: string): void {
+    const battle = state.battle
+    if (battle === null) return
+    if (battle.attackerInstanceId === leavingInstanceId) battle.attackerInstanceId = successorInstanceId
+    else if (battle.blockerInstanceId === leavingInstanceId) battle.blockerInstanceId = successorInstanceId
+}
+
 // ライフで受けることを宣言した場でライフダメージを解決する（doTakeLifeから直接呼ばれる）。
 // フラッシュ①中に盤面が変わりうるため（アタッカー破壊・BP変化・ライフダメージ無効の付与等）、
 // 解決時点の状態を読む
@@ -200,7 +211,8 @@ function driveLifeDamageResolution(state: GameState, frame: LifeDamageResolveFra
         }
         runLifeDamageStep(state, frame, step)
         if (state.pendingChoice) {
-            pushResumeFrames(state, [{ ...frame, step: step + 1 }])
+            // step 6（atBattleEnd の予約）は、予約の残りがまだあるので同じ step から続ける
+            pushResumeFrames(state, [{ ...frame, step: step === 6 ? step : step + 1 }])
             return
         }
     }
@@ -645,9 +657,9 @@ function driveBattleResolution(state: GameState, frame: BattleResolveFrame): voi
     for (let step = frame.step; step <= BATTLE_LAST_STEP; step++) {
         runBattleStep(state, frame, step)
         if (state.pendingChoice) {
-            // step 5（バースト）は、発動の確認や適用の途中で止まったら同じ step から続ける。
-            // 先へ進めると、対話では宣言したバーストの適用がバトル終了の後になる
-            pushResumeFrames(state, [{ ...frame, step: step === BURST_STEP ? step : step + 1 }])
+            // step 5（バースト）と step 11（atBattleEnd の予約）は、途中で止まったら同じ step から続ける。
+            // 先へ進めると、宣言したバーストの適用や予約の残りがバトル終了の後になる
+            pushResumeFrames(state, [{ ...frame, step: step === BURST_STEP || step === 11 ? step : step + 1 }])
             return
         }
     }

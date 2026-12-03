@@ -1323,6 +1323,14 @@ const resolveOwnBattleLoseTriggersHandler: ActionHandler<"resolveOwnBattleLoseTr
     fireTrigger(state, found.pid, found.inst, "onBattleLose")
 }
 
+// 消滅で誘発した効果の列の「消滅したカード自身の『消滅時』ぜんぶ」1グループ分。消滅の待機が解けていたら発揮しない
+const resolveOwnVanishTriggersHandler: ActionHandler<"resolveOwnVanishTriggers"> = (ctx, action) => {
+    const { state } = ctx
+    const found = findSpiritAny(state, action.instanceId)
+    if (!found || found.inst.waiting?.kind !== "vanish") return
+    fireTrigger(state, found.pid, found.inst, "onVanish", undefined, undefined, undefined, action.byOpponent === true)
+}
+
 // 同じ列の「フィールドに残る／戻る」1グループ分。適用できたらその破壊は無かったことになり、
 // 列に残っている項目は requiresPendingDestructionOf のガードで空振りする
 const applyReviveOnDestroyHandler: ActionHandler<"applyReviveOnDestroy"> = (ctx, action) => {
@@ -1458,6 +1466,7 @@ const handlers = {
     resolveHandFreeSummon: resolveHandFreeSummonHandler,
     resolveOwnDestroyTriggers: resolveOwnDestroyTriggersHandler,
     resolveOwnBattleLoseTriggers: resolveOwnBattleLoseTriggersHandler,
+    resolveOwnVanishTriggers: resolveOwnVanishTriggersHandler,
     applyReviveOnDestroy: applyReviveOnDestroyHandler,
     applyNexusReviveOnDestroy: applyNexusReviveOnDestroyHandler,
     destroyBlockerAfterBattle: destroyBlockerAfterBattleHandler,

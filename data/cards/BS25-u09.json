@@ -1,0 +1,570 @@
+[
+  {
+    "cardId": "BS25-019",
+    "name": "サーベルセセリ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 1,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "刃虫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "このスピリットカードは、コスト7以下の相手のアルティメットのUトリガーによって自分のデッキからトラッシュに置かれたとき、そのUトリガーをガードする。",
+    "effects": [
+      {
+        "id": "BS25-019-e1",
+        "kind": "uTriggerGuard",
+        "levels": [
+          1,
+          2
+        ],
+        "ultimateMaxCost": 7
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-020",
+    "name": "生還者フーガ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "護将",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、相手の効果で破壊されない。\nLv1･Lv2【分身：1】『相手によるこのスピリットの消滅時』\n自分のデッキの上から1枚を裏向きで自分のフィールドに置き、自分のリザーブのコア1個以上を置くことで、ゲーム終了時まで、そのカードを“コスト0/系統：「分身」/<1>Lv1/BP3000/[緑]”の緑の分身スピリットにする。\n(分身スピリットは合体できず、手札/デッキに戻るとき破棄される)",
+    "effects": [
+      {
+        "id": "BS25-020-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "destroy"
+      },
+      {
+        "id": "BS25-020-e2",
+        "kind": "triggered",
+        "trigger": "onVanish",
+        "keyword": "bunshin",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfVanishedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "bunshin",
+          "max": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-021",
+    "name": "リカオスパーダ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n『相手のアタックステップ』で召喚されたとき、相手のスピリット2体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS25-021-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "BS25-021-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "opponentAttackStepNow": true
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-022",
+    "name": "ラッキーキャット",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv3『相手のアタックステップ』\n【神速】を持つ自分のスピリットがBPを比べて破壊されたとき、そのスピリットを手札に戻すことができる。",
+    "effects": [
+      {
+        "id": "BS25-022-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS25-022-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          3
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "when": {
+          "byBattle": true
+        },
+        "revived": {
+          "toHand": true
+        },
+        "optional": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "filter": {
+          "keyword": "soku"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-023",
+    "name": "ナイトアイビス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\n自分の分身スピリットがバトルしたとき、そのスピリットに回復状態の自分の分身スピリット1体を上に重ねることで、そのバトルの間、その分身スピリットを“コスト6/BP20000/[緑][緑]”の分身スピリット1体として扱う。\nその分身スピリットがフィールドを離れるか、バトル終了時、上に重ねられた分身スピリットは疲労状態で分離する。\nLv2･Lv3『このスピリットのバトル時』\n自分の分身スピリットが2体以下のとき、自分のスピリットすべての【分身】を発揮できる。",
+    "effects": [
+      {
+        "id": "BS25-023-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "bunshin": true
+        },
+        "optional": false,
+        "action": {
+          "type": "bunshinStack"
+        }
+      },
+      {
+        "id": "BS25-023-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritDeclaredBlock",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "bunshin": true
+        },
+        "optional": false,
+        "action": {
+          "type": "bunshinStack"
+        }
+      },
+      {
+        "id": "BS25-023-e3",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "bunshin": true
+              }
+            },
+            "atMost": 2
+          },
+          "then": {
+            "type": "fireEffect",
+            "trigger": "onSummon",
+            "bunshinOnly": true,
+            "all": true
+          }
+        },
+        "eventTarget": "ignore"
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-024",
+    "name": "ダンドリオン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア2個を自分のリザーブに置く。\nLv2『自分のアタックステップ』\nカード名に「ビャク・ガロウ」と入っている自分のアルティメットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS25-024-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 2
+        }
+      },
+      {
+        "id": "BS25-024-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDealtLife",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "nameContains": "ビャク・ガロウ",
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS25-025",
+    "name": "剣皇蟲グランディクワガー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "red",
+      "yellow"
+    ],
+    "family": [
+      "刃虫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "green",
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+5000する。\n【連鎖：条件《赤/黄シンボル》】\n(自分の赤/黄シンボルがあるとき、下の同じ色の効果を続けて発揮する)\n[赤]：相手のネクサス1つを破壊する。\n[黄]：このスピリットは、Lv1の相手のスピリットからブロックされない。",
+    "effects": [
+      {
+        "id": "BS25-025-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS25-025-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 5000
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS25-025-e3",
+        "kind": "triggered",
+        "keyword": "rensa",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "red"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroy",
+                "nexus": "only",
+                "count": 1
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "yellow"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "unblockable",
+                    "opponentOnly": true,
+                    "from": {
+                      "level": [
+                        1
+                      ]
+                    }
+                  }
+                ],
+                "duration": "battle",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

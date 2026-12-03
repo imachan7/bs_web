@@ -154,7 +154,7 @@ export function noticeOf(cardId: string, effect: EffectDef): { heading?: string;
 
 // 破壊された自身の誘発は包みの内部アクションで来る（効果自身の action はその中で発揮され、入れ子なので通知しない）。
 // 同じ種類のエントリが複数あれば先頭の見出しを出す（2026-11-24 ユーザー報告：破壊されたときの誘発の見出しが出なかった）
-const WRAPPED: Partial<Record<EffectAction["type"], "onDestroy" | "onBattleLose">> = { resolveOwnDestroyTriggers: "onDestroy", resolveOwnBattleLoseTriggers: "onBattleLose" }
+const WRAPPED: Partial<Record<EffectAction["type"], "onDestroy" | "onBattleLose" | "onVanish">> = { resolveOwnDestroyTriggers: "onDestroy", resolveOwnBattleLoseTriggers: "onBattleLose", resolveOwnVanishTriggers: "onVanish" }
 
 function effectOf(card: CardData, action: EffectAction): EffectDef | undefined {
     const wrapped = WRAPPED[action.type]
