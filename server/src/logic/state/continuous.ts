@@ -580,7 +580,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
                     noteCoverage(effect, "ultimateSymbolAs")
                     for (const target of player.field.ultimates) {
-                        if (!matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
+                        if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
                         if (!target.ultimateSymbolAsContinuous) target.ultimateSymbolAsContinuous = []
                         if (!target.ultimateSymbolAsContinuous.includes(effect.color)) target.ultimateSymbolAsContinuous.push(effect.color)
                     }

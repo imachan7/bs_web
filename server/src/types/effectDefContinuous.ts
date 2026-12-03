@@ -419,7 +419,7 @@ export type EffectDefContinuous =
           id: string
           kind: "ultimateSymbolAs"
           levels: number[] | null
-          familyFilter: FamilyFilter
+          familyFilter?: FamilyFilter // 省略＝自分のアルティメットすべて（P14-X02）
           color: Color
       }
     | {

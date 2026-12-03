@@ -82,7 +82,14 @@ export function canCombineBraveCount(board: Board, pid: PlayerId, host: CardInst
     const n = braveSlotsUsed(board, pid, host)
     const c = activeConstraints(board, pid, host).find((c) => c.type === "combineLimit")
     if (c && c.type === "combineLimit" && c.extraSlotSymbolless && n >= 1 && card(braveCardId).symbol.length > 0) return false
-    return braveSlotsUsed(board, pid, host) < combineLimitFor(board, pid, host) || extraCombineAllowed(board, pid, host, braveCardId)
+    let limit = combineLimitFor(board, pid, host)
+    // braveColors 付きの上限（P14-X01）：2つ目以降の枠は、合体中のブレイヴも新しいブレイヴも指定色のときだけ（Q17918「いいえ、できません。」）
+    if (c && c.type === "combineLimit" && c.braveColors !== undefined && n >= 1) {
+        const ids = (host.braveRefs ?? []).map((r) => r.instanceId)
+        const held = board.players[pid].field.combinedBraves.filter((b) => ids.includes(b.instanceId)).map((b) => b.cardId)
+        if (![...held, braveCardId].every((id) => card(id).colors.some((col) => c.braveColors!.includes(col)))) limit -= c.limit - 1
+    }
+    return n < limit || extraCombineAllowed(board, pid, host, braveCardId)
 }
 
 export function combineLimitFor(board: Board, pid: PlayerId, host: CardInstance): number {
