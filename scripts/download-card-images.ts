@@ -19,18 +19,30 @@ const ids = loadAllCards()
     .map((c) => c.cardId)
     .filter((id) => !id.startsWith("26R") && !id.startsWith("TOKEN") && (prefixes.length === 0 || prefixes.some((p) => id.startsWith(p))))
 
+// 公式は数十枚ごとに接続を切ることがある（2026-12-04）。休んで取り直し、続けて5回失敗したら相手が断っているとみて止まる
+async function get(url: string): Promise<Response> {
+    for (let failed = 1; ; failed++) {
+        try {
+            return await fetch(url)
+        } catch (e) {
+            if (failed >= 5) throw e
+            await setTimeout(10000)
+        }
+    }
+}
+
 async function main(): Promise<void> {
     let fetched = 0
     const missing: string[] = []
     for (const [i, id] of ids.entries()) {
         const file = path.join(OUTPUT_ROOT, cardSetDir(id), `${id}.webp`)
         if (fs.existsSync(file)) continue
-        let res = await fetch(`${BASE_URL}${OFFICIAL_ALIAS[id] ?? id}.webp`)
+        let res = await get(`${BASE_URL}${OFFICIAL_ALIAS[id] ?? id}.webp`)
         // 公式は無い画像を 404 でなくトップページへの 302 で返す。
         // 絵違いの配布版があるカードは末尾に A（通常版）・B（配布版）が付く（BS01-014・X004）
         if (res.redirected) {
             await setTimeout(1500 + Math.random() * 1000)
-            res = await fetch(`${BASE_URL}${id}A.webp`)
+            res = await get(`${BASE_URL}${id}A.webp`)
         }
         if (res.status === 404 || res.redirected || !res.headers.get("content-type")?.startsWith("image/")) {
             missing.push(id)
