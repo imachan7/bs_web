@@ -1,5 +1,5 @@
 // 継続効果を個体へ書き戻す再計算（refreshLevelAsOverrides）と、期間つき効果の記録
-import { rensaIgnoresCondition } from "../../../../shared/rules/rensa"
+import { ownColorSymbolsMet, rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
 import { countEffectCounter, fireFieldEventTriggers } from "../EffectModules"
 import { bpWatched } from "../stepTriggers"
@@ -39,7 +39,6 @@ import {
     LABELED_KEYWORDS,
     onlyColors,
     battlers,
-    countSymbols,
 } from "../../../../shared/rules"
 
 // 期間つき効果を一覧に記録する（docs/design/TIMED_EFFECTS.md）。一覧への追加はここだけにし、記録したら必ず個体の写しを作り直す
@@ -845,7 +844,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         }
                     } else if ("ownColorSymbolsAtLeast" in effect.condition) {
                         // 【連鎖：条件《青シンボル》】[青][青]：自分のフィールドの指定色のシンボルがN個以上の間だけ（BS25-X01-2）
-                        if (countSymbols(player, [effect.condition.ownColorSymbolsAtLeast.color]) < effect.condition.ownColorSymbolsAtLeast.count) continue
+                        if (!ownColorSymbolsMet(state, pid, source, effect, effect.condition.ownColorSymbolsAtLeast)) continue
                     } else {
                         // 斬竜刀のガイ：自分か相手のどちらかのフィールドに指定色のスピリットがいる間有効
                         const color = effect.condition.anyFieldHasColorSpirit
