@@ -406,6 +406,7 @@
         ],
         "byOpponentOnly": true,
         "phase": "attack",
+        "turn": "both",
         "optional": true,
         "subjectFilter": {
           "nameContains": "運命姫神"
@@ -621,36 +622,36 @@
       {
         "id": "BS27-079-e1",
         "kind": "magic",
-        "keyword": "rensa",
         "timing": "flash",
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "refresh",
-              "count": 1,
-              "filter": {
-                "color": "green"
-              }
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "color": "green"
+          }
+        }
+      },
+      {
+        "id": "BS27-079-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "keyword": "rensa",
+        "action": {
+          "type": "if",
+          "rensa": true,
+          "cond": {
+            "count": {
+              "ownColorSymbols": "red"
             },
-            {
-              "type": "if",
-              "rensa": true,
-              "cond": {
-                "count": {
-                  "ownColorSymbols": "red"
-                },
-                "atLeast": 1
-              },
-              "then": {
-                "type": "destroy",
-                "count": 1,
-                "filter": {
-                  "maxBp": 4000
-                }
-              }
+            "atLeast": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 4000
             }
-          ]
+          }
         }
       }
     ]

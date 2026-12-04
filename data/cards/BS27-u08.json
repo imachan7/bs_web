@@ -146,37 +146,38 @@
         "kind": "magic",
         "timing": "flash",
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "destroy",
-              "count": "any",
-              "budget": {
-                "by": "bp",
-                "amount": 5000
-              }
+          "type": "destroy",
+          "count": "any",
+          "budget": {
+            "by": "bp",
+            "amount": 5000
+          }
+        }
+      },
+      {
+        "id": "BS27-077-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "keyword": "rensa",
+        "action": {
+          "type": "if",
+          "rensa": true,
+          "cond": {
+            "count": {
+              "ownColorSymbols": "green"
             },
-            {
-              "type": "if",
-              "rensa": true,
-              "cond": {
-                "count": {
-                  "ownColorSymbols": "green"
-                },
-                "atLeast": 2
-              },
-              "then": {
-                "type": "exhaust",
-                "count": 1,
-                "filter": {
-                  "kinds": [
-                    "spirit",
-                    "ultimate"
-                  ]
-                }
-              }
+            "atLeast": 2
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
             }
-          ]
+          }
         }
       }
     ]
