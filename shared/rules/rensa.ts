@@ -1,10 +1,11 @@
 // 【連鎖】の条件無視（SD11-X02【合体時】）。合体中のブレイヴが rensaIgnoreCondition を持てば、ホストの【連鎖】のシンボル条件を満たした扱い。サーバーとクライアントが同じ判定を使う
-import type { CardInstance, PlayerId } from "../../server/src/type"
+import type { CardInstance, Color, Keyword, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { entryActive } from "./effectStop"
 import { bravesOf, currentLevel } from "./level"
+import { countSymbols } from "./symbols"
 
 // 【連鎖】の条件無視（SD11-X02【合体時】「このスピリットの【連鎖】は、条件を無視して発揮する」）。
 // 合体中のブレイヴが kind:"rensaIgnoreCondition" を持つとき、ホスト（inst）の【連鎖】のシンボル条件を満たした扱いにする。
@@ -20,4 +21,9 @@ export function rensaIgnoresCondition(board: Board, pid: PlayerId, inst: CardIns
         }
     }
     return false
+}
+
+// 「自分の指定色のシンボルがN個以上の間」の継続効果の条件。【連鎖】の印（keyword:"rensa"）が付いていれば、条件の無視も見る
+export function ownColorSymbolsMet(board: Board, pid: PlayerId, source: CardInstance, effect: { keyword?: Keyword }, need: { color: Color; count: number }): boolean {
+    return (effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) || countSymbols(board.players[pid], [need.color]) >= need.count
 }
