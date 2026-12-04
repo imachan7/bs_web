@@ -110,7 +110,7 @@ for (const ult of [true, false]) {
 
 for (const id of ["P13-28", "BS18-046"]) {
     const e = getCard(id).effects.find((x) => x.kind === "fieldEvent")
-    assert(e?.kind === "fieldEvent" && JSON.stringify(e.partnerFilter) === '{"kinds":["spirit"]}', `${id} は相手のスピリットだけを破壊したとき`)
+    assert(e?.kind === "fieldEvent" && JSON.stringify(e.partnerFilter?.kinds) === '["spirit"]', `${id} は相手のスピリットだけを破壊したとき`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1236）")

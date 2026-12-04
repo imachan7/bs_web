@@ -21,11 +21,6 @@
 
 ## 1. いまの本線と次の一手
 
-### 進行中：BS27「アルティメットバトル04」（ブランチ `feat/bs27-cards`）
-
-- 読みは全行確定済み（`docs/design/BS27_PLAN_*.md`・`answers/BS27.json`）。単位は [BS27_UNITS.md](./docs/design/BS27_UNITS.md)。1単位ずつ `npx tsx scripts/unit-packet.ts BS27 uNN` の資料を渡して `data/cards/BS27-uNN.json` に書き、最後に `BS27.json` へまとめる
-- 【毒刃：N】は `placeUnder`（相手のデッキの上から1枚ずつ、置く側が相手の1体を選ぶ。N 回）。下のカードの枚数は `TargetFilter.underCardsMin` と `EffectCounter` の軸で読む
-
 ### 進行中：スマホの対戦画面（ブランチ `feat/mobile-battle-layout`。ユーザーに見せてから PR）
 
 - 状態（11-25 夜）：ユーザーが実機（Android 412×830 相当）で触りながら直している。点検ページ `/dev/ui-gallery.html`（場面×大きさ5、崩れを自動点検）で各回確かめている
@@ -36,7 +31,12 @@
 - UI の原則は CLAUDE.md「UI の原則」（スマホと PC は別 UI、スマホは片手、画面を揺らさない）
 - PR の前に：版の印（`?v=mbNN`）をビルドで自動化する。点検ページ（開発の道具）は別の PR に分けるか相談する
 
-### 弾の取り込み：BS26 まで済み
+### 次に直す：「相手のスピリットだけを破壊したとき」が、アルティメットを倒しても発揮する
+
+- 2026-12-05 に P13-23 で確かめた。`trigger:"onBattleWin"` は相手の種別を見ない（約90件。P13-28・BS18-046・BS27 は直し済み）。効果文が「相手のスピリットだけ」のものはスピリットに限る
+- 直す場所は1か所（`battleOutcomeTriggers.ts` の発火か `triggers.ts`）に寄せ、「スピリット/アルティメットだけを」の3枚（SJ14-16・BS25-X01・BS24-X05）だけ種別を書く形がよい
+
+### 弾の取り込み：BS27 まで済み
 
 - 弾の進め方：`npx tsx scripts/unit-packet.ts <弾> uNN` の資料1枚だけを渡す（文の書き方は docs/design/PATTERNS.md）。Mistral の12月分は使い切り（402）
 
