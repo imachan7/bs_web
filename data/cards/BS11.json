@@ -5364,29 +5364,21 @@
    },
    {
     "id": "BS11-X02-e3",
-    "kind": "triggered",
-    "trigger": "onBattleStart",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      2,
      3
     ],
-    "optional": false,
-    "condition": {
-     "battleOpponentMatches": {
-      "combined": true
-     }
-    },
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 10000
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "battle",
+     "amount": 10000,
+     "condition": {
+      "battleOpponentMatches": {
+       "combined": true
       }
-     ],
-     "duration": "battle",
-     "target": "self"
+     }
     }
    },
    {
