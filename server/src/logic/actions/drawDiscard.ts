@@ -1,9 +1,10 @@
 // ドローと手札破棄アクションのハンドラ（noop を含む）
+import { handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { EffectAction, GameState, PlayerId } from "../../type"
 import { draw, getCard, log, opponentOf, pushResumeFrames } from "../GameState"
-import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, handImmuneFor, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
+import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
 import { KEYWORDS, canDiscardHand, instanceSymbolCount, hasGlobalConstraint, hasKeyword } from "../../../../shared/rules"
 import { countedAmount } from "../counted"

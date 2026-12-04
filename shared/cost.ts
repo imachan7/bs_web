@@ -1,4 +1,5 @@
 // サーバー／クライアント共有のコスト計算層。
+import { handIgnoresBan } from "./rules/handImmunity"
 import { noteCoverage } from "./coverage"
 // 軽減シンボル・コスト修正・マジック使用制約・無償化の判定を一本化する。
 // クライアントは「軽減後のコスト表示」と「使用可能ハイライト」にこれを使うため、
@@ -271,6 +272,7 @@ export function hasMagicRestriction(
         | "noFlashOpponent"
         | "noSpiritCoresOpponent"
         | "noReductionOpponentNexus",
+    fromHand = false, // 使用を禁じるものだけに渡す。支払いの制限はプレイヤーに掛かるので渡さない（handImmunity.ts）
 ): boolean {
     for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
         // noFlashAll（BS06軍師ショウジョウジ）はoncePerTurnAllと同じく「お互い」に効くため、
@@ -282,6 +284,7 @@ export function hasMagicRestriction(
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "magicRestriction") continue
                 if (effect.restriction !== restriction) continue
+                if (handIgnoresBan(board, usingPid, fromHand, ownerPid, card(source.cardId).type)) continue
                 if (effect.whileCombined === true && !instIsCombined(source)) continue
                 if (!entryActive(board, ownerPid, source, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
@@ -308,7 +311,8 @@ export function hasMagicRestriction(
 // 「お互い」に効くので usingPid と発生源の持ち主の一致チェックはしない（oncePerTurnAll と同じ）。
 // コストは**カード記載のコスト（軽減前）**で比べる（BS05青嵐の虚空Lv2＝コスト4以下）。
 // requireOwnKeyword 指定時は、発生源の持ち主のフィールドにそのキーワードを持つスピリットがいる間だけ有効
-export function hasMagicCostLock(board: Board, cardData: CardData): boolean {
+// handUser：手札から使うプレイヤー（handImmunity.ts）
+export function hasMagicCostLock(board: Board, cardData: CardData, handUser?: PlayerId): boolean {
     for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
         const sources = [...battlers(board.players[ownerPid]), ...board.players[ownerPid].field.nexuses]
         for (const source of sources) {
@@ -316,6 +320,7 @@ export function hasMagicCostLock(board: Board, cardData: CardData): boolean {
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "magicRestriction") continue
                 if (effect.restriction !== "costLimitAll") continue
+                if (handUser !== undefined && handIgnoresBan(board, handUser, true, ownerPid, card(source.cardId).type)) continue
                 if (!entryActive(board, ownerPid, source, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
@@ -340,7 +345,7 @@ export function hasMagicCostLock(board: Board, cardData: CardData): boolean {
 // 色によるマジック使用制約（restriction:"colorBanAll"）の判定。お互いに効くので
 // 使用者と発生源の持ち主の一致チェックはしない（costLimitAll と同じ）。colors のいずれかの色を
 // 含むマジックカードを使用できない（BS19-066「お互い、緑/白/黄のマジックカードを使用できない」）
-export function hasMagicColorBan(board: Board, cardData: CardData): boolean {
+export function hasMagicColorBan(board: Board, cardData: CardData, handUser?: PlayerId): boolean {
     for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
         const sources = [...battlers(board.players[ownerPid]), ...board.players[ownerPid].field.nexuses]
         for (const source of sources) {
@@ -348,6 +353,7 @@ export function hasMagicColorBan(board: Board, cardData: CardData): boolean {
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "magicRestriction") continue
                 if (effect.restriction !== "colorBanAll") continue
+                if (handUser !== undefined && handIgnoresBan(board, handUser, true, ownerPid, card(source.cardId).type)) continue
                 if (!entryActive(board, ownerPid, source, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue

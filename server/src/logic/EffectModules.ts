@@ -533,24 +533,6 @@ export function destroyBpThresholdBonusFor(state: GameState, ownerPid: PlayerId,
     return total
 }
 
-// 持ち主（targetPid）の**手札**が、相手のスピリット/ブレイヴ/マジックの効果を受けないか（globalConstraint:"handImmuneForPid"。ネクサスの効果は防がない＝sourceType:"nexus" は素通しする）。
-// 手札を対象に取る処理の冒頭で呼ぶ
-export function handImmuneFor(state: GameState, targetPid: PlayerId, sourceType: CardType | undefined): boolean {
-    for (const source of effectSources(state, targetPid)) {
-        const level = currentLevel(source).level
-        for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "globalConstraint") continue
-            if (effect.constraint.type !== "handImmuneForPid") continue
-            if (!entryActive(state, targetPid, source, effect, level)) continue
-            // ネクサスの効果は既定では防がない＝意図的（BS12-067）。includeNexus指定時のみ防ぐ（BS14-082五角形の砦）
-            if (sourceType === "nexus" && !effect.constraint.includeNexus) continue
-            noteCoverage(effect, "globalConstraint")
-            return true
-        }
-    }
-    return false
-}
-
 // kind:"lifeDamageMillGuard"：defenderPid のライフが減る直前に呼ぶ。発生源が有効なら持ち主のデッキを上から1枚破棄し、そのカードが match に一致していれば true（ライフを守る）。
 // keepToHandIfType 指定時は、破棄したカードがその種別なら（守れたかを問わず）トラッシュでなく手札へ加える。
 // 「〜できる」は自動適用の簡略化。発生源が複数あっても最初の1つだけを使う（デッキを何度も削らない）

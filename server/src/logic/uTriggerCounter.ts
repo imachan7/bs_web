@@ -58,7 +58,7 @@ export function counterCandidates(state: GameState, pid: PlayerId, hitCardIds: s
         const magic = counterEntryOf(card)
         if (ids.includes(cardId) || (magic === undefined && braveCounterEntryOf(card) === undefined)) continue
         if (magic !== undefined) {
-            if (magicUseRestriction(state, pid, card, "flash") !== null) continue
+            if (magicUseRestriction(state, pid, card, "flash", undefined, true) !== null) continue
             if (!canPayMagicCost(state, pid, magicCounterCost(state, pid, card))) continue
             if (magicTargetsMissing(state, pid, card, magic, hitCardIds)) continue
         } else if (!summonFromHandFreeCandidateMatches(state, pid, null, BRAVE_SUMMON, cardId)) continue

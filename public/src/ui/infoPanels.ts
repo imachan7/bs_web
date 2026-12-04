@@ -372,9 +372,9 @@ export function renderBattle(view: GameView): void {
     }
 
     // ディバインチェイン等でフラッシュ封印中の場合、封じられている側の視点で追記
-    if (timedFlashLocked(view, view.you)) {
+    if (timedFlashLocked(view, view.you, true)) {
         message += " あなたはフラッシュ封印中（手札のカードを使用できない）。"
-    } else if (timedFlashLocked(view, view.you === "p1" ? "p2" : "p1")) {
+    } else if (timedFlashLocked(view, view.you === "p1" ? "p2" : "p1", true)) {
         message += " 相手はフラッシュ封印中（手札のカードを使用できない）。"
     }
 
