@@ -42,7 +42,7 @@ import { resolveBlockDeclared } from "./blockDeclared"
 import { applyDeclaredBursts, finishSummonEffect } from "./keywords/burst"
 import { markPayConfirmed } from "./actions/pay"
 import { doUseHandBurstEffect } from "./handBurstEffect"
-import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockPayCost, blockReserveToTrashCount, blockRequiredCount } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount } from "../../../shared/block"
 import {
     AWAKEN_FROM_RESERVE,
     timedContentsOn,
@@ -1379,6 +1379,14 @@ function doBlock(state: GameState, pid: PlayerId, instanceId: string, paySources
     if (payNeed > 0) {
         payCost(state, pid, payNeed, paySources, 0, paySoulCoreFromReserve)
         log(state, `${state.players[pid].name}はブロックのため${String(payNeed)}コストを支払った。`)
+    }
+    // blockCost fieldCoreToTrash（BS25-015）：ブロックの追加コストとしてフィールドのコアをトラッシュに置く。
+    // validateBlock で paySources が全ぶん賄っていることを確認済み。コア0になった個体の消滅は payCost が担う。
+    // 効果でブロックを強制された宣言（forcedBlockerInstanceId）では払わせない（reserveCoreToTrash と同じ）
+    const fieldToll = state.battle.forcedBlockerInstanceId === instanceId ? 0 : blockFieldCoreTollCount(state, findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId))
+    if (fieldToll > 0) {
+        payCost(state, pid, fieldToll, paySources, 0)
+        log(state, `${state.players[pid].name}はブロックのためフィールドのコア${String(fieldToll)}個をトラッシュに置いた。`)
     }
 
     // 制約 blockExhaustSpirit：ブロックするスピリット以外の回復状態のスピリット1体を疲労させる（validateBlock 確認済み）。対話時は候補が2体以上ならブロックする側が選び、非対話は先頭

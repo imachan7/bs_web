@@ -222,6 +222,7 @@ export type EffectDefContinuous =
           familyFilter?: FamilyFilter
           blockerMaxBp?: number
           firstAttackOnly?: boolean
+          includeUltimate?: true // ブロック義務がアルティメットにも掛かる（【真・激突】。B4 の【激突】と違い除かない。BS25-052）
           phase?: Phase
           turn?: "own" | "opponent"
       }
@@ -288,7 +289,8 @@ export type EffectDefContinuous =
           kind: "coreStepBonus" // 持ち主のコアステップで得られるコア
           levels: number[] | null
           amount: number
-          condition?: { ownFieldHasNames: string[] } | { ownFieldHasFamily: string } | { ownLifeAtMost: number } // ownLifeAtMost は toLife と併用（ライフがこの値以下のときだけ行き先を変える）
+          uniqueByName?: true // 〔重複しない〕：同名の発生源は合計に1回だけ足す（drawStepBonus.uniqueByName と同じ。BS25-038-3）
+          condition?: { ownFieldHasNames: string[] } | { ownFieldHasFamily: string } | { ownLifeAtMost: number } | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // ownLifeAtMost は toLife と併用（ライフがこの値以下のときだけ行き先を変える）。ownFamilyCountAtLeast は配列＝OR・合計count体以上（BS25-038-3）
           toLife?: true // コアステップでリザーブに置く1個のかわりにライフに置く（amount の追加コアはリザーブのまま。「置くことができる」＝任意だが、条件を満たせば自動で置く簡略化。BS19-092）
       }
     | {
@@ -392,7 +394,7 @@ export type EffectDefContinuous =
           against: "magic" | "bounce" | "destroy" // 自分自身の効果によるバウンス・破壊は対象外
           toDeck?: true // against:"bounce"限定。デッキの上/下に戻す効果も防ぐ（省略時は手札に戻す効果だけ防ぐ）
           sourceTypes?: CardType[] // bounce・destroy：防ぐ相手の効果の種類（省略＝すべて）。ブレイヴ自身の効果は "brave"、【合体時】は "spirit"
-          condition?: { ownCostCountAtLeast: { cost: number; count: number } }
+          condition?: { ownCostCountAtLeast: { cost: number; count: number } } | { selfRested: boolean } // selfRested＝発生源自身が疲労状態(true)／回復状態(false)の間だけ防ぐ（BS25-038-1「回復状態のこのスピリットは〜破壊されない」）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
@@ -450,7 +452,7 @@ export type EffectDefContinuous =
           keywordFilter?: Keyword // target:"opponentBlockersOfOwnKeyword"では「このキーワードを持つ自分のスピリットをブロックしている相手」を指す。ラベル系キーワード（【連鎖】等）は現在Lvで「持つ」（Q774）
           attackerOnly?: true // 対象をいまアタックしている個体（board.battle.attackerInstanceId）だけに絞る（「〜がアタックしたとき、そのスピリットは」の継続版。BS19-096）
           familyFilter?: FamilyFilter
-          kinds?: ("spirit" | "ultimate")[] // target:"ownSpiritsByFamily" 限定。対象にする場の個体の種別。省略時はスピリットだけ（ULTIMATE_PLAN B1）。「スピリット/アルティメット」「アルティメット」と書いた効果だけ書く
+          kinds?: ("spirit" | "ultimate")[] // target:"ownSpiritsByFamily" 限定。対象にする場の個体の種別。省略時はスピリットだけ（ULTIMATE_PLAN B1）。「スピリット/アルティメット」「アルティメット」と書いた効果だけ書く。nameContains と併用可（BS25-005）
           effectsOnly?: true // 効果の発揮判定にだけ効かせ、displayLevelは無視する。「Lv◯効果は発揮されない」用
           summonedThisTurnOnly?: true
           phase?: Phase
@@ -467,6 +469,7 @@ export type EffectDefContinuous =
               | { opponentTrashAtLeast: number } // 相手のトラッシュの枚数
               | { ownAllSpiritsHaveFamily: string[] } // 0体では不成立
               | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数
+              | { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間（ネクサスも数える。【連鎖：条件《青シンボル》】[青][青] 等。BS25-X01-2）
           sourceMinLevel?: number // 素のレベル（コア数基準。上書き無視）
           sourceLevels?: number[] // 素のレベル（上書き無視）がこのどれかのとき
       }
@@ -743,6 +746,7 @@ export type EffectDefContinuous =
           familyFilter?: FamilyFilter
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileOwnBurstSet?: true
+          condition?: { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間だけ（【連鎖】の条件。BS25-X01-2）
       }
     | {
           id: string
@@ -863,4 +867,27 @@ export type EffectDefContinuous =
           kind: "rensaIgnoreCondition" // 合体中のブレイヴの【合体時】効果。ホストスピリットの【連鎖】の条件（if ownColorSymbols）を無視して発揮させる（SD11-X02）
           levels: number[] | null
           whileCombined?: true
+      }
+    | {
+          id: string
+          kind: "uTriggerHitSummonCount" // 『Uトリガーがヒットしている間』型の常時効果（CONFIRMED_RULES §7 の②。【トリガーカウンター】より前に効く）。condition.uTriggerHitting に合う自分のアルティメットのUトリガーのヒット効果のうち、トラッシュ/手札からスピリットを召喚する moveCards（dest:"summon"）の枚数を count までに増やせる（任意。BS25-013-2。複数枚あっても最大値だけ効く）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition: { uTriggerHitting: ResolvedTargetFilter } // ヒットしているアルティメットの絞り込み（AuraCondition の uTriggerHitting と同じ形）
+          count: number
+      }
+    | {
+          id: string
+          kind: "uTriggerPlacedCostBonus" // 相手のUトリガーで自分のデッキから置かれた札の、ヒット判定に使うコストに加算する（ULTIMATE_PLAN C3「置かれた札は印刷コスト」への例外。BS25-033-2・040-2）。判定と「ヒットしたカードのコスト」の参照の両方に効く
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『相手のアタックステップ』などの有効な時間帯（BS25-069-2）
+          amount: number
+          payUnderCard?: true // 下のカード1枚を破棄することが条件（BS25-069-2）。判定の前に持ち主が確認する（uTrigger.ts）。無ければ効かない
+          familyFilter?: FamilyFilter // 置かれた札の系統（配列＝OR）。省略時は系統を問わない
+          cardTypeFilter?: CardType[] // 置かれた札の種別。省略時はスピリット/アルティメットの両方
+      }
+    | {
+          id: string
+          kind: "alsoRefreshAtOpponentRefreshStep" // 『相手のリフレッシュステップ』自分もリフレッシュステップを行う（BS25-033-3）。トラッシュのコアのリザーブ戻しと全回復を行うが、『自分のリフレッシュステップ』に書かれた効果は発揮しない（Q4794）
+          levels: number[] | null
       }

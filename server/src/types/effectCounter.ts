@@ -43,6 +43,7 @@ export type EffectCounter =
     | "lastNexusCost" // 直前に破壊した自分のネクサスの印刷コスト（26RSD06-013「破壊したネクサスのコスト1につき」。lastCost は続く破壊で lastMoved が書き換わるので別に持つ）
     | "lastDrawn" // 直前のドローで引いた枚数（logic/record.ts。26RBS02-X17「ドローしたカード1枚につき」）
     | "lastCores" // 直前の removeCores が取り除いたコアの数（logic/record.ts）
+    | "lastPlacedCores" // 直前の placeCores が実際に置いたコアの数（logic/record.ts。複数取り元を扱う placeCoresGather の経路だけが記録する）
     | "lastEmptiedSpirits" // 直前の removeCores の解決でコアが0個になった体数（logic/record.ts）
     | { lastTargetBp: true } // 直前に指定（designate）した個体の今の BP。bp の amountCounter として置くとき、指定した個体の instanceId を { bpOfInstance } に束縛し直す（timedEffect の target:"self"）
     | { bpOfInstance: string } // 指定した個体の今の実効 BP（計算のたびに数え直す。場を離れたら 0）。AuraCounter と同じ

@@ -19,8 +19,8 @@ export function decideMagicUsedTriggers(state: GameState, owner: PlayerId, card:
     }
     return {
         own: collect(owner, "ownMagicUsed", { paidCost, claimOnceAtResolve: true, magicCardId: card.cardId }),
-        // コストは軽減前の素のコスト
-        opponent: collect(opponentOf(owner), "opponentMagicUsed", { magicCost: card.cost, magicTiming: timing }),
+        // コストは軽減前の素のコスト。magicCardId は magicHasEndAttackStep（効果の中身で絞る軸。BS25-011）が読む
+        opponent: collect(opponentOf(owner), "opponentMagicUsed", { magicCardId: card.cardId, magicCost: card.cost, magicTiming: timing }),
     }
 }
 

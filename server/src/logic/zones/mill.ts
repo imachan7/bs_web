@@ -516,6 +516,17 @@ export function resolveMilledFromDeck(
                 resolveAction(state, pid, null, { type: "lifeCrush", count: 1, dest: "void" }, undefined, getCard(cardId).colors, "spirit")
                 break
             }
+            // 器BS25：returnThisToHand（BS25-080）は強制で手札に戻る。Uトリガーで置かれた経路
+            // （onlyAlsoByUTrigger）でも同じ形で解決する
+            if (effect.then === "returnThisToHand") {
+                noteCoverage(effect, "onMilledFromDeck")
+                if (takeFromTrash(state, pid, idx, "effect") !== null) {
+                    const name = getCard(cardId).name
+                    player.hand.push(cardId)
+                    log(state, `${player.name}の${name}は、デッキからトラッシュに置かれたため手札に戻った。`)
+                }
+                break
+            }
             if (effect.then === "deployThisNexusFree" && placeDenial(cardId, false) !== null) break
             if (takeFromTrash(state, pid, idx, "effect") === null) break
             noteCoverage(effect, "onMilledFromDeck")

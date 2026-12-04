@@ -43,7 +43,7 @@
     "subjectFilter": {
      "color": "green"
     },
-    "noStackByName": true,
+    "uniqueByName": true,
     "action": {
      "type": "draw",
      "count": 1
@@ -4969,7 +4969,7 @@
     ],
     "turn": "own",
     "winnerFamilyFilter": "怪虫",
-    "noStackByName": true,
+    "uniqueByName": true,
     "action": {
      "type": "lifeCrush",
      "count": 1
@@ -5038,7 +5038,7 @@
     ],
     "turn": "opponent",
     "winnerFamilyFilter": "武装",
-    "noStackByName": true,
+    "uniqueByName": true,
     "action": {
      "type": "lifeCrush",
      "count": 1

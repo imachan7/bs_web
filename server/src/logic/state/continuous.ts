@@ -39,6 +39,7 @@ import {
     LABELED_KEYWORDS,
     onlyColors,
     battlers,
+    countSymbols,
 } from "../../../../shared/rules"
 
 // 期間つき効果を一覧に記録する（docs/design/TIMED_EFFECTS.md）。一覧への追加はここだけにし、記録したら必ず個体の写しを作り直す
@@ -228,6 +229,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
             delete inst.grantedMagicNegate
             delete inst.alsoCostsContinuous
             delete inst.costDeltaContinuous
+            delete inst.costAsContinuous
             delete inst.alsoCostsWhenDestroyed
             delete inst.treatedAsVanillaContinuous
             delete inst.effectsDisabledContinuous
@@ -641,16 +643,24 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     continue
                 }
                 if (effect.kind === "costDelta") {
-                    // 継続的な「コスト+N」（BS11-017 ムシャツバメLv2-3）
+                    // 継続的な「コスト+N」（BS11-017 ムシャツバメLv2-3）／「コストNとして扱う」（BS25-008 アパト）
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    if (effect.lentOnly && !isVirtualSource(source)) continue
                     if (effect.phaseTurn) {
                         if (state.phase !== effect.phaseTurn.phase) continue
                         if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
                         if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
                     }
-                    for (const spirit of effect.target === "self" ? [source] : player.field.spirits) {
+                    const kindList = effect.kinds ?? ["spirit"]
+                    const costDeltaTargets = effect.target === "self"
+                        ? [source]
+                        : [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
+                    for (const spirit of costDeltaTargets) {
+                        if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
+                        if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
                         noteCoverage(effect, "costDelta")
-                        spirit.costDeltaContinuous = (spirit.costDeltaContinuous ?? 0) + effect.amount
+                        if (effect.setTo !== undefined) spirit.costAsContinuous = effect.setTo
+                        else spirit.costDeltaContinuous = (spirit.costDeltaContinuous ?? 0) + (effect.amount ?? 0)
                     }
                     continue
                 }
@@ -831,6 +841,9 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         ) {
                             continue
                         }
+                    } else if ("ownColorSymbolsAtLeast" in effect.condition) {
+                        // 【連鎖：条件《青シンボル》】[青][青]：自分のフィールドの指定色のシンボルがN個以上の間だけ（BS25-X01-2）
+                        if (countSymbols(player, [effect.condition.ownColorSymbolsAtLeast.color]) < effect.condition.ownColorSymbolsAtLeast.count) continue
                     } else {
                         // 斬竜刀のガイ：自分か相手のどちらかのフィールドに指定色のスピリットがいる間有効
                         const color = effect.condition.anyFieldHasColorSpirit
@@ -882,23 +895,29 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     // keyword一致のエントリがあるか。レベル・付与は見ない）。
                     // ラベル系キーワード（【連鎖】等）は効果の見出しの keyword フィールドで判定し、
                     // 現在Lvで「持つ」（Q774。BS19-096）
-                    for (const spirit of player.field.spirits) {
+                    // kinds 指定時（BS25-050）は対象にアルティメットも含め、一時付与・継続付与で
+                    // 得たキーワードも「持つ」に含める（確定規則2026-09-25。「元から・付与されたもの」）
+                    const kindList = effect.kinds ?? ["spirit"]
+                    const subjects = [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
+                    for (const spirit of subjects) {
                         if (effect.attackerOnly && spirit.instanceId !== state.battle?.attackerInstanceId) continue
                         const hasStaticKeyword =
                             getCard(spirit.cardId).effects.some((e) => e.kind === "keyword" && e.outsideFieldOnly !== true && e.keyword === effect.keywordFilter) ||
                             (effect.keywordFilter !== undefined && LABELED_KEYWORDS.has(effect.keywordFilter) && spiritHasLabeledKeyword(state, pid, spirit, effect.keywordFilter))
-                        if (!hasStaticKeyword) continue
+                        if (!hasStaticKeyword && !(effect.kinds !== undefined && effect.keywordFilter !== undefined && spiritHasKeyword(state, pid, spirit, effect.keywordFilter))) continue
                         noteCoverage(effect, "levelAs")
                         spirit.levelAsContinuous = resolveTreatAs(effect.treatAs, spirit)
                     }
                 } else if (effect.target === "ownSpiritsByFamily") {
                     // マッスルチャージ：familyFilterの系統（配列＝OR）を持つ持ち主のスピリットすべてを
                     // それぞれの最高Lvとして扱う（BS06。matchesFamilyFilterはtempKeywords等の付与も考慮する）
-                    // kinds でアルティメットも対象に含める（BS24-053「自分のアルティメットすべてのLvを」）
+                    // kinds でアルティメットも対象に含める（BS24-053「自分のアルティメットすべてのLvを」）。
+                    // nameContains は kinds:["ultimate"] と併用できる（BS25-005「カード名に「ガイ・アスラ」と入っている自分のアルティメットすべてをLv6として扱う」）
                     const kindList = effect.kinds ?? ["spirit"]
                     const subjects = [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
                     for (const spirit of subjects) {
                         if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
+                        if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                         noteCoverage(effect, "levelAs")
                         spirit.levelAsContinuous = resolveTreatAs(effect.treatAs, spirit)
                     }

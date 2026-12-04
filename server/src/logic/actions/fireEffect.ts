@@ -3,7 +3,7 @@
 import { entryActive } from "../../../../shared/rules/effectStop"
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
-import { getCard, log, pushResumeFrames } from "../GameState"
+import { getCard, log, pushResumeFrames, resolveInOrder } from "../GameState"
 import { fireSummonTrigger, fireTrigger, requestChoice, resolveAction } from "../EffectModules"
 import { summonedByBurst } from "../triggers"
 import { requestCardChoice, targetableSpirits } from "../targeting"
@@ -54,6 +54,28 @@ const fireBunshinHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
     const { state, owner, self, sourceName } = ctx
     const pool = action.ofSelf ? (self ? [self] : []) : state.players[owner].field.spirits
     const candidates = pool.filter((s) => bunshinEntries(state, owner, s).length > 0)
+    // すべて：候補の【分身】を発揮する（BS25-023「自分のスピリットすべての【分身】を発揮できる」）。
+    // Q4776「はい、同時に発揮するので、ターンプレイヤーが順番を指定して解決してください。」：
+    // 2体以上なら解決順をターンプレイヤーが選ぶ（誘発の順番選びと同じ列。1体なら聞かない）
+    if (action.all) {
+        const ids = action.instanceIds ?? candidates.map((s) => s.instanceId)
+        if (ids.length === 0) {
+            log(state, `${sourceName}：【分身】を発揮できる自分のスピリットがいなかった。`)
+            return
+        }
+        resolveInOrder(state, ids, {
+            skip: (id) => !candidates.some((s) => s.instanceId === id),
+            resolve: (id) => {
+                const inst = candidates.find((s) => s.instanceId === id)
+                if (!inst) return
+                log(state, `${sourceName}：${getCard(inst.cardId).name}の【分身】を発揮させる。`)
+                for (const e of bunshinEntries(state, owner, inst)) ctx.resolve(e.action)
+            },
+            frame: (id) => ({ kind: "action", selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: { ...action, instanceIds: [id] } }),
+            askOrder: { pid: state.turnPlayer, label: (id) => `${getCard(candidates.find((s) => s.instanceId === id)!.cardId).name}の【分身】`, key: (id) => id },
+        })
+        return
+    }
     // targetInstanceId は選択の答えとして戻ってきたとき（awaitingPick）だけ読む：初回の selfMode:"source" の誘発ではイベントの相手（召喚されたブレイヴ等）が入っている
     const chosenId = action.chosenId ?? (action.awaitingPick ? ctx.targetInstanceId : undefined)
     const inst = chosenId !== undefined ? candidates.find((s) => s.instanceId === chosenId) : candidates.length === 1 || !state.interactiveTargets ? candidates[0] : undefined
@@ -86,7 +108,10 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
 
     // すべて：開始時点の個体を順に。途中で場を離れた個体は飛ばし、選択で中断したら残りを積む
     if (action.all) {
-        const ids = action.instanceIds ?? player.field.spirits.filter((s) => effectGroups(state, owner, s, action.trigger).length > 0).map((s) => s.instanceId)
+        // filter（excludeSelf 等）は「すべて」でも尊重する（BS25-017「[冥猫蛇アイニ]以外の自分のスピリットすべて」）
+        const allFilter = action.trigger === "onBlock" ? {} : normalizeFilter(ctx, action)
+        if (allFilter === SELF_REQUIRED) return
+        const ids = action.instanceIds ?? player.field.spirits.filter((s) => matchesTarget(state, owner, s, allFilter, self?.instanceId) && effectGroups(state, owner, s, action.trigger).length > 0).map((s) => s.instanceId)
         if (ids.length === 0) {
             log(state, `${sourceName}：発揮できる効果を持つ自分のスピリットがいなかった。`)
             return

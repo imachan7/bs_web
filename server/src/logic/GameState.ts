@@ -519,7 +519,7 @@ function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind
     if (typeof a.cardId === "string" && CARD_DB.has(a.cardId)) return { cardId: a.cardId }
     const self = first.selfInstanceId !== null ? findInstanceAnywhere(state, first.selfInstanceId) : undefined
     // 破壊されたカード自身の『破壊時』『バトルで破壊されたとき』は、そのカードの該当する最初のエントリの文を出す
-    const ownTrigger = first.action.type === "resolveOwnDestroyTriggers" ? "onDestroy" : first.action.type === "resolveOwnBattleLoseTriggers" ? "onBattleLose" : undefined
+    const ownTrigger = first.action.type === "resolveOwnDestroyTriggers" ? "onDestroy" : first.action.type === "resolveOwnBattleLoseTriggers" ? "onBattleLose" : first.action.type === "resolveOwnVanishTriggers" ? "onVanish" : undefined
     if (self && ownTrigger !== undefined) {
         const entry = getCard(self.cardId).effects.find((e) => "trigger" in e && e.trigger === ownTrigger)
         if (entry) return { cardId: self.cardId, effectId: entry.id }
@@ -576,9 +576,34 @@ export function resolveBattleEndActions(state: GameState): void {
     const reserved = state.battleEndActions ?? []
     if (reserved.length === 0) return
     state.battleEndActions = []
-    for (const r of reserved) {
+    for (let i = 0; i < reserved.length; i++) {
+        const r = reserved[i]!
         if (state.winner) break
         resolveAction(state, r.ownerPid, null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
+        // 予約の解決が選択待ちで止まったら（分離した分身にコアを置く選ぶなど）、残りは同じ段の続きで解決する
+        if (state.pendingChoice) {
+            const rest = reserved.slice(i + 1)
+            if (rest.length > 0) state.battleEndActions = [...rest, ...(state.battleEndActions ?? [])]
+            return
+        }
+    }
+}
+
+// atBattleResolve の予約（BS25-X05）を解決する。バトル解決の先頭（BP を比べる前・ライフを減らす前）に呼ぶ
+export function resolveBattleResolveActions(state: GameState): void {
+    const reserved = state.battleResolveActions ?? []
+    if (reserved.length === 0) return
+    state.battleResolveActions = []
+    for (let i = 0; i < reserved.length; i++) {
+        const r = reserved[i]!
+        if (state.winner) break
+        resolveAction(state, r.ownerPid, null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
+        // 予約の解決が選択待ちで止まったら、残りは同じ段の続きで解決する
+        if (state.pendingChoice) {
+            const rest = reserved.slice(i + 1)
+            if (rest.length > 0) state.battleResolveActions = [...rest, ...(state.battleResolveActions ?? [])]
+            return
+        }
     }
 }
 
@@ -587,6 +612,9 @@ export function clearBattle(state: GameState): void {
     // バトル終了時の段を通らずにバトルが終わる経路（endBattle アクションなど）で予約が残っていたら、
     // ここで解決する（残すと次のバトルに持ち越すため）
     resolveBattleEndActions(state)
+    // atBattleResolve の予約は「バトル解決時」を待つ予約なので、解決を待たずにバトルが終わったときは
+    // 発揮させずに捨てる（バトル解決の先頭で解決済みなら空になっている）
+    state.battleResolveActions = []
     // until:"attack"（「ターンに1回だけブロックされない」）は、そのスピリットのアタックの解決（＝このバトルの終了）で使い切る。
     // ブロックされずライフに通った場合もここを通る
     const attackerId = state.battle?.attackerInstanceId

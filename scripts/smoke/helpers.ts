@@ -552,7 +552,7 @@ export function playerHas(state: GameState, pid: PlayerId, type: string): boolea
 export function lockedFor(state: GameState, pid: PlayerId, lock: "flash" | "burst" | "magic"): boolean {
     return timedContentsFor(state, pid).some((c) => c.type === "battleLock" && c.lock === lock) || battleLockedByConstraint(state, pid, lock)
 }
-export type { GameAction, GameState, PlayerId }
+export type { CardInstance, GameAction, GameState, PlayerId }
 
 // 効果召喚の「置くコアの数（Lv）」の待ちが出ていたら options[0]（Lv1）で答える。答えたら true
 export function answerCoreLevel(state: GameState, pid: PlayerId): boolean {

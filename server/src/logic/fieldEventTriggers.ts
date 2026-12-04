@@ -21,6 +21,20 @@ import { derivedHoldId, holdDerived } from "./derivedSettle"
 // 主体がアルティメット自身の出来事（主体の既定がスピリットでも止めない）
 const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "ownUltimateBattled", "opponentUltimateAttacked", "ownUltimateAttacked"])
 
+// カードの効果の中に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるか。
+// sequence・if・pay などに入れ子になった action まで辿る（magicHasEndAttackStep の判定。BS25-011）
+function treeHasEndAttackStep(node: unknown): boolean {
+    if (Array.isArray(node)) return node.some(treeHasEndAttackStep)
+    if (!node || typeof node !== "object") return false
+    const type = (node as { type?: unknown }).type
+    if (type === "endAttackStep" || type === "endAttackStepAfterBattle") return true
+    return Object.values(node).some(treeHasEndAttackStep)
+}
+// 使ったタイミング（メイン／フラッシュ）の効果だけを見る。条件で不発だった場合までは見ない（選択式のマジックで終了を持つものはプールに無い）
+function cardHasEndAttackStep(cardId: string, timing: string | undefined): boolean {
+    return getCard(cardId).effects.some((e) => (timing === undefined || (e as { timing?: string }).timing === timing) && treeHasEndAttackStep(e))
+}
+
 // フィールドイベント誘発：「フィールド上の他の何かに起きたこと」に対してネクサス／スピリットが反応する。
 //   ownLifeDamaged: pid のライフが（相手によって）減らされたとき
 //   ownSpiritDestroyed: pid のスピリットが破壊（または消滅）されたとき
@@ -151,6 +165,8 @@ export function fireFieldEventTriggers(
         bySoku?: boolean
         // 同上：《継召》で召喚されたか（keishoSummonOnly の判定に使う。26RBS02-079）
         byKeisho?: boolean
+        // 同上：召喚の由来（CardInstance.summonedBy。【招雷】は "shorai"。shoraiSummonOnly の判定に使う。BS25-X02）
+        summonedBy?: string | undefined
         // event: "ownSpiritDestroyed" 限定：消滅（維持コア割れ）で、その原因が相手の効果だったか（byOpponentVanishOnly の判定に使う。26RBS02-079）
         vanishedByOpponent?: boolean
         // 同上：手札からの召喚だったか（fromHandOnly の判定に使う。BS11-X05 魔導双神ジェミナイズ）
@@ -225,14 +241,16 @@ export function fireFieldEventTriggers(
         repeatTimes: number
         groupOnce?: string
     }[] = []
-    // noStackByName（「この効果は重複しない」）の重複確認用。誘発が確定した候補だけを数える
+    // uniqueByName（「この効果は重複しない」）の重複確認用。誘発が確定した候補だけを数える
     const noStackSeen = new Set<string>()
     for (const inst of instances) {
         if (excludeInstanceIds?.includes(inst.instanceId)) continue
         // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4。part699 R6）
         if (!canFireWhileWaiting(inst, event)) continue
         const card = getCard(inst.cardId)
-        const level = currentLevel(inst).level
+        // 消滅待機の個体は、取り除き直前のLvでエントリの発揮判定をする（PENDING_STATE §1「消滅の待機は直前のLvで解決する」）
+        const waitLevel = inst.waiting?.kind === "vanish" ? inst.waiting.levelAtVanish : undefined
+        const level = waitLevel ?? currentLevel(inst).level
         const grantedEntries = timedContentsOn(state, inst).flatMap((c) =>
             c.type === "grantEntry" ? ("entry" in c ? [c.entry] : getCard(c.cardId).effects.filter((e) => e.id === c.effectId)) : [],
         )
@@ -390,6 +408,15 @@ export function fireFieldEventTriggers(
             // 自分の効果による破壊・発生源が不明な破壊・バトルでの破壊では発火しない（「相手によって」は byOpponentOnly）
             if (effect.byOpponentEffectOnly && !(eventInfo?.byOpponentEffect && !eventInfo.byBattle)) continue
             if (effect.opponentEffectSourceTypes && event !== "ownSpiritReturned" && !(eventInfo?.destroySourceType !== undefined && effect.opponentEffectSourceTypes.includes(eventInfo.destroySourceType))) continue
+            // 「スピリット/アルティメットの効果で消滅/破壊されたとき」（BS25-002 Q4733）：両陣営の効果で、バトルは含まない。
+            // 破壊は待機の context.sourceType、消滅は coreRemoval.srcType を見る。原因が分からないときは発火しない側に倒す
+            if (effect.removedByEffectSourceTypes !== undefined && event === "ownSpiritDestroyed") {
+                const subj = selfOverride?.inst
+                const w = subj?.waiting
+                const srcType = w?.kind === "destroy" ? w.context?.sourceType : w?.kind === "vanish" ? w.coreRemoval?.srcType : undefined
+                if (w === undefined || srcType === undefined || !effect.removedByEffectSourceTypes.includes(srcType)) continue
+                if (w.kind === "destroy" && w.context?.battle !== undefined) continue
+            }
             if (event === "ownSpiritReturned" && effect.opponentEffectSourceTypes && !(eventInfo?.returnSourceType !== undefined && effect.opponentEffectSourceTypes.includes(eventInfo.returnSourceType))) continue
             // 「相手の〜の効果で増えたとき」：効果の持ち主が発生源の持ち主でないことも見る
             if (event === "coresGainedFromVoid" && effect.opponentEffectSourceTypes && eventInfo?.causePid === pid) continue
@@ -436,6 +463,8 @@ export function fireFieldEventTriggers(
             // 相手のマジック使用（氷の女神フリッグ）：コスト／タイミングの一致で絞る
             if (effect.magicCostEquals !== undefined && eventInfo?.magicCost !== effect.magicCostEquals) continue
             if (effect.magicTiming !== undefined && eventInfo?.magicTiming !== effect.magicTiming) continue
+            // 「アタックステップを終了する」効果を持つマジックか（BS25-011。効果の中身まで見るので magicCostEquals 等の別軸）
+            if (effect.magicHasEndAttackStep && !(eventInfo?.magicCardId !== undefined && cardHasEndAttackStep(eventInfo.magicCardId, eventInfo.magicTiming))) continue
             // 「このスピリットが疲労したとき」（スクルディア）：イベント対象が発生源自身のときだけ
             // eventTargetIsSelf：「このスピリットが」＝inst自身が対象のとき。inst が合体中のブレイヴ自身なら
             // 「このスピリット」はホスト（合体スピリット。1体として振る舞う）を指す（selfMode:"source"と同じ考え方。
@@ -465,6 +494,8 @@ export function fireFieldEventTriggers(
             if (effect.sokuSummonOnly && eventInfo?.bySoku !== true) continue
             if (effect.subjectNotInBattle && (selfOverride === undefined || selfOverride.inst.instanceId === state.battle?.attackerInstanceId || selfOverride.inst.instanceId === state.battle?.blockerInstanceId)) continue
             if (effect.keishoSummonOnly && eventInfo?.byKeisho !== true) continue
+            // 【招雷】の効果で召喚されたときのみ（BS25-X02-2）
+            if (effect.shoraiSummonOnly && eventInfo?.summonedBy !== "shorai") continue
             if (effect.byOpponentVanishOnly && eventInfo?.vanishedByOpponent !== true) continue
             if (effect.fromHandOnly && eventInfo?.fromHand !== true) continue
             // 「コストを支払って」使用されたときのみ（BS11-X05 魔導双神ジェミナイズLv2-3）。
@@ -520,6 +551,9 @@ export function fireFieldEventTriggers(
                 } else if ("lastMilledHasMagic" in effect.condition) {
                     // PX10 導魔神姫ジェラルディー：破棄されたカードにマジックが含まれるときのみ（state.lastDeckMill）
                     if (!(state.lastDeckMill?.cardIds ?? []).some((id) => getCard(id).type === "magic")) continue
+                } else if ("lastMilledHasUltimate" in effect.condition) {
+                    // BS25-054：破棄されたカードにアルティメットカードが含まれるときのみ（state.lastDeckMill）
+                    if (!(state.lastDeckMill?.cardIds ?? []).some((id) => getCard(id).type === "ultimate")) continue
                 } else if ("lastFunsaiHasSpirit" in effect.condition) {
                     // BS11-042 海賊ラッコルセア：直前の【粉砕】で破棄したカードの中にスピリットカードがあったときのみ
                     // （triggered.conditionの同名軸と同じ判定。GameState.lastFunsai）
@@ -579,7 +613,7 @@ export function fireFieldEventTriggers(
                     ? `${onceEventOf}|${inst.instanceId}:${effect.id}` // 出来事ごとに1回（効果の出口で別の出来事が1本の列に並ぶ）
                     : undefined
             // 「この効果は重複しない」：同じ持ち主の同名の発生源の同じ効果idが、この出来事で既に候補に入っていたら出さない
-            if (effect.noStackByName) {
+            if (effect.uniqueByName) {
                 const key = `${pid}:${card.name}:${effect.id}`
                 if (noStackSeen.has(key)) continue
                 noStackSeen.add(key)

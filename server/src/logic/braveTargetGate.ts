@@ -22,15 +22,16 @@ export function affectableBraves(ctx: BraveProbeCtx, pid: PlayerId, host: CardIn
 }
 
 // 相手の合体スピリット（ホストがスピリット）1体について、破壊できるブレイヴの一覧
-export function destroyableBravesOfHost(ctx: BraveProbeCtx, host: CardInstance, scope: Scope, braveFilter?: ResolvedTargetFilter): CardInstance[] {
-    const { state, opp, self } = ctx
-    const braves = bravesOf(state.players[opp], host).filter((b) => braveFilter === undefined || matchesTarget(state, opp, b, braveFilter, self?.instanceId))
-    return affectableBraves(ctx, opp, host, "destroy", scope, braves)
+// pid＝ホストの持ち主。省略時は ctx.opp（side:"both" のときだけ指定する）
+export function destroyableBravesOfHost(ctx: BraveProbeCtx, host: CardInstance, scope: Scope, braveFilter?: ResolvedTargetFilter, pid: PlayerId = ctx.opp): CardInstance[] {
+    const { state, self } = ctx
+    const braves = bravesOf(state.players[pid], host).filter((b) => braveFilter === undefined || matchesTarget(state, pid, b, braveFilter, self?.instanceId))
+    return affectableBraves(ctx, pid, host, "destroy", scope, braves)
 }
 
 // 相手の合体スピリット（ホストがスピリット）のうち、破壊できるブレイヴを1つ以上持つホストの一覧
-export function destroyBraveHostCandidates(ctx: BraveProbeCtx, scope: Scope, braveFilter?: ResolvedTargetFilter): CardInstance[] {
-    return targetableSpirits(ctx.state, ctx.opp, (host) => destroyableBravesOfHost(ctx, host, scope, braveFilter).length > 0)
+export function destroyBraveHostCandidates(ctx: BraveProbeCtx, scope: Scope, braveFilter?: ResolvedTargetFilter, pid: PlayerId = ctx.opp): CardInstance[] {
+    return targetableSpirits(ctx.state, pid, (host) => destroyableBravesOfHost(ctx, host, scope, braveFilter, pid).length > 0)
 }
 
 // 実際に適用する前の関所：ホスト→ブレイヴの順に耐性を通し、受けるブレイヴを返す。

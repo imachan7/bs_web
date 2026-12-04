@@ -12,6 +12,7 @@ import { effectSources, currentLevel } from "./level"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import { timedContentsOn } from "./constraints"
+import { countSymbols } from "./symbols"
 
 export type HeadingSide = "attack" | "block"
 type Headed = { trigger: TriggerEvent; heading?: "attack" | "block" | "attackOrBlock" }
@@ -67,12 +68,15 @@ export function headingRewritesOn(board: Board, ownerPid: PlayerId, inst: CardIn
 
 // kind:"blockTriggersAsAttackGrant"（発生源の持ち主のスピリットに効く）
 function blockTriggersAsAttack(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
+    // 「スピリット」の効果なのでアルティメットの『ブロック時』は書き換えない（ULTIMATE_PLAN B1。BS25-X01-2）
+    if (card(inst.cardId).type === "ultimate") return false
     for (const source of effectSources(board, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "blockTriggersAsAttackGrant") continue
             if (!entryActive(board, ownerPid, source, effect, level)) continue
             if (effect.whileOwnBurstSet === true && !board.players[ownerPid].burstSet) continue
+            if (effect.condition && countSymbols(board.players[ownerPid], [effect.condition.ownColorSymbolsAtLeast.color]) < effect.condition.ownColorSymbolsAtLeast.count) continue
             if (effect.phaseTurn) {
                 const { phase, turn } = effect.phaseTurn
                 if (board.phase !== phase) continue

@@ -49,6 +49,16 @@ export function recordCores(state: GameState, n: number, scope: string = current
     state.lastCores = { ...(state.lastCores ?? {}), [scope]: n }
 }
 
+// placeCores のうち複数取り元（ownSpirits・life・to:"self" 等）を扱う経路（placeCoresGather）が実際に置いたコアの数。
+// 単一取り元の placeCores（from:"void" など）は記録しない（BS25-X03-2 の「コアが1個以上置かれたら」用）
+export function recordPlacedCores(state: GameState, n: number, scope: string = currentRecordScope(state)): void {
+    state.lastPlacedCores = { ...(state.lastPlacedCores ?? {}), [scope]: n }
+}
+
+export function lastPlacedCoresOf(state: GameState, scope: string = currentRecordScope(state)): number {
+    return state.lastPlacedCores?.[scope] ?? 0
+}
+
 export function recordEmptiedSpirits(state: GameState, n: number, scope: string = currentRecordScope(state)): void {
     state.lastEmptiedSpirits = { ...(state.lastEmptiedSpirits ?? {}), [scope]: n }
 }

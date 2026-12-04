@@ -263,7 +263,9 @@ export function pickOwnKeywordTarget(
     owner: PlayerId,
     targetInstanceId?: string,
 ): CardInstance | null {
-    const mine = state.players[owner].field.spirits
+    // アルティメットも対象に取れる（コストを変える効果がアルティメットに当たることは今まで無かったので
+    // スピリットだけ探していた。対象指定時しか当たらないので既存の自動選択の順は変わらない）
+    const mine = [...state.players[owner].field.spirits, ...state.players[owner].field.ultimates]
     if (targetInstanceId) {
         return mine.find((s) => s.instanceId === targetInstanceId) ?? null
     }

@@ -39,6 +39,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     clash: { id: "clash", label: "激突" },
     armor: { id: "armor", label: "装甲" },
     heavyArmor: { id: "heavyArmor", label: "重装甲" },
+    superArmor: { id: "superArmor", label: "超装甲" },
     jugeki: { id: "jugeki", label: "呪撃" },
     funsai: { id: "funsai", label: "粉砕" },
     daifunsai: { id: "daifunsai", label: "大粉砕" },
@@ -66,6 +67,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     kyoka: { id: "kyoka", label: "強化" },
     bunshin: { id: "bunshin", label: "分身" },
     batto: { id: "batto", label: "抜刀" },
+    shorai: { id: "shorai", label: "招雷" },
 }
 
 // キーワードの**包含関係**：左のキーワードを参照する効果は、右のキーワードを持つ個体にも当たる。
@@ -384,7 +386,7 @@ export function instBaseCost(inst: CardInstance): number {
     // 両方が同時に載ることは現状ない（ネクサス限定 vs ブレイヴ限定）が、優先順位は明示しておく
     return Math.max(
         0,
-        (inst.braveStatsAsContinuous?.cost ?? inst.asSpiritThisTurn?.cost ?? card(inst.cardId).cost) +
+        (inst.costAsContinuous ?? inst.braveStatsAsContinuous?.cost ?? inst.asSpiritThisTurn?.cost ?? card(inst.cardId).cost) +
             instCostDelta(inst),
     )
 }

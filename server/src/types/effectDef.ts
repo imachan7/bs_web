@@ -32,6 +32,7 @@ export type EffectDef =
           kyoka?: "bpDestroy" | "coreRemove" | "exhaust" | "refresh" | "bpMinus" | "deckMill" // 強化用: 数値を足す効果の種類（BS19_PLAN §2.1）
           exceptUltimate?: true // 強化用: 「アルティメット以外の自分の…」。アルティメットの効果には乗らない（SD26-006。【強化】が発生源の種別を見る唯一の欄）
           triggerFamilies?: FamilyFilter // 不死用: 引き金になる自分のスピリットの系統。triggerCostsとはどちらか一致で可
+          shoraiCosts?: number[] // 招雷用: 無償召喚するスピリットカードのコスト（【招雷：コスト3/4】＝[3,4]）
       }
     | {
           id: string

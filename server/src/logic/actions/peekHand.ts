@@ -18,6 +18,8 @@ const peekOpponentHandHandler: ActionHandler<"peekOpponentHand"> = (ctx) => {
     const peeked = target.hand[Math.floor(Math.random() * target.hand.length)]!
     if (!player.peekedOpponentCardIds) player.peekedOpponentCardIds = []
     player.peekedOpponentCardIds.push(peeked)
+    // 見たカードを lastMoved に載せる（peekOpponentBurst と同じ形。直後の maxCostAsLast が「そのコスト以下」を読める。BS25-083）
+    recordMoved(state, [peeked])
     // ログには**カード名を出さない**（両者が読むため。見た本人は PlayerView から知る）
     log(state, `${player.name}は${target.name}の手札1枚の内容を見た。`)
 }

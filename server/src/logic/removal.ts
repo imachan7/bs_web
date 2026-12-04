@@ -358,6 +358,18 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
             first: true,
         })
     }
+    if (cause === "deplete" && hasOwnTrigger(state, ownerPid, inst, "onVanish")) {
+        // 消滅の列の①「消滅したカード自身の『消滅時』」。byOpponent は消滅待機の byOpponent（相手の効果でコアが0個になった）
+        extraItems.push({
+            key: `selfOnVanish:${inst.instanceId}`,
+            label: `${player.name}の${master.name}（消滅時）`,
+            action: { type: "resolveOwnVanishTriggers", instanceId: inst.instanceId, ...(inst.waiting?.kind === "vanish" && inst.waiting.byOpponent === true ? { byOpponent: true } : {}) },
+            selfInstanceId: inst.instanceId,
+            actorPid: ownerPid,
+            requiresPendingDestructionOf: inst.instanceId,
+            first: true,
+        })
+    }
     if (cause === "destroy" && context?.battleLoser && hasOwnTrigger(state, ownerPid, inst, "onBattleLose")) {
         extraItems.push({
             key: `selfBattleLose:${inst.instanceId}`,
@@ -648,7 +660,7 @@ export function resumeDestroyCommit(
 }
 
 // 合体中のブレイヴの【合体時】も含める（含めないと、ホストが破壊時効果を持たない合体スピリットでブレイヴ側が発揮しない。BS15-055）
-function hasOwnTrigger(state: GameState, pid: PlayerId, inst: CardInstance, trigger: "onDestroy" | "onBattleLose"): boolean {
+function hasOwnTrigger(state: GameState, pid: PlayerId, inst: CardInstance, trigger: "onDestroy" | "onBattleLose" | "onVanish"): boolean {
     return (
         [inst, ...bravesOf(state.players[pid], inst)].some((src) => getCard(src.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === trigger)) ||
         hasGrantedTrigger(state, pid, inst, trigger)
@@ -823,7 +835,7 @@ export function commitPendingDestruction(
     delete inst.waiting
     // 合体していたブレイヴを外す（§6.1.1）。**コアを移した後**に呼ぶ：
     // ホストのコアがリザーブに入ってからブレイヴに置くのが正しい順（§6.3.1）
-    detachBravesOnLeave(state, ownerPid, inst, false, "trash", braveCantRemain)
+    detachBravesOnLeave(state, ownerPid, inst, false, "trash", braveCantRemain, commitContext?.braveRemainedAction)
     separateBravesOverLimit(state)
 }
 
@@ -1002,16 +1014,16 @@ export function applyHandFreeSummon(
     summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index)
 }
 
-// アルティメットが召喚されたときの、手札の「自分のアルティメットが召喚されたとき、コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。SD28-X02）
-export function ultimateSummonedHandItems(state: GameState, pid: PlayerId): CollectedTrigger[] {
+// 自分の召喚をきっかけにした、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q19150）
+export function ownSummonedHandItems(state: GameState, pid: PlayerId, when: "ultimateSummoned" | "shoraiSummoned"): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     for (const cardId of state.players[pid].hand) {
         if (zoneSpiritEffectsDisabled(state, cardId)) continue
-        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnOwnUltimateSummoned")
+        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnOwnSummoned" && e.when === when)
         if (!effect) continue
-        noteCoverage(effect, "freeSummonFromHandOnOwnUltimateSummoned")
+        noteCoverage(effect, "freeSummonFromHandOnOwnSummoned")
         items.push({
-            key: `handFreeSummonOnUltimate:${pid}:${cardId}`,
+            key: `handFreeSummonOn:${when}:${pid}:${cardId}`,
             label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
             frame: { kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "resolveHandFreeSummon", pid, cardId } },
             run: () => resolveHandFreeSummon(state, pid, cardId),
@@ -1373,6 +1385,7 @@ export function commitPendingNexusDestruction(
         return false
     }
     player.field.nexuses.splice(index, 1)
+    trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS25-069。トラッシュでは下のカードが先）
     player.trashCards.push(inst.cardId)
     // 案B-inside: 先に[ソウルコア]を退避させる（soulCoreLeavesFieldがinst.coresの数値も動かす）
     soulCoreLeavesField(player, inst)
@@ -1395,6 +1408,7 @@ export function returnNexusToHand(
     const inst = player.field.nexuses[index]
     if (!inst) return
     player.field.nexuses.splice(index, 1)
+    trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS25-069）
     // 案B-inside: 先に[ソウルコア]を退避させる（soulCoreLeavesFieldがinst.coresの数値も動かす）
     soulCoreLeavesField(player, inst)
     player.reserve += inst.cores
@@ -1418,6 +1432,7 @@ export function returnNexusToDeckBottom(
     const inst = player.field.nexuses[index]
     if (!inst) return
     player.field.nexuses.splice(index, 1)
+    trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS25-069）
     // 案B-inside: 先に[ソウルコア]を退避させる（soulCoreLeavesFieldがinst.coresの数値も動かす）
     soulCoreLeavesField(player, inst)
     player.reserve += inst.cores
@@ -1439,6 +1454,7 @@ export function returnNexusToDeckTop(
     const inst = player.field.nexuses[index]
     if (!inst) return
     player.field.nexuses.splice(index, 1)
+    trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS25-069）
     // 案B-inside: 先に[ソウルコア]を退避させる（soulCoreLeavesFieldがinst.coresの数値も動かす）
     soulCoreLeavesField(player, inst)
     player.reserve += inst.cores

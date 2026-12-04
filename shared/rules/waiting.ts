@@ -28,6 +28,7 @@ export function isReturnWaiting(inst: MaybeInst): boolean {
 const LEAVE_RELATED_TRIGGERS = new Set<string>([
     // その個体自身の誘発
     "onDestroy",
+    "onVanish",
     "onBattleWin", // 「BPを比べ相手のスピリットだけを破壊したとき」（破壊したとき。改訂文の例2）
     "onBattleDestroy",
     "onBattleLose",

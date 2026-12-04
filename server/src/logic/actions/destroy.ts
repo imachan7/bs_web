@@ -165,11 +165,12 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
         ...(action.braveCantRemain ? { braveCantRemain: true as const } : {}),
         ...(action.forbidOpponentDestroyBurst ? { forbidOpponentDestroyBurst: true as const } : {}),
+        ...(action.ifBraveRemained ? { braveRemainedAction: { actorPid: owner, action: action.ifBraveRemained } } : {}),
     }
     const marked = Object.keys(marks).length > 0
     const destroyContext = marked ? { ...ctx.destroyContext, ...marks } : ctx.destroyContext
-    // all／anySide など ctx.destroyContext を直接読む経路にも印を届ける
-    if (marked && !(Object.keys(marks) as (keyof DestroyContext)[]).every((k) => ctx.destroyContext?.[k] === true)) return destroyHandler({ ...ctx, destroyContext }, action)
+    // all／anySide など ctx.destroyContext を直接読む経路にも印を届ける（印は true かオブジェクトなので、鍵の有無で再入済みを見る）
+    if (marked && !(Object.keys(marks) as (keyof DestroyContext)[]).every((k) => ctx.destroyContext?.[k] !== undefined)) return destroyHandler({ ...ctx, destroyContext }, action)
         if (action.all) {
             destroyAllTargets(ctx, action)
             return
@@ -1327,6 +1328,14 @@ const resolveOwnBattleLoseTriggersHandler: ActionHandler<"resolveOwnBattleLoseTr
     fireTrigger(state, found.pid, found.inst, "onBattleLose")
 }
 
+// 消滅で誘発した効果の列の「消滅したカード自身の『消滅時』ぜんぶ」1グループ分。消滅の待機が解けていたら発揮しない
+const resolveOwnVanishTriggersHandler: ActionHandler<"resolveOwnVanishTriggers"> = (ctx, action) => {
+    const { state } = ctx
+    const found = findSpiritAny(state, action.instanceId)
+    if (!found || found.inst.waiting?.kind !== "vanish") return
+    fireTrigger(state, found.pid, found.inst, "onVanish", undefined, undefined, undefined, action.byOpponent === true)
+}
+
 // 同じ列の「フィールドに残る／戻る」1グループ分。適用できたらその破壊は無かったことになり、
 // 列に残っている項目は requiresPendingDestructionOf のガードで空振りする
 const applyReviveOnDestroyHandler: ActionHandler<"applyReviveOnDestroy"> = (ctx, action) => {
@@ -1462,6 +1471,7 @@ const handlers = {
     resolveHandFreeSummon: resolveHandFreeSummonHandler,
     resolveOwnDestroyTriggers: resolveOwnDestroyTriggersHandler,
     resolveOwnBattleLoseTriggers: resolveOwnBattleLoseTriggersHandler,
+    resolveOwnVanishTriggers: resolveOwnVanishTriggersHandler,
     applyReviveOnDestroy: applyReviveOnDestroyHandler,
     applyNexusReviveOnDestroy: applyNexusReviveOnDestroyHandler,
     destroyBlockerAfterBattle: destroyBlockerAfterBattleHandler,

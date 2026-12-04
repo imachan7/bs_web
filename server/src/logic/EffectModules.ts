@@ -1,6 +1,7 @@
 // キーワード効果・誘発効果ハンドラの集約と実行
 // キーワードごとの処理は keywords/（【バースト】は keywords/burst.ts）、デッキ破棄は zones/mill.ts、疲労・回復は state/exhaust.ts、
 // 継続効果の再計算は state/continuous.ts、対象の選び方と選択待ちの発行は targeting.ts、召喚時の誘発と無償召喚は summon.ts に分けてある。
+import { trashUnderCards } from "./zones/underCards"
 import { isTrashWaiting, isWaiting } from "../../../shared/rules/waiting"
 import { coreRemovalAllowed } from "./coreGate"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -81,7 +82,7 @@ import {
    
 } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
-import { lastCoresCount, lastDestroyedCountOf, lastDrawnCount, lastEmptiedSpiritsOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
+import { lastCoresCount, lastDestroyedCountOf, lastPlacedCoresOf, lastDrawnCount, lastEmptiedSpiritsOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
 import { checkExhaustOnCoreChange } from "./state/exhaust"
 export type { KeywordInfo }
 export { TENSHO_SUBSTITUTE_REST, TENSHO_SUBSTITUTE_DUMP, TENSHO_SUBSTITUTE_HAND, TENSHO_SUBSTITUTE_HAND_DUMP, tenshoSpecOf, tenshoCandidates, resolveTensho, fireTenshoEvent, flushPendingTenshoEvent, dumpAllCoresTensho, tenshoAfterTargetTrigger, applyTenshoSubstitute, applyTenshoSubstituteCrossSource, tenshoDumpAndDestroy } from "./keywords/tensho"
@@ -610,6 +611,7 @@ export function tryOwnLifeFloorByCost(state: GameState, pid: PlayerId): boolean 
             if (!effect.constraint.costSelfToTrash) continue
             if (!entryActive(state, pid, source, effect, level)) continue
             player.field.nexuses.splice(index, 1)
+            trashUnderCards(state, pid, source) // 下のカードは場を離れるとき破棄（BS25-069。トラッシュでは下のカードが先）
             player.trashCards.push(source.cardId)
             soulCoreLeavesField(player, source) // 案B-inside: 先に[ソウルコア]退避
             player.reserve += source.cores
@@ -754,6 +756,7 @@ export function drawStepBonusFor(state: GameState, pid: PlayerId): number {
 export function coreStepBonusFor(state: GameState, pid: PlayerId): number {
     const player = state.players[pid]
     const sources = [...battlers(player), ...player.field.nexuses]
+    const counted = new Set<string>()
     let bonus = 0
     for (const inst of sources) {
         const level = currentLevel(inst).level
@@ -761,6 +764,11 @@ export function coreStepBonusFor(state: GameState, pid: PlayerId): number {
             if (effect.kind !== "coreStepBonus") continue
             if (effect.toLife) continue // 行き先変更は coreStepToLifeActive が見る。追加コアではない
             if (!entryActive(state, pid, inst, effect, level)) continue
+            if (effect.uniqueByName === true) {
+                const name = getCard(inst.cardId).name
+                if (counted.has(name)) continue
+                counted.add(name)
+            }
             if (effect.condition) {
                 const cond = effect.condition
                 const ok =
@@ -770,7 +778,15 @@ export function coreStepBonusFor(state: GameState, pid: PlayerId): number {
                           )
                         : "ownFieldHasFamily" in cond
                           ? player.field.spirits.some((s) => spiritHasFamily(state, pid, s, cond.ownFieldHasFamily))
-                          : true
+                          : "ownFamilyCountAtLeast" in cond
+                            ? countSpiritsWeighted(
+                                  state,
+                                  pid,
+                                  pid,
+                                  (s) => matchesFamilyFilter(state, pid, s, cond.ownFamilyCountAtLeast.family),
+                                  getCard(inst.cardId).type,
+                              ) >= cond.ownFamilyCountAtLeast.count
+                            : true
                 if (!ok) continue
             }
             noteCoverage(effect, "coreStepBonus")
@@ -1103,6 +1119,7 @@ export function countEffectCounter(
     if (counter === "lastDestroyedCount") return lastDestroyedCountOf(state)
     if (counter === "lastTargetCount") return lastTargetsOf(state).length
     if (counter === "lastCores") return lastCoresCount(state)
+    if (counter === "lastPlacedCores") return lastPlacedCoresOf(state)
     if (counter === "lastEmptiedSpirits") return lastEmptiedSpiritsOf(state)
     if (counter === "lastDrawn") return lastDrawnCount(state)
     if (counter === "lastNexusCost") return lastNexusCostOf(state)

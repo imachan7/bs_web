@@ -1331,7 +1331,8 @@
   "effects": [
    {
     "id": "SD28-X02-e1",
-    "kind": "freeSummonFromHandOnOwnUltimateSummoned",
+    "kind": "freeSummonFromHandOnOwnSummoned",
+    "when": "ultimateSummoned",
     "levels": null
    },
    {

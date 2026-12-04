@@ -3,12 +3,13 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { addLifeDealt, recordLifeLoss, settleLifeZero } from "./lifeGate"
 import type { CardInstance, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
-import { clearBattle, currentLevel, findSpirit, findBattler, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveBattleEndActions, resolveInOrder } from "./GameState"
+import { clearBattle, currentLevel, findSpirit, findBattler, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveBattleEndActions, resolveBattleResolveActions, resolveInOrder } from "./GameState"
 import type { CollectedTrigger } from "./blockDeclared"
 import { destroyTargetsBatch, fireQueuedDestroyBursts } from "./removal"
 import { reserveBlockerDestroyByEntries } from "./battleEndDestroy"
 import { destroyCombinedBrave } from "./brave"
 import { destroyDenial } from "./destroyGate"
+import { tryShoraiOnBattleEnd } from "./keywords/shorai"
 import { matchesPick } from "./actions/revealAction"
 import type { EffectAttempt } from "../../../shared/rules"
 import { battlers, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, noteLifeGuardTotal, bravesOf, effectiveBp } from "../../../shared/rules"
@@ -39,6 +40,17 @@ import {
 } from "./EffectModules"
 import { finishBlockDeclaration } from "./GameEngine"
 import { startLifeDamageReplace } from "./lifeDamageReplace"
+
+// Q4774「はい、その通りです。」：バトル中のスピリットが消滅・破壊されて、分離した分身が残ったら、
+// その分身がそのバトルのアタック/ブロックを引き継ぐ。BP比較より前（フラッシュ中の効果）なら、
+// 引き継いだ分身でBP比較まで進む。BP比較による破壊の後は、以後の段は battleResolve フレームが
+// 破壊時の写しと共に進むので、ここで入れ替えても比べ直さない
+export function takeOverBattle(state: GameState, leavingInstanceId: string, successorInstanceId: string): void {
+    const battle = state.battle
+    if (battle === null) return
+    if (battle.attackerInstanceId === leavingInstanceId) battle.attackerInstanceId = successorInstanceId
+    else if (battle.blockerInstanceId === leavingInstanceId) battle.blockerInstanceId = successorInstanceId
+}
 
 // ライフで受けることを宣言した場でライフダメージを解決する（doTakeLifeから直接呼ばれる）。
 // フラッシュ①中に盤面が変わりうるため（アタッカー破壊・BP変化・ライフダメージ無効の付与等）、
@@ -73,6 +85,15 @@ export function resolveLifeDamage(state: GameState, unblockedFired = false): voi
     // このバトルはブロックされていないため、【地鳴】の減算記録（lastBattleBlockerTrashCost）は
     // 前のバトルの値を持ち越さず0にリセットする
     state.lastBattleBlockerTrashCost = 0
+
+    // atBattleResolve の予約（BS25-X05）。ブロックされないアタックの「バトル解決時」はライフを減らす前
+    resolveBattleResolveActions(state)
+    if (state.winner) return
+    if (state.pendingChoice) {
+        // step -1：予約の選択待ちのあと、ライフ減少の判定から続ける
+        pushResumeFrames(state, [{ kind: "lifeDamageResolve", step: -1, attackerPid, attackerSnapshot: { ...attacker }, dealt: 0, lifeTriggers: false }])
+        return
+    }
 
     // ライフが減る量の上限を**1回で求める**（shared/rules.lifeDamageLimit）。
     // 「減るか／減らないか」だった5つの門番（ダメージ打ち消し・コスト条件2種・BP条件・ターン上限）を
@@ -199,7 +220,8 @@ function driveLifeDamageResolution(state: GameState, frame: LifeDamageResolveFra
         }
         runLifeDamageStep(state, frame, step)
         if (state.pendingChoice) {
-            pushResumeFrames(state, [{ ...frame, step: step + 1 }])
+            // step 6（atBattleEnd の予約）は、予約の残りがまだあるので同じ step から続ける
+            pushResumeFrames(state, [{ ...frame, step: step === 6 ? step : step + 1 }])
             return
         }
     }
@@ -286,6 +308,8 @@ function fireBattleEndFor(state: GameState, pid: PlayerId, inst: CardInstance, r
     if (instIsCombined(inst)) {
         fireFieldEventTriggers(state, pid, "ownCombinedSpiritBattleEnded", { pid, inst }, instColors(inst), inst.instanceId)
     }
+    // 【招雷】（BS25）：『バトル終了時』と同じ地点で、生き残っているときだけ発動する
+    if (!state.winner) tryShoraiOnBattleEnd(state, pid, inst)
     if (!state.winner && inst.destroyAtBattleEnd && findBattler(state.players[pid], inst.instanceId)) destroySpirit(state, pid, inst.instanceId)
 }
 
@@ -467,12 +491,28 @@ export function resolveBattle(state: GameState): void {
         pushResumeFrames(state, [{ kind: "battleResolveStart" }])
         return
     }
+    // atBattleResolve の予約（BS25-X05）。『バトル解決時』誘発の後、BP を比べる前に解決する（Q19168）。
+    // 予約でブロッカーが場を離れたら、下の compareBattle がブロッカー不在の終わり方を拾う
+    resolveBattleResolveActions(state)
+    if (state.winner) return
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [{ kind: "battleResolveStart" }])
+        return
+    }
     compareBattle(state)
 }
 
 // 「バトル解決時」誘発が中断したあとの続き（drainResumeStack から呼ぶ）。誘発で2体のどちらかが場を離れていたら BP を比べない
 export function resumeBattleCompare(state: GameState): void {
-    if (state.battle) compareBattle(state)
+    if (!state.battle) return
+    // atBattleResolve の予約が残っていたら、続きを解決してから BP を比べる
+    resolveBattleResolveActions(state)
+    if (state.winner) return
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [{ kind: "battleResolveStart" }])
+        return
+    }
+    compareBattle(state)
 }
 
 function compareBattle(state: GameState): void {
@@ -642,9 +682,9 @@ function driveBattleResolution(state: GameState, frame: BattleResolveFrame): voi
     for (let step = frame.step; step <= BATTLE_LAST_STEP; step++) {
         runBattleStep(state, frame, step)
         if (state.pendingChoice) {
-            // step 5（バースト）は、発動の確認や適用の途中で止まったら同じ step から続ける。
-            // 先へ進めると、対話では宣言したバーストの適用がバトル終了の後になる
-            pushResumeFrames(state, [{ ...frame, step: step === BURST_STEP ? step : step + 1 }])
+            // step 5（バースト）と step 11（atBattleEnd の予約）は、途中で止まったら同じ step から続ける。
+            // 先へ進めると、宣言したバーストの適用や予約の残りがバトル終了の後になる
+            pushResumeFrames(state, [{ ...frame, step: step === BURST_STEP || step === 11 ? step : step + 1 }])
             return
         }
     }

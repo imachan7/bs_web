@@ -127,6 +127,7 @@ export type TriggerEvent =
     | "onDeploy" // 『このネクサスの配置時』。onSummon とは**別のカテゴリ**なので分けてある（SEMANTICS_AUDIT.md §3.17。BS10-096 最後の優勝旗／BS12-063 旅団の摩天楼）
     | "onAttack" // アタック時
     | "onDestroy" // 破壊時
+    | "onVanish" // 消滅時（維持コア割れ。破壊ではない。消滅の待機は直前の Lv で解決する（waiting.levelAtVanish）。BS25-020）
     | "onBattleWin" // BPを比べ相手のスピリットだけを破壊したとき（勝利時）。『バトル時』という表記のカードでも、効果文に『BPを比べ〜破壊したとき』が付いているものはこちら
     | "onBattleDestroy" // BP比較でバトルの相手のスピリットを破壊したとき。onBattleWin と違い相打ちでも発火し、アタック側・ブロック側のどちらでも発火する（BS22-044）。効果による破壊では発火しない
     | "onBattleStart" // バトルが成立した時点（アタック宣言時またはブロック宣言時）で発火。勝敗を問わない「このスピリットのバトル時」はこちら
@@ -220,6 +221,7 @@ export interface DestroyContext {
     suppressOnDestroy?: true
     suppressOwnEffects?: true // suppressOnDestroy に加え、破壊された個体自身の「フィールドに残る／戻る」も出さない（BS22-054。【不死】やほかのカードの効果は止めない。2026-11-07 ユーザー確認）
     braveCantRemain?: true // 合体スピリットが破壊されるとき、ブレイヴを残す確認を出さずトラッシュへ（BS22-016）
+    braveRemainedAction?: { actorPid: PlayerId; action: EffectAction } // 合体スピリットの破壊でブレイヴがフィールドに残ったときにだけ解決するアクション（destroy の ifBraveRemained。破壊の確定とブレイヴを残すかの確認は効果の出口（derivedSettle）なので、破壊アクションの直後には解決できない）
     forbidOpponentDestroyBurst?: true // この破壊では、効果の持ち主（sourcePid）以外のプレイヤーは破壊後バーストを発動できない（BS24-099）
     sourceColors?: Color[] // 破壊を引き起こした効果の発生源の色（「相手の**赤の**スピリット/マジックの効果では破壊されない」の判定用。SD01-032 機械神の加護）
     sourceCardId?: string // 破壊を引き起こした効果の発生源のカードID（マジックは self が無いので cardId で系統を引く。26RBS01-105）

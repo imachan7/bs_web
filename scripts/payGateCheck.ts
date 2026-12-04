@@ -30,11 +30,13 @@ const GATE_KINDS = new Set([
     "magicNegatePayByNexusGrant",
     "payAssistByExhaust",
     "summonPayOff", // 召喚アクションが破壊する個体を指定したときだけ使う（指定しなければ通常の召喚）
+    "trashReturnOnShoraiSummon", // keywords/shorai.ts が「コア1個をトラッシュに置いて手札に戻すか」を必ず聞く（コアが置けなければ聞かない）
+    "handDrawStepBonus", // stepTriggers.ts が pay（手札のこのカードの破棄）で解決するので、払うかの確認を必ず通る
 ])
 // cost 欄があるときだけ関門になる kind
 const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated", "drawDouble"]) // drawDouble の cost はドローの直前に「このネクサスを疲労させることで倍にするか」を必ず聞く（drawDiscard.ts。BS24-094）
 // キーワード（keyword エントリと handKeywordGrant の keyword）
-const GATE_KEYWORDS = new Set(["soku", "resshinsoku", "tensho", "hyoheki", "kyoshu"])
+const GATE_KEYWORDS = new Set(["soku", "resshinsoku", "tensho", "hyoheki", "kyoshu", "shorai"]) // shorai は keywords/shorai.ts が「発動しますか？」を必ず出す（候補が無ければ聞かない）
 // 支払いを引数で持つ action の欄
 const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreStep", "costSkipDraw", "thenPay"]
 
@@ -54,6 +56,9 @@ const VERIFIED: Record<string, string> = {
     "BS24-027": "BS22-X03 と同じ（【分身】）",
     "SJ13-25": "BS22-X03 と同じ（【分身】）",
     "BS17-043": "「ことで」は手札のバースト効果を使う操作（useHandBurstEffect）のコストの支払いそのもので、払うかは操作を選んだ時点で決まる",
+    "BS25-020": "BS22-X03 と同じ（【分身】の「置くことで」。bunshin アクションが枚数とコア個数の確認を出す）",
+    "BS25-023": "「重ねることで」は bunshinStack アクションが「重ねますか？」の確認（断れる）を必ず出す。重ねる分身がいなければ聞かない",
+    "BS25-069": "uTriggerPlacedCostBonus の payUnderCard は uTrigger.ts の段1.5（placedPay）がヒット判定の前に「下のカード1枚を破棄しますか？」の確認（断れる）を札ごとに出す（Q22593）。下のカードが無ければ聞かない",
 }
 
 function countGates(node: unknown): number {

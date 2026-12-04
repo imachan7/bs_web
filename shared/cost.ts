@@ -93,11 +93,11 @@ function costModSum(board: Board, usingPid: PlayerId, cardData: CardData, before
 // （ペンタン：黄のマジック軽減、天使バーチュ：手札の黄スピリット軽減）
 // 軽減シンボル1つは、その色か also の色の場のシンボル1つで1回だけ満たされ、場のシンボルも1回しか使えない（Q22532・Q22533）。
 // 軽減が最大になる割り当てを増加路で求める。供給は「そのシンボルが満たせる色の集合」の列（「◯色としても扱う」を持つ個体のシンボルは複数色の集合で、軽減シンボル1つにしか使えない）
-function maxReductionMatch(demands: SymbolMark[], also: SymbolMark[], units: SymbolMark[][]): number {
+function maxReductionMatch(demands: SymbolMark[], alsoFor: (demand: SymbolMark) => SymbolMark[], units: SymbolMark[][]): number {
     const owner: number[] = new Array(units.length).fill(-1) // 供給 → それを使っている要求の添字
     const place = (d: number, seen: Set<number>): boolean => {
         for (let u = 0; u < units.length; u++) {
-            if (seen.has(u) || !(units[u]!.includes(demands[d]!) || units[u]!.some((c) => also.includes(c)))) continue
+            if (seen.has(u) || !(units[u]!.includes(demands[d]!) || units[u]!.some((c) => alsoFor(demands[d]!).includes(c)))) continue
             seen.add(u)
             if (owner[u] === -1 || place(owner[u]!, seen)) {
                 owner[u] = d
@@ -112,8 +112,9 @@ function maxReductionMatch(demands: SymbolMark[], also: SymbolMark[], units: Sym
 }
 
 // reductionAlsoColor：手札のこのカードの軽減シンボルを「としても」数える色（置き換えではなく追加）
-function reductionAlsoColors(board: Board, pid: PlayerId, cardData: CardData): Color[] {
-    const out: Color[] = []
+type AlsoEntry = { color: Color | "ultimate"; cap?: number; fromSymbol?: Color }
+function reductionAlsoColors(board: Board, pid: PlayerId, cardData: CardData): AlsoEntry[] {
+    const out: AlsoEntry[] = []
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -124,14 +125,22 @@ function reductionAlsoColors(board: Board, pid: PlayerId, cardData: CardData): C
             if (effect.turn === "own" && pid !== board.turnPlayer) continue
             if (effect.turn === "opponent" && pid === board.turnPlayer) continue
             noteCoverage(effect, "reductionAlsoColor")
-            if (effect.color !== undefined) out.push(effect.color)
+            if (effect.color === undefined) continue
+            // limitPerSource（BS25-064「[赤]1つを[極]としても扱う」）：発生源ごとに1つだけ。複数の発生源は加算（Q22588）
+            if (effect.limitPerSource === 1) {
+                const prev = out.find((e) => e.color === effect.color && e.cap !== undefined && e.fromSymbol === effect.fromSymbol)
+                if (prev) prev.cap! += 1
+                else out.push({ color: effect.color, cap: 1, ...(effect.fromSymbol !== undefined ? { fromSymbol: effect.fromSymbol } : {}) })
+            } else {
+                out.push({ color: effect.color })
+            }
         }
     }
     // scope:"self"：召喚するカード自身のエントリ。場の発生源ではないので、レベルは見ない（手札のカードにレベルは無い）
     for (const effect of cardData.effects) {
         if (effect.kind !== "reductionAlsoColor" || effect.scope !== "self") continue
         noteCoverage(effect, "reductionAlsoColor")
-        out.push(...(effect.colors ?? []))
+        for (const c of effect.colors ?? []) out.push({ color: c })
     }
     return out
 }
@@ -195,6 +204,10 @@ export function reductionGrantSymbols(
                     ) {
                         continue
                     }
+                } else if ("opponentBurstSet" in effect.condition) {
+                    // BS25-078-1：相手がバーストをセットしている／していない間だけ付与
+                    const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
+                    if (board.players[oppPid].burstSet !== effect.condition.opponentBurstSet) continue
                 } else {
                     const { color, count } = effect.condition.ownColorTotalAtLeast
                     const total = sources.filter((s) => instHasColor(s, color)).length
@@ -220,6 +233,11 @@ export function reductionGrantSymbols(
         if (effect.kind !== "reductionGrant" || !effect.selfOnly) continue
         if (zoneSpiritEffectsDisabled(board, cardData.cardId)) continue
         if (noReductionGrantFrom(board, cardData.type)) continue
+        // BS25-078-1：selfOnly の付与にも condition（opponentBurstSet）を効かせる
+        if (effect.condition && "opponentBurstSet" in effect.condition) {
+            const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
+            if (board.players[oppPid].burstSet !== effect.condition.opponentBurstSet) continue
+        }
         const repeated: Color[] = effect.symbolCountFromFamily
             ? new Array(
                   board.players[pid].field.spirits.filter((s) =>
@@ -558,7 +576,9 @@ export function costSetOverride(
         }
         // BS24-010：自分のアルティメットがいる間だけ（アルティメットはスピリットとは別置き。ULTIMATE_PLAN B1・B7）
         if (effect.condition !== undefined && "ownUltimateAtLeast" in effect.condition) {
-            if (board.players[pid].field.ultimates.length < effect.condition.ownUltimateAtLeast) continue
+            const { ownUltimateAtLeast, color } = effect.condition
+            // color（BS25-007「自分の赤のアルティメットがいる間」）：instHasColor は合体で増えた色も見る
+            if (board.players[pid].field.ultimates.filter((u) => color === undefined || instHasColor(u, color)).length < ownUltimateAtLeast) continue
         }
         noteCoverage(effect, "costMod")
         const selfSetTo = effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo
@@ -855,7 +875,8 @@ export function effectiveCost(
             // 軽減できる（ループの外で1回だけ判定し、色ごとには呼ばない）
             const withTrash = hasTrashSymbolReduction(board, pid, cardData, viaSoryo)
             const fullReduction = forceFullReduction || selfSummonCostNotes(board, pid, cardData, "fullReduction", viaSoryo).length > 0
-            const alsoColors = fromHand ? reductionAlsoColors(board, pid, cardData) : []
+            const alsoEntries = fromHand ? reductionAlsoColors(board, pid, cardData) : []
+            const alsoColors: (Color | "ultimate")[] = alsoEntries.map((e) => e.color)
             // 極の枠は極シンボルだけで埋まる（トラッシュ・《継召》・シンボルを足す効果は色のシンボルだけ）
             const haveOf = (color: SymbolMark): number =>
                 color === "ultimate" ? countSymbols(board.players[pid], [color], cardData.type === "spirit", true) :
@@ -869,9 +890,14 @@ export function effectiveCost(
             } else {
                 const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], cardData.type === "spirit"), ...summonedColorUnits(board, pid, cardData)]
                 for (const color of new Set([...reductionColors, ...alsoColors])) {
-                    for (let i = haveOf(color); i > 0; i--) units.push([color])
+                    // cap（BS25-064）：この色のシンボルで満たせるのは cap つまで（発生源の数が上限）
+                    const cap = alsoEntries.find((e) => e.color === color && e.cap !== undefined)?.cap
+                    const avail = haveOf(color)
+                    for (let i = cap === undefined ? avail : Math.min(cap, avail); i > 0; i--) units.push([color])
                 }
-                reduction += maxReductionMatch(reductionColors, alsoColors, units)
+                // fromSymbol（BS25-064「軽減シンボル[赤]1つを」）：その色の軽減シンボルだけを color でも満たせる
+                const alsoFor = (demand: SymbolMark): SymbolMark[] => alsoEntries.filter((e) => e.fromSymbol === undefined || e.fromSymbol === demand).map((e) => e.color)
+                reduction += maxReductionMatch(reductionColors, alsoFor, units)
             }
             // 相手のリザーブのコア1個につき、色を問わず軽減シンボル1つを満たせる（満たしていない分が上限）
             if (!fullReduction && selfSummonCostNotes(board, pid, cardData, "perOppReserveCore", viaSoryo).length > 0) {

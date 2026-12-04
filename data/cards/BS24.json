@@ -7472,7 +7472,7 @@
     "phase": "attack",
     "turn": "opponent",
     "repeatPerCount": true,
-    "noStackByName": true,
+    "uniqueByName": true,
     "action": {
      "type": "discard",
      "from": "hand",

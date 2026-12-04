@@ -32,7 +32,7 @@ export type ConstraintDef =
     | { type: "lifeDamageToVoid" } // このスピリットがアタッカーとしてライフダメージを与えるとき、相手のライフから取り除かれるコアはリザーブでなくボイドへ（スライミーLv3）
     | { type: "noRestWhenBlocking"; filter: ResolvedTargetFilter; oncePerTurn?: true } // このスピリットが、filter に合う相手（アタッカー）のスピリットをブロックしたとき疲労しない。filter 内の self 相対の軸（sameCostAsSelf 等）の self＝ブロッカー。oncePerTurn＝ターンに1回で、消費した**発生源**を PlayerState.noRestWhenBlockingUsedThisTurn に記録する（ネクサス1枚につき1回なので、同名を2枚置けば2回使える。2026-08-24）
     | { type: "noRefresh" } // このスピリットはリフレッシュステップで回復しない（スクルディア）
-    | ({ type: "coresProtected" } & Pick<CoresProtectedRule, "by" | "causes" | "to">) // このスピリットのコアを取り除けない。BS10-X01 は by/causes 省略＝自分の効果・操作・コストも止める（2026-08-25 ユーザー確認）。BS22-021・020 は by:"opponent"・causes:["effect"]（発生源の種別は問わない。26RDB01-025）
+    | ({ type: "coresProtected" } & Pick<CoresProtectedRule, "by" | "causes" | "to" | "leaveAtLeast">) // このスピリットのコアを取り除けない。BS10-X01 は by/causes 省略＝自分の効果・操作・コストも止める（2026-08-25 ユーザー確認）。BS22-021・020 は by:"opponent"・causes:["effect"]（発生源の種別は問わない。26RDB01-025）。leaveAtLeast＝「コアは0個にならない」（BS25-001・003・005）
     | { type: "tenshoCoreSubstitute"; mode?: "rest" | "returnToHand"; familyFilter?: FamilyFilter; costFilter?: number } // このスピリットが【転召】の対象になったとき、疲労していなければ、疲労することでコアすべてを指定場所に置いたものとして扱う（実際にはコアを失わない代替。dumpAllCoresTenshoが判定する。BS05の竜使い6枚）。familyFilter/costFilter指定時は対象スピリットの絞り込み用（自分自身ではなく**他の発生源から宣言**される想定＝BS12-061剣の誕生地。この場合、疲労するのは対象スピリットではなく**宣言した発生源自身**。activeConstraintsWithSourceが familyFilter/costFilter 一致で他の発生源から合流させる）
     // mode:"returnToHand" 指定時は、疲労の代わりに**このスピリットを手札に戻す**ことで同じ扱いにする
     // （SD02-009 獣将軍クジャルタ）。手札に戻る＝通常のバウンスなので**上のコアはリザーブへ行く**

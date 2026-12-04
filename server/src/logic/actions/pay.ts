@@ -70,6 +70,7 @@ export const PAYABLE_TYPES = [
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "soulCoreToTrash", "treatAsUnblocked", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "endAttackStepAfterBattle", "destroyBrave", "activateBurstIgnoringCondition",
+    "remainOnFieldSelf",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -101,13 +102,19 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // バースト条件を無視して発動：セット中のバーストが、filter の盤面に依らない軸（種類・名前など）に合うこと。
     // 払ったスピリットとの関係（maxCostAsPaid・sameColorAsPaid）は、pay が払う個体を選んで値に置き換えてから見る（payHandler）
     activateBurstIgnoringCondition: (state, owner, _self, action) => {
-        if (action.type !== "activateBurstIgnoringCondition" || action.from !== "set") return false
+        if (action.type !== "activateBurstIgnoringCondition") return false
+        const { maxCostAsPaid: _mc, sameColorAsPaid: _sc, ...rest } = action.filter ?? {}
+        if (action.from === "hand") {
+            return state.players[owner].hand.some((id) => getCard(id).effects.some((e) => e.kind === "burst") && matchesPick(id, { ...rest, hasBurst: true }))
+        }
+        if (action.from !== "set") return false
         const burstId = state.players[owner].burst
         if (burstId === null || !getCard(burstId).effects.some((e) => e.kind === "burst")) return false
-        const { maxCostAsPaid: _mc, sameColorAsPaid: _sc, ...rest } = action.filter ?? {}
         return matchesPick(burstId, rest)
     },
     lendSelfThisTurn: () => true,
+    // 『破壊時』の中で破壊を取り消して残る（BS25-009）：発生源自身が破壊待機中のときだけ払える
+    remainOnFieldSelf: (_state, _owner, self) => self !== null && self.waiting?.kind === "destroy",
     // 「このバトルが終了したとき、アタックステップを終了する」は予約するだけなので、いつでも成立する（SD10-015）
     endAttackStepAfterBattle: () => true,
     // peekOpponentHand：相手の手札が1枚以上あるか

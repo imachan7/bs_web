@@ -91,6 +91,7 @@ export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     kyoshu: { label: "強襲", caption: "ネクサス疲労で回復", color: "#D9662F", style: "assault" },
     armor: { label: "装甲", caption: "指定色の効果無効", color: "#C6D3DE", style: "shield" },
     heavyArmor: { label: "重装甲", caption: "指定色の効果完全無効", color: "#DCE6EF", style: "shield" },
+    superArmor: { label: "超装甲", caption: "指定色の効果無効（アルティメット込み）", color: "#EDF3F8", style: "shield" },
     hyoheki: { label: "氷壁", caption: "相手マジック無効", color: "#88C5E8", style: "shield" },
     kobo: { label: "光芒", caption: "使用マジック回収", color: "#E8C24E", style: "radiance" },
     makobo: { label: "魔光芒", caption: "魔力のマジック回収", color: "#B57AE0", style: "radiance" },
@@ -110,6 +111,7 @@ export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     kyoso: { label: "響走", caption: "疾走連動", color: "#32A663", style: "speed" },
     fchange: { label: "Fチェンジ", caption: "フラッシュ交代", color: "#D4A64A", style: "speed" },
     levelup: { label: "レベルアップ", caption: "レベル上限解放", color: "#E2B857", style: "awaken" },
+    shorai: { label: "招雷", caption: "破壊とともに召喚", color: "#2F80C7", style: "ambush" },
 }
 
 // 攻撃宣言の時点で演出を出すキーワード（優先度順）。アタック宣言そのもので効果が出るものだけ。
