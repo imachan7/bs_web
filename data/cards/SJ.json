@@ -1243,27 +1243,19 @@
       },
       {
         "id": "SJ13-09-e2",
-        "kind": "triggered",
-        "trigger": "onBattleStart",
+        "kind": "aura",
         "levels": [
           2
         ],
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 1000,
-              "amountCounter": {
-                "ownFamily": "武装"
-              }
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "eventTarget": "ignore"
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "battle",
+          "amountPer": 1000,
+          "counter": {
+            "ownFamily": "武装"
+          }
+        }
       }
     ]
   },
