@@ -21,6 +21,11 @@
 
 ## 1. いまの本線と次の一手
 
+### 進行中：BS27「アルティメットバトル04」（ブランチ `feat/bs27-cards`）
+
+- 読みは全行確定済み（`docs/design/BS27_PLAN_*.md`・`answers/BS27.json`）。単位は [BS27_UNITS.md](./docs/design/BS27_UNITS.md)。1単位ずつ `npx tsx scripts/unit-packet.ts BS27 uNN` の資料を渡して `data/cards/BS27-uNN.json` に書き、最後に `BS27.json` へまとめる
+- 【毒刃：N】は `placeUnder`（相手のデッキの上から1枚ずつ、置く側が相手の1体を選ぶ。N 回）。下のカードの枚数は `TargetFilter.underCardsMin` と `EffectCounter` の軸で読む
+
 ### 進行中：スマホの対戦画面（ブランチ `feat/mobile-battle-layout`。ユーザーに見せてから PR）
 
 - 状態（11-25 夜）：ユーザーが実機（Android 412×830 相当）で触りながら直している。点検ページ `/dev/ui-gallery.html`（場面×大きさ5、崩れを自動点検）で各回確かめている
