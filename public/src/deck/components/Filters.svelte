@@ -8,7 +8,7 @@
         COST_CHIP_MAX, filters, filterColors, filterTypes, filterCosts, filterFlags,
         filterSeries, filterKeywords, filterFamilies, filterNotes,
     } from "../state/filters.svelte"
-    import { MERGED_SERIES_LABELS, seriesGroupOf, seriesLabel } from "../logic/series"
+    import { MERGED_SERIES_LABELS, seriesByEra, seriesGroupOf, seriesLabel } from "../logic/series"
     import { FAMILY_GROUPS, familyColors } from "../logic/families"
     import FoldPicker, { type PickerGroup } from "./FoldPicker.svelte"
 
@@ -81,12 +81,7 @@
         for (const set of cardStore.mentionedFamilies.values()) for (const f of set) families.add(f)
         const sItem = (v: string) => ({ value: v, text: MERGED_SERIES_LABELS[v] ?? (seriesLabel(v) === "" ? v : `${v} ${seriesLabel(v)}`) })
         const all = Array.from(series).sort()
-        const seriesGroups: PickerGroup[] = [
-            { heading: "ブースター", items: all.filter((v) => v.startsWith("BS") && !v.startsWith("BSC")).map(sItem) },
-            { heading: "スターター", items: all.filter((v) => v.startsWith("SD")).map(sItem) },
-            { heading: "コレクション", items: all.filter((v) => v.startsWith("BSC")).map(sItem) },
-            { heading: "プロモ・その他", items: all.filter((v) => !v.startsWith("BS") && !v.startsWith("SD")).map(sItem) },
-        ]
+        const seriesGroups: PickerGroup[] = seriesByEra(all).map((g) => ({ heading: g.heading, items: g.series.map((v, i) => ({ ...sItem(v), newLine: v.startsWith("SD") && g.series[i - 1]?.startsWith("BS") === true })) }))
         const keywordGroups: PickerGroup[] = [
             { heading: null, items: Array.from(keywords).sort().map((kw) => ({ value: kw, text: KEYWORDS[kw as Keyword]?.label ?? kw })) },
         ]

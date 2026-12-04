@@ -1802,6 +1802,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `seriesGroupOf`（fn）：弾の絞り込み用の枠。P13・SJ12・X003A のように年代や末尾の英字で割れるものを頭の英字にまとめる（seriesOf と画像の置き場は変えない）
 - `MERGED_SERIES_LABELS`（const）
 - `seriesLabel`（fn）
+- `seriesByEra`（fn）
 
 ## public/src/deck/state/artEpoch.svelte.ts
 

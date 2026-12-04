@@ -24,9 +24,29 @@ const SERIES_LABELS: Record<string, string> = {
     "BS21": "光輝剣武",
     "BS22": "暗黒刃翼",
     "BS23": "剣刃神話",
-    "SD01": "構築済みデッキ",
-    "SD02": "構築済みデッキ",
-    "SD04": "構築済みデッキ",
+    "BS24": "アルティメットバトル01",
+    "BS25": "アルティメットバトル02",
+    "BS26": "アルティメットバトル03",
+    "SD01": "紅蓮の稲妻／白銀の機神",
+    "SD02": "轟天のヘヴンズドア",
+    "SD03": "太陽の合体ドラゴン",
+    "SD06": "バーストヒーローズ",
+    "SD10": "シャイニングチャージ",
+    "SD11": "ダークラッシュ",
+    "SD13": "属性開眼【アメジスト】",
+    "SD14": "属性開眼【エメラルド】",
+    "SD15": "属性開眼【トパーズ】",
+    "SD16": "属性開眼【サファイア】",
+    "SD17": "ダークネスファング",
+    "SD19": "灼熱のゼロ",
+    "SD20": "白銀のゼロ",
+    "SD22": "疾風のゼロ",
+    "SD23": "明の明星のエリス",
+    "SD24": "紺碧のゼロ",
+    "SD25": "究極フルスロットル",
+    "SD26": "新たなる太陽",
+    "SD27": "12宮Xレアの輝き",
+    "SD28": "深緑の大地",
 }
 
 // プロモ（P001・PX01・X003A 等）は「-」が無く番号まで cardId なので、数字より前を弾とする
@@ -45,4 +65,22 @@ export const MERGED_SERIES_LABELS: Record<string, string> = { P: "プロモ（P�
 export function seriesLabel(series: string): string {
     if (series === "P" || series === "PX" || series === "X") return "プロモ"
     return SERIES_LABELS[series] ?? ""
+}
+
+// 弾の絞り込みの見出し。BS・SD は番号の範囲で編に分ける（BSC とプロモは最後の枠）。新しい編が始まったらここに足す
+const ERAS: ReadonlyArray<{ heading: string; bs: [number, number]; sd: [number, number] }> = [
+    { heading: "第一弾〜超星", bs: [1, 9], sd: [1, 2] },
+    { heading: "星座編", bs: [10, 13], sd: [3, 5] },
+    { heading: "覇王編", bs: [14, 18], sd: [6, 9] },
+    { heading: "剣刃編", bs: [19, 23], sd: [10, 18] },
+    { heading: "アルティメット編", bs: [24, 30], sd: [19, 99] },
+]
+
+export function seriesByEra(all: string[]): { heading: string; series: string[] }[] {
+    const eraOf = (s: string): string => {
+        const m = /^(BS|SD)(\d+)$/.exec(s)
+        const era = m && ERAS.find((e) => { const [lo, hi] = m[1] === "BS" ? e.bs : e.sd; return Number(m[2]) >= lo && Number(m[2]) <= hi })
+        return era ? era.heading : s.startsWith("BSC") ? "コレクション" : "プロモ・その他"
+    }
+    return [...ERAS.map((e) => e.heading), "コレクション", "プロモ・その他"].map((heading) => ({ heading, series: all.filter((s) => eraOf(s) === heading) }))
 }
