@@ -2,6 +2,7 @@
 // BUNSHIN_CARD_ID を `-T\d+` 形にしてあるのは、デッキビルダーと deckPolicy からトークン同様に外すため。
 // 場を離れるときの扱いはトークンと違う（破壊後バーストは発動でき、元のカードが表向きでトラッシュへ行く）ので、
 // removal.ts は isTokenCard でなく leavesNothingBehind / bunshinOf で分けている
+import { targetableSpirits } from "../targeting"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import type { CardInstance, GameState, PlayerId, TimedRecord } from "../../type"
 import { createInstance, findInstanceAnywhere, getCard, log } from "../GameState"
@@ -94,7 +95,7 @@ const bunshinStackHandler: ActionHandler<"bunshinStack"> = (ctx, action) => {
     const host = action.hostInstanceId !== undefined ? findInstanceAnywhere(state, action.hostInstanceId) : ctx.self
     if (host === null || host === undefined || host.bunshinOf === undefined || host.stackedBunshin !== undefined) return
     const player = state.players[owner]
-    const candidates = player.field.spirits.filter((s) => s.bunshinOf !== undefined && !s.isRested && s.instanceId !== host.instanceId)
+    const candidates = targetableSpirits(state, owner, (s) => s.bunshinOf !== undefined && !s.isRested && s.instanceId !== host.instanceId)
     if (candidates.length === 0) {
         log(state, `${sourceName}：重ねる回復状態の分身スピリットがいなかった。`)
         return
