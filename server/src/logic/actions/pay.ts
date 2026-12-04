@@ -265,7 +265,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const targetPid = action.side === "own" ? owner : opponentOf(owner)
         return state.players[targetPid].deck.length >= count && millAllowed(state, { pid: targetPid, count, actorPid: owner, sourceType: srcType }) >= count
     },
-    // refresh：条件に合う疲労状態の自分のスピリットが1体以上（exhaustRefresh.ts の既定経路のみ。
+    // refresh：self は回復状態でもよい。それ以外は条件に合う疲労状態の自分のスピリットが1体以上（exhaustRefresh.ts の既定経路のみ。
     // eventTargetOnly／all／anySide を pay の then に書くケースは想定しない）
     // heavyExhaust：重疲労させられる相手のスピリット（重疲労でない・絞り込みに合う・耐性で弾かれない）が1体以上いるか
     heavyExhaust: (state, owner, self, action, srcColors, srcType) => {
@@ -280,7 +280,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     refresh: (state, owner, self, action, _srcColors, srcType, eventTarget) => {
         if (action.type !== "refresh") return false
         const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(state, owner, s, { by: "effect", sourceType: srcType })
-        if (action.target === "self") return self !== null && self.isRested && refreshable(self)
+        // 「ことで、このスピリットは回復する」は回復状態でも払える。妨げるのは回復できない効果だけ（CONFIRMED_RULES。2026-12-04 ユーザー方針）
+        if (action.target === "self") return self !== null && refreshable(self)
         if (action.eventTargetOnly) {
             return eventTarget !== undefined && state.players[owner].field.spirits.some((s) => s.instanceId === eventTarget && s.isRested)
         }

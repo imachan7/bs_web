@@ -155,7 +155,7 @@ console.log("=== 8. pay：cost destroy(side:own) → then refreshSelf ===")
     assert(me.isRested === true, "コストが払えないので発動しなかった")
 }
 {
-    // selfが既に回復状態なら then が成立しないので発動しない（コストも払わない）
+    // self が既に回復状態でも払える（「ことで回復する」を妨げるのは回復できない効果だけ。2026-12-04 ユーザー方針）
     const s = game("case8c")
     const me = put(s, "p1", VANILLA, 1)
     const mate = put(s, "p1", VANILLA, 1)
@@ -164,7 +164,7 @@ console.log("=== 8. pay：cost destroy(side:own) → then refreshSelf ===")
         cost: { type: "destroy", side: "own", count: 1, filter: { family: ["地竜"], excludeSelf: true } },
         then: { type: "refresh", target: "self" },
     })
-    assert(s.players.p1.field.spirits.some((sp) => sp.instanceId === mate.instanceId), "回復状態のためコストも払われなかった")
+    assert(!s.players.p1.field.spirits.some((sp) => sp.instanceId === mate.instanceId) && !me.isRested, "回復状態でもコストを払える")
 }
 
 console.log("=== 9. pay：cost coreRemove(side:own,spread) → then coreRemove(spread,chooserIsTarget) ===")
