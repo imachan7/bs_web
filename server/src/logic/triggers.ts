@@ -633,8 +633,7 @@ export function fireTrigger(
 }
 
 // アタッカー側の『このスピリットのバトル時』(trigger:"onBattleStart")効果のうち、バトル相手を
-// 条件に持つもの（condition.battleOpponentMatches。PX14 戦皇ゴッドスレイヤー・ドラゴン
-// 「名前に『神』を持つ相手のスピリットとバトルしているとき BP+5000」）の効果ID一覧
+// 条件に持つもの（condition.battleOpponentMatches）の効果ID一覧。期間の無い BP+ は aura の heading:"battle" で書くのでここは通らない
 // （本体＋合体ブレイヴ）。通常アタックでは onBattleStart はアタック宣言の時点
 // （GameEngine.doAttack）で発火するが、その時点ではブロッカーが決まっていないため
 // これらは条件不成立で見送られる。ブロック宣言でバトル相手が確定した時点

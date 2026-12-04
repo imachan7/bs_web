@@ -6941,25 +6941,17 @@
     "effects": [
       {
         "id": "SJ14-11-e1",
-        "kind": "triggered",
-        "trigger": "onBattleStart",
-        "eventTarget": "use",
+        "kind": "aura",
         "levels": [
           1,
           2,
           3
         ],
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 2000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "battle",
+          "amount": 2000
         }
       },
       {
@@ -7484,49 +7476,33 @@
     "effects": [
       {
         "id": "SJ14-17-e1",
-        "kind": "triggered",
-        "trigger": "onBattleStart",
+        "kind": "aura",
         "levels": null,
-        "eventTarget": "use",
         "whileCombined": true,
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 2000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "battle",
+          "amount": 2000
         }
       },
       {
         "id": "SJ14-17-e2",
-        "kind": "triggered",
-        "trigger": "onBattleStart",
+        "kind": "aura",
         "levels": null,
-        "eventTarget": "use",
         "whileCombined": true,
-        "optional": false,
-        "condition": {
-          "battleOpponentMatches": {
-            "kinds": [
-              "ultimate"
-            ]
-          }
-        },
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 3000
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "battle",
+          "amount": 3000,
+          "condition": {
+            "battleOpponentMatches": {
+              "kinds": [
+                "ultimate"
+              ]
             }
-          ],
-          "duration": "battle",
-          "target": "self"
+          }
         }
       }
     ],

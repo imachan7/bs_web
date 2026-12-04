@@ -2106,27 +2106,19 @@
    },
    {
     "id": "BS17-032-e2",
-    "kind": "triggered",
-    "trigger": "onBattleStart",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      2,
      3
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": {
-        "ownColor": "white"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "battle",
+     "amountPer": 1000,
+     "counter": {
+      "ownColor": "white"
+     }
     }
    }
   ]
