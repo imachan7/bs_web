@@ -5,7 +5,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/block.ts
 
 - `blockRequiredCount`（fn）：このアタッカーをブロックするのに必要なブロッカーの体数（blockRequiresCount）。
-- `blockRequiresSameKind`（fn）：「スピリット○体か、アルティメット○体」の制約（blockRequiresCount.ultimateCount）が効いているか。効いている間は、スピリットとアルティメットを混ぜて…
 - `blockPayCost`（fn）：このアタッカーをブロックするのに払うコスト（制約 blockPayCost の合計）。
 - `blockReserveToTrashCount`（fn）：このアタッカーをブロックするのにトラッシュへ置くリザーブのコアの数（制約 blockReserveToTrash の合計）
 - `blockFieldCoreTollCount`（fn）：blockCost fieldCoreToTrash（BS25-015）の合計個数。ブロックの追加コストなので、義務ブロックの判定でも

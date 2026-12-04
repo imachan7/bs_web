@@ -2520,7 +2520,9 @@
         "optional": true,
         "action": {
           "type": "placeCores",
-          "from": "field",
+          "from": [
+            "field"
+          ],
           "to": "life",
           "count": 1
         }
