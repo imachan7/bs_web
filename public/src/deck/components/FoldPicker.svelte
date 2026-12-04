@@ -5,7 +5,7 @@
 
     export interface PickerGroup {
         heading: string | null
-        items: { value: string; text: string; cls?: string | undefined }[]
+        items: { value: string; text: string; cls?: string | undefined; newLine?: boolean }[]
     }
     let { label, selected, groups, extra }: {
         label: string
@@ -25,6 +25,7 @@
             {#if g.heading !== null}<div class="label">{g.heading}</div>{/if}
             <div class="chips">
                 {#each g.items as item (item.value)}
+                    {#if item.newLine}<span class="br"></span>{/if}
                     <button type="button" class="chip {item.cls ?? ''}" class:active={selected.has(item.value)} onclick={() => flip(item.value)}>{item.text}</button>
                 {/each}
             </div>
@@ -37,6 +38,7 @@
     h3 { margin: 0; font-size: 13px; color: #e8e8f0; }
     .label { flex: none; white-space: nowrap; font-size: 12px; color: #b8bdd4; }
     .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .br { flex-basis: 100%; }
     .chip { background: #2c3044; color: #cdd2e8; border: 1px solid #555; padding: 4px 10px; font-size: 12px; }
     .chip:hover { background: #3a4059; }
     .chip.active { background: #4a6cd4; border-color: #7fa0ff; color: #fff; }
