@@ -658,7 +658,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
     const enabled = isPcVfxEnabled()
     const mode = currentVfxMode()
 
-    if (enabled && !view.winner) {
+    // 決着のフレームも演出する（最後のライフ減少を見せてから勝敗の画面へ。2026-12-04 ユーザー指摘）
+    if (enabled) {
         let majorCutinShown = false
         let keywordShownThisFrame = false
         const queue: VfxQueueStep[] = []
@@ -735,7 +736,11 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
         }
 
         // 2. アタック宣言の検出
-        if (currentBattleKey !== null && currentBattleKey !== snap.current.battleKey) {
+        // 前のアタッカーが場を離れてアタッカーが替わったのは、分離したブレイヴの引き継ぎ（サーバーの takeOverBattle。Q4774）で宣言ではない。
+        // 矢印は出さない（2026-12-04 ユーザー指摘）。前の画面がバトル中かだけで見ると、同じ更新に入った次のアタックの宣言まで消える
+        const prevAttackerId = snap.current.battleKey?.split(":")[1]
+        const takenOver = prevAttackerId !== undefined && snap.current.battleKey?.startsWith(`${view.turn}:`) === true && !currentFieldIds.has(prevAttackerId)
+        if (currentBattleKey !== null && currentBattleKey !== snap.current.battleKey && !takenOver) {
             const attackerPid = view.turnPlayer
             const atkInst = view.battle
                 ? (view.players[attackerPid].field.spirits.find((s) => s.instanceId === view.battle!.attackerInstanceId)
