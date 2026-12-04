@@ -21,6 +21,7 @@ import { bravesOf, currentLevel, battlers, matchesFamilyFilter } from "../../../
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { ownSummonedHandItems } from "./removal"
 import { effectiveCost } from "../../../shared/cost"
+import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
 import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
 import { resolveTensho } from "./keywords/tensho"
 import { tryTrashReturnOnShoraiSummon } from "./keywords/shorai"
@@ -350,7 +351,7 @@ export function summonFreeFromHandIndex(
     // BS08帝竜騎サイクル）。支払い元はリザーブに加えて**フィールドのコア**も使える
     // （paySources。通常の召喚と同じ。2026-08-23 まではリザーブのみの簡略化で、
     // 盤面のコアでなら払えるカードが候補にすら出なかった＝利用者報告）
-    const fullCost = opts?.payCost ? Math.max(0, effectiveCost(state, owner, card) - (opts.paidAsIf ?? 0)) : 0
+    const fullCost = opts?.payCost && !isTriggerCounterFree(state, owner, opts.summonedBy) ? Math.max(0, effectiveCost(state, owner, card) - (opts.paidAsIf ?? 0)) : 0
     const cost = opts?.costPaid ? 0 : fullCost
     const askCores = opts?.payCost === true && !opts.costPaid && opts.placeCores === undefined && opts.paySources === undefined && opts.braveTargetInstanceId === undefined && state.interactiveTargets
     const fromField = (opts?.paySources ?? []).reduce((sum, s) => sum + s.count, 0)
@@ -443,7 +444,7 @@ export function summonFreeFromTrashIndex(
     owner: PlayerId,
     sourceName: string,
     trashIndex: number,
-    opts?: { payCost?: true; paySources?: PaySource[]; skipOnSummon?: true; destroyAtBattleEnd?: true; summonedBy?: string; surchargeBatch?: true; placeCores?: number; costPaid?: true; reserveOnly?: true; braveTargetInstanceId?: string; declinable?: true },
+    opts?: { payCost?: true; paySources?: PaySource[]; skipOnSummon?: true; destroyAtBattleEnd?: true; summonedBy?: string; surchargeBatch?: true; placeCores?: number; costPaid?: true; reserveOnly?: true; braveTargetInstanceId?: string; declinable?: true; ignoreSummonCondition?: true },
 ): void {
     const player = state.players[owner]
     const cardId = player.trashCards[trashIndex]
@@ -451,7 +452,7 @@ export function summonFreeFromTrashIndex(
         log(state, `${sourceName}：対象がいなかった。`)
         return
     }
-    const denial = summonDenial(state, { pid: owner, cardId, from: "trash", cause: "effect", braveTargetInstanceId: opts?.braveTargetInstanceId, ...(opts?.payCost ? { paid: true as const } : {}) })
+    const denial = summonDenial(state, { pid: owner, cardId, from: "trash", cause: "effect", braveTargetInstanceId: opts?.braveTargetInstanceId, ...(opts?.payCost ? { paid: true as const } : {}), ...(opts?.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })
     if (denial) {
         log(state, `${sourceName}：${denial}：${getCard(cardId).name}を召喚できなかった。`)
         return
@@ -475,6 +476,7 @@ export function summonFreeFromTrashIndex(
         type: "summonFreeIndexInternal" as const,
         zone: "trash" as const,
         index: trashIndex,
+        ...(opts?.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
         ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
         ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
@@ -585,10 +587,13 @@ export function summonFromHandFreeCandidateMatches(
     // **リザーブだけでなくフィールドのコアも支払いに使える**（通常の召喚と同じ。paySources）。
     // 2026-08-23 まではリザーブだけで判定しており、盤面のコアでなら払えるカードが
     // 候補にすら出なかった（利用者報告。BS08空帝竜騎プラチナム等の帝竜騎サイクル6枚）
-    if (action.payCost && !handSummonCostPayable(state, owner, candidate, action.costPaidAsIfCounter === undefined ? 0 : countEffectCounter(state, owner, self, action.costPaidAsIfCounter), costSpendableField(state, owner))) return false
+    if (action.payCost && !isTriggerCounterFree(state, owner, action.summonedBy) && !handSummonCostPayable(state, owner, candidate, action.costPaidAsIfCounter === undefined ? 0 : countEffectCounter(state, owner, self, action.costPaidAsIfCounter), costSpendableField(state, owner))) return false
     return true
 }
 
+
+// 【トリガーカウンター】でブレイヴを召喚するときだけ効く無償化（BS26-066）。通常の召喚・ほかの効果の召喚には効かない
+const isTriggerCounterFree = (state: GameState, owner: PlayerId, summonedBy: string | undefined): boolean => summonedBy === "triggerCounter" && triggerCounterFree(state, owner, "brave")
 
 // 効果による召喚を、置くコアの数を聞かずに払えるか（支払い元の指定があればそれで、無ければ summonPayPlan のおまかせで）。
 // toll は呼び出し時点でまだリザーブに残っているボイドの通行料

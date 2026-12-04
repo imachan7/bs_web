@@ -2,7 +2,7 @@
 // 効果の一番外側の出口（EffectModules.resolveAction）と、区切りの action settleDerived から呼ぶ。
 // 誘発の収集・列の解決・確定・破壊後バーストはここから始まる。効果の外の破壊（バトル・維持コア割れ・召喚の支払いなど）はここを通らない
 import type { ActionHandler } from "./actions/types"
-import type { GameState, PlayerId, ResumeFrame } from "../type"
+import type { EffectAction, GameState, PlayerId, ResumeFrame } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
 import { pushResumeFrames, resolveInOrder, setWaitingEvent } from "./GameState"
 import { runActionFrame } from "./choice"
@@ -63,7 +63,7 @@ export function derivedHoldId(state: GameState, event: string): string | undefin
 export function holdDerived(state: GameState, effectId: string, items: CollectedTrigger[]): void {
     const frames = items.map((i) => {
         if (i.frame.kind !== "action") throw new Error(`派生の項目が action フレームでない: ${i.frame.kind}`)
-        return { key: i.key, label: i.label, frame: i.frame, ...(i.mergeKey !== undefined ? { mergeKey: i.mergeKey } : {}) }
+        return { key: i.key, label: i.label, frame: i.frame, ...(i.mergeKey !== undefined ? { mergeKey: i.mergeKey } : {}), ...(i.subjectIds !== undefined ? { subjectIds: i.subjectIds } : {}) }
     })
     if (frames.length === 0) return
     const list = (state.derivedItems ??= [])
@@ -73,7 +73,15 @@ export function holdDerived(state: GameState, effectId: string, items: Collected
     if (!slot) list.push(target)
     const seen = new Set(target.items.map((x) => x.mergeKey).filter((k) => k !== undefined))
     for (const f of frames) {
-        if (f.mergeKey !== undefined && seen.has(f.mergeKey)) continue
+        if (f.mergeKey !== undefined && seen.has(f.mergeKey)) {
+            const kept = target.items.find((x) => x.mergeKey === f.mergeKey)
+            if (kept?.subjectIds !== undefined && f.subjectIds !== undefined) {
+                const ids = [...new Set([...kept.subjectIds, ...f.subjectIds])]
+                kept.frame = { ...kept.frame, action: widenEventTargets(kept.frame.action, kept.subjectIds, ids) }
+                kept.subjectIds = ids
+            }
+            continue
+        }
         if (f.mergeKey !== undefined) seen.add(f.mergeKey)
         target.items.push(f)
     }
@@ -296,4 +304,16 @@ export const settleDerivedHandler: ActionHandler<"settleDerived"> = (ctx) => {
     } finally {
         if (saved !== undefined) state.currentEffectSource = saved
     }
+}
+
+// bindEventTargets が書いた instanceIn（from と同じ並びのもの）を ids に置き換える
+function widenEventTargets(action: EffectAction, from: string[], ids: string[]): EffectAction {
+    const widen = (v: unknown): unknown => {
+        if (Array.isArray(v)) return v.map(widen)
+        if (v === null || typeof v !== "object") return v
+        const out: Record<string, unknown> = {}
+        for (const [k, x] of Object.entries(v as Record<string, unknown>)) out[k] = k === "instanceIn" && Array.isArray(x) && x.length === from.length && x.every((y, i) => y === from[i]) ? ids : widen(x)
+        return out
+    }
+    return widen(action) as EffectAction
 }

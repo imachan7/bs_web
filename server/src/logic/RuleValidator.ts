@@ -1,5 +1,6 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
+import { canPayLife, lifeCostQuery } from "./lifeGate"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
 import { coreGainAllowed } from "./coreGainCap"
@@ -32,7 +33,7 @@ import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, handCardBanned, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
-import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount, blockRequiresSameKind, canBlock, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
 import {
@@ -1354,7 +1355,8 @@ export function validateAttack(
         if (targetFilter === null) {
             return "このスピリットは指定アタックできません"
         }
-        const target = findSpirit(state.players[opponentOf(pid)], targetSpiritInstanceId)
+        const opponentPlayer = state.players[opponentOf(pid)]
+        const target = targetFilter.includeUltimate ? findBattler(opponentPlayer, targetSpiritInstanceId) : findSpirit(opponentPlayer, targetSpiritInstanceId)
         if (!target) return "指定した相手スピリットが見つかりません"
         // アタッカーを渡す＝【装甲】/【重装甲】で効果を受けない個体は指定できない
         const filterError = matchesDirectedAttackFilter(targetFilter, target, state, opponentOf(pid), {
@@ -1412,6 +1414,9 @@ export function validateBlock(
         if (c.type !== "blockCost") continue
         if (c.cost === "destroyOwnSpirit") continue
         if (c.cost === "reserveCoreToTrash" && normalReserveOf(state.players[pid]) < c.count) return `リザーブのコアが${String(c.count)}個ないためブロックできません`
+        if (c.cost === "lifeCoreToReserve" && (!c.ultimateOnly || getCard(inst.cardId).type === "ultimate")) {
+            if (state.players[pid].life < c.count || !canPayLife(state, lifeCostQuery(pid, c.count, null, opponentOf(pid)))) return "ライフのコアが足りないためブロックできません"
+        }
         if (c.cost === "fieldCoreToTrash") {
             const tollError = validateFieldCoreBlockToll(state, pid, instanceId, c.count, paySources)
             if (tollError) return tollError
@@ -1469,14 +1474,21 @@ export function validateBlock(
     if (reason) return reason
     // 複数体ブロック：必要な体数をそろえられないならブロックそのものができない
     // （1体だけ宣言して止まると「1体でブロックできた」ことになってしまう）
-    const required = blockRequiredCount(state, attackerPid, attacker)
+    const required = blockRequiredCount(state, attackerPid, attacker, inst)
     if (required > 1) {
         const declared = state.battle.pendingBlockerIds ?? []
+        // スピリットとアルティメットは混ぜてそろえられない（BS26-X07）。同じ種別どうしだけを数える
+        const sameKind = blockRequiresSameKind(state, attackerPid, attacker)
+        const isUltimate = (sp: CardInstance): boolean => getCard(sp.cardId).type === "ultimate"
+        if (sameKind && declared.some((id) => { const d = findBattler(state.players[pid], id); return d !== undefined && isUltimate(d) !== isUltimate(inst) })) {
+            return "スピリットとアルティメットを混ぜてブロックすることはできません"
+        }
         const available = battlers(state.players[pid]).filter(
             (sp) =>
-                sp.instanceId === instanceId ||
+                (!sameKind || isUltimate(sp) === isUltimate(inst)) &&
+                (sp.instanceId === instanceId ||
                 declared.includes(sp.instanceId) ||
-                canBlock(state, pid, sp, attackerPid, attacker) === null,
+                canBlock(state, pid, sp, attackerPid, attacker) === null),
         ).length
         const forcedDeclared = declared.filter((id) => !battlers(state.players[pid]).some((sp) => sp.instanceId === id)).length
         if (available + forcedDeclared < required) {

@@ -3,6 +3,7 @@
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { takeFromTrash } from "./zones/trash"
 import { coreRemovalAllowed } from "./coreGate"
+import { removeCores } from "./coreRemoval"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { noteCoverage, noteGrantedFrom, noteKeyword } from "../../../shared/coverage"
@@ -872,6 +873,12 @@ function tryReviveOnDestroy(
     // 復活のコストは効果の一部なので、発生源（ネクサス、無ければ破壊されたスピリット自身）の種類で破棄の制限に聞く
     const costSourceType = (source?: CardInstance): CardType => getCard((source ?? inst).cardId).type
 
+    // 相手のアルティメットのコア1個を取れる個体（BS26-009）
+    const ultimateCoreCostCandidates = (oppPid: PlayerId): CardInstance[] =>
+        state.players[oppPid].field.ultimates.filter(
+            (u) => u.cores > 0 && coreRemovalAllowed(state, { ownerPid: oppPid, target: u, amount: 1, cause: "cost", actorPid: ownerPid }) >= 1,
+        )
+
     // 「相手の〜1体を疲労させることで」の候補（BS24-040）。待機中の個体は疲労できないので候補から除く
     const exhaustOpponentCostCandidates = (
         effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
@@ -1077,7 +1084,7 @@ function tryReviveOnDestroy(
             player.trashCards.push(cardId)
             noteMilled(state, ownerPid, [cardId], ownerPid, costSourceType(source))
             log(state, `${player.name}はデッキを上から1枚（${milled.name}）破棄した。`)
-            const ok = milled.type === cardType && milled.colors.includes(color)
+            const ok = (Array.isArray(cardType) ? cardType.includes(milled.type) : milled.type === cardType) && milled.colors.includes(color)
             if (!ok) log(state, `${milled.name}は条件を満たさなかった。`)
             // BS15共通器：thenHandIfNameIncludes（BS15-043ショーグンペンタン）。成立の可否と独立に、
             // カード名が一致すればトラッシュから手札へ移す（CONJUNCTION.md「さらに」）
@@ -1140,6 +1147,33 @@ function tryReviveOnDestroy(
             player.reserve += 1
             log(state, `${player.name}はライフのコア1個を自分のリザーブに置いた。（残りライフ${player.life}）`)
             if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost")
+            return true
+        }
+        // BS26-040：相手のデッキを上から N 枚破棄する（持ち主が払う。相手のデッキ保護が効けば払えない）
+        if (effect.cost?.opponentMillCount !== undefined) {
+            const oppPid = opponentOf(ownerPid)
+            const oppPlayer = state.players[oppPid]
+            const n = effect.cost.opponentMillCount
+            if (oppPlayer.deck.length < n || millAllowed(state, { pid: oppPid, count: n, actorPid: ownerPid, sourceType: costSourceType(source) }) < n) return false
+            const milledIds = oppPlayer.deck.splice(0, n)
+            oppPlayer.trashCards.push(...milledIds)
+            noteMilled(state, oppPid, milledIds, ownerPid, costSourceType(source))
+            log(state, `${oppPlayer.name}のデッキを上から${n}枚破棄した。`)
+            return true
+        }
+        // BS26-009：相手のアルティメット1体（コアのあるもの）のコア1個を相手のリザーブに置く（持ち主が選ぶ）。払えなければ不発
+        if (effect.cost?.opponentUltimateCoreOneToReserve) {
+            const oppPid = opponentOf(ownerPid)
+            const candidates = ultimateCoreCostCandidates(oppPid)
+            if (candidates.length === 0) return false
+            const picked = pickCostTarget(
+                effect, source, candidates,
+                `${getCard((source ?? inst).cardId).name}：コアを置く相手のアルティメットを選んでください`,
+                (cs) => cs[0]!,
+            )
+            if (picked === "pending") return "pending"
+            if (picked === undefined) return false
+            if (removeCores(state, oppPid, picked, 1, ownerPid, costSourceType(source)) < 1) return false
             return true
         }
         if (effect.cost?.millSelfCount !== undefined) {
@@ -1242,6 +1276,11 @@ function tryReviveOnDestroy(
         if (cost.returnSelfToHand) return !source || !battlers(player).some((s) => s.instanceId === source.instanceId) ? "手札に戻せない" : null
         if ((cost.millSelfCount !== undefined || cost.millSelfOneMatching) && millAllowed(state, { pid: ownerPid, count: cost.millSelfCount ?? 1, actorPid: ownerPid, sourceType: costSourceType(source) }) < (cost.millSelfCount ?? 1)) return "デッキを破棄できない"
         if (cost.millSelfCount !== undefined) return player.deck.length < cost.millSelfCount ? "デッキが足りない" : null
+        if (cost.opponentMillCount !== undefined) {
+            const oppPid = opponentOf(ownerPid)
+            return state.players[oppPid].deck.length < cost.opponentMillCount || millAllowed(state, { pid: oppPid, count: cost.opponentMillCount, actorPid: ownerPid, sourceType: costSourceType(source) }) < cost.opponentMillCount ? "相手のデッキが足りない" : null
+        }
+        if (cost.opponentUltimateCoreOneToReserve) return ultimateCoreCostCandidates(opponentOf(ownerPid)).length === 0 ? "コアのある相手のアルティメットがいない" : null
         if (cost.sourceCoresToTrash !== undefined) return !source || source.cores < cost.sourceCoresToTrash ? "コアが足りない" : null
         if (cost.oneCoreToVoid) return inst.cores <= 1 ? "コアが足りない" : null
         if (cost.oneCoreToTrash) return inst.cores <= 0 ? "コアが足りない" : null

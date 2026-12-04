@@ -42,21 +42,32 @@ import {
 // このアタッカーをブロックするのに必要なブロッカーの体数（blockRequiresCount）。
 // 通常は1。BS10-X03巨蟹武神キャンサードのように「スピリット2体でないとブロックできない」制約が
 // 効いている間は2以上を返す。複数ある場合はいちばん厳しい（多い）ものを採る
+// blocker 指定時は、ultimateCount を持つ制約ではアルティメットのブロッカーに ultimateCount を使う（BS26-X07：スピリット2体か、アルティメット2体）
 export function blockRequiredCount(
     board: Board,
     attackerPid: PlayerId,
     attackerInst: CardInstance | undefined,
+    blocker?: CardInstance,
 ): number {
     if (!attackerInst) return 1
     let required = 1
+    const isUltimate = blocker !== undefined && card(blocker.cardId).type === "ultimate"
     for (const c of activeConstraints(board, attackerPid, attackerInst)) {
-        if (c.type === "blockRequiresCount" && c.count > required) required = c.count
+        if (c.type !== "blockRequiresCount") continue
+        const n = isUltimate && c.ultimateCount !== undefined ? c.ultimateCount : c.count
+        if (n > required) required = n
     }
     // 期間つき版（Uトリガーのヒット効果で「このアタックの間だけ」掛かる BS24-066・BS24-067）
     for (const c of timedContentsOn(board, attackerInst)) {
         if (c.type === "blockRequiresCount" && c.count > required) required = c.count
     }
     return required
+}
+
+// 「スピリット○体か、アルティメット○体」の制約（blockRequiresCount.ultimateCount）が効いているか。効いている間は、スピリットとアルティメットを混ぜてそろえられない
+export function blockRequiresSameKind(board: Board, attackerPid: PlayerId, attackerInst: CardInstance | undefined): boolean {
+    if (!attackerInst) return false
+    return activeConstraints(board, attackerPid, attackerInst).some((c) => c.type === "blockRequiresCount" && c.ultimateCount !== undefined)
 }
 
 // このアタッカーをブロックするのに払うコスト（制約 blockPayCost の合計）。
@@ -224,6 +235,7 @@ export function matchesDirectedAttackFilter(
         })
         if (resisted) return "このスピリットは効果を受けないため指定できません"
     }
+    if (card(target.cardId).type === "ultimate" && !filter.includeUltimate) return "アルティメットは指定できません"
     if (filter.onlyInstanceIds && !filter.onlyInstanceIds.includes(target.instanceId)) {
         return "相手の効果により、指定されたスピリットしか指定できません"
     }

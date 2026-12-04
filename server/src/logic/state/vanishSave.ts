@@ -1,5 +1,6 @@
 // kind:"vanishSaveByPay"（BS24-038）：系統：「武装」を持つ自分のスピリットが、相手のアルティメット以外の効果で
 // 消滅するとき、リザーブのコアを好きなだけそのスピリットに置くことで回復状態でフィールドに残る。
+// payLifeOne は自分のライフのコア1個を置く形で、相手のアルティメットの効果にも使える（BS26-070）。
 // 判定は coreRemoval.ts の取り除く瞬間（消滅が決まる直前）。対話の確認は removeCores アクション
 // （actions/removeCores.ts の vanishPayFor）が取り除く前に出し、答えは action.vanishPayAnswers で運ぶ
 import { entryActive } from "../../../../shared/rules/effectStop"
@@ -7,24 +8,28 @@ import { effectSources, matchesTarget } from "../../../../shared/rules"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { CardInstance, CardType, EffectDef, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
 import { currentLevel, getCard, log, instMinLevelCores, noteMissedPayAsk } from "../GameState"
+import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 
 type VanishSaveEffect = Extract<EffectDef, { kind: "vanishSaveByPay" }>
 
-function findVanishSaveEffect(state: GameState, ownerPid: PlayerId, inst: CardInstance): VanishSaveEffect | null {
+// deficit＝維持コアまでの不足分。払える効果だけを返す（リザーブは不足分以上、ライフは1個で足りるとき）
+function findVanishSaveEffect(state: GameState, ownerPid: PlayerId, inst: CardInstance, srcType: CardType, deficit: number): VanishSaveEffect | null {
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "vanishSaveByPay") continue
+            if (srcType === "ultimate" && effect.payLifeOne !== true) continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
             if (!matchesTarget(state, ownerPid, inst, effect.filter as unknown as ResolvedTargetFilter, source.instanceId)) continue
-            return effect
+            const payable = effect.payLifeOne === true ? deficit <= 1 && state.players[ownerPid].life > 0 && canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) : state.players[ownerPid].reserve >= deficit
+            if (payable) return effect
         }
     }
     return null
 }
 
-// この個体へのこの除去に vanishSaveByPay が効くか（エントリが有効で、相手のアルティメット以外の効果で、
-// この除去で維持コアを割り、リザーブのコアで救える）。removeCores アクションの確認と取り除く瞬間の両方で使う
+// この個体へのこの除去に効く vanishSaveByPay（この除去で維持コアを割り、払えるもの）。removeCores アクションの確認に使う
 export function vanishSaveApplicable(
     state: GameState,
     ownerPid: PlayerId,
@@ -32,13 +37,10 @@ export function vanishSaveApplicable(
     desired: number,
     actorPid: PlayerId | undefined,
     srcType: CardType | undefined,
-): boolean {
-    if (actorPid === undefined || actorPid === ownerPid) return false
-    if (srcType === undefined || srcType === "ultimate") return false
-    if (findVanishSaveEffect(state, ownerPid, inst) === null) return false
-    if (desired <= inst.cores - instMinLevelCores(inst)) return false
-    // 残るには維持コアまでの不足分をリザーブから置ける必要がある
-    return state.players[ownerPid].reserve >= instMinLevelCores(inst) - (inst.cores - desired)
+): VanishSaveEffect | null {
+    if (actorPid === undefined || actorPid === ownerPid || srcType === undefined) return null
+    const deficit = instMinLevelCores(inst) - (inst.cores - desired)
+    return deficit <= 0 ? null : findVanishSaveEffect(state, ownerPid, inst, srcType, deficit)
 }
 
 // 消滅の直前（coreRemoval.ts の wouldDeplete の地点）で呼ぶ。true＝コアを置いて回復状態で残る（消滅しない）
@@ -50,13 +52,10 @@ export function vanishSaveFor(
     srcType: CardType | undefined,
     answer: number | undefined,
 ): boolean {
-    if (actorPid === undefined || actorPid === ownerPid) return false
-    if (srcType === undefined || srcType === "ultimate") return false
-    const effect = findVanishSaveEffect(state, ownerPid, inst)
-    if (effect === null) return false
-    const player = state.players[ownerPid]
+    if (actorPid === undefined || actorPid === ownerPid || srcType === undefined) return false
     const deficit = instMinLevelCores(inst) - inst.cores // wouldDeplete の地点なので1以上
-    if (player.reserve < deficit) return false
+    const effect = findVanishSaveEffect(state, ownerPid, inst, srcType, deficit)
+    if (effect === null) return false
     if (state.interactiveTargets) {
         if (answer === undefined) {
             noteMissedPayAsk(`${getCard(inst.cardId).name}：相手のコア除去（vanishSaveByPay）が置く確認を通らず適用された`)
@@ -64,7 +63,7 @@ export function vanishSaveFor(
         }
         // 0＝消滅。不足分に満たない数でも維持コアに届かないので消滅
         if (answer < deficit) return false
-        placeAndRemain(state, ownerPid, inst, effect, Math.min(answer, player.reserve))
+        placeAndRemain(state, ownerPid, inst, effect, effect.payLifeOne === true ? 1 : Math.min(answer, state.players[ownerPid].reserve))
         return true
     }
     // 非対話（テスト・自動解決）は置けるなら不足分だけ置いて残す
@@ -74,9 +73,14 @@ export function vanishSaveFor(
 
 function placeAndRemain(state: GameState, ownerPid: PlayerId, inst: CardInstance, effect: VanishSaveEffect, n: number): void {
     const player = state.players[ownerPid]
-    player.reserve -= n
+    const life = effect.payLifeOne === true
+    if (life) player.life -= n
+    else player.reserve -= n
     inst.cores += n
     inst.isRested = false
     noteCoverage(effect, "vanishSaveByPay")
-    log(state, `${player.name}は${getCard(inst.cardId).name}にリザーブのコア${n}個を置き、回復状態でフィールドに残った。`)
+    log(state, `${player.name}は${getCard(inst.cardId).name}に${life ? "ライフ" : "リザーブ"}のコア${n}個を置き、回復状態でフィールドに残った。`)
+    if (!life) return
+    recordLifeLoss(state, ownerPid, n, inst, "cost")
+    if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost")
 }

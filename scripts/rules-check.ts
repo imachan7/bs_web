@@ -12,14 +12,15 @@ type Rule = { line: number; body: string; always: boolean; none: boolean; clause
 type Row = { plan: string; card: string; type: string; id: string; clause: string; read: string; test: string }
 
 const RULES = path.join(__dirname, "../docs/design/CONFIRMED_RULES.md")
+const PATTERNS = path.join(__dirname, "../docs/design/PATTERNS.md")
 // 人が読んで正しいと決めた候補。鍵は「カード-行 規則の先頭10文字」、値は理由
 const OK = path.join(__dirname, "../docs/design/rules-check-ok.json")
 const TYPE: Record<string, string> = { スピリット: "spirit", マジック: "magic", アルティメット: "ultimate", ブレイヴ: "brave", ネクサス: "nexus" }
 
-function loadRules(): { rules: Rule[]; untagged: number[] } {
+function loadRules(file: string = RULES): { rules: Rule[]; untagged: number[] } {
     const rules: Rule[] = []
     const untagged: number[] = []
-    const lines = fs.readFileSync(RULES, "utf8").split("\n")
+    const lines = fs.readFileSync(file, "utf8").split("\n")
     for (let i = 0; i < lines.length; i++) {
         const l = lines[i]!
         if (l.startsWith("## 食い違い")) break
@@ -103,6 +104,8 @@ function main(): void {
             const ids = rows.filter((row) => hits(r, row)).map((row) => `${row.card.replace(/-\d+$|-X\d+$/, "")}-${row.id}`)
             if (ids.length > 0) console.log(`- 〔${ids.length > 6 ? ids.slice(0, 6).join("・") + ` ほか${ids.length - 6}行` : ids.join("・")}〕${r.body}`)
         }
+        console.log("\n## 文のパターンと書き方（PATTERNS.md）")
+        for (const r of loadRules(PATTERNS).rules) if (rows.some((row) => hits(r, row))) console.log(`- ${r.body}`)
         return
     }
     const ok = JSON.parse(fs.readFileSync(OK, "utf8")) as Record<string, string>

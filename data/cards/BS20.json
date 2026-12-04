@@ -6085,7 +6085,8 @@
   "effects": [
    {
     "id": "BS20-X04-e1",
-    "kind": "freeSummonFromHandOnOwnSpiritDestroyed",
+    "kind": "freeSummonFromHand",
+    "event": "ownSpiritDestroyed",
     "levels": null,
     "filter": {
      "color": "white",

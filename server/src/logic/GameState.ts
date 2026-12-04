@@ -579,7 +579,7 @@ export function resolveBattleEndActions(state: GameState): void {
     for (let i = 0; i < reserved.length; i++) {
         const r = reserved[i]!
         if (state.winner) break
-        resolveAction(state, r.ownerPid, null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
+        resolveAction(state, r.ownerPid, (r.selfInstanceId !== undefined ? findInstanceAnywhere(state, r.selfInstanceId) : undefined) ?? null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
         // 予約の解決が選択待ちで止まったら（分離した分身にコアを置く選ぶなど）、残りは同じ段の続きで解決する
         if (state.pendingChoice) {
             const rest = reserved.slice(i + 1)
@@ -901,6 +901,9 @@ function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState,
         ...(isSelf && player.payToNegate !== undefined ? { payToNegate: player.payToNegate } : {}),
         ...(isSelf && player.peekedOpponentBurstCardId !== undefined && opponent.burst === player.peekedOpponentBurstCardId
             ? { peekedOpponentBurstCardId: player.peekedOpponentBurstCardId }
+            : {}),
+        ...(isSelf && player.peekedOpponentDeckTop?.deckLength === opponent.deck.length && opponent.deck[0] === player.peekedOpponentDeckTop.cardId
+            ? { peekedOpponentDeckTopCardId: player.peekedOpponentDeckTop.cardId }
             : {}),
         // 「相手の手札の内容を見た」記録は持ち主にだけ返す（BS09-039探偵ペンタン）
         ...(isSelf && player.peekedOpponentCardIds !== undefined

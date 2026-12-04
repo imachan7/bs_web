@@ -1152,6 +1152,7 @@
    {
     "id": "SD26-015-e1",
     "kind": "magic",
+    "keyword": "triggerCounter",
     "timing": "triggerCounter",
     "guardIfHitCard": {
      "color": "red"

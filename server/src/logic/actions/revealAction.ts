@@ -55,6 +55,8 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.noBurst === true && card.effects.some((e) => e.kind === "burst")) return false
     if (pick.hasWhileCombined === true && !card.effects.some((e) => "whileCombined" in e && e.whileCombined === true)) return false
     if (pick.hasTrigger !== undefined && !card.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
+    // 【スピリットソウル】は印刷文言で持つ（「【スピリットソウル】を持つ」と書いただけのカードは含めない）
+    if (pick.hasSpiritSoul === true && !card.effect.includes("【スピリットソウル：")) return false
     if (pick.keyword !== undefined && !hasKeyword(id, pick.keyword)) return false
     // keywordExclude はラベル（効果の見出しの keyword フィールド）で判定。手札のカード用で、kind:"keyword" 宣言も同じ形で拾う
     if (pick.keywordExclude !== undefined && card.effects.some((e) => (e as { keyword?: Keyword }).keyword === pick.keywordExclude)) return false
@@ -216,12 +218,12 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
         }
         case "summon": {
             // ブレイヴはスピリット状態で召喚する（旧 revealTopSummonFreeOrHand と同じ）
-            if (card.type !== "spirit" && card.type !== "brave") {
+            if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") {
                 failDest(ctx, action.orHand, cardId, action.fromDeck)
                 return
             }
             const hostId = action.braveTargetInstanceId
-            const denial = summonDenial(state, { pid: owner, cardId, from: "revealed", cause: "effect", braveTargetInstanceId: hostId, ...(action.pay === "cost" ? { paid: true as const } : {}) })
+            const denial = summonDenial(state, { pid: owner, cardId, from: "revealed", cause: "effect", braveTargetInstanceId: hostId, ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })
             if (denial) {
                 log(state, `${sourceName}：${denial}：${card.name}を召喚できなかった。`)
                 failDest(ctx, action.orHand, cardId, action.fromDeck)

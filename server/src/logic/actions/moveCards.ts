@@ -124,7 +124,7 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
             ({ id, j }) =>
                 (matchesPick(id, pickRest, undefined, selfCardId) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId)) &&
                 nameOk(id) &&
-                (action.dest !== "summon" || !summonDenial(state, { pid: owner, cardId: id, from: action.from === "hand" ? "hand" : action.from === "deck" ? "deck" : "trash", cause: "effect", mayCombine: true, ...(action.pay === "cost" ? { paid: true as const } : {}) })) &&
+                (action.dest !== "summon" || !summonDenial(state, { pid: owner, cardId: id, from: action.from === "hand" ? "hand" : action.from === "deck" ? "deck" : "trash", cause: "effect", mayCombine: true, ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })) &&
                 (action.dest !== "placeNexus" || placeDenial(id, action.pay !== undefined) === null) &&
                 (onlyIdx !== undefined ? onlyIdx.has(j) : !action.onlyEventCard || id === targetInstanceId) &&
                 (action.from !== "trash" || !isTrashCardProtected(id, state)) &&
@@ -239,6 +239,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(action.pay === "cost" ? { payCost: true as const, ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+            ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             ...(hostId !== undefined ? { braveTargetInstanceId: hostId } : {}),
             surchargeBatch: true,
             ...declinableOf(action),
@@ -468,6 +469,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         fromRevealed: true,
         dest,
         ...(action.ignoreBurstCondition ? { ignoreBurstCondition: true as const } : {}),
+        ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
         ...(action.tensho !== undefined ? { tensho: action.tensho } : {}),
         ...(action.noSummonEffects ? { noSummonEffects: true as const } : {}),
         ...(action.orHand ? { orHand: true as const } : {}),
@@ -491,8 +493,8 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     // 召喚を禁じられているカード（コストを支払わなければ召喚できない等）は対象にできない＝候補に入れず、残りのカードとして後の手順へ回る
     const summonable = (id: string): boolean =>
         (dest !== "summon" && dest !== "summonOrPlace") ||
-        (getCard(id).type !== "spirit" && getCard(id).type !== "brave") ||
-        summonDenial(state, { pid: owner, cardId: id, from: "revealed", cause: "effect", ...(action.pay === "cost" ? { paid: true as const } : {}) }) === null
+        (getCard(id).type !== "spirit" && getCard(id).type !== "brave" && getCard(id).type !== "ultimate") ||
+        summonDenial(state, { pid: owner, cardId: id, from: "revealed", cause: "effect", ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }) === null
     // コストを支払わずに配置する効果では、コストを支払わなければ配置できないネクサス（noFreeSummon）は対象にできない
     const placeable = (id: string): boolean => (dest !== "placeNexus" && dest !== "summonOrPlace") || placeDenial(id, action.pay !== undefined) === null
     const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => matchesPick(x.id, action.pick, undefined, ctx.sourceCardId) && payable(x.id) && summonable(x.id) && placeable(x.id)).map((x) => x.i)
@@ -876,6 +878,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
 const shuffleDeckHandler: ActionHandler<"shuffleDeck"> = (ctx) => {
     const { state, owner, sourceName } = ctx
     shuffle(state.players[owner].deck)
+    delete state.players[ctx.opp].peekedOpponentDeckTop
     log(state, `${sourceName}：${state.players[owner].name}はデッキをシャッフルした。`)
 }
 

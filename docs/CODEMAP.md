@@ -5,6 +5,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/block.ts
 
 - `blockRequiredCount`（fn）：このアタッカーをブロックするのに必要なブロッカーの体数（blockRequiresCount）。
+- `blockRequiresSameKind`（fn）：「スピリット○体か、アルティメット○体」の制約（blockRequiresCount.ultimateCount）が効いているか。効いている間は、スピリットとアルティメットを混ぜて…
 - `blockPayCost`（fn）：このアタッカーをブロックするのに払うコスト（制約 blockPayCost の合計）。
 - `blockReserveToTrashCount`（fn）：このアタッカーをブロックするのにトラッシュへ置くリザーブのコアの数（制約 blockReserveToTrash の合計）
 - `blockFieldCoreTollCount`（fn）：blockCost fieldCoreToTrash（BS25-015）の合計個数。ブロックの追加コストなので、義務ブロックの判定でも
@@ -387,6 +388,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `matchesCostFilter`（fn）：コスト範囲の判定（TargetFilter.cost）。
 - `instMatchesCostFilter`（fn）：フィールド上のインスタンスに対するコスト範囲の判定。実コストに加えて
 
+## shared/rules/triggerCounterFree.ts
+
+- `triggerCounterFree`（fn）
+
 ## shared/rules/triggerSuppression.ts
 
 - `isTriggerSuppressed`（fn）：指定プレイヤーのスピリットの指定トリガーが「発揮されない」状態か判定する。
@@ -685,6 +690,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownSideBounceCandidates`（fn）：side:"own"（return の to:"hand"／"deckTop" の自分側対象）の候補列挙。ハンドラ本体とpayの判定表
 - `returnToHandCandidateCountForPay`（fn）：ponytail: self相対フィルタ（maxBp:"selfBp"等）は解決せずに比べる。pay で使うカードが出たら normalizeFilter を通す
 - `returnToDeckTopCandidateCountForPay`（fn）：pay の判定表（return の to:"deckTop"／"deckBottom"）が使う候補数
+- `ownBraveCandidates`（fn）：自分の合体スピリットのブレイヴのうち絞り込みに合うもの（host と組で返す）。pay の候補判定と共用（BS26-025・BS26-X08-3）
 - `returnWaitingSpiritToHand`（fn）：破壊待機中の発生源を手札に戻す（reviveOnDestroy の cost.returnSelfToHand。同時破壊の発生源。Q2814）。
 
 ## server/src/logic/actions/combinedAttackRepeat.ts
@@ -925,6 +931,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `countedAmount`（fn）
 
+## server/src/logic/counterHitCost.ts
+
+- `withCounterHitCost`（fn）
+
 ## server/src/logic/coverageRecorder.ts
 
 - `startCoverageIfRequested`（fn）
@@ -996,7 +1006,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/exhaustKindSwitch.ts
 
+- `KIND_SWITCH_ULTIMATE`（const）
 - `grantedExhaustSwitch`（fn）
+- `grantedBpDestroySwitch`（fn）
 
 ## server/src/logic/extraTurn.ts
 
@@ -1275,6 +1287,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `lastPlacedCoresOf`（fn）
 - `recordEmptiedSpirits`（fn）
 - `lastEmptiedSpiritsOf`（fn）
+- `recordVanished`（fn）：直前の removeCores で消滅待機になった個体。待機の間は場に居るので、後続のアクションが今の状態（コスト・種類）で絞り込める
+- `lastVanishedOf`（fn）
 - `recordDrawn`（fn）
 - `recordNexusCost`（fn）
 - `lastNexusCostOf`（fn）
@@ -1306,6 +1320,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tryHandFreeSummonOnLifeDamaged`（fn）：ownLifeDamaged の発火点から呼ぶ。実対戦では確認を出し、非対話では自動で召喚する
 - `applyHandFreeSummon`（fn）：確認を出したあとに手札から失われていた場合は何もしない
 - `ownSummonedHandItems`（fn）：自分の召喚をきっかけにした、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q19150）
+- `uTriggerGuardedHandItems`（fn）：自分のUトリガーがガードされたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
 - `deckMillHandItems`（fn）：自分の「相手へのデッキ破棄効果」で相手のデッキが破棄されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q18344）。
 - `resolveHandFreeSummon`（fn）：破壊で誘発した効果の列に並んだ「〜が破壊されたときコストを支払わずに召喚できる」1枚分。
 - `destroyTargetsBatch`（fn）：同時破壊。選択待ちで止まったら destroyBatch フレームに続きを預けて返るので、
@@ -1412,7 +1427,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/state/vanishSave.ts
 
-- `vanishSaveApplicable`（fn）：この個体へのこの除去に vanishSaveByPay が効くか（エントリが有効で、相手のアルティメット以外の効果で、
+- `vanishSaveApplicable`（fn）：この個体へのこの除去に効く vanishSaveByPay（この除去で維持コアを割り、払えるもの）。removeCores アクションの確認に使う
 - `vanishSaveFor`（fn）：消滅の直前（coreRemoval.ts の wouldDeplete の地点）で呼ぶ。true＝コアを置いて回復状態で残る（消滅しない）
 
 ## server/src/logic/stepTriggers.ts
@@ -1525,9 +1540,22 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/uTriggerCounter.ts
 
 - `counterEntryOf`（fn）
-- `counterCandidates`（fn）：手札のうち今使えるもの（同じカードが複数枚あっても1つ）。払えること・マジックの使用制限に当たらないことを見る。
+- `braveCounterEntryOf`（fn）
+- `counterGuardPick`（fn）：ガード判定に使うヒットした札の絞り込み
+- `counterUsesHitCard`（fn）：ダブルヒットのとき、使う側にヒットした札を選ばせる必要があるか（ガード判定か、効果がヒットした札のコストを読むとき。C8）
+- `counterCandidates`（fn）：手札のうち今使えるもの（同じカードが複数枚あっても1つ）。払えること・使用制限・対象の有無を見る。
 - `guardsHit`（fn）：ガードになるか：ヒットした札が guardIfHitCard に合うか（C8）
-- `useTriggerCounter`（fn）：使用者は ctx.opp（ヒットされた側）。手札から抜いて使用中に置き、払って効果を解決し、トラッシュへ置く
+- `useTriggerCounter`（fn）：使用者は ctx.opp（ヒットされた側）。マジックは手札から抜いて使用中に置き、払って効果を解決しトラッシュへ置く。
+- `uTriggerCounterHandlers`（const）
+
+## server/src/logic/uTriggerHitReversal.ts
+
+- `reverseHit`（fn）
+
+## server/src/logic/whenSummoned.ts
+
+- `whenSummonedApplies`（fn）
+- `queueWhenSummoned`（fn）
 
 ## server/src/logic/zones/fieldMagic.ts
 

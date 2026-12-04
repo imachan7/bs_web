@@ -370,7 +370,7 @@ export function fireTrigger(
                         : battle.attackerInstanceId
                 if (!otherId) return false
                 const other = findSpiritAny(state, otherId)
-                if (!other || !matchesTarget(state, other.pid, other.inst, effect.condition.battleOpponentMatches)) return false
+                if (!other || !matchesTarget(state, other.pid, other.inst, effect.condition.battleOpponentMatches, src.instanceId)) return false
             } else if ("requirePrevAttackerCombined" in effect.condition) {
                 // BS10-047赤ずきん妖精ルージュLv3：直前のアタック宣言が発生源の持ち主自身の
                 // 合体スピリットによるものだったときのみ発火（doAttackがスライドさせるprevAttackerCombinedPid）
@@ -393,6 +393,10 @@ export function fireTrigger(
                 const want = effect.condition.selfDestroyedByOwnEffect.sourceFamily
                 const fams = dc?.sourceCardId !== undefined ? getCard(dc.sourceCardId).family : []
                 if (dc === undefined || dc.battle !== undefined || dc.sourcePid !== owner || !(Array.isArray(want) ? want : [want]).some((f) => fams.includes(f))) return false
+            } else if ("selfDestroyedByUltimate" in effect.condition) {
+                const dc = destroyContextOf(selfInstance)
+                if (dc?.sourcePid === undefined || dc.sourcePid === owner) return false
+                if (!(dc.battle !== undefined ? dc.battle.byUltimate : dc.sourceType === "ultimate")) return false
             } else if ("selfDestroyedByOpponent" in effect.condition) {
                 // BS13-010スカルザード：相手によって破壊されたときのみ発火
                 if (byOpponent !== true) return false

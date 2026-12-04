@@ -13,6 +13,7 @@ import { notifySpiritCoresRemovedByOpponent } from "./triggers"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { leavesNothingBehind } from "./keywords/bunshin"
 import { destroySpirit } from "./removal"
+import { lastVanishedOf, recordVanished } from "./record"
 
 // 相手のスピリットからコアを奪う効果が、そのスピリットに届くか（＝耐性で弾かれないか）。
 // 範囲でまとめて奪う効果は候補を自前で走査するため pickEnemyByBp 等の経路を通らず、【装甲】を素通りしていた（2026-08-10 修正）。
@@ -103,7 +104,7 @@ export function removeCores(
         // vanishSaveByPay で残ったときは消滅待機にしない（コアの除去自体は起きているので、下の通知・発火はそのまま流す）
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
             destroySpirit(state, ownerPid, inst.instanceId, "deplete")
-            markVanishByCoreRemoval(inst, actorPid, srcType, levelBefore)
+            markVanishByCoreRemoval(state, inst, actorPid, srcType, levelBefore)
         }
     }
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
@@ -155,7 +156,7 @@ export function removeCoresToTrash(
     if (wouldDeplete(state, ownerPid, inst)) {
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
             destroySpirit(state, ownerPid, inst.instanceId, "deplete")
-            markVanishByCoreRemoval(inst, actorPid, srcType, levelBefore)
+            markVanishByCoreRemoval(state, inst, actorPid, srcType, levelBefore)
         }
     }
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
@@ -169,12 +170,14 @@ export function removeCoresToTrash(
 
 // コア除去で維持コア割れしたとき、消滅待機に原因（誰の効果か）を載せる。opponentSpiritVanished が確定の時点まで運ぶ
 // （actorPid が渡されていない＝効果によらない取り除きなら載せない）。levelBefore＝取り除き直前のLv（PENDING_STATE §1「消滅の待機は直前のLvで解決する」）
-function markVanishByCoreRemoval(inst: CardInstance, actorPid: PlayerId | undefined, srcType: CardType | undefined, levelBefore: number): void {
+function markVanishByCoreRemoval(state: GameState, inst: CardInstance, actorPid: PlayerId | undefined, srcType: CardType | undefined, levelBefore: number): void {
     if (actorPid === undefined) return
     const w = inst.waiting
     if (w?.kind !== "vanish" || w.coreRemoval !== undefined) return
-    w.coreRemoval = { actorPid, ...(srcType !== undefined ? { srcType } : {}) }
+    const sourceInstanceId = state.currentEffectSource?.pid === actorPid ? state.currentEffectSource.instanceId : undefined
+    w.coreRemoval = { actorPid, ...(srcType !== undefined ? { srcType } : {}), ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}) }
     w.levelAtVanish = levelBefore
+    recordVanished(state, [...lastVanishedOf(state), inst.instanceId])
 }
 
 export function takeCoresFromSpirit(
@@ -194,7 +197,7 @@ export function takeCoresFromSpirit(
     if (wouldDeplete(state, ownerPid, inst)) {
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
             destroySpirit(state, ownerPid, inst.instanceId, "deplete")
-            markVanishByCoreRemoval(inst, actorPid, srcType, levelBefore)
+            markVanishByCoreRemoval(state, inst, actorPid, srcType, levelBefore)
         }
     }
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {
@@ -228,7 +231,7 @@ export function removeCoresToVoid(
     if (wouldDeplete(state, ownerPid, inst)) {
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
             destroySpirit(state, ownerPid, inst.instanceId, "deplete")
-            markVanishByCoreRemoval(inst, actorPid, srcType, levelBefore)
+            markVanishByCoreRemoval(state, inst, actorPid, srcType, levelBefore)
         }
     }
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0) {

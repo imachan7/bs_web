@@ -5984,7 +5984,8 @@
     "effects": [
       {
         "id": "SJ14-02-e1",
-        "kind": "freeSummonFromHandOnOwnSpiritDestroyed",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritDestroyed",
         "levels": null,
         "filter": {
           "nameContains": "ジークフリード",
@@ -7398,7 +7399,8 @@
     "effects": [
       {
         "id": "SJ14-16-e1",
-        "kind": "freeSummonFromHandOnOwnSpiritDestroyed",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritDestroyed",
         "levels": null,
         "filter": {
           "nameContains": "セイクリッド・ブラスター",

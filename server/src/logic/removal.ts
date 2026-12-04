@@ -423,8 +423,8 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
         for (let i = 0; i < player.hand.length; i++) {
             const cardId = player.hand[i]
             if (cardId === undefined || zoneSpiritEffectsDisabled(state, cardId)) continue
-            const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnOwnSpiritDestroyed")
-            if (!effect || effect.kind !== "freeSummonFromHandOnOwnSpiritDestroyed") continue
+            const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed")
+            if (!effect || effect.kind !== "freeSummonFromHand") continue
             if (effect.byOpponent && !byOpponentEffect) continue
             // この kind の filter は色・コストなど静的な軸だけ。self 相対のBP軸はここでは解決しないので除外する
             if (effect.filter) {
@@ -432,7 +432,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                 if (!matchesTarget(state, ownerPid, inst, resolvedFilter, undefined)) continue
             }
             if (!canPayFreeSummonSurcharge(state, ownerPid, getCard(cardId), summonMinCores(state, ownerPid, getCard(cardId)))) continue
-            noteCoverage(effect, "freeSummonFromHandOnOwnSpiritDestroyed")
+            noteCoverage(effect, "freeSummonFromHand")
             const nth = (seen[cardId] = (seen[cardId] ?? 0) + 1)
             extraItems.push({
                 groupOnce: `handFreeSummon:${inst.waiting?.event ?? ""}:${ownerPid}:${cardId}:${nth}`, // 手札の1枚につき1回
@@ -588,6 +588,8 @@ function collectDestroyTriggers(
         fireFieldEventTriggers(state, vanishWaiting.coreRemoval.actorPid, "opponentSpiritVanished", { pid: ownerPid, inst }, colors, undefined, undefined, {
             ...(vanishWaiting.coreRemoval.srcType !== undefined ? { causeType: vanishWaiting.coreRemoval.srcType } : {}),
             vanishEvent: vanishWaiting.event,
+            eventTargetIds: [inst.instanceId],
+            ...(vanishWaiting.coreRemoval.sourceInstanceId !== undefined ? { sourceInstanceId: vanishWaiting.coreRemoval.sourceInstanceId } : {}),
             families,
             costs: instAllCosts(inst),
         }, [inst], undefined, undefined, true, items)
@@ -1029,6 +1031,26 @@ export function ownSummonedHandItems(state: GameState, pid: PlayerId, when: "ult
             label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
             frame: { kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "resolveHandFreeSummon", pid, cardId } },
             run: () => resolveHandFreeSummon(state, pid, cardId),
+        })
+    }
+    return items
+}
+
+// 自分のUトリガーがガードされたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
+// fieldEvent ownUTriggerGuarded の extraItems として、ガードされた側の誘発と同じ列に混ぜる
+export function uTriggerGuardedHandItems(state: GameState, pid: PlayerId): FieldEventExtraItem[] {
+    const items: FieldEventExtraItem[] = []
+    for (const cardId of state.players[pid].hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownUTriggerGuarded")
+        if (!effect) continue
+        noteCoverage(effect, "freeSummonFromHand")
+        items.push({
+            key: `handFreeSummonOnUTriggerGuarded:${pid}:${cardId}`,
+            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
+            action: { type: "resolveHandFreeSummon", pid, cardId },
+            selfInstanceId: null,
+            actorPid: pid,
         })
     }
     return items

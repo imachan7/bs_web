@@ -1,29 +1,67 @@
-// 【トリガーカウンター】（ヒットされた側が手札から払って使うマジック）の候補と使用。窓の手順は uTrigger.ts（ULTIMATE_PLAN C6〜C8）
-import type { CardData, EffectDef, GameState, PlayerId } from "../type"
+// 【トリガーカウンター】（ヒットされた側が手札から払って使うマジック／召喚するブレイヴ）の候補と使用。窓の手順は uTrigger.ts（ULTIMATE_PLAN C6〜C9）
+import type { ActionRegistry } from "./actions/types"
+import type { CardData, CardInstance, CardPick, EffectAction, EffectDef, GameState, PlayerId } from "../type"
 import type { ActionCtx } from "./actions/types"
-import { getCard, log } from "./GameState"
+import { getCard, log, pushResumeFrames } from "./GameState"
+import { noteCoverage } from "../../../shared/coverage"
 import { effectiveCost } from "../../../shared/cost"
 import { magicUseRestriction } from "./RuleValidator"
 import { beginMagicUse } from "./magic/inUse"
 import { canPayMagicCost, payMagicCostThenResolve } from "./magic/payThenResolve"
+import { magicTargetMissing } from "./magic/targetRequirement"
 import { matchesPick } from "./actions/revealAction"
 import { clearUTriggerHitter } from "../../../shared/rules/uTrigger"
+import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
+import { resolveAction } from "./EffectModules"
+import { flushSummonBatch, startSummonBatch, summonFromHandFreeCandidateMatches } from "./summon"
+import { withCounterHitCost } from "./counterHitCost"
 
 type CounterEntry = Extract<EffectDef, { kind: "magic" }>
+type BraveEntry = Extract<EffectDef, { kind: "braveTriggerCounter" }>
 
 export function counterEntryOf(card: CardData): CounterEntry | undefined {
     return card.effects.find((e): e is CounterEntry => e.kind === "magic" && e.timing === "triggerCounter")
 }
 
-// 手札のうち今使えるもの（同じカードが複数枚あっても1つ）。払えること・マジックの使用制限に当たらないことを見る。
-// 簡略化：効果本体が解決できるかは見ない（バーストの thenPay と同じ）
-export function counterCandidates(state: GameState, pid: PlayerId): string[] {
+export function braveCounterEntryOf(card: CardData): BraveEntry | undefined {
+    return card.effects.find((e): e is BraveEntry => e.kind === "braveTriggerCounter")
+}
+
+// ガード判定に使うヒットした札の絞り込み
+export function counterGuardPick(card: CardData): CardPick | undefined {
+    return counterEntryOf(card)?.guardIfHitCard ?? braveCounterEntryOf(card)?.guardIfHitCard
+}
+
+// ダブルヒットのとき、使う側にヒットした札を選ばせる必要があるか（ガード判定か、効果がヒットした札のコストを読むとき。C8）
+export function counterUsesHitCard(card: CardData): boolean {
+    const entry = counterEntryOf(card) ?? braveCounterEntryOf(card)
+    return entry !== undefined && (counterGuardPick(card) !== undefined || JSON.stringify(entry.action).includes("uTriggerHitCardCost"))
+}
+
+// 手札から使う側のコスト。BS26-X02 の無償化は「コストを支払わずに使用できる」で、軽減ではなく0
+const magicCounterCost = (state: GameState, pid: PlayerId, card: CardData): number => (triggerCounterFree(state, pid, "magic") ? 0 : effectiveCost(state, pid, card))
+
+// ブレイヴの召喚は通常の召喚（直接合体の選択・維持コア・転召を含む）をそのまま通す。無償化は summonedBy:"triggerCounter" を見る（summon.ts）
+const BRAVE_SUMMON: Extract<EffectAction, { type: "summon"; from: "hand" }> = { type: "summon", from: "hand", bravesOnly: true, payCost: true, summonedBy: "triggerCounter" }
+
+// 効果の対象を取る部分に対象がいないマジックは使えない（CONFIRMED_RULES §6）。ヒットした札のコストを読む効果は、ヒットした札のどれかで対象がいればよい
+function magicTargetsMissing(state: GameState, pid: PlayerId, card: CardData, entry: CounterEntry, hitCardIds: string[]): boolean {
+    const costs: (number | undefined)[] = hitCardIds.length > 0 ? hitCardIds.map((id) => getCard(id).cost) : [undefined]
+    return costs.every((c) => magicTargetMissing(state, pid, { ...card, effects: [{ ...entry, action: withCounterHitCost(entry.action, c) }] }, "triggerCounter"))
+}
+
+// 手札のうち今使えるもの（同じカードが複数枚あっても1つ）。払えること・使用制限・対象の有無を見る。
+export function counterCandidates(state: GameState, pid: PlayerId, hitCardIds: string[]): string[] {
     const ids: string[] = []
     for (const cardId of state.players[pid].hand) {
         const card = getCard(cardId)
-        if (ids.includes(cardId) || counterEntryOf(card) === undefined) continue
-        if (magicUseRestriction(state, pid, card, "flash") !== null) continue
-        if (!canPayMagicCost(state, pid, effectiveCost(state, pid, card))) continue
+        const magic = counterEntryOf(card)
+        if (ids.includes(cardId) || (magic === undefined && braveCounterEntryOf(card) === undefined)) continue
+        if (magic !== undefined) {
+            if (magicUseRestriction(state, pid, card, "flash") !== null) continue
+            if (!canPayMagicCost(state, pid, magicCounterCost(state, pid, card))) continue
+            if (magicTargetsMissing(state, pid, card, magic, hitCardIds)) continue
+        } else if (!summonFromHandFreeCandidateMatches(state, pid, null, BRAVE_SUMMON, cardId)) continue
         ids.push(cardId)
     }
     return ids
@@ -31,23 +69,55 @@ export function counterCandidates(state: GameState, pid: PlayerId): string[] {
 
 // ガードになるか：ヒットした札が guardIfHitCard に合うか（C8）
 export function guardsHit(card: CardData, hitCardId: string): boolean {
-    const pick = counterEntryOf(card)?.guardIfHitCard
+    const pick = counterGuardPick(card)
     return pick !== undefined && matchesPick(hitCardId, pick)
 }
 
-// 使用者は ctx.opp（ヒットされた側）。手札から抜いて使用中に置き、払って効果を解決し、トラッシュへ置く
-export function useTriggerCounter(ctx: ActionCtx, action: Extract<import("../type").EffectAction, { type: "uTriggerCounterUse" }>): void {
+// 使用者は ctx.opp（ヒットされた側）。マジックは手札から抜いて使用中に置き、払って効果を解決しトラッシュへ置く。
+// ブレイヴは通常の召喚の後で■を発揮し、召喚時効果はそのあとに並べる（C9）
+export function useTriggerCounter(ctx: ActionCtx, action: Extract<EffectAction, { type: "uTriggerCounterUse" }>): void {
     const { state, opp } = ctx
     const player = state.players[opp]
     const index = player.hand.indexOf(action.cardId)
     const card = getCard(action.cardId)
-    const entry = counterEntryOf(card)
-    if (index === -1 || entry === undefined) return
-    const cost = effectiveCost(state, opp, card)
+    if (index === -1) return
+    if (action.guard) clearUTriggerHitter(state, action.ultimateInstanceId)
+    if (braveCounterEntryOf(card) !== undefined) {
+        log(state, `${player.name}は【トリガーカウンター】${card.name}を召喚する。`)
+        startSummonBatch(state)
+        const before = counterBraves(state, opp, action.cardId).map((i) => i.instanceId)
+        const after: EffectAction = { type: "uTriggerCounterBraveAfter", cardId: action.cardId, before, ...(action.hitCardId !== undefined ? { hitCardId: action.hitCardId } : {}) }
+        // 使うカードは選び終えているので、その手札の位置を選択済みとして渡す（同名が2枚あっても選ばせない）
+        resolveAction(state, opp, null, BRAVE_SUMMON, undefined, card.colors, "brave", undefined, index, card.cardId)
+        if (state.pendingChoice) pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: opp, action: after }])
+        else resolveAction(state, opp, null, after, undefined, card.colors, "brave", undefined, undefined, card.cardId)
+        return
+    }
+    if (counterEntryOf(card) === undefined) return
+    const cost = magicCounterCost(state, opp, card)
     if (!canPayMagicCost(state, opp, cost)) return
     player.hand.splice(index, 1)
     log(state, `${player.name}は【トリガーカウンター】${card.name}を使用した。（コスト${cost}）`)
     beginMagicUse(state, opp, action.cardId)
-    if (action.guard) clearUTriggerHitter(state, action.ultimateInstanceId)
-    payMagicCostThenResolve(state, opp, action.cardId, cost, { type: "useMagicCard", cardId: action.cardId, timing: "triggerCounter", paidCost: true, inUse: true })
+    payMagicCostThenResolve(state, opp, action.cardId, cost, { type: "useMagicCard", cardId: action.cardId, timing: "triggerCounter", paidCost: !triggerCounterFree(state, opp, "magic"), inUse: true, ...(action.hitCardId !== undefined ? { hitCardId: action.hitCardId } : {}) })
 }
+
+const counterBraves = (state: GameState, pid: PlayerId, cardId: string): CardInstance[] =>
+    [...state.players[pid].field.spirits, ...state.players[pid].field.combinedBraves].filter((i) => i.cardId === cardId && i.summonedBy === "triggerCounter")
+
+// 召喚したブレイヴの■。action.before は召喚の前から場にいた同名の個体（今回の召喚が成立したかを見分ける）。そのあと後回しにした召喚時効果を並べる
+function braveCounterAfter(ctx: ActionCtx, action: Extract<EffectAction, { type: "uTriggerCounterBraveAfter" }>): void {
+    const { state, owner } = ctx
+    const brave = counterBraves(state, owner, action.cardId).find((i) => !action.before.includes(i.instanceId))
+    const card = getCard(action.cardId)
+    const entry = braveCounterEntryOf(card)
+    if (brave === undefined || entry === undefined) {
+        flushSummonBatch(state, owner)
+        return
+    }
+    noteCoverage(entry, "braveTriggerCounter")
+    const hitCost = action.hitCardId === undefined ? undefined : getCard(action.hitCardId).cost
+    ctx.resolve({ type: "sequence", actions: [withCounterHitCost(entry.action, hitCost), { type: "summonBatchFlush" }] }, { self: brave, sourceColors: card.colors, sourceType: "brave" })
+}
+
+export const uTriggerCounterHandlers = { uTriggerCounterBraveAfter: braveCounterAfter } satisfies Partial<ActionRegistry>

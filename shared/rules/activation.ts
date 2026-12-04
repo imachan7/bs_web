@@ -367,7 +367,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
             }
         }
         // uTriggerDestroyBpBonus（期間つき。SJ14-27-3）も同じ条件で足す
-        if (srcKind === "ultimate" && numeric) filter.maxBp += uTriggerDestroyBpBonusOn(board, source)
+        if ((srcKind === "ultimate" || srcKind === "spirit") && numeric) filter.maxBp += uTriggerDestroyBpBonusOn(board, source)
     }
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     const src = card(source.cardId)
@@ -537,6 +537,7 @@ export interface DirectAttackFilter {
     targetMaxBp?: number // 指定時は相手スピリットの実効BPがこれ以下のもののみ指定できる（targetMinBpの鏡。BS24-079）
     targetMinCost?: number // 指定時は相手スピリットのコストがこれ以上のもののみ指定できる（BS05天焦がす大聖火Lv2：コスト5以上）
     targetMaxCost?: number // 指定時は相手スピリットのコストがこれ以下のもののみ指定できる（EX006輝星龍ジークヴルム・デネブ：コスト4以下）
+    includeUltimate?: true // 指定時は相手のアルティメットも指定できる（省略時はスピリットだけ）
     mandatory?: true // 指定できる相手のスピリットがいる間は、指定せずにアタックできない（mandatoryDirectAttackTargetIds を参照。X13-13）
 }
 
@@ -554,6 +555,7 @@ export function directAttackFilterOf(
     if (constraint.targetCombinedOnly) filter.targetCombinedOnly = true
     if (constraint.targetHighestBp) filter.targetHighestBp = true
     if (constraint.mandatory) filter.mandatory = true
+    if (constraint.includeUltimate) filter.includeUltimate = true
     return filter
 }
 

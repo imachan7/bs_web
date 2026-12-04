@@ -45,7 +45,7 @@ import { countedAmount } from "../counted"
 import { exhaustWithinBudget } from "./exhaustBudget"
 import { kyoshuLimitOf, kyoshuUsedOf } from "../keywords/kyoshu"
 import { kyokaBonus } from "../keywords/kyoka"
-import { grantedExhaustSwitch } from "../exhaustKindSwitch"
+import { grantedExhaustSwitch, KIND_SWITCH_ULTIMATE } from "../exhaustKindSwitch"
 
 // 疲労させたときのログ。**どのカードの効果で疲労したのか**が対戦者に分かるように発生源を前に置く
 // （2026-08-10 ユーザー要望。【暴風】由来のときはキーワード名まで出す＝颶風高原がどれを戻すのか追えるように）
@@ -59,7 +59,6 @@ type ExhaustNum = Omit<Extract<EffectAction, { type: "exhaust" }>, "count"> & { 
 // 「この効果で疲労した」の記録（lastMoved）。効果の解決前後で疲労状態に変わった個体を差分で取る。
 // recordAppend を内側の action に載せて、選択の再入（spread で引き継がれる）では追記にする
 let exhaustDepth = 0
-const KIND_SWITCH_ULTIMATE = "アルティメットに変更する"
 const exhaustHandler: ActionHandler<"exhaust"> = (ctx, action) => {
     const { state } = ctx
     // exhaustKindSwitch：相手への疲労効果（既定の対象はスピリット）ごとに、対象をアルティメットへ変えるかを持ち主に確認する

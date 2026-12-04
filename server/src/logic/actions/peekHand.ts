@@ -24,6 +24,19 @@ const peekOpponentHandHandler: ActionHandler<"peekOpponentHand"> = (ctx) => {
     log(state, `${player.name}は${target.name}の手札1枚の内容を見た。`)
 }
 
+// 相手のデッキの1番上を見るだけ（並びは変えない。見終わったら戻すので動かさない）
+// ログには**カード名を出さない**（両者が読むため）
+const peekOpponentDeckTopHandler: ActionHandler<"peekOpponentDeckTop"> = (ctx) => {
+    const { state, owner, opp, sourceName } = ctx
+    const target = state.players[opp]
+    if (target.deck.length === 0) {
+        log(state, `${sourceName}：${target.name}のデッキがなく、見られなかった。`)
+        return
+    }
+    state.players[owner].peekedOpponentDeckTop = { cardId: target.deck[0]!, deckLength: target.deck.length }
+    log(state, `${state.players[owner].name}は${target.name}のデッキの1番上の内容を見た。`)
+}
+
 const peekOpponentBurstHandler: ActionHandler<"peekOpponentBurst"> = (ctx) => {
     const { state, owner, opp, sourceName } = ctx
     const target = state.players[opp]
@@ -75,6 +88,7 @@ const handlers = {
     revealOpponentBurst: revealOpponentBurstHandler,
     peekOpponentBurst: peekOpponentBurstHandler,
     peekOpponentHand: peekOpponentHandHandler,
+    peekOpponentDeckTop: peekOpponentDeckTopHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

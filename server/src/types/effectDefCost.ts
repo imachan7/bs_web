@@ -133,6 +133,7 @@ export type EffectDefCost =
           // costSetOverrideはeffectSources(board, usingPid)＝自分の発生源しか見ないため、「相手のカードのコストを◯にする」は構造上表現できない
           kind: "costMod"
           levels: number[] | null
+          lentOnly?: boolean
           mode: "set"
           setTo: number // 置換後のコスト値（2026-07-26に旧amountから改名。「+5」と読み違えないため）。setToCounter指定時は無視される
           setToCounter?: "ownLife" // 指定時はsetToでなく、その時点の値を置換後のコストにする
@@ -264,7 +265,7 @@ export type EffectDefCost =
           kind: "costDelta" // 発生源が場にありレベル有効の間、対象スピリットのコストをamountだけ増減する（継続）。
           // ⚠️ 増減は置き換えであって追加ではない（tempCostDeltaと同じ。「コスト+3」したスピリットは「コスト3以下を破壊」にもう当たらない）。BS11-017 Lv2-3＝『自分のアタックステップ』コスト+3
           levels: number[] | null
-          target: "self" | "ownAll"
+          target: "self" | "ownAll" | "opponentAll" // opponentAll＝相手の場の対象（BS26-X01-2「相手のアルティメットすべてのコストを-2」。kinds と併用）
           amount?: number // 増減量（setTo を書くときは省略）
           setTo?: number // 「コストNとして扱う」の置き換え（BS25-008）。複数が効いたら後から効いた発生源が上書き
           familyFilter?: FamilyFilter // target:"ownAll"用。指定系統（配列＝OR）を持つ対象のみ
@@ -272,6 +273,13 @@ export type EffectDefCost =
           kinds?: ("spirit" | "ultimate")[] // target:"ownAll"用。対象にする場の個体の種別。省略時はスピリットだけ（ULTIMATE_PLAN B1）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はこのステップかつturn条件のときのみ有効
           lentOnly?: true // 仮想発生源（lendSelfThisTurn でこのターンだけ貸したもの）からのみ有効。実在する発生源からは適用しない（BS25-010『このターンの間』。発生源が場を離れても残り、後から出た個体にも効く）
+      }
+    | {
+          id: string
+          kind: "triggerCounterFree" // 発生源の持ち主は、【トリガーカウンター】で使うカードをコストを支払わずに召喚・使用できる（通常の召喚・使用には効かない）
+          levels: number[] | null
+          cardType: "brave" | "magic"
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
           id: string

@@ -9,6 +9,7 @@ import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { pickEnemyCandidates } from "../targeting"
 import { countEffectCounter } from "../EffectModules"
 import { ownBraveCandidates } from "../actions/destroyOwnBrave"
+import { moveCardCandidates } from "../actions/moveCards"
 import { matchesTarget } from "../../../../shared/rules"
 
 // 候補の有無を「1体ぶん払えるか」で見られる type。疲労・回復・コアを置くは下の countsAnyState で見る
@@ -20,6 +21,7 @@ const ONE_TARGET_TYPES = new Set<EffectAction["type"]>([
 // true＝対象を取る効果で候補が0、false＝候補がいる、null＝対象を取らない（または判定できない）部分がある
 function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, card: CardData): boolean | null {
     if (action.type === "sequence" || action.type === "simultaneous") {
+        if (action.actions.length === 0) return null
         // 「そのスピリット」（直前に BP を上げた個体）を受ける後半は、前半が対象を取れないなら後半も何も起きないので前半の結果に従う
         const dependsOnPrev = (a: EffectAction): boolean =>
             (a.type === "timedEffect" && a.target === "lastBuffed") || (a.type === "destroy" && a.filter?.maxCostAsLast === true) || (a.type === "pay" && a.then.type === "timedEffect" && a.then.target === "lastBuffed")
@@ -65,6 +67,8 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         return destroyBraveHostCandidates(ctx, "targeted", filter, undefined, action.hostKinds).length === 0
     }
     if (action.type === "destroyOwnBrave") return ownBraveCandidates(state, pid).length === 0
+    // トラッシュなどから選んで動かすマジックは、動かせるカードが無ければ使用できない（CONFIRMED_RULES 2026-11-26。requireCandidate を書いたものだけ）
+    if (action.type === "moveCards" && action.requireCandidate === true) return moveCardCandidates(state, pid, action, undefined, card.cardId).length === 0
     if (action.type === "declare") {
         if (!action.from) return null
         const side = action.fromSide === "opponent" ? opponentOf(pid) : pid
@@ -113,7 +117,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         return sides.every((side) => state.players[side].field.nexuses.length === 0)
     }
     const a =action as EffectAction & { all?: true; target?: string; costBudget?: unknown; countCounter?: unknown; filter?: { lastTarget?: unknown } }
-    if ((a as { nexus?: string }).nexus === "only" && action.type !== "destroy" || a.all || a.target === "self" || a.target === "selfBrave" || a.costBudget !== undefined || a.countCounter !== undefined) return null
+    if ((a as { nexus?: string }).nexus === "only" && action.type !== "destroy" || a.all || a.target === "self" || a.target === "selfBrave" || a.target === "ownBrave" || a.costBudget !== undefined || a.countCounter !== undefined) return null
     // 「その〜」（前の効果の対象）は前の部分が対象を取れなければ何もしない
     if (a.filter?.lastTarget) return true
     if (action.type === "timedEffect" && action.content.every((c) => c.type === "playerRule")) return null
@@ -153,7 +157,7 @@ function anyStateMissing(state: GameState, pid: PlayerId, action: Extract<Effect
     return !found
 }
 
-export function magicTargetMissing(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash"): boolean {
+export function magicTargetMissing(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash" | "triggerCounter"): boolean {
     const entries = card.effects.filter((e) => e.kind === "magic" && e.timing === timing)
     if (entries.length === 0) return false
     return entries.every((e) => e.kind === "magic" && targetMissing(state, pid, e.action, card) === true)

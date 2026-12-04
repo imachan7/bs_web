@@ -64,6 +64,9 @@ export function magicConditionFailure(board: Board, owner: PlayerId, cond: Magic
         const { opponentFieldColorsAtLeast: min, spiritsOnly } = cond
         return opponentFieldColorCount(board, owner, spiritsOnly) >= min ? null : `相手のフィールドの色が${min}色未満`
     }
+    if ("ownUltimateCountAtLeast" in cond) {
+        return field.ultimates.length >= cond.ownUltimateCountAtLeast ? null : `自分のアルティメットが${cond.ownUltimateCountAtLeast}体未満`
+    }
     if ("ownUltimateAttacking" in cond) {
         const attackerId = board.battle?.attackerInstanceId
         return attackerId != null && field.ultimates.some((s) => s.instanceId === attackerId) ? null : "自分のアルティメットがアタックしていない"

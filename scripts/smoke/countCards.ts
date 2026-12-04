@@ -54,5 +54,8 @@ export function countCards(state: GameState): number {
     total += state.magicsInUse?.length ?? 0
     // reviveOnDestroy.revived:"handOrDeckTop" の行き先確認待ち。どのゾーンにも入れず保留している1枚（待ち行列と、いま聞いている1件）
     total += (state.pendingReviveDestinations?.length ?? 0) + (state.pendingChoice?.reviveDestination ? 1 : 0)
+    // コストを支払わないネクサスの配置で、置くコアの数を聞いている間の1枚（選択待ちの action が持つ）
+    const asked = state.pendingChoice?.action
+    total += asked?.type === "revealApplyOne" && asked.dest === "placeNexus" && !asked.fromRevealed && !asked.fromDeck ? 1 : 0
     return total
 }

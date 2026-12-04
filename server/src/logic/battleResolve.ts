@@ -353,7 +353,7 @@ export function resolveDirectedBlock(state: GameState): void {
     delete state.battle.directedTargetInstanceId
     const defenderPid = opponentOf(state.turnPlayer)
     const attacker = findBattler(state.players[state.turnPlayer], state.battle.attackerInstanceId)
-    const target = id !== undefined ? findSpirit(state.players[defenderPid], id) : undefined
+    const target = id !== undefined ? findBattler(state.players[defenderPid], id) : undefined
     // アタッカーが場を離れた／指定アタックの効果そのものを失った場合も通常のアタックに戻る
     // （2026-09-04 ユーザー確認。BS12-008 は Lv1-3 すべてで発揮するのでレベル低下は見なくてよい）
     const resisted =
@@ -564,6 +564,15 @@ function compareBattle(state: GameState): void {
     // エンジェルボイス：バトル解決時、BPの代わりにLvを比較する（Lvが低い方が破壊される。同Lvは相打ち）
     const battleContents = timedBattleContents(state)
     const compareBy = (by: "level" | "cores" | "cost") => battleContents.some((c) => c.type === "compareBy" && c.by === by)
+    // チェンジリング：指定した個体のBPを、その陣営のバトルしている個体のBPのかわりに比べる
+    const bpStandIn = (pid: PlayerId): number | undefined => {
+        for (const c of battleContents) {
+            if (c.type !== "compareBy" || c.by !== "instanceBp" || c.forPid !== pid || c.instanceId === undefined) continue
+            const found = findSpiritAny(state, c.instanceId)
+            if (found) return battleBp(state, found.pid, found.inst)
+        }
+        return undefined
+    }
     const compareByLevel = compareBy("level")
     if (compareByLevel) {
         log(state, "バトル解決：BPの代わりにLvを比較する。")
@@ -588,7 +597,7 @@ function compareBattle(state: GameState): void {
             ? getCard(attacker.cardId).cost
             : swapBp
               ? blockerBp
-              : attackerBp
+              : (bpStandIn(attackerPid) ?? attackerBp)
     const blockerValue = compareByLevel
         ? currentLevel(blocker).level
         : compareByCores
@@ -597,7 +606,7 @@ function compareBattle(state: GameState): void {
             ? getCard(blocker.cardId).cost
             : swapBp
               ? attackerBp
-              : blockerBp
+              : (bpStandIn(blockerPid) ?? blockerBp)
 
     // ＞５：BP比較で勝敗（＝どちらが破壊されるか）が確定する。『BPを比べ相手のスピリットだけを破壊したとき』は
     // ＞６の敗者の破壊待機の列で解決し、先に「フィールドに残る」が解決したら発揮しない（docs/design/TIMING_CHART.md §2）
@@ -715,6 +724,7 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
             attackerColors: f.attackerColors,
             attackerLevel: f.attackerLevel,
             attackerBp: f.attackerBp,
+            ...(getCard(attacker.cardId).type === "ultimate" ? { byUltimate: true as const } : {}),
         },
     }
     const blockerContext: DestroyContext = {
@@ -724,6 +734,7 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
             attackerColors: f.blockerColors,
             attackerLevel: f.blockerLevel,
             attackerBp: f.blockerBp,
+            ...(getCard(blocker.cardId).type === "ultimate" ? { byUltimate: true as const } : {}),
         },
     }
 

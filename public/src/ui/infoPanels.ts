@@ -163,6 +163,7 @@ export function renderInfo(
 
     const peekedBurst = view.players[view.you].peekedOpponentBurstCardId
     if (!isSelf && p.burstSet && peekedBurst !== undefined) items.push(["", `(バースト: ${master(peekedBurst).name})`])
+    if (!isSelf && view.players[view.you].peekedOpponentDeckTopCardId !== undefined) items.push(["", `(デッキの上: ${master(view.players[view.you].peekedOpponentDeckTopCardId!).name})`])
     if (!isSelf && view.players[view.you].peekedOpponentCardIds?.length) {
         const peeked = view.players[view.you].peekedOpponentCardIds!.map(id => master(id).name).join(" / ")
         items.push(["", `(判明: ${peeked})`])

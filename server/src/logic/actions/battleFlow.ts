@@ -3,6 +3,7 @@
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { canBeTargeted, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { finishSummonSequence } from "../summon"
+import { queueWhenSummoned, whenSummonedApplies } from "../whenSummoned"
 import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
 import { flushSummonBatch } from "../summon"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
@@ -230,6 +231,12 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
         // バトル中のみ有効：フラグを立て、バトル終了直後にターン終了処理側で強制実行する
         if (!state.battle) {
+            if (action.alsoOutsideBattle && state.phase === "attack") {
+                if (action.ifOwnLifeAtMost === undefined) delete state.endAttackStepLifeCheck
+                state.endAttackStepAfterBattle = true
+                log(state, `${sourceName}：このターンのアタックステップを終了する。`)
+                return
+            }
             log(state, `${sourceName}：バトルが発生していないため使用できなかった。`)
             return
         }
@@ -604,6 +611,14 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
             // 「この効果で〜が召喚されたとき」（SJ13-02）を後続の if cond.last で読めるようにする。
             // コアの数の待ちで中断しても召喚は再開後に必ず成立するので、ここで記録する
             if (summonedCardId !== undefined && (player.hand.length < beforeHandLen || state.pendingChoice)) recordMoved(state, [summonedCardId])
+            // whenSummoned：召喚できた同期の場合だけ、召喚時と同じ列へ並べる。追加コストの待ちで中断した召喚は、再開後に並べる
+            const whenSummoned = action.whenSummoned
+            if (whenSummoned !== undefined && summonedCardId !== undefined && self !== null && !state.winner && whenSummonedApplies(whenSummoned, summonedCardId)) {
+                if (player.hand.length < beforeHandLen) queueWhenSummoned(state, owner, self, sourceName, whenSummoned)
+                else if (state.pendingChoice) {
+                    pushResumeFrames(state, [{ kind: "action" as const, selfInstanceId: self.instanceId, action: { type: "if" as const, cond: { last: whenSummoned.familyFilter !== undefined ? { family: whenSummoned.familyFilter } : {} }, then: { type: "queueWhenSummonedInternal" as const, whenSummoned } }, actorPid: owner }])
+                }
+            }
             if (state.pendingChoice && player.hand.length === beforeHandLen) {
                 // 置くコアの数の待ちで中断した。召喚は再開後に成立するので、続き（ドロー・次の1枚）を後ろに積む
                 const { combineHandIndex: _idx, ...rest } = action
@@ -1530,7 +1545,7 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
     const battle = state.battle
     if (action.designatedId !== undefined && action.confirmed) {
         if (!self || !battle || battle.blockerInstanceId !== null || battle.directedTargetInstanceId !== undefined || battle.attackerInstanceId !== self.instanceId) return
-        const target = state.players[opp].field.spirits.find((c) => c.instanceId === action.designatedId)
+        const target = battlers(state.players[opp]).find((c) => c.instanceId === action.designatedId)
         if (!target) return
         battle.directed = true
         battle.directedTargetInstanceId = target.instanceId
@@ -1550,6 +1565,7 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
         state,
         opp,
         (t) => matchesDirectedAttackFilter(filter, t, state, opp, { pid: owner, inst: self }) === null,
+        filter.includeUltimate ? { kinds: ["spirit", "ultimate"] } : undefined,
     )
     if (candidates.length === 0) {
         log(state, `${sourceName}：指定できる相手のスピリットがいなかった。`)
@@ -1958,6 +1974,9 @@ const handlers = {
     borrowCombinedAttackEffect: borrowCombinedAttackEffectHandler,
     directAttack: directAttackHandler,
     removeOneOfAnyType: removeOneOfAnyTypeHandler,
+    queueWhenSummonedInternal: (ctx, action) => {
+        if (ctx.self !== null) queueWhenSummoned(ctx.state, ctx.owner, ctx.self, ctx.sourceName, action.whenSummoned)
+    },
     lifeCoresBySymbolDiff: lifeCoresBySymbolDiffHandler,
     negateContinuousMagicByName: negateContinuousMagicByNameHandler,
     detachBrave: detachBraveHandler,
