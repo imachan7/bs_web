@@ -1,7 +1,7 @@
 // 継続効果を期間つきで置く（ACTION_VOCABULARY §3「期間つきの継続効果」）
 import { targetableSpirits } from "../targeting"
 import type { ActionHandler, ActionRegistry } from "./types"
-import type { AuraCounter, CardInstance, CardType, Color, EffectAction, EffectCounter, GameState, PlayerId, ResolvedTargetFilter, SymbolMark } from "../../type"
+import type { AuraCounter, CardInstance, TimedRecord, CardType, Color, EffectAction, EffectCounter, GameState, PlayerId, ResolvedTargetFilter, SymbolMark } from "../../type"
 import { currentLevel, getCard, log, suspend } from "../GameState"
 import { applyMagicBuffBonus, gateTargetedApply, recordBp, findSpiritAny, pickAnySideByBp, pickAnySideCandidates, resistanceAgainst, pickEnemyByBp, pickEnemyCandidates, pickOwnKeywordTarget, recordTimed, refreshLevelAsOverrides, requestChoice, tryInteractiveTargetChoice } from "../EffectModules"
 import { KEYWORDS, bravesOf, countAuraCounter, effectiveBp, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
@@ -36,6 +36,16 @@ function recordFrom(ctx: Parameters<ActionHandler<"timedEffect">>[0], record: Pa
         ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
         ...record,
     })
+}
+
+// whileEntry つきの記録。同じエントリの同じ種類の記録は1つだけ持つ（合体アタックの繰り返しなどで2回置かれても重ならない）
+function recordWhileEntry(ctx: Parameters<ActionHandler<"timedEffect">>[0], record: Parameters<typeof recordTimed>[1] & { whileEntry: NonNullable<TimedRecord["whileEntry"]> }): void {
+    const w = record.whileEntry
+    const kind = record.content[0]?.type
+    ctx.state.timedEffects = ctx.state.timedEffects.filter(
+        (r) => !(r.whileEntry?.sourceInstanceId === w.sourceInstanceId && r.whileEntry.effectId === w.effectId && r.content[0]?.type === kind),
+    )
+    recordFrom(ctx, record)
 }
 
 function pushInstanceRecord(state: GameState, owner: PlayerId, inst: CardInstance, content: Content[], until: TimedEffect["duration"]): void {
@@ -281,15 +291,20 @@ function placeSelfBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: T
     const found = action.content.find((c): c is Extract<Content, { type: "bp" }> => c.type === "bp")
     if (!found || !self) return
     // 「指定した個体の BP」：指定（designate）した個体を、置くこの時点で amountCounter に束縛する。指定が無ければ 0 として扱う
+    // 疲労させた個体が自分自身なら、自分の BP を自分の BP+ に数え直すと終わらないので、置く時点の値で固定する
+    const bound = lastTargetsOf(state)[0] ?? ""
     const content: typeof found = typeof found.amountCounter === "object" && "lastTargetBp" in found.amountCounter
-        ? { ...found, amountCounter: { bpOfInstance: lastTargetsOf(state)[0] ?? "" } }
+        ? { ...found, amountCounter: { bpOfInstance: bound }, ...(bound === self.instanceId ? { countOnce: true as const } : {}) }
         : found
     if (content.amount > 0 && isBpBuffSuppressed(state, owner)) {
         log(state, `${sourceName}：BPを+する効果は発揮されなかった。`)
         return
     }
     const untilLabel = action.duration === "battle" ? "このバトルの間" : "ターン終了時まで"
-    const addBp = (amount: number) => recordBp(state, owner, self, amount, bpUntil(action))
+    const entry = typeof action.whileEntry === "object" ? action.whileEntry : undefined
+    const onSelf = { kind: "instance" as const, instanceId: self.instanceId }
+    const addBp = (amount: number) =>
+        entry ? recordWhileEntry(ctx, { content: [{ type: "bp", amount }], target: onSelf, until: action.duration, ownerPid: owner, whileEntry: entry }) : recordBp(state, owner, self, amount, bpUntil(action))
     if (content.amountCounter === undefined) {
         addBp(content.amount)
         log(state, `${getCard(self.cardId).name}はBP+${content.amount}（${untilLabel}）。`)
@@ -307,7 +322,8 @@ function placeSelfBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: T
         return
     }
     // 可変：量は判定のたびに数え直す（2026-09-24 ユーザー確認）。解決時に0でも置く
-    recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: self.instanceId }, until: action.duration, ownerPid: owner })
+    if (entry) recordWhileEntry(ctx, { content: [content], target: onSelf, until: action.duration, ownerPid: owner, whileEntry: entry })
+    else recordFrom(ctx, { content: [content], target: onSelf, until: action.duration, ownerPid: owner })
     const preview = content.amount * countAuraCounter(state, owner, content.amountCounter as AuraCounter, self)
     log(state, `${getCard(self.cardId).name}はBP+${preview}（${untilLabel}、数に応じて増減）。`)
 }
@@ -862,7 +878,9 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             log(state, `${sourceName}：シンボルを追加する対象がいなかった。`)
             return
         }
-        recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: self.instanceId }, until: action.duration, ownerPid: owner })
+        const record = { content: [content], target: { kind: "instance" as const, instanceId: self.instanceId }, until: action.duration, ownerPid: owner }
+        if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
+        else recordFrom(ctx, record)
         log(state, `${sourceName}：${getCard(self.cardId).name}に、${action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : "このターンの間"}${symbolLabel(content.color)}シンボル${content.count ?? 1}つを追加した。`)
         return
     }

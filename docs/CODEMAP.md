@@ -237,6 +237,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/effectStop.ts
 
 - `entryActive`（fn）：effectActiveOn（Lv＋【合体時】）に、「持つ効果すべては発揮されない」個体でないこと、場のネクサスなら「個体ごと止められていない」「エントリ単位の停止（targetE…
+- `whileEntryHolds`（fn）：whileEntry つきの記録（宣言時の処理に続く BP+ など）は、置いた誘発エントリが今も有効な間だけ効く。
 
 ## shared/rules/keywordState.ts
 
@@ -975,6 +976,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withEffectTax`（fn）：払わせる必要がある税の分だけ pay で包んだ action を返す（無ければ元のまま）。
 - `withDeckMillTax`（fn）：デッキ破棄への税（on:"deckMill"）。破棄する側（payer）が相手のデッキを破棄する action を pay で包む。
 - `hasDeckMillTax`（const）
+
+## server/src/logic/entryBinding.ts
+
+- `bindEntry`（fn）
 
 ## server/src/logic/eventCards.ts
 

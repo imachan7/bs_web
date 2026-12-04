@@ -787,7 +787,7 @@
     ],
     "optional": false,
     "action": {
-     "type": "timedEffect",
+     "type": "timedEffect", "whileEntry": true,
      "content": [
       {
        "type": "symbolAdd",

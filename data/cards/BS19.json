@@ -473,37 +473,36 @@
     ],
     "optional": false,
     "action": {
-     "type": "sequence",
-     "actions": [
-      {
-       "type": "timedEffect",
-       "content": [
-        {
-         "type": "bp",
-         "amount": 5000
-        }
-       ],
-       "duration": "battle",
-       "target": "self"
+     "type": "if",
+     "rensa": true,
+     "cond": {
+      "count": {
+       "ownColorSymbols": "purple"
       },
-      {
-       "type": "if",
-       "rensa": true,
-       "cond": {
-        "count": {
-         "ownColorSymbols": "purple"
-        },
-        "atLeast": 1
-       },
-       "then": {
-        "type": "destroy",
-        "filter": {
-         "family": "殻人"
-        },
-        "count": 1
-       }
-      }
-     ]
+      "atLeast": 1
+     },
+     "then": {
+      "type": "destroy",
+      "filter": {
+       "family": "殻人"
+      },
+      "count": 1
+     }
+    }
+   },
+   {
+    "id": "BS19-008-e2",
+    "kind": "aura",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 5000
     }
    }
   ]

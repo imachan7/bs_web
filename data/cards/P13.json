@@ -1442,51 +1442,49 @@
     "effect": "Lv1･Lv2『このスピリットのアタック時』\n【連鎖】を持つ自分のスピリット1体につき、このスピリットをBP+1000する。\n【連鎖：条件《緑シンボル》】\n(自分の緑シンボルがあるとき、下の効果を続けて発揮する)\n[緑]：BP7000以下の相手のスピリット1体を疲労させる。",
     "effects": [
       {
-        "id": "P13-20-e1",
-        "kind": "triggered",
-        "trigger": "onAttack",
-        "levels": [
-          1,
-          2
-        ],
-        "keyword": "rensa",
-        "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "timedEffect",
-              "content": [
-                {
-                  "type": "bp",
-                  "amount": 1000,
-                  "amountCounter": {
-                    "ownKeyword": "rensa"
-                  }
-                }
-              ],
-              "duration": "battle",
-              "target": "self"
-            },
-            {
-              "type": "if",
-              "rensa": true,
-              "cond": {
-                "count": {
-                  "ownColorSymbols": "green"
-                },
-                "atLeast": 1
-              },
-              "then": {
-                "type": "exhaust",
-                "count": 1,
-                "filter": {
-                  "maxBp": 7000
-                }
-              }
-            }
-          ]
+       "id": "P13-20-e1",
+       "kind": "triggered",
+       "trigger": "onAttack",
+       "levels": [
+        1,
+        2
+       ],
+       "keyword": "rensa",
+       "action": {
+        "type": "if",
+        "rensa": true,
+        "cond": {
+         "count": {
+          "ownColorSymbols": "green"
+         },
+         "atLeast": 1
         },
-        "optional": false
+        "then": {
+         "type": "exhaust",
+         "count": 1,
+         "filter": {
+          "maxBp": 7000
+         }
+        }
+       },
+       "optional": false
+      },
+      {
+       "id": "P13-20-e2",
+       "kind": "aura",
+       "levels": [
+        1,
+        2
+       ],
+       "aura": {
+        "type": "bp",
+        "target": "self",
+        "heading": "attack",
+        "amountPer": 1000,
+        "counter": {
+         "ownKeyword": "rensa"
+        }
+       }
       }
     ]
   },

@@ -4764,7 +4764,7 @@
       }
      },
      "then": {
-      "type": "timedEffect",
+      "type": "timedEffect", "whileEntry": true,
       "content": [
        {
         "type": "bp",

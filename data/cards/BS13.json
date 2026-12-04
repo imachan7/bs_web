@@ -2882,15 +2882,14 @@
       }
      },
      "then": {
-      "type": "timedEffect",
+      "type": "timedEffect", "whileEntry": true,
       "target": "self",
       "duration": "battle",
       "content": [
        {
         "type": "bp",
         "amount": 1,
-        "amountCounter": "lastBp",
-        "countOnce": true
+        "amountCounter": {"lastTargetBp": true}
        }
       ]
      }
@@ -6615,7 +6614,7 @@
     "levels": null,
     "whileCombined": true,
     "optional": true,
-    "action": {"type": "pay", "cost": {"type": "discard", "from": "deck", "side": "own", "count": 6}, "then": {"type": "sequence", "keepScope": true, "actions": [{"type": "timedEffect", "content": [{"type": "bp", "amount": 6000}], "duration": "battle", "target": "self"}, {"type": "if", "cond": {"last": {"cardType": "spirit", "family": "光導"}}, "then": {"type": "refresh", "target": "self"}}]}}
+    "action": {"type": "pay", "cost": {"type": "discard", "from": "deck", "side": "own", "count": 6}, "then": {"type": "sequence", "keepScope": true, "actions": [{"type": "timedEffect", "whileEntry": true, "content": [{"type": "bp", "amount": 6000}], "duration": "battle", "target": "self"}, {"type": "if", "cond": {"last": {"cardType": "spirit", "family": "光導"}}, "then": {"type": "refresh", "target": "self"}}]}}
    }
   ],
   "braveCondition": {

@@ -161,9 +161,9 @@ function collectSelfBuffActions(node: unknown, out: OldSelfBuff[]): void {
 function canonical(v: unknown): string {
     return JSON.stringify(v, (_k, x: unknown) =>
         x && typeof x === "object" && !Array.isArray(x)
-            ? Object.fromEntries(Object.entries(x as Record<string, unknown>).filter(([k]) => k !== "__eid" && k !== "countOnce").sort(([a], [b]) => a.localeCompare(b)))
+            ? Object.fromEntries(Object.entries(x as Record<string, unknown>).filter(([k]) => k !== "__eid" && k !== "countOnce" && k !== "whileEntry").sort(([a], [b]) => a.localeCompare(b)))
             : x,
-    )
+    ).replace('{"lastTargetBp":true}', '"lastBp"')
 }
 
 function toTimedEffect(action: OldSelfBuff): EffectAction {
@@ -209,7 +209,7 @@ console.log("=== 1. 新旧一致：selfBuff を持つ全カード（変換後の
         for (const a of found) entries.push({ cardId: c.cardId, action: a })
     }
     // BS16-024 は『自分のアタックステップ』見出しの継続効果としてオーラへ移したので 82-1
-    assert(entries.length === 62, `期間つきの「このスピリットをBP+」は62件（実際${entries.length}件。アタック時・ブロック時の期間なしの BP+ は常時効果へ移した）`)
+    assert(entries.length === 60, `期間つきの「このスピリットをBP+」は60件（実際${entries.length}件。アタック時・ブロック時の期間なしの BP+ は常時効果へ移した。BS19-008・P13-20 は BP+ を aura に分けた）`)
     assert(!JSON.stringify(ALL_CARDS.map((c) => c.effects)).includes('"type":"selfBuff"'), "カードデータに旧 selfBuff は残っていない")
 
     let mismatches = 0
