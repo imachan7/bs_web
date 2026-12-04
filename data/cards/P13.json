@@ -1559,6 +1559,7 @@
         ],
         "phase": "attack",
         "turn": "own",
+        "selfMode": "source",
         "action": {
           "type": "draw",
           "count": 1
