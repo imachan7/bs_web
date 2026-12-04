@@ -1054,9 +1054,7 @@
         "id": "EX13-13-e1",
         "kind": "keyword",
         "keyword": "heavyArmor",
-        "levels": [
-          1
-        ],
+        "levels": null,
         "whileCombined": true,
         "colors": [
           "red",
