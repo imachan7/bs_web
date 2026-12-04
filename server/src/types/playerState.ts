@@ -44,6 +44,7 @@ export interface PlayerState {
     peekedOpponentBurstCardId?: string // peekOpponentBurst で見た相手のバーストの cardId。持ち主の PlayerView にだけ返す。
     // 消す処理は持たず、相手の burst がこの cardId と一致している間だけ返す（バーストの出入りはセット箇所が多く、
     // 全部に消去を入れるより、見たカードがいまのバーストと同じかを出す側で比べるほうが漏れない。同じカードが置き直されたときも、見せる中身は正しい）
+    peekedOpponentDeckTop?: { cardId: string; deckLength: number } // peekOpponentDeckTop で見た相手のデッキの1番上と、そのときの枚数。持ち主の PlayerView にだけ返す（デッキの上が変わったら返さない）。
     peekedOpponentCardIds?: string[] // 「相手の手札1枚の内容を見る」（peekOpponentHand）で見たカードの cardId。
     // **持ち主の PlayerView にだけ返す**（相手には見せない）。同じカードを二重に見た場合も素直に積む。
     // 見たあとにそのカードが手札から離れても消さない簡略化（何を見たかの記録として残す。BS09-039探偵ペンタン）

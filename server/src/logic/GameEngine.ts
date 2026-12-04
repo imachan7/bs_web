@@ -2,7 +2,7 @@
 import { braveExchangeMode } from "../../../shared/summon"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { takeFromTrash } from "./zones/trash"
-import { settleAllLifeZero } from "./lifeGate"
+import { recordLifeLoss, settleAllLifeZero, settleLifeZero } from "./lifeGate"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { askSurchargePay, payFreeSummonSurcharge, payVoidToll } from "./summonSurcharge"
 import { consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, noteSummonExtraDiscard, summonExtraDiscardPlan } from "./summonCostRules"
@@ -1342,7 +1342,7 @@ function doAttack(
     state.isFlashTiming = true
     state.priorityPlayer = opponentOf(pid)
     if (targetSpiritInstanceId !== undefined) {
-        const target = findSpirit(state.players[opponentOf(pid)], targetSpiritInstanceId)
+        const target = findBattler(state.players[opponentOf(pid)], targetSpiritInstanceId)
         const targetName = target ? getCard(target.cardId).name : "スピリット"
         log(state, `${player.name}の${card.name}は${targetName}を指定してアタックした！`)
     } else {
@@ -1461,7 +1461,7 @@ export function continueBlockDeclaration(state: GameState, pid: PlayerId, instan
     // 複数体ブロック（blockRequiresCount）：必要数がそろうまでは宣言を貯めるだけで、誘発もフラッシュの再オープンもしない
     const attackerPidForCount = opponentOf(pid)
     const attackerForCount = findBattler(state.players[attackerPidForCount], state.battle.attackerInstanceId)
-    const required = blockRequiredCount(state, attackerPidForCount, attackerForCount)
+    const required = blockRequiredCount(state, attackerPidForCount, attackerForCount, findBattler(state.players[pid], instanceId))
     if (required > 1) {
         const declared = [...(state.battle.pendingBlockerIds ?? []), instanceId]
         // 強制ブロックの個体はアタッカー側の場にいる
@@ -1574,6 +1574,20 @@ export function finishBlockDeclaration(state: GameState, pid: PlayerId, instance
             blockerPlayer.reserve -= c.count
             blockerPlayer.trashCores += c.count
             log(state, `${blockerPlayer.name}はブロックのためリザーブのコア${c.count}個をトラッシュに置いた。`)
+            continue
+        }
+        if (c.cost === "lifeCoreToReserve") {
+            if (c.ultimateOnly && (!blocker || getCard(blocker.cardId).type !== "ultimate")) continue
+            blockerPlayer.life -= c.count
+            recordLifeLoss(state, pid, c.count, null, "cost")
+            blockerPlayer.reserve += c.count
+            log(state, `${blockerPlayer.name}はブロックのためライフのコア${c.count}個をリザーブに置いた。（残りライフ${blockerPlayer.life}）`)
+            if (settleLifeZero(state, pid) === "lost") {
+                state.battle = null
+                return null
+            }
+            // この支払いで減ったライフのバーストだけ発動できない（Q4851の続き。BS26-016-2）
+            fireFieldEventTriggers(state, pid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeLossByNoOwnBurst: true })
             continue
         }
         for (let i = 0; i < c.count; i++) {

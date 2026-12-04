@@ -1,0 +1,444 @@
+[
+  {
+    "cardId": "BS26-011",
+    "name": "ジーバック・アーマー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "護将",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分のアルティメットすべては、相手の効果で疲労したとき、相手のスピリットのコア1個を相手のトラッシュに置くことで、回復する。",
+    "effects": [
+      {
+        "id": "BS26-011-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritExhausted",
+        "levels": [
+          1,
+          2
+        ],
+        "selfMode": "source",
+        "causedByOpponent": true,
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "oncePerSimultaneousExhaust": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "all": true,
+            "filter": {
+              "kinds": [
+                "ultimate"
+              ],
+              "eventTargets": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS26-012",
+    "name": "リンクスモーカー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "霊獣",
+      "星魂"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\n相手は、相手の手札1枚を破棄する。\n相手のアルティメットに破壊されたとき、さらに、相手は、相手の手札1枚を破棄する。",
+    "effects": [
+      {
+        "id": "BS26-012-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "discard",
+          "from": "hand",
+          "side": "opponent",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS26-012-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "selfDestroyedByUltimate": true
+        },
+        "action": {
+          "type": "discard",
+          "from": "hand",
+          "side": "opponent",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS26-014",
+    "name": "冥騎士キルメデス",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "護将",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリットのコア1個を相手のリザーブに置く。\nこの効果でスピリットが消滅したとき、そのスピリットをデッキの上に戻すことができる。",
+    "effects": [
+      {
+        "id": "BS26-014-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "count": 1,
+          "target": "spread"
+        }
+      },
+      {
+        "id": "BS26-014-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritVanished",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "selfMode": "source",
+        "bySelfEffectOnly": true,
+        "optional": true,
+        "action": {
+          "type": "return",
+          "to": "deckTop",
+          "count": 1,
+          "filter": {
+            "eventTargets": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS26-074",
+    "name": "コアドレイン",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■バトルしている相手のアルティメット1体のコア2個を相手のトラッシュに置く。\nフラッシュ：\n相手のスピリットのコア1個を相手のリザーブに置く。\nこの効果でコスト5以上のスピリットが消滅したとき、自分のトラッシュのコア1個を自分のライフに置く。",
+    "effects": [
+      {
+        "id": "BS26-074-e1",
+        "kind": "magic",
+        "keyword": "triggerCounter",
+        "timing": "triggerCounter",
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "trash",
+          "target": "one",
+          "targets": 1,
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "ultimate"
+            ],
+            "inBattle": true
+          }
+        }
+      },
+      {
+        "id": "BS26-074-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "lastVanished": {
+                    "cost": {
+                      "min": 5
+                    }
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "trash",
+                "to": "life",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS26-X06",
+    "name": "双魚星鎧ブレイヴピスケス",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "光導",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\n相手のスピリット/アルティメットすべてのコア1個ずつを、相手のリザーブに置く。\nこの効果で消滅したアルティメット1体につき、自分はデッキから1枚ドローする。\n合体条件：コスト3以上\n【合体中】『このスピリットのアタック時』\n自分の手札にある紫のカード1枚を破棄することで、疲労状態の相手のアルティメット1体を破壊する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト3以上",
+    "effects": [
+      {
+        "id": "BS26-X06-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "to": "reserve",
+              "target": "all",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1,
+              "countCounter": {
+                "lastVanished": {
+                  "kinds": [
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS26-X06-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "trash",
+            "count": 1,
+            "pick": {
+              "color": "purple"
+            }
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "ultimate"
+              ],
+              "rested": true
+            }
+          }
+        }
+      }
+    ],
+    "braveCondition": {
+      "minCost": 3
+    }
+  }
+]

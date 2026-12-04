@@ -103,7 +103,7 @@ const VALID_KINDS = new Set([
     "trashSymbolReduction", "altSummonFromHand", "braveStatsAs", "trashImmunity", "symbolAddGrant",
     "braveImmuneGrant", "armorEffectiveGrant", "effectEntryGrant", "destroyAsMaxLevelGrant", "bpAs",
     "trashReturnAtEndStep", "trashSummonAtEndStep", "handDrawStepBonus", "nexusAsSpiritDuringAttackStep", "burst", "extraStepAfterAttackStep",
-    "handActivated", "ownMagicColorless", "fushiFreeByExhaust", "freeSummonFromHandOnOwnSpiritDestroyed", "freeSummonFromHandOnOwnDeckMill",
+    "handActivated", "ownMagicColorless", "fushiFreeByExhaust", "freeSummonFromHand", "freeSummonFromHandOnOwnDeckMill",
     "bpEqualizeFamily", "destroyBpThresholdBonus", "burstMagicFreeEffect", "handBurstEffectGrant", "lifeDamageReplace", "seimeiReplace", "symbolWhenSummoning", "effectTax", "uTriggerHitSummonCount", "uTriggerPlacedCostBonus", "alsoRefreshAtOpponentRefreshStep",
 ])
 
@@ -796,6 +796,7 @@ const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
     ["summonFreeFromTrashIndexInternal", "kind:\"trashSummonOnNameSummoned\" の「召喚しますか？」に答えたときの解決（トラッシュが発生源なのでカードデータには書かない。BS11-004 プロミネンスワイバーン）"],
     ["summonFreeIndexInternal", "無償召喚の余分（転召の祭壇など）の支払い待ちから再開する内部専用（カードデータには書かない）"],
     ["shoraiDecide", "【招雷】の「発動しますか？」の確認と手札のカード選択に答えたときの解決（keywords/shorai.ts。カードデータには書かない）"],
+    ["queueWhenSummonedInternal", "追加コストの支払いで中断した召喚の再開後に、summon.whenSummoned を並べる（whenSummoned.ts）"],
     ["shoraiDestroySelfInternal", "【招雷】の召喚の解決後に自己破壊する再開フレーム（Q4813：破壊時効果は召喚の後。keywords/shorai.ts）"],
     ["shoraiTrashReturnInternal", "kind:\"trashReturnOnShoraiSummon\" の「戻しますか？」の確認とその答え（keywords/shorai.ts。トラッシュが発生源なのでカードデータには書かない）"],
     ["shoraiTrashReturnCoreInternal", "kind:\"trashReturnOnShoraiSummon\" のコアを置く対象を選んだ再開（keywords/shorai.ts）"],

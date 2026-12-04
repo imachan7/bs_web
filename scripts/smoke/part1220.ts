@@ -11,8 +11,10 @@ const VAN = "BS01-002"
 const NEX = "BS17-071" // 開かれた岩扉（青ネクサス）
 const ULT = "TEST-U13-ULT"
 const HOST = "TEST-U13-HOST"
+const WALL = "TEST-U13-WALL"
 CARD_DB.set(ULT, { ...getCard("SD28-008"), cardId: ULT, name: "効果の無いU", effects: [], levels: [{ level: 3, cores: 1, bp: 1000 }] } as never)
 CARD_DB.set(HOST, { ...getCard(VAN), cardId: HOST, name: "コスト8の効果無し", cost: 8, levels: [{ level: 1, cores: 1, bp: 15000 }] } as never)
+CARD_DB.set(WALL, { ...getCard(VAN), cardId: WALL, name: "コスト4の効果無し", cost: 4, effects: [] } as never)
 assert(getCard(SCORP).name === "天蠍星鎧ブレイヴスコーピオン" && getCard(WINDS).name === "アルティメットウィンド" && getCard(TAURUS).name === "金牛星鎧ブレイヴタウラス", "カードの確認")
 
 // 選択待ちには「する」側で答える
@@ -35,7 +37,7 @@ for (const combined of [false, true]) {
             turn: "opp",
             phase: "attack",
             interactive: true,
-            me: { spirits: [combined ? { card: VAN, label: "壁", brave: { card: SCORP } } : { card: SCORP, label: "壁" }], trash: [NEX, NEX] },
+            me: { spirits: [combined ? { card: WALL, label: "壁", brave: { card: SCORP } } : { card: SCORP, label: "壁" }], trash: [NEX, NEX] },
             opp: { spirits: [{ card: HOST, label: "攻撃役" }] },
         },
         steps(t) {

@@ -26,6 +26,7 @@ export type CollectedTrigger = {
     // 疲労の出来事（Q22561：同時に何体疲労しても「疲労したとき」は1回）で、同じ効果エントリぶんを
     // 1つの派生の束に1項目だけ残すための鍵。holdDerived が重複を見て捨てる（oncePerSimultaneousExhaust の効果だけ付ける）
     mergeKey?: string
+    subjectIds?: string[] // mergeKey で束ねるとき、捨てる項目の主語を残す項目の eventTargets へ足す（derivedSettle.holdDerived）
 }
 
 // 非対話（テスト・AI）では収集順＝従来の発火順で解決する（ブロッカーの疲労による誘発が先頭）。

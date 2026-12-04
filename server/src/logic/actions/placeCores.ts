@@ -173,8 +173,8 @@ export function placeCoresPoolCandidates(
 // （選んだ体数が targets を超えない範囲なら、先に指定した場合と同じ結果）。非対話は先に選んだ個体から順
 function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
-    if (typeof action.count !== "number") return
-    let left = action.spreadRemaining ?? Math.min(action.count, availableFromSource(state, owner, action.from, self))
+    const available = availableFromSource(state, owner, action.from, self)
+    let left = action.spreadRemaining ?? (action.count === "all" ? available : Math.min(action.count, available))
     let chosen = action.spreadChosen ?? []
     let pick = targetInstanceId
     while (left > 0 && availableFromSource(state, owner, action.from, self) > 0) {
@@ -497,7 +497,8 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
     const TO_LABEL = { reserve: "自分のリザーブに", trash: "自分のトラッシュに", life: "自分のライフに", deckSide: "デッキの横に", spirit: "", nexus: "" }
     let totalMoved = 0
     for (const t of targetsFinal) {
-        const taken = takeCapped(ctx, action, t ? "field" : action.to, perTarget)
+        const want = action.maxLife !== undefined && action.to === "life" ? Math.max(0, Math.min(perTarget, action.maxLife - player.life)) : perTarget
+        const taken = takeCapped(ctx, action, t ? "field" : action.to, want)
         if (taken <= 0) continue
         totalMoved += taken
         const fromLabel = (action.from === "self" || action.from === "destroyed") && self ? `${getCard(self.cardId).name}の` : FROM_LABEL[action.from]

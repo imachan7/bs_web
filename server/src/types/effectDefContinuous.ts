@@ -162,10 +162,13 @@ export type EffectDefContinuous =
           levels: number[] | null
           familyFilter?: FamilyFilter // 省略可。filter と併用すると両方に合うものだけ
           filter?: ResolvedTargetFilter // 受け手（持ち主のスピリット）の絞り込み
-          bySourceType?: "spirit" // bySourceTypes の旧書式（BS08-055）。どちらか1つを書く
+          bySourceType?: "spirit" // bySourceTypes の旧書式（BS08-055）。どちらか1つを書く。両方省くと相手の全種別の効果
           bySourceTypes?: CardType[]
           discardCount: number
-          phaseTurn?: { phase: Phase; turn: "own" | "opponent" }
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          whileCombined?: true
+          oncePerTurn?: true // ターンに1回（個体ごと）。払って防いだときだけ消費する
+          target?: "self" // 発生源自身が対象になるときだけ
       }
     | {
           id: string
@@ -190,6 +193,7 @@ export type EffectDefContinuous =
           // 取り除く前に「置くコアの数（0＝消滅）」を持ち主に聞き、答えは action.vanishPayAnswers で運ぶ
           levels: number[] | null
           filter: TargetFilter
+          payLifeOne?: true // リザーブでなく、自分のライフのコア1個を置く。相手のアルティメットの効果による消滅にも使える（BS26-070）
       }
     | {
           id: string
@@ -413,6 +417,7 @@ export type EffectDefContinuous =
           kind: "summonConditionIgnore"
           levels: number[] | null
           colorFilter?: Color
+          maxPrintedCost?: number // カードに書かれたコストがこの値以下のものだけ（Q19191・Q19197。効果でコストが変わっていても印刷のコストで見る）
       }
     | {
           // familyFilter の自分のアルティメットの究極シンボルを color のシンボルとしても扱う（SD28-007）。シンボルの数は変えない

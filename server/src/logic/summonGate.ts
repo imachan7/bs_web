@@ -18,6 +18,7 @@ export interface SummonAttempt {
     braveTargetInstanceId?: string | undefined // ダイレクトブレイヴは体数が増えない
     viaBurstAction?: true // summon{from:"burst"} はバースト効果そのものなので currentEffectSource.burst を見ない
     paid?: true // コストを支払う召喚（noFreeSummon が見る）
+    ignoreCondition?: true // 効果文に「召喚条件を無視して」と書かれた召喚（アルティメットの【召喚条件】を見ない）
     mayCombine?: true // 合体先をまだ決めていない段階（候補判定・バーストの自動合体）。ブレイヴは合体先があれば体数が増えずに出られる
 }
 
@@ -61,6 +62,7 @@ export function summonConditionMet(state: GameState, pid: PlayerId, card: CardDa
                 if (effect.kind !== "summonConditionIgnore") continue
                 if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
                 if (effect.colorFilter !== undefined && !card.colors.includes(effect.colorFilter)) continue
+                if (effect.maxPrintedCost !== undefined && card.cost > effect.maxPrintedCost) continue
                 noteCoverage(effect, "summonConditionIgnore")
                 return true
             }
@@ -74,7 +76,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     const both: PlayerId[] = ["p1", "p2"]
 
     // 効果による召喚でも条件が要る（Q445）。満たさない召喚は呼び出し側で不発になり、カードは元の場所に残る
-    if (card.type === "ultimate" && !summonConditionMet(state, a.pid, card, a.from)) return "召喚条件を満たしていません"
+    if (card.type === "ultimate" && a.ignoreCondition !== true && !summonConditionMet(state, a.pid, card, a.from)) return "召喚条件を満たしていません"
 
     const onlyBy = onlyUsableDenial(state, a.pid, a.cardId)
     if (onlyBy) return onlyBy

@@ -1,6 +1,7 @@
 // 破壊系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
 import { placeDenial } from "../summonGate"
+import { grantedBpDestroySwitch, KIND_SWITCH_ULTIMATE } from "../exhaustKindSwitch"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { canBeTargeted, destroyContextOf, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
@@ -100,7 +101,7 @@ export function destroyCandidateCountForPay(
     if (action.side === "own") return ownSideDestroyCandidates(state, owner, selfInstanceId, filter).length
     // ハンドラと同じ「BP◯以下」の閾値加算（destroyBpThresholdBonus）
     if (filter.maxBp !== undefined) filter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, typeof action.filter?.maxBp === "number")
-    if (filter.maxBp !== undefined && srcType === "ultimate" && typeof action.filter?.maxBp === "number") {
+    if (filter.maxBp !== undefined && (srcType === "ultimate" || srcType === "spirit") && typeof action.filter?.maxBp === "number") {
         filter.maxBp += uTriggerDestroyBpBonusOn(state, selfInstanceId ? findSpiritAny(state, selfInstanceId)?.inst : undefined)
     }
     // ハンドラと同じ【強化】（赤）の上限加算（数値で書かれた上限だけ：Q756）
@@ -174,6 +175,14 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
     const destroyContext = marked ? { ...ctx.destroyContext, ...marks } : ctx.destroyContext
     // all／anySide など ctx.destroyContext を直接読む経路にも印を届ける（印は true かオブジェクトなので、鍵の有無で再入済みを見る）
     if (marked && !(Object.keys(marks) as (keyof DestroyContext)[]).every((k) => ctx.destroyContext?.[k] !== undefined)) return destroyHandler({ ...ctx, destroyContext }, action)
+    // kindSwitch（BS26-053-4）：「BP破壊効果」（BP数値・自BP以下。最高BPなどは除く：Q20385）ごとに、対象をアルティメットへ変えるかを持ち主に確認する
+    if (action.kindSwitch === undefined && action.side === undefined && !action.anySide && !action.all && !action.eachFilter && action.nexus === undefined && action.filter?.kinds === undefined && action.filter?.maxBp !== undefined && grantedBpDestroySwitch(state, owner, self)) {
+        requestChoice(state, owner, `${sourceName}：破壊する対象をスピリットからアルティメットに変更しますか？`, [], false, { ...action, kindSwitch: "asked" }, self, "option", [KIND_SWITCH_ULTIMATE, "変更しない"])
+        return
+    }
+    if (action.kindSwitch === "asked") {
+        action = { ...action, kindSwitch: "done", ...(chosenOption === KIND_SWITCH_ULTIMATE ? { filter: { ...action.filter, kinds: ["ultimate" as const] } } : {}) }
+    }
         if (action.all) {
             destroyAllTargets(ctx, action)
             return
@@ -238,7 +247,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         if (filter !== SELF_REQUIRED && filter.maxBp !== undefined) {
             const bonus = destroyBpThresholdBonusFor(state, owner, srcType, typeof action.filter?.maxBp === "number")
             if (bonus > 0) filter.maxBp += bonus
-            if (srcType === "ultimate" && typeof action.filter?.maxBp === "number") filter.maxBp += uTriggerDestroyBpBonusOn(state, self ?? undefined)
+            if ((srcType === "ultimate" || srcType === "spirit") && typeof action.filter?.maxBp === "number") filter.maxBp += uTriggerDestroyBpBonusOn(state, self ?? undefined)
         }
         // 【強化】（赤・BS19）：BP破壊効果の上限+1000×n。数値で書かれた上限だけ（「このスピリットのBP以下」には効かない：Q756）
         if (filter !== SELF_REQUIRED && filter.maxBp !== undefined && typeof action.filter?.maxBp === "number") {
@@ -355,7 +364,13 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
               : (() => {
                     const c = pickEnemyCandidates(state, opp, limitBp, matchesFilter, srcColors, srcType, "other", filter)
                     // lowestCost：最低コストの同点だけが候補（同点なら使用者が選ぶ。BS19_PLAN §2.2）
-                    if (!action.lowestCost || c.length === 0) return c
+                    if (c.length === 0) return c
+                    // highestCost（BS26-X05）：いまのコスト（合体・増減込み）が最も高い同点だけが候補
+                    if (action.highestCost) {
+                        const high = Math.max(...c.map((x) => instBaseCost(x)))
+                        return c.filter((x) => instBaseCost(x) === high)
+                    }
+                    if (!action.lowestCost) return c
                     const low = Math.min(...c.map((x) => getCard(x.cardId).cost))
                     return c.filter((x) => getCard(x.cardId).cost === low)
                 })()
@@ -381,6 +396,8 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                     ? pool.filter((sp) => !picked.has(sp.instanceId)).reduce<CardInstance | null>((b, sp) => (b === null || effectiveBp(state, owner, sp) > effectiveBp(state, owner, b) ? sp : b), null)
                     : action.anySide
                       ? pickAnySideByBp(state, owner, limitBp, fresh, srcColors, srcType, "other", true)?.inst ?? null
+                      : action.highestCost
+                        ? pool.filter((sp) => !picked.has(sp.instanceId)).reduce<CardInstance | null>((b, sp) => (b === null || effectiveBp(state, opp, sp) > effectiveBp(state, opp, b) ? sp : b), null)
                       : action.lowestCost
                         ? pickEnemyLowestCost(state, opp, fresh, srcColors, srcType)
                         : action.chooserIsTarget

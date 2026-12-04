@@ -29,6 +29,7 @@ import { handSizeOf, instanceSymbolCount } from "./symbols"
 import { ownFieldSymbolColors } from "../cost"
 import { cardNameContains, instMatchesCostFilter, matchesTarget } from "./targetFilter"
 import { lifeGuardBounds } from "./lifeGuard"
+import { uTriggerHittingNow } from "./uTrigger"
 
 // ---- 制約・免疫 ----
 
@@ -868,8 +869,9 @@ export function instCantBlockByCost(board: Board, inst: CardInstance): boolean {
 // アタックするとき、持ち主のリザーブのコア1個を持ち主のトラッシュに置かなければアタックできない。
 // instCantAttackByCostと同じ両陣営走査だが、こちらは「不可」でなく「要求」を返す判定なので専用関数にする
 // （BS13-043鳥人イカロッシュ）
-export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, inst: CardInstance): boolean {
+export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, inst: CardInstance): number {
     const costsOfAttacker = instAllCosts(inst)
+    let total = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
             const level = currentLevel(source).level
@@ -891,11 +893,12 @@ export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, 
                 const maxCost = constraint.maxCost
                 if (maxCost !== undefined && !costsOfAttacker.some((cost) => cost <= maxCost)) continue
                 if (constraint.filter !== undefined && !matchesTarget(board, attackerPid, inst, constraint.filter, source.instanceId)) continue
-                return true
+                // 同じ効果が複数あれば個数を合計する（Q22609）
+                total += constraint.count ?? 1
             }
         }
     }
-    return false
+    return total
 }
 
 // attackPayToll（26RSD06-011）：発生源の持ち主から見た相手のスピリットが、アタックのためにリザーブからトラッシュへ置くコア数。
@@ -927,7 +930,7 @@ export function attackPayTollCount(board: Board, attackerPid: PlayerId, inst: Ca
 
 // アタックの宣言でリザーブからトラッシュへ置くコアの合計（attackRequiresCoreToll の1個と attackPayToll）
 export function attackTollTotal(board: Board, attackerPid: PlayerId, inst: CardInstance): number {
-    return (instAttackRequiresCoreToll(board, attackerPid, inst) ? 1 : 0) + attackPayTollCount(board, attackerPid, inst)
+    return instAttackRequiresCoreToll(board, attackerPid, inst) + attackPayTollCount(board, attackerPid, inst)
 }
 
 // 器BV：globalConstraint "cantAttackIfFewOwnSpirits"（両陣営それぞれ独立に判定）：
@@ -1355,7 +1358,7 @@ export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyw
 export function timedContentsFor(board: Board, pid: PlayerId): TimedContent[] {
     const open = isBeforeBlockWindow(board)
     return board.timedEffects.flatMap((r) =>
-        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) ? r.content : [],
+        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && whileEntryHolds(board, r) ? r.content : [],
     )
 }
 
@@ -1412,6 +1415,11 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
             const c = effect.constraint
             if (c.lock !== lock) continue
             if (c.colors !== undefined && (burstCardId === undefined || !card(burstCardId).colors.some((col) => c.colors!.includes(col)))) continue
+            if (c.uTriggerHitting !== undefined) {
+                if (!uTriggerHittingNow(board, opp, c.uTriggerHitting) || !entryActive(board, opp, source, effect, level)) continue
+                noteCoverage(effect, "globalConstraint")
+                return true
+            }
             const body = c.ownBattler !== undefined
                 ? battlers(board.players[opp]).find((b) => (b.instanceId === board.battle!.attackerInstanceId || b.instanceId === board.battle!.blockerInstanceId) && matchesTarget(board, opp, b, c.ownBattler))
                 : hostsOf(board.players[opp], source)[0] ?? source

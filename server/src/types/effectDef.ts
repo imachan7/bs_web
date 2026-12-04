@@ -32,6 +32,7 @@ export type EffectDef =
           kyoka?: "bpDestroy" | "coreRemove" | "exhaust" | "refresh" | "bpMinus" | "deckMill" // 強化用: 数値を足す効果の種類（BS19_PLAN §2.1）
           exceptUltimate?: true // 強化用: 「アルティメット以外の自分の…」。アルティメットの効果には乗らない（SD26-006。【強化】が発生源の種別を見る唯一の欄）
           triggerFamilies?: FamilyFilter // 不死用: 引き金になる自分のスピリットの系統。triggerCostsとはどちらか一致で可
+          shoraiEachLevels?: number[] // 招雷用: このLvの間、shoraiCosts の各コスト1体ずつを召喚できる
           shoraiCosts?: number[] // 招雷用: 無償召喚するスピリットカードのコスト（【招雷：コスト3/4】＝[3,4]）
       }
     | {
@@ -218,3 +219,4 @@ export type MagicCondition =
     | { ownNameIncludesCountAtLeast: { names: string[]; count: number } } // 自分のフィールドに names のいずれかをカード名に含むスピリットが count 体以上いるときのみ実行
     | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数がこれ以上のときのみ実行
     | { ownUltimateAttacking: true } // いまのバトルのアタッカーが自分のアルティメットのときのみ実行（BS24-111「自分のアルティメットがアタックしている間しか使えない」）
+    | { ownUltimateCountAtLeast: number } // 自分のフィールドのアルティメット数がこれ以上のときのみ実行（指定するだけの節は対象を取る効果として数えられないので、使用の可否はここで見る）

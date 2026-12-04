@@ -32,9 +32,12 @@
 - PR の前に：版の印（`?v=mbNN`）をビルドで自動化する。点検ページ（開発の道具）は別の PR に分けるか相談する
 
 ### 進行中：BS26（92枚。ブランチ `feat/bs26-cards`）
+- BS26 の後の別 PR：BS14-081（「召喚できる」なのに無償で召喚している）に `pay:"cost"` を付ける
+- 同じ PR：BS10-X03 の「スピリット2体か、アルティメット1体でないとブロックできない」に `ultimateCount:1` を付ける（今はアルティメットも2体要る）
+- 同じ PR：BS12-037 オリンピアの天使ベトール の「自分のフィールドからコアをライフへ」は取り元が自動で決まる。`from:["field"]` にして持ち主に選ばせる
 
 - 設計と単位は [BS26_UNITS.md](./docs/design/BS26_UNITS.md)（u01〜u13、smoke は part1208〜1220）。読みは全行決まっていて確認待ちは無い。各単位のデータは `data/cards/BS26-uNN.json`。全部入ったら `merge-set.ts BS26`
-- 済み：u12・u04。**u13 は途中**：データ12枚は `data/cards/BS26-u13.json`（未コミット）。`scripts/smoke/part1220.ts`（未コミット）は場面の組み方が悪く140件落ちたままなので、part1211 の形（`ignore:/.*/`＋steps の中で assert）に全部書き直す。未確認：063-2 が合体中に発揮しないか（Q20412）、CP14-X10 の場面でブレイヴが手札に戻った原因
+- 済み：u12・u04・u13・u11（u11 は u05 と一緒にコミット）。委譲は `npx tsx scripts/unit-packet.ts BS26 uNN` の資料1枚だけを渡す（文の書き方は docs/design/PATTERNS.md）
 - 全単位の後にまとめて更新：part197 の fieldEvent の基準、期間つき BP+ の件数（part364）、playerRule の件数
 - **BS26 の後に別の PR**：期間の書いていない『バトル時』の BP+ が誘発のまま値を固定している（15件＋BS26-059-e3。`onBattleStart`＋bp で引ける）。CONFIRMED_RULES 145行のとおり常時にする。#801・#804 はアタック時・ブロック時だけだった。`aura` の `heading` に `battle` を足す形
 - 委譲：Mistral の枠は2つとも12月分を使い切り（402）。agy（Hydrogen＝データだけの u12・u13／Carbon＝それ以外）→ 無理なら Claude サブ

@@ -24,7 +24,7 @@ const bpUntil = (action: TimedEffect): "turn" | "battle" => (action.duration ===
 type Content = TimedEffect["content"][number]
 
 // 一覧 state.timedEffects に記録する内容（docs/design/TIMED_EFFECTS.md。移し終えたものから増やす）
-const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "opponentMustBlock", "canBlockWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerDestroyBpBonus", "ownAttackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "levelCostUp"] as const
+const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "opponentMustBlock", "canBlockWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerHitReversed", "uTriggerDestroyBpBonus", "kindSwitch", "ownAttackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "levelCostUp"] as const
 const isRecorded = (c: Content): boolean => (RECORDED as readonly string[]).includes(c.type)
 const symbolLabel = (s: SymbolMark): string => (s === "ultimate" ? "究極" : COLOR_LABELS[s])
 
@@ -71,6 +71,7 @@ function apply(state: GameState, owner: PlayerId, inst: CardInstance, action: Ti
         recordTimed(state, { content: recorded, target: { kind: "instance", instanceId: inst.instanceId }, until: action.duration, ownerPid: owner, ...src })
     } else if (recorded.length > 0) pushInstanceRecord(state, owner, inst, recorded, action.duration)
     if (action.duration === "nextRefresh") return `${getCard(inst.cardId).name}は、次のリフレッシュステップで${contentLabel(action)}。`
+    if (action.duration === "nextOpponentAttackStep") return `${getCard(inst.cardId).name}は、次の相手のアタックステップ開始時まで${contentLabel(action)}。`
     if (action.duration === "firstAttack") return `${getCard(inst.cardId).name}は、このステップの最初に${contentLabel(action)}。`
     const period = action.duration === "turn" ? "このターン" : "このバトル"
     return `${getCard(inst.cardId).name}は、${period}の間${contentLabel(action)}。`
@@ -93,11 +94,13 @@ function contentLabel(action: TimedEffect): string {
     const blockCost = action.content.some((c) => c.type === "blockCost") ? ["ブロックするには支払いが要る"] : []
     const blockCount = action.content.flatMap((c) => (c.type === "blockRequiresCount" ? [`スピリット${c.count}体でないとブロックできない`] : []))
     const skipRefresh = action.content.some((c) => c.type === "cantRefresh") ? ["回復できない"] : []
+    const kindSwitch = action.content.some((c) => c.type === "kindSwitch") ? ["効果の対象をアルティメットに変更できる"] : []
     const untargetable = action.content.some((c) => c.type === "untargetableByOpponentMagic") ? ["相手のマジックの効果では指定されない"] : []
     const indestructible = action.content.some((c) => c.type === "indestructible") ? ["破壊されない"] : []
     const levelCostUp = action.content.flatMap((c) => (c.type === "levelCostUp" ? [`${c.nexus ? "ネクサスの" : ""}Lvコストが+${c.amount}される`] : []))
     const symbolAdd = action.content.flatMap((c) => (c.type === "symbolAdd" ? [`${c.color !== undefined ? `${symbolLabel(c.color)}の` : ""}シンボルを${c.count ?? 1}つ追加する`] : []))
-    return [...bp, ...untargetable, ...indestructible, ...levelCostUp, ...(cant.length > 0 ? [`${cant.join("と")}ができない`] : []), ...must, ...suppress, ...disabled, ...vanilla, ...stepOff, ...rested, ...mustBlock, ...granted, ...keywords, ...bpAs, ...blockCost, ...blockCount, ...skipRefresh, ...symbolAdd, ...colorless].join("、")
+    const reversed = action.content.some((c) => c.type === "uTriggerHitReversed") ? ["ヒット効果の「相手」が「自分」になる"] : []
+    return [...bp, ...reversed, ...untargetable, ...indestructible, ...levelCostUp, ...(cant.length > 0 ? [`${cant.join("と")}ができない`] : []), ...must, ...suppress, ...disabled, ...vanilla, ...stepOff, ...rested, ...mustBlock, ...granted, ...keywords, ...bpAs, ...blockCost, ...blockCount, ...skipRefresh, ...kindSwitch, ...symbolAdd, ...colorless].join("、")
 }
 
 // 全体ルールの「1体につき」は共有層（countAuraCounter）で計算のたびに数えるので、そこで数えられるものだけ受ける
@@ -642,7 +645,10 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
             }
             return { ...c, rule: { ...c.rule } }
         })
-        recordFrom(ctx, { content: perPid, target: { kind: "player", pid }, until: action.duration, ownerPid: owner })
+        const record = { content: perPid, target: { kind: "player" as const, pid }, until: action.duration, ownerPid: owner }
+        // whileEntry：置いたエントリが有効（Lv・合体）な間だけ効く（BS26-045 の「Lv2・Lv3 で合体している間」）
+        if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
+        else recordFrom(ctx, record)
     }
     const period = action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : action.duration === "beforeBlock" ? "ブロック前のフラッシュタイミングの間" : action.duration === "nextRefresh" ? "次のターンの間" : "このターンの間"
     log(state, `${sourceName}：${period}、${pids.map((p) => state.players[p].name).join("と")}に効果が掛かった。`)
@@ -847,11 +853,16 @@ function placeBattleCompare(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
         return
     }
     const usedInBattle = [state.battle?.attackerInstanceId ?? null, state.battle?.blockerInstanceId ?? null].some((id) => id !== null && battlers(state.players[owner]).some((sp) => sp.instanceId === id))
-    const contents = action.content.filter((c) => c.type !== "swapBattleBp" || usedInBattle).filter((c) => c.type === "compareBy" || c.type === "swapBattleBp" || c.type === "invertBattleWinner" || c.type === "restedNexusEffectsDisabled" || c.type === "coresProtected")
+    // 比べる個体は直前の指定（designate）に束縛する。指定が無ければ置かない
+    const boundId = lastTargetsOf(state)[0]
+    const bound = (c: Content): Content => (c.type === "compareBy" && c.by === "instanceBp" ? { ...c, ...((c.instanceId ?? boundId) !== undefined ? { instanceId: (c.instanceId ?? boundId)! } : {}), forPid: owner } : c)
+    const contents = action.content.map(bound).filter((c) => !(c.type === "compareBy" && c.by === "instanceBp" && c.instanceId === undefined)).filter((c) => c.type !== "swapBattleBp" || usedInBattle).filter((c) => c.type === "compareBy" || c.type === "swapBattleBp" || c.type === "invertBattleWinner" || c.type === "restedNexusEffectsDisabled" || c.type === "coresProtected")
     recordFrom(ctx, { content: contents, target: { kind: "battle" }, until: forTurn ? "turn" : "battle", ownerPid: owner })
     const label = { level: "Lv", cores: "コアの数", cost: "コスト" }
     for (const c of contents) {
-        if (c.type === "compareBy") {
+        if (c.type === "compareBy" && c.by === "instanceBp") {
+            log(state, `${sourceName}：このバトルの間、BPを比べるとき、指定した${getCard(findSpiritAny(state, c.instanceId!)?.inst.cardId ?? "")?.name ?? "個体"}のBPを比べる。`)
+        } else if (c.type === "compareBy") {
             log(state, `${sourceName}：バトル解決時、BPの代わりに${label[c.by]}を比較する。`)
         } else if (c.type === "swapBattleBp") {
             log(state, `${sourceName}：このバトルの間、BPを比べるとき、バトルしている2体のBPを入れ替える。`)
@@ -1130,7 +1141,7 @@ const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
         }
     }
     // cantRefresh は「このターンの間」でも書ける（個体に付き、効果による回復も止める）。次のリフレッシュ専用の扱いは nextRefresh だけ
-    const nextOnly = (c: Content): boolean => (ONLY_NEXT_REFRESH as readonly string[]).includes(c.type) && !(c.type === "cantRefresh" && action.duration === "turn")
+    const nextOnly = (c: Content): boolean => (ONLY_NEXT_REFRESH as readonly string[]).includes(c.type) && !(c.type === "cantRefresh" && (action.duration === "turn" || action.duration === "nextOpponentAttackStep"))
     if ((action.duration === "nextRefresh") !== action.content.every((c) => nextOnly(c) || (c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps")))) {
         log(state, `${sourceName}：この期間と内容の組み合わせは未対応のため発揮しなかった。`)
         return

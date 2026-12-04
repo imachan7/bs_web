@@ -23,7 +23,7 @@ import { kyoshuLimitOf, kyoshuSelfExhaustSources, kyoshuUsedOf } from "../keywor
 import { lifeLossAllowed } from "../lifeGate"
 import { canDiscardHand, effectiveBp, hasGlobalConstraint, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, refreshBlockedByRule, battlers } from "../../../../shared/rules"
 import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
-import { ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay } from "./bounce"
+import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay } from "./bounce"
 import { removeCoresAchievableCountForPay, removeCoresKyokaBonus } from "./removeCores"
 import { kyokaBonus } from "../keywords/kyoka"
 import { availableFromSource, isLegacyPlaceCores, gainTo, placeCoresPoolCandidates } from "./placeCores"
@@ -199,6 +199,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         // 戻らないスピリットは戻すコストの候補から外す（cantBounce）。この表はマジックの対象の有無にも使うので、相手を戻す形には掛けない
         if (action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "hand", true) === null
         if (action.target === "selfBrave") return self !== null && (self.braveRefs?.length ?? 0) >= 1
+        if (action.target === "ownBrave") return ownBraveCandidates(state, owner, self, action.filter).length >= (action.count ?? 1)
         return returnToHandCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= action.count
     },
     returnOwnNexusToDeckBottom: (state, owner, self, action) => {
@@ -285,7 +286,11 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.eventTargetOnly) {
             return eventTarget !== undefined && state.players[owner].field.spirits.some((s) => s.instanceId === eventTarget && s.isRested)
         }
-        if (action.all) return false
+        // eventTargets を束縛した all（同時に疲労した自分のアルティメットの回復）は、束縛先に疲労状態の個体がいれば払える
+        if (action.all) {
+            const ids = (action.filter as { instanceIn?: string[] } | undefined)?.instanceIn
+            return ids !== undefined && battlers(state.players[owner]).some((s) => ids.includes(s.instanceId) && s.isRested && refreshable(s))
+        }
         const ctx = { state, owner, self, targetInstanceId: undefined } as ActionCtx
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return false

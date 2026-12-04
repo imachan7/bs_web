@@ -4,6 +4,7 @@ import type { ActionCtx } from "./actions/types"
 import type { CardInstance, EffectAction, EffectDef, FieldEvent, UTriggerProgress } from "../type"
 import { getCard, log, opponentOf, pushResumeFrames } from "./GameState"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
+import { uTriggerGuardedHandItems } from "./removal"
 import { resolveMilledFromDeck } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
 import { matchesPick } from "./actions/revealAction"
@@ -17,6 +18,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { isUTriggerGuard, uTriggerVerdict } from "../../../shared/rules/uTrigger"
 import { requestChoice } from "./targeting"
 import { emitEvent } from "./EffectModules"
+import { reverseHit } from "./uTriggerHitReversal"
 import { counterCandidates, counterUsesHitCard, guardsHit } from "./uTriggerCounter"
 
 type UTriggerAction = Extract<EffectAction, { type: "uTrigger" }>
@@ -327,7 +329,8 @@ function uTriggerHitEffects(ctx: ActionCtx, action: UTriggerAction, progress: UT
         }
         log(ctx.state, `${ctx.sourceName}のUトリガー：ヒット（${n}枚）。`)
     } else if (n === 0 && placed.length > 0) log(ctx.state, `${ctx.sourceName}のUトリガー：ヒットしなかった。`)
-    ctx.resolve({ type: "sequence", actions: [...actions, { ...action, progress }] })
+    const reversed = timedContentsOn(ctx.state, self).some((c) => c.type === "uTriggerHitReversed")
+    ctx.resolve({ type: "sequence", actions: [...(reversed ? actions.map(reverseHit) : actions), { ...action, progress }] })
 }
 
 // 『Uトリガーがヒットしている間』の常時効果（uTriggerHitSummonCount。BS25-013-2）が、ヒット効果の
@@ -360,11 +363,11 @@ function uTriggerAfter(ctx: ActionCtx, action: UTriggerAction, progress: UTrigge
     const onField = stillOnField(ctx, self, progress)
     // 効果すべてを失っているアルティメットは、Uトリガー自体が無かったのと同じ扱いで「ヒットしたとき」「ガードされたとき」を発揮しない。「Uトリガー発揮後」は発揮する（Q20402・Q882）
     const effective = onField && self !== null && !instEffectsSuppressed(self)
-    const fire = (event: FieldEvent, withExtra = false, eventInfo?: Parameters<typeof fireFieldEventTriggers>[7]): void => {
-        fireFieldEventTriggers(state, owner, event, self ? { pid: owner, inst: self } : undefined, undefined, undefined, undefined, eventInfo, withExtra && self ? [self] : undefined)
+    const fire = (event: FieldEvent, withExtra = false, eventInfo?: Parameters<typeof fireFieldEventTriggers>[7], extraItems?: Parameters<typeof fireFieldEventTriggers>[9]): void => {
+        fireFieldEventTriggers(state, owner, event, self ? { pid: owner, inst: self } : undefined, undefined, undefined, undefined, eventInfo, withExtra && self ? [self] : undefined, extraItems)
     }
     if (progress.hitFired === true && effective) fire("ownUTriggerHit", false, { uTriggerHitCardIds: progress.placed.filter((p) => p.verdict === "hit").map((p) => p.cardId) })
-    if ((progress.guardedAll === true || progress.placed.some((p) => p.verdict === "guard")) && effective) fire("ownUTriggerGuarded")
+    if ((progress.guardedAll === true || progress.placed.some((p) => p.verdict === "guard")) && effective) fire("ownUTriggerGuarded", false, undefined, uTriggerGuardedHandItems(state, owner))
     fire("ownUTriggered", !onField)
     // 置かれた札は防御側のデッキのもの。置いた枚数が0（デッキ切れ）なら出さない
     if (progress.placed.length > 0) fireFieldEventTriggers(state, opponentOf(owner), "opponentUTriggerPlaced", undefined, undefined, undefined, undefined, { uTriggerPlacedCardIds: progress.placed.map((p) => p.cardId) })

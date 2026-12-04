@@ -51,6 +51,7 @@ export function restartGame(state: GameState): void {
         delete p.minAttackCostThisTurn
         delete p.maxAttackSymbolsThisTurn
         delete p.peekedOpponentBurstCardId
+        delete p.peekedOpponentDeckTop
         delete p.peekedOpponentCardIds
         delete p.onceByNameUsed
         delete p.onceByNameUsedCount

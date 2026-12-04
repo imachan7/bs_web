@@ -70,6 +70,7 @@ export type EffectCounter =
     | "battlingOpponentCombinedSymbols" // 器YC：selfが参加している現在のバトルの相手側（state.battle.attacker/blockerInstanceId）が**合体スピリットのときだけ**そのシンボル数（instanceSymbolCount）、合体していない相手や非バトル中は0（BS12-036星犬ポメラン：「バトルしている相手の合体スピリットのシンボル1つにつき」）
     | "battlingOpponentSymbols" // battlingOpponentCombinedSymbolsの合体限定を外した版：selfが参加している現在のバトルの相手側のシンボル数（instanceSymbolCount）。合体していなくても数える。非バトル中は0（BS13-056ホーク・ブレイカー【合体時】：「バトルしている相手のスピリットのシンボル1つにつき」）
     | "blockerCost" // 現在のバトルのブロッカーのコスト。ブロッカーがフィールドにいなければ0（PX13）
+    | { lastVanished: TargetFilter } // 直前の removeCores で消滅待機になった個体のうち絞り込みに合う数（「この効果で消滅したアルティメット1体につき」。今の状態で絞る）
     | { opponentSpirits: TargetFilter } // 絞り込みに合う相手のスピリットの数
     | { ownTrashCards: CardPick } // 自分のトラッシュで pick に合うカードの枚数（26系「自分のトラッシュに系統：「瞳剣」を持つマジックカードが2枚以上あるなら」）
     | { ownFieldCards: TargetFilter } // 絞り込みに合う自分のスピリットとネクサスの数

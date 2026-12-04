@@ -12,7 +12,7 @@ import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId, Target
 import { burstTenshoTargets, hasBurstTensho } from "../keywords/tensho"
 import { rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { fireRensaActivated, markRensa } from "../keywords/rensa"
-import { createInstance, getCard, log, summonMinCores, opponentOf, pushResumeFrames, resolveInOrder } from "../GameState"
+import { createInstance, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, resolveInOrder } from "../GameState"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { attachBrave, countEffectCounter, recordBp, recordTimed, findSpiritAny, fireNexusDeployed, fireSummonSequence, flushBounces, markBounce, placeBurst, requestChoice, resolveAction, resolveTensho, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
 import { matchesPick } from "./revealAction"
@@ -31,7 +31,7 @@ import { stayOnFieldRevived } from "../revive"
 import { combinedSpiritSymbolColors, effectiveBp, iceWallColorsOf, matchesTarget, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownTeamAtLeast, spiritHasKeyword } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { uTriggerHittingNow } from "../../../../shared/rules/uTrigger"
-import { claimOnce } from "../oncePerTurn"
+import { claimOnce, markOnceUsed } from "../oncePerTurn"
 import { currentRecordScope, lastEmptiedSpiritsOf, lastLeftCostOf, lastMovedOf, newRecordScope, recordMoved } from "../record"
 
 // 効果文の「AするB。または、CするD。」。使用者がモードを1つ選び、その actions を順に解決する
@@ -711,6 +711,8 @@ const payNegateDecideHandler: ActionHandler<"payNegateDecide"> = (ctx, action) =
             `${action.sourceName}：${defender.name}は手札「${names}」を破棄し、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
         )
         state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true }
+        const onceSrc = action.once && findInstanceAnywhere(state, action.once.sourceInstanceId)
+        if (action.once && onceSrc) markOnceUsed(state, found.pid, onceSrc, { id: action.once.effectId }, "triggeredUsedTurn")
     } else {
         state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: false }
     }

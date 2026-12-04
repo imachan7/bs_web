@@ -902,6 +902,9 @@ function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState,
         ...(isSelf && player.peekedOpponentBurstCardId !== undefined && opponent.burst === player.peekedOpponentBurstCardId
             ? { peekedOpponentBurstCardId: player.peekedOpponentBurstCardId }
             : {}),
+        ...(isSelf && player.peekedOpponentDeckTop?.deckLength === opponent.deck.length && opponent.deck[0] === player.peekedOpponentDeckTop.cardId
+            ? { peekedOpponentDeckTopCardId: player.peekedOpponentDeckTop.cardId }
+            : {}),
         // 「相手の手札の内容を見た」記録は持ち主にだけ返す（BS09-039探偵ペンタン）
         ...(isSelf && player.peekedOpponentCardIds !== undefined
             ? { peekedOpponentCardIds: player.peekedOpponentCardIds }

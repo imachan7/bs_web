@@ -1,0 +1,494 @@
+[
+    {
+        "cardId": "BS26-009",
+        "name": "スモッグシープ",
+        "type": "spirit",
+        "colors": [
+            "purple"
+        ],
+        "cost": 2,
+        "reduction": [
+            "purple",
+            "purple"
+        ],
+        "family": [
+            "霊獣"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 1000
+            },
+            {
+                "level": 2,
+                "cores": 2,
+                "bp": 2000
+            },
+            {
+                "level": 3,
+                "cores": 3,
+                "bp": 3000
+            }
+        ],
+        "symbol": [
+            "purple"
+        ],
+        "flash": false,
+        "rarity": "",
+        "limited": false,
+        "effect": "Lv1･Lv2･Lv3\n自分のスピリットすべては、相手の効果で破壊されたとき、相手のアルティメット1体のコア1個を相手のリザーブに置くことで、疲労状態でフィールドに残る。",
+        "effects": [
+            {
+                "id": "BS26-009-e1",
+                "kind": "reviveOnDestroy",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "scope": "ownAll",
+                "when": {
+                    "byOpponentEffect": true
+                },
+                "revived": {
+                    "rested": true
+                },
+                "cost": {
+                    "opponentUltimateCoreOneToReserve": true
+                },
+                "optional": true
+            }
+        ]
+    },
+    {
+        "cardId": "BS26-013",
+        "name": "ボーン・リッター",
+        "type": "spirit",
+        "colors": [
+            "purple"
+        ],
+        "cost": 5,
+        "reduction": [
+            "purple",
+            "purple"
+        ],
+        "family": [
+            "無魔"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 4000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 8000
+            }
+        ],
+        "symbol": [
+            "purple"
+        ],
+        "flash": false,
+        "rarity": "",
+        "limited": false,
+        "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\n自分のデッキを上から1枚破棄する。\nそのカードが紫のスピリットカード/ブレイヴカードのとき、このスピリットは疲労状態でフィールドに残る。\n【合体時】Lv2『このスピリットの合体アタック時』\n自分のトラッシュにある【トリガーカウンター】を持つブレイヴカード1枚を手札に戻す。",
+        "effects": [
+            {
+                "id": "BS26-013-e1",
+                "kind": "reviveOnDestroy",
+                "levels": [
+                    1,
+                    2
+                ],
+                "scope": "self",
+                "when": {
+                    "byOpponent": true
+                },
+                "revived": {
+                    "rested": true
+                },
+                "cost": {
+                    "millSelfOneMatching": {
+                        "color": "purple",
+                        "cardType": [
+                            "spirit",
+                            "brave"
+                        ]
+                    }
+                }
+            },
+            {
+                "id": "BS26-013-e2",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    2
+                ],
+                "whileCombined": true,
+                "optional": false,
+                "action": {
+                    "type": "moveCards",
+                    "from": "trash",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                        "cardType": "brave",
+                        "keyword": "triggerCounter"
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS26-039",
+        "name": "操舵手アイザック",
+        "type": "spirit",
+        "colors": [
+            "blue"
+        ],
+        "cost": 3,
+        "reduction": [
+            "blue"
+        ],
+        "family": [
+            "闘神"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 2000
+            },
+            {
+                "level": 2,
+                "cores": 2,
+                "bp": 3000
+            }
+        ],
+        "symbol": [
+            "blue"
+        ],
+        "flash": false,
+        "rarity": "",
+        "limited": false,
+        "effect": "Lv1･Lv2【招雷：コスト4/5】『このスピリットのバトル時』\nバトル終了時、このスピリットを破壊することで、自分の手札にあるこのスピリットと同じ系統を持つコスト4/5のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2『相手によるこのスピリットの破壊時』\nこのスピリットが持つ【招雷】を発揮させる。",
+        "effects": [
+            {
+                "id": "BS26-039-e1",
+                "kind": "keyword",
+                "keyword": "shorai",
+                "levels": [
+                    1,
+                    2
+                ],
+                "shoraiCosts": [
+                    4,
+                    5
+                ]
+            },
+            {
+                "id": "BS26-039-e2",
+                "kind": "fieldEvent",
+                "event": "ownSpiritDestroyed",
+                "levels": [
+                    2
+                ],
+                "selfOnly": true,
+                "byOpponentOnly": true,
+                "optional": true,
+                "action": {
+                    "type": "fireShorai"
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS26-040",
+        "name": "防人ヌビア",
+        "type": "spirit",
+        "colors": [
+            "blue"
+        ],
+        "cost": 3,
+        "reduction": [
+            "blue",
+            "blue"
+        ],
+        "family": [
+            "護将",
+            "獣頭"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 3000
+            },
+            {
+                "level": 2,
+                "cores": 2,
+                "bp": 4000
+            }
+        ],
+        "symbol": [
+            "blue"
+        ],
+        "flash": false,
+        "rarity": "",
+        "limited": false,
+        "effect": "Lv1･Lv2\nこのスピリットが相手の効果で破壊されたとき、相手のデッキを上から5枚破棄することで、同じ状態でフィールドに残る。\nLv2\n系統：「次代」を持つ自分のアルティメット1体につき、このスピリットをBP+3000する。",
+        "effects": [
+            {
+                "id": "BS26-040-e1",
+                "kind": "reviveOnDestroy",
+                "levels": [
+                    1,
+                    2
+                ],
+                "scope": "self",
+                "when": {
+                    "byOpponentEffect": true
+                },
+                "revived": {
+                    "keepState": true
+                },
+                "cost": {
+                    "opponentMillCount": 5
+                },
+                "optional": true
+            },
+            {
+                "id": "BS26-040-e2",
+                "kind": "aura",
+                "levels": [
+                    2
+                ],
+                "aura": {
+                    "type": "bp",
+                    "target": "self",
+                    "amountPer": 3000,
+                    "counter": {
+                        "ownSpiritsMatching": {
+                            "kinds": [
+                                "ultimate"
+                            ],
+                            "family": "次代"
+                        }
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS26-041",
+        "name": "副船長チェスター",
+        "type": "spirit",
+        "colors": [
+            "blue"
+        ],
+        "cost": 4,
+        "reduction": [
+            "blue",
+            "blue"
+        ],
+        "family": [
+            "闘神"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 4000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 6000
+            }
+        ],
+        "symbol": [
+            "blue"
+        ],
+        "flash": false,
+        "rarity": "U",
+        "limited": false,
+        "effect": "Lv1･Lv2【招雷：コスト5/6】『このスピリットのバトル時』\nバトル終了時、このスピリットを破壊することで、自分の手札にあるこのスピリットと同じ系統を持つコスト5/6のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2『このスピリットのバトル時』\nこのスピリットの【招雷】で召喚できるスピリットを、コスト5/6のスピリット1体ずつにできる。",
+        "effects": [
+            {
+                "id": "BS26-041-e1",
+                "kind": "keyword",
+                "keyword": "shorai",
+                "levels": [
+                    1,
+                    2
+                ],
+                "shoraiCosts": [
+                    5,
+                    6
+                ],
+                "shoraiEachLevels": [
+                    2
+                ]
+            }
+        ]
+    },
+    {
+        "cardId": "BS26-043",
+        "name": "星海の海賊ペルセース",
+        "type": "spirit",
+        "colors": [
+            "blue"
+        ],
+        "cost": 5,
+        "reduction": [
+            "blue",
+            "blue",
+            "blue"
+        ],
+        "family": [
+            "星将",
+            "星魂",
+            "闘神"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 5000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 7000
+            }
+        ],
+        "symbol": [
+            "blue"
+        ],
+        "flash": false,
+        "rarity": "M",
+        "limited": false,
+        "effect": "Lv1･Lv2【招雷：コスト6/8】『このスピリットのバトル時』\nバトル終了時、このスピリットを破壊することで、自分の手札にあるこのスピリットと同じ系統を持つコスト6/8のスピリットカード1枚を、コストを支払わずに召喚する。\n【合体時】Lv2『このスピリットの合体アタック時』\nターンに1回、自分のトラッシュにある系統：「闘神」を持つスピリットカード1枚を手札に戻し、ボイドからコア2個をこのスピリットに置く。",
+        "effects": [
+            {
+                "id": "BS26-043-e1",
+                "kind": "keyword",
+                "keyword": "shorai",
+                "levels": [
+                    1,
+                    2
+                ],
+                "shoraiCosts": [
+                    6,
+                    8
+                ]
+            },
+            {
+                "id": "BS26-043-e2",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    2
+                ],
+                "whileCombined": true,
+                "oncePerTurn": true,
+                "optional": false,
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "moveCards",
+                            "from": "trash",
+                            "count": 1,
+                            "dest": "hand",
+                            "pick": {
+                                "cardType": "spirit",
+                                "family": "闘神"
+                            }
+                        },
+                        {
+                            "type": "placeCores",
+                            "from": "void",
+                            "to": "spirit",
+                            "target": "self",
+                            "count": 2
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS26-070",
+        "name": "ソルージュの丘",
+        "type": "nexus",
+        "colors": [
+            "yellow"
+        ],
+        "cost": 3,
+        "reduction": [
+            "yellow"
+        ],
+        "family": [],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 0,
+                "bp": 0
+            },
+            {
+                "level": 2,
+                "cores": 1,
+                "bp": 0
+            }
+        ],
+        "symbol": [
+            "yellow"
+        ],
+        "flash": false,
+        "rarity": "",
+        "limited": false,
+        "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のトラッシュにある黄のスピリットカード/ブレイヴカード1枚を手札に戻す。\nLv2\n自分のスピリットすべては、相手の効果で消滅するとき、自分のライフのコア1個をそのスピリットに置くことで、回復状態でフィールドに残る。",
+        "effects": [
+            {
+                "id": "BS26-070-e1",
+                "kind": "triggered",
+                "trigger": "onDeploy",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": false,
+                "action": {
+                    "type": "moveCards",
+                    "from": "trash",
+                    "count": 1,
+                    "dest": "hand",
+                    "pick": {
+                        "cardType": [
+                            "spirit",
+                            "brave"
+                        ],
+                        "color": "yellow"
+                    }
+                }
+            },
+            {
+                "id": "BS26-070-e2",
+                "kind": "vanishSaveByPay",
+                "levels": [
+                    2
+                ],
+                "filter": {
+                    "kinds": [
+                        "spirit"
+                    ]
+                },
+                "payLifeOne": true
+            }
+        ]
+    }
+]

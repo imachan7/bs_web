@@ -72,6 +72,9 @@ export interface TargetFilter {
     maxLevelAsSelf?: true // Lv が self 以下。matchesTarget は selfInstanceId の個体を盤面から探して比べる（見つからなければ対象なし）
     maxCostLastMagic?: true // 直前に使ったマジック（GameState.lastMagicUsed）の**印刷コスト（軽減前）**以下。記録が無ければ対象なし（P033・P076。2026-10-31 ユーザー確認）
     maxCostAsSelf?: true // self と同じかそれ以下のコスト（sameCostAsSelfの以下版）。normalizeFilter が cost 軸（max）へ解決する。self がいなければ対象なし（BS10-X06天蠍神騎スコル・スピア＝「このスピリットのコスト以下の相手」）
+    lowerBpThanSelf?: true // self の実効BPより低い（同じBPは含まない。BS26-008 皇帝龍カイゼルドラゴン【合体時】Lv2：「このスピリットよりBPの低い」）。matchesTarget が selfInstanceId の個体の実効BPと比べる（self が場に無ければ対象なし）
+    battleOpponentMatches?: TargetFilter // いまのバトルでこの個体の相手側（アタッカーならブロッカー、ブロッカーならアタッカー）が絞り込みに合う（BS26-019 プロキワン：「アルティメットとバトルしている自分のスピリット」）。相手側の判定は matchesTarget の再帰で行う
+    notHasTrigger?: TriggerEvent // hasTrigger の否定。指定トリガーの誘発効果を現在のレベルで持たないもの（BS26-X08 宝瓶星鎧ブレイヴアクエリアス：『このブレイヴの召喚時』効果を持たないブレイヴ）
     lowerCostThanSelf?: true // self のコストより低い（同じコストは含まない。maxCostAsSelf の未満版）。normalizeFilter が cost 軸（max）へ解決する。self がいなければ対象なし（BS20-061近衛機メッセンジャー【合体時】＝「このスピリットよりコストの低い自分のスピリット」。self が合体スピリットなら instAllCosts でブレイヴ込みのコストになる）
     sameIceWallColorAs?: true // self（＝この効果を解決するときの基準インスタンス。fieldEvent ではイベント対象＝アタックしたスピリット等）が持つ【氷壁】の色（iceWallColorsOfで判定。複数色ならOR）のいずれかを持つもの。normalizeFilter が colorAny 軸へ解決する。self がいない／【氷壁】の色を持たなければ対象なし（BS16-036氷聖女ジャンヌダルク【合体時】：「そのスピリットが持つ【氷壁】と同じ色の相手のスピリット」）
     maxLv1BpOfSelf?: true // self（sameCostAsSelfと同じ意味＝fieldEventではイベント対象。召喚されたスピリット等）の**カードのLv1BP**（実効BPでなく印刷値。levels配列のlevel:1のbp）以下。normalizeFilter が maxBp 軸へ解決する。self がいなければ対象なし（BS10-080炎の結晶石Lv2＝「そのスピリットのLv1BP以下の相手のスピリット」）

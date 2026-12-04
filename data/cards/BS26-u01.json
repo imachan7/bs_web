@@ -1,0 +1,621 @@
+[
+  {
+    "cardId": "BS26-006",
+    "name": "炎竜将イフリート",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "星将",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「光導」/「星魂」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nこの効果で系統：「光導」を持つブレイヴが召喚されたとき、このターンの間、系統：「星将」を持つ自分のスピリットすべてに赤のシンボル1つを追加する。\n【合体時】Lv2･Lv3『このスピリットの合体アタック時』\nこのスピリットのBP以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS26-006-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "declinable": true,
+          "from": "hand",
+          "bravesOnly": true,
+          "familyFilter": [
+            "光導",
+            "星魂"
+          ],
+          "whenSummoned": {
+            "familyFilter": "光導",
+            "action": {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "symbolAdd",
+                  "color": "red",
+                  "count": 1
+                }
+              ],
+              "duration": "turn",
+              "all": true,
+              "side": "own",
+              "filter": {
+                "family": "星将"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "BS26-006-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": "selfBp"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS26-015",
+    "name": "骸塵将ムクロ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "星将",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「光導」/「星魂」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nこの効果で系統：「光導」を持つブレイヴが召喚されたとき、相手のアルティメットのコア1個をトラッシュに置くことができる。\n【合体時】Lv2･Lv3『このスピリットの合体アタック時』\n相手は、相手の手札にあるマジックカード1枚を破棄しなければ、このスピリットをブロックできない。",
+    "effects": [
+      {
+        "id": "BS26-015-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "declinable": true,
+          "from": "hand",
+          "bravesOnly": true,
+          "familyFilter": [
+            "光導",
+            "星魂"
+          ],
+          "whenSummoned": {
+            "familyFilter": "光導",
+            "optional": true,
+            "action": {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "to": "trash",
+              "target": "one",
+              "targets": 1,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "BS26-015-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "target": "self",
+          "duration": "battle",
+          "content": [
+            {
+              "type": "blockCost",
+              "cost": "discardMagic",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS26-022",
+    "name": "殻刃将レギオス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "星将",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「光導」/「星魂」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nこの効果で系統：「光導」を持つブレイヴが召喚されたとき、相手のスピリット2体までを疲労させる。\n【合体時】Lv2･Lv3『このスピリットのバトル時』\nBPを比べ相手のアルティメットだけを破壊したとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS26-022-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "declinable": true,
+          "from": "hand",
+          "bravesOnly": true,
+          "familyFilter": [
+            "光導",
+            "星魂"
+          ],
+          "whenSummoned": {
+            "familyFilter": "光導",
+            "action": {
+              "type": "exhaust",
+              "count": 2,
+              "upTo": true
+            }
+          }
+        }
+      },
+      {
+        "id": "BS26-022-e2",
+        "kind": "triggered",
+        "trigger": "onBattleWin",
+        "heading": "attackOrBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "condition": {
+          "battleOpponentMatches": {
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS26-029",
+    "name": "白騎将シグフェズル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "星将",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「光導」/「星魂」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nこの効果で系統：「光導」を持つブレイヴが召喚されたとき、相手は、相手のスピリット1体をデッキの下に戻す。\n【合体時】Lv2･Lv3『お互いのアタックステップ』\nターンに1回、このスピリットが相手の効果の対象になるとき、自分の手札1枚を破棄することで、その効果を受けない。",
+    "effects": [
+      {
+        "id": "BS26-029-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "declinable": true,
+          "from": "hand",
+          "bravesOnly": true,
+          "familyFilter": [
+            "光導",
+            "星魂"
+          ],
+          "whenSummoned": {
+            "familyFilter": "光導",
+            "action": {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "chooserIsTarget": true
+            }
+          }
+        }
+      },
+      {
+        "id": "BS26-029-e2",
+        "kind": "targetNegateByHandDiscard",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "target": "self",
+        "discardCount": 1,
+        "oncePerTurn": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS26-036",
+    "name": "妖精将グロリア",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星将",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「光導」/「星魂」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nこの効果で系統：「光導」を持つブレイヴが召喚されたとき、自分のトラッシュにあるマジックカード2枚を手札に戻す。\n【合体時】Lv2･Lv3『このスピリットのアタック時』\nこのスピリットは相手のアルティメットからブロックされない。",
+    "effects": [
+      {
+        "id": "BS26-036-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "declinable": true,
+          "from": "hand",
+          "bravesOnly": true,
+          "familyFilter": [
+            "光導",
+            "星魂"
+          ],
+          "whenSummoned": {
+            "familyFilter": "光導",
+            "action": {
+              "type": "moveCards",
+              "from": "trash",
+              "count": 2,
+              "dest": "hand",
+              "pick": {
+                "cardType": "magic"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "BS26-036-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "target": "self",
+          "duration": "battle",
+          "content": [
+            {
+              "type": "unblockable",
+              "opponentOnly": true,
+              "from": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS26-045",
+    "name": "海賊将エドワード",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "星将",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「光導」/「星魂」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nこの効果で系統：「光導」を持つブレイヴが召喚されたとき、自分はデッキから3枚ドローする。その後、自分は手札2枚を破棄する。\n【合体時】Lv2･Lv3『このスピリットの合体アタック時』\n相手のデッキを上から1枚破棄する。相手は、この効果で破棄したカードと同じ色の手札のカードを使えない。",
+    "effects": [
+      {
+        "id": "BS26-045-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "declinable": true,
+          "from": "hand",
+          "bravesOnly": true,
+          "familyFilter": [
+            "光導",
+            "星魂"
+          ],
+          "whenSummoned": {
+            "familyFilter": "光導",
+            "action": {
+              "type": "sequence",
+              "actions": [
+                {
+                  "type": "draw",
+                  "count": 3
+                },
+                {
+                  "type": "discard",
+                  "from": "hand",
+                  "side": "own",
+                  "count": 2
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS26-045-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "timedEffect",
+              "whileEntry": true,
+              "duration": "battle",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "cantUseHandCardsForPid",
+                    "bannedColors": "last"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

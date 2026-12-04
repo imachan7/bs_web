@@ -149,6 +149,14 @@ export function countAuraCounter(
     if (counter === "ownBraveSpirits") {
         return board.players[sourcePid].field.spirits.filter((s) => card(s.cardId).type === "brave").length
     }
+    if (counter === "ownRestedUltimatesBpSum") {
+        return board.players[sourcePid].field.ultimates.filter((u) => u.isRested).reduce((sum, u) => sum + effectiveBp(board, sourcePid, u), 0)
+    }
+    if (typeof counter === "object" && "anyFamily" in counter) {
+        const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
+        const hit = (pid: PlayerId) => countSpiritsWeighted(board, sourcePid, pid, (s) => matchesFamilyFilter(board, pid, s, counter.anyFamily), countingSourceType)
+        return hit(sourcePid) + hit(opp)
+    }
     // selfCores／battlingOpponent* は timedEffect／aura の target:"self" 経由でのみ使うため、targetInst は常に発生源自身
     if (typeof counter === "object" && "bpOfInstance" in counter) {
         for (const pid of ["p1", "p2"] as PlayerId[]) {

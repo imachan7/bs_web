@@ -9,6 +9,7 @@ import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { pickEnemyCandidates } from "../targeting"
 import { countEffectCounter } from "../EffectModules"
 import { ownBraveCandidates } from "../actions/destroyOwnBrave"
+import { moveCardCandidates } from "../actions/moveCards"
 import { matchesTarget } from "../../../../shared/rules"
 
 // 候補の有無を「1体ぶん払えるか」で見られる type。疲労・回復・コアを置くは下の countsAnyState で見る
@@ -66,6 +67,8 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         return destroyBraveHostCandidates(ctx, "targeted", filter, undefined, action.hostKinds).length === 0
     }
     if (action.type === "destroyOwnBrave") return ownBraveCandidates(state, pid).length === 0
+    // トラッシュなどから選んで動かすマジックは、動かせるカードが無ければ使用できない（CONFIRMED_RULES 2026-11-26。requireCandidate を書いたものだけ）
+    if (action.type === "moveCards" && action.requireCandidate === true) return moveCardCandidates(state, pid, action, undefined, card.cardId).length === 0
     if (action.type === "declare") {
         if (!action.from) return null
         const side = action.fromSide === "opponent" ? opponentOf(pid) : pid
@@ -114,7 +117,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         return sides.every((side) => state.players[side].field.nexuses.length === 0)
     }
     const a =action as EffectAction & { all?: true; target?: string; costBudget?: unknown; countCounter?: unknown; filter?: { lastTarget?: unknown } }
-    if ((a as { nexus?: string }).nexus === "only" && action.type !== "destroy" || a.all || a.target === "self" || a.target === "selfBrave" || a.costBudget !== undefined || a.countCounter !== undefined) return null
+    if ((a as { nexus?: string }).nexus === "only" && action.type !== "destroy" || a.all || a.target === "self" || a.target === "selfBrave" || a.target === "ownBrave" || a.costBudget !== undefined || a.countCounter !== undefined) return null
     // 「その〜」（前の効果の対象）は前の部分が対象を取れなければ何もしない
     if (a.filter?.lastTarget) return true
     if (action.type === "timedEffect" && action.content.every((c) => c.type === "playerRule")) return null

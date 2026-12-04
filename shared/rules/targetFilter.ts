@@ -175,9 +175,32 @@ export function matchesTarget(
     // 指定トリガーの誘発効果を静的に持つものだけ（BS08プテラディア捕獲部隊：『召喚時』効果持ち）
     if (filter.bunshin && inst.bunshinOf === undefined) return false
     if (filter.hasTrigger !== undefined && !instHasTriggerEffect(inst, filter.hasTrigger)) return false
+    if (filter.notHasTrigger !== undefined && instHasTriggerEffect(inst, filter.notHasTrigger)) return false
+    // self の実効BPより低い（同じBPは含まない）。self が場に無ければ対象なし（BS26-008）
+    if (filter.lowerBpThanSelf) {
+        const self = selfInstanceId === undefined ? undefined : findOnBoardWithPid(board, selfInstanceId)
+        if (self === undefined || effectiveBp(board, ownerPid, inst) >= effectiveBp(board, self.pid, self.inst)) return false
+    }
+    // いまのバトルの相手側（アタッカーならブロッカー、ブロッカーならアタッカー）が絞り込みに合う（BS26-019）
+    if (filter.battleOpponentMatches !== undefined) {
+        const battle = board.battle
+        const otherId = !battle ? undefined : battle.attackerInstanceId === inst.instanceId ? battle.blockerInstanceId : battle.blockerInstanceId === inst.instanceId ? battle.attackerInstanceId : undefined
+        const other = otherId === undefined || otherId === null ? undefined : findOnBoardWithPid(board, otherId)
+        if (other === undefined || !matchesTarget(board, other.pid, other.inst, filter.battleOpponentMatches as unknown as ResolvedTargetFilter, selfInstanceId)) return false
+    }
     if (filter.instanceIn !== undefined && !filter.instanceIn.includes(inst.instanceId)) return false
     if (filter.instanceIds !== undefined && !filter.instanceIds.includes(inst.instanceId)) return false
     return true
+}
+
+// 場の個体と持ち主を同時に引く（self 相対の比較で、self 側の持ち主のBPが要る軸のため）
+function findOnBoardWithPid(board: Board, instanceId: string): { pid: PlayerId; inst: CardInstance } | undefined {
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const f = board.players[pid].field
+        const inst = [...f.spirits, ...f.nexuses, ...f.combinedBraves, ...f.ultimates].find((x) => x.instanceId === instanceId)
+        if (inst) return { pid, inst }
+    }
+    return undefined
 }
 
 function findOnBoard(board: Board, instanceId: string): CardInstance | undefined {

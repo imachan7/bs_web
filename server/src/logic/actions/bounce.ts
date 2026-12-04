@@ -111,6 +111,38 @@ function returnToHandByBudget(ctx: ActionCtx, action: HandReturn): void {
     ctx.resolve({ ...action, budgetLeft: remaining - weightOf(picked) })
 }
 
+// 自分の合体スピリットのブレイヴのうち絞り込みに合うもの（host と組で返す）。pay の候補判定と共用（BS26-025・BS26-X08-3）
+export function ownBraveCandidates(state: GameState, owner: PlayerId, self: CardInstance | null | undefined, filter: TargetFilter | undefined): { host: CardInstance; brave: CardInstance }[] {
+    const wanted = (filter ?? {}) as unknown as ResolvedTargetFilter
+    return state.players[owner].field.spirits.flatMap((host) =>
+        bravesOf(state.players[owner], host)
+            .filter((brave) => matchesTarget(state, owner, brave, wanted, self?.instanceId))
+            .map((brave) => ({ host, brave })),
+    )
+}
+
+// target:"ownBrave"：自分の合体スピリットのブレイヴのうち絞り込みに合う1つを手札に戻す（コスト）。
+// 候補が2つ以上なら持ち主が選ぶ（再入は costSacrificeChosen＋targetInstanceId。returnOwnAsCost の selfBrave と同じ形）
+function returnOwnBraveAsCost(ctx: ActionCtx, action: HandReturn): void {
+    const { state, owner, self, sourceName, targetInstanceId } = ctx
+    const cands = ownBraveCandidates(state, owner, self, action.filter)
+    if (cands.length === 0) {
+        log(state, `${sourceName}：手札に戻せる自分の合体ブレイヴがいなかった。`)
+        return
+    }
+    let chosen = action.costSacrificeChosen && targetInstanceId !== undefined ? cands.find((c) => c.brave.instanceId === targetInstanceId) : undefined
+    if (!chosen) {
+        if (state.interactiveTargets && cands.length >= 2) {
+            requestChoice(state, owner, `${sourceName}：手札に戻すブレイヴを選んでください`, cands.map((c) => c.brave.instanceId), false, { ...action, costSacrificeChosen: true }, self)
+            return
+        }
+        chosen = cands[0]!
+    }
+    detachBraveByEffect(state, owner, chosen.host, chosen.brave)
+    returnSpiritToHand(state, owner, chosen.brave, sourceName)
+    recordMoved(state, [chosen.brave.cardId])
+}
+
 // target:"self"／"selfBrave"：自分のコストとして戻すので、耐性・装甲は見ない。
 // selfBrave は合体中のブレイヴを外してから手札へ（2体以上なら持ち主が選ぶ。再入は costSacrificeChosen＋targetInstanceId）
 function returnOwnAsCost(ctx: ActionCtx, action: HandReturn, target: "self" | "selfBrave"): void {
@@ -235,6 +267,10 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
         }
         if (action.target === "opponentBrave") {
             returnOpponentBrave(ctx, action)
+            return
+        }
+        if (action.target === "ownBrave") {
+            returnOwnBraveAsCost(ctx, action)
             return
         }
         if (action.target !== undefined) {

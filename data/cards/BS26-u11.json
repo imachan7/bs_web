@@ -1,0 +1,158 @@
+[
+    {
+        "cardId": "BS26-021",
+        "name": "北風の狼ボレアースウルフ",
+        "type": "spirit",
+        "colors": [
+            "green"
+        ],
+        "cost": 4,
+        "reduction": [
+            "green",
+            "green"
+        ],
+        "family": [
+            "護将",
+            "剣獣"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 3000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 6000
+            }
+        ],
+        "symbol": [
+            "green"
+        ],
+        "flash": false,
+        "rarity": "R",
+        "limited": false,
+        "effect": "Lv1･Lv2『自分のアタックステップ』\nステップ開始時、相手のデッキの1番上のカードの内容を見ることができる。\nLv1･Lv2\n系統：「剣獣」を持つ自分のスピリットすべては、相手の効果では、フィールドから手札/デッキに戻らない。",
+        "effects": [
+            {
+                "id": "BS26-021-e1",
+                "kind": "step",
+                "step": "attack",
+                "turn": "own",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": true,
+                "action": {
+                    "type": "peekOpponentDeckTop"
+                }
+            },
+            {
+                "id": "BS26-021-e2",
+                "kind": "immunityGrant",
+                "levels": [
+                    1,
+                    2
+                ],
+                "target": "ownAll",
+                "familyFilter": "剣獣",
+                "against": "bounce",
+                "toDeck": true
+            }
+        ]
+    },
+    {
+        "cardId": "BS26-067",
+        "name": "アルバ大草原",
+        "type": "nexus",
+        "colors": [
+            "green"
+        ],
+        "cost": 4,
+        "reduction": [
+            "green",
+            "green"
+        ],
+        "family": [],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 0,
+                "bp": 0
+            },
+            {
+                "level": 2,
+                "cores": 2,
+                "bp": 0
+            }
+        ],
+        "symbol": [
+            "green"
+        ],
+        "flash": false,
+        "rarity": "",
+        "limited": false,
+        "effect": "Lv1･Lv2『相手のアタックステップ』\n自分の緑のスピリットが破壊されたとき、自分のデッキを上から1枚オープンできる。\nそのカードが破壊されたスピリットのコストより低いスピリットカード/ブレイヴカードのとき召喚できる。\n召喚しない、または、他のカードのときは破棄する。\nLv2\n系統：「殻人」を持つ自分のスピリットすべては、相手の効果では、フィールドから手札/デッキに戻らない。",
+        "effects": [
+            {
+                "id": "BS26-067-e1",
+                "kind": "fieldEvent",
+                "event": "ownSpiritDestroyed",
+                "subjectFilter": {
+                    "color": "green"
+                },
+                "levels": [
+                    1,
+                    2
+                ],
+                "phase": "attack",
+                "turn": "opponent",
+                "optional": true,
+                "action": {
+                    "type": "sequence",
+                    "keepScope": true,
+                    "actions": [
+                        {
+                            "type": "revealOpen",
+                            "count": 1
+                        },
+                        {
+                            "type": "moveCards",
+                            "from": "revealed",
+                            "count": 1,
+                            "dest": "summon",
+                            "pick": {
+                                "cardType": [
+                                    "spirit",
+                                    "brave"
+                                ],
+                                "lowerCostThanEventTarget": true
+                            },
+                            "optional": true,
+                            "pay": "cost"
+                        },
+                        {
+                            "type": "moveCards",
+                            "from": "revealed",
+                            "count": "all",
+                            "dest": "trash"
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "BS26-067-e2",
+                "kind": "immunityGrant",
+                "levels": [
+                    2
+                ],
+                "target": "ownAll",
+                "familyFilter": "殻人",
+                "against": "bounce",
+                "toDeck": true
+            }
+        ]
+    }
+]

@@ -1,6 +1,7 @@
 // キーワード効果・誘発効果ハンドラの集約と実行
 // キーワードごとの処理は keywords/（【バースト】は keywords/burst.ts）、デッキ破棄は zones/mill.ts、疲労・回復は state/exhaust.ts、
 // 継続効果の再計算は state/continuous.ts、対象の選び方と選択待ちの発行は targeting.ts、召喚時の誘発と無償召喚は summon.ts に分けてある。
+import { isOnceUsed, markOnceUsed } from "./oncePerTurn"
 import { trashUnderCards } from "./zones/underCards"
 import { isTrashWaiting, isWaiting } from "../../../shared/rules/waiting"
 import { coreRemovalAllowed } from "./coreGate"
@@ -82,7 +83,7 @@ import {
    
 } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
-import { lastCoresCount, lastDestroyedCountOf, lastPlacedCoresOf, lastDrawnCount, lastEmptiedSpiritsOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
+import { lastCoresCount, lastDestroyedCountOf, lastPlacedCoresOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
 import { checkExhaustOnCoreChange } from "./state/exhaust"
 export type { KeywordInfo }
 export { TENSHO_SUBSTITUTE_REST, TENSHO_SUBSTITUTE_DUMP, TENSHO_SUBSTITUTE_HAND, TENSHO_SUBSTITUTE_HAND_DUMP, tenshoSpecOf, tenshoCandidates, resolveTensho, fireTenshoEvent, flushPendingTenshoEvent, dumpAllCoresTensho, tenshoAfterTargetTrigger, applyTenshoSubstitute, applyTenshoSubstituteCrossSource, tenshoDumpAndDestroy } from "./keywords/tensho"
@@ -287,6 +288,30 @@ export function autoPayPlan(state: GameState, pid: PlayerId, need: number, keepL
     return rest > 0 ? null : { paySources, soulFromReserve }
 }
 
+// targetNegateByHandDiscard の1エントリが、この対象化に効くか（払えるかは見ない）。bySourceType(s) を省くと相手の全種別の効果
+function negateEntryMatches(
+    state: GameState,
+    targetOwnerPid: PlayerId,
+    source: CardInstance,
+    effect: Extract<EffectDef, { kind: "targetNegateByHandDiscard" }>,
+    target: CardInstance,
+    attempt: EffectAttempt,
+): boolean {
+    const types = effect.bySourceTypes ?? (effect.bySourceType !== undefined ? [effect.bySourceType] : undefined)
+    if (types !== undefined && !(types as (CardType | undefined)[]).includes(attempt.sourceType)) return false
+    if (effect.phaseTurn) {
+        if (state.phase !== effect.phaseTurn.phase) return false
+        if (effect.phaseTurn.turn === "own" && targetOwnerPid !== state.turnPlayer) return false
+        if (effect.phaseTurn.turn === "opponent" && targetOwnerPid === state.turnPlayer) return false
+    }
+    if (effect.target === "self" && target.instanceId !== source.instanceId) return false
+    // 「ターンに1回」は個体ごと。払って防いだときに印を付ける（断る・払えないときは消費しない）
+    if (effect.oncePerTurn && isOnceUsed(state, targetOwnerPid, source, effect, "triggeredUsedTurn")) return false
+    if (effect.familyFilter && !matchesFamilyFilter(state, targetOwnerPid, target, effect.familyFilter)) return false
+    if (effect.filter && !matchesTarget(state, targetOwnerPid, target, effect.filter, source.instanceId)) return false
+    return true
+}
+
 // kind:"targetNegateByHandDiscard"：相手のスピリットの効果の対象になるたび、手札1枚を破棄して効果を受けない。
 // **ここだけが耐性の中でコストを払う＝副作用がある**。attempt.probing のときは判定しない（防ぐのは実際に適用する1点だけ。1回の対象化につき1回だけ払う）。
 // shared/rules には置けない（純粋な述語の層で、クライアントも同じ実装を呼ぶ）。クライアントの対象ハイライトにこの耐性が出ないのは**正しい**：対象にはなる
@@ -315,14 +340,7 @@ function tryPayableTargetNegate(
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "targetNegateByHandDiscard") continue
             if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
-            if (!((effect.bySourceTypes ?? [effect.bySourceType]) as (CardType | undefined)[]).includes(attempt.sourceType)) continue
-            if (effect.phaseTurn) {
-                if (state.phase !== effect.phaseTurn.phase) continue
-                if (effect.phaseTurn.turn === "own" && targetOwnerPid !== state.turnPlayer) continue
-                if (effect.phaseTurn.turn === "opponent" && targetOwnerPid === state.turnPlayer) continue
-            }
-            if (effect.familyFilter && !matchesFamilyFilter(state, targetOwnerPid, target, effect.familyFilter)) continue
-            if (effect.filter && !matchesTarget(state, targetOwnerPid, target, effect.filter, source.instanceId)) continue
+            if (!negateEntryMatches(state, targetOwnerPid, source, effect, target, attempt)) continue
             // BS11-065 満天の牧草地：メインステップは手札を破棄できない（COST_MODEL.md §1）
             if (player.hand.length < effect.discardCount || !canDiscardHand(state, targetOwnerPid)) continue
             // 対話中に答え無しで来た＝この経路が askPayToNegateIfNeeded を通していない。
@@ -332,6 +350,7 @@ function tryPayableTargetNegate(
                 continue
             }
             noteCoverage(effect, "targetNegateByHandDiscard")
+            if (effect.oncePerTurn) markOnceUsed(state, targetOwnerPid, source, effect, "triggeredUsedTurn")
             const discarded = player.hand.splice(player.hand.length - effect.discardCount, effect.discardCount)
             player.trashCards.push(...discarded)
             log(
@@ -405,14 +424,7 @@ export function askPayToNegateIfNeeded(
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "targetNegateByHandDiscard") continue
             if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
-            if (!((effect.bySourceTypes ?? [effect.bySourceType]) as (CardType | undefined)[]).includes(attempt.sourceType)) continue
-            if (effect.phaseTurn) {
-                if (state.phase !== effect.phaseTurn.phase) continue
-                if (effect.phaseTurn.turn === "own" && targetOwnerPid !== state.turnPlayer) continue
-                if (effect.phaseTurn.turn === "opponent" && targetOwnerPid === state.turnPlayer) continue
-            }
-            if (effect.familyFilter && !matchesFamilyFilter(state, targetOwnerPid, target, effect.familyFilter)) continue
-            if (effect.filter && !matchesTarget(state, targetOwnerPid, target, effect.filter, source.instanceId)) continue
+            if (!negateEntryMatches(state, targetOwnerPid, source, effect, target, attempt)) continue
             // BS11-065 満天の牧草地：メインステップは手札を破棄できない（COST_MODEL.md §1）
             if (player.hand.length < effect.discardCount || !canDiscardHand(state, targetOwnerPid)) continue
             // 対話では払う・払わないの答えが payNegateDecide で戻り、その時点では効果エントリを引けないので、確認を出す所で記録する（断った場合も数える）
@@ -434,6 +446,7 @@ export function askPayToNegateIfNeeded(
                     discardCount: effect.discardCount,
                     sourceName: getCard(source.cardId).name,
                     resume,
+                    ...(effect.oncePerTurn ? { once: { sourceInstanceId: source.instanceId, effectId: effect.id } } : {}),
                 },
                 self,
                 false,
@@ -1231,6 +1244,13 @@ export function countEffectCounter(
         const filter = counter.ownFieldCards as unknown as ResolvedTargetFilter
         const f = state.players[owner].field
         return [...f.spirits, ...f.nexuses].filter((x) => matchesTarget(state, owner, x, filter, self?.instanceId)).length
+    }
+    if ("lastVanished" in counter) {
+        const filter = counter.lastVanished as unknown as ResolvedTargetFilter
+        return lastVanishedOf(state).filter((id) => {
+            const f = findSpiritAny(state, id)
+            return f !== null && f !== undefined && matchesTarget(state, f.pid, f.inst, filter, self?.instanceId)
+        }).length
     }
     if ("ownSpirits" in counter) {
         const filter = counter.ownSpirits as unknown as ResolvedTargetFilter

@@ -23,6 +23,26 @@ const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["o
 
 // カードの効果の中に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるか。
 // sequence・if・pay などに入れ子になった action まで辿る（magicHasEndAttackStep の判定。BS25-011）
+// pick の lowerCostThanEventTarget を「イベント対象のコスト未満」（cost.max）に置き換えた action を返す。含まなければ undefined。
+// sequence の直下の moveCards にも効く（BS26-067。先に revealOpen してから比べる形）。
+function bindLowerCostPick(action: EffectAction, maxCost: number): EffectAction | undefined {
+    if (action.type === "moveCards" && action.pick?.lowerCostThanEventTarget) {
+        const { lowerCostThanEventTarget: _l, ...pickRest } = action.pick
+        return { ...action, pick: { ...pickRest, cost: { max: maxCost } } }
+    }
+    if (action.type === "sequence") {
+        let changed = false
+        const actions = action.actions.map((a) => {
+            const bound = bindLowerCostPick(a, maxCost)
+            if (bound === undefined) return a
+            changed = true
+            return bound
+        })
+        return changed ? { ...action, actions } : undefined
+    }
+    return undefined
+}
+
 function treeHasEndAttackStep(node: unknown): boolean {
     if (Array.isArray(node)) return node.some(treeHasEndAttackStep)
     if (!node || typeof node !== "object") return false
@@ -624,10 +644,9 @@ export function fireFieldEventTriggers(
             if (effect.oncePerTurn && effect.onceScope !== "name" && groupOnce === undefined && eventInfo?.claimOnceAtResolve !== true) markOnceUsed(state, pid, inst, effect, "triggeredUsedTurn")
             if (effect.maxPerTurn !== undefined) markUsedOnceThisTurn(state, inst, effect.id)
             noteCoverage(effect, "fieldEvent")
-            const lowerPick = effect.action.type === "moveCards" ? effect.action.pick?.lowerCostThanEventTarget : undefined
-            if (lowerPick && effect.action.type === "moveCards") {
-                const { lowerCostThanEventTarget: _l, ...pickRest } = effect.action.pick!
-                firing.push({ inst, effect: { ...effect, action: { ...effect.action, pick: { ...pickRest, cost: { max: (eventInfo?.costs?.[0] ?? 0) - 1 } } } }, repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
+            const lowerBound = bindLowerCostPick(effect.action, (eventInfo?.costs?.[0] ?? 0) - 1)
+            if (lowerBound !== undefined) {
+                firing.push({ inst, effect: { ...effect, action: lowerBound }, repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
                 continue
             }
             firing.push({ inst, effect, repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
@@ -729,6 +748,10 @@ export function fireFieldEventTriggers(
               : selfOverride?.inst
     // 「ターンに1回」を、集める時点ではなく発揮する時点で記録するか（同名で1回の効果と、同時破壊の列の項目）
     const claimsAtResolve = (e: Extract<PoolItem, { extra?: undefined }>): boolean => e.effect.onceScope === "name" || (e.effect.oncePerTurn === true && (e.groupOnce !== undefined || eventInfo?.claimOnceAtResolve === true))
+    // 疲労した本人を「その誘発のまとまりの体」として渡す（同時疲労の束は derivedSettle が mergeKey で束ねるとき広げる）
+    const bindInfo = event === "ownSpiritExhausted" && selfOverride !== undefined && eventInfo?.eventTargetIds === undefined
+        ? { ...eventInfo, eventTargetIds: [selfOverride.inst.instanceId] }
+        : eventInfo
     const handlers: Parameters<typeof resolveInOrder<PoolItem>>[2] = {
         // 集めたあとに場を離れた発生源は発火させない（先に解決した効果で破壊されうる）。
         // 仮想発生源はフィールドに実体が無いので在否を見ない
@@ -756,7 +779,7 @@ export function fireFieldEventTriggers(
                     state,
                     c.actionPid,
                     activationPrompt(e.inst),
-                    bindEventAction(e.effect, eventInfo),
+                    bindEventAction(e.effect, bindInfo),
                     c.actionSelf,
                     // oncePerTurn／同時破壊グループの仮消費どちらも、断ったときにここで戻す
                     // （revertDestroyGroupUsageは対象キーが無ければ何もしないので常に渡してよい）
@@ -766,7 +789,7 @@ export function fireFieldEventTriggers(
             } else {
                 delete state.effectFizzled
                 // 中の pay が確認で止まったとき、断った／不発で消費を戻せるよう渡す（triggered と同じ）
-                const action = markPays(bindEventAction(e.effect, eventInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } })
+                const action = markPays(bindEventAction(e.effect, bindInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } })
                 emitEffectNoticeFor(state, c.actionPid, e.inst, e.effect)
                 resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId)
                 // コストを払えないなどで何も起きなかったら、「ターンに1回」／同時破壊グループの消費を戻す（2026-09-16／fix/destroyed-trigger-once）
@@ -800,7 +823,7 @@ export function fireFieldEventTriggers(
                 kind: "action" as const,
                 selfInstanceId: c.actionSelf.instanceId,
                 ...frameWaitingEvent(related, subjectOf(e)),
-                action: claimsAtResolve(e) ? markPays(bindEventAction(e.effect, eventInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } }) : bindEventAction(e.effect, eventInfo),
+                action: claimsAtResolve(e) ? markPays(bindEventAction(e.effect, bindInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } }) : bindEventAction(e.effect, bindInfo),
                 actorPid: c.actionPid,
                 levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
                 ...(claimsAtResolve(e) ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id } } : {}),
@@ -858,7 +881,7 @@ export function fireFieldEventTriggers(
                 // 疲労の出来事（Q22561）：1回の効果の解決で同じ効果エントリが2体ぶん積まれても、
                 // 束の中では1項目にまとめる（oncePerSimultaneousExhaust の効果だけ）
                 ...((event === "ownSpiritExhausted" || event === "anySpiritExhausted") && e.extra === undefined && e.effect.oncePerSimultaneousExhaust === true
-                    ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` }
+                    ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}`, ...(bindInfo?.eventTargetIds !== undefined ? { subjectIds: bindInfo.eventTargetIds } : {}) }
                     : {}),
             })
         }

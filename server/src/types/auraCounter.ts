@@ -13,6 +13,8 @@ export type AuraCounter =
     | "targetArmorColors" // **対象自身**（発生源ではない）が持つ【装甲】の指定色数。静的・一時付与・継続付与を合算・重複除く（BS05アイシクルアサルト）
     | "targetBofuCount" // 対象自身が持つ【暴風】の指定数（bofuCountFor）
     | "targetReductionSymbols" // **対象自身**の軽減シンボルの数（カード静的な reduction の個数。SD01-038 エメラルドブースト＝軽減シンボル1つにつきBP+1000）
+    | "ownRestedUltimatesBpSum" // 自分の疲労状態のアルティメットすべての実効BPの合計（アルティメットは含むが、場に無ければ0。BS26-044 猫人剣士バーマン Lv2：「疲労状態の自分のアルティメットすべてのBP合計」）。合計そのものを量にするので BP+ は常時追従する
+    | { anyFamily: string | string[] } // 両陣営の指定系統のスピリット数（発生源自身も含む。アルティメットは数えない。BS26-035 グリーフィア・ダルク：「系統「詩姫」を持つ自分と相手のスピリット1体につき」）
     | { ownFamily: string | string[]; otherThanTarget?: true } // 自分フィールドの指定系統を持つスピリット数（発生源自身も含む）。otherThanTarget＝対象自身（target:"self" のオーラでは発生源）を数えない（26RBS03-003「このスピリット以外の」）。配列＝いずれかの系統でOR（EffectCounterの同名軸と同じ）
     | { ownTeam: string } // 自分フィールドの指定チーム（CardData.team）所属スピリット数（発生源自身も含む。AuraCondition.ownTeamAtLeastと同じ数え方。26系ライカ・ロンシア「【ブルービート】を持つ自分のスピリット1体につき」）
     | "ownExTrashReductionSpirits" // 自分フィールドの《継召》持ち（カードの effects に exTrashReduction がある）スピリット数（発生源自身も含む。26RBS02-003）

@@ -29,7 +29,7 @@ export function refreshBlockedByRule(board: Board, ownerPid: PlayerId, inst: Car
         return pathAndInstMatch(c, board, ownerPid, inst, path)
     })
     // このターンの間、個体に付いた「回復できない」（グラストラップ）。until:"nextRefresh" の記録はリフレッシュステップ専用なので含めない
-    const onInst = timedRecordsOn(board, inst, false, (r) => r.until === "turn" && r.content.some((c) => c.type === "cantRefresh")).some((r) =>
+    const onInst = timedRecordsOn(board, inst, false, (r) => (r.until === "turn" || r.until === "nextOpponentAttackStep") && r.content.some((c) => c.type === "cantRefresh")).some((r) =>
         r.content.some((c) => c.type === "cantRefresh" && pathAndInstMatch(c, board, ownerPid, inst, path)),
     )
     return fromField || onInst || timedPlayerRules(board, ownerPid).some((r) => r.type === "cantRefresh" && pathAndInstMatch(r, board, ownerPid, inst, path))

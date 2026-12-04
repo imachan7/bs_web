@@ -345,6 +345,8 @@ export function toAttackPhase(state: GameState): void {
     if (SECOND_MAIN_STEP && state.secondMainDone !== true) state.oweSecondMain = true
     endStepScoped(state)
     state.phase = "attack"
+    // 「次の『相手のアタックステップ』開始時まで」は、記録を置いた側の相手がアタックステップに入った時点で切れる
+    state.timedEffects = state.timedEffects.filter((r) => !(r.until === "nextOpponentAttackStep" && r.ownerPid !== state.turnPlayer))
     log(state, `${state.players[state.turnPlayer].name}はアタックステップに移行した。`)
     // 器BJ：アタックステップ開始時に、対象のネクサスをスピリットとして扱う（BS13-048古代戦艦アルゴ・ゴレムLv2）
     applyAttackStepNexusAsSpirit(state)
@@ -579,7 +581,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     // このターン限りの全体制約（ヘビィゲート）もリセット
     // バトル限定の記録も、バトルが成立しないまま終わる経路のためにここで消す
     // 「次のリフレッシュステップで」の記録だけはターンをまたいで残す
-    state.timedEffects = state.timedEffects.filter((r) => r.until === "nextRefresh")
+    state.timedEffects = state.timedEffects.filter((r) => r.until === "nextRefresh" || r.until === "nextOpponentAttackStep")
     refreshLevelAsOverrides(state)
     delete state.extraStepAfterAttackUsed
     delete state.extraMainStep

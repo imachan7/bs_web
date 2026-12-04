@@ -653,9 +653,11 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
                     }
                     const kindList = effect.kinds ?? ["spirit"]
+                    // opponentAll は相手の場を見る（BS26-X01-2）。familyFilter などの判定は発生源の持ち主基準のまま
+                    const costDeltaField = effect.target === "opponentAll" ? state.players[opponentOf(pid)].field : player.field
                     const costDeltaTargets = effect.target === "self"
                         ? [source]
-                        : [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
+                        : [...(kindList.includes("spirit") ? costDeltaField.spirits : []), ...(kindList.includes("ultimate") ? costDeltaField.ultimates : [])]
                     for (const spirit of costDeltaTargets) {
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
                         if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue

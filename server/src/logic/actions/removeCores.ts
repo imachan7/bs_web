@@ -23,7 +23,7 @@ import { coreZoneChoiceId, coresToOpponentReserveGoToTrash, currentLevel, effect
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
 import { redirectReentryId, settleList, settleOne } from "../designation"
-import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, lastEmptiedSpiritsOf } from "../record"
+import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, lastEmptiedSpiritsOf, lastVanishedOf, recordVanished } from "../record"
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { kyokaBonus } from "../keywords/kyoka"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -173,20 +173,21 @@ function floorPayFor(ctx: ActionCtx, resume0: RemoveCoresAction, pid: PlayerId, 
 function vanishPayFor(ctx: ActionCtx, resume0: RemoveCoresAction, pid: PlayerId, inst: CardInstance, amount: number): number | undefined | "asked" {
     const resume = continueWith(ctx, resume0)
     if (!battlers(ctx.state.players[pid]).includes(inst)) return undefined
-    if (!vanishSaveApplicable(ctx.state, pid, inst, amount, ctx.owner, ctx.srcType)) return undefined
+    const save = vanishSaveApplicable(ctx.state, pid, inst, amount, ctx.owner, ctx.srcType)
+    if (save === null) return undefined
     const answered = resume.vanishPayAnswers?.[inst.instanceId]
     if (answered !== undefined) return answered
     if (!ctx.state.interactiveTargets) return undefined // 非対話は取り除く瞬間に自動で置く
     requestChoice(
         ctx.state,
         ctx.owner,
-        `${ctx.sourceName}：${getCard(inst.cardId).name}が消滅しないように、リザーブのコアを何個置きますか？（0個なら消滅）`,
+        `${ctx.sourceName}：${getCard(inst.cardId).name}が消滅しないように、${save.payLifeOne === true ? "ライフのコア1個を置きますか？" : "リザーブのコアを何個置きますか？"}（0個なら消滅）`,
         [],
         false,
         { ...resume, vanishPayTarget: inst.instanceId },
         ctx.self,
         "option",
-        Array.from({ length: ctx.state.players[pid].reserve + 1 }, (_, i) => String(i)),
+        Array.from({ length: (save.payLifeOne === true ? 1 : ctx.state.players[pid].reserve) + 1 }, (_, i) => String(i)),
         pid, // 選ぶのは消滅する側の持ち主。効果の解決は発動者側のまま
     )
     return "asked"
@@ -194,7 +195,7 @@ function vanishPayFor(ctx: ActionCtx, resume0: RemoveCoresAction, pid: PlayerId,
 
 // 中断・再入の続きのアクション。ここまでに0個にした体数を持たせる（入口で記録をこの値から数え直す）
 function continueWith(ctx: ActionCtx, action: RemoveCoresAction): RemoveCoresAction {
-    return { ...action, emptiedSoFar: lastEmptiedSpiritsOf(ctx.state) }
+    return { ...action, emptiedSoFar: lastEmptiedSpiritsOf(ctx.state), vanishedSoFar: lastVanishedOf(ctx.state) }
 }
 
 // この効果でスピリットのコアが0個になったことを記録し、相手のスピリットなら「コアが0個になったとき」を起こす。
@@ -915,6 +916,7 @@ const removeCoresHandler: ActionHandler<"removeCores"> = (ctx, action0) => {
         action = { ...rest, floorPayAnswers: { ...rest.floorPayAnswers, [rest.floorPayTarget!]: "paid" } }
     }
     recordEmptiedSpirits(state, action.emptiedSoFar ?? 0)
+    recordVanished(state, action.vanishedSoFar ?? [])
     if (action.count === "any") {
         resolveAny(ctx, action)
         return
