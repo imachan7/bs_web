@@ -31,6 +31,11 @@
 - UI の原則は CLAUDE.md「UI の原則」（スマホと PC は別 UI、スマホは片手、画面を揺らさない）
 - PR の前に：版の印（`?v=mbNN`）をビルドで自動化する。点検ページ（開発の道具）は別の PR に分けるか相談する
 
+### 進行中：BS26（92枚。ブランチ `feat/bs26-cards`）
+
+- 設計と単位は [BS26_UNITS.md](./docs/design/BS26_UNITS.md)（u01〜u13、smoke は part1208〜1220）。読みは全行決まっていて確認待ちは無い。各単位のデータは `data/cards/BS26-uNN.json`。全部入ったら `merge-set.ts BS26`
+- 委譲：Mistral の枠は2つとも12月分を使い切り（402）。agy（Hydrogen＝データだけの u12・u13／Carbon＝それ以外）→ 無理なら Claude サブ
+
 ### 次にやること（2026-11-22 時点。上から順に）
 
 1. **一度も実行されていない効果24件に場面テストを足し、`data/coverage-baseline.json` から消す**
