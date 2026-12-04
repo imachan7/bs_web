@@ -3743,28 +3743,20 @@
    },
    {
     "id": "BS21-052-e2",
-    "kind": "triggered",
-    "trigger": "onBattleStart",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      2,
      3
     ],
     "whileCombined": true,
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 2000,
-       "amountCounter": {
-        "ownFamily": "異合"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "battle",
+     "amountPer": 2000,
+     "counter": {
+      "ownFamily": "異合"
+     }
     }
    }
   ]

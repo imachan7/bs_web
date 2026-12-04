@@ -2686,29 +2686,21 @@
       },
       {
         "id": "P038-e2",
-        "kind": "triggered",
-        "trigger": "onBattleStart",
+        "kind": "aura",
         "levels": [
           2,
           3
         ],
-        "eventTarget": "use",
         "whileCombined": true,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 1000,
-              "amountCounter": {
-                "ownNameIncludes": "太陽"
-              }
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "battle",
+          "amountPer": 1000,
+          "counter": {
+            "ownNameIncludes": "太陽"
+          }
+        }
       }
     ]
   },
@@ -6927,25 +6919,17 @@
       },
       {
         "id": "PX12-e3",
-        "kind": "triggered",
-        "trigger": "onBattleStart",
+        "kind": "aura",
         "levels": [
           3
         ],
-        "eventTarget": "use",
         "whileCombined": true,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 5000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "battle",
+          "amount": 5000
+        }
       }
     ]
   },
@@ -7123,31 +7107,23 @@
       },
       {
         "id": "PX14-e2",
-        "kind": "triggered",
-        "trigger": "onBattleStart",
+        "kind": "aura",
         "levels": [
           1,
           2,
           3
         ],
-        "eventTarget": "use",
-        "condition": {
-          "battleOpponentMatches": {
-            "nameContains": "神"
-          }
-        },
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 5000
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "battle",
+          "amount": 5000,
+          "condition": {
+            "battleOpponentMatches": {
+              "nameContains": "神"
             }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+          }
+        }
       },
       {
         "id": "PX14-e3",

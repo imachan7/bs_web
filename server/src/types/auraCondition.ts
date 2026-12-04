@@ -8,6 +8,7 @@ export type AuraCondition =
     | { hasOwnColor: Color } // 自分フィールドに指定色のスピリットまたはネクサスがある
     | { hasOwnColorSpirit: Color } // 自分フィールドに指定色のスピリットがいる
     | { hasOwnFamily: FamilyFilter } // 自分フィールドに指定系統のスピリットがいる（自身を含んでよい。配列＝いずれかの系統でOR。BS05黄道の虚空）
+    | { firstBattleOfTurn: true } // どちらのターンでもよい
     | { ownAttacksAtLeast: number } // 自分のターン中で、このターンのアタック回数（宣言済みの今のアタックを含む）がN回以上（26RBS02-057「ターンのN回目以降のアタックなら」）
     | "ownSoulCoreInTrash" // 自分のトラッシュに[ソウルコア]がある間（26RSD09-X01）
     | "ownReserveNotEmpty" // 自分のリザーブが1個以上
