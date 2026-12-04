@@ -422,13 +422,8 @@ function showLeaveGhost(instanceId: string, kind: "vanish" | "destroy" | "bounce
     document.body.appendChild(ghost)
     setTimeout(() => ghost.remove(), LEAVE_MS)
     // 消えるまでは元の場所を空けておく（詰めると隣のカードが写しの下から出てくるように見えるため）
-    const zone = el.parentElement
-    if (source === undefined && zone?.id) {
-        leavingSlots.set(instanceId, { zoneId: zone.id, index: Array.from(zone.children).filter((c) => !c.classList.contains("sp-break")).indexOf(el), width: rect.width, height: rect.height })
-        setTimeout(() => {
-            leavingSlots.delete(instanceId)
-            document.querySelector(`.leave-slot[data-slot="${CSS.escape(instanceId)}"]`)?.remove()
-        }, LEAVE_MS)
+    if (source === undefined && keepLeavingSlot(instanceId, el)) {
+        setTimeout(() => releaseLeavingSlot(instanceId), LEAVE_MS)
     }
 }
 
@@ -448,8 +443,7 @@ function holdLeavingCard(instanceId: string, kind: "vanish" | "destroy" | "bounc
     ghost.classList.add("leave-hold")
     placeCopy(ghost, el, rect)
     document.body.appendChild(ghost)
-    const zone = el.parentElement
-    if (zone?.id) leavingSlots.set(instanceId, { zoneId: zone.id, index: Array.from(zone.children).filter((c) => !c.classList.contains("sp-break")).indexOf(el), width: rect.width, height: rect.height })
+    keepLeavingSlot(instanceId, el)
     // 演出が来ないまま（飛ばした・位置が取れず積まれなかった）残り続けないよう、演出の列が止んだら・一定時間で消す。
     // 演出の列はこの描画の最後に積まれるので、積み終えてから待つ
     const timer = window.setTimeout(() => onLeaveVfx(instanceId), HOLD_LEAVE_MAX_MS)
@@ -470,10 +464,7 @@ export function onLeaveVfx(instanceId: string | undefined): void {
     showLeaveGhost(instanceId, held.kind, held.ghost)
     held.ghost.remove()
     // 席は消える演出が終わるまで残す。演出の始まりで詰めると、破壊の最中に横のカードが寄って早すぎた（2026-12-03 ユーザー指摘）
-    window.setTimeout(() => {
-        leavingSlots.delete(instanceId)
-        document.querySelector(`.leave-slot[data-slot="${CSS.escape(instanceId)}"]`)?.remove()
-    }, LEAVE_MS)
+    window.setTimeout(() => releaseLeavingSlot(instanceId), LEAVE_MS)
 }
 
 const LEAVE_MS = 1200
@@ -524,6 +515,38 @@ function showShatter(el: HTMLElement, rect: DOMRect): void {
 }
 const leavingSlots = new Map<string, { zoneId: string; index: number; width: number; height: number }>()
 
+// 消えるカードの席を覚える。大きさは並びの中で取っている場所（回転前の大きさ＋余白）にする。
+// 以前は getBoundingClientRect（回転後の外枠・余白なし）を使っていて、PC では余白の分だけ席が狭く隣が横にずれ、
+// スマホでは疲労したカードの席の高さが変わって段の判定（spiritLayout の settled）が崩れ、残りのスピリットが別の段へ動いてガクガクした（2026-12-04 ユーザー指摘）。
+// 余白は幅・高さに含めて席の余白は 0 にする（spiritLayout が並べ直すたびに各要素の余白を消すため）。
+// 段の端に spiritLayout が足した余白は含めない（並べ直すときに席に対して付け直される）
+function keepLeavingSlot(instanceId: string, el: HTMLElement): boolean {
+    const zone = el.parentElement
+    if (!zone?.id) return false
+    const inlineLeft = el.style.marginLeft
+    const inlineRight = el.style.marginRight
+    el.style.marginLeft = ""
+    el.style.marginRight = ""
+    const cs = getComputedStyle(el)
+    const px = (v: string): number => Number.parseFloat(v) || 0
+    const width = el.offsetWidth + px(cs.marginLeft) + px(cs.marginRight)
+    const height = el.offsetHeight + px(cs.marginTop) + px(cs.marginBottom)
+    el.style.marginLeft = inlineLeft
+    el.style.marginRight = inlineRight
+    const index = Array.from(zone.children).filter((c) => !c.classList.contains("sp-break")).indexOf(el)
+    leavingSlots.set(instanceId, { zoneId: zone.id, index, width, height })
+    return true
+}
+
+// 席を外して並べ直す（スマホは段の割り振りを席込みで決めているので、外したまま放っておくと段が崩れたまま残る）
+function releaseLeavingSlot(instanceId: string): void {
+    leavingSlots.delete(instanceId)
+    const slot = document.querySelector(`.leave-slot[data-slot="${CSS.escape(instanceId)}"]`)
+    if (!slot) return
+    slot.remove()
+    layoutSpirits()
+}
+
 // 場を描き直したあとに、消えている途中のカードの場所へ同じ大きさの空きを入れ直す
 function restoreLeavingSlots(): void {
     for (const [id, slot] of leavingSlots) {
@@ -534,6 +557,7 @@ function restoreLeavingSlots(): void {
         spacer.dataset.slot = id
         spacer.style.width = `${slot.width}px`
         spacer.style.height = `${slot.height}px`
+        spacer.style.margin = "0"
         zone.insertBefore(spacer, zone.children[slot.index] ?? null)
     }
 }
