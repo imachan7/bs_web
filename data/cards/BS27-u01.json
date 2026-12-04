@@ -1,0 +1,379 @@
+[
+ {
+  "cardId": "BS27-010",
+  "name": "堕天騎士アリエル",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2【毒刃：1】『このスピリットのバトル時』\n相手のデッキの上からカード1枚を裏向きで相手のスピリット/アルティメットの下に置く。\n下のカードはそのスピリット/アルティメットがフィールドを離れるとき破棄する。",
+  "effects": [
+   {
+    "id": "BS27-010-e1",
+    "kind": "triggered",
+    "keyword": "dokuba",
+    "trigger": "onBattleStart",
+    "eventTarget": "ignore",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeUnder",
+     "count": 1,
+     "countBonusKeyword": "dokuba"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS27-011",
+  "name": "堕天騎士ラミエル",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【毒刃：1】『このスピリットのバトル時』\n相手のデッキの上からカード1枚を裏向きで相手のスピリット/アルティメットの下に置く。\n下のカードはそのスピリット/アルティメットがフィールドを離れるとき破棄する。\nLv2･Lv3『このスピリットのアタック時』\nカードが下にある相手のスピリット/アルティメットがいるとき、自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "BS27-011-e1",
+    "kind": "triggered",
+    "keyword": "dokuba",
+    "trigger": "onBattleStart",
+    "eventTarget": "ignore",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeUnder",
+     "count": 1,
+     "countBonusKeyword": "dokuba"
+    }
+   },
+   {
+    "id": "BS27-011-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": {
+       "opponentSpirits": {
+        "kinds": [
+         "spirit",
+         "ultimate"
+        ],
+        "underCardsMin": 1
+       }
+      },
+      "atLeast": 1
+     },
+     "then": {
+      "type": "draw",
+      "count": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS27-015",
+  "name": "堕天騎士アザゼル",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【毒刃：2】『このスピリットのバトル時』\n相手のデッキの上からカード2枚を裏向きで相手のスピリット/アルティメットの下に置く。\n下のカードはそのスピリット/アルティメットがフィールドを離れるとき破棄する。\nLv2･Lv3『このスピリットのアタック時』\nカードが4枚以上、下にある相手のスピリット/アルティメット1体を破壊できる。",
+  "effects": [
+   {
+    "id": "BS27-015-e1",
+    "kind": "triggered",
+    "keyword": "dokuba",
+    "trigger": "onBattleStart",
+    "eventTarget": "ignore",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeUnder",
+     "count": 2,
+     "countBonusKeyword": "dokuba"
+    }
+   },
+   {
+    "id": "BS27-015-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ],
+      "underCardsMin": 4
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS27-062",
+  "name": "護星鎧エク・レウス",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "魔影",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのブレイヴカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に召喚できる。\n召喚後次の効果を発揮する。\n■バトルしているコスト5以下の相手のアルティメット1体を破壊する。\n合体条件：【毒刃】を持つ\n【合体時】\nこのスピリットの【毒刃】で置くカードの枚数を+1枚する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "【毒刃】を持つ",
+  "effects": [
+   {
+    "id": "BS27-062-e1",
+    "kind": "braveTriggerCounter",
+    "keyword": "triggerCounter",
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "inBattle": true,
+      "cost": {
+       "max": 5
+      }
+     }
+    }
+   },
+   {
+    "id": "BS27-062-e2",
+    "kind": "keywordCountBonus",
+    "levels": null,
+    "whileCombined": true,
+    "keyword": "dokuba",
+    "amount": 1
+   }
+  ],
+  "braveCondition": {
+   "keyword": "dokuba"
+  }
+ },
+ {
+  "cardId": "BS27-X01",
+  "name": "闇騎神ネメシス",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 8,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 11000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 14000
+   }
+  ],
+  "symbol": [
+   "purple",
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【毒刃：2】『このスピリットのバトル時』\n相手のデッキの上からカード2枚を裏向きで相手のスピリット/アルティメットの下に置く。\n下のカードはそのスピリット/アルティメットがフィールドを離れるとき破棄する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットがブロックされたとき、相手のスピリット/アルティメットすべての下にあるカード3枚につき、相手のライフのコア1個を相手のリザーブに置く。",
+  "effects": [
+   {
+    "id": "BS27-X01-e1",
+    "kind": "triggered",
+    "keyword": "dokuba",
+    "trigger": "onBattleStart",
+    "eventTarget": "ignore",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeUnder",
+     "count": 2,
+     "countBonusKeyword": "dokuba"
+    }
+   },
+   {
+    "id": "BS27-X01-e2",
+    "kind": "triggered",
+    "trigger": "onBlocked",
+    "heading": "attack",
+    "eventTarget": "use",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "lifeCrush",
+     "count": 1,
+     "countCounter": {
+      "div": [
+       "opponentUnderCardsTotal",
+       3
+      ]
+     }
+    }
+   }
+  ]
+ }
+]

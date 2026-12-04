@@ -813,6 +813,7 @@ function tryReviveOnDestroy(
         byBattleKillerLevel?: number
         byBattleKillerMaxBp?: number
         byBattleKillerMinBp?: number
+        byBattleKillerKinds?: ("spirit" | "ultimate")[]
         opponentEffectSourceTypes?: CardType[]
         refreshedAtDestroy?: boolean
     }): boolean => {
@@ -851,6 +852,10 @@ function tryReviveOnDestroy(
             (context?.battle?.attackerBp === undefined || context.battle.attackerBp > when.byBattleKillerMaxBp)
         ) {
             return false
+        }
+        if (when.byBattleKillerKinds !== undefined) {
+            if (context?.battle === undefined) return false
+            if (!when.byBattleKillerKinds.includes(context.battle.byUltimate ? "ultimate" : "spirit")) return false
         }
         if (
             when.byBattleKillerMinBp !== undefined &&

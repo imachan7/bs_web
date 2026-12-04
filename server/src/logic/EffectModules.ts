@@ -24,7 +24,7 @@ import type {
     PlayerId,
     ResolvedTargetFilter,
 } from "../type"
-import { instLevels, battlers } from "../../../shared/rules"
+import { instLevels, battlers, fieldCandidates } from "../../../shared/rules"
 import { CARD_DB, currentLevel, findNexus, findSpirit, getCard, log, instMinLevelCores, noteMissedPayAsk, opponentOf, suspend, findBattler } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
@@ -1057,6 +1057,7 @@ export function countEffectCounter(
     if (typeof counter === "object" && "keishoExcludedFamily" in counter) {
         return (state.keishoExcludedCardIds ?? []).filter((id) => getCard(id).family.some((f) => counter.keishoExcludedFamily.includes(f))).length
     }
+    if (counter === "opponentUnderCardsTotal") return fieldCandidates(state.players[opp], { kinds: ["spirit", "ultimate"] }).reduce((n, s) => n + (s.underCards?.length ?? 0), 0)
     if (counter === "opponentReserve") return state.players[opponentOf(owner)].reserve
     if (counter === "ownLife") return state.players[owner].life
     if (counter === "opponentLife") return state.players[opponentOf(owner)].life

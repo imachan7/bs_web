@@ -171,6 +171,7 @@ export function matchesTarget(
     if (filter.notBlocking && board.battle?.blockerInstanceId === inst.instanceId) return false
     if (filter.blocking && board.battle?.blockerInstanceId !== inst.instanceId) return false
     if (filter.notInBattle && (board.battle?.attackerInstanceId === inst.instanceId || board.battle?.blockerInstanceId === inst.instanceId)) return false
+    if (filter.underCardsMin !== undefined && (inst.underCards?.length ?? inst.underCount ?? 0) < filter.underCardsMin) return false
     if (filter.inBattle && board.battle?.attackerInstanceId !== inst.instanceId && board.battle?.blockerInstanceId !== inst.instanceId) return false
     // 指定トリガーの誘発効果を静的に持つものだけ（BS08プテラディア捕獲部隊：『召喚時』効果持ち）
     if (filter.bunshin && inst.bunshinOf === undefined) return false

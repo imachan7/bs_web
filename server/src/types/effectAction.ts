@@ -93,6 +93,7 @@ export type EffectAction =
  | { type: "spawnToken"; token: string; count: number; upTo?: true } // 召喚ではない（actions/token.ts）。upTo＝「N体まで」
  | { type: "soulCoreToTrash"; from?: "reserve" | "self" } // 省略＝リザーブ・場の個体のどこにあっても。reserve＝リザーブにあるときだけ／self＝発生源自身の上にあるときだけ。無いときは不発。pay の cost に書ける
  | { type: "placeUnderSelf"; from: "hand" | "deck"; upTo: number; count?: number; declared?: "match" } // 自分の手札をupTo枚、発生源のスピリットの下に裏向きで置く（BS19-X02）。対話・非対話とも手札末尾から置けるだけ置く（決定的簡略化）。from:"deck" は山札の上からupTo枚（BS23-018）。count／declared は declare{what:"count"} で選んだ枚数（0〜upTo。BS25-069-1）
+ | { type: "placeUnder"; count: number; countBonusKeyword?: "dokuba" } // 相手のデッキの上から1枚ずつ、置く側が選んだ相手のスピリット/アルティメットの下へ裏向きで置くのを count 回（【毒刃】。BS27）。選ぶたびに残り枚数を action に載せて再入する。countBonusKeyword＝発生源に合体中のブレイヴの keywordCountBonus を最初の1回だけ足す
  | { type: "discardUnder"; count: number } // 発生源のスピリットの下のカードcount枚を持ち主のトラッシュへ破棄（BS19-X02）。pay の cost に書ける
  | { type: "placeSoulCore"; from?: "reserve" | "trash"; target?: "self" | "one"; filter?: TargetFilter } // from省略時はトラッシュ。target:"self"＝効果発生源自身、省略時はfilterに合う自分の個体1体。置いた個体にはコア増加の誘発が効く
  // 対象スピリットのコアを持ち主のリザーブへ。drawIfEmptied＝**この効果で**対象のコアが0個になったときだけ自分がドロー。leaveAtLeast＝この数を下回らないところまでしか取り除かない。dest:"void"はボイド（消滅）、"trash"は持ち主のトラッシュ。anySide の自動選択は実効BP最大（同値は相手側優先）。all＝countを無視

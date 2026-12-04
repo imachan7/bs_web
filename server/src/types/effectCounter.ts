@@ -22,6 +22,7 @@ export type EffectCounter =
     | "ownOtherSpirits" // self以外の自分フィールドのスピリット数
     | "ownReserve" // 自分のリザーブのコア数
     | "keishoExcludedCount" // 直近の召喚の《継召》で除外した枚数（26系「この継召でN枚以上除外していたなら」。召喚時効果の解決中に読む前提）
+    | "opponentUnderCardsTotal" // 相手のスピリット/アルティメットすべての下にあるカードの合計枚数（BS27。「3枚につき」は div と組む）
     | "opponentReserve" // 相手のリザーブのコア数
     | "selfBp" // このスピリット（self）自身の実効BP（selfがnullなら0。26RBS02-012「このスピリットのBP10000につき」は div と組む）
     | { keishoExcludedFamily: string[] } // 直近の《継召》で除外したカードのうち、系統のどれかが配列に含まれる枚数（カードデータの静的な系統で判定。26RBS03-X01「系統：「紅雲」/「煉翼」を持つカードのEXシンボル1つにつき」。EXシンボル持ちはシンボル1つなので枚数＝EXシンボル数）

@@ -2065,6 +2065,7 @@
         "id": "P13-28-e2",
         "kind": "fieldEvent",
         "event": "ownSpiritBattleWon",
+        "partnerFilter": {"kinds": ["spirit"]},
         "levels": [
           2
         ],

@@ -70,6 +70,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     bunshin: { id: "bunshin", label: "分身" },
     batto: { id: "batto", label: "抜刀" },
     shorai: { id: "shorai", label: "招雷" },
+    dokuba: { id: "dokuba", label: "毒刃" },
     onstage: { id: "onstage", label: "オンステージ" },
 }
 

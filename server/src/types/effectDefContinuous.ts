@@ -379,6 +379,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "keywordCountBonus" // 合体中のブレイヴがホストの keyword の置く枚数（placeUnder.countBonusKeyword）に足す枚数。置く時点で読む
+          levels: number[] | null
+          keyword: "dokuba"
+          amount: number
+          whileCombined?: true
+      }
+    | {
+          id: string
           kind: "chimeiBonus" // 【地鳴：N】のNを増やす。millハンドラが発生源のレベル・phaseTurnを見て合計を足す
           levels: number[] | null
           amount: number

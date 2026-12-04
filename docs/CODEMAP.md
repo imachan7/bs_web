@@ -1085,6 +1085,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `chimeiBase`（fn）：カードに書かれた【地鳴：N】の N（持たなければ 0）
 - `chimeiBonus`（fn）：【地鳴：N】の N に足す枚数（kind:"chimeiBonus"）
 
+## server/src/logic/keywords/dokuba.ts
+
+- `keywordCountBonus`（fn）
+
 ## server/src/logic/keywords/funsai.ts
 
 - `funsaiBonusTotal`（fn）：持ち主フィールドの funsaiBonus（崩壊する戦線／デモリッシュ）合計：【粉砕】の破棄枚数に加算する。
