@@ -25,7 +25,9 @@
 
 - 規則は CONFIRMED_RULES §7 の②：アタック（ブロック）している間ずっと効き、Lv が下がれば止まり、途中で条件を満たせば効き始める。「1体につき」も常に数え直す
 - 今は `triggered`（onAttack／onBlock）の `timedEffect bp duration:"battle"` で値を固定しており、163件（数えるもの52・Lv 指定79）が規則と違う
-- 形：既存の常時の BP+（aura bp）に「このスピリットがアタック／ブロックしている間」の条件を足す（新しい器は条件1つ）。データの移行は機械的に。移行の前後で smoke の ✅ の文言と coverage:check を突き合わせる
+- 形（12-04 確定）：**新しい器は要らない**。`aura` の `type:"bp"`・`target:"self"` に `filter:{attacking:true}`／`{blocking:true}`（AuraDef.filter は target:self でも効く）。`amount`→`amount`、`amountCounter`→`counter`＋`amountPer`（AuraCounter に同名あり）。`levels`・`whileCombined` はそのまま。triggered の `condition` は AuraCondition に同じ判定があるものだけ移す
+- 範囲：機械的に移すのは「onAttack/onBlock・timedEffect 1つ・bp だけ・target self・duration battle」の128件（効果文に期間の書いてあるものは0件と確認済み）。`pay`・`if`・`sequence`・`uTrigger` の約27件と、記録値を数えるもの（`lastFunsaiSpirits` など AuraCounter に無いもの）は今回は移さず、一覧を PR に載せる
+- 移行はスクリプト（scripts/ の使い捨て。コミットしない）で。移行の前後で smoke の ✅ の文言と coverage:check を突き合わせる
 
 ### 次の PR：回復状態でも「〜することで回復する」・【強襲】を使えるようにする（2026-12-04 ユーザーの方針。BS25 とは別の PR）
 
