@@ -442,6 +442,7 @@ export type EffectDefContinuous =
     | {
           id: string
           kind: "levelAs"
+          keyword?: Keyword // 【連鎖】の印。条件の無視（SD11-X02）と「【連鎖】を持つ」の参照に効く
           levels: null
           whileCombined?: true
           whileAttacking?: true
@@ -741,6 +742,7 @@ export type EffectDefContinuous =
     | {
           id: string
           kind: "blockTriggersAsAttackGrant"
+          keyword?: Keyword // 【連鎖】の印
           levels: number[] | null
           target: "ownAll"
           familyFilter?: FamilyFilter

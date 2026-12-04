@@ -340,6 +340,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/rensa.ts
 
 - `rensaIgnoresCondition`（fn）：【連鎖】の条件無視（SD11-X02【合体時】「このスピリットの【連鎖】は、条件を無視して発揮する」）。
+- `ownColorSymbolsMet`（fn）：「自分の指定色のシンボルがN個以上の間」の継続効果の条件。【連鎖】の印（keyword:"rensa"）が付いていれば、条件の無視も見る
 
 ## shared/rules/resistance.ts
 

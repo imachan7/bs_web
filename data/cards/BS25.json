@@ -7061,6 +7061,7 @@
    {
     "id": "BS25-X01-e2",
     "kind": "levelAs",
+    "keyword": "rensa",
     "levels": null,
     "target": "self",
     "treatAs": 3,
@@ -7074,6 +7075,7 @@
    {
     "id": "BS25-X01-e3",
     "kind": "blockTriggersAsAttackGrant",
+    "keyword": "rensa",
     "levels": null,
     "target": "ownAll",
     "condition": {
