@@ -12,7 +12,7 @@ import { effectSources, currentLevel } from "./level"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import { timedContentsOn } from "./constraints"
-import { countSymbols } from "./symbols"
+import { ownColorSymbolsMet } from "./rensa"
 
 export type HeadingSide = "attack" | "block"
 type Headed = { trigger: TriggerEvent; heading?: "attack" | "block" | "attackOrBlock" }
@@ -82,7 +82,7 @@ function blockTriggersAsAttack(board: Board, ownerPid: PlayerId, inst: CardInsta
             if (effect.kind !== "blockTriggersAsAttackGrant") continue
             if (!entryActive(board, ownerPid, source, effect, level)) continue
             if (effect.whileOwnBurstSet === true && !board.players[ownerPid].burstSet) continue
-            if (effect.condition && countSymbols(board.players[ownerPid], [effect.condition.ownColorSymbolsAtLeast.color]) < effect.condition.ownColorSymbolsAtLeast.count) continue
+            if (effect.condition && !ownColorSymbolsMet(board, ownerPid, source, effect, effect.condition.ownColorSymbolsAtLeast)) continue
             if (effect.phaseTurn) {
                 const { phase, turn } = effect.phaseTurn
                 if (board.phase !== phase) continue
