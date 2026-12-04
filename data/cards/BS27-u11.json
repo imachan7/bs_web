@@ -1,0 +1,1002 @@
+[
+  {
+    "cardId": "BS27-064",
+    "name": "白星鎧キグナス・ウィング",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "爪鳥",
+      "星魂"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【トリガーカウンター】\n手札にあるこのブレイヴカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に召喚できる。\n召喚後次の効果を発揮する。\n■自分のスピリットすべてを回復させる。さらに、ヒットしたカードがスピリットカードならガードとする。\n合体条件：コスト4以上\n【合体時】『このスピリットの合体アタック時』\n相手のスピリット1体を疲労させる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS27-064-e1",
+        "kind": "braveTriggerCounter",
+        "keyword": "triggerCounter",
+        "guardIfHitCard": {
+          "cardType": "spirit"
+        },
+        "action": {
+          "type": "refresh",
+          "all": true
+        }
+      },
+      {
+        "id": "BS27-064-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-066",
+    "name": "勇星鎧レオ・ミノル",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "機獣",
+      "星魂"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【トリガーカウンター】\n手札にあるこのブレイヴカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に召喚できる。\n召喚後次の効果を発揮する。\n■自分のトラッシュからコア1個を自分のライフに置く。さらに、ヒットしたカードが白のカードのときガードとする。\n合体条件：星将/星魂/武装\n【合体時】『このスピリットのブロック時』\nターンに1回、このスピリットは回復する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "星将/星魂/武装",
+    "braveCondition": [
+      {
+        "family": "星将"
+      },
+      {
+        "family": "星魂"
+      },
+      {
+        "family": "武装"
+      }
+    ],
+    "effects": [
+      {
+        "id": "BS27-066-e1",
+        "kind": "braveTriggerCounter",
+        "keyword": "triggerCounter",
+        "guardIfHitCard": {
+          "color": "white"
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "trash",
+          "to": "life",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS27-066-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": null,
+        "whileCombined": true,
+        "oncePerTurn": true,
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-083",
+    "name": "マッドオペレーション",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■相手は、相手の手札を2枚になるように破棄する。さらに、ヒットしたカードが青のカードならガードとする。\nフラッシュ：\nこのターンの間、自分のスピリットすべてのLvを1つ上のものとして扱う。",
+    "effects": [
+      {
+        "id": "BS27-083-e1",
+        "kind": "magic",
+        "keyword": "triggerCounter",
+        "timing": "triggerCounter",
+        "guardIfHitCard": {
+          "color": "blue"
+        },
+        "action": {
+          "type": "discard",
+          "from": "hand",
+          "side": "opponent",
+          "downTo": 2
+        }
+      },
+      {
+        "id": "BS27-083-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "lendSelfThisTurn"
+        }
+      },
+      {
+        "id": "BS27-083-e3",
+        "kind": "levelAs",
+        "levels": null,
+        "target": "ownSpiritsAll",
+        "lentOnly": true,
+        "treatAs": {
+          "plus": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-061",
+    "name": "猛星鎧ボル・ベア",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "green"
+    ],
+    "family": [
+      "皇獣",
+      "星魂"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【合体時】『このスピリットの合体アタック時』\n自分はデッキから1枚ドローする。\n自分のライフが2以下のとき、さらに、自分はデッキから1枚ドローする。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS27-061-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownLife",
+                "atMost": 2
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-065",
+    "name": "牡羊星鎧アリエスブレイヴ",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "red"
+    ],
+    "family": [
+      "光導",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【合体中】\n相手はアルティメットカードを召喚するとき、疲労状態で召喚する。\n【合体中】『このスピリットのアタック/ブロック時』\n相手のバーストは発動できない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS27-065-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "summonExhausted",
+          "opponentOnly": true,
+          "cardTypes": [
+            "ultimate"
+          ]
+        }
+      },
+      {
+        "id": "BS27-065-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "either"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-067",
+    "name": "天星鎧ブラン・ペガス",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "想獣",
+      "星魂"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "合体条件：コスト3以上\n【合体時】『このスピリットの合体アタック時』\nこのバトルの間、相手のスピリット/アルティメット1体をBP-5000する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "braveConditionText": "コスト3以上",
+    "braveCondition": {
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "BS27-067-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": -5000
+            }
+          ],
+          "duration": "battle",
+          "side": "opponent",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-068",
+    "name": "双児星鎧ブレイヴジェミニ",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "光導",
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【合体中】『相手のアタックステップ』\n相手のスピリットのアタックによって自分のライフが減ったとき、自分はデッキから1枚ドローする。\n【合体中】『相手のアタックステップ』\n相手のアルティメットのアタックによって自分のライフが減ったとき、自分はデッキから2枚ドローする。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS27-068-e1",
+        "kind": "fieldEvent",
+        "event": "ownLifeDamaged",
+        "levels": null,
+        "whileCombined": true,
+        "phase": "attack",
+        "turn": "opponent",
+        "sourceTypes": ["spirit", "brave"],
+        "byAttackOnly": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS27-068-e2",
+        "kind": "fieldEvent",
+        "event": "ownLifeDamaged",
+        "levels": null,
+        "whileCombined": true,
+        "phase": "attack",
+        "turn": "opponent",
+        "sourceTypes": [
+          "ultimate"
+        ],
+        "byAttackOnly": true,
+        "action": {
+          "type": "draw",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-069",
+    "name": "犬星鎧トサ・シリウス",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "戦獣",
+      "星魂"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【合体時】『このスピリットの合体アタック時』\nコスト3以下の相手のスピリット1体を破壊することで、ボイドからコア1個をこのスピリットに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS27-069-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "asCost": true,
+            "filter": {
+              "cost": {
+                "max": 3
+              }
+            }
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "target": "self",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-X08",
+    "name": "天秤星鎧ブレイヴリブラ",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "光導",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\n自分の手札/トラッシュにあるネクサスカード1枚を、コストを支払わずに配置できる。\n合体条件：コスト5以上\n【合体中】『このスピリットのアタック時』\n相手のデッキを上から1枚破棄する。\nこの効果でスピリットカード/アルティメットカードが破棄されたとき、このスピリットは回復する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "BS27-X08-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "deployNexus",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "optional": true
+        }
+      },
+      {
+        "id": "BS27-X08-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-X03",
+    "name": "聖龍皇アルティメット・セイバー",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "三龍神",
+      "戦竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤スピリット1体以上】\n【バースト：相手のスピリット/アルティメットのアタック後】\n自分のライフが3以下のとき、自分のリザーブの[ソウルコア]以外のコア1個を自分のライフに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック/ブロック時』\nUトリガーがヒットしたとき、自分の手札にあるバースト効果を持つカード1枚をセットすることで、このアルティメットは回復する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS27-X03-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownLife",
+            "atMost": 3
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "placeCores",
+                "from": "reserve",
+                "to": "life",
+                "count": 1
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "summon",
+                "from": "burst"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS27-X03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "setBurstFromHand"
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS27-X03-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "setBurstFromHand"
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CP14-X11",
+    "name": "アルティメット・アポロドラゴン",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "新生",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 14000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 21000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤スピリット1体以上】\nLv3･Lv4･Lv5『このアルティメットのアタック時』\n回復状態の相手のスピリット1体を指定し、そのスピリットにアタックできる。\n【WUトリガー】Lv4･Lv5『このアルティメットのアタック時』\nヒットしたUトリガー1回につき、BP9000以下の相手のスピリット1体を破壊する。\n【ダブルヒット】：Uトリガーが2回ヒットしたら、さらに、相手のライフのコア1個を相手のリザーブに置く。\n(WUトリガー：相手デッキの上から2枚をトラッシュに置く。それらのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "CP14-X11-e1",
+        "kind": "constraint",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "recovered"
+        }
+      },
+      {
+        "id": "CP14-X11-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 2,
+          "hit": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "countCounter": "uTriggerHits",
+              "filter": {
+                "maxBp": 9000
+              }
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 2,
+              "actions": [
+                {
+                  "type": "lifeCrush",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CP14-X12",
+    "name": "アルティメット・ストライクヴルム",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "新生",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 15000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 19000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分の白スピリット1体以上】\nLv3･Lv4･Lv5『相手のアタックステップ』\n相手のアルティメットがアタックしたとき、このアルティメットは回復する。\n【WUトリガー】Lv4･Lv5『このアルティメットのブロック時』\nヒットしたUトリガー1回につき、バトルしていない相手のスピリット1体を手札に戻す。\n【ダブルヒット】：Uトリガーが2回ヒットしたら、さらに、相手のバースト1つを破棄する。\n(WUトリガー：相手デッキの上から2枚をトラッシュに置く。それらのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の白スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "white"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "CP14-X12-e1",
+        "kind": "fieldEvent",
+        "event": "opponentUltimateAttacked",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "selfMode": "source",
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "CP14-X12-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 2,
+          "hit": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "countCounter": "uTriggerHits",
+              "filter": {
+                "notInBattle": true
+              }
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 2,
+              "actions": [
+                {
+                  "type": "discard",
+                  "from": "burst",
+                  "side": "opponent"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

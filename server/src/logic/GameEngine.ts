@@ -1,4 +1,5 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
+import { createSummoned } from "./summonInstance"
 import { braveExchangeMode } from "../../../shared/summon"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { takeFromTrash } from "./zones/trash"
@@ -63,7 +64,6 @@ import {
     resolveSelfRelative,
     hasSuperAwaken,
     isEndStepLocked,
-    summonExhausted,
     burstSetCoresRequired,
     payAssistCandidates,
     ownHandKeyword,
@@ -729,10 +729,7 @@ export function doSummon(
     // 手順が「コストを支払う → 転召 → 維持コアを置く → 召喚完了」なのでここでは引かない
 
     // フラッシュでの手札からの召喚＝【神速】。「【神速】で召喚したとき」の連鎖（BS19-024・028）が summonedBy で見る
-    const inst = createInstance(cardId, state.turn, maintain, state.isFlashTiming ? "soku" : "summon")
-    // globalConstraint "summonExhausted"：「疲労する」であって「疲労状態になる」ではないため exhaustSpirit を経由しない（ownSpiritExhausted は発火しない）。
-    // ダイレクトブレイヴは後続の attachBrave の疲労合成がこの疲労を拾い、合体先へ伝播する
-    if (summonExhausted(state, card)) inst.isRested = true
+    const inst = createSummoned(state, pid, cardId, maintain, state.isFlashTiming ? "soku" : "summon")
     const flashNote = state.isFlashTiming ? "【神速】で" : ""
     const soulWaiverNote = placeSoulCoreFromReserve === true && maintain === 1 && card.levels.some((l) => l.soulCoreRequired === true) ? "《真界放》で" : ""
     const levelNote = level !== undefined && level > 1 ? `Lv${level}で` : soulWaiverNote
@@ -957,8 +954,7 @@ export function finishResshinsokuSummon(state: GameState, pid: PlayerId, info: R
     }
     player.hand.splice(at, 1)
     const card = getCard(info.cardId)
-    const inst = createInstance(info.cardId, state.turn, info.selfCores)
-    if (summonExhausted(state, card)) inst.isRested = true
+    const inst = createSummoned(state, pid, info.cardId, info.selfCores)
     const logText = `${player.name}は【烈神速】でコストを支払わずに${card.name}を召喚した。`
     state.summoningInstanceId = inst.instanceId
     state.summoningFromHand = true

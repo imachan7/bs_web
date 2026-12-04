@@ -1,5 +1,6 @@
 // 効果の**流れ**を決めるだけのアクション（何かを破壊したりコアを動かしたりはしない）。
 // いまは「〜する。**または**、〜する」の分岐だけが入っている。
+import { createSummoned } from "../summonInstance"
 import { pickEnemyCandidates, targetableSpirits } from "../targeting"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { payMagicCostThenResolve } from "../magic/payThenResolve"
@@ -570,7 +571,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     const placedFromField = action.payCost ? 0 : payFreeSummonSurchargeKeeping(state, owner, card, true, maintain) ?? 0
     player.reserve -= maintain + cost - placedFromField
     player.trashCores += cost
-    const inst = createInstance(cardId, state.turn, maintain)
+    const inst = createSummoned(state, owner, cardId, maintain)
     const combineHost = combineHostId !== undefined ? findSpiritAny(state, combineHostId)?.inst : undefined
     if (combineHost !== undefined) {
         attachBrave(state, owner, combineHost, inst)

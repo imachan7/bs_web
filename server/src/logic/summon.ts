@@ -1,4 +1,5 @@
 // 召喚時の誘発の並び（fireSummonSequence）と、効果による手札・トラッシュからの無償召喚
+import { createSummoned } from "./summonInstance"
 import { takeFromTrash } from "./zones/trash"
 import { costSpendableField } from "./coreGate"
 import { trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
@@ -8,7 +9,7 @@ import { countEffectCounter, getAllFamilies, hasSummonedExhaustGrant, payCost, s
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { refreshLevelAsOverrides } from "./state/continuous"
 import type { CardData, CardInstance, EffectAction, GameState, PaySource, PlayerId } from "../type"
-import { createInstance, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
+import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 import { attachBrave } from "./brave"
 import { summonDenial } from "./summonGate"
 import { fireSummonTrigger, hasGrantedSummonTrigger, summonedByBurst } from "./triggers"
@@ -394,7 +395,7 @@ export function summonFreeFromHandIndex(
     player.reserve -= maintain - placedFromField
     state.summoningFromHand = true // 効果による手札からの召喚（fieldEvent.fromHandOnly。BS11-X05）
     if (opts?.payCost) state.summoningPaid = true
-    const inst = createInstance(cardId, state.turn, maintain, opts?.summonedBy)
+    const inst = createSummoned(state, owner, cardId, maintain, opts?.summonedBy)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     if (opts?.destroyAtBattleEnd) inst.destroyAtBattleEnd = true
     // ダイレクトブレイヴ：field.spiritsではなくfield.combinedBravesへ入れ、ホストがbraveRefsで参照する
@@ -496,7 +497,7 @@ export function summonFreeFromTrashIndex(
     const placedFromField = opts?.payCost ? payCost(state, owner, cost, opts.paySources ?? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true)?.paySources, maintain) : payFreeSummonSurchargeKeeping(state, owner, card, opts?.surchargeBatch === true, maintain) ?? 0
     player.reserve -= maintain - placedFromField
     if (opts?.payCost) state.summoningPaid = true
-    const inst = createInstance(cardId, state.turn, maintain, opts?.summonedBy)
+    const inst = createSummoned(state, owner, cardId, maintain, opts?.summonedBy)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     const braveHost = opts?.braveTargetInstanceId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === opts.braveTargetInstanceId)
     if (braveHost !== undefined) attachBrave(state, owner, braveHost, inst)

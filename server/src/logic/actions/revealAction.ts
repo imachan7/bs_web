@@ -1,5 +1,6 @@
 // オープン統合の器 reveal（docs/design/REVEAL_UNIFY.md §4）。
 // reveal.ts（旧17 type の置き場）は増やさず、こちらに新設する。
+import { createSummoned } from "../summonInstance"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
 import { handGainDenial } from "../handGate"
@@ -253,7 +254,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                     ? payFreeSummonSurchargeKeeping(state, owner, card, true, maintain) ?? 0
                     : payCost(state, owner, cost, (action.placeCores === undefined ? ctx.paySources : undefined) ?? summonPayPlan(state, owner, cost + maintain)?.paySources, maintain)
             player.reserve -= maintain - placedFromField
-            const inst = createInstance(cardId, state.turn, maintain)
+            const inst = createSummoned(state, owner, cardId, maintain)
             if (action.returnToDeckBottomAtEndStep) inst.returnToDeckBottomAtEndStep = true
             if (action.destroyAtBattleEnd) inst.destroyAtBattleEnd = true
             const braveHost = hostId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === hostId)

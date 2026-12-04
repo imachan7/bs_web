@@ -1,0 +1,12 @@
+// 召喚するカードの個体を作る。召喚の経路（手札・トラッシュ・公開・バースト・【不死】など）はすべてここを通す
+import type { CardInstance, GameState, PlayerId } from "../type"
+import { summonExhausted } from "../../../shared/rules"
+import { createInstance, getCard } from "./GameState"
+
+// 「疲労状態で召喚する」は「疲労する」ではないため exhaustSpirit を経由しない（ownSpiritExhausted は発火しない。Q20431）。
+// ダイレクトブレイヴは後続の attachBrave の疲労合成がこの疲労を拾い、合体先へ伝播する
+export function createSummoned(state: GameState, pid: PlayerId, cardId: string, cores: number, by?: Parameters<typeof createInstance>[3]): CardInstance {
+    const inst = createInstance(cardId, state.turn, cores, by)
+    if (summonExhausted(state, getCard(cardId), pid)) inst.isRested = true
+    return inst
+}

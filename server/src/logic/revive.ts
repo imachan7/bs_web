@@ -1,5 +1,6 @@
 // 破壊されたときの復活（「フィールドに残る」の確認）・【不死】・デッキ破棄からの無償召喚
 
+import { createSummoned } from "./summonInstance"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { takeFromTrash } from "./zones/trash"
 import { coreRemovalAllowed } from "./coreGate"
@@ -16,7 +17,7 @@ import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lif
 import type { CardData, CardInstance, CardType, Color, PendingChoice, DestroyContext, EffectDef, GameState, Phase, PlayerId, ResolvedTargetFilter } from "../type"
 import { millAllowed, noteMilled } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
-import { createInstance, currentLevel, getCard, log, instMinLevelCores, summonMinCores, opponentOf, pushResumeFrames, suspend, findBattler } from "./GameState"
+import { currentLevel, getCard, log, instMinLevelCores, summonMinCores, opponentOf, pushResumeFrames, suspend, findBattler } from "./GameState"
 
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
 import { revertDestroyGroupUsage } from "./triggers"
@@ -559,7 +560,7 @@ export function applyFushiSummon(
     }
     // 維持コアはリザーブからスピリットの上へ（無償召喚でも通常どおり要る）
     player.reserve -= maintain - placedFromField
-    const inst = createInstance(info.cardId, state.turn, maintain)
+    const inst = createSummoned(state, info.pid, info.cardId, maintain)
     if (freeNexus) inst.noOnSummon = true
     player.field.spirits.push(inst)
     log(
@@ -649,7 +650,7 @@ export function applySpiritMillFreeSummon(
     // 召喚コストは無料だが、Lv1 に要るコアは通常の召喚と同じくリザーブから置く（フィールドのコアで賄えたぶんは除く）
     const cores = Math.min(maintain - placed, player.reserve) + placed
     player.reserve -= cores - placed
-    const inst = createInstance(info.cardId, state.turn, cores)
+    const inst = createSummoned(state, info.pid, info.cardId, cores)
     player.field.spirits.push(inst)
     log(state, `${player.name}は${card.name}をコストを支払わずに召喚した。`)
     if (!state.winner) resolveTensho(state, info.pid, inst, false, true)

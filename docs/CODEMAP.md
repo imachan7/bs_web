@@ -1488,6 +1488,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonConditionMet`（fn）：召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
 - `summonDenial`（fn）
 
+## server/src/logic/summonInstance.ts
+
+- `createSummoned`（fn）：「疲労状態で召喚する」は「疲労する」ではないため exhaustSpirit を経由しない（ownSpiritExhausted は発火しない。Q20431）。
+
 ## server/src/logic/summonPlacement.ts
 
 - `placeSummonedOnField`（fn）
