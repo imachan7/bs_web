@@ -275,6 +275,13 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "triggerCounterFree" // 発生源の持ち主は、【トリガーカウンター】で使うカードをコストを支払わずに召喚・使用できる（通常の召喚・使用には効かない）
+          levels: number[] | null
+          cardType: "brave" | "magic"
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
           kind: "magicFreeGrant" // 発生源の持ち主は、指定色のマジックカードをコストを支払わずに使用できる
           levels: number[] | null
           colorFilter?: Color // scope省略時にこの色のマジックのみ無償化（scope指定時は色不問なので省略する）

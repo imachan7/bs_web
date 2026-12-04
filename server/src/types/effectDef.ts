@@ -40,6 +40,13 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "braveTriggerCounter" // ブレイヴの【トリガーカウンター】。手札から通常のコストで召喚（直接合体も可）し、そのあと action（■）を発揮する。召喚時効果はその後（logic/uTriggerCounter.ts）
+          keyword?: Keyword
+          guardIfHitCard?: CardPick // magic の同名欄と同じ。■の解決でヒットした札が合えばそのUトリガー全体をガードする
+          action: EffectAction
+      }
+    | {
+          id: string
           kind: "magic"
           keyword?: Keyword // 【連鎖】のように効果の見出しに付くキーワードのラベル（triggered と同型。マジックは場の個体でないため参照側は無いが、効果の分類のために付ける）
           timing: "main" | "flash" | "triggerCounter" // triggerCounter は手札から通常の使用はできず、相手のUトリガーのヒットの窓（logic/uTriggerCounter.ts）でだけ使う

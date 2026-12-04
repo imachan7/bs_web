@@ -1279,6 +1279,8 @@ const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
         (s) => !has(state, s, action) && matchesTarget(state, opp, s, filter, self?.instanceId),
         srcColors,
         srcType,
+        "other",
+        filter,
     )
     if (action.count === "any") {
         placeAny(ctx, action, candidates)
@@ -1397,7 +1399,7 @@ const atBattleEndHandler: ActionHandler<"atBattleEnd"> = (ctx, action) => {
     }
     state.battleEndActions = [
         ...(state.battleEndActions ?? []),
-        { ownerPid: owner, action: action.action, ...(sourceCardId !== undefined ? { sourceCardId } : {}) },
+        { ownerPid: owner, action: action.action, ...(sourceCardId !== undefined ? { sourceCardId } : {}), ...(action.withSelf && ctx.self ? { selfInstanceId: ctx.self.instanceId } : {}) },
     ]
     log(state, `${sourceName}：このバトルの終了時に効果を発揮する。`)
 }

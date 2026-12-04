@@ -386,6 +386,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `matchesCostFilter`（fn）：コスト範囲の判定（TargetFilter.cost）。
 - `instMatchesCostFilter`（fn）：フィールド上のインスタンスに対するコスト範囲の判定。実コストに加えて
 
+## shared/rules/triggerCounterFree.ts
+
+- `triggerCounterFree`（fn）
+
 ## shared/rules/triggerSuppression.ts
 
 - `isTriggerSuppressed`（fn）：指定プレイヤーのスピリットの指定トリガーが「発揮されない」状態か判定する。
@@ -923,6 +927,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/counted.ts
 
 - `countedAmount`（fn）
+
+## server/src/logic/counterHitCost.ts
+
+- `withCounterHitCost`（fn）
 
 ## server/src/logic/coverageRecorder.ts
 
@@ -1524,9 +1532,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/uTriggerCounter.ts
 
 - `counterEntryOf`（fn）
-- `counterCandidates`（fn）：手札のうち今使えるもの（同じカードが複数枚あっても1つ）。払えること・マジックの使用制限に当たらないことを見る。
+- `braveCounterEntryOf`（fn）
+- `counterGuardPick`（fn）：ガード判定に使うヒットした札の絞り込み
+- `counterUsesHitCard`（fn）：ダブルヒットのとき、使う側にヒットした札を選ばせる必要があるか（ガード判定か、効果がヒットした札のコストを読むとき。C8）
+- `counterCandidates`（fn）：手札のうち今使えるもの（同じカードが複数枚あっても1つ）。払えること・使用制限・対象の有無を見る。
 - `guardsHit`（fn）：ガードになるか：ヒットした札が guardIfHitCard に合うか（C8）
-- `useTriggerCounter`（fn）：使用者は ctx.opp（ヒットされた側）。手札から抜いて使用中に置き、払って効果を解決し、トラッシュへ置く
+- `useTriggerCounter`（fn）：使用者は ctx.opp（ヒットされた側）。マジックは手札から抜いて使用中に置き、払って効果を解決しトラッシュへ置く。
+- `uTriggerCounterHandlers`（const）
 
 ## server/src/logic/zones/fieldMagic.ts
 

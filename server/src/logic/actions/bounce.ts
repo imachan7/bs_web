@@ -46,7 +46,7 @@ export function returnToHandCandidateCountForPay(
     if (action.side === "own") return ownSideBounceCandidates(state, owner, selfInstanceId, filter, "hand").length
     const matches = (s: CardInstance) => matchesTarget(state, opp, s, filter, selfInstanceId)
     if (action.anySide) return pickAnySideCandidates(state, owner, matches, srcColors, srcType, "bounce").length
-    return pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "bounce").length
+    return pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "bounce", filter).length
 }
 
 // pay の判定表（return の to:"deckTop"／"deckBottom"）が使う候補数
@@ -257,7 +257,7 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             }
             const bounceAttempt = attemptOf(ctx, "bounce", "targeted")
             // 付け替えの答えで再入すると picked が立つので、この分岐には来ない（汎用の選択経路が picked を読む）
-            const poolIds = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce").map((s) => s.instanceId)
+            const poolIds = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce", filter).map((s) => s.instanceId)
             const moved = settleOne(ctx, action, found0.inst, poolIds, bounceAttempt)
             if (moved === null) return
             const found = findSpiritAny(state, moved.instanceId) ?? found0
@@ -305,7 +305,7 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             ? targetableSpirits(state, owner, ownMatchesBp)
             : action.anySide
               ? pickAnySideCandidates(state, owner, matchesBp, srcColors, srcType, "bounce")
-              : pickEnemyCandidates(state, opp, limitBp, matchesFilter, srcColors, srcType, "bounce")
+              : pickEnemyCandidates(state, opp, limitBp, matchesFilter, srcColors, srcType, "bounce", filter)
         const { countPerOpponentNexus: _cpn, ...actionForChoice } = action
         let ids: string[] | null
         if (state.interactiveTargets) {

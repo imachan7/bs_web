@@ -49,6 +49,8 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     burstTensho: { id: "burstTensho", label: "バースト転召" },
     bofu: { id: "bofu", label: "暴風" },
     seimei: { id: "seimei", label: "聖命" },
+    shinseimei: { id: "shinseimei", label: "神聖命" },
+    triggerCounter: { id: "triggerCounter", label: "トリガーカウンター" },
     kyoshu: { id: "kyoshu", label: "強襲" },
     hyoheki: { id: "hyoheki", label: "氷壁" },
     fushi: { id: "fushi", label: "不死" },

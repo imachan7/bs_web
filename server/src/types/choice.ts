@@ -95,6 +95,7 @@ export interface PendingChoice {
         sourceInstanceId: string // 無効化する側の発生源（コストの支払い元）
         paidCost: boolean // 使用者が「コストを支払って」使用したか（BS11-X05 魔導双神ジェミナイズ用。中断をまたいで持ち回す）
         triggers: MagicUsedDecision
+        hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
     }
     handFreeSummon?: {
         // 手札のカード自身による無償召喚（kind:"freeSummonFromHandOnLifeDamaged"）の確認待ち。
@@ -297,6 +298,7 @@ export interface PendingChoice {
         ownerPid: PlayerId // 魔導書の持ち主（＝選ぶ人）
         paidCost: boolean // magicNegate と同じ（BS11-X05 用）
         triggers: MagicUsedDecision
+        hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
     }
     magicRepeat?: {
         // 「マジックの効果発揮後、同じ効果をもう1度だけ発揮できる」（kind:"magicRepeatGrant"）の確認待ち。
@@ -309,6 +311,7 @@ export interface PendingChoice {
         sourceInstanceId: string // 再発揮を与えている発生源
         paidCost: boolean // magicNegate と同じ（BS11-X05 用）
         triggers: MagicUsedDecision
+        hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
     }
     magicFreeChoice?: {
         // 「マジックをコストを支払わずに使用できる」（kind:"magicFreeGrant"）の使用時確認。

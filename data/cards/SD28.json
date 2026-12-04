@@ -993,6 +993,7 @@
    {
     "id": "SD28-013-e1",
     "kind": "magic",
+    "keyword": "triggerCounter",
     "timing": "triggerCounter",
     "guardIfHitCard": {
      "color": "green"

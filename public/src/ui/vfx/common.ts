@@ -88,6 +88,8 @@ export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     superAwaken: { label: "超覚醒", caption: "コア集結・回復", color: "#E6A635", style: "awaken" },
     reawaken: { label: "Re覚醒", caption: "再覚醒", color: "#D95638", style: "awaken" },
     seimei: { label: "聖命", caption: "ライフ回復", color: "#E0B642", style: "holy" },
+    shinseimei: { label: "神聖命", caption: "ライフ回復", color: "#E0B642", style: "holy" },
+    triggerCounter: { label: "トリガーカウンター", caption: "ヒットに割り込む", color: "#D4A64A", style: "speed" },
     kyoshu: { label: "強襲", caption: "ネクサス疲労で回復", color: "#D9662F", style: "assault" },
     armor: { label: "装甲", caption: "指定色の効果無効", color: "#C6D3DE", style: "shield" },
     heavyArmor: { label: "重装甲", caption: "指定色の効果完全無効", color: "#DCE6EF", style: "shield" },

@@ -47,6 +47,7 @@ function resolveMagicInner(
     // 使用経路（26系。【魔述】による無償使用は"majutsu"。action "if" の magicUsedVia 条件が読む。
     // 通常の使用はundefinedを渡し、前の使用の記録を上書きして消す）
     usedVia?: string,
+    hitCardId?: string, // 【トリガーカウンター】が参照するヒットしたカード
 ): void {
     // 解決中のマジック効果（action "if" の magicUsedVia）から読めるように、いまの使用経路を記録する
     if (usedVia !== undefined) state.magicUsedVia = usedVia
@@ -96,6 +97,7 @@ function resolveMagicInner(
                     sourceInstanceId: negate.inst.instanceId,
                     paidCost,
                     triggers,
+                    ...(hitCardId !== undefined ? { hitCardId } : {}),
                 },
                 action: { type: "noop" },
                 selfInstanceId: negate.inst.instanceId,
@@ -107,8 +109,8 @@ function resolveMagicInner(
         return
     }
 
-    if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers)) return
-    resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers)
+    if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers, hitCardId)) return
+    resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers, hitCardId)
 }
 
 // oncePerBattle の magicFreeGrant を「このバトルで1枚使った」として記録する。

@@ -20,6 +20,7 @@ const ONE_TARGET_TYPES = new Set<EffectAction["type"]>([
 // true＝対象を取る効果で候補が0、false＝候補がいる、null＝対象を取らない（または判定できない）部分がある
 function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, card: CardData): boolean | null {
     if (action.type === "sequence" || action.type === "simultaneous") {
+        if (action.actions.length === 0) return null
         // 「そのスピリット」（直前に BP を上げた個体）を受ける後半は、前半が対象を取れないなら後半も何も起きないので前半の結果に従う
         const dependsOnPrev = (a: EffectAction): boolean =>
             (a.type === "timedEffect" && a.target === "lastBuffed") || (a.type === "destroy" && a.filter?.maxCostAsLast === true) || (a.type === "pay" && a.then.type === "timedEffect" && a.then.target === "lastBuffed")
@@ -153,7 +154,7 @@ function anyStateMissing(state: GameState, pid: PlayerId, action: Extract<Effect
     return !found
 }
 
-export function magicTargetMissing(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash"): boolean {
+export function magicTargetMissing(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash" | "triggerCounter"): boolean {
     const entries = card.effects.filter((e) => e.kind === "magic" && e.timing === timing)
     if (entries.length === 0) return false
     return entries.every((e) => e.kind === "magic" && targetMissing(state, pid, e.action, card) === true)
