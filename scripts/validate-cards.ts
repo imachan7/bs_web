@@ -265,7 +265,8 @@ function checkCostSetEffects(
                     "ownLifeAtMost" in e.condition ||
                     "ownTrashFamilyCountAtLeast" in e.condition ||
                     "ownBurstSet" in e.condition ||
-                    "ownUltimateAtLeast" in e.condition)
+                    "ownUltimateAtLeast" in e.condition ||
+                    "ownFamilyCountAtLeast" in e.condition)
             )
         ) {
             add(
