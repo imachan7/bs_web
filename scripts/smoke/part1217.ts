@@ -1,5 +1,5 @@
 // smoke パート1217（BS26 u10：皇帝龍カイゼルドラゴン・プロキワン・グリーフィア・ダルク・刃狼ジゲン・猫人剣士バーマン・宝瓶星鎧ブレイヴアクエリアス。新しく足した絞り込み軸・ブレイヴの手札戻しコスト・常時BPの数え方と、処理順を変えた所だけ）
-import { answerPayConfirm, assert, createGame, createInstance, effectiveBp, fireStepTriggers, fireSummonTrigger, getCard, refreshLevelAsOverrides, runTurnStart } from "./helpers"
+import { answerPayConfirm, assert, createGame, createInstance, effectiveBp, fireStepTriggers, fireSummonTrigger, getCard, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { scenario } from "./scenario"
 import type { ScenarioCtx } from "./scenario"
@@ -271,6 +271,27 @@ for (const counter of [true, false]) {
         expect: [],
         ignore: /.*/,
     })
+}
+
+console.log("=== 025-2：BP3000以下の自分のスピリットは相手のアルティメットの効果を受けない（味方の継続BP+があってもBPの計算が輪にならない） ===")
+{
+    const AURA = "TEST-U10-AURA"
+    CARD_DB.set(AURA, { ...getCard(HIGH), cardId: AURA, name: "味方をBP+1000", effects: [{ id: `${AURA}-e1`, kind: "aura", levels: [1], aura: { type: "bp", target: "ownAll", amount: 1000 } }] } as never)
+    for (const lv2 of [true, false]) {
+        const s = createGame(`u10-025-2-${lv2}`, { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "red" })
+        runTurnStart(s)
+        const leon = createInstance("BS26-025", s.turn, lv2 ? 3 : 1)
+        const van = createInstance(VAN, s.turn, 1)
+        const low = createInstance(LOW, s.turn, 1)
+        s.players.p1.field.spirits.push(leon, van, low, createInstance(AURA, s.turn, 1))
+        const ult = createInstance(ATK_ULT, s.turn, 1)
+        s.players.p2.field.ultimates.push(ult)
+        refreshLevelAsOverrides(s)
+        assert(effectiveBp(s, "p1", van) === 2000 && effectiveBp(s, "p1", low) === 4000, "BP は味方の継続効果込み")
+        resolveAction(s, "p2", ult, { type: "destroy", count: 1, all: true })
+        assert(s.players.p1.field.spirits.includes(van) === lv2, `BP2000 のスピリットは破壊され${lv2 ? "ない" : "る"}`)
+        assert(!s.players.p1.field.spirits.includes(low), "BP4000 になったスピリットは破壊される")
+    }
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1217）")
