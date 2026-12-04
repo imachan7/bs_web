@@ -4,7 +4,7 @@ import { battlers, ownHandKeyword, onlyColors, zoneSpiritEffectsDisabled } from 
 import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingStageNeeds } from "./paying"
-import { canAltSummonFromHand, flashSummonFromHandNow, attackTollTotal, attackPayTollCount, instMinLevelCores, placedCoresForSummon, summonLevelCostBonus, summonMinCores, timedContentsOn } from "../../../shared/rules"
+import { canAltSummonFromHand, flashSummonFromHandNow, attackTollTotal, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, placedCoresForSummon, summonLevelCostBonus, summonMinCores, timedContentsOn } from "../../../shared/rules"
 import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, ownFieldSymbolColors } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
 import { blockPayCost } from "../../../shared/block"
@@ -22,6 +22,17 @@ import { view, ui, send, rerender, opponentOf } from "../main"
 // アタックの送信口が3か所（通常・指定アタックの対象選択・相手プレイヤーへの指定）あるため send() に1つ置く
 export function confirmExtraCost(action: GameAction): boolean {
     if (!view) return true
+    if (action.type === "attack" || action.type === "block") {
+        // このスピリット／アルティメット自身のコアを置く支払い（BS27-013）。維持コアを割れば消滅することも先に知らせる
+        const own = battlers(view.players[view.you]).find((s) => s.instanceId === action.instanceId)
+        const self = own ? (action.type === "attack" ? attackSelfCoreToll : blockSelfCoreToll)(view, view.you, own) : 0
+        if (own && self > 0) {
+            const name = master(own.cardId).name
+            const verb = action.type === "attack" ? "アタック" : "ブロック"
+            const vanish = own.cores - self < instMinLevelCores(own) ? `\n維持コアを下回るため、${name}は消滅します。` : ""
+            if (!window.confirm(`${name}の${verb}には、${name}のコア${self}個をトラッシュに置く必要があります。${vanish}\n\n支払って${verb}しますか？`)) return false
+        }
+    }
     if (action.type === "attack") {
         const inst = battlers(view.players[view.you]).find((s) => s.instanceId === action.instanceId)
         const toll = inst ? attackTollTotal(view, view.you, inst) - (action.paySources ? attackPayTollCount(view, view.you, inst) : 0) : 0

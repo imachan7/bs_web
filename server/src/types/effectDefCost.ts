@@ -267,6 +267,7 @@ export type EffectDefCost =
           levels: number[] | null
           target: "self" | "ownAll" | "opponentAll" // opponentAll＝相手の場の対象（BS26-X01-2「相手のアルティメットすべてのコストを-2」。kinds と併用）
           amount?: number // 増減量（setTo を書くときは省略）
+          amountPerUnderCard?: number // 対象個体の下にあるカード1枚につきの増減量（BS27-009。amount の代わりに書く。コストは0未満にならない）
           setTo?: number // 「コストNとして扱う」の置き換え（BS25-008）。複数が効いたら後から効いた発生源が上書き
           familyFilter?: FamilyFilter // target:"ownAll"用。指定系統（配列＝OR）を持つ対象のみ
           colorFilter?: Color // target:"ownAll"用。この色を持つ対象のみ（BS25-010「紫のアルティメットすべて」）

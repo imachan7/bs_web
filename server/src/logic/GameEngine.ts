@@ -53,6 +53,8 @@ import {
     instAllCosts,
     instanceSymbolCount,
     attackTollTotal,
+    attackSelfCoreToll,
+    blockSelfCoreToll,
     attackPayTollCount,
     instIsCombined,
     matchesFamilyFilter,
@@ -1333,6 +1335,11 @@ function doAttack(
         player.trashCores += toll
         log(state, `${player.name}はアタックのためリザーブのコア${toll}個をトラッシュに置いた。`)
     }
+    const selfToll = attackSelfCoreToll(state, pid, inst)
+    if (selfToll > 0) {
+        payCost(state, pid, selfToll, [{ instanceId, count: selfToll }], 0)
+        log(state, `${player.name}はアタックのため${card.name}のコア${String(selfToll)}個をトラッシュに置いた。`)
+    }
     // attackPayToll は、フィールドのコアも含めて払える（2026-10-11 ユーザー確認）
     const payToll = attackPayTollCount(state, pid, inst)
     if (payToll > 0) {
@@ -1560,6 +1567,11 @@ export function finishBlockDeclaration(state: GameState, pid: PlayerId, instance
     if (blocker) state.lastBattleBlockerCardId = blocker.cardId
     // ブロックの追加コスト（アタッカーに掛かっている blockCost）。validateBlock で払えることは確認済み。マジックの破棄は自動選択（最初に見つかったマジック）
     const costAttacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
+    const selfToll = forced || !blocker ? 0 : blockSelfCoreToll(state, pid, blocker)
+    if (selfToll > 0) {
+        payCost(state, pid, selfToll, [{ instanceId, count: selfToll }], 0)
+        log(state, `${state.players[pid].name}はブロックのため${getCard(blocker!.cardId).name}のコア${String(selfToll)}個をトラッシュに置いた。`)
+    }
     const reserveToll = forced ? 0 : blockReserveToTrashCount(state, opponentOf(pid), costAttacker)
     if (reserveToll > 0) {
         state.players[pid].reserve -= reserveToll

@@ -323,6 +323,7 @@ export function nexusEffectsDisabledFor(
             if (effect.targetLevels && (!nexus || !effect.targetLevels.includes(currentLevel(nexus).level))) continue
             if (effect.targetEffectLevels && (!entry || (entry.levels !== null && !entry.levels.some((l) => effect.targetEffectLevels!.includes(l))))) continue
             if (effect.phase !== undefined && effect.phase !== board.phase) continue
+            if (effect.coresBelowOpponentUnderCards && (!nexus || (nexus.coresOverride ?? nexus.cores) >= battlers(board.players[pid]).reduce((n, b) => n + (b.underCards?.length ?? b.underCount ?? 0), 0))) continue
             noteCoverage(effect, "nexusEffectsDisabled")
             return true
         }

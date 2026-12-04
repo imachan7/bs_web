@@ -663,7 +663,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
                         noteCoverage(effect, "costDelta")
                         if (effect.setTo !== undefined) spirit.costAsContinuous = effect.setTo
-                        else spirit.costDeltaContinuous = (spirit.costDeltaContinuous ?? 0) + (effect.amount ?? 0)
+                        else spirit.costDeltaContinuous = (spirit.costDeltaContinuous ?? 0) + (effect.amountPerUnderCard !== undefined ? effect.amountPerUnderCard * (spirit.underCards?.length ?? 0) : effect.amount ?? 0)
                     }
                     continue
                 }

@@ -1,0 +1,248 @@
+[
+ {
+  "cardId": "BS27-009",
+  "name": "サンド・デーモン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 0,
+  "reduction": [],
+  "family": [
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nカードが下にある相手のアルティメットすべてを、その下のカード1枚につきコストを-1する。",
+  "effects": [
+   {
+    "id": "BS27-009-e1",
+    "kind": "costDelta",
+    "levels": [
+     1,
+     2
+    ],
+    "target": "opponentAll",
+    "kinds": [
+     "ultimate"
+    ],
+    "amountPerUnderCard": -1
+   }
+  ]
+ },
+ {
+  "cardId": "BS27-012",
+  "name": "蛇神官プリースネーク",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "妖蛇",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手の効果ではフィールドから手札に戻らない。\nLv1･Lv2･Lv3\nカードが下にある相手のスピリットのアタックによって自分のライフが減ったとき、そのスピリットを破壊できる。\nLv2･Lv3\n相手のスピリット/アルティメットすべての下にあるカードの枚数より少ないコアの相手のネクサスすべての効果は発揮されない。",
+  "effects": [
+   {
+    "id": "BS27-012-e1",
+    "kind": "immunityGrant",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "target": "self",
+    "against": "bounce"
+   },
+   {
+    "id": "BS27-012-e2",
+    "kind": "fieldEvent",
+    "event": "ownLifeDamaged",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "byAttackOnly": true,
+    "partnerFilter": {
+     "kinds": [
+      "spirit"
+     ],
+     "underCardsMin": 1
+    },
+    "selfMode": "source",
+    "optional": true,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "attackingOnly": true
+     }
+    }
+   },
+   {
+    "id": "BS27-012-e3",
+    "kind": "nexusEffectsDisabled",
+    "levels": [
+     2,
+     3
+    ],
+    "target": "opponentAll",
+    "coresBelowOpponentUnderCards": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS27-013",
+  "name": "堕天騎士アリオク",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "護将",
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手の効果で破壊されず、手札に戻らない。\nLv2･Lv3『お互いのアタックステップ』\nカードが下にある相手のスピリット/アルティメットすべては、そのスピリット/アルティメットのコア1個を相手のトラッシュに置かなければアタック/ブロックできない。",
+  "effects": [
+   {
+    "id": "BS27-013-e1",
+    "kind": "immunityGrant",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "target": "self",
+    "against": "destroy"
+   },
+   {
+    "id": "BS27-013-e1b",
+    "kind": "immunityGrant",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "target": "self",
+    "against": "bounce"
+   },
+   {
+    "id": "BS27-013-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     2,
+     3
+    ],
+    "phase": "attack",
+    "turn": "both",
+    "constraint": {
+     "type": "attackRequiresCoreToll",
+     "from": "self",
+     "side": "opponent",
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ],
+      "underCardsMin": 1
+     }
+    }
+   },
+   {
+    "id": "BS27-013-e3",
+    "kind": "globalConstraint",
+    "levels": [
+     2,
+     3
+    ],
+    "phase": "attack",
+    "turn": "both",
+    "constraint": {
+     "type": "blockRequiresSelfCoreToll",
+     "side": "opponent",
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ],
+      "underCardsMin": 1
+     }
+    }
+   }
+  ]
+ }
+]
