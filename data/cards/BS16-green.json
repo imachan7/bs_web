@@ -424,24 +424,17 @@
    },
    {
     "id": "BS16-027-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      1,
      2,
      3
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 10000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 10000
     }
    },
    {

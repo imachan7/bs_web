@@ -616,22 +616,15 @@
    },
    {
     "id": "BS17-009-e3",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      3
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 3000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 3000
     }
    }
   ]
@@ -1854,24 +1847,16 @@
   "effects": [
    {
     "id": "BS17-028-e1",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 4000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amount": 4000
+    }
    }
   ]
  },
@@ -5749,24 +5734,17 @@
    },
    {
     "id": "BS17-X01-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2,
      3,
      4
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 10000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 10000
     }
    },
    {

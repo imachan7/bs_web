@@ -113,27 +113,20 @@
       },
       {
         "id": "SJ12-02-e2",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           1,
           2,
           3
         ],
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 1000,
-              "amountCounter": {
-                "ownNameIncludes": "最強"
-              }
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amountPer": 1000,
+         "counter": {
+          "ownNameIncludes": "最強"
+         }
         }
       },
       {
@@ -2000,23 +1993,16 @@
     "effects": [
       {
         "id": "SJ13-24-e1",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           1,
           2
         ],
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 2000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amount": 2000
         }
       },
       {

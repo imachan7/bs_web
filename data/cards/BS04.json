@@ -35,29 +35,22 @@
   "effects": [
    {
     "id": "BS04-001-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      1,
      2
     ],
-    "condition": {
-     "ownSpiritMatches": {
-      "keyword": "awaken"
-     }
-    },
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 2000
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amount": 2000,
+     "heading": "attack",
+     "condition": {
+      "ownSpiritMatches": {
+       "keyword": "awaken"
       }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+     }
+    }
    }
   ]
  },
@@ -107,23 +100,16 @@
    },
    {
     "id": "BS04-002-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amount": 1000,
+     "heading": "attack"
+    }
    }
   ]
  },
@@ -404,22 +390,15 @@
    },
    {
     "id": "BS04-007-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 2000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amount": 2000,
+     "heading": "attack"
     }
    }
   ]
@@ -466,25 +445,18 @@
   "effects": [
    {
     "id": "BS04-008-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      1,
      2,
      3
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 5000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amount": 5000,
+     "heading": "attack"
+    }
    },
    {
     "kind": "battleWon",
@@ -1302,25 +1274,18 @@
    },
    {
     "id": "BS04-021-e3",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2,
      3
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": "opponentTrashCores"
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amountPer": 1000,
+     "counter": "opponentTrashCores",
+     "heading": "attack"
+    }
    }
   ]
  },
@@ -1489,27 +1454,22 @@
   "effects": [
    {
     "id": "BS04-024-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      1,
      2
     ],
-    "condition": {
-     "firstAttackOfTurn": true
-    },
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 2000
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 2000,
+     "condition": {
+      "not": {
+       "ownAttacksAtLeast": 2
       }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+     }
+    }
    }
   ]
  },

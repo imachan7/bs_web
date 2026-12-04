@@ -2417,25 +2417,18 @@
   "effects": [
    {
     "id": "BS13-017-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": {
-        "ownFamily": "遊精"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amountPer": 1000,
+     "counter": {
+      "ownFamily": "遊精"
+     }
     }
    }
   ]
@@ -2594,23 +2587,16 @@
   "effects": [
    {
     "id": "BS13-020-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": "selfCores"
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amountPer": 1000,
+     "counter": "selfCores"
     }
    }
   ]
@@ -3966,27 +3952,20 @@
    },
    {
     "id": "BS13-031-e2",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 2000,
-       "amountCounter": {
-        "ownFamily": [
-         "甲竜"
-        ]
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amountPer": 2000,
+     "counter": {
+      "ownFamily": [
+       "甲竜"
+      ]
+     }
     }
    }
   ]
@@ -4208,24 +4187,17 @@
    },
    {
     "id": "BS13-056-e2",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      1
     ],
     "whileCombined": true,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 5000,
-       "amountCounter": "battlingOpponentSymbols"
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amountPer": 5000,
+     "counter": "battlingOpponentSymbols"
     }
    }
   ],

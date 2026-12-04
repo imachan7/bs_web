@@ -2312,25 +2312,17 @@
   "effects": [
    {
     "id": "BS23-028-e1",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      1,
      2,
      3
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 3000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amount": 3000
     }
    },
    {
@@ -2964,24 +2956,16 @@
    },
    {
     "id": "BS23-035-e3",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      2,
      3
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 5000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amount": 5000
     }
    }
   ]
@@ -4033,30 +4017,22 @@
   "effects": [
    {
     "id": "BS23-048-e1",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "ignore",
+    "kind": "aura",
     "levels": [
      1,
      2,
      3
     ],
-    "optional": false,
-    "condition": {
-     "battleOpponentMatches": {
-      "minSymbols": 2
-     }
-    },
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 7000
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amount": 7000,
+     "condition": {
+      "battleOpponentMatches": {
+       "minSymbols": 2
       }
-     ],
-     "duration": "battle",
-     "target": "self"
+     }
     }
    },
    {
@@ -5219,21 +5195,14 @@
    },
    {
     "id": "BS23-061-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": null,
     "whileCombined": true,
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 3000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 3000
     }
    }
   ]

@@ -17,7 +17,7 @@ import {
     refreshLevelAsOverrides,
     resolveAction,
     runTurnStart,
-    takeLifeAndResolve, bpBuffOf,
+    takeLifeAndResolve, bpGainOf,
     timedHas,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
@@ -83,6 +83,11 @@ const FILLER = CARDS.find(
 function isSelfBpFixed(e: Record<string, unknown>): boolean {
     const a = e["action"] as { type?: string; target?: string; content?: { type: string; amountCounter?: unknown }[] } | undefined
     return a?.type === "timedEffect" && a.target === "self" && a.content?.[0]?.type === "bp" && a.content[0].amountCounter === undefined
+}
+// 『このスピリットのブロック時』の固定量BP+（常時効果。見出し block）
+function isBlockHeadingBp(e: Record<string, unknown>): boolean {
+    const a = e["aura"] as { target?: string; heading?: string; amount?: number; condition?: unknown; filter?: unknown; phaseTurn?: unknown } | undefined
+    return e["kind"] === "aura" && a?.target === "self" && a.heading === "block" && typeof a.amount === "number" && a.condition === undefined && a.filter === undefined && a.phaseTurn === undefined
 }
 function selfBpAmount(e: Record<string, unknown>): number {
     return Number(((e["action"] as { content: { amount: number }[] }).content)[0]!.amount)
@@ -165,13 +170,11 @@ console.log("=== BS07 白：『ブロック時』効果をアタック時に発�
         (e, c) =>
             c.type === "spirit" &&
             families.some((f) => (c.family ?? []).includes(f)) &&
-            e["kind"] === "triggered" &&
-            e["trigger"] === "onBlock" &&
-            isSelfBpFixed(e),
+            isBlockHeadingBp(e),
     )
-    const bufferEntry = entryOf(blockBuffer, (e) => e["kind"] === "triggered" && e["trigger"] === "onBlock")
+    const bufferEntry = entryOf(blockBuffer, isBlockHeadingBp)
     const bufferLevel = ((bufferEntry["levels"] as number[] | null) ?? [1])[0]!
-    const amount = selfBpAmount(bufferEntry)
+    const amount = (bufferEntry["aura"] as { amount: number }).amount
 
     const s = base("giga-shift")
     put(s, "p1", giga.cardId, coresFor(giga, 1))
@@ -181,8 +184,8 @@ console.log("=== BS07 白：『ブロック時』効果をアタック時に発�
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
     assert(act(s, "p1", { type: "attack", instanceId: attacker.instanceId }) === null, `${blockBuffer.name}がアタック`)
     assert(
-        bpBuffOf(s, attacker) === raw + amount,
-        `『ブロック時』のBP+${amount}がアタック時に発揮される（実際+${bpBuffOf(s, attacker)}）`,
+        bpGainOf(s, attacker) === raw + amount,
+        `『ブロック時』のBP+${amount}がアタック時に発揮される（実際+${bpGainOf(s, attacker)}）`,
     )
 
     // 対照実験：付与元がなければアタック時には発揮しない
@@ -191,7 +194,7 @@ console.log("=== BS07 白：『ブロック時』効果をアタック時に発�
     put(s2, "p2", FILLER.cardId, 1)
     assert(act(s2, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
     assert(act(s2, "p1", { type: "attack", instanceId: attacker2.instanceId }) === null, "アタック")
-    assert(bpBuffOf(s2, attacker2) === 0, "対照実験：付与元がなければアタック時には発揮しない")
+    assert(bpGainOf(s2, attacker2) === 0, "対照実験：付与元がなければアタック時には発揮しない")
 }
 
 console.log("=== BS07 白：指定した1体の『ブロック時』効果をアタック時に移す（マクラーンスラッシュ） ===")
@@ -206,13 +209,11 @@ console.log("=== BS07 白：指定した1体の『ブロック時』効果をア
     const blockBuffer = findByEffect(
         (e, c) =>
             c.type === "spirit" &&
-            e["kind"] === "triggered" &&
-            e["trigger"] === "onBlock" &&
-            isSelfBpFixed(e),
+            isBlockHeadingBp(e),
     )
-    const bufferEntry = entryOf(blockBuffer, (e) => e["kind"] === "triggered" && e["trigger"] === "onBlock")
+    const bufferEntry = entryOf(blockBuffer, isBlockHeadingBp)
     const bufferLevel = ((bufferEntry["levels"] as number[] | null) ?? [1])[0]!
-    const amount = selfBpAmount(bufferEntry)
+    const amount = (bufferEntry["aura"] as { amount: number }).amount
 
     const s = base("maclean")
     const attacker = put(s, "p1", blockBuffer.cardId, coresFor(blockBuffer, bufferLevel))
@@ -229,7 +230,7 @@ console.log("=== BS07 白：指定した1体の『ブロック時』効果をア
     assert(timedHas(s, attacker, "triggerSwap"), "指定した1体に印が付く")
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
     assert(act(s, "p1", { type: "attack", instanceId: attacker.instanceId }) === null, "アタック")
-    assert(bpBuffOf(s, attacker) === amount, `『ブロック時』のBP+${amount}がアタック時に発揮される`)
+    assert(bpGainOf(s, attacker) === amount, `『ブロック時』のBP+${amount}がアタック時に発揮される`)
 }
 
 console.log("=== BS07 白：BP4000以下の相手からブロックされない（鋼翼魚オルカノン） ===")

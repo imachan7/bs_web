@@ -28,6 +28,9 @@ import { canFireWhileWaiting, destroyContextOf, isLeaveRelatedTrigger, waitingEv
 import type { KeywordInfo } from "../../../shared/rules"
 import type { Keyword } from "../types/keyword"
 import { entryActive } from "../../../shared/rules/effectStop"
+import { grantReaches } from "../../../shared/rules/lend"
+import { isTriggerSuppressed, triggerStopped } from "../../../shared/rules/triggerSuppression"
+export { isTriggerSuppressed }
 import {
     activeConstraints,
     auraAmount, auraAppliesTo,
@@ -59,7 +62,6 @@ import {
     timedContentsOn,
     KEYWORDS,
     instMatchesCostFilter, matchesFamilyFilter,
-    noOpponentTriggerByColor,
     firesAs,
     firesAt,
     headingRewritesOn,
@@ -77,7 +79,6 @@ import {
     ownAllHaveFamily,
     ownAllHaveTeam,
     ownTeamAtLeast,
-    battlers,
 } from "../../../shared/rules"
 export type { KeywordInfo }
 export {
@@ -137,36 +138,6 @@ export { resolveMagicEffects, MAGIC_REPEAT_OPTIONS, applyMagicRepeatChoice } fro
 // レベル条件を満たすものだけ発動する。
 // battleRole はバトルの結果で起きる誘発のとき、selfInstance がアタッカーかブロッカーか。
 // 見出し（heading）を持つエントリはその側で発揮するときだけ発火する（shared/rules/effectHeading.ts）。
-// 指定プレイヤーのスピリットの指定トリガーが「発揮されない」状態か判定する。
-// ①このターン限りの抑止（ユーサネイジア＝suppressTriggerThisTurn）
-// ②フィールドの発生源による継続抑止（kind:"triggerSuppression"。古代闘技場Lv2）
-// ②は「発生源の持ち主から見た相手」のスピリットに効くため、ownerPid が発生源の持ち主の相手であるものを探す
-export function isTriggerSuppressed(
-    state: GameState,
-    ownerPid: PlayerId,
-    event: TriggerEvent,
-): boolean {
-    if (timedContentsFor(state, ownerPid).some((c) => c.type === "suppressTrigger" && c.trigger === event)) return true
-    for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
-        if (opponentOf(sourcePid) !== ownerPid) continue
-        const player = state.players[sourcePid]
-        for (const inst of [...battlers(player), ...player.field.nexuses]) {
-            const level = currentLevel(inst).level
-            for (const effect of getCard(inst.cardId).effects) {
-                if (effect.kind !== "triggerSuppression") continue
-                if (effect.trigger !== event) continue
-                if (!entryActive(state, sourcePid, inst, effect, level)) continue
-                if (effect.phase !== undefined && state.phase !== effect.phase) continue
-                if (effect.turn === "own" && sourcePid !== state.turnPlayer) continue
-                if (effect.turn === "opponent" && sourcePid === state.turnPlayer) continue
-                noteCoverage(effect, "triggerSuppression")
-                return true
-            }
-        }
-    }
-    return false
-}
-
 // バーストの効果による、owner 側の召喚か（burstSummonOnly の判定。BS17-044）
 export function summonedByBurst(state: GameState, owner: PlayerId): boolean {
     return state.currentEffectSource?.burst === true && state.currentEffectSource.pid === owner
@@ -250,16 +221,7 @@ export function fireTrigger(
     }
     const timed = timedContentsOn(state, selfInstance)
     // 「『〜時』効果は発揮されない」は、エントリごとに印刷された見出しで照合する（printedTrigger。書き換えで別の時に発揮しても止めない。Q24751）
-    const stopped = (printed: TriggerEvent): boolean =>
-        // BS20-072 Lv2（attackEffectsToll）でコアを置かなかったアタッカー：このバトルの間、『アタック時』『バトル時』効果すべて
-        // （合体中のブレイヴの『合体アタック時』も含む）。ブロッカーの『バトル時』は対象外
-        ((printed === "onAttack" || printed === "onBattleStart") && state.battle?.attackEffectsSuppressed === true && selfInstance.instanceId === state.battle.attackerInstanceId) ||
-        isTriggerSuppressed(state, owner, printed) ||
-        // globalConstraint "noOpponentTriggerByColor"：封じられるのは『』でカテゴライズされた効果だけで、
-        // ネクサスの常在効果による reviveOnDestroy は素通りする（docs/design/CONJUNCTION.md）
-        noOpponentTriggerByColor(state, owner, selfInstance, printed) ||
-        // timedEffect の suppressTrigger（1体）：この個体1体だけの一時抑止（BS14-043月光姫マーニLv2）
-        timed.some((c) => c.type === "suppressTrigger" && c.trigger === printed)
+    const stopped = (printed: TriggerEvent): boolean => triggerStopped(state, owner, selfInstance, printed)
     let anyStopped = false
     const card = getCard(asCard?.cardId ?? selfInstance.cardId)
     // 消滅待機の個体は、取り除き直前のLvでエントリの発揮判定をする（PENDING_STATE §1。fieldEventTriggers と同じ読み）
@@ -762,28 +724,9 @@ function collectGrantedTriggerActions(
         const sourceLevel = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "effectGrant") continue
-            if (effect.lentOnly && !isVirtualSource(source)) continue
-            if (effect.whileCombined && !instIsCombined(source)) continue
-            if (!entryActive(state, owner, source, effect, sourceLevel)) continue
             // 貸す効果（lendFrom）は、貸すエントリ自身の見出しで発揮の時を決める（下）
             if (effect.lendFrom === undefined && effect.granted.trigger !== event) continue
-            if (effect.nameIncludes && !cardNameContains(selfInstance, effect.nameIncludes)) {
-                continue
-            }
-            if (effect.colorFilter && !instHasColor(selfInstance, effect.colorFilter)) continue
-            if (
-                effect.familyFilter &&
-                !matchesFamilyFilter(state, owner, selfInstance, effect.familyFilter)
-            ) {
-                continue
-            }
-            if (effect.keywordFilter && !spiritHasKeyword(state, owner, selfInstance, effect.keywordFilter)) continue
-            if (effect.filter && !matchesTarget(state, owner, selfInstance, effect.filter, source.instanceId)) continue
-            if (effect.phaseTurn) {
-                if (state.phase !== effect.phaseTurn.phase) continue
-                if (effect.phaseTurn.turn === "own" && owner !== state.turnPlayer) continue
-                if (effect.phaseTurn.turn === "opponent" && owner === state.turnPlayer) continue
-            }
+            if (!grantReaches(state, owner, source, effect, selfInstance)) continue
             // 付与された誘発の発火条件（BS07ライフセービング＝コスト3以下をブロックしたとき）。
             // fireTrigger が渡す targetInstanceId（onBlock ならアタッカー）を見る
             if (effect.granted.condition !== undefined) {

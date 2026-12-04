@@ -367,26 +367,19 @@
    },
    {
     "id": "BS06-007-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": {
-        "ownFamily": "地竜"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amountPer": 1000,
+     "counter": {
+      "ownFamily": "地竜"
+     }
+    }
    }
   ]
  },
@@ -466,24 +459,17 @@
   "effects": [
    {
     "id": "BS06-009-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      1,
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 4000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 4000
+    }
    }
   ]
  },
@@ -1866,26 +1852,19 @@
    },
    {
     "id": "BS06-033-e3",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": {
-        "ownFamily": "樹魔"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amountPer": 1000,
+     "counter": {
+      "ownFamily": "樹魔"
+     }
+    }
    }
   ]
  },
@@ -2483,26 +2462,18 @@
   "effects": [
    {
     "id": "BS06-043-e1",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      1,
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": "ownExhausted"
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amountPer": 1000,
+     "counter": "ownExhausted"
+    }
    }
   ]
  },
@@ -2759,25 +2730,17 @@
    },
    {
     "id": "BS06-047-e2",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      2,
      3
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 4000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amount": 4000
+    }
    }
   ]
  },
@@ -2820,28 +2783,20 @@
   "effects": [
    {
     "id": "BS06-048-e1",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      1,
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": {
-        "ownKeyword": "armor"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amountPer": 1000,
+     "counter": {
+      "ownKeyword": "armor"
+     }
+    }
    },
    {
     "id": "BS06-048-e2",
@@ -3398,28 +3353,21 @@
   "effects": [
    {
     "id": "BS06-058-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      1,
      2,
      3
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": {
-        "anyNameIncludes": "アルカナ"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amountPer": 1000,
+     "counter": {
+      "anyNameIncludes": "アルカナ"
+     }
+    }
    },
    {
     "id": "BS06-058-e2",

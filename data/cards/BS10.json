@@ -4117,25 +4117,17 @@
     "effects": [
       {
         "id": "BS10-032-e1",
-        "kind": "triggered",
-        "trigger": "onBlock",
-        "eventTarget": "use",
+        "kind": "aura",
         "levels": [
           1,
           2
         ],
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 3000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+        "aura": {
+         "type": "bp",
+         "target": "self",
+         "heading": "block",
+         "amount": 3000
+        }
       },
       {
         "id": "BS10-032-e2",
@@ -4449,24 +4441,16 @@
       },
       {
         "id": "BS10-037-e2",
-        "kind": "triggered",
-        "trigger": "onBlock",
-        "eventTarget": "use",
+        "kind": "aura",
         "levels": [
           2
         ],
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 5000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+        "aura": {
+         "type": "bp",
+         "target": "self",
+         "heading": "block",
+         "amount": 5000
+        }
       }
     ]
   },

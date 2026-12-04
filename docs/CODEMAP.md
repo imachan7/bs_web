@@ -227,6 +227,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `HeadingSide`（型）
 - `HeadingRewrites`（型）
 - `printedSides`（fn）
+- `entryPrintedSides`（fn）：効果エントリ1件の印刷された見出し。誘発のほか、見出しつきの常時効果（aura.heading）も持つ
 - `firesAs`（fn）
 - `firesAt`（fn）：誘発 event が起きたとき、e がその側（side）の効果として発揮するか。
 - `printedTrigger`（fn）：「『〜時』効果は発揮されない」の照合に使う、印刷された見出しの誘発名。見出しの無いものは trigger のまま。
@@ -258,6 +259,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `bofuCountBonusFor`（fn）：持ち主フィールドの bofuCountBonus（BS08ゲラン准将Lv2）合計：【暴風】の指定数に加算する。
 - `bofuCountFor`（fn）：このスピリットが持つ【暴風】の実効指定数（静的keywordのcount + bofuCountBonus合計）。
 - `keywordGrantTargetMatches`（fn）：keywordGrant の付与先の絞り込み（装甲の色を組み直す continuous.ts もここを呼ぶ。2か所で欄の読み落としがあった）
+
+## shared/rules/lend.ts
+
+- `grantReaches`（fn）：granted.condition（発火したイベントの相手を見る条件）は含まない。誘発の側だけが見る
 
 ## shared/rules/level.ts
 
@@ -379,6 +384,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `trashCardNameMatches`（fn）：トラッシュ（インスタンスを持たない、cardIdだけのゾーン）のカード名照合。cardNameContainsのトラッシュ版。
 - `matchesCostFilter`（fn）：コスト範囲の判定（TargetFilter.cost）。
 - `instMatchesCostFilter`（fn）：フィールド上のインスタンスに対するコスト範囲の判定。実コストに加えて
+
+## shared/rules/triggerSuppression.ts
+
+- `isTriggerSuppressed`（fn）：指定プレイヤーのスピリットの指定トリガーが「発揮されない」状態か判定する。
+- `triggerStopped`（fn）：inst の、印刷された見出し（printed）の効果が止められているか
 
 ## shared/rules/uTrigger.ts
 
@@ -1488,8 +1498,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/triggers.ts
 
-- `isTriggerSuppressed`（fn）：selfInstance が持つ、指定イベントの誘発効果を実行する。
-- `summonedByBurst`（fn）：バーストの効果による、owner 側の召喚か（burstSummonOnly の判定。BS17-044）
+- `summonedByBurst`（fn）：selfInstance が持つ、指定イベントの誘発効果を実行する。
 - `fireSummonTrigger`（fn）：『このスピリットの召喚時』効果の発火。解決中だけ GameState.resolvingSummonTriggerPid を立て、
 - `hasGrantedSummonTrigger`（fn）：付与された『召喚時』（継続付与・この個体への一時付与）があるか。効果の中の召喚で、誘発しない件を列に積まないための先読み
 - `revertOncePerTurn`（fn）：「ターンに1回」の消費を戻す（発揮しなかったと分かったとき）。GameEngine の revertActivatedUse の誘発版

@@ -208,23 +208,16 @@
     "effects": [
       {
         "id": "BS09-003-e1",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           1,
           2
         ],
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 2000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amount": 2000
         }
       },
       {

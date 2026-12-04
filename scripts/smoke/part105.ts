@@ -12,6 +12,7 @@ import { bpBuffOf,
     destroySpirit,
     resolveAction,
     runTurnStart,
+    bpGainOf,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { fireTrigger } from "../../server/src/logic/EffectModules"
@@ -135,8 +136,10 @@ console.log("=== BS03-100 武器コレクターのゴドフリー：Lv2-3『ア�
     putNexus(s, "p1", "BS03-113", 0) // 青のネクサス
     putNexus(s, "p1", "BS03-114", 0) // 青のネクサス
     putNexus(s, "p1", "BS01-098", 0) // 赤のネクサス（対象外）
-    fireTrigger(s, "p1", godfrey, "onAttack")
-    assert(bpBuffOf(s, godfrey) === 2000, "青のネクサス2つぶんBP+2000（赤ネクサスはカウントしない）")
+    const beforeAttack = bpGainOf(s, godfrey)
+    s.battle = { attackerInstanceId: godfrey.instanceId, blockerInstanceId: null, directed: false }
+    // 燃えさかる戦場（赤）自身の「アタックしている自分のスピリットを+1000」が乗る。赤ネクサスが数えられていれば+4000になる
+    assert(bpGainOf(s, godfrey) - beforeAttack === 3000, "アタック中は青のネクサス2つぶん+2000と、燃えさかる戦場の+1000（赤ネクサスはカウントしない）")
 }
 
 console.log("=== BS04-039 宝石虫スカラベール：Lv2『自分のアタックステップ』神速持ちがバトル破壊時、コア1個でトラッシュから手札へ ===")

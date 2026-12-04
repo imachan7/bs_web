@@ -15,6 +15,7 @@ import { bpBuffOf,
     effectiveCost,
     getCard,
     runTurnStart,
+    bpGainOf,
 } from "./helpers"
 import { fireTrigger } from "../../server/src/logic/EffectModules"
 
@@ -128,7 +129,7 @@ console.log("=== BS03-067 アルカナプリンセス・アン：アタック時
     s.players.p1.field.spirits.push(arcanaAlly)
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ移行")
     assert(act(s, "p1", { type: "attack", instanceId: anne.instanceId }) === null, "アンでアタック")
-    assert(bpBuffOf(s, anne) === 2000, "「アルカナ」を含む自分2体（アン自身＋オベロ）ぶんBP+2000")
+    assert(bpGainOf(s, anne) === 2000, "「アルカナ」を含む自分2体（アン自身＋オベロ）ぶんBP+2000")
 }
 
 console.log("=== BS03-110 星降る巡礼地：相手のアタックステップ中のみ【光芒】持ちすべて+2000 ===")

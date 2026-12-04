@@ -17,7 +17,10 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { bofuCountFor, matchesFamilyFilter, spiritHasFamily, spiritHasKeywordOrLabel, targetArmorColorCount } from "./keywordState"
 import { entryActive } from "./effectStop"
-import { braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf } from "./level"
+import { firesAs, headingRewritesOn } from "./effectHeading"
+import { triggerStopped } from "./triggerSuppression"
+import { grantReaches } from "./lend"
+import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf } from "./level"
 import { countSymbols, handSizeOf, instanceSymbolCount } from "./symbols"
 import { cardNameContains, fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
 
@@ -427,6 +430,15 @@ export function checkAuraCondition(
         matchesFamilyFilter(board, sourcePid, s, condition.hasOwnFamily),
     )
 }
+// 見出し（書き換え後の側を含む）の間だけ効く。アタックシフト等は firesAs で側が増える
+function headingActiveOn(board: Board, ownerPid: PlayerId, inst: CardInstance, heading: "attack" | "block"): boolean {
+    const sides = firesAs({ trigger: heading === "attack" ? "onAttack" : "onBlock" }, headingRewritesOn(board, ownerPid, inst))
+    const battle = board.battle
+    if (!battle) return false
+    // 「『〜時』効果は発揮されない」は印刷された見出しで照合する（書き換えで別の側に効いても止めない。Q24751）
+    if (triggerStopped(board, ownerPid, inst, heading === "attack" ? "onAttack" : "onBlock")) return false
+    return (sides.includes("attack") && battle.attackerInstanceId === inst.instanceId) || (sides.includes("block") && battle.blockerInstanceId === inst.instanceId)
+}
 // オーラ1件が対象インスタンス（targetOwnerPid が持ち主）に効くか判定する
 export function auraAppliesTo(
     board: Board,
@@ -448,6 +460,7 @@ export function auraAppliesTo(
         if (aura.turn === "opponent" && sourcePid === board.turnPlayer) return false
     }
     if (aura.target === "self") {
+        if (aura.heading !== undefined && !headingActiveOn(board, targetOwnerPid, targetInst, aura.heading)) return false
         // filter は self でも効く（バトル中限定の軸。2026-08-16 SD02-009 で self では無視されていた不具合が判明）
         if (aura.filter && !matchesTarget(board, targetOwnerPid, targetInst, aura.filter, sourceInst.instanceId)) return false
         // 合体中のブレイヴが【合体時】で言う「このスピリット」はホストを指す（BRAVE.md §12.3。BS14-070ダイヤドカリ）
@@ -562,6 +575,32 @@ function eachBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmou
                 if (bpBuffSuppressed && amount > 0) continue
                 noteCoverage(effect, "aura")
                 onAmount(amount)
+            }
+        }
+    }
+    eachLentBpAura(board, ownerPid, inst, onAmount)
+}
+
+// 貸されたブレイヴの見出しつき常時効果（BS23-031 の lendFrom:"sourceBraves"）。「このスピリット」は貸された個体。
+// lendFrom:"self" は借り手自身のブレイヴなので、合体経由の通常の経路で効く
+function eachLentBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmount: (amount: number) => void): void {
+    const player = board.players[ownerPid]
+    const suppressed = isBpBuffSuppressed(board, ownerPid)
+    for (const source of effectSources(board, ownerPid)) {
+        for (const grant of card(source.cardId).effects) {
+            if (grant.kind !== "effectGrant" || grant.lendFrom !== "sourceBraves") continue
+            if (!grantReaches(board, ownerPid, source, grant, inst)) continue
+            const lv = currentLevel(source).level
+            for (const holder of bravesOf(player, source)) {
+                for (const effect of card(holder.cardId).effects) {
+                    if (effect.kind !== "aura" || effect.aura.type !== "bp" || effect.aura.heading !== "attack" || effect.whileCombined !== true) continue
+                    if (effect.levels !== null && !effect.levels.includes(lv)) continue
+                    if (!auraAppliesTo(board, ownerPid, inst, effect.aura, ownerPid, inst)) continue
+                    const amount = auraAmount(board, ownerPid, effect.aura, inst, card(holder.cardId).type, inst)
+                    if (suppressed && amount > 0) continue
+                    noteCoverage(grant, "effectGrant")
+                    onAmount(amount)
+                }
             }
         }
     }

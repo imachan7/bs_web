@@ -1196,24 +1196,22 @@
    },
    {
     "id": "SD22-X01-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      4,
      5
     ],
-    "optional": false,
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": "selfCores"
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amountPer": 1000,
+     "counter": "selfCores",
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
     }
    }
   ],

@@ -1,0 +1,28 @@
+// effectGrant（貸す・付与する効果）が、いま特定の個体に届いているか。
+// 誘発の借用（triggers.ts）と、見出しつきの常時効果の借用（bp.ts の eachBpAura）が同じ判定を通る
+import type { CardInstance, EffectDef, PlayerId } from "../../server/src/type"
+import type { Board } from "../board"
+import { currentLevel, instHasColor, instIsCombined, isVirtualSource } from "./level"
+import { entryActive } from "./effectStop"
+import { matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
+import { cardNameContains, matchesTarget } from "./targetFilter"
+
+type Grant = Extract<EffectDef, { kind: "effectGrant" }>
+
+// granted.condition（発火したイベントの相手を見る条件）は含まない。誘発の側だけが見る
+export function grantReaches(board: Board, owner: PlayerId, source: CardInstance, effect: Grant, target: CardInstance): boolean {
+    if (effect.lentOnly && !isVirtualSource(source)) return false
+    if (effect.whileCombined && !instIsCombined(source)) return false
+    if (!entryActive(board, owner, source, effect, currentLevel(source).level)) return false
+    if (effect.nameIncludes && !cardNameContains(target, effect.nameIncludes)) return false
+    if (effect.colorFilter && !instHasColor(target, effect.colorFilter)) return false
+    if (effect.familyFilter && !matchesFamilyFilter(board, owner, target, effect.familyFilter)) return false
+    if (effect.keywordFilter && !spiritHasKeyword(board, owner, target, effect.keywordFilter)) return false
+    if (effect.filter && !matchesTarget(board, owner, target, effect.filter, source.instanceId)) return false
+    if (effect.phaseTurn) {
+        if (board.phase !== effect.phaseTurn.phase) return false
+        if (effect.phaseTurn.turn === "own" && owner !== board.turnPlayer) return false
+        if (effect.phaseTurn.turn === "opponent" && owner === board.turnPlayer) return false
+    }
+    return true
+}
