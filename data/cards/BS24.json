@@ -513,29 +513,18 @@
    },
    {
     "id": "BS24-007-e2",
-    "kind": "triggered",
-    "trigger": "onBattleStart",
-    "eventTarget": "ignore",
+    "kind": "aura",
     "levels": [
      2,
      3
     ],
-    "optional": false,
-    "action": {
-     "type": "if",
-     "cond": {
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "battle",
+     "amount": 6000,
+     "condition": {
       "firstBattleOfTurn": true
-     },
-     "then": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "bp",
-        "amount": 6000
-       }
-      ],
-      "duration": "battle",
-      "target": "self"
      }
     }
    }

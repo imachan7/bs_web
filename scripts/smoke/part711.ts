@@ -121,8 +121,8 @@ console.log("=== 5. triggered.battleOpponentMatches{combined}（ヴルム Lv2：
         const v = put(s, "p1", VULM, lv2)
         const foe = put(s, "p2", PLAIN_RED, 1)
         if (combined) foe.braveRefs = [{ slot: "single", instanceId: "smoke711-brave" }]
-        s.battle = { attackerInstanceId: v.instanceId, blockerInstanceId: foe.instanceId, directed: false }
         const base = effectiveBp(s, "p1", v)
+        s.battle = { attackerInstanceId: v.instanceId, blockerInstanceId: foe.instanceId, directed: false }
         fireTrigger(s, "p1", v, "onBattleStart", undefined, foe.instanceId)
         assert(effectiveBp(s, "p1", v) === base + (combined ? 10000 : 0), combined ? "相手が合体スピリットならBP+10000" : "相手が合体スピリットでなければBPは増えない")
     }
@@ -133,8 +133,8 @@ console.log("=== 5. triggered.battleOpponentMatches{combined}（ヴルム Lv2：
     const v = put(s, "p1", VULM, lv2)
     const atk = put(s, "p2", PLAIN_RED, 1)
     atk.braveRefs = [{ slot: "single", instanceId: "smoke711-brave" }]
-    s.battle = { attackerInstanceId: atk.instanceId, blockerInstanceId: v.instanceId, directed: false }
     const base = effectiveBp(s, "p1", v)
+    s.battle = { attackerInstanceId: atk.instanceId, blockerInstanceId: v.instanceId, directed: false }
     fireTrigger(s, "p1", v, "onBattleStart", undefined, atk.instanceId)
     assert(effectiveBp(s, "p1", v) === base + 10000, "発生源がブロッカーなら、合体スピリットのアタッカーを見てBP+10000")
 }

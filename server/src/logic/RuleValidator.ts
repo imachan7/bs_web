@@ -33,7 +33,7 @@ import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, handCardBanned, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
-import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount, blockRequiresSameKind, canBlock, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
 import {
@@ -1475,17 +1475,16 @@ export function validateBlock(
     // 複数体ブロック：必要な体数をそろえられないならブロックそのものができない
     // （1体だけ宣言して止まると「1体でブロックできた」ことになってしまう）
     const required = blockRequiredCount(state, attackerPid, attacker, inst)
+    const declared = state.battle.pendingBlockerIds ?? []
+    const isUltimate = (sp: CardInstance): boolean => getCard(sp.cardId).type === "ultimate"
+    // スピリットとアルティメットは混ぜてそろえられない。強制ブロックの個体はアタッカー側の場にいる
+    if (declared.some((id) => { const d = findBattler(state.players[pid], id) ?? findBattler(state.players[attackerPid], id); return d !== undefined && isUltimate(d) !== isUltimate(inst) })) {
+        return "スピリットとアルティメットを混ぜてブロックすることはできません"
+    }
     if (required > 1) {
-        const declared = state.battle.pendingBlockerIds ?? []
-        // スピリットとアルティメットは混ぜてそろえられない（BS26-X07）。同じ種別どうしだけを数える
-        const sameKind = blockRequiresSameKind(state, attackerPid, attacker)
-        const isUltimate = (sp: CardInstance): boolean => getCard(sp.cardId).type === "ultimate"
-        if (sameKind && declared.some((id) => { const d = findBattler(state.players[pid], id); return d !== undefined && isUltimate(d) !== isUltimate(inst) })) {
-            return "スピリットとアルティメットを混ぜてブロックすることはできません"
-        }
         const available = battlers(state.players[pid]).filter(
             (sp) =>
-                (!sameKind || isUltimate(sp) === isUltimate(inst)) &&
+                isUltimate(sp) === isUltimate(inst) &&
                 (sp.instanceId === instanceId ||
                 declared.includes(sp.instanceId) ||
                 canBlock(state, pid, sp, attackerPid, attacker) === null),
