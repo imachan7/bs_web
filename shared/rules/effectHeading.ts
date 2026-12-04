@@ -34,7 +34,7 @@ export function printedSides(e: Headed): HeadingSide[] {
 // 効果エントリ1件の印刷された見出し。誘発のほか、見出しつきの常時効果（aura.heading）も持つ
 export function entryPrintedSides(e: EffectDef): HeadingSide[] {
     if (e.kind === "triggered") return printedSides(e)
-    return e.kind === "aura" && e.aura.heading !== undefined ? [e.aura.heading] : []
+    return e.kind === "aura" && e.aura.heading !== undefined && e.aura.heading !== "battle" ? [e.aura.heading] : []
 }
 
 export function firesAs(e: Headed, rw: HeadingRewrites): HeadingSide[] {

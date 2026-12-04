@@ -24,6 +24,7 @@ import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, keywordGrantTargetMatches } from "./keywordState"
 import { hostsOf, hasKeyword, instColors, bravesOf, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { entryActive, whileEntryHolds } from "./effectStop"
+import { handIgnoresBan } from "./handImmunity"
 import { rensaIgnoresCondition } from "./rensa"
 import { continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
 import { handSizeOf, instanceSymbolCount } from "./symbols"
@@ -888,7 +889,6 @@ export function instCantBlockByCost(board: Board, inst: CardInstance): boolean {
 export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, inst: CardInstance): number {
     const costsOfAttacker = instAllCosts(inst)
     let total = 0
-    let single = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
             const level = currentLevel(source).level
@@ -911,13 +911,12 @@ export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, 
                 const maxCost = constraint.maxCost
                 if (maxCost !== undefined && !costsOfAttacker.some((cost) => cost <= maxCost)) continue
                 if (constraint.filter !== undefined && !matchesTarget(board, attackerPid, inst, constraint.filter, source.instanceId)) continue
-                // count を書いたもの（BS26-071）は複数あれば合計する（Q22609）。書いていない3枚の重複は裁定を確かめていないので、いくつあっても1個
-                if (constraint.count !== undefined) total += constraint.count
-                else single = 1
+                // 重複する（Q22609・Q24150・Q16650・Q3300）
+                total += constraint.count ?? 1
             }
         }
     }
-    return total + single
+    return total
 }
 
 // アタック／ブロックの宣言で、その個体自身のコアをトラッシュに置く個数（attackRequiresCoreToll from:"self"・blockRequiresSelfCoreToll）。
@@ -1404,10 +1403,11 @@ export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyw
 }
 
 // このプレイヤーに掛かっている期間つき効果の内容
-export function timedContentsFor(board: Board, pid: PlayerId): TimedContent[] {
+// fromHand：手札のカードを使えるかを見るとき true（handIgnoresBan）
+export function timedContentsFor(board: Board, pid: PlayerId, fromHand = false): TimedContent[] {
     const open = isBeforeBlockWindow(board)
     return board.timedEffects.flatMap((r) =>
-        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && whileEntryHolds(board, r) ? r.content : [],
+        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && whileEntryHolds(board, r) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType) ? r.content : [],
     )
 }
 
@@ -1420,7 +1420,7 @@ export function isBeforeBlockWindow(board: Board): boolean {
 // 手札のカードを使えない期間つき制約（cantUseHandCardsForPid）に掛かるか。掛かるなら理由、掛からなければ null
 export function handCardBanned(board: Board, pid: PlayerId, cardId: string): string | null {
     const data = card(cardId)
-    for (const c of timedPlayerRules(board, pid)) {
+    for (const c of timedPlayerRules(board, pid, true)) {
         if (c.type !== "cantUseHandCardsForPid") continue
         if (c.cardType !== undefined && data.type !== c.cardType) continue
         if (c.minCost !== undefined && data.cost < c.minCost) continue
@@ -1443,8 +1443,8 @@ export function magicUseWindowDenial(board: Board, pid: PlayerId, cardId: string
 }
 
 // このプレイヤーに掛かっている「このターンの間」の制約
-export function timedPlayerRules(board: Board, pid: PlayerId): PlayerRuleDef[] {
-    return timedContentsFor(board, pid).flatMap((c) => (c.type === "playerRule" && (c.activeWhile === undefined || handSizeOf(board.players[pid]) >= c.activeWhile.handAtLeast) ? [c.rule] : []))
+export function timedPlayerRules(board: Board, pid: PlayerId, fromHand = false): PlayerRuleDef[] {
+    return timedContentsFor(board, pid, fromHand).flatMap((c) => (c.type === "playerRule" && (c.activeWhile === undefined || handSizeOf(board.players[pid]) >= c.activeWhile.handAtLeast) ? [c.rule] : []))
 }
 
 // このバトルの解決方法（比べるもの・勝敗の逆転）
@@ -1454,7 +1454,7 @@ export function timedBattleContents(board: Board): TimedContent[] {
 
 // globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
 // 現在のバトルの role である間だけ。見る側は発生源の持ち主の相手（holderPid の相手側の発生源を走査する）
-export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash", burstCardId?: string): boolean {
+export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash", burstCardId?: string, fromHand = false): boolean {
     if (!board.battle) return false
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     for (const source of effectSources(board, opp)) {
@@ -1463,6 +1463,7 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "battleLockWhileBattling") continue
             const c = effect.constraint
             if (c.lock !== lock) continue
+            if (handIgnoresBan(board, holderPid, fromHand, opp, card(source.cardId).type)) continue
             if (c.colors !== undefined && (burstCardId === undefined || !card(burstCardId).colors.some((col) => c.colors!.includes(col)))) continue
             if (c.uTriggerHitting !== undefined) {
                 if (!uTriggerHittingNow(board, opp, c.uTriggerHitting) || !entryActive(board, opp, source, effect, level)) continue
@@ -1485,18 +1486,18 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
 }
 
 // 期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか
-export function timedFlashLocked(board: Board, pid: PlayerId): boolean {
-    return timedContentsFor(board, pid).some((c) => c.type === "battleLock" && c.lock === "flash") || battleLockedByConstraint(board, pid, "flash")
+export function timedFlashLocked(board: Board, pid: PlayerId, fromHand = false): boolean {
+    return timedContentsFor(board, pid, fromHand).some((c) => c.type === "battleLock" && c.lock === "flash") || battleLockedByConstraint(board, pid, "flash", undefined, fromHand)
 }
 
 // 期間つき効果で、このマジックの色が使用禁止か（cantUseMagicForPid。手札・手元・トラッシュなど使用元は問わない）
 // 色・コストの禁止は使うたびに見る（ユーザー確認 2026-10-31）。cost は印刷コスト
-export function magicColorBanned(board: Board, pid: PlayerId, colors: Color[], cost?: number): boolean {
+export function magicColorBanned(board: Board, pid: PlayerId, colors: Color[], cost?: number, fromHand = false): boolean {
     const foe: PlayerId = pid === "p1" ? "p2" : "p1"
     // globalConstraint "magicOnlyOwnFieldSymbolColors"（BS19-112）：それぞれの自分のフィールドのシンボルと
     // 同じ色のマジックしか使えない。両陣営に効くので、ここから見た自分側（pid）のフィールドで判定する
-    if (hasGlobalConstraint(board, "magicOnlyOwnFieldSymbolColors") && !colors.some((c) => ownFieldSymbolColors(board, pid).has(c))) return true
-    return timedPlayerRules(board, pid).some((r) => {
+    if (hasGlobalConstraint(board, "magicOnlyOwnFieldSymbolColors", (_e, srcPid, src) => !handIgnoresBan(board, pid, fromHand, srcPid, card(src.cardId).type)) && !colors.some((c) => ownFieldSymbolColors(board, pid).has(c))) return true
+    return timedPlayerRules(board, pid, fromHand).some((r) => {
         if (r.type !== "cantUseMagicForPid") return false
         if (Array.isArray(r.colors) && r.colors.some((c) => colors.includes(c))) return true
         if (r.allowColors === "opponentFieldSymbols" && !colors.some((c) => ownFieldSymbolColors(board, pid).has(c))) return true
@@ -1507,8 +1508,8 @@ export function magicColorBanned(board: Board, pid: PlayerId, colors: Color[], c
 }
 
 // 期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない
-export function timedMagicLocked(board: Board, pid: PlayerId): boolean {
-    return timedContentsFor(board, pid).some((c) => c.type === "battleLock" && c.lock === "magic") || battleLockedByConstraint(board, pid, "magic")
+export function timedMagicLocked(board: Board, pid: PlayerId, fromHand = false): boolean {
+    return timedContentsFor(board, pid, fromHand).some((c) => c.type === "battleLock" && c.lock === "magic") || battleLockedByConstraint(board, pid, "magic", undefined, fromHand)
 }
 
 // 期間つき効果でアタック／ブロックできないか

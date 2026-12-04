@@ -33,7 +33,7 @@ import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, handCardBanned, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
-import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount, blockRequiresSameKind, canBlock, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
 import {
@@ -648,10 +648,10 @@ function validateSummonHandDiscard(
 
 // バトル中に手札のカードを使うときの共通検証（フラッシュマジック・神速召喚・kind:"handActivated" の3者で共有。BS15_PLAN.md §7.2）。
 // 優先権を持つプレイヤーのみ／lockFlash 適用中は使えない
-export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: CardType): string | null {
+export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: CardType, fromHand = true): string | null {
     if (!state.isFlashTiming) return "フラッシュタイミングではありません"
     if (pid !== state.priorityPlayer) return "現在フラッシュの優先権がありません"
-    if (isFlashLockedFor(state, pid, cardType)) {
+    if (isFlashLockedFor(state, pid, cardType, fromHand)) {
         return "効果により、フラッシュで手札のカードを使用できません"
     }
     return null
@@ -685,27 +685,27 @@ export function validateUseHandAbility(
 
 // マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
 // 場の効果の制限・カード自身の「自分のターンでは使えない」「ターンに1回」・使用条件（RULES_BATSPI_WIKI §6。#510）
-export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash", paySources?: PaySource[]): string | null {
+export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
     const onlyBy = onlyUsableDenial(state, pid, card.cardId)
     if (onlyBy) return onlyBy
     const player = state.players[pid]
     // battleLock "magic"（BS16-X06）：手札・手元どちらの経路でも「使用」自体を止める。バースト発動は別経路なので掛からない
-    if (timedMagicLocked(state, pid)) return "効果により、このバトルの間マジックを使用できません"
-    if (magicColorBanned(state, pid, card.colors, card.cost)) return "効果により、この色のマジックは使用できません"
+    if (timedMagicLocked(state, pid, fromHand)) return "効果により、このバトルの間マジックを使用できません"
+    if (magicColorBanned(state, pid, card.colors, card.cost, fromHand)) return "効果により、この色のマジックは使用できません"
     // フィールドに発生源があれば、お互いターンに1回しかマジックの効果を使用できない
-    if (hasMagicRestriction(state, pid, "oncePerTurnAll") && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
+    if (hasMagicRestriction(state, pid, "oncePerTurnAll", fromHand) && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
         return "このターンはすでにマジックの効果を使用しているため使用できません"
     }
     // 相手フィールドに発生源があれば、相手はターンに1回しかマジックカードを使用できない（バーストの発動は含まない Q19924）
-    if (hasMagicRestriction(state, pid, "oncePerTurnOpponent") && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
+    if (hasMagicRestriction(state, pid, "oncePerTurnOpponent", fromHand) && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
         return "このターンはすでにマジックカードを使用しているため使用できません"
     }
     // どちらかのフィールドに発生源があれば、お互い指定コスト以下のマジックを使用できない
-    if (hasMagicCostLock(state, card)) {
+    if (hasMagicCostLock(state, card, fromHand ? pid : undefined)) {
         return "このコストのマジックは、場の効果によって使用できません"
     }
     // どちらかのフィールドに発生源があれば、お互い指定色のマジックを使用できない（BS19-066）
-    if (hasMagicColorBan(state, card)) {
+    if (hasMagicColorBan(state, card, fromHand ? pid : undefined)) {
         return "この色のマジックは、場の効果によって使用できません"
     }
     // 相手フィールドに発生源があれば、マジックのコストはすべてリザーブから支払う（フィールドのコアを支払い元にできない）
@@ -723,7 +723,7 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     // 相手フィールドに発生源があれば、自分のフィールドのシンボル色と一致しない色のマジックは使用できない
     const fieldSymbolColors = ownFieldSymbolColors(state, pid)
     if (
-        hasMagicRestriction(state, pid, "colorLockOpponent") &&
+        hasMagicRestriction(state, pid, "colorLockOpponent", fromHand) &&
         !card.colors.some((c) => fieldSymbolColors.has(c))
     ) {
         return "このマジックの色と一致するシンボルが自分のフィールドにないため使用できません"
@@ -731,7 +731,7 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
 
     // 相手フィールドに発生源があれば、**使用者のトラッシュにあるマジックカード**と同じ色を含むマジックは使用できない
     // （colorLockOpponent の裏返し）
-    if (hasMagicRestriction(state, pid, "trashColorLockOpponent")) {
+    if (hasMagicRestriction(state, pid, "trashColorLockOpponent", fromHand)) {
         const lockedColors = new Set<Color>()
         for (const trashed of state.players[pid].trashCards) {
             const t = getCard(trashed)
@@ -822,7 +822,7 @@ export function validateCastMagic(
 
     const useTiming = magicUseTiming(card, !!state.battle, timing)
     if (useTiming === null) return timing === "main" ? "フラッシュタイミングではメイン効果を使用できません" : "このマジックにはその効果がありません"
-    const restricted = magicUseRestriction(state, pid, card, useTiming, paySources)
+    const restricted = magicUseRestriction(state, pid, card, useTiming, paySources, !fromTegamoto)
     if (restricted) return restricted
     const useEntries = card.effects.filter((e) => e.kind === "magic" && e.timing === useTiming)
     if (state.phase === "main" && card.effects.some((e) => e.kind === "castRestriction" && e.notInMainStep)) {
@@ -831,7 +831,7 @@ export function validateCastMagic(
     const windowDenial = magicUseWindowDenial(state, pid, cardId, useTiming)
     if (windowDenial) return windowDenial
     if (state.battle) {
-        const flashError = validateHandFlash(state, pid, fromTegamoto ? undefined : "magic")
+        const flashError = validateHandFlash(state, pid, fromTegamoto ? undefined : "magic", !fromTegamoto)
         if (flashError) return flashError
         if (!card.flash) return "このマジックはフラッシュタイミングで使用できません"
         // 「ブロック宣言後のフラッシュで使えない」。ブロックされているかは blockerInstanceId で見る
@@ -855,7 +855,7 @@ export function validateCastMagic(
         // メインステップからフラッシュ効果を使うことを禁止する
         if (
             useTiming === "flash" &&
-            (hasMagicRestriction(state, pid, "noFlashAll") || hasMagicRestriction(state, pid, "noFlashOpponent"))
+            (hasMagicRestriction(state, pid, "noFlashAll", !fromTegamoto) || hasMagicRestriction(state, pid, "noFlashOpponent", !fromTegamoto))
         ) {
             return "このターン、マジックカードのフラッシュ効果を使用できません"
         }
@@ -1483,17 +1483,16 @@ export function validateBlock(
     // 複数体ブロック：必要な体数をそろえられないならブロックそのものができない
     // （1体だけ宣言して止まると「1体でブロックできた」ことになってしまう）
     const required = blockRequiredCount(state, attackerPid, attacker, inst)
+    const declared = state.battle.pendingBlockerIds ?? []
+    const isUltimate = (sp: CardInstance): boolean => getCard(sp.cardId).type === "ultimate"
+    // スピリットとアルティメットは混ぜてそろえられない。強制ブロックの個体はアタッカー側の場にいる
+    if (declared.some((id) => { const d = findBattler(state.players[pid], id) ?? findBattler(state.players[attackerPid], id); return d !== undefined && isUltimate(d) !== isUltimate(inst) })) {
+        return "スピリットとアルティメットを混ぜてブロックすることはできません"
+    }
     if (required > 1) {
-        const declared = state.battle.pendingBlockerIds ?? []
-        // スピリットとアルティメットは混ぜてそろえられない（BS26-X07）。同じ種別どうしだけを数える
-        const sameKind = blockRequiresSameKind(state, attackerPid, attacker)
-        const isUltimate = (sp: CardInstance): boolean => getCard(sp.cardId).type === "ultimate"
-        if (sameKind && declared.some((id) => { const d = findBattler(state.players[pid], id); return d !== undefined && isUltimate(d) !== isUltimate(inst) })) {
-            return "スピリットとアルティメットを混ぜてブロックすることはできません"
-        }
         const available = battlers(state.players[pid]).filter(
             (sp) =>
-                (!sameKind || isUltimate(sp) === isUltimate(inst)) &&
+                isUltimate(sp) === isUltimate(inst) &&
                 (sp.instanceId === instanceId ||
                 declared.includes(sp.instanceId) ||
                 canBlock(state, pid, sp, attackerPid, attacker) === null),

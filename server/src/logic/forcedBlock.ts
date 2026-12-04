@@ -22,11 +22,11 @@ export function resolveForcedBlock(state: GameState): void {
     const name = getCard(forced.cardId).name
     const reason = canBlock(state, attackerPid, forced, attackerPid, attacker, { ignoreRested: true })
     if (reason) return giveUp(`${name}はブロックできない（${reason}）`)
-    const required = blockRequiredCount(state, attackerPid, attacker)
+    const required = blockRequiredCount(state, attackerPid, attacker, forced)
     if (required > 1) {
         // 複数体ブロック：この個体を1体目として貯め、残りは防御側が宣言する。揃えられないなら宣言ごと不成立
         // （貯めたまま止まるとライフで受けられなくなる）
-        const others = battlers(state.players[defenderPid]).filter((sp) => canBlock(state, defenderPid, sp, attackerPid, attacker) === null).length
+        const others = battlers(state.players[defenderPid]).filter((sp) => (getCard(sp.cardId).type === "ultimate") === (getCard(forced.cardId).type === "ultimate") && canBlock(state, defenderPid, sp, attackerPid, attacker) === null).length
         if (others + 1 < required) return giveUp(`ブロックに必要な${String(required)}体を揃えられない`)
         battle.pendingBlockerIds = [id]
         log(state, `${name}がブロック宣言（あと${String(required - 1)}体）。`)

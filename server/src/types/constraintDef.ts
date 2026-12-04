@@ -14,7 +14,7 @@ export type ConstraintDef =
     | { type: "blockReserveToTrash"; count: number } // このスピリットがアタックしている間、相手はブロックする時にリザーブのコアcount個をトラッシュに置かなければブロックできない（リザーブからだけ払う。26RCB01-050）
     | { type: "blockExhaustSpirit" } // このスピリットがアタックしている間、相手はブロックする時にブロックするスピリット以外の自分の回復状態のスピリット1体を疲労させなければブロックできない（疲労させる個体はブロックする側が選ぶ。いなければブロックできない。26RSD06-X01）
     | { type: "blockRequiresCount"; count: number; ultimateCount?: number } // このスピリットのアタックは、相手がスピリットをcount体そろえてブロック宣言しないとブロックできない（BS10-X03巨蟹武神キャンサード＝2体）。
-    // ultimateCount 指定時は、アルティメットでブロックするならその体数をそろえる（count はスピリット側。スピリットとアルティメットは混ぜられない。BS26-X07）。省略時はスピリットもアルティメットも count 体を数える。
+    // ultimateCount 指定時は、アルティメットでブロックするならその体数をそろえる（count はスピリット側。スピリットとアルティメットは混ぜられない。BS26-X07）。省略時はアルティメット1体でブロックできる（Q494）。
     // count体そろえられないときはブロックそのものができない。宣言は BattleState.pendingBlockerIds に貯まり、
     // そろった時点で**アタック側**がどれとバトルするかを選ぶ（PendingChoice.blockBattlePick。「どれか1体とだけバトルする」）
     | { type: "mustBeAttackTarget"; attackerMinCost: number } // 発生源の持ち主の相手の、コスト attackerMinCost 以上のスピリットは、アタックするとき発生源（複数ならそのどれか）を指定したアタックしかできない（ライフへは不可）。発生源が疲労していても指定できる（2026-10-23 ユーザー確認）。shared/rules/constraints.mustBeAttackTargetIds

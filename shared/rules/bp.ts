@@ -298,6 +298,7 @@ export function checkAuraCondition(
     if (condition === "ownSoulCoreInTrash") {
         return player.soulCore?.zone === "trash"
     }
+    if (typeof condition === "object" && "firstBattleOfTurn" in condition) return board.attacksThisTurn === 1
     if (typeof condition === "object" && "ownAttacksAtLeast" in condition) return board.turnPlayer === sourcePid && board.attacksThisTurn >= condition.ownAttacksAtLeast
     if (condition === "opponentAttackerRefreshed") {
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
@@ -443,7 +444,11 @@ export function checkAuraCondition(
     )
 }
 // 見出し（書き換え後の側を含む）の間だけ効く。アタックシフト等は firesAs で側が増える
-function headingActiveOn(board: Board, ownerPid: PlayerId, inst: CardInstance, heading: "attack" | "block", entry?: { id: string; whileCombined?: true }): boolean {
+function headingActiveOn(board: Board, ownerPid: PlayerId, inst: CardInstance, heading: "attack" | "block" | "battle", entry?: { id: string; whileCombined?: true }): boolean {
+    if (heading === "battle") {
+        const isBattling = board.battle?.attackerInstanceId === inst.instanceId || board.battle?.blockerInstanceId === inst.instanceId
+        return isBattling && !triggerStopped(board, ownerPid, inst, "onBattleStart")
+    }
     const sides = firesAs({ ...(entry && { id: entry.id, whileCombined: entry.whileCombined }), trigger: heading === "attack" ? "onAttack" : "onBlock" }, headingRewritesOn(board, ownerPid, inst))
     const battle = board.battle
     if (!battle) return false

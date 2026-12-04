@@ -1,4 +1,5 @@
 // 覚醒・起動能力・指定アタック・維持コア・フラッシュのロック・代替召喚（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
 import { noteCoverage } from "../coverage"
@@ -644,8 +645,8 @@ export function placedCoresForSummon(
 // ② 相手の継続効果 kind:"flashLockWhileAttackingFamily"（BS07ウィリアンスラッシュ）：
 //    相手の指定系統スピリットがアタックしている間だけ効く
 // cardType＝使おうとしている手札のカードの種別（cardType 指定のロックは、渡された種別と一致するときだけ掛かる）
-export function isFlashLockedFor(board: Board, pid: PlayerId, cardType?: CardType): boolean {
-    if (timedFlashLocked(board, pid)) return true
+export function isFlashLockedFor(board: Board, pid: PlayerId, cardType?: CardType, fromHand = true): boolean {
+    if (timedFlashLocked(board, pid, fromHand)) return true
     const attackerId = board.battle?.attackerInstanceId
     if (attackerId === undefined) return false
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
@@ -655,6 +656,7 @@ export function isFlashLockedFor(board: Board, pid: PlayerId, cardType?: CardTyp
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "flashLockWhileAttackingFamily") continue
+            if (handIgnoresBan(board, pid, fromHand, opp, card(source.cardId).type)) continue
             if (!entryActive(board, opp, source, effect, level)) continue
             if (effect.cardType !== undefined && effect.cardType !== cardType) continue
             if (effect.minSymbols !== undefined && instanceSymbolCount(attacker) < effect.minSymbols) continue
