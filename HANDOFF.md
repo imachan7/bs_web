@@ -34,6 +34,7 @@
 ### 進行中：BS26（92枚。ブランチ `feat/bs26-cards`）
 
 - 設計と単位は [BS26_UNITS.md](./docs/design/BS26_UNITS.md)（u01〜u13、smoke は part1208〜1220）。読みは全行決まっていて確認待ちは無い。各単位のデータは `data/cards/BS26-uNN.json`。全部入ったら `merge-set.ts BS26`
+- **BS26 の後に別の PR**：期間の書いていない『バトル時』の BP+ が誘発のまま値を固定している（15件＋BS26-059-e3。`onBattleStart`＋bp で引ける）。CONFIRMED_RULES 145行のとおり常時にする。#801・#804 はアタック時・ブロック時だけだった。`aura` の `heading` に `battle` を足す形
 - 委譲：Mistral の枠は2つとも12月分を使い切り（402）。agy（Hydrogen＝データだけの u12・u13／Carbon＝それ以外）→ 無理なら Claude サブ
 
 ### 次にやること（2026-11-22 時点。上から順に）
