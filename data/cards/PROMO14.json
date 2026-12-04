@@ -4415,31 +4415,23 @@
       },
       {
         "id": "P14-41-e2",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": null,
         "whileCombined": true,
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 2000,
-              "amountCounter": {
-                "ownSpirits": {
-                  "combined": true,
-                  "kinds": [
-                    "spirit",
-                    "ultimate"
-                  ]
-                }
-              },
-              "countOnce": true
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amountPer": 2000,
+          "counter": {
+            "ownSpiritsMatching": {
+              "combined": true,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
             }
-          ],
-          "duration": "battle",
-          "target": "self"
+          }
         }
       }
     ]

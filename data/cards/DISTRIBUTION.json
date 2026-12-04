@@ -3311,33 +3311,20 @@
    },
    {
     "id": "KF-14-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2,
      3
     ],
-    "optional": false,
-    "action": {
-     "type": "if",
-     "cond": {
-      "count": {
-       "ownSpirits": {
-        "nameContains": "カーネル"
-       }
-      },
-      "atLeast": 1
-     },
-     "then": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "bp",
-        "amount": 5000
-       }
-      ],
-      "duration": "battle",
-      "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 5000,
+     "condition": {
+      "ownSpiritMatches": {
+       "nameContains": "カーネル"
+      }
      }
     }
    },

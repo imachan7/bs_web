@@ -832,30 +832,18 @@
    },
    {
     "id": "SD28-011-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": null,
     "whileCombined": true,
-    "optional": false,
-    "action": {
-     "type": "if",
-     "cond": {
-      "self": {
-       "kinds": [
-        "spirit"
-       ]
-      }
-     },
-     "then": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "bp",
-        "amount": 5000
-       }
-      ],
-      "duration": "battle",
-      "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 5000,
+     "filter": {
+      "kinds": [
+       "spirit"
+      ]
      }
     }
    },

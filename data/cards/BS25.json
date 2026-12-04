@@ -213,24 +213,29 @@
       "atLeast": 1
      },
      "then": {
-      "type": "sequence",
-      "actions": [
-       {
-        "type": "timedEffect",
-        "content": [
-         {
-          "type": "bp",
-          "amount": 5000
-         }
-        ],
-        "duration": "battle",
-        "target": "self"
-       },
-       {
-        "type": "draw",
-        "count": 1
-       }
-      ]
+      "type": "draw",
+      "count": 1
+     }
+    }
+   },
+   {
+    "id": "BS25-003-e4",
+    "kind": "aura",
+    "levels": [
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 5000,
+     "condition": {
+      "ownSpiritMatches": {
+       "kinds": [
+        "ultimate"
+       ]
+      }
      }
     }
    }
@@ -1384,35 +1389,22 @@
    },
    {
     "id": "BS25-016-e6",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2,
      3
     ],
-    "optional": false,
-    "action": {
-     "type": "if",
-     "cond": {
-      "count": {
-       "ownSpirits": {
-        "kinds": [
-         "ultimate"
-        ]
-       }
-      },
-      "atLeast": 1
-     },
-     "then": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "bp",
-        "amount": 10000
-       }
-      ],
-      "duration": "battle",
-      "target": "self"
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 10000,
+     "condition": {
+      "ownSpiritMatches": {
+       "kinds": [
+        "ultimate"
+       ]
+      }
      }
     }
    }
@@ -4509,19 +4501,33 @@
     "action": {
      "type": "uTrigger",
      "count": 1,
-     "hit": [
-      {
-       "type": "timedEffect",
-       "content": [
-        {
-         "type": "bp",
-         "amount": 10000
-        }
-       ],
-       "duration": "battle",
-       "target": "self"
+     "hit": []
+    }
+   },
+   {
+    "id": "BS25-052-e3",
+    "kind": "aura",
+    "levels": [
+     4,
+     5
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 10000,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ]
+     },
+     "condition": {
+      "uTriggerHitting": {
+       "kinds": [
+        "ultimate"
+       ]
       }
-     ]
+     }
     }
    }
   ]
