@@ -419,7 +419,7 @@ export type EffectDefContinuous =
           target: "ownAll" | "self"
           familyFilter?: FamilyFilter
           includeSelf?: boolean // familyFilterに関わらず発生源自身も対象に含む
-          colorFilter?: Color
+          colorFilter?: Color | Color[] // 配列＝OR（多色が二重に数えられないよう1エントリで書く）
           keywordFilter?: Keyword
           combinedFilter?: true
           vanillaFilter?: true
@@ -512,6 +512,7 @@ export type EffectDefContinuous =
               | { ownLifeAtLeast: number }
               | { opponentTrashAtLeast: number } // 相手のトラッシュの枚数
               | { ownAllSpiritsHaveFamily: string[] } // 0体では不成立
+              | { ownAllUltimatesHaveFamily: string[] } // 自分のアルティメットがすべて指定系統のどれかを持つ間。0体では不成立
               | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数
               | { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間（ネクサスも数える。【連鎖：条件《青シンボル》】[青][青] 等。BS25-X01-2）
           sourceMinLevel?: number // 素のレベル（コア数基準。上書き無視）
@@ -812,6 +813,8 @@ export type EffectDefContinuous =
           target: "anyAll" | "ownAll" | "self" // anyAll=両陣営のスピリット／self=発生源自身のみ
           familyFilter?: FamilyFilter
           keywordFilter?: Keyword
+          nameContains?: string
+          combinedOnly?: true // 合体スピリットの『合体アタック時』だけ（【合体時】『アタック時』は入らない）。BS27-028
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {

@@ -1194,10 +1194,11 @@ export function noOpponentTriggerByColor(
 
 // フィールド全体制約 noSummonTriggerByCost（両陣営）：コストがmaxCost以下のスピリットの
 // 『このスピリットの召喚時』効果は発揮されない（BS08共鳴する音叉の塔）。召喚時トリガーの発火直前に判定する
-export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwnerPid?: PlayerId): boolean {
+export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwnerPid?: PlayerId, nexusDeploy = false): boolean {
     // 器AU：endStepLock("summonTrigger")。BS13-081ドリームシール「『自分のエンドステップ』を3回行うまで、
     // 『このスピリットの召喚時』効果は発揮されない」（お互い＝両陣営。BS13_PLAN.md §1 #21と同じ書き分け）
-    if (isEndStepLocked(board, "summonTrigger")) return true
+    if (!nexusDeploy && isEndStepLocked(board, "summonTrigger")) return true
+    const isUltimate = card(inst.cardId).type === "ultimate"
     const costs = instAllCosts(inst)
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
@@ -1205,6 +1206,8 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "noSummonTriggerByCost") continue
+                if (nexusDeploy && effect.constraint.includeNexusDeploy !== true) continue
+                if (!nexusDeploy && effect.constraint.excludeUltimate === true && isUltimate) continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 // side:"opponent"指定時は、発生源の持ち主から見た相手（instOwnerPid）のスピリット/ブレイヴだけを止める
                 // （BS14-088青玉の巨大迷宮Lv2。instOwnerPidが分からなければ安全側＝止めない）
@@ -1218,7 +1221,7 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
                 if (effect.turn === "opponent" && pid === board.turnPlayer) continue
                 const { maxCost } = effect.constraint
                 // maxCost 省略時はコストを問わずすべて止める
-                if (maxCost === undefined || costs.some((cost) => cost <= maxCost)) return true
+                if (maxCost === undefined || nexusDeploy || costs.some((cost) => cost <= maxCost)) return true
             }
         }
     }
@@ -1312,7 +1315,7 @@ function hasImmunityAgainst(
                 const selfOk = effect.includeSelf === true && inst.instanceId === source.instanceId
                 if (!familyOk && !selfOk) continue
             }
-            if (effect.colorFilter && !instHasColor(inst, effect.colorFilter)) continue
+            if (effect.colorFilter && ![effect.colorFilter].flat().some((c) => instHasColor(inst, c))) continue
             // keywordFilter（BS09-055転生の谷Lv2＝【転召】持ち）
             if (effect.keywordFilter && !spiritHasKeyword(board, ownerPid, inst, effect.keywordFilter)) continue
             // combinedFilter（BS10-079そびえる机山群Lv2＝合体スピリットのみ）

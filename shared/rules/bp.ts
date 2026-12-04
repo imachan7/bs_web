@@ -439,8 +439,8 @@ export function checkAuraCondition(
     )
 }
 // 見出し（書き換え後の側を含む）の間だけ効く。アタックシフト等は firesAs で側が増える
-function headingActiveOn(board: Board, ownerPid: PlayerId, inst: CardInstance, heading: "attack" | "block"): boolean {
-    const sides = firesAs({ trigger: heading === "attack" ? "onAttack" : "onBlock" }, headingRewritesOn(board, ownerPid, inst))
+function headingActiveOn(board: Board, ownerPid: PlayerId, inst: CardInstance, heading: "attack" | "block", entry?: { id: string; whileCombined?: true }): boolean {
+    const sides = firesAs({ ...(entry && { id: entry.id, whileCombined: entry.whileCombined }), trigger: heading === "attack" ? "onAttack" : "onBlock" }, headingRewritesOn(board, ownerPid, inst))
     const battle = board.battle
     if (!battle) return false
     // 「『〜時』効果は発揮されない」は印刷された見出しで照合する（書き換えで別の側に効いても止めない。Q24751）
@@ -455,6 +455,7 @@ export function auraAppliesTo(
     aura: AuraDef,
     targetOwnerPid: PlayerId,
     targetInst: CardInstance,
+    entry?: { id: string; whileCombined?: true }, // 見出しが『合体アタック時』かを見分けるため
 ): boolean {
     // phaseTurn は target を問わず適用する（アルカナプリンス・オベロ：target:"self" での使用）
     if (aura.phaseTurn) {
@@ -468,7 +469,7 @@ export function auraAppliesTo(
         if (aura.turn === "opponent" && sourcePid === board.turnPlayer) return false
     }
     if (aura.target === "self") {
-        if (aura.heading !== undefined && !headingActiveOn(board, targetOwnerPid, targetInst, aura.heading)) return false
+        if (aura.heading !== undefined && !headingActiveOn(board, targetOwnerPid, targetInst, aura.heading, entry)) return false
         // filter は self でも効く（バトル中限定の軸。2026-08-16 SD02-009 で self では無視されていた不具合が判明）
         if (aura.filter && !matchesTarget(board, targetOwnerPid, targetInst, aura.filter, sourceInst.instanceId)) return false
         // 合体中のブレイヴが【合体時】で言う「このスピリット」はホストを指す（BRAVE.md §12.3。BS14-070ダイヤドカリ）
@@ -569,7 +570,7 @@ function eachBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmou
                 // 発生源のレベル判定は素の currentLevel を使う（effectiveBp の再帰を避ける）
                 const sourceLevel = currentLevel(source).level
                 if (!entryActive(board, pid, source, effect, sourceLevel)) continue
-                if (!auraAppliesTo(board, pid, source, effect.aura, ownerPid, inst)) {
+                if (!auraAppliesTo(board, pid, source, effect.aura, ownerPid, inst, effect)) {
                     continue
                 }
                 // 相手から当てる常時のBP増減は、【装甲】などで防げる（continuousEffectReaches。2026-11-12）
@@ -603,7 +604,7 @@ function eachLentBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, on
                 for (const effect of card(holder.cardId).effects) {
                     if (effect.kind !== "aura" || effect.aura.type !== "bp" || effect.aura.heading !== "attack" || effect.whileCombined !== true) continue
                     if (effect.levels !== null && !effect.levels.includes(lv)) continue
-                    if (!auraAppliesTo(board, ownerPid, inst, effect.aura, ownerPid, inst)) continue
+                    if (!auraAppliesTo(board, ownerPid, inst, effect.aura, ownerPid, inst, effect)) continue
                     const amount = auraAmount(board, ownerPid, effect.aura, inst, card(holder.cardId).type, inst)
                     if (suppressed && amount > 0) continue
                     noteCoverage(grant, "effectGrant")

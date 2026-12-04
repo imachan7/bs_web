@@ -493,7 +493,7 @@ export function fireTrigger(
     // **self はホストのまま**にする：合体スピリットは1体なので、効果文の「このスピリット」は
     // 合体スピリット＝ホスト側の個体を指す（refresh{target:"self"}・selfBuff などが正しく当たる）。
     // レベル判定だけはブレイヴ側の合体状態のレベル表を引く必要があるので、発生源を持ち回る
-    if (event === "onAttack" || (event === "onBlock" && rewrites.attackToBlock)) delete selfInstance.combinedAttackRepeated
+    if (event === "onAttack" || (event === "onBlock" && (rewrites.attackToBlock || rewrites.combinedAttackToBlock))) delete selfInstance.combinedAttackRepeated
     const entries: { effect: EffectDef; src: CardInstance }[] = [
         ...card.effects.map((e) => ({ effect: bindEntry(e, selfInstance), src: selfInstance })),
         ...(asCard !== undefined ? [] : bravesOf(state.players[owner], selfInstance)).flatMap((b) =>

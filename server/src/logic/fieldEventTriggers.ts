@@ -4,12 +4,13 @@ import { canFireWhileWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWai
 import { levelStillMet } from "./levelRecheck"
 import { timedContentsOn, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
+import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
 import { withEventCards, withEventSubjectCost, withLifeReducedCount } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
-import { currentLevel, findInstanceAnywhere, getCard, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
+import { currentLevel, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
 import { countSpiritsWeighted, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget } from "../../../shared/rules"
 import { findSpiritAny, requestActivationConfirm, resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
@@ -977,6 +978,11 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
     // **スピリット**の召喚時効果を止める）も resolvingSummonTriggerPid（「相手の**スピリット**の
     // 召喚時効果を受けない」）も、どちらもスピリット限定の規則だから
     // 器BS16：fromHand（手札から配置したときのみ発火する条件。effect.fromHandOnly）
+    if (noSummonTriggerByCost(state, inst, ownerPid, true)) {
+        log(state, `${getCard(inst.cardId).name}：配置時効果は発揮されなかった。`)
+        notifyNexusDeployed(state, ownerPid)
+        return
+    }
     fireTrigger(state, ownerPid, inst, "onDeploy", undefined, undefined, undefined, undefined, fromHand === true)
     notifyNexusDeployed(state, ownerPid)
 }

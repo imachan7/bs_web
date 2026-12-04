@@ -543,6 +543,12 @@ export function ownAllSpiritsHaveFamily(board: Board, pid: PlayerId, family: str
     return insts.every((inst) => instFamilies(inst).some((f) => families.includes(f)) && (costIn === undefined || instMatchesCostFilter(inst, { in: costIn })))
 }
 
+export function ownAllUltimatesHaveFamily(board: Board, pid: PlayerId, families: string[]): boolean {
+    const insts = board.players[pid].field.ultimates.filter((inst) => !isTrashWaiting(inst))
+    if (insts.length === 0) return false
+    return insts.every((inst) => instFamilies(inst).some((f) => families.includes(f)))
+}
+
 export function ownAllNexusesHaveFamily(board: Board, pid: PlayerId, family: string): boolean {
     const insts = board.players[pid].field.nexuses
     if (insts.length === 0) return false

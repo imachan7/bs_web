@@ -1,0 +1,239 @@
+[
+  {
+    "cardId": "BS27-003",
+    "name": "リューマン・ランドアックス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにある系統：「竜人」を持つスピリットカード1枚を手札に戻す。\nLv3\n自分のアルティメットが系統：「三龍神」を持つアルティメットしかいない間、自分のアルティメットすべてを、そのアルティメットが持つ最高Lvとして扱う。",
+    "effects": [
+      {
+        "id": "BS27-003-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "cardType": "spirit",
+            "family": "竜人"
+          }
+        }
+      },
+      {
+        "id": "BS27-003-e2",
+        "kind": "levelAs",
+        "levels": null,
+        "target": "ownSpiritsByFamily",
+        "kinds": [
+          "ultimate"
+        ],
+        "treatAs": "max",
+        "sourceLevels": [
+          3
+        ],
+        "condition": {
+          "ownAllUltimatesHaveFamily": [
+            "三龍神"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-020",
+    "name": "甲拳士ムグリ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green",
+      "red"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n自分の赤/緑のスピリットすべては、相手のスピリット/マジックの効果では、フィールドから手札/デッキに戻らない。\nLv1･Lv2･Lv3『お互いのアタックステップ』\nコスト5以上のスピリットすべては回復できない。",
+    "effects": [
+      {
+        "id": "BS27-020-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "colorFilter": [
+          "red",
+          "green"
+        ],
+        "against": "bounce",
+        "toDeck": true,
+        "sourceTypes": [
+          "spirit",
+          "magic"
+        ]
+      },
+      {
+        "id": "BS27-020-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "both",
+        "constraint": {
+          "type": "cantRefresh",
+          "target": {
+            "cost": {
+              "min": 5
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-075",
+    "name": "軍港都市オステア",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2\n『このスピリット/ブレイヴの召喚時』効果と、『このネクサスの配置時』効果は発揮されない。\nLv2：フラッシュ『自分のアタックステップ』\nこのネクサスのコア1個を自分のトラッシュに置くことで、ターンに1回、このネクサスは回復する。",
+    "effects": [
+      {
+        "id": "BS27-075-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noSummonTriggerByCost",
+          "includeNexusDeploy": true,
+          "excludeUltimate": true
+        }
+      },
+      {
+        "id": "BS27-075-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "target": "self",
+            "to": "trash",
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  }
+]

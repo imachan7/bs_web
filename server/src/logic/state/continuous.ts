@@ -35,6 +35,7 @@ import {
     instIsCombined,
     opponentFieldColorCount,
     ownAllSpiritsHaveFamily,
+    ownAllUltimatesHaveFamily,
     spiritHasLabeledKeyword,
     LABELED_KEYWORDS,
     onlyColors,
@@ -836,6 +837,8 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         if (state.players[opponentOf(pid)].trashCards.length < effect.condition.opponentTrashAtLeast) continue
                     } else if ("ownAllSpiritsHaveFamily" in effect.condition) {
                         if (!ownAllSpiritsHaveFamily(state, pid, effect.condition.ownAllSpiritsHaveFamily)) continue
+                    } else if ("ownAllUltimatesHaveFamily" in effect.condition) {
+                        if (!ownAllUltimatesHaveFamily(state, pid, effect.condition.ownAllUltimatesHaveFamily)) continue
                     } else if ("opponentFieldColorsAtLeast" in effect.condition) {
                         // BS15共通器：BS15-047パンクマウス
                         if (
