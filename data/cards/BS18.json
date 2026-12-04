@@ -192,10 +192,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 3000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack",
+     "amount": 3000
     }
    },
    {
@@ -1977,12 +1975,10 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "block",
      "amountPer": 1000,
      "counter": {
       "ownFamily": "機獣"
-     },
-     "filter": {
-      "blocking": true
      }
     }
    }
@@ -2126,10 +2122,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 2000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack",
+     "amount": 2000
     }
    },
    {
@@ -2141,10 +2135,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 2000,
-     "filter": {
-      "blocking": true
-     }
+     "heading": "block",
+     "amount": 2000
     }
    }
   ]

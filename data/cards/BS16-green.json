@@ -433,10 +433,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 10000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack",
+     "amount": 10000
     }
    },
    {

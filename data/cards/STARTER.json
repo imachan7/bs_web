@@ -1111,12 +1111,10 @@
           3
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amount": 2000,
-          "filter": {
-            "attackingOnly": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amount": 2000
         }
       }
     ]
@@ -2167,12 +2165,10 @@
           2
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amount": 2000,
-          "filter": {
-            "attackingOnly": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amount": 2000
         }
       },
       {
@@ -2654,15 +2650,13 @@
           3
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amountPer": 2000,
-          "counter": {
-            "ownKeyword": "kyoka"
-          },
-          "filter": {
-            "attackingOnly": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amountPer": 2000,
+         "counter": {
+          "ownKeyword": "kyoka"
+         }
         }
       },
       {
@@ -3386,12 +3380,10 @@
           2
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amount": 3000,
-          "filter": {
-            "blocking": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "block",
+         "amount": 3000
         }
       },
       {
@@ -3492,12 +3484,10 @@
           3
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amount": 3000,
-          "filter": {
-            "blocking": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "block",
+         "amount": 3000
         }
       }
     ]
@@ -3716,12 +3706,10 @@
           2
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amount": 3000,
-          "filter": {
-            "blocking": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "block",
+         "amount": 3000
         }
       },
       {
@@ -5306,13 +5294,11 @@
           2
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amountPer": 1000,
-          "counter": "ownReserve",
-          "filter": {
-            "attackingOnly": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amountPer": 1000,
+         "counter": "ownReserve"
         }
       }
     ]
@@ -7632,12 +7618,10 @@
           2
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amount": 3000,
-          "filter": {
-            "attackingOnly": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amount": 3000
         }
       },
       {
@@ -8805,12 +8789,10 @@
         2
       ],
       "aura": {
-        "type": "bp",
-        "target": "self",
-        "amount": 1000,
-        "filter": {
-          "blocking": true
-        }
+       "type": "bp",
+       "target": "self",
+       "heading": "block",
+       "amount": 1000
       }
     }
   ]
@@ -8857,12 +8839,10 @@
         2
       ],
       "aura": {
-        "type": "bp",
-        "target": "self",
-        "amount": 2000,
-        "filter": {
-          "blocking": true
-        }
+       "type": "bp",
+       "target": "self",
+       "heading": "block",
+       "amount": 2000
       }
     }
   ]

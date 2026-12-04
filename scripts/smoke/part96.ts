@@ -106,7 +106,7 @@ console.log("=== BS01-149 アタックシフト：『ブロック時』効果が
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
     assert(attacker.tempBpBuff === 0, "アタック宣言前はまだ+0")
     assert(act(s, "p1", { type: "attack", instanceId: attacker.instanceId }) === null, "アタックを宣言する")
-    assert(bpBuffOf(s, attacker) === 4000, "『ブロック時』のBP+4000がアタック時に発揮される")
+    assert(bpGainOf(s, attacker) === 4000, "『ブロック時』のBP+4000がアタック時に発揮される")
 }
 
 console.log("--- アタックシフト適用中は『ブロック時』には発揮されない ---")

@@ -9,11 +9,13 @@ import {
     effectiveBp,
     getCard,
     refreshLevelAsOverrides,
+    resolveAction,
     runTurnStart,
 } from "./helpers"
 import { attachBrave } from "../../server/src/logic/brave"
 import { loadAllCards } from "../../data/loadCards"
 import type { GameState, PlayerId } from "./helpers"
+import { C, attack, board, bp, combine, put as put23, ready, toAttackStep } from "./bs23b2"
 
 const SCOUT = "BS01-004" // ドラグノ偵察兵（赤・コスト2・Lv1/Lv2 とも アタック時 BP+2000）
 const JOW = "BS01-016" // スケルトン・ジョウ（赤・コスト5・Lv2/3 アタック時 相手の回復状態スピリット1体につき BP+1000）
@@ -154,8 +156,7 @@ console.log("=== 7. アタック／ブロック中だけ効く BP+ を持つ全�
     for (const c of loadAllCards()) {
         for (const e of c.effects) {
             if (e.kind !== "aura" || e.aura.type !== "bp" || e.aura.target !== "self") continue
-            const f = e.aura.filter
-            const role = f?.attackingOnly === true ? "attack" : f?.blocking === true ? "block" : undefined
+            const role = e.aura.heading === "attack" ? "attack" : e.aura.heading === "block" ? "block" : undefined
             if (role === undefined) continue
             const s = game(`p1203-all-${e.id}`)
             const lvl = c.levels.find((l) => e.levels === null || e.levels.includes(l.level)) ?? c.levels[0]!
@@ -178,6 +179,52 @@ console.log("=== 7. アタック／ブロック中だけ効く BP+ を持つ全�
         }
     }
     assert(n >= 120, `対象のエントリを全件走査した（${n}件。+0 だったもの ${notApplied}件は条件・数え方が盤面に無いため）`)
+}
+
+console.log("=== 8. アタックシフト：『ブロック時』の常時BP+が、アタックしている間にも効く（追加。Q24527） ===")
+{
+    const swap = (s: GameState, inst: { instanceId: string }): void => {
+        resolveAction(s, "p1", null, { type: "timedEffect", content: [{ type: "triggerSwap", from: "onBlock" }], duration: "turn", side: "own" }, inst.instanceId, undefined, "magic")
+    }
+    const loki2 = (s: GameState) => put(s, "p1", LOKI, getCard(LOKI).levels.find((l) => l.level === 2)!.cores)
+    const asAttacker = (s: GameState, inst: { instanceId: string }): void => {
+        s.battle = { attackerInstanceId: inst.instanceId, blockerInstanceId: null, directed: false }
+    }
+    const s = game("p1203-shift")
+    const loki = loki2(s)
+    const base = effectiveBp(s, "p1", loki)
+    asAttacker(s, loki)
+    assert(effectiveBp(s, "p1", loki) === base, "動かない盤面：書き換えが無ければ、アタック中は『ブロック時』の+1000は乗らない")
+    swap(s, loki)
+    assert(effectiveBp(s, "p1", loki) === base + 1000, "アタックシフトの印があれば、アタック中に+1000")
+    s.battle = { attackerInstanceId: "x", blockerInstanceId: loki.instanceId, directed: false }
+    assert(effectiveBp(s, "p1", loki) === base + 1000, "元の『ブロック時』にも効く（追加。重ねて+2000にはならない）")
+    s.battle = null
+    assert(effectiveBp(s, "p1", loki) === base, "動かない盤面：バトルが無ければ乗らない")
+
+    const s2 = game("p1203-shift-lv1")
+    const loki1 = put(s2, "p1", LOKI, 1)
+    const base1 = effectiveBp(s2, "p1", loki1)
+    swap(s2, loki1)
+    asAttacker(s2, loki1)
+    assert(effectiveBp(s2, "p1", loki1) === base1, "動かない盤面：Lv1 は『ブロック時』の対象Lvでないので、書き換えても+0")
+}
+
+console.log("=== 9. 借用：031 が貸したブレイヴの『アタック時』BP+ は、貸された個体がアタックしている間だけ効く ===")
+if (ready("part1203")) {
+    const s = board("p1203-lend")
+    const f = put23(s, "p1", C.f031, 4)
+    combine(s, "p1", f, C.gornik)
+    const a = put23(s, "p1", C.wingal, 1)
+    const idle = put23(s, "p1", C.wingal, 1)
+    const base = bp(s, "p1", a)
+    assert(bp(s, "p1", a) === base, "動かない盤面：アタックの前は乗らない")
+    toAttackStep(s, "p1")
+    assert(attack(s, "p1", a) === null, "貸された武装がアタック")
+    assert(bp(s, "p1", a) === base + 5000, "貸された個体がアタックしている間は +5000")
+    assert(bp(s, "p1", idle) === base, "動かない盤面：アタックしていない別の貸された個体は +0")
+    f.cores = 2
+    assert(bp(s, "p1", a) === base, "動かない盤面：031 の Lv が下がれば（貸す条件を満たさなくなれば）止まる")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1203）")

@@ -214,12 +214,10 @@
           2
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amount": 2000,
-          "filter": {
-            "attackingOnly": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amount": 2000
         }
       },
       {

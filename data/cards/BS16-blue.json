@@ -189,13 +189,11 @@
           2
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amountPer": 1000,
-          "counter": "opponentHand",
-          "filter": {
-            "attackingOnly": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amountPer": 1000,
+         "counter": "opponentHand"
         }
       }
     ]

@@ -2638,10 +2638,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "block",
      "amount": 8000,
-     "filter": {
-      "blocking": true
-     },
      "condition": {
       "battleOpponentMatches": {
        "combined": true
@@ -6299,12 +6297,10 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 5000,
      "counter": {
       "ownFamily": "地竜"
-     },
-     "filter": {
-      "attackingOnly": true
      }
     }
    }

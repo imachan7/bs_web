@@ -2043,11 +2043,9 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "block",
      "amountPer": 2000,
-     "counter": "opponentFieldSpiritColors",
-     "filter": {
-      "blocking": true
-     }
+     "counter": "opponentFieldSpiritColors"
     }
    },
    {
@@ -2380,11 +2378,9 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "block",
      "amountPer": 3000,
-     "counter": "opponentFieldColors",
-     "filter": {
-      "blocking": true
-     }
+     "counter": "opponentFieldColors"
     }
    },
    {

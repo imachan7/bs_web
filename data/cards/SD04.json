@@ -225,10 +225,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 5000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack",
+     "amount": 5000
     }
    }
   ]
@@ -322,10 +320,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 5000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack",
+     "amount": 5000
     }
    }
   ]
@@ -419,10 +415,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 5000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack",
+     "amount": 5000
     }
    }
   ]
@@ -516,10 +510,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 5000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack",
+     "amount": 5000
     }
    }
   ]

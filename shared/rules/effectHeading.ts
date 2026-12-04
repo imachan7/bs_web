@@ -5,7 +5,7 @@
 // 書き換えはすべて「追加」で、元の見出しでも発揮する（Q24527 アタックシフト・Q1953 ドラグノ近衛兵・Q24677 ブレイブチャージ）。
 // 「アタック時効果になる」（印刷の側を変える）効果は今のプールに無い。出たら printedSides の側に足す
 import { noteCoverage } from "../coverage"
-import type { CardInstance, PlayerId, TriggerEvent } from "../../server/src/type"
+import type { CardInstance, EffectDef, PlayerId, TriggerEvent } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectSources, currentLevel } from "./level"
@@ -23,6 +23,12 @@ export function printedSides(e: Headed): HeadingSide[] {
     if (e.trigger === "onBlock") return ["block"]
     if (e.heading === "attackOrBlock") return ["attack", "block"]
     return e.heading !== undefined ? [e.heading] : []
+}
+
+// 効果エントリ1件の印刷された見出し。誘発のほか、見出しつきの常時効果（aura.heading）も持つ
+export function entryPrintedSides(e: EffectDef): HeadingSide[] {
+    if (e.kind === "triggered") return printedSides(e)
+    return e.kind === "aura" && e.aura.heading !== undefined ? [e.aura.heading] : []
 }
 
 export function firesAs(e: Headed, rw: HeadingRewrites): HeadingSide[] {

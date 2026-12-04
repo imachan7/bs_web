@@ -40,12 +40,10 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 1000,
      "counter": {
       "ownColor": "red"
-     },
-     "filter": {
-      "attackingOnly": true
      }
     }
    }

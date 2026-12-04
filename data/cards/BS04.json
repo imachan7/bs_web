@@ -44,9 +44,7 @@
      "type": "bp",
      "target": "self",
      "amount": 2000,
-     "filter": {
-      "attackingOnly": true
-     },
+     "heading": "attack",
      "condition": {
       "ownSpiritMatches": {
        "keyword": "awaken"
@@ -110,9 +108,7 @@
      "type": "bp",
      "target": "self",
      "amount": 1000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack"
     }
    }
   ]
@@ -402,9 +398,7 @@
      "type": "bp",
      "target": "self",
      "amount": 2000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack"
     }
    }
   ]
@@ -461,9 +455,7 @@
      "type": "bp",
      "target": "self",
      "amount": 5000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack"
     }
    },
    {
@@ -1292,9 +1284,7 @@
      "target": "self",
      "amountPer": 1000,
      "counter": "opponentTrashCores",
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack"
     }
    }
   ]
@@ -1464,27 +1454,22 @@
   "effects": [
    {
     "id": "BS04-024-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      1,
      2
     ],
-    "condition": {
-     "firstAttackOfTurn": true
-    },
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 2000
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 2000,
+     "condition": {
+      "not": {
+       "ownAttacksAtLeast": 2
       }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+     }
+    }
    }
   ]
  },

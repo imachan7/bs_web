@@ -4123,12 +4123,10 @@
           2
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amount": 3000,
-          "filter": {
-            "blocking": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "block",
+         "amount": 3000
         }
       },
       {
@@ -4448,12 +4446,10 @@
           2
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amount": 5000,
-          "filter": {
-            "blocking": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "block",
+         "amount": 5000
         }
       }
     ]

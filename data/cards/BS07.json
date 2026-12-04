@@ -135,14 +135,12 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 1000,
      "counter": {
       "enemyCost": {
        "max": 3
       }
-     },
-     "filter": {
-      "attackingOnly": true
      }
     }
    }
@@ -478,12 +476,10 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 1000,
      "counter": {
       "ownFamily": "勇傑"
-     },
-     "filter": {
-      "attackingOnly": true
      }
     }
    },
@@ -1976,10 +1972,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 3000,
-     "filter": {
-      "blocking": true
-     }
+     "heading": "block",
+     "amount": 3000
     }
    }
   ]
@@ -2276,10 +2270,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 3000,
-     "filter": {
-      "blocking": true
-     }
+     "heading": "block",
+     "amount": 3000
     }
    }
   ]

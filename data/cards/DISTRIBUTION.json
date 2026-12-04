@@ -691,10 +691,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 3000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack",
+     "amount": 3000
     }
    },
    {
@@ -864,10 +862,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 3000,
-     "filter": {
-      "blocking": true
-     }
+     "heading": "block",
+     "amount": 3000
     }
    }
   ]

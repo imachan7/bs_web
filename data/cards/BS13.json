@@ -2424,12 +2424,10 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 1000,
      "counter": {
       "ownFamily": "遊精"
-     },
-     "filter": {
-      "attackingOnly": true
      }
     }
    }
@@ -2596,11 +2594,9 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 1000,
-     "counter": "selfCores",
-     "filter": {
-      "attackingOnly": true
-     }
+     "counter": "selfCores"
     }
    }
   ]
@@ -3963,14 +3959,12 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "block",
      "amountPer": 2000,
      "counter": {
       "ownFamily": [
        "甲竜"
       ]
-     },
-     "filter": {
-      "blocking": true
      }
     }
    }
@@ -4201,11 +4195,9 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "block",
      "amountPer": 5000,
-     "counter": "battlingOpponentSymbols",
-     "filter": {
-      "blocking": true
-     }
+     "counter": "battlingOpponentSymbols"
     }
    }
   ],

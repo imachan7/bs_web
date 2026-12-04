@@ -75,10 +75,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 1000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack",
+     "amount": 1000
     }
    }
   ]
@@ -1689,11 +1687,9 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 1000,
-     "counter": "ownReserve",
-     "filter": {
-      "attackingOnly": true
-     }
+     "counter": "ownReserve"
     }
    }
   ]
@@ -1975,12 +1971,10 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 1000,
      "counter": {
       "ownFamily": "爪鳥"
-     },
-     "filter": {
-      "attackingOnly": true
      }
     }
    },
@@ -2446,10 +2440,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 5000,
-     "filter": {
-      "blocking": true
-     }
+     "heading": "block",
+     "amount": 5000
     }
    }
   ]
@@ -2500,11 +2492,9 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "block",
      "amountPer": 1000,
-     "counter": "ownNexuses",
-     "filter": {
-      "blocking": true
-     }
+     "counter": "ownNexuses"
     }
    }
   ]
@@ -2613,12 +2603,10 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "block",
      "amountPer": 1000,
      "counter": {
       "ownFamily": "巨獣"
-     },
-     "filter": {
-      "blocking": true
      }
     }
    },
@@ -3701,12 +3689,10 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 1000,
      "counter": {
       "ownNameIncludes": "アルカナ"
-     },
-     "filter": {
-      "attackingOnly": true
      }
     }
    },
@@ -4058,10 +4044,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 1000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack",
+     "amount": 1000
     }
    }
   ]
@@ -5048,10 +5032,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 2000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack",
+     "amount": 2000
     }
    }
   ]
@@ -5101,11 +5083,9 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 1000,
-     "counter": "ownNexuses",
-     "filter": {
-      "attackingOnly": true
-     }
+     "counter": "ownNexuses"
     }
    },
    {
@@ -5117,11 +5097,9 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 1000,
-     "counter": "allNexuses",
-     "filter": {
-      "attackingOnly": true
-     }
+     "counter": "allNexuses"
     }
    }
   ]
@@ -5499,12 +5477,10 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 1000,
      "counter": {
       "ownNexusColor": "blue"
-     },
-     "filter": {
-      "attackingOnly": true
      }
     }
    }

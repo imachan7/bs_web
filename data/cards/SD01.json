@@ -198,12 +198,10 @@
           2
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amount": 2000,
-          "filter": {
-            "attackingOnly": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amount": 2000
         }
       }
     ]
@@ -1014,12 +1012,10 @@
           2
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amount": 2000,
-          "filter": {
-            "blocking": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "block",
+         "amount": 2000
         }
       }
     ]
@@ -1220,12 +1216,10 @@
           2
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amount": 3000,
-          "filter": {
-            "blocking": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "block",
+         "amount": 3000
         }
       },
       {

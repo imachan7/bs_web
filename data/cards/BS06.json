@@ -374,12 +374,10 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 1000,
      "counter": {
       "ownFamily": "地竜"
-     },
-     "filter": {
-      "attackingOnly": true
      }
     }
    }
@@ -469,10 +467,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 4000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack",
+     "amount": 4000
     }
    }
   ]
@@ -1863,12 +1859,10 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 1000,
      "counter": {
       "ownFamily": "樹魔"
-     },
-     "filter": {
-      "attackingOnly": true
      }
     }
    }
@@ -2476,11 +2470,9 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "block",
      "amountPer": 1000,
-     "counter": "ownExhausted",
-     "filter": {
-      "blocking": true
-     }
+     "counter": "ownExhausted"
     }
    }
   ]
@@ -2746,10 +2738,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 4000,
-     "filter": {
-      "blocking": true
-     }
+     "heading": "block",
+     "amount": 4000
     }
    }
   ]
@@ -2801,12 +2791,10 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "block",
      "amountPer": 1000,
      "counter": {
       "ownKeyword": "armor"
-     },
-     "filter": {
-      "blocking": true
      }
     }
    },
@@ -3374,12 +3362,10 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 1000,
      "counter": {
       "anyNameIncludes": "アルカナ"
-     },
-     "filter": {
-      "attackingOnly": true
      }
     }
    },

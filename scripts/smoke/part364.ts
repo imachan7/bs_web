@@ -209,7 +209,7 @@ console.log("=== 1. 新旧一致：selfBuff を持つ全カード（変換後の
         for (const a of found) entries.push({ cardId: c.cardId, action: a })
     }
     // BS16-024 は『自分のアタックステップ』見出しの継続効果としてオーラへ移したので 82-1
-    assert(entries.length === 71, `期間つきの「このスピリットをBP+」は71件（実際${entries.length}件。アタック時・ブロック時の期間なしの BP+ は常時効果へ移した）`)
+    assert(entries.length === 70, `期間つきの「このスピリットをBP+」は70件（実際${entries.length}件。アタック時・ブロック時の期間なしの BP+ は常時効果へ移した）`)
     assert(!JSON.stringify(ALL_CARDS.map((c) => c.effects)).includes('"type":"selfBuff"'), "カードデータに旧 selfBuff は残っていない")
 
     let mismatches = 0

@@ -1204,10 +1204,10 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 1000,
      "counter": "selfCores",
      "filter": {
-      "attackingOnly": true,
       "kinds": [
        "ultimate"
       ]

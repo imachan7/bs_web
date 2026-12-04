@@ -5,6 +5,7 @@ import { Phase, AuraCounter, AuraCondition, ResolvedTargetFilter } from "../type
 export interface AuraDef {
     type: "bp"
     target: "self" | "ownAll" | "chosenInstance" // 発生源自身のみ / 発生源の持ち主のスピリットすべて / targetChoiceLendThisTurn で選んだ1体だけ（発生源は仮想発生源）
+    heading?: "attack" | "block" // 効果文の見出し「このスピリットのアタック時／ブロック時」。書き換え（アタックシフト等）は firesAs で足す。target:"self" 専用
     filter?: ResolvedTargetFilter // 対象の絞り込み。battling／attacking／blocking／inBattle の軸は target:"self" でも効く（phaseTurn・turn と同じく target を問わない）
     amount?: number // 固定量（condition と併用可）
     amountPer?: number // counter × amountPer の可変量

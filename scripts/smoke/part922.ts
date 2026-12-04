@@ -12,7 +12,7 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(LUTE).name === "光輝の勇者皇リュート", "LUTEは光輝の勇者皇リュート")
     assert(getCard(ATTACKER).name === "ロクケラトプス", "ATTACKERはロクケラトプス")
     const sphere = getCard(SPHERE)
-    assert(sphere.name === "スフィアロイド" && sphere.effects.some((e) => e.kind === "aura" && e.aura.filter?.blocking === true && JSON.stringify(e.levels) === "[2]"), "SPHEREはLv2だけのブロック中BP+を持つ")
+    assert(sphere.name === "スフィアロイド" && sphere.effects.some((e) => e.kind === "aura" && e.aura.heading === "block" && JSON.stringify(e.levels) === "[2]"), "SPHEREはLv2だけのブロック中BP+を持つ")
 }
 
 function blockScene(interactive: boolean): { s: GameState; sphere: ReturnType<typeof createInstance> } {

@@ -191,13 +191,11 @@
           2
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amountPer": 2000,
-          "counter": "ownBraveSpirits",
-          "filter": {
-            "attackingOnly": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amountPer": 2000,
+         "counter": "ownBraveSpirits"
         }
       },
       {
@@ -388,12 +386,10 @@
         ],
         "whileCombined": true,
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amount": 10000,
-          "filter": {
-            "attackingOnly": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amount": 10000
         }
       }
     ]
@@ -554,15 +550,13 @@
           3
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amountPer": 3000,
-          "counter": {
-            "ownFamily": "古竜"
-          },
-          "filter": {
-            "attackingOnly": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "attack",
+         "amountPer": 3000,
+         "counter": {
+          "ownFamily": "古竜"
+         }
         }
       }
     ]
@@ -2441,13 +2435,11 @@
           3
         ],
         "aura": {
-          "type": "bp",
-          "target": "self",
-          "amountPer": 3000,
-          "counter": "battlingOpponentCombinedSymbols",
-          "filter": {
-            "blocking": true
-          }
+         "type": "bp",
+         "target": "self",
+         "heading": "block",
+         "amountPer": 3000,
+         "counter": "battlingOpponentCombinedSymbols"
         }
       }
     ]

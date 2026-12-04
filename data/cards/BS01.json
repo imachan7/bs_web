@@ -160,10 +160,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 2000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack",
+     "amount": 2000
     }
    }
   ]
@@ -452,10 +450,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 4000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack",
+     "amount": 4000
     }
    }
   ]
@@ -788,11 +784,9 @@
     "aura": {
      "type": "bp",
      "target": "self",
+     "heading": "attack",
      "amountPer": 1000,
-     "counter": "readyEnemies",
-     "filter": {
-      "attackingOnly": true
-     }
+     "counter": "readyEnemies"
     }
    }
   ]
@@ -954,10 +948,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 4000,
-     "filter": {
-      "attackingOnly": true
-     }
+     "heading": "attack",
+     "amount": 4000
     }
    }
   ]
@@ -3740,10 +3732,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 1000,
-     "filter": {
-      "blocking": true
-     }
+     "heading": "block",
+     "amount": 1000
     }
    }
   ]
@@ -3845,10 +3835,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 4000,
-     "filter": {
-      "blocking": true
-     }
+     "heading": "block",
+     "amount": 4000
     }
    }
   ]
@@ -4522,10 +4510,8 @@
     "aura": {
      "type": "bp",
      "target": "self",
-     "amount": 6000,
-     "filter": {
-      "blocking": true
-     }
+     "heading": "block",
+     "amount": 6000
     }
    }
   ]
