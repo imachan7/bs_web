@@ -1,10 +1,10 @@
 // 召喚を止める禁止の問い合わせ。召喚の制限は効果文に「通常の召喚」と書かれていなければ、効果による召喚にも効く
 // （2026-10-29 ユーザー確認。docs/design/EFFECT_GATE.md §4 PR 2a）。新しい禁止はここへ足す
 import { noteCoverage } from "../../../shared/coverage"
-import { onlyUsableDenial, effectSources, isVanillaCard, timedPlayerRules, trashFrozen } from "../../../shared/rules"
+import { onlyUsableDenial, effectSources, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { braveCombineCandidates } from "../../../shared/summon"
-import type { CardData, GameState, PlayerId } from "../type"
+import type { CardData, EffectCounter, GameState, PlayerId, ResolvedTargetFilter } from "../type"
 import type { IfCond } from "../types/effectAction"
 import { countEffectCounter } from "./EffectModules"
 import { currentLevel, getCard, opponentOf } from "./GameState"
@@ -53,8 +53,6 @@ function globalConstraintsOf(state: GameState, pid: PlayerId, type: string, with
 // 支払いの前に呼ぶこと。破壊待機のスピリットは場に残っているので countEffectCounter がそのまま数える（A6）
 // summonConditionIgnore（SD28-007）は、バースト効果による召喚（from:"burst"）には効かない（Q19740）
 export function summonConditionMet(state: GameState, pid: PlayerId, card: CardData, from: SummonAttempt["from"] = "hand"): boolean {
-    const met = (c: IfCond): boolean =>
-        "allOf" in c ? c.allOf.every(met) : "anyOf" in c ? c.anyOf.some(met) : "count" in c ? ((n) => (c.atLeast === undefined || n >= c.atLeast) && (c.atMost === undefined || n <= c.atMost))(countEffectCounter(state, pid, null, c.count)) : false
     if (card.summonCondition === undefined) return true
     if (from !== "burst") {
         for (const source of effectSources(state, pid)) {
@@ -68,6 +66,54 @@ export function summonConditionMet(state: GameState, pid: PlayerId, card: CardDa
             }
         }
     }
+    let countOwnUltimatesAsSpirits = false
+    let minSpiritCost: number | undefined
+    if (card.type === "ultimate") {
+        for (const source of effectSources(state, pid)) {
+            for (const effect of getCard(source.cardId).effects) {
+                if (effect.kind !== "summonConditionUltimatesAsSpirits") continue
+                if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                if (effect.familyFilter !== undefined) {
+                    const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
+                    if (!wanted.some((f) => card.family.includes(f))) continue
+                }
+                noteCoverage(effect, "summonConditionUltimatesAsSpirits")
+                countOwnUltimatesAsSpirits = true
+            }
+        }
+        for (const p of ["p1", "p2"] as const) {
+            for (const { effect } of globalConstraintsOf(state, p, "summonConditionExcludeSpiritCost", true)) {
+                if (effect.phase !== undefined && state.phase !== effect.phase) continue
+                if (effect.turn === "own" && state.turnPlayer !== p) continue
+                if (effect.turn === "opponent" && state.turnPlayer === p) continue
+                noteCoverage(effect, "globalConstraint")
+                const reqMin = effect.constraint.maxCost + 1
+                minSpiritCost = minSpiritCost === undefined ? reqMin : Math.max(minSpiritCost, reqMin)
+            }
+        }
+    }
+    const countForCondition = (counter: EffectCounter): number => {
+        if (typeof counter === "object" && "ownSpirits" in counter && (countOwnUltimatesAsSpirits || minSpiritCost !== undefined)) {
+            const baseFilter = counter.ownSpirits as unknown as ResolvedTargetFilter
+            const baseKinds = baseFilter.kinds ?? ["spirit"]
+            const kinds: ("spirit" | "ultimate")[] =
+                countOwnUltimatesAsSpirits && baseKinds.includes("spirit") && !baseKinds.includes("ultimate") ? [...baseKinds, "ultimate"] : baseKinds
+            const filter: ResolvedTargetFilter = kinds === baseKinds ? baseFilter : { ...baseFilter, kinds }
+            return countSpiritsWeighted(
+                state,
+                pid,
+                pid,
+                (s) =>
+                    matchesTarget(state, pid, s, filter) &&
+                    (minSpiritCost === undefined || getCard(s.cardId).type === "ultimate" || instMatchesCostFilter(s, { min: minSpiritCost })),
+                undefined,
+                filter,
+            )
+        }
+        return countEffectCounter(state, pid, null, counter)
+    }
+    const met = (c: IfCond): boolean =>
+        "allOf" in c ? c.allOf.every(met) : "anyOf" in c ? c.anyOf.some(met) : "count" in c ? ((n) => (c.atLeast === undefined || n >= c.atLeast) && (c.atMost === undefined || n <= c.atMost))(countForCondition(c.count)) : false
     return met(card.summonCondition)
 }
 

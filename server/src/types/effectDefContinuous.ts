@@ -207,6 +207,13 @@ export type EffectDefContinuous =
           thenReturnCauseToDeckBottom?: true // 破壊済みならno-op
       }
     | {
+          // Q22605：相手のデッキ破棄効果で指定種別の札が破棄された時点で残りの破棄を止め、このターンの間デッキを破棄されない状態にする
+          id: string
+          kind: "deckMillStopOnType"
+          levels: number[] | null
+          cardType: CardType
+      }
+    | {
           id: string
           kind: "globalConstraint"
           levels: number[] | null
@@ -418,6 +425,14 @@ export type EffectDefContinuous =
           levels: number[] | null
           colorFilter?: Color
           maxPrintedCost?: number // カードに書かれたコストがこの値以下のものだけ（Q19191・Q19197。効果でコストが変わっていても印刷のコストで見る）
+      }
+    | {
+          // Q22600・Q22601：召喚条件の判定でだけ自分のアルティメットもスピリットに含めて数え、スピリット対象の他効果には当たらない
+          id: string
+          kind: "summonConditionUltimatesAsSpirits"
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          familyFilter?: FamilyFilter
       }
     | {
           // familyFilter の自分のアルティメットの究極シンボルを color のシンボルとしても扱う（SD28-007）。シンボルの数は変えない

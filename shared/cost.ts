@@ -619,6 +619,7 @@ export function costSetOverride(
             // ここで除外しないと、そのカードが**場に出たとたん**（BS10-059は絞り込みを持たないため）
             // あらゆるカードのコストを置換してしまう
             if (effect.scope === "self") continue
+            if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
             // BS15共通器：虚神（フィールド発生源版。effectSources(board, pid) は pid 自身の発生源なので、
             // source の持ち主は常に pid と一致する）

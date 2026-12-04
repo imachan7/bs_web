@@ -231,6 +231,12 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
         // バトル中のみ有効：フラグを立て、バトル終了直後にターン終了処理側で強制実行する
         if (!state.battle) {
+            if (action.alsoOutsideBattle && state.phase === "attack") {
+                if (action.ifOwnLifeAtMost === undefined) delete state.endAttackStepLifeCheck
+                state.endAttackStepAfterBattle = true
+                log(state, `${sourceName}：このターンのアタックステップを終了する。`)
+                return
+            }
             log(state, `${sourceName}：バトルが発生していないため使用できなかった。`)
             return
         }

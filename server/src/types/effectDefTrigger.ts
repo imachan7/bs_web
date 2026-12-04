@@ -313,6 +313,7 @@ export type EffectDefTrigger =
               | { burstSummonedSpirit: true } // ownBurstActivated 限定。そのバースト効果の解決で自分のスピリットが召喚された
               | { burstEvent: FieldEvent } // ownBurstActivated 限定。発動したバーストのバースト条件（kind:"burst" の event）
               | { ownBurstSet: boolean } // false 指定時はしていない間だけ
+              | { lifeReducedAtLeast: number } // Q22606：1度の減少数で見る
           repeatPerCount?: boolean // ownFunsaiMilled | opponentHandAdded | opponentCorePlaced | opponentLifeCoreFromVoid 用。実カウント数ぶんアクションを繰り返す
           countMode?: "cores" | "funsaiSpirits" // ownSpiritCoresRemovedByOpponent 限定。repeatPerCount の回数を「取り除かれたコア数」にする
           // "funsaiSpirits"：event: "ownFunsaiMilled" 限定。回数を直前の【粉砕】で破棄したスピリット枚数にする

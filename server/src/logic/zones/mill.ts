@@ -226,6 +226,19 @@ export function millDeck(
                 log(state, `${player.name}：このターンの間、デッキは相手の効果で破棄されない。`)
                 break
             }
+            const fieldProtects = effectSources(state, pid).some((source) =>
+                getCard(source.cardId).effects.some((e) => {
+                    if (e.kind !== "deckMillStopOnType" || e.cardType !== getCard(cardId).type) return false
+                    if (!entryActive(state, pid, source, e, currentLevel(source).level)) return false
+                    noteCoverage(e, "deckMillStopOnType")
+                    return true
+                }),
+            )
+            if (fieldProtects) {
+                recordPlayerRule(state, pid, { type: "noDeckMill", by: "any" })
+                log(state, `${player.name}：このターンの間、デッキは破棄されない。`)
+                break
+            }
         }
     }
     const actual = milled.length

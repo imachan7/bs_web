@@ -133,6 +133,7 @@ export type EffectDefCost =
           // costSetOverrideはeffectSources(board, usingPid)＝自分の発生源しか見ないため、「相手のカードのコストを◯にする」は構造上表現できない
           kind: "costMod"
           levels: number[] | null
+          lentOnly?: boolean
           mode: "set"
           setTo: number // 置換後のコスト値（2026-07-26に旧amountから改名。「+5」と読み違えないため）。setToCounter指定時は無視される
           setToCounter?: "ownLife" // 指定時はsetToでなく、その時点の値を置換後のコストにする

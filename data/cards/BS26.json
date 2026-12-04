@@ -1,0 +1,7620 @@
+[
+ {
+  "cardId": "BS26-001",
+  "name": "スターリー・リューマン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red"
+  ],
+  "family": [
+   "竜人",
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nお互いの効果で、系統：「星竜」を持つ自分のスピリットすべてのコアは0個にならない。\nLv1･Lv2『このスピリットのブロック時』\nBP6000以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BS26-001-e1",
+    "kind": "globalConstraint",
+    "levels": [
+     1,
+     2
+    ],
+    "constraint": {
+     "type": "coresProtected",
+     "side": "own",
+     "filter": {
+      "family": "星竜"
+     },
+     "causes": [
+      "effect"
+     ],
+     "leaveAtLeast": 1
+    }
+   },
+   {
+    "id": "BS26-001-e2",
+    "kind": "triggered",
+    "trigger": "onBlock",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 6000
+     }
+    },
+    "eventTarget": "ignore"
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-002",
+  "name": "ドラゴ・スピーダー",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "翼竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\n【合体時】Lv2･Lv3『このスピリットの合体アタック時』\n回復状態の相手のスピリット/アルティメット1体を指定し、そのスピリット/アルティメットにアタックできる。",
+  "effects": [
+   {
+    "id": "BS26-002-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "action": {
+     "type": "draw",
+     "count": 1
+    },
+    "optional": false
+   },
+   {
+    "id": "BS26-002-e2",
+    "kind": "constraint",
+    "levels": [
+     2,
+     3
+    ],
+    "whileCombined": true,
+    "constraint": {
+     "type": "canDirectAttack",
+     "targetFilter": "recovered",
+     "includeUltimate": true
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-003",
+  "name": "プテラ戦闘機",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "空牙"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "手札にあるこのスピリットカードは、自分のUトリガーがガードされたとき、コストを支払わずに召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n相手の合体スピリットのブレイヴ1つを破壊する。",
+  "effects": [
+   {
+    "id": "BS26-003-e1",
+    "kind": "freeSummonFromHand",
+    "event": "ownUTriggerGuarded",
+    "levels": null
+   },
+   {
+    "id": "BS26-003-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroyBrave"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-004",
+  "name": "アロブレーダー",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\nBP4000以下の相手のスピリット1体を破壊する。\n【合体時】Lv2『このスピリットの合体アタック時』\nこのスピリットの「BP破壊効果」の上限を+6000する。",
+  "effects": [
+   {
+    "id": "BS26-004-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 4000
+     }
+    }
+   },
+   {
+    "id": "BS26-004-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "uTriggerDestroyBpBonus",
+       "amount": 6000
+      }
+     ],
+     "duration": "battle",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-005",
+  "name": "プレアデス・ロックドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "星将",
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nこのターンの間、このスピリット以外の系統：「星将」を持つ自分のスピリット1体に赤のシンボル1つを追加する。\n【合体時】Lv3『自分のアタックステップ』\nこのスピリットに赤のシンボル1つを追加する。",
+  "effects": [
+   {
+    "id": "BS26-005-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "symbolAdd",
+       "color": "red",
+       "count": 1
+      }
+     ],
+     "duration": "turn",
+     "side": "own",
+     "count": 1,
+     "filter": {
+      "family": "星将",
+      "excludeSelf": true
+     }
+    }
+   },
+   {
+    "id": "BS26-005-e2",
+    "kind": "symbolAddGrant",
+    "levels": [
+     3
+    ],
+    "whileCombined": true,
+    "target": "self",
+    "color": "red",
+    "count": 1,
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-006",
+  "name": "炎竜将イフリート",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "星将",
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「光導」/「星魂」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nこの効果で系統：「光導」を持つブレイヴが召喚されたとき、このターンの間、系統：「星将」を持つ自分のスピリットすべてに赤のシンボル1つを追加する。\n【合体時】Lv2･Lv3『このスピリットの合体アタック時』\nこのスピリットのBP以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BS26-006-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "summon",
+     "declinable": true,
+     "from": "hand",
+     "bravesOnly": true,
+     "familyFilter": [
+      "光導",
+      "星魂"
+     ],
+     "whenSummoned": {
+      "familyFilter": "光導",
+      "action": {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "symbolAdd",
+         "color": "red",
+         "count": 1
+        }
+       ],
+       "duration": "turn",
+       "all": true,
+       "side": "own",
+       "filter": {
+        "family": "星将"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "BS26-006-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": "selfBp"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-007",
+  "name": "リューマン・ファンタジスタ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "護将",
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "red",
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\nステップ開始時、自分のトラッシュのコアすべてを、系統：「竜人」を持つ自分のスピリット/アルティメットに好きなように置く。\nLv2･Lv3『自分のアタックステップ』\n自分のアルティメット1体につき、系統：「竜人」を持つ自分のスピリットすべてをBP+5000する。",
+  "effects": [
+   {
+    "id": "BS26-007-e1",
+    "kind": "step",
+    "step": "attack",
+    "turn": "own",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "action": {
+     "type": "placeCores",
+     "from": "trash",
+     "to": "spirit",
+     "count": "all",
+     "spread": true,
+     "filter": {
+      "family": "竜人",
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS26-007-e2",
+    "kind": "aura",
+    "levels": [
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "family": "竜人"
+     },
+     "amountPer": 5000,
+     "counter": {
+      "ownSpiritsMatching": {
+       "kinds": [
+        "ultimate"
+       ]
+      }
+     },
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "own"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-008",
+  "name": "皇帝龍カイゼルドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "星将",
+   "星魂",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から6枚オープンできる。\nその中のブレイヴカードを好きなだけ手札に加える。\n残ったカードは好きな順番でデッキの上に戻す。\n【合体時】Lv2『このスピリットの合体アタック時』\nこのスピリットよりBPの低い相手のスピリット/アルティメットにブロックされたとき、相手のライフのコア2個を相手のリザーブに置く。",
+  "effects": [
+   {
+    "id": "BS26-008-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": true,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 6
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "upTo": true,
+       "pick": {
+        "cardType": "brave"
+       },
+       "dest": "hand"
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "deckTop"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS26-008-e2",
+    "kind": "triggered",
+    "trigger": "onBlocked",
+    "heading": "attack",
+    "eventTarget": "use",
+    "levels": [
+     2
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "condition": {
+     "battleOpponentMatches": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ],
+      "lowerBpThanSelf": true
+     }
+    },
+    "action": {
+     "type": "lifeCrush",
+     "count": 2
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-009",
+  "name": "スモッグシープ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "霊獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n自分のスピリットすべては、相手の効果で破壊されたとき、相手のアルティメット1体のコア1個を相手のリザーブに置くことで、疲労状態でフィールドに残る。",
+  "effects": [
+   {
+    "id": "BS26-009-e1",
+    "kind": "reviveOnDestroy",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "scope": "ownAll",
+    "when": {
+     "byOpponentEffect": true
+    },
+    "revived": {
+     "rested": true
+    },
+    "cost": {
+     "opponentUltimateCoreOneToReserve": true
+    },
+    "optional": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-010",
+  "name": "ホーンバイパー",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "妖蛇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\n【合体時】Lv2『このスピリットのバトル時』\n自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "BS26-010-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "action": {
+     "type": "draw",
+     "count": 1
+    },
+    "optional": false
+   },
+   {
+    "id": "BS26-010-e2",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "eventTarget": "use",
+    "levels": [
+     2
+    ],
+    "whileCombined": true,
+    "action": {
+     "type": "draw",
+     "count": 1
+    },
+    "optional": false
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-011",
+  "name": "ジーバック・アーマー",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "護将",
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分のアルティメットすべては、相手の効果で疲労したとき、相手のスピリットのコア1個を相手のトラッシュに置くことで、回復する。",
+  "effects": [
+   {
+    "id": "BS26-011-e1",
+    "kind": "fieldEvent",
+    "event": "ownSpiritExhausted",
+    "levels": [
+     1,
+     2
+    ],
+    "selfMode": "source",
+    "causedByOpponent": true,
+    "subjectFilter": {
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "oncePerSimultaneousExhaust": true,
+    "optional": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "removeCores",
+      "side": "opponent",
+      "from": [
+       "spirit"
+      ],
+      "to": "trash",
+      "target": "spread",
+      "count": 1
+     },
+     "then": {
+      "type": "refresh",
+      "all": true,
+      "filter": {
+       "kinds": [
+        "ultimate"
+       ],
+       "eventTargets": true
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-012",
+  "name": "リンクスモーカー",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "霊獣",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\n相手は、相手の手札1枚を破棄する。\n相手のアルティメットに破壊されたとき、さらに、相手は、相手の手札1枚を破棄する。",
+  "effects": [
+   {
+    "id": "BS26-012-e1",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "action": {
+     "type": "discard",
+     "from": "hand",
+     "side": "opponent",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS26-012-e2",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "condition": {
+     "selfDestroyedByUltimate": true
+    },
+    "action": {
+     "type": "discard",
+     "from": "hand",
+     "side": "opponent",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-013",
+  "name": "ボーン・リッター",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\n自分のデッキを上から1枚破棄する。\nそのカードが紫のスピリットカード/ブレイヴカードのとき、このスピリットは疲労状態でフィールドに残る。\n【合体時】Lv2『このスピリットの合体アタック時』\n自分のトラッシュにある【トリガーカウンター】を持つブレイヴカード1枚を手札に戻す。",
+  "effects": [
+   {
+    "id": "BS26-013-e1",
+    "kind": "reviveOnDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "scope": "self",
+    "when": {
+     "byOpponent": true
+    },
+    "revived": {
+     "rested": true
+    },
+    "cost": {
+     "millSelfOneMatching": {
+      "color": "purple",
+      "cardType": [
+       "spirit",
+       "brave"
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS26-013-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "moveCards",
+     "from": "trash",
+     "count": 1,
+     "dest": "hand",
+     "pick": {
+      "cardType": "brave",
+      "keyword": "triggerCounter"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-014",
+  "name": "冥騎士キルメデス",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "護将",
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリットのコア1個を相手のリザーブに置く。\nこの効果でスピリットが消滅したとき、そのスピリットをデッキの上に戻すことができる。",
+  "effects": [
+   {
+    "id": "BS26-014-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "removeCores",
+     "count": 1,
+     "target": "spread"
+    }
+   },
+   {
+    "id": "BS26-014-e2",
+    "kind": "fieldEvent",
+    "event": "opponentSpiritVanished",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "selfMode": "source",
+    "bySelfEffectOnly": true,
+    "optional": true,
+    "action": {
+     "type": "return",
+     "to": "deckTop",
+     "count": 1,
+     "filter": {
+      "eventTargets": true
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-015",
+  "name": "骸塵将ムクロ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "星将",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「光導」/「星魂」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nこの効果で系統：「光導」を持つブレイヴが召喚されたとき、相手のアルティメットのコア1個をトラッシュに置くことができる。\n【合体時】Lv2･Lv3『このスピリットの合体アタック時』\n相手は、相手の手札にあるマジックカード1枚を破棄しなければ、このスピリットをブロックできない。",
+  "effects": [
+   {
+    "id": "BS26-015-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "summon",
+     "declinable": true,
+     "from": "hand",
+     "bravesOnly": true,
+     "familyFilter": [
+      "光導",
+      "星魂"
+     ],
+     "whenSummoned": {
+      "familyFilter": "光導",
+      "optional": true,
+      "action": {
+       "type": "removeCores",
+       "side": "opponent",
+       "from": [
+        "field"
+       ],
+       "to": "trash",
+       "target": "one",
+       "targets": 1,
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "BS26-015-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "target": "self",
+     "duration": "battle",
+     "content": [
+      {
+       "type": "blockCost",
+       "cost": "discardMagic",
+       "count": 1
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-016",
+  "name": "クィーン・ナイトメア",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 8,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "星将",
+   "星魂",
+   "魔神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 11000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "purple",
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": true,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにあるブレイヴカードすべてを手札に戻す。\n戻したブレイヴカード1枚につき、相手のスピリットのコア1個を相手のリザーブに置く。\n【合体時】Lv2･Lv3『このスピリットの合体アタック時』\n相手は、相手のライフのコア1個を相手のリザーブに置かなければアルティメットでブロックできない。\nこの効果で相手はバーストを発動できない。",
+  "effects": [
+   {
+    "id": "BS26-016-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "moveCards",
+       "from": "trash",
+       "count": "all",
+       "dest": "hand",
+       "pick": {
+        "cardType": "brave"
+       }
+      },
+      {
+       "type": "removeCores",
+       "count": 1,
+       "countCounter": "lastMoved",
+       "target": "spread"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS26-016-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "target": "self",
+     "duration": "battle",
+     "content": [
+      {
+       "type": "blockCost",
+       "cost": "lifeCoreToReserve",
+       "count": 1,
+       "ultimateOnly": true
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-017",
+  "name": "ツルギムカデ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 2,
+  "reduction": [
+   "green",
+   "white"
+  ],
+  "family": [
+   "刃虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手はバーストを発動できない。\n【連鎖：条件《白シンボル》】\n(自分の白シンボルがあるとき、下の効果を続けて発揮する)\n[白]：コスト3以下の相手のスピリット1体を手札に戻す。",
+  "effects": [
+   {
+    "id": "BS26-017-e1",
+    "kind": "globalConstraint",
+    "levels": [
+     1,
+     2
+    ],
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "attacker"
+    }
+   },
+   {
+    "id": "BS26-017-e2",
+    "kind": "triggered",
+    "keyword": "rensa",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "rensa": true,
+     "cond": {
+      "count": {
+       "ownColorSymbols": "white"
+      },
+      "atLeast": 1
+     },
+     "then": {
+      "type": "return",
+      "to": "hand",
+      "count": 1,
+      "filter": {
+       "cost": {
+        "max": 3
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-018",
+  "name": "殻武人テンドウ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nボイドからコア1個をこのスピリットに置く。\nLv2･Lv3\n相手は、系統：「殻人」を持つ自分のスピリットすべてのコアを取り除くことができない。",
+  "effects": [
+   {
+    "id": "BS26-018-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "target": "self",
+     "count": 1
+    },
+    "optional": false
+   },
+   {
+    "id": "BS26-018-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     2,
+     3
+    ],
+    "constraint": {
+     "type": "coresProtected",
+     "side": "own",
+     "filter": {
+      "family": "殻人"
+     },
+     "by": "opponent",
+     "causes": [
+      "effect"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-019",
+  "name": "プロキワン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "剣獣",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n『お互いのアタックステップ』で召喚されたとき、このバトルの間、相手のアルティメットとバトルしている自分のスピリット1体をBP+6000する。",
+  "effects": [
+   {
+    "id": "BS26-019-e1",
+    "kind": "keyword",
+    "keyword": "soku",
+    "levels": [
+     1,
+     2
+    ]
+   },
+   {
+    "id": "BS26-019-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    },
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 6000
+      }
+     ],
+     "duration": "battle",
+     "side": "own",
+     "count": 1,
+     "filter": {
+      "inBattle": true,
+      "battleOpponentMatches": {
+       "kinds": [
+        "ultimate"
+       ]
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-020",
+  "name": "シルバ・ヤンマ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "刃虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ【神速】\n手札にあるこのカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2\n系統：「殻人」/「刃虫」を持つ自分のスピリットすべては、相手の効果で破壊されたとき、手札に戻り、ボイドからコア1個を自分のリザーブに置く。",
+  "effects": [
+   {
+    "id": "BS26-020-e1",
+    "kind": "keyword",
+    "keyword": "soku",
+    "levels": null
+   },
+   {
+    "id": "BS26-020-e2",
+    "kind": "reviveOnDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "scope": "ownAll",
+    "filter": {
+     "family": [
+      "殻人",
+      "刃虫"
+     ]
+    },
+    "when": {
+     "byOpponentEffect": true
+    },
+    "revived": {
+     "toHand": true
+    },
+    "alsoVoidCoreToReserve": 1
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-021",
+  "name": "北風の狼ボレアースウルフ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "護将",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\nステップ開始時、相手のデッキの1番上のカードの内容を見ることができる。\nLv1･Lv2\n系統：「剣獣」を持つ自分のスピリットすべては、相手の効果では、フィールドから手札/デッキに戻らない。",
+  "effects": [
+   {
+    "id": "BS26-021-e1",
+    "kind": "step",
+    "step": "attack",
+    "turn": "own",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": true,
+    "action": {
+     "type": "peekOpponentDeckTop"
+    }
+   },
+   {
+    "id": "BS26-021-e2",
+    "kind": "immunityGrant",
+    "levels": [
+     1,
+     2
+    ],
+    "target": "ownAll",
+    "familyFilter": "剣獣",
+    "against": "bounce",
+    "toDeck": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-022",
+  "name": "殻刃将レギオス",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "星将",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「光導」/「星魂」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nこの効果で系統：「光導」を持つブレイヴが召喚されたとき、相手のスピリット2体までを疲労させる。\n【合体時】Lv2･Lv3『このスピリットのバトル時』\nBPを比べ相手のアルティメットだけを破壊したとき、このスピリットは回復する。",
+  "effects": [
+   {
+    "id": "BS26-022-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "summon",
+     "declinable": true,
+     "from": "hand",
+     "bravesOnly": true,
+     "familyFilter": [
+      "光導",
+      "星魂"
+     ],
+     "whenSummoned": {
+      "familyFilter": "光導",
+      "action": {
+       "type": "exhaust",
+       "count": 2,
+       "upTo": true
+      }
+     }
+    }
+   },
+   {
+    "id": "BS26-022-e2",
+    "kind": "triggered",
+    "trigger": "onBattleWin",
+    "levels": [
+     2,
+     3
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "condition": {
+     "battleOpponentMatches": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    },
+    "action": {
+     "type": "refresh",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-023",
+  "name": "猟剣獣カーラ・ハウンド",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 8,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "星将",
+   "星魂",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "green",
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「星魂」を持つ自分のスピリット1体につき、ボイドからコア1個をこのスピリットに置く。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を疲労させる。\n【合体時】Lv2･Lv3\n自分の合体スピリットがバトルしている間、相手はバーストを発動できない。",
+  "effects": [
+   {
+    "id": "BS26-023-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "target": "self",
+     "count": 1,
+     "countCounter": {
+      "ownFamily": "星魂"
+     }
+    }
+   },
+   {
+    "id": "BS26-023-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "exhaust",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS26-023-e3",
+    "kind": "globalConstraint",
+    "levels": [
+     2,
+     3
+    ],
+    "whileCombined": true,
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "either",
+     "ownBattler": {
+      "combined": true
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-024",
+  "name": "タンク・モービル・レオパルト",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2【超装甲：赤】\nこのスピリットは、相手の赤のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\n【合体時】Lv2『このスピリットの合体アタック時』\nコスト4以下の相手のスピリット1体を手札に戻す。",
+  "effects": [
+   {
+    "id": "BS26-024-e1",
+    "kind": "keyword",
+    "keyword": "superArmor",
+    "levels": [
+     1,
+     2
+    ],
+    "colors": [
+     "red"
+    ]
+   },
+   {
+    "id": "BS26-024-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "return",
+     "to": "hand",
+     "count": 1,
+     "filter": {
+      "cost": {
+       "max": 4
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-025",
+  "name": "アンバー・レオン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "purple",
+   "blue"
+  ],
+  "family": [
+   "甲竜",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのブロック時』\n自分の合体スピリットの【トリガーカウンター】を持つブレイヴ1つを手札に戻すことで、このスピリットをBP+5000する。\nLv2\nBP3000以下の自分のスピリットすべては、相手のアルティメットの効果を受けない。",
+  "effects": [
+   {
+    "id": "BS26-025-e1",
+    "kind": "triggered",
+    "trigger": "onBlock",
+    "eventTarget": "use",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "hand",
+      "target": "ownBrave",
+      "count": 1,
+      "filter": {
+       "keyword": "triggerCounter"
+      }
+     },
+     "then": {
+      "type": "timedEffect",
+      "whileEntry": true,
+      "content": [
+       {
+        "type": "bp",
+        "amount": 5000
+       }
+      ],
+      "duration": "battle",
+      "target": "self"
+     }
+    }
+   },
+   {
+    "id": "BS26-025-e2",
+    "kind": "constraintGrant",
+    "levels": [
+     2
+    ],
+    "target": "ownAll",
+    "filter": {
+     "maxBp": 3000
+    },
+    "constraint": {
+     "type": "immuneToEffects",
+     "from": "opponent",
+     "against": "ultimate"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-026",
+  "name": "運命姫神スクルド",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【超装甲：緑/白】\nこのスピリットは、相手の緑/白のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\nLv2･Lv3『お互いのアタックステップ』\n自分の白のアルティメットすべてのコストを+1する。\nLv3『自分のアタックステップ』\nUトリガーがヒットした自分のアルティメットは、そのバトルの間、アタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。",
+  "effects": [
+   {
+    "id": "BS26-026-e1",
+    "kind": "keyword",
+    "keyword": "superArmor",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "colors": [
+     "green",
+     "white"
+    ]
+   },
+   {
+    "id": "BS26-026-e2",
+    "kind": "costDelta",
+    "levels": [
+     2,
+     3
+    ],
+    "target": "ownAll",
+    "kinds": [
+     "ultimate"
+    ],
+    "colorFilter": "white",
+    "amount": 1,
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    }
+   },
+   {
+    "id": "BS26-026-e3",
+    "kind": "fieldEvent",
+    "event": "ownUTriggerHit",
+    "levels": [
+     3
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "subjectFilter": {
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "grantTrigger",
+       "trigger": "onLifeDealt",
+       "action": {
+        "type": "lifeCrush",
+        "count": 1
+       }
+      }
+     ],
+     "duration": "battle",
+     "side": "own",
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "inBattle": true
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-027",
+  "name": "砲神機ヘイムキャノン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "green"
+  ],
+  "family": [
+   "護将",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\n自分のUトリガーがガードされたとき、バトルしている自分のアルティメット1体を回復させることができる。\nこのターンの間、そのアルティメットはアタックできない。",
+  "effects": [
+   {
+    "id": "BS26-027-e1",
+    "kind": "fieldEvent",
+    "event": "ownUTriggerGuarded",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "attack",
+    "subjectFilter": {
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "optional": true,
+    "action": {
+     "type": "refresh",
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "inBattle": true
+     },
+     "thenCantAttackThisTurn": true
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-028",
+  "name": "一角獣機ユニコーン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "手札にあるこのスピリットカードは、コスト5以上の自分の白のスピリットが相手によって破壊されたとき、コストを支払わずに召喚できる。\n【合体時】Lv2『このスピリットのバトル時』\nターンに1回、このスピリットは回復する。",
+  "effects": [
+   {
+    "id": "BS26-028-e1",
+    "kind": "freeSummonFromHand",
+    "event": "ownSpiritDestroyed",
+    "levels": null,
+    "filter": {
+     "color": "white",
+     "cost": {
+      "min": 5
+     }
+    },
+    "byOpponent": true
+   },
+   {
+    "id": "BS26-028-e2",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "eventTarget": "use",
+    "levels": [
+     2
+    ],
+    "whileCombined": true,
+    "oncePerTurn": true,
+    "optional": false,
+    "action": {
+     "type": "refresh",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-029",
+  "name": "白騎将シグフェズル",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "星将",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「光導」/「星魂」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nこの効果で系統：「光導」を持つブレイヴが召喚されたとき、相手は、相手のスピリット1体をデッキの下に戻す。\n【合体時】Lv2･Lv3『お互いのアタックステップ』\nターンに1回、このスピリットが相手の効果の対象になるとき、自分の手札1枚を破棄することで、その効果を受けない。",
+  "effects": [
+   {
+    "id": "BS26-029-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "summon",
+     "declinable": true,
+     "from": "hand",
+     "bravesOnly": true,
+     "familyFilter": [
+      "光導",
+      "星魂"
+     ],
+     "whenSummoned": {
+      "familyFilter": "光導",
+      "action": {
+       "type": "return",
+       "to": "deckBottom",
+       "count": 1,
+       "chooserIsTarget": true
+      }
+     }
+    }
+   },
+   {
+    "id": "BS26-029-e2",
+    "kind": "targetNegateByHandDiscard",
+    "levels": [
+     2,
+     3
+    ],
+    "whileCombined": true,
+    "target": "self",
+    "discardCount": 1,
+    "oncePerTurn": true,
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-030",
+  "name": "オニキスドラゴン・ライダー",
+  "type": "spirit",
+  "colors": [
+   "white",
+   "blue"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "星将",
+   "甲竜",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "white",
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP5000以下の相手のスピリットすべてを手札に戻す。\nこの効果で手札に戻したスピリット1体につき、ボイドからコア1個をこのスピリットに置く。\n【合体時】Lv2『お互いのアタックステップ』\n相手のアルティメットが疲労したとき、このスピリットは回復する。",
+  "effects": [
+   {
+    "id": "BS26-030-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "return",
+       "to": "hand",
+       "count": 1,
+       "all": true,
+       "filter": {
+        "maxBp": 5000
+       }
+      },
+      {
+       "type": "placeCores",
+       "from": "void",
+       "to": "spirit",
+       "target": "self",
+       "count": 1,
+       "countCounter": "lastMoved"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS26-030-e2",
+    "kind": "fieldEvent",
+    "event": "anySpiritExhausted",
+    "levels": [
+     2
+    ],
+    "whileCombined": true,
+    "phase": "attack",
+    "subjectSide": "opponent",
+    "subjectFilter": {
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "selfMode": "source",
+    "optional": false,
+    "action": {
+     "type": "refresh",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-031",
+  "name": "プリムッポ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "小玩"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\n系統：「詩姫」を持つ自分のスピリットがいるとき、自分はデッキから2枚ドローする。",
+  "effects": [
+   {
+    "id": "BS26-031-e1",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": {
+       "ownSpirits": {
+        "family": "詩姫"
+       }
+      },
+      "atLeast": 1
+     },
+     "then": {
+      "type": "draw",
+      "count": 2
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-032",
+  "name": "ラドン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "想獣",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットが相手の効果で手札に戻るとき、自分の手札にある系統：「星将」を持つスピリットカード1枚を、コストを支払わずに召喚できる。",
+  "effects": [
+   {
+    "id": "BS26-032-e1",
+    "kind": "fieldEvent",
+    "event": "ownSpiritReturnedToHand",
+    "levels": [
+     1,
+     2
+    ],
+    "selfOnly": true,
+    "byOpponentOnly": true,
+    "optional": true,
+    "action": {
+     "type": "summon",
+     "from": "hand",
+     "familyFilter": "星将",
+     "declinable": true
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-033",
+  "name": "妖精姫パフューム",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『相手のアタックステップ』\nステップ開始時、自分のトラッシュにある紫/白/黄の【トリガーカウンター】を持つマジックカード1枚を手札に戻す。\n【合体時】Lv3『自分のアタックステップ』\n系統：「光導」を持つブレイヴと合体している自分の合体スピリットすべては、相手のスピリットからブロックされない。",
+  "effects": [
+   {
+    "id": "BS26-033-e1",
+    "kind": "step",
+    "step": "attack",
+    "turn": "opponent",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "action": {
+     "type": "moveCards",
+     "from": "trash",
+     "dest": "hand",
+     "count": 1,
+     "pick": {
+      "cardType": "magic",
+      "keyword": "triggerCounter",
+      "color": [
+       "purple",
+       "white",
+       "yellow"
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS26-033-e2",
+    "kind": "constraintGrant",
+    "levels": [
+     3
+    ],
+    "whileCombined": true,
+    "target": "ownAll",
+    "filter": {
+     "braveFamily": "光導",
+     "combined": true
+    },
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "constraint": {
+     "type": "unblockableBy",
+     "opponentOnly": true,
+     "filter": {
+      "kinds": [
+       "spirit"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-034",
+  "name": "天使ナスエル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "護将",
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nコスト6以上の自分のアルティメットのUトリガーがガードされたとき、自分はデッキから1枚ドローし、自分のフィールドからコア1個を自分のライフに置く。",
+  "effects": [
+   {
+    "id": "BS26-034-e1",
+    "kind": "fieldEvent",
+    "event": "ownUTriggerGuarded",
+    "levels": [
+     1,
+     2
+    ],
+    "subjectFilter": {
+     "kinds": [
+      "ultimate"
+     ],
+     "cost": {
+      "min": 6
+     }
+    },
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 1
+      },
+      {
+       "type": "placeCores",
+       "from": [
+        "field"
+       ],
+       "to": "life",
+       "count": 1,
+       "excludeUltimate": true
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-035",
+  "name": "［歌姫令嬢］グリーフィア・ダルク",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。その中の系統：「詩姫」を持つスピリットカードすべてを手札に加える。\n残ったカードは好きな順番でデッキの上に戻す。\nLv2･Lv3『このスピリットのアタック時』\n系統：「詩姫」を持つ自分と相手のスピリット1体につき、このスピリットをBP+1000する。",
+  "effects": [
+   {
+    "id": "BS26-035-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 3
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "hand",
+       "pick": {
+        "cardType": "spirit",
+        "family": "詩姫"
+       }
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "deckTop"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS26-035-e2",
+    "kind": "aura",
+    "levels": [
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amountPer": 1000,
+     "counter": {
+      "anyFamily": "詩姫"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-036",
+  "name": "妖精将グロリア",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星将",
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「光導」/「星魂」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nこの効果で系統：「光導」を持つブレイヴが召喚されたとき、自分のトラッシュにあるマジックカード2枚を手札に戻す。\n【合体時】Lv2･Lv3『このスピリットのアタック時』\nこのスピリットは相手のアルティメットからブロックされない。",
+  "effects": [
+   {
+    "id": "BS26-036-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "summon",
+     "declinable": true,
+     "from": "hand",
+     "bravesOnly": true,
+     "familyFilter": [
+      "光導",
+      "星魂"
+     ],
+     "whenSummoned": {
+      "familyFilter": "光導",
+      "action": {
+       "type": "moveCards",
+       "from": "trash",
+       "count": 2,
+       "dest": "hand",
+       "pick": {
+        "cardType": "magic"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "BS26-036-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "target": "self",
+     "duration": "battle",
+     "content": [
+      {
+       "type": "unblockable",
+       "opponentOnly": true,
+       "from": {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-037",
+  "name": "海獣ケートス",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "想獣",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「楽族」/「星魂」を持つ自分のスピリット1体につき、自分はデッキから1枚ドローする。\n【合体時】Lv2･Lv3『このスピリットの合体アタック時』\n相手のアルティメットにブロックされたとき、この合体スピリットのブレイヴ1つを手札に戻すことで、BPを比べずにブロックされなかったものとして扱う。",
+  "effects": [
+   {
+    "id": "BS26-037-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "action": {
+     "type": "draw",
+     "count": 1,
+     "countCounter": {
+      "ownFamily": [
+       "楽族",
+       "星魂"
+      ]
+     }
+    },
+    "optional": false
+   },
+   {
+    "id": "BS26-037-e2",
+    "kind": "triggered",
+    "trigger": "onBlocked",
+    "heading": "attack",
+    "eventTarget": "use",
+    "levels": [
+     2,
+     3
+    ],
+    "whileCombined": true,
+    "condition": {
+     "battleOpponentMatches": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    },
+    "optional": false,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "hand",
+      "target": "selfBrave",
+      "count": 1
+     },
+     "then": {
+      "type": "treatAsUnblocked"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-038",
+  "name": "歌姫撫子マリカ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\n自分のデッキを上から5枚オープンできる。\nその中のマジックカードすべてを手札に加え、系統：「天霊」を持つアルティメットカード1枚を、召喚条件を無視して、コストを支払わずに召喚できる。\n召喚しない、または、残ったカードは好きな順番でデッキの下に戻す。",
+  "effects": [
+   {
+    "id": "BS26-038-e1",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "optional": true,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 5
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "hand",
+       "pick": {
+        "cardType": "magic"
+       }
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "summon",
+       "pick": {
+        "cardType": "ultimate",
+        "family": "天霊"
+       },
+       "ignoreSummonCondition": true,
+       "optional": true
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "deckBottom"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-039",
+  "name": "操舵手アイザック",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue"
+  ],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2【招雷：コスト4/5】『このスピリットのバトル時』\nバトル終了時、このスピリットを破壊することで、自分の手札にあるこのスピリットと同じ系統を持つコスト4/5のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2『相手によるこのスピリットの破壊時』\nこのスピリットが持つ【招雷】を発揮させる。",
+  "effects": [
+   {
+    "id": "BS26-039-e1",
+    "kind": "keyword",
+    "keyword": "shorai",
+    "levels": [
+     1,
+     2
+    ],
+    "shoraiCosts": [
+     4,
+     5
+    ]
+   },
+   {
+    "id": "BS26-039-e2",
+    "kind": "fieldEvent",
+    "event": "ownSpiritDestroyed",
+    "levels": [
+     2
+    ],
+    "selfOnly": true,
+    "byOpponentOnly": true,
+    "optional": true,
+    "action": {
+     "type": "fireShorai"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-040",
+  "name": "防人ヌビア",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "護将",
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットが相手の効果で破壊されたとき、相手のデッキを上から5枚破棄することで、同じ状態でフィールドに残る。\nLv2\n系統：「次代」を持つ自分のアルティメット1体につき、このスピリットをBP+3000する。",
+  "effects": [
+   {
+    "id": "BS26-040-e1",
+    "kind": "reviveOnDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "scope": "self",
+    "when": {
+     "byOpponentEffect": true
+    },
+    "revived": {
+     "keepState": true
+    },
+    "cost": {
+     "opponentMillCount": 5
+    },
+    "optional": true
+   },
+   {
+    "id": "BS26-040-e2",
+    "kind": "aura",
+    "levels": [
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amountPer": 3000,
+     "counter": {
+      "ownSpiritsMatching": {
+       "kinds": [
+        "ultimate"
+       ],
+       "family": "次代"
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-041",
+  "name": "副船長チェスター",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2【招雷：コスト5/6】『このスピリットのバトル時』\nバトル終了時、このスピリットを破壊することで、自分の手札にあるこのスピリットと同じ系統を持つコスト5/6のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2『このスピリットのバトル時』\nこのスピリットの【招雷】で召喚できるスピリットを、コスト5/6のスピリット1体ずつにできる。",
+  "effects": [
+   {
+    "id": "BS26-041-e1",
+    "kind": "keyword",
+    "keyword": "shorai",
+    "levels": [
+     1,
+     2
+    ],
+    "shoraiCosts": [
+     5,
+     6
+    ],
+    "shoraiEachLevels": [
+     2
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-042",
+  "name": "刃狼ジゲン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "剣使",
+   "星魂",
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nコスト2以下の相手のスピリット1体を破壊する。\nこの効果で【スピリットソウル】を持つスピリットを破壊したとき、ボイドからコア1個を自分のリザーブに置く。\n【合体時】Lv2『このスピリットのバトル時』\n系統：「獣頭」を持つ自分のスピリットの体数以下のコストの相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BS26-042-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "cost": {
+         "max": 2
+        }
+       }
+      },
+      {
+       "type": "if",
+       "cond": {
+        "last": {
+         "hasSpiritSoul": true
+        }
+       },
+       "then": {
+        "type": "placeCores",
+        "from": "void",
+        "to": "reserve",
+        "count": 1
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS26-042-e2",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "eventTarget": "ignore",
+    "levels": [
+     2
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "cost": {
+       "max": 0
+      },
+      "maxCostPerOwn": {
+       "per": {
+        "family": "獣頭"
+       },
+       "amount": 1
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-043",
+  "name": "星海の海賊ペルセース",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "星将",
+   "星魂",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2【招雷：コスト6/8】『このスピリットのバトル時』\nバトル終了時、このスピリットを破壊することで、自分の手札にあるこのスピリットと同じ系統を持つコスト6/8のスピリットカード1枚を、コストを支払わずに召喚する。\n【合体時】Lv2『このスピリットの合体アタック時』\nターンに1回、自分のトラッシュにある系統：「闘神」を持つスピリットカード1枚を手札に戻し、ボイドからコア2個をこのスピリットに置く。",
+  "effects": [
+   {
+    "id": "BS26-043-e1",
+    "kind": "keyword",
+    "keyword": "shorai",
+    "levels": [
+     1,
+     2
+    ],
+    "shoraiCosts": [
+     6,
+     8
+    ]
+   },
+   {
+    "id": "BS26-043-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2
+    ],
+    "whileCombined": true,
+    "oncePerTurn": true,
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "moveCards",
+       "from": "trash",
+       "count": 1,
+       "dest": "hand",
+       "pick": {
+        "cardType": "spirit",
+        "family": "闘神"
+       }
+      },
+      {
+       "type": "placeCores",
+       "from": "void",
+       "to": "spirit",
+       "target": "self",
+       "count": 2
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-044",
+  "name": "猫人剣士バーマン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "剣使",
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2【強襲：2】『このスピリットのアタック時』\nこのスピリットは、ターンに2回まで、自分のネクサス1つを疲労させることで回復できる。\nLv2『このスピリットのアタック時』\nこのスピリットをBP+(疲労状態の自分のアルティメットすべてのBP合計)する。",
+  "effects": [
+   {
+    "id": "BS26-044-e1",
+    "kind": "keyword",
+    "keyword": "kyoshu",
+    "count": 2,
+    "levels": [
+     1,
+     2
+    ]
+   },
+   {
+    "id": "BS26-044-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2
+    ],
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "exhaust",
+      "side": "own",
+      "nexusOnly": true,
+      "count": 1
+     },
+     "then": {
+      "type": "refresh",
+      "target": "self"
+     },
+     "limitByKeyword": "kyoshu"
+    }
+   },
+   {
+    "id": "BS26-044-e3",
+    "kind": "aura",
+    "levels": [
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amountPer": 1,
+     "counter": "ownRestedUltimatesBpSum"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-045",
+  "name": "海賊将エドワード",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "星将",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「光導」/「星魂」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nこの効果で系統：「光導」を持つブレイヴが召喚されたとき、自分はデッキから3枚ドローする。その後、自分は手札2枚を破棄する。\n【合体時】Lv2･Lv3『このスピリットの合体アタック時』\n相手のデッキを上から1枚破棄する。相手は、この効果で破棄したカードと同じ色の手札のカードを使えない。",
+  "effects": [
+   {
+    "id": "BS26-045-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "summon",
+     "declinable": true,
+     "from": "hand",
+     "bravesOnly": true,
+     "familyFilter": [
+      "光導",
+      "星魂"
+     ],
+     "whenSummoned": {
+      "familyFilter": "光導",
+      "action": {
+       "type": "sequence",
+       "actions": [
+        {
+         "type": "draw",
+         "count": 3
+        },
+        {
+         "type": "discard",
+         "from": "hand",
+         "side": "own",
+         "count": 2
+        }
+       ]
+      }
+     }
+    }
+   },
+   {
+    "id": "BS26-045-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "discard",
+       "from": "deck",
+       "side": "opponent",
+       "count": 1
+      },
+      {
+       "type": "timedEffect",
+       "whileEntry": true,
+       "duration": "battle",
+       "content": [
+        {
+         "type": "playerRule",
+         "rule": {
+          "type": "cantUseHandCardsForPid",
+          "bannedColors": "last"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-046",
+  "name": "紅炎竜ヒノコ",
+  "type": "ultimate",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "次代",
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 9000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 12000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4･Lv5\n本来のコストが7以下の自分のアルティメットカードの召喚条件を無視する。\n自分の究極シンボルすべてを赤のシンボルとしても扱う。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、自分はデッキから2枚ドローする。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "effects": [
+   {
+    "id": "BS26-046-e1",
+    "kind": "summonConditionIgnore",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "maxPrintedCost": 7
+   },
+   {
+    "id": "BS26-046-e2",
+    "kind": "ultimateSymbolAs",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "color": "red"
+   },
+   {
+    "id": "BS26-046-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "draw",
+       "count": 2
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  }
+ },
+ {
+  "cardId": "BS26-047",
+  "name": "悪魔皇デビッド",
+  "type": "ultimate",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "次代",
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 9000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4\n本来のコストが7以下の自分のアルティメットカードの召喚条件を無視する。\n自分の究極シンボルすべてを紫のシンボルとしても扱う。\n【Uトリガー】Lv4『このアルティメットの破壊時』\nUトリガーがヒットしたとき、自分はデッキから1枚ドローし、このアルティメットは回復状態でフィールドに残る。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "effects": [
+   {
+    "id": "BS26-047-e1",
+    "kind": "summonConditionIgnore",
+    "levels": [
+     3,
+     4
+    ],
+    "maxPrintedCost": 7
+   },
+   {
+    "id": "BS26-047-e2",
+    "kind": "ultimateSymbolAs",
+    "levels": [
+     3,
+     4
+    ],
+    "color": "purple"
+   },
+   {
+    "id": "BS26-047-e3",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     4
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "draw",
+       "count": 1
+      },
+      {
+       "type": "remainOnFieldSelf",
+       "rested": false
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  }
+ },
+ {
+  "cardId": "BS26-048",
+  "name": "翠鳳凰ニックス",
+  "type": "ultimate",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "次代",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 14000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4\n本来のコストが7以下の自分のアルティメットカードの召喚条件を無視する。\n自分の究極シンボルすべてを緑のシンボルとしても扱う。\n【Uトリガー】Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、ボイドからコア2個を自分のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "effects": [
+   {
+    "id": "BS26-048-e1",
+    "kind": "summonConditionIgnore",
+    "levels": [
+     3,
+     4
+    ],
+    "maxPrintedCost": 7
+   },
+   {
+    "id": "BS26-048-e2",
+    "kind": "ultimateSymbolAs",
+    "levels": [
+     3,
+     4
+    ],
+    "color": "green"
+   },
+   {
+    "id": "BS26-048-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "placeCores",
+       "from": "void",
+       "to": "reserve",
+       "count": 2
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  }
+ },
+ {
+  "cardId": "BS26-049",
+  "name": "電神皇トレイン",
+  "type": "ultimate",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "次代",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 9000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 11000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 14000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4･Lv5\n本来のコストが7以下の自分のアルティメットカードの召喚条件を無視する。\n自分の究極シンボルすべてを白のシンボルとしても扱う。\n【Uトリガー】Lv4･Lv5『このアルティメットのブロック時』\nUトリガーがヒットしたとき、ボイドからコア1個をこのアルティメットに置き、このアルティメットは回復する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "effects": [
+   {
+    "id": "BS26-049-e1",
+    "kind": "summonConditionIgnore",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "maxPrintedCost": 7
+   },
+   {
+    "id": "BS26-049-e2",
+    "kind": "ultimateSymbolAs",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "color": "white"
+   },
+   {
+    "id": "BS26-049-e3",
+    "kind": "triggered",
+    "trigger": "onBlock",
+    "eventTarget": "use",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "placeCores",
+       "from": "void",
+       "to": "spirit",
+       "target": "self",
+       "count": 1
+      },
+      {
+       "type": "refresh",
+       "target": "self"
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  }
+ },
+ {
+  "cardId": "BS26-050",
+  "name": "聖天馬スカイ",
+  "type": "ultimate",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "次代",
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 5,
+    "cores": 3,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4･Lv5\n本来のコストが7以下の自分のアルティメットカードの召喚条件を無視する。\n自分の究極シンボルすべてを黄のシンボルとしても扱う。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、ボイドからコア1個を自分のライフに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "effects": [
+   {
+    "id": "BS26-050-e1",
+    "kind": "summonConditionIgnore",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "maxPrintedCost": 7
+   },
+   {
+    "id": "BS26-050-e2",
+    "kind": "ultimateSymbolAs",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "color": "yellow"
+   },
+   {
+    "id": "BS26-050-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "placeCores",
+       "from": "void",
+       "to": "life",
+       "count": 1,
+       "maxLife": 5
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  }
+ },
+ {
+  "cardId": "BS26-051",
+  "name": "青獣皇パンザー",
+  "type": "ultimate",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "次代",
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 11000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 14000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4･Lv5\n本来のコストが7以下の自分のアルティメットカードの召喚条件を無視する。\n自分の究極シンボルすべてを青のシンボルとしても扱う。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、コスト5以下の相手のスピリット1体を破壊することで、ボイドからコア1個を自分のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "effects": [
+   {
+    "id": "BS26-051-e1",
+    "kind": "summonConditionIgnore",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "maxPrintedCost": 7
+   },
+   {
+    "id": "BS26-051-e2",
+    "kind": "ultimateSymbolAs",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "color": "blue"
+   },
+   {
+    "id": "BS26-051-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "pay",
+       "cost": {
+        "type": "destroy",
+        "count": 1,
+        "asCost": true,
+        "filter": {
+         "cost": {
+          "max": 5
+         }
+        }
+       },
+       "then": {
+        "type": "placeCores",
+        "from": "void",
+        "to": "reserve",
+        "count": 1
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  }
+ },
+ {
+  "cardId": "BS26-052",
+  "name": "砲星鎧バルド・リザード",
+  "type": "brave",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "爬獣",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのブレイヴカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に召喚できる。\n召喚後次の効果を発揮する。\n■バトルしているBP10000以下の相手のアルティメット1体を破壊する。\n合体条件：コスト4以上\n【合体時】『このスピリットの合体アタック時』\nこのスピリットをBP+5000する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "braveCondition": {
+   "minCost": 4
+  },
+  "effects": [
+   {
+    "id": "BS26-052-e1",
+    "kind": "braveTriggerCounter",
+    "keyword": "triggerCounter",
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "inBattle": true,
+      "maxBp": 10000
+     }
+    }
+   },
+   {
+    "id": "BS26-052-e2",
+    "kind": "aura",
+    "levels": null,
+    "whileCombined": true,
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 5000
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-053",
+  "name": "鳥星鎧シソバード",
+  "type": "brave",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "空牙",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\nBP4000以下の相手のスピリット2体を破壊する。\n自分のスピリット1体を疲労させることで、さらに、相手のネクサス1つを破壊する。\n合体条件：コスト5以上\n【合体時】『このスピリットの合体アタック時』\nこのスピリットの「BP破壊効果」の対象をスピリットからアルティメットに変更できる。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト5以上",
+  "braveCondition": {
+   "minCost": 5
+  },
+  "effects": [
+   {
+    "id": "BS26-053-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 2,
+       "filter": {
+        "maxBp": 4000
+       }
+      },
+      {
+       "type": "pay",
+       "cost": {
+        "type": "exhaust",
+        "side": "own",
+        "count": 1
+       },
+       "then": {
+        "type": "destroy",
+        "nexus": "only",
+        "count": 1
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS26-053-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "kindSwitch",
+       "effect": "bpDestroy"
+      }
+     ],
+     "duration": "battle",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-054",
+  "name": "魔星鎧フライビート",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "魔影",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのブレイヴカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に召喚できる。\n召喚後次の効果を発揮する。\n■バトルしている相手のアルティメット1体のコア1個を相手のリザーブに置く。\n合体条件：コスト4以上\n【合体時】\n相手のアルティメットが自分の効果で消滅したとき、自分はデッキから1枚ドローする。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "braveCondition": {
+   "minCost": 4
+  },
+  "effects": [
+   {
+    "id": "BS26-054-e1",
+    "kind": "braveTriggerCounter",
+    "keyword": "triggerCounter",
+    "action": {
+     "type": "removeCores",
+     "side": "opponent",
+     "from": [
+      "field"
+     ],
+     "to": "reserve",
+     "target": "one",
+     "targets": 1,
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "inBattle": true
+     }
+    }
+   },
+   {
+    "id": "BS26-054-e2",
+    "kind": "fieldEvent",
+    "event": "opponentSpiritVanished",
+    "levels": null,
+    "whileCombined": true,
+    "selfMode": "source",
+    "subjectFilter": {
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-055",
+  "name": "蛇星鎧スネイケルズ",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "妖蛇",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\nコスト6以下の相手のスピリット/アルティメット1体のコア1個を相手のリザーブに置く。\n合体条件：コスト4以上",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "braveCondition": {
+   "minCost": 4
+  },
+  "effects": [
+   {
+    "id": "BS26-055-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "action": {
+     "type": "removeCores",
+     "side": "opponent",
+     "from": [
+      "field"
+     ],
+     "to": "reserve",
+     "count": 1,
+     "targets": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ],
+      "cost": {
+       "max": 6
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-056",
+  "name": "地星鎧フォックスター",
+  "type": "brave",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green",
+   "white"
+  ],
+  "family": [
+   "剣獣",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのブレイヴカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に召喚できる。\n召喚後次の効果を発揮する。\n■相手のアルティメット1体を疲労させ、ヒットしたカードがスピリットカードならガードとする。\n合体条件：コスト4以上\n【合体時】『このスピリットの合体アタック時』\nコスト3以下の相手のスピリット2体を疲労させる。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "braveCondition": {
+   "minCost": 4
+  },
+  "effects": [
+   {
+    "id": "BS26-056-e1",
+    "kind": "braveTriggerCounter",
+    "keyword": "triggerCounter",
+    "guardIfHitCard": {
+     "cardType": "spirit"
+    },
+    "action": {
+     "type": "exhaust",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS26-056-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "exhaust",
+     "count": 2,
+     "filter": {
+      "cost": {
+       "max": 3
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-057",
+  "name": "空星鎧イーグレット",
+  "type": "brave",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "爪鳥",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\n相手のスピリット1体を疲労させる。\nそのスピリットは次の『相手のアタックステップ』開始時まで回復できない。\n合体条件：コスト3以上\n【合体時】『このスピリットの合体アタック時』\nこのスピリットの「相手への疲労効果」の対象をスピリットからアルティメットに変更できる。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト3以上",
+  "braveCondition": {
+   "minCost": 3
+  },
+  "effects": [
+   {
+    "id": "BS26-057-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "exhaust",
+       "count": 1
+      },
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "cantRefresh"
+        }
+       ],
+       "duration": "nextOpponentAttackStep",
+       "target": "lastTargets"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS26-057-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "kindSwitch",
+       "effect": "exhaust"
+      }
+     ],
+     "duration": "battle",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-058",
+  "name": "盾星鎧シールドタンク",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【合体時】【超装甲：緑/白】\nこのスピリットは、相手の緑/白のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\n【合体時】『このスピリットのブロック時』\nこのスピリットをBP+5000する。\n相手のアルティメットをブロックしたとき、さらに、このスピリットをBP+5000する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "braveCondition": {
+   "minCost": 4
+  },
+  "effects": [
+   {
+    "id": "BS26-058-e1",
+    "kind": "keyword",
+    "keyword": "superArmor",
+    "levels": null,
+    "whileCombined": true,
+    "colors": [
+     "green",
+     "white"
+    ]
+   },
+   {
+    "id": "BS26-058-e2",
+    "kind": "aura",
+    "levels": null,
+    "whileCombined": true,
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amount": 5000
+    }
+   },
+   {
+    "id": "BS26-058-e3",
+    "kind": "aura",
+    "levels": null,
+    "whileCombined": true,
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amount": 5000,
+     "condition": {
+      "battleOpponentMatches": {
+       "kinds": [
+        "ultimate"
+       ]
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-059",
+  "name": "剣星鎧ソードフィッシュ",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "purple"
+  ],
+  "family": [
+   "空魚",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのブレイヴカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に召喚できる。\n召喚後次の効果を発揮する。\n■このターンの間、自分のスピリットすべては、相手のアルティメットの効果を受けない。\n合体条件：コスト4以上\n【合体時】『このスピリットのバトル時』\nこのスピリットをBP+3000する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "braveCondition": {
+   "minCost": 4
+  },
+  "effects": [
+   {
+    "id": "BS26-059-e1",
+    "kind": "braveTriggerCounter",
+    "keyword": "triggerCounter",
+    "action": {
+     "type": "lendSelfThisTurn"
+    }
+   },
+   {
+    "id": "BS26-059-e2",
+    "kind": "constraintGrant",
+    "levels": null,
+    "target": "ownAll",
+    "lentOnly": true,
+    "constraint": {
+     "type": "immuneToEffects",
+     "from": "opponent",
+     "against": "ultimate"
+    }
+   },
+   {
+    "id": "BS26-059-e3",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "levels": null,
+    "eventTarget": "use",
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 3000
+      }
+     ],
+     "duration": "battle",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-060",
+  "name": "兎星鎧ラビッタ",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "green"
+  ],
+  "family": [
+   "戯狩",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのブレイヴカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に召喚できる。\n召喚後次の効果を発揮する。\n■このバトルの間、バトルしているBP15000以下の相手のアルティメットは効果すべてを失う。\n合体条件：コスト4以上\n【合体時】『このスピリットのブロック時』\nこのバトルの間、相手のアルティメット1体をBP-3000する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "braveCondition": {
+   "minCost": 4
+  },
+  "effects": [
+   {
+    "id": "BS26-060-e1",
+    "kind": "braveTriggerCounter",
+    "keyword": "triggerCounter",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "effectsDisabled"
+      }
+     ],
+     "duration": "battle",
+     "side": "opponent",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "inBattle": true,
+      "maxBp": 15000
+     }
+    }
+   },
+   {
+    "id": "BS26-060-e2",
+    "kind": "triggered",
+    "trigger": "onBlock",
+    "levels": null,
+    "eventTarget": "ignore",
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": -3000
+      }
+     ],
+     "duration": "battle",
+     "side": "opponent",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-061",
+  "name": "乙女星鎧ヴァルゴブレイヴ",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "光導",
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【合体中】フラッシュ『自分のアタックステップ』\n自分のスピリットのコア1個を自分のトラッシュに置くことで、このバトルの間、相手のスピリット/アルティメット1体をBP-3000する。\n【合体中】『相手のアタックステップ』\nコスト2/3/5/7の相手のアルティメットはアタックできない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "braveCondition": {
+   "minCost": 4
+  },
+  "effects": [
+   {
+    "id": "BS26-061-e1",
+    "kind": "activated",
+    "whileCombined": true,
+    "timing": "flash",
+    "levels": null,
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "removeCores",
+      "side": "own",
+      "from": [
+       "field"
+      ],
+      "to": "trash",
+      "count": 1,
+      "filter": {
+       "kinds": [
+        "spirit"
+       ]
+      }
+     },
+     "then": {
+      "type": "timedEffect",
+      "content": [
+       {
+        "type": "bp",
+        "amount": -3000
+       }
+      ],
+      "duration": "battle",
+      "side": "opponent",
+      "count": 1,
+      "filter": {
+       "kinds": [
+        "spirit",
+        "ultimate"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "id": "BS26-061-e2",
+    "kind": "constraintGrant",
+    "levels": null,
+    "whileCombined": true,
+    "target": "opponentAll",
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "opponent"
+    },
+    "filter": {
+     "kinds": [
+      "ultimate"
+     ],
+     "cost": {
+      "in": [
+       2,
+       3,
+       5,
+       7
+      ]
+     }
+    },
+    "constraint": {
+     "type": "cantAttack"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-062",
+  "name": "船星鎧ブレイヴアルゴー",
+  "type": "brave",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "造兵",
+   "星魂"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのブレイヴカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に召喚できる。\n召喚後次の効果を発揮する。\n■バトルしているコスト6/7の相手のアルティメット1体を破壊する。\n合体条件：【招雷】を持つ\n【合体時】『このスピリットの合体アタック時』\nバトル終了時、このスピリットを破壊せずに【招雷】を発揮できる。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "【招雷】を持つ",
+  "braveCondition": {
+   "keyword": "shorai"
+  },
+  "effects": [
+   {
+    "id": "BS26-062-e1",
+    "kind": "braveTriggerCounter",
+    "keyword": "triggerCounter",
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "inBattle": true,
+      "cost": {
+       "in": [
+        6,
+        7
+       ]
+      }
+     }
+    }
+   },
+   {
+    "id": "BS26-062-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "atBattleEnd",
+     "withSelf": true,
+     "action": {
+      "type": "fireShorai"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-063",
+  "name": "天蠍星鎧ブレイヴスコーピオン",
+  "type": "brave",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "光導",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\n最もコストの低い相手のアルティメット1体を、相手が破壊する。\nLv1『このスピリットの破壊時』\n自分のトラッシュにある青のネクサスカード3枚を、コストを支払わずに配置できる。\n合体条件：コスト4以上",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "braveCondition": {
+   "minCost": 4
+  },
+  "effects": [
+   {
+    "id": "BS26-063-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "lowestCost": true,
+     "chooserIsTarget": true,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS26-063-e2",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1
+    ],
+    "optional": true,
+    "action": {
+     "type": "moveCards",
+     "from": "trash",
+     "count": 3,
+     "dest": "placeNexus",
+     "pick": {
+      "cardType": "nexus",
+      "color": [
+       "blue"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-064",
+  "name": "ガイナロック大渓谷",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のメインステップ』\n相手のアルティメットが召喚されたとき、自分はデッキから2枚ドローする。\nLv2『自分のメインステップ』\n自分が【合体時】効果を持つスピリットカードを召喚するとき、このネクサスに赤のシンボル2つを追加する。",
+  "effects": [
+   {
+    "id": "BS26-064-e1",
+    "kind": "fieldEvent",
+    "event": "anySpiritSummoned",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "main",
+    "turn": "opponent",
+    "subjectSide": "opponent",
+    "subjectFilter": {
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "action": {
+     "type": "draw",
+     "count": 2
+    }
+   },
+   {
+    "id": "BS26-064-e2",
+    "kind": "symbolWhenSummoning",
+    "levels": [
+     2
+    ],
+    "color": "red",
+    "count": 2,
+    "pick": {
+     "cardType": "spirit",
+     "hasWhileCombined": true
+    },
+    "ownMainStepOnly": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-065",
+  "name": "超新星の輝き",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2『このネクサスの配置時』\nこのターンの間、自分の手札にある系統：「三龍神」を持つアルティメットカードすべてのコストを、自分のライフと同じ数にする。\nLv2『自分のメインステップ』\n系統：「三龍神」を持つ自分のアルティメットを召喚するとき、自分のアルティメットをスピリットとしても扱うことができる。",
+  "effects": [
+   {
+    "id": "BS26-065-e1",
+    "kind": "triggered",
+    "trigger": "onDeploy",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "lendSelfThisTurn"
+    }
+   },
+   {
+    "id": "BS26-065-e2",
+    "kind": "costMod",
+    "levels": null,
+    "lentOnly": true,
+    "mode": "set",
+    "setTo": 0,
+    "setToCounter": "ownLife",
+    "fromHandOnly": true,
+    "familyFilter": "三龍神",
+    "cardTypeFilter": "ultimate"
+   },
+   {
+    "id": "BS26-065-e3",
+    "kind": "summonConditionUltimatesAsSpirits",
+    "levels": [
+     2
+    ],
+    "phaseTurn": {
+     "phase": "main",
+     "turn": "own"
+    },
+    "familyFilter": "三龍神"
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-066",
+  "name": "嘆きの街トロメア",
+  "type": "nexus",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\n【トリガーカウンター】で自分の手札にあるブレイヴカードを召喚するとき、コストを支払わずに召喚できる。\nLv2『自分のエンドステップ』\n自分のトラッシュにあるブレイヴカード1枚を手札に戻す。",
+  "effects": [
+   {
+    "id": "BS26-066-e1",
+    "kind": "triggerCounterFree",
+    "levels": [
+     1,
+     2
+    ],
+    "cardType": "brave"
+   },
+   {
+    "id": "BS26-066-e2",
+    "kind": "step",
+    "step": "end",
+    "turn": "own",
+    "levels": [
+     2
+    ],
+    "action": {
+     "type": "moveCards",
+     "from": "trash",
+     "dest": "hand",
+     "count": 1,
+     "pick": {
+      "cardType": "brave"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-067",
+  "name": "アルバ大草原",
+  "type": "nexus",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のアタックステップ』\n自分の緑のスピリットが破壊されたとき、自分のデッキを上から1枚オープンできる。\nそのカードが破壊されたスピリットのコストより低いスピリットカード/ブレイヴカードのとき召喚できる。\n召喚しない、または、他のカードのときは破棄する。\nLv2\n系統：「殻人」を持つ自分のスピリットすべては、相手の効果では、フィールドから手札/デッキに戻らない。",
+  "effects": [
+   {
+    "id": "BS26-067-e1",
+    "kind": "fieldEvent",
+    "event": "ownSpiritDestroyed",
+    "subjectFilter": {
+     "color": "green"
+    },
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "optional": true,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 1
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "summon",
+       "pick": {
+        "cardType": [
+         "spirit",
+         "brave"
+        ],
+        "lowerCostThanEventTarget": true
+       },
+       "optional": true,
+       "pay": "cost"
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "trash"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS26-067-e2",
+    "kind": "immunityGrant",
+    "levels": [
+     2
+    ],
+    "target": "ownAll",
+    "familyFilter": "殻人",
+    "against": "bounce",
+    "toDeck": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-068",
+  "name": "時空結合点A-01",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのメインステップ』\nお互い、コスト2以下のスピリットでは、アルティメットの召喚条件を満たせない。\nLv2\n相手の「デッキ破棄効果」で自分のデッキからブレイヴカードが破棄されたとき、このターンの間、自分のデッキは破棄されない。",
+  "effects": [
+   {
+    "id": "BS26-068-e1",
+    "kind": "globalConstraint",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "main",
+    "constraint": {
+     "type": "summonConditionExcludeSpiritCost",
+     "maxCost": 2
+    }
+   },
+   {
+    "id": "BS26-068-e2",
+    "kind": "deckMillStopOnType",
+    "levels": [
+     2
+    ],
+    "cardType": "brave"
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-069",
+  "name": "ノーランディ絶対防衛線",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2\nBP10000以上の自分のアルティメットのUトリガーがガードされたとき、ボイドからコア1個を自分のリザーブに置く。\nLv2『相手のアタックステップ』\n自分のライフが1度に2以上減ったとき、そのバトルが終了したら、アタックステップを終了する。",
+  "effects": [
+   {
+    "id": "BS26-069-e1",
+    "kind": "fieldEvent",
+    "event": "ownUTriggerGuarded",
+    "levels": [
+     1,
+     2
+    ],
+    "subjectFilter": {
+     "kinds": [
+      "ultimate"
+     ],
+     "minBp": 10000
+    },
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "reserve",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS26-069-e2",
+    "kind": "fieldEvent",
+    "event": "ownLifeDamaged",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "condition": {
+     "lifeReducedAtLeast": 2
+    },
+    "action": {
+     "type": "endAttackStepAfterBattle",
+     "alsoOutsideBattle": true
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-070",
+  "name": "ソルージュの丘",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のトラッシュにある黄のスピリットカード/ブレイヴカード1枚を手札に戻す。\nLv2\n自分のスピリットすべては、相手の効果で消滅するとき、自分のライフのコア1個をそのスピリットに置くことで、回復状態でフィールドに残る。",
+  "effects": [
+   {
+    "id": "BS26-070-e1",
+    "kind": "triggered",
+    "trigger": "onDeploy",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "moveCards",
+     "from": "trash",
+     "count": 1,
+     "dest": "hand",
+     "pick": {
+      "cardType": [
+       "spirit",
+       "brave"
+      ],
+      "color": "yellow"
+     }
+    }
+   },
+   {
+    "id": "BS26-070-e2",
+    "kind": "vanishSaveByPay",
+    "levels": [
+     2
+    ],
+    "filter": {
+     "kinds": [
+      "spirit"
+     ]
+    },
+    "payLifeOne": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-071",
+  "name": "雷海域",
+  "type": "nexus",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\n【招雷】を持つ自分のスピリットすべてをBP+2000する。\nLv2『相手のアタックステップ』\n相手のアルティメットがアタックするとき、相手は、相手のリザーブのコア2個を相手のトラッシュに置かなければアタックできない。",
+  "effects": [
+   {
+    "id": "BS26-071-e1",
+    "kind": "aura",
+    "levels": [
+     1,
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "keyword": "shorai"
+     },
+     "amount": 2000,
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "both"
+     }
+    }
+   },
+   {
+    "id": "BS26-071-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "constraint": {
+     "type": "attackRequiresCoreToll",
+     "count": 2,
+     "side": "opponent",
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-072",
+  "name": "キャノンボール",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■バトルしているBP20000以上の相手のアルティメット1体を破壊する。\nメイン：\n自分はデッキから2枚ドローする。",
+  "effects": [
+   {
+    "id": "BS26-072-e1",
+    "kind": "magic",
+    "keyword": "triggerCounter",
+    "timing": "triggerCounter",
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "inBattle": true,
+      "minBp": 20000
+     }
+    }
+   },
+   {
+    "id": "BS26-072-e2",
+    "kind": "magic",
+    "timing": "main",
+    "action": {
+     "type": "draw",
+     "count": 2
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-073",
+  "name": "クリムゾンフレア",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ：\nシンボル1つの相手の合体スピリット2体を破壊する。\nまたは、シンボル2つの相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BS26-073-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "chooseActionMode",
+     "modes": [
+      {
+       "label": "シンボル1つの相手の合体スピリット2体を破壊する",
+       "actions": [
+        {
+         "type": "destroy",
+         "count": 2,
+         "filter": {
+          "kinds": [
+           "spirit"
+          ],
+          "combined": true,
+          "symbolCount": 1
+         }
+        }
+       ]
+      },
+      {
+       "label": "シンボル2つの相手のスピリット1体を破壊する",
+       "actions": [
+        {
+         "type": "destroy",
+         "count": 1,
+         "filter": {
+          "kinds": [
+           "spirit"
+          ],
+          "symbolCount": 2
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-074",
+  "name": "コアドレイン",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■バトルしている相手のアルティメット1体のコア2個を相手のトラッシュに置く。\nフラッシュ：\n相手のスピリットのコア1個を相手のリザーブに置く。\nこの効果でコスト5以上のスピリットが消滅したとき、自分のトラッシュのコア1個を自分のライフに置く。",
+  "effects": [
+   {
+    "id": "BS26-074-e1",
+    "kind": "magic",
+    "keyword": "triggerCounter",
+    "timing": "triggerCounter",
+    "action": {
+     "type": "removeCores",
+     "side": "opponent",
+     "from": [
+      "field"
+     ],
+     "to": "trash",
+     "target": "one",
+     "targets": 1,
+     "count": 2,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "inBattle": true
+     }
+    }
+   },
+   {
+    "id": "BS26-074-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "removeCores",
+       "side": "opponent",
+       "from": [
+        "spirit"
+       ],
+       "to": "reserve",
+       "target": "spread",
+       "count": 1
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": {
+         "lastVanished": {
+          "cost": {
+           "min": 5
+          }
+         }
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "placeCores",
+        "from": "trash",
+        "to": "life",
+        "count": 1
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-075",
+  "name": "フォビドゥングレイヴ",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ：\n自分のトラッシュにある系統：「次代」/「呪鬼」を持つアルティメットカード1枚を、召喚条件を無視して、コストを支払わずに召喚する。",
+  "limitCount": 1,
+  "effects": [
+   {
+    "id": "BS26-075-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "moveCards",
+     "from": "trash",
+     "dest": "summon",
+     "pick": {
+      "cardType": "ultimate",
+      "family": [
+       "次代",
+       "呪鬼"
+      ]
+     },
+     "count": 1,
+     "ignoreSummonCondition": true,
+     "requireCandidate": true
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-076",
+  "name": "ハイプレッシャー",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■バトルしている相手のアルティメット1体は、次の『相手のアタックステップ』開始時まで回復できない。さらに、ヒットしたカードがスピリットカードならガードとする。\nフラッシュ：\nコスト5以下の相手のスピリット2体を疲労させる。",
+  "effects": [
+   {
+    "id": "BS26-076-e1",
+    "kind": "magic",
+    "keyword": "triggerCounter",
+    "timing": "triggerCounter",
+    "guardIfHitCard": {
+     "cardType": "spirit"
+    },
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "cantRefresh"
+      }
+     ],
+     "duration": "nextOpponentAttackStep",
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "inBattle": true
+     }
+    }
+   },
+   {
+    "id": "BS26-076-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "exhaust",
+     "count": 2,
+     "filter": {
+      "cost": {
+       "max": 5
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-077",
+  "name": "アルティメットウィンド",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ：\nこのターンの間、自分のアルティメットが疲労するたび、相手のスピリット1体を疲労させる。",
+  "effects": [
+   {
+    "id": "BS26-077-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "lendSelfThisTurn"
+    }
+   },
+   {
+    "id": "BS26-077-e2",
+    "kind": "fieldEvent",
+    "event": "ownSpiritExhausted",
+    "levels": null,
+    "lentOnly": true,
+    "selfMode": "source",
+    "subjectFilter": {
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "optional": false,
+    "action": {
+     "type": "exhaust",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-078",
+  "name": "アルティメットイレイザー",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■バトルしているBP20000以下の相手のアルティメット1体を手札に戻す。\nフラッシュ：\n相手のスピリット1体を手札に戻す。",
+  "effects": [
+   {
+    "id": "BS26-078-e1",
+    "kind": "magic",
+    "keyword": "triggerCounter",
+    "timing": "triggerCounter",
+    "action": {
+     "type": "return",
+     "to": "hand",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "inBattle": true,
+      "maxBp": 20000
+     }
+    }
+   },
+   {
+    "id": "BS26-078-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "return",
+     "to": "hand",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-079",
+  "name": "アンチブレイヴバリア",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ：\nこのターンの間、相手の合体スピリットのアタックでは、自分のライフは減らない。",
+  "effects": [
+   {
+    "id": "BS26-079-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "timedEffect",
+     "duration": "turn",
+     "side": "own",
+     "content": [
+      {
+       "type": "playerRule",
+       "rule": {
+        "type": "lifeGuard",
+        "from": "attack",
+        "source": {
+         "combined": true,
+         "kinds": [
+          "spirit"
+         ]
+        },
+        "max": 0
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-080",
+  "name": "イリュージョンミラー",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■このバトルの間、バトルしている相手のアルティメットのヒット効果に書かれた「相手」を「自分」に変更する。\nフラッシュ：\n相手のスピリット/アルティメット1体を指定する。\nこのターンの間、そのスピリット/アルティメットはアタック/ブロックできない。",
+  "effects": [
+   {
+    "id": "BS26-080-e1",
+    "kind": "magic",
+    "keyword": "triggerCounter",
+    "timing": "triggerCounter",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "uTriggerHitReversed"
+      }
+     ],
+     "duration": "battle",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "inBattle": true
+     }
+    }
+   },
+   {
+    "id": "BS26-080-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "cantAttack"
+      },
+      {
+       "type": "cantBlock"
+      }
+     ],
+     "duration": "turn",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-081",
+  "name": "チェンジリング",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ：\nバトルしている自分のスピリット/アルティメットがBPを比べるとき、自分のアルティメット1体を指定し、かわりに、そのアルティメットのBPを比べる。",
+  "effects": [
+   {
+    "id": "BS26-081-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "useCondition": {
+     "ownUltimateCountAtLeast": 1
+    },
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "designate",
+       "side": "own",
+       "filter": {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      },
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "compareBy",
+         "by": "instanceBp"
+        }
+       ],
+       "duration": "battle"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-082",
+  "name": "サンダータクティクス",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "自分のトラッシュにある[サンダータクティクス]1枚は、『自分のエンドステップ』に手札に戻る。\nこの効果はターンに1回しか使えない。\nフラッシュ：\nこのターンの間、自分のスピリット1体をBP+2000する。\nさらに、【招雷】を持つ自分のスピリット1体をBP+3000する。",
+  "effects": [
+   {
+    "id": "BS26-082-e1",
+    "kind": "trashReturnAtEndStep",
+    "maxCount": 1
+   },
+   {
+    "id": "BS26-082-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "bp",
+         "amount": 2000
+        }
+       ],
+       "duration": "turn",
+       "side": "own",
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "spirit"
+        ]
+       }
+      },
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "bp",
+         "amount": 3000
+        }
+       ],
+       "duration": "turn",
+       "side": "own",
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "spirit"
+        ],
+        "keyword": "shorai"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-083",
+  "name": "インパクトロア",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■バトルしている相手のアルティメットがコスト(ヒットしたカードのコスト+3)以下のとき、そのアルティメット1体を破壊する。\nフラッシュ：\nコスト4以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BS26-083-e1",
+    "kind": "magic",
+    "keyword": "triggerCounter",
+    "timing": "triggerCounter",
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "inBattle": true,
+      "cost": {
+       "max": 3
+      },
+      "maxCostPer": {
+       "counter": "uTriggerHitCardCost",
+       "amount": 1
+      }
+     }
+    }
+   },
+   {
+    "id": "BS26-083-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "cost": {
+       "max": 4
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-X01",
+  "name": "殻法師シロカブト",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「殻人」/「星将」を持つ自分のスピリットすべては、疲労状態の相手のスピリット/アルティメットからブロックされない。\nLv1･Lv2･Lv3『相手のアタックステップ』\n相手のアルティメットすべてのコストを-2する。\n【合体時】Lv2･Lv3『このスピリットの合体アタック時』\n相手のスピリット2体を疲労させることで、自分の合体スピリット1体を回復させる。",
+  "effects": [
+   {
+    "id": "BS26-X01-e1",
+    "kind": "constraintGrant",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "target": "ownAll",
+    "filter": {
+     "family": [
+      "殻人",
+      "星将"
+     ]
+    },
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "constraint": {
+     "type": "unblockableBy",
+     "opponentOnly": true,
+     "filter": {
+      "rested": true,
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS26-X01-e2",
+    "kind": "costDelta",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "target": "opponentAll",
+    "kinds": [
+     "ultimate"
+    ],
+    "amount": -2,
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "opponent"
+    }
+   },
+   {
+    "id": "BS26-X01-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "whileCombined": true,
+    "optional": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "exhaust",
+      "count": 2,
+      "filter": {
+       "refreshed": true
+      }
+     },
+     "then": {
+      "type": "refresh",
+      "count": 1,
+      "filter": {
+       "rested": true,
+       "combined": true
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-X02",
+  "name": "幻獣神姫エキドゥナ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星将",
+   "楽族",
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【神聖命】『このスピリットのアタック時』\nボイドからコア1個を自分のライフに置く。\nその後、自分のライフが3以下のとき、ターンに1回、このスピリットは回復する。\nLv1･Lv2･Lv3『お互いのアタックステップ』\n自分のマジックカードの【トリガーカウンター】を、コストを支払わずに使用できる。\n【合体時】Lv3『お互いのアタックステップ』\n系統：「楽族」/「星将」を持つ自分のスピリットすべては、相手の効果で破壊されたとき、疲労状態でフィールドに残ることができる。",
+  "effects": [
+   {
+    "id": "BS26-X02-e1",
+    "kind": "triggered",
+    "keyword": "shinseimei",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "placeCores",
+       "from": "void",
+       "to": "life",
+       "count": 1
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": "ownLife",
+        "atMost": 3
+       },
+       "oncePerTurn": "BS26-X02-e1",
+       "then": {
+        "type": "refresh",
+        "target": "self"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS26-X02-e2",
+    "kind": "triggerCounterFree",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "cardType": "magic",
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    }
+   },
+   {
+    "id": "BS26-X02-e3",
+    "kind": "reviveOnDestroy",
+    "levels": [
+     3
+    ],
+    "whileCombined": true,
+    "scope": "ownAll",
+    "perDestroyed": true,
+    "filter": {
+     "family": [
+      "楽族",
+      "星将"
+     ]
+    },
+    "when": {
+     "byOpponentEffect": true
+    },
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    },
+    "revived": {
+     "rested": true
+    },
+    "optional": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-X03",
+  "name": "アルティメット・ジークヴルム・ノヴァ",
+  "type": "ultimate",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "三龍神",
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 15000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 20000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 30000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【召喚条件：自分の赤スピリット3体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットの召喚時』\nUトリガーがヒットしたとき、トラッシュに置いたカードのコスト1につき、ボイドからコア1個を自分のライフに置く(ライフは最大5まで)。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のスピリット/アルティメットは、可能ならブロックする。\n【クリティカルヒット】：さらに、ヒットしたカードがコスト4以下なら、BP12000以下の相手のスピリット1体を破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "自分の赤スピリット3体以上",
+  "effects": [
+   {
+    "id": "BS26-X03-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "placeCores",
+       "from": "void",
+       "to": "life",
+       "count": 1,
+       "countCounter": "uTriggerHitCardCost",
+       "maxLife": 5
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS26-X03-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "opponentMustBlock",
+         "includeUltimate": true
+        }
+       ],
+       "duration": "battle",
+       "target": "self"
+      }
+     ],
+     "hitBonus": [
+      {
+       "need": 1,
+       "pick": {
+        "cost": {
+         "max": 4
+        }
+       },
+       "actions": [
+        {
+         "type": "destroy",
+         "count": 1,
+         "filter": {
+          "maxBp": 12000
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "red"
+    }
+   },
+   "atLeast": 3
+  }
+ },
+ {
+  "cardId": "BS26-X04",
+  "name": "アルティメット・ラグナ・ロック",
+  "type": "ultimate",
+  "colors": [
+   "white",
+   "green"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "green",
+   "green"
+  ],
+  "family": [
+   "新生",
+   "戦騎"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 16000
+   },
+   {
+    "level": 4,
+    "cores": 4,
+    "bp": 26000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 29000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【召喚条件：自分の緑スピリット1体以上と自分の白スピリット1体以上】\nLv3･Lv4･Lv5『このアルティメットの召喚時』\n相手のスピリットすべてを疲労させ、自分の手札にある緑/白のスピリットカード/アルティメットカード1枚を、コストを支払わずに召喚できる。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のスピリット1体をデッキの下に戻し、このアルティメットは相手のスピリットからブロックされない。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "自分の緑スピリット1体以上と自分の白スピリット1体以上",
+  "summonCondition": {
+   "allOf": [
+    {
+     "count": {
+      "ownSpirits": {
+       "color": "green"
+      }
+     },
+     "atLeast": 1
+    },
+    {
+     "count": {
+      "ownSpirits": {
+       "color": "white"
+      }
+     },
+     "atLeast": 1
+    },
+    {
+     "count": {
+      "ownSpirits": {
+       "color": [
+        "green",
+        "white"
+       ]
+      }
+     },
+     "atLeast": 2
+    }
+   ]
+  },
+  "effects": [
+   {
+    "id": "BS26-X04-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "exhaust",
+       "all": true,
+       "filter": {
+        "kinds": [
+         "spirit"
+        ]
+       }
+      },
+      {
+       "type": "moveCards",
+       "declinable": true,
+       "from": "hand",
+       "count": 1,
+       "dest": "summon",
+       "pick": {
+        "cardType": [
+         "spirit",
+         "ultimate"
+        ],
+        "color": [
+         "green",
+         "white"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS26-X04-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "return",
+       "to": "deckBottom",
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "spirit"
+        ]
+       }
+      },
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "unblockable",
+         "from": {
+          "kinds": [
+           "spirit"
+          ]
+         },
+         "opponentOnly": true
+        }
+       ],
+       "duration": "battle",
+       "target": "self"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-X05",
+  "name": "次代獣王ライオドラス",
+  "type": "ultimate",
+  "colors": [
+   "blue"
+  ],
+  "cost": 7,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "次代",
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 12000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 15000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 25000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【召喚条件：コスト3以上の自分のスピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、最もコストの高い相手のスピリット1体を破壊する。\nそのスピリットがコスト8以上のとき、相手のライフのコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『お互いのアタックステップ』\n系統：「次代」を持つ自分のアルティメットのUトリガーがヒットしているバトルの間、相手はマジックカードを使用できない（【トリガーカウンター】のマジックカードも使用できない）。",
+  "summonConditionText": "コスト3以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 3
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS26-X05-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "highestCost": true
+      },
+      {
+       "type": "if",
+       "cond": {
+        "last": {
+         "cardType": "spirit",
+         "cost": {
+          "min": 8
+         }
+        }
+       },
+       "then": {
+        "type": "lifeCrush",
+        "count": 1
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS26-X05-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     4,
+     5
+    ],
+    "phase": "attack",
+    "turn": "both",
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "magic",
+     "role": "either",
+     "uTriggerHitting": {
+      "kinds": [
+       "ultimate"
+      ],
+      "family": "次代"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS26-X06",
+  "name": "双魚星鎧ブレイヴピスケス",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 7,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "光導",
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\n相手のスピリット/アルティメットすべてのコア1個ずつを、相手のリザーブに置く。\nこの効果で消滅したアルティメット1体につき、自分はデッキから1枚ドローする。\n合体条件：コスト3以上\n【合体中】『このスピリットのアタック時』\n自分の手札にある紫のカード1枚を破棄することで、疲労状態の相手のアルティメット1体を破壊する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト3以上",
+  "effects": [
+   {
+    "id": "BS26-X06-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "removeCores",
+       "side": "opponent",
+       "from": [
+        "field"
+       ],
+       "to": "reserve",
+       "target": "all",
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "spirit",
+         "ultimate"
+        ]
+       }
+      },
+      {
+       "type": "draw",
+       "count": 1,
+       "countCounter": {
+        "lastVanished": {
+         "kinds": [
+          "ultimate"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS26-X06-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "moveCards",
+      "from": "hand",
+      "dest": "trash",
+      "count": 1,
+      "pick": {
+       "color": "purple"
+      }
+     },
+     "then": {
+      "type": "destroy",
+      "count": 1,
+      "filter": {
+       "kinds": [
+        "ultimate"
+       ],
+       "rested": true
+      }
+     }
+    }
+   }
+  ],
+  "braveCondition": {
+   "minCost": 3
+  }
+ },
+ {
+  "cardId": "BS26-X07",
+  "name": "巨蟹星鎧ブレイヴキャンサー",
+  "type": "brave",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "光導",
+   "殻虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "合体条件：コスト5以上\n【合体中】『このスピリットのアタック時』\n相手はブロックするならスピリット2体か、アルティメット2体でないとブロックできない。\nこのスピリットがブロックされたとき、どれか1体とだけバトルする。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "effects": [
+   {
+    "id": "BS26-X07-e1",
+    "kind": "constraint",
+    "levels": null,
+    "whileCombined": true,
+    "constraint": {
+     "type": "blockRequiresCount",
+     "count": 2,
+     "ultimateCount": 2
+    }
+   }
+  ],
+  "braveCondition": {
+   "minCost": 5
+  }
+ },
+ {
+  "cardId": "BS26-X08",
+  "name": "宝瓶星鎧ブレイヴアクエリアス",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "光導",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "合体条件：コスト5以上\n【合体中】【超装甲：赤/白】\nこのスピリットは、相手の赤/白のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\n【合体中】『自分のエンドステップ』\n自分のスピリットの『このブレイヴの召喚時』効果を持たないブレイヴ1つを手札に戻すことで、ボイドからコア1個を自分のスピリットに置く。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 7000
+   }
+  ],
+  "braveConditionText": "コスト5以上",
+  "effects": [
+   {
+    "id": "BS26-X08-e1",
+    "kind": "keyword",
+    "keyword": "superArmor",
+    "levels": null,
+    "whileCombined": true,
+    "colors": [
+     "red",
+     "white"
+    ]
+   },
+   {
+    "id": "BS26-X08-e2",
+    "kind": "step",
+    "step": "end",
+    "turn": "own",
+    "levels": null,
+    "whileCombined": true,
+    "optional": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "hand",
+      "target": "ownBrave",
+      "count": 1,
+      "filter": {
+       "notHasTrigger": "onSummon"
+      }
+     },
+     "then": {
+      "type": "placeCores",
+      "from": "void",
+      "to": "spirit",
+      "count": 1
+     }
+    }
+   }
+  ],
+  "braveCondition": {
+   "minCost": 5
+  }
+ },
+ {
+  "cardId": "CP14-X10",
+  "name": "金牛星鎧ブレイヴタウラス",
+  "type": "brave",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "光導",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "合体条件：星将/コスト8\n【合体中】【真・激突】『このスピリットのアタック時』\n相手のスピリット/アルティメットは、可能ならブロックする。\n【合体中】『このスピリットのアタック時』\nブロックされたとき、ブロックした相手のスピリット/アルティメットとシンボルの数を比べ、多かった自分のシンボル1つにつき、相手のライフのコア1個を相手のリザーブに置く。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "星将/コスト8",
+  "braveCondition": [
+   {
+    "family": "星将"
+   },
+   {
+    "minCost": 8,
+    "maxCost": 8
+   }
+  ],
+  "effects": [
+   {
+    "id": "CP14-X10-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "opponentMustBlock",
+       "includeUltimate": true
+      }
+     ],
+     "duration": "battle",
+     "target": "self"
+    }
+   },
+   {
+    "id": "CP14-X10-e2",
+    "kind": "triggered",
+    "trigger": "onBlocked",
+    "heading": "attack",
+    "eventTarget": "use",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "lifeCoresBySymbolDiff"
+    }
+   }
+  ]
+ }
+]

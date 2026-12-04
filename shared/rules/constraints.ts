@@ -888,6 +888,7 @@ export function instCantBlockByCost(board: Board, inst: CardInstance): boolean {
 export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, inst: CardInstance): number {
     const costsOfAttacker = instAllCosts(inst)
     let total = 0
+    let single = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
             const level = currentLevel(source).level
@@ -909,12 +910,13 @@ export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, 
                 const maxCost = constraint.maxCost
                 if (maxCost !== undefined && !costsOfAttacker.some((cost) => cost <= maxCost)) continue
                 if (constraint.filter !== undefined && !matchesTarget(board, attackerPid, inst, constraint.filter, source.instanceId)) continue
-                // 同じ効果が複数あれば個数を合計する（Q22609）
-                total += constraint.count ?? 1
+                // count を書いたもの（BS26-071）は複数あれば合計する（Q22609）。書いていない3枚の重複は裁定を確かめていないので、いくつあっても1個
+                if (constraint.count !== undefined) total += constraint.count
+                else single = 1
             }
         }
     }
-    return total
+    return total + single
 }
 
 // attackPayToll（26RSD06-011）：発生源の持ち主から見た相手のスピリットが、アタックのためにリザーブからトラッシュへ置くコア数。

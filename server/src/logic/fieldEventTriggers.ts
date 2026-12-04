@@ -604,6 +604,8 @@ export function fireFieldEventTriggers(
                     // BS14-X04氷の覇王ミブロック・バラガン：「自分のバーストをセットしていないとき」
                     // （triggered.conditionの同名軸と同じ判定。falseなら未セットの間だけ発火）
                     if (state.players[pid].burstSet !== effect.condition.ownBurstSet) continue
+                } else if ("lifeReducedAtLeast" in effect.condition) {
+                    if ((eventInfo?.lifeReduced ?? 0) < effect.condition.lifeReducedAtLeast) continue
                 }
             }
             // repeatPerCount（バラン・バラン「置かれるたび」）: 実破棄枚数ぶんアクションを繰り返す。
