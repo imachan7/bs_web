@@ -22,7 +22,7 @@ import { isEndStepLocked } from "./activation"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, keywordGrantTargetMatches } from "./keywordState"
 import { hostsOf, hasKeyword, instColors, bravesOf, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
-import { entryActive } from "./effectStop"
+import { entryActive, whileEntryHolds } from "./effectStop"
 import { rensaIgnoresCondition } from "./rensa"
 import { continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
 import { handSizeOf, instanceSymbolCount } from "./symbols"
@@ -1330,6 +1330,7 @@ export function timedRecordsOn(
     const isNexus = board.players[pid].field.nexuses.includes(inst)
     return board.timedEffects.filter((r) => {
         if (pick && !pick(r)) return false
+        if (!whileEntryHolds(board, r)) return false
         const t = r.target
         return t.kind === "instance"
             ? t.instanceId === inst.instanceId

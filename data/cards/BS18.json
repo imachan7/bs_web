@@ -2350,28 +2350,24 @@
    },
    {
     "id": "BS18-035-e2",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      2,
      3
     ],
-    "condition": {
-     "targetMinCost": 6
-    },
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 10000
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amount": 10000,
+     "condition": {
+      "battleOpponentMatches": {
+       "cost": {
+        "min": 6
+       }
       }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+     }
+    }
    }
   ]
  },

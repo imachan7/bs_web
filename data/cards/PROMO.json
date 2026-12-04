@@ -723,33 +723,21 @@
     "effects": [
       {
         "id": "P010-e1",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           1,
           2
         ],
-        "optional": false,
-        "action": {
-          "type": "if",
-          "cond": {
-            "count": {
-              "ownSpirits": {
-                "family": "翼竜"
-              }
-            },
-            "atLeast": 2
-          },
-          "then": {
-            "type": "timedEffect",
-            "content": [
-              {
-                "type": "bp",
-                "amount": 1000
-              }
-            ],
-            "duration": "battle",
-            "target": "self"
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 1000,
+          "condition": {
+            "ownFamilyCountAtLeast": {
+              "family": "翼竜",
+              "count": 2
+            }
           }
         }
       }

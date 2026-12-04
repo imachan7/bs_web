@@ -6428,15 +6428,14 @@
       }
      },
      "then": {
-      "type": "timedEffect",
+      "type": "timedEffect", "whileEntry": true,
       "target": "self",
       "duration": "battle",
       "content": [
        {
         "type": "bp",
         "amount": 1,
-        "amountCounter": "lastBp",
-        "countOnce": true
+        "amountCounter": {"lastTargetBp": true}
        }
       ]
      }

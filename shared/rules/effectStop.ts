@@ -1,7 +1,8 @@
 // 効果1つ（エントリ）単位で「いま発揮されるか」を決める入口（docs/design/ENTRY_ACTIVE.md）。
 import type { CardInstance, Phase, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
-import { effectActiveOn, instEffectsSuppressed, nexusEffectsDisabledFor, nexusEffectsStopped } from "./level"
+import { card } from "../cardDb"
+import { currentLevel, effectActiveOn, effectSources, instEffectsSuppressed, nexusEffectsDisabledFor, nexusEffectsStopped } from "./level"
 import type { AuraCondition } from "../../server/src/types/auraCondition"
 import { checkAuraCondition } from "./bp"
 import { rensaIgnoresCondition } from "./rensa"
@@ -56,4 +57,14 @@ function isOwnAttackStepEntry(effect: { phaseTurn?: { phase?: Phase; turn?: Turn
     const t = effect.phaseTurn ?? effect.aura?.phaseTurn
     if (t?.phase === "attack" && t.turn === "own") return true
     return (effect.phase === "attack" || effect.step === "attack") && effect.turn === "own"
+}
+
+// whileEntry つきの記録（宣言時の処理に続く BP+ など）は、置いた誘発エントリが今も有効な間だけ効く。
+// 発生源が場を離れた・Lv や合体が外れた・効果が止められたら、記録は残っていても効かない（戻れば効く）
+export function whileEntryHolds(board: Board, r: { ownerPid: PlayerId; whileEntry?: { sourceInstanceId: string; effectId: string } }): boolean {
+    const w = r.whileEntry
+    if (w === undefined) return true
+    const source = effectSources(board, r.ownerPid).find((s) => s.instanceId === w.sourceInstanceId)
+    const effect = source ? card(source.cardId).effects.find((e) => e.id === w.effectId) : undefined
+    return source !== undefined && effect !== undefined && entryActive(board, r.ownerPid, source, effect as Parameters<typeof entryActive>[3], currentLevel(source).level)
 }

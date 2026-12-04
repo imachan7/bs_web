@@ -1,4 +1,5 @@
 // 誘発の発火とマジックの解決（EffectModules.ts から分割。2026-08-10）
+import { bindEntry } from "./entryBinding"
 import { levelStillMet } from "./levelRecheck"
 //
 // EffectModules.ts が4640行まで肥大化し、読み書き（とくにサブエージェントへの委譲）の
@@ -490,13 +491,13 @@ export function fireTrigger(
     // レベル判定だけはブレイヴ側の合体状態のレベル表を引く必要があるので、発生源を持ち回る
     if (event === "onAttack" || (event === "onBlock" && rewrites.attackToBlock)) delete selfInstance.combinedAttackRepeated
     const entries: { effect: EffectDef; src: CardInstance }[] = [
-        ...card.effects.map((e) => ({ effect: e, src: selfInstance })),
+        ...card.effects.map((e) => ({ effect: bindEntry(e, selfInstance), src: selfInstance })),
         ...(asCard !== undefined ? [] : bravesOf(state.players[owner], selfInstance)).flatMap((b) =>
-            getCard(b.cardId).effects.map((e) => ({ effect: wrapWithRepeat(state, owner, selfInstance, b, e), src: b })),
+            getCard(b.cardId).effects.map((e) => ({ effect: bindEntry(wrapWithRepeat(state, owner, selfInstance, b, e), b), src: b })),
         ),
         // このバトルの間与えられた別カードのエントリ（イリテバンが借りた結果連動型）。「このスピリット」は借りた側（#505）
         ...(asCard !== undefined ? [] : timed).flatMap((c) =>
-            c.type === "grantEntry" && "cardId" in c ? getCard(c.cardId).effects.filter((e) => e.id === c.effectId).map((e) => ({ effect: e, src: selfInstance })) : [],
+            c.type === "grantEntry" && "cardId" in c ? getCard(c.cardId).effects.filter((e) => e.id === c.effectId).map((e) => ({ effect: bindEntry(e, selfInstance), src: selfInstance })) : [],
         ),
     ]
     const resolveEntry = (entry: { effect: EffectDef; src: CardInstance }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {

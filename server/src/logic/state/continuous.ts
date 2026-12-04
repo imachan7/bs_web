@@ -114,7 +114,8 @@ function applyTimedCopies(state: GameState): void {
         const inst = r.target.kind === "instance" ? byId.get(r.target.instanceId) : undefined
         if (!inst) continue
         for (const c of r.content) {
-            if (c.type === "bp" && c.amountCounter === undefined) {
+            // whileEntry の記録は写さず effectiveBp が読む（発生源のエントリが有効かを読むたびに見るため）
+            if (c.type === "bp" && c.amountCounter === undefined && r.whileEntry === undefined) {
                 if (r.until === "battle") inst.battleBpBuff = (inst.battleBpBuff ?? 0) + c.amount
                 else inst.tempBpBuff += c.amount
             }

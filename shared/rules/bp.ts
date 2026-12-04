@@ -16,7 +16,7 @@ import type {
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { bofuCountFor, matchesFamilyFilter, spiritHasFamily, spiritHasKeywordOrLabel, targetArmorColorCount } from "./keywordState"
-import { entryActive } from "./effectStop"
+import { entryActive, whileEntryHolds } from "./effectStop"
 import { firesAs, headingRewritesOn } from "./effectHeading"
 import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
@@ -423,7 +423,7 @@ export function checkAuraCondition(
             (s) => s.instanceId === board.battle!.attackerInstanceId || s.instanceId === board.battle!.blockerInstanceId,
         )
         if (!oppInst) return false
-        return matchesTarget(board, oppPid, oppInst, condition.battleOpponentMatches)
+        return matchesTarget(board, oppPid, oppInst, condition.battleOpponentMatches, sourceInst?.instanceId)
     }
     // { hasOwnFamily: FamilyFilter }：発生源自身を含んでよい（配列＝いずれかの系統でOR。BS05黄道の虚空）
     return player.field.spirits.some((s) =>
@@ -643,6 +643,7 @@ export function receivesBpPlus(board: Board, ownerPid: PlayerId, inst: CardInsta
         const t = r.target
         const hit = (t.kind === "instance" && t.instanceId === inst.instanceId) || (t.kind === "rule" && (t.pid === undefined || t.pid === ownerPid) && matchesTarget(board, ownerPid, inst, t.filter, t.selfInstanceId))
         if (!hit) continue
+        if (!whileEntryHolds(board, r)) continue
         for (const x of r.content) {
             if (x.type !== "bp") continue
             if (x.amountCounter === undefined ? x.amount > 0 : x.amount * countAuraCounter(board, r.ownerPid, x.amountCounter as AuraCounter, inst) > 0) return true
@@ -664,8 +665,10 @@ export function timedRuleBp(board: Board, ownerPid: PlayerId, inst: CardInstance
         const onInstance = t.kind === "instance" && t.instanceId === inst.instanceId
         const byRule = t.kind === "rule" && (t.pid === undefined || t.pid === ownerPid) && matchesTarget(board, ownerPid, inst, t.filter, t.selfInstanceId)
         if (!onInstance && !byRule) continue
+        if (!whileEntryHolds(board, r)) continue
         for (const x of r.content) {
-            if (x.type !== "bp" || (onInstance && x.amountCounter === undefined)) continue
+            // whileEntry の記録は一定量も写し（battleBpBuff）に入れず、ここで読む（有効かどうかを読むたびに見るため）
+            if (x.type !== "bp" || (onInstance && x.amountCounter === undefined && r.whileEntry === undefined)) continue
             total += x.amountCounter === undefined ? x.amount : x.amount * countAuraCounter(board, r.ownerPid, x.amountCounter as AuraCounter, inst, r.sourceType)
         }
     }

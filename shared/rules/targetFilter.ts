@@ -75,6 +75,10 @@ export function matchesTarget(
         const self = selfInstanceId === undefined ? undefined : findOnBoard(board, selfInstanceId)
         if (self === undefined || currentLevel(inst).level > currentLevel(self).level) return false
     }
+    if (filter.sameLevelAsSelf) {
+        const self = selfInstanceId === undefined ? undefined : findOnBoard(board, selfInstanceId)
+        if (self === undefined || currentLevel(inst).level !== currentLevel(self).level) return false
+    }
     // minLevel（BS13-023マウンテン・セイカイLv1-3：「Lv2以上の自分のスピリットすべて」。levelの完全一致とは別軸）
     if (filter.minLevel !== undefined && currentLevel(inst).level < filter.minLevel) return false
     // 合体しているか（BS10。docs/design/BRAVE.md）。true=合体スピリット／false=合体していない
