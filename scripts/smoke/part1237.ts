@@ -56,11 +56,11 @@ for (const cores of [4, 2]) {
     assert(!spiritHasKeyword(s, "p1", plain, "seimei"), "ソウルを持たないスピリットには与えない")
 }
 
-for (const [hit, guarded] of [["BS01-002", true], ["", false]] as const) {
+for (const [hit, guarded] of [["BS01-002", true], ["BS02-049", false]] as const) {
     console.log(`=== 077-1：ヒットした${guarded ? "赤の札を手札に加えてガード" : "赤・緑でない札は手札に加わるがガードにならない"} ===`)
     scenario({
         name: `u08-077-${hit}`,
-        start: { turn: "opp", phase: "attack", interactive: true, me: { hand: ["BS27-077"], deck: top(hit), reserve: 8 }, opp: { ultimates: [{ card: SD19_U009, cores: 1, label: "相手のU" }] } },
+        start: { turn: "opp", phase: "attack", interactive: true, me: { hand: ["BS27-077"], deck: top(hit), reserve: 8, spirits: [{ card: "BS01-002" }] }, opp: { ultimates: [{ card: SD19_U009, cores: 1, label: "相手のU" }] } },
         steps(t) {
             t.act("opp", { type: "attack", instanceId: t.id("相手のU") })
             for (let i = 0; i < 20 && t.state.pendingChoice; i++) {
