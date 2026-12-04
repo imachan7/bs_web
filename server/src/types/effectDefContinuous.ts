@@ -456,6 +456,8 @@ export type EffectDefContinuous =
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           familyFilter?: FamilyFilter
+          // 指定時は自分のアルティメットでなく、この発生源（ネクサス）自身を「コスト cost の color のスピリット count 体」として数える（BS27-074。Q22623）。ほかにスピリットがいなくてよい。色・コストで絞る召喚条件にだけ当たる
+          selfAsSpirits?: { color: Color; cost: number; count: number }
       }
     | {
           // familyFilter の自分のアルティメットの究極シンボルを color のシンボルとしても扱う（SD28-007）。シンボルの数は変えない
@@ -914,6 +916,11 @@ export type EffectDefContinuous =
           id: string
           kind: "braveExtraCombine" // このブレイヴ自身の特性：要求した名前のブレイヴと合体中の自分のホストに、合体条件・数を無視して1つだけ追加で合体できる（Q20340〜Q20342）
           requireHostBraveName: string
+      }
+    | {
+          id: string
+          kind: "braveConditionLocked" // このブレイヴ自身の特性：合体条件を無視して合体できる効果（ignoreBraveCondition・braveExtraCombine）でも合体条件を無視できない。効果をすべて失っても有効（Q20447・Q20448。BS27-X07）
+          levels: null
       }
     | {
           id: string

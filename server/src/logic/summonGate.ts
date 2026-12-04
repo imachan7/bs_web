@@ -4,7 +4,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { onlyUsableDenial, effectSources, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { braveCombineCandidates } from "../../../shared/summon"
-import type { CardData, EffectCounter, GameState, PlayerId, ResolvedTargetFilter } from "../type"
+import type { CardData, Color, EffectCounter, EffectDef, GameState, PlayerId, ResolvedTargetFilter } from "../type"
 import type { IfCond } from "../types/effectAction"
 import { countEffectCounter } from "./EffectModules"
 import { currentLevel, getCard, opponentOf } from "./GameState"
@@ -68,6 +68,7 @@ export function summonConditionMet(state: GameState, pid: PlayerId, card: CardDa
     }
     let countOwnUltimatesAsSpirits = false
     let minSpiritCost: number | undefined
+    const nexusAs: NonNullable<Extract<EffectDef, { kind: "summonConditionUltimatesAsSpirits" }>["selfAsSpirits"]>[] = []
     if (card.type === "ultimate") {
         for (const source of effectSources(state, pid)) {
             for (const effect of getCard(source.cardId).effects) {
@@ -76,6 +77,11 @@ export function summonConditionMet(state: GameState, pid: PlayerId, card: CardDa
                 if (effect.familyFilter !== undefined) {
                     const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
                     if (!wanted.some((f) => card.family.includes(f))) continue
+                }
+                if (effect.selfAsSpirits !== undefined) {
+                    noteCoverage(effect, "summonConditionUltimatesAsSpirits")
+                    nexusAs.push(effect.selfAsSpirits)
+                    continue
                 }
                 noteCoverage(effect, "summonConditionUltimatesAsSpirits")
                 countOwnUltimatesAsSpirits = true
@@ -93,13 +99,17 @@ export function summonConditionMet(state: GameState, pid: PlayerId, card: CardDa
         }
     }
     const countForCondition = (counter: EffectCounter): number => {
-        if (typeof counter === "object" && "ownSpirits" in counter && (countOwnUltimatesAsSpirits || minSpiritCost !== undefined)) {
+        if (typeof counter === "object" && "ownSpirits" in counter && (countOwnUltimatesAsSpirits || minSpiritCost !== undefined || nexusAs.length > 0)) {
             const baseFilter = counter.ownSpirits as unknown as ResolvedTargetFilter
             const baseKinds = baseFilter.kinds ?? ["spirit"]
             const kinds: ("spirit" | "ultimate")[] =
                 countOwnUltimatesAsSpirits && baseKinds.includes("spirit") && !baseKinds.includes("ultimate") ? [...baseKinds, "ultimate"] : baseKinds
             const filter: ResolvedTargetFilter = kinds === baseKinds ? baseFilter : { ...baseFilter, kinds }
-            return countSpiritsWeighted(
+            // ponytail: 絞り込みは color と cost だけ読む（ほかの欄を持つ条件にはネクサスを数えない）。足りなければ matchesTarget を通す
+            const { color, cost, kinds: _kinds, ...rest } = baseFilter as { color?: Color | Color[]; cost?: { min?: number; max?: number }; kinds?: unknown }
+            const nexusExtra = Object.keys(rest).length > 0 || !baseKinds.includes("spirit") ? 0 : nexusAs.reduce((n, as) =>
+                (color === undefined || [color].flat().includes(as.color)) && (cost?.min === undefined || as.cost >= cost.min) && (cost?.max === undefined || as.cost <= cost.max) ? n + as.count : n, 0)
+            return nexusExtra + countSpiritsWeighted(
                 state,
                 pid,
                 pid,

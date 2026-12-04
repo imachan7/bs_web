@@ -315,7 +315,7 @@ export type EffectDefTrigger =
               | { burstEvent: FieldEvent } // ownBurstActivated 限定。発動したバーストのバースト条件（kind:"burst" の event）
               | { ownBurstSet: boolean } // false 指定時はしていない間だけ
               | { lifeReducedAtLeast: number } // Q22606：1度の減少数で見る
-          repeatPerCount?: boolean // ownFunsaiMilled | opponentHandAdded | opponentCorePlaced | opponentLifeCoreFromVoid 用。実カウント数ぶんアクションを繰り返す
+          repeatPerCount?: boolean // ownFunsaiMilled | opponentHandAdded | opponentCorePlaced | opponentLifeCoreFromVoid | ownUTriggerHit（ヒットした札の数）用。実カウント数ぶんアクションを繰り返す
           countMode?: "cores" | "funsaiSpirits" // ownSpiritCoresRemovedByOpponent 限定。repeatPerCount の回数を「取り除かれたコア数」にする
           // "funsaiSpirits"：event: "ownFunsaiMilled" 限定。回数を直前の【粉砕】で破棄したスピリット枚数にする
           minEventCount?: number // eventCountがこの値以上のときのみ

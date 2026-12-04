@@ -936,19 +936,22 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
         return
     }
     if (content.type === "cost") {
+        // setTo（コストNとして扱う）は filter に合う自分のスピリット/アルティメットから使用時に1体選ぶ
+        const own = state.players[owner].field
+        const pool = content.setTo !== undefined ? [...own.spirits, ...own.ultimates].filter((s) => matchesTarget(state, owner, s, filter, self?.instanceId)) : own.spirits
         if (
             targetInstanceId === undefined &&
-            tryInteractiveTargetChoice(state, owner, self, `${sourceName}：コストを変えるスピリットを選んでください`, state.players[owner].field.spirits, action, null)
+            tryInteractiveTargetChoice(state, owner, self, `${sourceName}：コストを変えるスピリットを選んでください`, pool, action, null)
         ) {
             return
         }
-        const target = pickOwnKeywordTarget(state, owner, targetInstanceId)
+        const target = content.setTo !== undefined ? (pool.find((s) => s.instanceId === targetInstanceId) ?? pool[0] ?? null) : pickOwnKeywordTarget(state, owner, targetInstanceId)
         if (!target) {
             log(state, `${sourceName}：対象のスピリットがいなかった。`)
             return
         }
         recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: target.instanceId }, until: "turn", ownerPid: owner })
-        log(state, `${getCard(target.cardId).name}は、このターンの間コスト${instBaseCost(target)}になる。（コスト${content.amount >= 0 ? "+" : ""}${content.amount}）`)
+        log(state, `${getCard(target.cardId).name}は、このターンの間コスト${instBaseCost(target)}になる。${content.setTo !== undefined ? "" : `（コスト${content.amount >= 0 ? "+" : ""}${content.amount}）`}`)
         return
     }
     let target: CardInstance | null = null

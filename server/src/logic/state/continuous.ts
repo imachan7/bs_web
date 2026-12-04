@@ -78,6 +78,7 @@ function applyTimedCopies(state: GameState): void {
             delete inst.timedExtraSymbols
             delete inst.timedSymbolsAdded
             delete inst.timedCostDelta
+            delete inst.timedCostSetTo
             inst.tempAlsoCosts = []
             delete inst.timedSymbolsOverride
             delete inst.timedSymbolLoss
@@ -103,7 +104,8 @@ function applyTimedCopies(state: GameState): void {
             if (c.type === "ownAttackStepEffectsDisabled") inst.timedAttackStepEffectsDisabled = true
             if (c.type === "colorless") inst.colorless = true
             if (c.type === "alsoCost" && !inst.tempAlsoCosts.includes(c.cost)) inst.tempAlsoCosts.push(c.cost)
-            if (c.type === "cost") inst.timedCostDelta = (inst.timedCostDelta ?? 0) + c.amount
+            if (c.type === "cost" && c.setTo !== undefined) inst.timedCostSetTo = c.setTo
+            else if (c.type === "cost") inst.timedCostDelta = (inst.timedCostDelta ?? 0) + c.amount
             if (c.type === "levelCostUp") inst.levelCostBonusContinuous = (inst.levelCostBonusContinuous ?? 0) + c.amount
             if (c.type === "symbolSet") inst.timedSymbolsOverride = new Array<Color>(c.count).fill(c.color ?? onlyColors(getCard(inst.cardId).symbol)[0]!)
         }

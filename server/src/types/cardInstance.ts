@@ -66,6 +66,7 @@ export interface CardInstance {
     timedAttackStepEffectsDisabled?: true // TimedContent ownAttackStepEffectsDisabled の写し（applyTimedCopies だけが作り直す）
     timedEffectsDisabled?: true // TimedContent effectsDisabled の写し（applyTimedCopies だけが作り直す）
     timedVanillaAs?: true // TimedContent vanillaAs の写し（applyTimedCopies だけが作り直す）
+    timedCostSetTo?: number // このターンの間の「コストNとして扱う」（timedEffects の cost.setTo の写し。costAsContinuous より優先。instBaseCost が読む）
     timedCostDelta?: number // このターンの間のコストの増減（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）。shared/rules.ts の instCostDelta が読む
     // **tempAlsoCosts とは別物**：あちらは「そのコストとしても扱う」（元のコストも残る）、こちらは増減（元のコストは残らない）
     timedColors: Color[] // 期間つき効果で与えられた色の写し（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す。直接書かない）

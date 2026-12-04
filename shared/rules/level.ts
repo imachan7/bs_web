@@ -392,7 +392,7 @@ export function instBaseCost(inst: CardInstance): number {
     // 両方が同時に載ることは現状ない（ネクサス限定 vs ブレイヴ限定）が、優先順位は明示しておく
     return Math.max(
         0,
-        (inst.costAsContinuous ?? inst.braveStatsAsContinuous?.cost ?? inst.asSpiritThisTurn?.cost ?? card(inst.cardId).cost) +
+        (inst.timedCostSetTo ?? inst.costAsContinuous ?? inst.braveStatsAsContinuous?.cost ?? inst.asSpiritThisTurn?.cost ?? card(inst.cardId).cost) +
             instCostDelta(inst),
     )
 }
@@ -717,9 +717,15 @@ export function matchesBraveCondition(
     // B13：アルティメットには、合体条件に kind:"ultimate" を持つブレイヴだけが合体できる（ignoreBraveCondition・extraCombine でも通さない）
     const hostIsUltimate = board.players[hostOwnerPid].field.ultimates.includes(host)
     if (hostIsUltimate && !braveKindTerms(card(braveCardId).braveCondition).some((t) => braveTermKinds(t).includes("ultimate"))) return false
-    // 器BI：「合体条件を無視して合体できる」（BS13-X05麒麟星獣リーン）
-    if (activeConstraints(board, hostOwnerPid, host).some((c) => c.type === "ignoreBraveCondition" && (c.braveColor === undefined || cardHasColor(card(braveCardId), c.braveColor)))) return true
-    if (extraCombineAllowed(board, hostOwnerPid, host, braveCardId)) return true
+    // 器BI：「合体条件を無視して合体できる」（BS13-X05麒麟星獣リーン）。braveConditionLocked のブレイヴには効かない（BS27-X07。Q20447）
+    const ignored =
+        activeConstraints(board, hostOwnerPid, host).some((c) => c.type === "ignoreBraveCondition" && (c.braveColor === undefined || cardHasColor(card(braveCardId), c.braveColor))) ||
+        extraCombineAllowed(board, hostOwnerPid, host, braveCardId)
+    if (ignored) {
+        const locked = card(braveCardId).effects.find((e) => e.kind === "braveConditionLocked")
+        if (locked === undefined) return true
+        noteCoverage(locked, "braveConditionLocked")
+    }
     const extra = ignoreExtraMinCost ? null : braveExtraMinCostFor(board, hostOwnerPid, host)
     if (extra !== null && instCostWithoutBraves(host) < extra.minCost) return false
     const cond = card(braveCardId).braveCondition

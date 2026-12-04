@@ -1,0 +1,244 @@
+[
+ {
+  "cardId": "BS27-074",
+  "name": "星見の観測所",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のメインステップ』\n自分がアルティメットカードを召喚するとき、このネクサスをコスト1の黄のスピリット2体として、召喚条件に数えることができる。\nLv2『自分のアタックステップ』\n自分の赤/黄のアルティメットのUトリガーがヒットするたび、自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "BS27-074-e1",
+    "kind": "summonConditionUltimatesAsSpirits",
+    "levels": [
+     1,
+     2
+    ],
+    "phaseTurn": {
+     "phase": "main",
+     "turn": "own"
+    },
+    "selfAsSpirits": {
+     "color": "yellow",
+     "cost": 1,
+     "count": 2
+    }
+   },
+   {
+    "id": "BS27-074-e2",
+    "kind": "fieldEvent",
+    "event": "ownUTriggerHit",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "subjectFilter": {
+     "color": [
+      "red",
+      "yellow"
+     ],
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "repeatPerCount": true,
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS27-080",
+  "name": "セブンスフォース",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "メイン：\nこのターンの間、系統：「次代」を持つ自分のアルティメット1体をコスト7として扱う。\nフラッシュ：\nこのターンの間、自分のスピリット/アルティメット1体をBP+3000する。",
+  "effects": [
+   {
+    "id": "BS27-080-e1",
+    "kind": "magic",
+    "timing": "main",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "cost",
+       "amount": 0,
+       "setTo": 7
+      }
+     ],
+     "duration": "turn",
+     "side": "own",
+     "count": 1,
+     "filter": {
+      "family": "次代",
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS27-080-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 3000
+      }
+     ],
+     "duration": "turn",
+     "side": "own",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS27-X07",
+  "name": "獅子星鎧レオブレイヴ",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "光導",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "このカード/ブレイヴは、1コスト以上支払わなければ召喚できず、合体条件を無視できない。\n合体条件：星将/コスト8以上\n【合体中】【超装甲：赤/緑】\nこのスピリットは、相手の赤/緑のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\n【合体中】『自分のアタックステップ』\nLv3以下の相手のスピリット/アルティメットが疲労したとき、このスピリットは回復する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "星将/コスト8以上",
+  "braveCondition": [
+   {
+    "family": "星将"
+   },
+   {
+    "minCost": 8
+   }
+  ],
+  "effects": [
+   {
+    "id": "BS27-X07-e1",
+    "kind": "summonNeedsCost",
+    "levels": null
+   },
+   {
+    "id": "BS27-X07-e2",
+    "kind": "braveConditionLocked",
+    "levels": null
+   },
+   {
+    "id": "BS27-X07-e3",
+    "kind": "keyword",
+    "keyword": "superArmor",
+    "levels": null,
+    "whileCombined": true,
+    "colors": [
+     "red",
+     "green"
+    ]
+   },
+   {
+    "id": "BS27-X07-e4",
+    "kind": "fieldEvent",
+    "event": "anySpiritExhausted",
+    "levels": null,
+    "whileCombined": true,
+    "phase": "attack",
+    "turn": "own",
+    "subjectSide": "opponent",
+    "subjectFilter": {
+     "kinds": [
+      "spirit",
+      "ultimate"
+     ],
+     "level": [
+      1,
+      2,
+      3
+     ]
+    },
+    "selfMode": "source",
+    "optional": false,
+    "action": {
+     "type": "refresh",
+     "target": "self"
+    }
+   }
+  ]
+ }
+]
