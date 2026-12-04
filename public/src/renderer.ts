@@ -44,7 +44,7 @@ import { renderField } from "./ui/fieldCard"
 import { renderCardDock } from "./ui/cardDock"
 import { layoutSpirits, revealBattlingSpirits, saveSpiritScroll } from "./ui/spiritLayout"
 import { syncEffectNotice, showEffectEvent, clearEffectNotice, setNoticeSkip } from "./ui/effectNotice"
-import { onVfxQueueIdle, syncBattleVfx } from "./ui/battleVfx"
+import { isPcVfxEnabled, onVfxQueueIdle, syncBattleVfx } from "./ui/battleVfx"
 import { renderHand } from "./ui/hand"
 import { renderInfo, renderBurst, renderBattle, flashBurstReveal, blockObligationReason } from "./ui/infoPanels"
 export { activeConstraints, cantActByTimed, hasArmorAgainst, hasGlobalConstraint, hasKeyword, instHasCost, instHasColor, isUntargetableByOpponent }
@@ -1364,10 +1364,9 @@ export function render(view: GameView, ui: UiState): void {
 
     // 勝敗
     if (view.winner) {
-        show("result-overlay", true)
-        $("result-message").textContent =
-            view.winner === you ? "勝利" : "敗北"
+        scheduleResultOverlay(view.winner === you ? "勝利" : "敗北")
     } else {
+        cancelResultOverlay()
         show("result-overlay", false)
     }
 
@@ -1377,6 +1376,34 @@ export function render(view: GameView, ui: UiState): void {
     syncBattleVfx(view, effectNoticeEvents)
     syncEffectNotice(view, effectNoticeEvents)
     effectNoticeEvents = []
+}
+
+// 決着の瞬間（最後のライフ減少など）を見せてから勝敗の画面へ移る（2026-12-04 ユーザー指摘：すぐ切り替わって微妙）。
+// 演出を切っている設定のときは待たない
+const RESULT_OVERLAY_DELAY_MS = 1200
+let resultOverlayToken = 0
+let resultOverlayPending = false
+function cancelResultOverlay(): void {
+    resultOverlayToken++
+    resultOverlayPending = false
+}
+function scheduleResultOverlay(message: string): void {
+    const reveal = (): void => {
+        show("result-overlay", true)
+        $("result-message").textContent = message
+    }
+    if (!isPcVfxEnabled()) return reveal()
+    // render() は決着後も何度も呼ばれるので、予約済みなら積み直さない
+    if (resultOverlayPending || !$("result-overlay").classList.contains("hidden")) return
+    resultOverlayPending = true
+    const token = ++resultOverlayToken
+    // 決着のフレームの演出を再生し終えてから、さらに少し盤面を見せる。
+    // 演出は render() の後ろの syncBattleVfx で積まれるので、待ち始めるのは render() が終わってから
+    window.setTimeout(() => onVfxQueueIdle(() => window.setTimeout(() => {
+        if (token !== resultOverlayToken) return
+        resultOverlayPending = false
+        reveal()
+    }, RESULT_OVERLAY_DELAY_MS)), 0)
 }
 
 // 選択待ち中に「いま何のカード・何の効果（【強襲】やコスト支払い等）を処理中か」を保持・表示する
