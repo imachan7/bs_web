@@ -2115,37 +2115,35 @@
     ],
     "optional": false,
     "action": {
-     "type": "sequence",
-     "actions": [
-      {
-       "type": "timedEffect",
-       "content": [
-        {
-         "type": "bp",
-         "amount": 3000
-        }
-       ],
-       "duration": "battle",
-       "target": "self"
+     "type": "if",
+     "rensa": true,
+     "cond": {
+      "count": {
+       "ownColorSymbols": "yellow"
       },
-      {
-       "type": "if",
-       "rensa": true,
-       "cond": {
-        "count": {
-         "ownColorSymbols": "yellow"
-        },
-        "atLeast": 1
-       },
-       "then": {
-        "type": "bpMinus",
-        "amount": 3000,
-        "count": 1
-       }
-      }
-     ]
+      "atLeast": 1
+     },
+     "then": {
+      "type": "bpMinus",
+      "amount": 3000,
+      "count": 1
+     }
     },
     "eventTarget": "ignore"
+   },
+   {
+    "id": "BS20-031-e2",
+    "kind": "aura",
+    "levels": [
+     1,
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amount": 3000
+    }
    }
   ]
  },
@@ -2379,40 +2377,37 @@
     ],
     "optional": false,
     "action": {
-     "type": "sequence",
-     "actions": [
-      {
-       "type": "timedEffect",
-       "content": [
-        {
-         "type": "bp",
-         "amount": 2000,
-         "amountCounter": {
-          "ownSpirits": {}
-         },
-         "countOnce": true
-        }
-       ],
-       "duration": "battle",
-       "target": "self"
+     "type": "if",
+     "rensa": true,
+     "cond": {
+      "count": {
+       "ownColorSymbols": "yellow"
       },
-      {
-       "type": "if",
-       "rensa": true,
-       "cond": {
-        "count": {
-         "ownColorSymbols": "yellow"
-        },
-        "atLeast": 1
-       },
-       "then": {
-        "type": "draw",
-        "count": 1
-       }
-      }
-     ]
+      "atLeast": 1
+     },
+     "then": {
+      "type": "draw",
+      "count": 1
+     }
     },
     "eventTarget": "use"
+   },
+   {
+    "id": "BS20-034-e3",
+    "kind": "aura",
+    "levels": [
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amountPer": 2000,
+     "counter": {
+      "ownSpiritsMatching": {}
+     }
+    }
    }
   ]
  },

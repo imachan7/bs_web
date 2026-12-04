@@ -6843,29 +6843,44 @@
         "trigger": "onBlock",
         "eventTarget": "use",
         "levels": [
-          3,
-          4,
-          5
+         3,
+         4,
+         5
         ],
         "optional": false,
         "action": {
-          "type": "uTrigger",
-          "count": 1,
-          "hit": [
-            {
-              "type": "timedEffect",
-              "content": [
-                {
-                  "type": "bp",
-                  "amount": 8000
-                }
-              ],
-              "duration": "battle",
-              "target": "self"
-            }
-          ]
+         "type": "uTrigger",
+         "count": 1,
+         "hit": []
         }
-      },
+       },
+       {
+        "id": "SJ14-10-e3",
+        "kind": "aura",
+        "levels": [
+         3,
+         4,
+         5
+        ],
+        "aura": {
+         "type": "bp",
+         "target": "self",
+         "heading": "block",
+         "amount": 8000,
+         "filter": {
+          "kinds": [
+           "ultimate"
+          ]
+         },
+         "condition": {
+          "uTriggerHitting": {
+           "kinds": [
+            "ultimate"
+           ]
+          }
+         }
+        }
+       },
       {
         "id": "SJ14-10-e2",
         "kind": "triggered",

@@ -2889,38 +2889,36 @@
     ],
     "optional": false,
     "action": {
-     "type": "sequence",
-     "actions": [
-      {
-       "type": "timedEffect",
-       "content": [
-        {
-         "type": "bp",
-         "amount": 4000
-        }
-       ],
-       "duration": "battle",
-       "target": "self"
+     "type": "if",
+     "rensa": true,
+     "cond": {
+      "count": {
+       "ownColorSymbols": "green"
       },
-      {
-       "type": "if",
-       "rensa": true,
-       "cond": {
-        "count": {
-         "ownColorSymbols": "green"
-        },
-        "atLeast": 1
-       },
-       "then": {
-        "type": "exhaust",
-        "count": 1,
-        "all": true,
-        "filter": {
-         "maxBp": 4000
-        }
-       }
+      "atLeast": 1
+     },
+     "then": {
+      "type": "exhaust",
+      "count": 1,
+      "all": true,
+      "filter": {
+       "maxBp": 4000
       }
-     ]
+     }
+    }
+   },
+   {
+    "id": "BS19-044-e3",
+    "kind": "aura",
+    "levels": [
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "block",
+     "amount": 4000
     }
    }
   ]

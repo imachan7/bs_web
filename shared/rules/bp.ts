@@ -423,7 +423,7 @@ export function checkAuraCondition(
             (s) => s.instanceId === board.battle!.attackerInstanceId || s.instanceId === board.battle!.blockerInstanceId,
         )
         if (!oppInst) return false
-        return matchesTarget(board, oppPid, oppInst, condition.battleOpponentMatches)
+        return matchesTarget(board, oppPid, oppInst, condition.battleOpponentMatches, sourceInst?.instanceId)
     }
     // { hasOwnFamily: FamilyFilter }：発生源自身を含んでよい（配列＝いずれかの系統でOR。BS05黄道の虚空）
     return player.field.spirits.some((s) =>
