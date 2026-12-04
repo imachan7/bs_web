@@ -178,6 +178,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instCantAttackByCost`（fn）：器AW：globalConstraint "cantAttackByCost"（両陣営）：コストが配列のいずれかと完全一致するスピリットは
 - `instCantBlockByCost`（fn）：globalConstraint "cantBlockByCost"（両陣営）：コストが配列のいずれかと完全一致するスピリットは
 - `instAttackRequiresCoreToll`（fn）：器BM：globalConstraint "attackRequiresCoreToll"（両陣営）：コストがmaxCost以下のスピリットが
+- `attackSelfCoreToll`（const）
+- `blockSelfCoreToll`（const）
 - `attackPayTollCount`（fn）：attackPayToll（26RSD06-011）：発生源の持ち主から見た相手のスピリットが、アタックのためにリザーブからトラッシュへ置くコア数。
 - `attackTollTotal`（fn）：アタックの宣言でリザーブからトラッシュへ置くコアの合計（attackRequiresCoreToll の1個と attackPayToll）
 - `instCantAttackByFewOwnSpirits`（fn）：器BV：globalConstraint "cantAttackIfFewOwnSpirits"（両陣営それぞれ独立に判定）：
@@ -933,7 +935,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/counterHitCost.ts
 
-- `withCounterHitCost`（fn）
+- `withCounterHitCost`（fn）：moveCards の hitCardOnly（「ヒットしたカード1枚を」）も同じ形で、ヒットした札だけを onlyCardIds に置き換える
 
 ## server/src/logic/coverageRecorder.ts
 
@@ -1545,6 +1547,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `counterEntryOf`（fn）
 - `braveCounterEntryOf`（fn）
+- `handCounterGrant`（fn）：手札のマジックに【トリガーカウンター】を与える継続効果（BS27-037）の発生源。書き込まず、判定のたびに見る
+- `counterCardOf`（fn）：手札のカードの【トリガーカウンター】を判定するときに見るカード。もともと持たないマジックには与えた分（ガードだけ。元の効果は付かない）を足す
 - `counterGuardPick`（fn）：ガード判定に使うヒットした札の絞り込み
 - `counterUsesHitCard`（fn）：ダブルヒットのとき、使う側にヒットした札を選ばせる必要があるか（ガード判定か、効果がヒットした札のコストを読むとき。C8）
 - `counterCandidates`（fn）：手札のうち今使えるもの（同じカードが複数枚あっても1つ）。払えること・使用制限・対象の有無を見る。

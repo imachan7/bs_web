@@ -259,6 +259,21 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "shoraiTrashSource" // 自分のスピリットの【招雷】の召喚元に、自分のトラッシュを加える（手札かトラッシュかは召喚のとき選ぶ）。同名で1回（Q4975）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          oncePerTurn: true
+          onceScope: "name"
+      }
+    | {
+          id: string
+          kind: "handTriggerCounterGrant" // 自分の手札の【トリガーカウンター】を持たないマジックに、guardIfHitCard だけの【トリガーカウンター】を与える。判定時に発生源を見る（書き込まない）。元の効果は付かない
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          guardIfHitCard: CardPick
+      }
+    | {
+          id: string
           kind: "bpBuffSuppression" // BPを-する効果は対象外
           levels: number[] | null
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurnで貸したもの）からのみ有効。ブレイヴの召喚時に貸す P13-09 用

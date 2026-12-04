@@ -15,6 +15,8 @@ import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
 import { resolveAction } from "./EffectModules"
 import { flushSummonBatch, startSummonBatch, summonFromHandFreeCandidateMatches } from "./summon"
 import { withCounterHitCost } from "./counterHitCost"
+import { currentLevel, effectSources } from "../../../shared/rules"
+import { entryActive } from "../../../shared/rules/effectStop"
 
 type CounterEntry = Extract<EffectDef, { kind: "magic" }>
 type BraveEntry = Extract<EffectDef, { kind: "braveTriggerCounter" }>
@@ -25,6 +27,26 @@ export function counterEntryOf(card: CardData): CounterEntry | undefined {
 
 export function braveCounterEntryOf(card: CardData): BraveEntry | undefined {
     return card.effects.find((e): e is BraveEntry => e.kind === "braveTriggerCounter")
+}
+
+type HandGrant = Extract<EffectDef, { kind: "handTriggerCounterGrant" }>
+
+// 手札のマジックに【トリガーカウンター】を与える継続効果（BS27-037）の発生源。書き込まず、判定のたびに見る
+export function handCounterGrant(state: GameState, pid: PlayerId): HandGrant | undefined {
+    for (const src of effectSources(state, pid)) {
+        const level = currentLevel(src).level
+        for (const e of getCard(src.cardId).effects) if (e.kind === "handTriggerCounterGrant" && entryActive(state, pid, src, e, level)) return e
+    }
+    return undefined
+}
+
+// 手札のカードの【トリガーカウンター】を判定するときに見るカード。もともと持たないマジックには与えた分（ガードだけ。元の効果は付かない）を足す
+export function counterCardOf(state: GameState, pid: PlayerId, cardId: string): CardData {
+    const card = getCard(cardId)
+    const grant = card.type === "magic" && counterEntryOf(card) === undefined ? handCounterGrant(state, pid) : undefined
+    if (grant === undefined) return card
+    const entry: CounterEntry = { id: `${cardId}-grantedTC`, kind: "magic", keyword: "triggerCounter", timing: "triggerCounter", guardIfHitCard: grant.guardIfHitCard, action: { type: "sequence", actions: [] } }
+    return { ...card, effects: [...card.effects, entry] }
 }
 
 // ガード判定に使うヒットした札の絞り込み
@@ -54,7 +76,7 @@ function magicTargetsMissing(state: GameState, pid: PlayerId, card: CardData, en
 export function counterCandidates(state: GameState, pid: PlayerId, hitCardIds: string[]): string[] {
     const ids: string[] = []
     for (const cardId of state.players[pid].hand) {
-        const card = getCard(cardId)
+        const card = counterCardOf(state, pid, cardId)
         const magic = counterEntryOf(card)
         if (ids.includes(cardId) || (magic === undefined && braveCounterEntryOf(card) === undefined)) continue
         if (magic !== undefined) {
@@ -79,7 +101,7 @@ export function useTriggerCounter(ctx: ActionCtx, action: Extract<EffectAction, 
     const { state, opp } = ctx
     const player = state.players[opp]
     const index = player.hand.indexOf(action.cardId)
-    const card = getCard(action.cardId)
+    const card = counterCardOf(state, opp, action.cardId)
     if (index === -1) return
     if (action.guard) clearUTriggerHitter(state, action.ultimateInstanceId)
     if (braveCounterEntryOf(card) !== undefined) {
@@ -94,6 +116,8 @@ export function useTriggerCounter(ctx: ActionCtx, action: Extract<EffectAction, 
         return
     }
     if (counterEntryOf(card) === undefined) return
+    const granted = getCard(action.cardId) !== card ? handCounterGrant(state, opp) : undefined
+    if (granted) noteCoverage(granted, "handTriggerCounterGrant")
     const cost = magicCounterCost(state, opp, card)
     if (!canPayMagicCost(state, opp, cost)) return
     player.hand.splice(index, 1)
