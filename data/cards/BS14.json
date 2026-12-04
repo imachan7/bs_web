@@ -5134,6 +5134,7 @@
        "from": "revealed",
        "count": 1,
        "dest": "summon",
+       "pay": "cost",
        "pick": {
         "cardType": "spirit",
         "color": "green"
