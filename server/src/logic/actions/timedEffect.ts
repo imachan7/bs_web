@@ -1171,6 +1171,13 @@ const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
         for (const c of action.content) timedEffectHandler(ctx, { ...action, content: [c] })
         return
     }
+    if (action.target === "nextAttack") {
+        const filter = normalizeFilter(ctx, action)
+        if (filter === SELF_REQUIRED) return
+        recordFrom(ctx, { content: action.content, target: { kind: "nextAttack", pid: rulePid(ctx, action.side) ?? owner, filter }, until: action.duration, ownerPid: owner })
+        log(state, `${sourceName}：次にアタックする対象に効果を付与する予約をした。`)
+        return
+    }
     if (action.content.some((c) => c.type === "braveBpBonusZero" || c.type === "braveCostZero")) {
         placeBraveZero(ctx, action)
         return

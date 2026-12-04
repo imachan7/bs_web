@@ -26,6 +26,14 @@ export function lastLeftCostOf(state: GameState, cardId: string, scope: string =
     return state.lastLeftCosts?.[scope]?.[cardId]
 }
 
+export function recordLeftCombined(state: GameState, combined: boolean, scope: string = currentRecordScope(state)): void {
+    state.lastLeftCombined = { ...(state.lastLeftCombined ?? {}), [scope]: combined }
+}
+
+export function lastLeftCombinedOf(state: GameState, scope: string = currentRecordScope(state)): boolean {
+    return state.lastLeftCombined?.[scope] === true
+}
+
 export function lastMovedOf(state: GameState, scope: string = currentRecordScope(state)): string[] {
     return state.lastMoved?.[scope] ?? []
 }

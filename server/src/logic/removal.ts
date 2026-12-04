@@ -3,7 +3,7 @@
 import { isReturnWaiting, isTrashWaiting, isVanishWaiting, destroyContextOf, destroyBurstInfoOf } from "../../../shared/rules/waiting"
 import { bounceDenial, reviveOnReturnStay } from "./bounceGate"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { battlers, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { battlers, instIsCombined, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { millDeck } from "./zones/mill"
 import { kyokaBonus } from "./keywords/kyoka"
@@ -27,7 +27,7 @@ import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
 import { separateBravesOverLimit } from "./braveConditionGate"
-import { currentRecordScope, recordDestroyedCount, recordLeftCost } from "./record"
+import { currentRecordScope, recordDestroyedCount, recordLeftCombined, recordLeftCost } from "./record"
 import { isOnceNameUsed } from "./oncePerTurn"
 import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed"
 import { leavesNothingBehind } from "./keywords/bunshin"
@@ -276,6 +276,7 @@ function enterDestroyWaiting(
         if (destroyRecorder !== null && context !== undefined && destroyRecorder.context === context) {
             destroyRecorder.cardIds.push(inst.cardId)
             recordLeftCost(state, inst.cardId, instBaseCost(inst))
+            if (instIsCombined(inst)) recordLeftCombined(state, true)
         }
         if (context !== undefined && waiting.kind === "destroy") waiting.context = context
     } else if (waiting.kind === "destroy") {

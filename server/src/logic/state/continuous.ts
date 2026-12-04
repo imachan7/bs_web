@@ -48,6 +48,17 @@ export function recordTimed(state: GameState, record: TimedRecord): void {
     refreshLevelAsOverrides(state)
 }
 
+export function consumeNextAttackTimedEffects(state: GameState, pid: PlayerId, inst: CardInstance): void {
+    let changed = false
+    for (const r of state.timedEffects) {
+        if (r.target.kind !== "nextAttack" || r.target.pid !== pid) continue
+        if (!matchesTarget(state, pid, inst, r.target.filter)) continue
+        r.target = { kind: "instance", instanceId: inst.instanceId }
+        changed = true
+    }
+    if (changed) refreshLevelAsOverrides(state)
+}
+
 // 一覧から個体の写し（timed〜）をゼロから作り直す。盤面を受け取らない読み取り関数（instHasColor 等）はこの写しを読む
 // 「すべて」の記録の照合は、期間つきの写しを含まない状態で行う（期間つきで青にした個体は、別の「青のスピリットすべて」の記録の照合では青に数えない）。
 // そう読むべきか割れるカードが出たら、ユーザーと相談して決める（2026-09-25 時点で該当カードなし）

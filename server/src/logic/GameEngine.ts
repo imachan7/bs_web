@@ -184,6 +184,7 @@ function settleAfterResolution(state: GameState): void {
         delete state.waitingEvent
         // 枠の無い効果（枠 ""）どうしで、前の効果のコストを読まないように一緒に消す
         delete state.lastLeftCosts
+        delete state.lastLeftCombined
         // 解決順の確認を挟んで再開スタックから解決した効果は、読み終えた不発の目印を消す所を通らない
         delete state.effectFizzled
         // 「自分のスピリットの効果で相手のスピリットを疲労させたとき」の効果1回につき1回の印もここで消す
