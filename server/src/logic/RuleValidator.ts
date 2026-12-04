@@ -1566,6 +1566,7 @@ function hasMustBlockAgainst(
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
             if (effect.turn === "own" && attackerPid !== state.turnPlayer) continue
             if (effect.turn === "opponent" && attackerPid === state.turnPlayer) continue
+            if (effect.kinds !== undefined && !effect.kinds.includes(getCard(attacker.cardId).type === "ultimate" ? "ultimate" : "spirit")) continue
             if (effect.firstAttackOnly && state.attacksThisTurn !== 1) continue
             if (
                 effect.familyFilter !== undefined &&

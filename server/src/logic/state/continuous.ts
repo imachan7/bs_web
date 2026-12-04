@@ -1029,10 +1029,12 @@ export function refreshLevelAsOverrides(state: GameState): void {
     // アタックしている間の無色（kind:"colorlessGrant"）。Lvを読むので、levelAs の上書きを組んだ後に判定する。
     // 宣言の時点から立つよう、アタック宣言の直後にもこの関数が呼ばれている（GameEngine）
     const attackerId = state.battle?.attackerInstanceId
+    const blockerId = state.battle?.blockerInstanceId
     if (attackerId !== undefined) {
         for (const pid of ["p1", "p2"] as PlayerId[]) {
             for (const inst of battlers(state.players[pid])) {
                 if (inst.instanceId === attackerId && colorlessWhenAttacking(state, pid, inst)) inst.colorless = true
+                if (inst.instanceId === blockerId && colorlessWhenAttacking(state, pid, inst, "blocker")) inst.colorless = true
             }
         }
     }

@@ -269,7 +269,7 @@ export function doCastMagic(
         log(state, `${player.name}は${whereNote}[ソウルコア]だけで${card.name}を使用した。`)
         if (carrier !== undefined && wouldDepleteOf(player, carrier)) {
             log(state, `${player.name}の${getCard(carrier.cardId).name}は維持コアを下回ったため消滅した。`)
-            destroySpirit(state, pid, carrier.instanceId, "deplete")
+            destroySpirit(state, pid, carrier.instanceId, "deplete", { ownerAction: true })
         }
         // 無償化の枠は消費しない（[ソウルコア]で払ったため。「あえて払う」のと同じ扱い）
         state.magicFreeDeclined = true

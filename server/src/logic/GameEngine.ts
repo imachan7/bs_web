@@ -1193,7 +1193,7 @@ function doMoveCore(
                     state,
                     `${player.name}は${getCard(spirit.cardId).name}の[ソウルコア]を取り除いた。維持コアを下回ったため消滅した。`,
                 )
-                destroySpirit(state, pid, spirit.instanceId, "deplete")
+                destroySpirit(state, pid, spirit.instanceId, "deplete", { ownerAction: true })
             }
         }
         return null
@@ -1218,7 +1218,7 @@ function doMoveCore(
 function afterManualCoreRemoval(state: GameState, pid: PlayerId, spirit: CardInstance, depleteLog: string): void {
     if (wouldDepleteOf(state.players[pid], spirit)) {
         log(state, depleteLog)
-        destroySpirit(state, pid, spirit.instanceId, "deplete")
+        destroySpirit(state, pid, spirit.instanceId, "deplete", { ownerAction: true })
         return
     }
     checkExhaustOnCoreChange(state, pid, spirit, { viaEffect: false, isRemoval: true })

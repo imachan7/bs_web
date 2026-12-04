@@ -37,6 +37,7 @@ const LEAVE_RELATED_TRIGGERS = new Set<string>([
     "ownSpiritDestroyed",
     "opponentSpiritDestroyed",
     "opponentSpiritVanished",
+    "anySpiritVanished",
     "anyNexusDestroyed",
     "ownNexusDestroyed",
     "ownBraveOnlyDestroyed",

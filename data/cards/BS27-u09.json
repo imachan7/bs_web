@@ -1,0 +1,920 @@
+[
+  {
+    "cardId": "BS27-007",
+    "name": "獅神将シールドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜",
+      "神将"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のメインステップ』\n自分の手札にある系統：「虚神」を持つアルティメットカードを召喚するとき、コスト5として扱う。\nLv2･Lv3『自分のアタックステップ』\n自分のアルティメットすべてに“【真・激突】『このアルティメットのアタック時』相手は可能ならスピリット/アルティメットでブロックする”を与える。",
+    "effects": [
+      {
+        "id": "BS27-007-e1",
+        "kind": "costMod",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "mode": "set",
+        "setTo": 5,
+        "familyFilter": "虚神",
+        "cardTypeFilter": "ultimate",
+        "fromHandOnly": true,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS27-007-e2",
+        "kind": "mustBlockGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "kinds": [
+          "ultimate"
+        ],
+        "includeUltimate": true,
+        "phase": "attack",
+        "turn": "own"
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-014",
+    "name": "冥神将ヴィーネ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主",
+      "神将"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n自分の手札にある系統：「虚神」を持つアルティメットカードを召喚するとき、コスト5として扱う。\nLv2『このスピリットのアタック時』\n相手のスピリット1体のコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS27-014-e1",
+        "kind": "costMod",
+        "levels": [
+          1,
+          2
+        ],
+        "mode": "set",
+        "setTo": 5,
+        "familyFilter": "虚神",
+        "cardTypeFilter": "ultimate",
+        "fromHandOnly": true,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS27-014-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-022",
+    "name": "蒼神将ラピスジャガー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "剣獣",
+      "神将"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n自分の手札にある系統：「虚神」を持つアルティメットカードを召喚するとき、コスト5として扱う。\nLv2『自分のアタックステップ』\n自分のアルティメットのアタックによって相手のライフを減らしたとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS27-022-e1",
+        "kind": "costMod",
+        "levels": [
+          1,
+          2
+        ],
+        "mode": "set",
+        "setTo": 5,
+        "familyFilter": "虚神",
+        "cardTypeFilter": "ultimate",
+        "fromHandOnly": true,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS27-022-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDealtLife",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "selfMode": "source",
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-030",
+    "name": "鋼神将フォートエルク",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機獣",
+      "神将"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n自分の手札にある系統：「虚神」を持つアルティメットカードを召喚するとき、コスト5として扱う。\nLv2『このスピリットのブロック時』\nこのスピリットをBP+5000する。\nさらに、BPを比べ相手のスピリットだけを破壊したとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS27-030-e1",
+        "kind": "costMod",
+        "levels": [
+          1,
+          2
+        ],
+        "mode": "set",
+        "setTo": 5,
+        "familyFilter": "虚神",
+        "cardTypeFilter": "ultimate",
+        "fromHandOnly": true,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS27-030-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "block",
+          "amount": 5000
+        }
+      },
+      {
+        "id": "BS27-030-e3",
+        "kind": "triggered",
+        "trigger": "onBattleWin",
+        "heading": "block",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "battleOpponentMatches": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-039",
+    "name": "勇神将オウ・リュート",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "想獣",
+      "神将"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のメインステップ』\n自分の手札にある系統：「虚神」を持つアルティメットカードを召喚するとき、コスト5として扱う。\nLv2･Lv3『相手のアタックステップ』\nLv1の相手のスピリットのアタックでは、自分のライフは減らない。\n自分のアルティメットがいる間、さらに、Lv3の相手のアルティメットのアタックでは、自分のライフは減らない。",
+    "effects": [
+      {
+        "id": "BS27-039-e1",
+        "kind": "costMod",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "mode": "set",
+        "setTo": 5,
+        "familyFilter": "虚神",
+        "cardTypeFilter": "ultimate",
+        "fromHandOnly": true,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS27-039-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "turn": "opponent",
+        "phase": "attack",
+        "constraint": {
+          "type": "lifeGuard",
+          "side": "own",
+          "from": "attack",
+          "source": {
+            "level": [
+              1
+            ],
+            "kinds": [
+              "spirit"
+            ]
+          },
+          "max": 0
+        }
+      },
+      {
+        "id": "BS27-039-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "turn": "opponent",
+        "phase": "attack",
+        "condition": {
+          "ownUltimateAtLeast": 1
+        },
+        "constraint": {
+          "type": "lifeGuard",
+          "side": "own",
+          "from": "attack",
+          "source": {
+            "level": [
+              3
+            ],
+            "kinds": [
+              "ultimate"
+            ]
+          },
+          "max": 0
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-046",
+    "name": "海神将エレファンダー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "獣頭",
+      "神将"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n自分の手札にある系統：「虚神」を持つアルティメットカードを召喚するとき、コスト5として扱う。\nLv2『自分のアタックステップ』\n系統：「虚神」を持つ自分のアルティメットすべてを、そのアルティメットが持つ最高Lvとして扱う。",
+    "effects": [
+      {
+        "id": "BS27-046-e1",
+        "kind": "costMod",
+        "levels": [
+          1,
+          2
+        ],
+        "mode": "set",
+        "setTo": 5,
+        "familyFilter": "虚神",
+        "cardTypeFilter": "ultimate",
+        "fromHandOnly": true,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS27-046-e2",
+        "kind": "levelAs",
+        "levels": null,
+        "target": "ownSpiritsByFamily",
+        "familyFilter": [
+          "虚神"
+        ],
+        "kinds": [
+          "ultimate"
+        ],
+        "treatAs": "max",
+        "sourceLevels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own"
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-017",
+    "name": "マングースソード",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 1,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n自分のUトリガーがガードされたとき、相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS27-017-e1",
+        "kind": "fieldEvent",
+        "event": "ownUTriggerGuarded",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-025",
+    "name": "ビームアラシ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 1,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n自分のUトリガーがガードされたとき、最もコストの低い相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BS27-025-e1",
+        "kind": "fieldEvent",
+        "event": "ownUTriggerGuarded",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "lowestCost": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-035",
+    "name": "ケープペンタン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "歌鳥",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\nカード名に「ペンタン」と入っている自分のスピリットすべてをBP+2000する。\nLv2『自分のアタックステップ』\n自分のUトリガーがガードされたとき、そのバトルの間、そのアルティメットは相手のアルティメットからブロックされない。",
+    "effects": [
+      {
+        "id": "BS27-035-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "nameContains": "ペンタン"
+          },
+          "amount": 2000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      },
+      {
+        "id": "BS27-035-e2",
+        "kind": "fieldEvent",
+        "event": "ownUTriggerGuarded",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "timedEffect",
+          "duration": "battle",
+          "target": "self",
+          "content": [
+            {
+              "type": "unblockable",
+              "opponentOnly": true,
+              "from": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-042",
+    "name": "アンモドラ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n自分のUトリガーがガードされたとき、このバトルの間、そのアルティメット1体を、そのアルティメットが持つ最高Lvとして扱う。",
+    "effects": [
+      {
+        "id": "BS27-042-e1",
+        "kind": "fieldEvent",
+        "event": "ownUTriggerGuarded",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "timedEffect",
+          "duration": "battle",
+          "target": "self",
+          "content": [
+            {
+              "type": "level",
+              "max": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-040",
+    "name": "歌姫伯爵ココ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分のアルティメットがいる間、手札にあるこのスピリットカードをコスト4にする。\nLv1･Lv2『自分のアタックステップ』\nコスト8以上の自分のアルティメットのUトリガーがヒットしたとき、自分はデッキから1枚ドローする。\nLv2『自分のアタックステップ』\n自分の黄のアルティメットすべてをコスト+2する。",
+    "effects": [
+      {
+        "id": "BS27-040-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 4,
+        "scope": "self",
+        "condition": {
+          "ownUltimateAtLeast": 1
+        }
+      },
+      {
+        "id": "BS27-040-e2",
+        "kind": "fieldEvent",
+        "event": "ownUTriggerHit",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ],
+          "cost": {
+            "min": 8
+          }
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS27-040-e3",
+        "kind": "costDelta",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "amount": 2,
+        "colorFilter": "yellow",
+        "kinds": [
+          "ultimate"
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-034",
+    "name": "ショコドラ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 1,
+    "reduction": [
+      "yellow",
+      "red"
+    ],
+    "family": [
+      "新生"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは赤としても扱う。",
+    "effects": [
+      {
+        "id": "BS27-034-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "red"
+        ]
+      }
+    ]
+  }
+]

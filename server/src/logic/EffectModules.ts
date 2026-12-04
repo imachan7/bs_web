@@ -958,7 +958,7 @@ export function payCost(
         for (const src of paySources) {
             const inst = findBattler(player, src.instanceId)
             if (inst && !isTrashWaiting(inst) && wouldDeplete(state, pid, inst)) {
-                destroySpirit(state, pid, inst.instanceId, "deplete")
+                destroySpirit(state, pid, inst.instanceId, "deplete", { ownerAction: true })
             }
         }
     }

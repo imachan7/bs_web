@@ -234,6 +234,7 @@ export type EffectDefContinuous =
           blockerMaxBp?: number
           firstAttackOnly?: boolean
           includeUltimate?: true // ブロック義務がアルティメットにも掛かる（【真・激突】。B4 の【激突】と違い除かない。BS25-052）
+          kinds?: ("spirit" | "ultimate")[]
           phase?: Phase
           turn?: "own" | "opponent"
       }
@@ -479,7 +480,8 @@ export type EffectDefContinuous =
           id: string
           kind: "colorlessGrant"
           levels: number[] | null
-          whileAttacking: true // アタックしている間だけ。宣言前の指定アタックの判定にも効く（colorlessWhenAttacking）。期間の指定が無い「色を無いものとして扱う」
+          whileAttacking?: true // アタックしている間だけ。宣言前の指定アタックの判定にも効く（colorlessWhenAttacking）。期間の指定が無い「色を無いものとして扱う」
+          whileBattling?: true // バトルしている間だけ（アタック側もブロック側も）。whileAttacking とどちらか一方を書く（BS27-071。Q22614・Q22615）
           whileCombined?: true
           target: "self" | "ownSpirits" // ownSpirits＝持ち主のスピリットのうち subjectFilter に合うもの
           subjectFilter?: ResolvedTargetFilter // 「アタックしている◯◯のスピリット」の◯◯（fieldEvent の subjectFilter と同じ判定）

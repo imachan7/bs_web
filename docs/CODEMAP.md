@@ -960,6 +960,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `heldEffectId`（fn）：効果の中なら、いま解決している効果の id（効果の外・勝敗決定後は undefined ＝その場で解決する）
 - `derivedHoldId`（fn）：遅らせる出来事なら、それを起こした効果の id
 - `holdDerived`（fn）
+- `COST_PAYMENT`（const）：効果の外のコスト支払いで起きた消滅の誘発を積む列の id。召喚なら召喚時効果と同じ列に並べ（Q22616・Q20428）、
+- `claimCostForMagic`（fn）
+- `settleMagicCost`（fn）
+- `takeCostItems`（fn）
 - `settleAllDerived`（fn）
 - `settleDerived`（fn）：戻り値は、列を解決し終えて実際にトラッシュに置かれたスピリットの数（列が選択待ちで止まったときは 0。区切りの後の数え直しは未対応）
 - `settleDerivedHandler`（const）

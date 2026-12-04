@@ -236,7 +236,8 @@ export type EffectDefTrigger =
           kind: "fieldEvent"
           event: FieldEvent // 既存のFieldEventを流用
           levels: number[] | null
-          perDestroyed?: true // ownSpiritDestroyed | opponentSpiritDestroyed 限定。同時破壊でも破壊体数ぶん発火（「1体につき」「すべて」用）。省略時は同時破壊グループにつき1回＝Q22359
+          vanishedBy?: "ownerAction" // anySpiritVanished 限定。消滅した個体の持ち主自身の行動（コストの支払い・自分の効果によるコア除去）による消滅だけ。維持コア割れ・相手の効果による消滅は含まない
+          perDestroyed?: true // ownSpiritDestroyed | opponentSpiritDestroyed | anySpiritVanished 限定。同時破壊でも破壊体数ぶん発火（「1体につき」「すべて」用）。省略時は同時破壊グループにつき1回＝Q22359
           oncePerSimultaneousExhaust?: true // ownSpiritExhausted | anySpiritExhausted 限定。1回の効果で同時に何体疲労しても1回（Q22561）。省略時は疲労した1体ごと（既存カードの挙動。全体に広げるかは未決 2026-12-02）
           oncePerTurn?: true // 発生源1体につきターン1回
           maxPerTurn?: number // 発生源1体につき、このターンにこの回数まで（oncePerTurn の回数版。BS19-X06「ターンに3回まで」）

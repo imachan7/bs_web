@@ -1,9 +1,10 @@
 // placeUnderSelf / placeUnder / discardUnder のハンドラ（BS19-X02 の下のカード。概念の実体は zones/underCards.ts）
 import type { ActionRegistry } from "./types"
 import { trashUnderCards } from "../zones/underCards"
-import { log } from "../GameState"
+import { findInstanceAnywhere, getCard, log } from "../GameState"
 import { keywordCountBonus } from "../keywords/dokuba"
 import { pickEnemyCandidates, requestChoice } from "../targeting"
+import { lastTargetsOf } from "../record"
 
 const handlers = {
     placeUnderSelf: (ctx, action) => {
@@ -46,6 +47,25 @@ const handlers = {
         ;(target.underCards ??= []).push(deck.shift()!)
         log(state, `${sourceName}：${state.players[opp].name}のデッキの上から1枚を相手のスピリット/アルティメットの下に裏向きで置いた。`)
         if (count > 1) ctx.resolve({ ...next, count: count - 1 })
+    },
+    moveUnder: (ctx) => {
+        const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
+        const from = findInstanceAnywhere(state, lastTargetsOf(state)[0] ?? "")
+        const moved = from?.underCards ?? []
+        if (!from || moved.length === 0) return
+        const candidates = pickEnemyCandidates(state, opp, Infinity, (c) => c.instanceId !== from.instanceId, ctx.srcColors, ctx.srcType, "other", { kinds: ["spirit", "ultimate"] })
+        let target = candidates.find((c) => c.instanceId === targetInstanceId)
+        if (!target) {
+            if (candidates.length === 0) return
+            if (candidates.length >= 2 && state.interactiveTargets) {
+                requestChoice(state, owner, "下のカードを移す先の、相手のスピリット/アルティメットを選んでください", candidates.map((c) => c.instanceId), false, { type: "moveUnder" }, self)
+                return
+            }
+            target = candidates[0]!
+        }
+        ;(target.underCards ??= []).push(...moved)
+        from.underCards = []
+        log(state, `${sourceName}：${getCard(from.cardId).name}の下のカード${moved.length}枚を${getCard(target.cardId).name}の下に移した。`)
     },
     discardUnder: (ctx, action) => {
         const { state, owner, self, sourceName } = ctx

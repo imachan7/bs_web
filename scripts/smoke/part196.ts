@@ -14,6 +14,7 @@ import type { Color } from "../../server/src/type"
 import { loadAllCards } from "../../data/loadCards"
 
 interface CardRow {
+    effect: string
     cardId: string
     name: string
     type?: string
@@ -116,12 +117,13 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             const wantColors = typeof colorFilter === "string" ? [colorFilter] : Array.isArray(colorFilter) ? (colorFilter as string[]) : []
             const wantKeyword = entry["keywordFilter"] as string | undefined
             // filter（TargetFilter。BS22-X06）は系統・コスト下限だけ読む（合体していないことは、ここでは合体させないので常に満たす）
-            const flt = entry["filter"] as { family?: string | string[]; cost?: { min?: number } } | undefined
+            const flt = entry["filter"] as { family?: string | string[]; cost?: { min?: number }; hasSpiritSoul?: boolean } | undefined
             const fltFams = typeof flt?.family === "string" ? [flt.family] : (flt?.family ?? [])
             const grantee = CARDS.find(
                 (c) =>
                     c.type === "spirit" &&
                     c.cardId !== src.cardId &&
+                    (flt?.hasSpiritSoul !== true || c.effect.includes("【スピリットソウル：")) &&
                     (wantFams.length === 0 || wantFams.some((f) => (c.family ?? []).includes(f))) &&
                     (wantName === undefined || c.name.includes(wantName)) &&
                     (wantColors.length === 0 || wantColors.some((col) => (c.colors ?? []).includes(col))) &&

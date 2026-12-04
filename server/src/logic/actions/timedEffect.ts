@@ -480,6 +480,17 @@ function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Ti
         return true
     }
     const maxLevelOf = (s: CardInstance) => getCard(s.cardId).levels.reduce((m, l) => Math.max(m, l.level), 1)
+    if (action.target === "self") {
+        if (!self) return
+        if (until === "battle" && !state.battle) return
+        if (content.set !== undefined || content.max === true) {
+            const level = content.max ? maxLevelOf(self) : content.set!
+            if (content.requireLevelExists && !getCard(self.cardId).levels.some((l) => l.level === level)) return
+            recordFrom(ctx, { content: [{ type: "level", set: level }], target: { kind: "instance", instanceId: self.instanceId }, until, ownerPid: owner })
+            log(state, `${sourceName}：${until === "battle" ? "このバトルの間" : "このターンの間"}、${getCard(self.cardId).name}をLv${level}として扱う。`)
+            return
+        }
+    }
     if (content.set !== undefined || content.max === true) {
         // max＝そのスピリットのカードの最高Lv（個体ごとに違うので、選んだ個体で決める）
         const levelOf = (s: CardInstance) => content.max ? maxLevelOf(s) : content.set!

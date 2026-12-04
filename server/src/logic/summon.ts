@@ -12,7 +12,7 @@ import { createInstance, findInstanceAnywhere, getCard, log, summonMinCores, opp
 import { attachBrave } from "./brave"
 import { summonDenial } from "./summonGate"
 import { fireSummonTrigger, hasGrantedSummonTrigger, summonedByBurst } from "./triggers"
-import { heldEffectId, holdDerived } from "./derivedSettle"
+import { heldEffectId, holdDerived, takeCostItems } from "./derivedSettle"
 import { eventBurstsFrame, fireEventBursts } from "./EffectModules"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { EventBurstCheck, ResumeFrame, SummonTail } from "../type"
@@ -227,7 +227,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     // 【招雷】で召喚されたスピリットの『召喚時』と同じ列に並ぶ（BS25-063）
     if (!state.winner && stillOnField() && inst.summonedBy === "shorai") items.push(...ownSummonedHandItems(state, pid, "shoraiSummoned"))
     if (holdId !== undefined) holdDerived(state, holdId, items)
-    else resolveInOrder(state, items, {
+    else resolveInOrder(state, [...items, ...takeCostItems(state)], {
         skip: (i) => i.skip?.() === true,
         resolve: (i) => i.run(),
         frame: (i) => i.frame,

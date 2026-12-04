@@ -374,6 +374,10 @@ export function checkAuraCondition(
         const { color, count } = condition.ownNexusColorAtLeast
         return player.field.nexuses.filter((n) => instHasColor(n, color)).length >= count
     }
+    if ("ownUltimateAtLeast" in condition) {
+        const { ownUltimateAtLeast, color } = condition
+        return player.field.ultimates.filter((u) => color === undefined || instHasColor(u, color)).length >= ownUltimateAtLeast
+    }
     // { ownFieldHasAllNames: string[] }：指定したカード名すべてが1体ずつ揃っている間（MagicCondition と同じ判定。名前の完全一致）
     if ("ownFieldHasAllNames" in condition) {
         const names = new Set(player.field.spirits.map((s) => card(s.cardId).name))
