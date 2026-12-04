@@ -19,9 +19,9 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
     // 使うタイミングは効果が決める（バトル中はフラッシュ、それ以外はメインがあればメイン）
     const timingOf = (id: string): "main" | "flash" => (state.battle ? "flash" : getCard(id).effects.some((e) => e.kind === "magic" && e.timing === "main") ? "main" : "flash")
     // 「使用」なので使用の制限を受ける（magic/effectUse.ts。#526）
-    const matchesFilter = (id: string): boolean =>
+    const matchesFilter = (id: string, fromHand: boolean): boolean =>
         getCard(id).type === "magic" &&
-        effectMagicUseDenial(state, owner, getCard(id), timingOf(id)) === null &&
+        effectMagicUseDenial(state, owner, getCard(id), timingOf(id), undefined, fromHand) === null &&
         canPayMagicFreeUseSurcharge(state, owner, getCard(id)) &&
         (action.colorFilter === undefined || getCard(id).colors.includes(action.colorFilter)) &&
         (action.familyFilter === undefined ||
@@ -30,11 +30,11 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
                 : getCard(id).family.includes(action.familyFilter)))
     const handCandidates = player.hand
         .map((id, i) => ({ id, i, zone: "hand" as const }))
-        .filter(({ id }) => matchesFilter(id) && handCardBanned(state, owner, id) === null)
+        .filter(({ id }) => matchesFilter(id, true) && handCardBanned(state, owner, id) === null)
     // 手元のカードはどの効果で置いても手札と同様に使える（基本ルール。2026-11-29 ユーザー）
     const tegamotoCandidates = player.tegamoto
         .map((id, i) => ({ id, i, zone: "tegamoto" as const }))
-        .filter(({ id }) => matchesFilter(id))
+        .filter(({ id }) => matchesFilter(id, false))
     const all = [...handCandidates, ...tegamotoCandidates]
     if (all.length === 0) {
         log(state, `${sourceName}：コストを支払わずに使用できるマジックカードがなかった。`)

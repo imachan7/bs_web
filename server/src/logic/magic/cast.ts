@@ -391,7 +391,7 @@ export function offerOpponentMainEndMagic(
     // 断りのない「コストを支払う」はフィールドのコアからも払える（COST_MODEL §12。#513）
     if (!canPayMagicCost(state, holderPid, cost)) return null
     // 手札からの「使用」なので、手札の使用禁止と使用の制限を受ける（#525）
-    if (handCardBanned(state, holderPid, cardId) !== null || effectMagicUseDenial(state, holderPid, getCard(cardId), "flash") !== null) return null
+    if (handCardBanned(state, holderPid, cardId) !== null || effectMagicUseDenial(state, holderPid, getCard(cardId), "flash", undefined, true) !== null) return null
     if (!state.interactiveTargets) {
         applyProvocationUse(state, { pid: holderPid, cardId })
         return "used"

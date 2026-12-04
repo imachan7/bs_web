@@ -1,4 +1,5 @@
 // カードを選んで動かす統合の器（旧 toHand／toDeck ほか「選ぶ＋送る」の type をここへ寄せる）
+import { handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { battlers } from "../../../../shared/rules/level"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { costSpendableField } from "../coreGate"
@@ -15,7 +16,7 @@ import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolv
 import { beginMagicUse } from "../magic/inUse"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { placeDenial, summonDenial } from "../summonGate"
-import { handImmuneFor, notifyHandGained, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
+import { notifyHandGained, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { handGainDenial } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
 import { effectiveCost } from "../RuleValidator"

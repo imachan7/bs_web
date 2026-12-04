@@ -59,7 +59,7 @@ export function handCardEl(
     const inFlash =
         !!view.battle && view.isFlashTiming && view.priorityPlayer === view.you
     // ディバインチェイン等でこのバトルの間フラッシュの手札使用を封じられているか
-    const flashLocked = timedFlashLocked(view, view.you)
+    const flashLocked = timedFlashLocked(view, view.you, isHand)
     const reserve = view.players[view.you].reserve
 
     // grantKeywordToHandCard（ビートプリースト等）で一時的に神速を付与された手札カードのcardId一覧
@@ -95,15 +95,15 @@ export function handCardEl(
         // 色のマジックは使用不可（クリック自体は可能だが usable ハイライトからは除外する）
         const magicColorLocked =
             m.type === "magic" &&
-            hasMagicRestriction(view, view.you, "colorLockOpponent") &&
+            hasMagicRestriction(view, view.you, "colorLockOpponent", isHand) &&
             !m.colors.some((c) => ownFieldSymbolColors(view, view.you).has(c))
         // battleLock "magic"（BS16-X06）：メイン・フラッシュとも使用不可（バースト発動は別経路なので掛からない）
         const magicBattleLocked =
             m.type === "magic" &&
-            (timedMagicLocked(view, view.you) ||
-                magicColorBanned(view, view.you, m.colors, m.cost) ||
+            (timedMagicLocked(view, view.you, isHand) ||
+                magicColorBanned(view, view.you, m.colors, m.cost, isHand) ||
                 (isHand && handCardBanned(view, view.you, cardId) !== null) ||
-                (inFlash && isFlashLockedFor(view, view.you, "magic")) ||
+                (inFlash && isFlashLockedFor(view, view.you, "magic", isHand)) ||
                 magicUseWindowDenial(view, view.you, cardId, "flash") !== null)
 
         const fieldCores = payableFieldCores(view, cardId)

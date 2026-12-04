@@ -10,10 +10,10 @@ import { beginMagicUse, finishMagicUseOrDefer } from "./inUse"
 import { resolveMagic } from "./cast"
 import type { ActionHandler } from "../actions/types"
 
-export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash", paySources?: PaySource[]): string | null {
-    const restricted = magicUseRestriction(state, pid, card, timing, paySources)
+export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
+    const restricted = magicUseRestriction(state, pid, card, timing, paySources, fromHand)
     if (restricted) return restricted
-    if (timing === "flash" && (hasMagicRestriction(state, pid, "noFlashAll") || hasMagicRestriction(state, pid, "noFlashOpponent"))) {
+    if (timing === "flash" && (hasMagicRestriction(state, pid, "noFlashAll", fromHand) || hasMagicRestriction(state, pid, "noFlashOpponent", fromHand))) {
         return "マジックカードのフラッシュ効果を使用できません"
     }
     return null

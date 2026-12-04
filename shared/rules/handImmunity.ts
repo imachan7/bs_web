@@ -1,0 +1,30 @@
+// 「自分の手札は相手の効果を受けない」（globalConstraint:"handImmuneForPid"）。破棄のほか、相手の効果による使用禁止も手札のカードには効かない
+// （Q4942・Q17875・Q20062・Q22264。フラッシュの禁止とターン1回の制限は 2026-12-04 ユーザー確認）。
+// 召喚の追加コストなどプレイヤーに掛かる効果は防がない（Q4339・Q22539）
+import { noteCoverage } from "../coverage"
+import type { CardType, PlayerId } from "../../server/src/type"
+import type { Board } from "../board"
+import { card } from "../cardDb"
+import { currentLevel, effectSources } from "./level"
+import { entryActive } from "./effectStop"
+
+export function handImmuneFor(board: Board, targetPid: PlayerId, sourceType: CardType | undefined): boolean {
+    for (const source of effectSources(board, targetPid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint") continue
+            if (effect.constraint.type !== "handImmuneForPid") continue
+            if (!entryActive(board, targetPid, source, effect, level)) continue
+            // ネクサスの効果は既定では防がない＝意図的（BS12-067）。includeNexus指定時のみ防ぐ（BS14-082五角形の砦）
+            if (sourceType === "nexus" && !effect.constraint.includeNexus) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
+}
+
+// bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける
+export function handIgnoresBan(board: Board, pid: PlayerId, fromHand: boolean, bannerPid: PlayerId, sourceType: CardType | undefined): boolean {
+    return fromHand && bannerPid !== pid && handImmuneFor(board, pid, sourceType)
+}
