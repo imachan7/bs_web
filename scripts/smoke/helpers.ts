@@ -512,6 +512,11 @@ export {
     takeLifeAndResolve,
     runTurnStart,
 }
+// 基礎BP（Lv の BP）に対する今の実効BPの増分。期間つき効果に加えて、常時効果（アタック／ブロックしている間の BP+ など）も含む
+export function bpGainOf(state: GameState, inst: CardInstance): number {
+    const pid = state.players.p1.field.spirits.includes(inst) ? "p1" : "p2"
+    return effectiveBp(state, pid, inst) - (currentLevel(inst).bp - inst.tempBpBuff - (inst.battleBpBuff ?? 0))
+}
 // その個体に乗っている期間つきの BP+（ターン終了時まで・バトルの間の両方）。量が可変の BP+ は個体ではなくルールとして持つので足す
 export function bpBuffOf(state: GameState, inst: CardInstance): number {
     const pid = state.players.p1.field.spirits.includes(inst) ? "p1" : "p2"

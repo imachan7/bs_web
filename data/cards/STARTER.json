@@ -1104,25 +1104,20 @@
     "effects": [
       {
         "id": "SD03-003-e1",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           1,
           2,
           3
         ],
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 2000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 2000,
+          "filter": {
+            "attackingOnly": true
+          }
+        }
       }
     ]
   },
@@ -2166,24 +2161,19 @@
     "effects": [
       {
         "id": "SD10-002-e1",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           1,
           2
         ],
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 2000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 2000,
+          "filter": {
+            "attackingOnly": true
+          }
+        }
       },
       {
         "id": "SD10-002-e2",
@@ -2658,27 +2648,22 @@
       },
       {
         "id": "SD10-010-e2",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           2,
           3
         ],
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 2000,
-              "amountCounter": {
-                "ownKeyword": "kyoka"
-              }
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amountPer": 2000,
+          "counter": {
+            "ownKeyword": "kyoka"
+          },
+          "filter": {
+            "attackingOnly": true
+          }
+        }
       },
       {
         "id": "SD10-010-e3",
@@ -3395,25 +3380,19 @@
     "effects": [
       {
         "id": "SD11-003-e1",
-        "kind": "triggered",
-        "trigger": "onBlock",
-        "eventTarget": "use",
+        "kind": "aura",
         "levels": [
           1,
           2
         ],
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 3000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 3000,
+          "filter": {
+            "blocking": true
+          }
+        }
       },
       {
         "id": "SD11-003-e2",
@@ -3507,25 +3486,19 @@
       },
       {
         "id": "SD11-004-e2",
-        "kind": "triggered",
-        "trigger": "onBlock",
-        "eventTarget": "use",
+        "kind": "aura",
         "levels": [
           2,
           3
         ],
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 3000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 3000,
+          "filter": {
+            "blocking": true
+          }
+        }
       }
     ]
   },
@@ -3738,24 +3711,18 @@
       },
       {
         "id": "SD11-007-e2",
-        "kind": "triggered",
-        "trigger": "onBlock",
-        "eventTarget": "use",
+        "kind": "aura",
         "levels": [
           2
         ],
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 3000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 3000,
+          "filter": {
+            "blocking": true
+          }
+        }
       },
       {
         "id": "SD11-007-e3",
@@ -5334,23 +5301,18 @@
     "effects": [
       {
         "id": "SD14-001-e1",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           2
         ],
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 1000,
-              "amountCounter": "ownReserve"
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amountPer": 1000,
+          "counter": "ownReserve",
+          "filter": {
+            "attackingOnly": true
+          }
         }
       }
     ]
@@ -7664,23 +7626,18 @@
     "effects": [
       {
         "id": "SD17-007-e1",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           1,
           2
         ],
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 3000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 3000,
+          "filter": {
+            "attackingOnly": true
+          }
         }
       },
       {
@@ -8842,25 +8799,19 @@
   "effects": [
     {
       "id": "BS01-080-e1",
-      "kind": "triggered",
-      "trigger": "onBlock",
-      "eventTarget": "use",
+      "kind": "aura",
       "levels": [
         1,
         2
       ],
-      "action": {
-        "type": "timedEffect",
-        "content": [
-          {
-            "type": "bp",
-            "amount": 1000
-          }
-        ],
-        "duration": "battle",
-        "target": "self"
-      },
-      "optional": false
+      "aura": {
+        "type": "bp",
+        "target": "self",
+        "amount": 1000,
+        "filter": {
+          "blocking": true
+        }
+      }
     }
   ]
  },
@@ -8900,25 +8851,19 @@
   "effects": [
     {
       "id": "BS01-085-e1",
-      "kind": "triggered",
-      "trigger": "onBlock",
-      "eventTarget": "use",
+      "kind": "aura",
       "levels": [
         1,
         2
       ],
-      "action": {
-        "type": "timedEffect",
-        "content": [
-          {
-            "type": "bp",
-            "amount": 2000
-          }
-        ],
-        "duration": "battle",
-        "target": "self"
-      },
-      "optional": false
+      "aura": {
+        "type": "bp",
+        "target": "self",
+        "amount": 2000,
+        "filter": {
+          "blocking": true
+        }
+      }
     }
   ]
  },

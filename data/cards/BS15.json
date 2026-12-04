@@ -2035,26 +2035,20 @@
   "effects": [
    {
     "id": "BS15-028-e1",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      1,
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 2000,
-       "amountCounter": "opponentFieldSpiritColors"
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amountPer": 2000,
+     "counter": "opponentFieldSpiritColors",
+     "filter": {
+      "blocking": true
+     }
+    }
    },
    {
     "id": "BS15-028-e2",
@@ -2378,26 +2372,20 @@
   "effects": [
    {
     "id": "BS15-033-e1",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      1,
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 3000,
-       "amountCounter": "opponentFieldColors"
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amountPer": 3000,
+     "counter": "opponentFieldColors",
+     "filter": {
+      "blocking": true
+     }
+    }
    },
    {
     "id": "BS15-033-e2",

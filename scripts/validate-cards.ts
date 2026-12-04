@@ -165,7 +165,9 @@ function checkLentEffects(
     // 「貸与とは無関係な、この実カード自身の常時効果」と扱い、levels必須チェックの対象から外す
     // （BS10-056蒼天大聖モンゴクウ＝levelAsをlentOnlyで貸しつつ、globalConstraintは実インスタンス側で
     // 常時発揮する別効果。lentOnlyが1つも無いカードでは、従来どおり「貸す側の書き忘れ」を疑って検査する）
-    const hasExplicitLentOnly = c.effects.some((e) => (e as { lentOnly?: boolean }).lentOnly === true)
+    // aura は lentOnly を aura の中に持つ（AuraDef.lentOnly）。エントリ直下と同じ扱いにする
+    const isLentOnly = (e: unknown): boolean => (e as { lentOnly?: boolean }).lentOnly === true || (e as { aura?: { lentOnly?: boolean } }).aura?.lentOnly === true
+    const hasExplicitLentOnly = c.effects.some(isLentOnly)
     for (const e of c.effects as { id?: string; kind?: string; levels?: unknown; aura?: { target?: string } }[]) {
         // 貸与されるのは**継続効果のエントリだけ**。action を持つ kind（magic / triggered / step /
         // fieldEvent / battleWon / activated）は発動側であって貸与対象ではない。
@@ -176,7 +178,7 @@ function checkLentEffects(
         // ただし lentOnly:true が明示されているエントリは「貸される側」なので検査する
         // （fieldEvent は action 持ちだが、lentOnly を書けば仮想発生源からのみ発火する貸与効果になる。
         //  levels を null 以外で書くと仮想発生源は Lv0 なので**無言で一度も発火しない**）
-        const lentOnlyEntry = (e as { lentOnly?: boolean }).lentOnly === true
+        const lentOnlyEntry = isLentOnly(e)
         if (!lentOnlyEntry && (ACTION_BEARING_KINDS.has(e.kind ?? "") || e.kind === "keyword")) continue
         if (!lentOnlyEntry && hasExplicitLentOnly) continue
 

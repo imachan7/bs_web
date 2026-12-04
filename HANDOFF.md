@@ -27,6 +27,7 @@
 - 今は `triggered`（onAttack／onBlock）の `timedEffect bp duration:"battle"` で値を固定しており、163件（数えるもの52・Lv 指定79）が規則と違う
 - 形（12-04 確定）：**新しい器は要らない**。`aura` の `type:"bp"`・`target:"self"` に `filter:{attacking:true}`／`{blocking:true}`（AuraDef.filter は target:self でも効く）。`amount`→`amount`、`amountCounter`→`counter`＋`amountPer`（AuraCounter に同名あり）。`levels`・`whileCombined` はそのまま。triggered の `condition` は AuraCondition に同じ判定があるものだけ移す
 - 範囲：機械的に移すのは「onAttack/onBlock・timedEffect 1つ・bp だけ・target self・duration battle」の128件（効果文に期間の書いてあるものは0件と確認済み）。`pay`・`if`・`sequence`・`uTrigger` の約27件と、記録値を数えるもの（`lastFunsaiSpirits` など AuraCounter に無いもの）は今回は移さず、一覧を PR に載せる
+- **途中（12-04、WIP コミット済み）**：122件を移した（filter は実在の `attackingOnly`／`blocking`）。smoke は ❌14 で、原因はすべて見出しの読み替え・借用（アタックシフト・ドラグノ近衛兵・ブレイブチャージ・マクラーンスラッシュ・セイバーシャーク・SD11-008・BS23-031）が aura に効かないこと。**決めた直し方**：aura の filter の attackingOnly／blocking をやめ、aura に印刷の見出し `heading:"attack"|"block"` を持たせ、適用判定で `firesAs`（shared/rules/effectHeading.ts）を通す（見出しは効果の性質なので action 側に明示する。誘発のままにする案は、読み替えが全122件に効くので退けた）。part922（Q2717）は 12-03 の規則どおり「Lv が下がれば止まる」に直した。残り6件（BS04-024 firstAttackOfTurn は `{not:{ownAttacksAtLeast:2}}` で移してよい・BS04-041・BS18-035・BS04-063・BS23-026・P14-41）は PR に一覧
 - 移行はスクリプト（scripts/ の使い捨て。コミットしない）で。移行の前後で smoke の ✅ の文言と coverage:check を突き合わせる
 
 ### 次の PR：回復状態でも「〜することで回復する」・【強襲】を使えるようにする（2026-12-04 ユーザーの方針。BS25 とは別の PR）

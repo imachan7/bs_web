@@ -68,23 +68,18 @@
   "effects": [
    {
     "id": "BS03-002-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amount": 1000,
+     "filter": {
+      "attackingOnly": true
+     }
+    }
    }
   ]
  },
@@ -1687,24 +1682,19 @@
   "effects": [
    {
     "id": "BS03-031-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": "ownReserve"
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amountPer": 1000,
+     "counter": "ownReserve",
+     "filter": {
+      "attackingOnly": true
+     }
+    }
    }
   ]
  },
@@ -1978,26 +1968,21 @@
   "effects": [
    {
     "id": "BS03-036-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": {
-        "ownFamily": "爪鳥"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amountPer": 1000,
+     "counter": {
+      "ownFamily": "爪鳥"
+     },
+     "filter": {
+      "attackingOnly": true
+     }
+    }
    },
    {
     "id": "BS03-036-e1",
@@ -2453,25 +2438,19 @@
   "effects": [
    {
     "id": "BS03-045-e1",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      1,
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 5000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amount": 5000,
+     "filter": {
+      "blocking": true
+     }
+    }
    }
   ]
  },
@@ -2513,26 +2492,20 @@
   "effects": [
    {
     "id": "BS03-046-e1",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      1,
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": "ownNexuses"
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amountPer": 1000,
+     "counter": "ownNexuses",
+     "filter": {
+      "blocking": true
+     }
+    }
    }
   ]
  },
@@ -2632,28 +2605,22 @@
   "effects": [
    {
     "id": "BS03-048-e1",
-    "kind": "triggered",
-    "trigger": "onBlock",
-    "eventTarget": "use",
+    "kind": "aura",
     "levels": [
      1,
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": {
-        "ownFamily": "巨獣"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amountPer": 1000,
+     "counter": {
+      "ownFamily": "巨獣"
+     },
+     "filter": {
+      "blocking": true
+     }
+    }
    },
    {
     "id": "BS03-048-e2",
@@ -3725,28 +3692,23 @@
   "effects": [
    {
     "id": "BS03-067-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      1,
      2,
      3
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": {
-        "ownNameIncludes": "アルカナ"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amountPer": 1000,
+     "counter": {
+      "ownNameIncludes": "アルカナ"
+     },
+     "filter": {
+      "attackingOnly": true
+     }
+    }
    },
    {
     "kind": "nameAsGrant",
@@ -4088,24 +4050,19 @@
   "effects": [
    {
     "id": "BS03-074-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      1,
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amount": 1000,
+     "filter": {
+      "attackingOnly": true
+     }
+    }
    }
   ]
  },
@@ -5082,25 +5039,20 @@
   "effects": [
    {
     "id": "BS03-093-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      1,
      2,
      3
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 2000
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amount": 2000,
+     "filter": {
+      "attackingOnly": true
+     }
+    }
    }
   ]
  },
@@ -5142,45 +5094,35 @@
   "effects": [
    {
     "id": "BS03-094-e1",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      1
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": "ownNexuses"
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amountPer": 1000,
+     "counter": "ownNexuses",
+     "filter": {
+      "attackingOnly": true
+     }
+    }
    },
    {
     "id": "BS03-094-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": "allNexuses"
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amountPer": 1000,
+     "counter": "allNexuses",
+     "filter": {
+      "attackingOnly": true
+     }
+    }
    }
   ]
  },
@@ -5549,27 +5491,22 @@
    },
    {
     "id": "BS03-100-e2",
-    "kind": "triggered",
-    "trigger": "onAttack",
+    "kind": "aura",
     "levels": [
      2,
      3
     ],
-    "action": {
-     "type": "timedEffect",
-     "content": [
-      {
-       "type": "bp",
-       "amount": 1000,
-       "amountCounter": {
-        "ownNexusColor": "blue"
-       }
-      }
-     ],
-     "duration": "battle",
-     "target": "self"
-    },
-    "optional": false
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amountPer": 1000,
+     "counter": {
+      "ownNexusColor": "blue"
+     },
+     "filter": {
+      "attackingOnly": true
+     }
+    }
    }
   ]
  },

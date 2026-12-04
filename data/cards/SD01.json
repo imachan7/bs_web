@@ -192,23 +192,18 @@
     "effects": [
       {
         "id": "SD01-004-e1",
-        "kind": "triggered",
-        "trigger": "onAttack",
+        "kind": "aura",
         "levels": [
           1,
           2
         ],
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 2000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 2000,
+          "filter": {
+            "attackingOnly": true
+          }
         }
       }
     ]
@@ -1014,23 +1009,17 @@
       },
       {
         "id": "SD01-020-e2",
-        "kind": "triggered",
-        "trigger": "onBlock",
-        "eventTarget": "use",
+        "kind": "aura",
         "levels": [
           2
         ],
-        "optional": false,
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 2000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 2000,
+          "filter": {
+            "blocking": true
+          }
         }
       }
     ]
@@ -1225,25 +1214,19 @@
     "effects": [
       {
         "id": "SD01-024-e1",
-        "kind": "triggered",
-        "trigger": "onBlock",
-        "eventTarget": "use",
+        "kind": "aura",
         "levels": [
           1,
           2
         ],
-        "action": {
-          "type": "timedEffect",
-          "content": [
-            {
-              "type": "bp",
-              "amount": 3000
-            }
-          ],
-          "duration": "battle",
-          "target": "self"
-        },
-        "optional": false
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 3000,
+          "filter": {
+            "blocking": true
+          }
+        }
       },
       {
         "id": "SD01-024-e2",
