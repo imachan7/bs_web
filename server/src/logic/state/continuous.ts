@@ -104,6 +104,7 @@ function applyTimedCopies(state: GameState): void {
             if (c.type === "colorless") inst.colorless = true
             if (c.type === "alsoCost" && !inst.tempAlsoCosts.includes(c.cost)) inst.tempAlsoCosts.push(c.cost)
             if (c.type === "cost") inst.timedCostDelta = (inst.timedCostDelta ?? 0) + c.amount
+            if (c.type === "levelCostUp") inst.levelCostBonusContinuous = (inst.levelCostBonusContinuous ?? 0) + c.amount
             if (c.type === "symbolSet") inst.timedSymbolsOverride = new Array<Color>(c.count).fill(c.color ?? onlyColors(getCard(inst.cardId).symbol)[0]!)
         }
     }
@@ -579,7 +580,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
                     noteCoverage(effect, "ultimateSymbolAs")
                     for (const target of player.field.ultimates) {
-                        if (!matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
+                        if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
                         if (!target.ultimateSymbolAsContinuous) target.ultimateSymbolAsContinuous = []
                         if (!target.ultimateSymbolAsContinuous.includes(effect.color)) target.ultimateSymbolAsContinuous.push(effect.color)
                     }
@@ -631,7 +632,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     if (count <= 0) continue
                     const targets =
                         effect.target === "ownAll"
-                            ? player.field.spirits.filter((sp) => matchesTarget(state, pid, sp, effect.filter as ResolvedTargetFilter | undefined))
+                            ? fieldCandidates(player, effect.filter).filter((sp) => matchesTarget(state, pid, sp, effect.filter as ResolvedTargetFilter | undefined))
                             : effect.whileCombined === true && player.field.combinedBraves.includes(source)
                               ? hostsOf(player, source) // 合体中のブレイヴの「このスピリットに」はホスト（BS23-066）
                               : [source]

@@ -40,6 +40,7 @@ export type GlobalConstraintDef =
     | { type: "ownLifeFloor"; floor: number; costSelfToTrash: true; then?: EffectAction } // 発生源の持ち主のライフが実際に0になる瞬間だけ、発生源自身を持ち主のトラッシュへ置いて floor に留める任意コスト版（下限1の無条件版は lifeGuard）。tryOwnLifeFloorByCost が life<=0 判定の直後で処理する
     | { type: "attackOncePerTurnBySymbolCount"; symbolCount: number } // 両陣営とも、シンボル数がちょうど symbolCount のスピリットはターンに1回しかアタックできない（CardInstance.attackedThisTurn で判定。RuleValidator.validateAttack）
     | { type: "attackOncePerTurnTotalByCost"; maxCost: number } // attackOncePerTurnByCost の合計版：コストが maxCost 以下のスピリットは、そのプレイヤーの該当スピリット全体でターンに合計1回しかアタックできない（PlayerState.minAttackCostThisTurn で判定。両陣営それぞれ。2026-10-11 ユーザー指示の解釈）
+    | { type: "attackOncePerTurnTotalBySymbolCount"; minSymbols: number } // シンボル minSymbols 以上のスピリットは、そのプレイヤーの該当スピリット全体でターンに合計1回（PlayerState.maxAttackSymbolsThisTurn。両陣営それぞれ。EX13-04 Q18613）
     | { type: "attackOncePerTurnByCost"; maxCost: number } // attackOncePerTurnBySymbolCount のコスト版（両陣営。instHasCost で判定＝付与コストも見る）
     | { type: "ownNexusIndestructible"; colors?: Color[]; nameIncludes?: string; sourceColors?: Color[]; sourceTypes?: CardType[] } // 発生源の持ち主のネクサスは、相手の効果によって破壊されない。colors＝そのいずれかの色のネクサスだけ守る。nameIncludes＝カード名にこの文字列を含むネクサスだけ守る（対象が分からないときは守らない側に倒す）。
     // sourceColors / sourceTypes 指定時は、破壊しようとしている効果の発生源をさらに絞る。
@@ -88,6 +89,7 @@ export type GlobalConstraintDef =
     | { type: "handImmuneForPid"; includeNexus?: true } // 発生源の持ち主の手札は、相手のスピリット/ブレイヴ/マジックの効果を受けない（ネクサスの効果は防がない＝効果文に列挙が無いため意図的。EffectModules.handImmuneFor が判定し、discardOpponent 等の手札を対象に取る処理の冒頭で弾く）。includeNexus 指定時はネクサスの効果も防ぐ
     | { type: "noDrawOutsideDrawStep" } // お互い、ドローステップ以外でドローできない（GameState.draw の共通経路冒頭で判定。ドローステップ自身は fromDrawStep 引数で除外）
     | { type: "summonLimitByCostForOpponent"; maxCost: number; limit: number } // 発生源の持ち主から見た相手は、コストが maxCost 以下のスピリットをターンに limit 体までしか召喚できない（RuleValidator.validateSummon が、相手フィールドの CardInstance.summonedTurn で自分のこのターンの該当召喚数を数えて判定。神速召喚も対象）
+    | { type: "opponentSpiritFieldCap"; max: number } // 発生源の持ち主から見た相手は、場のスピリット/アルティメットが max 体のとき、スピリット/アルティメットを召喚できない（効果・バーストによる召喚も。ブレイヴの召喚・分離・【分身】は止めない。Q17882〜Q17889）
     | { type: "summonLimitByEffectForOpponent"; limit: number } // summonLimitByCostForOpponent の兄弟：コストでなく効果の記述を持つ（isVanillaCard が false）スピリットカードでターンに limit 体までしか召喚できない
     | { type: "voidCoreBlockedOutsideCoreStep" } // お互い、コアステップ以外でボイドからフィールド/リザーブにコアを置けない（ライフ・トラッシュへは対象外）。
     // ボイドから直接置く各アクションが冒頭で coreGainCap.ts の coreGainBlocked を呼ぶ（コアステップ自身の `player.reserve += 1` はガード不要）

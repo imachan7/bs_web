@@ -560,7 +560,14 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
         // この効果で召喚されたスピリットの onSummon 効果は発揮されないため、fireTrigger を呼ばず
         // 直接 createInstance → push する（summonFreeFromHandIndex に共通化）
         const player = state.players[owner]
-        const matchesCardId = (candidateId: string, zone: "hand" | "trash" = "hand"): boolean => summonFromHandFreeCandidateMatches(state, owner, self, action, candidateId, zone)
+        const pairUsed = [...(action.namePairUsed ?? [])]
+        const matchesCardId = (candidateId: string, zone: "hand" | "trash" = "hand"): boolean =>
+            summonFromHandFreeCandidateMatches(state, owner, self, action.namePair ? { ...action, namePairUsed: pairUsed } : action, candidateId, zone)
+        const usePairName = (cardId: string | undefined): void => {
+            const name = cardId === undefined ? undefined : action.namePair?.find((n) => !pairUsed.includes(n) && getCard(cardId).name.includes(n))
+            if (name !== undefined) pairUsed.push(name)
+        }
+        const pairState = (): { namePairUsed?: string[] } => (action.namePair ? { namePairUsed: [...pairUsed] } : {})
         // summonFreeFromHandIndex へ渡す追加指定（コストを支払う／召喚時効果を発揮させない／
         // フィールドのコアからの支払い指定）
         const summonOpts = {
@@ -781,7 +788,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                         zone,
                         idxs,
                         true,
-                        { ...action, count: remaining, pendingZone: zone, zoneBounds: bounds },
+                        { ...action, count: remaining, pendingZone: zone, zoneBounds: bounds, ...pairState() },
                         self,
                         true,
                     )
@@ -814,6 +821,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                                 }
                             }
                             if (bestZone === null) break
+                            usePairName(bestZone === "hand" ? player.hand[bestIdx] : player.trashCards[bestIdx])
                             if (bestZone === "hand") summonFreeFromHandIndex(state, owner, sourceName, bestIdx, action.skipTensho, summonOpts)
                             else summonFreeFromTrashIndex(state, owner, sourceName, bestIdx, summonOpts)
                             bounds[bestZone]--
@@ -838,7 +846,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                             candidates: [],
                             options: ["手札から選ぶ", "トラッシュから選ぶ"],
                             optional: true,
-                            action: { ...action, count: remaining, zoneBounds: bounds },
+                            action: { ...action, count: remaining, zoneBounds: bounds, ...pairState() },
                             selfInstanceId: self ? self.instanceId : null,
                         })
                         return
@@ -846,11 +854,12 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                     requestZone(handIdxs.length > 0 ? "hand" : "trash", remaining)
                 }
                 if (chosenCardIndex !== undefined) {
+                    usePairName(action.pendingZone === "trash" ? player.trashCards[chosenCardIndex] : player.hand[chosenCardIndex])
                     if (action.pendingZone === "trash") summonFreeFromTrashIndex(state, owner, sourceName, chosenCardIndex, summonOpts)
                     else summonFreeFromHandIndex(state, owner, sourceName, chosenCardIndex, action.skipTensho, summonOpts)
                     bounds[action.pendingZone === "trash" ? "trash" : "hand"]--
                     if (state.winner) return
-                    if (resumeAfterPending({ ...action, count: action.count - 1, zoneBounds: bounds })) return
+                    if (resumeAfterPending({ ...action, count: action.count - 1, zoneBounds: bounds, ...pairState() })) return
                     askPick(action.count - 1)
                     return
                 }
@@ -1157,8 +1166,8 @@ const destroyBraveHandler: ActionHandler<"destroyBrave"> = (ctx, action) => {
     // side:"both"（BS25-016「合体スピリットのブレイヴすべて」）は allHosts と併用する
     const pids: PlayerId[] = action.side === "both" ? [owner, opp] : [opp]
     const candidates = (host: CardInstance, pid: PlayerId): CardInstance[] => destroyableBravesOfHost(ctx, host, scope, braveFilter, pid)
-    const hosts = destroyBraveHostCandidates(ctx, scope, braveFilter)
-    if (hosts.length === 0 && (action.side !== "both" || destroyBraveHostCandidates(ctx, scope, braveFilter, owner).length === 0)) {
+    const hosts = destroyBraveHostCandidates(ctx, scope, braveFilter, undefined, action.hostKinds)
+    if (hosts.length === 0 && (action.side !== "both" || destroyBraveHostCandidates(ctx, scope, braveFilter, owner, action.hostKinds).length === 0)) {
         log(state, `${sourceName}：ブレイヴを破壊できる相手の合体スピリットがいなかった。`)
         return
     }
@@ -1167,7 +1176,7 @@ const destroyBraveHandler: ActionHandler<"destroyBrave"> = (ctx, action) => {
         // 1つの効果で破壊するので同時破壊（PENDING_STATE §3 C8）
         const targets: { pid: PlayerId; host: CardInstance; brave: CardInstance }[] = []
         for (const pid of pids) {
-            for (const host of destroyBraveHostCandidates(ctx, scope, braveFilter, pid)) {
+            for (const host of destroyBraveHostCandidates(ctx, scope, braveFilter, pid, action.hostKinds)) {
                 const picked = action.allBraves ? candidates(host, pid) : candidates(host, pid).slice(0, 1)
                 const passed = picked.length > 0 ? gateBraveTargets(ctx, pid, host, picked, "destroy", scope, action) : []
                 if (state.pendingChoice || state.winner) return

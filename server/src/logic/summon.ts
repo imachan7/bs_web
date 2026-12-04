@@ -146,6 +146,8 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         state.summonBatch.push(inst.instanceId)
         return
     }
+    // コストを払っていない召喚（効果による無償召喚）に、前の召喚・マジックの[ソウルコア]支払いの記録を持ち込まない（PB15-01「召喚コストに[ソウルコア]を使用していたら」）
+    if (state.summoningPaid !== true) delete state.summonPaidWithSoulCore
     // **召喚時効果を解決する前に継続効果を組み直す**（2026-08-20 修正）。
     // refreshLevelAsOverrides は handleAction の事後フックでしか走らないため、
     // 召喚直後は「場に出たばかりの個体が自分に掛けている継続効果」がまだ反映されていない。
@@ -571,6 +573,7 @@ export function summonFromHandFreeCandidateMatches(
     // nameIncludes：カード名にこの文字列を含むもののみ（BS05ペンタン帝国）
     if (action.nameIncludes !== undefined && !candidate.name.includes(action.nameIncludes)) return false
     if (action.nameExcludes !== undefined && candidate.name.includes(action.nameExcludes)) return false
+    if (action.namePair !== undefined && !action.namePair.some((n) => !(action.namePairUsed ?? []).includes(n) && candidate.name.includes(n))) return false
     // nameExcludesSelf（26系【Fチェンジ】の「異なるカード名」）：発生源自身のカード名を含む＝同じカード名のものを候補から外す
     if (action.nameExcludesSelf === true && self && candidate.name.includes(getCard(self.cardId).name)) return false
     // maxCostFromOwnTrashCores：コスト上限が「自分のトラッシュにあるコアの数」（BS02ディバインウィンド）

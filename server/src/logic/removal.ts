@@ -15,7 +15,7 @@ import type { WaitingState } from "../types/cardInstance"
 import { currentLevel, draw, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend, findBattler } from "./GameState"
 import { soulCoreOnInstance, moveSoulCore, soulCoreLeavesField } from "./soulCore"
 import { getAllFamilies, resolveAction } from "./EffectModules"
-import { destroyDenial } from "./destroyGate"
+import { destroyDenial, hasIndestructibleConstraint } from "./destroyGate"
 
 import { eventBurstsFrame, fireBurstOnEvent, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
@@ -28,6 +28,7 @@ import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
 import { separateBravesOverLimit } from "./braveConditionGate"
 import { currentRecordScope, recordDestroyedCount, recordLeftCost } from "./record"
 import { isOnceNameUsed } from "./oncePerTurn"
+import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed"
 import { leavesNothingBehind } from "./keywords/bunshin"
 import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
@@ -226,7 +227,7 @@ function enterDestroyWaiting(
     const master = getCard(inst.cardId)
     // indestructible（BS24-071のUトリガー。期間 battle）：自分の効果による破壊も防ぐ（Q19092）。
     // 下の destroyDenial は相手の効果の破壊しか聞かないので、先にここで見る
-    if (cause === "destroy" && timedContentsOn(state, inst).some((c) => c.type === "indestructible")) {
+    if (cause === "destroy" && (timedContentsOn(state, inst).some((c) => c.type === "indestructible") || hasIndestructibleConstraint(state, ownerPid, inst))) {
         log(state, `${player.name}の${master.name}は破壊されなかった（破壊されない）。`)
         return null
     }
@@ -616,6 +617,7 @@ function fireOwnSpiritDestroyed(
         else fireEventBursts(state, [oppBurst])
     }
     if (!isVanishWaiting(inst)) returnTrashOnOwnSpiritDestroyed(state, ownerPid, getCard(inst.cardId).family)
+    if (!isVanishWaiting(inst)) returnTrashOnOwnKeywordSpiritDestroyed(state, ownerPid, inst, byOpponentEffect || byBattle)
 }
 
 // 同時破壊グループの体は、全員の誘発を解決し終えるまで破壊待機のまま場に居る（TIMING_CHART §1.5）。
@@ -1032,6 +1034,28 @@ export function ownSummonedHandItems(state: GameState, pid: PlayerId, when: "ult
     return items
 }
 
+// 自分の「相手へのデッキ破棄効果」で相手のデッキが破棄されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q18344）。
+// fieldEvent opponentDeckMilled の extraItems として、破棄を起こした側の誘発と同じ列に混ぜる
+export function deckMillHandItems(state: GameState, pid: PlayerId, milledCardIds: string[]): FieldEventExtraItem[] {
+    const items: FieldEventExtraItem[] = []
+    const hasMagic = milledCardIds.some((id) => getCard(id).type === "magic")
+    for (const cardId of state.players[pid].hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnOwnDeckMill")
+        if (!effect || effect.kind !== "freeSummonFromHandOnOwnDeckMill") continue
+        if (effect.magicOnly && !hasMagic) continue
+        noteCoverage(effect, "freeSummonFromHandOnOwnDeckMill")
+        items.push({
+            key: `handFreeSummonOnDeckMill:${pid}:${cardId}`,
+            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
+            action: { type: "resolveHandFreeSummon", pid, cardId },
+            selfInstanceId: null,
+            actorPid: pid,
+        })
+    }
+    return items
+}
+
 // 破壊で誘発した効果の列に並んだ「〜が破壊されたときコストを支払わずに召喚できる」1枚分。
 // 実対戦では確認を出し、非対話では自動で召喚する
 export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: string): void {
@@ -1146,6 +1170,7 @@ export function runDestroyQueue(state: GameState, frame: DestroyBatchFrame, entr
     const finish: DestroyBatchFrame = { ...frame, phase: "finish", ...(oppBursts.length > 0 ? { oppBursts: eventBurstsFrame(state, oppBursts).checks } : {}) }
     resolveDestroyQueue(state, items)
     for (const e of entries) returnTrashOnOwnSpiritDestroyed(state, e.pid, getCard(e.inst.cardId).family)
+    for (const e of entries) returnTrashOnOwnKeywordSpiritDestroyed(state, e.pid, e.inst, e.byOpponentEffect || e.byBattle)
     if (state.pendingChoice && !state.winner) {
         // 列（とその項目の続き）の後ろに積む。列の項目は消化のたびに先頭へ積み直されるので、追い越されない（RESUME_STACK.md §3）
         pushResumeFrames(state, [finish])
@@ -1392,6 +1417,20 @@ export function commitPendingNexusDestruction(
     player.reserve += inst.cores
     delete inst.waiting
     return true
+}
+
+// Lvコスト上昇でLv1コストを満たさなくなったネクサスの消滅。破壊ではないので破壊時の誘発・破壊後バーストは出ない。抜き方は commitPendingNexusDestruction と同じ
+export function vanishNexus(state: GameState, ownerPid: PlayerId, instanceId: string): void {
+    const player = state.players[ownerPid]
+    const index = player.field.nexuses.findIndex((n) => n.instanceId === instanceId)
+    if (index === -1) return
+    const inst = player.field.nexuses[index]!
+    player.field.nexuses.splice(index, 1)
+    trashUnderCards(state, ownerPid, inst)
+    player.trashCards.push(inst.cardId)
+    soulCoreLeavesField(player, inst)
+    player.reserve += inst.cores
+    log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）はLv1のコストを満たさなくなり消滅した。`)
 }
 
 // ネクサスを持ち主の手札へ戻す（バウンス）。破壊ではないため destroyNexus とは別処理

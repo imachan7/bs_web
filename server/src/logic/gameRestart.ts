@@ -49,6 +49,7 @@ export function restartGame(state: GameState): void {
         p.gameVirtualInstances = []
         p.tempHandKeywordGrants = []
         delete p.minAttackCostThisTurn
+        delete p.maxAttackSymbolsThisTurn
         delete p.peekedOpponentBurstCardId
         delete p.peekedOpponentCardIds
         delete p.onceByNameUsed

@@ -24,7 +24,7 @@ const bpUntil = (action: TimedEffect): "turn" | "battle" => (action.duration ===
 type Content = TimedEffect["content"][number]
 
 // 一覧 state.timedEffects に記録する内容（docs/design/TIMED_EFFECTS.md。移し終えたものから増やす）
-const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "opponentMustBlock", "canBlockWhileRested", "suppressTrigger", "uTriggerSuppressed", "ownAttackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible"] as const
+const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "opponentMustBlock", "canBlockWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerDestroyBpBonus", "ownAttackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "levelCostUp"] as const
 const isRecorded = (c: Content): boolean => (RECORDED as readonly string[]).includes(c.type)
 const symbolLabel = (s: SymbolMark): string => (s === "ultimate" ? "究極" : COLOR_LABELS[s])
 
@@ -85,8 +85,9 @@ function contentLabel(action: TimedEffect): string {
     const skipRefresh = action.content.some((c) => c.type === "cantRefresh") ? ["回復できない"] : []
     const untargetable = action.content.some((c) => c.type === "untargetableByOpponentMagic") ? ["相手のマジックの効果では指定されない"] : []
     const indestructible = action.content.some((c) => c.type === "indestructible") ? ["破壊されない"] : []
+    const levelCostUp = action.content.flatMap((c) => (c.type === "levelCostUp" ? [`${c.nexus ? "ネクサスの" : ""}Lvコストが+${c.amount}される`] : []))
     const symbolAdd = action.content.flatMap((c) => (c.type === "symbolAdd" ? [`${c.color !== undefined ? `${symbolLabel(c.color)}の` : ""}シンボルを${c.count ?? 1}つ追加する`] : []))
-    return [...bp, ...untargetable, ...indestructible, ...(cant.length > 0 ? [`${cant.join("と")}ができない`] : []), ...must, ...suppress, ...disabled, ...vanilla, ...stepOff, ...rested, ...mustBlock, ...granted, ...keywords, ...bpAs, ...blockCost, ...blockCount, ...skipRefresh, ...symbolAdd, ...colorless].join("、")
+    return [...bp, ...untargetable, ...indestructible, ...levelCostUp, ...(cant.length > 0 ? [`${cant.join("と")}ができない`] : []), ...must, ...suppress, ...disabled, ...vanilla, ...stepOff, ...rested, ...mustBlock, ...granted, ...keywords, ...bpAs, ...blockCost, ...blockCount, ...skipRefresh, ...symbolAdd, ...colorless].join("、")
 }
 
 // 全体ルールの「1体につき」は共有層（countAuraCounter）で計算のたびに数えるので、そこで数えられるものだけ受ける
@@ -862,7 +863,7 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             return
         }
         recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: self.instanceId }, until: action.duration, ownerPid: owner })
-        log(state, `${sourceName}：${getCard(self.cardId).name}に、${action.duration === "battle" ? "このバトルの間" : "このターンの間"}${symbolLabel(content.color)}シンボル${content.count ?? 1}つを追加した。`)
+        log(state, `${sourceName}：${getCard(self.cardId).name}に、${action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : "このターンの間"}${symbolLabel(content.color)}シンボル${content.count ?? 1}つを追加した。`)
         return
     }
     if (content.type === "symbolAdd" && content.color) {
@@ -877,7 +878,7 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             return
         }
         recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: target.instanceId }, until: action.duration, ownerPid: owner })
-        log(state, `${sourceName}：${getCard(target.cardId).name}に、${action.duration === "battle" ? "このバトルの間" : "このターンの間"}${symbolLabel(content.color)}シンボル${content.count ?? 1}つを追加した。`)
+        log(state, `${sourceName}：${getCard(target.cardId).name}に、${action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : "このターンの間"}${symbolLabel(content.color)}シンボル${content.count ?? 1}つを追加した。`)
         if (chosen.length + 1 < total) ctx.resolve({ ...action, chosenIds: [...chosen, target.instanceId] })
         return
     }
@@ -1116,8 +1117,8 @@ const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
         log(state, `${sourceName}：この期間と内容の組み合わせは未対応のため発揮しなかった。`)
         return
     }
-    // 「このステップ中」はシンボル喪失のルールとプレイヤー制約（P045 導化姫ブラックスター『お互いのアタックステップ』の軽減黄化）だけ対応（2026-10-11 ユーザー確認）
-    if (action.duration === "step" && !action.content.every((c) => c.type === "symbolLoss" || c.type === "playerRule")) {
+    // 「このステップ中」はシンボル喪失・シンボル追加のルールとプレイヤー制約（P045 導化姫ブラックスター『お互いのアタックステップ』の軽減黄化）だけ対応（2026-10-11 ユーザー確認）
+    if (action.duration === "step" && !action.content.every((c) => c.type === "symbolLoss" || c.type === "symbolAdd" || c.type === "playerRule")) {
         log(state, `${sourceName}：この期間と内容の組み合わせは未対応のため発揮しなかった。`)
         return
     }

@@ -51,6 +51,7 @@ import {
     hostsOf,
     hasKeyword,
     instAllCosts,
+    instanceSymbolCount,
     attackTollTotal,
     attackPayTollCount,
     instIsCombined,
@@ -1351,6 +1352,7 @@ function doAttack(
     // このターンのアタック回数を加算する（誘発より前に更新する）
     state.attacksThisTurn += 1
     inst.attackedThisTurn = true
+    player.maxAttackSymbolsThisTurn = Math.max(player.maxAttackSymbolsThisTurn ?? 0, instanceSymbolCount(inst))
     player.minAttackCostThisTurn = Math.min(player.minAttackCostThisTurn ?? Infinity, ...instAllCosts(inst))
 
     // 直前の【粉砕】の記録をクリアする（粉砕を持たないスピリットのアタック時に前回の値を拾わないように）

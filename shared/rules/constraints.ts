@@ -368,8 +368,8 @@ export function hasSuperArmorAgainst(board: Board, inst: CardInstance, sourceCol
     }
     // 継続付与の【超装甲】（kind:"keywordGrant"のkeyword:"superArmor"。BS25-067）
     const instPid = battlerOwnerOf(board, inst)
+    // 発生源自身にも掛かる（P14-35：合体しているこのスピリット自身も含む。Q19862）
     for (const source of effectSources(board, instPid)) {
-        if (source.instanceId === inst.instanceId) continue
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "keywordGrant" || effect.keyword !== "superArmor") continue
@@ -440,6 +440,13 @@ export function costExhaustLocked(board: Board, pid: PlayerId, inst: CardInstanc
 export function ownHandKeyword(board: Board, cardId: string, keyword: Keyword): boolean {
     return hasKeyword(cardId, keyword) && !zoneSpiritEffectsDisabled(board, cardId)
 }
+// whileSelfAttacking の判定。合体中のブレイヴが発生源のときは、合体先のホストがアタッカーなら自分のアタック中とみなす
+function selfIsAttacking(board: Board, pid: PlayerId, inst: CardInstance): boolean {
+    const atk = board.battle?.attackerInstanceId
+    if (atk === undefined) return false
+    if (atk === inst.instanceId) return true
+    return hostsOf(board.players[pid], inst).some((h) => h.instanceId === atk)
+}
 // match：型ごとの追加の絞り込み（発生源の持ち主 pid とエントリを受ける）。発生源が効いているかの判定はここ1か所
 export function hasGlobalConstraint(
     board: Board,
@@ -456,7 +463,7 @@ export function hasGlobalConstraint(
                 if (!entryActive(board, pid, inst, effect, level)) continue
                 // whileOwnBurstSet：発生源の持ち主が自分のバーストをセットしている間だけ有効（docs/design/BURST.md）
                 if (effect.whileOwnBurstSet === true && !board.players[pid].burstSet) continue
-                if (effect.whileSelfAttacking === true && board.battle?.attackerInstanceId !== inst.instanceId) continue
+                if (effect.whileSelfAttacking === true && !selfIsAttacking(board, pid, inst)) continue
                 if (match && !match(effect, pid, inst)) continue
                 noteCoverage(effect, "globalConstraint")
                 return true
@@ -608,6 +615,25 @@ export function attackTotalOncePerTurnLimitApplies(board: Board, attackerPid: Pl
                 const maxCost = effect.constraint.maxCost
                 if (!entryActive(board, pid, source, effect, level)) continue
                 if (used <= maxCost && costs.some((c) => c <= maxCost)) return true
+            }
+        }
+    }
+    return false
+}
+
+// attackTotalOncePerTurnLimitApplies のシンボル数版（EX13-04）。シンボル minSymbols 以上のスピリットがすでにアタックしていれば、同じ区分のスピリットはもうアタックできない
+export function attackTotalBySymbolLimitApplies(board: Board, attackerPid: PlayerId, inst: CardInstance): boolean {
+    const used = board.players[attackerPid].maxAttackSymbolsThisTurn
+    if (used === undefined) return false
+    const count = instanceSymbolCount(inst)
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "attackOncePerTurnTotalBySymbolCount") continue
+                const min = effect.constraint.minSymbols
+                if (!entryActive(board, pid, source, effect, level)) continue
+                if (used >= min && count >= min) return true
             }
         }
     }
@@ -1279,6 +1305,13 @@ export function timedContentsOn(board: Board, inst: CardInstance): TimedContent[
     return timedRecordsOn(board, inst).flatMap((r) => r.content)
 }
 
+// この個体（アルティメット）に掛かっている uTriggerDestroyBpBonus の合計。destroyBpThresholdBonus の期間つき版（SJ14-27-3）。
+// 数値で書かれた上限のときだけ乗る（forUltimate と同じ条件は呼び出し側で見る）
+export function uTriggerDestroyBpBonusOn(board: Board, inst: CardInstance | undefined): number {
+    if (inst === undefined) return 0
+    return timedContentsOn(board, inst).reduce((n, c) => (c.type === "uTriggerDestroyBpBonus" ? n + c.amount : n), 0)
+}
+
 // 記録を出した側（ownerPid）が要る判定のために、当たった記録そのものを記録順で返す
 // resist：相手の「すべて」の記録を、この個体の【装甲】などで防げるなら外す（バキュームシンボル。2026-11-12）。
 // 耐性の判定の内側（付与された【装甲】を読む timedKeywords）は false で呼ぶ（回り続けないため）
@@ -1292,8 +1325,9 @@ export function timedRecordsOn(
 ): Board["timedEffects"] {
     const p1 = board.players.p1.field
     const pid: PlayerId = p1.spirits.includes(inst) || p1.nexuses.includes(inst) ? "p1" : "p2"
-    // 「〜のスピリットすべて」の記録はスピリットにだけ当たる（ネクサスは1体指定の記録でだけ受ける）
+    // 「〜のスピリットすべて」の記録はスピリットにだけ当たる（ネクサスは1体指定の記録か、levelCostUp の nexus 指定でだけ受ける）
     const isSpirit = board.players[pid].field.spirits.includes(inst)
+    const isNexus = board.players[pid].field.nexuses.includes(inst)
     return board.timedEffects.filter((r) => {
         if (pick && !pick(r)) return false
         const t = r.target
@@ -1302,7 +1336,7 @@ export function timedRecordsOn(
             : t.kind === "braveHost"
               ? bravesOf(board.players[pid], inst).some((b) => b.instanceId === t.braveInstanceId)
               : t.kind === "rule" &&
-                isSpirit &&
+                (r.content.some((c) => c.type === "levelCostUp" && c.nexus === true) ? isNexus : isSpirit) &&
                 (t.pid === undefined || t.pid === pid) &&
                 matchesTarget(board, pid, inst, t.filter, t.selfInstanceId) &&
                 (!resist || continuousEffectReaches(board, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors }))

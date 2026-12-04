@@ -164,6 +164,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `attackOncePerTurnLimitApplies`（fn）：器AQ：globalConstraint "attackOncePerTurnBySymbolCount"（BS13-068遥かなる衛星砲）。
 - `attackOncePerTurnByCostLimitApplies`（fn）：attackOncePerTurnLimitAppliesのコスト版（BS14-088青玉の巨大迷宮）。
 - `attackTotalOncePerTurnLimitApplies`（fn）：attackOncePerTurnByCostLimitApplies の「合計」版（26RBS02-085）。attackerPid のコストがmaxCost以下のスピリットが
+- `attackTotalBySymbolLimitApplies`（fn）：attackTotalOncePerTurnLimitApplies のシンボル数版（EX13-04）。シンボル minSymbols 以上のスピリットがすでにアタックしていれば、…
 - `canDiscardHand`（fn）：手札破棄の関門（BS11-065 満天の牧草地Lv1-2「お互い、手札を破棄できない」）。
 - `cantSpiritStateBrave`（fn）：pid は「ブレイヴをスピリット状態にできない」側か（BS11-X02 滅神星龍ダークヴルム・ノヴァLv3）。
 - `braveExtraMinCostFor`（fn）：globalConstraint "opponentBraveConditionMinCost"（BS21-X06 Lv2）：hostOwnerPid の側のブレイヴの合体条件に足…
@@ -197,6 +198,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasDestroyImmunity`（fn）
 - `hasTimedUnblockable`（fn）：この個体にいま掛かっている期間つき効果の内容（docs/design/TIMED_EFFECTS.md）。1体指定と「すべて」の両方を追加順に返す。
 - `timedContentsOn`（fn）
+- `uTriggerDestroyBpBonusOn`（fn）：この個体（アルティメット）に掛かっている uTriggerDestroyBpBonus の合計。destroyBpThresholdBonus の期間つき版（SJ14-27-3）。
 - `timedRecordsOn`（fn）：記録を出した側（ownerPid）が要る判定のために、当たった記録そのものを記録順で返す
 - `timedKeywords`（fn）：この個体に期間つき効果で与えられたキーワード（colors＝【装甲】の色）
 - `timedContentsFor`（fn）：このプレイヤーに掛かっている期間つき効果の内容
@@ -324,6 +326,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/onlyUsableBy.ts
 
 - `onlyUsableDenial`（fn）
+
+## shared/rules/onstage.ts
+
+- `attackInsteadDenial`（fn）：公式にこの枠の条件を定めた記録は無い。アタック宣言のかわりに使うので、アタックを宣言できない個体には使わせない読み（2026-12-04 実装役。要確認）。
 
 ## shared/rules/rensa.ts
 
@@ -942,6 +948,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/destroyGate.ts
 
+- `hasIndestructibleConstraint`（fn）：kind:"constraint" の indestructible（「このスピリットは破壊されない」。相手の効果に限らない）
 - `DestroyDenialQuery`（型）
 - `destroyDenial`（fn）：破壊を止める理由（ログ用）。止められないなら null。スピリットに効く禁止は bpCompare だけ
 
@@ -964,6 +971,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withEventCards`（fn）
 - `withBurstEventCount`（fn）：「このバースト発動時に増えた相手のカード1枚につき」。増えた枚数は宣言に載せて運び、適用の直前に count へ書き換える
 - `withLifeReducedCount`（fn）：「減ったライフ1つにつき、1枚ドロー」。減った数は eventInfo に載せて運び、適用の直前に draw の count へ書き換える。
+- `withEventSubjectCost`（fn）：「破壊されたスピリットのコストと同じ枚数」。コストは eventInfo に載せて運び、適用の直前に discard の count へ書き換える。
 
 ## server/src/logic/exhaustGate.ts
 
@@ -1282,6 +1290,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tryHandFreeSummonOnLifeDamaged`（fn）：ownLifeDamaged の発火点から呼ぶ。実対戦では確認を出し、非対話では自動で召喚する
 - `applyHandFreeSummon`（fn）：確認を出したあとに手札から失われていた場合は何もしない
 - `ownSummonedHandItems`（fn）：自分の召喚をきっかけにした、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q19150）
+- `deckMillHandItems`（fn）：自分の「相手へのデッキ破棄効果」で相手のデッキが破棄されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q18344）。
 - `resolveHandFreeSummon`（fn）：破壊で誘発した効果の列に並んだ「〜が破壊されたときコストを支払わずに召喚できる」1枚分。
 - `destroyTargetsBatch`（fn）：同時破壊。選択待ちで止まったら destroyBatch フレームに続きを預けて返るので、
 - `runDestroyQueue`（fn）：待機に入った全員ぶんの誘発を1本の列で解決し、確定する。列が選択待ちで止まったら、確定は finish フレームに預ける
@@ -1293,6 +1302,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `driveNexusDestruction`（fn）：ネクサスの破壊処理（＞６）。この破壊で誘発するものは**すべて1つの列**に並べ、ターンプレイヤーが1つずつ選んで解決する
 - `resumeDestroyNexusCommit`（fn）
 - `commitPendingNexusDestruction`（fn）
+- `vanishNexus`（fn）：Lvコスト上昇でLv1コストを満たさなくなったネクサスの消滅。破壊ではないので破壊時の誘発・破壊後バーストは出ない。抜き方は commitPendingNexusDestructi…
 - `returnNexusToHand`（fn）：ネクサスを持ち主の手札へ戻す（バウンス）。破壊ではないため destroyNexus とは別処理
 - `returnNexusToDeckBottom`（fn）：ネクサスを持ち主のデッキの下（末尾）へ戻す。代替召喚コストの支払い（デッキの下へ戻すことでコスト不要で召喚）に使う。破壊ではないため onDestroy は誘発しない
 - `returnNexusToDeckTop`（fn）：ネクサスを持ち主のデッキの上へ戻す（returnNexusToDeckBottom のデッキ上版）。破壊ではないため onDestroy は誘発しない
@@ -1338,6 +1348,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `soulCoreOnInstance`（fn）：instanceId の個体（スピリット/ネクサス）の上にソウルコアが載っているか
 - `soulCoreInReserve`（fn）：リザーブにソウルコアがあるか（支払い・「リザーブの[ソウルコア]」効果の判定用）
 - `soulCoreToTrashPossible`（fn）：[ソウルコア]がトラッシュ以外（リザーブ・場の個体）にあるか（soulCoreToTrash が成立するか）
+- `soulCoreToTrashAllowed`（fn）：soulCoreToTrash の from つき判定。self＝発生源自身の上にあるときだけ
 - `soulCoreInTrash`（fn）：トラッシュにソウルコアがあるか（「トラッシュの[ソウルコア]」効果・支払いの判定用）
 - `keishoExcludedTeamAtLeast`（fn）：直近の《継召》（exTrashReduction）で除外したカードのうち、指定チーム（CardData.team）所属が
 - `moveSoulCore`（fn）：ソウルコアを to へ移す。**ポインタと数値の両方を書き換えてよい唯一の関数**（案B-inside）。
@@ -1470,6 +1481,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/tegamotoSummon.ts
 
 - `doSummonFromTegamoto`（fn）
+
+## server/src/logic/trashReturnOnDestroyed.ts
+
+- `returnTrashOnOwnKeywordSpiritDestroyed`（fn）
 
 ## server/src/logic/triggers.ts
 

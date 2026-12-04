@@ -27,8 +27,9 @@ import {
     placedCoresForSummon,
     findBattler,
 } from "./GameState"
-import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers } from "../../../shared/rules"
+import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
+import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, handCardBanned, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
 import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
@@ -694,6 +695,10 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     if (hasMagicRestriction(state, pid, "oncePerTurnAll") && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
         return "このターンはすでにマジックの効果を使用しているため使用できません"
     }
+    // 相手フィールドに発生源があれば、相手はターンに1回しかマジックカードを使用できない（バーストの発動は含まない Q19924）
+    if (hasMagicRestriction(state, pid, "oncePerTurnOpponent") && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
+        return "このターンはすでにマジックカードを使用しているため使用できません"
+    }
     // どちらかのフィールドに発生源があれば、お互い指定コスト以下のマジックを使用できない
     if (hasMagicCostLock(state, card)) {
         return "このコストのマジックは、場の効果によって使用できません"
@@ -1078,6 +1083,10 @@ export function validateActivateAbility(
         const mainTiming = checkMainTiming(state, pid)
         if (mainTiming) return mainTiming
         if (state.pendingChoice) return "他の効果の解決中です"
+    } else if (effect.timing === "attackInstead") {
+        if (state.pendingChoice) return "他の効果の解決中です"
+        const slot = attackInsteadDenial(state, pid, host)
+        if (slot) return slot
     } else if (effect.timing === "flash") {
         // flashBattleと異なり、バトル外（自分のメインステップ）でも発動できる。
         // バトル外の「フラッシュ優先権」窓が無いため、自分のメインステップを唯一のバトル外発動タイミングとする決定的簡略化
@@ -1153,7 +1162,7 @@ export function validateActivateAbility(
     }
     // フラッシュ優先権（手札のカードではなくスピリットの能力なので lockFlash は適用しない）。
     // timing:"main" はフラッシュの窓ではないので優先権を見ない
-    if (effect.timing !== "main" && pid !== state.priorityPlayer) {
+    if (effect.timing !== "main" && effect.timing !== "attackInstead" && pid !== state.priorityPlayer) {
         return "現在フラッシュの優先権がありません"
     }
     // 「ターンに1回」：既定は発生源1体につき1回。onceScope:"name" は同名で1回
@@ -1321,6 +1330,9 @@ export function validateAttack(
     }
     if (attackTotalOncePerTurnLimitApplies(state, pid, inst)) {
         return "このターンはコストの低いスピリットがすでにアタックしています"
+    }
+    if (attackTotalBySymbolLimitApplies(state, pid, inst)) {
+        return "このターンはシンボルの多いスピリットがすでにアタックしています"
     }
     if (attackOncePerTurnByCostLimitApplies(state, inst)) {
         return "このスピリットは既にこのターンアタックしています"

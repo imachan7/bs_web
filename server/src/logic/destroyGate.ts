@@ -3,7 +3,7 @@
 // 「破壊されない」は対象に取られることを防がない（Q1711・2026-10-30）。選択肢には出し、破壊の時点で止める。
 // コストの破壊だけは、全部払えるときだけ払えるので候補から外す（呼び出し側が cause:"cost" で聞く）
 import { entryActive } from "../../../shared/rules/effectStop"
-import { cardNameContains, checkAuraCondition, hasDestroyImmunity, hasGlobalConstraint, instHasColor, timedContentsOn, battlers } from "../../../shared/rules"
+import { activeConstraints, cardNameContains, checkAuraCondition, hasDestroyImmunity, hasGlobalConstraint, instHasColor, timedContentsOn, battlers } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, CardType, Color, DestroyContext, GameState, PlayerId } from "../type"
 import { currentLevel, getCard } from "./GameState"
@@ -62,6 +62,11 @@ function hasOwnNexusIndestructible(
     return false
 }
 
+// kind:"constraint" の indestructible（「このスピリットは破壊されない」。相手の効果に限らない）
+export function hasIndestructibleConstraint(state: GameState, ownerPid: PlayerId, inst: CardInstance): boolean {
+    return activeConstraints(state, ownerPid, inst).some((c) => c.type === "indestructible")
+}
+
 export interface DestroyDenialQuery {
     ownerPid: PlayerId // 破壊される側の持ち主
     target: CardInstance
@@ -76,11 +81,13 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
     if (q.cause === "bpCompare") {
         const guarded =
             hasGlobalConstraint(state, "noBpCompareDestroy") ||
-            timedContentsOn(state, q.target).some((c) => c.type === "noBpCompareDestroy" || c.type === "indestructible")
+            timedContentsOn(state, q.target).some((c) => c.type === "noBpCompareDestroy" || c.type === "indestructible") ||
+            hasIndestructibleConstraint(state, q.ownerPid, q.target)
         return guarded ? "BP比べでは破壊されない" : null
     }
     // indestructible（BS24-071のUトリガー。期間 battle）：自分の効果による破壊も防ぐ（Q19092）
     if (q.cause === "effect" && timedContentsOn(state, q.target).some((c) => c.type === "indestructible")) return "破壊されない"
+    if (hasIndestructibleConstraint(state, q.ownerPid, q.target)) return "破壊されない"
     if (q.cause === "effect" && q.actorPid !== undefined && q.actorPid !== q.ownerPid && hasDestroyImmunity(state, q.ownerPid, q.target, q.sourceType)) {
         return "破壊耐性"
     }

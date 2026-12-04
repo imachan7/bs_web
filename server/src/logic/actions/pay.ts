@@ -40,7 +40,7 @@ import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { newRecordScope, withMovedProbe } from "../record"
 import { matchesPick } from "./revealAction"
 import { deckDiscardKyokaCount } from "./mill"
-import { soulCoreToTrashPossible } from "../soulCore"
+import { soulCoreToTrashAllowed } from "../soulCore"
 import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
 
@@ -114,7 +114,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     lendSelfThisTurn: () => true,
     // 『破壊時』の中で破壊を取り消して残る（BS25-009）：発生源自身が破壊待機中のときだけ払える
-    remainOnFieldSelf: (_state, _owner, self) => self !== null && self.waiting?.kind === "destroy",
+    remainOnFieldSelf: (_state, _owner, self) => self !== null && (self.waiting?.kind === "destroy" || self.waiting?.kind === "vanish"),
     // 「このバトルが終了したとき、アタックステップを終了する」は予約するだけなので、いつでも成立する（SD10-015）
     endAttackStepAfterBattle: () => true,
     // peekOpponentHand：相手の手札が1枚以上あるか
@@ -156,7 +156,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             return canPayResolve(state, owner, self, a, srcColors, srcType, eventTarget)
         })
     },
-    soulCoreToTrash: (state, owner) => soulCoreToTrashPossible(state.players[owner].soulCore),
+    soulCoreToTrash: (state, owner, self, action) => action.type === "soulCoreToTrash" && soulCoreToTrashAllowed(state.players[owner].soulCore, action.from, self?.instanceId),
     // discardUnder：発生源のスピリットの下に count 枚あること（BS19-X02）
     discardUnder: (state, owner, self, action) => action.type === "discardUnder" && self !== null && (self.underCards?.length ?? 0) >= action.count,
     setBurstFromHand: (state, owner) => {
@@ -627,7 +627,17 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
     }
     // 「〜できる」の召喚は、召喚できるカードが1枚もないなら確認を出さない（2026-10-02 ユーザー決定の「発動できないなら聞かない」。
     // 判定を書いたのはこの2種と pay だけ）
-    if ((action.type === "summon" && action.from === "hand") || (action.type === "moveCards" && action.dest === "summon")) {
+    const isSummonOne = (a: EffectAction): boolean => (a.type === "summon" && a.from === "hand") || (a.type === "moveCards" && a.dest === "summon")
+    // 手札/トラッシュのように置き場ごとに1つずつ書いたモード選択（P14-X05）は、どのモードも召喚できないときだけ確認を出さない
+    const modes = action.type === "chooseActionMode" && action.modes.every((m) => m.actions.length === 1 && isSummonOne(m.actions[0]!)) ? action.modes.map((m) => m.actions[0]!) : null
+    if (modes !== null) {
+        const srcType = self ? getCard(self.cardId).type : undefined
+        if (modes.some((m) => canPayResolve(state, owner, self, m, undefined, srcType))) return false
+        log(state, unpayableLine(sourceName, costReasonOf(modes[0]!)))
+        state.effectFizzled = true
+        return true
+    }
+    if (isSummonOne(action)) {
         const srcType = self ? getCard(self.cardId).type : undefined
         if (canPayResolve(state, owner, self, action, undefined, srcType)) return false
         log(state, unpayableLine(sourceName, costReasonOf(action)))

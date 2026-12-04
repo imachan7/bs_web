@@ -27,7 +27,7 @@ import { instLevels, battlers } from "../../../shared/rules"
 import { CARD_DB, currentLevel, findNexus, findSpirit, getCard, log, instMinLevelCores, noteMissedPayAsk, opponentOf, suspend, findBattler } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
-import { destroySpirit } from "./removal"
+import { destroySpirit, vanishNexus } from "./removal"
 import { settleDerived, hasPendingFramesOfEffect } from "./derivedSettle"
 import { wouldDeplete, soulCoreLeavesField, soulCoreInReserve, moveSoulCore, soulCoreOnInstance, normalReserveOf, normalCoresOn } from "./soulCore"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
@@ -855,6 +855,14 @@ export function sweepLevelCostDepletion(state: GameState): void {
                 if (state.winner || state.pendingChoice) return
             }
         }
+        // Lv1 コストを満たさなくなったネクサスも消滅する（Q19858）
+        for (const pid of ["p1", "p2"] as PlayerId[]) {
+            for (const nexus of [...state.players[pid].field.nexuses]) {
+                if ((nexus.levelCostBonusContinuous ?? 0) === 0 || isTrashWaiting(nexus) || !wouldDeplete(state, pid, nexus)) continue
+                vanishNexus(state, pid, nexus.instanceId)
+                destroyed = true
+            }
+        }
         if (!destroyed) return
         // 消滅で発生源やフィールドの数が変われば、継続効果を組み直してもう一巡する
         refreshLevelAsOverrides(state)
@@ -1025,6 +1033,7 @@ export function countEffectCounter(
     if (counter === "opponentHand") return state.players[opp].hand.length
     if (counter === "opponentHandPlusTegamoto") return state.players[opp].hand.length + state.players[opp].tegamoto.length
     if (counter === "ownHand") return state.players[owner].hand.length
+    if (counter === "ownSpiritsCostTotal") return battlers(state.players[owner]).reduce((n, s) => n + getCard(s.cardId).cost, 0)
     if (counter === "lastDestroyedChimei") return lastMovedOf(state).filter((id) => chimeiBase(id) > 0).reduce((n, id) => n + chimeiBase(id) + chimeiBonus(state, owner), 0)
     if (counter === "ownOtherSpirits") {
         return countSpiritsWeighted(state, owner, owner, (s) => s.instanceId !== self?.instanceId, sourceType)
@@ -1109,6 +1118,7 @@ export function countEffectCounter(
     }
     if (counter === "burstEventCost") return state.burstEventCost ?? 0
     if (counter === "burstEventCount") return 0 // 適用の直前に count へ書き換え済み（withBurstEventCount）。ここへ来るのは宣言に枚数が載らなかった経路だけ
+    if (counter === "eventSubjectCost") return 0 // 適用の直前に count へ書き換え済み（withEventSubjectCost）
     if (counter === "lifeReducedThisEvent") return 0 // 適用の直前に count へ書き換え済み（withLifeReducedCount）。ここへ来るのは eventInfo に減少数が載らなかった経路だけ
     if (counter === "blockerCost") {
         const b = state.battle?.blockerInstanceId

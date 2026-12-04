@@ -38,6 +38,14 @@ export function soulCoreToTrashPossible(soul: SoulCoreLocation | null): boolean 
     return soul !== null && soul.zone !== "trash"
 }
 
+// soulCoreToTrash の from つき判定。self＝発生源自身の上にあるときだけ
+export function soulCoreToTrashAllowed(soul: SoulCoreLocation | null, from: "reserve" | "self" | undefined, selfId: string | undefined): boolean {
+    if (!soulCoreToTrashPossible(soul)) return false
+    if (from === "reserve") return soul!.zone === "reserve"
+    if (from === "self") return soul!.zone === "instance" && soul!.instanceId === selfId
+    return true
+}
+
 // トラッシュにソウルコアがあるか（「トラッシュの[ソウルコア]」効果・支払いの判定用）
 export function soulCoreInTrash(player: PlayerState): boolean {
     return player.soulCore !== null && player.soulCore.zone === "trash"

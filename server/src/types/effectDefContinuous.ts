@@ -419,7 +419,7 @@ export type EffectDefContinuous =
           id: string
           kind: "ultimateSymbolAs"
           levels: number[] | null
-          familyFilter: FamilyFilter
+          familyFilter?: FamilyFilter // 省略＝自分のアルティメットすべて（P14-X02）
           color: Color
       }
     | {
@@ -775,6 +775,7 @@ export type EffectDefContinuous =
           whileCombined?: true
           restriction:
               | "oncePerTurnAll" // お互い、ターンに1回しかマジックの効果を使用できない
+              | "oncePerTurnOpponent" // 相手は、ターンに1回しかマジックカードを使用できない（バーストの発動は「使用」ではない Q19924）
               | "noReductionOpponent" // 相手は、マジック使用時に軽減シンボルによるコスト軽減ができない
               | "noReductionOpponentNexus" // 相手は、ネクサス配置時に軽減シンボルによるコスト軽減ができない
               | "colorLockOpponent" // 相手は、自分（使用者）のフィールドのシンボルと同じ色を含まないマジックカードを使用できない
@@ -789,6 +790,7 @@ export type EffectDefContinuous =
           maxCost?: number // restriction:"costLimitAll"専用：カード記載のコスト（軽減前）がこの値以下のマジックを使用できなくする
           colors?: Color[] // restriction:"colorBanAll"専用：使用できない色
           requireOwnKeyword?: Keyword // 指定時、持ち主のフィールドにこのキーワードを持つスピリットがいる間のみ有効
+          requireOwnFamily?: FamilyFilter // 指定時、持ち主のフィールドにこの系統を持つスピリットがいる間のみ有効（アルティメットは「スピリット」に数えない）
           phase?: Phase
           turn?: "own" | "opponent" // 指定時、持ち主がturnPlayerのとき(own)／でないとき(opponent)のみ有効
       }
@@ -803,8 +805,10 @@ export type EffectDefContinuous =
           id: string
           kind: "ownMagicColorless" // 自分が使用する指定色のマジックの色を無いものとして扱う
           levels: number[] | null
-          color: Color
-          whileBattling: true // selfInBattleと同じ判定だが、フィールドに名前がある方が読みやすいため別名
+          color?: Color // 省略＝すべての色
+          whileBattling?: true // selfInBattleと同じ判定だが、フィールドに名前がある方が読みやすいため別名
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          useOnly?: true // バーストの発動には及ばない（Q17877：バーストの発動は使用ではない）。省略した BS15-015 は発動にも及ぶ
       }
     | {
           id: string

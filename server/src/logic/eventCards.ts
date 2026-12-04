@@ -30,3 +30,16 @@ export function withLifeReducedCount(a: EffectAction, n: number | undefined): Ef
     if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withLifeReducedCount(x, n)) }
     return a
 }
+
+// 「破壊されたスピリットのコストと同じ枚数」。コストは eventInfo に載せて運び、適用の直前に discard の count へ書き換える。
+// if の中の discard にも届く（同じ出来事の中だけで使う）
+export function withEventSubjectCost(a: EffectAction, n: number | undefined): EffectAction {
+    if (n === undefined) return a
+    if (a.type === "discard" && a.countCounter === "eventSubjectCost") {
+        const { countCounter: _c, ...rest } = a
+        return { ...rest, count: n }
+    }
+    if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withEventSubjectCost(x, n)) }
+    if (a.type === "if") return { ...a, then: withEventSubjectCost(a.then, n), ...(a.else ? { else: withEventSubjectCost(a.else, n) } : {}) }
+    return a
+}

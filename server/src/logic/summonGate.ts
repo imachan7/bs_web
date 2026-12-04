@@ -148,6 +148,12 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
             return `効果により、コスト${maxCost}以下のスピリットはこのターンあと召喚できません`
         }
     }
+    if (card.type === "spirit" || card.type === "ultimate") {
+        for (const { effect } of globalConstraintsOf(state, opp, "opponentSpiritFieldCap")) {
+            noteCoverage(effect, "globalConstraint")
+            if (mine.length >= effect.constraint.max) return `効果により、スピリット/アルティメットは${effect.constraint.max}体までしか召喚できません`
+        }
+    }
     if (a.from === "hand") {
         for (const { effect } of globalConstraintsOf(state, opp, "summonLimitByEffectForOpponent")) {
             if (isVanillaCard(card)) continue

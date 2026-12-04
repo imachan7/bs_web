@@ -182,7 +182,7 @@ function tryBurstMagicFreeOrThenPay(
         if (!entry) return
         announceBurstMagicEffect(state, pid, cardId, entry.timing as "main" | "flash")
         // マジックの「使用」ではないのでresolveMagicは通さない（Q22399。docs/design/BURST.md §7.1）
-        resolveAction(state, pid, null, markPayConfirmed(entry.action), undefined, magicEffectiveColors(state, pid, card), "magic", undefined, undefined, cardId)
+        resolveAction(state, pid, null, markPayConfirmed(entry.action), undefined, magicEffectiveColors(state, pid, card, true), "magic", undefined, undefined, cardId)
     }
     if (!state.interactiveTargets) {
         // 非対話の既定：無償でフラッシュがあればそれ、無ければ無償でメイン（2026-09-28ユーザー決定）
@@ -511,7 +511,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     // バーストのカードの色と種別を渡す（【装甲】などの効果耐性はバースト効果にも効く。BURST.md §7）。色は magicEffectiveColors を通す（BS15_PLAN.md §7.3）。
     // 対話では出来事の対象（ライフを減らしたスピリットなど）を渡さない：渡すと、対象を選ぶ効果がそれを選択済みの対象として扱う
     const target = state.interactiveTargets ? d.destroyedCardId : (d.destroyedCardId ?? d.targetInstanceId)
-    resolveAction(state, d.pid, null, actionToRun, target, magicEffectiveColors(state, d.pid, card), card.type, undefined, undefined, d.cardId, undefined, true)
+    resolveAction(state, d.pid, null, actionToRun, target, magicEffectiveColors(state, d.pid, card, true), card.type, undefined, undefined, d.cardId, undefined, true)
     continueBurstActivation(state, {
         kind: "burstFinish",
         stage: "finish",
@@ -557,7 +557,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
         delete state.burstEventColors
         delete state.burstEventLifeDamagerId
     }
-    resolveAction(state, owner, null, actionToRun, undefined, magicEffectiveColors(state, owner, card), card.type, undefined, undefined, cardId, undefined, true)
+    resolveAction(state, owner, null, actionToRun, undefined, magicEffectiveColors(state, owner, card, true), card.type, undefined, undefined, cardId, undefined, true)
     continueBurstActivation(state, {
         kind: "burstFinish",
         stage: "finish",
