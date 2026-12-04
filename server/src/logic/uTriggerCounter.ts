@@ -35,7 +35,7 @@ export function counterGuardPick(card: CardData): CardPick | undefined {
 // ダブルヒットのとき、使う側にヒットした札を選ばせる必要があるか（ガード判定か、効果がヒットした札のコストを読むとき。C8）
 export function counterUsesHitCard(card: CardData): boolean {
     const entry = counterEntryOf(card) ?? braveCounterEntryOf(card)
-    return entry !== undefined && (counterGuardPick(card) !== undefined || JSON.stringify(entry.action).includes("uTriggerHitCardCost"))
+    return entry !== undefined && (counterGuardPick(card) !== undefined || JSON.stringify(entry.action).includes("uTriggerHitCardCost") || JSON.stringify(entry.action).includes("hitCardOnly"))
 }
 
 // 手札から使う側のコスト。BS26-X02 の無償化は「コストを支払わずに使用できる」で、軽減ではなく0
@@ -117,7 +117,7 @@ function braveCounterAfter(ctx: ActionCtx, action: Extract<EffectAction, { type:
     }
     noteCoverage(entry, "braveTriggerCounter")
     const hitCost = action.hitCardId === undefined ? undefined : getCard(action.hitCardId).cost
-    ctx.resolve({ type: "sequence", actions: [withCounterHitCost(entry.action, hitCost), { type: "summonBatchFlush" }] }, { self: brave, sourceColors: card.colors, sourceType: "brave" })
+    ctx.resolve({ type: "sequence", actions: [withCounterHitCost(entry.action, hitCost, action.hitCardId), { type: "summonBatchFlush" }] }, { self: brave, sourceColors: card.colors, sourceType: "brave" })
 }
 
 export const uTriggerCounterHandlers = { uTriggerCounterBraveAfter: braveCounterAfter } satisfies Partial<ActionRegistry>

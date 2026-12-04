@@ -96,6 +96,12 @@ export function canCombineBraveCount(board: Board, pid: PlayerId, host: CardInst
         const matched = [...held, braveCardId].map((id) => c.braveNames!.find((nm) => card(id).name.includes(nm)))
         if (matched.some((m) => m === undefined) || new Set(matched).size !== matched.length) limit -= c.limit - 1
     }
+    // braveFamilies 付きの上限（BS27-X06）：2つ目以降の枠は、合体中も新しいブレイヴも指定系統を持つときだけ
+    if (c && c.type === "combineLimit" && c.braveFamilies !== undefined && n >= 1) {
+        const ids = (host.braveRefs ?? []).map((r) => r.instanceId)
+        const held = board.players[pid].field.combinedBraves.filter((b) => ids.includes(b.instanceId)).map((b) => b.cardId)
+        if (![...held, braveCardId].every((id) => card(id).family.some((f) => c.braveFamilies!.includes(f)))) limit -= c.limit - 1
+    }
     return n < limit || extraCombineAllowed(board, pid, host, braveCardId)
 }
 

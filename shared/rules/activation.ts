@@ -538,6 +538,7 @@ export interface DirectAttackFilter {
     targetMinCost?: number // 指定時は相手スピリットのコストがこれ以上のもののみ指定できる（BS05天焦がす大聖火Lv2：コスト5以上）
     targetMaxCost?: number // 指定時は相手スピリットのコストがこれ以下のもののみ指定できる（EX006輝星龍ジークヴルム・デネブ：コスト4以下）
     includeUltimate?: true // 指定時は相手のアルティメットも指定できる（省略時はスピリットだけ）
+    ultimateOnly?: true // 指定時は相手のアルティメットしか指定できない（BS27-X06。includeUltimate も立つ）
     mandatory?: true // 指定できる相手のスピリットがいる間は、指定せずにアタックできない（mandatoryDirectAttackTargetIds を参照。X13-13）
 }
 
@@ -555,7 +556,8 @@ export function directAttackFilterOf(
     if (constraint.targetCombinedOnly) filter.targetCombinedOnly = true
     if (constraint.targetHighestBp) filter.targetHighestBp = true
     if (constraint.mandatory) filter.mandatory = true
-    if (constraint.includeUltimate) filter.includeUltimate = true
+    if (constraint.includeUltimate || constraint.ultimateOnly) filter.includeUltimate = true
+    if (constraint.ultimateOnly) filter.ultimateOnly = true
     return filter
 }
 

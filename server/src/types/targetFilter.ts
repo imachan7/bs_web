@@ -94,6 +94,7 @@ export interface TargetFilter {
     attackingOnly?: true // 現在のバトルのアタッカー（board.battle.attackerInstanceId）だけ。バトルが無ければ対象なし（「アタックしている自分のスピリット」。BS07桜の妖精オウカ）
     bunshin?: true // 分身スピリット（bunshinOf を持つ個体）だけ。BS22
     hasTrigger?: TriggerEvent // 指定トリガーの誘発効果を現在のレベルで静的に持つものだけ（instHasTriggerEffectで判定。継続付与は見ない。BS08プテラディア捕獲部隊＝『召喚時』効果持ち）
+    hasSpiritSoul?: true // 効果文に【スピリットソウル：を含む個体だけ（CardPick.hasSpiritSoul の場の個体版。BS27-036）。ソウルコア・煌臨は範囲外なので印刷の有無だけ見る
     // ---- ブレイヴ（BS10。docs/design/BRAVE.md）----
     combined?: boolean // true=**合体スピリット**（ブレイヴが合体している）だけ／false=**合体していない**スピリットだけ。
     // 判定は shared/rules.ts の instIsCombined（braveRefs を持つホスト ‖ 合体中のブレイヴ自身）。

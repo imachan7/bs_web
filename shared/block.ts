@@ -236,6 +236,7 @@ export function matchesDirectedAttackFilter(
         if (resisted) return "このスピリットは効果を受けないため指定できません"
     }
     if (card(target.cardId).type === "ultimate" && !filter.includeUltimate) return "アルティメットは指定できません"
+    if (filter.ultimateOnly && card(target.cardId).type !== "ultimate") return "アルティメットしか指定できません"
     if (filter.onlyInstanceIds && !filter.onlyInstanceIds.includes(target.instanceId)) {
         return "相手の効果により、指定されたスピリットしか指定できません"
     }

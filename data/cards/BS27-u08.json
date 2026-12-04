@@ -1,0 +1,254 @@
+[
+  {
+    "cardId": "BS27-036",
+    "name": "レイキ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【聖命】『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、ボイドからコア1個を自分のライフに置く。\nLv3\n【スピリットソウル】を持つ自分のスピリットすべてに【聖命】を与える。",
+    "effects": [
+      {
+        "id": "BS27-036-e1",
+        "kind": "keyword",
+        "keyword": "seimei",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS27-036-e2",
+        "kind": "triggered",
+        "trigger": "onLifeDealt",
+        "heading": "attack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 1
+        },
+        "optional": false
+      },
+      {
+        "id": "BS27-036-e3",
+        "kind": "keywordGrant",
+        "levels": [
+          3
+        ],
+        "keyword": "seimei",
+        "target": "ownAll",
+        "filter": {
+          "hasSpiritSoul": true
+        }
+      },
+      {
+        "id": "BS27-036-e4",
+        "kind": "effectGrant",
+        "levels": [
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "hasSpiritSoul": true
+        },
+        "granted": {
+          "trigger": "onLifeDealt",
+          "action": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "life",
+            "count": 1
+          },
+          "keywordBody": "seimei"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-077",
+    "name": "バレットファイア",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■ヒットしたカード1枚を手札にする。そのカードが赤/緑のカードならガードとする。\nフラッシュ：\nBP合計5000まで相手のスピリットを好きなだけ破壊する。\n【連鎖：条件《緑シンボル》】\n(自分の緑シンボルがあるとき、下の効果を続けて発揮する)\n[緑][緑]：相手のスピリット/アルティメット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS27-077-e1",
+        "kind": "magic",
+        "keyword": "triggerCounter",
+        "timing": "triggerCounter",
+        "guardIfHitCard": {
+          "color": [
+            "red",
+            "green"
+          ]
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "hitCardOnly": true
+        }
+      },
+      {
+        "id": "BS27-077-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": "any",
+              "budget": {
+                "by": "bp",
+                "amount": 5000
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "green"
+                },
+                "atLeast": 2
+              },
+              "then": {
+                "type": "exhaust",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS27-X06",
+    "name": "射手星鎧ブレイヴサジタリアス",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "green"
+    ],
+    "family": [
+      "光導",
+      "機竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "合体条件：コスト5以上\n【合体中】\nこのスピリットは、系統：「光導」を持つブレイヴ2つまでと合体できる。\n【合体中】『このスピリットのアタック時』\n相手のアルティメット1体を指定してアタックできる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "BS27-X06-e1",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "combineLimit",
+          "limit": 3,
+          "braveFamilies": [
+            "光導"
+          ]
+        }
+      },
+      {
+        "id": "BS27-X06-e2",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "ultimateOnly": true
+        }
+      }
+    ]
+  }
+]
