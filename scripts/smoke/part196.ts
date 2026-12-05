@@ -196,8 +196,11 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             //     filter に合わない場合にそこで不発になる（藍紫の虚空＝疲労状態のみ破壊）
             const role = trigger === "onBlock" || trigger === "onBlocked" ? "blocker" : "attacker"
             const foeId = granted?.["condition"] !== undefined ? s.players.p2.field.spirits[0]?.instanceId : undefined
+            // onDestroy の付与（BS14-032）は、破壊時点で決めた「アタッカーだったか」を引数で運ぶ。
+            // この総当たりの作ったバトルでは付与先がアタッカーなので、真を渡す
+            const wasAttacker = trigger === "onDestroy" && s.battle?.attackerInstanceId === target.instanceId
             const before = snapshot(s)
-            fireTrigger(s, "p1", target, trigger as never, role, foeId)
+            fireTrigger(s, "p1", target, trigger as never, role, foeId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, wasAttacker)
             const afterNoGrant = snapshot(s)
 
             // 付与元を置いてから、同じ誘発をもう一度撃つ。
@@ -222,7 +225,7 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             }
             refreshLevelAsOverrides(s)
             const beforeGrant = snapshot(s)
-            fireTrigger(s, "p1", target, trigger as never, role, foeId)
+            fireTrigger(s, "p1", target, trigger as never, role, foeId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, wasAttacker)
             const afterGrant = snapshot(s)
 
             assert(

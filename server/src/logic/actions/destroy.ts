@@ -1338,7 +1338,8 @@ const resolveOwnDestroyTriggersHandler: ActionHandler<"resolveOwnDestroyTriggers
     const found = findSpiritAny(state, action.instanceId)
     // 列に並べたあとで場から消えた／破壊が無かったことになった個体は発揮しない
     if (!found || !isTrashWaiting(found.inst)) return
-    fireTrigger(state, found.pid, found.inst, "onDestroy", undefined, undefined, undefined, action.byOpponent === true)
+    // 破壊時点で決めた wasAttacker をそのまま渡す。解決時に引き直さない（付与誘発の selfWasAttacker が読む）
+    fireTrigger(state, found.pid, found.inst, "onDestroy", undefined, undefined, undefined, action.byOpponent === true, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.wasAttacker)
 }
 
 // 同じ列の「BPを比べ相手のスピリットに破壊されたとき」（敗者自身と合体中のブレイヴ）。生き残っていても発揮する
