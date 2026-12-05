@@ -57,7 +57,7 @@ export function counterGuardPick(card: CardData): CardPick | undefined {
 // ダブルヒットのとき、使う側にヒットした札を選ばせる必要があるか（ガード判定か、効果がヒットした札のコストを読むとき。C8）
 export function counterUsesHitCard(card: CardData): boolean {
     const entry = counterEntryOf(card) ?? braveCounterEntryOf(card)
-    return entry !== undefined && (counterGuardPick(card) !== undefined || JSON.stringify(entry.action).includes("uTriggerHitCardCost") || JSON.stringify(entry.action).includes("hitCardOnly"))
+    return entry !== undefined && (counterGuardPick(card) !== undefined || JSON.stringify(entry.action).includes("uTriggerHitCard") || JSON.stringify(entry.action).includes("hitCardOnly"))
 }
 
 // 手札から使う側のコスト。BS26-X02 の無償化は「コストを支払わずに使用できる」で、軽減ではなく0
@@ -66,10 +66,12 @@ const magicCounterCost = (state: GameState, pid: PlayerId, card: CardData): numb
 // ブレイヴの召喚は通常の召喚（直接合体の選択・維持コア・転召を含む）をそのまま通す。無償化は summonedBy:"triggerCounter" を見る（summon.ts）
 const BRAVE_SUMMON: Extract<EffectAction, { type: "summon"; from: "hand" }> = { type: "summon", from: "hand", bravesOnly: true, payCost: true, summonedBy: "triggerCounter" }
 
-// 効果の対象を取る部分に対象がいないマジックは使えない（CONFIRMED_RULES §6）。ヒットした札のコストを読む効果は、ヒットした札のどれかで対象がいればよい
+// 効果の対象を取る部分に対象がいないマジックは使えない（CONFIRMED_RULES §6）。ヒットした札のコストを読む効果は、ヒットした札のどれかで対象がいればよい。
+// ヒットした札そのものを読む効果（uTriggerHitCard。BS28-082）も、札ごとに解決して判定する
+// （targetMissing は if を読まないので、cond が偽に解決される札では「対象が無い」とはならず、使える札として残る）
 function magicTargetsMissing(state: GameState, pid: PlayerId, card: CardData, entry: CounterEntry, hitCardIds: string[]): boolean {
-    const costs: (number | undefined)[] = hitCardIds.length > 0 ? hitCardIds.map((id) => getCard(id).cost) : [undefined]
-    return costs.every((c) => magicTargetMissing(state, pid, { ...card, effects: [{ ...entry, action: withCounterHitCost(entry.action, c) }] }, "triggerCounter"))
+    const ids: (string | undefined)[] = hitCardIds.length > 0 ? hitCardIds : [undefined]
+    return ids.every((id) => magicTargetMissing(state, pid, { ...card, effects: [{ ...entry, action: withCounterHitCost(entry.action, id === undefined ? undefined : getCard(id).cost, id) }] }, "triggerCounter"))
 }
 
 // 手札のうち今使えるもの（同じカードが複数枚あっても1つ）。払えること・使用制限・対象の有無を見る。

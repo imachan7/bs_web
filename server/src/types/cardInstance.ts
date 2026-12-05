@@ -65,6 +65,7 @@ export interface CardInstance {
     costAsContinuous?: number // 継続的な「コストNとして扱う」の置き換え（kind:"costDelta" の setTo。BS25-008 アパト。instBaseCost が読む）
     timedAttackStepEffectsDisabled?: true // TimedContent ownAttackStepEffectsDisabled の写し（applyTimedCopies だけが作り直す）
     timedEffectsDisabled?: true // TimedContent effectsDisabled の写し（applyTimedCopies だけが作り直す）
+    timedEffectsDisabledExceptContinuous?: true // TimedContent effectsDisabled（exceptContinuous）の写し。誘発・起動・Uトリガーだけを止める（BS28-082。applyTimedCopies だけが作り直す）
     timedVanillaAs?: true // TimedContent vanillaAs の写し（applyTimedCopies だけが作り直す）
     timedCostSetTo?: number // このターンの間の「コストNとして扱う」（timedEffects の cost.setTo の写し。costAsContinuous より優先。instBaseCost が読む）
     timedCostDelta?: number // このターンの間のコストの増減（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）。shared/rules.ts の instCostDelta が読む

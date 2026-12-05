@@ -94,6 +94,7 @@ function applyTimedCopies(state: GameState): void {
             delete inst.timedSymbolsOverride
             delete inst.timedSymbolLoss
             delete inst.timedEffectsDisabled
+            delete inst.timedEffectsDisabledExceptContinuous
             delete inst.timedVanillaAs
             delete inst.timedAttackStepEffectsDisabled
         }
@@ -110,7 +111,8 @@ function applyTimedCopies(state: GameState): void {
             if (c.type === "bpAs") inst.battleBpAs = { levels: [...c.levels], amount: c.amount }
             if (c.type === "symbolAdd" && c.color) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark>(c.count ?? 1).fill(c.color))
             else if (c.type === "symbolAdd") inst.timedExtraSymbols = (inst.timedExtraSymbols ?? 0) + 1
-            if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
+            if (c.type === "effectsDisabled" && c.exceptContinuous === true) inst.timedEffectsDisabledExceptContinuous = true
+            else if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
             if (c.type === "vanillaAs") inst.timedVanillaAs = true
             if (c.type === "ownAttackStepEffectsDisabled") inst.timedAttackStepEffectsDisabled = true
             if (c.type === "colorless") inst.colorless = true

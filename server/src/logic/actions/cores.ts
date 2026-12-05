@@ -5,6 +5,7 @@ import { targetableSpirits } from "../targeting"
 import { redirectReentryId, settleOne } from "../designation"
 import { coreGainBlocked, takeCoreGainAllowance } from "../coreGainCap"
 import { coreRemovalAllowed } from "../coreGate"
+import { lastTargetsOf } from "../record"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardType, CardInstance, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
@@ -461,9 +462,98 @@ const swapOpponentCoresHandler: ActionHandler<"swapOpponentCores"> = (ctx, actio
     swap(a, b)
 }
 
+// バブリーコンフューズ：直前の designate で指定した相手のスピリット／アルティメット2体のコアを、合計を変えずに置き換える。
+// A（1体目）の新しい数を選ぶ（1..合計-1。同数可。Q25360）。非対話の既定は入れ替え（A が B の数を取る）。
+// 減る側は coreRemovalAllowed で通し、足りなければ置き換え自体をしない（swapOpponentCores と同じ）。
+// 維持コアを下回った側は消滅する（アルティメットは Lv の最低コア数を下回っても消滅。B6）
+const redistributeCoresHandler: ActionHandler<"redistributeCores"> = (ctx, action) => {
+    const { state, owner, opp, self, sourceName, srcType, chosenOption } = ctx
+    const targets = lastTargetsOf(state)
+        .map((id) => findSpiritAny(state, id))
+        .filter((found): found is { pid: PlayerId; inst: CardInstance } => found !== null && found.pid === opp)
+    if (targets.length < 2) {
+        log(state, `${sourceName}：指定したスピリット／アルティメットが2体未満で置き換えられなかった。`)
+        return
+    }
+    const a = targets[0]?.inst
+    const b = targets[1]?.inst
+    if (!a || !b) return
+    const total = a.cores + b.cores
+    if (total < 2) {
+        log(state, `${sourceName}：コアの合計が1個以下で置き換えられなかった。`)
+        return
+    }
+    const apply = (countA: number): void => {
+        const beforeA = a.cores
+        const beforeB = b.cores
+        const afterA = countA
+        const afterB = total - countA
+        if (afterA === beforeA) {
+            log(state, `${sourceName}：${getCard(a.cardId).name}と${getCard(b.cardId).name}のコアは変わらなかった。`)
+            return
+        }
+        // コア下限（BS08聖なる柱状彫刻）は置き換えにも効く。減る側が下限を割るなら置き換え自体を行わない
+        const gate = (t: CardInstance, before: number, after: number): boolean =>
+            after >= before || coreRemovalAllowed(state, { ownerPid: opp, target: t, amount: before - after, cause: "effect", actorPid: owner, sourceType: srcType }) >= before - after
+        if (!gate(a, beforeA, afterA) || !gate(b, beforeB, afterB)) {
+            log(state, `${sourceName}：コアを取り除けないか下限を下回るため置き換えられなかった。`)
+            return
+        }
+        a.cores = afterA
+        b.cores = afterB
+        log(
+            state,
+            `${sourceName}：${getCard(a.cardId).name}（${beforeA}個→${afterA}個）と${getCard(b.cardId).name}（${beforeB}個→${afterB}個）のコアを置き換えた。`,
+        )
+        // コアが減った側は「効果でコアを取り除かれた」扱いの誘発と、維持コア割れの消滅を処理する
+        for (const [inst, before] of [
+            [a, beforeA],
+            [b, beforeB],
+        ] as const) {
+            if (inst.cores >= before) continue
+            checkExhaustOnCoreChange(state, opp, inst, { viaEffect: true, isRemoval: true })
+            if (wouldDeplete(state, opp, inst)) {
+                destroySpirit(state, opp, inst.instanceId, "deplete")
+            }
+            notifySpiritCoresRemovedByOpponent(state, opp, 1)
+        }
+    }
+    // 選択の再入：選ばれた「N個」から A の数を引く
+    if (action.choosing && chosenOption !== undefined) {
+        const countA = Number.parseInt(chosenOption, 10)
+        if (Number.isNaN(countA) || countA < 1 || countA >= total) {
+            log(state, `${sourceName}：置き換えるコア数が選ばれなかった。`)
+            return
+        }
+        apply(countA)
+        return
+    }
+    if (action.countA !== undefined) {
+        apply(action.countA)
+        return
+    }
+    if (!state.interactiveTargets) {
+        // 非対話（テスト・自動解決）は入れ替え（A が B の数を取る）
+        apply(b.cores)
+        return
+    }
+    requestChoice(
+        state,
+        owner,
+        `${sourceName}：${getCard(a.cardId).name}のコアを何個にしますか`,
+        [],
+        false,
+        { ...action, choosing: true },
+        self,
+        "option",
+        Array.from({ length: total - 1 }, (_, i) => `${i + 1}個`),
+    )
+}
+
 const handlers = {
     moveCoresLeavingOne: moveCoresLeavingOneHandler,
     swapOpponentCores: swapOpponentCoresHandler,
+    redistributeCores: redistributeCoresHandler,
     coreDrainAllOthers: coreDrainAllOthersHandler,
     linkNexusCoresChoice: linkNexusCoresChoiceHandler,
 } satisfies Partial<ActionRegistry>
