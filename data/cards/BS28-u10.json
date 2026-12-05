@@ -765,15 +765,15 @@
     "kind": "burst",
     "event": "ownLifeDamaged",
     "action": {
-     "type": "sequence",
-     "actions": [
-      {
-       "type": "if",
-       "cond": {
-        "count": "ownLife",
-        "atMost": 3
-       },
-       "then": {
+     "type": "if",
+     "cond": {
+      "count": "ownLife",
+      "atMost": 3
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
         "type": "destroy",
         "side": "opponent",
         "count": 1,
@@ -783,16 +783,16 @@
           "ultimate"
          ]
         }
+       },
+       {
+        "type": "settleDerived"
+       },
+       {
+        "type": "summon",
+        "from": "burst"
        }
-      },
-      {
-       "type": "settleDerived"
-      },
-      {
-       "type": "summon",
-       "from": "burst"
-      }
-     ]
+      ]
+     }
     }
    },
    {
@@ -882,15 +882,15 @@
     "kind": "burst",
     "event": "ownLifeDamaged",
     "action": {
-     "type": "sequence",
-     "actions": [
-      {
-       "type": "if",
-       "cond": {
-        "count": "ownLife",
-        "atMost": 3
-       },
-       "then": {
+     "type": "if",
+     "cond": {
+      "count": "ownLife",
+      "atMost": 3
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
         "type": "exhaust",
         "side": "opponent",
         "count": 1,
@@ -900,16 +900,16 @@
           "ultimate"
          ]
         }
+       },
+       {
+        "type": "settleDerived"
+       },
+       {
+        "type": "summon",
+        "from": "burst"
        }
-      },
-      {
-       "type": "settleDerived"
-      },
-      {
-       "type": "summon",
-       "from": "burst"
-      }
-     ]
+      ]
+     }
     }
    },
    {
@@ -1069,29 +1069,29 @@
     "event": "opponentHandAdded",
     "byOpponentEffectOnly": true,
     "action": {
-     "type": "sequence",
-     "actions": [
-      {
-       "type": "if",
-       "cond": {
-        "count": "opponentHand",
-        "atLeast": 5
-       },
-       "then": {
+     "type": "if",
+     "cond": {
+      "count": "opponentHand",
+      "atLeast": 5
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
         "type": "discard",
         "from": "hand",
         "side": "opponent",
         "downTo": 3
+       },
+       {
+        "type": "settleDerived"
+       },
+       {
+        "type": "summon",
+        "from": "burst"
        }
-      },
-      {
-       "type": "settleDerived"
-      },
-      {
-       "type": "summon",
-       "from": "burst"
-      }
-     ]
+      ]
+     }
     }
    }
   ]
