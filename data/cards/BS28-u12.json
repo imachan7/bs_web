@@ -514,65 +514,43 @@
     ],
     "optional": false,
     "action": {
-     "type": "sequence",
-     "actions": [
-      {
-       "type": "if",
-       "rensa": true,
-       "cond": {
-        "count": {
-         "ownColorSymbols": "green"
-        },
-        "atLeast": 1
-       },
-       "then": {
-        "type": "placeCores",
-        "from": "void",
-        "to": "spirit",
-        "target": "self",
-        "count": 1
-       }
-      }
-     ]
+     "type": "if",
+     "rensa": true,
+     "cond": {
+      "count": {
+       "ownColorSymbols": "green"
+      },
+      "atLeast": 1
+     },
+     "then": {
+      "type": "placeCores",
+      "from": "void",
+      "to": "spirit",
+      "target": "self",
+      "count": 1
+     }
     }
    },
    {
     "id": "BS28-004-e3",
-    "kind": "triggered",
-    "keyword": "rensa",
-    "trigger": "onAttack",
+    "kind": "globalConstraint",
     "levels": [
      1,
      2,
      3
     ],
-    "optional": false,
-    "action": {
-     "type": "sequence",
-     "actions": [
-      {
-       "type": "if",
-       "rensa": true,
-       "cond": {
-        "count": {
-         "ownColorSymbols": "green"
-        },
-        "atLeast": 2
-       },
-       "then": {
-        "type": "timedEffect",
-        "content": [
-         {
-          "type": "battleLock",
-          "lock": "burst"
-         }
-        ],
-        "duration": "battle",
-        "target": "self"
-       }
-      }
-     ]
-    }
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "attacker"
+    },
+    "condition": {
+     "ownColorSymbolsAtLeast": {
+      "color": "green",
+      "count": 2
+     }
+    },
+    "keyword": "rensa"
    }
   ]
  },
