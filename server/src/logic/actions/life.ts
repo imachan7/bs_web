@@ -25,7 +25,8 @@ const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ct
     // アルティメットの効果によるライフ減少も同じ出来事で流す。主体がアルティメットなので、
     // subjectFilter.kinds に ultimate を書いたエントリだけが反応する（BS24-091）
     if (ctx.srcType === "ultimate" && ctx.self) fireFieldEventTriggers(state, ctx.owner, "ownSpiritReducedLife", { pid: ctx.owner, inst: ctx.self })
-    if (ctx.srcType === "spirit" && ctx.self && !state.winner) fireTrigger(state, ctx.owner, ctx.self, "onLifeReduced")
+    // アルティメットの効果によるライフ減少も onLifeReduced を流す（BS28-X06。ownSpiritReducedLife は上で両方とも既に流している）
+    if ((ctx.srcType === "spirit" || ctx.srcType === "ultimate") && ctx.self && !state.winner) fireTrigger(state, ctx.owner, ctx.self, "onLifeReduced")
 }
 
 const handlers = {
