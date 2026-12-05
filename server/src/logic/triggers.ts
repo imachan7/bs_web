@@ -52,6 +52,7 @@ import {
     hasBounceImmunity,
     instanceSymbolCount, instColors,
     instEffectsSuppressed,
+    instNonContinuousEffectsSuppressed,
     nexusEffectsStopped,
     instHasColor,
     instHasCost,
@@ -220,8 +221,9 @@ export function fireTrigger(
     if (!canFireWhileWaiting(selfInstance, event)) return
     const related = isLeaveRelatedTrigger(event)
     // 「持つ効果すべては発揮されない」を受けている個体（BS07ルナースラッシュ／BS03ゴーレムクラフトで
-    // スピリット化されたネクサス）は誘発も出さない
-    if (instEffectsSuppressed(selfInstance) || nexusEffectsStopped(state, owner, selfInstance)) {
+    // スピリット化されたネクサス）は誘発も出さない。期間つきの「誘発・起動・Uトリガーだけを発揮しない」
+    // （BS28-082：exceptContinuous）も、fireTrigger は kind:"triggered" しか扱わないので同じく出さない
+    if (instEffectsSuppressed(selfInstance) || instNonContinuousEffectsSuppressed(selfInstance) || nexusEffectsStopped(state, owner, selfInstance)) {
         log(state, `${getCard(selfInstance.cardId).name}の効果は発揮されなかった。`)
         return
     }

@@ -228,6 +228,13 @@ export function instEffectsSuppressed(inst: CardInstance): boolean {
     return inst.effectsDisabledContinuous === true || inst.timedEffectsDisabled === true || inst.asSpiritThisTurn !== undefined
 }
 
+// この個体が「誘発・起動・Uトリガーだけを発揮しない」状態か（TimedContent effectsDisabled の exceptContinuous：BS28-082）。
+// 継続効果・キーワードは止めない。読むのは entryActive・fireTrigger・uTrigger・fieldEventTriggers だけ
+// （effectSources／keywordState は読まない＝継続効果の発生源としては残る）
+export function instNonContinuousEffectsSuppressed(inst: CardInstance): boolean {
+    return inst.timedEffectsDisabledExceptContinuous === true
+}
+
 // 「効果の発生源」をすべて返す器。**フィールドに実在する発生源＋実在しないが効果を出す発生源**の両方を返す。
 // 前者はスピリット・ネクサス。後者は現時点ではターン限定の仮想発生源（マジックが貸した継続効果。
 // PlayerState.turnVirtualInstances）のみだが、**今後ここに種類が追加される想定**（例: 次弾以降の新カードタイプ

@@ -13,7 +13,7 @@ export type TimedContent =
     | CantRefreshDef // 寿命 nextRefresh では by:"step"＝次のリフレッシュステップで回復しない
     | { type: "combineLimitBonus"; amount: number } // 合体できるブレイヴの上限数を増やす（combineLimitFor が読む。期間 battle で、バトル後にあふれた分は separateBravesOverLimit が分離する）
     | { type: "cantAttack" }
-    | { type: "effectsDisabled" } // 効果を失い、新たに得ることもない（付与されたキーワードも。instEffectsSuppressed が読む）
+    | { type: "effectsDisabled"; exceptContinuous?: true } // 効果を失い、新たに得ることもない（付与されたキーワードも。instEffectsSuppressed が読む）。exceptContinuous＝継続効果（とキーワード）は失わない。誘発・起動・Uトリガーだけを止める（BS28-082）。読むのは entryActive・fireTrigger・uTrigger・fieldEventTriggers（effectSources／keywordState は読まない）
     | { type: "vanillaAs" } // 効果の記述を持たないスピリットとして扱う（instIsVanilla が読む）
     | { type: "mustAttack" } // 可能ならば必ずアタックする（期間は turn のみ）
     | { type: "canBlockWhileRested" } // 疲労状態でもブロックできる（期間は turn のみ。1体は自分のスピリットから選ぶ）

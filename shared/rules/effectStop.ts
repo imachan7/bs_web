@@ -33,6 +33,9 @@ export function entryActive(
     if (effect.phaseTurn && !inActivePeriod(board, pid, effect.phaseTurn)) return false
     if (instEffectsSuppressed(source)) return false
     if (source.timedAttackStepEffectsDisabled && isOwnAttackStepEntry(effect)) return false
+    // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：TimedContent effectsDisabled の exceptContinuous）。
+    // 継続効果は止めない（isNonContinuousEntry が偽の kind は通す）。前例 timedAttackStepEffectsDisabled と同じ形
+    if (source.timedEffectsDisabledExceptContinuous && isNonContinuousEntry(effect)) return false
     // globalConstraint の condition はここ1か所で見る（読み側ごとに見ていたため、見ない型では条件が素通りしていた。2026-11-18）。
     // ほかの kind の condition は型が別（誘発の条件など）なので見ない
     if (effect.kind === "globalConstraint" && effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition as AuraCondition, source)) return false
@@ -41,6 +44,46 @@ export function entryActive(
 }
 
 type TurnSide = "own" | "opponent" | "both"
+
+// 「発揮する」エントリか：誘発・起動・Uトリガー（のエントリ）は真、継続効果・召喚ルートは偽。
+// 真＝effectDefTrigger.ts の24種＋activated／handActivated／braveTriggerCounter／magic。
+// 偽＝effectDefContinuous.ts（aura／globalConstraint／keyword 等）・effectDefCost.ts・keyword／trashImmunity・
+// effectDef.ts の継続系（funsaiOnBlock 等）・召喚ルート（flashSummonFromHand／altSummonFromHand／battleSwapSummon）。
+// kind が無い・未知の kind は偽（安全側：何も変えない）
+const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
+    "triggered",
+    "fieldEvent",
+    "step",
+    "battleWon",
+    "burst",
+    "reviveOnDestroy",
+    "onMilledFromDeck",
+    "milledMagicToTegamoto",
+    "trashReturnAtEndStep",
+    "trashReturnOnNameSummoned",
+    "trashReturnOnOwnHeavyExhaust",
+    "trashReturnOnOwnKeywordSpiritDestroyed",
+    "trashReturnOnOwnSpiritDestroyed",
+    "trashReturnOnShoraiSummon",
+    "trashSummonAtEndStep",
+    "trashSummonOnNameSummoned",
+    "handDrawStepBonus",
+    "freeSummonFromHand",
+    "freeSummonFromHandOnDiscardedByOpponent",
+    "freeSummonFromHandOnLifeDamaged",
+    "freeSummonFromHandOnOwnDeckMill",
+    "freeSummonFromHandOnOwnNexusDeployed",
+    "freeSummonFromHandOnOwnSummoned",
+    "extraStepAfterAttackStep",
+    "activated",
+    "handActivated",
+    "braveTriggerCounter",
+    "magic",
+])
+
+export function isNonContinuousEntry(effect: { kind?: string }): boolean {
+    return effect.kind !== undefined && NON_CONTINUOUS_KINDS.has(effect.kind)
+}
 
 // 見出しの『自分のメインステップ』などの「有効な時間帯」（phaseTurn）。2026-11-02 にここへ集めた（ハンドラが見ていない器で素通りしていた。SEMANTICS_AUDIT §2.4）。
 // 直下の phase/turn は読まない：【氷壁】の turn は「持っているか」の判定には効かず（アイスバーグで置き換えも効く）、
