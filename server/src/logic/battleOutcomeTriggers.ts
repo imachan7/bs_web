@@ -25,9 +25,10 @@ export function collectBattleOutcomeTriggers(
     const raw: CollectedTrigger[] = []
     fireTrigger(state, winner.pid, winnerInst, "onBattleWin", winner.role, undefined, undefined, undefined, undefined, undefined, raw, undefined, undefined, loser.instanceId)
     fireTrigger(state, winner.pid, winnerInst, "onBattleDestroy", winner.role, undefined, undefined, undefined, undefined, undefined, raw, undefined, undefined, loser.instanceId)
-    fireBattleWonTriggers(state, winner.pid, winnerInst, winner.role, raw)
+    fireBattleWonTriggers(state, winner.pid, winnerInst, winner.role, loser, raw)
     fireFieldEventTriggers(state, winner.pid, "ownSpiritBattleWon", { pid: winner.pid, inst: winnerInst }, instColors(winnerInst), loser.instanceId, undefined, undefined, undefined, undefined, undefined, undefined, raw)
-    fireFieldEventTriggers(state, loserPid, "ownSpiritBattleLost", { pid: loserPid, inst: loser }, instColors(loser), undefined, undefined, undefined, undefined, undefined, undefined, undefined, raw)
+    // 敗者側の「相手のスピリットだけに破壊されたとき」の既定判定のために、勝者の id を相手役として渡す
+    fireFieldEventTriggers(state, loserPid, "ownSpiritBattleLost", { pid: loserPid, inst: loser }, instColors(loser), winner.instanceId, undefined, undefined, undefined, undefined, undefined, undefined, raw)
     // 勝敗の誘発は敗者の破壊待機で誘発した効果。主語の勝者は待機していないので、敗者の出来事をここで渡す
     const event = loser.waiting?.event
     for (const item of raw) {

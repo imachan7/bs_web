@@ -11,7 +11,7 @@ import { matchesPick } from "./actions/revealAction"
 import { withEventCards, withEventSubjectCost, withLifeReducedCount } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
-import { countSpiritsWeighted, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget } from "../../../shared/rules"
+import { countSpiritsWeighted, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds } from "../../../shared/rules"
 import { findSpiritAny, requestActivationConfirm, resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
 import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
@@ -321,6 +321,16 @@ export function fireFieldEventTriggers(
                     partnerFilter = pf
                 }
                 if (!partner || !matchesTarget(state, partner.pid, partner.inst, partnerFilter, inst.instanceId)) continue
+            }
+            // 「BPを比べ相手のスピリットだけを破壊したとき／だけに破壊されたとき」の既定（ULTIMATE_PLAN B1）：
+            // partnerFilter の明示が無いエントリは、バトルの相手がスピリットのときだけ発揮する
+            if (
+                (event === "ownSpiritBattleWon" || event === "ownSpiritBattleLost") &&
+                effect.partnerFilter === undefined &&
+                targetInstanceId !== undefined
+            ) {
+                const partner = findSpiritAny(state, targetInstanceId)
+                if (!partner || !battlePartnerMatchesKinds(partner.inst)) continue
             }
             // コア増加イベントの主体は「コアが増えた側」（selfOverride を持たない）
             const gainerEvent = event === "coresGainedFromVoid" || event === "lifeCorePlaced"

@@ -7429,6 +7429,14 @@
         ],
         "whileCombined": true,
         "optional": false,
+        "condition": {
+          "battleOpponentMatches": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        },
         "action": {
           "type": "opponentLifeToReserve",
           "count": 1
