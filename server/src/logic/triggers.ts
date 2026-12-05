@@ -214,6 +214,7 @@ export function fireTrigger(
     battleOpponentId?: string, // onBattleWin／onBattleDestroy／onBattleLose：バトルの相手（勝者側では敗者、敗者側では勝者）。grantTrigger の targetFilter と、種別の既定判定（battlePartnerMatchesKinds）が読む。action には渡さない（既存の効果が指定済みの対象と取り違えるため）
     battleOpponent?: CardInstance, // 相手が既に場から離れているとき（相打ちの解決後）に、相手の写しを直接渡す。種別の既定判定だけが読み、id で引けた場合はそちらを使わない
     battleOpponentKind?: "spirit" | "ultimate", // onBattleLose：破壊が起きた時点で決めた勝者の種別。渡されたら id からの引き直しよりこちらを優先する（解決時に勝者が場を離れていても判定できる）
+    wasAttacker?: boolean, // onDestroy：破壊が起きた時点で決めた「この個体がアタッカーだったか」。付与誘発の selfWasAttacker が読む（BS14-032）
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
     if (!canFireWhileWaiting(selfInstance, event)) return
@@ -504,7 +505,7 @@ export function fireTrigger(
         })
         .map((g): EffectAction => (g.optional ? { type: "grantedTriggerAskInternal", action: g.action } : g.action))
     const grantedActions = onlyEffectIds !== undefined || asCard !== undefined ? [] : [
-        ...collectGrantedTriggerActions(state, owner, selfInstance, event, targetInstanceId, battleRole).filter(() => !stopped(event) || noteStopped()),
+        ...collectGrantedTriggerActions(state, owner, selfInstance, event, targetInstanceId, battleRole, wasAttacker).filter(() => !stopped(event) || noteStopped()),
         ...tempGranted,
     ]
 
@@ -726,8 +727,9 @@ export function fireCombinedAttackTrigger(
 }
 
 // 付与された誘発（継続の effectGrant と、このターン限りの grantTrigger）を持つか。破壊待機の列に「自身の誘発」を積むかの判定に使う
-export function hasGrantedTrigger(state: GameState, owner: PlayerId, inst: CardInstance, event: TriggerEvent): boolean {
-    return collectGrantedTriggerActions(state, owner, inst, event).length > 0 || timedContentsOn(state, inst).some((c) => c.type === "grantTrigger" && c.trigger === event)
+// wasAttacker は破壊が起きた時点で決めた「この個体がアタッカーだったか」（付与誘発の selfWasAttacker が読む。渡されないときは selfWasAttacker 付きの付与は数えない）
+export function hasGrantedTrigger(state: GameState, owner: PlayerId, inst: CardInstance, event: TriggerEvent, wasAttacker?: boolean): boolean {
+    return collectGrantedTriggerActions(state, owner, inst, event, undefined, undefined, wasAttacker).length > 0 || timedContentsOn(state, inst).some((c) => c.type === "grantTrigger" && c.trigger === event)
 }
 
 // fireTrigger 用: 持ち主(owner)フィールドの kind:"effectGrant" 発生源から、selfInstance に
@@ -739,6 +741,7 @@ function collectGrantedTriggerActions(
     event: TriggerEvent,
     targetInstanceId?: string,
     battleRole?: "attacker" | "blocker",
+    wasAttacker?: boolean, // 破壊が起きた時点で決めた「この個体がアタッカーだったか」（resolveOwnDestroyTriggers の action で運ぶ。BS14-032）
 ): EffectAction[] {
     // effectSources()：このターンだけの仮想発生源（マジックが貸した継続効果。BS03ブリッツ）も含める。
     // 破壊後に誘発する『バトル時』破壊されたとき等は、場を離れた直前の状態を見るので、誘発している個体自身も発生源に含める
@@ -754,9 +757,14 @@ function collectGrantedTriggerActions(
             // 貸す効果（lendFrom）は、貸すエントリ自身の見出しで発揮の時を決める（下）
             if (effect.lendFrom === undefined && effect.granted.trigger !== event) continue
             if (!grantReaches(state, owner, source, effect, selfInstance)) continue
-            // 付与された誘発の発火条件（BS07ライフセービング＝コスト3以下をブロックしたとき）。
-            // fireTrigger が渡す targetInstanceId（onBlock ならアタッカー）を見る
-            if (effect.granted.condition !== undefined) {
+            // 付与された誘発の発火条件。selfWasAttacker（BS14-032）は targetInstanceId を要しないので別分岐にする。
+            // 破壊時点で決めた wasAttacker が真のときだけ発火する。運ばれてこない経路（hasGrantedTrigger の
+            // 持ち主確認や、ブレイヴだけの破壊）では発火しない。解決時に state.battle を読まない
+            if (effect.granted.condition === "selfWasAttacker") {
+                if (wasAttacker !== true) continue
+            } else if (effect.granted.condition !== undefined) {
+                // BS07ライフセービング＝コスト3以下をブロックしたとき。fireTrigger が渡す
+                // targetInstanceId（onBlock ならアタッカー）を見る
                 if (targetInstanceId === undefined) continue
                 const found = findSpiritAny(state, targetInstanceId)
                 if (!found) continue

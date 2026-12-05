@@ -66,7 +66,8 @@ console.log("=== 3. ヤツノカンゾウ Lv2：自分のアタックステッ�
 {
     const entry = getCard(YATSU).effects.find((e) => e.kind === "effectGrant")
     assert(entry?.kind === "effectGrant" && entry.phaseTurn?.phase === "attack" && entry.phaseTurn.turn === "own", "カードデータは effectGrant・自分のアタックステップ")
-    // X の【暴風】で疲労させた相手を用意し、X が『バトル時』に負けたときを発火させる
+    // X の【暴風】で疲労させた相手を用意し、X がアタックして破壊されたときを発火させる。
+    // 付与は onDestroy＋selfWasAttacker なので、破壊時点で決めた「アタッカーだったか」を真で渡す
     function scene(opts: { phase: GameState["phase"]; turnPlayer: "p1" | "p2"; bofu: boolean; kanzouLv2: boolean }) {
         const s = game()
         s.phase = opts.phase
@@ -79,7 +80,7 @@ console.log("=== 3. ヤツノカンゾウ Lv2：自分のアタックステッ�
         s.players.p2.field.spirits = [foe]
         refreshLevelAsOverrides(s)
         s.bofuExhaustedThisBattle = [{ pid: "p2", instanceId: foe.instanceId, bofuSourceInstanceId: x.instanceId }]
-        fireTrigger(s, "p1", x, "onBattleLose")
+        fireTrigger(s, "p1", x, "onDestroy", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true)
         return !s.players.p2.field.spirits.includes(foe)
     }
     assert(scene({ phase: "attack", turnPlayer: "p1", bofu: true, kanzouLv2: true }), "自分のアタックステップ：効果で【暴風】を得たスピリットにも付き、相手が手札に戻る")

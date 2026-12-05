@@ -1888,7 +1888,8 @@
      "turn": "own"
     },
     "granted": {
-     "trigger": "onBattleLose",
+     "trigger": "onDestroy",
+     "condition": "selfWasAttacker",
      "action": {"type": "return", "to": "hand", "count": 1, "all": true, "filter": {"bofuExhausted": "self"}}
     }
    }

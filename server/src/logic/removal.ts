@@ -335,7 +335,7 @@ function enterDestroyWaiting(
 
 // 破壊されたカード自身と、列に並ぶ「残る」・【不死】・手札からの召喚の項目
 function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExtraItem[] {
-    const { pid: ownerPid, inst, cause, context, options, byOpponentEffect } = entry
+    const { pid: ownerPid, inst, cause, context, options, byOpponentEffect, wasAttacker } = entry
     const player = state.players[ownerPid]
     const master = getCard(inst.cardId)
 
@@ -350,11 +350,13 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
     // ③が解決した時点でこの破壊は無かったことになり、列の残りは
     // requiresPendingDestructionOf のガードで空振りする
     const extraItems: FieldEventExtraItem[] = []
-    if (cause === "destroy" && !options?.suppressOnDestroy && !context?.suppressOnDestroy && hasOwnTrigger(state, ownerPid, inst, "onDestroy")) {
+    if (cause === "destroy" && !options?.suppressOnDestroy && !context?.suppressOnDestroy && hasOwnTrigger(state, ownerPid, inst, "onDestroy", wasAttacker)) {
+        // アタッカーだったかは破壊が起きたこの時点で決めて action に載せる。解決時に state.battle を
+        // 読むと、列が中断してバトル終了後に解決されたときに読めなくなる（#820 の winnerKind と同じ筋）
         extraItems.push({
             key: `selfOnDestroy:${inst.instanceId}`,
             label: `${player.name}の${master.name}（破壊時）`,
-            action: { type: "resolveOwnDestroyTriggers", instanceId: inst.instanceId, ...(byOpponentEffect ? { byOpponent: true } : {}) },
+            action: { type: "resolveOwnDestroyTriggers", instanceId: inst.instanceId, wasAttacker, ...(byOpponentEffect ? { byOpponent: true } : {}) },
             selfInstanceId: inst.instanceId,
             actorPid: ownerPid,
             requiresPendingDestructionOf: inst.instanceId,
@@ -688,10 +690,10 @@ export function resumeDestroyCommit(
 }
 
 // 合体中のブレイヴの【合体時】も含める（含めないと、ホストが破壊時効果を持たない合体スピリットでブレイヴ側が発揮しない。BS15-055）
-function hasOwnTrigger(state: GameState, pid: PlayerId, inst: CardInstance, trigger: "onDestroy" | "onBattleLose" | "onVanish"): boolean {
+function hasOwnTrigger(state: GameState, pid: PlayerId, inst: CardInstance, trigger: "onDestroy" | "onBattleLose" | "onVanish", wasAttacker?: boolean): boolean {
     return (
         [inst, ...bravesOf(state.players[pid], inst)].some((src) => getCard(src.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === trigger)) ||
-        hasGrantedTrigger(state, pid, inst, trigger)
+        hasGrantedTrigger(state, pid, inst, trigger, wasAttacker)
     )
 }
 
