@@ -16,6 +16,7 @@ import {
     timedHas,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
+import { counterCandidates } from "../../server/src/logic/uTriggerCounter"
 
 const BUBBLY = "BS28-080" // バブリーコンフューズ（黄・マジック・コスト4・フラッシュ）
 const CAESAR = "BS28-065" // アルティメット・シーザー（青・アルティメット・コスト7）
@@ -224,6 +225,22 @@ console.log("=== 7. BS28-082-e1（F14・常時効果：選んだアルティメ�
     assert(spiritHasKeyword(s, "p1", jiga, "soku"), "【神速】のキーワードはそのターンも働く")
     closeFlash(s)
     takeLifeAndResolve(s, "p2")
+}
+
+console.log("=== 8. BS28-082-e1（対象なし：相手にアルティメットがいないとき、青でヒットしても使うかを聞かれない） ===")
+{
+    // カウンターの窓は、攻撃中のアルティメットが場に残っているときにしか開かない（C7）。
+    // 窓が開くとき、その攻撃中のアルティメット自体が対象になるため、
+    // 「相手にアルティメットがいない」状態は通常の対戦の流れでは作れない。
+    // ここでは、窓が開いたときの候補判定だけを直接見る。
+    const s = game("u07-swallow-no-target")
+    s.players.p2.hand = [SWALLOW]
+    assert(!counterCandidates(s, "p2", [BLUE_HIT]).includes(SWALLOW), "相手にアルティメットがいなければ、青でヒットしても候補に入らない")
+    // 対照：相手にアルティメットがいれば候補に入る
+    putUltimate(s, "p1", DRAGSAURUS, 3)
+    assert(counterCandidates(s, "p2", [BLUE_HIT]).includes(SWALLOW), "相手にアルティメットがいれば候補に入る")
+    // 対照：ヒットしたカードが青でなくても、対象がいれば候補に入る（使ったことになる）
+    assert(counterCandidates(s, "p2", [VANILLA]).includes(SWALLOW), "青でなくても対象がいれば候補に入る")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1276）")

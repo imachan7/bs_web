@@ -59,6 +59,14 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         if (modeResults.some((r) => r === null)) return null
         return modeResults.every((r) => r === true)
     }
+    if (action.type === "if") {
+        // if の then（・else）の 中の対象も見る。cond の真偽は見ない
+        // （青でないときも「使ったことになる」ため、使えるかは対象の有無だけで決まる。BS28-082）
+        const branches = [action.then, ...(action.else !== undefined ? [action.else] : [])]
+        const results = branches.map((b) => targetMissing(state, pid, b, card))
+        if (results.some((r) => r === null)) return null
+        return results.every((r) => r === true)
+    }
     if (action.type === "destroyBrave") {
         if (action.side === "own" || action.allHosts) return null
         const ctx = { state, owner: pid, opp: opponentOf(pid), self: null, srcColors: card.colors, srcType: "magic" as const }
