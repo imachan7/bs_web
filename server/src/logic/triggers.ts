@@ -59,6 +59,7 @@ import {
     isUntargetableByOpponent, isVirtualSource,
     cardNameContains,
     matchesTarget, fieldCandidates,
+    battlePartnerMatchesKinds,
     timedContentsFor,
     timedContentsOn,
     KEYWORDS,
@@ -209,7 +210,8 @@ export function fireTrigger(
     collect?: CollectedTrigger[], // 渡されたら解決せず、同時発揮の1件ずつとして積んで返る（blockDeclared.ts）
     asCard?: { cardId: string; level: number }, // 別カードの効果エントリを selfInstance が発揮したものとして解く（replayOpponentSummonEffect）。Lv は記録した値、ブレイヴと付与分は見ない
     byBurst?: boolean, // onSummon限定：バーストの効果による召喚か（burstSummonOnly の判定）
-    battleOpponentId?: string, // onBattleWin／onBattleDestroy：バトルの相手（敗者）。grantTrigger の targetFilter だけが読む。action には渡さない（既存の効果が指定済みの対象と取り違えるため）
+    battleOpponentId?: string, // onBattleWin／onBattleDestroy／onBattleLose：バトルの相手（勝者側では敗者、敗者側では勝者）。grantTrigger の targetFilter と、種別の既定判定（battlePartnerMatchesKinds）が読む。action には渡さない（既存の効果が指定済みの対象と取り違えるため）
+    battleOpponent?: CardInstance, // 相手が既に場から離れているとき（相打ちの解決後）に、相手の写しを直接渡す。種別の既定判定だけが読み、id で引けた場合はそちらを使わない
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
     if (!canFireWhileWaiting(selfInstance, event)) return
@@ -260,6 +262,19 @@ export function fireTrigger(
         if (effect.oncePerTurn === true && isOnceUsed(state, owner, src, effect, "triggeredUsedTurn")) return false
         // 〔ゲームに1回：同名〕（BS24-X01）。プレイヤーごとに、同じカード名で2回目以降は発揮しない
         if (effect.oncePerGameByName === true && (state.players[owner].usedOncePerGameNames ?? []).includes(getCard(src.cardId).name)) return false
+        // 「BPを比べ相手のスピリットだけを破壊したとき／に破壊されたとき」の既定（ULTIMATE_PLAN B1）：
+        // バトルの相手が渡っているとき、種別の明示（condition.battleOpponentMatches）が無いエントリは、
+        // 相手がスピリットのときだけ発揮する。battleOpponentMatches があるエントリは下の条件判定に任せる。
+        // grantTrigger の targetFilter は tempGranted 側で判定するので、ここでは見ない（そちらが優先）
+        if (
+            (event === "onBattleWin" || event === "onBattleDestroy" || event === "onBattleLose") &&
+            (battleOpponentId !== undefined || battleOpponent !== undefined) &&
+            !(effect.condition !== undefined && typeof effect.condition === "object" && "battleOpponentMatches" in effect.condition)
+        ) {
+            const other = battleOpponentId !== undefined ? findSpiritAny(state, battleOpponentId)?.inst : undefined
+            const otherInst = other ?? battleOpponent
+            if (!otherInst || !battlePartnerMatchesKinds(otherInst)) return false
+        }
         if (effect.condition === "selfWasAttacker") {
             // 26系【地鳴】の『アタック中』窓: selfがこのバトルのアタッカーのときだけ発火
             if (state.battle?.attackerInstanceId !== selfInstance.instanceId) return false

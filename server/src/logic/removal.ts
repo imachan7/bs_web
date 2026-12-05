@@ -377,7 +377,8 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
         extraItems.push({
             key: `selfBattleLose:${inst.instanceId}`,
             label: `${player.name}の${master.name}（バトルで破壊されたとき）`,
-            action: { type: "resolveOwnBattleLoseTriggers", instanceId: inst.instanceId },
+            // 勝者の id は種別の既定判定（「相手のスピリットに破壊されたとき」）だけに使う
+            action: { type: "resolveOwnBattleLoseTriggers", instanceId: inst.instanceId, ...(context.battleWinner ? { winnerInstanceId: context.battleWinner.instanceId } : {}) },
             selfInstanceId: inst.instanceId,
             actorPid: ownerPid,
             requiresPendingDestructionOf: inst.instanceId,

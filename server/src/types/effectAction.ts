@@ -188,7 +188,7 @@ export type EffectAction =
  // interactiveTargets では**両プレイヤーが順に**色を選ぶ。選択の進捗は chosenOwn / chosenOpp / awaiting に持たせて再入する
  // （相手に選ばせる段は PendingChoice.actorPid で「選択者＝相手・実行者＝発生源の持ち主」にする）。
  // 自動選択は従来どおり、お互い自分フィールドで最多の色を自動指定する
- | { type: "resolveOwnBattleLoseTriggers"; instanceId: string } // **内部専用**。破壊待機の列で、敗者自身（合体中のブレイヴを含む）の『BPを比べ相手のスピリットに破壊されたとき』を発揮する
+ | { type: "resolveOwnBattleLoseTriggers"; instanceId: string; winnerInstanceId?: string } // **内部専用**。破壊待機の列で、敗者自身（合体中のブレイヴを含む）の『BPを比べ相手のスピリットに破壊されたとき』を発揮する。winnerInstanceId は種別の既定判定（相手がスピリットだけ）だけに使う
  | { type: "resolveOwnDestroyTriggers"; instanceId: string; byOpponent?: true } // **内部専用**。破壊された自身の『破壊時』効果を発揮する。破壊で誘発した効果の列に「自身の破壊時ぜんぶ」を1グループとして入れるために使う（TIMING_CHART.md）
  | { type: "resolveOwnVanishTriggers"; instanceId: string; byOpponent?: true } // **内部専用**。resolveOwnDestroyTriggers の消滅版。消滅した自身の『消滅時』効果を発揮する（BS25-020）
  | { type: "applyReviveOnDestroy"; instanceId: string; effectId: string } 

@@ -9344,6 +9344,14 @@
      5
     ],
     "optional": false,
+    "condition": {
+     "battleOpponentMatches": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    },
     "action": {
      "type": "lifeCrush",
      "count": 1,

@@ -1346,7 +1346,8 @@ const resolveOwnBattleLoseTriggersHandler: ActionHandler<"resolveOwnBattleLoseTr
     const { state } = ctx
     const found = findSpiritAny(state, action.instanceId)
     if (!found) return
-    fireTrigger(state, found.pid, found.inst, "onBattleLose")
+    // 勝者の id は種別の既定判定（「相手のスピリットに破壊されたとき」）だけに渡す
+    fireTrigger(state, found.pid, found.inst, "onBattleLose", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.winnerInstanceId)
 }
 
 // 消滅で誘発した効果の列の「消滅したカード自身の『消滅時』ぜんぶ」1グループ分。消滅の待機が解けていたら発揮しない

@@ -1178,6 +1178,10 @@
     "levels": null,
     "lentOnly": true,
     "winnerCombinedOnly": true,
+    "loserKinds": [
+     "spirit",
+     "ultimate"
+    ],
     "action": {
      "type": "opponentLifeToReserve",
      "count": 1

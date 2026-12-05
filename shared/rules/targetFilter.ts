@@ -34,6 +34,19 @@ export function filterKinds(filter: KindsFilter | undefined, pid?: PlayerId): ("
     return pid !== undefined && filter?.alsoKinds?.pid === pid ? [...new Set([...base, ...filter.alsoKinds.kinds])] : base
 }
 
+// バトルの相手（勝者から見た敗者／敗者から見た勝者）の種別。カードの種別で判定する（matchesTarget の kinds と同じ読み）
+export function battlerKind(inst: CardInstance): "spirit" | "ultimate" {
+    return card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit"
+}
+
+// 「BPを比べ相手のスピリットだけを破壊したとき」系の既定判定（ULTIMATE_PLAN B1）：
+// 効果文が「スピリット/アルティメット」と書かれたエントリだけが、相手がアルティメットでも発揮する。
+// 種別の明示（condition.battleOpponentMatches／partnerFilter／battleWon の loserKinds）があるエントリは
+// そちらの判定を優先するので、この関数は明示の無いエントリの既定と、loserKinds の受け口として使う
+export function battlePartnerMatchesKinds(inst: CardInstance, kinds?: ("spirit" | "ultimate")[]): boolean {
+    return (kinds ?? ["spirit"]).includes(battlerKind(inst))
+}
+
 // 対象の候補を場から集める共通の入口。kinds に ultimate があるときだけ field.ultimates も含める
 export function fieldCandidates(player: Board["players"][PlayerId], filter: KindsFilter | undefined): CardInstance[] {
     const kinds = filterKinds(filter, player.id)
