@@ -27,6 +27,7 @@ const ARQUIDLY = "BS19-074" // 砲獣アークィドリー（ブレイヴ・合�
 const GATAN = "BS06-063" // 造兵技師ガタン（Lv2 battleWon：自分の系統「造兵」がバトルに勝ったとき自分にコア+1）
 const GOLEM = "BS03-101" // ボルカノ・ゴレム（系統「造兵」・Lv1でBP6000）
 const PIGOD = "BS03-036" // 神鳥ピーゴッド（Lv1『相手のスピリットに破壊されたとき』リザーブ+4）
+const CORAL = "BS18-068" // O.K.コラル（ネクサス・Lv2『自分のアタックステップ』BPを比べ自分のスピリットが破壊されたとき、相手のスピリット1体を手札に戻す）
 const WHEEL = "BS19-091" // 天翼の大観覧車（ネクサス・Lv2：自分の天霊が相手のスピリットだけに破壊されたときライフ+1）
 const ENJU = "BS02-061" // 天使エンジュ（系統「天霊」・Lv1でBP2000）
 
@@ -241,6 +242,24 @@ console.log("=== 7b. BS03-036-e1 onBattleLose（対照: 勝者がスピリット
     closeFlash(s)
     assert(!s.players.p1.field.spirits.includes(pigod), "ピーゴッドは破壊される")
     assert(s.players.p1.reserve === 15, "相手のスピリットに破壊されたのでリザーブが10から15になる（自分のコア1つ＋効果の4つ）")
+}
+
+console.log("=== 7c. BS03-036-e1 onBattleLose（列の先の効果で勝者が場を離れても発揮する） ===")
+{
+    const s = game("b819-pigod-winner-leaves")
+    const pigod = put(s, "p1", PIGOD, 1)
+    putNexus(s, "p1", CORAL, 1)
+    const blocker = put(s, "p2", BODY, 1)
+    act(s, "p1", { type: "nextPhase" })
+    const err = act(s, "p1", { type: "attack", instanceId: pigod.instanceId })
+    assert(err === null, "ピーゴッドでアタックできる")
+    const blockErr = declareBlock(s, "p2", blocker.instanceId)
+    assert(blockErr === null, "メガロンでブロックできる")
+    closeFlash(s)
+    assert(!s.players.p1.field.spirits.includes(pigod), "ピーゴッドは破壊される")
+    assert(!s.players.p2.field.spirits.includes(blocker), "列の先のコラルの効果で勝者のメガロンが手札に戻る")
+    assert(s.players.p2.hand.includes("BS05-006"), "メガロンが相手の手札に戻っている")
+    assert(s.players.p1.reserve === 15, "勝者が場を離れても、破壊時点の勝者はスピリットなのでリザーブが10から15になる")
 }
 
 console.log("=== 8. BS19-091-e2 ownSpiritBattleLost（勝者がアルティメットでは発揮しない） ===")

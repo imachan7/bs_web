@@ -43,8 +43,13 @@ export function battlerKind(inst: CardInstance): "spirit" | "ultimate" {
 // 効果文が「スピリット/アルティメット」と書かれたエントリだけが、相手がアルティメットでも発揮する。
 // 種別の明示（condition.battleOpponentMatches／partnerFilter／battleWon の loserKinds）があるエントリは
 // そちらの判定を優先するので、この関数は明示の無いエントリの既定と、loserKinds の受け口として使う
+// 種別そのものの判定（破壊が起きた時点で決めた勝者の種別など、個体がもう場に無いときに使う）
+export function battleKindMatches(kind: "spirit" | "ultimate", kinds?: ("spirit" | "ultimate")[]): boolean {
+    return (kinds ?? ["spirit"]).includes(kind)
+}
+
 export function battlePartnerMatchesKinds(inst: CardInstance, kinds?: ("spirit" | "ultimate")[]): boolean {
-    return (kinds ?? ["spirit"]).includes(battlerKind(inst))
+    return battleKindMatches(battlerKind(inst), kinds)
 }
 
 // 対象の候補を場から集める共通の入口。kinds に ultimate があるときだけ field.ultimates も含める

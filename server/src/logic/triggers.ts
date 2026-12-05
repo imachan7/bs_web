@@ -60,6 +60,7 @@ import {
     cardNameContains,
     matchesTarget, fieldCandidates,
     battlePartnerMatchesKinds,
+    battleKindMatches,
     timedContentsFor,
     timedContentsOn,
     KEYWORDS,
@@ -212,6 +213,7 @@ export function fireTrigger(
     byBurst?: boolean, // onSummon限定：バーストの効果による召喚か（burstSummonOnly の判定）
     battleOpponentId?: string, // onBattleWin／onBattleDestroy／onBattleLose：バトルの相手（勝者側では敗者、敗者側では勝者）。grantTrigger の targetFilter と、種別の既定判定（battlePartnerMatchesKinds）が読む。action には渡さない（既存の効果が指定済みの対象と取り違えるため）
     battleOpponent?: CardInstance, // 相手が既に場から離れているとき（相打ちの解決後）に、相手の写しを直接渡す。種別の既定判定だけが読み、id で引けた場合はそちらを使わない
+    battleOpponentKind?: "spirit" | "ultimate", // onBattleLose：破壊が起きた時点で決めた勝者の種別。渡されたら id からの引き直しよりこちらを優先する（解決時に勝者が場を離れていても判定できる）
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
     if (!canFireWhileWaiting(selfInstance, event)) return
@@ -268,12 +270,18 @@ export function fireTrigger(
         // grantTrigger の targetFilter は tempGranted 側で判定するので、ここでは見ない（そちらが優先）
         if (
             (event === "onBattleWin" || event === "onBattleDestroy" || event === "onBattleLose") &&
-            (battleOpponentId !== undefined || battleOpponent !== undefined) &&
+            (battleOpponentId !== undefined || battleOpponent !== undefined || battleOpponentKind !== undefined) &&
             !(effect.condition !== undefined && typeof effect.condition === "object" && "battleOpponentMatches" in effect.condition)
         ) {
-            const other = battleOpponentId !== undefined ? findSpiritAny(state, battleOpponentId)?.inst : undefined
-            const otherInst = other ?? battleOpponent
-            if (!otherInst || !battlePartnerMatchesKinds(otherInst)) return false
+            // 種別が action で運ばれてきたときはそれをそのまま使う（onBattleLose：破壊が起きた時点で決めたもの。
+            // 解決時に id から引き直すと、先に解決した効果で相手が場を離れていた場合に発揮しなくなる）
+            if (battleOpponentKind !== undefined) {
+                if (!battleKindMatches(battleOpponentKind)) return false
+            } else {
+                const other = battleOpponentId !== undefined ? findSpiritAny(state, battleOpponentId)?.inst : undefined
+                const otherInst = other ?? battleOpponent
+                if (!otherInst || !battlePartnerMatchesKinds(otherInst)) return false
+            }
         }
         if (effect.condition === "selfWasAttacker") {
             // 26系【地鳴】の『アタック中』窓: selfがこのバトルのアタッカーのときだけ発火
