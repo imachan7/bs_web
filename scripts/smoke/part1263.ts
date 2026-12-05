@@ -11,6 +11,7 @@ import {
     getCard,
     refreshLevelAsOverrides,
     runTurnStart,
+    takeLifeAndResolve,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 
@@ -119,28 +120,41 @@ console.log("=== 3. BS14-032-e3（ブロックして破壊→戻らない） ===
     assert(s.players.p2.hand.length === 1 && s.players.p2.hand[0] === VANILLA, "ブロックしての破壊では何も手札に戻らない（手札はターン開始のドロー1枚だけ）")
 }
 
-console.log("=== 4. BS14-032-e3（自分のアタックステップ中にアタックしていないスピリットが相手の効果で破壊→戻らない） ===")
+console.log("=== 4. BS14-032-e3（ガブノハシが【暴風】を使ったあと、別のスピリットのアタック中に破壊→戻らない） ===")
 {
     const s = game("b821-yatsu-not-attacking")
     put(s, "p1", YATSU, 3)
-    const gabu = put(s, "p1", GABU, 1)
+    const gabu = put(s, "p1", GABU, 3)
     const attacker = put(s, "p1", MEGALON, 1)
-    const roku = put(s, "p2", VANILLA, 1)
-    const megalon = put(s, "p2", MEGALON, 1)
+    const blocker = put(s, "p2", VANILLA, 1)
+    const target = put(s, "p2", MEGALON, 1)
     s.players.p2.hand = [FLAME]
     act(s, "p1", { type: "nextPhase" })
-    const err = act(s, "p1", { type: "attack", instanceId: attacker.instanceId })
-    assert(err === null, "メガロンでアタックできる")
+    // 1. ガブノハシでアタックする。ブロックされて【暴風】が発揮し、相手のメガロンを疲労させる。
+    //    【暴風】は「ブロックされたとき」の効果なので、ブロックなしでは疲労させられない。
+    //    BP比べに勝ってガブノハシは場に残る
+    const err1 = act(s, "p1", { type: "attack", instanceId: gabu.instanceId })
+    assert(err1 === null, "ガブノハシでアタックできる")
+    const blockErr = declareBlock(s, "p2", blocker.instanceId)
+    assert(blockErr === null, "ロクケラトプスでブロックできる")
+    closeFlash(s)
+    assert(!s.players.p2.field.spirits.includes(blocker), "ロクケラトプスはBP負けで破壊される")
+    assert(target.isRested === true, "【暴風】で相手のメガロンが疲労する")
+    assert(s.players.p1.field.spirits.includes(gabu), "ガブノハシはBP比べに勝って場に残る")
+    // 2. 同じアタックステップでメガロンでアタックする
+    const err2 = act(s, "p1", { type: "attack", instanceId: attacker.instanceId })
+    assert(err2 === null, "同じアタックステップでメガロンでもアタックできる")
+    // 3. そのアタック中に相手がフレイムサイクロンでガブノハシを破壊する
     const castErr = act(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash", targetInstanceId: gabu.instanceId })
     assert(castErr === null, "相手がフラッシュでフレイムサイクロンを使える")
     closeFlash(s)
     assert(!s.players.p1.field.spirits.includes(gabu), "ガブノハシは相手の効果で破壊される")
-    const blockErr = declareBlock(s, "p2", roku.instanceId)
-    assert(blockErr === null, "ロクケラトプスでブロックできる")
-    closeFlash(s)
-    assert(!s.players.p2.field.spirits.includes(roku), "ロクケラトプスはブロックして破壊される")
-    assert(s.players.p2.field.spirits.includes(megalon), "メガロンは手札に戻らずフィールドに残る")
+    assert(s.players.p2.field.spirits.includes(target), "疲労させた相手のメガロンは手札に戻らずフィールドに残る")
+    assert(target.isRested === true, "疲労させた相手のメガロンは疲労したまま")
     assert(s.players.p2.hand.length === 0, "アタックしていないスピリットの破壊では何も手札に戻らない")
+    const lifeErr = takeLifeAndResolve(s, "p2")
+    assert(lifeErr === null, "相手はメガロンのアタックをライフで受ける")
+    assert(s.players.p2.life === 4, "相手のライフが1減る")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1263）")
