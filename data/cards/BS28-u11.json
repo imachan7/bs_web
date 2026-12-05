@@ -1,0 +1,767 @@
+[
+ {
+  "cardId": "BS28-073",
+  "name": "アルティメットフレイム",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "ultimate",
+   "ultimate",
+   "ultimate",
+   "ultimate"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ：\n合体スピリットすべてを破壊する。\n自分のバーストをセットしているとき、さらに、シンボル1つの相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BS28-073-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "all": true,
+     "anySide": true,
+     "filter": {
+      "combined": true
+     }
+    }
+   },
+   {
+    "id": "BS28-073-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "condition": {
+     "ownBurstSet": true
+    },
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "symbolCount": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-075",
+  "name": "アルティメットデッドリィ",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "ultimate"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "フラッシュ：\n自分のスピリット2体を破壊することで、相手は、相手のアルティメット1体を破壊する。\n自分のバーストをセットしているとき、さらに、疲労状態のコスト3以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BS28-075-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "destroy",
+      "side": "own",
+      "count": 2
+     },
+     "then": {
+      "type": "destroy",
+      "count": 1,
+      "chooserIsTarget": true,
+      "filter": {
+       "kinds": [
+        "ultimate"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "id": "BS28-075-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "condition": {
+     "ownBurstSet": true
+    },
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "rested": true,
+      "cost": {
+       "max": 3
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-076",
+  "name": "ビートルストーム",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ：\nカード名に「四甲天」と入っている自分のスピリット1体を回復させることで、相手のスピリット1体を疲労させる。\n自分のバーストをセットしているとき、さらに、自分のスピリット1体を回復させる。",
+  "effects": [
+   {
+    "id": "BS28-076-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "refresh",
+      "side": "own",
+      "count": 1,
+      "filter": {
+       "nameContains": "四甲天",
+       "rested": true
+      }
+     },
+     "then": {
+      "type": "exhaust",
+      "count": 1
+     }
+    }
+   },
+   {
+    "id": "BS28-076-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "condition": {
+     "ownBurstSet": true
+    },
+    "action": {
+     "type": "refresh",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-078",
+  "name": "ミストバラッジ",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 2,
+  "reduction": [
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "フラッシュ：\n相手のスピリット1体を指定する。このターンの間、そのスピリットは自分のライフを減らせない。\n自分のバーストをセットしているとき、かわりに、相手のスピリット/アルティメット1体を指定する。\nこのターンの間、そのスピリット/アルティメットは自分のライフを減らせない。",
+  "effects": [
+   {
+    "id": "BS28-078-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "if",
+     "cond": {
+      "ownBurstSet": true
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "designate",
+        "side": "opponent",
+        "filter": {
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        }
+       },
+       {
+        "type": "timedEffect",
+        "duration": "turn",
+        "target": "lastTargets",
+        "content": [
+         {
+          "type": "noLifeDamage",
+          "includeEffects": true
+         }
+        ]
+       }
+      ]
+     },
+     "else": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "designate",
+        "side": "opponent",
+        "filter": {
+         "kinds": [
+          "spirit"
+         ]
+        }
+       },
+       {
+        "type": "timedEffect",
+        "duration": "turn",
+        "target": "lastTargets",
+        "content": [
+         {
+          "type": "noLifeDamage",
+          "includeEffects": true
+         }
+        ]
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-079",
+  "name": "シャットアウト",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■ヒットしたカードが白のカードならガードとする。\nフラッシュ：\nこのバトルが終了したとき、アタックステップを終了する。",
+  "effects": [
+   {
+    "id": "BS28-079-e1",
+    "kind": "magic",
+    "keyword": "triggerCounter",
+    "timing": "triggerCounter",
+    "guardIfHitCard": {
+     "color": "white"
+    },
+    "action": {
+     "type": "sequence",
+     "actions": []
+    }
+   },
+   {
+    "id": "BS28-079-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "endAttackStepAfterBattle"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-067",
+  "name": "失われし楽園",
+  "type": "nexus",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nバースト効果を持つ自分のスピリット/アルティメットが召喚されたとき、自分はデッキから1枚ドローする。\nLv2『自分のメインステップ』\n自分のバーストをセットしたとき、相手のスピリット1体のコアを、1個だけになるように相手のリザーブに置く。",
+  "effects": [
+   {
+    "id": "BS28-067-e1",
+    "kind": "fieldEvent",
+    "event": "ownSpiritSummoned",
+    "levels": [
+     1,
+     2
+    ],
+    "subjectFilter": {
+     "kinds": [
+      "spirit",
+      "ultimate"
+     ],
+     "hasBurst": true
+    },
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS28-067-e2",
+    "kind": "fieldEvent",
+    "event": "ownBurstSet",
+    "levels": [
+     2
+    ],
+    "phase": "main",
+    "turn": "own",
+    "action": {
+     "type": "removeCores",
+     "targets": 1,
+     "count": "all",
+     "leaveAtLeast": 1,
+     "to": "reserve"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-069",
+  "name": "ジグザール鋼鉄草原",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のドローステップ』\nドローするかわりに、自分のデッキを上から1枚オープンできる。\nそのカードが系統：「機獣」を持つカードのとき、ボイドからコア1個を自分のリザーブに置く。\nオープンしたカードは手札に加える。\nLv2『自分のバースト発動後』\n系統：「機獣」を持つ自分のアルティメット1体を回復させる。",
+  "effects": [
+   {
+    "id": "BS28-069-e1",
+    "kind": "step",
+    "step": "draw",
+    "turn": "own",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": true,
+    "beforeStepAction": true,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "skipDrawStep"
+      },
+      {
+       "type": "revealOpen",
+       "count": 1
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "hand",
+       "pick": {}
+      },
+      {
+       "type": "if",
+       "cond": {
+        "last": {
+         "family": [
+          "機獣"
+         ]
+        }
+       },
+       "then": {
+        "type": "placeCores",
+        "from": "void",
+        "to": "reserve",
+        "count": 1
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS28-069-e2",
+    "kind": "fieldEvent",
+    "event": "ownBurstActivated",
+    "levels": [
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "refresh",
+     "side": "own",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "family": [
+       "機獣"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-009",
+  "name": "ジェネラル・ドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "星将",
+   "戦竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "red",
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP15000以下の相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\nBP3000以下の相手のスピリットすべてを破壊する。\n自分のバーストをセットしているとき、さらに、相手のネクサス1つを破壊する。",
+  "effects": [
+   {
+    "id": "BS28-009-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 15000,
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS28-009-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "all": true,
+     "filter": {
+      "maxBp": 3000
+     }
+    }
+   },
+   {
+    "id": "BS28-009-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "condition": {
+     "ownBurstSet": true
+    },
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "nexus": "only",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-011",
+  "name": "冥腐獣セーレ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\n相手のスピリット1体を疲労させる。\n自分のバーストをセットしているとき、かわりに、相手のスピリット/アルティメット1体を疲労させる。",
+  "effects": [
+   {
+    "id": "BS28-011-e1",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "ownBurstSet": true
+     },
+     "then": {
+      "type": "exhaust",
+      "count": 1,
+      "filter": {
+       "kinds": [
+        "spirit",
+        "ultimate"
+       ]
+      }
+     },
+     "else": {
+      "type": "exhaust",
+      "count": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-028",
+  "name": "メカオコ・ジョー",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 2,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分のバーストをセットしている間、このスピリットは破壊されない。",
+  "effects": [
+   {
+    "id": "BS28-028-e1",
+    "kind": "constraint",
+    "levels": [
+     1,
+     2
+    ],
+    "whileOwnBurstSet": true,
+    "constraint": {
+     "type": "indestructible"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-032",
+  "name": "ストライクヴルム・レオ・リバース",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "星将",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のアタックステップ』\n自分のスピリットが破壊されたとき、このスピリットは回復する。\nLv2\n自分のバーストをセットしている間、このスピリットをBP+5000する。",
+  "effects": [
+   {
+    "id": "BS28-032-e1",
+    "kind": "fieldEvent",
+    "event": "ownSpiritDestroyed",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "selfMode": "source",
+    "action": {
+     "type": "refresh",
+     "target": "self"
+    }
+   },
+   {
+    "id": "BS28-032-e2",
+    "kind": "aura",
+    "levels": [
+     2
+    ],
+    "whileOwnBurstSet": true,
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amount": 5000
+    }
+   }
+  ]
+ }
+]
