@@ -314,6 +314,102 @@ const VALID_FILTER_KEYS = (() => {
 // filter を部分的にしか見ないアクション。書いた軸が無言で無視されるため、対応軸だけに限定する
 const PARTIAL_FILTER_ACTIONS: Record<string, string[]> = {}
 
+// 絞り込み（TargetFilter）を受け取る欄の名前。1か所に集約し、効果データを再帰でたどって
+// すべての欄の軸名を VALID_FILTER_KEYS と照らす（checkFilterAxes）。
+//
+// 背景：従来は ownSpiritMatches／battleOpponentMatches／アクションの filter など決まった場所だけを
+// 個別の関数で照らしていて、count の中の絞り込み（BS28-026-e1 の count.ownSpirits）や
+// globalConstraint の ownBattler（BS28-023-e2）が見逃された（#832）。
+// 欄の名前だけをここに並べれば、新しい欄が増えても再帰が拾う（場所を1つずつ足す必要が無い）。
+//
+// 欄名の選び方（型の宣言から洗ったものだけを載せる）：
+// - `filter`／`subjectFilter`／`partnerFilter`／`ownSpiritMatches`／`battleOpponentMatches` 等、
+//   値が TargetFilter（またはその部分型 ResolvedTargetFilter）の欄
+// - count の絞り込み軸（EffectCounter／AuraCounter の `{ ownSpirits: TargetFilter }` 等）。
+//   `ownTrashCards` は CardPick（TargetFilter ではない）なので入れない
+// - `target`／`source`／`from` は文字列のこともある（target:"self" 等）。オブジェクトのときだけ照らす
+// - `anyOf` は TargetFilter の軸でもあり IfCond の配列でもあるため、名前だけでは判別できない。
+//   一覧には入れず、filter オブジェクトの中の anyOf だけ checkFilterObject で別に見る
+// - `eachFilter` は TargetFilter の配列。配列の要素を1つずつ照らす
+const FILTER_FIELD_NAMES = new Set([
+    // 対象選択の絞り込みそのもの
+    "filter", "subjectFilter", "partnerFilter",
+    // 条件の「いる」系
+    "ownSpiritMatches", "opponentSpiritMatches", "anySideSpiritMatches", "battleOpponentMatches",
+    // globalConstraint／aura の絞り込み
+    "ownBattler", "uTriggerHitting",
+    // IfCond の絞り込み
+    "self", "blockedAttacker", "lastBuffed",
+    // count（EffectCounter／AuraCounter）の絞り込み軸
+    "ownSpirits", "opponentSpirits", "ownFieldCards", "lastVanished", "ownSpiritsMatching",
+    // そのほかの絞り込み欄
+    "target", "source", "from", "braveFilter", "eachFilter", "exhaustOpponentOne", "exhaustOwnOne",
+    "opponentFilter", "targetFilter", "per",
+])
+
+// battleLockWhileBattling（globalConstraint）の role の取りうる値（server/src/types/globalConstraint.ts）
+const BATTLE_LOCK_ROLES = new Set(["attacker", "blocker", "either"])
+
+function checkFilterObject(
+    cardId: string,
+    effectId: string,
+    field: string,
+    filter: Record<string, unknown>,
+    add: (cardId: string, message: string) => void,
+): void {
+    for (const key of Object.keys(filter)) {
+        if (!VALID_FILTER_KEYS.has(key)) {
+            add(cardId, `${effectId} の ${field} に未知の軸 "${key}" がある（TargetFilter に無いキーは無言で無視される）`)
+        }
+    }
+    // filter の中の anyOf は TargetFilter の配列。IfCond の anyOf（条件の配列）と名前が同じため
+    // 再帰の一覧には入れず、ここでだけ要素の軸も見る
+    const anyOf = filter["anyOf"]
+    if (Array.isArray(anyOf)) {
+        for (const el of anyOf) {
+            if (el && typeof el === "object") checkFilterObject(cardId, effectId, `${field}.anyOf`, el as Record<string, unknown>, add)
+        }
+    }
+}
+
+// 効果データを再帰でたどり、FILTER_FIELD_NAMES に載る欄の軸名をすべて VALID_FILTER_KEYS と照らす。
+// 従来は場所ごとに個別の関数が同じ検査をしていたが、ここに一本化した（各関数の旧軸・存在チェックは残す）。
+// battleLockWhileBattling の role の値もここで見る（型は "attacker" | "blocker" | "either"）。
+function checkFilterAxes(
+    cardId: string,
+    node: unknown,
+    add: (cardId: string, message: string) => void,
+): void {
+    const walk = (node: unknown, effectId: string): void => {
+        if (!node || typeof node !== "object") return
+        if (Array.isArray(node)) {
+            for (const x of node) walk(x, effectId)
+            return
+        }
+        const obj = node as Record<string, unknown>
+        if (typeof obj["id"] === "string" && typeof obj["kind"] === "string") effectId = obj["id"]
+        if (obj["type"] === "battleLockWhileBattling") {
+            const role = obj["role"]
+            if (typeof role !== "string" || !BATTLE_LOCK_ROLES.has(role)) {
+                add(cardId, `${effectId} の battleLockWhileBattling の role が "${String(role)}"（"attacker" | "blocker" | "either" のみ。型と違う値は無言で無視される）`)
+            }
+        }
+        for (const [key, value] of Object.entries(obj)) {
+            if (FILTER_FIELD_NAMES.has(key)) {
+                if (value && typeof value === "object" && !Array.isArray(value)) {
+                    checkFilterObject(cardId, effectId, key, value as Record<string, unknown>, add)
+                } else if (Array.isArray(value)) {
+                    for (const el of value) {
+                        if (el && typeof el === "object") checkFilterObject(cardId, effectId, key, el as Record<string, unknown>, add)
+                    }
+                }
+            }
+            walk(value, effectId)
+        }
+    }
+    walk(node, cardId)
+}
+
 function checkTargetFilters(
     cardId: string,
     actions: { type?: unknown }[],
@@ -341,16 +437,16 @@ function checkTargetFilters(
             add(cardId, `${a.type} の filter がオブジェクトでない`)
             continue
         }
+        // 未知の軸の検査は checkFilterAxes に一本化した。ここは部分対応の軸だけを見る
         const allowed = PARTIAL_FILTER_ACTIONS[a.type]
-        for (const key of Object.keys(filter)) {
-            if (!VALID_FILTER_KEYS.has(key)) {
-                add(cardId, `${a.type} の filter に未知の軸 "${key}" がある（TargetFilter に無いキーは無言で無視される）`)
-            } else if (allowed && !allowed.includes(key) && cardId.startsWith("26")) {
-                // 旧カード（26系以外）は対象外（2026-10-07 ユーザー指示。入れ子の検査を広げた際に BS14-X03 が出たが触らない）
-                add(
-                    cardId,
-                    `${a.type} の filter の軸 "${key}" はこのアクションが見ない（対応は ${allowed.join(" / ")} のみ）`,
-                )
+        if (allowed) {
+            for (const key of Object.keys(filter)) {
+                if (!allowed.includes(key) && cardId.startsWith("26")) {
+                    add(
+                        cardId,
+                        `${a.type} の filter の軸 "${key}" はこのアクションが見ない（対応は ${allowed.join(" / ")} のみ）`,
+                    )
+                }
             }
         }
     }
@@ -387,9 +483,7 @@ function checkBlockConstraints(cardId: string, node: unknown, add: (cardId: stri
         if (t.startsWith("noRestWhenBlocking") && t !== "noRestWhenBlocking") add(cardId, `${t} は廃止（noRestWhenBlocking{filter} に統合済み）`)
         for (const f of LEGACY_BLOCK_CONSTRAINT_FIELDS[t]!) if (f in obj) add(cardId, `${t} に旧軸 ${f} がある（filter に統合済み。無言で無視される）`)
     }
-    if ((t === "unblockableBy" || t === "canBlockWhileRested" || t === "noRestWhenBlocking") && typeof obj["filter"] === "object" && obj["filter"] !== null) {
-        for (const key of Object.keys(obj["filter"])) if (!VALID_FILTER_KEYS.has(key)) add(cardId, `${t} の filter に未知の軸 "${key}" がある`)
-    }
+    // filter の未知の軸の検査は checkFilterAxes に一本化した
     if (t === "noRestWhenBlocking" && (typeof obj["filter"] !== "object" || obj["filter"] === null)) add(cardId, "noRestWhenBlocking に filter が無い")
     for (const v of Object.values(obj)) checkBlockConstraints(cardId, v, add)
 }
@@ -413,10 +507,7 @@ function checkGrantFilters(cardId: string, node: unknown, add: (cardId: string, 
     if (typeof name === "string" && name in LEGACY_GRANT_FIELDS) {
         for (const f of LEGACY_GRANT_FIELDS[name]!) if (f in obj) add(cardId, `${name} に旧軸 ${f} がある（filter に統合済み。無言で無視される）`)
         if (name === "constraintGrant" && "keywordFilter" in obj && obj["keywordFilter"] !== "clash") add(cardId, "constraintGrant に旧軸 keywordFilter がある（filter.keyword に統合済み。【激突】だけ例外）")
-        const flt = obj["filter"]
-        if (typeof flt === "object" && flt !== null) {
-            for (const key of Object.keys(flt)) if (!VALID_FILTER_KEYS.has(key)) add(cardId, `${name} の filter に未知の軸 "${key}" がある`)
-        }
+        // filter の未知の軸の検査は checkFilterAxes に一本化した
     }
     for (const v of Object.values(obj)) checkGrantFilters(cardId, v, add)
 }
@@ -440,11 +531,11 @@ function checkFieldEventSubjects(cardId: string, node: unknown, add: (cardId: st
         for (const [axis, events] of Object.entries(LEGACY_FIELD_EVENT_AXES)) {
             if (axis in obj && !events.includes(String(obj["event"]))) add(cardId, `fieldEvent(${String(obj["event"])}) に旧軸 ${axis} がある（subjectFilter／partnerFilter に統合済み。無言で無視される）`)
         }
+        // subjectFilter／partnerFilter の未知の軸の検査は checkFilterAxes に一本化した
         for (const name of ["subjectFilter", "partnerFilter"]) {
             const f = obj[name]
             if (f === undefined) continue
             if (typeof f !== "object" || f === null || Array.isArray(f)) add(cardId, `fieldEvent の ${name} がオブジェクトでない`)
-            else for (const key of Object.keys(f)) if (!VALID_FILTER_KEYS.has(key)) add(cardId, `fieldEvent の ${name} に未知の軸 "${key}" がある`)
         }
     }
     for (const v of Object.values(obj)) checkFieldEventSubjects(cardId, v, add)
@@ -464,20 +555,18 @@ function checkConditionFilters(cardId: string, node: unknown, add: (cardId: stri
     }
     const obj = node as Record<string, unknown>
     for (const axis of LEGACY_CONDITION_AXES) if (axis in obj) add(cardId, `条件に旧軸 ${axis} がある（ownSpiritMatches／battleOpponentMatches に統合済み。無言で無視される）`)
+    // ownSpiritMatches／battleOpponentMatches の未知の軸の検査は checkFilterAxes に一本化した
     for (const name of ["ownSpiritMatches", "battleOpponentMatches"]) {
         const f = obj[name]
         if (f === undefined) continue
         if (typeof f !== "object" || f === null || Array.isArray(f)) add(cardId, `条件の ${name} がオブジェクトでない`)
-        else for (const key of Object.keys(f)) if (!VALID_FILTER_KEYS.has(key)) add(cardId, `条件の ${name} に未知の軸 "${key}" がある`)
     }
     if (obj["kind"] === "reviveOnDestroy") {
         for (const axis of LEGACY_REVIVE_AXES) if (axis in obj) add(cardId, `reviveOnDestroy に旧軸 ${axis} がある（filter に統合済み。無言で無視される）`)
         if ("keywordFilter" in obj && obj["keywordFilter"] !== "clash") add(cardId, "reviveOnDestroy に旧軸 keywordFilter がある（filter.keyword に統合済み。【激突】だけ例外）")
+        // filter の未知の軸の検査は checkFilterAxes に一本化した
         const f = obj["filter"]
-        if (f !== undefined) {
-            if (typeof f !== "object" || f === null || Array.isArray(f)) add(cardId, "reviveOnDestroy の filter がオブジェクトでない")
-            else for (const key of Object.keys(f)) if (!VALID_FILTER_KEYS.has(key)) add(cardId, `reviveOnDestroy の filter に未知の軸 "${key}" がある`)
-        }
+        if (f !== undefined && (typeof f !== "object" || f === null || Array.isArray(f))) add(cardId, "reviveOnDestroy の filter がオブジェクトでない")
     }
     if (obj["kind"] === "fieldEvent" && typeof obj["condition"] === "object" && obj["condition"] !== null) {
         for (const axis of LEGACY_FIELD_EVENT_CONDITION_AXES) if (axis in (obj["condition"] as object)) add(cardId, `fieldEvent の condition に旧軸 ${axis} がある（partnerFilter に統合済み。無言で無視される）`)
@@ -760,6 +849,11 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         checkConditionFilters(id, c.effects, add)
         checkTimedCounters(id, c.effects, add)
         checkPayGates(c, add)
+
+        // --- 絞り込みの欄の軸名（count の中・globalConstraint の ownBattler／uTriggerHitting 等）---
+        // summonCondition（IfCond）にも count が書けるのでそちらも見る
+        checkFilterAxes(id, c.effects, add)
+        if (c.summonCondition !== undefined) checkFilterAxes(id, c.summonCondition, add)
 
         // 効果テキストがあるのに effects が空 = 未構造化（エラーではないので数えない）
     }
