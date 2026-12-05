@@ -1227,6 +1227,18 @@ const destroyBraveHandler: ActionHandler<"destroyBrave"> = (ctx, action) => {
         return
     }
     const options = candidates(host, opp)
+    // allBraves（BS28-008／BS28-013「合体スピリット1体のブレイヴすべて」）：
+    // ブレイヴを選ばせず、そのホストの破壊できるブレイヴすべてを1回の破壊で同時に壊す
+    if (action.allBraves) {
+        const passed = options.length > 0 ? gateBraveTargets(ctx, opp, host, options, "destroy", scope, action) : []
+        if (state.pendingChoice || state.winner) return
+        if (passed && passed.length > 0) {
+            destroyCombinedBraves(state, opp, passed.map((brave) => ({ host, brave })), destroyContext)
+        } else {
+            log(state, `${sourceName}：対象がいなかった。`)
+        }
+        return
+    }
     // 対象にできるブレイヴが2つ以上なら使用者が選ぶ。再開時は targetInstanceId がそのブレイヴ
     const picked = options.find((b) => b.instanceId === targetInstanceId)
     if (picked === undefined && options.length >= 2 && state.interactiveTargets) {
