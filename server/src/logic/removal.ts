@@ -3,7 +3,7 @@
 import { isReturnWaiting, isTrashWaiting, isVanishWaiting, destroyContextOf, destroyBurstInfoOf } from "../../../shared/rules/waiting"
 import { bounceDenial, reviveOnReturnStay } from "./bounceGate"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { battlers, instIsCombined, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { battlerKind, battlers, instIsCombined, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { millDeck } from "./zones/mill"
 import { kyokaBonus } from "./keywords/kyoka"
@@ -374,10 +374,14 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
         })
     }
     if (cause === "destroy" && context?.battleLoser && hasOwnTrigger(state, ownerPid, inst, "onBattleLose")) {
+        // 勝者の種別は破壊が起きたこの時点で決める。解決時に id から引き直すと、先に解決した別の効果で
+        // 勝者が場を離れていた場合に発揮しなくなる（勝者がスピリットでも発揮しない退行になる）。
+        // 勝者がこの時点で見つからなければ載せない（そのときは既定判定が働かず、従来どおり発揮する）
+        const winner = context.battleWinner ? findBattler(state.players[context.battleWinner.pid], context.battleWinner.instanceId) : undefined
         extraItems.push({
             key: `selfBattleLose:${inst.instanceId}`,
             label: `${player.name}の${master.name}（バトルで破壊されたとき）`,
-            action: { type: "resolveOwnBattleLoseTriggers", instanceId: inst.instanceId },
+            action: { type: "resolveOwnBattleLoseTriggers", instanceId: inst.instanceId, ...(winner !== undefined ? { winnerKind: battlerKind(winner) } : {}) },
             selfInstanceId: inst.instanceId,
             actorPid: ownerPid,
             requiresPendingDestructionOf: inst.instanceId,

@@ -7096,6 +7096,14 @@
      3
     ],
     "optional": false,
+    "condition": {
+     "battleOpponentMatches": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    },
     "action": {
      "type": "sequence",
      "actions": [

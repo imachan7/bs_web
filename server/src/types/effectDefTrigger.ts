@@ -222,6 +222,7 @@ export type EffectDefTrigger =
           winnerColorFilter?: Color
           loserMinBp?: number // 敗北して破壊された側の実効BP
           loserCostAtMost?: number // 敗北して破壊された側のコスト
+          loserKinds?: ("spirit" | "ultimate")[] // 敗北して破壊された側の種別（省略時はスピリットだけ。「スピリット/アルティメットだけを破壊したとき」と書かれたエントリだけ両方を書く。ULTIMATE_PLAN B1）
           whileCombined?: true
           selfOnly?: true // 発生源自身が勝利したときのみ
           firstAttackOfTurn?: true
