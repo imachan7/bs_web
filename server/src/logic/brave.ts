@@ -107,16 +107,9 @@ export function detachBraveByOwnerChoice(state: GameState, ownerPid: PlayerId, h
     if (!deferKeeps) flushBraveKeeps(state)
 }
 
-// 下にカードがある相手スピリットの既合体の即時強制分離（BS28-010 リビング・ガーゴイル。Q5003〜Q5007）。
-// 「カードが下にある相手のスピリットすべては合体できない」の継続効果が成立したとき、すでに合体している
-// 相手スピリットからブレイヴをただちに分離する。separateBravesLostCondition（#707）と同じ呼び出し点
-// （手ごとの出口・settleAfterResolution）から呼ぶので、召喚直後・placeUnder 直後・【装甲】が外れた後を
-// 1つの関門で拾う。分離は detachBraveByOwnerChoice（pendingBraveKeeps）に乗せ、「残す」はブレイヴの
-// 持ち主が選ぶ（Q5005）。「残さない」はトラッシュへ（破壊ではない。『破壊時』は出ない）。
+// 下にカードがある相手スピリットの既合体の即時強制分離（Q5003〜Q5007）。
 // 分離の対象は、発生源の付与が下のカード枚数を条件にした cantCombine だけに絞る（カード名では絞らない）。
-// BS22-018・BS25-016・BS22-068 の cantCombine や BS11-X02 の自前 cantCombine では分離しない。
-// 【装甲】持ちのホストには activeConstraintsWithSource の opponentAll 経路で cantCombine 自体が
-// 掛からない（Q5007）。分離しても他のホストの下のカード枚数や cantCombine は変わらないので1周で足りる
+// 「残す」はブレイヴの持ち主が選び、「残さない」はトラッシュへ（破壊ではない。『破壊時』は出ない）。
 export function separateBravesCantCombine(state: GameState): void {
     if (state.pendingChoice || state.winner) return
     let separated = false
@@ -142,9 +135,6 @@ export function separateBravesCantCombine(state: GameState): void {
     if (separated) flushBraveKeeps(state)
 }
 
-// cantCombine の発生源の付与が、下のカード枚数を条件にしているか。発生源のカードの constraintGrant に
-// constraint.type === "cantCombine" かつ filter.underCardsMin を持つものがあるときだけ真。
-// データ上、それはリビング・ガーゴイルの付与だけ
 function cantCombineFromUnderCardsGrant(state: GameState, sourceInstanceId: string): boolean {
     const source = findInstanceAnywhere(state, sourceInstanceId)
     if (!source) return false
