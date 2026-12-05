@@ -780,8 +780,8 @@ export function cardMatchesSummonPick(c: CardData, pick: CardPick): boolean {
 }
 
 // 召喚するカードに対して有効な symbolWhenSummoning エントリ（件数は count×追加先の数）
-function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData): { color: Color | "summoned"; n: number }[] {
-    const out: { color: Color | "summoned"; n: number }[] = []
+function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData): { color: Color | "summoned" | Color[]; n: number }[] {
+    const out: { color: Color | "summoned" | Color[]; n: number }[] = []
     if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") return out
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
@@ -813,10 +813,12 @@ function summoningSymbolBonus(board: Board, pid: PlayerId, cardData: CardData, c
 }
 
 // color:"summoned"：追加するシンボル1つ1つが、召喚するカードの色のどれとしても数えられる（多色でも総数は増えない。SD24-007・2026-11-29 ユーザー確認）
+// color:Color[]：追加するシンボル1つが、配列のどれか1色として使える（Q5060。BS28-037）。1つのユニットは赤か黄のどちらか1色にだけ使う
 function summonedColorUnits(board: Board, pid: PlayerId, cardData: CardData): SymbolMark[][] {
     const units: SymbolMark[][] = []
     for (const e of activeSummoningSymbolEffects(board, pid, cardData)) {
         if (e.color === "summoned") for (let i = 0; i < e.n; i++) units.push([...cardData.colors])
+        else if (Array.isArray(e.color)) for (let i = 0; i < e.n; i++) units.push([...e.color])
     }
     return units
 }

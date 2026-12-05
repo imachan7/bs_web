@@ -6,7 +6,7 @@ export type EffectDefCost =
           id: string
           kind: "symbolWhenSummoning" // 自分が team／minCost に合うスピリットカードを召喚する時、このカードに color のシンボルを count 個（省略時1）追加する（shared/cost.ts の軽減計算で足す）
           levels: number[] | null
-          color: Color | "summoned" // "summoned"＝追加する各シンボルが、召喚するカードの色のどれとしても数えられる
+          color: Color | "summoned" | Color[] // Color[]＝追加するシンボル1つが、配列のどれか1色として使える（Q5060。BS28-037）
           count?: number
           team?: string
           minCost?: number

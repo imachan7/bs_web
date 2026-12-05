@@ -1,0 +1,722 @@
+[
+ {
+  "cardId": "BS28-054",
+  "name": "炎極天リューマン・バースト",
+  "type": "ultimate",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "ultimate"
+  ],
+  "family": [
+   "次代",
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\n【Uハンド：赤】Lv3･Lv4･Lv5\n自分の手札にある赤のカードがバースト条件を満たしたとき、そのバーストを手札から発動できる。\n(Uハンドは相手の「バーストを発動できない」効果を受けず、ターンに1回しか使えない)\nLv4･Lv5『このアルティメットのアタック時』\n相手のネクサス1つを破壊する。",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS28-054-e1",
+    "kind": "keyword",
+    "keyword": "uHand",
+    "color": "red",
+    "levels": [
+     3,
+     4,
+     5
+    ]
+   },
+   {
+    "id": "BS28-054-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "nexus": "only",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-055",
+  "name": "暗極天イブリース",
+  "type": "ultimate",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "ultimate"
+  ],
+  "family": [
+   "次代",
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4･Lv5『このアルティメットの召喚時』\n自分はデッキから1枚ドローする。\n【Uハンド：紫】Lv3･Lv4･Lv5\n自分の手札にある紫のカードがバースト条件を満たしたとき、そのバーストを手札から発動できる。\n(Uハンドは相手の「バーストを発動できない」効果を受けず、ターンに1回しか使えない)",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS28-055-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS28-055-e2",
+    "kind": "keyword",
+    "keyword": "uHand",
+    "color": "purple",
+    "levels": [
+     3,
+     4,
+     5
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-058",
+  "name": "雷極天サンダー・ウルフ",
+  "type": "ultimate",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "ultimate"
+  ],
+  "family": [
+   "次代",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 9000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "C,U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4『このアルティメットの召喚時』\nボイドからコア2個を自分のリザーブに置く。\n【Uハンド：緑】Lv3･Lv4\n自分の手札にある緑のカードがバースト条件を満たしたとき、そのバーストを手札から発動できる。\n(Uハンドは相手の「バーストは発動できない」効果を受けず、ターンに1回しか使えない)",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS28-058-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     3,
+     4
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "reserve",
+     "count": 2
+    }
+   },
+   {
+    "id": "BS28-058-e2",
+    "kind": "keyword",
+    "keyword": "uHand",
+    "color": "green",
+    "levels": [
+     3,
+     4
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-060",
+  "name": "鋼極天ゴールデン・バッファロー",
+  "type": "ultimate",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "ultimate"
+  ],
+  "family": [
+   "次代",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 12000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 17000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\n【Uハンド：白】Lv3･Lv4･Lv5\n自分の手札にある白のカードがバースト条件を満たしたとき、そのバーストを手札から発動できる。\n(Uハンドは相手の「バーストを発動できない」効果を受けず、ターンに1回しか使えない)\nLv4･Lv5『このアルティメットのブロック時』\n相手のスピリット1体を手札に戻す。",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS28-060-e1",
+    "kind": "keyword",
+    "keyword": "uHand",
+    "color": "white",
+    "levels": [
+     3,
+     4,
+     5
+    ]
+   },
+   {
+    "id": "BS28-060-e2",
+    "kind": "triggered",
+    "trigger": "onBlock",
+    "eventTarget": "ignore",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "return",
+     "to": "hand",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-061",
+  "name": "水極天プリンセス・オト",
+  "type": "ultimate",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "ultimate"
+  ],
+  "family": [
+   "次代",
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 5,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "C,U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\n【Uハンド：黄】Lv3･Lv4･Lv5\n自分の手札にある黄のカードがバースト条件を満たしたとき、そのバーストを手札から発動できる。\n(Uハンドは相手の「バーストは発動できない」効果を受けず、ターンに1回しか使えない)\nLv4･Lv5『相手によるこのアルティメットの破壊時』\n自分の黄のスピリット1体を疲労させることで、このアルティメットは疲労状態でフィールドに残る。",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS28-061-e1",
+    "kind": "keyword",
+    "keyword": "uHand",
+    "color": "yellow",
+    "levels": [
+     3,
+     4,
+     5
+    ]
+   },
+   {
+    "id": "BS28-061-e2",
+    "kind": "reviveOnDestroy",
+    "levels": [
+     4,
+     5
+    ],
+    "scope": "self",
+    "when": {
+     "byOpponent": true
+    },
+    "revived": {
+     "rested": true
+    },
+    "cost": {
+     "exhaustOwnOne": {
+      "color": "yellow"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-064",
+  "name": "獣極天ユキヒョードル",
+  "type": "ultimate",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "ultimate"
+  ],
+  "family": [
+   "次代",
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 14000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\n【Uハンド：青】Lv3･Lv4･Lv5\n自分の手札にある青のカードがバースト条件を満たしたとき、そのバーストを手札から発動できる。\n(Uハンドは相手の「バーストを発動できない」効果を受けず、ターンに1回しか使えない)\nLv4･Lv5『このアルティメットのアタック時』\n自分はデッキから2枚ドローする。その後、自分は手札2枚を破棄する。",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS28-064-e1",
+    "kind": "keyword",
+    "keyword": "uHand",
+    "color": "blue",
+    "levels": [
+     3,
+     4,
+     5
+    ]
+   },
+   {
+    "id": "BS28-064-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 2
+      },
+      {
+       "type": "discard",
+       "from": "hand",
+       "side": "own",
+       "count": 2
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-066",
+  "name": "煌炎の神剣",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分のバーストをセットしたとき、自分はデッキから1枚ドローする。\nこの効果はターンに1回しか使えない。\nLv2\n自分のアルティメットカードがバースト効果で召喚されるとき、召喚条件を無視する。",
+  "effects": [
+   {
+    "id": "BS28-066-e1",
+    "kind": "fieldEvent",
+    "event": "ownBurstSet",
+    "levels": [
+     1,
+     2
+    ],
+    "oncePerTurn": true,
+    "onceScope": "name",
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS28-066-e2",
+    "kind": "summonConditionIgnore",
+    "levels": [
+     2
+    ],
+    "burstOnly": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-037",
+  "name": "カチカチダヌキ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【スピリットソウル：赤/黄】\n自分がアルティメットカードを召喚するとき、このスピリットに[赤]/[黄](赤/黄のシンボル1つ)を追加する。\nLv1･Lv2･Lv3\nこのスピリットの色とシンボルは赤としても扱う。",
+  "effects": [
+   {
+    "id": "BS28-037-e1",
+    "kind": "symbolWhenSummoning",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "color": [
+     "red",
+     "yellow"
+    ],
+    "count": 1,
+    "pick": {
+     "cardType": "ultimate"
+    }
+   },
+   {
+    "id": "BS28-037-e2",
+    "kind": "colorAs",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "colors": [
+     "red"
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-038",
+  "name": "歌姫マール",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3：フラッシュ『お互いのアタックステップ』\nこのスピリットを疲労させることで、バトルしている系統：「詩姫」を持つ自分のスピリット1体をBP+3000する。\nLv3\nこのスピリットは、【シャイニーハーツ】【アブソリューツ】としても扱う。",
+  "effects": [
+   {
+    "id": "BS28-038-e1",
+    "kind": "activated",
+    "timing": "flash",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "cost": {
+     "exhaustSelf": true
+    },
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 3000
+      }
+     ],
+     "duration": "battle",
+     "side": "own",
+     "count": 1,
+     "filter": {
+      "family": "詩姫",
+      "inBattle": true
+     }
+    },
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    }
+   },
+   {
+    "id": "BS28-038-e2",
+    "kind": "grantTeams",
+    "levels": [
+     3
+    ],
+    "target": "self",
+    "teams": [
+     "シャイニーハーツ",
+     "アブソリューツ"
+    ]
+   }
+  ]
+ }
+]

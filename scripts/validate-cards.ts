@@ -97,7 +97,7 @@ const VALID_KINDS = new Set([
     "koboOnBlock", "attackTriggersAsBlockGrant", "summonedExhaustGrant", "millCapBonus", "uTriggerGuard",
     "spiritEffectsDisabledGrant", "magicRepeatGrant", "bofuOnBlock", "bofuChooserSelf", "blockTriggersAsAttackGrant", "lifeDamageMillGuard", "battleSwapSummon",
     "bofuCountBonus", "tenshoSelfCostBonus", "symbolFix", "onMilledFromDeck", "milledMagicToTegamoto", "jugekiOnBlockReplace", "freeSummonFromHandOnLifeDamaged", "deckMillNegate", "summonCostHandDiscardPay", "targetNegateByHandDiscard", "exhaustPreventByPay", "coreFloorByPay", "vanishSaveByPay",
-    "kyoshuSelfExhaustGrant", "coresAs", "colorlessGrant", "summonConditionIgnore", "summonConditionUltimatesAsSpirits", "deckMillStopOnType", "ultimateSymbolAs", "exhaustKindSwitch",
+    "kyoshuSelfExhaustGrant", "coresAs", "colorlessGrant", "summonConditionIgnore", "summonConditionUltimatesAsSpirits", "deckMillStopOnType", "ultimateSymbolAs", "exhaustKindSwitch", "grantTeams",
     "summonNeedsCost", "noFreeSummon", "summonExtraDiscard", "braveFreeSummonByCoreTrash",
     "sokuFreeSummon", "braveTriggerCounter", "triggerCounterFree",
     "trashSymbolReduction", "altSummonFromHand", "braveStatsAs", "trashImmunity", "symbolAddGrant",

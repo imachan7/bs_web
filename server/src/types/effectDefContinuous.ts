@@ -414,6 +414,15 @@ export type EffectDefContinuous =
           levels: null
       }
     | {
+          // 個体に指定チーム名を与える継続効果（colorAs のチーム版。BS28-038）。levels が有効な間、
+          // 対象の teamsAsContinuous へ積み、ownTeamAtLeast・ownAllHaveTeam・ownTeam・matchesTarget の team 絞りが読む
+          id: string
+          kind: "grantTeams"
+          levels: number[] | null
+          target: "self" // 038-2 は発生源自身だけ
+          teams: string[]
+      }
+    | {
           id: string
           kind: "immunityGrant" // target:"self"は発生源自身だけが受けない
           levels: number[] | null
@@ -449,6 +458,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           colorFilter?: Color
           maxPrintedCost?: number // カードに書かれたコストがこの値以下のものだけ（Q19191・Q19197。効果でコストが変わっていても印刷のコストで見る）
+          burstOnly?: true // 指定時はバースト効果による召喚（from === "burst"）のときにだけ効く（BS28-066）
       }
     | {
           // Q22600・Q22601：召喚条件の判定でだけ自分のアルティメットもスピリットに含めて数え、スピリット対象の他効果には当たらない

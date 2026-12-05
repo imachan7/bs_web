@@ -233,6 +233,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
             delete inst.levelCostBonusContinuous
             delete inst.namesAsContinuous
             delete inst.colorsAsContinuous
+            delete inst.teamsAsContinuous
             delete inst.ultimateSymbolAsContinuous
             delete inst.symbolsOverrideContinuous
             delete inst.symbolsAddedContinuous
@@ -587,6 +588,16 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         for (const c of effect.colors) {
                             if (!target.colorsAsContinuous.includes(c)) target.colorsAsContinuous.push(c)
                         }
+                    }
+                    continue
+                }
+                if (effect.kind === "grantTeams") {
+                    // 発生源自身（target:"self"）に指定チームを与える継続効果（colorAs のチーム版。BS28-038）
+                    if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    noteCoverage(effect, "grantTeams")
+                    if (!source.teamsAsContinuous) source.teamsAsContinuous = []
+                    for (const t of effect.teams) {
+                        if (!source.teamsAsContinuous.includes(t)) source.teamsAsContinuous.push(t)
                     }
                     continue
                 }
