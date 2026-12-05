@@ -257,11 +257,9 @@ export interface PendingChoice {
     }
     distributeCores?: {
         // 【烈神速】：トラッシュのコアを1個ずつ好きな場所へ置く待ち（BS16-X03）。action は解決しない。
-        // destinations は options と同順の置き先トークン："reserve"/"self"（このスピリット自身。まだ場にいない）／
-        // 自分のスピリット・ネクサスの instanceId／一括用の "reserve_all"/"self_all"
+        // destinations は options と同順の置き先トークン："reserve"／自分のスピリット・アルティメット・
+        // ネクサスの instanceId／一括用の "reserve_all"。召喚するカード自身は置き先に含まない（Q19299）
         remaining: number // まだ置いていないコアの残数
-        selfCores: number // ここまでに「このスピリット」へ置いた数（召喚時にそのままコアになる）
-        selfMin: number // 「このスピリット」に最低限置く数（Lv1 の維持コア）。配分画面の下限
         destinations: string[]
         handIndex: number
         cardId: string

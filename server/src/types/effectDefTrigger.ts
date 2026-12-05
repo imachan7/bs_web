@@ -10,6 +10,8 @@ export type EffectDefTrigger =
           id: string
           kind: "extraStepAfterAttackStep" // ターン1回・断れない。アタックステップが無いターンは発揮しない
           levels: number[]
+          fixedStep?: "draw" // あれば選択待ちを出さずドローステップを固定で行う
+          condition?: { ownFieldStrictlyOnlyColor: Color } // あれば自分の場がその色1色だけのときだけ
       }
     | {
           id: string
@@ -460,7 +462,9 @@ export type EffectDefTrigger =
           id: string
           kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリットが召喚されたとき、そのカード名が nameIncludes を含めば手札に戻る（強制。同名が複数あればすべて戻る：Q4462）
           levels: null
-          nameIncludes: string
+          nameIncludes?: string
+          family?: FamilyFilter // あれば召喚されたカードの系統で見る（OR は判定を参照）
+          kinds?: ("spirit" | "ultimate")[] // 無ければ ["spirit"]（既存の挙動）
       }
     | {
           id: string

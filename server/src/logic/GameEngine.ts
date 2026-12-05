@@ -1,5 +1,6 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
 import { createSummoned } from "./summonInstance"
+import { summonFreeFromHandIndex } from "./summon"
 import { braveExchangeMode } from "../../../shared/summon"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { takeFromTrash } from "./zones/trash"
@@ -798,9 +799,11 @@ function payOffDestroy(state: GameState, pid: PlayerId, option: SummonPayOffOpti
     destroyCombinedBrave(state, pid, host, brave)
 }
 
-export type ResshinsokuInfo = { handIndex: number; cardId: string; remaining: number; selfCores: number }
+export type ResshinsokuInfo = { handIndex: number; cardId: string; remaining: number }
 
-// 【烈神速】：トラッシュのコアをすべて自分のフィールド/リザーブに好きに置くことで、コストを支払わずに手札から召喚する。置き先は1個ずつ選ばせる（INTERRUPTION_POINTS.md パターンA）
+// 【烈神速】：トラッシュのコアをすべて自分のフィールド/リザーブに好きに置いてから、
+// 通常の召喚と同じ手順で手札から召喚する（Q19299。2026-12-05 ユーザー確定）。
+// 置き先に召喚するカード自身は含まない。置き先は1個ずつ選ばせる（INTERRUPTION_POINTS.md パターンA）
 function doResshinsokuSummon(state: GameState, pid: PlayerId, handIndex: number): string | null {
     const error = validateResshinsokuSummon(state, pid, handIndex)
     if (error) return error
@@ -811,10 +814,10 @@ function doResshinsokuSummon(state: GameState, pid: PlayerId, handIndex: number)
     if (soulCoreInTrash(player)) moveSoulCore(player, { zone: "reserve" })
     const total = player.trashCores
     player.trashCores = 0
-    const info: ResshinsokuInfo = { handIndex, cardId, remaining: total, selfCores: 0 }
-    // 非対話（AI・自動応答）は全部このスピリットに置く（2026-09-22 ユーザー確定）
+    const info: ResshinsokuInfo = { handIndex, cardId, remaining: total }
+    // 非対話（AI・自動応答）は全部リザーブに置く（2026-12-05 ユーザー確定）
     if (!state.interactiveTargets) {
-        info.selfCores = total
+        player.reserve += total
         info.remaining = 0
         return finishResshinsokuSummon(state, pid, info)
     }
@@ -822,34 +825,22 @@ function doResshinsokuSummon(state: GameState, pid: PlayerId, handIndex: number)
     return null
 }
 
-// コアの置き先を1個ぶん聞く。残り1回で最低限必要な数（Lv1維持コア）に届かないときは
-// 選択肢を「このスピリットに置く」だけに絞り、必ず維持コアが足りる状態で召喚できるようにする
+// コアの置き先を1個ぶん聞く。召喚するカード自身は置き先に含まない（Q19299）
 function requestResshinsokuDestination(state: GameState, pid: PlayerId, info: ResshinsokuInfo): void {
     if (info.remaining <= 0) {
         finishResshinsokuSummon(state, pid, info)
         return
     }
     const player = state.players[pid]
-    const card = getCard(info.cardId)
-    const need = summonMinCores(state, pid, card) - info.selfCores
-    const forceSelf = need >= info.remaining
-    const targets = [...player.field.spirits, ...player.field.nexuses]
-    const destinations: string[] = forceSelf ? ["self"] : ["reserve", ...targets.map((t) => t.instanceId), "self"]
-    const options: string[] = forceSelf
-        ? [`${card.name}（このスピリット）に置く`]
-        : [
-              "リザーブに置く",
-              ...targets.map((t) => `${getCard(t.cardId).name}（Lv${String(currentLevel(t).level)}）に置く`),
-              `${card.name}（このスピリット）に置く`,
-          ]
-    if (!forceSelf && info.remaining > 1) {
-        // 維持コアに届いていないうちは「残り全部をリザーブ」を出さない（Lv0 で場に出てしまう。#740）
-        if (need <= 0) {
-            destinations.push("reserve_all")
-            options.push("残り全部をリザーブに置く")
-        }
-        destinations.push("self_all")
-        options.push("残り全部をこのスピリットに置く")
+    const targets = [...battlers(player), ...player.field.nexuses]
+    const destinations: string[] = ["reserve", ...targets.map((t) => t.instanceId)]
+    const options: string[] = [
+        "リザーブに置く",
+        ...targets.map((t) => `${getCard(t.cardId).name}（Lv${String(currentLevel(t).level)}）に置く`),
+    ]
+    if (info.remaining > 1) {
+        destinations.push("reserve_all")
+        options.push("残り全部をリザーブに置く")
     }
     suspend(state, {
         pid,
@@ -862,8 +853,6 @@ function requestResshinsokuDestination(state: GameState, pid: PlayerId, info: Re
         selfInstanceId: null,
         distributeCores: {
             remaining: info.remaining,
-            selfCores: info.selfCores,
-            selfMin: summonMinCores(state, pid, card),
             destinations,
             handIndex: info.handIndex,
             cardId: info.cardId,
@@ -871,11 +860,11 @@ function requestResshinsokuDestination(state: GameState, pid: PlayerId, info: Re
     })
 }
 
-// 置き先ごとの数をまとめて受け取る（配分画面。#740）。合計が残り全部で、このスピリットが維持コアに届くときだけ受け付ける
+// 置き先ごとの数をまとめて受け取る（配分画面。#740）。合計が残り全部のときだけ受け付ける
 export function applyResshinsokuAllocation(
     state: GameState,
     pid: PlayerId,
-    info: ResshinsokuInfo & { destinations: string[]; selfMin: number },
+    info: ResshinsokuInfo & { destinations: string[] },
     allocation: Record<string, number>,
 ): string | null {
     const player = state.players[pid]
@@ -886,17 +875,15 @@ export function applyResshinsokuAllocation(
         total += n
     }
     if (total !== info.remaining) return `コア${String(info.remaining)}個をすべて置いてください`
-    const selfCores = info.selfCores + (allocation["self"] ?? 0)
-    if (selfCores < info.selfMin) return `このスピリットにコアを${String(info.selfMin)}個以上置いてください`
     state.pendingChoice = null
     for (const [dest, n] of Object.entries(allocation)) {
-        if (n === 0 || dest === "self") continue
-        const target = dest === "reserve" ? undefined : findSpirit(player, dest) ?? findNexus(player, dest)
+        if (n === 0) continue
+        const target = dest === "reserve" ? undefined : findBattler(player, dest) ?? findNexus(player, dest)
         if (target) target.cores += n
         else player.reserve += n
     }
-    log(state, `${player.name}はトラッシュのコア${String(info.remaining)}個を置いた（このスピリットに${String(selfCores)}個）。`)
-    requestResshinsokuDestination(state, pid, { handIndex: info.handIndex, cardId: info.cardId, selfCores, remaining: 0 })
+    log(state, `${player.name}はトラッシュのコア${String(info.remaining)}個を置いた。`)
+    requestResshinsokuDestination(state, pid, { handIndex: info.handIndex, cardId: info.cardId, remaining: 0 })
     return null
 }
 
@@ -913,21 +900,12 @@ export function applyResshinsokuDestination(
         requestResshinsokuDestination(state, pid, { ...info, remaining: 0 })
         return
     }
-    if (destination === "self_all") {
-        log(state, `${player.name}はトラッシュのコア${String(info.remaining)}個をこのスピリットに置いた。`)
-        requestResshinsokuDestination(state, pid, { ...info, selfCores: info.selfCores + info.remaining, remaining: 0 })
-        return
-    }
     if (destination === "reserve") {
         player.reserve += 1
         requestResshinsokuDestination(state, pid, { ...info, remaining: info.remaining - 1 })
         return
     }
-    if (destination === "self") {
-        requestResshinsokuDestination(state, pid, { ...info, selfCores: info.selfCores + 1, remaining: info.remaining - 1 })
-        return
-    }
-    const target = findSpirit(player, destination) ?? findNexus(player, destination)
+    const target = findBattler(player, destination) ?? findNexus(player, destination)
     if (target) {
         target.cores += 1
         requestResshinsokuDestination(state, pid, { ...info, remaining: info.remaining - 1 })
@@ -938,32 +916,18 @@ export function applyResshinsokuDestination(
     requestResshinsokuDestination(state, pid, { ...info, remaining: 0 })
 }
 
-// コアの配置がすべて終わったところで実際にスピリットを場に出す。コストも維持コアの支払いも無い（維持コアぶんは「このスピリット」に置かれたコアが兼ねる）。
-// 無償でも相手の転召の祭壇などの余分は払う。割り振りの後に、割り振ったコアも含めたリザーブとフィールドから払う（2026-10-15 ユーザー確認）。
-// 払えるかは割り振りの前に validate 済み（割り振りは場の外のコアを減らさない）。
-// ponytail: トラッシュのコアを割り振ってはじめて払える場合も validate で弾く。要るなら割り振りの選択肢に「場の外に残す数」の下限を足す
-export function finishResshinsokuSummon(state: GameState, pid: PlayerId, info: ResshinsokuInfo, surchargePaid = false): string | null {
+// コアの配置がすべて終わったところで、通常の無償召喚と同じ手順で手札から召喚する（Q19299）。
+// 置くコアはリザーブとフィールドから通常どおり選ぶ。余分（転召の祭壇など）は
+// 配置の後に、配置したコアも含めたリザーブとフィールドから払う（2026-10-15 ユーザー確認）。
+// 払えるかは配置の前に validate 済み（配置は場の外のコアを減らさない）。
+// ponytail: トラッシュのコアを配置してはじめて払える場合も validate で弾く。要るなら配置の選択肢に「場の外に残す数」の下限を足す
+export function finishResshinsokuSummon(state: GameState, pid: PlayerId, info: ResshinsokuInfo): string | null {
     const player = state.players[pid]
     const at = player.hand[info.handIndex] === info.cardId ? info.handIndex : player.hand.lastIndexOf(info.cardId)
     if (at === -1) return null
     noteKeyword(getCard(info.cardId).effects, "resshinsoku")
-    if (!surchargePaid) {
-        const resume = { type: "resshinsokuFinishInternal", handIndex: info.handIndex, cardId: info.cardId, selfCores: info.selfCores } as const
-        if (askSurchargePay(state, pid, getCard(info.cardId), false, 0, resume)) return null
-        payFreeSummonSurcharge(state, pid, getCard(info.cardId))
-    }
-    player.hand.splice(at, 1)
-    const card = getCard(info.cardId)
-    const inst = createSummoned(state, pid, info.cardId, info.selfCores)
-    const logText = `${player.name}は【烈神速】でコストを支払わずに${card.name}を召喚した。`
-    state.summoningInstanceId = inst.instanceId
-    state.summoningFromHand = true
-    if (!state.winner) resolveTensho(state, pid, inst, false, true)
-    if (state.pendingChoice) {
-        pushResumeFrames(state, [{ kind: "placeSummon", pid, inst, reserveDelta: 0, logText, cardName: card.name }])
-        return null
-    }
-    placeSummonedSpirit(state, pid, inst, 0, logText, card.name)
+    summonFreeFromHandIndex(state, pid, "【烈神速】", at)
+    // 通常の召喚と同じく、召喚が終わったらフラッシュの優先権を相手へ渡す
     passFlashPriority(state, pid)
     if (state.winner) state.battle = null
     return null

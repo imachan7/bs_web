@@ -547,7 +547,7 @@ export function startMagic(handIndex: number, card: CardData, timing: "main" | "
 export function tryResolveChoice(instanceId: string): boolean {
     if (!view || !view.pendingChoice) return false
     if (view.pendingChoice.pid !== view.you) return false
-    // 【烈神速】の配分中：押したスピリット／ネクサスに1個置く（ui/coreAllocSheet.ts）
+    // 【烈神速】の配分中：押したスピリット／アルティメット／ネクサスに1個置く（ui/coreAllocSheet.ts）
     if (view.pendingChoice.distributeCores?.destinations.includes(instanceId)) {
         ui.coreAlloc = stepCoreAlloc(view.pendingChoice, ui.coreAlloc ?? {}, instanceId, 1)
         rerender()

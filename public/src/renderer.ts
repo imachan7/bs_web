@@ -207,7 +207,7 @@ export interface UiState {
     combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true } | null // exchange＝合体中のブレイヴの交換（§6.4.1）
     // 増減式の選択（PendingChoice.stepper）でいま表示している数。選択が変わったら null に戻す
     stepper: number | null
-    // 【烈神速】の配分画面で、このスピリット以外の置き先に移した数（ui/coreAllocSheet.ts）
+    // 【烈神速】の配分画面で、置き先に移した数（ui/coreAllocSheet.ts）
     coreAlloc: CoreAlloc | null
     coreAllocOpen: boolean // 配分画面を広げているか（たたむと場のカードを隠さない）
     // バーストを再セットするときの確認待ち（既存のバーストはトラッシュへ送られるため確認をはさむ）
