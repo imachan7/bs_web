@@ -17,7 +17,7 @@ import { soulCoreOnInstance, moveSoulCore, soulCoreLeavesField } from "./soulCor
 import { getAllFamilies, resolveAction } from "./EffectModules"
 import { destroyDenial, hasIndestructibleConstraint } from "./destroyGate"
 
-import { eventBurstsFrame, fireBurstOnEvent, fireEventBursts } from "./keywords/burst"
+import { eventBurstsFrame, fireBurstsForCheck, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, holdDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
@@ -927,14 +927,22 @@ export function fireQueuedDestroyBursts(state: GameState): void {
         }
         // destroyedAsTarget：1体なら cardId を対象として、2体以上なら全員の cardId を候補として渡す（戻す1枚は持ち主が選ぶ。SD23_PLAN 013-1）
         const selfOverride = { pid, ...(members.length === 1 ? { cardId: members[0]!.cardId } : {}) }
-        fireBurstOnEvent(state, pid, "ownSpiritDestroyed", selfOverride, [...colors], undefined, {
-            byOpponentEffect,
-            destroyedBp,
-            costs,
-            members: memberInfos,
-            ...(forbiddenBy !== undefined ? { destroyBurstForbiddenBy: forbiddenBy } : {}),
-            ...(members.length > 1 ? { destroyedCardIds: members.map((m) => m.cardId) } : {}),
-        }, members[0]!.setCardId)
+        // セット済みと手札（Uハンド）の両方を見る。両方とも条件を満たすときは、ターンプレイヤーが順番を選ぶ
+        fireBurstsForCheck(state, {
+            pid,
+            event: "ownSpiritDestroyed",
+            subject: selfOverride,
+            colors: [...colors],
+            info: {
+                byOpponentEffect,
+                destroyedBp,
+                costs,
+                members: memberInfos,
+                ...(forbiddenBy !== undefined ? { destroyBurstForbiddenBy: forbiddenBy } : {}),
+                ...(members.length > 1 ? { destroyedCardIds: members.map((m) => m.cardId) } : {}),
+            },
+            setCardId: members[0]!.setCardId,
+        })
     }
 }
 

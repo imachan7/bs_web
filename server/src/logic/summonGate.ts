@@ -51,19 +51,19 @@ function globalConstraintsOf(state: GameState, pid: PlayerId, type: string, with
 
 // 召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
 // 支払いの前に呼ぶこと。破壊待機のスピリットは場に残っているので countEffectCounter がそのまま数える（A6）
-// summonConditionIgnore（SD28-007）は、バースト効果による召喚（from:"burst"）には効かない（Q19740）
+// summonConditionIgnore（SD28-007）は、バースト効果による召喚（from:"burst"）には効かない（Q19740）。
+// ただし burstOnly:true のエントリ（BS28-066）はその逆で、バースト効果による召喚のときにだけ効く
 export function summonConditionMet(state: GameState, pid: PlayerId, card: CardData, from: SummonAttempt["from"] = "hand"): boolean {
     if (card.summonCondition === undefined) return true
-    if (from !== "burst") {
-        for (const source of effectSources(state, pid)) {
-            for (const effect of getCard(source.cardId).effects) {
-                if (effect.kind !== "summonConditionIgnore") continue
-                if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
-                if (effect.colorFilter !== undefined && !card.colors.includes(effect.colorFilter)) continue
-                if (effect.maxPrintedCost !== undefined && card.cost > effect.maxPrintedCost) continue
-                noteCoverage(effect, "summonConditionIgnore")
-                return true
-            }
+    for (const source of effectSources(state, pid)) {
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "summonConditionIgnore") continue
+            if (effect.burstOnly === true ? from !== "burst" : from === "burst") continue
+            if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+            if (effect.colorFilter !== undefined && !card.colors.includes(effect.colorFilter)) continue
+            if (effect.maxPrintedCost !== undefined && card.cost > effect.maxPrintedCost) continue
+            noteCoverage(effect, "summonConditionIgnore")
+            return true
         }
     }
     let countOwnUltimatesAsSpirits = false

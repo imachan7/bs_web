@@ -71,6 +71,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     batto: { id: "batto", label: "抜刀" },
     shorai: { id: "shorai", label: "招雷" },
     dokuba: { id: "dokuba", label: "毒刃" },
+    uHand: { id: "uHand", label: "Uハンド" },
     onstage: { id: "onstage", label: "オンステージ" },
 }
 
@@ -515,18 +516,27 @@ export function ownFieldOnlyColor(board: Board, pid: PlayerId, color: Color, spi
     })
 }
 
+// 個体が所属するチーム（CardData.team の静的な所属＋grantTeams で付与されたもの）。
+// instFamilies/instColors と同じく個体だけを見る（board/pid は使わないが、
+// team を見る他の関数と同じ並びにするため引数に取る）
+export function instTeams(board: Board, pid: PlayerId, inst: CardInstance): string[] {
+    return [...(card(inst.cardId).team ?? []), ...(inst.teamsAsContinuous ?? [])]
+}
+
 // 自分フィールドに指定チーム（CardData.team）所属のスピリットがcount体以上いるか。
+// grantTeams で付与されたチームも数える（instTeams）
 // 26系「【X】を持つ自分のスピリットがN体以上いるなら」。restedOnly指定時は疲労状態の個体だけを数える。
 // AuraCondition.ownTeamAtLeast（オーラの発動条件）と、triggered/if/step/activated の
 // 効果レベル条件がこの判定を共有する（片側だけ挙動が変わらないように一本化する）
 export function ownTeamAtLeast(board: Board, pid: PlayerId, spec: { team: string; count: number; restedOnly?: true }): boolean {
     const n = board.players[pid].field.spirits.filter(
-        (s) => (card(s.cardId).team ?? []).includes(spec.team) && (spec.restedOnly !== true || s.isRested),
+        (s) => instTeams(board, pid, s).includes(spec.team) && (spec.restedOnly !== true || s.isRested),
     ).length
     return n >= spec.count
 }
 
 // 自分のフィールドのスピリット/ネクサスが1体以上あり、そのすべてが指定チーム（CardData.team）に所属するか。
+// grantTeams で付与されたチームも数える（instTeams）
 // 26系「自分のスピリット/ネクサスすべてが【X】を持つなら」。0体では不成立とする簡略化
 // （正式ルールでは空欄場で「すべてが〜」は空虚な真で成立するが、1体以上要求のほうが文言の趣旨に沿う）。
 // 破壊・消滅の待機の個体は「破壊された」側なので判定から除く
@@ -535,7 +545,7 @@ export function ownAllHaveTeam(board: Board, pid: PlayerId, team: string): boole
     const own = board.players[pid]
     const insts = [...own.field.spirits, ...own.field.nexuses].filter((inst) => !isTrashWaiting(inst))
     if (insts.length === 0) return false
-    return insts.every((inst) => (card(inst.cardId).team ?? []).includes(team))
+    return insts.every((inst) => instTeams(board, pid, inst).includes(team))
 }
 
 export function ownAllHaveFamily(board: Board, pid: PlayerId, family: string): boolean {

@@ -106,6 +106,7 @@ export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     bunshin: { label: "分身", caption: "分身スピリット展開", color: "#36A868", style: "speed" },
     meisai: { label: "迷彩", caption: "対象選択耐性", color: "#6A9E7D", style: "shield" },
     zofuku: { label: "増幅", caption: "効果増幅", color: "#D95A38", style: "awaken" },
+    uHand: { label: "Uハンド", caption: "手札からバースト発動", color: "#E6A635", style: "awaken" },
     suiryu: { label: "水流", caption: "蒼海効果発動", color: "#3286CC", style: "crush" },
     chimei: { label: "地鳴", caption: "大地振動", color: "#B87A3A", style: "clash" },
     soryo: { label: "操霊", caption: "冥界の霊力操作", color: "#8A4EC2", style: "curse" },
