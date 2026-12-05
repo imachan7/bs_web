@@ -477,6 +477,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           familyFilter?: FamilyFilter // 省略＝自分のアルティメットすべて（P14-X02）
           color: Color
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS28-063）
       }
     | {
           // この合体スピリットの「相手への疲労効果」の対象をスピリットからアルティメットに、効果ごとの確認つきで変える（SD28-006）
@@ -507,6 +508,7 @@ export type EffectDefContinuous =
           treatAs: number | "max" | "coresScaled" | { plus: number } // 数値=固定／"max"=対象カードの最高Lv（対象ごとに算出）／"coresScaled"=コア数で換算／{plus:N}=相対（2026-08-25確認で「文字どおり」）。⚠️相対シフトは最高Lvで頭打ち（レベル定義が無いとlevelOfが黙って無視し効果が無言で消える）
           costMinFilter?: number
           nameContains?: string
+          nameExcludes?: string[] // カード名がこのいずれかに完全一致するものを対象から除く（「[カード名]以外の」。BS28-X08）
           keywordFilter?: Keyword // target:"opponentBlockersOfOwnKeyword"では「このキーワードを持つ自分のスピリットをブロックしている相手」を指す。ラベル系キーワード（【連鎖】等）は現在Lvで「持つ」（Q774）
           attackerOnly?: true // 対象をいまアタックしている個体（board.battle.attackerInstanceId）だけに絞る（「〜がアタックしたとき、そのスピリットは」の継続版。BS19-096）
           familyFilter?: FamilyFilter

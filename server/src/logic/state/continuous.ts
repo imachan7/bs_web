@@ -23,6 +23,7 @@ import {
     instIsVanilla,
     isVirtualSource,
     cardNameContains,
+    cardNameIs,
     matchesTarget, fieldCandidates,
     timedContentsOn,
     timedRecordsOn,
@@ -146,7 +147,8 @@ function applyTimedCopies(state: GameState): void {
             if (c.type === "lifeCap") inst.lifeCapThisTurn = Math.min(inst.lifeCapThisTurn ?? Number.POSITIVE_INFINITY, c.max)
         }
     }
-    // 「すべて」（rule 記録）の免疫は、記録を出した後に場に出たスピリットにも掛かる
+    // 「すべて」（rule 記録）の免疫は、記録を出した後に場に出たスピリットにも掛かる。
+    // 走査は battlers（スピリット＋アルティメット）で、filter の kinds が絞る（省くとスピリットだけ。BS28-059）
     for (const r of state.timedEffects) {
         if (r.target.kind !== "rule") continue
         const t = r.target
@@ -154,7 +156,7 @@ function applyTimedCopies(state: GameState): void {
             if (c.type !== "immune") continue
             for (const pid of ["p1", "p2"] as PlayerId[]) {
                 if (t.pid !== undefined && t.pid !== pid) continue
-                for (const inst of state.players[pid].field.spirits) {
+                for (const inst of battlers(state.players[pid])) {
                     if (matchesTarget(state, pid, inst, t.filter, t.selfInstanceId)) grantImmune(inst, c)
                 }
             }
@@ -824,13 +826,13 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 if (effect.whileCombined === true && !instIsCombined(source)) continue
                 if (
                     effect.sourceMinLevel !== undefined &&
-                    rawLevel(source) < effect.sourceMinLevel
+                    (source.timedLevel ?? rawLevel(source)) < effect.sourceMinLevel
                 ) {
                     continue
                 }
                 if (
                     effect.sourceLevels !== undefined &&
-                    !effect.sourceLevels.includes(rawLevel(source))
+                    !effect.sourceLevels.includes(source.timedLevel ?? rawLevel(source))
                 ) {
                     continue
                 }
@@ -938,6 +940,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     const subjects = [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
                     for (const spirit of subjects) {
                         if (effect.attackerOnly && spirit.instanceId !== state.battle?.attackerInstanceId) continue
+                        if (effect.nameExcludes !== undefined && effect.nameExcludes.some((n) => cardNameIs(spirit, n))) continue
                         const hasStaticKeyword =
                             getCard(spirit.cardId).effects.some((e) => e.kind === "keyword" && e.outsideFieldOnly !== true && e.keyword === effect.keywordFilter) ||
                             (effect.keywordFilter !== undefined && LABELED_KEYWORDS.has(effect.keywordFilter) && spiritHasLabeledKeyword(state, pid, spirit, effect.keywordFilter))
@@ -955,6 +958,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     for (const spirit of subjects) {
                         if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
                         if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
+                        if (effect.nameExcludes !== undefined && effect.nameExcludes.some((n) => cardNameIs(spirit, n))) continue
                         noteCoverage(effect, "levelAs")
                         spirit.levelAsContinuous = resolveTreatAs(effect.treatAs, spirit)
                     }

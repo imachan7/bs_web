@@ -1,0 +1,451 @@
+[
+  {
+    "cardId": "BS28-X03",
+    "name": "アルティメット・ムゲンドラゴン",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "極竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 11000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 19000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 27000
+      },
+      {
+        "level": 6,
+        "cores": 7,
+        "bp": 30000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分のアルティメット1体以上】\n【WUトリガー】Lv3･Lv4･Lv5･Lv6『このアルティメットのアタック時』\nヒットしたUトリガー1回につき、このアルティメットに赤のシンボル1つを追加する。\n【ダブルヒット】：さらに、Uトリガーが2回ヒットしたら、BP5000以下の相手のスピリットすべてを破壊する。\n(WUトリガー：相手デッキの上から2枚をトラッシュに置く。それらのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5･Lv6【Uエナジー】『自分のアタックステップ』\nカード名：「アルティメット・ムゲンドラゴン」以外の系統：「新生」/「次代」を持つ自分のアルティメットすべてに、赤のシンボル1つを追加する。",
+    "summonConditionText": "自分のアルティメット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "kinds": [
+            "ultimate"
+          ]
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS28-X03-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5,
+          6
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 2,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "symbolAdd",
+                  "color": "red",
+                  "countCounter": "uTriggerHits"
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 2,
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "all": true,
+                  "filter": {
+                    "maxBp": 5000
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS28-X03-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          4,
+          5,
+          6
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": [
+            "新生",
+            "次代"
+          ],
+          "kinds": [
+            "ultimate"
+          ],
+          "nameExcludes": [
+            "アルティメット・ムゲンドラゴン"
+          ]
+        },
+        "color": "red",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS28-X08",
+    "name": "アルティメット・ドライアン",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "極竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 17000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 25000
+      },
+      {
+        "level": 6,
+        "cores": 7,
+        "bp": 28000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分のアルティメット1体以上】\n【WUトリガー】Lv3･Lv4･Lv5･Lv6『このアルティメットのアタック時』\nヒットしたUトリガー1回につき、このアルティメットのLvを1つ上のものとして扱う。\n【ダブルヒット】：Uトリガーが2回ヒットしたら、さらに、このアルティメットは回復する。\n(WUトリガー：相手デッキの上から2枚をトラッシュに置く。それらのカードのコストが、このアルティメットより低ければヒットとする)\nLv6『自分のアタックステップ』\n[アルティメット・ドライアン]以外の自分のアルティメットすべてを、そのアルティメットが持つ最高Lvとして扱う。",
+    "summonConditionText": "自分のアルティメット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "kinds": [
+            "ultimate"
+          ]
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS28-X08-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5,
+          6
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 2,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "level",
+                  "upCounter": "uTriggerHits"
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 2,
+              "actions": [
+                {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS28-X08-e2",
+        "kind": "levelAs",
+        "levels": null,
+        "target": "ownSpiritsByFamily",
+        "kinds": [
+          "ultimate"
+        ],
+        "treatAs": "max",
+        "phase": "attack",
+        "turn": "own",
+        "sourceLevels": [
+          6
+        ],
+        "nameExcludes": [
+          "アルティメット・ドライアン"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS28-059",
+    "name": "アルティメット・ジェロニモンド",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "巨獣"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：自分の白スピリット1体以上】\nLv3･Lv4\nお互いのデッキは破棄されない。\n【Uトリガー】Lv4『相手のアタックステップ開始時』\nUトリガーがヒットしたとき、このターンの間、自分のアルティメットすべては、相手のマジックの効果を受けない。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の白スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "white"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS28-059-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          3,
+          4
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "BS28-059-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "immune",
+                  "against": [
+                    "magic"
+                  ]
+                }
+              ],
+              "duration": "turn",
+              "all": true,
+              "side": "own",
+              "filter": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS28-063",
+    "name": "アルティメット・エルギニアス",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue",
+      "red",
+      "red"
+    ],
+    "family": [
+      "新生",
+      "戦獣"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤/青スピリット1体以上】\nLv3･Lv4『自分のメインステップ』\n自分の究極シンボルすべてを赤/青のシンボルとしても扱う。\n【Uトリガー】Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、コスト7以下の相手のスピリット1体を破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤/青スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": [
+            "red",
+            "blue"
+          ]
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS28-063-e1a",
+        "kind": "ultimateSymbolAs",
+        "levels": [
+          3,
+          4
+        ],
+        "color": "red",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS28-063-e1b",
+        "kind": "ultimateSymbolAs",
+        "levels": [
+          3,
+          4
+        ],
+        "color": "blue",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS28-063-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 7
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
