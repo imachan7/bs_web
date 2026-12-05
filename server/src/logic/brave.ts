@@ -53,6 +53,12 @@ export function attachBrave(state: GameState, pid: PlayerId, host: CardInstance,
     // ブレイヴが載せていたコアは必ず一度ホストの上に置く（ブレイヴQ&A Q6。BRAVE.md §6 末尾）
     host.cores += brave.cores
     brave.cores = 0
+    // スピリット状態のブレイヴの下にあったカードは、合体したスピリットの下へ移す
+    // （ルールQ&A【毒刃】編 Q890。分離してもホストの下に残り（Q891）、破壊されてもホストと一緒にトラッシュへ行く（Q892））
+    if ((brave.underCards?.length ?? 0) > 0) {
+        host.underCards = [...(host.underCards ?? []), ...brave.underCards!]
+        delete brave.underCards
+    }
     host.braveRefs = [...(host.braveRefs ?? []), { slot: "single", instanceId: brave.instanceId }]
     // 合体時の疲労合成：どちらかが疲労状態なら合体スピリットは疲労状態（§1.3）
     host.isRested = host.isRested || brave.isRested
