@@ -83,7 +83,7 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
     // handUse（手札からの発揮）はバーストエリアを経由せず、発動でもないので後始末と「バースト発動後」の誘発を飛ばす
     if (frame.handUse) return
     if (frame.stage !== "notify") {
-        finishBurstActivation(state, frame.pid, frame.cardId, frame.actionType, { ...(frame.toHand ? { toHand: true as const } : {}), ...(frame.fromHand ? { fromHand: true as const } : {}) })
+        finishBurstActivation(state, frame.pid, frame.cardId, frame.actionType, { ...(frame.toHand ? { toHand: true as const } : {}), ...(frame.fromHand ? { fromHand: true as const } : {}), ...(frame.conditionFailed ? { conditionFailed: true as const } : {}) })
     }
     fireOwnBurstActivated(state, frame.pid, new Set(frame.before), frame.cardId)
 }
@@ -97,16 +97,16 @@ export function finishBurstActivation(
     pid: PlayerId,
     cardId: string,
     actionType: EffectAction["type"],
-    opts?: { toHand?: true; fromHand?: true }, // returnSelfToHandAfter（docs/design/BURST.md）：既定の行き先（トラッシュ）を上書きして手札へ戻す（BS14-X02）
+    opts?: { toHand?: true; fromHand?: true; conditionFailed?: true }, // returnSelfToHandAfter（docs/design/BURST.md）：既定の行き先（トラッシュ）を上書きして手札へ戻す（BS14-X02）。conditionFailed＝【Uハンド】で発動したバーストの条件が適用の時点で満たされなかった（Q902）：元の状態（手札）に戻す
 ): void {
     const player = state.players[pid]
     if (opts?.fromHand) {
         // 【Uハンド】：宣言の時点で手札から抜いているので、スロットには触れない。
         // 召喚が成功していれば場にあり、効果で手札・トラッシュへ移っていればそこにあるので、どこかにあれば何もしない。
-        // どこにも無ければ（不発の召喚など）既定どおりトラッシュへ。toHand なら手札へ戻す
+        // どこにも無ければ（不発の召喚など）既定どおりトラッシュへ。toHand・conditionFailed なら手札へ戻す
         const onField = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses, ...player.field.combinedBraves].some((s) => s.cardId === cardId)
         if (onField || player.hand.includes(cardId) || player.trashCards.includes(cardId)) return
-        if (opts?.toHand && !handGainDenial(state, { pid: pid, from: "other", cause: "effect" })) {
+        if ((opts?.toHand || opts?.conditionFailed) && !handGainDenial(state, { pid: pid, from: "other", cause: "effect" })) {
             player.hand.push(cardId)
             log(state, `${player.name}の${getCard(cardId).name}はバーストとして発動し、手札に戻った。`)
             notifyHandGained(state, pid, 1)
@@ -645,8 +645,8 @@ export function fireUHandOnEvent(
 }
 
 // 1つの出来事に対するバースト判定（セット済み＋手札の両方）。両方とも条件を満たすときは、
-// ターンプレイヤーが同時発揮の順番を選ぶ（TIMING_CHART §0 の resolveInOrder・askOrder を使い回す。
-// 順番の質問はターンプレイヤーへ行くので、ラベルにカード名は載せない＝両方のカードは宣言まで非公開）。
+// 発動する本人が1つずつ宣言する（Q896・Q900。同時発揮の順番ではなく、発動する本人が選ぶ）。
+// 順番の質問は発動する本人（check.pid）へ行く。ラベルにカード名は載せない＝セット済みのカードは宣言まで非公開。
 // source が付いたチェックは、その出所だけを見る（resolveInOrder の再開用）
 export function fireBurstsForCheck(state: GameState, check: EventBurstCheck): void {
     // opponentHandAdded は、同じ効果の中の2回目以降に増えた枚数を宣言済みの分へ足す（2枚引いてさらに2枚引けば4。Q26608）。
@@ -677,7 +677,7 @@ export function fireBurstsForCheck(state: GameState, check: EventBurstCheck): vo
                 resolve: (source) => fireBurstsForCheck(state, { ...check, source }),
                 frame: (source) => eventBurstsFrame(state, [{ ...check, source }]),
                 askOrder: {
-                    pid: state.turnPlayer,
+                    pid: check.pid,
                     label: (source) => (source === "set" ? "セット済みのバースト" : "手札のバースト"),
                     key: (source) => source,
                 },
@@ -734,9 +734,14 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     // 宣言から適用までに効果の条件を満たさなくなっても、発動は取り消されない。action の解決だけを飛ばす
     // （「このスピリットカードを召喚する」等も発揮せず、finishBurstActivation の既定どおりトラッシュへ置かれる）
     const blocked = burstEffectBlocked(state, d.pid, d.cardId)
-    // destroyedMinBp：破壊の出来事の BP が足りなければ不発（トラッシュへ。発動自体は取り消されない）
+    // destroyedMinBp：破壊の出来事の BP が足りなければ不発（発動自体は取り消されない）。
+    // バースト条件（effect.condition・destroyedMinBp）が適用の時点で満たされなければ、【Uハンド】で
+    // 発動したバーストは元の状態（手札）に戻す（Q899・Q902）。「バースト効果を発揮できない」
+    // （blocked・Q905）は別で、そちらはトラッシュへ行く
     const minBpMet = effect.destroyedMinBp === undefined || (d.destroyedBp ?? 0) >= effect.destroyedMinBp
-    const baseAction: EffectAction = burstConditionMet(state, d.pid, effect.condition, d.members) && !blocked && minBpMet ? markPayConfirmed(effect.action) : { type: "noop" }
+    const conditionMet = burstConditionMet(state, d.pid, effect.condition, d.members)
+    const conditionFailed = !conditionMet || !minBpMet
+    const baseAction: EffectAction = conditionMet && !blocked && minBpMet ? markPayConfirmed(effect.action) : { type: "noop" }
     const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstEventCount(d.destroyedCardIds ? withEventCards(baseAction, d.destroyedCardIds) : baseAction, d.eventCount))
     const before = fieldInstanceIdsOf(state, d.pid)
     // EffectCounter "burstEventCost"・条件 {burstDestroyedColor} などが読む出来事の情報。別の宣言の値と混ざらないよう、適用の直前に立てる
@@ -760,6 +765,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
         ...(effect.returnSelfToHandAfter ? { toHand: true as const } : {}),
         ...(d.alsoDraw ? { alsoDraw: true as const } : {}),
         ...(d.fromHand ? { fromHand: true as const } : {}),
+        ...(d.fromHand && conditionFailed ? { conditionFailed: true as const } : {}),
         before: [...before],
     })
 }

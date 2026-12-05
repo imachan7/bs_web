@@ -2,9 +2,11 @@
 // 新しく足した部品だけを、動く場面と動かない場面で確認する。
 import {
     act,
+    applyDeclaredBursts,
     assert,
     createGame,
     createInstance,
+    destroySpirit,
     getCard,
     giveTimedToPlayer,
     refreshLevelAsOverrides,
@@ -14,13 +16,18 @@ import {
 import type { GameState, PlayerId } from "./helpers"
 import { effectiveCost } from "../../shared/cost"
 import { instTeams, ownTeamAtLeast } from "../../shared/rules/level"
-import { placeBurst } from "../../server/src/logic/EffectModules"
+import { fireEventBursts, placeBurst } from "../../server/src/logic/EffectModules"
+import { destroySpirit as destroySpiritRaw } from "../../server/src/logic/removal"
 
 const ULT54 = "BS28-054" // 炎極天リューマン・バースト（赤・【Uハンド】：赤）
 const HAND_BURST = "BS24-008" // エクリプス・ドラゴン（赤・バースト：自分のライフ減少後→召喚）
 const HAND_BURST2 = "BS16-X01" // 爆炎の覇王ロード・ドラゴン・バゼル（赤・バースト：自分のライフ減少後→召喚）
 const NONRED = "SJ14-25" // アルティメット・グレイザー（白・バースト：自分のライフ減少後→召喚）
 const ULT21 = "SJ14-21" // アルティメット・ロード・ドラゴン（赤・バースト：自分のライフ減少後→召喚。召喚条件：自分の赤/白スピリット1体以上）
+const SUSANO = "BS17-X01" // 天剣の覇王ジーク・スサノ・フリード（赤・バースト：自分のライフ減少後、ライフ3以下→召喚）
+const INTI = "X013" // 黄金皇ロード・ドラゴン・インティ（赤・バースト：相手による自分のスピリット破壊後、BP7000以上→召喚）
+const FLAME = "SD25-006" // フレイムブラスト（赤・バースト：相手による自分のスピリット破壊後→2枚ドロー）
+const MINGO = "BS18-015" // タワーミンゴ（Lv2『破壊時』手札5枚以上なら疲労状態でフィールドに残る）
 const NEXUS66 = "BS28-066" // 煌炎の神剣
 const DANUKI = "BS28-037" // カチカチダヌキ
 const MARL = "BS28-038" // 歌姫マール
@@ -144,7 +151,7 @@ console.log("=== N1-4. 【Uハンド】：同じターンの2回目は発動し�
     assert(!onField(s, "p1", HAND_BURST2), "2枚目は召喚されない")
 }
 
-console.log("=== N1-5. 【Uハンド】：セット済みと手札の両方が発動するとき、順番をプレイヤーが選ぶ（成立） ===")
+console.log("=== N1-5. 【Uハンド】：セット済みと手札の両方が発動するとき、順番を発動する本人が選ぶ（Q896・Q900） ===")
 {
     const s = game("n1-order", true)
     put(s, "p1", ULT54, 1)
@@ -153,12 +160,14 @@ console.log("=== N1-5. 【Uハンド】：セット済みと手札の両方が�
     const atk = put(s, "p2", VANILLA, 1)
     attackAndTakeLife(s, atk)
     assert(s.pendingChoice?.prompt === "同時に発揮する効果があります。どれから解決しますか？", "順番の質問が出る")
+    assert(s.pendingChoice?.pid === "p1", "順番は発動する本人が選ぶ（相手のアタックでライフが減った場面でも、ターンプレイヤーでない）")
     assert(
         (s.pendingChoice?.options ?? []).includes("1. セット済みのバースト") &&
             (s.pendingChoice?.options ?? []).includes("2. 手札のバースト"),
         "選択肢は出所のラベル（カード名は出ない）",
     )
-    assert(act(s, "p2", { type: "resolveChoice", option: "2. 手札のバースト" }) === null, "手札のバーストから解決するを選ぶ")
+    assert(act(s, "p2", { type: "resolveChoice", option: "2. 手札のバースト" }) !== null, "ターンプレイヤーは順番を選べない")
+    assert(act(s, "p1", { type: "resolveChoice", option: "2. 手札のバースト" }) === null, "手札のバーストから解決するを選ぶ")
     assert(
         (s.pendingChoice?.prompt ?? "").includes("エクリプス・ドラゴン") &&
             (s.pendingChoice?.prompt ?? "").includes("手札のバースト"),
@@ -211,6 +220,82 @@ console.log("=== N1-7. 【Uハンド】：手札からの発動でも「自分�
     attackAndTakeLife(s, atk)
     assert(s.players.p1.field.spirits.find((x) => x.cardId === MONK)?.isRested === false, "自分のバースト発動後が発火してモンク・ドラゴンが回復した")
     assert(s.players.p1.field.spirits.some((x) => x.cardId === MONK), "モンク・ドラゴンは場に残る")
+}
+
+console.log("=== N1-8. 【Uハンド】：宣言後にアルティメットが場を離れても発動はそのまま（Q902） ===")
+{
+    const s = game("n1-q902a")
+    const ult = put(s, "p1", ULT54, 1)
+    s.players.p1.hand = [HAND_BURST]
+    fireEventBursts(s, [{ pid: "p1", event: "ownLifeDamaged" }])
+    assert(s.declaredBursts?.length === 1, "手札のバーストが宣言される")
+    assert(!s.players.p1.hand.includes(HAND_BURST), "宣言の時点で手札から抜かれている")
+    assert(destroySpiritRaw(s, "p1", ult.instanceId) === true, "アルティメットが破壊される")
+    assert(!onField(s, "p1", ULT54), "アルティメットは場を離れた")
+    applyDeclaredBursts(s)
+    assert(onField(s, "p1", HAND_BURST), "アルティメットが場を離れてもバーストは召喚される")
+    assert(!s.players.p1.hand.includes(HAND_BURST), "手札に戻ってはいない")
+}
+
+console.log("=== N1-9. 【Uハンド】：破壊されたスピリットがトラッシュに置かれなかったらバーストは宣言されない（Q899） ===")
+{
+    const s = game("n1-q899")
+    put(s, "p1", ULT54, 1)
+    const mingo = put(s, "p1", MINGO, 3)
+    s.players.p1.hand = [FLAME, VANILLA, VANILLA, VANILLA, VANILLA]
+    assert(destroySpirit(s, "p1", mingo.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" }) === true, "相手の効果でタワーミンゴが破壊される")
+    assert(onField(s, "p1", MINGO), "タワーミンゴはフィールドに残る")
+    assert(s.players.p1.field.spirits.find((x) => x.cardId === MINGO)?.isRested === true, "疲労状態で残る")
+    assert(s.players.p1.hand.includes(FLAME), "バーストは宣言されず手札に残る")
+    assert((s.declaredBursts?.length ?? 0) === 0, "宣言されたバーストはない")
+    assert(s.players.p1.uHandUsedThisTurn === undefined, "ターンに1回は消費されていない")
+}
+
+console.log("=== N1-10. 【Uハンド】：バースト条件が崩れたら発動したバーストは手札に戻る（Q902） ===")
+{
+    const s = game("n1-q902b")
+    put(s, "p1", ULT54, 1)
+    s.players.p1.hand = [SUSANO]
+    s.players.p1.life = 3
+    fireEventBursts(s, [{ pid: "p1", event: "ownLifeDamaged" }])
+    assert(s.declaredBursts?.length === 1, "ライフ3以下でバーストが宣言される")
+    assert(!s.players.p1.hand.includes(SUSANO), "宣言の時点で手札から抜かれている")
+    s.players.p1.life = 4
+    applyDeclaredBursts(s)
+    assert(s.players.p1.hand.includes(SUSANO), "条件が崩れたらバーストは手札に戻る")
+    assert(!onField(s, "p1", SUSANO), "召喚はされない")
+    assert(!s.players.p1.trashCards.includes(SUSANO), "トラッシュには行かない")
+}
+
+console.log("=== N1-11. 【Uハンド】：破壊されたスピリットのBPが条件を満たさないときも手札に戻る（Q902） ===")
+{
+    const s = game("n1-q902b-minbp")
+    put(s, "p1", ULT54, 1)
+    s.players.p1.hand = [INTI]
+    fireEventBursts(s, [{ pid: "p1", event: "ownSpiritDestroyed", info: { byOpponentEffect: true, destroyedBp: 5000 } }])
+    assert(s.declaredBursts?.length === 1, "BP7000未満でも宣言される（BP条件は適用の時点で判定）")
+    assert(!s.players.p1.hand.includes(INTI), "宣言の時点で手札から抜かれている")
+    applyDeclaredBursts(s)
+    assert(s.players.p1.hand.includes(INTI), "BP条件を満たさないバーストは手札に戻る")
+    assert(!onField(s, "p1", INTI), "召喚はされない")
+    assert(!s.players.p1.trashCards.includes(INTI), "トラッシュには行かない")
+}
+
+console.log("=== N1-12. 【Uハンド】：「バースト効果を発揮できない」の下では効果は発揮されずトラッシュへ（Q905） ===")
+{
+    const s = game("n1-q905")
+    put(s, "p1", ULT54, 1)
+    s.players.p1.hand = [HAND_BURST]
+    const atk = put(s, "p2", VANILLA, 1)
+    assert(act(s, "p1", { type: "endTurn" }) === null, "p1のターンを終了")
+    assert(act(s, "p2", { type: "nextPhase" }) === null, "p2はアタックステップへ")
+    giveTimedToPlayer(s, "p1", { type: "playerRule", rule: { type: "noBurstEffectForPid" } }, "turn")
+    assert(act(s, "p2", { type: "attack", instanceId: atk.instanceId }) === null, "アタックできる")
+    assert(takeLifeAndResolve(s, "p1") === null, "p1はライフで受ける")
+    assert(!onField(s, "p1", HAND_BURST), "バースト効果は発揮されない")
+    assert(s.players.p1.trashCards.includes(HAND_BURST), "発動したバーストはトラッシュへ行く")
+    assert(!s.players.p1.hand.includes(HAND_BURST), "手札には戻らない")
+    assert(s.players.p1.uHandUsedThisTurn === s.turn, "宣言した時点でターンに1回を使っている")
 }
 
 console.log("=== F2-1. 煌炎の神剣Lv2：バースト召喚では召喚条件を無視できる（成立） ===")
