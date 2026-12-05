@@ -7,6 +7,7 @@ import type { CardInstance, Color, SymbolMark, GameState, PlayerId, ResolvedTarg
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, rawLevel } from "../GameState"
 import { ownFieldSymbolColors } from "../../../../shared/cost"
 import { entryActive } from "../../../../shared/rules/effectStop"
+import { continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
 import { matchesPick } from "../actions/revealAction"
 import {
@@ -505,7 +506,9 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         continue
                     }
                     const targetPids: PlayerId[] = effect.target === "opponentAll" ? [opponentOf(pid)] : effect.target === "bothAll" ? ["p1", "p2"] : [pid]
-                    for (const targetPid of targetPids) for (const spirit of state.players[targetPid].field.spirits) {
+                    // filter.kinds に "ultimate" があればアルティメットも走査する（levelAs の分岐と同じ形。省略時はスピリットだけ）
+                    const kindList = (effect.filter as unknown as ResolvedTargetFilter | undefined)?.kinds ?? ["spirit"]
+                    for (const targetPid of targetPids) for (const spirit of [...(kindList.includes("spirit") ? state.players[targetPid].field.spirits : []), ...(kindList.includes("ultimate") ? state.players[targetPid].field.ultimates : [])]) {
                         if (effect.filter && !matchesTarget(state, targetPid, spirit, effect.filter as unknown as ResolvedTargetFilter, source.instanceId)) continue
                         if (
                             effect.familyFilter &&
@@ -513,6 +516,8 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         ) {
                             continue
                         }
+                        // 【装甲】などで防げる対象は飛ばす（Q5012。constraintGrant の opponentAll 経路と同じ呼び方）
+                        if (!continuousEffectReaches(state, targetPid, spirit, { pid, type: "spirit", colors: instColors(source), instanceId: source.instanceId })) continue
                         // 【転召】を持たない相手のみ。除外判定にはこのスピリットの静的キーワードだけを見る
                         // （spiritHasKeyword は effectsDisabledContinuous を見るため、ここで使うと
                         //   「無効化したせいでキーワードが消え、次の再構築でも無効化され続ける」自己参照になる）

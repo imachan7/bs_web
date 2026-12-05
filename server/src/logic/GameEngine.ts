@@ -35,7 +35,7 @@ import {
 } from "./GameState"
 import { endTurn, toAttackPhase } from "./PhaseManager"
 import { fireQueuedDestroyBursts } from "./removal"
-import { destroyCombinedBrave } from "./brave"
+import { destroyCombinedBrave, separateBravesCantCombine } from "./brave"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
 import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash } from "./soulCore"
@@ -161,6 +161,7 @@ function settleAfterResolution(state: GameState): void {
     // 維持コアを下回った個体の掃除（refreshLevelAsOverrides の後に置くこと）
     sweepLevelCostDepletion(state)
     separateBravesLostCondition(state)
+    separateBravesCantCombine(state)
     separateBravesOverLimit(state)
     if (trashSpiritStateBravesWhenForbidden(state)) refreshLevelAsOverrides(state)
     // バウンス待機カードは選択待ちが無くなった時点で手札／デッキへ移す。resolveAction を通らない経路（エンドステップのデッキ下戻し・召喚時の入れ替え）の安全網
