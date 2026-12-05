@@ -81,7 +81,7 @@ console.log("=== F17-1 BS28-044：ライフ3でバースト。BP6000のスピリ
     assert(s.players.p2.field.spirits.some((x) => x.cardId === CANON), "カノンが無償で召喚される")
 }
 
-console.log("=== F17-2 BS28-044：ライフ4以上なら BP- も破壊も無いが、カノンは召喚される ===")
+console.log("=== F17-2 BS28-044：ライフ4以上なら BP- も破壊も無く、カノンも召喚されない ===")
 {
     const s = game("p1278-f17-2")
     s.players.p2.life = 4
@@ -94,7 +94,7 @@ console.log("=== F17-2 BS28-044：ライフ4以上なら BP- も破壊も無い�
     assert(s.players.p1.field.ultimates.some((x) => x.instanceId === ult8.instanceId), "ライフ4以上ではアルティメットは破壊されない")
     assert(effectiveBp(s, "p1", spirit6) === 6000, "ライフ4以上では BP も下がらない")
     assert(effectiveBp(s, "p1", ult8) === 8000, "ライフ4以上ではアルティメットの BP も下がらない")
-    assert(s.players.p2.field.spirits.some((x) => x.cardId === CANON), "ライフ4以上でもカノンは召喚される")
+    assert(!s.players.p2.field.spirits.some((x) => x.cardId === CANON), "ライフ4以上ではカノンは召喚されない")
 }
 
 console.log("=== F17-3 BS28-044：BP12000 のスピリットは BP2000 になり破壊されない ===")

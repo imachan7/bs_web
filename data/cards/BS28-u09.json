@@ -9,52 +9,47 @@
   "effects": [
    {
     "action": {
-     "actions": [
-      {
-       "cond": {
-        "atMost": 3,
-        "count": "ownLife"
+     "cond": {
+      "atMost": 3,
+      "count": "ownLife"
+     },
+     "then": {
+      "actions": [
+       {
+        "all": true,
+        "amount": 10000,
+        "filter": {
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        },
+        "onlyRecordNewlyZero": true,
+        "type": "bpMinus"
        },
-       "then": {
-        "actions": [
-         {
-          "all": true,
-          "amount": 10000,
-          "filter": {
-           "kinds": [
-            "spirit",
-            "ultimate"
-           ]
-          },
-          "onlyRecordNewlyZero": true,
-          "type": "bpMinus"
-         },
-         {
-          "all": true,
-          "count": 1,
-          "filter": {
-           "kinds": [
-            "spirit",
-            "ultimate"
-           ],
-           "lastTarget": true
-          },
-          "type": "destroy"
-         }
-        ],
-        "type": "sequence"
+       {
+        "all": true,
+        "count": 1,
+        "filter": {
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ],
+         "lastTarget": true
+        },
+        "type": "destroy"
        },
-       "type": "if"
-      },
-      {
-       "type": "settleDerived"
-      },
-      {
-       "from": "burst",
-       "type": "summon"
-      }
-     ],
-     "type": "sequence"
+       {
+        "type": "settleDerived"
+       },
+       {
+        "from": "burst",
+        "type": "summon"
+       }
+      ],
+      "type": "sequence"
+     },
+     "type": "if"
     },
     "event": "ownLifeDamaged",
     "id": "BS28-044-e1",
