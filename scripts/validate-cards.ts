@@ -801,7 +801,6 @@ const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
     ["shoraiDestroySelfInternal", "【招雷】の召喚の解決後に自己破壊する再開フレーム（Q4813：破壊時効果は召喚の後。keywords/shorai.ts）"],
     ["shoraiTrashReturnInternal", "kind:\"trashReturnOnShoraiSummon\" の「戻しますか？」の確認とその答え（keywords/shorai.ts。トラッシュが発生源なのでカードデータには書かない）"],
     ["shoraiTrashReturnCoreInternal", "kind:\"trashReturnOnShoraiSummon\" のコアを置く対象を選んだ再開（keywords/shorai.ts）"],
-    ["resshinsokuFinishInternal", "【烈神速】の余分の支払い待ちから再開する内部専用（カードデータには書かない）"],
     ["trashSummonPaidInternal", "【不死】・ミノガメンの支払い待ちから再開する内部専用（カードデータには書かない）"],
     ["summonBatchPaidInternal", "summon{from:\"hand\"} の repeatWhileChosen＋payCost を、まとめて選び合計を1回で払う手順で解く内部専用（カードデータには書かない）"],
     ["exhaustPayDecide", "kind:\"exhaustPreventByPay\" の「払って疲労を防ぐか」の確認に答えたときの解決（exhaustSpirit が内部で出す。BS18-014）"],

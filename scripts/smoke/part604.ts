@@ -672,22 +672,24 @@ function pick(s: GameState, option: string): string | null {
     return act(s, "p1", { type: "resolveChoice", option })
 }
 {
-    // トラッシュのコア5個すべてをこのスピリットへ。コストは支払わない（リザーブは4個のまま）
+    // トラッシュのコア5個を全部リザーブに置き、置くコアを5個選んで召喚。コストは支払わない（リザーブは4個のまま）
     const s = resshinGame(5, "attack")
     s.interactiveTargets = true
     assert(act(s, "p1", { type: "resshinsokuSummon", handIndex: 0 }) === null, "烈神速：トラッシュのコア5個で使える")
-    assert(pick(s, "残り全部をこのスピリットに置く") === null && s.pendingChoice === null, "烈神速：置き先を決め切ると選択待ちが残らない")
+    assert(pick(s, "残り全部をリザーブに置く") === null && s.pendingChoice !== null, "烈神速：置き先を決め切ると置くコアの数の選択待ちが立つ")
+    assert(pick(s, "コア5個（Lv2）") === null && s.pendingChoice === null, "烈神速：置くコアを5個選ぶと選択待ちが残らない")
     const me = s.players.p1.field.spirits
     assert(me.length === 1 && me[0]?.cardId === "BS16-X03" && me[0].cores === 5, "烈神速：セイリュービが5コアで場に出る")
     assert(s.players.p1.hand.length === 0 && s.players.p1.trashCores === 0 && s.players.p1.reserve === 4, "烈神速：手札から出て、トラッシュのコアは0・リザーブは変わらない")
 }
 {
-    // 置き先を1個ずつ決める：2個をリザーブ、残りをこのスピリット
+    // 置き先を1個ずつ決める：2個をリザーブ、残りをリザーブへ一括。その後、置くコアを3個選んで召喚
     const s = resshinGame(5, "attack")
     s.interactiveTargets = true
     assert(act(s, "p1", { type: "resshinsokuSummon", handIndex: 0 }) === null, "烈神速（分配）：使える")
     assert(pick(s, "リザーブに置く") === null && pick(s, "リザーブに置く") === null, "烈神速（分配）：リザーブへ2個")
-    assert(pick(s, "残り全部をこのスピリットに置く") === null && s.pendingChoice === null, "烈神速（分配）：残りをこのスピリットへ")
+    assert(pick(s, "残り全部をリザーブに置く") === null && s.pendingChoice !== null, "烈神速（分配）：残りをリザーブへ")
+    assert(pick(s, "コア3個（Lv2）") === null && s.pendingChoice === null, "烈神速（分配）：置くコアを3個選ぶと選択待ちが残らない")
     const me = s.players.p1.field.spirits
     assert(me.length === 1 && me[0]?.cores === 3 && s.players.p1.reserve === 6 && s.players.p1.trashCores === 0, "烈神速（分配）：リザーブ6個・セイリュービ3コア・トラッシュのコア0")
 }

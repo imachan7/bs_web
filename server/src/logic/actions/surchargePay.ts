@@ -2,7 +2,6 @@
 import type { ActionHandler, ActionRegistry } from "./types"
 import { summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../summon"
 import { applyFushiSummon, applySpiritMillFreeSummon } from "../revive"
-import { finishResshinsokuSummon } from "../GameEngine"
 import { summonSurcharge } from "../../../../shared/cost"
 import { getCard } from "../GameState"
 
@@ -42,12 +41,7 @@ const trashSummonPaidInternalHandler: ActionHandler<"trashSummonPaidInternal"> =
     else applyFushiSummon(ctx.state, { ...info, ...(action.freeNexusInstanceId !== undefined ? { freeNexusInstanceId: action.freeNexusInstanceId } : {}) }, action.via === "fushiFree" ? true : undefined, true, action.placeCores)
 }
 
-const resshinsokuFinishInternalHandler: ActionHandler<"resshinsokuFinishInternal"> = (ctx, action) => {
-    finishResshinsokuSummon(ctx.state, ctx.owner, { handIndex: action.handIndex, cardId: action.cardId, remaining: 0, selfCores: action.selfCores }, true)
-}
-
 const handlers = {
-    resshinsokuFinishInternal: resshinsokuFinishInternalHandler,
     summonFreeIndexInternal: summonFreeIndexInternalHandler,
     trashSummonPaidInternal: trashSummonPaidInternalHandler,
 } satisfies Partial<ActionRegistry>

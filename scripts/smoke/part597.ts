@@ -20,6 +20,8 @@ console.log("=== 前提: カードの機械確認 ===")
 }
 
 // 割り振りは option の文言で選ぶ。first＝最初の1回だけ「リザーブに置く」系を選ぶか
+// ステップ2の「置くコアの数」の待ちは effectCostPay だが余分（surcharge）ではないので、
+// sawCostPay には数えない（祭壇の余分の支払い待ちだけを見る）
 function drive(t: ScenarioCtx, opts: { firstToReserve?: boolean; pay?: { label: string; count: number } }): { sawDistribute: boolean; sawCostPay: boolean; prompts: string[] } {
     const seen = { sawDistribute: false, sawCostPay: false, prompts: [] as string[] }
     let first = true
@@ -32,11 +34,11 @@ function drive(t: ScenarioCtx, opts: { firstToReserve?: boolean; pay?: { label: 
             const options: string[] = pc.options ?? []
             let pick: string | undefined
             if (opts.firstToReserve && first) pick = options.find(o => o.includes("リザーブ") && !o.includes("全部"))
-            else pick = options.find(o => o.includes("残り全部") && o.includes("このスピリット")) ?? options.find(o => o.includes("このスピリット"))
+            else pick = options.find(o => o.includes("残り全部をリザーブ")) ?? options.find(o => o.includes("リザーブ"))
             first = false
             t.act(side, { type: "resolveChoice", option: pick ?? options[0] ?? "" })
         } else if (pc.effectCostPay) {
-            seen.sawCostPay = true
+            if (pc.effectCostPay.surcharge === true) seen.sawCostPay = true
             t.act(side, { type: "resolveChoice", option: pc.options?.[0], ...(opts.pay ? { paySources: [{ instanceId: t.id(opts.pay.label), count: opts.pay.count }] } : {}) })
         } else {
             t.act(side, { type: "resolveChoice", option: pc.options?.[0] })
@@ -70,10 +72,10 @@ scenario({
         assert(r.sawDistribute, "コアの割り振りの待ちが出る")
         assert(!r.sawCostPay, "コスト7なので祭壇の余分の支払い待ちは出ない")
     },
-    expect: [OPPFATIGUE, ...SEI_ARRIVES(5, 2, 10000)],
+    expect: [OPPFATIGUE, ...SEI_ARRIVES(1, 1, 5000), "自分.リザーブ: 3 → 7"],
 })
 
-console.log("=== 2. 非対話：全部このスピリットに置き、余分は払わない ===")
+console.log("=== 2. 非対話：全部リザーブに置き、維持コアだけで召喚し、余分は払わない ===")
 scenario({
     name: "resshinsoku-auto",
     mirror: false,
@@ -83,7 +85,7 @@ scenario({
         setTrash(t)
         t.act("me", { type: "resshinsokuSummon", handIndex: 0 })
     },
-    expect: [OPPFATIGUE, ...SEI_ARRIVES(5, 2, 10000)],
+    expect: [OPPFATIGUE, ...SEI_ARRIVES(1, 1, 5000), "自分.リザーブ: 1 → 5"],
 })
 
 console.log("すべてのチェックに合格しました 🎉（part597）")

@@ -605,9 +605,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `placeSummonedSpirit`（fn）：【転召】まで解決し終えたスピリットを、維持コアを置いて実際にフィールドへ出す（docs/design/RESUME_STACK.md §6）。転召の対象選択で中断した場合は Res…
 - `doSummon`（fn）
 - `ResshinsokuInfo`（型）
-- `applyResshinsokuAllocation`（fn）：置き先ごとの数をまとめて受け取る（配分画面。#740）。合計が残り全部で、このスピリットが維持コアに届くときだけ受け付ける
+- `applyResshinsokuAllocation`（fn）：置き先ごとの数をまとめて受け取る（配分画面。#740）。合計が残り全部のときだけ受け付ける
 - `applyResshinsokuDestination`（fn）
-- `finishResshinsokuSummon`（fn）：コアの配置がすべて終わったところで実際にスピリットを場に出す。コストも維持コアの支払いも無い（維持コアぶんは「このスピリット」に置かれたコアが兼ねる）。
+- `finishResshinsokuSummon`（fn）：コアの配置がすべて終わったところで、通常の無償召喚と同じ手順で手札から召喚する（Q19299）。
 - `MAGIC_FREE_OPTIONS`（const）：無償化の確認の選択肢。**この並び順に doResolveChoice が依存する**（0=無償で使う / 1=コストを払って使う）
 - `COUNT_IS_BODIES`（const）：count が「対象の体数」を表すアクション。ここに挙げたものだけを「複数体が対象なのに1体しか渡されていない」の判定にかける。
 - `payBlockDestroyTolls`（fn）：blockCost destroyOwnSpirit：ブロックするスピリット以外の自分のスピリットを、発生源ごとに1体ずつ選んで破壊する（from 番目から）。
@@ -1973,11 +1973,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/ui/coreAllocSheet.ts
 
-- `CoreAlloc`（型）：置き先ごとの数（このスピリット以外）。選択が変わったら null に戻す
-- `coreAllocCanMove`（fn）：場のカードを押して、もう1個移せるか（維持コアちょうどなら光らせない）
-- `renderCoreAllocSheet`（fn）：open：広げているか。たたむと「移すコア n / m」と召喚のボタンだけになり、自分の場のカードを隠さない（スマホ。2026-11-28 ユーザー案）。
-- `stepCoreAlloc`（fn）：−／＋ を押したときの次の配分。押せない操作（下限割れ・0未満）は今のまま返す
-- `coreAllocAnswer`（fn）：サーバーへ送る形（このスピリットのぶんも入れる）
+- `CoreAlloc`（型）：置き先ごとの数。選択が変わったら null に戻す
+- `coreAllocCanMove`（fn）：場のカードを押して、もう1個置けるか（置く数が残り全部に届いていなければ置ける）
+- `renderCoreAllocSheet`（fn）：open：広げているか。たたむと「置くコア n / m」と置くボタンだけになり、自分の場のカードを隠さない（スマホ。2026-11-28 ユーザー案）。
+- `stepCoreAlloc`（fn）：−／＋ を押したときの次の配分。押せない操作（合計が残り全部を超える・0未満）は今のまま返す
+- `coreAllocAnswer`（fn）：サーバーへ送る形（置き先ごとの数だけ）
 
 ## public/src/ui/coreIcon.ts
 

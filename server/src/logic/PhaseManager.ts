@@ -1,10 +1,10 @@
 // ターン進行・フェーズ遷移の制御
 import { noteCoverage } from "../../../shared/coverage"
-import type { CardInstance, GameState, PlayerId, TimedRecord } from "../type"
+import type { CardInstance, Color, EffectDefTrigger, GameState, PlayerId, TimedRecord } from "../type"
 import { consumePendingExtraTurn } from "./extraTurn"
 import { moveSoulCore, soulCoreInTrash } from "./soulCore"
 import { currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
-import { cardNameContains, effectActiveOn, effectSources, instIsCombined, isEndStepLocked, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, battlers } from "../../../shared/rules"
+import { cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, isEndStepLocked, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, battlers } from "../../../shared/rules"
 import { timedPlayerRules } from "../../../shared/rules/constraints"
 import { emitReservedNotice } from "./effectNotice"
 import { activeConstraints, coreStepBonusFor, coreStepToLifeActive, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
@@ -312,14 +312,32 @@ export function runExtraStep(state: GameState, option: string): void {
     driveTurnStart(state, range[0], range[1])
 }
 
-// BS15-X04 Lv2 の発生源（ターンプレイヤーの場の Lv2 の個体）
-function extraStepSource(state: GameState) {
+// 自分の場のスピリット／アルティメット／ネクサスすべてが指定色1色だけか。
+// 色は instColors（印刷色＋「◯色としても扱う」などの付与色）で見る。0体では不成立。
+// ownFieldOnlyColor はアルティメットを見ないので、ここでは battlers＋nexuses で見る
+function ownFieldStrictlyOnlyColor(state: GameState, pid: PlayerId, color: Color): boolean {
+    const player = state.players[pid]
+    const insts = [...battlers(player), ...player.field.nexuses]
+    if (insts.length === 0) return false
+    return insts.every((inst) => {
+        const colors = instColors(inst)
+        return colors.length === 1 && colors[0] === color
+    })
+}
+
+// BS15-X04 Lv2 の発生源（ターンプレイヤーの場の Lv2 の個体）。condition を満たさない発生源は飛ばし、次の発生源を探す
+function extraStepSource(state: GameState): { inst: CardInstance; effect: Extract<EffectDefTrigger, { kind: "extraStepAfterAttackStep" }> } | undefined {
     const player = state.players[state.turnPlayer]
-    return battlers(player).find((inst) =>
-        getCard(inst.cardId).effects.some(
-            (e) => e.kind === "extraStepAfterAttackStep" && effectActiveOn(inst, e, currentLevel(inst).level),
-        ),
-    )
+    for (const inst of battlers(player)) {
+        const effect = getCard(inst.cardId).effects.find(
+            (e): e is Extract<EffectDefTrigger, { kind: "extraStepAfterAttackStep" }> =>
+                e.kind === "extraStepAfterAttackStep" && effectActiveOn(inst, e, currentLevel(inst).level),
+        )
+        if (!effect) continue
+        if (effect.condition?.ownFieldStrictlyOnlyColor !== undefined && !ownFieldStrictlyOnlyColor(state, state.turnPlayer, effect.condition.ownFieldStrictlyOnlyColor)) continue
+        return { inst, effect }
+    }
+    return undefined
 }
 
 // ターン開始処理：start → core → draw → refresh を自動で進めて main で止める。
@@ -407,24 +425,24 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         // BS15-X04 Lv2：アタックステップ終了後・エンドステップの前に、ステップを1つ行う（ターンに1回・断れない）。
         // phase が attack＝アタックステップを経由したときだけ（行った後に戻ってきたときは draw/refresh/main）
         if (state.phase === "attack" && !state.extraStepAfterAttackUsed) {
-            const source = extraStepSource(state)
-            if (source) {
-                noteCoverage(getCard(source.cardId).effects.find((e) => e.kind === "extraStepAfterAttackStep"), "extraStepAfterAttackStep")
+            const found = extraStepSource(state)
+            if (found) {
+                noteCoverage(found.effect, "extraStepAfterAttackStep")
                 state.extraStepAfterAttackUsed = true
-                if (!state.interactiveTargets) {
+                if (found.effect.fixedStep === "draw" || !state.interactiveTargets) {
                     runExtraStep(state, "ドローステップ")
                     return
                 }
                 suspend(state, {
                     pid: state.turnPlayer,
                     kind: "option",
-                    prompt: `${getCard(source.cardId).name}：行うステップを選んでください`,
+                    prompt: `${getCard(found.inst.cardId).name}：行うステップを選んでください`,
                     candidates: [],
                     options: [...EXTRA_STEP_OPTIONS],
                     optional: false,
-                    extraStepChoice: { sourceInstanceId: source.instanceId },
+                    extraStepChoice: { sourceInstanceId: found.inst.instanceId },
                     action: { type: "noop" },
-                    selfInstanceId: source.instanceId,
+                    selfInstanceId: found.inst.instanceId,
                 })
                 return
             }
