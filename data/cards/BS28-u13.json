@@ -1,0 +1,825 @@
+[
+ {
+  "cardId": "BS28-014",
+  "name": "ボーン・ディアー",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\n自分のトラッシュにあるバースト効果を持つ紫のカード1枚を手札に戻す。",
+  "effects": [
+   {
+    "id": "BS28-014-e1",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "optional": false,
+    "action": {
+     "type": "moveCards",
+     "from": "trash",
+     "count": 1,
+     "dest": "hand",
+     "pick": {
+      "color": [
+       "purple"
+      ],
+      "hasBurst": true
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-016",
+  "name": "ジャングルクロウデーモン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの破壊時』\n自分はデッキから1枚ドローする。\nLv3【呪滅撃】『相手によるこのスピリットの破壊時』\n相手のライフのコア1個を相手のトラッシュに置くことで、このスピリットは回復状態でフィールドに残る。",
+  "effects": [
+   {
+    "id": "BS28-016-e1",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS28-016-e2",
+    "kind": "keyword",
+    "keyword": "jumetsugeki",
+    "levels": [
+     3
+    ]
+   },
+   {
+    "id": "BS28-016-e3",
+    "kind": "reviveOnDestroy",
+    "levels": [
+     3
+    ],
+    "scope": "self",
+    "when": {
+     "byOpponent": true
+    },
+    "revived": {
+     "rested": false
+    },
+    "cost": {
+     "opponentLifeOneToTrash": true
+    },
+    "optional": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-018",
+  "name": "黒骸竜シャドルガー",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 8,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "ultimate"
+  ],
+  "family": [
+   "霊獣",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "purple",
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\n自分はデッキから2枚ドローする。\nこの効果発揮後、自分のライフが3以下のとき、このスピリットカードを召喚できる。\nLv2『このスピリットのバトル時』\n相手のスピリットすべてのコア1個ずつを相手のリザーブに置く。",
+  "effects": [
+   {
+    "id": "BS28-018-e1",
+    "kind": "burst",
+    "event": "opponentSummonEffectResolved",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 2
+      },
+      {
+       "type": "settleDerived"
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": "ownLife",
+        "atMost": 3
+       },
+       "then": {
+        "type": "summon",
+        "from": "burst",
+        "optional": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS28-018-e2",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "eventTarget": "use",
+    "levels": [
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "removeCores",
+     "side": "opponent",
+     "from": [
+      "spirit"
+     ],
+     "to": "reserve",
+     "target": "all",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-019",
+  "name": "ブレイド・ジー",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 1,
+  "reduction": [
+   "ultimate"
+  ],
+  "family": [
+   "刃虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 7,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。",
+  "effects": [
+   {
+    "id": "BS28-019-e1",
+    "kind": "keyword",
+    "keyword": "soku",
+    "levels": [
+     1,
+     2
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-020",
+  "name": "四甲天カメジュウジ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "[四甲天カメジュウジ]はデッキに何枚でも入れることができる。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。",
+  "effects": [
+   {
+    "id": "BS28-020-e1",
+    "kind": "deckRule",
+    "rule": "anyCopies"
+   },
+   {
+    "id": "BS28-020-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "target": "self",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-021",
+  "name": "タヌグリン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "red"
+  ],
+  "family": [
+   "遊精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分の赤のスピリットに置く。\n【連鎖：条件《赤シンボル》】\n(自分の赤シンボルがあるとき、下の効果を続けて発揮する)\n[赤]：相手のネクサス1つを破壊する。\n[赤][赤]：BP4000以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BS28-021-e1",
+    "kind": "triggered",
+    "keyword": "rensa",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "placeCores",
+       "from": "void",
+       "to": "spirit",
+       "count": 1,
+       "filter": {
+        "color": "red"
+       }
+      },
+      {
+       "type": "if",
+       "rensa": true,
+       "cond": {
+        "count": {
+         "ownColorSymbols": "red"
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "destroy",
+        "nexus": "only",
+        "count": 1
+       }
+      },
+      {
+       "type": "if",
+       "rensa": true,
+       "cond": {
+        "count": {
+         "ownColorSymbols": "red"
+        },
+        "atLeast": 2
+       },
+       "then": {
+        "type": "destroy",
+        "count": 1,
+        "filter": {
+         "maxBp": 4000
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-022",
+  "name": "ナイフシケイダー",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "刃虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のリザーブに置く。\n自分のバーストをセットしているとき、さらに、相手のスピリット1体を疲労させる。",
+  "effects": [
+   {
+    "id": "BS28-022-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "reserve",
+     "count": 1
+    },
+    "optional": false
+   },
+   {
+    "id": "BS28-022-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "condition": {
+     "ownBurstSet": true
+    },
+    "action": {
+     "type": "exhaust",
+     "count": 1
+    },
+    "optional": false
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-023",
+  "name": "四甲天ホタルヒメ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv2\nカード名に「四甲天」と入っている自分のスピリットがバトルしている間、相手はバーストを発動できない。",
+  "effects": [
+   {
+    "id": "BS28-023-e1",
+    "kind": "keyword",
+    "keyword": "soku",
+    "levels": [
+     1,
+     2
+    ]
+   },
+   {
+    "id": "BS28-023-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     2
+    ],
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "either",
+     "ownBattler": {
+      "kinds": [
+       "spirit"
+      ],
+      "nameContains": "四甲天"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-024",
+  "name": "キャンサード・リバース",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "星将",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nさらに、ボイドからコア1個を、このスピリット以外の系統：「星将」を持つ自分のスピリットに置く。\nLv2『自分のアタックステップ』\n系統：「星将」を持つ自分の合体スピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のトラッシュに置く。",
+  "effects": [
+   {
+    "id": "BS28-024-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "target": "self",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS28-024-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "count": 1,
+     "filter": {
+      "family": "星将",
+      "excludeSelf": true
+     }
+    },
+    "optional": false
+   },
+   {
+    "id": "BS28-024-e3",
+    "kind": "fieldEvent",
+    "event": "ownSpiritDealtLife",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "subjectFilter": {
+     "family": "星将",
+     "combined": true
+    },
+    "action": {
+     "type": "lifeCrush",
+     "count": 1,
+     "dest": "trash"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-026",
+  "name": "チワワンコ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "ultimate"
+  ],
+  "family": [
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\nボイドからコア1個を自分のリザーブに置く。\n自分の緑のアルティメットがいるとき、さらに、相手のスピリット2体を疲労させる。\nこの効果発揮後、このスピリットカードを召喚する。",
+  "effects": [
+   {
+    "id": "BS28-026-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "placeCores",
+       "from": "void",
+       "to": "reserve",
+       "count": 1
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": {
+         "ownSpirits": {
+          "kinds": [
+           "ultimate"
+          ],
+          "color": "green"
+         }
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "exhaust",
+        "side": "opponent",
+        "count": 2,
+        "filter": {
+         "kinds": [
+          "spirit"
+         ]
+        }
+       }
+      },
+      {
+       "type": "settleDerived"
+      },
+      {
+       "type": "summon",
+       "from": "burst"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-030",
+  "name": "メカトリス",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2【超装甲：赤/紫/青】\nこのスピリットは、相手の赤/紫/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\nLv2『自分のエンドステップ』\n系統：「機獣」を持つ自分のスピリット/アルティメットすべてを回復させる。",
+  "effects": [
+   {
+    "id": "BS28-030-e1",
+    "kind": "keyword",
+    "keyword": "superArmor",
+    "levels": [
+     1,
+     2
+    ],
+    "colors": [
+     "red",
+     "purple",
+     "blue"
+    ]
+   },
+   {
+    "id": "BS28-030-e2",
+    "kind": "step",
+    "step": "end",
+    "turn": "own",
+    "levels": [
+     2
+    ],
+    "action": {
+     "type": "refresh",
+     "all": true,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ],
+      "family": [
+       "機獣"
+      ]
+     }
+    }
+   }
+  ]
+ }
+]
