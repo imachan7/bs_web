@@ -613,11 +613,6 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 if (effect.kind === "ultimateSymbolAs") {
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
                     noteCoverage(effect, "ultimateSymbolAs")
-                    if (effect.phaseTurn) {
-                        if (effect.phaseTurn.phase !== undefined && state.phase !== effect.phaseTurn.phase) continue
-                        if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
-                        if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
-                    }
                     for (const target of player.field.ultimates) {
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
                         if (!target.ultimateSymbolAsContinuous) target.ultimateSymbolAsContinuous = []
