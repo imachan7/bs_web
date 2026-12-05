@@ -1,0 +1,193 @@
+[
+ {
+  "cardId": "BS28-010",
+  "colors": [
+   "purple"
+  ],
+  "cost": 0,
+  "effect": "Lv1･Lv2･Lv3\nカードが下にある相手のスピリットすべては合体できない。\nLv2･Lv3\n【毒刃】を持つ自分のスピリットがいる間、このスピリットはアタックできず、相手の効果で破壊されず、手札/デッキに戻らない。",
+  "effects": [
+   {
+    "constraint": {
+     "type": "cantCombine"
+    },
+    "filter": {
+     "kinds": [
+      "spirit"
+     ],
+     "underCardsMin": 1
+    },
+    "id": "BS28-010-e1",
+    "kind": "constraintGrant",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "target": "opponentAll"
+   },
+   {
+    "condition": {
+     "ownHasKeyword": "dokuba"
+    },
+    "constraint": {
+     "type": "cantAttack"
+    },
+    "id": "BS28-010-e2a",
+    "kind": "constraint",
+    "levels": [
+     2,
+     3
+    ]
+   },
+   {
+    "against": "destroy",
+    "condition": {
+     "ownHasKeyword": "dokuba"
+    },
+    "id": "BS28-010-e2b",
+    "kind": "immunityGrant",
+    "levels": [
+     2,
+     3
+    ],
+    "target": "self"
+   },
+   {
+    "against": "bounce",
+    "condition": {
+     "ownHasKeyword": "dokuba"
+    },
+    "id": "BS28-010-e2c",
+    "kind": "immunityGrant",
+    "levels": [
+     2,
+     3
+    ],
+    "target": "self",
+    "toDeck": true
+   }
+  ],
+  "family": [
+   "魔影"
+  ],
+  "flash": false,
+  "levels": [
+   {
+    "bp": 1000,
+    "cores": 1,
+    "level": 1
+   },
+   {
+    "bp": 2000,
+    "cores": 2,
+    "level": 2
+   },
+   {
+    "bp": 4000,
+    "cores": 4,
+    "level": 3
+   }
+  ],
+  "limited": false,
+  "name": "リビング・ガーゴイル",
+  "rarity": "",
+  "reduction": [],
+  "symbol": [
+   "purple"
+  ],
+  "type": "spirit"
+ },
+ {
+  "cardId": "BS28-015",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "effect": "【バースト：自分のライフ減少後】\n自分の手札にある【毒刃】を持つスピリットカード1枚を召喚できる。\nこの効果発揮後、このスピリットカードを召喚する。\nLv2･Lv3『相手のアタックステップ』\nカードが2枚以上、下にある相手のスピリット/アルティメットすべての効果は発揮されない。",
+  "effects": [
+   {
+    "action": {
+     "actions": [
+      {
+       "count": 1,
+       "dest": "summon",
+       "from": "hand",
+       "optional": true,
+       "pick": {
+        "cardType": "spirit",
+        "keyword": "dokuba"
+       },
+       "type": "moveCards"
+      },
+      {
+       "type": "settleDerived"
+      },
+      {
+       "from": "burst",
+       "type": "summon"
+      }
+     ],
+     "type": "sequence"
+    },
+    "event": "ownLifeDamaged",
+    "id": "BS28-015-e1",
+    "kind": "burst"
+   },
+   {
+    "filter": {
+     "kinds": [
+      "spirit",
+      "ultimate"
+     ],
+     "underCardsMin": 2
+    },
+    "id": "BS28-015-e2",
+    "kind": "spiritEffectsDisabledGrant",
+    "levels": [
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "opponent"
+    },
+    "target": "opponentAll"
+   }
+  ],
+  "family": [
+   "星将",
+   "夜族"
+  ],
+  "flash": false,
+  "levels": [
+   {
+    "bp": 4000,
+    "cores": 1,
+    "level": 1
+   },
+   {
+    "bp": 6000,
+    "cores": 2,
+    "level": 2
+   },
+   {
+    "bp": 8000,
+    "cores": 5,
+    "level": 3
+   }
+  ],
+  "limited": false,
+  "name": "堕天姫エルシャ",
+  "rarity": "M",
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "type": "spirit"
+ }
+]

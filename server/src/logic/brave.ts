@@ -5,7 +5,7 @@ import type { CardInstance, DestroyContext, EffectAction, GameState, PaySource, 
 import type { CollectedTrigger } from "./blockDeclared"
 import type { BraveLeaveDest } from "../types/gameState"
 import { notifyHandGained } from "./fieldEventTriggers"
-import { committedSummonReserve, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
+import { committedSummonReserve, findInstanceAnywhere, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
 import { fireTrigger } from "./triggers"
@@ -14,6 +14,7 @@ import { resolveAction } from "./EffectModules"
 
 import {
     activeConstraints,
+    activeConstraintsWithSource,
     braveKeepCores,
     cantSpiritStateBrave,
 
@@ -21,6 +22,7 @@ import {
     effectSources,
     instColors,
 } from "../../../shared/rules"
+import { isWaiting } from "../../../shared/rules/waiting"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { battlers } from "../../../shared/rules/level"
 import { noteCoverage } from "../../../shared/coverage"
@@ -103,6 +105,42 @@ export function detachBraveByOwnerChoice(state: GameState, ownerPid: PlayerId, h
     log(state, `${player.name}の${getCard(host.cardId).name}は分離させられた。`)
     refreshLevelAsOverrides(state)
     if (!deferKeeps) flushBraveKeeps(state)
+}
+
+// 下にカードがある相手スピリットの既合体の即時強制分離（Q5003〜Q5007）。
+// 分離の対象は、発生源の付与が下のカード枚数を条件にした cantCombine だけに絞る（カード名では絞らない）。
+// 「残す」はブレイヴの持ち主が選び、「残さない」はトラッシュへ（破壊ではない。『破壊時』は出ない）。
+export function separateBravesCantCombine(state: GameState): void {
+    if (state.pendingChoice || state.winner) return
+    let separated = false
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const player = state.players[pid]
+        for (const host of battlers(player)) {
+            if ((host.braveRefs ?? []).length === 0) continue
+            // 待機状態の合体スピリットは合体したまま（separateBravesLostCondition と同じ）
+            if (isWaiting(host)) continue
+            // スピリットだけ（アルティメットは対象外。B1）
+            if (getCard(host.cardId).type !== "spirit") continue
+            if ((host.underCards?.length ?? 0) < 1) continue
+            const cant = activeConstraintsWithSource(state, pid, host).find((e) => e.constraint.type === "cantCombine")
+            if (!cant) continue
+            if (!cantCombineFromUnderCardsGrant(state, cant.sourceInstanceId)) continue
+            const braves = bravesOf(player, host)
+            for (const brave of braves) detachBraveByOwnerChoice(state, pid, host, brave, true)
+            separated = true
+            if (state.pendingChoice) return
+        }
+    }
+    // 1体のホストのブレイヴは braveRefs の順に積み、最後に1回だけ決着させる（detachOpponentBrave の allHosts と同じ形）
+    if (separated) flushBraveKeeps(state)
+}
+
+function cantCombineFromUnderCardsGrant(state: GameState, sourceInstanceId: string): boolean {
+    const source = findInstanceAnywhere(state, sourceInstanceId)
+    if (!source) return false
+    return getCard(source.cardId).effects.some(
+        (e) => e.kind === "constraintGrant" && e.constraint.type === "cantCombine" && e.filter?.underCardsMin !== undefined,
+    )
 }
 
 // globalConstraint "combinedBraveIndestructible"（BS19-040【合体時】）：host 自身が

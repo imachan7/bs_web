@@ -21,7 +21,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { isEndStepLocked } from "./activation"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
-import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, keywordGrantTargetMatches } from "./keywordState"
+import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, keywordGrantTargetMatches } from "./keywordState"
 import { hostsOf, hasKeyword, instColors, bravesOf, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
@@ -1326,6 +1326,10 @@ function hasImmunityAgainst(
                 if ("selfRested" in effect.condition) {
                     // BS25-038-1：回復状態の間だけ破壊を防ぐ（判定は破壊の瞬間の状態）
                     if (source.isRested !== effect.condition.selfRested) continue
+                } else if ("ownHasKeyword" in effect.condition) {
+                    // BS28-010：指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（checkAuraCondition の同名軸と同じ判定）
+                    const keyword = effect.condition.ownHasKeyword
+                    if (!player.field.spirits.some((s) => spiritHasKeywordOrLabel(board, ownerPid, s, keyword))) continue
                 } else {
                     const { cost, count } = effect.condition.ownCostCountAtLeast
                     // 場のスピリットのコストを条件にする判定なので、道化師クランの付与コストも見る（instHasCost）
