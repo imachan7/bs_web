@@ -1,0 +1,824 @@
+[
+ {
+  "cardId": "BS28-033",
+  "name": "ノイジーレイヴン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\nこのスピリットカードを召喚する。その後、自分の手札にあるバースト効果を持つカード1枚をセットできる。\nLv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。\nLv2【超装甲：赤】\nこのスピリットは、相手の赤のスピリット/アルティメット/ネクサス/マジックの効果を受けない。",
+  "effects": [
+   {
+    "id": "BS28-033-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "summon",
+       "from": "burst"
+      },
+      {
+       "type": "setBurstFromHand",
+       "ask": true
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS28-033-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "return",
+     "to": "hand",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS28-033-e3",
+    "kind": "keyword",
+    "keyword": "superArmor",
+    "levels": [
+     2
+    ],
+    "colors": [
+     "red"
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-036",
+  "name": "カチカチウサギ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手によるこのスピリットの消滅/破壊時』\n自分はデッキから1枚ドローする。\n自分のバーストをセットしているとき、さらに、自分の黄のスピリット1体を回復させる。",
+  "effects": [
+   {
+    "id": "BS28-036-e1",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 1
+      },
+      {
+       "type": "if",
+       "cond": {
+        "ownBurstSet": true
+       },
+       "then": {
+        "type": "refresh",
+        "side": "own",
+        "count": 1,
+        "filter": {
+         "color": "yellow",
+         "kinds": [
+          "spirit"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS28-036-e2",
+    "kind": "triggered",
+    "trigger": "onVanish",
+    "levels": [
+     1,
+     2
+    ],
+    "condition": {
+     "selfVanishedByOpponent": true
+    },
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 1
+      },
+      {
+       "type": "if",
+       "cond": {
+        "ownBurstSet": true
+       },
+       "then": {
+        "type": "refresh",
+        "side": "own",
+        "count": 1,
+        "filter": {
+         "color": "yellow",
+         "kinds": [
+          "spirit"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-039",
+  "name": "訓練生ケープペンタン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "歌鳥",
+   "漂精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\nカード名に「ペンタン」を含む自分のスピリットすべては、相手のアルティメットからブロックされない。",
+  "effects": [
+   {
+    "id": "BS28-039-e1",
+    "kind": "constraintGrant",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "target": "ownAll",
+    "filter": {
+     "nameContains": "ペンタン"
+    },
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "constraint": {
+     "type": "unblockableBy",
+     "opponentOnly": true,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-041",
+  "name": "聖獣カイチ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "ultimate"
+  ],
+  "family": [
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv2『自分のアタックステップ』\n系統：「想獣」を持つ自分のスピリットすべては、Lv1の相手のスピリットからブロックされない。\n自分のバーストをセットしている間、さらに、系統：「想獣」を持つ自分のスピリットすべては、Lv2の相手のスピリットからブロックされない。",
+  "effects": [
+   {
+    "id": "BS28-041-e1",
+    "kind": "constraintGrant",
+    "levels": [
+     2
+    ],
+    "target": "ownAll",
+    "filter": {
+     "family": "想獣"
+    },
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "constraint": {
+     "type": "unblockableBy",
+     "opponentOnly": true,
+     "filter": {
+      "level": [
+       1
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS28-041-e2",
+    "kind": "constraintGrant",
+    "levels": [
+     2
+    ],
+    "target": "ownAll",
+    "filter": {
+     "family": "想獣"
+    },
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "condition": {
+     "ownBurstSet": true
+    },
+    "constraint": {
+     "type": "unblockableBy",
+     "opponentOnly": true,
+     "filter": {
+      "level": [
+       2
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-042",
+  "name": "妖精学者サキア",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星将",
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンする。\nその中のマジックカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの上に戻す。\nLv1･Lv2『お互いのアタックステップ』\n自分の手札にあるマジックカードすべての軽減シンボルすべてを[黄]としても扱う。",
+  "effects": [
+   {
+    "id": "BS28-042-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 4
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "hand",
+       "pick": {
+        "cardType": "magic"
+       }
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "deckTop"
+      }
+     ]
+    },
+    "optional": false
+   },
+   {
+    "id": "BS28-042-e2",
+    "kind": "reductionAlsoColor",
+    "levels": [
+     1,
+     2
+    ],
+    "color": "yellow",
+    "cardTypes": [
+     "magic"
+    ],
+    "phase": "attack",
+    "turn": "both"
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-045",
+  "name": "獣士オセロット",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 1,
+  "reduction": [
+   "blue"
+  ],
+  "family": [
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2【スピリットソウル：青】\n自分がアルティメットカードを召喚するとき、このスピリットに[青](青のシンボル1つ)を追加する。\nLv2『自分のアタックステップ』\nカード名に「獣士」と入っている自分のスピリットすべてをBP+2000する。",
+  "effects": [
+   {
+    "id": "BS28-045-e1",
+    "kind": "symbolWhenSummoning",
+    "levels": [
+     1,
+     2
+    ],
+    "color": "blue",
+    "count": 1,
+    "pick": {
+     "cardType": "ultimate"
+    }
+   },
+   {
+    "id": "BS28-045-e2",
+    "kind": "aura",
+    "levels": [
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "nameContains": "獣士"
+     },
+     "amount": 2000,
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "own"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-047",
+  "name": "獣士コヨーテ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "ultimate"
+  ],
+  "family": [
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分はデッキから2枚ドローする。その後、自分は手札2枚を破棄する。",
+  "effects": [
+   {
+    "id": "BS28-047-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 2
+      },
+      {
+       "type": "discard",
+       "from": "hand",
+       "side": "own",
+       "count": 2
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-048",
+  "name": "海賊隊長エドガー",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにある【招雷】を持つコスト3以下のスピリットカード1枚を、コストを支払わずに召喚できる。\nLv2･Lv3『自分のアタックステップ』\n系統：「闘神」を持つ自分のスピリット/アルティメットすべてをBP+2000する。",
+  "effects": [
+   {
+    "id": "BS28-048-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "moveCards",
+     "declinable": true,
+     "from": "trash",
+     "count": 1,
+     "dest": "summon",
+     "pick": {
+      "cardType": "spirit",
+      "keyword": "shorai",
+      "cost": {
+       "max": 3
+      }
+     }
+    }
+   },
+   {
+    "id": "BS28-048-e2",
+    "kind": "aura",
+    "levels": [
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "amount": 2000,
+     "filter": {
+      "family": "闘神",
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     },
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "own"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-050",
+  "name": "獣士アムール",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "ultimate"
+  ],
+  "family": [
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\nコスト6以下の相手のスピリット1体を破壊する。\nこの効果発揮後、このスピリットカードを召喚する。\nLv2『お互いのアタックステップ』\n系統：「極竜」を持つ自分のアルティメットがバトルしている間、相手はマジックカードを使用できない。",
+  "effects": [
+   {
+    "id": "BS28-050-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "cost": {
+         "max": 6
+        }
+       }
+      },
+      {
+       "type": "settleDerived"
+      },
+      {
+       "type": "summon",
+       "from": "burst"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS28-050-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "both",
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "magic",
+     "role": "either",
+     "ownBattler": {
+      "kinds": [
+       "ultimate"
+      ],
+      "family": "極竜"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-051",
+  "name": "大海獣ステラー",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "戦獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2【強襲：3】『このスピリットのアタック時』\nこのスピリットは、ターンに3回まで、自分のネクサス1つを疲労させることで回復できる。",
+  "effects": [
+   {
+    "id": "BS28-051-e1",
+    "kind": "keyword",
+    "keyword": "kyoshu",
+    "count": 3,
+    "levels": [
+     1,
+     2
+    ]
+   },
+   {
+    "id": "BS28-051-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2
+    ],
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "exhaust",
+      "side": "own",
+      "nexusOnly": true,
+      "count": 1
+     },
+     "then": {
+      "type": "refresh",
+      "target": "self"
+     },
+     "limitByKeyword": "kyoshu"
+    },
+    "optional": true
+   }
+  ]
+ }
+]
