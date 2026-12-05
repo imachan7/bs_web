@@ -157,10 +157,22 @@ function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number): Ef
     if (a.type === "chooseActionMode") {
         return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withUTriggerHits(x, hits, hitCostSum)) })) }
     }
-    // unblockable の fromMaxCostCounter（BS24-072・073「トラッシュに置いたカードのコスト以下の相手にブロックされない」）。
+    // timedEffect の中身も置く時点で解決する。symbolAdd の countCounter と level の upCounter は
+    // ヒットした札の数へ（BS28-X03・X08）。unblockable の fromMaxCostCounter は従来どおり
+    // ヒットした札の印刷コスト合計の上限へ（BS24-072・073「トラッシュに置いたカードのコスト以下の相手にブロックされない」）。
     // 置く時点で cost.max へ解決する（カウンタは uTrigger の外で読めないためここで固定する）
     if (a.type === "timedEffect") {
         return { ...a, content: a.content.map((c) => {
+            if (c.type === "symbolAdd" && "countCounter" in c && c.countCounter === "uTriggerHits") {
+                const { countCounter: _cc, ...rest } = c
+                const base = typeof c.count === "number" ? c.count : 1
+                return { ...rest, count: base * hits }
+            }
+            if (c.type === "level" && "upCounter" in c && c.upCounter === "uTriggerHits") {
+                const { upCounter: _uc, ...rest } = c
+                const base = typeof c.up === "number" ? c.up : 1
+                return { ...rest, up: base * hits }
+            }
             if (c.type !== "unblockable" || c.fromMaxCostCounter !== "uTriggerHitCardCost") return c
             const { fromMaxCostCounter: _m, ...rest } = c
             return { ...rest, from: { cost: { max: hitCostSum } } }
