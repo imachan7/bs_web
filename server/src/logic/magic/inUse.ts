@@ -4,14 +4,17 @@ import type { GameState, PlayerId } from "../../type"
 import type { ActionHandler } from "../actions/types"
 import { getCard, log, pushResumeFrames } from "../GameState"
 import { notifyHandGained } from "../fieldEventTriggers"
+import { claimCostForMagic, settleMagicCost } from "../derivedSettle"
 
 export function beginMagicUse(state: GameState, pid: PlayerId, cardId: string): void {
     ;(state.magicsInUse ??= []).push({ pid, cardId })
+    claimCostForMagic(state)
 }
 
 // 解決が選択待ちで止まっていれば、トラッシュへ置くのを再開スタックに積む（使用は解決の外側の層なので、
 // 残りのエントリ・派生効果のフレームより後に解決される。RESUME_STACK §3）
 export function finishMagicUseOrDefer(state: GameState): void {
+    if (!state.pendingChoice) settleMagicCost(state)
     if (state.pendingChoice) {
         pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, action: { type: "finishMagicUse" } }])
         return
@@ -44,5 +47,5 @@ export function redirectMagicInUse(state: GameState, pid: PlayerId, cardId: stri
 }
 
 export const finishMagicUseHandler: ActionHandler<"finishMagicUse"> = (ctx) => {
-    finishMagicUse(ctx.state)
+    finishMagicUseOrDefer(ctx.state)
 }

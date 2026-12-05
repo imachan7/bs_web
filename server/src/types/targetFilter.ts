@@ -47,6 +47,7 @@ export interface TargetFilter {
     notBlocking?: true // 現在のバトルのブロッカーではない（バトル外では全員が該当）
     blocking?: true // 現在のバトルのブロッカー（board.battle.blockerInstanceId と一致）
     notInBattle?: true // 現在のバトルのアタッカーでもブロッカーでもない（inBattle の否定。バトル外では全員が該当）
+    underCardsMin?: number // 下にあるカード（裏向き）がこの枚数以上（BS27）
     inBattle?: true // 現在のバトルのアタッカーかブロッカー（26RBS02-019「アタック/ブロックしている相手のスピリット」）
     rested?: true // 疲労状態（isRested）のものだけ（BS05吸血女王カーミラ：範囲破壊の疲労限定）
     refreshed?: true // 回復状態（!isRested）のものだけ（restedの逆。BS12-039導化姫トリックスターLv2＝「回復状態の相手のスピリット」）
@@ -93,6 +94,7 @@ export interface TargetFilter {
     attackingOnly?: true // 現在のバトルのアタッカー（board.battle.attackerInstanceId）だけ。バトルが無ければ対象なし（「アタックしている自分のスピリット」。BS07桜の妖精オウカ）
     bunshin?: true // 分身スピリット（bunshinOf を持つ個体）だけ。BS22
     hasTrigger?: TriggerEvent // 指定トリガーの誘発効果を現在のレベルで静的に持つものだけ（instHasTriggerEffectで判定。継続付与は見ない。BS08プテラディア捕獲部隊＝『召喚時』効果持ち）
+    hasSpiritSoul?: true // 効果文に【スピリットソウル：を含む個体だけ（CardPick.hasSpiritSoul の場の個体版。BS27-036）。ソウルコア・煌臨は範囲外なので印刷の有無だけ見る
     // ---- ブレイヴ（BS10。docs/design/BRAVE.md）----
     combined?: boolean // true=**合体スピリット**（ブレイヴが合体している）だけ／false=**合体していない**スピリットだけ。
     // 判定は shared/rules.ts の instIsCombined（braveRefs を持つホスト ‖ 合体中のブレイヴ自身）。

@@ -19,7 +19,7 @@ import { isUTriggerGuard, uTriggerVerdict } from "../../../shared/rules/uTrigger
 import { requestChoice } from "./targeting"
 import { emitEvent } from "./EffectModules"
 import { reverseHit } from "./uTriggerHitReversal"
-import { counterCandidates, counterUsesHitCard, guardsHit } from "./uTriggerCounter"
+import { counterCandidates, counterCardOf, counterUsesHitCard, guardsHit } from "./uTriggerCounter"
 
 type UTriggerAction = Extract<EffectAction, { type: "uTrigger" }>
 
@@ -277,7 +277,7 @@ function uTriggerWindow(ctx: ActionCtx, action: UTriggerAction, progress: UTrigg
     const hits = progress.placed.filter((p) => p.verdict === "hit").map((p) => p.cardId)
     // 窓は必ず「使う／使わない」の答えで再入する。使うカードが決まったあと、ダブルヒットの札の選択待ちを1度挟みうる
     const use = (cardId: string, hitCardId: string): void => {
-        const guard = guardsHit(getCard(cardId), hitCardId)
+        const guard = guardsHit(counterCardOf(state, opp, cardId), hitCardId)
         const again: UTriggerProgress = { ...progress, ...(guard ? { guardedAll: true as const } : {}) }
         delete again.counterCardId
         ctx.resolve({ type: "sequence", actions: [{ type: "uTriggerCounterUse", cardId, guard, ultimateInstanceId: progress.ultimateInstanceId, hitCardId }, { ...action, progress: again }] })
@@ -291,7 +291,7 @@ function uTriggerWindow(ctx: ActionCtx, action: UTriggerAction, progress: UTrigg
         if (chosenOption === DECLINE) return done()
         const cardId = counterCandidates(state, opp, hits).find((id) => counterLabel(id, counterCandidates(state, opp, hits)) === chosenOption)
         if (cardId === undefined) return done()
-        if (hits.length >= 2 && counterUsesHitCard(getCard(cardId))) {
+        if (hits.length >= 2 && counterUsesHitCard(counterCardOf(state, opp, cardId))) {
             requestChoice(state, ctx.owner, `${getCard(cardId).name}：ガードの判定に使うヒットした札を選んでください`, [], false, { ...action, progress: { ...progress, counterCardId: cardId } }, self, "option", hitLabels(hits), opp)
             return
         }
@@ -363,10 +363,12 @@ function uTriggerAfter(ctx: ActionCtx, action: UTriggerAction, progress: UTrigge
     const onField = stillOnField(ctx, self, progress)
     // 効果すべてを失っているアルティメットは、Uトリガー自体が無かったのと同じ扱いで「ヒットしたとき」「ガードされたとき」を発揮しない。「Uトリガー発揮後」は発揮する（Q20402・Q882）
     const effective = onField && self !== null && !instEffectsSuppressed(self)
-    const fire = (event: FieldEvent, withExtra = false, eventInfo?: Parameters<typeof fireFieldEventTriggers>[7], extraItems?: Parameters<typeof fireFieldEventTriggers>[9]): void => {
-        fireFieldEventTriggers(state, owner, event, self ? { pid: owner, inst: self } : undefined, undefined, undefined, undefined, eventInfo, withExtra && self ? [self] : undefined, extraItems)
+    const fire = (event: FieldEvent, withExtra = false, eventInfo?: Parameters<typeof fireFieldEventTriggers>[7], extraItems?: Parameters<typeof fireFieldEventTriggers>[9], eventCount?: number): void => {
+        fireFieldEventTriggers(state, owner, event, self ? { pid: owner, inst: self } : undefined, undefined, undefined, eventCount, eventInfo, withExtra && self ? [self] : undefined, extraItems)
     }
-    if (progress.hitFired === true && effective) fire("ownUTriggerHit", false, { uTriggerHitCardIds: progress.placed.filter((p) => p.verdict === "hit").map((p) => p.cardId) })
+    // eventCount＝ヒットした札の数（repeatPerCount の「ヒットするたび」＝札ごと。Q22624）。ほかの誘発は1回のまま
+    const hitIds = progress.placed.filter((p) => p.verdict === "hit").map((p) => p.cardId)
+    if (progress.hitFired === true && effective) fire("ownUTriggerHit", false, { uTriggerHitCardIds: hitIds }, undefined, hitIds.length)
     if ((progress.guardedAll === true || progress.placed.some((p) => p.verdict === "guard")) && effective) fire("ownUTriggerGuarded", false, undefined, uTriggerGuardedHandItems(state, owner))
     fire("ownUTriggered", !onField)
     // 置かれた札は防御側のデッキのもの。置いた枚数が0（デッキ切れ）なら出さない

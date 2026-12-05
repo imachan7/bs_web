@@ -67,6 +67,14 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         return destroyBraveHostCandidates(ctx, "targeted", filter, undefined, action.hostKinds).length === 0
     }
     if (action.type === "destroyOwnBrave") return ownBraveCandidates(state, pid).length === 0
+    // 相手の個体を指定する形：指定できる個体が居なければ、後ろの「その〜」（lastTarget・moveUnder）も何も起きない
+    if (action.type === "designate") {
+        if (action.side !== "opponent") return null
+        const opp = opponentOf(pid)
+        const filter = (action.filter ?? {}) as never
+        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), card.colors, "magic", "other", filter).length === 0
+    }
+    if (action.type === "moveUnder") return true
     // トラッシュなどから選んで動かすマジックは、動かせるカードが無ければ使用できない（CONFIRMED_RULES 2026-11-26。requireCandidate を書いたものだけ）
     if (action.type === "moveCards" && action.requireCandidate === true) return moveCardCandidates(state, pid, action, undefined, card.cardId).length === 0
     if (action.type === "declare") {

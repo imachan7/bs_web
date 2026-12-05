@@ -87,6 +87,24 @@ export function holdDerived(state: GameState, effectId: string, items: Collected
     }
 }
 
+// 効果の外のコスト支払いで起きた消滅の誘発を積む列の id。召喚なら召喚時効果と同じ列に並べ（Q22616・Q20428）、
+// マジックなら使用中の番号に付け替えて、効果を発揮した後に解決する（Q22617・Q20429）。それ以外の支払いは行動の終わりに settleAllDerived が流す
+export const COST_PAYMENT = "cost"
+const magicCostId = (state: GameState): string => `${COST_PAYMENT}:${state.magicsInUse?.length ?? 0}`
+
+export function claimCostForMagic(state: GameState): void {
+    const slot = state.derivedItems?.find((d) => d.effectId === COST_PAYMENT)
+    if (slot) slot.effectId = magicCostId(state)
+}
+
+export function settleMagicCost(state: GameState): void {
+    if (state.derivedItems?.some((d) => d.effectId === magicCostId(state))) settleDerived(state, magicCostId(state))
+}
+
+export function takeCostItems(state: GameState): CollectedTrigger[] {
+    return takeDerived(state, COST_PAYMENT).items
+}
+
 function takeDerived(state: GameState, effectId: string): { items: CollectedTrigger[] } {
     const list = state.derivedItems
     const i = list?.findIndex((d) => d.effectId === effectId) ?? -1

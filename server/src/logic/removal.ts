@@ -3,7 +3,7 @@
 import { isReturnWaiting, isTrashWaiting, isVanishWaiting, destroyContextOf, destroyBurstInfoOf } from "../../../shared/rules/waiting"
 import { bounceDenial, reviveOnReturnStay } from "./bounceGate"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { battlers, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { battlers, instIsCombined, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { millDeck } from "./zones/mill"
 import { kyokaBonus } from "./keywords/kyoka"
@@ -19,6 +19,7 @@ import { destroyDenial, hasIndestructibleConstraint } from "./destroyGate"
 
 import { eventBurstsFrame, fireBurstOnEvent, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
+import { COST_PAYMENT, holdDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { hasGrantedTrigger } from "./triggers"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
@@ -26,7 +27,7 @@ import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
 import { separateBravesOverLimit } from "./braveConditionGate"
-import { currentRecordScope, recordDestroyedCount, recordLeftCost } from "./record"
+import { currentRecordScope, recordDestroyedCount, recordLeftCombined, recordLeftCost } from "./record"
 import { isOnceNameUsed } from "./oncePerTurn"
 import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed"
 import { leavesNothingBehind } from "./keywords/bunshin"
@@ -262,7 +263,7 @@ function enterDestroyWaiting(
     // 「フィールドに残る」は、この待機状態を解除する効果として働く（applyRevived が印を消す）
     const waiting: WaitingState =
         cause === "deplete"
-            ? { kind: "vanish", event: waitingEventOf(state, inst), ...(state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid ? { byOpponent: true as const } : {}) }
+            ? { kind: "vanish", event: waitingEventOf(state, inst), ...(state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid ? { byOpponent: true as const } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}) }
             : { kind: "destroy", event: waitingEventOf(state, inst) }
     inst.waiting = waiting
     inst.coresAtDestruction = inst.cores
@@ -275,6 +276,7 @@ function enterDestroyWaiting(
         if (destroyRecorder !== null && context !== undefined && destroyRecorder.context === context) {
             destroyRecorder.cardIds.push(inst.cardId)
             recordLeftCost(state, inst.cardId, instBaseCost(inst))
+            if (instIsCombined(inst)) recordLeftCombined(state, true)
         }
         if (context !== undefined && waiting.kind === "destroy") waiting.context = context
     } else if (waiting.kind === "destroy") {
@@ -593,6 +595,24 @@ function collectDestroyTriggers(
             families,
             costs: instAllCosts(inst),
         }, [inst], undefined, undefined, true, items)
+    }
+    // 原因を問わない消滅（BS27-063・071）。両陣営の発生源へ、同じ消滅の列の中で集める。
+    // 持ち主自身の行動＝コストの支払い（待機の ownerAction）か、自分の効果によるコア除去（coreRemoval.actorPid が持ち主）
+    if (vanishWaiting !== undefined) {
+        const ownerAction = vanishWaiting.ownerAction === true || vanishWaiting.coreRemoval?.actorPid === ownerPid
+        const underCount = inst.underCards?.length ?? 0
+        // 効果の外のコスト支払いによる消滅は、使ったマジックの効果の後・召喚時効果と同じ列まで遅らせる（derivedSettle の COST_PAYMENT）
+        const late: CollectedTrigger[] | undefined = vanishWaiting.ownerAction === true && vanishWaiting.effectId === undefined ? [] : undefined
+        for (const pid of [ownerPid, opponentOf(ownerPid)]) {
+            fireFieldEventTriggers(state, pid, "anySpiritVanished", { pid: ownerPid, inst }, colors, undefined, underCount, {
+                vanishEvent: vanishWaiting.event,
+                eventTargetIds: [inst.instanceId],
+                ownerAction,
+                families,
+                costs: instAllCosts(inst),
+            }, [inst], undefined, undefined, true, late ?? items)
+        }
+        if (late !== undefined) holdDerived(state, COST_PAYMENT, late)
     }
     if (battleWinner) collectBattleOutcomeTriggers(state, ownerPid, inst, battleWinner, items)
     return { pid: opponentOf(ownerPid), event: "opponentSpiritDestroyed", subject: { pid: ownerPid, cardId: inst.cardId }, colors, info: { destroyedBp: effectiveBp(state, ownerPid, inst), costs: instAllCosts(inst) } }

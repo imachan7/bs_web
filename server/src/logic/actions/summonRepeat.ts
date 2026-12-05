@@ -2,9 +2,10 @@
 // 2026-10-15 ユーザー確認：まとめて選ぶ → 【転召】の対象を選ぶ → 合計のコスト＋祭壇の余分1回を1回で払う → 一括で召喚 → 【転召】を順に解決。
 // 各カードのコストは召喚する前の盤面の軽減で数える（この効果で召喚したスピリットのシンボルは、同じ効果の別のカードの軽減に使えない）。
 // 破壊待機の発動元のコアはリザーブへ移さず、フィールドのコアとして全部払える（summonPayPlan／fieldCoresSpendable）
+import { createSummoned } from "../summonInstance"
 import type { ActionCtx } from "./types"
 import type { CardData, EffectAction, PlayerId } from "../../type"
-import { createInstance, findSpirit, getCard, log, summonMinCores, pushResumeFrames, suspend } from "../GameState"
+import { findSpirit, getCard, log, summonMinCores, pushResumeFrames, suspend } from "../GameState"
 import { payCost, requestChoice } from "../EffectModules"
 import { placeSummonedOnField } from "../summonPlacement"
 import { askCostPay, payVoidToll } from "../summonSurcharge"
@@ -76,7 +77,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
         }
         for (const i of [...idx].sort((a, b) => b - a)) player.hand.splice(i, 1)
         player.reserve -= t.keep - placed
-        const insts = cards.map((id, k) => ({ ...createInstance(id, state.turn, lv[k] ?? summonMinCores(state, owner, getCard(id))), noOnSummon: true as const }))
+        const insts = cards.map((id, k) => ({ ...createSummoned(state, owner, id, lv[k] ?? summonMinCores(state, owner, getCard(id))), noOnSummon: true as const }))
         for (const i of insts) placeSummonedOnField(state, owner, i)
         log(state, `${player.name}は${sourceName}の効果で「${cards.map((id) => getCard(id).name).join("、")}」をコスト${t.cost}を支払い召喚した。（このスピリットの召喚時効果は発揮されない）`)
         // 【転召】は無償召喚でも必ず行う（公式Q&A 2024-10-31）。対象は支払いの前に選んである

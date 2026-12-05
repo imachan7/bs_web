@@ -192,7 +192,7 @@ function magicEntryBlocked(state: GameState, owner: PlayerId, card: CardData, ef
 // （sourceCardId: lendSelfThisTurnが仮想発生源を作るのに使う。TURN_EFFECT_SOURCES.md §3.3）。
 // 色は magicEffectiveColors を通す（BS15-015吸血令嬢エサルフリーダ Lv1-3。BS15_PLAN.md §7.3）
 function runMagicEntryAction(state: GameState, owner: PlayerId, card: CardData, effect: MagicEntry, targetInstanceId?: string, hitCardId?: string): void {
-    resolveAction(state, owner, null, markPayConfirmed(withCounterHitCost(effect.action, hitCardId === undefined ? undefined : getCard(hitCardId).cost)), targetInstanceId, magicEffectiveColors(state, owner, card), "magic", undefined, undefined, card.cardId)
+    resolveAction(state, owner, null, markPayConfirmed(withCounterHitCost(effect.action, hitCardId === undefined ? undefined : getCard(hitCardId).cost, hitCardId)), targetInstanceId, magicEffectiveColors(state, owner, card), "magic", undefined, undefined, card.cardId)
 }
 
 // 選択待ちで止まったマジックの、残りのエントリ1つ（runMagicActions が積む内部専用）

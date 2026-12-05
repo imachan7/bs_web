@@ -55,7 +55,7 @@ import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
 import { destroyDenial } from "../destroyGate"
 import { soulCoreLeavesField, wouldDeplete } from "../soulCore"
-import { currentRecordScope, lastMovedOf, recordDestroyedCount, recordLeftCost, recordMoved, recordNexusCost } from "../record"
+import { currentRecordScope, lastMovedOf, recordDestroyedCount, recordLeftCombined, recordLeftCost, recordMoved, recordNexusCost } from "../record"
 
 // このファイルの候補集めはすべて「破壊する対象」。破壊待機状態のスピリットはそこからさらに破壊されない（TIMING_CHART §1.5）ので外す
 const pickEnemyCandidates: typeof pickEnemyCandidatesIncludingPending = (state, targetPid, maxBp, extraPredicate = () => true, ...rest) =>
@@ -1395,6 +1395,7 @@ const resolveHandFreeSummonHandler: ActionHandler<"resolveHandFreeSummon"> = (ct
 const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
     const { count } = action
     const scope = currentRecordScope(ctx.state)
+    if (!action.recordAppend) recordLeftCombined(ctx.state, false, scope)
     const ids = recordDestroysOf(ctx.destroyContext, () =>
         count === "any" ? destroyOwnSpiritsAny(ctx, action) : destroyHandler(ctx, { ...action, count }),
     )

@@ -4,12 +4,13 @@ import { canFireWhileWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWai
 import { levelStillMet } from "./levelRecheck"
 import { timedContentsOn, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
+import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
 import { withEventCards, withEventSubjectCost, withLifeReducedCount } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
-import { currentLevel, findInstanceAnywhere, getCard, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
+import { currentLevel, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
 import { countSpiritsWeighted, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget } from "../../../shared/rules"
 import { findSpiritAny, requestActivationConfirm, resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
@@ -145,7 +146,10 @@ export function fireFieldEventTriggers(
         // 疲労イベント限定：疲労させた効果の実行者と発生源種別（効果によらない疲労＝アタック宣言等では undefined。causedByOwnEffect の判定に使う）
         causePid?: PlayerId
         causeType?: CardType
-        // event: "opponentSpiritVanished" 限定：同時に消滅したグループの待機の出来事の id。
+        cause?: "kyoshu"
+        // event: "anySpiritVanished" 限定：消滅した個体の持ち主自身の行動による消滅か（vanishedBy:"ownerAction"）
+        ownerAction?: boolean
+        // event: "opponentSpiritVanished" | "anySpiritVanished" 限定：同時に消滅したグループの待機の出来事の id。
         // 解決する時点でこの待機が1体でも残っていれば発揮する（CONFIRMED_RULES 2026-11-26）
         vanishEvent?: string
         // event: "opponentSpiritDestroyed" 限定：破壊した側（発火する側）の効果による破壊のときの、その発生源の種別とカードID（destroyedByOwnEffect の判定に使う）
@@ -406,6 +410,9 @@ export function fireFieldEventTriggers(
                 }
             }
             if (effect.destroyedByOwn && (selfOverride === undefined || isVanishWaiting(selfOverride.inst) || !eventInfo?.byOpponentEffect)) continue
+            if (effect.vanishedBy === "ownerAction" && eventInfo?.ownerAction !== true) continue
+            // 下のカード1枚につき繰り返す効果は、下のカードが無い消滅では出さない（repeatTimes の既定は1回）
+            if (event === "anySpiritVanished" && effect.repeatPerCount && !eventCount) continue
             if (effect.destroyedMaxBp !== undefined && !(eventInfo?.destroyedBp !== undefined && eventInfo.destroyedBp <= effect.destroyedMaxBp)) continue
             if (effect.byBattleOnly && !eventInfo?.byBattle) continue
             // 「相手のスピリットのアタックによって自分のライフが減るまで」（BS19-103・110・112）：
@@ -440,6 +447,7 @@ export function fireFieldEventTriggers(
             if (event === "ownSpiritReturned" && effect.opponentEffectSourceTypes && !(eventInfo?.returnSourceType !== undefined && effect.opponentEffectSourceTypes.includes(eventInfo.returnSourceType))) continue
             // 「相手の〜の効果で増えたとき」：効果の持ち主が発生源の持ち主でないことも見る
             if (event === "coresGainedFromVoid" && effect.opponentEffectSourceTypes && eventInfo?.causePid === pid) continue
+            if (effect.exhaustedBy !== undefined && eventInfo?.cause !== effect.exhaustedBy) continue
             if (effect.causedByOpponent && !(eventInfo?.causePid !== undefined && eventInfo.causePid !== pid)) continue
             if (effect.causedByOwnEffect !== undefined) {
                 if (eventInfo?.causePid !== pid || eventInfo.causeType === undefined) continue
@@ -627,11 +635,11 @@ export function fireFieldEventTriggers(
             // 消滅の待機はグループが出来る前（コアが0になった時点）に入るので waiting.event は個体ごとのid。
             // 同時消滅の単位は derivedSettle が作るグループ（CONFIRMED_RULES 26行）なので、メンバーはグループのidで鍵を立てる
             const onceEventOf =
-                event === "opponentSpiritVanished" && state.destroyGroup !== undefined && state.destroyGroup.memberIds.includes(selfOverride?.inst.instanceId ?? "")
+                (event === "opponentSpiritVanished" || event === "anySpiritVanished") && state.destroyGroup !== undefined && state.destroyGroup.memberIds.includes(selfOverride?.inst.instanceId ?? "")
                     ? state.destroyGroup.id
                     : selfOverride?.inst.waiting?.event ?? ""
             const groupOnce =
-                (event === "ownSpiritDestroyed" || event === "opponentSpiritDestroyed" || event === "opponentSpiritVanished") && state.destroyGroup && effect.perDestroyed !== true
+                (event === "ownSpiritDestroyed" || event === "opponentSpiritDestroyed" || event === "opponentSpiritVanished" || event === "anySpiritVanished") && state.destroyGroup && effect.perDestroyed !== true
                     ? `${onceEventOf}|${inst.instanceId}:${effect.id}` // 出来事ごとに1回（効果の出口で別の出来事が1本の列に並ぶ）
                     : undefined
             // 「この効果は重複しない」：同じ持ち主の同名の発生源の同じ効果idが、この出来事で既に候補に入っていたら出さない
@@ -763,7 +771,7 @@ export function fireFieldEventTriggers(
             (e.extra === undefined && destroyGuard !== undefined && !isTrashWaiting(findInstanceAnywhere(state, destroyGuard))) ||
             (e.extra === undefined && restGuard !== undefined && !restStateHolds(state, restGuard)) ||
             (e.extra === undefined && returnGuard !== undefined && !isReturnWaiting(findInstanceAnywhere(state, returnGuard))) ||
-            (e.extra === undefined && event === "opponentSpiritVanished" && !vanishWaitingHolds(state, eventInfo)) ||
+            (e.extra === undefined && (event === "opponentSpiritVanished" || event === "anySpiritVanished") && !vanishWaitingHolds(state, eventInfo)) ||
             (e.extra === undefined && !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id })),
         resolve: (e) => withWaitingEvent(state, waitingEventFor(related || e.extra !== undefined, subjectOf(e), state.waitingEvent), () => {
             claimGroupOnce(state, groupOnceOf(e))
@@ -885,6 +893,8 @@ export function fireFieldEventTriggers(
                 ...((event === "ownSpiritExhausted" || event === "anySpiritExhausted") && e.extra === undefined && e.effect.oncePerSimultaneousExhaust === true
                     ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}`, ...(bindInfo?.eventTargetIds !== undefined ? { subjectIds: bindInfo.eventTargetIds } : {}) }
                     : {}),
+                // 1回の支払いで2体以上が消滅しても1回（効果の外の支払いは destroyGroup が無い）
+                ...(event === "anySpiritVanished" && e.extra === undefined && e.effect.perDestroyed !== true ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
             })
         }
         if (holdFor === undefined) return
@@ -975,6 +985,11 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
     // **スピリット**の召喚時効果を止める）も resolvingSummonTriggerPid（「相手の**スピリット**の
     // 召喚時効果を受けない」）も、どちらもスピリット限定の規則だから
     // 器BS16：fromHand（手札から配置したときのみ発火する条件。effect.fromHandOnly）
+    if (noSummonTriggerByCost(state, inst, ownerPid, true)) {
+        log(state, `${getCard(inst.cardId).name}：配置時効果は発揮されなかった。`)
+        notifyNexusDeployed(state, ownerPid)
+        return
+    }
     fireTrigger(state, ownerPid, inst, "onDeploy", undefined, undefined, undefined, undefined, fromHand === true)
     notifyNexusDeployed(state, ownerPid)
 }

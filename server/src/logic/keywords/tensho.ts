@@ -371,6 +371,6 @@ export function tenshoDumpAndDestroy(
         log(state, `【転召】${getCard(inst.cardId).name}のコア${count}個をボイドに置いた。`)
     }
     if (inst.cores < instMinLevelCores(inst)) {
-        destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+        destroySpirit(state, ownerPid, inst.instanceId, "deplete", { ownerAction: true })
     }
 }

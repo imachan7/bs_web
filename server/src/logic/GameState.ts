@@ -840,14 +840,14 @@ export function takeMissedPayAsks(): string[] {
 // BS03ウッド・ゴレム「相手のネクサスすべてのLv2効果は発揮されない」）はここで落とす。
 // 効果を発揮するかどうかを決めるのはサーバーだけなので、クライアントへ渡す必要がなく、
 // 渡すと画面のレベル表示が実際より低く出る（shared/rules.ts の displayLevel と同じ考え方）
-function forView(inst: CardInstance, hideUnder: boolean): CardInstance {
-    // 下のカードは非公開（BS19-X02）。相手視点では中身を隠して枚数だけ残す
+function forView(inst: CardInstance, hideOwn: boolean): CardInstance {
+    // 下のカードは裏向き。【毒刃】では持ち主も中身を知らないので、どちらの視点にも枚数だけ残す
     const base = { ...inst }
-    if (hideUnder && base.underCards) {
+    if (base.underCards) {
         base.underCount = base.underCards.length
         delete base.underCards
     }
-    if (hideUnder) delete base.bunshinOf
+    if (hideOwn) delete base.bunshinOf
     if (!inst.levelAsEffectsOnly) return base
     const { levelAsContinuous: _lv, levelAsEffectsOnly: _flag, ...rest } = base
     return rest

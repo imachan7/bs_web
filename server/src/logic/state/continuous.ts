@@ -35,6 +35,7 @@ import {
     instIsCombined,
     opponentFieldColorCount,
     ownAllSpiritsHaveFamily,
+    ownAllUltimatesHaveFamily,
     spiritHasLabeledKeyword,
     LABELED_KEYWORDS,
     onlyColors,
@@ -45,6 +46,17 @@ import {
 export function recordTimed(state: GameState, record: TimedRecord): void {
     state.timedEffects.push(record)
     refreshLevelAsOverrides(state)
+}
+
+export function consumeNextAttackTimedEffects(state: GameState, pid: PlayerId, inst: CardInstance): void {
+    let changed = false
+    for (const r of state.timedEffects) {
+        if (r.target.kind !== "nextAttack" || r.target.pid !== pid) continue
+        if (!matchesTarget(state, pid, inst, r.target.filter)) continue
+        r.target = { kind: "instance", instanceId: inst.instanceId }
+        changed = true
+    }
+    if (changed) refreshLevelAsOverrides(state)
 }
 
 // 一覧から個体の写し（timed〜）をゼロから作り直す。盤面を受け取らない読み取り関数（instHasColor 等）はこの写しを読む
@@ -77,6 +89,7 @@ function applyTimedCopies(state: GameState): void {
             delete inst.timedExtraSymbols
             delete inst.timedSymbolsAdded
             delete inst.timedCostDelta
+            delete inst.timedCostSetTo
             inst.tempAlsoCosts = []
             delete inst.timedSymbolsOverride
             delete inst.timedSymbolLoss
@@ -102,7 +115,8 @@ function applyTimedCopies(state: GameState): void {
             if (c.type === "ownAttackStepEffectsDisabled") inst.timedAttackStepEffectsDisabled = true
             if (c.type === "colorless") inst.colorless = true
             if (c.type === "alsoCost" && !inst.tempAlsoCosts.includes(c.cost)) inst.tempAlsoCosts.push(c.cost)
-            if (c.type === "cost") inst.timedCostDelta = (inst.timedCostDelta ?? 0) + c.amount
+            if (c.type === "cost" && c.setTo !== undefined) inst.timedCostSetTo = c.setTo
+            else if (c.type === "cost") inst.timedCostDelta = (inst.timedCostDelta ?? 0) + c.amount
             if (c.type === "levelCostUp") inst.levelCostBonusContinuous = (inst.levelCostBonusContinuous ?? 0) + c.amount
             if (c.type === "symbolSet") inst.timedSymbolsOverride = new Array<Color>(c.count).fill(c.color ?? onlyColors(getCard(inst.cardId).symbol)[0]!)
         }
@@ -663,7 +677,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
                         noteCoverage(effect, "costDelta")
                         if (effect.setTo !== undefined) spirit.costAsContinuous = effect.setTo
-                        else spirit.costDeltaContinuous = (spirit.costDeltaContinuous ?? 0) + (effect.amount ?? 0)
+                        else spirit.costDeltaContinuous = (spirit.costDeltaContinuous ?? 0) + (effect.amountPerUnderCard !== undefined ? effect.amountPerUnderCard * (spirit.underCards?.length ?? 0) : effect.amount ?? 0)
                     }
                     continue
                 }
@@ -836,6 +850,8 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         if (state.players[opponentOf(pid)].trashCards.length < effect.condition.opponentTrashAtLeast) continue
                     } else if ("ownAllSpiritsHaveFamily" in effect.condition) {
                         if (!ownAllSpiritsHaveFamily(state, pid, effect.condition.ownAllSpiritsHaveFamily)) continue
+                    } else if ("ownAllUltimatesHaveFamily" in effect.condition) {
+                        if (!ownAllUltimatesHaveFamily(state, pid, effect.condition.ownAllUltimatesHaveFamily)) continue
                     } else if ("opponentFieldColorsAtLeast" in effect.condition) {
                         // BS15共通器：BS15-047パンクマウス
                         if (
@@ -1024,10 +1040,12 @@ export function refreshLevelAsOverrides(state: GameState): void {
     // アタックしている間の無色（kind:"colorlessGrant"）。Lvを読むので、levelAs の上書きを組んだ後に判定する。
     // 宣言の時点から立つよう、アタック宣言の直後にもこの関数が呼ばれている（GameEngine）
     const attackerId = state.battle?.attackerInstanceId
+    const blockerId = state.battle?.blockerInstanceId
     if (attackerId !== undefined) {
         for (const pid of ["p1", "p2"] as PlayerId[]) {
             for (const inst of battlers(state.players[pid])) {
                 if (inst.instanceId === attackerId && colorlessWhenAttacking(state, pid, inst)) inst.colorless = true
+                if (inst.instanceId === blockerId && colorlessWhenAttacking(state, pid, inst, "blocker")) inst.colorless = true
             }
         }
     }

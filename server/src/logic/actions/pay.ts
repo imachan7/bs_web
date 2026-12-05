@@ -802,6 +802,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         return
     }
     cost = verdict.cost
+    if (action.limitByKeyword === "kyoshu" && cost.type === "exhaust") cost = { ...cost, viaKyoshu: true }
     let tollCovered = false
     if (kyoshuAlt) {
         // 払い方の選択（ネクサスか、発生源自身か）。選び直しの再開では ctx.targetInstanceId に選んだ個体が入る
@@ -815,7 +816,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         }
         pick ??= all[0]!
         if (selfs.includes(pick)) exhaustSpirit(state, owner, pick, undefined, owner, srcType)
-        else exhaustNexus(state, owner, pick, owner, srcType)
+        else exhaustNexus(state, owner, pick, owner, srcType, "kyoshu")
         log(state, `${sourceName}：【強襲】のコストとして${getCard(pick.cardId).name}を疲労させた。`)
         tollCovered = true
     }

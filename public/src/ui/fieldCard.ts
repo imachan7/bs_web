@@ -310,7 +310,7 @@ export function fieldCardEl(
         el.appendChild(badge)
     }
 
-    // スピリットの下に裏向きで置いたカード（BS19-X02）。相手には枚数（underCount）だけ届く
+    // 下に裏向きで置いたカード。枚数（underCount）だけ届く
     const under = inst.underCards?.length ?? inst.underCount ?? 0
     if (under > 0) {
         const badge = cornerBadge(`下 ${under}枚`, "#37474f")

@@ -8,15 +8,21 @@ import { noteCoverage } from "../coverage"
 import type { CardInstance, EffectDef, PlayerId, TriggerEvent } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { effectSources, currentLevel } from "./level"
+import { effectSources, currentLevel, instIsCombined } from "./level"
+import { cardNameContains } from "./targetFilter"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import { timedContentsOn } from "./constraints"
 import { ownColorSymbolsMet } from "./rensa"
 
 export type HeadingSide = "attack" | "block"
-type Headed = { trigger: TriggerEvent; heading?: "attack" | "block" | "attackOrBlock" }
-export type HeadingRewrites = { blockToAttack: boolean; attackToBlock: boolean }
+type Headed = { trigger: TriggerEvent; heading?: "attack" | "block" | "attackOrBlock"; id?: string; whileCombined?: true }
+export type HeadingRewrites = { blockToAttack: boolean; attackToBlock: boolean; combinedAttackToBlock: boolean }
+
+// 見出しが『合体アタック時』か。データ上は『アタック時』の【合体時】と同じ形なので、印刷文で見分ける（両方の見出しを持つカードは無い）
+function isCombinedAttackEntry(e: { id?: string; whileCombined?: true }): boolean {
+    return e.whileCombined === true && e.id !== undefined && card(e.id.slice(0, e.id.lastIndexOf("-e"))).effect.includes("合体アタック時")
+}
 
 export function printedSides(e: Headed): HeadingSide[] {
     if (e.trigger === "onAttack") return ["attack"]
@@ -35,7 +41,7 @@ export function firesAs(e: Headed, rw: HeadingRewrites): HeadingSide[] {
     const sides = printedSides(e)
     const out = new Set(sides)
     if (rw.blockToAttack && sides.includes("block")) out.add("attack")
-    if (rw.attackToBlock && sides.includes("attack")) out.add("block")
+    if (sides.includes("attack") && (rw.attackToBlock || (rw.combinedAttackToBlock && isCombinedAttackEntry(e)))) out.add("block")
     return [...out]
 }
 
@@ -68,7 +74,8 @@ export function headingRewritesOn(board: Board, ownerPid: PlayerId, inst: CardIn
     const timed = timedContentsOn(board, inst)
     return {
         blockToAttack: timed.some((c) => c.type === "triggerSwap" && c.from === "onBlock") || blockTriggersAsAttack(board, ownerPid, inst),
-        attackToBlock: timed.some((c) => c.type === "triggerSwap" && c.from === "onAttack") || attackTriggersAsBlock(board, ownerPid, inst),
+        attackToBlock: timed.some((c) => c.type === "triggerSwap" && c.from === "onAttack") || attackTriggersAsBlock(board, ownerPid, inst, false),
+        combinedAttackToBlock: attackTriggersAsBlock(board, ownerPid, inst, true),
     }
 }
 
@@ -99,12 +106,14 @@ function blockTriggersAsAttack(board: Board, ownerPid: PlayerId, inst: CardInsta
 
 // kind:"attackTriggersAsBlockGrant"。target:"anyAll" は両陣営のスピリットに効くので両プレイヤーの発生源を見る。
 // phaseTurn は発生源の持ち主基準（『相手のアタックステップ』＝発生源の持ち主が非ターンプレイヤー）
-function attackTriggersAsBlock(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
+function attackTriggersAsBlock(board: Board, ownerPid: PlayerId, inst: CardInstance, combinedOnly: boolean): boolean {
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, sourcePid)) {
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "attackTriggersAsBlockGrant") continue
+                if (effect.kind !== "attackTriggersAsBlockGrant" || (effect.combinedOnly === true) !== combinedOnly) continue
+                if (combinedOnly && (card(inst.cardId).type !== "spirit" || !instIsCombined(inst))) continue
+                if (effect.nameContains !== undefined && !cardNameContains(inst, effect.nameContains)) continue
                 if (!entryActive(board, sourcePid, source, effect, level)) continue
                 if (effect.target === "ownAll" && sourcePid !== ownerPid) continue
                 if (effect.target === "self" && source.instanceId !== inst.instanceId) continue

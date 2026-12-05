@@ -234,6 +234,7 @@ export type EffectDefContinuous =
           blockerMaxBp?: number
           firstAttackOnly?: boolean
           includeUltimate?: true // ブロック義務がアルティメットにも掛かる（【真・激突】。B4 の【激突】と違い除かない。BS25-052）
+          kinds?: ("spirit" | "ultimate")[]
           phase?: Phase
           turn?: "own" | "opponent"
       }
@@ -256,6 +257,21 @@ export type EffectDefContinuous =
           kind: "handBurstEffectGrant"
           levels: number[] | null
           attackerKeyword: Keyword[]
+      }
+    | {
+          id: string
+          kind: "shoraiTrashSource" // 自分のスピリットの【招雷】の召喚元に、自分のトラッシュを加える（手札かトラッシュかは召喚のとき選ぶ）。同名で1回（Q4975）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          oncePerTurn: true
+          onceScope: "name"
+      }
+    | {
+          id: string
+          kind: "handTriggerCounterGrant" // 自分の手札の【トリガーカウンター】を持たないマジックに、guardIfHitCard だけの【トリガーカウンター】を与える。判定時に発生源を見る（書き込まない）。元の効果は付かない
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          guardIfHitCard: CardPick
       }
     | {
           id: string
@@ -379,6 +395,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "keywordCountBonus" // 合体中のブレイヴがホストの keyword の置く枚数（placeUnder.countBonusKeyword）に足す枚数。置く時点で読む
+          levels: number[] | null
+          keyword: "dokuba"
+          amount: number
+          whileCombined?: true
+      }
+    | {
+          id: string
           kind: "chimeiBonus" // 【地鳴：N】のNを増やす。millハンドラが発生源のレベル・phaseTurnを見て合計を足す
           levels: number[] | null
           amount: number
@@ -396,7 +420,7 @@ export type EffectDefContinuous =
           target: "ownAll" | "self"
           familyFilter?: FamilyFilter
           includeSelf?: boolean // familyFilterに関わらず発生源自身も対象に含む
-          colorFilter?: Color
+          colorFilter?: Color | Color[] // 配列＝OR（多色が二重に数えられないよう1エントリで書く）
           keywordFilter?: Keyword
           combinedFilter?: true
           vanillaFilter?: true
@@ -433,6 +457,8 @@ export type EffectDefContinuous =
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           familyFilter?: FamilyFilter
+          // 指定時は自分のアルティメットでなく、この発生源（ネクサス）自身を「コスト cost の color のスピリット count 体」として数える（BS27-074。Q22623）。ほかにスピリットがいなくてよい。色・コストで絞る召喚条件にだけ当たる
+          selfAsSpirits?: { color: Color; cost: number; count: number }
       }
     | {
           // familyFilter の自分のアルティメットの究極シンボルを color のシンボルとしても扱う（SD28-007）。シンボルの数は変えない
@@ -454,7 +480,8 @@ export type EffectDefContinuous =
           id: string
           kind: "colorlessGrant"
           levels: number[] | null
-          whileAttacking: true // アタックしている間だけ。宣言前の指定アタックの判定にも効く（colorlessWhenAttacking）。期間の指定が無い「色を無いものとして扱う」
+          whileAttacking?: true // アタックしている間だけ。宣言前の指定アタックの判定にも効く（colorlessWhenAttacking）。期間の指定が無い「色を無いものとして扱う」
+          whileBattling?: true // バトルしている間だけ（アタック側もブロック側も）。whileAttacking とどちらか一方を書く（BS27-071。Q22614・Q22615）
           whileCombined?: true
           target: "self" | "ownSpirits" // ownSpirits＝持ち主のスピリットのうち subjectFilter に合うもの
           subjectFilter?: ResolvedTargetFilter // 「アタックしている◯◯のスピリット」の◯◯（fieldEvent の subjectFilter と同じ判定）
@@ -489,6 +516,7 @@ export type EffectDefContinuous =
               | { ownLifeAtLeast: number }
               | { opponentTrashAtLeast: number } // 相手のトラッシュの枚数
               | { ownAllSpiritsHaveFamily: string[] } // 0体では不成立
+              | { ownAllUltimatesHaveFamily: string[] } // 自分のアルティメットがすべて指定系統のどれかを持つ間。0体では不成立
               | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数
               | { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間（ネクサスも数える。【連鎖：条件《青シンボル》】[青][青] 等。BS25-X01-2）
           sourceMinLevel?: number // 素のレベル（コア数基準。上書き無視）
@@ -674,6 +702,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           target: "opponentAll" | "bothAll" // bothAll（白1色縛り）は両陣営に効く（2026-09-17確認）
           targetLevels?: number[] // levelsは発生源自身の有効Lv、こちらは止める側の対象ネクサスのLv
+          coresBelowOpponentUnderCards?: true // 止める対象を、コアが「止められる側のスピリット/アルティメットの下のカード合計」より少ないネクサスに絞る。同数は止めない（BS27-012-3。Q4926）
           targetEffectLevels?: number[] // 止める対象は「Lvが合う」エントリ。levels が null か、これのいずれかを含むエントリが止まる（ネクサスの現在Lvは問わない）
           phase?: Phase
           condition?: { ownFieldOnlyColor: Color; spiritsOnly?: true } // target:"bothAll" 用の発揮条件
@@ -788,6 +817,8 @@ export type EffectDefContinuous =
           target: "anyAll" | "ownAll" | "self" // anyAll=両陣営のスピリット／self=発生源自身のみ
           familyFilter?: FamilyFilter
           keywordFilter?: Keyword
+          nameContains?: string
+          combinedOnly?: true // 合体スピリットの『合体アタック時』だけ（【合体時】『アタック時』は入らない）。BS27-028
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
@@ -887,6 +918,11 @@ export type EffectDefContinuous =
           id: string
           kind: "braveExtraCombine" // このブレイヴ自身の特性：要求した名前のブレイヴと合体中の自分のホストに、合体条件・数を無視して1つだけ追加で合体できる（Q20340〜Q20342）
           requireHostBraveName: string
+      }
+    | {
+          id: string
+          kind: "braveConditionLocked" // このブレイヴ自身の特性：合体条件を無視して合体できる効果（ignoreBraveCondition・braveExtraCombine）でも合体条件を無視できない。効果をすべて失っても有効（Q20447・Q20448。BS27-X07）
+          levels: null
       }
     | {
           id: string

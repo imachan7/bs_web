@@ -68,5 +68,6 @@ export type Keyword =
     | "bunshin" // 分身：ラベル専用（LABELED_KEYWORDS）。挙動は actions の bunshin アクションと keywords/bunshin.ts
     | "levelup"
     | "onstage" // オンステージ：ラベル専用（LABELED_KEYWORDS）。起動効果（activated の attackInstead）に付ける。デッキの下に戻して手札の指定カードを無償召喚しドロー
+    | "dokuba" // 毒刃：BS27。誘発効果（triggered の onBattleStart）の keyword ラベル専用。挙動は action placeUnder と keywordCountBonus（logic/keywords/dokuba.ts）
     | "shorai" // 招雷：『このスピリットのバトル時』バトル終了時に自分を破壊することで、同じ系統の指定コストの
     // スピリットカードを手札から無償召喚する（BS25）。宣言エントリの shoraiCosts がコストの列。挙動は logic/keywords/shorai.ts

@@ -4,18 +4,22 @@
 // 召喚を解決してから発動した側を破壊する（Q4813：破壊時効果は招雷の召喚の後）。
 // 召喚の由来は CardInstance.summonedBy === "shorai" で運ぶ（051-1 の「かわりに」・082-1 のトラッシュ誘発が読む）。
 import type { ActionHandler, ActionRegistry } from "../actions/types"
-import type { CardInstance, GameState, PlayerId } from "../../type"
+import type { CardInstance, EffectDef, GameState, PlayerId } from "../../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, pushResumeFrames, returnTrashCardToHand, suspend } from "../GameState"
 import { destroySpirit } from "../removal"
 import { destroyDenial } from "../destroyGate"
 import { coreRemovalAllowed } from "../coreGate"
-import { summonFreeFromHandIndex } from "../summon"
+import { summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../summon"
+import { claimOnce, isOnceUsed, revertOnceUsed } from "../oncePerTurn"
+import { entryActive } from "../../../../shared/rules/effectStop"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
-import { battlers, effectActiveAtLevel } from "../../../../shared/rules"
+import { battlers, effectActiveAtLevel, effectSources } from "../../../../shared/rules"
 import { trashCardEffectsDisabled } from "../../../../shared/rules/constraints"
 import { noteCoverage } from "../../../../shared/coverage"
 
 const SHORAI_LABEL = "発動する"
+const ZONE_HAND = "手札から"
+const ZONE_TRASH = "トラッシュから"
 
 // inst が現在のLvで持つ【招雷】の宣言エントリ（コストの列を返す）。付与された【招雷】はコストを持たないので対象外
 function shoraiCostsOf(inst: CardInstance): number[] | undefined {
@@ -47,12 +51,38 @@ function shoraiHandCandidates(state: GameState, pid: PlayerId, inst: CardInstanc
         .map(({ index }) => index)
 }
 
+// BS27-045：【招雷】の召喚元に自分のトラッシュを加える継続効果の発生源（同名で1回使ったあとは無い）
+function shoraiTrashGrant(state: GameState, pid: PlayerId): { src: CardInstance; effect: Extract<EffectDef, { kind: "shoraiTrashSource" }> } | undefined {
+    for (const src of effectSources(state, pid)) {
+        const level = currentLevel(src).level
+        for (const effect of getCard(src.cardId).effects) {
+            if (effect.kind !== "shoraiTrashSource" || !entryActive(state, pid, src, effect, level)) continue
+            if (isOnceUsed(state, pid, src, effect, "triggeredUsedTurn")) continue
+            return { src, effect }
+        }
+    }
+    return undefined
+}
+
+// トラッシュの召喚候補。同じ系統・指定コストのスピリットカードだけ（アルティメットは type が違うので入らない。Q4974）
+function shoraiTrashCandidates(state: GameState, pid: PlayerId, inst: CardInstance, costs: number[]): number[] {
+    if (shoraiTrashGrant(state, pid) === undefined) return []
+    const selfFamily = getCard(inst.cardId).family
+    return state.players[pid].trashCards
+        .map((cardId, index) => ({ cardId, index }))
+        .filter(({ cardId }) => {
+            const card = getCard(cardId)
+            return card.type === "spirit" && costs.includes(card.cost) && card.family.some((f) => selfFamily.includes(f))
+        })
+        .map(({ index }) => index)
+}
+
 // N5：バトル終了時の【招雷】。バトルに参加して生き残っている個体に fireBattleEndFor から呼ぶ
 export function tryShoraiOnBattleEnd(state: GameState, pid: PlayerId, inst: CardInstance): void {
     if (state.winner) return
     const costs = shoraiCostsOf(inst)
     if (costs === undefined) return
-    if (shoraiHandCandidates(state, pid, inst, costs).length === 0) return // 手札に該当が無ければ破壊もしない（確認も出さない）
+    if (shoraiHandCandidates(state, pid, inst, costs).length === 0 && shoraiTrashCandidates(state, pid, inst, costs).length === 0) return // 候補が無ければ破壊もしない（確認も出さない）
     if (destroyDenial(state, { ownerPid: pid, target: inst, cause: "effect", actorPid: pid, sourceType: "spirit" }) !== null) {
         log(state, `${getCard(inst.cardId).name}：破壊できないため【招雷】を発動できない。`)
         return
@@ -75,41 +105,60 @@ export function tryShoraiOnBattleEnd(state: GameState, pid: PlayerId, inst: Card
 }
 
 // 【招雷】の本体。手札から1枚無償召喚し、mode:"battleEnd" のときはその後に発動した側を破壊する
-function resolveShorai(state: GameState, pid: PlayerId, inst: CardInstance, costs: number[], mode: "battleEnd" | "destroyed", second = false): void {
+function resolveShorai(state: GameState, pid: PlayerId, inst: CardInstance, costs: number[], mode: "battleEnd" | "destroyed", second = false, zone?: "hand" | "trash"): void {
     const player = state.players[pid]
-    const candidates = shoraiHandCandidates(state, pid, inst, costs)
-    if (candidates.length === 0) {
+    const hand = zone === "trash" ? [] : shoraiHandCandidates(state, pid, inst, costs)
+    const trash = zone === "hand" ? [] : shoraiTrashCandidates(state, pid, inst, costs)
+    if (hand.length === 0 && trash.length === 0) {
         log(state, `【招雷】：手札に該当するスピリットカードが無い。`)
         return
     }
+    const base = { type: "shoraiDecide" as const, targetInstanceId: inst.instanceId, mode, ...(second ? { costs } : {}) }
+    // 手札とトラッシュの両方に候補があるとき、どちらから召喚するかを先に選ぶ（読み）。非対話は手札
+    if (zone === undefined && hand.length > 0 && trash.length > 0 && state.interactiveTargets) {
+        suspend(state, { pid, kind: "option", prompt: "【招雷】：召喚するカードを手札とトラッシュのどちらから選びますか？", candidates: [], options: [ZONE_HAND, ZONE_TRASH], optional: false, action: base, selfInstanceId: inst.instanceId })
+        return
+    }
+    const pickZone: "hand" | "trash" = zone ?? (hand.length > 0 ? "hand" : "trash")
+    const candidates = pickZone === "hand" ? hand : trash
+    const zoneCards = pickZone === "hand" ? player.hand : player.trashCards
     if ((candidates.length > 1 || second) && state.interactiveTargets) {
         suspend(state, {
             pid,
             kind: "card",
-            cardZone: "hand",
+            cardZone: pickZone,
             cardOwner: pid,
             candidates: [],
             cardIndices: candidates,
             prompt: `【招雷】：${second ? "続けて" : ""}召喚するスピリットカードを選んでください`,
             optional: second,
-            action: { type: "shoraiDecide", targetInstanceId: inst.instanceId, mode, ...(second ? { costs } : {}) },
+            action: { ...base, zone: pickZone },
             selfInstanceId: inst.instanceId,
         })
         return
     }
-    // 非対話の自動選択はコスト最大の1枚（同コストは手札の先頭側）
-    const picked = candidates.reduce((a, b) => (getCard(player.hand[b]!).cost > getCard(player.hand[a]!).cost ? b : a), candidates[0]!)
-    summonShoraiCard(state, pid, inst, mode, picked)
+    // 非対話の自動選択はコスト最大の1枚（同コストは先頭側）
+    const picked = candidates.reduce((a, b) => (getCard(zoneCards[b]!).cost > getCard(zoneCards[a]!).cost ? b : a), candidates[0]!)
+    summonShoraiCard(state, pid, inst, mode, picked, pickZone)
 }
 
 // 手札の指定位置を【招雷】で無償召喚する。mode:"battleEnd" のときは召喚の解決後に自己破壊する（Q4813）
-function summonShoraiCard(state: GameState, pid: PlayerId, inst: CardInstance, mode: "battleEnd" | "destroyed", handIndex: number): void {
+function summonShoraiCard(state: GameState, pid: PlayerId, inst: CardInstance, mode: "battleEnd" | "destroyed", handIndex: number, zone: "hand" | "trash" = "hand"): void {
     const player = state.players[pid]
-    const remaining = mode === "battleEnd" ? shoraiRemainingCosts(inst, shoraiCostsOf(inst) ?? [], getCard(player.hand[handIndex]!).cost) : []
+    const remaining = mode === "battleEnd" ? shoraiRemainingCosts(inst, shoraiCostsOf(inst) ?? [], getCard((zone === "hand" ? player.hand : player.trashCards)[handIndex]!).cost) : []
     // 召喚の成否は手札の枚数では分からない（082-1 のトラッシュ誘発が召喚の解決中にカードを手札へ戻す）。
     // 【招雷】の由来が付いた新しい個体が場に出たかで見る
     const beforeIds = new Set(player.field.spirits.map((i) => i.instanceId))
-    summonFreeFromHandIndex(state, pid, "【招雷】", handIndex, undefined, { summonedBy: "shorai" })
+    if (zone === "trash") {
+        // トラッシュからは同名で1回（Q4975）。召喚が成立しなかったら枠を戻す
+        const grant = shoraiTrashGrant(state, pid)
+        if (grant) {
+            noteCoverage(grant.effect, "shoraiTrashSource")
+            claimOnce(state, pid, grant.src, grant.effect, "triggeredUsedTurn")
+        }
+        summonFreeFromTrashIndex(state, pid, "【招雷】", handIndex, { summonedBy: "shorai" })
+        if (grant && !state.pendingChoice && !player.field.spirits.some((i) => !beforeIds.has(i.instanceId) && i.summonedBy === "shorai")) revertOnceUsed(state, grant.src, grant.effect.id, "triggeredUsedTurn")
+    } else summonFreeFromHandIndex(state, pid, "【招雷】", handIndex, undefined, { summonedBy: "shorai" })
     if (state.winner) return
     if (mode !== "battleEnd") return
     if (state.pendingChoice) {
@@ -142,7 +191,7 @@ function destroyShoraiSelf(state: GameState, pid: PlayerId, inst: CardInstance):
 function fireShoraiForDestroyed(state: GameState, pid: PlayerId, inst: CardInstance): void {
     const costs = shoraiCostsOf(inst)
     if (costs === undefined) return
-    if (shoraiHandCandidates(state, pid, inst, costs).length === 0) {
+    if (shoraiHandCandidates(state, pid, inst, costs).length === 0 && shoraiTrashCandidates(state, pid, inst, costs).length === 0) {
         log(state, `【招雷】：手札に該当するスピリットカードが無い。`)
         return
     }
@@ -234,14 +283,18 @@ function payShoraiTrashReturnCore(state: GameState, pid: PlayerId, cardId: strin
 }
 
 const shoraiDecideHandler: ActionHandler<"shoraiDecide"> = (ctx, action) => {
-    const { state, owner, chosenCardIndex } = ctx
+    const { state, owner, chosenCardIndex, chosenOption } = ctx
     const inst = findInstanceAnywhere(state, action.targetInstanceId)
     if (!inst) return
     const costs = action.costs ?? shoraiCostsOf(inst)
     if (costs === undefined) return
     if (chosenCardIndex !== undefined) {
         // 手札のカード選択の答え。この時点ではまだ召喚していない
-        summonShoraiCard(state, owner, inst, action.mode, chosenCardIndex)
+        summonShoraiCard(state, owner, inst, action.mode, chosenCardIndex, action.zone ?? "hand")
+        return
+    }
+    if (chosenOption === ZONE_HAND || chosenOption === ZONE_TRASH) {
+        resolveShorai(state, owner, inst, costs, action.mode, action.costs !== undefined, chosenOption === ZONE_HAND ? "hand" : "trash")
         return
     }
     // confirm 付きの確認に答えた＝発動する（断ったときは action は解決されない）
