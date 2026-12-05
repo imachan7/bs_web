@@ -236,7 +236,8 @@ export type EffectDefTrigger =
           kind: "fieldEvent"
           event: FieldEvent // 既存のFieldEventを流用
           levels: number[] | null
-          perDestroyed?: true // ownSpiritDestroyed | opponentSpiritDestroyed 限定。同時破壊でも破壊体数ぶん発火（「1体につき」「すべて」用）。省略時は同時破壊グループにつき1回＝Q22359
+          vanishedBy?: "ownerAction" // anySpiritVanished 限定。消滅した個体の持ち主自身の行動（コストの支払い・自分の効果によるコア除去）による消滅だけ。維持コア割れ・相手の効果による消滅は含まない
+          perDestroyed?: true // ownSpiritDestroyed | opponentSpiritDestroyed | anySpiritVanished 限定。同時破壊でも破壊体数ぶん発火（「1体につき」「すべて」用）。省略時は同時破壊グループにつき1回＝Q22359
           oncePerSimultaneousExhaust?: true // ownSpiritExhausted | anySpiritExhausted 限定。1回の効果で同時に何体疲労しても1回（Q22561）。省略時は疲労した1体ごと（既存カードの挙動。全体に広げるかは未決 2026-12-02）
           oncePerTurn?: true // 発生源1体につきターン1回
           maxPerTurn?: number // 発生源1体につき、このターンにこの回数まで（oncePerTurn の回数版。BS19-X06「ターンに3回まで」）
@@ -276,6 +277,7 @@ export type EffectDefTrigger =
           firstZeroOfSpiritThisTurn?: true
           duringSelfAttack?: true // 発生源自身（合体中のブレイヴならホスト）が今のバトルのアタッカーのときだけ（opponentSpiritDestroyed・opponentSpiritBpReachedZero・opponentDeckMilled で使う）
           selfOnly?: true // ownSpiritDestroyed | ownSpiritExhausted | ownSpiritReducedLife | anySpiritAttacked（イベントの主体が発生源自身のときだけ）
+          exhaustedBy?: "kyoshu" // ownNexusExhausted 限定。【強襲】のコストとしての疲労だけ（pay が exhaust に viaKyoshu を付けて運ぶ）
           causedByOpponent?: true // 疲労イベント限定。ネクサスの効果も含む（byOpponentEffectOnly は含まない）
           byOpponentOnly?: true // ownSpiritDestroyed | ownSpiritReturnedToHand 限定。後者は相手の効果で戻るときだけ（持ち主が自分の効果で戻すときは発火しない）
           opponentEffectSourceTypes?: CardType[] // 「相手のスピリット/マジックの効果で」はネクサスを含まない
@@ -314,7 +316,7 @@ export type EffectDefTrigger =
               | { burstEvent: FieldEvent } // ownBurstActivated 限定。発動したバーストのバースト条件（kind:"burst" の event）
               | { ownBurstSet: boolean } // false 指定時はしていない間だけ
               | { lifeReducedAtLeast: number } // Q22606：1度の減少数で見る
-          repeatPerCount?: boolean // ownFunsaiMilled | opponentHandAdded | opponentCorePlaced | opponentLifeCoreFromVoid 用。実カウント数ぶんアクションを繰り返す
+          repeatPerCount?: boolean // ownFunsaiMilled | opponentHandAdded | opponentCorePlaced | opponentLifeCoreFromVoid | ownUTriggerHit（ヒットした札の数）用。実カウント数ぶんアクションを繰り返す
           countMode?: "cores" | "funsaiSpirits" // ownSpiritCoresRemovedByOpponent 限定。repeatPerCount の回数を「取り除かれたコア数」にする
           // "funsaiSpirits"：event: "ownFunsaiMilled" 限定。回数を直前の【粉砕】で破棄したスピリット枚数にする
           minEventCount?: number // eventCountがこの値以上のときのみ
@@ -391,6 +393,7 @@ export type EffectDefTrigger =
               byBattleKillerLevel?: number // 破壊した側（勝者）の currentLevel
               byBattleKillerMaxBp?: number // 破壊した側（勝者）の実効BP
               byBattleKillerMinBp?: number // byBattleKillerMaxBp の対
+              byBattleKillerKinds?: ("spirit" | "ultimate")[] // 破壊した側（勝者）の種別。BPを比べた破壊だけが対象（効果による破壊は成立しない）
               refreshedAtDestroy?: boolean // 破壊された時点で回復状態のときのみ（BS24-033）
           }
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 発動できるステップ条件

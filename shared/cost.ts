@@ -602,6 +602,10 @@ export function costSetOverride(
             // color（BS25-007「自分の赤のアルティメットがいる間」）：instHasColor は合体で増えた色も見る
             if (board.players[pid].field.ultimates.filter((u) => color === undefined || instHasColor(u, color)).length < ownUltimateAtLeast) continue
         }
+        if (effect.condition !== undefined && "ownFamilyCountAtLeast" in effect.condition) {
+            const { family, count } = effect.condition.ownFamilyCountAtLeast
+            if (board.players[pid].field.spirits.filter((s) => matchesFamilyFilter(board, pid, s, family)).length < count) continue
+        }
         noteCoverage(effect, "costMod")
         const selfSetTo = effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo
         if (result === undefined || selfSetTo < result) result = selfSetTo

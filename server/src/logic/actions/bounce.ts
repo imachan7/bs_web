@@ -11,6 +11,7 @@ import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, 
 import { getCard, log, opponentOf, pushResumeFrames } from "../GameState"
 import { applyBothSidesRedirectToCandidates, returnNexusToDeckTop, voidCoreToOwnTrash, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand, tryInteractiveTargetChoice } from "../EffectModules"
 import { bravesOf, effectiveBp, heavyArmorColorsOf, instColors, hasGlobalConstraint, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
+import { instBaseCost } from "../../../../shared/rules/level"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { lastMovedOf, recordMoved } from "../record"
 import { detachBraveByEffect, returnCombinedBraveToHand, returnCombinedBraveToDeckTop } from "../brave"
@@ -337,11 +338,16 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             effectiveBp(state, owner, s) <= limitBp && canBeTargeted(state, s) && matchesTarget(state, owner, s, filter, self?.instanceId) && bounceDenial(state, owner, s, "hand") === null
         // バウンス耐性（against:"bounce"。BS06恐竜姫ジュラ）は、候補列挙へ op:"bounce" を渡すことで効く
         const matchesFilter = (s: CardInstance) => matchesTarget(state, opp, s, filter, self?.instanceId)
-        const pool = own
+        const rawPool = own
             ? targetableSpirits(state, owner, ownMatchesBp)
             : action.anySide
               ? pickAnySideCandidates(state, owner, matchesBp, srcColors, srcType, "bounce")
               : pickEnemyCandidates(state, opp, limitBp, matchesFilter, srcColors, srcType, "bounce", filter)
+        const pool = (() => {
+            if (!action.lowestCost || rawPool.length === 0) return rawPool
+            const low = Math.min(...rawPool.map((x) => instBaseCost(x)))
+            return rawPool.filter((x) => instBaseCost(x) === low)
+        })()
         const { countPerOpponentNexus: _cpn, ...actionForChoice } = action
         let ids: string[] | null
         if (state.interactiveTargets) {
@@ -358,8 +364,8 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             ids = []
             for (let i = 0; i < resolvedCount; i++) {
                 const fresh = (s: CardInstance) => !ids!.includes(s.instanceId)
-                const target = own
-                    ? pool.filter(fresh).reduce<CardInstance | null>((b, s) => (b === null || effectiveBp(state, owner, s) > effectiveBp(state, owner, b) ? s : b), null)
+                const target = own || action.lowestCost
+                    ? pool.filter(fresh).reduce<CardInstance | null>((b, s) => (b === null || effectiveBp(state, own ? owner : opp, s) > effectiveBp(state, own ? owner : opp, b) ? s : b), null)
                     : action.anySide
                       ? pickAnySideByBp(state, owner, limitBp, (s) => matchesBp(s) && fresh(s), srcColors, srcType, "bounce", true)?.inst ?? null
                       : pickEnemyByBp(state, opp, limitBp, (s) => matchesFilter(s) && fresh(s), srcColors, srcType, "bounce")

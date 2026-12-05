@@ -48,7 +48,7 @@ export type TimedContent =
     | { type: "symbolSet"; color?: Color; count: number } // シンボルを◯色◯つとして扱う。color 省略時は対象が元々持つシンボルの1色目（kind:"symbolFix" と同じ読み）
     | { type: "symbolLoss"; color?: Color } // 指定した色のシンボルを1つ失う。color を省くと使う人が色を選ぶ
     | { type: "alsoCost"; cost: number } // 元のコストに加えて、このコストとしても扱う（PX19。tempAlsoCosts へ写す。元のコストは残る）
-    | { type: "cost"; amount: number } // コストを増減する（元のコストは残らない）
+    | { type: "cost"; amount: number; setTo?: number } // コストを増減する（元のコストは残らない）。setTo 指定時は増減でなく「コストNとして扱う」（amount は 0。Q25339）
     | { type: "triggerSwap"; from: "onAttack" | "onBlock" } // from の効果を、もう片方（アタック時⇔ブロック時）にも発揮する（追加。shared/rules/effectHeading.ts）
     | { type: "color"; color?: Color } // color を省くと使う人が色を選ぶ（対象を選ぶ→色を選ぶ、の2段階）
     | { type: "level"; set?: number; up?: number; max?: true; requireLevelExists?: true }

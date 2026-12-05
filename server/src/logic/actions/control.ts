@@ -1,5 +1,6 @@
 // 効果の**流れ**を決めるだけのアクション（何かを破壊したりコアを動かしたりはしない）。
 // いまは「〜する。**または**、〜する」の分岐だけが入っている。
+import { createSummoned } from "../summonInstance"
 import { pickEnemyCandidates, targetableSpirits } from "../targeting"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { payMagicCostThenResolve } from "../magic/payThenResolve"
@@ -32,7 +33,7 @@ import { combinedSpiritSymbolColors, effectiveBp, iceWallColorsOf, matchesTarget
 import { COLOR_LABELS } from "../../../../data/constants"
 import { uTriggerHittingNow } from "../../../../shared/rules/uTrigger"
 import { claimOnce, markOnceUsed } from "../oncePerTurn"
-import { currentRecordScope, lastEmptiedSpiritsOf, lastLeftCostOf, lastMovedOf, newRecordScope, recordMoved } from "../record"
+import { currentRecordScope, lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, newRecordScope, recordMoved } from "../record"
 
 // 効果文の「AするB。または、CするD。」。使用者がモードを1つ選び、その actions を順に解決する
 // （SD01-033 ヴィクトリーファイア）。
@@ -330,6 +331,8 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
         ? cond.anyOf.some((c) => ifCondMet(ctx, c))
         : "lastEmptied" in cond
         ? lastEmptiedSpiritsOf(state) > 0
+        : "lastCombined" in cond
+        ? lastLeftCombinedOf(state)
         : "last" in cond
         ? lastMovedOf(state).some((id) => matchesPick(id, cond.last, lastLeftCostOf(state, id)))
         : "lastAll" in cond
@@ -568,7 +571,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     const placedFromField = action.payCost ? 0 : payFreeSummonSurchargeKeeping(state, owner, card, true, maintain) ?? 0
     player.reserve -= maintain + cost - placedFromField
     player.trashCores += cost
-    const inst = createInstance(cardId, state.turn, maintain)
+    const inst = createSummoned(state, owner, cardId, maintain)
     const combineHost = combineHostId !== undefined ? findSpiritAny(state, combineHostId)?.inst : undefined
     if (combineHost !== undefined) {
         attachBrave(state, owner, combineHost, inst)

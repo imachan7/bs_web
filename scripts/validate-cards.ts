@@ -85,7 +85,7 @@ const QUOTE_MISMATCH_KNOWN = new Map<string, string>([
 // 効果エントリの kind。EffectDef のユニオンに対応する（新しい kind を足したらここにも追記する）
 const VALID_KINDS = new Set([
     "deckRule",
-    "rensaIgnoreCondition", "braveExtraCombine",
+    "rensaIgnoreCondition", "braveExtraCombine", "braveConditionLocked", "keywordCountBonus",
     "triggered", "magic", "keyword", "constraint", "aura", "step", "fieldEvent", "jugekiCoreToVoid", "battleBpAsLevel", "destroyOpponentAtBattleEnd", "familySuppression", "handKeywordGrant", "magicNegate", "burstActivationNegate", "nexusCostMillPay", "countAsMultiple",
     "reviveOnDestroy", "targetKindsGrant", "reductionGrant", "reductionAlsoColor", "levelAs", "battleWon", "magicRestriction",
     "globalConstraint", "coreBonus", "coreReturnBonus", "costMod", "costDelta", "effectGrant", "colorAs", "funsaiBonus", "trashSummonOnNameSummoned", "trashReturnOnNameSummoned", "trashReturnOnOwnKeywordSpiritDestroyed", "trashReturnOnShoraiSummon",
@@ -104,7 +104,7 @@ const VALID_KINDS = new Set([
     "braveImmuneGrant", "armorEffectiveGrant", "effectEntryGrant", "destroyAsMaxLevelGrant", "bpAs",
     "trashReturnAtEndStep", "trashSummonAtEndStep", "handDrawStepBonus", "nexusAsSpiritDuringAttackStep", "burst", "extraStepAfterAttackStep",
     "handActivated", "ownMagicColorless", "fushiFreeByExhaust", "freeSummonFromHand", "freeSummonFromHandOnOwnDeckMill",
-    "bpEqualizeFamily", "destroyBpThresholdBonus", "burstMagicFreeEffect", "handBurstEffectGrant", "lifeDamageReplace", "seimeiReplace", "symbolWhenSummoning", "effectTax", "uTriggerHitSummonCount", "uTriggerPlacedCostBonus", "alsoRefreshAtOpponentRefreshStep",
+    "bpEqualizeFamily", "destroyBpThresholdBonus", "burstMagicFreeEffect", "handBurstEffectGrant", "shoraiTrashSource", "handTriggerCounterGrant", "lifeDamageReplace", "seimeiReplace", "symbolWhenSummoning", "effectTax", "uTriggerHitSummonCount", "uTriggerPlacedCostBonus", "alsoRefreshAtOpponentRefreshStep",
 ])
 
 export interface ValidationIssue {
@@ -265,7 +265,8 @@ function checkCostSetEffects(
                     "ownLifeAtMost" in e.condition ||
                     "ownTrashFamilyCountAtLeast" in e.condition ||
                     "ownBurstSet" in e.condition ||
-                    "ownUltimateAtLeast" in e.condition)
+                    "ownUltimateAtLeast" in e.condition ||
+                    "ownFamilyCountAtLeast" in e.condition)
             )
         ) {
             add(

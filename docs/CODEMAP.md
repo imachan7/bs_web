@@ -177,6 +177,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instCantAttackByCost`（fn）：器AW：globalConstraint "cantAttackByCost"（両陣営）：コストが配列のいずれかと完全一致するスピリットは
 - `instCantBlockByCost`（fn）：globalConstraint "cantBlockByCost"（両陣営）：コストが配列のいずれかと完全一致するスピリットは
 - `instAttackRequiresCoreToll`（fn）：器BM：globalConstraint "attackRequiresCoreToll"（両陣営）：コストがmaxCost以下のスピリットが
+- `attackSelfCoreToll`（const）
+- `blockSelfCoreToll`（const）
 - `attackPayTollCount`（fn）：attackPayToll（26RSD06-011）：発生源の持ち主から見た相手のスピリットが、アタックのためにリザーブからトラッシュへ置くコア数。
 - `attackTollTotal`（fn）：アタックの宣言でリザーブからトラッシュへ置くコアの合計（attackRequiresCoreToll の1個と attackPayToll）
 - `instCantAttackByFewOwnSpirits`（fn）：器BV：globalConstraint "cantAttackIfFewOwnSpirits"（両陣営それぞれ独立に判定）：
@@ -311,6 +313,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownAllHaveTeam`（fn）：自分のフィールドのスピリット/ネクサスが1体以上あり、そのすべてが指定チーム（CardData.team）に所属するか。
 - `ownAllHaveFamily`（fn）
 - `ownAllSpiritsHaveFamily`（fn）
+- `ownAllUltimatesHaveFamily`（fn）
 - `ownAllNexusesHaveFamily`（fn）
 - `currentLevel`（fn）：現在のレベルとBP。timedLevel（このターンの上書き）または levelAsContinuous（継続置換）が
 - `displayLevel`（fn）：「見た目・他のカードから見えるレベル」。**効果の発揮判定にだけ効く置き換え**
@@ -936,7 +939,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/counterHitCost.ts
 
-- `withCounterHitCost`（fn）
+- `withCounterHitCost`（fn）：moveCards の hitCardOnly（「ヒットしたカード1枚を」）も同じ形で、ヒットした札だけを onlyCardIds に置き換える
 
 ## server/src/logic/coverageRecorder.ts
 
@@ -960,6 +963,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `heldEffectId`（fn）：効果の中なら、いま解決している効果の id（効果の外・勝敗決定後は undefined ＝その場で解決する）
 - `derivedHoldId`（fn）：遅らせる出来事なら、それを起こした効果の id
 - `holdDerived`（fn）
+- `COST_PAYMENT`（const）：効果の外のコスト支払いで起きた消滅の誘発を積む列の id。召喚なら召喚時効果と同じ列に並べ（Q22616・Q20428）、
+- `claimCostForMagic`（fn）
+- `settleMagicCost`（fn）
+- `takeCostItems`（fn）
 - `settleAllDerived`（fn）
 - `settleDerived`（fn）：戻り値は、列を解決し終えて実際にトラッシュに置かれたスピリットの数（列が選択待ちで止まったときは 0。区切りの後の数え直しは未対応）
 - `settleDerivedHandler`（const）
@@ -1087,6 +1094,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `chimeiBase`（fn）：カードに書かれた【地鳴：N】の N（持たなければ 0）
 - `chimeiBonus`（fn）：【地鳴：N】の N に足す枚数（kind:"chimeiBonus"）
+
+## server/src/logic/keywords/dokuba.ts
+
+- `keywordCountBonus`（fn）
 
 ## server/src/logic/keywords/funsai.ts
 
@@ -1282,6 +1293,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `recordMoved`（fn）：scope は書く側が**開始時に控えた**枠を渡す（途中の誘発が recordScope を変えても自分の枠に書くため）
 - `recordLeftCost`（fn）：効果で場から移すスピリットの、待機状態に入ったときのコスト（「この効果で〜を戻したとき」の続きは待機中に解決するので、
 - `lastLeftCostOf`（fn）
+- `recordLeftCombined`（fn）
+- `lastLeftCombinedOf`（fn）
 - `lastMovedOf`（fn）
 - `withMovedProbe`（fn）
 - `lastMovedCount`（fn）
@@ -1398,6 +1411,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/state/continuous.ts
 
 - `recordTimed`（fn）：期間つき効果を一覧に記録する（docs/design/TIMED_EFFECTS.md）。一覧への追加はここだけにし、記録したら必ず個体の写しを作り直す
+- `consumeNextAttackTimedEffects`（fn）
 - `recordPlayerRule`（fn）：pid にこのターンの間の制約を掛ける（効果の中の「さらに、このターンの間〜」から書く）
 - `recordBp`（fn）：1体を BP+（このターン／このバトルの間）。ownerPid＝効果を出した側
 - `braveCompositeOf`（fn）：ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
@@ -1477,6 +1491,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonConditionMet`（fn）：召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
 - `summonDenial`（fn）
 
+## server/src/logic/summonInstance.ts
+
+- `createSummoned`（fn）：「疲労状態で召喚する」は「疲労する」ではないため exhaustSpirit を経由しない（ownSpiritExhausted は発火しない。Q20431）。
+
 ## server/src/logic/summonPlacement.ts
 
 - `placeSummonedOnField`（fn）
@@ -1544,6 +1562,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `counterEntryOf`（fn）
 - `braveCounterEntryOf`（fn）
+- `handCounterGrant`（fn）：手札のマジックに【トリガーカウンター】を与える継続効果（BS27-037）の発生源。書き込まず、判定のたびに見る
+- `counterCardOf`（fn）：手札のカードの【トリガーカウンター】を判定するときに見るカード。もともと持たないマジックには与えた分（ガードだけ。元の効果は付かない）を足す
 - `counterGuardPick`（fn）：ガード判定に使うヒットした札の絞り込み
 - `counterUsesHitCard`（fn）：ダブルヒットのとき、使う側にヒットした札を選ばせる必要があるか（ガード判定か、効果がヒットした札のコストを読むとき。C8）
 - `counterCandidates`（fn）：手札のうち今使えるもの（同じカードが複数枚あっても1つ）。払えること・使用制限・対象の有無を見る。

@@ -4,6 +4,7 @@
 import type { CardInstance, EventBurstCheck, GameState, PlayerId } from "../type"
 import { getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 import { eventBurstsFrame, fireEventBursts, fireFieldEventTriggers, fireTrigger, instColors } from "./EffectModules"
+import { consumeNextAttackTimedEffects } from "./state/continuous"
 import { exhaustedEvents } from "./state/exhaust"
 import { attackEffectsTollActive, instAllCosts } from "../../../shared/rules"
 import type { CollectedTrigger } from "./blockDeclared"
@@ -38,6 +39,8 @@ export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: Car
             return
         }
     }
+    // アタック宣言の時点で付与される予約（BS27-059-3）はアタック時効果より前に反映する（2026-12-04 ユーザー確認）
+    consumeNextAttackTimedEffects(state, pid, inst)
     const items: CollectedTrigger[] = []
     const checks: EventBurstCheck[] = []
     fireTrigger(state, pid, inst, "onAttack", undefined, undefined, undefined, undefined, undefined, undefined, items)

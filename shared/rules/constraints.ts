@@ -896,6 +896,7 @@ export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, 
                 if (effect.kind !== "globalConstraint") continue
                 const constraint = effect.constraint
                 if (constraint.type !== "attackRequiresCoreToll") continue
+                if (constraint.from === "self") continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 // side:"opponent"指定時は発生源の持ち主(pid)から見た相手のアタックだけ
                 if (constraint.side === "opponent" && attackerPid === pid) continue
@@ -917,6 +918,33 @@ export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, 
     }
     return total
 }
+
+// アタック／ブロックの宣言で、その個体自身のコアをトラッシュに置く個数（attackRequiresCoreToll from:"self"・blockRequiresSelfCoreToll）。
+// 効果ごとに数える（Q4928）。【装甲】などで効果が届かない個体は0（Q4927）
+function selfCoreToll(board: Board, actorPid: PlayerId, inst: CardInstance, act: "attack" | "block"): number {
+    let total = 0
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint") continue
+                const c = effect.constraint
+                if (c.type !== "attackRequiresCoreToll" && c.type !== "blockRequiresSelfCoreToll") continue
+                if (act === "attack" ? c.type !== "attackRequiresCoreToll" || c.from !== "self" : c.type !== "blockRequiresSelfCoreToll") continue
+                if (!entryActive(board, pid, source, effect, level)) continue
+                if (c.side === "opponent" && actorPid === pid) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === pid)) continue
+                if (c.filter !== undefined && !matchesTarget(board, actorPid, inst, c.filter, source.instanceId)) continue
+                if (!continuousEffectReaches(board, actorPid, inst, { pid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId })) continue
+                total += c.count ?? 1
+            }
+        }
+    }
+    return total
+}
+export const attackSelfCoreToll = (board: Board, attackerPid: PlayerId, inst: CardInstance): number => selfCoreToll(board, attackerPid, inst, "attack")
+export const blockSelfCoreToll = (board: Board, blockerPid: PlayerId, inst: CardInstance): number => selfCoreToll(board, blockerPid, inst, "block")
 
 // attackPayToll（26RSD06-011）：発生源の持ち主から見た相手のスピリットが、アタックのためにリザーブからトラッシュへ置くコア数。
 // 〔重複不可〕は同じカード名の発生源を1回分に数える
@@ -1165,10 +1193,11 @@ export function noOpponentTriggerByColor(
 
 // フィールド全体制約 noSummonTriggerByCost（両陣営）：コストがmaxCost以下のスピリットの
 // 『このスピリットの召喚時』効果は発揮されない（BS08共鳴する音叉の塔）。召喚時トリガーの発火直前に判定する
-export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwnerPid?: PlayerId): boolean {
+export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwnerPid?: PlayerId, nexusDeploy = false): boolean {
     // 器AU：endStepLock("summonTrigger")。BS13-081ドリームシール「『自分のエンドステップ』を3回行うまで、
     // 『このスピリットの召喚時』効果は発揮されない」（お互い＝両陣営。BS13_PLAN.md §1 #21と同じ書き分け）
-    if (isEndStepLocked(board, "summonTrigger")) return true
+    if (!nexusDeploy && isEndStepLocked(board, "summonTrigger")) return true
+    const isUltimate = card(inst.cardId).type === "ultimate"
     const costs = instAllCosts(inst)
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
@@ -1176,6 +1205,8 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "noSummonTriggerByCost") continue
+                if (nexusDeploy && effect.constraint.includeNexusDeploy !== true) continue
+                if (!nexusDeploy && effect.constraint.excludeUltimate === true && isUltimate) continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 // side:"opponent"指定時は、発生源の持ち主から見た相手（instOwnerPid）のスピリット/ブレイヴだけを止める
                 // （BS14-088青玉の巨大迷宮Lv2。instOwnerPidが分からなければ安全側＝止めない）
@@ -1189,7 +1220,7 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
                 if (effect.turn === "opponent" && pid === board.turnPlayer) continue
                 const { maxCost } = effect.constraint
                 // maxCost 省略時はコストを問わずすべて止める
-                if (maxCost === undefined || costs.some((cost) => cost <= maxCost)) return true
+                if (maxCost === undefined || nexusDeploy || costs.some((cost) => cost <= maxCost)) return true
             }
         }
     }
@@ -1283,7 +1314,7 @@ function hasImmunityAgainst(
                 const selfOk = effect.includeSelf === true && inst.instanceId === source.instanceId
                 if (!familyOk && !selfOk) continue
             }
-            if (effect.colorFilter && !instHasColor(inst, effect.colorFilter)) continue
+            if (effect.colorFilter && ![effect.colorFilter].flat().some((c) => instHasColor(inst, c))) continue
             // keywordFilter（BS09-055転生の谷Lv2＝【転召】持ち）
             if (effect.keywordFilter && !spiritHasKeyword(board, ownerPid, inst, effect.keywordFilter)) continue
             // combinedFilter（BS10-079そびえる机山群Lv2＝合体スピリットのみ）

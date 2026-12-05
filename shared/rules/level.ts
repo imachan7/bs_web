@@ -70,6 +70,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     bunshin: { id: "bunshin", label: "分身" },
     batto: { id: "batto", label: "抜刀" },
     shorai: { id: "shorai", label: "招雷" },
+    dokuba: { id: "dokuba", label: "毒刃" },
     onstage: { id: "onstage", label: "オンステージ" },
 }
 
@@ -322,6 +323,7 @@ export function nexusEffectsDisabledFor(
             if (effect.targetLevels && (!nexus || !effect.targetLevels.includes(currentLevel(nexus).level))) continue
             if (effect.targetEffectLevels && (!entry || (entry.levels !== null && !entry.levels.some((l) => effect.targetEffectLevels!.includes(l))))) continue
             if (effect.phase !== undefined && effect.phase !== board.phase) continue
+            if (effect.coresBelowOpponentUnderCards && (!nexus || (nexus.coresOverride ?? nexus.cores) >= battlers(board.players[pid]).reduce((n, b) => n + (b.underCards?.length ?? b.underCount ?? 0), 0))) continue
             noteCoverage(effect, "nexusEffectsDisabled")
             return true
         }
@@ -390,7 +392,7 @@ export function instBaseCost(inst: CardInstance): number {
     // 両方が同時に載ることは現状ない（ネクサス限定 vs ブレイヴ限定）が、優先順位は明示しておく
     return Math.max(
         0,
-        (inst.costAsContinuous ?? inst.braveStatsAsContinuous?.cost ?? inst.asSpiritThisTurn?.cost ?? card(inst.cardId).cost) +
+        (inst.timedCostSetTo ?? inst.costAsContinuous ?? inst.braveStatsAsContinuous?.cost ?? inst.asSpiritThisTurn?.cost ?? card(inst.cardId).cost) +
             instCostDelta(inst),
     )
 }
@@ -455,11 +457,13 @@ export function instColors(inst: CardInstance): Color[] {
 // 無色になるか。「アタックしている」かどうかは見ない＝呼び出し側が attackerInstanceId で見る。
 // 指定アタックは宣言の時点（まだ state.battle が無い）で判定するため、ここには混ぜない
 // （2026-11-16 ユーザー確認。#579 解決順の誘発から継続へ移した理由・#582 指定アタックの装甲判定）
-export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardInstance): boolean {
+export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardInstance, role: "attacker" | "blocker" = "attacker"): boolean {
     const player = board.players[pid]
     for (const src of effectSources(board, pid)) {
         for (const effect of card(src.cardId).effects) {
             if (effect.kind !== "colorlessGrant") continue
+            // ブロック側が無色になるのは「バトルしている間」の書き方だけ（whileAttacking は宣言した側のみ）
+            if (role === "blocker" && effect.whileBattling !== true) continue
             if (!effectActiveOn(src, effect, currentLevel(src).level)) continue
             // 合体中のブレイヴの「このスピリット」は合体スピリット（ホスト）
             const hit =
@@ -539,6 +543,12 @@ export function ownAllSpiritsHaveFamily(board: Board, pid: PlayerId, family: str
     if (insts.length === 0) return false
     const families = Array.isArray(family) ? family : [family]
     return insts.every((inst) => instFamilies(inst).some((f) => families.includes(f)) && (costIn === undefined || instMatchesCostFilter(inst, { in: costIn })))
+}
+
+export function ownAllUltimatesHaveFamily(board: Board, pid: PlayerId, families: string[]): boolean {
+    const insts = board.players[pid].field.ultimates.filter((inst) => !isTrashWaiting(inst))
+    if (insts.length === 0) return false
+    return insts.every((inst) => instFamilies(inst).some((f) => families.includes(f)))
 }
 
 export function ownAllNexusesHaveFamily(board: Board, pid: PlayerId, family: string): boolean {
@@ -709,9 +719,15 @@ export function matchesBraveCondition(
     // B13：アルティメットには、合体条件に kind:"ultimate" を持つブレイヴだけが合体できる（ignoreBraveCondition・extraCombine でも通さない）
     const hostIsUltimate = board.players[hostOwnerPid].field.ultimates.includes(host)
     if (hostIsUltimate && !braveKindTerms(card(braveCardId).braveCondition).some((t) => braveTermKinds(t).includes("ultimate"))) return false
-    // 器BI：「合体条件を無視して合体できる」（BS13-X05麒麟星獣リーン）
-    if (activeConstraints(board, hostOwnerPid, host).some((c) => c.type === "ignoreBraveCondition" && (c.braveColor === undefined || cardHasColor(card(braveCardId), c.braveColor)))) return true
-    if (extraCombineAllowed(board, hostOwnerPid, host, braveCardId)) return true
+    // 器BI：「合体条件を無視して合体できる」（BS13-X05麒麟星獣リーン）。braveConditionLocked のブレイヴには効かない（BS27-X07。Q20447）
+    const ignored =
+        activeConstraints(board, hostOwnerPid, host).some((c) => c.type === "ignoreBraveCondition" && (c.braveColor === undefined || cardHasColor(card(braveCardId), c.braveColor))) ||
+        extraCombineAllowed(board, hostOwnerPid, host, braveCardId)
+    if (ignored) {
+        const locked = card(braveCardId).effects.find((e) => e.kind === "braveConditionLocked")
+        if (locked === undefined) return true
+        noteCoverage(locked, "braveConditionLocked")
+    }
     const extra = ignoreExtraMinCost ? null : braveExtraMinCostFor(board, hostOwnerPid, host)
     if (extra !== null && instCostWithoutBraves(host) < extra.minCost) return false
     const cond = card(braveCardId).braveCondition

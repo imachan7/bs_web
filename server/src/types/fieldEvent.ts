@@ -32,7 +32,7 @@ export type FieldEvent =
     | "anySpiritSummoned" // 両陣営どちらかのスピリットが召喚されたとき、両者のフィールド発生源から発火（ownSpiritSummoned と同じ地点・同じ eventInfo。self には召喚されたスピリットが渡る。subjectSide で召喚された側を絞る）
     | "opponentDeckMilled" // 相手のデッキがトラッシュへ送られたとき（millDeckから発火。eventCount=実破棄枚数。minEventCountで「一度に◯枚以上」を表現。BS04アリゲイド。bySelfEffectOnlyで「このスピリットの効果で破棄したとき」に絞れる）
     | "ownChimeiMilled" // 自分のスピリットの【地鳴】が相手のデッキをトラッシュへ送ったとき（mill ハンドラが発火。**self には【地鳴】の持ち主のスピリットが渡る**ので subjectFilter.excludeSelf で「このスピリット以外の」を表す。condition {lastMilledHasEx} で「EXシンボルを持つカードを破棄した」）
-    | "ownUTriggerHit" // 自分のアルティメットのUトリガーがヒットし、ヒット効果の段に進んだとき（uTriggerAfter から発火。self＝そのアルティメット。ヒット効果の対象がいなくても出る。ダブルヒットでも1回。C12）
+    | "ownUTriggerHit" // 自分のアルティメットのUトリガーがヒットし、ヒット効果の段に進んだとき（uTriggerAfter から発火。self＝そのアルティメット。ヒット効果の対象がいなくても出る。ダブルヒットでも1回。C12。repeatPerCount を付けるとヒットした札ごとに繰り返す＝「ヒットするたび」Q22624）
     | "ownUTriggerGuarded" // 自分のアルティメットのUトリガーで、置かれた札が1枚でもガードしたか全体がガードされたとき。ヒット効果が出たかは問わない（Q871）。アルティメットが場にいないときは出ない
     | "opponentUTriggerPlaced" // 相手のUトリガーで自分のデッキの札がトラッシュに置かれた後（uTriggerAfter から、置かれた側＝防御側のフィールドへ発火。置かれた札は eventInfo.uTriggerPlacedCardIds。ミス・ガードでも置かれていれば出る。SD28-004）
     | "ownUTriggered" // 自分のアルティメットのUトリガーが発揮された後（デッキ0枚・ミス・場を離れていても常に。Q836）
@@ -47,7 +47,7 @@ export type FieldEvent =
     | "ownSpiritExhausted" // 自分のスピリットが疲労したとき、持ち主のフィールド発生源から発火（**self には疲労したスピリットが渡る**。BS02生み出される尖兵Lv2／BS02スクルディア）
     | "ownNexusExhausted" // 自分のネクサスが疲労したとき、持ち主のフィールド発生源から発火（**self には疲労したネクサスが渡る**。exhaustNexus と exhaustSpirit（ネクサスの【起動】コスト等）から。26RBS01-108）
     | "anySpiritExhausted" // 両陣営どちらかのスピリットが疲労したとき、両者のフィールド発生源から発火（**self には疲労したスピリットが渡る**。BS05藍紫の虚空Lv1）
-    | "ownSpiritBattleWon" // 自分のスピリットがBP比べで相手のスピリットだけを破壊したとき、持ち主のフィールド発生源から発火（**self には勝ったスピリットが渡る**。バトル解決の終盤に発火し、順序は『バトル終了時』より後に簡略化。26RDB01-048）
+    | "ownSpiritBattleWon" // 自分のスピリットがBP比べで相手のスピリットだけを破壊したとき、持ち主のフィールド発生源から発火（**self には勝ったスピリットが渡り、targetInstanceId には敗者が渡る**＝敗者の絞り込みは partnerFilter。バトル解決の終盤に発火し、順序は『バトル終了時』より後に簡略化。26RDB01-048）
     | "ownSpiritBattleLost" // 自分のスピリットがBP比べで相手のスピリットだけに破壊されたとき（相打ちは含まない）、持ち主のフィールド発生源から発火（**self には破壊されたスピリットが渡る**。ownSpiritBattleWon の敗北側の鏡像で、onBattleLose と同じ地点。BS19-091）
     | "ownUltimateBattled" // 自分のアルティメットがバトルを開始したとき（onBattleStart と同じ地点・同じ条件。BS24-053「自分の白/青のアルティメットがバトルしたとき」＝バトル開始時と読む。2026-11-23 ユーザー確認済みの表の読み）。**self にはバトルしたアルティメットが渡る**
     | "ownSpiritBattleEnded" // 自分のスピリットがバトルし、バトル終了時にまだ生存しているとき、持ち主のフィールド発生源から発火（**self には生存しているバトル参加者が渡る**。onBattleEnd と同じ地点。破壊されて場にいない参加者には発火しない簡略化。26RBS03-005）
@@ -81,5 +81,6 @@ export type FieldEvent =
     | "opponentSpiritCoresToReserve" // 自分の効果（sourceTypes で種別を指定。省略時はスピリット/ブレイヴ）で、相手のスピリットのコアがリザーブに置かれたとき。**self にはコアを取られたスピリットが渡る**。取られた体ごとに発火する（BS22-058）
     | "opponentSpiritCoresEmptied" // 自分のスピリット/ブレイヴの効果の解決で、相手のスピリットのコアが0個になったとき（効果1回の解決につき1回。2体同時に0個でも1回）。removeCores が、効果の持ち主のフィールドへ発火。**self にはコアが0個になったスピリットが渡る**（この時点で消滅済みのこともある）。BS20-017
     | "opponentSpiritVanished" // 自分のコア除去効果で相手のスピリットが消滅したとき（維持コア割れの待機に入ったとき。原因は消滅待機の coreRemoval に載せて運ぶ）。消滅の列の中で解決するので、解決する時点で同時の消滅待機が1つも残っていなければ発揮しない（CONFIRMED_RULES 2026-11-26）。同時の消滅グループにつき1回（Q22561 と同じ形）。BS24-064
+    | "anySpiritVanished" // 両陣営どちらかのスピリット/アルティメットが、原因を問わず消滅したとき（維持コア割れ・コストの支払い・効果）。subjectSide＝消滅した側。同時の消滅グループにつき1回（perDestroyed なら1体ごと）で、解決する時点でグループの消滅待機が1つも残っていなければ発揮しない（Q22561・CONFIRMED_RULES 2026-11-26）。eventCount＝消滅した個体の下のカードの枚数（repeatPerCount で「1枚につき」）。vanishedBy:"ownerAction"＝その持ち主自身の行動（コストの支払い・自分の効果）による消滅だけ。BS27-063・BS27-071
     | "ownUltimateDeckMilledMagic" // 自分のアルティメットの「デッキ破棄効果」で、相手のデッキからマジックカードが破棄されたとき（millDeck から発火。eventCount＝破棄されたマジックの枚数。Uトリガーの「置く」は millDeck を通らないので含まない C2。BS24-056・BS24-078）
     | "opponentSpiritExhaustedByOwnSpiritEffect" // 自分のスピリット/ブレイヴ/マジックの効果で相手のスピリットを疲労させたとき（実際に疲労状態になったときだけ。効果1回の解決につき1回＝2体疲労させても1回）。exhaustSpirit から効果の持ち主のフィールドへ発火。**self には疲労したスピリットが渡る**。eventInfo.causeType に疲労させた効果の種別（sourceTypes の絞り込みに使う。sourceTypes 省略のエントリはスピリット/ブレイヴの効果だけ）

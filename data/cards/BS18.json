@@ -3212,6 +3212,7 @@
     "id": "BS18-046-e1",
     "kind": "fieldEvent",
     "event": "ownSpiritBattleWon",
+    "partnerFilter": {"kinds": ["spirit"]},
     "levels": [
      2
     ],

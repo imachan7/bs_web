@@ -1,4 +1,5 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
+import { createSummoned } from "./summonInstance"
 import { braveExchangeMode } from "../../../shared/summon"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { takeFromTrash } from "./zones/trash"
@@ -53,6 +54,8 @@ import {
     instAllCosts,
     instanceSymbolCount,
     attackTollTotal,
+    attackSelfCoreToll,
+    blockSelfCoreToll,
     attackPayTollCount,
     instIsCombined,
     matchesFamilyFilter,
@@ -61,7 +64,6 @@ import {
     resolveSelfRelative,
     hasSuperAwaken,
     isEndStepLocked,
-    summonExhausted,
     burstSetCoresRequired,
     payAssistCandidates,
     ownHandKeyword,
@@ -182,6 +184,7 @@ function settleAfterResolution(state: GameState): void {
         delete state.waitingEvent
         // 枠の無い効果（枠 ""）どうしで、前の効果のコストを読まないように一緒に消す
         delete state.lastLeftCosts
+        delete state.lastLeftCombined
         // 解決順の確認を挟んで再開スタックから解決した効果は、読み終えた不発の目印を消す所を通らない
         delete state.effectFizzled
         // 「自分のスピリットの効果で相手のスピリットを疲労させたとき」の効果1回につき1回の印もここで消す
@@ -726,10 +729,7 @@ export function doSummon(
     // 手順が「コストを支払う → 転召 → 維持コアを置く → 召喚完了」なのでここでは引かない
 
     // フラッシュでの手札からの召喚＝【神速】。「【神速】で召喚したとき」の連鎖（BS19-024・028）が summonedBy で見る
-    const inst = createInstance(cardId, state.turn, maintain, state.isFlashTiming ? "soku" : "summon")
-    // globalConstraint "summonExhausted"：「疲労する」であって「疲労状態になる」ではないため exhaustSpirit を経由しない（ownSpiritExhausted は発火しない）。
-    // ダイレクトブレイヴは後続の attachBrave の疲労合成がこの疲労を拾い、合体先へ伝播する
-    if (summonExhausted(state, card)) inst.isRested = true
+    const inst = createSummoned(state, pid, cardId, maintain, state.isFlashTiming ? "soku" : "summon")
     const flashNote = state.isFlashTiming ? "【神速】で" : ""
     const soulWaiverNote = placeSoulCoreFromReserve === true && maintain === 1 && card.levels.some((l) => l.soulCoreRequired === true) ? "《真界放》で" : ""
     const levelNote = level !== undefined && level > 1 ? `Lv${level}で` : soulWaiverNote
@@ -954,8 +954,7 @@ export function finishResshinsokuSummon(state: GameState, pid: PlayerId, info: R
     }
     player.hand.splice(at, 1)
     const card = getCard(info.cardId)
-    const inst = createInstance(info.cardId, state.turn, info.selfCores)
-    if (summonExhausted(state, card)) inst.isRested = true
+    const inst = createSummoned(state, pid, info.cardId, info.selfCores)
     const logText = `${player.name}は【烈神速】でコストを支払わずに${card.name}を召喚した。`
     state.summoningInstanceId = inst.instanceId
     state.summoningFromHand = true
@@ -1191,7 +1190,7 @@ function doMoveCore(
                     state,
                     `${player.name}は${getCard(spirit.cardId).name}の[ソウルコア]を取り除いた。維持コアを下回ったため消滅した。`,
                 )
-                destroySpirit(state, pid, spirit.instanceId, "deplete")
+                destroySpirit(state, pid, spirit.instanceId, "deplete", { ownerAction: true })
             }
         }
         return null
@@ -1216,7 +1215,7 @@ function doMoveCore(
 function afterManualCoreRemoval(state: GameState, pid: PlayerId, spirit: CardInstance, depleteLog: string): void {
     if (wouldDepleteOf(state.players[pid], spirit)) {
         log(state, depleteLog)
-        destroySpirit(state, pid, spirit.instanceId, "deplete")
+        destroySpirit(state, pid, spirit.instanceId, "deplete", { ownerAction: true })
         return
     }
     checkExhaustOnCoreChange(state, pid, spirit, { viaEffect: false, isRemoval: true })
@@ -1332,6 +1331,11 @@ function doAttack(
         player.reserve -= toll
         player.trashCores += toll
         log(state, `${player.name}はアタックのためリザーブのコア${toll}個をトラッシュに置いた。`)
+    }
+    const selfToll = attackSelfCoreToll(state, pid, inst)
+    if (selfToll > 0) {
+        payCost(state, pid, selfToll, [{ instanceId, count: selfToll }], 0)
+        log(state, `${player.name}はアタックのため${card.name}のコア${String(selfToll)}個をトラッシュに置いた。`)
     }
     // attackPayToll は、フィールドのコアも含めて払える（2026-10-11 ユーザー確認）
     const payToll = attackPayTollCount(state, pid, inst)
@@ -1560,6 +1564,11 @@ export function finishBlockDeclaration(state: GameState, pid: PlayerId, instance
     if (blocker) state.lastBattleBlockerCardId = blocker.cardId
     // ブロックの追加コスト（アタッカーに掛かっている blockCost）。validateBlock で払えることは確認済み。マジックの破棄は自動選択（最初に見つかったマジック）
     const costAttacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
+    const selfToll = forced || !blocker ? 0 : blockSelfCoreToll(state, pid, blocker)
+    if (selfToll > 0) {
+        payCost(state, pid, selfToll, [{ instanceId, count: selfToll }], 0)
+        log(state, `${state.players[pid].name}はブロックのため${getCard(blocker!.cardId).name}のコア${String(selfToll)}個をトラッシュに置いた。`)
+    }
     const reserveToll = forced ? 0 : blockReserveToTrashCount(state, opponentOf(pid), costAttacker)
     if (reserveToll > 0) {
         state.players[pid].reserve -= reserveToll

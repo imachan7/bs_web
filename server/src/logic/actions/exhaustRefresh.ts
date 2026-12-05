@@ -493,7 +493,7 @@ function exhaustOwnNexus(ctx: ActionCtx, action: ExhaustNum): void {
     }
     if (nexus === undefined) nexus = [...candidates].sort((a, b) => a.cores - b.cores)[0]
     if (!nexus) return
-    exhaustNexus(state, owner, nexus, owner, srcType)
+    exhaustNexus(state, owner, nexus, owner, srcType, action.viaKyoshu ? "kyoshu" : undefined)
     log(state, exhaustLog(sourceName, getCard(nexus.cardId).name, false))
     recordTargets(state, [nexus.instanceId])
 }
