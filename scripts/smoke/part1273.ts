@@ -12,6 +12,7 @@ const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニ�
 const KIGU = "BS03-037" // ラタトスカ（白・コスト1・系統：機獣）
 const HOST = "SD01-007" // スティラホーン（赤・コスト5・効果なし）。ブレイヴの合体条件コスト4以上を満たす
 const PANDA = "BS21-063" // ぐるみパンダ（黄ブレイヴ・コスト4）
+const SCORPION = "BS26-063" // 天蠍星鎧ブレイヴスコーピオン（青ブレイヴ・コスト6。『このスピリットの破壊時』にトラッシュの青ネクサス3枚を配置）
 const DRAWBURST = "BS15-076" // 妖華吸血爪（バースト：2枚ドロー。083 の場面で「自分のバーストをセットしている」側に使う）
 const DISCARD_SPIRIT = "TEST-U04-DISCARD-SPIRIT" // テスト用青スピリット：『召喚時』に自分の手札2枚を破棄する
 const DISCARD_GREEN = "TEST-U04-DISCARD-GREEN" // テスト用緑スピリット：『召喚時』に自分の手札2枚を破棄する（青ではないので減らない）
@@ -453,4 +454,26 @@ console.log("=== F13③-4 BS28-083-1：バトル外で使うと「このバト�
     assert(s.players.p2.field.combinedBraves.length === 0, "ブレイヴが破壊される")
     assert(!timedHas(s, h, "effectsDisabled"), "バトル外では「このバトルの間」の記録は置かれない")
     assert(s.players.p2.field.spirits.includes(cheap), "バーストをセットしていないのでコスト3以下の破壊は起きない")
+}
+
+console.log("=== F13③-5 BS28-083-1：ブレイヴの破壊で誘発した効果は、コスト3以下の破壊より先に解決される ===")
+{
+    const s = game("f13c-5")
+    placeBurst(s, "p1", DRAWBURST)
+    const h = hostWith(s, HOST, [SCORPION])
+    const atk = put(s, "p1", VANILLA, 1)
+    const cheap = put(s, "p2", VANILLA, 1)
+    s.players.p2.trashCards = [TREASURE, TREASURE, TREASURE]
+    s.players.p1.hand = [WAVE]
+    assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
+    assert(act(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "アタックを宣言する")
+    assert(act(s, "p2", { type: "pass" }) === null, "相手がパスしてフラッシュの優先権が回る")
+    assert(act(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "フラッシュタイミングでゴルディアスウェーブを使う")
+    assert(s.players.p2.field.combinedBraves.length === 0, "ブレイヴが破壊される")
+    assert(timedHas(s, h, "effectsDisabled"), "ホストの効果はこのバトルの間発揮しない")
+    assert(!s.players.p2.field.spirits.includes(cheap), "コスト3以下のスピリットが破壊される")
+    assert(s.players.p2.field.nexuses.filter((x) => x.cardId === TREASURE).length === 3, "破壊されたブレイヴの効果でネクサス3枚が配置される")
+    const placeIdx = s.log.findIndex((m) => m.includes("天蠍星鎧ブレイヴスコーピオンの効果で"))
+    const destroyIdx = s.log.findIndex((m) => m.includes("ユウキのロクケラトプスは破壊された"))
+    assert(placeIdx !== -1 && destroyIdx !== -1 && placeIdx < destroyIdx, "ブレイヴの破壊で誘発した効果がコスト3以下の破壊より先に解決される（ログ順）")
 }
