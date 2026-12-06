@@ -120,3 +120,49 @@
 11. `075-2`（アルティメットデッドリィ）: `pay` `cost:{type:"destroy", side:"own", count:2}` `then:{type:"destroy", chooserIsTarget:true, count:1, filter:{kinds:["ultimate"]}}` で、相手に破壊可能なアルティメットが1体もいない（0体または全員【超装甲：紫】等）ときに `pay.ts` の `canResolve` が偽になり自分のスピリット2体も破壊しないこと（CONFIRMED_RULES §5）と、`075-3`（「自分のバーストをセットしているとき、さらに〜」Q25351）との接続を確認する。
 12. `X06-3`（次代機獣ブリザ・ライガ）: ヒット効果の「相手のスピリットからブロックされない」で、`TimedContent` `unblockable` の `from:{kinds:["spirit"]}`・`opponentOnly:true`（手本 `BS27-035-e2` のスピリット版）が相手のアルティメットによるブロックを許し、回復後の再アタックで再ヒットすればもう一度付くこと（Q19305）。
 13. 手本の効果 id（上の表と §1・§3 の記述）は `data/cards` に実在することを機械確認済み: `BS07-X28-e1`・`BS07-X28-e2`・`BS11-007-e1`・`BS11-039-e2`・`BS12-009-e1`・`BS12-016-e1`・`BS12-031-e2`・`BS12-X04-e1`・`BS14-X02-e3`・`BS15-045-e1`・`BS15-X04-e2`・`BS16-083-e1`・`BS17-022-e1`・`BS18-054-e4`・`BS18-084-e2`・`BS20-002-e1`・`BS20-007-e1`・`BS20-007-e2`・`BS20-029-e1`・`BS20-031-e1`・`BS22-002-e2`・`BS22-033-e2`・`BS23-023-e1`・`BS23-061-e1`・`BS24-030-e1`・`BS24-047-e2`・`BS24-064-e1`・`BS24-091-e2`・`BS25-003-e4`・`BS25-020-e2`・`BS25-022-e2`・`BS25-033-e1`・`BS25-041-e1`・`BS25-045-e1`・`BS25-050-e1`・`BS25-064-e1`・`BS25-X07-e2`・`BS26-005-e2`・`BS26-049-e2`・`BS26-X05-e1`・`BS26-X05-e2`・`BS27-010-e1`・`BS27-021-e3`・`BS27-029-e1`・`BS27-035-e2`・`BS27-065-e2`・`BS27-078-e2`・`BS27-X03-e1`・`BS27-X03-e2`・`BS27-X03-e3`・`BS27-X05-e1`・`BS27-X05-e3`・`CP13-01-e1`・`CP14-X11-e2`・`P14-21-e2`・`PB15-03-e2`・`SD06-007-e2`・`SD06-016-e2`・`SD15-002-e2`・`SD23-005-e2`・`SD26-005-e3`・`SD26-015-e1`・`SD28-014-e1`・`SJ14-24-e1`。
+
+## 4. 検証追記（ドラフト段階の §3「確かめること」13件の決着）
+
+この節は、repo へ移す前のドラフトにあった §3「確かめること」13件と、その grep 検証の記録（検証追記・検証追記2）を移したもの。項目番号と節の番号はドラフト側のもので、この文書の §3 の番号とは別。最終集計は、既存で書ける 7件（#1・#2・#3・#4・#5・#10・#12）／本当に新しい部品 5件（#6・#7・#8・#9・#11）／半分 1件（#13）。なお、検証追記の結論と §1 の表の読みが違う節が3件ある（白069-1・紫067-2・白029-2）。§1 の表が確定版。
+
+### ドラフト段階の §3「確かめること」13件（原文）
+
+抜き出しで「未確認」「実装役が確認」「確かめる」と書かれた13件。原文のまま。
+
+1. 緑025-1：量の軸「相手の手札の枚数」— `countCounter` の既存の軸で足りるか未確認。
+2. 緑025-2：`reviveOnDestroy` のコスト「破壊されたスピリット自身のコア1個を自分のトラッシュ」— `cost` の型は実装役が確認。
+3. 紫010-2：条件「を持つ自分のスピリットがいる」— 既存 `if` 系の条件の軸にキーワード持ちのスピリットを数える形があるか実装役が確認。足りなければ条件の軸1つ。
+4. 紫014-1：絞り込み「バースト効果を持つ」— 既存のカード絞り込みにあるか実装役が確認。無ければ足りない部品1つ。
+5. 紫015-2：を `effectsDisabled` の止める対象に含めるかは実装役が確認。
+6. 紫067-2：`fieldEvent`（`burstSet` 相当）— 手本は `grep -rn '"burstSet' data/cards`。実装役が確認。
+7. 赤072-1：T2 の出来事 — 破棄されたカード自身が発動するので、トラッシュに送る前の扱いは実装役が確認。
+8. 白029-2：タイミング「自分のアタックステップ終了後」— 既存の `afterAttackEnd` を流用できるか実装役が確かめる。
+9. 白031-2：「他のスピリットが持つキーワードを与える」継続 — 既存 `grantKeyword` 系が「持つキーワードを写す」形か実装役が確かめる。
+10. 白034-2：T5 の出来事 — 既存の「ブロックされたとき」はブロックしたものの種類で絞れるか実装役が確かめる。
+11. 白069-1：「ドローするかわりに」の置き換え — 実装役が `replaceDraw` 相当の既存があるか確かめる。無ければドローの置き換えの1軸。
+12. 白078-1：`timedEffect`（`noLifeDamage`）— 実装役が `grep -rn "noLifeDamage" server/src` で形を確かめる。
+13. 白079-2：T9 — 既存の `afterBattle` 型の予約が「このバトル」を指せるか、アタックステップを終わらせるアクションがあるか実装役が `grep -rn "アタックステップを終了" data/cards` で確かめる。無ければアクション1つ。
+
+### 検証追記（2026-12-05 09:45 JST、main-wt HEAD #816 24fdd905 で grep 確認）
+
+§3「確かめること」13件のうち、grep で決着がついた4件。残り9件は未検証のまま。
+
+- **#12 白078-1（`timedEffect`／`noLifeDamage`）→ 解決：既存で書ける。** `server/src/logic/actions/grant.ts:349` で `timedEffect` が `{ type: "noLifeDamage" }` を記録し、`server/src/logic/state/continuous.ts:125` と `server/src/types/timedContent.ts:60` に実装がある。新しい部品は不要。
+- **#11 白069-1（「ドローするかわりに」の置き換え）→ 解決：本当に新しい軸。** `replaceDraw` は `server/src`・`data/cards` に0件。C12 は既存の器では書けず、新しい置き換え軸が要る。
+- **#6 紫067-2（`fieldEvent` の `burstSet` 相当）→ 解決：新しい出来事が要る（ただし小さい）。** `fieldEventTriggers` の出来事一覧に `burstSet` は無い（`ownBurstActivated` は発動であってセットではない）。一方で `player.burstSet` の状態自体は `server/src/logic/actions/control.ts` にあり、発火の検出は状態から組める。
+- **#13 白079-2（T9）→ 半分解決：アクションは既存、タイミングの載せ方だけ残る。** 「アタックステップを終了する」アクションは `endAttackStepAfterBattle` として存在し、手本は `SD06-016-e2`（フラッシュ効果で同アクション）。`afterBattle` という予約の型は `server/src` に無いので、T9 は「このバトルが終了したとき」を SD06 と同じ形で書けるかの確認だけが残る。新規アクションは不要の見込み。
+- **#818 の状態（参考）：** main-wt の HEAD は 2026-12-05 03:43 JST の #816 のままで、#818 のマージコミットは入っていない。gh での直接確認は GraphQL の `REFUSED_STREAM` で失敗したため、未マージの断定は main-wt のログに基づく。
+
+### 検証追記2（2026-12-06 07:00 JST、main-wt HEAD #822 9616f6b0 で grep 確認。`feat/bs28-u01〜u09` 各ブランチにも `replaceDraw`／`performDrawStep`／`burstDiscarded`／`copyKeyword` 系は無く、新規判定はそちらでも覆らない）
+
+§3 の残り9件すべてに決着がついた。13件の最終集計：既存で書ける 7件（#1・#2・#3・#4・#5・#10・#12）／本当に新しい部品 5件（#6・#7・#8・#9・#11）／半分（#13＝アクションは既存、タイミングの載せ方だけ残る）。
+
+- **#1 緑025-1（相手の手札と同じ枚数ドロー）→ 解決：既存で書ける。** 量の軸 `opponentHand` が `server/src/types/effectCounter.ts:12` にあり、ドローは `countCounter` を受ける（`server/src/types/effectAction.ts:75`）。`draw { count: 1, countCounter: "opponentHand" }` の形。
+- **#2 緑025-2（`reviveOnDestroy` のコスト「破壊されたスピリットのコア1個を自分のトラッシュ」）→ 解決：既存で書ける。** コスト `oneCoreToTrash` が復活対象（`inst`＝破壊されたスピリット）のコア1個をトラッシュへ送る。支払い `server/src/logic/revive.ts:975-983`、可否判定 `revive.ts:1292`。`sourceCoresToTrash` ではない（あれは発生源自身のコア）。scope `ownAll`＋名前「四甲天」の絞り込みと組み合わせる形。
+- **#3 紫010-2（条件「【毒刃】を持つ自分のスピリットがいる」）→ 解決：既存で書ける。** `ownSpiritMatches`（`server/src/types/auraCondition.ts:39`、誘発の条件にも同名軸 `server/src/types/effectDefTrigger.ts:53`）に `TargetFilter.keyword`（`server/src/types/targetFilter.ts:30`、「一時付与・継続付与も考慮」）を組み合わせる。`{ ownSpiritMatches: { keyword: "dokuba" } }`。
+- **#4 紫014-1（絞り込み「バースト効果を持つ」）→ 解決：既存で書ける。** `CardPick.hasBurst`（`server/src/types/effectAction.ts:31`）と `TargetFilter.hasBurst`（`server/src/types/targetFilter.ts:105`）があり、トラッシュからの `moveCards` の絞り込みに使える。実績：`data/cards/BS16-red.json` などで `hasBurst: true` を使用中。
+- **#5 紫015-2（`effectsDisabled` は【毒刃】を止めるか）→ 解決：止める。既存で書ける。** `timedContent` の `effectsDisabled` は `timedEffectsDisabled` として写され、`instEffectsSuppressed`（`shared/rules/level.ts:227-229`）が真になる。誘発は `server/src/logic/triggers.ts:224` で「持つ効果すべては発揮されない」を受ける個体は誘発も出さない、と止まる。【毒刃】は `onBattleStart` のキーワード誘発（`server/src/types/keyword.ts:71`）なので、この止め方の対象になる。下のカード枚数の軸（2枚以上）は C1 の話で、ここでは問わない。
+- **#7 赤072-1（T2「セットしているバーストが相手によって破棄されたとき」）→ 解決：本当に新しい出来事。** `FieldEvent`（`server/src/types/fieldEvent.ts`）にバースト破棄の出来事は無く、あるのは発動後の `ownBurstActivated`／`opponentBurstActivated` のみ。既存カードにも「セットしているバーストが破棄されたとき」の誘発の前例は無い（あるのはデッキ破棄でバーストが落ちたときの誘発と「セットしている間」の条件）。セット中のカード自身がトラッシュ送りで発動する経路自体が要る。
+- **#8 白029-2（タイミング「自分のアタックステップ終了後」＋「ドローステップを行う」）→ 解決：両方とも新しい部品。** アタックステップ終了の出来事は `server/src` に無く（`afterAttackEnd` は `PhaseManager.ts:360` のターン終了ステージ名だけ）、「ドローステップを行う」アクションも無い（`drawStepBonus` は加算、`costSkipDraw` は支払い用）。`extraStepAfterAttackStep`（#826 で入った F3）はアタックステップの追加であってドローステップではない。T8 はタイミング＋アクションの両方が要る。
+- **#9 白031-2（「他のスピリットが持つキーワードを与える」継続）→ 解決：本当に新しい部品。** `keywordGrant`（`server/src/types/effectDefContinuous.ts:325-333`）は与えるキーワードを固定で1つ指定する形で、他個体が持つキーワードを写す欄は無い。`copyKeyword`／`fromOther`／`keywordsOf` 系の型も `server/src/types` に0件。K1 の「写す」形は未実装。
+- **#10 白034-2（T5「相手のアルティメットにブロックされたとき」）→ 解決：既存で書ける。** 誘発の条件に `battleOpponentMatches: ResolvedTargetFilter`（`server/src/types/effectDefTrigger.ts`）があり、`TargetFilter.kinds`（`server/src/types/targetFilter.ts:35`）で `["ultimate"]` を指定できる。`{ battleOpponentMatches: { kinds: ["ultimate"] } }` の形。前例あり（`data/cards/BS04.json`・`BS11.json`・`BS17.json`・`BS18.json` で使用、`server/src/logic/triggers.ts:269-275` で判定）。T5 の「ヒット効果の action に載せて運ぶ」案は不要。
