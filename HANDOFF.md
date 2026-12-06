@@ -31,9 +31,10 @@
 - UI の原則は CLAUDE.md「UI の原則」（スマホと PC は別 UI、スマホは片手、画面を揺らさない）
 - PR の前に：版の印（`?v=mbNN`）をビルドで自動化する。点検ページ（開発の道具）は別の PR に分けるか相談する
 
-### 弾の取り込み：BS27 まで済み。BS28 を実装中（ブランチ `feat/bs28-cards`）
+### 弾の取り込み：BS28 まで済み
 
-- BS28：単位表 [BS28_UNITS.md](./docs/design/BS28_UNITS.md)（14単位・part 1270〜1283）。u01〜u09 はエンジン変更あり（同時に回せない組は表のとおり）、u10〜u14 はデータだけ。agy と Muse（issue）に単位ごとに割り振り、差分を Claude がレビューする
+- 単位ごとに Muse（issue）へ割り振り、差分を Claude がレビューする進め方で BS28 を入れた（単位表は [BS28_UNITS.md](./docs/design/BS28_UNITS.md)）。BS28 の PR は base が main でないので CI が走らない：統合前に validate:size などを手元で回す
+- 実行時カバレッジの基準（coverage-baseline.json）は BS24 以降の未実行を含んでおらず、coverage:check は main でも落ちる（BS24〜BS28 で約400件。火入れで発火しない効果）
 - 1ターンにアタックできる回数に上限は無い（CONFIRMED_RULES §6）。調査役・実装役に毎回伝える
 
 - 弾の進め方：`npx tsx scripts/unit-packet.ts <弾> uNN` の資料1枚だけを渡す（文の書き方は docs/design/PATTERNS.md）。Mistral の12月分は使い切り（402）
