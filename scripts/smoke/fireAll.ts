@@ -52,6 +52,21 @@ const HELPERS = [...VANILLA_BY_COLOR.values()]
 const LOW_COST = CARDS.find(
     (c) => c.type === "spirit" && (c.effects ?? []).length === 0 && (c.cost ?? 99) <= 2,
 )
+// Uトリガーのヒット用の駒：印刷コスト最小の効果なしカード。
+// 相手のデッキの上に置けば、コスト2以上のどのアルティメットでもヒットする（判定は印刷コストの比較）
+const CHEAPEST_VANILLA = CARDS.filter((c) => (c.effects ?? []).length === 0).reduce<CardData | null>(
+    (best, c) => (best === null || (c.cost ?? 99) < (best.cost ?? 99) ? c : best),
+    null,
+)
+// 効果の中に書かれた Uトリガーの最大の置く枚数（ヒット効果まで通すには、置く札すべてがヒットする必要がある）
+function maxUTriggerCount(node: unknown): number {
+    if (Array.isArray(node)) return node.reduce((m, v) => Math.max(m, maxUTriggerCount(v)), 0)
+    if (node === null || typeof node !== "object") return 0
+    const obj = node as Record<string, unknown>
+    let m = obj["type"] === "uTrigger" && typeof obj["count"] === "number" ? obj["count"] : 0
+    for (const v of Object.values(obj)) m = Math.max(m, maxUTriggerCount(v))
+    return m
+}
 // フィールド全体の制約（globalConstraint）は種類ごとに読み出し関数が違うので、
 // **カードデータに実在する type をすべて集めて**汎用判定 hasGlobalConstraint に通す。
 // 読まなければ「盤面にあるのに一度も適用されていない」ままになる
@@ -127,6 +142,11 @@ function putNexus(s: GameState, pid: PlayerId, card: CardData, cores: number): R
     s.players[pid].field.nexuses.push(inst)
     return inst
 }
+function putUltimate(s: GameState, pid: PlayerId, card: CardData, cores: number): ReturnType<typeof createInstance> {
+    const inst = createInstance(card.cardId, s.turn, cores)
+    s.players[pid].field.ultimates.push(inst)
+    return inst
+}
 // そのカードの最高レベルに必要なコア数
 // 盤面の p1 のスピリットから合体条件を満たすものを選ぶ（合体先は盤面を作るときに ensureBraveHost が置く）
 function braveHostFor(s: GameState, braveInstanceId: string, braveCardId: string): ReturnType<typeof createInstance> | undefined {
@@ -189,6 +209,12 @@ export function buildBoard(testCard: CardData): {
         for (const h of HELPERS) put(s, pid, h, maxCores(h))
         putNexus(s, pid, FILLER.nexus, 3)
     }
+    // テスト対象が Uトリガーを持つなら、相手のデッキの上にヒットする駒を置く
+    // （デッキの並びは createGame の初期デッキ任せだと、ヒットするかどうかがカードごとに運になる）
+    const uTriggerCount = maxUTriggerCount(testCard.effects ?? [])
+    if (uTriggerCount > 0 && CHEAPEST_VANILLA) {
+        for (let i = 0; i < uTriggerCount; i++) s.players.p2.deck.unshift(CHEAPEST_VANILLA.cardId)
+    }
     if (testCard.type === "brave") ensureBraveHost(s, testCard.cardId)
     // テスト対象が**系統を条件にしている**なら、その系統を持つスピリットを両陣営に置く。
     // これが無いと「系統：〇〇のスピリット」を見る効果は永久に発火しない（殻虫・剣獣・天霊…）
@@ -241,6 +267,7 @@ export function buildBoard(testCard: CardData): {
     // ブレイヴはスピリット状態で置く（『このブレイヴの召喚時』など）。【合体時】は fireAll が合体させてから撃つ
     if (testCard.type === "spirit" || testCard.type === "brave") selfInst = put(s, "p1", testCard, maxCores(testCard))
     else if (testCard.type === "nexus") selfInst = putNexus(s, "p1", testCard, maxCores(testCard))
+    else if (testCard.type === "ultimate") selfInst = putUltimate(s, "p1", testCard, maxCores(testCard))
     refreshLevelAsOverrides(s)
     return { s, selfInst }
 }
@@ -291,7 +318,8 @@ function setBattle(s: GameState, attacker: string, blocker: string | null): void
 // 継続効果は「読まれた時点」で計測されるので、盤面を一通り読む
 function readContinuousEffects(s: GameState): void {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
-        for (const inst of s.players[pid].field.spirits) {
+        // アルティメットも個体として読む（【超装甲】などのキーワードや、アルティメットを対象に取る継続効果のため）
+        for (const inst of [...s.players[pid].field.spirits, ...s.players[pid].field.ultimates]) {
             effectiveBp(s, pid, inst)
             activeConstraints(s, pid, inst)
             const defender: PlayerId = pid === "p1" ? "p2" : "p1"
@@ -308,11 +336,15 @@ function readContinuousEffects(s: GameState): void {
     // ブロック可否（constraint 系の読み出し）。**全組み合わせ**で読む：
     // 「Lv1のスピリットにブロックされない」のような条件は、攻撃側・ブロック側の
     // 組み合わせ次第でしか通らない（先頭同士だけでは一度も適用されない）
-    for (const a of s.players.p1.field.spirits) {
-        for (const b of s.players.p2.field.spirits) canBlock(s, "p2", b, "p1", a)
+    const battlers = (pid: PlayerId): ReturnType<typeof createInstance>[] => [
+        ...s.players[pid].field.spirits,
+        ...s.players[pid].field.ultimates,
+    ]
+    for (const a of battlers("p1")) {
+        for (const b of battlers("p2")) canBlock(s, "p2", b, "p1", a)
     }
-    for (const a of s.players.p2.field.spirits) {
-        for (const b of s.players.p1.field.spirits) canBlock(s, "p1", b, "p2", a)
+    for (const a of battlers("p2")) {
+        for (const b of battlers("p1")) canBlock(s, "p1", b, "p2", a)
     }
 }
 
