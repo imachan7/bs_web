@@ -2,8 +2,8 @@
 // 通常の誘発と同じ経路（fireTrigger）を通すので、条件・「〜できる」・ターンに1回もそのまま見る（2026-09-27 ユーザー確認）
 import { entryActive } from "../../../../shared/rules/effectStop"
 import type { ActionHandler, ActionRegistry } from "./types"
-import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
-import { getCard, log, pushResumeFrames, resolveInOrder } from "../GameState"
+import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
+import { getCard, log, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { fireSummonTrigger, fireTrigger, requestChoice, resolveAction } from "../EffectModules"
 import { summonedByBurst } from "../triggers"
 import { requestCardChoice, targetableSpirits } from "../targeting"
@@ -16,19 +16,33 @@ type Triggered = Extract<EffectDef, { kind: "triggered" }>
 // 「効果1つ」の単位。1つの効果を複数エントリに分けて書いたカード（BS13-048）があるので、
 // きっかけ・レベル・条件・任意が同じエントリを1つにまとめる
 // ponytail: 見出しが同じ別々の効果が2つあるカードは1つにまとまってしまう。現れたらデータ側に見出しの印を持たせる
-function effectGroups(state: GameState, owner: PlayerId, inst: CardInstance, trigger: FireEffect["trigger"]): string[][] {
-    return effectGroupsWithLabel(state, owner, inst, trigger).map((g) => g.ids)
+function effectGroups(state: GameState, owner: PlayerId, inst: CardInstance, action: FireEffect): string[][] {
+    return effectGroupsWithLabel(state, owner, inst, action).map((g) => g.ids)
 }
 
 // 選択肢の文言は効果の見出しのレベル（「Lv1･Lv2の効果」）。同じ見出しが重なったら番号を付ける
-function effectGroupsWithLabel(state: GameState, owner: PlayerId, inst: CardInstance, trigger: FireEffect["trigger"]): { ids: string[]; label: string }[] {
+function effectGroupsWithLabel(state: GameState, owner: PlayerId, inst: CardInstance, action: FireEffect): { ids: string[]; label: string }[] {
     const level = currentLevel(inst).level
     const entries = [inst, ...bravesOf(state.players[owner], inst)].flatMap((src) =>
         getCard(src.cardId).effects.filter(
-            (e): e is Triggered => e.kind === "triggered" && e.trigger === trigger && entryActive(state, owner, src, e, level),
+            (e): e is Triggered =>
+                e.kind === "triggered" &&
+                e.trigger === action.trigger &&
+                // dokubaOnly＝【毒刃】の節だけ（soryoOnly の soryoIds と同じ形の絞り込み。BS28-017・074）
+                (action.dokubaOnly !== true || e.keyword === "dokuba") &&
+                entryActive(state, owner, src, e, level),
         ),
     )
     return groupEffects(entries)
+}
+
+// 候補判定（マジックの使用可否 targetMissing と共用）：自分のスピリットのうち、この fireEffect で発揮させられる効果を持つものがいるか
+export function fireEffectHasCandidate(state: GameState, owner: PlayerId, action: FireEffect): boolean {
+    const player = state.players[owner]
+    if (action.bunshinOnly) return player.field.spirits.some((s) => bunshinEntries(state, owner, s).length > 0)
+    if (action.ofSelf) return true // 発生源自身だけが対象。マジックの使用可否では判定しない
+    const filter = action.filter as ResolvedTargetFilter | undefined
+    return player.field.spirits.some((s) => matchesTarget(state, owner, s, filter) && effectGroups(state, owner, s, action).length > 0)
 }
 
 function groupEffects(entries: Triggered[]): { ids: string[]; label: string }[] {
@@ -101,7 +115,9 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
     const soryoIds = (inst: CardInstance): string[] => getCard(inst.cardId).effects.filter((e) => e.kind === "triggered" && e.keyword === "soryo").map((e) => e.id)
     const fire = (inst: CardInstance, ids?: string[]): void => {
         if (action.soryoOnly) ids = soryoIds(inst)
-        log(state, `${sourceName}：${getCard(inst.cardId).name}の${{ onSummon: "『召喚時』", onDestroy: "『破壊時』", onBlock: "『ブロック時』" }[action.trigger]}効果を発揮させる。`)
+        // dokubaOnly＝【毒刃】の節だけに絞る（effectGroupsWithLabel が毒刃だけに絞ったグループの id すべて）
+        if (action.dokubaOnly && ids === undefined) ids = effectGroupsWithLabel(state, owner, inst, action).flatMap((g) => g.ids)
+        log(state, `${sourceName}：${getCard(inst.cardId).name}の${{ onSummon: "『召喚時』", onDestroy: "『破壊時』", onBlock: "『ブロック時』", onBattleStart: "『バトル時』" }[action.trigger]}効果を発揮させる。`)
         if (action.trigger === "onSummon") fireSummonTrigger(state, owner, inst, false, ids)
         else fireTrigger(state, owner, inst, action.trigger, undefined, undefined, undefined, undefined, undefined, ids)
     }
@@ -111,10 +127,45 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
         // filter（excludeSelf 等）は「すべて」でも尊重する（BS25-017「[冥猫蛇アイニ]以外の自分のスピリットすべて」）
         const allFilter = action.trigger === "onBlock" ? {} : normalizeFilter(ctx, action)
         if (allFilter === SELF_REQUIRED) return
-        const ids = action.instanceIds ?? player.field.spirits.filter((s) => matchesTarget(state, owner, s, allFilter, self?.instanceId) && effectGroups(state, owner, s, action.trigger).length > 0).map((s) => s.instanceId)
+        let ids = action.instanceIds ?? player.field.spirits.filter((s) => matchesTarget(state, owner, s, allFilter, self?.instanceId) && effectGroups(state, owner, s, action).length > 0).map((s) => s.instanceId)
         if (ids.length === 0) {
             log(state, `${sourceName}：発揮できる効果を持つ自分のスピリットがいなかった。`)
             return
+        }
+        // count（BS28-017「自分のスピリット3体の【毒刃】」）：候補が count を超えるときは持ち主が count 体まで選ぶ
+        // （対話では destroy の予算トグルと同じ形のトグル選択。非対話では場の並び順で先頭から）
+        if (action.count !== undefined && ids.length > action.count) {
+            if (!state.interactiveTargets && !action.choosing) {
+                ids = ids.slice(0, action.count)
+            } else {
+                let chosen = [...(action.chosenIds ?? [])]
+                if (action.choosing && targetInstanceId !== undefined) {
+                    chosen = chosen.includes(targetInstanceId) ? chosen.filter((id) => id !== targetInstanceId) : [...chosen, targetInstanceId]
+                }
+                chosen = chosen.filter((id) => ids.includes(id))
+                // スキップ（＝「これで発揮する」）で戻ってきたときだけ、聞き直さずに確定する
+                if (!(action.choosing && targetInstanceId === undefined)) {
+                    suspend(state, {
+                        pid: owner,
+                        kind: "target",
+                        prompt: `${sourceName}：効果を発揮させるスピリットを選んでください（${action.count}体まで。選んだものをもう一度押すと外れます）`,
+                        candidates: ids.filter((id) => chosen.includes(id) || chosen.length < action.count!),
+                        selectedIds: chosen,
+                        counter: { label: "選んだスピリット", current: chosen.length, max: action.count },
+                        skipLabel: chosen.length > 0 ? `これで発揮する（${chosen.length}体）` : "発揮しない",
+                        optional: true,
+                        resolveOnSkip: true,
+                        action: { ...action, choosing: true as const, chosenIds: chosen },
+                        selfInstanceId: self ? self.instanceId : null,
+                    })
+                    return
+                }
+                if (chosen.length === 0) {
+                    log(state, `${sourceName}：発揮させるスピリットを選ばなかった。`)
+                    return
+                }
+                ids = chosen
+            }
         }
         for (let i = 0; i < ids.length; i++) {
             const inst = player.field.spirits.find((s) => s.instanceId === ids[i])
@@ -132,10 +183,10 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
     // 『ブロック時』は「このスピリットの」＝与えられた個体自身だけ（選ばない）
     const filter = action.trigger === "onBlock" ? {} : normalizeFilter(ctx, action)
     if (filter === SELF_REQUIRED) return
-    const candidates = action.trigger === "onBlock" ? (self && effectGroups(state, owner, self, "onBlock").length > 0 ? [self] : []) : targetableSpirits(
+    const candidates = action.trigger === "onBlock" ? (self && effectGroups(state, owner, self, action).length > 0 ? [self] : []) : targetableSpirits(
         state,
         owner,
-        (s) => matchesTarget(state, owner, s, filter, self?.instanceId) && effectGroups(state, owner, s, action.trigger).length > 0 && (!action.soryoOnly || soryoIds(s).length > 0),
+        (s) => matchesTarget(state, owner, s, filter, self?.instanceId) && effectGroups(state, owner, s, action).length > 0 && (!action.soryoOnly || soryoIds(s).length > 0),
     )
     const chosenId = action.chosenId ?? targetInstanceId
     const inst = chosenId !== undefined ? candidates.find((s) => s.instanceId === chosenId) : candidates.length === 1 || !state.interactiveTargets ? candidates[0] : undefined
@@ -151,7 +202,7 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
         fire(inst)
         return
     }
-    const labeled = effectGroupsWithLabel(state, owner, inst, action.trigger)
+    const labeled = effectGroupsWithLabel(state, owner, inst, action)
     const labels = labeled.map((g) => g.label)
     const groups = labeled.map((g) => g.ids)
     const picked = chosenOption !== undefined ? groups[labels.indexOf(chosenOption)] : groups.length === 1 || !state.interactiveTargets ? groups[0] : undefined

@@ -75,6 +75,7 @@ export type FieldEvent =
     | "opponentSummonEffectResolved" // 相手の『このスピリット/ブレイヴの召喚時』効果が**実際に解決された**後（単なる召喚では発火しない。kind:"triggered" trigger:"onSummon" が現在のレベルで有効な状態で1件でもあるときに発火する簡略化。任意発動の未発動・条件不一致まではここでは見分けない。BURST.md）
     | "ownBurstSet" // 自分がバーストをセットしたとき（効果によるセットも含む。setBurst / setBurstFromHand の両方から発火）
     | "opponentBurstSet" // 相手がバーストをセットしたとき
+    | "ownBurstDiscardedByOpponent" // セットしている自分のバーストが相手によって破棄されたとき（discardBurstOf から発火。self には破棄されたカードの仮想発生源が渡り、破棄された札は eventInfo.discardedCardIds。BS28-040・BS28-043）
     | "ownBurstActivated" // 自分のバーストの解決がすべて終わった後。eventInfo.burstCost に発動したカードのコストを載せる
     | "opponentBurstActivated" // 相手のバーストの解決がすべて終わった後（ownBurstActivated の鏡。バーストを発動した側の相手のフィールドへ発火。eventInfo.burstCost に発動したカードのコストを載せる。BS24-095）
     | "ownKeywordActivated"

@@ -711,6 +711,11 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
                         if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
                     }
+                    // condition.ownBurstSet（BS28-043-3）：発生源の持ち主が自分のバーストエリアに
+                    // カードをセットしている間だけ有効（symbolAddGrant の読みと同じ形）
+                    if (effect.condition && "ownBurstSet" in effect.condition && !player.burstSet) {
+                        continue
+                    }
                     // target:"self" は発生源自身だけ（BS11-039 天使ティアエル）
                     const symbolFixTargets = effect.target === "self" ? [source] : player.field.spirits
                     for (const spirit of symbolFixTargets) {
