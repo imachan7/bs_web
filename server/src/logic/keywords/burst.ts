@@ -83,7 +83,7 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
     // handUse（手札からの発揮）はバーストエリアを経由せず、発動でもないので後始末と「バースト発動後」の誘発を飛ばす
     if (frame.handUse) return
     if (frame.stage !== "notify") {
-        finishBurstActivation(state, frame.pid, frame.cardId, frame.actionType, { ...(frame.toHand ? { toHand: true as const } : {}), ...(frame.fromHand ? { fromHand: true as const } : {}), ...(frame.conditionFailed ? { conditionFailed: true as const } : {}) })
+        finishBurstActivation(state, frame.pid, frame.cardId, frame.actionType, { ...(frame.toHand ? { toHand: true as const } : {}), ...(frame.fromHand ? { fromHand: true as const } : {}), ...(frame.fromTrash ? { fromTrash: true as const } : {}), ...(frame.conditionFailed ? { conditionFailed: true as const } : {}) })
     }
     fireOwnBurstActivated(state, frame.pid, new Set(frame.before), frame.cardId)
 }
@@ -97,10 +97,10 @@ export function finishBurstActivation(
     pid: PlayerId,
     cardId: string,
     actionType: EffectAction["type"],
-    opts?: { toHand?: true; fromHand?: true; conditionFailed?: true }, // returnSelfToHandAfter（docs/design/BURST.md）：既定の行き先（トラッシュ）を上書きして手札へ戻す（BS14-X02）。conditionFailed＝【Uハンド】で発動したバーストの条件が適用の時点で満たされなかった（Q902）：元の状態（手札）に戻す
+    opts?: { toHand?: true; fromHand?: true; fromTrash?: true; conditionFailed?: true }, // returnSelfToHandAfter（docs/design/BURST.md）：既定の行き先（トラッシュ）を上書きして手札へ戻す（BS14-X02）。conditionFailed＝【Uハンド】で発動したバーストの条件が適用の時点で満たされなかった（Q902）：元の状態（手札）に戻す
 ): void {
     const player = state.players[pid]
-    if (opts?.fromHand) {
+    if (opts?.fromHand || opts?.fromTrash) {
         // 【Uハンド】：宣言の時点で手札から抜いているので、スロットには触れない。
         // 召喚が成功していれば場にあり、効果で手札・トラッシュへ移っていればそこにあるので、どこかにあれば何もしない。
         // どこにも無ければ（不発の召喚など）既定どおりトラッシュへ。toHand・conditionFailed なら手札へ戻す
@@ -429,6 +429,7 @@ function burstRecord(
         destroyBurstForbiddenBy?: PlayerId
     } | undefined,
     fromHand?: true,
+    fromTrash?: true,
 ): DeclaredBurst {
     // destroyedAsTarget：破壊された個体はもう場に無く、トラッシュには cardId でしか残らないので、
     // instanceId ではなく **cardId** を渡す（受け手は recoverMagicFromTrash の onlyBurstDestroyedCard）
@@ -444,6 +445,7 @@ function burstRecord(
         cardId: burstCardId,
         event: effect.event,
         ...(fromHand ? { fromHand: true as const } : {}),
+        ...(fromTrash ? { fromTrash: true as const } : {}),
         ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
         ...(destroyedCardId !== undefined ? { destroyedCardId } : {}),
         ...(effect.destroyedAsTarget && eventInfo?.destroyedCardIds !== undefined ? { destroyedCardIds: eventInfo.destroyedCardIds } : {}),
@@ -689,6 +691,37 @@ export function fireBurstsForCheck(state: GameState, check: EventBurstCheck): vo
     else fireUHandOnEvent(state, check.pid, check.event, check.subject, check.colors, check.targetInstanceId, check.info, check.handCardIds)
 }
 
+// 破棄されたバーストの宣言（BS28。カード自身の経路と BS28-040 の経路で共用）。
+// 宣言だけして、適用は applyDeclaredBursts が「以降に解決する効果が無くなってから」行う（Q473・Q474・Q5062）。
+// カードは既にトラッシュにあるので、宣言レコードには fromTrash を付け、スロットは見ない。
+// 戻り値 false＝宣言しなかった（バースト効果が無い／宣言済み／発動できない／無効にされた）
+export function declareDiscardedBurst(state: GameState, holderPid: PlayerId, cardId: string): boolean {
+    const effect = getCard(cardId).effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
+    if (!effect) return false
+    // 宣言済みで適用を待っているバーストは宣言し直さない（カード自身の経路と 040 の経路が重なっても発動は1回）
+    if ((state.declaredBursts ?? []).some((d) => d.pid === holderPid && d.cardId === cardId)) return false
+    if (burstActivationBlocked(state, holderPid, cardId, effect.event)) return false
+    const record = burstRecord(state, holderPid, cardId, effect, effect.event, undefined, undefined, undefined, undefined, undefined, true)
+    noteCoverage(effect, "burst")
+    // 発動（宣言）は常に任意。実対戦では確認を出し、非対話（テスト）では自動で宣言する
+    if (state.interactiveTargets) {
+        confirmBurstActivation(state, holderPid, cardId, record, [])
+        return true
+    }
+    if (negateBurstActivation(state, holderPid, cardId, { kind: "card", ignoreCondition: true })) return false
+    declareBurst(state, record)
+    return true
+}
+
+// セットしているバーストが相手によって破棄された時点の、カード自身の経路の検査（drawDiscard の discardBurstOf から呼ぶ）。
+// 「相手によって破棄されたとき、バースト条件を無視して発動できる」旗（activateWhenDiscardedByOpponent）を持つカードだけが対象。
+// 宣言は破棄の時点で取る（Q473）。発動できない効果（バースト封じ）は通常と同じく発動できない
+export function fireDiscardedBurstCheck(state: GameState, holderPid: PlayerId, cardId: string): void {
+    const effect = getCard(cardId).effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst" && e.activateWhenDiscardedByOpponent === true)
+    if (!effect) return
+    declareDiscardedBurst(state, holderPid, cardId)
+}
+
 // 発動の宣言を確定する：発動の支払いと告知をして、適用を待つ列に積む。効果はここでは解決しない
 export function declareBurst(state: GameState, record: DeclaredBurst): void {
     if (record.fromHand) {
@@ -726,8 +759,9 @@ export function applyDeclaredBursts(state: GameState, force = false): number {
 }
 
 function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
-    // 宣言の後でバーストエリアを離れた（破棄されたなど）。【Uハンド】は宣言の時点で手札から抜いたカードなので、スロットを見ない
-    if (!d.fromHand && state.players[d.pid].burst !== d.cardId) return
+    // 宣言の後でバーストエリアを離れた（破棄されたなど）。【Uハンド】は宣言の時点で手札から抜いたカードなので、スロットを見ない。
+    // fromTrash（破棄されたバーストの宣言）も、カードは宣言の時点で既にトラッシュにあるのでスロットを見ない
+    if (!d.fromHand && !d.fromTrash && state.players[d.pid].burst !== d.cardId) return
     const card = getCard(d.cardId)
     const effect = card.effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst" && e.event === d.event)
     if (!effect) return
@@ -765,6 +799,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
         ...(effect.returnSelfToHandAfter ? { toHand: true as const } : {}),
         ...(d.alsoDraw ? { alsoDraw: true as const } : {}),
         ...(d.fromHand ? { fromHand: true as const } : {}),
+        ...(d.fromTrash ? { fromTrash: true as const } : {}),
         ...(d.fromHand && conditionFailed ? { conditionFailed: true as const } : {}),
         before: [...before],
     })

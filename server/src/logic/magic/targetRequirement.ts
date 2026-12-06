@@ -10,6 +10,7 @@ import { pickEnemyCandidates } from "../targeting"
 import { countEffectCounter } from "../EffectModules"
 import { ownBraveCandidates } from "../actions/destroyOwnBrave"
 import { moveCardCandidates } from "../actions/moveCards"
+import { fireEffectHasCandidate } from "../actions/fireEffect"
 import { matchesTarget } from "../../../../shared/rules"
 
 // 候補の有無を「1体ぶん払えるか」で見られる type。疲労・回復・コアを置くは下の countsAnyState で見る
@@ -75,6 +76,9 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         return destroyBraveHostCandidates(ctx, "targeted", filter, undefined, action.hostKinds).length === 0
     }
     if (action.type === "destroyOwnBrave") return ownBraveCandidates(state, pid).length === 0
+    // 自分のスピリットの効果を発揮させる形は、発揮させられる効果を持つスピリットがいなければ使用できない
+    // （BS02-107 タイムリープ。CONFIRMED_RULES §6「対象を取る部分しかないマジック」。候補判定は fireEffect 側と共用）
+    if (action.type === "fireEffect") return !fireEffectHasCandidate(state, pid, action)
     // 相手の個体を指定する形：指定できる個体が居なければ、後ろの「その〜」（lastTarget・moveUnder）も何も起きない
     if (action.type === "designate") {
         if (action.side !== "opponent") return null

@@ -749,6 +749,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SELF_REQUIRED`（const）：self 相対のBP指定が必要なのに self が不在だったことを表す。
 - `normalizeFilter`（fn）：action.filter を ResolvedTargetFilter へ解決する。
 
+## server/src/logic/actions/fireEffect.ts
+
+- `fireEffectHasCandidate`（fn）：候補判定（マジックの使用可否 targetMissing と共用）：自分のスピリットのうち、この fireEffect で発揮させられる効果を持つものがいるか
+
 ## server/src/logic/actions/legacyMoves.ts
 
 - `LegacyMoveAction`（型）：移行前の型（データには残っていない。旧データ・テストの期待値を読むためだけに残す）
@@ -1091,6 +1095,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `uHandColors`（fn）：【Uハンド】（BS28）を持つ自分のアルティメットが場にいる色。levels が有効なエントリだけ読む
 - `fireUHandOnEvent`（fn）：【Uハンド】のバーストを1枚発動する（先頭の候補だけ）。確認で断られた・無効化された場合は
 - `fireBurstsForCheck`（fn）：1つの出来事に対するバースト判定（セット済み＋手札の両方）。両方とも条件を満たすときは、
+- `declareDiscardedBurst`（fn）：破棄されたバーストの宣言（BS28。カード自身の経路と BS28-040 の経路で共用）。
+- `fireDiscardedBurstCheck`（fn）：セットしているバーストが相手によって破棄された時点の、カード自身の経路の検査（drawDiscard の discardBurstOf から呼ぶ）。
 - `declareBurst`（fn）：発動の宣言を確定する：発動の支払いと告知をして、適用を待つ列に積む。効果はここでは解決しない
 - `applyDeclaredBursts`（fn）：宣言したバーストの効果を適用する。条件を満たした効果とそれに伴う解決を最後まで処理し、以降に解決する効果が無くなってから
 - `activateBurstCard`（fn）：オープンしたバーストのカードを、バーストとして発動させる（reveal の dest:"activateBurst"。BS16-X01）。

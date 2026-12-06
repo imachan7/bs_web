@@ -1,0 +1,410 @@
+[
+ {
+  "cardId": "BS28-017",
+  "name": "堕天騎士オルクス",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 7,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【バースト：相手のスピリット/アルティメットのアタック後】\nこのスピリットカードを召喚する。\nその後、自分のスピリット3体の【毒刃】を発揮させる。\nLv2･Lv3【毒刃：1】『このスピリットのバトル時』\n相手のデッキの上からカード1枚を裏向きで相手のスピリット/アルティメットの下に置く。\n下のカードはそのスピリット/アルティメットがフィールドを離れるとき破棄する。",
+  "effects": [
+   {
+    "id": "BS28-017-e1",
+    "kind": "burst",
+    "event": "anySpiritAttacked",
+    "subjectSide": "opponent",
+    "subjectKinds": [
+     "spirit",
+     "ultimate"
+    ],
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "summon",
+       "from": "burst"
+      },
+      {
+       "type": "fireEffect",
+       "trigger": "onBattleStart",
+       "dokubaOnly": true,
+       "all": true,
+       "count": 3
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS28-017-e2",
+    "kind": "triggered",
+    "keyword": "dokuba",
+    "trigger": "onBattleStart",
+    "eventTarget": "ignore",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeUnder",
+     "count": 1,
+     "countBonusKeyword": "dokuba"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-040",
+  "name": "プリンセス・ハチカズキ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nセットしている自分のバーストが相手によって破棄されたとき、そのカードがマジックカードなら、バースト条件を無視して発動できる。\nLv2･Lv3『相手によるこのスピリットの破壊時』\nこのスピリットは疲労状態でフィールドに残ることができる。",
+  "effects": [
+   {
+    "id": "BS28-040-e1",
+    "kind": "fieldEvent",
+    "event": "ownBurstDiscardedByOpponent",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "action": {
+     "type": "activateBurstIgnoringCondition",
+     "from": "discarded",
+     "filter": {
+      "cardType": "magic"
+     },
+     "optional": true
+    }
+   },
+   {
+    "id": "BS28-040-e2",
+    "kind": "reviveOnDestroy",
+    "levels": [
+     2,
+     3
+    ],
+    "scope": "self",
+    "when": {
+     "byOpponent": true
+    },
+    "revived": {
+     "rested": true
+    },
+    "optional": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-043",
+  "name": "歌姫提督ミレファ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "セットしているこのカードが相手によって破棄されたとき、相手のスピリット1体をデッキの下に戻す。\n【バースト：自分のライフ減少後】\nこのスピリットカードを召喚する。\nLv2･Lv3\n自分のバーストがセットされている間、系統：「詩姫」を持つ自分のスピリットのシンボルを黄のシンボル2つにする。",
+  "effects": [
+   {
+    "id": "BS28-043-e1",
+    "kind": "fieldEvent",
+    "event": "ownBurstDiscardedByOpponent",
+    "selfOnly": true,
+    "levels": null,
+    "action": {
+     "type": "return",
+     "to": "deckBottom",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit"
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS28-043-e2",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "summon",
+     "from": "burst"
+    }
+   },
+   {
+    "id": "BS28-043-e3",
+    "kind": "symbolFix",
+    "levels": [
+     2,
+     3
+    ],
+    "target": "ownAll",
+    "familyFilter": "詩姫",
+    "color": "yellow",
+    "count": 2,
+    "condition": {
+     "ownBurstSet": true
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-072",
+  "name": "グラウンドブレイク",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "セットしているこのカードは、相手によって破棄されたとき、バースト条件を無視して発動できる。\n【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\nBP5000以下の相手のスピリット2体と、相手のネクサス1つを破壊する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手の合体スピリットのブレイヴ1つを破壊する。",
+  "effects": [
+   {
+    "id": "BS28-072-e2",
+    "kind": "burst",
+    "event": "opponentSummonEffectResolved",
+    "activateWhenDiscardedByOpponent": true,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 2,
+       "filter": {
+        "maxBp": 5000
+       }
+      },
+      {
+       "type": "destroy",
+       "nexus": "only",
+       "count": 1
+      }
+     ]
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "BS28-072-e3",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "destroyBrave"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-074",
+  "name": "バーストヴェノム",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "セットしているこのカードは、相手によって破棄されたとき、バースト条件を無視して発動できる。\n【バースト：自分のライフ減少後】\n相手のスピリットのコア2個を相手のトラッシュに置く。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n自分のスピリット1体の【毒刃】を発揮させる。\nこの効果は、メインステップで使えない。",
+  "effects": [
+   {
+    "id": "BS28-074-e2",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "activateWhenDiscardedByOpponent": true,
+    "action": {
+     "type": "removeCores",
+     "side": "opponent",
+     "from": [
+      "spirit"
+     ],
+     "to": "trash",
+     "target": "spread",
+     "count": 2
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "BS28-074-e3",
+    "kind": "magic",
+    "timing": "flash",
+    "mainForbidden": true,
+    "action": {
+     "type": "fireEffect",
+     "trigger": "onBattleStart",
+     "dokubaOnly": true
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS28-081",
+  "name": "イマジナリーゲート",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "セットしているこのカードは、相手によって破棄されたとき、バースト条件を無視して発動できる。\n【バースト：自分のライフ減少後】\n自分の手札にある黄のスピリットカード1枚をコストを支払わずに召喚できる。\nただし、『このスピリットの召喚時』効果は発揮されない。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nこのバトルの間、相手のスピリット/アルティメット1体をBP-5000する。",
+  "effects": [
+   {
+    "id": "BS28-081-e2",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "activateWhenDiscardedByOpponent": true,
+    "action": {
+     "type": "summon",
+     "from": "hand",
+     "colorFilter": "yellow",
+     "count": 1,
+     "skipOnSummon": true,
+     "declinable": true
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "BS28-081-e3",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "bpMinus",
+     "amount": 5000,
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     },
+     "scope": "battle"
+    }
+   }
+  ]
+ }
+]

@@ -615,6 +615,7 @@ export type EffectDefContinuous =
           minCores?: number // target:"ownAll" の絞り。載っているコアがこの数以上のスピリットだけ。毎回の再計算で判定するのでコアが減れば外れる
           count: number
           color?: Color
+          condition?: { ownBurstSet: true } // 自分のバーストがセットされている間だけ（BS28-043-3。symbolAddGrant の condition と同じ形）
           summonReductionOnly?: true // 召喚の軽減計算の間だけ。ライフダメージ等の他のシンボル参照には効かない（2026-09-02確認）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }

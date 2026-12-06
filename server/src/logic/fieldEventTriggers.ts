@@ -204,6 +204,8 @@ export function fireFieldEventTriggers(
         uTriggerHitCardIds?: string[]
         // event: "opponentUTriggerPlaced" 限定：相手のUトリガーで自分のデッキからトラッシュに置かれた札の cardId（placedPick の判定と、moveCards.onlyEventCard の候補に使う）
         uTriggerPlacedCardIds?: string[]
+        // event: "ownBurstDiscardedByOpponent" 限定：破棄されたバーストの cardId（activateBurstIgnoringCondition の from:"discarded" へ bindEventAction が結ぶ。BS28-040）
+        discardedCardIds?: string[]
         // 集める時点（collect）ではなく、frame を処理する時点で「ターンに1回」を消費する（マジック使用時の誘発。決めたあとに不発になった分の枠を使わないため）
         claimOnceAtResolve?: true
         // event: "ownBurstActivated" 限定：発動したバーストのカードのコスト（docs/design/BURST.md）
@@ -1013,14 +1015,33 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
 // action に入れるので、確認の中断や後回しのフレームを挟んでも対象が一緒に運ばれる（CLAUDE.md 設計の3原則の3）
 function bindEventAction(
     effect: { action: EffectAction; placedPick?: CardPick },
-    eventInfo: { eventTargetIds?: string[]; uTriggerPlacedCardIds?: string[]; lifeReduced?: number; costs?: number[] } | undefined,
+    eventInfo: { eventTargetIds?: string[]; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; lifeReduced?: number; costs?: number[] } | undefined,
 ): EffectAction {
-    const action = withEventSubjectCost(
-        withLifeReducedCount(bindEventTargets(effect.action, eventInfo?.eventTargetIds), eventInfo?.lifeReduced),
-        eventInfo?.costs?.[0],
+    const action = withDiscardedCard(
+        withEventSubjectCost(
+            withLifeReducedCount(bindEventTargets(effect.action, eventInfo?.eventTargetIds), eventInfo?.lifeReduced),
+            eventInfo?.costs?.[0],
+        ),
+        eventInfo?.discardedCardIds?.[0],
     )
     const placed = eventInfo?.uTriggerPlacedCardIds
     return placed === undefined ? action : withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {})))
+}
+
+// 破棄されたバーストの cardId を、activateBurstIgnoringCondition（from:"discarded"）へ結ぶ（BS28-040-1）。
+// 出来事で動いた札を action に入れて渡す形は withEventCards と同じ（中断・フレームを挟んでも一緒に運ばれる）
+function withDiscardedCard(action: EffectAction, cardId: string | undefined): EffectAction {
+    if (cardId === undefined) return action
+    const bind = (v: unknown): unknown => {
+        if (Array.isArray(v)) return v.map(bind)
+        if (v === null || typeof v !== "object") return v
+        const o = v as Record<string, unknown>
+        const out: Record<string, unknown> = {}
+        for (const [k, x] of Object.entries(o)) out[k] = bind(x)
+        if (out.type === "activateBurstIgnoringCondition" && out.from === "discarded") out.cardId = cardId
+        return out
+    }
+    return bind(action) as EffectAction
 }
 
 export function bindEventTargets(action: EffectAction, ids: string[] | undefined): EffectAction {

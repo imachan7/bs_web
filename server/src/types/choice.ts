@@ -36,6 +36,7 @@ export type DeclaredBurst = {
     cardId: string
     event: FieldEvent // 一致したバースト効果の event
     fromHand?: true // 【Uハンド】で手札から発動した宣言。適用・後始末はスロットを見ない
+    fromTrash?: true // 相手によって破棄されたセット中のバーストの宣言（BS28）。カードは既にトラッシュにあるので、適用・後始末はスロットを見ない
     targetInstanceId?: string
     destroyedCardId?: string // destroyedAsTarget：破壊されたスピリットの cardId（トラッシュには cardId でしか残らない）
     destroyedCardIds?: string[] // destroyedAsTarget で同時に2体以上破壊されたとき、その全員の cardId（戻す1枚は持ち主が選ぶ。SD23_PLAN 013-1）
@@ -516,7 +517,7 @@ export type ResumeFrame =
           byOpponentEffect: boolean // 同上（byOpponentEffectOnly）。相手によって破壊された（効果 or バトル敗北）か。BS12-005星角獣ユニゴーント
           sourceInstanceId?: string // 同上。その効果を発揮したスピリットのインスタンスID（DestroyContext.sourceInstanceId）
       }
-    | { kind: "burstFinish"; stage: "finish" | "settle" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; thenPay?: "main" | "flash"; toHand?: true; alsoDraw?: true; handUse?: true; fromHand?: true; conditionFailed?: true; before: string[] }
+    | { kind: "burstFinish"; stage: "finish" | "settle" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; thenPay?: "main" | "flash"; toHand?: true; alsoDraw?: true; handUse?: true; fromHand?: true; fromTrash?: true; conditionFailed?: true; before: string[] }
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"
