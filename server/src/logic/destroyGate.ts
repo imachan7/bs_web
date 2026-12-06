@@ -37,6 +37,11 @@ function hasOwnNexusIndestructible(
                 if (!target) continue
                 if (!cardNameContains(target, effect.constraint.nameIncludes)) continue
             }
+            // selfOnly（BS28-068）：守るのはエントリを持つインスタンス自身だけ。対象が分からないときは守らない側に倒す
+            if (effect.constraint.selfOnly === true) {
+                if (!target) continue
+                if (target.instanceId !== inst.instanceId) continue
+            }
             // sourceColors / sourceTypes（SD01-032 機械神の加護＝「相手の赤のスピリット/マジックの効果では」）：
             // 破壊しようとしている効果の発生源で絞る。発生源が分からないときは守らない側に倒す
             if (effect.constraint.sourceColors !== undefined || effect.constraint.sourceTypes !== undefined) {
@@ -54,6 +59,50 @@ function hasOwnNexusIndestructible(
                 ) {
                     continue
                 }
+            }
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
+}
+
+// ownNexusIndestructible の alsoBounce（BS28-068）：ネクサスの手札戻しは markBounce を通らない
+// （ネクサスは returnNexusToHand で直接移動する）ため、判定だけをここに置き、bounce.ts の
+// ネクサス戻し経路から呼ぶ。防ぐのは相手の効果による手札への戻しだけ（デッキへの戻し・
+// 自分の効果やコストでの戻しは防がない）。選ぶ段階では対象から外さず、戻す時点で止める
+export function hasOwnNexusBounceProtection(
+    state: GameState,
+    ownerPid: PlayerId,
+    target: CardInstance,
+    context?: DestroyContext,
+): boolean {
+    const player = state.players[ownerPid]
+    const instances = [...battlers(player), ...player.field.nexuses]
+    for (const inst of instances) {
+        const level = currentLevel(inst).level
+        for (const effect of getCard(inst.cardId).effects) {
+            if (effect.kind !== "globalConstraint") continue
+            if (effect.constraint.type !== "ownNexusIndestructible") continue
+            if (effect.constraint.alsoBounce !== true) continue
+            if (!entryActive(state, ownerPid, inst, effect, level)) continue
+            if (effect.constraint.colors !== undefined && !effect.constraint.colors.some((c) => instHasColor(target, c))) continue
+            if (effect.constraint.nameIncludes !== undefined && !cardNameContains(target, effect.constraint.nameIncludes)) continue
+            if (effect.constraint.selfOnly === true && target.instanceId !== inst.instanceId) continue
+            // 「相手の効果で」：発生源が持ち主自身なら守らない。発生源が分からないときは守らない側に倒す
+            if (!context || context.sourcePid === undefined) continue
+            if (context.sourcePid === ownerPid) continue
+            if (
+                effect.constraint.sourceColors !== undefined &&
+                !effect.constraint.sourceColors.some((c) => (context.sourceColors ?? []).includes(c))
+            ) {
+                continue
+            }
+            if (
+                effect.constraint.sourceTypes !== undefined &&
+                (context.sourceType === undefined || !effect.constraint.sourceTypes.includes(context.sourceType))
+            ) {
+                continue
             }
             noteCoverage(effect, "globalConstraint")
             return true

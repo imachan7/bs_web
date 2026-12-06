@@ -736,7 +736,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/actions/drawDiscard.ts
 
-- `ownHandDiscardModFor`（fn）：持ち主の手札を破棄する枚数の増減（kind:"ownHandDiscardMod"。BS28-071-2 海帝国の秘宝）。
+- `ownHandDiscardModFor`（fn）：ownHandDiscardMod（BS28-071-2 海帝国の秘宝）：持ち主の手札を破棄する枚数の増減。
 
 ## server/src/logic/actions/exhaustBudget.ts
 
@@ -995,6 +995,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/destroyGate.ts
 
+- `hasOwnNexusBounceProtection`（fn）：ownNexusIndestructible の alsoBounce（BS28-068）：ネクサスの手札戻しは markBounce を通らない
 - `hasIndestructibleConstraint`（fn）：kind:"constraint" の indestructible（「このスピリットは破壊されない」。相手の効果に限らない）
 - `DestroyDenialQuery`（型）
 - `destroyDenial`（fn）：破壊を止める理由（ログ用）。止められないなら null。スピリットに効く禁止は bpCompare だけ

@@ -112,6 +112,9 @@ export interface CardInstance {
     heavyArmorColorsGranted?: Color[] // 【重装甲】の対象色のうち、**毎回算出が要るもの**（合体中のブレイヴが持つ静的【重装甲】のホストへの反映と、colorsFrom:"selfColors"＝【重装甲：可変】）。
     // armorColorsGranted と同じくEffectModules.refreshLevelAsOverridesが毎回全消去→再構築し、hasHeavyArmorAgainstが参照する。
     // ⚠️ 静的な【重装甲：紫】等はカードのeffectsから直接読むのでここには入らない
+    superArmorColorsGranted?: Color[] // 【超装甲】の対象色のうち、**毎回算出が要るもの**（合体中のブレイヴが持つ静的【超装甲】のホストへの反映と、colorsFrom:"selfColors"＝【超装甲：可変】、armorEffectiveGrant の写し）。
+    // heavyArmorColorsGranted と同じくEffectModules.refreshLevelAsOverridesが毎回全消去→再構築し、hasSuperArmorAgainstが参照する。
+    // ⚠️ 静的な【超装甲：赤】等と、付与先にアルティメットがいる keywordGrant の直接走査分はここには入らない
     armorColorsGranted?: Color[] // 継続付与された装甲の対象色（kind:"keywordGrant"のkeyword:"armor"。
     // EffectModules.refreshLevelAsOverridesが毎回全消去→再構築する。hasArmorAgainstが参照する（BS05白夜の虚空Lv2）
     braveImmuneAll?: true // kind:"braveImmuneGrant"のscope:"all"分。相手のブレイヴの効果を色不問で受けない。EffectModules.refreshLevelAsOverridesが毎回全消去→再構築し、shared/rules.hasBraveImmuneAgainstが参照する（BS12-028セイルフィッシュLv2）

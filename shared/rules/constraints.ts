@@ -384,6 +384,12 @@ export function hasSuperArmorAgainst(board: Board, inst: CardInstance, sourceCol
     if (timedKeywords(board, inst).some((k) => k.keyword === "superArmor" && (k.colors?.some((c) => sourceColors.includes(c)) ?? false))) {
         return true
     }
+    // 毎回算出ぶん（合体中のブレイヴが持つ静的【超装甲】のホストへの反映・【超装甲：可変】＝colorsFrom:"selfColors"・
+    // armorEffectiveGrant の写し）。refreshLevelAsOverrides が superArmorColorsGranted へ都度再構築する
+    if ((inst.superArmorColorsGranted ?? []).some((c) => sourceColors.includes(c))) {
+        noteGrantedFrom(inst, "keyword")
+        return true
+    }
     // 継続付与の【超装甲】（kind:"keywordGrant"のkeyword:"superArmor"。BS25-067）
     const instPid = battlerOwnerOf(board, inst)
     // 発生源自身にも掛かる（P14-35：合体しているこのスピリット自身も含む。Q19862）

@@ -371,7 +371,9 @@ export type EffectDefContinuous =
           kind: "armorEffectiveGrant" // 【合体時】等で、発生源が持つ実効【装甲】（付与分込み）を自分のスピリットすべてに与える
           // keywordGrantのkeyword:"armor"と違い、発生源自身の実効【装甲】色を都度算出して配る
           levels: number[] | null
-          target: "ownAll"
+          target?: "self" | "ownAll" // 省略時 "ownAll"（自分のスピリットすべて）。"self"＝エントリ持ち自身だけ（BS28-031）
+          armorKind?: "armor" | "superArmor" // 省略時 "armor"。 "superArmor"＝写すのは【超装甲】だけ（【装甲】とは別の効果。Q843）
+          sourceFilter?: ResolvedTargetFilter // 写し元の絞り込み（エントリ持ちでなく、写し元のスピリットに掛ける。armorKind:"superArmor" のときだけ読む）
           whileCombined?: true
       }
     | {
