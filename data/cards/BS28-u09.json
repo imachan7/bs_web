@@ -1,0 +1,359 @@
+[
+ {
+  "cardId": "BS28-044",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "effect": "\n自分のライフが3以下のとき、このターンの間、相手のスピリット/アルティメットすべてをBP-10000する。\nこの効果でBP0になったスピリット/アルティメットすべてを破壊する。\nこの効果発揮後、このスピリットカードを召喚する。\nLv2･Lv3\n相手のスピリット/アルティメットがBP0になったとき、そのスピリット/アルティメットすべてを破壊する。",
+  "effects": [
+   {
+    "action": {
+     "cond": {
+      "atMost": 3,
+      "count": "ownLife"
+     },
+     "then": {
+      "actions": [
+       {
+        "all": true,
+        "amount": 10000,
+        "filter": {
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        },
+        "onlyRecordNewlyZero": true,
+        "type": "bpMinus"
+       },
+       {
+        "all": true,
+        "count": 1,
+        "filter": {
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ],
+         "lastTarget": true
+        },
+        "type": "destroy"
+       },
+       {
+        "type": "settleDerived"
+       },
+       {
+        "from": "burst",
+        "type": "summon"
+       }
+      ],
+      "type": "sequence"
+     },
+     "type": "if"
+    },
+    "event": "ownLifeDamaged",
+    "id": "BS28-044-e1",
+    "kind": "burst"
+   },
+   {
+    "action": {
+     "all": true,
+     "count": 1,
+     "filter": {
+      "eventTargets": true,
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     },
+     "type": "destroy"
+    },
+    "event": "opponentSpiritBpReachedZero",
+    "id": "BS28-044-e2",
+    "kind": "fieldEvent",
+    "levels": [
+     2,
+     3
+    ],
+    "subjectFilter": {
+     "kinds": [
+      "spirit",
+      "ultimate"
+     ]
+    }
+   }
+  ],
+  "family": [
+   "星将",
+   "天霊"
+  ],
+  "flash": false,
+  "levels": [
+   {
+    "bp": 6000,
+    "cores": 1,
+    "level": 1
+   },
+   {
+    "bp": 7000,
+    "cores": 2,
+    "level": 2
+   },
+   {
+    "bp": 10000,
+    "cores": 3,
+    "level": 3
+   }
+  ],
+  "limited": false,
+  "name": "砲天使カノン",
+  "rarity": "M",
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "type": "spirit"
+ },
+ {
+  "cardId": "BS28-070",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "effect": "Lv1･Lv2\n自分のバーストをセットしている間、このネクサスに黄のシンボル1つを追加する。\nLv2『自分のアタックステップ』\nバースト効果を持つ自分のアルティメットがBPを比べるとき、このネクサスを疲労させることで、BPを比べずにブロックされなかったものとして扱う。",
+  "effects": [
+   {
+    "color": "yellow",
+    "condition": {
+     "ownBurstSet": true
+    },
+    "count": 1,
+    "id": "BS28-070-e1",
+    "kind": "symbolAddGrant",
+    "levels": [
+     1,
+     2
+    ],
+    "target": "self"
+   },
+   {
+    "action": {
+     "cost": {
+      "count": 1,
+      "target": "self",
+      "type": "exhaust"
+     },
+     "then": {
+      "type": "treatAsUnblocked"
+     },
+     "type": "pay"
+    },
+    "event": "ownSpiritBattleResolve",
+    "id": "BS28-070-e2",
+    "kind": "fieldEvent",
+    "levels": [
+     2
+    ],
+    "optional": true,
+    "phase": "attack",
+    "selfMode": "source",
+    "subjectFilter": {
+     "hasBurst": true,
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "turn": "own"
+   }
+  ],
+  "family": [],
+  "flash": false,
+  "levels": [
+   {
+    "bp": 0,
+    "cores": 0,
+    "level": 1
+   },
+   {
+    "bp": 0,
+    "cores": 2,
+    "level": 2
+   }
+  ],
+  "limited": false,
+  "name": "遥かなる月世界",
+  "rarity": "U",
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "type": "nexus"
+ },
+ {
+  "cardId": "BS28-X06",
+  "colors": [
+   "white"
+  ],
+  "cost": 8,
+  "effect": "\n\n自分のライフが3以下のとき、相手のスピリット1体をデッキの上に戻す。\nこの効果発揮後、このアルティメットカードをコストを支払わずに召喚する。\nLv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットは相手のスピリットからブロックされない。\nターンに1回、このアルティメットは相手のライフを減らしたら回復する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "effects": [
+   {
+    "action": {
+     "actions": [
+      {
+       "cond": {
+        "atMost": 3,
+        "count": "ownLife"
+       },
+       "then": {
+        "actions": [
+         {
+          "count": 1,
+          "filter": {
+           "kinds": [
+            "spirit"
+           ]
+          },
+          "side": "opponent",
+          "to": "deckTop",
+          "type": "return"
+         },
+         {
+          "type": "settleDerived"
+         },
+         {
+          "from": "burst",
+          "type": "summon"
+         }
+        ],
+        "type": "sequence"
+       },
+       "type": "if"
+      }
+     ],
+     "type": "sequence"
+    },
+    "event": "anySpiritAttacked",
+    "id": "BS28-X06-e1",
+    "kind": "burst",
+    "subjectKinds": [
+     "spirit",
+     "ultimate"
+    ],
+    "subjectSide": "opponent"
+   },
+   {
+    "action": {
+     "count": 1,
+     "hit": [
+      {
+       "content": [
+        {
+         "from": {
+          "kinds": [
+           "spirit"
+          ]
+         },
+         "opponentOnly": true,
+         "type": "unblockable"
+        }
+       ],
+       "duration": "battle",
+       "target": "self",
+       "type": "timedEffect"
+      }
+     ],
+     "type": "uTrigger"
+    },
+    "id": "BS28-X06-e2",
+    "kind": "triggered",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "trigger": "onAttack"
+   },
+   {
+    "action": {
+     "target": "self",
+     "type": "refresh"
+    },
+    "event": "ownSpiritReducedLife",
+    "id": "BS28-X06-e3",
+    "kind": "fieldEvent",
+    "levels": [
+     4,
+     5
+    ],
+    "oncePerTurn": true,
+    "phase": "attack",
+    "selfOnly": true,
+    "subjectFilter": {
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "turn": "own"
+   }
+  ],
+  "family": [
+   "次代",
+   "機獣"
+  ],
+  "flash": false,
+  "levels": [
+   {
+    "bp": 10000,
+    "cores": 1,
+    "level": 3
+   },
+   {
+    "bp": 15000,
+    "cores": 2,
+    "level": 4
+   },
+   {
+    "bp": 25000,
+    "cores": 4,
+    "level": 5
+   }
+  ],
+  "limited": false,
+  "name": "次代機獣ブリザ・ライガ",
+  "rarity": "X",
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "ultimate"
+  ],
+  "summonCondition": {
+   "atLeast": 1,
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 3
+     },
+     "kinds": [
+      "spirit",
+      "ultimate"
+     ]
+    }
+   }
+  },
+  "summonConditionText": "コスト3以上の自分のスピリット/アルティメット1体以上",
+  "symbol": [
+   "ultimate"
+  ],
+  "type": "ultimate"
+ }
+]

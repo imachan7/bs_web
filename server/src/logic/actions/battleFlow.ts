@@ -378,8 +378,9 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, srcType !== undefined ? { causeType: srcType, lifeReduced: dealt } : { lifeReduced: dealt }, undefined, undefined, undefined, true)
             fireFieldEventTriggers(state, owner, "opponentLifeDamaged")
             fireFieldEventTriggers(state, opp, "ownLifeLost")
-            if (srcType === "spirit" && self) fireFieldEventTriggers(state, owner, "ownSpiritReducedLife", { pid: owner, inst: self })
-            if (srcType === "spirit" && self && !state.winner) fireTrigger(state, owner, self, "onLifeReduced")
+            // アルティメットの効果によるライフ減少も同じ出来事で流す（BS28-X06。主体がアルティメットなので subjectFilter.kinds に ultimate を書いたエントリだけが反応する）
+            if ((srcType === "spirit" || srcType === "ultimate") && self) fireFieldEventTriggers(state, owner, "ownSpiritReducedLife", { pid: owner, inst: self })
+            if ((srcType === "spirit" || srcType === "ultimate") && self && !state.winner) fireTrigger(state, owner, self, "onLifeReduced")
         }
         return
 }
