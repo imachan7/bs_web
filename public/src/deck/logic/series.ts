@@ -56,10 +56,11 @@ export function seriesOf(cardId: string): string {
     return cardId.includes("-") ? cardId.split("-")[0]! : cardId.replace(/\d.*$/, "")
 }
 
-// 弾の絞り込み用の枠。P13・SJ12・X003A のように年代や末尾の英字で割れるものを頭の英字にまとめる（seriesOf と画像の置き場は変えない）
+// 弾の絞り込み用の枠。BS・SD・BSC 以外（P13・PB12・EX13 など）は年代の数字で割らず、頭の英字ごとに1つにまとめる（seriesOf と画像の置き場は変えない）
 export function seriesGroupOf(cardId: string): string {
     const s = seriesOf(cardId)
-    return /^(P|SJ|X|CP)\d/.exec(s)?.[1] ?? s
+    if (/^(BS|SD|BSC)\d/.test(s)) return s
+    return /^[A-Z]+/.exec(s)?.[0] ?? s
 }
 
 export const MERGED_SERIES_LABELS: Record<string, string> = { P: "プロモ（P）", SJ: "最強ジャンプ（SJ）", X: "その他", CP: "CP" }
