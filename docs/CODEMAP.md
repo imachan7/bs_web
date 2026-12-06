@@ -1825,7 +1825,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/deck/logic/series.ts
 
 - `seriesOf`（fn）：プロモ（P001・PX01・X003A 等）は「-」が無く番号まで cardId なので、数字より前を弾とする
-- `seriesGroupOf`（fn）：弾の絞り込み用の枠。P13・SJ12・X003A のように年代や末尾の英字で割れるものを頭の英字にまとめる（seriesOf と画像の置き場は変えない）
+- `seriesGroupOf`（fn）：弾の絞り込み用の枠。BS・SD・BSC 以外（P13・PB12・EX13 など）は年代の数字で割らず、頭の英字ごとに1つにまとめる（seriesOf と画像の置き場は変えない）
 - `MERGED_SERIES_LABELS`（const）
 - `seriesLabel`（fn）
 - `seriesByEra`（fn）
