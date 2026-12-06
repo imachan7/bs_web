@@ -28,6 +28,7 @@ import { returnWaitingSpiritToHand } from "./actions/bounce"
 import { fieldCandidates, matchesTarget } from "../../../shared/rules/targetFilter"
 import { detachBravesOnLeave, detachBravesOnLeaveFree } from "./brave"
 import { unpayableLine } from "./actions/pay"
+import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { removeFromField } from "./leaveField"
 import { soulCoreLeavesField } from "./soulCore"
 
@@ -58,6 +59,7 @@ import {
     zoneSpiritEffectsDisabled,
     trashCardEffectsDisabled,
     battlers,
+    instColors,
 } from "../../../shared/rules"
 
 import {
@@ -1024,7 +1026,9 @@ function tryReviveOnDestroy(
             // BS11-065 満天の牧草地：『お互いのメインステップ』手札を破棄できない（コストとしての破棄も止まる。COST_MODEL.md §1）。
             // 止まるのは手札の破棄だけで、alsoFromTegamoto の手元の破棄は手札の破棄ではないので止めない
             const cardType = effect.cost.handDiscardCardType
-            const indices = !canDiscardHand(state, ownerPid)
+            // ownHandDiscardMod（BS28-071-2）：発生源の色・種別で引く。1枚が0枚になるなら手札の候補を空にする（手元の経路は残る）
+            const handModZero = ownHandDiscardModFor(state, ownerPid, instColors(source ?? inst), costSourceType(source)) >= 1
+            const indices = handModZero || !canDiscardHand(state, ownerPid)
                 ? []
                 : player.hand
                       .map((id, i) => (cardType === undefined || getCard(id).type === cardType ? i : -1))
@@ -1298,6 +1302,8 @@ function tryReviveOnDestroy(
         if (cost.handDiscardOne) {
             if (cost.alsoFromTegamoto && player.tegamoto.some((id) => getCard(id).type === "magic")) return null
             if (!canDiscardHand(state, ownerPid)) return "手札を破棄できない"
+            // ownHandDiscardMod（BS28-071-2）：発生源（reviveOnDestroy を持つ個体）の色・種別で引く。1枚が0枚になるなら手札の経路は選べない
+            if (ownHandDiscardModFor(state, ownerPid, instColors(source ?? inst), costSourceType(source)) >= 1) return "手札に破棄できるカードがない"
             const type = cost.handDiscardCardType
             const has = type !== undefined ? player.hand.some((id) => getCard(id).type === type) : player.hand.length > 0
             return has ? null : "手札に破棄できるカードがない"

@@ -43,9 +43,10 @@ import { deckDiscardKyokaCount } from "./mill"
 import { soulCoreToTrashAllowed } from "../soulCore"
 import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
+import { ownHandDiscardModFor } from "./drawDiscard"
 
 // 手札・バースト・手元の破棄が払えるか（判定表の discard から呼ぶ）
-function discardPayable(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>): boolean {
+function discardPayable(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>, srcColors: Color[] | undefined, srcType: CardType | undefined): boolean {
     const pids: PlayerId[] =
         action.side === "both" ? [owner, opponentOf(owner)] : [action.forcedTargetPid ?? (action.side === "own" ? owner : opponentOf(owner))]
     return pids.every((pid) => {
@@ -55,7 +56,13 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
         if (action.from === "handAndTegamoto") return p.hand.length + p.tegamoto.length >= 1
         if (action.count === "all") return p.hand.length >= 1 && canDiscardHand(state, pid)
         const n = action.cardTypeFilter ? p.hand.filter((id) => getCard(id).type === action.cardTypeFilter).length : p.hand.length
-        return n >= (action.count ?? 1)
+        const need = action.count ?? 1
+        // ownHandDiscardMod（BS28-071-2）：破棄される側が効果の持ち主のときだけ count − 減算。0 以下なら払えない（Q22641）。count:"all"・downTo は減らさない
+        if (typeof action.count === "number" && action.downTo === undefined && pid === owner) {
+            const effective = need - ownHandDiscardModFor(state, owner, srcColors, srcType)
+            return effective > 0 && n >= effective
+        }
+        return n >= need
     })
 }
 
@@ -70,7 +77,7 @@ export const PAYABLE_TYPES = [
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "soulCoreToTrash", "treatAsUnblocked", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "endAttackStepAfterBattle", "destroyBrave", "activateBurstIgnoringCondition",
-    "remainOnFieldSelf",
+    "remainOnFieldSelf", "revealOpen",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -93,7 +100,13 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             action.countCounter !== undefined
                 ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
                 : action.count
-        return state.players[owner].deck.length >= count
+        // 解決した枚数が 0 ならドローは成立しない（BS28-025-1：相手の手札 0 枚で pay 全体が不発になる）
+        return count >= 1 && state.players[owner].deck.length >= count
+    },
+    // revealOpen：デッキが1枚以上あればオープンできる（見える分だけ開くので、count ちょうどは要求しない。BS28-034-1）
+    revealOpen: (state, owner, _self, action) => {
+        if (action.type !== "revealOpen") return false
+        return state.players[owner].deck.length >= 1
     },
     toTegamoto: (state, owner, _self, action) => {
         if (action.type !== "toTegamoto") return false
@@ -128,6 +141,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // if：条件が成り立たないことは「解決できない」ではない（then の中身は条件が成り立ったときだけ見る側の責任）
     if: () => true,
+    // settleDerived：区切り自体はいつでも置ける（BS28-034/083 の pay の then に含む。判定表に無いと canPayResolve が偽になる）
+    settleDerived: () => true,
     // destroyBrave：side:"own" は発生源（self＝ホスト）に cardId のブレイヴが合体していれば支払える。
     // 相手側（省略形）はブレイヴを壊せる相手の合体スピリットがいるか
     destroyBrave: (state, owner, self, action) => {
@@ -250,9 +265,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         return state.players[opp].field.spirits.filter((s) => !s.isRested && !costExhaustLocked(state, opp, s) && matchesTarget(state, opp, s, filter, self?.instanceId)).length >= need
     },
     // discard：from ごとに「破棄できるものがあるか」（COST_MODEL §1。手札が0枚なら不発）。デッキは side 側に count 枚（countCounter があれば数えた値）以上あり、止められていないか
-    discard: (state, owner, self, action, _srcColors, srcType) => {
+    discard: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "discard") return false
-        if (action.from !== "deck") return discardPayable(state, owner, action)
+        if (action.from !== "deck") return discardPayable(state, owner, action, srcColors, srcType)
         const count = deckDiscardKyokaCount(
             state, owner, action,
             action.countCounter !== undefined
@@ -333,7 +348,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (card.type !== "spirit" && card.type !== "brave") return false
         return !burstTenshoUnpayable(state, owner, card) && canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true)
     },
-    moveCards: (state, owner, self, action, _srcColors, srcType) => action.type === "moveCards" && moveCardsPayable(state, owner, self, action, srcType),
+    moveCards: (state, owner, self, action, srcColors, srcType) => action.type === "moveCards" && moveCardsPayable(state, owner, self, action, srcType, srcColors),
     // destroyBlockerAfterBattle：バトル中でブロックしたスピリットが場にいる（ハンドラの前提と揃える）
     destroyBlockerAfterBattle: (state, owner, self, action) => {
         if (action.type !== "destroyBlockerAfterBattle") return false
@@ -430,6 +445,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     treatAsUnblocked: "ブロックしたスピリットがいない",
     destroyBrave: "破壊できる合体中のブレイヴがない",
     repeatBurstEffect: "もう1度発揮できるバースト効果がない",
+    revealOpen: "デッキにオープンできるカードがない",
 }
 
 // 成立しない最初の cost／then の理由を「〜ため」に続く形で返す。全部成立するなら null
@@ -583,6 +599,8 @@ function judgePay(
         skipThen = true
     }
     if (action.costOnly) skipThen = true
+    // revealOpen をコストにするとき、then はオープンした中身で決まるため事前判定しない（skipThen と同じ扱い。BS28-034-1）
+    if (action.cost.type === "revealOpen") skipThen = true
     // 「Nコスト支払う」はリザーブ＋フィールドのコアから払える。疲労で肩代わりできるネクサスがあれば、その分は払う数から引く
     if (isReserveToll(c)) {
         const assist = effectCostDiscountNexus(state, owner, self?.cardId)
@@ -669,13 +687,17 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
 // 木の中の pay すべてに内部欄を付けた写しを返す（元は変えない）。
 // confirmed：発動の確認（マジック使用・起動・バースト・任意効果）を済ませた経路から入る action に掛け、二重に聞かないようにする（COST_MODEL.md §10）
 // onceRevert：確認を断った／押したが不発のとき「ターンに1回」の消費を戻す先（2026-10-01 ユーザー確認）。消費した側（誘発の解決）が付ける
-export function markPays(action: EffectAction, fields: { confirmed?: true; onceRevert?: { instanceId: string; effectId: string } }): EffectAction {
+// skipRevealOpenConfirmed：revealOpen をコストにする pay だけ confirmed を付けない。バースト発動の確認ではオープンを済ませたことにせず、
+// 解決時に「オープンするか」を聞く（BS28-034-1）。requestActivationConfirm 経由の再入では skip しない（confirmed を付けないと確認が無限に繰り返す）
+export function markPays(action: EffectAction, fields: { confirmed?: true; onceRevert?: { instanceId: string; effectId: string } }, skipRevealOpenConfirmed = false): EffectAction {
     const walk = (v: unknown): unknown => {
         if (Array.isArray(v)) return v.map(walk)
         if (v !== null && typeof v === "object") {
             const out: Record<string, unknown> = {}
             for (const [k, x] of Object.entries(v)) out[k] = walk(x)
-            if (out.type === "pay" && (out.tax === undefined || out.confirmed === true)) Object.assign(out, fields)
+            if (out.type === "pay" && (out.tax === undefined || out.confirmed === true)) {
+                if (!(skipRevealOpenConfirmed && (out.cost as { type?: string } | undefined)?.type === "revealOpen")) Object.assign(out, fields)
+            }
             return out
         }
         return v
@@ -684,7 +706,7 @@ export function markPays(action: EffectAction, fields: { confirmed?: true; onceR
 }
 
 export function markPayConfirmed(action: EffectAction): EffectAction {
-    return markPays(action, { confirmed: true })
+    return markPays(action, { confirmed: true }, true)
 }
 
 // 発生源（sourceCardId）が team を持つ効果の「Nコスト支払う」を、疲労して肩代わりできるネクサス（〔重複不可〕なので回復状態の先頭の1つだけ）
@@ -792,6 +814,9 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         const resume = { ...action, ...(eventTargetId !== undefined ? { eventTargetId } : {}), ...(action.tax ? { confirmed: true as const } : {}) }
         const prompt = action.tax
             ? `${action.tax.source}：${action.tax.phrase}なければ、${action.tax.target}の効果を発揮できません。${action.tax.verb}ますか？`
+            // revealOpen は任意のオープンなので、発動の確認とは別に解決時に聞く（BS28-034-1。markPayConfirmed では confirmed を付けない）
+            : action.cost.type === "revealOpen"
+            ? `${sourceName}：デッキをオープンしますか？`
             : `${sourceName}：コストを支払って効果を発揮しますか？`
         requestActivationConfirm(state, owner, prompt, resume, self, action.onceRevert)
         return

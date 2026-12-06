@@ -353,6 +353,12 @@ function placeLastBuffed(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
 // all と違ってルールにしないので、後から場に出たスピリットには効かない。filter はいま判定する
 function placeLastTargets(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
     const { state, owner, self, sourceName } = ctx
+    // duration:"battle" はバトル外では記録を置かない（placeLevel の target:"self" と同じ扱い。BS28-083：
+    // バトル外で使ったとき「このバトルの間、効果は発揮しない」だけが空振りする。置いた記録は次のバトルまで残ってしまうため）
+    if (action.duration === "battle" && !state.battle) {
+        log(state, `${sourceName}：バトル中ではないため発揮しなかった。`)
+        return
+    }
     const { lastTarget: _lt, ...rest } = action.filter ?? {}
     const filter = rest as unknown as ResolvedTargetFilter
     let n = 0

@@ -322,6 +322,15 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "ownHandDiscardMod" // 持ち主の手札を破棄する枚数の増減（BS28-071-2）。発生源の色・種別で絞る
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          color: Color
+          sourceTypes: CardType[]
+          amount: number
+      }
+    | {
+          id: string
           kind: "keywordGrant" // 持ち主のfamilyFilter一致スピリットすべてに付与
           levels: number[] | null
           whileCombined?: true

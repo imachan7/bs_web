@@ -6,7 +6,7 @@ import { costSpendableField } from "../coreGate"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { coreRemovalAllowed } from "../coreGate"
 import type { ActionCtx, ActionHandler, ActionRegistry, ResolveOpts } from "./types"
-import type { CardInstance, CardPick, CardType, EffectAction, GameState, PlayerId, PlayerState } from "../../type"
+import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, PlayerId, PlayerState } from "../../type"
 import { getCard, log, summonMinCores, opponentOf, pushResumeFrames, resolveInOrder, shuffle, suspend } from "../GameState"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { summonPayPlan } from "../summonCores"
@@ -24,6 +24,7 @@ import { COLOR_LABELS } from "../../../../data/constants"
 import { normalCoresOn } from "../soulCore"
 import { countedAmount } from "../counted"
 import { matchesPick } from "./revealAction"
+import { ownHandDiscardModFor } from "./drawDiscard"
 import { cardNameIs, matchesTarget } from "../../../../shared/rules/targetFilter"
 import type { ResolvedTargetFilter } from "../../type"
 import { lastMovedOf, recordMoved } from "../record"
@@ -150,7 +151,7 @@ function fchangeAsCostMatches(state: GameState, pid: PlayerId, action: MoveCards
 }
 
 // pay の then に置けるか（「書いてある数どおり」動かせるか）。upTo は0枚でも成り立つので扱わない
-export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardInstance | null, action: MoveCards, srcType: CardType | undefined): boolean {
+export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardInstance | null, action: MoveCards, srcType: CardType | undefined, srcColors?: Color[]): boolean {
     // 「好きなだけ」（count:"all"＋upTo）は0枚でも払える。ほかの upTo は数が決まらないので扱わない
     // 召喚・配置・使用の「できる」(upTo) は、候補が1枚でもあれば成り立つ（払ったあとで選ばずに終えることはできる。26RSD07-001）
     // 「手札N枚までを破棄することで」（BS18-012）：N 以下の任意枚数を払えるので 0 枚でも成り立つ
@@ -162,6 +163,13 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     // 召喚・配置・使用は1枚でもあれば成り立つ（旧 summonFromTrashFree と同じ）
     if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") return found >= 1
     const need = action.countCounter !== undefined ? countedAmount(state, owner, self, action.count, action.countCounter, srcType) : action.count
+    // ownHandDiscardMod（BS28-071-2）：手札→トラッシュの枚数は count − 減算で、0 以下なら払えない（Q22641）。count:"all"・downTo は減らさない。
+    // 破棄される側が効果の持ち主のときだけ適用する（「自分の手札」）
+    if (action.from === "hand" && action.dest === "trash") {
+        const pid = action.side === "opponent" ? opponentOf(owner) : owner
+        const effective = need - (pid === owner ? ownHandDiscardModFor(state, owner, srcColors, srcType) : 0)
+        return effective > 0 && found >= effective
+    }
     return found >= need
 }
 
@@ -545,6 +553,23 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     }
     if (action.count === "all") {
         const ids = cands.map((i) => zone.cardIds[i]!)
+        // askAll（BS28-034）：召喚できる候補が1枚以上あるときだけ、まとめて召喚する前に1回聞く。
+        // 断れば1体も召喚せず、カードは公開ゾーンに残って次の「残りすべてを破棄」の対象になる。非対話は全召喚
+        if (action.askAll === true && state.interactiveTargets && ids.length > 0) {
+            const { askAll: _askAll, ...confirmed } = action
+            suspend(state, {
+                pid: owner,
+                kind: "option",
+                prompt: `${sourceName}：公開中のカードを召喚しますか？`,
+                candidates: [],
+                options: ["召喚する"],
+                optional: true,
+                confirm: true,
+                action: confirmed,
+                selfInstanceId: self ? self.instanceId : null,
+            })
+            return
+        }
         recordMoved(state, ids)
         sendAll(ids)
         return
@@ -707,7 +732,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             log(state, `${sourceName}：手札は${downTo}枚以下のため発動しなかった。`)
             return
         }
-        ctx.resolve({ ...rest, count: n }, carry(ctx))
+        ctx.resolve({ ...rest, count: n, handDiscardModApplied: true }, carry(ctx))
         return
     }
     // 手札へ戻す禁止は、トラッシュから手札へのときだけ（配置／召喚には掛からない）
@@ -727,6 +752,22 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         const { countCounter: _cc, ...rest } = action
         ctx.resolve({ ...rest, count: n }, carry(ctx))
         return
+    }
+    // ownHandDiscardMod（BS28-071-2）：手札→トラッシュの枚数を入口で1回だけ減らし、印をつけて入り直す。
+    // countCounter は上で枚数を確定して入り直すので、ここでは確定した count を減らす。count:"all"・downTo は減らさない。
+    // 破棄される側が効果の持ち主のときだけ適用する（「自分の手札」）
+    if (action.from === "hand" && action.dest === "trash" && typeof action.count === "number" && action.handDiscardModApplied !== true) {
+        const pid = action.side === "opponent" ? opp : owner
+        const mod = pid === owner ? ownHandDiscardModFor(state, owner, ctx.srcColors, srcType) : 0
+        if (mod > 0) {
+            const n = Math.max(0, action.count - mod)
+            if (n === 0) {
+                recordMoved(state, [])
+                return
+            }
+            ctx.resolve({ ...action, count: n, handDiscardModApplied: true }, carry(ctx))
+            return
+        }
     }
     const zonePid = action.side === "opponent" ? opp : owner
     const player = state.players[zonePid]

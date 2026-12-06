@@ -91,7 +91,7 @@ import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { affectableBraves, destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
 import { redirectReentryId, settleOne } from "../designation"
 import { countedAmount } from "../counted"
-import { currentRecordScope, lastTargetsOf, recordDestroyedCount, recordMoved } from "../record"
+import { currentRecordScope, lastDestroyedCountOf, lastTargetsOf, recordDestroyedCount, recordMoved, recordTargets } from "../record"
 
 const funsaiOnBlockHandler: ActionHandler<"funsaiOnBlock"> = (ctx) => {
     const { state, owner, self } = ctx
@@ -1175,6 +1175,9 @@ const destroyBraveHandler: ActionHandler<"destroyBrave"> = (ctx, action) => {
         return
     }
     const oppPlayer = state.players[opp]
+    // recordHost（BS28-083）で then が読むのは、このハンドラに入ったときの枠（pay の枠）。
+    // 選択の中断で recordScope が変わる場合があるため、入り口の枠を控えておく
+    const entryScope = currentRecordScope(state)
     recordDestroyedCount(state, 0)
     const scope = action.allHosts ? "area" : "targeted"
     const braveFilter = action.filter === undefined ? undefined : normalizeFilter(ctx, { filter: action.filter })
@@ -1252,7 +1255,15 @@ const destroyBraveHandler: ActionHandler<"destroyBrave"> = (ctx, action) => {
         return
     }
     const passed = gateBraveTargets(ctx, opp, host, [brave], "destroy", scope, action)
-    if (passed?.[0]) destroyCombinedBrave(state, opp, host, passed[0], destroyContext)
+    if (passed?.[0]) {
+        destroyCombinedBrave(state, opp, host, passed[0], destroyContext)
+        // recordHost（BS28-083）：破壊が成立したときだけ、そのホストを recordTargets に残す。then 側は timedEffect target:"lastTargets" で読む。
+        // 選択の中断で recordScope が変わっている場合があるため、破壊数とホストを入り口の枠へ書き直す（pay の then が読むのは入り口の枠）
+        if (action.recordHost === true && lastDestroyedCountOf(state) >= 1) {
+            recordDestroyedCount(state, lastDestroyedCountOf(state), entryScope)
+            recordTargets(state, [host.instanceId], entryScope)
+        }
+    }
 }
 
 // 効果による合体（BRAVE.md §12.5.2。BS11-078 ブレイヴフラッシュ）。
