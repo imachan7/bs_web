@@ -938,6 +938,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `CoreRemovalAttempt`（型）
 - `coreProtectionFloor`（fn）
+- `coreProtectionLeaveFloor`（fn）：下限（leaveAtLeast）を持つルールだけが張る床（0＝床なし）。全止めのルールは含めない。
 - `coreProtectedBy`（fn）：個体の constraint・場全体の globalConstraint・このバトルのブロッカーへの期間つき効果のどれかが、この取り除きを止めるか
 - `coreRemovalAllowed`（fn）：取り除いてよい数（0〜min(amount, target.cores)）
 - `costSpendableOn`（fn）：支払い（コスト・置くコア）に使えるコアの数。コアの下限（天守閣・マサムネの coreFloorByCost など）と[ソウルコア]を除く（#743）。
