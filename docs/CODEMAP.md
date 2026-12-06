@@ -734,6 +734,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `ownBraveCandidates`（fn）：自分のブレイヴ1つ＝合体スピリットに合体しているブレイヴか、スピリット状態のブレイヴ（BS23-075）
 
+## server/src/logic/actions/drawDiscard.ts
+
+- `ownHandDiscardModFor`（fn）：持ち主の手札を破棄する枚数の増減（kind:"ownHandDiscardMod"。BS28-071-2 海帝国の秘宝）。
+
 ## server/src/logic/actions/exhaustBudget.ts
 
 - `exhaustWithinBudget`（fn）
