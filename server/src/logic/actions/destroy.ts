@@ -603,6 +603,19 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
             (action.levelFilter === undefined || action.levelFilter.includes(displayLevel(n).level)) &&
             matchesTarget(state, pid, n, filter, self?.instanceId) &&
             !costDenied(state, owner, pid, n, action, srcType)
+        // この破壊の発生源では破壊できないネクサスか（destroyNexus が内部で見るのと同じ destroyDenial で判定）。
+        // 「破壊されない」は対象に取ることを防がない（Q1711）ので候補からは外さず、自動選択が避けるためと、
+        // 選ばれて不発だった個体を残りの候補から外す（nexusExcludeIds）ために使う。
+        // 保護は解決の途中で変わりうる（守る側を先に壊せば消える）ので、候補を見るたびに判定し直す
+        const nexusDenied = (pid: PlayerId, n: CardInstance): boolean =>
+            destroyDenial(state, {
+                ownerPid: pid,
+                target: n,
+                cause: "effect",
+                ...(ctx.destroyContext.sourcePid !== undefined ? { actorPid: ctx.destroyContext.sourcePid } : {}),
+                ...(ctx.destroyContext.sourceType !== undefined ? { sourceType: ctx.destroyContext.sourceType } : {}),
+                ...(ctx.destroyContext.sourceColors !== undefined ? { sourceColors: ctx.destroyContext.sourceColors } : {}),
+            }) !== null
         // anySide：自分か相手のネクサスから1つ。破壊したネクサスは lastMoved に書く（「そうしたなら」が読む）
         // 「ネクサス2つまで」のように upTo で複数を選ぶ either は、下の upTo の対話で両陣営から選ばせる
         if (action.anySide && !(action.upTo && action.count !== 1 && state.interactiveTargets)) {
@@ -724,7 +737,15 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
         // upTo の経路では破壊数の持ち回り（nexusProgress）は未対応
         if (action.upTo && state.interactiveTargets) {
             const pools: PlayerId[] = action.anySide ? [owner, opp] : sides.slice(0, 1)
-            const candidatesIn = (): string[] => pools.flatMap((p) => state.players[p].field.nexuses.filter(matchesIn(p)).map((n) => n.instanceId))
+            // 破壊できなかった個体は残りの候補から外す（nexusExcludeIds。再入で持ち回る）。#858
+            const failedIds = action.nexusExcludeIds ?? []
+            const candidatesIn = (failed: string[] = failedIds): string[] =>
+                pools.flatMap((p) =>
+                    state.players[p].field.nexuses
+                        .filter(matchesIn(p))
+                        .filter((n) => !isTrashWaiting(n) && !failed.includes(n.instanceId))
+                        .map((n) => n.instanceId),
+                )
             if (pools.length === 0) {
                 log(state, `${sourceName}のネクサス破壊：対象がいなかった。`)
                 return
@@ -736,16 +757,17 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
                     log(state, `${sourceName}のネクサス破壊：対象がいなかった。`)
                     return
                 }
-                destroyNexus(state, pid, nexus.instanceId, ctx.destroyContext)
-                const remaining = action.count - 1
+                // 残り回数は破壊できたときだけ減らす。不発だった個体は候補から外して聞き直す（#858）
+                const ok = destroyNexus(state, pid, nexus.instanceId, ctx.destroyContext)
+                const remaining = ok ? action.count - 1 : action.count
+                const nextFailedIds = ok ? failedIds : [...failedIds, nexus.instanceId]
                 if (remaining > 0) {
-                    const nextCandidates = candidatesIn()
                     requestUpToChoice(
                         state,
                         owner,
                         `${sourceName}：破壊するネクサスを選んでください（あと${remaining}つまで）`,
-                        nextCandidates,
-                        { ...action, count: remaining },
+                        candidatesIn(nextFailedIds),
+                        { ...action, count: remaining, nexusExcludeIds: nextFailedIds },
                         self,
                     )
                 }
@@ -766,6 +788,9 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
         const prog = action.nexusProgress
         let picked = prog !== undefined ? targetInstanceId : undefined
         let destroyed = prog?.d ?? 0
+        // 破壊耐性で不発だった個体（nexusExcludeIds。再入で持ち回る）。候補から外すが、
+        // 不発でも残りの回数は打ち切らずに続ける（#858。以前は break して残り全部が消えていた）
+        let failedIds = [...(action.nexusExcludeIds ?? [])]
         const gone: string[] = prog !== undefined ? [...lastMovedOf(state)] : []
         const scope = currentRecordScope(state)
         const destroyOpts = ctx.destroyContext
@@ -776,37 +801,47 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
                 ? state.players[pid].field.nexuses.filter(matchesIn(pid)).length
                 : action.count
             for (let i = s === (prog?.s ?? 0) ? (prog?.i ?? 0) : 0; i < iterations; i++) {
-                // 効果の中で待機に入ったネクサスは、場に残っていても次の対象にしない
+                // 効果の中で待機に入ったネクサスは、場に残っていても次の対象にしない。
+                // 破壊できなかった個体も、この解決の中では候補から外す
                 const cands = (action.levelFilter !== undefined || action.filter !== undefined
                     ? state.players[pid].field.nexuses.filter(matchesIn(pid))
-                    : [...state.players[pid].field.nexuses]).filter((n) => !isTrashWaiting(n))
+                    : [...state.players[pid].field.nexuses]).filter((n) => !isTrashWaiting(n) && !failedIds.includes(n.instanceId))
                 let nexus: CardInstance | undefined
                 if (picked !== undefined) {
                     nexus = cands.find((n) => n.instanceId === picked)
                     picked = undefined
-                } else if (state.interactiveTargets && !action.all && cands.length >= 2) {
-                    recordMoved(state, gone, scope)
-                    requestChoice(
-                        state,
-                        owner,
-                        `${sourceName}：破壊するネクサスを選んでください`,
-                        cands.map((n) => n.instanceId),
-                        false,
-                        { ...action, nexusProgress: { s, i, d: destroyed } },
-                        self,
-                        "target",
-                        undefined,
-                        action.side === "both" && pid !== owner ? pid : undefined,
-                    )
-                    return
-                } else nexus = cands[0]
-                if (!nexus) {
-                    log(state, `${sourceName}のネクサス破壊：対象がいなかった。`)
-                    break
+                }
+                if (nexus === undefined) {
+                    if (cands.length === 0) {
+                        log(state, `${sourceName}のネクサス破壊：対象がいなかった。`)
+                        break
+                    }
+                    if (state.interactiveTargets && !action.all && cands.length >= 2) {
+                        recordMoved(state, gone, scope)
+                        requestChoice(
+                            state,
+                            owner,
+                            `${sourceName}：破壊するネクサスを選んでください`,
+                            cands.map((n) => n.instanceId),
+                            false,
+                            { ...action, nexusProgress: { s, i, d: destroyed }, nexusExcludeIds: failedIds },
+                            self,
+                            "target",
+                            undefined,
+                            action.side === "both" && pid !== owner ? pid : undefined,
+                        )
+                        return
+                    }
+                    // 自動選択は破壊できる個体を先に選ぶ（保護は解決の途中で変わりうるので、回すたびに判定し直す）
+                    nexus = cands.find((n) => !nexusDenied(pid, n)) ?? cands[0]!
                 }
                 const cardId = nexus.cardId
                 const ok = destroyNexus(state, pid, nexus.instanceId, destroyOpts)
-                if (!ok) break // 破壊耐性で不発：同じネクサスを再試行しても結果は変わらないため打ち切る
+                if (!ok) {
+                    // 破壊耐性で不発：その個体は候補から外し、残りの回数を続ける（#858）
+                    failedIds = [...failedIds, nexus.instanceId]
+                    continue
+                }
                 destroyed++
                 gone.push(cardId)
             }
