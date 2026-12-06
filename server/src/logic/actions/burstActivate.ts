@@ -2,9 +2,9 @@
 import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log } from "../GameState"
 import { requestActivationConfirm, requestCardChoice } from "../targeting"
-import { activateBurstCard } from "../keywords/burst"
+import { activateBurstCard, declareDiscardedBurst } from "../keywords/burst"
 import { matchesPick } from "./revealAction"
-import type { GameState } from "../../type"
+import type { EffectDef, GameState } from "../../type"
 
 const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnoringCondition"> = (ctx, action) => {
     const { state, owner, self, sourceName, chosenCardIndex } = ctx
@@ -21,6 +21,24 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
             },
             { sourceColors: ctx.srcColors, sourceType: ctx.srcType },
         )
+        return
+    }
+    if (action.from === "discarded") {
+        // 相手によって破棄されたばかりのセット中のバースト（BS28-040-1）。cardId は出来事が運んできたもの（bindEventAction が結ぶ）
+        const cardId = action.cardId
+        if (cardId === undefined || !state.players[owner].trashCards.includes(cardId)) {
+            log(state, `${sourceName}：破棄されたバーストが見つからなかった。`)
+            return
+        }
+        const burstEntry = getCard(cardId).effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
+        if (!burstEntry || !matchesPick(cardId, action.filter)) {
+            log(state, `${sourceName}：発動できるバーストがなかった。`)
+            return
+        }
+        // カード自身に「相手によって破棄されたとき発動できる」がある札は、カード自身の経路で確認済み（する・しないを問わず）なので、ここでは何もしない（発動は1回だけ）
+        if (burstEntry.activateWhenDiscardedByOpponent) return
+        // 即解決はせず、宣言だけする（適用は applyDeclaredBursts が、発揮中の効果が終わってから行う。Q474・Q5062）
+        declareDiscardedBurst(state, owner, cardId)
         return
     }
     if (action.from === "hand") {

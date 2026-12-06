@@ -49,6 +49,7 @@ export type FieldEvent =
     | "anySpiritExhausted" // 両陣営どちらかのスピリットが疲労したとき、両者のフィールド発生源から発火（**self には疲労したスピリットが渡る**。BS05藍紫の虚空Lv1）
     | "ownSpiritBattleWon" // 自分のスピリットがBP比べで相手のスピリットだけを破壊したとき、持ち主のフィールド発生源から発火（**self には勝ったスピリットが渡り、targetInstanceId には敗者が渡る**＝敗者の絞り込みは partnerFilter。バトル解決の終盤に発火し、順序は『バトル終了時』より後に簡略化。26RDB01-048）
     | "ownSpiritBattleLost" // 自分のスピリットがBP比べで相手のスピリットだけに破壊されたとき（相打ちは含まない）、持ち主のフィールド発生源から発火（**self には破壊されたスピリットが渡る**。ownSpiritBattleWon の敗北側の鏡像で、onBattleLose と同じ地点。BS19-091）
+    | "ownSpiritBattleResolve" // 自分のスピリット/アルティメットがBPを比べる直前（バトル解決時）、持ち主のフィールド発生源から発火（**self にはバトルしている自分のスピリット/アルティメットが渡り、targetInstanceId にはバトルの相手役が渡る**。onBattleResolve と同じ地点・同じ items の列。BS28-070）
     | "ownUltimateBattled" // 自分のアルティメットがバトルを開始したとき（onBattleStart と同じ地点・同じ条件。BS24-053「自分の白/青のアルティメットがバトルしたとき」＝バトル開始時と読む。2026-11-23 ユーザー確認済みの表の読み）。**self にはバトルしたアルティメットが渡る**
     | "ownSpiritBattleEnded" // 自分のスピリットがバトルし、バトル終了時にまだ生存しているとき、持ち主のフィールド発生源から発火（**self には生存しているバトル参加者が渡る**。onBattleEnd と同じ地点。破壊されて場にいない参加者には発火しない簡略化。26RBS03-005）
     | "ownSpiritBpReached" // 自分のスピリットの実効BPが増減の結果ある値に届いたとき（前回の観測値 < bpReachedAt <= 今回の値）。handleAction の事後処理（GameState.bpSeen との差分）から発火し、**self には届いたスピリットが渡る**。26RBS01-055/X10/X11
@@ -74,6 +75,7 @@ export type FieldEvent =
     | "opponentSummonEffectResolved" // 相手の『このスピリット/ブレイヴの召喚時』効果が**実際に解決された**後（単なる召喚では発火しない。kind:"triggered" trigger:"onSummon" が現在のレベルで有効な状態で1件でもあるときに発火する簡略化。任意発動の未発動・条件不一致まではここでは見分けない。BURST.md）
     | "ownBurstSet" // 自分がバーストをセットしたとき（効果によるセットも含む。setBurst / setBurstFromHand の両方から発火）
     | "opponentBurstSet" // 相手がバーストをセットしたとき
+    | "ownBurstDiscardedByOpponent" // セットしている自分のバーストが相手によって破棄されたとき（discardBurstOf から発火。self には破棄されたカードの仮想発生源が渡り、破棄された札は eventInfo.discardedCardIds。BS28-040・BS28-043）
     | "ownBurstActivated" // 自分のバーストの解決がすべて終わった後。eventInfo.burstCost に発動したカードのコストを載せる
     | "opponentBurstActivated" // 相手のバーストの解決がすべて終わった後（ownBurstActivated の鏡。バーストを発動した側の相手のフィールドへ発火。eventInfo.burstCost に発動したカードのコストを載せる。BS24-095）
     | "ownKeywordActivated"

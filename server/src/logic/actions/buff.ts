@@ -65,8 +65,11 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
                 log(state, `${getCard(t.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
                 continue
             }
-            recordTargets(state, [...lastTargetsOf(state), t.instanceId])
+            // onlyRecordNewlyZero（BS28-044）：この効果で BP0 になった個体だけを控える。
+            // recordBp は即座に反映されるので、下げた直後の実効BPで判定できる
+            const beforeBp = action.onlyRecordNewlyZero ? effectiveBp(state, opp, t) : 0
             recordBp(state, opp, t, -amount, action.scope === "battle" ? "battle" : "turn")
+            if (!action.onlyRecordNewlyZero || (beforeBp > 0 && effectiveBp(state, opp, t) <= 0)) recordTargets(state, [...lastTargetsOf(state), t.instanceId])
             log(state, `${sourceName}：${getCard(t.cardId).name}はBP-${amount}（${action.scope === "battle" ? "このバトルの間" : "ターン終了時まで"}）。`)
         }
         return
@@ -104,9 +107,13 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         next(target)
         return
     }
-    state.lastBpBuffTargetId = target.instanceId
-    recordTargets(state, [...lastTargetsOf(state), target.instanceId])
+    // onlyRecordNewlyZero（BS28-044）：この効果で BP0 になったときだけ lastBpBuffTargetId と recordTargets に残す
+    const beforeBp = action.onlyRecordNewlyZero ? effectiveBp(state, opp, target) : 0
     recordBp(state, opp, target, -amount, action.scope === "battle" ? "battle" : "turn")
+    if (!action.onlyRecordNewlyZero || (beforeBp > 0 && effectiveBp(state, opp, target) <= 0)) {
+        state.lastBpBuffTargetId = target.instanceId
+        recordTargets(state, [...lastTargetsOf(state), target.instanceId])
+    }
     log(state, `${sourceName}：${getCard(target.cardId).name}はBP-${amount}（${action.scope === "battle" ? "このバトルの間" : "ターン終了時まで"}）。`)
     next(target)
 }

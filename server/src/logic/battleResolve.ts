@@ -480,6 +480,10 @@ export function resolveBattle(state: GameState): void {
     const items: CollectedTrigger[] = []
     fireTrigger(state, attackerPid, attacker, "onBattleResolve", "attacker", blocker.instanceId, undefined, undefined, undefined, undefined, items)
     fireTrigger(state, blockerPid, blocker, "onBattleResolve", "blocker", attacker.instanceId, undefined, undefined, undefined, undefined, items)
+    // 「バトル解決時」のフィールド誘発（BS28-070）：onBattleResolve と同じ items に積み、順番はターンプレイヤーが決める。
+    // ブロックされなかったアタックには流さない（ここはブロッカーがいる場合だけ）
+    fireFieldEventTriggers(state, attackerPid, "ownSpiritBattleResolve", { pid: attackerPid, inst: attacker }, instColors(attacker), blocker.instanceId, undefined, undefined, undefined, undefined, undefined, undefined, items)
+    fireFieldEventTriggers(state, blockerPid, "ownSpiritBattleResolve", { pid: blockerPid, inst: blocker }, instColors(blocker), attacker.instanceId, undefined, undefined, undefined, undefined, undefined, undefined, items)
     resolveInOrder(state, items, {
         skip: (i) => i.skip?.() === true,
         resolve: (i) => i.run(),

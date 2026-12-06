@@ -353,6 +353,12 @@ function placeLastBuffed(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
 // all と違ってルールにしないので、後から場に出たスピリットには効かない。filter はいま判定する
 function placeLastTargets(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
     const { state, owner, self, sourceName } = ctx
+    // duration:"battle" はバトル外では記録を置かない（placeLevel の target:"self" と同じ扱い。BS28-083：
+    // バトル外で使ったとき「このバトルの間、効果は発揮しない」だけが空振りする。置いた記録は次のバトルまで残ってしまうため）
+    if (action.duration === "battle" && !state.battle) {
+        log(state, `${sourceName}：バトル中ではないため発揮しなかった。`)
+        return
+    }
     const { lastTarget: _lt, ...rest } = action.filter ?? {}
     const filter = rest as unknown as ResolvedTargetFilter
     let n = 0
@@ -466,8 +472,8 @@ function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Ti
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
     const content = action.content.find((c): c is Extract<Content, { type: "level" }> => c.type === "level")
     if (!content) return
-    // 「このバトル中、Lv◯として扱う」(set) は期間を battle で記録する。上げる(up)はターン限定
-    if (action.duration !== "turn" && !(action.duration === "battle" && (content.set !== undefined || content.max === true))) {
+    // 「このバトル中、Lv◯として扱う」(set) は期間を battle で記録する。上げる(up)も同じく battle で記録する（BS28-X08）
+    if (action.duration !== "turn" && !(action.duration === "battle" && (content.set !== undefined || content.max === true || content.up !== undefined))) {
         log(state, `${sourceName}：「このバトルの間」Lvを変える効果は未対応のため発揮しなかった。`)
         return
     }
@@ -488,6 +494,12 @@ function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Ti
             if (content.requireLevelExists && !getCard(self.cardId).levels.some((l) => l.level === level)) return
             recordFrom(ctx, { content: [{ type: "level", set: level }], target: { kind: "instance", instanceId: self.instanceId }, until, ownerPid: owner })
             log(state, `${sourceName}：${until === "battle" ? "このバトルの間" : "このターンの間"}、${getCard(self.cardId).name}をLv${level}として扱う。`)
+            return
+        }
+        if (content.up !== undefined) {
+            const next = Math.min(currentLevel(self).level + content.up, maxLevelOf(self))
+            recordFrom(ctx, { content: [{ type: "level", set: next }], target: { kind: "instance", instanceId: self.instanceId }, until, ownerPid: owner })
+            log(state, `${sourceName}：${until === "battle" ? "このバトルの間" : "このターンの間"}、${getCard(self.cardId).name}のLvを${next}として扱う。`)
             return
         }
     }
@@ -549,8 +561,8 @@ function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Ti
         return
     }
     const next = Math.min(currentLevel(target).level + (content.up ?? 1), maxLevelOf(target))
-    recordFrom(ctx, { content: [{ type: "level", set: next }], target: { kind: "instance", instanceId: target.instanceId }, until: "turn", ownerPid: owner })
-    log(state, `${sourceName}：${getCard(target.cardId).name}のLvを、このターンの間${next}として扱う。`)
+    recordFrom(ctx, { content: [{ type: "level", set: next }], target: { kind: "instance", instanceId: target.instanceId }, until, ownerPid: owner })
+    log(state, `${sourceName}：${getCard(target.cardId).name}のLvを、${until === "battle" ? "このバトルの間" : "このターンの間"}${next}として扱う。`)
 }
 
 const ALL_COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"]

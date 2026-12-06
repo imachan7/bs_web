@@ -423,6 +423,8 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
                 )
           : "uTriggerHitCost" in cond
           ? false // uTrigger の withUTriggerHits が置く時点で真偽に解決済み（ここに来たのは解決前の誤用）
+          : "uTriggerHitCard" in cond
+          ? false // withCounterHitCost が置く時点で真偽に解決済み（ここに来たのは解決前の誤用）
           : self !== null && typeof cond.count === "object" && "ownColorSymbols" in cond.count && rensaIgnoresCondition(state, owner, self)
         ? true // 【連鎖】の条件無視（SD11-X02【合体時】）：合体中のブレイヴが rensaIgnoreCondition を持つなら、シンボル条件を満た扱いにする
         : ((n) => (cond.atLeast === undefined || n >= cond.atLeast) && (cond.atMost === undefined || n <= cond.atMost))(
@@ -482,12 +484,14 @@ const forceEndMainStepHandler: ActionHandler<"forceEndMainStep"> = (ctx, action)
 // バースト専用（docs/design/BURST.md）：発動中のバーストのカード自身をコストを支払わずに召喚する。
 // スピリット/ネクサスのみ（マジックには書かない。validate:cardsが検査する）。
 // **バースト発動の確認応答は self=null で解決される**ため、対象カードは state.players[owner].burst
-// から読む（burst は承認された時点でもまだ非公開のまま残っている＝この関数がここで空にする）
+// から読む（burst は承認された時点でもまだ非公開のまま残っている＝この関数がここで空にする）。
+// 【Uハンド】で手札から発動したバーストはスロットに無いので、解決中のバーストカード
+// （ctx.sourceCardId。宣言のカード）から読む。スロットは、そのカードが入っているときだけ空にする
 export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<EffectAction, { type: "summon"; from: "burst" }>): void {
     let action = action0
     const { state, owner, sourceName } = ctx
     const player = state.players[owner]
-    const cardId = player.burst
+    const cardId = ctx.sourceCardId ?? player.burst
     // 召喚できたときだけ記録を残す（続きを if{last} で止める。「この効果発揮後」）
     recordMoved(state, [])
     if (cardId === null) {
@@ -500,8 +504,10 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             log(state, `${sourceName}：${card.name}はコストを支払わなければ配置できない。`)
             return
         }
-        player.burst = null
-        player.burstSet = false
+        if (player.burst === cardId) {
+            player.burst = null
+            player.burstSet = false
+        }
         const inst = createInstance(cardId, state.turn, 0)
         player.field.nexuses.push(inst)
         log(state, `${player.name}はバーストとして${card.name}を配置した。`)
@@ -516,8 +522,10 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     // バーストの発動自体は止めず、召喚だけ不発にしてトラッシュへ送る（ブレイヴは対象外）
     const denial = summonDenial(state, { pid: owner, cardId, from: "burst", cause: "effect", viaBurstAction: true, mayCombine: true, ...(action.payCost ? { paid: true as const } : {}) })
     if (denial) {
-        player.burst = null
-        player.burstSet = false
+        if (player.burst === cardId) {
+            player.burst = null
+            player.burstSet = false
+        }
         player.trashCards.push(cardId)
         log(state, `${sourceName}：${denial}：${card.name}をトラッシュへ置いた。`)
         return
@@ -565,8 +573,10 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         return
     }
     if (!action.payCost && action.placeCores === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true })) return
-    player.burst = null
-    player.burstSet = false
+    if (player.burst === cardId) {
+        player.burst = null
+        player.burstSet = false
+    }
     if (action.payCost) payVoidToll(state, owner, card)
     const placedFromField = action.payCost ? 0 : payFreeSummonSurchargeKeeping(state, owner, card, true, maintain) ?? 0
     player.reserve -= maintain + cost - placedFromField

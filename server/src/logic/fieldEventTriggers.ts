@@ -11,7 +11,8 @@ import { matchesPick } from "./actions/revealAction"
 import { withEventCards, withEventSubjectCost, withLifeReducedCount } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
-import { countSpiritsWeighted, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds } from "../../../shared/rules"
+import { countSpiritsWeighted, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
+import { isNonContinuousEntry } from "../../../shared/rules/effectStop"
 import { findSpiritAny, requestActivationConfirm, resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
 import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
@@ -203,6 +204,8 @@ export function fireFieldEventTriggers(
         uTriggerHitCardIds?: string[]
         // event: "opponentUTriggerPlaced" 限定：相手のUトリガーで自分のデッキからトラッシュに置かれた札の cardId（placedPick の判定と、moveCards.onlyEventCard の候補に使う）
         uTriggerPlacedCardIds?: string[]
+        // event: "ownBurstDiscardedByOpponent" 限定：破棄されたバーストの cardId（activateBurstIgnoringCondition の from:"discarded" へ bindEventAction が結ぶ。BS28-040）
+        discardedCardIds?: string[]
         // 集める時点（collect）ではなく、frame を処理する時点で「ターンに1回」を消費する（マジック使用時の誘発。決めたあとに不発になった分の枠を使わないため）
         claimOnceAtResolve?: true
         // event: "ownBurstActivated" 限定：発動したバーストのカードのコスト（docs/design/BURST.md）
@@ -286,6 +289,10 @@ export function fireFieldEventTriggers(
             // selfOnly：イベントの主体が発生源自身のときだけ（BS13-010 スカルザード・SJ14-14）
             if (effect.selfOnly && inst.instanceId !== selfOverride?.inst.instanceId) continue
             if (!effectActiveOn(inst, effect, level)) continue
+            // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：exceptContinuous）。
+            // fieldEvent は誘発なので止める。継続効果は止めない（isNonContinuousEntry）。
+            // entryActive はここでは呼ばない（phaseTurn 等の判定がこのループに無いため）
+            if (instNonContinuousEffectsSuppressed(inst) && isNonContinuousEntry(effect)) continue
             // 個体ごとの枠は集める時点で取る。名前スコープの枠は resolve の直前に取る（同名の1体目が不発なら2体目が使える）
             if (effect.oncePerTurn === true && isOnceUsed(state, pid, inst, effect, "triggeredUsedTurn")) continue
             if (effect.maxPerTurn !== undefined && usedCountThisTurn(state, inst, effect.id) >= effect.maxPerTurn) continue
@@ -1008,14 +1015,33 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
 // action に入れるので、確認の中断や後回しのフレームを挟んでも対象が一緒に運ばれる（CLAUDE.md 設計の3原則の3）
 function bindEventAction(
     effect: { action: EffectAction; placedPick?: CardPick },
-    eventInfo: { eventTargetIds?: string[]; uTriggerPlacedCardIds?: string[]; lifeReduced?: number; costs?: number[] } | undefined,
+    eventInfo: { eventTargetIds?: string[]; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; lifeReduced?: number; costs?: number[] } | undefined,
 ): EffectAction {
-    const action = withEventSubjectCost(
-        withLifeReducedCount(bindEventTargets(effect.action, eventInfo?.eventTargetIds), eventInfo?.lifeReduced),
-        eventInfo?.costs?.[0],
+    const action = withDiscardedCard(
+        withEventSubjectCost(
+            withLifeReducedCount(bindEventTargets(effect.action, eventInfo?.eventTargetIds), eventInfo?.lifeReduced),
+            eventInfo?.costs?.[0],
+        ),
+        eventInfo?.discardedCardIds?.[0],
     )
     const placed = eventInfo?.uTriggerPlacedCardIds
     return placed === undefined ? action : withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {})))
+}
+
+// 破棄されたバーストの cardId を、activateBurstIgnoringCondition（from:"discarded"）へ結ぶ（BS28-040-1）。
+// 出来事で動いた札を action に入れて渡す形は withEventCards と同じ（中断・フレームを挟んでも一緒に運ばれる）
+function withDiscardedCard(action: EffectAction, cardId: string | undefined): EffectAction {
+    if (cardId === undefined) return action
+    const bind = (v: unknown): unknown => {
+        if (Array.isArray(v)) return v.map(bind)
+        if (v === null || typeof v !== "object") return v
+        const o = v as Record<string, unknown>
+        const out: Record<string, unknown> = {}
+        for (const [k, x] of Object.entries(o)) out[k] = bind(x)
+        if (out.type === "activateBurstIgnoringCondition" && out.from === "discarded") out.cardId = cardId
+        return out
+    }
+    return bind(action) as EffectAction
 }
 
 export function bindEventTargets(action: EffectAction, ids: string[] | undefined): EffectAction {

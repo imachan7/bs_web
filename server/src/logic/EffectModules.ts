@@ -37,6 +37,7 @@ import { matchesPick } from "./actions/revealAction"
 import type { ActionCtx } from "./actions/types"
 import { handGainDenial } from "./handGate"
 import { separateBravesLostCondition, trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
+import { separateBravesCantCombine } from "./brave"
 import type { EffectAttempt, KeywordInfo, Resistance } from "../../../shared/rules"
 import {
     activeConstraints,
@@ -1562,6 +1563,8 @@ export function resolveAction(
     if (!state.winner && trashSpiritStateBravesWhenForbidden(state)) refreshLevelAsOverrides(state)
     // 合体条件を満たさなくなったブレイヴも、手を解決するたびに分離してから次の手へ進む（2026-11-25 ユーザー決定。#707）。選択待ちが立ったら残りの手はその答えの後
     if (!state.winner) separateBravesLostCondition(state)
+    // 下にカードがある相手スピリットの既合体も、同じタイミングでただちに分離する（BS28-010。Q5003・Q5004）
+    if (!state.winner) separateBravesCantCombine(state)
     // コアの居場所を突き合わせ、増えた側だけを合計して "opponentCorePlaced" を発火する。
     // **currentEffectSource を戻す前に**呼ぶ（sourceColorFilter がこれを読むため）
     if (coreSnapshot) fireCorePlacedFromDiff(state, coreSnapshot)

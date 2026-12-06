@@ -1200,7 +1200,7 @@ async function init(): Promise<void> {
             rerender()
             return
         }
-        // 【烈神速】の配分画面。−／＋ は表示だけ動かし、送るのは「この配分で召喚する」のときだけ
+        // 【烈神速】の配分画面。−／＋ は表示だけ動かし、送るのは「この配分で置く」のときだけ
         const pcNow = view?.pendingChoice
         if (pcNow?.distributeCores) {
             const stepAlloc = closestData(e, "data-alloc")

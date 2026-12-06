@@ -7,6 +7,7 @@ import type { CardInstance, Color, SymbolMark, GameState, PlayerId, ResolvedTarg
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, rawLevel } from "../GameState"
 import { ownFieldSymbolColors } from "../../../../shared/cost"
 import { entryActive } from "../../../../shared/rules/effectStop"
+import { continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
 import { matchesPick } from "../actions/revealAction"
 import {
@@ -22,6 +23,7 @@ import {
     instIsVanilla,
     isVirtualSource,
     cardNameContains,
+    cardNameIs,
     matchesTarget, fieldCandidates,
     timedContentsOn,
     timedRecordsOn,
@@ -94,6 +96,7 @@ function applyTimedCopies(state: GameState): void {
             delete inst.timedSymbolsOverride
             delete inst.timedSymbolLoss
             delete inst.timedEffectsDisabled
+            delete inst.timedEffectsDisabledExceptContinuous
             delete inst.timedVanillaAs
             delete inst.timedAttackStepEffectsDisabled
         }
@@ -110,7 +113,8 @@ function applyTimedCopies(state: GameState): void {
             if (c.type === "bpAs") inst.battleBpAs = { levels: [...c.levels], amount: c.amount }
             if (c.type === "symbolAdd" && c.color) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark>(c.count ?? 1).fill(c.color))
             else if (c.type === "symbolAdd") inst.timedExtraSymbols = (inst.timedExtraSymbols ?? 0) + 1
-            if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
+            if (c.type === "effectsDisabled" && c.exceptContinuous === true) inst.timedEffectsDisabledExceptContinuous = true
+            else if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
             if (c.type === "vanillaAs") inst.timedVanillaAs = true
             if (c.type === "ownAttackStepEffectsDisabled") inst.timedAttackStepEffectsDisabled = true
             if (c.type === "colorless") inst.colorless = true
@@ -143,7 +147,8 @@ function applyTimedCopies(state: GameState): void {
             if (c.type === "lifeCap") inst.lifeCapThisTurn = Math.min(inst.lifeCapThisTurn ?? Number.POSITIVE_INFINITY, c.max)
         }
     }
-    // 「すべて」（rule 記録）の免疫は、記録を出した後に場に出たスピリットにも掛かる
+    // 「すべて」（rule 記録）の免疫は、記録を出した後に場に出たスピリットにも掛かる。
+    // 走査は battlers（スピリット＋アルティメット）で、filter の kinds が絞る（省くとスピリットだけ。BS28-059）
     for (const r of state.timedEffects) {
         if (r.target.kind !== "rule") continue
         const t = r.target
@@ -151,7 +156,7 @@ function applyTimedCopies(state: GameState): void {
             if (c.type !== "immune") continue
             for (const pid of ["p1", "p2"] as PlayerId[]) {
                 if (t.pid !== undefined && t.pid !== pid) continue
-                for (const inst of state.players[pid].field.spirits) {
+                for (const inst of battlers(state.players[pid])) {
                     if (matchesTarget(state, pid, inst, t.filter, t.selfInstanceId)) grantImmune(inst, c)
                 }
             }
@@ -233,12 +238,14 @@ export function refreshLevelAsOverrides(state: GameState): void {
             delete inst.levelCostBonusContinuous
             delete inst.namesAsContinuous
             delete inst.colorsAsContinuous
+            delete inst.teamsAsContinuous
             delete inst.ultimateSymbolAsContinuous
             delete inst.symbolsOverrideContinuous
             delete inst.symbolsAddedContinuous
             delete inst.symbolsForSummonReduction
             delete inst.armorColorsGranted
             delete inst.heavyArmorColorsGranted
+            delete inst.superArmorColorsGranted
             delete inst.braveImmuneAll
             delete inst.braveImmuneMatchArmorColors
             delete inst.grantedMagicNegate
@@ -280,14 +287,16 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 const braveLevel = currentLevel(brave).level
                 for (const effect of getCard(brave.cardId).effects) {
                     if (effect.kind !== "keyword") continue
-                    if (effect.keyword !== "armor" && effect.keyword !== "heavyArmor") continue
+                    if (effect.keyword !== "armor" && effect.keyword !== "heavyArmor" && effect.keyword !== "superArmor") continue
                     if (!entryActive(state, pid, brave, effect, braveLevel)) continue
                     // 【重装甲】も同じ理由でホストへ写す（hasHeavyArmorAgainst も state を受け取らない純粋述語。
-                    // BS12-055 ゲッコ・グライダー＝【合体時】【重装甲：紫/黄】）
+                    // BS12-055 ゲッコ・グライダー＝【合体時】【重装甲：紫/黄】）。【超装甲】も同じ（BS26-058 等）
                     const granted =
                         effect.keyword === "heavyArmor"
                             ? (host.heavyArmorColorsGranted ??= [])
-                            : (host.armorColorsGranted ??= [])
+                            : effect.keyword === "superArmor"
+                              ? (host.superArmorColorsGranted ??= [])
+                              : (host.armorColorsGranted ??= [])
                     for (const c of effect.colors ?? []) {
                         if (!granted.includes(c)) granted.push(c)
                     }
@@ -327,10 +336,12 @@ export function refreshLevelAsOverrides(state: GameState): void {
         const sources = effectSources(state, pid)
         for (const source of sources) {
             for (const effect of getCard(source.cardId).effects) {
-                if (effect.kind === "keywordGrant" && (effect.keyword === "armor" || effect.keyword === "heavyArmor")) {
+                if (effect.kind === "keywordGrant" && (effect.keyword === "armor" || effect.keyword === "heavyArmor" || effect.keyword === "superArmor")) {
                     // 継続付与の装甲（BS05白夜の虚空Lv2：転召持ちに装甲：赤/紫/緑/白を付与）／重装甲（器AP。BS13-056ホーク・ブレイカー）。
                     // hasArmorAgainst/hasHeavyArmorAgainstはstateを受け取らない設計のため、対象スピリットのCardInstance.
-                    // armorColorsGranted/heavyArmorColorsGrantedへ毎回再計算して反映する（levelAsContinuous等と同じ「都度再構築」方式）
+                    // armorColorsGranted/heavyArmorColorsGrantedへ毎回再計算して反映する（levelAsContinuous等と同じ「都度再構築」方式）。
+                    // 【超装甲】（BS25-067）も同じく superArmorColorsGranted へ写すが、付与先にアルティメットがいる分は
+                    // hasSuperArmorAgainst の直接走査が拾う（ここの走査は field.spirits だけ）
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
                     // onlyWhileSpiritState：発生源自身が合体しているときは発揮しない（BS13-056：「このブレイヴがスピリット状態の間」）
                     if (effect.onlyWhileSpiritState && instIsCombined(source)) continue
@@ -345,6 +356,13 @@ export function refreshLevelAsOverrides(state: GameState): void {
                             if (!spirit.heavyArmorColorsGranted) spirit.heavyArmorColorsGranted = []
                             for (const c of effect.colors ?? []) {
                                 if (!spirit.heavyArmorColorsGranted.includes(c)) spirit.heavyArmorColorsGranted.push(c)
+                            }
+                            continue
+                        }
+                        if (effect.keyword === "superArmor") {
+                            if (!spirit.superArmorColorsGranted) spirit.superArmorColorsGranted = []
+                            for (const c of effect.colors ?? []) {
+                                if (!spirit.superArmorColorsGranted.includes(c)) spirit.superArmorColorsGranted.push(c)
                             }
                             continue
                         }
@@ -405,13 +423,13 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     }
                     continue
                 }
-                if (effect.kind === "keyword" && effect.keyword === "heavyArmor" && effect.colorsFrom === "selfColors") {
+                if (effect.kind === "keyword" && (effect.keyword === "heavyArmor" || effect.keyword === "superArmor") && effect.colorsFrom === "selfColors") {
                     // 【重装甲：可変】＝「このスピリットの色の相手の効果を受けない」（BS12-X04 月光神龍ルナテック・
                     // ストライクヴルム）。**付与色も含めて毎回算出する**（2026-09-03 ユーザー確認。BS12-027 Lv2 が
                     // 「自分の[ルナテック]すべてを紫/緑のスピリットとしても扱う」と組む）。
-                    // 【装甲：∞】の colorsFrom:"opponentFieldSymbols" と同じ都度再構築
+                    // 【装甲：∞】の colorsFrom:"opponentFieldSymbols" と同じ都度再構築。【超装甲：可変】（BS28-X02）も同形
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
-                    const own = (source.heavyArmorColorsGranted ??= [])
+                    const own = effect.keyword === "superArmor" ? (source.superArmorColorsGranted ??= []) : (source.heavyArmorColorsGranted ??= [])
                     for (const c of instColors(source)) if (!own.includes(c)) own.push(c)
                     noteGrantSource(source, effect)
                     continue
@@ -505,7 +523,9 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         continue
                     }
                     const targetPids: PlayerId[] = effect.target === "opponentAll" ? [opponentOf(pid)] : effect.target === "bothAll" ? ["p1", "p2"] : [pid]
-                    for (const targetPid of targetPids) for (const spirit of state.players[targetPid].field.spirits) {
+                    // filter.kinds に "ultimate" があればアルティメットも走査する（levelAs の分岐と同じ形。省略時はスピリットだけ）
+                    const kindList = (effect.filter as unknown as ResolvedTargetFilter | undefined)?.kinds ?? ["spirit"]
+                    for (const targetPid of targetPids) for (const spirit of [...(kindList.includes("spirit") ? state.players[targetPid].field.spirits : []), ...(kindList.includes("ultimate") ? state.players[targetPid].field.ultimates : [])]) {
                         if (effect.filter && !matchesTarget(state, targetPid, spirit, effect.filter as unknown as ResolvedTargetFilter, source.instanceId)) continue
                         if (
                             effect.familyFilter &&
@@ -513,6 +533,8 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         ) {
                             continue
                         }
+                        // 【装甲】などで防げる対象は飛ばす（Q5012。constraintGrant の opponentAll 経路と同じ呼び方）
+                        if (!continuousEffectReaches(state, targetPid, spirit, { pid, type: "spirit", colors: instColors(source), instanceId: source.instanceId })) continue
                         // 【転召】を持たない相手のみ。除外判定にはこのスピリットの静的キーワードだけを見る
                         // （spiritHasKeyword は effectsDisabledContinuous を見るため、ここで使うと
                         //   「無効化したせいでキーワードが消え、次の再構築でも無効化され続ける」自己参照になる）
@@ -587,6 +609,16 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         for (const c of effect.colors) {
                             if (!target.colorsAsContinuous.includes(c)) target.colorsAsContinuous.push(c)
                         }
+                    }
+                    continue
+                }
+                if (effect.kind === "grantTeams") {
+                    // 発生源自身（target:"self"）に指定チームを与える継続効果（colorAs のチーム版。BS28-038）
+                    if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    noteCoverage(effect, "grantTeams")
+                    if (!source.teamsAsContinuous) source.teamsAsContinuous = []
+                    for (const t of effect.teams) {
+                        if (!source.teamsAsContinuous.includes(t)) source.teamsAsContinuous.push(t)
                     }
                     continue
                 }
@@ -690,6 +722,11 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         if (state.phase !== effect.phaseTurn.phase) continue
                         if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
                         if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
+                    }
+                    // condition.ownBurstSet（BS28-043-3）：発生源の持ち主が自分のバーストエリアに
+                    // カードをセットしている間だけ有効（symbolAddGrant の読みと同じ形）
+                    if (effect.condition && "ownBurstSet" in effect.condition && !player.burstSet) {
+                        continue
                     }
                     // target:"self" は発生源自身だけ（BS11-039 天使ティアエル）
                     const symbolFixTargets = effect.target === "self" ? [source] : player.field.spirits
@@ -806,13 +843,13 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 if (effect.whileCombined === true && !instIsCombined(source)) continue
                 if (
                     effect.sourceMinLevel !== undefined &&
-                    rawLevel(source) < effect.sourceMinLevel
+                    (source.timedLevel ?? rawLevel(source)) < effect.sourceMinLevel
                 ) {
                     continue
                 }
                 if (
                     effect.sourceLevels !== undefined &&
-                    !effect.sourceLevels.includes(rawLevel(source))
+                    !effect.sourceLevels.includes(source.timedLevel ?? rawLevel(source))
                 ) {
                     continue
                 }
@@ -920,6 +957,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     const subjects = [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
                     for (const spirit of subjects) {
                         if (effect.attackerOnly && spirit.instanceId !== state.battle?.attackerInstanceId) continue
+                        if (effect.nameExcludes !== undefined && effect.nameExcludes.some((n) => cardNameIs(spirit, n))) continue
                         const hasStaticKeyword =
                             getCard(spirit.cardId).effects.some((e) => e.kind === "keyword" && e.outsideFieldOnly !== true && e.keyword === effect.keywordFilter) ||
                             (effect.keywordFilter !== undefined && LABELED_KEYWORDS.has(effect.keywordFilter) && spiritHasLabeledKeyword(state, pid, spirit, effect.keywordFilter))
@@ -937,6 +975,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     for (const spirit of subjects) {
                         if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
                         if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
+                        if (effect.nameExcludes !== undefined && effect.nameExcludes.some((n) => cardNameIs(spirit, n))) continue
                         noteCoverage(effect, "levelAs")
                         spirit.levelAsContinuous = resolveTreatAs(effect.treatAs, spirit)
                     }
@@ -990,6 +1029,29 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 if (effect.kind !== "armorEffectiveGrant") continue
                 if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
                 if (effect.whileCombined === true && !instIsCombined(source)) continue
+                if (effect.armorKind === "superArmor") {
+                    // 【超装甲】版（BS28-031）：写し元は sourceFilter に合う自分のスピリット（エントリ持ち自身ではない）。
+                    // 写すのは【超装甲】だけ（【装甲】とは別の効果。Q843）。時限付与は写さない（装甲版と同じ）
+                    const colors: Color[] = []
+                    for (const src of player.field.spirits) {
+                        if (effect.sourceFilter && !matchesTarget(state, pid, src, effect.sourceFilter, source.instanceId)) continue
+                        const srcLevel = currentLevel(src).level
+                        for (const e of getCard(src.cardId).effects) {
+                            if (e.kind !== "keyword" || e.keyword !== "superArmor") continue
+                            if (!entryActive(state, pid, src, e, srcLevel)) continue
+                            for (const c of e.colors ?? []) if (!colors.includes(c)) colors.push(c)
+                        }
+                        for (const c of src.superArmorColorsGranted ?? []) if (!colors.includes(c)) colors.push(c)
+                    }
+                    if (colors.length === 0) continue
+                    const targets = effect.target === "self" ? [source] : player.field.spirits
+                    for (const spirit of targets) {
+                        noteCoverage(effect, "armorEffectiveGrant")
+                        const granted = (spirit.superArmorColorsGranted ??= [])
+                        for (const c of colors) if (!granted.includes(c)) granted.push(c)
+                    }
+                    continue
+                }
                 const level = currentLevel(source).level
                 const ownArmorColors: Color[] = []
                 for (const e of getCard(source.cardId).effects) {
@@ -999,7 +1061,8 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 }
                 for (const c of source.armorColorsGranted ?? []) if (!ownArmorColors.includes(c)) ownArmorColors.push(c)
                 if (ownArmorColors.length === 0) continue
-                for (const spirit of player.field.spirits) {
+                const targets = effect.target === "self" ? [source] : player.field.spirits
+                for (const spirit of targets) {
                     noteCoverage(effect, "armorEffectiveGrant")
                     const granted = (spirit.armorColorsGranted ??= [])
                     for (const c of ownArmorColors) if (!granted.includes(c)) granted.push(c)

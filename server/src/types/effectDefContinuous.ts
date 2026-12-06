@@ -322,6 +322,15 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "ownHandDiscardMod" // 持ち主の手札を破棄する枚数の増減（BS28-071-2）。発生源の色・種別で絞る
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          color: Color
+          sourceTypes: CardType[]
+          amount: number
+      }
+    | {
+          id: string
           kind: "keywordGrant" // 持ち主のfamilyFilter一致スピリットすべてに付与
           levels: number[] | null
           whileCombined?: true
@@ -362,7 +371,9 @@ export type EffectDefContinuous =
           kind: "armorEffectiveGrant" // 【合体時】等で、発生源が持つ実効【装甲】（付与分込み）を自分のスピリットすべてに与える
           // keywordGrantのkeyword:"armor"と違い、発生源自身の実効【装甲】色を都度算出して配る
           levels: number[] | null
-          target: "ownAll"
+          target?: "self" | "ownAll" // 省略時 "ownAll"（自分のスピリットすべて）。"self"＝エントリ持ち自身だけ（BS28-031）
+          armorKind?: "armor" | "superArmor" // 省略時 "armor"。 "superArmor"＝写すのは【超装甲】だけ（【装甲】とは別の効果。Q843）
+          sourceFilter?: ResolvedTargetFilter // 写し元の絞り込み（エントリ持ちでなく、写し元のスピリットに掛ける。armorKind:"superArmor" のときだけ読む）
           whileCombined?: true
       }
     | {
@@ -414,6 +425,15 @@ export type EffectDefContinuous =
           levels: null
       }
     | {
+          // 個体に指定チーム名を与える継続効果（colorAs のチーム版。BS28-038）。levels が有効な間、
+          // 対象の teamsAsContinuous へ積み、ownTeamAtLeast・ownAllHaveTeam・ownTeam・matchesTarget の team 絞りが読む
+          id: string
+          kind: "grantTeams"
+          levels: number[] | null
+          target: "self" // 038-2 は発生源自身だけ
+          teams: string[]
+      }
+    | {
           id: string
           kind: "immunityGrant" // target:"self"は発生源自身だけが受けない
           levels: number[] | null
@@ -429,7 +449,7 @@ export type EffectDefContinuous =
           against: "magic" | "bounce" | "destroy" // 自分自身の効果によるバウンス・破壊は対象外
           toDeck?: true // against:"bounce"限定。デッキの上/下に戻す効果も防ぐ（省略時は手札に戻す効果だけ防ぐ）
           sourceTypes?: CardType[] // bounce・destroy：防ぐ相手の効果の種類（省略＝すべて）。ブレイヴ自身の効果は "brave"、【合体時】は "spirit"
-          condition?: { ownCostCountAtLeast: { cost: number; count: number } } | { selfRested: boolean } // selfRested＝発生源自身が疲労状態(true)／回復状態(false)の間だけ防ぐ（BS25-038-1「回復状態のこのスピリットは〜破壊されない」）
+          condition?: { ownCostCountAtLeast: { cost: number; count: number } } | { selfRested: boolean } | { ownHasKeyword: Keyword } // selfRested＝発生源自身が疲労状態(true)／回復状態(false)の間だけ防ぐ（BS25-038-1「回復状態のこのスピリットは〜破壊されない」）。ownHasKeyword＝指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（BS28-010）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
@@ -449,6 +469,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           colorFilter?: Color
           maxPrintedCost?: number // カードに書かれたコストがこの値以下のものだけ（Q19191・Q19197。効果でコストが変わっていても印刷のコストで見る）
+          burstOnly?: true // 指定時はバースト効果による召喚（from === "burst"）のときにだけ効く（BS28-066）
       }
     | {
           // Q22600・Q22601：召喚条件の判定でだけ自分のアルティメットもスピリットに含めて数え、スピリット対象の他効果には当たらない
@@ -467,6 +488,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           familyFilter?: FamilyFilter // 省略＝自分のアルティメットすべて（P14-X02）
           color: Color
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS28-063）
       }
     | {
           // この合体スピリットの「相手への疲労効果」の対象をスピリットからアルティメットに、効果ごとの確認つきで変える（SD28-006）
@@ -497,6 +519,7 @@ export type EffectDefContinuous =
           treatAs: number | "max" | "coresScaled" | { plus: number } // 数値=固定／"max"=対象カードの最高Lv（対象ごとに算出）／"coresScaled"=コア数で換算／{plus:N}=相対（2026-08-25確認で「文字どおり」）。⚠️相対シフトは最高Lvで頭打ち（レベル定義が無いとlevelOfが黙って無視し効果が無言で消える）
           costMinFilter?: number
           nameContains?: string
+          nameExcludes?: string[] // カード名がこのいずれかに完全一致するものを対象から除く（「[カード名]以外の」。BS28-X08）
           keywordFilter?: Keyword // target:"opponentBlockersOfOwnKeyword"では「このキーワードを持つ自分のスピリットをブロックしている相手」を指す。ラベル系キーワード（【連鎖】等）は現在Lvで「持つ」（Q774）
           attackerOnly?: true // 対象をいまアタックしている個体（board.battle.attackerInstanceId）だけに絞る（「〜がアタックしたとき、そのスピリットは」の継続版。BS19-096）
           familyFilter?: FamilyFilter
@@ -603,6 +626,7 @@ export type EffectDefContinuous =
           minCores?: number // target:"ownAll" の絞り。載っているコアがこの数以上のスピリットだけ。毎回の再計算で判定するのでコアが減れば外れる
           count: number
           color?: Color
+          condition?: { ownBurstSet: true } // 自分のバーストがセットされている間だけ（BS28-043-3。symbolAddGrant の condition と同じ形）
           summonReductionOnly?: true // 召喚の軽減計算の間だけ。ライフダメージ等の他のシンボル参照には効かない（2026-09-02確認）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
@@ -695,6 +719,7 @@ export type EffectDefContinuous =
           keywordExclude?: Keyword // 静的に持たないスピリットのみ。一時/継続付与を見ないのは、spiritHasKeywordがeffectsDisabledContinuousを見て自己参照になるため
           blockingOnly?: true
           lentOnly?: boolean
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はその時間帯だけ（BS28-015『相手のアタックステップ』）
       }
     | {
           id: string

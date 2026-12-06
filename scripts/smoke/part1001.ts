@@ -46,15 +46,15 @@ scenario({
     },
     expect: [...castLines, "相手.バーサーカー・ガン.場所: フィールド → なし", "相手.リザーブ: 10 → 11", "相手.トラッシュ: なし → バーサーカー・ガン"],
 })
-// 相手のBP3000以下がいなければ何も起きない（使用コストだけ）
+// 相手のBP3000以下がいなければ使用できない（対象を取る部分しかないため。CONFIRMED_RULES §6）
 scenario({
     name: "fire-no-valid-target",
     start: { me: { hand: [FIRE] }, opp: { spirits: [{ card: HARDES }] } },
     steps(t) {
-        t.act("me", { type: "castMagic", handIndex: 0, timing: "flash" })
+        t.actRejected("me", { type: "castMagic", handIndex: 0, timing: "flash" })
         t.closeFlash()
     },
-    expect: castLines,
+    expect: [],
 })
 // 自分のスピリットは対象にならない（相手のスピリット限定）
 scenario({

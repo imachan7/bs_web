@@ -63,6 +63,14 @@ export function applyBurstNegate(state: GameState, pid: PlayerId, instanceId: st
         holder.burst = null
         holder.burstSet = false
         holder.trashCards.push(info.cardId)
+    } else {
+        // 【Uハンド】で手札から発動したバースト：宣言の前はまだ手札にあるので、手札から抜いてトラッシュへ置く
+        // （スロットに同じカードが別コピーでセットされている場合は、スロット側には触れない）
+        const index = holder.hand.indexOf(info.cardId)
+        if (index !== -1) {
+            holder.hand.splice(index, 1)
+            holder.trashCards.push(info.cardId)
+        }
     }
     log(state, `${getCard(info.cardId).name}のバーストの発動は無効になり、破棄された。`)
 }

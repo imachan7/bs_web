@@ -53,6 +53,12 @@ export function countCards(state: GameState): number {
     total += state.pendingBraveKeeps?.length ?? 0
     // 使用中のマジック（解決し終えるまで手札にもトラッシュにも無い。magic/inUse.ts）
     total += state.magicsInUse?.length ?? 0
+    // 宣言済みで適用待ちの【Uハンド】バースト（宣言の時点で手札から抜かれている。
+    // セット済みのバーストはスロットに残るので declaredBursts には数えない＝重複させない）
+    total += (state.declaredBursts ?? []).filter((d) => d.fromHand).length
+    // 適用中の【Uハンド】バースト（維持コアの選択待ちで burstFinish フレームに滞留している間、
+    // カードはどのゾーンにも無い。宣言済み列からは抜けているので重複しない）
+    total += (state.resumeStack ?? []).filter((f) => f.kind === "burstFinish" && (f as { fromHand?: boolean }).fromHand).length
     // reviveOnDestroy.revived:"handOrDeckTop" の行き先確認待ち。どのゾーンにも入れず保留している1枚（待ち行列と、いま聞いている1件）
     total += (state.pendingReviveDestinations?.length ?? 0) + (state.pendingChoice?.reviveDestination ? 1 : 0)
     // コストを支払わないネクサスの配置で、置くコアの数を聞いている間の1枚（選択待ちの action が持つ）

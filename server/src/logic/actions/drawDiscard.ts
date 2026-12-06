@@ -2,13 +2,38 @@
 import { handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
-import type { EffectAction, GameState, PlayerId } from "../../type"
-import { draw, getCard, log, opponentOf, pushResumeFrames } from "../GameState"
+import type { CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
+import { battlers, currentLevel } from "../../../../shared/rules/level"
+import { entryActive } from "../../../../shared/rules/effectStop"
+import { noteCoverage } from "../../../../shared/coverage"
+import { createInstance, draw, getCard, log, opponentOf, pushResumeFrames } from "../GameState"
+import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { fireDiscardedBurstCheck } from "../keywords/burst"
 import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
 import { KEYWORDS, canDiscardHand, instanceSymbolCount, hasGlobalConstraint, hasKeyword } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
 import { recordDrawn, recordMoved } from "../record"
+
+// ownHandDiscardMod（BS28-071-2 海帝国の秘宝）：持ち主の手札を破棄する枚数の増減。
+// 発生源の色・種別で絞る。entryActive が phaseTurn（『自分のアタックステップ』）を読む。
+// 破棄される側が効果の持ち主のときだけ呼ぶ（「自分の手札」）。count:"all"・downTo は減らさない（呼び出し側）
+export function ownHandDiscardModFor(state: GameState, owner: PlayerId, srcColors: Color[] | undefined, srcType: CardType | undefined): number {
+    const player = state.players[owner]
+    let mod = 0
+    for (const source of [...battlers(player), ...player.field.nexuses]) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "ownHandDiscardMod") continue
+            if (!entryActive(state, owner, source, effect, level)) continue
+            if (!srcColors?.includes(effect.color)) continue
+            if (srcType === undefined || !effect.sourceTypes.includes(srcType)) continue
+            noteCoverage(effect, "ownHandDiscardMod")
+            mod += effect.amount
+        }
+    }
+    return mod
+}
 
 const noopHandler: ActionHandler<"noop"> = () => {
     // 何もしない（PendingChoice.magicNegate のプレースホルダ）
@@ -178,7 +203,7 @@ function discardBothHands(ctx: ActionCtx, action: DiscardAction): void {
     }
 }
 
-function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string): void {
+function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, discarderPid: PlayerId): void {
     const player = state.players[pid]
     const cardId = player.burst
     if (cardId === null) {
@@ -191,6 +216,15 @@ function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string): vo
     player.trashCards.push(cardId)
     recordMoved(state, [cardId])
     log(state, `${sourceName}：${player.name}のバーストを破棄した。`)
+    // 「セットしている自分のバーストが相手によって破棄されたとき」（BS28）。自分の効果・自分のコストでの破棄では出ない。
+    // バーストの発動・オープン・召喚でエリアを空にする場合は破棄ではないので、ここ（discard アクション）からだけ出す
+    if (discarderPid === pid) return
+    // 破棄されたカード自身は場にいないので、仮想発生源を発生源として渡す（043-1 の selfOnly が働くため。grant.ts の pushVirtualSource と同じ形）
+    const virtualInst = createInstance(cardId, state.turn, 0)
+    virtualInst.instanceId = `virtual-${virtualInst.instanceId}`
+    fireFieldEventTriggers(state, pid, "ownBurstDiscardedByOpponent", { pid, inst: virtualInst }, undefined, undefined, undefined, { discardedCardIds: [cardId], byOpponentEffect: true }, [virtualInst])
+    // カード自身の経路（072・074・081）：宣言は破棄の時点で取る（Q473）。040 の経路の誘発は効果の出口で解決される
+    fireDiscardedBurstCheck(state, pid, cardId)
 }
 
 function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string): void {
@@ -285,7 +319,7 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     const sides = action.side === "both" ? bothSidesPids(state, srcType) : [action.side === "own" ? owner : opp]
     for (const pid of [owner, opp]) {
         if (!sides.includes(pid)) continue
-        if (action.from === "burst") discardBurstOf(state, pid, sourceName)
+        if (action.from === "burst") discardBurstOf(state, pid, sourceName, owner)
         else if (action.count === "all") discardTegamotoOf(state, pid, sourceName)
         else discardTegamotoCount(ctx, action, pid)
     }
@@ -298,7 +332,8 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
     if (action.downTo !== undefined) {
         const n = target.hand.length - action.downTo
         if (n <= 0) log(state, `${sourceName}：${target.name}の手札は${action.downTo}枚以下のため発動しなかった。`)
-        else { const { downTo: _, ...rest } = action; ctx.resolve({ ...rest, count: n }) }
+        // downTo は ownHandDiscardMod で減らさない（印をつけて入り直す）
+        else { const { downTo: _, ...rest } = action; ctx.resolve({ ...rest, count: n, handDiscardModApplied: true }) }
         return
     }
     // countAttackerSymbols：countを無視し、targetInstanceIdが指すスピリット（fieldEvent ownLifeDamaged が渡すアタッカー）の
@@ -348,7 +383,12 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             if (targetPid !== owner) for (const id of ids) tryFreeSummonOnHandDiscard(state, targetPid, id, srcType, owner)
             return
         }
-        const count = action.count ?? 1
+        // ownHandDiscardMod（BS28-071-2）：破棄される側が効果の持ち主のときだけ枚数を減らす。
+        // 対話で1枚ずつ選ぶ再入では印（handDiscardModApplied）を見て二重に引かない。count:"all"・downTo は上で別経路
+        const count =
+            action.handDiscardModApplied === true
+                ? action.count ?? 1
+                : Math.max(0, (action.count ?? 1) - (targetPid === owner ? ownHandDiscardModFor(state, owner, srcColors, srcType) : 0))
         // chooserIsSource の選択から戻ってきた：公開ゾーンから1枚をトラッシュへ、**残りは手札へ戻す**。
         // 公開ゾーンは手札からカードを移して作る（コピーではない）。コピーにすると
         // 同じカードが手札と公開ゾーンに二重に数えられ、保存則チェックが落ちる
@@ -485,6 +525,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
                               side: action.side,
                               count: count - 1,
                               forcedTargetPid: targetPid,
+                              handDiscardModApplied: true,
                               ...(action.cardTypeFilter !== undefined ? { cardTypeFilter: action.cardTypeFilter } : {}),
                           }
                         : null,

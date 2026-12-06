@@ -8,7 +8,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { countEffectCounter, getAllFamilies, hasSummonedExhaustGrant, payCost, spiritHasFamily } from "./EffectModules"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { refreshLevelAsOverrides } from "./state/continuous"
-import type { CardData, CardInstance, EffectAction, GameState, PaySource, PlayerId } from "../type"
+import type { CardData, CardInstance, EffectAction, EffectDefTrigger, GameState, PaySource, PlayerId } from "../type"
 import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 import { attachBrave } from "./brave"
 import { summonDenial } from "./summonGate"
@@ -79,12 +79,30 @@ function tryTrashSummonOnNameSummoned(state: GameState, pid: PlayerId, summoned:
     }
 }
 
+// trashReturnOnNameSummoned の当たり判定（returnTrashOnNameSummoned と hasTrashSummonTrigger で共有）。
+// kinds が無ければ ["spirit"]（既存の挙動）。nameIncludes と family はどちらかが当たればよい
+// （trashSummonOnNameSummoned の既存の形にそろえる。spiritHasFamily は種別を見ないのでアルティメットにも効く）
+function trashReturnOnNameSummonedMatches(
+    state: GameState,
+    pid: PlayerId,
+    e: Extract<EffectDefTrigger, { kind: "trashReturnOnNameSummoned" }>,
+    summoned: CardInstance,
+): boolean {
+    const summonedCard = getCard(summoned.cardId)
+    const kinds = e.kinds ?? ["spirit"]
+    if (!kinds.includes(summonedCard.type as "spirit" | "ultimate")) return false
+    return (
+        (e.nameIncludes !== undefined && summonedCard.name.includes(e.nameIncludes)) ||
+        (e.family !== undefined && matchesFamilyFilter(state, pid, summoned, e.family))
+    )
+}
+
 // 段2〜3の誘発元がトラッシュにあるか（無いのに列へ積むと、順番を聞く件数が増えるため）
 function hasTrashSummonTrigger(state: GameState, pid: PlayerId, summoned: CardInstance): boolean {
     const name = getCard(summoned.cardId).name
     return state.players[pid].trashCards.some((cardId) =>
         getCard(cardId).effects.some((e) => {
-            if (e.kind === "trashReturnOnNameSummoned") return name.includes(e.nameIncludes)
+            if (e.kind === "trashReturnOnNameSummoned") return trashReturnOnNameSummonedMatches(state, pid, e, summoned)
             if (e.kind !== "trashSummonOnNameSummoned") return false
             return (
                 (e.nameIncludes !== undefined && name.includes(e.nameIncludes)) ||
@@ -97,13 +115,11 @@ function hasTrashSummonTrigger(state: GameState, pid: PlayerId, summoned: CardIn
 // トラッシュにあるカード自身の効果（kind:"trashReturnOnNameSummoned"）。条件を満たすカードはすべて手札に戻る
 function returnTrashOnNameSummoned(state: GameState, pid: PlayerId, summoned: CardInstance): void {
     const player = state.players[pid]
-    const summonedCard = getCard(summoned.cardId)
-    if (summonedCard.type !== "spirit") return
     for (let i = player.trashCards.length - 1; i >= 0; i--) {
         const cardId = player.trashCards[i]
         if (cardId === undefined || trashCardEffectsDisabled(state, cardId)) continue
         const card = getCard(cardId)
-        const hit = card.effects.find((e) => e.kind === "trashReturnOnNameSummoned" && summonedCard.name.includes(e.nameIncludes))
+        const hit = card.effects.find((e) => e.kind === "trashReturnOnNameSummoned" && trashReturnOnNameSummonedMatches(state, pid, e, summoned))
         if (!hit) continue
         noteCoverage(hit, "trashReturnOnNameSummoned")
         if (takeFromTrash(state, pid, i, "effect") === null) continue

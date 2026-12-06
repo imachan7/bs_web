@@ -12,7 +12,7 @@ import { isWaiting, isTrashWaiting } from "../../../shared/rules/waiting"
 import { timedContentsOn } from "../../../shared/rules"
 import { currentLevel, effectSources, instBaseCost } from "../../../shared/rules/level"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { instEffectsSuppressed } from "../../../shared/rules"
+import { instEffectsSuppressed, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { matchesTarget } from "../../../shared/rules/targetFilter"
 import { noteCoverage } from "../../../shared/coverage"
 import { isUTriggerGuard, uTriggerVerdict } from "../../../shared/rules/uTrigger"
@@ -157,10 +157,22 @@ function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number): Ef
     if (a.type === "chooseActionMode") {
         return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withUTriggerHits(x, hits, hitCostSum)) })) }
     }
-    // unblockable の fromMaxCostCounter（BS24-072・073「トラッシュに置いたカードのコスト以下の相手にブロックされない」）。
+    // timedEffect の中身も置く時点で解決する。symbolAdd の countCounter と level の upCounter は
+    // ヒットした札の数へ（BS28-X03・X08）。unblockable の fromMaxCostCounter は従来どおり
+    // ヒットした札の印刷コスト合計の上限へ（BS24-072・073「トラッシュに置いたカードのコスト以下の相手にブロックされない」）。
     // 置く時点で cost.max へ解決する（カウンタは uTrigger の外で読めないためここで固定する）
     if (a.type === "timedEffect") {
         return { ...a, content: a.content.map((c) => {
+            if (c.type === "symbolAdd" && "countCounter" in c && c.countCounter === "uTriggerHits") {
+                const { countCounter: _cc, ...rest } = c
+                const base = typeof c.count === "number" ? c.count : 1
+                return { ...rest, count: base * hits }
+            }
+            if (c.type === "level" && "upCounter" in c && c.upCounter === "uTriggerHits") {
+                const { upCounter: _uc, ...rest } = c
+                const base = typeof c.up === "number" ? c.up : 1
+                return { ...rest, up: base * hits }
+            }
             if (c.type !== "unblockable" || c.fromMaxCostCounter !== "uTriggerHitCardCost") return c
             const { fromMaxCostCounter: _m, ...rest } = c
             return { ...rest, from: { cost: { max: hitCostSum } } }
@@ -309,7 +321,7 @@ const hitLabels = (hits: string[]): string[] => hits.map((id, i) => (hits.filter
 
 // 段4：ヒット効果とダブルヒット等を1本の列にし、その後ろに段5 を積む。同じ effectId のまま解決するので C11 の「1回」は出口の派生の列がまとめる
 function uTriggerHitEffects(ctx: ActionCtx, action: UTriggerAction, progress: UTriggerProgress): void {
-    const { self } = ctx
+    const { self, owner, state } = ctx
     if (self === null) return
     const placed = progress.placed
     const n = placed.filter((p) => p.verdict === "hit").length
@@ -319,13 +331,24 @@ function uTriggerHitEffects(ctx: ActionCtx, action: UTriggerAction, progress: UT
     // 離れた場合は判定時と値が変わりうる（既知の限界）
     const hitCostSum = placed.filter((p) => p.verdict === "hit").reduce((sum, p) => sum + getCard(p.cardId).cost + uTriggerPlacedCostDelta(ctx, p.cardId) + (progress.placedCostPaid?.includes(p.cardId) === true ? uTriggerPlacedCostPayAmount(ctx, p.cardId) : 0), 0)
     const actions: EffectAction[] = []
-    if (n >= 1 && stillOnField(ctx, self, progress) && progress.guardedAll !== true && !instEffectsSuppressed(self)) {
+    if (n >= 1 && stillOnField(ctx, self, progress) && progress.guardedAll !== true && !instEffectsSuppressed(self) && !instNonContinuousEffectsSuppressed(self)) {
         progress.hitFired = true
-        actions.push(...action.hit.map((a) => withHitSummonCount(ctx, stampUTriggerMill(withUTriggerHits(a, n, hitCostSum)))))
-        for (const b of action.hitBonus ?? []) {
-            // pick があるときは、ヒットした札のうち pick に合う枚数だけで need と比べる（"all" は置いた枚数 count との一致）
-            const m = b.pick ? placed.filter((p) => p.verdict === "hit" && matchesPick(p.cardId, b.pick)).length : n
-            if (b.need === "all" ? m === action.count : m >= b.need) actions.push(...b.actions.map((a) => stampUTriggerMill(withUTriggerHits(a, n, hitCostSum))))
+        // ヒット効果をゲーム中に同名で1回だけ（BS28-065。Q19291：反転しても発揮したものとして数える。
+        // ガード・不ヒット・場離れは数えない）。2回目以降はヒット効果を積まないが、hitFired は立てたまま
+        // （窓とほかの「Uトリガーがヒットしたとき」は引き続き発揮する。Q19292）
+        const onceName = action.hitOncePerGameByName === true ? getCard(self.cardId).name : undefined
+        const used = onceName !== undefined && (state.players[owner].usedOncePerGameNames ?? []).includes(onceName)
+        if (!used) {
+            if (onceName !== undefined) {
+                const names = state.players[owner].usedOncePerGameNames ?? []
+                state.players[owner].usedOncePerGameNames = [...names, onceName]
+            }
+            actions.push(...action.hit.map((a) => withHitSummonCount(ctx, stampUTriggerMill(withUTriggerHits(a, n, hitCostSum)))))
+            for (const b of action.hitBonus ?? []) {
+                // pick があるときは、ヒットした札のうち pick に合う枚数だけで need と比べる（"all" は置いた枚数 count との一致）
+                const m = b.pick ? placed.filter((p) => p.verdict === "hit" && matchesPick(p.cardId, b.pick)).length : n
+                if (b.need === "all" ? m === action.count : m >= b.need) actions.push(...b.actions.map((a) => stampUTriggerMill(withUTriggerHits(a, n, hitCostSum))))
+            }
         }
         log(ctx.state, `${ctx.sourceName}のUトリガー：ヒット（${n}枚）。`)
     } else if (n === 0 && placed.length > 0) log(ctx.state, `${ctx.sourceName}のUトリガー：ヒットしなかった。`)
@@ -361,8 +384,9 @@ function withHitSummonCount(ctx: ActionCtx, a: EffectAction): EffectAction {
 function uTriggerAfter(ctx: ActionCtx, action: UTriggerAction, progress: UTriggerProgress): void {
     const { state, owner, self } = ctx
     const onField = stillOnField(ctx, self, progress)
-    // 効果すべてを失っているアルティメットは、Uトリガー自体が無かったのと同じ扱いで「ヒットしたとき」「ガードされたとき」を発揮しない。「Uトリガー発揮後」は発揮する（Q20402・Q882）
-    const effective = onField && self !== null && !instEffectsSuppressed(self)
+    // 効果すべてを失っているアルティメットは、Uトリガー自体が無かったのと同じ扱いで「ヒットしたとき」「ガードされたとき」を発揮しない。「Uトリガー発揮後」は発揮する（Q20402・Q882）。
+    // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：exceptContinuous）も同じ扱い
+    const effective = onField && self !== null && !instEffectsSuppressed(self) && !instNonContinuousEffectsSuppressed(self)
     const fire = (event: FieldEvent, withExtra = false, eventInfo?: Parameters<typeof fireFieldEventTriggers>[7], extraItems?: Parameters<typeof fireFieldEventTriggers>[9], eventCount?: number): void => {
         fireFieldEventTriggers(state, owner, event, self ? { pid: owner, inst: self } : undefined, undefined, undefined, eventCount, eventInfo, withExtra && self ? [self] : undefined, extraItems)
     }

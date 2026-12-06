@@ -18,10 +18,15 @@ export type EventBurstCheck = {
     subject?: { pid: PlayerId; cardId?: string }
     colors?: Color[]
     targetInstanceId?: string
-    info?: { count?: number; byOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: { colors: Color[]; cost: number; families: string[] }[]; lifeLossByNoOwnBurst?: boolean }
+    info?: { count?: number; byOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: { colors: Color[]; cost: number; families: string[] }[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; destroyedCardIds?: string[] }
     // 確認を後回しにしたとき、条件を満たした時点でセットされていたカード（null＝セットなし）。確認の時点で違えば発動しない
     // （条件の後にセットしたバーストは、その条件では発動できない。BURST.md §1.4）
     setCardId?: string | null
+    // この判定で見るバーストの出所（省略＝セット済みと手札の両方。resolveInOrder の askOrder で
+    // 選ばれた側だけを再開するときに付ける。両方をもう一度集め直さないための印）
+    source?: "set" | "hand"
+    // 手札のバースト（Uハンド）の候補を絞った残り（確認で断られた分を除く）。省略時は手札全体から集め直す
+    handCardIds?: string[]
 }
 
 // 発動を宣言したバースト（BURST.md §1.4「宣言と適用は別の時点」）。適用は applyDeclaredBursts が、以降に解決する効果が無くなってから行う。
@@ -30,6 +35,8 @@ export type DeclaredBurst = {
     pid: PlayerId
     cardId: string
     event: FieldEvent // 一致したバースト効果の event
+    fromHand?: true // 【Uハンド】で手札から発動した宣言。適用・後始末はスロットを見ない
+    fromTrash?: true // 相手によって破棄されたセット中のバーストの宣言（BS28）。カードは既にトラッシュにあるので、適用・後始末はスロットを見ない
     targetInstanceId?: string
     destroyedCardId?: string // destroyedAsTarget：破壊されたスピリットの cardId（トラッシュには cardId でしか残らない）
     destroyedCardIds?: string[] // destroyedAsTarget で同時に2体以上破壊されたとき、その全員の cardId（戻す1枚は持ち主が選ぶ。SD23_PLAN 013-1）
@@ -257,11 +264,9 @@ export interface PendingChoice {
     }
     distributeCores?: {
         // 【烈神速】：トラッシュのコアを1個ずつ好きな場所へ置く待ち（BS16-X03）。action は解決しない。
-        // destinations は options と同順の置き先トークン："reserve"/"self"（このスピリット自身。まだ場にいない）／
-        // 自分のスピリット・ネクサスの instanceId／一括用の "reserve_all"/"self_all"
+        // destinations は options と同順の置き先トークン："reserve"／自分のスピリット・アルティメット・
+        // ネクサスの instanceId／一括用の "reserve_all"。召喚するカード自身は置き先に含まない（Q19299）
         remaining: number // まだ置いていないコアの残数
-        selfCores: number // ここまでに「このスピリット」へ置いた数（召喚時にそのままコアになる）
-        selfMin: number // 「このスピリット」に最低限置く数（Lv1 の維持コア）。配分画面の下限
         destinations: string[]
         handIndex: number
         cardId: string
@@ -512,7 +517,7 @@ export type ResumeFrame =
           byOpponentEffect: boolean // 同上（byOpponentEffectOnly）。相手によって破壊された（効果 or バトル敗北）か。BS12-005星角獣ユニゴーント
           sourceInstanceId?: string // 同上。その効果を発揮したスピリットのインスタンスID（DestroyContext.sourceInstanceId）
       }
-    | { kind: "burstFinish"; stage: "finish" | "settle" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; thenPay?: "main" | "flash"; toHand?: true; alsoDraw?: true; handUse?: true; before: string[] }
+    | { kind: "burstFinish"; stage: "finish" | "settle" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; thenPay?: "main" | "flash"; toHand?: true; alsoDraw?: true; handUse?: true; fromHand?: true; fromTrash?: true; conditionFailed?: true; before: string[] }
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"

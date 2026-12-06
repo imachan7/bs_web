@@ -1,13 +1,12 @@
 // バトル進行・配置系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
 import { targetableSpirits, targetableNexuses } from "../targeting"
-import { canBeTargeted, isTrashWaiting } from "../../../../shared/rules/waiting"
+import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { finishSummonSequence } from "../summon"
 import { queueWhenSummoned, whenSummonedApplies } from "../whenSummoned"
 import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
 import { flushSummonBatch } from "../summon"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
-import { summonSurcharge } from "../../../../shared/cost"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { summonFromHandFreeCandidateMatches } from "../summon"
 import { normalReserveOf, soulCoreLeavesField } from "../soulCore"
@@ -16,82 +15,17 @@ import { summonBurstCardFreeHandler } from "./control"
 import { placeDenial, summonDenial } from "../summonGate"
 import { askSummonCores } from "../summonCores"
 import { resolveFunsai } from "../keywords/funsai"
-import type { CardInstance, EffectAction, EffectDef, PlayerId } from "../../type"
+import type { CardInstance, EffectAction } from "../../type"
 import { clearBattle, createInstance, draw, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, findBattler } from "../GameState"
-import {
-    attachBrave,
-    bothSidesPids,
-    destroyCombinedBrave,
-    destroyCombinedBraves,
-    detachBraveByEffect,
-    detachBraveByOwnerChoice,
-    returnCombinedBraveToHand,
-    returnCombinedBraveToDeckBottom,
-    returnNexusToHand,
-    returnNexusToDeckBottom,
-    returnSpiritToHand,
-    returnSpiritToDeckBottom,
-    destroyNexus,
-    destroySpirit,
-    emitEvent,
-    findSpiritAny,
-    resistanceAgainst,
-    matchesFamilyFilter,
-    fireCombinedAttackTrigger,
-    fireFieldEventTriggers,
-    fireSummonSequence,
-    fireSummonTrigger,
-    fireTrigger,
-    instanceSymbolCount,
-    fireNexusDeployed,
-    countEffectCounter,
-    pickEnemyCandidates,
-    refreshSpirit,
-    requestCardChoice,
-    requestChoice,
-    requestUpToChoice,
-    requestActivationConfirm,
-    resolveAction,
-    resolveKoboOnBattleEnd,
-    resolveTensho,
-    summonFreeFromHandIndex,
-    summonFreeFromTrashIndex,
-    tryInteractiveTargetChoice,
-    recordTimed,
-} from "../EffectModules"
-import {
-    activeConstraints,
-    bravesOf,
-    cardHasColor,
-    cardNameContains,
-    currentLevel,
-    effectActiveAtLevel,
-    effectiveBp,
-    hasGlobalConstraint,
-    instBaseCost,
-    instIsCombined,
-    isInBattle,
-    isTrashCardProtected,
-    matchesBraveCondition,
-    matchesCostFilter,
-    matchesTarget,
-    braveCombineOntoSelfCandidates,
-    firesAs,
-    headingRewritesOn,
-    checkAuraCondition,
-    directAttackFilterOf,
-    mustBeAttackTargetIds,
-    battlers,
-} from "../../../../shared/rules"
+import { destroyCombinedBrave, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, returnNexusToHand, returnNexusToDeckBottom, returnSpiritToHand, returnSpiritToDeckBottom, destroyNexus, destroySpirit, emitEvent, findSpiritAny, resistanceAgainst, fireFieldEventTriggers, fireSummonSequence, fireSummonTrigger, fireTrigger, instanceSymbolCount, fireNexusDeployed, countEffectCounter, refreshSpirit, requestCardChoice, requestChoice, requestUpToChoice, requestActivationConfirm, resolveKoboOnBattleEnd, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveTargetChoice } from "../EffectModules"
+import { cardHasColor, cardNameContains, effectiveBp, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers } from "../../../../shared/rules"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
-import { flushBraveKeeps } from "../brave"
 import { braveCombineCandidates } from "../../../../shared/summon"
-import { effectiveCost } from "../RuleValidator"
-import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
-import { affectableBraves, destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
+import { attemptOf } from "./filter"
 import { redirectReentryId, settleOne } from "../designation"
 import { countedAmount } from "../counted"
-import { currentRecordScope, lastTargetsOf, recordDestroyedCount, recordMoved } from "../record"
+import { currentRecordScope, lastTargetsOf, recordMoved } from "../record"
+import { withDesignatedInstanceIds } from "./braveActions"
 
 const funsaiOnBlockHandler: ActionHandler<"funsaiOnBlock"> = (ctx) => {
     const { state, owner, self } = ctx
@@ -139,7 +73,6 @@ const battleLoserCoresToVoidHandler: ActionHandler<"battleLoserCoresToVoid"> = (
     state.players[opp].reserve -= cores
     log(state, `${sourceName}：破壊されたスピリット上のコア${cores}個はリザーブへ戻らずボイドに置かれた。`)
 }
-
 
 // BS10-108 ルナティックシール：発揮した側のエンドステップを turns 回数えるまで、両陣営に制限をかける。
 // カードは「ボイドからコア3個をデッキの横に置き、『自分のエンドステップ』に1個ずつボイドに置く」と書くが、
@@ -378,8 +311,9 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, srcType !== undefined ? { causeType: srcType, lifeReduced: dealt } : { lifeReduced: dealt }, undefined, undefined, undefined, true)
             fireFieldEventTriggers(state, owner, "opponentLifeDamaged")
             fireFieldEventTriggers(state, opp, "ownLifeLost")
-            if (srcType === "spirit" && self) fireFieldEventTriggers(state, owner, "ownSpiritReducedLife", { pid: owner, inst: self })
-            if (srcType === "spirit" && self && !state.winner) fireTrigger(state, owner, self, "onLifeReduced")
+            // アルティメットの効果によるライフ減少も同じ出来事で流す（BS28-X06。主体がアルティメットなので subjectFilter.kinds に ultimate を書いたエントリだけが反応する）
+            if ((srcType === "spirit" || srcType === "ultimate") && self) fireFieldEventTriggers(state, owner, "ownSpiritReducedLife", { pid: owner, inst: self })
+            if ((srcType === "spirit" || srcType === "ultimate") && self && !state.winner) fireTrigger(state, owner, self, "onLifeReduced")
         }
         return
 }
@@ -1153,390 +1087,6 @@ const summonBatchFlushHandler: ActionHandler<"summonBatchFlush"> = (ctx) => {
     flushSummonBatch(ctx.state, ctx.owner)
 }
 
-
-// 相手の合体スピリットの**ブレイヴだけ**を破壊する（BRAVE.md §6.5。BS11-014／BS11-016）。
-// ホストは無傷で場に残る。どのホストのブレイヴを壊すかは**効果の使用者**が選ぶ
-const destroyBraveHandler: ActionHandler<"destroyBrave"> = (ctx, action) => {
-    const { state, owner, opp, self, sourceName, targetInstanceId, destroyContext } = ctx
-    // side:"own"（X07「このブレイヴを破壊することで」の支払い）：発生源＝合体スピリット（self はホスト）に
-    // 合体している、カードID一致のブレイヴ1つだけを破壊する。ホストは残る（BRAVE.md §6.5）
-    if (action.side === "own") {
-        if (!self) {
-            log(state, `${sourceName}：発揮する対象がいなかった。`)
-            return
-        }
-        const brave = bravesOf(state.players[owner], self).find((b) => b.cardId === action.cardId)
-        if (!brave) {
-            log(state, `${sourceName}：破壊するブレイヴが合体していなかった。`)
-            return
-        }
-        destroyCombinedBrave(state, owner, self, brave, destroyContext)
-        return
-    }
-    const oppPlayer = state.players[opp]
-    recordDestroyedCount(state, 0)
-    const scope = action.allHosts ? "area" : "targeted"
-    const braveFilter = action.filter === undefined ? undefined : normalizeFilter(ctx, { filter: action.filter })
-    if (braveFilter === SELF_REQUIRED) return
-    // side:"both"（BS25-016「合体スピリットのブレイヴすべて」）は allHosts と併用する
-    const pids: PlayerId[] = action.side === "both" ? [owner, opp] : [opp]
-    const candidates = (host: CardInstance, pid: PlayerId): CardInstance[] => destroyableBravesOfHost(ctx, host, scope, braveFilter, pid)
-    const hosts = destroyBraveHostCandidates(ctx, scope, braveFilter, undefined, action.hostKinds)
-    if (hosts.length === 0 && (action.side !== "both" || destroyBraveHostCandidates(ctx, scope, braveFilter, owner, action.hostKinds).length === 0)) {
-        log(state, `${sourceName}：ブレイヴを破壊できる相手の合体スピリットがいなかった。`)
-        return
-    }
-    // allHosts（BS11-016 邪眼皇ゼナス＝「合体スピリットすべてのブレイヴ1つずつ」）
-    if (action.allHosts) {
-        // 1つの効果で破壊するので同時破壊（PENDING_STATE §3 C8）
-        const targets: { pid: PlayerId; host: CardInstance; brave: CardInstance }[] = []
-        for (const pid of pids) {
-            for (const host of destroyBraveHostCandidates(ctx, scope, braveFilter, pid, action.hostKinds)) {
-                const picked = action.allBraves ? candidates(host, pid) : candidates(host, pid).slice(0, 1)
-                const passed = picked.length > 0 ? gateBraveTargets(ctx, pid, host, picked, "destroy", scope, action) : []
-                if (state.pendingChoice || state.winner) return
-                for (const brave of passed ?? []) targets.push({ pid, host, brave })
-            }
-        }
-        for (const pid of pids) {
-            destroyCombinedBraves(state, pid, targets.filter((t) => t.pid === pid).map(({ host, brave }) => ({ host, brave })), destroyContext)
-        }
-        return
-    }
-    // 対象指定（選択の再開）→ そのホストのブレイヴを壊す。手札を払って受けない確認から戻るときはブレイヴの id が来ることもある
-    if (action.side === "both") {
-        log(state, `${sourceName}：両陣営から1体選ぶブレイヴの破壊は未対応のため発揮しなかった。`)
-        return
-    }
-    const chosen = targetInstanceId !== undefined ? hosts.find((h) => h.instanceId === targetInstanceId || bravesOf(oppPlayer, h).some((b) => b.instanceId === targetInstanceId)) : undefined
-    if (chosen === undefined && targetInstanceId === undefined && state.interactiveTargets && hosts.length >= 2) {
-        requestChoice(
-            state,
-            owner,
-            `${sourceName}：ブレイヴを破壊する相手の合体スピリットを選んでください`,
-            hosts.map((h) => h.instanceId),
-            false,
-            action,
-            self,
-        )
-        return
-    }
-    const host = chosen ?? hosts[0]
-    if (!host) {
-        log(state, `${sourceName}：対象がいなかった。`)
-        return
-    }
-    const options = candidates(host, opp)
-    // 対象にできるブレイヴが2つ以上なら使用者が選ぶ。再開時は targetInstanceId がそのブレイヴ
-    const picked = options.find((b) => b.instanceId === targetInstanceId)
-    if (picked === undefined && options.length >= 2 && state.interactiveTargets) {
-        requestChoice(state, owner, `${sourceName}：破壊するブレイヴを選んでください`, options.map((b) => b.instanceId), false, action, self)
-        return
-    }
-    const brave = picked ?? options[0]
-    if (!brave) {
-        log(state, `${sourceName}：対象がいなかった。`)
-        return
-    }
-    const passed = gateBraveTargets(ctx, opp, host, [brave], "destroy", scope, action)
-    if (passed?.[0]) destroyCombinedBrave(state, opp, host, passed[0], destroyContext)
-}
-
-// 効果による合体（BRAVE.md §12.5.2。BS11-078 ブレイヴフラッシュ）。
-// スピリット状態のブレイヴを選び、合体先のスピリットを選んで合体させる。
-// メインステップの任意合体（GameAction "combineBrave"）とは別の入口で、タイミング制限はマジック側が持つ
-// 器AG：【神速】を持つ自分のスピリットが召喚されたとき、バトルしていないスピリット状態のこのブレイヴ（self）を
-// 回復させ、その召喚されたスピリット（targetInstanceId＝fieldEventのイベント対象）に合体できる。
-// **回復と合体はセット**（BS13_PLAN.md §1 #16）：合体できないならselfは回復もしない
-const refreshSelfBraveThenCombineHandler: ActionHandler<"refreshSelfBraveThenCombine"> = (ctx) => {
-    const { state, owner, self, sourceName, targetInstanceId } = ctx
-    if (!self) {
-        log(state, `${sourceName}：発揮する対象がいなかった。`)
-        return
-    }
-    const player = state.players[owner]
-    // selfがスピリット状態（field.spiritsにいる）でなければ対象外（既に合体済み等）
-    if (!player.field.spirits.some((sp) => sp.instanceId === self.instanceId)) return
-    if (isInBattle(state, self)) return
-    const host = targetInstanceId !== undefined ? battlers(player).find((sp) => sp.instanceId === targetInstanceId) : undefined
-    if (!host || !braveCombineCandidates(state, owner, self.cardId).includes(host.instanceId)) {
-        return
-    }
-    // 「回復させ、合体できる」は両方か、どちらもしない（CONJUNCTION。2026-10-16）
-    if (self.isRested && !refreshSpirit(state, owner, self, "brave")) {
-        log(state, `${sourceName}：回復できないため合体しなかった。`)
-        return
-    }
-    attachBrave(state, owner, host, self)
-}
-
-const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) => {
-    const { state, owner, self, sourceName, targetInstanceId } = ctx
-    const player = state.players[owner]
-
-    // hostSelf：合体先を発生源自身に固定する（BS13-007豹竜パンドランサー：「自分のスピリット状態の
-    // ブレイヴ1体と合体できる」）。host選択を省き、発生源に合体できるブレイヴだけを選ばせる
-    if (action.hostSelf) {
-        if (!self) {
-            log(state, `${sourceName}：合体先がいなかった。`)
-            return
-        }
-        const braves = braveCombineOntoSelfCandidates(state, owner, self).filter((b) => canBeTargeted(state, b))
-        if (braves.length === 0) {
-            log(state, `${sourceName}：合体できるスピリット状態のブレイヴがいなかった。`)
-            return
-        }
-        const brave =
-            (targetInstanceId !== undefined ? braves.find((b) => b.instanceId === targetInstanceId) : undefined) ??
-            (state.interactiveTargets && braves.length >= 2
-                ? undefined
-                : braves[0]!)
-        if (!brave) {
-            requestChoice(
-                state,
-                owner,
-                `${sourceName}：合体させるブレイヴを選んでください`,
-                braves.map((b) => b.instanceId),
-                false,
-                action,
-                self,
-            )
-            return
-        }
-        attachBrave(state, owner, self, brave)
-        if (action.thenFireWhileCombinedTrigger && !state.pendingChoice) {
-            fireCombinedAttackTrigger(state, owner, self, action.thenFireWhileCombinedTrigger)
-        }
-        return
-    }
-
-    // 合体先の選択から再開（ブレイヴは既に選んである）
-    if (action.chosenBraveInstanceId !== undefined) {
-        const brave = player.field.spirits.find((sp) => sp.instanceId === action.chosenBraveInstanceId)
-        const host = battlers(player).find((sp) => sp.instanceId === targetInstanceId)
-        if (brave && host) attachBrave(state, owner, host, brave)
-        return
-    }
-
-    // スピリット状態のブレイヴ（合体中のブレイヴは field.spirits にいない）。
-    // 合体先の候補が1つも無いブレイヴは選ばせない
-    const braves = targetableSpirits(
-        state,
-        owner,
-        (sp) =>
-            getCard(sp.cardId).type === "brave" &&
-            (sp.braveRefs ?? []).length === 0 &&
-            braveCombineCandidates(state, owner, sp.cardId).length > 0,
-    )
-    if (braves.length === 0) {
-        log(state, `${sourceName}：合体させられるスピリット状態のブレイヴがいなかった。`)
-        return
-    }
-    if (state.interactiveTargets && braves.length >= 2 && targetInstanceId === undefined) {
-        requestChoice(
-            state,
-            owner,
-            `${sourceName}：合体させるブレイヴを選んでください`,
-            braves.map((b) => b.instanceId),
-            false,
-            action,
-            self,
-        )
-        return
-    }
-    const brave = (targetInstanceId !== undefined ? braves.find((b) => b.instanceId === targetInstanceId) : undefined) ?? braves[0]!
-    // スピリット状態のブレイヴは他のブレイヴの合体先にもなれる（BS13-049イリテバン）ので、
-    // 候補には自分自身が混ざる。自分自身とは合体できないので外す
-    const open = new Set(targetableSpirits(state, owner).map((s) => s.instanceId))
-    const hosts = braveCombineCandidates(state, owner, brave.cardId).filter((id) => id !== brave.instanceId && open.has(id))
-    if (state.interactiveTargets && hosts.length >= 2) {
-        requestChoice(
-            state,
-            owner,
-            `${sourceName}：${getCard(brave.cardId).name}を合体させるスピリットを選んでください`,
-            hosts,
-            false,
-            { ...action, chosenBraveInstanceId: brave.instanceId },
-            self,
-        )
-        return
-    }
-    const host = battlers(player).find((sp) => sp.instanceId === hosts[0])
-    if (!host) {
-        log(state, `${sourceName}：合体させられるスピリットがいなかった。`)
-        return
-    }
-    attachBrave(state, owner, host, brave)
-}
-
-// 器G：自分のスピリット状態のブレイヴ／自分の合体スピリットのブレイヴ（発生源自身を含む）が持つ
-// 『このスピリットの合体アタック時』効果を、カード1枚単位で借りて発揮する（BS13-049イリテバン【合体時】）。
-// 借りるエントリは triggered（『アタック時』）と constraint（canDirectAttack。BS20-058 等の指定アタック）。
-// 「このスピリット」は発揮する側（self）を指すため、借りた効果はselfのレベルで判定しselfへ渡す
-// （docs/design/BRAVE.md §12。2026-09-07/08 ユーザー確認）
-const borrowCombinedAttackEffectHandler: ActionHandler<"borrowCombinedAttackEffect"> = (ctx, action) => {
-    const { state, owner, self, sourceName, targetInstanceId, chosenOption } = ctx
-    if (!self) {
-        log(state, `${sourceName}：発揮する対象がいなかった。`)
-        return
-    }
-    const player = state.players[owner]
-    const level = currentLevel(self).level
-    type BorrowEntry = Extract<EffectDef, { kind: "triggered" }> | Extract<EffectDef, { kind: "constraint" }>
-    // 借りる元のカード1枚の、『』の見出し1つ（separateEffect で区切ったグループ）と、そのグループが持つ借りるエントリ（effects の順）
-    type Candidate = { inst: CardInstance; effects: BorrowEntry[] }
-    const isSeparateEffect = (effect: EffectDef): boolean => (effect.kind === "triggered" || effect.kind === "constraint") && effect.separateEffect === true
-    const candidates: Candidate[] = []
-    const isBorrowable = (effect: EffectDef, rewrites: ReturnType<typeof headingRewritesOn>): effect is BorrowEntry => {
-        if (effect.kind === "triggered") {
-            return effect.whileCombined === true && firesAs(effect, rewrites).includes("attack")
-        }
-        return effect.kind === "constraint" && effect.whileCombined === true && effect.constraint.type === "canDirectAttack"
-    }
-    // 見出し（書き換えを足したもの）が『アタック時』の【合体時】エントリ。結果連動型（BPを比べ破壊したとき 等）も含む（#505）。
-    // 書き換えは持っている個体（スピリット状態のブレイヴ自身／合体先のホスト）に掛かっているものを見る
-    // 見出しごとに区切ってから借りる。区切りの外側にある効果（別の見出しのエントリ）は、同じカードでも別の候補になる
-    const collect = (inst: CardInstance, holder: CardInstance): void => {
-        const rewrites = headingRewritesOn(state, owner, holder)
-        const groups: EffectDef[][] = []
-        getCard(inst.cardId).effects.forEach((effect, i) => {
-            if (i === 0 || isSeparateEffect(effect)) groups.push([])
-            groups[groups.length - 1]!.push(effect)
-        })
-        for (const group of groups) {
-            const effects: BorrowEntry[] = []
-            for (const effect of group) {
-                if (!isBorrowable(effect, rewrites)) continue
-                if (!effectActiveAtLevel(effect.levels, level)) continue
-                effects.push(effect)
-            }
-            if (effects.length > 0) candidates.push({ inst, effects })
-        }
-    }
-    // 自分のスピリット状態のブレイヴ
-    for (const sp of player.field.spirits) {
-        if (getCard(sp.cardId).type === "brave") collect(sp, sp)
-    }
-    // 自分の合体スピリットのブレイヴ（発生源自身が合体しているホストも含むため、
-    // イリテバン自身がここで拾われる＝2026-09-07 ユーザー確認）
-    for (const host of battlers(player)) {
-        for (const brave of bravesOf(player, host)) collect(brave, host)
-    }
-    // 「自身を選ぶ」＝候補の中に、この借用アクション自身と同じ種類（type:"borrowCombinedAttackEffect"）の
-    // エントリを持つカードが含まれる場合（イリテバン自身がこの効果のエントリを持つため候補に入る）。
-    // 選ぶと同じ効果がもう1回発揮される（2026-09-08ユーザー確認）が、**2回まで**で止める
-    // （再帰的にまた自身を選べてしまうと無限に連鎖するため。BS13-049）
-    const isSelfBorrow = (c: Candidate): boolean => c.effects.some((e) => e.kind === "triggered" && e.action.type === "borrowCombinedAttackEffect")
-    const effectiveCandidates = self.borrowedAttackEffectOnce
-        ? candidates.filter((c) => !isSelfBorrow(c))
-        : candidates
-    if (effectiveCandidates.length === 0) {
-        log(state, `${sourceName}：借りられる『合体アタック時』効果がなかった。`)
-        return
-    }
-    // 「発揮できる」は確認式（SEMANTICS_AUDIT §3 の一般則）。借りる元があるときだけ、選ぶ前に1回聞く
-    // 自身しか候補が無い（借りても何も起きない）ときは聞かない
-    if (state.interactiveTargets && !action.confirmed && effectiveCandidates.some((c) => !isSelfBorrow(c))) {
-        requestActivationConfirm(state, owner, `${sourceName}：『合体アタック時』効果を借りて発揮しますか？`, { type: "borrowCombinedAttackEffect", confirmed: true }, self)
-        return
-    }
-    const fire = (chosen: Candidate): void => {
-        log(state, `${player.name}は${sourceName}の効果として、${getCard(chosen.inst.cardId).name}の効果を借りて発揮した。`)
-        const wasSelfBorrow = isSelfBorrow(chosen)
-        if (wasSelfBorrow) self.borrowedAttackEffectOnce = true
-        const actions: EffectAction[] = []
-        for (const entry of chosen.effects) {
-            if (entry.kind === "constraint") {
-                if (entry.constraint.type !== "canDirectAttack") continue
-                actions.push({ type: "directAttack", constraint: entry.constraint, ...(entry.condition !== undefined ? { condition: entry.condition } : {}) })
-                continue
-            }
-            // 結果連動型（アタック宣言の後に起きる出来事で発揮する）は、このバトルの間エントリごと与え、出来事が起きたら発揮する
-            // （2026-11-13 ユーザー確認。BRAVE.md §12.4。#505）
-            if (!wasSelfBorrow && entry.trigger !== "onAttack" && entry.trigger !== "onBlock") {
-                recordTimed(state, { content: [{ type: "grantEntry", cardId: chosen.inst.cardId, effectId: entry.id }], target: { kind: "instance", instanceId: self.instanceId }, until: "battle", ownerPid: owner })
-                continue
-            }
-            // 自身を選んだ2回目は同じ発揮の連鎖なので、確認は聞き直さない
-            actions.push(wasSelfBorrow ? { type: "borrowCombinedAttackEffect", confirmed: true } : entry.action)
-        }
-        // 複数あるときは effects の順に並べる（途中で選択待ちになっても残りは再開スタックで続く）
-        if (actions.length === 1) resolveAction(state, owner, self, actions[0]!)
-        else if (actions.length > 1) resolveAction(state, owner, self, { type: "sequence", actions })
-        if (wasSelfBorrow) delete self.borrowedAttackEffectOnce
-    }
-    // 借りる元のカード：選ばれた答え（targetInstanceId＝カード選択の再入、borrowInstanceId＝見出し選択の再入）を優先し、
-    // 無ければ対話では聞く（候補が1枚なら聞かない）
-    const uniqueIds = [...new Set(effectiveCandidates.map((c) => c.inst.instanceId))]
-    if (targetInstanceId === undefined && action.borrowInstanceId === undefined && state.interactiveTargets && uniqueIds.length >= 2) {
-        requestChoice(
-            state,
-            owner,
-            `${sourceName}：借りる『合体アタック時』効果を選んでください`,
-            uniqueIds,
-            false,
-            { type: "borrowCombinedAttackEffect", confirmed: true },
-            self,
-        )
-        return
-    }
-    const pickedId = targetInstanceId ?? action.borrowInstanceId ?? uniqueIds[0]!
-    const groups = effectiveCandidates.filter((c) => c.inst.instanceId === pickedId)
-    if (groups.length === 0) return
-    if (groups.length === 1) {
-        fire(groups[0]!)
-        return
-    }
-    // 1枚に見出しが2つ以上あるとき（BS23-060 日輪丸）は、どの見出しを借りるかを選ぶ
-    const labels = borrowOptionLabels(getCard(groups[0]!.inst.cardId).effect ?? "", groups.length)
-    if (chosenOption !== undefined) {
-        const picked = groups[labels.indexOf(chosenOption)]
-        if (picked) fire(picked)
-        return
-    }
-    if (state.interactiveTargets) {
-        requestChoice(
-            state,
-            owner,
-            `${sourceName}：${getCard(groups[0]!.inst.cardId).name}のどの効果を借りますか？`,
-            [],
-            false,
-            { type: "borrowCombinedAttackEffect", confirmed: true, borrowInstanceId: pickedId },
-            self,
-            "option",
-            labels,
-        )
-        return
-    }
-    fire(groups[0]!)
-}
-
-// 「どの見出しを借りるか」の選択肢の表示。見出しに『アタック時』を含むブロックを順に取り、本文の先頭1行（25字まで）にする。
-// 数が候補のグループ数と合わない・重複するときは「効果N」にする（ラベルは選ぶ答えとして戻ってくるので一意であること）
-const borrowOptionLabels = (effectText: string, count: number): string[] => {
-    const parts = effectText.split(/『([^』]*)』/)
-    const bodies: string[] = []
-    for (let i = 1; i + 1 < parts.length; i += 2) {
-        if (!parts[i]!.includes("アタック時")) continue
-        bodies.push((parts[i + 1]!.trim().split("\n")[0] ?? "").slice(0, 25))
-    }
-    if (bodies.length === count && new Set(bodies).size === count && bodies.every((b) => b !== "")) return bodies
-    return Array.from({ length: count }, (_, k) => `効果${k + 1}`)
-}
-
-// 指定した個体の instanceId を、続く action 内の空の instanceIds へ書き換えて運ぶ（入れ子の directAttack は触らない）
-function withDesignatedInstanceIds(node: unknown, ids: string[]): unknown {
-    if (Array.isArray(node)) return node.map((x) => withDesignatedInstanceIds(x, ids))
-    if (node === null || typeof node !== "object") return node
-    const obj = node as Record<string, unknown>
-    if (obj["type"] === "directAttack") return obj
-    const out: Record<string, unknown> = {}
-    for (const [k, v] of Object.entries(obj)) {
-        out[k] = k === "instanceIds" && Array.isArray(v) && v.length === 0 ? ids : withDesignatedInstanceIds(v, ids)
-    }
-    return out
-}
-
 // 器：指定アタック（canDirectAttack）を借りて発揮したとき、アタック中に相手のスピリット1体を指定先として立てる
 // （BS13-049イリテバンが BS20-058 等の指定を借りた場合）。指定の確定は今と同じくフラッシュ①を閉じる時（settleDirectedAttack）
 // 対話では任意（選ばない＝指定しない）。「〜できる」は確認式なので、候補が1体でも自動では決めない
@@ -1633,8 +1183,6 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
     log(state, `${state.players[owner].name}の${getCard(self.cardId).name}は${getCard(chosen.cardId).name}を指定してアタックする。`)
     if (nextActions.length > 0) ctx.resolve({ type: "sequence", keepScope: true, actions: nextActions })
 }
-
-
 
 // 相手のスピリット/ブレイヴ/ネクサスのどれか1つを破壊する／手札に戻す（BS11-056／BS11-X01 Lv3）。
 // 「ブレイヴ」は合体中もスピリット状態も含む（2026-09-02 ユーザー確認）。スピリット状態のブレイヴは
@@ -1776,154 +1324,6 @@ const lifeCoresBySymbolDiffHandler: ActionHandler<"lifeCoresBySymbolDiff"> = (ct
     lifeCrushHandler(ctx, { type: "lifeCrush", count: diff })
 }
 
-// 相手の合体スピリットを**分離させる**（BRAVE.md §12.5.1。BS11-015／BS11-034）。
-// 分離そのものは効果の使用者が起こすが、**コアの移動はブレイヴの持ち主が行う**ので
-// 「場を離れるとき」と同じ pendingBraveKeeps に乗せる（持ち主に残すかどうかを聞く）
-const detachOpponentBraveHandler: ActionHandler<"detachOpponentBrave"> = (ctx, action) => {
-    const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
-    // battlingOnly（BS12-019くノ一ジョロウ：「バトルしている相手の合体スピリット」）：
-    // 現在成立しているバトルの参加者（アタッカー/ブロッカー）のうち相手側のものだけに絞る
-    const battlingIds = state.battle
-        ? [state.battle.attackerInstanceId, state.battle.blockerInstanceId].filter(
-              (id): id is string => id !== null && id !== undefined,
-          )
-        : []
-    // side:"both"（BS22-018・068）：ターンプレイヤー側から。分離のコアの移動は各ブレイヴの持ち主が行う
-    const hostFilter = action.filter === undefined ? undefined : normalizeFilter(ctx, { filter: action.filter })
-    const braveFilter = action.braveFilter === undefined ? undefined : normalizeFilter(ctx, { filter: action.braveFilter })
-    if (hostFilter === SELF_REQUIRED || braveFilter === SELF_REQUIRED) return
-    const sides = action.side === "both" ? [state.turnPlayer, opponentOf(state.turnPlayer)] : [opp]
-    const matchedHosts = sides.flatMap((pid) => {
-        const player = state.players[pid]
-        return player.field.spirits
-            .filter(
-                (sp) =>
-                    bravesOf(player, sp).length > 0 &&
-                    (action.minSymbols === undefined || instanceSymbolCount(sp) >= action.minSymbols) &&
-                    (!action.battlingOnly || battlingIds.includes(sp.instanceId)) &&
-                    (hostFilter === undefined || matchesTarget(state, pid, sp, hostFilter, self?.instanceId)),
-            )
-            .map((host) => ({ pid, host }))
-    })
-    // 分離の前にブレイヴの対象を確定する（分離で合体スピリットのコストが変わるため）
-    const scope = action.allHosts ? "area" : "targeted"
-    const detachPlan = matchedHosts.map(({ pid, host }) => ({
-        pid,
-        host,
-        braves: affectableBraves(ctx, pid, host, "other", scope, bravesOf(state.players[pid], host).filter((b) => braveFilter === undefined || matchesTarget(state, pid, b, braveFilter, self?.instanceId))),
-    })).filter((p) => p.braves.length > 0)
-    if (detachPlan.length === 0) {
-        log(state, `${sourceName}：分離させられる合体スピリットがいなかった。`)
-        return
-    }
-    if (action.allHosts) {
-        for (const { pid, host, braves } of detachPlan) {
-            for (const brave of gateBraveTargets(ctx, pid, host, braves, "other", scope, action) ?? []) detachBraveByOwnerChoice(state, pid, host, brave, true)
-        }
-        flushBraveKeeps(state)
-        return
-    }
-    const hosts = detachPlan.map((p) => p.host)
-    // 手札を払って受けない確認から戻るときはブレイヴの id が来ることもある
-    const chosen = targetInstanceId !== undefined ? detachPlan.find((p) => p.host.instanceId === targetInstanceId || p.braves.some((b) => b.instanceId === targetInstanceId))?.host : undefined
-    if (chosen === undefined && targetInstanceId === undefined && state.interactiveTargets && hosts.length >= 2) {
-        requestChoice(
-            state,
-            owner,
-            `${sourceName}：分離させる相手の合体スピリットを選んでください`,
-            hosts.map((h) => h.instanceId),
-            false,
-            action,
-            self,
-        )
-        return
-    }
-    const plan = (chosen ? detachPlan.find((p) => p.host === chosen) : undefined) ?? detachPlan[0]
-    if (!plan) {
-        log(state, `${sourceName}：対象がいなかった。`)
-        return
-    }
-    const passed = gateBraveTargets(ctx, plan.pid, plan.host, plan.braves, "other", scope, action)
-    if (passed === null) return
-    for (const brave of passed) detachBraveByOwnerChoice(state, plan.pid, plan.host, brave, true)
-    flushBraveKeeps(state)
-}
-
-// 効果によるブレイヴの分離（BRAVE.md §12.5・§12.7）。分離元ホストの決定：
-// ctx.targetInstanceIdが指定されていればそれ（fieldEvent等が渡す。BS10-086巨星望む大樹Lv2＝
-// 「自分の合体スピリットがバトルしたとき」のその個体）、無ければ「自分の合体スピリット1体」から
-// 選ぶ（候補2体以上ならinteractiveTargetsで選択、非対話は先頭を自動選択。BS10-027若武者ウンピョル）
-const detachBraveHandler: ActionHandler<"detachBrave"> = (ctx, action) => {
-    const { state, owner, self, sourceName, targetInstanceId, srcType } = ctx
-    const player = state.players[owner]
-
-    // 合体先選択の中断から再開（027：「自分のスピリット1体に合体できる」の応答）
-    if (action.detachedBraveInstanceId !== undefined) {
-        const brave = player.field.spirits.find((sp) => sp.instanceId === action.detachedBraveInstanceId)
-        if (!brave) return
-        if (targetInstanceId !== undefined) {
-            const host = battlers(player).find((sp) => sp.instanceId === targetInstanceId)
-            if (host) attachBrave(state, owner, host, brave)
-        }
-        return
-    }
-
-    let host: CardInstance | undefined
-    if (targetInstanceId !== undefined) {
-        host = battlers(player).find((sp) => sp.instanceId === targetInstanceId && (sp.braveRefs ?? []).length > 0)
-    } else {
-        const hostCandidates = targetableSpirits(state, owner, (sp) => (sp.braveRefs ?? []).length > 0)
-        if (hostCandidates.length === 0) {
-            log(state, `${sourceName}：対象がいなかった。`)
-            return
-        }
-        if (state.interactiveTargets && hostCandidates.length >= 2) {
-            requestChoice(
-                state,
-                owner,
-                `${sourceName}：ブレイヴを分離させる自分の合体スピリットを選んでください`,
-                hostCandidates.map((h) => h.instanceId),
-                false,
-                action,
-                self,
-            )
-            return
-        }
-        host = hostCandidates[0]
-    }
-    if (!host) {
-        log(state, `${sourceName}：対象がいなかった。`)
-        return
-    }
-    const brave = bravesOf(player, host)[0]
-    if (!brave) {
-        log(state, `${sourceName}：対象がいなかった。`)
-        return
-    }
-    detachBraveByEffect(state, owner, host, brave)
-
-    if (action.combineToChosenSpirit) {
-        const combineCandidates = braveCombineCandidates(state, owner, brave.cardId)
-        if (combineCandidates.length > 0 && state.interactiveTargets) {
-            suspend(state, {
-                pid: owner,
-                kind: "target",
-                prompt: `${sourceName}：分離した${getCard(brave.cardId).name}を合体させるスピリットを選んでください（選ばない場合はスピリット状態のままにします）`,
-                candidates: combineCandidates,
-                optional: true,
-                resolveOnSkip: true,
-                action: { ...action, detachedBraveInstanceId: brave.instanceId },
-                selfInstanceId: self ? self.instanceId : null,
-            })
-            return
-        }
-        // 非対話：合体先を選ばせず、分離したスピリット状態のままにする（bravesOnly召喚の非対話フォールバックと同じ簡略化）
-    }
-    if (action.thenRefreshHost) {
-        refreshSpirit(state, owner, host, srcType)
-    }
-}
-
 const TREAT_AS_UNBLOCKED_LABEL = {
     always: "BPを比べずブロックされなかったものとして扱う。",
     blockerLevel1: "Lv1のスピリットにブロックされても、ブロックされなかったものとして扱う。",
@@ -1953,7 +1353,6 @@ const treatAsUnblockedHandler: ActionHandler<"treatAsUnblocked"> = (ctx, action)
     log(state, `${sourceName}：${treatAsUnblockedLabel(when)}`)
 }
 
-
 const handlers = {
     endBattle: endBattleHandler,
     funsaiOnBlock: funsaiOnBlockHandler,
@@ -1968,10 +1367,6 @@ const handlers = {
     swapBattler: swapBattlerHandler,
     lifeCrush: lifeCrushHandler,
     deployNexus: deployNexusHandler,
-    destroyBrave: destroyBraveHandler,
-    combineOwnBrave: combineOwnBraveHandler,
-    refreshSelfBraveThenCombine: refreshSelfBraveThenCombineHandler,
-    borrowCombinedAttackEffect: borrowCombinedAttackEffectHandler,
     directAttack: directAttackHandler,
     removeOneOfAnyType: removeOneOfAnyTypeHandler,
     queueWhenSummonedInternal: (ctx, action) => {
@@ -1979,8 +1374,6 @@ const handlers = {
     },
     lifeCoresBySymbolDiff: lifeCoresBySymbolDiffHandler,
     negateContinuousMagicByName: negateContinuousMagicByNameHandler,
-    detachBrave: detachBraveHandler,
-    detachOpponentBrave: detachOpponentBraveHandler,
     summon: (ctx, action) => (action.from === "hand" ? summonFromHandFreeHandler(ctx, action) : summonBurstCardFreeHandler(ctx, action)),
     summonBatchPaidInternal: summonBatchPaidInternalHandler,
     summonSequence: summonSequenceHandler,

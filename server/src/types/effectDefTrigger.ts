@@ -10,6 +10,8 @@ export type EffectDefTrigger =
           id: string
           kind: "extraStepAfterAttackStep" // ターン1回・断れない。アタックステップが無いターンは発揮しない
           levels: number[]
+          fixedStep?: "draw" // あれば選択待ちを出さずドローステップを固定で行う
+          condition?: { ownFieldStrictlyOnlyColor: Color } // あれば自分の場がその色1色だけのときだけ
       }
     | {
           id: string
@@ -120,6 +122,7 @@ export type EffectDefTrigger =
           thenPay?: "main" | "flash" // 同カードの kind:"magic" で timing 一致のエントリを追加で発揮できる（任意）
           alsoDrawIfDestroyedColor?: Color // ownSpiritDestroyed 限定。「さらに」＝同時。destroyedColorFilter と違い action 全体は止めない
           returnSelfToHandAfter?: true // finishBurstActivation の既定の行き先（トラッシュ）を上書きし、「その後」に手札へ戻す
+          activateWhenDiscardedByOpponent?: true // セットしているこのカードが相手によって破棄されたとき、バースト条件を無視して発動できる（BS28-072・074・081。宣言は破棄の時点で fireDiscardedBurstCheck が取る）
       }
     | {
           id: string
@@ -460,7 +463,9 @@ export type EffectDefTrigger =
           id: string
           kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリットが召喚されたとき、そのカード名が nameIncludes を含めば手札に戻る（強制。同名が複数あればすべて戻る：Q4462）
           levels: null
-          nameIncludes: string
+          nameIncludes?: string
+          family?: FamilyFilter // あれば召喚されたカードの系統で見る（OR は判定を参照）
+          kinds?: ("spirit" | "ultimate")[] // 無ければ ["spirit"]（既存の挙動）
       }
     | {
           id: string
