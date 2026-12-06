@@ -6,6 +6,7 @@ import { magicMirrorRepeatHandler, resumeMagicAfterEffectsHandler, resumeMagicEn
 import { finishMagicUseHandler } from "../magic/inUse"
 import { useMagicCardHandler } from "../magic/effectUse"
 import battleFlow from "./battleFlow"
+import braveActions from "./braveActions"
 import burstActivate from "./burstActivate"
 import bounce from "./bounce"
 import buff from "./buff"
@@ -54,6 +55,7 @@ import extraTurn from "../extraTurn"
 
 const ACTION_HANDLERS: ActionRegistry = {
     ...battleFlow,
+    ...braveActions,
     ...burstActivate,
     ...bounce,
     ...buff,
