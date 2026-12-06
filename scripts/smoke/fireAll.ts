@@ -27,7 +27,7 @@ import type { GameState, PlayerId } from "./helpers"
 import { fireTrigger, fireFieldEventTriggers, fireBattleWonTriggers, resolveMagic } from "../../server/src/logic/EffectModules"
 import { activateBurstCard } from "../../server/src/logic/keywords/burst"
 import { attachBrave } from "../../server/src/logic/brave"
-import { activeConstraints, hasGlobalConstraint, instHasColor, lifeDamageLimit, lifeLossAllowed, matchesBraveCondition } from "../../shared/rules"
+import { activeConstraints, battlers, hasGlobalConstraint, instHasColor, lifeDamageLimit, lifeLossAllowed, matchesBraveCondition } from "../../shared/rules"
 import { canBlock } from "../../shared/block"
 import { effectiveCost } from "../../server/src/logic/RuleValidator"
 import { countCards } from "./countCards"
@@ -336,15 +336,11 @@ function readContinuousEffects(s: GameState): void {
     // ブロック可否（constraint 系の読み出し）。**全組み合わせ**で読む：
     // 「Lv1のスピリットにブロックされない」のような条件は、攻撃側・ブロック側の
     // 組み合わせ次第でしか通らない（先頭同士だけでは一度も適用されない）
-    const battlers = (pid: PlayerId): ReturnType<typeof createInstance>[] => [
-        ...s.players[pid].field.spirits,
-        ...s.players[pid].field.ultimates,
-    ]
-    for (const a of battlers("p1")) {
-        for (const b of battlers("p2")) canBlock(s, "p2", b, "p1", a)
+    for (const a of battlers(s.players.p1)) {
+        for (const b of battlers(s.players.p2)) canBlock(s, "p2", b, "p1", a)
     }
-    for (const a of battlers("p2")) {
-        for (const b of battlers("p1")) canBlock(s, "p1", b, "p2", a)
+    for (const a of battlers(s.players.p2)) {
+        for (const b of battlers(s.players.p1)) canBlock(s, "p1", b, "p2", a)
     }
 }
 
@@ -406,8 +402,8 @@ for (const card of CARDS) {
         const { s, selfInst } = buildBoard(card)
         hooks.setup?.(s, card)
         // バーストを持つマジックはバーストエリアに伏せておく（保存則の数に入れるため、数える前に置く）
-        const hasBurst = card.type === "magic" && effects.some((e) => e.kind === "burst")
-        if (hasBurst) {
+        const hasBurst = effects.some((e) => e.kind === "burst")
+        if (card.type === "magic" && hasBurst) {
             s.players.p1.burst = card.cardId
             s.players.p1.burstSet = true
         }
@@ -425,6 +421,32 @@ for (const card of CARDS) {
                 setBattle(s, s.players.p1.field.spirits[0]!.instanceId, target?.instanceId ?? null)
                 shoot(`${card.cardId} burst`, () => void activateBurstCard(s, "p1", card.cardId, true), s)
                 fired++
+            }
+        }
+        // (1b) マジック以外のバースト：**別の盤面を作り直して**撃つ。
+        // テスト対象は buildBoard で場に置かれているので、同じ盤面でバーストエリアにも置くと
+        // 同じカードが2枚になり、「このカードを召喚する」が場の分とは別にもう1体を出してしまう。
+        // バースト専用の盤面では場に置かず、バーストエリアの1枚だけをそのカードにする
+        // （実際の対戦でバーストのカードが場に無い状態に合わせる）。保存則はこの盤面の中で閉じて確かめる
+        if (card.type !== "magic" && hasBurst) {
+            const bb = buildBoard(card)
+            hooks.setup?.(bb.s, card)
+            if (bb.selfInst) {
+                for (const zone of [bb.s.players.p1.field.spirits, bb.s.players.p1.field.ultimates, bb.s.players.p1.field.nexuses]) {
+                    const i = zone.findIndex((x) => x.instanceId === bb.selfInst!.instanceId)
+                    if (i >= 0) zone.splice(i, 1)
+                }
+            }
+            bb.s.players.p1.burst = card.cardId
+            bb.s.players.p1.burstSet = true
+            const burstBefore = totalCards(bb.s)
+            const target = bb.s.players.p2.field.spirits[0]
+            setBattle(bb.s, bb.s.players.p1.field.spirits[0]!.instanceId, target?.instanceId ?? null)
+            shoot(`${card.cardId} burst`, () => void activateBurstCard(bb.s, "p1", card.cardId, true), bb.s)
+            fired++
+            const burstAfter = totalCards(bb.s)
+            if (burstAfter !== burstBefore) {
+                throw new Error(`カードの総数が変わった（バースト盤面 ${burstBefore} → ${burstAfter}）`)
             }
         }
         if (selfInst) {
