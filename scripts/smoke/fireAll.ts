@@ -27,8 +27,11 @@ import type { GameState, PlayerId } from "./helpers"
 import { fireTrigger, fireFieldEventTriggers, fireBattleWonTriggers, resolveMagic } from "../../server/src/logic/EffectModules"
 import { activateBurstCard } from "../../server/src/logic/keywords/burst"
 import { attachBrave } from "../../server/src/logic/brave"
+import { destroySpirit } from "../../server/src/logic/removal"
+import { summonConditionMet, summonDenial } from "../../server/src/logic/summonGate"
 import { activeConstraints, battlers, hasGlobalConstraint, instHasColor, lifeDamageLimit, lifeLossAllowed, matchesBraveCondition } from "../../shared/rules"
 import { canBlock } from "../../shared/block"
+import { cardMatchesSummonPick } from "../../shared/cost"
 import { effectiveCost } from "../../server/src/logic/RuleValidator"
 import { countCards } from "./countCards"
 import { loadAllCards } from "../../data/loadCards"
@@ -81,6 +84,45 @@ const pickByType = (type: string): CardData =>
     CARDS.find((c) => c.type === type && (c.effects ?? []).length === 0) ??
     CARDS.find((c) => c.type === type)!
 const FILLER = { spirit: pickByType("spirit"), nexus: pickByType("nexus"), magic: pickByType("magic") }
+
+// 召喚の手続きでしか読まれない効果の読み出し用の候補（実データから決定的に選ぶ）。
+// symbolWhenSummoning は「召喚するカード」がエントリの pick・minCost・team に合うときにだけ
+// 軽減計算（shared/cost.ts の activeSummoningSymbolEffects）で読まれるので、
+// エントリごとに合うカードを1枚ずつ拾って候補の集合にする
+const SUMMON_COST_CANDIDATES: CardData[] = []
+{
+    const seen = new Set<string>()
+    const add = (c: CardData | undefined): void => {
+        if (c && !seen.has(c.cardId)) {
+            seen.add(c.cardId)
+            SUMMON_COST_CANDIDATES.push(c)
+        }
+    }
+    for (const src of CARDS) {
+        for (const e of (src.effects ?? []) as EffectDef[]) {
+            if (e.kind !== "symbolWhenSummoning") continue
+            add(
+                CARDS.find(
+                    (c) =>
+                        (c.type === "spirit" || c.type === "brave" || c.type === "ultimate") &&
+                        (e.minCost === undefined || c.cost >= e.minCost) &&
+                        (e.team === undefined || (c.team ?? []).includes(e.team)) &&
+                        // pick.cardType を書かないエントリはスピリットにしか効かない（cost.ts の読み出しと同じ）
+                        (c.type === "spirit" || e.pick?.cardType !== undefined) &&
+                        (e.pick === undefined || cardMatchesSummonPick(c, e.pick)),
+                ),
+            )
+        }
+    }
+    // 保険：種別ごとの最高コストのカードも入れる
+    for (const t of ["spirit", "brave", "ultimate"] as const) {
+        add(CARDS.filter((c) => c.type === t).reduce<CardData | null>((best, c) => (best === null || c.cost > best.cost ? c : best), null) ?? undefined)
+    }
+}
+// summonConditionIgnore の読み出し（summonConditionMet）は、召喚条件を持つカードを渡したときにだけ走る
+const SUMMON_CONDITION_CARDS = CARDS.filter((c) => c.summonCondition !== undefined)
+// summonNeedsCost は、そのカード自身を効果で召喚する可否判定（summonDenial）で読まれる
+const SUMMON_NEEDS_COST_CARDS = CARDS.filter((c) => ((c.effects ?? []) as EffectDef[]).some((e) => e.kind === "summonNeedsCost"))
 
 // 効果の中に書かれた**系統名**をすべて集める（familyFilter / ownFamily / family …）。
 // 「系統：殻虫のスピリット1体につき」のような条件は、盤面にその系統がいないと**一度も発火しない**。
@@ -344,6 +386,42 @@ function readContinuousEffects(s: GameState): void {
     }
 }
 
+// 召喚の手続きでしか読まれない効果の読み出し。テスト対象は召喚を通さず場に置かれているので、
+// 召喚の判定・軽減計算をここで明示的に読む（呼び出し側で自分のターン・メインステップに合わせる）
+function readSummonPathEffects(s: GameState): void {
+    // symbolWhenSummoning：候補を「召喚するカード」として軽減計算を読む
+    for (const cand of SUMMON_COST_CANDIDATES) effectiveCost(s, "p1", cand)
+    // summonConditionIgnore：召喚条件を持つカードの条件判定を読む（通常の召喚とバースト経由の両方）
+    for (const c of SUMMON_CONDITION_CARDS) {
+        summonConditionMet(s, "p1", c, "hand")
+        summonConditionMet(s, "p1", c, "burst")
+    }
+    // summonNeedsCost：そのカードを効果で召喚する可否判定を読む
+    for (const c of SUMMON_NEEDS_COST_CARDS) {
+        summonDenial(s, { pid: "p1", cardId: c.cardId, from: "hand", cause: "effect" })
+    }
+}
+
+// freeSummonFromHand の filter（種別・名前・色・コスト）に合う「破壊される側」のカードを実データから選ぶ。
+// 効果の少ないものを優先する（破壊時誘発が盤面を荒らさないように）
+function freeSummonVictim(self: CardData, entry: Record<string, unknown>): CardData | null {
+    const f = (entry["filter"] ?? {}) as Record<string, unknown>
+    const kinds = (f["kinds"] as string[] | undefined) ?? ["spirit"]
+    const colors = f["color"] === undefined ? [] : [f["color"]].flat() as string[]
+    const cost = (f["cost"] ?? {}) as { min?: number; max?: number }
+    const cands = CARDS.filter((c) => {
+        if (c.cardId === self.cardId) return false
+        if (!kinds.includes(c.type)) return false
+        if (typeof f["nameContains"] === "string" && !c.name.includes(f["nameContains"])) return false
+        if (colors.length > 0 && !colors.some((col) => c.colors.includes(col as never))) return false
+        if (cost.min !== undefined && c.cost < cost.min) return false
+        if (cost.max !== undefined && c.cost > cost.max) return false
+        return true
+    })
+    cands.sort((a, b) => (a.effects ?? []).length - (b.effects ?? []).length || a.cardId.localeCompare(b.cardId))
+    return cands[0] ?? null
+}
+
 // 継続効果を読み直すステップ。継続効果が無ければ読まない。ステップを書いていなければ1つで足りる
 const TRIGGERED_KINDS = new Set(["triggered", "magic", "burst", "fieldEvent", "step", "activated", "battleWon", "handActivated"])
 function continuousPhases(effects: EffectDef[]): Phase[] {
@@ -447,6 +525,44 @@ for (const card of CARDS) {
             const burstAfter = totalCards(bb.s)
             if (burstAfter !== burstBefore) {
                 throw new Error(`カードの総数が変わった（バースト盤面 ${burstBefore} → ${burstAfter}）`)
+            }
+        }
+        // (1c) 手札の freeSummonFromHand（「自分のスピリットが破壊されたとき、コストを支払わずに召喚できる」）：
+        // テスト対象が**手札にある**ときにだけ破壊の列へ収集されるので、**別の盤面**で手札に置き、
+        // filter に合う自分のスピリットを相手の効果で破壊して列に載せる。保存則はこの盤面の中で閉じて確かめる
+        const freeSummonEntries = effects.filter((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed")
+        if (freeSummonEntries.length > 0) {
+            const fb = buildBoard(card)
+            hooks.setup?.(fb.s, card)
+            if (fb.selfInst) {
+                for (const zone of [fb.s.players.p1.field.spirits, fb.s.players.p1.field.ultimates, fb.s.players.p1.field.nexuses]) {
+                    const i = zone.findIndex((x) => x.instanceId === fb.selfInst!.instanceId)
+                    if (i >= 0) zone.splice(i, 1)
+                }
+            }
+            fb.s.players.p1.hand.push(card.cardId)
+            fb.s.turnPlayer = "p1"
+            fb.s.phase = "main"
+            // 破壊される側の駒を先に全部置いてから数える（保存則の基準）
+            const victims: { id: string; victim: ReturnType<typeof createInstance> }[] = []
+            for (const e of freeSummonEntries) {
+                const victimCard = freeSummonVictim(card, e as unknown as Record<string, unknown>)
+                if (!victimCard || (victimCard.type !== "spirit" && victimCard.type !== "ultimate")) continue
+                const victim = victimCard.type === "ultimate" ? putUltimate(fb.s, "p1", victimCard, maxCores(victimCard)) : put(fb.s, "p1", victimCard, maxCores(victimCard))
+                victims.push({ id: e.id, victim })
+            }
+            const freeBefore = totalCards(fb.s)
+            for (const { id, victim } of victims) {
+                shoot(
+                    `${id} freeSummonFromHand`,
+                    () => void destroySpirit(fb.s, "p1", victim.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" }),
+                    fb.s,
+                )
+                fired++
+            }
+            const freeAfter = totalCards(fb.s)
+            if (freeAfter !== freeBefore) {
+                throw new Error(`カードの総数が変わった（手札召喚盤面 ${freeBefore} → ${freeAfter}）`)
             }
         }
         if (selfInst) {
@@ -557,6 +673,16 @@ for (const card of CARDS) {
                     s,
                 )
             }
+        }
+        // (6b) 召喚の手続きでしか読まれない効果（symbolWhenSummoning／summonConditionIgnore／summonNeedsCost）も、
+        // 計測する実行でだけ読む。召喚は自分のメインステップの手続きなので、ターンとフェーズをそれに合わせる
+        if (
+            process.env["COV_OUT"] &&
+            effects.some((e) => e.kind === "symbolWhenSummoning" || e.kind === "summonConditionIgnore" || e.kind === "summonNeedsCost")
+        ) {
+            s.turnPlayer = "p1"
+            s.phase = "main"
+            shoot(`${card.cardId} summon-path`, () => readSummonPathEffects(s), s)
         }
         const after = totalCards(s)
         if (after !== before) {
