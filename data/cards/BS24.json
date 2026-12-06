@@ -3188,7 +3188,8 @@
     },
     "revived": {
      "rested": true
-    }
+    },
+    "optional": true
    }
   ]
  },
