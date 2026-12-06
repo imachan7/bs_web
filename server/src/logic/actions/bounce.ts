@@ -18,6 +18,7 @@ import { detachBraveByEffect, returnCombinedBraveToHand, returnCombinedBraveToDe
 import { withBounceBraveCantRemain } from "../removal"
 import { countedAmount } from "../counted"
 import { leaveField } from "../leaveField"
+import { hasOwnNexusBounceProtection } from "../destroyGate"
 
 type HandReturn = Extract<EffectAction, { type: "return"; to: "hand" }>
 
@@ -75,9 +76,10 @@ const RETURN_FIELD_COLORS: Color[] = ["red", "purple", "green", "white", "yellow
 // 非対話・候補1体はコスト最大から
 function returnToHandByBudget(ctx: ActionCtx, action: HandReturn): void {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
-    // budget は静的な数値上限（by:"bp" の重みは実効BP）、costBudget は EffectCounter で決まる値
+    // budget は静的な数値上限（by:"bp" の重みは実効BP、by:"cost" の重みは instBaseCost＝ブレイヴ込み・増減込み。
+    // CONFIRMED_RULES「コストはスピリットとブレイヴの合計」「場にいたときのコスト（増減込み）」）、costBudget は EffectCounter で決まる値
     const byBp = action.budget?.by === "bp"
-    const weightOf = (s: CardInstance): number => (byBp ? effectiveBp(state, opp, s) : getCard(s.cardId).cost)
+    const weightOf = (s: CardInstance): number => (byBp ? effectiveBp(state, opp, s) : instBaseCost(s))
     const unit = byBp ? "BP" : "コスト"
     const remaining =
         action.budgetLeft ??
@@ -400,13 +402,19 @@ type NexusBounceAction = Extract<EffectAction, { type: "return"; to: "hand" | "d
 
 // nexus:"only" の入口（return の to:"hand"／"deckTop"）
 function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
-    const { state, owner, opp, self, sourceName, srcType, targetInstanceId } = ctx
+    const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
     const toDeck = action.to === "deckTop"
         // bounceProgress は選択の再入をまたぐ「戻した回数」（内部用）。再入時は戻した記録を消さない
         if (action.bounceProgress === undefined) recordMoved(state, []) // 戻したカードの記録（「ネクサスを戻したなら」が読む）。何も戻せなかった道筋でも空にする
         // voidCoreToOwnTrashIfOpponent は「戻したカードが相手のもの」を if で書けないので軸のまま持つ
         const voidCore = action.to === "hand" ? action.voidCoreToOwnTrashIfOpponent : undefined
         const bounceOne = (pid: PlayerId, nexus: CardInstance): void => {
+            // ownNexusIndestructible の alsoBounce（BS28-068）：相手の効果では手札に戻らない。
+            // ネクサスの戻しは markBounce を通らないので、戻す時点でここで止める（デッキの上へは防がない）
+            if (!toDeck && hasOwnNexusBounceProtection(state, pid, nexus, { sourcePid: owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) })) {
+                log(state, `${getCard(nexus.cardId).name}は${sourceName}の効果で手札に戻らなかった。`)
+                return
+            }
             recordMoved(state, [...lastMovedOf(state), nexus.cardId])
             if (toDeck) {
                 returnNexusToDeckTop(state, pid, nexus.instanceId)
@@ -564,6 +572,11 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
     for (const id of passed) {
         const n = nexusOf(id)
         if (!n) continue
+        // ownNexusIndestructible の alsoBounce（BS28-068）：相手の効果では手札に戻らない（戻す時点で止める）
+        if (hasOwnNexusBounceProtection(state, opp, n, { sourcePid: ctx.owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) })) {
+            log(state, `${getCard(n.cardId).name}は${sourceName}の効果で手札に戻らなかった。`)
+            continue
+        }
         returnNexusToHand(state, opp, n.instanceId)
         moved.push(n.cardId)
     }
@@ -747,7 +760,64 @@ function returnSelfToDeckBottomAsCost(ctx: ActionCtx): void {
 const returnToDeckTopHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type: "return"; to: "deckTop" }>): void =>
     action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeckTop(ctx) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
 const returnToDeckBottomHandler = (ctx: ActionCtx, action: DeckReturnAction): void =>
-    action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
+    action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.to === "deckBottom" && action.budget !== undefined ? returnToDeckBottomByBudget(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
+
+type DeckBottomReturn = Extract<EffectAction, { type: "return"; to: "deckBottom" }>
+
+// 好きなだけ・コスト/BP合計が予算まで（デッキの下版。BS28-X02）：returnToHandByBudget と同形に
+// 1体ずつ選ばせ、残り予算を budgetLeft に載せて再入する。重みは手札版と同じ（by:"cost" は instBaseCost）。
+// 選んだ順がデッキの下での並びになるよう、選ぶたびに orderedIds の順で flushBounces に印（rank）を付ける
+// （効果の中では flushBounces は移さず印だけ付け、実際の移動は効果の出口。0体でもよい）
+function returnToDeckBottomByBudget(ctx: ActionCtx, action: DeckBottomReturn): void {
+    const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
+    const byBp = action.budget?.by === "bp"
+    const weightOf = (s: CardInstance): number => (byBp ? effectiveBp(state, opp, s) : instBaseCost(s))
+    const unit = byBp ? "BP" : "コスト"
+    const remaining =
+        action.budgetLeft ??
+        (action.budget!.counter !== undefined
+            ? countedAmount(state, owner, self, action.budget!.amount ?? 1, action.budget!.counter, srcType)
+            : (action.budget!.amount ?? 0))
+    if (action.budgetLeft === undefined) {
+        recordMoved(state, []) // 戻した記録はこの効果ぶんに付け替える（0体でも空にする）
+        log(state, `${sourceName}：${unit}合計${remaining}まで、相手のスピリット/アルティメットを好きな順番でデッキの下に戻せる。`)
+    }
+    const filter = normalizeFilter(ctx, action)
+    if (filter === SELF_REQUIRED) return
+    const candidates = pickEnemyCandidates(
+        state,
+        opp,
+        Infinity,
+        (s) => matchesTarget(state, opp, s, filter, self?.instanceId),
+        srcColors,
+        srcType,
+        "bounce",
+        filter,
+    ).filter((s) => weightOf(s) <= remaining)
+    if (candidates.length === 0) return
+    let picked = targetInstanceId !== undefined ? candidates.find((s) => s.instanceId === targetInstanceId) : undefined
+    if (!picked) {
+        // 「好きなだけ」は0体でやめることもできるので、候補が1体でも対話時は確認を出す
+        if (state.interactiveTargets) {
+            requestUpToChoice(
+                state,
+                owner,
+                `${sourceName}：デッキの下に戻す相手のスピリット/アルティメットを選んでください（残り${unit}${remaining}）`,
+                candidates.map((s) => s.instanceId),
+                { ...action, budgetLeft: remaining },
+                self,
+            )
+            return
+        }
+        picked = candidates.reduce((best, s) => (weightOf(s) > weightOf(best) ? s : best))
+    }
+    const orderedIds = [...(action.orderedIds ?? []), picked.instanceId]
+    markBounce(state, opp, picked, "deckBottom", sourceName)
+    flushBounces(state, orderedIds)
+    recordMoved(state, [...lastMovedOf(state), picked.cardId])
+    if (state.winner) return
+    ctx.resolve({ ...action, budgetLeft: remaining - weightOf(picked), orderedIds })
+}
 
 function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" | "bottom"): void {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx

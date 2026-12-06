@@ -245,6 +245,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
             delete inst.symbolsForSummonReduction
             delete inst.armorColorsGranted
             delete inst.heavyArmorColorsGranted
+            delete inst.superArmorColorsGranted
             delete inst.braveImmuneAll
             delete inst.braveImmuneMatchArmorColors
             delete inst.grantedMagicNegate
@@ -286,14 +287,16 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 const braveLevel = currentLevel(brave).level
                 for (const effect of getCard(brave.cardId).effects) {
                     if (effect.kind !== "keyword") continue
-                    if (effect.keyword !== "armor" && effect.keyword !== "heavyArmor") continue
+                    if (effect.keyword !== "armor" && effect.keyword !== "heavyArmor" && effect.keyword !== "superArmor") continue
                     if (!entryActive(state, pid, brave, effect, braveLevel)) continue
                     // 【重装甲】も同じ理由でホストへ写す（hasHeavyArmorAgainst も state を受け取らない純粋述語。
-                    // BS12-055 ゲッコ・グライダー＝【合体時】【重装甲：紫/黄】）
+                    // BS12-055 ゲッコ・グライダー＝【合体時】【重装甲：紫/黄】）。【超装甲】も同じ（BS26-058 等）
                     const granted =
                         effect.keyword === "heavyArmor"
                             ? (host.heavyArmorColorsGranted ??= [])
-                            : (host.armorColorsGranted ??= [])
+                            : effect.keyword === "superArmor"
+                              ? (host.superArmorColorsGranted ??= [])
+                              : (host.armorColorsGranted ??= [])
                     for (const c of effect.colors ?? []) {
                         if (!granted.includes(c)) granted.push(c)
                     }
@@ -333,10 +336,12 @@ export function refreshLevelAsOverrides(state: GameState): void {
         const sources = effectSources(state, pid)
         for (const source of sources) {
             for (const effect of getCard(source.cardId).effects) {
-                if (effect.kind === "keywordGrant" && (effect.keyword === "armor" || effect.keyword === "heavyArmor")) {
+                if (effect.kind === "keywordGrant" && (effect.keyword === "armor" || effect.keyword === "heavyArmor" || effect.keyword === "superArmor")) {
                     // 継続付与の装甲（BS05白夜の虚空Lv2：転召持ちに装甲：赤/紫/緑/白を付与）／重装甲（器AP。BS13-056ホーク・ブレイカー）。
                     // hasArmorAgainst/hasHeavyArmorAgainstはstateを受け取らない設計のため、対象スピリットのCardInstance.
-                    // armorColorsGranted/heavyArmorColorsGrantedへ毎回再計算して反映する（levelAsContinuous等と同じ「都度再構築」方式）
+                    // armorColorsGranted/heavyArmorColorsGrantedへ毎回再計算して反映する（levelAsContinuous等と同じ「都度再構築」方式）。
+                    // 【超装甲】（BS25-067）も同じく superArmorColorsGranted へ写すが、付与先にアルティメットがいる分は
+                    // hasSuperArmorAgainst の直接走査が拾う（ここの走査は field.spirits だけ）
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
                     // onlyWhileSpiritState：発生源自身が合体しているときは発揮しない（BS13-056：「このブレイヴがスピリット状態の間」）
                     if (effect.onlyWhileSpiritState && instIsCombined(source)) continue
@@ -351,6 +356,13 @@ export function refreshLevelAsOverrides(state: GameState): void {
                             if (!spirit.heavyArmorColorsGranted) spirit.heavyArmorColorsGranted = []
                             for (const c of effect.colors ?? []) {
                                 if (!spirit.heavyArmorColorsGranted.includes(c)) spirit.heavyArmorColorsGranted.push(c)
+                            }
+                            continue
+                        }
+                        if (effect.keyword === "superArmor") {
+                            if (!spirit.superArmorColorsGranted) spirit.superArmorColorsGranted = []
+                            for (const c of effect.colors ?? []) {
+                                if (!spirit.superArmorColorsGranted.includes(c)) spirit.superArmorColorsGranted.push(c)
                             }
                             continue
                         }
@@ -411,13 +423,13 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     }
                     continue
                 }
-                if (effect.kind === "keyword" && effect.keyword === "heavyArmor" && effect.colorsFrom === "selfColors") {
+                if (effect.kind === "keyword" && (effect.keyword === "heavyArmor" || effect.keyword === "superArmor") && effect.colorsFrom === "selfColors") {
                     // 【重装甲：可変】＝「このスピリットの色の相手の効果を受けない」（BS12-X04 月光神龍ルナテック・
                     // ストライクヴルム）。**付与色も含めて毎回算出する**（2026-09-03 ユーザー確認。BS12-027 Lv2 が
                     // 「自分の[ルナテック]すべてを紫/緑のスピリットとしても扱う」と組む）。
-                    // 【装甲：∞】の colorsFrom:"opponentFieldSymbols" と同じ都度再構築
+                    // 【装甲：∞】の colorsFrom:"opponentFieldSymbols" と同じ都度再構築。【超装甲：可変】（BS28-X02）も同形
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
-                    const own = (source.heavyArmorColorsGranted ??= [])
+                    const own = effect.keyword === "superArmor" ? (source.superArmorColorsGranted ??= []) : (source.heavyArmorColorsGranted ??= [])
                     for (const c of instColors(source)) if (!own.includes(c)) own.push(c)
                     noteGrantSource(source, effect)
                     continue
@@ -1017,6 +1029,29 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 if (effect.kind !== "armorEffectiveGrant") continue
                 if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
                 if (effect.whileCombined === true && !instIsCombined(source)) continue
+                if (effect.armorKind === "superArmor") {
+                    // 【超装甲】版（BS28-031）：写し元は sourceFilter に合う自分のスピリット（エントリ持ち自身ではない）。
+                    // 写すのは【超装甲】だけ（【装甲】とは別の効果。Q843）。時限付与は写さない（装甲版と同じ）
+                    const colors: Color[] = []
+                    for (const src of player.field.spirits) {
+                        if (effect.sourceFilter && !matchesTarget(state, pid, src, effect.sourceFilter, source.instanceId)) continue
+                        const srcLevel = currentLevel(src).level
+                        for (const e of getCard(src.cardId).effects) {
+                            if (e.kind !== "keyword" || e.keyword !== "superArmor") continue
+                            if (!entryActive(state, pid, src, e, srcLevel)) continue
+                            for (const c of e.colors ?? []) if (!colors.includes(c)) colors.push(c)
+                        }
+                        for (const c of src.superArmorColorsGranted ?? []) if (!colors.includes(c)) colors.push(c)
+                    }
+                    if (colors.length === 0) continue
+                    const targets = effect.target === "self" ? [source] : player.field.spirits
+                    for (const spirit of targets) {
+                        noteCoverage(effect, "armorEffectiveGrant")
+                        const granted = (spirit.superArmorColorsGranted ??= [])
+                        for (const c of colors) if (!granted.includes(c)) granted.push(c)
+                    }
+                    continue
+                }
                 const level = currentLevel(source).level
                 const ownArmorColors: Color[] = []
                 for (const e of getCard(source.cardId).effects) {
@@ -1026,7 +1061,8 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 }
                 for (const c of source.armorColorsGranted ?? []) if (!ownArmorColors.includes(c)) ownArmorColors.push(c)
                 if (ownArmorColors.length === 0) continue
-                for (const spirit of player.field.spirits) {
+                const targets = effect.target === "self" ? [source] : player.field.spirits
+                for (const spirit of targets) {
                     noteCoverage(effect, "armorEffectiveGrant")
                     const granted = (spirit.armorColorsGranted ??= [])
                     for (const c of ownArmorColors) if (!granted.includes(c)) granted.push(c)
