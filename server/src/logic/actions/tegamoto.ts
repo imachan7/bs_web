@@ -21,6 +21,9 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
     // 「使用」なので使用の制限を受ける（magic/effectUse.ts。#526）
     const matchesFilter = (id: string, fromHand: boolean): boolean =>
         getCard(id).type === "magic" &&
+        // 使うタイミングの効果を持たないマジックは候補にしない（バトル中はフラッシュ効果を持つ
+        // マジックだけ。通常使用の validateCastMagic の絞りと同じ。BS29-X01 の追加条件）
+        getCard(id).effects.some((e) => e.kind === "magic" && e.timing === timingOf(id)) &&
         effectMagicUseDenial(state, owner, getCard(id), timingOf(id), undefined, fromHand) === null &&
         canPayMagicFreeUseSurcharge(state, owner, getCard(id)) &&
         (action.colorFilter === undefined || getCard(id).colors.includes(action.colorFilter)) &&
@@ -32,7 +35,8 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
         .map((id, i) => ({ id, i, zone: "hand" as const }))
         .filter(({ id }) => matchesFilter(id, true) && handCardBanned(state, owner, id) === null)
     // 手元のカードはどの効果で置いても手札と同様に使える（基本ルール。2026-11-29 ユーザー）
-    const tegamotoCandidates = player.tegamoto
+    // handOnly（「自分の手札にあるマジックカード」）のときは手元を候補に入れない（BS29-X01）
+    const tegamotoCandidates = action.handOnly === true ? [] : player.tegamoto
         .map((id, i) => ({ id, i, zone: "tegamoto" as const }))
         .filter(({ id }) => matchesFilter(id, false))
     const all = [...handCandidates, ...tegamotoCandidates]

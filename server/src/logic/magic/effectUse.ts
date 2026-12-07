@@ -28,7 +28,7 @@ export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string
     // マジックミラー用の記録（解決中に書き換わっていれば＝使ったカード自身がマジックミラーなら上書きしない）
     const before = state.lastMagicCast
     state.keishoExcludedCardIds = []
-    resolveMagic(state, pid, cardId, timing, undefined, paidCost, usedVia, hitCardId)
+    resolveMagic(state, pid, cardId, timing, undefined, paidCost, usedVia, hitCardId, true)
     if (state.lastMagicCast === before) state.lastMagicCast = { pid, cardId, timing: timing === "triggerCounter" ? "flash" : timing }
     finishMagicUseOrDefer(state)
 }

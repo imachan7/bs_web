@@ -1082,6 +1082,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasBofuOnBlock`（fn）：持ち主のフィールドに bofuOnBlock（BS07大風車の丘Lv2）が有効な発生源があるか。
 - `hasBofuChooserSelf`（fn）：持ち主のフィールドに bofuChooserSelf（BS07ワールウィンド）が有効な発生源があるか。
 
+## server/src/logic/keywords/bunsan.ts
+
+- `bunsanValue`（fn）：いまのバトルで pid 側の参加者が持つ【分散】の最大値。バトルが無ければ 0。
+- `applyBunsan`（fn）：マジックのエントリの action に【分散】を掛ける。書き換えたコピーを返す（書き換えが無ければ元の action をそのまま返す）。
+
 ## server/src/logic/keywords/bunshin.ts
 
 - `BUNSHIN_CARD_ID`（const）

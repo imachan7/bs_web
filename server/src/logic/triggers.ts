@@ -506,9 +506,9 @@ export function fireTrigger(
             return other != null && matchesTarget(state, other.pid, other.inst, g.targetFilter as unknown as ResolvedTargetFilter)
         })
         .map((g): EffectAction => (g.optional ? { type: "grantedTriggerAskInternal", action: g.action } : g.action))
-    const grantedActions = onlyEffectIds !== undefined || asCard !== undefined ? [] : [
+    const grantedActions: { action: EffectAction; grantId?: string }[] = onlyEffectIds !== undefined || asCard !== undefined ? [] : [
         ...collectGrantedTriggerActions(state, owner, selfInstance, event, targetInstanceId, battleRole, wasAttacker).filter(() => !stopped(event) || noteStopped()),
-        ...tempGranted,
+        ...tempGranted.map((action) => ({ action })),
     ]
 
     // ⚠️ **合体しているブレイヴの誘発効果もここで発火させる**（docs/design/BRAVE.md §4）。
@@ -597,14 +597,46 @@ export function fireTrigger(
             ...(effect.optional && state.interactiveTargets ? { confirmPrompt: `${getCard(entry.src.cardId).name}の効果を発動しますか？` } : {}),
         }
     }
-    const grantedFrame = (a: EffectAction): ResumeFrame => ({
-        kind: "action",
-        selfInstanceId: selfInstance.instanceId,
-        action: a,
-        actorPid: owner,
-        ...frameWaitingEvent(related, selfInstance),
-        ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
+    // 付与された誘発の解決。oncePerTurn の付与（grantId 付き）は、エントリ側の resolveEntry と同じ作法で、
+    // 解決時に受け手個体へ記録し、確認式（断ったら revertTriggered の作法で戻る）にして、不発なら戻す
+    const resolveGranted = (g: { action: EffectAction; grantId?: string }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {
+        if (g.grantId === undefined) {
+            resolveAction(state, owner, selfInstance, g.action, targetInstanceId)
+            return
+        }
+        markOnceUsed(state, owner, selfInstance, { id: g.grantId }, "triggeredUsedTurn")
+        delete state.effectFizzled
+        if (state.interactiveTargets) {
+            requestActivationConfirm(
+                state,
+                owner,
+                activationPrompt(selfInstance),
+                g.action,
+                selfInstance,
+                { instanceId: selfInstance.instanceId, effectId: g.grantId },
+                { targetInstanceId },
+            )
+        } else {
+            resolveAction(state, owner, selfInstance, g.action, targetInstanceId)
+        }
+        if (state.effectFizzled) {
+            revertOncePerTurn(state, selfInstance, g.grantId)
+            delete state.effectFizzled
+        }
     })
+    const grantedFrame = (g: { action: EffectAction; grantId?: string }): ResumeFrame => {
+        // フレームを作る時点で「ターンに1回」を消費済みにする（entryFrame と同じ作法。run 経由の記録は冪等）
+        if (g.grantId !== undefined) markOnceUsed(state, owner, selfInstance, { id: g.grantId }, "triggeredUsedTurn")
+        return {
+            kind: "action",
+            selfInstanceId: selfInstance.instanceId,
+            action: g.action,
+            actorPid: owner,
+            ...frameWaitingEvent(related, selfInstance),
+            ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
+            ...(g.grantId !== undefined && state.interactiveTargets ? { confirmPrompt: activationPrompt(selfInstance) } : {}),
+        }
+    }
     // 効果の中の回復は、出来事の時点で誘発を集め、効果の出口でまとめて解決する（derivedSettle.ts）
     const holdFor = collect === undefined ? derivedHoldId(state, event) : undefined
     const sink = collect ?? (holdFor !== undefined ? [] : undefined)
@@ -623,12 +655,12 @@ export function fireTrigger(
                 frame: entryFrame(entry),
             })
         }
-        for (const a of grantedActions) {
+        for (const g of grantedActions) {
             sink.push({
                 key,
                 label,
-                run: () => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => resolveAction(state, owner, selfInstance, a, targetInstanceId)),
-                frame: grantedFrame(a),
+                run: () => resolveGranted(g),
+                frame: grantedFrame(g),
             })
         }
         if (holdFor !== undefined) holdDerived(state, holdFor, sink)
@@ -649,7 +681,7 @@ export function fireTrigger(
     for (let i = 0; i < grantedActions.length; i++) {
         const grantedAction = grantedActions[i]
         if (!grantedAction) continue
-        withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => resolveAction(state, owner, selfInstance, grantedAction, targetInstanceId))
+        resolveGranted(grantedAction)
         if (state.pendingChoice) {
             const remaining = grantedActions.slice(i + 1)
             pushResumeFrames(state, remaining.map(grantedFrame))
@@ -735,7 +767,8 @@ export function hasGrantedTrigger(state: GameState, owner: PlayerId, inst: CardI
 }
 
 // fireTrigger 用: 持ち主(owner)フィールドの kind:"effectGrant" 発生源から、selfInstance に
-// 継続付与された誘発効果（trigger一致）のアクション一覧を集める（アルカナビースト・ケン）
+// 継続付与された誘発効果（trigger一致）のアクション一覧を集める（アルカナビースト・ケン）。
+// grantId は granted.oncePerTurn の付与だけに付き、値は付与エントリの id（ターン1回の記録のキー）
 function collectGrantedTriggerActions(
     state: GameState,
     owner: PlayerId,
@@ -744,13 +777,13 @@ function collectGrantedTriggerActions(
     targetInstanceId?: string,
     battleRole?: "attacker" | "blocker",
     wasAttacker?: boolean, // 破壊が起きた時点で決めた「この個体がアタッカーだったか」（resolveOwnDestroyTriggers の action で運ぶ。BS14-032）
-): EffectAction[] {
+): { action: EffectAction; grantId?: string }[] {
     // effectSources()：このターンだけの仮想発生源（マジックが貸した継続効果。BS03ブリッツ）も含める。
     // 破壊後に誘発する『バトル時』破壊されたとき等は、場を離れた直前の状態を見るので、誘発している個体自身も発生源に含める
     // ponytail: 同時に場を離れた別の発生源は拾わない。要るカードが出たら破壊直前の発生源を控える
     const fieldSources = effectSources(state, owner)
     const sources = fieldSources.includes(selfInstance) ? fieldSources : [...fieldSources, selfInstance]
-    const actions: EffectAction[] = []
+    const actions: { action: EffectAction; grantId?: string }[] = []
     const grantedBodies = new Set<Keyword>()
     for (const source of sources) {
         const sourceLevel = currentLevel(source).level
@@ -788,7 +821,7 @@ function collectGrantedTriggerActions(
                         // ponytail: 読むのは selfHasBraveNamed だけ。ほかの条件付きエントリを貸すカードが出たら fireTrigger の条件判定を関数に切り出して使う
                         const cond = e.condition
                         if (typeof cond === "object" && "selfHasBraveNamed" in cond && !bravesOf(state.players[owner], selfInstance).some((b) => getCard(b.cardId).name === cond.selfHasBraveNamed)) continue
-                        actions.push(e.action)
+                        actions.push({ action: e.action })
                         noteCoverage(effect, "effectGrant")
                     }
                 }
@@ -799,7 +832,14 @@ function collectGrantedTriggerActions(
                 if (grantedBodies.has(body) || instHasStaticKeyword(selfInstance, body)) continue
                 grantedBodies.add(body)
             }
-            actions.push(effect.granted.action)
+            if (effect.granted.oncePerTurn === true) {
+                // 付与誘発のターン1回（BS29-X01。Q5189）：受け手個体ごとに、付与エントリの id をキーに記録する。
+                // 使用済みなら候補に出さない（記録と巻き戻しは解決側＝fireTrigger の resolveGranted／grantedFrame）
+                if (isOnceUsed(state, owner, selfInstance, { id: effect.id }, "triggeredUsedTurn")) continue
+                actions.push({ action: effect.granted.action, grantId: effect.id })
+            } else {
+                actions.push({ action: effect.granted.action })
+            }
         }
     }
     return actions

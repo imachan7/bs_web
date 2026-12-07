@@ -755,10 +755,14 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     const candidatesOf = (): RemoveSource[] =>
         spreadCandidatesFor(ctx, pids, from, filter, action.leaveAtLeast).filter((c) => c.inst === undefined || decidedIds.includes(c.inst.instanceId))
 
-    const step = (left: number, excludeIds: string[]): void => {
+    // targets（【分散】が立てる）＝選べるスピリットの体数の上限。無いときは上限なし（従来どおり）。
+    // 実際にコアを取れたスピリットの個体 id を spreadBodiesUsed で持ち回り、上限に達したら新しいスピリットは候補に出さない
+    const bodyCap = action.targets
+    const step = (left: number, excludeIds: string[], usedBodies: string[]): void => {
         if (state.winner || left <= 0) return
+        const capReached = bodyCap !== undefined && usedBodies.length >= bodyCap
         const candidates = candidatesOf().filter(
-            (c) => !excludeIds.includes(sourceIdOf(c)),
+            (c) => !excludeIds.includes(sourceIdOf(c)) && (!capReached || c.kind !== "spirit" || usedBodies.includes(c.inst!.instanceId)),
         )
         if (candidates.length === 0) return
         // 候補が1つなら選ぶ余地が無いので聞かない（「リザーブのコアすべて」で個数ぶん確認が出ないように）
@@ -769,7 +773,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
                 `${sourceName}のコア除去：コアを取り除く場所を選んでください${Number.isFinite(left) ? `（あと${String(left)}個）` : ""}`,
                 candidates.map(sourceIdOf),
                 false,
-                continueWith(ctx, { ...action, spreadRemaining: left, excludeIds }),
+                continueWith(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies }),
                 self,
                 "target",
                 undefined,
@@ -780,14 +784,15 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         // どちらの陣営からでも選べるときは、奪う側の得になる相手側を優先する
         const oppSide = candidates.filter((c) => c.pid !== chooserPid)
         const picked = pickAutoSource(state, drainPid === undefined && oppSide.length > 0 ? oppSide : candidates, hurting)
-        const floorPay = picked.kind === "spirit" ? floorPayFor(ctx, { ...action, spreadRemaining: left, excludeIds }, picked.pid, picked.inst!, 1) : false
+        const floorPay = picked.kind === "spirit" ? floorPayFor(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies }, picked.pid, picked.inst!, 1) : false
         if (floorPay === "asked") return
-        const vanishPay = picked.kind === "spirit" && floorPay !== true ? vanishPayFor(ctx, { ...action, spreadRemaining: left, excludeIds }, picked.pid, picked.inst!, 1) : undefined
+        const vanishPay = picked.kind === "spirit" && floorPay !== true ? vanishPayFor(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies }, picked.pid, picked.inst!, 1) : undefined
         if (vanishPay === "asked") return
-        const soul = picked.kind === "spirit" ? soulFor(ctx, { ...action, spreadRemaining: left, excludeIds }, picked.pid, picked.inst!, to) : false
+        const soul = picked.kind === "spirit" ? soulFor(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies }, picked.pid, picked.inst!, to) : false
         if (soul === "asked") return
         const taken = takeOneFromSource(ctx, picked, to, soul, floorPay === true, vanishPay)
-        step(left - (taken > 0 ? 1 : 0), taken > 0 ? excludeIds : [...excludeIds, sourceIdOf(picked)])
+        const nextUsed = taken > 0 && picked.kind === "spirit" && !usedBodies.includes(picked.inst!.instanceId) ? [...usedBodies, picked.inst!.instanceId] : usedBodies
+        step(left - (taken > 0 ? 1 : 0), taken > 0 ? excludeIds : [...excludeIds, sourceIdOf(picked)], nextUsed)
     }
 
     // 対話の再入：選ばれた1つから1個取り、続きを解決する
@@ -795,6 +800,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     if (action.spreadRemaining !== undefined && reTarget !== undefined) {
         const candidates = candidatesOf()
         const chosen = candidates.find((c) => sourceIdOf(c) === reTarget)
+        let usedBodies = action.spreadBodiesUsed ?? []
         if (chosen) {
             const floorPay = chosen.kind === "spirit" ? floorPayFor(ctx, action, chosen.pid, chosen.inst!, 1) : false
             if (floorPay === "asked") return
@@ -802,12 +808,13 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             if (vanishPay === "asked") return
             const soul = chosen.kind === "spirit" ? soulFor(ctx, action, chosen.pid, chosen.inst!, to) : false
             if (soul === "asked") return
-            takeOneFromSource(ctx, chosen, to, soul, floorPay === true, vanishPay)
+            const taken = takeOneFromSource(ctx, chosen, to, soul, floorPay === true, vanishPay)
+            if (taken > 0 && chosen.kind === "spirit" && !usedBodies.includes(chosen.inst!.instanceId)) usedBodies = [...usedBodies, chosen.inst!.instanceId]
         }
-        step(action.spreadRemaining - 1, action.excludeIds ?? [])
+        step(action.spreadRemaining - 1, action.excludeIds ?? [], usedBodies)
         return
     }
-    step(totalWanted, action.excludeIds ?? [])
+    step(totalWanted, action.excludeIds ?? [], action.spreadBodiesUsed ?? [])
 }
 
 // ============ downTo（number／equalize） ============

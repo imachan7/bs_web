@@ -13,6 +13,7 @@ import { markPayConfirmed } from "../actions/pay"
 import { decideMagicUsedTriggers, runMagicUsedTriggers } from "./usedTriggers"
 import type { ActionHandler } from "../actions/types"
 import { resolveMagic } from "./cast"
+import { applyBunsan } from "../keywords/bunsan"
 import { hasKeywordAtLevel } from "../keywords/kobo"
 import { hasEffectTax, withEffectTax } from "../effectTax"
 import { isOnceNameUsed, markOnceNameUsed } from "../oncePerTurn"
@@ -31,12 +32,15 @@ export function resolveMagicEffects(
     // コストを払った時点で決めた「マジック使用時」の誘発。省略時（コストの無い経路）はここで決める
     triggers: MagicUsedDecision = decideMagicUsedTriggers(state, owner, getCard(cardId), timing === "triggerCounter" ? "flash" : timing, paidCost),
     hitCardId?: string,
+    // この解決が「マジックカードの使用」である印（【分散】用）。cast／effectUse から resolveMagic 経由でだけ立つ。
+    // 再発揮（この関数の2周目）とミラーリピートは使用ではないので立たない
+    isUse?: boolean,
 ): void {
     // BS07大天使イスフィール：使用者のフィールドに magicRepeatGrant が有効な発生源があれば、
     // 効果の並びをもう1周する。判定は1周目を始める前に固定する（1周目の結果で発生源が場を離れても
     // 「発揮後にもう1度」は約束どおり行う）
     const repeatSource = findMagicRepeatGrantSource(state, owner)
-    runMagicActions(state, owner, cardId, timing, targetInstanceId, hitCardId)
+    runMagicActions(state, owner, cardId, timing, targetInstanceId, hitCardId, isUse)
     // 選択待ちで中断したら、残りのエントリ（runMagicActions が積んだ）の後に再発揮の確認と誘発を積む。
     // 積まないと選択のあるマジックで「マジックを使用したとき」が発火しなかった（BS09-X39 の報告。2026-11-11）
     if (state.pendingChoice) {
@@ -191,8 +195,9 @@ function magicEntryBlocked(state: GameState, owner: PlayerId, card: CardData, ef
 // self が null（マジック）のため、装甲・マジック効果耐性判定用のカード色／種別／カードIDを明示的に渡す
 // （sourceCardId: lendSelfThisTurnが仮想発生源を作るのに使う。TURN_EFFECT_SOURCES.md §3.3）。
 // 色は magicEffectiveColors を通す（BS15-015吸血令嬢エサルフリーダ Lv1-3。BS15_PLAN.md §7.3）
-function runMagicEntryAction(state: GameState, owner: PlayerId, card: CardData, effect: MagicEntry, targetInstanceId?: string, hitCardId?: string): void {
-    resolveAction(state, owner, null, markPayConfirmed(withCounterHitCost(effect.action, hitCardId === undefined ? undefined : getCard(hitCardId).cost, hitCardId)), targetInstanceId, magicEffectiveColors(state, owner, card), "magic", undefined, undefined, card.cardId)
+// actionOverride＝【分散】で書き換えた action（省略時はエントリの action をそのまま使う）
+function runMagicEntryAction(state: GameState, owner: PlayerId, card: CardData, effect: MagicEntry, targetInstanceId?: string, hitCardId?: string, actionOverride?: EffectAction): void {
+    resolveAction(state, owner, null, markPayConfirmed(withCounterHitCost(actionOverride ?? effect.action, hitCardId === undefined ? undefined : getCard(hitCardId).cost, hitCardId)), targetInstanceId, magicEffectiveColors(state, owner, card), "magic", undefined, undefined, card.cardId)
 }
 
 // 選択待ちで止まったマジックの、残りのエントリ1つ（runMagicActions が積む内部専用）
@@ -201,7 +206,9 @@ export const resumeMagicEntryHandler: ActionHandler<"resumeMagicEntry"> = (ctx, 
     const card = getCard(action.cardId)
     const effect = card.effects.find((e): e is MagicEntry => e.kind === "magic" && e.id === action.effectId)
     if (!effect || magicEntryBlocked(state, owner, card, effect)) return
-    runMagicEntryAction(state, owner, card, effect, undefined, action.hitCardId)
+    // 【分散】の値は再開時点のバトルで判定し直す（エントリの解決直前に掛ける作法と同じ）
+    const entryAction = action.isUse === true && effect.keyword !== "rensa" ? applyBunsan(state, owner, effect.action) : effect.action
+    runMagicEntryAction(state, owner, card, effect, undefined, action.hitCardId, entryAction)
 }
 
 // マジックの効果エントリを1周ぶん解決する。resolveMagicEffects が1〜2回呼ぶ
@@ -213,6 +220,7 @@ export function runMagicActions(
     timing: "main" | "flash" | "triggerCounter",
     targetInstanceId?: string,
     hitCardId?: string,
+    isUse?: boolean,
 ): void {
     const card = getCard(cardId)
     const matches = (effect: EffectDef): effect is Extract<EffectDef, { kind: "magic" }> =>
@@ -230,12 +238,15 @@ export function runMagicActions(
         const effect = effects[i]
         if (!effect || !matches(effect)) continue
         if (magicEntryBlocked(state, owner, card, effect)) continue
+        // 【分散】：使用のときだけ、エントリの解決直前に今のバトルで値を判定して action を書き換える。
+        // 【連鎖】の節には発揮しない（Q909）
+        const entryAction = isUse === true && effect.keyword !== "rensa" ? applyBunsan(state, owner, effect.action) : effect.action
         if (taxed) {
-            collected.push(markPayConfirmed(effect.action))
+            collected.push(markPayConfirmed(entryAction))
             continue
         }
         state.resumeEffectId = effectId
-        runMagicEntryAction(state, owner, card, effect, targetInstanceId, hitCardId)
+        runMagicEntryAction(state, owner, card, effect, targetInstanceId, hitCardId, entryAction)
         delete state.resumeEffectId
         if (state.pendingChoice) {
             // 残りのエントリは、解決時の条件・ターンに1回・色と種別の受け渡しも含めて、エントリごとに解決し直す
@@ -243,7 +254,7 @@ export function runMagicActions(
             const remaining = effects.slice(i + 1).filter(matches)
             pushResumeFrames(
                 state,
-                remaining.map((e) => ({ kind: "action" as const, selfInstanceId: null, action: { type: "resumeMagicEntry" as const, cardId, effectId: e.id, ...(hitCardId !== undefined ? { hitCardId } : {}) }, effectId })),
+                remaining.map((e) => ({ kind: "action" as const, selfInstanceId: null, action: { type: "resumeMagicEntry" as const, cardId, effectId: e.id, ...(hitCardId !== undefined ? { hitCardId } : {}), ...(isUse === true ? { isUse: true as const } : {}) }, effectId })),
             )
             return
         }

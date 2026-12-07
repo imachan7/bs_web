@@ -71,6 +71,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     batto: { id: "batto", label: "抜刀" },
     shorai: { id: "shorai", label: "招雷" },
     dokuba: { id: "dokuba", label: "毒刃" },
+    bunsan: { id: "bunsan", label: "分散" },
     uHand: { id: "uHand", label: "Uハンド" },
     onstage: { id: "onstage", label: "オンステージ" },
 }
