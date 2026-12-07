@@ -26,6 +26,8 @@ const RED5 = "BS01-016" // スケルトン・ジョウ（赤・コスト5）
 const PURPLE1 = "BS01-027" // ウィル・オーブ（紫シンボル1つ・コスト1）
 const MAGIC2 = "BS02-088" // クロスファイア（赤・マジック・コスト2）
 const GUARD = "BS28-079" // シャットアウト（白・コスト4・【トリガーカウンター】ヒット札が白ならガード）
+const MIRROR = "BS26-080" // イリュージョンミラー（黄・マジック・コスト4・【トリガーカウンター】ヒット効果の「相手」を「自分」に読み替える）
+const WARDEN = "BS25-X06" // アルティメット・グラン・ウォーデン（白・コスト8・Uトリガーのヒット効果に if {uTriggerHitCost} のクリティカルヒット）
 const GAIA = "BS25-X03" // アルティメット・ガイ・アスラ（赤・コスト8・Uトリガーに hitBonus（pick：スピリット））
 const SEIBER = "BS27-X03" // 聖龍皇アルティメット・セイバー（赤・コスト7・ブロック時Uトリガー Lv4-5）
 const B055 = "BS29-055" // 星騎槍ガクルックス
@@ -262,6 +264,28 @@ console.log("=== N3 X07-3 動かない：合体アタック時でないUトリ�
     assert((s.turnEndActions ?? []).length === 0, "ブロック時のUトリガーでは置き換えは出ない")
 }
 
+console.log("=== N3 X07-3：追加アタックステップではターン1回が復活せず、置き換えは出ない（Q20491） ===")
+{
+    const s = game("part1293-x073-f")
+    const x06 = put(s, "p1", X06, 2)
+    const x03 = put(s, "p1", X03, 1)
+    const seiber = put(s, "p1", SEIBER, 1)
+    putCombined(s, "p1", x06, X07)
+    x03.isRested = true
+    seiber.isRested = true
+    const opp = put(s, "p2", VANILLA, 4)
+    attack(s, "p1", x06)
+    assert((s.turnEndActions ?? []).length === 1, "1回目のアタックでターン終了時の効果が予約された")
+    finishBattle(s, "p2")
+    assert(act(s, "p1", { type: "endTurn" }) === null, "p1のターン終了が通る")
+    assert(s.phase === "attack" && s.turnPlayer === "p1", "追加アタックステップに入った")
+    assert(!x06.isRested, "X06が回復した")
+    attack(s, "p1", x06)
+    assert(s.players.p2.deck.length === 38, "追加アタックステップでもUトリガーは発揮された（札を合計2枚置いた）")
+    assert(opp.cores === 3, "置き換えが出ず、ヒット効果のコア除去が発揮された")
+    assert((s.turnEndActions ?? []).length === 0, "ターン終了時の効果は新たに予約されなかった（ターン1回は復活しない）")
+}
+
 console.log("=== N3 X06-4：紫シンボルの数だけ追加で発揮する ===")
 {
     const run = (seed: string, purples: number, expectFirings: number): void => {
@@ -295,6 +319,29 @@ console.log("=== N3 X06-4：1回目がガードされても、追加の発揮は
     assert(s.players.p2.deck.length === 38, "札を2枚置いた（2回発揮された）")
 }
 
+console.log("=== N3 X06-4：途中で紫シンボルが減ると、数え直した数までで止まる（Q19362） ===")
+{
+    const s = game("part1293-x064-mirror", true)
+    const x06 = put(s, "p1", X06, 2)
+    putCombined(s, "p1", x06, B063)
+    const orb1 = put(s, "p1", PURPLE1, 1)
+    const orb2 = put(s, "p1", PURPLE1, 1)
+    s.players.p2.hand = [MIRROR]
+    const opp = put(s, "p2", VANILLA, 10)
+    attack(s, "p1", x06)
+    // 1回目の段3でイリュージョンミラーを使われ、ヒット効果が反転して自分のウィル・オーブが消滅する（紫2→1）
+    answerOptionContaining(s, "p2", "発動する")
+    answerOptionContaining(s, "p2", "支払う")
+    answerTarget(s, "p1", orb1.instanceId)
+    // 数え直し（紫1個・済んだ追加0回）で2回目は発揮する。反転は続くので、もう1体も消滅する（紫1→0）
+    answerTarget(s, "p1", orb2.instanceId)
+    // 数え直し（紫0個・済んだ追加1回）で3回目は発揮しない
+    assert(s.pendingChoice === null, "3回目のUトリガーは発揮しなかった")
+    assert(s.players.p2.deck.length === 38, "札を2枚置いた（合計2回発揮。紫が減らなければ3回発揮される）")
+    assert(s.players.p1.field.spirits.length === 0, "ウィル・オーブが2体とも消滅した")
+    assert(opp.cores === 10, "ヒット効果が反転したので、相手のスピリットのコアは減っていない")
+}
+
 console.log("=== F5① 動く：063合体時、pickに合わないヒット札でも hitBonus が発揮される ===")
 {
     const s = game("part1293-f51-a")
@@ -316,6 +363,30 @@ console.log("=== F5① 動かない：063がいないと、pickに合わない�
     attack(s, "p1", gaia)
     assert(!s.players.p1.hand.includes(VANILLA), "hitBonusが出ず、トラッシュのスピリットは戻らなかった")
     assert(s.players.p1.trashCards.includes(VANILLA), "トラッシュにスピリットが残った")
+}
+
+console.log("=== F5① 動く：063合体時、ヒット札のコストが足りなくても if {uTriggerHitCost} のクリティカルヒットが発揮される ===")
+{
+    const s = game("part1293-f51-c")
+    const warden = put(s, "p1", WARDEN, 2)
+    putCombined(s, "p1", warden, B063)
+    for (let i = 0; i < 4; i++) put(s, "p2", VANILLA, 3)
+    attack(s, "p1", warden)
+    // ヒット札はコスト1で、クリティカルヒットの条件（コスト3以上）を満たさないが、強制で満たしたものとして扱う
+    assert(s.players.p2.field.spirits.length === 0, "残した1体もクリティカルヒットで手札に戻り、相手のスピリットは残らなかった")
+    assert(s.players.p2.hand.length === 1, "クリティカルヒットで相手のスピリット1体が手札に戻った")
+    assert(s.players.p2.deck.length === 42, "残りの3体はデッキの下に戻った（置いた札1枚を差し引いて40-1+3）")
+}
+
+console.log("=== F5① 動かない：063がいないと、ヒット札のコストが足りなければクリティカルヒットは出ない ===")
+{
+    const s = game("part1293-f51-d")
+    const warden = put(s, "p1", WARDEN, 2)
+    for (let i = 0; i < 4; i++) put(s, "p2", VANILLA, 3)
+    attack(s, "p1", warden)
+    assert(s.players.p2.field.spirits.length === 1, "ヒット札のコストと同じ体数だけ相手のスピリットが残った")
+    assert(s.players.p2.hand.length === 0, "クリティカルヒットは出ず、手札には戻らなかった")
+    assert(s.players.p2.deck.length === 42, "残りの3体はデッキの下に戻った（置いた札1枚を差し引いて40-1+3）")
 }
 
 console.log("=== F5② 動く：黄色のヒット札で080を使うと、ヒットさせたアルティメットだけがすべての効果を失う ===")
