@@ -7,7 +7,7 @@ import { getCard, log, opponentOf, suspend } from "../GameState"
 import { attachBrave, destroyCombinedBrave, destroyCombinedBraves, detachBraveByEffect, detachBraveByOwnerChoice, fireCombinedAttackTrigger, instanceSymbolCount, refreshSpirit, requestChoice, requestActivationConfirm, resolveAction, recordTimed } from "../EffectModules"
 import { bravesOf, currentLevel, effectActiveAtLevel, isInBattle, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, battlers } from "../../../../shared/rules"
 import { flushBraveKeeps } from "../brave"
-import { braveCombineCandidates } from "../../../../shared/summon"
+import { braveCombineCandidates, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { affectableBraves, destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
 import { currentRecordScope, lastDestroyedCountOf, recordDestroyedCount, recordTargets } from "../record"
@@ -152,6 +152,20 @@ const refreshSelfBraveThenCombineHandler: ActionHandler<"refreshSelfBraveThenCom
     attachBrave(state, owner, host, self)
 }
 
+// 付け替えの下準備：合体中のブレイヴを元のホストから外し、combinedBraves から抜く。
+// 分離ではないのでスピリット状態には戻さず、疲労も引き継がない（元のホストの状態も変えない）。
+// 直後に attachBrave する前提で、疲労の合成は attachBrave 側がそのまま行う
+function unlinkCombinedBrave(state: Parameters<ActionHandler<"combineOwnBrave">>[0]["state"], owner: PlayerId, brave: CardInstance): void {
+    const player = state.players[owner]
+    const host = battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId))
+    if (host) {
+        host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
+        if (host.braveRefs.length === 0) delete host.braveRefs
+    }
+    const idx = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
+    if (idx >= 0) player.field.combinedBraves.splice(idx, 1)
+}
+
 const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
     const player = state.players[owner]
@@ -163,9 +177,9 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
             log(state, `${sourceName}：合体先がいなかった。`)
             return
         }
-        const braves = braveCombineOntoSelfCandidates(state, owner, self).filter((b) => canBeTargeted(state, b))
+        const braves = braveCombineOntoSelfCandidates(state, owner, self, action).filter((b) => canBeTargeted(state, b))
         if (braves.length === 0) {
-            log(state, `${sourceName}：合体できるスピリット状態のブレイヴがいなかった。`)
+            log(state, `${sourceName}：合体できるブレイヴがいなかった。`)
             return
         }
         const brave =
@@ -185,6 +199,8 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
             )
             return
         }
+        // 合体中のブレイヴは付け替え（元のホストから外してから付ける。ブレイヴと合体先が確定した後でのみ外す）
+        if (brave.braveCombined === true) unlinkCombinedBrave(state, owner, brave)
         attachBrave(state, owner, self, brave)
         if (action.thenFireWhileCombinedTrigger && !state.pendingChoice) {
             fireCombinedAttackTrigger(state, owner, self, action.thenFireWhileCombinedTrigger)
@@ -194,24 +210,29 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
 
     // 合体先の選択から再開（ブレイヴは既に選んである）
     if (action.chosenBraveInstanceId !== undefined) {
-        const brave = player.field.spirits.find((sp) => sp.instanceId === action.chosenBraveInstanceId)
+        const brave =
+            player.field.spirits.find((sp) => sp.instanceId === action.chosenBraveInstanceId) ??
+            player.field.combinedBraves.find((sp) => sp.instanceId === action.chosenBraveInstanceId)
         const host = battlers(player).find((sp) => sp.instanceId === targetInstanceId)
-        if (brave && host) attachBrave(state, owner, host, brave)
+        if (brave && host) {
+            if (brave.braveCombined === true) unlinkCombinedBrave(state, owner, brave)
+            attachBrave(state, owner, host, brave)
+        }
         return
     }
 
-    // スピリット状態のブレイヴ（合体中のブレイヴは field.spirits にいない）。
-    // 合体先の候補が1つも無いブレイヴは選ばせない
-    const braves = targetableSpirits(
-        state,
-        owner,
+    // 合体させられるブレイヴの候補（スピリット状態＋alsoCombinedBraves のときは合体中も＝付け替え）。
+    // 候補の作り方は pay の CHECKER と同じ（shared/summon.ts の combineOwnBraveCandidates）。
+    // 合体先の候補が1つも無いブレイヴは選ばせない。スピリット状態のものは対象にならない個体も除く
+    const hostOpts = { hostKinds: action.hostKinds, hostUncombinedOnly: action.hostUncombinedOnly }
+    const targetable = new Set(targetableSpirits(state, owner, () => true).map((s) => s.instanceId))
+    const braves = combineOwnBraveCandidates(state, owner, action).filter(
         (sp) =>
-            getCard(sp.cardId).type === "brave" &&
-            (sp.braveRefs ?? []).length === 0 &&
-            braveCombineCandidates(state, owner, sp.cardId).length > 0,
+            braveCombineCandidates(state, owner, sp.cardId, hostOpts).length > 0 &&
+            (sp.braveCombined === true || targetable.has(sp.instanceId)),
     )
     if (braves.length === 0) {
-        log(state, `${sourceName}：合体させられるスピリット状態のブレイヴがいなかった。`)
+        log(state, `${sourceName}：合体させられるブレイヴがいなかった。`)
         return
     }
     if (state.interactiveTargets && braves.length >= 2 && targetInstanceId === undefined) {
@@ -228,14 +249,18 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
     }
     const brave = (targetInstanceId !== undefined ? braves.find((b) => b.instanceId === targetInstanceId) : undefined) ?? braves[0]!
     // スピリット状態のブレイヴは他のブレイヴの合体先にもなれる（BS13-049イリテバン）ので、
-    // 候補には自分自身が混ざる。自分自身とは合体できないので外す
-    const open = new Set(targetableSpirits(state, owner).map((s) => s.instanceId))
-    const hosts = braveCombineCandidates(state, owner, brave.cardId).filter((id) => id !== brave.instanceId && open.has(id))
+    // 候補には自分自身が混ざる。自分自身とは合体できないので外す。
+    // 合体先として開く種別は hostKinds に従う："ultimate" があるときだけアルティメットも開き、
+    // 無いときは従来どおりスピリットだけ（BS11-078 ブレイヴフラッシュは「自分のスピリット1体に合体させる」）
+    const open = new Set(
+        targetableSpirits(state, owner, () => true, action.hostKinds?.includes("ultimate") ? { kinds: ["spirit", "ultimate"] } : undefined).map((s) => s.instanceId),
+    )
+    const hosts = braveCombineCandidates(state, owner, brave.cardId, hostOpts).filter((id) => id !== brave.instanceId && open.has(id))
     if (state.interactiveTargets && hosts.length >= 2) {
         requestChoice(
             state,
             owner,
-            `${sourceName}：${getCard(brave.cardId).name}を合体させるスピリットを選んでください`,
+            `${sourceName}：${getCard(brave.cardId).name}を合体させるスピリット/アルティメットを選んでください`,
             hosts,
             false,
             { ...action, chosenBraveInstanceId: brave.instanceId },
@@ -245,9 +270,10 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
     }
     const host = battlers(player).find((sp) => sp.instanceId === hosts[0])
     if (!host) {
-        log(state, `${sourceName}：合体させられるスピリットがいなかった。`)
+        log(state, `${sourceName}：合体させられるスピリット/アルティメットがいなかった。`)
         return
     }
+    if (brave.braveCombined === true) unlinkCombinedBrave(state, owner, brave)
     attachBrave(state, owner, host, brave)
 }
 

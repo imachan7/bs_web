@@ -11,12 +11,14 @@ import type {
     CardInstance,
     CardType,
     Color,
+    FamilyFilter,
     LevelDef,
     PlayerId,
 } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveCost } from "../cost"
+import { combineOwnBraveCandidates } from "../summon"
 import { summonVoidToll } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
 import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, costExhaustLocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
@@ -310,15 +312,14 @@ export function activatableAbility(
 // （合体中のブレイヴは、レベルもバトル参加もホストのものを見る）
 // 発生源（スピリット状態のイリテバン）に合体させられる自分のスピリット状態のブレイヴ。
 // 合体条件は発生源をスピリットとして見る（コスト4。2026-10-16 ユーザー確認）
-export function braveCombineOntoSelfCandidates(board: Board, pid: PlayerId, self: CardInstance): CardInstance[] {
+export function braveCombineOntoSelfCandidates(board: Board, pid: PlayerId, self: CardInstance, opts?: { alsoCombinedBraves?: true; braveFamily?: FamilyFilter }): CardInstance[] {
     if ((self.braveRefs ?? []).length > 0 || activeConstraints(board, pid, self).some((c) => c.type === "cantCombine")) return []
-    return board.players[pid].field.spirits.filter(
-        (sp) =>
-            card(sp.cardId).type === "brave" &&
-            sp.instanceId !== self.instanceId &&
-            // 既に他のブレイヴが合体している「塊」は、さらに別のブレイヴを合体させられない（BRAVE.md §12）
-            (sp.braveRefs ?? []).length === 0 &&
-            matchesBraveCondition(board, pid, self, sp.cardId),
+    // 候補の集め方（系統の絞り・スピリット状態＋alsoCombinedBraves なら合体中）は combineOwnBrave と同じ
+    // （shared/summon.ts の combineOwnBraveCandidates。「塊」の除外もそちらが持つ）。
+    // ここでは発生源自身を合体先として、合体条件でさらに絞る
+    // （合体条件は付け替えでも無視できない＝Q5136。発生源自身の無視は matchesBraveCondition が読む）
+    return combineOwnBraveCandidates(board, pid, opts ?? {}).filter(
+        (sp) => sp.instanceId !== self.instanceId && matchesBraveCondition(board, pid, self, sp.cardId),
     )
 }
 
@@ -450,7 +451,7 @@ function activatableAbilityOf(
         if (e.condition === "selfInBattle" && !inBattle) continue
         if (e.condition === "selfAttacking" && board.battle?.attackerInstanceId !== host.instanceId) continue
         if (e.condition === "selfBlocking" && board.battle?.blockerInstanceId !== host.instanceId) continue
-        if (e.action.type === "combineOwnBrave" && e.action.hostSelf && braveCombineOntoSelfCandidates(board, pid, source).length === 0) continue
+        if (e.action.type === "combineOwnBrave" && e.action.hostSelf && braveCombineOntoSelfCandidates(board, pid, source, e.action).length === 0) continue
         if ((e.cost !== undefined || e.action.type === "pay") && !activatedActionResolvable(board, pid, source, e.action)) continue
         // 「ターンに1回」：既定は発生源1体につき1回。onceScope:"name" は同名で1回（キーは server/src/logic/oncePerTurn.ts の onceNameKey と同じ）
         if (e.oncePerTurn) {

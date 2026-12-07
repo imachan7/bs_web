@@ -16,7 +16,7 @@ import type {
 import type { Board, BoardPlayer } from "../board"
 import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
-import { activeConstraints, braveBpBonusZeroFor, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
+import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
 import { grantedColorsOf, instanceSymbolColors, instanceSymbolCount } from "./symbols"
 import { LABELED_KEYWORDS, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { cardNameContains, instMatchesCostFilter, matchesTarget } from "./targetFilter"
@@ -737,15 +737,13 @@ export function matchesBraveCondition(
     const hostIsUltimate = board.players[hostOwnerPid].field.ultimates.includes(host)
     if (hostIsUltimate && !braveKindTerms(card(braveCardId).braveCondition).some((t) => braveTermKinds(t).includes("ultimate"))) return false
     // 器BI：「合体条件を無視して合体できる」（BS13-X05麒麟星獣リーン）。braveConditionLocked のブレイヴには効かない（BS27-X07。Q20447）
-    const ignored =
-        activeConstraints(board, hostOwnerPid, host).some((c) => c.type === "ignoreBraveCondition" && (c.braveColor === undefined || cardHasColor(card(braveCardId), c.braveColor))) ||
-        extraCombineAllowed(board, hostOwnerPid, host, braveCardId)
+    const ignored = braveConditionIgnored(board, hostOwnerPid, host, braveCardId) || extraCombineAllowed(board, hostOwnerPid, host, braveCardId)
     if (ignored) {
         const locked = card(braveCardId).effects.find((e) => e.kind === "braveConditionLocked")
         if (locked === undefined) return true
         noteCoverage(locked, "braveConditionLocked")
     }
-    const extra = ignoreExtraMinCost ? null : braveExtraMinCostFor(board, hostOwnerPid, host)
+    const extra = ignoreExtraMinCost ? null : braveExtraMinCostFor(board, hostOwnerPid, host, braveCardId)
     if (extra !== null && instCostWithoutBraves(host) < extra.minCost) return false
     const cond = card(braveCardId).braveCondition
     if (cond === undefined) return false

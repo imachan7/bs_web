@@ -5,12 +5,12 @@
 //  依存が一方向になるよう、両者を使う判定は下流のこのファイルへ分ける）
 //
 // 制約は rules.ts と同じ: node 組み込みモジュールを import しないこと（クライアントへバンドルするため）。
-import type { CardData, CardInstance, PlayerId } from "../server/src/type"
+import type { CardData, CardInstance, FamilyFilter, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { effectiveCost } from "./cost"
 import { braveSlotsUsed, extraCombineAllowed } from "./rules/braveExtraCombine"
-import { activeConstraints, timedContentsOn, zoneSpiritEffectsDisabled, isFlashLockedFor, matchesBraveCondition, summonMinCores, battlers } from "./rules"
+import { activeConstraints, timedContentsOn, zoneSpiritEffectsDisabled, isFlashLockedFor, matchesBraveCondition, summonMinCores, battlers, hostKindOf } from "./rules"
 
 // 召喚（type:"summon"）で場に出せるカードか。
 // **ブレイヴは単体で場に出すとスピリットとして扱われる**ので、こちらも true になる（BRAVE.md §1.1）。
@@ -28,7 +28,7 @@ export function isSummonableCardType(type: CardData["type"]): type is "spirit" |
 //   ・自分のフィールドのスピリットで、まだブレイヴが合体していない
 //   ・そのブレイヴの合体条件を満たす
 // 空配列なら合体先が無い（＝スピリット状態でしか召喚できない）
-export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId: string): string[] {
+export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId: string, opts?: { hostKinds?: ("spirit" | "ultimate")[] | undefined; hostUncombinedOnly?: true | undefined }): string[] {
     if (card(braveCardId).type !== "brave") return []
     return battlers(board.players[pid])
         // スピリット状態のブレイヴにはブレイヴを合体できない（2026-10-03 ユーザー指摘。例外はイリテバン自身の効果＝combineOwnBrave hostSelf）
@@ -37,7 +37,30 @@ export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId:
         // 「このスピリットは合体できない」（BS11-X02 滅神星龍ダークヴルム・ノヴァ）
         .filter((host) => !activeConstraints(board, pid, host).some((c) => c.type === "cantCombine"))
         .filter((host) => matchesBraveCondition(board, pid, host, braveCardId))
+        // combineOwnBrave の合体先の絞り（種別・未合体限定。枠の空きは canCombineBraveCount が別に見る）
+        .filter((host) => opts?.hostKinds === undefined || opts.hostKinds.includes(hostKindOf(board, pid, host)))
+        .filter((host) => opts?.hostUncombinedOnly !== true || (host.braveRefs ?? []).length === 0)
         .map((host) => host.instanceId)
+}
+
+// combineOwnBrave で合体させられる自分のブレイヴの一覧：スピリット状態のブレイヴ
+// （ほかのブレイヴが合体している「塊」は除く）＋、alsoCombinedBraves のときは合体中のブレイヴも（付け替え）。
+// 系統の絞り（braveFamily）はカード記載の系統で見る（付与系統は見ない）。
+// ハンドラ（braveActions.ts）・pay の CHECKER・braveCombineOntoSelfCandidates が
+// 同じ候補を見るための共有関数（候補の作り方をここ以外に書かないこと）
+export function combineOwnBraveCandidates(
+    board: Board,
+    pid: PlayerId,
+    action: { braveFamily?: FamilyFilter | undefined; alsoCombinedBraves?: true | undefined },
+): CardInstance[] {
+    const player = board.players[pid]
+    const familyOk = (sp: CardInstance): boolean =>
+        action.braveFamily === undefined || [action.braveFamily].flat().some((f) => card(sp.cardId).family.includes(f))
+    const spiritState = player.field.spirits.filter(
+        (sp) => card(sp.cardId).type === "brave" && (sp.braveRefs ?? []).length === 0 && familyOk(sp),
+    )
+    if (action.alsoCombinedBraves !== true) return spiritState
+    return [...spiritState, ...player.field.combinedBraves.filter((sp) => familyOk(sp))]
 }
 
 // メインステップの交換（BRAVE.md §6.4.1）で、合体中のブレイヴを to へ移せるか。

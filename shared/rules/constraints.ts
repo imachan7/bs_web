@@ -22,7 +22,7 @@ import { card } from "../cardDb"
 import { isEndStepLocked } from "./activation"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, keywordGrantTargetMatches } from "./keywordState"
-import { hostsOf, hasKeyword, instColors, bravesOf, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
+import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
 import { rensaIgnoresCondition } from "./rensa"
@@ -692,15 +692,29 @@ export function cantSpiritStateBrave(board: Board, pid: PlayerId): boolean {
     return false
 }
 
+// ホストが braveCardId の合体条件を無視できるか（ignoreBraveCondition の色・系統の絞りまで見る）。
+// matchesBraveCondition の無視判定と braveExtraMinCostFor が同じ読みを共有する（片方だけ直すとずれる）
+export function braveConditionIgnored(board: Board, hostOwnerPid: PlayerId, host: CardInstance, braveCardId: string): boolean {
+    return activeConstraints(board, hostOwnerPid, host).some(
+        (c) =>
+            c.type === "ignoreBraveCondition" &&
+            (c.braveColor === undefined || cardHasColor(card(braveCardId), c.braveColor)) &&
+            (c.braveFamily === undefined || [c.braveFamily].flat().some((f) => card(braveCardId).family.includes(f))),
+    )
+}
+
 // globalConstraint "opponentBraveConditionMinCost"（BS21-X06 Lv2）：hostOwnerPid の側のブレイヴの合体条件に足される「コストN以上」。
 // 元の条件に加えて満たす必要がある（2026-11-06 ユーザー確認）。複数の発生源があれば最も高い値。
-// 「合体条件を無視して合体できる」ホストは元の条件ごと無視するので足さない（解釈は未確認＝報告事項）
+// そのブレイヴの合体条件を無視できるホストは元の条件ごと無視するので足さない。braveCardId 省略時は
+// 無視の有無だけを見る（分離の入口 braveConditionGate がホスト単位で先に聞く経路。ブレイヴごとの
+// 最終判定は matchesBraveCondition が braveCardId を渡して行う）
 export function braveExtraMinCostFor(
     board: Board,
     hostOwnerPid: PlayerId,
     host: CardInstance,
+    braveCardId?: string,
 ): { minCost: number; sourceOwner: PlayerId } | null {
-    if (activeConstraints(board, hostOwnerPid, host).some((c) => c.type === "ignoreBraveCondition")) return null
+    if (braveCardId !== undefined ? braveConditionIgnored(board, hostOwnerPid, host, braveCardId) : activeConstraints(board, hostOwnerPid, host).some((c) => c.type === "ignoreBraveCondition")) return null
     let found: { minCost: number; sourceOwner: PlayerId } | null = null
     for (const owner of ["p1", "p2"] as PlayerId[]) {
         if (owner === hostOwnerPid) continue

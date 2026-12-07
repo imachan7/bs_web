@@ -1,0 +1,1280 @@
+[
+ {
+  "cardId": "BS29-004",
+  "name": "熱血剣聖リューマン・バーンカラー",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "剣使",
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンする。その中のブレイヴカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv1･Lv2･Lv3\nこのスピリットは、系統：「剣刃」を持つ自分のブレイヴの合体条件を無視して合体できる。\n【合体時】Lv2･Lv3『このスピリットの合体アタック時』\n自分はデッキから1枚ドローし、このスピリットをBP+7000する。",
+  "effects": [
+   {
+    "id": "BS29-004-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 4
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "hand",
+       "pick": {
+        "cardType": "brave"
+       }
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "deckBottom"
+      }
+     ]
+    }
+   },
+   {
+    "kind": "constraint",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "constraint": {
+     "type": "ignoreBraveCondition",
+     "braveFamily": "剣刃"
+    },
+    "id": "BS29-004-e2"
+   },
+   {
+    "id": "BS29-004-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 1
+      },
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "bp",
+         "amount": 7000
+        }
+       ],
+       "duration": "battle",
+       "target": "self"
+      }
+     ]
+    },
+    "whileCombined": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-012",
+  "name": "剣聖魔王ガープ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "剣使",
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nフィールドに系統：「剣刃」を持つ自分のブレイヴがあるとき、さらに、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3\nこのスピリットは、系統：「剣刃」を持つ自分のブレイヴの合体条件を無視して合体できる。\n【合体時】Lv2･Lv3『このスピリットのバトル時』\n自分のトラッシュにある系統：「剣使」を持つスピリットカード/アルティメットカード1枚を手札に戻す。",
+  "effects": [
+   {
+    "id": "BS29-012-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 1
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": {
+         "ownBraves": {
+          "family": "剣刃"
+         }
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "draw",
+        "count": 1
+       }
+      }
+     ]
+    }
+   },
+   {
+    "kind": "constraint",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "constraint": {
+     "type": "ignoreBraveCondition",
+     "braveFamily": "剣刃"
+    },
+    "id": "BS29-012-e2"
+   },
+   {
+    "id": "BS29-012-e3",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "moveCards",
+     "from": "trash",
+     "dest": "hand",
+     "count": 1,
+     "pick": {
+      "cardType": [
+       "spirit",
+       "ultimate"
+      ],
+      "family": "剣使"
+     }
+    },
+    "whileCombined": true,
+    "eventTarget": "ignore"
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-019",
+  "name": "剣聖甲蟲テナガコガネ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "剣使",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個を自分のリザーブに置く。\nLv1･Lv2･Lv3\nこのスピリットは、系統：「剣刃」を持つ自分のブレイヴの合体条件を無視して合体できる。\nLv2･Lv3：フラッシュ『お互いのアタックステップ』\nフィールドにある系統：「剣刃」を持つ自分のブレイヴ1つを、合体していない自分のアルティメットに合体できる。",
+  "effects": [
+   {
+    "id": "BS29-019-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "reserve",
+     "count": 1
+    }
+   },
+   {
+    "kind": "constraint",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "constraint": {
+     "type": "ignoreBraveCondition",
+     "braveFamily": "剣刃"
+    },
+    "id": "BS29-019-e2"
+   },
+   {
+    "id": "BS29-019-e3",
+    "kind": "activated",
+    "timing": "flash",
+    "levels": [
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    },
+    "action": {
+     "type": "combineOwnBrave",
+     "alsoCombinedBraves": true,
+     "braveFamily": "剣刃",
+     "hostKinds": [
+      "ultimate"
+     ],
+     "hostUncombinedOnly": true
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-025",
+  "name": "英雄剣聖シグルド",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "剣使",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手の合体していないアルティメット1体を手札に戻す。\nLv1･Lv2･Lv3\nこのスピリットは、系統：「剣刃」を持つ自分のブレイヴの合体条件を無視して合体できる。\nLv2･Lv3：フラッシュ『このスピリットのアタック時』\nターンに1回、フィールドにある系統：「剣刃」を持つ自分のブレイヴ1つを、合体していないこのスピリットに合体させることで、このスピリットは回復する。",
+  "effects": [
+   {
+    "id": "BS29-025-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "return",
+     "to": "hand",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "combined": false
+     }
+    }
+   },
+   {
+    "kind": "constraint",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "constraint": {
+     "type": "ignoreBraveCondition",
+     "braveFamily": "剣刃"
+    },
+    "id": "BS29-025-e2"
+   },
+   {
+    "id": "BS29-025-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "combineOwnBrave",
+      "hostSelf": true,
+      "alsoCombinedBraves": true,
+      "braveFamily": "剣刃"
+     },
+     "then": {
+      "type": "refresh",
+      "target": "self"
+     }
+    },
+    "oncePerTurn": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-032",
+  "name": "剣聖楽師オリヴィエル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "剣使",
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットは、系統：「剣刃」を持つ自分のブレイヴの合体条件を無視して合体できる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nターンに1回、フィールドにある系統：「剣刃」を持つ自分のブレイヴ1つの『このブレイヴの召喚時』効果を発揮できる。\n【合体時】Lv2･Lv3『このスピリットの合体アタック時』\n相手のアルティメット1体を指定する。\nこのターンの間、指定されたアルティメットはブロックできない。",
+  "effects": [
+   {
+    "kind": "constraint",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "constraint": {
+     "type": "ignoreBraveCondition",
+     "braveFamily": "剣刃"
+    },
+    "id": "BS29-032-e1"
+   },
+   {
+    "id": "BS29-032-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "fireEffect",
+     "trigger": "onSummon",
+     "includeCombinedBraves": true,
+     "filter": {
+      "braveInSpiritState": true,
+      "family": "剣刃"
+     }
+    },
+    "oncePerTurn": true
+   },
+   {
+    "id": "BS29-032-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "designate",
+       "side": "opponent",
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      },
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "cantBlock"
+        }
+       ],
+       "duration": "turn",
+       "target": "lastTargets"
+      }
+     ]
+    },
+    "whileCombined": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-039",
+  "name": "剣聖海獣ソードハイドラ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "剣使",
+   "海首"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nコスト3以下の相手のアルティメット1体を破壊する。\nLv1･Lv2･Lv3\nこのスピリットは、系統：「剣刃」を持つ自分のブレイヴの合体条件を無視して合体できる。\nLv2･Lv3：フラッシュ『このスピリットのアタック時』\nターンに1回、フィールドにある系統：「剣刃」を持つ自分のブレイヴ1つを、合体していないこのスピリットに合体させることで、【連鎖】を持つ相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BS29-039-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "cost": {
+       "max": 3
+      }
+     }
+    }
+   },
+   {
+    "kind": "constraint",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "constraint": {
+     "type": "ignoreBraveCondition",
+     "braveFamily": "剣刃"
+    },
+    "id": "BS29-039-e2"
+   },
+   {
+    "id": "BS29-039-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "combineOwnBrave",
+      "hostSelf": true,
+      "alsoCombinedBraves": true,
+      "braveFamily": "剣刃"
+     },
+     "then": {
+      "type": "destroy",
+      "count": 1,
+      "filter": {
+       "keyword": "rensa"
+      }
+     }
+    },
+    "oncePerTurn": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-065",
+  "name": "水星神剣マーキュリーブレイド",
+  "type": "brave",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "合体条件：コスト5以上のアルティメット\n【合体中】\nこのブレイヴをコスト0にする。\n【合体中】【強襲：1】『このアルティメットのアタック時』\nこのアルティメットは、ターンに1回まで、自分のネクサス1つを疲労させることで回復する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト5以上のアルティメット",
+  "braveCondition": {
+   "kind": "ultimate",
+   "minCost": 5
+  },
+  "effects": [
+   {
+    "id": "BS29-065-e1",
+    "kind": "globalConstraint",
+    "levels": null,
+    "whileCombined": true,
+    "constraint": {
+     "type": "braveCostZero",
+     "selfOnly": true
+    }
+   },
+   {
+    "id": "BS29-065-e2",
+    "kind": "keyword",
+    "keyword": "kyoshu",
+    "count": 1,
+    "levels": null,
+    "whileCombined": true,
+    "hostKinds": [
+     "ultimate"
+    ]
+   },
+   {
+    "id": "BS29-065-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "exhaust",
+      "side": "own",
+      "nexusOnly": true,
+      "count": 1
+     },
+     "then": {
+      "type": "refresh",
+      "target": "self"
+     },
+     "limitByKeyword": "kyoshu"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-066",
+  "name": "大地穿つ石剣",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nフィールドにあるシンボルを持たない自分のブレイヴ1つにつき、このネクサスに赤のシンボル1つを追加する。\nLv2\n系統：「剣刃」を持つブレイヴと合体している自分の合体アルティメットのUトリガーがヒットしたとき、自分はデッキから2枚ドローする。この効果はターンに1回しか使えない。",
+  "effects": [
+   {
+    "id": "BS29-066-e1",
+    "kind": "symbolAddGrant",
+    "levels": [
+     1,
+     2
+    ],
+    "target": "self",
+    "color": "red",
+    "counter": {
+     "ownBraves": {
+      "symbolCount": 0
+     }
+    }
+   },
+   {
+    "id": "BS29-066-e2",
+    "kind": "fieldEvent",
+    "event": "ownUTriggerHit",
+    "levels": [
+     2
+    ],
+    "oncePerTurn": true,
+    "onceScope": "name",
+    "subjectFilter": {
+     "kinds": [
+      "ultimate"
+     ],
+     "combined": true,
+     "braveFamily": "剣刃"
+    },
+    "action": {
+     "type": "draw",
+     "count": 2
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-072",
+  "name": "フレイムソウ",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "フラッシュ：\nBP4000以下の相手のスピリット2体を破壊する。\n【連鎖：条件《緑/究極シンボル》】\n(自分の緑/究極シンボルがあるとき、下の効果を続けて発揮する)\n[緑][極]：このターンの間、自分のスピリット/アルティメット1体をBP+10000する。",
+  "effects": [
+   {
+    "id": "BS29-072-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "keyword": "rensa",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 2,
+       "filter": {
+        "maxBp": 4000
+       }
+      },
+      {
+       "type": "if",
+       "rensa": true,
+       "cond": {
+        "allOf": [
+         {
+          "count": {
+           "ownColorSymbols": "green"
+          },
+          "atLeast": 1
+         },
+         {
+          "count": {
+           "ownColorSymbols": "ultimate"
+          },
+          "atLeast": 1
+         }
+        ]
+       },
+       "then": {
+        "type": "timedEffect",
+        "content": [
+         {
+          "type": "bp",
+          "amount": 10000
+         }
+        ],
+        "duration": "turn",
+        "side": "own",
+        "count": 1,
+        "filter": {
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-077",
+  "name": "アルティメットトルネード",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "red",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "フラッシュ：\n相手の合体していないアルティメット1体を疲労させる。\n【連鎖：条件《赤/青/究極シンボル》】\n(自分の赤/青/究極シンボルがあるとき、下の同じ色の効果を続けて発揮する)\n[赤][極]：相手の合体スピリットのブレイヴ1つを破壊する。\n[青][極]：コスト6/7の相手の合体していないアルティメット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BS29-077-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "keyword": "rensa",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "exhaust",
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "ultimate"
+        ],
+        "combined": false
+       }
+      },
+      {
+       "type": "if",
+       "rensa": true,
+       "cond": {
+        "allOf": [
+         {
+          "count": {
+           "ownColorSymbols": "red"
+          },
+          "atLeast": 1
+         },
+         {
+          "count": {
+           "ownColorSymbols": "ultimate"
+          },
+          "atLeast": 1
+         }
+        ]
+       },
+       "then": {
+        "type": "destroyBrave"
+       }
+      },
+      {
+       "type": "if",
+       "rensa": true,
+       "cond": {
+        "allOf": [
+         {
+          "count": {
+           "ownColorSymbols": "blue"
+          },
+          "atLeast": 1
+         },
+         {
+          "count": {
+           "ownColorSymbols": "ultimate"
+          },
+          "atLeast": 1
+         }
+        ]
+       },
+       "then": {
+        "type": "destroy",
+        "count": 1,
+        "filter": {
+         "kinds": [
+          "ultimate"
+         ],
+         "combined": false,
+         "cost": {
+          "in": [
+           6,
+           7
+          ]
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-079",
+  "name": "ドリームブリザード",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n相手のスピリット1体をデッキの上に戻す。\n【連鎖：条件《黄/究極シンボル》】\n(自分の黄/究極シンボルがあるとき、下の効果を続けて発揮する)\n[黄][極]：このバトルの間、アタックしている自分のスピリット/アルティメットは、そのスピリット/アルティメットより低いLvの相手のスピリット/アルティメットからブロックされない。",
+  "effects": [
+   {
+    "id": "BS29-079-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "keyword": "rensa",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "return",
+       "to": "deckTop",
+       "count": 1
+      },
+      {
+       "type": "if",
+       "rensa": true,
+       "cond": {
+        "allOf": [
+         {
+          "count": {
+           "ownColorSymbols": "yellow"
+          },
+          "atLeast": 1
+         },
+         {
+          "count": {
+           "ownColorSymbols": "ultimate"
+          },
+          "atLeast": 1
+         }
+        ]
+       },
+       "then": {
+        "type": "timedEffect",
+        "content": [
+         {
+          "type": "unblockable",
+          "from": {
+           "kinds": [
+            "spirit",
+            "ultimate"
+           ]
+          },
+          "fromLowerLevelSelf": true,
+          "opponentOnly": true
+         }
+        ],
+        "duration": "battle",
+        "side": "own",
+        "count": 1,
+        "filter": {
+         "attackingOnly": true,
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-083",
+  "name": "インペリアルバースト",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "【バースト：相手の効果によって相手の手札が増えた後】\nコスト5以下の相手のアルティメット1体を破壊する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nコスト4以下の相手のスピリット1体を破壊する。\n【連鎖：条件《赤/究極シンボル》】\n(自分の赤/究極シンボルがあるとき、下の効果を続けて発揮する)\n[赤][極]：相手のネクサス1つを破壊する。",
+  "effects": [
+   {
+    "id": "BS29-083-e1",
+    "kind": "burst",
+    "event": "opponentHandAdded",
+    "byOpponentEffectOnly": true,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "cost": {
+       "max": 5
+      }
+     }
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "BS29-083-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "keyword": "rensa",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "cost": {
+         "max": 4
+        }
+       }
+      },
+      {
+       "type": "if",
+       "rensa": true,
+       "cond": {
+        "allOf": [
+         {
+          "count": {
+           "ownColorSymbols": "red"
+          },
+          "atLeast": 1
+         },
+         {
+          "count": {
+           "ownColorSymbols": "ultimate"
+          },
+          "atLeast": 1
+         }
+        ]
+       },
+       "then": {
+        "type": "destroy",
+        "nexus": "only",
+        "count": 1
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-X02",
+  "name": "大剣聖イーグレン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 9,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "剣使",
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 9000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 11000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "blue",
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から7枚オープンし、その中の系統：「剣使」を持つコスト8以下のスピリットカード/アルティメットカードを、召喚条件を無視して、コストを支払わずに好きなだけ召喚する。\nただし、それらの召喚時効果は発揮されない。残ったカードは破棄する。\n【連鎖：条件《究極シンボル》】\n(自分の究極シンボルがあるとき、下の効果を続けて発揮する)\n[極][極]：自分のトラッシュにある系統：「剣刃」を持つブレイヴカード2枚を手札に戻す。",
+  "effects": [
+   {
+    "id": "BS29-X02-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 7
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "summon",
+       "pick": {
+        "cardType": [
+         "spirit",
+         "ultimate"
+        ],
+        "family": "剣使",
+        "cost": {
+         "max": 8
+        }
+       },
+       "ignoreSummonCondition": true,
+       "noSummonEffects": true,
+       "ask": true
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "trash"
+      },
+      {
+       "type": "if",
+       "rensa": true,
+       "cond": {
+        "count": {
+         "ownColorSymbols": "ultimate"
+        },
+        "atLeast": 2
+       },
+       "then": {
+        "type": "moveCards",
+        "from": "trash",
+        "dest": "hand",
+        "count": 2,
+        "pick": {
+         "cardType": "brave",
+         "family": "剣刃"
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ }
+]

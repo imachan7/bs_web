@@ -453,7 +453,8 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
         ctx.resolve(branch)
         return
     }
-    const rensaColor = met && cond !== undefined && "count" in cond && typeof cond.count === "object" && "ownColorSymbols" in cond.count ? cond.count.ownColorSymbols : undefined
+    // ownColorSymbols は究極シンボル（"ultimate"）も数えられるが、【連鎖】が発揮したときの色は色シンボルのときだけ
+    const rensaColor = met && cond !== undefined && "count" in cond && typeof cond.count === "object" && "ownColorSymbols" in cond.count && cond.count.ownColorSymbols !== "ultimate" ? cond.count.ownColorSymbols : undefined
     // マジックは self が無く、「【連鎖】が発揮したとき」の誘発先も無い
     if (rensaColor !== undefined && self !== null) {
         ctx.resolve({ type: "sequence", actions: [markRensa(branch), { type: "rensaActivated", color: rensaColor, drawFrom: state.drawCount?.[owner] ?? 0 }] })
