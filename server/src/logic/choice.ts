@@ -463,6 +463,9 @@ function resolveChoiceInner(
         const brave = findInstanceAnywhere(state, id)
         if (brave) log(state, `${state.players[info.pid].name}は${getCard(brave.cardId).name}でバトルを継続します。`)
         if (state.winner) return null
+        // 別のホストの「残しますか？」が残っていれば、ここで決着させる（#869）。
+        // finishChoiceResolution（drainResumeStack）でも flush されるが、解決の場で明示する
+        if ((state.pendingBraveKeeps?.length ?? 0) > 0) flushBraveKeeps(state)
         return finishChoiceResolution(state, pending.pid)
     }
 

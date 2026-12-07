@@ -364,7 +364,7 @@ export function detachBravesOnLeaveFree(state: GameState, ownerPid: PlayerId, ho
 // dest：残さないときの行き先＝ホストの行き先（BRAVE.md §6.3.2）
 // noKeep：効果が「ブレイヴはフィールドに残せない」を指定している。確認を出さず、ホストと同じ領域へ（BRAVE.md §6.3.2。BS22-016・062）
 // remainedAction：破壊の確定でブレイヴがフィールドに残ったときにだけ解決するアクション（destroy の ifBraveRemained。破壊のコミット経路だけが渡す。複数のブレイヴが残っても1回だけ）
-export function detachBravesOnLeave(state: GameState, ownerPid: PlayerId, host: CardInstance, deferKeeps = false, dest: BraveLeaveDest = "trash", noKeep = false, remainedAction?: { actorPid: PlayerId; action: EffectAction }): void {
+export function detachBravesOnLeave(state: GameState, ownerPid: PlayerId, host: CardInstance, deferKeeps = false, dest: BraveLeaveDest = "trash", noKeep = false, remainedAction?: NonNullable<DestroyContext["braveRemainedAction"]>): void {
     const player = state.players[ownerPid]
     const braves = bravesOf(player, host)
     if (braves.length === 0) return
@@ -470,7 +470,7 @@ export function flushBraveKeeps(state: GameState): void {
 // コアを置いたブレイヴを、スピリット状態でフィールドへ戻す（支払いは呼び出し元が済ませてある）
 function keepBrave(
     state: GameState,
-    entry: { pid: PlayerId; brave: CardInstance; wasAttacker: boolean; wasBlocker: boolean; remainedAction?: { actorPid: PlayerId; action: EffectAction }; hostInstanceId?: string; keptIds?: string[] },
+    entry: { pid: PlayerId; brave: CardInstance; wasAttacker: boolean; wasBlocker: boolean; remainedAction?: NonNullable<DestroyContext["braveRemainedAction"]>; hostInstanceId?: string; keptIds?: string[] },
     need: number,
 ): void {
     const player = state.players[entry.pid]
@@ -490,8 +490,9 @@ function keepBrave(
     if (state.battle && entry.wasAttacker) state.battle.attackerInstanceId = entry.brave.instanceId
     else if (state.battle && entry.wasBlocker) state.battle.blockerInstanceId = entry.brave.instanceId
     refreshLevelAsOverrides(state)
-    // 破壊した側の「ブレイヴをフィールドに残したとき」（destroy の ifBraveRemained。BS25-074）
-    if (entry.remainedAction) resolveAction(state, entry.remainedAction.actorPid, null, entry.remainedAction.action)
+    // 破壊した側の「ブレイヴをフィールドに残したとき」（destroy の ifBraveRemained。BS25-074）。
+    // 発生源の種別・カードIDも渡す（BS25-074 のドローをマジックのドローとして扱い、BS24-094 の倍ドロー確認が出るように。#869）
+    if (entry.remainedAction) resolveAction(state, entry.remainedAction.actorPid, null, entry.remainedAction.action, undefined, undefined, entry.remainedAction.sourceType, undefined, undefined, entry.remainedAction.sourceCardId)
     // 残すブレイヴが2つ以上なら、どれでバトルを継続するかを持ち主に聞く（#869）
     maybeAskBattleContinue(state, entry, true)
 }
@@ -500,25 +501,31 @@ function keepBrave(
 // バトルが続いているときだけ、全部の「残す／残さない」を決め終わった後に1回聞く（#869。Q19351・Q19352）。
 // 非対話（AI同士・自動解決）は今のまま（最後に残したものが続ける）。
 // 呼ぶのは keepBrave／sendUnkeptBrave の末尾だけ（＝1体の決着がついた直後）で、
-// 同じホストの決着がまだ残っていれば聞かず、最後の1体の決着で聞く
-function maybeAskBattleContinue(
+// 同じホストの決着がまだ残っていれば聞かず、最後の1体の決着で聞く。
+// 残した直後に別の選択待ち（keepBrave の remainedAction 等）が立っているときは、
+// その選択が終わった後で聞くよう再開スタックへ積む（requestTrashReturn と同じ形）。
+// brave は kept のときだけ使う。再開スタックからの呼び出しは kept=false で keptIds に含めて渡す
+export function maybeAskBattleContinue(
     state: GameState,
-    entry: { pid: PlayerId; brave: CardInstance; wasAttacker: boolean; wasBlocker: boolean; hostInstanceId?: string; keptIds?: string[] },
+    entry: { pid: PlayerId; brave?: CardInstance; wasAttacker: boolean; wasBlocker: boolean; hostInstanceId?: string; keptIds?: string[] },
     kept: boolean,
 ): void {
     if (!state.interactiveTargets) return
-    if (state.pendingChoice) return
     if (!entry.wasAttacker && !entry.wasBlocker) return
     if (!state.battle) return
     const hostId = entry.hostInstanceId
     if (hostId === undefined) return
     // 同じホストの決着がまだ残っている（＝「残す／残さない」が未決のブレイヴがある）なら聞かない
     if ((state.pendingBraveKeeps ?? []).some((e) => e.hostInstanceId === hostId)) return
-    const keptIds = [...(entry.keptIds ?? []), ...(kept ? [entry.brave.instanceId] : [])]
+    const keptIds = [...(entry.keptIds ?? []), ...(kept && entry.brave !== undefined ? [entry.brave.instanceId] : [])]
     // 決着のあいだに場を離れたものは候補から外す（残っていなければバトルを継続できない）
     const candidates = keptIds.filter((id) => state.players[entry.pid].field.spirits.some((sp) => sp.instanceId === id))
     if (candidates.length < 2) return
     const role = entry.wasAttacker ? "attacker" : "blocker"
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, action: { type: "askBraveBattleContinueInternal", pid: entry.pid, hostInstanceId: hostId, keptIds, role }, actorPid: entry.pid }])
+        return
+    }
     suspend(state, {
         pid: entry.pid,
         kind: "option",

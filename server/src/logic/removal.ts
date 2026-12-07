@@ -657,6 +657,9 @@ export function commitOrDefer(state: GameState, ownerPid: PlayerId, inst: CardIn
 }
 
 // 戻り値は実際に確定した体数（後の体の誘発で残った体は待機が消えているので数えない）
+// バッチの確定中は「残す」の確認を立てない（deferKeeps）。1体目の確定で順番の質問が
+// 中断すると、2体目の確定が同じ handleAction 内で盤面を変えて中断ガードに触れるため。
+// 確認は全員の確定が終わってから1回だけ flush する（#869 §C の相打ち）。
 function flushDeferredCommits(state: GameState): number {
     const group = state.destroyGroup
     const deferred = group?.deferred ?? []
@@ -665,9 +668,10 @@ function flushDeferredCommits(state: GameState): number {
     for (const d of deferred) {
         const inst = findBattler(state.players[d.pid], d.instanceId)
         if (!inst || !isTrashWaiting(inst)) continue
-        commitPendingDestruction(state, d.pid, inst)
+        commitPendingDestruction(state, d.pid, inst, true)
         n++
     }
+    if (n > 0) flushBraveKeeps(state)
     return n
 }
 
@@ -766,10 +770,13 @@ export function applyCoreDestination(state: GameState, ownerPid: PlayerId, cores
 
 // **順序は「カードをトラッシュへ → コアを移す」**（TIMING_CHART.md §1.5）。
 // 誘発の解決中に復活した／場から居なくなった場合は何もしない
+// deferKeeps：バッチの確定中は「残す」の確認を立てず、呼び出し側が後で flush する
+// （flushDeferredCommits）。まとめて確定する途中で確認の中断を立てないため。
 export function commitPendingDestruction(
     state: GameState,
     ownerPid: PlayerId,
     inst: CardInstance,
+    deferKeeps = false,
 ): void {
     if (!isTrashWaiting(inst)) return
     // ⚠️ ここでは「フィールドに残る／戻る」を試さない。**破壊で誘発した効果の列の1項目**として
@@ -865,8 +872,10 @@ export function commitPendingDestruction(
     delete inst.waiting
     // 合体していたブレイヴを外す（§6.1.1）。**コアを移した後**に呼ぶ：
     // ホストのコアがリザーブに入ってからブレイヴに置くのが正しい順（§6.3.1）
-    detachBravesOnLeave(state, ownerPid, inst, false, "trash", braveCantRemain, commitContext?.braveRemainedAction)
-    separateBravesOverLimit(state)
+    detachBravesOnLeave(state, ownerPid, inst, deferKeeps, "trash", braveCantRemain, commitContext?.braveRemainedAction)
+    // deferKeeps の間は上限超過の分離も見送る（handleAction の出口の settleAfterResolution が呼ぶ）。
+    // ここで分離すると detachBraveByOwnerChoice が確認の中断を立て、同じ違反になるため
+    if (!deferKeeps) separateBravesOverLimit(state)
 }
 
 // globalConstraint "bp0DestroyedToDeckBottom"。発生源は破壊された側から見た相手のフィールドにある
