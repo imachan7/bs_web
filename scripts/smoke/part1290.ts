@@ -403,4 +403,15 @@ console.log("=== F3-6 066-2：剣刃ブレイヴと合体したアルティメ�
     assert(t.players.p1.hand.length === before2, "剣刃でないブレイヴとの合体では引かない")
 }
 
+console.log("=== レビュー修正 BS11-078：hostKinds が無い combineOwnBrave ではアルティメットが合体先に出ない ===")
+{
+    const s = game("fix-078")
+    const brave = put(s, "p1", BRAVE_B, 1) // 合体条件：コスト3以上のアルティメット
+    const ult = put(s, "p1", ULT3, 1) // 合体条件を満たす合体先はこのアルティメットだけ
+    resolveMagic(s, "p1", "BS11-078", "flash")
+    assert(s.players.p1.field.spirits.some((x) => x.instanceId === brave.instanceId), "ブレイヴはスピリット状態のまま")
+    assert(s.players.p1.field.combinedBraves.length === 0, "合体していない")
+    assert((ult.braveRefs ?? []).length === 0, "アルティメットは合体先にならない（「スピリット1体に合体させる」）")
+}
+
 console.log("すべてのチェックに合格しました 🎉（part1290）")

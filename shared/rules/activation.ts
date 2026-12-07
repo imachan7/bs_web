@@ -18,6 +18,7 @@ import type {
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveCost } from "../cost"
+import { combineOwnBraveCandidates } from "../summon"
 import { summonVoidToll } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
 import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, costExhaustLocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
@@ -313,20 +314,13 @@ export function activatableAbility(
 // 合体条件は発生源をスピリットとして見る（コスト4。2026-10-16 ユーザー確認）
 export function braveCombineOntoSelfCandidates(board: Board, pid: PlayerId, self: CardInstance, opts?: { alsoCombinedBraves?: true; braveFamily?: FamilyFilter }): CardInstance[] {
     if ((self.braveRefs ?? []).length > 0 || activeConstraints(board, pid, self).some((c) => c.type === "cantCombine")) return []
-    const familyOk = (sp: CardInstance): boolean => opts?.braveFamily === undefined || [opts.braveFamily].flat().some((f) => card(sp.cardId).family.includes(f))
-    const spiritState = board.players[pid].field.spirits.filter(
-        (sp) =>
-            card(sp.cardId).type === "brave" &&
-            sp.instanceId !== self.instanceId &&
-            // 既に他のブレイヴが合体している「塊」は、さらに別のブレイヴを合体させられない（BRAVE.md §12）
-            (sp.braveRefs ?? []).length === 0 &&
-            familyOk(sp) &&
-            matchesBraveCondition(board, pid, self, sp.cardId),
+    // 候補の集め方（系統の絞り・スピリット状態＋alsoCombinedBraves なら合体中）は combineOwnBrave と同じ
+    // （shared/summon.ts の combineOwnBraveCandidates。「塊」の除外もそちらが持つ）。
+    // ここでは発生源自身を合体先として、合体条件でさらに絞る
+    // （合体条件は付け替えでも無視できない＝Q5136。発生源自身の無視は matchesBraveCondition が読む）
+    return combineOwnBraveCandidates(board, pid, opts ?? {}).filter(
+        (sp) => sp.instanceId !== self.instanceId && matchesBraveCondition(board, pid, self, sp.cardId),
     )
-    if (opts?.alsoCombinedBraves !== true) return spiritState
-    // 付け替え：合体中のブレイヴも候補に足す（合体条件は付け替えでも無視できない＝Q5136。発生源自身の無視は matchesBraveCondition が読む）
-    const combined = board.players[pid].field.combinedBraves.filter((sp) => familyOk(sp) && matchesBraveCondition(board, pid, self, sp.cardId))
-    return [...spiritState, ...combined]
 }
 
 // 起動能力の「〜することで」の後半を解決できるか（COST_MODEL §1。2026-10-16 ユーザー確認：できないなら起動できない）。
