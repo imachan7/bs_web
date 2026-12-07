@@ -1,0 +1,656 @@
+[
+ {
+  "cardId": "BS29-022",
+  "name": "シーホース・タンカー",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 1,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2【スピリットソウル：紫/白】\n自分がアルティメットカードを召喚するとき、このスピリットに[紫]/[白](紫/白のシンボル1つ)を追加する。\nLv2\nこのスピリットの色とシンボルは紫としても扱う。",
+  "effects": [
+   {
+    "id": "BS29-022-e1",
+    "kind": "symbolWhenSummoning",
+    "levels": [
+     1,
+     2
+    ],
+    "color": [
+     "purple",
+     "white"
+    ],
+    "count": 1,
+    "pick": {
+     "cardType": "ultimate"
+    }
+   },
+   {
+    "id": "BS29-022-e2",
+    "kind": "colorAs",
+    "levels": [
+     2
+    ],
+    "colors": [
+     "purple"
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-029",
+  "name": "ブーブラック",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 0,
+  "reduction": [],
+  "family": [
+   "小玩"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2【スピリットソウル：黄】\n自分がアルティメットカードを召喚するとき、このスピリットに[黄](黄のシンボル1つ)を追加する。\nLv2『相手によるこのスピリットの破壊時』\nこのターンの間、相手のスピリット1体をBP-5000する。",
+  "effects": [
+   {
+    "id": "BS29-029-e1",
+    "kind": "symbolWhenSummoning",
+    "levels": [
+     1,
+     2
+    ],
+    "color": "yellow",
+    "count": 1,
+    "pick": {
+     "cardType": "ultimate"
+    }
+   },
+   {
+    "id": "BS29-029-e2",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     2
+    ],
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "optional": false,
+    "action": {
+     "type": "bpMinus",
+     "amount": 5000,
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-056",
+  "name": "毒蛇鎌アルファルド",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1【スピリットソウル：紫】\n自分がアルティメットカードを召喚するとき、このスピリットに[紫](紫のシンボル1つ)を追加する。\n合体条件：コスト3以上のアルティメット\n【合体時】『このアルティメットの合体アタック時』\nBPを比べこのアルティメットだけが破壊されたとき、バトルした相手のスピリット/アルティメット1体を破壊する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 1000
+   }
+  ],
+  "braveConditionText": "コスト3以上のアルティメット",
+  "braveCondition": {
+   "kind": "ultimate",
+   "minCost": 3
+  },
+  "effects": [
+   {
+    "id": "BS29-056-e1",
+    "kind": "symbolWhenSummoning",
+    "levels": [
+     1
+    ],
+    "color": "purple",
+    "count": 1,
+    "pick": {
+     "cardType": "ultimate"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-057",
+  "name": "龍弩ラスタバン",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\n自分のアルティメットに直接合体するように召喚したとき、相手の合体していないスピリット/アルティメット1体のコア1個を相手のリザーブに置く。\nこの効果でスピリット/アルティメットが消滅したとき、自分はデッキから1枚ドローする。\n合体条件：コスト3以上のスピリット/アルティメット\n【合体時】『このスピリット/アルティメットの合体アタック時』\n相手のスピリット1体のコア1個を相手のリザーブに置く。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト3以上のスピリット/アルティメット",
+  "braveCondition": {
+   "kind": [
+    "spirit",
+    "ultimate"
+   ],
+   "minCost": 3
+  },
+  "effects": [
+   {
+    "id": "BS29-057-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "removeCores",
+     "side": "opponent",
+     "from": [
+      "spirit"
+     ],
+     "to": "reserve",
+     "target": "one",
+     "targets": 1,
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-058",
+  "name": "撃爪アダーラ",
+  "type": "brave",
+  "colors": [
+   "green"
+  ],
+  "cost": 2,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1【スピリットソウル：緑】\n自分がアルティメットカードを召喚するとき、このスピリットに[緑](緑のシンボル1つ)を追加する。\n合体条件：コスト3以上のアルティメット\n【合体時】『このアルティメットの合体アタック時』\nBPを比べ相手のスピリット/アルティメットだけを破壊したとき、相手のライフのコア1個を相手のリザーブに置く。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 1000
+   }
+  ],
+  "braveConditionText": "コスト3以上のアルティメット",
+  "braveCondition": {
+   "kind": "ultimate",
+   "minCost": 3
+  },
+  "effects": [
+   {
+    "id": "BS29-058-e1",
+    "kind": "symbolWhenSummoning",
+    "levels": [
+     1
+    ],
+    "color": "green",
+    "count": 1,
+    "pick": {
+     "cardType": "ultimate"
+    }
+   },
+   {
+    "id": "BS29-058-e2",
+    "kind": "triggered",
+    "trigger": "onBattleWin",
+    "heading": "attack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "condition": {
+     "battleOpponentMatches": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    },
+    "action": {
+     "type": "if",
+     "cond": {
+      "self": {
+       "kinds": [
+        "ultimate"
+       ]
+      }
+     },
+     "then": {
+      "type": "lifeCrush",
+      "count": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-061",
+  "name": "星銃フォーマルハウト",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\nBP8000以下の相手のスピリット/アルティメット1体を手札に戻す。\n合体条件：コスト3以上のスピリット/アルティメット\n【合体時】『自分のエンドステップ』\nこのスピリット/アルティメットは回復する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト3以上のスピリット/アルティメット",
+  "braveCondition": {
+   "kind": [
+    "spirit",
+    "ultimate"
+   ],
+   "minCost": 3
+  },
+  "effects": [
+   {
+    "id": "BS29-061-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "action": {
+     "type": "return",
+     "to": "hand",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ],
+      "maxBp": 8000
+     }
+    }
+   },
+   {
+    "id": "BS29-061-e2",
+    "kind": "step",
+    "step": "end",
+    "turn": "own",
+    "levels": null,
+    "whileCombined": true,
+    "action": {
+     "type": "refresh",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-073",
+  "name": "アルティメットリザレクション",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "yellow",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "メイン：\n自分のトラッシュにある系統：「極竜」を持つアルティメットカード1枚を手札に戻す。\nまたは、自分のトラッシュにあるスピリットカード1枚を手札に戻す。\nフラッシュ：\nこのターンの間、スピリット/アルティメット1体をBP+4000する。",
+  "effects": [
+   {
+    "id": "BS29-073-e1",
+    "kind": "magic",
+    "timing": "main",
+    "action": {
+     "type": "chooseActionMode",
+     "modes": [
+      {
+       "label": "トラッシュの系統：「極竜」を持つアルティメットカードを手札に戻す",
+       "actions": [
+        {
+         "type": "moveCards",
+         "from": "trash",
+         "count": 1,
+         "dest": "hand",
+         "pick": {
+          "cardType": "ultimate",
+          "family": "極竜"
+         },
+         "requireCandidate": true
+        }
+       ]
+      },
+      {
+       "label": "トラッシュのスピリットカードを手札に戻す",
+       "actions": [
+        {
+         "type": "moveCards",
+         "from": "trash",
+         "count": 1,
+         "dest": "hand",
+         "pick": {
+          "cardType": "spirit"
+         },
+         "requireCandidate": true
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS29-073-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 4000
+      }
+     ],
+     "duration": "turn",
+     "side": "both",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-074",
+  "name": "ソードブレイカー",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ：\n相手の合体アルティメットのブレイヴ1つを破壊し、自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "BS29-074-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroyBrave",
+       "hostKinds": [
+        "ultimate"
+       ]
+      },
+      {
+       "type": "draw",
+       "count": 1
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-075",
+  "name": "コアロスト",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■アタックしている相手のアルティメット1体のコアを、1個だけになるように相手のリザーブに置く。さらに、ヒットしたカードが紫のカードならガードとする。\nフラッシュ：\nコスト4以下の相手のスピリットすべてのコア1個ずつを相手のリザーブに置く。",
+  "effects": [
+   {
+    "id": "BS29-075-e1",
+    "kind": "magic",
+    "keyword": "triggerCounter",
+    "timing": "triggerCounter",
+    "guardIfHitCard": {
+     "color": "purple"
+    },
+    "action": {
+     "type": "removeCores",
+     "side": "opponent",
+     "from": [
+      "field"
+     ],
+     "to": "reserve",
+     "target": "one",
+     "targets": 1,
+     "count": "all",
+     "leaveAtLeast": 1,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "attackingOnly": true
+     }
+    }
+   },
+   {
+    "id": "BS29-075-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "removeCores",
+     "side": "opponent",
+     "from": [
+      "spirit"
+     ],
+     "to": "reserve",
+     "target": "all",
+     "count": 1,
+     "filter": {
+      "cost": {
+       "max": 4
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-076",
+  "name": "バインディングツリー",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■このターンの間、自分のスピリット1体をBP+10000する。さらに、ヒットしたカードが緑のカードならガードとする。\nフラッシュ：\n相手のスピリット1体を疲労させる。",
+  "effects": [
+   {
+    "id": "BS29-076-e1",
+    "kind": "magic",
+    "keyword": "triggerCounter",
+    "timing": "triggerCounter",
+    "guardIfHitCard": {
+     "color": "green"
+    },
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 10000
+      }
+     ],
+     "duration": "turn",
+     "side": "own",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS29-076-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "exhaust",
+     "count": 1
+    }
+   }
+  ]
+ }
+]
