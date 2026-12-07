@@ -28,7 +28,7 @@ export function isSummonableCardType(type: CardData["type"]): type is "spirit" |
 //   ・自分のフィールドのスピリットで、まだブレイヴが合体していない
 //   ・そのブレイヴの合体条件を満たす
 // 空配列なら合体先が無い（＝スピリット状態でしか召喚できない）
-export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId: string): string[] {
+export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId: string, opts?: { hostKinds?: ("spirit" | "ultimate")[] | undefined; hostUncombinedOnly?: true | undefined }): string[] {
     if (card(braveCardId).type !== "brave") return []
     return battlers(board.players[pid])
         // スピリット状態のブレイヴにはブレイヴを合体できない（2026-10-03 ユーザー指摘。例外はイリテバン自身の効果＝combineOwnBrave hostSelf）
@@ -37,6 +37,9 @@ export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId:
         // 「このスピリットは合体できない」（BS11-X02 滅神星龍ダークヴルム・ノヴァ）
         .filter((host) => !activeConstraints(board, pid, host).some((c) => c.type === "cantCombine"))
         .filter((host) => matchesBraveCondition(board, pid, host, braveCardId))
+        // combineOwnBrave の合体先の絞り（種別・未合体限定。枠の空きは canCombineBraveCount が別に見る）
+        .filter((host) => opts?.hostKinds === undefined || opts.hostKinds.includes(board.players[pid].field.ultimates.includes(host) ? "ultimate" : "spirit"))
+        .filter((host) => opts?.hostUncombinedOnly !== true || (host.braveRefs ?? []).length === 0)
         .map((host) => host.instanceId)
 }
 

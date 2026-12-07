@@ -1102,7 +1102,7 @@ export function validateActivateAbility(
         const payFailure = unpayablePayReason(state, pid, effect.action, getCard(inst.cardId), inst)
         if (payFailure !== null) return `${payFailure}ため、発動できません`
     }
-    if (effect.action.type === "combineOwnBrave" && effect.action.hostSelf && braveCombineOntoSelfCandidates(state, pid, inst).length === 0) {
+    if (effect.action.type === "combineOwnBrave" && effect.action.hostSelf && braveCombineOntoSelfCandidates(state, pid, inst, effect.action).length === 0) {
         return "合体させられるブレイヴがいません"
     }
     if (effect.condition === "selfInBattle") {

@@ -36,13 +36,26 @@ function effectGroupsWithLabel(state: GameState, owner: PlayerId, inst: CardInst
     return groupEffects(entries)
 }
 
+// 合体中のブレイヴ個体への絞り：braveInSpiritState（スピリット状態のブレイヴ）は合体中の個体では
+// 「ブレイヴカードであること」の意味で読む（状態の限定は候補プール側が担う。BS29-032）
+function combinedBraveMatches(state: GameState, owner: PlayerId, inst: CardInstance, filter: ResolvedTargetFilter | undefined, selfInstanceId?: string): boolean {
+    if (filter?.braveInSpiritState !== true) return matchesTarget(state, owner, inst, filter, selfInstanceId)
+    const { braveInSpiritState: _drop, ...rest } = filter
+    return matchesTarget(state, owner, inst, rest as ResolvedTargetFilter, selfInstanceId)
+}
+
 // 候補判定（マジックの使用可否 targetMissing と共用）：自分のスピリットのうち、この fireEffect で発揮させられる効果を持つものがいるか
 export function fireEffectHasCandidate(state: GameState, owner: PlayerId, action: FireEffect): boolean {
     const player = state.players[owner]
     if (action.bunshinOnly) return player.field.spirits.some((s) => bunshinEntries(state, owner, s).length > 0)
     if (action.ofSelf) return true // 発生源自身だけが対象。マジックの使用可否では判定しない
     const filter = action.filter as ResolvedTargetFilter | undefined
-    return player.field.spirits.some((s) => matchesTarget(state, owner, s, filter) && effectGroups(state, owner, s, action).length > 0)
+    if (player.field.spirits.some((s) => matchesTarget(state, owner, s, filter) && effectGroups(state, owner, s, action).length > 0)) return true
+    // includeCombinedBraves：合体中のブレイヴ個体も候補に足す（BS29-032。Q5169）
+    return (
+        action.includeCombinedBraves === true &&
+        player.field.combinedBraves.some((s) => combinedBraveMatches(state, owner, s, filter) && effectGroups(state, owner, s, action).length > 0)
+    )
 }
 
 function groupEffects(entries: Triggered[]): { ids: string[]; label: string }[] {
@@ -127,7 +140,11 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
         // filter（excludeSelf 等）は「すべて」でも尊重する（BS25-017「[冥猫蛇アイニ]以外の自分のスピリットすべて」）
         const allFilter = action.trigger === "onBlock" ? {} : normalizeFilter(ctx, action)
         if (allFilter === SELF_REQUIRED) return
-        let ids = action.instanceIds ?? player.field.spirits.filter((s) => matchesTarget(state, owner, s, allFilter, self?.instanceId) && effectGroups(state, owner, s, action).length > 0).map((s) => s.instanceId)
+        const allPool = action.includeCombinedBraves === true ? [...player.field.spirits, ...player.field.combinedBraves] : player.field.spirits
+        const allMatches = (s: CardInstance): boolean =>
+            (player.field.combinedBraves.includes(s) ? combinedBraveMatches(state, owner, s, allFilter, self?.instanceId) : matchesTarget(state, owner, s, allFilter, self?.instanceId)) &&
+            effectGroups(state, owner, s, action).length > 0
+        let ids = action.instanceIds ?? allPool.filter(allMatches).map((s) => s.instanceId)
         if (ids.length === 0) {
             log(state, `${sourceName}：発揮できる効果を持つ自分のスピリットがいなかった。`)
             return
@@ -168,7 +185,7 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
             }
         }
         for (let i = 0; i < ids.length; i++) {
-            const inst = player.field.spirits.find((s) => s.instanceId === ids[i])
+            const inst = allPool.find((s) => s.instanceId === ids[i])
             if (inst) fire(inst)
             if (state.winner) return
             if (state.pendingChoice) {
@@ -183,11 +200,17 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
     // 『ブロック時』は「このスピリットの」＝与えられた個体自身だけ（選ばない）
     const filter = action.trigger === "onBlock" ? {} : normalizeFilter(ctx, action)
     if (filter === SELF_REQUIRED) return
-    const candidates = action.trigger === "onBlock" ? (self && effectGroups(state, owner, self, action).length > 0 ? [self] : []) : targetableSpirits(
-        state,
-        owner,
-        (s) => matchesTarget(state, owner, s, filter, self?.instanceId) && effectGroups(state, owner, s, action).length > 0 && (!action.soryoOnly || soryoIds(s).length > 0),
-    )
+    const candidates = action.trigger === "onBlock" ? (self && effectGroups(state, owner, self, action).length > 0 ? [self] : []) : [
+        ...targetableSpirits(
+            state,
+            owner,
+            (s) => matchesTarget(state, owner, s, filter, self?.instanceId) && effectGroups(state, owner, s, action).length > 0 && (!action.soryoOnly || soryoIds(s).length > 0),
+        ),
+        // includeCombinedBraves：合体中のブレイヴ個体も選べる（BS29-032。Q5169）
+        ...(action.includeCombinedBraves === true
+            ? player.field.combinedBraves.filter((s) => combinedBraveMatches(state, owner, s, filter, self?.instanceId) && effectGroups(state, owner, s, action).length > 0 && (!action.soryoOnly || soryoIds(s).length > 0))
+            : []),
+    ]
     const chosenId = action.chosenId ?? targetInstanceId
     const inst = chosenId !== undefined ? candidates.find((s) => s.instanceId === chosenId) : candidates.length === 1 || !state.interactiveTargets ? candidates[0] : undefined
     if (inst === undefined) {

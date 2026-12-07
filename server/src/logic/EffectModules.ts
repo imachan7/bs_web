@@ -1183,6 +1183,21 @@ export function countEffectCounter(
     if (counter === "ownBraveSpirits") {
         return state.players[owner].field.spirits.filter((s) => getCard(s.cardId).type === "brave").length
     }
+    // { ownBraves }：スピリット状態のブレイヴ＋合体中のブレイヴすべて（合体先がスピリットでもアルティメットでも数える）。
+    // symbolCount はブレイヴ個体自身のシンボル数（instanceSymbolCount は合体中のブレイヴ個体ではホストを含まない）
+    if (typeof counter === "object" && "ownBraves" in counter) {
+        const spec = counter.ownBraves
+        const player = state.players[owner]
+        const braves = [
+            ...player.field.spirits.filter((s) => getCard(s.cardId).type === "brave"),
+            ...player.field.combinedBraves,
+        ]
+        return braves.filter(
+            (b) =>
+                (spec.symbolCount === undefined || instanceSymbolCount(b) === spec.symbolCount) &&
+                (spec.family === undefined || [spec.family].flat().some((f) => getCard(b.cardId).family.includes(f))),
+        ).length
+    }
     // battlingOpponentCombinedSymbols：self が参加しているバトルの相手側が合体スピリットのときだけそのシンボル数
     if (counter === "battlingOpponentCombinedSymbols") {
         if (!state.battle || !self) return 0

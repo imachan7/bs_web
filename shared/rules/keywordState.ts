@@ -20,6 +20,11 @@ import { instMatchesCostFilter, matchesTarget } from "./targetFilter"
 
 // ---- キーワード・系統の状態判定（盤面の付与効果を考慮する） ----
 
+// 個体の種別（kind:"keyword" の hostKinds 判定。アルティメットは field.ultimates にいる個体）
+export function hostKindOf(board: Board, ownerPid: PlayerId, inst: CardInstance): "spirit" | "ultimate" {
+    return board.players[ownerPid].field.ultimates.includes(inst) ? "ultimate" : "spirit"
+}
+
 // 状態を考慮したキーワード判定：カード静的 ‖ 一時付与（tempKeywords） ‖ 継続付与（keywordGrant）。
 // フィールド上のスピリットを判定する箇所はすべてこちらを使う（手札の神速判定はカード静的な hasKeyword のまま）
 export function spiritHasKeyword(
@@ -46,6 +51,8 @@ export function spiritHasKeyword(
                     e.kind === "keyword" &&
                     e.outsideFieldOnly !== true &&
                     keywordMatches(e.keyword, keyword) &&
+                    // hostKinds があるエントリは合体先の種別が合うときだけ合流する（Q20486）
+                    (e.hostKinds === undefined || e.hostKinds.includes(hostKindOf(board, ownerPid, inst))) &&
                     // 合体中のブレイヴのキーワードは【合体時】のものだけ（BRAVE.md §12 の #8）
                     combinedBraveEntryOk(src, e),
             ),

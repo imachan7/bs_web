@@ -32,6 +32,8 @@ import { refreshOneOwnCandidates } from "./exhaustRefresh"
 import { summonFromHandFreeCandidateMatches } from "../summon"
 import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./moveCards"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
+import { braveCombineCandidates } from "../../../../shared/summon"
+import { braveCombineOntoSelfCandidates } from "../../../../shared/rules/activation"
 import { normalReserveOf } from "../soulCore"
 import { bofuCountFor, findSpiritAny, millCapBonusFor } from "../EffectModules"
 import { pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice } from "../targeting"
@@ -77,7 +79,7 @@ export const PAYABLE_TYPES = [
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "soulCoreToTrash", "treatAsUnblocked", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "endAttackStepAfterBattle", "destroyBrave", "activateBurstIgnoringCondition",
-    "remainOnFieldSelf", "revealOpen",
+    "remainOnFieldSelf", "revealOpen", "combineOwnBrave",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -172,6 +174,20 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         })
     },
     soulCoreToTrash: (state, owner, self, action) => action.type === "soulCoreToTrash" && soulCoreToTrashAllowed(state.players[owner].soulCore, action.from, self?.instanceId),
+    // combineOwnBrave：合体させられるブレイヴと合体先の組が1つでもあること（ハンドラと同じ候補関数で見る）。
+    // hostSelf は発生源自身への合体だけを見る。通常形はブレイヴごとに合体先候補があるか
+    combineOwnBrave: (state, owner, self, action) => {
+        if (action.type !== "combineOwnBrave") return false
+        if (action.hostSelf) return self !== null && braveCombineOntoSelfCandidates(state, owner, self, action).length > 0
+        const player = state.players[owner]
+        const hostOpts = { hostKinds: action.hostKinds, hostUncombinedOnly: action.hostUncombinedOnly }
+        const familyOk = (sp: CardInstance): boolean => action.braveFamily === undefined || [action.braveFamily].flat().some((f) => getCard(sp.cardId).family.includes(f))
+        const spiritState = player.field.spirits.filter(
+            (sp) => getCard(sp.cardId).type === "brave" && (sp.braveRefs ?? []).length === 0 && familyOk(sp),
+        )
+        const pool = action.alsoCombinedBraves === true ? [...spiritState, ...player.field.combinedBraves.filter(familyOk)] : spiritState
+        return pool.some((sp) => braveCombineCandidates(state, owner, sp.cardId, hostOpts).some((id) => id !== sp.instanceId))
+    },
     // discardUnder：発生源のスピリットの下に count 枚あること（BS19-X02）
     discardUnder: (state, owner, self, action) => action.type === "discardUnder" && self !== null && (self.underCards?.length ?? 0) >= action.count,
     setBurstFromHand: (state, owner) => {
