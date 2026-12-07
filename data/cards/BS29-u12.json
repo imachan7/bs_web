@@ -1,0 +1,746 @@
+[
+ {
+  "cardId": "BS29-001",
+  "name": "ドラゴンヘッド",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 0,
+  "reduction": [],
+  "family": [
+   "翼竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   },
+   {
+    "level": 3,
+    "cores": 7,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3：フラッシュ【覚醒】\n自分のスピリットのコアを、好きなだけこのスピリットに置くことができる。\nLv3『このスピリットのアタック時』\nこのスピリットのシンボルを赤のシンボル2つにする。",
+  "effects": [
+   {
+    "id": "BS29-001-e1",
+    "kind": "keyword",
+    "keyword": "awaken",
+    "levels": [
+     1,
+     2,
+     3
+    ]
+   },
+   {
+    "id": "BS29-001-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "symbolSet",
+       "color": "red",
+       "count": 2
+      }
+     ],
+     "duration": "battle",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-006",
+  "name": "メギド・ドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "星将",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP合計13000まで相手のアルティメットを好きなだけ破壊する。\nこの効果で破壊したアルティメット1体につき、自分のトラッシュのコア1個をこのスピリットに置く。\nLv2･Lv3：フラッシュ【覚醒】\n自分のスピリットのコアを、好きなだけこのスピリットに置くことができる。",
+  "effects": [
+   {
+    "id": "BS29-006-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": "any",
+       "budget": {
+        "by": "bp",
+        "amount": 13000
+       },
+       "filter": {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      },
+      {
+       "type": "placeCores",
+       "from": "trash",
+       "to": "spirit",
+       "target": "self",
+       "count": 1,
+       "countCounter": "lastDestroyedCount"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS29-006-e2",
+    "kind": "keyword",
+    "keyword": "awaken",
+    "levels": [
+     2,
+     3
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-009",
+  "name": "堕天騎士マモン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\nカードが下にある相手のスピリット/アルティメット1体につき、自分はデッキから1枚ドローする。\nLv2･Lv3【毒刃：1】『このスピリットのバトル時』\n相手のデッキの上からカード1枚を裏向きで相手のスピリット/アルティメットの下に置く。\n下のカードはそのスピリット/アルティメットがフィールドを離れるとき破棄する。",
+  "effects": [
+   {
+    "id": "BS29-009-e1",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 1,
+     "countCounter": {
+      "opponentSpirits": {
+       "kinds": [
+        "spirit",
+        "ultimate"
+       ],
+       "underCardsMin": 1
+      }
+     }
+    }
+   },
+   {
+    "id": "BS29-009-e2",
+    "kind": "triggered",
+    "keyword": "dokuba",
+    "trigger": "onBattleStart",
+    "eventTarget": "ignore",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeUnder",
+     "count": 1,
+     "countBonusKeyword": "dokuba"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-010",
+  "name": "堕天騎士シン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2【毒刃：2】『相手によるこのスピリットの破壊時』\n相手のデッキの上からカード2枚を裏向きで相手のスピリット/アルティメットの下に置く。\n下のカードはそのスピリット/アルティメットがフィールドを離れるとき破棄する。",
+  "effects": [
+   {
+    "id": "BS29-010-e1",
+    "kind": "triggered",
+    "keyword": "dokuba",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "optional": false,
+    "action": {
+     "type": "placeUnder",
+     "count": 2,
+     "countBonusKeyword": "dokuba"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-015",
+  "name": "ホソアカクワガー",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 1,
+  "reduction": [],
+  "family": [
+   "刃虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "このスピリットカードは、相手のUトリガーによって自分のデッキからトラッシュに置かれたとき、そのUトリガーをガードとする。\nフラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。",
+  "effects": [
+   {
+    "id": "BS29-015-e1",
+    "kind": "uTriggerGuard",
+    "levels": null
+   },
+   {
+    "id": "BS29-015-e2",
+    "kind": "keyword",
+    "keyword": "soku",
+    "levels": null
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-016",
+  "name": "ネコジャラン",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 2,
+  "reduction": [
+   "green",
+   "red",
+   "blue"
+  ],
+  "family": [
+   "遊精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1\nこのスピリットの色とシンボルは青としても扱う。\nLv2\nこのスピリットの色とシンボルは赤としても扱う。",
+  "effects": [
+   {
+    "id": "BS29-016-e1",
+    "kind": "colorAs",
+    "levels": [
+     1
+    ],
+    "colors": [
+     "blue"
+    ]
+   },
+   {
+    "id": "BS29-016-e2",
+    "kind": "colorAs",
+    "levels": [
+     2
+    ],
+    "colors": [
+     "red"
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-017",
+  "name": "タテガミウルフ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2【分身：1】『このスピリットの召喚時』\n自分のデッキの上から1枚を裏向きで自分のフィールドに置き、自分のリザーブのコア1個以上を置くことで、ゲーム終了時まで、そのカードを“コスト0/系統：「分身」/<1>Lv1/BP3000/[緑]”の緑の分身スピリットにする。\n(分身スピリットは合体できず、手札/デッキに戻るとき破棄される)",
+  "effects": [
+   {
+    "id": "BS29-017-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "keyword": "bunshin",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "bunshin",
+     "max": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-020",
+  "name": "神猿エテ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "blue"
+  ],
+  "family": [
+   "遊精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個ずつを、自分の赤/青のスピリットすべてに置く。\n【連鎖：条件《青シンボル》】\n(自分の青シンボルがあるとき、下の効果を続けて発揮する)\n[青]：このターンの間、相手は、相手のフィールドにあるシンボルと同じ色のマジックカードしか使用できない。\nLv2･Lv3『相手のターン』\nコスト9以上の相手のアルティメットすべては回復できない。",
+  "effects": [
+   {
+    "id": "BS29-020-e1",
+    "kind": "triggered",
+    "keyword": "rensa",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "placeCores",
+       "from": "void",
+       "to": "spirit",
+       "target": "all",
+       "count": 1,
+       "filter": {
+        "color": [
+         "red",
+         "blue"
+        ]
+       }
+      },
+      {
+       "type": "if",
+       "rensa": true,
+       "cond": {
+        "count": {
+         "ownColorSymbols": "blue"
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "timedEffect",
+        "content": [
+         {
+          "type": "playerRule",
+          "rule": {
+           "type": "cantUseMagicForPid",
+           "allowColors": "opponentFieldSymbols"
+          }
+         }
+        ],
+        "duration": "turn",
+        "side": "opponent"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS29-020-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     2,
+     3
+    ],
+    "turn": "opponent",
+    "constraint": {
+     "type": "cantRefresh",
+     "side": "opponent",
+     "target": {
+      "kinds": [
+       "ultimate"
+      ],
+      "cost": {
+       "min": 9
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-027",
+  "name": "マラカイト・ドラゴン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "white",
+   "white"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのブロック時』\nこのスピリットがBPを比べ相手のスピリット/アルティメットだけを破壊したとき、相手のライフのコア1個を相手のリザーブに置く。\nLv2･Lv3【超装甲：赤】\nこのスピリットは、相手の赤のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\n【合体時】Lv2･Lv3『相手のアタックステップ』\n系統：「甲竜」を持つ自分のスピリットすべては疲労状態でブロックできる。",
+  "effects": [
+   {
+    "id": "BS29-027-e1",
+    "kind": "triggered",
+    "trigger": "onBattleWin",
+    "heading": "block",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "condition": {
+     "battleOpponentMatches": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    },
+    "action": {
+     "type": "lifeCrush",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS29-027-e2",
+    "kind": "keyword",
+    "keyword": "superArmor",
+    "levels": [
+     2,
+     3
+    ],
+    "colors": [
+     "red"
+    ]
+   },
+   {
+    "id": "BS29-027-e3",
+    "kind": "constraintGrant",
+    "levels": [
+     2,
+     3
+    ],
+    "whileCombined": true,
+    "target": "ownAll",
+    "filter": {
+     "family": "甲竜"
+    },
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "opponent"
+    },
+    "constraint": {
+     "type": "canBlockWhileRested"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-035",
+  "name": "獣士スカイラーク",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 2,
+  "reduction": [
+   "blue"
+  ],
+  "family": [
+   "剣使",
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n系統：「剣使」を持つ自分のスピリット/アルティメットがアタックしたとき、ボイドからコア1個を自分のネクサスに置く。",
+  "effects": [
+   {
+    "id": "BS29-035-e1",
+    "kind": "fieldEvent",
+    "event": "anySpiritAttacked",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "ownOnly": true,
+    "subjectFilter": {
+     "kinds": [
+      "spirit",
+      "ultimate"
+     ],
+     "family": "剣使"
+    },
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "nexus",
+     "target": "one",
+     "count": 1
+    }
+   }
+  ]
+ }
+]

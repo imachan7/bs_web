@@ -852,7 +852,7 @@ function budgetToggleDestroy(
     if (!action.choosing && !state.interactiveTargets) return false
 
     const onField = (id: string): CardInstance | undefined =>
-        state.players[opp].field.spirits.find((sp) => sp.instanceId === id)
+        fieldCandidates(state.players[opp], action.filter).find((sp) => sp.instanceId === id)
     let chosen = [...(action.chosenIds ?? [])]
     if (action.choosing && targetInstanceId !== undefined) {
         chosen = chosen.includes(targetInstanceId)
@@ -873,12 +873,14 @@ function budgetToggleDestroy(
             (sp) => chosen.includes(sp.instanceId) || weightOf(sp) <= left,
             srcColors,
             srcType,
+            "other",
+            action.filter,
         )
         if (candidates.length > 0) {
             suspend(state, {
                 pid: owner,
                 kind: "target",
-                prompt: `${sourceName}：破壊するスピリットを選んでください（選んだものをもう一度押すと外れます）`,
+                prompt: `${sourceName}：破壊する${action.filter?.kinds?.includes("spirit") === false ? "アルティメット" : "スピリット"}を選んでください（選んだものをもう一度押すと外れます）`,
                 candidates: candidates.map((sp) => sp.instanceId),
                 selectedIds: chosen,
                 counter: { label: `${unitLabel}合計`, current: used, max: budget },
@@ -919,7 +921,7 @@ export function budgetDestroyHasTarget(state: GameState, owner: PlayerId, self: 
     const opp = opponentOf(owner)
     const budget = budgetOf(state, owner, self, action, srcType)
     const weightOf = (sp: CardInstance): number => (action.budget!.by === "bp" ? effectiveBp(state, opp, sp) : instBaseCost(sp))
-    return budget > 0 && pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= budget, srcColors, srcType).length >= 1
+    return budget > 0 && pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= budget, srcColors, srcType, "other", action.filter).length >= 1
 }
 
 // 「BP／コスト合計○○まで、相手のスピリットを好きなだけ破壊する」（destroy の budget 軸。ACTION_UNIFY_PLAN §4 PR 8）。
@@ -936,7 +938,7 @@ export function destroyWithinBudget(ctx: ActionCtx, action: DestroyAction): void
     const chosenIds: string[] = []
     const names: string[] = []
     while (remaining > 0) {
-        const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= remaining && !chosenIds.includes(s.instanceId), srcColors, srcType)
+        const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= remaining && !chosenIds.includes(s.instanceId), srcColors, srcType, "other", action.filter)
         if (candidates.length === 0) break
         const target = candidates.reduce((best, s) => {
             if (weightOf(s) !== weightOf(best)) return weightOf(s) > weightOf(best) ? s : best
