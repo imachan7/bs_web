@@ -19,8 +19,10 @@ export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: Card
     return null
 }
 
-// 使用を確定して解決する。カードは呼び出し側がゾーンから抜き、コストも払い済み
-export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", paidCost: boolean, usedVia?: "majutsu", inUse = false, hitCardId?: string): void {
+// 使用を確定して解決する。カードは呼び出し側がゾーンから抜き、コストも払い済み。
+// ultimateInstanceId：【トリガーカウンター】で使われたとき、そのUトリガーをヒットさせたアルティメット（BS29-080-1）。
+// resolveMagic の targetInstanceId として渡し、timedEffect の target:"event" の主語にする
+export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", paidCost: boolean, usedVia?: "majutsu", inUse = false, hitCardId?: string, ultimateInstanceId?: string): void {
     // inUse：余分の支払い待ちの間から使用中に置いてある（magic/freeUseSurcharge.ts）
     if (!inUse) beginMagicUse(state, pid, cardId)
     // 【トリガーカウンター】も通常の使用と同じ記録・誘発の対象（使用時の誘発は flash 扱い）
@@ -28,11 +30,11 @@ export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string
     // マジックミラー用の記録（解決中に書き換わっていれば＝使ったカード自身がマジックミラーなら上書きしない）
     const before = state.lastMagicCast
     state.keishoExcludedCardIds = []
-    resolveMagic(state, pid, cardId, timing, undefined, paidCost, usedVia, hitCardId, true)
+    resolveMagic(state, pid, cardId, timing, ultimateInstanceId, paidCost, usedVia, hitCardId, true)
     if (state.lastMagicCast === before) state.lastMagicCast = { pid, cardId, timing: timing === "triggerCounter" ? "flash" : timing }
     finishMagicUseOrDefer(state)
 }
 
 export const useMagicCardHandler: ActionHandler<"useMagicCard"> = (ctx, action) => {
-    useMagicByEffect(ctx.state, ctx.owner, action.cardId, action.timing, action.paidCost, action.usedVia, action.inUse === true, action.hitCardId)
+    useMagicByEffect(ctx.state, ctx.owner, action.cardId, action.timing, action.paidCost, action.usedVia, action.inUse === true, action.hitCardId, action.ultimateInstanceId)
 }

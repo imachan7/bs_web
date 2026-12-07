@@ -1,0 +1,698 @@
+[
+ {
+  "cardId": "BS29-002",
+  "colors": [
+   "red"
+  ],
+  "cost": 1,
+  "effect": "Lv1･Lv2【スピリットソウル：赤】\n自分がアルティメットカードを召喚するとき、このスピリットに[赤](赤のシンボル1つ)を追加する。\nLv2\nカード名に「オーバーレイ」/「リューマン」と入っている自分の合体アルティメットのUトリガーのヒット効果に書かれた「相手のスピリット」を「相手のスピリット/アルティメット」に変更する。",
+  "effects": [
+   {
+    "color": "red",
+    "count": 1,
+    "id": "BS29-002-e1",
+    "kind": "symbolWhenSummoning",
+    "levels": [
+     1,
+     2
+    ],
+    "pick": {
+     "cardType": "ultimate"
+    }
+   },
+   {
+    "id": "BS29-002-e2",
+    "kind": "targetKindsGrant",
+    "kinds": [
+     "ultimate"
+    ],
+    "levels": [
+     2
+    ],
+    "sourceFilter": {
+     "combined": true,
+     "kinds": [
+      "ultimate"
+     ],
+     "nameContains": [
+      "オーバーレイ",
+      "リューマン"
+     ]
+    },
+    "uTriggerHitOnly": true
+   }
+  ],
+  "family": [
+   "竜人"
+  ],
+  "flash": false,
+  "levels": [
+   {
+    "bp": 1000,
+    "cores": 1,
+    "level": 1
+   },
+   {
+    "bp": 3000,
+    "cores": 3,
+    "level": 2
+   }
+  ],
+  "limited": false,
+  "name": "リューマン・ルクス",
+  "rarity": "",
+  "reduction": [
+   "red"
+  ],
+  "symbol": [
+   "red"
+  ],
+  "type": "spirit"
+ },
+ {
+  "braveCondition": {
+   "kind": [
+    "spirit",
+    "ultimate"
+   ],
+   "minCost": 3
+  },
+  "braveConditionText": "コスト3以上のスピリット/アルティメット",
+  "braveLevels": [
+   {
+    "bp": 3000,
+    "cores": 0,
+    "level": 1
+   }
+  ],
+  "cardId": "BS29-055",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "effect": "Lv1『このブレイヴの召喚時』\nBP4000以下の相手のスピリット1体を破壊する。\n合体条件：コスト3以上のスピリット/アルティメット\n【合体時】『このスピリット/アルティメットの合体アタック時』\n自分はデッキから1枚ドローする。\nこのアルティメットのUトリガーを発揮させないことで、さらに、このアルティメットをBP+7000する。",
+  "effects": [
+   {
+    "action": {
+     "count": 1,
+     "filter": {
+      "maxBp": 4000
+     },
+     "type": "destroy"
+    },
+    "id": "BS29-055-e1",
+    "kind": "triggered",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "trigger": "onSummon"
+   },
+   {
+    "action": {
+     "actions": [
+      {
+       "count": 1,
+       "type": "draw"
+      },
+      {
+       "cost": {
+        "type": "skipHostUTrigger"
+       },
+       "then": {
+        "content": [
+         {
+          "amount": 7000,
+          "type": "bp"
+         }
+        ],
+        "duration": "battle",
+        "target": "self",
+        "type": "timedEffect"
+       },
+       "type": "pay"
+      }
+     ],
+     "type": "sequence"
+    },
+    "id": "BS29-055-e2",
+    "kind": "triggered",
+    "levels": null,
+    "optional": false,
+    "trigger": "onAttack",
+    "whileCombined": true
+   }
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "flash": false,
+  "levels": [
+   {
+    "bp": 3000,
+    "cores": 1,
+    "level": 1
+   }
+  ],
+  "limited": false,
+  "name": "星騎槍ガクルックス",
+  "rarity": "R",
+  "reduction": [
+   "red"
+  ],
+  "symbol": [],
+  "type": "brave"
+ },
+ {
+  "braveCondition": {
+   "kind": [
+    "spirit",
+    "ultimate"
+   ],
+   "minCost": 3
+  },
+  "braveConditionText": "コスト3以上のスピリット/アルティメット",
+  "braveLevels": [
+   {
+    "bp": 3000,
+    "cores": 0,
+    "level": 1
+   }
+  ],
+  "cardId": "BS29-059",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "effect": "Lv1『このブレイヴの召喚時』\n相手は、相手のスピリット2体を疲労させる。\n合体条件：コスト3以上のスピリット/アルティメット\n【合体時】『このスピリット/アルティメットの合体アタック時』\nボイドからコア1個を自分のリザーブに置く。\nこのアルティメットのUトリガーを発揮させないことで、さらに、このアルティメットをBP+7000する。",
+  "effects": [
+   {
+    "action": {
+     "chooserIsTarget": true,
+     "count": 2,
+     "type": "exhaust"
+    },
+    "id": "BS29-059-e1",
+    "kind": "triggered",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "trigger": "onSummon"
+   },
+   {
+    "action": {
+     "actions": [
+      {
+       "count": 1,
+       "from": "void",
+       "to": "reserve",
+       "type": "placeCores"
+      },
+      {
+       "cost": {
+        "type": "skipHostUTrigger"
+       },
+       "then": {
+        "content": [
+         {
+          "amount": 7000,
+          "type": "bp"
+         }
+        ],
+        "duration": "battle",
+        "target": "self",
+        "type": "timedEffect"
+       },
+       "type": "pay"
+      }
+     ],
+     "type": "sequence"
+    },
+    "id": "BS29-059-e2",
+    "kind": "triggered",
+    "levels": null,
+    "optional": false,
+    "trigger": "onAttack",
+    "whileCombined": true
+   }
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "flash": false,
+  "levels": [
+   {
+    "bp": 3000,
+    "cores": 1,
+    "level": 1
+   }
+  ],
+  "limited": false,
+  "name": "星獣槍シリウス",
+  "rarity": "R",
+  "reduction": [
+   "green"
+  ],
+  "symbol": [],
+  "type": "brave"
+ },
+ {
+  "braveCondition": {
+   "kind": "ultimate",
+   "minCost": 3
+  },
+  "braveConditionText": "コスト3以上のアルティメット",
+  "braveLevels": [
+   {
+    "bp": 3000,
+    "cores": 0,
+    "level": 1
+   }
+  ],
+  "cardId": "BS29-063",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "effect": "合体条件：コスト3以上のアルティメット\n【合体時】\nこのブレイヴをコスト0として扱う。\n【合体時】『このアルティメットの合体アタック時』\nこのアルティメットのヒットしたUトリガーを、クリティカルヒットとする。",
+  "effects": [
+   {
+    "constraint": {
+     "selfOnly": true,
+     "type": "braveCostZero"
+    },
+    "id": "BS29-063-e1",
+    "kind": "globalConstraint",
+    "levels": null,
+    "whileCombined": true
+   },
+   {
+    "id": "BS29-063-e2",
+    "kind": "uTriggerForceCritical",
+    "levels": null,
+    "whileCombined": true
+   }
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "flash": false,
+  "levels": [
+   {
+    "bp": 3000,
+    "cores": 1,
+    "level": 1
+   }
+  ],
+  "limited": false,
+  "name": "金星神剣ヴィーナスサーベル",
+  "rarity": "R",
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "type": "brave"
+ },
+ {
+  "cardId": "BS29-080",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "effect": "【トリガーカウンター】\n手札にあるこのマジックカードは、相手のUトリガーがヒットしたとき、ヒット効果発揮前に次の効果を使用できる。\n■ヒットしたカードが黄のカードなら、このターンの間、そのUトリガーをヒットさせた相手のアルティメットは効果すべてを失う。\nフラッシュ：\nこのターンの間、相手のスピリット/アルティメット1体のシンボルを0にする。",
+  "effects": [
+   {
+    "action": {
+     "cond": {
+      "uTriggerHitCard": {
+       "color": "yellow"
+      }
+     },
+     "then": {
+      "content": [
+       {
+        "type": "effectsDisabled"
+       }
+      ],
+      "duration": "turn",
+      "target": "event",
+      "type": "timedEffect"
+     },
+     "type": "if"
+    },
+    "id": "BS29-080-e1",
+    "keyword": "triggerCounter",
+    "kind": "magic",
+    "timing": "triggerCounter"
+   },
+   {
+    "action": {
+     "content": [
+      {
+       "count": 0,
+       "type": "symbolSet"
+      }
+     ],
+     "count": 1,
+     "duration": "turn",
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     },
+     "type": "timedEffect"
+    },
+    "id": "BS29-080-e2",
+    "kind": "magic",
+    "timing": "flash"
+   }
+  ],
+  "family": [],
+  "flash": true,
+  "levels": [],
+  "limited": false,
+  "name": "アブソリュートゼロ",
+  "rarity": "R",
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "symbol": [],
+  "type": "magic"
+ },
+ {
+  "cardId": "BS29-X03",
+  "colors": [
+   "red"
+  ],
+  "cost": 9,
+  "effect": "【召喚条件：自分の赤スピリット1体以上】\nLv3･Lv4･Lv5【大抜刀】『このアルティメットの召喚時』\n自分の手札にあるこのアルティメットと合体可能な系統：「剣刃」を持つブレイヴカード2枚までを、コストを支払わずに召喚する。\nLv3･Lv4･Lv5\nこのアルティメットは、ブレイヴ2つまでと合体できる。\n【合体中】【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットのブレイヴ1つにつき、相手のスピリット1体を破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "effects": [
+   {
+    "action": {
+     "bravesOnly": true,
+     "combinableWithSelf": true,
+     "declinable": true,
+     "familyFilter": "剣刃",
+     "from": "hand",
+     "maxCount": 2,
+     "repeatWhileChosen": true,
+     "type": "summon"
+    },
+    "id": "BS29-X03-e1",
+    "kind": "triggered",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "trigger": "onSummon"
+   },
+   {
+    "constraint": {
+     "limit": 2,
+     "type": "combineLimit"
+    },
+    "id": "BS29-X03-e2",
+    "kind": "constraint",
+    "levels": null,
+    "whileCombined": true
+   },
+   {
+    "action": {
+     "count": 1,
+     "hit": [
+      {
+       "count": 1,
+       "countCounter": "selfBraveCount",
+       "filter": {
+        "kinds": [
+         "spirit"
+        ]
+       },
+       "type": "destroy"
+      }
+     ],
+     "type": "uTrigger"
+    },
+    "id": "BS29-X03-e3",
+    "kind": "triggered",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "trigger": "onAttack",
+    "whileCombined": true
+   }
+  ],
+  "family": [
+   "新生",
+   "剣使",
+   "星竜"
+  ],
+  "flash": false,
+  "levels": [
+   {
+    "bp": 15000,
+    "cores": 1,
+    "level": 3
+   },
+   {
+    "bp": 23000,
+    "cores": 3,
+    "level": 4
+   },
+   {
+    "bp": 30000,
+    "cores": 5,
+    "level": 5
+   }
+  ],
+  "limited": false,
+  "name": "究極輝神アルティメット・オーバーレイ",
+  "rarity": "X",
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "summonCondition": {
+   "atLeast": 1,
+   "count": {
+    "ownSpirits": {
+     "color": "red"
+    }
+   }
+  },
+  "summonConditionText": "自分の赤スピリット1体以上",
+  "symbol": [
+   "ultimate"
+  ],
+  "type": "ultimate"
+ },
+ {
+  "cardId": "BS29-X06",
+  "colors": [
+   "white"
+  ],
+  "cost": 8,
+  "effect": "【召喚条件：自分の白スピリット1体以上】\nLv3･Lv4･Lv5『このアルティメットの召喚時』\n相手のスピリット1体をデッキの下に戻す。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のスピリット/アルティメット1体のコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\n【合体時】Lv4･Lv5\nこのアルティメットのUトリガーは、自分の紫シンボルの数だけ追加で発揮する。",
+  "effects": [
+   {
+    "action": {
+     "count": 1,
+     "to": "deckBottom",
+     "type": "return"
+    },
+    "id": "BS29-X06-e1",
+    "kind": "triggered",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "trigger": "onSummon"
+   },
+   {
+    "action": {
+     "count": 1,
+     "hit": [
+      {
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "spirit",
+         "ultimate"
+        ]
+       },
+       "from": [
+        "field"
+       ],
+       "side": "opponent",
+       "targets": 1,
+       "to": "reserve",
+       "type": "removeCores"
+      }
+     ],
+     "type": "uTrigger"
+    },
+    "id": "BS29-X06-e2",
+    "kind": "triggered",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "trigger": "onAttack"
+   },
+   {
+    "id": "BS29-X06-e3",
+    "kind": "uTriggerRepeat",
+    "levels": [
+     4,
+     5
+    ],
+    "symbolColor": "purple",
+    "whileCombined": true
+   }
+  ],
+  "family": [
+   "新生",
+   "機獣"
+  ],
+  "flash": false,
+  "levels": [
+   {
+    "bp": 14000,
+    "cores": 1,
+    "level": 3
+   },
+   {
+    "bp": 16000,
+    "cores": 2,
+    "level": 4
+   },
+   {
+    "bp": 29000,
+    "cores": 4,
+    "level": 5
+   }
+  ],
+  "limited": false,
+  "name": "アルティメット・グリフォン",
+  "rarity": "X",
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "purple",
+   "purple"
+  ],
+  "summonCondition": {
+   "atLeast": 1,
+   "count": {
+    "ownSpirits": {
+     "color": "white"
+    }
+   }
+  },
+  "summonConditionText": "自分の白スピリット1体以上",
+  "symbol": [
+   "ultimate"
+  ],
+  "type": "ultimate"
+ },
+ {
+  "braveCondition": {
+   "kind": "ultimate",
+   "minCost": 6
+  },
+  "braveConditionText": "コスト6以上のアルティメット",
+  "braveLevels": [
+   {
+    "bp": 5000,
+    "cores": 0,
+    "level": 1
+   }
+  ],
+  "cardId": "BS29-X07",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "effect": "合体条件：コスト6以上のアルティメット\n【合体時】\nこのブレイヴをコスト0として扱う。\n【合体時】『このアルティメットの合体アタック時』\nこのアルティメットのUトリガーでヒットしたカードがすべてコスト4以下のとき、そのヒット効果のかわりに、自分のターン終了時、自分のアルティメット3体を回復させ、アタックステップとエンドステップを順番に1回ずつ行うことができる。\nこの効果はターンに1回しか使えない。",
+  "effects": [
+   {
+    "constraint": {
+     "selfOnly": true,
+     "type": "braveCostZero"
+    },
+    "id": "BS29-X07-e1",
+    "kind": "globalConstraint",
+    "levels": null,
+    "whileCombined": true
+   },
+   {
+    "action": {
+     "action": {
+      "actions": [
+       {
+        "count": 3,
+        "filter": {
+         "kinds": [
+          "ultimate"
+         ]
+        },
+        "type": "refresh"
+       },
+       {
+        "type": "extraAttackStep"
+       }
+      ],
+      "type": "sequence"
+     },
+     "type": "atTurnEnd"
+    },
+    "id": "BS29-X07-e2",
+    "kind": "uTriggerHitReplace",
+    "levels": null,
+    "maxHitCardCost": 4,
+    "onceScope": "name",
+    "whileCombined": true
+   }
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "flash": false,
+  "levels": [
+   {
+    "bp": 5000,
+    "cores": 1,
+    "level": 1
+   }
+  ],
+  "limited": false,
+  "name": "火星神剣マーズブリンガー",
+  "rarity": "X",
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "symbol": [
+   "red"
+  ],
+  "type": "brave"
+ }
+]

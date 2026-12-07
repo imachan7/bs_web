@@ -18,7 +18,7 @@ import { hasKeywordAtLevel } from "../keywords/kobo"
 import { hasEffectTax, withEffectTax } from "../effectTax"
 import { isOnceNameUsed, markOnceNameUsed } from "../oncePerTurn"
 import { randomId } from "../../../../shared/randomId"
-import { withCounterHitCost } from "../counterHitCost"
+import { withCounterHitCost, withEventTarget } from "../counterHitCost"
 
 // マジックの効果本体の解決。resolveMagic から（無効化されなかったときに）呼ぶ。
 // usedMagicCardIds への記録と emitEvent は resolveMagic 側で済ませてあるので、ここでは行わない
@@ -197,7 +197,7 @@ function magicEntryBlocked(state: GameState, owner: PlayerId, card: CardData, ef
 // 色は magicEffectiveColors を通す（BS15-015吸血令嬢エサルフリーダ Lv1-3。BS15_PLAN.md §7.3）
 // actionOverride＝【分散】で書き換えた action（省略時はエントリの action をそのまま使う）
 function runMagicEntryAction(state: GameState, owner: PlayerId, card: CardData, effect: MagicEntry, targetInstanceId?: string, hitCardId?: string, actionOverride?: EffectAction): void {
-    resolveAction(state, owner, null, markPayConfirmed(withCounterHitCost(actionOverride ?? effect.action, hitCardId === undefined ? undefined : getCard(hitCardId).cost, hitCardId)), targetInstanceId, magicEffectiveColors(state, owner, card), "magic", undefined, undefined, card.cardId)
+    resolveAction(state, owner, null, markPayConfirmed(withCounterHitCost(withEventTarget(actionOverride ?? effect.action, targetInstanceId), hitCardId === undefined ? undefined : getCard(hitCardId).cost, hitCardId)), targetInstanceId, magicEffectiveColors(state, owner, card), "magic", undefined, undefined, card.cardId)
 }
 
 // 選択待ちで止まったマジックの、残りのエントリ1つ（runMagicActions が積む内部専用）

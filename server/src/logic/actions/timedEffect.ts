@@ -1294,6 +1294,20 @@ const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
         placeLastTargets(ctx, action)
         return
     }
+    // target:"event"（BS29-080-1）：解決中の出来事の主語（ヒットさせたアルティメット）に置く。
+    // 主語は action.eventTargetInstanceId で運ぶ（withEventTarget が解決時に印を付ける。ctx.targetInstanceId
+    // は if の中に入ると落ちるため、ctx だけでは読めない。直接 resolveAction された場合は ctx を使う）
+    // 主語がいなければ発揮しない（対象を選ぶ形ではないので聞かない）
+    if (action.target === "event") {
+        const subjectId = action.eventTargetInstanceId ?? targetInstanceId
+        const subject = subjectId !== undefined ? findSpiritAny(state, subjectId)?.inst : undefined
+        if (subject === undefined) {
+            log(state, `${sourceName}：対象がいなかった。`)
+            return
+        }
+        log(state, apply(state, owner, subject, action))
+        return
+    }
     if (action.target === "self" && !action.content.some((c) => c.type === "bp")) {
         if (!self) return
         log(state, apply(state, owner, self, action, { ...(ctx.srcInstanceId !== undefined ? { sourceInstanceId: ctx.srcInstanceId } : {}), ...(srcType ? { sourceType: srcType } : {}), ...(srcColors ? { sourceColors: srcColors } : {}) }))

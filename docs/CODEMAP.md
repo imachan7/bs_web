@@ -756,7 +756,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/filter.ts
 
 - `attemptOf`（fn）：耐性判定（EffectModules.resistanceAgainst / isResisted）へ渡す「何をしようとしているか」を
-- `FilterCarrier`（型）：normalizeFilter に渡せるアクションの形。filter を持つアクションはすべてこれを満たす
+- `FilterCarrier`（型）：normalizeFilter に渡せるアクションの形。filter を持つアクションはすべてこれを満たす。
 - `SELF_REQUIRED`（const）：self 相対のBP指定が必要なのに self が不在だったことを表す。
 - `normalizeFilter`（fn）：action.filter を ResolvedTargetFilter へ解決する。
 
@@ -789,6 +789,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/pay.ts
 
 - `PAYABLE_TYPES`（const）：判定表に載っている type だけが pay の cost/then に書ける（scripts/validate-cards.ts が突き合わせる）
+- `hasPendingHostUTrigger`（fn）：pay の成立判定（CHECKER）が使う：待機中のホストの Uトリガーがあるか
+- `removePendingHostUTrigger`（fn）：支払いの本体（logic/uTrigger.ts のハンドラ）が使う：列の早い待機中のホストの Uトリガーを1つ取り除き、そのホストを返す
 - `canPayResolve`（const）：判定表に無い type、または判定に落ちた場合は false
 - `unpayableReason`（fn）：成立しない最初の cost／then の理由を「〜ため」に続く形で返す。全部成立するなら null
 - `unpayableLine`（const）
@@ -962,6 +964,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/counterHitCost.ts
 
 - `withCounterHitCost`（fn）：moveCards の hitCardOnly（「ヒットしたカード1枚を」）も同じ形で、ヒットした札だけを onlyCardIds に置き換える
+- `withEventTarget`（fn）：timedEffect の target:"event"（BS29-080-1）に、解決中の出来事の主語を action 自体へ印付けする。
 
 ## server/src/logic/coverageRecorder.ts
 
@@ -1232,7 +1235,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/magic/effectUse.ts
 
 - `effectMagicUseDenial`（fn）
-- `useMagicByEffect`（fn）：使用を確定して解決する。カードは呼び出し側がゾーンから抜き、コストも払い済み
+- `useMagicByEffect`（fn）：使用を確定して解決する。カードは呼び出し側がゾーンから抜き、コストも払い済み。
 - `useMagicCardHandler`（const）
 
 ## server/src/logic/magic/freeUseSurcharge.ts

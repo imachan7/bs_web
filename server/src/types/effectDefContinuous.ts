@@ -458,9 +458,11 @@ export type EffectDefContinuous =
           id: string
           kind: "targetKindsGrant"
           levels: number[] | null
-          turn: "own"
-          sourceFamily: FamilyFilter
+          turn?: "own" // 省略＝自分のターンの制限なし（BS29-002-2 は Uトリガーのヒット効果の最中に読む）
+          sourceFamily?: FamilyFilter // 旧形（SD27-005）。sourceFilter とどちらか一方
+          sourceFilter?: ResolvedTargetFilter // ヒット効果の発生源（Uトリガーのアルティメット）への絞り込み。nameContains・combined・kinds の既存の軸で見る（BS29-002-2）
           kinds: "ultimate"[]
+          uTriggerHitOnly?: true // 指定時は Uトリガーのヒット効果（段4 で印を付けた action）のときだけ効く（BS29-002-2）
       }
     | {
           // 自分の colorFilter のアルティメットカードの召喚条件を無視する（SD28-007）。バースト効果による召喚には効かない（Q19740）
@@ -973,6 +975,35 @@ export type EffectDefContinuous =
           payUnderCard?: true // 下のカード1枚を破棄することが条件（BS25-069-2）。判定の前に持ち主が確認する（uTrigger.ts）。無ければ効かない
           familyFilter?: FamilyFilter // 置かれた札の系統（配列＝OR）。省略時は系統を問わない
           cardTypeFilter?: CardType[] // 置かれた札の種別。省略時はスピリット/アルティメットの両方
+      }
+    | {
+          // このアルティメットのヒットした Uトリガーを、クリティカルヒットとする（BS29-063-3）。
+          // 段4 で読む：pick を持つ hitBonus の合致数をヒット札の総数にし、uTriggerHitCost の条件を満たしたものとして扱う
+          id: string
+          kind: "uTriggerForceCritical"
+          levels: number[] | null
+          whileCombined?: true
+      }
+    | {
+          // このアルティメットの Uトリガーを、自分の symbolColor のシンボルの数だけ追加で発揮する（BS29-X06-4。Q19359〜Q19362）。
+          // 段6 のあとに数え直して次の Uトリガーを始める。済んだ回数は uTrigger action の uTriggerRepeatCount に持つ
+          id: string
+          kind: "uTriggerRepeat"
+          levels: number[] | null
+          whileCombined?: true
+          symbolColor: Color
+      }
+    | {
+          // このアルティメットの Uトリガーでヒットしたカードがすべて maxHitCardCost 以下（uTriggerHitCost 条件と同じ値。Q20492）のとき、
+          // そのヒット効果（action.hit）のかわりに action をターン終了時に予約する（BS29-X07-3）。hitBonus と段5 の派生は止めない。
+          // onceScope:"name"＝同名でターンに1回（Q20489）。置き換えを選んだときにだけ枠を取る（断っても消費しない）
+          id: string
+          kind: "uTriggerHitReplace"
+          levels: number[] | null
+          whileCombined?: true
+          onceScope?: "name"
+          maxHitCardCost: number
+          action: EffectAction
       }
     | {
           id: string

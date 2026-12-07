@@ -14,6 +14,18 @@ export function withCounterHitCost(a: EffectAction, hitCost: number | undefined,
     return { ...a, filter: { ...rest, cost: { ...rest.cost, max: (rest.cost?.max ?? 0) + maxCostPer.amount * (hitCost ?? 0) } } } as EffectAction
 }
 
+// timedEffect の target:"event"（BS29-080-1）に、解決中の出来事の主語を action 自体へ印付けする。
+// ctx.resolve は targetInstanceId を引き継がない（if／sequence の中に入ると落ちる）ため、
+// 主語は action に載せて運ぶ。主語が無ければそのまま返す。stampUTriggerHit と同じ木走査
+export function withEventTarget(a: EffectAction, targetInstanceId?: string): EffectAction {
+    if (targetInstanceId === undefined) return a
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withEventTarget(x, targetInstanceId)) }
+    if (a.type === "if") return { ...a, then: withEventTarget(a.then, targetInstanceId), ...(a.else !== undefined ? { else: withEventTarget(a.else, targetInstanceId) } : {}) }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withEventTarget(x, targetInstanceId)) })) }
+    if (a.type === "timedEffect" && a.target === "event") return { ...a, eventTargetInstanceId: targetInstanceId }
+    return a
+}
+
 // if の cond 内の uTriggerHitCard（BS28-082）を、ヒットした札で真偽へ置き換える。
 // 合えば allOf:[]（真）、合わなければ／ヒットした札が分からない再入は anyOf:[]（偽）。
 // allOf／anyOf の中も再帰で見る。ほかの cond はそのまま
