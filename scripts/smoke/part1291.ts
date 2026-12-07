@@ -287,3 +287,5 @@ console.log("=== 12. X01-3 動かない→動く：列に並んだ付与を断�
     assert(act(s, "p1", { type: "resolveChoice", option: "手札：テストドロー" }) === null, "マジックを選べる")
     assert(s.players.p1.trashCards.includes(DRAW_MAGIC), "2回目のバトルではマジックが使えた")
 }
+
+console.log("すべてのチェックに合格しました 🎉（part1291）")
