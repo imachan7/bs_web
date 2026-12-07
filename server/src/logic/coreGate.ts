@@ -40,18 +40,21 @@ function ruleFloor(r: CoresProtectedRule, a: CoreRemovalAttempt): number | null 
     return r.leaveAtLeast ?? a.target.cores
 }
 
-export function coreProtectionFloor(state: GameState, a: CoreRemovalAttempt): number | null {
+function protectionFloor(state: GameState, a: CoreRemovalAttempt, numericOnly: boolean): number | null {
     const { ownerPid, target } = a
     let floor: number | null = null
-    const see = (f: number | null) => {
+    const see = (r: CoresProtectedRule) => {
+        // numericOnly のときは全止め（leaveAtLeast の無いルール）を床として数えない
+        if (numericOnly && r.leaveAtLeast === undefined) return
+        const f = ruleFloor(r, a)
         if (f !== null && (floor === null || f > floor)) floor = f
     }
     for (const c of activeConstraints(state, ownerPid, target)) {
-        if (c.type === "coresProtected") see(ruleFloor(c, a))
+        if (c.type === "coresProtected") see(c)
     }
     if (state.battle?.blockerInstanceId === target.instanceId) {
         for (const c of timedBattleContents(state)) {
-            if (c.type === "coresProtected") see(ruleFloor(c, a))
+            if (c.type === "coresProtected") see(c)
         }
     }
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
@@ -68,14 +71,25 @@ export function coreProtectionFloor(state: GameState, a: CoreRemovalAttempt): nu
                 if (c.side === "opponent" && ownerPid === sourcePid) continue
                 if (c.battle === "participants" && !isInCurrentBattle(state, target)) continue
                 if (c.filter !== undefined && !matchesTarget(state, sourcePid, target, c.filter, inst.instanceId)) continue
-                const f = ruleFloor(c, a)
-                if (f === null) continue
+                if (numericOnly && c.leaveAtLeast === undefined) continue
+                if (ruleFloor(c, a) === null) continue
                 noteCoverage(effect, "globalConstraint")
-                see(f)
+                see(c)
             }
         }
     }
     return floor
+}
+
+export function coreProtectionFloor(state: GameState, a: CoreRemovalAttempt): number | null {
+    return protectionFloor(state, a, false)
+}
+
+// 下限（leaveAtLeast）を持つルールだけが張る床（0＝床なし）。全止めのルールは含めない。
+// 「N個より少なくならない」型の床で取り尽くしたかどうかを見る用途（spread の候補判定）で使う。
+// 全止めは対象に取ることを防がないので、そちらは coreProtectionFloor／coreRemovalAllowed 側で見る
+export function coreProtectionLeaveFloor(state: GameState, a: CoreRemovalAttempt): number {
+    return protectionFloor(state, a, true) ?? 0
 }
 
 // 個体の constraint・場全体の globalConstraint・このバトルのブロッカーへの期間つき効果のどれかが、この取り除きを止めるか

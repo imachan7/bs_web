@@ -223,10 +223,10 @@ export function removeCoresToVoid(
     const levelBefore = currentLevel(inst).level
     const removed = Math.min(count, effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer))
     inst.cores -= removed
-    log(
-        state,
-        `${player.name}の${getCard(inst.cardId).name}のコア${removed}個をボイドに置いた。`,
-    )
+    // 0個しか取れなかったときは「コア0個をボイドに置いた」とは書かない（#857）
+    if (removed > 0) {
+        log(state, `${player.name}の${getCard(inst.cardId).name}のコア${removed}個をボイドに置いた。`)
+    }
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
