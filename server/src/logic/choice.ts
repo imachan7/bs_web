@@ -448,6 +448,27 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
+    // 合体中のホストがバトル中に破壊され、ブレイヴを2つ以上残したときの「どちらでバトルを継続しますか」（#869。Q19351・Q19352）。
+    // action は解決せず、選んだブレイヴをバトルのアタッカー／ブロッカーに据える
+    if (pending.braveBattleContinue) {
+        const info = pending.braveBattleContinue
+        const at = option === undefined ? -1 : (pending.options ?? []).indexOf(option)
+        const id = info.instanceIds[at]
+        if (id === undefined) return "選択できない候補です"
+        state.pendingChoice = null
+        if (state.battle) {
+            if (info.role === "attacker") state.battle.attackerInstanceId = id
+            else state.battle.blockerInstanceId = id
+        }
+        const brave = findInstanceAnywhere(state, id)
+        if (brave) log(state, `${state.players[info.pid].name}は${getCard(brave.cardId).name}でバトルを継続します。`)
+        if (state.winner) return null
+        // 別のホストの「残しますか？」が残っていれば、ここで決着させる（#869）。
+        // finishChoiceResolution（drainResumeStack）でも flush されるが、解決の場で明示する
+        if ((state.pendingBraveKeeps?.length ?? 0) > 0) flushBraveKeeps(state)
+        return finishChoiceResolution(state, pending.pid)
+    }
+
     // 器AR（BS13-034）：デッキ破棄効果で破棄されたこのカードを、コストを支払わず召喚するかの確認。action は解決しない
     if (pending.spiritMillFreeSummon) {
         if (option !== undefined && !(pending.options ?? []).includes(option)) {

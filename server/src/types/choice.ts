@@ -202,6 +202,14 @@ export interface PendingChoice {
         pid: PlayerId
         instanceIds: string[]
     }
+    braveBattleContinue?: {
+        // 合体中のホストがバトル中に破壊され、ブレイヴを2つ以上残したとき、どれでバトルを継続するかを聞く（#869。Q19351・Q19352）。
+        // options[i] が instanceIds[i] に対応する。**action は解決しない**。
+        // 選んだブレイヴをバトルのアタッカー／ブロッカーに据える
+        pid: PlayerId
+        instanceIds: string[]
+        role: "attacker" | "blocker"
+    }
     coreDestination?: {
         // 破壊されたスピリットのコアの行き先選び（destroyedCoresToSelf。BS20-X01）。**action は解決しない**。
         // options（PendingChoice 側）の各選択肢が destOptions の同じ添字の行き先に対応する
