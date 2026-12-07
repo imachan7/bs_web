@@ -566,6 +566,8 @@ function collectDestroyTriggers(
         byOpponentEffect,
         ...(burstSourceType !== undefined ? { destroySourceType: burstSourceType } : {}),
         ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}),
+        // 同時破壊グループの全員（target:"destroyedGroup" の return へ bindEventAction が結ぶ。BS29-070）
+        ...(state.destroyGroup ? { destroyedGroupIds: [...state.destroyGroup.memberIds] } : {}),
         families,
         // instAllCosts：破壊されたスピリットの本来のコストに加え、道化師クランの付与コストも含める
         costs: instAllCosts(inst),
@@ -586,6 +588,7 @@ function collectDestroyTriggers(
         ...(ownEffect?.sourceType !== undefined ? { ownEffectSourceType: ownEffect.sourceType } : {}),
         ...(ownEffect?.sourceCardId !== undefined ? { ownEffectSourceCardId: ownEffect.sourceCardId } : {}),
         ...(ownEffect?.sourceInstanceId !== undefined ? { ownEffectSourceInstanceId: ownEffect.sourceInstanceId } : {}),
+        ...(state.destroyGroup ? { destroyedGroupIds: [...state.destroyGroup.memberIds] } : {}),
         families,
         costs: instAllCosts(inst),
     }, undefined, undefined, undefined, undefined, items)

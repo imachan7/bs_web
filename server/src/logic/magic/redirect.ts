@@ -108,6 +108,7 @@ export function askBothSidesRedirect(
     paidCost: boolean,
     triggers: MagicUsedDecision,
     hitCardId?: string,
+    isUse?: boolean,
 ): boolean {
     delete state.magicSideDecision
     if (!state.interactiveTargets) return false
@@ -134,6 +135,7 @@ export function askBothSidesRedirect(
             paidCost,
             triggers,
             ...(hitCardId !== undefined ? { hitCardId } : {}),
+            ...(isUse ? { isUse: true as const } : {}),
         },
         action: { type: "noop" },
         selfInstanceId: found.inst.instanceId,
@@ -171,5 +173,5 @@ export function applyMagicSideChoice(
         const name = source ? getCard(source.cardId).name : "効果"
         log(state, `${name}：${getCard(info.cardId).name}の効果の対象を変更しなかった。`)
     }
-    resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId)
+    resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse)
 }

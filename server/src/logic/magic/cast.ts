@@ -48,6 +48,9 @@ function resolveMagicInner(
     // 通常の使用はundefinedを渡し、前の使用の記録を上書きして消す）
     usedVia?: string,
     hitCardId?: string, // 【トリガーカウンター】が参照するヒットしたカード
+    // この解決が「マジックカードの使用」である印（【分散】用）。doCastMagic と useMagicByEffect だけが true を渡す。
+    // ミラーリピート等の「発揮」は使用ではないので渡さない
+    isUse = false,
 ): void {
     // 解決中のマジック効果（action "if" の magicUsedVia）から読めるように、いまの使用経路を記録する
     if (usedVia !== undefined) state.magicUsedVia = usedVia
@@ -98,6 +101,7 @@ function resolveMagicInner(
                     paidCost,
                     triggers,
                     ...(hitCardId !== undefined ? { hitCardId } : {}),
+                    ...(isUse ? { isUse: true as const } : {}),
                 },
                 action: { type: "noop" },
                 selfInstanceId: negate.inst.instanceId,
@@ -109,8 +113,8 @@ function resolveMagicInner(
         return
     }
 
-    if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers, hitCardId)) return
-    resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers, hitCardId)
+    if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers, hitCardId, isUse)) return
+    resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers, hitCardId, isUse)
 }
 
 // oncePerBattle の magicFreeGrant を「このバトルで1枚使った」として記録する。
@@ -339,7 +343,7 @@ export function doCastMagic(
     if (state.battle) {
         // クライアントが先に選んだ対象は、効果の条件に合うものだけ採用する（usableMagicTarget）
         const target = usableMagicTarget(state, pid, cardId, "flash", targetInstanceId)
-        resolveMagic(state, pid, cardId, "flash", target)
+        resolveMagic(state, pid, cardId, "flash", target, true, undefined, undefined, true)
         if (state.lastMagicCast === beforeLastMagicCast) {
             state.lastMagicCast = {
                 pid,
@@ -354,7 +358,7 @@ export function doCastMagic(
     } else {
         const timing = usedTiming
         const target = usableMagicTarget(state, pid, cardId, timing, targetInstanceId)
-        resolveMagic(state, pid, cardId, timing, target)
+        resolveMagic(state, pid, cardId, timing, target, true, undefined, undefined, true)
         if (state.lastMagicCast === beforeLastMagicCast) {
             state.lastMagicCast = {
                 pid,

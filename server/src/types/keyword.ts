@@ -69,6 +69,7 @@ export type Keyword =
     | "levelup"
     | "onstage" // オンステージ：ラベル専用（LABELED_KEYWORDS）。起動効果（activated の attackInstead）に付ける。デッキの下に戻して手札の指定カードを無償召喚しドロー
     | "dokuba" // 毒刃：BS27。誘発効果（triggered の onBattleStart）の keyword ラベル専用。挙動は action placeUnder と keywordCountBonus（logic/keywords/dokuba.ts）
+    | "bunsan" // 分散：BS29。このスピリットのバトル時、自分が相手のスピリット/アルティメット1体を対象としたマジックカードを使用したとき、その対象をN体にする（Q906〜Q917）。数値は keyword エントリの count。挙動は logic/keywords/bunsan.ts（マジック使用時の対象数の書き換え）
     | "uHand" // Uハンド：BS28。自分の手札にある指定色のバーストカードがバースト条件を満たしたとき、そのバーストを手札から発動できる（logic/keywords/burst.ts）
     | "shorai" // 招雷：『このスピリットのバトル時』バトル終了時に自分を破壊することで、同じ系統の指定コストの
     // スピリットカードを手札から無償召喚する（BS25）。宣言エントリの shoraiCosts がコストの列。挙動は logic/keywords/shorai.ts

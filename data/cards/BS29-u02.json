@@ -1,0 +1,348 @@
+[
+ {
+  "cardId": "BS29-031",
+  "name": "天使ミスエル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンする。その中のマジックカード1枚を手札に加える。残ったカードは破棄する。\nこの効果はターンに1回しか発揮しない。\nLv2【分散：2】『このスピリットのバトル時』\n自分が相手のスピリット/アルティメット1体を対象としたマジックカードを使用したとき、その対象を2体にする。",
+  "effects": [
+   {
+    "id": "BS29-031-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "oncePerTurn": true,
+    "onceScope": "name",
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 4
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "hand",
+       "pick": {
+        "cardType": "magic"
+       }
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "trash"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS29-031-e2",
+    "kind": "keyword",
+    "keyword": "bunsan",
+    "count": 2,
+    "levels": [
+     2
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-033",
+  "name": "天使マーチェル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【分散：2】『このスピリットのバトル時』\n自分が相手のスピリット/アルティメット1体を対象としたマジックカードを使用したとき、その対象を2体にする。\nLv2･Lv3『相手によるこのスピリットの破壊時』\n自分の黄のスピリット/アルティメット1体を疲労させることで、このスピリットは回復状態でフィールドに残る。",
+  "effects": [
+   {
+    "id": "BS29-033-e1",
+    "kind": "keyword",
+    "keyword": "bunsan",
+    "count": 2,
+    "levels": [
+     1,
+     2,
+     3
+    ]
+   },
+   {
+    "id": "BS29-033-e2",
+    "kind": "reviveOnDestroy",
+    "levels": [
+     2,
+     3
+    ],
+    "scope": "self",
+    "when": {
+     "byOpponent": true
+    },
+    "revived": {
+     "rested": false
+    },
+    "cost": {
+     "exhaustOwnOne": {
+      "color": "yellow",
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-X01",
+  "name": "大天使サン・ダルク",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【分散：3】『このスピリットのバトル時』\n自分が相手のスピリット/アルティメット1体を対象としたマジックカードを使用したとき、その対象を3体にする。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのバトルの間、相手のスピリット/アルティメット1体をBP-10000する。\nLv2･Lv3『お互いのアタックステップ』\n【分散】を持つ自分のスピリットすべてに“『このスピリットのバトル時』ターンに1回、自分の手札にあるマジックカード1枚をコストを支払わずに使用できる”を与える。",
+  "effects": [
+   {
+    "id": "BS29-X01-e1",
+    "kind": "keyword",
+    "keyword": "bunsan",
+    "count": 3,
+    "levels": [
+     1,
+     2,
+     3
+    ]
+   },
+   {
+    "id": "BS29-X01-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": -10000
+      }
+     ],
+     "duration": "battle",
+     "side": "opponent",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS29-X01-e3",
+    "kind": "effectGrant",
+    "levels": [
+     2,
+     3
+    ],
+    "target": "ownAll",
+    "keywordFilter": "bunsan",
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    },
+    "granted": {
+     "trigger": "onBattleStart",
+     "oncePerTurn": true,
+     "action": {
+      "type": "magicFreeUseFromHandOrTegamoto",
+      "handOnly": true
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-070",
+  "name": "リズミック音楽堂",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nコスト3以下のスピリットすべては【スピリットソウル】を無いものとして扱い、新たに得ることもない。\nLv2『お互いのアタックステップ』\n【分散】を持つ自分のスピリットが相手によって破壊されたとき、自分はデッキから1枚ドローする。\nその後、破壊されたそのスピリットすべてを手札に戻すことができる。",
+  "effects": [
+   {
+    "id": "BS29-070-e1",
+    "kind": "globalConstraint",
+    "levels": [
+     1,
+     2
+    ],
+    "constraint": {
+     "type": "suppressSpiritSoul",
+     "maxCost": 3
+    }
+   },
+   {
+    "id": "BS29-070-e2",
+    "kind": "fieldEvent",
+    "event": "ownSpiritDestroyed",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "byOpponentOnly": true,
+    "subjectFilter": {
+     "keyword": "bunsan"
+    },
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 1
+      },
+      {
+       "type": "return",
+       "to": "hand",
+       "target": "destroyedGroup",
+       "filter": {
+        "keyword": "bunsan"
+       },
+       "ask": true
+      }
+     ]
+    }
+   }
+  ]
+ }
+]

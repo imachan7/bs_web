@@ -206,6 +206,9 @@ export function fireFieldEventTriggers(
         uTriggerPlacedCardIds?: string[]
         // event: "ownBurstDiscardedByOpponent" 限定：破棄されたバーストの cardId（activateBurstIgnoringCondition の from:"discarded" へ bindEventAction が結ぶ。BS28-040）
         discardedCardIds?: string[]
+        // event: "ownSpiritDestroyed" / "opponentSpiritDestroyed" 限定：この同時破壊グループで破壊された個体すべての instanceId
+        // （target:"destroyedGroup" の return へ bindEventAction が結ぶ。BS29-070。state には書かず、発火時の引数で運ぶ）
+        destroyedGroupIds?: string[]
         // 集める時点（collect）ではなく、frame を処理する時点で「ターンに1回」を消費する（マジック使用時の誘発。決めたあとに不発になった分の枠を使わないため）
         claimOnceAtResolve?: true
         // event: "ownBurstActivated" 限定：発動したバーストのカードのコスト（docs/design/BURST.md）
@@ -1015,17 +1018,36 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
 // action に入れるので、確認の中断や後回しのフレームを挟んでも対象が一緒に運ばれる（CLAUDE.md 設計の3原則の3）
 function bindEventAction(
     effect: { action: EffectAction; placedPick?: CardPick },
-    eventInfo: { eventTargetIds?: string[]; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; lifeReduced?: number; costs?: number[] } | undefined,
+    eventInfo: { eventTargetIds?: string[]; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[] } | undefined,
 ): EffectAction {
-    const action = withDiscardedCard(
-        withEventSubjectCost(
-            withLifeReducedCount(bindEventTargets(effect.action, eventInfo?.eventTargetIds), eventInfo?.lifeReduced),
-            eventInfo?.costs?.[0],
+    const action = withDestroyedGroupIds(
+        withDiscardedCard(
+            withEventSubjectCost(
+                withLifeReducedCount(bindEventTargets(effect.action, eventInfo?.eventTargetIds), eventInfo?.lifeReduced),
+                eventInfo?.costs?.[0],
+            ),
+            eventInfo?.discardedCardIds?.[0],
         ),
-        eventInfo?.discardedCardIds?.[0],
+        eventInfo?.destroyedGroupIds,
     )
     const placed = eventInfo?.uTriggerPlacedCardIds
     return placed === undefined ? action : withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {})))
+}
+
+// 同時破壊グループの個体 id を、target:"destroyedGroup" の return（to:"hand"）へ結ぶ（BS29-070）。
+// 出来事で動いた材料を action に入れて渡す形は withDiscardedCard と同じ（中断・フレームを挟んでも一緒に運ばれる）
+function withDestroyedGroupIds(action: EffectAction, ids: string[] | undefined): EffectAction {
+    if (ids === undefined) return action
+    const bind = (v: unknown): unknown => {
+        if (Array.isArray(v)) return v.map(bind)
+        if (v === null || typeof v !== "object") return v
+        const o = v as Record<string, unknown>
+        const out: Record<string, unknown> = {}
+        for (const [k, x] of Object.entries(o)) out[k] = bind(x)
+        if (out.type === "return" && out.to === "hand" && out.target === "destroyedGroup") out.destroyedGroupIds = ids
+        return out
+    }
+    return bind(action) as EffectAction
 }
 
 // 破棄されたバーストの cardId を、activateBurstIgnoringCondition（from:"discarded"）へ結ぶ（BS28-040-1）。
