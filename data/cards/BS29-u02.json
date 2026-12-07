@@ -325,28 +325,22 @@
      "keyword": "bunsan"
     },
     "action": {
-     "type": "draw",
-     "count": 1
-    }
-   },
-   {
-    "id": "BS29-070-e3",
-    "kind": "fieldEvent",
-    "event": "ownSpiritDestroyed",
-    "levels": [
-     2
-    ],
-    "phase": "attack",
-    "byOpponentOnly": true,
-    "subjectFilter": {
-     "keyword": "bunsan"
-    },
-    "perDestroyed": true,
-    "optional": true,
-    "action": {
-     "type": "return",
-     "to": "hand",
-     "target": "self"
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 1
+      },
+      {
+       "type": "return",
+       "to": "hand",
+       "target": "destroyedGroup",
+       "filter": {
+        "keyword": "bunsan"
+       },
+       "ask": true
+      }
+     ]
     }
    }
   ]

@@ -634,6 +634,9 @@ export function fireTrigger(
             actorPid: owner,
             ...frameWaitingEvent(related, selfInstance),
             ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
+            // 付与エントリの id をフレームに入れて運ぶ。再開側で確認を断ったとき、この id で
+            // 「ターンに1回」の記録を戻す（受け手のカードデータには付与エントリが無いため引き直せない）
+            ...(g.grantId !== undefined ? { grantId: g.grantId } : {}),
             ...(g.grantId !== undefined && state.interactiveTargets ? { confirmPrompt: activationPrompt(selfInstance) } : {}),
         }
     }

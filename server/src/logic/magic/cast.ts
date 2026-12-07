@@ -101,6 +101,7 @@ function resolveMagicInner(
                     paidCost,
                     triggers,
                     ...(hitCardId !== undefined ? { hitCardId } : {}),
+                    ...(isUse ? { isUse: true as const } : {}),
                 },
                 action: { type: "noop" },
                 selfInstanceId: negate.inst.instanceId,
@@ -112,7 +113,7 @@ function resolveMagicInner(
         return
     }
 
-    if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers, hitCardId)) return
+    if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers, hitCardId, isUse)) return
     resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers, hitCardId, isUse)
 }
 

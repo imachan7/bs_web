@@ -839,8 +839,22 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
         : null
     // optional な誘発の残りは、解決ではなく**発動確認から**再開する
     if (frame.confirmPrompt !== undefined) {
-        // 断ったら「同時破壊につき1回」の消費を戻す（次の破壊誘発元の項目で、もう一度確認できる）
-        requestActivationConfirm(state, frame.actorPid ?? pid, frame.confirmPrompt, frame.action, frameSelf, frame.onceClaim ?? (frame.groupOnce !== undefined ? frame.levelRecheck : undefined))
+        // 断ったら「同時破壊につき1回」の消費を戻す（次の破壊誘発元の項目で、もう一度確認できる）。
+        // 付与された誘発（grantId）は、断ったらフレームが運んできた付与エントリの id で
+        // 「ターンに1回」の記録を戻す（受け手のカードデータに付与エントリは無いので onceClaim は使えない）
+        requestActivationConfirm(
+            state,
+            frame.actorPid ?? pid,
+            frame.confirmPrompt,
+            frame.action,
+            frameSelf,
+            frame.onceClaim ??
+                (frame.grantId !== undefined && frame.selfInstanceId !== null
+                    ? { instanceId: frame.selfInstanceId, effectId: frame.grantId }
+                    : frame.groupOnce !== undefined
+                      ? frame.levelRecheck
+                      : undefined),
+        )
         return
     }
     // targetInstanceId / sourceColors / sourceType は fieldEvent 誘発の残りを再開するときだけ入る
