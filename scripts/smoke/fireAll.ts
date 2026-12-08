@@ -402,6 +402,91 @@ function readSummonPathEffects(s: GameState): void {
     }
 }
 
+// aura（常時BP修正）の読み出し。合体・バーストセット・バトル中・アルティメット対象など
+// 通常の readContinuousEffects で満たされない前提を種類ごとに組んで effectiveBp を通す
+function readAuraEffects(s: GameState, card: CardData, selfInst: ReturnType<typeof createInstance> | null, effects: EffectDef[]): void {
+    const p1 = s.players.p1
+    const p2 = s.players.p2
+    const combinedHost = card.type === "brave" && selfInst
+        ? p1.field.spirits.find((sp) => sp.braveRefs?.some((r) => r.instanceId === selfInst.instanceId)) ?? null
+        : null
+    for (const e of effects) {
+        if (e.kind !== "aura" || e.aura.type !== "bp") continue
+        if (e.aura.lentOnly) continue
+        const savedTurn = s.turnPlayer
+        const savedPhase = s.phase
+        const savedBattle = s.battle
+        const savedBurstSet = p1.burstSet
+        const savedBraveRefs = selfInst?.braveRefs
+        let addedOwnUlt = 0
+        let addedOppUlt = 0
+        const turnCond = e.aura.phaseTurn?.turn ?? e.aura.turn
+        if (turnCond) s.turnPlayer = turnCond === "opponent" ? "p2" : "p1"
+        else s.turnPlayer = "p1"
+        const needsBattle =
+            e.aura.heading !== undefined || e.aura.filter?.inBattle === true || e.aura.filter?.attackingOnly === true
+        s.phase = e.aura.phaseTurn?.phase ?? (needsBattle ? "attack" : "main")
+        if (e.whileOwnBurstSet === true || e.aura.condition === "hasOwnBurstSet") p1.burstSet = true
+        if (selfInst && card.type !== "brave" && e.whileCombined === true && !(selfInst.braveRefs?.length)) {
+            const br = CARDS.find((c) => c.type === "brave")
+            if (br) {
+                const tmp = createInstance(br.cardId, s.turn, 0)
+                selfInst.braveRefs = [{ slot: "single", instanceId: tmp.instanceId }]
+            }
+        }
+        if (e.aura.target === "ownAll" && e.aura.filter?.kinds?.includes("ultimate")) {
+            const wantFams = e.aura.filter.family !== undefined ? [e.aura.filter.family].flat() : null
+            const wantCols = e.aura.filter.color !== undefined ? [e.aura.filter.color].flat() : null
+            const ult = CARDS.find(
+                (c) =>
+                    c.type === "ultimate" &&
+                    (!wantFams || wantFams.some((f) => (c.family ?? []).includes(f))) &&
+                    (!wantCols || wantCols.some((col) => c.colors.includes(col))),
+            )
+            if (ult) {
+                putUltimate(s, "p1", ult, maxCores(ult))
+                addedOwnUlt++
+            }
+        }
+        if (
+            typeof e.aura.condition === "object" &&
+            e.aura.condition !== null &&
+            "battleOpponentMatches" in e.aura.condition &&
+            e.aura.condition.battleOpponentMatches.kinds?.includes("ultimate")
+        ) {
+            const oppUlt = CARDS.find((c) => c.type === "ultimate")
+            if (oppUlt) {
+                putUltimate(s, "p2", oppUlt, maxCores(oppUlt))
+                addedOppUlt++
+            }
+        }
+        const oppInst = addedOppUlt > 0 ? p2.field.ultimates[p2.field.ultimates.length - 1] : p2.field.spirits[0]
+        const selfTarget = card.type === "brave" ? (combinedHost ?? selfInst) : selfInst
+        const targets = e.aura.target === "self" ? (selfTarget ? [selfTarget] : []) : [...p1.field.spirits, ...p1.field.ultimates]
+        try {
+            for (const inst of targets) {
+                if (e.aura.heading === "block") {
+                    setBattle(s, oppInst?.instanceId ?? inst.instanceId, inst.instanceId)
+                } else if (needsBattle) {
+                    setBattle(s, inst.instanceId, oppInst?.instanceId ?? null)
+                }
+                effectiveBp(s, "p1", inst)
+            }
+        } finally {
+            s.turnPlayer = savedTurn
+            s.phase = savedPhase
+            s.battle = savedBattle
+            p1.burstSet = savedBurstSet
+            if (selfInst) {
+                if (savedBraveRefs === undefined) delete selfInst.braveRefs
+                else selfInst.braveRefs = savedBraveRefs
+            }
+            for (let i = 0; i < addedOwnUlt; i++) p1.field.ultimates.pop()
+            for (let i = 0; i < addedOppUlt; i++) p2.field.ultimates.pop()
+        }
+    }
+}
+
 // freeSummonFromHand の filter（種別・名前・色・コスト）に合う「破壊される側」のカードを実データから選ぶ。
 // 効果の少ないものを優先する（破壊時誘発が盤面を荒らさないように）
 function freeSummonVictim(self: CardData, entry: Record<string, unknown>): CardData | null {
@@ -522,6 +607,9 @@ for (const card of CARDS) {
             setBattle(bb.s, bb.s.players.p1.field.spirits[0]!.instanceId, target?.instanceId ?? null)
             shoot(`${card.cardId} burst`, () => void activateBurstCard(bb.s, "p1", card.cardId, true), bb.s)
             fired++
+            if (process.env["COV_OUT"] && effects.some((e) => e.kind === "aura" && e.aura.lentOnly)) {
+                for (const inst of [...bb.s.players.p1.field.spirits, ...bb.s.players.p1.field.ultimates]) effectiveBp(bb.s, "p1", inst)
+            }
             const burstAfter = totalCards(bb.s)
             if (burstAfter !== burstBefore) {
                 throw new Error(`カードの総数が変わった（バースト盤面 ${burstBefore} → ${burstAfter}）`)
@@ -683,6 +771,10 @@ for (const card of CARDS) {
             s.turnPlayer = "p1"
             s.phase = "main"
             shoot(`${card.cardId} summon-path`, () => readSummonPathEffects(s), s)
+        }
+        // (6c) aura：合体・バーストセット・バトル中・アルティメット対象などの前提を組んで effectiveBp を読む
+        if (process.env["COV_OUT"] && effects.some((e) => e.kind === "aura")) {
+            shoot(`${card.cardId} aura`, () => readAuraEffects(s, card, selfInst, effects), s)
         }
         const after = totalCards(s)
         if (after !== before) {
