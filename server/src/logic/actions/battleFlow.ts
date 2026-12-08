@@ -302,13 +302,17 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         if (dealt > 0) emitEvent(state, { type: "lifeDamage", pid: opp, amount: dealt })
         if (player.life <= 0 && !state.winner) {
             if (settleLifeZero(state, opp) === "saved") {
-                fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, srcType !== undefined ? { causeType: srcType, lifeReduced: dealt } : { lifeReduced: dealt }, undefined, undefined, undefined, true)
+                // ownLifeLost と同じ扱い（#885 A）：効果の中なら誘発を出口まで遅らせる。
+                // skipBurst を付けない。ownLifeLost 側のバースト判定（同じ事象 ownLifeDamaged）と
+                // 重なるが、宣言済みのバーストは fireBurstOnEvent が二度と聞かない
+                fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, srcType !== undefined ? { causeType: srcType, lifeReduced: dealt } : { lifeReduced: dealt })
                 fireFieldEventTriggers(state, owner, "opponentLifeDamaged")
                 fireFieldEventTriggers(state, opp, "ownLifeLost")
             }
         } else if (dealt > 0) {
             // 相手（opp）から見て「相手（owner）によって自分のライフが減らされたとき」に該当（命の果実）
-            fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, srcType !== undefined ? { causeType: srcType, lifeReduced: dealt } : { lifeReduced: dealt }, undefined, undefined, undefined, true)
+            // ownLifeLost と同じ扱い（#885 A）：skipBurst を付けず、効果の中なら誘発を出口まで遅らせる
+            fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, srcType !== undefined ? { causeType: srcType, lifeReduced: dealt } : { lifeReduced: dealt })
             fireFieldEventTriggers(state, owner, "opponentLifeDamaged")
             fireFieldEventTriggers(state, opp, "ownLifeLost")
             // アルティメットの効果によるライフ減少も同じ出来事で流す（BS28-X06。主体がアルティメットなので subjectFilter.kinds に ultimate を書いたエントリだけが反応する）

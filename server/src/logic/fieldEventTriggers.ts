@@ -876,7 +876,9 @@ export function fireFieldEventTriggers(
         },
     }
     // 【自分のライフ減少後】は原因を問わず減少1回につき1回、ownLifeLost の側で聞く。
-    // 相手起因の本番経路は ownLifeDamaged を skipBurst で呼ぶ（同じ減少で2回聞かないため）
+    // バトルの経路は ownLifeDamaged を skipBurst で呼ぶ（同じ減少で2回聞かないため）。
+    // 効果の経路（lifeCrush）は skipBurst を付けず、ownLifeDamaged 側の判定が先に宣言すれば
+    // ownLifeLost 側は宣言済みで聞き直さない（fireBurstOnEvent の重複防止。#885 A）
     const burstCheck = (): EventBurstCheck =>
         event === "ownLifeLost"
             ? { pid, event: "ownLifeDamaged", ...(eventInfo !== undefined ? { info: eventInfo } : {}) }
