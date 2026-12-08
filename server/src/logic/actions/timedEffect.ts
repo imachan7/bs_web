@@ -237,9 +237,13 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
         if (tryInteractiveTargetChoice(state, owner, self, `${sourceName}：BPを増加するスピリットを選んでください`, candidates, action, null)) return
     }
     if (!target && targetInstanceId === undefined) {
+        // side:"opponent" は相手の陣営から選ぶ（BS27-082 ディフェンスネビュラ。旧：自分の陣営から
+        // 探していたため、【トリガーカウンター】のように対象を渡さない経路では「対象がいなかった」に
+        // なっていた。side が無いときと同じく、相手の陣営から実効BP最大を選ぶ。kinds も渡す：
+        // 省略すると fieldCandidates はスピリットだけになり、アルティメットだけの効果が対象を見失う）
         target =
-            action.side === undefined
-                ? pickEnemyByBp(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType)
+            action.side === undefined || action.side === "opponent"
+                ? pickEnemyByBp(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter.kinds !== undefined ? { kinds: filter.kinds } : undefined)
                 : pickOwnBpTarget(state, owner, filter, self?.instanceId)
         // 自動で選ぶときは自分のスピリットを優先し、いなければ相手のスピリットから選ぶ
         if (!target && action.side === "both") {

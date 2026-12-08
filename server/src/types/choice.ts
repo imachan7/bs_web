@@ -99,6 +99,7 @@ export interface PendingChoice {
         cardId: string
         timing: "main" | "flash" | "triggerCounter"
         targetInstanceId: string | undefined
+        eventTargetInstanceId?: string // 【トリガーカウンター】の出来事の主語（timedEffect target:"event" 用）。確認を挟んでも失わないよう再開側へ運ぶ
         sourceInstanceId: string // 無効化する側の発生源（コストの支払い元）
         paidCost: boolean // 使用者が「コストを支払って」使用したか（BS11-X05 魔導双神ジェミナイズ用。中断をまたいで持ち回す）
         triggers: MagicUsedDecision
@@ -300,6 +301,7 @@ export interface PendingChoice {
         cardId: string
         timing: "main" | "flash"
         targetInstanceId: string | undefined
+        eventTargetInstanceId?: string // magicNegate と同じ（【トリガーカウンター】の出来事の主語）
         sourceInstanceId: string // 魔導書＝確認を出す側の発生源
         ownerPid: PlayerId // 魔導書の持ち主（＝選ぶ人）
         paidCost: boolean // magicNegate と同じ（BS11-X05 用）
@@ -315,6 +317,7 @@ export interface PendingChoice {
         cardId: string
         timing: "main" | "flash" | "triggerCounter"
         targetInstanceId: string | undefined
+        eventTargetInstanceId?: string // magicNegate と同じ（【トリガーカウンター】の出来事の主語）
         sourceInstanceId: string // 再発揮を与えている発生源
         paidCost: boolean // magicNegate と同じ（BS11-X05 用）
         triggers: MagicUsedDecision

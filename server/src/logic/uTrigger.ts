@@ -226,6 +226,11 @@ function stampUTriggerHit(a: EffectAction): EffectAction {
 // 発生源自身か合体中のブレイヴにあって有効か。entryActive が【合体時】（whileCombined）も見る
 function hasUTriggerForceCritical(ctx: ActionCtx, self: CardInstance): boolean {
     const { state, owner } = ctx
+    // 『合体アタック時』に限定：合体してアタックしている間の Uトリガーだけに効く（BS29-063-3）。
+    // whileCombined の継続効果なので、限定しないとアタック時以外の Uトリガー（ブロック時など）にも
+    // 効いてしまう。段4での判定は、置き換え（X07-3）の合体アタック判定と同じ形。F5①の判断待ち
+    // （段3の窓でブレイヴが外れた場合の読み）は変えない
+    if (!(state.battle?.attackerInstanceId === self.instanceId && bravesOf(state.players[owner], self).length > 0)) return false
     for (const source of [self, ...bravesOf(state.players[owner], self)]) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
@@ -394,7 +399,7 @@ const hitLabels = (hits: string[]): string[] => hits.map((id, i) => (hits.filter
 // 置き換え（BS29-X07-3）の質問の前後で2回呼ぶので、質問の前には組み立てない（置き換えを選んだ場合は hit が
 // 発揮されないので、質問の前に数えてしまうと断ったときに hit が出なくなる）。F5① の forceCritical は
 // progress.forceCritical に載せて質問の後まで運ぶ
-function buildUTriggerHitActions(ctx: ActionCtx, action: UTriggerAction, progress: UTriggerProgress, forceCritical: boolean): { hit: EffectAction[]; bonus: EffectAction[] } {
+function buildUTriggerHitActions(ctx: ActionCtx, action: UTriggerAction, progress: UTriggerProgress, forceCritical: boolean, skipOnceRecord = false): { hit: EffectAction[]; bonus: EffectAction[] } {
     const { self, owner, state } = ctx
     if (self === null) return { hit: [], bonus: [] }
     const placed = progress.placed
@@ -407,7 +412,9 @@ function buildUTriggerHitActions(ctx: ActionCtx, action: UTriggerAction, progres
     const onceName = action.hitOncePerGameByName === true ? getCard(self.cardId).name : undefined
     const used = onceName !== undefined && (state.players[owner].usedOncePerGameNames ?? []).includes(onceName)
     if (used) return { hit: [], bonus: [] }
-    if (onceName !== undefined) {
+    // 置き換え（BS29-X07-3）で hit が発揮されないときは記録を使わない：置き換えたのに「ゲーム中1回」を
+    // 使ってしまうと、次のヒットで hit が出なくなる。断った・条件が崩れて hit が発揮されるときは記録する
+    if (onceName !== undefined && !skipOnceRecord) {
         const names = state.players[owner].usedOncePerGameNames ?? []
         state.players[owner].usedOncePerGameNames = [...names, onceName]
     }
@@ -432,7 +439,9 @@ function uTriggerHitReplace(ctx: ActionCtx, action: UTriggerAction, progress: UT
     const replace = uTriggerHitReplaceEffect(ctx, self)
     // 置き換えの発生源が場を離れるなどして条件が崩れたら、置き換えなしの通常の段4 へ（断ったのと同じ扱い）
     const stillOk = replace !== null && stillOnField(ctx, self, progress) && progress.guardedAll !== true
-    const { hit, bonus } = buildUTriggerHitActions(ctx, action, next, progress.forceCritical === true)
+    // 置き換えるときは hit が発揮されないので、同名ゲーム中1回の記録は使わない（skipOnceRecord）。
+    // hitBonus は置き換えても残るので、bonus の組み立て自体は行う
+    const { hit, bonus } = buildUTriggerHitActions(ctx, action, next, progress.forceCritical === true, accept && stillOk && replace !== null)
     const reversed = timedContentsOn(ctx.state, self).some((c) => c.type === "uTriggerHitReversed")
     if (accept && stillOk && replace !== null) {
         if (replace.effect.onceScope === "name") markOnceUsed(state, owner, replace.source, replace.effect, "triggeredUsedTurn")

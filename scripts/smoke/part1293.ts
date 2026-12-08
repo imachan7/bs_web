@@ -38,6 +38,10 @@ const X03 = "BS29-X03" // 究極輝神アルティメット・オーバーレイ
 const X06 = "BS29-X06" // アルティメット・グリフォン
 const X07 = "BS29-X07" // 火星神剣マーズブリンガー
 const M080 = "BS29-080" // アブソリュートゼロ
+const B076 = "BS29-076" // バインディングツリー
+const N082 = "BS27-082" // ディフェンスネビュラ
+const S048 = "BS29-048" // アルティメット・シリマナイト
+const C065 = "BS28-065" // アルティメット・シーザー
 
 function game(seed: string, interactive = false): GameState {
     const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "white", p2: "red" })
@@ -117,6 +121,11 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(X06).name === "アルティメット・グリフォン", "X06はアルティメット・グリフォン")
     assert(getCard(X07).name === "火星神剣マーズブリンガー", "X07は火星神剣マーズブリンガー")
     assert(getCard(M080).name === "アブソリュートゼロ", "080はアブソリュートゼロ")
+    assert(getCard(B076).name === "バインディングツリー", "076はバインディングツリー")
+    assert(getCard(N082).name === "ディフェンスネビュラ", "082はディフェンスネビュラ")
+    assert(getCard(S048).name === "アルティメット・シリマナイト", "048はアルティメット・シリマナイト")
+    assert(getCard(C065).name === "アルティメット・シーザー", "065はアルティメット・シーザー")
+    assert(JSON.stringify(getCard(C065).effects).includes("hitOncePerGameByName"), "065のUトリガーは同名ゲーム中1回")
     assert(JSON.stringify(getCard(B055).effects).includes("skipHostUTrigger"), "055-3は skipHostUTrigger の pay")
     assert(JSON.stringify(getCard(B059).effects).includes("skipHostUTrigger"), "059-3は skipHostUTrigger の pay")
     assert(getCard(X07).effects.some((e) => e.kind === "uTriggerHitReplace"), "X07-3は uTriggerHitReplace")
@@ -568,6 +577,81 @@ console.log("=== F5④ 動く：1枚で止めることもできる ===")
     assert(s.pendingChoice === null, "召喚が終わった")
     assert(x03.braveRefs?.length === 1, "X03に1枚のブレイヴが合体した")
     assert(s.players.p1.hand.length === 2, "手札にブレイヴが2枚残った")
+}
+
+console.log("=== F5② ①：バインディングツリーは対象を聞いて自分のスピリットにBP+10000、ディフェンスネビュラはヒットさせたアルティメットにBP-10000 ===")
+{
+    const s = game("part1293-f52-d", true)
+    s.players.p2.hand = [B076, N082]
+    const x06 = put(s, "p1", X06, 2)
+    const target = put(s, "p2", VANILLA, 4)
+    const other = put(s, "p2", VANILLA, 4)
+    attack(s, "p1", x06)
+    // カウンターの窓：2枚あるのでカード名で選ぶ
+    answerOptionContaining(s, "p2", "バインディングツリー")
+    answerOptionContaining(s, "p2", "支払う")
+    // 自分のスピリットが2体いるので対象を聞かれる（聞かずに空振りするのがレビュー指摘の不具合）
+    answerTarget(s, "p2", target.instanceId)
+    assert(bpBuffOf(s, target) === 10000, "バインディングツリーで選んだ自分のスピリットにBP+10000が付いた")
+    // 窓が戻るのでディフェンスネビュラも使う（残り1枚なので選択肢は「発動する」）
+    answerOptionContaining(s, "p2", "発動する")
+    answerOptionContaining(s, "p2", "支払う")
+    assert(bpBuffOf(s, x06) === -10000, "ディフェンスネビュラでヒットさせたアルティメットにBP-10000が付いた")
+    // ヒット効果：相手のスピリット1体のコア1個をリザーブへ。候補が2体いるので聞かれる
+    answerTarget(s, "p1", target.instanceId)
+    assert(target.cores === 3, "ヒット効果で選んだスピリットのコアが1個減った")
+    assert(other.cores === 4, "選ばなかったスピリットのコアは減っていない")
+}
+
+console.log("=== F5① 動かない：063合体時でも、ブロック時のUトリガーではクリティカルにならない ===")
+{
+    const s = game("part1293-f51-e")
+    s.turnPlayer = "p2"
+    s.players.p2.deck = [MAGIC2, ...Array.from({ length: 39 }, () => VANILLA)]
+    const sil = put(s, "p1", S048, 1)
+    putCombined(s, "p1", sil, B063)
+    const attacker = put(s, "p2", VANILLA, 1)
+    attack(s, "p2", attacker)
+    assert(declareBlock(s, "p1", sil.instanceId) === null, "シリマナイトでブロックできる")
+    // ブロック時のUトリガーは合体アタック時ではないので、063の強制クリティカルは効かない。
+    // ヒットと hitBonus はどちらも同じ文言でログに出る。効かないときは hit の1行だけ、効くときは
+    // hitBonus の分でもう1行出る（BP の実効値は whileEntry で上書き合うため 5000 のまま。別件）
+    const bpLines = s.log.filter((l) => l === "アルティメット・シリマナイトはBP+5000（このバトルの間）。").length
+    assert(bpLines === 1, "クリティカルヒットは出ず、BP+5000は1回だけ")
+    assert(bpBuffOf(s, sil) === 5000, "ヒット効果のBP+5000だけが付いた")
+    assert(s.players.p2.deck.length === 39, "ブロック時Uトリガーが札を1枚置いた")
+    for (let guard = 0; guard < 60 && s.battle; guard++) {
+        if (s.pendingChoice) {
+            const pc = s.pendingChoice
+            if (pc.kind === "target") act(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! })
+            else if (pc.kind === "option") act(s, pc.pid, { type: "resolveChoice", option: pc.options?.[0] ?? "" })
+            else act(s, pc.pid, { type: "resolveChoice" })
+            continue
+        }
+        if (s.isFlashTiming) {
+            act(s, s.priorityPlayer, { type: "pass" })
+            continue
+        }
+        break
+    }
+    assert(!s.battle, "ブロックのバトルが終わった")
+}
+
+console.log("=== N3 X07-3：置き換えても同名ゲーム中1回を使わない。次のヒットでは発揮される ===")
+{
+    const s = game("part1293-x073-g", true)
+    const caesar1 = put(s, "p1", C065, 4)
+    putCombined(s, "p1", caesar1, X07)
+    const caesar2 = put(s, "p1", C065, 4)
+    put(s, "p2", VANILLA, 4)
+    attack(s, "p1", caesar1)
+    answerOptionContaining(s, "p1", "置き換える")
+    assert(!(s.players.p1.usedOncePerGameNames ?? []).includes("アルティメット・シーザー"), "置き換えたので同名ゲーム中1回を使っていない")
+    assert((s.turnEndActions ?? []).length === 1, "ターン終了時の効果が予約された")
+    finishBattle(s, "p2")
+    attack(s, "p1", caesar2)
+    assert((s.players.p1.usedOncePerGameNames ?? []).includes("アルティメット・シーザー"), "次のヒットで同名ゲーム中1回を使った（ヒット効果が発揮された）")
+    assert((s.turnEndActions ?? []).length === 1, "2回目に置き換えは出ない（X07が合体していない）ので予約は増えない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1293）")
