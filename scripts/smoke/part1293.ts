@@ -40,6 +40,7 @@ const X07 = "BS29-X07" // 火星神剣マーズブリンガー
 const M080 = "BS29-080" // アブソリュートゼロ
 const B076 = "BS29-076" // バインディングツリー
 const N082 = "BS27-082" // ディフェンスネビュラ
+const V061 = "BS26-061" // 乙女星鎧ヴァルゴブレイヴ
 const S048 = "BS29-048" // アルティメット・シリマナイト
 const C065 = "BS28-065" // アルティメット・シーザー
 
@@ -601,6 +602,45 @@ console.log("=== F5② ①：バインディングツリーは対象を聞いて
     answerTarget(s, "p1", target.instanceId)
     assert(target.cores === 3, "ヒット効果で選んだスピリットのコアが1個減った")
     assert(other.cores === 4, "選ばなかったスピリットのコアは減っていない")
+}
+
+console.log("=== placeBp side:\"opponent\"：対話で相手の対象が2体いるとき持ち主に聞かれる（BS26-061） ===")
+{
+    const s = game("part1293-placebp-opp", true)
+    const host = put(s, "p1", RED5, 5)
+    const brave = putCombined(s, "p1", host, V061)
+    const opp1 = put(s, "p2", VANILLA, 4)
+    const opp2 = put(s, "p2", VANILLA, 4)
+    attack(s, "p1", host)
+    assert(act(s, "p2", { type: "pass" }) === null, "防御側がパスして優先権が攻撃側へ")
+    assert(
+        act(s, "p1", { type: "activateAbility", instanceId: brave.instanceId, effectId: "BS26-061-e1" }) === null,
+        "ヴァルゴブレイヴのフラッシュ能力を発動できる",
+    )
+    // コスト（自分のスピリットのコア1個）はホストから自動で払われる（自分のスピリットはホスト1体だけ）
+    // 相手の対象が2体いるので聞かれる（聞かずに自動選択するのがレビュー指摘の不具合）
+    answerTarget(s, "p1", opp2.instanceId)
+    assert(bpBuffOf(s, opp2) === -3000, "選んだ相手のスピリットにBP-3000が付いた")
+    assert(bpBuffOf(s, opp1) === 0, "選ばなかった相手のスピリットには付かない")
+    assert(host.cores === 4, "コストとしてホストのコアが1個トラッシュへ行った")
+}
+
+console.log("=== placeBp side:\"opponent\"：非対話では実効BP最大を自動で選ぶ（従来どおり） ===")
+{
+    const s = game("part1293-placebp-opp-auto")
+    const host = put(s, "p1", RED5, 5)
+    const brave = putCombined(s, "p1", host, V061)
+    const small = put(s, "p2", VANILLA, 4)
+    const big = put(s, "p2", RED5, 4)
+    attack(s, "p1", host)
+    assert(act(s, "p2", { type: "pass" }) === null, "防御側がパスして優先権が攻撃側へ")
+    assert(
+        act(s, "p1", { type: "activateAbility", instanceId: brave.instanceId, effectId: "BS26-061-e1" }) === null,
+        "ヴァルゴブレイヴのフラッシュ能力を発動できる",
+    )
+    assert(s.pendingChoice === null, "非対話では対象を聞かれない")
+    assert(bpBuffOf(s, big) === -3000, "実効BP最大の相手のスピリットにBP-3000が付いた")
+    assert(bpBuffOf(s, small) === 0, "実効BPが小さい相手のスピリットには付かない")
 }
 
 console.log("=== F5① 動かない：063合体時でも、ブロック時のUトリガーではクリティカルにならない ===")

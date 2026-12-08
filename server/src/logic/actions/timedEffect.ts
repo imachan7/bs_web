@@ -166,7 +166,7 @@ function settleOneTimed(ctx: Parameters<ActionHandler<"timedEffect">>[0], action
 }
 
 // 1体を指定するBP変更。対象選択の優先順：
-// 1.targetInstanceId指定 2.side:"both"かつ対話ならプレイヤーが選ぶ 3.それ以外は自動選択（既定=相手は実効BP最大、own/bothの非対話フォールバックは自分の場から）
+// 1.targetInstanceId指定 2.side:"both"/"own"/"opponent"かつ対話で候補2体以上ならプレイヤーが選ぶ 3.それ以外は自動選択（既定=相手は実効BP最大、own/bothの非対話フォールバックは自分の場から）
 function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: TimedEffect, filter: ResolvedTargetFilter): void {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
     // countCounter＝指定する体数を解決時に数える（「指定する体数を+1体する」26RBS02-012）。以降は count の固定値として扱う
@@ -235,6 +235,11 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
         // 自分のスピリットが2体以上なら選ばせる（移行で自動選択に落ちていた。2026-10-22 発見）
         const candidates = targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), filter)
         if (tryInteractiveTargetChoice(state, owner, self, `${sourceName}：BPを増加するスピリットを選んでください`, candidates, action, null)) return
+    } else if (action.side === "opponent" && state.interactiveTargets && !filter.lastTarget && !filter.lastBpBuffTarget) {
+        // 相手のスピリットが2体以上なら選ばせる（side:"own" と同じ形。2026-12-09 レビュー指摘。
+        // 選ぶのは効果の持ち主。候補は自動選択（pickEnemyByBp）と同じ条件で集める）
+        const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+        if (tryInteractiveTargetChoice(state, owner, self, `${sourceName}：BPを${content.amount > 0 ? "増加" : "減少"}するスピリットを選んでください`, candidates, action, null)) return
     }
     if (!target && targetInstanceId === undefined) {
         // side:"opponent" は相手の陣営から選ぶ（BS27-082 ディフェンスネビュラ。旧：自分の陣営から
