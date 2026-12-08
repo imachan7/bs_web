@@ -36,7 +36,7 @@ import { effectiveCost } from "../../server/src/logic/RuleValidator"
 import { countCards } from "./countCards"
 import { loadAllCards } from "../../data/loadCards"
 import { KEYWORDS } from "../../shared/rules"
-import type { CardData, EffectDef, Phase, TriggerEvent } from "../../server/src/type"
+import type { CardData, DestroyContext, EffectDef, Phase, TriggerEvent } from "../../server/src/type"
 
 export const CARDS = loadAllCards() as unknown as CardData[]
 const PHASES: Phase[] = ["start", "core", "draw", "refresh", "main", "attack", "end"]
@@ -402,6 +402,108 @@ function readSummonPathEffects(s: GameState): void {
     }
 }
 
+// reviveOnDestroy の filter / keywordFilter に合う「破壊される側」のカードを実データから選ぶ
+function pickReviveVictimCard(self: CardData, e: Extract<EffectDef, { kind: "reviveOnDestroy" }>): CardData | undefined {
+    const f = e.filter
+    const kinds = f?.kinds ?? ["spirit"]
+    const wantFams = f?.family !== undefined ? [f.family].flat() : null
+    const wantCols = f?.color !== undefined ? [f.color].flat() : null
+    const wantKws = e.keywordFilter !== undefined ? [e.keywordFilter].flat() : f?.keyword !== undefined ? [f.keyword].flat() : null
+    const cands = CARDS.filter((c) => {
+        if (c.cardId === self.cardId) return false
+        if (!kinds.includes(c.type as "spirit" | "ultimate")) return false
+        if (f?.nameContains !== undefined && ![f.nameContains].flat().some((n) => c.name.includes(n))) return false
+        if (wantFams && !wantFams.some((fam) => (c.family ?? []).includes(fam))) return false
+        if (wantCols && !wantCols.some((col) => c.colors.includes(col))) return false
+        if (wantKws && !wantKws.some((kw) => (c.effects ?? []).some((x) => x.kind === "keyword" && x.keyword === kw))) return false
+        return true
+    })
+    cands.sort((a, b) => (a.effects ?? []).length - (b.effects ?? []).length || a.cardId.localeCompare(b.cardId))
+    return cands[0]
+}
+
+// reviveOnDestroy の火入れ：発生源ごとに新しい盤面を作り、条件・合体・破壊の文脈を揃えて破壊する
+function fireReviveOnDestroy(
+    card: CardData,
+    effects: EffectDef[],
+    hooks: FireHooks,
+    shoot: (label: string, run: () => void, s: GameState) => void,
+): number {
+    let count = 0
+    for (const e of effects) {
+        if (e.kind !== "reviveOnDestroy") continue
+        if (e.lentOnly || (e.scope !== "self" && e.scope !== "ownAll")) continue
+        const rb = buildBoard(card)
+        hooks.setup?.(rb.s, card)
+        const p1 = rb.s.players.p1
+        rb.s.turnPlayer = e.phaseTurn?.turn === "opponent" ? "p2" : "p1"
+        rb.s.phase = e.phaseTurn?.phase ?? "attack"
+        let combinedHost: ReturnType<typeof createInstance> | null = null
+        if (e.whileCombined && rb.selfInst) {
+            if (card.type === "brave") {
+                const host = braveHostFor(rb.s, rb.selfInst.instanceId, card.cardId)
+                if (host) {
+                    attachBrave(rb.s, "p1", host, rb.selfInst)
+                    combinedHost = host
+                }
+            } else {
+                const br = CARDS.find((c) => c.type === "brave" && matchesBraveCondition(rb.s, "p1", rb.selfInst!, c.cardId))
+                if (br) {
+                    const brInst = put(rb.s, "p1", br, maxCores(br))
+                    attachBrave(rb.s, "p1", rb.selfInst, brInst)
+                }
+            }
+            refreshLevelAsOverrides(rb.s)
+        }
+        if (e.condition) {
+            if ("ownBurstSet" in e.condition) p1.burstSet = e.condition.ownBurstSet
+            if ("ownSpiritMatches" in e.condition && e.condition.ownSpiritMatches.kinds?.includes("ultimate") && p1.field.ultimates.length === 0) {
+                const ult = CARDS.find((c) => c.type === "ultimate")
+                if (ult) putUltimate(rb.s, "p1", ult, maxCores(ult))
+            }
+        }
+        let victim: ReturnType<typeof createInstance> | null = null
+        if (e.scope === "self") {
+            victim = card.type === "brave" ? combinedHost : rb.selfInst
+        } else {
+            const victimCard = pickReviveVictimCard(card, e)
+            if (victimCard) {
+                const wantKws = e.keywordFilter !== undefined ? [e.keywordFilter].flat() : e.filter?.keyword !== undefined ? [e.filter.keyword].flat() : null
+                const kwEntry = wantKws ? (victimCard.effects ?? []).find((x) => x.kind === "keyword" && wantKws.includes(x.keyword)) : undefined
+                const kwLv = kwEntry?.kind === "keyword" ? kwEntry.levels?.[0] : undefined
+                const cores = kwLv !== undefined ? (victimCard.levels.find((l) => l.level === kwLv)?.cores ?? maxCores(victimCard)) : maxCores(victimCard)
+                victim = victimCard.type === "ultimate" ? putUltimate(rb.s, "p1", victimCard, cores) : put(rb.s, "p1", victimCard, cores)
+            }
+        }
+        if (!victim) continue
+        victim.isRested = false
+        const byBattle =
+            e.when.byBattle === true ||
+            e.when.byBattleKillerLevel !== undefined ||
+            e.when.byBattleKillerMaxBp !== undefined ||
+            e.when.byBattleKillerMinBp !== undefined ||
+            e.when.byBattleKillerKinds !== undefined
+        const ctx: DestroyContext = byBattle
+            ? {
+                  battle: {
+                      attackerColors: ["red"],
+                      attackerLevel: e.when.byBattleKillerLevel ?? 1,
+                      attackerBp: e.when.byBattleKillerMinBp ?? e.when.byBattleKillerMaxBp ?? 10000,
+                      ...(e.when.byBattleKillerKinds?.includes("ultimate") ? { byUltimate: true as const } : {}),
+                  },
+              }
+            : { sourcePid: "p2", sourceType: e.when.opponentEffectSourceTypes?.[0] ?? "spirit" }
+        const reviveBefore = totalCards(rb.s)
+        shoot(`${e.id} reviveOnDestroy`, () => void destroySpirit(rb.s, "p1", victim.instanceId, "destroy", ctx), rb.s)
+        count++
+        const reviveAfter = totalCards(rb.s)
+        if (reviveAfter !== reviveBefore) {
+            throw new Error(`カードの総数が変わった（復活盤面 ${reviveBefore} → ${reviveAfter}）`)
+        }
+    }
+    return count
+}
+
 // freeSummonFromHand の filter（種別・名前・色・コスト）に合う「破壊される側」のカードを実データから選ぶ。
 // 効果の少ないものを優先する（破壊時誘発が盤面を荒らさないように）
 function freeSummonVictim(self: CardData, entry: Record<string, unknown>): CardData | null {
@@ -683,6 +785,10 @@ for (const card of CARDS) {
             s.turnPlayer = "p1"
             s.phase = "main"
             shoot(`${card.cardId} summon-path`, () => readSummonPathEffects(s), s)
+        }
+        // (6c) reviveOnDestroy：破壊を伴う復活効果は、計測する実行で専用盤面を作って破壊を通す
+        if (process.env["COV_OUT"] && effects.some((e) => e.kind === "reviveOnDestroy")) {
+            fired += fireReviveOnDestroy(card, effects, hooks, shoot)
         }
         const after = totalCards(s)
         if (after !== before) {
