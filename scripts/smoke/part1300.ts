@@ -1,8 +1,9 @@
 // smoke パート1300（#885 合体条件・合体数上限を満たさなくなったブレイヴの分離は、
 // 一番外側の効果を解決し終えた後・誘発の前に行う。公式回答 2026-12-08。docs/design/BRAVE.md）
-import { act, assert, createGame, createInstance, getCard, refreshLevelAsOverrides, resolveAction} from "./helpers"
+import { act, assert, createGame, createInstance, getCard, placeBurst, refreshLevelAsOverrides, resolveAction} from "./helpers"
 import type { EffectAction} from "../../server/src/type"
 import type { GameState, PlayerId} from "./helpers"
+import { separateBravesLostCondition } from "../../server/src/logic/braveConditionGate"
 
 const OROCHI = "BS19-017" // 大蛇サイドロン（コスト4・Lv2=3コア。はLv2・3のみ）
 const FESKINA = "BS19-077" // フェスキーナ・アームズ（ブレイヴ・コスト3・合体条件を持つ）
@@ -10,6 +11,10 @@ const EAGLE = "BS21-055" // ゴルニック・イーグル（ブレイヴ・コ�
 const SHADOW = "BS04-014" // シャドウジャグラー（破壊時ドロー1。Lv1・Lv2）
 const DAMASK = "BS19-009" // 流星の剣使いダマスクス（コスト5・系統：剣使）
 const VAN = "BS01-002" // ロクケラトプス（コスト1・効果なし）
+const TIGER = "BS27-032" // タンク・モービル・ティーガー（constraintGrant でモービルに合体条件無視を付与。コスト7）
+const TANK90 = "BS24-034" // 90式タンクモービル（コスト4・動器/武装）
+const BALI = "BS10-063" // 飛槍獣バリ・スター（ブレイヴ・合体条件コスト5以上）
+const NIOU = "BS14-101" // 仁王壁（自分のスピリット破壊後バースト）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -18,6 +23,10 @@ assert(JSON.stringify(getCard(FESKINA).braveCondition).includes("kyoka"), "FESKI
 assert(JSON.stringify(getCard(EAGLE).braveCondition).includes('"minCost":3'), "EAGLEの合体条件はコスト3以上")
 assert(getCard(SHADOW).name === "シャドウジャグラー", "SHADOW はシャドウジャグラー")
 assert(getCard(DAMASK).name === "流星の剣使いダマスクス" && getCard(DAMASK).family.includes("剣使"), "DAMASK は剣使")
+assert(getCard(TIGER).name === "タンク・モービル・ティーガー" && JSON.stringify(getCard(TIGER).effects).includes("ignoreBraveCondition"), "TIGER はモービルに合体条件無視を付与する")
+assert(getCard(TANK90).name === "90式タンクモービル" && getCard(TANK90).cost === 4, "TANK90 はコスト4")
+assert(JSON.stringify(getCard(BALI).braveCondition).includes('"minCost":5'), "BALI の合体条件はコスト5以上")
+assert(getCard(NIOU).name === "仁王壁", "NIOU は仁王壁")
 }
 
 function game(seed: string): GameState {
@@ -126,6 +135,36 @@ assert(s.players.p1.hand.length === hand0 + 2, "非対話：3つ目の手は 2 �
 }
 assert(holds(host) === 1 && s.players.p1.field.spirits.some((x) => x.instanceId === eagle2.instanceId), `${interactive? "対話": "非対話"}：後に合体したブレイヴだけが分離してスピリット状態で残る`)
 assert((host.braveRefs?? []).some((r) => r.instanceId === eagle1.instanceId), `${interactive? "対話": "非対話"}：先に合体したブレイヴは残る`)
+}
+
+console.log("=== 4. settleDerived の中の破壊確定で継続効果が消えて合体条件が崩れたら、確定の直後・次の誘発の前に分離する（imachan7 回答 2026-12-09） ===")
+for (const interactive of [true, false]) {
+const s = game(`settle-commit-${interactive}`)
+s.interactiveTargets = interactive
+s.turnPlayer = "p2"
+s.priorityPlayer = "p2"
+const host = put(s, "p1", TANK90, 1) // コスト4。BALI（コスト5以上）とは付与が無いと合体できない
+const brave = combine(s, "p1", host, BALI)
+put(s, "p1", TIGER, 1) // 付与元
+placeBurst(s, "p1", NIOU)
+const src = put(s, "p2", VAN, 1)
+separateBravesLostCondition(s)
+assert(holds(host) === 1, "付与がある間は分離しない")
+// p2 の効果で付与元だけを破壊する（コスト7で絞る。合体中のホストはブレイヴ込みコスト9のため外れる）
+resolveAction(s, "p2", src, { type: "destroy", count: 1, filter: { cost: { min: 7, max: 7 } } } as EffectAction)
+assert(s.players.p1.trashCards.includes(TIGER), `${interactive ? "対話" : "非対話"}：付与元はトラッシュへ（確定済み）`)
+if (interactive) {
+assert(s.pendingChoice?.braveKeep?.instanceId === brave.instanceId, "対話：確定の直後に分離の確認が出る（バースト宣言より先）")
+assert(s.pendingChoice?.burstActivate === undefined, "対話：分離の確認の前にはバースト宣言は出ない")
+act(s, "p1", { type: "resolveChoice", option: "残す" })
+assert(s.pendingChoice?.burstActivate !== undefined, "対話：分離の答えの後にバースト宣言が出る")
+act(s, "p1", { type: "resolveChoice" }) // バーストは発動しない
+} else {
+const sepIdx = s.log.findIndex((l) => l.includes("分離させられた"))
+const burstIdx = s.log.findIndex((l) => l.includes("仁王壁"))
+assert(sepIdx !== -1 && burstIdx !== -1 && sepIdx < burstIdx, "非対話：ログでも分離がバーストより先")
+}
+assert(holds(host) === 0 && s.players.p1.field.spirits.some((x) => x.instanceId === brave.instanceId), `${interactive ? "対話" : "非対話"}：分離してスピリット状態で残る`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1300）")

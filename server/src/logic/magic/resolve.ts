@@ -269,7 +269,9 @@ export function runMagicActions(
             separateBravesOverLimit(state)
         }
         // 分離の確認が立ったら、誘発はその答えの後に回す（resolveAction の出口と同じ）
-        if (!state.pendingChoice) settleDerived(state, effectId)
+        // 効果の外で使うマジックのときだけ、確定の直後の分離も行う（separateAfterCommit）。
+        // 効果の中で使うマジックは外側の効果が終わっていないので立てず、外側の出口でまとめて行う
+        if (!state.pendingChoice) settleDerived(state, effectId, undefined, state.currentEffectSource === undefined)
     }
 }
 

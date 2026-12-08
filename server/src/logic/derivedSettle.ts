@@ -145,19 +145,24 @@ function settleDerivedOnly(state: GameState, derived: { items: CollectedTrigger[
 export function settleAllDerived(state: GameState): void {
     for (const id of pendingEffectIds(state)) {
         if (state.pendingChoice) return
-        settleDerived(state, id)
+        // 安全網：ここに残っている効果は解決済み（出口で settleDerived を見送られた分）なので、
+        // 確定の直後の分離も行う（settleDerived の separateAfterCommit と同じ意味）
+        settleDerived(state, id, undefined, true)
     }
     if (!state.pendingChoice) flushBounces(state)
 }
 
 // 戻り値は、列を解決し終えて実際にトラッシュに置かれたスピリットの数（列が選択待ちで止まったときは 0。区切りの後の数え直しは未対応）
 // recordTo：区切りの action から呼ぶとき、列で確定した数を書く元の効果の記録の枠
-export function settleDerived(state: GameState, effectId: string, recordTo?: string): number {
+// separateAfterCommit：効果の出口からの列のとき true。破壊の確定の直後に合体条件・合体数上限の分離を行う
+// （#885・imachan7 回答 2026-12-09）。区切りの action（効果の途中）からは立てない：
+// 確定で条件が崩れても、効果の出口の分離（resolveAction・runMagicActions）が受け持つ
+export function settleDerived(state: GameState, effectId: string, recordTo?: string, separateAfterCommit = false): number {
     // 列で解決される効果は元の効果とは別の効果。元の効果の記録（破壊した数・動かしたカード）に混ぜない
     const prevScope = state.recordScope
     state.recordScope = newRecordScope()
     try {
-        return settleAll(state, effectId, recordTo)
+        return settleAll(state, effectId, recordTo, separateAfterCommit)
     } finally {
         // 選択待ちで止まったときは suspend が枠を控えているので、ここで戻してよい
         if (prevScope !== undefined) state.recordScope = prevScope
@@ -165,7 +170,7 @@ export function settleDerived(state: GameState, effectId: string, recordTo?: str
     }
 }
 
-function settleAll(state: GameState, effectId: string, recordTo?: string): number {
+function settleAll(state: GameState, effectId: string, recordTo?: string, separateAfterCommit = false): number {
     const derived = takeDerived(state, effectId)
     if (state.winner) derived.items.length = 0
     const entries = collectSpiritEntries(state, effectId)
@@ -184,7 +189,7 @@ function settleAll(state: GameState, effectId: string, recordTo?: string): numbe
         // 破壊が無い効果の派生は、単独の列にする
         if (items.length > 0) settleDerivedOnly(state, { items })
     } else {
-        trashed = settleQueue(state, entries, items, tail, recordTo)
+        trashed = settleQueue(state, entries, items, tail, recordTo, separateAfterCommit)
         // 選択待ちで止まったときは tail を再開スタックへ預け済み。止まらなければ settleQueue が流し終えている
         if (state.pendingChoice && !state.winner) return 0
     }
@@ -266,7 +271,7 @@ function runTail(state: GameState, tail: ResumeFrame[]): void {
     }
 }
 
-function settleQueue(state: GameState, collected: { list: DestroyEntry[]; pickMany: Record<string, string[]> }, items: CollectedTrigger[], tail: ResumeFrame[], recordTo?: string): number {
+function settleQueue(state: GameState, collected: { list: DestroyEntry[]; pickMany: Record<string, string[]> }, items: CollectedTrigger[], tail: ResumeFrame[], recordTo?: string, separateAfterCommit = false): number {
     const entries = collected.list
     const prevGroup = state.destroyGroup
     if (entries.length > 0) {
@@ -276,7 +281,7 @@ function settleQueue(state: GameState, collected: { list: DestroyEntry[]; pickMa
         state.destroyGroup = { id: randomId(), memberIds: entries.map((e) => e.inst.instanceId), used: [], familiesByPid, ...(Object.keys(collected.pickMany).length > 0 ? { pickMany: collected.pickMany } : {}) }
         for (const e of entries) commitOrDefer(state, e.pid, e.inst)
     }
-    const frame: DestroyBatchFrame = { kind: "destroyBatch", ownerPid: state.turnPlayer, targets: [], phase: "start", settle: true, ...(recordTo !== undefined ? { recordTo } : {}), ...(prevGroup ? { prevGroup } : {}) }
+    const frame: DestroyBatchFrame = { kind: "destroyBatch", ownerPid: state.turnPlayer, targets: [], phase: "start", settle: true, ...(separateAfterCommit ? { separateAfterCommit: true } : {}), ...(recordTo !== undefined ? { recordTo } : {}), ...(prevGroup ? { prevGroup } : {}) }
     const trashed = runDestroyQueue(state, frame, entries, { items })
     runTail(state, tail)
     return trashed

@@ -1589,7 +1589,7 @@ export function resolveAction(
     // 効果の中で待機に入った破壊・消滅と、戻す待機のカードの誘発・確定は、この効果が終わってから解決する
     // （Wiki「バウンスについて」・Q26091。docs/design/DERIVED_AFTER_EFFECT.md）。
     // 選択待ちで止まっている間、同じ効果の続きのフレームが残っている間は、まだ終わっていない
-    if (isOutermostEffect && !state.pendingChoice && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId) settleDerived(state, effectId)
+    if (isOutermostEffect && !state.pendingChoice && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId) settleDerived(state, effectId, undefined, true)
 
 }
 

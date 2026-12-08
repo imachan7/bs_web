@@ -26,7 +26,7 @@ import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
-import { separateBravesOverLimit } from "./braveConditionGate"
+import { separateBravesLostCondition, separateBravesOverLimit } from "./braveConditionGate"
 import { currentRecordScope, recordDestroyedCount, recordLeftCombined, recordLeftCost } from "./record"
 import { isOnceNameUsed } from "./oncePerTurn"
 import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed"
@@ -1261,6 +1261,25 @@ function finishDestroyBatch(state: GameState, frame: DestroyBatchFrame): number 
         }
     }
     const destroyed = finishDestroyGroup(state, frame.context, frame.settle === true)
+    // 効果の出口の settleDerived での破壊確定：確定で継続効果が消えて合体条件・合体数上限が崩れたら、
+    // 確定の直後・この後に続く誘発（破壊後バースト等）の前に分離する（#885・imachan7 回答 2026-12-09）。
+    // 効果の出口の分離では付与元がまだ破壊待機で効果が残っているため分離できない。
+    // 区切りの settleDerived（効果の途中）では立てない：効果の出口の分離が受け持つ。
+    // 再開スタックに効果の続きのフレームが残っている間も、まだ効果の途中なので見送る
+    // （commitPendingDestruction の上限超過ゲートと同じ考え方）。
+    if (frame.separateAfterCommit === true && !hasPendingEffectFrames(state)) {
+        separateBravesLostCondition(state)
+        separateBravesOverLimit(state)
+        if (state.pendingChoice) {
+            // 分離の確認が立ったら、残り（後処理・バースト）は答えの後に回す。
+            // 再開時は確定済みなので finishDestroyGroup は 0 体を返す。recordTo への記録は
+            // 初回ぶんが残るよう外す（recordDestroyedCount は上書きするため。
+            // separateAfterCommit の経路では recordTo は無いはずだが、念のため）
+            const { oppBursts: _done, recordTo: _rec, ...rest } = frame
+            pushResumeFrames(state, [rest])
+            return 0
+        }
+    }
     // 区切りの後の続きが読む数。再開スタックを経ても書き先を失わないよう frame で運ぶ（確定の直後＝後処理や続きより前）
     if (frame.recordTo !== undefined) recordDestroyedCount(state, destroyed, frame.recordTo)
     restoreDestroyGroup(state, frame.prevGroup)
