@@ -51,6 +51,11 @@ function resolveMagicInner(
     // この解決が「マジックカードの使用」である印（【分散】用）。doCastMagic と useMagicByEffect だけが true を渡す。
     // ミラーリピート等の「発揮」は使用ではないので渡さない
     isUse = false,
+    // 【トリガーカウンター】で使われたとき、そのUトリガーをヒットさせたアルティメット（BS29-080-1）。
+    // targetInstanceId には混ぜない：混ぜると全カウンターマジックの解決に「既に選ばれた対象」として
+    // 入り、対象を選ぶ効果が聞かずに空振りする（BS29-076）。target:"event" だけが withEventTarget
+    // 経由で読む（resolve.ts の runMagicEntryAction）
+    eventTargetInstanceId?: string,
 ): void {
     // 解決中のマジック効果（action "if" の magicUsedVia）から読めるように、いまの使用経路を記録する
     if (usedVia !== undefined) state.magicUsedVia = usedVia
@@ -97,6 +102,7 @@ function resolveMagicInner(
                     cardId,
                     timing,
                     targetInstanceId,
+                    ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}),
                     sourceInstanceId: negate.inst.instanceId,
                     paidCost,
                     triggers,
@@ -113,8 +119,8 @@ function resolveMagicInner(
         return
     }
 
-    if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers, hitCardId, isUse)) return
-    resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers, hitCardId, isUse)
+    if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId)) return
+    resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId)
 }
 
 // oncePerBattle の magicFreeGrant を「このバトルで1枚使った」として記録する。

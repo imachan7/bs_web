@@ -182,7 +182,7 @@ export function applyMagicNegateChoice(
     const found = findMagicNegateSource(state, info.casterPid, card)
     // 確認を出したあとに盤面が変わってコストを払えなくなった場合は、無効化せず通常どおり解決する
     if (!found || found.inst.instanceId !== info.sourceInstanceId) {
-        resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse)
+        resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId)
         return
     }
     payMagicNegate(state, found, card)
@@ -194,5 +194,5 @@ export function declineMagicNegateChoice(
     state: GameState,
     info: NonNullable<PendingChoice["magicNegate"]>,
 ): void {
-    resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse)
+    resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId)
 }

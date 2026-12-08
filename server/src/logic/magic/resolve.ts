@@ -18,7 +18,7 @@ import { hasKeywordAtLevel } from "../keywords/kobo"
 import { hasEffectTax, withEffectTax } from "../effectTax"
 import { isOnceNameUsed, markOnceNameUsed } from "../oncePerTurn"
 import { randomId } from "../../../../shared/randomId"
-import { withCounterHitCost } from "../counterHitCost"
+import { withCounterHitCost, withEventTarget } from "../counterHitCost"
 
 // マジックの効果本体の解決。resolveMagic から（無効化されなかったときに）呼ぶ。
 // usedMagicCardIds への記録と emitEvent は resolveMagic 側で済ませてあるので、ここでは行わない
@@ -35,38 +35,41 @@ export function resolveMagicEffects(
     // この解決が「マジックカードの使用」である印（【分散】用）。cast／effectUse から resolveMagic 経由でだけ立つ。
     // 再発揮（この関数の2周目）とミラーリピートは使用ではないので立たない
     isUse?: boolean,
+    // 【トリガーカウンター】の出来事の主語（BS29-080-1）。targetInstanceId には混ぜない。
+    // withEventTarget が timedEffect target:"event" へ印付けする（runMagicEntryAction）
+    eventTargetInstanceId?: string,
 ): void {
     // BS07大天使イスフィール：使用者のフィールドに magicRepeatGrant が有効な発生源があれば、
     // 効果の並びをもう1周する。判定は1周目を始める前に固定する（1周目の結果で発生源が場を離れても
     // 「発揮後にもう1度」は約束どおり行う）
     const repeatSource = findMagicRepeatGrantSource(state, owner)
-    runMagicActions(state, owner, cardId, timing, targetInstanceId, hitCardId, isUse)
+    runMagicActions(state, owner, cardId, timing, targetInstanceId, hitCardId, isUse, eventTargetInstanceId)
     // 選択待ちで中断したら、残りのエントリ（runMagicActions が積んだ）の後に再発揮の確認と誘発を積む。
     // 積まないと選択のあるマジックで「マジックを使用したとき」が発火しなかった（BS09-X39 の報告。2026-11-11）
     if (state.pendingChoice) {
-        pushMagicAfterEffects(state, owner, cardId, timing, targetInstanceId, paidCost, repeatSource, triggers, hitCardId)
+        pushMagicAfterEffects(state, owner, cardId, timing, targetInstanceId, paidCost, repeatSource, triggers, hitCardId, eventTargetInstanceId)
         return
     }
-    finishMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, repeatSource, triggers, hitCardId)
+    finishMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, repeatSource, triggers, hitCardId, eventTargetInstanceId)
 }
 
-function pushMagicAfterEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision, hitCardId?: string): void {
+function pushMagicAfterEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision, hitCardId?: string, eventTargetInstanceId?: string): void {
     pushResumeFrames(state, [
         {
             kind: "action",
             selfInstanceId: null,
             actorPid: owner,
-            action: { type: "resumeMagicAfterEffects", cardId, timing, paidCost, triggers, ...(hitCardId !== undefined ? { hitCardId } : {}), ...(targetInstanceId !== undefined ? { targetInstanceId } : {}), ...(repeatSource ? { repeatSourceId: repeatSource.instanceId } : {}) },
+            action: { type: "resumeMagicAfterEffects", cardId, timing, paidCost, triggers, ...(hitCardId !== undefined ? { hitCardId } : {}), ...(targetInstanceId !== undefined ? { targetInstanceId } : {}), ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}), ...(repeatSource ? { repeatSourceId: repeatSource.instanceId } : {}) },
         },
     ])
 }
 
 export const resumeMagicAfterEffectsHandler: ActionHandler<"resumeMagicAfterEffects"> = (ctx, action) => {
     const repeatSource = action.repeatSourceId !== undefined ? (findInstanceAnywhere(ctx.state, action.repeatSourceId) ?? null) : null
-    finishMagicEffects(ctx.state, ctx.owner, action.cardId, action.timing, action.targetInstanceId, action.paidCost, repeatSource, action.triggers, action.hitCardId)
+    finishMagicEffects(ctx.state, ctx.owner, action.cardId, action.timing, action.targetInstanceId, action.paidCost, repeatSource, action.triggers, action.hitCardId, action.eventTargetInstanceId)
 }
 
-function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision, hitCardId?: string): void {
+function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision, hitCardId?: string, eventTargetInstanceId?: string): void {
     if (repeatSource && !state.winner) {
         // 「もう1度だけ発揮**できる**」＝任意なので、1周目が解決しきってから聞く（2026-08-15 ユーザー確認）。
         // 非対話（テスト・自動解決）では従来どおり自動で2周目を走らせる
@@ -83,6 +86,7 @@ function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, t
                     cardId,
                     timing,
                     targetInstanceId,
+                    ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}),
                     sourceInstanceId: repeatSource.instanceId,
                     paidCost,
                     triggers,
@@ -95,9 +99,9 @@ function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, t
         }
         consumeMagicRepeatGrant(state, repeatSource)
         log(state, `${getCard(cardId).name}の効果をもう1度発揮する。`)
-        runMagicActions(state, owner, cardId, timing, targetInstanceId, hitCardId)
+        runMagicActions(state, owner, cardId, timing, targetInstanceId, hitCardId, undefined, eventTargetInstanceId)
         if (state.pendingChoice) {
-            pushMagicAfterEffects(state, owner, cardId, timing, targetInstanceId, paidCost, null, triggers, hitCardId)
+            pushMagicAfterEffects(state, owner, cardId, timing, targetInstanceId, paidCost, null, triggers, hitCardId, eventTargetInstanceId)
             return
         }
     }
@@ -157,9 +161,9 @@ export function applyMagicRepeatChoice(
         const source = findInstanceAnywhere(state, info.sourceInstanceId)
         if (source) consumeMagicRepeatGrant(state, source)
         log(state, `${card.name}の効果をもう1度発揮する。`)
-        runMagicActions(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.hitCardId)
+        runMagicActions(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.hitCardId, undefined, info.eventTargetInstanceId)
         if (state.pendingChoice) {
-            pushMagicAfterEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, null, info.triggers, info.hitCardId)
+            pushMagicAfterEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, null, info.triggers, info.hitCardId, info.eventTargetInstanceId)
             return
         }
         if (state.winner) return
@@ -196,8 +200,11 @@ function magicEntryBlocked(state: GameState, owner: PlayerId, card: CardData, ef
 // （sourceCardId: lendSelfThisTurnが仮想発生源を作るのに使う。TURN_EFFECT_SOURCES.md §3.3）。
 // 色は magicEffectiveColors を通す（BS15-015吸血令嬢エサルフリーダ Lv1-3。BS15_PLAN.md §7.3）
 // actionOverride＝【分散】で書き換えた action（省略時はエントリの action をそのまま使う）
-function runMagicEntryAction(state: GameState, owner: PlayerId, card: CardData, effect: MagicEntry, targetInstanceId?: string, hitCardId?: string, actionOverride?: EffectAction): void {
-    resolveAction(state, owner, null, markPayConfirmed(withCounterHitCost(actionOverride ?? effect.action, hitCardId === undefined ? undefined : getCard(hitCardId).cost, hitCardId)), targetInstanceId, magicEffectiveColors(state, owner, card), "magic", undefined, undefined, card.cardId)
+// eventTargetInstanceId＝【トリガーカウンター】の出来事の主語。targetInstanceId には混ぜず、
+// withEventTarget が timedEffect target:"event" へだけ印付けする（targetInstanceId は
+// destroy 等の「既に選ばれた対象」として読まれるため、主語をそちらへ渡してはいけない）
+function runMagicEntryAction(state: GameState, owner: PlayerId, card: CardData, effect: MagicEntry, targetInstanceId?: string, hitCardId?: string, actionOverride?: EffectAction, eventTargetInstanceId?: string): void {
+    resolveAction(state, owner, null, markPayConfirmed(withCounterHitCost(withEventTarget(actionOverride ?? effect.action, eventTargetInstanceId), hitCardId === undefined ? undefined : getCard(hitCardId).cost, hitCardId)), targetInstanceId, magicEffectiveColors(state, owner, card), "magic", undefined, undefined, card.cardId)
 }
 
 // 選択待ちで止まったマジックの、残りのエントリ1つ（runMagicActions が積む内部専用）
@@ -208,7 +215,7 @@ export const resumeMagicEntryHandler: ActionHandler<"resumeMagicEntry"> = (ctx, 
     if (!effect || magicEntryBlocked(state, owner, card, effect)) return
     // 【分散】の値は再開時点のバトルで判定し直す（エントリの解決直前に掛ける作法と同じ）
     const entryAction = action.isUse === true && effect.keyword !== "rensa" ? applyBunsan(state, owner, effect.action) : effect.action
-    runMagicEntryAction(state, owner, card, effect, undefined, action.hitCardId, entryAction)
+    runMagicEntryAction(state, owner, card, effect, undefined, action.hitCardId, entryAction, action.eventTargetInstanceId)
 }
 
 // マジックの効果エントリを1周ぶん解決する。resolveMagicEffects が1〜2回呼ぶ
@@ -221,6 +228,7 @@ export function runMagicActions(
     targetInstanceId?: string,
     hitCardId?: string,
     isUse?: boolean,
+    eventTargetInstanceId?: string,
 ): void {
     const card = getCard(cardId)
     const matches = (effect: EffectDef): effect is Extract<EffectDef, { kind: "magic" }> =>
@@ -242,11 +250,13 @@ export function runMagicActions(
         // 【連鎖】の節には発揮しない（Q909）
         const entryAction = isUse === true && effect.keyword !== "rensa" ? applyBunsan(state, owner, effect.action) : effect.action
         if (taxed) {
-            collected.push(markPayConfirmed(entryAction))
+            // 税の後も出来事の主語は withEventTarget で運ぶ（targetInstanceId には混ぜない）。
+            // withCounterHitCost は従来どおりここでは掛けない（税経路の既存の作法）
+            collected.push(markPayConfirmed(withEventTarget(entryAction, eventTargetInstanceId)))
             continue
         }
         state.resumeEffectId = effectId
-        runMagicEntryAction(state, owner, card, effect, targetInstanceId, hitCardId, entryAction)
+        runMagicEntryAction(state, owner, card, effect, targetInstanceId, hitCardId, entryAction, eventTargetInstanceId)
         delete state.resumeEffectId
         if (state.pendingChoice) {
             // 残りのエントリは、解決時の条件・ターンに1回・色と種別の受け渡しも含めて、エントリごとに解決し直す
@@ -254,7 +264,7 @@ export function runMagicActions(
             const remaining = effects.slice(i + 1).filter(matches)
             pushResumeFrames(
                 state,
-                remaining.map((e) => ({ kind: "action" as const, selfInstanceId: null, action: { type: "resumeMagicEntry" as const, cardId, effectId: e.id, ...(hitCardId !== undefined ? { hitCardId } : {}), ...(isUse === true ? { isUse: true as const } : {}) }, effectId })),
+                remaining.map((e) => ({ kind: "action" as const, selfInstanceId: null, action: { type: "resumeMagicEntry" as const, cardId, effectId: e.id, ...(hitCardId !== undefined ? { hitCardId } : {}), ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}), ...(isUse === true ? { isUse: true as const } : {}) }, effectId })),
             )
             return
         }

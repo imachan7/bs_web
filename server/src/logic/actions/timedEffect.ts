@@ -166,7 +166,7 @@ function settleOneTimed(ctx: Parameters<ActionHandler<"timedEffect">>[0], action
 }
 
 // 1体を指定するBP変更。対象選択の優先順：
-// 1.targetInstanceId指定 2.side:"both"かつ対話ならプレイヤーが選ぶ 3.それ以外は自動選択（既定=相手は実効BP最大、own/bothの非対話フォールバックは自分の場から）
+// 1.targetInstanceId指定 2.side:"both"/"own"/"opponent"かつ対話で候補2体以上ならプレイヤーが選ぶ 3.それ以外は自動選択（既定=相手は実効BP最大、own/bothの非対話フォールバックは自分の場から）
 function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: TimedEffect, filter: ResolvedTargetFilter): void {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
     // countCounter＝指定する体数を解決時に数える（「指定する体数を+1体する」26RBS02-012）。以降は count の固定値として扱う
@@ -235,11 +235,20 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
         // 自分のスピリットが2体以上なら選ばせる（移行で自動選択に落ちていた。2026-10-22 発見）
         const candidates = targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), filter)
         if (tryInteractiveTargetChoice(state, owner, self, `${sourceName}：BPを増加するスピリットを選んでください`, candidates, action, null)) return
+    } else if (action.side === "opponent" && state.interactiveTargets && !filter.lastTarget && !filter.lastBpBuffTarget) {
+        // 相手のスピリットが2体以上なら選ばせる（side:"own" と同じ形。2026-12-09 レビュー指摘。
+        // 選ぶのは効果の持ち主。候補は自動選択（pickEnemyByBp）と同じ条件で集める）
+        const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+        if (tryInteractiveTargetChoice(state, owner, self, `${sourceName}：BPを${content.amount > 0 ? "増加" : "減少"}するスピリットを選んでください`, candidates, action, null)) return
     }
     if (!target && targetInstanceId === undefined) {
+        // side:"opponent" は相手の陣営から選ぶ（BS27-082 ディフェンスネビュラ。旧：自分の陣営から
+        // 探していたため、【トリガーカウンター】のように対象を渡さない経路では「対象がいなかった」に
+        // なっていた。side が無いときと同じく、相手の陣営から実効BP最大を選ぶ。kinds も渡す：
+        // 省略すると fieldCandidates はスピリットだけになり、アルティメットだけの効果が対象を見失う）
         target =
-            action.side === undefined
-                ? pickEnemyByBp(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType)
+            action.side === undefined || action.side === "opponent"
+                ? pickEnemyByBp(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter.kinds !== undefined ? { kinds: filter.kinds } : undefined)
                 : pickOwnBpTarget(state, owner, filter, self?.instanceId)
         // 自動で選ぶときは自分のスピリットを優先し、いなければ相手のスピリットから選ぶ
         if (!target && action.side === "both") {
@@ -1292,6 +1301,20 @@ const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
     }
     if (action.target === "lastTargets") {
         placeLastTargets(ctx, action)
+        return
+    }
+    // target:"event"（BS29-080-1）：解決中の出来事の主語（ヒットさせたアルティメット）に置く。
+    // 主語は action.eventTargetInstanceId で運ぶ（withEventTarget が解決時に印を付ける。ctx.targetInstanceId
+    // は if の中に入ると落ちるため、ctx だけでは読めない。直接 resolveAction された場合は ctx を使う）
+    // 主語がいなければ発揮しない（対象を選ぶ形ではないので聞かない）
+    if (action.target === "event") {
+        const subjectId = action.eventTargetInstanceId ?? targetInstanceId
+        const subject = subjectId !== undefined ? findSpiritAny(state, subjectId)?.inst : undefined
+        if (subject === undefined) {
+            log(state, `${sourceName}：対象がいなかった。`)
+            return
+        }
+        log(state, apply(state, owner, subject, action))
         return
     }
     if (action.target === "self" && !action.content.some((c) => c.type === "bp")) {

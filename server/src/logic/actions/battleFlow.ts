@@ -1,5 +1,6 @@
 // バトル進行・配置系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
+import { grantedTargetKinds } from "../targetKindsGrant"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { finishSummonSequence } from "../summon"
@@ -532,12 +533,16 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
         let budgetSpent = action.costBudgetSpent ?? 0
         const budgetLeft = (): number | undefined =>
             action.costBudget === undefined ? undefined : Math.max(0, action.costBudget - budgetSpent)
+        // maxCount（BS29-X03-2「2枚まで」）：repeatWhileChosen と組み合わせた召喚の枚数の上限。
+        // 実際に召喚したぶんを finishBraveSummon で maxCountSpent に積み、中断再開では action に載せて持ち越す
+        let countSpent = action.maxCountSpent ?? 0
         const finishBraveSummon = (handIndex: number, combineTargetInstanceId?: string): void => {
             // thenDraw（X005R北斗七星龍ジーク・アポロドラゴン）：実際に召喚できたときだけ引く。
             // summonFreeFromHandIndexは不発時に手札を消費しないので、手札枚数の増減で成否を判定する
             const beforeHandLen = player.hand.length
             const summonedCardId = player.hand[handIndex]
             if (action.costBudget !== undefined && summonedCardId !== undefined) budgetSpent += getCard(summonedCardId).cost
+            if (action.maxCount !== undefined && summonedCardId !== undefined) countSpent += 1
             summonFreeFromHandIndex(state, owner, sourceName, handIndex, action.skipTensho, {
                 ...summonOpts,
                 ...(combineTargetInstanceId !== undefined ? { braveTargetInstanceId: combineTargetInstanceId } : {}),
@@ -558,7 +563,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                 const { combineHandIndex: _idx, ...rest } = action
                 const frames: EffectAction[] = [
                     ...(action.thenDraw ? [{ type: "draw" as const, count: action.thenDraw }] : []),
-                    ...(action.repeatWhileChosen ? [{ ...rest, ...(action.costBudget !== undefined ? { costBudgetSpent: budgetSpent } : {}) }] : []),
+                    ...(action.repeatWhileChosen ? [{ ...rest, ...(action.costBudget !== undefined ? { costBudgetSpent: budgetSpent } : {}), ...(action.maxCount !== undefined ? { maxCountSpent: countSpent } : {}) }] : []),
                 ]
                 pushResumeFrames(state, frames.map((a) => ({ kind: "action" as const, selfInstanceId: self?.instanceId ?? null, action: a, actorPid: owner })))
                 return
@@ -651,7 +656,9 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
         // 非対話はコスト最大から貪欲に、候補が尽きるまですべて召喚する
         // （resolveBraveSummonの非対話フォールバックと同じく合体先は選ばせずスピリット状態で出す）
         // costBudget（BS19-042）：コスト合計の上限。予算（costBudget−costBudgetSpent）に収まる候補だけを扱う
+        // maxCount（BS29-X03-2）：召喚の枚数の上限。上限に達したらもう聞かない
         function askNextRepeatBrave(): void {
+            if (action.maxCount !== undefined && countSpent >= action.maxCount) return
             const indices: number[] = []
             for (let i = 0; i < player.hand.length; i++) {
                 if (!matchesCardId(player.hand[i]!)) continue
@@ -670,7 +677,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                     "hand",
                     indices,
                     true,
-                    { ...actionForNext, ...(action.costBudget !== undefined ? { costBudgetSpent: budgetSpent } : {}) },
+                    { ...actionForNext, ...(action.costBudget !== undefined ? { costBudgetSpent: budgetSpent } : {}), ...(action.maxCount !== undefined ? { maxCountSpent: countSpent } : {}) },
                     self,
                     true,
                 )
@@ -1111,11 +1118,15 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
         return
     }
     const filter = directAttackFilterOf(action.constraint, mustBeAttackTargetIds(state, owner, self))
+    // F5③（BS29-002-2）：Uトリガーのヒット効果の中の指定アタックは、targetKindsGrant が効いていれば相手のアルティメットも指定できる。
+    // 候補の列挙だけでなく、述語（matchesDirectedAttackFilter）の includeUltimate も広げないと候補が述語で落とされる
+    const grant = grantedTargetKinds(state, owner, self, action.uTriggerHit === true)
+    const effectiveFilter = grant !== undefined ? { ...filter, includeUltimate: true as const } : filter
     const candidates = targetableSpirits(
         state,
         opp,
-        (t) => matchesDirectedAttackFilter(filter, t, state, opp, { pid: owner, inst: self }) === null,
-        filter.includeUltimate ? { kinds: ["spirit", "ultimate"] } : undefined,
+        (t) => matchesDirectedAttackFilter(effectiveFilter, t, state, opp, { pid: owner, inst: self }) === null,
+        filter.includeUltimate || grant !== undefined ? { kinds: ["spirit", "ultimate"] } : undefined,
     )
     if (candidates.length === 0) {
         log(state, `${sourceName}：指定できる相手のスピリットがいなかった。`)
