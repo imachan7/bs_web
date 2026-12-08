@@ -77,12 +77,19 @@ const cardNotes: CardNotes = JSON.parse(
 const BLOCK_HEADER_RE =
     /^(?:(?:フラッシュ|メイン)：?$|Lv\d(?:[･・/]Lv\d)*(?:：フラッシュ)?(?:\s*(?:【[^】]*】|『[^』]*』|[/･・]))*\s*$)/
 
+// ブレイヴの【合体時】で始まる段落も効果の1ブロックとして数える（#883）。
+// 「合体条件：」の行は【合体時】で始まらないので数えない。
+// Lv行に付いた【合体時】（例: Lv2【合体時】『...』）は上の正規表現で既に数えているので、
+// ここでは行頭が【合体時】のものだけを足す（二重計上しない）。
+// 行中で言及しているだけのもの（「【合体時】効果を持つ」「合体時BP+」等）は数えない。
+const COMBINED_HEADER_RE = /^【合体時】/
+
 function extractBlockHeaders(text: string): string[] {
     const headers: string[] = []
     for (const line of text.split("\n")) {
         const trimmed = line.trim()
         if (!trimmed) continue
-        if (BLOCK_HEADER_RE.test(trimmed)) {
+        if (BLOCK_HEADER_RE.test(trimmed) || COMBINED_HEADER_RE.test(trimmed)) {
             headers.push(trimmed.slice(0, 80))
         }
     }
