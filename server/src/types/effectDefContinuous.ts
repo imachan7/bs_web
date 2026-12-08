@@ -268,7 +268,7 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "handAsSpiritCard" // 手札にあるこのアルティメットカードを、スピリットカードとして扱う（BS29-051 アルティメット・ベヒモス Lv2・BS29-054 次代巨神ブライバー Lv2）。shoraiOnly＝【招雷】の召喚元としてだけ（054-2）。levels は常に null（手札のカードに Lv は無い）。読み手は revealAction.ts の isSpiritCardInHand（shoraiHandCandidates・moveCards の手札 pick・summonFromHandFreeCandidateMatches）
+          kind: "handAsSpiritCard" // 手札にあるこのアルティメットカードを、スピリットカードとして扱う。shoraiOnly＝【招雷】の召喚元としてだけ。levels は常に null（手札のカードに Lv は無い）。読み手は revealAction.ts の isSpiritCardInHand（shoraiHandCandidates・moveCards の手札 pick・summonFromHandFreeCandidateMatches）
           levels: null
           shoraiOnly?: true
       }

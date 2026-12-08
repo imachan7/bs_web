@@ -8,6 +8,7 @@ import { burstConditionMet, burstEffectBlocked, continueBurstActivation } from "
 import { fieldInstanceIdsOf } from "./GameState"
 import { payCost, resolveAction } from "./EffectModules"
 import { validatePaySources } from "./RuleValidator"
+import { randomId } from "../../../shared/randomId"
 
 type BurstEntry = Extract<EffectDef, { kind: "burst" }>
 
@@ -43,6 +44,10 @@ export function doUseHandBurstEffect(
     delete state.burstEventCost
     delete state.burstEventColors
     delete state.burstEventLifeDamagerId
+    // thenPay との合算（Q22650）の元になる、バースト効果そのもので引いた枚数を effectDrawnByUse で数えるための id。
+    // 最外のバーストは id を先に決めて resumeEffectId へ置き、burstFinish フレームへ載せて運ぶ
+    const burstEffectId = state.currentEffectSource === undefined ? randomId() : undefined
+    if (burstEffectId !== undefined) state.resumeEffectId = burstEffectId
     resolveAction(state, pid, null, action, undefined, magicEffectiveColors(state, pid, card, true), card.type, undefined, undefined, cardId, undefined, true)
     continueBurstActivation(state, {
         kind: "burstFinish",
@@ -52,6 +57,7 @@ export function doUseHandBurstEffect(
         actionType: action.type,
         handUse: true,
         ...(entry.thenPay !== undefined && !blocked ? { thenPay: entry.thenPay } : {}),
+        ...(burstEffectId !== undefined ? { burstEffectId } : {}),
         before: [...fieldInstanceIdsOf(state, pid)],
     })
     return null

@@ -18,6 +18,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
 import { onlyUsableDenial, burstActivationForbidden, effectActiveAtLevel, effectSources, timedContentsFor, timedPlayerRules } from "../../../../shared/rules"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
+import { randomId } from "../../../../shared/randomId"
 
 import { instHasColor, matchesFamilyFilter, spiritHasKeyword } from "../../../../shared/rules"
 
@@ -72,10 +73,19 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
         // 税を断った・払えなかったバーストは効果全体が発揮できないので、その後の thenPay も出さない
         const taxUnpaid = (state.burstTaxUnpaid ?? 0) > 0
         delete state.burstTaxUnpaid
-        // バースト効果の解決中に引いた枚数（Q22650：thenPay の発揮と合算する上限の元になる）。
-        // drawBaseline はバースト効果の解決前に取ってある。派生効果のドローも drawCount の
-        // 差分には混ざる（承認③の「派生効果は別枠」と厳密には食い違う余地がある。PR 本文に判断待ちとして書く）
-        const drawn = frame.drawBaseline !== undefined ? (state.drawCount?.[frame.pid] ?? 0) - frame.drawBaseline : undefined
+        // バースト効果そのもので引いた枚数（Q22650：thenPay の発揮と合算する上限の元になる）。
+        // 最外のバーストは effectDrawnByUse のそのバーストの effectId の分を読む。派生効果は別の
+        // effectId で解決するので混ざらない（#877 の回答③）。読んだらそのバーストの分を消す。
+        // 入れ子のバースト（reveal からの発動など）は effectId を共有するので、従来どおり
+        // drawCount の差分を使う（drawBaseline はバースト効果の解決前に取ってある）
+        let drawn: number | undefined
+        if (frame.burstEffectId !== undefined) {
+            drawn = state.effectDrawnByUse?.drawnByEffect?.[frame.burstEffectId]?.[frame.pid] ?? 0
+            delete state.effectDrawnByUse?.drawnByEffect?.[frame.burstEffectId]
+            if (state.effectDrawnByUse !== undefined && Object.keys(state.effectDrawnByUse.drawnByEffect).length === 0) delete state.effectDrawnByUse
+        } else {
+            drawn = frame.drawBaseline !== undefined ? (state.drawCount?.[frame.pid] ?? 0) - frame.drawBaseline : undefined
+        }
         if (!taxUnpaid) tryBurstThenPay(state, frame.pid, frame.cardId, frame.thenPay, frame.handUse, drawn)
         if (state.winner) return
         if (state.pendingChoice) {
@@ -782,7 +792,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     const conditionMet = burstConditionMet(state, d.pid, effect.condition, d.members)
     const conditionFailed = !conditionMet || !minBpMet
     const baseAction: EffectAction = conditionMet && !blocked && minBpMet ? markPayConfirmed(effect.action) : { type: "noop" }
-    // alsoDraw（BS14-X02「さらに、…1枚ドローする」）はバースト効果と同じ1回の発揮（承認②）。
+    // alsoDraw（BS14-X02「さらに、…1枚ドローする」）はバースト効果と同じ1回の発揮（#877 の回答②）。
     // 従来は finish 段で別枠の resolveAction として引いていたが、バーストのアクションに繋げて
     // 同じ effectId・burst 印で解決する（068-1 の上限・071-1 の対象になる）。
     // 条件不成立・発揮できないときは効果全体が発揮されないのでドローもしない（従来はその場合も引いていた）。
@@ -808,6 +818,11 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     // バーストのカードの色と種別を渡す（【装甲】などの効果耐性はバースト効果にも効く。BURST.md §7）。色は magicEffectiveColors を通す（BS15_PLAN.md §7.3）。
     // 対話では出来事の対象（ライフを減らしたスピリットなど）を渡さない：渡すと、対象を選ぶ効果がそれを選択済みの対象として扱う
     const target = state.interactiveTargets ? d.destroyedCardId : (d.destroyedCardId ?? d.targetInstanceId)
+    // thenPay との合算（Q22650）の元になる、バースト効果そのもので引いた枚数を effectDrawnByUse で数えるための id。
+    // 最外のバーストは id を先に決めて resumeEffectId へ置き、burstFinish フレームへ載せて運ぶ。
+    // 入れ子のバースト（reveal からの発動など）は effectId を共有するので、id は載せず drawBaseline の差分を使う
+    const burstEffectId = state.currentEffectSource === undefined ? randomId() : undefined
+    if (burstEffectId !== undefined) state.resumeEffectId = burstEffectId
     resolveAction(state, d.pid, null, actionToRun, target, magicEffectiveColors(state, d.pid, card, true), card.type, undefined, undefined, d.cardId, undefined, true)
     continueBurstActivation(state, {
         kind: "burstFinish",
@@ -821,6 +836,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
         ...(d.fromTrash ? { fromTrash: true as const } : {}),
         ...(d.fromHand && conditionFailed ? { conditionFailed: true as const } : {}),
         drawBaseline,
+        ...(burstEffectId !== undefined ? { burstEffectId } : {}),
         before: [...before],
     })
 }
@@ -859,6 +875,11 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
         delete state.burstEventColors
         delete state.burstEventLifeDamagerId
     }
+    // thenPay との合算（Q22650）の元になる、バースト効果そのもので引いた枚数を effectDrawnByUse で数えるための id。
+    // 最外のバーストは id を先に決めて resumeEffectId へ置き、burstFinish フレームへ載せて運ぶ。
+    // 入れ子のバースト（reveal からの発動など）は effectId を共有するので、id は載せず drawBaseline の差分を使う
+    const burstEffectId = state.currentEffectSource === undefined ? randomId() : undefined
+    if (burstEffectId !== undefined) state.resumeEffectId = burstEffectId
     resolveAction(state, owner, null, actionToRun, undefined, magicEffectiveColors(state, owner, card, true), card.type, undefined, undefined, cardId, undefined, true)
     continueBurstActivation(state, {
         kind: "burstFinish",
@@ -869,6 +890,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
         ...(effect.thenPay !== undefined && !blocked ? { thenPay: effect.thenPay } : {}),
         ...(effect.returnSelfToHandAfter ? { toHand: true as const } : {}),
         drawBaseline,
+        ...(burstEffectId !== undefined ? { burstEffectId } : {}),
         before: [...before],
     })
     return true

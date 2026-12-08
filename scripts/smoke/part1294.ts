@@ -26,6 +26,8 @@ const BRA = "BS29-054" // 次代巨神ブライバー（青アルティメット
 const GAGA = "BS29-036" // 竜人職人ガガ（青スピリット・コスト3。合体している剣使を最高Lvとして扱う）
 const SEIMEI = "BS14-X02" // 呪の覇王カオティック・セイメイ（紫スピリット。バースト：コア除去＋紫が破壊されたらさらに1枚ドロー）
 const SDBL = "SD06-013" // 双翼乱舞（赤マジック・コスト4。バースト：2枚ドロー。その後コストを支払うことでメイン：2枚ドロー）
+const BURST_DRAW2 = "BS15-074" // 三札之術（赤マジック・コスト5。バースト：BP4000以下の相手のスピリット1体を破壊。その後コストを支払うことでメイン：2枚ドロー＋1枚めくって赤のスピリットを手札へ）
+const CASTLE = "BS14-075" // 焔竜の城塞都市（赤ネクサス。Lv1：相手のスピリットが破壊されたとき、1枚ドロー）
 const KCMD = "SD24-013" // キングスコマンド（青マジック・コスト4。バースト：3枚ドローして1枚破棄）
 const LIB = "BS24-094" // 封印されし魔導書図書館（黄ネクサス。Lv2：自分のマジックの効果のドローを疲労で倍にする）
 const WIL = "BS01-027" // ウィル・オーブ（紫スピリット・コスト1）
@@ -89,7 +91,7 @@ console.log("=== N4 068-1：1回の発揮で引けるのは1枚まで（同じ�
     assert(s.players.p1.hand.length === 5, "老木が無ければ5枚引ける（対照）")
 }
 
-console.log("=== N4 068-1 承認①：ドロー2倍は2倍後の実際に引いた枚数で切る ===")
+console.log("=== N4 068-1 #877 の回答①：ドロー2倍は2倍後の実際に引いた枚数で切る ===")
 {
     const s = game("part1294-068b")
     put(s, "p2", N068, 2)
@@ -106,7 +108,7 @@ console.log("=== N4 068-1 承認①：ドロー2倍は2倍後の実際に引い�
     assert(s.players.p1.hand.length === 2, "老木が無ければ倍の2枚引ける（対照）")
 }
 
-console.log("=== N4 071-1＋承認②：バーストの alsoDraw は同じ1回の発揮で、青以外なら止まる ===")
+console.log("=== N4 071-1＋#877 の回答②：バーストの alsoDraw は同じ1回の発揮で、青以外なら止まる ===")
 {
     const s = game("part1294-071a")
     put(s, "p2", N071, 2) // Lv2
@@ -128,7 +130,7 @@ console.log("=== N4 071-1＋承認②：バーストの alsoDraw は同じ1回�
     assert(s.players.p1.hand.length === 2 && s.players.p1.hand.includes(SEIMEI), "霊廟が無ければ alsoDraw で1枚引ける（対照）")
 }
 
-console.log("=== N4 068-1＋承認②：alsoDraw はその発揮のドローとして数える ===")
+console.log("=== N4 068-1＋#877 の回答②：alsoDraw はその発揮のドローとして数える ===")
 {
     const s = game("part1294-068c")
     put(s, "p2", N068, 2)
@@ -157,6 +159,34 @@ console.log("=== N4 バースト→その後コスト支払い（Q22650）：バ
     fireBurstOnEvent(s, "p1", "opponentSummonEffectResolved", undefined, undefined, undefined)
     assert(s.players.p1.hand.length === 4, "老木が無ければ2＋2の4枚引ける（対照）")
     assert(s.players.p1.reserve === 6, "その後のコスト4は支払われた")
+}
+
+console.log("=== N4 068-1＋#877 の回答③：派生効果のドローは別枠で、thenPay の上限を減らさない ===")
+{
+    const s = game("part1294-thenpay-derived")
+    put(s, "p2", N068, 2)
+    put(s, "p2", VANILLA, 1)
+    put(s, "p1", CASTLE, 1)
+    placeBurst(s, "p1", BURST_DRAW2)
+    fireBurstOnEvent(s, "p1", "ownLifeDamaged", undefined, undefined, undefined)
+    // バースト：p2 の VANILLA を破壊（0ドロー）。その破壊で城塞都市が1枚引く（派生・別枠）。
+    // thenPay：コスト5−赤2＝3、ドロー2を上限1で1枚引き、めくった VANILLA を手札へ。
+    // 手札：派生1＋thenPay のドロー1＋めくった1＝3枚。デッキ：40−派生1−thenPay1−めくった1＝37枚
+    assert(s.players.p1.hand.length === 3, "派生のドローは thenPay の上限を減らさない（手札3枚）")
+    assert(s.players.p1.deck.length === 37, "派生のドローは thenPay の上限を減らさない（デッキ37枚）")
+    assert(s.players.p1.reserve === 7, "thenPay のコストは 5−赤シンボル2＝3（リザーブ7）")
+}
+{
+    const s = game("part1294-thenpay-derived-ctrl")
+    put(s, "p2", N068, 2)
+    put(s, "p2", VANILLA, 1)
+    placeBurst(s, "p1", BURST_DRAW2)
+    fireBurstOnEvent(s, "p1", "ownLifeDamaged", undefined, undefined, undefined)
+    // 派生なし：バーストは0ドロー。thenPay：コスト5（赤シンボルなし）、ドロー2を上限1で1枚引き、めくった VANILLA を手札へ。
+    // 手札：thenPay のドロー1＋めくった1＝2枚。デッキ：40−thenPay1−めくった1＝38枚
+    assert(s.players.p1.hand.length === 2, "派生なし：thenPay は1枚引く（手札2枚）")
+    assert(s.players.p1.deck.length === 38, "派生なし：デッキ38枚")
+    assert(s.players.p1.reserve === 5, "thenPay のコストは赤シンボルなしで5（リザーブ5）")
 }
 
 console.log("=== N4 071-1：青のバースト効果のドローは止まらない ===")

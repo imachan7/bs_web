@@ -500,7 +500,7 @@ export function hasGlobalConstraint(
 // globalConstraint "opponentEffectDrawCap"（BS29-068 翡翠の老木）：drawingPid が1回の効果の発揮で
 // 引ける上限。制約の持ち主が drawingPid の相手のものだけを見る（自分の老木は自分を縛らない）。
 // 複数あれば最も厳しい（小さい）max を返す。無ければ undefined。
-// 派生効果は別枠（承認③）：派生のドローは別の effectId で数えるので、ここでは上限だけを返す
+// 派生効果は別枠（#877 の回答③）：派生のドローは別の effectId で数えるので、ここでは上限だけを返す
 export function effectDrawCapFor(board: Board, drawingPid: PlayerId): number | undefined {
     const holderPid: PlayerId = drawingPid === "p1" ? "p2" : "p1"
     let cap: number | undefined
