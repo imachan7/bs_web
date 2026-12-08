@@ -29,7 +29,7 @@ import { activateBurstCard } from "../../server/src/logic/keywords/burst"
 import { attachBrave } from "../../server/src/logic/brave"
 import { destroySpirit } from "../../server/src/logic/removal"
 import { summonConditionMet, summonDenial } from "../../server/src/logic/summonGate"
-import { activeConstraints, battlers, hasGlobalConstraint, instHasColor, lifeDamageLimit, lifeLossAllowed, matchesBraveCondition } from "../../shared/rules"
+import { activeConstraints, battleLockedByConstraint, battlers, hasGlobalConstraint, instHasColor, lifeDamageLimit, lifeLossAllowed, matchesBraveCondition } from "../../shared/rules"
 import { canBlock } from "../../shared/block"
 import { cardMatchesSummonPick } from "../../shared/cost"
 import { effectiveCost } from "../../server/src/logic/RuleValidator"
@@ -402,6 +402,236 @@ function readSummonPathEffects(s: GameState): void {
     }
 }
 
+// constraint / constraintGrant の読み出し：バーストセット・アルティメット存在・合体・仮想発生源・対象アルティメットを組む
+function readConstraintEffects(s: GameState, card: CardData, selfInst: ReturnType<typeof createInstance> | null, effects: EffectDef[]): void {
+    const p1 = s.players.p1
+    for (const e of effects) {
+        if (e.kind === "constraint") {
+            if (!selfInst) continue
+            const savedBurstSet = p1.burstSet
+            let addedUlt = 0
+            if (e.whileOwnBurstSet === true) p1.burstSet = true
+            if (typeof e.condition === "object" && e.condition !== null && "ownSpiritMatches" in e.condition && e.condition.ownSpiritMatches.kinds?.includes("ultimate") && p1.field.ultimates.length === 0) {
+                const ult = CARDS.find((c) => c.type === "ultimate")
+                if (ult) {
+                    putUltimate(s, "p1", ult, maxCores(ult))
+                    addedUlt++
+                }
+            }
+            try {
+                activeConstraints(s, "p1", selfInst)
+            } finally {
+                p1.burstSet = savedBurstSet
+                for (let i = 0; i < addedUlt; i++) p1.field.ultimates.pop()
+            }
+            continue
+        }
+        if (e.kind !== "constraintGrant") continue
+        const savedTurn = s.turnPlayer
+        const savedPhase = s.phase
+        const savedBurstSet = p1.burstSet
+        const savedBraveRefs = selfInst?.braveRefs
+        let addedOwnUlt = 0
+        let addedOppUlt = 0
+        let addedVirtual = false
+        let addedCombinedBrave = false
+        if (e.phaseTurn) {
+            s.turnPlayer = e.phaseTurn.turn === "opponent" ? "p2" : "p1"
+            s.phase = e.phaseTurn.phase
+        }
+        if (e.lentOnly === true) {
+            const v = createInstance(card.cardId, s.turn, 0)
+            v.instanceId = `virtual-${v.instanceId}`
+            p1.turnVirtualInstances.push(v)
+            addedVirtual = true
+        }
+        if (typeof e.condition === "object" && e.condition !== null) {
+            if ("ownBurstSet" in e.condition && typeof e.condition.ownBurstSet === "boolean") p1.burstSet = e.condition.ownBurstSet
+            if ("ownSpiritMatches" in e.condition && e.condition.ownSpiritMatches.kinds?.includes("ultimate") && p1.field.ultimates.length === 0) {
+                const ult = CARDS.find((c) => c.type === "ultimate")
+                if (ult) {
+                    putUltimate(s, "p1", ult, maxCores(ult))
+                    addedOwnUlt++
+                }
+            }
+        }
+        if (e.whileCombined && selfInst && card.type !== "brave" && !(selfInst.braveRefs?.length)) {
+            const wantBrFam = e.filter?.braveFamily !== undefined ? [e.filter.braveFamily].flat() : null
+            const br =
+                CARDS.find((c) => c.type === "brave" && (!wantBrFam || wantBrFam.some((f) => (c.family ?? []).includes(f)))) ??
+                CARDS.find((c) => c.type === "brave")
+            if (br) {
+                const brInst = createInstance(br.cardId, s.turn, 0)
+                brInst.braveCombined = true
+                p1.field.combinedBraves.push(brInst)
+                selfInst.braveRefs = [{ slot: "single", instanceId: brInst.instanceId }]
+                addedCombinedBrave = true
+            }
+        }
+        const targetPid: PlayerId = e.target === "opponentAll" ? "p2" : "p1"
+        if (e.filter?.kinds?.includes("ultimate")) {
+            const wantCols = e.filter.color !== undefined ? [e.filter.color].flat() : null
+            const wantFams = e.filter.family !== undefined ? [e.filter.family].flat() : null
+            const costIn = e.filter.cost?.in
+            const ult = CARDS.find(
+                (c) =>
+                    c.type === "ultimate" &&
+                    (!wantCols || wantCols.some((col) => c.colors.includes(col))) &&
+                    (!wantFams || wantFams.some((f) => (c.family ?? []).includes(f))) &&
+                    (!costIn || costIn.includes(c.cost)),
+            )
+            if (ult) {
+                putUltimate(s, targetPid, ult, maxCores(ult))
+                if (targetPid === "p1") addedOwnUlt++
+                else addedOppUlt++
+            }
+        }
+        try {
+            for (const inst of [...s.players[targetPid].field.spirits, ...s.players[targetPid].field.ultimates]) {
+                activeConstraints(s, targetPid, inst)
+            }
+        } finally {
+            s.turnPlayer = savedTurn
+            s.phase = savedPhase
+            p1.burstSet = savedBurstSet
+            if (addedVirtual) p1.turnVirtualInstances.pop()
+            if (addedCombinedBrave) p1.field.combinedBraves.pop()
+            if (selfInst) {
+                if (savedBraveRefs === undefined) delete selfInst.braveRefs
+                else selfInst.braveRefs = savedBraveRefs
+            }
+            for (let i = 0; i < addedOwnUlt; i++) p1.field.ultimates.pop()
+            for (let i = 0; i < addedOppUlt; i++) s.players.p2.field.ultimates.pop()
+        }
+    }
+}
+
+// levelAs / costDelta / symbolAddGrant の読み出し：refreshLevelAsOverrides に必要な前提を組む
+function readRefreshEffects(s: GameState, card: CardData, selfInst: ReturnType<typeof createInstance> | null, effects: EffectDef[]): void {
+    const p1 = s.players.p1
+    for (const e of effects) {
+        if (e.kind !== "levelAs" && e.kind !== "costDelta" && e.kind !== "symbolAddGrant") continue
+        const savedTurn = s.turnPlayer
+        const savedPhase = s.phase
+        const savedBurstSet = p1.burstSet
+        const savedSpirits = p1.field.spirits
+        const savedBraveRefs = selfInst?.braveRefs
+        let addedOwnUlt = 0
+        if (e.kind === "levelAs") {
+            if (e.turn) s.turnPlayer = e.turn === "opponent" ? "p2" : "p1"
+            if (e.phase) s.phase = e.phase
+            if (e.condition && "maxOwnSpirits" in e.condition && selfInst) p1.field.spirits = [selfInst]
+            if (e.kinds?.includes("ultimate")) {
+                const wantFams = e.familyFilter !== undefined ? [e.familyFilter].flat() : null
+                const ult = CARDS.find((c) => c.type === "ultimate" && (!wantFams || wantFams.some((f) => (c.family ?? []).includes(f))))
+                if (ult) {
+                    putUltimate(s, "p1", ult, maxCores(ult))
+                    addedOwnUlt++
+                }
+            }
+        } else if (e.kind === "costDelta") {
+            if (e.phaseTurn) {
+                s.turnPlayer = e.phaseTurn.turn === "opponent" ? "p2" : "p1"
+                s.phase = e.phaseTurn.phase
+            }
+            if (e.kinds?.includes("ultimate")) {
+                const wantFams = e.familyFilter !== undefined ? [e.familyFilter].flat() : null
+                const wantCols = e.colorFilter !== undefined ? [e.colorFilter].flat() : null
+                const ult = CARDS.find(
+                    (c) =>
+                        c.type === "ultimate" &&
+                        (!wantFams || wantFams.some((f) => (c.family ?? []).includes(f))) &&
+                        (!wantCols || wantCols.some((col) => c.colors.includes(col))),
+                )
+                if (ult) {
+                    putUltimate(s, "p1", ult, maxCores(ult))
+                    addedOwnUlt++
+                }
+            }
+        } else {
+            if (e.phaseTurn) {
+                s.turnPlayer = e.phaseTurn.turn === "opponent" ? "p2" : "p1"
+                if (e.phaseTurn.phase) s.phase = e.phaseTurn.phase
+            }
+            if (e.whileCombined && selfInst && card.type !== "brave" && !(selfInst.braveRefs?.length)) {
+                const br = CARDS.find((c) => c.type === "brave")
+                if (br) {
+                    const tmp = createInstance(br.cardId, s.turn, 0)
+                    selfInst.braveRefs = [{ slot: "single", instanceId: tmp.instanceId }]
+                }
+            }
+            if (e.condition && "ownBurstSet" in e.condition) p1.burstSet = e.condition.ownBurstSet
+        }
+        try {
+            refreshLevelAsOverrides(s)
+        } finally {
+            s.turnPlayer = savedTurn
+            s.phase = savedPhase
+            p1.burstSet = savedBurstSet
+            p1.field.spirits = savedSpirits
+            if (selfInst) {
+                if (savedBraveRefs === undefined) delete selfInst.braveRefs
+                else selfInst.braveRefs = savedBraveRefs
+            }
+            for (let i = 0; i < addedOwnUlt; i++) p1.field.ultimates.pop()
+            refreshLevelAsOverrides(s)
+        }
+    }
+}
+
+// globalConstraint のうち battleLockWhileBattling の読み出し：合体・シンボル数・バトルを組んで判定を通す
+function readGlobalConstraintEffects(s: GameState, card: CardData, selfInst: ReturnType<typeof createInstance> | null, effects: EffectDef[]): void {
+    const p1 = s.players.p1
+    const p2 = s.players.p2
+    const combinedHost = card.type === "brave" && selfInst
+        ? p1.field.spirits.find((sp) => sp.braveRefs?.some((r) => r.instanceId === selfInst.instanceId)) ?? null
+        : null
+    for (const e of effects) {
+        if (e.kind !== "globalConstraint" || e.constraint.type !== "battleLockWhileBattling") continue
+        const battler = card.type === "brave" ? (combinedHost ?? selfInst) : selfInst
+        if (!battler) continue
+        const savedTurn = s.turnPlayer
+        const savedPhase = s.phase
+        const savedBattle = s.battle
+        const savedBraveRefs = selfInst?.braveRefs
+        let addedSpirits = 0
+        if (e.whileCombined && selfInst && card.type !== "brave" && !(selfInst.braveRefs?.length)) {
+            const br = CARDS.find((c) => c.type === "brave")
+            if (br) {
+                const tmp = createInstance(br.cardId, s.turn, 0)
+                selfInst.braveRefs = [{ slot: "single", instanceId: tmp.instanceId }]
+            }
+        }
+        if (typeof e.condition === "object" && e.condition !== null && "ownColorSymbolsAtLeast" in e.condition) {
+            const { color, count } = e.condition.ownColorSymbolsAtLeast
+            const sp = VANILLA_BY_COLOR.get(color)
+            if (sp) {
+                for (let i = 0; i < count; i++) {
+                    put(s, "p1", sp, 1)
+                    addedSpirits++
+                }
+            }
+        }
+        s.phase = "attack"
+        s.turnPlayer = e.constraint.role === "blocker" ? "p2" : "p1"
+        const opp = p2.field.spirits[0]
+        if (e.constraint.role === "blocker") setBattle(s, opp?.instanceId ?? battler.instanceId, battler.instanceId)
+        else setBattle(s, battler.instanceId, opp?.instanceId ?? null)
+        try {
+            battleLockedByConstraint(s, "p2", e.constraint.lock)
+        } finally {
+            s.turnPlayer = savedTurn
+            s.phase = savedPhase
+            s.battle = savedBattle
+            if (selfInst) {
+                if (savedBraveRefs === undefined) delete selfInst.braveRefs
+                else selfInst.braveRefs = savedBraveRefs
+            }
+            for (let i = 0; i < addedSpirits; i++) p1.field.spirits.pop()
+        }
+    }
+}
+
 // freeSummonFromHand の filter（種別・名前・色・コスト）に合う「破壊される側」のカードを実データから選ぶ。
 // 効果の少ないものを優先する（破壊時誘発が盤面を荒らさないように）
 function freeSummonVictim(self: CardData, entry: Record<string, unknown>): CardData | null {
@@ -683,6 +913,18 @@ for (const card of CARDS) {
             s.turnPlayer = "p1"
             s.phase = "main"
             shoot(`${card.cardId} summon-path`, () => readSummonPathEffects(s), s)
+        }
+        // (6c) 少数の継続効果（constraint/constraintGrant/levelAs/costDelta/symbolAddGrant/globalConstraint）の前提を組んで読む
+        if (process.env["COV_OUT"]) {
+            if (effects.some((e) => e.kind === "constraint" || e.kind === "constraintGrant")) {
+                shoot(`${card.cardId} constraint`, () => readConstraintEffects(s, card, selfInst, effects), s)
+            }
+            if (effects.some((e) => e.kind === "levelAs" || e.kind === "costDelta" || e.kind === "symbolAddGrant")) {
+                shoot(`${card.cardId} refresh-continuous`, () => readRefreshEffects(s, card, selfInst, effects), s)
+            }
+            if (effects.some((e) => e.kind === "globalConstraint" && e.constraint.type === "battleLockWhileBattling")) {
+                shoot(`${card.cardId} battleLock`, () => readGlobalConstraintEffects(s, card, selfInst, effects), s)
+            }
         }
         const after = totalCards(s)
         if (after !== before) {
