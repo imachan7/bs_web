@@ -1592,7 +1592,7 @@ export function resolveAction(
     // 出口の分離の確認が立ってここで settleDerived が見送られる場合、答えの後に派生を他の
     // 続きより先に解決するため、フレームとして積む（PR #886 レビュー指摘）。分離が確認を
     // 立てなかった場合はここでは何もせず、下の settleDerived がそのまま走る
-    if (isOutermostEffect && state.pendingChoice !== undefined && state.pendingChoice !== choiceBeforeSeparation && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId && !state.winner) {
+    if (isOutermostEffect && state.pendingChoice !== null && state.pendingChoice !== choiceBeforeSeparation && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId && !state.winner) {
         pushSettleDerivedAfterSeparation(state, effectId, owner)
     }
     // 効果の中で待機に入った破壊・消滅と、戻す待機のカードの誘発・確定は、この効果が終わってから解決する
