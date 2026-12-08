@@ -29,7 +29,7 @@ import { activateBurstCard } from "../../server/src/logic/keywords/burst"
 import { attachBrave } from "../../server/src/logic/brave"
 import { destroySpirit } from "../../server/src/logic/removal"
 import { summonConditionMet, summonDenial } from "../../server/src/logic/summonGate"
-import { activeConstraints, battlers, hasGlobalConstraint, instHasColor, lifeDamageLimit, lifeLossAllowed, matchesBraveCondition } from "../../shared/rules"
+import { activeConstraints, battlers, hasBounceImmunity, hasDestroyImmunity, hasGlobalConstraint, hasMagicImmunity, instHasColor, lifeDamageLimit, lifeLossAllowed, matchesBraveCondition } from "../../shared/rules"
 import { canBlock } from "../../shared/block"
 import { cardMatchesSummonPick } from "../../shared/cost"
 import { effectiveCost } from "../../server/src/logic/RuleValidator"
@@ -402,6 +402,46 @@ function readSummonPathEffects(s: GameState): void {
     }
 }
 
+// immunityGrant の読み出し（耐性判定は readContinuousEffects では呼ばれないため、種類に合わせて明示的に通す）
+function readImmunityGrantEffects(s: GameState, selfInst: ReturnType<typeof createInstance> | null, effects: EffectDef[]): void {
+    const p1 = s.players.p1
+    for (const e of effects) {
+        if (e.kind !== "immunityGrant") continue
+        const savedTurn = s.turnPlayer
+        const savedPhase = s.phase
+        const savedRested = selfInst?.isRested
+        let addedUltimate = false
+        if (e.phaseTurn) {
+            s.turnPlayer = e.phaseTurn.turn === "opponent" ? "p2" : "p1"
+            s.phase = e.phaseTurn.phase
+        }
+        if (selfInst && e.condition && "selfRested" in e.condition) selfInst.isRested = e.condition.selfRested
+        if (e.target === "ownAll" && e.kinds?.includes("ultimate") && !e.kinds.includes("spirit") && p1.field.ultimates.length === 0) {
+            const wantCols = e.colorFilter ? [e.colorFilter].flat() : null
+            const ult = CARDS.find((c) => c.type === "ultimate" && (!wantCols || wantCols.some((col) => c.colors.includes(col))))
+            if (ult) {
+                putUltimate(s, "p1", ult, maxCores(ult))
+                addedUltimate = true
+            }
+        }
+        const sourceType = e.sourceTypes?.[0]
+        const to = e.toDeck ? "deck" : "hand"
+        const targets = e.target === "self" ? (selfInst ? [selfInst] : []) : [...p1.field.spirits, ...p1.field.ultimates]
+        try {
+            for (const inst of targets) {
+                if (e.against === "magic") hasMagicImmunity(s, "p1", inst)
+                else if (e.against === "bounce") hasBounceImmunity(s, "p1", inst, sourceType, to)
+                else hasDestroyImmunity(s, "p1", inst, sourceType)
+            }
+        } finally {
+            s.turnPlayer = savedTurn
+            s.phase = savedPhase
+            if (selfInst && savedRested !== undefined) selfInst.isRested = savedRested
+            if (addedUltimate) p1.field.ultimates.pop()
+        }
+    }
+}
+
 // freeSummonFromHand の filter（種別・名前・色・コスト）に合う「破壊される側」のカードを実データから選ぶ。
 // 効果の少ないものを優先する（破壊時誘発が盤面を荒らさないように）
 function freeSummonVictim(self: CardData, entry: Record<string, unknown>): CardData | null {
@@ -683,6 +723,10 @@ for (const card of CARDS) {
             s.turnPlayer = "p1"
             s.phase = "main"
             shoot(`${card.cardId} summon-path`, () => readSummonPathEffects(s), s)
+        }
+        // (6c) immunityGrant：破壊・バウンス・マジック耐性の判定は readContinuousEffects では呼ばれないため明示的に読む
+        if (process.env["COV_OUT"] && effects.some((e) => e.kind === "immunityGrant")) {
+            shoot(`${card.cardId} immunityGrant`, () => readImmunityGrantEffects(s, selfInst, effects), s)
         }
         const after = totalCards(s)
         if (after !== before) {
