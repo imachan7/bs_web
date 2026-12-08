@@ -363,6 +363,11 @@ export function tenshoDumpAndDestroy(
 ): void {
     const player = state.players[ownerPid]
     const count = inst.cores
+    // コアを外す直前のLv。外した後では Lv0 になってしまうので、ここで控える。
+    // onTenshoTarget を効果の出口まで遅らせたとき（#885 C）、出口の列では犠牲が消滅待機の
+    // まま解決される。levelStillMet は消滅待機を levelAtVanish（取り除き直前のLv）で判定する
+    // （PENDING_STATE §1）ので、ここで記録しておかないと Lv0 で切り捨てられてしまう
+    const levelBefore = currentLevel(inst).level
     inst.cores = 0
     if (dest === "trash") {
         player.trashCores += count
@@ -372,5 +377,10 @@ export function tenshoDumpAndDestroy(
     }
     if (inst.cores < instMinLevelCores(inst)) {
         destroySpirit(state, ownerPid, inst.instanceId, "deplete", { ownerAction: true })
+        // 消滅待機が残っている（出口の列で確定する）場合だけ、取り除き直前のLvを載せる。
+        // すぐ確定した場合は待機が消えているので何もしない（見失った発生源は見直さない）
+        if (inst.waiting?.kind === "vanish" && inst.waiting.levelAtVanish === undefined) {
+            inst.waiting.levelAtVanish = levelBefore
+        }
     }
 }
