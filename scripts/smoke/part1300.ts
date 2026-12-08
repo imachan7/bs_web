@@ -1,0 +1,131 @@
+// smoke パート1300（#885 合体条件・合体数上限を満たさなくなったブレイヴの分離は、
+// 一番外側の効果を解決し終えた後・誘発の前に行う。公式回答 2026-12-08。docs/design/BRAVE.md）
+import { act, assert, createGame, createInstance, getCard, refreshLevelAsOverrides, resolveAction} from "./helpers"
+import type { EffectAction} from "../../server/src/type"
+import type { GameState, PlayerId} from "./helpers"
+
+const OROCHI = "BS19-017" // 大蛇サイドロン（コスト4・Lv2=3コア。はLv2・3のみ）
+const FESKINA = "BS19-077" // フェスキーナ・アームズ（ブレイヴ・コスト3・合体条件を持つ）
+const EAGLE = "BS21-055" // ゴルニック・イーグル（ブレイヴ・コスト3・合体条件コスト3以上）
+const SHADOW = "BS04-014" // シャドウジャグラー（破壊時ドロー1。Lv1・Lv2）
+const DAMASK = "BS19-009" // 流星の剣使いダマスクス（コスト5・系統：剣使）
+const VAN = "BS01-002" // ロクケラトプス（コスト1・効果なし）
+
+console.log("=== 前提: カードの機械確認 ===")
+{
+assert(getCard(OROCHI).name === "大蛇サイドロン" && getCard(OROCHI).cost === 4, "OROCHI は大蛇サイドロン（コスト4）")
+assert(JSON.stringify(getCard(FESKINA).braveCondition).includes("kyoka"), "FESKINAの合体条件は")
+assert(JSON.stringify(getCard(EAGLE).braveCondition).includes('"minCost":3'), "EAGLEの合体条件はコスト3以上")
+assert(getCard(SHADOW).name === "シャドウジャグラー", "SHADOW はシャドウジャグラー")
+assert(getCard(DAMASK).name === "流星の剣使いダマスクス" && getCard(DAMASK).family.includes("剣使"), "DAMASK は剣使")
+}
+
+function game(seed: string): GameState {
+const s = createGame(seed, { p1: "アキラ", p2: "ユウキ"}, { p1: "red", p2: "red"})
+s.turn = 3
+s.turnPlayer = "p1"
+s.priorityPlayer = "p1"
+s.phase = "main"
+s.interactiveTargets = true
+for (const pid of ["p1", "p2"] as const) {
+const p = s.players[pid]
+p.reserve = 20
+p.trashCores = 0
+p.life = 5
+p.burst = null
+p.hand = []
+p.deck = Array.from({ length: 40}, () => VAN)
+p.trashCards = []
+p.field.spirits = []
+p.field.nexuses = []
+p.field.combinedBraves = []
+}
+return s
+}
+function put(s: GameState, pid: PlayerId, cardId: string, cores: number) {
+const inst = createInstance(cardId, s.turn, cores)
+s.players[pid].field.spirits.push(inst)
+refreshLevelAsOverrides(s)
+return inst
+}
+function combine(s: GameState, pid: PlayerId, host: ReturnType<typeof createInstance>, braveId: string) {
+const brave = createInstance(braveId, s.turn, 0)
+s.players[pid].field.combinedBraves.push(brave)
+host.braveRefs = [...(host.braveRefs?? []), { slot: "single", instanceId: brave.instanceId}]
+refreshLevelAsOverrides(s)
+return brave
+}
+const holds = (host: ReturnType<typeof createInstance>) => (host.braveRefs?? []).length
+const timed = (s: GameState, host: { instanceId: string}, content: object[]) => {
+s.timedEffects = [...s.timedEffects, { content, target: { kind: "instance", instanceId: host.instanceId}, until: "turn", ownerPid: "p1"}] as never
+refreshLevelAsOverrides(s)
+}
+
+console.log("=== 1. 2つの手が「その後」で続く効果：1つ目の手で合体条件を失っても、2つ目の手は合体中として扱われ、効果終了後に分離の確認が出る ===")
+for (const interactive of [true, false]) {
+const s = game(`seq-${interactive}`)
+s.interactiveTargets = interactive
+const host = put(s, "p1", OROCHI, 3) // Lv2 で
+const brave = combine(s, "p1", host, FESKINA)
+const hand0 = s.players.p1.hand.length
+// 2つ目の手は「合体しているブレイヴ1つにつき1枚ドロー」：合体中として扱われなければ 0 枚になる
+const seq = { type: "sequence", actions: [{ type: "removeCores", side: "own", target: "self", to: "trash", count: 1}, { type: "draw", count: 1, countCounter: "selfBraveCount"}]} as EffectAction
+resolveAction(s, "p1", host, seq)
+if (interactive) {
+assert(s.players.p1.hand.length === hand0 + 1, "対話：2つ目の手は合体中として扱われ、ブレイヴぶん 1 枚ドローした")
+assert(s.pendingChoice?.braveKeep?.instanceId === brave.instanceId, "対話：効果の後に、残すかを聞く")
+act(s, "p1", { type: "resolveChoice", option: "残す"})
+} else {
+assert(s.players.p1.hand.length === hand0 + 1, "非対話：2つ目の手は合体中として扱われ、ブレイヴぶん 1 枚ドローした")
+}
+assert(holds(host) === 0 && s.players.p1.field.spirits.some((x) => x.instanceId === brave.instanceId), `${interactive? "対話": "非対話"}：分離してスピリット状態で残る`)
+}
+
+console.log("=== 2. 合体中【強化】の条件が効果の途中で崩れても、解決中は分離せず、効果の後・誘発の前に分離する（公式回答 2 の形） ===")
+for (const interactive of [true, false]) {
+const s = game(`kyoka-${interactive}`)
+s.interactiveTargets = interactive
+const host = put(s, "p1", OROCHI, 3) // Lv2 で
+const brave = combine(s, "p1", host, FESKINA)
+const jug = put(s, "p2", SHADOW, 1) // 破壊時ドロー1
+const hand0 = s.players.p2.hand.length
+const seq = { type: "sequence", actions: [{ type: "removeCores", side: "own", target: "self", to: "trash", count: 1}, { type: "destroy", count: 1}]} as EffectAction
+resolveAction(s, "p1", host, seq)
+if (interactive) {
+assert(jug.waiting?.kind === "destroy", "対話：破壊まで解決してから分離の確認が出る（ジャグラーは破壊待機）")
+assert(s.players.p2.hand.length === hand0, "対話：分離の確認の前には、破壊時の誘発はまだ解決していない")
+assert(s.pendingChoice?.braveKeep?.instanceId === brave.instanceId, "対話：効果の後に、残すかを聞く")
+act(s, "p1", { type: "resolveChoice", option: "残す"})
+assert(s.players.p2.hand.length === hand0 + 1, "対話：分離の答えの後に、破壊時の誘発が解決して 1 枚ドローした")
+} else {
+assert(s.players.p2.hand.length === hand0 + 1, "非対話：破壊時の誘発が解決して 1 枚ドローした")
+}
+assert(holds(host) === 0 && s.players.p1.field.spirits.some((x) => x.instanceId === brave.instanceId), `${interactive? "対話": "非対話"}：分離してスピリット状態で残る`)
+assert(s.players.p2.trashCards.includes(SHADOW), `${interactive? "対話": "非対話"}：ジャグラーはトラッシュへ`)
+}
+
+console.log("=== 3. 効果で合体できる数が下がっても、その効果の解決中は分離せず、効果の後に分離する ===")
+for (const interactive of [true, false]) {
+const s = game(`limit-${interactive}`)
+s.interactiveTargets = interactive
+const host = put(s, "p1", DAMASK, 1) // コスト5・剣使
+timed(s, host, [{ type: "combineLimitBonus", amount: 1}]) // 上限 2
+const eagle1 = combine(s, "p1", host, EAGLE)
+const eagle2 = combine(s, "p1", host, EAGLE) // 後に合体した方
+assert(holds(host) === 2, "はじめは 2 枚とも合体している")
+const hand0 = s.players.p1.hand.length
+// 指定→上限 -1（X13-11 と同じ timedEffect 経路）→ブレイヴの数だけドロー
+const seq = { type: "sequence", actions: [{ type: "designate", filter: { family: ["剣使"]}}, { type: "timedEffect", content: [{ type: "combineLimitBonus", amount: -1}], duration: "turn", target: "lastTargets"}, { type: "draw", count: 1, countCounter: "selfBraveCount"}]} as EffectAction
+resolveAction(s, "p1", host, seq)
+if (interactive) {
+assert(s.players.p1.hand.length === hand0 + 2, "対話：3つ目の手は 2 枚合体中として扱われ、2 枚ドローした")
+assert(s.pendingChoice?.braveKeep?.instanceId === eagle2.instanceId, "対話：効果の後に、後に合体したブレイヴの残すかを聞く")
+act(s, "p1", { type: "resolveChoice", option: "残す"})
+} else {
+assert(s.players.p1.hand.length === hand0 + 2, "非対話：3つ目の手は 2 枚合体中として扱われ、2 枚ドローした")
+}
+assert(holds(host) === 1 && s.players.p1.field.spirits.some((x) => x.instanceId === eagle2.instanceId), `${interactive? "対話": "非対話"}：後に合体したブレイヴだけが分離してスピリット状態で残る`)
+assert((host.braveRefs?? []).some((r) => r.instanceId === eagle1.instanceId), `${interactive? "対話": "非対話"}：先に合体したブレイヴは残る`)
+}
+
+console.log("すべてのチェックに合格しました 🎉（part1300）")

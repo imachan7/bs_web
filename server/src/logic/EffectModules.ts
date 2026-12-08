@@ -36,7 +36,7 @@ import ACTION_HANDLERS from "./actions"
 import { matchesPick } from "./actions/revealAction"
 import type { ActionCtx } from "./actions/types"
 import { handGainDenial } from "./handGate"
-import { separateBravesLostCondition, trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
+import { separateBravesLostCondition, separateBravesOverLimit, trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
 import { separateBravesCantCombine } from "./brave"
 import type { EffectAttempt, KeywordInfo, Resistance } from "../../../shared/rules"
 import {
@@ -1561,9 +1561,7 @@ export function resolveAction(
     // 更新点（合体・召喚・期限つき効果の記録）を通らない変化もあるので、手ごとに組み直す（2026-11-03 ユーザーと決定）
     if (!state.winner) refreshLevelAsOverrides(state)
     if (!state.winner && trashSpiritStateBravesWhenForbidden(state)) refreshLevelAsOverrides(state)
-    // 合体条件を満たさなくなったブレイヴも、手を解決するたびに分離してから次の手へ進む（2026-11-25 ユーザー決定。#707）。選択待ちが立ったら残りの手はその答えの後
-    if (!state.winner) separateBravesLostCondition(state)
-    // 下にカードがある相手スピリットの既合体も、同じタイミングでただちに分離する（BS28-010。Q5003・Q5004）
+    // 下にカードがある相手スピリットの既合体も、手を解決するたびにただちに分離する（BS28-010。Q5003・Q5004）
     if (!state.winner) separateBravesCantCombine(state)
     // コアの居場所を突き合わせ、増えた側だけを合計して "opponentCorePlaced" を発火する。
     // **currentEffectSource を戻す前に**呼ぶ（sourceColorFilter がこれを読むため）
@@ -1579,6 +1577,14 @@ export function resolveAction(
             state.timedEffects = state.timedEffects.filter((r) => r.until !== "effect")
             refreshLevelAsOverrides(state)
         }
+    }
+    // 合体条件・合体数上限を満たさなくなったブレイヴの分離は、一番外側の効果を解決し終えた後、
+    // そこから誘発する効果を解決する前に行う（公式回答 2026-12-08・#885。2026-11-25 の手ごと分離（#707）を改める）。
+    // 選択待ちで止まっている間や、同じ効果の続きのフレームが残っている間は、まだ効果の途中なので分離しない。
+    // マジックの効果は runMagicActions の終わり（magic/resolve.ts）が同じ時点を受け持つ（holdDerivedFor が付いている間はここでは見送る）
+    if (isOutermostEffect && !state.pendingChoice && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId && !state.winner) {
+        separateBravesLostCondition(state)
+        separateBravesOverLimit(state)
     }
     // 効果の中で待機に入った破壊・消滅と、戻す待機のカードの誘発・確定は、この効果が終わってから解決する
     // （Wiki「バウンスについて」・Q26091。docs/design/DERIVED_AFTER_EFFECT.md）。

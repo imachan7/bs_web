@@ -22,6 +22,16 @@ export function hasPendingFramesOfEffect(state: GameState, effectId: string): bo
     return state.resumeStack.some((f) => (f.kind === "action" && f.effectId === effectId) || (f.kind === "destroyBatch" && f.context?.effectId === effectId))
 }
 
+// どれかの効果の続きがまだ再開スタックに残っているか。resolveAction の外で再開される破壊の確定
+// （destroyBatch／destroyCommit フレーム）では currentEffectSource が立たないため、こちらで
+// 「まだ効果の途中か」を見る（#885）。action フレームは pushResumeFrames が解決中だった効果の id を
+// 写す。destroyBatch フレームは中断した破壊そのものが効果の続きなので、context の effectId を見る
+export function hasPendingEffectFrames(state: GameState): boolean {
+    return state.resumeStack.some(
+        (f) => (f.kind === "action" && f.effectId !== undefined) || (f.kind === "destroyBatch" && f.context?.effectId !== undefined),
+    )
+}
+
 // 待機に effectId が残っているカードの id を全部（安全網。resolveAction を通らなかった経路の取りこぼしを拾う）
 export function pendingEffectIds(state: GameState): string[] {
     const ids = new Set<string>()

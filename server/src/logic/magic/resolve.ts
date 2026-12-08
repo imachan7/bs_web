@@ -9,6 +9,7 @@ import { magicConditionFailure } from "../../../../shared/magicCondition"
 import { effectSources } from "../../../../shared/rules"
 import { resolveAction } from "../EffectModules"
 import { hasPendingFramesOfEffect, settleDerived } from "../derivedSettle"
+import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
 import { markPayConfirmed } from "../actions/pay"
 import { decideMagicUsedTriggers, runMagicUsedTriggers } from "./usedTriggers"
 import type { ActionHandler } from "../actions/types"
@@ -257,7 +258,19 @@ export function runMagicActions(
         if (prevHold !== undefined) state.holdDerivedFor = prevHold
         else delete state.holdDerivedFor
     }
-    if (!state.pendingChoice && !hasPendingFramesOfEffect(state, effectId)) settleDerived(state, effectId)
+    if (!state.pendingChoice && !hasPendingFramesOfEffect(state, effectId)) {
+        // マジックの効果を解決し終えた後・誘発の前に分離する（#885。resolveAction の出口と同じ時点）。
+        // 効果の中で使うマジックは外側の効果が終わっていないので、currentEffectSource が残っている間は見送り、
+        // 外側の効果の出口でまとめて行う。選択待ちで止まっている間は、再開したエントリの出口が受け持つ。
+        // 税ありの経路は resolveAction の中で新しい effectId が発行され、その出口で分離・settleDerived が
+        // 済んでいるため、ここは二重実行にならない（分離は条件を満たしたものが無ければ何もしない）
+        if (state.currentEffectSource === undefined && !state.winner) {
+            separateBravesLostCondition(state)
+            separateBravesOverLimit(state)
+        }
+        // 分離の確認が立ったら、誘発はその答えの後に回す（resolveAction の出口と同じ）
+        if (!state.pendingChoice) settleDerived(state, effectId)
+    }
 }
 
 // このフラッシュタイミングで相手が直前に使用したマジックの効果を、自分が使用したものとして

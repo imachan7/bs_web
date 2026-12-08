@@ -19,7 +19,7 @@ import { destroyDenial, hasIndestructibleConstraint } from "./destroyGate"
 
 import { eventBurstsFrame, fireBurstsForCheck, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
-import { COST_PAYMENT, holdDerived } from "./derivedSettle"
+import { COST_PAYMENT, hasPendingEffectFrames, holdDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { hasGrantedTrigger } from "./triggers"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
@@ -875,7 +875,12 @@ export function commitPendingDestruction(
     detachBravesOnLeave(state, ownerPid, inst, deferKeeps, "trash", braveCantRemain, commitContext?.braveRemainedAction)
     // deferKeeps の間は上限超過の分離も見送る（handleAction の出口の settleAfterResolution が呼ぶ）。
     // ここで分離すると detachBraveByOwnerChoice が確認の中断を立て、同じ違反になるため
-    if (!deferKeeps) separateBravesOverLimit(state)
+    // 効果の解決中は分離しない（#885）：一番外側の効果の出口（resolveAction）と handleAction の安全網に任せる。
+    // 効果の外（バトルでの破壊の確定など）では従来どおりここで分離する。
+    // 再開スタックに効果の続きのフレームが残っている間も、まだ効果の途中なので見送る
+    // （destroyBatch／destroyCommit フレームは resolveAction の外で再開されるため、
+    // その時点では currentEffectSource が立たない。hasPendingEffectFrames で見る）
+    if (!deferKeeps && state.currentEffectSource === undefined && !hasPendingEffectFrames(state)) separateBravesOverLimit(state)
 }
 
 // globalConstraint "bp0DestroyedToDeckBottom"。発生源は破壊された側から見た相手のフィールドにある
