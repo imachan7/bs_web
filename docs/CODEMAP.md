@@ -894,7 +894,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/braveConditionGate.ts
 
-- `separateBravesLostCondition`（fn）：効果の手ごとの出口（EffectModules）と handleAction の後始末（継続効果を組み直した後）で呼ぶ（#707）。
+- `separateBravesLostCondition`（fn）：一番外側の効果の出口（EffectModules・magic/resolve）と handleAction の後始末（安全網）で呼ぶ（#885）。
 - `separateBravesOverLimit`（fn）：合体数の上限を上げていた効果（BS23-X01 など）が消えて、上限を超えたホストの分離（Q4588）。
 - `trashSpiritStateBravesWhenForbidden`（fn）：BS11-X02 Lv3「相手は、ブレイヴをスピリット状態にできない」が効いている間、その側のスピリット状態のブレイヴは
 
@@ -980,6 +980,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/derivedSettle.ts
 
 - `hasPendingFramesOfEffect`（fn）：この効果の続きがまだ再開スタックに残っているか（残っているあいだは効果が終わっていない）
+- `hasPendingEffectFrames`（fn）：どれかの効果の続きがまだ再開スタックに残っているか。resolveAction の外で再開される破壊の確定
 - `pendingEffectIds`（fn）：待機に effectId が残っているカードの id を全部（安全網。resolveAction を通らなかった経路の取りこぼしを拾う）
 - `heldEffectId`（fn）：効果の中なら、いま解決している効果の id（効果の外・勝敗決定後は undefined ＝その場で解決する）
 - `derivedHoldId`（fn）：遅らせる出来事なら、それを起こした効果の id
@@ -990,6 +991,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `takeCostItems`（fn）
 - `settleAllDerived`（fn）
 - `settleDerived`（fn）：戻り値は、列を解決し終えて実際にトラッシュに置かれたスピリットの数（列が選択待ちで止まったときは 0。区切りの後の数え直しは未対応）
+- `pushSettleDerivedAfterSeparation`（fn）：分離の確認が立った効果の出口で、その効果の派生を答えの後に解決するためのフレームを積む
 - `settleDerivedHandler`（const）
 
 ## server/src/logic/designation.ts

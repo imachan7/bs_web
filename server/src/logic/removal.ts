@@ -19,14 +19,14 @@ import { destroyDenial, hasIndestructibleConstraint } from "./destroyGate"
 
 import { eventBurstsFrame, fireBurstsForCheck, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
-import { COST_PAYMENT, holdDerived } from "./derivedSettle"
+import { COST_PAYMENT, hasPendingEffectFrames, holdDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { hasGrantedTrigger } from "./triggers"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
-import { separateBravesOverLimit } from "./braveConditionGate"
+import { separateBravesLostCondition, separateBravesOverLimit } from "./braveConditionGate"
 import { currentRecordScope, recordDestroyedCount, recordLeftCombined, recordLeftCost } from "./record"
 import { isOnceNameUsed } from "./oncePerTurn"
 import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed"
@@ -875,7 +875,12 @@ export function commitPendingDestruction(
     detachBravesOnLeave(state, ownerPid, inst, deferKeeps, "trash", braveCantRemain, commitContext?.braveRemainedAction)
     // deferKeeps の間は上限超過の分離も見送る（handleAction の出口の settleAfterResolution が呼ぶ）。
     // ここで分離すると detachBraveByOwnerChoice が確認の中断を立て、同じ違反になるため
-    if (!deferKeeps) separateBravesOverLimit(state)
+    // 効果の解決中は分離しない（#885）：一番外側の効果の出口（resolveAction）と handleAction の安全網に任せる。
+    // 効果の外（バトルでの破壊の確定など）では従来どおりここで分離する。
+    // 再開スタックに効果の続きのフレームが残っている間も、まだ効果の途中なので見送る
+    // （destroyBatch／destroyCommit フレームは resolveAction の外で再開されるため、
+    // その時点では currentEffectSource が立たない。hasPendingEffectFrames で見る）
+    if (!deferKeeps && state.currentEffectSource === undefined && !hasPendingEffectFrames(state)) separateBravesOverLimit(state)
 }
 
 // globalConstraint "bp0DestroyedToDeckBottom"。発生源は破壊された側から見た相手のフィールドにある
@@ -1256,6 +1261,25 @@ function finishDestroyBatch(state: GameState, frame: DestroyBatchFrame): number 
         }
     }
     const destroyed = finishDestroyGroup(state, frame.context, frame.settle === true)
+    // 効果の出口の settleDerived での破壊確定：確定で継続効果が消えて合体条件・合体数上限が崩れたら、
+    // 確定の直後・この後に続く誘発（破壊後バースト等）の前に分離する（#885・imachan7 回答 2026-12-09）。
+    // 効果の出口の分離では付与元がまだ破壊待機で効果が残っているため分離できない。
+    // 区切りの settleDerived（効果の途中）では立てない：効果の出口の分離が受け持つ。
+    // 再開スタックに効果の続きのフレームが残っている間も、まだ効果の途中なので見送る
+    // （commitPendingDestruction の上限超過ゲートと同じ考え方）。
+    if (frame.separateAfterCommit === true && !hasPendingEffectFrames(state)) {
+        separateBravesLostCondition(state)
+        separateBravesOverLimit(state)
+        if (state.pendingChoice) {
+            // 分離の確認が立ったら、残り（後処理・バースト）は答えの後に回す。
+            // 再開時は確定済みなので finishDestroyGroup は 0 体を返す。recordTo への記録は
+            // 初回ぶんが残るよう外す（recordDestroyedCount は上書きするため。
+            // separateAfterCommit の経路では recordTo は無いはずだが、念のため）
+            const { oppBursts: _done, recordTo: _rec, ...rest } = frame
+            pushResumeFrames(state, [rest])
+            return 0
+        }
+    }
     // 区切りの後の続きが読む数。再開スタックを経ても書き先を失わないよう frame で運ぶ（確定の直後＝後処理や続きより前）
     if (frame.recordTo !== undefined) recordDestroyedCount(state, destroyed, frame.recordTo)
     restoreDestroyGroup(state, frame.prevGroup)

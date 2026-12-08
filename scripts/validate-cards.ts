@@ -820,6 +820,12 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             } else if (!VALID_ACTIONS.has(a.type)) {
                 add(id, `未登録の action.type: "${a.type}"（ハンドラが無いため実行時にクラッシュする）`)
             }
+            // settleDerived の separateAfterCommit はエンジン内部専用（#885）。
+            // 効果の出口から積んだフレームだけが立てる。カードデータに書かれると
+            // 区切りの settleDerived でも出口の分離が走ってしまうため、ここで落とす
+            if (a.type === "settleDerived" && (a as { separateAfterCommit?: unknown }).separateAfterCommit !== undefined) {
+                add(id, `settleDerived の separateAfterCommit はエンジン内部専用でカードデータには書けない（#885。効果の出口から積んだフレームだけが立てる）`)
+            }
             // timedEffect の suppressTrigger.trigger も同様に検証する（未登録は無言で何も抑止しない）
             if (a.type === "timedEffect") {
                 for (const x of (a as { content?: { type?: unknown; trigger?: unknown }[] }).content ?? []) {
