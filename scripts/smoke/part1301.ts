@@ -4,7 +4,12 @@
 // B：効果中のネクサス配置（onDeploy）は ownNexusDeployed と同じ扱い。
 // C：効果で召喚したスピリットの『召喚時』は効果の後（else 分岐の付与分＋ onTenshoTarget）。
 // D（番外）：grantEntry で借りた『召喚時』も、効果の中なら else 分岐で出口の列へ回る。
-import { act, assert, createGame, createInstance, giveTimed, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
+// E：効果中のライフ減少で、【自分のライフ減少後】のバーストを断っても確認は1回だけ（#887 指摘）。
+// p2 に絶甲氷盾（SD06-016）をセット、ライフ5。p1 の効果 lifeCrush 1。
+// #887 の時点では ownLifeDamaged 側と ownLifeLost 側で2回聞かれていた（断ると宣言済みの
+// 重複防止が効かないため）。interactiveTargets=true で確認を数える。act は対話モードで
+// 選択待ちを自動消化してしまうため、handleAction を直接使う。
+import { act, assert, createGame, createInstance, giveTimed, handleAction, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
 import type { GameState } from "./helpers"
 import { fireSummonSequence } from "../../server/src/logic/EffectModules"
 import { settleDerived } from "../../server/src/logic/derivedSettle"
@@ -137,11 +142,39 @@ function sceneD(s: GameState): void {
     assert(s.pendingChoice === null, "D: 選択待ちが残らない")
 }
 
+function sceneE(s: GameState): void {
+    s.interactiveTargets = true
+    const h = host(s)
+    s.players.p2.life = 5
+    s.players.p2.burst = "SD06-016"
+    s.players.p2.burstSet = true
+    resolveAction(s, "p1", h, { type: "lifeCrush", count: 1 })
+    let bursts = 0
+    for (let i = 0; i < 10 && s.pendingChoice !== null; i++) {
+        const pc = s.pendingChoice
+        if (pc.kind === "option" && (pc.prompt ?? "").includes("バーストを発動しますか")) {
+            bursts++
+            assert(pc.prompt.includes("絶甲氷盾"), "E: バーストの確認は絶甲氷盾")
+            assert(handleAction(s, "p2", { type: "resolveChoice" }) === null, "E: バーストを断る")
+        } else {
+            assert(false, `E: 想定外の選択待ちが出た（${pc.kind}: ${pc.prompt ?? ""}）`)
+            break
+        }
+    }
+    assert(bursts === 1, `E: バーストの確認は1回だけ（実際 ${bursts} 回）`)
+    assert(s.pendingChoice === null, "E: 選択待ちが残らない")
+    assert(s.players.p2.life === 4, "E: p2 ライフ4")
+    assert(s.players.p2.burst === "SD06-016", "E: 断ったのでバーストはセットされたまま")
+    assert((s.declaredBursts ?? []).length === 0, "E: バーストは宣言されていない")
+    assert(s.players.p2.reserve === 21, "E: p2 リザーブ21（ライフクラッシュでライフから1個）")
+}
+
 const scenes: { name: string; seed: string; fn: (s: GameState) => void }[] = [
     { name: "A", seed: "part1301-a", fn: sceneA },
     { name: "B", seed: "part1301-b", fn: sceneB },
     { name: "C", seed: "part1301-c", fn: sceneC },
     { name: "D", seed: "part1301-d", fn: sceneD },
+    { name: "E", seed: "part1301-e", fn: sceneE },
 ]
 for (const { name, seed, fn } of scenes) {
     console.log(`=== part1301 ${name} ===`)
