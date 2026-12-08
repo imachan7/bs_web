@@ -8,7 +8,7 @@ import { isSelfInBattle, magicEffectiveColors } from "../../../../shared/cost"
 import { magicConditionFailure } from "../../../../shared/magicCondition"
 import { effectSources } from "../../../../shared/rules"
 import { resolveAction } from "../EffectModules"
-import { hasPendingFramesOfEffect, settleDerived } from "../derivedSettle"
+import { hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation, settleDerived } from "../derivedSettle"
 import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
 import { markPayConfirmed } from "../actions/pay"
 import { decideMagicUsedTriggers, runMagicUsedTriggers } from "./usedTriggers"
@@ -267,6 +267,16 @@ export function runMagicActions(
         if (state.currentEffectSource === undefined && !state.winner) {
             separateBravesLostCondition(state)
             separateBravesOverLimit(state)
+        }
+        // 分離の確認が立ってここで settleDerived が見送られる場合、答えの後に派生を
+        // 「マジックを使用したとき」の誘発より先に解決するため、フレームとして積む
+        // （PR #886 レビュー指摘。resolveAction の出口と同じ形。効果の中で使うマジックは
+        // currentEffectSource が残っているのでここでは積まず、外側の出口が受け持つ）。
+        // 外側の if でブロック入口の pendingChoice が無いことを確認済みのため、ここで立って
+        // いる選択は分離呼び出しが立てたものに限る。resolveAction の出口のような直前の選択
+        // との比較は不要
+        if (state.currentEffectSource === undefined && state.pendingChoice && !state.winner) {
+            pushSettleDerivedAfterSeparation(state, effectId, owner)
         }
         // 分離の確認が立ったら、誘発はその答えの後に回す（resolveAction の出口と同じ）
         // 効果の外で使うマジックのときだけ、確定の直後の分離も行う（separateAfterCommit）。

@@ -1,9 +1,10 @@
 // smoke パート1300（#885 合体条件・合体数上限を満たさなくなったブレイヴの分離は、
 // 一番外側の効果を解決し終えた後・誘発の前に行う。公式回答 2026-12-08。docs/design/BRAVE.md）
-import { act, assert, createGame, createInstance, getCard, placeBurst, refreshLevelAsOverrides, resolveAction} from "./helpers"
+import { act, assert, createGame, createInstance, getCard, placeBurst, refreshLevelAsOverrides, resolveAction, resolveMagic} from "./helpers"
 import type { EffectAction} from "../../server/src/type"
 import type { GameState, PlayerId} from "./helpers"
 import { separateBravesLostCondition } from "../../server/src/logic/braveConditionGate"
+import { pushResumeFrames } from "../../server/src/logic/GameState"
 
 const OROCHI = "BS19-017" // 大蛇サイドロン（コスト4・Lv2=3コア。はLv2・3のみ）
 const FESKINA = "BS19-077" // フェスキーナ・アームズ（ブレイヴ・コスト3・合体条件を持つ）
@@ -15,6 +16,9 @@ const TIGER = "BS27-032" // タンク・モービル・ティーガー（constra
 const TANK90 = "BS24-034" // 90式タンクモービル（コスト4・動器/武装）
 const BALI = "BS10-063" // 飛槍獣バリ・スター（ブレイヴ・合体条件コスト5以上）
 const NIOU = "BS14-101" // 仁王壁（自分のスピリット破壊後バースト）
+const LAND = "BS03-109" // 極光の大地（自分のスピリットのコアが相手の効果で外れたとき、ボイドからコア1個をリザーブに置く）
+const APU = "BS07-047" // 海人アプカリール（相手がマジックの効果を使用したとき、ボイドからコア1個をこのスピリット上に置く）
+const POISON = "BS01-129" // ポイズンシュート（フラッシュ：相手のスピリット1体のコア1個をリザーブに置く）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -27,6 +31,9 @@ assert(getCard(TIGER).name === "タンク・モービル・ティーガー" && J
 assert(getCard(TANK90).name === "90式タンクモービル" && getCard(TANK90).cost === 4, "TANK90 はコスト4")
 assert(JSON.stringify(getCard(BALI).braveCondition).includes('"minCost":5'), "BALI の合体条件はコスト5以上")
 assert(getCard(NIOU).name === "仁王壁", "NIOU は仁王壁")
+assert(getCard(LAND).name === "極光の大地", "LAND は極光の大地")
+assert(getCard(APU).name === "海人アプカリール", "APU は海人アプカリール")
+assert(getCard(POISON).name === "ポイズンシュート", "POISON はポイズンシュート")
 }
 
 function game(seed: string): GameState {
@@ -165,6 +172,64 @@ const burstIdx = s.log.findIndex((l) => l.includes("仁王壁"))
 assert(sepIdx !== -1 && burstIdx !== -1 && sepIdx < burstIdx, "非対話：ログでも分離がバーストより先")
 }
 assert(holds(host) === 0 && s.players.p1.field.spirits.some((x) => x.instanceId === brave.instanceId), `${interactive ? "対話" : "非対話"}：分離してスピリット状態で残る`)
+}
+
+console.log("=== 5. 分離の確認が立っても、答えの後にこの効果の派生が他の続き（兄弟フレーム）より先に解決する（PR #886 レビュー指摘） ===")
+for (const interactive of [true, false]) {
+const s = game(`sibling-${interactive}`)
+s.interactiveTargets = interactive
+const host = put(s, "p1", OROCHI, 3) // Lv2 で
+const brave = combine(s, "p1", host, FESKINA)
+const jug = put(s, "p2", SHADOW, 1) // 破壊時ドロー1
+const handP1 = s.players.p1.hand.length
+const handP2 = s.players.p2.hand.length
+// 兄弟の効果の続きとして p1 の draw 1 フレームを先に積む
+pushResumeFrames(s, [{ kind: "action", selfInstanceId: null, actorPid: "p1", action: { type: "draw", count: 1 }, effectId: "sibling-effect" }])
+const seq = { type: "sequence", actions: [{ type: "removeCores", side: "own", target: "self", to: "trash", count: 1}, { type: "destroy", count: 1}]} as EffectAction
+resolveAction(s, "p1", host, seq)
+if (interactive) {
+assert(s.pendingChoice?.braveKeep?.instanceId === brave.instanceId, "対話：効果の後に、残すかを聞く")
+assert(s.players.p2.hand.length === handP2, "対話：分離の確認の前には、破壊時の誘発はまだ解決していない")
+assert(s.players.p1.hand.length === handP1, "対話：分離の確認の前には、兄弟のドローもまだ解決していない")
+act(s, "p1", { type: "resolveChoice", option: "残す"})
+const jugglerIdx = s.log.findIndex((l) => l.includes("ユウキは1枚ドローした"))
+const siblingIdx = s.log.findIndex((l) => l.includes("アキラは1枚ドローした"))
+assert(jugglerIdx !== -1 && siblingIdx !== -1 && jugglerIdx < siblingIdx, "対話：分離の答えの後に、ジャグラーの破壊時ドローが兄弟のドローより先に解決した")
+} else {
+assert(s.players.p2.hand.length === handP2 + 1, "非対話：破壊時の誘発が出口で解決して 1 枚ドローした")
+assert(s.players.p1.hand.length === handP1, "非対話：兄弟のフレームはまだ積まれたまま（再開は選択応答から）")
+assert(s.resumeStack.some((f) => f.kind === "action" && f.effectId === "sibling-effect"), "非対話：兄弟のフレームが再開スタックに残っている")
+}
+assert(holds(host) === 0 && s.players.p1.field.spirits.some((x) => x.instanceId === brave.instanceId), `${interactive? "対話": "非対話"}：分離してスピリット状態で残る`)
+assert(s.players.p2.trashCards.includes(SHADOW), `${interactive? "対話": "非対話"}：ジャグラーはトラッシュへ`)
+}
+
+console.log("=== 6. マジックの効果で分離の確認が立っても、答えの後にそのマジックの派生が「マジックを使用したとき」の誘発より先に解決する（PR #886 レビュー指摘） ===")
+for (const interactive of [true, false]) {
+const s = game(`magic-${interactive}`)
+s.interactiveTargets = interactive
+const host = put(s, "p1", OROCHI, 3) // Lv2 で
+const brave = combine(s, "p1", host, FESKINA)
+const land = createInstance(LAND, s.turn, 0)
+s.players.p1.field.nexuses.push(land)
+const apu = put(s, "p1", APU, 1) // Lv1
+refreshLevelAsOverrides(s)
+const reserve0 = s.players.p1.reserve // 20
+// p2 がポイズンシュートを使い、ホストのコアを 1 個外す（Lv1 へ。合体条件が崩れる＋大地の誘発が溜まる）
+resolveMagic(s, "p2", POISON, "flash", host.instanceId)
+if (interactive) {
+assert(s.pendingChoice?.braveKeep?.instanceId === brave.instanceId, "対話：マジックの後に、残すかを聞く")
+assert(s.players.p1.reserve === reserve0 + 1, "対話：分離の確認の前には、大地の誘発はまだ解決していない（外れたコアぶんだけ）")
+assert(apu.cores === 1, "対話：分離の確認の前には、アプカリールの誘発はまだ解決していない")
+act(s, "p1", { type: "resolveChoice", option: "残す"})
+}
+const landIdx = s.log.findIndex((l) => l.includes("極光の大地：ボイドからコア1個を自分のリザーブに置いた"))
+const apuIdx = s.log.findIndex((l) => l.includes("海人アプカリールに置いた"))
+assert(landIdx !== -1 && apuIdx !== -1 && landIdx < apuIdx, `${interactive ? "対話" : "非対話"}：大地の誘発がアプカリールの誘発より先に解決した`)
+// 外れたコア +1、大地 +1、残す支払い -1 で、最終的には +1
+assert(s.players.p1.reserve === reserve0 + 1, `${interactive ? "対話" : "非対話"}：リザーブは外れたコア＋大地−残す支払い`)
+assert(apu.cores === 2, `${interactive ? "対話" : "非対話"}：アプカリールにコアが 1 個置かれた`)
+assert(holds(host) === 0 && s.players.p1.field.spirits.some((x) => x.instanceId === brave.instanceId), `${interactive? "対話": "非対話"}：分離してスピリット状態で残る`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1300）")

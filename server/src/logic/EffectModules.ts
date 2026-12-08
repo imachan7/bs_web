@@ -29,7 +29,7 @@ import { CARD_DB, currentLevel, findNexus, findSpirit, getCard, log, instMinLeve
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
 import { destroySpirit, vanishNexus } from "./removal"
-import { settleDerived, hasPendingFramesOfEffect } from "./derivedSettle"
+import { settleDerived, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation } from "./derivedSettle"
 import { wouldDeplete, soulCoreLeavesField, soulCoreInReserve, moveSoulCore, soulCoreOnInstance, normalReserveOf, normalCoresOn } from "./soulCore"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import ACTION_HANDLERS from "./actions"
@@ -1582,9 +1582,18 @@ export function resolveAction(
     // そこから誘発する効果を解決する前に行う（公式回答 2026-12-08・#885。2026-11-25 の手ごと分離（#707）を改める）。
     // 選択待ちで止まっている間や、同じ効果の続きのフレームが残っている間は、まだ効果の途中なので分離しない。
     // マジックの効果は runMagicActions の終わり（magic/resolve.ts）が同じ時点を受け持つ（holdDerivedFor が付いている間はここでは見送る）
+    // 出口の分離が確認を立てたかどうかを見るため、直前の選択待ちを控える（その前に走る
+    // separateBravesCantCombine の確認とは区別する）
+    const choiceBeforeSeparation = state.pendingChoice
     if (isOutermostEffect && !state.pendingChoice && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId && !state.winner) {
         separateBravesLostCondition(state)
         separateBravesOverLimit(state)
+    }
+    // 出口の分離の確認が立ってここで settleDerived が見送られる場合、答えの後に派生を他の
+    // 続きより先に解決するため、フレームとして積む（PR #886 レビュー指摘）。分離が確認を
+    // 立てなかった場合はここでは何もせず、下の settleDerived がそのまま走る
+    if (isOutermostEffect && state.pendingChoice !== undefined && state.pendingChoice !== choiceBeforeSeparation && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId && !state.winner) {
+        pushSettleDerivedAfterSeparation(state, effectId, owner)
     }
     // 効果の中で待機に入った破壊・消滅と、戻す待機のカードの誘発・確定は、この効果が終わってから解決する
     // （Wiki「バウンスについて」・Q26091。docs/design/DERIVED_AFTER_EFFECT.md）。

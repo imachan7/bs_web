@@ -170,6 +170,25 @@ export function settleDerived(state: GameState, effectId: string, recordTo?: str
     }
 }
 
+// 分離の確認が立った効果の出口で、その効果の派生を答えの後に解決するためのフレームを積む
+// （PR #886 レビュー指摘。出口で settleDerived が見送られた分を、他の続きより先に取り戻す）。
+// 分離の確認は suspend 経由で立つため suspend が resumeInsertAt を 0 に戻しており、
+// ここで積んだフレームは再開スタックの先頭に入る。フレーム自身の出口では分離が再度走るが、
+// すでに分離済みなら何もしない。派生の解決で新たに別ブレイヴの条件が崩れた場合、確認が立って
+// 空のフレームがもう1つ積まれることがあるが、分離は1体ずつ進み有限で終わるため無害で、
+// その後の settleDerived は空振りする
+export function pushSettleDerivedAfterSeparation(state: GameState, effectId: string, actorPid: PlayerId): void {
+    pushResumeFrames(state, [
+        {
+            kind: "action",
+            selfInstanceId: null,
+            actorPid,
+            action: { type: "settleDerived", separateAfterCommit: true },
+            effectId,
+        },
+    ])
+}
+
 function settleAll(state: GameState, effectId: string, recordTo?: string, separateAfterCommit = false): number {
     const derived = takeDerived(state, effectId)
     if (state.winner) derived.items.length = 0
@@ -321,7 +340,7 @@ function settleNexuses(state: GameState, effectId: string): void {
     }
 }
 
-export const settleDerivedHandler: ActionHandler<"settleDerived"> = (ctx) => {
+export const settleDerivedHandler: ActionHandler<"settleDerived"> = (ctx, action) => {
     const { state } = ctx
     const effectId = state.currentEffectSource?.effectId
     if (effectId === undefined) return
@@ -333,7 +352,7 @@ export const settleDerivedHandler: ActionHandler<"settleDerived"> = (ctx) => {
         // 列が選択待ちで止まったときも、再開して確定した時点で destroyBatch の recordTo が書く。破壊が無ければ 0 のまま
         const scope = currentRecordScope(state)
         recordDestroyedCount(state, 0, scope)
-        settleDerived(state, effectId, scope)
+        settleDerived(state, effectId, scope, action.separateAfterCommit === true)
     } finally {
         if (saved !== undefined) state.currentEffectSource = saved
     }
