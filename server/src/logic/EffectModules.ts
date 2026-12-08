@@ -1590,6 +1590,7 @@ export function resolveAction(
     if (isOutermostEffect && !state.pendingChoice) {
         delete state.enemyExhaustNotifiedPid
         delete state.coresEmptiedNotifiedPid
+        delete state.effectDrawnByUse
         if (state.timedEffects.some((r) => r.until === "effect")) {
             state.timedEffects = state.timedEffects.filter((r) => r.until !== "effect")
             refreshLevelAsOverrides(state)

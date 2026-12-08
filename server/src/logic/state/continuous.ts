@@ -173,7 +173,9 @@ function applyTimedCopies(state: GameState): void {
                 if (c.type !== "level") continue
                 const levels = getCard(inst.cardId).levels
                 if (c.requireLevelExists && c.set !== undefined && !levels.some((l) => l.level === c.set)) continue
-                const to = c.max ? levels.reduce((m, l) => Math.max(m, l.level), 1) : c.set
+                // min＝そのカードの最低Lv（BS29-051。Q19339）。max と同じく個体ごとに算出する
+                // （アルティメットの最低は Lv3 なので、初期値 1 では Lv1 になってしまう。POSITIVE_INFINITY から取る）
+                const to = c.max ? levels.reduce((m, l) => Math.max(m, l.level), 1) : c.min ? levels.reduce((m, l) => Math.min(m, l.level), Number.POSITIVE_INFINITY) : c.set
                 if (to !== undefined) inst.timedLevel = to
             }
         }
@@ -580,6 +582,8 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         // 「コストNの自分のスピリット」は付与コスト（道化師クラン）も込みで判定する
                         if (effect.costFilter !== undefined && !instHasCost(spirit, effect.costFilter)) continue
                         if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
+                        // 系統の絞り込み（BS29-068 翡翠の老木 Lv2「系統：殻人」。付与も考慮する matchesFamilyFilter）
+                        if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
                         if (!spirit.namesAsContinuous) spirit.namesAsContinuous = []
                         noteCoverage(effect, "nameAsGrant")
                         if (!spirit.namesAsContinuous.includes(effect.nameIncludes)) {
@@ -973,6 +977,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     const kindList = effect.kinds ?? ["spirit"]
                     const subjects = [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
                     for (const spirit of subjects) {
+                        if (effect.combinedOnly && !instIsCombined(spirit)) continue
                         if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
                         if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                         if (effect.nameExcludes !== undefined && effect.nameExcludes.some((n) => cardNameIs(spirit, n))) continue

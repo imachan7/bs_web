@@ -766,7 +766,7 @@ const burstMagicFreeOrThenPayHandler: ActionHandler<"burstMagicFreeOrThenPay"> =
     const entry = magicEntry(action.payTiming)
     if (entry) {
         announceBurstMagicEffect(state, owner, action.cardId, action.payTiming)
-        payMagicCostThenResolve(state, owner, action.cardId, action.payCost, entry.action)
+        payMagicCostThenResolve(state, owner, action.cardId, action.payCost, entry.action, action.drawn)
     }
 }
 

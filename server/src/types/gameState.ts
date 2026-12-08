@@ -240,6 +240,7 @@ export interface GameState {
     lastTargets?: Record<string, string[]>
     enemyExhaustNotifiedPid?: PlayerId // opponentSpiritExhaustedByOwnSpiritEffect をその効果の持ち主についてすでに発火したか（効果1回の解決につき1回の印。選択待ちをまたいでも1回に数えるため ActionCtx でなく state に置く。一番外側の効果を解決し終えた時点で消す）
     coresEmptiedNotifiedPid?: PlayerId // opponentSpiritCoresEmptied の同じ印
+    effectDrawnByUse?: { effectId: string; drawn: Partial<Record<PlayerId, number>> } // 1回の効果の発揮で各プレイヤーが引いた枚数（opponentEffectDrawCap・BS29-068 の上限判定用。effectId が違う効果のドローでは draw() が作り直す。一番外側の効果を解決し終えた時点で消す。バースト→thenPay の合算は payMagicCostThenResolve が drawnSeed で引き継ぐ）
     recordScope?: string
     // いま解決している効果を誘発した待機の出来事（CardInstance.waiting.event）。誘発の入口が立てる。無ければ、待機中のカードを対象に取れない
     waitingEvent?: string

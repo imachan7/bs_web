@@ -69,11 +69,14 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
         return
     }
     if (frame.stage === "finish") {
-        if (frame.alsoDraw) resolveAction(state, frame.pid, null, { type: "draw", count: 1 })
         // 税を断った・払えなかったバーストは効果全体が発揮できないので、その後の thenPay も出さない
         const taxUnpaid = (state.burstTaxUnpaid ?? 0) > 0
         delete state.burstTaxUnpaid
-        if (!taxUnpaid) tryBurstThenPay(state, frame.pid, frame.cardId, frame.thenPay, frame.handUse)
+        // バースト効果の解決中に引いた枚数（Q22650：thenPay の発揮と合算する上限の元になる）。
+        // drawBaseline はバースト効果の解決前に取ってある。派生効果のドローも drawCount の
+        // 差分には混ざる（承認③の「派生効果は別枠」と厳密には食い違う余地がある。PR 本文に判断待ちとして書く）
+        const drawn = frame.drawBaseline !== undefined ? (state.drawCount?.[frame.pid] ?? 0) - frame.drawBaseline : undefined
+        if (!taxUnpaid) tryBurstThenPay(state, frame.pid, frame.cardId, frame.thenPay, frame.handUse, drawn)
         if (state.winner) return
         if (state.pendingChoice) {
             pushResumeFrames(state, [{ ...frame, stage: "settle" }])
@@ -139,12 +142,13 @@ function tryBurstThenPay(
     cardId: string,
     thenPay: "main" | "flash" | undefined,
     handUse?: true,
+    drawn?: number, // バースト効果の解決中に pid が引いた枚数（Q22650：thenPay との合算上限の元になる）
 ): void {
     if (state.winner) return
     const card = getCard(cardId)
     // burstMagicFreeEffect持ちがいれば、こちらの分岐（無償選択肢つき）に委ねる（BS16-070）
     if (card.type === "magic" && !handUse && hasBurstMagicFreeEffect(state, pid)) {
-        tryBurstMagicFreeOrThenPay(state, pid, cardId, thenPay)
+        tryBurstMagicFreeOrThenPay(state, pid, cardId, thenPay, drawn)
         return
     }
     if (thenPay === undefined) return
@@ -171,20 +175,22 @@ function tryBurstThenPay(
             entry.action,
             null,
         )
-        if (state.pendingChoice) state.pendingChoice.burstThenPay = { pid, cost, cardId, timing: thenPay }
+        if (state.pendingChoice) state.pendingChoice.burstThenPay = { pid, cost, cardId, timing: thenPay, ...(drawn !== undefined ? { drawn } : {}) }
         return
     }
     announceBurstMagicEffect(state, pid, cardId, thenPay)
-    payMagicCostThenResolve(state, pid, cardId, cost, entry.action)
+    payMagicCostThenResolve(state, pid, cardId, cost, entry.action, drawn)
 }
 
 // burstMagicFreeEffect持ち（BS16-070）の分岐：「コストを払ってthenPay」「無償でメイン」「無償でフラッシュ」
 // 「発揮しない」の中から選ぶ。thenPayを持たないバーストマジックでも無償の2択は出せる
+// drawn：バースト効果の解決中に引いた枚数（Q22650：thenPay との合算上限の元になる。無償の分岐には使わない）
 function tryBurstMagicFreeOrThenPay(
     state: GameState,
     pid: PlayerId,
     cardId: string,
     thenPay: "main" | "flash" | undefined,
+    drawn?: number,
 ): void {
     const card = getCard(cardId)
     const player = state.players[pid]
@@ -207,7 +213,7 @@ function tryBurstMagicFreeOrThenPay(
         if (mainEntry) return resolveFree(mainEntry)
         if (canPay && payEntry) {
             announceBurstMagicEffect(state, pid, cardId, payEntry.timing as "main" | "flash")
-            payMagicCostThenResolve(state, pid, cardId, payCost, payEntry.action)
+            payMagicCostThenResolve(state, pid, cardId, payCost, payEntry.action, drawn)
         }
         return
     }
@@ -223,7 +229,7 @@ function tryBurstMagicFreeOrThenPay(
         candidates: [],
         options,
         optional: true,
-        action: { type: "burstMagicFreeOrThenPay", cardId, ...(payEntry && thenPay !== undefined ? { payTiming: thenPay, payCost } : {}) },
+        action: { type: "burstMagicFreeOrThenPay", cardId, ...(payEntry && thenPay !== undefined ? { payTiming: thenPay, payCost } : {}), ...(drawn !== undefined ? { drawn } : {}) },
         selfInstanceId: null,
     })
 }
@@ -776,8 +782,22 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     const conditionMet = burstConditionMet(state, d.pid, effect.condition, d.members)
     const conditionFailed = !conditionMet || !minBpMet
     const baseAction: EffectAction = conditionMet && !blocked && minBpMet ? markPayConfirmed(effect.action) : { type: "noop" }
-    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstEventCount(d.destroyedCardIds ? withEventCards(baseAction, d.destroyedCardIds) : baseAction, d.eventCount))
+    // alsoDraw（BS14-X02「さらに、…1枚ドローする」）はバースト効果と同じ1回の発揮（承認②）。
+    // 従来は finish 段で別枠の resolveAction として引いていたが、バーストのアクションに繋げて
+    // 同じ effectId・burst 印で解決する（068-1 の上限・071-1 の対象になる）。
+    // 条件不成立・発揮できないときは効果全体が発揮されないのでドローもしない（従来はその場合も引いていた）。
+    // 税を断ったときも、withEffectTax が全体を包むのでドローは発揮されない（従来は引いていた）。
+    const burstAction: EffectAction =
+        d.alsoDraw && baseAction.type !== "noop"
+            ? baseAction.type === "sequence"
+                ? { ...baseAction, actions: [...baseAction.actions, { type: "draw", count: 1 }] }
+                : { type: "sequence", actions: [baseAction, { type: "draw", count: 1 }] }
+            : baseAction
+    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstEventCount(d.destroyedCardIds ? withEventCards(burstAction, d.destroyedCardIds) : burstAction, d.eventCount))
     const before = fieldInstanceIdsOf(state, d.pid)
+    // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算。
+    // フレームを作るのは解決の後なので、ここで先に取っておく
+    const drawBaseline = state.drawCount?.[d.pid] ?? 0
     // EffectCounter "burstEventCost"・条件 {burstDestroyedColor} などが読む出来事の情報。別の宣言の値と混ざらないよう、適用の直前に立てる
     if (d.eventCost !== undefined) state.burstEventCost = d.eventCost
     else delete state.burstEventCost
@@ -797,10 +817,10 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
         actionType: baseAction.type,
         ...(effect.thenPay !== undefined && !blocked ? { thenPay: effect.thenPay } : {}),
         ...(effect.returnSelfToHandAfter ? { toHand: true as const } : {}),
-        ...(d.alsoDraw ? { alsoDraw: true as const } : {}),
         ...(d.fromHand ? { fromHand: true as const } : {}),
         ...(d.fromTrash ? { fromTrash: true as const } : {}),
         ...(d.fromHand && conditionFailed ? { conditionFailed: true as const } : {}),
+        drawBaseline,
         before: [...before],
     })
 }
@@ -832,6 +852,8 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     const baseAction: EffectAction = (ignoreCondition || burstConditionMet(state, owner, effect.condition)) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
     const actionToRun = withEffectTax(state, owner, "burst", cardId, baseAction)
     const before = fieldInstanceIdsOf(state, owner)
+    // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算
+    const drawBaseline = state.drawCount?.[owner] ?? 0
     if (ignoreCondition) {
         delete state.burstEventCost
         delete state.burstEventColors
@@ -846,6 +868,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
         actionType: baseAction.type,
         ...(effect.thenPay !== undefined && !blocked ? { thenPay: effect.thenPay } : {}),
         ...(effect.returnSelfToHandAfter ? { toHand: true as const } : {}),
+        drawBaseline,
         before: [...before],
     })
     return true

@@ -51,7 +51,7 @@ export type TimedContent =
     | { type: "cost"; amount: number; setTo?: number } // コストを増減する（元のコストは残らない）。setTo 指定時は増減でなく「コストNとして扱う」（amount は 0。Q25339）
     | { type: "triggerSwap"; from: "onAttack" | "onBlock" } // from の効果を、もう片方（アタック時⇔ブロック時）にも発揮する（追加。shared/rules/effectHeading.ts）
     | { type: "color"; color?: Color } // color を省くと使う人が色を選ぶ（対象を選ぶ→色を選ぶ、の2段階）
-    | { type: "level"; set?: number; up?: number; upCounter?: "uTriggerHits"; max?: true; requireLevelExists?: true } // upCounter＝uTrigger の withUTriggerHits がヒットした札の数へ解決する（BS28-X08）
+    | { type: "level"; set?: number; up?: number; upCounter?: "uTriggerHits"; max?: true; min?: true; requireLevelExists?: true } // upCounter＝uTrigger の withUTriggerHits がヒットした札の数へ解決する（BS28-X08）。min＝そのカードの最低Lv（BS29-051。Q19339）
     | { type: "bpAs"; levels: number[]; amount: number } // Lv◯BP を amount として扱う（ブレイヴの合体時BP+ は含めて置き換わり、BP+ は上に乗る。RULES_BATSPI_WIKI §5.1）
     | { type: "countAs"; count: number; sourceTypes?: CardType[] } // 記録を出した側の効果で数えるとき count 体分として数える。sourceTypes＝数える側の発生源の種別の限定
     | { type: "immune"; against?: ImmuneSource[] } // 相手のカードの効果を受けない（範囲効果も含む）。against 指定時はその種類の効果だけ

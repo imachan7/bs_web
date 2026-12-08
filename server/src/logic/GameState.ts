@@ -41,7 +41,7 @@ import { handGainDenial } from "./handGate"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 // 共有ルール層（shared/）へ移設。currentLevel / countSymbols は本ファイル経由で多数 import されているため
 // 再エクスポートで名前を残す
-import { battlers, countSymbols, currentLevel, hasGlobalConstraint } from "../../../shared/rules"
+import { battlers, countSymbols, currentLevel, effectDrawCapFor, hasGlobalConstraint } from "../../../shared/rules"
 export { countSymbols, currentLevel }
 
 // ---- カードマスターデータの読み込み ----
@@ -670,6 +670,34 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
         log(state, `${state.players[pid].name}は、ドローステップ以外で手札を増やせないため、ドローしなかった。`)
         return
     }
+    // BS29-071 剣帝眠る霊廟 Lv1･Lv2：青以外のカードのバースト効果ではドローできない。
+    // バースト効果そのものの解決中（currentEffectSource.burst）だけ見る。色はバースト適用時に
+    // magicEffectiveColors を通したもの（「色として扱う」を含む。承認⑤）。thenPay のメイン/フラッシュ
+    // 効果はバースト効果そのものではないので止めない（2026-12-04 ユーザー確認）。
+    // 派生効果（召喚されたスピリット自身の『召喚時』等）は別の効果なので止めない（承認③）
+    if (!fromDrawStep && state.currentEffectSource?.burst === true && hasGlobalConstraint(state, "noDrawInNonBlueBurst")) {
+        const colors = state.currentEffectSource.colors ?? []
+        if (!colors.includes("blue")) {
+            log(state, `${state.players[pid].name}は、青以外のカードのバースト効果ではドローできないため、ドローしなかった。`)
+            return
+        }
+    }
+    // BS29-068 翡翠の老木 Lv1･Lv2：相手が効果でドローするとき、1枚しかドローできない。
+    // 「1回の発揮」は currentEffectSource.effectId が単位。ドローステップのドロー（effectId 無し）は対象外。
+    // 2倍後の実際に引く枚数で切る（承認①。drawDouble は draw() を呼ぶ前に掛けてある）
+    const effectId = state.currentEffectSource?.effectId
+    let drawnBefore = 0
+    if (effectId !== undefined) {
+        const cap = effectDrawCapFor(state, pid)
+        if (cap !== undefined) {
+            drawnBefore = state.effectDrawnByUse?.effectId === effectId ? (state.effectDrawnByUse.drawn[pid] ?? 0) : 0
+            if (drawnBefore >= cap) {
+                log(state, `${state.players[pid].name}は、1回の効果の発揮で${cap}枚までしかドローできないため、ドローしなかった。`)
+                return
+            }
+            count = Math.min(count, cap - drawnBefore)
+        }
+    }
     const player = state.players[pid]
     if (nth !== undefined && player.deck.length < nth) {
         log(state, `${player.name}はデッキが${nth}枚に満たないため、${nth}枚目を引けなかった。`)
@@ -687,6 +715,15 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
     }
     if (count === 0) return
     state.drawCount = { p1: 0, p2: 0, ...state.drawCount, [pid]: (state.drawCount?.[pid] ?? 0) + count }
+    // 1回の発揮で引いた枚数を記録する（opponentEffectDrawCap の上限判定用）。effectId が違う
+    // 効果のドローでは作り直す。デッキ切れで実際に引けた枚数（count はループで切り詰め済み）で数える
+    if (effectId !== undefined) {
+        if (state.effectDrawnByUse?.effectId === effectId) {
+            state.effectDrawnByUse.drawn[pid] = drawnBefore + count
+        } else {
+            state.effectDrawnByUse = { effectId, drawn: { [pid]: count } }
+        }
+    }
     log(state, `${player.name}は${count}枚ドローした。`)
     emitEvent(state, { type: "draw", pid, count })
     // フィールドイベント誘発「相手がドローしたとき」：ドローしたpidの相手側（opponentOf(pid)）の

@@ -10,6 +10,7 @@ import { destroySpirit } from "../removal"
 import { destroyDenial } from "../destroyGate"
 import { coreRemovalAllowed } from "../coreGate"
 import { summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../summon"
+import { isSpiritCardInHand } from "../actions/revealAction"
 import { claimOnce, isOnceUsed, revertOnceUsed } from "../oncePerTurn"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -40,13 +41,15 @@ function shoraiRemainingCosts(inst: CardInstance, costs: number[], pickedCost: n
 }
 
 // 手札の【招雷】の召喚候補（同じ系統を1つ以上共有しコストが一致するスピリットカード）のインデックス
+// 手札のアルティメットカードをスピリットカードとして扱う（BS29-051/054 の handAsSpiritCard。
+// 054-2 は shoraiOnly なので招雷のときだけ。isSpiritCardInHand が手札にあること自体も見る）
 function shoraiHandCandidates(state: GameState, pid: PlayerId, inst: CardInstance, costs: number[]): number[] {
     const selfFamily = getCard(inst.cardId).family
     return state.players[pid].hand
         .map((cardId, index) => ({ cardId, index }))
         .filter(({ cardId }) => {
             const card = getCard(cardId)
-            return card.type === "spirit" && costs.includes(card.cost) && card.family.some((f) => selfFamily.includes(f))
+            return isSpiritCardInHand(state, pid, cardId, true) && costs.includes(card.cost) && card.family.some((f) => selfFamily.includes(f))
         })
         .map(({ index }) => index)
 }
@@ -147,8 +150,8 @@ function summonShoraiCard(state: GameState, pid: PlayerId, inst: CardInstance, m
     const player = state.players[pid]
     const remaining = mode === "battleEnd" ? shoraiRemainingCosts(inst, shoraiCostsOf(inst) ?? [], getCard((zone === "hand" ? player.hand : player.trashCards)[handIndex]!).cost) : []
     // 召喚の成否は手札の枚数では分からない（082-1 のトラッシュ誘発が召喚の解決中にカードを手札へ戻す）。
-    // 【招雷】の由来が付いた新しい個体が場に出たかで見る
-    const beforeIds = new Set(player.field.spirits.map((i) => i.instanceId))
+    // 【招雷】の由来が付いた新しい個体が場に出たかで見る（バトラーはスピリット＋アルティメット。BS29-054 はアルティメットを招雷召喚する）
+    const beforeIds = new Set(battlers(player).map((i) => i.instanceId))
     if (zone === "trash") {
         // トラッシュからは同名で1回（Q4975）。召喚が成立しなかったら枠を戻す
         const grant = shoraiTrashGrant(state, pid)
@@ -157,7 +160,7 @@ function summonShoraiCard(state: GameState, pid: PlayerId, inst: CardInstance, m
             claimOnce(state, pid, grant.src, grant.effect, "triggeredUsedTurn")
         }
         summonFreeFromTrashIndex(state, pid, "【招雷】", handIndex, { summonedBy: "shorai" })
-        if (grant && !state.pendingChoice && !player.field.spirits.some((i) => !beforeIds.has(i.instanceId) && i.summonedBy === "shorai")) revertOnceUsed(state, grant.src, grant.effect.id, "triggeredUsedTurn")
+        if (grant && !state.pendingChoice && !battlers(player).some((i) => !beforeIds.has(i.instanceId) && i.summonedBy === "shorai")) revertOnceUsed(state, grant.src, grant.effect.id, "triggeredUsedTurn")
     } else summonFreeFromHandIndex(state, pid, "【招雷】", handIndex, undefined, { summonedBy: "shorai" })
     if (state.winner) return
     if (mode !== "battleEnd") return
@@ -169,7 +172,7 @@ function summonShoraiCard(state: GameState, pid: PlayerId, inst: CardInstance, m
         ])
         return
     }
-    const summoned = player.field.spirits.some((i) => !beforeIds.has(i.instanceId) && i.summonedBy === "shorai")
+    const summoned = battlers(player).some((i) => !beforeIds.has(i.instanceId) && i.summonedBy === "shorai")
     if (!summoned) return // 召喚できなかった（召喚できない状態など）ので破壊もしない
     if (remaining.length > 0 && shoraiHandCandidates(state, pid, inst, remaining).length > 0) {
         resolveShorai(state, pid, inst, remaining, "destroyed", true)

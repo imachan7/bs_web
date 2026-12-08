@@ -24,6 +24,7 @@ import { ownSummonedHandItems } from "./removal"
 import { effectiveCost } from "../../../shared/cost"
 import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
 import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
+import { isSpiritCard } from "./actions/revealAction"
 import { resolveTensho } from "./keywords/tensho"
 import { tryTrashReturnOnShoraiSummon } from "./keywords/shorai"
 import { exhaustSpirit } from "./state/exhaust"
@@ -562,7 +563,10 @@ export function summonFromHandFreeCandidateMatches(
     if (summonDenial(state, { pid: owner, cardId: candidateId, from: zone, cause: "effect", mayCombine: true, ...(action.payCost ? { paid: true as const } : {}) })) return false
     // bravesOnly指定時はスピリットカードでなく**ブレイヴカードだけ**が対象
     // （recoverSpiritFromTrash.bravesOnlyと同義。BS10-096最後の優勝旗）
-    if (action.bravesOnly ? candidate.type !== "brave" : candidate.type !== "spirit") return false
+    // 手札のアルティメットカードをスピリットカードとして扱う（BS29-051/054 の handAsSpiritCard）。
+    // zone:"trash" のときは手札に無いので従来通り type で見る（「手札では」は手札だけの扱い）。
+    // 候補は呼び出し側がそのゾーンから取るので、手札にあること自体はここでは見ない
+    if (action.bravesOnly ? candidate.type !== "brave" : zone === "trash" ? candidate.type !== "spirit" : !isSpiritCard(candidateId, false)) return false
     if (action.combinableWithSelf && (!self || !braveCombinableWithHost(state, owner, self, candidateId))) return false
     if (action.colorFilter !== undefined) {
         const wantedColors = Array.isArray(action.colorFilter) ? action.colorFilter : [action.colorFilter]

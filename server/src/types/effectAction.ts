@@ -179,7 +179,7 @@ export type EffectAction =
  | { type: "atEndStep"; action: EffectAction } // このターンのエンドステップに、エンドステップの誘発と同じ列で1回だけ解決する（記録はGameState.turnEndActions・atEndStep の印つき）。atTurnEnd は「エンドステップの誘発の後」なので別物。発生源が場を離れていても解決する（BS01-124）
  | { type: "atBattleEnd"; action: EffectAction; withSelf?: true } // いま進行中のバトルの終了時に1回だけ解決する予約（記録はGameState.battleEndActions。バトル終了時の段で解決する）。ブロッカーの『バトル終了時』の誘発の後、印の破壊と【光芒】の前になる。バトルの外で使われたときは予約しない（BS24-103）。withSelf＝予約した時点の発生源の個体を、解決時の self として運ぶ（BS26-062 の【招雷】発揮）
  | { type: "atBattleResolve"; action: EffectAction } // いま進行中のバトルの解決時に1回だけ解決する予約（記録はGameState.battleResolveActions）。BP を比べる前・ブロックされなければライフを減らす前に解決する（Q19168「はい、その通りです。」）。バトル解決を待たずにバトルが終わったときは解決せずに捨てる（BS25-X05）
- | { type: "burstMagicFreeOrThenPay"; cardId: string; payTiming?: "main" | "flash"; payCost?: number } // burstMagicFreeEffect（BS16-070）の選択肢の解決専用。keywords/burst.tsのtryBurstMagicFreeOrThenPayが積み、actions/control.tsのハンドラがchosenOptionの文言で分岐する
+ | { type: "burstMagicFreeOrThenPay"; cardId: string; payTiming?: "main" | "flash"; payCost?: number; drawn?: number } // burstMagicFreeEffect（BS16-070）の選択肢の解決専用。keywords/burst.tsのtryBurstMagicFreeOrThenPayが積み、actions/control.tsのハンドラがchosenOptionの文言で分岐する。drawn＝バースト効果の解決中に引いた枚数（Q22650：thenPay との合算上限の元になる。無償の分岐には使わない）
  | { type: "negateContinuousMagicByName"; nameIncludes: string } // 相手側が発揮中のendStepLockのうち、発生源カード名にこの文字列を含むものだけを解除する。トラッシュ・手札のカードには何もしない
  | { type: "lifeCoresBySymbolDiff"; selfBonusCounter?: EffectCounter } // onBlocked（self=アタッカー、targetInstanceId=ブロッカー）で解決。シンボル数の差が正のとき、その数ぶん相手のライフのコアを相手のリザーブへ（内部でlifeCrushへ委譲）。selfBonusCounter＝「この効果でシンボルの数を比べるとき」だけ自分に足すシンボル数（常時のシンボル追加にしない。軽減に効いてしまったため。2026-11-12）
  | { type: "battleLoserCoresToVoid" } // 直前のバトルで破壊された相手のスピリット上のコアすべてを、リザーブでなく**ボイド**へ送る。破壊待機中（コアが乗ったまま）に呼ぶ前提

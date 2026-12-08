@@ -23,7 +23,7 @@ import { effectiveCost } from "../RuleValidator"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { normalCoresOn } from "../soulCore"
 import { countedAmount } from "../counted"
-import { matchesPick } from "./revealAction"
+import { grantedZoneNames, matchesPick } from "./revealAction"
 import { ownHandDiscardModFor } from "./drawDiscard"
 import { cardNameIs, matchesTarget } from "../../../../shared/rules/targetFilter"
 import type { ResolvedTargetFilter } from "../../type"
@@ -117,14 +117,19 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
     // onlyCardIds：同じ cardId が前からゾーンにあっても取り違えないよう、新しい方から枚数ぶん当てる
     const onlyIdx = action.onlyCardIds !== undefined ? millEventIndices(zone, action.onlyCardIds) : undefined
     const lastMoved = action.lastMovedOnly ? lastMovedOf(state) : undefined
-    // トラッシュのカード名は trashNameAs の別名でも一致する
+    // トラッシュのカード名は trashNameAs の別名でも一致する。
+    // ゾーンにあるスピリットカードに付いた「カード名に『◯◯』が入っているものとして扱う」
+    // （BS29-068 の nameAsGrant includeZones）でも一致する
     const { nameIncludes, ...pickRest } = action.pick ?? {}
-    const nameOk = (id: string): boolean => nameIncludes === undefined || (action.from === "trash" ? trashCardNameMatches(id, nameIncludes, state) : getCard(id).name.includes(nameIncludes))
+    const nameOk = (id: string): boolean =>
+        nameIncludes === undefined ||
+        (action.from === "trash" ? trashCardNameMatches(id, nameIncludes, state) : getCard(id).name.includes(nameIncludes)) ||
+        grantedZoneNames(state, zonePid, id).includes(nameIncludes)
     return zone
         .map((id, j) => ({ id, j }))
         .filter(
             ({ id, j }) =>
-                (matchesPick(id, pickRest, undefined, selfCardId) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId)) &&
+                (matchesPick(id, pickRest, undefined, selfCardId, state, zonePid) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId)) &&
                 nameOk(id) &&
                 (!action.unlessSameNameOnField || !sameNameOnField(state, owner, id)) &&
                 (action.dest !== "summon" || !summonDenial(state, { pid: owner, cardId: id, from: action.from === "hand" ? "hand" : action.from === "deck" ? "deck" : "trash", cause: "effect", mayCombine: true, ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })) &&
@@ -458,8 +463,10 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
 
 function candidatesForAsk(ctx: ActionCtx, action: MoveCards): boolean {
     const p = ctx.state.players[action.side === "opponent" ? ctx.opp : ctx.owner]
+    // 付与を読む持ち主は、選ぶカードがあるゾーンの持ち主（オープン中のカードは zone.pid）
+    const zonePid = action.from === "revealed" ? (ctx.state.revealedCards?.pid ?? ctx.owner) : action.side === "opponent" ? ctx.opp : ctx.owner
     const ids = action.from === "revealed" ? ctx.state.revealedCards?.cardIds ?? [] : zoneOf(p, action.from)
-    return ids.some((id) => matchesPick(id, action.pick, undefined, ctx.sourceCardId))
+    return ids.some((id) => matchesPick(id, action.pick, undefined, ctx.sourceCardId, ctx.state, zonePid))
 }
 
 // オープン中のカード（GameState.revealedCards）から。pick 無し・count:"all" でデッキ/トラッシュ/手札行きは「残り」（revealRest：デッキへは戻す順番を選ばせる）。
@@ -513,7 +520,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         summonDenial(state, { pid: owner, cardId: id, from: "revealed", cause: "effect", ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }) === null
     // コストを支払わずに配置する効果では、コストを支払わなければ配置できないネクサス（noFreeSummon）は対象にできない
     const placeable = (id: string): boolean => (dest !== "placeNexus" && dest !== "summonOrPlace") || placeDenial(id, action.pay !== undefined) === null
-    const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => matchesPick(x.id, action.pick, undefined, ctx.sourceCardId) && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
+    const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => matchesPick(x.id, action.pick, undefined, ctx.sourceCardId, state, zone.pid) && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
     // 1枚を送る。効果で召喚するブレイヴは合体先を選べる（BRAVE.md §12.6）。非対話はスピリット状態。
     // 再開（combineIndex）は選んだ位置のカードを、合体先（無ければスピリット状態）で送る
     const sendPicked = (i: number, hostId?: string): void => {

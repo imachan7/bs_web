@@ -440,7 +440,8 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
         })
         const who = pid === undefined ? "お互いの" : `${state.players[pid].name}の`
         const lv = action.content.find((c): c is Extract<Content, { type: "level" }> => c.type === "level")!
-        log(state, `${sourceName}：${action.duration === "battle" ? "このバトルの間" : "このターンの間"}、${who}スピリットすべてを${lv.max ? "最高Lv" : `Lv${lv.set}`}として扱う。`)
+        const whoAll = filter.kinds?.includes("ultimate") ? `${who}スピリット／アルティメットすべて` : `${who}スピリットすべて`
+        log(state, `${sourceName}：${action.duration === "battle" ? "このバトルの間" : "このターンの間"}、${whoAll}を${lv.max ? "最高Lv" : lv.min ? "最低Lv" : `Lv${lv.set}`}として扱う。`)
         return
     }
     recordFrom(ctx, {
@@ -482,7 +483,7 @@ function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Ti
     const content = action.content.find((c): c is Extract<Content, { type: "level" }> => c.type === "level")
     if (!content) return
     // 「このバトル中、Lv◯として扱う」(set) は期間を battle で記録する。上げる(up)も同じく battle で記録する（BS28-X08）
-    if (action.duration !== "turn" && !(action.duration === "battle" && (content.set !== undefined || content.max === true || content.up !== undefined))) {
+    if (action.duration !== "turn" && !(action.duration === "battle" && (content.set !== undefined || content.max === true || content.min === true || content.up !== undefined))) {
         log(state, `${sourceName}：「このバトルの間」Lvを変える効果は未対応のため発揮しなかった。`)
         return
     }
@@ -495,11 +496,12 @@ function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Ti
         return true
     }
     const maxLevelOf = (s: CardInstance) => getCard(s.cardId).levels.reduce((m, l) => Math.max(m, l.level), 1)
+    const minLevelOf = (s: CardInstance) => getCard(s.cardId).levels.reduce((m, l) => Math.min(m, l.level), Number.POSITIVE_INFINITY)
     if (action.target === "self") {
         if (!self) return
         if (until === "battle" && !state.battle) return
-        if (content.set !== undefined || content.max === true) {
-            const level = content.max ? maxLevelOf(self) : content.set!
+        if (content.set !== undefined || content.max === true || content.min === true) {
+            const level = content.max ? maxLevelOf(self) : content.min ? minLevelOf(self) : content.set!
             if (content.requireLevelExists && !getCard(self.cardId).levels.some((l) => l.level === level)) return
             recordFrom(ctx, { content: [{ type: "level", set: level }], target: { kind: "instance", instanceId: self.instanceId }, until, ownerPid: owner })
             log(state, `${sourceName}：${until === "battle" ? "このバトルの間" : "このターンの間"}、${getCard(self.cardId).name}をLv${level}として扱う。`)
@@ -512,9 +514,9 @@ function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Ti
             return
         }
     }
-    if (content.set !== undefined || content.max === true) {
-        // max＝そのスピリットのカードの最高Lv（個体ごとに違うので、選んだ個体で決める）
-        const levelOf = (s: CardInstance) => content.max ? maxLevelOf(s) : content.set!
+    if (content.set !== undefined || content.max === true || content.min === true) {
+        // max／min＝そのスピリットのカードの最高／最低Lv（個体ごとに違うので、選んだ個体で決める）
+        const levelOf = (s: CardInstance) => content.max ? maxLevelOf(s) : content.min ? minLevelOf(s) : content.set!
         const pids: PlayerId[] = action.side === "own" ? [owner] : action.side === "both" ? [owner, opp] : [opp]
         const passes = (s: CardInstance, sPid: PlayerId) =>
             canBeTargeted(state, s) &&
@@ -526,7 +528,7 @@ function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Ti
         if (
             !reentry &&
             targetInstanceId === undefined &&
-            tryInteractiveTargetChoice(state, owner, self, `${sourceName}：${content.max ? "最高Lv" : `Lv${content.set}`}として扱うスピリットを選んでください`, candidates, action, null)
+            tryInteractiveTargetChoice(state, owner, self, `${sourceName}：${content.max ? "最高Lv" : content.min ? "最低Lv" : `Lv${content.set}`}として扱うスピリットを選んでください`, candidates, action, null)
         ) {
             return
         }
@@ -700,7 +702,8 @@ function placeUnblockable(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
     const fromLabel = content.from === undefined && !content.fromLowerLevelSelf ? "相手のスピリット" : "条件に合う相手のスピリット"
     if (action.all) {
         recordFrom(ctx, { content: [content], target: { kind: "rule", pid: owner, filter, ...(self ? { selfInstanceId: self.instanceId } : {}) }, until, ownerPid: owner })
-        log(state, `${sourceName}：${period}、自分のスピリットすべては${fromLabel}にブロックされない。`)
+        const whoAll = filter.kinds?.includes("ultimate") ? "自分のスピリット／アルティメットすべて" : "自分のスピリットすべて"
+        log(state, `${sourceName}：${period}、${whoAll}は${fromLabel}にブロックされない。`)
         return
     }
     let target: CardInstance | undefined
