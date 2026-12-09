@@ -59,6 +59,11 @@ export function countCards(state: GameState): number {
     // 適用中の【Uハンド】バースト（維持コアの選択待ちで burstFinish フレームに滞留している間、
     // カードはどのゾーンにも無い。宣言済み列からは抜けているので重複しない）
     total += (state.resumeStack ?? []).filter((f) => f.kind === "burstFinish" && (f as { fromHand?: boolean }).fromHand).length
+    // openBothCompareCost（BS29-081）が開いた2枚：then の対象選択で中断している間、カードは
+    // どのゾーンにも無く再開フレーム（returnOpenedToDeckBottom）の action が持つ。フレームが
+    // 積まれている間だけ2枚を数える（積んだまま＝まだデッキに戻っていない、と同値。同期戻しで
+    // フレームを外した後は数えないので重複しない）
+    total += (state.resumeStack ?? []).filter((f) => f.kind === "action" && f.action.type === "returnOpenedToDeckBottom").length * 2
     // reviveOnDestroy.revived:"handOrDeckTop" の行き先確認待ち。どのゾーンにも入れず保留している1枚（待ち行列と、いま聞いている1件）
     total += (state.pendingReviveDestinations?.length ?? 0) + (state.pendingChoice?.reviveDestination ? 1 : 0)
     // コストを支払わないネクサスの配置で、置くコアの数を聞いている間の1枚（選択待ちの action が持つ）

@@ -1,0 +1,399 @@
+[
+ {
+  "cardId": "BS29-005",
+  "name": "ベアードイーグル",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nブロックされなかったとき、相手のライフを減らすかわりに、自分はデッキから1枚ドローできる。\n【合体時】Lv2『このスピリットの合体アタック時』\nBP5000以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BS29-005-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2
+    ],
+    "action": {
+     "type": "draw",
+     "count": 1
+    },
+    "optional": false
+   },
+   {
+    "id": "BS29-005-e2",
+    "kind": "lifeDamageReplace",
+    "levels": [
+     1,
+     2
+    ],
+    "target": "self",
+    "noLifeReduction": true,
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS29-005-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2
+    ],
+    "whileCombined": true,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 5000
+     }
+    },
+    "optional": false
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-026",
+  "name": "シールドライノス",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2【超装甲：赤/黄/青】\nこのスピリットは、相手の赤/黄/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\n【合体時】Lv2『相手のアタックステップ』\n自分のライフは、ターンごとに相手のスピリット/合体していないアルティメット1体から1までしか減らされない。",
+  "effects": [
+   {
+    "id": "BS29-026-e1",
+    "kind": "keyword",
+    "keyword": "superArmor",
+    "levels": [
+     1,
+     2
+    ],
+    "colors": [
+     "red",
+     "yellow",
+     "blue"
+    ]
+   },
+   {
+    "id": "BS29-026-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     2
+    ],
+    "whileCombined": true,
+    "phase": "attack",
+    "turn": "opponent",
+    "constraint": {
+     "type": "lifeGuard",
+     "max": 1,
+     "per": "spirit",
+     "byOpponentOnly": true,
+     "source": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ],
+      "anyOf": [
+       {
+        "kinds": [
+         "spirit"
+        ]
+       },
+       {
+        "kinds": [
+         "ultimate"
+        ],
+        "combined": false
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-053",
+  "name": "アルティメット・インペリアルハイドラ",
+  "type": "ultimate",
+  "colors": [
+   "blue"
+  ],
+  "cost": 7,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "新生",
+   "海首"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 12000
+   },
+   {
+    "level": 4,
+    "cores": 4,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：自分の青スピリット1体以上】\n【Uトリガー】Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手の合体スピリット/合体アルティメットのブレイヴすべてをコスト0として扱い、コスト7の相手のスピリット/アルティメット1体を破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "自分の青スピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "blue"
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS29-053-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "spirit",
+         "ultimate"
+        ],
+        "costIgnoringBraves": 7
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-082",
+  "name": "ハンマーインパクト",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "メイン：\n相手のバースト1つをオープンする。そのカード以外の色の相手のスピリット1体と相手のネクサス1つを破壊する。\nこの効果で破壊したスピリット/ネクサスすべての効果すべては発揮されない。オープンしたカードは元に戻す。\nフラッシュ：\nこのターンの間、スピリット/アルティメット1体をBP+2000する。",
+  "effects": [
+   {
+    "id": "BS29-082-e1",
+    "kind": "magic",
+    "timing": "main",
+    "action": {
+     "type": "revealOpponentBurst",
+     "then": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "spirit"
+        ],
+        "colorNotInRevealed": true
+       },
+       "suppressOwnEffects": true
+      },
+      {
+       "type": "destroy",
+       "nexus": "only",
+       "count": 1,
+       "filter": {
+        "colorNotInRevealed": true
+       },
+       "suppressOwnEffects": true
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS29-082-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 2000
+      }
+     ],
+     "duration": "turn",
+     "side": "both",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-060",
+  "name": "獅甲の盾レグルス",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 2,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1【スピリットソウル：白】\n自分がアルティメットカードを召喚するとき、このスピリットに[白](白のシンボル1つ)を追加する。\n合体条件：コスト3以上のアルティメット\n【合体時】\nこのアルティメットが、相手の合体していないスピリット/アルティメットに破壊されたとき、ターンに1回、疲労状態でフィールドに残ることができる。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 1000
+   }
+  ],
+  "braveConditionText": "コスト3以上のアルティメット",
+  "braveCondition": {
+   "kind": "ultimate",
+   "minCost": 3
+  },
+  "effects": [
+   {
+    "id": "BS29-060-e1",
+    "kind": "symbolWhenSummoning",
+    "levels": [
+     1
+    ],
+    "color": "white",
+    "count": 1,
+    "pick": {
+     "cardType": "ultimate"
+    }
+   },
+   {
+    "id": "BS29-060-e2",
+    "kind": "reviveOnDestroy",
+    "levels": [
+     1
+    ],
+    "scope": "self",
+    "whileCombined": true,
+    "optional": true,
+    "oncePerTurn": true,
+    "filter": {
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "when": {
+     "killerFilter": {
+      "combined": false,
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    },
+    "revived": {
+     "rested": true
+    }
+   }
+  ]
+ }
+]

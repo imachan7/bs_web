@@ -125,7 +125,8 @@ export function useTriggerCounter(ctx: ActionCtx, action: Extract<EffectAction, 
     player.hand.splice(index, 1)
     log(state, `${player.name}は【トリガーカウンター】${card.name}を使用した。（コスト${cost}）`)
     beginMagicUse(state, opp, action.cardId)
-    payMagicCostThenResolve(state, opp, action.cardId, cost, { type: "useMagicCard", cardId: action.cardId, timing: "triggerCounter", paidCost: !triggerCounterFree(state, opp, "magic"), inUse: true, ...(action.hitCardId !== undefined ? { hitCardId: action.hitCardId } : {}) })
+    // F5②（BS29-080-1）：ヒットさせたアルティメットの個体を、解決中の出来事の主語として timedEffect の target:"event" へ運ぶ
+    payMagicCostThenResolve(state, opp, action.cardId, cost, { type: "useMagicCard", cardId: action.cardId, timing: "triggerCounter", paidCost: !triggerCounterFree(state, opp, "magic"), inUse: true, ...(action.hitCardId !== undefined ? { hitCardId: action.hitCardId } : {}), ...(action.ultimateInstanceId !== undefined ? { ultimateInstanceId: action.ultimateInstanceId } : {}) })
 }
 
 const counterBraves = (state: GameState, pid: PlayerId, cardId: string): CardInstance[] =>

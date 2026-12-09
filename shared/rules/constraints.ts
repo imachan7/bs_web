@@ -6,6 +6,7 @@ import type {
     EffectDef,
     PlayerRuleDef,
     GlobalConstraintDef,
+    CardData,
     CardInstance,
     CardType,
     ImmuneSource,
@@ -13,6 +14,7 @@ import type {
     FieldEvent,
     Keyword,
     PlayerId,
+    SymbolMark,
     TimedContent,
     TriggerEvent,
     ResolvedTargetFilter,
@@ -22,7 +24,7 @@ import { card } from "../cardDb"
 import { isEndStepLocked } from "./activation"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, keywordGrantTargetMatches } from "./keywordState"
-import { hostsOf, hasKeyword, instColors, bravesOf, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
+import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
 import { rensaIgnoresCondition } from "./rensa"
@@ -497,6 +499,26 @@ export function hasGlobalConstraint(
     return false
 }
 
+// globalConstraint "opponentEffectDrawCap"（BS29-068 翡翠の老木）：drawingPid が1回の効果の発揮で
+// 引ける上限。制約の持ち主が drawingPid の相手のものだけを見る（自分の老木は自分を縛らない）。
+// 複数あれば最も厳しい（小さい）max を返す。無ければ undefined。
+// 派生効果は別枠（#877 の回答③）：派生のドローは別の effectId で数えるので、ここでは上限だけを返す
+export function effectDrawCapFor(board: Board, drawingPid: PlayerId): number | undefined {
+    const holderPid: PlayerId = drawingPid === "p1" ? "p2" : "p1"
+    let cap: number | undefined
+    for (const inst of effectSources(board, holderPid)) {
+        const level = currentLevel(inst).level
+        for (const effect of card(inst.cardId).effects) {
+            if (effect.kind !== "globalConstraint") continue
+            if (effect.constraint.type !== "opponentEffectDrawCap") continue
+            if (!entryActive(board, holderPid, inst, effect, level)) continue
+            noteCoverage(effect, "globalConstraint")
+            cap = cap === undefined ? effect.constraint.max : Math.min(cap, effect.constraint.max)
+        }
+    }
+    return cap
+}
+
 // BS24-X08：noDeckMill の発生源が、相手のコストmaxCost以下のフィールドのスピリット/ネクサスなら打ち消す。
 // トラッシュ・手元で発揮する効果（Q19121・Q19122）と、発揮済みでターンの間だけ効くもの（Q19116）は対象外
 function noDeckMillSuppressedByCost(board: Board, sourcePid: PlayerId, source: CardInstance): boolean {
@@ -692,15 +714,29 @@ export function cantSpiritStateBrave(board: Board, pid: PlayerId): boolean {
     return false
 }
 
+// ホストが braveCardId の合体条件を無視できるか（ignoreBraveCondition の色・系統の絞りまで見る）。
+// matchesBraveCondition の無視判定と braveExtraMinCostFor が同じ読みを共有する（片方だけ直すとずれる）
+export function braveConditionIgnored(board: Board, hostOwnerPid: PlayerId, host: CardInstance, braveCardId: string): boolean {
+    return activeConstraints(board, hostOwnerPid, host).some(
+        (c) =>
+            c.type === "ignoreBraveCondition" &&
+            (c.braveColor === undefined || cardHasColor(card(braveCardId), c.braveColor)) &&
+            (c.braveFamily === undefined || [c.braveFamily].flat().some((f) => card(braveCardId).family.includes(f))),
+    )
+}
+
 // globalConstraint "opponentBraveConditionMinCost"（BS21-X06 Lv2）：hostOwnerPid の側のブレイヴの合体条件に足される「コストN以上」。
 // 元の条件に加えて満たす必要がある（2026-11-06 ユーザー確認）。複数の発生源があれば最も高い値。
-// 「合体条件を無視して合体できる」ホストは元の条件ごと無視するので足さない（解釈は未確認＝報告事項）
+// そのブレイヴの合体条件を無視できるホストは元の条件ごと無視するので足さない。braveCardId 省略時は
+// 無視の有無だけを見る（分離の入口 braveConditionGate がホスト単位で先に聞く経路。ブレイヴごとの
+// 最終判定は matchesBraveCondition が braveCardId を渡して行う）
 export function braveExtraMinCostFor(
     board: Board,
     hostOwnerPid: PlayerId,
     host: CardInstance,
+    braveCardId?: string,
 ): { minCost: number; sourceOwner: PlayerId } | null {
-    if (activeConstraints(board, hostOwnerPid, host).some((c) => c.type === "ignoreBraveCondition")) return null
+    if (braveCardId !== undefined ? braveConditionIgnored(board, hostOwnerPid, host, braveCardId) : activeConstraints(board, hostOwnerPid, host).some((c) => c.type === "ignoreBraveCondition")) return null
     let found: { minCost: number; sourceOwner: PlayerId } | null = null
     for (const owner of ["p1", "p2"] as PlayerId[]) {
         if (owner === hostOwnerPid) continue
@@ -791,9 +827,9 @@ export function instCostCantAct(board: Board, inst: CardInstance): boolean {
     return levelCantAct(board, currentLevel(inst).level)
 }
 
-// 「スピリットはアタックできない」と書いた効果はアルティメットに当たらない（ULTIMATE_PLAN B1）。minCost はコスト○以上
-function costBlocksAttack(inst: CardInstance, costs: number[], minCost: number | undefined): boolean {
-    if (card(inst.cardId).type === "ultimate") return false
+// 「スピリットはアタックできない」と書いた効果はアルティメットに当たらない（ULTIMATE_PLAN B1）。minCost はコスト○以上。includeUltimate が真のときだけアルティメットも制限対象（kinds に "ultimate" を含む発生源。BS29-038）
+function costBlocksAttack(inst: CardInstance, costs: number[], minCost: number | undefined, includeUltimate = false): boolean {
+    if (card(inst.cardId).type === "ultimate" && !includeUltimate) return false
     return instAllCosts(inst).some((cost) => costs.includes(cost) || (minCost !== undefined && cost >= minCost))
 }
 
@@ -817,7 +853,7 @@ export function instCantAttackByOpponentCost(board: Board, attackerPid: PlayerId
                 (effect.turn === "own") !== (board.turnPlayer === opp)
             )
                 continue
-            if (constraint.type === "opponentCantAttackByCores" ? inst.cores === constraint.cores : costBlocksAttack(inst, constraint.costs, constraint.minCost)) {
+            if (constraint.type === "opponentCantAttackByCores" ? inst.cores === constraint.cores : costBlocksAttack(inst, constraint.costs, constraint.minCost, constraint.kinds !== undefined && constraint.kinds.includes("ultimate"))) {
                 noteCoverage(effect, "globalConstraint")
                 return true
             }
@@ -1251,6 +1287,35 @@ export function noReductionBySummonCost(board: Board, staticCost: number): boole
     return false
 }
 
+// フィールド全体制約 handReductionVoid（両陣営）：手札にあるカードの軽減シンボルを無いものとして扱う。
+// 印刷の軽減シンボルだけでなく、効果で付与された軽減シンボルも対象（2026-12-09 ユーザー確認。BS29-069・BS19-078）。
+// 対象のカードについて、すべての発生源の excludeSymbols に共通して含まれるシンボルだけを返す。
+// 対象外のときは null を返す（呼び出し側はそのまま通す）。effectiveCost（shared/cost.ts）から呼ぶ
+export function handReductionVoidFor(board: Board, cardData: CardData): SymbolMark[] | null {
+    let kept: SymbolMark[] | null = null
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint") continue
+                if (effect.constraint.type !== "handReductionVoid") continue
+                if (!effect.constraint.cardTypes.includes(cardData.type)) continue
+                if (cardData.cost > effect.constraint.maxPrintedCost) continue
+                if (!entryActive(board, pid, source, effect, level)) continue
+                // エントリに区間の指定（phase / turn）があれば、その区間でだけ効く（noSummonTriggerByCost と同じ見方）
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn === "own" && pid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && pid === board.turnPlayer) continue
+                // 計測点：このカードにこの制約が掛かった（印刷＋付与の軽減シンボルを落とす）
+                noteCoverage(effect, "globalConstraint")
+                const excludes: SymbolMark[] = effect.constraint.excludeSymbols
+                kept = kept === null ? [...excludes] : kept.filter((s) => excludes.includes(s))
+            }
+        }
+    }
+    return kept
+}
+
 // ⚠️ **これは boardResistanceAgainst の内部実装**。個別に呼ぶと他の耐性軸が抜けるので、
 // 効果が届くかを判定したい箇所は resistanceAgainst（サーバー）か boardResistanceAgainst を通すこと。
 export function hasMagicImmunity(
@@ -1385,10 +1450,13 @@ export function timedRecordsOn(
     pick?: (r: Board["timedEffects"][number]) => boolean,
 ): Board["timedEffects"] {
     const p1 = board.players.p1.field
-    const pid: PlayerId = p1.spirits.includes(inst) || p1.nexuses.includes(inst) ? "p1" : "p2"
-    // 「〜のスピリットすべて」の記録はスピリットにだけ当たる（ネクサスは1体指定の記録か、levelCostUp の nexus 指定でだけ受ける）
+    const pid: PlayerId = p1.spirits.includes(inst) || p1.nexuses.includes(inst) || p1.ultimates.includes(inst) ? "p1" : "p2"
+    // 「〜のスピリットすべて」の記録はスピリットにだけ当たる（ネクサスは1体指定の記録か、levelCostUp の nexus 指定でだけ受ける）。
+    // アルティメットも当たる：kinds の絞り込みは matchesTarget（既定は spirit のみ）が担うので、
+    // kinds に ultimate を含まない既存の記録の到達範囲は変わらない（BS29-051-3/051-4 が初の「すべて」＋ultimate 記録）。
     const isSpirit = board.players[pid].field.spirits.includes(inst)
     const isNexus = board.players[pid].field.nexuses.includes(inst)
+    const isUltimate = board.players[pid].field.ultimates.includes(inst)
     return board.timedEffects.filter((r) => {
         if (pick && !pick(r)) return false
         if (!whileEntryHolds(board, r)) return false
@@ -1398,7 +1466,7 @@ export function timedRecordsOn(
             : t.kind === "braveHost"
               ? bravesOf(board.players[pid], inst).some((b) => b.instanceId === t.braveInstanceId)
               : t.kind === "rule" &&
-                (r.content.some((c) => c.type === "levelCostUp" && c.nexus === true) ? isNexus : isSpirit) &&
+                (r.content.some((c) => c.type === "levelCostUp" && c.nexus === true) ? isNexus : isSpirit || isUltimate) &&
                 (t.pid === undefined || t.pid === pid) &&
                 matchesTarget(board, pid, inst, t.filter, t.selfInstanceId) &&
                 (!resist || continuousEffectReaches(board, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors }))

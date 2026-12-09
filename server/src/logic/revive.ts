@@ -17,7 +17,7 @@ import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lif
 import type { CardData, CardInstance, CardType, Color, PendingChoice, DestroyContext, EffectDef, GameState, Phase, PlayerId, ResolvedTargetFilter } from "../type"
 import { millAllowed, noteMilled } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
-import { currentLevel, getCard, log, instMinLevelCores, summonMinCores, opponentOf, pushResumeFrames, suspend, findBattler } from "./GameState"
+import { currentLevel, findInstanceAnywhere, getCard, log, instMinLevelCores, summonMinCores, opponentOf, pushResumeFrames, suspend, findBattler } from "./GameState"
 
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
 import { revertDestroyGroupUsage } from "./triggers"
@@ -818,6 +818,7 @@ function tryReviveOnDestroy(
         byBattleKillerMinBp?: number
         byBattleKillerKinds?: ("spirit" | "ultimate")[]
         opponentEffectSourceTypes?: CardType[]
+        killerFilter?: ResolvedTargetFilter
         refreshedAtDestroy?: boolean
     }): boolean => {
         if (when.refreshedAtDestroy && inst.isRested) return false
@@ -865,6 +866,16 @@ function tryReviveOnDestroy(
             (context?.battle?.attackerBp === undefined || context.battle.attackerBp < when.byBattleKillerMinBp)
         ) {
             return false
+        }
+        // 破壊した個体そのものの絞り込み（F14）。バトル＝バトルの相手（勝敗・相打ちとも battleOpponent が運ぶ）、
+        // 効果＝発生源の個体。マジック・ネクサスの効果による破壊は発生源の個体が無いので当たらない。
+        // 合体しているかは、この判定の時点（破壊の解決時点）の姿で見る
+        if (when.killerFilter !== undefined) {
+            const killerPid = context?.battleOpponent?.pid ?? context?.sourcePid
+            const killerId = context?.battleOpponent?.instanceId ?? context?.sourceInstanceId
+            const killer = killerId !== undefined ? findInstanceAnywhere(state, killerId) : undefined
+            if (killerPid === undefined || killerPid === ownerPid || killer === undefined) return false
+            if (!matchesTarget(state, ownerPid, killer, when.killerFilter)) return false
         }
         return true
     }

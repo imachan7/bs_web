@@ -105,7 +105,7 @@ const VALID_KINDS = new Set([
     "braveImmuneGrant", "armorEffectiveGrant", "effectEntryGrant", "destroyAsMaxLevelGrant", "bpAs",
     "trashReturnAtEndStep", "trashSummonAtEndStep", "handDrawStepBonus", "nexusAsSpiritDuringAttackStep", "burst", "extraStepAfterAttackStep",
     "handActivated", "ownMagicColorless", "fushiFreeByExhaust", "freeSummonFromHand", "freeSummonFromHandOnOwnDeckMill",
-    "bpEqualizeFamily", "destroyBpThresholdBonus", "burstMagicFreeEffect", "handBurstEffectGrant", "shoraiTrashSource", "handTriggerCounterGrant", "lifeDamageReplace", "seimeiReplace", "symbolWhenSummoning", "effectTax", "uTriggerHitSummonCount", "uTriggerPlacedCostBonus", "alsoRefreshAtOpponentRefreshStep",
+    "bpEqualizeFamily", "destroyBpThresholdBonus", "burstMagicFreeEffect", "handBurstEffectGrant", "shoraiTrashSource", "handAsSpiritCard", "handTriggerCounterGrant", "lifeDamageReplace", "seimeiReplace", "symbolWhenSummoning", "effectTax", "uTriggerHitSummonCount", "uTriggerPlacedCostBonus", "uTriggerForceCritical", "uTriggerRepeat", "uTriggerHitReplace", "alsoRefreshAtOpponentRefreshStep",
 ])
 
 export interface ValidationIssue {
@@ -346,6 +346,8 @@ const FILTER_FIELD_NAMES = new Set([
     // そのほかの絞り込み欄
     "target", "source", "from", "braveFilter", "eachFilter", "exhaustOpponentOne", "exhaustOwnOne",
     "opponentFilter", "targetFilter", "per",
+    // reviveOnDestroy の when の絞り込み（値は ResolvedTargetFilter。F14）
+    "killerFilter",
 ])
 
 // battleLockWhileBattling（globalConstraint）の role の取りうる値（server/src/types/globalConstraint.ts）
@@ -811,7 +813,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 add(id, `未知の trigger（triggerSuppression）: ${String(e.trigger)}`)
             }
             // maxPerTurn（「ターンにN回まで」）も名前スコープで数えるので onceScope との併用を許す（BS20-X01）
-            if (e.onceScope !== undefined && (e.onceScope !== "name" || (e.oncePerTurn !== true && e.maxPerTurn === undefined))) {
+            // uTriggerHitReplace（BS29-X07-3）の onceScope:"name" は、kind 自身の実装（logic/uTrigger.ts）が
+            // oncePerTurn.ts で数えるので、汎用の oncePerTurn/maxPerTurn 併用は要らない
+            if (e.kind !== "uTriggerHitReplace" && e.onceScope !== undefined && (e.onceScope !== "name" || (e.oncePerTurn !== true && e.maxPerTurn === undefined))) {
                 add(id, `onceScope は oncePerTurn: true か maxPerTurn と併用する "name" のみ（${String(e.id)}）`)
             }
             if (typeof e.id === "string") {
@@ -936,6 +940,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
 // ここに載せた action.type がカードデータに書かれていたら validate:cards で落とす（2026-09-25）。
 // 「先に仕組みだけ入れる」用途でここに載せない（カードが入った時点で落ちて気づけるが、載せっぱなしの原因になる）
 const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
+    ["returnOpenedToDeckBottom", "openBothCompareCost が開いた2枚を、それぞれの持ち主のデッキの下へ戻す再開フレーム（logic/actions/revealAction.ts。BS29-081-1。カードデータには書かない）"],
     ["resolveOwnVanishTriggers", "消滅で誘発した効果の列に「消滅したカード自身の『消滅時』ぜんぶ」を1グループとして入れるための再開フレーム（removal.ts。カードデータには書かない）"],
     ["bunshinSeparate", "重ねた分身を分離するバトル終了時の予約（keywords/bunshin.ts の bunshinStack が atBattleEnd に積む。カードデータには書かない）"],
     ["rensaActivated", "【連鎖】の[色]の節（if の then）の解決後に if ハンドラが積む（keywords/rensa.ts。027・033 の「【連鎖】が発揮したとき」用）"],

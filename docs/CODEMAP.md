@@ -160,6 +160,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `costExhaustLocked`（fn）：効果のコストとして疲労させられないか（BS23-071。Q22553）。スピリットだけが対象で、アタック・ブロック宣言の疲労はここを通らない
 - `ownHandKeyword`（fn）：手札にあるカード自身のキーワード（【神速】【烈神速】）を行使できるか。持っているかの参照には hasKeyword を使うこと
 - `hasGlobalConstraint`（fn）：match：型ごとの追加の絞り込み（発生源の持ち主 pid とエントリを受ける）。発生源が効いているかの判定はここ1か所
+- `effectDrawCapFor`（fn）：globalConstraint "opponentEffectDrawCap"（BS29-068 翡翠の老木）：drawingPid が1回の効果の発揮で
 - `deckMillBlockedByRule`（fn）：pid のデッキが破棄できないか（globalConstraint／このターンの playerRule の noDeckMill）。mill・コスト・【粉砕】の判定はここ1か所。
 - `braveCostZeroFor`（fn）：合体スピリットのコストからブレイヴ分を引くか（050 の継続・054 の期間つき）。refreshLevelAsOverrides が braveComposite を組むときに読…
 - `braveBpBonusZeroFor`（fn）：「合体時BP+」を0にする制約（braveBpBonusZero）が、hostPid の合体スピリットに掛かっているか
@@ -169,6 +170,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `attackTotalBySymbolLimitApplies`（fn）：attackTotalOncePerTurnLimitApplies のシンボル数版（EX13-04）。シンボル minSymbols 以上のスピリットがすでにアタックしていれば、…
 - `canDiscardHand`（fn）：手札破棄の関門（BS11-065 満天の牧草地Lv1-2「お互い、手札を破棄できない」）。
 - `cantSpiritStateBrave`（fn）：pid は「ブレイヴをスピリット状態にできない」側か（BS11-X02 滅神星龍ダークヴルム・ノヴァLv3）。
+- `braveConditionIgnored`（fn）：ホストが braveCardId の合体条件を無視できるか（ignoreBraveCondition の色・系統の絞りまで見る）。
 - `braveExtraMinCostFor`（fn）：globalConstraint "opponentBraveConditionMinCost"（BS21-X06 Lv2）：hostOwnerPid の側のブレイヴの合体条件に足…
 - `coresToOpponentReserveGoToTrash`（fn）：globalConstraint "coresToOpponentReserveGoToTrash"（BS12-X02魔羯邪神シュタイン・ボルグLv2-3）:
 - `refreshRestrictionsFor`（fn）：リフレッシュステップで合体していないスピリットを1体しか回復できないか（両陣営の発生源を見る。回復の禁止は cantRefresh.ts）
@@ -197,6 +199,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `noOpponentTriggerByColor`（fn）：フィールド全体制約 noOpponentTriggerByColor（片側のみ）：発生源の持ち主から見た**相手**の、
 - `noSummonTriggerByCost`（fn）：フィールド全体制約 noSummonTriggerByCost（両陣営）：コストがmaxCost以下のスピリットの
 - `noReductionBySummonCost`（fn）：フィールド全体制約 noReductionBySummonCost（両陣営）：コストがmaxCost以下のスピリットカードを
+- `handReductionVoidFor`（fn）：フィールド全体制約 handReductionVoid（両陣営）：手札にあるカードの軽減シンボルを無いものとして扱う。
 - `hasMagicImmunity`（fn）：⚠️ **これは boardResistanceAgainst の内部実装**。個別に呼ぶと他の耐性軸が抜けるので、
 - `hasBounceImmunity`（fn）：発生源の持ち主の familyFilter/colorFilter 一致スピリットは、相手の効果によるバウンス
 - `hasDestroyImmunity`（fn）
@@ -251,6 +254,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/keywordState.ts
 
+- `hostKindOf`（fn）：個体の種別（kind:"keyword" の hostKinds 判定。アルティメットは field.ultimates にいる個体）
+- `braveHostKindMatches`（fn）：ブレイヴ側の誘発エントリ（triggered・step）の hostKinds 判定（キーワード版と同じ意味。Q20486・#882）。
 - `spiritHasKeyword`（fn）：状態を考慮したキーワード判定：カード静的 ‖ 一時付与（tempKeywords） ‖ 継続付与（keywordGrant）。
 - `noteHeldKeyword`（fn）：計測用：inst が実際に持つ【keyword】のエントリを記録する。合体中のブレイヴ経由のキーワードは
 - `LABELED_KEYWORDS`（const）：ラベルキーワード（kind:"keyword" の宣言エントリを持たず、triggered/activated の keyword ラベル
@@ -439,6 +444,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `isSummonableCardType`（fn）：召喚（type:"summon"）で場に出せるカードか。
 - `braveCombineCandidates`（fn）：合体先（ダイレクトブレイヴ）に選べる自分のスピリットの instanceId 一覧。
+- `combineOwnBraveCandidates`（fn）：combineOwnBrave で合体させられる自分のブレイヴの一覧：スピリット状態のブレイヴ
 - `braveExchangeMode`（fn）：メインステップの交換（BRAVE.md §6.4.1）で、合体中のブレイヴを to へ移せるか。
 - `braveExchangeTargets`（fn）
 - `braveCombinableWithHost`（fn）：【抜刀】の「このスピリットと合体可能な」（公式 Q800・Q802）：合体条件だけを見る（合体禁止中でも true＝Q798）。
@@ -755,7 +761,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/filter.ts
 
 - `attemptOf`（fn）：耐性判定（EffectModules.resistanceAgainst / isResisted）へ渡す「何をしようとしているか」を
-- `FilterCarrier`（型）：normalizeFilter に渡せるアクションの形。filter を持つアクションはすべてこれを満たす
+- `FilterCarrier`（型）：normalizeFilter に渡せるアクションの形。filter を持つアクションはすべてこれを満たす。
 - `SELF_REQUIRED`（const）：self 相対のBP指定が必要なのに self が不在だったことを表す。
 - `normalizeFilter`（fn）：action.filter を ResolvedTargetFilter へ解決する。
 
@@ -788,6 +794,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/pay.ts
 
 - `PAYABLE_TYPES`（const）：判定表に載っている type だけが pay の cost/then に書ける（scripts/validate-cards.ts が突き合わせる）
+- `hasPendingHostUTrigger`（fn）：pay の成立判定（CHECKER）が使う：待機中のホストの Uトリガーがあるか
+- `removePendingHostUTrigger`（fn）：支払いの本体（logic/uTrigger.ts のハンドラ）が使う：列の早い待機中のホストの Uトリガーを1つ取り除き、そのホストを返す
 - `canPayResolve`（const）：判定表に無い type、または判定に落ちた場合は false
 - `unpayableReason`（fn）：成立しない最初の cost／then の理由を「〜ため」に続く形で返す。全部成立するなら null
 - `unpayableLine`（const）
@@ -796,6 +804,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `markPays`（fn）：木の中の pay すべてに内部欄を付けた写しを返す（元は変えない）。
 - `markPayConfirmed`（fn）
 - `effectCostDiscountNexus`（fn）：発生源（sourceCardId）が team を持つ効果の「Nコスト支払う」を、疲労して肩代わりできるネクサス（〔重複不可〕なので回復状態の先頭の1つだけ）
+
+## server/src/logic/actions/peekHand.ts
+
+- `bindRevealedColors`（fn）：オープンしたカードの色を then の絞り込みへ入れてから解決する形にする
+- `stripRevealedColor`（fn）：色の印だけを外す（使用可否の判定で、色が分からないまま候補の有無だけを見るため）
 
 ## server/src/logic/actions/placeCores.ts
 
@@ -821,6 +834,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/actions/revealAction.ts
 
+- `grantedZoneNames`（fn）：nameAsGrant includeZones（BS29-068 翡翠の老木 Lv2）：ゾーンにあるスピリットカードに付いた
+- `isSpiritCard`（fn）：handAsSpiritCard（BS29-051 アルティメット・ベヒモス／BS29-054 次代巨神ブライバー）：
+- `isSpiritCardInHand`（fn）：手札にあるカードをスピリットカードとして扱うか（matchesPick・shoraiHandCandidates 用）
 - `matchesPick`（fn）：costOverride＝待機状態に入ったときのコスト（記録があるとき。if の cond.last）
 
 ## server/src/logic/actions/summonRepeat.ts
@@ -963,6 +979,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/counterHitCost.ts
 
 - `withCounterHitCost`（fn）：moveCards の hitCardOnly（「ヒットしたカード1枚を」）も同じ形で、ヒットした札だけを onlyCardIds に置き換える
+- `withEventTarget`（fn）：timedEffect の target:"event"（BS29-080-1）に、解決中の出来事の主語を action 自体へ印付けする。
 
 ## server/src/logic/coverageRecorder.ts
 
@@ -1085,6 +1102,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `hasBofuOnBlock`（fn）：持ち主のフィールドに bofuOnBlock（BS07大風車の丘Lv2）が有効な発生源があるか。
 - `hasBofuChooserSelf`（fn）：持ち主のフィールドに bofuChooserSelf（BS07ワールウィンド）が有効な発生源があるか。
+
+## server/src/logic/keywords/bunsan.ts
+
+- `BunsanBest`（型）
+- `bunsanValue`（fn）：いまのバトルで pid 側の参加者が持つ【分散】の最大値と、その値を出したエントリ。バトルが無ければ 0。
+- `applyBunsan`（fn）：マジックのエントリの action に【分散】を掛ける。書き換えたコピーを返す（書き換えが無ければ元の action をそのまま返す）。
 
 ## server/src/logic/keywords/bunshin.ts
 
@@ -1231,7 +1254,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/magic/effectUse.ts
 
 - `effectMagicUseDenial`（fn）
-- `useMagicByEffect`（fn）：使用を確定して解決する。カードは呼び出し側がゾーンから抜き、コストも払い済み
+- `useMagicByEffect`（fn）：使用を確定して解決する。カードは呼び出し側がゾーンから抜き、コストも払い済み。
 - `useMagicCardHandler`（const）
 
 ## server/src/logic/magic/freeUseSurcharge.ts
@@ -1279,6 +1302,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `consumeMagicRepeatGrant`（fn）：上で見つけた発生源を「このバトルで使い切った」として記録する（oncePerBattle のときだけ）
 - `MAGIC_REPEAT_OPTIONS`（const）：再発揮の確認の選択肢。**この並び順に GameEngine.doResolveChoice が依存する**（0=発揮する / 1=しない）
 - `applyMagicRepeatChoice`（fn）：pendingChoice（再発揮の確認）の後処理。GameEngine.doResolveChoice から呼ぶ
+- `magicEffectConditionFailure`（fn）：効果文の条件（condition）だけの失敗理由。「使用」ではない発揮（BS29-062-3）でも効果文の条件は
 - `resumeMagicEntryHandler`（const）：選択待ちで止まったマジックの、残りのエントリ1つ（runMagicActions が積む内部専用）
 - `runMagicActions`（fn）：マジックの効果エントリを1周ぶん解決する。resolveMagicEffects が1〜2回呼ぶ
 - `magicMirrorRepeatHandler`（const）：このフラッシュタイミングで相手が直前に使用したマジックの効果を、自分が使用したものとして

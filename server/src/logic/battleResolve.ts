@@ -250,6 +250,15 @@ function settleLifeDamageReplace(state: GameState, frame: LifeDamageResolveFrame
         clearBattle(state)
         return
     }
+    // ライフを動かさない置換（F12①）：実行したかは控えの executed だけで見る。実行したらライフは1つも減らない（Q5111）
+    if (frame.settle?.noLifeReduction) {
+        if (frame.settle.executed) {
+            afterLifeDamage(state, attackerPid, attacker, 0)
+        } else {
+            applyNormalLifeDamage(state, attackerPid, attacker, lifeDamageLimit(state, opponentOf(attackerPid), attacker).max)
+        }
+        return
+    }
     const reduced = frame.settle!.lifeBefore - defender.life
     if (reduced <= 0) {
         applyNormalLifeDamage(state, attackerPid, attacker, lifeDamageLimit(state, opponentOf(attackerPid), attacker).max)
@@ -283,7 +292,8 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
         // （BS06-X22魔界七将ベルゼビート）。selfにはライフを減らしたスピリット（アタッカー）を渡す
         if (f.dealt > 0 && !state.winner) {
             fireFieldEventTriggers(state, attackerPid, "ownSpiritDealtLife", { pid: attackerPid, inst: attacker }, instColors(attacker))
-            if (!state.winner) fireFieldEventTriggers(state, attackerPid, "ownSpiritReducedLife", { pid: attackerPid, inst: attacker }, instColors(attacker))
+            // byAttack の印：ownSpiritReducedLife の byAttackOnly（BS29-X05）はこのアタックによる減少だけを見る
+            if (!state.winner) fireFieldEventTriggers(state, attackerPid, "ownSpiritReducedLife", { pid: attackerPid, inst: attacker }, instColors(attacker), undefined, undefined, { byAttack: true })
             if (!state.winner) fireTrigger(state, attackerPid, attacker, "onLifeReduced")
         }
     } else if (step === 5) {
@@ -757,16 +767,17 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
             if (f.outcome === "blockerWins" && guarded(attackerPid, f.attackerInstanceId)) return
             if (f.outcome === "attackerWins") {
                 destroyTargetsBatch(state, attackerPid, [
-                    { pid: blockerPid, instanceId: f.blockerInstanceId, context: { ...attackerContext, battleLoser: true, ...(sameSide ? {} : { battleWinner: { pid: attackerPid, instanceId: f.attackerInstanceId, role: "attacker" as const } }) } },
+                    { pid: blockerPid, instanceId: f.blockerInstanceId, context: { ...attackerContext, battleLoser: true, ...(sameSide ? {} : { battleWinner: { pid: attackerPid, instanceId: f.attackerInstanceId, role: "attacker" as const }, battleOpponent: { pid: attackerPid, instanceId: f.attackerInstanceId } }) } },
                 ], undefined, undefined, true)
             } else if (f.outcome === "blockerWins") {
                 destroyTargetsBatch(state, blockerPid, [
-                    { pid: attackerPid, instanceId: f.attackerInstanceId, context: { ...blockerContext, battleLoser: true, ...(sameSide ? {} : { battleWinner: { pid: blockerPid, instanceId: f.blockerInstanceId, role: "blocker" as const } }) } },
+                    { pid: attackerPid, instanceId: f.attackerInstanceId, context: { ...blockerContext, battleLoser: true, ...(sameSide ? {} : { battleWinner: { pid: blockerPid, instanceId: f.blockerInstanceId, role: "blocker" as const }, battleOpponent: { pid: blockerPid, instanceId: f.blockerInstanceId } }) } },
                 ], undefined, undefined, true)
             } else {
+                // 相打ちでも「バトルの相手に破壊された」として扱うため、battleOpponent は両方へ載せる（F14。battleWinner は片方だけが破壊されたとき専用）
                 const batch = [
-                    { pid: blockerPid, instanceId: f.blockerInstanceId, context: attackerContext },
-                    { pid: attackerPid, instanceId: f.attackerInstanceId, context: blockerContext },
+                    { pid: blockerPid, instanceId: f.blockerInstanceId, context: sameSide ? attackerContext : { ...attackerContext, battleOpponent: { pid: attackerPid, instanceId: f.attackerInstanceId } } },
+                    { pid: attackerPid, instanceId: f.attackerInstanceId, context: sameSide ? blockerContext : { ...blockerContext, battleOpponent: { pid: blockerPid, instanceId: f.blockerInstanceId } } },
                 ].filter((t) => !guarded(t.pid, t.instanceId))
                 if (batch.length > 0) destroyTargetsBatch(state, attackerPid, batch, undefined, undefined, true)
             }

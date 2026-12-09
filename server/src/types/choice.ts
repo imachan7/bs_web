@@ -62,7 +62,7 @@ export interface PendingChoice {
     flashEffect?: true // 中断した効果がフラッシュ効果だったか（再開時に GameState.flashEffect へ戻す）
     confirmTargetInstanceId?: string // confirm を承認したら resolveAction に渡す効果の対象（イベント対象）
     sourceCardId?: string // 画面で「どのカードの効果か」を出して効果文を見られるようにするため（選ぶ本人にだけ送る。2026-11-12 ユーザー要望）
-    effectSource?: { type?: CardType; colors?: Color[]; instanceId?: string } // 中断した効果の発生源の種別・色・個体（個体は fieldEvent で self と別になる。#682）。再開時に渡し直す（渡さないとマジックの効果が種別なしで続き、耐性や封印された魔導書が効かない）
+    effectSource?: { type?: CardType; colors?: Color[]; instanceId?: string; usedVia?: string } // 中断した効果の発生源の種別・色・個体（個体は fieldEvent で self と別になる。#682）。再開時に渡し直す（渡さないとマジックの効果が種別なしで続き、耐性や封印された魔導書が効かない）。usedVia＝バースト thenPay の使用経路（支払い待ちを挟んでも if の magicUsedVia 判定が読めるように運ぶ。BS29-078）
     kind: "target" | "option" | "card" // target=フィールド上のインスタンスから選択／option=固定の選択肢ラベルから選択／card=自分の手札かトラッシュのカードから選択
     prompt: string // クライアント表示用の説明文（日本語）
     candidates: string[] // kind:"target" のとき使用する候補instanceId（kind:"option"/"card"のときは空配列）
@@ -88,6 +88,7 @@ export interface PendingChoice {
     // 「手札を好きなだけ破棄する」のように、**選び終わってから後処理がある**効果で使う。
     // 既定（未指定）はスキップ＝何もせず終了（従来どおり。BS08堕天使ミカファール）
     declineAction?: EffectAction // 断ったとき（option 未選択）に代わりに解く効果。confirm と組む（seimeiReplace）
+    lifeDamageReplace?: true // lifeDamageReplace（ライフを動かさない置換）の発動確認の印。「発動する」を選んだら、答えを lifeDamageResolve フレームの settle.executed へ載せる（F12①）
     confirm?: true // 「〜できる」効果の発動確認（kind:"option" 限定）。選択肢は1つだけで、
     // **選んだラベルを chosenOption として action に渡さない**（渡すと選択肢を解釈するアクションが誤動作する）。
     // スキップ＝発動しない。EffectDef.triggered.optional が true のときに fireTrigger が立てる
@@ -99,10 +100,12 @@ export interface PendingChoice {
         cardId: string
         timing: "main" | "flash" | "triggerCounter"
         targetInstanceId: string | undefined
+        eventTargetInstanceId?: string // 【トリガーカウンター】の出来事の主語（timedEffect target:"event" 用）。確認を挟んでも失わないよう再開側へ運ぶ
         sourceInstanceId: string // 無効化する側の発生源（コストの支払い元）
         paidCost: boolean // 使用者が「コストを支払って」使用したか（BS11-X05 魔導双神ジェミナイズ用。中断をまたいで持ち回す）
         triggers: MagicUsedDecision
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
+        isUse?: true // 【分散】の印（「使用」から来たときだけ立つ）。確認を挟んでも失わないよう、再開側へこの欄で運ぶ
     }
     handFreeSummon?: {
         // 手札のカード自身による無償召喚（kind:"freeSummonFromHandOnLifeDamaged"）の確認待ち。
@@ -307,11 +310,13 @@ export interface PendingChoice {
         cardId: string
         timing: "main" | "flash"
         targetInstanceId: string | undefined
+        eventTargetInstanceId?: string // magicNegate と同じ（【トリガーカウンター】の出来事の主語）
         sourceInstanceId: string // 魔導書＝確認を出す側の発生源
         ownerPid: PlayerId // 魔導書の持ち主（＝選ぶ人）
         paidCost: boolean // magicNegate と同じ（BS11-X05 用）
         triggers: MagicUsedDecision
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
+        isUse?: true // magicNegate と同じ【分散】の印
     }
     magicRepeat?: {
         // 「マジックの効果発揮後、同じ効果をもう1度だけ発揮できる」（kind:"magicRepeatGrant"）の確認待ち。
@@ -321,6 +326,7 @@ export interface PendingChoice {
         cardId: string
         timing: "main" | "flash" | "triggerCounter"
         targetInstanceId: string | undefined
+        eventTargetInstanceId?: string // magicNegate と同じ（【トリガーカウンター】の出来事の主語）
         sourceInstanceId: string // 再発揮を与えている発生源
         paidCost: boolean // magicNegate と同じ（BS11-X05 用）
         triggers: MagicUsedDecision
@@ -374,6 +380,7 @@ export interface PendingChoice {
         cost: number
         cardId: string // 解決時に色と種別（マジック）を渡すため（【装甲】などの効果耐性。BURST.md §7）
         timing: "main" | "flash" // 払って発揮するのがメイン効果かフラッシュ効果か（画面が確認と一緒にその効果文を出す）
+        drawn?: number // バースト効果そのもので pid が引いた枚数（Q22650：thenPay との合算上限の元になる。最外のバーストは effectDrawnByUse のそのバーストの effectId の分から、入れ子のバーストは burstFinish フレームの drawBaseline の差分から算出）
     }
     revertTriggered?: {
         // 「〜できる」の確認を断ったとき、triggered / fieldEvent の「ターンに1回」の消費を巻き戻す対象
@@ -432,6 +439,10 @@ export type ResumeFrame =
           requiresReturnWaitingOf?: string // 「手札に戻るとき／戻ったとき」の続き。解決する時点でこのカードが戻す待機でなければ空振りさせる（破壊されて待機が変わった。PENDING_STATE §3 C4）
           // 名前スコープの「ターンに1回」（onceScope:"name"）の効果。消化時に枠を取り、取れなければ何もしない
           onceClaim?: { instanceId: string; effectId: string }
+          // effectGrant の付与エントリ id（付与の「ターンに1回」の記録のキー）。列の再開で発動確認を
+          // 断ったとき、この id で記録を戻す。受け手のカードデータには付与エントリが無いので、
+          // カードデータを引き直す onceClaim の形は使えない（BS29-X01。フレームに入れて運ぶ）
+          grantId?: string
           // 同時発揮の列で後回しにした誘発：消化時の Lv でも levels を満たすか見直す（logic/levelRecheck.ts。Q2717）
           levelRecheck?: { instanceId: string; effectId: string }
           notice?: true // 解決の直前に、levelRecheck の発生源・効果の通知（effect イベント）を出す。決めた時点で集めた誘発が、通知なしになるのを防ぐ
@@ -526,7 +537,7 @@ export type ResumeFrame =
           byOpponentEffect: boolean // 同上（byOpponentEffectOnly）。相手によって破壊された（効果 or バトル敗北）か。BS12-005星角獣ユニゴーント
           sourceInstanceId?: string // 同上。その効果を発揮したスピリットのインスタンスID（DestroyContext.sourceInstanceId）
       }
-    | { kind: "burstFinish"; stage: "finish" | "settle" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; thenPay?: "main" | "flash"; toHand?: true; alsoDraw?: true; handUse?: true; fromHand?: true; fromTrash?: true; conditionFailed?: true; before: string[] }
+    | { kind: "burstFinish"; stage: "finish" | "settle" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; thenPay?: "main" | "flash"; toHand?: true; handUse?: true; fromHand?: true; fromTrash?: true; conditionFailed?: true; drawBaseline?: number; burstEffectId?: string; before: string[] }
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"
@@ -597,5 +608,6 @@ export type ResumeFrame =
           dealt: number
           lifeTriggers: boolean // 「ライフが減ったとき」系を発火するか（ライフ0で敗北が決まったときは発火しない）
           // lifeDamageReplace の確認・解決の続き。ライフが lifeBefore より減っていれば置換が成立、減っていなければ通常のライフ減少をする
-          settle?: { lifeBefore: number }
+          // noLifeReduction＝ライフを動かさない置換（F12①）。実行したかは executed（確認の答え・非対話の解決が明示的に載せる）だけで見る
+          settle?: { lifeBefore: number; noLifeReduction?: true; executed?: boolean }
       }

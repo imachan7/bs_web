@@ -15,10 +15,25 @@ import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
 import { timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
 import { entryActive } from "./effectStop"
-import { bravesOf, cardHasColor, combinedBraveEntryOk, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
+import { bravesOf, cardHasColor, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
 import { instMatchesCostFilter, matchesTarget } from "./targetFilter"
 
 // ---- キーワード・系統の状態判定（盤面の付与効果を考慮する） ----
+
+// 個体の種別（kind:"keyword" の hostKinds 判定。アルティメットは field.ultimates にいる個体）
+export function hostKindOf(board: Board, ownerPid: PlayerId, inst: CardInstance): "spirit" | "ultimate" {
+    return board.players[ownerPid].field.ultimates.includes(inst) ? "ultimate" : "spirit"
+}
+
+// ブレイヴ側の誘発エントリ（triggered・step）の hostKinds 判定（キーワード版と同じ意味。Q20486・#882）。
+// 判定はここ1か所に置き、誘発を集める所（triggers.ts の fireTrigger・fireCombinedAttackTrigger、
+// stepTriggers.ts の fireStepTriggers）から呼ぶ。src（エントリを持つ個体）からホストを引き、
+// ホストの種別が hostKinds に含まれるときだけ真。『このブレイヴの召喚時』のように src 自身が
+// 主体の誘発でもホストで判定する（直接合体した先の種別）。ホストが居ない（合体していない）ときは偽
+export function braveHostKindMatches(board: Board, ownerPid: PlayerId, src: CardInstance, hostKinds: ("spirit" | "ultimate")[]): boolean {
+    const host = hostsOf(board.players[ownerPid], src)[0]
+    return host !== undefined && hostKinds.includes(hostKindOf(board, ownerPid, host))
+}
 
 // 状態を考慮したキーワード判定：カード静的 ‖ 一時付与（tempKeywords） ‖ 継続付与（keywordGrant）。
 // フィールド上のスピリットを判定する箇所はすべてこちらを使う（手札の神速判定はカード静的な hasKeyword のまま）
@@ -46,6 +61,8 @@ export function spiritHasKeyword(
                     e.kind === "keyword" &&
                     e.outsideFieldOnly !== true &&
                     keywordMatches(e.keyword, keyword) &&
+                    // hostKinds があるエントリは合体先の種別が合うときだけ合流する（Q20486）
+                    (e.hostKinds === undefined || e.hostKinds.includes(hostKindOf(board, ownerPid, inst))) &&
                     // 合体中のブレイヴのキーワードは【合体時】のものだけ（BRAVE.md §12 の #8）
                     combinedBraveEntryOk(src, e),
             ),

@@ -585,6 +585,18 @@ const ALL_COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"
 
 
 const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>): void => {
+    // suppressOnDestroy／suppressOwnEffects の印は、スピリット側（destroyHandler）と同じく、この破壊だけの context のコピーへ載せる。
+    // ここを通らないと、ネクサス破壊では印が context へ届かない（F13③）
+    const wantsSuppress = action.suppressOnDestroy || action.suppressOwnEffects
+    const hasSuppress = ctx.destroyContext?.suppressOnDestroy === true && (!action.suppressOwnEffects || ctx.destroyContext?.suppressOwnEffects === true)
+    if (wantsSuppress && !hasSuppress) {
+        const destroyContext: DestroyContext = {
+            ...ctx.destroyContext,
+            suppressOnDestroy: true,
+            ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
+        }
+        return destroyNexusHandler({ ...ctx, destroyContext }, action)
+    }
     const { state, owner, opp, self, sourceName, srcType, chosenOption, targetInstanceId } = ctx
         // side指定時は破壊対象の陣営を切り替える（省略時はopponent＝従来どおり。BS01バスターファランクス＝both。
         // "own"は自分側のネクサスだけが対象＝pay { cost: destroyNexus{side:"own"} } の器）
@@ -887,7 +899,7 @@ function budgetToggleDestroy(
     if (!action.choosing && !state.interactiveTargets) return false
 
     const onField = (id: string): CardInstance | undefined =>
-        state.players[opp].field.spirits.find((sp) => sp.instanceId === id)
+        fieldCandidates(state.players[opp], action.filter).find((sp) => sp.instanceId === id)
     let chosen = [...(action.chosenIds ?? [])]
     if (action.choosing && targetInstanceId !== undefined) {
         chosen = chosen.includes(targetInstanceId)
@@ -908,12 +920,14 @@ function budgetToggleDestroy(
             (sp) => chosen.includes(sp.instanceId) || weightOf(sp) <= left,
             srcColors,
             srcType,
+            "other",
+            action.filter,
         )
         if (candidates.length > 0) {
             suspend(state, {
                 pid: owner,
                 kind: "target",
-                prompt: `${sourceName}：破壊するスピリットを選んでください（選んだものをもう一度押すと外れます）`,
+                prompt: `${sourceName}：破壊する${action.filter?.kinds?.includes("spirit") === false ? "アルティメット" : "スピリット"}を選んでください（選んだものをもう一度押すと外れます）`,
                 candidates: candidates.map((sp) => sp.instanceId),
                 selectedIds: chosen,
                 counter: { label: `${unitLabel}合計`, current: used, max: budget },
@@ -954,7 +968,7 @@ export function budgetDestroyHasTarget(state: GameState, owner: PlayerId, self: 
     const opp = opponentOf(owner)
     const budget = budgetOf(state, owner, self, action, srcType)
     const weightOf = (sp: CardInstance): number => (action.budget!.by === "bp" ? effectiveBp(state, opp, sp) : instBaseCost(sp))
-    return budget > 0 && pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= budget, srcColors, srcType).length >= 1
+    return budget > 0 && pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= budget, srcColors, srcType, "other", action.filter).length >= 1
 }
 
 // 「BP／コスト合計○○まで、相手のスピリットを好きなだけ破壊する」（destroy の budget 軸。ACTION_UNIFY_PLAN §4 PR 8）。
@@ -971,7 +985,7 @@ export function destroyWithinBudget(ctx: ActionCtx, action: DestroyAction): void
     const chosenIds: string[] = []
     const names: string[] = []
     while (remaining > 0) {
-        const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= remaining && !chosenIds.includes(s.instanceId), srcColors, srcType)
+        const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= remaining && !chosenIds.includes(s.instanceId), srcColors, srcType, "other", action.filter)
         if (candidates.length === 0) break
         const target = candidates.reduce((best, s) => {
             if (weightOf(s) !== weightOf(best)) return weightOf(s) > weightOf(best) ? s : best
@@ -1383,7 +1397,8 @@ const resolveOwnBattleLoseTriggersHandler: ActionHandler<"resolveOwnBattleLoseTr
     const found = findSpiritAny(state, action.instanceId)
     if (!found) return
     // 勝者の種別は action で運ばれたもの（破壊が起きた時点で決めたもの）をそのまま渡す。解決時に引き直さない
-    fireTrigger(state, found.pid, found.inst, "onBattleLose", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.winnerKind)
+    // 敗者の役割も同じく action で運ぶ（見出し付き onBattleLose の側絞りが読む。#882）
+    fireTrigger(state, found.pid, found.inst, "onBattleLose", action.loserRole, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.winnerKind)
 }
 
 // 消滅で誘発した効果の列の「消滅したカード自身の『消滅時』ぜんぶ」1グループ分。消滅の待機が解けていたら発揮しない

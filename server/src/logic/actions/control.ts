@@ -389,7 +389,7 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           : "opponentAttackStepNow" in cond
           ? state.phase === "attack" && state.turnPlayer !== owner
           : "magicUsedVia" in cond
-          ? state.magicUsedVia === cond.magicUsedVia
+          ? (ctx.usedVia ?? state.magicUsedVia) === cond.magicUsedVia
           : "firstBlockOfTurn" in cond
           ? state.blocksThisTurn === 1
           : "firstBattleOfTurn" in cond
@@ -453,7 +453,8 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
         ctx.resolve(branch)
         return
     }
-    const rensaColor = met && cond !== undefined && "count" in cond && typeof cond.count === "object" && "ownColorSymbols" in cond.count ? cond.count.ownColorSymbols : undefined
+    // ownColorSymbols は究極シンボル（"ultimate"）も数えられるが、【連鎖】が発揮したときの色は色シンボルのときだけ
+    const rensaColor = met && cond !== undefined && "count" in cond && typeof cond.count === "object" && "ownColorSymbols" in cond.count && cond.count.ownColorSymbols !== "ultimate" ? cond.count.ownColorSymbols : undefined
     // マジックは self が無く、「【連鎖】が発揮したとき」の誘発先も無い
     if (rensaColor !== undefined && self !== null) {
         ctx.resolve({ type: "sequence", actions: [markRensa(branch), { type: "rensaActivated", color: rensaColor, drawFrom: state.drawCount?.[owner] ?? 0 }] })
@@ -751,7 +752,8 @@ const burstMagicFreeOrThenPayHandler: ActionHandler<"burstMagicFreeOrThenPay"> =
     const resolveFree = (entry: ReturnType<typeof magicEntry>): void => {
         if (!entry) return
         announceBurstMagicEffect(state, owner, action.cardId, entry.timing as "main" | "flash")
-        resolveAction(state, owner, null, entry.action, undefined, magicEffectiveColors(state, owner, card, true), "magic", undefined, undefined, action.cardId)
+        // 経路は "burst"（バースト発動時の無償発揮。BS29-078 の if が ctx.usedVia で読む）
+        resolveAction(state, owner, null, entry.action, undefined, magicEffectiveColors(state, owner, card, true), "magic", undefined, undefined, action.cardId, undefined, undefined, undefined, "burst")
     }
     if (chosenOption === BURST_MAGIC_FREE_MAIN_LABEL) {
         resolveFree(magicEntry("main"))
@@ -765,7 +767,7 @@ const burstMagicFreeOrThenPayHandler: ActionHandler<"burstMagicFreeOrThenPay"> =
     const entry = magicEntry(action.payTiming)
     if (entry) {
         announceBurstMagicEffect(state, owner, action.cardId, action.payTiming)
-        payMagicCostThenResolve(state, owner, action.cardId, action.payCost, entry.action)
+        payMagicCostThenResolve(state, owner, action.cardId, action.payCost, entry.action, action.drawn, "burst")
     }
 }
 

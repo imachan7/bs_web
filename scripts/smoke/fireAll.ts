@@ -25,11 +25,13 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { fireTrigger, fireFieldEventTriggers, fireBattleWonTriggers, resolveMagic } from "../../server/src/logic/EffectModules"
-import { activateBurstCard } from "../../server/src/logic/keywords/burst"
+import { activateBurstCard, fireEventBursts } from "../../server/src/logic/keywords/burst"
+import { resolveBattle, resolveLifeDamage } from "../../server/src/logic/battleResolve"
 import { attachBrave } from "../../server/src/logic/brave"
 import { destroySpirit } from "../../server/src/logic/removal"
 import { summonConditionMet, summonDenial } from "../../server/src/logic/summonGate"
-import { activeConstraints, battleLockedByConstraint, battlers, hasBounceImmunity, hasDestroyImmunity, hasGlobalConstraint, hasMagicImmunity, hostsOf, instHasColor, lifeDamageLimit, lifeLossAllowed, matchesBraveCondition, matchesTarget } from "../../shared/rules"
+import { activeConstraints, battleLockedByConstraint, battlers, hasBounceImmunity, hasDestroyImmunity, hasGlobalConstraint, hasMagicImmunity, hostsOf, instHasColor, lifeDamageLimit, lifeLossAllowed, matchesBraveCondition, matchesFamilyFilter, matchesTarget, spiritHasFamily } from "../../shared/rules"
+import { deckCopyLimit } from "../../shared/deckLimit"
 import { canBlock } from "../../shared/block"
 import { cardMatchesSummonPick } from "../../shared/cost"
 import { effectiveCost } from "../../server/src/logic/RuleValidator"
@@ -71,6 +73,105 @@ function maxUTriggerCount(node: unknown): number {
     for (const v of Object.values(obj)) m = Math.max(m, maxUTriggerCount(v))
     return m
 }
+// uTriggerGuard を実手順（相手のアルティメットがアタック時Uトリガーを撃ち、このカードが置かれる場面）で通すための駒
+const U_TRIGGER_ULTIMATES = CARDS.filter(
+    (c) =>
+        c.type === "ultimate" &&
+        (c.effects ?? []).some((e) => e.kind === "triggered" && e.trigger === "onAttack" && maxUTriggerCount(e.action) > 0),
+)
+// superArmor を実手順（相手の色付きマジックがこのスピリット／アルティメットを対象にする場面）で通すための色別マジック
+type TargetMagic = { card: CardData; timing: "main" | "flash" }
+function pickOpponentTargetMagics(targetKind: "spirit" | "ultimate"): Map<string, TargetMagic> {
+    const out = new Map<string, TargetMagic>()
+    const score = (e: EffectDef): number => {
+        if (e.kind !== "magic" || (e.timing !== "main" && e.timing !== "flash")) return -1
+        if (e.condition !== undefined) return -1
+        const a = e.action
+        if (
+            a.type !== "destroy" &&
+            a.type !== "return" &&
+            a.type !== "exhaust" &&
+            a.type !== "removeCores" &&
+            a.type !== "bpMinus"
+        ) {
+            return -1
+        }
+        if ("side" in a && a.side === "own") return -1
+        if ("nexus" in a && a.nexus === "only") return -1
+        if ("nexusOnly" in a && a.nexusOnly === true) return -1
+        if ("target" in a && a.target !== undefined && a.target !== "one" && a.target !== "all" && a.target !== "spread") return -1
+        if (a.type === "removeCores" && a.from !== undefined && !a.from.includes("spirit") && !a.from.includes("field")) return -1
+        const f = "filter" in a ? a.filter : undefined
+        const kinds = f?.kinds
+        if (targetKind === "ultimate") {
+            if (!kinds || !kinds.includes("ultimate")) return -1
+        } else {
+            if (kinds && !kinds.includes("spirit")) return -1
+        }
+        const extraKeys = f ? Object.keys(f).filter((k) => k !== "kinds") : []
+        if (extraKeys.some((k) => k !== "maxBp" && k !== "costMax")) return -1
+        if (extraKeys.length > 0) return 1
+        return 2
+    }
+    for (const minScore of [2, 1]) {
+        for (const c of CARDS) {
+            if (c.type !== "magic") continue
+            if (c.colors.every((col) => out.has(col))) continue
+            const m = (c.effects ?? []).find((e) => score(e) >= minScore)
+            if (!m || m.kind !== "magic" || (m.timing !== "main" && m.timing !== "flash")) continue
+            for (const col of c.colors) {
+                if (!out.has(col)) out.set(col, { card: c, timing: m.timing })
+            }
+        }
+    }
+    return out
+}
+const OPPONENT_SPIRIT_MAGIC_BY_COLOR = pickOpponentTargetMagics("spirit")
+const OPPONENT_ULTIMATE_MAGIC_BY_COLOR = pickOpponentTargetMagics("ultimate")
+// bunsan を実手順（バトル中に相手1体を対象とするマジックカードを使用する場面）で通すための1体対象フラッシュマジック
+const BUNSAN_TARGET_MAGIC = CARDS.find(
+    (c) =>
+        c.type === "magic" &&
+        (c.effects ?? []).some((e) => {
+            if (e.kind !== "magic" || e.timing !== "flash" || e.condition !== undefined) return false
+            const a = e.action
+            if (a.type !== "destroy" && a.type !== "return" && a.type !== "exhaust") return false
+            if ("all" in a && a.all === true) return false
+            if ("side" in a && a.side !== undefined) return false
+            if ("anySide" in a && a.anySide === true) return false
+            if ("nexus" in a && a.nexus !== undefined) return false
+            if ("nexusOnly" in a && a.nexusOnly === true) return false
+            if ("target" in a && a.target !== undefined) return false
+            if ("countCounter" in a && a.countCounter !== undefined) return false
+            if ("filter" in a && a.filter !== undefined) return false
+            return a.count === 1
+        }),
+)
+// kyoka を実手順（対応する種別のマジックを解決する場面）で通すための種別別マジック
+const KYOKA_MAGIC_BY_KIND = new Map<string, TargetMagic>()
+for (const c of CARDS) {
+    if (c.type !== "magic") continue
+    for (const e of c.effects ?? []) {
+        if (e.kind !== "magic" || (e.timing !== "main" && e.timing !== "flash") || e.condition !== undefined) continue
+        const a = e.action
+        let k: string | null = null
+        if (a.type === "destroy" && a.filter?.maxBp !== undefined && !("side" in a && a.side === "own")) k = "bpDestroy"
+        else if (a.type === "bpMinus") k = "bpMinus"
+        else if (a.type === "discard" && a.from === "deck" && a.side === "opponent") k = "deckMill"
+        else if (a.type === "refresh" && !("target" in a && a.target === "self")) k = "refresh"
+        else if (a.type === "removeCores" && a.side !== "own") k = "coreRemove"
+        else if (a.type === "exhaust" && !("side" in a && a.side === "own")) k = "exhaust"
+        if (k && !KYOKA_MAGIC_BY_KIND.has(k)) KYOKA_MAGIC_BY_KIND.set(k, { card: c, timing: e.timing })
+    }
+}
+// uHand を実手順（手札のバーストがライフ減少等で発動する場面）で通すための色別バースト
+const BURST_LIFE_DAMAGED_BY_COLOR = new Map<string, CardData>()
+for (const c of CARDS) {
+    if (!(c.effects ?? []).some((e) => e.kind === "burst" && e.event === "ownLifeDamaged")) continue
+    for (const col of c.colors) {
+        if (!BURST_LIFE_DAMAGED_BY_COLOR.has(col)) BURST_LIFE_DAMAGED_BY_COLOR.set(col, c)
+    }
+}
 // フィールド全体の制約（globalConstraint）は種類ごとに読み出し関数が違うので、
 // **カードデータに実在する type をすべて集めて**汎用判定 hasGlobalConstraint に通す。
 // 読まなければ「盤面にあるのに一度も適用されていない」ままになる
@@ -110,6 +211,8 @@ const SUMMON_COST_CANDIDATES: CardData[] = []
                         (e.team === undefined || (c.team ?? []).includes(e.team)) &&
                         // pick.cardType を書かないエントリはスピリットにしか効かない（cost.ts の読み出しと同じ）
                         (c.type === "spirit" || e.pick?.cardType !== undefined) &&
+                        // 極軽減のみのカードは summoningSymbolBonus を呼ばない（shared/cost.ts）ため、色軽減を持つ候補を選ぶ
+                        (c.reduction ?? []).some((r) => r !== "ultimate") &&
                         (e.pick === undefined || cardMatchesSummonPick(c, e.pick)),
                 ),
             )
@@ -191,14 +294,16 @@ function putUltimate(s: GameState, pid: PlayerId, card: CardData, cores: number)
     return inst
 }
 // そのカードの最高レベルに必要なコア数
-// 盤面の p1 のスピリットから合体条件を満たすものを選ぶ（合体先は盤面を作るときに ensureBraveHost が置く）
+// 盤面の p1 のスピリット／アルティメットから合体条件を満たすものを選ぶ（合体先は盤面を作るときに ensureBraveHost が置く）
 function braveHostFor(s: GameState, braveInstanceId: string, braveCardId: string): ReturnType<typeof createInstance> | undefined {
-    return s.players.p1.field.spirits.find((sp) => sp.instanceId !== braveInstanceId && matchesBraveCondition(s, "p1", sp, braveCardId))
+    const pool = [...s.players.p1.field.spirits, ...s.players.p1.field.ultimates]
+    return pool.find((sp) => sp.instanceId !== braveInstanceId && matchesBraveCondition(s, "p1", sp, braveCardId))
 }
-// テスト対象がブレイヴなら、合体条件を満たすスピリットを p1 に1体置く（盤面を作るとき＝カードの総数を数える前）。
-// まず効果なしのバニラから探し、無ければ効果ありのスピリット（系統や高コスト指定の合体条件）にフォールバックする
+// テスト対象がブレイヴなら、合体条件を満たすスピリット／アルティメットを p1 に1体置く（盤面を作るとき＝カードの総数を数える前）。
+// まず効果なしのバニラから探し、無ければ効果ありのスピリット、さらにアルティメットへフォールバックする
 function ensureBraveHost(s: GameState, braveCardId: string): void {
-    if (s.players.p1.field.spirits.some((sp) => matchesBraveCondition(s, "p1", sp, braveCardId))) return
+    const pool = [...s.players.p1.field.spirits, ...s.players.p1.field.ultimates]
+    if (pool.some((sp) => matchesBraveCondition(s, "p1", sp, braveCardId))) return
     for (const vanillaOnly of [true, false]) {
         for (const c of CARDS) {
             if (c.type !== "spirit" || c.levels.length === 0) continue
@@ -207,6 +312,12 @@ function ensureBraveHost(s: GameState, braveCardId: string): void {
             if (matchesBraveCondition(s, "p1", inst, braveCardId)) return
             s.players.p1.field.spirits.pop()
         }
+    }
+    for (const c of CARDS) {
+        if (c.type !== "ultimate" || c.levels.length === 0) continue
+        const inst = putUltimate(s, "p1", c, maxCores(c))
+        if (matchesBraveCondition(s, "p1", inst, braveCardId)) return
+        s.players.p1.field.ultimates.pop()
     }
 }
 const maxCores = (card: CardData): number =>
@@ -263,6 +374,11 @@ export function buildBoard(testCard: CardData): {
         for (let i = 0; i < uTriggerCount; i++) s.players.p2.deck.unshift(CHEAPEST_VANILLA.cardId)
     }
     if (testCard.type === "brave") ensureBraveHost(s, testCard.cardId)
+    // トリガーカウンターのマジックは相手アルティメットのアタックに対して使うので、p2 にアルティメットを1体置いておく
+    if (testCard.type === "magic" && (testCard.effects ?? []).some((e) => e.kind === "magic" && e.timing === "triggerCounter")) {
+        const ult = CARDS.find((c) => c.type === "ultimate")
+        if (ult && s.players.p2.field.ultimates.length === 0) putUltimate(s, "p2", ult, maxCores(ult))
+    }
     // テスト対象が**系統を条件にしている**なら、その系統を持つスピリットを両陣営に置く。
     // これが無いと「系統：〇〇のスピリット」を見る効果は永久に発火しない（殻虫・剣獣・天霊…）
     const families = new Set<string>()
@@ -410,7 +526,7 @@ function ensureMatchingUnit(
 function ensureFieldEventHelpers(s: GameState, testCard: CardData, selfInst: ReturnType<typeof createInstance> | null): void {
     const feEntries = (testCard.effects ?? []).filter((e): e is Extract<EffectDef, { kind: "fieldEvent" }> => e.kind === "fieldEvent")
     if (feEntries.length === 0) return
-    if (testCard.type === "spirit" && selfInst && feEntries.some((e) => e.whileCombined)) ensureSpareBrave(s, selfInst)
+    if ((testCard.type === "spirit" || testCard.type === "ultimate") && selfInst && feEntries.some((e) => e.whileCombined)) ensureSpareBrave(s, selfInst)
     for (const e of feEntries) {
         const subjectPid: PlayerId = e.subjectSide === "opponent" || e.event.startsWith("opponent") ? "p2" : "p1"
         const defaultKinds: ("spirit" | "ultimate")[] = ULTIMATE_SUBJECT_EVENTS.has(e.event) ? ["ultimate"] : ["spirit"]
@@ -432,7 +548,7 @@ function ensureFieldEventHelpers(s: GameState, testCard: CardData, selfInst: Ret
 function ensureTriggeredHelpers(s: GameState, testCard: CardData, selfInst: ReturnType<typeof createInstance> | null): void {
     const trigEntries = (testCard.effects ?? []).filter((e): e is Extract<EffectDef, { kind: "triggered" }> => e.kind === "triggered")
     if (trigEntries.length === 0) return
-    if (testCard.type === "spirit" && selfInst && trigEntries.some((e) => e.whileCombined)) ensureSpareBrave(s, selfInst)
+    if ((testCard.type === "spirit" || testCard.type === "ultimate") && selfInst && trigEntries.some((e) => e.whileCombined)) ensureSpareBrave(s, selfInst)
     for (const e of trigEntries) {
         const cond = e.condition
         if (!cond || typeof cond !== "object") continue
@@ -1167,8 +1283,8 @@ function fireFieldEvents(
     // マジックの lentOnly は (1) で作られた仮想発生源から拾う
     const sourceInst = selfInst ?? effectSources(s, "p1").find((x) => x.cardId === card.cardId) ?? null
     if (!sourceInst) return 0
-    // スピリットの whileCombined：盤面に用意したブレイヴをここで合体させる（総カード数は不変）
-    if (card.type === "spirit" && selfInst && !selfInst.braveCombined && (selfInst.braveRefs?.length ?? 0) === 0 && feEntries.some((e) => e.whileCombined)) {
+    // スピリット／アルティメットの whileCombined：盤面に用意したブレイヴをここで合体させる（総カード数は不変）
+    if ((card.type === "spirit" || card.type === "ultimate") && selfInst && !selfInst.braveCombined && (selfInst.braveRefs?.length ?? 0) === 0 && feEntries.some((e) => e.whileCombined)) {
         const braveInst = s.players.p1.field.spirits.find(
             (sp) => sp.instanceId !== selfInst.instanceId && getCard(sp.cardId).type === "brave" && matchesBraveCondition(s, "p1", selfInst, sp.cardId),
         )
@@ -1385,12 +1501,37 @@ for (const card of CARDS) {
             s.players.p1.burstSet = true
         }
         const before = totalCards(s)
-        // (1) マジックは両タイミングで使用する
+        // (1) マジックは両タイミングで使用する（triggerCounter を持つものはそれも撃つ）
         if (card.type === "magic") {
-            for (const timing of ["main", "flash"] as const) {
-                const target = s.players.p2.field.spirits[0]
-                setBattle(s, s.players.p1.field.spirits[0]!.instanceId, target?.instanceId ?? null)
-                shoot(`${card.cardId} magic:${timing}`, () => resolveMagic(s, "p1", card.cardId, timing, target?.instanceId), s)
+            const prevBurstSet = s.players.p1.burstSet
+            try {
+                for (const timing of ["main", "flash"] as const) {
+                    const needsBurstSet = effects.some(
+                        (e) => e.kind === "magic" && e.timing === timing && e.condition !== undefined && "ownBurstSet" in e.condition && e.condition.ownBurstSet === true,
+                    )
+                    if (needsBurstSet) s.players.p1.burstSet = true
+                    const target = s.players.p2.field.spirits[0]
+                    setBattle(s, s.players.p1.field.spirits[0]!.instanceId, target?.instanceId ?? null)
+                    shoot(`${card.cardId} magic:${timing}`, () => resolveMagic(s, "p1", card.cardId, timing, target?.instanceId), s)
+                }
+            } finally {
+                s.players.p1.burstSet = prevBurstSet
+            }
+            const tcEntries = effects.filter((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === "triggerCounter")
+            if (tcEntries.length > 0) {
+                const p2Ult = s.players.p2.field.ultimates[0]
+                const guardPick = tcEntries.find((e) => e.guardIfHitCard !== undefined)?.guardIfHitCard
+                const guardColors = guardPick?.color ? (Array.isArray(guardPick.color) ? guardPick.color : [guardPick.color]) : undefined
+                const hitCard = guardColors
+                    ? CARDS.find((c) => guardColors.some((col) => c.colors.includes(col)))
+                    : FILLER.spirit
+                if (p2Ult) setBattle(s, p2Ult.instanceId, null)
+                shoot(
+                    `${card.cardId} magic:triggerCounter`,
+                    () => resolveMagic(s, "p1", card.cardId, "triggerCounter", undefined, true, undefined, hitCard?.cardId, false, p2Ult?.instanceId),
+                    s,
+                )
+                fired++
             }
             // バーストとして発動（条件の出来事は起こさず、条件を無視する発動の口を使う）
             if (hasBurst) {
@@ -1477,6 +1618,17 @@ for (const card of CARDS) {
             for (const ev of triggers) {
                 fired += fireTriggeredEvent(s, card, selfInst, ev, trigEffects.filter((e) => e.trigger === ev), "trigger", shoot)
             }
+            // (2b) の合体前にブレイヴ単体状態の symbolWhenSummoning を読む（合体後はスピリット状態限定の効果が止まるため）
+            if (
+                process.env["COV_OUT"] &&
+                card.type === "brave" &&
+                effects.some((e) => e.kind === "symbolWhenSummoning")
+            ) {
+                s.turnPlayer = "p1"
+                s.phase = "main"
+                shoot(`${card.cardId} summon-path:brave`, () => readSummonPathEffects(s), s)
+                s.phase = "attack"
+            }
             // (2b) ブレイヴの【合体時】：p1 の別のスピリットに合体させ、合体先の誘発として撃つ
             if (card.type === "brave") {
                 // 合体条件を満たす合体先にする。満たさない合体は効果の途中で分離される（#713）ので【合体時】が撃てない
@@ -1496,8 +1648,8 @@ for (const card of CARDS) {
                     s.turnPlayer = "p1"
                 }
             }
-            // (2c) スピリットの【合体時】誘発：盤面に用意したブレイヴを合体させて whileCombined エントリを撃つ
-            if (card.type === "spirit" && trigEffects.some((e) => e.whileCombined)) {
+            // (2c) スピリット／アルティメットの【合体時】誘発：盤面に用意したブレイヴを合体させて whileCombined エントリを撃つ
+            if ((card.type === "spirit" || card.type === "ultimate") && trigEffects.some((e) => e.whileCombined)) {
                 const braveInst = spareBraveFor(s, selfInst)
                 if (braveInst) {
                     attachBrave(s, "p1", selfInst, braveInst)
@@ -1592,6 +1744,583 @@ for (const card of CARDS) {
         // (6c) costMod：手札自身の置換・場の発生源による置換/加算を条件と対象カードに合わせて読む
         if (process.env["COV_OUT"] && effects.some((e) => e.kind === "costMod")) {
             shoot(`${card.cardId} costMod`, () => readCostModEffects(s, card, effects), s)
+        }
+        // (6c) uTriggerGuard（相手のUトリガーで置かれる場面）/ colorAs（最高Lv以外限定）/ superArmor（相手の色付きマジックの対象になる場面）
+        if (process.env["COV_OUT"]) {
+            for (const e of effects) {
+                if (e.kind !== "uTriggerGuard") continue
+                const ultCard =
+                    e.ultimateMaxCost !== undefined
+                        ? U_TRIGGER_ULTIMATES.find((c) => (c.cost ?? 99) <= e.ultimateMaxCost!)
+                        : U_TRIGGER_ULTIMATES[0]
+                if (!ultCard) continue
+                const ub = buildBoard(card)
+                hooks.setup?.(ub.s, card)
+                const p2Ult = putUltimate(ub.s, "p2", ultCard, maxCores(ultCard))
+                ub.s.players.p1.deck.unshift(card.cardId)
+                ub.s.turnPlayer = "p2"
+                ub.s.phase = "attack"
+                const ubBefore = totalCards(ub.s)
+                shoot(`${card.cardId} uTriggerGuard`, () => fireTrigger(ub.s, "p2", p2Ult, "onAttack"), ub.s)
+                const ubAfter = totalCards(ub.s)
+                if (ubAfter !== ubBefore) {
+                    throw new Error(`カードの総数が変わった（Uトリガーガード盤面 ${ubBefore} → ${ubAfter}）`)
+                }
+            }
+            if (selfInst && effects.some((e) => e.kind === "colorAs" && Array.isArray(e.levels) && !e.levels.includes(currentLevel(selfInst).level))) {
+                const prevCores = selfInst.cores
+                try {
+                    for (const e of effects) {
+                        if (e.kind !== "colorAs" || !Array.isArray(e.levels)) continue
+                        const lvRow = card.levels.find((lv) => e.levels!.includes(lv.level))
+                        if (!lvRow || lvRow.cores === selfInst.cores) continue
+                        selfInst.cores = lvRow.cores
+                        shoot(`${card.cardId} colorAs:lv${lvRow.level}`, () => refreshLevelAsOverrides(s), s)
+                    }
+                } finally {
+                    selfInst.cores = prevCores
+                    refreshLevelAsOverrides(s)
+                }
+            }
+            if (selfInst && effects.some((e) => e.kind === "keyword" && (e.keyword === "superArmor" || e.keyword === "heavyArmor"))) {
+                for (const e of effects) {
+                    if (e.kind !== "keyword" || (e.keyword !== "superArmor" && e.keyword !== "heavyArmor")) continue
+                    const cols = e.colors ?? ["red", "purple", "green", "white", "yellow", "blue"]
+                    const sb = buildBoard(card)
+                    hooks.setup?.(sb.s, card)
+                    if (!sb.selfInst) continue
+                    let targetInst = sb.selfInst
+                    let targetKind: "spirit" | "ultimate" = card.type === "ultimate" ? "ultimate" : "spirit"
+                    if (card.type === "brave") {
+                        const host = braveHostFor(sb.s, sb.selfInst.instanceId, card.cardId)
+                        if (!host) continue
+                        attachBrave(sb.s, "p1", host, sb.selfInst)
+                        targetInst = host
+                        targetKind = getCard(host.cardId).type === "ultimate" ? "ultimate" : "spirit"
+                    }
+                    const magicMap = targetKind === "ultimate" ? OPPONENT_ULTIMATE_MAGIC_BY_COLOR : OPPONENT_SPIRIT_MAGIC_BY_COLOR
+                    const chosen = cols.map((col) => magicMap.get(col)).find((x) => x !== undefined)
+                    if (!chosen) continue
+                    if (targetKind === "ultimate") {
+                        sb.s.players.p1.field.spirits = []
+                        sb.s.players.p1.field.ultimates = [targetInst]
+                    } else {
+                        sb.s.players.p1.field.spirits = [targetInst]
+                        sb.s.players.p1.field.ultimates = []
+                    }
+                    targetInst.isRested = false
+                    if (Array.isArray(e.levels) && !e.levels.includes(currentLevel(sb.selfInst).level)) {
+                        const lvRow = card.levels.find((lv) => e.levels!.includes(lv.level))
+                        if (lvRow) sb.selfInst.cores = lvRow.cores
+                    }
+                    refreshLevelAsOverrides(sb.s)
+                    sb.s.turnPlayer = "p2"
+                    sb.s.phase = chosen.timing === "main" ? "main" : "attack"
+                    const sbBefore = totalCards(sb.s)
+                    shoot(
+                        `${card.cardId} ${e.keyword}`,
+                        () => resolveMagic(sb.s, "p2", chosen.card.cardId, chosen.timing, targetInst.instanceId),
+                        sb.s,
+                    )
+                    const sbAfter = totalCards(sb.s)
+                    if (sbAfter !== sbBefore) {
+                        throw new Error(`カードの総数が変わった（装甲盤面 ${sbBefore} → ${sbAfter}）`)
+                    }
+                }
+            }
+            if (selfInst && BUNSAN_TARGET_MAGIC && effects.some((e) => e.kind === "keyword" && e.keyword === "bunsan")) {
+                for (const e of effects) {
+                    if (e.kind !== "keyword" || e.keyword !== "bunsan") continue
+                    const bb = buildBoard(card)
+                    hooks.setup?.(bb.s, card)
+                    if (!bb.selfInst) continue
+                    let battler = bb.selfInst
+                    if (card.type === "brave" && e.whileCombined) {
+                        const host = braveHostFor(bb.s, bb.selfInst.instanceId, card.cardId)
+                        if (!host) continue
+                        attachBrave(bb.s, "p1", host, bb.selfInst)
+                        battler = host
+                    } else if (Array.isArray(e.levels) && !e.levels.includes(currentLevel(bb.selfInst).level)) {
+                        const lvRow = card.levels.find((lv) => e.levels!.includes(lv.level))
+                        if (lvRow) bb.selfInst.cores = lvRow.cores
+                    }
+                    bb.s.turnPlayer = "p1"
+                    bb.s.phase = "attack"
+                    bb.s.battle = { attackerInstanceId: battler.instanceId, blockerInstanceId: null, directed: false }
+                    const bbBefore = totalCards(bb.s)
+                    shoot(
+                        `${card.cardId} bunsan`,
+                        () => resolveMagic(bb.s, "p1", BUNSAN_TARGET_MAGIC.cardId, "flash", undefined, true, undefined, undefined, true),
+                        bb.s,
+                    )
+                    const bbAfter = totalCards(bb.s)
+                    if (bbAfter !== bbBefore) {
+                        throw new Error(`カードの総数が変わった（分散盤面 ${bbBefore} → ${bbAfter}）`)
+                    }
+                }
+            }
+            // (6c) activated（起動効果）：別盤面で条件・コストの補助を整えて起動する
+            if (selfInst && effects.some((e) => e.kind === "activated")) {
+                for (const e of effects) {
+                    if (e.kind !== "activated") continue
+                    const ab = buildBoard(card)
+                    hooks.setup?.(ab.s, card)
+                    if (!ab.selfInst) continue
+                    ab.s.players.p1.reserve = Math.max(ab.s.players.p1.reserve, 20)
+                    if (Array.isArray(e.levels) && e.levels.length > 0) {
+                        const lvRow = card.levels.find((lv) => e.levels!.includes(lv.level))
+                        if (lvRow) ab.selfInst.cores = Math.max(ab.selfInst.cores, lvRow.cores + 2)
+                    } else {
+                        ab.selfInst.cores = Math.max(ab.selfInst.cores, 4)
+                    }
+                    const isSelfRefresh =
+                        e.action.type === "pay" && e.action.then?.type === "refresh" && "target" in e.action.then && e.action.then.target === "self"
+                    ab.selfInst.isRested = isSelfRefresh
+                    ab.s.players.p1.burst = FILLER.magic.cardId
+                    ab.s.players.p1.burstSet = true
+                    ab.s.turnPlayer = e.phaseTurn?.turn === "opponent" ? "p2" : "p1"
+                    ab.s.priorityPlayer = "p1"
+                    ab.s.phase = e.phaseTurn?.phase ?? (e.timing === "main" ? "main" : "attack")
+                    ab.s.isFlashTiming = e.timing === "flash" || e.timing === "flashBattle"
+                    if (e.timing === "attackInstead") {
+                        ab.s.turn = Math.max(ab.s.turn, 2)
+                    } else if (ab.s.phase === "attack") {
+                        const attacker = card.type === "nexus" ? ab.s.players.p1.field.spirits[0] : ab.selfInst
+                        if (attacker) setBattle(ab.s, attacker.instanceId, ab.s.players.p2.field.spirits[0]?.instanceId ?? null)
+                    }
+                    const findAction = (node: unknown, t: string): Record<string, unknown> | null => {
+                        if (Array.isArray(node)) {
+                            for (const x of node) {
+                                const hit = findAction(x, t)
+                                if (hit) return hit
+                            }
+                            return null
+                        }
+                        if (node === null || typeof node !== "object") return null
+                        const rec = node as Record<string, unknown>
+                        if (rec["type"] === t) return rec
+                        for (const v of Object.values(rec)) {
+                            const hit = findAction(v, t)
+                            if (hit) return hit
+                        }
+                        return null
+                    }
+                    const sumAct = findAction(e.action, "summon")
+                    if (sumAct) {
+                        const inc = typeof sumAct["nameIncludes"] === "string" ? sumAct["nameIncludes"] : undefined
+                        const fam = sumAct["familyFilter"]
+                        const cand = CARDS.find(
+                            (c) =>
+                                c.type === "spirit" &&
+                                (!inc || c.name.includes(inc)) &&
+                                (!fam || (typeof fam === "string" ? c.family.includes(fam) : Array.isArray(fam) && fam.some((f) => c.family.includes(f)))),
+                        )
+                        if (cand) ab.s.players.p1.hand.push(cand.cardId)
+                    }
+                    const refAct = findAction(e.action, "refresh")
+                    if (refAct && refAct["target"] !== "self") {
+                        const f = refAct["filter"] as { nameContains?: string; kinds?: string[] } | undefined
+                        const cand = CARDS.find(
+                            (c) =>
+                                (!f?.kinds || f.kinds.includes(c.type)) &&
+                                (!f?.nameContains || c.name.includes(f.nameContains)),
+                        )
+                        if (cand) {
+                            const inst = cand.type === "ultimate" ? putUltimate(ab.s, "p1", cand, maxCores(cand)) : put(ab.s, "p1", cand, maxCores(cand))
+                            inst.isRested = true
+                        }
+                    }
+                    const abBefore = totalCards(ab.s)
+                    shoot(
+                        `${card.cardId} activated:${e.id}`,
+                        () => void handleAction(ab.s, "p1", { type: "activateAbility", instanceId: ab.selfInst!.instanceId, effectId: e.id }),
+                        ab.s,
+                    )
+                    const abAfter = totalCards(ab.s)
+                    if (abAfter !== abBefore) {
+                        throw new Error(`カードの総数が変わった（起動盤面 ${abBefore} → ${abAfter}）`)
+                    }
+                }
+            }
+            // (6c) kyoka（【強化】）：対応種別のマジックを1回撃って kyokaBonus を通す
+            if (selfInst && effects.some((e) => e.kind === "keyword" && e.keyword === "kyoka")) {
+                for (const e of effects) {
+                    if (e.kind !== "keyword" || e.keyword !== "kyoka" || !e.kyoka) continue
+                    const chosen = KYOKA_MAGIC_BY_KIND.get(e.kyoka)
+                    if (!chosen) continue
+                    const kb = buildBoard(card)
+                    hooks.setup?.(kb.s, card)
+                    if (!kb.selfInst) continue
+                    if (Array.isArray(e.levels) && !e.levels.includes(currentLevel(kb.selfInst).level)) {
+                        const lvRow = card.levels.find((lv) => e.levels!.includes(lv.level))
+                        if (lvRow) kb.selfInst.cores = lvRow.cores
+                    }
+                    refreshLevelAsOverrides(kb.s)
+                    kb.s.turnPlayer = "p1"
+                    kb.s.phase = chosen.timing === "main" ? "main" : "attack"
+                    const p2Target = kb.s.players.p2.field.spirits[0]
+                    if (p2Target && e.kyoka === "refresh") kb.s.players.p1.field.spirits[0]!.isRested = true
+                    const kbBefore = totalCards(kb.s)
+                    shoot(
+                        `${card.cardId} kyoka:${e.kyoka}`,
+                        () => resolveMagic(kb.s, "p1", chosen.card.cardId, chosen.timing, p2Target?.instanceId),
+                        kb.s,
+                    )
+                    const kbAfter = totalCards(kb.s)
+                    if (kbAfter !== kbBefore) {
+                        throw new Error(`カードの総数が変わった（強化盤面 ${kbBefore} → ${kbAfter}）`)
+                    }
+                }
+            }
+            // (6c) soku（アルティメット【神速】）：手札からフラッシュタイミングで召喚する
+            if (card.type === "ultimate" && effects.some((e) => e.kind === "keyword" && e.keyword === "soku")) {
+                const sb = buildBoard(card)
+                hooks.setup?.(sb.s, card)
+                if (sb.selfInst) {
+                    const idx = sb.s.players.p1.field.ultimates.findIndex((x) => x.instanceId === sb.selfInst!.instanceId)
+                    if (idx >= 0) sb.s.players.p1.field.ultimates.splice(idx, 1)
+                }
+                sb.s.players.p1.hand.push(card.cardId)
+                sb.s.players.p1.reserve = Math.max(sb.s.players.p1.reserve, 20)
+                sb.s.turnPlayer = "p2"
+                sb.s.phase = "attack"
+                sb.s.isFlashTiming = true
+                const handIndex = sb.s.players.p1.hand.length - 1
+                const sbBefore = totalCards(sb.s)
+                shoot(
+                    `${card.cardId} soku`,
+                    () => void handleAction(sb.s, "p1", { type: "summon", handIndex } as never),
+                    sb.s,
+                )
+                const sbAfter = totalCards(sb.s)
+                if (sbAfter !== sbBefore) {
+                    throw new Error(`カードの総数が変わった（神速盤面 ${sbBefore} → ${sbAfter}）`)
+                }
+            }
+            // (6c) braveTriggerCounter：相手アルティメットのUトリガーヒット時に手札から召喚する
+            if (effects.some((e) => e.kind === "braveTriggerCounter")) {
+                const ultCard = U_TRIGGER_ULTIMATES[0]
+                if (ultCard) {
+                    const tb = buildBoard(card)
+                    hooks.setup?.(tb.s, card)
+                    if (tb.selfInst) {
+                        for (const zone of [tb.s.players.p1.field.spirits, tb.s.players.p1.field.ultimates, tb.s.players.p1.field.combinedBraves]) {
+                            const i = zone.findIndex((x) => x.instanceId === tb.selfInst!.instanceId)
+                            if (i >= 0) zone.splice(i, 1)
+                        }
+                    }
+                    tb.s.players.p1.hand.push(card.cardId)
+                    tb.s.players.p1.reserve = Math.max(tb.s.players.p1.reserve, 20)
+                    for (const sp of tb.s.players.p1.field.spirits) sp.isRested = true
+                    const p2Ult = putUltimate(tb.s, "p2", ultCard, maxCores(ultCard))
+                    if (CHEAPEST_VANILLA) tb.s.players.p1.deck.unshift(CHEAPEST_VANILLA.cardId)
+                    tb.s.turnPlayer = "p2"
+                    tb.s.phase = "attack"
+                    tb.s.interactiveTargets = true
+                    const tbBefore = totalCards(tb.s)
+                    shoot(`${card.cardId} braveTriggerCounter`, () => fireTrigger(tb.s, "p2", p2Ult, "onAttack"), tb.s)
+                    const tbAfter = totalCards(tb.s)
+                    if (tbAfter !== tbBefore) {
+                        throw new Error(`カードの総数が変わった（トリガーカウンター盤面 ${tbBefore} → ${tbAfter}）`)
+                    }
+                }
+            }
+            // (6c) shorai（【招雷】）：バトル終了時に手札の指定コスト同系統スピリットを召喚する
+            if (selfInst && effects.some((e) => e.kind === "keyword" && e.keyword === "shorai")) {
+                for (const e of effects) {
+                    if (e.kind !== "keyword" || e.keyword !== "shorai") continue
+                    const costs = e.shoraiCosts ?? []
+                    if (costs.length === 0) continue
+                    const cand = CARDS.find(
+                        (c) =>
+                            c.type === "spirit" &&
+                            costs.includes(c.cost) &&
+                            c.family.some((f) => card.family.includes(f)),
+                    )
+                    if (!cand) continue
+                    const sb = buildBoard(card)
+                    hooks.setup?.(sb.s, card)
+                    if (!sb.selfInst) continue
+                    if (Array.isArray(e.levels) && !e.levels.includes(currentLevel(sb.selfInst).level)) {
+                        const lvRow = card.levels.find((lv) => e.levels!.includes(lv.level))
+                        if (lvRow) sb.selfInst.cores = lvRow.cores
+                    }
+                    sb.s.players.p1.hand.push(cand.cardId)
+                    sb.s.players.p2.life = 5
+                    sb.s.turnPlayer = "p1"
+                    sb.s.phase = "attack"
+                    setBattle(sb.s, sb.selfInst.instanceId, null)
+                    const sbBefore = totalCards(sb.s)
+                    shoot(`${card.cardId} shorai`, () => resolveLifeDamage(sb.s), sb.s)
+                    const sbAfter = totalCards(sb.s)
+                    if (sbAfter !== sbBefore) {
+                        throw new Error(`カードの総数が変わった（招雷盤面 ${sbBefore} → ${sbAfter}）`)
+                    }
+                }
+            }
+            // (6c) uHand（【Uハンド】）：ライフ減少で手札の一致色バーストを発動する
+            if (selfInst && card.type === "ultimate" && effects.some((e) => e.kind === "keyword" && e.keyword === "uHand")) {
+                for (const e of effects) {
+                    if (e.kind !== "keyword" || e.keyword !== "uHand" || !e.color) continue
+                    const burstCard = BURST_LIFE_DAMAGED_BY_COLOR.get(e.color)
+                    if (!burstCard) continue
+                    const ub = buildBoard(card)
+                    hooks.setup?.(ub.s, card)
+                    if (!ub.selfInst) continue
+                    if (Array.isArray(e.levels) && !e.levels.includes(currentLevel(ub.selfInst).level)) {
+                        const lvRow = card.levels.find((lv) => e.levels!.includes(lv.level))
+                        if (lvRow) ub.selfInst.cores = lvRow.cores
+                    }
+                    ub.s.players.p1.hand.push(burstCard.cardId)
+                    ub.s.players.p1.reserve = Math.max(ub.s.players.p1.reserve, 20)
+                    ub.s.turnPlayer = "p2"
+                    ub.s.phase = "attack"
+                    const ubBefore = totalCards(ub.s)
+                    shoot(
+                        `${card.cardId} uHand`,
+                        () => fireEventBursts(ub.s, [{ pid: "p1", event: "ownLifeDamaged" }]),
+                        ub.s,
+                    )
+                    const ubAfter = totalCards(ub.s)
+                    if (ubAfter !== ubBefore) {
+                        throw new Error(`カードの総数が変わった（Uハンド盤面 ${ubBefore} → ${ubAfter}）`)
+                    }
+                }
+            }
+            // (6c) jugeki（ブレイヴ【合体中】【呪撃】）：ブロックされたバトルの解決を通す
+            if (selfInst && card.type === "brave" && effects.some((e) => e.kind === "keyword" && e.keyword === "jugeki")) {
+                const jb = buildBoard(card)
+                hooks.setup?.(jb.s, card)
+                if (jb.selfInst) {
+                    const host = braveHostFor(jb.s, jb.selfInst.instanceId, card.cardId)
+                    const bigSpirit = CARDS.filter((c) => c.type === "spirit" && c.levels.length > 0).sort(
+                        (a, b) => Math.max(...b.levels.map((l) => l.bp)) - Math.max(...a.levels.map((l) => l.bp)),
+                    )[0]
+                    const blocker = bigSpirit ? put(jb.s, "p2", bigSpirit, maxCores(bigSpirit)) : jb.s.players.p2.field.spirits[0]
+                    if (host && blocker) {
+                        attachBrave(jb.s, "p1", host, jb.selfInst)
+                        refreshLevelAsOverrides(jb.s)
+                        jb.s.turnPlayer = "p1"
+                        jb.s.phase = "attack"
+                        setBattle(jb.s, host.instanceId, blocker.instanceId)
+                        const jbBefore = totalCards(jb.s)
+                        shoot(`${card.cardId} jugeki`, () => resolveBattle(jb.s), jb.s)
+                        const jbAfter = totalCards(jb.s)
+                        if (jbAfter !== jbBefore) {
+                            throw new Error(`カードの総数が変わった（呪撃盤面 ${jbBefore} → ${jbAfter}）`)
+                        }
+                    }
+                }
+            }
+            // (6c) kobo（アルティメット【光芒】）：マジック使用済みでバトル終了を通す
+            if (selfInst && card.type === "ultimate" && effects.some((e) => e.kind === "keyword" && e.keyword === "kobo")) {
+                for (const e of effects) {
+                    if (e.kind !== "keyword" || e.keyword !== "kobo") continue
+                    const kb = buildBoard(card)
+                    hooks.setup?.(kb.s, card)
+                    if (!kb.selfInst) continue
+                    if (Array.isArray(e.levels) && !e.levels.includes(currentLevel(kb.selfInst).level)) {
+                        const lvRow = card.levels.find((lv) => e.levels!.includes(lv.level))
+                        if (lvRow) kb.selfInst.cores = lvRow.cores
+                    }
+                    kb.s.players.p1.trashCards.push(FILLER.magic.cardId)
+                    kb.s.players.p2.life = 5
+                    kb.s.turnPlayer = "p1"
+                    kb.s.phase = "attack"
+                    setBattle(kb.s, kb.selfInst.instanceId, null)
+                    kb.s.battle!.usedMagicCardIds = { p1: [FILLER.magic.cardId], p2: [] }
+                    const kbBefore = totalCards(kb.s)
+                    shoot(`${card.cardId} kobo`, () => resolveLifeDamage(kb.s), kb.s)
+                    const kbAfter = totalCards(kb.s)
+                    if (kbAfter !== kbBefore) {
+                        throw new Error(`カードの総数が変わった（光芒盤面 ${kbBefore} → ${kbAfter}）`)
+                    }
+                }
+            }
+            // (6c) superAwaken（【超覚醒】）：別スピリットからコアを移して回復させる
+            if (selfInst && effects.some((e) => e.kind === "keyword" && e.keyword === "superAwaken")) {
+                const ab = buildBoard(card)
+                hooks.setup?.(ab.s, card)
+                if (ab.selfInst && HELPERS[0]) {
+                    const helper = put(ab.s, "p1", HELPERS[0], 3)
+                    ab.selfInst.isRested = true
+                    ab.s.turnPlayer = "p1"
+                    ab.s.phase = "attack"
+                    ab.s.isFlashTiming = true
+                    const abBefore = totalCards(ab.s)
+                    shoot(
+                        `${card.cardId} superAwaken`,
+                        () => void handleAction(ab.s, "p1", { type: "awaken", instanceId: ab.selfInst!.instanceId, fromInstanceId: helper.instanceId, count: 1 } as never),
+                        ab.s,
+                    )
+                    const abAfter = totalCards(ab.s)
+                    if (abAfter !== abBefore) {
+                        throw new Error(`カードの総数が変わった（超覚醒盤面 ${abBefore} → ${abAfter}）`)
+                    }
+                }
+            }
+            // (6c) trashReturnAtEndStep：トラッシュにある状態で自分のエンドステップを通す
+            if (effects.some((e) => e.kind === "trashReturnAtEndStep")) {
+                const tb = buildBoard(card)
+                hooks.setup?.(tb.s, card)
+                tb.s.players.p1.trashCards.push(card.cardId)
+                tb.s.turnPlayer = "p1"
+                tb.s.phase = "end"
+                const tbBefore = totalCards(tb.s)
+                shoot(`${card.cardId} trashReturnAtEndStep`, () => fireStepTriggers(tb.s, "end"), tb.s)
+                const tbAfter = totalCards(tb.s)
+                if (tbAfter !== tbBefore) {
+                    throw new Error(`カードの総数が変わった（トラッシュ回収盤面 ${tbBefore} → ${tbAfter}）`)
+                }
+            }
+            // (6c) trashImmunity：トラッシュにある状態で【光芒】の回収対象にして isTrashCardProtected を通す
+            if (effects.some((e) => e.kind === "trashImmunity")) {
+                const koboCard = CARDS.find((c) => c.type === "spirit" && (c.effects ?? []).some((x) => x.kind === "keyword" && x.keyword === "kobo"))
+                if (koboCard) {
+                    const tb = buildBoard(card)
+                    hooks.setup?.(tb.s, card)
+                    const koboInst = put(tb.s, "p1", koboCard, maxCores(koboCard))
+                    tb.s.players.p1.trashCards.push(card.cardId)
+                    tb.s.players.p2.life = 5
+                    tb.s.turnPlayer = "p1"
+                    tb.s.phase = "attack"
+                    setBattle(tb.s, koboInst.instanceId, null)
+                    tb.s.battle!.usedMagicCardIds = { p1: [card.cardId], p2: [] }
+                    const tbBefore = totalCards(tb.s)
+                    shoot(`${card.cardId} trashImmunity`, () => resolveLifeDamage(tb.s), tb.s)
+                    const tbAfter = totalCards(tb.s)
+                    if (tbAfter !== tbBefore) {
+                        throw new Error(`カードの総数が変わった（トラッシュ耐性盤面 ${tbBefore} → ${tbAfter}）`)
+                    }
+                }
+            }
+            // (6c) magicRestriction：相手がマジックを使用しようとする場面を通す
+            if (selfInst && effects.some((e) => e.kind === "magicRestriction")) {
+                const mb = buildBoard(card)
+                hooks.setup?.(mb.s, card)
+                mb.s.players.p2.hand.push(FILLER.magic.cardId)
+                mb.s.players.p2.reserve = Math.max(mb.s.players.p2.reserve, 20)
+                mb.s.turnPlayer = "p2"
+                mb.s.phase = "main"
+                const handIndex = mb.s.players.p2.hand.length - 1
+                const mbBefore = totalCards(mb.s)
+                shoot(
+                    `${card.cardId} magicRestriction`,
+                    () => void handleAction(mb.s, "p2", { type: "castMagic", handIndex } as never),
+                    mb.s,
+                )
+                const mbAfter = totalCards(mb.s)
+                if (mbAfter !== mbBefore) {
+                    throw new Error(`カードの総数が変わった（マジック制限盤面 ${mbBefore} → ${mbAfter}）`)
+                }
+            }
+            // (6c) magicFreeGrant：バトル中のマジック無償化コスト判定・使用を通す
+            if (selfInst && effects.some((e) => e.kind === "magicFreeGrant")) {
+                for (const e of effects) {
+                    if (e.kind !== "magicFreeGrant") continue
+                    const mb = buildBoard(card)
+                    hooks.setup?.(mb.s, card)
+                    if (!mb.selfInst) continue
+                    if (Array.isArray(e.levels) && !e.levels.includes(currentLevel(mb.selfInst).level)) {
+                        const lvRow = card.levels.find((lv) => e.levels!.includes(lv.level))
+                        if (lvRow) mb.selfInst.cores = lvRow.cores
+                    }
+                    mb.s.players.p1.hand.push(FILLER.magic.cardId)
+                    mb.s.players.p1.reserve = Math.max(mb.s.players.p1.reserve, 20)
+                    mb.s.turnPlayer = "p1"
+                    mb.s.phase = e.phaseTurn?.phase ?? "attack"
+                    mb.s.isFlashTiming = true
+                    setBattle(mb.s, mb.selfInst.instanceId, mb.s.players.p2.field.spirits[0]?.instanceId ?? null)
+                    const handIndex = mb.s.players.p1.hand.length - 1
+                    const mbBefore = totalCards(mb.s)
+                    shoot(
+                        `${card.cardId} magicFreeGrant`,
+                        () => void handleAction(mb.s, "p1", { type: "castMagic", handIndex, targetInstanceId: mb.s.players.p2.field.spirits[0]?.instanceId } as never),
+                        mb.s,
+                    )
+                    const mbAfter = totalCards(mb.s)
+                    if (mbAfter !== mbBefore) {
+                        throw new Error(`カードの総数が変わった（マジック無償化盤面 ${mbBefore} → ${mbAfter}）`)
+                    }
+                }
+            }
+            // (6c) uTriggerPlacedCostBonus：相手のUトリガーで対象カードがデッキから置かれる場面を通す
+            if (selfInst && effects.some((e) => e.kind === "uTriggerPlacedCostBonus")) {
+                const ultCard = U_TRIGGER_ULTIMATES[0]
+                if (ultCard) {
+                    for (const e of effects) {
+                        if (e.kind !== "uTriggerPlacedCostBonus") continue
+                        const fams = e.familyFilter === undefined ? undefined : Array.isArray(e.familyFilter) ? e.familyFilter : [e.familyFilter]
+                        const types = e.cardTypeFilter
+                        const placedCard = CARDS.find(
+                            (c) =>
+                                (!types || types.includes(c.type)) &&
+                                (!fams || fams.some((f) => c.family.includes(f))),
+                        )
+                        if (!placedCard) continue
+                        const ub = buildBoard(card)
+                        hooks.setup?.(ub.s, card)
+                        if (!ub.selfInst) continue
+                        if (Array.isArray(e.levels) && !e.levels.includes(currentLevel(ub.selfInst).level)) {
+                            const lvRow = card.levels.find((lv) => e.levels!.includes(lv.level))
+                            if (lvRow) ub.selfInst.cores = lvRow.cores
+                        }
+                        const p2Ult = putUltimate(ub.s, "p2", ultCard, maxCores(ultCard))
+                        ub.s.players.p1.deck.unshift(placedCard.cardId)
+                        ub.s.turnPlayer = "p2"
+                        ub.s.phase = "attack"
+                        const ubBefore = totalCards(ub.s)
+                        shoot(`${card.cardId} uTriggerPlacedCostBonus`, () => fireTrigger(ub.s, "p2", p2Ult, "onAttack"), ub.s)
+                        const ubAfter = totalCards(ub.s)
+                        if (ubAfter !== ubBefore) {
+                            throw new Error(`カードの総数が変わった（Uトリガーコスト加算盤面 ${ubBefore} → ${ubAfter}）`)
+                        }
+                    }
+                }
+            }
+            // (6c) familyGrant：付与された系統を参照する効果（BP加算オーラ等）を通す
+            if (selfInst && effects.some((e) => e.kind === "familyGrant")) {
+                for (const e of effects) {
+                    if (e.kind !== "familyGrant") continue
+                    const fams = Array.isArray(e.family) ? e.family : [e.family]
+                    const auraCard = CARDS.find((c) =>
+                        (c.effects ?? []).some(
+                            (x) => x.kind === "aura" && x.aura.type === "bp" && x.aura.filter?.family !== undefined && fams.some((f) => x.aura.filter!.family === f),
+                        ),
+                    )
+                    if (!auraCard) continue
+                    const fb = buildBoard(card)
+                    hooks.setup?.(fb.s, card)
+                    if (!fb.selfInst) continue
+                    if (Array.isArray(e.levels) && !e.levels.includes(currentLevel(fb.selfInst).level)) {
+                        const lvRow = card.levels.find((lv) => e.levels!.includes(lv.level))
+                        if (lvRow) fb.selfInst.cores = lvRow.cores
+                    }
+                    put(fb.s, "p1", auraCard, maxCores(auraCard))
+                    shoot(`${card.cardId} familyGrant`, () => void effectiveBp(fb.s, "p1", fb.selfInst!), fb.s)
+                }
+            }
+            // (6c) deckRule：デッキ構築時の枚数上限チェックを通す
+            if (effects.some((e) => e.kind === "deckRule")) {
+                shoot(`${card.cardId} deckRule`, () => void deckCopyLimit(getCard(card.cardId)), s)
+            }
+            // (6c) colorlessGrant：アタック中の無色化を refreshLevelAsOverrides で通す
+            if (selfInst && effects.some((e) => e.kind === "colorlessGrant")) {
+                for (const e of effects) {
+                    if (e.kind !== "colorlessGrant") continue
+                    const cb = buildBoard(card)
+                    hooks.setup?.(cb.s, card)
+                    if (!cb.selfInst) continue
+                    if (Array.isArray(e.levels) && !e.levels.includes(currentLevel(cb.selfInst).level)) {
+                        const lvRow = card.levels.find((lv) => e.levels!.includes(lv.level))
+                        if (lvRow) cb.selfInst.cores = lvRow.cores
+                    }
+                    cb.s.turnPlayer = "p1"
+                    cb.s.phase = "attack"
+                    setBattle(cb.s, cb.selfInst.instanceId, null)
+                    shoot(`${card.cardId} colorlessGrant`, () => refreshLevelAsOverrides(cb.s), cb.s)
+                }
+            }
         }
         const after = totalCards(s)
         if (after !== before) {

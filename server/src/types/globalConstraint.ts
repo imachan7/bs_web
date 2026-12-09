@@ -9,9 +9,11 @@ import { Phase, Color, CardType, FamilyFilter, TriggerEvent, Keyword, FieldEvent
 // （RuleValidator.hasGlobalConstraint 経由）。片側限定の型は「発生源の持ち主」「相手」と明記してある。
 export type GlobalConstraintDef =
     | { type: "ownBraveIndestructibleByOpponent"; family: string } // 発生源の持ち主の合体スピリットのブレイヴのうち、この系統を持つものは相手の効果で破壊されない（BS23-031。destroyCombinedBrave が読む。ホストごと破壊される場面は止めない）
+    | { type: "suppressSpiritSoul"; maxCost: number } // コスト maxCost 以下のスピリットすべて（両陣営）の【スピリットソウル】（kind:"symbolWhenSummoning"）は発揮しない（BS29-070。Q22651：自分の側にも効く）。判定は shared/cost.ts の activeSummoningSymbolEffects（読み手はそこ1か所だけ）
     | { type: "singleCoreCantAct" } // コア1個のスピリットはアタックもブロックもできない（両陣営）
     | { type: "singleCoreCantAttack" } // アタックのみ不可（ブロックは可。両陣営）
-    | { type: "opponentCantAttackByCost"; costs: number[]; minCost?: number } // 発生源の持ち主から見た相手のスピリットのうち、コストが配列のいずれかと一致するものはアタック不可（ブロックは可。片側限定）
+    | { type: "opponentCantAttackByCost"; costs: number[]; minCost?: number; kinds?: ("spirit" | "ultimate")[] } // 発生源の持ち主から見た相手のスピリットのうち、コストが配列のいずれかと一致するものはアタック不可（ブロックは可。片側限定）。kinds 省略時はスピリットだけ（現行どおり）。"ultimate" を含むとアルティメットにも掛かる（BS29-038）
+    | { type: "handReductionVoid"; maxPrintedCost: number; cardTypes: CardType[]; excludeSymbols: Color[] } // お互いの手札にある、印刷コストが maxPrintedCost 以下で種別が cardTypes のカードの軽減シンボルのうち、excludeSymbols に無い色と究極シンボルを無いものとして扱う（BS29-069。判定は shared/cost.ts の effectiveCost。付与された軽減シンボルも対象にする。2026-12-09 ユーザー確認）
     | { type: "opponentCantAttackByCores"; cores: number } // コア数がちょうどこの数の相手のスピリットはアタック不可（ブロックは可）
     | { type: "cantAttackByCost"; costs: number[]; minCost?: number } // opponentCantAttackByCost の両陣営版
     | { type: "opponentCantBlockByCost"; costs: number[] } // opponentCantAttackByCost のブロック版（発生源の持ち主から見た相手のスピリットだけ。phase/turn は instCantBlockByCost が読む）
@@ -20,6 +22,8 @@ export type GlobalConstraintDef =
     | { type: "opponentNexusesUnexhaustable"; phase?: Phase } // 発生源の持ち主から見た相手のネクサスは疲労させられない（【強襲】の疲労元等も止める）。phase 指定時はそのステップ中のみ
     | { type: "cantReduceOpponentLifeWhileSelfRefreshed" } // 発生源が自分のアタック中に回復状態なら、そのアタックの間は発生源自身が相手のライフを減らせない（同じ持ち主の別スピリット・アタック外の効果は止めない。2026-11-24 ユーザー確認。2026-09-02 の「広い読み」は撤回）
     | { type: "noDrawInMain" } // 両陣営とも、メインステップの間はドローできない
+    | { type: "opponentEffectDrawCap"; max: number } // 発生源の持ち主から見た相手は、1回の効果の発揮で max 枚を超えてドローできない（BS29-068 翡翠の老木 Lv1･Lv2。「相手が効果でドローするとき、1枚しかドローできない」。判定は shared/rules/constraints.ts の effectDrawCapFor。引いた枚数は state.effectDrawnByUse が効果ごとに数える）
+    | { type: "noDrawInNonBlueBurst" } // お互い、青以外のカードのバースト効果ではドローできない（BS29-071 剣帝眠る霊廟 Lv1･Lv2。バースト効果そのものの解決中だけ。GameState.draw が state.currentEffectSource.burst と色で判定する）
     | { type: "noHandDiscardInMain" } // 両陣営とも、メインステップの間は手札を破棄できない（判定は shared/rules.ts の canDiscardHand。コストとしての破棄も止まる＝COST_MODEL.md §1）
     | { type: "handTrashSpiritEffectsDisabled" } // 両陣営の手札・トラッシュにあるスピリットカード自身の効果が発揮されない（判定は shared/rules/constraints.ts の zoneSpiritEffectsDisabled。2026-10-23 ユーザー確認）
     | { type: "noDeckMill"; side?: "both" | "own"; by?: "any" | "opponent"; whileSourceDeployedTurnOnly?: true } // デッキが破棄されない。side は発生源から見た陣営（既定 both、own＝持ち主だけ）。by:"opponent" は相手の効果による破棄だけ止め、既定の any は自分の効果・コスト支払いも止める。ステップ限定はエントリの phase（判定は deckMillBlockedByRule）。mill・【粉砕】は0枚、デッキ破棄コストは払えない扱い。オープンしてからトラッシュへ置く処理は止めない（2026-10-23 ユーザー確認）。whileSourceDeployedTurnOnly は発生源が場に出たターンだけ（BS08-064）

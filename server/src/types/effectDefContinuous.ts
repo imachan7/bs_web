@@ -235,6 +235,7 @@ export type EffectDefContinuous =
           firstAttackOnly?: boolean
           includeUltimate?: true // ブロック義務がアルティメットにも掛かる（【真・激突】。B4 の【激突】と違い除かない。BS25-052）
           kinds?: ("spirit" | "ultimate")[]
+          combinedBraveColors?: Color[] // 合体ブレイヴのいずれかがこの色を持つアタッカーにだけ付与（BS29-003。`triggered`・`fieldEvent` と同軸）
           phase?: Phase
           turn?: "own" | "opponent"
       }
@@ -265,6 +266,12 @@ export type EffectDefContinuous =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           oncePerTurn: true
           onceScope: "name"
+      }
+    | {
+          id: string
+          kind: "handAsSpiritCard" // 手札にあるこのアルティメットカードを、スピリットカードとして扱う。shoraiOnly＝【招雷】の召喚元としてだけ。levels は常に null（手札のカードに Lv は無い）。読み手は revealAction.ts の isSpiritCardInHand（shoraiHandCandidates・moveCards の手札 pick・summonFromHandFreeCandidateMatches）
+          levels: null
+          shoraiOnly?: true
       }
     | {
           id: string
@@ -458,9 +465,11 @@ export type EffectDefContinuous =
           id: string
           kind: "targetKindsGrant"
           levels: number[] | null
-          turn: "own"
-          sourceFamily: FamilyFilter
+          turn?: "own" // 省略＝自分のターンの制限なし（BS29-002-2 は Uトリガーのヒット効果の最中に読む）
+          sourceFamily?: FamilyFilter // 旧形（SD27-005）。sourceFilter とどちらか一方
+          sourceFilter?: ResolvedTargetFilter // ヒット効果の発生源（Uトリガーのアルティメット）への絞り込み。nameContains・combined・kinds の既存の軸で見る（BS29-002-2）
           kinds: "ultimate"[]
+          uTriggerHitOnly?: true // 指定時は Uトリガーのヒット効果（段4 で印を付けた action）のときだけ効く（BS29-002-2）
       }
     | {
           // 自分の colorFilter のアルティメットカードの召喚条件を無視する（SD28-007）。バースト効果による召喚には効かない（Q19740）
@@ -514,6 +523,7 @@ export type EffectDefContinuous =
           keyword?: Keyword // 【連鎖】の印。条件の無視（SD11-X02）と「【連鎖】を持つ」の参照に効く
           levels: null
           whileCombined?: true
+          combinedOnly?: true // 対象を合体している個体だけに絞る（BS29-036 竜人職人ガガ Lv1･Lv2。whileCombined は発生源側の条件で別物）
           whileAttacking?: true
           target: "self" | "ownNexusesAll" | "opponentNexusesAll" | "ownSpiritsAll" | "ownSpiritsByKeyword" | "ownSpiritsByFamily" | "ownSpiritsVanilla" | "opponentSpiritsAll" | "opponentBlockersOfOwnKeyword" // ByKeyword＝keywordFilter 一致（Lv不問）／ByFamily＝familyFilter のどれか／Vanilla＝効果の記述を持たないスピリット
           treatAs: number | "max" | "coresScaled" | { plus: number } // 数値=固定／"max"=対象カードの最高Lv（対象ごとに算出）／"coresScaled"=コア数で換算／{plus:N}=相対（2026-08-25確認で「文字どおり」）。⚠️相対シフトは最高Lvで頭打ち（レベル定義が無いとlevelOfが黙って無視し効果が無言で消える）
@@ -667,6 +677,7 @@ export type EffectDefContinuous =
           granted: {
               trigger: TriggerEvent
               action: EffectAction
+              oncePerTurn?: true // 付与された個体ごとにターンに1回だけ（BS29-X01。Q5189）。記録は受け手個体の triggeredUsedTurn に付与エントリの id で乗せる（logic/triggers.ts の collectGrantedTriggerActions）。確認式で、断ったら消費しない
               condition?: { targetMaxCost: number } | { targetMaxBp: number } | "selfWasAttacker" // targetMaxBp は onBattleEnd 用。selfWasAttacker は付与された個体自身がこのバトルのアタッカーだったときだけ発火（BS14-032）
               keywordBody?: Keyword // この誘発がキーワードの本体（【聖命】等）。同じキーワードは重ねて持っても1回なので、元から持つ個体には付けず、付与が重なっても1回
           } // 付与される誘発効果（levelsは常に有効扱い）
@@ -689,6 +700,8 @@ export type EffectDefContinuous =
           nameIncludes: string
           costFilter?: number
           colorFilter?: Color
+          familyFilter?: FamilyFilter // 対象をこの系統を持つものだけに絞る（フィールド側。BS29-068 翡翠の老木 Lv2「系統：殻人」）
+          includeZones?: true // ゾーンにあるスピリットカードにも付与する（BS29-068 翡翠の老木 Lv2「スピリット/スピリットカードすべて」。読み手は revealAction.ts の grantedZoneNames 経由の matchesPick と moveCards の名前チェック）
           whileCombined?: true // ブレイヴの【合体時】限定。合体中の間、ホスト（合体スピリット）に付与する（P044 星鎧龍ジーク・ブレイヴ）
           lentOnly?: boolean
       }
@@ -820,6 +833,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           target: "ownAll"
           familyFilter?: FamilyFilter
+          kinds?: ("spirit" | "ultimate")[] // 省略時はスピリットだけ。アルティメットを含むときは書く（BS29-069）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileOwnBurstSet?: true
           condition?: { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間だけ（【連鎖】の条件。BS25-X01-2）
@@ -925,6 +939,7 @@ export type EffectDefContinuous =
           target: "self" | "ownAll" // self=発生源自身／ownAll=持ち主のスピリットすべて
           familyFilter?: FamilyFilter
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          noLifeReduction?: true // action がライフを動かさない置換（ドロー等）の印。提示は action 自身の成立条件で見て、実行したらライフは1つも減らない（BS29-005。Q5110・Q5111）。省略時＝action 自身が相手のライフを減らす形（BS17-051）
           action: EffectAction
       }
     | {
@@ -972,6 +987,35 @@ export type EffectDefContinuous =
           payUnderCard?: true // 下のカード1枚を破棄することが条件（BS25-069-2）。判定の前に持ち主が確認する（uTrigger.ts）。無ければ効かない
           familyFilter?: FamilyFilter // 置かれた札の系統（配列＝OR）。省略時は系統を問わない
           cardTypeFilter?: CardType[] // 置かれた札の種別。省略時はスピリット/アルティメットの両方
+      }
+    | {
+          // このアルティメットのヒットした Uトリガーを、クリティカルヒットとする（BS29-063-3）。
+          // 段4 で読む：pick を持つ hitBonus の合致数をヒット札の総数にし、uTriggerHitCost の条件を満たしたものとして扱う
+          id: string
+          kind: "uTriggerForceCritical"
+          levels: number[] | null
+          whileCombined?: true
+      }
+    | {
+          // このアルティメットの Uトリガーを、自分の symbolColor のシンボルの数だけ追加で発揮する（BS29-X06-4。Q19359〜Q19362）。
+          // 段6 のあとに数え直して次の Uトリガーを始める。済んだ回数は uTrigger action の uTriggerRepeatCount に持つ
+          id: string
+          kind: "uTriggerRepeat"
+          levels: number[] | null
+          whileCombined?: true
+          symbolColor: Color
+      }
+    | {
+          // このアルティメットの Uトリガーでヒットしたカードがすべて maxHitCardCost 以下（uTriggerHitCost 条件と同じ値。Q20492）のとき、
+          // そのヒット効果（action.hit）のかわりに action をターン終了時に予約する（BS29-X07-3）。hitBonus と段5 の派生は止めない。
+          // onceScope:"name"＝同名でターンに1回（Q20489）。置き換えを選んだときにだけ枠を取る（断っても消費しない）
+          id: string
+          kind: "uTriggerHitReplace"
+          levels: number[] | null
+          whileCombined?: true
+          onceScope?: "name"
+          maxHitCardCost: number
+          action: EffectAction
       }
     | {
           id: string

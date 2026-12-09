@@ -1,9 +1,41 @@
 // 相手の手札を見るアクションのハンドラ
 import type { ActionHandler, ActionRegistry } from "./types"
+import type { Color, EffectAction, TargetFilter } from "../../type"
 import { log, getCard } from "../GameState"
 import { recordMoved } from "../record"
 import { matchesPick } from "./revealAction"
 import { requestCardChoice } from "../targeting"
+
+// revealOpponentBurst の then の中にある colorNotInRevealed の印を、オープンしたカードの色で置き換える／外す。
+// 色は recordScope の記録から読まず、開いたカードから action へ載せ替えて運ぶ（設計の原則3。F13②）
+// colors=null は「印だけ外す」（使用可否の下見用。targetRequirement が使う）
+function mapRevealedColor(action: EffectAction, colors: Color[] | null): EffectAction {
+    let a = action
+    const filter = (a as { filter?: TargetFilter }).filter
+    if (filter?.colorNotInRevealed) {
+        const { colorNotInRevealed: _dropped, ...rest } = filter
+        a = { ...a, filter: colors !== null ? { ...rest, colorNotIn: colors } : rest } as EffectAction
+    }
+    if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => mapRevealedColor(x, colors)) }
+    if (a.type === "if") {
+        return {
+            ...a,
+            then: mapRevealedColor(a.then, colors),
+            ...(a.else !== undefined ? { else: mapRevealedColor(a.else, colors) } : {}),
+        }
+    }
+    return a
+}
+
+// オープンしたカードの色を then の絞り込みへ入れてから解決する形にする
+export function bindRevealedColors(action: EffectAction, colors: Color[]): EffectAction {
+    return mapRevealedColor(action, colors)
+}
+
+// 色の印だけを外す（使用可否の判定で、色が分からないまま候補の有無だけを見るため）
+export function stripRevealedColor(action: EffectAction): EffectAction {
+    return mapRevealedColor(action, null)
+}
 
 // 相手の手札1枚を「内容を見ないで選び」その内容だけを見る。
 // **どの1枚を選ぶかはランダム**（SEMANTICS_AUDIT.md §3.14。見る側が並び順から内容を推測できないため）
@@ -49,7 +81,7 @@ const peekOpponentBurstHandler: ActionHandler<"peekOpponentBurst"> = (ctx) => {
     log(state, `${state.players[owner].name}は${target.name}のバーストの内容を見た。`)
 }
 
-const revealOpponentBurstHandler: ActionHandler<"revealOpponentBurst"> = (ctx) => {
+const revealOpponentBurstHandler: ActionHandler<"revealOpponentBurst"> = (ctx, action) => {
     const { state, opp, sourceName } = ctx
     const target = state.players[opp]
     if (target.burst === null) {
@@ -58,6 +90,13 @@ const revealOpponentBurstHandler: ActionHandler<"revealOpponentBurst"> = (ctx) =
     }
     recordMoved(state, [target.burst])
     log(state, `${target.name}のバースト（${getCard(target.burst).name}）をオープンした。`)
+    // 後続（then）は、開いたカードの色を絞り込みへ入れてから、sequence 1つとして解決する。
+    // for で1つずつ ctx.resolve すると、対話で1つ目が選択待ちで suspend してもループが止まらず、
+    // 選ぶ前に2つ目を解決してしまう。sequence なら resolveInOrder が残りを再開フレームに積む。
+    if (action.then) {
+        const colors = getCard(target.burst).colors
+        ctx.resolve({ type: "sequence", actions: action.then.map((next) => bindRevealedColors(next, colors)) })
+    }
 }
 
 const revealHandCardHandler: ActionHandler<"revealHandCard"> = (ctx, action) => {

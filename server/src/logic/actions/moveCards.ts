@@ -23,7 +23,7 @@ import { effectiveCost } from "../RuleValidator"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { normalCoresOn } from "../soulCore"
 import { countedAmount } from "../counted"
-import { matchesPick } from "./revealAction"
+import { grantedZoneNames, matchesPick } from "./revealAction"
 import { ownHandDiscardModFor } from "./drawDiscard"
 import { cardNameIs, matchesTarget } from "../../../../shared/rules/targetFilter"
 import type { ResolvedTargetFilter } from "../../type"
@@ -100,6 +100,8 @@ function destLabel(action: MoveCards): string {
             return "使用する"
         case "trash":
             return "破棄する"
+        case "tegamoto":
+            return "手元に置く"
         case "exMark":
             return "EXシンボルとして扱う"
         default:
@@ -107,30 +109,47 @@ function destLabel(action: MoveCards): string {
     }
 }
 
+// alsoFrom のゾーン選択が済んでいればそちら、まだなら from（deployNexus の pendingZone と同じ形）
+function effectiveFrom(action: MoveCards): MoveCards["from"] {
+    return action.pendingZone ?? action.from
+}
+
+// カード選択の中断でクライアントへ見せるゾーン（effectiveFrom を cardZone の型へ畳む。
+// "revealed" は表示上 "reveal"）
+function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "reveal" {
+    const z = effectiveFrom(action)
+    return z === "revealed" ? "reveal" : z
+}
+
 // 候補（ゾーンのインデックス）。選び終わるまでゾーンは変わらないので、選択の途中でも同じ値になる
 export function moveCardCandidates(state: GameState, owner: PlayerId, action: MoveCards, targetInstanceId?: string, selfCardId?: string): number[] {
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     const player = state.players[zonePid]
-    const zone = zoneOf(player, action.from)
+    const zone = zoneOf(player, effectiveFrom(action))
     // fromEvent：その回に破棄されたカード（state.lastDeckMill）だけ。同じ cardId が複数あるときは新しい方から枚数ぶん当てる
     const fromEventIdx = action.fromEvent ? millEventIndices(zone, state.lastDeckMill?.pid === zonePid ? state.lastDeckMill.cardIds : []) : undefined
     // onlyCardIds：同じ cardId が前からゾーンにあっても取り違えないよう、新しい方から枚数ぶん当てる
     const onlyIdx = action.onlyCardIds !== undefined ? millEventIndices(zone, action.onlyCardIds) : undefined
     const lastMoved = action.lastMovedOnly ? lastMovedOf(state) : undefined
-    // トラッシュのカード名は trashNameAs の別名でも一致する
+    // トラッシュのカード名は trashNameAs の別名でも一致する。
+    // ゾーンにあるスピリットカードに付いた「カード名に『◯◯』が入っているものとして扱う」
+    // （BS29-068 の nameAsGrant includeZones）でも一致する
     const { nameIncludes, ...pickRest } = action.pick ?? {}
-    const nameOk = (id: string): boolean => nameIncludes === undefined || (action.from === "trash" ? trashCardNameMatches(id, nameIncludes, state) : getCard(id).name.includes(nameIncludes))
+    const nameOk = (id: string): boolean =>
+        nameIncludes === undefined ||
+        (effectiveFrom(action) === "trash" ? trashCardNameMatches(id, nameIncludes, state) : getCard(id).name.includes(nameIncludes)) ||
+        grantedZoneNames(state, zonePid, id).includes(nameIncludes)
     return zone
         .map((id, j) => ({ id, j }))
         .filter(
             ({ id, j }) =>
-                (matchesPick(id, pickRest, undefined, selfCardId) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId)) &&
+                (matchesPick(id, pickRest, undefined, selfCardId, state, zonePid) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId)) &&
                 nameOk(id) &&
                 (!action.unlessSameNameOnField || !sameNameOnField(state, owner, id)) &&
-                (action.dest !== "summon" || !summonDenial(state, { pid: owner, cardId: id, from: action.from === "hand" ? "hand" : action.from === "deck" ? "deck" : "trash", cause: "effect", mayCombine: true, ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })) &&
+                (action.dest !== "summon" || !summonDenial(state, { pid: owner, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : "trash", cause: "effect", mayCombine: true, ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })) &&
                 (action.dest !== "placeNexus" || placeDenial(id, action.pay !== undefined) === null) &&
                 (onlyIdx !== undefined ? onlyIdx.has(j) : !action.onlyEventCard || id === targetInstanceId) &&
-                (action.from !== "trash" || !isTrashCardProtected(id, state)) &&
+                (effectiveFrom(action) !== "trash" || !isTrashCardProtected(id, state)) &&
                 (fromEventIdx === undefined || fromEventIdx.has(j)) &&
                 (lastMoved === undefined || lastMoved.includes(id)),
         )
@@ -206,7 +225,7 @@ const declinableOf = (action: MoveCards): { declinable?: true } => (action.decli
 function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, hostId?: string): boolean {
     const { state, sourceName } = ctx
     const player = state.players[pid]
-    const zone = zoneOf(player, action.from)
+    const zone = zoneOf(player, effectiveFrom(action))
     const cardId = zone[j]
     if (cardId === undefined) return false
     const card = getCard(cardId)
@@ -351,7 +370,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     const { state, owner, self, sourceName, chosenCardIndex } = ctx
     const pid = action.side === "opponent" ? opponentOf(owner) : owner
     const player = state.players[pid]
-    const zone = zoneOf(player, action.from)
+    const zone = zoneOf(player, effectiveFrom(action))
     const done = action.done ?? []
     // 1回の効果で続けて召喚するあいだだけ余分の支払い済みを持つ
     if (done.length === 0 && action.dest === "summon" && action.combineIndex === undefined) {
@@ -361,7 +380,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     const end = (): void => {
         recordMoved(state, done)
         if (action.dest === "summon") flushSummonBatch(state, pid)
-        if (done.length === 0) log(state, `${sourceName}：${zoneLabel(action.from)}に対象がなかった。`)
+        if (done.length === 0) log(state, `${sourceName}：${zoneLabel(effectiveFrom(action))}に対象がなかった。`)
     }
     function deliver(j: number, hostId?: string): void {
         const cardId = zone[j]!
@@ -435,7 +454,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             kind: "card",
             prompt: `${sourceName}：${destLabel(action)}カードを選んでください${optional ? "（選ばない場合は終了します）" : ""}`,
             candidates: [],
-            cardZone: action.from === "revealed" ? "reveal" : action.from,
+            cardZone: cardPickZone(action),
             cardOwner: pid,
             cardIndices: choosable,
             optional,
@@ -458,8 +477,10 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
 
 function candidatesForAsk(ctx: ActionCtx, action: MoveCards): boolean {
     const p = ctx.state.players[action.side === "opponent" ? ctx.opp : ctx.owner]
+    // 付与を読む持ち主は、選ぶカードがあるゾーンの持ち主（オープン中のカードは zone.pid）
+    const zonePid = action.from === "revealed" ? (ctx.state.revealedCards?.pid ?? ctx.owner) : action.side === "opponent" ? ctx.opp : ctx.owner
     const ids = action.from === "revealed" ? ctx.state.revealedCards?.cardIds ?? [] : zoneOf(p, action.from)
-    return ids.some((id) => matchesPick(id, action.pick, undefined, ctx.sourceCardId))
+    return ids.some((id) => matchesPick(id, action.pick, undefined, ctx.sourceCardId, ctx.state, zonePid))
 }
 
 // オープン中のカード（GameState.revealedCards）から。pick 無し・count:"all" でデッキ/トラッシュ/手札行きは「残り」（revealRest：デッキへは戻す順番を選ばせる）。
@@ -513,7 +534,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         summonDenial(state, { pid: owner, cardId: id, from: "revealed", cause: "effect", ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }) === null
     // コストを支払わずに配置する効果では、コストを支払わなければ配置できないネクサス（noFreeSummon）は対象にできない
     const placeable = (id: string): boolean => (dest !== "placeNexus" && dest !== "summonOrPlace") || placeDenial(id, action.pay !== undefined) === null
-    const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => matchesPick(x.id, action.pick, undefined, ctx.sourceCardId) && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
+    const candidates = (): number[] => zone.cardIds.map((id, i) => ({ id, i })).filter((x) => matchesPick(x.id, action.pick, undefined, ctx.sourceCardId, state, zone.pid) && payable(x.id) && summonable(x.id) && placeable(x.id) && (!action.unlessSameNameOnField || !sameNameOnField(state, owner, x.id))).map((x) => x.i)
     // 1枚を送る。効果で召喚するブレイヴは合体先を選べる（BRAVE.md §12.6）。非対話はスピリット状態。
     // 再開（combineIndex）は選んだ位置のカードを、合体先（無ければスピリット状態）で送る
     const sendPicked = (i: number, hostId?: string): void => {
@@ -686,7 +707,7 @@ function moveCombineToEach(ctx: ActionCtx, action: MoveCards): void {
 // 「count枚まで」でも upTo が無ければ途中でやめられず、候補が尽きるか count 枚まで選ばせる。
 // upTo 指定時は0〜count枚を選べる（2026-09-28ユーザー決定。途中で1枚も選ばずに終えられる）
 const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
-    const { state, owner, opp, self, sourceName, srcType, chosenCardIndex } = ctx
+    const { state, owner, opp, self, sourceName, srcType, chosenCardIndex, chosenOption } = ctx
     // 承認後の再入は ask を外した同じ action で来るので二度聞かない。断ると確認の解決側が再開スタックの次の手順へ進む
     if (action.ask && state.interactiveTargets && chosenCardIndex === undefined && candidatesForAsk(ctx, action)) {
         const { ask: _ask, ...confirmed } = action
@@ -710,6 +731,39 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     }
     if (action.from === "revealed") {
         moveRevealed(ctx, action)
+        return
+    }
+    // F8①（BS29-062-1）：alsoFrom:"trash"＝手札とトラッシュのどちらからも選ぶ（手本 deployNexus）。
+    // pendingZone が未設定のうちにゾーンを決め、pendingZone を付けて入り直す。両方空なら通常の
+    // 対象なしログへ（pendingZone を from にして下へ進む）。対話＋両方ありはゾーンを先に聞く。
+    // 片方だけならそのゾーン。非対話は手札優先・なければトラッシュ
+    if (action.alsoFrom === "trash" && action.pendingZone === undefined) {
+        if (chosenOption !== undefined) {
+            const zone: "hand" | "trash" = chosenOption === "トラッシュから選ぶ" ? "trash" : "hand"
+            ctx.resolve({ ...action, pendingZone: zone }, carry(ctx))
+            return
+        }
+        const handCands = moveCardCandidates(state, owner, { ...action, pendingZone: "hand" }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId)
+        const trashCands = moveCardCandidates(state, owner, { ...action, pendingZone: "trash" }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId)
+        if (handCands.length === 0 && trashCands.length === 0) {
+            ctx.resolve({ ...action, pendingZone: "hand" }, carry(ctx))
+            return
+        }
+        if (state.interactiveTargets && handCands.length > 0 && trashCands.length > 0) {
+            suspend(state, {
+                pid: owner,
+                kind: "option",
+                prompt: `${sourceName}：${destLabel(action)}カードを手札／トラッシュのどちらから選びますか`,
+                candidates: [],
+                options: ["手札から選ぶ", "トラッシュから選ぶ"],
+                optional: action.optional === true,
+                action,
+                selfInstanceId: self ? self.instanceId : null,
+            })
+            return
+        }
+        const zone: "hand" | "trash" = handCands.length > 0 ? "hand" : "trash"
+        ctx.resolve({ ...action, pendingZone: zone }, carry(ctx))
         return
     }
     // 相手の手札を動かす効果は、手札が「相手の効果を受けない」なら発揮しない（drawDiscard の手札破棄と同じ判定。2026-11-11 監査で発見）
@@ -771,7 +825,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     }
     const zonePid = action.side === "opponent" ? opp : owner
     const player = state.players[zonePid]
-    const zone = zoneOf(player, action.from)
+    const zone = zoneOf(player, effectiveFrom(action))
     const picked = action.picked ?? []
     const chooser = action.chooserIsTarget ? zonePid : owner
     const toDeck = action.dest === "deckTop" || action.dest === "deckBottom"
@@ -789,7 +843,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         const order = action.exact && inOrder.length < count ? [] : inOrder
         if (order.length === 0) {
             recordMoved(state, []) // 「戻したなら」が前の記録を拾わないように
-            log(state, `${sourceName}：${toDeck ? "デッキに戻せるカードがなかった。" : `${zoneLabel(action.from)}に対象がなかった。`}`)
+            log(state, `${sourceName}：${toDeck ? "デッキに戻せるカードがなかった。" : `${zoneLabel(effectiveFrom(action))}に対象がなかった。`}`)
             return
         }
         const movedIds = order.map((j) => zone[j]!)
@@ -809,6 +863,13 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         if (action.dest === "trash") {
             player.trashCards.push(...movedIds)
             log(state, `${player.name}は手札${names}を破棄した。`)
+            return
+        }
+        // F8①（BS29-062-1）：dest:"tegamoto"＝手元に置く。手元は手札ではないので、手札行きの
+        // handGainDenial 判定より前に分岐する（Q22579）。型にだけあってハンドラに無かった分岐
+        if (action.dest === "tegamoto") {
+            player.tegamoto.push(...movedIds)
+            log(state, `${player.name}は${names}を手元に置いた。`)
             return
         }
         if (handGainDenial(state, { pid: zonePid, from: "trash", cause: "effect" })) {
@@ -839,7 +900,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                 kind: "card",
                 prompt: `${sourceName}：${destLabel(action)}カードを選んでください（合計コスト${action.costBudget}まで。残り${left}。選び終えたらスキップ）`,
                 candidates: [],
-                cardZone: action.from,
+                cardZone: cardPickZone(action),
                 cardOwner: zonePid,
                 cardIndices: next,
                 optional: true,
@@ -872,7 +933,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                 ? `${sourceName}：${destLabel(action)}カードを選んでください（最大${count}枚。${soFar.length}枚選択済み）`
                 : `${sourceName}：${destLabel(action)}カードを選んでください（${soFar.length + 1}/${count}枚目）`,
             candidates: [],
-            cardZone: action.from === "revealed" ? "reveal" : action.from,
+            cardZone: cardPickZone(action),
             cardOwner: zonePid,
             cardIndices: candidates,
             optional,

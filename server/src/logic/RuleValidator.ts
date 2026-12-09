@@ -28,7 +28,7 @@ import {
     placedCoresForSummon,
     findBattler,
 } from "./GameState"
-import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreToll, blockSelfCoreToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers } from "../../../shared/rules"
+import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreToll, blockSelfCoreToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, handCardBanned, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
@@ -1102,7 +1102,7 @@ export function validateActivateAbility(
         const payFailure = unpayablePayReason(state, pid, effect.action, getCard(inst.cardId), inst)
         if (payFailure !== null) return `${payFailure}ため、発動できません`
     }
-    if (effect.action.type === "combineOwnBrave" && effect.action.hostSelf && braveCombineOntoSelfCandidates(state, pid, inst).length === 0) {
+    if (effect.action.type === "combineOwnBrave" && effect.action.hostSelf && braveCombineOntoSelfCandidates(state, pid, inst, effect.action).length === 0) {
         return "合体させられるブレイヴがいません"
     }
     if (effect.condition === "selfInBattle") {
@@ -1566,6 +1566,9 @@ function hasMustBlockAgainst(
             if (effect.turn === "own" && attackerPid !== state.turnPlayer) continue
             if (effect.turn === "opponent" && attackerPid === state.turnPlayer) continue
             if (effect.kinds !== undefined && !effect.kinds.includes(getCard(attacker.cardId).type === "ultimate" ? "ultimate" : "spirit")) continue
+            // combinedBraveColors：付与先（アタッカー）の合体ブレイヴの色で絞る（BS29-003）。
+            // 合体していないアタッカーは合体ブレイヴが無いので外れる。ブレイヴ2つのときはどちらかが合えば付く
+            if (effect.combinedBraveColors !== undefined && !combinedBraveColorsOk(state.players[attackerPid], attacker, effect.combinedBraveColors)) continue
             if (effect.firstAttackOnly && state.attacksThisTurn !== 1) continue
             if (
                 effect.familyFilter !== undefined &&

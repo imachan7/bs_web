@@ -1183,6 +1183,21 @@ export function countEffectCounter(
     if (counter === "ownBraveSpirits") {
         return state.players[owner].field.spirits.filter((s) => getCard(s.cardId).type === "brave").length
     }
+    // { ownBraves }：スピリット状態のブレイヴ＋合体中のブレイヴすべて（合体先がスピリットでもアルティメットでも数える）。
+    // symbolCount はブレイヴ個体自身のシンボル数（instanceSymbolCount は合体中のブレイヴ個体ではホストを含まない）
+    if (typeof counter === "object" && "ownBraves" in counter) {
+        const spec = counter.ownBraves
+        const player = state.players[owner]
+        const braves = [
+            ...player.field.spirits.filter((s) => getCard(s.cardId).type === "brave"),
+            ...player.field.combinedBraves,
+        ]
+        return braves.filter(
+            (b) =>
+                (spec.symbolCount === undefined || instanceSymbolCount(b) === spec.symbolCount) &&
+                (spec.family === undefined || [spec.family].flat().some((f) => getCard(b.cardId).family.includes(f))),
+        ).length
+    }
     // battlingOpponentCombinedSymbols：self が参加しているバトルの相手側が合体スピリットのときだけそのシンボル数
     if (counter === "battlingOpponentCombinedSymbols") {
         if (!state.battle || !self) return 0
@@ -1453,6 +1468,8 @@ export function resolveAction(
     // バースト効果の入口（burst.ts／choice.ts／handBurstEffect.ts）だけが true を渡す。入れ子と再開は下で引き継ぐ
     burst?: true,
     sourceInstanceId?: string,
+    // バーストの thenPay・無償発揮の経路（"burst"）。resolveMagic を通らない解決でのみ入口が渡し、ctx に載る（BS29-078。F11）
+    usedVia?: string,
 ): void {
     // 召喚時効果を発揮した印。pay は払えないと発動していないので、確認を済ませたか払った時点で付ける（pay.ts）
     // summonSequence は召喚の手順の続き（内部専用）で、召喚時効果の発揮ではない
@@ -1511,6 +1528,7 @@ export function resolveAction(
         chosenOption,
         chosenCardIndex,
         paySources,
+        usedVia,
         // 発生源（色・種別・カード）は、self を差し替えない限り引き継ぐ。効果の途中で発生源は変わらないため
         // （以前は毎回手で渡す形で、渡し忘れた再入だけ【装甲】・色指定の耐性を素通りした。#437 R4-2 色F2）
         resolve: (next, opts) => {
@@ -1529,6 +1547,7 @@ export function resolveAction(
                 undefined,
                 undefined,
                 sameSource ? srcInstanceId : undefined,
+                opts?.usedVia ?? (sameSource ? usedVia : undefined),
             )
         },
     }
@@ -1573,6 +1592,12 @@ export function resolveAction(
     if (isOutermostEffect && !state.pendingChoice) {
         delete state.enemyExhaustNotifiedPid
         delete state.coresEmptiedNotifiedPid
+        // 1回の発揮で引いた枚数の記録は、その効果の分だけ消す。バースト効果の分は
+        // burstFinish が読んでから消すので、ここでは残す（thenPay との合算 Q22650）
+        if (!inBurst) {
+            delete state.effectDrawnByUse?.drawnByEffect?.[effectId]
+            if (state.effectDrawnByUse !== undefined && Object.keys(state.effectDrawnByUse.drawnByEffect).length === 0) delete state.effectDrawnByUse
+        }
         if (state.timedEffects.some((r) => r.until === "effect")) {
             state.timedEffects = state.timedEffects.filter((r) => r.until !== "effect")
             refreshLevelAsOverrides(state)

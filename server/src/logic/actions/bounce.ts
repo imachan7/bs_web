@@ -8,7 +8,7 @@ import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
-import { getCard, log, opponentOf, pushResumeFrames } from "../GameState"
+import { getCard, log, opponentOf, pushResumeFrames, suspend } from "../GameState"
 import { applyBothSidesRedirectToCandidates, returnNexusToDeckTop, voidCoreToOwnTrash, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand, tryInteractiveTargetChoice } from "../EffectModules"
 import { bravesOf, effectiveBp, heavyArmorColorsOf, instColors, hasGlobalConstraint, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
 import { instBaseCost } from "../../../../shared/rules/level"
@@ -274,6 +274,12 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
         }
         if (action.target === "ownBrave") {
             returnOwnBraveAsCost(ctx, action)
+            return
+        }
+        // target:"destroyedGroup"：この同時破壊グループで破壊された個体すべて（発火時に destroyedGroupIds へ結ばれている）。
+        // 破壊待機のままのものだけを、まとめて持ち主の手札へ戻す（BS29-070）
+        if (action.target === "destroyedGroup") {
+            returnDestroyedGroupToHand(ctx, action)
             return
         }
         if (action.target !== undefined) {
@@ -957,6 +963,48 @@ const returnToBurstHandler: ActionHandler<"returnToBurst"> = (ctx, action) => {
 // 待機中は markBounce が no-op になるので、通常の戻す経路（returnSpiritToHand）ではなくこちらで移す
 export function returnWaitingSpiritToHand(state: GameState, owner: PlayerId, self: CardInstance, sourceName: string): void {
     returnDestroyedSelfToHand({ state, owner, self, sourceName } as ActionCtx)
+}
+
+// target:"destroyedGroup" の本体（BS29-070）。同時破壊グループの個体のうち、破壊待機のまま
+// 残っていて filter に合うものすべてを持ち主の手札へ戻す。ask のときは戻す前に1回だけ確認し、
+// 確認を済ませた action（ask を外したもの）が再入するので2度は聞かない（moveCards の ask と同じ作法）。
+// 断れば何も戻らない（sequence の前の手順＝ドローは済んでいる）
+function returnDestroyedGroupToHand(ctx: ActionCtx, action: HandReturn): void {
+    const { state, owner, self, sourceName } = ctx
+    const filter = normalizeFilter(ctx, action)
+    if (filter === SELF_REQUIRED) {
+        log(state, `${sourceName}の手札戻し：BP参照元がいなかった。`)
+        return
+    }
+    const candidates: CardInstance[] = []
+    for (const id of action.destroyedGroupIds ?? []) {
+        const found = findSpiritAny(state, id)
+        if (!found || found.pid !== owner || !isTrashWaiting(found.inst)) continue
+        if (!matchesTarget(state, owner, found.inst, filter, self?.instanceId)) continue
+        candidates.push(found.inst)
+    }
+    if (candidates.length === 0) return
+    if (action.ask === true && state.interactiveTargets) {
+        const { ask: _ask, ...confirmed } = action
+        suspend(state, {
+            pid: owner,
+            kind: "option",
+            prompt: `${sourceName}：破壊されたスピリットを手札に戻しますか？`,
+            candidates: [],
+            options: ["戻す"],
+            optional: true,
+            confirm: true,
+            action: confirmed,
+            selfInstanceId: self ? self.instanceId : null,
+        })
+        return
+    }
+    for (const inst of candidates) {
+        // 1体戻すたびに場が変わるので、その時点でも破壊待機のままか確かめ直す
+        const now = findSpiritAny(state, inst.instanceId)
+        if (!now || !isTrashWaiting(now.inst)) continue
+        returnDestroyedSelfToHand({ ...ctx, self: now.inst })
+    }
 }
 
 // 破壊時の誘発で「このスピリットを手札に戻す」。破壊待機中かトラッシュにいる個体が対象で、耐性は見ない

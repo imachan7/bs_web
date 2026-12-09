@@ -394,7 +394,7 @@ function resolveChoiceInner(
         if (info.need > 0) log(state, info.surcharge ? `${state.players[info.pid].name}：${getCard(info.sourceCardId).name}のために${info.need}コスト余分に支払った。` : `${getCard(info.sourceCardId).name}：${info.need}コストを支払った。`)
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
         const resume = placeCores === undefined ? pending.action : ({ ...pending.action, placeCores } as typeof pending.action)
-        resolveAction(state, pending.actorPid ?? pending.pid, self, resume, info.targetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, resume, info.targetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -739,7 +739,7 @@ function resolveChoiceInner(
                     // バーストのthenPay：確認どおりコストを支払ってから発揮する（docs/design/BURST.md）
                     const info = pending.burstThenPay
                     announceBurstMagicEffect(state, info.pid, info.cardId, info.timing)
-                    payMagicCostThenResolve(state, info.pid, info.cardId, info.cost, pending.action)
+                    payMagicCostThenResolve(state, info.pid, info.cardId, info.cost, pending.action, info.drawn, "burst")
                 } else if (pending.burstActivate && !pending.burstNegateChecked && negateBurstActivation(state, pending.burstActivate.pid, pending.burstActivate.cardId, { kind: "confirm", original: pending, option })) {
                     // 無効にした、または相手の BS21-052 の確認待ち（続きは burstNegate の解決で行う）
                 } else if (pending.burstActivate) {
@@ -748,6 +748,17 @@ function resolveChoiceInner(
                     const chosen = eventCostOptions?.[(pending.options ?? []).indexOf(option)]
                     declareBurst(state, chosen !== undefined ? { ...record, eventCost: chosen } : record)
                 } else {
+                    // ライフを動かさないライフ置換の確認：「発動する」の答えを、再開スタックの lifeDamageResolve フレームの控えへ明示的に載せる
+                    // （締めはデッキ枚数などの差からは推し量らない。F12①）
+                    if (pending.lifeDamageReplace) {
+                        for (let i = state.resumeStack.length - 1; i >= 0; i--) {
+                            const f = state.resumeStack[i]!
+                            if (f.kind === "lifeDamageResolve" && f.settle?.noLifeReduction) {
+                                f.settle.executed = true
+                                break
+                            }
+                        }
+                    }
                     delete state.effectFizzled
                     resolveAction(state, actor, self, pending.action, pending.confirmTargetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId)
                     // 発動を選んだがコストを払えず不発だった＝発揮していないので「ターンに1回」を戻す（2026-09-16）
@@ -862,8 +873,22 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
         : null
     // optional な誘発の残りは、解決ではなく**発動確認から**再開する
     if (frame.confirmPrompt !== undefined) {
-        // 断ったら「同時破壊につき1回」の消費を戻す（次の破壊誘発元の項目で、もう一度確認できる）
-        requestActivationConfirm(state, frame.actorPid ?? pid, frame.confirmPrompt, frame.action, frameSelf, frame.onceClaim ?? (frame.groupOnce !== undefined ? frame.levelRecheck : undefined))
+        // 断ったら「同時破壊につき1回」の消費を戻す（次の破壊誘発元の項目で、もう一度確認できる）。
+        // 付与された誘発（grantId）は、断ったらフレームが運んできた付与エントリの id で
+        // 「ターンに1回」の記録を戻す（受け手のカードデータに付与エントリは無いので onceClaim は使えない）
+        requestActivationConfirm(
+            state,
+            frame.actorPid ?? pid,
+            frame.confirmPrompt,
+            frame.action,
+            frameSelf,
+            frame.onceClaim ??
+                (frame.grantId !== undefined && frame.selfInstanceId !== null
+                    ? { instanceId: frame.selfInstanceId, effectId: frame.grantId }
+                    : frame.groupOnce !== undefined
+                      ? frame.levelRecheck
+                      : undefined),
+        )
         return
     }
     // targetInstanceId / sourceColors / sourceType は fieldEvent 誘発の残りを再開するときだけ入る

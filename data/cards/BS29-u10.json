@@ -1,0 +1,1433 @@
+[
+ {
+  "cardId": "CP14-X14R",
+  "name": "剣輝龍皇シャイニング・リューマン",
+  "type": "ultimate",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "次代",
+   "剣使",
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 14000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 18000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "【召喚条件：コスト3以上の自分のスピリット1体以上】\n【U抜刀】Lv3･Lv4･Lv5『このアルティメットの召喚時』\n自分の手札にある系統：「剣刃」を持つブレイヴカードをコスト合計7まで、コストを支払わずに好きなだけ召喚できる。\nこの効果でブレイヴが召喚されたとき、自分はデッキから1枚ドローする。\n【合体時】Lv4･Lv5『このアルティメットの合体アタック時』\nこのターンの間、自分の合体アルティメットすべてをBP+3000する。",
+  "summonConditionText": "コスト3以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 3
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "CP14-X14R-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": true,
+    "action": {
+     "type": "summon",
+     "from": "hand",
+     "declinable": true,
+     "bravesOnly": true,
+     "familyFilter": "剣刃",
+     "repeatWhileChosen": true,
+     "costBudget": 7,
+     "whenSummoned": {
+      "action": {
+       "type": "draw",
+       "count": 1
+      }
+     }
+    }
+   },
+   {
+    "id": "CP14-X14R-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "lendSelfThisTurn"
+    }
+   },
+   {
+    "id": "CP14-X14R-e3",
+    "kind": "aura",
+    "levels": null,
+    "lentOnly": true,
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ],
+      "combined": true
+     },
+     "amount": 3000
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-041",
+  "name": "龍剣聖リューマン・マスターエッジ",
+  "type": "ultimate",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red"
+  ],
+  "family": [
+   "次代",
+   "剣使",
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4･Lv5『このアルティメットのアタック時』\n自分はデッキから1枚ドローする。\n【合体時】【Uトリガー】Lv4･Lv5『このアルティメットの合体アタック時』\nUトリガーがヒットしたとき、このアルティメットをBP+5000する。\nその後、相手のスピリット1体を指定し、そのスピリットにアタックできる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS29-041-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS29-041-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "bp",
+         "amount": 5000
+        }
+       ],
+       "duration": "battle",
+       "target": "self",
+       "whileEntry": true
+      },
+      {
+       "type": "directAttack",
+       "optional": true,
+       "constraint": {
+        "type": "canDirectAttack",
+        "targetFilter": "any"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-042",
+  "name": "アルティメット・ダーク・ティラノザウラー",
+  "type": "ultimate",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "green"
+  ],
+  "family": [
+   "新生",
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 11000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 15000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 25000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【召喚条件：自分の赤/緑スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットのBP以下の相手のスピリット1体を破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\n【合体時】Lv4･Lv5『自分のアタックステップ』\n系統：「地竜」を持つ自分のスピリットがアタックしたとき、このアルティメットのUトリガーを発揮できる。",
+  "summonConditionText": "自分の赤/緑スピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": [
+      "red",
+      "green"
+     ]
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS29-042-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "maxBp": "selfBp"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS29-042-e2",
+    "kind": "fieldEvent",
+    "event": "anySpiritAttacked",
+    "levels": [
+     4,
+     5
+    ],
+    "whileCombined": true,
+    "phase": "attack",
+    "turn": "own",
+    "subjectSide": "own",
+    "subjectFilter": {
+     "family": "地竜"
+    },
+    "selfMode": "source",
+    "optional": true,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "maxBp": "selfBp"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-043",
+  "name": "堕天剣聖モロク",
+  "type": "ultimate",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "次代",
+   "剣使",
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 5,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4･Lv5\n自分の紫のアルティメットカードの召喚条件を無視する。\n系統：「魔影」を持つ自分のアルティメットの究極シンボルすべてを紫のシンボルとしても扱う。\n【合体時】【Uトリガー】Lv4･Lv5『このアルティメットの合体アタック時』\nUトリガーがヒットしたとき、相手のアルティメットのコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS29-043-e1",
+    "kind": "summonConditionIgnore",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "colorFilter": "purple"
+   },
+   {
+    "id": "BS29-043-e2",
+    "kind": "ultimateSymbolAs",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "familyFilter": "魔影",
+    "color": "purple"
+   },
+   {
+    "id": "BS29-043-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "removeCores",
+       "side": "opponent",
+       "from": [
+        "field"
+       ],
+       "to": "reserve",
+       "target": "spread",
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-044",
+  "name": "アルティメット・ボーン・トプス",
+  "type": "ultimate",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "新生",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 5,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：自分の紫スピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のスピリット1体のコア1個を相手のリザーブに置く。\nこのアルティメットの合体時、かわりに、相手のスピリット/アルティメット1体のコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『相手のアタックステップ』\n相手のアルティメットが回復したとき、その相手のアルティメットすべてのコア1個ずつを相手のリザーブに置く。",
+  "summonConditionText": "自分の紫スピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "purple"
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS29-044-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "if",
+       "cond": {
+        "self": {
+         "kinds": [
+          "ultimate"
+         ],
+         "combined": true
+        }
+       },
+       "then": {
+        "type": "removeCores",
+        "side": "opponent",
+        "from": [
+         "field"
+        ],
+        "to": "reserve",
+        "target": "one",
+        "count": 1,
+        "filter": {
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        }
+       },
+       "else": {
+        "type": "removeCores",
+        "side": "opponent",
+        "from": [
+         "spirit"
+        ],
+        "to": "reserve",
+        "target": "one",
+        "count": 1
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS29-044-e2",
+    "kind": "fieldEvent",
+    "event": "anySpiritRefreshed",
+    "levels": [
+     4,
+     5
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "subjectSide": "opponent",
+    "subjectFilter": {
+     "kinds": [
+      "ultimate"
+     ]
+    },
+    "selfMode": "source",
+    "attackerAsTarget": true,
+    "action": {
+     "type": "removeCores",
+     "side": "opponent",
+     "to": "reserve",
+     "target": "event",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-045",
+  "name": "甲殻剣聖ブルマイスター",
+  "type": "ultimate",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "次代",
+   "剣使",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手はバーストを発動できない。\nその後、相手のスピリット/アルティメット1体を疲労させる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\n【合体時】Lv5『このアルティメットの合体アタック時』\n相手のスピリットにブロックされたとき、このアルティメットは回復する。",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS29-045-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "playerRule",
+         "rule": {
+          "type": "noBurstActivation"
+         }
+        }
+       ],
+       "duration": "battle",
+       "side": "opponent"
+      },
+      {
+       "type": "exhaust",
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "spirit",
+         "ultimate"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS29-045-e2",
+    "kind": "triggered",
+    "trigger": "onBlocked",
+    "heading": "attack",
+    "eventTarget": "use",
+    "levels": [
+     5
+    ],
+    "whileCombined": true,
+    "condition": {
+     "battleOpponentMatches": {
+      "kinds": [
+       "spirit"
+      ]
+     }
+    },
+    "optional": false,
+    "action": {
+     "type": "refresh",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-046",
+  "name": "アルティメット・ハシビロウ",
+  "type": "ultimate",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "新生",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 4,
+    "cores": 4,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：自分の緑スピリット1体以上】\n【Uトリガー】Lv3･Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、自分のスピリットすべての【分身】を発揮させる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4\n自分の分身スピリットすべてをBP+7000する。",
+  "summonConditionText": "自分の緑スピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "green"
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS29-046-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "fireEffect",
+       "trigger": "onSummon",
+       "bunshinOnly": true,
+       "all": true
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS29-046-e2",
+    "kind": "aura",
+    "levels": [
+     4
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "family": "分身"
+     },
+     "amount": 7000
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-047",
+  "name": "剣聖戦機フレイ",
+  "type": "ultimate",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "次代",
+   "剣使",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのブロック時』\nUトリガーがヒットしたとき、このアルティメットをBP+3000する。\nその後、このアルティメットは回復する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\n【合体時】Lv4･Lv5『このアルティメットの合体アタック時』\n相手のバースト1つを破棄する。",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS29-047-e1",
+    "kind": "triggered",
+    "trigger": "onBlock",
+    "eventTarget": "use",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "bp",
+         "amount": 3000
+        }
+       ],
+       "duration": "battle",
+       "target": "self",
+       "whileEntry": true
+      },
+      {
+       "type": "refresh",
+       "target": "self"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS29-047-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "discard",
+     "from": "burst",
+     "side": "opponent",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-048",
+  "name": "アルティメット・シリマナイト",
+  "type": "ultimate",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "新生",
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【召喚条件：自分の白スピリット1体以上】\n【Uトリガー】Lv3･Lv4『このアルティメットのブロック時』\nUトリガーがヒットしたとき、このアルティメットをBP+5000する。\n【クリティカルヒット】：ヒットしたカードがスピリットカードなら、さらに、このアルティメットをBP+5000する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4『相手のアタックステップ』\n自分のライフは、シンボルが1つの相手のスピリットのアタック/効果では減らない。",
+  "summonConditionText": "自分の白スピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "white"
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS29-048-e1",
+    "kind": "triggered",
+    "trigger": "onBlock",
+    "eventTarget": "use",
+    "levels": [
+     3,
+     4
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "bp",
+         "amount": 5000
+        }
+       ],
+       "duration": "battle",
+       "target": "self",
+       "whileEntry": true
+      }
+     ],
+     "hitBonus": [
+      {
+       "need": 1,
+       "pick": {
+        "cardType": "spirit"
+       },
+       "actions": [
+        {
+         "type": "timedEffect",
+         "content": [
+          {
+           "type": "bp",
+           "amount": 5000
+          }
+         ],
+         "duration": "battle",
+         "target": "self",
+         "whileEntry": true
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS29-048-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     4
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "constraint": {
+     "type": "lifeGuard",
+     "side": "own",
+     "byOpponentOnly": true,
+     "source": {
+      "kinds": [
+       "spirit"
+      ],
+      "symbolCount": 1
+     },
+     "max": 0
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-049",
+  "name": "剣聖天使モモエル",
+  "type": "ultimate",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "次代",
+   "剣使",
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\n【合体時】【Uトリガー】Lv3･Lv4･Lv5『このアルティメットの合体アタック時』\nUトリガーがヒットしたとき、このバトルの間、相手のスピリット1体をBP-10000する。\n【クリティカルヒット】：ヒットしたカードがスピリットカード/マジックカードなら、さらに、このヒット効果でBP0になったスピリット1体を破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『お互いのアタックステップ』\nお互いのライフは【連鎖】を持つスピリットのアタックでは減らない。",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS29-049-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "bpMinus",
+       "amount": 10000,
+       "count": 1,
+       "scope": "battle",
+       "onlyRecordNewlyZero": true
+      }
+     ],
+     "hitBonus": [
+      {
+       "need": 1,
+       "pick": {
+        "cardType": [
+         "spirit",
+         "magic"
+        ]
+       },
+       "actions": [
+        {
+         "type": "destroy",
+         "count": 1,
+         "filter": {
+          "lastTarget": true
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS29-049-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     4,
+     5
+    ],
+    "phase": "attack",
+    "turn": "both",
+    "constraint": {
+     "type": "lifeGuard",
+     "from": "attack",
+     "source": {
+      "kinds": [
+       "spirit"
+      ],
+      "keyword": "rensa"
+     },
+     "max": 0
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-050",
+  "name": "アルティメット・イーズナ",
+  "type": "ultimate",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "red",
+   "red"
+  ],
+  "family": [
+   "新生",
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 5,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：自分の赤/黄スピリット1体以上】\nLv3･Lv4･Lv5『自分のメインステップ』\n自分の究極シンボルすべてを赤/黄のシンボルとしても扱う。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットは、このアルティメットよりLvの低い相手のスピリット/アルティメットからブロックされない。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "自分の赤/黄スピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": [
+      "red",
+      "yellow"
+     ]
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS29-050-e1",
+    "kind": "ultimateSymbolAs",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "color": "red",
+    "phaseTurn": {
+     "phase": "main",
+     "turn": "own"
+    }
+   },
+   {
+    "id": "BS29-050-e2",
+    "kind": "ultimateSymbolAs",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "color": "yellow",
+    "phaseTurn": {
+     "phase": "main",
+     "turn": "own"
+    }
+   },
+   {
+    "id": "BS29-050-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "unblockable",
+         "from": {
+          "kinds": [
+           "spirit",
+           "ultimate"
+          ]
+         },
+         "fromLowerLevelSelf": true,
+         "opponentOnly": true
+        }
+       ],
+       "duration": "battle",
+       "target": "self"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-052",
+  "name": "鳥獣剣聖ペレグリン",
+  "type": "ultimate",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue"
+  ],
+  "family": [
+   "次代",
+   "剣使",
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、コスト7以下の相手のスピリット1体を破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\n【合体時】Lv4･Lv5『このアルティメットの合体アタック時』\nボイドからコア2個を自分のネクサス1つに置く。",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS29-052-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "cost": {
+         "max": 7
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS29-052-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "nexus",
+     "target": "one",
+     "count": 2
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-X04",
+  "name": "堕天騎神サターン",
+  "type": "ultimate",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "次代",
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 5,
+    "cores": 3,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4･Lv5【毒刃：2】『このアルティメットのバトル時』\n相手のデッキの上からカード2枚を裏向きで相手のスピリット/アルティメットの下に置く。\n下のカードはそのスピリット/アルティメットがフィールドを離れるとき破棄する。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のスピリット/アルティメットすべての下にあるカード3枚につき、相手は、相手の手札1枚を破棄する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS29-X04-e1",
+    "kind": "triggered",
+    "keyword": "dokuba",
+    "trigger": "onBattleStart",
+    "eventTarget": "ignore",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeUnder",
+     "count": 2,
+     "countBonusKeyword": "dokuba"
+    }
+   },
+   {
+    "id": "BS29-X04-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "discard",
+       "from": "hand",
+       "side": "opponent",
+       "count": 1,
+       "countCounter": {
+        "div": [
+         "opponentUnderCardsTotal",
+         3
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ]
+ }
+]

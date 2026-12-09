@@ -10,10 +10,11 @@ import { noteKeyword } from "../../../../shared/coverage"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { millAllowed } from "../zones/mill"
 import { coreGainAllowed } from "../coreGainCap"
-import type { CardData, CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
+import type { CardData, CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, ResumeFrame } from "../../type"
 import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, resolveInOrder } from "../GameState"
 import { revertDestroyGroupUsage, revertOncePerTurn } from "../triggers"
 import { isOnceUsed, markOnceUsed } from "../oncePerTurn"
+import { levelStillMet } from "../levelRecheck"
 import { canExhaustNexus, costPayPlan, payCost } from "../EffectModules"
 import { currentLevel } from "../GameState"
 import { burstTenshoUnpayable } from "../keywords/tensho"
@@ -21,7 +22,7 @@ import { suspend } from "../GameState"
 import { exhaustNexus, exhaustSpirit } from "../state/exhaust"
 import { kyoshuLimitOf, kyoshuSelfExhaustSources, kyoshuUsedOf } from "../keywords/kyoshu"
 import { lifeLossAllowed } from "../lifeGate"
-import { canDiscardHand, effectiveBp, hasGlobalConstraint, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, refreshBlockedByRule, battlers } from "../../../../shared/rules"
+import { canDiscardHand, effectiveBp, hasGlobalConstraint, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, battlers } from "../../../../shared/rules"
 import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
 import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay } from "./bounce"
 import { removeCoresAchievableCountForPay, removeCoresKyokaBonus } from "./removeCores"
@@ -32,6 +33,8 @@ import { refreshOneOwnCandidates } from "./exhaustRefresh"
 import { summonFromHandFreeCandidateMatches } from "../summon"
 import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./moveCards"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
+import { braveCombineCandidates, combineOwnBraveCandidates } from "../../../../shared/summon"
+import { braveCombineOntoSelfCandidates } from "../../../../shared/rules/activation"
 import { normalReserveOf } from "../soulCore"
 import { bofuCountFor, findSpiritAny, millCapBonusFor } from "../EffectModules"
 import { pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice } from "../targeting"
@@ -77,7 +80,7 @@ export const PAYABLE_TYPES = [
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "soulCoreToTrash", "treatAsUnblocked", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "endAttackStepAfterBattle", "destroyBrave", "activateBurstIgnoringCondition",
-    "remainOnFieldSelf", "revealOpen",
+    "remainOnFieldSelf", "revealOpen", "combineOwnBrave", "skipHostUTrigger",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -91,6 +94,80 @@ function summonFromHandPayable(state: GameState, owner: PlayerId, self: CardInst
     if (candidates.length < n) return false
     const maintain = candidates.map((id) => summonMinCores(state, owner, getCard(id))).sort((a, b) => a - b).slice(0, n).reduce((a, b) => a + b, 0)
     return state.players[owner].reserve - n >= maintain
+}
+
+// N2（BS29-055-3・059-3）：ホスト自身の待機中の Uトリガーフレームを探す。
+// 形は2通り：(a) triggerBatch フレームのグループの中に残っている action フレーム、
+// (b) バッチを経ずに積まれた素の action フレーム。列の早い方を返す。
+// フレームの levelRecheck があれば、その Lv も満たしていること（Q2717）。
+// 探すホストは、合体中のブレイヴの合体先（バトル中ならアタッカーを優先）。
+// 循環を避けてここに置く：pay.ts が logic/uTrigger.ts を読むと、fieldEventTriggers 経由で pay.ts へ戻る循環になる。
+// 支払いの本体（logic/uTrigger.ts のハンドラ）はここの removePendingHostUTrigger を呼ぶ
+function skipHostUTriggerHost(state: GameState, owner: PlayerId, self: CardInstance | null): CardInstance | undefined {
+    if (self === null) return undefined
+    // 合体中のブレイヴの効果はホストを self として解決される（fireTrigger の entryFrame は
+    // ホストの instanceId を selfInstanceId にする）ため、self 自身が合体しているホストの
+    // 場合は self が「ホストの Uトリガー」の持ち主。ブレイヴ自身が self の経路では hostsOf で探す
+    if ((self.braveRefs ?? []).length > 0) return self
+    const hosts = hostsOf(state.players[owner], self)
+    if (hosts.length === 0) return undefined
+    const attackerId = state.battle?.attackerInstanceId
+    return hosts.find((h) => h.instanceId === attackerId) ?? hosts[0]
+}
+
+function locatePendingHostUTrigger(state: GameState, hostInstanceId: string): { remove: () => void } | null {
+    const isMatch = (frame: Extract<ResumeFrame, { kind: "action" }>): boolean => {
+        if (frame.action.type !== "uTrigger" || frame.selfInstanceId !== hostInstanceId) return false
+        if (frame.levelRecheck !== undefined && !levelStillMet(state, frame.levelRecheck)) return false
+        return true
+    }
+    for (let i = 0; i < state.resumeStack.length; i++) {
+        const frame = state.resumeStack[i]!
+        if (frame.kind === "triggerBatch") {
+            for (let g = 0; g < frame.groups.length; g++) {
+                const group = frame.groups[g]!
+                for (let j = 0; j < group.frames.length; j++) {
+                    const f = group.frames[j]!
+                    if (f.kind !== "action" || !isMatch(f)) continue
+                    return {
+                        remove: () => {
+                            group.frames.splice(j, 1)
+                            if (group.frames.length === 0) frame.groups.splice(g, 1)
+                            if (frame.groups.length === 0) {
+                                state.resumeStack.splice(i, 1)
+                                if (i < state.resumeInsertAt) state.resumeInsertAt--
+                            }
+                        },
+                    }
+                }
+            }
+        } else if (frame.kind === "action" && isMatch(frame)) {
+            return {
+                remove: () => {
+                    state.resumeStack.splice(i, 1)
+                    if (i < state.resumeInsertAt) state.resumeInsertAt--
+                },
+            }
+        }
+    }
+    return null
+}
+
+// pay の成立判定（CHECKER）が使う：待機中のホストの Uトリガーがあるか
+export function hasPendingHostUTrigger(state: GameState, owner: PlayerId, self: CardInstance | null): boolean {
+    const host = skipHostUTriggerHost(state, owner, self)
+    if (host === undefined) return false
+    return locatePendingHostUTrigger(state, host.instanceId) !== null
+}
+
+// 支払いの本体（logic/uTrigger.ts のハンドラ）が使う：列の早い待機中のホストの Uトリガーを1つ取り除き、そのホストを返す
+export function removePendingHostUTrigger(state: GameState, owner: PlayerId, self: CardInstance | null): CardInstance | null {
+    const host = skipHostUTriggerHost(state, owner, self)
+    if (host === undefined) return null
+    const found = locatePendingHostUTrigger(state, host.instanceId)
+    if (found === null) return null
+    found.remove()
+    return host
 }
 
 const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
@@ -128,6 +205,12 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     lendSelfThisTurn: () => true,
     // 『破壊時』の中で破壊を取り消して残る（BS25-009）：発生源自身が破壊待機中のときだけ払える
     remainOnFieldSelf: (_state, _owner, self) => self !== null && (self.waiting?.kind === "destroy" || self.waiting?.kind === "vanish"),
+    // skipHostUTrigger（BS29-055-3・059-3）：合体中のブレイヴのホストの Uトリガーが待機していること。
+    // 先に解決されてしまったら払えない（Q19363）。自動解決ではホストが先に解決するので払えない
+    skipHostUTrigger: (state, owner, self, action) => {
+        if (action.type !== "skipHostUTrigger") return false
+        return hasPendingHostUTrigger(state, owner, self)
+    },
     // 「このバトルが終了したとき、アタックステップを終了する」は予約するだけなので、いつでも成立する（SD10-015）
     endAttackStepAfterBattle: () => true,
     // peekOpponentHand：相手の手札が1枚以上あるか
@@ -172,6 +255,15 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         })
     },
     soulCoreToTrash: (state, owner, self, action) => action.type === "soulCoreToTrash" && soulCoreToTrashAllowed(state.players[owner].soulCore, action.from, self?.instanceId),
+    // combineOwnBrave：合体させられるブレイヴと合体先の組が1つでもあること
+    // （ブレイヴの候補はハンドラと同じ combineOwnBraveCandidates で見る）。
+    // hostSelf は発生源自身への合体だけを見る。通常形はブレイヴごとに合体先候補があるか
+    combineOwnBrave: (state, owner, self, action) => {
+        if (action.type !== "combineOwnBrave") return false
+        if (action.hostSelf) return self !== null && braveCombineOntoSelfCandidates(state, owner, self, action).length > 0
+        const hostOpts = { hostKinds: action.hostKinds, hostUncombinedOnly: action.hostUncombinedOnly }
+        return combineOwnBraveCandidates(state, owner, action).some((sp) => braveCombineCandidates(state, owner, sp.cardId, hostOpts).some((id) => id !== sp.instanceId))
+    },
     // discardUnder：発生源のスピリットの下に count 枚あること（BS19-X02）
     discardUnder: (state, owner, self, action) => action.type === "discardUnder" && self !== null && (self.underCards?.length ?? 0) >= action.count,
     setBurstFromHand: (state, owner) => {
@@ -179,10 +271,12 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // 自分自身に置くものは自分が場にいること。プレイヤーに掛ける制約（playerRule／battleLock）は対象を要らないので常に成立
     // target 未指定（相手のスピリットを1体指定する書き方）は、filter に合う相手のスピリットが1体以上いること
-    timedEffect: (state, owner, self, action, srcColors, srcType) => {
+    timedEffect: (state, owner, self, action, srcColors, srcType, eventTarget) => {
         if (action.type !== "timedEffect") return false
         if (action.target === "self") return self !== null
         if (action.target === "lastBuffed") return state.lastBpBuffTargetId !== undefined && findSpiritAny(state, state.lastBpBuffTargetId) !== null
+        // target:"event"（BS29-080-1）：解決中の出来事の主語がいること。主語が渡されていない経路では確かめられないので成立とする
+        if (action.target === "event") return eventTarget !== undefined ? findSpiritAny(state, eventTarget) !== null : true
         if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostZero")) return true
         const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
         if (filter.kinds === undefined) {
@@ -444,6 +538,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     lifeCrush: "相手のライフを減らせない",
     treatAsUnblocked: "ブロックしたスピリットがいない",
     destroyBrave: "破壊できる合体中のブレイヴがない",
+    skipHostUTrigger: "待機中のUトリガーがない",
     repeatBurstEffect: "もう1度発揮できるバースト効果がない",
     revealOpen: "デッキにオープンできるカードがない",
 }

@@ -9,7 +9,7 @@ import type { CardPick } from "../server/src/types/effectAction"
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
-import { noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers } from "./rules"
+import { noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers } from "./rules"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
 // 走査し、レベル有効な costMod のうち条件（colorFilter・cardType・side・phaseTurn。すべて省略時は
@@ -783,10 +783,20 @@ export function cardMatchesSummonPick(c: CardData, pick: CardPick): boolean {
 function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData): { color: Color | "summoned" | Color[]; n: number }[] {
     const out: { color: Color | "summoned" | Color[]; n: number }[] = []
     if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") return out
+    // BS29-070【スピリットソウル】無効化（suppressSpiritSoul）：両陣営の発生源を見て、有効な上限の最大値を取る。
+    // 上限以下のコストのスピリットの symbolWhenSummoning は「無いものとして扱う」（Q22651。自分の側にも効く）
+    let suppressMax: number | undefined
+    hasGlobalConstraint(board, "suppressSpiritSoul", (effect) => {
+        if (effect.constraint.type === "suppressSpiritSoul") {
+            suppressMax = Math.max(suppressMax ?? 0, effect.constraint.maxCost)
+        }
+        return false
+    })
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "symbolWhenSummoning") continue
+            if (suppressMax !== undefined && card(source.cardId).type === "spirit" && instBaseCost(source) <= suppressMax) continue
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.ownMainStepOnly && (board.phase !== "main" || board.turnPlayer !== pid)) continue
             if (effect.team !== undefined && !cardHasTeam(cardData, effect.team)) continue
@@ -867,25 +877,35 @@ export function effectiveCost(
     const totalCost = baseCost + costModTotal(board, pid, cardData, true) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo)
     let base: number
     {
+        // handReductionVoidForPid（BS19-078「相手の手札にある〜」）：該当カードの軽減シンボルすべてを
+        // 無いものとして扱う（消去）。文言どおり手札のカードだけが対象なので、fromHand のときだけ効く
+        // （トラッシュの【不死】やデッキ・バーストから出すときは消えない）
+        const handVoid = fromHand
+            ? timedPlayerRules(board, pid).find(
+                  (c) =>
+                      c.type === "handReductionVoidForPid" &&
+                      (c.cardType === undefined || c.cardType === cardData.type) &&
+                      (c.keywordExclude === undefined || !cardData.effects.some((e) => (e as { keyword?: Keyword }).keyword === c.keywordExclude)),
+              )
+            : undefined
         // handReductionColorAsForPid（BS12-042ヒノキ・ゴレムLv1）：このターンの間、手札にある該当カード種別の
         // 軽減シンボルすべてを指定色1色として扱う（printed reduction の色を置き換え。件数は変えない）
-        // handReductionVoidForPid（BS19-078）：該当カードの軽減シンボルすべてを無いものとして扱う（消去）
-        const handVoid = timedPlayerRules(board, pid).find(
-            (c) =>
-                c.type === "handReductionVoidForPid" &&
-                (c.cardType === undefined || c.cardType === cardData.type) &&
-                (c.keywordExclude === undefined || !cardData.effects.some((e) => (e as { keyword?: Keyword }).keyword === c.keywordExclude)),
-        )
         const handColorOverride = timedPlayerRules(board, pid).find(
             (c) => c.type === "handReductionColorAsForPid" && c.cardType === cardData.type,
         )
-        const baseReduction = handVoid
-            ? []
-            : handColorOverride && "color" in handColorOverride
-              ? cardData.reduction.map(() => handColorOverride.color)
-              : cardData.reduction
+        const baseReduction =
+            handColorOverride && "color" in handColorOverride
+                ? cardData.reduction.map(() => handColorOverride.color)
+                : cardData.reduction
         const grantedReduction = reductionGrantSymbols(board, pid, cardData, fromHand)
-        const reductionColors = [...baseReduction, ...grantedReduction.extra]
+        // handReductionVoidForPid（BS19-078）と handReductionVoid（BS29-069「お互いの手札にある〜」）：
+        // 該当カードの軽減シンボルを無いものとして扱う。印刷だけでなく、効果で付与された軽減シンボルも
+        // 対象（2026-12-09 ユーザー確認）。どちらも手札のカードだけに効くので fromHand のときだけ。
+        // handReductionVoid は excludeSymbols にある色だけを残す（白/青は残る）。両方掛かれば両方落とす
+        const voidKept = fromHand ? handReductionVoidFor(board, cardData) : null
+        const reductionColors = (handVoid ? [] : [...baseReduction, ...grantedReduction.extra]).filter(
+            (s) => voidKept === null || voidKept.includes(s),
+        )
         const reductionBlocked =
             (cardData.type === "magic" && hasMagicRestriction(board, pid, "noReductionOpponent")) ||
             // 器AZ：発生源の持ち主の相手は、ネクサス配置時に軽減シンボルによる軽減ができない（BS13-069）

@@ -82,6 +82,7 @@ export type FieldEvent =
     | "ownBunshinPlaced" // 自分の【分身】で分身スピリットが場に置かれたとき（召喚ではないので ownSpiritSummoned は起きない。Q789）。**self には置かれた分身スピリットが渡る**。BS23-019
     | "opponentSpiritCoresToReserve" // 自分の効果（sourceTypes で種別を指定。省略時はスピリット/ブレイヴ）で、相手のスピリットのコアがリザーブに置かれたとき。**self にはコアを取られたスピリットが渡る**。取られた体ごとに発火する（BS22-058）
     | "opponentSpiritCoresEmptied" // 自分のスピリット/ブレイヴの効果の解決で、相手のスピリットのコアが0個になったとき（効果1回の解決につき1回。2体同時に0個でも1回）。removeCores が、効果の持ち主のフィールドへ発火。**self にはコアが0個になったスピリットが渡る**（この時点で消滅済みのこともある）。BS20-017
+    | "cardPlacedUnderOpponent" // カードが相手のスピリット/アルティメットの下に置かれたとき。**self には置かれた先のスピリット/アルティメットが渡る**。発火先は置かれた先の持ち主から見た相手のフィールド（placeUnder で相手の場に置いたときは置いた側、placeUnderSelf で自分の場に置いたときはその相手）。BS29-067
     | "opponentSpiritVanished" // 自分のコア除去効果で相手のスピリットが消滅したとき（維持コア割れの待機に入ったとき。原因は消滅待機の coreRemoval に載せて運ぶ）。消滅の列の中で解決するので、解決する時点で同時の消滅待機が1つも残っていなければ発揮しない（CONFIRMED_RULES 2026-11-26）。同時の消滅グループにつき1回（Q22561 と同じ形）。BS24-064
     | "anySpiritVanished" // 両陣営どちらかのスピリット/アルティメットが、原因を問わず消滅したとき（維持コア割れ・コストの支払い・効果）。subjectSide＝消滅した側。同時の消滅グループにつき1回（perDestroyed なら1体ごと）で、解決する時点でグループの消滅待機が1つも残っていなければ発揮しない（Q22561・CONFIRMED_RULES 2026-11-26）。eventCount＝消滅した個体の下のカードの枚数（repeatPerCount で「1枚につき」）。vanishedBy:"ownerAction"＝その持ち主自身の行動（コストの支払い・自分の効果）による消滅だけ。BS27-063・BS27-071
     | "ownUltimateDeckMilledMagic" // 自分のアルティメットの「デッキ破棄効果」で、相手のデッキからマジックカードが破棄されたとき（millDeck から発火。eventCount＝破棄されたマジックの枚数。Uトリガーの「置く」は millDeck を通らないので含まない C2。BS24-056・BS24-078）

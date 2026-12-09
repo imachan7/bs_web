@@ -279,7 +279,11 @@ export function removeCoresAchievableCountForPay(
             : action.count
 
     if (action.from?.includes("life")) {
-        if (action.side !== "own" || typeof countSpec !== "number") return 0
+        if (action.side !== "own") return 0
+        // count:"any" は効果として好きなだけ置く形（BS29-X08）。コストの床（ライフは0にならない）は掛からないので、
+        // 効果として減らせる量がそのまま置ける上限になる
+        if (action.count === "any") return lifeLossAllowed(state, { pid: owner, amount: state.players[owner].life, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
+        if (typeof countSpec !== "number") return 0
         return canPayLife(state, lifeCostQuery(owner, countSpec, self)) ? state.players[owner].life : 0
     }
 
@@ -790,10 +794,14 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     const candidatesOf = (): RemoveSource[] =>
         spreadCandidatesFor(ctx, pids, from, filter, action.leaveAtLeast, to).filter((c) => c.inst === undefined || decidedIds.includes(c.inst.instanceId))
 
-    const step = (left: number, excludeIds: string[]): void => {
+    // targets（【分散】が立てる）＝選べるスピリットの体数の上限。無いときは上限なし（従来どおり）。
+    // 実際にコアを取れたスピリットの個体 id を spreadBodiesUsed で持ち回り、上限に達したら新しいスピリットは候補に出さない
+    const bodyCap = action.targets
+    const step = (left: number, excludeIds: string[], usedBodies: string[]): void => {
         if (state.winner || left <= 0) return
+        const capReached = bodyCap !== undefined && usedBodies.length >= bodyCap
         const candidates = candidatesOf().filter(
-            (c) => !excludeIds.includes(sourceIdOf(c)),
+            (c) => !excludeIds.includes(sourceIdOf(c)) && (!capReached || c.kind !== "spirit" || usedBodies.includes(c.inst!.instanceId)),
         )
         if (candidates.length === 0) return
         // 候補が1つなら選ぶ余地が無いので聞かない（「リザーブのコアすべて」で個数ぶん確認が出ないように）
@@ -804,7 +812,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
                 `${sourceName}のコア除去：コアを取り除く場所を選んでください${Number.isFinite(left) ? `（あと${String(left)}個）` : ""}`,
                 candidates.map(sourceIdOf),
                 false,
-                continueWith(ctx, { ...action, spreadRemaining: left, excludeIds }),
+                continueWith(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies }),
                 self,
                 "target",
                 undefined,
@@ -815,14 +823,15 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         // どちらの陣営からでも選べるときは、奪う側の得になる相手側を優先する
         const oppSide = candidates.filter((c) => c.pid !== chooserPid)
         const picked = pickAutoSource(state, drainPid === undefined && oppSide.length > 0 ? oppSide : candidates, hurting)
-        const floorPay = picked.kind === "spirit" ? floorPayFor(ctx, { ...action, spreadRemaining: left, excludeIds }, picked.pid, picked.inst!, 1) : false
+        const floorPay = picked.kind === "spirit" ? floorPayFor(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies }, picked.pid, picked.inst!, 1) : false
         if (floorPay === "asked") return
-        const vanishPay = picked.kind === "spirit" && floorPay !== true ? vanishPayFor(ctx, { ...action, spreadRemaining: left, excludeIds }, picked.pid, picked.inst!, 1) : undefined
+        const vanishPay = picked.kind === "spirit" && floorPay !== true ? vanishPayFor(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies }, picked.pid, picked.inst!, 1) : undefined
         if (vanishPay === "asked") return
-        const soul = picked.kind === "spirit" ? soulFor(ctx, { ...action, spreadRemaining: left, excludeIds }, picked.pid, picked.inst!, to) : false
+        const soul = picked.kind === "spirit" ? soulFor(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies }, picked.pid, picked.inst!, to) : false
         if (soul === "asked") return
         const taken = takeOneFromSource(ctx, picked, to, soul, floorPay === true, vanishPay)
-        step(left - (taken > 0 ? 1 : 0), taken > 0 ? excludeIds : [...excludeIds, sourceIdOf(picked)])
+        const nextUsed = taken > 0 && picked.kind === "spirit" && !usedBodies.includes(picked.inst!.instanceId) ? [...usedBodies, picked.inst!.instanceId] : usedBodies
+        step(left - (taken > 0 ? 1 : 0), taken > 0 ? excludeIds : [...excludeIds, sourceIdOf(picked)], nextUsed)
     }
 
     // 対話の再入：選ばれた1つから1個取り、続きを解決する
@@ -830,6 +839,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     if (action.spreadRemaining !== undefined && reTarget !== undefined) {
         const candidates = candidatesOf()
         const chosen = candidates.find((c) => sourceIdOf(c) === reTarget)
+        let usedBodies = action.spreadBodiesUsed ?? []
         let taken = 0
         if (chosen) {
             const floorPay = chosen.kind === "spirit" ? floorPayFor(ctx, action, chosen.pid, chosen.inst!, 1) : false
@@ -839,17 +849,18 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             const soul = chosen.kind === "spirit" ? soulFor(ctx, action, chosen.pid, chosen.inst!, to) : false
             if (soul === "asked") return
             taken = takeOneFromSource(ctx, chosen, to, soul, floorPay === true, vanishPay)
+            if (taken > 0 && chosen.kind === "spirit" && !usedBodies.includes(chosen.inst!.instanceId)) usedBodies = [...usedBodies, chosen.inst!.instanceId]
         }
         // 取れたときだけ残り回数を減らす。0個しか取れなかった場合、取り元が床・空で取り尽くして
         // いたなら回数を消費せず除外して同じ残り回数で続ける（#857。候補が尽きれば step 側で終わる）。
         // 全止めの保護で止められた場合は、従来どおり選んだ分を消費する
-        if (taken > 0) step(action.spreadRemaining - 1, action.excludeIds ?? [])
+        if (taken > 0) step(action.spreadRemaining - 1, action.excludeIds ?? [], usedBodies)
         else if (chosen && sourceExhausted(ctx, chosen, action.leaveAtLeast, to)) {
-            step(action.spreadRemaining, [...(action.excludeIds ?? []), sourceIdOf(chosen)])
-        } else step(action.spreadRemaining - 1, action.excludeIds ?? [])
+            step(action.spreadRemaining, [...(action.excludeIds ?? []), sourceIdOf(chosen)], usedBodies)
+        } else step(action.spreadRemaining - 1, action.excludeIds ?? [], usedBodies)
         return
     }
-    step(totalWanted, action.excludeIds ?? [])
+    step(totalWanted, action.excludeIds ?? [], action.spreadBodiesUsed ?? [])
 }
 
 // ============ downTo（number／equalize） ============
@@ -932,7 +943,8 @@ const resolveAny = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         log(state, `${sourceName}：コアを置かなかった。`)
         return
     }
-    dispatchByTarget(ctx, { ...rest, count: n, kyokaSettled: true }) // n は選択で決まった数。【強化】の加算対象にしない
+    // 自分のライフを好きなだけ置く形は、コストでなく効果として置く（lifeAsEffect。BS29-X08）
+    dispatchByTarget(ctx, { ...rest, count: n, kyokaSettled: true, ...(rest.from?.includes("life") ? { lifeAsEffect: true as const } : {}) }) // n は選択で決まった数。【強化】の加算対象にしない
 }
 
 const removeCoresHandler: ActionHandler<"removeCores"> = (ctx, action0) => {
@@ -992,6 +1004,21 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
     const { state, owner, opp, sourceName, self } = ctx
     const count = resolvedCount(ctx, action, owner)
     const player = state.players[owner]
+    // 効果として置く形（count:"any" で選んだ数。lifeAsEffect。BS29-X08）：コストの床は掛からず0まで置ける。
+    // 原因は効果として記録し、ライフ0の勝敗は settleLifeZero に任せる（特例は作らない）
+    if (action.lifeAsEffect) {
+        const n = typeof count === "number" ? lifeLossAllowed(state, { pid: owner, amount: count, cause: "effect", actorPid: owner, sourceType: ctx.srcType, sourceInstance: self ?? undefined }) : 0
+        if (n <= 0) {
+            log(state, `${sourceName}：ライフのコアを置けないため発動しなかった。`)
+            state.effectFizzled = true
+            return
+        }
+        player.life -= n
+        recordLifeLoss(state, owner, n, self, "effect")
+        depositTo(state, owner, action.to ?? "trash", n, "ライフ")
+        if (settleLifeZero(state, owner) !== "lost" && n > 0) fireFieldEventTriggers(state, owner, "ownLifeLost")
+        return
+    }
     if (action.side !== "own" || typeof count !== "number" || player.life < count || !canPayLife(state, lifeCostQuery(owner, count, self))) {
         log(state, `${sourceName}：ライフのコアを置けないため発動しなかった。`)
         state.effectFizzled = true

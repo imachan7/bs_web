@@ -3,7 +3,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId } from "../../type"
 import { currentLevel, getCard } from "../GameState"
-import { bravesOf, effectActiveAtLevel, battlers, timedKeywords } from "../../../../shared/rules"
+import { bravesOf, effectActiveAtLevel, battlers, hostKindOf, timedKeywords } from "../../../../shared/rules"
 import { continuousKeywordGrantCount } from "../EffectModules"
 
 // 持ち主のフィールドに kyoshuOnBlock（BS07蹴撃の戦場跡Lv2）が有効な発生源があるか。
@@ -31,7 +31,12 @@ export function kyoshuLimitOf(state: GameState, owner: PlayerId, self: CardInsta
     for (const src of [self, ...bravesOf(state.players[owner], self)]) {
         const srcLevel = currentLevel(src).level
         const entry = getCard(src.cardId).effects.find(
-            (e) => e.kind === "keyword" && e.keyword === "kyoshu" && effectActiveAtLevel(e.levels, srcLevel),
+            (e) =>
+                e.kind === "keyword" &&
+                e.keyword === "kyoshu" &&
+                effectActiveAtLevel(e.levels, srcLevel) &&
+                // ブレイヴ側の hostKinds は合体先の種別が合うときだけ数える（spiritHasKeyword の合流と同じ読み。Q20486）
+                (src === self || e.hostKinds === undefined || e.hostKinds.includes(hostKindOf(state, owner, self))),
         )
         if (entry && entry.kind === "keyword") staticLimit = Math.max(staticLimit, entry.count ?? 1)
     }
