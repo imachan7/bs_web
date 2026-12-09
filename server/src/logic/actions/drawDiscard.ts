@@ -76,17 +76,20 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
         if (action.side !== "both" && action.nth === undefined) {
             const dd = drawDoubleCostSource(state, owner, srcType)
             if (dd && count > 0) {
-                if (typeof action.drawDoublePaid === "string") paidInstanceId = action.drawDoublePaid
-                else if (action.drawDoublePaid !== "declined" && action.drawDoublePaid !== "asking" && !state.interactiveTargets) {
-                    exhaustNexus(state, owner, dd, owner, srcType)
-                    log(state, `${getCard(dd.cardId).name}を疲労させ、ドロー枚数を倍にする。`)
-                    paidInstanceId = dd.instanceId
-                } else if (action.drawDoublePaid === "asking") {
+                // "asking" は文字列でもあるので、払い済みの instanceId を読む分岐より先に見る。
+                // 順序が逆だと「疲労させて倍にする」と答えても paidInstanceId="asking" になって倍化せず、
+                // この分岐が到達不能になる（BS24-094 の対話時の倍化が効かない既存バグ。#869）
+                if (action.drawDoublePaid === "asking") {
                     if (ctx.chosenOption === "疲労させて倍にする") {
                         exhaustNexus(state, owner, dd, owner, srcType)
                         log(state, `${getCard(dd.cardId).name}を疲労させ、ドロー枚数を倍にする。`)
                         paidInstanceId = dd.instanceId
                     }
+                } else if (typeof action.drawDoublePaid === "string") paidInstanceId = action.drawDoublePaid
+                else if (!state.interactiveTargets) {
+                    exhaustNexus(state, owner, dd, owner, srcType)
+                    log(state, `${getCard(dd.cardId).name}を疲労させ、ドロー枚数を倍にする。`)
+                    paidInstanceId = dd.instanceId
                 } else if (state.interactiveTargets) {
                     requestChoice(state, owner, `${getCard(dd.cardId).name}を疲労させてドロー枚数を倍にしますか？`, [], false, { ...action, drawDoublePaid: "asking" }, self, "option", ["疲労させて倍にする", "しない"])
                     return

@@ -432,11 +432,16 @@ export function fieldCardEl(
         }
         if (view.pendingChoice.candidates.includes(inst.instanceId)) {
             el.classList.add("targetable", "clickable")
-            // トグル選択（予算内で好きなだけ破壊する）で、いま選ばれているもの。
-            // 候補のまま残っているので、もう一度押すと選択が外れる
-            if (view.pendingChoice.selectedIds?.includes(inst.instanceId)) {
-                el.classList.add("choice-selected")
-            }
+        }
+        // トグル選択・複数順次選択（pickTargets）で、いま選ばれているもの。
+        // 順次選択では選択済みを candidates から外すため、candidates の外で判定する
+        if (view.pendingChoice.selectedIds?.includes(inst.instanceId)) {
+            el.classList.add("choice-selected")
+            const badge = document.createElement("div")
+            badge.className = "choice-selected-badge"
+            badge.textContent = "✓"
+            badge.setAttribute("aria-label", "選択中")
+            el.appendChild(badge)
         }
         return el
     }

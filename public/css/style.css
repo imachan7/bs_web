@@ -351,6 +351,17 @@ button:active {
 #btn-take-life:hover {
     background: #f87171;
 }
+#action-buttons #btn-cancel-target,
+#action-buttons #btn-skip-choice {
+    background: rgba(239, 68, 68, 0.22);
+    border: 1.5px solid var(--danger);
+    color: #fff;
+}
+#action-buttons #btn-cancel-target:hover,
+#action-buttons #btn-skip-choice:hover {
+    background: var(--danger);
+    color: #fff;
+}
 
 /* ---- 盤面 ---- */
 #board {
@@ -1115,9 +1126,32 @@ button:active {
     .card.targetable:not(.choice-selected) { animation: target-pulse 1.2s ease-in-out infinite; }
 }
 @keyframes target-pulse { 50% { outline-color: rgba(34, 211, 238, 0.35); } }
+.card.choice-selected, .spirit-zone .card.choice-selected,
 .card.targetable.choice-selected, .spirit-zone .card.targetable.choice-selected {
-    outline-color: #fff;
-    box-shadow: 0 0 14px rgba(255, 255, 255, 0.6);
+    outline: 3px solid var(--warning, #f59e0b);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #000, 0 0 14px rgba(245, 158, 11, 0.75);
+}
+/* 複数選択で既に選んだカードの右上角に置く「✓」の丸印（Lv・BP・コア数・コスト・シンボルに重ねず、白を含む全6色で埋もれないようにする） */
+.choice-selected-badge {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--warning, #f59e0b);
+    color: #000;
+    border: 2px solid #000;
+    font-size: 13px;
+    font-weight: 900;
+    line-height: 1;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    pointer-events: none;
+    z-index: 11;
 }
 
 .card.awaken-target {
@@ -1804,6 +1838,13 @@ button:active {
         height: 22px;
         font-size: 12px;
     }
+    .choice-selected-badge {
+        top: -5px;
+        right: -5px;
+        width: 17px;
+        height: 17px;
+        font-size: 11px;
+    }
     .player-info {
         font-size: 10px;
     }
@@ -1932,8 +1973,8 @@ button:active {
     border: 1px solid #3a3f4e;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
 }
-/* 召喚・使用の途中（「対象選択をやめる」が出ている間）は、アタックステップへ・ターン終了を出さない（押す場面がない。スマホと同じ） */
-#game:has(#btn-cancel-target:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn) { display: none; }
+/* 召喚・使用の途中（「対象選択をやめる」または選択肢が出ている間）は、アタックステップへ・ターン終了を出さない（押す場面がない。スマホと同じ） */
+#game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn) { display: none; }
 /* 支払いの画面は背が高いので、右の列を上下中央でなく盤面の上端から並べ、入りきらなければ列の中でスクロールする（中央寄せだと「対象選択をやめる」が画面の上へはみ出した） */
 @media (min-width: 769px) {
     #action-buttons-container:has(#choice-options .pay-sheet) { top: 8px; transform: none; max-height: calc(100vh - 24px); overflow-y: auto; }
@@ -2782,6 +2823,12 @@ body:has(#notice-banner:not(.hidden)) {
 .card.rested.heavy-rested:not([data-side="opp"]):not(.has-art) > .name {
     transform: rotate(180deg);
 }
+/* 複数選択の「✓」丸印は相手カード（180度回転）・疲労（±90度回転）でも正位置を保つ */
+.card[data-side="opp"]:not(.rested) > .choice-selected-badge,
+.card[data-side="opp"]:not(.has-art):not(.rested) > .choice-selected-badge { transform: rotate(180deg); }
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .choice-selected-badge { transform: rotate(-90deg); }
+.card[data-side="opp"].rested:not(.heavy-rested) > .choice-selected-badge { transform: rotate(90deg); }
+.card.rested.heavy-rested:not([data-side="opp"]) > .choice-selected-badge { transform: rotate(180deg); }
 
 /* 画像表示の能力値の枠（.card-overlay）は、自分のカードと同じくカードの文字欄（回した後は見た目の上半分）に置き、イラストに重ねない。
    枠だけ逆回転して文字を正位置にし、文字は外側（見た目の上端）に寄せる（2026-11-17 ユーザー指摘：イラストと重なっていた） */

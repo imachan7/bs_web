@@ -6,7 +6,7 @@ import type { CardInstance, EffectAction, EffectDef, PlayerId } from "../../type
 import { getCard, log, opponentOf, suspend } from "../GameState"
 import { attachBrave, destroyCombinedBrave, destroyCombinedBraves, detachBraveByEffect, detachBraveByOwnerChoice, fireCombinedAttackTrigger, instanceSymbolCount, refreshSpirit, requestChoice, requestActivationConfirm, resolveAction, recordTimed } from "../EffectModules"
 import { bravesOf, currentLevel, effectActiveAtLevel, isInBattle, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, battlers } from "../../../../shared/rules"
-import { flushBraveKeeps } from "../brave"
+import { flushBraveKeeps, maybeAskBattleContinue } from "../brave"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { affectableBraves, destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
@@ -592,6 +592,14 @@ const detachBraveHandler: ActionHandler<"detachBrave"> = (ctx, action) => {
     }
 }
 
+// 「どちらでバトルを継続しますか」を再開スタックから聞く（内部専用）。
+// 残した直後に別の選択待ちが立っていたため maybeAskBattleContinue が積んだもの。
+// 再開時に条件を改めて確認する（maybeAskBattleContinue がバトルの継続・場に残る候補・2つ以上を確かめる）
+const askBraveBattleContinueInternalHandler: ActionHandler<"askBraveBattleContinueInternal"> = (ctx, action) => {
+    const { state } = ctx
+    maybeAskBattleContinue(state, { pid: action.pid, wasAttacker: action.role === "attacker", wasBlocker: action.role === "blocker", hostInstanceId: action.hostInstanceId, keptIds: action.keptIds }, false)
+}
+
 const handlers = {
     destroyBrave: destroyBraveHandler,
     combineOwnBrave: combineOwnBraveHandler,
@@ -599,6 +607,7 @@ const handlers = {
     borrowCombinedAttackEffect: borrowCombinedAttackEffectHandler,
     detachBrave: detachBraveHandler,
     detachOpponentBrave: detachOpponentBraveHandler,
+    askBraveBattleContinueInternal: askBraveBattleContinueInternalHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

@@ -205,6 +205,7 @@
        大きい画面で大きくすると手札と釣り合わなかった（2026-11-24 ユーザー決定）。画面が高いぶんは欄（--zone-h）を高くして、段を増やせるようにする。
        並べ方は ui/spiritLayout.ts が実際の幅を測って data-rows に入れる："1"〜"N"＝その段数（個数で均等。相手側は段の順が逆で、先頭の段が中央寄り）、
        "vscroll"＝入る段数で入らないとき。段は自然に折り返し、欄の中を縦にスクロールする（2026-11-25 ユーザー決定。以前は重ねて1段の横スクロール）。
+       横の間隔を広げた。カードの大きさは変えない。2026-12-09 ユーザー決定（値はこの CSS の column-gap だけに持ち、spiritLayout.ts は getComputedStyle で読む）。
        --pf は絵やコストバッジがはみ出す側の余白、--pn は反対側。--br-top は合体ブレイヴの絵を段の上へ出してよい量。段は中央の帯の側から詰める */
     .spirit-zone {
         --sp-w: var(--card-w);
@@ -215,7 +216,7 @@
         flex-wrap: wrap;
         align-content: flex-start;
         align-items: flex-start;
-        gap: 0 6px;
+        gap: 0 11px;
         height: var(--zone-h);
         min-height: 0;
         padding: var(--pf) 6px var(--pn);
@@ -252,7 +253,7 @@
        境界はそれぞれの色の縁で分かる。2枚の高さの合計を1枚のときと同じにする（高くするとスピリットの Lv・BP にかかった）。
        絵はイラストの真ん中を切り取る（-95% はイラストの中心を枠の中心に合わせる値）。幅は1枚のときと同じなので、右の余白も同じ */
     :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .brave-combined-box:has(> .brave-combined:nth-child(2)) > .brave-combined.has-brave-art { position: relative; left: 0; top: 0; aspect-ratio: 295 / 115; }
-    :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .brave-combined-box:has(> .brave-combined:nth-child(2)) > .brave-combined.has-brave-art > .brave-art { top: -95%; }
+    :root[data-brave="art"] .spirit-zone .brave-combined-box:has(> .brave-combined:nth-child(2)) > .brave-combined.has-brave-art > .brave-art { top: -95%; }
     :root[data-brave] .spirit-zone .brave-combined-box:has(> .has-brave-art) { top: calc(var(--br-top) * -1); }
     :root[data-brave] .spirit-zone .brave-combined.has-brave-art { max-height: calc(var(--sp-h) + var(--br-top)); }
     :root[data-brave] .spirit-zone:has(.has-brave-art) { padding-top: var(--pf); }
@@ -416,7 +417,7 @@
     #action-buttons { flex-direction: column; gap: 6px; }
     /* 召喚・使用の途中（支払い・対象選択など「対象選択をやめる」が出ている間）と、下の欄を開いている間は、アタックステップへ・ターン終了を出さない。
        その場で押す場面がなく、狭い画面で欄や支払いのボタンの場所を取っていた（2026-11-24 ユーザー指摘） */
-    #game:has(#btn-cancel-target:not(.hidden), #card-dock:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn) { display: none; }
+    #game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden), #card-dock:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn) { display: none; }
     #action-buttons button { padding: 8px 6px; font-size: 13px; width: 100%; white-space: normal; }
     /* 増減式の選択（置くコアの数など）。選択肢は画面下の横幅いっぱいに出すので「− 文面 ＋」を1行に並べ、−／＋ は押しやすい大きさにする
        （右の細い列に並べていたときは文面が −／＋ に重なって読めなかった。2026-11-24 ユーザー指摘） */
@@ -512,12 +513,14 @@
 }
 /* 背の低い画面はカードが小さく（375×667 で47px）、ブレイヴを右半分に重ねると Lv・BP の文字にかかった。重ねるのは右端の2割にし、そのぶん右を空ける */
 @media (max-width: 768px) and (max-height: 700px) {
+    .spirit-zone { gap: 0 14px; }
     :root[data-brave] .spirit-zone .card:not(.rested) > .brave-combined-box:has(> .has-brave-art) { left: calc(100% - var(--sp-w) * 0.2); }
     .spirit-zone .card.has-brave:not(.rested) { margin-right: calc(var(--sp-w) * 0.8 + 3px); }
     #opponent-area .spirit-zone .card.has-brave:not(.rested) { margin-right: 0; margin-left: calc(var(--sp-w) * 0.8 + 3px); }
 }
 /* SE（カード38px）は BP の数字がカードの幅いっぱいになるので、ブレイヴは重ねずに右へ並べる */
 @media (max-width: 768px) and (max-height: 666px) {
+    .spirit-zone { gap: 0 16px; }
     :root[data-brave] .spirit-zone .card:not(.rested) > .brave-combined-box:has(> .has-brave-art) { left: calc(100% + 2px); }
     .spirit-zone .card.has-brave:not(.rested) { margin-right: calc(var(--sp-w) + 5px); }
     #opponent-area .spirit-zone .card.has-brave:not(.rested) { margin-right: 0; margin-left: calc(var(--sp-w) + 5px); }

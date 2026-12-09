@@ -180,7 +180,15 @@ export function fireSummonTrigger(
 // 付与された『召喚時』（継続付与・この個体への一時付与）があるか。効果の中の召喚で、誘発しない件を列に積まないための先読み
 export function hasGrantedSummonTrigger(state: GameState, owner: PlayerId, inst: CardInstance): boolean {
     if (collectGrantedTriggerActions(state, owner, inst, "onSummon", undefined, undefined).length > 0) return true
-    return timedContentsOn(state, inst).some((g) => g.type === "grantTrigger" && firesAt(g, "onSummon", sideOf("onSummon", undefined), headingRewritesOn(state, owner, inst)))
+    if (timedContentsOn(state, inst).some((g) => g.type === "grantTrigger" && firesAt(g, "onSummon", sideOf("onSummon", undefined), headingRewritesOn(state, owner, inst)))) return true
+    // 別カードの誘発エントリを借りたもの（grantEntry。イリテバン #505）：fireTrigger の entries に
+    // 入るので、ここで見ないと fireSummonSequence の else 分岐で効果の中でも即解決されてしまう（#885 C）
+    return timedContentsOn(state, inst).some(
+        (g) =>
+            g.type === "grantEntry" &&
+            "cardId" in g &&
+            getCard(g.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === "onSummon" && entryActive(state, owner, inst, e, currentLevel(inst).level)),
+    )
 }
 
 // 「ターンに1回」の消費を戻す（発揮しなかったと分かったとき）。GameEngine の revertActivatedUse の誘発版

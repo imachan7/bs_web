@@ -8,7 +8,8 @@ import { isSelfInBattle, magicEffectiveColors } from "../../../../shared/cost"
 import { magicConditionFailure } from "../../../../shared/magicCondition"
 import { effectSources } from "../../../../shared/rules"
 import { resolveAction } from "../EffectModules"
-import { hasPendingFramesOfEffect, settleDerived } from "../derivedSettle"
+import { hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation, settleDerived } from "../derivedSettle"
+import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
 import { markPayConfirmed } from "../actions/pay"
 import { decideMagicUsedTriggers, runMagicUsedTriggers } from "./usedTriggers"
 import type { ActionHandler } from "../actions/types"
@@ -80,7 +81,7 @@ function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, t
                 prompt: `${getCard(repeatSource.cardId).name}：${getCard(cardId).name}の効果をもう1度発揮しますか？`,
                 candidates: [],
                 options: MAGIC_REPEAT_OPTIONS,
-                optional: true,
+                optional: false,
                 magicRepeat: {
                     casterPid: owner,
                     cardId,
@@ -285,7 +286,31 @@ export function runMagicActions(
         if (prevHold !== undefined) state.holdDerivedFor = prevHold
         else delete state.holdDerivedFor
     }
-    if (!state.pendingChoice && !hasPendingFramesOfEffect(state, effectId)) settleDerived(state, effectId)
+    if (!state.pendingChoice && !hasPendingFramesOfEffect(state, effectId)) {
+        // マジックの効果を解決し終えた後・誘発の前に分離する（#885。resolveAction の出口と同じ時点）。
+        // 効果の中で使うマジックも1つの効果として扱い、その終わりで分離する（2026-12-09 ユーザー決定・#889）。
+        // 外側の効果の残りの手で条件が崩れた分は、外側の効果の出口が受け持つ。選択待ちで止まっている間は、
+        // 再開したエントリの出口が受け持つ。税ありの経路は、効果の外で使うとき resolveAction の中で
+        // 新しい effectId が発行され、その出口で分離・settleDerived が済んでいる。効果の中で使うときは
+        // その出口は一番外側ではないので何もせず、ここが受け持つ。どちらも二重実行にはならない
+        // （分離は条件を満たしたものが無ければ何もしない）
+        if (!state.winner) {
+            separateBravesLostCondition(state)
+            separateBravesOverLimit(state)
+        }
+        // 分離の確認が立ってここで settleDerived が見送られる場合、答えの後に派生を
+        // 「マジックを使用したとき」の誘発より先に解決するため、フレームとして積む
+        // （PR #886 レビュー指摘。resolveAction の出口と同じ形）。
+        // 外側の if でブロック入口の pendingChoice が無いことを確認済みのため、ここで立って
+        // いる選択は分離呼び出しが立てたものに限る。resolveAction の出口のような直前の選択
+        // との比較は不要
+        if (state.pendingChoice && !state.winner) {
+            pushSettleDerivedAfterSeparation(state, effectId, owner)
+        }
+        // 分離の確認が立ったら、誘発はその答えの後に回す（resolveAction の出口と同じ）。
+        // 確定の直後の分離も行う（separateAfterCommit）。効果の中で使うマジックも同じ
+        if (!state.pendingChoice) settleDerived(state, effectId, undefined, true)
+    }
 }
 
 // このフラッシュタイミングで相手が直前に使用したマジックの効果を、自分が使用したものとして

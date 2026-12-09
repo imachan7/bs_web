@@ -204,6 +204,14 @@ export interface PendingChoice {
         pid: PlayerId
         instanceIds: string[]
     }
+    braveBattleContinue?: {
+        // 合体中のホストがバトル中に破壊され、ブレイヴを2つ以上残したとき、どれでバトルを継続するかを聞く（#869。Q19351・Q19352）。
+        // options[i] が instanceIds[i] に対応する。**action は解決しない**。
+        // 選んだブレイヴをバトルのアタッカー／ブロッカーに据える
+        pid: PlayerId
+        instanceIds: string[]
+        role: "attacker" | "blocker"
+    }
     coreDestination?: {
         // 破壊されたスピリットのコアの行き先選び（destroyedCoresToSelf。BS20-X01）。**action は解決しない**。
         // options（PendingChoice 側）の各選択肢が destOptions の同じ添字の行き先に対応する
@@ -501,6 +509,7 @@ export type ResumeFrame =
           // 完了時に state.destroyGroup へ書き戻す）
           prevGroup?: GameState["destroyGroup"]
           settle?: true // 効果の出口での列の解決（derivedSettle）。破壊した数は効果の中で数え済みなので、確定時に数え直さない
+          separateAfterCommit?: true // 効果の出口の settleDerived での列：破壊の確定の直後に合体条件・合体数上限の分離を行う（#885）。区切りの settleDerived（効果の途中）では立てない
           recordTo?: string // 区切りの action（settleDerived）からの列：確定した数を、この記録の枠（元の効果の枠）へ書く。列が選択待ちで止まっても再開後に書かれる
           deferBurst?: true // バトルの破壊。破壊後バーストはバトル解決の step 5 で発動する（#536）
           after?: {

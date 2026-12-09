@@ -19,14 +19,14 @@ import { destroyDenial, hasIndestructibleConstraint } from "./destroyGate"
 
 import { eventBurstsFrame, fireBurstsForCheck, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
-import { COST_PAYMENT, holdDerived } from "./derivedSettle"
+import { COST_PAYMENT, hasPendingEffectFrames, holdDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { hasGrantedTrigger } from "./triggers"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
-import { separateBravesOverLimit } from "./braveConditionGate"
+import { separateBravesLostCondition, separateBravesOverLimit } from "./braveConditionGate"
 import { currentRecordScope, recordDestroyedCount, recordLeftCombined, recordLeftCost } from "./record"
 import { isOnceNameUsed } from "./oncePerTurn"
 import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed"
@@ -665,6 +665,9 @@ export function commitOrDefer(state: GameState, ownerPid: PlayerId, inst: CardIn
 }
 
 // 戻り値は実際に確定した体数（後の体の誘発で残った体は待機が消えているので数えない）
+// バッチの確定中は「残す」の確認を立てない（deferKeeps）。1体目の確定で順番の質問が
+// 中断すると、2体目の確定が同じ handleAction 内で盤面を変えて中断ガードに触れるため。
+// 確認は全員の確定が終わってから1回だけ flush する（#869 §C の相打ち）。
 function flushDeferredCommits(state: GameState): number {
     const group = state.destroyGroup
     const deferred = group?.deferred ?? []
@@ -673,9 +676,10 @@ function flushDeferredCommits(state: GameState): number {
     for (const d of deferred) {
         const inst = findBattler(state.players[d.pid], d.instanceId)
         if (!inst || !isTrashWaiting(inst)) continue
-        commitPendingDestruction(state, d.pid, inst)
+        commitPendingDestruction(state, d.pid, inst, true)
         n++
     }
+    if (n > 0) flushBraveKeeps(state)
     return n
 }
 
@@ -774,10 +778,13 @@ export function applyCoreDestination(state: GameState, ownerPid: PlayerId, cores
 
 // **順序は「カードをトラッシュへ → コアを移す」**（TIMING_CHART.md §1.5）。
 // 誘発の解決中に復活した／場から居なくなった場合は何もしない
+// deferKeeps：バッチの確定中は「残す」の確認を立てず、呼び出し側が後で flush する
+// （flushDeferredCommits）。まとめて確定する途中で確認の中断を立てないため。
 export function commitPendingDestruction(
     state: GameState,
     ownerPid: PlayerId,
     inst: CardInstance,
+    deferKeeps = false,
 ): void {
     if (!isTrashWaiting(inst)) return
     // ⚠️ ここでは「フィールドに残る／戻る」を試さない。**破壊で誘発した効果の列の1項目**として
@@ -873,8 +880,15 @@ export function commitPendingDestruction(
     delete inst.waiting
     // 合体していたブレイヴを外す（§6.1.1）。**コアを移した後**に呼ぶ：
     // ホストのコアがリザーブに入ってからブレイヴに置くのが正しい順（§6.3.1）
-    detachBravesOnLeave(state, ownerPid, inst, false, "trash", braveCantRemain, commitContext?.braveRemainedAction)
-    separateBravesOverLimit(state)
+    detachBravesOnLeave(state, ownerPid, inst, deferKeeps, "trash", braveCantRemain, commitContext?.braveRemainedAction)
+    // deferKeeps の間は上限超過の分離も見送る（handleAction の出口の settleAfterResolution が呼ぶ）。
+    // ここで分離すると detachBraveByOwnerChoice が確認の中断を立て、同じ違反になるため
+    // 効果の解決中は分離しない（#885）：一番外側の効果の出口（resolveAction）と handleAction の安全網に任せる。
+    // 効果の外（バトルでの破壊の確定など）では従来どおりここで分離する。
+    // 再開スタックに効果の続きのフレームが残っている間も、まだ効果の途中なので見送る
+    // （destroyBatch／destroyCommit フレームは resolveAction の外で再開されるため、
+    // その時点では currentEffectSource が立たない。hasPendingEffectFrames で見る）
+    if (!deferKeeps && state.currentEffectSource === undefined && !hasPendingEffectFrames(state)) separateBravesOverLimit(state)
 }
 
 // globalConstraint "bp0DestroyedToDeckBottom"。発生源は破壊された側から見た相手のフィールドにある
@@ -1255,6 +1269,25 @@ function finishDestroyBatch(state: GameState, frame: DestroyBatchFrame): number 
         }
     }
     const destroyed = finishDestroyGroup(state, frame.context, frame.settle === true)
+    // 効果の出口の settleDerived での破壊確定：確定で継続効果が消えて合体条件・合体数上限が崩れたら、
+    // 確定の直後・この後に続く誘発（破壊後バースト等）の前に分離する（#885・imachan7 回答 2026-12-09）。
+    // 効果の出口の分離では付与元がまだ破壊待機で効果が残っているため分離できない。
+    // 区切りの settleDerived（効果の途中）では立てない：効果の出口の分離が受け持つ。
+    // 再開スタックに効果の続きのフレームが残っている間も、まだ効果の途中なので見送る
+    // （commitPendingDestruction の上限超過ゲートと同じ考え方）。
+    if (frame.separateAfterCommit === true && !hasPendingEffectFrames(state)) {
+        separateBravesLostCondition(state)
+        separateBravesOverLimit(state)
+        if (state.pendingChoice) {
+            // 分離の確認が立ったら、残り（後処理・バースト）は答えの後に回す。
+            // 再開時は確定済みなので finishDestroyGroup は 0 体を返す。recordTo への記録は
+            // 初回ぶんが残るよう外す（recordDestroyedCount は上書きするため。
+            // separateAfterCommit の経路では recordTo は無いはずだが、念のため）
+            const { oppBursts: _done, recordTo: _rec, ...rest } = frame
+            pushResumeFrames(state, [rest])
+            return 0
+        }
+    }
     // 区切りの後の続きが読む数。再開スタックを経ても書き先を失わないよう frame で運ぶ（確定の直後＝後処理や続きより前）
     if (frame.recordTo !== undefined) recordDestroyedCount(state, destroyed, frame.recordTo)
     restoreDestroyGroup(state, frame.prevGroup)
