@@ -29,7 +29,7 @@ import { activateBurstCard } from "../../server/src/logic/keywords/burst"
 import { attachBrave } from "../../server/src/logic/brave"
 import { destroySpirit } from "../../server/src/logic/removal"
 import { summonConditionMet, summonDenial } from "../../server/src/logic/summonGate"
-import { activeConstraints, battlers, hasGlobalConstraint, instHasColor, lifeDamageLimit, lifeLossAllowed, matchesBraveCondition } from "../../shared/rules"
+import { activeConstraints, battlers, hasBounceImmunity, hasDestroyImmunity, hasGlobalConstraint, hasMagicImmunity, instHasColor, lifeDamageLimit, lifeLossAllowed, matchesBraveCondition } from "../../shared/rules"
 import { canBlock } from "../../shared/block"
 import { cardMatchesSummonPick } from "../../shared/cost"
 import { effectiveCost } from "../../server/src/logic/RuleValidator"
@@ -487,6 +487,154 @@ function readAuraEffects(s: GameState, card: CardData, selfInst: ReturnType<type
     }
 }
 
+// immunityGrant の読み出し（耐性判定は readContinuousEffects では呼ばれないため、種類に合わせて明示的に通す）
+function readImmunityGrantEffects(s: GameState, selfInst: ReturnType<typeof createInstance> | null, effects: EffectDef[]): void {
+    const p1 = s.players.p1
+    for (const e of effects) {
+        if (e.kind !== "immunityGrant") continue
+        const savedTurn = s.turnPlayer
+        const savedPhase = s.phase
+        const savedRested = selfInst?.isRested
+        let addedUltimate = false
+        if (e.phaseTurn) {
+            s.turnPlayer = e.phaseTurn.turn === "opponent" ? "p2" : "p1"
+            s.phase = e.phaseTurn.phase
+        }
+        if (selfInst && e.condition && "selfRested" in e.condition) selfInst.isRested = e.condition.selfRested
+        if (e.target === "ownAll" && e.kinds?.includes("ultimate") && !e.kinds.includes("spirit") && p1.field.ultimates.length === 0) {
+            const wantCols = e.colorFilter ? [e.colorFilter].flat() : null
+            const ult = CARDS.find((c) => c.type === "ultimate" && (!wantCols || wantCols.some((col) => c.colors.includes(col))))
+            if (ult) {
+                putUltimate(s, "p1", ult, maxCores(ult))
+                addedUltimate = true
+            }
+        }
+        const sourceType = e.sourceTypes?.[0]
+        const to = e.toDeck ? "deck" : "hand"
+        const targets = e.target === "self" ? (selfInst ? [selfInst] : []) : [...p1.field.spirits, ...p1.field.ultimates]
+        try {
+            for (const inst of targets) {
+                if (e.against === "magic") hasMagicImmunity(s, "p1", inst)
+                else if (e.against === "bounce") hasBounceImmunity(s, "p1", inst, sourceType, to)
+                else hasDestroyImmunity(s, "p1", inst, sourceType)
+            }
+        } finally {
+            s.turnPlayer = savedTurn
+            s.phase = savedPhase
+            if (selfInst && savedRested !== undefined) selfInst.isRested = savedRested
+            if (addedUltimate) p1.field.ultimates.pop()
+        }
+    }
+}
+
+// costMod の対象になるカードを実データから選ぶ。selfSummonCost を持つカードは costSetOverride より先に短絡されるため避ける
+function pickCostModTarget(e: Extract<EffectDef, { kind: "costMod" }>): CardData | undefined {
+    const wantTypes =
+        e.mode === "set"
+            ? e.cardTypeFilter ? [e.cardTypeFilter] : null
+            : e.cardTypes ?? (e.cardType ? [e.cardType] : null)
+    const wantFams = e.mode === "set" && e.familyFilter !== undefined ? [e.familyFilter].flat() : null
+    const cands = CARDS.filter((c) => {
+        if (wantTypes && !wantTypes.includes(c.type)) return false
+        if (e.colorFilter !== undefined && !c.colors.includes(e.colorFilter)) return false
+        if (wantFams && !wantFams.some((f) => (c.family ?? []).includes(f))) return false
+        if (e.keywordFilter !== undefined && !(c.effects ?? []).some((x) => x.kind === "keyword" && x.keyword === e.keywordFilter)) return false
+        if (e.mode === "set") {
+            if (e.nameContains !== undefined && !c.name.includes(e.nameContains)) return false
+            if (e.costFilter?.min !== undefined && c.cost < e.costFilter.min) return false
+            if (e.costFilter?.max !== undefined && c.cost > e.costFilter.max) return false
+        } else {
+            if (e.cardName !== undefined && c.name !== e.cardName) return false
+            if (e.costIn !== undefined && !e.costIn.includes(c.cost)) return false
+        }
+        return true
+    })
+    cands.sort(
+        (a, b) =>
+            Number((a.effects ?? []).some((x) => x.kind === "selfSummonCost")) -
+                Number((b.effects ?? []).some((x) => x.kind === "selfSummonCost")) ||
+            (a.effects ?? []).length - (b.effects ?? []).length ||
+            a.cardId.localeCompare(b.cardId),
+    )
+    return cands[0]
+}
+
+// costMod の読み出し（手札自身の置換・場の発生源による置換/加算を、条件と対象カードに合わせて通す）
+function readCostModEffects(s: GameState, card: CardData, effects: EffectDef[]): void {
+    const p1 = s.players.p1
+    for (const e of effects) {
+        if (e.kind !== "costMod") continue
+        if (e.mode === "set" && e.scope === "self") {
+            const savedLife = p1.life
+            const savedBurstSet = p1.burstSet
+            const savedSpirits = p1.field.spirits
+            let addedUltimates = 0
+            let addedNexuses = 0
+            let addedTrash = 0
+            if (e.condition && "ownUltimateAtLeast" in e.condition) {
+                const { ownUltimateAtLeast, color } = e.condition
+                const need = ownUltimateAtLeast - p1.field.ultimates.filter((u) => color === undefined || instHasColor(u, color)).length
+                const ult = need > 0 ? CARDS.find((c) => c.type === "ultimate" && (color === undefined || c.colors.includes(color))) : undefined
+                if (ult) {
+                    for (let i = 0; i < need; i++) putUltimate(s, "p1", ult, maxCores(ult))
+                    addedUltimates = need
+                }
+            }
+            if (e.condition && "ownNexusAtLeast" in e.condition) {
+                const need = e.condition.ownNexusAtLeast - p1.field.nexuses.length
+                if (need > 0) {
+                    for (let i = 0; i < need; i++) putNexus(s, "p1", FILLER.nexus, 1)
+                    addedNexuses = need
+                }
+            }
+            if (e.condition && "ownTrashFamilyCountAtLeast" in e.condition) {
+                const wanted = [e.condition.ownTrashFamilyCountAtLeast.family].flat()
+                const have = p1.trashCards.filter((id) => {
+                    const c = getCard(id)
+                    return c.type === "spirit" && wanted.some((f) => (c.family ?? []).includes(f))
+                }).length
+                const need = e.condition.ownTrashFamilyCountAtLeast.count - have
+                const sp = need > 0 ? CARDS.find((c) => c.type === "spirit" && wanted.some((f) => (c.family ?? []).includes(f))) : undefined
+                if (sp) {
+                    for (let i = 0; i < need; i++) p1.trashCards.push(sp.cardId)
+                    addedTrash = need
+                }
+            }
+            if (e.condition && "ownLifeAtMost" in e.condition) p1.life = Math.min(p1.life, e.condition.ownLifeAtMost)
+            if (e.condition && "ownBurstSet" in e.condition) p1.burstSet = e.condition.ownBurstSet
+            if (e.condition && "ownNoSpirit" in e.condition) p1.field.spirits = []
+            try {
+                // cardDb 側のオブジェクトでないと __eid が刻まれておらず計測点が "?" になる
+                effectiveCost(s, "p1", getCard(card.cardId))
+            } finally {
+                p1.life = savedLife
+                p1.burstSet = savedBurstSet
+                p1.field.spirits = savedSpirits
+                for (let i = 0; i < addedUltimates; i++) p1.field.ultimates.pop()
+                for (let i = 0; i < addedNexuses; i++) p1.field.nexuses.pop()
+                for (let i = 0; i < addedTrash; i++) p1.trashCards.pop()
+            }
+            continue
+        }
+        const savedTurn = s.turnPlayer
+        const savedPhase = s.phase
+        const savedBurstSet = p1.burstSet
+        const turnCond = e.phaseTurn?.turn ?? (e.mode === "set" ? undefined : e.turn)
+        s.turnPlayer = turnCond === "opponent" ? "p2" : "p1"
+        s.phase = e.phaseTurn?.phase ?? "main"
+        if (e.mode === "set" && e.condition && "ownBurstSet" in e.condition) p1.burstSet = e.condition.ownBurstSet
+        const usingPid: PlayerId = e.mode !== "set" && e.side === "opponent" ? "p2" : "p1"
+        const target = pickCostModTarget(e)
+        try {
+            if (target) effectiveCost(s, usingPid, getCard(target.cardId))
+        } finally {
+            s.turnPlayer = savedTurn
+            s.phase = savedPhase
+            p1.burstSet = savedBurstSet
+        }
+    }
+}
+
 // freeSummonFromHand の filter（種別・名前・色・コスト）に合う「破壊される側」のカードを実データから選ぶ。
 // 効果の少ないものを優先する（破壊時誘発が盤面を荒らさないように）
 function freeSummonVictim(self: CardData, entry: Record<string, unknown>): CardData | null {
@@ -775,6 +923,14 @@ for (const card of CARDS) {
         // (6c) aura：合体・バーストセット・バトル中・アルティメット対象などの前提を組んで effectiveBp を読む
         if (process.env["COV_OUT"] && effects.some((e) => e.kind === "aura")) {
             shoot(`${card.cardId} aura`, () => readAuraEffects(s, card, selfInst, effects), s)
+        }
+        // (6c) immunityGrant：破壊・バウンス・マジック耐性の判定は readContinuousEffects では呼ばれないため明示的に読む
+        if (process.env["COV_OUT"] && effects.some((e) => e.kind === "immunityGrant")) {
+            shoot(`${card.cardId} immunityGrant`, () => readImmunityGrantEffects(s, selfInst, effects), s)
+        }
+        // (6c) costMod：手札自身の置換・場の発生源による置換/加算を条件と対象カードに合わせて読む
+        if (process.env["COV_OUT"] && effects.some((e) => e.kind === "costMod")) {
+            shoot(`${card.cardId} costMod`, () => readCostModEffects(s, card, effects), s)
         }
         const after = totalCards(s)
         if (after !== before) {
