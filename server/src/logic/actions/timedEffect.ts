@@ -38,12 +38,13 @@ function recordFrom(ctx: Parameters<ActionHandler<"timedEffect">>[0], record: Pa
     })
 }
 
-// whileEntry つきの記録。同じエントリの同じ種類の記録は1つだけ持つ（合体アタックの繰り返しなどで2回置かれても重ならない）
+// whileEntry つきの記録。同じエントリの同じ手の同じ種類の記録は1つだけ持つ（合体アタックの繰り返しなどで2回置かれても重ならない）。
+// キーは発生源＋エントリ id＋手（slot）＋内容種別。同じエントリの別の手（BS29-048 の hit と hitBonus）は別の slot なので重なる（#888）
 function recordWhileEntry(ctx: Parameters<ActionHandler<"timedEffect">>[0], record: Parameters<typeof recordTimed>[1] & { whileEntry: NonNullable<TimedRecord["whileEntry"]> }): void {
     const w = record.whileEntry
     const kind = record.content[0]?.type
     ctx.state.timedEffects = ctx.state.timedEffects.filter(
-        (r) => !(r.whileEntry?.sourceInstanceId === w.sourceInstanceId && r.whileEntry.effectId === w.effectId && r.content[0]?.type === kind),
+        (r) => !(r.whileEntry?.sourceInstanceId === w.sourceInstanceId && r.whileEntry.effectId === w.effectId && r.whileEntry.slot === w.slot && r.content[0]?.type === kind),
     )
     recordFrom(ctx, record)
 }
