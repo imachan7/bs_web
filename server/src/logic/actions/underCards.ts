@@ -1,10 +1,19 @@
 // placeUnderSelf / placeUnder / discardUnder のハンドラ（BS19-X02 の下のカード。概念の実体は zones/underCards.ts）
 import type { ActionRegistry } from "./types"
+import type { CardInstance, GameState, PlayerId } from "../../type"
 import { trashUnderCards } from "../zones/underCards"
-import { findInstanceAnywhere, getCard, log } from "../GameState"
+import { findInstanceAnywhere, getCard, log, opponentOf } from "../GameState"
 import { keywordCountBonus } from "../keywords/dokuba"
 import { pickEnemyCandidates, requestChoice } from "../targeting"
 import { lastTargetsOf } from "../record"
+import { fireFieldEventTriggers } from "../fieldEventTriggers"
+
+// カードがスピリット/アルティメットの下に置かれた出来事（BS29-067。F9①）。
+// 「相手のスピリット/アルティメットの下に置かれたとき」なので、発火先は置かれた先の持ち主から見た相手のフィールド
+// （placeUnder で相手の場に置いたときは置いた側、placeUnderSelf で自分の場に置いたときはその相手）。主体は置かれた先
+function fireCardPlacedUnder(state: GameState, hostPid: PlayerId, host: CardInstance): void {
+    fireFieldEventTriggers(state, opponentOf(hostPid), "cardPlacedUnderOpponent", { pid: hostPid, inst: host })
+}
 
 const handlers = {
     placeUnderSelf: (ctx, action) => {
@@ -18,6 +27,7 @@ const handlers = {
             if (ids.length === 0) return
             ;(self.underCards ??= []).push(...ids)
             log(state, `${sourceName}：デッキの上から${ids.length}枚をこのカードの下に裏向きで置いた。`)
+            fireCardPlacedUnder(state, owner, self)
             return
         }
         const n = Math.min(action.upTo, player.hand.length)
@@ -25,11 +35,13 @@ const handlers = {
         const ids = player.hand.splice(player.hand.length - n, n)
         ;(self.underCards ??= []).push(...ids)
         log(state, `${sourceName}：手札${n}枚をこのスピリットの下に裏向きで置いた。`)
+        fireCardPlacedUnder(state, owner, self)
     },
     placeUnder: (ctx, action) => {
         const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
-        // 補正は最初の1回だけ足し、再入する action からは外す（選択待ちを挟んでも二重に足さない）
-        const { countBonusKeyword, ...rest } = action
+        // 補正は最初の1回だけ足し、再入する action からは外す（選択待ちを挟んでも二重に足さない）。
+        // placedEventFired も同じ扱い：下に置かれた出来事（cardPlacedUnderOpponent）は1回の解決で1回だけ出す
+        const { countBonusKeyword, placedEventFired, ...rest } = action
         const count = action.count + (countBonusKeyword && self ? keywordCountBonus(state, owner, self, countBonusKeyword) : 0)
         const deck = state.players[opp].deck
         if (count <= 0 || deck.length === 0) return
@@ -46,7 +58,8 @@ const handlers = {
         }
         ;(target.underCards ??= []).push(deck.shift()!)
         log(state, `${sourceName}：${state.players[opp].name}のデッキの上から1枚を相手のスピリット/アルティメットの下に裏向きで置いた。`)
-        if (count > 1) ctx.resolve({ ...next, count: count - 1 })
+        if (placedEventFired !== true) fireCardPlacedUnder(state, opp, target)
+        if (count > 1) ctx.resolve({ ...next, count: count - 1, placedEventFired: true })
     },
     moveUnder: (ctx) => {
         const { state, owner, opp, self, sourceName, targetInstanceId } = ctx

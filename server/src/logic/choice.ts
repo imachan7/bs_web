@@ -394,7 +394,7 @@ function resolveChoiceInner(
         if (info.need > 0) log(state, info.surcharge ? `${state.players[info.pid].name}：${getCard(info.sourceCardId).name}のために${info.need}コスト余分に支払った。` : `${getCard(info.sourceCardId).name}：${info.need}コストを支払った。`)
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
         const resume = placeCores === undefined ? pending.action : ({ ...pending.action, placeCores } as typeof pending.action)
-        resolveAction(state, pending.actorPid ?? pending.pid, self, resume, info.targetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, resume, info.targetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -718,7 +718,7 @@ function resolveChoiceInner(
                     // バーストのthenPay：確認どおりコストを支払ってから発揮する（docs/design/BURST.md）
                     const info = pending.burstThenPay
                     announceBurstMagicEffect(state, info.pid, info.cardId, info.timing)
-                    payMagicCostThenResolve(state, info.pid, info.cardId, info.cost, pending.action, info.drawn)
+                    payMagicCostThenResolve(state, info.pid, info.cardId, info.cost, pending.action, info.drawn, "burst")
                 } else if (pending.burstActivate && !pending.burstNegateChecked && negateBurstActivation(state, pending.burstActivate.pid, pending.burstActivate.cardId, { kind: "confirm", original: pending, option })) {
                     // 無効にした、または相手の BS21-052 の確認待ち（続きは burstNegate の解決で行う）
                 } else if (pending.burstActivate) {

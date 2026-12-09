@@ -283,7 +283,8 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
         // （BS06-X22魔界七将ベルゼビート）。selfにはライフを減らしたスピリット（アタッカー）を渡す
         if (f.dealt > 0 && !state.winner) {
             fireFieldEventTriggers(state, attackerPid, "ownSpiritDealtLife", { pid: attackerPid, inst: attacker }, instColors(attacker))
-            if (!state.winner) fireFieldEventTriggers(state, attackerPid, "ownSpiritReducedLife", { pid: attackerPid, inst: attacker }, instColors(attacker))
+            // byAttack の印：ownSpiritReducedLife の byAttackOnly（BS29-X05）はこのアタックによる減少だけを見る
+            if (!state.winner) fireFieldEventTriggers(state, attackerPid, "ownSpiritReducedLife", { pid: attackerPid, inst: attacker }, instColors(attacker), undefined, undefined, { byAttack: true })
             if (!state.winner) fireTrigger(state, attackerPid, attacker, "onLifeReduced")
         }
     } else if (step === 5) {

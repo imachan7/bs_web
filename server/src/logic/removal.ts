@@ -588,6 +588,7 @@ function collectDestroyTriggers(
         byBattle,
         bySpiritEffect,
         byOpponentEffect,
+        ...(ownEffect !== undefined ? { byOwnEffect: true as const } : {}),
         destroyedBp: effectiveBp(state, ownerPid, inst),
         ...(ownEffect?.sourceType !== undefined ? { ownEffectSourceType: ownEffect.sourceType } : {}),
         ...(ownEffect?.sourceCardId !== undefined ? { ownEffectSourceCardId: ownEffect.sourceCardId } : {}),
