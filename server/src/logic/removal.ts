@@ -380,10 +380,14 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
         // 勝者が場を離れていた場合に発揮しなくなる（勝者がスピリットでも発揮しない退行になる）。
         // 勝者がこの時点で見つからなければ載せない（そのときは既定判定が働かず、従来どおり発揮する）
         const winner = context.battleWinner ? findBattler(state.players[context.battleWinner.pid], context.battleWinner.instanceId) : undefined
+        // 敗者の役割も破壊が起きたこの時点で決める（解決時に引き直さないのは winnerKind と同じ）。
+        // バトルがまだ残っているこの時点なら、敗者の instanceId がアタッカー側かブロッカー側かで決まる
+        const battle = state.battle
+        const loserRole = battle?.attackerInstanceId === inst.instanceId ? ("attacker" as const) : battle?.blockerInstanceId === inst.instanceId ? ("blocker" as const) : undefined
         extraItems.push({
             key: `selfBattleLose:${inst.instanceId}`,
             label: `${player.name}の${master.name}（バトルで破壊されたとき）`,
-            action: { type: "resolveOwnBattleLoseTriggers", instanceId: inst.instanceId, ...(winner !== undefined ? { winnerKind: battlerKind(winner) } : {}) },
+            action: { type: "resolveOwnBattleLoseTriggers", instanceId: inst.instanceId, ...(winner !== undefined ? { winnerKind: battlerKind(winner) } : {}), ...(loserRole !== undefined ? { loserRole } : {}) },
             selfInstanceId: inst.instanceId,
             actorPid: ownerPid,
             requiresPendingDestructionOf: inst.instanceId,

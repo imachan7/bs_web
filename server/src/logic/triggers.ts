@@ -78,6 +78,7 @@ import {
     isOnFieldAnyZone,
     instIsCombined,
     bravesOf,
+    braveHostKindMatches,
     combinedBraveColorsOk, opponentFieldColorCount,
     ownFieldOnlyColor,
     ownAllHaveFamily,
@@ -256,6 +257,10 @@ export function fireTrigger(
         ) {
             return false
         }
+        // ブレイヴ側の hostKinds（合体先の種別が合うときだけ発揮。キーワード版と同じ意味。Q20486・#882）。
+        // 判定は braveHostKindMatches の1か所。src が合体ブレイヴならそのホストで、『このブレイヴの
+        // 召喚時』のように src 自身が主体の誘発でも src のホスト（直接合体した先）で判定する
+        if (effect.hostKinds !== undefined && !braveHostKindMatches(state, owner, src, effect.hostKinds)) return false
         // 器BS16：fromHandOnly（trigger:"onDeploy"限定。BS16-062／BS16-064）
         if (effect.fromHandOnly && !fromHand) return false
         // trigger:"onSummon"限定：バースト効果そのものが起こした召喚のみ（BS17-044）
@@ -739,6 +744,7 @@ export function fireCombinedAttackTrigger(
                     e.kind === "triggered" &&
                     firesAt(e, event, sideOf(event, "attacker"), rewrites) &&
                     e.whileCombined === true &&
+                    (e.hostKinds === undefined || braveHostKindMatches(state, owner, brave, e.hostKinds)) &&
                     effectActiveAtLevel(e.levels, currentLevel(brave).level),
             )
             .map((effect) => ({ effect: wrapWithRepeat(state, owner, host, brave, effect) as typeof effect, src: brave })),
