@@ -6,6 +6,7 @@ import type {
     EffectDef,
     PlayerRuleDef,
     GlobalConstraintDef,
+    CardData,
     CardInstance,
     CardType,
     ImmuneSource,
@@ -13,6 +14,7 @@ import type {
     FieldEvent,
     Keyword,
     PlayerId,
+    SymbolMark,
     TimedContent,
     TriggerEvent,
     ResolvedTargetFilter,
@@ -825,9 +827,9 @@ export function instCostCantAct(board: Board, inst: CardInstance): boolean {
     return levelCantAct(board, currentLevel(inst).level)
 }
 
-// 「スピリットはアタックできない」と書いた効果はアルティメットに当たらない（ULTIMATE_PLAN B1）。minCost はコスト○以上
-function costBlocksAttack(inst: CardInstance, costs: number[], minCost: number | undefined): boolean {
-    if (card(inst.cardId).type === "ultimate") return false
+// 「スピリットはアタックできない」と書いた効果はアルティメットに当たらない（ULTIMATE_PLAN B1）。minCost はコスト○以上。includeUltimate が真のときだけアルティメットも制限対象（kinds に "ultimate" を含む発生源。BS29-038）
+function costBlocksAttack(inst: CardInstance, costs: number[], minCost: number | undefined, includeUltimate = false): boolean {
+    if (card(inst.cardId).type === "ultimate" && !includeUltimate) return false
     return instAllCosts(inst).some((cost) => costs.includes(cost) || (minCost !== undefined && cost >= minCost))
 }
 
@@ -851,7 +853,7 @@ export function instCantAttackByOpponentCost(board: Board, attackerPid: PlayerId
                 (effect.turn === "own") !== (board.turnPlayer === opp)
             )
                 continue
-            if (constraint.type === "opponentCantAttackByCores" ? inst.cores === constraint.cores : costBlocksAttack(inst, constraint.costs, constraint.minCost)) {
+            if (constraint.type === "opponentCantAttackByCores" ? inst.cores === constraint.cores : costBlocksAttack(inst, constraint.costs, constraint.minCost, constraint.kinds !== undefined && constraint.kinds.includes("ultimate"))) {
                 noteCoverage(effect, "globalConstraint")
                 return true
             }
@@ -1283,6 +1285,35 @@ export function noReductionBySummonCost(board: Board, staticCost: number): boole
         }
     }
     return false
+}
+
+// フィールド全体制約 handReductionVoid（両陣営）：手札にあるカードの軽減シンボルを無いものとして扱う。
+// 印刷の軽減シンボルだけでなく、効果で付与された軽減シンボルも対象（2026-12-09 ユーザー確認。BS29-069・BS19-078）。
+// 対象のカードについて、すべての発生源の excludeSymbols に共通して含まれるシンボルだけを返す。
+// 対象外のときは null を返す（呼び出し側はそのまま通す）。effectiveCost（shared/cost.ts）から呼ぶ
+export function handReductionVoidFor(board: Board, cardData: CardData): SymbolMark[] | null {
+    let kept: SymbolMark[] | null = null
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint") continue
+                if (effect.constraint.type !== "handReductionVoid") continue
+                if (!effect.constraint.cardTypes.includes(cardData.type)) continue
+                if (cardData.cost > effect.constraint.maxPrintedCost) continue
+                if (!entryActive(board, pid, source, effect, level)) continue
+                // エントリに区間の指定（phase / turn）があれば、その区間でだけ効く（noSummonTriggerByCost と同じ見方）
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn === "own" && pid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && pid === board.turnPlayer) continue
+                // 計測点：このカードにこの制約が掛かった（印刷＋付与の軽減シンボルを落とす）
+                noteCoverage(effect, "globalConstraint")
+                const excludes: SymbolMark[] = effect.constraint.excludeSymbols
+                kept = kept === null ? [...excludes] : kept.filter((s) => excludes.includes(s))
+            }
+        }
+    }
+    return kept
 }
 
 // ⚠️ **これは boardResistanceAgainst の内部実装**。個別に呼ぶと他の耐性軸が抜けるので、
