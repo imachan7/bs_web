@@ -244,6 +244,10 @@ export function enqueueVfxSteps(steps: VfxQueueStep[], replace = false): void {
         const startIdx = vfxQueueSteps.length
         vfxQueueSteps.push(...toAdd)
 
+        // 追記したステップに deferChoice があれば、今のステップの終了（次の advanceVfxQueue）を待たずに選択UIを伏せる。
+        // 再計算は advance のタイミングでしか走らないため、このままだとバースト等の支払い・対象選択のUIが演出より先に見えた（2026-12-09 ユーザー指摘）
+        setChoiceDefer(vfxQueueSteps.slice(vfxQueueIndex).some((s) => s.deferChoice === true))
+
         const existingBox = document.getElementById("pc-vfx-chain-tracker")
         if (!existingBox) {
             // 単発実行中だったところに派生イベントが繋がった：ここでトラッカーを展開する
