@@ -318,6 +318,37 @@ const SCENES = [
     },
     run: async () => {},
   },
+  // ---- スマホの場のスピリットの横の間隔（gap）確認用 ----
+  {
+    id: "gap1", name: "gap-1 スピリット3体（立ち）",
+    board: () => {
+      const side = () => base({ field: { spirits: spirits(3), nexuses: [] } })
+      return { me: side(), opp: side() }
+    },
+    run: async () => {},
+  },
+  {
+    id: "gap2", name: "gap-2 スピリット5体（立ち2・疲労2・合体1）",
+    board: () => {
+      const side = () => base({ field: { spirits: [
+        { cardId: FILL[0], cores: 3, braves: [BRAVE1] },
+        { cardId: FILL[1], cores: 2, isRested: true },
+        { cardId: FILL[2], cores: 2, isRested: true },
+        { cardId: FILL[3], cores: 2 },
+        { cardId: FILL[0], cores: 2 },
+      ], nexuses: [] } })
+      return { me: side(), opp: side() }
+    },
+    run: async () => {},
+  },
+  {
+    id: "gap3", name: "gap-3 スピリット15体（場にいっぱい）",
+    board: () => {
+      const side = () => base({ burst: "BS14-092", field: { spirits: spirits(15, 3), nexuses: [{ cardId: NEXUS, cores: 1 }, { cardId: NEXUS, cores: 0 }, { cardId: NEXUS, cores: 2 }] } })
+      return { me: side(), opp: side() }
+    },
+    run: async () => {},
+  },
   // ---- #865 対戦画面の操作の不具合7件の確認用 ----
   // 1: ブラッディレインで自分のリザーブ／トラッシュが対象になり、光ったリザーブを1回押して残り1個に進む
   {
