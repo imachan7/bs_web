@@ -1417,24 +1417,33 @@ let resultOverlayPending = false
 function cancelResultOverlay(): void {
     resultOverlayToken++
     resultOverlayPending = false
+    // 暗転とフェードインのクラスは次の対戦に持ち越さない
+    $("board").classList.remove("result-settling")
+    $("result-overlay").classList.remove("result-fade-in")
 }
 function scheduleResultOverlay(message: string): void {
-    const reveal = (): void => {
+    const reveal = (fade: boolean): void => {
+        $("result-overlay").classList.toggle("result-fade-in", fade)
         show("result-overlay", true)
         $("result-message").textContent = message
     }
-    if (!isPcVfxEnabled()) return reveal()
+    if (!isPcVfxEnabled()) return reveal(false)
     // render() は決着後も何度も呼ばれるので、予約済みなら積み直さない
     if (resultOverlayPending || !$("result-overlay").classList.contains("hidden")) return
     resultOverlayPending = true
     const token = ++resultOverlayToken
     // 決着のフレームの演出を再生し終えてから、さらに少し盤面を見せる。
-    // 演出は render() の後ろの syncBattleVfx で積まれるので、待ち始めるのは render() が終わってから
-    window.setTimeout(() => onVfxQueueIdle(() => window.setTimeout(() => {
+    // 演出は render() の後ろの syncBattleVfx で積まれるので、待ち始めるのは render() が終わってから。
+    // 待ちの間は盤面をゆっくり暗くして「決着した」ことを見せる（静止したままだと固まったように見える。2026-12-09 ユーザー指摘）
+    window.setTimeout(() => onVfxQueueIdle(() => {
         if (token !== resultOverlayToken) return
-        resultOverlayPending = false
-        reveal()
-    }, RESULT_OVERLAY_DELAY_MS)), 0)
+        $("board").classList.add("result-settling")
+        window.setTimeout(() => {
+            if (token !== resultOverlayToken) return
+            resultOverlayPending = false
+            reveal(true)
+        }, RESULT_OVERLAY_DELAY_MS)
+    }), 0)
 }
 
 // 選択待ち中に「いま何のカード・何の効果（【強襲】やコスト支払い等）を処理中か」を保持・表示する
