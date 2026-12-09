@@ -1036,6 +1036,46 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
     return out
 }
 
+// data/staging（Wiki からの取り込み元）と data/cards の reduction の突き合わせ。
+//
+// **なぜ必要か**: カードの投入は staging を元に単体ファイルへ写して作るため、
+// 写す段階で欄が落ちても、staging と突き合わせない限り気づかない。
+// #919 では staging 生成時に軽減の「極」が落ち、写した BS29 の21枚すべてに広がった。
+// staging と cards が食い違うものはここで落とす。なお生成時の欠落そのものは
+// scripts/fetch_wiki_cards.py の未解釈文字チェック（知らないシンボル文字を無言で
+// 落とさない）と、取り込み時の --verify で防ぐ側の話で、この検査は変換のズレを見る。
+export function findStagingReductionMismatches(cards: CardData[]): ValidationIssue[] {
+    const issues: ValidationIssue[] = []
+    const byId = new Map(cards.map((c) => [c.cardId, c]))
+    const stagingDir = path.resolve(__dirname, "../data/staging")
+    const files: string[] = []
+    for (const dir of [stagingDir, path.join(stagingDir, "bsc-pre")]) {
+        if (!fs.existsSync(dir)) continue
+        for (const f of fs.readdirSync(dir)) if (f.endsWith(".json")) files.push(path.join(dir, f))
+    }
+    for (const file of files) {
+        let data: unknown
+        try {
+            data = JSON.parse(fs.readFileSync(file, "utf-8"))
+        } catch {
+            continue
+        }
+        if (!Array.isArray(data)) continue
+        for (const entry of data as { cardId?: unknown; reduction?: unknown }[]) {
+            if (typeof entry?.cardId !== "string" || !Array.isArray(entry.reduction)) continue
+            const card = byId.get(entry.cardId)
+            if (!card) continue
+            if (JSON.stringify(entry.reduction) !== JSON.stringify(card.reduction ?? [])) {
+                issues.push({
+                    cardId: entry.cardId,
+                    message: `${card.name}: staging (${path.basename(file)}) の reduction ${JSON.stringify(entry.reduction)} が data/cards の ${JSON.stringify(card.reduction ?? [])} と食い違う（取り込み時の欠落・ズレ）`,
+                })
+            }
+        }
+    }
+    return issues
+}
+
 export function findUnusedActions(cards: CardData[]): string[] {
     const used = new Set<string>()
     const walk = (o: unknown): void => {
@@ -1112,6 +1152,7 @@ function main(): void {
     issues.push(...findUndeclaredEffectKeys(cards))
     issues.push(...findStrayDeclared(cards))
     issues.push(...findBadSimultaneous(cards))
+    issues.push(...findStagingReductionMismatches(cards))
 
     for (const a of findUnusedActions(cards)) {
         issues.push({

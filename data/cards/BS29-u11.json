@@ -218,7 +218,8 @@
   ],
   "cost": 4,
   "reduction": [
-   "purple"
+   "purple",
+   "ultimate"
   ],
   "family": [
    "剣刃"
@@ -406,7 +407,8 @@
   ],
   "cost": 4,
   "reduction": [
-   "white"
+   "white",
+   "ultimate"
   ],
   "family": [
    "剣刃"
