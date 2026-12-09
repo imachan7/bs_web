@@ -170,7 +170,9 @@
   ],
   "cost": 3,
   "reduction": [
-   "red"
+   "red",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "竜人"
@@ -470,7 +472,8 @@
   "cost": 5,
   "reduction": [
    "red",
-   "red"
+   "red",
+   "ultimate"
   ],
   "family": [
    "竜人"
@@ -553,7 +556,8 @@
   "reduction": [
    "red",
    "red",
-   "red"
+   "red",
+   "ultimate"
   ],
   "family": [
    "古竜",
@@ -1121,7 +1125,8 @@
   "reduction": [
    "purple",
    "purple",
-   "purple"
+   "purple",
+   "ultimate"
   ],
   "family": [
    "冥主",
@@ -1706,7 +1711,8 @@
   "reduction": [
    "green",
    "green",
-   "green"
+   "green",
+   "ultimate"
   ],
   "family": [
    "剣獣",
@@ -2371,7 +2377,8 @@
   "reduction": [
    "white",
    "white",
-   "white"
+   "white",
+   "ultimate"
   ],
   "family": [
    "機獣",
@@ -2461,7 +2468,9 @@
   "reduction": [
    "white",
    "white",
-   "white"
+   "white",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "武装"
@@ -3121,7 +3130,8 @@
   "reduction": [
    "yellow",
    "yellow",
-   "yellow"
+   "yellow",
+   "ultimate"
   ],
   "family": [
    "想獣",
@@ -3234,7 +3244,8 @@
   "reduction": [
    "yellow",
    "yellow",
-   "yellow"
+   "yellow",
+   "ultimate"
   ],
   "family": [
    "詩姫"
@@ -3492,7 +3503,8 @@
   "reduction": [
    "blue",
    "blue",
-   "blue"
+   "blue",
+   "ultimate"
   ],
   "family": [
    "獣頭"
@@ -3637,7 +3649,8 @@
   "reduction": [
    "blue",
    "blue",
-   "blue"
+   "blue",
+   "ultimate"
   ],
   "family": [
    "獣頭",
@@ -3886,7 +3899,8 @@
   "cost": 4,
   "reduction": [
    "red",
-   "red"
+   "red",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -3991,7 +4005,9 @@
   "reduction": [
    "red",
    "red",
-   "red"
+   "red",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "新生",
@@ -4107,7 +4123,8 @@
   "cost": 4,
   "reduction": [
    "purple",
-   "purple"
+   "purple",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -4221,7 +4238,9 @@
   "reduction": [
    "purple",
    "purple",
-   "purple"
+   "purple",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "新生",
@@ -4321,7 +4340,8 @@
   "cost": 4,
   "reduction": [
    "green",
-   "green"
+   "green",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -4428,7 +4448,9 @@
   "reduction": [
    "green",
    "green",
-   "green"
+   "green",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "新生",
@@ -4540,7 +4562,8 @@
   "reduction": [
    "white",
    "white",
-   "white"
+   "white",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -4663,7 +4686,9 @@
   "reduction": [
    "white",
    "white",
-   "white"
+   "white",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "新生",
@@ -4770,7 +4795,8 @@
   "cost": 4,
   "reduction": [
    "yellow",
-   "yellow"
+   "yellow",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -4882,7 +4908,9 @@
   "reduction": [
    "yellow",
    "yellow",
-   "yellow"
+   "yellow",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "新生",
@@ -4987,7 +5015,8 @@
   "cost": 4,
   "reduction": [
    "blue",
-   "blue"
+   "blue",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -5099,7 +5128,9 @@
   "reduction": [
    "blue",
    "blue",
-   "blue"
+   "blue",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "新生",
@@ -6054,7 +6085,8 @@
   "cost": 4,
   "reduction": [
    "green",
-   "green"
+   "green",
+   "ultimate"
   ],
   "family": [],
   "levels": [
@@ -6681,7 +6713,8 @@
   ],
   "cost": 3,
   "reduction": [
-   "white"
+   "white",
+   "ultimate"
   ],
   "family": [],
   "levels": [],
@@ -7288,7 +7321,10 @@
   "reduction": [
    "green",
    "green",
-   "green"
+   "green",
+   "ultimate",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "次代",
