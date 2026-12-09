@@ -8,7 +8,8 @@
   ],
   "cost": 3,
   "reduction": [
-   "red"
+   "red",
+   "ultimate"
   ],
   "family": [
    "護将",
@@ -129,7 +130,8 @@
   "cost": 5,
   "reduction": [
    "red",
-   "red"
+   "red",
+   "ultimate"
   ],
   "family": [
    "皇獣"
@@ -170,7 +172,8 @@
   "reduction": [
    "red",
    "red",
-   "blue"
+   "blue",
+   "ultimate"
   ],
   "family": [
    "剣使",
@@ -212,7 +215,10 @@
   "reduction": [
    "red",
    "red",
-   "red"
+   "red",
+   "ultimate",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "竜人"
@@ -322,7 +328,8 @@
   ],
   "cost": 3,
   "reduction": [
-   "purple"
+   "purple",
+   "ultimate"
   ],
   "family": [
    "無魔"
@@ -357,7 +364,8 @@
   "cost": 4,
   "reduction": [
    "purple",
-   "purple"
+   "purple",
+   "ultimate"
   ],
   "family": [
    "冥主"
@@ -392,7 +400,8 @@
   "cost": 5,
   "reduction": [
    "purple",
-   "purple"
+   "purple",
+   "ultimate"
   ],
   "family": [
    "無魔"
@@ -433,7 +442,8 @@
   "reduction": [
    "purple",
    "purple",
-   "purple"
+   "purple",
+   "ultimate"
   ],
   "family": [
    "剣使",
@@ -477,7 +487,8 @@
    "purple",
    "purple",
    "purple",
-   "purple"
+   "purple",
+   "ultimate"
   ],
   "family": [
    "魔影"
@@ -699,7 +710,8 @@
   "reduction": [
    "green",
    "green",
-   "green"
+   "green",
+   "ultimate"
   ],
   "family": [
    "剣獣"
@@ -891,7 +903,8 @@
   "cost": 4,
   "reduction": [
    "white",
-   "white"
+   "white",
+   "ultimate"
   ],
   "family": [
    "機獣"
@@ -1130,7 +1143,8 @@
   "cost": 4,
   "reduction": [
    "yellow",
-   "yellow"
+   "yellow",
+   "ultimate"
   ],
   "family": [
    "天霊"
@@ -1486,7 +1500,8 @@
   "reduction": [
    "blue",
    "blue",
-   "blue"
+   "blue",
+   "ultimate"
   ],
   "family": [
    "異合"
@@ -1568,7 +1583,8 @@
   ],
   "cost": 3,
   "reduction": [
-   "red"
+   "red",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -1611,7 +1627,8 @@
   "cost": 5,
   "reduction": [
    "red",
-   "red"
+   "red",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -1654,7 +1671,8 @@
   "reduction": [
    "purple",
    "purple",
-   "purple"
+   "purple",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -1696,7 +1714,8 @@
   ],
   "cost": 3,
   "reduction": [
-   "green"
+   "green",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -1734,7 +1753,8 @@
   "reduction": [
    "green",
    "green",
-   "green"
+   "green",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -1813,7 +1833,8 @@
   "cost": 4,
   "reduction": [
    "white",
-   "white"
+   "white",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -1851,7 +1872,8 @@
   "reduction": [
    "white",
    "white",
-   "white"
+   "white",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -1894,7 +1916,8 @@
   "reduction": [
    "yellow",
    "yellow",
-   "yellow"
+   "yellow",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -1938,7 +1961,8 @@
   "reduction": [
    "yellow",
    "yellow",
-   "yellow"
+   "yellow",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -2022,7 +2046,8 @@
   "cost": 4,
   "reduction": [
    "blue",
-   "blue"
+   "blue",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -2059,7 +2084,8 @@
   "cost": 5,
   "reduction": [
    "blue",
-   "blue"
+   "blue",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -2192,7 +2218,8 @@
   "cost": 3,
   "reduction": [
    "red",
-   "red"
+   "red",
+   "ultimate"
   ],
   "family": [
    "剣刃"
@@ -2227,7 +2254,8 @@
   ],
   "cost": 3,
   "reduction": [
-   "purple"
+   "purple",
+   "ultimate"
   ],
   "family": [
    "剣刃"
@@ -2263,7 +2291,9 @@
   "cost": 5,
   "reduction": [
    "purple",
-   "purple"
+   "purple",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "剣刃"
@@ -2372,7 +2402,9 @@
   "cost": 5,
   "reduction": [
    "white",
-   "white"
+   "white",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "剣刃"
@@ -2444,7 +2476,8 @@
   ],
   "cost": 3,
   "reduction": [
-   "yellow"
+   "yellow",
+   "ultimate"
   ],
   "family": [
    "剣刃"
@@ -2757,7 +2790,9 @@
   ],
   "cost": 3,
   "reduction": [
-   "red"
+   "red",
+   "ultimate",
+   "ultimate"
   ],
   "family": [],
   "levels": [],
@@ -2797,7 +2832,8 @@
   ],
   "cost": 3,
   "reduction": [
-   "purple"
+   "purple",
+   "ultimate"
   ],
   "family": [],
   "levels": [],
@@ -2816,7 +2852,8 @@
   ],
   "cost": 3,
   "reduction": [
-   "purple"
+   "purple",
+   "ultimate"
   ],
   "family": [],
   "levels": [],
@@ -2835,7 +2872,8 @@
   ],
   "cost": 3,
   "reduction": [
-   "green"
+   "green",
+   "ultimate"
   ],
   "family": [],
   "levels": [],
@@ -2915,7 +2953,8 @@
   "cost": 4,
   "reduction": [
    "yellow",
-   "yellow"
+   "yellow",
+   "ultimate"
   ],
   "family": [],
   "levels": [],
@@ -2997,7 +3036,8 @@
   "cost": 5,
   "reduction": [
    "red",
-   "red"
+   "red",
+   "ultimate"
   ],
   "family": [
    "剣使",
@@ -3039,7 +3079,9 @@
   "reduction": [
    "green",
    "green",
-   "green"
+   "green",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "剣使",
@@ -3118,7 +3160,8 @@
   "reduction": [
    "red",
    "red",
-   "red"
+   "red",
+   "ultimate"
   ],
   "family": [
    "次代",
@@ -3163,7 +3206,8 @@
    "purple",
    "purple",
    "purple",
-   "purple"
+   "purple",
+   "ultimate"
   ],
   "family": [
    "新生",
@@ -3207,7 +3251,8 @@
   "reduction": [
    "yellow",
    "yellow",
-   "yellow"
+   "yellow",
+   "ultimate"
   ],
   "family": [
    "新生",
@@ -3296,7 +3341,9 @@
   "cost": 6,
   "reduction": [
    "green",
-   "green"
+   "green",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "剣刃"

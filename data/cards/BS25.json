@@ -377,7 +377,8 @@
   "cost": 4,
   "reduction": [
    "red",
-   "red"
+   "red",
+   "ultimate"
   ],
   "family": [
    "星竜"
@@ -475,7 +476,8 @@
   "cost": 5,
   "reduction": [
    "red",
-   "red"
+   "red",
+   "ultimate"
   ],
   "family": [
    "竜人"
@@ -619,7 +621,9 @@
   "cost": 6,
   "reduction": [
    "red",
-   "red"
+   "red",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "地竜"
@@ -1162,7 +1166,9 @@
   "cost": 6,
   "reduction": [
    "purple",
-   "purple"
+   "purple",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "冥主"
@@ -1423,7 +1429,8 @@
    "purple",
    "purple",
    "purple",
-   "purple"
+   "purple",
+   "ultimate"
   ],
   "family": [
    "冥主",
@@ -1928,7 +1935,9 @@
   "cost": 6,
   "reduction": [
    "green",
-   "green"
+   "green",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "剣獣"
@@ -2806,7 +2815,9 @@
   "cost": 5,
   "reduction": [
    "white",
-   "white"
+   "white",
+   "ultimate",
+   "ultimate"
   ],
   "family": [
    "武装"
@@ -3562,7 +3573,8 @@
   "reduction": [
    "yellow",
    "yellow",
-   "yellow"
+   "yellow",
+   "ultimate"
   ],
   "family": [
    "天霊"
@@ -4251,7 +4263,8 @@
   "reduction": [
    "blue",
    "blue",
-   "blue"
+   "blue",
+   "ultimate"
   ],
   "family": [
    "造兵"
