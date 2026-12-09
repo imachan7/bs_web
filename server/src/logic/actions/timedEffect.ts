@@ -217,7 +217,7 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
             return
         }
         recordBp(state, owner, t, content.amount, bpUntil(action))
-        log(state, `${getCard(t.cardId).name}はBP+${content.amount}（${action.duration === "battle" ? "このバトルの間" : "ターン終了時まで"}）。`)
+        log(state, `${getCard(t.cardId).name}はBP${content.amount >= 0 ? `+${content.amount}` : content.amount}（${action.duration === "battle" ? "このバトルの間" : "ターン終了時まで"}）。`)
         if (chosen.length + 1 < action.count) ctx.resolve({ ...action, chosenIds: [...chosen, t.instanceId] })
         return
     }

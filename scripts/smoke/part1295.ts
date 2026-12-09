@@ -36,6 +36,14 @@ const MARCHEL = "BS29-033" // 天使マーチェル（黄スピリット・コ�
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
 const RED5 = "BS01-016" // スケルトン・ジョウ（赤・コスト5）
 const FIELD = "BS02-081" // 緑芽吹く原野（緑ネクサス。自分のマジックを使用したとき、ボイドからコア1個をリザーブへ）
+const BRANCH = "BS05-074" // ブランチロック（緑マジック・コスト5。フラッシュ：シンボル2色以上なら相手2体を疲労）
+const REDRAY = "BS19-098" // レッドレイ（赤マジック・コスト5。フラッシュ：BP5000以下を破壊。【連鎖：条件《紫シンボル》】）
+const DESTINY = "X13-11" // ソードディスティニー（赤マジック・コスト5。フラッシュ：戦闘中の剣使の合体数+1・手札のブレイヴを直接合体。ターンに1回しか使えない）
+const RYUMAN = "BS29-041" // 龍剣聖リューマン・マスターエッジ（赤アルティメット・コスト3。Lv3『アタック時』ドロー1。剣使）
+const TERRA = "BS01-003" // テラノセイバー（赤スピリット・コスト2。Lv2 BP6000）
+const DEATH = "BS01-031" // デス・ハーデス（紫スピリット・コスト3。効果なし・紫シンボル）
+const MIRAGE = "BS01-051" // フライングミラージュ（緑スピリット・コスト1。効果なし・緑シンボル）
+const DAMASCUS = "BS19-009" // 流星の剣使いダマスクス（赤スピリット・コスト5。Lv1は【強化】のみ・剣使）
 
 function game(seed: string, interactive = false): GameState {
 const s = createGame(seed, { p1: "アキラ", p2: "ユウキ"}, { p1: "white", p2: "red"})
@@ -272,6 +280,97 @@ const sail = put(s, "p2", SAIL, 1) // Lv1・・BP2000
 attack(s, "p1", x06)
 assert(s.players.p2.field.spirits.length === 1 && s.players.p2.field.spirits[0]!.instanceId === sail.instanceId, "白のアルティメットの効果なので白装甲が止める")
 finishBattle(s, "p2")
+}
+
+console.log("=== N5 062-3 条件：シンボル2色以上ならブランチロックで2体疲労する ===")
+{
+const s = game("part1295-062l-branch")
+const x06 = put(s, "p1", X06, 1)
+putCombined(s, "p1", x06, SPIKA)
+put(s, "p1", VANILLA, 1) // 赤シンボル
+put(s, "p1", MIRAGE, 1) // 緑シンボル（2色目）
+s.players.p1.tegamoto = [BRANCH]
+const foe1 = put(s, "p2", VANILLA, 1)
+const foe2 = put(s, "p2", VANILLA, 1)
+attack(s, "p1", x06)
+assert(foe1.isRested === true && foe2.isRested === true, "シンボル2色以上でブランチロックが発揮し相手2体が疲労する")
+assert(s.players.p1.tegamoto.includes(BRANCH), "ブランチロックは手元に残る")
+finishBattle(s, "p2")
+}
+
+console.log("=== N5 062-3 条件：シンボル1色だけならブランチロックは不発 ===")
+{
+const s = game("part1295-062l-branch-1color")
+const x06 = put(s, "p1", X06, 1)
+putCombined(s, "p1", x06, SPIKA)
+put(s, "p1", VANILLA, 1) // 赤シンボル1色だけ（スピカはシンボル無し）
+s.players.p1.tegamoto = [BRANCH]
+const foe1 = put(s, "p2", VANILLA, 1)
+const foe2 = put(s, "p2", VANILLA, 1)
+attack(s, "p1", x06)
+assert(foe1.isRested === false && foe2.isRested === false, "シンボル1色だけでは条件を満たさず何も起きない")
+assert(s.players.p1.tegamoto.includes(BRANCH), "ブランチロックは手元に残る")
+finishBattle(s, "p2")
+}
+
+console.log("=== N5 062-3 連鎖：紫シンボルがあるときレッドレイの連鎖が発揮する ===")
+{
+const s = game("part1295-062m-rensa")
+const x06 = put(s, "p1", X06, 1)
+putCombined(s, "p1", x06, SPIKA)
+put(s, "p1", DEATH, 1) // 紫シンボル
+s.players.p1.tegamoto = [REDRAY]
+const a = put(s, "p2", VANILLA, 1) // BP1000・連鎖の前半で破壊される
+const b = put(s, "p2", TERRA, 3) // Lv2・BP6000・コスト2
+b.isRested = true // 連鎖の後半の対象（疲労・コスト4以下）
+attack(s, "p1", x06)
+assert(s.players.p2.field.spirits.length === 0, "紫シンボルがあるとき前半と連鎖の後半で2体とも破壊される")
+assert(s.players.p2.trashCards.includes(VANILLA) && s.players.p2.trashCards.includes(TERRA), "破壊された2体はトラッシュへ")
+assert(s.players.p1.tegamoto.includes(REDRAY), "レッドレイは手元に残る")
+finishBattle(s, "p2")
+}
+
+console.log("=== N5 062-3 連鎖：紫シンボルが無いときレッドレイの連鎖は発揮しない ===")
+{
+const s = game("part1295-062m-rensa-no-purple")
+const x06 = put(s, "p1", X06, 1)
+putCombined(s, "p1", x06, SPIKA)
+s.players.p1.tegamoto = [REDRAY]
+const a = put(s, "p2", VANILLA, 1)
+const b = put(s, "p2", TERRA, 3)
+b.isRested = true
+attack(s, "p1", x06)
+assert(s.players.p2.field.spirits.length === 1 && s.players.p2.field.spirits[0]!.instanceId === b.instanceId, "紫シンボルが無いとき前半だけが発揮し疲労したテラノセイバーは残る")
+assert(s.players.p2.trashCards.includes(VANILLA), "前半で破壊されたロクケラトプスはトラッシュへ")
+assert(b.isRested === true, "連鎖が発揮しなかったテラノセイバーは疲労したまま")
+finishBattle(s, "p2")
+}
+
+console.log("=== N5 062-3 使用制限：ソードディスティニーは062-3の発揮では使用回数に数えない ===")
+{
+const s = game("part1295-062n-destiny")
+const x06 = put(s, "p1", X06, 1)
+putCombined(s, "p1", x06, SPIKA)
+const kenshi = put(s, "p1", DAMASCUS, 1) // Lv1・剣使スピリット（2回目のバトルでアタックする）
+s.players.p1.tegamoto = [DESTINY]
+s.players.p1.hand = [DESTINY, SPIKA]
+// 1回目：X06 の合体アタックで 062-3 が手元のソードディスティニーを発揮する。
+// 戦闘中の剣使スピリットはいない（アタッカーはアルティメット）ため designate は空振りするが、
+// 発揮自体は行われ、使用の回数には数えない（2026-12-09 ユーザー確認・#901）
+attack(s, "p1", x06)
+assert(s.players.p1.tegamoto.includes(DESTINY), "発揮したソードディスティニーは手元に残る")
+assert(!(s.magicEffectsUsedByName?.p1 ?? []).includes("ソードディスティニー|flash"), "062-3の発揮は使用の回数に数えない")
+assert(x06.braveRefs?.length === 1, "062-3の発揮ではブレイヴは合体しない（戦闘中の剣使スピリットがいないため）")
+finishBattle(s, "p2")
+// 2回目：剣使スピリットでアタックし、通常の使用でもう1度発揮できる
+attack(s, "p1", kenshi)
+assert(act(s, "p2", { type: "pass" }) === null, "相手がフラッシュをパスする")
+assert(act(s, "p1", { type: "castMagic", handIndex: 0 }) === null, "同じターンに通常の使用でもう1度使える")
+assert(kenshi.braveRefs?.length === 1, "通常の使用で手札のブレイヴが剣使スピリットに直接合体する")
+assert(s.players.p1.reserve === 6, "コスト5−赤シンボル1＝4を支払った（本物の使用）")
+finishBattle(s, "p2")
+assert(s.players.p1.trashCards.includes(SPIKA), "バトル終了時に直接合体したブレイヴは破壊される")
+assert((kenshi.braveRefs?.length ?? 0) === 0, "バトル終了後は剣使スピリットにブレイヴは残らない")
 }
 
 console.log("=== F8① 062-1 動く：手札とトラッシュ両方にマジックがあるとき非対話は手札優先 ===")

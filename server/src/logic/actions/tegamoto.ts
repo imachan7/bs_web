@@ -5,6 +5,7 @@ import { getCard, log } from "../GameState"
 import { requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
 import { handCardBanned, instColors } from "../../../../shared/rules"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
+import { magicEffectConditionFailure } from "../magic/resolve"
 import { canPayMagicFreeUseSurcharge, payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
 import { recordMagicUse, recordMoved } from "../record"
 import { matchesPick } from "./revealAction"
@@ -128,6 +129,13 @@ const fireMagicFlashFromTegamotoHandler: ActionHandler<"fireMagicFlashFromTegamo
         const card = getCard(cardId)
         const flash = card.effects.find((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === "flash")
         if (!flash) return
+        // 効果文の条件は「使用」ではない発揮でも掛かる（magicEntryBlocked の condition と同じ判定。
+        // useCondition・oncePerTurnByName は掛からない。2026-12-09 ユーザー確認・#901）
+        const failure = magicEffectConditionFailure(state, owner, flash)
+        if (failure) {
+            log(state, `${card.name}：${failure}ため発動しなかった。`)
+            return
+        }
         log(state, `${player.name}は${sourceName}の効果で、手元の${card.name}のフラッシュ効果を発揮した。`)
         ctx.resolve(flash.action, { self, sourceColors: instColors(self), sourceType: "ultimate" })
     }
