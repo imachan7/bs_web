@@ -5282,6 +5282,8 @@
     #game.vfx-choice-defer #choice-options,
     #game.vfx-choice-defer #choice-counter,
     #game.vfx-choice-defer #btn-skip-choice,
+    #game.vfx-choice-defer #btn-confirm-pay,
+    #game.vfx-choice-defer #btn-cancel-target,
     #game.vfx-choice-defer #effect-notice {
         opacity: 0 !important;
         pointer-events: none !important;
