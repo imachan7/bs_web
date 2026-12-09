@@ -1098,7 +1098,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/keywords/bunsan.ts
 
-- `bunsanValue`（fn）：いまのバトルで pid 側の参加者が持つ【分散】の最大値。バトルが無ければ 0。
+- `BunsanBest`（型）
+- `bunsanValue`（fn）：いまのバトルで pid 側の参加者が持つ【分散】の最大値と、その値を出したエントリ。バトルが無ければ 0。
 - `applyBunsan`（fn）：マジックのエントリの action に【分散】を掛ける。書き換えたコピーを返す（書き換えが無ければ元の action をそのまま返す）。
 
 ## server/src/logic/keywords/bunshin.ts

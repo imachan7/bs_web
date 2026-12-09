@@ -6,30 +6,37 @@
 // バースト発動・バースト効果での発揮・再発揮は使用ではない＝Q907・Q909）。
 // 印（isUse）は cast／effectUse から resolveMagic の引数で運ばれ、エントリの解決直前に
 // applyBunsan が action を書き換える。元のカードデータの action は書き換えず、コピーを返す
-import type { CardInstance, EffectAction, GameState, PlayerId } from "../../type"
+import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import { currentLevel, findBattler, getCard } from "../GameState"
 import { bravesOf, combinedBraveEntryOk, effectActiveAtLevel, hostKindOf, instEffectsSuppressed, instIsCombined, timedKeywords } from "../../../../shared/rules"
+import { noteCoverage } from "../../../../shared/coverage"
 
-// いまのバトルで pid 側の参加者が持つ【分散】の最大値。バトルが無ければ 0。
+export interface BunsanBest {
+    count: number
+    entry: EffectDef | null
+}
+
+// いまのバトルで pid 側の参加者が持つ【分散】の最大値と、その値を出したエントリ。バトルが無ければ 0。
 // 複数持ちは足し合わせず最大値（031-2 の処理順の読み）。参加者は呼ぶたびに state.battle から読み直す
-export function bunsanValue(state: GameState, pid: PlayerId): number {
+export function bunsanValue(state: GameState, pid: PlayerId): BunsanBest {
     const battle = state.battle
-    if (!battle) return 0
-    let max = 0
+    if (!battle) return { count: 0, entry: null }
+    let best: BunsanBest = { count: 0, entry: null }
     for (const instanceId of [battle.attackerInstanceId, battle.blockerInstanceId]) {
         if (instanceId === null) continue
         const inst = findBattler(state.players[pid], instanceId)
         if (!inst) continue
-        max = Math.max(max, bunsanCountOf(state, pid, inst))
+        const cand = bunsanCountOf(state, pid, inst)
+        if (cand.count > best.count) best = cand
     }
-    return max
+    return best
 }
 
-// 1体が持つ【分散：N】の最大値（本体の今のLvのエントリ＋合体中ブレイヴの【合体時】エントリ＋期間つき付与。
-// 合流の仕方は spiritHasKeyword と同じ）
-function bunsanCountOf(state: GameState, pid: PlayerId, inst: CardInstance): number {
-    if (instEffectsSuppressed(inst)) return 0
-    let max = 0
+// 1体が持つ【分散：N】の最大値とエントリ（本体の今のLvのエントリ＋合体中ブレイヴの【合体時】エントリ＋期間つき付与。
+// 合流の仕方は spiritHasKeyword と同じ。期間つき付与はカードのエントリが無いので entry: null）
+function bunsanCountOf(state: GameState, pid: PlayerId, inst: CardInstance): BunsanBest {
+    if (instEffectsSuppressed(inst)) return { count: 0, entry: null }
+    let best: BunsanBest = { count: 0, entry: null }
     const level = currentLevel(inst).level
     for (const e of getCard(inst.cardId).effects) {
         if (e.kind !== "keyword" || e.keyword !== "bunsan") continue
@@ -37,7 +44,8 @@ function bunsanCountOf(state: GameState, pid: PlayerId, inst: CardInstance): num
         if (e.whileCombined === true && !instIsCombined(inst)) continue
         if (!combinedBraveEntryOk(inst, e)) continue
         if (!effectActiveAtLevel(e.levels, level)) continue
-        max = Math.max(max, e.count ?? 1)
+        const n = e.count ?? 1
+        if (n > best.count) best = { count: n, entry: e }
     }
     for (const brave of bravesOf(state.players[pid], inst)) {
         for (const e of getCard(brave.cardId).effects) {
@@ -45,13 +53,15 @@ function bunsanCountOf(state: GameState, pid: PlayerId, inst: CardInstance): num
             if (e.outsideFieldOnly === true) continue
             if (e.hostKinds !== undefined && !e.hostKinds.includes(hostKindOf(state, pid, inst))) continue
             if (!combinedBraveEntryOk(brave, e)) continue
-            max = Math.max(max, e.count ?? 1)
+            const n = e.count ?? 1
+            if (n > best.count) best = { count: n, entry: e }
         }
     }
     for (const k of timedKeywords(state, inst)) {
-        if (k.keyword === "bunsan") max = Math.max(max, k.count ?? 1)
+        const n = k.count ?? 1
+        if (k.keyword === "bunsan" && n > best.count) best = { count: n, entry: null }
     }
-    return max
+    return best
 }
 
 // ===== ここから書き換え =====
@@ -206,7 +216,7 @@ function containsDesignate(root: unknown): boolean {
 // 節の分け方：トップの sequence の子がそれぞれ1節（「その後」でタイミングが分かれる節はそれぞれに効く＝Q916）。
 // pay は then が1節。designate の節は、それを lastTarget で消費する後続の節と同一の節として数える
 export function applyBunsan(state: GameState, pid: PlayerId, action: EffectAction): EffectAction {
-    const n = bunsanValue(state, pid)
+    const { count: n, entry } = bunsanValue(state, pid)
     if (n <= 1) return action
     const copy = structuredClone(action) as EffectAction
     const roots: EffectAction[] = copy.type === "sequence" ? [...copy.actions] : copy.type === "pay" ? [copy.then] : [copy]
@@ -243,5 +253,6 @@ export function applyBunsan(state: GameState, pid: PlayerId, action: EffectActio
         only.node[only.axis] = n
         changed = true
     }
+    if (changed && entry) noteCoverage(entry, "keyword")
     return changed ? copy : action
 }
