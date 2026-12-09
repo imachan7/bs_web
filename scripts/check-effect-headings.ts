@@ -11,6 +11,7 @@ const VERIFIED: Record<string, Heading | null> = {
     "BS14-033-e1": null, // 『バトル時』の「バトルしている相手のスピリットを破壊したとき」（同じ本文が『アタック時』にもある）
     "BS14-033-e2": "attack",
     "BS23-043-e4": "attack", // 与える効果の“”の中に見出しがある（自身への付与のエントリ）
+    "BS29-056-e2": "attack", // 『このアルティメットの合体アタック時』の onBattleLose。本文の「破壊されたとき」は triggersOf が onBattleWin にしか当てないため読んで登録
 }
 
 function headingKind(text: string): Heading | "other" {

@@ -252,6 +252,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/keywordState.ts
 
 - `hostKindOf`（fn）：個体の種別（kind:"keyword" の hostKinds 判定。アルティメットは field.ultimates にいる個体）
+- `braveHostKindMatches`（fn）：ブレイヴ側の誘発エントリ（triggered・step）の hostKinds 判定（キーワード版と同じ意味。Q20486・#882）。
 - `spiritHasKeyword`（fn）：状態を考慮したキーワード判定：カード静的 ‖ 一時付与（tempKeywords） ‖ 継続付与（keywordGrant）。
 - `noteHeldKeyword`（fn）：計測用：inst が実際に持つ【keyword】のエントリを記録する。合体中のブレイヴ経由のキーワードは
 - `LABELED_KEYWORDS`（const）：ラベルキーワード（kind:"keyword" の宣言エントリを持たず、triggered/activated の keyword ラベル

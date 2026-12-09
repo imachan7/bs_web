@@ -1350,7 +1350,8 @@ const resolveOwnBattleLoseTriggersHandler: ActionHandler<"resolveOwnBattleLoseTr
     const found = findSpiritAny(state, action.instanceId)
     if (!found) return
     // 勝者の種別は action で運ばれたもの（破壊が起きた時点で決めたもの）をそのまま渡す。解決時に引き直さない
-    fireTrigger(state, found.pid, found.inst, "onBattleLose", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.winnerKind)
+    // 敗者の役割も同じく action で運ぶ（見出し付き onBattleLose の側絞りが読む。#882）
+    fireTrigger(state, found.pid, found.inst, "onBattleLose", action.loserRole, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.winnerKind)
 }
 
 // 消滅で誘発した効果の列の「消滅したカード自身の『消滅時』ぜんぶ」1グループ分。消滅の待機が解けていたら発揮しない

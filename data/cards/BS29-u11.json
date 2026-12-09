@@ -175,6 +175,37 @@
     "pick": {
      "cardType": "ultimate"
     }
+   },
+   {
+    "id": "BS29-056-e2",
+    "kind": "triggered",
+    "trigger": "onBattleLose",
+    "heading": "attack",
+    "levels": null,
+    "whileCombined": true,
+    "hostKinds": [
+     "ultimate"
+    ],
+    "optional": false,
+    "condition": {
+     "battleOpponentMatches": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    },
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "inBattle": true,
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
    }
   ]
  },
@@ -238,6 +269,54 @@
      "targets": 1,
      "count": 1
     }
+   },
+   {
+    "id": "BS29-057-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1
+    ],
+    "whileCombined": true,
+    "hostKinds": [
+     "ultimate"
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "removeCores",
+       "side": "opponent",
+       "from": [
+        "field"
+       ],
+       "to": "reserve",
+       "target": "one",
+       "targets": 1,
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "spirit",
+         "ultimate"
+        ],
+        "uncombined": true
+       }
+      },
+      {
+       "type": "draw",
+       "count": 1,
+       "countCounter": {
+        "lastVanished": {
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        }
+       }
+      }
+     ]
+    }
    }
   ]
  },
@@ -299,6 +378,9 @@
     "heading": "attack",
     "levels": null,
     "whileCombined": true,
+    "hostKinds": [
+     "ultimate"
+    ],
     "optional": false,
     "condition": {
      "battleOpponentMatches": {
@@ -309,18 +391,8 @@
      }
     },
     "action": {
-     "type": "if",
-     "cond": {
-      "self": {
-       "kinds": [
-        "ultimate"
-       ]
-      }
-     },
-     "then": {
-      "type": "lifeCrush",
-      "count": 1
-     }
+     "type": "lifeCrush",
+     "count": 1
     }
    }
   ]
