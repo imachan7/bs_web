@@ -316,6 +316,7 @@ export function buildBoard(testCard: CardData): {
     else if (testCard.type === "nexus") selfInst = putNexus(s, "p1", testCard, maxCores(testCard))
     else if (testCard.type === "ultimate") selfInst = putUltimate(s, "p1", testCard, maxCores(testCard))
     ensureFieldEventHelpers(s, testCard, selfInst)
+    ensureTriggeredHelpers(s, testCard, selfInst)
     refreshLevelAsOverrides(s)
     return { s, selfInst }
 }
@@ -334,6 +335,16 @@ function ensureBraveForSpirit(
         return b
     }
     return null
+}
+
+// 合体していないブレイヴで host の合体条件を満たすもの（無ければ null）
+function spareBraveFor(s: GameState, host: ReturnType<typeof createInstance>): ReturnType<typeof createInstance> | null {
+    return s.players.p1.field.spirits.find((sp) => sp.instanceId !== host.instanceId && getCard(sp.cardId).type === "brave" && matchesBraveCondition(s, "p1", host, sp.cardId)) ?? null
+}
+
+// whileCombined の効果を撃てるよう、host に合体できるブレイヴを場に1枚置いておく（既にあれば置かない）
+function ensureSpareBrave(s: GameState, host: ReturnType<typeof createInstance>): void {
+    if (spareBraveFor(s, host) === null) ensureBraveForSpirit(s, "p1", host, false)
 }
 
 // TargetFilter を満たすスピリット／アルティメットを pid 側に1体用意する（既にあれば何もしない）
@@ -399,9 +410,7 @@ function ensureMatchingUnit(
 function ensureFieldEventHelpers(s: GameState, testCard: CardData, selfInst: ReturnType<typeof createInstance> | null): void {
     const feEntries = (testCard.effects ?? []).filter((e): e is Extract<EffectDef, { kind: "fieldEvent" }> => e.kind === "fieldEvent")
     if (feEntries.length === 0) return
-    if (testCard.type === "spirit" && selfInst && feEntries.some((e) => e.whileCombined)) {
-        ensureBraveForSpirit(s, "p1", selfInst, false)
-    }
+    if (testCard.type === "spirit" && selfInst && feEntries.some((e) => e.whileCombined)) ensureSpareBrave(s, selfInst)
     for (const e of feEntries) {
         const subjectPid: PlayerId = e.subjectSide === "opponent" || e.event.startsWith("opponent") ? "p2" : "p1"
         const defaultKinds: ("spirit" | "ultimate")[] = ULTIMATE_SUBJECT_EVENTS.has(e.event) ? ["ultimate"] : ["spirit"]
@@ -416,6 +425,19 @@ function ensureFieldEventHelpers(s: GameState, testCard: CardData, selfInst: Ret
             const pf: ResolvedTargetFilter = maxBp === "subjectBp" ? rest : e.partnerFilter
             ensureMatchingUnit(s, "p2", pf, ["spirit"], selfInst?.instanceId)
         }
+    }
+}
+
+// triggered エントリの whileCombined / ownSpiritMatches / battleOpponentMatches を満たす駒を盤面作成時に並べておく
+function ensureTriggeredHelpers(s: GameState, testCard: CardData, selfInst: ReturnType<typeof createInstance> | null): void {
+    const trigEntries = (testCard.effects ?? []).filter((e): e is Extract<EffectDef, { kind: "triggered" }> => e.kind === "triggered")
+    if (trigEntries.length === 0) return
+    if (testCard.type === "spirit" && selfInst && trigEntries.some((e) => e.whileCombined)) ensureSpareBrave(s, selfInst)
+    for (const e of trigEntries) {
+        const cond = e.condition
+        if (!cond || typeof cond !== "object") continue
+        if ("ownSpiritMatches" in cond) ensureMatchingUnit(s, "p1", cond.ownSpiritMatches, ["spirit"], selfInst?.instanceId)
+        if ("battleOpponentMatches" in cond) ensureMatchingUnit(s, "p2", cond.battleOpponentMatches, ["spirit"], selfInst?.instanceId)
     }
 }
 
@@ -1256,6 +1278,88 @@ function fireFieldEvents(
     return fired
 }
 
+// triggered 誘発を1つのトリガー名について条件（byOpponent / ownBurstSet / ownLifeAtMost / bunshin / battleOpponentMatches / heading:"block"）に合わせて撃つ
+function fireTriggeredEvent(
+    s: GameState,
+    card: CardData,
+    host: ReturnType<typeof createInstance>,
+    ev: TriggerEvent,
+    entries: Extract<EffectDef, { kind: "triggered" }>[],
+    labelPrefix: string,
+    shoot: (label: string, run: () => void, s: GameState) => void,
+): number {
+    let fired = 0
+    const phases = new Set<Phase>(["attack"])
+    let needsByOpponent = false
+    let needsBurstSet = false
+    let minLife: number | undefined
+    let needsBunshin = false
+    let needsBlockerRole = false
+    let oppFilter: ResolvedTargetFilter | undefined
+    for (const e of entries) {
+        if (e.phaseTurn) phases.add(e.phaseTurn.phase)
+        if (e.heading === "block" && ev !== "onBlock") needsBlockerRole = true
+        const cond = e.condition
+        if (cond && typeof cond === "object") {
+            if ("selfDestroyedByOpponent" in cond || "selfVanishedByOpponent" in cond) needsByOpponent = true
+            if ("ownBurstSet" in cond && cond.ownBurstSet === true) needsBurstSet = true
+            if ("ownLifeAtMost" in cond) minLife = minLife === undefined ? cond.ownLifeAtMost : Math.min(minLife, cond.ownLifeAtMost)
+            if ("ownSpiritMatches" in cond && cond.ownSpiritMatches.bunshin) needsBunshin = true
+            if ("battleOpponentMatches" in cond && oppFilter === undefined) oppFilter = cond.battleOpponentMatches
+        }
+    }
+    const prevBurstSet = s.players.p1.burstSet
+    const prevLife = s.players.p1.life
+    let tempBunshinInst: ReturnType<typeof createInstance> | null = null
+    if (needsBurstSet) s.players.p1.burstSet = true
+    if (minLife !== undefined && s.players.p1.life > minLife) s.players.p1.life = minLife
+    if (needsBunshin && !s.players.p1.field.spirits.some((u) => u.bunshinOf !== undefined)) {
+        const cand = s.players.p1.field.spirits.find((u) => u.instanceId !== host.instanceId) ?? s.players.p1.field.spirits[0]
+        if (cand) {
+            cand.bunshinOf = host.instanceId
+            tempBunshinInst = cand
+        }
+    }
+    const pickOpp = () => {
+        if (oppFilter) {
+            const p2Pool = [...s.players.p2.field.spirits, ...s.players.p2.field.ultimates]
+            const matched = p2Pool.find((u) => matchesTarget(s, "p2", u, oppFilter!, host.instanceId))
+            if (matched) return matched
+        }
+        return s.players.p2.field.spirits[0]
+    }
+    const roles: ("attacker" | "blocker")[] = needsBlockerRole ? ["attacker", "blocker"] : ["attacker"]
+    try {
+        for (const ph of phases) {
+            for (const tp of ["p1", "p2"] as PlayerId[]) {
+                for (const role of roles) {
+                    s.turnPlayer = tp
+                    s.phase = ph
+                    const opp = pickOpp()
+                    if (BATTLE_EVENTS.includes(ev)) {
+                        if (role === "blocker" && opp) setBattle(s, opp.instanceId, host.instanceId)
+                        else setBattle(s, host.instanceId, opp?.instanceId ?? null)
+                    }
+                    const suffix = role === "blocker" ? " role:blocker" : ""
+                    shoot(
+                        `${card.cardId} ${labelPrefix}:${ev} turn:${tp}${suffix}`,
+                        () => fireTrigger(s, "p1", host, ev, role, opp?.instanceId, undefined, needsByOpponent ? true : undefined),
+                        s,
+                    )
+                    fired++
+                }
+            }
+        }
+    } finally {
+        s.players.p1.burstSet = prevBurstSet
+        s.players.p1.life = prevLife
+        if (tempBunshinInst) delete tempBunshinInst.bunshinOf
+        s.turnPlayer = "p1"
+        s.phase = "attack"
+    }
+    return fired
+}
+
 export function fireAll(hooks: FireHooks = {}): { fired: number; crashed: number; crashes: string[] } {
 let fired = 0
 let crashed = 0
@@ -1365,26 +1469,13 @@ for (const card of CARDS) {
         }
         if (selfInst) {
             // (2) 誘発効果：カードが持つトリガーをすべて撃つ
+            const trigEffects = effects.filter((e): e is Extract<EffectDef, { kind: "triggered" }> => e.kind === "triggered")
             const triggers = new Set<TriggerEvent>()
-            for (const e of effects) if (e.kind === "triggered") triggers.add(e.trigger)
+            for (const e of trigEffects) triggers.add(e.trigger)
             // **自分のターン／相手のターンの両方**で撃つ。『相手のターン』条件の効果は
             // turnPlayer を固定したままだと一度も発火しない（BS09-021 武士インパラー等）
             for (const ev of triggers) {
-                // 時間帯（phaseTurn）つきの誘発はそのステップでも撃つ（entryActive が時間帯を見るため）
-                const phases = new Set<Phase>(["attack"])
-                for (const e of effects) if (e.kind === "triggered" && e.trigger === ev && e.phaseTurn) phases.add(e.phaseTurn.phase)
-                for (const ph of phases) for (const tp of ["p1", "p2"] as PlayerId[]) {
-                    s.turnPlayer = tp
-                    s.phase = ph
-                    const opp = s.players.p2.field.spirits[0]
-                    if (BATTLE_EVENTS.includes(ev)) {
-                        setBattle(s, selfInst.instanceId, opp?.instanceId ?? null)
-                    }
-                    shoot(`${card.cardId} trigger:${ev} turn:${tp}`, () => fireTrigger(s, "p1", selfInst, ev, "attacker", opp?.instanceId), s)
-                    fired++
-                }
-                s.turnPlayer = "p1"
-                s.phase = "attack"
+                fired += fireTriggeredEvent(s, card, selfInst, ev, trigEffects.filter((e) => e.trigger === ev), "trigger", shoot)
             }
             // (2b) ブレイヴの【合体時】：p1 の別のスピリットに合体させ、合体先の誘発として撃つ
             if (card.type === "brave") {
@@ -1403,6 +1494,19 @@ for (const card of CARDS) {
                         }
                     }
                     s.turnPlayer = "p1"
+                }
+            }
+            // (2c) スピリットの【合体時】誘発：盤面に用意したブレイヴを合体させて whileCombined エントリを撃つ
+            if (card.type === "spirit" && trigEffects.some((e) => e.whileCombined)) {
+                const braveInst = spareBraveFor(s, selfInst)
+                if (braveInst) {
+                    attachBrave(s, "p1", selfInst, braveInst)
+                    refreshLevelAsOverrides(s)
+                    const combinedTriggers = new Set<TriggerEvent>()
+                    for (const e of trigEffects) if (e.whileCombined) combinedTriggers.add(e.trigger)
+                    for (const ev of combinedTriggers) {
+                        fired += fireTriggeredEvent(s, card, selfInst, ev, trigEffects.filter((e) => e.trigger === ev && e.whileCombined), "combined trigger", shoot)
+                    }
                 }
             }
             // (3) バトル勝利誘発：**勝者に条件がある**（「〇〇が勝ったとき」）ので、
