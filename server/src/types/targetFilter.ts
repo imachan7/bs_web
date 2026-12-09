@@ -25,6 +25,8 @@ export interface TargetFilter {
     exSymbol?: Color // この色のEXシンボルを持つ（CardData.symbolEx かつ symbol にこの色。26系「黄のEXシンボルを持つ」）
     team?: string // このチームに所属するカードだけ（26系【チーム：X】。カード静的な team 配列を見る。「【レッドステラ】を持つ」参照はこの軸）
     cost?: { max?: number; min?: number; in?: number[]; notIn?: number[] } // in＝いずれかのコストと一致。notIn＝付与コスト込みでどのコストも一致しない
+    costIgnoringBraves?: number // 合体ブレイヴのコストを0として数えたコスト（instCostWithoutBraves）がこれと一致するものだけ。通常の cost 軸とは独立に AND で効く（BS29-053。コスト0扱いはこの絞り込みの中だけで、破壊時点のコスト記録は元のまま＝Q19343・Q19344）
+    colorNotInRevealed?: true // **データ専用の印**：revealOpponentBurst の then の中だけで書く。オープンしたカードの色が解決時に colorNotIn へ置き換わる（色は action で運ぶ。設計の原則3）。置き換え前の形を matchesTarget は読まない
     level?: number[] // currentLevel がこれに含まれる
     minLevel?: number // currentLevel がこれ以上（levelの完全一致とは別軸。BS13-023マウンテン・セイカイLv1-3：「Lv2以上の自分のスピリットすべて」）
     keyword?: Keyword | Keyword[] // 配列はOR。 指定キーワード持ち（一時付与・継続付与も考慮）

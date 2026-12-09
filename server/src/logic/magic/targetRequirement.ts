@@ -11,6 +11,7 @@ import { countEffectCounter } from "../EffectModules"
 import { ownBraveCandidates } from "../actions/destroyOwnBrave"
 import { moveCardCandidates } from "../actions/moveCards"
 import { fireEffectHasCandidate } from "../actions/fireEffect"
+import { stripRevealedColor } from "../actions/peekHand"
 import { matchesTarget } from "../../../../shared/rules"
 
 // 候補の有無を「1体ぶん払えるか」で見られる type。疲労・回復・コアを置くは下の countsAnyState で見る
@@ -99,6 +100,16 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
     }
     // 相手の手札1枚を見る：手札が0枚なら「対象を取る部分」が成立しない（CONFIRMED_RULES §6。BS25-083）
     if (action.type === "peekOpponentHand") return state.players[opponentOf(pid)].hand.length === 0
+    if (action.type === "revealOpponentBurst") {
+        // then を持つ形（BS29-082）：相手のバーストがセットされていなければ使用できない（2026-12-09 ユーザー確認・#880）。
+        // 後続が対象を取る部分だけで、その対象が1つもいないときも使用できない。色はオープンするまで分からないので、
+        // 色の印を外して候補の有無だけを見る（ランダムボムの peekDestroy と同じ考え方。色で消えるだけなら使える）
+        if (action.then === undefined) return null
+        if (state.players[opponentOf(pid)].burst === null) return true
+        const results = action.then.map((a) => targetMissing(state, pid, stripRevealedColor(a), card))
+        if (results.some((r) => r === null)) return null
+        return results.every((r) => r === true)
+    }
     if (action.type === "exhaustAndForceBlock") {
         // 疲労済みも選べる。アタッカー自身は「アタックしていない」で除外（actions/forcedBlock.ts と同じ候補）
         const opp = opponentOf(pid)

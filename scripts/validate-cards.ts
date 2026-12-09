@@ -345,6 +345,8 @@ const FILTER_FIELD_NAMES = new Set([
     // そのほかの絞り込み欄
     "target", "source", "from", "braveFilter", "eachFilter", "exhaustOpponentOne", "exhaustOwnOne",
     "opponentFilter", "targetFilter", "per",
+    // reviveOnDestroy の when の絞り込み（値は ResolvedTargetFilter。F14）
+    "killerFilter",
 ])
 
 // battleLockWhileBattling（globalConstraint）の role の取りうる値（server/src/types/globalConstraint.ts）

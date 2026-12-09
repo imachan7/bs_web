@@ -585,6 +585,18 @@ const ALL_COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"
 
 
 const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>): void => {
+    // suppressOnDestroy／suppressOwnEffects の印は、スピリット側（destroyHandler）と同じく、この破壊だけの context のコピーへ載せる。
+    // ここを通らないと、ネクサス破壊では印が context へ届かない（F13③）
+    const wantsSuppress = action.suppressOnDestroy || action.suppressOwnEffects
+    const hasSuppress = ctx.destroyContext?.suppressOnDestroy === true && (!action.suppressOwnEffects || ctx.destroyContext?.suppressOwnEffects === true)
+    if (wantsSuppress && !hasSuppress) {
+        const destroyContext: DestroyContext = {
+            ...ctx.destroyContext,
+            suppressOnDestroy: true,
+            ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
+        }
+        return destroyNexusHandler({ ...ctx, destroyContext }, action)
+    }
     const { state, owner, opp, self, sourceName, srcType, chosenOption, targetInstanceId } = ctx
         // side指定時は破壊対象の陣営を切り替える（省略時はopponent＝従来どおり。BS01バスターファランクス＝both。
         // "own"は自分側のネクサスだけが対象＝pay { cost: destroyNexus{side:"own"} } の器）

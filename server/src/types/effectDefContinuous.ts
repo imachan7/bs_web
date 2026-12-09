@@ -937,6 +937,7 @@ export type EffectDefContinuous =
           target: "self" | "ownAll" // self=発生源自身／ownAll=持ち主のスピリットすべて
           familyFilter?: FamilyFilter
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          noLifeReduction?: true // action がライフを動かさない置換（ドロー等）の印。提示は action 自身の成立条件で見て、実行したらライフは1つも減らない（BS29-005。Q5110・Q5111）。省略時＝action 自身が相手のライフを減らす形（BS17-051）
           action: EffectAction
       }
     | {

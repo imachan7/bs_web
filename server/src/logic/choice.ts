@@ -748,6 +748,17 @@ function resolveChoiceInner(
                     const chosen = eventCostOptions?.[(pending.options ?? []).indexOf(option)]
                     declareBurst(state, chosen !== undefined ? { ...record, eventCost: chosen } : record)
                 } else {
+                    // ライフを動かさないライフ置換の確認：「発動する」の答えを、再開スタックの lifeDamageResolve フレームの控えへ明示的に載せる
+                    // （締めはデッキ枚数などの差からは推し量らない。F12①）
+                    if (pending.lifeDamageReplace) {
+                        for (let i = state.resumeStack.length - 1; i >= 0; i--) {
+                            const f = state.resumeStack[i]!
+                            if (f.kind === "lifeDamageResolve" && f.settle?.noLifeReduction) {
+                                f.settle.executed = true
+                                break
+                            }
+                        }
+                    }
                     delete state.effectFizzled
                     resolveAction(state, actor, self, pending.action, pending.confirmTargetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId)
                     // 発動を選んだがコストを払えず不発だった＝発揮していないので「ターンに1回」を戻す（2026-09-16）

@@ -35,12 +35,31 @@ function guardsProtecting(board: Board, pid: PlayerId): { guard: LifeGuardDef; e
     return found
 }
 
-function appliesTo(board: Board, g: LifeGuardDef, q: LifeLossQuery, spirit: CardInstance | undefined): boolean {
+// 絞り込みがその種別を含むか（anyOf の中も見る。TargetFilter と ResolvedTargetFilter の両形を受けるための最小の形）
+type KindsShape = { kinds?: ("spirit" | "ultimate")[]; anyOf?: KindsShape[] }
+function filterIncludesKind(filter: KindsShape, kind: "spirit" | "ultimate"): boolean {
+    if (filter.kinds?.includes(kind)) return true
+    return filter.anyOf?.some((f) => filterIncludesKind(f, kind)) ?? false
+}
+
+// per:"spirit" の数え方で「1体」とみなす個体。スピリットは常に対象。
+// アルティメットは、その lifeGuard の source がアルティメットを含むときだけ対象にする（F12②。
+// 「スピリット/アルティメット1体から」のカードだけがアルティメットも個体ごとに数える＝Q5153。
+// source の無い既存のカードは従来どおりスピリットだけ）
+function guardIndividual(g: LifeGuardDef, sourceInstance: CardInstance | undefined): CardInstance | undefined {
+    if (!sourceInstance) return undefined
+    const type = card(sourceInstance.cardId).type
+    if (type === "spirit") return sourceInstance
+    if (type === "ultimate" && g.source !== undefined && filterIncludesKind(g.source, "ultimate")) return sourceInstance
+    return undefined
+}
+
+function appliesTo(board: Board, g: LifeGuardDef, q: LifeLossQuery): boolean {
     if (g.from === "attack" && q.cause !== "attack") return false
     if (g.from === "effect" && q.cause !== "effect") return false
     if (g.byOpponentOnly && q.actorPid === q.pid) return false
     if (g.effectSource?.sourceTypes && !(q.sourceType !== undefined && g.effectSource.sourceTypes.includes(q.sourceType))) return false
-    if (g.per === "spirit" && !spirit) return false
+    if (g.per === "spirit" && !guardIndividual(g, q.sourceInstance)) return false
     if (g.per === "sourceWhileActive" && !q.sourceInstance) return false
     // 持ち主の引き方：付与キーワード（keywordExclude）は持ち主基準で見るので、減らす側（actorPid）を渡す
     if (g.source && !(q.sourceInstance && matchesTarget(board, q.actorPid, q.sourceInstance, g.source))) return false
@@ -53,10 +72,9 @@ export function lifeGuardsApplying(board: Board, q: LifeLossQuery): LifeGuardDef
 }
 
 function applyingEntries(board: Board, q: LifeLossQuery): ReturnType<typeof guardsProtecting> {
-    const spirit = q.sourceInstance && card(q.sourceInstance.cardId).type === "spirit" ? q.sourceInstance : undefined
     const hits: ReturnType<typeof guardsProtecting> = []
     for (const entry of guardsProtecting(board, q.pid)) {
-        if (!appliesTo(board, entry.guard, q, spirit)) continue
+        if (!appliesTo(board, entry.guard, q)) continue
         if (entry.effect) noteCoverage(entry.effect, "globalConstraint")
         hits.push(entry)
     }
@@ -72,7 +90,7 @@ export function lifeGuardBounds(board: Board, q: LifeLossQuery): { max: number; 
             const dealt = g.total
                 ? (g.used ?? 0)
                 : g.per === "spirit"
-                  ? (q.sourceInstance?.lifeDealtThisTurn?.[q.pid] ?? 0)
+                  ? (guardIndividual(g, q.sourceInstance)?.lifeDealtThisTurn?.[q.pid] ?? 0)
                   : g.per === "sourceWhileActive" && effect
                     ? (q.sourceInstance?.lifeDealtGuardedThisTurn?.[effect.id]?.[q.pid] ?? 0)
                     : 0
@@ -87,9 +105,8 @@ export function lifeGuardBounds(board: Board, q: LifeLossQuery): { max: number; 
 // 足すのは期間つきの記録だけ（場のカードの lifeGuard はカードデータそのものなので書き換えない）
 export function noteLifeGuardTotal(board: Board, q: LifeLossQuery, dealt: number): void {
     if (dealt <= 0) return
-    const spirit = q.sourceInstance && card(q.sourceInstance.cardId).type === "spirit" ? q.sourceInstance : undefined
     for (const rule of timedPlayerRules(board, q.pid)) {
-        if (rule.type === "lifeGuard" && rule.total && appliesTo(board, rule, q, spirit)) rule.used = (rule.used ?? 0) + dealt
+        if (rule.type === "lifeGuard" && rule.total && appliesTo(board, rule, q)) rule.used = (rule.used ?? 0) + dealt
     }
 }
 
