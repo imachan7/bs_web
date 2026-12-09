@@ -90,10 +90,12 @@ const revealOpponentBurstHandler: ActionHandler<"revealOpponentBurst"> = (ctx, a
     }
     recordMoved(state, [target.burst])
     log(state, `${target.name}のバースト（${getCard(target.burst).name}）をオープンした。`)
-    // 後続（then）は、開いたカードの色を絞り込みへ入れてから解決する（色は action で運ぶ。F13②）
+    // 後続（then）は、開いたカードの色を絞り込みへ入れてから、sequence 1つとして解決する。
+    // for で1つずつ ctx.resolve すると、対話で1つ目が選択待ちで suspend してもループが止まらず、
+    // 選ぶ前に2つ目を解決してしまう。sequence なら resolveInOrder が残りを再開フレームに積む。
     if (action.then) {
         const colors = getCard(target.burst).colors
-        for (const next of action.then) ctx.resolve(bindRevealedColors(next, colors))
+        ctx.resolve({ type: "sequence", actions: action.then.map((next) => bindRevealedColors(next, colors)) })
     }
 }
 

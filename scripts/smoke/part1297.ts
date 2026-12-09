@@ -14,6 +14,7 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId} from "./helpers"
 import { magicTargetMissing} from "../../server/src/logic/magic/targetRequirement"
+import { isTrashWaiting } from "../../shared/rules/waiting"
 import { runTurnStart} from "./helpers"
 
 const EAGLE = "BS29-005" // ベアードイーグル（赤スピリット・コスト4。005-2：ブロックされなかったとき、ライフを減らすかわりにドローできる）
@@ -28,6 +29,7 @@ const GOLEM = "BS03-101" // ボルカノ・ゴレム（青・コスト8。Lv1 BP
 const TAIGA = "BS03-099" // 虎拳士タイガ（青・コスト7。Lv1 BP5000）
 const METEOR = "BS07-056" // 隕石落下地点（赤ネクサス。破壊されたとき相手のBP3000以下すべてを破壊する）
 const CASTLE = "SD16-008" // 鉄壁なる巨人城塞（青ネクサス。自分の青ネクサスが破壊されるとき疲労して残せる）
+const SHIP = "BS14-090" // 勇壮なる船上都市（青ネクサス。合体BP+を0にするだけの常時効果）
 const TRUMP = "BS14-071" // トランプン（黄ブレイヴ・コスト4。合体条件：コスト4以上）
 const OLDGUARD = "BS15-005" // BS15-005（source の無い lifeGuard per:"spirit" の既存カード）
 
@@ -312,6 +314,40 @@ console.log("=== F13② 082-1 動く：開いたカード（赤）以外の色�
     assert(act(s, "p1", { type: "castMagic", handIndex: 0}) === null, "ハンマーインパクトを使用できる")
     assert(s.players.p2.field.spirits.length === 1 && s.players.p2.field.spirits[0]!.cardId === VANILLA, "青スピリットだけが破壊された")
     assert(s.players.p2.field.nexuses.length === 1 && s.players.p2.field.nexuses[0]!.cardId === METEOR, "青ネクサスだけが破壊された")
+    assert(s.players.p2.trashCards.includes(GOLEM) && s.players.p2.trashCards.includes(CASTLE), "破壊された2つはトラッシュへ")
+    assert(s.players.p2.burst === VANILLA && s.players.p2.burstSet === true, "オープンしたバーストは元に戻る（セットされたまま）")
+}
+
+console.log("=== F13② 082-1 対話：スピリットを選んでからネクサスを選ぶ（then は sequence として解決） ===")
+{
+    const s = game("part1297-082h", true)
+    s.phase = "main"
+    s.players.p2.burst = VANILLA // 赤のカード
+    s.players.p2.burstSet = true
+    const golem = put(s, "p2", GOLEM, 1) // 青スピリット
+    const taiga = put(s, "p2", TAIGA, 1) // 青スピリット
+    put(s, "p2", VANILLA, 1) // 赤スピリット → 破壊されない
+    const castle = put(s, "p2", CASTLE, 1) // 青ネクサス
+    const ship = put(s, "p2", SHIP, 1) // 青ネクサス
+    put(s, "p2", METEOR, 0) // 赤ネクサス → 破壊されない
+    s.players.p1.hand = [HAMMER]
+    assert(act(s, "p1", { type: "castMagic", handIndex: 0 }) === null, "ハンマーインパクトを使用できる")
+    // 1つ目の destroy（スピリット）で選択待ちになる。選ぶ前に2つ目は解決されない
+    const pc1 = s.pendingChoice
+    assert(pc1 !== null && pc1.kind === "target" && pc1.pid === "p1", "スピリットの選択待ちになる")
+    assert(pc1!.candidates.includes(golem.instanceId) && pc1!.candidates.includes(taiga.instanceId), "青スピリット2体が候補にある")
+    assert(!pc1!.candidates.includes(castle.instanceId) && !pc1!.candidates.includes(ship.instanceId), "ネクサスは最初の選択肢にない")
+    assert(s.players.p2.field.nexuses.length === 3, "選ぶ前にネクサスは破壊されていない")
+    assert(act(s, "p1", { type: "resolveChoice", instanceId: golem.instanceId }) === null, "青スピリット（ゴレム）を選ぶ")
+    assert(isTrashWaiting(golem), "選んだスピリットは破壊待ちになった（場からの除去はバッチの確定時）")
+    // 2つ目の destroy（ネクサス）で選択待ちになる
+    const pc2 = s.pendingChoice
+    assert(pc2 !== null && pc2.kind === "target" && pc2.pid === "p1", "ネクサスの選択待ちになる")
+    assert(pc2!.candidates.includes(castle.instanceId) && pc2!.candidates.includes(ship.instanceId), "青ネクサス2つが候補にある")
+    assert(act(s, "p1", { type: "resolveChoice", instanceId: castle.instanceId }) === null, "青ネクサス（城塞）を選ぶ")
+    assert(s.players.p2.field.nexuses.length === 2 && !s.players.p2.field.nexuses.some((nx) => nx.instanceId === castle.instanceId), "選んだネクサスが破壊された")
+    assert(s.players.p2.field.spirits.some((sp) => sp.cardId === TAIGA) && s.players.p2.field.spirits.some((sp) => sp.cardId === VANILLA), "選ばなかったスピリットは残る")
+    assert(s.players.p2.field.nexuses.some((nx) => nx.cardId === SHIP) && s.players.p2.field.nexuses.some((nx) => nx.cardId === METEOR), "選ばなかったネクサスは残る")
     assert(s.players.p2.trashCards.includes(GOLEM) && s.players.p2.trashCards.includes(CASTLE), "破壊された2つはトラッシュへ")
     assert(s.players.p2.burst === VANILLA && s.players.p2.burstSet === true, "オープンしたバーストは元に戻る（セットされたまま）")
 }
