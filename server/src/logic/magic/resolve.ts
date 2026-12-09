@@ -175,10 +175,17 @@ export function applyMagicRepeatChoice(
 
 type MagicEntry = Extract<EffectDef, { kind: "magic" }>
 
+// 効果文の条件（condition）だけの失敗理由。「使用」ではない発揮（BS29-062-3）でも効果文の条件は
+// 掛かるが、使用条件（useCondition）・ターンに1回（oncePerTurnByName）は掛からない
+// （2026-12-09 ユーザー確認・#901。Q20479 と同じ線）
+export function magicEffectConditionFailure(state: GameState, owner: PlayerId, effect: MagicEntry): string | null {
+    return effect.condition ? magicConditionFailure(state, owner, effect.condition) : null
+}
+
 // エントリを発揮しないか（使用条件・解決時の条件・ターンに1回）。発揮しないときはログを出す。ターンに1回は発揮する時点で使ったことにする
 function magicEntryBlocked(state: GameState, owner: PlayerId, card: CardData, effect: MagicEntry): boolean {
     // 使用条件（手札以外から使う経路もあるので、解決の時点でも見る）と、解決時の条件
-    const failure = [effect.useCondition, effect.condition].map((c) => (c ? magicConditionFailure(state, owner, c) : null)).find((f) => f !== null)
+    const failure = (effect.useCondition ? magicConditionFailure(state, owner, effect.useCondition) : null) ?? magicEffectConditionFailure(state, owner, effect)
     if (failure) {
         log(state, `${card.name}：${failure}ため発動しなかった。`)
         return true

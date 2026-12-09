@@ -204,6 +204,23 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
         if (chosen.length + 1 < action.count) ctx.resolve({ ...action, chosenIds: [...chosen, t.instanceId] })
         return
     }
+    // 「相手のスピリットN体（まで）を指定する。それらをBP±」：own 側と同じく1体ずつ選ぶ（選んだ個体は chosenIds で除く）。
+    // 【分散】で count が書き換わった BP の timedEffect（BS29-081）がここに来る。全データ走査で
+    // count>=2 の BP の timedEffect は0件のため、書き換わり経由以外では発火しない
+    if ((action.side === undefined || action.side === "opponent") && typeof action.count === "number" && action.count > 1 && content.amountCounter === undefined) {
+        const chosen = action.chosenIds ?? []
+        const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => !chosen.includes(s.instanceId) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+        if (targetInstanceId === undefined && tryInteractiveTargetChoice(state, owner, self, `${sourceName}：BPを${content.amount > 0 ? "増加" : "減少"}するスピリットを選んでください（残り${action.count - chosen.length}体）`, candidates, action, null)) return
+        const t = targetInstanceId !== undefined ? candidates.find((s) => s.instanceId === targetInstanceId) : [...candidates].sort((a, b) => effectiveBp(state, opp, b) - effectiveBp(state, opp, a))[0]
+        if (!t) {
+            if (chosen.length === 0) log(state, `${sourceName}：対象がいなかった。`)
+            return
+        }
+        recordBp(state, owner, t, content.amount, bpUntil(action))
+        log(state, `${getCard(t.cardId).name}はBP${content.amount >= 0 ? `+${content.amount}` : content.amount}（${action.duration === "battle" ? "このバトルの間" : "ターン終了時まで"}）。`)
+        if (chosen.length + 1 < action.count) ctx.resolve({ ...action, chosenIds: [...chosen, t.instanceId] })
+        return
+    }
     // 「そのスピリットが」の控えは今回のBP増加の結果でなければならない（直前の BP 増加の結果でなければ控えは残さない）
     delete state.lastBpBuffTargetId
     let target: CardInstance | null = null

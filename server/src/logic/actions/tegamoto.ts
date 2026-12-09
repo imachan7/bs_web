@@ -1,9 +1,11 @@
 // 手元（tegamoto）のマジックを使うアクションのハンドラ
 import type { ActionHandler, ActionRegistry } from "./types"
+import type { EffectDef } from "../../type"
 import { getCard, log } from "../GameState"
 import { requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
-import { handCardBanned } from "../../../../shared/rules"
+import { handCardBanned, instColors } from "../../../../shared/rules"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
+import { magicEffectConditionFailure } from "../magic/resolve"
 import { canPayMagicFreeUseSurcharge, payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
 import { recordMagicUse, recordMoved } from "../record"
 import { matchesPick } from "./revealAction"
@@ -106,6 +108,66 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
     doUse(best.zone, best.i, best.id)
 }
 
+// N5（BS29-062-3）：手元のマジックのフラッシュ効果を「使用せずに」アルティメットの効果として発揮する。
+// 候補は印刷コストが action.cost と一致し、フラッシュ効果を持つマジックだけ（承認回答1）。
+// カードは手元に残し、コストを支払わず、useMagicByEffect・recordMagicUse・effectMagicUseDenial・
+// applyBunsan を通らない（Q20477〜Q20479）。発生源は合体先（ctx.self＝ホスト）で種別はアルティメット
+// （【重装甲：黄】は防げない。Q20478）
+const fireMagicFlashFromTegamotoHandler: ActionHandler<"fireMagicFlashFromTegamoto"> = (ctx, action) => {
+    const { state, owner, self, sourceName, chosenOption } = ctx
+    if (!self) return
+    const player = state.players[owner]
+    const candidates = player.tegamoto.filter((id) => {
+        const card = getCard(id)
+        return card.type === "magic" && card.cost === action.cost && card.effects.some((e) => e.kind === "magic" && e.timing === "flash")
+    })
+    if (candidates.length === 0) {
+        log(state, `${sourceName}：手元にコスト${action.cost}のフラッシュ効果を持つマジックカードがなかった。`)
+        return
+    }
+    const fire = (cardId: string): void => {
+        const card = getCard(cardId)
+        const flash = card.effects.find((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === "flash")
+        if (!flash) return
+        // 効果文の条件は「使用」ではない発揮でも掛かる（magicEntryBlocked の condition と同じ判定。
+        // useCondition・oncePerTurnByName は掛からない。2026-12-09 ユーザー確認・#901）
+        const failure = magicEffectConditionFailure(state, owner, flash)
+        if (failure) {
+            log(state, `${card.name}：${failure}ため発動しなかった。`)
+            return
+        }
+        log(state, `${player.name}は${sourceName}の効果で、手元の${card.name}のフラッシュ効果を発揮した。`)
+        ctx.resolve(flash.action, { self, sourceColors: instColors(self), sourceType: "ultimate" })
+    }
+    if (chosenOption !== undefined) {
+        const cardName = chosenOption.startsWith("手元：") ? chosenOption.slice(3) : chosenOption
+        const found = candidates.find((id) => getCard(id).name === cardName)
+        if (!found) {
+            log(state, `${sourceName}：対象がいなかった。`)
+            return
+        }
+        fire(found)
+        return
+    }
+    if (state.interactiveTargets) {
+        const options = candidates.map((id) => `手元：${getCard(id).name}`)
+        requestChoice(
+            state,
+            owner,
+            `${sourceName}：フラッシュ効果を発揮する手元のマジックカードを選んでください`,
+            [],
+            false,
+            action,
+            self,
+            "option",
+            options,
+        )
+        return
+    }
+    // 非対話：先頭の候補（全てコスト一致なので決定的）
+    fire(candidates[0]!)
+}
+
 // 手札→手元。count:"any" は対話なら1枚ずつ任意で選び、スキップで終える（0枚も可）。非対話は条件に合う手札を上限まで末尾から置く。
 // 置き終えてから lastMoved に書く（マジックブックの「置いた枚数ドロー」は pay の then が置き終えた後に読む。
 // 1枚ごとに引くと引いたマジックをそのまま置けてしまう。2026-08-10 の不具合）
@@ -178,6 +240,7 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
 
 const handlers = {
     magicFreeUseFromHandOrTegamoto: magicFreeUseFromHandOrTegamotoHandler,
+    fireMagicFlashFromTegamoto: fireMagicFlashFromTegamotoHandler,
     toTegamoto: toTegamotoHandler,
 } satisfies Partial<ActionRegistry>
 
