@@ -1041,8 +1041,16 @@
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-box.targetable,
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-half.targetable {
-        outline: 2px solid var(--t-gold);
-        outline-offset: -1px;
+        outline: 3px solid var(--target, #22d3ee);
+        outline-offset: 2px;
+        box-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+        cursor: pointer;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-box.targetable,
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-half.targetable {
+            animation: target-pulse 1.2s ease-in-out infinite;
+        }
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-box.milling {
         border-color: var(--t-gold);
@@ -1283,10 +1291,16 @@
         background: var(--t-ok-hover);
     }
 
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-cancel-target {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-cancel-target,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-skip-choice {
         background: var(--t-crimson-bg);
-        border-color: var(--t-crimson-border);
+        border: 1.5px solid var(--t-crimson-border);
         color: var(--t-crimson-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-cancel-target:hover,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-skip-choice:hover {
+        background: var(--t-crimson);
+        color: #FFFFFF;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-counter {
@@ -5778,6 +5792,14 @@
         border: 1.5px solid var(--t-gold);
         border-radius: 2px;
         color: var(--t-gold);
+        font-weight: 800;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-cancel-target,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-skip-choice {
+        background: var(--t-crimson-bg);
+        border: 1.5px solid var(--t-crimson-border);
+        border-radius: 2px;
+        color: var(--t-crimson-text);
         font-weight: 800;
     }
 

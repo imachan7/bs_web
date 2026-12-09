@@ -167,6 +167,48 @@ export function fillFromReserve(v: GameView, pay: PayingState): void {
     pay.step = "place"
 }
 
+// 2段の支払いシートで[ソウルコア]の使い方を切り替えたとき、①・②の超過・不足をリザーブ（超過時は場も）で直す
+function trimStage(pay: PayingState, stage: Stage, excess: number): void {
+    if (excess <= 0) return
+    const key = stage === "cost" ? "costReserve" : "placeReserve"
+    const r = pay[key] ?? 0
+    const dropR = Math.min(r, excess)
+    pay[key] = r - dropR
+    let left = excess - dropR
+    if (left <= 0) return
+    for (const [id, n] of Object.entries(stageField(pay, stage))) {
+        if (left <= 0) break
+        const drop = Math.min(n, left)
+        const nextTotal = (pay.assigned[id] ?? 0) - drop
+        if (nextTotal > 0) pay.assigned[id] = nextTotal
+        else delete pay.assigned[id]
+        if (stage === "cost" && pay.costAssigned) {
+            const nextCost = (pay.costAssigned[id] ?? 0) - drop
+            if (nextCost > 0) pay.costAssigned[id] = nextCost
+            else delete pay.costAssigned[id]
+        }
+        left -= drop
+    }
+}
+
+export function onPaySoulCoreToggle(v: GameView, pay: PayingState): void {
+    if (pay.step === undefined) return
+    const needs = payingStageNeeds(v, pay)
+    // 先に超過を削ってリザーブ枠を空けてから、足りない段へリザーブを補う
+    const costOver = payingStageFilled(pay, "cost") - needs.cost
+    if (costOver > 0) trimStage(pay, "cost", costOver)
+    if (!placeFollowsSources(v, pay)) {
+        const placeOver = payingStageFilled(pay, "place") - needs.place
+        if (placeOver > 0) trimStage(pay, "place", placeOver)
+    }
+    const freeReserve = () => Math.max(0, reservePool(v) - (pay.costReserve ?? 0) - (pay.placeReserve ?? 0))
+    const costShort = needs.cost - payingStageFilled(pay, "cost")
+    if (costShort > 0) pay.costReserve = (pay.costReserve ?? 0) + Math.min(costShort, freeReserve())
+    const placeShort = needs.place - payingStageFilled(pay, "place")
+    if (placeShort > 0) pay.placeReserve = (pay.placeReserve ?? 0) + Math.min(placeShort, freeReserve())
+    syncPlaceToSources(v, pay)
+}
+
 // 召喚・配置の②は置く数を先に決めない。取ったコアの数がそのまま置く数になる（最小は Lv1 の維持コア。2026-11-25 ユーザー案）。効果による召喚・配置も同じ
 // [ソウルコア]を維持コアに置く選び方のときは置く数が決まっているので、従来どおり数を満たすまで取る
 // 効果による召喚・配置は、サーバーが出した置く数の候補（小さい順に1つずつ）の中で決まる
@@ -407,6 +449,20 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
     // 「おまかせで割り当てる」は置かない（取る場所はリザーブの ＋ と場のカードで選べる。2026-11-25 ユーザー判断）
     tools.append(btn("やり直す", "reset"))
     sheet.append(tools)
+
+    const costFilled = payingStageFilled(pay, "cost")
+    const placeFilled = payingStageFilled(pay, "place")
+    const reasons: string[] = []
+    if (stage === "cost") {
+        if (costFilled < needs.cost) reasons.push(`① コスト：あと ${needs.cost - costFilled} 個`)
+        else if (costFilled > needs.cost) reasons.push(`① コスト：${costFilled - needs.cost} 個多い`)
+    } else {
+        if (costFilled < needs.cost) reasons.push(`① コスト：あと ${needs.cost - costFilled} 個（「戻る」で調整）`)
+        else if (costFilled > needs.cost) reasons.push(`① コスト：${costFilled - needs.cost} 個多い（「戻る」で調整）`)
+        if (placeFilled < needs.place) reasons.push(`② 置くコア：あと ${needs.place - placeFilled} 個`)
+        else if (placeFilled > needs.place) reasons.push(`② 置くコア：${placeFilled - needs.place} 個多い`)
+    }
+    for (const r of reasons) sheet.append(div("pay-hint", r))
 
     const nav = div("pay-nav")
     // 任意の効果による召喚・配置（#745）は、断るボタンを決定の左に並べる（縦に「召喚」「召喚しない」と並ぶと押し間違えやすい。2026-11-28 ユーザー合意）

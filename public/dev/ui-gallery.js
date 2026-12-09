@@ -318,6 +318,172 @@ const SCENES = [
     },
     run: async () => {},
   },
+  // ---- #865 対戦画面の操作の不具合7件の確認用 ----
+  // 1: ブラッディレインで自分のリザーブ／トラッシュが対象になり、光ったリザーブを1回押して残り1個に進む
+  {
+    id: "fix865_1", name: "865-1 コア置き場が光っていて押せる（ブラッディレイン）", turn: "opp",
+    board: () => ({
+      me: base({ reserve: 5, trashCores: 3, field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+      opp: base({ reserve: 6, hand: ["BS02-094", GRIP], field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS02-094"]')
+      await press(c.B, "使用")
+      await pressOpt(c.B, "この支払いで確定")
+      await pressOpt(c.B, "メイン効果を使う")
+      await waitSel(c.A, "#mat-reserve-self[data-corezone]")
+      await clickSel(c.A, "#mat-reserve-self[data-corezone]", 800)
+      await waitSel(c.A, "#mat-reserve-self[data-corezone]")
+    },
+  },
+  // 2: スピリット状態のブレイヴで「合体」を押し、合体先を選ぶ途中で「合体をやめる」が出る
+  {
+    id: "fix865_2", name: "865-2 合体先を選ぶ途中で「合体をやめる」",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: BRAVE1, cores: 2 }, { cardId: "BS01-002", cores: 2 }, { cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      if (isMobile(c)) await clickSel(c.A, `#my-spirits .card[data-card-id="${BRAVE1}"]`)
+      await press(c.A, "合体")
+      await find(c.A, "合体をやめる")
+    },
+  },
+  // 3: グラスバインド（2体疲労）で白いスピリット（BS01-074）を1体目に選ぶと、白枠に埋もれず選択済みの枠と「✓ 選択中」がつく
+  {
+    id: "fix865_3", name: "865-3 2体選ぶ効果で白スピリット1体目に選択済みの印（グラスバインド）",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS23-078", GRIP], field: { spirits: spirits(2), nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: "BS01-074", cores: 2 }, ...spirits(3)], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await play(c, "BS23-078", "使用")
+      await pressOpt(c.A, "この支払いで確定")
+      await pressOpt(c.A, "フラッシュ")
+      await waitSel(c.A, '#opp-spirits .card[data-card-id="BS01-074"].targetable')
+      await clickSel(c.A, '#opp-spirits .card[data-card-id="BS01-074"].targetable', 700)
+      await waitSel(c.A, '#opp-spirits .card[data-card-id="BS01-074"].choice-selected')
+    },
+  },
+  // 4: 焔竜魔皇マ・グーのステップ開始時効果でステッパーの横に「やめる」が1つだけ出る
+  {
+    id: "fix865_4", name: "865-4 数を増減する画面で「やめる」が1つだけ（マ・グー）",
+    board: () => ({
+      me: base({ trashCores: 4, field: { spirits: [{ cardId: "BS14-011", cores: 3 }, ...spirits(2)], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await press(c.A, "アタックステップへ")
+      await pressOpt(c.A, "発動する")
+      await waitSel(c.A, "#choice-options .stepper")
+      await find(c.A, "やめる")
+    },
+  },
+  // 5: 海の主の大口Lv2の「置く／置かない」2択の横に「スキップ」が出ない
+  {
+    id: "fix865_5", name: "865-5 2択の横にスキップが出ない（海の主の大口）", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 5, field: { spirits: [{ cardId: "BS01-008", cores: 2 }], nexuses: [] } }),
+      opp: base({ field: { spirits: spirits(2), nexuses: [{ cardId: "BS20-072", cores: 2 }] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#my-spirits .card.clickable", 1000)
+      await find(c.A, "置く")
+    },
+  },
+  // 5b: バースト上書き確認（「はい（セットし直す）／いいえ」）の横に「キャンセル」が出ない
+  {
+    id: "fix865_5b", name: "865-5b バーストの上書き確認でキャンセルが出ない",
+    board: () => ({
+      me: base({ burst: "BS14-092", hand: ["BS14-092", GRIP], field: { spirits: spirits(2), nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      if (isMobile(c)) await clickSel(c.A, '#hand .card[data-card-id="BS14-092"]')
+      await press(c.A, "バーストセット")
+      await find(c.A, "はい（セットし直す）")
+    },
+  },
+  // 6: 支払い②でソウルコアを切り替えても、リザーブで自動調整されてそのまま「召喚」が押せる
+  {
+    id: "fix865_6", name: "865-6 支払い②でソウルコア切替あとも召喚できる",
+    board: () => ({
+      me: base({ reserve: 6, soulCore: "reserve", hand: [GRIP], field: { spirits: spirits(3, 0, 4), nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, GRIP, "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      await waitSel(c.A, '[data-souluse="cost"]')
+      await clickSel(c.A, '[data-souluse="cost"]')
+      await waitSel(c.A, '[data-souluse="cost"].souluse-selected')
+      const btn = await find(c.A, "召喚", "#choice-options .pay-sheet button")
+      if (btn.disabled) throw new Error("召喚ボタンが無効のまま")
+    },
+  },
+  // 6b: 支払い②でソウルコアをコスト支払いから維持コアへ切り替え、①コストが不足して「あと 1 個」が出る
+  {
+    id: "fix865_6b", name: "865-6b 支払い②でソウルコア切替あとに「あと 1 個」が出る",
+    board: () => ({
+      me: base({ reserve: 1, soulCore: "reserve", hand: [GRIP], field: { spirits: spirits(3, 0, 4), nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await play(c, GRIP, "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      await waitSel(c.A, '[data-souluse="cost"]')
+      await clickSel(c.A, '[data-souluse="cost"]')
+      for (let i = 0; i < 5; i++) {
+        const next = [...c.A.querySelectorAll("#choice-options .pay-sheet button")].find((b) => vis(b) && (b.textContent || "").includes("次へ"))
+        if (next && !next.disabled) break
+        await clickSel(c.A, "#my-spirits .card.targetable", 350)
+      }
+      await press(c.A, "次へ")
+      await clickSel(c.A, "#my-spirits .card.targetable", 450)
+      await clickSel(c.A, '[data-souluse="maintain"]')
+      await waitSel(c.A, '[data-souluse="maintain"].souluse-selected')
+      await find(c.A, "あと 1 個", "#choice-options .pay-sheet *")
+    },
+  },
+  // 7: 2体合体スピリットの表示設定を「カード全体」（data-brave="full"）と「イラストのみ」（data-brave="art"）で比較する
+  // （SD06-001・BS17-010・BS17-019・BS17-057・BS21-055 はいずれも public/imgs/cards/md/ に .webp あり）
+  {
+    id: "fix865_7", name: "865-7 2体合体の「カード全体」表示（スマホでずれない）",
+    board: () => {
+      const side = () => base({ field: { spirits: [
+        { cardId: FILL[0], cores: 3, braves: [BRAVE1, BRAVE2] },
+        { cardId: FILL[1], cores: 3, braves: [BRAVE1, BRAVE2], isRested: true },
+        { cardId: FILL[2], cores: 3, braves: [BRAVE1] },
+        ...spirits(3),
+      ], nexuses: [] } })
+      return { me: side(), opp: side() }
+    },
+    run: async (c) => {
+      // localStorage を書き換えると他の場面の表示設定に波及するため、この iframe の属性だけ切り替える
+      c.A.documentElement.dataset.brave = "full"
+      const radio = c.A.querySelector('input[name="brave-style"][value="full"]')
+      if (radio) radio.checked = true
+      await sleep(300)
+    },
+  },
+  {
+    id: "fix865_7b", name: "865-7b 2体合体の「イラストのみ」表示（比較用）",
+    board: () => {
+      const side = () => base({ field: { spirits: [
+        { cardId: FILL[0], cores: 3, braves: [BRAVE1, BRAVE2] },
+        { cardId: FILL[1], cores: 3, braves: [BRAVE1, BRAVE2], isRested: true },
+        { cardId: FILL[2], cores: 3, braves: [BRAVE1] },
+        ...spirits(3),
+      ], nexuses: [] } })
+      return { me: side(), opp: side() }
+    },
+    run: async (c) => {
+      c.A.documentElement.dataset.brave = "art"
+      const radio = c.A.querySelector('input[name="brave-style"][value="art"]')
+      if (radio) radio.checked = true
+      await sleep(300)
+    },
+  },
 ]
 
 // ---- 1 場面×大きさを作る ----

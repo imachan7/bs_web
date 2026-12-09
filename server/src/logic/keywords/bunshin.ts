@@ -36,7 +36,7 @@ const bunshinHandler: ActionHandler<"bunshin"> = (ctx, action) => {
             fromVoid = pendingOption === "ボイドから置く"
             pendingOption = undefined
         } else if (state.interactiveTargets) {
-            requestChoice(state, owner, `${sourceName}：【分身】のコアをボイドから置きますか？（断ればリザーブから置きます）`, [], false, { ...action, voidAsked: true }, self, "option", ["ボイドから置く", "リザーブから置く"], undefined, true)
+            requestChoice(state, owner, `${sourceName}：【分身】のコアをボイドから置きますか？（断ればリザーブから置きます）`, [], false, { ...action, voidAsked: true }, self, "option", ["ボイドから置く", "リザーブから置く"])
             return
         } else {
             fromVoid = true
@@ -103,7 +103,7 @@ const bunshinStackHandler: ActionHandler<"bunshinStack"> = (ctx, action) => {
     let picked = action.pickedId !== undefined ? candidates.find((s) => s.instanceId === action.pickedId) : undefined
     if (picked === undefined && state.interactiveTargets && chosenOption === undefined) {
         const labels = candidates.map((_, i) => `分身スピリット（${i + 1}体目）`)
-        requestChoice(state, owner, `${sourceName}：分身スピリットを重ねますか？`, [], false, { ...action, hostInstanceId: host.instanceId }, host, "option", [...labels, "重ねない"], undefined, true)
+        requestChoice(state, owner, `${sourceName}：分身スピリットを重ねますか？`, [], false, { ...action, hostInstanceId: host.instanceId }, host, "option", [...labels, "重ねない"])
         return
     }
     if (picked === undefined && chosenOption !== undefined && chosenOption !== "重ねない") {
