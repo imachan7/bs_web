@@ -7358,6 +7358,35 @@
        "duration": "battle",
        "target": "self",
        "type": "timedEffect"
+      },
+      {
+       "content": [
+        {
+         "entry": {
+          "action": {
+           "target": "self",
+           "type": "refresh"
+          },
+          "event": "ownSpiritReducedLife",
+          "id": "BS28-X06-e2r",
+          "kind": "fieldEvent",
+          "levels": null,
+          "oncePerTurn": true,
+          "phase": "attack",
+          "selfOnly": true,
+          "subjectFilter": {
+           "kinds": [
+            "ultimate"
+           ]
+          },
+          "turn": "own"
+         },
+         "type": "grantEntry"
+        }
+       ],
+       "duration": "turn",
+       "target": "self",
+       "type": "timedEffect"
       }
      ],
      "type": "uTrigger"
@@ -7370,28 +7399,6 @@
     ],
     "optional": false,
     "trigger": "onAttack"
-   },
-   {
-    "action": {
-     "target": "self",
-     "type": "refresh"
-    },
-    "event": "ownSpiritReducedLife",
-    "id": "BS28-X06-e3",
-    "kind": "fieldEvent",
-    "levels": [
-     4,
-     5
-    ],
-    "oncePerTurn": true,
-    "phase": "attack",
-    "selfOnly": true,
-    "subjectFilter": {
-     "kinds": [
-      "ultimate"
-     ]
-    },
-    "turn": "own"
    }
   ],
   "family": [
