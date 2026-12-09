@@ -3316,9 +3316,7 @@
      "phase": "attack",
      "turn": "own"
     },
-    "condition": {
-     "ownBurstSet": true
-    },
+    "condition": "hasOwnBurstSet",
     "constraint": {
      "type": "unblockableBy",
      "opponentOnly": true,
