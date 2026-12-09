@@ -268,6 +268,12 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "handAsSpiritCard" // 手札にあるこのアルティメットカードを、スピリットカードとして扱う。shoraiOnly＝【招雷】の召喚元としてだけ。levels は常に null（手札のカードに Lv は無い）。読み手は revealAction.ts の isSpiritCardInHand（shoraiHandCandidates・moveCards の手札 pick・summonFromHandFreeCandidateMatches）
+          levels: null
+          shoraiOnly?: true
+      }
+    | {
+          id: string
           kind: "handTriggerCounterGrant" // 自分の手札の【トリガーカウンター】を持たないマジックに、guardIfHitCard だけの【トリガーカウンター】を与える。判定時に発生源を見る（書き込まない）。元の効果は付かない
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
@@ -516,6 +522,7 @@ export type EffectDefContinuous =
           keyword?: Keyword // 【連鎖】の印。条件の無視（SD11-X02）と「【連鎖】を持つ」の参照に効く
           levels: null
           whileCombined?: true
+          combinedOnly?: true // 対象を合体している個体だけに絞る（BS29-036 竜人職人ガガ Lv1･Lv2。whileCombined は発生源側の条件で別物）
           whileAttacking?: true
           target: "self" | "ownNexusesAll" | "opponentNexusesAll" | "ownSpiritsAll" | "ownSpiritsByKeyword" | "ownSpiritsByFamily" | "ownSpiritsVanilla" | "opponentSpiritsAll" | "opponentBlockersOfOwnKeyword" // ByKeyword＝keywordFilter 一致（Lv不問）／ByFamily＝familyFilter のどれか／Vanilla＝効果の記述を持たないスピリット
           treatAs: number | "max" | "coresScaled" | { plus: number } // 数値=固定／"max"=対象カードの最高Lv（対象ごとに算出）／"coresScaled"=コア数で換算／{plus:N}=相対（2026-08-25確認で「文字どおり」）。⚠️相対シフトは最高Lvで頭打ち（レベル定義が無いとlevelOfが黙って無視し効果が無言で消える）
@@ -692,6 +699,8 @@ export type EffectDefContinuous =
           nameIncludes: string
           costFilter?: number
           colorFilter?: Color
+          familyFilter?: FamilyFilter // 対象をこの系統を持つものだけに絞る（フィールド側。BS29-068 翡翠の老木 Lv2「系統：殻人」）
+          includeZones?: true // ゾーンにあるスピリットカードにも付与する（BS29-068 翡翠の老木 Lv2「スピリット/スピリットカードすべて」。読み手は revealAction.ts の grantedZoneNames 経由の matchesPick と moveCards の名前チェック）
           whileCombined?: true // ブレイヴの【合体時】限定。合体中の間、ホスト（合体スピリット）に付与する（P044 星鎧龍ジーク・ブレイヴ）
           lentOnly?: boolean
       }

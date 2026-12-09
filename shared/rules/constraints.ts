@@ -497,6 +497,26 @@ export function hasGlobalConstraint(
     return false
 }
 
+// globalConstraint "opponentEffectDrawCap"（BS29-068 翡翠の老木）：drawingPid が1回の効果の発揮で
+// 引ける上限。制約の持ち主が drawingPid の相手のものだけを見る（自分の老木は自分を縛らない）。
+// 複数あれば最も厳しい（小さい）max を返す。無ければ undefined。
+// 派生効果は別枠（#877 の回答③）：派生のドローは別の effectId で数えるので、ここでは上限だけを返す
+export function effectDrawCapFor(board: Board, drawingPid: PlayerId): number | undefined {
+    const holderPid: PlayerId = drawingPid === "p1" ? "p2" : "p1"
+    let cap: number | undefined
+    for (const inst of effectSources(board, holderPid)) {
+        const level = currentLevel(inst).level
+        for (const effect of card(inst.cardId).effects) {
+            if (effect.kind !== "globalConstraint") continue
+            if (effect.constraint.type !== "opponentEffectDrawCap") continue
+            if (!entryActive(board, holderPid, inst, effect, level)) continue
+            noteCoverage(effect, "globalConstraint")
+            cap = cap === undefined ? effect.constraint.max : Math.min(cap, effect.constraint.max)
+        }
+    }
+    return cap
+}
+
 // BS24-X08：noDeckMill の発生源が、相手のコストmaxCost以下のフィールドのスピリット/ネクサスなら打ち消す。
 // トラッシュ・手元で発揮する効果（Q19121・Q19122）と、発揮済みでターンの間だけ効くもの（Q19116）は対象外
 function noDeckMillSuppressedByCost(board: Board, sourcePid: PlayerId, source: CardInstance): boolean {
@@ -1399,10 +1419,13 @@ export function timedRecordsOn(
     pick?: (r: Board["timedEffects"][number]) => boolean,
 ): Board["timedEffects"] {
     const p1 = board.players.p1.field
-    const pid: PlayerId = p1.spirits.includes(inst) || p1.nexuses.includes(inst) ? "p1" : "p2"
-    // 「〜のスピリットすべて」の記録はスピリットにだけ当たる（ネクサスは1体指定の記録か、levelCostUp の nexus 指定でだけ受ける）
+    const pid: PlayerId = p1.spirits.includes(inst) || p1.nexuses.includes(inst) || p1.ultimates.includes(inst) ? "p1" : "p2"
+    // 「〜のスピリットすべて」の記録はスピリットにだけ当たる（ネクサスは1体指定の記録か、levelCostUp の nexus 指定でだけ受ける）。
+    // アルティメットも当たる：kinds の絞り込みは matchesTarget（既定は spirit のみ）が担うので、
+    // kinds に ultimate を含まない既存の記録の到達範囲は変わらない（BS29-051-3/051-4 が初の「すべて」＋ultimate 記録）。
     const isSpirit = board.players[pid].field.spirits.includes(inst)
     const isNexus = board.players[pid].field.nexuses.includes(inst)
+    const isUltimate = board.players[pid].field.ultimates.includes(inst)
     return board.timedEffects.filter((r) => {
         if (pick && !pick(r)) return false
         if (!whileEntryHolds(board, r)) return false
@@ -1412,7 +1435,7 @@ export function timedRecordsOn(
             : t.kind === "braveHost"
               ? bravesOf(board.players[pid], inst).some((b) => b.instanceId === t.braveInstanceId)
               : t.kind === "rule" &&
-                (r.content.some((c) => c.type === "levelCostUp" && c.nexus === true) ? isNexus : isSpirit) &&
+                (r.content.some((c) => c.type === "levelCostUp" && c.nexus === true) ? isNexus : isSpirit || isUltimate) &&
                 (t.pid === undefined || t.pid === pid) &&
                 matchesTarget(board, pid, inst, t.filter, t.selfInstanceId) &&
                 (!resist || continuousEffectReaches(board, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors }))

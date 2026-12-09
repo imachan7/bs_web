@@ -7,13 +7,23 @@ import { costPayPlan, payCost, resolveAction } from "../EffectModules"
 import { askCostPay } from "../summonSurcharge"
 import { markPayConfirmed } from "../actions/pay"
 import { magicEffectiveColors } from "../../../../shared/cost"
+import { randomId } from "../../../../shared/randomId"
 
 export function canPayMagicCost(state: GameState, pid: PlayerId, cost: number): boolean {
     return costPayPlan(state, pid, cost) !== null
 }
 
 // 払えるときだけ払って action を解決する。対話ではどのコアから払うかを聞く（effectCostPay）
-export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId: string, cost: number, action: EffectAction): void {
+// drawnSeed：バースト→thenPay の合算（Q22650）。バースト効果そのもので pid が引いた枚数。
+// thenPay の効果を解決する前に、その効果の effectId と引いた枚数を effectDrawnByUse へ種として置く
+// （バースト側の記録は burstFinish が読んで消し済み）。種は thenPay の効果の分だけ置き、他の効果の記録は残す。
+// 種の鍵は、これから呼ぶ resolveAction が実際に使う effectId に合わせる：
+// ・外側の解決中（無償分岐の対話経路で burstMagicFreeOrThenPay アクションの中から呼ばれたとき）は
+//   その解決の effectId を引き継ぐので、resumeEffectId は立てずにそれを鍵にする
+//   （askCostPay の待ちでは suspend が同じ id を pending.effectId へ写すので、再開時も一致する）。
+// ・外側の解決が無いときは新しい id を立てて resumeEffectId へ置き、resolveAction に使わせる。
+// askCostPay の待ちをまたいでも state に置いてあるので残る。0枚のときは種を置かない
+export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId: string, cost: number, action: EffectAction, drawnSeed?: number): void {
     const card = getCard(cardId)
     const plan = costPayPlan(state, pid, cost)
     if (plan === null) {
@@ -22,6 +32,12 @@ export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId:
     }
     const colors = magicEffectiveColors(state, pid, card)
     const run = markPayConfirmed(action)
+    if (drawnSeed !== undefined && drawnSeed > 0) {
+        const seedEffectId = state.currentEffectSource?.effectId ?? randomId()
+        if (state.currentEffectSource === undefined) state.resumeEffectId = seedEffectId
+        const byEffect = (state.effectDrawnByUse ??= { drawnByEffect: {} }).drawnByEffect
+        byEffect[seedEffectId] = { [pid]: drawnSeed }
+    }
     if (askCostPay(state, pid, cost, 0, `${card.name}：コスト${String(cost)}を支払ってください`, cardId, run)) {
         state.pendingChoice!.effectSource = { type: "magic", colors }
         return

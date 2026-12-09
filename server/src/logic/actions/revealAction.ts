@@ -9,13 +9,15 @@ import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeepi
 import { askSummonCores, summonPayPlan } from "../summonCores"
 import { normalReserveOf } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
-import type { CardPick, EffectAction, Keyword, PlayerId, PlayerState } from "../../type"
+import type { CardPick, EffectAction, GameState, Keyword, PlayerId, PlayerState } from "../../type"
 import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames } from "../GameState"
 import { emitEvent, payCost, fireSummonSequence, fireSummonTrigger, notifyHandGained, requestCardChoice, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
 import { placeDenial, summonDenial } from "../summonGate"
-import { hasKeyword, instHasColor, countSymbols, battlers } from "../../../../shared/rules"
+import { hasKeyword, instHasColor, countSymbols, battlers, effectSources } from "../../../../shared/rules"
+import { entryActive } from "../../../../shared/rules/effectStop"
+import { noteCoverage } from "../../../../shared/coverage"
 import { effectiveCost } from "../../../../shared/cost"
 import { activateBurstCard } from "../keywords/burst"
 import { attachBrave } from "../brave"
@@ -34,9 +36,53 @@ function takeOwnBurst(player: PlayerState): string[] {
     return [cardId]
 }
 
+// nameAsGrant includeZones（BS29-068 翡翠の老木 Lv2）：ゾーンにあるスピリットカードに付いた
+// 「カード名に『◯◯』が入っているものとして扱う」付与名の一覧。フィールド側は continuous.ts が読む。
+// 系統フィルタは印刷の系統で判定する（ゾーンのカードにインスタンスは無い）
+export function grantedZoneNames(state: GameState, pid: PlayerId, cardId: string): string[] {
+    const card = getCard(cardId)
+    if (card.type !== "spirit") return []
+    const out: string[] = []
+    for (const source of effectSources(state, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "nameAsGrant" || effect.includeZones !== true) continue
+            if (!entryActive(state, pid, source, effect, level)) continue
+            if (effect.familyFilter !== undefined) {
+                const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
+                if (!wanted.some((f) => card.family.includes(f))) continue
+            }
+            if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
+        }
+    }
+    return out
+}
+
+// handAsSpiritCard（BS29-051 アルティメット・ベヒモス／BS29-054 次代巨神ブライバー）：
+// このカードをスピリットカードとして扱うか（ゾーンは問わない。手札にあることは呼び出し側で見る）。
+// duringShorai＝【招雷】の召喚元として見るとき（054-2 は shoraiOnly なのでそれ以外では対象外）
+export function isSpiritCard(cardId: string, duringShorai: boolean): boolean {
+    const card = getCard(cardId)
+    if (card.type === "spirit") return true
+    if (card.type !== "ultimate") return false
+    return card.effects.some((e) => {
+        if (e.kind !== "handAsSpiritCard" || (e.shoraiOnly === true && !duringShorai)) return false
+        noteCoverage(e, "handAsSpiritCard")
+        return true
+    })
+}
+
+// 手札にあるカードをスピリットカードとして扱うか（matchesPick・shoraiHandCandidates 用）
+export function isSpiritCardInHand(state: GameState, pid: PlayerId, cardId: string, duringShorai: boolean): boolean {
+    if (!state.players[pid].hand.includes(cardId)) return false
+    return isSpiritCard(cardId, duringShorai)
+}
+
 // costOverride＝待機状態に入ったときのコスト（記録があるとき。if の cond.last）
 // selfCardId＝発生源のカード（differentNameFromSelf の比較相手）
-export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number, selfCardId?: string): boolean {
+// state・pid＝ゾーンのカードに対する付与を読むときに渡す（F6① nameAsGrant・F6② handAsSpiritCard）。
+// 渡さない呼び出しは従来どおりカード印刷だけで判定する
+export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number, selfCardId?: string, state?: GameState, pid?: PlayerId): boolean {
     if (!pick) return true
     const card = getCard(id)
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && card.name === getCard(selfCardId).name) return false
@@ -44,7 +90,10 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.name !== undefined && card.name !== pick.name) return false
     if (pick.cardType !== undefined) {
         const wanted = Array.isArray(pick.cardType) ? pick.cardType : [pick.cardType]
-        if (!wanted.includes(card.type)) return false
+        if (!wanted.includes(card.type)) {
+            // 手札のアルティメットカードをスピリットカードとして扱う（BS29-051/054）
+            if (!(wanted.includes("spirit") && state !== undefined && pid !== undefined && isSpiritCardInHand(state, pid, id, false))) return false
+        }
     }
     if (pick.family !== undefined) {
         const wanted = Array.isArray(pick.family) ? pick.family : [pick.family]
@@ -52,7 +101,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     }
     if (pick.familyAll !== undefined && !pick.familyAll.every((f) => card.family.includes(f))) return false
     if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((c) => card.colors.includes(c))) return false
-    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId))) return false
+    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, state, pid))) return false
     if (pick.noBurst === true && card.effects.some((e) => e.kind === "burst")) return false
     if (pick.hasWhileCombined === true && !card.effects.some((e) => "whileCombined" in e && e.whileCombined === true)) return false
     if (pick.hasTrigger !== undefined && !card.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
@@ -62,7 +111,13 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     // keywordExclude はラベル（効果の見出しの keyword フィールド）で判定。手札のカード用で、kind:"keyword" 宣言も同じ形で拾う
     if (pick.keywordExclude !== undefined && card.effects.some((e) => (e as { keyword?: Keyword }).keyword === pick.keywordExclude)) return false
     if (pick.hasEx === true && card.symbolEx !== true) return false
-    if (pick.nameIncludes !== undefined && !card.name.includes(pick.nameIncludes)) return false
+    if (pick.nameIncludes !== undefined) {
+        // ゾーンにあるスピリットカードに付いた「カード名に『◯◯』が入っているものとして扱う」
+        // （BS29-068。フィールド側の付与名は cardNameContains が読むが、ゾーンのカードには
+        // インスタンスが無いのでここで見る。付与名との照合はフィールド側と同じ完全一致）
+        const zoneOk = state !== undefined && pid !== undefined && grantedZoneNames(state, pid, id).includes(pick.nameIncludes)
+        if (!card.name.includes(pick.nameIncludes) && !zoneOk) return false
+    }
     if (pick.team !== undefined && !cardHasTeam(card, pick.team)) return false
     if (pick.cost !== undefined) {
         const cost = costOverride ?? card.cost

@@ -1590,6 +1590,12 @@ export function resolveAction(
     if (isOutermostEffect && !state.pendingChoice) {
         delete state.enemyExhaustNotifiedPid
         delete state.coresEmptiedNotifiedPid
+        // 1回の発揮で引いた枚数の記録は、その効果の分だけ消す。バースト効果の分は
+        // burstFinish が読んでから消すので、ここでは残す（thenPay との合算 Q22650）
+        if (!inBurst) {
+            delete state.effectDrawnByUse?.drawnByEffect?.[effectId]
+            if (state.effectDrawnByUse !== undefined && Object.keys(state.effectDrawnByUse.drawnByEffect).length === 0) delete state.effectDrawnByUse
+        }
         if (state.timedEffects.some((r) => r.until === "effect")) {
             state.timedEffects = state.timedEffects.filter((r) => r.until !== "effect")
             refreshLevelAsOverrides(state)

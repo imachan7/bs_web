@@ -718,7 +718,7 @@ function resolveChoiceInner(
                     // バーストのthenPay：確認どおりコストを支払ってから発揮する（docs/design/BURST.md）
                     const info = pending.burstThenPay
                     announceBurstMagicEffect(state, info.pid, info.cardId, info.timing)
-                    payMagicCostThenResolve(state, info.pid, info.cardId, info.cost, pending.action)
+                    payMagicCostThenResolve(state, info.pid, info.cardId, info.cost, pending.action, info.drawn)
                 } else if (pending.burstActivate && !pending.burstNegateChecked && negateBurstActivation(state, pending.burstActivate.pid, pending.burstActivate.cardId, { kind: "confirm", original: pending, option })) {
                     // 無効にした、または相手の BS21-052 の確認待ち（続きは burstNegate の解決で行う）
                 } else if (pending.burstActivate) {

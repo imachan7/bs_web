@@ -1,0 +1,416 @@
+[
+ {
+  "cardId": "BS29-036",
+  "name": "竜人職人ガガ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue"
+  ],
+  "family": [
+   "創手",
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\n系統：「剣使」を持つ自分の合体スピリット/合体アルティメットすべてを、そのスピリット/アルティメットが持つ最高Lvとして扱う。",
+  "effects": [
+   {
+    "id": "BS29-036-e1",
+    "kind": "levelAs",
+    "levels": null,
+    "target": "ownSpiritsByFamily",
+    "kinds": [
+     "spirit",
+     "ultimate"
+    ],
+    "familyFilter": "剣使",
+    "treatAs": "max",
+    "phase": "attack",
+    "combinedOnly": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-051",
+  "name": "アルティメット・ベヒモス",
+  "type": "ultimate",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "green"
+  ],
+  "family": [
+   "新生",
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 12000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 14000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【召喚条件：自分の黄スピリット1体以上】\n手札にあるこのアルティメットカードは、スピリットカードとしても扱う。\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このターンの間、相手のスピリット/アルティメットすべてを最低Lvとして扱う。\n【クリティカルヒット】：ヒットしたカードがコスト3以下なら、さらに、\nこのターンの間、カード名に「ベヒモス」と入っている自分の黄のスピリット/アルティメットすべてはブロックされない。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "自分の黄スピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": "yellow"
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS29-051-e1",
+    "kind": "handAsSpiritCard",
+    "levels": null
+   },
+   {
+    "id": "BS29-051-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "level",
+         "min": true
+        }
+       ],
+       "duration": "turn",
+       "all": true,
+       "side": "opponent",
+       "filter": {
+        "kinds": [
+         "spirit",
+         "ultimate"
+        ]
+       }
+      },
+      {
+       "type": "if",
+       "cond": {
+        "uTriggerHitCost": {
+         "max": 3
+        }
+       },
+       "then": {
+        "type": "timedEffect",
+        "content": [
+         {
+          "type": "unblockable"
+         }
+        ],
+        "duration": "turn",
+        "all": true,
+        "side": "own",
+        "filter": {
+         "nameContains": "ベヒモス",
+         "color": "yellow",
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-054",
+  "name": "次代巨神ブライバー",
+  "type": "ultimate",
+  "colors": [
+   "blue"
+  ],
+  "cost": 8,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "次代",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 12000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 16000
+   },
+   {
+    "level": 5,
+    "cores": 6,
+    "bp": 29000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\n自分のスピリットが【招雷】を発揮するとき、手札にあるこのアルティメットカードはスピリットカードとして扱う。\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、自分のトラッシュにある【招雷】を持つスピリットカード1枚を手札に戻す。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5『このアルティメットのアタック時』\nコスト5以下の相手のスピリット1体を破壊する。",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS29-054-e1",
+    "kind": "handAsSpiritCard",
+    "levels": null,
+    "shoraiOnly": true
+   },
+   {
+    "id": "BS29-054-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "moveCards",
+       "from": "trash",
+       "count": 1,
+       "dest": "hand",
+       "pick": {
+        "cardType": "spirit",
+        "keyword": "shorai"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS29-054-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "side": "opponent",
+     "count": 1,
+     "filter": {
+      "cost": {
+       "max": 5
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-068",
+  "name": "翡翠の老木",
+  "type": "nexus",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\n相手が効果でドローするとき、1枚しかドローできない。\nLv2\n系統：「殻人」を持つ自分のスピリット/スピリットカードすべては、カード名に「四甲天」が入っているものとして扱う。",
+  "effects": [
+   {
+    "id": "BS29-068-e1",
+    "kind": "globalConstraint",
+    "levels": [
+     1,
+     2
+    ],
+    "constraint": {
+     "type": "opponentEffectDrawCap",
+     "max": 1
+    }
+   },
+   {
+    "id": "BS29-068-e2",
+    "kind": "nameAsGrant",
+    "levels": [
+     2
+    ],
+    "target": "ownAll",
+    "nameIncludes": "四甲天",
+    "familyFilter": "殻人",
+    "includeZones": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-071",
+  "name": "剣帝眠る霊廟",
+  "type": "nexus",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nお互い、青以外のカードのバースト効果ではドローできない。\nLv2『自分のアタックステップ』\n系統：「剣使」を持つ自分のスピリット/アルティメットがアタックしたとき、コスト6以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BS29-071-e1",
+    "kind": "globalConstraint",
+    "levels": [
+     1,
+     2
+    ],
+    "constraint": {
+     "type": "noDrawInNonBlueBurst"
+    }
+   },
+   {
+    "id": "BS29-071-e2",
+    "kind": "fieldEvent",
+    "event": "anySpiritAttacked",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "ownOnly": true,
+    "subjectFilter": {
+     "kinds": [
+      "spirit",
+      "ultimate"
+     ],
+     "family": "剣使"
+    },
+    "action": {
+     "type": "destroy",
+     "side": "opponent",
+     "count": 1,
+     "filter": {
+      "cost": {
+       "max": 6
+      }
+     }
+    }
+   }
+  ]
+ }
+]
