@@ -15,7 +15,7 @@ import * as fs from "node:fs"
 import * as path from "node:path"
 import ACTION_HANDLERS from "../server/src/logic/actions/index"
 import { PAYABLE_TYPES } from "../server/src/logic/actions/pay"
-import { KEYWORDS } from "../shared/rules"
+import { KEYWORDS, auraConditionUnknownKeys } from "../shared/rules"
 import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter } from "../server/src/type"
 import { isAllowedRuleCounter } from "../server/src/logic/actions/timedEffect"
@@ -576,6 +576,37 @@ function checkConditionFilters(cardId: string, node: unknown, add: (cardId: stri
     for (const v of Object.values(obj)) checkConditionFilters(cardId, v, add)
 }
 
+// AuraCondition 型の欄（constraint／globalConstraint／constraintGrant／aura.aura／
+// directAttack の condition）に、checkAuraCondition が知らない形が書かれていないか。
+// 知らない形は hasOwnFamily へ落ちて無言で別判定になる（BS28-041 の { ownBurstSet: true } が
+// 常に不成立になっていた。#897）。読み手が受理する形の一覧は shared/rules/bp.ts の
+// auraConditionUnknownKeys にあり、こちらは位置だけを探す
+const AURA_CONDITION_KINDS = new Set(["constraint", "globalConstraint", "constraintGrant"])
+function checkAuraConditions(cardId: string, node: unknown, add: (cardId: string, message: string) => void): void {
+    if (!node || typeof node !== "object") return
+    if (Array.isArray(node)) {
+        for (const x of node) checkAuraConditions(cardId, x, add)
+        return
+    }
+    const obj = node as Record<string, unknown>
+    if (typeof obj["kind"] === "string" && AURA_CONDITION_KINDS.has(obj["kind"]) && "condition" in obj) {
+        for (const bad of auraConditionUnknownKeys(obj["condition"])) {
+            add(cardId, `AuraCondition に checkAuraCondition が知らない形 ${bad} がある（hasOwnFamily 扱いに落ちて無言で別判定になる。#897）`)
+        }
+    }
+    if (obj["kind"] === "aura" && typeof obj["aura"] === "object" && obj["aura"] !== null && "condition" in (obj["aura"] as object)) {
+        for (const bad of auraConditionUnknownKeys((obj["aura"] as Record<string, unknown>)["condition"])) {
+            add(cardId, `AuraCondition に checkAuraCondition が知らない形 ${bad} がある（hasOwnFamily 扱いに落ちて無言で別判定になる。#897）`)
+        }
+    }
+    if (obj["type"] === "directAttack" && "condition" in obj) {
+        for (const bad of auraConditionUnknownKeys(obj["condition"])) {
+            add(cardId, `AuraCondition に checkAuraCondition が知らない形 ${bad} がある（hasOwnFamily 扱いに落ちて無言で別判定になる。#897）`)
+        }
+    }
+    for (const v of Object.values(obj)) checkAuraConditions(cardId, v, add)
+}
+
 // pay の cost/then は判定表（PAYABLE_TYPES）にある type しか実際には解決できない
 // （actions/pay.ts の CHECKERS に無い type は canPayResolve が false を返し不発になる）。
 // カードデータの段階で落とす
@@ -822,6 +853,12 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             } else if (!VALID_ACTIONS.has(a.type)) {
                 add(id, `未登録の action.type: "${a.type}"（ハンドラが無いため実行時にクラッシュする）`)
             }
+            // settleDerived の separateAfterCommit はエンジン内部専用（#885）。
+            // 効果の出口から積んだフレームだけが立てる。カードデータに書かれると
+            // 区切りの settleDerived でも出口の分離が走ってしまうため、ここで落とす
+            if (a.type === "settleDerived" && (a as { separateAfterCommit?: unknown }).separateAfterCommit !== undefined) {
+                add(id, `settleDerived の separateAfterCommit はエンジン内部専用でカードデータには書けない（#885。効果の出口から積んだフレームだけが立てる）`)
+            }
             // timedEffect の suppressTrigger.trigger も同様に検証する（未登録は無言で何も抑止しない）
             if (a.type === "timedEffect") {
                 for (const x of (a as { content?: { type?: unknown; trigger?: unknown }[] }).content ?? []) {
@@ -851,6 +888,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         checkFieldEventSubjects(id, c.effects, add)
         checkGrantFilters(id, c.effects, add)
         checkConditionFilters(id, c.effects, add)
+        checkAuraConditions(id, c.effects, add)
         checkTimedCounters(id, c.effects, add)
         checkPayGates(c, add)
 
@@ -892,6 +930,7 @@ const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
     ["summonSequence", "【転召】の対象選択で中断した召喚の続き（召喚時効果以降）を GameEngine が queue へ積む"],
     ["tenshoResume", "【転召】の途中で誘発が選択待ちを立てたときの再開専用（resolveTensho が再開フレームへ積む）"],
     ["grantedTriggerAskInternal", "期間つきで与えた任意の誘発（timedEffect の grantTrigger.optional）を発火時に「発動しますか？」と聞いてから解決する包み（triggers.ts が作る。カードデータは grantTrigger に optional を書く）"],
+    ["askBraveBattleContinueInternal", "ホストの破壊でブレイヴを2つ以上残したとき、選択待ちが挟まって後回しになった「どちらでバトルを継続しますか」を再開スタックから聞き直す包み（brave.ts の maybeAskBattleContinue が積む。カードデータには書かない）"],
     ["trashReturnToHandInternal", "kind:\"trashReturnOnOwnSpiritDestroyed\"／\"trashReturnOnOwnHeavyExhaust\" の「手札に戻しますか？」に答えたときの解決（トラッシュが発生源なのでカードデータには書かない。26RSD05-012・26RBS02-032）"],
     ["summonFreeFromTrashIndexInternal", "kind:\"trashSummonOnNameSummoned\" の「召喚しますか？」に答えたときの解決（トラッシュが発生源なのでカードデータには書かない。BS11-004 プロミネンスワイバーン）"],
     ["summonFreeIndexInternal", "無償召喚の余分（転召の祭壇など）の支払い待ちから再開する内部専用（カードデータには書かない）"],

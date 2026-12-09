@@ -21,7 +21,7 @@ import { revertOncePerTurn, revertDestroyGroupUsage, fireTrigger, activationProm
 import { derivedHoldId, holdDerived } from "./derivedSettle"
 
 // 主体がアルティメット自身の出来事（主体の既定がスピリットでも止めない）
-const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "ownUltimateBattled", "opponentUltimateAttacked", "ownUltimateAttacked"])
+export const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "ownUltimateBattled", "opponentUltimateAttacked", "ownUltimateAttacked"])
 
 // カードの効果の中に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるか。
 // sequence・if・pay などに入れ子になった action まで辿る（magicHasEndAttackStep の判定。BS25-011）
@@ -251,7 +251,9 @@ export function fireFieldEventTriggers(
     excludeInstanceIds?: string[],
     // BS16バッチ0：破壊後バースト（kind:"burst".event:"ownSpiritDestroyed"）は、破壊待機中のこの走査では
     // 判定しない（トラッシュ行き確定の後に fireQueuedDestroyBursts が1回だけ判定する。TIMING_CHART.md ＞６）。
-    // trueのときはこの関数末尾のバースト走査を丸ごと飛ばす
+    // trueのときはこの関数末尾のバースト走査を丸ごと飛ばす。誘発を出口まで遅らせるかどうか
+    // （holdFor）には影響しない（#887 指摘で2役を分けた。lifeCrush の ownLifeDamaged は
+    // バーストを聞かずに遅らせる）
     skipBurst?: true,
     // 渡されたら解決せずに各件を積んで返る。末尾のバースト判定も呼ばない（呼び出し側が解決後に行う）
     collect?: CollectedTrigger[],
@@ -903,7 +905,10 @@ export function fireFieldEventTriggers(
         },
     }
     // 【自分のライフ減少後】は原因を問わず減少1回につき1回、ownLifeLost の側で聞く。
-    // 相手起因の本番経路は ownLifeDamaged を skipBurst で呼ぶ（同じ減少で2回聞かないため）
+    // バトルの経路も効果の経路（lifeCrush）も、ownLifeDamaged は skipBurst で呼ぶ
+    // （同じ減少で2回聞かないため。断ると宣言済みの重複防止が効かないので、2回目は出てしまう。
+    // #887 指摘）。ownLifeDamaged の誘発はそれでも出口まで遅らせる（下の holdFor は
+    // skipBurst とは無関係に HELD_EVENTS＋効果の中で決める）
     const burstCheck = (): EventBurstCheck =>
         event === "ownLifeLost"
             ? { pid, event: "ownLifeDamaged", ...(eventInfo !== undefined ? { info: eventInfo } : {}) }
@@ -919,8 +924,12 @@ export function fireFieldEventTriggers(
                         ? { info: eventInfo }
                         : {}),
               }
-    // 効果の中の出来事は、出来事の時点で誘発を集め、効果の出口でまとめて解決する（derivedSettle.ts）
-    const holdFor = collect === undefined && !skipBurst ? derivedHoldId(state, event) : undefined
+    // 効果の中の出来事は、出来事の時点で誘発を集め、効果の出口でまとめて解決する（derivedSettle.ts）。
+    // skipBurst は末尾のバースト判定だけを飛ばす印で、遅らせるかどうかとは無関係にする
+    // （#887 指摘：lifeCrush の ownLifeDamaged はバーストを聞かずに遅らせる必要がある。
+    // 兼ねていた2役を分ける。skipBurst 付きの呼び出しで collect が無いものは lifeCrush の
+    // ownLifeDamaged だけで、removal.ts の2か所は collect 付きなのでこの変更の影響を受けない）
+    const holdFor = collect === undefined ? derivedHoldId(state, event) : undefined
     const sink = collect ?? (holdFor !== undefined ? [] : undefined)
     if (sink !== undefined) {
         const ask = handlers.askOrder

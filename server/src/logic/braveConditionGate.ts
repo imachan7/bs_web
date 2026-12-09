@@ -10,15 +10,16 @@ import { cantSpiritStateBrave } from "../../../shared/rules/constraints"
 import { leaveField } from "./leaveField"
 import { getCard, log } from "./GameState"
 
-// 効果の手ごとの出口（EffectModules）と handleAction の後始末（継続効果を組み直した後）で呼ぶ（#707）。
+// 一番外側の効果の出口（EffectModules・magic/resolve）と handleAction の後始末（安全網）で呼ぶ（#885）。
 // 合体条件（系統・コスト・シンボル・キーワードなど）を、**そのブレイヴ自身の寄与を除いたホスト**で確かめ直し、
 // 満たさなくなったブレイヴは持ち主が残すかトラッシュかを選ぶ（detachBraveByOwnerChoice＝相手の効果による分離と同じ手順）。
 // 自分の寄与を除くのは、そのブレイヴのコストやシンボルで条件を満たしている誤りを避けるため。ほかのブレイヴの寄与は残す。
-// 規則は「満たさなくなった時点で分離」。効果の途中でも、1つのアクションを解決したら次の効果を解決する前に分離する（2026-11-25 ユーザー決定。11-06 の「解決を終えてから」を改めた）。
+// 規則は「効果の解決を終えた後、そこから誘発する効果を解決する前に分離」（公式回答 2026-12-08・#885）。
+// 効果の解決中は分離しない（2026-11-25 の手ごと分離（#707）を改め、11-06 の形に戻した）。
 // 1枚外れて別のブレイヴの条件が崩れる連鎖は、継続効果を組み直して変化が無くなるまで確かめ直す（選択待ちが立ったら、答えた後の後始末で続きを見る）。
 // 合体条件を無視して合体しているホスト（ignoreBraveCondition）は matchesBraveCondition が通すので分離しない。
 // BS21-X06 の追加下限は、ホストが X06 の効果を受けないときだけ見ない。分離したものは X06 が消えても戻らない。
-// 他の選択待ちが出ている間は見送り、次のアクション後に判定する（途中で盤面を動かさないため）
+// 他の選択待ちが出ている間は見送り、選択待ちが解けてから判定する（途中で盤面を動かさないため）
 export function separateBravesLostCondition(state: GameState): void {
     for (let guard = 0; guard < 20; guard++) {
         const before = state.players.p1.field.combinedBraves.length + state.players.p2.field.combinedBraves.length

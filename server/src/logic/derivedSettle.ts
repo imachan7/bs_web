@@ -22,6 +22,16 @@ export function hasPendingFramesOfEffect(state: GameState, effectId: string): bo
     return state.resumeStack.some((f) => (f.kind === "action" && f.effectId === effectId) || (f.kind === "destroyBatch" && f.context?.effectId === effectId))
 }
 
+// どれかの効果の続きがまだ再開スタックに残っているか。resolveAction の外で再開される破壊の確定
+// （destroyBatch／destroyCommit フレーム）では currentEffectSource が立たないため、こちらで
+// 「まだ効果の途中か」を見る（#885）。action フレームは pushResumeFrames が解決中だった効果の id を
+// 写す。destroyBatch フレームは中断した破壊そのものが効果の続きなので、context の effectId を見る
+export function hasPendingEffectFrames(state: GameState): boolean {
+    return state.resumeStack.some(
+        (f) => (f.kind === "action" && f.effectId !== undefined) || (f.kind === "destroyBatch" && f.context?.effectId !== undefined),
+    )
+}
+
 // 待機に effectId が残っているカードの id を全部（安全網。resolveAction を通らなかった経路の取りこぼしを拾う）
 export function pendingEffectIds(state: GameState): string[] {
     const ids = new Set<string>()
@@ -44,10 +54,10 @@ const HELD_EVENTS = new Set<string>([
     "opponentDrew", "opponentDrewByEffect", "ownDrew", "opponentHandAdded",
     "opponentCorePlaced", "coresGainedFromVoid", "lifeCorePlaced", "ownSeimeiLifeCharged", "opponentLifeCoreFromVoid",
     "opponentSpiritCoresEmptied", "ownSpiritCoresRemovedByOpponent", "opponentSpiritCoresToReserve",
-    "ownLifeLost", "ownChimeiMilled", "ownSpiritReducedLife",
+    "ownLifeLost", "ownLifeDamaged", "opponentLifeDamaged", "onLifeReduced", "ownChimeiMilled", "ownSpiritReducedLife",
     "opponentDeckMilled", "ownDeckMilled", "ownDeckMillPrevented", "ownUltimateDeckMilledMagic",
     "ownSpiritSummoned", "anySpiritSummoned", "anyBraveSummoned", "anySpiritCombined",
-    "ownBurstSet", "ownBurstDiscardedByOpponent", "ownTensho", "ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "opponentUTriggerPlaced", "ownNexusDeployed", "ownKeywordActivated", "ownHyohekiUsed", "ownBunshinPlaced",
+    "ownBurstSet", "ownBurstDiscardedByOpponent", "ownTensho", "onTenshoTarget", "ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "opponentUTriggerPlaced", "ownNexusDeployed", "onDeploy", "ownKeywordActivated", "ownHyohekiUsed", "ownBunshinPlaced",
 ])
 
 // 効果の中なら、いま解決している効果の id（効果の外・勝敗決定後は undefined ＝その場で解決する）
@@ -135,19 +145,24 @@ function settleDerivedOnly(state: GameState, derived: { items: CollectedTrigger[
 export function settleAllDerived(state: GameState): void {
     for (const id of pendingEffectIds(state)) {
         if (state.pendingChoice) return
-        settleDerived(state, id)
+        // 安全網：ここに残っている効果は解決済み（出口で settleDerived を見送られた分）なので、
+        // 確定の直後の分離も行う（settleDerived の separateAfterCommit と同じ意味）
+        settleDerived(state, id, undefined, true)
     }
     if (!state.pendingChoice) flushBounces(state)
 }
 
 // 戻り値は、列を解決し終えて実際にトラッシュに置かれたスピリットの数（列が選択待ちで止まったときは 0。区切りの後の数え直しは未対応）
 // recordTo：区切りの action から呼ぶとき、列で確定した数を書く元の効果の記録の枠
-export function settleDerived(state: GameState, effectId: string, recordTo?: string): number {
+// separateAfterCommit：効果の出口からの列のとき true。破壊の確定の直後に合体条件・合体数上限の分離を行う
+// （#885・imachan7 回答 2026-12-09）。区切りの action（効果の途中）からは立てない：
+// 確定で条件が崩れても、効果の出口の分離（resolveAction・runMagicActions）が受け持つ
+export function settleDerived(state: GameState, effectId: string, recordTo?: string, separateAfterCommit = false): number {
     // 列で解決される効果は元の効果とは別の効果。元の効果の記録（破壊した数・動かしたカード）に混ぜない
     const prevScope = state.recordScope
     state.recordScope = newRecordScope()
     try {
-        return settleAll(state, effectId, recordTo)
+        return settleAll(state, effectId, recordTo, separateAfterCommit)
     } finally {
         // 選択待ちで止まったときは suspend が枠を控えているので、ここで戻してよい
         if (prevScope !== undefined) state.recordScope = prevScope
@@ -155,7 +170,26 @@ export function settleDerived(state: GameState, effectId: string, recordTo?: str
     }
 }
 
-function settleAll(state: GameState, effectId: string, recordTo?: string): number {
+// 分離の確認が立った効果の出口で、その効果の派生を答えの後に解決するためのフレームを積む
+// （PR #886 レビュー指摘。出口で settleDerived が見送られた分を、他の続きより先に取り戻す）。
+// 分離の確認は suspend 経由で立つため suspend が resumeInsertAt を 0 に戻しており、
+// ここで積んだフレームは再開スタックの先頭に入る。フレーム自身の出口では分離が再度走るが、
+// すでに分離済みなら何もしない。派生の解決で新たに別ブレイヴの条件が崩れた場合、確認が立って
+// 空のフレームがもう1つ積まれることがあるが、分離は1体ずつ進み有限で終わるため無害で、
+// その後の settleDerived は空振りする
+export function pushSettleDerivedAfterSeparation(state: GameState, effectId: string, actorPid: PlayerId): void {
+    pushResumeFrames(state, [
+        {
+            kind: "action",
+            selfInstanceId: null,
+            actorPid,
+            action: { type: "settleDerived", separateAfterCommit: true },
+            effectId,
+        },
+    ])
+}
+
+function settleAll(state: GameState, effectId: string, recordTo?: string, separateAfterCommit = false): number {
     const derived = takeDerived(state, effectId)
     if (state.winner) derived.items.length = 0
     const entries = collectSpiritEntries(state, effectId)
@@ -174,7 +208,7 @@ function settleAll(state: GameState, effectId: string, recordTo?: string): numbe
         // 破壊が無い効果の派生は、単独の列にする
         if (items.length > 0) settleDerivedOnly(state, { items })
     } else {
-        trashed = settleQueue(state, entries, items, tail, recordTo)
+        trashed = settleQueue(state, entries, items, tail, recordTo, separateAfterCommit)
         // 選択待ちで止まったときは tail を再開スタックへ預け済み。止まらなければ settleQueue が流し終えている
         if (state.pendingChoice && !state.winner) return 0
     }
@@ -256,7 +290,7 @@ function runTail(state: GameState, tail: ResumeFrame[]): void {
     }
 }
 
-function settleQueue(state: GameState, collected: { list: DestroyEntry[]; pickMany: Record<string, string[]> }, items: CollectedTrigger[], tail: ResumeFrame[], recordTo?: string): number {
+function settleQueue(state: GameState, collected: { list: DestroyEntry[]; pickMany: Record<string, string[]> }, items: CollectedTrigger[], tail: ResumeFrame[], recordTo?: string, separateAfterCommit = false): number {
     const entries = collected.list
     const prevGroup = state.destroyGroup
     if (entries.length > 0) {
@@ -266,7 +300,7 @@ function settleQueue(state: GameState, collected: { list: DestroyEntry[]; pickMa
         state.destroyGroup = { id: randomId(), memberIds: entries.map((e) => e.inst.instanceId), used: [], familiesByPid, ...(Object.keys(collected.pickMany).length > 0 ? { pickMany: collected.pickMany } : {}) }
         for (const e of entries) commitOrDefer(state, e.pid, e.inst)
     }
-    const frame: DestroyBatchFrame = { kind: "destroyBatch", ownerPid: state.turnPlayer, targets: [], phase: "start", settle: true, ...(recordTo !== undefined ? { recordTo } : {}), ...(prevGroup ? { prevGroup } : {}) }
+    const frame: DestroyBatchFrame = { kind: "destroyBatch", ownerPid: state.turnPlayer, targets: [], phase: "start", settle: true, ...(separateAfterCommit ? { separateAfterCommit: true } : {}), ...(recordTo !== undefined ? { recordTo } : {}), ...(prevGroup ? { prevGroup } : {}) }
     const trashed = runDestroyQueue(state, frame, entries, { items })
     runTail(state, tail)
     return trashed
@@ -306,7 +340,7 @@ function settleNexuses(state: GameState, effectId: string): void {
     }
 }
 
-export const settleDerivedHandler: ActionHandler<"settleDerived"> = (ctx) => {
+export const settleDerivedHandler: ActionHandler<"settleDerived"> = (ctx, action) => {
     const { state } = ctx
     const effectId = state.currentEffectSource?.effectId
     if (effectId === undefined) return
@@ -318,7 +352,7 @@ export const settleDerivedHandler: ActionHandler<"settleDerived"> = (ctx) => {
         // 列が選択待ちで止まったときも、再開して確定した時点で destroyBatch の recordTo が書く。破壊が無ければ 0 のまま
         const scope = currentRecordScope(state)
         recordDestroyedCount(state, 0, scope)
-        settleDerived(state, effectId, scope)
+        settleDerived(state, effectId, scope, action.separateAfterCommit === true)
     } finally {
         if (saved !== undefined) state.currentEffectSource = saved
     }

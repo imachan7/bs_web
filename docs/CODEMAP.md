@@ -122,6 +122,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `countSpiritsWeighted`（fn）：ownerPid のフィールドで predicate に合うスピリットを、上記の重みつきで数える。
 - `countAuraCounter`（fn）
 - `checkAuraCondition`（fn）：オーラの発動条件を、発生源の持ち主（sourcePid）基準で判定する
+- `auraConditionUnknownKeys`（fn）：AuraCondition の値のうち checkAuraCondition が知らない形を、場所つきのキー名で返す。
 - `auraAppliesTo`（fn）：オーラ1件が対象インスタンス（targetOwnerPid が持ち主）に効くか判定する
 - `auraAmount`（fn）：オーラ1件の増加量（発生源の持ち主 sourcePid 基準でカウンタ・条件を評価する）。
 - `isBpBuffSuppressed`（fn）：「BPを+する」効果が、effectOwnerPid（効果を出す側）にとって発揮されない状態か
@@ -897,13 +898,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `detachBravesOnLeaveFree`（fn）：**ホストが場を離れるときに必ず1回だけ呼ぶ共通の入口。**
 - `detachBravesOnLeave`（fn）：deferKeeps：残すかの確認（flushBraveKeeps）を呼び出し側に任せる。まとめて移す途中で確認の中断を立てないため（flushBounces）。
 - `flushBraveKeeps`（fn）：脇に置いてあるブレイヴを1体ずつ決着させる。
+- `maybeAskBattleContinue`（fn）：同じホストから残したブレイヴのうちバトルの役割を引き継げるものが2つ以上あり、
 - `applyBraveKeep`（fn）：「残す」が選ばれた（doResolveChoice から呼ぶ）。支払いは召喚と同じ payCost に通す
 - `declineBraveKeep`（fn）：「残さない」が選ばれた（doResolveChoice から呼ぶ）。合体元と同じ領域へ
 - `pickBraveKeepOrder`（fn）：「これから決める」ブレイヴが選ばれた（doResolveChoice から呼ぶ）。その項目を先頭へ移す
 
 ## server/src/logic/braveConditionGate.ts
 
-- `separateBravesLostCondition`（fn）：効果の手ごとの出口（EffectModules）と handleAction の後始末（継続効果を組み直した後）で呼ぶ（#707）。
+- `separateBravesLostCondition`（fn）：一番外側の効果の出口（EffectModules・magic/resolve）と handleAction の後始末（安全網）で呼ぶ（#885）。
 - `separateBravesOverLimit`（fn）：合体数の上限を上げていた効果（BS23-X01 など）が消えて、上限を超えたホストの分離（Q4588）。
 - `trashSpiritStateBravesWhenForbidden`（fn）：BS11-X02 Lv3「相手は、ブレイヴをスピリット状態にできない」が効いている間、その側のスピリット状態のブレイヴは
 
@@ -948,6 +950,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `CoreRemovalAttempt`（型）
 - `coreProtectionFloor`（fn）
+- `coreProtectionLeaveFloor`（fn）：下限（leaveAtLeast）を持つルールだけが張る床（0＝床なし）。全止めのルールは含めない。
 - `coreProtectedBy`（fn）：個体の constraint・場全体の globalConstraint・このバトルのブロッカーへの期間つき効果のどれかが、この取り除きを止めるか
 - `coreRemovalAllowed`（fn）：取り除いてよい数（0〜min(amount, target.cores)）
 - `costSpendableOn`（fn）：支払い（コスト・置くコア）に使えるコアの数。コアの下限（天守閣・マサムネの coreFloorByCost など）と[ソウルコア]を除く（#743）。
@@ -989,6 +992,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/derivedSettle.ts
 
 - `hasPendingFramesOfEffect`（fn）：この効果の続きがまだ再開スタックに残っているか（残っているあいだは効果が終わっていない）
+- `hasPendingEffectFrames`（fn）：どれかの効果の続きがまだ再開スタックに残っているか。resolveAction の外で再開される破壊の確定
 - `pendingEffectIds`（fn）：待機に effectId が残っているカードの id を全部（安全網。resolveAction を通らなかった経路の取りこぼしを拾う）
 - `heldEffectId`（fn）：効果の中なら、いま解決している効果の id（効果の外・勝敗決定後は undefined ＝その場で解決する）
 - `derivedHoldId`（fn）：遅らせる出来事なら、それを起こした効果の id
@@ -999,6 +1003,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `takeCostItems`（fn）
 - `settleAllDerived`（fn）
 - `settleDerived`（fn）：戻り値は、列を解決し終えて実際にトラッシュに置かれたスピリットの数（列が選択待ちで止まったときは 0。区切りの後の数え直しは未対応）
+- `pushSettleDerivedAfterSeparation`（fn）：分離の確認が立った効果の出口で、その効果の派生を答えの後に解決するためのフレームを積む
 - `settleDerivedHandler`（const）
 
 ## server/src/logic/designation.ts
@@ -1057,6 +1062,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/fieldEventTriggers.ts
 
+- `ULTIMATE_SUBJECT_EVENTS`（const）：主体がアルティメット自身の出来事（主体の既定がスピリットでも止めない）
 - `FieldEventExtraItem`（型）：フィールドイベント誘発：「フィールド上の他の何かに起きたこと」に対してネクサス／スピリットが反応する。
 - `restStateHolds`（fn）：個体の疲労状態が g.rested と一致するか（解決する時点で見る。見つからなければ一致しない）
 - `groupOnceUsed`（fn）：同時破壊につき1回の項目（groupOnce）が、この同時破壊で既に解決されたか
@@ -2130,6 +2136,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonLevelChoosable`（fn）：通常の召喚・配置：②で Lv／置く数を選べるか
 - `openBravePay`（fn）：ブレイヴを残す（BRAVE.md §6.3）・分離（§6.4）の置くコアも、召喚と同じ支払いの画面で払う（コストが無いので②だけ）。
 - `fillFromReserve`（fn）：自動でリザーブだけで払えるときに、最小の置き方までリザーブで埋めて②から始める（play.tryPlay から）
+- `onPaySoulCoreToggle`（fn）
 - `assignPayStageCore`（fn）：フィールドの個体を押したときの入口（payInput.assignPayCore から呼ぶ）
 - `onPayStageClick`（fn）
 - `payStageHeading`（fn）

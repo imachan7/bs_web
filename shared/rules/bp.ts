@@ -443,6 +443,61 @@ export function checkAuraCondition(
         matchesFamilyFilter(board, sourcePid, s, condition.hasOwnFamily),
     )
 }
+
+// checkAuraCondition が読む AuraCondition の形の一覧。validate:cards がここから
+// カードデータの condition を照合する（auraConditionUnknownKeys）。
+// 新しい分岐を checkAuraCondition に足したら、対応するキー／文字列をここにも足すこと。
+// 忘れると validate:cards が正しいデータを落とす。
+// （BS28-041：{ ownBurstSet: true } は AuraCondition の書き方ではなく、
+//  知らない形は上の hasOwnFamily へ落ちて無言で不成立になっていた。#897）
+const AURA_CONDITION_STRING_FORMS = new Set(["ownSoulCoreInTrash", "ownReserveNotEmpty", "hasOwnBurstSet", "opponentAttackerRefreshed"])
+const AURA_CONDITION_OBJECT_KEYS = new Set([
+    "anyOf", "allOf", "selfInBattle", "not", "selfNotCombined", "selfRested", "selfBpAtMost",
+    "firstBattleOfTurn", "ownAttacksAtLeast", "ownTrashAllColor", "ownTrashOnlyColor",
+    "opponentFieldColorsAtLeast", "ownFieldOnlyColor", "opponentBurstSet", "ownTeamAtLeast",
+    "ownAllHaveTeam", "ownSpiritMatches", "opponentSpiritMatches", "ownEffectVanishedOpponentSpirit",
+    "ownVanillaSpiritsAtLeast", "allOwnNexusesHaveColor", "allOwnNexusesHaveFamily",
+    "ownNexusCountExactly", "ownFamilyCountAtLeast", "ownNexusAtLeast", "ownNexusColorAtLeast",
+    "ownUltimateAtLeast", "ownFieldHasAllNames", "selfSpiritCores", "ownColorSymbolsAtLeast",
+    "ownAllSpiritsHaveFamily", "ownAllHaveFamily", "hasOwnColor", "hasOwnColorSpirit",
+    "ownHasKeyword", "ownLifeAtMost", "opponentHandAtLeast", "uTriggerHitting", "maxOwnSpirits",
+    "battleOpponentMatches", "hasOwnFamily",
+])
+// 同じ分岐が読む添えキー（型のオプショナル欄）。分岐の主キーと一緒に書いてよい
+const AURA_CONDITION_COMPANION_KEYS: Record<string, string[]> = {
+    opponentFieldColorsAtLeast: ["spiritsOnly"],
+    ownFieldOnlyColor: ["spiritsOnly"],
+    ownUltimateAtLeast: ["color"],
+    ownAllSpiritsHaveFamily: ["costIn"],
+}
+
+// AuraCondition の値のうち checkAuraCondition が知らない形を、場所つきのキー名で返す。
+// 知らない形は checkAuraCondition の hasOwnFamily へ落ちて無言で別判定になるため、
+// validate:cards がこの関数でカードデータを落とす。再帰は anyOf／allOf／not の中も見る。
+export function auraConditionUnknownKeys(condition: unknown, path = "condition"): string[] {
+    if (typeof condition === "string") {
+        return AURA_CONDITION_STRING_FORMS.has(condition) ? [] : [`${path}:${condition}`]
+    }
+    if (typeof condition !== "object" || condition === null || Array.isArray(condition)) {
+        return [`${path}:(object ではない)`]
+    }
+    const keys = Object.keys(condition)
+    if (keys.length === 0) return [`${path}:(空の条件)`]
+    const main = keys.filter((k) => AURA_CONDITION_OBJECT_KEYS.has(k))
+    if (main.length === 0) return keys.map((k) => `${path}.${k}`)
+    const allowed = new Set(main)
+    for (const k of main) for (const c of AURA_CONDITION_COMPANION_KEYS[k] ?? []) allowed.add(c)
+    const bad: string[] = keys.filter((k) => !allowed.has(k)).map((k) => `${path}.${k}`)
+    const obj = condition as Record<string, unknown>
+    for (const k of ["anyOf", "allOf"] as const) {
+        const children = obj[k]
+        if (Array.isArray(children)) {
+            children.forEach((child, i) => bad.push(...auraConditionUnknownKeys(child, `${path}.${k}[${i}]`)))
+        }
+    }
+    if ("not" in obj) bad.push(...auraConditionUnknownKeys(obj.not, `${path}.not`))
+    return bad
+}
 // 見出し（書き換え後の側を含む）の間だけ効く。アタックシフト等は firesAs で側が増える
 function headingActiveOn(board: Board, ownerPid: PlayerId, inst: CardInstance, heading: "attack" | "block" | "battle", entry?: { id: string; whileCombined?: true }): boolean {
     if (heading === "battle") {
