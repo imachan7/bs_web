@@ -23,7 +23,9 @@ export function canPayMagicCost(state: GameState, pid: PlayerId, cost: number): 
 //   （askCostPay の待ちでは suspend が同じ id を pending.effectId へ写すので、再開時も一致する）。
 // ・外側の解決が無いときは新しい id を立てて resumeEffectId へ置き、resolveAction に使わせる。
 // askCostPay の待ちをまたいでも state に置いてあるので残る。0枚のときは種を置かない
-export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId: string, cost: number, action: EffectAction, drawnSeed?: number): void {
+// usedVia：使用経路（バーストの thenPay は "burst"）。resolveMagic を通らないので state.magicUsedVia には載らない。
+// resolveAction の ctx に載せて運び、支払い待ち（effectCostPay）を挟むときは pendingChoice.effectSource に写して再開時に渡し直す（BS29-078。F11）
+export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId: string, cost: number, action: EffectAction, drawnSeed?: number, usedVia?: string): void {
     const card = getCard(cardId)
     const plan = costPayPlan(state, pid, cost)
     if (plan === null) {
@@ -39,10 +41,10 @@ export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId:
         byEffect[seedEffectId] = { [pid]: drawnSeed }
     }
     if (askCostPay(state, pid, cost, 0, `${card.name}：コスト${String(cost)}を支払ってください`, cardId, run)) {
-        state.pendingChoice!.effectSource = { type: "magic", colors }
+        state.pendingChoice!.effectSource = { type: "magic", colors, ...(usedVia !== undefined ? { usedVia } : {}) }
         return
     }
     payCost(state, pid, cost, plan.paySources, 0, plan.soulFromReserve)
     log(state, `${state.players[pid].name}は${card.name}のコスト${String(cost)}を支払った。`)
-    resolveAction(state, pid, null, run, undefined, colors, "magic", undefined, undefined, cardId)
+    resolveAction(state, pid, null, run, undefined, colors, "magic", undefined, undefined, cardId, undefined, undefined, undefined, usedVia)
 }

@@ -189,7 +189,7 @@ function tryBurstThenPay(
         return
     }
     announceBurstMagicEffect(state, pid, cardId, thenPay)
-    payMagicCostThenResolve(state, pid, cardId, cost, entry.action, drawn)
+    payMagicCostThenResolve(state, pid, cardId, cost, entry.action, drawn, "burst")
 }
 
 // burstMagicFreeEffect持ち（BS16-070）の分岐：「コストを払ってthenPay」「無償でメイン」「無償でフラッシュ」
@@ -215,7 +215,8 @@ function tryBurstMagicFreeOrThenPay(
         if (!entry) return
         announceBurstMagicEffect(state, pid, cardId, entry.timing as "main" | "flash")
         // マジックの「使用」ではないのでresolveMagicは通さない（Q22399。docs/design/BURST.md §7.1）
-        resolveAction(state, pid, null, markPayConfirmed(entry.action), undefined, magicEffectiveColors(state, pid, card, true), "magic", undefined, undefined, cardId)
+        // 経路は "burst"（バースト発動時の発揮。BS29-078 の if が ctx.usedVia で読む）
+        resolveAction(state, pid, null, markPayConfirmed(entry.action), undefined, magicEffectiveColors(state, pid, card, true), "magic", undefined, undefined, cardId, undefined, undefined, undefined, "burst")
     }
     if (!state.interactiveTargets) {
         // 非対話の既定：無償でフラッシュがあればそれ、無ければ無償でメイン（2026-09-28ユーザー決定）
@@ -223,7 +224,7 @@ function tryBurstMagicFreeOrThenPay(
         if (mainEntry) return resolveFree(mainEntry)
         if (canPay && payEntry) {
             announceBurstMagicEffect(state, pid, cardId, payEntry.timing as "main" | "flash")
-            payMagicCostThenResolve(state, pid, cardId, payCost, payEntry.action, drawn)
+            payMagicCostThenResolve(state, pid, cardId, payCost, payEntry.action, drawn, "burst")
         }
         return
     }

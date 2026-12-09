@@ -37,6 +37,10 @@ export interface ActionCtx {
     // （2026-08-23 追加。それまではリザーブからしか払えず、盤面のコアで払えるカードが
     // 候補にすら出なかった＝利用者報告）
     paySources: PaySource[] | undefined
+    // いま解決中のマジックの使用経路（バーストの thenPay・無償発揮は "burst"）。resolveMagic を通らない経路だけが
+    // 入口の引数で運んでここに載る（state.magicUsedVia は resolveMagic の中だけの控え。BS29-078。F11）
+    // action "if" の magicUsedVia 条件は、こちらがあれば state より優先して読む
+    usedVia: string | undefined
     // 効果解決中の再入（同一アクションの繰り返し・別アクションへの委譲）に使う。
     // 旧実装の `resolveAction(state, owner, self, action, ...)` の置き換え。
     // **self だけは省略時に呼び出し元の self を引き継ぎ**（旧実装が常に self を渡していたため）、
@@ -57,6 +61,7 @@ export interface ResolveOpts {
     sourceType?: CardType | undefined
     chosenOption?: string | undefined
     chosenCardIndex?: number | undefined
+    usedVia?: string | undefined
 }
 
 // 単一アクションのハンドラ。action は type で絞り込まれた具体型が渡る

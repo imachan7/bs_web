@@ -142,6 +142,12 @@ export function fireFieldEventTriggers(
         // event: "ownSpiritExhausted" 限定：**相手の**スピリット/ブレイヴ/マジックの効果による疲労か
         // （ネクサスの効果による疲労は含まない。fireExhaustedTriggers が計算する。BS12-062白煙の大山脈）
         byOpponentEffect?: boolean
+        // event: "opponentSpiritDestroyed" 限定：破壊した側（発火する側）の効果による破壊か（バトル破壊では立たない。
+        // removal.ts が DestroyContext から求める。destroyedByOwnEffect の sourceType 省略時の判定に使う。BS29-X08）
+        byOwnEffect?: boolean
+        // event: "ownSpiritReducedLife" 限定：アタックによるライフ減少か（battleResolve のライフダメージの段だけが載せる。
+        // byAttackOnly の判定に使う。効果による減少の発火点は載せない。BS29-X05）
+        byAttack?: boolean
         // event: "coresGainedFromVoid" | "lifeCorePlaced" 限定：コアが増えた側（subjectSide はこの陣営で判定する）
         gainerPid?: PlayerId
         // 疲労イベント限定：疲労させた効果の実行者と発生源種別（効果によらない疲労＝アタック宣言等では undefined。causedByOwnEffect の判定に使う）
@@ -289,8 +295,12 @@ export function fireFieldEventTriggers(
             if (effect.event !== event || (event === "ownTensho" && inst.noOnSummon)) continue
             // lentOnly：仮想発生源からのみ有効（実在カードが同じエントリを持っても恒久化させない）
             if (effect.lentOnly && !isVirtualSource(inst)) continue
-            // selfOnly：イベントの主体が発生源自身のときだけ（BS13-010 スカルザード・SJ14-14）
-            if (effect.selfOnly && inst.instanceId !== selfOverride?.inst.instanceId) continue
+            // selfOnly：イベントの主体が発生源自身のときだけ（BS13-010 スカルザード・SJ14-14）。
+            // 発生源が合体中のブレイヴなら「自身」はホスト（合体スピリットは1体。eventTargetIsSelf と同じ寄せ方。BS29-064）
+            if (effect.selfOnly) {
+                const selfTarget = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                if (selfTarget.instanceId !== selfOverride?.inst.instanceId) continue
+            }
             if (!effectActiveOn(inst, effect, level)) continue
             // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：exceptContinuous）。
             // fieldEvent は誘発なので止める。継続効果は止めない（isNonContinuousEntry）。
@@ -417,7 +427,15 @@ export function fireFieldEventTriggers(
             }
             if (effect.destroyedByOwnEffect) {
                 const want = effect.destroyedByOwnEffect
-                if (eventInfo?.ownEffectSourceType !== want.sourceType) continue
+                if (eventInfo === undefined) continue
+                // 消滅（opponentSpiritVanished）の原因種別は causeType に載る。破壊の ownEffectSourceType と同じ軸で見る
+                const ownType = event === "opponentSpiritVanished" ? eventInfo.causeType : eventInfo.ownEffectSourceType
+                if (want.sourceType !== undefined) {
+                    if (ownType !== want.sourceType) continue
+                } else if (event === "opponentSpiritVanished" ? eventInfo.causeType === undefined : eventInfo.byOwnEffect !== true) {
+                    // sourceType 省略＝種別を問わない「自分の効果で」。破壊は byOwnEffect の印、消滅は causeType の有無だけを見る
+                    continue
+                }
                 if (want.sourceFamily !== undefined) {
                     const fams = eventInfo.ownEffectSourceCardId !== undefined ? getCard(eventInfo.ownEffectSourceCardId).family : []
                     if (!(Array.isArray(want.sourceFamily) ? want.sourceFamily : [want.sourceFamily]).some((f) => fams.includes(f))) continue
@@ -436,8 +454,12 @@ export function fireFieldEventTriggers(
             if (effect.destroyedMaxBp !== undefined && !(eventInfo?.destroyedBp !== undefined && eventInfo.destroyedBp <= effect.destroyedMaxBp)) continue
             if (effect.byBattleOnly && !eventInfo?.byBattle) continue
             // 「相手のスピリットのアタックによって自分のライフが減るまで」（BS19-103・110・112）：
-            // アタックによるライフ減少は targetInstanceId にアタッカーが渡り、効果による減少（lifeCrush 等）は渡らない
-            if (effect.byAttackOnly && (event !== "ownLifeDamaged" || targetInstanceId === undefined)) continue
+            // アタックによるライフ減少は targetInstanceId にアタッカーが渡り、効果による減少（lifeCrush 等）は渡らない。
+            // ownSpiritReducedLife は主体（減らしたスピリット）が self に渡る形なので、アタック側の発火点が載せる byAttack の印で区別する
+            if (effect.byAttackOnly) {
+                const byAttack = event === "ownLifeDamaged" ? targetInstanceId !== undefined : event === "ownSpiritReducedLife" && eventInfo?.byAttack === true
+                if (!byAttack) continue
+            }
             // 「アタックした自分のスピリットが破壊されるたび」（BS06ベリアルドロー）：
             // ブロッカーとして破壊された場合は発火させない
             if (effect.attackerOnly && !eventInfo?.wasAttacker) continue
@@ -718,10 +740,12 @@ export function fireFieldEventTriggers(
             // 発生源の持ち主（pid）でなければならない。selfOverride.pid（破壊された側）のまま解決すると、
             // 「相手のスピリットを破壊したときトラッシュから回収する」（BS19-079 星見の三連塔Lv2）が
             // 破壊された側のトラッシュに対して実行されてしまう。
+            // opponentSpiritVanished（消滅させた側のフィールドで発火）も同じ形（BS29-X08：破棄させる相手が逆になっていた）
+            // cardPlacedUnderOpponent（置かれた先の相手のフィールドで発火）も同じ形（BS29-067：ドローする側が逆になっていた）
             // 他のイベント（アタック誘発のコア除去など）は従来どおりイベント対象の持ち主が実行者
             const actsOnEventSubject = (effect.action.type === "destroy" && effect.action.target === "self") || (effect.action.type === "exhaust" && effect.action.target === "self")
             return {
-                actionPid: actsOnEventSubject || (event === "opponentSpiritDestroyed" && selfOverride.pid !== pid) ? pid : selfOverride.pid,
+                actionPid: actsOnEventSubject || ((event === "opponentSpiritDestroyed" || event === "opponentSpiritVanished" || event === "cardPlacedUnderOpponent") && selfOverride.pid !== pid) ? pid : selfOverride.pid,
                 actionSelf: selfOverride.inst,
                 actionTargetId,
                 srcColors: instColors(inst),

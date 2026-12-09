@@ -1468,6 +1468,8 @@ export function resolveAction(
     // バースト効果の入口（burst.ts／choice.ts／handBurstEffect.ts）だけが true を渡す。入れ子と再開は下で引き継ぐ
     burst?: true,
     sourceInstanceId?: string,
+    // バーストの thenPay・無償発揮の経路（"burst"）。resolveMagic を通らない解決でのみ入口が渡し、ctx に載る（BS29-078。F11）
+    usedVia?: string,
 ): void {
     // 召喚時効果を発揮した印。pay は払えないと発動していないので、確認を済ませたか払った時点で付ける（pay.ts）
     // summonSequence は召喚の手順の続き（内部専用）で、召喚時効果の発揮ではない
@@ -1526,6 +1528,7 @@ export function resolveAction(
         chosenOption,
         chosenCardIndex,
         paySources,
+        usedVia,
         // 発生源（色・種別・カード）は、self を差し替えない限り引き継ぐ。効果の途中で発生源は変わらないため
         // （以前は毎回手で渡す形で、渡し忘れた再入だけ【装甲】・色指定の耐性を素通りした。#437 R4-2 色F2）
         resolve: (next, opts) => {
@@ -1544,6 +1547,7 @@ export function resolveAction(
                 undefined,
                 undefined,
                 sameSource ? srcInstanceId : undefined,
+                opts?.usedVia ?? (sameSource ? usedVia : undefined),
             )
         },
     }
