@@ -75,6 +75,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/magicCondition.ts
 
 - `magicConditionFailure`（fn）：満たしていれば null、満たしていなければ理由の文を返す
+- `magicConditionUnknownKeys`（fn）：MagicCondition の値のうち magicConditionFailure が知らない形を、場所つきのキー名で返す。
 
 ## shared/magicTiming.ts
 
