@@ -470,11 +470,68 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
     if (action.destroySelfIf && revealed.some((id) => matchesPick(id, action.destroySelfIf, undefined, ctx.sourceCardId))) ctx.resolve({ type: "destroy", target: "self", count: 1 })
 }
 
+// N6（BS29-081-1）：お互いのデッキの上1枚をオープンし、印刷コストを比べる。
+// どちらかのデッキが0枚ならオープンも比較も then もなし（承認回答2。もう片方だけ開けない）。
+// 開いた2枚は then の解決より先に再開フレームへ積み、それぞれのデッキの下へ戻す（then の
+// 対象選択で中断しても戻し忘れない）。中断しなかった場合はその場でフレームを外して直接戻す
+// （再開スタックは選択の解決後にしか消化されないため）。then は素の timedEffect で、if では包まない（Q914・Q915）
+// ので、【分散】の走査が then の timedEffect に届く。state.revealedCards は使わない（読み手が多いため）
+const openBothCompareCostHandler: ActionHandler<"openBothCompareCost"> = (ctx, action) => {
+    const { state, owner, opp, sourceName } = ctx
+    const own = state.players[owner]
+    const foe = state.players[opp]
+    if (own.deck.length === 0 || foe.deck.length === 0) {
+        log(state, `${sourceName}：どちらかのデッキが0枚のため、オープンも比較もしなかった。`)
+        return
+    }
+    const ownCardId = own.deck.shift()!
+    const oppCardId = foe.deck.shift()!
+    log(state, `${own.name}はデッキの上から${getCard(ownCardId).name}を、${foe.name}はデッキの上から${getCard(oppCardId).name}をオープンした。`)
+    pushResumeFrames(state, [
+        { kind: "action", selfInstanceId: null, actorPid: owner, action: { type: "returnOpenedToDeckBottom", ownCardId, oppCardId } },
+    ])
+    if (getCard(ownCardId).cost >= getCard(oppCardId).cost) {
+        // opts なし：self=null・色・種別はマジック（081）のものを引き継ぐ
+        ctx.resolve(action.then)
+    } else {
+        log(state, `${sourceName}：オープンした自分のカードのコストが相手より低かったため、BPは変わらなかった。`)
+    }
+    if (!state.pendingChoice) {
+        // 再開スタックは選択の解決後にしか消化されないため、then が中断しなかった場合は
+        // ここでフレームを外して直接戻す（積んだままにすると開いた2枚がデッキから消えたままになり、
+        // カード総数の不変条件が崩れる）。中断した場合は積んだままにし、選択の解決後の
+        // drainResumeStack が戻す（pushResumeFrames はフレームを複製することがあるため、参照
+        // ではなく action の中身で探す）
+        const idx = state.resumeStack.findIndex(
+            (f) => f.kind === "action" && f.action.type === "returnOpenedToDeckBottom" && f.action.ownCardId === ownCardId && f.action.oppCardId === oppCardId,
+        )
+        if (idx >= 0) {
+            state.resumeStack.splice(idx, 1)
+            returnOpenedToDeckBottom(state, owner, opp, ownCardId, oppCardId)
+        }
+    }
+}
+
+// 開いた2枚をそれぞれの持ち主のデッキの下へ戻す（ハンドラと同期戻しの共通処理）
+function returnOpenedToDeckBottom(state: GameState, owner: PlayerId, opp: PlayerId, ownCardId: string, oppCardId: string): void {
+    state.players[owner].deck.push(ownCardId)
+    state.players[opp].deck.push(oppCardId)
+    log(state, `${getCard(ownCardId).name}と${getCard(oppCardId).name}を、それぞれの持ち主のデッキの下に戻した。`)
+}
+
+// openBothCompareCost の再開フレーム：開いた2枚をそれぞれの持ち主のデッキの下へ戻す
+const returnOpenedToDeckBottomHandler: ActionHandler<"returnOpenedToDeckBottom"> = (ctx, action) => {
+    const { state, owner, opp } = ctx
+    returnOpenedToDeckBottom(state, owner, opp, action.ownCardId, action.oppCardId)
+}
+
 const handlers = {
     revealOpen: revealOpenHandler,
     revealApplyOne: revealApplyOneHandler,
     revealRest: revealRestHandler,
     revealFinishSummon: revealFinishSummonHandler,
+    openBothCompareCost: openBothCompareCostHandler,
+    returnOpenedToDeckBottom: returnOpenedToDeckBottomHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

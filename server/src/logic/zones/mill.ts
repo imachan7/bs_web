@@ -493,11 +493,21 @@ export function resolveMilledFromDeck(
         if (trashCardEffectsDisabled(state, cardId)) continue
         for (const effect of getCard(cardId).effects) {
             if (effect.kind !== "onMilledFromDeck") continue
-            // 相手のUトリガーで置かれた経路（onlyAlsoByUTrigger）は、alsoByOpponentUTrigger 持ちの札だけ
-            if (onlyAlsoByUTrigger === true && effect.alsoByOpponentUTrigger !== true) continue
+            // 相手のUトリガーで置かれた経路（onlyAlsoByUTrigger）は、alsoByOpponentUTrigger 持ちか
+            // by:"opponentUTriggerOnly" の札だけ。逆に通常のミル経路では opponentUTriggerOnly の
+            // 効果は発揮しない（Uトリガーで置かれたときだけ。BS29-008-1・024-1）
+            if (onlyAlsoByUTrigger === true && effect.alsoByOpponentUTrigger !== true && effect.by !== "opponentUTriggerOnly") continue
+            if (onlyAlsoByUTrigger !== true && effect.by === "opponentUTriggerOnly") continue
             // 「相手の**スピリット**の効果で」（BS08鳳翼の聖剣）は発生源の種別まで一致を要求する。
             // 種別が渡っていない呼び出しでは、限定を緩めない側に倒して発火させない
             if (effect.by === "opponentSpiritEffect" && cause?.sourceType !== "spirit") continue
+            // F8②（BS29-008-1）：thenAction＝then の代わりに解決するアクション（draw count:2）。
+            // カードはトラッシュに残したまま。解決の時点は段2・全員の判定の後（呼び出し側のまま）
+            if (effect.thenAction !== undefined) {
+                noteCoverage(effect, "onMilledFromDeck")
+                resolveAction(state, pid, null, effect.thenAction, undefined, getCard(cardId).colors, "spirit")
+                break
+            }
             const idx = player.trashCards.lastIndexOf(cardId)
             if (idx === -1) continue
             // 器AR：summonThisSpiritFree（BS13-034）は「できる」＝任意なので、トラッシュに置いたまま

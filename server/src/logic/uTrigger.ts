@@ -338,9 +338,9 @@ function uTriggerPlacedPay(ctx: ActionCtx, action: UTriggerAction, progress: UTr
     const n = placed.filter((p) => p.verdict === "hit").length
     const battle = ctx.state.battle
     if (n >= 1 && battle) battle.uTriggerHitters = [...new Set([...(battle.uTriggerHitters ?? []), self.instanceId])]
-    // 置いた札の onMilledFromDeck（alsoByOpponentUTrigger 持ちだけ。C2）。召喚の確認で中断したら、
-    // 残りの段（窓・ヒット効果）は再開フレームに積んで答えの後へ回す
-    const milled = placedIds.filter((cardId) => getCard(cardId).effects.some((e) => e.kind === "onMilledFromDeck" && e.alsoByOpponentUTrigger === true))
+    // 置いた札の onMilledFromDeck（alsoByOpponentUTrigger 持ちと by:"opponentUTriggerOnly" の札だけ。C2・F8②）。
+    // 召喚の確認で中断したら、残りの段（窓・ヒット効果）は再開フレームに積んで答えの後へ回す
+    const milled = placedIds.filter((cardId) => getCard(cardId).effects.some((e) => e.kind === "onMilledFromDeck" && (e.alsoByOpponentUTrigger === true || e.by === "opponentUTriggerOnly")))
     if (milled.length > 0) {
         resolveMilledFromDeck(state, opp, milled, undefined, true)
         if (state.pendingChoice) {
