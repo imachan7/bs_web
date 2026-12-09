@@ -16,7 +16,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { battlers, effectActiveAtLevel, effectSources } from "../../../../shared/rules"
 import { trashCardEffectsDisabled } from "../../../../shared/rules/constraints"
-import { noteCoverage, noteKeyword } from "../../../../shared/coverage"
+import { noteCoverage } from "../../../../shared/coverage"
 
 const SHORAI_LABEL = "発動する"
 const ZONE_HAND = "手札から"
@@ -116,9 +116,6 @@ function resolveShorai(state: GameState, pid: PlayerId, inst: CardInstance, cost
         log(state, `【招雷】：手札に該当するスピリットカードが無い。`)
         return
     }
-    // 計測点：候補があって【招雷】が実際に発動する（これまで shoraiCostsOf には計測点が無く、BS25-045-e1 など
-    // すべての【招雷】エントリが未実行のままだった。BS29-038-e2 の火入れにあたりここに置く）
-    noteKeyword(getCard(inst.cardId).effects, "shorai", currentLevel(inst).level)
     const base = { type: "shoraiDecide" as const, targetInstanceId: inst.instanceId, mode, ...(second ? { costs } : {}) }
     // 手札とトラッシュの両方に候補があるとき、どちらから召喚するかを先に選ぶ（読み）。非対話は手札
     if (zone === undefined && hand.length > 0 && trash.length > 0 && state.interactiveTargets) {
