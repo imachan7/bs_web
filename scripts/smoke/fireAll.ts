@@ -29,14 +29,15 @@ import { activateBurstCard } from "../../server/src/logic/keywords/burst"
 import { attachBrave } from "../../server/src/logic/brave"
 import { destroySpirit } from "../../server/src/logic/removal"
 import { summonConditionMet, summonDenial } from "../../server/src/logic/summonGate"
-import { activeConstraints, battleLockedByConstraint, battlers, hasBounceImmunity, hasDestroyImmunity, hasGlobalConstraint, hasMagicImmunity, instHasColor, lifeDamageLimit, lifeLossAllowed, matchesBraveCondition } from "../../shared/rules"
+import { activeConstraints, battleLockedByConstraint, battlers, hasBounceImmunity, hasDestroyImmunity, hasGlobalConstraint, hasMagicImmunity, hostsOf, instHasColor, lifeDamageLimit, lifeLossAllowed, matchesBraveCondition, matchesTarget } from "../../shared/rules"
 import { canBlock } from "../../shared/block"
 import { cardMatchesSummonPick } from "../../shared/cost"
 import { effectiveCost } from "../../server/src/logic/RuleValidator"
 import { countCards } from "./countCards"
+import { ULTIMATE_SUBJECT_EVENTS } from "../../server/src/logic/fieldEventTriggers"
 import { loadAllCards } from "../../data/loadCards"
 import { KEYWORDS } from "../../shared/rules"
-import type { CardData, DestroyContext, EffectDef, Phase, TriggerEvent } from "../../server/src/type"
+import type { CardData, DestroyContext, EffectDef, FieldEvent, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent } from "../../server/src/type"
 
 export const CARDS = loadAllCards() as unknown as CardData[]
 const PHASES: Phase[] = ["start", "core", "draw", "refresh", "main", "attack", "end"]
@@ -194,14 +195,18 @@ function putUltimate(s: GameState, pid: PlayerId, card: CardData, cores: number)
 function braveHostFor(s: GameState, braveInstanceId: string, braveCardId: string): ReturnType<typeof createInstance> | undefined {
     return s.players.p1.field.spirits.find((sp) => sp.instanceId !== braveInstanceId && matchesBraveCondition(s, "p1", sp, braveCardId))
 }
-// テスト対象がブレイヴなら、合体条件を満たす効果なしのスピリットを p1 に1体置く（盤面を作るとき＝カードの総数を数える前）
+// テスト対象がブレイヴなら、合体条件を満たすスピリットを p1 に1体置く（盤面を作るとき＝カードの総数を数える前）。
+// まず効果なしのバニラから探し、無ければ効果ありのスピリット（系統や高コスト指定の合体条件）にフォールバックする
 function ensureBraveHost(s: GameState, braveCardId: string): void {
     if (s.players.p1.field.spirits.some((sp) => matchesBraveCondition(s, "p1", sp, braveCardId))) return
-    for (const c of CARDS) {
-        if (c.type !== "spirit" || (c.effects ?? []).length > 0 || c.levels.length === 0) continue
-        const inst = put(s, "p1", c, maxCores(c))
-        if (matchesBraveCondition(s, "p1", inst, braveCardId)) return
-        s.players.p1.field.spirits.pop()
+    for (const vanillaOnly of [true, false]) {
+        for (const c of CARDS) {
+            if (c.type !== "spirit" || c.levels.length === 0) continue
+            if (vanillaOnly && (c.effects ?? []).length > 0) continue
+            const inst = put(s, "p1", c, maxCores(c))
+            if (matchesBraveCondition(s, "p1", inst, braveCardId)) return
+            s.players.p1.field.spirits.pop()
+        }
     }
 }
 const maxCores = (card: CardData): number =>
@@ -310,8 +315,108 @@ export function buildBoard(testCard: CardData): {
     if (testCard.type === "spirit" || testCard.type === "brave") selfInst = put(s, "p1", testCard, maxCores(testCard))
     else if (testCard.type === "nexus") selfInst = putNexus(s, "p1", testCard, maxCores(testCard))
     else if (testCard.type === "ultimate") selfInst = putUltimate(s, "p1", testCard, maxCores(testCard))
+    ensureFieldEventHelpers(s, testCard, selfInst)
     refreshLevelAsOverrides(s)
     return { s, selfInst }
+}
+
+// 指定スピリットに合体できるブレイヴを盤面（スピリット状態）に1体用意する（attach なら即合体）
+function ensureBraveForSpirit(
+    s: GameState,
+    pid: PlayerId,
+    host: ReturnType<typeof createInstance>,
+    attach: boolean,
+): ReturnType<typeof createInstance> | null {
+    for (const c of CARDS) {
+        if (c.type !== "brave" || !matchesBraveCondition(s, pid, host, c.cardId)) continue
+        const b = put(s, pid, c, maxCores(c))
+        if (attach) attachBrave(s, pid, host, b)
+        return b
+    }
+    return null
+}
+
+// TargetFilter を満たすスピリット／アルティメットを pid 側に1体用意する（既にあれば何もしない）
+function ensureMatchingUnit(
+    s: GameState,
+    pid: PlayerId,
+    filter: ResolvedTargetFilter,
+    defaultKinds: ("spirit" | "ultimate")[],
+    selfId: string | undefined,
+): void {
+    // bunshin は発火時に一時フラグで満たせるため新規配置は不要
+    if (filter.bunshin) return
+    const allUnits = () => [...s.players[pid].field.spirits, ...s.players[pid].field.ultimates]
+    if (allUnits().some((u) => matchesTarget(s, pid, u, filter, selfId))) return
+    const kinds = (filter.kinds ?? defaultKinds).filter((k): k is "spirit" | "ultimate" => k === "spirit" || k === "ultimate")
+    const wantKinds = kinds.length > 0 ? kinds : defaultKinds
+    const preferLowCore = filter.maxBp !== undefined || (Array.isArray(filter.level) && filter.level.includes(1))
+    for (const c of CARDS) {
+        if (!wantKinds.includes(c.type as "spirit" | "ultimate")) continue
+        if (filter.color !== undefined) {
+            const wantCols = Array.isArray(filter.color) ? filter.color : [filter.color]
+            if (!wantCols.some((col) => c.colors.includes(col))) continue
+        }
+        if (filter.nameContains !== undefined) {
+            const wantNames = Array.isArray(filter.nameContains) ? filter.nameContains : [filter.nameContains]
+            if (!wantNames.some((nm) => c.name.includes(nm))) continue
+        }
+        if (filter.family !== undefined) {
+            const wantFams = Array.isArray(filter.family) ? filter.family : [filter.family]
+            if (!wantFams.some((f) => (c.family ?? []).includes(f))) continue
+        }
+        if (filter.hasBurst !== undefined) {
+            const has = (c.effects ?? []).some((e) => e.kind === "burst")
+            if (has !== filter.hasBurst) continue
+        }
+        if (filter.cost !== undefined) {
+            if (typeof filter.cost === "number" && c.cost !== filter.cost) continue
+            if (typeof filter.cost === "object") {
+                if (filter.cost.min !== undefined && (c.cost ?? -1) < filter.cost.min) continue
+                if (filter.cost.max !== undefined && (c.cost ?? 999) > filter.cost.max) continue
+            }
+        }
+        const coreTrials = preferLowCore ? [1, maxCores(c)] : [maxCores(c), 1]
+        for (const cores of coreTrials) {
+            const inst = c.type === "ultimate" ? putUltimate(s, pid, c, cores) : put(s, pid, c, cores)
+            let attachedBrave: ReturnType<typeof createInstance> | null = null
+            if (filter.combined === true && c.type === "spirit") {
+                attachedBrave = ensureBraveForSpirit(s, pid, inst, true)
+            }
+            if (matchesTarget(s, pid, inst, filter, selfId)) return
+            // 不一致なら巻き戻す（合体させたブレイヴも外して盤面から除く）
+            if (attachedBrave) {
+                const bi = s.players[pid].field.combinedBraves.findIndex((x) => x.instanceId === attachedBrave!.instanceId)
+                if (bi >= 0) s.players[pid].field.combinedBraves.splice(bi, 1)
+            }
+            if (c.type === "ultimate") s.players[pid].field.ultimates.pop()
+            else s.players[pid].field.spirits.pop()
+        }
+    }
+}
+
+// fieldEvent エントリの subjectFilter / partnerFilter / whileCombined を満たす駒を盤面作成時に並べておく
+function ensureFieldEventHelpers(s: GameState, testCard: CardData, selfInst: ReturnType<typeof createInstance> | null): void {
+    const feEntries = (testCard.effects ?? []).filter((e): e is Extract<EffectDef, { kind: "fieldEvent" }> => e.kind === "fieldEvent")
+    if (feEntries.length === 0) return
+    if (testCard.type === "spirit" && selfInst && feEntries.some((e) => e.whileCombined)) {
+        ensureBraveForSpirit(s, "p1", selfInst, false)
+    }
+    for (const e of feEntries) {
+        const subjectPid: PlayerId = e.subjectSide === "opponent" || e.event.startsWith("opponent") ? "p2" : "p1"
+        const defaultKinds: ("spirit" | "ultimate")[] = ULTIMATE_SUBJECT_EVENTS.has(e.event) ? ["ultimate"] : ["spirit"]
+        if (e.subjectFilter) {
+            ensureMatchingUnit(s, subjectPid, e.subjectFilter, defaultKinds, selfInst?.instanceId)
+        } else if (ULTIMATE_SUBJECT_EVENTS.has(e.event) && s.players[subjectPid].field.ultimates.length === 0) {
+            const ult = CARDS.find((c) => c.type === "ultimate")
+            if (ult) putUltimate(s, subjectPid, ult, maxCores(ult))
+        }
+        if (e.partnerFilter) {
+            const { maxBp, ...rest } = e.partnerFilter
+            const pf: ResolvedTargetFilter = maxBp === "subjectBp" ? rest : e.partnerFilter
+            ensureMatchingUnit(s, "p2", pf, ["spirit"], selfInst?.instanceId)
+        }
+    }
 }
 
 // フィールド誘発の**主体**（「自分のスピリットが召喚されたとき」の、その召喚されたスピリット）を選ぶ。
@@ -1026,6 +1131,131 @@ export interface FireHooks {
     onFire?: (ctx: { card: CardData; label: string }, s: GameState, when: "before" | "after") => void
 }
 
+// (4) フィールド誘発：エントリの条件（subjectSide / subjectFilter / partnerFilter / eventInfo / whileCombined / lentOnly）に
+// 合わせて主体・相手役・イベント文脈を組み立てて撃つ
+function fireFieldEvents(
+    s: GameState,
+    card: CardData,
+    selfInst: ReturnType<typeof createInstance> | null,
+    effects: EffectDef[],
+    shoot: (label: string, run: () => void, s: GameState) => void,
+): number {
+    const feEntries = effects.filter((e): e is Extract<EffectDef, { kind: "fieldEvent" }> => e.kind === "fieldEvent")
+    if (feEntries.length === 0) return 0
+    // マジックの lentOnly は (1) で作られた仮想発生源から拾う
+    const sourceInst = selfInst ?? effectSources(s, "p1").find((x) => x.cardId === card.cardId) ?? null
+    if (!sourceInst) return 0
+    // スピリットの whileCombined：盤面に用意したブレイヴをここで合体させる（総カード数は不変）
+    if (card.type === "spirit" && selfInst && !selfInst.braveCombined && (selfInst.braveRefs?.length ?? 0) === 0 && feEntries.some((e) => e.whileCombined)) {
+        const braveInst = s.players.p1.field.spirits.find(
+            (sp) => sp.instanceId !== selfInst.instanceId && getCard(sp.cardId).type === "brave" && matchesBraveCondition(s, "p1", selfInst, sp.cardId),
+        )
+        if (braveInst) {
+            attachBrave(s, "p1", selfInst, braveInst)
+            refreshLevelAsOverrides(s)
+        }
+    }
+    let fired = 0
+    for (const e of feEntries) {
+        const cond = e as unknown as Record<string, unknown>
+        const isSelfSubject = e.selfOnly === true || e.eventTargetIsSelf === true
+        const subjectPid: PlayerId = isSelfSubject
+            ? "p1"
+            : e.subjectSide === "opponent" || e.event.startsWith("opponent")
+              ? "p2"
+              : "p1"
+        const subjectPool = [...s.players[subjectPid].field.spirits, ...s.players[subjectPid].field.ultimates]
+        let tempBunshinInst: ReturnType<typeof createInstance> | null = null
+        let subject: ReturnType<typeof createInstance> | undefined
+        if (isSelfSubject) {
+            subject = sourceInst.braveCombined ? (hostsOf(s.players.p1, sourceInst)[0] ?? sourceInst) : sourceInst
+        } else if (e.subjectFilter) {
+            if (e.subjectFilter.bunshin) {
+                subject = subjectPool.find((u) => u.bunshinOf !== undefined && matchesTarget(s, subjectPid, u, e.subjectFilter!, sourceInst.instanceId))
+                if (!subject) {
+                    const cand = s.players[subjectPid].field.spirits[0]
+                    if (cand) {
+                        cand.bunshinOf = sourceInst.instanceId
+                        tempBunshinInst = cand
+                        subject = cand
+                    }
+                }
+            } else {
+                subject = subjectPool.find((u) => matchesTarget(s, subjectPid, u, e.subjectFilter!, sourceInst.instanceId))
+            }
+        } else if (ULTIMATE_SUBJECT_EVENTS.has(e.event)) {
+            subject = s.players[subjectPid].field.ultimates[0] ?? s.players[subjectPid].field.spirits[0]
+        }
+        subject = subject ?? (subjectPid === "p1" ? pickSubject(s, cond) : null) ?? subjectPool[0]
+        if (!subject) {
+            if (tempBunshinInst) delete tempBunshinInst.bunshinOf
+            continue
+        }
+        // 相手役（partnerFilter があれば p2 から一致する個体を選ぶ）
+        let targetId = s.players.p2.field.spirits[0]?.instanceId
+        if (e.partnerFilter) {
+            const pf: ResolvedTargetFilter = e.partnerFilter.maxBp === "subjectBp"
+                ? { ...e.partnerFilter, maxBp: effectiveBp(s, subjectPid, subject) }
+                : e.partnerFilter
+            const p2Pool = [...s.players.p2.field.spirits, ...s.players.p2.field.ultimates]
+            targetId = p2Pool.find((u) => matchesTarget(s, "p2", u, pf, sourceInst.instanceId))?.instanceId ?? targetId
+        }
+        // イベント文脈（eventInfo）をエントリの条件から組み立てる
+        const eventInfo: Parameters<typeof fireFieldEventTriggers>[7] = {}
+        if (e.byOpponentOnly || e.byOpponentEffectOnly || e.destroyedByOwn) eventInfo.byOpponentEffect = true
+        if (e.byBattleOnly && !e.byOpponentEffectOnly) eventInfo.byBattle = true
+        if (e.bySelfEffectOnly) eventInfo.sourceInstanceId = sourceInst.instanceId
+        if (e.firstZeroOfSpiritThisTurn || e.event === "opponentSpiritBpReachedZero") {
+            eventInfo.eventTargetIds = [subject.instanceId]
+            eventInfo.firstZeroIds = [subject.instanceId]
+        }
+        if (e.event === "ownLifeDamaged" && e.sourceTypes && e.sourceTypes.length > 0) {
+            eventInfo.causeType = e.sourceTypes[0]!
+        }
+        if (e.magicCostEquals !== undefined) eventInfo.magicCost = e.magicCostEquals
+        if (e.magicTiming !== undefined) eventInfo.magicTiming = e.magicTiming
+        if (e.event === "coresGainedFromVoid" || e.event === "lifeCorePlaced") eventInfo.gainerPid = subjectPid
+        const needsVanishWaiting = e.event === "opponentSpiritVanished" || e.event === "anySpiritVanished"
+        if (needsVanishWaiting) eventInfo.vanishEvent = "fireall-vanish"
+        // 状態側の前提（バトル中・直前の【粉砕】結果）
+        const selfHost = sourceInst.braveCombined ? (hostsOf(s.players.p1, sourceInst)[0] ?? sourceInst) : sourceInst
+        if (e.duringSelfAttack || e.condition === "selfIsAttacking" || e.condition === "selfInBattle") {
+            setBattle(s, selfHost.instanceId, targetId ?? null)
+        }
+        if (e.condition && typeof e.condition === "object" && ("lastFunsaiHasBurst" in e.condition || "lastFunsaiHasSpirit" in e.condition || "lastFunsaiHasCostAtLeast4" in e.condition)) {
+            s.lastFunsai = { total: 1, spirits: 1, nexuses: 0, magics: 0, costAtLeast4: 1, bursts: 1 }
+        }
+        const turns: PlayerId[] = e.turn === "own" ? ["p1"] : e.turn === "opponent" ? ["p2"] : ["p1", "p2"]
+        const rawPhases = typeof cond["phase"] === "string" ? [cond["phase"] as Phase] : (["attack", "main"] as Phase[])
+        const phases = rawPhases.filter((ph) => ph !== e.excludePhase)
+        const hasInfo = Object.keys(eventInfo).length > 0
+        try {
+            for (const tp of turns) {
+                for (const ph of phases) {
+                    s.turnPlayer = tp
+                    s.phase = ph
+                    if (needsVanishWaiting) {
+                        subject.waiting = { kind: "vanish", event: "fireall-vanish", levelAtVanish: currentLevel(subject).level }
+                    }
+                    shoot(
+                        `${e.id} fieldEvent:${e.event} turn:${tp} phase:${ph}`,
+                        () => fireFieldEventTriggers(s, "p1", e.event, { pid: subjectPid, inst: subject! }, undefined, targetId, undefined, hasInfo ? eventInfo : undefined),
+                        s,
+                    )
+                    if (needsVanishWaiting) delete subject.waiting
+                    fired++
+                }
+            }
+        } finally {
+            if (needsVanishWaiting) delete subject.waiting
+            if (tempBunshinInst) delete tempBunshinInst.bunshinOf
+        }
+        s.turnPlayer = "p1"
+        s.phase = "attack"
+    }
+    return fired
+}
+
 export function fireAll(hooks: FireHooks = {}): { fired: number; crashed: number; crashes: string[] } {
 let fired = 0
 let crashed = 0
@@ -1190,30 +1420,9 @@ for (const card of CARDS) {
                 }
                 s.turnPlayer = "p1"
             }
-            // (4) フィールド誘発：**エントリごと**に撃つ（同じ event でも条件が違うため）。
-            //     主体（イベントの当事者）はその条件（系統・キーワード）に合う駒を盤面から選び、
-            //     フェーズ条件があればそのフェーズにする
-            for (const e of effects) {
-                if (e.kind !== "fieldEvent") continue
-                const cond = e as unknown as Record<string, unknown>
-                const subject = pickSubject(s, cond) ?? s.players.p1.field.spirits[0]!
-                const phases = typeof cond["phase"] === "string" ? [cond["phase"] as Phase] : ["attack" as Phase, "main" as Phase]
-                for (const tp of ["p1", "p2"] as PlayerId[]) {
-                    for (const ph of phases) {
-                        s.turnPlayer = tp
-                        s.phase = ph
-                        shoot(
-                            `${e.id} fieldEvent:${e.event} turn:${tp} phase:${ph}`,
-                            () => fireFieldEventTriggers(s, "p1", e.event as never, { pid: "p1", inst: subject }, undefined, s.players.p2.field.spirits[0]?.instanceId),
-                            s,
-                        )
-                        fired++
-                    }
-                }
-                s.turnPlayer = "p1"
-                s.phase = "attack"
-            }
         }
+        // (4) フィールド誘発：マジックの lentOnly（selfInst === null）も含めてエントリ条件ごとに撃つ
+        fired += fireFieldEvents(s, card, selfInst, effects, shoot)
         // (5) ステップ誘発：カードが持つステップを、自分ターン／相手ターンの両方で撃つ
         const steps = new Set<Phase>()
         for (const e of effects) if (e.kind === "step") steps.add(e.step)
