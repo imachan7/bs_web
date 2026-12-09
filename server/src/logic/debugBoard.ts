@@ -29,6 +29,7 @@ export interface DebugPlayerBoard {
     trashCards?: string[]
     tegamoto?: string[]
     burst?: string | null // セットしておくバーストのカードID（null で外す）
+    soulCore?: "reserve" | "trash" | null // ソウルコアの位置（省略時は現状維持。reserve/trash で配置、null で無し）
     field?: {
         spirits?: DebugInstance[]
         ultimates?: DebugInstance[]
@@ -129,6 +130,7 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
         if (spec.life !== undefined) p.life = spec.life
         if (spec.reserve !== undefined) p.reserve = spec.reserve
         if (spec.trashCores !== undefined) p.trashCores = spec.trashCores
+        if (spec.soulCore !== undefined) p.soulCore = spec.soulCore === null ? null : { zone: spec.soulCore }
         if (spec.hand !== undefined) p.hand = [...spec.hand]
         if (spec.deck !== undefined) p.deck = [...spec.deck]
         if (spec.trashCards !== undefined) p.trashCards = [...spec.trashCards]

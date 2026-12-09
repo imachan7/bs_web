@@ -252,7 +252,7 @@
        境界はそれぞれの色の縁で分かる。2枚の高さの合計を1枚のときと同じにする（高くするとスピリットの Lv・BP にかかった）。
        絵はイラストの真ん中を切り取る（-95% はイラストの中心を枠の中心に合わせる値）。幅は1枚のときと同じなので、右の余白も同じ */
     :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .brave-combined-box:has(> .brave-combined:nth-child(2)) > .brave-combined.has-brave-art { position: relative; left: 0; top: 0; aspect-ratio: 295 / 115; }
-    :root:is([data-brave="art"], [data-brave="full"]) .spirit-zone .brave-combined-box:has(> .brave-combined:nth-child(2)) > .brave-combined.has-brave-art > .brave-art { top: -95%; }
+    :root[data-brave="art"] .spirit-zone .brave-combined-box:has(> .brave-combined:nth-child(2)) > .brave-combined.has-brave-art > .brave-art { top: -95%; }
     :root[data-brave] .spirit-zone .brave-combined-box:has(> .has-brave-art) { top: calc(var(--br-top) * -1); }
     :root[data-brave] .spirit-zone .brave-combined.has-brave-art { max-height: calc(var(--sp-h) + var(--br-top)); }
     :root[data-brave] .spirit-zone:has(.has-brave-art) { padding-top: var(--pf); }
@@ -416,7 +416,7 @@
     #action-buttons { flex-direction: column; gap: 6px; }
     /* 召喚・使用の途中（支払い・対象選択など「対象選択をやめる」が出ている間）と、下の欄を開いている間は、アタックステップへ・ターン終了を出さない。
        その場で押す場面がなく、狭い画面で欄や支払いのボタンの場所を取っていた（2026-11-24 ユーザー指摘） */
-    #game:has(#btn-cancel-target:not(.hidden), #card-dock:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn) { display: none; }
+    #game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden), #card-dock:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn) { display: none; }
     #action-buttons button { padding: 8px 6px; font-size: 13px; width: 100%; white-space: normal; }
     /* 増減式の選択（置くコアの数など）。選択肢は画面下の横幅いっぱいに出すので「− 文面 ＋」を1行に並べ、−／＋ は押しやすい大きさにする
        （右の細い列に並べていたときは文面が −／＋ に重なって読めなかった。2026-11-24 ユーザー指摘） */

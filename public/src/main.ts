@@ -4,7 +4,7 @@ import { master, render, setCardDb, showToast, showWaiting, hideWaiting, type Ui
 import { handCardEl } from "./ui/hand"
 import { effectiveCost } from "../../shared/cost"
 import { attachCardArt, installSecretCardArt, preloadCardArt } from "./cardArt"
-import { onPayStageClick, openBravePay, openEffectSummonPay, openEffectSummonScreen, installPayStages } from "./ui/payStages"
+import { onPaySoulCoreToggle, onPayStageClick, openBravePay, openEffectSummonPay, openEffectSummonScreen, installPayStages } from "./ui/payStages"
 import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
 import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbolsFor, payingCardId, payingIsCostOnly, payingRemaining } from "./ui/paying"
 import { setupEffectTooltip } from "./ui/tooltip"
@@ -625,6 +625,7 @@ onGame("state", (v: GameView) => {
     ui.braveSummonSelect = null // ブレイヴの召喚方法選択もリセット
     ui.altSummonSelect = null // 代替召喚の方法選択もリセット
     ui.battleSwapSummon = null // 入れ替え召喚の対象選択もリセット
+    ui.combineBrave = null // 合体・交換の対象選択もリセット
     // 効果による召喚・配置は、置く数の選択も含めて手札からの召喚と同じ2段の支払い画面で開く
     openEffectSummonScreen(v)
     rerender()
@@ -1011,20 +1012,22 @@ async function init(): Promise<void> {
 
     // 覚醒モード中に自分のリザーブをクリックしたら、リザーブからコアを移す
     // （ディノゾールLv2が【覚醒】を「自分のスピリット上か自分のリザーブから」に書き換えている場合のみ有効）
-    byId("my-info").addEventListener("click", (e) => {
-        if (ui.awakenTarget === null) return
-        if (!closestData(e, "data-reserve")) return
-        if (!view) return
-        const awakenInst = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenTarget)
-        if (!canAwakenFromReserve(view, view.you, awakenInst)) return
-        send({
-            type: "awaken",
-            instanceId: ui.awakenTarget,
-            fromInstanceId: AWAKEN_FROM_RESERVE,
-            count: 1,
+    for (const reserveId of ["my-info", "mat-reserve-self"]) {
+        byId(reserveId).addEventListener("click", (e) => {
+            if (ui.awakenTarget === null) return
+            if (!closestData(e, "data-reserve")) return
+            if (!view) return
+            const awakenInst = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenTarget)
+            if (!canAwakenFromReserve(view, view.you, awakenInst)) return
+            send({
+                type: "awaken",
+                instanceId: ui.awakenTarget,
+                fromInstanceId: AWAKEN_FROM_RESERVE,
+                count: 1,
+            })
+            ui.awakenTarget = null
         })
-        ui.awakenTarget = null
-    })
+    }
 
     byId("my-spirits").addEventListener("click", (e) => {
         if (cardButtonAction(e.target as HTMLElement)) return
@@ -1073,7 +1076,7 @@ async function init(): Promise<void> {
         }
     })
     // リザーブ／トラッシュのコアが選択待ちの候補になっているとき（removeCores で取り先を1個ずつ選ぶ）にクリックで選ぶ
-    for (const infoId of ["opp-info", "my-info"]) {
+    for (const infoId of ["opp-info", "my-info", "mat-reserve-opp", "mat-reserve-self", "mat-trash-opp", "mat-trash-self"]) {
         byId(infoId).addEventListener("click", (e) => {
             const zone = closestData(e, "data-corezone")
             if (!zone) return
@@ -1138,6 +1141,7 @@ async function init(): Promise<void> {
         const mode = String(btn.dataset.souluse)
         ui.paying.useSoulCore = mode === "cost"
         ui.paying.placeSoulCore = mode === "maintain"
+        if (view && ui.paying.step !== undefined) onPaySoulCoreToggle(view, ui.paying)
         rerender()
     })
     byId("targeting-info").addEventListener("click", (e) => {
@@ -1173,6 +1177,7 @@ async function init(): Promise<void> {
         ui.battleSwapSummon = null
         ui.braveSummonSelect = null
         ui.altSummonSelect = null
+        ui.combineBrave = null
         ui.exReductionSelect = null
         ui.soulCoreOnlySelect = null
         ui.magicTimingSelect = null
