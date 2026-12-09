@@ -79,10 +79,9 @@ export function headingRewritesOn(board: Board, ownerPid: PlayerId, inst: CardIn
     }
 }
 
-// kind:"blockTriggersAsAttackGrant"（発生源の持ち主のスピリットに効く）
+// kind:"blockTriggersAsAttackGrant"（発生源の持ち主のスピリットに効く。kinds に "ultimate" を含む発生源があるときだけアルティメットにも効く。BS29-069）
 function blockTriggersAsAttack(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
-    // 「スピリット」の効果なのでアルティメットの『ブロック時』は書き換えない（ULTIMATE_PLAN B1。BS25-X01-2）
-    if (card(inst.cardId).type === "ultimate") return false
+    const instKind = card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit"
     for (const source of effectSources(board, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -97,6 +96,8 @@ function blockTriggersAsAttack(board: Board, ownerPid: PlayerId, inst: CardInsta
                 if (turn === "opponent" && ownerPid === board.turnPlayer) continue
             }
             if (effect.familyFilter && !matchesFamilyFilter(board, ownerPid, inst, effect.familyFilter)) continue
+            // kinds 省略時はスピリットだけ（現行どおり。「スピリット」の効果なのでアルティメットの『ブロック時』は書き換えない。ULTIMATE_PLAN B1。BS25-X01-2）
+            if (effect.kinds !== undefined ? !effect.kinds.includes(instKind) : instKind === "ultimate") continue
             noteCoverage(effect, "blockTriggersAsAttackGrant")
             return true
         }

@@ -12,7 +12,8 @@ export type GlobalConstraintDef =
     | { type: "suppressSpiritSoul"; maxCost: number } // コスト maxCost 以下のスピリットすべて（両陣営）の【スピリットソウル】（kind:"symbolWhenSummoning"）は発揮しない（BS29-070。Q22651：自分の側にも効く）。判定は shared/cost.ts の activeSummoningSymbolEffects（読み手はそこ1か所だけ）
     | { type: "singleCoreCantAct" } // コア1個のスピリットはアタックもブロックもできない（両陣営）
     | { type: "singleCoreCantAttack" } // アタックのみ不可（ブロックは可。両陣営）
-    | { type: "opponentCantAttackByCost"; costs: number[]; minCost?: number } // 発生源の持ち主から見た相手のスピリットのうち、コストが配列のいずれかと一致するものはアタック不可（ブロックは可。片側限定）
+    | { type: "opponentCantAttackByCost"; costs: number[]; minCost?: number; kinds?: ("spirit" | "ultimate")[] } // 発生源の持ち主から見た相手のスピリットのうち、コストが配列のいずれかと一致するものはアタック不可（ブロックは可。片側限定）。kinds 省略時はスピリットだけ（現行どおり）。"ultimate" を含むとアルティメットにも掛かる（BS29-038）
+    | { type: "handReductionVoid"; maxPrintedCost: number; cardTypes: CardType[]; excludeSymbols: Color[] } // お互いの手札にある、印刷コストが maxPrintedCost 以下で種別が cardTypes のカードの軽減シンボルのうち、excludeSymbols に無い色と究極シンボルを無いものとして扱う（BS29-069。判定は shared/cost.ts の effectiveCost。付与された軽減シンボルも対象にする。2026-12-09 ユーザー確認）
     | { type: "opponentCantAttackByCores"; cores: number } // コア数がちょうどこの数の相手のスピリットはアタック不可（ブロックは可）
     | { type: "cantAttackByCost"; costs: number[]; minCost?: number } // opponentCantAttackByCost の両陣営版
     | { type: "opponentCantBlockByCost"; costs: number[] } // opponentCantAttackByCost のブロック版（発生源の持ち主から見た相手のスピリットだけ。phase/turn は instCantBlockByCost が読む）

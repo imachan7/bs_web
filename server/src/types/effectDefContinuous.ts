@@ -235,6 +235,7 @@ export type EffectDefContinuous =
           firstAttackOnly?: boolean
           includeUltimate?: true // ブロック義務がアルティメットにも掛かる（【真・激突】。B4 の【激突】と違い除かない。BS25-052）
           kinds?: ("spirit" | "ultimate")[]
+          combinedBraveColors?: Color[] // 合体ブレイヴのいずれかがこの色を持つアタッカーにだけ付与（BS29-003。`triggered`・`fieldEvent` と同軸）
           phase?: Phase
           turn?: "own" | "opponent"
       }
@@ -832,6 +833,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           target: "ownAll"
           familyFilter?: FamilyFilter
+          kinds?: ("spirit" | "ultimate")[] // 省略時はスピリットだけ。アルティメットを含むときは書く（BS29-069）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileOwnBurstSet?: true
           condition?: { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間だけ（【連鎖】の条件。BS25-X01-2）

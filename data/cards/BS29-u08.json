@@ -1,0 +1,266 @@
+[
+ {
+  "cardId": "BS29-003",
+  "name": "モノニクス",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red",
+   "green"
+  ],
+  "family": [
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\n自分/相手のライフが減ったとき、自分のトラッシュにある赤/緑のブレイヴカード1枚を手札に戻すことができる。\nLv2･Lv3『自分のアタックステップ』\n自分の赤/緑のブレイヴと合体している合体アルティメットすべてに“【真・激突】『このアルティメットの合体アタック時』相手は可能ならスピリット/アルティメットでブロックする”を与える。",
+  "effects": [
+   {
+    "id": "BS29-003-e1",
+    "kind": "fieldEvent",
+    "event": "ownLifeLost",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phase": "attack",
+    "optional": true,
+    "action": {
+     "type": "moveCards",
+     "from": "trash",
+     "count": 1,
+     "dest": "hand",
+     "pick": {
+      "cardType": "brave",
+      "color": [
+       "red",
+       "green"
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS29-003-e2",
+    "kind": "fieldEvent",
+    "event": "opponentLifeDamaged",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phase": "attack",
+    "optional": true,
+    "action": {
+     "type": "moveCards",
+     "from": "trash",
+     "count": 1,
+     "dest": "hand",
+     "pick": {
+      "cardType": "brave",
+      "color": [
+       "red",
+       "green"
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS29-003-e3",
+    "kind": "mustBlockGrant",
+    "levels": [
+     2,
+     3
+    ],
+    "kinds": [
+     "ultimate"
+    ],
+    "includeUltimate": true,
+    "combinedBraveColors": [
+     "red",
+     "green"
+    ],
+    "phase": "attack",
+    "turn": "own"
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-069",
+  "name": "デッキマウンテン",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのメインステップ』\nお互いの手札にあるコスト3以下のスピリットカード/アルティメットカードすべての白/青以外の軽減シンボルすべてを無いものとして扱う。\nLv2『自分のアタックステップ』\n系統：「甲竜」を持つ自分のスピリット/アルティメットすべての『このスピリット/アルティメットのブロック時』効果は、『このスピリット/アルティメットのアタック時』にも発揮する。",
+  "effects": [
+   {
+    "id": "BS29-069-e1",
+    "kind": "globalConstraint",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "main",
+    "constraint": {
+     "type": "handReductionVoid",
+     "maxPrintedCost": 3,
+     "cardTypes": [
+      "spirit",
+      "ultimate"
+     ],
+     "excludeSymbols": [
+      "white",
+      "blue"
+     ]
+    }
+   },
+   {
+    "id": "BS29-069-e2",
+    "kind": "blockTriggersAsAttackGrant",
+    "levels": [
+     2
+    ],
+    "target": "ownAll",
+    "familyFilter": "甲竜",
+    "kinds": [
+     "spirit",
+     "ultimate"
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS29-038",
+  "name": "海賊砲手ハーヴィー",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『相手のアタックステップ』\nコスト3以下の相手のスピリット/アルティメットはアタックできない。\nLv2･Lv3【招雷：コスト6/8】『このスピリットのバトル時』\nバトル終了時、このスピリットを破壊することで、自分の手札にあるこのスピリットと同じ系統を持つコスト6/8のスピリットカード1枚を、コストを支払わずに召喚する。",
+  "effects": [
+   {
+    "id": "BS29-038-e1",
+    "kind": "globalConstraint",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "constraint": {
+     "type": "opponentCantAttackByCost",
+     "costs": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "kinds": [
+      "spirit",
+      "ultimate"
+     ]
+    }
+   },
+   {
+    "id": "BS29-038-e2",
+    "kind": "keyword",
+    "keyword": "shorai",
+    "levels": [
+     2,
+     3
+    ],
+    "shoraiCosts": [
+     6,
+     8
+    ]
+   }
+  ]
+ }
+]
