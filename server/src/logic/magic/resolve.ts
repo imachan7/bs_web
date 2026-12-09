@@ -74,7 +74,7 @@ function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, t
                 prompt: `${getCard(repeatSource.cardId).name}：${getCard(cardId).name}の効果をもう1度発揮しますか？`,
                 candidates: [],
                 options: MAGIC_REPEAT_OPTIONS,
-                optional: true,
+                optional: false,
                 magicRepeat: {
                     casterPid: owner,
                     cardId,

@@ -31,7 +31,7 @@ export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: Car
                 prompt: `リザーブのコア1個をトラッシュに置きますか？（置かなければ${getCard(inst.cardId).name}の『アタック/バトル時』効果すべては発揮できない）`,
                 candidates: [],
                 options: ["置く", "置かない"],
-                optional: true,
+                optional: false,
                 action: { type: "noop" },
                 selfInstanceId: inst.instanceId,
                 attackEffectsToll: { attackerPid: pid, attackerInstanceId: inst.instanceId, directed },

@@ -757,6 +757,8 @@ function resolveChoiceInner(
             } else {
                 resolveAction(state, actor, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, option, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId)
             }
+        } else if (pending.resolveOnSkip) {
+            resolveAction(state, actor, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId)
         } else {
             const name = self ? getCard(self.cardId).name : "効果"
             log(state, pending.confirm ? `${name}：効果を発動しなかった。` : `${name}：選択しなかった。`)

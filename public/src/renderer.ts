@@ -890,10 +890,13 @@ export function render(view: GameView, ui: UiState): void {
     )
     show("btn-pass", inFlash && !pendingChoiceActive)
     const anyMode =
-        ui.targeting !== null || ui.awakenTarget !== null || ui.paying !== null || ui.directedAttack !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.magicTimingSelect !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null
-    // 効果による召喚・配置の支払いのシートでは「対象選択をやめる」を出さない（押しても置く数の選択に戻るだけで、「召喚しない」と紛らわしい。#745）
+        ui.targeting !== null || ui.awakenTarget !== null || ui.paying !== null || ui.directedAttack !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.combineBrave !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.magicTimingSelect !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null
+    // 効果による召喚・配置の支払いのシートでは「対象選択をやめる」を出さない（押しても置く数の選択に戻るだけで、「召喚しない」と紛らわしい。#745）。
+    // ui.burstResetConfirm（「いいえ」）・ui.abilitySelect（「やめる」）も選択肢の中に断るボタンがあるため二重に出さない
     const inEffectSummonSheet = effectSummonSheet(view, ui.paying)
-    show("btn-cancel-target", anyMode && !inEffectSummonSheet)
+    const hasInlineCancel = inEffectSummonSheet || ui.burstResetConfirm !== null || ui.abilitySelect !== null
+    show("btn-cancel-target", anyMode && !hasInlineCancel)
+    $("btn-cancel-target").textContent = ui.combineBrave !== null ? (ui.combineBrave.exchange ? "交換をやめる" : "合体をやめる") : "対象選択をやめる"
     // 支払いモードで、これ以上コアを足さなくても成立するときに出す確定ボタン。
     // 代替コスト（手札破棄／デッキ破棄）を「使わない」まま確定したいケースがあるので、
     // コアが足りていても支払いモードへ入る仕様（tryPlay）とセットで必要になる
@@ -1272,6 +1275,10 @@ export function render(view: GameView, ui: UiState): void {
     } else if (ui.burstResetConfirm) {
         $("targeting-info").textContent =
             "🔥 すでにセットしてあるバーストはトラッシュに置かれます。セットし直しますか？"
+    } else if (ui.combineBrave !== null) {
+        $("targeting-info").textContent = ui.combineBrave.exchange
+            ? "⚔ 交換先の自分のスピリット／アルティメットを選んでください"
+            : "⚔ 合体先の自分のスピリット／アルティメットを選んでください"
     } else if (ui.targeting) {
         $("targeting-info").textContent =
             `🎯 対象にする${ui.targeting.side === "opponent" ? "相手" : "自分"}のスピリットを選んでください`

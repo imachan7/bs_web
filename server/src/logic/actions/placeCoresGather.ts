@@ -2,7 +2,7 @@
 // どこから何個取るかは持ち主が選ぶ（取り元1つ＋個数ごとに中断して再入する。gathered／gatherNeed／gatherPick が持ち回る内部状態）
 import type { ActionCtx } from "./types"
 import type { CardInstance, EffectAction } from "../../type"
-import { getCard, log } from "../GameState"
+import { getCard, log, suspend } from "../GameState"
 import { fireFieldEventTriggers, placeCoresOnSpirit, requestChoice } from "../EffectModules"
 import { normalCoresOn, normalReserveOf, normalTrashOf } from "../soulCore"
 import { takeCoresFromSpirit } from "../removal"
@@ -152,7 +152,8 @@ export function placeCoresGather(ctx: ActionCtx, action: WidePlaceCores): void {
     const next = (patch: Partial<WidePlaceCores> = {}): WidePlaceCores => ({ ...base, gathered, gatherNeed: need, ...(lifeTaken() ? { lifeTaken: true as const } : {}), ...patch })
     const pick = action.gatherPick
 
-    // 直前の問いへの答え
+    // 直前の問いへの答え（ステッパーの「やめる」は optional のスキップ＝chosenOption なしで戻ってくる）
+    if (chosenOption === undefined && pick !== undefined) return finish(ctx, action, gathered, lifeTaken())
     if (chosenOption !== undefined) {
         if (chosenOption === "やめる") return finish(ctx, action, gathered, lifeTaken())
         if (pick !== undefined) {
@@ -186,11 +187,22 @@ export function placeCoresGather(ctx: ActionCtx, action: WidePlaceCores): void {
             gathered += t
             continue
         }
-        // 取り元が1つだけなら、聞くのは個数だけ（「好きなだけ」は「やめる」も出す）
+        // 取り元が1つだけなら、聞くのは個数だけ（「好きなだけ」の「やめる」はステッパーに混ぜずスキップボタンへ出す）
         if (srcs.length === 1) {
             const src = srcs[0]!
             const counts = Array.from({ length: Math.min(src.cap, need - gathered) }, (_, i) => String(i + 1))
-            requestChoice(state, owner, `${sourceName}：${src.label.split("：")[0]}から置くコアの数を選んでください（最大${Math.min(src.cap, need - gathered)}個）`, [], false, next({ gatherPick: src.key }), self, "option", optional ? [...counts, "やめる"] : counts, undefined, true)
+            suspend(state, {
+                pid: owner,
+                kind: "option",
+                prompt: `${sourceName}：${src.label.split("：")[0]}から置くコアの数を選んでください（最大${Math.min(src.cap, need - gathered)}個）`,
+                candidates: [],
+                options: counts,
+                optional,
+                stepper: true,
+                ...(optional ? { resolveOnSkip: true as const, skipLabel: "やめる" } : {}),
+                action: next({ gatherPick: src.key }),
+                selfInstanceId: self ? self.instanceId : null,
+            })
             return
         }
         requestChoice(state, owner, `${sourceName}：コアを取る場所を選んでください（あと${need - gathered}個${optional ? "まで" : ""}）`, [], false, next(), self, "option", [...srcs.map((s) => s.label), ...(optional ? ["やめる"] : [])])
