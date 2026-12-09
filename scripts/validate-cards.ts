@@ -16,6 +16,7 @@ import * as path from "node:path"
 import ACTION_HANDLERS from "../server/src/logic/actions/index"
 import { PAYABLE_TYPES } from "../server/src/logic/actions/pay"
 import { KEYWORDS, auraConditionUnknownKeys } from "../shared/rules"
+import { magicConditionUnknownKeys } from "../shared/magicCondition"
 import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter } from "../server/src/type"
 import { isAllowedRuleCounter } from "../server/src/logic/actions/timedEffect"
@@ -607,6 +608,28 @@ function checkAuraConditions(cardId: string, node: unknown, add: (cardId: string
     for (const v of Object.values(obj)) checkAuraConditions(cardId, v, add)
 }
 
+// マジックの condition／useCondition に、magicConditionFailure が知らない形が書かれていないか。
+// 知らない形は magicConditionFailure の末尾（ownFieldSymbolColorsAtLeast）へ落ちて無言で不成立になる
+// （BS28-073・075・076 の ownBurstSet。#910）。kind:"magic" のエントリだけが対象。
+function checkMagicConditions(cardId: string, node: unknown, add: (cardId: string, message: string) => void): void {
+    if (!node || typeof node !== "object") return
+    if (Array.isArray(node)) {
+        for (const x of node) checkMagicConditions(cardId, x, add)
+        return
+    }
+    const obj = node as Record<string, unknown>
+    if (obj["kind"] === "magic") {
+        for (const key of ["condition", "useCondition"] as const) {
+            if (key in obj) {
+                for (const bad of magicConditionUnknownKeys(obj[key])) {
+                    add(cardId, `マジックの ${key} に magicConditionFailure が知らない形 ${bad} がある（ownFieldSymbolColorsAtLeast へ落ちて無言で不成立になる。#910）`)
+                }
+            }
+        }
+    }
+    for (const v of Object.values(obj)) checkMagicConditions(cardId, v, add)
+}
+
 // pay の cost/then は判定表（PAYABLE_TYPES）にある type しか実際には解決できない
 // （actions/pay.ts の CHECKERS に無い type は canPayResolve が false を返し不発になる）。
 // カードデータの段階で落とす
@@ -887,6 +910,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         checkGrantFilters(id, c.effects, add)
         checkConditionFilters(id, c.effects, add)
         checkAuraConditions(id, c.effects, add)
+        checkMagicConditions(id, c.effects, add)
         checkTimedCounters(id, c.effects, add)
         checkPayGates(c, add)
 

@@ -221,3 +221,4 @@ export type MagicCondition =
     | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数がこれ以上のときのみ実行
     | { ownUltimateAttacking: true } // いまのバトルのアタッカーが自分のアルティメットのときのみ実行（BS24-111「自分のアルティメットがアタックしている間しか使えない」）
     | { ownUltimateCountAtLeast: number } // 自分のフィールドのアルティメット数がこれ以上のときのみ実行（指定するだけの節は対象を取る効果として数えられないので、使用の可否はここで見る）
+    | { ownBurstSet: true } // 自分のバーストがセットされているときのみ実行（BS28-073・075・076。#910）
