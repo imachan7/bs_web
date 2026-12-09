@@ -1750,12 +1750,12 @@ function doActivateAbility(
     if (effect.maxPerTurn !== undefined) {
         if (effect.onceScope === "name") markNameUsedOnceThisTurn(state, pid, inst.cardId, effect.id)
         else markUsedOnceThisTurn(state, inst, effect.id)
-        noteCoverage(effect, "activated")
     }
     // 〔バトル1回〕も同じ位置で記録する（バトル単位。clearBattle で消える）
     if (effect.oncePerBattle) {
         markOncePerBattleUsed(state, inst, effect.id)
     }
+    noteCoverage(effect, "activated")
 
     // 対象を見てからやめられる起動能力か（いまは summon{from:"hand"}.cancelable）。「起動 → 対象を選ぶ → やめる」を効果を発揮しなかった扱いにする軸
     const cancelable = "cancelable" in effect.action && effect.action.cancelable === true

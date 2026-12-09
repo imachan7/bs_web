@@ -744,6 +744,16 @@ export function declareBurst(state: GameState, record: DeclaredBurst): void {
     if (record.fromHand) {
         // 【Uハンド】：手札から発動するので、カードを手札から抜く。ターンに1回は宣言時に消費する（Q896〜Q898）
         const player = state.players[record.pid]
+        const burstColors = getCard(record.cardId).colors
+        for (const source of effectSources(state, record.pid)) {
+            if (getCard(source.cardId).type !== "ultimate") continue
+            for (const effect of getCard(source.cardId).effects) {
+                if (effect.kind !== "keyword" || effect.keyword !== "uHand" || effect.color === undefined) continue
+                if (!burstColors.includes(effect.color)) continue
+                if (!entryActive(state, record.pid, source, effect, currentLevel(source).level)) continue
+                noteCoverage(effect, "keyword")
+            }
+        }
         const index = player.hand.indexOf(record.cardId)
         if (index !== -1) player.hand.splice(index, 1)
         player.uHandUsedThisTurn = state.turn

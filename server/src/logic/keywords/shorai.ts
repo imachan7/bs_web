@@ -14,7 +14,7 @@ import { isSpiritCardInHand } from "../actions/revealAction"
 import { claimOnce, isOnceUsed, revertOnceUsed } from "../oncePerTurn"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
-import { battlers, effectActiveAtLevel, effectSources } from "../../../../shared/rules"
+import { battlers, effectActiveAtLevel, effectSources, noteHeldKeyword } from "../../../../shared/rules"
 import { trashCardEffectsDisabled } from "../../../../shared/rules/constraints"
 import { noteCoverage } from "../../../../shared/coverage"
 
@@ -162,6 +162,8 @@ function summonShoraiCard(state: GameState, pid: PlayerId, inst: CardInstance, m
         summonFreeFromTrashIndex(state, pid, "【招雷】", handIndex, { summonedBy: "shorai" })
         if (grant && !state.pendingChoice && !battlers(player).some((i) => !beforeIds.has(i.instanceId) && i.summonedBy === "shorai")) revertOnceUsed(state, grant.src, grant.effect.id, "triggeredUsedTurn")
     } else summonFreeFromHandIndex(state, pid, "【招雷】", handIndex, undefined, { summonedBy: "shorai" })
+    const summoned = battlers(player).some((i) => !beforeIds.has(i.instanceId) && i.summonedBy === "shorai")
+    if (summoned || state.pendingChoice) noteHeldKeyword(state, pid, inst, "shorai")
     if (state.winner) return
     if (mode !== "battleEnd") return
     if (state.pendingChoice) {
@@ -172,7 +174,6 @@ function summonShoraiCard(state: GameState, pid: PlayerId, inst: CardInstance, m
         ])
         return
     }
-    const summoned = battlers(player).some((i) => !beforeIds.has(i.instanceId) && i.summonedBy === "shorai")
     if (!summoned) return // 召喚できなかった（召喚できない状態など）ので破壊もしない
     if (remaining.length > 0 && shoraiHandCandidates(state, pid, inst, remaining).length > 0) {
         resolveShorai(state, pid, inst, remaining, "destroyed", true)
