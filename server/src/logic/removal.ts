@@ -1396,10 +1396,10 @@ export function destroyNexus(
     if (effectId !== undefined && inst.waiting.kind === "destroy") {
         // 効果の中：待機に入れるだけ。列と確定は効果の出口（derivedSettle）
         inst.waiting.effectId = effectId
-        inst.waiting.nexus = { byOpponentEffect: byOpponentEffectOf(context, ownerPid), ...(after ? { after } : {}) }
+        inst.waiting.nexus = { byOpponentEffect: byOpponentEffectOf(context, ownerPid), ...(after ? { after } : {}), ...(context?.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}) }
         return true
     }
-    driveNexusDestruction(state, ownerPid, inst, byOpponentEffectOf(context, ownerPid), after)
+    driveNexusDestruction(state, ownerPid, inst, byOpponentEffectOf(context, ownerPid), after, context?.suppressOwnEffects === true)
     return true
 }
 
@@ -1413,12 +1413,15 @@ function byOpponentEffectOf(context: DestroyContext | undefined, ownerPid: Playe
 }
 
 // ネクサスの破壊で誘発するものを items へ集める（効果の出口では他の破壊の列と1本にするため、集める部分だけ分けてある）
-export function collectNexusDestructionItems(state: GameState, ownerPid: PlayerId, inst: CardInstance, byOpponentEffect: boolean, items: CollectedTrigger[]): void {
+// suppressOwnEffects（F13③）：破壊されたネクサス自身を発生源とする項目と、「フィールドに残す」項目を出さない
+// （スピリット側の suppressOwnEffects の定義と揃える。Q25387）
+export function collectNexusDestructionItems(state: GameState, ownerPid: PlayerId, inst: CardInstance, byOpponentEffect: boolean, items: CollectedTrigger[], suppressOwnEffects = false): void {
+    const collectedFrom = items.length
     const guard = { pendingDestructionOf: inst.instanceId }
     // 破壊した/された側を問わず両陣営のフィールドから。バウンスはここを通らない
     fireFieldEventTriggers(state, ownerPid, "anyNexusDestroyed", undefined, undefined, undefined, undefined, guard, undefined, undefined, undefined, undefined, items)
     fireFieldEventTriggers(state, opponentOf(ownerPid), "anyNexusDestroyed", undefined, undefined, undefined, undefined, guard, undefined, undefined, undefined, undefined, items)
-    const revive = nexusReviveSource(state, ownerPid, inst)
+    const revive = suppressOwnEffects ? null : nexusReviveSource(state, ownerPid, inst)
     const extraItems: FieldEventExtraItem[] = revive
         ? [
               {
@@ -1434,6 +1437,13 @@ export function collectNexusDestructionItems(state: GameState, ownerPid: PlayerI
     // 破壊されたネクサス自身は破壊待機状態でまだ場にいるので、そのネクサス自身が持つ形も走査に含まれる。
     // eventColors を渡さないと fieldEvent.colorFilter が常に外れる
     fireFieldEventTriggers(state, ownerPid, "ownNexusDestroyed", undefined, instColors(inst), undefined, undefined, { byOpponentEffect, ...guard }, undefined, extraItems, undefined, undefined, items)
+    if (suppressOwnEffects) {
+        // 今回集めた分から、破壊されたネクサス自身を発生源とする項目（frame.levelRecheck が発生源の個体を持つ）を落とす
+        for (let i = items.length - 1; i >= collectedFrom; i--) {
+            const frame = items[i]!.frame
+            if (frame.kind === "action" && frame.levelRecheck?.instanceId === inst.instanceId) items.splice(i, 1)
+        }
+    }
 }
 
 // ネクサスの破壊処理（＞６）。この破壊で誘発するものは**すべて1つの列**に並べ、ターンプレイヤーが1つずつ選んで解決する
@@ -1445,9 +1455,10 @@ export function driveNexusDestruction(
     inst: CardInstance,
     byOpponentEffect: boolean,
     after?: { actorPid: PlayerId; action: EffectAction },
+    suppressOwnEffects = false,
 ): void {
     const items: CollectedTrigger[] = []
-    collectNexusDestructionItems(state, ownerPid, inst, byOpponentEffect, items)
+    collectNexusDestructionItems(state, ownerPid, inst, byOpponentEffect, items, suppressOwnEffects)
     resolveInOrder(state, items, {
         skip: (i) => i.skip?.() === true,
         resolve: (i) => i.run(),

@@ -402,6 +402,7 @@ export type EffectDefTrigger =
               byBattleKillerMaxBp?: number // 破壊した側（勝者）の実効BP
               byBattleKillerMinBp?: number // byBattleKillerMaxBp の対
               byBattleKillerKinds?: ("spirit" | "ultimate")[] // 破壊した側（勝者）の種別。BPを比べた破壊だけが対象（効果による破壊は成立しない）
+              killerFilter?: ResolvedTargetFilter // 破壊した個体そのものの絞り込み（F14。バトル＝バトルの相手（相打ち含む）、効果＝発生源の個体。相手の個体でなければ当たらず、マジック・ネクサスの効果による破壊は発生源の個体が無いので当たらない。合体しているかは破壊解決時点で見る。BS29-060）
               refreshedAtDestroy?: boolean // 破壊された時点で回復状態のときのみ（BS24-033）
           }
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 発動できるステップ条件

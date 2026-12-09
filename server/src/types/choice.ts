@@ -88,6 +88,7 @@ export interface PendingChoice {
     // 「手札を好きなだけ破棄する」のように、**選び終わってから後処理がある**効果で使う。
     // 既定（未指定）はスキップ＝何もせず終了（従来どおり。BS08堕天使ミカファール）
     declineAction?: EffectAction // 断ったとき（option 未選択）に代わりに解く効果。confirm と組む（seimeiReplace）
+    lifeDamageReplace?: true // lifeDamageReplace（ライフを動かさない置換）の発動確認の印。「発動する」を選んだら、答えを lifeDamageResolve フレームの settle.executed へ載せる（F12①）
     confirm?: true // 「〜できる」効果の発動確認（kind:"option" 限定）。選択肢は1つだけで、
     // **選んだラベルを chosenOption として action に渡さない**（渡すと選択肢を解釈するアクションが誤動作する）。
     // スキップ＝発動しない。EffectDef.triggered.optional が true のときに fireTrigger が立てる
@@ -607,5 +608,6 @@ export type ResumeFrame =
           dealt: number
           lifeTriggers: boolean // 「ライフが減ったとき」系を発火するか（ライフ0で敗北が決まったときは発火しない）
           // lifeDamageReplace の確認・解決の続き。ライフが lifeBefore より減っていれば置換が成立、減っていなければ通常のライフ減少をする
-          settle?: { lifeBefore: number }
+          // noLifeReduction＝ライフを動かさない置換（F12①）。実行したかは executed（確認の答え・非対話の解決が明示的に載せる）だけで見る
+          settle?: { lifeBefore: number; noLifeReduction?: true; executed?: boolean }
       }
