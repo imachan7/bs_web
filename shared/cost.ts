@@ -877,13 +877,17 @@ export function effectiveCost(
     const totalCost = baseCost + costModTotal(board, pid, cardData, true) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo)
     let base: number
     {
-        // handReductionVoidForPid（BS19-078）：該当カードの軽減シンボルすべてを無いものとして扱う（消去）
-        const handVoid = timedPlayerRules(board, pid).find(
-            (c) =>
-                c.type === "handReductionVoidForPid" &&
-                (c.cardType === undefined || c.cardType === cardData.type) &&
-                (c.keywordExclude === undefined || !cardData.effects.some((e) => (e as { keyword?: Keyword }).keyword === c.keywordExclude)),
-        )
+        // handReductionVoidForPid（BS19-078「相手の手札にある〜」）：該当カードの軽減シンボルすべてを
+        // 無いものとして扱う（消去）。文言どおり手札のカードだけが対象なので、fromHand のときだけ効く
+        // （トラッシュの【不死】やデッキ・バーストから出すときは消えない）
+        const handVoid = fromHand
+            ? timedPlayerRules(board, pid).find(
+                  (c) =>
+                      c.type === "handReductionVoidForPid" &&
+                      (c.cardType === undefined || c.cardType === cardData.type) &&
+                      (c.keywordExclude === undefined || !cardData.effects.some((e) => (e as { keyword?: Keyword }).keyword === c.keywordExclude)),
+              )
+            : undefined
         // handReductionColorAsForPid（BS12-042ヒノキ・ゴレムLv1）：このターンの間、手札にある該当カード種別の
         // 軽減シンボルすべてを指定色1色として扱う（printed reduction の色を置き換え。件数は変えない）
         const handColorOverride = timedPlayerRules(board, pid).find(
@@ -894,10 +898,11 @@ export function effectiveCost(
                 ? cardData.reduction.map(() => handColorOverride.color)
                 : cardData.reduction
         const grantedReduction = reductionGrantSymbols(board, pid, cardData, fromHand)
-        // handReductionVoidForPid（BS19-078）と handReductionVoid（BS29-069）：該当カードの軽減シンボルを
-        // 無いものとして扱う。印刷だけでなく、効果で付与された軽減シンボルも対象（2026-12-09 ユーザー確認）。
+        // handReductionVoidForPid（BS19-078）と handReductionVoid（BS29-069「お互いの手札にある〜」）：
+        // 該当カードの軽減シンボルを無いものとして扱う。印刷だけでなく、効果で付与された軽減シンボルも
+        // 対象（2026-12-09 ユーザー確認）。どちらも手札のカードだけに効くので fromHand のときだけ。
         // handReductionVoid は excludeSymbols にある色だけを残す（白/青は残る）。両方掛かれば両方落とす
-        const voidKept = handReductionVoidFor(board, cardData)
+        const voidKept = fromHand ? handReductionVoidFor(board, cardData) : null
         const reductionColors = (handVoid ? [] : [...baseReduction, ...grantedReduction.extra]).filter(
             (s) => voidKept === null || voidKept.includes(s),
         )

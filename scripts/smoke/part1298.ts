@@ -323,6 +323,29 @@ scenario({
     ignore,
 })
 
+// F16① 069-1 動かない：手札以外から出すときは軽減シンボルは消えない（「お互いの手札にある〜」限定）
+console.log("=== F16① 069-1 動かない：手札以外から出すときは赤も使える ===")
+scenario({
+    name: "u08-069-1-not-from-hand",
+    start: {
+        turn: "me",
+        phase: "main",
+        me: {
+            spirits: [{ card: VAN, label: "自スピ" }, { card: GUN, label: "白スピ" }],
+            nexuses: [{ card: MOUNT, label: "デッキマウンテン", cores: 1 }],
+            hand: [EURO],
+        },
+        opp: {},
+    },
+    steps(t) {
+        // トラッシュの【不死】やデッキ・バーストから出すときは fromHand=false で計算される。
+        // 手札のカードだけが対象なので、赤の軽減が残って赤1＋白1でコスト1（手札からなら赤が消えてコスト2）
+        assert(effectiveCost(t.state, t.me, getCard(EURO), false, [], false, false) === 1, "手札以外から出すときは赤も使えてコスト1")
+    },
+    expect: [],
+    ignore,
+})
+
 // BS19-078 動く：合体アタック中、相手の黄マジックの軽減は印刷分も付与分も消える
 console.log("=== BS19-078 動く：合体アタック中は付与された軽減シンボルも消える ===")
 scenario({
