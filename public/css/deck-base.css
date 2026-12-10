@@ -56,6 +56,11 @@ body {
     display: flex;
     align-items: baseline;
     gap: 12px;
+    /* 狭い画面でタイトルが 375px を超えないようにする。h1・注記とも nowrap のままだと
+       タイトルの最小幅が 389px になり、ページの最小幅が 405px に広がってレイアウト表示域が
+       406px になる。そうなると position: fixed の共有シート（幅 100%）も 406px になって
+       右端が画面の外に出る（#946 レビュー指摘） */
+    min-width: 0;
 }
 
 #topbar h1 {
@@ -67,7 +72,8 @@ body {
 #topbar-note {
     font-size: 12px;
     color: #b8bdd4;
-    white-space: nowrap;
+    /* 狭い画面では折り返す（nowrap のままだとタイトルが 375px に収まらない） */
+    white-space: normal;
 }
 
 /* 3つとも同じ大きさ・色。ロビーへ戻る道だけ accent にして目的地を示す */
