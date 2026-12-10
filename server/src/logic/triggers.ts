@@ -524,7 +524,7 @@ export function fireTrigger(
         })
         .map((g): EffectAction => (g.optional ? { type: "grantedTriggerAskInternal", action: g.action } : g.action))
     const grantedActions: { action: EffectAction; grantId?: string }[] = onlyEffectIds !== undefined || asCard !== undefined ? [] : [
-        ...collectGrantedTriggerActions(state, owner, selfInstance, event, targetInstanceId, battleRole, wasAttacker).filter(() => !stopped(event) || noteStopped()),
+        ...collectGrantedTriggerActions(state, owner, selfInstance, event, targetInstanceId, battleRole, wasAttacker, byOpponent).filter(() => !stopped(event) || noteStopped()),
         ...tempGranted.map((action) => ({ action })),
     ]
 
@@ -783,8 +783,8 @@ export function fireCombinedAttackTrigger(
 
 // 付与された誘発（継続の effectGrant と、このターン限りの grantTrigger）を持つか。破壊待機の列に「自身の誘発」を積むかの判定に使う
 // wasAttacker は破壊が起きた時点で決めた「この個体がアタッカーだったか」（付与誘発の selfWasAttacker が読む。渡されないときは selfWasAttacker 付きの付与は数えない）
-export function hasGrantedTrigger(state: GameState, owner: PlayerId, inst: CardInstance, event: TriggerEvent, wasAttacker?: boolean): boolean {
-    return collectGrantedTriggerActions(state, owner, inst, event, undefined, undefined, wasAttacker).length > 0 || timedContentsOn(state, inst).some((c) => c.type === "grantTrigger" && c.trigger === event)
+export function hasGrantedTrigger(state: GameState, owner: PlayerId, inst: CardInstance, event: TriggerEvent, wasAttacker?: boolean, byOpponent?: boolean): boolean {
+    return collectGrantedTriggerActions(state, owner, inst, event, undefined, undefined, wasAttacker, byOpponent).length > 0 || timedContentsOn(state, inst).some((c) => c.type === "grantTrigger" && c.trigger === event)
 }
 
 // fireTrigger 用: 持ち主(owner)フィールドの kind:"effectGrant" 発生源から、selfInstance に
@@ -798,6 +798,7 @@ function collectGrantedTriggerActions(
     targetInstanceId?: string,
     battleRole?: "attacker" | "blocker",
     wasAttacker?: boolean, // 破壊が起きた時点で決めた「この個体がアタッカーだったか」（resolveOwnDestroyTriggers の action で運ぶ。BS14-032）
+    byOpponent?: boolean, // 相手によって破壊されたか（onDestroy限定。granted.condition の selfDestroyedByOpponent が読む。BS30-028-1）
 ): { action: EffectAction; grantId?: string }[] {
     // effectSources()：このターンだけの仮想発生源（マジックが貸した継続効果。BS03ブリッツ）も含める。
     // 破壊後に誘発する『バトル時』破壊されたとき等は、場を離れた直前の状態を見るので、誘発している個体自身も発生源に含める
@@ -818,6 +819,10 @@ function collectGrantedTriggerActions(
             // 持ち主確認や、ブレイヴだけの破壊）では発火しない。解決時に state.battle を読まない
             if (effect.granted.condition === "selfWasAttacker") {
                 if (wasAttacker !== true) continue
+            } else if (effect.granted.condition === "selfDestroyedByOpponent") {
+                // 『相手によるこのスピリットの破壊時』（BS30-028-1）。破壊時点で決めた byOpponent が
+                // 真のときだけ発火する（運ばれてこない経路では発火しない。selfWasAttacker と同じ筋）
+                if (byOpponent !== true) continue
             } else if (effect.granted.condition !== undefined) {
                 // BS07ライフセービング＝コスト3以下をブロックしたとき。fireTrigger が渡す
                 // targetInstanceId（onBlock ならアタッカー）を見る

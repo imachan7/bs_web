@@ -686,7 +686,7 @@ export type EffectDefContinuous =
               trigger: TriggerEvent
               action: EffectAction
               oncePerTurn?: true // 付与された個体ごとにターンに1回だけ（BS29-X01。Q5189）。記録は受け手個体の triggeredUsedTurn に付与エントリの id で乗せる（logic/triggers.ts の collectGrantedTriggerActions）。確認式で、断ったら消費しない
-              condition?: { targetMaxCost: number } | { targetMaxBp: number } | "selfWasAttacker" // targetMaxBp は onBattleEnd 用。selfWasAttacker は付与された個体自身がこのバトルのアタッカーだったときだけ発火（BS14-032）
+              condition?: { targetMaxCost: number } | { targetMaxBp: number } | "selfWasAttacker" | "selfDestroyedByOpponent" // targetMaxBp は onBattleEnd 用。selfWasAttacker は付与された個体自身がこのバトルのアタッカーだったときだけ発火（BS14-032）。selfDestroyedByOpponent は onDestroy 限定で、相手によって破壊されたときだけ発火（バトルのBP比較も含む。triggered.condition の同名軸と同じ判定。BS30-028-1）
               keywordBody?: Keyword // この誘発がキーワードの本体（【聖命】等）。同じキーワードは重ねて持っても1回なので、元から持つ個体には付けず、付与が重なっても1回
           } // 付与される誘発効果（levelsは常に有効扱い）
           lendFrom?: "sourceBraves" | "self" // granted.action のかわりに、ブレイヴが持つ onAttack＋whileCombined のエントリすべてを与える。sourceBraves＝発生源に合体しているブレイヴ（BS23-031）、self＝付与された個体自身（BS23-044）。2026-11-08 ユーザー決定：『合体アタック時』と【合体時】『アタック時』を区別しない。granted.action は使われない

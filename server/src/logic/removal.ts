@@ -353,7 +353,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
     // ③が解決した時点でこの破壊は無かったことになり、列の残りは
     // requiresPendingDestructionOf のガードで空振りする
     const extraItems: FieldEventExtraItem[] = []
-    if (cause === "destroy" && !options?.suppressOnDestroy && !context?.suppressOnDestroy && hasOwnTrigger(state, ownerPid, inst, "onDestroy", wasAttacker)) {
+    if (cause === "destroy" && !options?.suppressOnDestroy && !context?.suppressOnDestroy && hasOwnTrigger(state, ownerPid, inst, "onDestroy", wasAttacker, byOpponentEffect)) {
         // アタッカーだったかは破壊が起きたこの時点で決めて action に載せる。解決時に state.battle を
         // 読むと、列が中断してバトル終了後に解決されたときに読めなくなる（#820 の winnerKind と同じ筋）
         extraItems.push({
@@ -715,10 +715,10 @@ export function resumeDestroyCommit(
 }
 
 // 合体中のブレイヴの【合体時】も含める（含めないと、ホストが破壊時効果を持たない合体スピリットでブレイヴ側が発揮しない。BS15-055）
-function hasOwnTrigger(state: GameState, pid: PlayerId, inst: CardInstance, trigger: "onDestroy" | "onBattleLose" | "onVanish", wasAttacker?: boolean): boolean {
+function hasOwnTrigger(state: GameState, pid: PlayerId, inst: CardInstance, trigger: "onDestroy" | "onBattleLose" | "onVanish", wasAttacker?: boolean, byOpponent?: boolean): boolean {
     return (
         [inst, ...bravesOf(state.players[pid], inst)].some((src) => getCard(src.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === trigger)) ||
-        hasGrantedTrigger(state, pid, inst, trigger, wasAttacker)
+        hasGrantedTrigger(state, pid, inst, trigger, wasAttacker, byOpponent)
     )
 }
 
