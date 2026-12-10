@@ -249,7 +249,8 @@ export function countAuraCounter(
     if ("ownSpiritsMatching" in counter) {
         const filter = counter.ownSpiritsMatching as unknown as ResolvedTargetFilter
         // filter.kinds に "ultimate" があればアルティメットも数える（ULTIMATE_PLAN B7。BS24-046）
-        return countSpiritsWeighted(board, sourcePid, sourcePid, (s) => matchesTarget(board, sourcePid, s, filter), countingSourceType, filter.kinds !== undefined ? { kinds: filter.kinds } : undefined)
+        // otherThanTarget＝対象自身（target:"self" のオーラでは発生源）を数えない（ownFamily と同じ。BS30-006-3「このスピリット以外の」）
+        return countSpiritsWeighted(board, sourcePid, sourcePid, (s) => !(counter.otherThanTarget && s === targetInst) && matchesTarget(board, sourcePid, s, filter), countingSourceType, filter.kinds !== undefined ? { kinds: filter.kinds } : undefined)
     }
     // { enemyCost: {max,min} }：相手フィールドのコスト条件を満たすスピリット数
     if ("enemyCost" in counter) {

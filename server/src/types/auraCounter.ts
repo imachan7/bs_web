@@ -40,7 +40,7 @@ export type AuraCounter =
     | "battlingOpponentSymbols" // AuraCounter版＝継続オーラ用。**対象自身**（targetInst）が参加しているバトルの相手側のシンボル数
     | "battlingOpponentCombinedSymbols" // battlingOpponentSymbolsの合体スピリット限定版
     | { anyNameIncludes: string } // 両陣営のフィールドでカード名にこの文字列を含むスピリット数（EffectCounterの同名軸と同じ判定）
-    | { ownSpiritsMatching: TargetFilter } // 絞り込みに合う自分のスピリット数（発生源自身も数える。26RBS02-042「ブロック時効果を持つ自分のスピリット1体につき」）
+    | { ownSpiritsMatching: TargetFilter; otherThanTarget?: true } // 絞り込みに合う自分のスピリット数（発生源自身も数える。26RBS02-042「ブロック時効果を持つ自分のスピリット1体につき」）。otherThanTarget＝対象自身（target:"self" のオーラでは発生源）を数えない（ownFamily と同じ。BS30-006-3「このスピリット以外の」）
     | { ownNexusColor: Color } // 自分フィールドの指定色ネクサス数（EffectCounterの同名軸と同じ判定）
     | { ownKeyword: Keyword | Keyword[] } // 自分フィールドで指定キーワードを持つスピリット数（EffectCounterの同名軸と同じ判定）
     | { enemyCost: { max?: number; min?: number } }

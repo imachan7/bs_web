@@ -477,6 +477,7 @@ export type EffectDefContinuous =
           kind: "summonConditionIgnore"
           levels: number[] | null
           colorFilter?: Color
+          familyFilter?: FamilyFilter // 対象カードが持つ系統（BS30-041-2。系統「竜人」のアルティメットカードだけ）
           maxPrintedCost?: number // カードに書かれたコストがこの値以下のものだけ（Q19191・Q19197。効果でコストが変わっていても印刷のコストで見る）
           burstOnly?: true // 指定時はバースト効果による召喚（from === "burst"）のときにだけ効く（BS28-066）
       }
@@ -496,6 +497,7 @@ export type EffectDefContinuous =
           kind: "ultimateSymbolAs"
           levels: number[] | null
           familyFilter?: FamilyFilter // 省略＝自分のアルティメットすべて（P14-X02）
+          colorFilter?: Color // 対象のアルティメットの色。省略＝すべての色（BS30-041-3「自分の赤のアルティメット」）
           color: Color
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS28-063）
       }

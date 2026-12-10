@@ -558,6 +558,7 @@ export function costSetOverride(
     pid: PlayerId,
     cardData: CardData,
     fromHand = true,
+    origin?: "deck", // デッキ（オープン中を含む）から出すときだけ "deck"。fromHand と同時に指定しない（F2。BS30-005-1）
 ): number | undefined {
     let result: number | undefined
     // BS10-059：手札にあるこのスピリットカード自身の効果（scope:"self"）。effectSourcesでは拾えないため
@@ -643,6 +644,11 @@ export function costSetOverride(
             if (effect.keywordFilter !== undefined && !hasKeyword(cardData.cardId, effect.keywordFilter)) continue
             if (effect.colorFilter !== undefined && !cardData.colors.includes(effect.colorFilter)) continue
             if (effect.fromHandOnly && !fromHand) continue
+            // F2（BS30-005-1）：zones の絞り。出どころを手札／デッキ（オープン中を含む）／それ以外として照らす
+            if (effect.zones !== undefined) {
+                const zone = fromHand ? "hand" : origin === "deck" ? "deck" : "other"
+                if (zone === "other" || !effect.zones.includes(zone)) continue
+            }
             if (effect.costFilter !== undefined && !matchesCostFilter(cardData.cost, effect.costFilter)) continue
             // BS07女帝ペンプレスLv2-3：手札のカード名に「ペンタン」を含むスピリットカードのみ
             if (effect.nameContains !== undefined && !cardData.name.includes(effect.nameContains)) continue
@@ -856,6 +862,7 @@ export function effectiveCost(
     // 手札以外（トラッシュの【不死】・デッキ・バースト等）から出すときは false。既定は手札
     fromHand = true,
     forceFullReduction = false, // 「軽減をすべて満たしたものとして扱う」（kind:"summonPayOff" treatAs:"fullReduction"）
+    origin?: "deck", // デッキ（オープン中を含む）から出すときだけ "deck"。fromHand と同時に指定しない（F2。BS30-005-1）
 ): number {
     // マジック無償化（薔薇人バロッサ）：相手フィールドに noFreeCastOpponent（力奪う凱旋門Lv2）が
     // なければコスト0（costModも無視。他の軽減とは独立した完全無償化）。
@@ -873,7 +880,7 @@ export function effectiveCost(
     // コスト置換（BS05パントマイスター／ゴッドスピード等「コストを◯にする」）は①で総コストを決めるだけなので、
     // **置換したコストからさらに軽減できる**（2026-09-16 ユーザー確定。以前は置換すると軽減を一切適用しなかった）
     // 軽減の前に足すコスト増（beforeReduction:true。「コスト+1する」＝軽減で打ち消せる。BS15共通器：虚神）
-    const baseCost = Math.max(0, (selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand))
+    const baseCost = Math.max(0, (selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand, origin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand))
     const totalCost = baseCost + costModTotal(board, pid, cardData, true) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo)
     let base: number
     {
