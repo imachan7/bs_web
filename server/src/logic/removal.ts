@@ -8,7 +8,10 @@ import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { millDeck } from "./zones/mill"
 import { kyokaBonus } from "./keywords/kyoka"
 import { noteCoverage } from "../../../shared/coverage"
-import { canPayFreeSummonSurcharge } from "./summonSurcharge"
+import { canPayFreeSummonSurcharge, surchargeOwed } from "./summonSurcharge"
+import { summonPayPlan } from "./summonCores"
+import { effectiveCost } from "../../../shared/cost"
+import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { askNextPickMany } from "./revivePickMany"
 import type { CardInstance, CardType, Color, EffectAction, EventBurstCheck, PendingChoice, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
 import type { WaitingState } from "../types/cardInstance"
@@ -1064,6 +1067,11 @@ export function applyHandFreeSummon(
 ): void {
     const index = state.players[info.pid].hand.indexOf(info.cardId)
     if (index === -1) return
+    // 有償版（コスト◯として召喚できる。BS30-X02-1）：支払いは summonFreeFromHandIndex の payCost 経路
+    if (info.cost !== undefined) {
+        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { payCost: true, costOverride: info.cost })
+        return
+    }
     // ブレイヴは効果による召喚と同じ合体先の選択（選ばなければスピリット状態）。選択の解決は summon{from:"hand"} の combineHandIndex が受ける
     if (getCard(info.cardId).type === "brave" && state.interactiveTargets) {
         const hosts = braveCombineCandidates(state, info.pid, info.cardId)
@@ -1084,19 +1092,24 @@ export function applyHandFreeSummon(
     summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index)
 }
 
-// 自分の召喚をきっかけにした、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q19150）
-export function ownSummonedHandItems(state: GameState, pid: PlayerId, when: "ultimateSummoned" | "shoraiSummoned"): CollectedTrigger[] {
+// 自分の召喚をきっかけにした、手札の「召喚できる」すべて（1枚ずつ列に並ぶ。Q19150）。
+// summonedFamilies は when:"braveSummoned" のとき召喚されたブレイヴの系統（引数で運ぶ。#935 論点3）
+export function ownSummonedHandItems(state: GameState, pid: PlayerId, when: "ultimateSummoned" | "shoraiSummoned" | "braveSummoned", summonedFamilies?: string[]): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     for (const cardId of state.players[pid].hand) {
         if (zoneSpiritEffectsDisabled(state, cardId)) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnOwnSummoned" && e.when === when)
-        if (!effect) continue
+        if (!effect || effect.kind !== "freeSummonFromHandOnOwnSummoned") continue
+        if (effect.familyFilter !== undefined) {
+            const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
+            if (!wanted.some((f) => (summonedFamilies ?? []).includes(f))) continue
+        }
         noteCoverage(effect, "freeSummonFromHandOnOwnSummoned")
         items.push({
             key: `handFreeSummonOn:${when}:${pid}:${cardId}`,
-            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
-            frame: { kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "resolveHandFreeSummon", pid, cardId } },
-            run: () => resolveHandFreeSummon(state, pid, cardId),
+            label: effect.cost !== undefined ? `${getCard(cardId).name}（手札からコスト${effect.cost}として召喚）` : `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
+            frame: { kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "resolveHandFreeSummon", pid, cardId, ...(effect.cost !== undefined ? { cost: effect.cost } : {}) } },
+            run: () => resolveHandFreeSummon(state, pid, cardId, effect.cost),
         })
     }
     return items
@@ -1144,29 +1157,35 @@ export function deckMillHandItems(state: GameState, pid: PlayerId, milledCardIds
     return items
 }
 
-// 破壊で誘発した効果の列に並んだ「〜が破壊されたときコストを支払わずに召喚できる」1枚分。
+// 破壊で誘発した効果の列に並んだ「〜が破壊されたとき召喚できる」1枚分（有償版は cost つき。BS30-X02-1）。
 // 実対戦では確認を出し、非対話では自動で召喚する
-export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: string): void {
+export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: string, cost?: number): void {
     if (state.pendingChoice || state.winner) return
     const index = state.players[pid].hand.indexOf(cardId)
     if (index === -1) return
-    if (!canPayFreeSummonSurcharge(state, pid, getCard(cardId), summonMinCores(state, pid, getCard(cardId)))) return
+    const card = getCard(cardId)
+    if (cost !== undefined) {
+        // 有償版：コスト◯として（軽減はさらに効く。Q5251）＋置くコア＋ボイドの通行料を賄えなければ確認自体を出さない
+        const need = effectiveCost(state, pid, card, false, [], false, true, false, undefined, cost) + summonMinCores(state, pid, card) + summonVoidToll(state, card) + surchargeOwed(state, pid, card, false)
+        if (summonPayPlan(state, pid, need) === null) return
+    } else if (!canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card))) return
     if (state.interactiveTargets) {
         suspend(state, {
             pid,
             kind: "option",
-            prompt: `${getCard(cardId).name}：手札からコストを支払わずに召喚しますか？`,
+            prompt: cost !== undefined ? `${card.name}：手札からコスト${cost}として召喚しますか？` : `${card.name}：手札からコストを支払わずに召喚しますか？`,
             candidates: [],
             options: ["召喚する"],
             optional: true,
             confirm: true,
-            handFreeSummon: { pid, cardId },
+            handFreeSummon: { pid, cardId, ...(cost !== undefined ? { cost } : {}) },
             action: { type: "noop" },
             selfInstanceId: null,
         })
         return
     }
-    summonFreeFromHandIndex(state, pid, getCard(cardId).name, index)
+    if (cost !== undefined) summonFreeFromHandIndex(state, pid, card.name, index, undefined, { payCost: true, costOverride: cost })
+    else summonFreeFromHandIndex(state, pid, card.name, index)
 }
 
 // 破壊で誘発した効果の列。持ち主側と相手側、同時に破壊された全員ぶんを1つの列で、ターンプレイヤーが順番を決めて解決する

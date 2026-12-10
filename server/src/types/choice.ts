@@ -108,10 +108,12 @@ export interface PendingChoice {
         isUse?: true // 【分散】の印（「使用」から来たときだけ立つ）。確認を挟んでも失わないよう、再開側へこの欄で運ぶ
     }
     handFreeSummon?: {
-        // 手札のカード自身による無償召喚（kind:"freeSummonFromHandOnLifeDamaged"）の確認待ち。
-        // **action は解決しない**。選べば手札のそのカードをコストを支払わず召喚する
+        // 手札のカード自身による召喚の確認待ち（kind:"freeSummonFromHandOnLifeDamaged" 等）。
+        // **action は解決しない**。選べば手札のそのカードを召喚する。
+        // cost があるときは有償版（そのコストとして召喚できる。BS30-X02-1）。無ければコストを支払わない
         pid: PlayerId
         cardId: string
+        cost?: number
     }
     trashFreeSummon?: {
         // 手札から破棄されてトラッシュに置かれたカード自身による無償召喚

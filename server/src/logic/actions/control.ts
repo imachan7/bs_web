@@ -22,6 +22,7 @@ import { returnToHandCandidateCountForPay } from "./bounce"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { settleList } from "../designation"
 import { destroyNexus } from "../removal"
+import { exhaustSpirit } from "../state/exhaust"
 import { toAttackPhase } from "../PhaseManager"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
@@ -257,6 +258,96 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
     recordMoved(state, movedCards)
 }
 
+
+// exhaust メンバーの simultaneous（BS30-X02-2「相手のスピリット1体と相手のアルティメット1体を疲労させる」）。
+// 1文の複数対象は全部選んでから同時に適用する（BS30-006-1 と同じ読み）。書けるのは相手側を選ぶ
+// exhaust{count:数}（filter あり可）だけ。破壊との混在は未対応（findBadSimultaneous と同じ形にすること）。
+// 候補は通常の exhaust と同じく疲労していない体だけ（既に疲労した体も選べる一般則は exhaust 本体側の話で、ここでは変えない）
+const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
+    const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
+    const supported = (a: EffectAction): boolean =>
+        a.type === "exhaust" &&
+        typeof a.count === "number" &&
+        a.all !== true &&
+        a.anySide !== true &&
+        a.upTo !== true &&
+        a.nexus === undefined &&
+        a.nexusOnly !== true &&
+        a.target === undefined &&
+        a.side === undefined &&
+        a.chooserIsTarget !== true &&
+        a.budget === undefined &&
+        a.countCounter === undefined &&
+        a.countFromBofu !== true &&
+        a.viaKyoshu !== true &&
+        a.untilRefreshedCount === undefined &&
+        a.noRefreshUntilOwnEndSteps === undefined &&
+        a.excludeIds === undefined &&
+        a.excludeTarget !== true
+    if (!action.actions.every(supported)) {
+        log(state, `${sourceName}：同時に解決できない効果が含まれているため発揮しなかった。`)
+        return
+    }
+    const picked = [...(action.chosenIds ?? [])]
+    if (action.choosing && ctx.targetInstanceId !== undefined && action.picked?.settled !== true) picked.push(ctx.targetInstanceId)
+    const targets: string[] = []
+    const poolIds: string[] = []
+    let pickIdx = 0
+    for (const a of action.actions) {
+        if (a.type !== "exhaust") continue
+        const filter = normalizeFilter(ctx, a)
+        if (filter === SELF_REQUIRED) continue
+        for (let i = 0; i < (a.count as number); i++) {
+            const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => !s.isRested, srcColors, srcType, "exhaust", filter).filter(
+                (s) => !targets.includes(s.instanceId),
+            )
+            for (const c of candidates) if (!poolIds.includes(c.instanceId)) poolIds.push(c.instanceId)
+            let id = picked[pickIdx++]
+            if (id === undefined) {
+                if (candidates.length === 0) {
+                    log(state, `${sourceName}の疲労付与：対象がいなかった。`)
+                    break
+                }
+                if (state.interactiveTargets && candidates.length >= 2) {
+                    const kinds = a.filter?.kinds
+                    const what = kinds !== undefined && kinds.length === 1 && kinds[0] === "ultimate" ? "アルティメット" : "スピリット"
+                    requestChoice(
+                        state,
+                        owner,
+                        `${sourceName}の疲労付与：疲労させる相手の${what}を選んでください`,
+                        candidates.map((s) => s.instanceId),
+                        false,
+                        { ...action, choosing: true, chosenIds: picked },
+                        self,
+                    )
+                    return
+                }
+                id = candidates.reduce((best, s) => (effectiveBp(state, opp, s) > effectiveBp(state, opp, best) ? s : best)).instanceId
+            }
+            targets.push(id)
+        }
+    }
+    if (targets.length === 0) return
+    // 耐性・対象の付け替えは全部選び終えた対象にまとめて通す（途中経過 picked も action に載る）
+    const passed = gatePickedTargets(
+        ctx,
+        action,
+        targets,
+        poolIds,
+        (id) => findSpiritAny(state, id) ?? undefined,
+        attemptOf(ctx, "exhaust", "targeted"),
+        (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
+        () => false,
+    )
+    if (passed === null) return
+    for (const id of passed) {
+        const found = findSpiritAny(state, id)
+        if (!found || found.inst.isRested) continue
+        exhaustSpirit(state, found.pid, found.inst, undefined, owner, srcType)
+        log(state, `${sourceName}：${getCard(found.inst.cardId).name}は疲労した。`)
+    }
+}
+
 // 「Aして、B」＝同時に解決する（CONJUNCTION.md。BS04-108。2026-09-27 ユーザー確認）。
 // 対象はすべて解決の開始時に決め、1回の破壊にまとめる（片方の破壊時の誘発がもう片方の対象を変えないように）。
 // 「このスピリットと自分の〜1体を破壊することで」（BS13-004）の2体も同時（2026-10-02 ユーザー確認）。
@@ -266,6 +357,10 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
     if (action.actions.some((a) => a.type === "return" || (a.type === "if" && a.then.type === "return"))) {
         simultaneousReturnHandler(ctx, action)
+        return
+    }
+    if (action.actions.some((a) => a.type === "exhaust")) {
+        simultaneousExhaustHandler(ctx, action)
         return
     }
     // 書けるのは destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・
@@ -490,6 +585,8 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           ? state.attacksThisTurn === 1
           : "ownBurstSet" in cond
           ? state.players[owner].burstSet === cond.ownBurstSet
+          : "opponentBurstSet" in cond
+          ? state.players[owner === "p1" ? "p2" : "p1"].burstSet === cond.opponentBurstSet
           : "ownLifeLostThisTurn" in cond
           ? state.lifeLostThisTurn?.[owner] === true
           : "opponentLifeNotLostThisTurn" in cond

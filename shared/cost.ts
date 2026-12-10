@@ -607,6 +607,12 @@ export function costSetOverride(
             const { family, count } = effect.condition.ownFamilyCountAtLeast
             if (board.players[pid].field.spirits.filter((s) => matchesFamilyFilter(board, pid, s, family)).length < count) continue
         }
+        // BS30-020-1：自分の指定色のスピリットがいる間だけ。色で数える（シンボル追加だけの
+        // ウバタマンは青のスピリットではない。Q5213）。reductionGrant の同名軸と同じ数え方
+        if (effect.condition !== undefined && "ownColorSpiritsAtLeast" in effect.condition) {
+            const { color, count } = effect.condition.ownColorSpiritsAtLeast
+            if (board.players[pid].field.spirits.filter((s) => instHasColor(s, color)).length < count) continue
+        }
         noteCoverage(effect, "costMod")
         const selfSetTo = effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo
         if (result === undefined || selfSetTo < result) result = selfSetTo
@@ -863,6 +869,7 @@ export function effectiveCost(
     fromHand = true,
     forceFullReduction = false, // 「軽減をすべて満たしたものとして扱う」（kind:"summonPayOff" treatAs:"fullReduction"）
     origin?: "deck", // デッキ（オープン中を含む）から出すときだけ "deck"。fromHand と同時に指定しない（F2。BS30-005-1）
+    costOverride?: number, // 総コストの置き換え（「コスト◯として召喚できる」。BS30-X02-1）。costMod mode:"set" と同じく①総コスト決定の値で、軽減はさらに効く
 ): number {
     // マジック無償化（薔薇人バロッサ）：相手フィールドに noFreeCastOpponent（力奪う凱旋門Lv2）が
     // なければコスト0（costModも無視。他の軽減とは独立した完全無償化）。
@@ -880,7 +887,7 @@ export function effectiveCost(
     // コスト置換（BS05パントマイスター／ゴッドスピード等「コストを◯にする」）は①で総コストを決めるだけなので、
     // **置換したコストからさらに軽減できる**（2026-09-16 ユーザー確定。以前は置換すると軽減を一切適用しなかった）
     // 軽減の前に足すコスト増（beforeReduction:true。「コスト+1する」＝軽減で打ち消せる。BS15共通器：虚神）
-    const baseCost = Math.max(0, (selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand, origin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand))
+    const baseCost = Math.max(0, (costOverride ?? selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand, origin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand))
     const totalCost = baseCost + costModTotal(board, pid, cardData, true) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo)
     let base: number
     {

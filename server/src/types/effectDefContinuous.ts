@@ -290,11 +290,15 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "triggerSuppression" // 相手のスピリットの指定トリガーを発揮させない
+          kind: "triggerSuppression" // 指定トリガーを発揮させない。既定は発生源の持ち主の相手だけ（古代闘技場Lv2）
           levels: number[] | null
           trigger: TriggerEvent
           phase?: Phase
-          turn?: "own" | "opponent"
+          turn?: "own" | "opponent" // 発生源の持ち主とターンプレイヤーの関係（affectedSide とは別物）
+          affectedSide?: "opponent" | "both" // 止める範囲。省略時は "opponent"（相手だけ）。"both" は両陣営（BS30-015-2）
+          kinds?: ("spirit" | "brave" | "ultimate" | "nexus")[] // 止める対象のカテゴリ（『このスピリットの召喚時』は ["spirit"]）。省略時は種別不問（従来どおり）
+          keyword?: Keyword // 【連鎖】の印（condition の条件無視が効く）
+          condition?: { ownColorSymbolsAtLeast: { color: Color; count: number } } // 【連鎖】の条件。isTriggerSuppressed の中で ownColorSymbolsMet で見る（entryActive は広げない。#935 論点2）
       }
     | {
           id: string

@@ -15,6 +15,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         surchargeBatch: true as const,
         ...(action.payCost ? { payCost: true as const } : {}),
         ...(action.costPaid ? { costPaid: true as const } : {}),
+        ...(action.costOverride !== undefined ? { costOverride: action.costOverride } : {}),
         ...(action.placeCores !== undefined ? { placeCores: action.placeCores } : {}),
         ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
