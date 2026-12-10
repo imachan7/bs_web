@@ -61,6 +61,10 @@ export function summonConditionMet(state: GameState, pid: PlayerId, card: CardDa
             if (effect.burstOnly === true ? from !== "burst" : from === "burst") continue
             if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
             if (effect.colorFilter !== undefined && !card.colors.includes(effect.colorFilter)) continue
+            if (effect.familyFilter !== undefined) {
+                const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
+                if (!wanted.some((f) => card.family.includes(f))) continue
+            }
             if (effect.maxPrintedCost !== undefined && card.cost > effect.maxPrintedCost) continue
             noteCoverage(effect, "summonConditionIgnore")
             return true
