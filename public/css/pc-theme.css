@@ -1470,16 +1470,17 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone > .card:not(.has-brave):not(.rested) {
         margin-right: 14px;
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone:has(> .card:nth-child(8)) > .card {
+    /* #board は index.html の閉じタグ位置の都合で相手側のみを包むため、両方を含む #game で判定する（#962） */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(8)) .spirit-zone > .card {
         zoom: 0.92;
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone:has(> .card:nth-child(8)) > .card:not(.has-brave):not(.rested) {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(8)) .spirit-zone > .card:not(.has-brave):not(.rested) {
         margin-right: 6px;
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone:has(> .card:nth-child(10)) > .card {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(10)) .spirit-zone > .card {
         zoom: 0.7;
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone:has(> .card:nth-child(10)) > .card:not(.has-brave):not(.rested) {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(10)) .spirit-zone > .card:not(.has-brave):not(.rested) {
         margin-right: 4px;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card:hover {

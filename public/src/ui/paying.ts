@@ -150,6 +150,7 @@ export interface PayingState {
     costReserve?: number // ①でリザーブから取った数（[ソウルコア]を除く）
     placeReserve?: number
     levelChoosable?: true // ②で Lv／置く数を選べる（通常の召喚・配置。入れ替え・ダイレクトブレイヴ・waiver 配置は固定）
+    folded?: boolean // スマホで支払いの欄をたたんでいるか（場からコアを取るときに自分の場を隠さない。#962）
     // 代替コスト（コア以外での支払い）。1つにつきコスト1が減る
     discardHandIndices: number[] // 破棄する手札のindex（BS08ビクティム。スピリット召喚のみ）
     millPay: number // デッキ破棄で払う枚数（BS04栄光の表彰台。ネクサス配置のみ）
