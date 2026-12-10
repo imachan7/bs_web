@@ -16,6 +16,7 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
+import { isTrashWaiting } from "../../shared/rules/waiting"
 
 const BASE = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
 const X04 = "BS30-X04"
@@ -276,6 +277,42 @@ console.log("=== X07 動く：スピリットしかいなければスピリッ�
     rigDeck(s, "p2", [D(1), D(1)])
     attack(s, "p1", s.players.p1.field.ultimates[0]!)
     assert(s.players.p2.field.spirits.length === 0, "スピリットを破壊した")
+    assert(placedCount(s, "p2") === 2, "U と XU でデッキから2枚置いた")
+}
+console.log("=== X07 動く：同時破壊は2体とも選んでから破壊待機に入る ===")
+{
+    const s = game("x07-sim")
+    s.interactiveTargets = true
+    s.players.p1.life = 3
+    put(s, "p1", X07, 1)
+    const watchSpirit = put(s, "p2", WATCH_SPIRIT, 1)
+    put(s, "p2", SPIRIT5, 1)
+    const watchUlt = put(s, "p2", WATCH_ULT, 1)
+    put(s, "p2", ULT5, 1)
+    rigDeck(s, "p2", [D(1), D(1)])
+    attack(s, "p1", s.players.p1.field.ultimates[0]!)
+    const pc = s.pendingChoice
+    assert(pc !== null && pc.kind === "target" && pc.pid === "p1", "スピリットを選ぶ選択待ちが立つ")
+    assert(pc!.candidates.length === 2, "スピリットの候補は2体")
+    assert(s.players.p2.field.spirits.length === 2, "選ぶまでスピリットは場に残る")
+    assert(act(s, "p1", { type: "resolveChoice", instanceId: watchSpirit.instanceId }) === null, "スピリットを選ぶ")
+    // 2体目の選択が立つ間も、選んだスピリットはまだ場に残る（sequence ならここで既に破壊されている）
+    const pc2 = s.pendingChoice
+    assert(pc2 !== null && pc2.kind === "target" && pc2.pid === "p1", "アルティメットを選ぶ選択待ちが立つ")
+    assert(pc2!.candidates.length === 2, "アルティメットの候補は2体")
+    assert(s.players.p2.field.spirits.some((x) => x.instanceId === watchSpirit.instanceId), "2体目を選ぶ間も、選んだスピリットはまだ場に残る")
+    assert(!isTrashWaiting(watchSpirit), "2体目を選ぶ間は、選んだスピリットはまだ破壊待機に入っていない")
+    assert(act(s, "p1", { type: "resolveChoice", instanceId: watchUlt.instanceId }) === null, "アルティメットを選ぶ")
+    // 2体の破壊時が同時に発火するので、解決順を聞かれる（先頭を選ぶ。残りは続けて解決する）
+    const pc3 = s.pendingChoice
+    assert(pc3 !== null && pc3.kind === "option" && (pc3.prompt ?? "").includes("同時に発揮する効果があります"), "破壊時の解決順を聞かれる")
+    const first = pc3!.options?.[0]
+    assert(first !== undefined, "解決順の選択肢がある")
+    assert(act(s, "p1", { type: "resolveChoice", option: first! }) === null, "解決順を選ぶ")
+    assert(s.pendingChoice === null, "選択待ちが残らない")
+    assert(s.players.p2.field.spirits.length === 1, "選んだスピリットだけ破壊された")
+    assert(s.players.p2.field.ultimates.length === 1, "選んだアルティメットだけ破壊された")
+    assert(s.players.p2.hand.length === 2, "同時に破壊された2体の破壊時がどちらも発火した")
     assert(placedCount(s, "p2") === 2, "U と XU でデッキから2枚置いた")
 }
 console.log("=== 048 動く：XU がヒットし、相手のアルティメットを手札に戻して回復する ===")

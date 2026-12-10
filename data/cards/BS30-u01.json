@@ -729,7 +729,7 @@
         "count": 1,
         "hit": [
          {
-          "type": "sequence",
+          "type": "simultaneous",
           "actions": [
            {
             "type": "destroy",
