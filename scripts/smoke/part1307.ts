@@ -17,6 +17,7 @@ import { moveSoulCore } from "../../server/src/logic/soulCore"
 import { spreadDoneCount, spreadSourceInfo, stepSpreadPlan } from "../../public/src/ui/coreSpreadDock"
 import { setCardDb } from "../../public/src/renderer"
 import { loadAllCards } from "../../data/loadCards"
+import { setCardLookup } from "../../shared/cardDb"
 
 const BLOODY_RAIN = "BS02-094" // ブラッディレイン（相手はその中から2個をボイドに置く。part211 と同じ場面）
 const VANILLA = "BS01-002" // ロクケラトプス（バニラ）
@@ -175,5 +176,8 @@ console.log("=== 帯の数（取った数＋予定）は picked＋plan の合計
     const plan2 = stepSpreadPlan(viewFor(s, "p2"), pc2, null, coreZoneChoiceId("reserve", "p2"), 1)
     assert(spreadDoneCount(pc2, plan2) === 2, "リザーブに1個予定で合計 2")
 }
+
+// setCardDb が共有ルール層の参照先をクライアントのマスタへ替えるので、サーバー側へ戻す（後のパートのテスト用カードが引けなくなる）
+setCardLookup(getCard)
 
 console.log("すべてのチェックに合格しました 🎉（part1307）")
