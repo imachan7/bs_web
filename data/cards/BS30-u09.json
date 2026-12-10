@@ -1,0 +1,686 @@
+[
+  {
+    "cardId": "BS30-004",
+    "name": "キングバルチャー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "ultimate"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにある【スピリットソウル】を持つスピリットカードすべてを手札に戻す。\nLv2･Lv3\n【スピリットソウル】を持つ自分のスピリットすべてに赤のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS30-004-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": "all",
+          "dest": "hand",
+          "pick": {
+            "cardType": "spirit",
+            "hasSpiritSoul": true
+          }
+        }
+      },
+      {
+        "id": "BS30-004-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "hasSpiritSoul": true
+        },
+        "color": "red",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-054",
+    "name": "究極なる女王アンターク",
+    "type": "ultimate",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "極女王"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 11000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 5,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 6,
+        "cores": 6,
+        "bp": 24000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【召喚条件：無し】\n【Uトリガー】Lv3･Lv4･Lv5･Lv6『このアルティメットのアタック時』\nUトリガーがヒットしたとき、BP10000以下の相手のスピリット1体を破壊し、ボイドからコア1個をこのアルティメットに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv5･Lv6『自分のアタックステップ』\n系統：「調査員」を持つ自分のスピリットがアタックしたとき、このアルティメットのUトリガーを発揮できる。\nこの効果は重複しない。",
+    "summonConditionText": "無し",
+    "summonCondition": {
+      "allOf": []
+    },
+    "effects": [
+      {
+        "id": "BS30-054-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5,
+          6
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "sequence",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "maxBp": 10000
+                  }
+                },
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "spirit",
+                  "target": "self",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "ultimate"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS30-054-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          5,
+          6
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "family": "調査員",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "selfMode": "source",
+        "optional": true,
+        "uniqueByName": true,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "sequence",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "maxBp": 10000
+                  }
+                },
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "spirit",
+                  "target": "self",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "ultimate"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-055",
+    "name": "星盾剣アークトゥルス",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1【スピリットソウル：赤】\n自分がアルティメットカードを召喚するとき、このスピリットに[赤](赤のシンボル1つ)を追加する。\n合体条件：コスト3以上のスピリット/アルティメット\n【合体時】\nこのスピリット/アルティメットは、相手の効果ではフィールドから手札/デッキに戻らない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト3以上のスピリット/アルティメット",
+    "braveCondition": {
+      "kind": [
+        "spirit",
+        "ultimate"
+      ],
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "BS30-055-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1
+        ],
+        "color": "red",
+        "count": 1,
+        "pick": {
+          "cardType": "ultimate"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-056",
+    "name": "大星斧アルデバラン",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red",
+      "ultimate"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\n相手の合体スピリットのブレイヴ1つを破壊する。\n合体条件：コスト4以上のアルティメット\n【合体時】『このアルティメットの合体アタック時』\nこのアルティメットのUトリガーがガードされたとき、BP20000以下の相手のスピリット/アルティメット1体を破壊する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上のアルティメット",
+    "braveCondition": {
+      "kind": "ultimate",
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS30-056-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroyBrave"
+        }
+      },
+      {
+        "id": "BS30-056-e2",
+        "kind": "fieldEvent",
+        "event": "ownUTriggerGuarded",
+        "levels": null,
+        "whileCombined": true,
+        "selfOnly": true,
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "condition": "selfIsAttacking",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "maxBp": 20000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-066",
+    "name": "赤龍の剣刃探知機",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のドローステップ』\nドローの枚数を+1枚する。\nドロー後、自分は手札1枚を破棄する。\nLv2：フラッシュ『お互いのアタックステップ』\nこのネクサスを疲労させることで、自分のデッキを上から2枚オープンする。\nその中の系統：「剣刃」を持つ赤のブレイヴカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS30-066-e1",
+        "kind": "drawStepBonus",
+        "levels": [
+          1,
+          2
+        ],
+        "amount": 1
+      },
+      {
+        "id": "BS30-066-e2",
+        "kind": "step",
+        "step": "draw",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "discard",
+          "from": "hand",
+          "side": "own",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS30-066-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "cost": {
+          "exhaustSelf": true
+        },
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "brave",
+                "family": "剣刃",
+                "color": "red"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-071",
+    "name": "逆転大陸",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のコアステップ』\nボイドからコア1個を、系統：「調査員」を持つ自分のスピリットに置く。\nこの効果はターンに1回しか使えない。\nLv2\n自分の[調査員オッザニア]、[調査員フリック]、[調査員ラーテン]、[調査員エウロー]、[歌う調査員アーシア]、[調査員ノルド]が1体ずついる間、自分のスピリットすべてをBP+10000する。",
+    "effects": [
+      {
+        "id": "BS30-071-e1",
+        "kind": "step",
+        "step": "core",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "one",
+          "filter": {
+            "family": [
+              "調査員"
+            ]
+          },
+          "count": 1
+        }
+      },
+      {
+        "id": "BS30-071-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 10000,
+          "condition": {
+            "ownFieldHasAllNames": [
+              "調査員オッザニア",
+              "調査員フリック",
+              "調査員ラーテン",
+              "調査員エウロー",
+              "歌う調査員アーシア",
+              "調査員ノルド"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-072",
+    "name": "バーニングソード",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n自分の手札にあるブレイヴカード1枚を、系統：「剣使」を持つ自分のアルティメット1体に直接合体するように召喚することで、そのアルティメットを回復させる。",
+    "effects": [
+      {
+        "id": "BS30-072-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "useCondition": {
+          "all": [
+            {
+              "ownHandHasCardType": "brave"
+            },
+            {
+              "ownUltimateCountAtLeast": 1
+            }
+          ]
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "designate",
+              "side": "own",
+              "filter": {
+                "family": [
+                  "剣使"
+                ],
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "summon",
+              "from": "hand",
+              "bravesOnly": true,
+              "payCost": true,
+              "combineToLastTarget": true,
+              "thenRefreshCombinedHost": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-073",
+    "name": "フレイムミーティア",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nBP3000以下の相手のスピリットすべてを破壊する。\nまたは、BP6000以下の相手のアルティメットすべてを破壊する。",
+    "effects": [
+      {
+        "id": "BS30-073-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "BP3000以下の相手のスピリットすべてを破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "all": true,
+                  "filter": {
+                    "maxBp": 3000
+                  }
+                }
+              ]
+            },
+            {
+              "label": "BP6000以下の相手のアルティメットすべてを破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "all": true,
+                  "filter": {
+                    "kinds": [
+                      "ultimate"
+                    ],
+                    "maxBp": 6000
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
