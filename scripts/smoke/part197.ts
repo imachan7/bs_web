@@ -218,12 +218,18 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     placedInfo = { uTriggerPlacedCardIds: [placedCard.cardId] }
                 }
             }
-            const causeInfo = event === "opponentSpiritExhaustedByOwnSpiritEffect"
+            // byOpponentOnly／byOpponentEffectOnly／byOpponentSpiritEffectOnly（BS30-012-2 等）は
+            // 「相手によって破壊された」材料が無いと発火しない。直接発火の場面でもその材料を渡す
+            const destroyCause = (entry["byOpponentOnly"] === true || entry["byOpponentEffectOnly"] === true || entry["byOpponentSpiritEffectOnly"] === true)
+                ? { byOpponentEffect: true, bySpiritEffect: true }
+                : undefined
+            const causeInfo0 = event === "opponentSpiritExhaustedByOwnSpiritEffect"
                 ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
                 // exhaustedBy（BS30-039-1【強襲】で疲労したとき）は疲労の原因を渡す
                 : entry["exhaustedBy"] !== undefined
                   ? { cause: entry["exhaustedBy"] as never }
                   : placedInfo
+            const causeInfo = destroyCause ? { ...causeInfo0, ...destroyCause } : causeInfo0
             fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
                 s.players.p2.field.spirits[0]?.instanceId, undefined, causeInfo)
             // 選択待ちは先頭で解消する
