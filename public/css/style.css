@@ -15,6 +15,28 @@
     --warning: #f59e0b;
     --success: #10b981;
 
+    /* 対戦画面のボタン役割色（#864。pc-theme.css の arena / obsidian で上書きする） */
+    --t-gold: #D4A64A;
+    --t-gold-hover: #E3B860;
+    --t-gold-fg: #111411;
+    --t-btn-primary: #1E6F43;
+    --t-btn-primary-hover: #25824F;
+    --t-btn-primary-fg: #FFFFFF;
+    --t-btn-primary-border: #3BA56A;
+    --t-btn-attack: #B02E23;
+    --t-btn-attack-hover: #C93A2E;
+    --t-btn-attack-fg: #FFFFFF;
+    --t-btn-attack-border: #E06256;
+    --t-btn-danger: #2E1416;
+    --t-btn-danger-hover: #481D20;
+    --t-btn-danger-fg: #FFD6D2;
+    --t-btn-danger-fg-hover: #FFFFFF;
+    --t-btn-danger-border: #EF5350;
+    --t-btn-ghost: #1A1D24;
+    --t-btn-ghost-hover: #282D38;
+    --t-btn-ghost-fg: #F3F4F6;
+    --t-btn-ghost-border: #6B7280;
+
     --c-red: #ef4444;
     --c-purple: #a855f7;
     --c-green: #22c55e;
@@ -329,23 +351,20 @@ button:active {
     cursor: pointer;
     transition: all 0.2s;
 }
-#action-buttons button:hover {
-    background: var(--accent);
+#action-buttons button:hover:not(:disabled) {
+    background: var(--t-btn-ghost-hover);
     transform: translateY(-2px);
 }
 #action-buttons button.hidden {
     display: none;
 }
 
-/* 押せないボタン（#926）。#864 の共通 :disabled スタイルが入るまでの暫定で、既存の
-   #card-dock-buttons button:disabled と同じ見た目（opacity 0.4）に寄せる */
-#action-buttons button:disabled {
+/* 対戦画面の共通 :disabled スタイル（#864） */
+#game button:disabled,
+#action-buttons button:disabled,
+#choice-options button:disabled {
     opacity: 0.4;
     cursor: not-allowed;
-    transform: none;
-}
-#action-buttons button:disabled:hover {
-    background: var(--bg-card);
     transform: none;
 }
 
@@ -363,26 +382,69 @@ button:active {
     animation: pulse-btn 1.5s infinite;
 }
 @keyframes pulse-btn {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.6); }
-    50% { box-shadow: 0 0 0 8px rgba(59, 130, 246, 0); }
+    0%, 100% { box-shadow: 0 0 0 0 rgba(243, 244, 246, 0.35); }
+    50% { box-shadow: 0 0 0 6px rgba(243, 244, 246, 0); }
 }
 
-#btn-take-life {
-    background: var(--danger);
+/* 役割ごとのボタン色（#864） */
+#action-buttons #btn-confirm-pay,
+#choice-options button[data-btn-role="primary"] {
+    background: var(--t-btn-primary);
+    border: 1.5px solid var(--t-btn-primary-border);
+    color: var(--t-btn-primary-fg);
 }
-#btn-take-life:hover {
-    background: #f87171;
+#action-buttons #btn-confirm-pay:hover:not(:disabled),
+#choice-options button[data-btn-role="primary"]:hover:not(:disabled) {
+    background: var(--t-btn-primary-hover);
 }
+
+#action-buttons #btn-attack-phase,
+#action-buttons #btn-attack-player {
+    background: var(--t-btn-attack);
+    border: 1.5px solid var(--t-btn-attack-border);
+    color: var(--t-btn-attack-fg);
+}
+#action-buttons #btn-attack-phase:hover:not(:disabled),
+#action-buttons #btn-attack-player:hover:not(:disabled) {
+    background: var(--t-btn-attack-hover);
+}
+
+#action-buttons #btn-take-life,
+#btn-surrender {
+    background: var(--t-btn-danger);
+    border: 1.5px solid var(--t-btn-danger-border);
+    color: var(--t-btn-danger-fg);
+}
+#action-buttons #btn-take-life:hover:not(:disabled),
+#btn-surrender:hover:not(:disabled) {
+    background: var(--t-btn-danger-hover);
+    color: var(--t-btn-danger-fg-hover);
+}
+
+#action-buttons #btn-pass,
+#action-buttons #btn-end-turn,
 #action-buttons #btn-cancel-target,
-#action-buttons #btn-skip-choice {
-    background: rgba(239, 68, 68, 0.22);
-    border: 1.5px solid var(--danger);
-    color: #fff;
+#action-buttons #btn-skip-choice,
+#choice-options button[data-btn-role="ghost"] {
+    background: var(--t-btn-ghost);
+    border: 1.5px solid var(--t-btn-ghost-border);
+    color: var(--t-btn-ghost-fg);
 }
-#action-buttons #btn-cancel-target:hover,
-#action-buttons #btn-skip-choice:hover {
-    background: var(--danger);
-    color: #fff;
+#action-buttons #btn-pass:hover:not(:disabled),
+#action-buttons #btn-end-turn:hover:not(:disabled),
+#action-buttons #btn-cancel-target:hover:not(:disabled),
+#action-buttons #btn-skip-choice:hover:not(:disabled),
+#choice-options button[data-btn-role="ghost"]:hover:not(:disabled) {
+    background: var(--t-btn-ghost-hover);
+}
+
+#btn-return-lobby {
+    background: var(--t-gold);
+    color: var(--t-gold-fg);
+    border: 1.5px solid var(--t-gold);
+}
+#btn-return-lobby:hover:not(:disabled) {
+    background: var(--t-gold-hover);
 }
 
 /* ---- 盤面 ---- */

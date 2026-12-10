@@ -983,6 +983,7 @@ export function render(view: GameView, ui: UiState): void {
         plus.disabled = value >= max
         const confirm = document.createElement("button")
         confirm.dataset.option = opts[value] ?? "0"
+        confirm.dataset.btnRole = "primary"
         confirm.textContent = "決定"
         choiceOptionsEl.append(stepperRow(minus, readout, plus), confirm)
         show("choice-options", true)
