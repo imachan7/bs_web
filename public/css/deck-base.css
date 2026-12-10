@@ -11,6 +11,11 @@
 
 * { box-sizing: border-box; }
 
+html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
 body {
     margin: 0;
     font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
@@ -55,7 +60,9 @@ body {
 #topbar-title {
     display: flex;
     align-items: baseline;
-    gap: 12px;
+    flex-wrap: wrap;
+    min-width: 0;
+    gap: 4px 12px;
 }
 
 #topbar h1 {
@@ -67,7 +74,6 @@ body {
 #topbar-note {
     font-size: 12px;
     color: #b8bdd4;
-    white-space: nowrap;
 }
 
 /* 3つとも同じ大きさ・色。ロビーへ戻る道だけ accent にして目的地を示す */

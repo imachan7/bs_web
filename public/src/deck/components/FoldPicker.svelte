@@ -48,4 +48,7 @@
     .chip.active.chip-white { background: #8a8fa8; border-color: #d8dcef; color: #1a1d2b; }
     .chip.active.chip-yellow { background: #b09a2a; border-color: #e8cf4a; color: #1a1d2b; }
     .chip.active.chip-blue { background: #2f4aa0; border-color: #4a6cd4; }
+    @media (max-width: 899px) {
+        .chip { min-height: 44px; padding: 8px 12px; font-size: 14px; }
+    }
 </style>

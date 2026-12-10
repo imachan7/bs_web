@@ -7,14 +7,28 @@
     const card = $derived(tip.cardId ? cardStore.cards.find((c) => c.cardId === tip.cardId) : undefined)
     let h = $state(0)
 
-    // 右に置けるなら右、はみ出すなら左、それも無理なら一覧の左端。上端はカードに揃え、下にはみ出させない
+    // 範囲（プールは一覧内、デッキ欄は画面全体）の中で右に置けるなら右、入らなければ左。どちらも入らなければ下（入らなければ上）に出し、カード自身には重ねない
     const pos = $derived.by(() => {
-        // カードが並んでいる一覧の中に収める（はみ出すと隣の詳細カラムの絵と効果文に重なる。2026-11-24 ユーザー指摘）
-        const right = Math.min(tip.listRight, window.innerWidth - 8)
+        const leftBound = Math.max(8, tip.listLeft)
+        const rightBound = Math.min(tip.listRight, window.innerWidth - 8)
+        const bottomBound = window.innerHeight - 8
+
         let left = tip.right + 8
-        if (left + W > right) left = tip.left - W - 8
-        if (left < tip.listLeft) left = Math.max(8, Math.min(tip.listLeft, right - W))
-        const top = Math.max(8, Math.min(tip.top, window.innerHeight - 8 - h))
+        let top = Math.max(8, Math.min(tip.top, bottomBound - h))
+        if (left + W <= rightBound) return { left, top }
+        left = tip.left - W - 8
+        if (left >= leftBound) return { left, top }
+
+        left = Math.max(leftBound, Math.min(tip.left, rightBound - W))
+        if (tip.bottom + 8 + h <= bottomBound) {
+            top = tip.bottom + 8
+        } else if (tip.top - 8 - h >= 8) {
+            top = tip.top - 8 - h
+        } else {
+            const belowSpace = bottomBound - (tip.bottom + 8)
+            const aboveSpace = tip.top - 8 - 8
+            top = belowSpace >= aboveSpace ? tip.bottom + 8 : Math.max(8, tip.top - 8 - h)
+        }
         return { left, top }
     })
 
