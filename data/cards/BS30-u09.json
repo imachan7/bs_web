@@ -283,6 +283,15 @@
         "pick": {
           "cardType": "ultimate"
         }
+      },
+      {
+        "id": "BS30-055-e2",
+        "kind": "immunityGrant",
+        "levels": null,
+        "whileCombined": true,
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true
       }
     ]
   },
@@ -589,7 +598,13 @@
               "ownHandHasCardType": "brave"
             },
             {
-              "ownUltimateCountAtLeast": 1
+              "ownFamilyCountAtLeast": {
+                "family": "剣使",
+                "count": 1,
+                "kinds": [
+                  "ultimate"
+                ]
+              }
             }
           ]
         },

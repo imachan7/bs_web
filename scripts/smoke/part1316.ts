@@ -1,6 +1,6 @@
-// smoke パート1316（BS30 u09：赤の残り。新しい部品なし・データのみ）
-// 004-1/2・054-1/2/3・055-1/2・056-1/2/3・066-1/2/3・071-1/2・072-1・073-1
-// 055-3（合体時、相手の効果で手札/デッキに戻らない）は既存部品で書けず未実装（PR本文参照）
+// smoke パート1316（BS30 u09：赤の残り）
+// 004-1/2・054-1/2/3・055-1/2/3・056-1/2/3・066-1/2/3・071-1/2・072-1・073-1
+// 055-3 は immunityGrant.whileCombined（合体中ブレイヴが発生源、target:"self" はホスト）
 import {
     act,
     assert,
@@ -10,11 +10,12 @@ import {
     effectiveCost,
     getCard,
     refreshLevelAsOverrides,
+    resolveAction,
     runTurnStart,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
-import { attachBrave } from "../../server/src/logic/brave"
+import { attachBrave, detachBraveByEffect } from "../../server/src/logic/brave"
 import { countSymbols } from "../../shared/rules"
 
 const VULTURE = "BS30-004" // キングバルチャー
@@ -41,6 +42,7 @@ const INVESTIGATOR_ULT = vanilla("TEST-U09-INVULT", 4, {
 const KENSHI_ULT = vanilla("TEST-U09-KENSHI", 5, {
     type: "ultimate", family: ["剣使"], levels: [{ level: 3, cores: 1, bp: 8000 }], symbol: ["ultimate"], reduction: [],
 })
+const KENSHI_SP = vanilla("TEST-U09-KENSHISP", 3, { family: ["剣使"], levels: [{ level: 1, cores: 1, bp: 4000 }] })
 // アタック時Uトリガー（ヒット効果なし）を持つアルティメット（056-3 のホスト）
 const UTRIG_ULT = vanilla("TEST-U09-UTRIG", 4, {
     type: "ultimate", levels: [{ level: 3, cores: 1, bp: 8000 }], symbol: ["ultimate"], reduction: [],
@@ -280,6 +282,40 @@ console.log("=== 055-2 合体条件：コスト3以上のスピリット/アル�
         "コスト2以下のスピリットには合体できない")
 }
 
+console.log("=== 055-3 動く：合体中のホストは相手の効果で手札/デッキに戻らない ===")
+{
+    const build = (seed: string) => {
+        const s = game(seed)
+        const host = put(s, "p1", BP3000, 1)
+        attachBrave(s, "p1", host, createInstance(ARCTURUS, s.turn, 0))
+        return { s, host }
+    }
+    const hand = build("u09-055-3-hand")
+    resolveAction(hand.s, "p2", null, { type: "return", to: "hand", count: 1, filter: { minBp: 3000 } })
+    assert(onField(hand.s, "p1", hand.host), "合体中のホストは相手の効果で手札に戻らない")
+    assert(hand.s.players.p1.field.combinedBraves.some((b) => b.cardId === ARCTURUS), "アークトゥルスは合体したまま")
+    const deck = build("u09-055-3-deck")
+    resolveAction(deck.s, "p2", null, { type: "return", to: "deckTop", count: 1, filter: { minBp: 3000 } })
+    assert(onField(deck.s, "p1", deck.host), "合体中のホストは相手の効果でデッキに戻らない")
+}
+console.log("=== 055-3 動かない：自分の効果では戻る／合体が解けたら相手の効果でも戻る ===")
+{
+    const s = game("u09-055-3-own")
+    const host = put(s, "p1", BP3000, 1)
+    attachBrave(s, "p1", host, createInstance(ARCTURUS, s.turn, 0))
+    resolveAction(s, "p1", null, { type: "return", to: "hand", count: 1, side: "own", filter: { minBp: 3000 } })
+    assert(!onField(s, "p1", host), "合体中でも自分の効果では手札に戻る")
+}
+{
+    const s = game("u09-055-3-separated")
+    const host = put(s, "p1", BP3000, 1)
+    const brave = createInstance(ARCTURUS, s.turn, 0)
+    attachBrave(s, "p1", host, brave)
+    detachBraveByEffect(s, "p1", host, brave)
+    resolveAction(s, "p2", null, { type: "return", to: "hand", count: 1, filter: { minBp: 3000 } })
+    assert(!onField(s, "p1", host), "合体が解けたら相手の効果で手札に戻る")
+}
+
 console.log("=== 056-1 動く：ブレイヴ召喚時、相手の合体スピリットのブレイヴ1つ破壊（合体アルティメットは対象外） ===")
 {
     const s = game("u09-056-1")
@@ -496,7 +532,7 @@ console.log("=== 072-1 動く：回復状態の剣使アルティメットにも
     assert(host.isRested === false, "ホストは回復状態のまま")
 }
 
-console.log("=== 072-1 動かない：手札にブレイヴが無い／アルティメットがいないと使えない ===")
+console.log("=== 072-1 動かない：手札にブレイヴが無い／剣使アルティメットがいないと使えない ===")
 {
     const s = game("u09-072-1-nobrave")
     put(s, "p1", KENSHI_ULT, 1)
@@ -505,6 +541,15 @@ console.log("=== 072-1 動かない：手札にブレイヴが無い／アルテ
     const s2 = game("u09-072-1-noult")
     s2.players.p1.hand = [BURNING, ARCTURUS]
     assert(act(s2, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) !== null, "アルティメットがいなければ使えない")
+    const s3 = game("u09-072-1-non-kenshi-ult")
+    put(s3, "p1", ULT6000, 1)
+    s3.players.p1.hand = [BURNING, ARCTURUS]
+    assert(act(s3, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) !== null, "剣使でないアルティメットだけでは使えない")
+    const s4 = game("u09-072-1-kenshi-spirit")
+    put(s4, "p1", KENSHI_SP, 1)
+    put(s4, "p1", ULT6000, 1)
+    s4.players.p1.hand = [BURNING, ARCTURUS]
+    assert(act(s4, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) !== null, "剣使スピリットと剣使でないアルティメットでは使えない")
 }
 
 console.log("=== 073-1 動く：二択（BP3000以下スピリットすべて／BP6000以下アルティメットすべて） ===")
@@ -537,7 +582,7 @@ console.log("=== 073-1 動く：二択（BP3000以下スピリットすべて／
     assert(onField(s, "p2", u7), "BP6000を超える相手アルティメットは残る")
     assert(onField(s, "p2", small), "スピリット側は破壊されない")
 }
-console.log("=== 073-1 対象なし：「すべて」破壊は対象を取らない部分として使用できる（PLANとの差異はPR本文参照） ===")
+console.log("=== 073-1 対象なし：「すべて」破壊は対象を取らない部分として使用できる ===")
 {
     const s = game("u09-073-1-none")
     s.interactiveTargets = true

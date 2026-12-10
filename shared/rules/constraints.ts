@@ -1377,7 +1377,9 @@ function hasImmunityAgainst(
     to?: "hand" | "deck",
 ): boolean {
     const player = board.players[ownerPid]
-    const sources = [...battlers(player), ...player.field.nexuses]
+    // 合体中のブレイヴも発生源に含める（whileCombined でないエントリは entryActive の
+    // combinedBraveEntryOk が落とすため、既存の免疫付与が合体後に効き始めることはない）
+    const sources = [...battlers(player), ...player.field.combinedBraves, ...player.field.nexuses]
     for (const source of sources) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -1391,8 +1393,14 @@ function hasImmunityAgainst(
                 if (effect.phaseTurn.turn === "own" && ownerPid !== board.turnPlayer) continue
                 if (effect.phaseTurn.turn === "opponent" && ownerPid === board.turnPlayer) continue
             }
-            // target:"self"＝**発生源自身だけ**（「このスピリットは〜受けない」。SD01-005 タルタルガー）
-            if (effect.target === "self" && inst.instanceId !== source.instanceId) continue
+            // target:"self"＝**発生源自身だけ**（「このスピリットは〜受けない」。SD01-005 タルタルガー）。
+            // whileCombined のブレイヴでは「このスピリット/アルティメット」＝合体先ホストに寄せる（BS30-055-3）
+            if (effect.target === "self") {
+                const selfTargets = effect.whileCombined === true && player.field.combinedBraves.includes(source)
+                    ? hostsOf(player, source)
+                    : [source]
+                if (!selfTargets.some((t) => t.instanceId === inst.instanceId)) continue
+            }
             if (effect.target === "ownAll" && !(effect.kinds ?? ["spirit"]).includes(card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit")) continue
             // familyFilter一致（配列＝OR。matchesFamilyFilterで判定） ‖ includeSelf指定時は発生源自身も対象
             // （BS05白亜の竜使いアルブス：自身は対象系統を持たないが対象に含む）
