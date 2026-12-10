@@ -1012,7 +1012,7 @@ export function findStrayDeclared(cards: CardData[]): { cardId: string; message:
     return out
 }
 
-// simultaneous の中は destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数} だけ（それ以外はハンドラが発揮しない）
+// simultaneous の中は destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・相手側を選ぶ destroy{count:数} だけ（それ以外はハンドラが発揮しない）
 export function findBadSimultaneous(cards: CardData[]): { cardId: string; message: string }[] {
     const out: { cardId: string; message: string }[] = []
     const walk = (o: unknown, cardId: string): void => {
@@ -1024,10 +1024,11 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
         const r = o as Record<string, unknown>
         if (r["type"] === "simultaneous") {
             for (const a of (r["actions"] as Record<string, unknown>[] | undefined) ?? []) {
-                const ok = (a["type"] === "destroy" && !a["nexus"] && (a["target"] === "self" || a["all"] === true || (a["side"] === "own" && typeof a["count"] === "number")))
+                const ok = (a["type"] === "destroy" && !a["nexus"] && (a["target"] === "self" || a["all"] === true || (a["side"] === "own" && typeof a["count"] === "number") ||
+                    (a["side"] === undefined && typeof a["count"] === "number" && a["anySide"] !== true && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["countPerOpponentTrashMagicColors"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["kindSwitch"] === undefined)))
                     || (a["type"] === "return" && a["to"] === "deckBottom" && a["leaveCount"] === true)
                     || (a["type"] === "if" && (a["then"] as Record<string, unknown> | undefined)?.["type"] === "return")
-                if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数} と return メンバー（return{to:deckBottom,leaveCount}・if の then の return） だけ書ける" })
+                if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数}・相手側を選ぶ destroy{count:数} と return メンバー（return{to:deckBottom,leaveCount}・if の then の return） だけ書ける" })
             }
         }
         for (const v of Object.values(r)) walk(v, cardId)

@@ -222,6 +222,18 @@ function stampUTriggerHit(a: EffectAction): EffectAction {
     return { ...a, uTriggerHit: true } as EffectAction
 }
 
+// XU の段6で積む入れ子の Uトリガーに、外側の Uトリガーが始まった時点で発生源がトラッシュ待機だったかを付ける
+// （uTriggerStart が段1の配置の可否で読む。stampUTriggerHit と同じ木の歩き方）
+function stampXuOuterStartedWaiting(a: EffectAction, outerStartedWaiting: boolean): EffectAction {
+    if (a.type === "uTrigger") return { ...a, xuOuterStartedWaiting: outerStartedWaiting }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => stampXuOuterStartedWaiting(x, outerStartedWaiting)) }
+    if (a.type === "if") {
+        return { ...a, then: stampXuOuterStartedWaiting(a.then, outerStartedWaiting), ...(a.else !== undefined ? { else: stampXuOuterStartedWaiting(a.else, outerStartedWaiting) } : {}) }
+    }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => stampXuOuterStartedWaiting(x, outerStartedWaiting)) })) }
+    return a
+}
+
 // F5①（BS29-063-3）：このアルティメットのヒットした Uトリガーをクリティカルヒットにする継続効果が、
 // 発生源自身か合体中のブレイヴにあって有効か。entryActive が【合体時】（whileCombined）も見る
 function hasUTriggerForceCritical(ctx: ActionCtx, self: CardInstance): boolean {
@@ -280,6 +292,14 @@ function emitUTriggerView(ctx: ActionCtx, ult: CardInstance, placed: UTriggerPro
 function uTriggerStart(ctx: ActionCtx, action: UTriggerAction): void {
     const { self } = ctx
     if (self === null) return
+    // 段1の前に、発生源がまだフィールドにいるかを見る。外側の Uトリガーがトラッシュ待機で始まる場合と、
+    // 外側もトラッシュ待機で始まった XU は従来どおり始める（startedWaiting）。それ以外で場にいない
+    // （派生の解決で場を離れた XU など）場合は、置くところから行わない（SD28-009-4）
+    const startedWaitingOk = isTrashWaiting(self) && action.xuOuterStartedWaiting !== false
+    if (!startedWaitingOk && !stillOnField(ctx, self, undefined)) {
+        log(ctx.state, `${ctx.sourceName}のUトリガー：発生源がフィールドにいないため行わなかった。`)
+        return
+    }
     const placedIds = uTriggerPlace(ctx, action.count)
     // 判定（段2）の前に、置かれた札のコスト加算の払い（BS25-069-2）を置かれた側に聞く
     const progress: UTriggerProgress = { stage: "placedPay", ultimateInstanceId: self.instanceId, placed: uTriggerJudge(ctx, self, placedIds, new Set()), ...(isTrashWaiting(self) ? { startedWaiting: true as const } : {}) }
@@ -557,6 +577,9 @@ function uTriggerAfter(ctx: ActionCtx, action: UTriggerAction, progress: UTrigge
             }
         }
     }
-    if (action.xu && action.xu.length > 0) ctx.resolve({ type: "sequence", actions: [{ type: "settleDerived" }, ...action.xu.map(stampUTriggerHit), ...repeatActions] })
+    // 段6：XU は発生源がまだフィールドにいるときだけ行う（SD28-009-4。2026-11-27 ユーザー確認）。
+    // repeat（N3）の分岐は従来どおり stillOnField で包む。入れ子の Uトリガーには外側の startedWaiting を
+    // 運び、派生の解決で場を離れた場合に段1の配置から行わないよう uTriggerStart が読む
+    if (action.xu && action.xu.length > 0 && self !== null && stillOnField(ctx, self, progress)) ctx.resolve({ type: "sequence", actions: [{ type: "settleDerived" }, ...action.xu.map((x) => stampXuOuterStartedWaiting(stampUTriggerHit(x), progress.startedWaiting === true)), ...repeatActions] })
     else if (repeatActions.length > 0) ctx.resolve({ type: "sequence", actions: repeatActions })
 }
