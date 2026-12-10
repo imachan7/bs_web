@@ -89,10 +89,22 @@ function returnToHandByBudget(ctx: ActionCtx, action: HandReturn): void {
                 ? countedAmount(state, owner, self, action.budget.amount ?? 1, action.budget.counter, srcType)
                 : (action.budget.amount ?? 0)
             : countedAmount(state, owner, self, 1, action.costBudget!, srcType))
-    if (action.budgetLeft === undefined) log(state, `${sourceName}：${unit}合計${remaining}まで、相手のスピリットを手札に戻せる。`)
-    const candidates = pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "bounce").filter(
-        (s) => weightOf(s) <= remaining,
-    )
+    if (action.budgetLeft === undefined) {
+        recordMoved(state, []) // 戻した記録はこの効果ぶんに付け替える（0体でも空にする。デッキの下版と同形）
+        log(state, `${sourceName}：${unit}合計${remaining}まで、相手のスピリットを手札に戻せる。`)
+    }
+    const filter = normalizeFilter(ctx, action)
+    if (filter === SELF_REQUIRED) return
+    const candidates = pickEnemyCandidates(
+        state,
+        opp,
+        Infinity,
+        (s) => matchesTarget(state, opp, s, filter, self?.instanceId),
+        srcColors,
+        srcType,
+        "bounce",
+        filter,
+    ).filter((s) => weightOf(s) <= remaining)
     if (candidates.length === 0) return
     let picked = targetInstanceId !== undefined ? candidates.find((s) => s.instanceId === targetInstanceId) : undefined
     if (!picked) {
@@ -111,6 +123,7 @@ function returnToHandByBudget(ctx: ActionCtx, action: HandReturn): void {
         picked = candidates.reduce((best, s) => (weightOf(s) > weightOf(best) ? s : best))
     }
     returnSpiritToHand(state, opp, picked, sourceName)
+    recordMoved(state, [...lastMovedOf(state), picked.cardId])
     if (state.winner) return
     ctx.resolve({ ...action, budgetLeft: remaining - weightOf(picked) })
 }
