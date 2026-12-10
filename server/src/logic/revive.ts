@@ -22,7 +22,7 @@ import { currentLevel, findInstanceAnywhere, getCard, log, instMinLevelCores, su
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
 import { revertDestroyGroupUsage } from "./triggers"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
-import { destroySpirit, destroyNexus, returnSpiritToHand } from "./removal"
+import { destroySpirit, destroyNexus, returnSpiritToHand, tryFreeSummonOnHandDiscard } from "./removal"
 import { destroyDenial } from "./destroyGate"
 import { returnWaitingSpiritToHand } from "./actions/bounce"
 import { fieldCandidates, matchesTarget } from "../../../shared/rules/targetFilter"
@@ -39,6 +39,7 @@ import {
 } from "../../../shared/cost"
 import {
     canDiscardHand,
+    handImmuneFor,
     hostsOf,
     effectActiveAtLevel,
     effectiveBp,
@@ -1271,6 +1272,18 @@ function tryReviveOnDestroy(
             if (picked === undefined) return false
             return destroyNexus(state, ownerPid, picked.instanceId)
         }
+        if (effect.cost?.opponentHandDiscardRandomOne) {
+            // BS30-035：相手の手札1枚を内容を見ないで選んで破棄することがコスト（ランダム。SEMANTICS_AUDIT.md §3.14）
+            const oppPid = opponentOf(ownerPid)
+            const opp = state.players[oppPid]
+            if (opp.hand.length === 0 || !canDiscardHand(state, oppPid) || handImmuneFor(state, oppPid, costSourceType(source))) return false
+            const pick = Math.floor(Math.random() * opp.hand.length)
+            const cardId = opp.hand.splice(pick, 1)[0]!
+            opp.trashCards.push(cardId)
+            log(state, `${opp.name}は手札「${getCard(cardId).name}」を破棄した。`)
+            tryFreeSummonOnHandDiscard(state, oppPid, cardId, costSourceType(source), ownerPid)
+            return true
+        }
         if (effect.cost?.discardUnderOne) {
             // BS19-X02：下のカード1枚の破棄がコスト。場を離れずに残るので下のカードはそのまま
             if (trashUnderCards(state, ownerPid, inst, 1) < 1) return false
@@ -1332,6 +1345,10 @@ function tryReviveOnDestroy(
         if (cost.ownLifeOneToVoid || cost.ownLifeOneToReserve) return player.life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) ? "ライフを減らせない" : null
         if (cost.opponentLifeOneToTrash) return state.players[opponentOf(ownerPid)].life <= 0 || !canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid)) ? "相手のライフを減らせない" : null
         if (cost.discardOwnBurst) return player.burst === null ? "破棄できるバーストがセットされていない" : null
+        if (cost.opponentHandDiscardRandomOne) {
+            const oppPid = opponentOf(ownerPid)
+            return state.players[oppPid].hand.length === 0 || !canDiscardHand(state, oppPid) || handImmuneFor(state, oppPid, costSourceType(source)) ? "相手の手札を破棄できない" : null
+        }
         if (cost.discardUnderOne) return (inst.underCards?.length ?? 0) < 1 ? "下のカードがない" : null
         if (cost.destroySelf) {
             if (!source || isTrashWaiting(source) || !battlers(player).some((s) => s.instanceId === source.instanceId)) return "破壊できない"

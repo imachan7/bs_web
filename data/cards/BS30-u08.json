@@ -1,0 +1,756 @@
+[
+  {
+    "cardId": "BS30-034",
+    "name": "生還者ビーバード",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue",
+      "green"
+    ],
+    "family": [
+      "護将",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\nお互いのデッキは破棄されず、このスピリットは相手の効果で破壊されない。",
+    "effects": [
+      {
+        "id": "BS30-034-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "BS30-034-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "destroy"
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-035",
+    "name": "アトライア・ハイドラ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "green"
+    ],
+    "family": [
+      "海首",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2\nお互いの『このスピリットの召喚時』効果は発揮されない。\nLv1･Lv2\n系統：「異合」/「殻人」を持つ自分のスピリットすべては、相手の効果で破壊されたとき、自分は、相手の手札1枚を内容を見ないで破棄することで、疲労状態でフィールドに残る。\nLv2『このスピリットのバトル時』\nこのスピリットをBP+2000する。",
+    "limitCount": 1,
+    "effects": [
+      {
+        "id": "BS30-035-e1",
+        "kind": "triggerSuppression",
+        "levels": [
+          1,
+          2
+        ],
+        "trigger": "onSummon",
+        "affectedSide": "both",
+        "kinds": [
+          "spirit"
+        ]
+      },
+      {
+        "id": "BS30-035-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "family": [
+            "異合",
+            "殻人"
+          ],
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "rested": true
+        },
+        "optional": true,
+        "cost": {
+          "opponentHandDiscardRandomOne": true
+        }
+      },
+      {
+        "id": "BS30-035-e3",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "battle",
+          "amount": 2000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-036",
+    "name": "ビヤーキー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "green"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\n系統：「異合」/「殻人」を持つ自分のスピリット/アルティメットが召喚されたとき、それと同じコストの相手のスピリット/アルティメット1体を破壊する。\n【連鎖：条件《緑シンボル》】\n(自分の緑シンボルがあるとき、下の効果を続けて発揮する)\n[緑]：ボイドからコア1個を自分のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS30-036-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "keyword": "rensa",
+        "levels": [
+          1,
+          2
+        ],
+        "subjectFilter": {
+          "family": [
+            "異合",
+            "殻人"
+          ],
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "excludeSelf": true
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "sameCostAsSelf": true
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "green"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "reserve",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-037",
+    "name": "異海獣アビスシャーク",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "green"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 9,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3：フラッシュ\nこのスピリットを疲労させる。そうしたとき、コスト4以下の相手のスピリット1体を破壊する。\n【連鎖：条件《緑シンボル》】\n(自分の緑シンボルがあるとき、下の効果を続けて発揮する)\n[緑]：この効果でこのスピリットを疲労させたとき、ボイドからコア1個を自分のリザーブに置く。\n【合体時】Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから3枚ドローする。その後、自分は手札2枚を破棄する。",
+    "effects": [
+      {
+        "id": "BS30-037-e1",
+        "kind": "activated",
+        "keyword": "rensa",
+        "timing": "flash",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                      "cost": {
+                        "max": 4
+                      }
+                    }
+                  },
+                  {
+                    "type": "if",
+                    "rensa": true,
+                    "cond": {
+                      "count": {
+                        "ownColorSymbols": "green"
+                      },
+                      "atLeast": 1
+                    },
+                    "then": {
+                      "type": "placeCores",
+                      "from": "void",
+                      "to": "reserve",
+                      "count": 1
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS30-037-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 3
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 2
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-038",
+    "name": "雷鳴の海賊キッド",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n【招雷】で召喚されたとき、最もコストの高い相手のアルティメット1体を破壊する。\nLv1･Lv2【招雷：コスト3/8】『このスピリットのバトル時』\nバトル終了時、このスピリットを破壊することで、自分の手札にあるこのスピリットと同じ系統を持つコスト3/8のスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "BS30-038-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "summonedBy": "shorai"
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "highestCost": true,
+          "filter": {
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS30-038-e2",
+        "kind": "keyword",
+        "keyword": "shorai",
+        "levels": [
+          1,
+          2
+        ],
+        "shoraiCosts": [
+          3,
+          8
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-039",
+    "name": "バルカンバイソン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n自分のスピリット/アルティメットの【強襲】で自分のネクサスが疲労したとき、自分はデッキから2枚ドローする。その後、自分は手札から1枚破棄する。\nLv2･Lv3【強襲：1】『このスピリットのアタック時』\nこのスピリットは、ターンに1回まで、自分のネクサス1つを疲労させることで回復できる。",
+    "effects": [
+      {
+        "id": "BS30-039-e1",
+        "kind": "fieldEvent",
+        "event": "ownNexusExhausted",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "exhaustedBy": "kyoshu",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS30-039-e2",
+        "kind": "keyword",
+        "keyword": "kyoshu",
+        "count": 1,
+        "levels": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS30-039-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          },
+          "limitByKeyword": "kyoshu"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-065",
+    "name": "星銃剣アンタレス",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "green"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1\nお互いの『このスピリットの召喚時』効果は発揮されない。\n合体条件：コスト4以上のスピリット/アルティメット\n【合体時】『このスピリット/アルティメットの合体アタック時』\nこのスピリット/アルティメットをBP+3000する。\n【連鎖：条件《緑シンボル》】\n(自分の緑シンボルがあるとき、下の効果を続けて発揮する)\n[緑]：このスピリット/アルティメットに緑のシンボル1つを追加する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "コスト4以上のスピリット/アルティメット",
+    "effects": [
+      {
+        "id": "BS30-065-e1",
+        "kind": "triggerSuppression",
+        "levels": [
+          1
+        ],
+        "trigger": "onSummon",
+        "affectedSide": "both",
+        "kinds": [
+          "spirit"
+        ]
+      },
+      {
+        "id": "BS30-065-e2",
+        "kind": "aura",
+        "levels": null,
+        "whileCombined": true,
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 3000
+        }
+      },
+      {
+        "id": "BS30-065-e3",
+        "kind": "triggered",
+        "keyword": "rensa",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "rensa": true,
+          "cond": {
+            "count": {
+              "ownColorSymbols": "green"
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "symbolAdd",
+                "color": "green",
+                "count": 1
+              }
+            ],
+            "duration": "battle",
+            "target": "self"
+          }
+        }
+      }
+    ],
+    "braveCondition": {
+      "kind": [
+        "spirit",
+        "ultimate"
+      ],
+      "minCost": 4
+    }
+  },
+  {
+    "cardId": "BS30-070",
+    "name": "巨海の剣刃探知機",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\n『このスピリット/ブレイヴの召喚時』効果と『このネクサスの配置時』効果は発揮されない。\nLv2：フラッシュ『お互いのアタックステップ』\nこのネクサスを疲労させることで、自分のデッキを上から2枚オープンする。\nその中の系統：「剣刃」を持つ青のブレイヴカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS30-070-e1",
+        "kind": "triggerSuppression",
+        "levels": [
+          1,
+          2
+        ],
+        "trigger": "onSummon",
+        "affectedSide": "both",
+        "kinds": [
+          "spirit",
+          "brave"
+        ]
+      },
+      {
+        "id": "BS30-070-e2",
+        "kind": "triggerSuppression",
+        "levels": [
+          1,
+          2
+        ],
+        "trigger": "onDeploy",
+        "affectedSide": "both",
+        "kinds": [
+          "nexus"
+        ]
+      },
+      {
+        "id": "BS30-070-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "cost": {
+          "exhaustSelf": true
+        },
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "brave",
+                "family": "剣刃",
+                "color": "blue"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
