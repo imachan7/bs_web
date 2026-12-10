@@ -45,7 +45,8 @@
 </script>
 
 <!-- タイルの外をタップしたら − ＋ を閉じる（タイル側は伝播を止めている） -->
-<svelte:window onclick={() => (selection.key = "")} />
+<!-- 開いたままのタブに #d= / #ds= のリンクを貼ったときも取り込む（#946 レビュー指摘。同じページ内移動では再読み込みが起きないため） -->
+<svelte:window onclick={() => (selection.key = "")} onhashchange={() => { consumeLocationHashDeckLink() }} />
 
 <div class="layout" class:show-deck={showDeck}>
     <div class="pool">
