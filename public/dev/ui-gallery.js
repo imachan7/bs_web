@@ -666,7 +666,7 @@ async function buildInner(scene, size, cell, head) {
   } catch (e) {
     log("止まった：" + e.message, false)
   } finally {
-    if (B) B.remove()
+    if (B && !location.search.includes("scene=")) B.remove() // 1枚撮りでは相手役を残す（消すと「相手の接続が切れました」が写る）
   }
 }
 
@@ -704,4 +704,22 @@ document.getElementById("run").onclick = async (ev) => {
   }
   document.getElementById("prog").textContent = `完了（${n} 件）`
   ev.target.disabled = false
+}
+
+// ?scene=ID&size=ID：その1枚だけを等倍で作り、結果を window.__galleryDone に置く（外から撮影する道具が読む。Gemini の MCP の screenshot）
+const solo = new URLSearchParams(location.search)
+if (solo.has("scene")) {
+  const sc = SCENES.find((s) => s.id === solo.get("scene")), z = SIZES.find((s) => s.id === (solo.get("size") || "pc"))
+  if (!sc || !z) window.__galleryDone = { ok: false, text: `場面か大きさが無い。場面: ${SCENES.map((s) => s.id).join(", ")}／大きさ: ${SIZES.map((s) => s.id).join(", ")}` }
+  else {
+    document.getElementById("bar").style.display = "none"
+    z.s = 1
+    const { cell, hd } = cells[sc.id + z.id]
+    grid.replaceWith(cell.parentElement) // 表を外し、その1枚だけを残す
+    Object.assign(cell.style, { width: z.w + "px", height: z.h + "px" })
+    build(sc, z, cell, hd).then(() => {
+      const r = cell.getBoundingClientRect()
+      window.__galleryDone = { ok: hd.className.includes("ok"), text: hd.textContent, rect: { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height } }
+    })
+  }
 }
