@@ -263,6 +263,12 @@
     "at": "2026-11-27T18:15:27.265Z",
     "reflected": true
   },
+  "X08-4": {
+    "verdict": "ok",
+    "note": "確定規則・Q&A で決まる（Claude が判定）",
+    "at": "2026-12-10T03:29:27.506Z",
+    "reflected": true
+  },
   "061-2": {
     "verdict": "ok",
     "note": "",
@@ -351,6 +357,12 @@
     "verdict": "ok",
     "note": "",
     "at": "2026-11-27T18:16:34.479Z",
+    "reflected": true
+  },
+  "CP14X17-4": {
+    "verdict": "ok",
+    "note": "確定規則・Q&A で決まる（Claude が判定）",
+    "at": "2026-12-10T03:29:27.506Z",
     "reflected": true
   },
   "CP14X18-4": {
@@ -771,6 +783,12 @@
     "verdict": "ok",
     "note": "「Aし、Bする」は同時（§4）。引くのは破棄後の一番上",
     "at": "2026-12-03T17:31:43.846Z",
+    "reflected": true
+  },
+  "010-1": {
+    "verdict": "ok",
+    "note": "確定規則・Q&A で決まる（Claude が判定）",
+    "at": "2026-12-10T03:29:27.506Z",
     "reflected": true
   },
   "012-1": {
