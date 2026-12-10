@@ -8,10 +8,12 @@
 //  - 合計1個だけの spread 選択には付かない（従来どおり盤面クリックで即決）
 //  - count:"all" では total／remaining が null（上限なし）
 //  - 選ぶ本人には届き、相手視点ではマスクされる（maskPendingChoiceForOpponent）
-import { act, assert, createGame, createInstance, getCard, resolveAction, runTurnStart, viewFor } from "./helpers"
+//  - 自動選択の分岐でソウルコアの確認が出たとき、再開アクションにここまでの内訳（spreadPicked）が残る
+import { act, assert, createGame, createInstance, enableSoulCore, getCard, resolveAction, runTurnStart, viewFor } from "./helpers"
 import type { GameState } from "./helpers"
 import type { EffectAction } from "../../server/src/type"
 import { coreZoneChoiceId } from "../../shared/rules"
+import { moveSoulCore } from "../../server/src/logic/soulCore"
 
 const BLOODY_RAIN = "BS02-094" // ブラッディレイン（相手はその中から2個をボイドに置く。part211 と同じ場面）
 const VANILLA = "BS01-002" // ロクケラトプス（バニラ）
@@ -113,6 +115,38 @@ console.log("=== 相手視点では coreSpread がマスクされる ===")
     resolveAction(s, "p1", createInstance(BLOODY_RAIN, s.turn, 1), bloodyRain)
     assert(viewFor(s, "p2").pendingChoice?.coreSpread !== undefined, "選ぶ本人（p2）には進捗が届く")
     assert(viewFor(s, "p1").pendingChoice?.coreSpread === undefined, "相手（p1）には進捗が届かない")
+}
+
+console.log("=== 自動選択でソウルコアの確認が出たとき、再開アクションにここまでの内訳が残る（#928 レビュー指摘） ===")
+{
+    // 場面：リザーブから1個取った後、候補がソウルコアの載ったスピリット1体だけになり自動選択へ。
+    // 自動選択の分岐でソウルコアの確認が出る。再開アクションには先に取ったリザーブ×1が残っていなければならない。
+    // この形では答えた後は自動で取り切るため選択待ちは出ない（候補が増えることはない）ので、
+    // 確認の待ちに載っている再開アクション自体を直接見る。
+    const s = setup("spread-progress-soul-resume")
+    enableSoulCore(s)
+    const spirit = s.players.p2.field.spirits[0]!
+    spirit.cores = 3
+    moveSoulCore(s.players.p2, { zone: "instance", instanceId: spirit.instanceId })
+    s.players.p2.reserve = 1
+    s.players.p2.trashCores = 0
+    const spiritId = spirit.instanceId
+    const action: EffectAction = { type: "removeCores", side: "opponent", from: ["field", "reserve"], to: "trash", target: "spread", count: 3 }
+    resolveAction(s, "p1", createInstance(AURA, s.turn, 1), action)
+    const reserveId = coreZoneChoiceId("reserve", "p2")
+    assert(s.pendingChoice?.coreSpread?.total === 3 && s.pendingChoice?.coreSpread?.remaining === 3, "total=3・remaining=3")
+    assert(act(s, "p1", { type: "resolveChoice", instanceId: reserveId }) === null, "1個目はリザーブから取る")
+    assert(s.players.p2.reserve === 0, "リザーブは1→0")
+    // 候補がスピリット1つだけになり自動選択へ。ソウルコアの確認が出る
+    const pc = s.pendingChoice
+    assert(pc !== null && pc.kind === "option" && (pc.prompt ?? "").includes("[ソウルコア]"), "ソウルコアの確認が出る")
+    const resumeAction = pc?.action as Extract<EffectAction, { type: "removeCores" }>
+    assert(resumeAction.spreadPicked?.[reserveId] === 1, "再開アクションに先に取ったリザーブ×1が残る")
+    assert(resumeAction.spreadPicked?.[spiritId] === undefined, "まだスピリットからは取っていない")
+    assert(act(s, "p2", { type: "resolveChoice", option: "[ソウルコア]は残す" }) === null, "ソウルコアは残すと答える")
+    assert(s.pendingChoice === null, "残りは自動でスピリットから取れて終わる")
+    assert(s.players.p2.field.spirits[0]!.cores === 2, "スピリットは4→2（ソウルコアを除く通常コア2個）")
+    assert(s.players.p2.reserve === 0 && s.players.p2.trashCores === 3, "リザーブ0・トラッシュ3")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1307）")

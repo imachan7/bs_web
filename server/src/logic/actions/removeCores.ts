@@ -847,11 +847,13 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         // どちらの陣営からでも選べるときは、奪う側の得になる相手側を優先する
         const oppSide = candidates.filter((c) => c.pid !== chooserPid)
         const picked = pickAutoSource(state, drainPid === undefined && oppSide.length > 0 ? oppSide : candidates, hurting)
-        const floorPay = picked.kind === "spirit" ? floorPayFor(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies }, picked.pid, picked.inst!, 1) : false
+        // 自動選択の確認で中断しても、ここまでに取った内訳（pickedRec）が再開側に残るよう共通の再開アクションにする
+        const resumeAction = { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies, spreadPicked: pickedRec }
+        const floorPay = picked.kind === "spirit" ? floorPayFor(ctx, resumeAction, picked.pid, picked.inst!, 1) : false
         if (floorPay === "asked") return
-        const vanishPay = picked.kind === "spirit" && floorPay !== true ? vanishPayFor(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies }, picked.pid, picked.inst!, 1) : undefined
+        const vanishPay = picked.kind === "spirit" && floorPay !== true ? vanishPayFor(ctx, resumeAction, picked.pid, picked.inst!, 1) : undefined
         if (vanishPay === "asked") return
-        const soul = picked.kind === "spirit" ? soulFor(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies }, picked.pid, picked.inst!, to) : false
+        const soul = picked.kind === "spirit" ? soulFor(ctx, resumeAction, picked.pid, picked.inst!, to) : false
         if (soul === "asked") return
         const taken = takeOneFromSource(ctx, picked, to, soul, floorPay === true, vanishPay)
         notePicked(picked, taken)
