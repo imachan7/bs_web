@@ -59,7 +59,7 @@
 
 ### 積んである作業（2026-11-29 ユーザー「やることに積んどこ」）
 
-- **②の継続効果の残り**：「〜できない」を付与する3枚（BS16-065・BS17-X03・BS19-033）を誘発から継続効果へ。形は `battleLockWhileBattling`（ebfbfb6c）。BP+ は済み（#801 と次の PR）
+- **②の継続効果の残り（Gemini に依頼中・ブランチ `refactor/grant-battle-lock`）**：「〜できない」を与える3枚（BS16-065・BS17-X03・BS19-033）の誘発の付与（`effectGrant`＋`timedEffect` `battleLock`）を、発生源の `globalConstraint` `battleLockWhileBattling`＋`ownBattler`（名前／【暴風】／系統「爪鳥」）に置き換える。「与える」を発生源の継続効果で表すので、受け取った側が効果をすべて失っても制限は残る（2026-12-10 ユーザー了承）
 - **入口の統一**（設計メモ `docs/design/UNIFY_ENTRY_PLAN.md`）：処理順の質問 A1・D1・C2・B1・B2・B3 の答え待ち（C1・C3 は確定規則で決まる）
 - **SD20・SD22・SD23 の「回復状態のものだけ疲労」の読み**：実装も同じ読みなら直す（lint の ng で6か所）
 - スマホのカード名の重なり（直し方の決定待ち）・効果の解決中に割り込まれたとき元の効果の通知を出し直すか
