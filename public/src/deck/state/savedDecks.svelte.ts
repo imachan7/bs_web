@@ -1,7 +1,9 @@
 // ブラウザ保存のデッキ。キーと形はロビー（ui/lobby.ts）と旧デッキ画面が読むので変えない
-import { deck, deckCards, replaceDeck } from "./deck.svelte"
+import { cardOf, deck, deckCards, nameLimit, replaceDeck } from "./deck.svelte"
 import { showToast } from "./toast.svelte"
 import { deleteDeckCover, getDeckCover, renameDeckCover, setDeckCover } from "../../ui/deckVisuals"
+import { validateImport } from "../logic/deckImport"
+import { planShelfImport, type DeckLinkEntry } from "../logic/deckLink"
 
 // 表紙カード変更をリアクティブに反映するためのカウンタ
 export const coverEpoch = $state({ n: 0 })
@@ -66,6 +68,47 @@ export function saveCurrentDeck(): void {
         else decks.push(entry)
     })
     showToast(overwritten ? `「${name}」を上書き保存しました` : `「${name}」を保存しました`)
+}
+
+// 棚への一括追加（リンク／文字列からの移行用 #943）。呼び出し側で検証してから渡す
+export function addSavedDecks(entries: DeckLinkEntry[]): void {
+    if (entries.length === 0) return
+    const now = new Date().toISOString()
+    update((decks) => {
+        for (const e of entries) decks.push({ name: e.name, cards: { ...e.cards }, updatedAt: now })
+    })
+}
+
+export interface ShelfImportReport {
+    added: string[]
+    skipped: string[]
+    renamed: { from: string; to: string }[]
+    errors: string[]
+}
+
+// リンク／文字列で受け取ったデッキを棚へまとめて足す（#943）
+// 1件ずつ validateImport を通し、通ったものだけを足す（1件の不正で全部は止めない）
+// 同名の扱いは planShelfImport（同じなら飛ばす・違えば「（2）」を付ける・上書きしない）
+export function importDecksToShelf(entries: DeckLinkEntry[]): ShelfImportReport {
+    const errors: string[] = []
+    const valid: DeckLinkEntry[] = []
+    for (const entry of entries) {
+        const r = validateImport({ name: entry.name, cards: entry.cards }, cardOf, nameLimit)
+        if (r.errors.length > 0) {
+            errors.push(...r.errors.map((m) => `「${entry.name}」: ${m}`))
+            continue
+        }
+        valid.push({ name: r.name, cards: r.cards })
+    }
+    const plan = planShelfImport(saved.list, valid)
+    addSavedDecks(plan.add)
+    const report: ShelfImportReport = { added: plan.add.map((d) => d.name), skipped: plan.skipped, renamed: plan.renamed, errors }
+    const parts = [`${report.added.length}件をマイデッキ棚に追加しました`]
+    if (report.skipped.length > 0) parts.push(`同じもの${report.skipped.length}件は飛ばしました`)
+    if (report.renamed.length > 0) parts.push(`${report.renamed.length}件は名前を変えて追加しました`)
+    showToast(parts.join("。"))
+    if (errors.length > 0) showToast(`${errors.length}件の問題があり、一部を追加できませんでした`)
+    return report
 }
 
 export function loadSaved(name: string): void {
