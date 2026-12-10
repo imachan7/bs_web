@@ -7,6 +7,7 @@ import { attachCardArt, cardImageUrl } from "../cardArt"
 import { activeConstraints, cantActByTimed, instCostCantAct, effectiveBp, hasGlobalConstraint, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost } from "../../../shared/rules"
 import { payingCardId, spendableNormals } from "./paying"
 import { coreAllocCanMove } from "./coreAllocSheet"
+import { plannedOf } from "./coreSpreadDock"
 import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbilities, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
 
 // スマホはカードの操作ボタンをカードに付けず、下の欄（ui/cardDock.ts）がここから読んで出す。カードに付けて CSS で隠すと、
@@ -432,6 +433,19 @@ export function fieldCardEl(
         }
         if (view.pendingChoice.candidates.includes(inst.instanceId)) {
             el.classList.add("targetable", "clickable")
+        }
+        // コア取り除き spread：ここから取った数（＋ドックでためた予定）をバッジで出す（#927）
+        const spread = view.pendingChoice.coreSpread
+        if (spread) {
+            const pickedN = spread.picked.find((p) => p.id === inst.instanceId)?.count ?? 0
+            const plannedN = plannedOf(ui, view.pendingChoice, inst.instanceId)
+            if (pickedN + plannedN > 0) {
+                const badge = document.createElement("div")
+                badge.className = "pay-badge spread-badge" + (plannedN > 0 ? " planned" : "")
+                badge.textContent = `−${pickedN + plannedN}`
+                cardActions(el).appendChild(badge)
+                if (pickedN > 0) el.classList.add("spread-picked")
+            }
         }
         // トグル選択・複数順次選択（pickTargets）で、いま選ばれているもの。
         // 順次選択では選択済みを candidates から外すため、candidates の外で判定する

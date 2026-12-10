@@ -3145,6 +3145,21 @@ body:has(#notice-banner:not(.hidden)) {
 #choice-options .pay-nav:has([data-skip-choice]) > button { flex: 2 1 0; }
 #choice-options .pay-nav:has([data-skip-choice]) > [data-skip-choice] { flex: 1 1 0; white-space: nowrap; }
 
+/* コア取り除き spread の内訳ドック（#927。ui/coreSpreadDock.ts） */
+#choice-options .core-spread { width: 330px; }
+#choice-options .core-spread .spread-dots { color: #ffb347; letter-spacing: 3px; font-size: 13px; }
+#choice-options .core-spread .spread-rest { font-size: 14px; color: #b8b8b8; white-space: nowrap; }
+#choice-options .core-spread .spread-rest b { font-size: 24px; color: #ffd97a; padding: 0 2px; }
+#choice-options .core-spread .spread-row .spread-src { flex: 1 1 auto; min-width: 0; text-align: left; white-space: normal; }
+#choice-options .core-spread .spread-row.picked { background: rgba(255, 179, 71, 0.12); border-radius: 6px; }
+#choice-options .core-spread .spread-plan-n { min-width: 1.6em; text-align: center; font-size: 15px; font-weight: 700; color: #ffb347; }
+#choice-options .core-spread .spread-plan-n.zero { color: #8a8a8a; }
+/* 盤面側の「ここから −N」バッジ。取り除き済みは左上、予定を含むときは色を変える */
+.pay-badge.spread-badge { top: -6px; left: -6px; right: auto; bottom: auto; background: #b3541e; color: #fff; pointer-events: none; }
+.pay-badge.spread-badge.planned { background: #6b5a26; }
+.card.spread-picked { outline: 3px solid #ffb347; outline-offset: 2px; }
+.mat-spread-badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; background: #b3541e; color: #fff; font-size: 11px; font-weight: 700; }
+
 /* アルティメットの縁：色と金が斜めに混ざる（案B。2026-11-29 ユーザー決定。見本は public/dev/ultimate-look.html）。
    fieldCard.ts がインラインで --frame を入れるので、上書きには !important が要る */
 .spirit-zone .card.ultimate { --frame: linear-gradient(135deg, var(--c-main) 0%, var(--c-main) 18%, #f6dc8a 30%, #a37a1f 38%, var(--c-main) 50%, var(--c-sub) 62%, #f6dc8a 74%, #a37a1f 82%, var(--c-sub) 100%) !important; border-width: 4px; }

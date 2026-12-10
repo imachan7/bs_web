@@ -282,6 +282,15 @@ export interface PendingChoice {
         handIndex: number
         cardId: string
     }
+    coreSpread?: {
+        // removeCores の target:"spread"（合計N個を好きな場所から1個ずつ取り除く）の進捗表示（#927）。
+        // 通常の kind:"target" 選択に進捗だけを添えるもので、解決の仕方は従来どおり1個ずつ。
+        // クライアントはこれを見て内訳ドック（ui/coreSpreadDock.ts）を描く。相手視点ではマスクする
+        total: number | null // 全体で取り除く個数。null＝count:"all"（上限なし）
+        remaining: number | null // この選択の時点で残っている個数（total が null のときは null）
+        to: "reserve" | "trash" | "void" | "life" // 行き先（表示用）
+        picked: { id: string; count: number }[] // ここまでに取り除いた取り元（候補 id＝instanceId か coreZoneChoiceId）と個数
+    }
     provocationUse?: {
         // 「相手のメインステップ終了時に使用できる」マジックの使用確認待ち（BS15-079プロボケイション）。
         // action は解決しない。選べばコストを払って使用し、選ばなければ何もせずアタックステップへ進む

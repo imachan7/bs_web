@@ -2036,6 +2036,18 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `coreIcon`（fn）：コアの画像。文字の高さに合わせるため大きさは CSS（.core-icon）で em 指定
 
+## public/src/ui/coreSpreadDock.ts
+
+- `CoreSpreadPlan`（型）
+- `spreadKeyOf`（fn）：予定がどの選択のものか（発生源カード＋全体個数＋行き先）。別の選択に切り替わったら予定は捨てる
+- `pickedOf`（fn）：ここまでにサーバー側で取り除き済みの数
+- `plannedOf`（fn）：ドックでためている予定の数（今の選択宛ての予定でなければ0）
+- `spreadPlanTotal`（fn）
+- `spreadSourceInfo`（fn）：取り元の表示名と、いま載っているコア数。ゾーンは[ソウルコア]を除いた通常コアの数
+- `stepSpreadPlan`（fn）：−／＋ や盤面クリックで予定を1つ動かす。押せない操作（候補外・0未満・取り元の残り超過・
+- `driveCoreSpread`（fn）：状態が届くたびに呼ぶ。spread の選択が終わっていたら予定を捨て、
+- `renderCoreSpreadDock`（fn）
+
 ## public/src/ui/deckShowcase.ts
 
 - `setShowcaseCards`（fn）

@@ -39,6 +39,7 @@ import { currentHoverCard, hideEffectTooltip, suppressEffectTooltip } from "./ui
 import { renderPayStageSheet, payStageHeading, effectSummonSheet } from "./ui/payStages"
 import { declineLabelOf } from "./ui/declineLabel"
 import { renderCoreAllocSheet, type CoreAlloc } from "./ui/coreAllocSheet"
+import { renderCoreSpreadDock } from "./ui/coreSpreadDock"
 import { payableFieldCores, payingIsCostOnly, payingNeed, payingRemaining, PayingState, exReductionSymbolsFor, ExReductionGroup, exReductionPickedIndices, payingCardId, payingAltPay, payingShinsokuAssistCandidates } from "./ui/paying"
 import { renderField } from "./ui/fieldCard"
 import { renderCardDock } from "./ui/cardDock"
@@ -210,6 +211,10 @@ export interface UiState {
     // 【烈神速】の配分画面で、置き先に移した数（ui/coreAllocSheet.ts）
     coreAlloc: CoreAlloc | null
     coreAllocOpen: boolean // 配分画面を広げているか（たたむと場のカードを隠さない）
+    // コア取り除き spread 選択のドックでためている「これから取る予定」（ui/coreSpreadDock.ts）。
+    // key は選択の同一性（発生源カード＋全体個数＋行き先）。選択が切り替わったら null に戻す
+    coreSpreadPlan: { key: string; counts: Record<string, number>; order: string[] } | null
+    coreSpreadAuto: boolean // 「確定する」を押して、予定をサーバーの選択へ自動で送っている途中か
     // バーストを再セットするときの確認待ち（既存のバーストはトラッシュへ送られるため確認をはさむ）
     burstResetConfirm: { handIndex: number } | null
 }
@@ -926,6 +931,10 @@ export function render(view: GameView, ui: UiState): void {
         show("choice-options", true)
     } else if (myPendingChoice?.distributeCores) {
         renderCoreAllocSheet(myPendingChoice, ui.coreAlloc ?? {}, ui.coreAllocOpen || window.innerWidth > 768, choiceOptionsEl)
+        show("choice-options", true)
+    } else if (myPendingChoice?.coreSpread) {
+        // コア取り除き spread の内訳ドック（#927。ui/coreSpreadDock.ts）
+        renderCoreSpreadDock(view, myPendingChoice, ui, choiceOptionsEl)
         show("choice-options", true)
     } else if (myPendingChoice && myPendingChoice.kind === "option" && myPendingChoice.stepper) {
         // 増減式（PendingChoice.stepper）：ボタンを options の数だけ並べる代わりに −／＋ で数を決める。
