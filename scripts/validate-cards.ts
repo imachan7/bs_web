@@ -267,12 +267,13 @@ function checkCostSetEffects(
                     "ownTrashFamilyCountAtLeast" in e.condition ||
                     "ownBurstSet" in e.condition ||
                     "ownUltimateAtLeast" in e.condition ||
-                    "ownFamilyCountAtLeast" in e.condition)
+                    "ownFamilyCountAtLeast" in e.condition ||
+                    "ownColorSpiritsAtLeast" in e.condition)
             )
         ) {
             add(
                 c.cardId,
-                `costMod mode:"set" の ${e.id ?? e.kind} の condition が ownNexusAtLeast / ownLifeAtMost / ownTrashFamilyCountAtLeast / ownBurstSet / ownUltimateAtLeast 形式ではない（costSetOverride が参照しないため絞り込みが無言で無視される）`,
+                `costMod mode:"set" の ${e.id ?? e.kind} の condition が ownNexusAtLeast / ownLifeAtMost / ownTrashFamilyCountAtLeast / ownBurstSet / ownUltimateAtLeast / ownFamilyCountAtLeast / ownColorSpiritsAtLeast 形式ではない（costSetOverride が参照しないため絞り込みが無言で無視される）`,
             )
         }
         if ("amount" in e) {
@@ -1027,9 +1028,10 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
                 const ok = (a["type"] === "destroy" && (((a["target"] === "self" || a["all"] === true || (a["side"] === "own" && typeof a["count"] === "number")) && !a["nexus"]) ||
                     (a["nexus"] === "only" && a["side"] === undefined && typeof a["count"] === "number" && a["filter"] === undefined && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["anySide"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["kindSwitch"] === undefined && a["levelFilter"] === undefined) ||
                     (!a["nexus"] && a["side"] === undefined && typeof a["count"] === "number" && a["anySide"] !== true && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["countPerOpponentTrashMagicColors"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["kindSwitch"] === undefined)))
+                    || (a["type"] === "exhaust" && typeof a["count"] === "number" && a["all"] !== true && a["anySide"] !== true && a["upTo"] !== true && a["nexus"] === undefined && a["nexusOnly"] !== true && a["target"] === undefined && a["side"] === undefined && a["chooserIsTarget"] !== true && a["budget"] === undefined && a["countCounter"] === undefined && a["countFromBofu"] !== true && a["viaKyoshu"] !== true && a["untilRefreshedCount"] === undefined && a["noRefreshUntilOwnEndSteps"] === undefined && a["excludeIds"] === undefined && a["excludeTarget"] !== true)
                     || (a["type"] === "return" && a["to"] === "deckBottom" && a["leaveCount"] === true)
                     || (a["type"] === "if" && (a["then"] as Record<string, unknown> | undefined)?.["type"] === "return")
-                if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:only,count:数} と return メンバー（return{to:deckBottom,leaveCount}・if の then の return） だけ書ける" })
+                if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:only,count:数}・相手側を選ぶ exhaust{count:数} と return メンバー（return{to:deckBottom,leaveCount}・if の then の return） だけ書ける" })
             }
         }
         for (const v of Object.values(r)) walk(v, cardId)

@@ -154,16 +154,36 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             }
             const anyNexus = CARDS.find((c) => c.type === "nexus")!
             putNexus(s, "p1", anyNexus, coresFor(anyNexus, 1))
+            // 【連鎖】の条件（ownColorSymbols）が action にあれば、その色のシンボルを持つ駒を置く
+            // （BS30-017-2。条件を満たさないと if が不成立で盤面が動かない）
+            const rensaColors = new Set<string>()
+            const collectRensaColors = (node: unknown): void => {
+                if (Array.isArray(node)) return node.forEach(collectRensaColors)
+                if (node === null || typeof node !== "object") return
+                for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+                    if (k === "ownColorSymbols" && typeof v === "string") rensaColors.add(v)
+                    collectRensaColors(v)
+                }
+            }
+            collectRensaColors(entry["action"])
+            for (const color of rensaColors) {
+                const helper = CARDS.find((c) => c.type === "spirit" && ((c as { symbol?: string[] }).symbol ?? []).includes(color))
+                if (helper) put(s, "p1", helper, coresFor(helper, 1))
+            }
 
             // 発生源を用意する（マジックは場に置けないので「このターンの間だけ貸す」）
+            let sourceInst: ReturnType<typeof createInstance> | undefined
             if (src.type === "magic") {
                 resolveAction(s, "p1", null, { type: "lendSelfThisTurn" }, undefined,
                     (src.colors ?? ["blue"]) as Color[], "magic", undefined, undefined, src.cardId)
             } else if (src.type === "nexus") {
-                putNexus(s, "p1", src, coresFor(src, activeLevel(src, entry)))
+                sourceInst = putNexus(s, "p1", src, coresFor(src, activeLevel(src, entry)))
             } else {
-                put(s, "p1", src, coresFor(src, activeLevel(src, entry)))
+                sourceInst = put(s, "p1", src, coresFor(src, activeLevel(src, entry)))
             }
+            // eventTargetIsSelf（「このスピリットが〜したとき」）は主体が発生源自身でないと発火しない
+            const fireSubject = entry["eventTargetIsSelf"] === true && sourceInst !== undefined ? { pid: "p1" as PlayerId, inst: sourceInst } : { pid: subjectPid, inst: subject }
+            if (/Exhausted/.test(event)) fireSubject.inst.isRested = true
             refreshLevelAsOverrides(s)
             s.battle = {
                 attackerInstanceId: subject.instanceId,
@@ -176,7 +196,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const causeInfo = event === "opponentSpiritExhaustedByOwnSpiritEffect"
                 ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
                 : undefined
-            fireFieldEventTriggers(s, "p1", event as never, { pid: subjectPid, inst: subject }, undefined,
+            fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
                 s.players.p2.field.spirits[0]?.instanceId, undefined, causeInfo)
             // 選択待ちは先頭で解消する
             for (let i = 0; i < 20 && s.pendingChoice; i++) {

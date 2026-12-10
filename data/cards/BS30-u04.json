@@ -1,0 +1,654 @@
+[
+  {
+    "cardId": "BS30-014",
+    "name": "シマリース",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 1,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2【スピリットソウル：緑】\n自分がアルティメットカードを召喚するとき、このスピリットに[緑](緑のシンボル1つ)を追加する。\nLv2『相手によるこのスピリットの破壊時』\nボイドからコア2個を自分のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS30-014-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "color": "green",
+        "count": 1,
+        "pick": {
+          "cardType": "ultimate"
+        }
+      },
+      {
+        "id": "BS30-014-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-015",
+    "name": "ウバタマン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green",
+      "blue"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのメインステップ』\nこのスピリットに青のシンボル1つを追加する。\n【連鎖：条件《青シンボル》】\n(自分の青シンボルがあるとき、下の効果を続けて発揮する)\n[青]：お互いの『このスピリットの召喚時』効果は発揮されない。",
+    "effects": [
+      {
+        "id": "BS30-015-e1",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "color": "blue",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BS30-015-e2",
+        "kind": "triggerSuppression",
+        "levels": [
+          1,
+          2
+        ],
+        "trigger": "onSummon",
+        "phase": "main",
+        "affectedSide": "both",
+        "kinds": [
+          "spirit"
+        ],
+        "keyword": "rensa",
+        "condition": {
+          "ownColorSymbolsAtLeast": {
+            "color": "blue",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-016",
+    "name": "ゴマダラ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\n相手がバーストをセットしているとき、さらに、ボイドからコア1個ずつを、このスピリット以外の自分の緑のスピリット/アルティメット2体に置く。",
+    "effects": [
+      {
+        "id": "BS30-016-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "opponentBurstSet": true
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 1,
+                "targets": 2,
+                "filter": {
+                  "color": "green",
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "excludeSelf": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-017",
+    "name": "槍使いのホーネッツ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 8,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\n【連鎖：条件《青シンボル》】\n(自分の青シンボルがあるとき、下の効果を続けて発揮する)\n[青]：『お互いのアタックステップ』で召喚されたとき、自分はデッキから2枚ドローする。その後、自分は手札1枚を破棄する。",
+    "effects": [
+      {
+        "id": "BS30-017-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS30-017-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "keyword": "rensa",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "eventTargetIsSelf": true,
+        "action": {
+          "type": "if",
+          "rensa": true,
+          "cond": {
+            "count": {
+              "ownColorSymbols": "blue"
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "draw",
+                "count": 2
+              },
+              {
+                "type": "discard",
+                "from": "hand",
+                "side": "own",
+                "count": 1
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-018",
+    "name": "生還者コウロコー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "護将",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2\nお互いのデッキは破棄されず、このスピリットは相手の効果で破壊されない。",
+    "effects": [
+      {
+        "id": "BS30-018-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "BS30-018-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "BS30-018-e3",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "destroy"
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-019",
+    "name": "神猫シロン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を疲労させることで、ボイドからコア1個を自分のスピリット/アルティメットに置く。",
+    "effects": [
+      {
+        "id": "BS30-019-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "opponent",
+            "count": 1
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-020",
+    "name": "獣殻人マキシムス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "殻人",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "自分の青のスピリットがいる間、手札にあるこのスピリットカードを召喚するとき、コスト3として扱う。\nLv2･Lv3『自分のアタックステップ』\n系統：「殻人」/「異合」を持つ自分のアルティメットがアタックしたとき、相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS30-020-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 3,
+        "scope": "self",
+        "condition": {
+          "ownColorSpiritsAtLeast": {
+            "color": "blue",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS30-020-e2",
+        "kind": "fieldEvent",
+        "event": "ownUltimateAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "selfMode": "source",
+        "subjectFilter": {
+          "family": [
+            "殻人",
+            "異合"
+          ]
+        },
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-X02",
+    "name": "剣殻皇アクティオン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "剣使",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "手札にあるこのスピリットカードは、系統：「剣刃」を持つ自分のブレイヴが召喚されたとき、コスト3として召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体とアルティメット1体を疲労させる。\n【合体時】Lv2『このスピリットの合体アタック時』\n相手のスピリット/アルティメット1体を疲労させる。\nその後、系統：「剣使」/「殻人」を持つ自分のアルティメット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BS30-X02-e1",
+        "kind": "freeSummonFromHandOnOwnSummoned",
+        "when": "braveSummoned",
+        "familyFilter": "剣刃",
+        "cost": 3,
+        "levels": null
+      },
+      {
+        "id": "BS30-X02-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "simultaneous",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "exhaust",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS30-X02-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "whileCombined": true,
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "refresh",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "ultimate"
+                ],
+                "family": [
+                  "剣使",
+                  "殻人"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

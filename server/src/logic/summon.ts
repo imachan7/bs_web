@@ -244,6 +244,12 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     if (!state.winner && stillOnField() && getCard(inst.cardId).type === "ultimate") items.push(...ownSummonedHandItems(state, pid, "ultimateSummoned"))
     // 【招雷】で召喚されたスピリットの『召喚時』と同じ列に並ぶ（BS25-063）
     if (!state.winner && stillOnField() && inst.summonedBy === "shorai") items.push(...ownSummonedHandItems(state, pid, "shoraiSummoned"))
+    // 自分のブレイヴが召喚されたとき（合体した状態＝ダイレクトブレイヴも含むので isOnFieldAnyZone で見る。
+    // stillOnField は spirits/ultimates だけなので合体ブレイヴを取りこぼす）。系統は引数で運ぶ（BS30-X02-1）
+    if (!state.winner && isOnFieldAnyZone(player, inst.instanceId) && getCard(inst.cardId).type === "brave") {
+        const families = getAllFamilies().filter((f) => spiritHasFamily(state, pid, inst, f))
+        items.push(...ownSummonedHandItems(state, pid, "braveSummoned", families))
+    }
     if (holdId !== undefined) holdDerived(state, holdId, items)
     else resolveInOrder(state, [...items, ...takeCostItems(state)], {
         skip: (i) => i.skip?.() === true,
@@ -335,6 +341,7 @@ export function summonFreeFromHandIndex(
     opts?: {
         payCost?: true
         paidAsIf?: number // payCost 併用：通常のコストのうち支払ったものとして扱う量（BS22-073）
+        costOverride?: number // payCost 併用：総コストの置き換え（「コスト◯として召喚できる」。軽減はさらに効く。BS30-X02-1）
         skipOnSummon?: true
         destroyAtBattleEnd?: true
         paySources?: PaySource[]
@@ -369,7 +376,7 @@ export function summonFreeFromHandIndex(
     // BS08帝竜騎サイクル）。支払い元はリザーブに加えて**フィールドのコア**も使える
     // （paySources。通常の召喚と同じ。2026-08-23 まではリザーブのみの簡略化で、
     // 盤面のコアでなら払えるカードが候補にすら出なかった＝利用者報告）
-    const fullCost = opts?.payCost && !isTriggerCounterFree(state, owner, opts.summonedBy) ? Math.max(0, effectiveCost(state, owner, card) - (opts.paidAsIf ?? 0)) : 0
+    const fullCost = opts?.payCost && !isTriggerCounterFree(state, owner, opts.summonedBy) ? Math.max(0, effectiveCost(state, owner, card, false, [], false, true, false, undefined, opts.costOverride) - (opts.paidAsIf ?? 0)) : 0
     const cost = opts?.costPaid ? 0 : fullCost
     const askCores = opts?.payCost === true && !opts.costPaid && opts.placeCores === undefined && opts.paySources === undefined && opts.braveTargetInstanceId === undefined && state.interactiveTargets
     const fromField = (opts?.paySources ?? []).reduce((sum, s) => sum + s.count, 0)
@@ -396,6 +403,7 @@ export function summonFreeFromHandIndex(
         ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
         ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
         ...(opts?.payCost ? { payCost: true as const, costPaid: true as const } : {}),
+        ...(opts?.costOverride !== undefined ? { costOverride: opts.costOverride } : {}),
         ...(opts?.declinable ? { declinable: true as const } : {}),
     }
     if (askCores && askSummonCores(state, owner, card, cost, resume, false, opts?.reserveOnly === true, opts?.declinable === true)) return

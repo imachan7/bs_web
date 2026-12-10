@@ -188,7 +188,9 @@ export type EffectDefTrigger =
     | {
           id: string
           kind: "freeSummonFromHandOnOwnSummoned" // 手札にあるこのカード自身の効果（「できる」＝任意）。きっかけの召喚の『召喚時』と同じ列に並ぶ。召喚条件は召喚の直前に判定する（ULTIMATE_PLAN A2）。同名が複数あれば1枚ずつ（Q19150）
-          when: "ultimateSummoned" | "shoraiSummoned" // ultimateSummoned＝自分のアルティメットが召喚されたとき／shoraiSummoned＝【招雷】で自分のスピリットが召喚されたとき
+          when: "ultimateSummoned" | "shoraiSummoned" | "braveSummoned" // ultimateSummoned＝自分のアルティメットが召喚されたとき／shoraiSummoned＝【招雷】で自分のスピリットが召喚されたとき／braveSummoned＝自分のブレイヴが召喚されたとき（合体した状態・スピリット状態のどちらも。BS30-X02-1）
+          familyFilter?: FamilyFilter // when:"braveSummoned" 用。召喚されたブレイヴの系統の絞り込み（配列＝OR）
+          cost?: number // 指定時は有償版：そのコストとして召喚できる（軽減はさらに効く。Q5251）。省略時はコストを支払わずに召喚できる
           levels: null
       }
     | {
@@ -241,6 +243,7 @@ export type EffectDefTrigger =
           id: string
           kind: "fieldEvent"
           event: FieldEvent // 既存のFieldEventを流用
+          keyword?: Keyword // 【連鎖】等のラベル（spiritHasLabeledKeyword が読む。BS30-017-2）
           levels: number[] | null
           vanishedBy?: "ownerAction" // anySpiritVanished 限定。消滅した個体の持ち主自身の行動（コストの支払い・自分の効果によるコア除去）による消滅だけ。維持コア割れ・相手の効果による消滅は含まない
           perDestroyed?: true // ownSpiritDestroyed | opponentSpiritDestroyed | anySpiritVanished 限定。同時破壊でも破壊体数ぶん発火（「1体につき」「すべて」用）。省略時は同時破壊グループにつき1回＝Q22359
