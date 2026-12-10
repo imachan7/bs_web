@@ -3,6 +3,7 @@ import type { GameView, PlayerId } from "../../../server/src/type"
 import { coreIcon } from "./coreIcon"
 import { markMillCount } from "./millCount"
 import { coreZoneChoiceId, canAwakenFromReserve } from "../../../shared/rules"
+import { plannedOf } from "./coreSpreadDock"
 import type { UiState } from "../renderer"
 
 const MAX_ICONS = 10
@@ -40,6 +41,17 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
         el.dataset.corezone = id
         el.classList.add("targetable", "clickable")
     }
+    // コア取り除き spread：このゾーンから取った数（＋ドックでためた予定）をバッジで出す（#927）
+    const spreadBadge = (el: HTMLElement | null, id: string) => {
+        const pc = view.pendingChoice
+        if (!el || !pc?.coreSpread || pc.pid !== view.you) return
+        const n = (pc.coreSpread.picked.find((p) => p.id === id)?.count ?? 0) + plannedOf(ui, pc, id)
+        if (n <= 0) return
+        const badge = document.createElement("span")
+        badge.className = "spread-badge mat-spread-badge"
+        badge.textContent = `−${n}`
+        el.appendChild(badge)
+    }
 
     const life = slotOf("life", side, "ライフ", String(p.life))
     life?.classList.add("mat-life")
@@ -57,6 +69,7 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
             if (ui.awakenTarget !== null && canAwakenFromReserve(view, view.you, awakenInst) && p.reserve >= 1) reserve.classList.add("targetable", "clickable")
         }
         mark(reserve, coreZoneChoiceId("reserve", pid))
+        spreadBadge(reserve, coreZoneChoiceId("reserve", pid))
     }
 
     const deck = slotOf("deck", side, "デッキ", "")
@@ -84,6 +97,7 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
         co.className = "mat-half"
         co.append(coreIcon(), `コア ${p.trashCores}`)
         mark(co, coreZoneChoiceId("trash", pid))
+        spreadBadge(co, coreZoneChoiceId("trash", pid))
         trash.append(cards, co)
     }
 

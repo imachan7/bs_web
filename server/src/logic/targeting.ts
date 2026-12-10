@@ -1,7 +1,7 @@
 // 効果の対象の選び方（候補の列挙・自動選択）と、プレイヤーへの選択待ち（pendingChoice）の発行
 import { canBeTargeted, isTrashWaiting } from "../../../shared/rules/waiting"
 import { isResisted, resolveAction } from "./EffectModules"
-import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId } from "../type"
+import type { CardInstance, CardType, Color, EffectAction, GameState, PendingChoice, PlayerId } from "../type"
 import { getCard, log, opponentOf, pushResumeFrames, suspend } from "./GameState"
 import { applyBothSidesRedirectToCandidates, bothSidesRedirectKeepPid } from "./triggers"
 import { currentRecordScope } from "./record"
@@ -336,6 +336,8 @@ export function requestChoice(
     chooserPid?: PlayerId,
     // kind:"option" 限定：選択肢を −／＋ の増減表示で出す（BS10-103グロウイングソード）
     stepper?: true,
+    // kind:"target" 限定：選択待ちに追加で載せる表示用メタデータ（coreSpread の進捗表示など）
+    extra?: Partial<PendingChoice>,
 ): void {
     if (kind === "option") {
         // 選択肢固定式：意図的な選択を必要とするため候補が1件でも自動選択しない。
@@ -377,6 +379,7 @@ export function requestChoice(
         optional,
         action,
         selfInstanceId: self ? self.instanceId : null,
+        ...(extra ?? {}),
         ...(chooserPid !== undefined && chooserPid !== pid ? { actorPid: pid } : {}),
     })
 }

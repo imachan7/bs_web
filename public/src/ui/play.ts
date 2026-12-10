@@ -12,6 +12,7 @@ import { magicTimingChoosable, magicUseTiming } from "../../../shared/magicTimin
 import { toggleDiscardPay, startChoicePaying, assignPayCore } from "./payInput"
 import { fillFromReserve } from "./payStages"
 import { stepCoreAlloc } from "./coreAllocSheet"
+import { stepSpreadPlan } from "./coreSpreadDock"
 import { view, ui, send, rerender, opponentOf } from "../main"
 
 // 器BM（BS13-043 鳥人イカロッシュ）／器BU（BS13-047 深海大帝ノーグ・デンス）：
@@ -550,6 +551,14 @@ export function tryResolveChoice(instanceId: string): boolean {
     // 【烈神速】の配分中：押したスピリット／アルティメット／ネクサスに1個置く（ui/coreAllocSheet.ts）
     if (view.pendingChoice.distributeCores?.destinations.includes(instanceId)) {
         ui.coreAlloc = stepCoreAlloc(view.pendingChoice, ui.coreAlloc ?? {}, instanceId, 1)
+        rerender()
+        return true
+    }
+    // コア取り除き spread のドックが出ている間は、盤面クリックも即送信せず予定にためる（#927）
+    if (view.pendingChoice.coreSpread) {
+        if (!view.pendingChoice.candidates.includes(instanceId)) return false
+        ui.coreSpreadPlan = stepSpreadPlan(view, view.pendingChoice, ui.coreSpreadPlan, instanceId, 1)
+        ui.coreSpreadAuto = false
         rerender()
         return true
     }

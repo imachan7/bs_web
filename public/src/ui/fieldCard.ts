@@ -7,6 +7,7 @@ import { attachCardArt, cardImageUrl } from "../cardArt"
 import { activeConstraints, cantActByTimed, instCostCantAct, effectiveBp, hasGlobalConstraint, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost } from "../../../shared/rules"
 import { payingCardId, spendableNormals } from "./paying"
 import { coreAllocCanMove } from "./coreAllocSheet"
+import { plannedOf } from "./coreSpreadDock"
 import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbilities, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
 
 // スマホはカードの操作ボタンをカードに付けず、下の欄（ui/cardDock.ts）がここから読んで出す。カードに付けて CSS で隠すと、
@@ -433,6 +434,30 @@ export function fieldCardEl(
         if (view.pendingChoice.candidates.includes(inst.instanceId)) {
             el.classList.add("targetable", "clickable")
         }
+        // コア取り除き spread：ここから取った数（＋ドックでためた予定）を残りの数で出す（#927）。
+        // スマホではコアの行の中に「→残り」を並べる（#928 レビュー 17:03）。「◆2 −1」だと
+        // カード幅 38px に入りきらず右下の色シンボルに当たり、予定の暗い黄土色も背景に沈んだ。
+        // 「→1」は文字数が少なくシンボルに当たらない。カードの外に出さないので隣や下の
+        // カードに隠れない。PC は従来どおり cardActions のバッジ
+        const spread = view.pendingChoice.coreSpread
+        if (spread) {
+            const pickedN = spread.picked.find((p) => p.id === inst.instanceId)?.count ?? 0
+            const plannedN = plannedOf(ui, view.pendingChoice, inst.instanceId)
+            if (pickedN + plannedN > 0) {
+                if (mobile.matches) {
+                    const delta = document.createElement("span")
+                    delta.className = "spread-core-delta" + (plannedN > 0 ? " planned" : "")
+                    delta.textContent = `→${inst.cores - (pickedN + plannedN)}`
+                    cores.appendChild(delta)
+                } else {
+                    const badge = document.createElement("div")
+                    badge.className = "pay-badge spread-badge" + (plannedN > 0 ? " planned" : "")
+                    badge.textContent = `−${pickedN + plannedN}`
+                    cardActions(el).appendChild(badge)
+                }
+                if (pickedN > 0) el.classList.add("spread-picked")
+            }
+        }
         // トグル選択・複数順次選択（pickTargets）で、いま選ばれているもの。
         // 順次選択では選択済みを candidates から外すため、candidates の外で判定する
         if (view.pendingChoice.selectedIds?.includes(inst.instanceId)) {
@@ -447,6 +472,29 @@ export function fieldCardEl(
     }
 
     if (isNexus) {
+        // コア取り除き spread：ここから取った数（＋ドックでためた予定）を残りの数で出す（#927）。
+        // スピリットと同じ見た目（→残り）で、リザーブ／トラッシュの印とそろえる（#928 方針変更）。
+        // スマホではコアの行の中に「→残り」を並べる（#928 レビュー 17:03）。カードの外に出さない。
+        // PC は従来どおり cardActions のバッジ
+        if (view.pendingChoice?.coreSpread && view.pendingChoice.pid === view.you && !payingForChoice) {
+            const spread = view.pendingChoice.coreSpread
+            const pickedN = spread.picked.find((p) => p.id === inst.instanceId)?.count ?? 0
+            const plannedN = plannedOf(ui, view.pendingChoice, inst.instanceId)
+            if (pickedN + plannedN > 0) {
+                if (mobile.matches) {
+                    const delta = document.createElement("span")
+                    delta.className = "spread-core-delta" + (plannedN > 0 ? " planned" : "")
+                    delta.textContent = `→${inst.cores - (pickedN + plannedN)}`
+                    cores.appendChild(delta)
+                } else {
+                    const badge = document.createElement("div")
+                    badge.className = "pay-badge spread-badge" + (plannedN > 0 ? " planned" : "")
+                    badge.textContent = `−${pickedN + plannedN}`
+                    cardActions(el).appendChild(badge)
+                }
+                if (pickedN > 0) el.classList.add("spread-picked")
+            }
+        }
         // ネクサスの起動能力（BS11-067 白き楯の長城Lv2＝コアを払ってバトル終了）。
         // 判定はスピリットと同じ共有層（activatableAbilities）に任せる
         if (isMine) {

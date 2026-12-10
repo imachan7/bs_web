@@ -59,12 +59,12 @@
 </div>
 
 <style>
-    .text { display: flex; flex-direction: column; gap: 8px; }
-    .title { display: flex; align-items: center; gap: 6px; font-weight: bold; flex-wrap: wrap; }
-    .meta { font-size: 12px; color: #aab; }
-    .effect { white-space: pre-wrap; font-size: 12px; line-height: 1.75; background: #26282e; border: 1px solid #33363d; border-radius: 8px; padding: 9px 10px; color: #ddd; }
+    .text { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+    .title { display: flex; align-items: center; gap: 6px; font-weight: bold; flex-wrap: wrap; overflow-wrap: anywhere; }
+    .meta { font-size: 12px; color: #aab; overflow-wrap: anywhere; }
+    .effect { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; font-size: 12px; line-height: 1.75; background: #26282e; border: 1px solid #33363d; border-radius: 8px; padding: 9px 10px; color: #ddd; }
     .effect-note { color: #8fd3ff; text-decoration: underline dotted; cursor: help; }
-    .note { font-size: 12px; padding: 6px 8px; border-radius: 6px; }
+    .note { font-size: 12px; padding: 6px 8px; border-radius: 6px; overflow-wrap: anywhere; }
     .note.unimplemented { background: #d44a4a33; border: 1px solid #d44a4a; }
     .note.partial { background: #d48a4a33; border: 1px solid #d48a4a; }
     .note.simplified { background: #d4c44a33; border: 1px solid #d4c44a; }
