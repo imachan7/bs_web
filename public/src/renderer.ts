@@ -880,10 +880,16 @@ export function render(view: GameView, ui: UiState): void {
     // 「お互い、アタックステップは行えず」（ルナティックシール）。サーバーも同じ判定で弾く
     // 先攻1ターン目と第2メインステップにはアタックステップが無い
     show("btn-attack-phase", myMainFree && !pendingChoiceActive && !isEndStepLocked(view, "attackStep") && !view.extraMainStep && !view.secondMainStep && view.turn > 1)
-    show(
-        "btn-end-turn",
-        myTurn && !view.battle && (view.phase === "main" || view.phase === "attack") && !pendingChoiceActive && !view.endTurnBlocked,
-    )
+    // ターン終了ボタンは「必ずアタック」で拒否される間も disabled で出したままにし、
+    // サーバーからの理由（validateEndTurn の戻り値そのまま）を近くに一言出す（#926）。
+    // title 属性だけにしない（スマホには hover が無い）。
+    const endTurnBlockedReason = view.endTurnBlockedReason ?? null
+    const showEndTurn = myTurn && !view.battle && (view.phase === "main" || view.phase === "attack") && !pendingChoiceActive
+    show("btn-end-turn", showEndTurn)
+    const endTurnButton = $("btn-end-turn") as HTMLButtonElement
+    endTurnButton.disabled = endTurnBlockedReason !== null
+    show("end-turn-blocked-reason", showEndTurn && endTurnBlockedReason !== null)
+    if (endTurnBlockedReason !== null) $("end-turn-blocked-reason").textContent = endTurnBlockedReason
     show(
         "btn-take-life",
         canDefend && !view.battle?.blockerInstanceId && !pendingChoiceActive && blockObligationReason(view, view.you) === null,

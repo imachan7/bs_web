@@ -417,7 +417,7 @@
     #action-buttons { flex-direction: column; gap: 6px; }
     /* 召喚・使用の途中（支払い・対象選択など「対象選択をやめる」が出ている間）と、下の欄を開いている間は、アタックステップへ・ターン終了を出さない。
        その場で押す場面がなく、狭い画面で欄や支払いのボタンの場所を取っていた（2026-11-24 ユーザー指摘） */
-    #game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden), #card-dock:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn) { display: none; }
+    #game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden), #card-dock:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason) { display: none; }
     #action-buttons button { padding: 8px 6px; font-size: 13px; width: 100%; white-space: normal; }
     /* 増減式の選択（置くコアの数など）。選択肢は画面下の横幅いっぱいに出すので「− 文面 ＋」を1行に並べ、−／＋ は押しやすい大きさにする
        （右の細い列に並べていたときは文面が −／＋ に重なって読めなかった。2026-11-24 ユーザー指摘） */
@@ -448,7 +448,7 @@
         z-index: 130;
     }
     /* 右の操作ボタンが1つも出ていないときは、欄を画面の右端まで広げる */
-    #game:not(:has(#action-buttons > :not(.hidden, #btn-attack-phase, #btn-end-turn))) #card-dock:not(.hidden) { right: 0; }
+    #game:not(:has(#action-buttons > :not(.hidden, #btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason))) #card-dock:not(.hidden) { right: 0; }
     #card-dock-zoom { grid-area: art; position: relative; padding: 0; border: 0; background: none; min-height: 0; }
     #card-dock-zoom:not([hidden]) { display: block; }
     #card-dock-art { display: block; height: 82px; aspect-ratio: 675 / 985; border-radius: 6px; }
