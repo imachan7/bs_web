@@ -216,67 +216,20 @@
    },
    {
     "id": "BS16-065-e2",
-    "kind": "effectGrant",
+    "kind": "globalConstraint",
     "levels": [
      2
     ],
-    "target": "ownAll",
-    "nameIncludes": "烈の覇王セイリュービ",
-    "granted": {
-     "trigger": "onBattleStart",
-     "action": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "battleLock",
-        "lock": "burst"
-       }
-      ],
-      "duration": "battle"
-     }
-    }
-   },
-   {
-    "id": "BS16-065-e3",
-    "kind": "effectGrant",
-    "levels": [
-     2
-    ],
-    "target": "ownAll",
-    "nameIncludes": "クマタカンウ",
-    "granted": {
-     "trigger": "onBattleStart",
-     "action": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "battleLock",
-        "lock": "burst"
-       }
-      ],
-      "duration": "battle"
-     }
-    }
-   },
-   {
-    "id": "BS16-065-e4",
-    "kind": "effectGrant",
-    "levels": [
-     2
-    ],
-    "target": "ownAll",
-    "nameIncludes": "バーバリ・チョウヒ",
-    "granted": {
-     "trigger": "onBattleStart",
-     "action": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "battleLock",
-        "lock": "burst"
-       }
-      ],
-      "duration": "battle"
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "either",
+     "ownBattler": {
+      "nameContains": [
+       "烈の覇王セイリュービ",
+       "クマタカンウ",
+       "バーバリ・チョウヒ"
+      ]
      }
     }
    }

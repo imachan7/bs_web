@@ -734,6 +734,6 @@ io.on("connection", (socket: Socket) => {
     })
 })
 
-server.listen(PORT, () => {
+server.listen(PORT, process.env.HOST, () => { // HOST 未指定なら全インターフェース（撮影用は 127.0.0.1 に絞る）
     console.log(`bs_web server: http://localhost:${PORT}`)
 })
