@@ -461,6 +461,20 @@ export function fieldCardEl(
     }
 
     if (isNexus) {
+        // コア取り除き spread：ここから取った数（＋ドックでためた予定）をバッジで出す（#927）。
+        // スピリットと同じ見た目（−N）で、リザーブ／トラッシュの印とそろえる（#928 方針変更）
+        if (view.pendingChoice?.coreSpread && view.pendingChoice.pid === view.you && !payingForChoice) {
+            const spread = view.pendingChoice.coreSpread
+            const pickedN = spread.picked.find((p) => p.id === inst.instanceId)?.count ?? 0
+            const plannedN = plannedOf(ui, view.pendingChoice, inst.instanceId)
+            if (pickedN + plannedN > 0) {
+                const badge = document.createElement("div")
+                badge.className = "pay-badge spread-badge" + (plannedN > 0 ? " planned" : "")
+                badge.textContent = `−${pickedN + plannedN}`
+                cardActions(el).appendChild(badge)
+                if (pickedN > 0) el.classList.add("spread-picked")
+            }
+        }
         // ネクサスの起動能力（BS11-067 白き楯の長城Lv2＝コアを払ってバトル終了）。
         // 判定はスピリットと同じ共有層（activatableAbilities）に任せる
         if (isMine) {

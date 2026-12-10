@@ -3167,13 +3167,15 @@ body:has(#notice-banner:not(.hidden)) {
 #choice-options .pay-nav:has([data-skip-choice]) > button { flex: 2 1 0; }
 #choice-options .pay-nav:has([data-skip-choice]) > [data-skip-choice] { flex: 1 1 0; white-space: nowrap; }
 
-/* コア取り除き spread の内訳ドック（#927。ui/coreSpreadDock.ts） */
+/* コア取り除き spread の帯＋一覧（#927。ui/coreSpreadDock.ts） */
 #choice-options .core-spread { width: 330px; }
-#choice-options .core-spread .spread-dots { color: #ffb347; letter-spacing: 3px; font-size: 13px; }
-#choice-options .core-spread .spread-rest { font-size: 14px; color: #b8b8b8; white-space: nowrap; }
-#choice-options .core-spread .spread-rest b { font-size: 24px; color: #ffd97a; padding: 0 2px; }
+/* 帯の「何を・何個」：選んだ数／選ぶ数を大きく（#928 方針変更） */
+#choice-options .core-spread .spread-count { font-size: 14px; color: #b8b8b8; white-space: nowrap; }
+#choice-options .core-spread .spread-count b { font-size: 24px; color: #ffd97a; padding: 0 2px; }
+/* 帯の「▴ 一覧」：見出しの右に小さく置く（core-alloc-toggle と同じ） */
+#choice-options .core-spread .spread-toggle { margin-left: auto; flex: none; min-height: 36px; padding: 0 10px; white-space: nowrap; }
 #choice-options .core-spread .spread-row .spread-src { flex: 1 1 auto; min-width: 0; text-align: left; white-space: normal; }
-/* spread の一覧だけを中でスクロールさせ、見出し（あとN個）とボタン行は常時表示（#928 レビュー。
+/* spread の一覧だけを中でスクロールさせ、帯（見出し＋ボタン行）は常時表示（#928 レビュー。
    取り元7つでシートが画面下にはみ出し「確定する」が見えなくなった）。一覧以外は縮ませない */
 #choice-options .core-spread > .pay-meter,
 #choice-options .core-spread > .pay-hint,
@@ -3184,6 +3186,9 @@ body:has(#notice-banner:not(.hidden)) {
        その中の #choice-options は padding 20px + border 3px を足すので、シートは 100vh - 50px まで。
        これより高いと #choice-options の中でシートの下（案内・「確定する」）が切れる（#928 レビュー） */
     #choice-options .core-spread { max-height: calc(100vh - 50px); }
+    /* 帯だけのときは入れ物を下端に寄せ、場に重ならないようにする（#928 方針変更）。
+       一覧を開いたときだけ上へ伸ばす。#choice-options .pay-sheet の top: 8px より詳細度を上げて上書きする */
+    #action-buttons-container:has(#choice-options .core-spread.spread-closed) { top: auto; bottom: 18px; }
 }
 #choice-options .core-spread .spread-row.picked { background: rgba(255, 179, 71, 0.12); border-radius: 6px; }
 #choice-options .core-spread .spread-plan-n { min-width: 1.6em; text-align: center; font-size: 15px; font-weight: 700; color: #ffb347; }

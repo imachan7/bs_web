@@ -515,13 +515,13 @@ const SCENES = [
       await sleep(300)
     },
   },
-  // spread の内訳ドック（#928）：相手のブラッディレインで自分のスピリット6体＋リザーブから2個選ぶ。リザーブを1回押して1個を予定に入れたところ。
-  // 取り元7つで、PC では一覧だけが中でスクロールし「確定する」が見える／同名（オードラン×2・マッドーロ×2）には場の位置が付く／
-  // スマホでは −／＋ が縦にそろう
+  // spread の帯＋一覧（#928）：相手のブラッディレインで自分のスピリット6体＋ネクサス＋リザーブから2個選ぶ。
+  // 最初は帯だけ（「ブラッディレイン：コアを取り除く 1 / 2 個」）。場を2回押して 2 / 2 にする
+  // （スピリット1回＋ネクサス1回。両方に −1 のバッジが出る）。一覧は「▴ 一覧」で開く
   {
-    id: "spread7", name: "18 spread ドック（7取り元・1個予定）", turn: "opp",
+    id: "spread7", name: "18 spread 帯（8取り元・2個予定）", turn: "opp",
     board: () => ({
-      me: base({ reserve: 5, trashCores: 0, field: { spirits: spirits(6, 0, 2), nexuses: [] } }),
+      me: base({ reserve: 5, trashCores: 0, field: { spirits: spirits(6, 0, 2), nexuses: [{ cardId: NEXUS, cores: 2 }] } }),
       opp: base({ reserve: 6, hand: ["BS02-094", GRIP], field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
     }),
     run: async (c) => {
@@ -530,13 +530,16 @@ const SCENES = [
       await pressOpt(c.B, "この支払いで確定")
       await pressOpt(c.B, "メイン効果を使う")
       await waitSel(c.A, "#choice-options .core-spread")
-      await clickSel(c.A, "#mat-reserve-self[data-corezone]", 800)
+      // 場を2回押して 2 / 2 にする（スピリット1回＋ネクサス1回）
+      await clickSel(c.A, "#my-spirits .card", 800)
+      await clickSel(c.A, "#my-nexuses .card", 800)
       await waitSel(c.A, "#choice-options .core-spread")
     },
   },
-  // 15体の場＋リザーブから6個選ぶ（ブラッディレインは合計20以上で6個）。一覧が長くても「確定する」が見えること
+  // 15体の場＋リザーブから6個選ぶ（ブラッディレインは合計20以上で6個）。帯だけのときも
+  // 「確定する」が見えること（一覧は「▴ 一覧」で開く）
   {
-    id: "spreadMany", name: "18b spread ドック（16取り元・15体）", turn: "opp",
+    id: "spreadMany", name: "18b spread 帯（16取り元・15体）", turn: "opp",
     board: () => ({
       me: base({ reserve: 5, trashCores: 0, field: { spirits: spirits(15, 0, 2), nexuses: [] } }),
       opp: base({ reserve: 6, hand: ["BS02-094", GRIP], field: { spirits: spirits(2, 0, 2), nexuses: [] } }),

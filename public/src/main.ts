@@ -128,7 +128,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
 
 
 export let view: GameView | null = null
-export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, magicTimingSelect: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, burstResetConfirm: null, abilitySelect: null }
+export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, magicTimingSelect: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
 let activeTrashTab: "mine" | "opp" = "mine"
 let activeTegamotoTab: "mine" | "opp" = "mine"
 let lastErrorText: string = ""
@@ -1121,6 +1121,12 @@ async function init(): Promise<void> {
         // 「確定する」で自動送信を始め、続きは状態が届くたびに driveCoreSpread が送る
         const pcSpread = view?.pendingChoice
         if (pcSpread?.coreSpread && pcSpread.pid === view?.you) {
+            // 帯の「▴ 一覧」／「▾ 一覧」：一覧の開閉だけ（予定は動かさない）
+            if (closestData(e, "data-spread-toggle")) {
+                ui.coreSpreadOpen = !ui.coreSpreadOpen
+                rerender()
+                return
+            }
             const stepSpread = closestData(e, "data-spread-step")
             if (stepSpread) {
                 ui.coreSpreadPlan = stepSpreadPlan(view, pcSpread, ui.coreSpreadPlan, String(stepSpread.dataset.spreadStep), Number(stepSpread.dataset.delta))

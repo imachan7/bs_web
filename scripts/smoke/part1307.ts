@@ -14,7 +14,7 @@ import type { GameState } from "./helpers"
 import type { EffectAction } from "../../server/src/type"
 import { coreZoneChoiceId } from "../../shared/rules"
 import { moveSoulCore } from "../../server/src/logic/soulCore"
-import { spreadRowLabels } from "../../public/src/ui/coreSpreadDock"
+import { spreadDoneCount, spreadSourceInfo, stepSpreadPlan } from "../../public/src/ui/coreSpreadDock"
 import { setCardDb } from "../../public/src/renderer"
 import { loadAllCards } from "../../data/loadCards"
 
@@ -152,32 +152,28 @@ console.log("=== 自動選択でソウルコアの確認が出たとき、再開
     assert(s.players.p2.reserve === 0 && s.players.p2.trashCores === 3, "リザーブ0・トラッシュ3")
 }
 
-console.log("=== 同名の取り元には場の並び位置が付く（#928 レビュー） ===")
+console.log("=== 帯の数（取った数＋予定）は picked＋plan の合計／行の名前には位置を付けない（#928 方針変更） ===")
 {
-    // spreadRowLabels は renderer の master（カード名）を使うので、smoke でもカード DB を入れる（part122 と同じ）
+    // spreadSourceInfo は renderer の master（カード名）を使うので、smoke でもカード DB を入れる（part122 と同じ）
     setCardDb(loadAllCards())
-    const s = setup("spread-progress-dup-names")
-    // p2 の場：オードラン2体＋マッドーロ1体（レビューと同じ並び）。p1 の場にもオードラン2体（相手の場の表記確認用）
-    const ODRAN = "SD06-001" // オードラン
-    const MADURO = "BS17-010" // マッドーロ
-    assert(getCard(ODRAN).name === "オードラン" && getCard(MADURO).name === "マッドーロ", "同名確認用のカード名")
-    s.players.p2.field.spirits = []
-    s.players.p2.field.spirits.push(createInstance(ODRAN, s.turn, 2), createInstance(ODRAN, s.turn, 2), createInstance(MADURO, s.turn, 2))
-    s.players.p1.field.spirits = []
-    s.players.p1.field.spirits.push(createInstance(ODRAN, s.turn, 2), createInstance(ODRAN, s.turn, 2))
+    const s = setup("spread-progress-strip-count")
     resolveAction(s, "p1", createInstance(BLOODY_RAIN, s.turn, 1), bloodyRain)
     const pc = s.pendingChoice
     assert(pc !== null && pc.pid === "p2", "選ぶのは p2")
-    const labels = spreadRowLabels(viewFor(s, "p2"), pc?.candidates ?? [])
-    const [od1, od2, md] = s.players.p2.field.spirits.map((sp) => labels.get(sp.instanceId))
-    assert(od1 === "オードラン（左から1体目）", `同名1体目は位置付き：${od1}`)
-    assert(od2 === "オードラン（左から2体目）", `同名2体目は位置付き：${od2}`)
-    assert(md === "マッドーロ", `単独の名前には位置が付かない：${md}`)
-    // 相手の場の同名は「相手の」付き
-    const oppLabels = spreadRowLabels(viewFor(s, "p2"), s.players.p1.field.spirits.map((sp) => sp.instanceId))
-    const [ood1, ood2] = s.players.p1.field.spirits.map((sp) => oppLabels.get(sp.instanceId))
-    assert(ood1 === "相手のオードラン（左から1体目）", `相手の同名1体目：${ood1}`)
-    assert(ood2 === "相手のオードラン（左から2体目）", `相手の同名2体目：${ood2}`)
+    if (pc === null) throw new Error("spread の選択が出ていない")
+    const view = viewFor(s, "p2")
+    const spiritId = s.players.p2.field.spirits[0]!.instanceId
+    assert(spreadDoneCount(pc, null) === 0, "まだ何も取っていない")
+    assert(spreadSourceInfo(view, spiritId)?.label === "ロクケラトプス", "行の名前はカード名だけ（位置なし）")
+    const plan = stepSpreadPlan(view, pc, null, spiritId, 1)
+    assert(spreadDoneCount(pc, plan) === 1, "スピリットに1個予定で 1")
+    assert(act(s, "p2", { type: "resolveChoice", instanceId: spiritId }) === null, "1個目はスピリットから取る")
+    const pc2 = s.pendingChoice
+    assert(pc2 !== null, "まだ1個残っている")
+    if (pc2 === null) throw new Error("spread の選択が終わってしまった")
+    assert(spreadDoneCount(pc2, null) === 1, "取った1個が picked に残る")
+    const plan2 = stepSpreadPlan(viewFor(s, "p2"), pc2, null, coreZoneChoiceId("reserve", "p2"), 1)
+    assert(spreadDoneCount(pc2, plan2) === 2, "リザーブに1個予定で合計 2")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1307）")

@@ -396,6 +396,8 @@
     .card .alloc-step { display: none; }
     /* たたむ／広げるは見出しの右に小さく置く（欄のボタンの横幅いっぱいが効いて、文字が欄の外に押し出されていた） */
     #choice-options .core-alloc .core-alloc-toggle { width: auto; flex: none; padding: 0 12px; white-space: nowrap; }
+    /* spread の帯の「▴ 一覧」も見出しの右に小さく置く（core-alloc-toggle と同じ） */
+    #choice-options .core-spread .spread-toggle { width: auto; flex: none; padding: 0 12px; white-space: nowrap; }
     #choice-options .pay-no-reserve { text-align: center; }
     .display-settings .mobile-only { display: block; }
 

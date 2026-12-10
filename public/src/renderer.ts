@@ -215,6 +215,7 @@ export interface UiState {
     // key は選択の同一性（発生源カード＋全体個数＋行き先）。選択が切り替わったら null に戻す
     coreSpreadPlan: { key: string; counts: Record<string, number>; order: string[] } | null
     coreSpreadAuto: boolean // 「確定する」を押して、予定をサーバーの選択へ自動で送っている途中か
+    coreSpreadOpen: boolean // spread の帯で一覧を開いているか（最初は帯だけ）
     // バーストを再セットするときの確認待ち（既存のバーストはトラッシュへ送られるため確認をはさむ）
     burstResetConfirm: { handIndex: number } | null
 }
