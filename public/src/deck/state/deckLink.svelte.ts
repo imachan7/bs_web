@@ -1,7 +1,8 @@
 // リンク（#d= / #ds=）と貼り付け文字列からのデッキ読み込み（#943）。結果の表示は linkImportResult に集め、DeckIo が出す
-// 読み込みはすべて棚への追加（上書きしない）。#d= も #ds= と同じく planShelfImport で棚へ足し、編集中のデッキには触らない
-import { importDecksToShelf } from "./savedDecks.svelte"
-import { decodeDeckString, extractDeckLinkPayload, type DeckLinkEntry } from "../logic/deckLink"
+// 読み込みはすべて棚への追加（上書きしない）。#d= も #ds= と同じく planShelfImport で棚へ足し、
+// 足した（同じものが棚にあればそれの）先頭のデッキを編集中のデッキとして開く（2026-12-10 ユーザー指示）
+import { importDecksToShelf, loadSaved, saved } from "./savedDecks.svelte"
+import { decodeDeckString, extractDeckLinkPayload, sameDeckCards, type DeckLinkEntry } from "../logic/deckLink"
 
 export const linkImportResult = $state<{ errors: string[]; warnings: string[] }>({ errors: [], warnings: [] })
 
@@ -44,9 +45,13 @@ export async function importFromDeckLinkText(text: string, opts: { confirmShelf:
     }
     // #d= は先頭の1件だけを棚へ足す（#ds=・文字列そのままは全部）
     const targets = found.kind === "d" ? [entries[0]!] : entries
-    if (opts.confirmShelf && !confirm(`${targets.length}件のデッキをマイデッキ棚に追加しますか？`)) return false
+    if (opts.confirmShelf && !confirm(`${targets.length}件のデッキをマイデッキ棚に追加して、「${targets[0]!.name}」を開きますか？`)) return false
     const report = importDecksToShelf(targets)
     setResult(report.errors, [])
+    // 名前が重なって「（2）」を付けた／同じものがあって飛ばした場合も、中身が同じ棚のデッキを開く
+    const first = targets[0]!
+    const opened = saved.list.find((d) => (d.name === first.name || d.name.startsWith(`${first.name}（`)) && sameDeckCards(d.cards, first.cards))
+    if (opened) loadSaved(opened.name)
     return report.errors.length === 0
 }
 
