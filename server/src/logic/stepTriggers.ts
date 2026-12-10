@@ -55,7 +55,6 @@ export function fireBattleWonTriggers(
             if (effect.selfOnly && inst.instanceId !== winnerInst.instanceId && !hostsOf(state.players[winnerPid], inst).some((h) => h.instanceId === winnerInst.instanceId)) continue
             // lentOnly：仮想発生源からのみ有効（実在カードが同じエントリを持っても恒久化させない）
             if (effect.lentOnly && !isVirtualSource(inst)) continue
-            if (effect.whileCombined && !instIsCombined(inst)) continue
             if (!entryActive(state, winnerPid, inst, effect, level)) continue
             if (effect.turn === "own" && winnerPid !== state.turnPlayer) continue
             if (effect.turn === "opponent" && winnerPid === state.turnPlayer) continue

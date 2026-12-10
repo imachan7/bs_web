@@ -1327,7 +1327,8 @@
     "levels": null,
     "whileCombined": true,
     "constraint": {
-     "type": "braveCostZero",
+     "type": "braveCostAs",
+     "value": 0,
      "selfOnly": true,
      "unlessHostHasXU": true
     }

@@ -599,7 +599,7 @@ const returnToHandEachHeavyArmorColorHandler: ActionHandler<"returnToHandEachHea
     const { state, owner, self, srcColors, srcType } = ctx
     if (!self) return
     // remainingColors：選択待ちで中断したときの再開スタック用（cards.jsonには書かない。destroyOnePerCostと同型）
-    const colors = action.remainingColors ?? heavyArmorColorsOf(self)
+    const colors = action.remainingColors ?? heavyArmorColorsOf(self, state)
     for (let i = 0; i < colors.length; i++) {
         const color = colors[i]
         if (color === undefined) continue

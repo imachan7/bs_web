@@ -28,7 +28,6 @@ export function summonPayOffOptions(board: Board, pid: PlayerId, cardId: string)
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "summonPayOff") continue
             if (!entryActive(board, pid, source, effect, level)) continue
-            if (effect.whileCombined === true && bravesOf(player, source).length === 0) continue
             if (effect.phaseTurn && (effect.phaseTurn.phase !== board.phase || (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer))) continue
             if (!cardMatchesSummonPick(summoned, effect.pick)) continue
             // 待機状態・疲労状態のカードは疲労できない（RULES_BATSPI_WIKI §1）

@@ -500,6 +500,7 @@ export type EffectDefContinuous =
           id: string
           kind: "ultimateSymbolAs"
           levels: number[] | null
+          whileCombined?: true // 【合体時】限定（CP14-X17-3。continuous.ts の entryActive が見る）
           familyFilter?: FamilyFilter // 省略＝自分のアルティメットすべて（P14-X02）
           colorFilter?: Color // 対象のアルティメットの色。省略＝すべての色（BS30-041-3「自分の赤のアルティメット」）
           color: Color

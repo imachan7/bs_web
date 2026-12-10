@@ -30,6 +30,7 @@ import type { KeywordInfo } from "../../../shared/rules"
 import type { Keyword } from "../types/keyword"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { grantReaches } from "../../../shared/rules/lend"
+import { isCombinedAttackEntry } from "../../../shared/rules/effectHeading"
 import { isTriggerSuppressed, triggerStopped } from "../../../shared/rules/triggerSuppression"
 export { isTriggerSuppressed }
 import {
@@ -258,6 +259,9 @@ export function fireTrigger(
         // 『このスピリットの**合体アタック時**』もこの形で表す（＝ブレイヴが付いているときだけの『アタック時』。
         // 2026-08-25 ユーザー確認）
         if (!entryActive(state, owner, src, effect, src === selfInstance ? level : currentLevel(src).level)) return false
+        // 『合体アタック時』は合体していないとそのタイミング自体が起きない。combinedEffectsUsable の
+        // 付与（BS30-X08-4）で【合体時】ゲートが通っても発火しない（Q20532）
+        if (isCombinedAttackEntry(effect) && !instIsCombined(selfInstance)) return false
         // 【合体時】の色条件（X008）。ホストは selfInstance 側（合体スピリットは1体）
         if (
             effect.kind === "triggered" &&

@@ -5,7 +5,7 @@ import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { takeFromTrash } from "./zones/trash"
 import { coreRemovalAllowed } from "./coreGate"
 import { removeCores } from "./coreRemoval"
-import { entryActive } from "../../../shared/rules/effectStop"
+import { entryActive, hasCombinedEffectsUsable } from "../../../shared/rules/effectStop"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { noteCoverage, noteGrantedFrom, noteKeyword } from "../../../shared/coverage"
 import { summonSurcharge } from "../../../shared/cost"
@@ -841,7 +841,7 @@ function tryReviveOnDestroy(
         // 器AI：byBattleVsArmorColorの【重装甲】版（BS13-067光導く巨塔）
         if (when.byBattleVsHeavyArmorColor) {
             const attackerColors = context?.battle?.attackerColors
-            if (attackerColors === undefined || !hasHeavyArmorAgainst(inst, attackerColors)) return false
+            if (attackerColors === undefined || !hasHeavyArmorAgainst(inst, attackerColors, state)) return false
         }
         if (when.byBattle && context?.battle === undefined) return false
         if (
@@ -1498,7 +1498,7 @@ function tryReviveOnDestroy(
         if (effect.kind !== "reviveOnDestroy") continue
         if (effect.scope !== "self") continue
         // スピリットの【合体時】：合体していなければ働かない（ブレイヴ側の合体時は下のホスト経由の走査が持つ）
-        if (effect.whileCombined && getCard(inst.cardId).type !== "brave" && !state.players[ownerPid].field.combinedBraves.some((b) => hostsOf(state.players[ownerPid], b).some((h) => h.instanceId === inst.instanceId))) continue
+        if (effect.whileCombined && getCard(inst.cardId).type !== "brave" && !state.players[ownerPid].field.combinedBraves.some((b) => hostsOf(state.players[ownerPid], b).some((h) => h.instanceId === inst.instanceId)) && !hasCombinedEffectsUsable(state, ownerPid, inst)) continue
         if (tryEffect(effect, getCard(inst.cardId).name)) return true
     }
 

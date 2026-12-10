@@ -1017,7 +1017,8 @@
      5
     ],
     "constraint": {
-     "type": "braveCostZero"
+     "type": "braveCostAs",
+     "value": 0
     }
    },
    {
@@ -1474,7 +1475,8 @@
        "type": "timedEffect",
        "content": [
         {
-         "type": "braveCostZero"
+         "type": "braveCostAs",
+         "value": 0
         }
        ],
        "duration": "effect",

@@ -21,6 +21,7 @@ import { grantedColorsOf, instanceSymbolColors, instanceSymbolCount } from "./sy
 import { LABELED_KEYWORDS, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { cardNameContains, instMatchesCostFilter, matchesTarget } from "./targetFilter"
 import { extraCombineAllowed } from "./braveExtraCombine"
+import { combinedGateOk } from "./effectStop"
 
 // ---- キーワード ----
 
@@ -473,7 +474,7 @@ export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardIn
             if (effect.kind !== "colorlessGrant") continue
             // ブロック側が無色になるのは「バトルしている間」の書き方だけ（whileAttacking は宣言した側のみ）
             if (role === "blocker" && effect.whileBattling !== true) continue
-            if (!effectActiveOn(src, effect, currentLevel(src).level)) continue
+            if (!effectActiveAtLevel(effect.levels, currentLevel(src).level) || !combinedBraveEntryOk(src, effect) || !combinedGateOk(board, pid, src, effect)) continue
             // 合体中のブレイヴの「このスピリット」は合体スピリット（ホスト）
             const hit =
                 effect.target === "self"

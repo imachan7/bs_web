@@ -285,7 +285,6 @@ export function hasMagicRestriction(
                 if (effect.kind !== "magicRestriction") continue
                 if (effect.restriction !== restriction) continue
                 if (handIgnoresBan(board, usingPid, fromHand, ownerPid, card(source.cardId).type)) continue
-                if (effect.whileCombined === true && !instIsCombined(source)) continue
                 if (!entryActive(board, ownerPid, source, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
@@ -994,7 +993,6 @@ function opponentMagicCostIncrease(board: Board, usingPid: PlayerId, cardData: C
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "opponentMagicCostIncrease") continue
                 if (!entryActive(board, ownerPid, source, effect, level)) continue
-                if (effect.whileCombined === true && !instIsCombined(source)) continue
                 noteCoverage(effect, "globalConstraint")
                 total += effect.constraint.amount
             }
