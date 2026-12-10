@@ -1866,8 +1866,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/deck/logic/deckLink.ts
 
 - `DeckLinkEntry`（型）
-- `encodeDeckString`（fn）：デッキの配列をリンク／文字列の形にする
-- `decodeDeckString`（fn）：リンク／文字列をデッキの配列に戻す。形がおかしければ Error を投げる（呼び出し側で理由を表示する）
+- `encodeDeckString`（fn）：デッキの配列をリンク／文字列の形にする（版 "2." で出す）
+- `decodeDeckString`（fn）：リンク／文字列をデッキの配列に戻す（版 "1." と "2." の両方を読む）。
 - `extractDeckLinkPayload`（fn）：貼られたテキストからリンクの種類と中身を取り出す。リンク（#d= / #ds= つき）でも文字列そのままでもよい
 - `sameDeckCards`（fn）：カード構成が同じか（cardId と枚数の組が一致するか）
 - `ShelfImportPlan`（型）
