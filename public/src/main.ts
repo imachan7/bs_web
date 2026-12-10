@@ -6,6 +6,7 @@ import { effectiveCost } from "../../shared/cost"
 import { attachCardArt, installSecretCardArt, preloadCardArt } from "./cardArt"
 import { onPaySoulCoreToggle, onPayStageClick, openBravePay, openEffectSummonPay, openEffectSummonScreen, installPayStages } from "./ui/payStages"
 import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
+import { driveCoreSpread, stepSpreadPlan } from "./ui/coreSpreadDock"
 import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbolsFor, payingCardId, payingIsCostOnly, payingRemaining } from "./ui/paying"
 import { setupEffectTooltip } from "./ui/tooltip"
 import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores } from "../../shared/rules"
@@ -127,7 +128,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
 
 
 export let view: GameView | null = null
-export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, magicTimingSelect: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, burstResetConfirm: null, abilitySelect: null }
+export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, magicTimingSelect: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
 let activeTrashTab: "mine" | "opp" = "mine"
 let activeTegamotoTab: "mine" | "opp" = "mine"
 let lastErrorText: string = ""
@@ -545,11 +546,14 @@ onGame("state", (v: GameView) => {
     if (costPay && !choosingLv && ui.payMode === "auto" && me.reserve - (me.soulCore?.zone === "reserve" ? 1 : 0) >= costPay.need + (costPay.keep ?? 0)) {
         send({ type: "resolveChoice", option: costPay.keepByOption !== undefined ? pcOptions[0] ?? "支払う" : "支払う" })
     }
+    // コア取り除き spread のドック：選択が終わっていたら予定を捨て、自動送信中なら次の1個を送る（#927）
+    driveCoreSpread(v, ui, send)
 })
 
 onGame("errorMessage", (message: string) => {
     if (joinMode === "ai") aiPacer.clearOwnAction()
     lastErrorText = message
+    ui.coreSpreadAuto = false // spread の自動送信がエラーで止まったら、ドックを操作できる状態に戻す（#927）
     showToast(message)
 })
 
@@ -1112,6 +1116,36 @@ async function init(): Promise<void> {
             if (answer === "yes") send({ type: "setBurst", handIndex })
             rerender()
             return
+        }
+        // コア取り除き spread のドック（#927）。−／＋・すべて戻すは予定を動かすだけ、
+        // 「確定する」で自動送信を始め、続きは状態が届くたびに driveCoreSpread が送る
+        const pcSpread = view?.pendingChoice
+        if (pcSpread?.coreSpread && pcSpread.pid === view?.you) {
+            // 帯の「▴ 一覧」／「▾ 一覧」：一覧の開閉だけ（予定は動かさない）
+            if (closestData(e, "data-spread-toggle")) {
+                ui.coreSpreadOpen = !ui.coreSpreadOpen
+                rerender()
+                return
+            }
+            const stepSpread = closestData(e, "data-spread-step")
+            if (stepSpread) {
+                ui.coreSpreadPlan = stepSpreadPlan(view, pcSpread, ui.coreSpreadPlan, String(stepSpread.dataset.spreadStep), Number(stepSpread.dataset.delta))
+                ui.coreSpreadAuto = false
+                rerender()
+                return
+            }
+            if (closestData(e, "data-spread-reset")) {
+                ui.coreSpreadPlan = null
+                ui.coreSpreadAuto = false
+                rerender()
+                return
+            }
+            if (closestData(e, "data-spread-submit")) {
+                ui.coreSpreadAuto = true
+                driveCoreSpread(view, ui, send)
+                rerender()
+                return
+            }
         }
         // 【烈神速】の配分画面。−／＋ は表示だけ動かし、送るのは「この配分で置く」のときだけ
         const pcNow = view?.pendingChoice

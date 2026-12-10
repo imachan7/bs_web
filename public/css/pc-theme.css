@@ -1362,6 +1362,12 @@
         max-height: 46vh;
         overflow-y: auto;
     }
+    /* spread のシートが入るときは 46vh の上限を外す。シートは中で一覧だけスクロールする作りなので、
+       この上限のままだとシートの下（案内・「確定する」）が欄の中で切れる（#928 レビュー。800px 高で 368px 止まり）。
+       高さは入れ物（top: 8px・bottom: 18px）いっぱいまで。シート側は 100vh - 50px まで伸ばしてある */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options:has(.core-spread) {
+        max-height: calc(100vh - 26px);
+    }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options button {
         clip-path: none;
         border-radius: 2px;
