@@ -71,7 +71,7 @@
     .detail, .deck { min-height: 0; overflow: hidden; border-left: 1px solid #333; }
     .full { display: none; }
     @media (max-width: 899px) {
-        .full { display: block; position: fixed; inset: 0; z-index: 10; }
+        .full { display: block; position: fixed; inset: 0; z-index: 10; width: 100%; max-width: 100vw; height: 100%; max-height: 100dvh; overflow: hidden; }
         .layout { display: block; }
         .pool, .deck { height: 100%; }
         .mbar { display: block; }
