@@ -853,12 +853,12 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     if (groupOnceUsed(state, frame.groupOnce)) return
     if (frame.requiresRestStateOf !== undefined && !restStateHolds(state, frame.requiresRestStateOf)) return
     if (frame.requiresReturnWaitingOf !== undefined && !isReturnWaiting(findInstanceAnywhere(state, frame.requiresReturnWaitingOf))) return
-    // 消滅待機ガードは、破壊バッチの最中だけ（destroyGroup がある間）。バッチの中では、消滅待機中の
+    // 消滅待機ガードは、付いていれば無条件に見る。バッチの最中は、消滅待機中の
     // スピリットが先に解決した効果で手札・デッキへ戻れば、その消滅は無かったことになるので発揮しない
-    // （CONFIRMED_RULES 2026-11-26）。一方、コスト支払いの消滅で遅らせた誘発（COST_PAYMENT hold。
-    // BS27-071 ジュデッカ）はバッチが終わり消滅がトラッシュへ確定してから解決するため、待機は
-    // 当然もう無く、ここで見ると誤って全件空振りする。バッチ外ではガードを掛けない
-    if (frame.requiresVanishWaitingOf !== undefined && state.destroyGroup !== undefined && !vanishWaitingHolds(state, { vanishEvent: frame.requiresVanishWaitingOf })) return
+    // （CONFIRMED_RULES 2026-11-26）。コスト支払いの消滅で遅らせた誘発（COST_PAYMENT hold。
+    // BS27-071 ジュデッカ）は、遅らせる側がこの欄を付けないので、ここで誤って空振りしない。
+    // 解決の時点で「今バッチの中か」を state から読んで切り替えてはいけない（設計の3原則の3）
+    if (frame.requiresVanishWaitingOf !== undefined && !vanishWaitingHolds(state, { vanishEvent: frame.requiresVanishWaitingOf })) return
     if (frame.levelRecheck !== undefined && !levelStillMet(state, frame.levelRecheck)) return
     if (frame.onceClaim !== undefined) {
         const src = findInstanceAnywhere(state, frame.onceClaim.instanceId)

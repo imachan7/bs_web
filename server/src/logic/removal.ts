@@ -630,7 +630,11 @@ function collectDestroyTriggers(
                 ownerAction,
                 families,
                 costs: instAllCosts(inst),
-            }, [inst], undefined, undefined, true, late ?? items)
+            }, [inst], undefined, undefined, true, late ?? items,
+            // COST_PAYMENT hold でバッチ後に解決する誘発は、解決する時点で消滅待機が当然もう無い
+            // ので、消滅待機ガード（requiresVanishWaitingOf）を付けない。付けると runActionFrame
+            // が誤って全件空振りさせる（BS27-071 ジュデッカ）。バッチの中で解決する誘発には付ける
+            late !== undefined ? true : undefined)
         }
         if (late !== undefined) holdDerived(state, COST_PAYMENT, late)
     }

@@ -259,6 +259,10 @@ export function fireFieldEventTriggers(
     skipBurst?: true,
     // 渡されたら解決せずに各件を積んで返る。末尾のバースト判定も呼ばない（呼び出し側が解決後に行う）
     collect?: CollectedTrigger[],
+    // true のとき、フレームへ requiresVanishWaitingOf を付けない。バッチの後に解決する遅らせた
+    // 誘発（COST_PAYMENT hold。BS27-071 ジュデッカ）のように、解決する時点で消滅待機が
+    // 当然もう無いものは、遅らせる側がこの欄を付けない。runActionFrame は付いていれば無条件に見る
+    skipVanishGuard?: true,
 ): void {
     const player = state.players[pid]
     // effectSources()：このターンだけの仮想発生源（マジックが貸した継続効果。lendSelfThisTurn。
@@ -895,7 +899,7 @@ export function fireFieldEventTriggers(
                 ...(e.groupOnce !== undefined ? { groupOnce: e.groupOnce } : {}),
                 ...(restGuard !== undefined ? { requiresRestStateOf: restGuard } : {}),
                 ...(returnGuard !== undefined ? { requiresReturnWaitingOf: returnGuard } : {}),
-                ...(eventInfo?.vanishEvent !== undefined ? { requiresVanishWaitingOf: eventInfo.vanishEvent } : {}),
+                ...(eventInfo?.vanishEvent !== undefined && skipVanishGuard !== true ? { requiresVanishWaitingOf: eventInfo.vanishEvent } : {}),
                 ...(c.actionTargetId !== undefined ? { targetInstanceId: c.actionTargetId } : {}),
                 ...(c.srcColors !== undefined ? { sourceColors: c.srcColors } : {}),
                 ...(c.srcInstanceId !== undefined ? { sourceInstanceId: c.srcInstanceId } : {}),
