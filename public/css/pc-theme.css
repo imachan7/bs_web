@@ -907,17 +907,22 @@
         align-items: center;
     }
 
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone:has(> .card:nth-child(8)) {
+    /* 縮小の段階は自分と相手でそろえる（多い側の段階にもう片方を合わせる。#962）。
+       2段に並べるのだけは、その側が10体以上のときだけ（少ない側を2段にしない） */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(8)) .field-row > .spirit-zone {
         padding: 4px 8px;
         gap: 4px 6px;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(10)) .field-row > .spirit-zone {
+        padding: 2px 8px;
+        row-gap: 4px;
+        column-gap: 6px;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone:has(> .card:nth-child(10)) {
         flex-wrap: wrap;
         align-content: center;
-        padding: 2px 8px;
-        row-gap: 4px;
-        column-gap: 6px;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row .nexus-zone {
@@ -1470,16 +1475,17 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone > .card:not(.has-brave):not(.rested) {
         margin-right: 14px;
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone:has(> .card:nth-child(8)) > .card {
+    /* どちらかの場が8体以上なら両方0.92倍、どちらかが10体以上なら両方0.7倍（#962） */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(8)) .spirit-zone > .card {
         zoom: 0.92;
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone:has(> .card:nth-child(8)) > .card:not(.has-brave):not(.rested) {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(8)) .spirit-zone > .card:not(.has-brave):not(.rested) {
         margin-right: 6px;
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone:has(> .card:nth-child(10)) > .card {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(10)) .spirit-zone > .card {
         zoom: 0.7;
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone:has(> .card:nth-child(10)) > .card:not(.has-brave):not(.rested) {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(10)) .spirit-zone > .card:not(.has-brave):not(.rested) {
         margin-right: 4px;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card:hover {

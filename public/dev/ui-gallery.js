@@ -24,8 +24,8 @@ const base = (o = {}) => ({
   field: { spirits: spirits(6), nexuses: [{ cardId: NEXUS, cores: 0 }] }, ...o,
 })
 const standby = () => ({ me: base({ field: { spirits: spirits(9, 2), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base() })
-// 召喚の Lv 選択：リザーブ少なめ、場にコア
-const lvBoard = () => ({ me: base({ reserve: 1, hand: [GRIP], field: { spirits: spirits(3, 0, 4), nexuses: [] } }), opp: base() })
+// 召喚の Lv 選択：リザーブ少なめ、場にコア。自分のネクサスにもコア2個（支払いで場のネクサスから取れるか見る。#962）
+const lvBoard = () => ({ me: base({ reserve: 1, hand: [GRIP], field: { spirits: spirits(3, 0, 4), nexuses: [{ cardId: NEXUS, cores: 2 }] } }), opp: base() })
 // リザーブだけで払えて、置く数を選べる（自動のとき②から始まる）
 const lvResBoard = () => ({ me: base({ reserve: 6, hand: [GRIP], field: { spirits: spirits(3, 0, 4), nexuses: [] } }), opp: base() })
 const lampBoard = () => ({
@@ -75,6 +75,8 @@ async function lampToPay(c) {
   await press(c.A, "燃えさかる戦場（ネクサス）")
   await waitSel(c.A, "#choice-options .pay-sheet")
 }
+// スマホの支払いの欄は最初たたんでいる（#962）ので、−／＋ を押す場面は先に広げる
+async function openPay(c) { if (isMobile(c)) await pressOpt(c.A, "広げる", 400) }
 
 // ---- 場面（turn: 誰の番か／phase／ me・opp の盤面／ run: 操作。A=見る側、B=相手役） ----
 const SCENES = [
@@ -90,11 +92,11 @@ const SCENES = [
   { id: "spirit", name: "3 場のスピリットを押した", board: standby, run: async (c) => clickSel(c.A, "#my-spirits .card") },
   // 召喚の支払いは「①コスト → ②置くコア」の2段の画面（ui/payStages.ts）。リザーブが足りないので画面が開く
   { id: "lv", name: "4 召喚の支払い①（コスト）", board: lvBoard, run: async (c) => { await play(c, GRIP, "召喚"); await waitSel(c.A, "#choice-options .pay-sheet") } },
-  { id: "lvres", name: "4b リザーブで足りる召喚（②から・置く数は取った数）", board: lvResBoard, run: async (c) => { await play(c, GRIP, "召喚"); await waitSel(c.A, "#choice-options .pay-sheet"); await press(c.A, "＋") } },
-  { id: "pay", name: "5 召喚の支払い②（リザーブ＋場から→次へ）", board: lvBoard, run: async (c) => { await play(c, GRIP, "召喚"); await press(c.A, "＋"); c.A.querySelector("#my-spirits .card").click(); await sleep(300); await press(c.A, "次へ") } },
+  { id: "lvres", name: "4b リザーブで足りる召喚（②から・置く数は取った数）", board: lvResBoard, run: async (c) => { await play(c, GRIP, "召喚"); await waitSel(c.A, "#choice-options .pay-sheet"); await openPay(c); await press(c.A, "＋") } },
+  { id: "pay", name: "5 召喚の支払い②（リザーブ＋場から→次へ）", board: lvBoard, run: async (c) => { await play(c, GRIP, "召喚"); await openPay(c); await press(c.A, "＋"); c.A.querySelector("#my-spirits .card").click(); await sleep(300); await press(c.A, "次へ") } },
   { id: "lampStep", name: "6 効果配置の支払い（②置くコア）", board: lampBoard, run: lampToPay },
   { id: "lampPay", name: "7 6 で場から2個取った（置く数が増える）", board: lampBoard, run: async (c) => { await lampToPay(c); for (let i = 0; i < 2; i++) { c.A.querySelector("#my-spirits .card").click(); await sleep(300) } } },
-  { id: "lampRes", name: "7b 効果配置でリザーブが残っている（＋で置く数が増える）", board: lampResBoard, run: async (c) => { await lampToPay(c); await press(c.A, "＋", 500) } },
+  { id: "lampRes", name: "7b 効果配置でリザーブが残っている（＋で置く数が増える）", board: lampResBoard, run: async (c) => { await lampToPay(c); await openPay(c); await press(c.A, "＋", 500) } },
   { id: "lampOpen", name: "8 自分のカードをオープン中", board: lampBoard, run: lampToOpen },
   {
     id: "oppOpen", name: "9 相手のカードをオープン中", turn: "opp",

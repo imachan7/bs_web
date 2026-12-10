@@ -432,6 +432,18 @@
     #choice-options .pay-nav > button { flex: 1 1 100%; }
     #choice-options .pay-nav > button:first-child:not(:last-child) { flex: 1 1 30%; }
     #choice-options .pay-nav > button:last-child:not(:first-child) { flex: 2 1 60%; }
+    /* 支払いの欄（#962）：見出しの右に「▾ たたむ／▴ 広げる」。たたむと見出しとボタン行だけになり、場を押してコアを取れる。
+       ボタンは2行：上の行に戻る・やり直す・対象選択をやめるを同じ幅（枠線の見た目＝ghost）で並べ、下の行は決定を全幅で1つ */
+    #choice-options .pay-stage .pay-meter { justify-content: flex-start; }
+    #choice-options .pay-stage .pay-toggle { display: inline-flex; align-items: center; width: auto; padding: 0 12px; }
+    #choice-options .pay-stage .pay-cancel { display: block; }
+    /* やめるボタンはシートの中の上の行に移したので、外の「対象選択をやめる」は出さない（二重になる） */
+    #action-buttons:has(#choice-options .pay-stage) > #btn-cancel-target { display: none; }
+    #choice-options .pay-stage .pay-nav { flex-direction: column; flex-wrap: nowrap; }
+    #choice-options .pay-stage .pay-nav > .pay-nav-sub { flex: none; flex-direction: row; }
+    #choice-options .pay-stage .pay-nav-sub > button { flex: 1 1 0; min-width: 0; padding: 8px 2px; white-space: nowrap; }
+    /* 上の「最後のボタンは 2 1 60%」より詳細度を上げて、決定は全幅1行にする */
+    #choice-options .pay-sheet.pay-stage .pay-nav > button { flex: none; width: 100%; }
     #choice-options .pay-field-row > button { width: 64px; min-height: 44px; }
     #action-buttons { flex-direction: column; gap: 6px; }
     /* 召喚・使用の途中（支払い・対象選択など「対象選択をやめる」が出ている間）と、下の欄を開いている間は、アタックステップへ・ターン終了を出さない。

@@ -295,6 +295,16 @@ export function onPayStageClick(e: Event): void {
         case "reset":
             resetStage(pay, stage)
             break
+        case "toggle":
+            // たたむ／広げる（スマホだけ。#962）。表示だけ動かす
+            ui().paySheetOpen = !ui().paySheetOpen
+            break
+        case "cancel":
+            // シートの中の「対象選択をやめる」（スマホだけ。外のボタンと同じく支払いをやめる）
+            ui().paying = null
+            ui().paySheetOpen = false
+            deps?.rerender()
+            return
         case "next":
             if (payingStageFilled(pay, "cost") === needs.cost) pay.step = "place"
             break
@@ -302,7 +312,10 @@ export function onPayStageClick(e: Event): void {
             pay.step = "cost"
             break
         case "submit":
-            if (payingStageFilled(pay, "cost") === needs.cost && payingStageFilled(pay, "place") === needs.place) deps?.submitPaying()
+            if (payingStageFilled(pay, "cost") === needs.cost && payingStageFilled(pay, "place") === needs.place) {
+                ui().paySheetOpen = false
+                deps?.submitPaying()
+            }
             break
         case "waiver":
             changePlace(pay, () => {
@@ -395,7 +408,9 @@ export function payStageHeading(v: GameView, pay: PayingState): string {
     return `${pay.forBraveKeep !== undefined ? "ブレイヴを残す" : payVerb(v, pay)}：${master(id).name}`
 }
 
-export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLElement): void {
+// open：広げているか。たたむと見出しとボタン行だけになり、自分の場を押してコアを取れる
+// （スマホ。コアの置き先の欄 coreAllocSheet.ts と同じ作り。#962）。PC は renderer が常に open で渡す
+export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLElement, open: boolean): void {
     const stage = pay.step
     if (stage === undefined) return
     const needs = payingStageNeeds(v, pay)
@@ -405,7 +420,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
     const verb = payVerb(v, pay)
     const hasCostStage = needs.cost > 0
     const hasPlaceStage = needs.place > 0
-    const sheet = div("pay-sheet")
+    const sheet = div("pay-sheet pay-stage" + (open ? "" : " pay-closed"))
 
     // 見出しと払った数は1行にまとめる（「② 置くコア」と「置くコア 1 / 1」、取り分のまとめとリザーブの行が同じことを重ねて出していた。2026-11-25 ユーザー指摘）
     const meter = div("pay-meter")
@@ -417,69 +432,86 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
     const boxes = document.createElement("span")
     boxes.className = "pay-boxes"
     boxes.textContent = "■".repeat(filled) + "□".repeat(Math.max(need - filled, 0))
-    meter.append(title, boxes)
+    const toggle = btn(open ? "▾ たたむ" : "▴ 広げる", "toggle")
+    toggle.classList.add("pay-toggle")
+    meter.append(title, boxes, toggle)
     sheet.append(meter)
-    if (stage === "place") for (const c of levelControls(v, pay, needs)) sheet.append(c)
+    if (open && stage === "place") for (const c of levelControls(v, pay, needs)) sheet.append(c)
 
-    const fields = stageField(pay, stage)
-    const reserveTaken = (stage === "cost" ? pay.costReserve : pay.placeReserve) ?? 0
-    const fieldTaken = sum(fields)
-    const canTakeReserve = canTakeMore(v, pay, stage) && (pay.costReserve ?? 0) + (pay.placeReserve ?? 0) < reservePool(v)
-    // 「リザーブ 使う数 / 使える数」。使える数はもう一方の段で使った分を除く（いくつあるか分からないまま −／＋ を押すことになっていた。2026-11-25 ユーザー指摘）
-    const reserveUsable = reservePool(v) - ((stage === "cost" ? pay.placeReserve : pay.costReserve) ?? 0)
-    // 使えるリザーブが無いときは −／＋ を出さない（押せそうに見えるのに押しても何も起きなかった）
-    if (reserveUsable > 0) sheet.append(stepRow(btn("−", "res-", { disabled: reserveTaken <= 0 }), `リザーブ ${reserveTaken} / ${reserveUsable}`, btn("＋", "res+", { disabled: !canTakeReserve })))
-    else sheet.append(div("pay-hint pay-no-reserve", "リザーブ 0（使えるコアなし）"))
-    const list = div("pay-fields")
-    for (const [id, n] of Object.entries(fields)) {
-        const inst = fieldInsts(v).find((i) => i.instanceId === id)
-        if (!inst) continue
-        const total = pay.assigned[id] ?? n
-        const row = div("pay-field-row")
-        const label = document.createElement("span")
-        label.textContent = `${master(inst.cardId).name}　コア ${inst.cores}→${inst.cores - total}`
-        row.append(label, btn("−", "fld-", { id }))
-        list.append(row)
+    if (open) {
+        const fields = stageField(pay, stage)
+        const reserveTaken = (stage === "cost" ? pay.costReserve : pay.placeReserve) ?? 0
+        const fieldTaken = sum(fields)
+        const canTakeReserve = canTakeMore(v, pay, stage) && (pay.costReserve ?? 0) + (pay.placeReserve ?? 0) < reservePool(v)
+        // 「リザーブ 使う数 / 使える数」。使える数はもう一方の段で使った分を除く（いくつあるか分からないまま −／＋ を押すことになっていた。2026-11-25 ユーザー指摘）
+        const reserveUsable = reservePool(v) - ((stage === "cost" ? pay.placeReserve : pay.costReserve) ?? 0)
+        // 使えるリザーブが無いときは −／＋ を出さない（押せそうに見えるのに押しても何も起きなかった）
+        if (reserveUsable > 0) sheet.append(stepRow(btn("−", "res-", { disabled: reserveTaken <= 0 }), `リザーブ ${reserveTaken} / ${reserveUsable}`, btn("＋", "res+", { disabled: !canTakeReserve })))
+        else sheet.append(div("pay-hint pay-no-reserve", "リザーブ 0（使えるコアなし）"))
+        const list = div("pay-fields")
+        for (const [id, n] of Object.entries(fields)) {
+            const inst = fieldInsts(v).find((i) => i.instanceId === id)
+            if (!inst) continue
+            const total = pay.assigned[id] ?? n
+            const row = div("pay-field-row")
+            const label = document.createElement("span")
+            label.textContent = `${master(inst.cardId).name}　コア ${inst.cores}→${inst.cores - total}`
+            row.append(label, btn("−", "fld-", { id }))
+            list.append(row)
+        }
+        if (fieldTaken === 0 && canTakeMore(v, pay, stage)) list.append(div("pay-hint", "場のスピリット／ネクサスを押すと、そこから取れます"))
+        sheet.append(list)
+        const note = vanishingNote(v, pay.assigned)
+        if (note) sheet.append(div("pay-warn", note))
+
+        const costFilled = payingStageFilled(pay, "cost")
+        const placeFilled = payingStageFilled(pay, "place")
+        const reasons: string[] = []
+        if (stage === "cost") {
+            if (costFilled < needs.cost) reasons.push(`① コスト：あと ${needs.cost - costFilled} 個`)
+            else if (costFilled > needs.cost) reasons.push(`① コスト：${costFilled - needs.cost} 個多い`)
+        } else {
+            if (costFilled < needs.cost) reasons.push(`① コスト：あと ${needs.cost - costFilled} 個（「戻る」で調整）`)
+            else if (costFilled > needs.cost) reasons.push(`① コスト：${costFilled - needs.cost} 個多い（「戻る」で調整）`)
+            if (placeFilled < needs.place) reasons.push(`② 置くコア：あと ${needs.place - placeFilled} 個`)
+            else if (placeFilled > needs.place) reasons.push(`② 置くコア：${placeFilled - needs.place} 個多い`)
+        }
+        for (const r of reasons) sheet.append(div("pay-hint", r))
     }
-    if (fieldTaken === 0 && canTakeMore(v, pay, stage)) list.append(div("pay-hint", "場のスピリット／ネクサスを押すと、そこから取れます"))
-    sheet.append(list)
+    // 消滅の警告は、たたんでいても出す（確定の前に気づけるように。置き先の欄の警告と同じ）
     const note = vanishingNote(v, pay.assigned)
-    if (note) sheet.append(div("pay-warn", note))
+    if (!open && note) sheet.append(div("pay-warn", note))
 
-    const tools = div("pay-tools")
-    // 「おまかせで割り当てる」は置かない（取る場所はリザーブの ＋ と場のカードで選べる。2026-11-25 ユーザー判断）
-    tools.append(btn("やり直す", "reset", { role: "ghost" }))
-    sheet.append(tools)
-
-    const costFilled = payingStageFilled(pay, "cost")
-    const placeFilled = payingStageFilled(pay, "place")
-    const reasons: string[] = []
-    if (stage === "cost") {
-        if (costFilled < needs.cost) reasons.push(`① コスト：あと ${needs.cost - costFilled} 個`)
-        else if (costFilled > needs.cost) reasons.push(`① コスト：${costFilled - needs.cost} 個多い`)
-    } else {
-        if (costFilled < needs.cost) reasons.push(`① コスト：あと ${needs.cost - costFilled} 個（「戻る」で調整）`)
-        else if (costFilled > needs.cost) reasons.push(`① コスト：${costFilled - needs.cost} 個多い（「戻る」で調整）`)
-        if (placeFilled < needs.place) reasons.push(`② 置くコア：あと ${needs.place - placeFilled} 個`)
-        else if (placeFilled > needs.place) reasons.push(`② 置くコア：${placeFilled - needs.place} 個多い`)
-    }
-    for (const r of reasons) sheet.append(div("pay-hint", r))
-
+    // ボタンは2行（スマホ。#962 追加）：上の行に戻る・やり直す・対象選択をやめるを同じ幅で並べ、
+    // 下の行は決定（次へ／召喚など）を全幅で1つ。PC は従来どおり縦に積む（battle-mobile.css でだけ横並びにする）
     const nav = div("pay-nav")
-    // 任意の効果による召喚・配置（#745）は、断るボタンを決定の左に並べる（縦に「召喚」「召喚しない」と並ぶと押し間違えやすい。2026-11-28 ユーザー合意）
+    const sub = div("pay-nav-sub")
+    if (stage === "place" && hasCostStage) sub.append(btn("戻る", "back", { role: "ghost" }))
+    // 「おまかせで割り当てる」は置かない（取る場所はリザーブの ＋ と場のカードで選べる。2026-11-25 ユーザー判断）
+    sub.append(btn("やり直す", "reset", { role: "ghost" }))
     const pc = v.pendingChoice
-    if (effectSummonSheet(v, pay) && pc?.optional === true) {
-        const decline = document.createElement("button")
-        decline.dataset.skipChoice = "1"
-        decline.dataset.btnRole = "ghost"
-        decline.textContent = pc.skipLabel ?? "召喚しない"
-        nav.append(decline)
+    if (effectSummonSheet(v, pay)) {
+        // 任意の効果による召喚・配置（#745）は「召喚しない」で断る。任意でなければやめる道は無い（従来どおり）
+        if (pc?.optional === true) {
+            const decline = document.createElement("button")
+            decline.dataset.skipChoice = "1"
+            decline.dataset.btnRole = "ghost"
+            decline.textContent = pc.skipLabel ?? "召喚しない"
+            sub.append(decline)
+        }
+    } else {
+        // スマホはシートの中に「対象選択をやめる」を置く（外のボタンは battle-mobile.css で隠す）。
+        // PC は外のボタンのままなので、これは出さない（style.css）
+        const cancel = btn("対象選択をやめる", "cancel", { role: "ghost" })
+        cancel.classList.add("pay-cancel")
+        sub.append(cancel)
     }
+    // たたんだときは見出しと決定だけ（#962）。上の行まで出すと、自分のネクサスが欄の下に隠れて押せなかった
+    if (open) nav.append(sub)
     const ok = filled === need
     if (stage === "cost" && hasPlaceStage) {
         nav.append(btn("次へ", "next", { disabled: !ok, role: "primary" }))
     } else {
-        if (stage === "place" && hasCostStage) nav.append(btn("戻る", "back", { role: "ghost" }))
         const allOk = payingStageFilled(pay, "cost") === needs.cost && payingStageFilled(pay, "place") === needs.place
         nav.append(btn(verb, "submit", { disabled: !allOk, role: "primary" }))
     }

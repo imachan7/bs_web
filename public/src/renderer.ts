@@ -211,6 +211,7 @@ export interface UiState {
     // 【烈神速】の配分画面で、置き先に移した数（ui/coreAllocSheet.ts）
     coreAlloc: CoreAlloc | null
     coreAllocOpen: boolean // 配分画面を広げているか（たたむと場のカードを隠さない）
+    paySheetOpen: boolean // 支払いの欄を広げているか（スマホ。たたむと見出しとボタン行だけになり場を押せる。#962）
     // コア取り除き spread 選択のドックでためている「これから取る予定」（ui/coreSpreadDock.ts）。
     // key は選択の同一性（発生源カード＋全体個数＋行き先）。選択が切り替わったら null に戻す
     coreSpreadPlan: { key: string; counts: Record<string, number>; order: string[] } | null
@@ -950,8 +951,9 @@ export function render(view: GameView, ui: UiState): void {
     const choiceOptionsEl = $("choice-options")
     choiceOptionsEl.innerHTML = ""
     if (ui.paying?.step !== undefined) {
-        // 召喚・配置の支払い（2段）。選択肢の列に、①コスト／②置くコアの画面を組む
-        renderPayStageSheet(view, ui.paying, choiceOptionsEl)
+        // 召喚・配置の支払い（2段）。選択肢の列に、①コスト／②置くコアの画面を組む。
+        // PC は欄が右上で場を隠さないので常に広げたまま（配分画面と同じ。#962）
+        renderPayStageSheet(view, ui.paying, choiceOptionsEl, ui.paySheetOpen || window.innerWidth > 768)
         show("choice-options", true)
     } else if (myPendingChoice?.distributeCores) {
         renderCoreAllocSheet(myPendingChoice, ui.coreAlloc ?? {}, ui.coreAllocOpen || window.innerWidth > 768, choiceOptionsEl)

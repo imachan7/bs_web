@@ -2190,7 +2190,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `assignPayStageCore`（fn）：フィールドの個体を押したときの入口（payInput.assignPayCore から呼ぶ）
 - `onPayStageClick`（fn）
 - `payStageHeading`（fn）
-- `renderPayStageSheet`（fn）
+- `renderPayStageSheet`（fn）：open：広げているか。たたむと見出しとボタン行だけになり、自分の場を押してコアを取れる
 
 ## public/src/ui/paying.ts
 
