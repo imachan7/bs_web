@@ -398,19 +398,13 @@
     #choice-options .core-alloc .core-alloc-toggle { width: auto; flex: none; padding: 0 12px; white-space: nowrap; }
     /* spread の帯の「▴ 一覧」も見出しの右に小さく置く（core-alloc-toggle と同じ） */
     #choice-options .core-spread .spread-toggle { width: auto; flex: none; padding: 0 12px; white-space: nowrap; }
-    /* spread の「−N」バッジは、カードの左下の角に半分はみ出して置く。
-       従来は .card-actions の行（カード下端の中央）に静的に並び、コアの行に重なった（#928 レビュー）。
-       右下の角はシンボルがあるので使えない。左下なら自分のカードの文字（コアの行はバッジの上、
-       コストは左上、シンボルは右下）に重ならない。PC は今の位置で重なっていないので変えない。
-       ずらしは実測で決めている：行の包含ブロックがカードの内容ボックスのため、枠線＋余白の
-       3px ぶん位置がずれる（left: -12px・bottom: -12px で、枠の左下の角に半分はみ出す） */
-    #game .card-actions:has(> .pay-badge.spread-badge) {
-        left: -12px;
-        right: auto;
-        bottom: -12px;
-        top: auto;
-        transform: none;
-    }
+    /* spread の「−N」は、コアの行の中に並べる（#928 レビュー 16:36）。
+       「◆2」の右に同じ行で出す。角にはみ出す置き方だと下の段のカードに隠れるため、
+       カードの外に出さない。色は従来のバッジと同じ（取り除き済みだけなら濃い橙、
+       ドックでためた予定を含むときは暗い黄土色）。コアの行は折り返さない */
+    .card .cores { white-space: nowrap; }
+    .card .cores .spread-core-delta { margin-left: 4px; color: #b3541e; }
+    .card .cores .spread-core-delta.planned { color: #6b5a26; }
     #choice-options .pay-no-reserve { text-align: center; }
     .display-settings .mobile-only { display: block; }
 

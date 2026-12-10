@@ -434,16 +434,25 @@ export function fieldCardEl(
         if (view.pendingChoice.candidates.includes(inst.instanceId)) {
             el.classList.add("targetable", "clickable")
         }
-        // コア取り除き spread：ここから取った数（＋ドックでためた予定）をバッジで出す（#927）
+        // コア取り除き spread：ここから取った数（＋ドックでためた予定）をバッジで出す（#927）。
+        // スマホではコアの行の中に「−N」を並べる（#928 レビュー 16:36）。角にはみ出す置き方だと
+        // 下の段のカードに隠れるため、カードの外に出さない。PC は従来どおり cardActions のバッジ
         const spread = view.pendingChoice.coreSpread
         if (spread) {
             const pickedN = spread.picked.find((p) => p.id === inst.instanceId)?.count ?? 0
             const plannedN = plannedOf(ui, view.pendingChoice, inst.instanceId)
             if (pickedN + plannedN > 0) {
-                const badge = document.createElement("div")
-                badge.className = "pay-badge spread-badge" + (plannedN > 0 ? " planned" : "")
-                badge.textContent = `−${pickedN + plannedN}`
-                cardActions(el).appendChild(badge)
+                if (mobile.matches) {
+                    const delta = document.createElement("span")
+                    delta.className = "spread-core-delta" + (plannedN > 0 ? " planned" : "")
+                    delta.textContent = `−${pickedN + plannedN}`
+                    cores.appendChild(delta)
+                } else {
+                    const badge = document.createElement("div")
+                    badge.className = "pay-badge spread-badge" + (plannedN > 0 ? " planned" : "")
+                    badge.textContent = `−${pickedN + plannedN}`
+                    cardActions(el).appendChild(badge)
+                }
                 if (pickedN > 0) el.classList.add("spread-picked")
             }
         }
@@ -462,16 +471,25 @@ export function fieldCardEl(
 
     if (isNexus) {
         // コア取り除き spread：ここから取った数（＋ドックでためた予定）をバッジで出す（#927）。
-        // スピリットと同じ見た目（−N）で、リザーブ／トラッシュの印とそろえる（#928 方針変更）
+        // スピリットと同じ見た目（−N）で、リザーブ／トラッシュの印とそろえる（#928 方針変更）。
+        // スマホではコアの行の中に「−N」を並べる（#928 レビュー 16:36）。角にはみ出す置き方だと
+        // 下の段のカードに隠れるため、カードの外に出さない。PC は従来どおり cardActions のバッジ
         if (view.pendingChoice?.coreSpread && view.pendingChoice.pid === view.you && !payingForChoice) {
             const spread = view.pendingChoice.coreSpread
             const pickedN = spread.picked.find((p) => p.id === inst.instanceId)?.count ?? 0
             const plannedN = plannedOf(ui, view.pendingChoice, inst.instanceId)
             if (pickedN + plannedN > 0) {
-                const badge = document.createElement("div")
-                badge.className = "pay-badge spread-badge" + (plannedN > 0 ? " planned" : "")
-                badge.textContent = `−${pickedN + plannedN}`
-                cardActions(el).appendChild(badge)
+                if (mobile.matches) {
+                    const delta = document.createElement("span")
+                    delta.className = "spread-core-delta" + (plannedN > 0 ? " planned" : "")
+                    delta.textContent = `−${pickedN + plannedN}`
+                    cores.appendChild(delta)
+                } else {
+                    const badge = document.createElement("div")
+                    badge.className = "pay-badge spread-badge" + (plannedN > 0 ? " planned" : "")
+                    badge.textContent = `−${pickedN + plannedN}`
+                    cardActions(el).appendChild(badge)
+                }
                 if (pickedN > 0) el.classList.add("spread-picked")
             }
         }
