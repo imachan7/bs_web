@@ -28,8 +28,8 @@ function main(): void {
     const input = JSON.parse(fs.readFileSync(0, "utf8")) as { transcript_path?: string; stop_hook_active?: boolean }
     if (input.stop_hook_active || !input.transcript_path) return
     const paras = lastReply(input.transcript_path).split(/\n\s*\n/)
-    // 質問の段落と、その直前の段落（前提が書いてあることが多い）
-    const asked = paras.flatMap((p, i) => (/[？?]/.test(p) && /(読|解釈|処理順|よいですか|ますか|でしょうか)/.test(p) ? [paras[i - 1] ?? "", p] : []))
+    // 質問で終わる段落と、その直前の段落（前提が書いてあることが多い）。文中に引用した「〜ですか？」は質問に数えない
+    const asked = paras.flatMap((p, i) => (/[？?][*」）)\s]*$/.test(p.trim()) && !/[？?]」/.test(p.trim().slice(-3)) && /(読|解釈|処理順|よいですか|ますか|でしょうか)/.test(p) ? [paras[i - 1] ?? "", p] : []))
     if (asked.length === 0) return
     const hits = rulesForText(asked.join("\n"))
     if (hits.length === 0) return
