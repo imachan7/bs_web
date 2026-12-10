@@ -99,7 +99,7 @@ export function restStateHolds(state: GameState, g: { instanceId: string; rested
 
 // opponentSpiritVanished：解決する時点で、同時に消滅したグループ（vanishEvent）の消滅待機が1体でも場に残っているか。
 // 効果で場に戻るなどして全員の待機が解けていたら発揮しない（CONFIRMED_RULES 2026-11-26）
-function vanishWaitingHolds(state: GameState, eventInfo: { vanishEvent?: string } | undefined): boolean {
+export function vanishWaitingHolds(state: GameState, eventInfo: { vanishEvent?: string } | undefined): boolean {
     if (eventInfo?.vanishEvent === undefined) return false
     for (const pid of ["p1", "p2"] as const) {
         for (const inst of [...state.players[pid].field.spirits, ...state.players[pid].field.ultimates]) {
@@ -129,6 +129,8 @@ export function fireFieldEventTriggers(
     eventInfo?: {
         // その誘発のまとまりの体（「BP0になったスピリットすべて」など）。効果の filter.eventTargets をこの一覧に置き換えてから解決する
         eventTargetIds?: string[]
+        // event: "opponentSpiritDestroyed" 限定：イベントの主体が離れる直前に下にあったカードの枚数（013-1「下にカードがある」軸。消滅も含む）
+        underCardsAtLeave?: number
         // event: "opponentSpiritBpReachedZero" 限定：今ターン初めて BP0 になった個体（firstZeroOfSpiritThisTurn の判定に使う）
         firstZeroIds?: string[]
         vanilla?: boolean
@@ -413,6 +415,9 @@ export function fireFieldEventTriggers(
             if (effect.subjectMinCost !== undefined) {
                 if (selfOverride === undefined || !instMatchesCostFilter(selfOverride.inst, { min: effect.subjectMinCost })) continue
             }
+            if (effect.subjectUnderCardsMin !== undefined) {
+                if (selfOverride === undefined || (eventInfo?.underCardsAtLeave ?? 0) < effect.subjectUnderCardsMin) continue
+            }
             if (effect.subjectReceivesBpPlus && (selfOverride === undefined || !receivesBpPlus(state, selfOverride.pid, selfOverride.inst))) continue
             if (effect.bpReachedAt !== undefined && !(eventInfo?.bpFrom !== undefined && eventInfo.bpTo !== undefined && eventInfo.bpFrom < effect.bpReachedAt && effect.bpReachedAt <= eventInfo.bpTo)) continue
             if (effect.blockerMaxBp !== undefined) {
@@ -677,9 +682,12 @@ export function fireFieldEventTriggers(
             // 当てはまる破壊誘発元ごとに項目を作り、解決する時点で消費する（使用済みなら空振り）。先頭の破壊誘発元が
             // 「残る」で待機でなくなっても、次の破壊誘発元の項目が発揮する。断った／不発なら revertDestroyGroupUsage で戻す
             // 消滅の待機はグループが出来る前（コアが0になった時点）に入るので waiting.event は個体ごとのid。
-            // 同時消滅の単位は derivedSettle が作るグループ（CONFIRMED_RULES 26行）なので、メンバーはグループのidで鍵を立てる
+            // 同時消滅の単位は derivedSettle が作るグループ（CONFIRMED_RULES 26行）なので、メンバーはグループのidで鍵を立てる。
+            // 破壊の主体は待機に入るとき既にグループが立っているので waiting.event がグループidだが、
+            // 消滅の主体は個体idのままなので、破壊イベント（own/opponentSpiritDestroyed）でもメンバーはグループidで鍵を立てる。
+            // こうしないと、同時消滅2体が opponentSpiritDestroyed を2回発火させてしまう（013-1）。
             const onceEventOf =
-                (event === "opponentSpiritVanished" || event === "anySpiritVanished") && state.destroyGroup !== undefined && state.destroyGroup.memberIds.includes(selfOverride?.inst.instanceId ?? "")
+                state.destroyGroup !== undefined && state.destroyGroup.memberIds.includes(selfOverride?.inst.instanceId ?? "")
                     ? state.destroyGroup.id
                     : selfOverride?.inst.waiting?.event ?? ""
             const groupOnce =
@@ -817,7 +825,7 @@ export function fireFieldEventTriggers(
             (e.extra === undefined && destroyGuard !== undefined && !isTrashWaiting(findInstanceAnywhere(state, destroyGuard))) ||
             (e.extra === undefined && restGuard !== undefined && !restStateHolds(state, restGuard)) ||
             (e.extra === undefined && returnGuard !== undefined && !isReturnWaiting(findInstanceAnywhere(state, returnGuard))) ||
-            (e.extra === undefined && (event === "opponentSpiritVanished" || event === "anySpiritVanished") && !vanishWaitingHolds(state, eventInfo)) ||
+            (e.extra === undefined && (event === "opponentSpiritVanished" || event === "anySpiritVanished" || eventInfo?.vanishEvent !== undefined) && !vanishWaitingHolds(state, eventInfo)) ||
             (e.extra === undefined && !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id })),
         resolve: (e) => withWaitingEvent(state, waitingEventFor(related || e.extra !== undefined, subjectOf(e), state.waitingEvent), () => {
             claimGroupOnce(state, groupOnceOf(e))
@@ -887,6 +895,7 @@ export function fireFieldEventTriggers(
                 ...(e.groupOnce !== undefined ? { groupOnce: e.groupOnce } : {}),
                 ...(restGuard !== undefined ? { requiresRestStateOf: restGuard } : {}),
                 ...(returnGuard !== undefined ? { requiresReturnWaitingOf: returnGuard } : {}),
+                ...(eventInfo?.vanishEvent !== undefined ? { requiresVanishWaitingOf: eventInfo.vanishEvent } : {}),
                 ...(c.actionTargetId !== undefined ? { targetInstanceId: c.actionTargetId } : {}),
                 ...(c.srcColors !== undefined ? { sourceColors: c.srcColors } : {}),
                 ...(c.srcInstanceId !== undefined ? { sourceInstanceId: c.srcInstanceId } : {}),

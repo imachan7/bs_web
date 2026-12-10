@@ -44,7 +44,7 @@ import { resolveBlockDeclared } from "./blockDeclared"
 import { applyDeclaredBursts, finishSummonEffect } from "./keywords/burst"
 import { markPayConfirmed } from "./actions/pay"
 import { doUseHandBurstEffect } from "./handBurstEffect"
-import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyCostOf, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount } from "../../../shared/block"
 import {
     AWAKEN_FROM_RESERVE,
     timedContentsOn,
@@ -1391,10 +1391,12 @@ export function payBlockDestroyTolls(state: GameState, pid: PlayerId, blockerIns
         const candidates = blockDestroyCandidates(state, pid, blockerInstanceId, rec)
         if (candidates.length === 0) break
         if (state.interactiveTargets && candidates.length > 1) {
+            // includeUltimates のときはアルティメットも候補に入るので、文言を「スピリット/アルティメット」にする（X05-2）
+            const targetWord = blockDestroyCostOf(rec)?.includeUltimates === true ? "スピリット/アルティメット" : "スピリット"
             suspend(state, {
                 pid,
                 kind: "target",
-                prompt: tolls.length > 1 ? `ブロックのコストとして破壊するスピリットを選んでください（${String(i + 1)}/${String(tolls.length)}体目）` : "ブロックのコストとして破壊するスピリットを選んでください",
+                prompt: tolls.length > 1 ? `ブロックのコストとして破壊する${targetWord}を選んでください（${String(i + 1)}/${String(tolls.length)}体目）` : `ブロックのコストとして破壊する${targetWord}を選んでください`,
                 candidates: candidates.map((sp) => sp.instanceId),
                 optional: false,
                 action: { type: "noop" },

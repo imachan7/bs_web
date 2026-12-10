@@ -14,6 +14,7 @@ import {
     effectActiveOn,
     effectiveBp,
     effectSources,
+    instBaseCost,
     instHasStaticKeyword,
     instAllCosts,
     instColors,
@@ -217,7 +218,11 @@ export function braveCompositeOf(state: GameState, pid: PlayerId, braves: CardIn
     const composite = { cost: 0, colors: [] as Color[], symbols: [] as SymbolMark[], grantedColors: [] as Color[] }
     for (const brave of braves) {
         const master = getCard(brave.cardId)
-        if (!braveCostZeroFor(state, pid, brave, host)) composite.cost += master.cost
+        // ブレイヴの寄与は印刷コストではなく実効コスト（instBaseCost）。ブレイヴ自身への costDelta
+        // （BS30-058-2「このブレイヴをコスト2として扱う」）や、ブレイヴに合体したさらに下のブレイヴの
+        // コストも合体コストへ反映する。costAsContinuous は継続効果のループで書かれるため、読めるのは
+        // ループの後（refreshLevelAsOverrides の末尾の組み直し）。braveCostZero は従来どおり0
+        if (!braveCostZeroFor(state, pid, brave, host)) composite.cost += instBaseCost(brave)
         for (const c of master.colors) if (!composite.colors.includes(c)) composite.colors.push(c)
         composite.symbols.push(...master.symbol)
         // ブレイヴに与えられた色（「本来の色とは別に与える」）は、合体スピリットに与えられた色になる（#507）
@@ -1115,6 +1120,24 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 if (inst.instanceId === attackerId && colorlessWhenAttacking(state, pid, inst)) inst.colorless = true
                 if (inst.instanceId === blockerId && colorlessWhenAttacking(state, pid, inst, "blocker")) inst.colorless = true
             }
+        }
+    }
+    // 合体コストの組み直し（2回目）。ブレイヴ自身への costDelta（BS30-058-2「このブレイヴをコスト2として扱う」）
+    // は継続効果のループで costAsContinuous / costDeltaContinuous へ書かれるため、ループより前
+    // （上の組み直し）の時点ではまだ読めない。コストが変わったブレイヴを持つホストだけ組み直す。
+    // 全ホストを組み直すと、braveCostZeroFor が braveCombined の立った後ではコスト0を見失う
+    // （selfOnly の withoutWhileCombined と combinedBraveEntryOk の衝突。SD26-X02 の合体コストが
+    // 5→10 になり Uトリガーの当たりが変わる回帰が出た）ため、対象を絞る。下のブレイヴへの costDelta
+    // も、合体コストへは bravesOf 経由で入るので再帰で拾う
+    const braveCostTouched = (player: GameState["players"]["p1"], b: CardInstance): boolean =>
+        b.costAsContinuous !== undefined || b.costDeltaContinuous !== undefined ||
+        bravesOf(player, b).some((sub) => braveCostTouched(player, sub))
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const player = state.players[pid]
+        for (const host of battlers(player)) {
+            const braves = bravesOf(player, host)
+            if (braves.length === 0 || !braves.some((b) => braveCostTouched(player, b))) continue
+            host.braveComposite = braveCompositeOf(state, pid, braves, host)
         }
     }
 }

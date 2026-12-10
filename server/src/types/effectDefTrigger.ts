@@ -269,6 +269,7 @@ export type EffectDefTrigger =
           subjectRefreshed?: true // そのイベントの時点の状態
           subjectReceivesBpPlus?: true // 期間つき・常時・自身の効果を問わない（receivesBpPlus）
           subjectMinCost?: number // イベントの主体のコスト
+          subjectUnderCardsMin?: number // イベントの主体が離れる直前に下にあったカードの枚数（eventInfo.underCardsAtLeave で判定。013-1）
           subjectOriginalNexus?: true // 本来はネクサスのカード（スピリットとして扱われているネクサス）
           subjectDifferentNameFromSelf?: true // 主体が発生源と異なるカード名のときのみ
           subjectTeamFilter?: string // CardData.team
