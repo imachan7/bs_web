@@ -434,9 +434,11 @@ export function fieldCardEl(
         if (view.pendingChoice.candidates.includes(inst.instanceId)) {
             el.classList.add("targetable", "clickable")
         }
-        // コア取り除き spread：ここから取った数（＋ドックでためた予定）をバッジで出す（#927）。
-        // スマホではコアの行の中に「−N」を並べる（#928 レビュー 16:36）。角にはみ出す置き方だと
-        // 下の段のカードに隠れるため、カードの外に出さない。PC は従来どおり cardActions のバッジ
+        // コア取り除き spread：ここから取った数（＋ドックでためた予定）を残りの数で出す（#927）。
+        // スマホではコアの行の中に「→残り」を並べる（#928 レビュー 17:03）。「◆2 −1」だと
+        // カード幅 38px に入りきらず右下の色シンボルに当たり、予定の暗い黄土色も背景に沈んだ。
+        // 「→1」は文字数が少なくシンボルに当たらない。カードの外に出さないので隣や下の
+        // カードに隠れない。PC は従来どおり cardActions のバッジ
         const spread = view.pendingChoice.coreSpread
         if (spread) {
             const pickedN = spread.picked.find((p) => p.id === inst.instanceId)?.count ?? 0
@@ -445,7 +447,7 @@ export function fieldCardEl(
                 if (mobile.matches) {
                     const delta = document.createElement("span")
                     delta.className = "spread-core-delta" + (plannedN > 0 ? " planned" : "")
-                    delta.textContent = `−${pickedN + plannedN}`
+                    delta.textContent = `→${inst.cores - (pickedN + plannedN)}`
                     cores.appendChild(delta)
                 } else {
                     const badge = document.createElement("div")
@@ -470,10 +472,10 @@ export function fieldCardEl(
     }
 
     if (isNexus) {
-        // コア取り除き spread：ここから取った数（＋ドックでためた予定）をバッジで出す（#927）。
-        // スピリットと同じ見た目（−N）で、リザーブ／トラッシュの印とそろえる（#928 方針変更）。
-        // スマホではコアの行の中に「−N」を並べる（#928 レビュー 16:36）。角にはみ出す置き方だと
-        // 下の段のカードに隠れるため、カードの外に出さない。PC は従来どおり cardActions のバッジ
+        // コア取り除き spread：ここから取った数（＋ドックでためた予定）を残りの数で出す（#927）。
+        // スピリットと同じ見た目（→残り）で、リザーブ／トラッシュの印とそろえる（#928 方針変更）。
+        // スマホではコアの行の中に「→残り」を並べる（#928 レビュー 17:03）。カードの外に出さない。
+        // PC は従来どおり cardActions のバッジ
         if (view.pendingChoice?.coreSpread && view.pendingChoice.pid === view.you && !payingForChoice) {
             const spread = view.pendingChoice.coreSpread
             const pickedN = spread.picked.find((p) => p.id === inst.instanceId)?.count ?? 0
@@ -482,7 +484,7 @@ export function fieldCardEl(
                 if (mobile.matches) {
                     const delta = document.createElement("span")
                     delta.className = "spread-core-delta" + (plannedN > 0 ? " planned" : "")
-                    delta.textContent = `−${pickedN + plannedN}`
+                    delta.textContent = `→${inst.cores - (pickedN + plannedN)}`
                     cores.appendChild(delta)
                 } else {
                     const badge = document.createElement("div")

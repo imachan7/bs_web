@@ -398,13 +398,18 @@
     #choice-options .core-alloc .core-alloc-toggle { width: auto; flex: none; padding: 0 12px; white-space: nowrap; }
     /* spread の帯の「▴ 一覧」も見出しの右に小さく置く（core-alloc-toggle と同じ） */
     #choice-options .core-spread .spread-toggle { width: auto; flex: none; padding: 0 12px; white-space: nowrap; }
-    /* spread の「−N」は、コアの行の中に並べる（#928 レビュー 16:36）。
-       「◆2」の右に同じ行で出す。角にはみ出す置き方だと下の段のカードに隠れるため、
-       カードの外に出さない。色は従来のバッジと同じ（取り除き済みだけなら濃い橙、
-       ドックでためた予定を含むときは暗い黄土色）。コアの行は折り返さない */
+    /* spread の「→残り」は、コアの行の中に並べる（#928 レビュー 17:03）。
+       「◆2 −1」だとカード幅 38px に入りきらず右下の色シンボルに当たり、予定の暗い
+       黄土色も背景に沈んだ。「→1」なら文字数が少なくシンボルに当たらない。コアの行は
+       折り返さない。確定はリザーブの「−1」と同じオレンジの地に白、予定は地なしの
+       明るいオレンジの文字（明るさは保ったまま地の有無で分ける）。
+       行の幅に収めるため、「→残り」がある行では ◆ の図だけを隠す（「2→1」の形。
+       ◆ を残すと「1」が右下の色シンボルの丸に隠れて読めないことを実測で確認）。
+       図が無くても行の位置（コアの行）と帯の文言でコアの数だと分かる */
     .card .cores { white-space: nowrap; }
-    .card .cores .spread-core-delta { margin-left: 4px; color: #b3541e; }
-    .card .cores .spread-core-delta.planned { color: #6b5a26; }
+    .card .cores:has(.spread-core-delta) .core-icon { display: none; }
+    .card .cores .spread-core-delta { margin-left: 0; background: #b3541e; color: #fff; padding: 0; border-radius: 2px; font-size: 8px; }
+    .card .cores .spread-core-delta.planned { background: none; color: #f08a1d; }
     #choice-options .pay-no-reserve { text-align: center; }
     .display-settings .mobile-only { display: block; }
 
