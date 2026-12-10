@@ -446,8 +446,9 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "immunityGrant" // target:"self"は発生源自身だけが受けない
+          kind: "immunityGrant" // target:"self"は発生源自身だけが受けない。whileCombined のブレイヴでは合体先ホストに寄せる（BS30-055-3）
           levels: number[] | null
+          whileCombined?: true // 【合体時】限定。合体中のブレイヴが発生源になり、target:"self" はホストを指す
           target: "ownAll" | "self"
           familyFilter?: FamilyFilter
           includeSelf?: boolean // familyFilterに関わらず発生源自身も対象に含む

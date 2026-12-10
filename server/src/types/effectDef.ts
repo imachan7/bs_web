@@ -206,7 +206,7 @@ export type EffectDef =
 
 // マジックの条件（判定は shared/magicCondition.ts）
 export type MagicCondition =
-    | { ownFamilyCountAtLeast: { family: string; count: number } } // 指定系統を持つ自分のスピリットがcount体以上のときのみ実行
+    | { ownFamilyCountAtLeast: { family: string; count: number; kinds?: ("spirit" | "ultimate")[] } } // 指定系統を持つ自分のスピリットがcount体以上のときのみ実行。kinds で数える種類を絞る（BS30-072-1：系統「剣使」のアルティメット）
     | { ownFieldHasMinSymbolSpirit: number } // 自分のフィールドにシンボル数がこれ以上のスピリットが1体以上いるときのみ実行
     | { ownFieldSymbolColorsAtLeast: number } // 自分のフィールド全体が持つシンボルの色の種類数（重複除く）がこれ以上のときのみ実行
     | { bothFieldsHaveNexus: true } // お互いのフィールドにネクサスが1つ以上あるときのみ実行
