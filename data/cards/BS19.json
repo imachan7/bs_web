@@ -2157,25 +2157,18 @@
    },
    {
     "id": "BS19-033-e2",
-    "kind": "effectGrant",
+    "kind": "globalConstraint",
     "levels": [
      1,
      2
     ],
     "whileCombined": true,
-    "target": "ownAll",
-    "familyFilter": "爪鳥",
-    "granted": {
-     "trigger": "onBattleStart",
-     "action": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "battleLock",
-        "lock": "burst"
-       }
-      ],
-      "duration": "battle"
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "either",
+     "ownBattler": {
+      "family": "爪鳥"
      }
     }
    },
