@@ -5895,24 +5895,17 @@
   "effects": [
    {
     "id": "BS17-X03-e1",
-    "kind": "effectGrant",
+    "kind": "globalConstraint",
     "levels": [
      1,
      2
     ],
-    "target": "ownAll",
-    "keywordFilter": "bofu",
-    "granted": {
-     "trigger": "onAttack",
-     "action": {
-      "type": "timedEffect",
-      "content": [
-       {
-        "type": "battleLock",
-        "lock": "burst"
-       }
-      ],
-      "duration": "battle"
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "attacker",
+     "ownBattler": {
+      "keyword": "bofu"
      }
     }
    },

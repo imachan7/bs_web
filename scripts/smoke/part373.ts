@@ -20,7 +20,7 @@ function collect(): { cardId: string; action: EffectAction; lock: string }[] {
 console.log("=== 1. 移したカードデータ9か所：バトル中なら相手に印が付く ===")
 {
     const entries = collect()
-    assert(entries.length === 18, `battleLock は18か所（プロモの EX13-11・P14-15 で+2。BS24-026 で+1。継続効果 battleLockWhileBattling へ移した13か所を除いた残り。移す前は28か所：SD28-003・X02 で+2。SD22-010 で+1。BS14-112 封渦斬で+1。BS23-060・080 で+2。BS16-X06 で+1、BS17-021・057・X03 で+3。プロモの P074 で+1。BS19 の 033・060・104・X07 で+4。SD11-009 で+1。BS20-X04・X06 で+2。BS21-X03 で+1）（実際: ${entries.length})`)
+    assert(entries.length === 13, `battleLock は13か所（さらに BS16-065 の3か所・BS17-X03・BS19-033 の計5か所を継続効果 battleLockWhileBattling へ移した残り。移す前は18か所）（実際: ${entries.length})`)
     for (const { cardId, action, lock } of entries) {
         const s = createGame("p373", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "blue" })
         const attacker = createInstance("BS01-001", 1, 1)
