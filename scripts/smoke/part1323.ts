@@ -1,7 +1,9 @@
 // smoke パート1323（#943：デッキをリンク／文字列で別端末へ移す。符号化の往復と棚への追加計画）
 // 符号化は CompressionStream を使うため非同期。ランナーの集計（summary）は同期に走るので、
 // 非同期側の失敗はこのパート内で数えて process.exitCode に反映する（失敗があっても合格扱いにしないため）
+import { deflateRawSync } from "node:zlib"
 import { assert, getCard } from "./helpers"
+import { loadAllCards } from "../../data/loadCards"
 import { DECK_RECIPES } from "../../data/constants"
 import { deckCopyLimit } from "../../shared/deckLimit"
 import { validateImport } from "../../public/src/deck/logic/deckImport"
@@ -87,7 +89,7 @@ void (async () => {
         // 往復：日本語のデッキ名も含めて元に戻る
         const forty = makeFortyCardDeck()
         const single = await encodeDeckString([forty])
-        check(single.startsWith("1."), "文字列は版「1.」で始まる")
+        check(single.startsWith("2."), "文字列は版「2.」で始まる")
         check(!/[+/=]/.test(single.slice(2)), "文字列は base64url（+ / = を含まない）")
         const back = await decodeDeckString(single)
         check(back.length === 1 && back[0]!.name === forty.name && sameDeckCards(back[0]!.cards, forty.cards), "1デッキの往復で元に戻る")
@@ -103,7 +105,7 @@ void (async () => {
         check(rb.errors.length === 1, "知らないカードは validateImport で弾かれる")
 
         // 壊れた文字列は decode で例外になる
-        for (const bad of ["", "2.abc", "1.", "1.!!!", "1.AAAA"]) {
+        for (const bad of ["", "3.abc", "1.", "1.!!!", "1.AAAA", "2.", "2.!!!", "2.AAAA", "2.Af8"]) {
             let threw = false
             try {
                 await decodeDeckString(bad)
@@ -112,6 +114,22 @@ void (async () => {
             }
             check(threw, `壊れた文字列を弾く: ${JSON.stringify(bad)}`)
         }
+
+        // 版「1.」（#943 で出回った形）も読める
+        const v1 = "1." + deflateRawSync(Buffer.from(JSON.stringify([forty]))).toString("base64url")
+        const v1Back = await decodeDeckString(v1)
+        check(v1Back.length === 1 && v1Back[0]!.name === forty.name && sameDeckCards(v1Back[0]!.cards, forty.cards), "版「1.」の文字列を読める")
+        check(extractDeckLinkPayload(v1)?.kind === "raw" && extractDeckLinkPayload(single)?.kind === "raw", "貼られた「1.」「2.」の文字列をどちらも拾う")
+
+        // 全カードの cardId が、詰めて戻しても同じ ID に戻る（枚数 1〜3 と 4枚以上の両方）
+        const allIds = loadAllCards().map((c) => c.cardId)
+        const allCards: Record<string, number> = Object.fromEntries(allIds.map((id, i) => [id, (i % 5) + 1]))
+        const allIdsBack = await decodeDeckString(await encodeDeckString([{ name: "全カード", cards: allCards }]))
+        const mismatched = allIds.filter((id) => allIdsBack[0]!.cards[id] !== allCards[id])
+        check(mismatched.length === 0 && Object.keys(allIdsBack[0]!.cards).length === allIds.length, `全${allIds.length}枚の cardId が往復で元に戻る（食い違い: ${mismatched.slice(0, 5).join("、")}）`)
+
+        // 18種・40枚のデッキ1つで 100字未満（#953）
+        check(single.length < 100, `40枚デッキ1つの文字列が100字未満（${single.length}字）`)
 
         // 長さの実測（PR 記載用）：40枚デッキ1つと、構築済み36デッキまとめて
         const recipes36: DeckLinkEntry[] = Object.values(DECK_RECIPES).map((v) => ({
