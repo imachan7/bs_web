@@ -1000,7 +1000,11 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
         ),
         ...(state.extraMainStep ? { extraMainStep: true as const } : {}),
         ...(state.secondMainStep ? { secondMainStep: true as const } : {}),
-        ...(state.turnPlayer === viewer && !state.winner && validateEndTurn(state, viewer) !== null ? { endTurnBlocked: true as const } : {}),
+        ...((() => {
+            // validateEndTurn の戻り値そのままを理由として渡す（#926）。自分のターン以外では呼ばない
+            const endTurnBlockedReason = state.turnPlayer === viewer && !state.winner ? validateEndTurn(state, viewer) : null
+            return endTurnBlockedReason !== null ? { endTurnBlockedReason } : {}
+        })()),
         endStepLocks: state.endStepLocks.map((l) => ({ ...l, locks: [...l.locks] })),
         attacksThisTurn: state.attacksThisTurn,
         ...((() => {

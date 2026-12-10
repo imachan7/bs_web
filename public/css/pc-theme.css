@@ -5872,6 +5872,15 @@
         color: var(--t-gold);
         font-weight: 800;
     }
+    /* 押せないターン終了ボタン（#926）。hover で金色になるのを抑え、#864 の共通
+       :disabled スタイルが入るまでの暫定。:disabled:hover を入れて hover 規則より強くする */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-end-turn:disabled,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-end-turn:disabled:hover {
+        background: var(--t-surface);
+        color: var(--t-gold);
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-cancel-target,
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-skip-choice {
         background: var(--t-crimson-bg);
