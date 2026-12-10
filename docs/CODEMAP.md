@@ -1923,8 +1923,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `linkImportResult`（const）
 - `deckLinkUrl`（fn）
 - `copyTextToClipboard`（fn）
-- `importSingleDeckLinkEntry`（fn）：デッキ1つ分のリンク先読み込み。JSON 読み込みと同じく編集中のデッキを差し替える
-- `importFromDeckLinkText`（fn）：リンク／文字列のテキストを読み込む。#d= はデッキ1つをビルダーへ、#ds= と文字列そのままは棚へまとめて追加
+- `importFromDeckLinkText`（fn）：リンク／文字列のテキストを読み込む。#d= も #ds= も文字列そのままも、すべて棚へまとめて追加する
 - `consumeLocationHashDeckLink`（fn）：ページを開いたときの #d= / #ds= を処理する。該当があれば true
 
 ## public/src/deck/state/detail.svelte.ts

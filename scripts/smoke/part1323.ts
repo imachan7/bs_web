@@ -28,6 +28,12 @@ assert(extractDeckLinkPayload("ただの文章") === null, "関係ないテキ�
 const deckA: DeckLinkEntry = { name: "赤デッキ", cards: { "BS01-001": 3 } }
 const deckA2: DeckLinkEntry = { name: "赤デッキ", cards: { "BS01-002": 3 } }
 const deckA3: DeckLinkEntry = { name: "赤デッキ", cards: { "BS01-003": 3 } }
+// #d= も #ds= と同じく棚への追加（編集中のデッキには触らない）。#d= の中身1件を planShelfImport に通すと、
+// 棚に無ければそのまま足し、同名・同内容なら飛ばし、同名・別内容なら「（2）」を付ける
+const planD = planShelfImport([deckA], [deckA2])
+assert(planD.add.length === 1 && planD.add[0]!.name === "赤デッキ（2）", "#d= の1件も棚への追加で（2）が付く")
+const planDSame = planShelfImport([deckA], [deckA])
+assert(planDSame.skipped.length === 1 && planDSame.add.length === 0, "#d= の同名・同内容は棚へ足さない")
 const plan1 = planShelfImport([deckA], [deckA, deckA2, { name: "青デッキ", cards: { "BS01-004": 3 } }])
 assert(plan1.skipped.length === 1 && plan1.skipped[0]! === "赤デッキ", "同名・同内容は飛ばす")
 assert(plan1.add.length === 2 && plan1.add[0]!.name === "赤デッキ（2）" && plan1.add[1]!.name === "青デッキ", "同名・別内容は（2）を付け、新規はそのまま足す")

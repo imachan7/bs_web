@@ -4,60 +4,14 @@
     import { recipes, loadRecipes } from "../state/recipes.svelte"
     import { showToast } from "../state/toast.svelte"
     import { DECK_MIN_SIZE } from "../../../../data/constants"
-    import { SvelteSet } from "svelte/reactivity"
-    import { encodeDeckString, extractDeckLinkPayload } from "../logic/deckLink"
-    import { copyTextToClipboard, deckLinkUrl, importFromDeckLinkText } from "../state/deckLink.svelte"
     import DeckShelfModal from "./DeckShelfModal.svelte"
+    import DeckShareMenu from "./DeckShareMenu.svelte"
 
     loadRecipes()
     let shelfOpen = $state(false)
     let shelfTab = $state<"custom" | "starter">("starter")
-
-    // 棚の移動（リンク・文字列 #943）。チェックしたデッキだけを書き出すこともできる（未選択なら全部が対象）
-    const exportSelection = new SvelteSet<string>()
-    let shelfText = $state("")
-    let manualShelfLink = $state("")
-    let pasteText = $state("")
-    let pasteFailure = $state("")
-
-    function toggleExport(name: string, checked: boolean) {
-        if (checked) exportSelection.add(name)
-        else exportSelection.delete(name)
-    }
-
-    async function makeShelfString(which: "all" | "selected") {
-        const targets = which === "selected" ? saved.list.filter((d) => exportSelection.has(d.name)) : saved.list
-        if (targets.length === 0) return showToast("書き出すデッキがありません")
-        shelfText = await encodeDeckString(targets.map((d) => ({ name: d.name, cards: d.cards })))
-        manualShelfLink = ""
-        showToast(`${targets.length}件のデッキを文字列にしました`)
-    }
-
-    async function copyShelfText() {
-        if (await copyTextToClipboard(shelfText)) showToast("文字列をコピーしました")
-        else showToast("コピーできませんでした。文字列を選択してコピーしてください")
-    }
-
-    async function copyShelfLink() {
-        const url = deckLinkUrl(shelfText, "ds")
-        if (await copyTextToClipboard(url)) {
-            manualShelfLink = ""
-            showToast("棚のリンクをコピーしました")
-        } else {
-            manualShelfLink = url
-            showToast("コピーできませんでした。下のリンクを選択してコピーしてください")
-        }
-    }
-
-    async function importPasted() {
-        pasteFailure = ""
-        if (!extractDeckLinkPayload(pasteText)) {
-            pasteFailure = "デッキのリンク／文字列として読めませんでした"
-            return
-        }
-        // 棚への追加は importDecksToShelf 側でまとめ、問題の詳細は DeckIo の結果欄に出る
-        if (await importFromDeckLinkText(pasteText, { confirmShelf: false })) pasteText = ""
-    }
+    // デッキの共有メニュー（#943）。開くのは「共有」ボタンからだけ
+    let shareOpen = $state(false)
 
     function openShelf(tab: "custom" | "starter") {
         shelfTab = tab
@@ -88,6 +42,7 @@
     <div class="row shelf-row">
         <button type="button" class="shelf-btn" onclick={() => openShelf("custom")}>マイデッキ棚（{saved.list.length}）</button>
         <button type="button" class="shelf-btn" onclick={() => openShelf("starter")}>構築済みデッキ棚（{recipes.list.length}）</button>
+        <button type="button" onclick={() => (shareOpen = true)}>共有</button>
     </div>
     <div class="row">
         <button type="button" onclick={saveCurrentDeck}>ブラウザに保存</button>
@@ -97,11 +52,6 @@
         {#each saved.list as d (d.name)}
             {@const n = total(d.cards)}
             <div class="saved">
-                <input
-                    type="checkbox"
-                    checked={exportSelection.has(d.name)}
-                    onchange={(e) => toggleExport(d.name, e.currentTarget.checked)}
-                    aria-label={`${d.name}を書き出し対象にする`} />
                 <span class="info">
                     {d.name}
                     <span class="badge" class:valid={n >= DECK_MIN_SIZE}>{n}枚</span>
@@ -118,28 +68,6 @@
             <p class="empty">保存済みデッキはありません</p>
         {/each}
     </div>
-    <div class="subhead">棚の移動（リンク・文字列）</div>
-    <div class="row">
-        <button type="button" onclick={() => makeShelfString("all")}>棚ぜんぶを文字列にする</button>
-        {#if exportSelection.size > 0}
-            <button type="button" onclick={() => makeShelfString("selected")}>選択中の{exportSelection.size}件を文字列にする</button>
-        {/if}
-    </div>
-    {#if shelfText}
-        <textarea class="io-text" readonly rows="3" value={shelfText} onfocus={(e) => e.currentTarget.select()}></textarea>
-        <div class="row">
-            <button type="button" onclick={copyShelfText}>文字列をコピー</button>
-            <button type="button" onclick={copyShelfLink}>リンクをコピー</button>
-        </div>
-    {/if}
-    {#if manualShelfLink}
-        <textarea class="io-text" readonly rows="2" value={manualShelfLink} onfocus={(e) => e.currentTarget.select()}></textarea>
-    {/if}
-    <textarea class="io-text" rows="2" placeholder="デッキの文字列またはリンクを貼り付け" bind:value={pasteText}></textarea>
-    <div class="row">
-        <button type="button" onclick={importPasted} disabled={pasteText.trim() === ""}>貼り付けから読み込む</button>
-        {#if pasteFailure}<span class="paste-error">{pasteFailure}</span>{/if}
-    </div>
     {#if recipes.list.length > 0}
         <div class="row">
             <span class="label">構築済み</span>
@@ -152,6 +80,7 @@
 </section>
 
 <DeckShelfModal open={shelfOpen} initialTab={shelfTab} onclose={() => (shelfOpen = false)} />
+<DeckShareMenu open={shareOpen} onclose={() => (shareOpen = false)} />
 
 <style>
     section { flex-shrink: 0; }
@@ -168,7 +97,4 @@
     .badge { padding: 2px 6px; border-radius: 10px; font-size: 10px; font-weight: bold; margin: 0 4px; background: #ffd968; color: #1a1d2b; }
     .badge.valid { background: #2f7a3a; color: #fff; }
     .empty { margin: 8px; font-size: 12px; color: #6a7090; }
-    .subhead { font-size: 12px; color: #b8bdd4; margin: 2px 0 4px; }
-    .io-text { width: 100%; box-sizing: border-box; margin-bottom: 6px; font-size: 11px; word-break: break-all; }
-    .paste-error { font-size: 12px; color: #ff8888; }
 </style>

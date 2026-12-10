@@ -1,0 +1,230 @@
+<script lang="ts">
+    // デッキの共有メニュー（#943）。「共有」ボタンからだけ開く
+    // コピーしたらトーストだけ（コードは画面に出さない）。クリップボードに書けなかったときだけリンクを出して手で選べるようにする
+    // 読み込みはすべて棚への追加（上書きしない）
+    import { deck, deckCards } from "../state/deck.svelte"
+    import { saved } from "../state/savedDecks.svelte"
+    import { showToast } from "../state/toast.svelte"
+    import { encodeDeckString, extractDeckLinkPayload } from "../logic/deckLink"
+    import { copyTextToClipboard, deckLinkUrl, importFromDeckLinkText, linkImportResult } from "../state/deckLink.svelte"
+    import { SvelteSet } from "svelte/reactivity"
+
+    let { open = false, onclose }: { open: boolean; onclose: () => void } = $props()
+
+    // クリップボードへ書けなかったときに手でコピーしてもらうためのリンク表示
+    let manualLink = $state("")
+    // 送るデッキの選択（既定は全部）。メニューを開くたびに棚の内容で初期化する
+    let showPicker = $state(false)
+    const picked = new SvelteSet<string>()
+    // 「コードから読み込む」は押したときだけ貼り付け欄を出す
+    let showPaste = $state(false)
+    let pasteText = $state("")
+    let pasteFailure = $state("")
+    let canShare = $state(false)
+
+    $effect(() => {
+        if (!open) return
+        showPicker = false
+        showPaste = false
+        pasteText = ""
+        pasteFailure = ""
+        manualLink = ""
+        picked.clear()
+        for (const d of saved.list) picked.add(d.name)
+        canShare = typeof navigator.share === "function"
+    })
+
+    async function copyLink(url: string): Promise<void> {
+        if (await copyTextToClipboard(url)) {
+            manualLink = ""
+            showToast("コピーしました")
+        } else {
+            manualLink = url
+            showToast("コピーできませんでした。下のリンクを選択してコピーしてください")
+        }
+    }
+
+    // 編集中のデッキ1つをリンクにしてコピーする（#d=）
+    async function copyDeckLink(): Promise<void> {
+        if (deckCards.size === 0) return showToast("デッキが空です")
+        const name = deck.name.trim() || "無題のデッキ"
+        const payload = await encodeDeckString([{ name, cards: Object.fromEntries(deckCards) }])
+        await copyLink(deckLinkUrl(payload, "d"))
+    }
+
+    // 棚のリンクをコピーする（選んだデッキだけ。既定は全部）
+    async function copyShelfLink(): Promise<void> {
+        const targets = saved.list.filter((d) => picked.has(d.name))
+        if (targets.length === 0) return showToast("送るデッキを選んでください")
+        const payload = await encodeDeckString(targets.map((d) => ({ name: d.name, cards: d.cards })))
+        await copyLink(deckLinkUrl(payload, "ds"))
+    }
+
+    // 編集中のデッキ1つを端末の共有メニューで送る（#d=）
+    async function shareDeck(): Promise<void> {
+        if (deckCards.size === 0) return showToast("デッキが空です")
+        const name = deck.name.trim() || "無題のデッキ"
+        const payload = await encodeDeckString([{ name, cards: Object.fromEntries(deckCards) }])
+        try {
+            await navigator.share({ title: `デッキ「${name}」`, url: deckLinkUrl(payload, "d") })
+        } catch {
+            // 共有をやめたときは何もしない
+        }
+    }
+
+    function togglePicked(name: string, checked: boolean): void {
+        if (checked) picked.add(name)
+        else picked.delete(name)
+    }
+
+    async function importPasted(): Promise<void> {
+        pasteFailure = ""
+        if (!extractDeckLinkPayload(pasteText)) {
+            pasteFailure = "デッキのリンク／文字列として読めませんでした"
+            return
+        }
+        // 棚への追加は importDecksToShelf 側でまとめ、問題の詳細は下の結果欄に出る
+        if (await importFromDeckLinkText(pasteText, { confirmShelf: false })) {
+            pasteText = ""
+            showPaste = false
+        }
+    }
+
+    const shelfLabel = $derived(
+        picked.size === saved.list.length ? "棚ぜんぶのリンクをコピー" : `選択中の${picked.size}件のリンクをコピー`,
+    )
+</script>
+
+<svelte:window onkeydown={(e) => {
+    if (open && e.key === "Escape") onclose()
+}} />
+
+{#if open}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="overlay" onclick={(e) => e.target === e.currentTarget && onclose()}>
+        <div class="menu" role="dialog" aria-modal="true" aria-label="デッキの共有">
+            <div class="title">共有</div>
+            <button type="button" class="item" onclick={copyDeckLink}>このデッキのリンクをコピー</button>
+            <button type="button" class="item" onclick={copyShelfLink}>{shelfLabel}</button>
+            <button type="button" class="item sub" onclick={() => (showPicker = !showPicker)}>
+                送るデッキを選ぶ（{picked.size}/{saved.list.length}）{showPicker ? "▾" : "▸"}
+            </button>
+            {#if showPicker}
+                <div class="picker">
+                    {#each saved.list as d (d.name)}
+                        <label class="pick">
+                            <input
+                                type="checkbox"
+                                checked={picked.has(d.name)}
+                                onchange={(e) => togglePicked(d.name, e.currentTarget.checked)} />
+                            {d.name}
+                        </label>
+                    {:else}
+                        <p class="empty">保存済みのデッキはありません</p>
+                    {/each}
+                </div>
+            {/if}
+            {#if canShare}
+                <button type="button" class="item" onclick={shareDeck}>LINEなどで送る</button>
+            {/if}
+            <button type="button" class="item" onclick={() => (showPaste = !showPaste)}>
+                コードから読み込む {showPaste ? "▾" : "▸"}
+            </button>
+            {#if showPaste}
+                <textarea class="io-text" rows="2" placeholder="デッキの文字列またはリンクを貼り付け" bind:value={pasteText}></textarea>
+                <button type="button" class="item" onclick={importPasted} disabled={pasteText.trim() === ""}>読み込む</button>
+                {#if pasteFailure}<div class="paste-error">{pasteFailure}</div>{/if}
+                {#if linkImportResult.errors.length > 0}
+                    <div class="result">
+                        {#each linkImportResult.errors as m}<div class="error">{m}</div>{/each}
+                    </div>
+                {/if}
+            {/if}
+            {#if manualLink}
+                <textarea class="io-text" readonly rows="2" value={manualLink} onfocus={(e) => e.currentTarget.select()}></textarea>
+            {/if}
+            <button type="button" class="close" onclick={onclose}>閉じる</button>
+        </div>
+    </div>
+{/if}
+
+<style>
+    .overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        /* 動的な表示域の高さに合わせる。inset: 0 だけだとスマホでレイアウト用の表示域（URL バーぶん背が高い）に
+           合わさり、シートの下側が画面の下にはみ出すことがある */
+        height: 100vh;
+        height: 100dvh;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 40;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .menu {
+        width: min(420px, 92vw);
+        max-height: 80vh;
+        max-height: 80dvh;
+        overflow-y: auto;
+        background: #1e2130;
+        border: 1px solid #3a3f5c;
+        border-radius: 12px;
+        padding: 14px;
+        box-sizing: border-box;
+    }
+    .title { margin: 2px 0 10px; font-size: 15px; font-weight: bold; color: #ffd968; }
+    .item {
+        display: block;
+        width: 100%;
+        min-height: 44px;
+        box-sizing: border-box;
+        margin-bottom: 8px;
+        padding: 10px 12px;
+        text-align: left;
+        font-size: 14px;
+        background: #2a2e45;
+        color: #fff;
+        border: 1px solid #3a3f5c;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+    .item:hover { background: #343a58; }
+    .item:disabled { opacity: 0.45; cursor: default; }
+    .sub { background: #23263a; font-size: 13px; }
+    .picker { background: #14161f; border-radius: 8px; padding: 6px; margin-bottom: 8px; max-height: 180px; overflow-y: auto; }
+    .pick { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; cursor: pointer; }
+    .pick input { width: 18px; height: 18px; }
+    .empty { margin: 8px; font-size: 12px; color: #6a7090; }
+    .io-text { width: 100%; box-sizing: border-box; margin-bottom: 8px; font-size: 12px; word-break: break-all; }
+    .paste-error { font-size: 12px; color: #ff8888; margin-bottom: 8px; }
+    .result { font-size: 12px; background: #14161f; border-radius: 8px; padding: 8px; margin-bottom: 8px; }
+    .error { color: #ff8888; }
+    .close {
+        display: block;
+        width: 100%;
+        min-height: 44px;
+        box-sizing: border-box;
+        margin-top: 4px;
+        padding: 10px 12px;
+        font-size: 14px;
+        background: #4a4a55;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+    @media (max-width: 899px) {
+        .overlay { align-items: flex-end; }
+        .menu {
+            width: 100%;
+            max-width: none;
+            max-height: 85vh;
+            max-height: 85dvh;
+            border-radius: 16px 16px 0 0;
+            padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+        }
+    }
+</style>

@@ -1,8 +1,6 @@
 // リンク（#d= / #ds=）と貼り付け文字列からのデッキ読み込み（#943）。結果の表示は linkImportResult に集め、DeckIo が出す
-import { cardOf, nameLimit, replaceDeck } from "./deck.svelte"
+// 読み込みはすべて棚への追加（上書きしない）。#d= も #ds= と同じく planShelfImport で棚へ足し、編集中のデッキには触らない
 import { importDecksToShelf } from "./savedDecks.svelte"
-import { showToast } from "./toast.svelte"
-import { validateImport } from "../logic/deckImport"
 import { decodeDeckString, extractDeckLinkPayload, type DeckLinkEntry } from "../logic/deckLink"
 
 export const linkImportResult = $state<{ errors: string[]; warnings: string[] }>({ errors: [], warnings: [] })
@@ -25,21 +23,7 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
     }
 }
 
-// デッキ1つ分のリンク先読み込み。JSON 読み込みと同じく編集中のデッキを差し替える
-export function importSingleDeckLinkEntry(entry: DeckLinkEntry): boolean {
-    const r = validateImport({ name: entry.name, cards: entry.cards }, cardOf, nameLimit)
-    if (r.errors.length > 0) {
-        setResult(r.errors, [])
-        showToast("リンクのデッキを読み込めませんでした")
-        return false
-    }
-    replaceDeck(r.cards, r.name)
-    setResult([], r.warnings)
-    showToast(`「${r.name}」をリンクから読み込みました`)
-    return true
-}
-
-// リンク／文字列のテキストを読み込む。#d= はデッキ1つをビルダーへ、#ds= と文字列そのままは棚へまとめて追加
+// リンク／文字列のテキストを読み込む。#d= も #ds= も文字列そのままも、すべて棚へまとめて追加する
 // confirmShelf: リンクを開いただけのときは、棚へ足す前に確認する（貼り付け欄のボタンからなら押下が確認の代わり）
 export async function importFromDeckLinkText(text: string, opts: { confirmShelf: boolean }): Promise<boolean> {
     const found = extractDeckLinkPayload(text)
@@ -58,9 +42,10 @@ export async function importFromDeckLinkText(text: string, opts: { confirmShelf:
         setResult(["デッキが入っていませんでした"], [])
         return false
     }
-    if (found.kind === "d") return importSingleDeckLinkEntry(entries[0]!)
-    if (opts.confirmShelf && !confirm(`${entries.length}件のデッキをマイデッキ棚に追加しますか？`)) return false
-    const report = importDecksToShelf(entries)
+    // #d= は先頭の1件だけを棚へ足す（#ds=・文字列そのままは全部）
+    const targets = found.kind === "d" ? [entries[0]!] : entries
+    if (opts.confirmShelf && !confirm(`${targets.length}件のデッキをマイデッキ棚に追加しますか？`)) return false
+    const report = importDecksToShelf(targets)
     setResult(report.errors, [])
     return report.errors.length === 0
 }
