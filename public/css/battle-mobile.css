@@ -417,8 +417,25 @@
     #action-buttons { flex-direction: column; gap: 6px; }
     /* 召喚・使用の途中（支払い・対象選択など「対象選択をやめる」が出ている間）と、下の欄を開いている間は、アタックステップへ・ターン終了を出さない。
        その場で押す場面がなく、狭い画面で欄や支払いのボタンの場所を取っていた（2026-11-24 ユーザー指摘） */
-    #game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden), #card-dock:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn) { display: none; }
+    #game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden), #card-dock:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason) { display: none; }
     #action-buttons button { padding: 8px 6px; font-size: 13px; width: 100%; white-space: normal; }
+    /* ターン終了が「必ずアタック」で拒否される間の理由（#926 レビュー (a)）。ボタンの下に足さず、
+       ボタンの中の文言を短い理由に置き換える（renderer が data-reason-short に入れる）。別要素は出さない。
+       375×553 で下の理由が画面の下端で切れ、押せないボタンがデッキ・トラッシュの欄に重なったため */
+    #end-turn-blocked-reason { display: none; }
+    /* ボタン内の理由表示：2行まで・ボタンの高さは今のまま（通常のボタンとほぼ同じ高さになるよう、
+       文字を 11px・行間 1.25・padding 4px に詰める。3行目以降はクランプで切る） */
+    #action-buttons #btn-end-turn:disabled { font-size: 0; padding: 4px 6px; }
+    #action-buttons #btn-end-turn:disabled::after {
+        content: attr(data-reason-short);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        font-size: 11px;
+        line-height: 1.25;
+        white-space: normal;
+    }
     /* 増減式の選択（置くコアの数など）。選択肢は画面下の横幅いっぱいに出すので「− 文面 ＋」を1行に並べ、−／＋ は押しやすい大きさにする
        （右の細い列に並べていたときは文面が −／＋ に重なって読めなかった。2026-11-24 ユーザー指摘） */
     /* −／＋ は数のすぐ両側にまとめて中央に寄せる。端と端に離すと、片手の親指で左右に大きく動かすことになった（2026-11-25 ユーザー指摘） */
@@ -448,7 +465,7 @@
         z-index: 130;
     }
     /* 右の操作ボタンが1つも出ていないときは、欄を画面の右端まで広げる */
-    #game:not(:has(#action-buttons > :not(.hidden, #btn-attack-phase, #btn-end-turn))) #card-dock:not(.hidden) { right: 0; }
+    #game:not(:has(#action-buttons > :not(.hidden, #btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason))) #card-dock:not(.hidden) { right: 0; }
     #card-dock-zoom { grid-area: art; position: relative; padding: 0; border: 0; background: none; min-height: 0; }
     #card-dock-zoom:not([hidden]) { display: block; }
     #card-dock-art { display: block; height: 82px; aspect-ratio: 675 / 985; border-radius: 6px; }
