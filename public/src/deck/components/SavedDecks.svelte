@@ -2,12 +2,16 @@
     import { saved, saveCurrentDeck, loadSaved, deleteSaved, duplicateSaved, renameSaved } from "../state/savedDecks.svelte"
     import { deckCards, replaceDeck } from "../state/deck.svelte"
     import { recipes, loadRecipes } from "../state/recipes.svelte"
+    import { showToast } from "../state/toast.svelte"
     import { DECK_MIN_SIZE } from "../../../../data/constants"
     import DeckShelfModal from "./DeckShelfModal.svelte"
+    import DeckShareMenu from "./DeckShareMenu.svelte"
 
     loadRecipes()
     let shelfOpen = $state(false)
     let shelfTab = $state<"custom" | "starter">("starter")
+    // デッキの共有メニュー（#943）。開くのは「共有」ボタンからだけ
+    let shareOpen = $state(false)
 
     function openShelf(tab: "custom" | "starter") {
         shelfTab = tab
@@ -38,6 +42,7 @@
     <div class="row shelf-row">
         <button type="button" class="shelf-btn" onclick={() => openShelf("custom")}>マイデッキ棚（{saved.list.length}）</button>
         <button type="button" class="shelf-btn" onclick={() => openShelf("starter")}>構築済みデッキ棚（{recipes.list.length}）</button>
+        <button type="button" onclick={() => (shareOpen = true)}>共有</button>
     </div>
     <div class="row">
         <button type="button" onclick={saveCurrentDeck}>ブラウザに保存</button>
@@ -75,6 +80,7 @@
 </section>
 
 <DeckShelfModal open={shelfOpen} initialTab={shelfTab} onclose={() => (shelfOpen = false)} />
+<DeckShareMenu open={shareOpen} onclose={() => (shareOpen = false)} />
 
 <style>
     section { flex-shrink: 0; }

@@ -7,15 +7,17 @@
     import DetailColumn from "./components/DetailColumn.svelte"
     import { detail } from "./state/detail.svelte"
     import { loadSaved } from "./state/savedDecks.svelte"
+    import { consumeLocationHashDeckLink } from "./state/deckLink.svelte"
     import Toast from "./components/Toast.svelte"
     import HoverTip from "./components/HoverTip.svelte"
 
     loadCards()
-    // ロビーの「編集する」リンク（?deck=デッキ名）から遷移した場合に自動で読み込む
+    // リンク（#d= / #ds= #943）があればそちらを優先し、無ければロビーの「編集する」リンク（?deck=デッキ名）から自動で読み込む
     let initialDeckLoaded = false
     $effect(() => {
         if (initialDeckLoaded || !cardStore.loaded) return
         initialDeckLoaded = true
+        if (consumeLocationHashDeckLink()) return
         const deckParam = new URLSearchParams(location.search).get("deck")
         if (deckParam) loadSaved(deckParam)
     })
@@ -43,7 +45,8 @@
 </script>
 
 <!-- タイルの外をタップしたら − ＋ を閉じる（タイル側は伝播を止めている） -->
-<svelte:window onclick={() => (selection.key = "")} />
+<!-- 開いたままのタブに #d= / #ds= のリンクを貼ったときも取り込む（#946 レビュー指摘。同じページ内移動では再読み込みが起きないため） -->
+<svelte:window onclick={() => (selection.key = "")} onhashchange={() => { consumeLocationHashDeckLink() }} />
 
 <div class="layout" class:show-deck={showDeck}>
     <div class="pool">

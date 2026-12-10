@@ -2,6 +2,7 @@
     import { cardOf, deck, deckCards, nameLimit, replaceDeck } from "../state/deck.svelte"
     import { showToast } from "../state/toast.svelte"
     import { validateImport } from "../logic/deckImport"
+    import { linkImportResult } from "../state/deckLink.svelte"
 
     let errors = $state<string[]>([])
     let warnings = $state<string[]>([])
@@ -51,14 +52,19 @@
         <button type="button" onclick={exportDeck}>JSONを書き出す</button>
         <label class="btn">JSONを読み込む<input type="file" accept=".json,application/json" onchange={importFile} /></label>
     </div>
-    {#if failure || errors.length > 0 || warnings.length > 0}
+    {#if failure || errors.length > 0 || warnings.length > 0 || linkImportResult.errors.length > 0 || linkImportResult.warnings.length > 0}
         <div class="result">
             {#if failure}<div class="error">{failure}</div>{/if}
             {#if errors.length > 0}
                 <div class="error head">読み込みを中止しました。以下の問題があります:</div>
                 {#each errors as m}<div class="error">{m}</div>{/each}
             {/if}
+            {#if linkImportResult.errors.length > 0}
+                <div class="error head">リンク／文字列からの読み込みで問題がありました:</div>
+                {#each linkImportResult.errors as m}<div class="error">{m}</div>{/each}
+            {/if}
             {#each warnings as m}<div class="warning">{m}</div>{/each}
+            {#each linkImportResult.warnings as m}<div class="warning">{m}</div>{/each}
         </div>
     {/if}
 </section>
