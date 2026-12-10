@@ -68,8 +68,10 @@ export function renderCoreAllocSheet(pc: PendingChoice, alloc: CoreAlloc, open: 
     const nav = el("div", "pay-nav")
     const reset = el("button", "", "やり直す")
     reset.dataset.allocReset = "1"
+    reset.dataset.btnRole = "ghost"
     const ok = el("button", "", "この配分で置く")
     ok.dataset.allocSubmit = "1"
+    ok.dataset.btnRole = "primary"
     nav.append(reset, ok)
     sheet.append(nav)
     host.append(sheet)

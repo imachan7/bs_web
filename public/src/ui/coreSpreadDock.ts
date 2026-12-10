@@ -171,9 +171,11 @@ export function renderCoreSpreadDock(view: GameView, pc: PendingChoice, ui: UiSt
     const nav = el("div", "pay-nav")
     const reset = el("button", "", "すべて戻す")
     reset.dataset.spreadReset = "1"
+    reset.dataset.btnRole = "ghost"
     reset.disabled = auto || planSum === 0
     const ok = el("button", "", "確定する")
     ok.dataset.spreadSubmit = "1"
+    ok.dataset.btnRole = "primary"
     if (auto) {
         ok.disabled = true
         ok.textContent = "送信中…"

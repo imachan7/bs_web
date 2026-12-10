@@ -319,13 +319,14 @@ export function onPayStageClick(e: Event): void {
 
 // ---- 描画 ----
 
-function btn(label: string, ps: string, opts: { id?: string; disabled?: boolean; on?: boolean } = {}): HTMLButtonElement {
+function btn(label: string, ps: string, opts: { id?: string; disabled?: boolean; on?: boolean; role?: "primary" | "ghost" } = {}): HTMLButtonElement {
     const b = document.createElement("button")
     b.dataset.ps = ps
     b.textContent = label
     if (opts.id !== undefined) b.dataset.id = opts.id
     if (opts.disabled) b.disabled = true
     if (opts.on) b.classList.add("selected")
+    if (opts.role) b.dataset.btnRole = opts.role
     return b
 }
 
@@ -447,7 +448,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
 
     const tools = div("pay-tools")
     // 「おまかせで割り当てる」は置かない（取る場所はリザーブの ＋ と場のカードで選べる。2026-11-25 ユーザー判断）
-    tools.append(btn("やり直す", "reset"))
+    tools.append(btn("やり直す", "reset", { role: "ghost" }))
     sheet.append(tools)
 
     const costFilled = payingStageFilled(pay, "cost")
@@ -470,16 +471,17 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
     if (effectSummonSheet(v, pay) && pc?.optional === true) {
         const decline = document.createElement("button")
         decline.dataset.skipChoice = "1"
+        decline.dataset.btnRole = "ghost"
         decline.textContent = pc.skipLabel ?? "召喚しない"
         nav.append(decline)
     }
     const ok = filled === need
     if (stage === "cost" && hasPlaceStage) {
-        nav.append(btn("次へ", "next", { disabled: !ok }))
+        nav.append(btn("次へ", "next", { disabled: !ok, role: "primary" }))
     } else {
-        if (stage === "place" && hasCostStage) nav.append(btn("戻る", "back"))
+        if (stage === "place" && hasCostStage) nav.append(btn("戻る", "back", { role: "ghost" }))
         const allOk = payingStageFilled(pay, "cost") === needs.cost && payingStageFilled(pay, "place") === needs.place
-        nav.append(btn(verb, "submit", { disabled: !allOk }))
+        nav.append(btn(verb, "submit", { disabled: !allOk, role: "primary" }))
     }
     sheet.append(nav)
     host.append(sheet)
