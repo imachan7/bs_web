@@ -10,7 +10,7 @@ import { activateBurstCard, applyDeclaredBursts, declareBurst } from "./keywords
 import { resolveAttackDeclared } from "./attackDeclared"
 import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
-import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds } from "./fieldEventTriggers"
+import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
 import { instColors } from "../../../shared/rules"
 import { claimOnce, ownerPidOfInstance } from "./oncePerTurn"
 import { emitEffectNoticeFor } from "./effectNotice"
@@ -853,6 +853,12 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     if (groupOnceUsed(state, frame.groupOnce)) return
     if (frame.requiresRestStateOf !== undefined && !restStateHolds(state, frame.requiresRestStateOf)) return
     if (frame.requiresReturnWaitingOf !== undefined && !isReturnWaiting(findInstanceAnywhere(state, frame.requiresReturnWaitingOf))) return
+    // 消滅待機ガードは、付いていれば無条件に見る。バッチの最中は、消滅待機中の
+    // スピリットが先に解決した効果で手札・デッキへ戻れば、その消滅は無かったことになるので発揮しない
+    // （CONFIRMED_RULES 2026-11-26）。コスト支払いの消滅で遅らせた誘発（COST_PAYMENT hold。
+    // BS27-071 ジュデッカ）は、遅らせる側がこの欄を付けないので、ここで誤って空振りしない。
+    // 解決の時点で「今バッチの中か」を state から読んで切り替えてはいけない（設計の3原則の3）
+    if (frame.requiresVanishWaitingOf !== undefined && !vanishWaitingHolds(state, { vanishEvent: frame.requiresVanishWaitingOf })) return
     if (frame.levelRecheck !== undefined && !levelStillMet(state, frame.levelRecheck)) return
     if (frame.onceClaim !== undefined) {
         const src = findInstanceAnywhere(state, frame.onceClaim.instanceId)

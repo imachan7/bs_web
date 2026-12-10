@@ -274,6 +274,7 @@ export type EffectDefCost =
           colorFilter?: Color // target:"ownAll"用。この色を持つ対象のみ（BS25-010「紫のアルティメットすべて」）
           kinds?: ("spirit" | "ultimate")[] // target:"ownAll"用。対象にする場の個体の種別。省略時はスピリットだけ（ULTIMATE_PLAN B1）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はこのステップかつturn条件のときのみ有効
+          whileCombined?: true // 合体しているときだけ有効（BS30-058-2。continuous.ts の entryActive が見る）
           lentOnly?: true // 仮想発生源（lendSelfThisTurn でこのターンだけ貸したもの）からのみ有効。実在する発生源からは適用しない（BS25-010『このターンの間』。発生源が場を離れても残り、後から出た個体にも効く）
       }
     | {

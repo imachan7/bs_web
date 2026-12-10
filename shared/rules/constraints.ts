@@ -555,15 +555,17 @@ export function deckMillBlockedByRule(board: Board, pid: PlayerId, byOpponent: b
     })
 }
 
-const withoutWhileCombined = <T extends { whileCombined?: true }>(e: T): Omit<T, "whileCombined"> => {
-    const { whileCombined: _, ...rest } = e
-    return rest
-}
-
 const hostHasActiveXU = (board: Board, pid: PlayerId, host: CardInstance): boolean =>
     card(host.cardId).effects.some((e) => e.kind === "triggered" && e.action.type === "uTrigger" && (e.action.xu?.length ?? 0) > 0 && entryActive(board, pid, host, e, currentLevel(host).level))
 
-// 合体スピリットのコストからブレイヴ分を引くか（050 の継続・054 の期間つき）。refreshLevelAsOverrides が braveComposite を組むときに読む
+// 合体スピリットのコストからブレイヴ分を引くか（050 の継続・054 の期間つき）。refreshLevelAsOverrides が braveComposite を組むときに読む。
+// selfOnly の【合体時】コスト0（SD26-X02・BS29-063・BS29-X07・SD28-X02）も、エントリをそのまま
+// entryActive に渡す。呼び出し側（braveCompositeOf）は合体しているブレイヴだけを渡すうえ、
+// refreshLevelAsOverrides は組み直しの前に braveCombined を立てるので、entryActive の
+// 【合体時】ゲートは組み直しの呼び出し時点（ループ前・ループ後・合体条件の確かめ直し）で
+// 答えが変わらない。whileCombined を外して渡すと、braveCombined が立った後で
+// combinedBraveEntryOk がそのエントリを不発にしてコスト0を見失う（SD26-X02 の合体コストが
+// 5→10 になり Uトリガーの当たりが変わる）。外してはいけない
 export function braveCostZeroFor(board: Board, hostPid: PlayerId, brave?: { instanceId: string }, host?: CardInstance): boolean {
     if (board.timedEffects.some((r) => r.target.kind === "player" && r.target.pid === hostPid && r.content.some((c) => c.type === "braveCostZero"))) return true
     for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -571,10 +573,10 @@ export function braveCostZeroFor(board: Board, hostPid: PlayerId, brave?: { inst
             const level = currentLevel(inst).level
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "braveCostZero") continue
-                // selfOnly は braveCompositeOf が合体の印（braveCombined）を立てる前に呼ばれる。brave が合体中なのは呼び出し側が保証するので whileCombined は外して見る
+                // selfOnly は braveCompositeOf に渡されたブレイヴ1枚ぶんだけ（SD26-X02）
                 if (effect.constraint.selfOnly && inst.instanceId !== brave?.instanceId) continue
                 if (effect.constraint.unlessHostHasXU && host !== undefined && hostHasActiveXU(board, hostPid, host)) continue
-                if (!entryActive(board, pid, inst, effect.constraint.selfOnly ? withoutWhileCombined(effect) : effect, level)) continue
+                if (!entryActive(board, pid, inst, effect, level)) continue
                 noteCoverage(effect, "globalConstraint")
                 return true
             }

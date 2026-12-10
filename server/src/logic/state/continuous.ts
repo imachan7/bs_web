@@ -14,6 +14,7 @@ import {
     effectActiveOn,
     effectiveBp,
     effectSources,
+    instBaseCost,
     instHasStaticKeyword,
     instAllCosts,
     instColors,
@@ -217,7 +218,11 @@ export function braveCompositeOf(state: GameState, pid: PlayerId, braves: CardIn
     const composite = { cost: 0, colors: [] as Color[], symbols: [] as SymbolMark[], grantedColors: [] as Color[] }
     for (const brave of braves) {
         const master = getCard(brave.cardId)
-        if (!braveCostZeroFor(state, pid, brave, host)) composite.cost += master.cost
+        // ブレイヴの寄与は印刷コストではなく実効コスト（instBaseCost）。ブレイヴ自身への costDelta
+        // （BS30-058-2「このブレイヴをコスト2として扱う」）や、ブレイヴに合体したさらに下のブレイヴの
+        // コストも合体コストへ反映する。costAsContinuous は継続効果のループで書かれるため、読めるのは
+        // ループの後（refreshLevelAsOverrides の末尾の組み直し）。braveCostZero は従来どおり0
+        if (!braveCostZeroFor(state, pid, brave, host)) composite.cost += instBaseCost(brave)
         for (const c of master.colors) if (!composite.colors.includes(c)) composite.colors.push(c)
         composite.symbols.push(...master.symbol)
         // ブレイヴに与えられた色（「本来の色とは別に与える」）は、合体スピリットに与えられた色になる（#507）
@@ -276,14 +281,19 @@ export function refreshLevelAsOverrides(state: GameState): void {
         for (const host of battlers(player)) {
             const braves = bravesOf(player, host)
             if (braves.length === 0) continue
+            // 合体状態の目印（braveCombined）と判定に使うコア数は、組み直しの**前**に立てる。
+            // braveCostZeroFor は entryActive で【合体時】を見るので、印が立っていないと
+            // selfOnly のコスト0を見失う（SD26-X02）。印を立ててから組めば、組み直しの
+            // 呼び出し時点（ループ前・ループ後・合体条件の確かめ直し）で答えが変わらない。
+            // ⚠️ ホストの levelCostBonusContinuous（バァラル型「Lvコスト+N」）は**写さない**
+            // （§12 の5。上がるのはホストのLvコストだけ）
+            for (const brave of braves) {
+                brave.braveCombined = true
+                brave.coresOverride = host.coresOverride ?? host.cores
+            }
             const composite = braveCompositeOf(state, pid, braves, host)
             host.braveComposite = composite
             for (const brave of braves) {
-                // 合体状態のレベル表を引かせる目印と、判定に使うコア数（＝ホストのコア数）。
-                // ⚠️ ホストの levelCostBonusContinuous（バァラル型「Lvコスト+N」）は**写さない**
-                // （§12 の5。上がるのはホストのLvコストだけ）
-                brave.braveCombined = true
-                brave.coresOverride = host.coresOverride ?? host.cores
                 // ブレイヴが持つ静的【装甲】もホストへ反映する（hasArmorAgainstはstateを受け取らない
                 // 純粋述語で、ホストのカード自身しか見ないため。BS10フェンリルキャノンType-B）
                 const braveLevel = currentLevel(brave).level
@@ -1117,6 +1127,20 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 if (inst.instanceId === attackerId && colorlessWhenAttacking(state, pid, inst)) inst.colorless = true
                 if (inst.instanceId === blockerId && colorlessWhenAttacking(state, pid, inst, "blocker")) inst.colorless = true
             }
+        }
+    }
+    // 合体コストの組み直し（2回目）。ブレイヴ自身への costDelta（BS30-058-2「このブレイヴをコスト2として扱う」）
+    // は継続効果のループで costAsContinuous / costDeltaContinuous へ書かれるため、ループより前
+    // （上の組み直し）の時点ではまだ読めない。ループの後に全ホストで組み直す。
+    // braveCostZeroFor は組み直しの前に braveCombined を立てる形に直したので、ここで全ホストを
+    // 組み直しても selfOnly のコスト0を見失わない（SD26-X02）。下のブレイヴへの costDelta
+    // も、合体コストへは bravesOf 経由で入るので再帰で拾う
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const player = state.players[pid]
+        for (const host of battlers(player)) {
+            const braves = bravesOf(player, host)
+            if (braves.length === 0) continue
+            host.braveComposite = braveCompositeOf(state, pid, braves, host)
         }
     }
 }

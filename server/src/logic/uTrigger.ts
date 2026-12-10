@@ -1,7 +1,7 @@
 // 【Uトリガー】の手順（docs/design/ULTIMATE_STAGE6.md §2。規則は ULTIMATE_PLAN C1〜C13）。
 // 段1 置く → 段2 判定 → 段3 窓 → 段4 ヒット効果 → 段5 派生。段1〜3 は同期。段4 以降の中断は sequence の再開スタックに乗る
 import type { ActionCtx } from "./actions/types"
-import type { CardInstance, EffectAction, EffectDef, FieldEvent, UTriggerProgress } from "../type"
+import type { CardInstance, EffectAction, EffectDef, FieldEvent, PlayerId, UTriggerProgress } from "../type"
 import { getCard, log, opponentOf, pushResumeFrames } from "./GameState"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { uTriggerGuardedHandItems } from "./removal"
@@ -429,14 +429,17 @@ function buildUTriggerHitActions(ctx: ActionCtx, action: UTriggerAction, progres
     // ヒット効果をゲーム中に同名で1回だけ（BS28-065。Q19291：反転しても発揮したものとして数える。
     // ガード・不ヒット・場離れは数えない）。2回目以降はヒット効果を積まないが、hitFired は立てたまま
     // （窓とほかの「Uトリガーがヒットしたとき」は引き続き発揮する。Q19292）
-    const onceName = action.hitOncePerGameByName === true ? getCard(self.cardId).name : undefined
-    const used = onceName !== undefined && (state.players[owner].usedOncePerGameNames ?? []).includes(onceName)
+    // 借りた Uトリガー（BS30-058-3）は、記録する名前・持ち主を借り元のカード名・持ち主にする
+    // （効果は借り元のものなので、借り元が既に使っていたら借りても発揮しないし、借りて発揮したら借り元も使えなくなる）
+    const onceName = action.hitOncePerGameByName === true ? (action.oncePerGameName ?? getCard(self.cardId).name) : undefined
+    const onceOwner = action.oncePerGameOwner ?? owner
+    const used = onceName !== undefined && (state.players[onceOwner].usedOncePerGameNames ?? []).includes(onceName)
     if (used) return { hit: [], bonus: [] }
     // 置き換え（BS29-X07-3）で hit が発揮されないときは記録を使わない：置き換えたのに「ゲーム中1回」を
     // 使ってしまうと、次のヒットで hit が出なくなる。断った・条件が崩れて hit が発揮されるときは記録する
     if (onceName !== undefined && !skipOnceRecord) {
-        const names = state.players[owner].usedOncePerGameNames ?? []
-        state.players[owner].usedOncePerGameNames = [...names, onceName]
+        const names = state.players[onceOwner].usedOncePerGameNames ?? []
+        state.players[onceOwner].usedOncePerGameNames = [...names, onceName]
     }
     const hit = action.hit.map((a) => stampUTriggerHit(withHitSummonCount(ctx, stampUTriggerMill(withUTriggerHits(a, n, hitCostSum, forceCritical)))))
     const bonus: EffectAction[] = []
@@ -582,4 +585,100 @@ function uTriggerAfter(ctx: ActionCtx, action: UTriggerAction, progress: UTrigge
     // 運び、派生の解決で場を離れた場合に段1の配置から行わないよう uTriggerStart が読む
     if (action.xu && action.xu.length > 0 && self !== null && stillOnField(ctx, self, progress)) ctx.resolve({ type: "sequence", actions: [{ type: "settleDerived" }, ...action.xu.map((x) => stampXuOuterStartedWaiting(stampUTriggerHit(x), progress.startedWaiting === true)), ...repeatActions] })
     else if (repeatActions.length > 0) ctx.resolve({ type: "sequence", actions: repeatActions })
+}
+
+// N1（BS30-058-3）：ほかのアルティメットの『アタック時』Uトリガーを借りて、発生源（合体アルティメット）の
+// Uトリガーとして発揮する。借り先はこのアルティメット以外のお互いのフィールドのアルティメット。
+// Lv・【合体時】などの条件は借り元の個体で判定する（Q20507・Q20508）。バトル時のエントリは
+// 『バトル時』を『アタック時』に読み替える確定規則（TIMING_CHART §1.9）により、合体アタック時に選んで
+// その場で発揮する（遅らせない。Q20504）。XUだけのエントリは借りられない（Q20506）。
+// ヒット判定はホスト（発生源）のコストで行う（Q20502）。「アタックごとに1つだけ」（Q20509）は、
+// 借りるエントリ自体が合体アタック時のトリガーであることで満たされる。
+type BorrowUTriggerAction = Extract<EffectAction, { type: "borrowUTrigger" }>
+type BorrowCandidate = { inst: CardInstance; pid: PlayerId; entry: Extract<EffectDef, { kind: "triggered" }> }
+
+export function resolveBorrowUTrigger(ctx: ActionCtx, action: BorrowUTriggerAction): void {
+    const { state, owner, opp, self, sourceName, targetInstanceId, chosenOption } = ctx
+    if (self === null) return
+    const candidates: BorrowCandidate[] = []
+    for (const pid of [owner, opp] as const) {
+        for (const inst of state.players[pid].field.ultimates) {
+            if (inst.instanceId === self.instanceId) continue
+            const level = currentLevel(inst).level
+            for (const effect of getCard(inst.cardId).effects) {
+                if (effect.kind !== "triggered") continue
+                if (effect.trigger !== "onAttack" && effect.trigger !== "onBattleStart") continue
+                if (effect.action.type !== "uTrigger") continue
+                // XUだけ（hit が空）のエントリは借りられない（Q20506）。XUを含む Uトリガーは借りられる
+                if (effect.action.hit.length === 0) continue
+                if (!entryActive(state, pid, inst, effect, level)) continue
+                candidates.push({ inst, pid, entry: effect })
+            }
+        }
+    }
+    if (candidates.length === 0) {
+        log(state, `${sourceName}：借りられるUトリガーがなかった。`)
+        return
+    }
+    // 借りる元のカードを選ぶ（対話で2枚以上あるときだけ聞く。1枚ならそのまま。BS13-049 と同じ形）
+    const uniqueIds = [...new Set(candidates.map((c) => c.inst.instanceId))]
+    if (targetInstanceId === undefined && action.borrowInstanceId === undefined && state.interactiveTargets && uniqueIds.length >= 2) {
+        requestChoice(state, owner, `${sourceName}：借りるUトリガーを選んでください`, uniqueIds, false, { type: "borrowUTrigger" }, self)
+        return
+    }
+    const pickedId = targetInstanceId ?? action.borrowInstanceId ?? uniqueIds[0]!
+    const groups = candidates.filter((c) => c.inst.instanceId === pickedId)
+    if (groups.length === 0) return
+    if (groups.length === 1) {
+        fireBorrowedUTrigger(ctx, self, groups[0]!)
+        return
+    }
+    // 1枚に借りられるエントリが2つ以上あるときは、どのエントリかを選ぶ（対話のときだけ聞く）
+    const labels = borrowUTriggerLabels(groups)
+    if (chosenOption !== undefined) {
+        const picked = groups[labels.indexOf(chosenOption)]
+        if (picked) fireBorrowedUTrigger(ctx, self, picked)
+        return
+    }
+    if (state.interactiveTargets) {
+        requestChoice(state, owner, `${sourceName}：${getCard(groups[0]!.inst.cardId).name}のどのUトリガーを借りますか？`, [], false, { type: "borrowUTrigger", borrowInstanceId: pickedId }, self, "option", labels)
+        return
+    }
+    fireBorrowedUTrigger(ctx, self, groups[0]!)
+}
+
+// 1枚の借り先にある複数エントリの選択肢。Lvで区別できなければ「効果N」にする
+// （BS13-049 の borrowOptionLabels と同じ考え方）
+function borrowUTriggerLabels(groups: BorrowCandidate[]): string[] {
+    const bases = groups.map((g) => {
+        const lv = g.entry.levels
+        return lv === null || lv === undefined ? "Uトリガー" : `Uトリガー（Lv${lv.join("・")}）`
+    })
+    if (new Set(bases).size === bases.length) return bases
+    return groups.map((_, i) => `効果${i + 1}`)
+}
+
+function fireBorrowedUTrigger(ctx: ActionCtx, host: CardInstance, candidate: BorrowCandidate): void {
+    const { state, owner } = ctx
+    const lender = candidate.inst
+    const ut = candidate.entry.action
+    if (ut.type !== "uTrigger") return
+    log(state, `${state.players[owner].name}は${ctx.sourceName}の効果として、${getCard(lender.cardId).name}のUトリガーを借りて発揮した。`)
+    // 借りた Uトリガーをホストのものとして解決する（self＝ホスト。ヒット判定はホストのコスト、
+    // 置くのはホストの持ち主の相手のデッキ、ヒット効果の「自分」はホストの持ち主）。
+    // hitOncePerGameByName の記録だけ、借り元のカード名・持ち主で取る
+    ctx.resolve(
+        {
+            type: "uTrigger",
+            count: ut.count,
+            hit: ut.hit,
+            ...(ut.hitBonus !== undefined ? { hitBonus: ut.hitBonus } : {}),
+            ...(ut.xu !== undefined ? { xu: ut.xu } : {}),
+            ...(ut.hitOncePerGameByName === true
+                ? { hitOncePerGameByName: true as const, oncePerGameName: getCard(lender.cardId).name, oncePerGameOwner: candidate.pid }
+                : {}),
+            ...(ut.uTriggerRepeatCount !== undefined ? { uTriggerRepeatCount: ut.uTriggerRepeatCount } : {}),
+        },
+        { self: host },
+    )
 }

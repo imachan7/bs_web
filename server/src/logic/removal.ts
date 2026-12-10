@@ -575,6 +575,8 @@ function collectDestroyTriggers(
         families,
         // instAllCosts：破壊されたスピリットの本来のコストに加え、道化師クランの付与コストも含める
         costs: instAllCosts(inst),
+        // 離れる直前に下にあったカードの枚数（013-1「下にカードがある」軸。破壊・消滅を問わない）
+        underCardsAtLeave: inst.underCards?.length ?? 0,
         // extraSources に破壊された個体自身を渡す。effectSources はもう場にいないものを返さないため、
         // これが無いと fieldEvent の selfOnly（「このスピリットが破壊されたとき」）が無言で発火しない
     }, [inst], extraItems, undefined, true, items) // skipBurst：破壊後バーストはここでは判定しない（commitPendingDestruction が積み、fireQueuedDestroyBursts がトラッシュ行き確定後に発火させる）
@@ -596,6 +598,10 @@ function collectDestroyTriggers(
         ...(state.destroyGroup ? { destroyedGroupIds: [...state.destroyGroup.memberIds] } : {}),
         families,
         costs: instAllCosts(inst),
+        // 離れる直前に下にあったカードの枚数（013-1「下にカードがある」軸。破壊・消滅を問わない）
+        underCardsAtLeave: inst.underCards?.length ?? 0,
+        // 消滅の主体だけ、消滅待機の出来事を渡す（解決時の待機ガード用。破壊の主体には付けない）
+        ...(inst.waiting?.kind === "vanish" ? { vanishEvent: inst.waiting.event } : {}),
     }, undefined, undefined, undefined, undefined, items)
     // 「自分のコア除去効果で相手のスピリットが消滅したとき」（BS24-064）。消滅の待機に載せた原因の側のフィールドで発火する。
     // 誘発は消滅の列の中で解決するので、解決する時点で待機が残っているかは fieldEventTriggers のガードが見る
@@ -624,7 +630,11 @@ function collectDestroyTriggers(
                 ownerAction,
                 families,
                 costs: instAllCosts(inst),
-            }, [inst], undefined, undefined, true, late ?? items)
+            }, [inst], undefined, undefined, true, late ?? items,
+            // COST_PAYMENT hold でバッチ後に解決する誘発は、解決する時点で消滅待機が当然もう無い
+            // ので、消滅待機ガード（requiresVanishWaitingOf）を付けない。付けると runActionFrame
+            // が誤って全件空振りさせる（BS27-071 ジュデッカ）。バッチの中で解決する誘発には付ける
+            late !== undefined ? true : undefined)
         }
         if (late !== undefined) holdDerived(state, COST_PAYMENT, late)
     }
