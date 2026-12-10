@@ -622,7 +622,7 @@
         display: flex;
         align-items: center;
         gap: 6px;
-        padding: 6px 18px;
+        padding: 4px 18px;
         background: var(--t-rail);
         border-bottom: 2px solid var(--t-gold);
         font-size: 12px;
@@ -644,7 +644,7 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-surrender { order: 21; }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar .log-toggle-btn {
-        padding: 4px 10px;
+        padding: 3px 10px;
         font-size: 12px;
         font-weight: 700;
         border-radius: 2px;
@@ -686,7 +686,7 @@
         font-weight: 700;
         font-variant-numeric: tabular-nums;
         letter-spacing: 0.04em;
-        padding: 4px 14px;
+        padding: 3px 12px;
         border-radius: 2px;
         border: 1.5px solid var(--t-border-strong);
         background: var(--t-panel);
@@ -715,7 +715,7 @@
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .phase-step {
         position: relative;
-        padding: 5px 13px 5px 16px;
+        padding: 4px 12px 4px 15px;
         margin-left: -4px;
         font-size: 11.5px;
         font-weight: 700;
@@ -763,16 +763,21 @@
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .player-area {
-        padding: 6px 20px;
-        gap: 6px;
+        padding: 3px 20px;
+        gap: 4px;
         flex: 0 1 auto;
         border-left: none;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #player-area {
-        padding-bottom: 10px;
+        padding-bottom: 4px;
         flex: 1;
         justify-content: flex-start;
+    }
+
+    /* 相手の手元ボタンが非表示のときは空行の余白・gap を消す */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .opp-hand-area:not(:has(> :not(.hidden))) {
+        display: none !important;
     }
 
     /* コンパクトなネームプレート（横いっぱいの帯をやめ、左寄せのスマートなプレートに） */
@@ -781,11 +786,11 @@
         max-width: 100%;
         align-items: center;
         gap: 10px;
-        padding: 3px 12px;
+        padding: 2px 12px;
         background: var(--t-rail);
         border: 1.5px solid var(--t-border-strong);
         border-radius: 2px;
-        font-size: 12px;
+        font-size: 11.5px;
         color: var(--t-muted);
         font-variant-numeric: tabular-nums;
     }
@@ -826,8 +831,13 @@
     /* ---- フィールド（スピリット＆ネクサス：くっきり二重印刷フレーム） ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row {
         grid-template-columns: 172px minmax(0, 1fr) 172px;
-        gap: 7px 14px;
+        grid-template-rows: 82px 82px 76px;
+        gap: 5px 14px;
         flex: 0 1 auto;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area .field-row {
+        grid-template-rows: 76px 82px 82px;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone,
@@ -847,16 +857,45 @@
         background: var(--t-field-opp);
     }
 
+    /* スピリット欄は固定高さのまま、横スクロールにせず体数に応じて縮小→2行で全表示する */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone {
-        min-height: 122px;
-        padding: 10px 14px;
+        height: 100%;
+        min-height: 0;
+        padding: 4px 10px;
+        gap: 4px 8px;
+        flex-wrap: nowrap;
+        overflow: visible;
+        justify-content: center;
         align-items: center;
     }
 
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone:has(> .card:nth-child(8)) {
+        padding: 4px 8px;
+        gap: 4px 6px;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone:has(> .card:nth-child(10)) {
+        flex-wrap: wrap;
+        align-content: center;
+        padding: 2px 8px;
+        row-gap: 4px;
+        column-gap: 6px;
+    }
+
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row .nexus-zone {
-        min-height: 64px;
-        padding: 6px 14px;
+        height: 100%;
+        min-height: 0;
+        padding: 3px 12px;
+        flex-wrap: nowrap;
+        overflow: visible;
+        justify-content: center;
         align-items: center;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone > .card,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone > .card,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone > .nexus-slot {
+        flex: 0 0 auto;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone:empty::after,
@@ -885,8 +924,8 @@
         border-radius: 2px;
         background: var(--t-panel);
         box-shadow: none;
-        padding: 0 0 7px;
-        min-height: 54px;
+        padding: 0 0 4px;
+        min-height: 0;
         overflow: hidden;
     }
 
@@ -895,8 +934,8 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 4px 10px;
-        margin-bottom: 5px;
+        padding: 2px 10px;
+        margin-bottom: 2px;
         background: var(--t-pod-head);
         border-bottom: 1px solid var(--t-border);
         font-size: 11px;
@@ -911,7 +950,7 @@
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-n {
-        font-size: 16px;
+        font-size: 15px;
         font-weight: 700;
         font-variant-numeric: tabular-nums;
         color: var(--t-text);
@@ -925,10 +964,10 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-life .mat-head {
         background: var(--t-head-life);
         border-bottom: 1.5px solid var(--t-border-life);
-        padding: 5px 10px;
+        padding: 2px 10px;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-life .mat-n {
-        font-size: 26px;
+        font-size: 20px;
         color: var(--t-life);
     }
 
@@ -941,15 +980,16 @@
         border-bottom-color: var(--t-border-reserve);
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-reserve .mat-n {
-        font-size: 20px;
+        font-size: 18px;
         color: var(--t-reserve);
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-cores {
-        padding: 1px 10px;
-        gap: 3px;
-        font-size: 19px;
-        min-height: 19px;
+        padding: 0 10px;
+        gap: 2px;
+        font-size: 16px;
+        min-height: 16px;
+        line-height: 1.1;
         align-items: center;
     }
 
@@ -958,11 +998,11 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 3px 10px 2px;
+        padding: 2px 10px 2px;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-deck-stack {
-        width: 34px;
-        height: 48px;
+        width: 26px;
+        height: 36px;
         border-radius: 2px;
         background: url("/imgs/card-back.jpg") center / cover no-repeat;
         border: 1.5px solid var(--t-border-strong);
@@ -976,10 +1016,11 @@
 
     /* トラッシュ枠 */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-half {
-        font-size: 12.5px;
+        font-size: 11.5px;
+        line-height: 1.2;
         color: var(--t-text);
         font-variant-numeric: tabular-nums;
-        padding: 3px 10px;
+        padding: 2px 10px;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-half + .mat-half {
         border-top: 1px solid var(--t-border);
@@ -988,12 +1029,12 @@
         content: "中身を見る ›";
         display: block;
         text-align: center;
-        margin: 5px 8px 0;
-        padding: 3px 6px;
+        margin: 3px 8px 0;
+        padding: 2px 6px;
         border: 1px solid var(--t-border-strong);
         border-radius: 2px;
         background: var(--t-surface);
-        font-size: 11px;
+        font-size: 10.5px;
         font-weight: 700;
         color: var(--t-text);
     }
@@ -1013,8 +1054,8 @@
         flex-direction: column;
         justify-content: flex-start;
         align-items: center;
-        gap: 5px;
-        padding: 0 0 6px;
+        gap: 3px;
+        padding: 0 0 4px;
         min-height: 0;
         border-color: var(--t-border-burst);
     }
@@ -1022,16 +1063,16 @@
         position: static;
         display: block;
         width: 100%;
-        padding: 4px 10px;
+        padding: 2px 10px;
         background: var(--t-head-burst);
         border-bottom: 1px solid var(--t-border-burst);
-        font-size: 11px;
+        font-size: 10.5px;
         font-weight: 700;
         color: var(--t-text);
         text-align: left;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .burst-zone .burst-slot {
-        zoom: 0.86;
+        zoom: 0.72;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .burst-empty {
         border: 1px dashed var(--t-border-strong);
@@ -1060,8 +1101,9 @@
     /* ---- 中央クラッシュライン（◆ センターオーナメント付き） ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #center-info-area {
         position: relative;
-        min-height: 22px;
-        padding: 4px 20px;
+        height: 20px;
+        min-height: 20px;
+        padding: 0 20px;
         gap: 6px;
         border-top: none;
         border-bottom: none;
@@ -1330,7 +1372,7 @@
     /* ---- オープン手札ドック（箱枠を外し、マット手前にカードが直接並ぶ感覚に） ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .my-hand-area {
         margin-top: auto;
-        padding: 4px 218px 4px 24px;
+        padding: 2px 218px 2px 24px;
         background: transparent;
         border: none;
         border-top: 1px solid var(--t-border);
@@ -1338,19 +1380,19 @@
     }
     @media (min-width: 1280px) {
         :root[data-pc-theme]:not([data-pc-theme="legacy"]) .my-hand-area {
-            padding: 4px 218px 4px 218px;
+            padding: 2px 218px 2px 218px;
         }
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand {
         gap: 10px;
-        padding-top: 10px;
+        padding-top: 6px;
         padding-bottom: 2px;
         justify-content: center;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card {
-        zoom: 1.04;
+        zoom: 0.96;
         box-shadow: none;
         border-radius: 3px;
         transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.14s ease;
@@ -1386,10 +1428,30 @@
     }
 
     /* フィールドカード */
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone > .card,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone > .card {
+        zoom: 1.08;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone > .card:not(.has-brave):not(.rested) {
+        margin-right: 14px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone:has(> .card:nth-child(8)) > .card {
+        zoom: 0.92;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone:has(> .card:nth-child(8)) > .card:not(.has-brave):not(.rested) {
+        margin-right: 6px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone:has(> .card:nth-child(10)) > .card {
+        zoom: 0.7;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone:has(> .card:nth-child(10)) > .card:not(.has-brave):not(.rested) {
+        margin-right: 4px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card:hover {
+        z-index: 25;
+    }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone > .card,
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone > .nexus-slot {
-        zoom: 1.14;
+        zoom: 0.88;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card {
@@ -1402,9 +1464,9 @@
             var(--frame, linear-gradient(135deg, var(--c-main, #555), var(--c-sub, #555))) border-box;
         color: var(--t-text);
     }
+    /* 場のスピリットはテキスト表示でも名前を隠し、疲労時に Lv・BP と重ならないようにする（ネクサスの名前は残す） */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card:not(.has-art) .name {
-        margin-top: 8px;
-        color: var(--t-text);
+        display: none;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card:not(.has-art) .cores {
         color: var(--t-reserve);
@@ -1413,6 +1475,16 @@
         box-shadow: none;
         outline: 2px solid var(--t-gold);
         outline-offset: 1px;
+    }
+
+    /* ホバー前の透明ボタンが画面外・重なり判定や誤操作にかからないように隠す */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .card .core-buttons,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-slot .core-buttons {
+        visibility: hidden;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .card:hover .core-buttons,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-slot:hover .core-buttons {
+        visibility: visible;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .core-buttons button {
@@ -1428,6 +1500,10 @@
     }
 
     @media (min-height: 980px) {
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row,
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area .field-row {
+            grid-template-rows: auto auto auto;
+        }
         :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card { zoom: 1.16; }
         :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone > .card,
         :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone > .card,
