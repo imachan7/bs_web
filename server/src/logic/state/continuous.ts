@@ -718,6 +718,11 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     const costDeltaTargets = effect.target === "self"
                         ? [source]
                         : [...(kindList.includes("spirit") ? costDeltaField.spirits : []), ...(kindList.includes("ultimate") ? costDeltaField.ultimates : [])]
+                    // amountCounter（BS30-032-1・BS30-049-3）：量は amount × 数。数は発生源の持ち主基準で
+                    // 1回だけ数える（対象ごとに変わる軸はこの欄では使わない）
+                    const counterValue = effect.amountCounter !== undefined
+                        ? countEffectCounter(state, pid, source, effect.amountCounter, getCard(source.cardId).type)
+                        : 1
                     for (const spirit of costDeltaTargets) {
                         // uncombinedOnly（BS30-X08-4）：合体している個体には足さない
                         if (effect.uncombinedOnly === true && instIsCombined(spirit)) continue
@@ -725,7 +730,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
                         noteCoverage(effect, "costDelta")
                         if (effect.setTo !== undefined) spirit.costAsContinuous = effect.setTo
-                        else spirit.costDeltaContinuous = (spirit.costDeltaContinuous ?? 0) + (effect.amountPerUnderCard !== undefined ? effect.amountPerUnderCard * (spirit.underCards?.length ?? 0) : effect.amount ?? 0)
+                        else spirit.costDeltaContinuous = (spirit.costDeltaContinuous ?? 0) + (effect.amountPerUnderCard !== undefined ? effect.amountPerUnderCard * (spirit.underCards?.length ?? 0) : (effect.amount ?? 0) * counterValue)
                     }
                     continue
                 }

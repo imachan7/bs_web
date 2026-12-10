@@ -1,0 +1,686 @@
+[
+  {
+    "cardId": "BS30-027",
+    "name": "生還者天使クロエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "護将",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2\nお互いのデッキは破棄されず、このスピリットは相手の効果で破壊されない。\nLv2【分散：2】『このスピリットのバトル時』\n自分が相手のスピリット/アルティメット1体を対象としたマジックカードを使用したとき、その対象を2体にする。",
+    "effects": [
+      {
+        "id": "BS30-027-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noDeckMill"
+        }
+      },
+      {
+        "id": "BS30-027-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "destroy"
+      },
+      {
+        "id": "BS30-027-e3",
+        "kind": "keyword",
+        "keyword": "bunsan",
+        "count": 2,
+        "levels": [
+          2
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-028",
+    "name": "歌う調査員アーシア",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "詩姫",
+      "調査員"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「調査員」を持つ自分のスピリットすべてに“『相手によるこのスピリットの破壊時』自分はデッキから1枚ドローする”を与える。",
+    "effects": [
+      {
+        "id": "BS30-028-e1",
+        "kind": "effectGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "familyFilter": "調査員",
+        "filter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "granted": {
+          "trigger": "onDestroy",
+          "condition": "selfDestroyedByOpponent",
+          "action": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-029",
+    "name": "魔法剣士ケープペンタン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "歌鳥",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のメインステップ』\nカード名に「ペンタン」/「アンプルール」を含む自分のスピリット/アルティメットが召喚されたとき、自分はデッキから1枚ドローする。\nLv2･Lv3『お互いのアタックステップ』\n系統：「歌鳥」を持つ自分のスピリット/アルティメットすべてをBP+3000する。",
+    "effects": [
+      {
+        "id": "BS30-029-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "main",
+        "turn": "own",
+        "subjectFilter": {
+          "nameContains": [
+            "ペンタン",
+            "アンプルール"
+          ],
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS30-029-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 3000,
+          "filter": {
+            "family": "歌鳥",
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-030",
+    "name": "天使ボムエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のブレイヴカードすべてを手札に加える。\n残ったカードは好きな順番でデッキの上に戻す。\nLv2･Lv3『このスピリットの召喚時』\nこのターンの間、相手のスピリット1体をBP-5000する。\nこの効果でBP0になったスピリットを破壊する。",
+    "effects": [
+      {
+        "id": "BS30-030-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "pick": {
+                "cardType": "brave"
+              },
+              "dest": "hand"
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckTop"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS30-030-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-031",
+    "name": "指揮天使マエステル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【分散：2】『このスピリットのバトル時』\n自分が相手のスピリット/アルティメット1体を対象としたマジックカードを使用したとき、その対象を2体にする。\nLv2･Lv3\n【分散】を持つ自分のスピリットすべてに“【光芒】『このスピリットのアタック時』バトル終了時、自分がこのバトルで使用したマジックカードすべては手札に戻る”を与える。",
+    "effects": [
+      {
+        "id": "BS30-031-e1",
+        "kind": "keyword",
+        "keyword": "bunsan",
+        "count": 2,
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS30-031-e2",
+        "kind": "keywordGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "keyword": "kobo",
+        "target": "ownAll",
+        "keywordFilter": "bunsan",
+        "filter": {
+          "kinds": [
+            "spirit"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-032",
+    "name": "紅蝶の魔女ヨナグニ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "楽族",
+      "導魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n自分の黄のスピリット1体につき、相手のアルティメットすべてのコストを-1する。",
+    "effects": [
+      {
+        "id": "BS30-032-e1",
+        "kind": "costDelta",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "opponentAll",
+        "kinds": [
+          "ultimate"
+        ],
+        "amount": -1,
+        "amountCounter": {
+          "ownColor": "yellow"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-049",
+    "name": "剣舞の巫女マイエル",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "次代",
+      "剣使",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 5,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『自分のアタックステップ開始時』\nUトリガーがヒットしたとき、自分の手札にある系統：「剣刃」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4･Lv5\n系統：「天霊」を持つ自分のスピリット/アルティメット1体につき、このアルティメットをコスト+1する。",
+    "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+    "effects": [
+      {
+        "id": "BS30-049-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "summon",
+              "from": "hand",
+              "declinable": true,
+              "bravesOnly": true,
+              "familyFilter": "剣刃"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS30-049-e2",
+        "kind": "costDelta",
+        "levels": [
+          4,
+          5
+        ],
+        "target": "self",
+        "amount": 1,
+        "amountCounter": {
+          "ownSpirits": {
+            "family": "天霊",
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "cost": {
+            "min": 1
+          }
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "BS30-X06",
+    "name": "アルティメット・アヴリエル",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 16000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 26000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分の黄スピリット1体以上】\nLv3･Lv4･Lv5\nこのアルティメットは、赤/紫/緑/白/黄/青のブレイヴ1つずつと合体できる。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットのシンボル1つにつき、Lv1/Lv2の相手のスピリット1体か、Lv3の相手のアルティメット1体をデッキの下に戻す。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の黄スピリット1体以上",
+    "effects": [
+      {
+        "id": "BS30-X06-e1",
+        "kind": "constraint",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "constraint": {
+          "type": "combineLimit",
+          "limit": 6,
+          "perColor": true
+        }
+      },
+      {
+        "id": "BS30-X06-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "countCounter": "selfSymbols",
+              "filter": {
+                "anyOf": [
+                  {
+                    "kinds": [
+                      "spirit"
+                    ],
+                    "level": [
+                      1,
+                      2
+                    ]
+                  },
+                  {
+                    "kinds": [
+                      "ultimate"
+                    ],
+                    "level": [
+                      3
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "yellow"
+        }
+      },
+      "atLeast": 1
+    }
+  }
+]

@@ -199,8 +199,11 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             // onDestroy の付与（BS14-032）は、破壊時点で決めた「アタッカーだったか」を引数で運ぶ。
             // この総当たりの作ったバトルでは付与先がアタッカーなので、真を渡す
             const wasAttacker = trigger === "onDestroy" && s.battle?.attackerInstanceId === target.instanceId
+            // 『相手によるこのスピリットの破壊時』の付与（BS30-028-1）は、破壊時点で決めた
+            // 「相手によって破壊されたか」を引数で運ぶ。この場面では相手による破壊として真を渡す
+            const byOpponent = granted?.["condition"] === "selfDestroyedByOpponent" ? true : undefined
             const before = snapshot(s)
-            fireTrigger(s, "p1", target, trigger as never, role, foeId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, wasAttacker)
+            fireTrigger(s, "p1", target, trigger as never, role, foeId, undefined, byOpponent, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, wasAttacker)
             const afterNoGrant = snapshot(s)
 
             // 付与元を置いてから、同じ誘発をもう一度撃つ。
@@ -225,7 +228,7 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             }
             refreshLevelAsOverrides(s)
             const beforeGrant = snapshot(s)
-            fireTrigger(s, "p1", target, trigger as never, role, foeId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, wasAttacker)
+            fireTrigger(s, "p1", target, trigger as never, role, foeId, undefined, byOpponent, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, wasAttacker)
             const afterGrant = snapshot(s)
 
             assert(
