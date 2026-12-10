@@ -87,10 +87,22 @@ const hits = (rule: Rule, row: Row): boolean =>
     !(rule.not?.test(row.clause) ?? false) &&
     rule.clauses.some((c) => (c.type === undefined || c.type === row.type) && (c.text === undefined || c.text.test(row.clause)))
 
+// 表の形でない文（ユーザーへの質問・issue の論点）から規則を引く。種類（type=）は文から決められないので、text= のある節だけで見る
+export function rulesForText(text: string): string[] {
+    return loadRules().rules
+        .filter((r) => !r.always && !r.none && !(r.not?.test(text) ?? false) && r.clauses.some((c) => c.text?.test(text) ?? false))
+        .map((r) => `確定規則 ${r.line}行目：${r.body}`)
+}
+
 function main(): void {
     const [mode, ...plans] = process.argv.slice(2)
+    if (mode === "text") {
+        const text = plans.length > 0 && plans[0] !== "-" ? plans.join(" ") : fs.readFileSync(0, "utf8")
+        for (const l of rulesForText(text)) console.log(`- ${l}`)
+        return
+    }
     if ((mode !== "for" && mode !== "lint") || plans.length === 0) {
-        console.error("使い方: npx tsx scripts/rules-check.ts for|lint 表.md…")
+        console.error("使い方: npx tsx scripts/rules-check.ts for|lint 表.md… ／ text 文（- なら標準入力）")
         process.exit(2)
     }
     const { rules, untagged } = loadRules()
@@ -144,4 +156,4 @@ function main(): void {
     process.exit(bad === 0 ? 0 : 1)
 }
 
-main()
+if (require.main === module) main()
