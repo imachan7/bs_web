@@ -186,4 +186,27 @@ console.log("=== CP14X17-1：コスト7以下の自分のアルティメット�
     assert(s.players.p1.field.ultimates.some((i) => i.cardId === COND_ULT), "アルティメットが場に出ている")
 }
 
+console.log("=== F8：全体版 braveCostAs は合体スピリットだけ（アイヴァン×X08） ===")
+{
+    // BS22-050 海皇帝アイヴァン Lv1「お互いの合体スピリットのブレイヴすべてをコスト0として扱う」は
+    // 合体アルティメットのブレイヴには効かない（確定規則227行目・Q358〜Q364）
+    const PLAIN_BRAVE = vanilla("TEST-U05-BRAVE", 3, {
+        type: "brave",
+        colors: ["green"],
+        levels: [{ level: 1, cores: 1, bp: 3000 }],
+        braveLevels: [{ level: 1, cores: 0, bp: 3000 }],
+        symbol: ["green"],
+        reduction: [],
+        effects: [],
+    })
+    const s = game("t1312-f8-global")
+    fieldSpirit(s, "p1", "BS22-050", 1)
+    const host = fieldUltimate(s, "p1", HOST_ULT, 1)
+    combine(s, "p1", host, X08)
+    assert(instBaseCost(host) === 6, "アイヴァンがいても X08 と合体したアルティメットはブレイヴ分2でコスト6")
+    const spiritHost = fieldSpirit(s, "p1", TARGET_SPIRIT, 1) // コスト3
+    combine(s, "p1", spiritHost, PLAIN_BRAVE) // コスト3の素のブレイヴ
+    assert(instBaseCost(spiritHost) === 3, "合体スピリットのブレイヴはアイヴァンで0になりコスト3のまま")
+}
+
 console.log("すべてのチェックに合格しました 🎉（part1312）")

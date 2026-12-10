@@ -557,8 +557,13 @@ const hostHasActiveXU = (board: Board, pid: PlayerId, host: CardInstance): boole
     card(host.cardId).effects.some((e) => e.kind === "triggered" && e.action.type === "uTrigger" && (e.action.xu?.length ?? 0) > 0 && entryActive(board, pid, host, e, currentLevel(host).level))
 
 // 合体スピリット／アルティメットのコストに足すブレイヴ分を value として扱うか（BS22-050 の継続・BS22-054 の期間つき・BS30-X08-3 の value:2）。
-// refreshLevelAsOverrides が braveComposite を組むときに読む。適用できるものが複数あれば小さいほうを採る
-// （value:0 と X08 の value:2 が重なったときの裁定は未確認。0 を優先する読みで置く）。
+// refreshLevelAsOverrides が braveComposite を組むときに読む。
+// 全体版（selfOnly でない globalConstraint・timedEffect の content）はどれも「合体スピリットの
+// ブレイヴすべて」対象（BS22-050・BS22-054・SD24-010・SD24-016）なので、合体アルティメットの
+// ブレイヴには効かない（確定規則：合体アルティメットのブレイヴは「合体スピリットのブレイヴ」に
+// 当たらない。Q358〜Q364）。ホストがアルティメットのときは全体版を当てない。これで X08 の
+// selfOnly value:2 と全体版の value:0 が同じホストに重なることはなく（selfOnly はブレイヴ1枚に
+// 1つ）、重なったときに小さいほうを採る分岐は置かない。
 // selfOnly の【合体時】（SD26-X02・BS29-063・BS29-X07・SD28-X02・BS30-X08）も、エントリをそのまま
 // entryActive に渡す。呼び出し側（braveCompositeOf）は合体しているブレイヴだけを渡すうえ、
 // refreshLevelAsOverrides は組み直しの前に braveCombined を立てるので、entryActive の
@@ -567,10 +572,13 @@ const hostHasActiveXU = (board: Board, pid: PlayerId, host: CardInstance): boole
 // combinedBraveEntryOk がそのエントリを不発にして値を見失う（SD26-X02 の合体コストが
 // 5→10 になり Uトリガーの当たりが変わる）。外してはいけない
 export function braveCostAsFor(board: Board, hostPid: PlayerId, brave?: { instanceId: string }, host?: CardInstance): number | undefined {
+    const hostIsUltimate = host !== undefined && card(host.cardId).type === "ultimate"
     let value: number | undefined
-    for (const r of board.timedEffects) {
-        if (r.target.kind !== "player" || r.target.pid !== hostPid) continue
-        for (const c of r.content) if (c.type === "braveCostAs") value = value === undefined ? c.value : Math.min(value, c.value)
+    if (!hostIsUltimate) {
+        for (const r of board.timedEffects) {
+            if (r.target.kind !== "player" || r.target.pid !== hostPid) continue
+            for (const c of r.content) if (c.type === "braveCostAs") value = c.value
+        }
     }
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of effectSources(board, pid)) {
@@ -579,10 +587,12 @@ export function braveCostAsFor(board: Board, hostPid: PlayerId, brave?: { instan
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "braveCostAs") continue
                 // selfOnly は braveCompositeOf に渡されたブレイヴ1枚ぶんだけ（SD26-X02）
                 if (effect.constraint.selfOnly && inst.instanceId !== brave?.instanceId) continue
+                // 全体版は合体スピリットのブレイヴだけ（ホストがアルティメットなら当てない）
+                if (!effect.constraint.selfOnly && hostIsUltimate) continue
                 if (effect.constraint.unlessHostHasXU && host !== undefined && hostHasActiveXU(board, hostPid, host)) continue
                 if (!entryActive(board, pid, inst, effect, level)) continue
                 noteCoverage(effect, "globalConstraint")
-                value = value === undefined ? effect.constraint.value : Math.min(value, effect.constraint.value)
+                value = effect.constraint.value
             }
         }
     }
