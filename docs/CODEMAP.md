@@ -1863,6 +1863,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ImportResult`（型）
 - `validateImport`（fn）
 
+## public/src/deck/logic/deckLink.ts
+
+- `DeckLinkEntry`（型）
+- `encodeDeckString`（fn）：デッキの配列をリンク／文字列の形にする
+- `decodeDeckString`（fn）：リンク／文字列をデッキの配列に戻す。形がおかしければ Error を投げる（呼び出し側で理由を表示する）
+- `extractDeckLinkPayload`（fn）：貼られたテキストからリンクの種類と中身を取り出す。リンク（#d= / #ds= つき）でも文字列そのままでもよい
+- `sameDeckCards`（fn）：カード構成が同じか（cardId と枚数の組が一致するか）
+- `ShelfImportPlan`（型）
+- `planShelfImport`（fn）：棚へのまとめて追加の計画。同名で中身が同じなら飛ばし、中身が違えば「（2）」「（3）」…を付けて別に足す（上書きしない）
+
 ## public/src/deck/logic/deckStats.ts
 
 - `DeckEntry`（型）
@@ -1908,6 +1918,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validateDeck`（fn）：デッキ全体の制約検証。問題がなければ空配列
 - `replaceDeck`（fn）：デッキ内容を丸ごと差し替える（読込・インポート・構築済みの共通の出口）
 
+## public/src/deck/state/deckLink.svelte.ts
+
+- `linkImportResult`（const）
+- `deckLinkUrl`（fn）
+- `copyTextToClipboard`（fn）
+- `importFromDeckLinkText`（fn）：リンク／文字列のテキストを読み込む。#d= も #ds= も文字列そのままも、すべて棚へまとめて追加する
+- `consumeLocationHashDeckLink`（fn）：ページを開いたときの #d= / #ds= を処理する。該当があれば true
+
 ## public/src/deck/state/detail.svelte.ts
 
 - `detail`（const）：詳細に出しているカード。mobile は画面いっぱいの欄を開いているか（スマホ用）。pinned はクリック・タップで固定しているか
@@ -1952,6 +1970,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SavedDeck`（型）
 - `saved`（const）
 - `saveCurrentDeck`（fn）
+- `addSavedDecks`（fn）：棚への一括追加（リンク／文字列からの移行用 #943）。呼び出し側で検証してから渡す
+- `ShelfImportReport`（型）
+- `importDecksToShelf`（fn）：リンク／文字列で受け取ったデッキを棚へまとめて足す（#943）
 - `loadSaved`（fn）
 - `deleteSaved`（fn）
 - `duplicateSaved`（fn）
