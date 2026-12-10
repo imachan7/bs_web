@@ -64,9 +64,10 @@ export function returnToDeckTopCandidateCountForPay(
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
     if (action.side === "own") return ownSideBounceCandidates(state, owner, selfInstanceId, filter, "deckTop").length
     const matches = (s: CardInstance) => matchesTarget(state, opp, s, filter, selfInstanceId)
+    // filter を渡さないと kinds:["ultimate"] が候補から落ちる（BS30-050-2）
     return action.anySide
-        ? pickAnySideCandidates(state, owner, matches, srcColors, srcType, "bounce").length
-        : pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "bounce").length
+        ? pickAnySideCandidates(state, owner, matches, srcColors, srcType, "bounce", filter).length
+        : pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "bounce", filter).length
 }
 
 const RETURN_FIELD_COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
@@ -376,7 +377,7 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
                     ? pool.filter(fresh).reduce<CardInstance | null>((b, s) => (b === null || effectiveBp(state, own ? owner : opp, s) > effectiveBp(state, own ? owner : opp, b) ? s : b), null)
                     : action.anySide
                       ? pickAnySideByBp(state, owner, limitBp, (s) => matchesBp(s) && fresh(s), srcColors, srcType, "bounce", true)?.inst ?? null
-                      : pickEnemyByBp(state, opp, limitBp, (s) => matchesFilter(s) && fresh(s), srcColors, srcType, "bounce")
+                      : pickEnemyByBp(state, opp, limitBp, (s) => matchesFilter(s) && fresh(s), srcColors, srcType, "bounce", filter)
                 if (!target) break
                 ids.push(target.instanceId)
             }
@@ -830,6 +831,8 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         // filter（BS09-X38要塞騎神オーディーンType-X＝【転召】を持たない相手3体）：候補の絞り込み。
         // 自動選択・明示ターゲットの両方に効かせる
         const resolvedFilter = action.filter === undefined ? undefined : normalizeFilter(ctx, { filter: action.filter })
+        // 候補の置き場（kinds）を列挙にも渡すための filter。SELF_REQUIRED は filterOk がすべて弾くので undefined でよい
+        const poolFilter = resolvedFilter !== undefined && resolvedFilter !== SELF_REQUIRED ? resolvedFilter : undefined
         const filterOk = (pid: PlayerId, s: CardInstance): boolean =>
             action.excludeIds?.includes(s.instanceId) !== true &&
             (resolvedFilter === undefined ||
@@ -843,7 +846,7 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             }
             const deckAttempt = attemptOf(ctx, "bounce", "targeted")
             // 付け替えの答えで再入すると picked が立つので、この分岐には来ない（汎用の選択経路が picked を読む）
-            const poolIds = pickEnemyCandidates(state, opp, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce").map((s) => s.instanceId)
+            const poolIds = pickEnemyCandidates(state, opp, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter).map((s) => s.instanceId)
             const moved = settleOne(ctx, action, found0.inst, poolIds, deckAttempt)
             if (moved === null) return
             const found = findSpiritAny(state, moved.instanceId) ?? found0
@@ -863,10 +866,10 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         // anySide は自分側に耐性を挟まない。chooserIsTarget（BS07ブリシンガメンの首飾り）は戻される側が選び、解決は発生源の持ち主の効果
         const own = action.side === "own"
         const pool = own
-            ? targetableSpirits(state, owner, (s) => filterOk(owner, s))
+            ? targetableSpirits(state, owner, (s) => filterOk(owner, s), poolFilter)
             : (action.anySide
-                  ? pickAnySideCandidates(state, owner, (s) => action.excludeIds?.includes(s.instanceId) !== true, srcColors, srcType, "bounce")
-                  : pickEnemyCandidates(state, opp, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce")
+                  ? pickAnySideCandidates(state, owner, (s) => action.excludeIds?.includes(s.instanceId) !== true, srcColors, srcType, "bounce", poolFilter)
+                  : pickEnemyCandidates(state, opp, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter)
               ).filter((s) => action.anySide === undefined || filterOk(opp, s))
         // leaveCount（BS25-X06）：countは「残す体数」。候補のうち count 体を残し、残りすべてを
         // 選んだ順でデッキの下へ戻す（戻す側が残す体の補集合を選ぶ形。結果の分け方は同じ）
@@ -898,7 +901,7 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
                     ? pool.filter(fresh).reduce<CardInstance | null>((b, s) => (b === null || effectiveBp(state, owner, s) > effectiveBp(state, owner, b) ? s : b), null)
                     : action.anySide
                       ? pickAnySideByBp(state, owner, Infinity, (s) => action.excludeIds?.includes(s.instanceId) !== true && fresh(s), srcColors, srcType, "bounce", true)?.inst ?? null
-                      : pickEnemyByBp(state, opp, Infinity, (sp) => filterOk(opp, sp) && fresh(sp), srcColors, srcType, "bounce")
+                      : pickEnemyByBp(state, opp, Infinity, (sp) => filterOk(opp, sp) && fresh(sp), srcColors, srcType, "bounce", poolFilter)
                 if (!t) break
                 ids.push(t.instanceId)
             }

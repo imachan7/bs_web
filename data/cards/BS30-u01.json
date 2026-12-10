@@ -1,0 +1,791 @@
+[
+ {
+  "cardId": "BS30-X04",
+  "name": "リューマン・ザ・フォーミュラー",
+  "type": "ultimate",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "ultimate"
+  ],
+  "family": [
+   "次代",
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 15000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 24000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 30000
+   }
+  ],
+  "symbol": [
+   "ultimate",
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【召喚条件：コスト3以上の自分のスピリット2体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、BP15000以下の相手のアルティメット1体を破壊することで、相手のライフのコア1個を相手のリザーブに置く。\nUトリガー後、さらに、自分のライフが3以下なら、XUトリガーを行う。\n【XUトリガー】XUトリガーがヒットしたとき、BP15000以下の相手のスピリット1体を破壊することで、このアルティメットは回復する。\n(Uトリガー/XUトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト3以上の自分のスピリット2体以上",
+  "effects": [
+   {
+    "id": "BS30-X04-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "pay",
+       "cost": {
+        "type": "destroy",
+        "count": 1,
+        "filter": {
+         "maxBp": 15000,
+         "kinds": [
+          "ultimate"
+         ]
+        }
+       },
+       "then": {
+        "type": "removeCores",
+        "side": "opponent",
+        "from": [
+         "life"
+        ],
+        "to": "reserve",
+        "count": 1
+       }
+      }
+     ],
+     "xu": [
+      {
+       "type": "if",
+       "cond": {
+        "count": "ownLife",
+        "atMost": 3
+       },
+       "then": {
+        "type": "uTrigger",
+        "count": 1,
+        "hit": [
+         {
+          "type": "pay",
+          "cost": {
+           "type": "destroy",
+           "count": 1,
+           "filter": {
+            "maxBp": 15000,
+            "kinds": [
+             "spirit"
+            ]
+           }
+          },
+          "then": {
+           "type": "refresh",
+           "target": "self"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 3
+     }
+    }
+   },
+   "atLeast": 2
+  }
+ },
+ {
+  "cardId": "BS30-043",
+  "name": "骸骨剣聖エグゾスカル",
+  "type": "ultimate",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "ultimate"
+  ],
+  "family": [
+   "次代",
+   "剣使",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 14000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 19000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【召喚条件：コスト3以上の自分の紫スピリット1体以上】\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のスピリットのコア1個をボイドに置く。\nUトリガー後、自分のライフが3以下なら、さらに、XUトリガーを行う。\n【XUトリガー】XUトリガーがヒットしたとき、相手のスピリット/アルティメット1体のコアすべてを相手のリザーブに置く。\n(Uトリガー/XUトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\n【合体時】Lv4･Lv5\nお互いのデッキは破棄されない。",
+  "summonConditionText": "コスト3以上の自分の紫スピリット1体以上",
+  "effects": [
+   {
+    "id": "BS30-043-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "removeCores",
+       "side": "opponent",
+       "from": [
+        "spirit"
+       ],
+       "to": "void",
+       "target": "one",
+       "count": 1
+      }
+     ],
+     "xu": [
+      {
+       "type": "if",
+       "cond": {
+        "count": "ownLife",
+        "atMost": 3
+       },
+       "then": {
+        "type": "uTrigger",
+        "count": 1,
+        "hit": [
+         {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+           "field"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": "all",
+          "filter": {
+           "kinds": [
+            "spirit",
+            "ultimate"
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS30-043-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     4,
+     5
+    ],
+    "whileCombined": true,
+    "constraint": {
+     "type": "noDeckMill"
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 3
+     },
+     "color": "purple"
+    }
+   },
+   "atLeast": 1
+  }
+ },
+ {
+  "cardId": "BS30-045",
+  "name": "神虎ベンガウル",
+  "type": "ultimate",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "ultimate"
+  ],
+  "family": [
+   "次代",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 11000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 13000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 22000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【召喚条件：コスト3以上の自分の緑スピリット1体以上】\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、ボイドからコア2個をこのアルティメットに置き、自分の合体していないスピリット2体を回復させる。\nUトリガー後、自分のライフが3以下なら、さらに、XUトリガーを行う。\n【XUトリガー】XUトリガーがヒットしたとき、相手のスピリットとアルティメットすべてを疲労させる。\n(Uトリガー/XUトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト3以上の自分の緑スピリット1体以上",
+  "effects": [
+   {
+    "id": "BS30-045-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "sequence",
+       "actions": [
+        {
+         "type": "placeCores",
+         "from": "void",
+         "to": "spirit",
+         "target": "self",
+         "count": 2,
+         "filter": {
+          "kinds": [
+           "ultimate"
+          ]
+         }
+        },
+        {
+         "type": "refresh",
+         "filter": {
+          "uncombined": true
+         },
+         "count": 2
+        }
+       ]
+      }
+     ],
+     "xu": [
+      {
+       "type": "if",
+       "cond": {
+        "count": "ownLife",
+        "atMost": 3
+       },
+       "then": {
+        "type": "uTrigger",
+        "count": 1,
+        "hit": [
+         {
+          "type": "exhaust",
+          "count": 1,
+          "all": true,
+          "filter": {
+           "kinds": [
+            "spirit",
+            "ultimate"
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 3
+     },
+     "color": "green"
+    }
+   },
+   "atLeast": 1
+  }
+ },
+ {
+  "cardId": "BS30-048",
+  "name": "ホワイトフォックス",
+  "type": "ultimate",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "ultimate"
+  ],
+  "family": [
+   "次代",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 14000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 21000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【召喚条件：コスト3以上の自分の白スピリット1体以上】\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットは相手のスピリットからブロックされない。\nUトリガー後、自分のライフが3以下なら、さらに、XUトリガーを行う。\n【XUトリガー】XUトリガーがヒットしたとき、相手のアルティメット1体を手札に戻すことで、このアルティメットは回復する。\n(Uトリガー/XUトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト3以上の自分の白スピリット1体以上",
+  "effects": [
+   {
+    "id": "BS30-048-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "unblockable",
+         "from": {
+          "kinds": [
+           "spirit"
+          ]
+         },
+         "opponentOnly": true
+        }
+       ],
+       "duration": "battle",
+       "target": "self"
+      }
+     ],
+     "xu": [
+      {
+       "type": "if",
+       "cond": {
+        "count": "ownLife",
+        "atMost": 3
+       },
+       "then": {
+        "type": "uTrigger",
+        "count": 1,
+        "hit": [
+         {
+          "type": "pay",
+          "cost": {
+           "type": "return",
+           "to": "hand",
+           "count": 1,
+           "filter": {
+            "kinds": [
+             "ultimate"
+            ]
+           }
+          },
+          "then": {
+           "type": "refresh",
+           "target": "self"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 3
+     },
+     "color": "white"
+    }
+   },
+   "atLeast": 1
+  }
+ },
+ {
+  "cardId": "BS30-050",
+  "name": "砲天使長ファイエル",
+  "type": "ultimate",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "ultimate"
+  ],
+  "family": [
+   "次代",
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 13000
+   },
+   {
+    "level": 5,
+    "cores": 3,
+    "bp": 18000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【召喚条件：コスト3以上の自分の黄スピリット1体以上】\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、自分のライフのコア1個をボイドに置くことで、相手のアルティメット1体をデッキの下に戻す。\nUトリガー後、自分のライフが3以下なら、さらに、XUトリガーを行う。\n【XUトリガー】XUトリガーがヒットしたとき、自分のトラッシュのコア2個を自分のライフに置き、このバトルの間、相手のスピリットすべてをBP-10000する。\n(Uトリガー/XUトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト3以上の自分の黄スピリット1体以上",
+  "effects": [
+   {
+    "id": "BS30-050-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "pay",
+       "cost": {
+        "type": "removeCores",
+        "side": "own",
+        "from": [
+         "life"
+        ],
+        "to": "void",
+        "count": 1
+       },
+       "then": {
+        "type": "return",
+        "to": "deckBottom",
+        "count": 1,
+        "filter": {
+         "kinds": [
+          "ultimate"
+         ]
+        }
+       }
+      }
+     ],
+     "xu": [
+      {
+       "type": "if",
+       "cond": {
+        "count": "ownLife",
+        "atMost": 3
+       },
+       "then": {
+        "type": "uTrigger",
+        "count": 1,
+        "hit": [
+         {
+          "type": "sequence",
+          "actions": [
+           {
+            "type": "placeCores",
+            "from": "trash",
+            "to": "life",
+            "count": 2
+           },
+           {
+            "type": "timedEffect",
+            "content": [
+             {
+              "type": "bp",
+              "amount": -10000
+             }
+            ],
+            "duration": "battle",
+            "all": true,
+            "side": "opponent",
+            "filter": {
+             "kinds": [
+              "spirit"
+             ]
+            }
+           }
+          ]
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 3
+     },
+     "color": "yellow"
+    }
+   },
+   "atLeast": 1
+  }
+ },
+ {
+  "cardId": "BS30-X07",
+  "name": "アルティメット・リーフ・シードラ",
+  "type": "ultimate",
+  "colors": [
+   "blue"
+  ],
+  "cost": 8,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue",
+   "green",
+   "green"
+  ],
+  "family": [
+   "新生",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 13000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 24000
+   },
+   {
+    "level": 5,
+    "cores": 9,
+    "bp": 32000
+   }
+  ],
+  "symbol": [
+   "blue",
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【召喚条件：自分の緑/青スピリット2体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のバースト1つを破棄し、相手のライフのコア1個をリザーブに置く。\nUトリガー後、さらに、自分のライフが3以下なら、XUトリガーを行う。\n【XUトリガー】XUトリガーがヒットしたとき、コスト7以下の相手のスピリットとアルティメット1体ずつを破壊する。\n(Uトリガー/XUトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv5『このアルティメットのアタック時』\n相手はマジックカードを使用できない。",
+  "summonConditionText": "自分の緑/青スピリット2体以上",
+  "effects": [
+   {
+    "id": "BS30-X07-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "sequence",
+       "actions": [
+        {
+         "type": "discard",
+         "from": "burst",
+         "side": "opponent"
+        },
+        {
+         "type": "removeCores",
+         "side": "opponent",
+         "from": [
+          "life"
+         ],
+         "to": "reserve",
+         "count": 1
+        }
+       ]
+      }
+     ],
+     "xu": [
+      {
+       "type": "if",
+       "cond": {
+        "count": "ownLife",
+        "atMost": 3
+       },
+       "then": {
+        "type": "uTrigger",
+        "count": 1,
+        "hit": [
+         {
+          "type": "sequence",
+          "actions": [
+           {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+             "cost": {
+              "max": 7
+             },
+             "kinds": [
+              "spirit"
+             ]
+            }
+           },
+           {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+             "cost": {
+              "max": 7
+             },
+             "kinds": [
+              "ultimate"
+             ]
+            }
+           }
+          ]
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS30-X07-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     5
+    ],
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "magic",
+     "role": "attacker"
+    }
+   }
+  ],
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "color": [
+      "green",
+      "blue"
+     ]
+    }
+   },
+   "atLeast": 2
+  }
+ }
+]

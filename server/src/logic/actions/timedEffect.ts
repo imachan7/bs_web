@@ -405,8 +405,10 @@ function placeLastTargets(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
 function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect, filter: ResolvedTargetFilter): void {
     const { state, owner, opp, self, sourceName } = ctx
     const skipOnly = action.duration === "nextRefresh" && action.content.every((c) => c.type === "cantRefresh")
-    // バトル期間のルールとして置けるのは Lv の置き換えと効果の無効化だけ（ほかの content は期間切れの扱いを確かめていない）
-    if (action.duration !== "turn" && !skipOnly && !action.content.some((c) => c.type === "level" || c.type === "effectsDisabled")) {
+    // バトル期間のルールとして置けるのは Lv の置き換えと効果の無効化と BP（ほかの content は期間切れの扱いを確かめていない）。
+    // BP は clearBattle が until:"battle" の記録を消し、timedRuleBp がルールを読み、continuous.ts の写しは
+    // rule 記録を拾わないので、バトル終了で切れる（BS30-050-4。part1308 で期限切れを確かめる）
+    if (action.duration !== "turn" && !skipOnly && !action.content.some((c) => c.type === "level" || c.type === "effectsDisabled" || c.type === "bp")) {
         log(state, `${sourceName}：「このバトルの間、〜すべて」は未対応のため発揮しなかった。`)
         return
     }
