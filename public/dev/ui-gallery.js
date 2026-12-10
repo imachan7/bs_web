@@ -24,8 +24,8 @@ const base = (o = {}) => ({
   field: { spirits: spirits(6), nexuses: [{ cardId: NEXUS, cores: 0 }] }, ...o,
 })
 const standby = () => ({ me: base({ field: { spirits: spirits(9, 2), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base() })
-// 召喚の Lv 選択：リザーブ少なめ、場にコア
-const lvBoard = () => ({ me: base({ reserve: 1, hand: [GRIP], field: { spirits: spirits(3, 0, 4), nexuses: [] } }), opp: base() })
+// 召喚の Lv 選択：リザーブ少なめ、場にコア（ネクサスにも2個載せて場から取る確認ができるようにする。#962）
+const lvBoard = () => ({ me: base({ reserve: 1, hand: [GRIP], field: { spirits: spirits(3, 0, 4), nexuses: [{ cardId: NEXUS, cores: 2 }] } }), opp: base() })
 // リザーブだけで払えて、置く数を選べる（自動のとき②から始まる）
 const lvResBoard = () => ({ me: base({ reserve: 6, hand: [GRIP], field: { spirits: spirits(3, 0, 4), nexuses: [] } }), opp: base() })
 const lampBoard = () => ({
