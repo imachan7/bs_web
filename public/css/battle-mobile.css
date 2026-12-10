@@ -510,7 +510,17 @@
         border: 1px solid #666;
         color: var(--text-main);
     }
-    #card-dock-buttons button:disabled { opacity: 0.4; }
+    #card-dock-buttons button:disabled { opacity: 0.4; cursor: not-allowed; }
+    #card-dock-buttons button[data-btn-role="primary"] {
+        background: var(--t-btn-primary);
+        border: 1.5px solid var(--t-btn-primary-border);
+        color: var(--t-btn-primary-fg);
+    }
+    #card-dock-buttons button[data-btn-role="ghost"] {
+        background: var(--t-btn-ghost);
+        border: 1.5px solid var(--t-btn-ghost-border);
+        color: var(--t-btn-ghost-fg);
+    }
 
     /* カードの効果の吹き出しは、押したカードの近くで、下の欄（最大約140px）と操作ボタンより上に出す（位置は ui/tooltip.ts の DOCK_RESERVE）。入らなければ中を縦にスクロール */
     /* 長押ししたときだけカードの絵を一番上に大きく出し、画面の真ん中に置く（ui/tooltip.ts の touch-art。2026-11-25 ユーザー要望）。

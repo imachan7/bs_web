@@ -118,11 +118,28 @@
     --t-gold: #D4A64A;
     --t-gold-hover: #E3B860;
     --t-gold-fg: #111411;
-    --t-crimson: #C23A2D;
-    --t-crimson-hover: #D94536;
+    --t-crimson: #B02E23;
+    --t-crimson-hover: #C93A2E;
     --t-crimson-bg: #301715;
     --t-crimson-border: #CF5B4F;
     --t-crimson-text: #FAC0B9;
+    --t-btn-primary: #1E6F43;
+    --t-btn-primary-hover: #25824F;
+    --t-btn-primary-fg: #FFFFFF;
+    --t-btn-primary-border: #3BA56A;
+    --t-btn-attack: var(--t-crimson);
+    --t-btn-attack-hover: var(--t-crimson-hover);
+    --t-btn-attack-fg: #FFFFFF;
+    --t-btn-attack-border: var(--t-crimson-border);
+    --t-btn-danger: var(--t-crimson-bg);
+    --t-btn-danger-hover: #4A1F1C;
+    --t-btn-danger-fg: var(--t-crimson-text);
+    --t-btn-danger-fg-hover: #FFFFFF;
+    --t-btn-danger-border: var(--t-crimson-border);
+    --t-btn-ghost: var(--t-rail);
+    --t-btn-ghost-hover: var(--t-surface);
+    --t-btn-ghost-fg: var(--t-text);
+    --t-btn-ghost-border: var(--t-border-strong);
     --t-warn-bg: #2E2414;
     --t-warn-border: #C49742;
     --t-warn-text: #F5D996;
@@ -165,11 +182,28 @@
     --t-gold: #DEC79A;
     --t-gold-hover: #EBD8B2;
     --t-gold-fg: #101216;
-    --t-crimson: #C23B30;
-    --t-crimson-hover: #D9463B;
+    --t-crimson: #B02E23;
+    --t-crimson-hover: #C93A2E;
     --t-crimson-bg: #301717;
     --t-crimson-border: #CF5B52;
     --t-crimson-text: #FAC0BA;
+    --t-btn-primary: #1E6F43;
+    --t-btn-primary-hover: #25824F;
+    --t-btn-primary-fg: #FFFFFF;
+    --t-btn-primary-border: #3BA56A;
+    --t-btn-attack: var(--t-crimson);
+    --t-btn-attack-hover: var(--t-crimson-hover);
+    --t-btn-attack-fg: #FFFFFF;
+    --t-btn-attack-border: var(--t-crimson-border);
+    --t-btn-danger: var(--t-crimson-bg);
+    --t-btn-danger-hover: #4A1F1E;
+    --t-btn-danger-fg: var(--t-crimson-text);
+    --t-btn-danger-fg-hover: #FFFFFF;
+    --t-btn-danger-border: var(--t-crimson-border);
+    --t-btn-ghost: var(--t-rail);
+    --t-btn-ghost-hover: var(--t-surface);
+    --t-btn-ghost-fg: var(--t-text);
+    --t-btn-ghost-border: var(--t-border-strong);
     --t-warn-bg: #2B2417;
     --t-warn-border: #C4A562;
     --t-warn-text: #F5DFA8;
@@ -466,7 +500,7 @@
         padding: 15px 20px;
         clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #random-match-btn:hover {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #random-match-btn:hover:not(:disabled) {
         background: var(--t-crimson-hover);
     }
 
@@ -652,7 +686,7 @@
         border: 1px solid var(--t-border-strong);
         color: var(--t-text);
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar .log-toggle-btn:hover {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar .log-toggle-btn:hover:not(:disabled) {
         background: var(--t-surface);
         border-color: var(--t-gold);
     }
@@ -662,9 +696,13 @@
         background: var(--t-warn-bg);
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar #btn-surrender.log-toggle-btn {
-        color: var(--t-crimson-text) !important;
-        border-color: var(--t-crimson-border) !important;
-        background: var(--t-crimson-bg);
+        color: var(--t-btn-danger-fg) !important;
+        border-color: var(--t-btn-danger-border) !important;
+        background: var(--t-btn-danger);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar #btn-surrender.log-toggle-btn:hover:not(:disabled) {
+        color: var(--t-btn-danger-fg-hover) !important;
+        background: var(--t-btn-danger-hover);
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .display-settings {
@@ -1276,73 +1314,65 @@
         color: var(--t-text);
         box-shadow: none;
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons button:hover {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons button:hover:not(:disabled) {
         transform: none;
         background: var(--t-surface-hover);
         border-color: var(--t-gold);
     }
 
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-attack-phase {
-        background: var(--t-crimson);
-        border-color: var(--t-crimson-border);
-        color: #FFFFFF;
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-attack-phase,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-attack-player {
+        background: var(--t-btn-attack);
+        border-color: var(--t-btn-attack-border);
+        color: var(--t-btn-attack-fg);
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-attack-phase:hover {
-        background: var(--t-crimson-hover);
-    }
-
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-end-turn {
-        background: var(--t-rail);
-        border: 1.5px solid var(--t-gold);
-        color: var(--t-gold);
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-end-turn:hover {
-        background: var(--t-gold);
-        color: var(--t-gold-fg);
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-attack-phase:hover:not(:disabled),
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-attack-player:hover:not(:disabled) {
+        background: var(--t-btn-attack-hover);
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-take-life {
-        background: var(--t-crimson);
-        border-color: var(--t-crimson-border);
-        color: #FFFFFF;
+        background: var(--t-btn-danger);
+        border-color: var(--t-btn-danger-border);
+        color: var(--t-btn-danger-fg);
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-take-life:hover {
-        background: var(--t-crimson-hover);
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-take-life:hover:not(:disabled) {
+        background: var(--t-btn-danger-hover);
+        color: var(--t-btn-danger-fg-hover);
     }
 
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-pass {
-        background: var(--t-gold);
-        border-color: var(--t-gold);
-        color: var(--t-gold-fg);
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-confirm-pay,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options button[data-btn-role="primary"] {
+        background: var(--t-btn-primary);
+        border-color: var(--t-btn-primary-border);
+        color: var(--t-btn-primary-fg);
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-pass:hover {
-        background: var(--t-gold-hover);
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-confirm-pay:hover:not(:disabled),
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options button[data-btn-role="primary"]:hover:not(:disabled) {
+        background: var(--t-btn-primary-hover);
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-pass,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-end-turn,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-cancel-target,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-skip-choice,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options button[data-btn-role="ghost"] {
+        background: var(--t-btn-ghost);
+        border: 1.5px solid var(--t-btn-ghost-border);
+        color: var(--t-btn-ghost-fg);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-pass:hover:not(:disabled),
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-end-turn:hover:not(:disabled),
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-cancel-target:hover:not(:disabled),
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-skip-choice:hover:not(:disabled),
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options button[data-btn-role="ghost"]:hover:not(:disabled) {
+        background: var(--t-btn-ghost-hover);
+        border-color: var(--t-gold);
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-pass.pulse {
         animation: none;
-        outline: 2px solid #FFFFFF;
+        outline: 1.5px solid var(--t-btn-ghost-fg);
         outline-offset: 2px;
-    }
-
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-confirm-pay {
-        background: var(--t-ok);
-        border-color: var(--t-ok);
-        color: #FFFFFF;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-confirm-pay:hover {
-        background: var(--t-ok-hover);
-    }
-
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-cancel-target,
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-skip-choice {
-        background: var(--t-crimson-bg);
-        border: 1.5px solid var(--t-crimson-border);
-        color: var(--t-crimson-text);
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-cancel-target:hover,
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-skip-choice:hover {
-        background: var(--t-crimson);
-        color: #FFFFFF;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-counter {
@@ -5864,36 +5894,48 @@
         background: var(--t-rail);
         border-top: 1px solid var(--t-border);
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-attack-phase {
-        background: #9B2E24;
-        border: 1.5px solid #DF6A5D;
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-attack-phase,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-attack-player {
+        background: var(--t-btn-attack);
+        border: 1.5px solid var(--t-btn-attack-border);
         border-radius: 2px;
-        color: #FFFDF8;
+        color: var(--t-btn-attack-fg);
         font-weight: 800;
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-end-turn {
-        background: var(--t-surface);
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-confirm-pay,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options button[data-btn-role="primary"],
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #card-dock-buttons button[data-btn-role="primary"] {
+        background: var(--t-btn-primary);
+        border: 1.5px solid var(--t-btn-primary-border);
+        border-radius: 2px;
+        color: var(--t-btn-primary-fg);
+        font-weight: 800;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-take-life,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-menu #btn-surrender.log-toggle-btn {
+        background: var(--t-btn-danger);
+        border: 1.5px solid var(--t-btn-danger-border);
+        border-radius: 2px;
+        color: var(--t-btn-danger-fg);
+        font-weight: 800;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-pass,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-end-turn,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-cancel-target,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-skip-choice,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options button[data-btn-role="ghost"],
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #card-dock-buttons button[data-btn-role="ghost"] {
+        background: var(--t-btn-ghost);
+        border: 1.5px solid var(--t-btn-ghost-border);
+        border-radius: 2px;
+        color: var(--t-btn-ghost-fg);
+        font-weight: 800;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-return-lobby {
+        background: var(--t-gold);
+        color: var(--t-gold-fg);
         border: 1.5px solid var(--t-gold);
         border-radius: 2px;
-        color: var(--t-gold);
-        font-weight: 800;
-    }
-    /* 押せないターン終了ボタン（#926）。hover で金色になるのを抑え、#864 の共通
-       :disabled スタイルが入るまでの暫定。:disabled:hover を入れて hover 規則より強くする */
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-end-turn:disabled,
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-end-turn:disabled:hover {
-        background: var(--t-surface);
-        color: var(--t-gold);
-        opacity: 0.4;
-        cursor: not-allowed;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-cancel-target,
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons #btn-skip-choice {
-        background: var(--t-crimson-bg);
-        border: 1.5px solid var(--t-crimson-border);
-        border-radius: 2px;
-        color: var(--t-crimson-text);
-        font-weight: 800;
     }
 
     /* ---- 5.4 スマホ版コンパクト・バトル演出（375px〜430px幅でもはみ出さず視認できるサイズ） ---- */

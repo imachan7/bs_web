@@ -117,9 +117,10 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
     if (url !== null) art.src = url
     const pick = picking !== null ? entries[picking] : undefined
     if (pick?.names === undefined || pick.els.length < 2) picking = null
-    const button = (label: string, data: Record<string, string>, title = "", disabled = false): HTMLButtonElement => {
+    const button = (label: string, data: Record<string, string>, title = "", disabled = false, role: "primary" | "ghost" = "primary"): HTMLButtonElement => {
         const btn = document.createElement("button")
         Object.assign(btn.dataset, data)
+        btn.dataset.btnRole = role
         btn.textContent = label
         btn.title = title
         btn.disabled = disabled
@@ -127,7 +128,7 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
     }
     $("card-dock-buttons").replaceChildren(
         ...(picking !== null && pick?.names
-            ? [...pick.names.map((name, j) => button(`${pick.label}：${name}`, { dockIndex: String(picking), dockPick: String(j) })), button("戻る", { dockBack: "" })]
+            ? [...pick.names.map((name, j) => button(`${pick.label}：${name}`, { dockIndex: String(picking), dockPick: String(j) })), button("戻る", { dockBack: "" }, "", false, "ghost")]
             : entries.map((entry, i) => button(entry.label, { dockIndex: String(i) }, entry.title, entry.disabled))),
     )
     dock.classList.remove("hidden")
