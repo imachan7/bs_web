@@ -793,6 +793,15 @@ function flushPendingLeaves(view: GameView, vfxHandled: boolean): void {
     }
 }
 
+// ターン終了が「必ずアタック」で拒否される間の、スマホのボタン内に入れる短い理由（#930 レビュー (a)）。
+// validateEndTurn の文言を、2行に収まる短い形にする。知らない形の理由はそのまま返す（CSS の 2行クランプが受ける）。
+function shortEndTurnBlockedReason(reason: string): string {
+    const mustAttack = /^(.*)は必ずアタックしなければなりません$/.exec(reason)
+    if (mustAttack) return `${mustAttack[1]}はアタックが必要`
+    if (reason === "このターンは、可能ならば1回以上アタックしなければなりません") return "このターンはアタックが1回必要"
+    return reason
+}
+
 export function render(view: GameView, ui: UiState): void {
     // 支払いモード中はホバーの効果ツールチップを抑制する（上の effectTooltipSuppressed）
     suppressEffectTooltip(ui.paying !== null)
@@ -888,6 +897,14 @@ export function render(view: GameView, ui: UiState): void {
     show("btn-end-turn", showEndTurn)
     const endTurnButton = $("btn-end-turn") as HTMLButtonElement
     endTurnButton.disabled = endTurnBlockedReason !== null
+    // スマホでは理由をボタンの下に足さない（#930 レビュー。375×553 で下端が切れた）。
+    // 短い理由を data 属性に入れ、表示は battle-mobile.css の :disabled::after が担う（(a) 案）。
+    // PC は従来どおり「ターン終了」＋下の一言。
+    if (endTurnBlockedReason !== null) {
+        endTurnButton.dataset.reasonShort = shortEndTurnBlockedReason(endTurnBlockedReason)
+    } else {
+        delete endTurnButton.dataset.reasonShort
+    }
     show("end-turn-blocked-reason", showEndTurn && endTurnBlockedReason !== null)
     if (endTurnBlockedReason !== null) $("end-turn-blocked-reason").textContent = endTurnBlockedReason
     show(
