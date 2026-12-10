@@ -99,6 +99,38 @@
      "targetFilter": "any",
      "includeUltimate": true
     }
+   },
+   {
+    "id": "BS30-X01-e4",
+    "kind": "triggered",
+    "trigger": "onBlocked",
+    "heading": "attack",
+    "eventTarget": "ignore",
+    "levels": [
+     2,
+     3
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "condition": {
+     "blockedByDirectedTarget": true,
+     "battleOpponentMatches": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    },
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 15000
+      }
+     ],
+     "duration": "battle",
+     "target": "self"
+    }
    }
   ]
  },

@@ -97,7 +97,7 @@ export function resolveBlockDeclared(
         }
     }
     if (attacker) {
-        fireTrigger(state, attackerPid, attacker, "onBlocked", "attacker", instanceId, undefined, undefined, undefined, undefined, items)
+        fireTrigger(state, attackerPid, attacker, "onBlocked", "attacker", instanceId, undefined, undefined, undefined, undefined, items, undefined, undefined, undefined, undefined, undefined, undefined, directed)
         fieldEvent(attackerPid, "ownSpiritBlocked", attacker, attackerPid, instanceId)
     }
     resolveInOrder(state, items, {

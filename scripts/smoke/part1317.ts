@@ -1,11 +1,13 @@
 // smoke パート1317（BS30 u10：赤・紫の残り）
 // X01-1/2・CP14X15-1/2/3/4・012-1/2・057-1/2/3・067-1/2・074-1/2/3・075-1/2・CP14X16-1/2/3/4
-// X01-2 後半（指定したアルティメットにブロックされたときBP+15000）は未実装（#965 設計案の承認待ち）
+// X01-2 後半（指定したアルティメットにブロックされたときBP+15000）は
+// condition.blockedByDirectedTarget＋battleOpponentMatches{kinds:["ultimate"]} で実装
 import {
     act,
     assert,
     createGame,
     createInstance,
+    effectiveBp,
     effectiveCost,
     getCard,
     refreshLevelAsOverrides,
@@ -62,6 +64,13 @@ const RED_BRAVE = vanilla("TEST-U10-REDBRAVE", 2, {
     type: "brave", family: ["剣刃"], levels: [{ level: 1, cores: 1, bp: 2000 }],
     braveLevels: [{ level: 1, cores: 0, bp: 2000 }], symbol: [],
     braveCondition: { kind: ["spirit", "ultimate"], minCost: 1 },
+})
+// アタック時にBP4000以下の相手アルティメット1体を破壊するブレイヴ（指定先が場を離れる場面用）
+const KILL_BRAVE = vanilla("TEST-U10-KILLBRAVE", 2, {
+    type: "brave", family: ["剣刃"], levels: [{ level: 1, cores: 1, bp: 2000 }],
+    braveLevels: [{ level: 1, cores: 0, bp: 2000 }], symbol: [],
+    braveCondition: { kind: ["spirit", "ultimate"], minCost: 1 },
+    effects: [{ id: "TEST-U10-KILLBRAVE-e1", kind: "triggered", trigger: "onAttack", levels: [1], whileCombined: true, optional: false, action: { type: "destroy", count: 1, filter: { kinds: ["ultimate"], maxBp: 4000 } } }],
 })
 const UTRIG_ULT = vanilla("TEST-U10-UTRIG", 4, {
     type: "ultimate", levels: [{ level: 3, cores: 1, bp: 8000 }], symbol: ["ultimate"], reduction: [],
@@ -199,6 +208,52 @@ console.log("=== X01-2 動かない：Lv1／未合体では指定できない ==
     s.phase = "attack"
     assert(act(s, "p1", { type: "attack", instanceId: x01.instanceId, targetSpiritInstanceId: ult.instanceId }) !== null,
         "合体していなければ指定できない")
+}
+
+console.log("=== X01-2 後半 動く：指定したアルティメットにブロックされたときBP+15000 ===")
+{
+    const s = game("u10-x01-2-directed-block")
+    const x01 = put(s, "p1", X01, 3) // Lv2・BP5000
+    attachBrave(s, "p1", x01, createInstance(PLAIN_BRAVE, s.turn, 0)) // 合体BP7000
+    const ult = put(s, "p2", ULT4, 1)
+    const before = effectiveBp(s, "p1", x01)
+    s.phase = "attack"
+    assert(act(s, "p1", { type: "attack", instanceId: x01.instanceId, targetSpiritInstanceId: ult.instanceId }) === null,
+        "相手アルティメットを指定してアタックする")
+    assert(s.battle?.blockerInstanceId === ult.instanceId, "指定したアルティメットがブロックする")
+    assert(effectiveBp(s, "p1", x01) === before + 15000, "指定したアルティメットにブロックされたのでBP+15000")
+}
+console.log("=== X01-2 後半 動かない：指定なしの通常アタックをアルティメットにブロックされても付かない ===")
+{
+    const s = game("u10-x01-2-normal-block")
+    const x01 = put(s, "p1", X01, 3)
+    attachBrave(s, "p1", x01, createInstance(PLAIN_BRAVE, s.turn, 0))
+    const ult = put(s, "p2", ULT4, 1)
+    const before = effectiveBp(s, "p1", x01)
+    s.phase = "attack"
+    assert(act(s, "p1", { type: "attack", instanceId: x01.instanceId }) === null, "指定せず通常アタックする")
+    assert(act(s, "p2", { type: "pass" }) === null, "防御側パス")
+    assert(act(s, "p1", { type: "pass" }) === null, "攻撃側パス")
+    assert(act(s, "p2", { type: "block", instanceId: ult.instanceId }) === null, "相手アルティメットがブロックする")
+    assert(effectiveBp(s, "p1", x01) === before, "指定していないのでBP+15000は付かない")
+}
+console.log("=== X01-2 後半 動かない：指定先が場を離れて通常アタックに戻った後にアルティメットにブロックされても付かない ===")
+{
+    const s = game("u10-x01-2-target-left")
+    const x01 = put(s, "p1", X01, 3)
+    attachBrave(s, "p1", x01, createInstance(KILL_BRAVE, s.turn, 0)) // アタック時に指定先（BP4000）を破壊する
+    const target = put(s, "p2", ULT4, 1) // BP4000
+    const other = put(s, "p2", ULT6, 1) // BP6000（破壊されない）
+    const before = effectiveBp(s, "p1", x01)
+    s.phase = "attack"
+    assert(act(s, "p1", { type: "attack", instanceId: x01.instanceId, targetSpiritInstanceId: target.instanceId }) === null,
+        "相手アルティメットを指定してアタックする")
+    assert(!onField(s, "p2", target), "指定先はアタック時効果で場を離れる")
+    assert(s.battle?.blockerInstanceId === null, "指定先がいないので通常のアタックに戻る")
+    assert(act(s, "p2", { type: "pass" }) === null, "防御側パス")
+    assert(act(s, "p1", { type: "pass" }) === null, "攻撃側パス")
+    assert(act(s, "p2", { type: "block", instanceId: other.instanceId }) === null, "別の相手アルティメットがブロックする")
+    assert(effectiveBp(s, "p1", x01) === before, "指定先によるブロックではないのでBP+15000は付かない")
 }
 
 console.log("=== CP14X15-1/CP14X16-1 動く：コスト7以下のアルティメットの召喚条件を無視（コスト8は不可） ===")
