@@ -163,7 +163,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasGlobalConstraint`（fn）：match：型ごとの追加の絞り込み（発生源の持ち主 pid とエントリを受ける）。発生源が効いているかの判定はここ1か所
 - `effectDrawCapFor`（fn）：globalConstraint "opponentEffectDrawCap"（BS29-068 翡翠の老木）：drawingPid が1回の効果の発揮で
 - `deckMillBlockedByRule`（fn）：pid のデッキが破棄できないか（globalConstraint／このターンの playerRule の noDeckMill）。mill・コスト・【粉砕】の判定はここ1か所。
-- `braveCostZeroFor`（fn）：合体スピリットのコストからブレイヴ分を引くか（050 の継続・054 の期間つき）。refreshLevelAsOverrides が braveComposite を組むときに読…
+- `braveCostAsFor`（fn）：合体スピリット／アルティメットのコストに足すブレイヴ分を value として扱うか（BS22-050 の継続・BS22-054 の期間つき・BS30-X08-3 の value:2…
 - `braveBpBonusZeroFor`（fn）：「合体時BP+」を0にする制約（braveBpBonusZero）が、hostPid の合体スピリットに掛かっているか
 - `attackOncePerTurnLimitApplies`（fn）：器AQ：globalConstraint "attackOncePerTurnBySymbolCount"（BS13-068遥かなる衛星砲）。
 - `attackOncePerTurnByCostLimitApplies`（fn）：attackOncePerTurnLimitAppliesのコスト版（BS14-088青玉の巨大迷宮）。
@@ -234,6 +234,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `HeadingSide`（型）
 - `HeadingRewrites`（型）
+- `isCombinedAttackEntry`（fn）：見出しが『合体アタック時』か。データ上は『アタック時』の【合体時】と同じ形なので、印刷文で見分ける（両方の見出しを持つカードは無い）
 - `printedSides`（fn）
 - `entryPrintedSides`（fn）：効果エントリ1件の印刷された見出し。誘発のほか、見出しつきの常時効果（aura.heading）も持つ
 - `firesAs`（fn）
@@ -245,6 +246,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/effectStop.ts
 
 - `entryActive`（fn）：effectActiveOn（Lv＋【合体時】）に、「持つ効果すべては発揮されない」個体でないこと、場のネクサスなら「個体ごと止められていない」「エントリ単位の停止（targetE…
+- `combinedGateOk`（fn）：【合体時】（whileCombined）のゲート。合体していれば通る。合体していなくても、
+- `effectActiveOnBoard`（fn）：effectActiveOn（Lv＋【合体時】）の盤面版。effectActiveOn を直接呼ぶ場所はこちらへ寄せる
+- `hasCombinedEffectsUsable`（fn）：inst が combinedEffectsUsable の付与（constraintGrant）を受けているか。
 - `isNonContinuousEntry`（fn）
 - `whileEntryHolds`（fn）：whileEntry つきの記録（宣言時の処理に続く BP+ など）は、置いた誘発エントリが今も有効な間だけ効く。
 

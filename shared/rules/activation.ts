@@ -26,7 +26,7 @@ import { hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from
 import { fieldCandidates, matchesTarget } from "./targetFilter"
 import { instanceSymbolCount } from "./symbols"
 import { boardResistanceAgainst, type EffectAttempt } from "./resistance"
-import { entryActive } from "./effectStop"
+import { effectActiveOnBoard, entryActive } from "./effectStop"
 import { attackInsteadDenial } from "./onstage"
 import { bravesOf, cardHasColor, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instHasColor, keywordMatches, matchesBraveCondition } from "./level"
 
@@ -256,13 +256,13 @@ export function canAwaken(board: Board, ownerPid: PlayerId, inst: CardInstance):
     // 【超覚醒】は【覚醒】を含む（KEYWORD_INCLUDES）。コアを集める操作自体は同じで、
     // 違うのは「置いたとき回復する」の1点だけ（GameEngine.doAwaken が見る）
     const staticAwaken = card(inst.cardId).effects.some(
-        (e) => e.kind === "keyword" && keywordMatches(e.keyword, "awaken") && effectActiveOn(inst, e, level),
+        (e) => e.kind === "keyword" && keywordMatches(e.keyword, "awaken") && effectActiveOnBoard(board, ownerPid, inst, e, level),
     )
     if (staticAwaken) return true
     // 合体しているブレイヴの【合体時】【覚醒】はホストが持つ（spiritHasKeyword と同じ合流。BS11-049）
     const braveAwaken = bravesOf(board.players[ownerPid], inst).some((b) =>
         card(b.cardId).effects.some(
-            (e) => e.kind === "keyword" && keywordMatches(e.keyword, "awaken") && effectActiveOn(inst, e, level),
+            (e) => e.kind === "keyword" && keywordMatches(e.keyword, "awaken") && effectActiveOnBoard(board, ownerPid, inst, e, level),
         ),
     )
     if (braveAwaken) return true

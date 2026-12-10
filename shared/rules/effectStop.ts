@@ -2,7 +2,8 @@
 import type { CardInstance, Phase, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { currentLevel, effectActiveOn, effectSources, instEffectsSuppressed, nexusEffectsDisabledFor, nexusEffectsStopped } from "./level"
+import { combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped } from "./level"
+import { activeConstraints } from "./constraints"
 import type { AuraCondition } from "../../server/src/types/auraCondition"
 import { checkAuraCondition } from "./bp"
 import { rensaIgnoresCondition } from "./rensa"
@@ -29,7 +30,9 @@ export function entryActive(
     },
     level: number,
 ): boolean {
-    if (!effectActiveOn(source, effect, level)) return false
+    if (!effectActiveAtLevel(effect.levels, level)) return false
+    if (!combinedBraveEntryOk(source, effect)) return false
+    if (!combinedGateOk(board, pid, source, effect)) return false
     if (effect.phaseTurn && !inActivePeriod(board, pid, effect.phaseTurn)) return false
     if (instEffectsSuppressed(source)) return false
     if (source.timedAttackStepEffectsDisabled && isOwnAttackStepEntry(effect)) return false
@@ -41,6 +44,61 @@ export function entryActive(
     if (effect.kind === "globalConstraint" && effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition as AuraCondition, source)) return false
     if (!board.players[pid].field.nexuses.includes(source)) return true
     return !nexusEffectsStopped(board, pid, source) && !nexusEffectsDisabledFor(board, pid, source, effect)
+}
+
+
+// 【合体時】（whileCombined）のゲート。合体していれば通る。合体していなくても、
+// combinedEffectsUsable の付与を受けていれば通る（BS30-X08-4。Q20532：Lv は別に
+// effectActiveAtLevel が見るので無視できず、instIsCombined は変えないので対象は
+// 合体アルティメットとしては扱われない）。直接チェックを書く場所はここを通すこと
+export function combinedGateOk(
+    board: Board,
+    pid: PlayerId,
+    inst: CardInstance,
+    effect: { whileCombined?: true },
+): boolean {
+    if (effect.whileCombined !== true) return true
+    if (instIsCombined(inst)) return true
+    return hasCombinedEffectsUsable(board, pid, inst)
+}
+
+// effectActiveOn（Lv＋【合体時】）の盤面版。effectActiveOn を直接呼ぶ場所はこちらへ寄せる
+export function effectActiveOnBoard(
+    board: Board,
+    pid: PlayerId,
+    inst: CardInstance,
+    effect: { levels: number[] | null; whileCombined?: true; kind?: string; trigger?: string },
+    level: number,
+): boolean {
+    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect)
+}
+
+const combinedUsableInFlight = new Set<string>()
+
+// inst が combinedEffectsUsable の付与（constraintGrant）を受けているか。
+// 付与の走査そのものは activeConstraints に任せ、ここでは候補が場に無いときの
+// 高い走査を避けるための下見と、付与元自身の【合体時】ゲートがここへ戻ってくる
+// 循環の遮断だけを行う（合体していない者同士が互いに付与し合っても発揮しない）
+export function hasCombinedEffectsUsable(board: Board, pid: PlayerId, inst: CardInstance): boolean {
+    if (combinedUsableInFlight.has(inst.instanceId)) return false
+    // ガードは下見の走査より前に立てる。effectSources 自体が timedPlayerRules 経由で
+    // whileEntryHolds → entryActive → ここへ戻ってくることがある（BS26-045 の火入れで発覚）
+    combinedUsableInFlight.add(inst.instanceId)
+    try {
+        let candidate = false
+        for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
+            for (const source of effectSources(board, ownerPid)) {
+                for (const e of card(source.cardId).effects) {
+                    if (e.kind === "constraintGrant" && e.constraint.type === "combinedEffectsUsable") candidate = true
+                    if (source.instanceId === inst.instanceId && e.kind === "constraint" && e.constraint.type === "combinedEffectsUsable") candidate = true
+                }
+            }
+        }
+        if (!candidate) return false
+        return activeConstraints(board, pid, inst).some((c) => c.type === "combinedEffectsUsable")
+    } finally {
+        combinedUsableInFlight.delete(inst.instanceId)
+    }
 }
 
 type TurnSide = "own" | "opponent" | "both"

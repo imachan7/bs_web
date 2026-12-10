@@ -30,7 +30,7 @@ export type TimedContent =
     | { type: "ownAttackStepEffectsDisabled" } // そのスピリットの『自分のアタックステップ』の効果すべてが発揮されない（期間は turn のみ。解決済みの継続効果も止まる＝Q4521。entryActive が読む）
     | { type: "cantBlock" }
     | { type: "braveBpBonusZero" } // 効くのは target.kind:"player" の持ち主の合体スピリット。TimedRecord.sourceInstanceId の発生源が場を離れたら戻る（Q20310・Q20311）
-    | { type: "braveCostZero" } // 合体スピリットのコストからブレイヴ分を引く。期間 effect は効果の解決が終わるまで（Q4418・Q4419）
+    | { type: "braveCostAs"; value: number } // 合体スピリットのコストに足すブレイヴ分を value として扱う。期間 effect は効果の解決が終わるまで（Q4418・Q4419）
     | { type: "bp"; amount: number; amountCounter?: EffectCounter; countOnce?: true }
     | { type: "keyword"; keyword: Keyword; colors?: Color[]; count?: number } // colors＝【装甲】の色。count＝【強襲：N】の N（省略は1）
     | { type: "playerRule"; rule: PlayerRuleDef; activeWhile?: { handAtLeast: number } } // プレイヤーに掛かる「このターンの間」の制約。効くプレイヤーは timedEffect の side。activeWhile＝制限を受ける側の手札がその枚数以上の間だけ効く（毎回判定）

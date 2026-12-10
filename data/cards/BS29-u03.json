@@ -282,7 +282,8 @@
    {
     "constraint": {
      "selfOnly": true,
-     "type": "braveCostZero"
+     "type": "braveCostAs",
+     "value": 0
     },
     "id": "BS29-063-e1",
     "kind": "globalConstraint",
@@ -640,7 +641,8 @@
    {
     "constraint": {
      "selfOnly": true,
-     "type": "braveCostZero"
+     "type": "braveCostAs",
+     "value": 0
     },
     "id": "BS29-X07-e1",
     "kind": "globalConstraint",

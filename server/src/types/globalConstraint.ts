@@ -39,7 +39,7 @@ export type GlobalConstraintDef =
     | { type: "nexusIndestructible" } // すべてのネクサスは破壊されない（両陣営）
     | { type: "combinedBraveIndestructible" } // 発生源自身（このスピリット）に合体中のブレイヴは破壊されない（BS19-040【合体時】「このスピリットのブレイヴは破壊されない」）。ブレイヴだけを破壊する効果は不発。合体元が破壊されてもブレイヴは「残す」の確認なしで場に残る（コアの支払いは通常の残す手順と同じ）
     | LifeGuardDef
-    | { type: "braveCostZero"; selfOnly?: true; unlessHostHasXU?: true } // 両陣営の合体スピリットのコストからブレイヴ分を引く（BS22-050）。selfOnly は発生源のブレイヴ1枚ぶんだけ（SD26-X02）。unlessHostHasXU は合体先の今のLvで有効な効果に XU を持つものがあれば引かない（SD28-X02。Lv が変わるたびに組み直される）
+    | { type: "braveCostAs"; value: number; selfOnly?: true; unlessHostHasXU?: true } // 合体スピリット／アルティメットのコストに足すブレイヴ分を value として扱う（BS22-050 は両陣営で value:0、BS30-X08-3 は value:2）。selfOnly は発生源のブレイヴ1枚ぶんだけ（SD26-X02）。unlessHostHasXU は合体先の今のLvで有効な効果に XU を持つものがあれば適用しない（SD28-X02。Lv が変わるたびに組み直される）
     | { type: "braveBpBonusZero"; side?: "opponent" } // side:"opponent" は発生源の持ち主から見た相手の合体スピリットだけ（省略時は両陣営）。両陣営の合体スピリットの「合体時BP+」（braveBpBonus）を0にする。ブレイヴ自体のLv判定は変えない＝加算値だけ無視する。主語が無いので両陣営が対象
     | { type: "ownLifeFloor"; floor: number; costSelfToTrash: true; then?: EffectAction } // 発生源の持ち主のライフが実際に0になる瞬間だけ、発生源自身を持ち主のトラッシュへ置いて floor に留める任意コスト版（下限1の無条件版は lifeGuard）。tryOwnLifeFloorByCost が life<=0 判定の直後で処理する
     | { type: "attackOncePerTurnBySymbolCount"; symbolCount: number } // 両陣営とも、シンボル数がちょうど symbolCount のスピリットはターンに1回しかアタックできない（CardInstance.attackedThisTurn で判定。RuleValidator.validateAttack）

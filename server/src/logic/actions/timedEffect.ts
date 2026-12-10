@@ -1168,10 +1168,10 @@ function placeTrashCoreReturnCap(ctx: Parameters<ActionHandler<"timedEffect">>[0
     }
 }
 
-// 合体スピリットのブレイヴ値を0として扱う記録。side の既定は相手（braveBpBonusZero）／両陣営（braveCostZero は side:"both"）
+// 合体スピリットのブレイヴ値を指定値として扱う記録。side の既定は相手（braveBpBonusZero）／両陣営（braveCostAs は side:"both"）
 function placeBraveZero(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
     const { state, owner, opp, self, sourceName } = ctx
-    const content = action.content.filter((c) => c.type === "braveBpBonusZero" || c.type === "braveCostZero")
+    const content = action.content.filter((c) => c.type === "braveBpBonusZero" || c.type === "braveCostAs")
     if (action.duration !== "turn" && action.duration !== "battle" && action.duration !== "effect") {
         log(state, `${sourceName}：この期間の指定は未対応のため発揮しなかった。`)
         return
@@ -1180,7 +1180,7 @@ function placeBraveZero(ctx: Parameters<ActionHandler<"timedEffect">>[0], action
     for (const pid of pids) {
         recordFrom(ctx, { content, target: { kind: "player", pid }, until: action.duration, ownerPid: owner, ...(content.some((c) => c.type === "braveBpBonusZero") && self ? { sourceInstanceId: self.instanceId } : {}) })
     }
-    const what = content.map((c) => (c.type === "braveBpBonusZero" ? "「合体時BP+」を0" : "ブレイヴのコストを0")).join("と")
+    const what = content.map((c) => (c.type === "braveBpBonusZero" ? "「合体時BP+」を0" : `ブレイヴのコストを${c.value}`)).join("と")
     log(state, `${sourceName}：${pids.map((p) => state.players[p].name).join("と")}の合体スピリットの${what}として扱う。`)
 }
 
@@ -1222,7 +1222,7 @@ const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
         log(state, `${sourceName}：次にアタックする対象に効果を付与する予約をした。`)
         return
     }
-    if (action.content.some((c) => c.type === "braveBpBonusZero" || c.type === "braveCostZero")) {
+    if (action.content.some((c) => c.type === "braveBpBonusZero" || c.type === "braveCostAs")) {
         placeBraveZero(ctx, action)
         return
     }

@@ -277,7 +277,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.target === "lastBuffed") return state.lastBpBuffTargetId !== undefined && findSpiritAny(state, state.lastBpBuffTargetId) !== null
         // target:"event"（BS29-080-1）：解決中の出来事の主語がいること。主語が渡されていない経路では確かめられないので成立とする
         if (action.target === "event") return eventTarget !== undefined ? findSpiritAny(state, eventTarget) !== null : true
-        if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostZero")) return true
+        if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs")) return true
         const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
         if (filter.kinds === undefined) {
             const alsoKinds = grantedTargetKinds(state, owner, self)

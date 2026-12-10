@@ -6,6 +6,7 @@ import { moveSoulCore, soulCoreInTrash } from "./soulCore"
 import { currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 import { cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, isEndStepLocked, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, battlers } from "../../../shared/rules"
 import { timedPlayerRules } from "../../../shared/rules/constraints"
+import { effectActiveOnBoard } from "../../../shared/rules/effectStop"
 import { emitReservedNotice } from "./effectNotice"
 import { activeConstraints, coreStepBonusFor, coreStepToLifeActive, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
 
@@ -23,7 +24,7 @@ function applyAttackStepNexusAsSpirit(state: GameState): void {
             const level = currentLevel(inst).level
             for (const effect of getCard(inst.cardId).effects) {
                 if (effect.kind !== "nexusAsSpiritDuringAttackStep") continue
-                if (!effectActiveOn(inst, effect, level)) continue
+                if (!effectActiveOnBoard(state, pid, inst, effect, level)) continue
                 const minCores = effect.minCores ?? 1
                 const targets = player.field.nexuses.filter(
                     (n) =>
@@ -243,7 +244,7 @@ function turnStartSegments(state: GameState): (() => void)[] {
                 const level = currentLevel(source).level
                 return getCard(source.cardId).effects.some((effect) => {
                     if (effect.kind !== "alsoRefreshAtOpponentRefreshStep") return false
-                    if (!effectActiveOn(source, effect, level)) return false
+                    if (!effectActiveOnBoard(state, other, source, effect, level)) return false
                     noteCoverage(effect, "alsoRefreshAtOpponentRefreshStep")
                     return true
                 })
@@ -331,7 +332,7 @@ function extraStepSource(state: GameState): { inst: CardInstance; effect: Extrac
     for (const inst of battlers(player)) {
         const effect = getCard(inst.cardId).effects.find(
             (e): e is Extract<EffectDefTrigger, { kind: "extraStepAfterAttackStep" }> =>
-                e.kind === "extraStepAfterAttackStep" && effectActiveOn(inst, e, currentLevel(inst).level),
+                e.kind === "extraStepAfterAttackStep" && effectActiveOnBoard(state, state.turnPlayer, inst, e, currentLevel(inst).level),
         )
         if (!effect) continue
         if (effect.condition?.ownFieldStrictlyOnlyColor !== undefined && !ownFieldStrictlyOnlyColor(state, state.turnPlayer, effect.condition.ownFieldStrictlyOnlyColor)) continue

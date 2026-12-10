@@ -12,7 +12,6 @@ type Grant = Extract<EffectDef, { kind: "effectGrant" }>
 // granted.condition（発火したイベントの相手を見る条件）は含まない。誘発の側だけが見る
 export function grantReaches(board: Board, owner: PlayerId, source: CardInstance, effect: Grant, target: CardInstance): boolean {
     if (effect.lentOnly && !isVirtualSource(source)) return false
-    if (effect.whileCombined && !instIsCombined(source)) return false
     if (!entryActive(board, owner, source, effect, currentLevel(source).level)) return false
     if (effect.nameIncludes && !cardNameContains(target, effect.nameIncludes)) return false
     if (effect.colorFilter && !instHasColor(target, effect.colorFilter)) return false

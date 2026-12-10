@@ -25,7 +25,7 @@ import { isEndStepLocked } from "./activation"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, keywordGrantTargetMatches } from "./keywordState"
 import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, combinedBraveColorsOk, currentLevel, effectActiveOn, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
-import { entryActive, whileEntryHolds } from "./effectStop"
+import { effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
 import { rensaIgnoresCondition } from "./rensa"
 import { continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
@@ -80,7 +80,7 @@ export function activeConstraintsWithSource(
                 .effects.filter(
                     (e) =>
                         e.kind === "constraint" &&
-                        effectActiveOn(inst, e, src === inst ? level : currentLevel(src).level) &&
+                        effectActiveOnBoard(board, pid, inst, e, src === inst ? level : currentLevel(src).level) &&
                         (e.whileSpirit !== true || src === inst) &&
                         // whileOwnBurstSet：発生源の持ち主が自分のバーストをセットしている間だけ有効（docs/design/BURST.md）
                         (e.whileOwnBurstSet !== true || board.players[pid].burstSet) &&
@@ -143,8 +143,7 @@ export function activeConstraintsWithSource(
             if (effect.kind !== "constraintGrant") continue
             if (effect.target === "opponentAll") continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
-            // 【合体時】：発生源自身が合体しているときだけ付与する（BRAVE.md §12.3。BS13-X006）
-            if (effect.whileCombined === true && !instIsCombined(source)) continue
+            // 【合体時】は entryActive が見る（BS30-X08-4 の付与も通す）
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
             if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition)) continue
             if (effect.filter && !grantFilterMatches(board, pid, inst, effect.filter, source.instanceId)) continue
@@ -172,7 +171,6 @@ export function activeConstraintsWithSource(
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "constraintGrant" || effect.target !== "opponentAll") continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
-            if (effect.whileCombined === true && !instIsCombined(source)) continue
             if (!entryActive(board, oppPid, source, effect, sourceLevel)) continue
             if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, oppPid, source)) && !checkAuraCondition(board, oppPid, effect.condition)) continue
             if (effect.filter && !matchesTarget(board, pid, inst, effect.filter, source.instanceId)) continue
@@ -316,7 +314,7 @@ export function hasArmorAgainst(board: Board, inst: CardInstance, sourceColors: 
         (e) =>
             e.kind === "keyword" &&
             e.keyword === "armor" &&
-            effectActiveOn(inst, e, level) &&
+            effectActiveOnBoard(board, battlerOwnerOf(board, inst), inst, e, level) &&
             (e.colors?.some((c) => sourceColors.includes(c)) ?? false),
     )
     if (staticArmor) {
@@ -341,7 +339,7 @@ export function hasArmorAgainst(board: Board, inst: CardInstance, sourceColors: 
 // 【重装甲】。装甲との差は**ブレイヴの効果も防ぐ**ことだけで、判定の形は hasArmorAgainst と同じ。
 // ⚠️ 装甲とは別枠（KEYWORD_INCLUDES に入れない。2026-09-03 ユーザー確認。docs/design/BS12_PLAN.md §1）。
 // 一時付与の重装甲は BS12 に無いので tempKeywords は見ない（必要になったら足す）
-export function hasHeavyArmorAgainst(inst: CardInstance, sourceColors: Color[] | undefined): boolean {
+export function hasHeavyArmorAgainst(inst: CardInstance, sourceColors: Color[] | undefined, board?: Board): boolean {
     if (sourceColors === undefined || sourceColors.length === 0) return false
     // 「効果すべてを失い、新たに得ることもない」（BS12-081 メロディアスハープ）は、付与された装甲も持たない
     if (instEffectsSuppressed(inst)) return false
@@ -350,7 +348,7 @@ export function hasHeavyArmorAgainst(inst: CardInstance, sourceColors: Color[] |
         (e) =>
             e.kind === "keyword" &&
             e.keyword === "heavyArmor" &&
-            effectActiveOn(inst, e, level) &&
+            (board !== undefined ? effectActiveOnBoard(board, battlerOwnerOf(board, inst), inst, e, level) : effectActiveOn(inst, e, level)) &&
             (e.colors?.some((c) => sourceColors.includes(c)) ?? false),
     )
     if (staticHeavyArmor) {
@@ -376,7 +374,7 @@ export function hasSuperArmorAgainst(board: Board, inst: CardInstance, sourceCol
         (e) =>
             e.kind === "keyword" &&
             e.keyword === "superArmor" &&
-            effectActiveOn(inst, e, level) &&
+            effectActiveOnBoard(board, battlerOwnerOf(board, inst), inst, e, level) &&
             (e.colors?.some((c) => sourceColors.includes(c)) ?? false),
     )
     if (staticSuper) {
@@ -399,7 +397,7 @@ export function hasSuperArmorAgainst(board: Board, inst: CardInstance, sourceCol
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "keywordGrant" || effect.keyword !== "superArmor") continue
-            if (!effectActiveOn(source, effect, sourceLevel)) continue
+            if (!effectActiveOnBoard(board, instPid, source, effect, sourceLevel)) continue
             if (!keywordGrantTargetMatches(board, instPid, source, effect, inst)) continue
             if (!(effect.colors ?? []).some((c) => sourceColors.includes(c))) continue
             noteCoverage(effect, "keywordGrant")
@@ -412,12 +410,12 @@ export function hasSuperArmorAgainst(board: Board, inst: CardInstance, sourceCol
 // 器AJ：instがその時点で実際に持つ【重装甲】の色を列挙する（静的keyword＋heavyArmorColorsGranted。
 // hasHeavyArmorAgainstと同じ元データを「含むか」ではなく「一覧」で返す版。BS13-030リーサルウェポンドラゴン：
 // 「このスピリットが持つ【重装甲】と同じ色」を色ごとに1体ずつ選ぶために使う。重複除去して返す）
-export function heavyArmorColorsOf(inst: CardInstance): Color[] {
+export function heavyArmorColorsOf(inst: CardInstance, board?: Board): Color[] {
     const level = currentLevel(inst).level
     const colors: Color[] = []
     for (const e of card(inst.cardId).effects) {
         if (e.kind !== "keyword" || e.keyword !== "heavyArmor") continue
-        if (!effectActiveOn(inst, e, level)) continue
+        if (!(board !== undefined ? effectActiveOnBoard(board, battlerOwnerOf(board, inst), inst, e, level) : effectActiveOn(inst, e, level))) continue
         for (const c of e.colors ?? []) if (!colors.includes(c)) colors.push(c)
     }
     for (const c of inst.heavyArmorColorsGranted ?? []) if (!colors.includes(c)) colors.push(c)
@@ -427,7 +425,7 @@ export function heavyArmorColorsOf(inst: CardInstance): Color[] {
 // 第3の耐性軸：相手のブレイヴの効果を受けない（kind:"braveImmuneGrant"）。装甲/重装甲とは別枠
 // （BS12_PLAN.md §1 の1と同じ線引き）。scope:"all"は色不問、scope:"matchArmorColors"は
 // **対象自身が持つ【装甲】の色**と一致するときだけ防ぐ（このスピリット自身の装甲色を都度参照する）
-export function hasBraveImmuneAgainst(inst: CardInstance, sourceColors: Color[] | undefined): boolean {
+export function hasBraveImmuneAgainst(inst: CardInstance, sourceColors: Color[] | undefined, board?: Board): boolean {
     if (inst.braveImmuneAll) return true
     if (inst.braveImmuneMatchArmorColors) {
         if (sourceColors === undefined || sourceColors.length === 0) return false
@@ -435,7 +433,7 @@ export function hasBraveImmuneAgainst(inst: CardInstance, sourceColors: Color[] 
         const ownArmorColors: Color[] = []
         for (const e of card(inst.cardId).effects) {
             if (e.kind !== "keyword" || e.keyword !== "armor") continue
-            if (!effectActiveOn(inst, e, level)) continue
+            if (!(board !== undefined ? effectActiveOnBoard(board, battlerOwnerOf(board, inst), inst, e, level) : effectActiveOn(inst, e, level))) continue
             for (const c of e.colors ?? []) if (!ownArmorColors.includes(c)) ownArmorColors.push(c)
         }
         for (const c of inst.armorColorsGranted ?? []) if (!ownArmorColors.includes(c)) ownArmorColors.push(c)
@@ -558,31 +556,37 @@ export function deckMillBlockedByRule(board: Board, pid: PlayerId, byOpponent: b
 const hostHasActiveXU = (board: Board, pid: PlayerId, host: CardInstance): boolean =>
     card(host.cardId).effects.some((e) => e.kind === "triggered" && e.action.type === "uTrigger" && (e.action.xu?.length ?? 0) > 0 && entryActive(board, pid, host, e, currentLevel(host).level))
 
-// 合体スピリットのコストからブレイヴ分を引くか（050 の継続・054 の期間つき）。refreshLevelAsOverrides が braveComposite を組むときに読む。
-// selfOnly の【合体時】コスト0（SD26-X02・BS29-063・BS29-X07・SD28-X02）も、エントリをそのまま
+// 合体スピリット／アルティメットのコストに足すブレイヴ分を value として扱うか（BS22-050 の継続・BS22-054 の期間つき・BS30-X08-3 の value:2）。
+// refreshLevelAsOverrides が braveComposite を組むときに読む。適用できるものが複数あれば小さいほうを採る
+// （value:0 と X08 の value:2 が重なったときの裁定は未確認。0 を優先する読みで置く）。
+// selfOnly の【合体時】（SD26-X02・BS29-063・BS29-X07・SD28-X02・BS30-X08）も、エントリをそのまま
 // entryActive に渡す。呼び出し側（braveCompositeOf）は合体しているブレイヴだけを渡すうえ、
 // refreshLevelAsOverrides は組み直しの前に braveCombined を立てるので、entryActive の
 // 【合体時】ゲートは組み直しの呼び出し時点（ループ前・ループ後・合体条件の確かめ直し）で
 // 答えが変わらない。whileCombined を外して渡すと、braveCombined が立った後で
-// combinedBraveEntryOk がそのエントリを不発にしてコスト0を見失う（SD26-X02 の合体コストが
+// combinedBraveEntryOk がそのエントリを不発にして値を見失う（SD26-X02 の合体コストが
 // 5→10 になり Uトリガーの当たりが変わる）。外してはいけない
-export function braveCostZeroFor(board: Board, hostPid: PlayerId, brave?: { instanceId: string }, host?: CardInstance): boolean {
-    if (board.timedEffects.some((r) => r.target.kind === "player" && r.target.pid === hostPid && r.content.some((c) => c.type === "braveCostZero"))) return true
+export function braveCostAsFor(board: Board, hostPid: PlayerId, brave?: { instanceId: string }, host?: CardInstance): number | undefined {
+    let value: number | undefined
+    for (const r of board.timedEffects) {
+        if (r.target.kind !== "player" || r.target.pid !== hostPid) continue
+        for (const c of r.content) if (c.type === "braveCostAs") value = value === undefined ? c.value : Math.min(value, c.value)
+    }
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of effectSources(board, pid)) {
             const level = currentLevel(inst).level
             for (const effect of card(inst.cardId).effects) {
-                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "braveCostZero") continue
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "braveCostAs") continue
                 // selfOnly は braveCompositeOf に渡されたブレイヴ1枚ぶんだけ（SD26-X02）
                 if (effect.constraint.selfOnly && inst.instanceId !== brave?.instanceId) continue
                 if (effect.constraint.unlessHostHasXU && host !== undefined && hostHasActiveXU(board, hostPid, host)) continue
                 if (!entryActive(board, pid, inst, effect, level)) continue
                 noteCoverage(effect, "globalConstraint")
-                return true
+                value = value === undefined ? effect.constraint.value : Math.min(value, effect.constraint.value)
             }
         }
     }
-    return false
+    return value
 }
 
 // 「合体時BP+」を0にする制約（braveBpBonusZero）が、hostPid の合体スピリットに掛かっているか
@@ -708,7 +712,7 @@ export function cantSpiritStateBrave(board: Board, pid: PlayerId): boolean {
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "opponentCantSpiritStateBrave") continue
-                if (!effectActiveOn(inst, effect, currentLevel(inst).level)) continue
+                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
                 return true
             }
         }
@@ -745,7 +749,7 @@ export function braveExtraMinCostFor(
         for (const inst of effectSources(board, owner)) {
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentBraveConditionMinCost") continue
-                if (!effectActiveOn(inst, effect, currentLevel(inst).level)) continue
+                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
                 noteCoverage(effect, "globalConstraint")
                 if (found === null || effect.constraint.minCost > found.minCost) found = { minCost: effect.constraint.minCost, sourceOwner: owner }
             }
@@ -771,7 +775,7 @@ export function coresToOpponentReserveGoToTrash(
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "coresToOpponentReserveGoToTrash") continue
-                if (!effectActiveOn(inst, effect, currentLevel(inst).level)) continue
+                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
                 return true
             }
         }
@@ -786,7 +790,7 @@ export function refreshRestrictionsFor(board: Board): { onlyOneUncombined: boole
         for (const inst of effectSources(board, owner)) {
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
-                if (!effectActiveOn(inst, effect, currentLevel(inst).level)) continue
+                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
                 if (effect.constraint.type === "refreshOnlyOneUncombined") result.onlyOneUncombined = true
             }
         }
@@ -1049,7 +1053,7 @@ export function opponentCantReturnFromTrashToHand(board: Board, pid: PlayerId): 
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "opponentCantReturnFromTrashToHand") continue
-                if (!effectActiveOn(inst, effect, currentLevel(inst).level)) continue
+                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
                 return true
             }
         }
@@ -1159,7 +1163,7 @@ export function cantReduceOpponentLife(board: Board, source: CardInstance | unde
         (effect) =>
             effect.kind === "globalConstraint" &&
             effect.constraint.type === "cantReduceOpponentLifeWhileSelfRefreshed" &&
-            effectActiveOn(source, effect, currentLevel(source).level),
+            effectActiveOnBoard(board, battlerOwnerOf(board, source), source, effect, currentLevel(source).level),
     )
 }
 

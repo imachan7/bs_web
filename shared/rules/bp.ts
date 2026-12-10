@@ -626,7 +626,6 @@ function eachBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmou
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "aura" || effect.aura.type !== "bp") continue
                 // 【合体時】：発生源が合体しているときだけ発揮する
-                if (effect.whileCombined === true && !instIsCombined(source)) continue
                 // whileOwnBurstSet：発生源の持ち主が自分のバーストをセットしている間だけ有効（docs/design/BURST.md。BS14-019シュテン・ドーガLv2）
                 if (effect.whileOwnBurstSet === true && !board.players[pid].burstSet) continue
                 // lentOnly：仮想発生源（マジックが lendSelfThisTurn で貸した効果）からのみ有効。

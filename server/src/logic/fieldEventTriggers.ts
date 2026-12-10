@@ -12,7 +12,7 @@ import { withEventCards, withEventSubjectCost, withLifeReducedCount } from "./ev
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
 import { countSpiritsWeighted, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
-import { isNonContinuousEntry } from "../../../shared/rules/effectStop"
+import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
 import { findSpiritAny, requestActivationConfirm, resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
 import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
@@ -309,7 +309,7 @@ export function fireFieldEventTriggers(
                 const selfTarget = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
                 if (selfTarget.instanceId !== selfOverride?.inst.instanceId) continue
             }
-            if (!effectActiveOn(inst, effect, level)) continue
+            if (!effectActiveOnBoard(state, pid, inst, effect, level)) continue
             // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：exceptContinuous）。
             // fieldEvent は誘発なので止める。継続効果は止めない（isNonContinuousEntry）。
             // entryActive はここでは呼ばない（phaseTurn 等の判定がこのループに無いため）
