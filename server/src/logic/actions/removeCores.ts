@@ -5,7 +5,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInclusionDecision } from "../soulCore"
 import type { ActionCtx } from "./types"
-import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
+import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, PendingChoice, PlayerId, ResolvedTargetFilter } from "../../type"
 import { coresForLevel, getCard, log, opponentOf, pushResumeFrames, findBattler } from "../GameState"
 import {
     askPayToNegateIfNeeded,
@@ -794,6 +794,14 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     const candidatesOf = (): RemoveSource[] =>
         spreadCandidatesFor(ctx, pids, from, filter, action.leaveAtLeast, to).filter((c) => c.inst === undefined || decidedIds.includes(c.inst.instanceId))
 
+    // ここまでに取り元ごとに取った数（選択画面の内訳表示用。#927）。再入のたびに action.spreadPicked から引き継ぐ
+    let pickedRec: Record<string, number> = { ...(action.spreadPicked ?? {}) }
+    const notePicked = (c: RemoveSource, taken: number): void => {
+        if (taken <= 0) return
+        const id = sourceIdOf(c)
+        pickedRec = { ...pickedRec, [id]: (pickedRec[id] ?? 0) + taken }
+    }
+
     // targets（【分散】が立てる）＝選べるスピリットの体数の上限。無いときは上限なし（従来どおり）。
     // 実際にコアを取れたスピリットの個体 id を spreadBodiesUsed で持ち回り、上限に達したら新しいスピリットは候補に出さない
     const bodyCap = action.targets
@@ -806,30 +814,49 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         if (candidates.length === 0) return
         // 候補が1つなら選ぶ余地が無いので聞かない（「リザーブのコアすべて」で個数ぶん確認が出ないように）
         if (state.interactiveTargets && candidates.length > 1) {
+            // 合計2個以上のときだけ進捗を載せる（1個だけの選択は従来どおり盤面クリックで即決。#927）
+            const spreadView: Partial<PendingChoice> =
+                totalWanted === 1
+                    ? {}
+                    : {
+                          coreSpread: {
+                              total: Number.isFinite(totalWanted) ? totalWanted : null,
+                              remaining: Number.isFinite(left) ? left : null,
+                              to,
+                              picked: Object.entries(pickedRec)
+                                  .filter(([, n]) => n > 0)
+                                  .map(([id, count]) => ({ id, count })),
+                          },
+                      }
             requestChoice(
                 state,
                 owner,
                 `${sourceName}のコア除去：コアを取り除く場所を選んでください${Number.isFinite(left) ? `（あと${String(left)}個）` : ""}`,
                 candidates.map(sourceIdOf),
                 false,
-                continueWith(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies }),
+                continueWith(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies, spreadPicked: pickedRec }),
                 self,
                 "target",
                 undefined,
                 chooserPid !== owner ? chooserPid : undefined,
+                undefined,
+                spreadView,
             )
             return
         }
         // どちらの陣営からでも選べるときは、奪う側の得になる相手側を優先する
         const oppSide = candidates.filter((c) => c.pid !== chooserPid)
         const picked = pickAutoSource(state, drainPid === undefined && oppSide.length > 0 ? oppSide : candidates, hurting)
-        const floorPay = picked.kind === "spirit" ? floorPayFor(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies }, picked.pid, picked.inst!, 1) : false
+        // 自動選択の確認で中断しても、ここまでに取った内訳（pickedRec）が再開側に残るよう共通の再開アクションにする
+        const resumeAction = { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies, spreadPicked: pickedRec }
+        const floorPay = picked.kind === "spirit" ? floorPayFor(ctx, resumeAction, picked.pid, picked.inst!, 1) : false
         if (floorPay === "asked") return
-        const vanishPay = picked.kind === "spirit" && floorPay !== true ? vanishPayFor(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies }, picked.pid, picked.inst!, 1) : undefined
+        const vanishPay = picked.kind === "spirit" && floorPay !== true ? vanishPayFor(ctx, resumeAction, picked.pid, picked.inst!, 1) : undefined
         if (vanishPay === "asked") return
-        const soul = picked.kind === "spirit" ? soulFor(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies }, picked.pid, picked.inst!, to) : false
+        const soul = picked.kind === "spirit" ? soulFor(ctx, resumeAction, picked.pid, picked.inst!, to) : false
         if (soul === "asked") return
         const taken = takeOneFromSource(ctx, picked, to, soul, floorPay === true, vanishPay)
+        notePicked(picked, taken)
         const nextUsed = taken > 0 && picked.kind === "spirit" && !usedBodies.includes(picked.inst!.instanceId) ? [...usedBodies, picked.inst!.instanceId] : usedBodies
         step(left - (taken > 0 ? 1 : 0), taken > 0 ? excludeIds : [...excludeIds, sourceIdOf(picked)], nextUsed)
     }
@@ -849,6 +876,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             const soul = chosen.kind === "spirit" ? soulFor(ctx, action, chosen.pid, chosen.inst!, to) : false
             if (soul === "asked") return
             taken = takeOneFromSource(ctx, chosen, to, soul, floorPay === true, vanishPay)
+            notePicked(chosen, taken)
             if (taken > 0 && chosen.kind === "spirit" && !usedBodies.includes(chosen.inst!.instanceId)) usedBodies = [...usedBodies, chosen.inst!.instanceId]
         }
         // 取れたときだけ残り回数を減らす。0個しか取れなかった場合、取り元が床・空で取り尽くして
