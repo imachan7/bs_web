@@ -1,6 +1,5 @@
 // smoke パート1318（BS30 u11：白・黄の残り）
-// 047-1/2・060-1/2/3/4・061-1/2/3・078-1・079-2/3・X03-1/3・CP14X18-1/2/3/4/5・033-1/2/3
-// 未実装（設計案 #966 承認待ち）: 047-3・078-1 の合体アルティメットのブレイヴ・079-1・X03-2
+// 047-1/2/3・060-1/2/3/4・061-1/2/3・078-1・079-1/2/3・X03-1/2/3・CP14X18-1/2/3/4/5・033-1/2/3
 import {
     act,
     assert,
@@ -8,6 +7,7 @@ import {
     createInstance,
     declareBlock,
     effectiveBp,
+    effectiveCost,
     fireFieldEventTriggers,
     getCard,
     refreshLevelAsOverrides,
@@ -81,6 +81,19 @@ const NEXUS = vanilla("TEST-U11-NEXUS", 3, {
 const UTRIG_ULT = vanilla("TEST-U11-UTRIG", 4, {
     type: "ultimate", levels: [{ level: 3, cores: 1, bp: 8000 }], symbol: ["ultimate"], reduction: [],
     effects: [{ id: "TEST-U11-UTRIG-e1", kind: "triggered", trigger: "onAttack", levels: [3], optional: false, action: { type: "uTrigger", count: 1, hit: [] } }],
+})
+// 047-3 用：コスト4の白マジック／赤マジック／白スピリット（軽減は白1。場に白シンボルが無ければ軽減されない）
+const WHITE_MAGIC4 = vanilla("TEST-U11-WMAG4", 4, { type: "magic", colors: ["white"], symbol: [], reduction: ["white"], levels: [] })
+const RED_MAGIC4 = vanilla("TEST-U11-RMAG4", 4, { type: "magic", colors: ["red"], symbol: [], reduction: ["red"], levels: [] })
+const WHITE_SP4 = vanilla("TEST-U11-WSP4", 4, { colors: ["white"], symbol: ["white"], reduction: ["white"], levels: [{ level: 1, cores: 1, bp: 4000 }] })
+// X03-2 用：Lv3〜6 のアルティメットと、白装甲つきアルティメット
+const ULT_LV6 = vanilla("TEST-U11-ULTLV6", 6, {
+    type: "ultimate", symbol: ["ultimate"], reduction: [],
+    levels: [{ level: 3, cores: 1, bp: 8000 }, { level: 4, cores: 2, bp: 10000 }, { level: 5, cores: 3, bp: 12000 }, { level: 6, cores: 4, bp: 15000 }],
+})
+const ULT_ARMOR_WHITE = vanilla("TEST-U11-ULTARM", 6, {
+    type: "ultimate", levels: [{ level: 3, cores: 1, bp: 10000 }], symbol: ["ultimate"], reduction: [],
+    effects: [{ id: "TEST-U11-ULTARM-e1", kind: "keyword", keyword: "armor", levels: [3], colors: ["white"] }],
 })
 
 function game(seed: string): GameState {
@@ -576,6 +589,140 @@ console.log("=== 033-3 黄のシンボル2つ ===")
     const s = game("u11-033-3")
     put(s, "p1", LEVI, 1)
     assert(countSymbols(s.players.p1, ["yellow"]) === 2, "黄のシンボルを2つ持つ")
+}
+
+
+console.log("=== 047-3 動く：合体したLv4のバトルでUトリガーがヒットし、手札の白マジックがコスト1 ===")
+{
+    const s = game("u11-047-3-hit")
+    const dering = put(s, "p1", DERING, 2) // Lv4
+    attachBrave(s, "p1", dering, createInstance(PLAIN_BRAVE, s.turn, 0))
+    s.players.p1.hand = [WHITE_MAGIC4, RED_MAGIC4, WHITE_SP4]
+    s.turnPlayer = "p1"
+    s.phase = "attack"
+    assert(effectiveCost(s, "p1", getCard(WHITE_MAGIC4)) === 4, "バトル前は白マジックはコスト4")
+    assert(act(s, "p1", { type: "attack", instanceId: dering.instanceId }) === null, "合体したデリングがアタックする")
+    answerPending(s, "p1")
+    answerPending(s, "p2")
+    assert(effectiveCost(s, "p1", getCard(WHITE_MAGIC4)) === 1, "ヒット後、手札の白マジックはコスト1")
+    assert(effectiveCost(s, "p1", getCard(RED_MAGIC4)) === 4, "赤のマジックは変わらない")
+    assert(effectiveCost(s, "p1", getCard(WHITE_SP4)) === 4, "白のスピリットは変わらない")
+    assert(takeLifeAndResolve(s, "p2") === null, "ライフで受ける")
+    assert(effectiveCost(s, "p1", getCard(WHITE_MAGIC4)) === 4, "バトルが終われば元のコストに戻る")
+}
+console.log("=== 047-3 動かない：合体していない／Lv3ではUトリガーが無い ===")
+{
+    const s = game("u11-047-3-uncombined")
+    const dering = put(s, "p1", DERING, 2) // Lv4・合体なし
+    s.players.p1.hand = [WHITE_MAGIC4]
+    s.turnPlayer = "p1"
+    s.phase = "attack"
+    assert(act(s, "p1", { type: "attack", instanceId: dering.instanceId }) === null, "合体していないデリングがアタックする")
+    answerPending(s, "p1")
+    assert(effectiveCost(s, "p1", getCard(WHITE_MAGIC4)) === 4, "合体していなければコストは変わらない")
+    assert(takeLifeAndResolve(s, "p2") === null, "ライフで受ける")
+}
+{
+    const s = game("u11-047-3-lv3")
+    const dering = put(s, "p1", DERING, 1) // Lv3
+    attachBrave(s, "p1", dering, createInstance(PLAIN_BRAVE, s.turn, 0))
+    s.players.p1.hand = [WHITE_MAGIC4]
+    s.turnPlayer = "p1"
+    s.phase = "attack"
+    assert(act(s, "p1", { type: "attack", instanceId: dering.instanceId }) === null, "合体したLv3のデリングがアタックする")
+    answerPending(s, "p1")
+    assert(effectiveCost(s, "p1", getCard(WHITE_MAGIC4)) === 4, "Lv3ではコストは変わらない")
+    assert(takeLifeAndResolve(s, "p2") === null, "ライフで受ける")
+}
+console.log("=== 047-3 動かない：Uトリガーがヒットしなければコストは変わらない ===")
+{
+    const s = game("u11-047-3-miss")
+    const dering = put(s, "p1", DERING, 2) // Lv4、合体コストは4+2=6
+    attachBrave(s, "p1", dering, createInstance(PLAIN_BRAVE, s.turn, 0))
+    s.players.p1.hand = [WHITE_MAGIC4]
+    s.players.p2.deck[0] = SP8 // コスト8はヒットしない
+    s.turnPlayer = "p1"
+    s.phase = "attack"
+    assert(act(s, "p1", { type: "attack", instanceId: dering.instanceId }) === null, "合体したデリングがアタックする")
+    answerPending(s, "p1")
+    assert(effectiveCost(s, "p1", getCard(WHITE_MAGIC4)) === 4, "ヒットしなければコストは変わらない")
+    assert(takeLifeAndResolve(s, "p2") === null, "ライフで受ける")
+}
+
+console.log("=== 078-1 動く：フラッシュで相手の合体アルティメットのブレイヴ1つをデッキの上に戻す ===")
+{
+    const s = game("u11-078-1-ult-brave")
+    const attacker = put(s, "p2", BP3000, 1)
+    const host = put(s, "p2", ULT5, 1)
+    attachBrave(s, "p2", host, createInstance(PLAIN_BRAVE, s.turn, 0))
+    s.turnPlayer = "p2"
+    s.phase = "attack"
+    assert(act(s, "p2", { type: "attack", instanceId: attacker.instanceId }) === null, "相手がアタックする")
+    s.players.p1.hand = [FUSE]
+    s.interactiveTargets = true
+    assert(act(s, "p1", { type: "castMagic", handIndex: 0 }) === null, "フラッシュでフュージブラストを使う")
+    answerPending(s, "p1", "ブレイヴ")
+    assert(s.players.p2.deck[0] === PLAIN_BRAVE, "合体アルティメットのブレイヴはデッキの上に戻る")
+    assert(onField(s, "p2", host), "アルティメットのホストは場に残る")
+    assert(s.players.p2.field.combinedBraves.length === 0, "合体は解ける")
+    assert(takeLifeAndResolve(s, "p1") === null, "ライフで受ける")
+}
+
+console.log("=== 079-1 動く：相手の効果で相手の手札が2枚増えたら、相手のスピリット2体を手札に戻す ===")
+{
+    const s = game("u11-079-1")
+    const own = put(s, "p1", BP3000, 1)
+    own.isRested = true // thenPay のフラッシュ回復の対象
+    const a = put(s, "p2", BP3000, 1)
+    const b = put(s, "p2", BP3000, 1)
+    const c = put(s, "p2", BP6000, 1)
+    s.players.p1.burst = GLACIA
+    s.players.p1.burstSet = true
+    resolveAction(s, "p2", null, { type: "draw", count: 2 })
+    answerPending(s, "p1")
+    const returned = [a, b, c].filter((i) => !onField(s, "p2", i))
+    assert(returned.length === 2, `増えた2枚ぶん、相手のスピリット2体が手札に戻る（実際 ${returned.length}体）`)
+    assert(s.players.p2.hand.filter((id) => id === BP3000 || id === BP6000).length === 2, "戻った2体は相手の手札にある")
+    assert(s.players.p1.burst === null, "バーストは消費された")
+}
+
+console.log("=== X03-2 動く：Lv2でお互いのアルティメット（Lv3〜5）のBPが1000になる ===")
+{
+    const s = game("u11-x03-2")
+    const ownUlt = put(s, "p1", ULT_BP10000, 1)
+    attachBrave(s, "p1", ownUlt, createInstance(PLAIN_BRAVE, s.turn, 0))
+    const oppUlt = put(s, "p2", ULT_BP10000, 1)
+    const oppSp = put(s, "p2", BP6000, 1)
+    put(s, "p1", JORM, 2) // Lv2
+    refreshLevelAsOverrides(s)
+    assert(effectiveBp(s, "p1", ownUlt) === 1000, "自分のアルティメットは合体時BP+込みで1000（Q5254）")
+    assert(effectiveBp(s, "p2", oppUlt) === 1000, "相手のアルティメットも1000")
+    assert(effectiveBp(s, "p2", oppSp) === 6000, "スピリットのBPは変わらない")
+}
+console.log("=== X03-2 動かない：Lv6のアルティメットは変えない／Lv5は1000 ===")
+{
+    const s = game("u11-x03-2-lv6")
+    const lv6 = put(s, "p2", ULT_LV6, 4) // Lv6 BP15000
+    const lv5 = put(s, "p2", ULT_LV6, 3) // Lv5 BP12000
+    put(s, "p1", JORM, 2) // Lv2
+    refreshLevelAsOverrides(s)
+    assert(effectiveBp(s, "p2", lv6) === 15000, "Lv6のアルティメットは変えない")
+    assert(effectiveBp(s, "p2", lv5) === 1000, "Lv5のアルティメットは1000")
+}
+console.log("=== X03-2 動かない：白装甲の相手アルティメットには届かない／自分のLv1では働かない ===")
+{
+    const s = game("u11-x03-2-armor")
+    const armored = put(s, "p2", ULT_ARMOR_WHITE, 1)
+    put(s, "p1", JORM, 2) // Lv2・白
+    refreshLevelAsOverrides(s)
+    assert(effectiveBp(s, "p2", armored) === 10000, "【装甲：白】の相手アルティメットは1000にならない")
+}
+{
+    const s = game("u11-x03-2-lv1")
+    const oppUlt = put(s, "p2", ULT_BP10000, 1)
+    put(s, "p1", JORM, 1) // Lv1
+    refreshLevelAsOverrides(s)
+    assert(effectiveBp(s, "p2", oppUlt) === 10000, "ヨルムンガンドがLv1では働かない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1318）")

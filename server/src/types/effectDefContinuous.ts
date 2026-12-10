@@ -574,11 +574,12 @@ export type EffectDefContinuous =
     | {
           id: string
           kind: "bpAs"
-          levels: number[] | null
+          levels: number[] | null // 発生源のレベル
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileCombined?: true
-          target: "ownSpiritsByFamily" // 現状これだけ対応
-          familyFilter: FamilyFilter
+          target: "ownSpiritsByFamily" | "allUltimates" // allUltimates＝お互いのアルティメットすべて（BS30-X03-2。相手側は【装甲】等の判定を通す）
+          familyFilter?: FamilyFilter // ownSpiritsByFamily のときだけ
+          targetLevels?: number[] // 対象の現在レベルがこのどれかのときだけ置き換える（「Lv3/Lv4/Lv5BPを1000にする」は [3,4,5]。Lv6 は変えない）
           amount: number
       }
     | {

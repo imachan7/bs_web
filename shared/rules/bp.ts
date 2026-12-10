@@ -690,7 +690,8 @@ export function effectiveBp(
     // 効果による BP+ とオーラは掛かった前後を問わず上に乗る（Q3630・Q3632・Q18859。2026-09-25 ユーザー確認）。
     // 重なったら このバトル限定＞継続の同値化（百地ダイル）＞継続（X011）の順で1つだけ見る
     const battleBpAs = inst.battleBpAs !== undefined && inst.battleBpAs.levels.includes(currentLevel(inst).level) ? inst.battleBpAs.amount : undefined
-    const lvBpAs = battleBpAs ?? inst.bpEqualizeContinuous ?? inst.bpAsContinuous
+    const contBpAs = inst.bpAsContinuous !== undefined && (inst.bpAsContinuous.levels === undefined || inst.bpAsContinuous.levels.includes(currentLevel(inst).level)) ? inst.bpAsContinuous.amount : undefined
+    const lvBpAs = battleBpAs ?? inst.bpEqualizeContinuous ?? contBpAs
     // currentLevel(...).bp は tempBpBuff/battleBpBuff を加算済みなので、置き換えるときはそれを足し直す
     let total =
         lvBpAs !== undefined

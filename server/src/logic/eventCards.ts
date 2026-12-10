@@ -8,14 +8,16 @@ export function withEventCards(a: EffectAction, ids: string[]): EffectAction {
     return a
 }
 
-// 「このバースト発動時に増えた相手のカード1枚につき」。増えた枚数は宣言に載せて運び、適用の直前に count へ書き換える
+// 「このバースト発動時に増えた相手のカード1枚につき」。増えた枚数は宣言に載せて運び、適用の直前に count へ書き換える。
+// countCounter:"burstEventCount" を持つ action 一般が対象（placeCores＝SD28-014、return＝BS30-079-1）
 export function withBurstEventCount(a: EffectAction, n: number | undefined): EffectAction {
     if (n === undefined) return a
-    if (a.type === "placeCores" && a.countCounter === "burstEventCount") {
+    if ("countCounter" in a && a.countCounter === "burstEventCount") {
         const { countCounter: _c, ...rest } = a
-        return { ...rest, count: n }
+        return { ...rest, count: n } as EffectAction
     }
     if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withBurstEventCount(x, n)) }
+    if (a.type === "if") return { ...a, then: withBurstEventCount(a.then, n), ...(a.else ? { else: withBurstEventCount(a.else, n) } : {}) }
     return a
 }
 

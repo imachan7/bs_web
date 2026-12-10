@@ -68,6 +68,39 @@
             ]
           }
         }
+      },
+      {
+        "id": "BS30-047-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          4
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "handCostSetForPid",
+                    "value": 1,
+                    "color": "white",
+                    "cardType": "magic"
+                  }
+                }
+              ],
+              "duration": "battle",
+              "side": "own"
+            }
+          ]
+        }
       }
     ]
   },
@@ -329,7 +362,11 @@
                   "type": "return",
                   "to": "deckTop",
                   "count": 1,
-                  "target": "opponentBrave"
+                  "target": "opponentBrave",
+                  "hostKinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
                 }
               ]
             }
@@ -487,6 +524,21 @@
           "type": "immuneToEffects",
           "from": "opponent"
         }
+      },
+      {
+        "id": "BS30-X03-e3",
+        "kind": "bpAs",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "allUltimates",
+        "targetLevels": [
+          3,
+          4,
+          5
+        ],
+        "amount": 1000
       }
     ]
   },

@@ -619,7 +619,7 @@ export function costSetOverride(
     // handCostSetForPid：手札のカードだけ（両陣営に掛かる＝timedEffect side:"both"）
     if (fromHand) {
         for (const r of timedPlayerRules(board, pid)) {
-            if (r.type === "handCostSetForPid" && (result === undefined || r.value < result)) result = r.value
+            if (r.type === "handCostSetForPid" && (r.color === undefined || cardData.colors.includes(r.color)) && (r.cardType === undefined || cardData.type === r.cardType) && (result === undefined || r.value < result)) result = r.value
             if (r.type === "summonCostSetOnceForPid" && cardData.type === r.cardType && cardData.name.includes(r.nameContains)) {
                 const value = board.players[pid].life
                 if (result === undefined || value < result) result = value
@@ -895,7 +895,7 @@ export function effectiveCost(
             (c) => c.type === "handReductionColorAsForPid" && c.cardType === cardData.type,
         )
         const baseReduction =
-            handColorOverride && "color" in handColorOverride
+            handColorOverride?.type === "handReductionColorAsForPid"
                 ? cardData.reduction.map(() => handColorOverride.color)
                 : cardData.reduction
         const grantedReduction = reductionGrantSymbols(board, pid, cardData, fromHand)

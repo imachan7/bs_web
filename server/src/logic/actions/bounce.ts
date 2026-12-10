@@ -197,13 +197,23 @@ function returnOwnAsCost(ctx: ActionCtx, action: HandReturn, target: "self" | "s
     recordMoved(state, [brave.cardId])
 }
 
+// opponentBrave のホスト列挙。hostKinds 省略時はスピリットだけ（destroyBrave と同形。
+// 「合体スピリット/合体アルティメットのブレイヴ」は ["spirit","ultimate"]。BS30-078-1）
+function opponentBraveHosts(player: GameState["players"][PlayerId], hostKinds: ("spirit" | "ultimate")[] | undefined): CardInstance[] {
+    const kinds = hostKinds ?? ["spirit"]
+    return [
+        ...(kinds.includes("spirit") ? player.field.spirits : []),
+        ...(kinds.includes("ultimate") ? player.field.ultimates : []),
+    ]
+}
+
 // 相手の合体スピリットのブレイヴ1つを手札に戻す。ホストは場に残る（BS22-034 Lv2）。
 // 2つ以上いるときは戻す側の使用者が選ぶ。ブレイヴ個々の耐性は見ない（removeOneOfAnyType と同じ）
 function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
     const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
     const oppPlayer = state.players[opp]
     const battlingIds = state.battle ? [state.battle.attackerInstanceId, state.battle.blockerInstanceId] : []
-    const pairs = oppPlayer.field.spirits
+    const pairs = opponentBraveHosts(oppPlayer, action.hostKinds)
         .filter((sp) => !action.battlingOnly || battlingIds.includes(sp.instanceId))
         .flatMap((host) => bravesOf(oppPlayer, host).map((brave) => ({ host, brave })))
     if (pairs.length === 0) {
@@ -223,10 +233,10 @@ function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
 }
 
 // 相手の合体スピリットのブレイヴ1つをデッキの一番上に戻す（returnOpponentBrave のデッキ上版。BS24-039）
-function returnOpponentBraveToDeckTop(ctx: ActionCtx): void {
+function returnOpponentBraveToDeckTop(ctx: ActionCtx, action: Extract<EffectAction, { type: "return"; to: "deckTop" }>): void {
     const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
     const oppPlayer = state.players[opp]
-    const pairs = oppPlayer.field.spirits.flatMap((host) => bravesOf(oppPlayer, host).map((brave) => ({ host, brave })))
+    const pairs = opponentBraveHosts(oppPlayer, action.hostKinds).flatMap((host) => bravesOf(oppPlayer, host).map((brave) => ({ host, brave })))
     if (pairs.length === 0) {
         log(state, `${sourceName}：デッキの上に戻せる相手のブレイヴがいなかった。`)
         return
@@ -234,7 +244,7 @@ function returnOpponentBraveToDeckTop(ctx: ActionCtx): void {
     let chosen = targetInstanceId !== undefined ? pairs.find((p) => p.brave.instanceId === targetInstanceId) : undefined
     if (!chosen) {
         if (state.interactiveTargets && pairs.length >= 2) {
-            requestChoice(state, owner, `${sourceName}：デッキの上に戻す相手のブレイヴを選んでください`, pairs.map((p) => p.brave.instanceId), false, { type: "return", to: "deckTop", target: "opponentBrave" }, self)
+            requestChoice(state, owner, `${sourceName}：デッキの上に戻す相手のブレイヴを選んでください`, pairs.map((p) => p.brave.instanceId), false, { type: "return", to: "deckTop", target: "opponentBrave", ...(action.hostKinds ? { hostKinds: action.hostKinds } : {}) }, self)
             return
         }
         chosen = pairs[0]!
@@ -778,7 +788,7 @@ function returnSelfToDeckBottomAsCost(ctx: ActionCtx): void {
 }
 
 const returnToDeckTopHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type: "return"; to: "deckTop" }>): void =>
-    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeckTop(ctx) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
+    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeckTop(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
 const returnToDeckBottomHandler = (ctx: ActionCtx, action: DeckReturnAction): void =>
     action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.to === "deckBottom" && action.budget !== undefined ? returnToDeckBottomByBudget(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
 
