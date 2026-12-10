@@ -396,6 +396,10 @@
     .card .alloc-step { display: none; }
     /* たたむ／広げるは見出しの右に小さく置く（欄のボタンの横幅いっぱいが効いて、文字が欄の外に押し出されていた） */
     #choice-options .core-alloc .core-alloc-toggle { width: auto; flex: none; padding: 0 12px; white-space: nowrap; }
+    /* 召喚・配置の支払いの欄のたたむ／広げる（#962。core-alloc-toggle と同じ作り）。スマホの「対象選択をやめる」はシート内の .pay-sub-nav に並べるため外側は隠す */
+    #choice-options .pay-sheet .pay-meter { justify-content: flex-start; }
+    #choice-options .pay-sheet .pay-sheet-toggle { display: inline-flex; align-items: center; width: auto; flex: none; padding: 0 12px; white-space: nowrap; }
+    #action-buttons:has(#choice-options .pay-sheet) > #btn-cancel-target { display: none; }
     /* spread の帯の「▴ 一覧」も見出しの右に小さく置く（core-alloc-toggle と同じ） */
     #choice-options .core-spread .spread-toggle { width: auto; flex: none; padding: 0 12px; white-space: nowrap; }
     /* spread の「→残り」は、コアの行の中に並べる（#928 レビュー 17:03）。
@@ -426,13 +430,18 @@
     :root[data-menuside="left"] #center-info-area { padding-right: 8px; padding-left: 52px; }
     #choice-options .pay-sheet button { min-height: 44px; }
     /* 中がスクロールしても、次へ・戻る・召喚／配置のボタンはシートの下端に見えたままにする（スクロールの先に隠れていた） */
-    #choice-options .pay-nav { position: sticky; bottom: 0; background: var(--bg-panel); padding-top: 4px; z-index: 1; }
-    #choice-options .pay-levels, #choice-options .pay-tools, #choice-options .pay-nav { flex-direction: row; flex-wrap: wrap; }
-    #choice-options .pay-levels > button, #choice-options .pay-tools > button { flex: 1 1 45%; }
-    #choice-options .pay-nav > button { flex: 1 1 100%; }
-    #choice-options .pay-nav > button:first-child:not(:last-child) { flex: 1 1 30%; }
-    #choice-options .pay-nav > button:last-child:not(:first-child) { flex: 2 1 60%; }
+    /* スマホの支払い・配分・spread のボタン並び（#962）：上の行に見送り・取り消しを等幅横並び、下の行に決定（主ボタン）を全幅1つ。高さは 44px 以上でそろえる */
+    #choice-options .pay-nav,
+    #choice-options .pay-nav:has([data-skip-choice]) { position: sticky; bottom: 0; background: var(--bg-panel); padding-top: 4px; z-index: 1; flex-direction: column; gap: 6px; }
+    #choice-options .pay-sub-nav { display: flex; gap: 6px; width: 100%; }
+    #choice-options .pay-sub-nav > button { flex: 1 1 0; min-width: 0; min-height: 44px; }
+    #choice-options .pay-nav > button,
+    #choice-options .pay-nav:has([data-skip-choice]) > button { flex: none; width: 100%; min-height: 44px; }
+    #choice-options .pay-levels { flex-direction: row; flex-wrap: wrap; }
+    #choice-options .pay-levels > button { flex: 1 1 45%; min-height: 44px; }
     #choice-options .pay-field-row > button { width: 64px; min-height: 44px; }
+    #action-buttons #btn-confirm-pay { order: 100; min-height: 44px; }
+    #action-buttons:has(#btn-confirm-pay:not(.hidden)) > #btn-cancel-target { order: 10; min-height: 44px; }
     #action-buttons { flex-direction: column; gap: 6px; }
     /* 召喚・使用の途中（支払い・対象選択など「対象選択をやめる」が出ている間）と、下の欄を開いている間は、アタックステップへ・ターン終了を出さない。
        その場で押す場面がなく、狭い画面で欄や支払いのボタンの場所を取っていた（2026-11-24 ユーザー指摘） */

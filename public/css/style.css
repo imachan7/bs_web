@@ -2085,6 +2085,8 @@ button:active {
 }
 #choice-options .pay-stage-title { font-weight: 700; }
 #choice-options .pay-meter { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+/* 支払いの欄のたたむ／広げる（#962）。PC は欄が右上で場を隠さないので出さない */
+#choice-options .pay-sheet .pay-sheet-toggle { display: none; margin-left: auto; flex: none; min-height: 36px; padding: 0 10px; }
 #choice-options .pay-boxes { letter-spacing: 2px; color: #7fd1ff; }
 #choice-options .pay-hint { color: #b8b8b8; font-size: 12px; }
 /* バーストのあとにコストを払って発揮するかの確認で、発揮する効果の中身（renderer.ts） */
