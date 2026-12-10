@@ -1,4 +1,4 @@
-// smoke パート1321（BS16-065・BS17-X03・BS19-033：「〜できない」を誘発付与から継続効果 globalConstraint へ移した検証）
+// smoke パート1322（BS16-065・BS17-X03・BS19-033：「〜できない」を誘発付与から継続効果 globalConstraint へ移した検証）
 import {
     assert,
     createGame,
@@ -153,4 +153,4 @@ console.log("=== 7. BS19-033 十剣聖ムラサメ：合体していないとき
     assert(s.pendingChoice !== null && s.pendingChoice.pid === "p2", "ムラサメが合体していないときは相手のバースト発動確認が立つ")
 }
 
-console.log("すべてのチェックに合格しました 🎉（part1321）")
+console.log("すべてのチェックに合格しました 🎉（part1322）")
