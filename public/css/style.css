@@ -3230,7 +3230,7 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
     }
 }
 
-/* AI の1手ごとの「何をしたか」（main.ts の showAiStep）。盤面を動かさないよう上に重ねる */
+/* AI の1手ごとの「何をしたか」（aiPacing.ts）。盤面を動かさないよう上に重ねる */
 #ai-step-label {
     position: fixed; top: 44px; left: 50%; transform: translateX(-50%);
     max-width: min(640px, calc(100vw - 32px)); padding: 6px 14px; border-radius: 4px;
@@ -3239,3 +3239,16 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
     z-index: 979; pointer-events: none; opacity: 0; transition: opacity 0.2s;
 }
 #ai-step-label.show { opacity: 1; }
+
+/* AI がこの手で行動・出現させたカードの強調（outline のみで盤面を揺らさない） */
+.card.ai-action-highlight {
+    outline: 2.5px solid #FFE285 !important;
+    outline-offset: 2px;
+}
+
+/* AI の途中の状態を表示し終えるまで、操作ボタンの先走りを防ぐ */
+#game.ai-pacing-busy #action-buttons button,
+#game.ai-pacing-busy #choice-options button {
+    pointer-events: none;
+    opacity: 0.55;
+}
