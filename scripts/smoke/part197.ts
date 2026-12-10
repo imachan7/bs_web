@@ -95,9 +95,15 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
     const kw = (sf["keyword"] ?? entry["keywordFilter"]) as string | undefined
     const costFilter = (sf["cost"] ?? entry["costFilter"]) as Record<string, unknown> | undefined
     const maxCost = costFilter?.["max"] as number | undefined
+    // subjectFilter.kinds がスピリットを含まないときは、その種別の札を主体にする（BS30-023-1 はアルティメット限定）
+    const kinds = sf["kinds"] as string[] | undefined
+    const wantTypes = kinds !== undefined && !kinds.includes("spirit") ? kinds : ["spirit"]
+    // subjectFilter.maxBp があるときは Lv1 の BP がそれ以下の札を主体にする（置くコア数も Lv1 に合わせる）
+    const maxBp = sf["maxBp"] as number | undefined
     return CARDS.find(
         (c) =>
-            c.type === "spirit" &&
+            wantTypes.includes(c.type ?? "") &&
+            (maxBp === undefined || (c.levels?.[0]?.bp ?? 999999) <= maxBp) &&
             c.cardId !== exclude &&
             (wantFams.length === 0 || wantFams.some((f) => (c.family ?? []).includes(f))) &&
             (wantNames.length === 0 || wantNames.some((n) => c.name.includes(n))) &&
@@ -130,8 +136,11 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
 
             // 主体を置く側を決める。**「どちらかのスピリットが〜」（any…）で『相手のターン』**なら
             // 主体は相手のスピリット（自分の駒を主体にすると永久に条件を満たさない）
-            const subjectPid: PlayerId = event.startsWith("any") && entry["turn"] === "opponent" ? "p2" : "p1"
-            const subject = put(s, subjectPid, subjectCard, coresFor(subjectCard, topLevel(subjectCard)))
+            // subjectSide:"opponent" の「どちらかの〜」（any…）は主体が相手の駒（BS30-023-1）
+            const subjectPid: PlayerId =
+                event.startsWith("any") && (entry["turn"] === "opponent" || entry["subjectSide"] === "opponent") ? "p2" : "p1"
+            const subjectMaxBp = ((entry["subjectFilter"] ?? {}) as Record<string, unknown>)["maxBp"] as number | undefined
+            const subject = put(s, subjectPid, subjectCard, coresFor(subjectCard, subjectMaxBp !== undefined ? 1 : topLevel(subjectCard)))
             // 「疲労したとき」は解決時に主語が疲労状態であることを確かめる（#537）。実際の疲労と同じく、主語を疲労させておく
             if (/Exhausted/.test(event)) subject.isRested = true
             // ライフを減らしておく（「ライフが5になるように置く」系は満タンだと何も起きない）
@@ -193,9 +202,25 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
 
             const before = snapshot(s)
             // 「自分の効果で相手のスピリットを疲労させたとき」は、疲労させた効果の種別（sourceTypes。省略はスピリット）を渡す
+            // opponentUTriggerPlaced は、placedPick に合う札が自分のトラッシュに置かれた場面を組む（BS30-021-2）
+            let placedInfo: { uTriggerPlacedCardIds: string[] } | undefined
+            if (event === "opponentUTriggerPlaced") {
+                const pp = (entry["placedPick"] ?? {}) as Record<string, unknown>
+                const placedTypes = (pp["cardType"] as string[] | string | undefined) ?? ["spirit"]
+                const placedCard = CARDS.find(
+                    (c) =>
+                        (Array.isArray(placedTypes) ? placedTypes : [placedTypes]).includes(c.type ?? "") &&
+                        (pp["color"] === undefined || (c.colors ?? []).includes(pp["color"] as string)) &&
+                        (pp["family"] === undefined || (c.family ?? []).includes(pp["family"] as string)),
+                )
+                if (placedCard) {
+                    s.players.p1.trashCards.push(placedCard.cardId)
+                    placedInfo = { uTriggerPlacedCardIds: [placedCard.cardId] }
+                }
+            }
             const causeInfo = event === "opponentSpiritExhaustedByOwnSpiritEffect"
                 ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
-                : undefined
+                : placedInfo
             fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
                 s.players.p2.field.spirits[0]?.instanceId, undefined, causeInfo)
             // 選択待ちは先頭で解消する

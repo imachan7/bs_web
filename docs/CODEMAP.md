@@ -48,7 +48,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `exTrashReductionCandidateIndices`（fn）：トラッシュのEXシンボル持ちカード（軽減に使える候補）のインデックス一覧。
 - `exSymbolsOfTrashCard`（fn）：除外するトラッシュのカードのEXシンボルの色。もともとEXなら全シンボル、指定で扱うだけなら指定した1つ
 - `selfSetCost`（fn）：「手札のこのカードを召喚する時、〜なら、コストNにする」が効いているときの N（召喚側が「ターンに1回」の記録に使う）
-- `cardMatchesSummonPick`（fn）：軽減後の実コスト（フィールドの一致シンボル数だけ軽減、軽減シンボル数が上限）に
 - `effectiveCost`（fn）
 - `magicFreeUseSurcharge`（fn）：globalConstraint "opponentSummonCostIncrease"：発生源の持ち主の**相手**が、条件を満たす
 - `summonSurcharge`（fn）
@@ -317,6 +316,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instFamilies`（fn）：このインスタンスの「カード側の系統」。braveStatsAsContinuous / asSpiritThisTurn があればその系統で置き換わる
 - `instAllCosts`（fn）：インスタンスが「扱われている」コストの一覧（本来のコスト＋tempAlsoCosts＋alsoCostsContinuous）。
 - `cardHasColor`（fn）：カード（手札・デッキ・トラッシュ＝インスタンスが無い経路）の色判定。
+- `cardMatchesSummonPick`（fn）：召喚するカードが pick（種別・系統・コスト・色・名前・チーム等）に合うか（カード静的な判定）。
 - `instHasColor`（fn）：状態を考慮した色判定：master色 ‖ 一時付与された色（timedColors。アディショナルカラー） ‖
 - `instColors`（fn）：状態を考慮した色の一覧。「発生源の色」を装甲判定などへまとめて渡すときに使う
 - `colorlessWhenAttacking`（fn）：inst（pid のスピリット）が、継続の kind:"colorlessGrant"（期間の指定なしの「色を無いものとして扱う」）で

@@ -168,8 +168,8 @@ function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number, for
     if (a.type === "chooseActionMode") {
         return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withUTriggerHits(x, hits, hitCostSum, forceCritical)) })) }
     }
-    // timedEffect の中身も置く時点で解決する。symbolAdd の countCounter と level の upCounter は
-    // ヒットした札の数へ（BS28-X03・X08）。unblockable の fromMaxCostCounter は従来どおり
+    // timedEffect の中身も置く時点で解決する。symbolAdd の countCounter・level の upCounter・bp の
+    // amountCounter はヒットした札の数へ（BS28-X03・X08・BS30-046）。unblockable の fromMaxCostCounter は従来どおり
     // ヒットした札の印刷コスト合計の上限へ（BS24-072・073「トラッシュに置いたカードのコスト以下の相手にブロックされない」）。
     // 置く時点で cost.max へ解決する（カウンタは uTrigger の外で読めないためここで固定する）
     if (a.type === "timedEffect") {
@@ -183,6 +183,12 @@ function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number, for
                 const { upCounter: _uc, ...rest } = c
                 const base = typeof c.up === "number" ? c.up : 1
                 return { ...rest, up: base * hits }
+            }
+            // bp の amountCounter も同じく置く時点で固定する（BS30-046-2「ヒットしたUトリガー1回につきBP+5000」。
+            // ヒット数は盤面に残らないので BP 計算時に数え直せない）
+            if (c.type === "bp" && c.amountCounter === "uTriggerHits") {
+                const { amountCounter: _ac, ...rest } = c
+                return { ...rest, amount: c.amount * hits }
             }
             if (c.type !== "unblockable" || c.fromMaxCostCounter !== "uTriggerHitCardCost") return c
             const { fromMaxCostCounter: _m, ...rest } = c

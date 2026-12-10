@@ -755,8 +755,9 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         if (!baseColor) continue
                         noteCoverage(effect, "symbolFix")
                         const fixed = new Array<Color>(effect.count).fill(baseColor)
-                        // summonReductionOnly：スピリット召喚の軽減計算のあいだだけ使う置き場へ入れる
-                        if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = fixed
+                        // summonReductionOnly：召喚の軽減計算のあいだだけ使う置き場へ入れる。
+                        // summonedPick（BS30-068-1）は刻印に一緒に持たせ、読み側が召喚中のカードと照合する
+                        if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = { symbols: fixed, ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}) }
                         else spirit.symbolsOverrideContinuous = fixed
                     }
                     continue

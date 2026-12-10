@@ -667,7 +667,9 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
 }
 
 // timedEffect の BP の「〜1体につき」は判定のたびに共有層で数え直す。共有層で数えられない数え方は
-// 実行時に解決時固定へ落ちるので、可変のつもりで書いたものはここで落とす（固定にしたいなら countOnce を書く）
+// 実行時に解決時固定へ落ちるので、可変のつもりで書いたものはここで落とす（固定にしたいなら countOnce を書く）。
+// "uTriggerHits" は例外：Uトリガーの解決時に withUTriggerHits が amount へ畳んで置くので、
+// 置かれた記録に amountCounter は残らない（BS30-046-2）
 function checkTimedCounters(cardId: string, node: unknown, add: (cardId: string, message: string) => void): void {
     if (!node || typeof node !== "object") return
     if (Array.isArray(node)) {
@@ -678,7 +680,7 @@ function checkTimedCounters(cardId: string, node: unknown, add: (cardId: string,
     if (obj["type"] === "timedEffect") {
         for (const c of (obj["content"] as Record<string, unknown>[] | undefined) ?? []) {
             const counter = c["amountCounter"] as EffectCounter | undefined
-            if (c["type"] === "bp" && counter !== undefined && c["countOnce"] !== true && !isAllowedRuleCounter(counter) && !(typeof counter === "object" && "lastTargetBp" in counter)) {
+            if (c["type"] === "bp" && counter !== undefined && counter !== "uTriggerHits" && c["countOnce"] !== true && !isAllowedRuleCounter(counter) && !(typeof counter === "object" && "lastTargetBp" in counter)) {
                 add(cardId, `timedEffect の BP の数え方 ${JSON.stringify(counter)} は共有層で数え直せない（shared/rules.ts の countAuraCounter に足すか、countOnce を書く）`)
             }
         }

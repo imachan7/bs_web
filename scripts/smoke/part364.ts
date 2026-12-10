@@ -139,9 +139,11 @@ function collectSelfBuffActions(node: unknown, out: OldSelfBuff[]): void {
         if (obj.type === "selfBuff" && typeof obj.amount === "number") {
             out.push(obj as unknown as OldSelfBuff)
         }
-        // カードデータは timedEffect（target:"self"）へ移してあるので、そこから旧 selfBuff を組み立て直す
+        // カードデータは timedEffect（target:"self"）へ移してあるので、そこから旧 selfBuff を組み立て直す。
+        // amountCounter:"uTriggerHits"（BS30-046-2）は Uトリガーの解決時に withUTriggerHits が
+        // amount へ畳むので、外では数え直せず旧 selfBuff の形にもならない。集計から除く
         const content = obj.content as { type: string; amount: number; amountCounter?: EffectCounter }[] | undefined
-        if (obj.type === "timedEffect" && obj.target === "self" && content?.length === 1 && content[0]!.type === "bp") {
+        if (obj.type === "timedEffect" && obj.target === "self" && content?.length === 1 && content[0]!.type === "bp" && content[0]!.amountCounter !== "uTriggerHits") {
             const bp = content[0]!
             const old: OldSelfBuff = { type: "selfBuff", amount: bp.amount, ...(bp.amountCounter !== undefined ? { amountCounter: bp.amountCounter } : {}) }
             // 期間は『アタック時』『ブロック時』なら battle、それ以外は turn（ACTION_VOCABULARY §4）。ここでは形だけを比べる
