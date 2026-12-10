@@ -3151,6 +3151,18 @@ body:has(#notice-banner:not(.hidden)) {
 #choice-options .core-spread .spread-rest { font-size: 14px; color: #b8b8b8; white-space: nowrap; }
 #choice-options .core-spread .spread-rest b { font-size: 24px; color: #ffd97a; padding: 0 2px; }
 #choice-options .core-spread .spread-row .spread-src { flex: 1 1 auto; min-width: 0; text-align: left; white-space: normal; }
+/* spread の一覧だけを中でスクロールさせ、見出し（あとN個）とボタン行は常時表示（#928 レビュー。
+   取り元7つでシートが画面下にはみ出し「確定する」が見えなくなった）。一覧以外は縮ませない */
+#choice-options .core-spread > .pay-meter,
+#choice-options .core-spread > .pay-hint,
+#choice-options .core-spread > .pay-nav { flex: none; }
+#choice-options .core-spread .pay-fields { min-height: 0; overflow-y: auto; }
+@media (min-width: 769px) {
+    /* 入れ物（#action-buttons-container）は top: 8px・bottom: 18px で高さ 100vh - 26px。
+       その中の #choice-options は padding 20px + border 3px を足すので、シートは 100vh - 50px まで。
+       これより高いと #choice-options の中でシートの下（案内・「確定する」）が切れる（#928 レビュー） */
+    #choice-options .core-spread { max-height: calc(100vh - 50px); }
+}
 #choice-options .core-spread .spread-row.picked { background: rgba(255, 179, 71, 0.12); border-radius: 6px; }
 #choice-options .core-spread .spread-plan-n { min-width: 1.6em; text-align: center; font-size: 15px; font-weight: 700; color: #ffb347; }
 #choice-options .core-spread .spread-plan-n.zero { color: #8a8a8a; }

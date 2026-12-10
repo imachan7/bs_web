@@ -380,6 +380,11 @@
     /* シートを出している間は、帯の ≡ を隠す（シートの下に重なって押せないのに残っていた） */
     #game:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)) #btn-status-menu { visibility: hidden; }
     #action-buttons-container:has(#choice-options .pay-sheet) { max-height: 75dvh; }
+    /* spread のシートも一覧だけを中でスクロールさせ、見出しとボタン行は常時表示（PC と同じ。入れ物の余白・枠のぶんだけ引く） */
+    #choice-options > .pay-sheet.core-spread { max-height: calc(75dvh - 24px); }
+    /* spread の取り元名は幅を伸ばしてそろえ、−／＋ を縦に並べる（#928 レビュー。名前の長さで −／＋ が行ごとにずれた。
+       支払いの行の「flex: 0 1 auto」（上）より詳細度を上げて上書きする） */
+    #choice-options .pay-sheet.core-spread .spread-row > .spread-src { flex: 1 1 auto; min-width: 0; }
     /* 「対象選択をやめる」はシートの一番下に置く（上に置くと、背の高いシートで画面の上の方になり片手で届かなかった） */
     #action-buttons:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)) > #btn-cancel-target { order: 99; }
     #choice-options .pay-hint:not(.pay-no-reserve) { display: none; }

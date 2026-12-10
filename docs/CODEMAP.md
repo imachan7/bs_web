@@ -2044,6 +2044,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `plannedOf`（fn）：ドックでためている予定の数（今の選択宛ての予定でなければ0）
 - `spreadPlanTotal`（fn）
 - `spreadSourceInfo`（fn）：取り元の表示名と、いま載っているコア数。ゾーンは[ソウルコア]を除いた通常コアの数
+- `spreadRowLabels`（fn）：取り元の行の表示ラベル。同名の取り元が2つ以上あるときだけ、名前の後に場の並び位置を付ける
 - `stepSpreadPlan`（fn）：−／＋ や盤面クリックで予定を1つ動かす。押せない操作（候補外・0未満・取り元の残り超過・
 - `driveCoreSpread`（fn）：状態が届くたびに呼ぶ。spread の選択が終わっていたら予定を捨て、
 - `renderCoreSpreadDock`（fn）

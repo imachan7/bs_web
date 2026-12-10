@@ -37,7 +37,12 @@ export function spreadPlanTotal(plan: CoreSpreadPlan | null): number {
 
 // 取り元の表示名と、いま載っているコア数。ゾーンは[ソウルコア]を除いた通常コアの数
 // （spread で取り除けるのは通常コアだけ。サーバー側の normalReserveOf／normalTrashOf と同じ数え方）
-export function spreadSourceInfo(view: GameView, id: string): { label: string; have: number } | null {
+// 場の個体には pos（場の並び位置）も付ける。描画は DOM 順＝左→右（PC の flex・スマホの spiritLayout とも
+// 段を分けても元の順）なので、battlers／nexuses の配列の位置がそのまま「左からN体目」になる
+export function spreadSourceInfo(
+    view: GameView,
+    id: string,
+): { label: string; have: number; pos?: { n: number; unit: "体" | "個"; owner: PlayerId } } | null {
     const zone = /^__(reserve|trash)__(p[12])$/.exec(id)
     if (zone) {
         const kind = zone[1] as "reserve" | "trash"
@@ -51,12 +56,39 @@ export function spreadSourceInfo(view: GameView, id: string): { label: string; h
     }
     for (const pid of ["p1", "p2"] as const) {
         const p = view.players[pid]
-        const inst = battlers(p).find((s) => s.instanceId === id)
-        if (inst) return { label: master(inst.cardId).name, have: inst.cores }
-        const nx = p.field.nexuses.find((n) => n.instanceId === id)
-        if (nx) return { label: `${master(nx.cardId).name}（ネクサス）`, have: nx.cores }
+        const bi = battlers(p).findIndex((s) => s.instanceId === id)
+        if (bi >= 0) {
+            const inst = battlers(p)[bi]!
+            return { label: master(inst.cardId).name, have: inst.cores, pos: { n: bi + 1, unit: "体", owner: pid } }
+        }
+        const ni = p.field.nexuses.findIndex((n) => n.instanceId === id)
+        if (ni >= 0) {
+            const nx = p.field.nexuses[ni]!
+            return { label: `${master(nx.cardId).name}（ネクサス）`, have: nx.cores, pos: { n: ni + 1, unit: "個", owner: pid } }
+        }
     }
     return null
+}
+
+// 取り元の行の表示ラベル。同名の取り元が2つ以上あるときだけ、名前の後に場の並び位置を付ける
+// （例「ヴォードラン（左から3体目）」。相手の場なら「相手の」も付ける。#928 レビュー）
+export function spreadRowLabels(view: GameView, ids: string[]): Map<string, string> {
+    const infos = new Map<string, NonNullable<ReturnType<typeof spreadSourceInfo>>>()
+    for (const id of ids) {
+        const info = spreadSourceInfo(view, id)
+        if (info) infos.set(id, info)
+    }
+    const counts = new Map<string, number>()
+    for (const info of infos.values()) counts.set(info.label, (counts.get(info.label) ?? 0) + 1)
+    const out = new Map<string, string>()
+    for (const [id, info] of infos) {
+        let label = info.label
+        if ((counts.get(info.label) ?? 0) >= 2 && info.pos) {
+            label = `${info.pos.owner === view.you ? "" : "相手の"}${info.label}（左から${String(info.pos.n)}${info.pos.unit}目）`
+        }
+        out.set(id, label)
+    }
+    return out
 }
 
 // −／＋ や盤面クリックで予定を1つ動かす。押せない操作（候補外・0未満・取り元の残り超過・
@@ -148,13 +180,14 @@ export function renderCoreSpreadDock(view: GameView, pc: PendingChoice, ui: UiSt
     const list = el("div", "pay-fields")
     const ids = [...pc.candidates]
     for (const p of s.picked) if (!ids.includes(p.id)) ids.push(p.id)
+    const labels = spreadRowLabels(view, ids)
     for (const id of ids) {
         const info = spreadSourceInfo(view, id)
         if (!info) continue
         const picked = pickedOf(pc, id)
         const planned = plan ? (plan.counts[id] ?? 0) : 0
         const row = el("div", "stepper-row spread-row" + (picked > 0 ? " picked" : ""))
-        const label = el("span", "stepper-value spread-src", `${info.label}（コア${String(info.have)}）${picked > 0 ? ` −${String(picked)}済み` : ""}`)
+        const label = el("span", "stepper-value spread-src", `${labels.get(id) ?? info.label}（コア${String(info.have)}）${picked > 0 ? ` −${String(picked)}済み` : ""}`)
         const val = el("span", "spread-plan-n" + (planned > 0 ? "" : " zero"), String(planned))
         row.append(
             stepBtn("−", id, -1, auto || planned <= 0),

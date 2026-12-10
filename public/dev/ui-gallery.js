@@ -515,6 +515,42 @@ const SCENES = [
       await sleep(300)
     },
   },
+  // spread の内訳ドック（#928）：相手のブラッディレインで自分のスピリット6体＋リザーブから2個選ぶ。リザーブを1回押して1個を予定に入れたところ。
+  // 取り元7つで、PC では一覧だけが中でスクロールし「確定する」が見える／同名（オードラン×2・マッドーロ×2）には場の位置が付く／
+  // スマホでは −／＋ が縦にそろう
+  {
+    id: "spread7", name: "18 spread ドック（7取り元・1個予定）", turn: "opp",
+    board: () => ({
+      me: base({ reserve: 5, trashCores: 0, field: { spirits: spirits(6, 0, 2), nexuses: [] } }),
+      opp: base({ reserve: 6, hand: ["BS02-094", GRIP], field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS02-094"]')
+      await press(c.B, "使用")
+      await pressOpt(c.B, "この支払いで確定")
+      await pressOpt(c.B, "メイン効果を使う")
+      await waitSel(c.A, "#choice-options .core-spread")
+      await clickSel(c.A, "#mat-reserve-self[data-corezone]", 800)
+      await waitSel(c.A, "#choice-options .core-spread")
+    },
+  },
+  // 15体の場＋リザーブから6個選ぶ（ブラッディレインは合計20以上で6個）。一覧が長くても「確定する」が見えること
+  {
+    id: "spreadMany", name: "18b spread ドック（16取り元・15体）", turn: "opp",
+    board: () => ({
+      me: base({ reserve: 5, trashCores: 0, field: { spirits: spirits(15, 0, 2), nexuses: [] } }),
+      opp: base({ reserve: 6, hand: ["BS02-094", GRIP], field: { spirits: spirits(2, 0, 2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS02-094"]')
+      await press(c.B, "使用")
+      await pressOpt(c.B, "この支払いで確定")
+      await pressOpt(c.B, "メイン効果を使う")
+      await waitSel(c.A, "#choice-options .core-spread")
+      await clickSel(c.A, "#mat-reserve-self[data-corezone]", 800)
+      await waitSel(c.A, "#choice-options .core-spread")
+    },
+  },
 ]
 
 // ---- 1 場面×大きさを作る ----
