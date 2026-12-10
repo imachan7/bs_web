@@ -22,6 +22,10 @@ export const filterKeywords = new SvelteSet<string>()
 export const filterFamilies = new SvelteSet<string>()
 export const filterNotes = new SvelteSet<NoteStatus>()
 
+function normalizeText(s: string): string {
+    return s.normalize("NFKC").toLowerCase()
+}
+
 export function passesFilter(card: CardData): boolean {
     if (filterColors.size > 0 && !card.colors.some((c) => filterColors.has(c))) return false
     if (filterTypes.size > 0 && !filterTypes.has(card.type)) return false
@@ -42,7 +46,10 @@ export function passesFilter(card: CardData): boolean {
         }
         if (!hit) return false
     }
-    if (filters.search !== "" && !card.name.includes(filters.search) && !(card.effect ?? "").includes(filters.search)) return false
+    if (filters.search !== "") {
+        const q = normalizeText(filters.search)
+        if (!normalizeText(card.name).includes(q) && !normalizeText(card.effect ?? "").includes(q)) return false
+    }
     if (filterNotes.size > 0) {
         const note = cardStore.notes[card.cardId]
         if (!note || !filterNotes.has(note.status)) return false
