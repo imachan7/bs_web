@@ -259,15 +259,34 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
 // 「Aして、B」＝同時に解決する（CONJUNCTION.md。BS04-108。2026-09-27 ユーザー確認）。
 // 対象はすべて解決の開始時に決め、1回の破壊にまとめる（片方の破壊時の誘発がもう片方の対象を変えないように）。
 // 「このスピリットと自分の〜1体を破壊することで」（BS13-004）の2体も同時（2026-10-02 ユーザー確認）。
-// 選ぶ分（destroy{side:"own"}）は持ち主が先に全部決め、途中経過は choosing／chosenIds で持ち回る
+// 選ぶ分（destroy{side:"own"}・相手側を選ぶ destroy{count:数}）は持ち主が先に全部決め、
+// 途中経過は choosing／chosenIds で持ち回る。破壊待機には全部選び終えてからまとめて入れる（BS30-X07-4）
 const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
-    const { state, owner, self, sourceName } = ctx
+    const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
     if (action.actions.some((a) => a.type === "return" || (a.type === "if" && a.then.type === "return"))) {
         simultaneousReturnHandler(ctx, action)
         return
     }
+    // 書けるのは destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・
+    // 相手側を選ぶ destroy{count:数}（side 省略。BS30-X07-4）。それ以外は発揮しない
+    // （findBadSimultaneous・effectAction.ts の注記と同じ形にすること）
     const supported = (a: EffectAction): boolean =>
-        a.type === "destroy" && !a.nexus && (a.target === "self" || a.all === true || (a.side === "own" && typeof a.count === "number"))
+        a.type === "destroy" &&
+        !a.nexus &&
+        (a.target === "self" ||
+            a.all === true ||
+            (a.side === "own" && typeof a.count === "number") ||
+            (a.side === undefined &&
+                typeof a.count === "number" &&
+                a.anySide !== true &&
+                a.eachFilter === undefined &&
+                a.countCounter === undefined &&
+                a.countPerOpponentTrashMagicColors !== true &&
+                a.chooserIsTarget !== true &&
+                a.upTo !== true &&
+                a.lowestCost !== true &&
+                a.highestCost !== true &&
+                a.kindSwitch === undefined))
     if (!action.actions.every(supported)) {
         log(state, `${sourceName}：同時に解決できない効果が含まれているため発揮しなかった。`)
         return
@@ -290,8 +309,15 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         }
         const filter = normalizeFilter(ctx, a)
         if (filter === SELF_REQUIRED) continue
+        // 選ぶ分：まだ1体も破壊待機に入れていない。前に選んだ体だけを候補から除き、
+        // 全部選び終えてから1回の破壊待機にまとめる。相手側は destroyHandler と同じく
+        // 破壊待機の体を候補にしない（TIMING_CHART §1.5）
+        const own = a.side === "own"
         for (let i = 0; i < (a.count as number); i++) {
-            const candidates = ownSideDestroyCandidates(state, owner, self?.instanceId, filter).filter((s) => !targets.some((x) => x.instanceId === s.instanceId))
+            const candidates = (own
+                ? ownSideDestroyCandidates(state, owner, self?.instanceId, filter)
+                : pickEnemyCandidates(state, opp, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+            ).filter((s) => !targets.some((x) => x.instanceId === s.instanceId))
             let id = picked[pickIdx++]
             if (id === undefined) {
                 if (candidates.length === 0) {
@@ -299,12 +325,23 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
                     break
                 }
                 if (state.interactiveTargets && candidates.length >= 2) {
-                    requestChoice(state, owner, `${sourceName}の破壊効果：破壊する自分のスピリットを選んでください`, candidates.map((s) => s.instanceId), false, { ...action, choosing: true, chosenIds: picked }, self)
+                    const kinds = a.filter?.kinds
+                    const what = kinds !== undefined && kinds.length === 1 && kinds[0] === "ultimate" ? "アルティメット" : "スピリット"
+                    requestChoice(
+                        state,
+                        owner,
+                        own ? `${sourceName}の破壊効果：破壊する自分のスピリットを選んでください` : `${sourceName}の破壊効果：破壊する相手の${what}を選んでください`,
+                        candidates.map((s) => s.instanceId),
+                        false,
+                        { ...action, choosing: true, chosenIds: picked },
+                        self,
+                    )
                     return
                 }
-                id = candidates.reduce((best, s) => (effectiveBp(state, owner, s) > effectiveBp(state, owner, best) ? s : best)).instanceId
+                const pid = own ? owner : opp
+                id = candidates.reduce((best, s) => (effectiveBp(state, pid, s) > effectiveBp(state, pid, best) ? s : best)).instanceId
             }
-            add(owner, id)
+            add(own ? owner : opp, id)
         }
     }
     // 同時に指定された対象を1回の指定として扱う（TARGET_REDIRECT.md §3.2 C）

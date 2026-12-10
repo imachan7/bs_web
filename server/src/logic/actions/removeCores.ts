@@ -279,6 +279,13 @@ export function removeCoresAchievableCountForPay(
             : action.count
 
     if (action.from?.includes("life")) {
+        if (action.side === "opponent") {
+            // 相手のライフは resolveOpponentLifeDownTo と同じ読み（downTo ならそこまで、無ければ count 個）。
+            // 効果としてのライフ減少なので lifeLossAllowed で上限を見る（BS30-X04-2）
+            if (action.count === "any") return lifeLossAllowed(state, { pid: opp, amount: state.players[opp].life, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
+            const wanted = typeof action.downTo === "number" ? state.players[opp].life - action.downTo : (typeof countSpec === "number" ? countSpec : 0)
+            return lifeLossAllowed(state, { pid: opp, amount: Math.max(0, wanted), cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
+        }
         if (action.side !== "own") return 0
         // count:"any" は効果として好きなだけ置く形（BS29-X08）。コストの床（ライフは0にならない）は掛からないので、
         // 効果として減らせる量がそのまま置ける上限になる
