@@ -158,7 +158,8 @@
   "name": "星騎槍ガクルックス",
   "rarity": "R",
   "reduction": [
-   "red"
+   "red",
+   "ultimate"
   ],
   "symbol": [],
   "type": "brave"
@@ -252,7 +253,8 @@
   "name": "星獣槍シリウス",
   "rarity": "R",
   "reduction": [
-   "green"
+   "green",
+   "ultimate"
   ],
   "symbol": [],
   "type": "brave"
@@ -310,7 +312,9 @@
   "rarity": "R",
   "reduction": [
    "yellow",
-   "yellow"
+   "yellow",
+   "ultimate",
+   "ultimate"
   ],
   "symbol": [
    "yellow"
@@ -688,7 +692,9 @@
   "rarity": "X",
   "reduction": [
    "red",
-   "red"
+   "red",
+   "ultimate",
+   "ultimate"
   ],
   "symbol": [
    "red"

@@ -212,12 +212,13 @@ console.log("=== F18b-1 BS28-X06：Lv4 でアタックしてライフが1減り�
 // アルティメットには合体できない（B13）。#707 の分離ゲートが外す。合体できるブレイヴ5枚に lifeCrush 持ちは無い。
 // そこで BS20-X06-e2 と同じ形（自分への grantTrigger 付与）で、ライガ自身を発生源とする lifeCrush を置く。
 // F18b の条件が読むのは発生源の種別だけなので、付与の経路は同じ
-console.log("=== F18b-2 BS28-X06：与えられたライフクラッシュでライフを減らしたときも回復する ===")
+// 回復はヒット効果の一部（#924。Q19307 の前提は「ヒット効果を発揮したとき」）なので、Uトリガーは
+// ヒットさせる。ヒットするとスピリットからはブロックされなくなるため、ブロッカーはアルティメットにする
+console.log("=== F18b-2 BS28-X06：ヒット後、与えられたライフクラッシュでライフを減らしたときも回復する ===")
 {
     const s = game("p1278-f18b-2")
-    missUTrigger(s)
     const liger = putUltimate(s, "p1", LIGER, 2)
-    const blocker = putSpirit(s, "p2", VANILLA, 1)
+    const blocker = putUltimate(s, "p2", ULT8, 1)
     refreshLevelAsOverrides(s)
     resolveAction(s, "p1", liger, { type: "timedEffect", content: [{ type: "grantTrigger", trigger: "onBattleWin", battleRole: "attacker", action: { type: "lifeCrush", count: 1 } }], duration: "battle", target: "self" } as never)
     assert(act(s, "p1", { type: "nextPhase"}) === null, "アタックステップへ")
@@ -225,7 +226,7 @@ console.log("=== F18b-2 BS28-X06：与えられたライフクラッシュでラ
     assert(declareBlock(s, "p2", blocker.instanceId) === null, "ブロック宣言")
     resolveBattle(s)
     assert(s.players.p2.life === 4, "与えられたライフクラッシュでライフが1減る")
-    assert(!s.players.p2.field.spirits.some((x) => x.instanceId === blocker.instanceId), "BP 比べでブロッカーは破壊される")
+    assert(!s.players.p2.field.ultimates.some((x) => x.instanceId === blocker.instanceId), "BP 比べでブロッカーは破壊される")
     assert(!liger.isRested, "自分に与えられた効果でライフを減らしたので回復する")
 }
 
@@ -244,10 +245,11 @@ console.log("=== F18b-3 BS28-X06：ブロックされてライフが減らない
     assert(liger.isRested, "ライフを減らしていないので回復しない")
 }
 
-console.log("=== F18b-4 BS28-X06：同じターンの2回目のライフ減少では回復しない（ターンに1回） ===")
+console.log("=== F18b-4 BS28-X06：同じターンの2回目のライフ減少では回復しない（ターンに1回）。ブロックされないは2回目のヒットでも発揮する（Q19305） ===")
 {
     const s = game("p1278-f18b-4")
     const liger = putUltimate(s, "p1", LIGER, 2)
+    const blocker = putSpirit(s, "p2", VANILLA, 1)
     refreshLevelAsOverrides(s)
     assert(act(s, "p1", { type: "nextPhase"}) === null, "アタックステップへ")
     assert(act(s, "p1", { type: "attack", instanceId: liger.instanceId}) === null, "1回目のアタック")
@@ -256,6 +258,7 @@ console.log("=== F18b-4 BS28-X06：同じターンの2回目のライフ減少�
     assert(s.players.p2.life === 4, "1回目でライフが1減る")
     assert(!liger.isRested, "1回目は回復する")
     assert(act(s, "p1", { type: "attack", instanceId: liger.instanceId}) === null, "2回目のアタック")
+    assert(declareBlock(s, "p2", blocker.instanceId) !== null, "2回目のヒットでもスピリットからはブロックされない")
     assert(takeLifeAndResolve(s, "p2") === null, "ライフで受ける")
     resolveBattle(s)
     assert(s.players.p2.life === 3, "2回目もライフが1減る")
@@ -286,4 +289,20 @@ console.log("=== F18b-6 BS28-X06：Lv3 では発揮しない ===")
     resolveBattle(s)
     assert(s.players.p2.life === 4, "ライフが1減る")
     assert(liger.isRested, "Lv3 では回復しない")
+}
+
+// #924 の再現：回復はヒット効果の一部なので、Uトリガーが外れたらライフを減らしても回復しない
+console.log("=== F18b-7 BS28-X06：Uトリガーが外れたときは、ライフを減らしても回復しない（#924） ===")
+{
+    const s = game("p1278-f18b-7")
+    missUTrigger(s)
+    const liger = putUltimate(s, "p1", LIGER, 2)
+    assert(currentLevel(liger).level === 4, "前提：ライガは Lv4")
+    refreshLevelAsOverrides(s)
+    assert(act(s, "p1", { type: "nextPhase"}) === null, "アタックステップへ")
+    assert(act(s, "p1", { type: "attack", instanceId: liger.instanceId}) === null, "アタック")
+    assert(takeLifeAndResolve(s, "p2") === null, "ライフで受ける")
+    resolveBattle(s)
+    assert(s.players.p2.life === 4, "ライフが1減る")
+    assert(liger.isRested, "ヒットしていないので回復しない")
 }

@@ -9,7 +9,8 @@
   "cost": 4,
   "reduction": [
    "red",
-   "red"
+   "red",
+   "ultimate"
   ],
   "family": [
    "皇獣"
@@ -91,7 +92,8 @@
   "cost": 4,
   "reduction": [
    "white",
-   "white"
+   "white",
+   "ultimate"
   ],
   "family": [
    "機獣"
