@@ -337,6 +337,28 @@ button:active {
     display: none;
 }
 
+/* 押せないボタン（#926）。#864 の共通 :disabled スタイルが入るまでの暫定で、既存の
+   #card-dock-buttons button:disabled と同じ見た目（opacity 0.4）に寄せる */
+#action-buttons button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+}
+#action-buttons button:disabled:hover {
+    background: var(--bg-card);
+    transform: none;
+}
+
+/* ターン終了が「必ずアタック」で拒否される間の理由表示（#926）。ボタン直下の一言。
+   #action-buttons の縦並びに入り、PC・スマホ共通で効く */
+#end-turn-blocked-reason {
+    color: var(--danger);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    max-width: 220px;
+}
+
 #btn-pass.pulse {
     animation: pulse-btn 1.5s infinite;
 }
@@ -1990,7 +2012,7 @@ button:active {
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
 }
 /* 召喚・使用の途中（「対象選択をやめる」または選択肢が出ている間）は、アタックステップへ・ターン終了を出さない（押す場面がない。スマホと同じ） */
-#game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn) { display: none; }
+#game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason) { display: none; }
 /* 支払いの画面は背が高いので、右の列を上下中央でなく盤面の上端から並べ、入りきらなければ列の中でスクロールする（中央寄せだと「対象選択をやめる」が画面の上へはみ出した） */
 @media (min-width: 769px) {
     #action-buttons-container:has(#choice-options .pay-sheet) { top: 8px; transform: none; max-height: calc(100vh - 24px); overflow-y: auto; }
@@ -3235,7 +3257,7 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
     }
 }
 
-/* AI の1手ごとの「何をしたか」（main.ts の showAiStep）。盤面を動かさないよう上に重ねる */
+/* AI の1手ごとの「何をしたか」（aiPacing.ts）。盤面を動かさないよう上に重ねる */
 #ai-step-label {
     position: fixed; top: 44px; left: 50%; transform: translateX(-50%);
     max-width: min(640px, calc(100vw - 32px)); padding: 6px 14px; border-radius: 4px;
@@ -3244,3 +3266,16 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
     z-index: 979; pointer-events: none; opacity: 0; transition: opacity 0.2s;
 }
 #ai-step-label.show { opacity: 1; }
+
+/* AI がこの手で行動・出現させたカードの強調（outline のみで盤面を揺らさない） */
+.card.ai-action-highlight {
+    outline: 2.5px solid #FFE285 !important;
+    outline-offset: 2px;
+}
+
+/* AI の途中の状態を表示し終えるまで、操作ボタンの先走りを防ぐ */
+#game.ai-pacing-busy #action-buttons button,
+#game.ai-pacing-busy #choice-options button {
+    pointer-events: none;
+    opacity: 0.55;
+}

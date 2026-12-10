@@ -21,7 +21,8 @@ import { installSpiritLayout } from "./ui/spiritLayout"
 import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, setShowcaseCards } from "./ui/deckShowcase"
-import { installVfxTestPanel, isVfxQueueBusy, onVfxQueueIdle, stopVfxQueue } from "./ui/battleVfx"
+import { installVfxTestPanel } from "./ui/battleVfx"
+import { createAiPacer } from "./ui/aiPacing"
 import { randomId } from "../../shared/randomId"
 
 // socket.io クライアントは /socket.io/socket.io.js から読み込まれる
@@ -137,41 +138,23 @@ let joinMode: "room" | "random" | "ai" = "room"
 // AI戦はブラウザの中の Worker（public/src/aiWorker/worker.ts）が相手をする。サーバーへは接続しない
 // （接続を張っている間ずっと Cloud Run の課金が続くため。docs/ops/DEPLOY_CLOUDRUN.md §5）
 let aiWorker: Worker | null = null
-// AI戦で、Worker から届いたが演出の再生待ちでまだ画面に出していない状態があるか／それを今すぐ全部出す。
-// 画面が1つ前の状態のまま操作すると、先に進んでいる Worker に「フラッシュタイミングではありません」と拒否される（2026-12-02 ユーザー指摘）
-let aiStatesPending = (): boolean => false
-let flushAiStates = (): void => {}
-let aiExpectOwnState = false
-const AI_STEP_MS = 900
-
-// 前の盤面のログの最後の行より後ろが、この手で増えた行（ログは末尾60行だけ届く）
-function newLogLines(prev: string[], next: string[]): string[] {
-    const last = prev[prev.length - 1]
-    if (last === undefined) return []
-    const i = next.lastIndexOf(last)
-    return (i === -1 ? next.slice(-2) : next.slice(i + 1)).filter((l) => !l.startsWith("――"))
-}
-
-let aiStepTimer: number | null = null
-function showAiStep(lines: string[]): void {
-    if (lines.length === 0) return
-    let el = document.getElementById("ai-step-label")
-    if (!el) {
-        el = document.createElement("div")
-        el.id = "ai-step-label"
-        el.setAttribute("role", "status")
-        document.body.appendChild(el)
-    }
-    el.textContent = lines.slice(0, 2).join("　")
-    el.classList.add("show")
-    if (aiStepTimer !== null) window.clearTimeout(aiStepTimer)
-    aiStepTimer = window.setTimeout(() => el!.classList.remove("show"), AI_STEP_MS + 900)
-}
 // 対戦の進行を受けるハンドラ。サーバー（socket）と Worker が同じイベント名で送ってくる
 const gameHandlers: Record<string, (payload: any) => void> = {}
+const aiPacer = createAiPacer((v) => gameHandlers["state"]?.(v))
+
+// AI 戦（Worker / サーバーフォールバック共通）だけペーシングを通し、対人戦は素通しにする
+function applyState(v: GameView): void {
+    if (joinMode === "ai") return aiPacer.push(v)
+    gameHandlers["state"]?.(v)
+}
+
 function onGame(event: string, handler: (payload: any) => void): void {
-    socket.on(event, handler)
     gameHandlers[event] = handler
+    if (event === "state") {
+        socket.on("state", (v: GameView) => applyState(v))
+    } else {
+        socket.on(event, handler)
+    }
 }
 
 type AiCrash = { message: string; stack: string; turn?: number; phase?: string; logTail: string[] }
@@ -211,6 +194,7 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
         if (view) return showToast("AI戦でエラーが起きました。ロビーに戻ってやり直してください")
         worker?.terminate()
         aiWorker = null
+        aiPacer.reset()
         restore()
         connectAndRun(btn, () => socket.emit("startAi", payload))
     }
@@ -222,93 +206,18 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
     } catch {
         return fallback()
     }
-    // AI戦では破壊・召喚・マジック等の演出キュー再生中に次のAIの手が先走って盤面を上書きしないよう、
-    // 演出完了（またはスキップ）を待ってから1手ずつ順番に状態へ反映する
-    const aiStateQueue: GameView[] = []
-    let aiStateDraining = false
-    // AI の手は1手ずつ間を空けて出し、何をしたかを「相手：〜」で見せる。演出の無い手（コアの移動・レベル・ステップの移行など）が
-    // 一瞬で続けて反映され、何が起きたか分からなかった（2026-12-03 ユーザー指摘）
-    let lastApplied: GameView | null = null
-    let lastAppliedAt = 0
-    const apply = (v: GameView, paced: boolean): void => {
-        if (paced && lastApplied) {
-            const aiName = v.players[opponentOf(v.you)].name
-            const lines = newLogLines(lastApplied.log, v.log).map((l) => l.split(aiName).join("相手"))
-            const main = lines.filter((l) => !l.includes("支払った"))
-            showAiStep(main.length > 0 ? main : lines)
-        }
-        gameHandlers["state"]?.(v)
-        lastApplied = v
-        lastAppliedAt = Date.now()
-    }
-    const drainAiStates = (): void => {
-        if (aiStateDraining) return
-        aiStateDraining = true
-        while (aiStateQueue.length > 0) {
-            if (isVfxQueueBusy()) {
-                aiStateDraining = false
-                onVfxQueueIdle(drainAiStates)
-                return
-            }
-            // ログの増えない手（コアを1個ずつ動かすなど）は待たせない。1個ずつ0.9秒かかって重く見えた（2026-12-03 ユーザー指摘）
-            const next = aiStateQueue[0]!
-            const quiet = lastApplied !== null && newLogLines(lastApplied.log, next.log).length === 0
-            const wait = quiet ? 0 : lastAppliedAt + AI_STEP_MS - Date.now()
-            if (wait > 0) {
-                aiStateDraining = false
-                window.setTimeout(drainAiStates, wait)
-                return
-            }
-            apply(aiStateQueue.shift()!, true)
-        }
-        aiStateDraining = false
-    }
-
-    // 演出の終わりの合図が来なくても止まったままにしない（溜まって8秒たったら、演出が止んでいれば出す）。
-    // 再生中の演出は止めない：アタック→Uトリガー→バーストの連鎖は8秒を超えることがあり、ここで止めると
-    // Uトリガーの演出が途中で消えた（2026-12-02 ユーザー指摘）
-    let aiStateWatchdog: number | null = null
-    flushAiStates = () => {
-        if (aiStateQueue.length === 0) return
-        stopVfxQueue()
-        while (aiStateQueue.length > 0) apply(aiStateQueue.shift()!, false)
-    }
-    aiStatesPending = () => aiStateQueue.length > 0
-    const armWatchdog = (): void => {
-        if (aiStateWatchdog !== null) return
-        aiStateWatchdog = window.setTimeout(() => {
-            aiStateWatchdog = null
-            if (aiStateQueue.length === 0) return
-            if (isVfxQueueBusy()) return armWatchdog()
-            drainAiStates()
-        }, 8000)
-    }
+    aiPacer.reset()
 
     worker.onerror = fallback
     worker.onmessage = (e: MessageEvent<{ event: string; payload?: unknown }>) => {
         if (e.data.event === "crash") return reportAiCrash(e.data.payload as AiCrash)
         if (e.data.event !== "state") {
             restore() // joined か、デッキ不正などの errorMessage
-            if (e.data.event === "errorMessage") aiExpectOwnState = false
+            if (e.data.event === "errorMessage") aiPacer.clearOwnAction()
             gameHandlers[e.data.event]?.(e.data.payload)
             return
         }
-        const nextView = e.data.payload as GameView
-        // 勝敗確定は待たずに即反映する
-        if (nextView?.winner) {
-            aiStateQueue.length = 0
-            apply(nextView, false)
-            return
-        }
-        // 自分の操作の結果はすぐ出す。それに続く AI の手は間を空けて1手ずつ
-        const mine = aiExpectOwnState
-        aiExpectOwnState = false
-        // 演出の再生中でも待たせない（コアを動かすボタンが、前の演出が終わるまで効かず重く感じた。2026-12-03 ユーザー指摘）。
-        // 送る前に溜まっていた AI の手は send が出し切っているので、順番は崩れない
-        if (mine && aiStateQueue.length === 0) return apply(nextView, false)
-        aiStateQueue.push(nextView)
-        drainAiStates()
-        armWatchdog()
+        applyState(e.data.payload as GameView)
     }
     aiWorker = worker
     aiCrashReported = false
@@ -319,16 +228,14 @@ function startLocalAi(button: HTMLElement, payload: unknown): void {
 
 export function send(action: GameAction): void {
     if (!confirmExtraCost(action)) return
-    if (aiWorker && aiStatesPending()) {
+    if (joinMode === "ai" && aiPacer.pending()) {
         // 古い盤面で選んだ操作は送らない。最新の盤面を出して、選び直してもらう
-        flushAiStates()
+        aiPacer.flush()
         showToast("相手の処理の表示を最後まで進めました。もう一度操作してください")
         return
     }
-    if (aiWorker) {
-        aiExpectOwnState = true
-        aiWorker.postMessage({ event: "action", payload: action })
-    }
+    if (joinMode === "ai") aiPacer.markOwnAction()
+    if (aiWorker) aiWorker.postMessage({ event: "action", payload: action })
     else socket.emit("action", action)
 }
 
@@ -644,6 +551,7 @@ onGame("state", (v: GameView) => {
 })
 
 onGame("errorMessage", (message: string) => {
+    if (joinMode === "ai") aiPacer.clearOwnAction()
     lastErrorText = message
     ui.coreSpreadAuto = false // spread の自動送信がエラーで止まったら、ドックを操作できる状態に戻す（#927）
     showToast(message)

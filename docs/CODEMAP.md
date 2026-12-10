@@ -2019,6 +2019,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hideWaiting`（fn）
 - `showToast`（fn）
 
+## public/src/ui/aiPacing.ts
+
+- `AI_PACING_MS`（const）：1つの状態を見せる最低時間（ms）。調整しやすいようにここへ集約する
+- `newLogLines`（fn）：前の盤面のログの最後の行より後ろが、この手で増えた行（ログは末尾60行だけ届く）
+- `classifyAiStepMs`（fn）：前の状態との差分から、この状態を画面に残す最低表示時間を決める
+- `AiPacer`（型）
+- `createAiPacer`（fn）
+
 ## public/src/ui/cardDock.ts
 
 - `renderCardDock`（fn）：盤面を描き直すたびに呼ぶ。描き直しでカードもボタンも作り直されるので、欄の中身も作り直す。
