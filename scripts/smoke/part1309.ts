@@ -11,6 +11,8 @@ import {
 } from "./helpers"
 import { effectiveCost } from "../../server/src/logic/RuleValidator"
 import type { GameState, PlayerId } from "./helpers"
+import { CARD_DB } from "../../server/src/logic/GameState"
+import { isTrashWaiting } from "../../shared/rules/waiting"
 
 const LOLO = "BS30-040" // 調査員見習いロロ（スピリット・コスト3）
 const FALCHION = "BS30-005" // 神剣龍ファルシオン（スピリット・コスト6）
@@ -20,10 +22,31 @@ const OZZANIA = "BS30-002" // 調査員オッザニア（赤・調査員・コ�
 const RATHEN = "BS29-018" // 調査員ラーテン（緑・調査員・コスト3）
 const FLICK = "BS29-011" // 調査員フリック（紫・調査員・コスト3）
 const COCASA = "BS23-009" // コーカサストリケラ（赤/緑・コスト8）
+const KEONIG = "BS30-006" // リューマン・ケーニッヒ（スピリット・コスト10）
+const BASE_SPIRIT = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ。BP1000）
+const vanilla = (id: string, cost: number, extra: object = {}): string => {
+    CARD_DB.set(id, { ...getCard(BASE_SPIRIT), cardId: id, cost, ...extra })
+    return id
+}
+// 相手のアルティメット（BP10000・コスト5。006-1 の破壊対象）
+const ULT = vanilla("TEST-ULT9", 5, { type: "ultimate", levels: [{ level: 3, cores: 1, bp: 10000 }] })
+// 相手のネクサス（効果なし。006-1 の破壊対象）
+CARD_DB.set("TEST-NX9", { ...getCard("BS01-098"), cardId: "TEST-NX9", cost: 3, levels: [{ level: 1, cores: 0, bp: 0 }], effects: [] })
+const NEXUS = "TEST-NX9"
 
 function fieldSpirit(s: GameState, pid: PlayerId, cardId: string, cores: number) {
     const inst = createInstance(cardId, s.turn, cores)
     s.players[pid].field.spirits.push(inst)
+    return inst
+}
+function fieldUltimate(s: GameState, pid: PlayerId, cardId: string, cores: number) {
+    const inst = createInstance(cardId, s.turn, cores)
+    s.players[pid].field.ultimates.push(inst)
+    return inst
+}
+function fieldNexus(s: GameState, pid: PlayerId, cardId: string, cores: number) {
+    const inst = createInstance(cardId, s.turn, cores)
+    s.players[pid].field.nexuses.push(inst)
     return inst
 }
 
@@ -128,6 +151,58 @@ console.log("=== F2：手札/デッキにあるイーグレンとオーバーレ
     assert(effectiveCost(s, "p1", getCard(EAGLEN)) === 4, "ファルシオンがいる間はコスト4")
     s.players.p1.field.spirits = s.players.p1.field.spirits.filter((x) => x.instanceId !== falchion.instanceId)
     assert(effectiveCost(s, "p1", getCard(EAGLEN)) === 9, "ファルシオンが場を離れればコスト9に戻る")
+}
+
+console.log("=== 006-1：同時破壊は3つとも選んでから破壊待機に入る ===")
+{
+    const s = createGame("t1309-006-sim", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "blue" })
+    runTurnStart(s)
+    s.interactiveTargets = true
+    s.players.p1.reserve = 20
+    s.players.p1.hand[0] = KEONIG
+    const spiritA = fieldSpirit(s, "p2", BASE_SPIRIT, 1)
+    fieldSpirit(s, "p2", BASE_SPIRIT, 1)
+    const ultA = fieldUltimate(s, "p2", ULT, 1)
+    fieldUltimate(s, "p2", ULT, 1)
+    const nexusA = fieldNexus(s, "p2", NEXUS, 1)
+    fieldNexus(s, "p2", NEXUS, 1)
+    assert(act(s, "p1", { type: "summon", handIndex: 0 }) === null, "ケーニッヒを召喚する")
+    const pc = s.pendingChoice
+    assert(pc !== null && pc.kind === "target" && pc.pid === "p1", "スピリットを選ぶ選択待ちが立つ")
+    assert(pc!.candidates.length === 2, "スピリットの候補は2体")
+    assert(act(s, "p1", { type: "resolveChoice", instanceId: spiritA.instanceId }) === null, "スピリットを選ぶ")
+    // 2つ目の選択が立つ間も、選んだスピリットはまだ場に残る（sequence ならここで既に破壊されている）
+    const pc2 = s.pendingChoice
+    assert(pc2 !== null && pc2.kind === "target" && pc2.pid === "p1", "アルティメットを選ぶ選択待ちが立つ")
+    assert(pc2!.candidates.length === 2, "アルティメットの候補は2体")
+    assert(s.players.p2.field.spirits.some((x) => x.instanceId === spiritA.instanceId), "2つ目を選ぶ間も、選んだスピリットはまだ場に残る")
+    assert(!isTrashWaiting(spiritA), "2つ目を選ぶ間は、選んだスピリットはまだ破壊待機に入っていない")
+    assert(act(s, "p1", { type: "resolveChoice", instanceId: ultA.instanceId }) === null, "アルティメットを選ぶ")
+    const pc3 = s.pendingChoice
+    assert(pc3 !== null && pc3.kind === "target" && pc3.pid === "p1", "ネクサスを選ぶ選択待ちが立つ")
+    assert(pc3!.candidates.length === 2, "ネクサスの候補は2つ")
+    assert(s.players.p2.field.ultimates.some((x) => x.instanceId === ultA.instanceId), "3つ目を選ぶ間も、選んだアルティメットはまだ場に残る")
+    assert(!isTrashWaiting(ultA), "3つ目を選ぶ間は、選んだアルティメットはまだ破壊待機に入っていない")
+    assert(act(s, "p1", { type: "resolveChoice", instanceId: nexusA.instanceId }) === null, "ネクサスを選ぶ")
+    assert(s.pendingChoice === null, "選択待ちは残らない")
+    assert(s.players.p2.field.spirits.length === 1, "選んだスピリットだけ破壊された")
+    assert(s.players.p2.field.ultimates.length === 1, "選んだアルティメットだけ破壊された")
+    assert(s.players.p2.field.nexuses.length === 1, "選んだネクサスだけ破壊された")
+}
+console.log("=== 006-1：非対話でもスピリット・アルティメット・ネクサスを1つずつ破壊する ===")
+{
+    const s = createGame("t1309-006-auto", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "blue" })
+    runTurnStart(s)
+    s.players.p1.reserve = 20
+    s.players.p1.hand[0] = KEONIG
+    fieldSpirit(s, "p2", BASE_SPIRIT, 1)
+    fieldUltimate(s, "p2", ULT, 1)
+    fieldNexus(s, "p2", NEXUS, 1)
+    assert(act(s, "p1", { type: "summon", handIndex: 0 }) === null, "ケーニッヒを召喚する")
+    assert(s.pendingChoice === null, "選択待ちは残らない")
+    assert(s.players.p2.field.spirits.length === 0, "スピリットを破壊した")
+    assert(s.players.p2.field.ultimates.length === 0, "アルティメットを破壊した")
+    assert(s.players.p2.field.nexuses.length === 0, "ネクサスを破壊した")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1309）")
