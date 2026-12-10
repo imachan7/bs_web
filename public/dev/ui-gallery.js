@@ -577,9 +577,24 @@ function audit(f) {
   const de = d.documentElement
   if (de.scrollHeight > H + 1) out.push(`縦はみ出し ${de.scrollHeight - H}px`)
   if (de.scrollWidth > W + 1) out.push(`横はみ出し ${de.scrollWidth - W}px`)
+  // 見えている範囲の矩形。はみ出しを切る親（overflow: auto/hidden など）や画面の外に
+  // 出た部分は重なり判定から除く。spread の一覧は中でスクロールする作りで、最後の行が
+  // 一覧の下端で切れて「確定する」の行と rect 上は重なるが、見た目には重なっていない
+  const visRect = (b) => {
+    let r = b.getBoundingClientRect()
+    const cut = (o) => ({ left: Math.max(r.left, o.left), top: Math.max(r.top, o.top), right: Math.min(r.right, o.right), bottom: Math.min(r.bottom, o.bottom) })
+    for (let a = b.parentElement; a && a !== d.body; a = a.parentElement) {
+      const cs = w.getComputedStyle(a)
+      if (cs.overflowX === "visible" && cs.overflowY === "visible") continue
+      r = cut(a.getBoundingClientRect())
+      if (r.right <= r.left || r.bottom <= r.top) return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }
+    }
+    r = cut({ left: 0, top: 0, right: W, bottom: H })
+    return { ...r, width: Math.max(0, r.right - r.left), height: Math.max(0, r.bottom - r.top) }
+  }
   const rs = [...d.querySelectorAll("#game button, #card-dock button")]
     .filter((b) => b.offsetParent && getComputedStyle(b).visibility !== "hidden")
-    .map((b) => ({ b, r: b.getBoundingClientRect(), t: b.textContent.trim().slice(0, 14) }))
+    .map((b) => ({ b, r: b.getBoundingClientRect(), vr: visRect(b), t: b.textContent.trim().slice(0, 14) }))
     .filter((x) => x.r.width > 0)
   for (const x of rs) {
     if (x.r.bottom > H + 1 || x.r.right > W + 1 || x.r.top < -1) out.push(`画面外: ${x.t}`)
@@ -594,7 +609,7 @@ function audit(f) {
     // 開いた欄（メニュー・選択肢・手元の欄・トラッシュ）が下のボタンに重なるのは作りどおりなので数えない
     const layer = (b) => b.closest("#status-menu, #card-dock, #trash-panel, #tegamoto-panel, #action-buttons-container:has(#choice-options:not(.hidden))")
     if (layer(rs[i].b) !== layer(rs[j].b)) continue
-    if (overlap(rs[i].r, rs[j].r) && !rs[i].b.contains(rs[j].b) && !rs[j].b.contains(rs[i].b)) out.push(`重なり: ${rs[i].t} × ${rs[j].t}`)
+    if (overlap(rs[i].vr, rs[j].vr) && !rs[i].b.contains(rs[j].b) && !rs[j].b.contains(rs[i].b)) out.push(`重なり: ${rs[i].t} × ${rs[j].t}`)
   }
   // 盤面の区画どうしの重なり：区画（情報の行・バースト・ネクサス・スピリット・マット・中央の帯・手札）の中の末端の部品が、
   // 別の区画の部品と見えている所で重なっていたら出す（ネクサスのシンボルが名前の行にかかっていた。2026-11-25）。
@@ -643,7 +658,7 @@ function audit(f) {
     out.push(`区画の重なり: ${name(a)} × ${name(b)}`)
   }
   const sv = d.querySelector(".stepper-value")
-  if (sv) for (const x of rs) if (overlap(x.r, sv.getBoundingClientRect())) out.push(`数とボタンが重なる: ${x.t}`)
+  if (sv) for (const x of rs) if (overlap(x.vr, visRect(sv))) out.push(`数とボタンが重なる: ${x.t}`)
   return [...new Set(out)]
 }
 const issues = []
@@ -696,6 +711,14 @@ async function buildInner(scene, size, cell, head) {
     await sleep(1200)
     const c = { A: A.contentDocument, B: B.contentDocument, w: size.w, h: size.h }
     await scene.run(c)
+    // 演出の伏せ（#game.vfx-choice-defer）の最中は選択UIが透明（opacity: 0）のままで、
+    // このまま監査・撮影するとシートが空に見える。spread7 はマジック演出のキューが
+    // 終わるまで数秒かかるので、伏せが解けるまで待ってから監査する（最大20秒）。
+    // 伏せ自体は #923 の仕様（演出中に選択UIを出してネタバレしないため）で、バグではない
+    for (let t = 0; t < 20000; t += 250) {
+      if (!A.contentDocument?.getElementById("game")?.classList.contains("vfx-choice-defer")) break
+      await sleep(250)
+    }
     const found = audit(A)
     if (found.length > 0) { issues.push(`${scene.name} / ${size.name}：${found.join("、")}`); renderIssues() }
     log(found.length > 0 ? "最後まで進んだ／崩れ：" + found.join("、") : "最後まで進んだ", found.length === 0)
