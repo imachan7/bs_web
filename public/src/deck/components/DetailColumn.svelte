@@ -23,44 +23,50 @@
 <div class="col" class:mobile onclick={(e) => {
     if (mobile && !(e.target as HTMLElement).closest("button")) detail.mobile = false
 }}>
-    {#if !card}
-        <p class="hint">カードにマウスを載せると詳しく表示します</p>
-    {:else}
-        {#if detail.pinned && !mobile}
-            <div class="pin"><span><PinIcon /> 固定中</span><button type="button" onclick={unpinDetail}>固定を外す</button></div>
+    <div class="scroll">
+        {#if !card}
+            <p class="hint">カードにマウスを載せると詳しく表示します</p>
+        {:else}
+            {#if detail.pinned && !mobile}
+                <div class="pin"><span><PinIcon /> 固定中</span><button type="button" onclick={unpinDetail}>固定を外す</button></div>
+            {/if}
+            {#key card.cardId}
+                {#if art && artFailed !== art}
+                    <img class="art" src={art} alt={card.name} onerror={() => (artFailed = art)} />
+                {/if}
+            {/key}
+            <CardText {card} />
+            <div class="adjust">
+                <AdjustButtons {card} />
+                <span class="n">採用 {inDeckCount} 枚</span>
+                {#if !mobile && inDeckCount > 0}
+                    <button
+                        type="button"
+                        class="cover-btn"
+                        class:is-cover={isCover}
+                        onclick={() => updateDeckCover(deck.name, isCover ? null : card.cardId)}
+                    >{isCover ? "表紙に設定中" : "表紙にする"}</button>
+                {/if}
+            </div>
         {/if}
-        {#key card.cardId}
-            {#if art && artFailed !== art}
-                <img class="art" src={art} alt={card.name} onerror={() => (artFailed = art)} />
-            {/if}
-        {/key}
-        <CardText {card} />
-        <div class="adjust">
-            <AdjustButtons {card} />
-            <span class="n">採用 {inDeckCount} 枚</span>
-            {#if !mobile && inDeckCount > 0}
-                <button
-                    type="button"
-                    class="cover-btn"
-                    class:is-cover={isCover}
-                    onclick={() => updateDeckCover(deck.name, isCover ? null : card.cardId)}
-                >{isCover ? "表紙に設定中" : "表紙にする"}</button>
-            {/if}
-        </div>
+    </div>
+    {#if mobile}
+        <div class="foot"><button type="button" class="closebar" onclick={() => (detail.mobile = false)}>閉じる</button></div>
     {/if}
-    {#if mobile}<button type="button" class="closebar" onclick={() => (detail.mobile = false)}>閉じる</button>{/if}
 </div>
 
 <style>
-    .col { height: 100%; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
-    .col > :global(*) { flex-shrink: 0; }
-    .col.mobile { background: #1a1d2b; position: relative; }
-    .closebar { position: sticky; bottom: 0; margin-top: auto; width: 100%; height: 52px; font-size: 16px; font-weight: bold; border-radius: 10px; box-shadow: 0 -4px 12px #000a; }
+    .col { height: 100%; min-width: 0; max-width: 100%; overflow: hidden; display: flex; flex-direction: column; }
+    .scroll { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .scroll > :global(*) { flex-shrink: 0; min-width: 0; max-width: 100%; }
+    .col.mobile { background: #1a1d2b; position: relative; width: 100%; }
+    .foot { flex-shrink: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); background: #1a1d2b; border-top: 1px solid #333; }
+    .closebar { width: 100%; height: 52px; font-size: 16px; font-weight: bold; border-radius: 10px; }
     .col.mobile .adjust :global(button) { width: 44px; height: 44px; font-size: 22px; }
     .hint { color: #889; font-size: 13px; }
     .pin { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: #8fa8ff; }
     .pin button { font-size: 12px; padding: 2px 8px; }
     .art { width: 100%; max-width: 260px; align-self: center; height: auto; aspect-ratio: 675 / 985; border-radius: 8px; background: #0003; }
-    .adjust { display: flex; align-items: center; gap: 10px; }
+    .adjust { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .n { color: #8fa8ff; font-weight: bold; }
 </style>

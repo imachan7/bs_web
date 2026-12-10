@@ -11,6 +11,11 @@
 
 * { box-sizing: border-box; }
 
+html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
 body {
     margin: 0;
     font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
@@ -55,12 +60,13 @@ body {
 #topbar-title {
     display: flex;
     align-items: baseline;
-    gap: 12px;
+    flex-wrap: wrap;
     /* 狭い画面でタイトルが 375px を超えないようにする。h1・注記とも nowrap のままだと
        タイトルの最小幅が 389px になり、ページの最小幅が 405px に広がってレイアウト表示域が
        406px になる。そうなると position: fixed の共有シート（幅 100%）も 406px になって
        右端が画面の外に出る（#946 レビュー指摘） */
     min-width: 0;
+    gap: 4px 12px;
 }
 
 #topbar h1 {

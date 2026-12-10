@@ -137,6 +137,14 @@
                 {/each}
             </div>
         </div>
+        <div class="item fold pc-only">
+            <span class="label">特徴</span>
+            <div class="chips">
+                {#each FLAGS as [f, text] (f)}
+                    <button type="button" class="chip" class:active={filterFlags.has(f)} onclick={() => flip(filterFlags, f)}>{text}</button>
+                {/each}
+            </div>
+        </div>
     </div>
     <div class="row tools fold">
         <select bind:value={filters.sort} aria-label="並び順">
@@ -257,9 +265,14 @@
     .apply { background: #4a6cd4; border: 1px solid #7fa0ff; color: #fff; padding: 4px 18px; }
     .foldbtn { display: none; }
     @media (max-width: 899px) {
-        .foldbtn { display: block; flex: 1 1 100%; background: #2c3044; border: 1px solid #7fa0ff; color: #e8e8f0; padding: 8px 12px; font-size: 14px; }
+        .foldbtn { display: block; flex: 1 1 100%; background: #2c3044; border: 1px solid #7fa0ff; color: #e8e8f0; min-height: 44px; padding: 8px 12px; font-size: 14px; }
         .filters:not(.unfolded) .fold { display: none; }
+        .filters .item.pc-only { display: none; }
         .win { inset: 0; width: auto; max-height: none; border-radius: 0; border: 0; }
         .row { gap: 8px 14px; }
+        .row input { min-height: 44px; font-size: 16px; }
+        .chip { min-height: 44px; padding: 8px 12px; font-size: 14px; }
+        .chip.cost { min-width: 44px; }
+        .detailbtn, .ghost, .apply { min-height: 44px; }
     }
 </style>
