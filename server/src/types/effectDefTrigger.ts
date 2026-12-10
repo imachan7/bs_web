@@ -70,7 +70,8 @@ export type EffectDefTrigger =
               | { ownHandAtLeast: number } // 発火しないので確認も出ない
               | { bothFieldsHaveMinBpSpirit: number } // 両陣営のフィールドにそれぞれ実効BPがこの値以上のスピリットがいる
               | { battleOpponentMatches: ResolvedTargetFilter } // いま成立しているバトルの、発生源がアタッカーならブロッカー・ブロッカーならアタッカーが絞り込みに合う（AuraCondition 側は発生源でなく持ち主から見た相手側で引く）
-              | { blockedByDirectedTarget: true; battleOpponentMatches: ResolvedTargetFilter } // onBlocked 限定。このブロックが指定アタックの指定先によるもので、かつバトル相手が絞り込みに合う（BS30-X01-2 後半。指定の事実は fireTrigger の引数で運ぶ）
+              | { blockedByDirectedTarget: true } // onBlocked 限定。このブロックが指定アタックの指定先によるもの。単独でも battleOpponentMatches と組み合わせても効く（判定は条件の分岐の連なりより前で独立に行う。指定の事実は fireTrigger の引数で運ぶ）
+              | { blockedByDirectedTarget: true; battleOpponentMatches: ResolvedTargetFilter } // 同上＋バトル相手が絞り込みに合う（BS30-X01-2 後半）
               | { requirePrevAttackerCombined: true } // ターン開始でリセット
               | { ownLifeAtMost: number } // 自分のライフ
               | { selfSummonedByFushi: true } // onSummon 限定

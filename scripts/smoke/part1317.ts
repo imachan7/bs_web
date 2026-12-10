@@ -76,6 +76,15 @@ const UTRIG_ULT = vanilla("TEST-U10-UTRIG", 4, {
     type: "ultimate", levels: [{ level: 3, cores: 1, bp: 8000 }], symbol: ["ultimate"], reduction: [],
     effects: [{ id: "TEST-U10-UTRIG-e1", kind: "triggered", trigger: "onAttack", levels: [3], optional: false, action: { type: "uTrigger", count: 1, hit: [] } }],
 })
+// condition.blockedByDirectedTarget を単独（battleOpponentMatches なし）で書いた形でも
+// 判定されることの確認用（#974 レビュー。分岐の中に判定があると単独条件が素通りする）
+const DIRECTED_ONLY = vanilla("TEST-U10-DIRECTEDONLY", 3, {
+    levels: [{ level: 1, cores: 1, bp: 4000 }],
+    effects: [
+        { id: "TEST-U10-DIRECTEDONLY-e1", kind: "constraint", levels: [1], constraint: { type: "canDirectAttack", targetFilter: "any", includeUltimate: true } },
+        { id: "TEST-U10-DIRECTEDONLY-e2", kind: "triggered", trigger: "onBlocked", heading: "attack", eventTarget: "ignore", levels: [1], optional: false, condition: { blockedByDirectedTarget: true }, action: { type: "timedEffect", content: [{ type: "bp", amount: 5000 }], duration: "battle", target: "self" } },
+    ],
+})
 
 function game(seed: string): GameState {
     const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "red" })
@@ -254,6 +263,30 @@ console.log("=== X01-2 後半 動かない：指定先が場を離れて通常�
     assert(act(s, "p1", { type: "pass" }) === null, "攻撃側パス")
     assert(act(s, "p2", { type: "block", instanceId: other.instanceId }) === null, "別の相手アルティメットがブロックする")
     assert(effectiveBp(s, "p1", x01) === before, "指定先によるブロックではないのでBP+15000は付かない")
+}
+console.log("=== blockedByDirectedTarget 単独：指定先にブロックされたときだけ付く（通常ブロックでは付かない） ===")
+{
+    const s = game("u10-directed-only-directed")
+    const atk = put(s, "p1", DIRECTED_ONLY, 1) // BP4000
+    const target = put(s, "p2", SP3, 1)
+    const before = effectiveBp(s, "p1", atk)
+    s.phase = "attack"
+    assert(act(s, "p1", { type: "attack", instanceId: atk.instanceId, targetSpiritInstanceId: target.instanceId }) === null,
+        "相手スピリットを指定してアタックする")
+    assert(s.battle?.blockerInstanceId === target.instanceId, "指定したスピリットがブロックする")
+    assert(effectiveBp(s, "p1", atk) === before + 5000, "単独条件でも指定先によるブロックでBP+5000")
+}
+{
+    const s = game("u10-directed-only-normal")
+    const atk = put(s, "p1", DIRECTED_ONLY, 1)
+    const blocker = put(s, "p2", SP3, 1)
+    const before = effectiveBp(s, "p1", atk)
+    s.phase = "attack"
+    assert(act(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "指定せず通常アタックする")
+    assert(act(s, "p2", { type: "pass" }) === null, "防御側パス")
+    assert(act(s, "p1", { type: "pass" }) === null, "攻撃側パス")
+    assert(act(s, "p2", { type: "block", instanceId: blocker.instanceId }) === null, "相手スピリットがブロックする")
+    assert(effectiveBp(s, "p1", atk) === before, "単独条件でも指定していないブロックではBP+5000は付かない")
 }
 
 console.log("=== CP14X15-1/CP14X16-1 動く：コスト7以下のアルティメットの召喚条件を無視（コスト8は不可） ===")

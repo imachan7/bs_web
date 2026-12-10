@@ -308,6 +308,15 @@ export function fireTrigger(
             // 26系【地鳴】の『アタック中』窓: selfがこのバトルのアタッカーのときだけ発火
             if (state.battle?.attackerInstanceId !== selfInstance.instanceId) return false
         }
+        // blockedByDirectedTarget（onBlocked 限定。BS30-X01-2 後半）は、ほかの軸と組み合わせても
+        // 単独で書いても効くよう、条件の分岐の連なりより前に独立して判定する。
+        // 指定先が場を離れて通常のアタックに戻った場合は directed が立たないので付かない
+        if (
+            effect.condition !== undefined &&
+            typeof effect.condition === "object" &&
+            "blockedByDirectedTarget" in effect.condition &&
+            blockedByDirectedTarget !== true
+        ) return false
         if (effect.condition && typeof effect.condition === "object") {
             if ("opponentNexusColorsAtLeast" in effect.condition) {
                 // 溶海竜プレシオスLv3：持ち主から見て相手フィールドのネクサスの色数（重複除く）が
@@ -406,9 +415,6 @@ export function fireTrigger(
                     state.players[p].field.spirits.some((sp) => effectiveBp(state, p, sp) >= min)
                 if (!has("p1") || !has("p2")) return false
             } else if ("battleOpponentMatches" in effect.condition) {
-                // 指定アタックの指定先にブロックされたときだけ（BS30-X01-2 後半）。
-                // 指定先が場を離れて通常のアタックに戻った場合は directed が立たないので付かない
-                if ("blockedByDirectedTarget" in effect.condition && blockedByDirectedTarget !== true) return false
                 const battle = state.battle
                 if (!battle) return false
                 const otherId =
