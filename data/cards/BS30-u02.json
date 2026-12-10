@@ -1,0 +1,806 @@
+[
+ {
+  "cardId": "BS30-001",
+  "name": "生還者リューマン・ファルコ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "ultimate"
+  ],
+  "family": [
+   "護将",
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nお互いのデッキは破棄されず、このスピリットは相手の効果で破壊されない。\nLv2【スピリットソウル：赤】\n自分がアルティメットカードを召喚するとき、このスピリットに[赤](赤のシンボル1つ)を追加する。",
+  "effects": [
+   {
+    "id": "BS30-001-e1",
+    "kind": "globalConstraint",
+    "levels": [
+     1,
+     2
+    ],
+    "constraint": {
+     "type": "noDeckMill"
+    }
+   },
+   {
+    "id": "BS30-001-e2",
+    "kind": "immunityGrant",
+    "levels": [
+     1,
+     2
+    ],
+    "target": "self",
+    "against": "destroy"
+   },
+   {
+    "id": "BS30-001-e3",
+    "kind": "symbolWhenSummoning",
+    "levels": [
+     2
+    ],
+    "color": "red",
+    "count": 1,
+    "pick": {
+     "cardType": "ultimate"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS30-002",
+  "name": "調査員オッザニア",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "竜人",
+   "調査員"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「調査員」を持つ自分のスピリットがアタックしたとき、そのスピリットをBP+3000する。\nその後、自分の手札が4枚以下のとき、自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "BS30-002-e1",
+    "kind": "fieldEvent",
+    "event": "anySpiritAttacked",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "subjectSide": "own",
+    "subjectFilter": {
+     "kinds": [
+      "spirit"
+     ],
+     "family": "調査員"
+    },
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "bp",
+         "amount": 3000
+        }
+       ],
+       "duration": "battle",
+       "target": "self"
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": "ownHand",
+        "atMost": 4
+       },
+       "then": {
+        "type": "draw",
+        "count": 1
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS30-003",
+  "name": "刃毛竜ユーティラヌス",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\n系統：「武竜」を持つ自分のスピリットがいる間、さらに、このスピリットをBP+5000する。",
+  "effects": [
+   {
+    "id": "BS30-003-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 1
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": {
+         "ownSpirits": {
+          "family": "武竜"
+         }
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "timedEffect",
+        "whileEntry": true,
+        "content": [
+         {
+          "type": "bp",
+          "amount": 5000
+         }
+        ],
+        "duration": "battle",
+        "target": "self"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS30-005",
+  "name": "神剣龍ファルシオン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "blue",
+   "ultimate"
+  ],
+  "family": [
+   "剣使",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n自分の手札/デッキにある[大剣聖イーグレン]と[究極輝神アルティメット・オーバーレイ]すべてをコスト4にする。\nLv1･Lv2･Lv3『自分のアタックステップ』\n系統：「剣使」を持つ自分のアルティメットがアタックしたとき、そのアルティメットのBP以下の相手のアルティメット1体を破壊する。\n【合体時】Lv2･Lv3『このスピリットの合体アタック時』\nBP7000以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BS30-005-e1a",
+    "kind": "costMod",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "mode": "set",
+    "setTo": 4,
+    "nameContains": "大剣聖イーグレン",
+    "zones": [
+     "hand",
+     "deck"
+    ]
+   },
+   {
+    "id": "BS30-005-e1b",
+    "kind": "costMod",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "mode": "set",
+    "setTo": 4,
+    "nameContains": "究極輝神アルティメット・オーバーレイ",
+    "zones": [
+     "hand",
+     "deck"
+    ]
+   },
+   {
+    "id": "BS30-005-e2",
+    "kind": "fieldEvent",
+    "event": "anySpiritAttacked",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "subjectSide": "own",
+    "subjectFilter": {
+     "kinds": [
+      "ultimate"
+     ],
+     "family": "剣使"
+    },
+    "action": {
+     "type": "destroy",
+     "side": "opponent",
+     "count": 1,
+     "filter": {
+      "maxBp": "subjectBp",
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS30-005-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 7000
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS30-006",
+  "name": "リューマン・ケーニッヒ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 10,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "ultimate",
+   "ultimate",
+   "ultimate"
+  ],
+  "family": [
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 17000
+   }
+  ],
+  "symbol": [
+   "red",
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP12000以下の相手のスピリット1体と、BP20000以下の相手のアルティメット1体と、相手のネクサス1つを破壊する。\nLv1･Lv2･Lv3\nこのスピリットは、相手の効果ではフィールドから手札/デッキに戻らない。\nLv2･Lv3『自分のアタックステップ』\nこのスピリット以外の系統：「竜人」を持つ自分のスピリット/アルティメット1体につき、このスピリットをBP+10000する。",
+  "effects": [
+   {
+    "id": "BS30-006-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "maxBp": 12000
+       }
+      },
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "kinds": [
+         "ultimate"
+        ],
+        "maxBp": 20000
+       }
+      },
+      {
+       "type": "destroy",
+       "nexus": "only",
+       "count": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS30-006-e2",
+    "kind": "immunityGrant",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "target": "self",
+    "against": "bounce",
+    "toDeck": true
+   },
+   {
+    "id": "BS30-006-e3",
+    "kind": "aura",
+    "levels": [
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amountPer": 10000,
+     "counter": {
+      "ownSpiritsMatching": {
+       "kinds": [
+        "spirit",
+        "ultimate"
+       ],
+       "family": "竜人"
+      },
+      "otherThanTarget": true
+     },
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "own"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS30-040",
+  "name": "調査員見習いロロ",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [],
+  "family": [
+   "放浪者",
+   "調査員"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにある、[調査員見習いロロ]以外の系統：「調査員」を持つ赤/紫/緑/白/黄/青のスピリットカード1枚ずつか、[究極なる女王アンターク]1枚を手札に戻す。\nLv1･Lv2･Lv3\nこのスピリットのシンボルは紫/緑/白/黄/青としても扱う。",
+  "effects": [
+   {
+    "id": "BS30-040-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "chooseActionMode",
+     "modes": [
+      {
+       "label": "系統：「調査員」を持つスピリットカード1枚ずつを手札に戻す",
+       "actions": [
+        {
+         "type": "moveCards",
+         "from": "trash",
+         "count": 6,
+         "upTo": true,
+         "dest": "hand",
+         "pick": {
+          "cardType": "spirit",
+          "family": "調査員",
+          "nameExcludes": "調査員見習いロロ",
+          "distinctColors": true
+         }
+        }
+       ]
+      },
+      {
+       "label": "[究極なる女王アンターク]1枚を手札に戻す",
+       "actions": [
+        {
+         "type": "moveCards",
+         "from": "trash",
+         "count": 1,
+         "dest": "hand",
+         "pick": {
+          "name": "究極なる女王アンターク"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS30-040-e2",
+    "kind": "colorAs",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "colors": [
+     "purple",
+     "green",
+     "white",
+     "yellow",
+     "blue"
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "BS30-041",
+  "name": "炎の剣聖リューマン・ソードウィング",
+  "type": "ultimate",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "ultimate"
+  ],
+  "family": [
+   "次代",
+   "剣使",
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4･Lv5\n系統：「竜人」を持つ自分のアルティメットカードの召喚条件を無視する。\n自分の赤のアルティメットの究極シンボルすべてを赤のシンボルとしても扱う。\n【合体時】【Uトリガー】Lv4･Lv5『このアルティメットのバトル時』\nUトリガーがヒットしたとき、BP10000以下の相手のスピリット1体を破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS30-041-e1",
+    "kind": "summonConditionIgnore",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "familyFilter": "竜人"
+   },
+   {
+    "id": "BS30-041-e2",
+    "kind": "ultimateSymbolAs",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "color": "red",
+    "colorFilter": "red"
+   },
+   {
+    "id": "BS30-041-e3",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "levels": [
+     4,
+     5
+    ],
+    "whileCombined": true,
+    "optional": false,
+    "eventTarget": "ignore",
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "maxBp": 10000
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS30-042",
+  "name": "リューマン・ソードブレイカー",
+  "type": "ultimate",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "ultimate"
+  ],
+  "family": [
+   "次代",
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 11000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 17000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4･Lv5『このアルティメットの召喚時』\n相手の合体スピリット/合体アルティメットのブレイヴ1つを破壊する。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットのBP以下の相手のスピリット1体を破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+  "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+  "summonCondition": {
+   "count": {
+    "ownSpirits": {
+     "cost": {
+      "min": 1
+     }
+    }
+   },
+   "atLeast": 1
+  },
+  "effects": [
+   {
+    "id": "BS30-042-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     3,
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroyBrave",
+     "hostKinds": [
+      "spirit",
+      "ultimate"
+     ]
+    }
+   },
+   {
+    "id": "BS30-042-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     4,
+     5
+    ],
+    "optional": false,
+    "action": {
+     "type": "uTrigger",
+     "count": 1,
+     "hit": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "maxBp": "selfBp"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ }
+]

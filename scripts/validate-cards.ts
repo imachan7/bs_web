@@ -222,7 +222,7 @@ function checkLentEffects(
 // costMod の mode:"set"（コスト置換。BS05 パントマイスター／ゴッドスピード／BS10-059フォート・ゴレム）の検査。
 //
 // 加算側（costModTotal）は colorFilter / cardType / side / phaseTurn / condition:{ownFamilyCountAtLeast} を見るが、
-// 置換側（costSetOverride）が見るのは levels / familyFilter / keywordFilter / costFilter と、
+// 置換側（costSetOverride）が見るのは levels / familyFilter / keywordFilter / costFilter / nameContains / cardTypeFilter / zones と、
 // scope:"self" のときだけの condition:{ownNexusAtLeast} だけ。
 // 同じ kind に両方のフィールドが同居できる型なので、置換に加算側のフィルタを書くと
 // **絞り込みが無言で無視され、全カードに置換が適用される**（エラーも出ない）。

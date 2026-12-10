@@ -287,7 +287,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             }
             // placeCores が付いていれば、置くコアの選択待ちで pay:"cost" のコストと余分は払い済み（summonCores.ts）
             const maintain = hostId !== undefined ? 0 : action.placeCores ?? summonMinCores(state, owner, card)
-            const fullCost = action.pay === "cost" ? effectiveCost(state, owner, card, false, [], false, false) : 0
+            const fullCost = action.pay === "cost" ? effectiveCost(state, owner, card, false, [], false, false, false, "deck") : 0
             const cost = action.placeCores !== undefined ? 0 : fullCost
             if (action.surchargePrepaid) state.summonSurchargePaid = owner
             const owed = action.pay === "cost" ? fullCost : surchargeOwed(state, owner, card, true)

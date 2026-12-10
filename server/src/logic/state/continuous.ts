@@ -631,6 +631,8 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     noteCoverage(effect, "ultimateSymbolAs")
                     for (const target of player.field.ultimates) {
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
+                        // colorFilter（BS30-041-3「自分の赤のアルティメット」）：対象の今の色で見る（colorAs の付与も含む。対象の絞りは matchesTarget の color と同じ見方）
+                        if (effect.colorFilter !== undefined && !instColors(target).includes(effect.colorFilter)) continue
                         if (!target.ultimateSymbolAsContinuous) target.ultimateSymbolAsContinuous = []
                         if (!target.ultimateSymbolAsContinuous.includes(effect.color)) target.ultimateSymbolAsContinuous.push(effect.color)
                     }
