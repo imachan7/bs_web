@@ -220,7 +220,10 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             }
             const causeInfo = event === "opponentSpiritExhaustedByOwnSpiritEffect"
                 ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
-                : placedInfo
+                // exhaustedBy（BS30-039-1【強襲】で疲労したとき）は疲労の原因を渡す
+                : entry["exhaustedBy"] !== undefined
+                  ? { cause: entry["exhaustedBy"] as never }
+                  : placedInfo
             fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
                 s.players.p2.field.spirits[0]?.instanceId, undefined, causeInfo)
             // 選択待ちは先頭で解消する
