@@ -138,8 +138,12 @@ const SCENES = [
       await play(c, "BS16-X03", "召喚")
       await waitSel(c.A, "#choice-options .core-alloc")
       for (let i = 0; i < 2; i++) await clickSel(c.A, "#my-spirits .card.targetable", 400)
-      await clickSel(c.A, "#choice-options [data-alloc-toggle]", 400)
-      await clickSel(c.A, '#choice-options [data-alloc]:not([data-alloc="reserve"])[data-delta="-1"]', 300)
+      // PC は最初から広げて出す（renderer.ts）ので、たたむ／広げるのボタンは見えない。見えているときだけ押す
+      if ([...c.A.querySelectorAll("#choice-options [data-alloc-toggle]")].some(vis)) await clickSel(c.A, "#choice-options [data-alloc-toggle]", 400)
+      // PC は置き先ごとの −／＋ が場のカードの上に出る（欄の中の行は出ない）ので、欄に限らず押せる − を探す
+      const minus = [...c.A.querySelectorAll('[data-alloc]:not([data-alloc="reserve"])[data-delta="-1"]')].find((e) => vis(e) && !e.disabled)
+      if (!minus) throw new Error("置いたコアを戻す − が見つからない")
+      minus.click(); await sleep(300)
       for (let i = 0; i < 2; i++) await clickSel(c.A, '#choice-options [data-alloc="reserve"][data-delta="1"]', 300)
     },
   },
@@ -230,7 +234,8 @@ const SCENES = [
   {
     id: "trash", name: "14 トラッシュを開いた",
     board: () => ({ me: base({ trashCards: [GRIP, GRIP, "SD06-001", LAMP] }), opp: base({ trashCards: [GRIP] }) }),
-    run: async (c) => clickSel(c.A, isMobile(c) ? "#mat-trash-self" : "#btn-toggle-trash"),
+    // PC の新テーマでは上の「トラッシュ」ボタン（#btn-toggle-trash）は出ず、マットのトラッシュの枠を押して開く
+    run: async (c) => clickSel(c.A, "#mat-trash-self"),
   },
   // 相手のデッキを破棄する（マジックドリル：相手の手札1枚につき1枚）。破棄したカードの欄は、選ぶ場面の前後で動かず上に出たまま
   {
@@ -406,7 +411,7 @@ const SCENES = [
     run: async (c) => {
       await press(c.A, "アタックステップへ")
       await pressOpt(c.A, "発動する")
-      await waitSel(c.A, "#choice-options .stepper")
+      await waitSel(c.A, "#choice-options .stepper-row")
       await find(c.A, "やめる")
     },
   },
@@ -430,8 +435,14 @@ const SCENES = [
       opp: base(),
     }),
     run: async (c) => {
-      if (isMobile(c)) await clickSel(c.A, '#hand .card[data-card-id="BS14-092"]')
-      await press(c.A, "バーストセット")
+      if (isMobile(c)) {
+        await clickSel(c.A, '#hand .card[data-card-id="BS14-092"]')
+        // スマホでは手札のバッジは押せない（pointer-events: none）ので、下の欄のボタンを押す。
+        // 文言だけで探すとバッジの方を押してしまい、欄が閉じるだけで確認が出ない
+        ;(await find(c.A, "バーストセット", "#card-dock-buttons button")).click(); await sleep(650)
+      } else {
+        await press(c.A, "バーストセット")
+      }
       await find(c.A, "はい（セットし直す）")
     },
   },
@@ -495,6 +506,14 @@ const SCENES = [
     run: async (c) => {
       c.A.querySelector('#my-spirits .card[data-card-id="BS30-X06"]')?.click(); await sleep(500)
       c.A.querySelector("#card-dock-braves .dock-brave-name")?.click(); await sleep(800)
+    },
+  },
+  {
+    id: "braveHover", name: "合体したスピリットにカーソルを乗せた（PC。説明が操作ボタンに重ならない）",
+    board: () => SCENES.find((x) => x.id === "brave6").board(),
+    run: async (c) => {
+      const card = c.A.querySelector('#my-spirits .card[data-card-id="BS30-X06"]')
+      card?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); await sleep(600)
     },
   },
   {
