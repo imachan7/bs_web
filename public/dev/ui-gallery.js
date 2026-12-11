@@ -509,6 +509,14 @@ const SCENES = [
     },
   },
   {
+    id: "braveHover", name: "合体したスピリットにカーソルを乗せた（PC。説明が操作ボタンに重ならない）",
+    board: () => SCENES.find((x) => x.id === "brave6").board(),
+    run: async (c) => {
+      const card = c.A.querySelector('#my-spirits .card[data-card-id="BS30-X06"]')
+      card?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); await sleep(600)
+    },
+  },
+  {
     id: "fix865_7", name: "865-7 2体合体の「カード全体」表示（スマホでずれない）",
     board: () => {
       const side = () => base({ field: { spirits: [
