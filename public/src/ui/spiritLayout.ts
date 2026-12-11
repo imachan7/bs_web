@@ -52,6 +52,8 @@ function clear(zone: HTMLElement): void {
         e.style.marginRight = ""
         e.style.zoom = ""
     }
+    zone.style.paddingTop = ""
+    zone.style.paddingBottom = ""
     delete zone.dataset.rows
     delete zone.dataset.above
     delete zone.dataset.below
@@ -125,10 +127,57 @@ const lastZoneLayout = new Map<string, SavedZoneLayout>()
 // 縮める率は体数の規則に掛ける（CSS の zoom に掛けた値を各カードの style に入れる）。外形はカードと、枠の外へ出る部品（ブレイヴ・コストの丸・3枚以上の札）で取る
 const OVERHANG = ":scope > .brave-combined-box > .brave-combined, :scope > .cost-badge, :scope > .brave-stack-badge"
 const MIN_FIT = 0.4
-const lastPcFit = new Map<string, number>()
+interface PcFit { fit: number; padTop: string; padBottom: string }
+const lastPcFit = new Map<string, PcFit>()
 
 function setPcFit(cards: HTMLElement[], base: Map<HTMLElement, number>, fit: number): void {
     for (const el of cards) el.style.zoom = fit < 1 ? String(Math.round(base.get(el)! * fit * 1000) / 1000) : ""
+}
+
+interface Box { left: number; top: number; right: number; bottom: number }
+function outline(cards: HTMLElement[]): Box {
+    const b = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
+    for (const el of cards) {
+        for (const part of [el, ...el.querySelectorAll<HTMLElement>(OVERHANG)]) {
+            const r = part.getBoundingClientRect()
+            if (r.width === 0 && r.height === 0) continue
+            b.left = Math.min(b.left, r.left)
+            b.top = Math.min(b.top, r.top)
+            b.right = Math.max(b.right, r.right)
+            b.bottom = Math.max(b.bottom, r.bottom)
+        }
+    }
+    return b
+}
+
+// 上下のはみ出しは、縮めてもほとんど減らない（ブレイヴはカードの上の端から外へ出ていて、カードを縮めても外へ出る端の位置があまり動かない。
+// #1044 のレビュー）。反対側に空きがあれば、欄の上（下）の余白を足して並びをずらす。カードは欄の中で縦の真ん中に寄るので、
+// 足した余白の半分しか動かない。足した量と実際に動いた量の比を測り、足りない分をその比で足す
+function shiftInto(zone: HTMLElement, cards: HTMLElement[], room: Box): Box {
+    zone.style.paddingTop = ""
+    zone.style.paddingBottom = ""
+    const cs = getComputedStyle(zone)
+    const pad = { top: px(cs.paddingTop), bottom: px(cs.paddingBottom) }
+    let b = outline(cards)
+    let per = 1 // 余白 1px あたりに動く量
+    for (let i = 0; i < 4; i++) {
+        const over = room.top - b.top
+        const under = b.bottom - room.bottom
+        // 下へずらす量（正）・上へずらす量（負）。反対側の空きを超えては動かさない
+        const move = over > 0.5 && under < -0.5 ? Math.min(over, -under) : under > 0.5 && over < -0.5 ? -Math.min(under, -over) : 0
+        if (move === 0) break
+        const add = Math.abs(move) / per
+        if (move > 0) pad.top += add
+        else pad.bottom += add
+        zone.style.paddingTop = `${pad.top}px`
+        zone.style.paddingBottom = `${pad.bottom}px`
+        const next = outline(cards)
+        const moved = Math.abs(next.top - b.top)
+        b = next
+        if (moved < 0.1) break // 余白で動かない並び（欄の高さが足りない）なら縮めるほうに任せる
+        per = moved / add
+    }
+    return b
 }
 
 function fitPcZone(zone: HTMLElement, id: string, items: HTMLElement[]): void {
@@ -139,47 +188,32 @@ function fitPcZone(zone: HTMLElement, id: string, items: HTMLElement[]): void {
         return
     }
     const base = new Map(cards.map((el) => [el, px(getComputedStyle(el).zoom) || 1] as const))
-    // 消えるカードの席が残っている間は率を変えない（演出の途中で残りのカードの大きさが変わらないように。#1006 と同じ考え）
+    // 消えるカードの席が残っている間は率と余白を変えない（演出の途中で残りのカードの大きさや位置が変わらないように。#1006 と同じ考え）
     const hasLeaveSlot = items.some((el) => el.classList.contains("leave-slot") || el.classList.contains("leave-hold"))
-    const keptFit = hasLeaveSlot ? lastPcFit.get(id) : undefined
-    if (keptFit !== undefined) {
-        setPcFit(cards, base, keptFit)
+    const kept = hasLeaveSlot ? lastPcFit.get(id) : undefined
+    if (kept !== undefined) {
+        setPcFit(cards, base, kept.fit)
+        zone.style.paddingTop = kept.padTop
+        zone.style.paddingBottom = kept.padBottom
         return
     }
     // カーソルを載せたカードの持ち上げ（translate）で外形が数px変わり、描き直しのたびに率が揺れないよう、測る間だけ外す
     const translates = cards.map((el) => el.style.translate)
     for (const el of cards) el.style.translate = "none"
     const z = zone.getBoundingClientRect()
-    const cs = getComputedStyle(zone)
     // 使えるのは欄の枠の内側（余白を含む）。端数で1px出ないよう2px残す
     const room = { left: z.left + zone.clientLeft + 2, top: z.top + zone.clientTop + 2, right: z.left + zone.clientLeft + zone.clientWidth - 2, bottom: z.top + zone.clientTop + zone.clientHeight - 2 }
-    // カードは横も縦も欄の中央に寄せて並ぶので、縮めると外形はその中心に向かって縮む
-    const cx = (room.left + room.right) / 2
-    const cy = z.top + zone.clientTop + px(cs.paddingTop) + (zone.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom)) / 2
+    const inside = (b: Box): boolean => b.left >= room.left && b.top >= room.top && b.right <= room.right && b.bottom <= room.bottom
+    // 並び方（真ん中寄せ・上寄せ）を仮定せず、縮めるたびに外形を測り直して確かめる。0.05 刻みにして、測った値の端数で描き直しごとに率が変わらないようにする
     let fit = 1
-    // 間隔（gap）と余白は縮まないので、1回で入りきらなければ測り直して詰める
-    for (let i = 0; i < 4; i++) {
-        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
-        for (const el of cards) {
-            for (const part of [el, ...el.querySelectorAll<HTMLElement>(OVERHANG)]) {
-                const r = part.getBoundingClientRect()
-                if (r.width === 0 && r.height === 0) continue
-                left = Math.min(left, r.left)
-                top = Math.min(top, r.top)
-                right = Math.max(right, r.right)
-                bottom = Math.max(bottom, r.bottom)
-            }
-        }
-        const ratio = (space: number, need: number): number => (need > space && need > 0 ? space / need : 1)
-        const step = Math.min(ratio(cx - room.left, cx - left), ratio(room.right - cx, right - cx), ratio(cy - room.top, cy - top), ratio(room.bottom - cy, bottom - cy))
-        if (step >= 1) break
-        // 0.01 刻みで切り下げる（測った値の端数で描き直しごとに率が変わらないように）
-        fit = Math.max(MIN_FIT, Math.floor(fit * step * 100) / 100)
+    let b = shiftInto(zone, cards, room)
+    while (!inside(b) && fit > MIN_FIT) {
+        fit = Math.max(MIN_FIT, Math.round((fit - 0.05) * 100) / 100)
         setPcFit(cards, base, fit)
-        if (fit === MIN_FIT) break
+        b = shiftInto(zone, cards, room)
     }
     cards.forEach((el, i) => { el.style.translate = translates[i]! })
-    lastPcFit.set(id, fit)
+    lastPcFit.set(id, { fit, padTop: zone.style.paddingTop, padBottom: zone.style.paddingBottom })
 }
 
 export function layoutSpirits(): void {
