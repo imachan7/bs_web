@@ -1,7 +1,6 @@
 <script lang="ts">
     import type { CardData, CardType } from "../../../../server/src/type"
     import { CARD_TYPE_LABELS } from "../../../../data/constants"
-    import { artEpoch } from "../state/artEpoch.svelte"
     import PoolTile from "./PoolTile.svelte"
 
     let { type, cards, total }: { type: CardType; cards: CardData[]; total: number } = $props()
@@ -11,11 +10,9 @@
 <section>
     <h3>{CARD_TYPE_LABELS[type]}　{total}枚</h3>
     <div class="grid">
-        {#key artEpoch.n}
-            {#each cards as card (card.cardId)}
-                <PoolTile {card} size="md" area="deck" />
-            {/each}
-        {/key}
+        {#each cards as card (card.cardId)}
+            <PoolTile {card} size="md" area="deck" />
+        {/each}
     </div>
 </section>
 
