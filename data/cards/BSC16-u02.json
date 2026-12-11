@@ -1,0 +1,797 @@
+[
+ {
+  "cardId": "BSC16-009",
+  "name": "ノア・フルール",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「ノア・フルール」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2･Lv3『自分のアタックステップ』\nこのスピリット以外の系統：「衣装」を持つ自分の「ノア・フルール」すべてに黄シンボル1つを追加する。",
+  "effects": [
+   {
+    "id": "BSC16-009-e1",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "alsoFrom": "tegamoto",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "ノア・フルール",
+        "summonedBy": "onstage"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "BSC16-009-e2",
+    "kind": "symbolAddGrant",
+    "levels": [
+     2,
+     3
+    ],
+    "target": "ownAll",
+    "filter": {
+     "family": "衣装",
+     "nameContains": "ノア・フルール",
+     "excludeSelf": true
+    },
+    "color": "yellow",
+    "count": 1,
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-X01",
+  "name": "［超神星アイドル］ノア・フルール",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のライフが5以下のとき、ボイドからコア1個を自分のライフに置き、相手のスピリット1体を手札に戻す。\nLv3『このスピリットのアタック時』\nカード名の異なる系統：「衣装」を持つ自分のスピリットが3体以上いるとき、このスピリットに黄のシンボル1つを追加する。",
+  "effects": [
+   {
+    "id": "BSC16-X01-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "condition": {
+     "ownLifeAtMost": 5
+    },
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "placeCores",
+       "from": "void",
+       "to": "life",
+       "count": 1
+      },
+      {
+       "type": "return",
+       "to": "hand",
+       "count": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC16-X01-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3
+    ],
+    "optional": false,
+    "condition": {
+     "ownFamilyNameKindsAtLeast": {
+      "family": "衣装",
+      "count": 3
+     }
+    },
+    "action": {
+     "type": "timedEffect",
+     "target": "self",
+     "duration": "battle",
+     "content": [
+      {
+       "type": "symbolAdd",
+       "color": "yellow",
+       "count": 1
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-010",
+  "name": "ヒルダ・マーガレット",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 0,
+  "reduction": [],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "team": [
+   "アブソリューツ"
+  ],
+  "effect": "【チーム：アブソリューツ】\nLv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「ヒルダ・マーガレット」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "BSC16-010-e1",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "alsoFrom": "tegamoto",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "ヒルダ・マーガレット",
+        "summonedBy": "onstage"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-011",
+  "name": "［パペットアイドル］ヒルダ・マーガレット",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "team": [
+   "アブソリューツ"
+  ],
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2『このスピリットの召喚時』\n【オンステージ】で召喚されたとき、【アブソリューツ】を持つ自分のスピリット2体を回復させる。\nLv2『このスピリットのアタック時』\n自分のデッキを上から1枚オープンする。\nそのカードが【アブソリューツ】を持つコスト5以下のスピリットカードのとき、コストを支払わずに召喚できる。\n召喚しない、または、他のカードのときはデッキの下に戻す。",
+  "effects": [
+   {
+    "id": "BSC16-011-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "condition": {
+     "summonedBy": "onstage"
+    },
+    "action": {
+     "type": "refresh",
+     "count": 2,
+     "filter": {
+      "team": "アブソリューツ"
+     }
+    }
+   },
+   {
+    "id": "BSC16-011-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 1
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "summon",
+       "pick": {
+        "cardType": "spirit",
+        "team": "アブソリューツ",
+        "cost": {
+         "max": 5
+        }
+       },
+       "optional": true
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "deckBottom"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-012",
+  "name": "デリス・ペルティオ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 1,
+  "reduction": [],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "team": [
+   "アブソリューツ"
+  ],
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「デリス・ペルティオ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "BSC16-012-e1",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "alsoFrom": "tegamoto",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "デリス・ペルティオ",
+        "summonedBy": "onstage"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-013",
+  "name": "［アイドル七将］デリス・ペルティオ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "team": [
+   "アブソリューツ"
+  ],
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n【アブソリューツ】を持つ自分のスピリットが3体以上いるとき、相手のスピリットのコア1個を相手のリザーブに置く。\nLv2･Lv3『相手のアタックステップ』\n【アブソリューツ】を持つ自分のスピリットが相手によって破壊されたとき、自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "BSC16-013-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "condition": {
+     "ownTeamAtLeast": {
+      "team": "アブソリューツ",
+      "count": 3
+     }
+    },
+    "action": {
+     "type": "removeCores",
+     "count": 1,
+     "target": "spread"
+    }
+   },
+   {
+    "id": "BSC16-013-e2",
+    "kind": "fieldEvent",
+    "event": "ownSpiritDestroyed",
+    "levels": [
+     2,
+     3
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "byOpponentOnly": true,
+    "subjectFilter": {
+     "team": "アブソリューツ"
+    },
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-014",
+  "name": "ミリア・サンデー",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "team": [
+   "アブソリューツ"
+  ],
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札1枚を破棄することで、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「ミリア・サンデー」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "BSC16-014-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "moveCards",
+      "from": "hand",
+      "dest": "trash",
+      "count": 1
+     },
+     "then": {
+      "type": "draw",
+      "count": 1
+     }
+    }
+   },
+   {
+    "id": "BSC16-014-e2",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "alsoFrom": "tegamoto",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "ミリア・サンデー",
+        "summonedBy": "onstage"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-015",
+  "name": "［アイドル三巨頭］ミリア・サンデー",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "team": [
+   "アブソリューツ"
+  ],
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンする。\nその中の系統：「私服」を持つスピリットカード1枚をコストを支払わずに召喚できる。\n残ったカードはデッキの下に好きな順番で戻す。\nLv3『自分のアタックステップ』\n【アブソリューツ】を持つ自分のスピリットがアタックしたとき、相手は、相手のフィールドのコア1個を相手のトラッシュに置かなければブロックできない。",
+  "effects": [
+   {
+    "id": "BSC16-015-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 3
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "summon",
+       "pick": {
+        "cardType": "spirit",
+        "family": "私服"
+       },
+       "optional": true
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "deckBottom"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC16-015-e2",
+    "kind": "fieldEvent",
+    "event": "anySpiritAttacked",
+    "levels": [
+     3
+    ],
+    "ownOnly": true,
+    "subjectFilter": {
+     "team": "アブソリューツ"
+    },
+    "phase": "attack",
+    "turn": "own",
+    "selfMode": "source",
+    "attackerAsTarget": true,
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "side": "own",
+     "filter": {
+      "team": "アブソリューツ"
+     },
+     "duration": "battle",
+     "content": [
+      {
+       "type": "blockCost",
+       "cost": "fieldCoreToTrash",
+       "count": 1
+      }
+     ]
+    }
+   }
+  ]
+ }
+]
