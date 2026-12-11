@@ -222,6 +222,12 @@
     "phaseTurn": {
      "phase": "main",
      "turn": "own"
+    },
+    "summonedPick": {
+     "cardType": [
+      "spirit",
+      "brave"
+     ]
     }
    }
   ]
