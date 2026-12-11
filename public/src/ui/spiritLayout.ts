@@ -186,7 +186,7 @@ export function layoutSpirits(): void {
             lastZoneLayout.set(id, { rowOf, edgeMargin, vscroll })
         }
 
-        const hasLeaveSlot = items.some((el) => el.classList.contains("leave-slot"))
+        const hasLeaveSlot = items.some((el) => el.classList.contains("leave-slot") || el.classList.contains("leave-hold"))
         const saved = hasLeaveSlot ? lastZoneLayout.get(id) : undefined
         if (saved) {
             const byRow = new Map<number, HTMLElement[]>()
