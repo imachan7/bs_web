@@ -5,14 +5,14 @@ import { battlers } from "../../../../shared/rules/level"
 import { requestActivationConfirm } from "../targeting"
 import { markPayConfirmed, unpayableLine } from "../actions/pay"
 import { negateBurstActivation } from "../burstNegate"
-import { withBurstEventCount, withEventCards } from "../eventCards"
+import { withBurstEventCount, withBurstSummonSourceType, withEventCards } from "../eventCards"
 import { burstActivationFee, burstFeeUnpayable, payBurstActivationFee } from "../burstActivationFee"
 import { withEffectTax } from "../effectTax"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { announceBurstMagicEffect } from "./burstMagicEffect"
 import { emitEvent, hasBurstMagicFreeEffect, resolveAction } from "../EffectModules"
 import { anyWaiting } from "../../../../shared/rules/waiting"
-import type { CardInstance, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
+import type { CardInstance, CardType, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
 import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
@@ -347,7 +347,7 @@ export function finishSummonEffect(state: GameState): void {
     // 「相手の『召喚時』発揮後」は、アルティメットの召喚時には発動しない（B9）。lastOpponentSummonEffect も立てない
     if (src.cardId !== undefined && getCard(src.cardId).type === "ultimate") return
     if (src.cardId !== undefined && src.level !== undefined) state.lastOpponentSummonEffect = { cardId: src.cardId, level: src.level }
-    fireFieldEventTriggers(state, opponentOf(src.pid), "opponentSummonEffectResolved", undefined, src.colors, undefined, undefined, { costs: [src.cost] })
+    fireFieldEventTriggers(state, opponentOf(src.pid), "opponentSummonEffectResolved", undefined, src.colors, undefined, undefined, { costs: [src.cost], ...(src.cardId !== undefined ? { summonSourceType: getCard(src.cardId).type } : {}) })
 }
 
 // kind:"burst" の走査本体（docs/design/BURST.md）。fireFieldEventTriggers の末尾から呼ぶほか、
@@ -486,6 +486,7 @@ function burstRecord(
         destroyedCardIds?: string[]
         count?: number
         destroyBurstForbiddenBy?: PlayerId
+        summonSourceType?: CardType
     } | undefined,
     fromHand?: true,
     fromTrash?: true,
@@ -515,6 +516,7 @@ function burstRecord(
         ...(eventInfo?.members !== undefined ? { members: eventInfo.members } : {}),
         ...(eventInfo?.destroyedBp !== undefined ? { destroyedBp: eventInfo.destroyedBp } : {}),
         ...(eventInfo?.count !== undefined ? { eventCount: eventInfo.count } : {}),
+        ...(eventInfo?.summonSourceType !== undefined ? { summonSourceType: eventInfo.summonSourceType } : {}),
     }
 }
 
@@ -567,6 +569,7 @@ export function fireBurstOnEvent(
         destroyedCardIds?: string[]
         count?: number
         destroyBurstForbiddenBy?: PlayerId
+        summonSourceType?: CardType
     },
     setCardId?: string | null, // 確認を後回しにした経路だけ渡る（EventBurstCheck.setCardId）
 ): void {
@@ -857,7 +860,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
                 ? { ...baseAction, actions: [...baseAction.actions, { type: "draw", count: 1 }] }
                 : { type: "sequence", actions: [baseAction, { type: "draw", count: 1 }] }
             : baseAction
-    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstEventCount(d.destroyedCardIds ? withEventCards(burstAction, d.destroyedCardIds) : burstAction, d.eventCount))
+    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstSummonSourceType(withBurstEventCount(d.destroyedCardIds ? withEventCards(burstAction, d.destroyedCardIds) : burstAction, d.eventCount), d.summonSourceType))
     const before = fieldInstanceIdsOf(state, d.pid)
     const trashBefore = [...state.players[d.pid].trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算。
@@ -922,7 +925,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     const blocked = burstEffectBlocked(state, owner, cardId)
     // destroyedMinBp は破壊の出来事が無い経路（ignoreCondition・reveal）では満たせないので不発。バースト条件を無視しても効果の条件は残る
     const baseAction: EffectAction = (ignoreCondition || burstConditionMet(state, owner, effect.condition)) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
-    const actionToRun = withEffectTax(state, owner, "burst", cardId, baseAction)
+    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstSummonSourceType(baseAction, undefined))
     const before = fieldInstanceIdsOf(state, owner)
     const trashBefore = [...player.trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算
