@@ -226,6 +226,7 @@ export function fireTrigger(
     battleOpponent?: CardInstance, // 相手が既に場から離れているとき（相打ちの解決後）に、相手の写しを直接渡す。種別の既定判定だけが読み、id で引けた場合はそちらを使わない
     battleOpponentKind?: "spirit" | "ultimate", // onBattleLose：破壊が起きた時点で決めた勝者の種別。渡されたら id からの引き直しよりこちらを優先する（解決時に勝者が場を離れていても判定できる）
     wasAttacker?: boolean, // onDestroy：破壊が起きた時点で決めた「この個体がアタッカーだったか」。付与誘発の selfWasAttacker が読む（BS14-032）
+    blockedByDirectedTarget?: boolean, // onBlocked：このブロックが指定アタックの指定先によるものか（condition.blockedByDirectedTarget の判定に使う。BS30-X01-2 後半）
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
     if (!canFireWhileWaiting(selfInstance, event)) return
@@ -307,6 +308,15 @@ export function fireTrigger(
             // 26系【地鳴】の『アタック中』窓: selfがこのバトルのアタッカーのときだけ発火
             if (state.battle?.attackerInstanceId !== selfInstance.instanceId) return false
         }
+        // blockedByDirectedTarget（onBlocked 限定。BS30-X01-2 後半）は、ほかの軸と組み合わせても
+        // 単独で書いても効くよう、条件の分岐の連なりより前に独立して判定する。
+        // 指定先が場を離れて通常のアタックに戻った場合は directed が立たないので付かない
+        if (
+            effect.condition !== undefined &&
+            typeof effect.condition === "object" &&
+            "blockedByDirectedTarget" in effect.condition &&
+            blockedByDirectedTarget !== true
+        ) return false
         if (effect.condition && typeof effect.condition === "object") {
             if ("opponentNexusColorsAtLeast" in effect.condition) {
                 // 溶海竜プレシオスLv3：持ち主から見て相手フィールドのネクサスの色数（重複除く）が
