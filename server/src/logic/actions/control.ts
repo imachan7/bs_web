@@ -36,7 +36,7 @@ import { combinedSpiritSymbolColors, effectiveBp, iceWallColorsOf, matchesTarget
 import { COLOR_LABELS } from "../../../../data/constants"
 import { uTriggerHittingNow } from "../../../../shared/rules/uTrigger"
 import { claimOnce, markOnceUsed } from "../oncePerTurn"
-import { currentRecordScope, lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, newRecordScope, recordMoved } from "../record"
+import { currentRecordScope, lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastTargetsOf, newRecordScope, recordMoved } from "../record"
 
 // 効果文の「AするB。または、CするD。」。使用者がモードを1つ選び、その actions を順に解決する
 // （SD01-033 ヴィクトリーファイア）。
@@ -634,6 +634,11 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
                 state.lastBpBuffTargetId !== undefined ? findSpiritAny(state, state.lastBpBuffTargetId) : null,
                 normalizeFilter(ctx, { filter: cond.lastBuffed }),
             )
+          : "lastTargetMatches" in cond
+          ? ((f) => f !== SELF_REQUIRED && lastTargetsOf(state).some((id) => {
+                const t = findSpiritAny(state, id)
+                return t !== null && matchesTarget(state, t.pid, t.inst, f, self?.instanceId)
+            }))(normalizeFilter(ctx, { filter: cond.lastTargetMatches }))
           : "event" in cond
           ? "destroyedColor" in cond.event
               ? (state.burstEventColors ?? []).includes(cond.event.destroyedColor)

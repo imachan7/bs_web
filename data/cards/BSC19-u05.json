@@ -1,0 +1,613 @@
+[
+ {
+  "cardId": "BSC19-025",
+  "name": "鎧モスラ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 9,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "怪虫",
+   "殻虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "green",
+   "green"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\nBPを比べ相手のスピリットだけを破壊したとき、相手のライフのコア1個を相手のリザーブに置く。\nLv2『お互いのアタックステップ』\nカード名に「モスラ」と入っている自分のスピリットがバトルしている間、相手はバーストを発動できない。",
+  "effects": [
+   {
+    "id": "BSC19-025-e1",
+    "kind": "triggered",
+    "trigger": "onBattleWin",
+    "heading": "attack",
+    "levels": [
+     1,
+     2
+    ],
+    "condition": {
+     "battleOpponentMatches": {
+      "kinds": [
+       "spirit"
+      ]
+     }
+    },
+    "action": {
+     "type": "lifeCrush",
+     "count": 1
+    },
+    "optional": false
+   },
+   {
+    "id": "BSC19-025-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     2
+    ],
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "either",
+     "ownBattler": {
+      "kinds": [
+       "spirit"
+      ],
+      "nameContains": "モスラ"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC19-026",
+  "name": "バトラ（幼虫）",
+  "type": "spirit",
+  "colors": [
+   "green",
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "刃虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの破壊時』\n自分の手札/トラッシュにある[バトラ]1枚を、コストを支払わずに召喚できる。\nLv2：フラッシュ『お互いのアタックステップ』\nこのスピリットを破壊することで、相手のスピリット1体を疲労させる。",
+  "effects": [
+   {
+    "id": "BSC19-026-e1",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": true,
+    "action": {
+     "type": "moveCards",
+     "declinable": true,
+     "from": "hand",
+     "alsoFrom": "trash",
+     "count": 1,
+     "dest": "summon",
+     "pick": {
+      "cardType": "spirit",
+      "name": "バトラ"
+     }
+    }
+   },
+   {
+    "id": "BSC19-026-e2",
+    "kind": "activated",
+    "timing": "flash",
+    "levels": [
+     2
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "destroy",
+      "target": "self",
+      "count": 1
+     },
+     "then": {
+      "type": "exhaust",
+      "count": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC19-027",
+  "name": "バトラ",
+  "type": "spirit",
+  "colors": [
+   "green",
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "green",
+   "green",
+   "red",
+   "red"
+  ],
+  "family": [
+   "刃虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\nBPを比べ相手のスピリットだけを破壊したとき、このスピリットは回復する。\nLv2『このスピリットのアタック時』\nこのスピリットをBP+5000する。",
+  "effects": [
+   {
+    "id": "BSC19-027-e1",
+    "kind": "triggered",
+    "trigger": "onBattleWin",
+    "heading": "attack",
+    "levels": [
+     1,
+     2
+    ],
+    "condition": {
+     "battleOpponentMatches": {
+      "kinds": [
+       "spirit"
+      ]
+     }
+    },
+    "action": {
+     "type": "refresh",
+     "target": "self"
+    },
+    "optional": false
+   },
+   {
+    "id": "BSC19-027-e2",
+    "kind": "aura",
+    "levels": [
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "attack",
+     "amount": 5000
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC19-042",
+  "name": "目覚めの時",
+  "type": "nexus",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2\nカード名に「モスラ」と入っている自分のスピリットが破壊されたとき、ボイドからコア1個を自分のリザーブに置く。\nLv2『相手のアタックステップ』\n自分のライフが減ったとき、減ったライフのコア1個につき、自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "BSC19-042-e1",
+    "kind": "fieldEvent",
+    "event": "ownSpiritDestroyed",
+    "levels": [
+     1,
+     2
+    ],
+    "subjectFilter": {
+     "nameContains": "モスラ"
+    },
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "reserve",
+     "count": 1
+    }
+   },
+   {
+    "id": "BSC19-042-e2",
+    "kind": "fieldEvent",
+    "event": "ownLifeDamaged",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "action": {
+     "type": "draw",
+     "count": 1,
+     "countCounter": "lifeReducedThisEvent"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC19-043",
+  "name": "インファント島",
+  "type": "nexus",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のデッキを上から4枚オープンできる。その中のカード名に「モスラ」と入っているスピリットカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2\n自分の緑のスピリットすべてをBP+2000する。",
+  "effects": [
+   {
+    "id": "BSC19-043-e1",
+    "kind": "triggered",
+    "trigger": "onDeploy",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": true,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 4
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "hand",
+       "pick": {
+        "cardType": "spirit",
+        "nameIncludes": "モスラ"
+       }
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "deckBottom"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC19-043-e2",
+    "kind": "aura",
+    "levels": [
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "color": "green"
+     },
+     "amount": 2000
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC19-048",
+  "name": "モスラの羽化",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n相手のスピリット1体を疲労させる。\n自分のライフが2以下のとき、さらに、自分の手札にあるカード名に「モスラ」と入っているスピリットカード1枚を、コストを支払わずに召喚できる。",
+  "effects": [
+   {
+    "id": "BSC19-048-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "exhaust",
+       "count": 1
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": "ownLife",
+        "atMost": 2
+       },
+       "then": {
+        "type": "moveCards",
+        "declinable": true,
+        "from": "hand",
+        "count": 1,
+        "dest": "summon",
+        "pick": {
+         "cardType": "spirit",
+         "nameIncludes": "モスラ"
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC19-049",
+  "name": "モスラの歌",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【バースト：相手による自分のスピリット破壊後】\nボイドからコア1個を自分のスピリットに置く。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n自分の緑のスピリット1体を回復させる。\nこの効果でカード名に「モスラ」と入っているスピリットが回復したとき、相手のスピリット1体を疲労させる。",
+  "effects": [
+   {
+    "id": "BSC19-049-e1",
+    "kind": "burst",
+    "event": "ownSpiritDestroyed",
+    "byOpponentEffectOnly": true,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "count": 1
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "BSC19-049-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "refresh",
+       "count": 1,
+       "filter": {
+        "color": "green"
+       }
+      },
+      {
+       "type": "if",
+       "cond": {
+        "lastTargetMatches": {
+         "nameContains": "モスラ",
+         "refreshed": true
+        }
+       },
+       "then": {
+        "type": "exhaust",
+        "count": 1
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC19-X04",
+  "name": "モスラ［1992］",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 8,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "怪虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリット2体を疲労させ、ボイドからコア2個をこのスピリットに置く。\nLv2『相手によるこのスピリットの破壊時』\n相手のスピリット/アルティメット2体を疲労させ、このスピリットは手札に戻る。",
+  "effects": [
+   {
+    "id": "BSC19-X04-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "exhaust",
+       "count": 2
+      },
+      {
+       "type": "placeCores",
+       "from": "void",
+       "to": "spirit",
+       "target": "self",
+       "count": 2
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC19-X04-e2",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     2
+    ],
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "exhaust",
+       "count": 2,
+       "filter": {
+        "kinds": [
+         "spirit",
+         "ultimate"
+        ]
+       }
+      },
+      {
+       "type": "return",
+       "to": "hand",
+       "target": "self",
+       "count": 1
+      }
+     ]
+    }
+   }
+  ]
+ }
+]
