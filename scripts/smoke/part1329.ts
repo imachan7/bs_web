@@ -2,10 +2,12 @@
 // F7：系統限定で Lv1 コストを0に固定（BSC17-X02-3。levelCostMod.familyFilter＋setLv1）
 // F3：相手のセットバーストを手札に戻す（BSC15-007-1。discard from:"burst" dest:"hand"）
 // F4：相手の効果による消滅時に残る（BSC15-007-2。reviveOnDestroy.onVanishByOpponent＋cost.voidOneToSelf）
+// BSC17-X03-1 オニクワガーの『このアタック時』回復（coverage 未実行の解消。issue #1037）
 import { assert, createGame, createInstance, destroySpirit, effectiveCost, getCard, handleAction, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { scenario } from "./scenario"
 
+const ONIKUWAGA = "BSC17-X03" // アルティメット・オニクワガー（緑・アルティメット・コスト5・Lv3コア1）
 const GASSHA = "BSC17-X02" // 骸皇アルティメット・ギ・ガッシャ（紫・アルティメット・コスト8）
 const BAZEL = "BSC17-X01" // 究極の爆炎アルティメット・バゼル（赤・アルティメット・コスト7）
 const TOURMALINE = "BSC15-007" // トルマリンドラグーン（白・スピリット・コスト6）
@@ -21,6 +23,7 @@ const POISON = "BS01-129" // ポイズンシュート（フラッシュ：スピ
 
 console.log("=== 前提: カードの機械確認 ===")
 {
+    assert(getCard(ONIKUWAGA).name === "アルティメット・オニクワガー" && getCard(ONIKUWAGA).type === "ultimate", "ONIKUWAGAはオニクワガー")
     assert(getCard(GASSHA).name === "骸皇アルティメット・ギ・ガッシャ" && getCard(GASSHA).type === "ultimate", "GASSHAはギ・ガッシャ")
     assert(getCard(BAZEL).name === "究極の爆炎アルティメット・バゼル" && getCard(BAZEL).type === "ultimate", "BAZELはバゼル")
     assert(getCard(TOURMALINE).name === "トルマリンドラグーン" && getCard(TOURMALINE).type === "spirit", "TOURMALINEはトルマリンドラグーン")
@@ -235,6 +238,50 @@ scenario({
         "相手.トラッシュ: なし → ロクケラトプス",
         "相手.ライフ: 5 → 4",
         "相手.リザーブ: 10 → 11",
+    ],
+})
+
+console.log("=== BSC17-X03-1 このターン最初のアタックでオニクワガーは回復する（#1037） ===")
+scenario({
+    name: "X03-1-最初のアタックで回復する",
+    start: {
+        turn: "me", phase: "attack",
+        me: { ultimates: [{ card: ONIKUWAGA, label: "OK", cores: 1 }] },
+        opp: { spirits: [{ card: VANILLA, label: "V" }] },
+    },
+    steps(t) {
+        t.act("me", { type: "attack", instanceId: t.id("OK") })
+        assert(!t.inst("OK").isRested, "最初のアタックではアタック時の効果で回復している")
+        t.closeFlash()
+        t.act("opp", { type: "takeLife" })
+    },
+    expect: [
+        "相手.ライフ: 5 → 4",
+        "相手.リザーブ: 10 → 11",
+    ],
+})
+console.log("=== BSC17-X03-1 2回目のアタックではオニクワガーは回復しない（#1037） ===")
+scenario({
+    name: "X03-1-2回目のアタックでは回復しない",
+    start: {
+        turn: "me", phase: "attack",
+        me: { spirits: [{ card: VANILLA, label: "V" }], ultimates: [{ card: ONIKUWAGA, label: "OK", cores: 1 }] },
+        opp: { spirits: [{ card: VANILLA, label: "OV" }] },
+    },
+    steps(t) {
+        t.act("me", { type: "attack", instanceId: t.id("V") })
+        t.closeFlash()
+        t.act("opp", { type: "takeLife" })
+        t.act("me", { type: "attack", instanceId: t.id("OK") })
+        assert(t.inst("OK").isRested, "2回目のアタックでは回復しないので疲労したまま")
+        t.closeFlash()
+        t.act("opp", { type: "takeLife" })
+    },
+    expect: [
+        "自分.V.疲労: false → true",
+        "自分.OK.疲労: false → true",
+        "相手.ライフ: 5 → 3",
+        "相手.リザーブ: 10 → 12",
     ],
 })
 

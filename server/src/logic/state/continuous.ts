@@ -231,7 +231,50 @@ export function braveCompositeOf(state: GameState, pid: PlayerId, braves: CardIn
     return composite
 }
 
+// Lv 扱い（levelAsContinuous）の写し。繰り返しの前周の結果を次周の判定に使う
+type LevelAsSnapshot = Map<string, { level: number; effectsOnly: boolean }>
+
+function levelAsSnapshot(state: GameState): LevelAsSnapshot {
+    const snap: LevelAsSnapshot = new Map()
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const field = state.players[pid].field
+        for (const inst of [...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves]) {
+            if (inst.levelAsContinuous !== undefined) {
+                snap.set(inst.instanceId, { level: inst.levelAsContinuous, effectsOnly: inst.levelAsEffectsOnly === true })
+            }
+        }
+    }
+    return snap
+}
+
+function levelAsSnapshotEqual(a: LevelAsSnapshot, b: LevelAsSnapshot): boolean {
+    if (a.size !== b.size) return false
+    for (const [id, v] of a) {
+        const w = b.get(id)
+        if (w === undefined || w.level !== v.level || w.effectsOnly !== v.effectsOnly) return false
+    }
+    return true
+}
+
+// 継続効果の組み直し。Lv 扱いが連鎖するとき（結晶地帯 BSC19-040 で最高Lv扱いになった
+// スペースゴジラ BSC19-X02 の Lv3 効果が結晶地帯を Lv2 扱いにする、など）は1周では
+// 届かないため、Lv 扱いの結果が変わらなくなるまで上限つきで繰り返す（issue #1037）。
+// 前周の Lv 扱いを次周の判定（currentLevel）へ種として渡し、今周に書かれなかった分は
+// 種を消してから次周へ進む（発生源が離れた・Lv が上がって効果が止まった分が残らない）。
+// 互いを前提に揺れ続ける盤面では上限で止め、最後の周の結果をそのまま使う
+const LEVEL_AS_REFRESH_MAX_PASSES = 8
+
 export function refreshLevelAsOverrides(state: GameState): void {
+    let prev = levelAsSnapshot(state)
+    for (let pass = 0; pass < LEVEL_AS_REFRESH_MAX_PASSES; pass++) {
+        refreshLevelAsOverridesOnce(state, prev)
+        const next = levelAsSnapshot(state)
+        if (levelAsSnapshotEqual(prev, next)) return
+        prev = next
+    }
+}
+
+function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnapshot): void {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of [
             ...battlers(state.players[pid]),
@@ -274,6 +317,23 @@ export function refreshLevelAsOverrides(state: GameState): void {
         }
     }
     applyTimedCopies(state)
+    // 前周の Lv 扱いを種として戻す（連鎖の判定用。期間つきの写しの照合には混ぜないため
+    // applyTimedCopies の後）。今周の走査で書かれなかった種は走査の後で消す
+    const levelAsWritten = new Set<string>()
+    const setLevelAs = (inst: CardInstance, level: number): void => {
+        inst.levelAsContinuous = level
+        delete inst.levelAsEffectsOnly
+        levelAsWritten.add(inst.instanceId)
+    }
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const field = state.players[pid].field
+        for (const inst of [...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves]) {
+            const seed = prevLevelAs.get(inst.instanceId)
+            if (seed === undefined) continue
+            inst.levelAsContinuous = seed.level
+            if (seed.effectsOnly) inst.levelAsEffectsOnly = true
+        }
+    }
     // 合体しているブレイヴがホストへ足すぶんを組み直す（docs/design/BRAVE.md §3）。
     // **レベルに依らない値だけ**（コスト・色・シンボル）。「合体時BP+」はホストのコア数で変わるので
     // ここには入れず、shared/rules.ts の effectiveBp が都度引く
@@ -334,10 +394,14 @@ export function refreshLevelAsOverrides(state: GameState): void {
         }
         if (typeof treatAs === "object") {
             // 相対シフト（「Lvを1つ上のものとして扱う」）。**いまのレベル**を起点にする。
-            // 起点は素の currentLevel（この関数は refreshLevelAsOverrides の中で呼ばれ、
-            // levelAsContinuous を消したあとなので、コア数から求まる本来のレベルになっている）。
+            // 起点は Lv 扱い（levelAsContinuous）を除いた currentLevel（期間つきの置き換えは含む。
+            // 繰り返しの種が残っていると周ごとに1つずつ上がってしまうため、ここだけ外して読む）。
             // そのカードの最高Lvで頭打ち（レベル表に無い値を入れると置き換えが黙って無視される）
-            return Math.min(maxLevel(), currentLevel(inst).level + treatAs.plus)
+            const seeded = inst.levelAsContinuous
+            delete inst.levelAsContinuous
+            const base = currentLevel(inst).level
+            if (seeded !== undefined) inst.levelAsContinuous = seeded
+            return Math.min(maxLevel(), base + treatAs.plus)
         }
         return treatAs
     }
@@ -899,10 +963,13 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 ) {
                     continue
                 }
-                // 発生源自身の Lv（levelAs を受ける前の Lv）が効果の Lv に届かなければ発揮しない（2026-10-03 ユーザー確認）
+                // 発生源自身の Lv が効果の Lv に届かなければ発揮しない（2026-10-03 ユーザー確認）。
+                // Lv は前周までの Lv 扱い込みで見る（連鎖で上がった Lv の効果も発揮する。issue #1037）。
+                // 自分自身を上げる効果は、書く前の判定なので素の Lv で見られ、自己起動はしない。
+                // sourceMinLevel／sourceLevels は「素のレベル（上書き無視）」の指定なので上の判定のまま
                 if (
                     effect.sourceMinLevel === undefined && effect.sourceLevels === undefined &&
-                    !entryActive(state, pid, source, effect, rawLevel(source))
+                    !entryActive(state, pid, source, effect, currentLevel(source).level)
                 ) {
                     continue
                 }
@@ -960,13 +1027,13 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     noteCoverage(effect, "levelAs")
                     // 合体中のブレイヴの「このスピリット」は合体スピリット：ブレイヴ側のLv表（braveLevels）とホストの両方に掛ける
                     const subjects = player.field.combinedBraves.includes(source) ? [source, ...hostsOf(player, source)] : [source]
-                    for (const subject of subjects) subject.levelAsContinuous = resolveTreatAs(effect.treatAs, subject)
+                    for (const subject of subjects) setLevelAs(subject, resolveTreatAs(effect.treatAs, subject))
                 } else if (effect.target === "ownNexusesAll") {
                     // nameContains指定時はカード名にこの文字列を含む自分のネクサスのみ（BS13-072未完成の古代戦艦：羅針盤Lv2）
                     for (const nexus of player.field.nexuses) {
                         if (effect.nameContains !== undefined && !cardNameContains(nexus, effect.nameContains)) continue
                         noteCoverage(effect, "levelAs")
-                        nexus.levelAsContinuous = resolveTreatAs(effect.treatAs, nexus)
+                        setLevelAs(nexus, resolveTreatAs(effect.treatAs, nexus))
                     }
                 } else if (effect.target === "opponentNexusesAll") {
                     // 発生源の持ち主の相手の全ネクサス（ウッド・ゴレム）。
@@ -974,7 +1041,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     // 表示や「Lv1のネクサスを破壊する」の判定には当たらない（displayLevel が無視する）
                     for (const nexus of state.players[opponentOf(pid)].field.nexuses) {
                         noteCoverage(effect, "levelAs")
-                        nexus.levelAsContinuous = resolveTreatAs(effect.treatAs, nexus)
+                        setLevelAs(nexus, resolveTreatAs(effect.treatAs, nexus))
                         if (effect.effectsOnly) nexus.levelAsEffectsOnly = true
                     }
                 } else if (effect.target === "ownSpiritsAll") {
@@ -990,7 +1057,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                             continue
                         }
                         noteCoverage(effect, "levelAs")
-                        spirit.levelAsContinuous = resolveTreatAs(effect.treatAs, spirit)
+                        setLevelAs(spirit, resolveTreatAs(effect.treatAs, spirit))
                     }
                 } else if (effect.target === "ownSpiritsByKeyword") {
                     // キーワード判定はカード静的のみ（getCard(s.cardId).effectsにkind"keyword"かつ
@@ -1009,7 +1076,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                             (effect.keywordFilter !== undefined && LABELED_KEYWORDS.has(effect.keywordFilter) && spiritHasLabeledKeyword(state, pid, spirit, effect.keywordFilter))
                         if (!hasStaticKeyword && !(effect.kinds !== undefined && effect.keywordFilter !== undefined && spiritHasKeyword(state, pid, spirit, effect.keywordFilter))) continue
                         noteCoverage(effect, "levelAs")
-                        spirit.levelAsContinuous = resolveTreatAs(effect.treatAs, spirit)
+                        setLevelAs(spirit, resolveTreatAs(effect.treatAs, spirit))
                     }
                 } else if (effect.target === "ownSpiritsByFamily") {
                     // マッスルチャージ：familyFilterの系統（配列＝OR）を持つ持ち主のスピリットすべてを
@@ -1024,7 +1091,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                         if (effect.nameExcludes !== undefined && effect.nameExcludes.some((n) => cardNameIs(spirit, n))) continue
                         noteCoverage(effect, "levelAs")
-                        spirit.levelAsContinuous = resolveTreatAs(effect.treatAs, spirit)
+                        setLevelAs(spirit, resolveTreatAs(effect.treatAs, spirit))
                     }
                 } else if (effect.target === "ownSpiritsVanilla") {
                     // カードに効果の記述を持たない（バニラ）持ち主のスピリットすべて（サファイアの城壁）。
@@ -1033,13 +1100,13 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         if (!instIsVanilla(spirit)) continue
                         if (effect.summonedThisTurnOnly && spirit.summonedTurn !== state.turn) continue
                         noteCoverage(effect, "levelAs")
-                        spirit.levelAsContinuous = resolveTreatAs(effect.treatAs, spirit)
+                        setLevelAs(spirit, resolveTreatAs(effect.treatAs, spirit))
                     }
                 } else if (effect.target === "opponentSpiritsAll") {
                     // 発生源の持ち主の相手のスピリットすべて（BS03フォーカード／BS04ジャッジメントライツ）
                     for (const spirit of state.players[opponentOf(pid)].field.spirits) {
                         noteCoverage(effect, "levelAs")
-                        spirit.levelAsContinuous = resolveTreatAs(effect.treatAs, spirit)
+                        setLevelAs(spirit, resolveTreatAs(effect.treatAs, spirit))
                     }
                 } else if (effect.target === "opponentBlockersOfOwnKeyword") {
                     // SD02-005 天使ヘルヴィムLv2-3：**このキーワードを持つ自分のスピリット**を
@@ -1057,12 +1124,22 @@ export function refreshLevelAsOverrides(state: GameState): void {
                             )
                             if (blocker) {
                                 noteCoverage(effect, "levelAs")
-                                blocker.levelAsContinuous = resolveTreatAs(effect.treatAs, blocker)
+                                setLevelAs(blocker, resolveTreatAs(effect.treatAs, blocker))
                             }
                         }
                     }
                 }
             }
+        }
+    }
+    // 今周の走査で書かれなかった Lv 扱いの種を消す（発生源が離れた・Lv が上がって
+    // 効果が止まった分）。これで今周の結果が次の周の種になる
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const field = state.players[pid].field
+        for (const inst of [...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves]) {
+            if (levelAsWritten.has(inst.instanceId)) continue
+            delete inst.levelAsContinuous
+            delete inst.levelAsEffectsOnly
         }
     }
     // ---- 2パス目：armorEffectiveGrant（BS12-031メカニフォンLv2） ----

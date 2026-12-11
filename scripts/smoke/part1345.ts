@@ -1,6 +1,6 @@
 // smoke パート1345（BSC19-u03：F29 名前条件の新しい形（完全一致名・ネクサス配置コスト）と
 // F32 名前扱いの新しい形（場の魏怒羅を「キングギドラ」名で回復）、040-2／X02-3 の Lv 扱いの循環、
-// 051-2 の対象置き換え。issue #1027）
+// 051-2 の対象置き換え。issue #1027。Lv 扱いの連鎖と 051 の使用可否は issue #1037 で追加）
 import {
     act,
     assert,
@@ -26,6 +26,7 @@ const GHIDORAH = "BSC19-014" // 千年竜王・魏怒羅（赤・コスト8。�
 const KAISER_GHIDORAH = "BSC19-015" // カイザーギドラ（赤・コスト8。名前に「キングギドラ」は入っていない）
 const ZERO_CANNON = "BSC19-051" // 3式絶対零度砲（白マジック・コスト4）
 const ULTIMATE = "BSC17-001" // アルティメット・ブレイドラ
+const MIST_BARRAGE = "BS28-078" // ミストバラッジ（白マジック・コスト2。バーストセット中だけアルティメットも指定できる）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
 
 console.log("=== 前提: カードの機械確認 ===")
@@ -103,6 +104,33 @@ console.log("=== BSC19-040-2 結晶地帯Lv1でリトルゴジラが最高Lv扱�
     assert(currentLevel(crystal).level === 2, `Lv3のスペースゴジラで結晶地帯はLv2扱い（実際: Lv${currentLevel(crystal).level}）`)
 }
 
+console.log("=== BSC19-040-2／X02-3 Lv1のスペースゴジラでも連鎖して結晶地帯がLv2扱い・ドロー+1（#1037） ===")
+{
+    const s = game("levelas-chain")
+    const crystal = putNexus(s, "p1", CRYSTAL, 0) // コア0個は本来Lv1
+    const space = put(s, "p1", SPACE_GODZILLA, 1) // コア1個は本来Lv1
+    assert(currentLevel(space).level === 3, `結晶地帯でスペースゴジラは最高Lv（Lv3）扱い（実際: Lv${currentLevel(space).level}）`)
+    assert(currentLevel(crystal).level === 2, `Lv3扱いのスペースゴジラで結晶地帯はLv2扱い（実際: Lv${currentLevel(crystal).level}）`)
+    s.players.p1.hand = []
+    s.players.p2.hand = []
+    endTurn(s) // p2 のターン開始（ドロー1枚）
+    assert(s.players.p2.hand.length === 1, `相手のドローは増えない（実際: ${s.players.p2.hand.length}枚）`)
+    endTurn(s) // p1 のターン開始（結晶地帯Lv2扱いでドロー2枚）
+    assert(s.players.p1.hand.length === 2, `連鎖でLv2扱いになった結晶地帯でドローが2枚（実際: ${s.players.p1.hand.length}枚）`)
+}
+console.log("=== BSC19-X02-3 スペースゴジラが場にいなければ結晶地帯はLv1のまま（#1037） ===")
+{
+    const s = game("levelas-chain-stay")
+    const crystal = putNexus(s, "p1", CRYSTAL, 0)
+    put(s, "p1", VANILLA, 1)
+    assert(currentLevel(crystal).level === 1, `スペースゴジラがいなければ結晶地帯はLv1（実際: Lv${currentLevel(crystal).level}）`)
+    const s2 = game("levelas-chain-stay2")
+    const crystal2 = putNexus(s2, "p1", CRYSTAL, 0)
+    s2.players.p1.trashCards.push(SPACE_GODZILLA)
+    put(s2, "p1", VANILLA, 1)
+    assert(currentLevel(crystal2).level === 1, "トラッシュのスペースゴジラでは結晶地帯はLv2扱いにならない")
+}
+
 console.log("=== F32 BSC19-050-1 ライフ減少後バーストで疲労状態の魏怒羅を回復させる ===")
 {
     const s = game("f32-refresh-move")
@@ -128,17 +156,43 @@ console.log("=== BSC19-040-3 結晶地帯Lv2でドローステップのドロー
     assert(s.players.p1.hand.length === 2, `結晶地帯Lv2でドローが2枚（実際: ${s.players.p1.hand.length}枚）`)
 }
 
-console.log("=== BSC19-051-2 メカゴジラ名がいないとアルティメットは戻らない ===")
+console.log("=== BSC19-051-2 メカゴジラ名がおらず相手にアルティメットしかいなければ使用できない（#1037） ===")
 {
     const s = game("zero-cannon-stay")
     s.players.p1.hand = [ZERO_CANNON]
     const ult = createInstance(ULTIMATE, s.turn, 1)
     s.players.p2.field.ultimates.push(ult)
     refreshLevelAsOverrides(s)
-    // 使用可否の判定は if の cond を見ないため、この盤面でも使用できてしまう（何も起きずトラッシュへ）。
-    // 対象の置き換え自体は効き、アルティメットは戻らない。PR 本文に簡略化として明記
-    act(s, "p1", { type: "castMagic", handIndex: 0 })
-    assert(s.players.p2.field.ultimates.some((u) => u.instanceId === ult.instanceId), "条件を満たさなければアルティメットは戻らない")
+    // 条件を満たさない側の対象は「相手のスピリット1体」なので、対象が無く使用できない
+    const err = act(s, "p1", { type: "castMagic", handIndex: 0 })
+    assert(err !== null, `対象がいないので使用できない（実際: ${err}）`)
+    assert(s.players.p1.hand.includes(ZERO_CANNON), "使用できなかったので手札に残る")
+    assert(s.players.p2.field.ultimates.some((u) => u.instanceId === ult.instanceId), "アルティメットは戻らない")
+}
+console.log("=== BSC19-051-1 相手にスピリットがいれば使用できて手札に戻る（#1037） ===")
+{
+    const s = game("zero-cannon-move")
+    s.players.p1.hand = [ZERO_CANNON]
+    const vanilla = put(s, "p2", VANILLA, 1)
+    const err = act(s, "p1", { type: "castMagic", handIndex: 0 })
+    assert(err === null, `相手にスピリットがいれば使用できる（実際: ${err}）`)
+    assert(!s.players.p2.field.spirits.some((u) => u.instanceId === vanilla.instanceId), "相手のスピリットが場を離れた")
+    assert(s.players.p2.hand.includes(VANILLA), "相手のスピリットが手札に戻った")
+}
+console.log("=== BS28-078 ミストバラッジも、バースト未セットで相手にアルティメットしかいなければ使用できない（#1037） ===")
+{
+    const s = game("mist-barrage-stay")
+    s.players.p1.hand = [MIST_BARRAGE]
+    const ult = createInstance(ULTIMATE, s.turn, 1)
+    s.players.p2.field.ultimates.push(ult)
+    refreshLevelAsOverrides(s)
+    const err = act(s, "p1", { type: "castMagic", handIndex: 0 })
+    assert(err !== null, `バースト未セットでは指定できる相手のスピリットがいないので使用できない（実際: ${err}）`)
+    assert(s.players.p1.hand.includes(MIST_BARRAGE), "使用できなかったので手札に残る")
+    // バーストをセットしていればアルティメットも指定できるので使用できる
+    placeBurst(s, "p1", VANILLA)
+    const err2 = act(s, "p1", { type: "castMagic", handIndex: 0 })
+    assert(err2 === null, `バーストセット中はアルティメットを指定できるので使用できる（実際: ${err2}）`)
 }
 
 console.log("=== BSC19-X02-2 アタック時ドローの後、手札1枚につきBP+2000（手札が減れば追従） ===")
