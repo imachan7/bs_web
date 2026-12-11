@@ -1,6 +1,5 @@
 // smoke パート1319（BS30 u12：黄・青の残り）
-// 062-1/2/3・063-1/2・069-1/2・080-1・081-1・CP14X19-1/2/3/4・051-1/2/3/4・052-1/2/3
-// 063-3（このブレイヴを手札に戻すことで疲労状態で残る）は未実装（設計案を issue #967 で承認待ち）
+// 062-1/2/3・063-1/2/3・069-1/2・080-1・081-1・CP14X19-1/2/3/4・051-1/2/3/4・052-1/2/3
 import {
     act,
     assert,
@@ -17,6 +16,7 @@ import {
 import type { GameState, PlayerId } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
 import { attachBrave } from "../../server/src/logic/brave"
+import { destroySpirit } from "../../server/src/logic/removal"
 import { countSymbols } from "../../shared/rules"
 
 const SHEDAR = "BS30-062" // 天星刃シェダル
@@ -300,6 +300,73 @@ console.log("=== 063-2 合体条件：コスト4以上のスピリット/アル�
     s2.players.p1.hand = [VEGA]
     assert(act(s2, "p1", { type: "summon", handIndex: 0, braveTargetInstanceId: low.instanceId }) !== null,
         "コスト3スピリットには合体できない")
+}
+
+console.log("=== 063-3 動く：相手とのバトルで破壊されるとき、ベガを手札に戻して疲労状態で残る ===")
+{
+    const s = game("u12-063-3-battle")
+    const host = put(s, "p1", SP4, 1) // BP4000＋ベガ3000＝7000
+    attachBrave(s, "p1", host, createInstance(VEGA, s.turn, 0))
+    const attacker = put(s, "p2", BP8000, 1)
+    s.turnPlayer = "p2"
+    s.phase = "attack"
+    assert(act(s, "p2", { type: "attack", instanceId: attacker.instanceId }) === null, "相手のスピリットがアタックする")
+    answerPending(s, "p2")
+    assert(declareBlock(s, "p1", host.instanceId) === null, "合体スピリットがブロックする")
+    answerPending(s, "p1")
+    answerPending(s, "p2")
+    closeFlash(s)
+    assert(onField(s, "p1", host) && host.isRested, "ホストは疲労状態でフィールドに残る")
+    assert(s.players.p1.hand.includes(VEGA), "ベガは手札に戻る")
+    assert(s.players.p1.field.combinedBraves.length === 0, "合体は解けている")
+    assert(onField(s, "p2", attacker), "アタッカーは場に残る")
+}
+console.log("=== 063-3 動く：相手のマジックで破壊されるとき、確認して残る ===")
+{
+    const s = game("u12-063-3-magic")
+    const host = put(s, "p1", SP4, 1)
+    attachBrave(s, "p1", host, createInstance(VEGA, s.turn, 0))
+    s.interactiveTargets = true
+    destroySpirit(s, "p1", host.instanceId, "destroy", { sourcePid: "p2", sourceType: "magic" })
+    assert(s.pendingChoice?.reviveConfirm?.instanceId === host.instanceId, "残すかの確認が出る")
+    act(s, "p1", { type: "resolveChoice", option: "復活させる" })
+    assert(onField(s, "p1", host) && host.isRested, "ホストは疲労状態でフィールドに残る")
+    assert(s.players.p1.hand.includes(VEGA), "ベガは手札に戻る")
+    assert(s.players.p1.field.combinedBraves.length === 0, "合体は解けている")
+}
+console.log("=== 063-3 動かない：自分の効果で破壊されるときは発揮しない ===")
+{
+    const s = game("u12-063-3-own")
+    const host = put(s, "p1", SP4, 1)
+    attachBrave(s, "p1", host, createInstance(VEGA, s.turn, 0))
+    s.interactiveTargets = true
+    destroySpirit(s, "p1", host.instanceId, "destroy", { sourcePid: "p1", sourceType: "magic" })
+    assert(s.pendingChoice?.reviveConfirm === undefined, "残すかの確認は出ない")
+    assert(!onField(s, "p1", host), "ホストは破壊される")
+    assert(!s.players.p1.hand.includes(VEGA), "ベガは手札に戻らない")
+}
+console.log("=== 063-3 動かない：断れば破壊される ===")
+{
+    const s = game("u12-063-3-decline")
+    const host = put(s, "p1", SP4, 1)
+    attachBrave(s, "p1", host, createInstance(VEGA, s.turn, 0))
+    s.interactiveTargets = true
+    destroySpirit(s, "p1", host.instanceId, "destroy", { sourcePid: "p2", sourceType: "magic" })
+    assert(s.pendingChoice?.reviveConfirm?.instanceId === host.instanceId, "残すかの確認が出る")
+    act(s, "p1", { type: "resolveChoice" })
+    assert(!onField(s, "p1", host), "断ればホストは破壊される")
+    assert(!s.players.p1.hand.includes(VEGA), "断ればベガは手札に戻らない")
+}
+console.log("=== 063-3 動かない：合体していなければ発揮しない ===")
+{
+    const s = game("u12-063-3-uncombined")
+    const host = put(s, "p1", SP4, 1)
+    const vega = put(s, "p1", VEGA, 1) // スピリット状態で別にいる
+    s.interactiveTargets = true
+    destroySpirit(s, "p1", host.instanceId, "destroy", { sourcePid: "p2", sourceType: "magic" })
+    assert(s.pendingChoice?.reviveConfirm === undefined, "残すかの確認は出ない")
+    assert(!onField(s, "p1", host), "ホストは破壊される")
+    assert(onField(s, "p1", vega), "合体していないベガは場に残る")
 }
 
 console.log("=== 069-1 動く：自分のターンに剣刃ブレイヴを召喚して1枚ドロー、同名共通でターン1回 ===")

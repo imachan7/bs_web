@@ -152,6 +152,25 @@
             ]
           }
         }
+      },
+      {
+        "id": "BS30-063-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1
+        ],
+        "scope": "self",
+        "whileCombined": true,
+        "optional": true,
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "rested": true
+        },
+        "cost": {
+          "returnCombinedBraveToHand": true
+        }
       }
     ]
   },
