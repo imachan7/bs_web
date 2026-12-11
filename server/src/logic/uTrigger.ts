@@ -207,6 +207,9 @@ function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number, for
                 const { amountCounter: _ac, ...rest } = c
                 return { ...rest, amount: c.amount * hits }
             }
+            // 付与誘発の中の個数も置く時点で解決する（BSC17-002-3「ヒットしたUトリガー1回につき、
+            // ブロックされたらライフのコア1個」。grantTrigger の action の中の countCounter へ入る。F8）
+            if (c.type === "grantTrigger") return { ...c, action: withUTriggerHits(c.action, hits, hitCostSum, forceCritical, hitCardIds) }
             if (c.type !== "unblockable" || c.fromMaxCostCounter !== "uTriggerHitCardCost") return c
             const { fromMaxCostCounter: _m, ...rest } = c
             return { ...rest, from: { cost: { max: hitCostSum } } }
