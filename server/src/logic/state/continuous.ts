@@ -581,7 +581,6 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         }
                         // setLv1（F7）：最低Lvのコスト固定。複数重なったら小さい方（決定的に）
                         if (effect.setLv1) {
-                            spirit.levelCostLv1LockSeen = true
                             spirit.levelCostLv1LockContinuous =
                                 spirit.levelCostLv1LockContinuous === undefined
                                     ? effect.setLv1.value
