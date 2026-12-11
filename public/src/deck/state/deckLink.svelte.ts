@@ -12,7 +12,8 @@ function setResult(errors: string[], warnings: string[]): void {
 }
 
 export function deckLinkUrl(payload: string, kind: "d" | "ds"): string {
-    return `${location.origin}${location.pathname}#${kind}=${payload}`
+    // 1デッキは /d/<payload>（Discord 等で紹介絵が出る。#989）。棚ごとは従来どおり #ds=
+    return kind === "d" ? `${location.origin}/d/${payload}` : `${location.origin}${location.pathname}#ds=${payload}`
 }
 
 export async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -55,9 +56,16 @@ export async function importFromDeckLinkText(text: string, opts: { confirmShelf:
     return report.errors.length === 0
 }
 
-// ページを開いたときの #d= / #ds= を処理する。該当があれば true
-// 二重読み込みを防ぐため、判定したら内容の成否によらず #… をアドレス欄から消す
+// ページを開いたときの /d/<payload> と #d= / #ds= を処理する。該当があれば true
+// 二重読み込みを防ぐため、判定したら内容の成否によらずアドレス欄を /deck.html に戻す
+// 呼び出しはカード読み込み完了後（App.svelte）なので、/d/ 経路でも読み込み前の取りこぼしは無い
 export function consumeLocationHashDeckLink(): boolean {
+    const pathPayload = /^\/d\/(.+)$/.exec(location.pathname)?.[1]
+    if (pathPayload !== undefined) {
+        history.replaceState(null, "", "/deck.html" + location.search)
+        void importFromDeckLinkText(`#d=${decodeURIComponent(pathPayload)}`, { confirmShelf: true })
+        return true
+    }
     const hash = location.hash
     if (!hash.startsWith("#d=") && !hash.startsWith("#ds=")) return false
     history.replaceState(null, "", location.pathname + location.search)

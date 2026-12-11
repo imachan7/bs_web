@@ -1,6 +1,8 @@
 # Cloud Run 用。手順は docs/ops/DEPLOY_CLOUDRUN.md
 FROM node:22-slim
 WORKDIR /app
+# OG画像（#989）の文字描画に日本語フォントが要る（node:22-slim には入っていない）
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-cjk && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 
 COPY package.json package-lock.json ./

@@ -20,6 +20,19 @@ const dockActions = new WeakMap<HTMLElement, DockAction[]>()
 export function dockActionsOf(card: HTMLElement): DockAction[] {
     return dockActions.get(card) ?? []
 }
+// 3つ以上合体したブレイヴの一覧（PC はツールチップ、スマホは下の欄 cardDock で中身と分離・交換を出す）
+export interface BraveStackEntry {
+    instanceId: string
+    cardId: string
+    name: string
+    colors: Color[]
+    detachBtn?: HTMLButtonElement
+    exchangeBtn?: HTMLButtonElement
+}
+const braveStacks = new WeakMap<HTMLElement, BraveStackEntry[]>()
+export function braveStackOf(card: HTMLElement): BraveStackEntry[] {
+    return braveStacks.get(card) ?? []
+}
 // PC はカードの上（attach の場所）に付け、スマホは下の欄へ渡す
 function offer(card: HTMLElement, btn: HTMLButtonElement, attach: (b: HTMLButtonElement) => void, brave?: string): void {
     if (!mobile.matches) {
@@ -222,7 +235,62 @@ export function fieldCardEl(
     // BP・シンボル・コストは既に合体後の値が effectiveBp などから出ている
     if (!isNexus) {
         const braves = bravesOf(view.players[ownerPid], inst)
-        if (braves.length > 0) {
+        const canManipulateBrave = isMine && myTurn && view.phase === "main" && !view.battle && view.pendingChoice === null
+        if (braves.length >= 3) {
+            // 3つ以上合体：1枚の札にまとめてカードの幅に収め、隣のカードに重ねない（#985）。
+            // 中身の一覧と分離・交換は PC はツールチップ、スマホは下の欄（cardDock）に出す
+            el.classList.add("has-brave-stack")
+            const uniqueColors = DISPLAY_ORDER.filter((c) => braves.some((b) => master(b.cardId).colors.includes(c)))
+            const entries: BraveStackEntry[] = braves.map((brave) => {
+                const bm = master(brave.cardId)
+                const entry: BraveStackEntry = {
+                    instanceId: brave.instanceId,
+                    cardId: brave.cardId,
+                    name: bm.name,
+                    colors: DISPLAY_ORDER.filter((c) => bm.colors.includes(c)),
+                }
+                if (canManipulateBrave) {
+                    const need = minLevelCores(bm)
+                    const detachBtn = document.createElement("button")
+                    detachBtn.className = "detach-badge"
+                    detachBtn.dataset.detach = brave.instanceId
+                    detachBtn.textContent = "分離"
+                    detachBtn.title = `分離してスピリット状態にする（コア${need}個が必要）`
+                    entry.detachBtn = detachBtn
+                    if (braveExchangeTargets(view, view.you, brave.instanceId).length > 0) {
+                        const exBtn = document.createElement("button")
+                        exBtn.className = "detach-badge exchange-badge"
+                        exBtn.dataset.exchange = brave.instanceId
+                        exBtn.textContent = "交換"
+                        exBtn.title = "別のスピリットに合体させ直す（コアは動かない）"
+                        entry.exchangeBtn = exBtn
+                    }
+                }
+                return entry
+            })
+            braveStacks.set(el, entries)
+
+            const badge = document.createElement("div")
+            badge.className = "brave-stack-badge"
+            badge.dataset.count = String(braves.length)
+            badge.dataset.colors = String(uniqueColors.length)
+            badge.title = `合体ブレイヴ×${braves.length}: ${entries.map((e) => e.name).join(" / ")}`
+            const dots = document.createElement("span")
+            dots.className = "brave-stack-dots"
+            for (const c of uniqueColors) {
+                const dot = document.createElement("span")
+                dot.className = `brave-color-dot bg-dot-${c}`
+                dots.appendChild(dot)
+            }
+            const label = document.createElement("span")
+            label.className = "brave-stack-label"
+            label.textContent = "ブレイヴ"
+            const count = document.createElement("span")
+            count.className = "brave-stack-count"
+            count.textContent = `×${braves.length}`
+            badge.append(dots, label, count)
+            el.appendChild(badge)
+        } else if (braves.length > 0) {
             // ホストの**右へ半分ずらして重ねる**（BRAVE.md §6.4。実物の合体の見た目に寄せる）。
             // ずらしたぶんの幅は has-brave の margin-right で確保する（隣のカードと重ならないように）
             el.classList.add("has-brave")
@@ -256,7 +324,7 @@ export function fieldCardEl(
                 }
                 row.title = `合体中: ${braveName}`
                 // メインステップの任意分離（§6.4）。自分のブレイヴだけ、自分のメインステップに出す
-                if (isMine && myTurn && view.phase === "main" && !view.battle && view.pendingChoice === null) {
+                if (canManipulateBrave) {
                     const need = minLevelCores(master(brave.cardId))
                     const btn = document.createElement("button")
                     btn.className = "detach-badge"
@@ -378,19 +446,46 @@ export function fieldCardEl(
     const symbols = instanceSymbolUnits(inst)
     // 極は色ではないので instanceSymbolUnits に出ない。元のシンボルのぶんだけ極の印を先に並べる
     const ultimateMarks = inst.colorless ? 0 : m.symbol.filter((s) => s === "ultimate").length
-    for (let i = 0; i < ultimateMarks; i++) {
-        const mark = document.createElement("span")
-        mark.className = "sym-icon bg-ultimate"
-        mark.dataset.colorLabel = ""
-        mark.title = "極シンボル"
-        symbolsDiv.appendChild(mark)
+    const totalSymbols = ultimateMarks + symbols.length
+    if (totalSymbols >= 5) {
+        // シンボルが5つ以上は「シンボル×数」にまとめてカードの幅に収める（#985）
+        el.classList.add("has-compact-symbols")
+        symbolsDiv.classList.add("symbols-compact")
+        const symColors = displayOrder([...new Set(symbols.flat())])
+        if (symColors.length > 0) {
+            symbolsDiv.appendChild(symbolIcon(symColors))
+        } else {
+            const mark = document.createElement("span")
+            mark.className = "sym-icon bg-ultimate"
+            mark.dataset.colorLabel = ""
+            symbolsDiv.appendChild(mark)
+        }
+        const countEl = document.createElement("span")
+        countEl.className = "sym-count"
+        countEl.textContent = `×${totalSymbols}`
+        symbolsDiv.appendChild(countEl)
+        const parts: string[] = []
+        if (ultimateMarks > 0) parts.push(`極${ultimateMarks}`)
+        for (const c of DISPLAY_ORDER) {
+            const n = symbols.filter((u) => u.includes(c)).length
+            if (n > 0) parts.push(`${COLOR_LABELS[c]}${n}`)
+        }
+        symbolsDiv.title = `シンボル×${totalSymbols}${parts.length > 0 ? `（${parts.join("・")}）` : ""}`
+    } else {
+        for (let i = 0; i < ultimateMarks; i++) {
+            const mark = document.createElement("span")
+            mark.className = "sym-icon bg-ultimate"
+            mark.dataset.colorLabel = ""
+            mark.title = "極シンボル"
+            symbolsDiv.appendChild(mark)
+        }
+        if (totalSymbols === 0) {
+            symbolsDiv.textContent = "無"
+            symbolsDiv.style.color = "var(--text-muted)"
+            symbolsDiv.style.fontSize = "10px"
+        }
+        symbols.forEach((colors) => symbolsDiv.appendChild(symbolIcon(displayOrder(colors))))
     }
-    if (symbols.length === 0 && ultimateMarks === 0) {
-        symbolsDiv.textContent = "無"
-        symbolsDiv.style.color = "var(--text-muted)"
-        symbolsDiv.style.fontSize = "10px"
-    }
-    symbols.forEach((colors) => symbolsDiv.appendChild(symbolIcon(displayOrder(colors))))
     el.appendChild(symbolsDiv)
 
 

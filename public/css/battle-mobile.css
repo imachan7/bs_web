@@ -271,7 +271,7 @@
     #player-area .spirit-zone .card.rested.has-brave:not(.heavy-rested) { margin-right: calc((var(--sp-h) - var(--sp-w)) / 2 + var(--sp-w) * 0.9 + 3px); }
     #opponent-area .spirit-zone .card.rested.has-brave:not(.heavy-rested) { margin-left: calc((var(--sp-h) - var(--sp-w)) / 2 + var(--sp-w) * 0.9 + 3px); margin-right: calc((var(--sp-h) - var(--sp-w)) / 2); }
 
-    .spirit-zone .card .name, .nexus-zone .card .name { margin: 0; font-size: 8px; max-width: none; }
+    .spirit-zone .card .name, .nexus-zone .card .name { margin: 0; font-size: 8px; width: 100%; max-width: 100%; box-sizing: border-box; }
 
     .nexus-zone {
         flex-wrap: nowrap;
@@ -303,6 +303,31 @@
     /* ネクサスのシンボルはカードの内側の右下に置く。外へ 4px はみ出すと、下の名前・ライフの行に重なった（2026-11-25 ユーザー指摘） */
     .nexus-zone .symbols { bottom: 1px; right: 1px; }
     .spirit-zone .sym-icon, .nexus-zone .sym-icon { width: 11px; height: 11px; }
+
+    /* 3つ以上合体の札・5つ以上シンボルのまとめ表示（スマホ。段の高さ・段数は変えず、札はカード内右上に収めて上下段やコスト丸と重ねない。#985） */
+    .spirit-zone .brave-stack-badge {
+        top: 1px;
+        bottom: auto;
+        left: auto;
+        right: 1px;
+        transform: none;
+        max-width: calc(100% - 16px);
+        padding: 1px 2px;
+        gap: 1px;
+        font-size: 8.5px;
+    }
+    .spirit-zone .card[data-side="opp"]:not(.rested) > .brave-stack-badge,
+    .spirit-zone .card[data-side="opp"]:not(.has-art):not(.rested) > .brave-stack-badge { transform: rotate(180deg); }
+    .spirit-zone .card.rested:not([data-side="opp"]):not(.heavy-rested) > .brave-stack-badge { transform: rotate(-90deg); }
+    .spirit-zone .card[data-side="opp"].rested:not(.heavy-rested) > .brave-stack-badge { transform: rotate(90deg); }
+    .spirit-zone .card.rested.heavy-rested:not([data-side="opp"]) > .brave-stack-badge { transform: rotate(180deg); }
+    .spirit-zone .brave-stack-badge .brave-stack-dots { gap: 1px; }
+    .spirit-zone .brave-stack-badge .brave-color-dot { width: 3.5px; height: 3.5px; border-width: 0.5px; }
+    .spirit-zone .card.has-brave-stack:not(.has-art) .name { margin-top: 11px; }
+    .spirit-zone .symbols.symbols-compact { bottom: -4px; right: -4px; padding: 0 2px; font-size: 9px; gap: 1px; }
+    .spirit-zone .symbols.symbols-compact .sym-icon { width: 10px; height: 10px; }
+    .spirit-zone .card.has-art.has-compact-symbols > .card-overlay { padding-bottom: 10px; }
+    .spirit-zone .card[data-side="opp"].has-art.has-compact-symbols > .card-overlay { padding-bottom: 2px; padding-top: 10px; }
 
     /* カードの操作ボタンはカードに付けず、画面下の欄（#card-dock。ui/cardDock.ts）に出す（ui/fieldCard.ts の offer）。
        カードの下端に残るのは支払い中の個数の表示（.pay-badge）だけ */
@@ -424,7 +449,7 @@
     :root[data-hand="left"] :is(#action-buttons-container:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)), #status-bar.menu-open #status-menu) { left: 8px; transform: none; }
     :root[data-hand="right"] :is(#action-buttons-container:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)), #status-bar.menu-open #status-menu) { left: auto; right: 8px; transform: none; }
     /* 手元の欄は画面幅いっぱいなので、左寄せのときは中の並びを左右反転する（× を左手の親指側に置く） */
-    :root[data-hand="left"] #card-dock:not(.hidden) { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "name name art" "close buttons art"; }
+    :root[data-hand="left"] #card-dock:not(.hidden) { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "name name art" "braves braves art" "close buttons art"; }
     /* ≡ の位置（<html data-menuside>）。左なら中央の帯の左端に置き、案内はその右側に出す */
     :root[data-menuside="left"] #center-info-area > #btn-status-menu { right: auto; left: 4px; }
     :root[data-menuside="left"] #center-info-area { padding-right: 8px; padding-left: 52px; }
@@ -477,8 +502,8 @@
     #card-dock:not(.hidden) {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr) auto;
-        grid-template-rows: auto auto;
-        grid-template-areas: "art name name" "art buttons close";
+        grid-template-rows: auto auto auto;
+        grid-template-areas: "art name name" "art braves braves" "art buttons close";
         align-content: center;
         align-items: center;
         column-gap: 8px;
@@ -501,6 +526,54 @@
     #card-dock-zoom .dock-zoom-label { position: absolute; right: 2px; bottom: 2px; padding: 0 4px; border-radius: 4px; background: rgba(0, 0, 0, 0.75); border: 1px solid rgba(255, 255, 255, 0.5); color: #fff; font-size: 10px; line-height: 15px; }
     #card-dock-name { grid-area: name; font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #card-dock-name .dock-pay-info { display: block; font-weight: 400; font-size: 11px; color: var(--text-muted, #9aa3b2); white-space: normal; }
+    #card-dock-braves {
+        grid-area: braves;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-top: 4px;
+        max-height: 136px;
+        overflow-y: auto;
+    }
+    #card-dock-braves[hidden] { display: none; }
+    .dock-brave-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 6px;
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 6px;
+        font-size: 12px;
+    }
+    .dock-brave-row .brave-color-dot { width: 8px; height: 8px; }
+    .dock-brave-name {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .dock-brave-row button {
+        flex: none;
+        min-width: 44px;
+        min-height: 36px;
+        padding: 0 10px;
+        font-size: 12px;
+        border-radius: 6px;
+        background: var(--bg-main);
+        border: 1px solid #666;
+        color: var(--text-main);
+    }
+    .dock-brave-row button[data-btn-role="primary"] {
+        background: var(--t-btn-primary);
+        border: 1.5px solid var(--t-btn-primary-border);
+        color: var(--t-btn-primary-fg);
+    }
+    .dock-brave-row button[data-btn-role="ghost"] {
+        background: var(--t-btn-ghost);
+        border: 1.5px solid var(--t-btn-ghost-border);
+        color: var(--t-btn-ghost-fg);
+    }
     #card-dock-close { grid-area: close; align-self: end; min-width: 44px; min-height: 44px; margin-top: 6px; font-size: 18px; line-height: 1; }
     #card-dock-buttons { grid-area: buttons; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; overflow: hidden auto; max-height: 80px; }
     /* 折り返した行の右に空きが残らないよう、行ごとにボタンを横へ伸ばして埋める（2026-11-24 ユーザー指摘：「− Lv1 Lv3 ＋」の右が空いていた） */
@@ -572,6 +645,13 @@
     :root[data-brave] .spirit-zone .card:not(.rested) > .brave-combined-box:has(> .has-brave-art) { left: calc(100% - var(--sp-w) * 0.2); }
     .spirit-zone .card.has-brave:not(.rested) { margin-right: calc(var(--sp-w) * 0.8 + 3px); }
     #opponent-area .spirit-zone .card.has-brave:not(.rested) { margin-right: 0; margin-left: calc(var(--sp-w) * 0.8 + 3px); }
+    /* 375×667（カード幅47px）以下は「×N」だけに縮め、左上のコスト丸と重ねない（#985） */
+    .spirit-zone .brave-stack-badge .brave-stack-dots,
+    .spirit-zone .brave-stack-badge .brave-stack-label { display: none; }
+    .spirit-zone .brave-stack-badge { font-size: 8px; padding: 0 3px; }
+    .spirit-zone .card.has-brave-stack:not(.has-art) .name { margin-top: 9px; }
+    .spirit-zone .card.has-art.has-compact-symbols > .card-overlay { padding-bottom: 8px; }
+    .spirit-zone .card[data-side="opp"].has-art.has-compact-symbols > .card-overlay { padding-bottom: 2px; padding-top: 8px; }
 }
 /* SE（カード38px）は BP の数字がカードの幅いっぱいになるので、ブレイヴは重ねずに右へ並べる */
 @media (max-width: 768px) and (max-height: 666px) {
@@ -579,4 +659,13 @@
     :root[data-brave] .spirit-zone .card:not(.rested) > .brave-combined-box:has(> .has-brave-art) { left: calc(100% + 2px); }
     .spirit-zone .card.has-brave:not(.rested) { margin-right: calc(var(--sp-w) + 5px); }
     #opponent-area .spirit-zone .card.has-brave:not(.rested) { margin-right: 0; margin-left: calc(var(--sp-w) + 5px); }
+    .spirit-zone .brave-stack-badge { font-size: 7.5px; padding: 0 2px; }
+    .spirit-zone .card.has-brave-stack:not(.has-art) .name { margin-top: 8px; }
+    .spirit-zone .symbols.symbols-compact { bottom: -4px; right: -4px; font-size: 8px; padding: 0 2px; }
+    .spirit-zone .symbols.symbols-compact .sym-icon { width: 9px; height: 9px; }
+    .spirit-zone .card.has-art.has-compact-symbols > .card-overlay { top: 15%; padding-bottom: 8px; }
+    .spirit-zone .card[data-side="opp"].has-art.has-compact-symbols > .card-overlay { padding-bottom: 1px; padding-top: 8px; }
+    .spirit-zone .card.has-art.has-compact-symbols > .card-overlay .stats,
+    .spirit-zone .card.has-art.has-compact-symbols > .card-overlay .cores { font-size: 8.5px; line-height: 1.08; }
+    .spirit-zone .card.has-art.has-compact-symbols > .card-overlay .stat-bp { font-size: 9px; }
 }

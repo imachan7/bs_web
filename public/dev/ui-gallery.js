@@ -479,6 +479,17 @@ const SCENES = [
   // 7: 2体合体スピリットの表示設定を「カード全体」（data-brave="full"）と「イラストのみ」（data-brave="art"）で比較する
   // （SD06-001・BS17-010・BS17-019・BS17-057・BS21-055 はいずれも public/imgs/cards/md/ に .webp あり）
   {
+    id: "brave6", name: "アルティメット1体に6色のブレイヴが合体（アヴリエル）",
+    board: () => {
+      const B6 = ["BS26-052", "BS26-054", "BS26-056", "BS26-058", "BS26-060", "BS24-084"] // 6色の星鎧・アームズ（画像あり）
+      const side = () => base({ field: { spirits: [
+        { cardId: FILL[0], cores: 3, braves: [BRAVE1, BRAVE2] }, ...spirits(3),
+      ], ultimates: [{ cardId: "BS30-X06", cores: 6, braves: B6 }], nexuses: [] } })
+      return { me: side(), opp: side() }
+    },
+    run: async () => { await sleep(300) },
+  },
+  {
     id: "fix865_7", name: "865-7 2体合体の「カード全体」表示（スマホでずれない）",
     board: () => {
       const side = () => base({ field: { spirits: [
