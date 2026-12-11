@@ -799,8 +799,14 @@ export function instLevels(inst: CardInstance): LevelDef[] {
     // 「Lvコストを+Nする」の継続効果（BS09-017蛇凰神バァラル）。**Lv1のコストも上がる**ので、
     // 維持コア（instMinLevelCores）もここを通って自然に引き上がる
     const bonus = inst.levelCostBonusContinuous ?? 0
-    if (bonus === 0) return levels
-    return levels.map((lv) => ({ ...lv, cores: lv.cores + bonus }))
+    // 「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）：
+    // 最低Lvのコストは固定値のまま bonus では変えず、上のLvだけ bonus を足す
+    const lock = inst.levelCostLv1LockContinuous
+    if (bonus === 0 && lock === undefined) return levels
+    const minCores = Math.min(...levels.map((lv) => lv.cores))
+    return levels.map((lv) =>
+        lock !== undefined && lv.cores === minCores ? { ...lv, cores: lock } : { ...lv, cores: lv.cores + bonus },
+    )
 }
 
 // インスタンス単位の維持コア数（最小レベルに必要なコア数）。

@@ -243,6 +243,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
             delete inst.bpEqualizeContinuous
             delete inst.levelAsEffectsOnly
             delete inst.levelCostBonusContinuous
+            delete inst.levelCostLv1LockContinuous
             delete inst.namesAsContinuous
             delete inst.colorsAsContinuous
             delete inst.teamsAsContinuous
@@ -500,15 +501,28 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         // BS15-015吸血令嬢エサルフリーダ：相手のネクサスすべての「Lvコスト」を+amount
                         for (const nexus of state.players[opponentOf(pid)].field.nexuses) {
                             noteCoverage(effect, "levelCostMod")
-                            nexus.levelCostBonusContinuous = (nexus.levelCostBonusContinuous ?? 0) + effect.amount
+                            nexus.levelCostBonusContinuous = (nexus.levelCostBonusContinuous ?? 0) + (effect.amount ?? 0)
                         }
                         continue
                     }
                     const targetPid = effect.target === "opponentAll" ? opponentOf(pid) : pid
                     for (const spirit of state.players[targetPid].field.spirits) {
+                        // familyFilter（F7）：系統を持つスピリットだけ。field.spirits だけを走査するので
+                        // アルティメットには効かない（「スピリット」と書かれている。ULTIMATE_PLAN B1）
+                        if (effect.familyFilter && !matchesFamilyFilter(state, targetPid, spirit, effect.familyFilter)) continue
                         noteCoverage(effect, "levelCostMod")
-                        spirit.levelCostBonusContinuous =
-                            (spirit.levelCostBonusContinuous ?? 0) + effect.amount
+                        if (effect.amount !== undefined) {
+                            spirit.levelCostBonusContinuous =
+                                (spirit.levelCostBonusContinuous ?? 0) + effect.amount
+                        }
+                        // setLv1（F7）：最低Lvのコスト固定。複数重なったら小さい方（決定的に）
+                        if (effect.setLv1) {
+                            spirit.levelCostLv1LockSeen = true
+                            spirit.levelCostLv1LockContinuous =
+                                spirit.levelCostLv1LockContinuous === undefined
+                                    ? effect.setLv1.value
+                                    : Math.min(spirit.levelCostLv1LockContinuous, effect.setLv1.value)
+                        }
                     }
                     continue
                 }

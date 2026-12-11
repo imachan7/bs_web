@@ -575,8 +575,9 @@ export function costSetOverride(
     for (const effect of cardData.effects) {
         if (effect.kind !== "costMod" || effect.mode !== "set" || effect.scope !== "self") continue
         if (zoneSpiritEffectsDisabled(board, cardData.cardId)) continue
-        // scope:"self" の効果文はすべて「手札にあるこのカード」。トラッシュ・デッキ・バーストからの召喚には効かない
-        if (!fromHand) continue
+        // scope:"self" の効果文は通常「手札にあるこのカード」で、トラッシュ・デッキ・バーストからの召喚には効かない。
+        // anyZone（BSC17-X02-2「このアルティメットカードは、召喚するときコスト5として扱う」）だけはゾーンを問わない
+        if (!fromHand && effect.anyZone !== true) continue
         if (effect.condition !== undefined && "ownNexusAtLeast" in effect.condition) {
             if (board.players[pid].field.nexuses.length < effect.condition.ownNexusAtLeast) continue
         }

@@ -837,17 +837,20 @@ export function voidCoreToOwnTrash(state: GameState, ownerPid: PlayerId, count: 
 
 
 // 継続効果で「Lvコスト」が上がり、維持コア（Lv1）を下回った個体を消滅させる。コアが減ったのではなく**必要なコア数が増えた**ことで起きるので、コアを動かす各所の判定では拾えない。
-// プレイヤーに手番が戻る地点（GameEngine.handleAction の事後フック）でまとめて掃除する（2026-08-14 ユーザー確認）。levelCostBonusContinuous が乗っている個体だけを見るので既存の挙動は変わらない
+// プレイヤーに手番が戻る地点（GameEngine.handleAction の事後フック）でまとめて掃除する（2026-08-14 ユーザー確認）。
+// F7（BSC17-X02-3）では逆向き（Lv1コスト0固定の発生源が場を離れて維持コアが戻る）でも同じ掃除が要る。
+// 固定が付いていた個体（levelCostLv1LockSeen）で固定が外れたものと、加算ありの維持コア割れを見る（待機中の個体は除く）。
+// 維持コア割れ全般を見ると、場面の開始盤面など元から割れている個体まで消してしまう
 export function sweepLevelCostDepletion(state: GameState): void {
     for (let guard = 0; guard < 20; guard++) {
         if (state.winner || state.pendingChoice) return
         let destroyed = false
         for (const pid of ["p1", "p2"] as PlayerId[]) {
             for (const inst of battlers(state.players[pid])) {
-                if ((inst.levelCostBonusContinuous ?? 0) === 0) continue
+                if (isTrashWaiting(inst)) continue
+                if ((inst.levelCostBonusContinuous ?? 0) === 0 && !(inst.levelCostLv1LockSeen === true && inst.levelCostLv1LockContinuous === undefined)) continue
                 if (!wouldDeplete(state, pid, inst)) continue
-                destroySpirit(state, pid, inst.instanceId, "deplete")
-                destroyed = true
+                if (destroySpirit(state, pid, inst.instanceId, "deplete")) destroyed = true
                 if (state.winner || state.pendingChoice) return
             }
         }

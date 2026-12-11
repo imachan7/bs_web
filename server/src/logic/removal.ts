@@ -396,8 +396,14 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
             requiresPendingDestructionOf: inst.instanceId,
         })
     }
-    if (cause === "destroy" && !(inst.waiting?.kind === "destroy" && inst.waiting.skipRevive === true)) {
-        for (const entry of collectReviveEntries(state, ownerPid, inst, context)) {
+    // F4（BSC15-007-2）：相手の効果による消滅でも「フィールドに残る」を列の項目にする。
+    // 相手起因は消滅待機の byOpponent を context で運ぶ（reviveOnDestroy.onVanishByOpponent だけが拾う）
+    const reviveContext: DestroyContext | undefined =
+        cause === "deplete"
+            ? { ...context, ...(inst.waiting?.kind === "vanish" && inst.waiting.byOpponent === true ? { vanishedByOpponent: true as const } : {}) }
+            : context
+    if ((cause === "destroy" && !(inst.waiting?.kind === "destroy" && inst.waiting.skipRevive === true)) || cause === "deplete") {
+        for (const entry of collectReviveEntries(state, ownerPid, inst, reviveContext)) {
             extraItems.push({
                 // 「残る」は破壊誘発元ごとに別の項目として並べる（同時破壊で、どのスピリットから解決するか・どれを残すかを順番選びで選べる）。
                 // 先頭で戻すスピリットを選び終えたもの（pickMany）は確認もコストも残っていないので、同じ鍵にまとめて順番を聞かない
