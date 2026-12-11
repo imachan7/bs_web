@@ -722,6 +722,54 @@ const SCENES = [
       await sleep(380)
     },
   },
+  // 3体が同時に消滅する演出（#1006）：
+  // マーク・オブ・ゾロ BS18-075（magic・コスト5・フラッシュ：コスト5以下の相手のスピリットすべてのコア1個ずつを相手のリザーブに置く）で、
+  // 相手の5体［コア1, 3, 1, 3, 1］のうち1・3・5体目が同時に消滅し、演出が終わるまで残りの2体が元の位置・間隔を保つ
+  {
+    id: "simultaneousVanishVfx", motion: true, name: "19f 3体が同時に消滅（マーク・オブ・ゾロ）",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS18-075", GRIP], field: { spirits: spirits(2), nexuses: [] } }),
+      opp: base({
+        field: {
+          spirits: [
+            { cardId: FILL[0], cores: 1 },
+            { cardId: FILL[1], cores: 3 },
+            { cardId: FILL[2], cores: 1 },
+            { cardId: FILL[3], cores: 3 },
+            { cardId: FILL[0], cores: 1 },
+          ],
+          nexuses: [],
+        },
+      }),
+    }),
+    run: async (c) => {
+      // 残る2体（2・4体目）の位置を、消える演出が終わるまで盤面が変わるたびに測る。途中で動いたら止める
+      const zone = c.A.getElementById("opp-spirits")
+      const keep = () => [...zone.querySelectorAll(":scope > .card")].map((el) => Math.round(el.getBoundingClientRect().left))
+      const before = keep()
+      const want = JSON.stringify([before[1], before[3]])
+      let maxSlots = 0, moved = null, done = false
+      const check = () => {
+        const slots = zone.querySelectorAll(".leave-slot").length
+        maxSlots = Math.max(maxSlots, slots)
+        if (maxSlots > 0 && slots === 0) { done = true; return }
+        const now = keep()
+        // 小数の丸めで1px は揺れるので、2px 以上動いたら止める
+        if (maxSlots > 0 && now.length === 2 && now.some((x, i) => Math.abs(x - [before[1], before[3]][i]) > 1) && moved === null) moved = JSON.stringify(now)
+      }
+      const mo = new MutationObserver(check)
+      mo.observe(zone, { childList: true, subtree: true, attributes: true })
+      const iv = setInterval(check, 30)
+      await play(c, "BS18-075", "使用")
+      await pressOpt(c.A, "この支払いで確定", 250)
+      await pressOpt(c.A, "フラッシュ効果を使う", 250)
+      for (let t = 0; t < 120 && !done; t++) await sleep(50)
+      mo.disconnect(); clearInterval(iv)
+      if (moved !== null) throw new Error(`演出の途中で残りのカードが動いた: ${want} → ${moved}`)
+      if (maxSlots !== 3) throw new Error(`消える席が3つそろわなかった（最大 ${maxSlots}）`)
+      await sleep(300)
+    },
+  },
 ]
 
 // ---- 1 場面×大きさを作る ----

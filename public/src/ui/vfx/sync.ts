@@ -781,7 +781,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
 
         // 4. ゲームイベント別演出を発生順にキュー積載（マジック→破壊→破壊時効果→ドロー等の派生連鎖を順番に可視化）
         const hasNonDrawEvents = newEvents.some((e) => e.type !== "draw") || queue.length > 0
-        for (const ev of newEvents) {
+        for (let evIdx = 0; evIdx < newEvents.length; evIdx++) {
+            const ev = newEvents[evIdx]!
             const isMine = ev.pid === view.you
             switch (ev.type) {
                 case "magic": {
@@ -847,17 +848,35 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                     break
                 }
                 case "destroy": {
-                    const origin = resolveLeaveOrigin(ev.instanceId, ev.pid, isMine)
-                    if (origin) {
-                        if (ev.instanceId) destroyedOrigins.set(ev.instanceId, origin)
-                        const vanish = ev.vanish === true
+                    // 連続する同種の消滅／破壊は1段にまとめ、それぞれの元の位置で同時に演出する（#1006）
+                    const vanish = ev.vanish === true
+                    const batch: Array<{ ev: Extract<GameEvent, { type: "destroy" }>; origin: { x: number; y: number } }> = []
+                    let j = evIdx
+                    while (j < newEvents.length) {
+                        const cur = newEvents[j]!
+                        if (cur.type !== "destroy" || (cur.vanish === true) !== vanish) break
+                        const curOrigin = resolveLeaveOrigin(cur.instanceId, cur.pid, cur.pid === view.you)
+                        if (curOrigin) {
+                            if (cur.instanceId) destroyedOrigins.set(cur.instanceId, curOrigin)
+                            batch.push({ ev: cur, origin: curOrigin })
+                        }
+                        j++
+                    }
+                    evIdx = j - 1
+                    if (batch.length > 0) {
+                        const label = batch.length === 1 ? batch[0]!.ev.cardName : `${batch[0]!.ev.cardName} ほか${batch.length - 1}体`
                         queue.push({
                             badge: vanish ? "消滅" : "破壊",
-                            label: ev.cardName,
+                            label,
                             tone: vanish ? "blue" : "crimson",
-                            holdMs: 760,
+                            holdMs: 860,
                             derived: markDerived(),
-                            run: () => { onLeaveVfx(ev.instanceId); playDestroyVfx(origin, ev.cardName, vanish) },
+                            run: () => {
+                                for (const item of batch) {
+                                    onLeaveVfx(item.ev.instanceId)
+                                    playDestroyVfx(item.origin, item.ev.cardName, vanish)
+                                }
+                            },
                         })
                     }
                     break

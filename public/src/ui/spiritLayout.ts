@@ -109,6 +109,16 @@ export function saveSpiritScroll(): void {
     }
 }
 
+// 消えるカードの席（.leave-slot）が残っている間は、段の割り振りを変えずに保つ（#1006）。
+// 席の幅がカードとわずかに違うと pack() で別の段へ押し出され、残りのカードが演出の途中で段を移るのを防ぐ
+const itemKey = (el: HTMLElement): string | undefined => el.dataset.instanceId ?? el.dataset.slot
+interface SavedZoneLayout {
+    rowOf: Map<string, number>
+    edgeMargin: Map<string, { left: string; right: string }>
+    vscroll: boolean
+}
+const lastZoneLayout = new Map<string, SavedZoneLayout>()
+
 export function layoutSpirits(): void {
     sizeWatch?.disconnect()
     for (const id of ZONES) {
@@ -120,7 +130,10 @@ export function layoutSpirits(): void {
         clear(zone)
         const items = [...zone.children] as HTMLElement[]
         if (mobile.matches) items.forEach((el) => sizeWatch?.observe(el))
-        if (!mobile.matches || items.length === 0) continue
+        if (!mobile.matches || items.length === 0) {
+            if (items.length === 0) lastZoneLayout.delete(id)
+            continue
+        }
 
         const cs = getComputedStyle(zone)
         const inner = zone.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight)
@@ -159,6 +172,52 @@ export function layoutSpirits(): void {
                 zone.appendChild(br)
             })
         }
+        const saveLayout = (rows: HTMLElement[][], vscroll: boolean): void => {
+            const rowOf = new Map<string, number>()
+            const edgeMargin = new Map<string, { left: string; right: string }>()
+            rows.forEach((r, ri) => {
+                for (const el of r) {
+                    const k = itemKey(el)
+                    if (k === undefined) continue
+                    rowOf.set(k, ri)
+                    edgeMargin.set(k, { left: el.style.marginLeft, right: el.style.marginRight })
+                }
+            })
+            lastZoneLayout.set(id, { rowOf, edgeMargin, vscroll })
+        }
+
+        const hasLeaveSlot = items.some((el) => el.classList.contains("leave-slot"))
+        const saved = hasLeaveSlot ? lastZoneLayout.get(id) : undefined
+        if (saved) {
+            const byRow = new Map<number, HTMLElement[]>()
+            let maxRow = 0
+            for (const ri of saved.rowOf.values()) if (ri > maxRow) maxRow = ri
+            for (const el of items) {
+                const k = itemKey(el)
+                const ri = (k !== undefined ? saved.rowOf.get(k) : undefined) ?? maxRow
+                const list = byRow.get(ri)
+                if (list) list.push(el)
+                else byRow.set(ri, [el])
+            }
+            const rows = [...byRow.entries()].sort((a, b) => a[0] - b[0]).map(([, r]) => r)
+            apply(rows)
+            for (const el of items) {
+                if (!el.classList.contains("leave-slot")) continue
+                const k = itemKey(el)
+                const m = k !== undefined ? saved.edgeMargin.get(k) : undefined
+                if (!m) continue
+                if (m.left) el.style.marginLeft = m.left
+                if (m.right) el.style.marginRight = m.right
+            }
+            if (saved.vscroll) {
+                zone.dataset.rows = "vscroll"
+                if (kept.scroll) zone.scrollTop = kept.top
+                else if (id === "opp-spirits") zone.scrollTop = zone.scrollHeight
+                markHidden(zone)
+            }
+            continue
+        }
+
         // 測った幅と実際がずれて段の中で折り返すと、欄に入らない段ができて消える。ずれたらやめる
         const settled = (k: number): boolean => new Set(items.map((el) => el.offsetTop)).size <= k && zone.scrollWidth <= zone.clientWidth + 1
         let done = false
@@ -167,16 +226,22 @@ export function layoutSpirits(): void {
             const rows = pack(Math.min(PER_ROW, Math.ceil(items.length / k)))
             if (rows.length > k) continue
             apply(rows)
-            if (settled(rows.length)) done = true
-            else clear(zone)
+            if (settled(rows.length)) {
+                saveLayout(rows, false)
+                done = true
+            } else {
+                clear(zone)
+            }
         }
         if (done) continue
         // 入る段数で入らなければ、1段 PER_ROW 体までで幅に合わせて段を分け、欄の中を縦にスクロールする。相手側は中央の帯に近い（下の）段から見せる
-        apply(pack(PER_ROW))
+        const vrows = pack(PER_ROW)
+        apply(vrows)
         zone.dataset.rows = "vscroll"
         if (kept.scroll) zone.scrollTop = kept.top
         else if (id === "opp-spirits") zone.scrollTop = zone.scrollHeight
         markHidden(zone)
+        saveLayout(vrows, true)
     }
 }
 

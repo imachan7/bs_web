@@ -178,6 +178,19 @@ export function spawnActionTag(
     const half = tag.offsetWidth / 2
     const width = overlay.clientWidth
     if (width > 0) tag.style.left = `${Math.min(Math.max(x, half + 4), width - half - 4)}px`
+    // 同時に複数が消滅・破壊されたとき、隣の札と重ならないよう縦位置をずらす（#1006）
+    const existing = [...overlay.querySelectorAll<HTMLElement>(".pc-vfx-action-tag")].filter((el) => el !== tag)
+    let curY = y
+    for (let attempt = 0; attempt < 5; attempt++) {
+        tag.style.top = `${curY}px`
+        const r = tag.getBoundingClientRect()
+        const hit = existing.some((o) => {
+            const or = o.getBoundingClientRect()
+            return r.left < or.right + 4 && r.right + 4 > or.left && r.top < or.bottom + 2 && r.bottom + 2 > or.top
+        })
+        if (!hit) break
+        curY += (tag.offsetHeight || 22) + 4
+    }
     window.setTimeout(() => tag.remove(), 1100)
 }
 
