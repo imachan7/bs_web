@@ -129,7 +129,10 @@ on("Fetch.requestPaused", async (p, sessionId) => {
 })
 
 async function newTab() {
-  const { targetId } = await cdp("Target.createTarget", { url: "about:blank" })
+  // タブごとにブラウザコンテキストを分ける（localStorage の player_ref を共有すると
+  // 並列に作る場面どうしでプレイヤーの同一性が混ざる）
+  const { browserContextId } = await cdp("Target.createBrowserContext", {})
+  const { targetId } = await cdp("Target.createTarget", { url: "about:blank", browserContextId })
   const { sessionId } = await cdp("Target.attachToTarget", { targetId, flatten: true })
   await cdp("Page.enable", {}, sessionId)
   await cdp("Runtime.enable", {}, sessionId)
