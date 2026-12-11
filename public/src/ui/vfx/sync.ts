@@ -719,29 +719,23 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 const c2 = secondaryColorOf(aceCandidate.item.inst, c)
                 const spec = aceCandidate.spec
                 const instId = aceCandidate.item.inst.instanceId
+                playLandingPulse(instId, c1, true)
                 queue.push({
                     badge: "召喚",
                     label: c.name,
                     tone: "gold",
                     holdMs: 1350,
                     run: () => {
-                        playLandingPulse(instId, c1, true)
                         showAceSummonCutin(c, c1, c2, bp, spec, isMine ? "あなたの召喚" : "相手の召喚", isMine)
                     },
                 })
                 majorCutinShown = true
+            } else if (aceCandidate) {
+                playLandingPulse(aceCandidate.item.inst.instanceId, primaryColorOf(aceCandidate.item.inst, aceCandidate.card), false)
             }
+            // 通常召喚・効果による召喚／配置の着地演出はキューの空きを待たず場に出た瞬間に鳴らす（キュー満杯で落ちたり遅れたりしない。#1029）
             for (const entry of normalEntered) {
-                const instId = entry.item.inst.instanceId
-                const isNexus = entry.card.type === "nexus"
-                queue.push({
-                    badge: isNexus ? "配置" : "召喚",
-                    label: entry.card.name,
-                    tone: isNexus ? "blue" : "gold",
-                    holdMs: 560,
-                    derived: markDerived(),
-                    run: () => playLandingPulse(instId, entry.color, false),
-                })
+                playLandingPulse(entry.item.inst.instanceId, entry.color, false)
             }
         }
 

@@ -2880,11 +2880,9 @@ body:has(#notice-banner:not(.hidden)) {
 
 /* 場を離れたカードの写し（消滅・破壊・手札/デッキへ戻る） */
 /* --base は写し元の回転（renderer.ts の placeCopy が入れる） */
-.leave-hold, .leave-ghost, .shatter-piece { --base: rotate(0deg); }
+.leave-ghost, .shatter-piece { --base: rotate(0deg); }
+/* 演出の番まで元の欄の中に残す仮カード（#1029。クリックだけ無効化し、見た目と並びは元のカードのまま） */
 .leave-hold {
-    position: fixed;
-    margin: 0;
-    z-index: 60;
     pointer-events: none;
 }
 .leave-ghost {
