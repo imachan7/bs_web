@@ -627,12 +627,14 @@ export function previewBattleVfx(kind: string): void {
 // ---------------------------------------------------------------------------
 
 // renderer.ts の render() 末尾（フィールドDOM描画完了後）から毎回呼ぶ
-export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
+export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActive = false): void {
     const allInsts = collectFieldInstances(view)
     const currentFieldIds = new Set(allInsts.map((x) => x.inst.instanceId))
     const currentRestedIds = new Set(allInsts.filter((x) => x.inst.isRested).map((x) => x.inst.instanceId))
     const currentBattleKey = view.battle ? `${view.turn}:${view.battle.attackerInstanceId}` : null
     const currentBlockerId = view.battle?.blockerInstanceId ?? null
+    const hasEffectNotice = document.getElementById("effect-notice") !== null || newEvents.some((e) => e.type === "effect")
+    const isIdle = !choiceActive && !hasEffectNotice
 
     const isNewMatch =
         !snap.current.initialized ||
@@ -658,7 +660,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
         }
         if (isPcVfxEnabled() && currentVfxMode() === "on" && view.turn === 1 && !view.winner) {
             const mine = view.turnPlayer === view.you
-            showPhaseRibbon(mine ? "あなたのターン" : "相手のターン", `ターン ${view.turn}`, mine ? "mine" : "opp")
+            showPhaseRibbon(mine ? "あなたのターン" : "相手のターン", `ターン ${view.turn}`, mine ? "mine" : "opp", isIdle)
         }
         return
     }
@@ -1100,6 +1102,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
 
             const burstSetLogged = addedLogsForBurst.some((l) => l === `${pv.name}はバーストをセットした。`)
             if ((!prevSet && currSet) || burstSetLogged) {
+                const showCenterNotice = burstSetLogged && mode === "on" && !majorCutinShown && isIdle
                 queue.push({
                     badge: "バーストセット",
                     label: isMine ? "自分" : "相手",
@@ -1107,7 +1110,17 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                     holdMs: 780,
                     noStretch: true,
                     derived: markDerived(),
-                    run: () => playBurstSetVfx(isMine),
+                    run: () => {
+                        playBurstSetVfx(isMine)
+                        if (showCenterNotice) {
+                            showPhaseRibbon(
+                                isMine ? "バーストをセット" : "相手がバーストをセット",
+                                isMine ? "あなたのバースト" : "相手のバースト",
+                                "burst",
+                                true,
+                            )
+                        }
+                    },
                 })
             }
         }
@@ -1140,13 +1153,13 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
             enqueueVfxSteps(queue, false)
         }
 
-        // 6. ターン切替 / アタックステップ突入帯（重要カットインと重ならないときのみ）
-        if (mode === "on" && !majorCutinShown && queue.length === 0) {
+        // 6. ターン切替 / アタックステップ突入帯（重要カットインと重ならないときのみ。選ぶものが無いときは画面中央、選択・効果処理中は上部に控えめに出す。#1007）
+        if (mode === "on" && !majorCutinShown && (queue.length === 0 || !isIdle)) {
             if (view.turn !== snap.current.turn) {
                 const mine = view.turnPlayer === view.you
-                showPhaseRibbon(mine ? "あなたのターン" : "相手のターン", `ターン ${view.turn}`, mine ? "mine" : "opp")
+                showPhaseRibbon(mine ? "あなたのターン" : "相手のターン", `ターン ${view.turn}`, mine ? "mine" : "opp", isIdle)
             } else if (view.phase === "attack" && snap.current.phase !== "attack") {
-                showPhaseRibbon("アタックステップ", view.turnPlayer === view.you ? "攻撃フェイズ" : "防御フェイズ", "attack")
+                showPhaseRibbon("アタックステップ", view.turnPlayer === view.you ? "攻撃フェイズ" : "防御フェイズ", "attack", isIdle)
             }
         }
     }

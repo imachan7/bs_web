@@ -281,7 +281,12 @@ export function playLifeDamageVfx(view: GameView, pid: PlayerId, amount: number)
     }
 }
 
-export function showPhaseRibbon(label: string, sub: string, tone: "mine" | "opp" | "attack"): void {
+export function showPhaseRibbon(
+    label: string,
+    sub: string,
+    tone: "mine" | "opp" | "attack" | "burst",
+    centered = false,
+): void {
     const layers = ensureLayers()
     if (!layers) return
 
@@ -292,7 +297,7 @@ export function showPhaseRibbon(label: string, sub: string, tone: "mine" | "opp"
     }
 
     const el = document.createElement("div")
-    el.className = `pc-vfx-phase-ribbon tone-${tone}`
+    el.className = `pc-vfx-phase-ribbon tone-${tone} ${centered ? "is-center" : "is-top"}`
 
     const main = document.createElement("span")
     main.className = "pc-vfx-phase-main"
@@ -311,7 +316,7 @@ export function showPhaseRibbon(label: string, sub: string, tone: "mine" | "opp"
     activePhaseRibbonTimer.current = window.setTimeout(() => {
         el.remove()
         activePhaseRibbonTimer.current = null
-    }, 900)
+    }, 1050)
 }
 
 export interface EffectMeta {
