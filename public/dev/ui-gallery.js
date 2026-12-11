@@ -841,14 +841,16 @@ function audit(f) {
     }
   }
   // 縦に並んだ操作ボタンの組も高さをそろえる：同じ欄（操作の欄）の中のボタンで高さが2種類以上なら報告。
-  // 増減の −／＋（.stepper-row・.pay-field-row）と支払いの欄の開閉は、操作ボタンの組には入れない
+  // 増減の −／＋（.stepper-row・.pay-field-row）と支払いの欄の開閉は、操作ボタンの組には入れない。
+  // 主ボタンと副ボタン（アタックステップへ × ターン終了など）は高さが違ってよいので、同じ役割（data-btn-role、無ければ id か class）の中だけで比べる（2026-12-11 #998 レビュー）
   const opAreas = new Map()
   for (const x of rs) {
     if (x.b.closest(".stepper-row, .pay-field-row") || x.b.classList.contains("pay-sheet-toggle")) continue
     const area = x.b.closest("#choice-options, #action-buttons, #card-dock-buttons")
     if (!area) continue
-    if (!opAreas.has(area)) opAreas.set(area, [])
-    opAreas.get(area).push(x)
+    const key = `${area.id}|${x.b.dataset.btnRole ?? (x.b.id || x.b.className)}`
+    if (!opAreas.has(key)) opAreas.set(key, [])
+    opAreas.get(key).push(x)
   }
   for (const list of opAreas.values()) {
     if (list.length < 2) continue
