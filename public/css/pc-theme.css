@@ -1546,7 +1546,8 @@
         :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone > .card,
         :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone > .nexus-slot { zoom: 1.22; }
         :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone { min-height: 142px; }
-        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row .nexus-zone { min-height: 82px; }
+        /* ネクサスを置くと 1.22 倍のカードで帯が高くなり、場全体が押し下げられていた。置いたときの高さで固定する（2026-12-11 ユーザー指摘） */
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row .nexus-zone { min-height: 103px; }
     }
 
     /* ---- フローティングパネル・ツールチップ・バナー ---- */
