@@ -1,0 +1,791 @@
+[
+ {
+  "cardId": "BSC16-001",
+  "name": "ラン・ブレイセア",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 0,
+  "reduction": [],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「ラン・ブレイセア」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2『お互いのアタックステップ』\n自分の「セイナ・リューミン」/「ノア・フルール」すべてをBP+2000する。",
+  "effects": [
+   {
+    "id": "BSC16-001-e1",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "alsoFrom": "tegamoto",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "ラン・ブレイセア",
+        "summonedBy": "onstage"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "BSC16-001-e2",
+    "kind": "aura",
+    "levels": [
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "nameContains": [
+       "セイナ・リューミン",
+       "ノア・フルール"
+      ]
+     },
+     "amount": 2000,
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "both"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-002",
+  "name": "［スマイルガール］ラン・ブレイセア",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n【オンステージ】で召喚されたとき、自分はデッキから1枚ドローし、相手のスピリット1体を疲労させる。\nLv2･Lv3『相手によるこのスピリットの破壊時』\n【シャイニーハーツ】を持つ自分のスピリットが3体以上いるとき、BP5000以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BSC16-002-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "condition": {
+     "summonedBy": "onstage"
+    },
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "exhaust",
+       "count": 1
+      },
+      {
+       "type": "draw",
+       "count": 1
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC16-002-e2",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "action": {
+     "type": "if",
+     "cond": {
+      "ownTeamAtLeast": {
+       "team": "シャイニーハーツ",
+       "count": 3
+      }
+     },
+     "then": {
+      "type": "destroy",
+      "count": 1,
+      "filter": {
+       "maxBp": 5000
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-003",
+  "name": "ラビィ・ダーリン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 1,
+  "reduction": [],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「ラビィ・ダーリン」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2『お互いのアタックステップ』\n系統：「私服」を持つ自分のスピリットすべてをBP+1000する。",
+  "effects": [
+   {
+    "id": "BSC16-003-e1",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "alsoFrom": "tegamoto",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "ラビィ・ダーリン",
+        "summonedBy": "onstage"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "BSC16-003-e2",
+    "kind": "aura",
+    "levels": [
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "family": "私服"
+     },
+     "amount": 1000,
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "both"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-004",
+  "name": "［プリティーガール］ラビィ・ダーリン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2『自分のアタックステップ』\n【シャイニーハーツ】を持つ自分のスピリットが【オンステージ】で召喚されたとき、ボイドからコア1個をそのスピリットに置く。",
+  "effects": [
+   {
+    "id": "BSC16-004-e1",
+    "kind": "fieldEvent",
+    "event": "ownSpiritSummoned",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "subjectFilter": {
+     "team": "シャイニーハーツ",
+     "summonedBy": "onstage"
+    },
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "target": "self",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-005",
+  "name": "サヤ・シャイン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「サヤ・シャイン」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2･Lv3『相手のアタックステップ』\n自分のフィールドに系統：「私服」を持つスピリットしかいない間、このスピリットは疲労状態でブロックできる。",
+  "effects": [
+   {
+    "id": "BSC16-005-e1",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "alsoFrom": "tegamoto",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "サヤ・シャイン",
+        "summonedBy": "onstage"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "BSC16-005-e2",
+    "kind": "constraint",
+    "levels": [
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "opponent"
+    },
+    "condition": {
+     "not": {
+      "ownSpiritMatches": {
+       "familyExclude": "私服"
+      }
+     }
+    },
+    "constraint": {
+     "type": "canBlockWhileRested"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-006",
+  "name": "［純白の乙女］サヤ・シャイン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンする。\nその中の「セイナ・リューミン」/「ノア・フルール」1枚を自分の手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2･Lv3『相手のアタックステップ』\n【シャイニーハーツ】を持つ自分のスピリットが3体以上いる間、このスピリットは疲労状態でブロックできる。",
+  "effects": [
+   {
+    "id": "BSC16-006-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 4
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "hand",
+       "pick": {
+        "anyOf": [
+         {
+          "nameIncludes": "セイナ・リューミン"
+         },
+         {
+          "nameIncludes": "ノア・フルール"
+         }
+        ]
+       }
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "deckBottom"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC16-006-e2",
+    "kind": "constraint",
+    "levels": [
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "opponent"
+    },
+    "condition": {
+     "ownTeamAtLeast": {
+      "team": "シャイニーハーツ",
+      "count": 3
+     }
+    },
+    "constraint": {
+     "type": "canBlockWhileRested"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-007",
+  "name": "セイナ・リューミン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「セイナ・リューミン」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2『自分のアタックステップ』\n【シャイニーハーツ】を持つコスト7以上の自分のスピリットがBPを比べ相手のスピリットだけを破壊したとき、相手のライフのコア1個を相手のリザーブに置く。",
+  "effects": [
+   {
+    "id": "BSC16-007-e1",
+    "kind": "activated",
+    "keyword": "onstage",
+    "timing": "attackInstead",
+    "levels": [
+     1,
+     2
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "return",
+      "to": "deckBottom",
+      "target": "self"
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "summon",
+        "from": "hand",
+        "alsoFrom": "tegamoto",
+        "count": 1,
+        "familyFilter": "衣装",
+        "nameIncludes": "セイナ・リューミン",
+        "summonedBy": "onstage"
+       },
+       {
+        "type": "draw",
+        "count": 1
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "BSC16-007-e2",
+    "kind": "fieldEvent",
+    "event": "ownSpiritBattleWon",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "selfMode": "source",
+    "subjectFilter": {
+     "team": "シャイニーハーツ",
+     "cost": {
+      "min": 7
+     }
+    },
+    "partnerFilter": {
+     "kinds": [
+      "spirit"
+     ]
+    },
+    "optional": false,
+    "action": {
+     "type": "opponentLifeToReserve",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-008",
+  "name": "［烈の女王］セイナ・リューミン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "team": [
+   "シャイニーハーツ"
+  ],
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2『このスピリットの召喚時』\n【シャイニーハーツ】を持つ自分のスピリットが3体以上いるとき、ボイドからコア2個をこのスピリットに置く。\nLv2『自分のアタックステップ』\n【シャイニーハーツ】を持つコスト7以上の自分のスピリットすべては、Lv1/Lv2の相手のスピリットからブロックされない。",
+  "effects": [
+   {
+    "id": "BSC16-008-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "ownTeamAtLeast": {
+       "team": "シャイニーハーツ",
+       "count": 3
+      }
+     },
+     "then": {
+      "type": "placeCores",
+      "from": "void",
+      "to": "spirit",
+      "target": "self",
+      "count": 2
+     }
+    }
+   },
+   {
+    "id": "BSC16-008-e2",
+    "kind": "constraintGrant",
+    "levels": [
+     2
+    ],
+    "target": "ownAll",
+    "filter": {
+     "team": "シャイニーハーツ",
+     "cost": {
+      "min": 7
+     }
+    },
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "constraint": {
+     "type": "unblockableBy",
+     "opponentOnly": true,
+     "filter": {
+      "level": [
+       1,
+       2
+      ]
+     }
+    }
+   }
+  ]
+ }
+]

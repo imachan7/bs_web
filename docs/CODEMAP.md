@@ -1539,11 +1539,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/summon.ts
 
+- `SummonZone`（型）：F9：summon{from:"hand"} の候補の置き場。既定は手札だけ。
+- `summonZones`（fn）
+- `summonZoneCards`（fn）
+- `SUMMON_ZONE_LABEL`（const）
 - `startSummonBatch`（fn）：効果で複数体を同時に召喚するあいだは、召喚時効果を後回しにする（RESUME_STACK §6.2）
 - `flushSummonBatch`（fn）：全員を場に出し終えたら、それぞれの召喚時効果をターンプレイヤーが選んだ順に発揮する
 - `fireSummonSequence`（fn）
 - `finishSummonSequence`（fn）：召喚の後半。段ごとに進め、選択待ちが立ったら続きの段を積んで止まる（以前は止まらずに走り、選択の上書き・順序の逆転が起きた。#437 F5）
 - `summonFreeFromHandIndex`（fn）
+- `summonFreeFromTegamotoIndex`（fn）：F9：手元からの効果召喚。実行部は手札版と共通で、置き場だけが違う
 - `summonFreeFromTrashIndex`（fn）：summonFromTrashFree 共通の召喚実行部：summonFreeFromHandIndexのトラッシュ版。
 - `fchangeCostAs`（fn）：summon{from:"hand"} の候補判定（色・系統・コスト等の絞り込み＋payCost指定時の支払い可否）。
 - `summonFromHandFreeCandidateMatches`（fn）
