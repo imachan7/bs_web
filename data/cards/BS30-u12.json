@@ -1,0 +1,707 @@
+[
+  {
+    "cardId": "BS30-062",
+    "name": "天星刃シェダル",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1【スピリットソウル：黄】\n自分がアルティメットカードを召喚するとき、このスピリットに[黄](黄のシンボル1つ)を追加する。\n合体条件：コスト3以上のスピリット/アルティメット\n【合体時】『このスピリット/アルティメットの合体アタック時』\nバトルしている相手のスピリット/アルティメット1体をBP-4000する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "コスト3以上のスピリット/アルティメット",
+    "braveCondition": {
+      "kind": [
+        "spirit",
+        "ultimate"
+      ],
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "BS30-062-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1
+        ],
+        "color": "yellow",
+        "count": 1,
+        "pick": {
+          "cardType": "ultimate"
+        }
+      },
+      {
+        "id": "BS30-062-e2",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": -4000
+            }
+          ],
+          "duration": "battle",
+          "side": "opponent",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "blocking": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-063",
+    "name": "星琴扇ベガ",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\nこのターンの間、相手のスピリット/アルティメット1体は効果すべてを失い、新たに得ることもない。\n合体条件：コスト4以上のスピリット/アルティメット\n【合体時】『相手によるこのスピリット/アルティメットの破壊時』\nこのブレイヴを手札に戻すことで、このスピリット/アルティメットは、疲労状態でフィールドに残る。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上のスピリット/アルティメット",
+    "braveCondition": {
+      "kind": [
+        "spirit",
+        "ultimate"
+      ],
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS30-063-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "effectsDisabled"
+            }
+          ],
+          "duration": "turn",
+          "side": "opponent",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS30-063-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1
+        ],
+        "scope": "self",
+        "whileCombined": true,
+        "optional": true,
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "rested": true
+        },
+        "cost": {
+          "returnCombinedBraveToHand": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-069",
+    "name": "天翼の剣刃探知機",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のターン』\n〔ターンに1回：同名〕系統：「剣刃」を持つ自分のブレイヴが召喚されたとき、自分はデッキから1枚ドローする。\nLv2：フラッシュ『お互いのアタックステップ』\nこのネクサスを疲労させることで、自分のデッキを上から2枚オープンする。\nその中の系統：「剣刃」を持つ黄のブレイヴカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS30-069-e1",
+        "kind": "fieldEvent",
+        "event": "anyBraveSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "turn": "own",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "family": "剣刃"
+        },
+        "selfMode": "source",
+        "optional": false,
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS30-069-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "cost": {
+          "exhaustSelf": true
+        },
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "brave",
+                "family": "剣刃",
+                "color": "yellow"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-080",
+    "name": "エレメンタルバーン",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "ultimate"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、相手のスピリット/アルティメット1体をBP-10000する。\nこの効果でBP0になったアルティメットを破壊する。",
+    "effects": [
+      {
+        "id": "BS30-080-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "lendSelfThisTurn"
+            },
+            {
+              "type": "bpMinus",
+              "amount": 10000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS30-080-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritBpReachedZero",
+        "levels": null,
+        "lentOnly": true,
+        "bySelfEffectOnly": true,
+        "selfMode": "source",
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "all": true,
+          "filter": {
+            "eventTargets": true,
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-081",
+    "name": "フェザーロック",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、系統：「天霊」を持たないアルティメットすべてはアタック/ブロックできない。",
+    "effects": [
+      {
+        "id": "BS30-081-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "cantAttack"
+            },
+            {
+              "type": "cantBlock"
+            }
+          ],
+          "duration": "turn",
+          "all": true,
+          "side": "both",
+          "filter": {
+            "kinds": [
+              "ultimate"
+            ],
+            "familyExclude": "天霊"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CP14-X19",
+    "name": "聖天杖スカイロッド",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1\nコスト7以下の自分のアルティメットカードの召喚条件を無視する。\n合体条件：コスト3以上のスピリット/アルティメット\n【合体時】\n自分の究極シンボルすべてを黄のシンボルとしても扱う。\n【合体時】『このアルティメットの合体アタック時』\nこのアルティメットは、Lv3の相手のスピリットと、Lv5の相手のアルティメットからブロックされない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "コスト3以上のスピリット/アルティメット",
+    "braveCondition": {
+      "kind": [
+        "spirit",
+        "ultimate"
+      ],
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "CP14-X19-e1",
+        "kind": "summonConditionIgnore",
+        "levels": [
+          1
+        ],
+        "maxPrintedCost": 7
+      },
+      {
+        "id": "CP14-X19-e2",
+        "kind": "ultimateSymbolAs",
+        "levels": null,
+        "whileCombined": true,
+        "color": "yellow"
+      },
+      {
+        "id": "CP14-X19-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "unblockable",
+                "opponentOnly": true,
+                "from": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "anyOf": [
+                    {
+                      "kinds": [
+                        "spirit"
+                      ],
+                      "level": [
+                        3
+                      ]
+                    },
+                    {
+                      "kinds": [
+                        "ultimate"
+                      ],
+                      "level": [
+                        5
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "duration": "battle",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-051",
+    "name": "バーステッド",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "次代",
+      "異合",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4･Lv5\n系統：「異合」を持つ自分のアルティメットカードの召喚条件を無視する。\n自分の青のアルティメットの究極シンボルすべてを青のシンボルとしても扱う。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、自分のトラッシュにあるネクサスカード2枚を手札に戻す。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "cost": {
+            "min": 1
+          }
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS30-051-e1",
+        "kind": "summonConditionIgnore",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "familyFilter": "異合"
+      },
+      {
+        "id": "BS30-051-e2",
+        "kind": "ultimateSymbolAs",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "color": "blue",
+        "colorFilter": "blue"
+      },
+      {
+        "id": "BS30-051-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "count": 2,
+              "dest": "hand",
+              "pick": {
+                "cardType": "nexus"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-052",
+    "name": "ルルイエ・ゴレム",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "次代",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上か、自分のネクサス1つ以上】\n【合体時】【Uトリガー】Lv3･Lv4『このアルティメットのバトル時』\nUトリガーがヒットしたとき、コスト6以下の相手のスピリット/アルティメット1体を破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)\nLv4\n系統：「異合」を持つ自分のスピリットすべてのシンボルを、そのスピリットが持つシンボルと同じ色のシンボル2つにする。",
+    "summonConditionText": "コスト1以上の自分のスピリット1体以上か、自分のネクサス1つ以上",
+    "summonCondition": {
+      "anyOf": [
+        {
+          "count": {
+            "ownSpirits": {
+              "cost": {
+                "min": 1
+              }
+            }
+          },
+          "atLeast": 1
+        },
+        {
+          "count": "ownNexuses",
+          "atLeast": 1
+        }
+      ]
+    },
+    "effects": [
+      {
+        "id": "BS30-052-e1",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "levels": [
+          3,
+          4
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "cost": {
+                  "max": 6
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS30-052-e2",
+        "kind": "symbolFix",
+        "levels": [
+          4
+        ],
+        "target": "ownAll",
+        "familyFilter": "異合",
+        "count": 2
+      }
+    ]
+  }
+]
