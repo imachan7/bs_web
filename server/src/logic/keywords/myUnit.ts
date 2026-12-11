@@ -5,6 +5,7 @@ import type { ActionHandler, ActionRegistry } from "../actions/types"
 import { matchesTarget } from "../../../../shared/rules"
 import { getCard, log, resolveInOrder, suspend } from "../GameState"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { targetableSpirits } from "../targeting"
 
 type LineUp = Extract<EffectAction, { type: "lineUp" }>
 
@@ -12,9 +13,7 @@ type LineUp = Extract<EffectAction, { type: "lineUp" }>
 export function lineUpCandidates(state: GameState, owner: PlayerId, self: CardInstance | null, action: LineUp, exclude: string[] = []): CardInstance[] {
     if (self === null) return []
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-    return state.players[owner].field.spirits.filter(
-        (s) => s.instanceId !== self.instanceId && !exclude.includes(s.instanceId) && matchesTarget(state, owner, s, filter, self.instanceId),
-    )
+    return targetableSpirits(state, owner, (s) => s.instanceId !== self.instanceId && !exclude.includes(s.instanceId) && matchesTarget(state, owner, s, filter, self.instanceId), { kinds: ["spirit"] })
 }
 
 export function canLineUp(state: GameState, owner: PlayerId, self: CardInstance | null, action: LineUp): boolean {
