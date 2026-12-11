@@ -1,0 +1,629 @@
+[
+ {
+  "cardId": "BSC15-010",
+  "name": "ブリガン・ゴレム",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue",
+   "white",
+   "white"
+  ],
+  "family": [
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【バースト：相手による自分のスピリット破壊後】\nこのスピリットカードを召喚する。\nLv1･Lv2：フラッシュ『相手のアタックステップ』\n自分のスピリット/アルティメット1体を疲労させることで、「ブロックされない」効果を持つ相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BSC15-010-e1",
+    "kind": "burst",
+    "event": "ownSpiritDestroyed",
+    "subjectSide": "own",
+    "byOpponentEffectOnly": true,
+    "action": {
+     "type": "summon",
+     "from": "burst"
+    }
+   },
+   {
+    "id": "BSC15-010-e2",
+    "kind": "activated",
+    "timing": "flash",
+    "levels": [
+     1,
+     2
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "opponent"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "exhaust",
+      "side": "own",
+      "count": 1,
+      "filter": {
+       "kinds": [
+        "spirit",
+        "ultimate"
+       ]
+      }
+     },
+     "then": {
+      "type": "destroy",
+      "count": 1,
+      "filter": {
+       "hasUnblockableEffectOrActive": true
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC15-011",
+  "name": "フリゲート・ゴレム",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 10,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 11000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\n自分の青のアルティメットがいるとき、このスピリットカードを召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手の合体スピリットのブレイヴすべてをコスト0として扱い、コスト8以下の相手のスピリット1体を破壊する。\nLv2･Lv3『相手のターン』\n系統：「造兵」を持つ自分のスピリット/アルティメットすべてをBP+2000する。",
+  "effects": [
+   {
+    "id": "BSC15-011-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": {
+       "ownSpirits": {
+        "kinds": [
+         "ultimate"
+        ],
+        "color": "blue"
+       }
+      },
+      "atLeast": 1
+     },
+     "then": {
+      "type": "summon",
+      "from": "burst"
+     }
+    }
+   },
+   {
+    "id": "BSC15-011-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "braveCostAs",
+         "value": 0
+        }
+       ],
+       "duration": "effect",
+       "side": "opponent"
+      },
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "cost": {
+         "max": 8
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC15-011-e3",
+    "kind": "aura",
+    "levels": [
+     2,
+     3
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "filter": {
+      "family": "造兵",
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     },
+     "amount": 2000,
+     "turn": "opponent"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC15-015",
+  "name": "レゾナンスバースト",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\nこのターンの間、相手はマジックカードを使用できない。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n『このスピリットの召喚時』効果を持つコスト4以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BSC15-015-e1",
+    "kind": "burst",
+    "event": "opponentSummonEffectResolved",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "battleLock",
+       "lock": "magic"
+      }
+     ],
+     "duration": "turn"
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "BSC15-015-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "cost": {
+       "max": 4
+      },
+      "hasTrigger": "onSummon"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC15-004",
+  "name": "ハナノマンティス",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "刃虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\nコスト3以下のスピリットすべてを疲労させる。\nこの効果発揮後、このスピリットカードを召喚する。\nLv2『このスピリットのアタック時』\n自分のアルティメットがいるとき、相手のスピリット1体を疲労させる。",
+  "effects": [
+   {
+    "id": "BSC15-004-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "exhaust",
+       "count": 1,
+       "all": true,
+       "anySide": true,
+       "filter": {
+        "cost": {
+         "max": 3
+        }
+       }
+      },
+      {
+       "type": "settleDerived"
+      },
+      {
+       "type": "summon",
+       "from": "burst"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC15-004-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": {
+       "ownSpirits": {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      },
+      "atLeast": 1
+     },
+     "then": {
+      "type": "exhaust",
+      "count": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC15-001",
+  "name": "リューマン・ハマー",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\nBP4000以下の相手のスピリット3体を破壊する。\nこの効果発揮後、自分の赤のアルティメットがいるとき、このスピリットカードを召喚する。\nLv2･Lv3『このスピリットの破壊時』\n相手の合体スピリットのブレイヴ1つを破壊する。",
+  "effects": [
+   {
+    "id": "BSC15-001-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 3,
+       "filter": {
+        "maxBp": 4000
+       }
+      },
+      {
+       "type": "settleDerived"
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": {
+         "ownSpirits": {
+          "kinds": [
+           "ultimate"
+          ],
+          "color": "red"
+         }
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "summon",
+        "from": "burst"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC15-001-e2",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroyBrave"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC15-012",
+  "name": "フレイムバースト",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "【バースト：相手による自分のスピリット破壊後】\nBP3000以下のスピリットすべてを破壊する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nこのターンの間、スピリット/アルティメット1体をBP+2000する。",
+  "effects": [
+   {
+    "id": "BSC15-012-e1",
+    "kind": "burst",
+    "event": "ownSpiritDestroyed",
+    "subjectSide": "own",
+    "byOpponentEffectOnly": true,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "all": true,
+     "anySide": true,
+     "filter": {
+      "maxBp": 3000
+     }
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "BSC15-012-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 2000
+      }
+     ],
+     "duration": "turn",
+     "side": "both",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC15-013",
+  "name": "デスバースト",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\n疲労状態の相手のスピリット1体を破壊する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nこのターンの間、スピリット/アルティメット1体をBP+2000する。",
+  "effects": [
+   {
+    "id": "BSC15-013-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "rested": true
+     }
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "BSC15-013-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 2000
+      }
+     ],
+     "duration": "turn",
+     "side": "both",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC15-014",
+  "name": "バーストバリア",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\nこのターンの間、コスト3以下の相手のスピリットのアタックでは、自分のライフは減らない。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手のネクサス1つを手札に戻す。",
+  "effects": [
+   {
+    "id": "BSC15-014-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "playerRule",
+       "rule": {
+        "type": "lifeGuard",
+        "from": "attack",
+        "source": {
+         "kinds": [
+          "spirit"
+         ],
+         "cost": {
+          "max": 3
+         }
+        },
+        "max": 0
+       }
+      }
+     ],
+     "duration": "turn",
+     "side": "own"
+    },
+    "thenPay": "flash"
+   },
+   {
+    "id": "BSC15-014-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "return",
+     "to": "hand",
+     "nexus": "only",
+     "count": 1
+    }
+   }
+  ]
+ }
+]
