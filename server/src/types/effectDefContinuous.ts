@@ -712,6 +712,7 @@ export type EffectDefContinuous =
           colorFilter?: Color
           familyFilter?: FamilyFilter // 対象をこの系統を持つものだけに絞る（フィールド側。BS29-068 翡翠の老木 Lv2「系統：殻人」）
           includeZones?: true // ゾーンにあるスピリットカードにも付与する（BS29-068 翡翠の老木 Lv2「スピリット/スピリットカードすべて」。読み手は revealAction.ts の grantedZoneNames 経由の matchesPick と moveCards の名前チェック）
+          selfInZones?: true // target:"self" 用。このスピリット/スピリットカード自身は、手札・デッキ・トラッシュにあるときも名前照合に効く（F32。BSC19-014-1。読み手は grantedZoneNames と trashCardNameMatches。場では通常の自己付与として働く）
           whileCombined?: true // ブレイヴの【合体時】限定。合体中の間、ホスト（合体スピリット）に付与する（P044 星鎧龍ジーク・ブレイヴ）
           lentOnly?: boolean
       }
