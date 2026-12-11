@@ -305,6 +305,8 @@ export type EffectDefTrigger =
           refreshSourceTypeFilter?: CardType[] // anySpiritRefreshed 限定。回復させた効果の発生源種別（配列＝OR）
           keywordActivatedFilter?: Keyword // ownKeywordActivated 限定。「【増幅】を発揮した時」＝zofuku 限定
           rensaColor?: Color // ownKeywordActivated + keywordActivatedFilter:"rensa" 限定。【連鎖】の[色]の節が発揮したときだけ
+          myUnitPartnerFilter?: CardPick // ownKeywordActivated + keywordActivatedFilter:"myUnit" 限定。並べたスピリットのどれかがこの絞りに合うときだけ（「【マイユニット】で「ラビィ・ダーリン」を並べたとき」BSC18-001-3）
+          myUnitPartnerIsSelf?: true // 同上。発生源自身が並べられたときだけ（「このスピリットを【マイユニット】で並べたとき」BSC18-014-2）。self はアタックしている並べた側のスピリットになる
           rensaDrew?: true // 同上。その節の解決中にドローしたときだけ（「【連鎖】でドローしたとき」）
           summonedSpiritAsTarget?: true // ownSpiritSummoned 限定。selfMode:"source" と併用し、actionTargetId を召喚されたスピリット自身にする
           attackerAsTarget?: true // summonedSpiritAsTarget の同型で、selfOverride を渡すイベント全般で使える。selfMode:"source" と併用

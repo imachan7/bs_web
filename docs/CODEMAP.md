@@ -1202,6 +1202,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `kyoshuUsedOf`（fn）
 - `kyoshuSelfExhaustSources`（fn）：【強襲】のコストを自分の疲労で払える回復状態の発生源（kind:"kyoshuSelfExhaustGrant"）。
 
+## server/src/logic/keywords/myUnit.ts
+
+- `lineUpCandidates`（fn）：並べられる自分のスピリット（アルティメットと発生源自身は入らない）
+- `canLineUp`（fn）
+
 ## server/src/logic/keywords/rensa.ts
 
 - `markRensa`（fn）：【連鎖】の節の中のアクションすべてに rensa を付ける。選択待ちで中断しても、再開用の action（{...action}）が印を運ぶ。
@@ -1828,6 +1833,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/lifeGuard.ts
 
 - `LifeGuardDef`（型）：軸はすべて AND。「A または B」は lifeGuard を2つ並べて書く（1つにすると AND になる）。
+
+## server/src/types/myUnitAction.ts
+
+- `LineUpAction`（型）：【マイユニット：N】のコスト（pay の cost にだけ書く。logic/keywords/myUnit.ts）。filter に合う自分のスピリット（アルティメットは除く・発生…
+- `MyUnitActivatedAction`（型）：内部専用。lineUp が「AすることでB」の B を解き終えた直後に積み、fieldEvent "ownKeywordActivated"（keyword:"myUnit"、並べ…
 
 ## server/src/types/playerState.ts
 

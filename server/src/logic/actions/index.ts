@@ -46,6 +46,7 @@ import uTrigger from "./uTrigger"
 import { settleDerivedHandler } from "../derivedSettle"
 import bunshin from "../keywords/bunshin"
 import shorai from "../keywords/shorai"
+import myUnit from "../keywords/myUnit"
 import declare from "./declare"
 import fireEffect from "./fireEffect"
 import forcedBlock from "./forcedBlock"
@@ -100,6 +101,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...uTrigger,
     ...bunshin,
     ...shorai,
+    ...myUnit,
     ...declare,
     ...fireEffect,
     ...forcedBlock,
