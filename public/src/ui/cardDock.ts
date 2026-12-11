@@ -4,7 +4,7 @@ import { cardImageUrl } from "../cardArt"
 import type { GameView } from "../../../server/src/type"
 import type { UiState } from "../renderer"
 import { cardLargeShown, hideEffectTooltip, showCardLarge } from "./tooltip"
-import { dockActionsOf } from "./fieldCard"
+import { braveStackOf, dockActionsOf } from "./fieldCard"
 
 // 場のカードの下に出すと、押しにくい（32×24px）うえ、場の行の高さが変わって画面が上下にずれる。
 // 場のカードの操作は、スマホではカードに付けず fieldCard が渡す（dockActionsOf）。押したら main.ts の cardButtonAction に渡すので、押したときの動きは PC と同じ。
@@ -34,7 +34,9 @@ let picking: number | null = null
 function findCard(sel: Selection): HTMLElement | null {
     return sel.zone === "hand"
         ? document.querySelector<HTMLElement>(`#hand .card[data-card-id="${sel.id}"]`)
-        : document.querySelector<HTMLElement>(`#my-spirits .card[data-instance-id="${sel.id}"], #my-nexuses .card[data-instance-id="${sel.id}"]`)
+        : document.querySelector<HTMLElement>(
+            `#my-spirits .card[data-instance-id="${sel.id}"], #my-nexuses .card[data-instance-id="${sel.id}"], #opp-spirits .card[data-instance-id="${sel.id}"]`,
+        )
 }
 
 function entriesOf(sel: Selection, card: HTMLElement): Entry[] {
@@ -91,8 +93,10 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
     const dock = $("card-dock")
     const card = selected !== null && mobile.matches ? findCard(selected) : null
     const entries = selected && card ? entriesOf(selected, card) : []
+    const stack = selected?.zone === "field" && card ? braveStackOf(card) : []
+    const hasStack = stack.length >= 3
     // 場のカードも、支払いなど別の操作に入ったら閉じる（分離の支払いのシートの上に欄が残っていた。2026-11-25）
-    if (!selected || !card || entries.length === 0 && selected.zone === "field" || !uiIsFree()) {
+    if (!selected || !card || entries.length === 0 && !hasStack && selected.zone === "field" || !uiIsFree()) {
         selected = null
         picking = null
         dock.classList.add("hidden")
@@ -107,6 +111,50 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
         line.className = "dock-pay-info"
         line.textContent = info
         nameEl.append(line)
+    }
+    // 3つ以上合体したブレイヴは色の印＋名前で一覧に出し、分離・交換の操作も各行に置く（#985）
+    const bravesEl = $("card-dock-braves")
+    if (hasStack) {
+        bravesEl.hidden = false
+        bravesEl.replaceChildren(
+            ...stack.map((entry) => {
+                const row = document.createElement("div")
+                row.className = "dock-brave-row"
+                const dots = document.createElement("span")
+                dots.className = "brave-stack-dots"
+                for (const c of entry.colors) {
+                    const dot = document.createElement("span")
+                    dot.className = `brave-color-dot bg-dot-${c}`
+                    dots.appendChild(dot)
+                }
+                const label = document.createElement("span")
+                label.className = "dock-brave-name"
+                label.textContent = entry.name
+                row.append(dots, label)
+                if (entry.detachBtn) {
+                    const btn = document.createElement("button")
+                    btn.type = "button"
+                    btn.dataset.detach = entry.instanceId
+                    btn.dataset.btnRole = "primary"
+                    btn.textContent = "分離"
+                    btn.title = entry.detachBtn.title
+                    row.appendChild(btn)
+                }
+                if (entry.exchangeBtn) {
+                    const btn = document.createElement("button")
+                    btn.type = "button"
+                    btn.dataset.exchange = entry.instanceId
+                    btn.dataset.btnRole = "ghost"
+                    btn.textContent = "交換"
+                    btn.title = entry.exchangeBtn.title
+                    row.appendChild(btn)
+                }
+                return row
+            }),
+        )
+    } else {
+        bravesEl.hidden = true
+        bravesEl.replaceChildren()
     }
     // 絵は押すと大きく出す（長押しと同じ表示。2026-11-25 ユーザー案）。押せることは右下の「拡大」の札で示す
     const zoom = $("card-dock-zoom")
@@ -142,11 +190,26 @@ export function installCardDock(fieldAction: (btn: HTMLElement) => void): void {
         $(id).addEventListener("click", (e) => {
             if (!mobile.matches || !uiIsFree()) return
             const card = (e.target as HTMLElement).closest<HTMLElement>(".card[data-instance-id]")
-            if (!card || card.classList.contains("clickable") || dockActionsOf(card).length === 0) return
+            if (!card || card.classList.contains("clickable")) return
+            if (dockActionsOf(card).length === 0 && braveStackOf(card).length < 3) return
             e.stopPropagation()
             select({ zone: "field", id: card.dataset.instanceId ?? "" })
         }, true)
     }
+    // 相手の3つ以上合体したカードも、押したときに下の欄で合体中ブレイヴの一覧を見せる（#985）
+    $("opp-spirits").addEventListener("click", (e) => {
+        if (!mobile.matches || !uiIsFree()) return
+        const card = (e.target as HTMLElement).closest<HTMLElement>(".card[data-instance-id]")
+        if (!card || card.classList.contains("clickable") || braveStackOf(card).length < 3) return
+        e.stopPropagation()
+        select({ zone: "field", id: card.dataset.instanceId ?? "" })
+    }, true)
+    $("card-dock-braves").addEventListener("click", (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-detach], [data-exchange]")
+        if (!btn) return
+        onFieldAction(btn)
+        renderCardDock()
+    })
     $("hand").addEventListener("click", (e) => {
         if (!mobile.matches || passing || !uiIsFree()) return
         const card = (e.target as HTMLElement).closest<HTMLElement>(".card[data-card-id]")

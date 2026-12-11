@@ -1109,6 +1109,65 @@ button:active {
     white-space: pre-wrap;
 }
 
+#effect-tooltip.interactive {
+    pointer-events: auto;
+}
+.tooltip-brave-section {
+    margin-bottom: 8px;
+    padding: 6px 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 6px;
+}
+.tooltip-brave-heading {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--warning);
+    margin-bottom: 4px;
+}
+.tooltip-brave-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.tooltip-brave-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    line-height: 1.3;
+}
+.tooltip-brave-row .brave-color-dot {
+    width: 8px;
+    height: 8px;
+}
+.tooltip-brave-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tooltip-brave-actions {
+    display: inline-flex;
+    gap: 4px;
+    flex: none;
+}
+.tooltip-brave-btn {
+    padding: 1px 6px;
+    font-size: 10px;
+    line-height: 1.4;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 4px;
+    background: var(--bg-panel, #22252e);
+    color: #fff;
+    cursor: pointer;
+}
+.tooltip-brave-btn:hover {
+    background: var(--accent, #3b82f6);
+    border-color: var(--accent, #3b82f6);
+}
+
 #effect-tooltip .tooltip-name {
     font-weight: 700;
     color: var(--warning);
@@ -1324,6 +1383,77 @@ button:active {
    作らないため、負のz-indexは .spirit-zone の背景の下まで沈み、クリックもホバーも
    ゾーンに取られる（2026-09-02 に実際に踏んだ。DOM API の .click() は当たるので
    自動確認では気づけない）。重なりを持たせずホストへ密着させる形にしてある */
+/* 3つ以上合体したブレイヴを1枚の札にまとめ、カードの上の縁の外（相手は下の縁の外）に置き、カードの幅からはみ出さない（#985） */
+.brave-stack-badge {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100% + 6px);
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 1px 4px;
+    border-radius: 9px;
+    background: rgba(15, 17, 23, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    z-index: 7;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.brave-stack-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 1.5px;
+    flex: none;
+}
+.brave-color-dot {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.55);
+    box-sizing: border-box;
+    flex: none;
+}
+.brave-color-dot.bg-dot-red { background: var(--c-red); }
+.brave-color-dot.bg-dot-purple { background: var(--c-purple); }
+.brave-color-dot.bg-dot-green { background: var(--c-green); }
+.brave-color-dot.bg-dot-white { background: var(--c-white); }
+.brave-color-dot.bg-dot-yellow { background: var(--c-yellow); }
+.brave-color-dot.bg-dot-blue { background: var(--c-blue); }
+.brave-stack-label { display: none; flex: none; }
+.brave-stack-count { flex: none; }
+/* 4〜6色のときは色の印を小さくしてカード幅に余裕を持って収める */
+.brave-stack-badge:is([data-colors="4"], [data-colors="5"], [data-colors="6"]) {
+    padding: 1px 3px;
+    gap: 1.5px;
+    font-size: 9px;
+}
+.brave-stack-badge:is([data-colors="4"], [data-colors="5"], [data-colors="6"]) .brave-stack-dots {
+    gap: 1px;
+}
+.brave-stack-badge:is([data-colors="4"], [data-colors="5"], [data-colors="6"]) .brave-color-dot {
+    width: 4px;
+    height: 4px;
+    border-width: 0.5px;
+}
+/* 疲労（90度回転）時は「×N」だけに縮め、回転してもカードの枠からはみ出さないようにする */
+.card.rested:not(.heavy-rested) > .brave-stack-badge .brave-stack-dots,
+.card.rested:not(.heavy-rested) > .brave-stack-badge .brave-stack-label {
+    display: none;
+}
+@media (min-width: 769px) {
+    .spirit-zone:has(.has-brave-stack) { padding-top: 26px; }
+    #opponent-area .spirit-zone:has(.has-brave-stack) { padding-top: 0; padding-bottom: 26px; }
+}
+
 .brave-combined-box {
     position: absolute;
     left: 100%;
@@ -1764,6 +1894,44 @@ button:active {
     justify-content: flex-end;
     margin-top: 0;
     z-index: 10;
+}
+/* シンボル5つ以上：ふだんのシンボルと同じカードの縁の上に「代表シンボル×数」で置き、Lv・BP・コアに重ねない（#985） */
+.symbols.symbols-compact {
+    bottom: -6px;
+    right: -4px;
+    max-width: calc(100% + 6px);
+    box-sizing: border-box;
+    align-items: center;
+    gap: 1px;
+    padding: 1px 3px;
+    border-radius: 9px;
+    background: rgba(10, 12, 18, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+}
+.symbols.symbols-compact .sym-icon {
+    width: 12px;
+    height: 12px;
+    flex: none;
+}
+.symbols.symbols-compact .sym-count {
+    flex: none;
+}
+.card.has-art.has-compact-symbols > .card-overlay {
+    padding-bottom: 11px;
+}
+.card[data-side="opp"].has-art.has-compact-symbols > .card-overlay {
+    padding-bottom: 2px;
+    padding-top: 11px;
+}
+@media (min-width: 769px) {
+    .card.has-compact-symbols:not(.has-art) {
+        padding-bottom: 10px;
+    }
 }
 .sym-icon {
     position: relative;
@@ -2925,12 +3093,18 @@ body:has(#notice-banner:not(.hidden)) {
 .card.rested.heavy-rested:not([data-side="opp"]):not(.has-art) > .name {
     transform: rotate(180deg);
 }
-/* 複数選択の「✓」丸印は相手カード（180度回転）・疲労（±90度回転）でも正位置を保つ */
+/* 複数選択の「✓」丸印・3つ以上合体の札・5つ以上シンボルのまとめ表示は相手カード（180度回転）・疲労（±90度回転）でも正位置を保つ */
 .card[data-side="opp"]:not(.rested) > .choice-selected-badge,
-.card[data-side="opp"]:not(.has-art):not(.rested) > .choice-selected-badge { transform: rotate(180deg); }
+.card[data-side="opp"]:not(.has-art):not(.rested) > .choice-selected-badge,
+.card[data-side="opp"]:not(.rested) > .symbols.symbols-compact { transform: rotate(180deg); }
 .card.rested:not([data-side="opp"]):not(.heavy-rested) > .choice-selected-badge { transform: rotate(-90deg); }
 .card[data-side="opp"].rested:not(.heavy-rested) > .choice-selected-badge { transform: rotate(90deg); }
 .card.rested.heavy-rested:not([data-side="opp"]) > .choice-selected-badge { transform: rotate(180deg); }
+.card[data-side="opp"]:not(.rested) > .brave-stack-badge,
+.card[data-side="opp"]:not(.has-art):not(.rested) > .brave-stack-badge { transform: translateX(-50%) rotate(180deg); }
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .brave-stack-badge { transform: translateX(-50%) rotate(-90deg); }
+.card[data-side="opp"].rested:not(.heavy-rested) > .brave-stack-badge { transform: translateX(-50%) rotate(90deg); }
+.card.rested.heavy-rested:not([data-side="opp"]) > .brave-stack-badge { transform: translateX(-50%) rotate(180deg); }
 
 /* 画像表示の能力値の枠（.card-overlay）は、自分のカードと同じくカードの文字欄（回した後は見た目の上半分）に置き、イラストに重ねない。
    枠だけ逆回転して文字を正位置にし、文字は外側（見た目の上端）に寄せる（2026-11-17 ユーザー指摘：イラストと重なっていた） */

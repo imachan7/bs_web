@@ -802,7 +802,7 @@ async function init(): Promise<void> {
     rememberDeckSelection()
     installLobbyDeckShowcase()
     rememberLobbyInputs()
-    setupEffectTooltip()
+    setupEffectTooltip(cardButtonAction)
 
     // お知らせ（Gitコミット履歴）を非同期で取得・表示
     loadChangelog()
