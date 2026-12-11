@@ -326,7 +326,7 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
         const filter = normalizeFilter(ctx, a)
         if (filter === SELF_REQUIRED) continue
         for (let i = 0; i < (a.count as number); i++) {
-            const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => !s.isRested, srcColors, srcType, "exhaust", filter).filter(
+            const candidates = pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "exhaust", filter).filter( // 疲労状態も選べる（確定規則298行目）
                 (s) => !targets.includes(s.instanceId),
             )
             for (const c of candidates) if (!poolIds.includes(c.instanceId)) poolIds.push(c.instanceId)
@@ -350,7 +350,7 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
                     )
                     return
                 }
-                id = candidates.reduce((best, s) => (effectiveBp(state, opp, s) > effectiveBp(state, opp, best) ? s : best)).instanceId
+                id = [...candidates].sort((a, b) => Number(a.isRested) - Number(b.isRested) || effectiveBp(state, opp, b) - effectiveBp(state, opp, a))[0]!.instanceId // 自動は回復状態を先に
             }
             targets.push(id)
         }

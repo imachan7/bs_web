@@ -227,29 +227,13 @@
     ],
     "optional": false,
     "action": {
-     "type": "sequence",
-     "actions": [
-      {
-       "type": "designate",
-       "side": "opponent",
-       "count": 1,
-       "filter": {
-        "kinds": [
-         "spirit"
-        ]
-       }
-      },
-      {
-       "type": "exhaust",
-       "count": 1,
-       "filter": {
-        "kinds": [
-         "spirit"
-        ],
-        "lastTarget": true
-       }
-      }
-     ]
+     "type": "exhaust",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit"
+      ]
+     }
     }
    }
   ]

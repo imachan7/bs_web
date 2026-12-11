@@ -353,8 +353,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             ).length
             return count >= action.count
         }
-        // 相手を疲労させる（then に置く書き方）：回復状態の相手が数どおりいなければ発揮しない（COST_MODEL §1）。
-        // 疲労耐性は見ない（耐性で減る分は解決時に任せる）
+        // 相手を疲労させる（then に置く書き方）：相手が数どおりいなければ発揮しない（COST_MODEL §1）。
+        // 疲労状態も対象に選べる（確定規則298行目）。疲労耐性は見ない（耐性で減る分は解決時に任せる）
         const need = action.countFromBofu
             ? (self ? bofuCountFor(state, owner, self) : 0)
             : (action.countCounter !== undefined
@@ -363,7 +363,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (need <= 0) return false
         const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
         const opp = opponentOf(owner)
-        return state.players[opp].field.spirits.filter((s) => !s.isRested && !costExhaustLocked(state, opp, s) && matchesTarget(state, opp, s, filter, self?.instanceId)).length >= need
+        return state.players[opp].field.spirits.filter((s) => !costExhaustLocked(state, opp, s) && matchesTarget(state, opp, s, filter, self?.instanceId)).length >= need
     },
     // discard：from ごとに「破棄できるものがあるか」（COST_MODEL §1。手札が0枚なら不発）。デッキは side 側に count 枚（countCounter があれば数えた値）以上あり、止められていないか
     discard: (state, owner, self, action, srcColors, srcType) => {
@@ -382,7 +382,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const targetPid = action.side === "own" ? owner : opponentOf(owner)
         return state.players[targetPid].deck.length >= count && millAllowed(state, { pid: targetPid, count, actorPid: owner, sourceType: srcType }) >= count
     },
-    // refresh：self は回復状態でもよい。それ以外は条件に合う疲労状態の自分のスピリットが1体以上（exhaustRefresh.ts の既定経路のみ。
+    // refresh：self は回復状態でもよい。それ以外は条件に合う自分のスピリットが1体以上（回復状態も選べる。確定規則298行目。exhaustRefresh.ts の既定経路のみ。
     // eventTargetOnly／all／anySide を pay の then に書くケースは想定しない）
     // heavyExhaust：重疲労させられる相手のスピリット（重疲労でない・絞り込みに合う・耐性で弾かれない）が1体以上いるか
     heavyExhaust: (state, owner, self, action, srcColors, srcType) => {

@@ -226,7 +226,8 @@ scenario({
     steps: (t) => {
         t.act("opp", { type: "attack", instanceId: t.id("A") })
         t.act("me", { type: "castMagic", handIndex: 0, timing: "flash" })
-        // 疲労候補はBのみ（Aはアタック宣言で疲労済み）なので、選択待ちにはならず自動で選ばれる
+        // 疲労済みのAも候補に入るので、対象選択でBを選ぶ
+        t.act("me", { type: "resolveChoice", instanceId: t.id("B") })
         t.closeFlash()
         t.act("me", { type: "takeLife" })
     },

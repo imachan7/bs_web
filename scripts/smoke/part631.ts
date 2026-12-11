@@ -125,9 +125,11 @@ console.log("=== 4c. 疲労状態の個体は「好きなだけ」の候補に�
     done.isRested = true
     resolveAction(s, "p1", null, { type: "exhaust", side: "own", count: "any" })
     const p1 = s.pendingChoice
-    assert(p1 !== null && p1.kind === "target" && !p1.candidates.includes(done.instanceId) && p1.candidates.includes(a.instanceId), "候補は回復状態の個体だけ")
+    assert(p1 !== null && p1.kind === "target" && p1.candidates.includes(done.instanceId) && p1.candidates.includes(a.instanceId), "候補は疲労済みの個体も含む")
     assert(handleActionOk(s, { type: "resolveChoice", instanceId: a.instanceId }), "回復状態の個体を選ぶ")
-    assert(a.isRested && !s.pendingChoice, "候補が尽きたら聞き直さずに終わる（記録は解決しきった時点で消える）")
+    assert(a.isRested && s.pendingChoice !== null, "疲労済みの個体が残っているので聞き直す")
+    assert(handleActionOk(s, { type: "resolveChoice" }), "残りは選ばずに終える")
+    assert(!s.pendingChoice, "選ばずに終えたら選択は残らない")
 
     const s2 = game("any-rested-auto")
     const r = put(s2, "p1", RED)

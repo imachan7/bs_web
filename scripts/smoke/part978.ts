@@ -46,7 +46,12 @@ function answerAll(t: ScenarioCtx): void {
         const pc = t.state.pendingChoice
         const side = pc.pid === t.me ? "me" : "opp"
         if (pc.kind === "option") t.act(side, { type: "resolveChoice", option: pc.options?.[0] ?? "" })
-        else t.act(side, { type: "resolveChoice" })
+        else if (pc.kind === "target" && !pc.optional) {
+            // 疲労済みも候補に入るので、回復状態の候補を先に選ぶ
+            const all = [...t.state.players.p1.field.spirits, ...t.state.players.p2.field.spirits, ...t.state.players.p1.field.ultimates, ...t.state.players.p2.field.ultimates]
+            const pick = pc.candidates.find((c) => all.find((x) => x.instanceId === c)?.isRested === false) ?? pc.candidates[0]!
+            t.act(side, { type: "resolveChoice", instanceId: pick })
+        } else t.act(side, { type: "resolveChoice" })
     }
 }
 
