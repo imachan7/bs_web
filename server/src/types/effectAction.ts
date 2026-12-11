@@ -249,7 +249,7 @@ export type EffectAction =
  // interactiveTargets 時は kind:"option" で系統を選ばせ、非対話では**引ける枚数が多い方**を選ぶ決定的簡略化
  | { type: "sequence"; actions: EffectAction[]; keepScope?: true; passEventTarget?: true } // passEventTarget＝誘発が渡すイベント対象を各アクションにも渡す（既定は渡さない。eventSourceAsTarget の後ろの removeCores target:"event" 用）。keepScope＝記録の枠を新しく作らない（外の「〜したなら」が中の記録を読む）。効果文の「Aする。その後、Bする。」（CONJUNCTION.md）：actionsを常に順番どおり全部解決する。Aが不完全にしか解決できなくてもBは解決する（例：疲労させる対象がいなくてもその後の回復は行う）。選択で中断したら残りは resolveInOrder が再開スタックへ積む
  | { type: "simultaneous"; actions: EffectAction[]; choosing?: true; chosenIds?: string[]; picked?: PickedTargets; memberChosen?: string[][]; choosingMember?: number } // 「Aして、B」＝同時（CONJUNCTION.md）。対象をすべて集めて1回で破壊待機に入れる。書けるのは destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・相手側を選ぶ destroy{count:数}（side 省略。BS30-X07-4）・相手のネクサスを選ぶ destroy{nexus:"only", count:数}（BS30-006-1）、相手側を選ぶ exhaust{count:数}（filter あり可。BS30-X02-2）、および return メンバー（return{to:"deckBottom", leaveCount}・if の then の return{to:"hand"}。Q19172：デッキの下へ戻す体と手札に戻す体を同時に指定する。BS25-X06）。choosing／chosenIds・memberChosen／choosingMember は内部用
- | { type: "chooseActionMode"; modes: { label: string; actions: EffectAction[] }[]; chooser?: "opponent" } // 効果文の「〜する。**または**、〜する」。使用者が modes からどれか1つを選び、その actions を順に解決する
+ | { type: "chooseActionMode"; modes: { label: string; actions: EffectAction[] }[]; chooser?: "opponent"; payableOnly?: true } // 効果文の「〜する。**または**、〜する」。使用者が modes からどれか1つを選び、その actions を順に解決する。payableOnly＝各モードが pay 1つだけの支払い選択（BSC15-X01）：払えるモードだけ提示
  // 選択肢は**常に全部出す**：破壊は「〜することで」ではないので、対象が足りなくても発揮でき、いる分だけ破壊する
  // （2026-08-16 ユーザー確認。docs/design/COST_MODEL.md の「コストではない」側）。
  // interactiveTargets が無い（テスト・自動解決）ときは modes の先頭を選ぶ決定的簡略化
