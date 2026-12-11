@@ -2,6 +2,7 @@
 import { effectLineSegments } from "../effectText"
 import { master, COLOR_SYMBOLS, escapeHtml } from "../renderer"
 import { hoverArt } from "../cardArt"
+import { braveStackOf } from "./fieldCard"
 
 // battle-mobile.css の #effect-tooltip の max-height で引いている値と同じ
 const DOCK_RESERVE = 160
@@ -31,23 +32,35 @@ export function suppressEffectTooltip(on: boolean): void {
 /** ツールチップを非表示にし、ホバー追跡をリセットする */
 export function hideEffectTooltip(): void {
     const tip = document.getElementById("effect-tooltip")
-    if (tip) tip.classList.add("hidden")
+    if (tip) {
+        tip.classList.add("hidden")
+        tip.classList.remove("interactive")
+    }
     currentHoverCard = null
 }
 
-export function setupEffectTooltip(): void {
+export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): void {
     const tip = document.createElement("div")
     tip.id = "effect-tooltip"
     tip.classList.add("hidden")
     document.body.appendChild(tip)
+    let hideTimer = 0
+    const cancelHide = (): void => {
+        if (hideTimer) {
+            window.clearTimeout(hideTimer)
+            hideTimer = 0
+        }
+    }
 
     // longPress：スマホの長押し。カードの絵を大きく出し、吹き出しを画面の真ん中に置く（2026-11-25 ユーザー要望）
     const showFor = (card: HTMLElement, longPress = false): void => {
+        cancelHide()
         const cardId = card.dataset.cardId
         if (!cardId) return
         const m = master(cardId)
         
         tip.innerHTML = ""
+        tip.classList.remove("interactive")
         const art = hoverArt(cardId, longPress)
         tip.classList.toggle("with-art", art !== null)
         if (art) tip.appendChild(art)
@@ -67,6 +80,65 @@ export function setupEffectTooltip(): void {
         title.style.paddingBottom = "0"
         titleArea.appendChild(title)
         tip.appendChild(titleArea)
+
+        // 3つ以上合体したブレイヴの一覧（PC ホバー時は分離・交換の操作も各行に置く。#985）
+        const stack = braveStackOf(card)
+        const isMobile = window.matchMedia("(max-width: 768px)").matches
+        if (stack.length >= 3) {
+            const section = document.createElement("div")
+            section.className = "tooltip-brave-section"
+            const heading = document.createElement("div")
+            heading.className = "tooltip-brave-heading"
+            heading.textContent = `合体中のブレイヴ（${stack.length}）`
+            section.appendChild(heading)
+            const list = document.createElement("div")
+            list.className = "tooltip-brave-list"
+            let hasActions = false
+            for (const entry of stack) {
+                const row = document.createElement("div")
+                row.className = "tooltip-brave-row"
+                const dots = document.createElement("span")
+                dots.className = "brave-stack-dots"
+                for (const c of entry.colors) {
+                    const dot = document.createElement("span")
+                    dot.className = `brave-color-dot bg-dot-${c}`
+                    dots.appendChild(dot)
+                }
+                const bName = document.createElement("span")
+                bName.className = "tooltip-brave-name"
+                bName.textContent = entry.name
+                row.append(dots, bName)
+                if (!longPress && !isMobile && (entry.detachBtn || entry.exchangeBtn)) {
+                    const acts = document.createElement("span")
+                    acts.className = "tooltip-brave-actions"
+                    if (entry.detachBtn) {
+                        const btn = document.createElement("button")
+                        btn.type = "button"
+                        btn.className = "tooltip-brave-btn"
+                        btn.dataset.detach = entry.instanceId
+                        btn.textContent = "分離"
+                        btn.title = entry.detachBtn.title
+                        acts.appendChild(btn)
+                        hasActions = true
+                    }
+                    if (entry.exchangeBtn) {
+                        const btn = document.createElement("button")
+                        btn.type = "button"
+                        btn.className = "tooltip-brave-btn"
+                        btn.dataset.exchange = entry.instanceId
+                        btn.textContent = "交換"
+                        btn.title = entry.exchangeBtn.title
+                        acts.appendChild(btn)
+                        hasActions = true
+                    }
+                    row.appendChild(acts)
+                }
+                list.appendChild(row)
+            }
+            section.appendChild(list)
+            tip.appendChild(section)
+            if (hasActions) tip.classList.add("interactive")
+        }
         
         if (m.family && m.family.length > 0) {
             const fam = document.createElement("div")
@@ -244,7 +316,12 @@ export function setupEffectTooltip(): void {
 
     showLarge = (card) => showFor(card, true)
 
-    // PC: ホバーで表示・カードから離れたら消す
+    // PC: ホバーで表示・カードから離れたら消す。分離・交換ボタンを含む一覧が出ているときは
+    // 吹き出しの上へカーソルを移せるよう少し猶予を置く
+    tip.addEventListener("mouseenter", cancelHide)
+    tip.addEventListener("mouseleave", () => {
+        if (tip.classList.contains("interactive")) hideEffectTooltip()
+    })
     document.addEventListener("mouseover", (e) => {
         if (effectTooltipSuppressed) return // 支払いモード中は出さない
         const card = (e.target as HTMLElement).closest<HTMLElement>(TIP_SELECTOR)
@@ -257,8 +334,17 @@ export function setupEffectTooltip(): void {
         // セレクタは合体ブレイヴを足した側（このブランチ）、関数名は hideEffectTooltip へ
         // 改名された側（origin/main の再描画時クリア）を採る。**どちらも必要**
         const from = (e.target as HTMLElement).closest(TIP_SELECTOR)
-        const to = (e.relatedTarget as HTMLElement | null)?.closest?.(TIP_SELECTOR)
-        if (from && from !== to) hideEffectTooltip()
+        const related = e.relatedTarget as HTMLElement | null
+        const to = related?.closest?.(TIP_SELECTOR)
+        if (from && from !== to) {
+            if (tip.classList.contains("interactive")) {
+                if (related && tip.contains(related)) return
+                cancelHide()
+                hideTimer = window.setTimeout(() => hideEffectTooltip(), 180)
+            } else {
+                hideEffectTooltip()
+            }
+        }
     })
 
     // スマホ: 長押し（500ms）で表示。指を離しても表示は残し、次のタップで消す。
@@ -294,7 +380,16 @@ export function setupEffectTooltip(): void {
         },
         true,
     )
-    tip.addEventListener("click", () => hideEffectTooltip())
+    tip.addEventListener("click", (e) => {
+        const actionBtn = (e.target as HTMLElement).closest<HTMLElement>("[data-detach], [data-exchange]")
+        if (actionBtn && onFieldAction) {
+            e.stopPropagation()
+            hideEffectTooltip()
+            onFieldAction(actionBtn)
+            return
+        }
+        hideEffectTooltip()
+    })
     // 長押しでOSのコンテキストメニュー（テキスト選択等）が出るのを抑止
     document.addEventListener("contextmenu", (e) => {
         if (longPressed) e.preventDefault()
