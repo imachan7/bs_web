@@ -689,6 +689,92 @@ function audit(f) {
   }
   const sv = d.querySelector(".stepper-value")
   if (sv) for (const x of rs) if (overlap(x.vr, visRect(sv))) out.push(`数とボタンが重なる: ${x.t}`)
+  // ---- 決まりの検査（#971） ----
+  // 同じ列のボタンは高さをそろえる：親要素が同じで縦位置が重なるものを同じ行とみなし、高さの差が2pxを超えたら報告
+  const byParent = new Map()
+  for (const x of rs) {
+    const p = x.b.parentElement
+    if (!byParent.has(p)) byParent.set(p, [])
+    byParent.get(p).push(x)
+  }
+  const heightSpread = (list) => {
+    const lo = list.reduce((a, x) => (x.r.height < a.r.height ? x : a))
+    const hi = list.reduce((a, x) => (x.r.height > a.r.height ? x : a))
+    return hi.r.height - lo.r.height > 2 ? [lo, hi] : null
+  }
+  for (const list of byParent.values()) {
+    const rows = []
+    for (const x of list) {
+      const row = rows.find((r) => Math.min(r[0].r.bottom, x.r.bottom) - Math.max(r[0].r.top, x.r.top) > Math.min(r[0].r.height, x.r.height) / 2)
+      if (row) row.push(x); else rows.push([x])
+    }
+    for (const row of rows) {
+      if (row.length < 2) continue
+      const s = heightSpread(row)
+      if (s) out.push(`ボタンの高さがそろっていない: ${s[0].t}(${Math.round(s[0].r.height)}px) × ${s[1].t}(${Math.round(s[1].r.height)}px)`)
+    }
+  }
+  // 縦に並んだ操作ボタンの組も高さをそろえる：同じ欄（操作の欄）の中のボタンで高さが2種類以上なら報告。
+  // 増減の −／＋（.stepper-row・.pay-field-row）と支払いの欄の開閉は、操作ボタンの組には入れない
+  const opAreas = new Map()
+  for (const x of rs) {
+    if (x.b.closest(".stepper-row, .pay-field-row") || x.b.classList.contains("pay-sheet-toggle")) continue
+    const area = x.b.closest("#choice-options, #action-buttons, #card-dock-buttons")
+    if (!area) continue
+    if (!opAreas.has(area)) opAreas.set(area, [])
+    opAreas.get(area).push(x)
+  }
+  for (const list of opAreas.values()) {
+    if (list.length < 2) continue
+    const s = heightSpread(list)
+    if (s) out.push(`縦のボタンの高さがそろっていない: ${s[0].t}(${Math.round(s[0].r.height)}px) × ${s[1].t}(${Math.round(s[1].r.height)}px)`)
+  }
+  // 文字が読める：ボタン・見出しの文字色と背景色のコントラスト比（4.5未満、大きい太字は3未満）。
+  // 背景は透明なら親をたどり、半透明は重ねて合成する。無効なボタンは対象外（押せない表示は薄くてよい）
+  const rgba = (s) => {
+    const m = /rgba?\(([^)]+)\)/.exec(s || "")
+    if (!m) return null
+    const v = m[1].split(",").map(Number)
+    return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]
+  }
+  const over = (fg, bg) => [0, 1, 2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3])).concat(1)
+  const bgOf = (el) => {
+    const layers = []
+    for (let a = el; a; a = a.parentElement) {
+      const c = rgba(w.getComputedStyle(a).backgroundColor)
+      if (!c || c[3] === 0) continue
+      layers.push(c)
+      if (c[3] >= 1) break
+    }
+    let bg = [255, 255, 255, 1]
+    for (const c of layers.reverse()) bg = over(c, bg)
+    return bg
+  }
+  const lum = (c) => {
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
+  }
+  for (const el of d.querySelectorAll("#game button, #card-dock button, #game h1, #game h2, #game h3")) {
+    if (!el.offsetParent || el.disabled || w.getComputedStyle(el).visibility === "hidden") continue
+    const t = el.textContent.trim()
+    if (!t) continue
+    const cs = w.getComputedStyle(el), fg0 = rgba(cs.color)
+    if (!fg0) continue
+    const bg = bgOf(el), fg = fg0[3] < 1 ? over(fg0, bg) : fg0
+    const ratio = (Math.max(lum(fg), lum(bg)) + 0.05) / (Math.min(lum(fg), lum(bg)) + 0.05)
+    const large = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && Number(cs.fontWeight) >= 700)
+    if (ratio < (large ? 3 : 4.5)) out.push(`文字が読みにくい: ${t.slice(0, 14)} 比${ratio.toFixed(2)}`)
+  }
+  // 自分と相手の場のカードは同じ大きさ：疲労（回転）していないカードの幅の中央値で比べる
+  const cardW = (sel) => {
+    const ws = [...d.querySelectorAll(`${sel} .card:not(.rested)`)]
+      .filter((c) => c.offsetParent).map((c) => c.getBoundingClientRect().width).filter((x) => x > 0).sort((a, b) => a - b)
+    return ws.length ? ws[Math.floor(ws.length / 2)] : null
+  }
+  const myW = cardW("#my-spirits"), oppW = cardW("#opp-spirits")
+  if (myW !== null && oppW !== null && Math.abs(myW - oppW) > 2) {
+    out.push(`自分と相手の場のカードの大きさが違う: 自分${Math.round(myW)}px × 相手${Math.round(oppW)}px`)
+  }
   return [...new Set(out)]
 }
 const issues = []
@@ -750,9 +836,11 @@ async function buildInner(scene, size, cell, head) {
       await sleep(250)
     }
     const found = audit(A)
+    head.dataset.issues = JSON.stringify(found)
     if (found.length > 0) { issues.push(`${scene.name} / ${size.name}：${found.join("、")}`); renderIssues() }
     log(found.length > 0 ? "最後まで進んだ／崩れ：" + found.join("、") : "最後まで進んだ", found.length === 0)
   } catch (e) {
+    head.dataset.issues = JSON.stringify(["止まった：" + e.message])
     log("止まった：" + e.message, false)
   } finally {
     if (B && !location.search.includes("scene=")) B.remove() // 1枚撮りでは相手役を残す（消すと「相手の接続が切れました」が写る）
@@ -808,7 +896,11 @@ if (solo.has("scene")) {
     Object.assign(cell.style, { width: z.w + "px", height: z.h + "px" })
     build(sc, z, cell, hd).then(() => {
       const r = cell.getBoundingClientRect()
-      window.__galleryDone = { ok: hd.className.includes("ok"), text: hd.textContent, rect: { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height } }
+      window.__galleryDone = { ok: hd.className.includes("ok"), text: hd.textContent, scene: sc.id, sceneName: sc.name, size: z.id, sizeName: z.name, issues: JSON.parse(hd.dataset.issues || "[]"), rect: { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height } }
     })
   }
 }
+
+// 外の道具（scripts/ui-sheet.mjs）が場面と大きさの一覧を読む
+window.__galleryScenes = SCENES.map((s) => ({ id: s.id, name: s.name }))
+window.__gallerySizes = SIZES.map((z) => ({ id: z.id, name: z.name, w: z.w, h: z.h }))
