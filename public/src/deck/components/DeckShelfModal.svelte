@@ -6,7 +6,6 @@
     import { cardOf, deck, deckCards, replaceDeck } from "../state/deck.svelte"
     import { recipes } from "../state/recipes.svelte"
     import { coverEpoch, deckCoverOf, deleteSaved, duplicateSaved, loadSaved, renameSaved, saved, updateDeckCover, type SavedDeck } from "../state/savedDecks.svelte"
-    import { artEpoch } from "../state/artEpoch.svelte"
     import { parseStarterLabel, summarizeDeck, SYMBOL_IMG, type DeckVisualSummary } from "../../ui/deckVisuals"
 
     let { open = false, initialTab = "starter", onclose }: { open: boolean; initialTab?: "custom" | "starter"; onclose: () => void } = $props()
@@ -27,12 +26,6 @@
         }
     })
 
-    // 絵の表示設定切替時に読み込み失敗キャッシュをリセット
-    $effect(() => {
-        void artEpoch.n
-        failedArt = {}
-    })
-
     function typeMeta(s: DeckVisualSummary): string {
         const parts: string[] = []
         if (s.types.spirit > 0) parts.push(`スピ ${s.types.spirit}`)
@@ -45,7 +38,6 @@
 
     // size：パッケージ（deck-case-art）は幅いっぱいに切り抜いて出すので lg、カバー選びの小さい札は md
     function artFor(cardId: string | undefined, size: "md" | "lg" = "md"): string | null {
-        void artEpoch.n
         if (!cardId) return null
         const url = cardImageUrl(cardId, size)
         if (!url || failedArt[url]) return null
