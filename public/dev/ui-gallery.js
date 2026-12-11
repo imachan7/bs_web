@@ -490,6 +490,14 @@ const SCENES = [
     run: async () => { await sleep(300) },
   },
   {
+    id: "brave6effect", name: "6合体のアヴリエルを押し、合体中のブレイヴ1枚の行を押して大きく出す（スマホ）",
+    board: () => SCENES.find((x) => x.id === "brave6").board(),
+    run: async (c) => {
+      c.A.querySelector('#my-spirits .card[data-card-id="BS30-X06"]')?.click(); await sleep(500)
+      c.A.querySelector("#card-dock-braves .dock-brave-name")?.click(); await sleep(800)
+    },
+  },
+  {
     id: "fix865_7", name: "865-7 2体合体の「カード全体」表示（スマホでずれない）",
     board: () => {
       const side = () => base({ field: { spirits: [
