@@ -16,7 +16,8 @@ import type { CardInstance, Color, DeclaredBurst, EffectAction, EffectDef, Event
 import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
-import { onlyUsableDenial, burstActivationForbidden, effectActiveAtLevel, effectSources, timedContentsFor, timedPlayerRules } from "../../../../shared/rules"
+import { onlyUsableDenial, burstActivationForbidden, effectActiveAtLevel, effectSources, timedContentsFor, timedPlayerRules, trashCardEffectsDisabled } from "../../../../shared/rules"
+import { takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { randomId } from "../../../../shared/randomId"
 
@@ -69,6 +70,11 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
         pushResumeFrames(state, [frame])
         return
     }
+    // 場の『自分のバースト発動後』誘発の選択待ちで後回しにしたトラッシュ戻し（BSC15-003）だけを行う再開
+    if (frame.trashReturnOnly) {
+        returnTrashOnOwnBurstActivated(state, frame.pid, frame.trashBefore ?? [])
+        return
+    }
     if (frame.stage === "finish") {
         // 税を断った・払えなかったバーストは効果全体が発揮できないので、その後の thenPay も出さない
         const taxUnpaid = (state.burstTaxUnpaid ?? 0) > 0
@@ -98,7 +104,7 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
     if (frame.stage !== "notify") {
         finishBurstActivation(state, frame.pid, frame.cardId, frame.actionType, { ...(frame.toHand ? { toHand: true as const } : {}), ...(frame.fromHand ? { fromHand: true as const } : {}), ...(frame.fromTrash ? { fromTrash: true as const } : {}), ...(frame.conditionFailed ? { conditionFailed: true as const } : {}) })
     }
-    fireOwnBurstActivated(state, frame.pid, new Set(frame.before), frame.cardId)
+    fireOwnBurstActivated(state, frame.pid, new Set(frame.before), frame.cardId, frame.trashBefore)
 }
 
 // 発揮し終えたバーストの行き先（docs/design/BURST.md）。summon{from:"burst"} はアクション自身が場へ出すので
@@ -261,6 +267,7 @@ export function fireOwnBurstActivated(
     pid: PlayerId,
     before: Set<string>,
     cardId: string,
+    trashBefore?: string[],
 ): void {
     if (state.winner) return
     const after = fieldInstanceIdsOf(state, pid)
@@ -279,6 +286,15 @@ export function fireOwnBurstActivated(
         undefined,
         excludeInstanceIds,
     )
+    // トラッシュにあるこのカードが自分のバースト発動後に手札に戻る（BSC15-003）。
+    // 場の誘発が選択待ちを立てていたら、解決し終えてから戻す（再開スタックへ後回し）
+    if (trashBefore !== undefined) {
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [{ kind: "burstFinish", stage: "notify", pid, cardId, actionType: "noop", before: [...before], trashBefore, trashReturnOnly: true }])
+        } else {
+            returnTrashOnOwnBurstActivated(state, pid, trashBefore)
+        }
+    }
     // 相手のバースト発動後（BS24-095）。バーストを発動した側の相手のフィールドへ発火する
     fireFieldEventTriggers(
         state,
@@ -290,6 +306,29 @@ export function fireOwnBurstActivated(
         undefined,
         { burstCost: getCard(cardId).cost },
     )
+}
+
+// トラッシュにあるこのカード自身の効果（kind:"trashReturnOnOwnBurstActivated"、BSC15-003）。
+// 発動開始時点でトラッシュにあった札（trashBefore の多重集合）だけが対象で、同名が複数あればすべて戻る（Q11473）。
+// 自身をバーストとして使った発動では、解決後にトラッシュへ置かれた札は trashBefore に無いので戻らない
+function returnTrashOnOwnBurstActivated(state: GameState, pid: PlayerId, trashBefore: string[]): void {
+    const player = state.players[pid]
+    const remaining = [...trashBefore]
+    for (let i = player.trashCards.length - 1; i >= 0; i--) {
+        const cardId = player.trashCards[i]
+        if (cardId === undefined) continue
+        const at = remaining.indexOf(cardId)
+        if (at === -1) continue
+        remaining.splice(at, 1)
+        if (trashCardEffectsDisabled(state, cardId)) continue
+        const card = getCard(cardId)
+        const hit = card.effects.find((e) => e.kind === "trashReturnOnOwnBurstActivated")
+        if (!hit) continue
+        noteCoverage(hit, "trashReturnOnOwnBurstActivated")
+        if (takeFromTrash(state, pid, i, "effect") === null) continue
+        player.hand.push(cardId)
+        log(state, `トラッシュの${card.name}は手札に戻った。`)
+    }
 }
 
 // 召喚時効果を発揮した印（効果を解決した・確認で「発動する」を押した）。入れ子のどの段でも、その発生源の分に付ける
@@ -377,7 +416,7 @@ function findBurstEffectForEvent(
     holderPid: PlayerId,
     burstCardId: string,
     event: FieldEvent,
-    eventInfo?: { byOpponentEffect?: boolean },
+    eventInfo?: { byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean },
 ): Extract<EffectDef, { kind: "burst" }> | undefined {
     let effect = getCard(burstCardId).effects.find(
         (e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst" && e.event === event,
@@ -412,7 +451,7 @@ function burstEventMatches(
     holderPid: PlayerId,
     selfOverride: { pid: PlayerId; cardId?: string } | undefined,
     eventColors: Color[] | undefined,
-    eventInfo?: { byOpponentEffect?: boolean },
+    eventInfo?: { byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean },
 ): boolean {
     // subjectSide：fieldEvent の同名軸と同じ判定（own=バーストの持ち主自身の事象、opponent=その相手の事象）
     if (effect.subjectSide === "own" && selfOverride?.pid !== holderPid) return false
@@ -420,7 +459,9 @@ function burstEventMatches(
     // 主体の種別（既定はスピリット。B9：「スピリットの〜後」はアルティメットでは発動しない）。cardId の無い軽量な selfOverride はスピリット扱い
     if (selfOverride?.cardId !== undefined && !(effect.subjectKinds ?? ["spirit"]).includes(getCard(selfOverride.cardId).type === "ultimate" ? "ultimate" : "spirit")) return false
     // byOpponentEffectOnly / destroyedColorFilter：fieldEvent の同名軸と同じ判定（event: "ownSpiritDestroyed" 限定）
-    if (effect.byOpponentEffectOnly && !eventInfo?.byOpponentEffect) return false
+    // alsoOnVanishByOpponent（「消滅/破壊後」BSC15-005）だけは相手による消滅でも発動する。
+    // 消滅は byOpponentEffect に入らないので、通常の破壊バーストは消滅では発動しない
+    if (effect.byOpponentEffectOnly && !eventInfo?.byOpponentEffect && !(effect.alsoOnVanishByOpponent && eventInfo?.vanishedByOpponentEffect)) return false
     if (effect.destroyedColorFilter !== undefined && !(eventColors ?? []).includes(effect.destroyedColorFilter)) return false
     return true
 }
@@ -437,6 +478,7 @@ function burstRecord(
     targetInstanceId: string | undefined,
     eventInfo: {
         byOpponentEffect?: boolean
+        vanishedByOpponentEffect?: boolean
         destroyedBp?: number
         costs?: number[]
         members?: { colors: Color[]; cost: number; families: string[] }[]
@@ -517,6 +559,7 @@ export function fireBurstOnEvent(
     targetInstanceId: string | undefined,
     eventInfo?: {
         byOpponentEffect?: boolean
+        vanishedByOpponentEffect?: boolean
         destroyedBp?: number
         costs?: number[]
         members?: { colors: Color[]; cost: number; families: string[] }[]
@@ -816,6 +859,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
             : baseAction
     const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstEventCount(d.destroyedCardIds ? withEventCards(burstAction, d.destroyedCardIds) : burstAction, d.eventCount))
     const before = fieldInstanceIdsOf(state, d.pid)
+    const trashBefore = [...state.players[d.pid].trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算。
     // フレームを作るのは解決の後なので、ここで先に取っておく
     const drawBaseline = state.drawCount?.[d.pid] ?? 0
@@ -849,6 +893,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
         drawBaseline,
         ...(burstEffectId !== undefined ? { burstEffectId } : {}),
         before: [...before],
+        trashBefore,
     })
 }
 
@@ -879,6 +924,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     const baseAction: EffectAction = (ignoreCondition || burstConditionMet(state, owner, effect.condition)) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
     const actionToRun = withEffectTax(state, owner, "burst", cardId, baseAction)
     const before = fieldInstanceIdsOf(state, owner)
+    const trashBefore = [...player.trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算
     const drawBaseline = state.drawCount?.[owner] ?? 0
     if (ignoreCondition) {
@@ -903,6 +949,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
         drawBaseline,
         ...(burstEffectId !== undefined ? { burstEffectId } : {}),
         before: [...before],
+        trashBefore,
     })
     return true
 }

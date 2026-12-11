@@ -1,0 +1,691 @@
+[
+ {
+  "cardId": "BSC15-002",
+  "name": "ゴズデーモン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【バースト：相手による自分のスピリット破壊後】\n自分のトラッシュにある系統：「呪鬼」を持つスピリットカード1枚を手札に戻すことで、このスピリットカードを召喚する。\nLv2【呪撃】『このスピリットのアタック時』\nバトル解決時にブロックしていた相手のスピリット1体を、バトル終了時に破壊する。",
+  "effects": [
+   {
+    "id": "BSC15-002-e1",
+    "kind": "burst",
+    "event": "ownSpiritDestroyed",
+    "subjectSide": "own",
+    "byOpponentEffectOnly": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "moveCards",
+      "from": "trash",
+      "dest": "hand",
+      "count": 1,
+      "pick": {
+       "cardType": "spirit",
+       "family": "呪鬼"
+      }
+     },
+     "then": {
+      "type": "summon",
+      "from": "burst"
+     }
+    }
+   },
+   {
+    "id": "BSC15-002-e2",
+    "kind": "keyword",
+    "keyword": "jugeki",
+    "levels": [
+     2
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "BSC15-006",
+  "name": "ヘヴィ・タンクモービルT-35",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "動器",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【バースト：相手による自分のスピリット破壊後】\nこのスピリットカードを召喚する。\nLv2『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。\n自分のアルティメットがいる間、さらに、このスピリットをBP+3000する。",
+  "effects": [
+   {
+    "id": "BSC15-006-e1",
+    "kind": "burst",
+    "event": "ownSpiritDestroyed",
+    "subjectSide": "own",
+    "byOpponentEffectOnly": true,
+    "action": {
+     "type": "summon",
+     "from": "burst"
+    }
+   },
+   {
+    "id": "BSC15-006-e2",
+    "kind": "constraint",
+    "levels": [
+     2
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "opponent"
+    },
+    "constraint": {
+     "type": "canBlockWhileRested"
+    }
+   },
+   {
+    "id": "BSC15-006-e3",
+    "kind": "aura",
+    "levels": [
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amount": 3000,
+     "condition": {
+      "ownSpiritMatches": {
+       "kinds": [
+        "ultimate"
+       ]
+      }
+     },
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "opponent"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC15-008",
+  "name": "ネメアーリオン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\nこのターンの間、コスト4以下の相手のスピリットはアタックできない。\nこの効果発揮後、このスピリットカードを召喚する。\nLv2･Lv3『相手によるこのスピリットの破壊時』\n自分はデッキから1枚ドローする。\n自分の黄のアルティメットがいるとき、さらに、自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "BSC15-008-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "timedEffect",
+       "content": [
+        {
+         "type": "cantAttack"
+        }
+       ],
+       "duration": "turn",
+       "all": true,
+       "side": "opponent",
+       "filter": {
+        "cost": {
+         "max": 4
+        }
+       }
+      },
+      {
+       "type": "settleDerived"
+      },
+      {
+       "type": "summon",
+       "from": "burst"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC15-008-e2",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "condition": {
+     "selfDestroyedByOpponent": true
+    },
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 1
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": {
+         "ownSpirits": {
+          "kinds": [
+           "ultimate"
+          ],
+          "color": "yellow"
+         }
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "draw",
+        "count": 1
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC15-009",
+  "name": "天使デルエル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【バースト：相手のスピリットのアタック後】\nこのターンの間、相手のスピリット1体をBP-3000する。\nこの効果発揮後、自分の黄のアルティメットがいるとき、このスピリットカードを召喚し、自分の手札にあるバースト効果を持つカード1枚をセットできる。\nLv3\n自分のバーストをセットしている間、このスピリットは相手のスピリットの効果を受けない。",
+  "effects": [
+   {
+    "id": "BSC15-009-e1",
+    "kind": "burst",
+    "event": "anySpiritAttacked",
+    "subjectSide": "opponent",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "bpMinus",
+       "amount": 3000,
+       "count": 1
+      },
+      {
+       "type": "settleDerived"
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": {
+         "ownSpirits": {
+          "kinds": [
+           "ultimate"
+          ],
+          "color": "yellow"
+         }
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "sequence",
+        "actions": [
+         {
+          "type": "summon",
+          "from": "burst"
+         },
+         {
+          "type": "setBurstFromHand",
+          "ask": true
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC15-009-e2",
+    "kind": "constraint",
+    "levels": [
+     3
+    ],
+    "whileOwnBurstSet": true,
+    "constraint": {
+     "type": "immuneToEffects",
+     "from": "opponent",
+     "against": "spirit"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC15-003",
+  "name": "サトリデーモン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "トラッシュにあるこのスピリットカードは、自分のバースト発動後に手札に戻る。\n【バースト：自分のライフ減少後】\n相手のスピリットすべてのコアを、それぞれ1個だけになるように相手のリザーブに置く。\nこの効果発揮後、自分のアルティメットがいるとき、このスピリットカードを召喚する。",
+  "effects": [
+   {
+    "id": "BSC15-003-e1",
+    "kind": "trashReturnOnOwnBurstActivated",
+    "levels": null
+   },
+   {
+    "id": "BSC15-003-e2",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "removeCores",
+       "side": "opponent",
+       "target": "all",
+       "count": "all",
+       "leaveAtLeast": 1
+      },
+      {
+       "type": "settleDerived"
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": {
+         "ownSpirits": {
+          "kinds": [
+           "ultimate"
+          ]
+         }
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "summon",
+        "from": "burst"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC15-005",
+  "name": "ソーグリズリー",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 8,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【バースト：相手による自分のスピリット消滅/破壊後】\n相手のスピリット2体を疲労させる。\nこの効果発揮後、自分のアルティメットがいるとき、このスピリットカードを召喚する。\nLv2『このスピリットのバトル時』\n相手はバーストを発動できない。",
+  "effects": [
+   {
+    "id": "BSC15-005-e1",
+    "kind": "burst",
+    "event": "ownSpiritDestroyed",
+    "subjectSide": "own",
+    "byOpponentEffectOnly": true,
+    "alsoOnVanishByOpponent": true,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "exhaust",
+       "count": 2
+      },
+      {
+       "type": "settleDerived"
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": {
+         "ownSpirits": {
+          "kinds": [
+           "ultimate"
+          ]
+         }
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "summon",
+        "from": "burst"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC15-005-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     2
+    ],
+    "constraint": {
+     "type": "battleLockWhileBattling",
+     "lock": "burst",
+     "role": "either"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC15-X01",
+  "name": "リューマン・ゴッドブレイカー",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\nBP10000以下の相手のスピリット1体を破壊する。\nこの効果発揮後、自分のアルティメットがいるとき、自分はデッキから1枚ドローし、このスピリットカードを召喚する。\nLv2･Lv3『このスピリットのアタック時』\n自分の手札にある、アルティメットカード1枚か、系統：「竜人」を持つスピリットカード2枚を破棄することで、このスピリットは回復する。",
+  "effects": [
+   {
+    "id": "BSC15-X01-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "maxBp": 10000
+       }
+      },
+      {
+       "type": "settleDerived"
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": {
+         "ownSpirits": {
+          "kinds": [
+           "ultimate"
+          ]
+         }
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "sequence",
+        "actions": [
+         {
+          "type": "draw",
+          "count": 1
+         },
+         {
+          "type": "summon",
+          "from": "burst"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC15-X01-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "chooseActionMode",
+     "payableOnly": true,
+     "modes": [
+      {
+       "label": "アルティメットカード1枚を破棄する",
+       "actions": [
+        {
+         "type": "pay",
+         "cost": {
+          "type": "discard",
+          "from": "hand",
+          "side": "own",
+          "count": 1,
+          "cardTypeFilter": "ultimate"
+         },
+         "then": {
+          "type": "refresh",
+          "target": "self"
+         }
+        }
+       ]
+      },
+      {
+       "label": "系統：「竜人」を持つスピリットカード2枚を破棄する",
+       "actions": [
+        {
+         "type": "pay",
+         "cost": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "trash",
+          "count": 2,
+          "pick": {
+           "cardType": "spirit",
+           "family": "竜人"
+          }
+         },
+         "then": {
+          "type": "refresh",
+          "target": "self"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ }
+]

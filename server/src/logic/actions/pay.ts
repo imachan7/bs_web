@@ -734,6 +734,19 @@ export function unpayablePayReason(state: GameState, owner: PlayerId, action: Ex
     return judgePay(state, owner, self, action, source.colors, source.type, undefined, skipThen).reason
 }
 
+// chooseActionMode payableOnly（「AかBを破棄することで〜」BSC15-X01）の提示絞り用。
+// 各モードが pay 1つだけのとき、払えるモードの番号を返す（形が違えば null＝絞らない）
+export function payableModeIndexes(
+    state: GameState, owner: PlayerId, self: CardInstance | null,
+    action: Extract<EffectAction, { type: "chooseActionMode" }>,
+    srcColors: Color[] | undefined, srcType: CardType | undefined,
+): number[] | null {
+    if (!action.payableOnly) return null
+    const pays = action.modes.map((m) => (m.actions.length === 1 && m.actions[0]!.type === "pay" ? m.actions[0]! : null))
+    if (pays.some((p) => p === null)) return null
+    return pays.flatMap((p, i) => (judgePay(state, owner, self, p!, srcColors, srcType).reason === null ? [i] : []))
+}
+
 // 任意（optional）の誘発が出す「発動しますか？」の前に呼ぶ。最上位が pay で成立しないなら、確認を出さずに理由つきで不発にして true を返す
 // （2026-10-02 ユーザー確認）。イベント対象を then に使う書き方は対象がここでは分からないので、cost だけを見る
 export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, sourceName: string): boolean {
@@ -767,6 +780,18 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
         const srcType = self ? getCard(self.cardId).type : undefined
         if (canPayResolve(state, owner, self, action, undefined, srcType)) return false
         log(state, unpayableLine(sourceName, costReasonOf(action)))
+        state.effectFizzled = true
+        return true
+    }
+    // 支払い選択（chooseActionMode payableOnly、BSC15-X01）：どの組も払えなければ確認を出さず不発
+    if (action.type === "chooseActionMode" && action.payableOnly) {
+        const srcColors = self ? instColors(self) : undefined
+        const srcType = self ? getCard(self.cardId).type : undefined
+        const payable = payableModeIndexes(state, owner, self, action, srcColors, srcType)
+        if (payable === null || payable.length > 0) return false
+        const first = action.modes[0]?.actions[0]
+        const reason = first?.type === "pay" ? judgePay(state, owner, self, first, srcColors, srcType).reason : null
+        log(state, unpayableLine(sourceName, reason ?? "コストを支払えない"))
         state.effectFizzled = true
         return true
     }

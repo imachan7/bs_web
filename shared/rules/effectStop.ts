@@ -123,6 +123,7 @@ const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
     "trashReturnOnOwnKeywordSpiritDestroyed",
     "trashReturnOnOwnSpiritDestroyed",
     "trashReturnOnShoraiSummon",
+    "trashReturnOnOwnBurstActivated",
     "trashSummonAtEndStep",
     "trashSummonOnNameSummoned",
     "handDrawStepBonus",
