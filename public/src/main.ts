@@ -545,6 +545,13 @@ onGame("state", (v: GameView) => {
     const choosingLv = costPay?.keepByOption !== undefined && pcOptions.length >= 2
     if (costPay && !choosingLv && ui.payMode === "auto" && me.reserve - (me.soulCore?.zone === "reserve" ? 1 : 0) >= costPay.need + (costPay.keep ?? 0)) {
         send({ type: "resolveChoice", option: costPay.keepByOption !== undefined ? pcOptions[0] ?? "支払う" : "支払う" })
+    } else if (costPay && costPay.keepByOption === undefined && pcOptions.length === 1 && pcOptions[0] === "支払う") {
+        // 選択肢が「支払う」1つだけなら押す意味が無いので、コアを選ぶ支払いの画面を直接開く（2026-12-11 ユーザー指摘「支払う、いらなくね」）
+        if (costPay.reserveOnly) send({ type: "resolveChoice", option: "支払う" })
+        else {
+            ui.paying = { handIndex: -1, forMeisai: { option: "支払う", cardId: costPay.sourceCardId, need: costPay.need + (costPay.keep ?? 0), effectCost: true }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
+            rerender()
+        }
     }
     // コア取り除き spread のドック：選択が終わっていたら予定を捨て、自動送信中なら次の1個を送る（#927）
     driveCoreSpread(v, ui, send)
