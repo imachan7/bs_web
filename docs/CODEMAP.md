@@ -582,6 +582,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `versionHtml`（fn）：属性値がちょうどその URL のもの（src="/dist/main.js"・content="/api/cards" など）に版を付ける
 - `isCurrentVersion`（fn）：古い版を付けた要求（デプロイ前の HTML から来たもの）には長期キャッシュを許さない。許すと、古い URL に新しい中身が残り続ける
 
+## server/src/deckOgImage.ts
+
+- `OG_WIDTH`（const）
+- `OG_HEIGHT`（const）
+- `renderDeckOgPng`（fn）：payload から OG画像（PNG 1200×630）を作る。読めない payload は null
+- `buildDeckPageHtml`（fn）：deck.html に og:title / og:image 等を差し込む。deckName が null（読めない payload）なら元のまま
+- `registerDeckOgRoutes`（fn）：/og/d/<payload>.png と /d/<payload> を登録する。deckHtml は版付き HTML（本番）を返す関数
+
 ## server/src/logic/EffectModules.ts
 
 - `getAllFamilies`（fn）
@@ -1932,7 +1940,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `deckLinkUrl`（fn）
 - `copyTextToClipboard`（fn）
 - `importFromDeckLinkText`（fn）：リンク／文字列のテキストを読み込む。#d= も #ds= も文字列そのままも、すべて棚へまとめて追加する
-- `consumeLocationHashDeckLink`（fn）：ページを開いたときの #d= / #ds= を処理する。該当があれば true
+- `consumeLocationHashDeckLink`（fn）：ページを開いたときの /d/<payload> と #d= / #ds= を処理する。該当があれば true
 
 ## public/src/deck/state/detail.svelte.ts
 

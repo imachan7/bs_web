@@ -219,6 +219,9 @@ export function extractDeckLinkPayload(text: string): { kind: "d" | "ds" | "raw"
     if (ds) return { kind: "ds", payload: ds[1]! }
     const d = /#d=([A-Za-z0-9._=-]+)/.exec(trimmed)
     if (d) return { kind: "d", payload: d[1]! }
+    // 共有リンク /d/<payload> を貼られた場合も同じに読む（#989）
+    const path = /\/d\/([12]\.[A-Za-z0-9_-]+)/.exec(trimmed)
+    if (path) return { kind: "d", payload: path[1]! }
     if (trimmed.startsWith(V2) || trimmed.startsWith(V1)) return { kind: "raw", payload: trimmed }
     return null
 }
