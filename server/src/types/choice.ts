@@ -18,7 +18,7 @@ export type EventBurstCheck = {
     subject?: { pid: PlayerId; cardId?: string }
     colors?: Color[]
     targetInstanceId?: string
-    info?: { summonSourceType?: CardType; count?: number; byOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: { colors: Color[]; cost: number; families: string[] }[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; destroyedCardIds?: string[] }
+    info?: { summonSourceType?: CardType; count?: number; byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: { colors: Color[]; cost: number; families: string[] }[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; destroyedCardIds?: string[] } // vanishedByOpponentEffect＝この出来事に相手による消滅が含まれる（alsoOnVanishByOpponent のバーストだけが読む。BSC15-005）
     // 確認を後回しにしたとき、条件を満たした時点でセットされていたカード（null＝セットなし）。確認の時点で違えば発動しない
     // （条件の後にセットしたバーストは、その条件では発動できない。BURST.md §1.4）
     setCardId?: string | null
@@ -550,7 +550,7 @@ export type ResumeFrame =
           byOpponentEffect: boolean // 同上（byOpponentEffectOnly）。相手によって破壊された（効果 or バトル敗北）か。BS12-005星角獣ユニゴーント
           sourceInstanceId?: string // 同上。その効果を発揮したスピリットのインスタンスID（DestroyContext.sourceInstanceId）
       }
-    | { kind: "burstFinish"; stage: "finish" | "settle" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; thenPay?: "main" | "flash"; toHand?: true; handUse?: true; fromHand?: true; fromTrash?: true; conditionFailed?: true; drawBaseline?: number; burstEffectId?: string; before: string[] }
+    | { kind: "burstFinish"; stage: "finish" | "settle" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; thenPay?: "main" | "flash"; toHand?: true; handUse?: true; fromHand?: true; fromTrash?: true; conditionFailed?: true; drawBaseline?: number; burstEffectId?: string; before: string[]; trashBefore?: string[]; trashReturnOnly?: true } // trashBefore＝発動開始時点の持ち主のトラッシュ（trashReturnOnOwnBurstActivated 用。BSC15-003）。trashReturnOnly＝場の『自分のバースト発動後』誘発の選択待ちで後回しにしたトラッシュ戻しだけを行う再開
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"

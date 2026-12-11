@@ -138,6 +138,7 @@ export interface GameState {
         hostCost: number // ホスト自身のコスト（合体中のブレイヴぶんは含まない。braves側で別途足す）
         braves: { instanceId: string; cost: number }[] // 破壊時に合体していたブレイヴ。トラッシュへ行った分だけ発火時にhostCostへ加算する
         byOpponentEffect: boolean
+        vanishedByOpponent?: true // 破壊でなく相手による消滅（alsoOnVanishByOpponent のバースト用。BSC15-005）
         destroyedBp: number
         forbiddenBy?: PlayerId // この破壊でバーストを発動できるのはこのプレイヤーだけ（BS24-099）
         setCardId: string | null // トラッシュに置かれた時点で持ち主がセットしていたバースト（EventBurstCheck.setCardId と同じ）

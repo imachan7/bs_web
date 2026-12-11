@@ -814,6 +814,8 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
             if (sameSide || !(f.attackerJugeki ?? spiritHasKeywordOrLabel(state, attackerPid, attacker, "jugeki")) || attackerJugekiReplaced) return
             const stillOnField = findBattler(state.players[blockerPid], f.blockerInstanceId)
             if (!stillOnField) return
+            // 対象は「ブロックしていた相手のスピリット1体」。アルティメットがブロックしたときは発揮しない（#981 確定、BSC15-002）
+            if (getCard(stillOnField.cardId).type === "ultimate") return
             if (hasArmorAgainst(state, stillOnField, f.attackerColors)) {
                 log(state, `${getCard(blocker.cardId).name}は装甲によって【呪撃】を防いだ。`)
                 return
@@ -855,6 +857,7 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
             if (!spiritHasKeywordOrLabel(state, blockerPid, blocker, "jugeki")) return
             const attackerStill = findBattler(state.players[attackerPid], f.attackerInstanceId)
             if (!attackerStill) return
+            if (getCard(attackerStill.cardId).type === "ultimate") return // 対象はスピリットのみ（上と同じ）
             if (hasArmorAgainst(state, attackerStill, f.blockerColors)) {
                 log(state, `${getCard(attacker.cardId).name}は装甲によって【呪撃】を防いだ。`)
                 return

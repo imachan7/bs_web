@@ -20,6 +20,7 @@ import { matchesPick } from "./revealAction"
 import { destroyAllTargetList, destroyTargetList, ownSideDestroyCandidates } from "./destroy"
 import { returnToHandCandidateCountForPay } from "./bounce"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
+import { payableModeIndexes, unpayableLine } from "./pay"
 import { settleList } from "../designation"
 import { destroyNexus } from "../removal"
 import { exhaustSpirit } from "../state/exhaust"
@@ -95,6 +96,33 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
         if (chosenOption !== undefined) {
             const index = action.modes.findIndex((m) => m.label === chosenOption)
             runMode(index === -1 ? 0 : index)
+            return
+        }
+        // 支払い選択（payableOnly、BSC15-X01）：払えるモードだけを提示する。
+        // どれも払えなければ確認を出さず不発（任意誘発の確認前は skipUnpayablePay が同じ判定で止める）
+        const payable = payableModeIndexes(state, owner, self, action, srcColors, srcType)
+        if (payable !== null) {
+            if (payable.length === 0) {
+                log(state, unpayableLine(sourceName, "コストを支払えない"))
+                state.effectFizzled = true
+                return
+            }
+            if (payable.length === 1 || !state.interactiveTargets) {
+                runMode(payable[0]!)
+                return
+            }
+            requestChoice(
+                state,
+                owner,
+                `${sourceName}：どちらを支払いますか`,
+                [],
+                false,
+                action,
+                self,
+                "option",
+                payable.map((i) => action.modes[i]!.label),
+                undefined,
+            )
             return
         }
         if (action.modes.length === 1) {
