@@ -260,6 +260,20 @@ const SCENES = [
       await sleep(1000)
     },
   },
+  // バーストの「その後コストを支払うことで」：リザーブが足りず場から取るので、コアを選ぶ支払いの画面がすぐ開く（「支払う」を挟まない。2026-12-11）
+  {
+    id: "burstPay", name: "15d バーストのコストを場のコアで払う（絶甲氷盾）", turn: "opp", phase: "attack",
+    board: () => ({ me: base({ reserve: 1, burst: "SD06-016", field: { spirits: spirits(3, 0, 4), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      for (let i = 0; i < 12 && !(await pressOpt(c.A, "発動する", 300)); i++) {
+        if (!(await pressOpt(c.A, "ライフで受ける", 300)) && !(await pressOpt(c.A, "パス", 300))) await pressOpt(c.B, "パス", 300)
+      }
+      await sleep(1500)
+      for (let i = 0; i < 10 && !(await pressOpt(c.A, "発動する", 300)); i++) await sleep(300)
+      await sleep(1500)
+    },
+  },
   { id: "burst", name: "15 バーストをセット", board: () => ({ me: base({ burst: BURST }), opp: base({ burst: BURST }) }), run: async () => {} },
   // 相手のアタックをブロックせずライフが減り、自分の伏せた烈光閃刃（【バースト：自分のライフ減少後】）が発動する。PC は左に大きくカードが出る
   {
