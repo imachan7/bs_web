@@ -379,6 +379,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/summonLevelCost.ts
 
 - `summonLevelCostBonus`（fn）
+- `summonLv1Lock`（fn）：「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）が
 - `summonMinCores`（fn）：これから場に出すカード（召喚・配置・入れ替え・【不死】・トークンなど）の置くコアの最小。
 
 ## shared/rules/summonToll.ts
