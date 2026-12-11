@@ -597,8 +597,8 @@ console.log("=== X13-05 Lv1〜：合体条件を無視して合体できる（�
     const s = game("mika-combine")
     const mika = put(s, "p1", MIKA, 1) // コスト4
     const lamp = put(s, "p1", LAMP, 1) // コスト4・天霊/想獣でない
-    const braveA = createInstance(SKULL, s.turn, 0) // 合体条件コスト5以上
-    const braveB = createInstance(SKULL, s.turn, 0)
+    const braveA = createInstance(SKULL, s.turn, 1) // 合体条件コスト5以上（スピリット状態の維持コア1個）
+    const braveB = createInstance(SKULL, s.turn, 1)
     s.players.p1.field.spirits.push(braveA, braveB)
     refreshLevelAsOverrides(s)
     assert(handleAction(s, "p1", { type: "combineBrave", braveInstanceId: braveA.instanceId, hostInstanceId: lamp.instanceId }) !== null, "コスト4のランプキンは条件（コスト5以上）を満たさず合体できない")

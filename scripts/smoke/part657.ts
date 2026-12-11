@@ -595,7 +595,7 @@ scenario({
     },
     expect: [...excSummon, "相手.火吹きメルト.コア: 2 → 1", "相手.リザーブ: 10 → 11"],
 })
-const excField = { me: { spirits: [{ card: FAL }, { card: EXC }] }, opp: { spirits: [{ card: V, label: "疲労V", rested: true }, { card: KUJA, label: "回復済み" }] } }
+const excField = { me: { spirits: [{ card: FAL }, { card: EXC }] }, opp: { spirits: [{ card: V, label: "疲労V", rested: true }, { card: KUJA, cores: 2, label: "回復済み" }] } }
 const combined = [
     "自分.聖剣竜エクス・ワイバーン.場所: フィールド → 合体", "自分.聖剣竜エクス・ワイバーン.BP: 3000 → なし", "自分.フォールンパラディン.BP: 4000 → 7000",
     "自分.フォールンパラディン.コア: 1 → 2", "自分.聖剣竜エクス・ワイバーン.コア: 1 → 0",

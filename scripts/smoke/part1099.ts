@@ -79,7 +79,7 @@ scenario({
 console.log("=== 015-1 動かない：B は合体しているスピリットを選べない（合体していない1体だけが戻る） ===")
 scenario({
     name: "sd20-015-b-combined",
-    start: S015({ spirits: [{ card: R4, label: "合体", brave: { card: BRAVE, label: "ブレイヴ" } }, { card: MEGA, label: "単体" }] }),
+    start: S015({ spirits: [{ card: R4, cores: 2, label: "合体", brave: { card: BRAVE, label: "ブレイヴ" } }, { card: MEGA, label: "単体" }] }),
     steps(t) {
         cast(t)
         pickOption(t, 1)

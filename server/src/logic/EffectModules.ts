@@ -836,11 +836,11 @@ export function voidCoreToOwnTrash(state: GameState, ownerPid: PlayerId, count: 
 }
 
 
-// 継続効果で「Lvコスト」が上がり、維持コア（Lv1）を下回った個体を消滅させる。コアが減ったのではなく**必要なコア数が増えた**ことで起きるので、コアを動かす各所の判定では拾えない。
-// プレイヤーに手番が戻る地点（GameEngine.handleAction の事後フック）でまとめて掃除する（2026-08-14 ユーザー確認）。
-// F7（BSC17-X02-3）では逆向き（Lv1コスト0固定の発生源が場を離れて維持コアが戻る）でも同じ掃除が要る。
-// 固定が付いていた個体（levelCostLv1LockSeen）で固定が外れたものと、加算ありの維持コア割れを見る（待機中の個体は除く）。
-// 維持コア割れ全般を見ると、場面の開始盤面など元から割れている個体まで消してしまう
+// 維持コア（Lv1に必要なコア数。Lvコスト上昇・Lv1コスト固定を反映した今の値）を下回った個体を、
+// 理由を問わず消滅させる（2026-12-11 ユーザー決定。#1035）。必要なコア数が増えた場合（継続効果）や
+// 固定が外れた場合はコアを動かす各所の判定では拾えないので、プレイヤーに手番が戻る地点
+// （GameEngine.handleAction の事後フック）で場のスピリット・アルティメット・ネクサスすべてを掃除する。
+// 破壊待機中の個体は除き、選択待ち（pendingChoice）の間は走らせない
 export function sweepLevelCostDepletion(state: GameState): void {
     for (let guard = 0; guard < 20; guard++) {
         if (state.winner || state.pendingChoice) return
@@ -848,7 +848,6 @@ export function sweepLevelCostDepletion(state: GameState): void {
         for (const pid of ["p1", "p2"] as PlayerId[]) {
             for (const inst of battlers(state.players[pid])) {
                 if (isTrashWaiting(inst)) continue
-                if ((inst.levelCostBonusContinuous ?? 0) === 0 && !(inst.levelCostLv1LockSeen === true && inst.levelCostLv1LockContinuous === undefined)) continue
                 if (!wouldDeplete(state, pid, inst)) continue
                 if (destroySpirit(state, pid, inst.instanceId, "deplete")) destroyed = true
                 if (state.winner || state.pendingChoice) return
@@ -857,7 +856,7 @@ export function sweepLevelCostDepletion(state: GameState): void {
         // Lv1 コストを満たさなくなったネクサスも消滅する（Q19858）
         for (const pid of ["p1", "p2"] as PlayerId[]) {
             for (const nexus of [...state.players[pid].field.nexuses]) {
-                if ((nexus.levelCostBonusContinuous ?? 0) === 0 || isTrashWaiting(nexus) || !wouldDeplete(state, pid, nexus)) continue
+                if (isTrashWaiting(nexus) || !wouldDeplete(state, pid, nexus)) continue
                 vanishNexus(state, pid, nexus.instanceId)
                 destroyed = true
             }
