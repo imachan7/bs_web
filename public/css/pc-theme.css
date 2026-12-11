@@ -5557,7 +5557,8 @@
         overflow-wrap: anywhere;
     }
 
-    /* Uトリガー判定・バースト・マジック演出の再生中は、結果を見る前に選択UIが先に出てネタバレしないよう一時的に伏せる（PC・スマホ共通） */
+    /* Uトリガー判定・バースト・マジック演出の再生中は、結果を見る前に選択UIが先に出てネタバレしないよう一時的に伏せる（PC・スマホ共通）。
+       #action-buttons button 等の transition で 0.2s 残像が出ると演出前にボタンが写り込むため、伏せる瞬間は transition を切る（#1030） */
     #game.vfx-choice-defer #targeting-info,
     #game.vfx-choice-defer #choice-options,
     #game.vfx-choice-defer #choice-counter,
@@ -5567,6 +5568,7 @@
     #game.vfx-choice-defer #effect-notice {
         opacity: 0 !important;
         pointer-events: none !important;
+        transition: none !important;
     }
     /* リザーブ・トラッシュなどコアの置き先の枠も候補として光るので、カードに限らず伏せる（2026-12-02 ユーザー指摘：バースト演出中に輪郭が出た） */
     #game.vfx-choice-defer .targetable {
