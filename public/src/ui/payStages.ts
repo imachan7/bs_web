@@ -464,21 +464,21 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
             // 「おまかせで割り当てる」は置かない（取る場所はリザーブの ＋ と場のカードで選べる。2026-11-25 ユーザー判断）
             tools.append(btn("やり直す", "reset", { role: "ghost" }))
             sheet.append(tools)
-
-            const costFilled = payingStageFilled(pay, "cost")
-            const placeFilled = payingStageFilled(pay, "place")
-            const reasons: string[] = []
-            if (stage === "cost") {
-                if (costFilled < needs.cost) reasons.push(`① コスト：あと ${needs.cost - costFilled} 個`)
-                else if (costFilled > needs.cost) reasons.push(`① コスト：${costFilled - needs.cost} 個多い`)
-            } else {
-                if (costFilled < needs.cost) reasons.push(`① コスト：あと ${needs.cost - costFilled} 個（「戻る」で調整）`)
-                else if (costFilled > needs.cost) reasons.push(`① コスト：${costFilled - needs.cost} 個多い（「戻る」で調整）`)
-                if (placeFilled < needs.place) reasons.push(`② 置くコア：あと ${needs.place - placeFilled} 個`)
-                else if (placeFilled > needs.place) reasons.push(`② 置くコア：${placeFilled - needs.place} 個多い`)
-            }
-            for (const r of reasons) sheet.append(div("pay-hint", r))
         }
+
+        const costFilled = payingStageFilled(pay, "cost")
+        const placeFilled = payingStageFilled(pay, "place")
+        const reasons: string[] = []
+        if (stage === "cost") {
+            if (costFilled < needs.cost) reasons.push(`① コスト：あと ${needs.cost - costFilled} 個`)
+            else if (costFilled > needs.cost) reasons.push(`① コスト：${costFilled - needs.cost} 個多い`)
+        } else {
+            if (costFilled < needs.cost) reasons.push(`① コスト：あと ${needs.cost - costFilled} 個（「戻る」で調整）`)
+            else if (costFilled > needs.cost) reasons.push(`① コスト：${costFilled - needs.cost} 個多い（「戻る」で調整）`)
+            if (placeFilled < needs.place) reasons.push(`② 置くコア：あと ${needs.place - placeFilled} 個`)
+            else if (placeFilled > needs.place) reasons.push(`② 置くコア：${placeFilled - needs.place} 個多い`)
+        }
+        for (const r of reasons) sheet.append(div("pay-hint pay-reason", r))
     }
 
     const nav = div("pay-nav")
