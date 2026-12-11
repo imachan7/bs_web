@@ -7,7 +7,7 @@ import { master, onLeaveVfx } from "../../renderer"
 import { getAllDeckCoverIds, SYMBOL_IMG } from "../deckVisuals"
 import { blockObligationReason } from "../infoPanels"
 import { drawAttackVector, playDrawVfx, playEffectPlateVfx, playRevealCardsVfx, showPhaseRibbon } from "./battle"
-import { playBurstActivationVfx } from "./burst"
+import { playBurstActivationVfx, playBurstDiscardVfx, playBurstSetVfx } from "./burst"
 import { COLOR_HEX, KEYWORD_VFX_MAP, activeAttackRibbonTimer, snap } from "./common"
 import { playKeywordVfx } from "./keywords"
 import { playMagicCastVfx } from "./magic"
@@ -43,6 +43,10 @@ export function resetBattleVfx(): void {
         battleKey: null,
         blockerId: null,
         cardRects: new Map(),
+        burstSet: { p1: false, p2: false },
+        burstCardId: { p1: null, p2: null },
+        burstRevealed: { p1: false, p2: false },
+        trashLen: { p1: 0, p2: 0 },
     }
     document.getElementById("pc-vfx-layer")?.remove()
 }
@@ -647,6 +651,10 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
             battleKey: currentBattleKey,
             blockerId: currentBlockerId,
             cardRects: rects,
+            burstSet: { p1: view.players.p1.burstSet, p2: view.players.p2.burstSet },
+            burstCardId: { p1: view.players.p1.burst, p2: view.players.p2.burst },
+            burstRevealed: { p1: view.players.p1.burstRevealed, p2: view.players.p2.burstRevealed },
+            trashLen: { p1: view.players.p1.trashCards.length, p2: view.players.p2.trashCards.length },
         }
         if (isPcVfxEnabled() && currentVfxMode() === "on" && view.turn === 1 && !view.winner) {
             const mine = view.turnPlayer === view.you
@@ -1017,6 +1025,74 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
             }
         }
 
+        // 4.6 バーストの破棄（効果・上書き）・セットの検出（発動演出が出た枠や公開済みバーストの解決終了は除外）
+        const addedLogsForBurst = view.log.length > snap.current.logLen ? view.log.slice(snap.current.logLen) : []
+        for (const pid of ["p1", "p2"] as const) {
+            const pv = view.players[pid]
+            const isMine = pid === view.you
+            const prevSet = snap.current.burstSet[pid]
+            const currSet = pv.burstSet
+            const prevCardId = snap.current.burstCardId[pid]
+            const prevRevealed = snap.current.burstRevealed[pid]
+            const hadBurstActivation = newEvents.some((e) => e.type === "burst" && e.pid === pid)
+            const addedTrash = pv.trashCards.slice(snap.current.trashLen[pid])
+
+            const overwritePrefix = `${pv.name}は既にセットしていたバースト（`
+            const overwriteLine = addedLogsForBurst.find((l) => l.startsWith(overwritePrefix) && l.endsWith("）をトラッシュに置いた。"))
+            const overwriteName = overwriteLine
+                ? overwriteLine.slice(overwritePrefix.length, -"）をトラッシュに置いた。".length)
+                : null
+
+            const effectDiscardLogged = addedLogsForBurst.some(
+                (l) =>
+                    l.endsWith(`：${pv.name}のバーストを破棄した。`) ||
+                    (l.startsWith(`${pv.name}は`) && l.endsWith("のコストとして自分のバーストを破棄した。")),
+            )
+
+            const stateDiscarded = prevSet && !currSet && !hadBurstActivation && !prevRevealed && addedTrash.length > 0
+
+            if (overwriteName !== null || effectDiscardLogged || stateDiscarded) {
+                let discardedCard: CardData | null = null
+                if (overwriteName !== null) {
+                    const matchId =
+                        (prevCardId !== null && master(prevCardId).name === overwriteName ? prevCardId : null) ??
+                        [...addedTrash].reverse().find((id) => master(id).name === overwriteName) ??
+                        prevCardId
+                    if (matchId) discardedCard = master(matchId)
+                } else {
+                    const matchId =
+                        prevCardId ??
+                        [...addedTrash].reverse().find((id) => master(id).effects.some((e) => e.kind === "burst")) ??
+                        addedTrash[addedTrash.length - 1] ??
+                        null
+                    if (matchId) discardedCard = master(matchId)
+                }
+                const cardName = overwriteName ?? discardedCard?.name ?? "バースト"
+                queue.push({
+                    badge: "バースト破棄",
+                    label: cardName,
+                    tone: "crimson",
+                    holdMs: 1120,
+                    noStretch: true,
+                    derived: markDerived(),
+                    run: () => playBurstDiscardVfx(discardedCard, cardName, isMine),
+                })
+            }
+
+            const burstSetLogged = addedLogsForBurst.some((l) => l === `${pv.name}はバーストをセットした。`)
+            if ((!prevSet && currSet) || burstSetLogged) {
+                queue.push({
+                    badge: "バーストセット",
+                    label: isMine ? "自分" : "相手",
+                    tone: "gold",
+                    holdMs: 780,
+                    noStretch: true,
+                    derived: markDerived(),
+                    run: () => playBurstSetVfx(isMine),
+                })
+            }
+        }
+
         // 5. ログ差分から、個別 effect イベントを経由しないキーワード発動（【呪撃】【光芒】【超覚醒】【転召】【氷壁】【分身】【神速】等）を拾う
         if (!keywordShownThisFrame && view.log.length > snap.current.logLen) {
             const addedLogs = view.log.slice(snap.current.logLen)
@@ -1066,5 +1142,9 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
         battleKey: currentBattleKey,
         blockerId: currentBlockerId,
         cardRects: captureCardRects(allInsts),
+        burstSet: { p1: view.players.p1.burstSet, p2: view.players.p2.burstSet },
+        burstCardId: { p1: view.players.p1.burst, p2: view.players.p2.burst },
+        burstRevealed: { p1: view.players.p1.burstRevealed, p2: view.players.p2.burstRevealed },
+        trashLen: { p1: view.players.p1.trashCards.length, p2: view.players.p2.trashCards.length },
     }
 }

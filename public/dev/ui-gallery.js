@@ -707,6 +707,21 @@ const SCENES = [
       await sleep(1200)
     },
   },
+  // 効果で相手のバーストを破棄する演出（#1003）：
+  // ホワイトジェットドラグーン SD20-007（Lv2 コア3『このスピリットのアタック時』相手のバースト1つを破棄する）で
+  // アタックし、相手のセット中の烈光閃刃 BS14-092 が表になってトラッシュへ消える演出を出す
+  {
+    id: "burstDiscardVfx", motion: true, name: "19e 効果で相手のバーストを破棄（ホワイトジェットドラグーン）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "SD20-007", cores: 3 }, ...spirits(2)], nexuses: [] } }),
+      opp: base({ burst: "BS14-092", field: { spirits: spirits(2, 3), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD20-007"].clickable', 200)
+      await waitSel(c.A, ".pc-vfx-burst-discard", 6000)
+      await sleep(380)
+    },
+  },
 ]
 
 // ---- 1 場面×大きさを作る ----

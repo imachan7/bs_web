@@ -2292,6 +2292,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `buildBurstFlipCard`（fn）：裏面（/imgs/card-back.jpg）から表面（カード画像 or 属性クレスト面）へ高速3D回転して開くカード要素
 - `buildBurstCrestFace`（fn）
 - `extractBurstCondition`（fn）
+- `playBurstSetVfx`（fn）：バーストをセットしたときの短い演出（裏向きカードがバースト枠へ収まる。自分・相手とも）
+- `playBurstDiscardVfx`（fn）：セット中のバーストが効果や上書きで破棄されたときの短い演出（裏向き→表向きで正体を見せてトラッシュへ消える）
 
 ## public/src/ui/vfx/common.ts
 
