@@ -225,6 +225,14 @@ export interface CachedCardRect {
     pid: PlayerId
 }
 
+export interface CardStateSnap {
+    cores: number
+    lv: number
+    bp: number | null
+    rested: boolean
+    heavyRested: boolean
+}
+
 export interface VfxSnapshot {
     initialized: boolean
     turn: number
@@ -232,6 +240,9 @@ export interface VfxSnapshot {
     logLen: number
     fieldIds: Set<string>
     restedIds: Set<string>
+    cardStates: Map<string, CardStateSnap>
+    pendingChoiceKey: string | null
+    pendingChoiceIsEffect: boolean
     battleKey: string | null
     blockerId: string | null
     cardRects: Map<string, CachedCardRect>
@@ -249,6 +260,9 @@ export const snap: { current: VfxSnapshot } = {
         logLen: 0,
         fieldIds: new Set(),
         restedIds: new Set(),
+        cardStates: new Map(),
+        pendingChoiceKey: null,
+        pendingChoiceIsEffect: false,
         battleKey: null,
         blockerId: null,
         cardRects: new Map(),

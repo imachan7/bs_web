@@ -13,6 +13,7 @@ import { playKeywordVfx } from "./keywords"
 import { playMagicCastVfx } from "./magic"
 import { centerInBoard, ensureLayers, playVfxQueue, resolveAceSpec, stopVfxQueue } from "./queue"
 import { playBounceToHandVfx, playDeckMillVfx, playDestroyVfx, playReturnToDeckVfx } from "./removal"
+import { captureCardStates, consumeOwnCoreSpend, playCardStateChangeVfx, pruneOwnCoreSpends } from "./stateChange"
 import { playLandingPulse, showAceSummonCutin } from "./summon"
 import { playUltimateTriggerVfx } from "./uTrigger"
 import { classifyEffectEvent, playAttackDeclaration, playBlockClash, playCardEffectTrigger, playLifeDamageVfx } from "./battle"
@@ -29,10 +30,19 @@ function isLightEffectDetail(detail: string | undefined): boolean {
     return !HEAVY_EFFECT_DETAIL.test(detail)
 }
 
+function pendingChoiceSnapshot(choice: GameView["pendingChoice"]): { key: string | null; isEffect: boolean } {
+    if (!choice) return { key: null, isEffect: false }
+    return {
+        key: `${choice.pid}:${choice.kind}:${choice.prompt}:${choice.selfInstanceId ?? ""}:${choice.sourceCardId ?? ""}`,
+        isEffect: choice.effectCostPay === undefined,
+    }
+}
+
 // 7. リセット・試写・メイン同期エントリポイント
 // ---------------------------------------------------------------------------
 export function resetBattleVfx(): void {
     stopVfxQueue()
+    pruneOwnCoreSpends()
     snap.current = {
         initialized: false,
         turn: 0,
@@ -40,6 +50,9 @@ export function resetBattleVfx(): void {
         logLen: 0,
         fieldIds: new Set(),
         restedIds: new Set(),
+        cardStates: new Map(),
+        pendingChoiceKey: null,
+        pendingChoiceIsEffect: false,
         battleKey: null,
         blockerId: null,
         cardRects: new Map(),
@@ -631,6 +644,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
     const allInsts = collectFieldInstances(view)
     const currentFieldIds = new Set(allInsts.map((x) => x.inst.instanceId))
     const currentRestedIds = new Set(allInsts.filter((x) => x.inst.isRested).map((x) => x.inst.instanceId))
+    const currentCardStates = captureCardStates(view, allInsts)
+    const currChoiceSnap = pendingChoiceSnapshot(view.pendingChoice)
     const currentBattleKey = view.battle ? `${view.turn}:${view.battle.attackerInstanceId}` : null
     const currentBlockerId = view.battle?.blockerInstanceId ?? null
     const hasEffectNotice = document.getElementById("effect-notice") !== null || newEvents.some((e) => e.type === "effect")
@@ -642,6 +657,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
         view.log.length < snap.current.logLen
 
     if (isNewMatch) {
+        pruneOwnCoreSpends()
         const rects = captureCardRects(allInsts)
         snap.current = {
             initialized: true,
@@ -650,6 +666,9 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
             logLen: view.log.length,
             fieldIds: currentFieldIds,
             restedIds: currentRestedIds,
+            cardStates: currentCardStates,
+            pendingChoiceKey: currChoiceSnap.key,
+            pendingChoiceIsEffect: currChoiceSnap.isEffect,
             battleKey: currentBattleKey,
             blockerId: currentBlockerId,
             cardRects: rects,
@@ -1147,6 +1166,42 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
             enqueueVfxSteps(queue, false)
         }
 
+        // 5.5 効果・コストによる疲労、コア減少、Lv/BP低下をその場で短くまとめて出す（#1031）
+        //     コア減少と Lv/BP 低下は、効果の出来事（または効果の選択解決）が起きたフレームだけ出し、
+        //     さらに自分の手動操作・支払いで減ったコア分（consumeOwnCoreSpend）は差し引く。
+        //     キューの空きを待つと変化から 600ms 以上遅れることがあるため、変化したフレームで即座に出す
+        const hasEffectEvent = newEvents.some(
+            (e) => e.type === "effect" || e.type === "magic" || e.type === "burst" || e.type === "burstMagicEffect" || e.type === "uTrigger",
+        )
+        const resolvedEffectChoice = snap.current.pendingChoiceIsEffect && currChoiceSnap.key !== snap.current.pendingChoiceKey
+        const allowCoreDropVfx = hasEffectEvent || resolvedEffectChoice
+        const attackDeclaredThisFrame = currentBattleKey !== null && currentBattleKey !== snap.current.battleKey && !takenOver
+        const blockDeclaredThisFrame = currentBlockerId !== null && currentBlockerId !== snap.current.blockerId
+        for (const [instanceId, curr] of currentCardStates) {
+            const prev = snap.current.cardStates.get(instanceId)
+            if (!prev) continue
+            const isSelfAttack = attackDeclaredThisFrame && view.battle?.attackerInstanceId === instanceId
+            const isSelfBlock = blockDeclaredThisFrame && currentBlockerId === instanceId
+            const newlyRested = !prev.rested && curr.rested && !isSelfAttack && !isSelfBlock
+            const newlyHeavyRested = !prev.heavyRested && curr.heavyRested
+            const rawCoreLoss = prev.cores > curr.cores ? prev.cores - curr.cores : 0
+            const ownCoreSpent = rawCoreLoss > 0 ? consumeOwnCoreSpend(instanceId, rawCoreLoss) : 0
+            const coreLoss = allowCoreDropVfx ? Math.max(0, rawCoreLoss - ownCoreSpent) : 0
+            const pureOwnSpend = ownCoreSpent > 0 && coreLoss === 0
+            const lvDrop = allowCoreDropVfx && !pureOwnSpend && prev.lv > curr.lv ? { from: prev.lv, to: curr.lv } : null
+            const bpDrop = allowCoreDropVfx && !pureOwnSpend && prev.bp !== null && curr.bp !== null && prev.bp > curr.bp ? { from: prev.bp, to: curr.bp } : null
+            if (newlyRested || newlyHeavyRested || coreLoss > 0 || lvDrop || bpDrop) {
+                playCardStateChangeVfx(instanceId, {
+                    rested: newlyRested,
+                    heavyRested: newlyHeavyRested,
+                    coreLoss,
+                    lvDrop,
+                    bpDrop,
+                })
+            }
+        }
+        pruneOwnCoreSpends(currentFieldIds)
+
         // 6. ターン切替 / アタックステップ突入帯（重要カットインと重ならないときのみ。選ぶものが無いときは画面中央、選択・効果処理中は上部に控えめに出す。#1007）
         if (mode === "on" && !majorCutinShown && (queue.length === 0 || !isIdle)) {
             if (view.turn !== snap.current.turn) {
@@ -1165,6 +1220,9 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
         logLen: view.log.length,
         fieldIds: currentFieldIds,
         restedIds: currentRestedIds,
+        cardStates: currentCardStates,
+        pendingChoiceKey: currChoiceSnap.key,
+        pendingChoiceIsEffect: currChoiceSnap.isEffect,
         battleKey: currentBattleKey,
         blockerId: currentBlockerId,
         cardRects: captureCardRects(allInsts),
