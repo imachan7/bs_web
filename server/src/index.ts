@@ -17,6 +17,7 @@ import { accessLogMiddleware, logSocketJoin } from "./accessLog"
 import { registerAdmin } from "./admin"
 import { MatchTickets } from "./matchTickets"
 import { IMMUTABLE_CACHE, contentVersion, isCurrentVersion, scanAssetVersions, versionHtml } from "./assetVersions"
+import { registerDeckOgRoutes } from "./deckOgImage"
 
 const PORT = Number(process.env.PORT ?? 3000)
 
@@ -57,6 +58,12 @@ if (ASSET_VERSIONS.size > 0) {
         })
     }
 }
+// デッキ共有リンク /d/<payload> と紹介絵 /og/d/<payload>.png（#989）。express.static より前に登録する
+const DECK_HTML = ASSET_VERSIONS.size > 0 ? versionHtml(fs.readFileSync(path.join(PUBLIC_DIR, "deck.html"), "utf-8"), ASSET_VERSIONS) : null
+registerDeckOgRoutes(app, {
+    publicDir: PUBLIC_DIR,
+    deckHtml: () => DECK_HTML ?? fs.readFileSync(path.join(PUBLIC_DIR, "deck.html"), "utf-8"),
+})
 app.use(
     express.static(PUBLIC_DIR, {
         setHeaders: (res) => {
