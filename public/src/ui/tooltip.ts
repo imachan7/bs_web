@@ -250,7 +250,8 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         
         tip.style.maxHeight = ""
         tip.classList.remove("hidden")
-        const rect = card.getBoundingClientRect()
+        // PC のコア増減（Lv）のボタンはカードの右の外に出る（合体中はさらに外）。説明がそれを覆わないよう、ボタンの場所もカードの一部として避ける（2026-12-11 ユーザー指摘）
+        const rect = withCoreButtons(card)
         const tipRect = tip.getBoundingClientRect()
         const vw = window.innerWidth
         const vh = window.innerHeight
@@ -394,4 +395,13 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
     document.addEventListener("contextmenu", (e) => {
         if (longPressed) e.preventDefault()
     })
+}
+
+function withCoreButtons(card: HTMLElement): DOMRect {
+    const r = card.getBoundingClientRect()
+    const btns = card.querySelector<HTMLElement>(":scope > .core-buttons")?.getBoundingClientRect()
+    if (!btns || btns.width === 0) return r
+    const left = Math.min(r.left, btns.left)
+    const top = Math.min(r.top, btns.top)
+    return new DOMRect(left, top, Math.max(r.right, btns.right) - left, Math.max(r.bottom, btns.bottom) - top)
 }
