@@ -1,4 +1,4 @@
-// スマホで場のスピリットの並べ方を決める。カードの大きさは固定で、1段→2段→…（欄の高さに入る段数まで）の順に試し、
+// 場のスピリットの並べ方を決める。PC は欄に入るように縮めるだけ（planPcZone・finishPcZones）。スマホはカードの大きさは固定で、1段→2段→…（欄の高さに入る段数まで）の順に試し、
 // それでも入らなければ段を増やして欄の中を縦にスクロールする（2026-11-25 ユーザー決定。以前は各段の中で重ね、最後は1段の横スクロールにしていた）。
 // 判定はここの1か所に集めた。CSS の個数指定（nth-child）だと、疲労して横向きのカードやブレイヴの絵の幅が入らず、9体目が切れていた
 // 読み込み時に window を触ると、ブラウザの無い smoke（renderer を読み込む part）が落ちるので、使う時点で判定する
@@ -50,7 +50,9 @@ function clear(zone: HTMLElement): void {
         e.style.order = ""
         e.style.marginLeft = ""
         e.style.marginRight = ""
+        e.style.zoom = ""
     }
+    zone.style.paddingTop = ""
     delete zone.dataset.rows
     delete zone.dataset.above
     delete zone.dataset.below
@@ -119,8 +121,99 @@ interface SavedZoneLayout {
 }
 const lastZoneLayout = new Map<string, SavedZoneLayout>()
 
+// PC の場は体数で縮める（pc-theme.css の8体・10体の規則）だけでは、合体したブレイヴが右・上（相手側は左・下）へはみ出すぶんが入らず、
+// 場の外のデッキ・ライフの区画や相手の場に重なった（#1032）。並べたあとにはみ出しを含めた外形を測り、横は欄に入るまでカードを縮め、上への突き出しは並びを下げる。
+// 縮める率は体数の規則に掛ける（CSS の zoom に掛けた値を各カードの style に入れる）。外形はカードと、枠の外へ出る部品（ブレイヴ・コストの丸・3枚以上の札）で取る
+const OVERHANG = ":scope > .brave-combined-box > .brave-combined, :scope > .cost-badge, :scope > .brave-stack-badge"
+const MIN_FIT = 0.4
+interface PcFit { fit: number; padTop: string }
+const lastPcFit = new Map<string, PcFit>()
+
+function setPcFit(cards: HTMLElement[], base: Map<HTMLElement, number>, fit: number): void {
+    for (const el of cards) el.style.zoom = fit < 1 ? String(Math.round(base.get(el)! * fit * 1000) / 1000) : ""
+}
+
+interface Box { left: number; top: number; right: number; bottom: number }
+function outline(cards: HTMLElement[]): Box {
+    const b = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
+    for (const el of cards) {
+        for (const part of [el, ...el.querySelectorAll<HTMLElement>(OVERHANG)]) {
+            const r = part.getBoundingClientRect()
+            if (r.width === 0 && r.height === 0) continue
+            b.left = Math.min(b.left, r.left)
+            b.top = Math.min(b.top, r.top)
+            b.right = Math.max(b.right, r.right)
+            b.bottom = Math.max(b.bottom, r.bottom)
+        }
+    }
+    return b
+}
+
+// 場1つぶんの、縮める前に測った材料。両方の場の率をそろえてから縦の位置を決めるので、いったん持っておく
+interface PcZonePlan { zone: HTMLElement; id: string; cards: HTMLElement[]; base: Map<HTMLElement, number>; fit: number; kept?: PcFit }
+
+// 横のはみ出しだけで縮める率を決める。縦は縮めない（PC の場のカードは欄の上に寄って並び、上へ突き出したブレイヴは縮めてもほぼ同じ位置に残るので、
+// 縦で率を決めると下限まで落ちた。#1044 のレビュー）。並び方を仮定せず、0.05 刻みで縮めるたびに測り直す
+function planPcZone(zone: HTMLElement, id: string, items: HTMLElement[]): PcZonePlan | null {
+    const cards = items.filter((el) => el.classList.contains("card"))
+    for (const el of cards) el.style.zoom = ""
+    if (cards.length === 0) {
+        lastPcFit.delete(id)
+        return null
+    }
+    const base = new Map(cards.map((el) => [el, px(getComputedStyle(el).zoom) || 1] as const))
+    // 消えるカードの席が残っている間は率と余白を変えない（演出の途中で残りのカードの大きさや位置が変わらないように。#1006 と同じ考え）
+    const hasLeaveSlot = items.some((el) => el.classList.contains("leave-slot") || el.classList.contains("leave-hold"))
+    const kept = hasLeaveSlot ? lastPcFit.get(id) : undefined
+    if (kept !== undefined) return { zone, id, cards, base, fit: kept.fit, kept }
+    // カーソルを載せたカードの持ち上げ（translate）で外形が数px変わり、描き直しのたびに率が揺れないよう、測る間だけ外す
+    const translates = cards.map((el) => el.style.translate)
+    for (const el of cards) el.style.translate = "none"
+    const z = zone.getBoundingClientRect()
+    // 使えるのは欄の枠の内側（余白を含む）。端数で1px出ないよう2px残す
+    const left = z.left + zone.clientLeft + 2
+    const right = z.left + zone.clientLeft + zone.clientWidth - 2
+    let fit = 1
+    let b = outline(cards)
+    while ((b.left < left || b.right > right) && fit > MIN_FIT) {
+        fit = Math.max(MIN_FIT, Math.round((fit - 0.05) * 100) / 100)
+        setPcFit(cards, base, fit)
+        b = outline(cards)
+    }
+    cards.forEach((el, i) => { el.style.translate = translates[i]! })
+    return { zone, id, cards, base, fit }
+}
+
+// 自分と相手の場を小さいほうの率にそろえ（率が別々だと両方の場でカードの大きさが違って見えた。865-7）、
+// そのあと上へ突き出した分だけ欄の上の余白を足して並びを下げる。下へはみ出すときは下げない
+function finishPcZones(plans: PcZonePlan[]): void {
+    if (plans.length === 0) return
+    const fit = Math.min(...plans.map((p) => p.fit))
+    for (const p of plans) {
+        setPcFit(p.cards, p.base, fit)
+        if (p.kept !== undefined) {
+            p.zone.style.paddingTop = p.kept.padTop
+            lastPcFit.set(p.id, { fit, padTop: p.kept.padTop })
+            continue
+        }
+        const translates = p.cards.map((el) => el.style.translate)
+        for (const el of p.cards) el.style.translate = "none"
+        const z = p.zone.getBoundingClientRect()
+        const roomTop = z.top + p.zone.clientTop + 2
+        const roomBottom = z.top + p.zone.clientTop + p.zone.clientHeight - 2
+        const b = outline(p.cards)
+        const over = roomTop - b.top
+        if (over > 0.5 && b.bottom + over <= roomBottom) {
+            p.zone.style.paddingTop = `${px(getComputedStyle(p.zone).paddingTop) + Math.ceil(over)}px`
+        }
+        p.cards.forEach((el, i) => { el.style.translate = translates[i]! })
+        lastPcFit.set(p.id, { fit, padTop: p.zone.style.paddingTop })
+    }
+}
+
 export function layoutSpirits(): void {
     sizeWatch?.disconnect()
+    const pcPlans: PcZonePlan[] = []
     for (const id of ZONES) {
         const zone = document.getElementById(id)
         if (!zone) continue
@@ -130,8 +223,19 @@ export function layoutSpirits(): void {
         clear(zone)
         const items = [...zone.children] as HTMLElement[]
         if (mobile.matches) items.forEach((el) => sizeWatch?.observe(el))
-        if (!mobile.matches || items.length === 0) {
+        if (!mobile.matches) {
             if (items.length === 0) lastZoneLayout.delete(id)
+            const plan = planPcZone(zone, id, items)
+            if (plan) pcPlans.push(plan)
+            // ブレイヴの絵は読み込まれてから大きさが変わる（.has-brave-art）ので、そのときに測り直す
+            for (const el of items) {
+                sizeWatch?.observe(el)
+                el.querySelectorAll(":scope > .brave-combined-box").forEach((b) => sizeWatch?.observe(b))
+            }
+            continue
+        }
+        if (items.length === 0) {
+            lastZoneLayout.delete(id)
             continue
         }
 
@@ -243,6 +347,7 @@ export function layoutSpirits(): void {
         markHidden(zone)
         saveLayout(vrows, true)
     }
+    finishPcZones(pcPlans)
 }
 
 // アタック・ブロックしているスピリットが縦スクロールの欄の見えない位置にいたら、見える位置までスクロールする
