@@ -9,7 +9,7 @@ import type { CardPick } from "../server/src/types/effectAction"
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
-import { noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers } from "./rules"
+import { noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs } from "./rules"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
 // 走査し、レベル有効な costMod のうち条件（colorFilter・cardType・side・phaseTurn。すべて省略時は
@@ -548,6 +548,16 @@ export function ownFieldSymbolColors(board: Board, pid: PlayerId, symbolAs?: { f
     }
     return colors
 }
+// F29（BSC19-012-1）：カード名に nameContains を含む（nameIs は完全一致）自分のスピリットが
+// count 体以上いるか。名前扱い（namesAsContinuous）込みで数え、待機状態も数える。
+// アルティメットは field.spirits に入らないので数えない（ULTIMATE_PLAN B1）
+function ownFieldNameAtLeastMet(board: Board, pid: PlayerId, cond: { nameContains?: string; nameIs?: string; count: number }): boolean {
+    const n = board.players[pid].field.spirits.filter((sp) =>
+        cond.nameIs !== undefined ? cardNameIs(sp, cond.nameIs) : cond.nameContains !== undefined && cardNameContains(sp, cond.nameContains),
+    ).length
+    return n >= cond.count
+}
+
 // コスト置換（kind:"costMod"のmode:"set"）を求める。pid自身のeffectSources（フィールド＋
 // このターンの仮想発生源。lendSelfThisTurnでマジックが貸与するBS05ゴッドスピードに対応）を走査し、
 // レベル有効・familyFilter/keywordFilter/costFilter一致の値を返す（複数重なる状況は現状無いが、
@@ -612,6 +622,10 @@ export function costSetOverride(
             const { color, count } = effect.condition.ownColorSpiritsAtLeast
             if (board.players[pid].field.spirits.filter((s) => instHasColor(s, color)).length < count) continue
         }
+        // F29（BSC19-012-1）：名前条件の自分のスピリットが count 体以上いる間だけ
+        if (effect.condition !== undefined && "ownFieldNameAtLeast" in effect.condition) {
+            if (!ownFieldNameAtLeastMet(board, pid, effect.condition.ownFieldNameAtLeast)) continue
+        }
         noteCoverage(effect, "costMod")
         const selfSetTo = effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo
         if (result === undefined || selfSetTo < result) result = selfSetTo
@@ -641,6 +655,10 @@ export function costSetOverride(
             // source の持ち主は常に pid と一致する）
             if (effect.condition !== undefined && "ownBurstSet" in effect.condition) {
                 if (board.players[pid].burstSet !== effect.condition.ownBurstSet) continue
+            }
+            // F29：場の発生源版でも名前条件を読む（ネクサス配置コストへの経路も同じ effectiveCost）
+            if (effect.condition !== undefined && "ownFieldNameAtLeast" in effect.condition) {
+                if (!ownFieldNameAtLeastMet(board, pid, effect.condition.ownFieldNameAtLeast)) continue
             }
             if (effect.familyFilter !== undefined) {
                 const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]

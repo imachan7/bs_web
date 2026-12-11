@@ -268,12 +268,13 @@ function checkCostSetEffects(
                     "ownBurstSet" in e.condition ||
                     "ownUltimateAtLeast" in e.condition ||
                     "ownFamilyCountAtLeast" in e.condition ||
-                    "ownColorSpiritsAtLeast" in e.condition)
+                    "ownColorSpiritsAtLeast" in e.condition ||
+                    "ownFieldNameAtLeast" in e.condition)
             )
         ) {
             add(
                 c.cardId,
-                `costMod mode:"set" の ${e.id ?? e.kind} の condition が ownNexusAtLeast / ownLifeAtMost / ownTrashFamilyCountAtLeast / ownBurstSet / ownUltimateAtLeast / ownFamilyCountAtLeast / ownColorSpiritsAtLeast 形式ではない（costSetOverride が参照しないため絞り込みが無言で無視される）`,
+                `costMod mode:"set" の ${e.id ?? e.kind} の condition が ownNexusAtLeast / ownLifeAtMost / ownTrashFamilyCountAtLeast / ownBurstSet / ownUltimateAtLeast / ownFamilyCountAtLeast / ownColorSpiritsAtLeast / ownFieldNameAtLeast 形式ではない（costSetOverride が参照しないため絞り込みが無言で無視される）`,
             )
         }
         if ("amount" in e) {

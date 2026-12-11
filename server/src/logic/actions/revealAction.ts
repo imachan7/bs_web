@@ -36,13 +36,19 @@ function takeOwnBurst(player: PlayerState): string[] {
     return [cardId]
 }
 
-// nameAsGrant includeZones（BS29-068 翡翠の老木 Lv2）：ゾーンにあるスピリットカードに付いた
+// nameAsGrant includeZones（BS29-068 翡翠の老木 Lv2）／selfInZones（F32。BSC19-014-1）：ゾーンにあるスピリットカードに付いた
 // 「カード名に『◯◯』が入っているものとして扱う」付与名の一覧。フィールド側は continuous.ts が読む。
 // 系統フィルタは印刷の系統で判定する（ゾーンのカードにインスタンスは無い）
 export function grantedZoneNames(state: GameState, pid: PlayerId, cardId: string): string[] {
     const card = getCard(cardId)
     if (card.type !== "spirit") return []
     const out: string[] = []
+    // F32（BSC19-014-1）：このスピリット/スピリットカード自身の名前扱いは、ゾーンにあるときも効く
+    for (const effect of card.effects) {
+        if (effect.kind !== "nameAsGrant" || effect.target !== "self" || effect.selfInZones !== true) continue
+        noteCoverage(effect, "nameAsGrant")
+        if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
+    }
     for (const source of effectSources(state, pid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {

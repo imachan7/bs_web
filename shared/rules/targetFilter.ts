@@ -269,7 +269,12 @@ export function trashCardNameMatches(cardId: string, needle: string, board?: Boa
     if (board !== undefined && trashCardEffectsDisabled(board, cardId)) return false
     const found = c.effects.find((e) => e.kind === "trashNameAs" && e.name.includes(needle))
     if (found) noteCoverage(found, "trashNameAs")
-    return found !== undefined
+    if (found !== undefined) return true
+    // F32（BSC19-014-1）：このスピリット/スピリットカード自身の名前扱いはトラッシュでも効く。
+    // 付与名との照合は場側（cardNameContains）と同じ完全一致
+    const selfName = c.effects.find((e) => e.kind === "nameAsGrant" && e.target === "self" && e.selfInZones === true && e.nameIncludes === needle)
+    if (selfName) noteCoverage(selfName, "nameAsGrant")
+    return selfName !== undefined
 }
 
 // コスト範囲の判定（TargetFilter.cost）。
