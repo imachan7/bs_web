@@ -235,6 +235,10 @@ export interface VfxSnapshot {
     battleKey: string | null
     blockerId: string | null
     cardRects: Map<string, CachedCardRect>
+    burstSet: Record<PlayerId, boolean>
+    burstCardId: Record<PlayerId, string | null>
+    burstRevealed: Record<PlayerId, boolean>
+    trashLen: Record<PlayerId, number>
 }
 
 export const snap: { current: VfxSnapshot } = {
@@ -248,6 +252,10 @@ export const snap: { current: VfxSnapshot } = {
         battleKey: null,
         blockerId: null,
         cardRects: new Map(),
+        burstSet: { p1: false, p2: false },
+        burstCardId: { p1: null, p2: null },
+        burstRevealed: { p1: false, p2: false },
+        trashLen: { p1: 0, p2: 0 },
     },
 }
 

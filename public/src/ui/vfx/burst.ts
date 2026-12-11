@@ -455,4 +455,140 @@ export function extractBurstCondition(card: CardData | null): string {
     return m ? m[1]!.trim() : ""
 }
 
+// バーストをセットしたときの短い演出（裏向きカードがバースト枠へ収まる。自分・相手とも）
+export function playBurstSetVfx(isMine: boolean): void {
+    const layers = ensureLayers()
+    if (!layers) return
+
+    const burstZone = document.getElementById(isMine ? "my-burst" : "opp-burst")
+    if (!burstZone) return
+    const origin = centerInBoard(burstZone)
+    if (!origin) return
+
+    burstZone.classList.remove("vfx-burst-set")
+    void burstZone.offsetWidth
+    burstZone.classList.add("vfx-burst-set")
+    window.setTimeout(() => burstZone.classList.remove("vfx-burst-set"), 780)
+
+    const wrap = document.createElement("div")
+    wrap.className = `pc-vfx-burst-set ${isMine ? "mine" : "opp"}`
+    wrap.style.left = `${origin.x}px`
+    wrap.style.top = `${origin.y}px`
+
+    const card = document.createElement("div")
+    card.className = "pc-vfx-burst-set-card"
+    const img = document.createElement("img")
+    img.src = "/imgs/card-back.jpg"
+    img.alt = ""
+    card.appendChild(img)
+
+    const ring = document.createElement("div")
+    ring.className = "pc-vfx-burst-set-ring"
+
+    wrap.append(ring, card)
+    layers.overlay.appendChild(wrap)
+    window.setTimeout(() => wrap.remove(), 820)
+}
+
+// セット中のバーストが効果や上書きで破棄されたときの短い演出（裏向き→表向きで正体を見せてトラッシュへ消える）
+export function playBurstDiscardVfx(
+    card: CardData | null,
+    cardName: string,
+    isMine: boolean,
+): void {
+    const layers = ensureLayers()
+    if (!layers) return
+
+    const burstZone = document.getElementById(isMine ? "my-burst" : "opp-burst")
+    if (!burstZone) return
+    const origin = centerInBoard(burstZone)
+    if (!origin) return
+
+    const color: Color = card?.colors[0] ?? "red"
+    const theme = BURST_COLOR_THEME[color]
+
+    burstZone.style.setProperty("--vfx-b-main", theme.main)
+    burstZone.style.setProperty("--vfx-b-bright", theme.bright)
+    burstZone.classList.remove("vfx-burst-discard")
+    void burstZone.offsetWidth
+    burstZone.classList.add("vfx-burst-discard")
+    window.setTimeout(() => burstZone.classList.remove("vfx-burst-discard"), 820)
+
+    const trashEl = document.getElementById(isMine ? "mat-trash-self" : "mat-trash-opp")
+    const dest = trashEl ? centerInBoard(trashEl) : null
+    // トラッシュへの移動量（画面端からはみ出さない程度に収める）
+    const rawDx = dest ? dest.x - origin.x : (isMine ? 60 : -60)
+    const rawDy = dest ? dest.y - origin.y : (isMine ? 24 : -24)
+    const dx = Math.max(-180, Math.min(180, rawDx))
+    const dy = Math.max(-140, Math.min(140, rawDy))
+
+    const wrap = document.createElement("div")
+    wrap.className = `pc-vfx-burst-discard ${isMine ? "mine" : "opp"}`
+    wrap.style.left = `${origin.x}px`
+    wrap.style.top = `${origin.y}px`
+    wrap.style.setProperty("--vfx-b-main", theme.main)
+    wrap.style.setProperty("--vfx-b-bright", theme.bright)
+    wrap.style.setProperty("--vfx-b-deep", theme.deep)
+    wrap.style.setProperty("--vfx-b-mid", theme.mid)
+    wrap.style.setProperty("--vfx-dx", `${dx}px`)
+    wrap.style.setProperty("--vfx-dy", `${dy}px`)
+
+    const scene = document.createElement("div")
+    scene.className = "pc-vfx-burst-discard-scene"
+
+    const flip = document.createElement("div")
+    flip.className = "pc-vfx-burst-discard-card"
+
+    const back = document.createElement("div")
+    back.className = "pc-vfx-burst-face back"
+    const backImg = document.createElement("img")
+    backImg.src = "/imgs/card-back.jpg"
+    backImg.alt = ""
+    back.appendChild(backImg)
+
+    const front = document.createElement("div")
+    front.className = "pc-vfx-burst-face front"
+    const artUrl = card ? cardImageUrl(card.cardId, "md") : null
+    if (artUrl) {
+        const img = document.createElement("img")
+        img.src = artUrl
+        img.alt = ""
+        img.onerror = () => {
+            img.remove()
+            front.appendChild(buildBurstCrestFace(color, cardName))
+        }
+        front.appendChild(img)
+    } else {
+        front.appendChild(buildBurstCrestFace(color, cardName))
+    }
+
+    flip.append(back, front)
+    scene.appendChild(flip)
+
+    const tag = document.createElement("div")
+    tag.className = "pc-vfx-burst-discard-tag"
+    const verb = document.createElement("span")
+    verb.className = "pc-vfx-burst-discard-verb"
+    verb.textContent = "バースト破棄"
+    tag.appendChild(verb)
+    if (cardName) {
+        const nameEl = document.createElement("span")
+        nameEl.className = "pc-vfx-burst-discard-name"
+        nameEl.textContent = cardName
+        tag.appendChild(nameEl)
+    }
+
+    wrap.append(scene, tag)
+    layers.overlay.appendChild(wrap)
+
+    // 画面端のバースト枠でもカード・札が切れないよう横位置をオーバーレイ内に収める
+    const width = layers.overlay.clientWidth
+    const half = Math.max(wrap.offsetWidth, tag.offsetWidth) / 2
+    if (width > 0 && half > 0) {
+        wrap.style.left = `${Math.min(Math.max(origin.x, half + 6), width - half - 6)}px`
+    }
+
+    window.setTimeout(() => wrap.remove(), 1220)
+}
+
 // ---------------------------------------------------------------------------
