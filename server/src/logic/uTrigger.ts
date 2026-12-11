@@ -141,7 +141,7 @@ function uTriggerHitCardJudgedCost(ctx: ActionCtx, cardId: string, progress: UTr
 
 // ヒット札数 n を countCounter:"uTriggerHits" の action に書き換えて運ぶ。
 // ヒットした札の印刷コスト合計も同じ形で運ぶ（"uTriggerHitCardCost"。BS24-058「コスト1につき」）
-function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number, forceCritical = false): EffectAction {
+function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number, forceCritical = false, hitCardIds: string[] = []): EffectAction {
     if ("countCounter" in a && a.countCounter === "uTriggerHits") {
         const { countCounter: _cc, ...rest } = a
         const base = "count" in a && typeof a.count === "number" ? a.count : 1
@@ -152,7 +152,7 @@ function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number, for
         const base = "count" in a && typeof a.count === "number" ? a.count : 1
         return { ...rest, count: base * hitCostSum } as EffectAction
     }
-    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withUTriggerHits(x, hits, hitCostSum, forceCritical)) }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withUTriggerHits(x, hits, hitCostSum, forceCritical, hitCardIds)) }
     // 【クリティカルヒット】の条件（BS25-X06・X08）。ヒットした札のコストはカウンタと同じく外で読めないので、
     // 置く時点で真偽に解決する（真＝allOf:[]、偽＝anyOf:[]）。単発（count:1）なら合計＝その札のコスト。
     // F5①（BS29-063-3）：クリティカルヒットの強制があるときは、ヒットした札すべてが pick に合うものとして数え、
@@ -160,13 +160,30 @@ function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number, for
     if (a.type === "if" && a.cond !== undefined && "uTriggerHitCost" in a.cond) {
         const c = a.cond.uTriggerHitCost
         const met = forceCritical === true || ((c.min === undefined || hitCostSum >= c.min) && (c.max === undefined || hitCostSum <= c.max))
-        return withUTriggerHits({ ...a, cond: met ? { allOf: [] } : { anyOf: [] } }, hits, hitCostSum, forceCritical)
+        return withUTriggerHits({ ...a, cond: met ? { allOf: [] } : { anyOf: [] } }, hits, hitCostSum, forceCritical, hitCardIds)
     }
     if (a.type === "if") {
-        return { ...a, then: withUTriggerHits(a.then, hits, hitCostSum, forceCritical), ...(a.else !== undefined ? { else: withUTriggerHits(a.else, hits, hitCostSum, forceCritical) } : {}) }
+        return { ...a, then: withUTriggerHits(a.then, hits, hitCostSum, forceCritical, hitCardIds), ...(a.else !== undefined ? { else: withUTriggerHits(a.else, hits, hitCostSum, forceCritical, hitCardIds) } : {}) }
     }
     if (a.type === "chooseActionMode") {
-        return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withUTriggerHits(x, hits, hitCostSum, forceCritical)) })) }
+        return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withUTriggerHits(x, hits, hitCostSum, forceCritical, hitCardIds)) })) }
+    }
+    // 「トラッシュに置いたカードと同じ系統」（BS30-053-3。TargetFilter.sameFamilyAsHitCard）。
+    // ヒット札の系統は盤面に残らないので、置く時点で family 軸へ解決して action に載せて運ぶ（state には置かない）。
+    // 複数枚ヒットしたときは、先にヒット札1枚を選んでその系統で対象を選ぶ（#968 の確定した読み。和集合にはしない）。
+    // 札の選択は既存の chooseActionMode で表し、ヒット札が1枚なら選ばせない。
+    // 系統を持たない札は family:[] になり、matchesTarget が誰にも一致しない（不発）
+    if ("filter" in a && a.filter !== undefined && "sameFamilyAsHitCard" in a.filter && a.filter.sameFamilyAsHitCard === true) {
+        const { sameFamilyAsHitCard: _sf, ...restFilter } = a.filter
+        const withFamily = (families: string[]): EffectAction =>
+            ({ ...a, filter: { ...restFilter, family: families } }) as EffectAction
+        const distinct = [...new Set(hitCardIds)]
+        if (distinct.length <= 1) return withFamily(distinct[0] !== undefined ? [...getCard(distinct[0]).family] : [])
+        const labels = hitLabels(distinct)
+        return {
+            type: "chooseActionMode",
+            modes: distinct.map((cardId, i) => ({ label: `${labels[i]!}の系統`, actions: [withFamily([...getCard(cardId).family])] })),
+        }
     }
     // timedEffect の中身も置く時点で解決する。symbolAdd の countCounter・level の upCounter・bp の
     // amountCounter はヒットした札の数へ（BS28-X03・X08・BS30-046）。unblockable の fromMaxCostCounter は従来どおり
@@ -447,13 +464,13 @@ function buildUTriggerHitActions(ctx: ActionCtx, action: UTriggerAction, progres
         const names = state.players[onceOwner].usedOncePerGameNames ?? []
         state.players[onceOwner].usedOncePerGameNames = [...names, onceName]
     }
-    const hit = action.hit.map((a) => stampUTriggerHit(withHitSummonCount(ctx, stampUTriggerMill(withUTriggerHits(a, n, hitCostSum, forceCritical)))))
+    const hit = action.hit.map((a) => stampUTriggerHit(withHitSummonCount(ctx, stampUTriggerMill(withUTriggerHits(a, n, hitCostSum, forceCritical, placed.filter((p) => p.verdict === "hit").map((p) => p.cardId))))))
     const bonus: EffectAction[] = []
     for (const b of action.hitBonus ?? []) {
         // pick があるときは、ヒットした札のうち pick に合う枚数だけで need と比べる（"all" は置いた枚数 count との一致）。
         // クリティカルヒットの強制（F5①）があるときは、ヒットした札すべてが pick に合うものとして数える
         const m = forceCritical === true ? n : b.pick ? placed.filter((p) => p.verdict === "hit" && matchesPick(p.cardId, b.pick)).length : n
-        if (b.need === "all" ? m === action.count : m >= b.need) bonus.push(...b.actions.map((a) => stampUTriggerHit(stampUTriggerMill(withUTriggerHits(a, n, hitCostSum, forceCritical)))))
+        if (b.need === "all" ? m === action.count : m >= b.need) bonus.push(...b.actions.map((a) => stampUTriggerHit(stampUTriggerMill(withUTriggerHits(a, n, hitCostSum, forceCritical, placed.filter((p) => p.verdict === "hit").map((p) => p.cardId))))))
     }
     return { hit, bonus }
 }

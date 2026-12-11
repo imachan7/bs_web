@@ -52,7 +52,9 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
         // コア置き区間がこのフラグを見て置かずに進む
         if (action.costSkipCoreStep === true) state.coreStepSkipped = true
         // countCounter（BS12-053オオヅツナナフシ：「相手の手札と同じ枚数」）：count×EffectCounterの値を枚数とする
-        if (action.fillTo !== undefined && state.players[owner].hand.length >= action.fillTo) {
+        // side:"opponent"（BS30-083-1）：相手だけが引く。fillTo・drawDouble・「ドローした枚数につき」は自分のドロー用なので使わない
+        const drawer = action.side === "opponent" ? opp : owner
+        if (action.side !== "opponent" && action.fillTo !== undefined && state.players[owner].hand.length >= action.fillTo) {
             log(state, `${sourceName}：手札がすでに${action.fillTo}枚以上のためドローしなかった。`)
             return
         }
@@ -60,7 +62,7 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
         const count =
             action.nth !== undefined
                 ? 1
-                : action.fillTo !== undefined
+                : action.fillTo !== undefined && action.side !== "opponent"
                 ? action.fillTo - state.players[owner].hand.length
                 : action.countCounter !== undefined
                 ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType, action.countMax)
@@ -69,11 +71,11 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
             log(state, `${sourceName}：カウントが0のためドローしなかった。`)
             return
         }
-        const handBefore = state.players[owner].hand.length
+        const handBefore = state.players[drawer].hand.length
         // drawDouble の払い（BS24-094「このネクサスを疲労させることで、ドロー枚数を倍にする」）：
         // 自分のドローの直前に持ち主が払うかを聞き、答えは drawDoublePaid で再入する。side:"both" では聞かない
         let paidInstanceId: string | undefined
-        if (action.side !== "both" && action.nth === undefined) {
+        if (action.side !== "both" && action.side !== "opponent" && action.nth === undefined) {
             const dd = drawDoubleCostSource(state, owner, srcType)
             if (dd && count > 0) {
                 // "asking" は文字列でもあるので、払い済みの instanceId を読む分岐より先に見る。
@@ -105,10 +107,10 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
                 draw(state, pid, count * drawDoubleMultiplier(state, pid, srcType !== undefined ? { srcType } : {}), undefined, action.nth)
             }
         } else {
-            draw(state, owner, count * drawDoubleMultiplier(state, owner, { ...(srcType !== undefined ? { srcType } : {}), ...(paidInstanceId !== undefined ? { paidInstanceId } : {}) }), undefined, action.nth)
+            draw(state, drawer, count * drawDoubleMultiplier(state, drawer, { ...(srcType !== undefined ? { srcType } : {}), ...(paidInstanceId !== undefined ? { paidInstanceId } : {}) }), undefined, action.nth)
         }
-        // 「ドローしたカード1枚につき」が読む（自分が引いたカードだけ）
-        recordDrawn(state, state.players[owner].hand.length - handBefore)
+        // 「ドローしたカード1枚につき」が読む（自分が引いたカードだけ。相手が引いた分は0）
+        recordDrawn(state, drawer === owner ? state.players[owner].hand.length - handBefore : 0)
         return
 }
 
