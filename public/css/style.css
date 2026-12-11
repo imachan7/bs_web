@@ -15,6 +15,28 @@
     --warning: #f59e0b;
     --success: #10b981;
 
+    /* 対戦画面のボタン役割色（#864。pc-theme.css の arena / obsidian で上書きする） */
+    --t-gold: #D4A64A;
+    --t-gold-hover: #E3B860;
+    --t-gold-fg: #111411;
+    --t-btn-primary: #1E6F43;
+    --t-btn-primary-hover: #25824F;
+    --t-btn-primary-fg: #FFFFFF;
+    --t-btn-primary-border: #3BA56A;
+    --t-btn-attack: #B02E23;
+    --t-btn-attack-hover: #C93A2E;
+    --t-btn-attack-fg: #FFFFFF;
+    --t-btn-attack-border: #E06256;
+    --t-btn-danger: #2E1416;
+    --t-btn-danger-hover: #481D20;
+    --t-btn-danger-fg: #FFD6D2;
+    --t-btn-danger-fg-hover: #FFFFFF;
+    --t-btn-danger-border: #EF5350;
+    --t-btn-ghost: #1A1D24;
+    --t-btn-ghost-hover: #282D38;
+    --t-btn-ghost-fg: #F3F4F6;
+    --t-btn-ghost-border: #6B7280;
+
     --c-red: #ef4444;
     --c-purple: #a855f7;
     --c-green: #22c55e;
@@ -329,38 +351,100 @@ button:active {
     cursor: pointer;
     transition: all 0.2s;
 }
-#action-buttons button:hover {
-    background: var(--accent);
+#action-buttons button:hover:not(:disabled) {
+    background: var(--t-btn-ghost-hover);
     transform: translateY(-2px);
 }
 #action-buttons button.hidden {
     display: none;
 }
 
+/* 対戦画面の共通 :disabled スタイル（#864） */
+#game button:disabled,
+#action-buttons button:disabled,
+#choice-options button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* ターン終了が「必ずアタック」で拒否される間の理由表示（#926）。ボタン直下の一言。
+   #action-buttons の縦並びに入り、PC・スマホ共通で効く */
+#end-turn-blocked-reason {
+    color: var(--danger);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    max-width: 220px;
+}
+
 #btn-pass.pulse {
     animation: pulse-btn 1.5s infinite;
 }
 @keyframes pulse-btn {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.6); }
-    50% { box-shadow: 0 0 0 8px rgba(59, 130, 246, 0); }
+    0%, 100% { box-shadow: 0 0 0 0 rgba(243, 244, 246, 0.35); }
+    50% { box-shadow: 0 0 0 6px rgba(243, 244, 246, 0); }
 }
 
-#btn-take-life {
-    background: var(--danger);
+/* 役割ごとのボタン色（#864） */
+#action-buttons #btn-confirm-pay,
+#choice-options button[data-btn-role="primary"] {
+    background: var(--t-btn-primary);
+    border: 1.5px solid var(--t-btn-primary-border);
+    color: var(--t-btn-primary-fg);
 }
-#btn-take-life:hover {
-    background: #f87171;
+#action-buttons #btn-confirm-pay:hover:not(:disabled),
+#choice-options button[data-btn-role="primary"]:hover:not(:disabled) {
+    background: var(--t-btn-primary-hover);
 }
+
+#action-buttons #btn-attack-phase,
+#action-buttons #btn-attack-player {
+    background: var(--t-btn-attack);
+    border: 1.5px solid var(--t-btn-attack-border);
+    color: var(--t-btn-attack-fg);
+}
+#action-buttons #btn-attack-phase:hover:not(:disabled),
+#action-buttons #btn-attack-player:hover:not(:disabled) {
+    background: var(--t-btn-attack-hover);
+}
+
+#action-buttons #btn-take-life,
+#btn-surrender {
+    background: var(--t-btn-danger);
+    border: 1.5px solid var(--t-btn-danger-border);
+    color: var(--t-btn-danger-fg);
+}
+#action-buttons #btn-take-life:hover:not(:disabled),
+#btn-surrender:hover:not(:disabled) {
+    background: var(--t-btn-danger-hover);
+    color: var(--t-btn-danger-fg-hover);
+}
+
+#action-buttons #btn-pass,
+#action-buttons #btn-end-turn,
 #action-buttons #btn-cancel-target,
-#action-buttons #btn-skip-choice {
-    background: rgba(239, 68, 68, 0.22);
-    border: 1.5px solid var(--danger);
-    color: #fff;
+#action-buttons #btn-skip-choice,
+#choice-options button[data-btn-role="ghost"] {
+    background: var(--t-btn-ghost);
+    border: 1.5px solid var(--t-btn-ghost-border);
+    color: var(--t-btn-ghost-fg);
 }
-#action-buttons #btn-cancel-target:hover,
-#action-buttons #btn-skip-choice:hover {
-    background: var(--danger);
-    color: #fff;
+#action-buttons #btn-pass:hover:not(:disabled),
+#action-buttons #btn-end-turn:hover:not(:disabled),
+#action-buttons #btn-cancel-target:hover:not(:disabled),
+#action-buttons #btn-skip-choice:hover:not(:disabled),
+#choice-options button[data-btn-role="ghost"]:hover:not(:disabled) {
+    background: var(--t-btn-ghost-hover);
+}
+
+#btn-return-lobby {
+    background: var(--t-gold);
+    color: var(--t-gold-fg);
+    border: 1.5px solid var(--t-gold);
+}
+#btn-return-lobby:hover:not(:disabled) {
+    background: var(--t-gold-hover);
 }
 
 /* ---- 盤面 ---- */
@@ -1990,7 +2074,7 @@ button:active {
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
 }
 /* 召喚・使用の途中（「対象選択をやめる」または選択肢が出ている間）は、アタックステップへ・ターン終了を出さない（押す場面がない。スマホと同じ） */
-#game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn) { display: none; }
+#game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason) { display: none; }
 /* 支払いの画面は背が高いので、右の列を上下中央でなく盤面の上端から並べ、入りきらなければ列の中でスクロールする（中央寄せだと「対象選択をやめる」が画面の上へはみ出した） */
 @media (min-width: 769px) {
     #action-buttons-container:has(#choice-options .pay-sheet) { top: 8px; transform: none; max-height: calc(100vh - 24px); overflow-y: auto; }
@@ -2001,6 +2085,8 @@ button:active {
 }
 #choice-options .pay-stage-title { font-weight: 700; }
 #choice-options .pay-meter { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+/* 支払いの欄のたたむ／広げる（#962）。PC は欄が右上で場を隠さないので出さない */
+#choice-options .pay-sheet .pay-sheet-toggle { display: none; margin-left: auto; flex: none; min-height: 36px; padding: 0 10px; }
 #choice-options .pay-boxes { letter-spacing: 2px; color: #7fd1ff; }
 #choice-options .pay-hint { color: #b8b8b8; font-size: 12px; }
 /* バーストのあとにコストを払って発揮するかの確認で、発揮する効果の中身（renderer.ts） */
@@ -3145,6 +3231,38 @@ body:has(#notice-banner:not(.hidden)) {
 #choice-options .pay-nav:has([data-skip-choice]) > button { flex: 2 1 0; }
 #choice-options .pay-nav:has([data-skip-choice]) > [data-skip-choice] { flex: 1 1 0; white-space: nowrap; }
 
+/* コア取り除き spread の帯＋一覧（#927。ui/coreSpreadDock.ts） */
+#choice-options .core-spread { width: 330px; }
+/* 帯の「何を・何個」：選んだ数／選ぶ数を大きく（#928 方針変更） */
+#choice-options .core-spread .spread-count { font-size: 14px; color: #b8b8b8; white-space: nowrap; }
+#choice-options .core-spread .spread-count b { font-size: 24px; color: #ffd97a; padding: 0 2px; }
+/* 帯の「▴ 一覧」：見出しの右に小さく置く（core-alloc-toggle と同じ） */
+#choice-options .core-spread .spread-toggle { margin-left: auto; flex: none; min-height: 36px; padding: 0 10px; white-space: nowrap; }
+#choice-options .core-spread .spread-row .spread-src { flex: 1 1 auto; min-width: 0; text-align: left; white-space: normal; }
+/* spread の一覧だけを中でスクロールさせ、帯（見出し＋ボタン行）は常時表示（#928 レビュー。
+   取り元7つでシートが画面下にはみ出し「確定する」が見えなくなった）。一覧以外は縮ませない */
+#choice-options .core-spread > .pay-meter,
+#choice-options .core-spread > .pay-hint,
+#choice-options .core-spread > .pay-nav { flex: none; }
+#choice-options .core-spread .pay-fields { min-height: 0; overflow-y: auto; }
+@media (min-width: 769px) {
+    /* 入れ物（#action-buttons-container）は top: 8px・bottom: 18px で高さ 100vh - 26px。
+       その中の #choice-options は padding 20px + border 3px を足すので、シートは 100vh - 50px まで。
+       これより高いと #choice-options の中でシートの下（案内・「確定する」）が切れる（#928 レビュー） */
+    #choice-options .core-spread { max-height: calc(100vh - 50px); }
+    /* 帯だけのときは入れ物を下端に寄せ、場に重ならないようにする（#928 方針変更）。
+       一覧を開いたときだけ上へ伸ばす。#choice-options .pay-sheet の top: 8px より詳細度を上げて上書きする */
+    #action-buttons-container:has(#choice-options .core-spread.spread-closed) { top: auto; bottom: 18px; }
+}
+#choice-options .core-spread .spread-row.picked { background: rgba(255, 179, 71, 0.12); border-radius: 6px; }
+#choice-options .core-spread .spread-plan-n { min-width: 1.6em; text-align: center; font-size: 15px; font-weight: 700; color: #ffb347; }
+#choice-options .core-spread .spread-plan-n.zero { color: #8a8a8a; }
+/* 盤面側の「ここから −N」バッジ。取り除き済みは左上、予定を含むときは色を変える */
+.pay-badge.spread-badge { top: -6px; left: -6px; right: auto; bottom: auto; background: #b3541e; color: #fff; pointer-events: none; }
+.pay-badge.spread-badge.planned { background: #6b5a26; }
+.card.spread-picked { outline: 3px solid #ffb347; outline-offset: 2px; }
+.mat-spread-badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; background: #b3541e; color: #fff; font-size: 11px; font-weight: 700; }
+
 /* アルティメットの縁：色と金が斜めに混ざる（案B。2026-11-29 ユーザー決定。見本は public/dev/ultimate-look.html）。
    fieldCard.ts がインラインで --frame を入れるので、上書きには !important が要る */
 .spirit-zone .card.ultimate { --frame: linear-gradient(135deg, var(--c-main) 0%, var(--c-main) 18%, #f6dc8a 30%, #a37a1f 38%, var(--c-main) 50%, var(--c-sub) 62%, #f6dc8a 74%, #a37a1f 82%, var(--c-sub) 100%) !important; border-width: 4px; }
@@ -3208,7 +3326,7 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
     }
 }
 
-/* AI の1手ごとの「何をしたか」（main.ts の showAiStep）。盤面を動かさないよう上に重ねる */
+/* AI の1手ごとの「何をしたか」（aiPacing.ts）。盤面を動かさないよう上に重ねる */
 #ai-step-label {
     position: fixed; top: 44px; left: 50%; transform: translateX(-50%);
     max-width: min(640px, calc(100vw - 32px)); padding: 6px 14px; border-radius: 4px;
@@ -3217,3 +3335,16 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
     z-index: 979; pointer-events: none; opacity: 0; transition: opacity 0.2s;
 }
 #ai-step-label.show { opacity: 1; }
+
+/* AI がこの手で行動・出現させたカードの強調（outline のみで盤面を揺らさない） */
+.card.ai-action-highlight {
+    outline: 2.5px solid #FFE285 !important;
+    outline-offset: 2px;
+}
+
+/* AI の途中の状態を表示し終えるまで、操作ボタンの先走りを防ぐ */
+#game.ai-pacing-busy #action-buttons button,
+#game.ai-pacing-busy #choice-options button {
+    pointer-events: none;
+    opacity: 0.55;
+}

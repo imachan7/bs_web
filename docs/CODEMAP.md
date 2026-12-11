@@ -1871,6 +1871,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ImportResult`（型）
 - `validateImport`（fn）
 
+## public/src/deck/logic/deckLink.ts
+
+- `DeckLinkEntry`（型）
+- `encodeDeckString`（fn）：デッキの配列をリンク／文字列の形にする
+- `decodeDeckString`（fn）：リンク／文字列をデッキの配列に戻す。形がおかしければ Error を投げる（呼び出し側で理由を表示する）
+- `extractDeckLinkPayload`（fn）：貼られたテキストからリンクの種類と中身を取り出す。リンク（#d= / #ds= つき）でも文字列そのままでもよい
+- `sameDeckCards`（fn）：カード構成が同じか（cardId と枚数の組が一致するか）
+- `ShelfImportPlan`（型）
+- `planShelfImport`（fn）：棚へのまとめて追加の計画。同名で中身が同じなら飛ばし、中身が違えば「（2）」「（3）」…を付けて別に足す（上書きしない）
+
 ## public/src/deck/logic/deckStats.ts
 
 - `DeckEntry`（型）
@@ -1916,6 +1926,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validateDeck`（fn）：デッキ全体の制約検証。問題がなければ空配列
 - `replaceDeck`（fn）：デッキ内容を丸ごと差し替える（読込・インポート・構築済みの共通の出口）
 
+## public/src/deck/state/deckLink.svelte.ts
+
+- `linkImportResult`（const）
+- `deckLinkUrl`（fn）
+- `copyTextToClipboard`（fn）
+- `importFromDeckLinkText`（fn）：リンク／文字列のテキストを読み込む。#d= も #ds= も文字列そのままも、すべて棚へまとめて追加する
+- `consumeLocationHashDeckLink`（fn）：ページを開いたときの #d= / #ds= を処理する。該当があれば true
+
 ## public/src/deck/state/detail.svelte.ts
 
 - `detail`（const）：詳細に出しているカード。mobile は画面いっぱいの欄を開いているか（スマホ用）。pinned はクリック・タップで固定しているか
@@ -1960,6 +1978,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SavedDeck`（型）
 - `saved`（const）
 - `saveCurrentDeck`（fn）
+- `addSavedDecks`（fn）：棚への一括追加（リンク／文字列からの移行用 #943）。呼び出し側で検証してから渡す
+- `ShelfImportReport`（型）
+- `importDecksToShelf`（fn）：リンク／文字列で受け取ったデッキを棚へまとめて足す（#943）
 - `loadSaved`（fn）
 - `deleteSaved`（fn）
 - `duplicateSaved`（fn）
@@ -2027,6 +2048,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hideWaiting`（fn）
 - `showToast`（fn）
 
+## public/src/ui/aiPacing.ts
+
+- `AI_PACING_MS`（const）：1つの状態を見せる最低時間（ms）。調整しやすいようにここへ集約する
+- `newLogLines`（fn）：前の盤面のログの最後の行より後ろが、この手で増えた行（ログは末尾60行だけ届く）
+- `classifyAiStepMs`（fn）：前の状態との差分から、この状態を画面に残す最低表示時間を決める
+- `AiPacer`（型）
+- `createAiPacer`（fn）
+
 ## public/src/ui/cardDock.ts
 
 - `renderCardDock`（fn）：盤面を描き直すたびに呼ぶ。描き直しでカードもボタンも作り直されるので、欄の中身も作り直す。
@@ -2043,6 +2072,19 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/ui/coreIcon.ts
 
 - `coreIcon`（fn）：コアの画像。文字の高さに合わせるため大きさは CSS（.core-icon）で em 指定
+
+## public/src/ui/coreSpreadDock.ts
+
+- `CoreSpreadPlan`（型）
+- `spreadKeyOf`（fn）：予定がどの選択のものか（発生源カード＋全体個数＋行き先）。別の選択に切り替わったら予定は捨てる
+- `pickedOf`（fn）：ここまでにサーバー側で取り除き済みの数
+- `plannedOf`（fn）：ドックでためている予定の数（今の選択宛ての予定でなければ0）
+- `spreadPlanTotal`（fn）
+- `spreadDoneCount`（fn）：帯に出す「選んだ数」：サーバー側で取り除き済みの数＋ドックでためている予定の数
+- `spreadSourceInfo`（fn）：取り元の表示名と、いま載っているコア数。ゾーンは[ソウルコア]を除いた通常コアの数
+- `stepSpreadPlan`（fn）：−／＋ や盤面クリックで予定を1つ動かす。押せない操作（候補外・0未満・取り元の残り超過・
+- `driveCoreSpread`（fn）：状態が届くたびに呼ぶ。spread の選択が終わっていたら予定を捨て、
+- `renderCoreSpreadDock`（fn）
 
 ## public/src/ui/deckShowcase.ts
 

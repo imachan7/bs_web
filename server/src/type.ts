@@ -427,7 +427,7 @@ export interface GameView {
     you: PlayerId
     timedEffects: TimedRecord[] // 公開情報
     extraMainStep?: true // BS15-X04 Lv2 の追加メインステップ中（「アタックステップへ」ボタンを出さない）
-    endTurnBlocked?: true // 自分のターンで validateEndTurn が拒否する間（終了ボタンを隠す）
+    endTurnBlockedReason?: string // 自分のターンで validateEndTurn が拒否する理由（終了ボタンを disabled で出し、理由を近くに出す。#926）
     secondMainStep?: true // 第2メインステップ中（「アタックステップへ」ボタンを出さず、メインのフェーズ表示を「第2メイン」に切り替える）
     endStepLocks: EndStepLock[] // 公開情報。両者に配信する（画面にカウンターとして出す）
     attacksThisTurn: number // このターンに宣言されたアタックの回数（AuraCondition ownAttacksAtLeast がクライアントでも読む）

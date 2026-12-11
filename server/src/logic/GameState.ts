@@ -950,7 +950,7 @@ function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState,
 function maskPendingChoiceForOpponent(pc: NonNullable<GameState["pendingChoice"]>): NonNullable<GameState["pendingChoice"]> {
     const isCard = pc.kind === "card"
     // 発動確認の時点ではバーストはまだ非公開（断れば公開されない）ので、カードIDを相手に渡さない
-    const { burstActivate: _hidden, counter: _counter, sourceCardId: _source, ...rest } = pc
+    const { burstActivate: _hidden, counter: _counter, sourceCardId: _source, coreSpread: _spread, ...rest } = pc
     return {
         ...rest,
         candidates: [],
@@ -1000,7 +1000,11 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
         ),
         ...(state.extraMainStep ? { extraMainStep: true as const } : {}),
         ...(state.secondMainStep ? { secondMainStep: true as const } : {}),
-        ...(state.turnPlayer === viewer && !state.winner && validateEndTurn(state, viewer) !== null ? { endTurnBlocked: true as const } : {}),
+        ...((() => {
+            // validateEndTurn の戻り値そのままを理由として渡す（#926）。自分のターン以外では呼ばない
+            const endTurnBlockedReason = state.turnPlayer === viewer && !state.winner ? validateEndTurn(state, viewer) : null
+            return endTurnBlockedReason !== null ? { endTurnBlockedReason } : {}
+        })()),
         endStepLocks: state.endStepLocks.map((l) => ({ ...l, locks: [...l.locks] })),
         attacksThisTurn: state.attacksThisTurn,
         ...((() => {

@@ -199,7 +199,7 @@
             <button id="btn-vfx-studio" class="log-toggle-btn" aria-expanded="false" aria-controls="pc-vfx-studio">演出テスト</button>
             <button id="btn-bug-report" class="log-toggle-btn" style="color: #ffcc00; border-color: #ffaa00;">バグ報告</button>
             <button id="btn-pay-mode" class="log-toggle-btn">支払い：自動</button>
-            <button id="btn-surrender" class="log-toggle-btn" style="color: #ff8888; border-color: #cc4444;">降参</button>
+            <button id="btn-surrender" class="log-toggle-btn">降参</button>
             </div>
             <label id="lbl-pay-to-negate" class="hidden" style="margin-left: 12px; display: flex; align-items: center; gap: 4px; font-size: 12px; color: #ffeb3b; cursor: pointer; border: 1px solid #ffeb3b; padding: 2px 6px; border-radius: 4px; background: rgba(0,0,0,0.5);">
                 <input type="checkbox" id="chk-pay-to-negate">
@@ -250,6 +250,7 @@
                     <div id="action-buttons">
                         <button id="btn-attack-phase" class="hidden">アタックステップへ</button>
                         <button id="btn-end-turn" class="hidden">ターン終了</button>
+                        <div id="end-turn-blocked-reason" class="hidden"></div>
                         <button id="btn-take-life" class="hidden">ライフで受ける</button>
                         <button id="btn-pass" class="hidden">パス</button>
                         <button id="btn-attack-player" class="hidden">プレイヤーへアタック</button>
@@ -325,7 +326,7 @@
 
         <div id="result-overlay" class="hidden">
             <div id="result-message"></div>
-            <button id="btn-return-lobby" style="margin-top: 24px; padding: 12px 24px; font-size: 16px; font-weight: bold; cursor: pointer; border-radius: 8px; border: none; background: var(--accent); color: white; box-shadow: 0 4px 6px rgba(0,0,0,0.5);">対戦エントランスに戻る</button>
+            <button id="btn-return-lobby" style="margin-top: 24px; padding: 12px 24px; font-size: 16px; font-weight: bold; cursor: pointer; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.5);">対戦エントランスに戻る</button>
         </div>
     </div>
 

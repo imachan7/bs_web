@@ -39,6 +39,7 @@ import { currentHoverCard, hideEffectTooltip, suppressEffectTooltip } from "./ui
 import { renderPayStageSheet, payStageHeading, effectSummonSheet } from "./ui/payStages"
 import { declineLabelOf } from "./ui/declineLabel"
 import { renderCoreAllocSheet, type CoreAlloc } from "./ui/coreAllocSheet"
+import { renderCoreSpreadDock } from "./ui/coreSpreadDock"
 import { payableFieldCores, payingIsCostOnly, payingNeed, payingRemaining, PayingState, exReductionSymbolsFor, ExReductionGroup, exReductionPickedIndices, payingCardId, payingAltPay, payingShinsokuAssistCandidates } from "./ui/paying"
 import { renderField } from "./ui/fieldCard"
 import { renderCardDock } from "./ui/cardDock"
@@ -210,6 +211,11 @@ export interface UiState {
     // 【烈神速】の配分画面で、置き先に移した数（ui/coreAllocSheet.ts）
     coreAlloc: CoreAlloc | null
     coreAllocOpen: boolean // 配分画面を広げているか（たたむと場のカードを隠さない）
+    // コア取り除き spread 選択のドックでためている「これから取る予定」（ui/coreSpreadDock.ts）。
+    // key は選択の同一性（発生源カード＋全体個数＋行き先）。選択が切り替わったら null に戻す
+    coreSpreadPlan: { key: string; counts: Record<string, number>; order: string[] } | null
+    coreSpreadAuto: boolean // 「確定する」を押して、予定をサーバーの選択へ自動で送っている途中か
+    coreSpreadOpen: boolean // spread の帯で一覧を開いているか（最初は帯だけ）
     // バーストを再セットするときの確認待ち（既存のバーストはトラッシュへ送られるため確認をはさむ）
     burstResetConfirm: { handIndex: number } | null
 }
@@ -793,6 +799,15 @@ function flushPendingLeaves(view: GameView, vfxHandled: boolean): void {
     }
 }
 
+// ターン終了が「必ずアタック」で拒否される間の、スマホのボタン内に入れる短い理由（#930 レビュー (a)）。
+// validateEndTurn の文言を、2行に収まる短い形にする。知らない形の理由はそのまま返す（CSS の 2行クランプが受ける）。
+function shortEndTurnBlockedReason(reason: string): string {
+    const mustAttack = /^(.*)は必ずアタックしなければなりません$/.exec(reason)
+    if (mustAttack) return `${mustAttack[1]}はアタックが必要`
+    if (reason === "このターンは、可能ならば1回以上アタックしなければなりません") return "このターンはアタックが1回必要"
+    return reason
+}
+
 export function render(view: GameView, ui: UiState): void {
     // 支払いモード中はホバーの効果ツールチップを抑制する（上の effectTooltipSuppressed）
     suppressEffectTooltip(ui.paying !== null)
@@ -880,10 +895,24 @@ export function render(view: GameView, ui: UiState): void {
     // 「お互い、アタックステップは行えず」（ルナティックシール）。サーバーも同じ判定で弾く
     // 先攻1ターン目と第2メインステップにはアタックステップが無い
     show("btn-attack-phase", myMainFree && !pendingChoiceActive && !isEndStepLocked(view, "attackStep") && !view.extraMainStep && !view.secondMainStep && view.turn > 1)
-    show(
-        "btn-end-turn",
-        myTurn && !view.battle && (view.phase === "main" || view.phase === "attack") && !pendingChoiceActive && !view.endTurnBlocked,
-    )
+    // ターン終了ボタンは「必ずアタック」で拒否される間も disabled で出したままにし、
+    // サーバーからの理由（validateEndTurn の戻り値そのまま）を近くに一言出す（#926）。
+    // title 属性だけにしない（スマホには hover が無い）。
+    const endTurnBlockedReason = view.endTurnBlockedReason ?? null
+    const showEndTurn = myTurn && !view.battle && (view.phase === "main" || view.phase === "attack") && !pendingChoiceActive
+    show("btn-end-turn", showEndTurn)
+    const endTurnButton = $("btn-end-turn") as HTMLButtonElement
+    endTurnButton.disabled = endTurnBlockedReason !== null
+    // スマホでは理由をボタンの下に足さない（#930 レビュー。375×553 で下端が切れた）。
+    // 短い理由を data 属性に入れ、表示は battle-mobile.css の :disabled::after が担う（(a) 案）。
+    // PC は従来どおり「ターン終了」＋下の一言。
+    if (endTurnBlockedReason !== null) {
+        endTurnButton.dataset.reasonShort = shortEndTurnBlockedReason(endTurnBlockedReason)
+    } else {
+        delete endTurnButton.dataset.reasonShort
+    }
+    show("end-turn-blocked-reason", showEndTurn && endTurnBlockedReason !== null)
+    if (endTurnBlockedReason !== null) $("end-turn-blocked-reason").textContent = endTurnBlockedReason
     show(
         "btn-take-life",
         canDefend && !view.battle?.blockerInstanceId && !pendingChoiceActive && blockObligationReason(view, view.you) === null,
@@ -927,6 +956,10 @@ export function render(view: GameView, ui: UiState): void {
     } else if (myPendingChoice?.distributeCores) {
         renderCoreAllocSheet(myPendingChoice, ui.coreAlloc ?? {}, ui.coreAllocOpen || window.innerWidth > 768, choiceOptionsEl)
         show("choice-options", true)
+    } else if (myPendingChoice?.coreSpread) {
+        // コア取り除き spread の内訳ドック（#927。ui/coreSpreadDock.ts）
+        renderCoreSpreadDock(view, myPendingChoice, ui, choiceOptionsEl)
+        show("choice-options", true)
     } else if (myPendingChoice && myPendingChoice.kind === "option" && myPendingChoice.stepper) {
         // 増減式（PendingChoice.stepper）：ボタンを options の数だけ並べる代わりに −／＋ で数を決める。
         // 「どれを選ぶか」に意味が無く候補数が多くなりうるもの（トラッシュに置くコアの数）に使う
@@ -950,6 +983,7 @@ export function render(view: GameView, ui: UiState): void {
         plus.disabled = value >= max
         const confirm = document.createElement("button")
         confirm.dataset.option = opts[value] ?? "0"
+        confirm.dataset.btnRole = "primary"
         confirm.textContent = "決定"
         choiceOptionsEl.append(stepperRow(minus, readout, plus), confirm)
         show("choice-options", true)
