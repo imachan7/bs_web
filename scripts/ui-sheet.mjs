@@ -13,7 +13,8 @@ import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 
 const args = process.argv.slice(2)
-const outPng = args.find((a) => a.endsWith(".png")) || "ui-sheet.png"
+// 既定は OS の一時フォルダ（撮るたびに作り直す生成物なので、リポジトリに置かない。2026-12-11 #998 レビュー）
+const outPng = args.find((a) => a.endsWith(".png")) || join(tmpdir(), "bs-ui-sheet.png")
 const sceneFilter = args.filter((a) => !a.endsWith(".png"))
 const PORT = Number(process.env.UI_SHEET_PORT || 3217)
 const JOBS = Math.max(1, Number(process.env.UI_SHEET_JOBS || 3))
