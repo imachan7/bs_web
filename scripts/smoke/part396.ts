@@ -61,7 +61,7 @@ console.log("=== 1. bpBuff：対象がいれば払ってBP増加、いなけれ�
     assert(s.players.p1.reserve === 5, "対象がいないため払わなかった")
 }
 
-console.log("=== 2. refreshOne：疲労した自分のスピリットがいれば払って回復、いなければ払わない ===")
+console.log("=== 2. refreshOne：疲労した自分のスピリットがいれば払って回復。回復状態だけでも対象に選べるので払う（確定規則298行目） ===")
 {
     const s = game("case2a")
     const me = put(s, "p1", RED, 1)
@@ -75,7 +75,7 @@ console.log("=== 2. refreshOne：疲労した自分のスピリットがいれ�
     const me = put(s, "p1", RED, 1)
     me.isRested = false
     resolveAction(s, "p1", null, { type: "pay", cost: costRemoveOne(), then: { type: "refresh" } })
-    assert(s.players.p1.reserve === 5, "回復状態のスピリットがいないため払わなかった")
+    assert(s.players.p1.reserve === 4, "回復状態のスピリットも対象に選べるため払った")
 }
 
 console.log("=== 3. placeCores：置き先がいれば払って置く、いなければ払わない ===")

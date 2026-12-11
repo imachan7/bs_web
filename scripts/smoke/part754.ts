@@ -376,6 +376,8 @@ scenario({
         t.act("opp", { type: "attack", instanceId: t.id("ヘラ") })
         t.closeFlash()
         t.act("me", { type: "block", instanceId: t.id("ポーラー") })
+        // 疲労済みのアタッカー（ヘラ）も候補に入るので、対象選択でカモメを選ぶ
+        t.act("me", { type: "resolveChoice", instanceId: t.id("カモメ") })
         t.closeFlash()
     },
     expect: [
