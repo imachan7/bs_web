@@ -544,6 +544,7 @@
         background: rgba(255, 255, 255, 0.05);
         border-radius: 6px;
         font-size: 12px;
+        cursor: pointer;
     }
     .dock-brave-row .brave-color-dot { width: 8px; height: 8px; }
     .dock-brave-name {
