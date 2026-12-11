@@ -770,6 +770,34 @@ const SCENES = [
       await sleep(300)
     },
   },
+  // 待機中にアタックステップへ移る（#1007：選ぶものが無いときは画面中央に半透明の知らせが出る）
+  {
+    id: "phaseNoticeIdle", motion: true, name: "19g 待機中にアタックステップへ移る（中央の知らせ）",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#btn-attack-phase", 150)
+      await waitSel(c.A, ".pc-vfx-phase-ribbon.is-center", 4000)
+      await sleep(220)
+    },
+  },
+  // 選択の欄が出ている最中にアタックステップへ移る（#1007：北風の狼ボレアースウルフ BS26-021 のステップ開始時効果で
+  // 選択欄が開くため、知らせは中央に出さず上部に控えめに出す）
+  {
+    id: "phaseNoticeChoice", motion: true, name: "19h 選択の欄が出ている最中にアタックステップへ移る（上の知らせ）",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "BS26-021", cores: 2 }, ...spirits(2)], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#btn-attack-phase", 150)
+      await waitSel(c.A, ".pc-vfx-phase-ribbon.is-top", 4000)
+      await waitSel(c.A, "#choice-options button", 4000)
+      await sleep(220)
+    },
+  },
 ]
 
 // ---- 1 場面×大きさを作る ----

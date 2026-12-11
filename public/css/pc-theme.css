@@ -3197,52 +3197,85 @@
         animation: pcVfxBoardHit 0.38s ease-out both;
     }
 
-    /* --- 6. ターン開始・アタックステップ突入スリム帯 --- */
-    @keyframes pcVfxPhaseRibbon {
-        0% { opacity: 0; transform: translateY(-50%) scaleX(0.4); }
-        18% { opacity: 1; transform: translateY(-50%) scaleX(1); }
-        80% { opacity: 1; transform: translateY(-50%) scaleX(1); }
-        100% { opacity: 0; transform: translateY(-50%) scaleX(1.06); }
+    /* --- 6. ターン開始・アタックステップ突入・バーストセットの知らせ（#1007：待機中は画面中央に半透明、選択・効果中は上部） --- */
+    @keyframes pcVfxPhaseCenter {
+        0% { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }
+        16% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        100% { opacity: 0; transform: translate(-50%, -50%) scale(1.03); }
+    }
+    @keyframes pcVfxPhaseTop {
+        0% { opacity: 0; transform: translateX(-50%) translateY(-6px); }
+        16% { opacity: 1; transform: translateX(-50%) translateY(0); }
+        80% { opacity: 1; transform: translateX(-50%) translateY(0); }
+        100% { opacity: 0; transform: translateX(-50%) translateY(-4px); }
     }
     .pc-vfx-phase-ribbon {
         position: absolute;
-        left: 0;
-        right: 0;
-        top: 43%;
+        left: 50%;
         z-index: 64;
-        display: flex;
+        pointer-events: none;
+        display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 16px;
-        padding: 10px 24px;
-        background: rgba(12, 16, 14, 0.92);
-        border-top: 1.5px solid #D4A64A;
-        border-bottom: 1.5px solid #D4A64A;
-        animation: pcVfxPhaseRibbon 0.88s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        gap: 14px;
+        max-width: min(400px, 86vw);
+        background: rgba(12, 16, 14, 0.78);
+        border: 1.5px solid #D4A64A;
+        box-shadow: 0 6px 22px rgba(0, 0, 0, 0.52);
+        backdrop-filter: blur(4px);
+    }
+    .pc-vfx-phase-ribbon.is-center {
+        top: 50%;
+        padding: 12px 26px;
+        border-radius: 10px;
+        animation: pcVfxPhaseCenter 1.02s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-phase-ribbon.is-top {
+        top: 46px;
+        padding: 5px 16px;
+        border-radius: 999px;
+        gap: 10px;
+        animation: pcVfxPhaseTop 1.02s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
     .pc-vfx-phase-ribbon.tone-opp {
         border-color: #C84B3E;
     }
     .pc-vfx-phase-ribbon.tone-attack {
-        background: rgba(34, 14, 13, 0.94);
+        background: rgba(34, 14, 13, 0.82);
         border-color: #DF5A4C;
+    }
+    .pc-vfx-phase-ribbon.tone-burst {
+        background: rgba(28, 20, 9, 0.8);
+        border-color: #E5B429;
     }
     .pc-vfx-phase-sub {
         font-size: 12px;
         font-weight: 800;
-        letter-spacing: 0.14em;
+        letter-spacing: 0.12em;
         color: #D4A64A;
+        white-space: nowrap;
+    }
+    .pc-vfx-phase-ribbon.is-top .pc-vfx-phase-sub {
+        font-size: 10px;
     }
     .pc-vfx-phase-ribbon.tone-opp .pc-vfx-phase-sub,
     .pc-vfx-phase-ribbon.tone-attack .pc-vfx-phase-sub {
         color: #F2A59C;
     }
+    .pc-vfx-phase-ribbon.tone-burst .pc-vfx-phase-sub {
+        color: #FFE494;
+    }
     .pc-vfx-phase-main {
         font-family: var(--t-font-display, "Hiragino Mincho ProN", serif);
-        font-size: 22px;
+        font-size: 21px;
         font-weight: 900;
-        letter-spacing: 0.14em;
+        letter-spacing: 0.12em;
         color: #F8F4EA;
+        white-space: nowrap;
+    }
+    .pc-vfx-phase-ribbon.is-top .pc-vfx-phase-main {
+        font-size: 14px;
     }
 
     /* --- 7. マジック使用演出（メイン / フラッシュ別の幾何学魔法陣＆カットインプレート） --- */
@@ -6257,8 +6290,23 @@
         max-width: 110px;
         font-size: 10px;
     }
+    .pc-vfx-phase-ribbon.is-center {
+        padding: 9px 18px;
+        gap: 10px;
+    }
+    .pc-vfx-phase-ribbon.is-top {
+        top: 38px;
+        padding: 4px 12px;
+        gap: 8px;
+    }
     .pc-vfx-phase-main {
-        font-size: 17px;
+        font-size: 16px;
+    }
+    .pc-vfx-phase-ribbon.is-top .pc-vfx-phase-main {
+        font-size: 12px;
+    }
+    .pc-vfx-phase-sub {
+        font-size: 10px;
     }
 
     /* スマホ版「演出テスト」パネル：画面下から開くコンパクトシート */

@@ -1451,7 +1451,7 @@ export function render(view: GameView, ui: UiState): void {
     // 再描画でホバー中のカードがDOMから外れた場合、ツールチップを消す
     if (currentHoverCard !== null && !document.body.contains(currentHoverCard)) hideEffectTooltip()
     highlightActiveEffectSource(view)
-    syncBattleVfx(view, effectNoticeEvents)
+    syncBattleVfx(view, effectNoticeEvents, anyMode || pendingChoiceActive)
     syncEffectNotice(view, effectNoticeEvents)
     effectNoticeEvents = []
 }
