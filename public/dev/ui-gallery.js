@@ -573,6 +573,107 @@ const SCENES = [
       await waitSel(c.A, "#choice-options .core-spread")
     },
   },
+  // ---- #972 移り変わりを見る場面（動きの点検の検出確認用） ----
+  // アタック時の効果で自分を回復：隼の剣士ファルコニア BS07-052（spirit・Lv2『このスピリットのアタック時』
+  // 【強襲：1】自分のネクサス1つを疲労させることで回復できる）。アタックで疲労→強襲で回復まで進める
+  {
+    id: "motionRefresh", motion: true, name: "19 アタック時効果で自分を回復（強襲）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "BS07-052", cores: 4 }, ...spirits(2)], nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS07-052"].clickable', 1200)
+      // 強襲の確認（発動する等）→ 疲労させるネクサスを選ぶ、の順に出るものを押していく
+      for (let i = 0; i < 8; i++) {
+        const rested = c.A.querySelector('#my-nexuses .card.rested')
+        const attacker = c.A.querySelector('#my-spirits .card[data-card-id="BS07-052"]')
+        if (rested && attacker && !attacker.classList.contains("rested")) break
+        if (await pressOpt(c.A, "発動する", 1700)) continue // 効果の強調が消えてから選ぶ（人の操作の間合い）
+        const nx = c.A.querySelector("#my-nexuses .card.targetable")
+        if (nx) { nx.click(); await sleep(600); continue }
+        if (await pressOpt(c.A, "回復", 500)) continue
+        await sleep(400)
+      }
+      await sleep(800)
+    },
+  },
+  // 支払いの後にバーストが発動する（#923 の流れ）：相手のアタックでライフが減り、烈光閃刃 BS14-092
+  // （magic・【バースト：自分のライフ減少後】BP3000以下すべて破壊、その後コストを支払うことでメイン効果）が
+  // 発動し、コスト支払い→トラッシュのカードを選ぶ所まで進める
+  {
+    id: "motionBurstPay", motion: true, name: "19b 支払いの後にバースト発動（烈光閃刃）", turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 6, burst: "BS14-092", trashCards: [BRAVE1, GRIP], field: { spirits: spirits(3), nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      // #923 の形（演出の再生中にバーストの状態が届き、支払いの欄が演出より先に見える）を
+      // 再現できるよう、ボタンは出た瞬間に押す（待ちを入れると演出が終わってしまう）
+      const tap = async (doc, text) => {
+        const el = [...doc.querySelectorAll("button")].find((e) => vis(e) && (e.textContent || "").includes(text))
+        if (!el) return false
+        el.click(); await sleep(120); return true
+      }
+      await clickSel(c.B, "#my-spirits .card.clickable", 500)
+      for (let i = 0; i < 60; i++) {
+        if (c.A.querySelector("#choice-options .pay-sheet")) break
+        if (await tap(c.A, "発動する")) continue
+        if (await tap(c.A, "コストを支払う")) continue
+        if (await tap(c.A, "ライフで受ける")) continue
+        if (await tap(c.A, "パス")) continue
+        if (await tap(c.B, "パス")) continue
+        await sleep(120)
+      }
+      await sleep(1500)
+    },
+  },
+  // 効果で相手のスピリットが疲労し、コアが外れて Lv が下がる：
+  // バインディングソーン BS01-134（magic・フラッシュ：相手のスピリット1体を疲労）→
+  // クリスタルクラック BS18-076（magic・フラッシュ：相手のスピリット1体のコアを1個だけになるようにトラッシュへ）
+  {
+    id: "motionExhaustCore", motion: true, name: "19c 効果で相手を疲労・コア取り除きでLv低下",
+    board: () => ({
+      me: base({ reserve: 10, hand: [BURST, "BS18-076", GRIP], field: { spirits: spirits(2), nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[0], cores: 3 }, { cardId: FILL[1], cores: 3 }, ...spirits(2)], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await play(c, BURST, "使用")
+      for (const t of ["フラッシュ", "この支払いで確定"]) await pressOpt(c.A, t)
+      await waitSel(c.A, "#opp-spirits .card.targetable")
+      await clickSel(c.A, "#opp-spirits .card.targetable", 1000)
+      await play(c, "BS18-076", "使用")
+      for (const t of ["フラッシュ", "この支払いで確定"]) await pressOpt(c.A, t)
+      await waitSel(c.A, "#opp-spirits .card.targetable")
+      // 疲労させていない2体目（Lv2・コア3）を選ぶ
+      const targets = [...c.A.querySelectorAll("#opp-spirits .card.targetable")]
+      ;(targets.find((el) => !el.classList.contains("rested")) || targets[0]).click()
+      await sleep(1200)
+    },
+  },
+  // アタックしてブロックされ、BP 比べで破壊される（演出があるはずの基準場面）：
+  // 隼の剣士ファルコニア BS07-052（Lv2 BP8000）が、オードラン SD06-001（Lv1 BP1000）にブロックされる
+  {
+    id: "motionBlockDestroy", motion: true, name: "19d アタック→ブロック→BP比べで破壊", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "BS07-052", cores: 4 }, ...spirits(2)], nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[0], cores: 1 }, ...spirits(3, 3)], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS07-052"].clickable', 1200)
+      // 相手役（B）がブロックする：ブロックできるスピリットを押すか「ブロック」ボタンを押す
+      for (let i = 0; i < 10; i++) {
+        if (!c.A.querySelector(`#opp-spirits .card[data-card-id="${FILL[0]}"]`)) break
+        const blocker = c.B.querySelector("#my-spirits .card.clickable, #my-spirits .card.targetable")
+        if (blocker && i === 0) { blocker.click(); await sleep(800); continue }
+        if (await pressOpt(c.B, "ブロック", 500)) continue
+        if (await pressOpt(c.A, "パス", 400)) continue
+        if (await pressOpt(c.B, "パス", 400)) continue
+        await sleep(400)
+      }
+      await sleep(1200)
+    },
+  },
 ]
 
 // ---- 1 場面×大きさを作る ----
@@ -775,6 +876,169 @@ function renderIssues() {
   if (el) el.textContent = issues.length === 0 ? "崩れ：まだ見つかっていない" : "崩れ：\n" + issues.join("\n")
 }
 
+// ---- 時間を追って見る点検（#972） ----
+// 場面を動かしている間 50ms ごとに見る側（A）の画面を見て、場のカードの変化と演出の要素を記録する。
+// 変化の前後 600ms に、そのカードに重なる演出の要素が1つも無ければ「演出なし」。
+// 演出の要素が現れた瞬間に支払い・選択・確認の欄が見えていたら「演出の前に残る」。
+// 欄の一覧は public/src/renderer.ts の表示切り替えと ui/payStages.ts・coreAllocSheet.ts・
+// coreSpreadDock.ts（いずれも #choice-options の中）から拾った。
+const MOTION_SHEETS = [
+  ["#choice-options", "選択の欄（支払い・コア配分・spread を含む）"],
+  ["#choice-counter", "選択の数の欄"],
+  ["#targeting-info", "対象選択の案内"],
+  ["#btn-skip-choice", "選ばないボタン"],
+  ["#btn-confirm-pay", "支払い確定ボタン"],
+  ["#btn-cancel-target", "対象選択をやめるボタン"],
+]
+function startMotionWatch(frame) {
+  const d = frame.contentDocument, w = frame.contentWindow
+  const findings = []
+  const seenFinding = new Set()
+  const add = (s) => { if (!seenFinding.has(s)) { seenFinding.add(s); findings.push(s) } }
+  const rectOf = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height } }
+  const overlaps = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0
+  const shown = (el) => {
+    if (!el) return false
+    const cs = w.getComputedStyle(el)
+    if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) <= 0.05) return false
+    const r = el.getBoundingClientRect()
+    return r.width > 0 && r.height > 0
+  }
+  const num = (s) => { const m = /(\d+)/.exec(s || ""); return m ? m[1] : "?" }
+  const snapshot = () => {
+    const map = new Map()
+    for (const zone of ["#my-spirits", "#opp-spirits", "#my-nexuses", "#opp-nexuses"]) {
+      for (const el of d.querySelectorAll(`${zone} > .card[data-instance-id]`)) {
+        map.set(el.dataset.instanceId, {
+          name: el.querySelector(".name")?.textContent || el.dataset.cardId,
+          side: el.dataset.side === "mine" ? "自分" : "相手",
+          rested: el.classList.contains("heavy-rested") ? "重疲労" : el.classList.contains("rested") ? "疲労" : "回復",
+          lv: num(el.querySelector(".stat-lv")?.textContent),
+          bp: el.querySelector(".stat-bp") ? num(el.querySelector(".stat-bp").textContent) : null,
+          cores: num((el.querySelector(".cores")?.textContent || "").split("→")[0]),
+          rect: rectOf(el),
+        })
+      }
+    }
+    return map
+  }
+  // 演出の要素：#pc-vfx-layer の中の要素と、カード等に付く一時的な強調クラス（vfx-*）。
+  // #game 自身の vfx-choice-defer（選択UIを伏せる印）と vfx-board-hit（画面全体の揺れ）は
+  // 個別のカードの演出ではないので数えない
+  const vfxNow = () => {
+    const list = []
+    const layer = d.getElementById("pc-vfx-layer")
+    if (layer) for (const el of layer.querySelectorAll("*")) {
+      if (!shown(el)) continue
+      const cls = typeof el.className === "string" ? el.className : el.className.baseVal || ""
+      list.push({ el, name: cls.split(" ")[0] || el.tagName, rect: rectOf(el) })
+    }
+    for (const el of d.querySelectorAll("#game [class*='vfx-']")) {
+      if (el.id === "game" || el.closest("#pc-vfx-layer")) continue
+      const cls = [...el.classList].find((c) => c.startsWith("vfx-"))
+      if (cls && shown(el)) list.push({ el, name: cls, rect: rectOf(el) })
+    }
+    return list
+  }
+  let prev = null
+  const sightings = [] // { t, rect } 演出の要素が見えた記録
+  const knownVfx = new Set() // 既に見た演出の要素（現れた瞬間だけ欄を見るため）
+  const pending = [] // { t, rect, text } 前後600msの判定待ちの変化
+  const sheetStreak = new Map() // 欄が演出の前／最中に見え続けた tick 数
+  const sheetSeen = (label, vfxName) => {
+    const key = `${label} / ${vfxName}`
+    const n = (sheetStreak.get(key) || 0) + 1
+    sheetStreak.set(key, n)
+    if (n >= 2) add(`演出の前に残る: ${key}`)
+  }
+  const tick = () => {
+    const now = Date.now()
+    const vfx = vfxNow()
+    const game = d.getElementById("game")?.getBoundingClientRect()
+    for (const v of vfx) {
+      // 画面いっぱいの帯・プレートは、どのカードにも重なってしまうので
+      // 「そのカードの演出」としては数えない（中央のカットイン等）
+      if (!game || (v.rect.w <= game.width * 0.6 && v.rect.h <= game.height * 0.4)) sightings.push({ t: now, rect: v.rect })
+      if (!knownVfx.has(v.el)) {
+        knownVfx.add(v.el)
+        // 欄が残っていたら困るのは、選択UIを伏せる決まりの演出
+        // （マジック・バースト・Uトリガー。vfx/queue.ts の deferChoice）の前。
+        // アタック等の演出と選択の欄が同時に出るのは通常の流れなので数えない
+        if (["pc-vfx-magic-stage", "pc-vfx-burst-stage", "pc-vfx-ut-stage"].includes(v.name)) {
+          for (const [sel, label] of MOTION_SHEETS) {
+            if (shown(d.querySelector(sel))) sheetSeen(label, v.name)
+          }
+        }
+      }
+    }
+    // 演出の要素は、ステップが終わったあとも少し残る（マジックの stage は1350ms、
+    // ステップは1200ms）。残像の間に欄が出るのは作りどおりなので、処理の流れで
+    // その演出が実行中のときだけ数える
+    const deferActive = [...d.querySelectorAll("#pc-vfx-chain-tracker .pc-vfx-chain-item.is-active")]
+      .some((li) => ["バースト", "バースト効果", "マジック", "フラッシュ", "Tカウンター", "Uトリガー"].includes(li.querySelector(".pc-vfx-chain-badge")?.textContent))
+    if (deferActive) for (const v of vfx) {
+      if (!["pc-vfx-magic-stage", "pc-vfx-burst-stage", "pc-vfx-ut-stage"].includes(v.name)) continue
+      for (const [sel, label] of MOTION_SHEETS) {
+        if (shown(d.querySelector(sel))) sheetSeen(label, v.name)
+      }
+    }
+    // 演出待ちの間も見る：#923 の形は、バースト等の演出がキューで待っている間に
+    // 支払い・対象選択の欄が先に見えるもの（演出が始まると伏せ直される）。
+    // 処理の流れ（#pc-vfx-chain-tracker）の未実行・実行中の項目で、選択UIを伏せる
+    // 決まりの演出（マジック・バースト・Uトリガー）が待っていたら、その間に欄が
+    // 見えていること自体を拾う
+    const deferBadges = ["バースト", "バースト効果", "マジック", "フラッシュ", "Tカウンター", "Uトリガー"]
+    for (const li of d.querySelectorAll("#pc-vfx-chain-tracker .pc-vfx-chain-item.is-pending, #pc-vfx-chain-tracker .pc-vfx-chain-item.is-active")) {
+      const badge = li.querySelector(".pc-vfx-chain-badge")?.textContent
+      if (!deferBadges.includes(badge)) continue
+      for (const [sel, label] of MOTION_SHEETS) {
+        if (shown(d.querySelector(sel))) sheetSeen(label, `${badge}の演出待ち`)
+      }
+    }
+    for (const key of sheetStreak.keys()) {
+      const label = key.split(" / ")[0]
+      const sel = MOTION_SHEETS.find(([, l]) => l === label)?.[0]
+      if (!sel || !shown(d.querySelector(sel))) sheetStreak.delete(key)
+    }
+    for (const el of knownVfx) if (!el.isConnected) knownVfx.delete(el)
+    while (sightings.length && sightings[0].t < now - 1500) sightings.shift()
+    const cur = snapshot()
+    if (prev) {
+      const change = (rect, text) => pending.push({ t: now, rect, text })
+      for (const [id, c] of cur) {
+        const p = prev.get(id)
+        if (!p) { change(c.rect, `${c.side}の${c.name} 場に出た`); continue }
+        if (p.rested !== c.rested) change(c.rect, `${c.side}の${c.name} ${p.rested}→${c.rested}`)
+        if (p.lv !== c.lv) change(c.rect, `${c.side}の${c.name} Lv${p.lv}→Lv${c.lv}`)
+        if (p.bp !== c.bp) change(c.rect, `${c.side}の${c.name} BP${p.bp}→BP${c.bp}`)
+        if (p.cores !== c.cores) change(c.rect, `${c.side}の${c.name} コア${p.cores}→${c.cores}`)
+      }
+      for (const [id, p] of prev) if (!cur.has(id)) change(p.rect, `${p.side}の${p.name} 場を離れた`)
+    }
+    prev = cur
+    // 変化から600ms過ぎたら、その前後600msに重なる演出があったかで決める
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const ch = pending[i]
+      if (now - ch.t < 600) continue
+      pending.splice(i, 1)
+      if (!sightings.some((s) => Math.abs(s.t - ch.t) <= 600 && overlaps(s.rect, ch.rect))) add(`演出なし: ${ch.text}`)
+    }
+  }
+  const timer = setInterval(tick, 50)
+  return {
+    // 判定待ちの変化が残っていたら、前後600msを見終えるまで待ってから止める
+    async stop() {
+      for (let t = 0; t < 900 && pending.length; t += 100) await sleep(100)
+      clearInterval(timer)
+      tick()
+      for (const ch of pending.splice(0)) {
+        if (!sightings.some((s) => Math.abs(s.t - ch.t) <= 600 && overlaps(s.rect, ch.rect))) add(`演出なし: ${ch.text}`)
+      }
+      return findings
+    },
+  }
+}
+
 // 1枚ごとの上限。部屋に入れないまま止まると、後ろの場面が全部作られなかった
 const CELL_LIMIT_MS = 90000
 async function build(scene, size, cell, head) {
@@ -787,7 +1051,7 @@ async function build(scene, size, cell, head) {
 }
 async function buildInner(scene, size, cell, head) {
   const log = (s, ok) => { head.textContent = `${scene.name} / ${size.name}：${s}`; head.className = "hd " + (ok === undefined ? "" : ok ? "ok" : "ng") }
-  let B
+  let B, watch
   try {
     log("準備中")
     localStorage.removeItem("bs_player_ref")
@@ -818,6 +1082,17 @@ async function buildInner(scene, size, cell, head) {
     if (!r.ok) throw new Error("盤面の差し替え失敗 " + JSON.stringify(r))
     await sleep(1200)
     const c = { A: A.contentDocument, B: B.contentDocument, w: size.w, h: size.h }
+    if (scene.motion) {
+      // 盤面の差し替えで積まれた召喚演出のキューが終わるまで待つ。残っていると
+      // 場面の演出が後ろに並んで、変化と演出の時刻がずれてしまう
+      for (let t = 0; t < 25000; t += 250) {
+        const tr = A.contentDocument?.getElementById("pc-vfx-chain-tracker")
+        if (!tr || tr.classList.contains("is-complete")) break
+        await sleep(250)
+      }
+      await sleep(600)
+    }
+    watch = startMotionWatch(A) // 動きの点検（#972）。盤面の差し替えが終わってから見始める
     await scene.run(c)
     // 演出の伏せ（#game.vfx-choice-defer）の最中は選択UIが透明（opacity: 0）のままで、
     // このまま監査・撮影するとシートが空に見える。spread7 はマジック演出のキューが
@@ -827,11 +1102,14 @@ async function buildInner(scene, size, cell, head) {
       if (!A.contentDocument?.getElementById("game")?.classList.contains("vfx-choice-defer")) break
       await sleep(250)
     }
-    const found = audit(A)
+    const motion = await watch.stop()
+    const found = [...audit(A), ...motion]
     head.dataset.issues = JSON.stringify(found)
+    head.dataset.motion = JSON.stringify(motion)
     if (found.length > 0) { issues.push(`${scene.name} / ${size.name}：${found.join("、")}`); renderIssues() }
     log(found.length > 0 ? "最後まで進んだ／崩れ：" + found.join("、") : "最後まで進んだ", found.length === 0)
   } catch (e) {
+    if (watch) await watch.stop().catch(() => [])
     head.dataset.issues = JSON.stringify(["止まった：" + e.message])
     log("止まった：" + e.message, false)
   } finally {
@@ -888,7 +1166,7 @@ if (solo.has("scene")) {
     Object.assign(cell.style, { width: z.w + "px", height: z.h + "px" })
     build(sc, z, cell, hd).then(() => {
       const r = cell.getBoundingClientRect()
-      window.__galleryDone = { ok: hd.className.includes("ok"), text: hd.textContent, scene: sc.id, sceneName: sc.name, size: z.id, sizeName: z.name, issues: JSON.parse(hd.dataset.issues || "[]"), rect: { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height } }
+      window.__galleryDone = { ok: hd.className.includes("ok"), text: hd.textContent, scene: sc.id, sceneName: sc.name, size: z.id, sizeName: z.name, issues: JSON.parse(hd.dataset.issues || "[]"), motion: JSON.parse(hd.dataset.motion || "[]"), rect: { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height } }
     })
   }
 }

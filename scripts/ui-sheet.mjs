@@ -17,7 +17,7 @@ const outPng = args.find((a) => a.endsWith(".png")) || "ui-sheet.png"
 const sceneFilter = args.filter((a) => !a.endsWith(".png"))
 const PORT = Number(process.env.UI_SHEET_PORT || 3217)
 const JOBS = Math.max(1, Number(process.env.UI_SHEET_JOBS || 3))
-const SIZES = ["pc", "phone", "se", "pro"]
+const SIZES = (process.env.UI_SHEET_SIZES || "pc,phone,se,pro").split(",")
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]))
 
@@ -170,7 +170,7 @@ async function shoot(tab, scene, size) {
     done = await tab.evaluate("window.__galleryDone || null").catch(() => null)
     if (!done) await sleep(400)
   }
-  if (!done) return { scene, size, ok: false, issues: ["止まった：撮影の待ち時間切れ"], img: null }
+  if (!done) return { scene, size, ok: false, issues: ["止まった：撮影の待ち時間切れ"], motion: [], img: null }
   // カード画像の読み込みを待つ（最大5秒）
   for (let t = 0; t < 5000; t += 400) {
     const pendingImgs = await tab.evaluate(`(() => {
@@ -189,7 +189,7 @@ async function shoot(tab, scene, size) {
     format: "jpeg", quality: 72,
     clip: { x: Math.max(0, r.x), y: Math.max(0, r.y), width: Math.min(r.w, size.w), height: Math.min(r.h, size.h), scale: 1 },
   }, tab.sessionId)
-  return { scene, size, ok: done.ok, issues: done.issues || [], img: Buffer.from(shot.data, "base64") }
+  return { scene, size, ok: done.ok, issues: done.issues || [], motion: done.motion || [], img: Buffer.from(shot.data, "base64") }
 }
 
 const jobs = scenes.flatMap((scene) => sizes.map((size) => ({ scene, size })))
@@ -204,9 +204,10 @@ await Promise.all(Array.from({ length: Math.min(JOBS, jobs.length) }, async () =
     try {
       results[i] = await shoot(tab, scene, size)
     } catch (e) {
-      results[i] = { scene, size, ok: false, issues: [`止まった：${e.message}`], img: null }
+      results[i] = { scene, size, ok: false, issues: [`止まった：${e.message}`], motion: [], img: null }
     }
     console.log(`[${++finished}/${jobs.length}] ${scene.name} / ${size.name}：崩れ ${results[i].issues.length} 件${results[i].issues.length ? "（" + results[i].issues[0] + "）" : ""}`)
+    for (const m of results[i].motion || []) console.log(`    動き: ${m}`)
   }
 }))
 
@@ -272,6 +273,14 @@ const shot = await cdp("Page.captureScreenshot", {
 writeFileSync(outPng, Buffer.from(shot.data, "base64"))
 console.log(`一覧画像: ${outPng}（${Math.round(dims.w * dsf)}×${Math.round(dims.h * dsf)}）`)
 console.log(`崩れの決まりごと：${summary}`)
+// 動きの点検（#972）の集計：種類ごとに件数と、場面ごとの一覧
+const motionKinds = new Map()
+for (const r of results) for (const m of r.motion || []) {
+  const kind = m.startsWith("演出なし:") ? `演出なし（${m.split(" ").pop()}）` : m.split(":")[0]
+  motionKinds.set(kind, (motionKinds.get(kind) || 0) + 1)
+}
+console.log(`動きの点検：${[...motionKinds.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}件`).join("／") || "なし"}`)
+for (const r of results) for (const m of r.motion || []) console.log(`  ${r.scene.name} / ${r.size.name}：${m}`)
 
 sheetServer.close()
 ws.close()
