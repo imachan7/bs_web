@@ -3,7 +3,7 @@ import type { CardData, GameAction, GameView, PlayerId } from "../../server/src/
 import { master, render, setCardDb, showToast, showWaiting, hideWaiting, type UiState } from "./renderer"
 import { handCardEl } from "./ui/hand"
 import { effectiveCost } from "../../shared/cost"
-import { attachCardArt, installSecretCardArt, preloadCardArt } from "./cardArt"
+import { attachCardArt, preloadCardArt } from "./cardArt"
 import { onPaySoulCoreToggle, onPayStageClick, openBravePay, openEffectSummonPay, openEffectSummonScreen, installPayStages } from "./ui/payStages"
 import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
 import { driveCoreSpread, stepSpreadPlan } from "./ui/coreSpreadDock"
@@ -806,10 +806,6 @@ async function init(): Promise<void> {
 
     // お知らせ（Gitコミット履歴）を非同期で取得・表示
     loadChangelog()
-    installSecretCardArt((msg) => {
-        showToast(msg)
-        refreshLobbyDeckShowcase()
-    })
     installDisplaySettings()
     installCardDock(cardButtonAction)
     installPayStages({ view: () => view, ui, rerender, submitPaying })
