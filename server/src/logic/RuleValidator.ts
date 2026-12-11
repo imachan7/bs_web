@@ -10,7 +10,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { moveCardCandidates } from "./actions/moveCards"
 import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, PaySource, PlayerId, TimedContent } from "../type"
-import { summonFromHandFreeCandidateMatches } from "./summon"
+import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summon"
 import { summonDenial } from "./summonGate"
 import { summonExtraDiscardPlan } from "./summonCostRules"
 import { normalReserveOf, soulCoreInReserve, soulCoreOnInstance, keishoExcludedTeamAtLeast } from "./soulCore"
@@ -1236,10 +1236,10 @@ export function validateActivateAbility(
             if (moveCardCandidates(state, pid, action, undefined, inst.cardId).length === 0) return "手札に召喚できる対象がありません"
         }
         if (action.type === "summon" && action.from === "hand" && action.requireCandidate === true) {
-            const hasCandidate = state.players[pid].hand.some((cardId) =>
-                summonFromHandFreeCandidateMatches(state, pid, inst, action, cardId),
+            const hasCandidate = summonZones(action).some((zone) =>
+                summonZoneCards(state, pid, zone).some((cardId) => summonFromHandFreeCandidateMatches(state, pid, inst, action, cardId, zone)),
             )
-            if (!hasCandidate) return "手札に召喚できる対象がありません"
+            if (!hasCandidate) return "召喚できる対象がありません"
         }
     }
     return null

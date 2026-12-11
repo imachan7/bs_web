@@ -31,7 +31,7 @@ import { canLineUp } from "../keywords/myUnit"
 import { availableFromSource, isLegacyPlaceCores, gainTo, placeCoresPoolCandidates } from "./placeCores"
 import { gatherPayable } from "./placeCoresGather"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
-import { summonFromHandFreeCandidateMatches } from "../summon"
+import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "../summon"
 import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./moveCards"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../../../../shared/summon"
@@ -92,7 +92,10 @@ export const PAYABLE_TYPES = [
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
 
 function summonFromHandPayable(state: GameState, owner: PlayerId, self: CardInstance | null, action: Extract<EffectAction, { type: "summon"; from: "hand" }>, srcType: CardType | undefined): boolean {
-    const candidates = state.players[owner].hand.filter((id) => summonFromHandFreeCandidateMatches(state, owner, self, action, id))
+    // F9：候補の置き場（手札／手元／トラッシュ）を全部読む。手元だけに候補がいても成立する
+    const candidates = summonZones(action).flatMap((zone) =>
+        summonZoneCards(state, owner, zone).filter((id) => summonFromHandFreeCandidateMatches(state, owner, self, action, id, zone)),
+    )
     if (action.countCounter === undefined) return candidates.length > 0
     // 払ったコアの数ぶん召喚できるか。召喚先に置くコアは、払った後に残るリザーブから出す（記録は pay の探索中の仮の値）
     const n = countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
@@ -576,7 +579,7 @@ export function unpayableReason(
     if (action.type === "moveCards") return moveCardsUnpayableReason(action)
     if (action.type === "destroy") return destroyUnpayableReason(action)
     if (action.type === "return" && action.to === "hand") return "手札に戻すスピリットがいない"
-    if (action.type === "summon" && action.from === "hand") return "手札に召喚できるカードがない"
+    if (action.type === "summon" && action.from === "hand") return summonUnpayableReason(action)
     return UNPAYABLE_REASONS[action.type] ?? "条件を満たさない"
 }
 
@@ -585,11 +588,16 @@ function destroyUnpayableReason(a: Extract<EffectAction, { type: "destroy" }>): 
     return a.nexus === "only" ? "破壊するネクサスがない" : "破壊するスピリットがいない"
 }
 
+function summonUnpayableReason(action: Extract<EffectAction, { type: "summon"; from: "hand" }>): string {
+    const zones = summonZones(action).map((z) => (z === "hand" ? "手札" : z === "tegamoto" ? "手元" : "トラッシュ")).join("/")
+    return `${zones}に召喚できるカードがない`
+}
+
 function costReasonOf(action: EffectAction): string {
     if (action.type === "moveCards") return moveCardsUnpayableReason(action)
     if (action.type === "destroy") return destroyUnpayableReason(action)
     if (action.type === "return" && action.to === "hand") return "手札に戻すスピリットがいない"
-    if (action.type === "summon" && action.from === "hand") return "手札に召喚できるカードがない"
+    if (action.type === "summon" && action.from === "hand") return summonUnpayableReason(action)
     return UNPAYABLE_REASONS[action.type]!
 }
 

@@ -23,6 +23,7 @@ interface CardRow {
     cost?: number
     colors?: string[]
     family?: string[]
+    team?: string[]
     effects?: Record<string, unknown>[]
     levels?: { cores: number; bp: number }[]
 }
@@ -95,6 +96,8 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
     const kw = (sf["keyword"] ?? entry["keywordFilter"]) as string | undefined
     const costFilter = (sf["cost"] ?? entry["costFilter"]) as Record<string, unknown> | undefined
     const maxCost = costFilter?.["max"] as number | undefined
+    const minCost = costFilter?.["min"] as number | undefined
+    const wantTeam = sf["team"] as string | undefined
     // subjectFilter.kinds がスピリットを含まないときは、その種別の札を主体にする（BS30-023-1 はアルティメット限定）
     const kinds = sf["kinds"] as string[] | undefined
     const wantTypes = kinds !== undefined && !kinds.includes("spirit") ? kinds : ["spirit"]
@@ -110,7 +113,9 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
             (wantColors.length === 0 || wantColors.some((x) => (c.colors ?? []).includes(x))) &&
             // ラベルだけのキーワード（【連鎖】など）は、宣言でなく効果エントリの keyword ラベルで持つ
             (kw === undefined || (c.effects ?? []).some((e) => e["keyword"] === kw && (e["kind"] === "keyword" || LABELED_KEYWORDS.has(kw as Keyword)))) &&
-            (maxCost === undefined || (c.cost ?? 99) <= maxCost),
+            (maxCost === undefined || (c.cost ?? 99) <= maxCost) &&
+            (minCost === undefined || (c.cost ?? 0) >= minCost) &&
+            (wantTeam === undefined || (c.team ?? []).includes(wantTeam)),
     )
 }
 
@@ -143,6 +148,9 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const subject = put(s, subjectPid, subjectCard, coresFor(subjectCard, subjectMaxBp !== undefined ? 1 : topLevel(subjectCard)))
             // 「疲労したとき」は解決時に主語が疲労状態であることを確かめる（#537）。実際の疲労と同じく、主語を疲労させておく
             if (/Exhausted/.test(event)) subject.isRested = true
+            // subjectFilter.summonedBy（【オンステージ】で召喚されたとき等）は主体の召喚経路に合わせる
+            const wantSummonedBy = ((entry["subjectFilter"] ?? {}) as Record<string, unknown>)["summonedBy"] as string | undefined
+            if (wantSummonedBy !== undefined) subject.summonedBy = wantSummonedBy
             // ライフを減らしておく（「ライフが5になるように置く」系は満タンだと何も起きない）
             s.players.p1.life = 2
             s.players.p2.life = 2

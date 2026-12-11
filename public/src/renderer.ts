@@ -1015,10 +1015,10 @@ export function render(view: GameView, ui: UiState): void {
             choiceOptionsEl.appendChild(b)
         }
         show("choice-options", true)
-    } else if (myPendingChoice && myPendingChoice.kind === "card" && myPendingChoice.cardZone === "trash") {
-        const trash = view.players[view.you].trashCards
+    } else if (myPendingChoice && myPendingChoice.kind === "card" && (myPendingChoice.cardZone === "trash" || myPendingChoice.cardZone === "tegamoto")) {
+        const zoneCards = myPendingChoice.cardZone === "tegamoto" ? view.players[view.you].tegamoto : view.players[view.you].trashCards
         for (const idx of myPendingChoice.cardIndices ?? []) {
-            const cardId = trash[idx]
+            const cardId = zoneCards[idx]
             if (cardId === undefined) continue
             const b = document.createElement("button")
             b.dataset.cardIndex = String(idx)

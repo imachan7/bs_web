@@ -2148,6 +2148,9 @@
     "flash": false,
     "rarity": "P",
     "limited": false,
+    "team": [
+      "シャイニーハーツ"
+    ],
     "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「グリーフィア・ダルク」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-3000する。",
     "effects": [
       {
@@ -2177,9 +2180,11 @@
               {
                 "type": "summon",
                 "from": "hand",
+                "alsoFrom": "tegamoto",
                 "count": 1,
                 "familyFilter": "衣装",
-                "nameIncludes": "グリーフィア・ダルク"
+                "nameIncludes": "グリーフィア・ダルク",
+                "summonedBy": "onstage"
               },
               {
                 "type": "draw",
@@ -4287,6 +4292,9 @@
     "flash": false,
     "rarity": "P",
     "limited": false,
+    "team": [
+      "シャイニーハーツ"
+    ],
     "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「ラン・ブレイセア」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3『このスピリットの破壊時』\n自分はデッキから1枚ドローする。",
     "effects": [
       {
@@ -4316,9 +4324,11 @@
               {
                 "type": "summon",
                 "from": "hand",
+                "alsoFrom": "tegamoto",
                 "count": 1,
                 "familyFilter": "衣装",
-                "nameIncludes": "ラン・ブレイセア"
+                "nameIncludes": "ラン・ブレイセア",
+                "summonedBy": "onstage"
               },
               {
                 "type": "draw",
@@ -4475,6 +4485,9 @@
     "flash": false,
     "rarity": "C,P",
     "limited": false,
+    "team": [
+      "アブソリューツ"
+    ],
     "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「フォンニーナ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2･Lv3\nこのスピリットは、相手の効果で破壊されたとき、回復状態でフィールドに残る。",
     "effects": [
       {
@@ -4504,9 +4517,11 @@
               {
                 "type": "summon",
                 "from": "hand",
+                "alsoFrom": "tegamoto",
                 "count": 1,
                 "familyFilter": "衣装",
-                "nameIncludes": "フォンニーナ"
+                "nameIncludes": "フォンニーナ",
+                "summonedBy": "onstage"
               },
               {
                 "type": "draw",

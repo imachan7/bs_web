@@ -99,7 +99,9 @@ function scoreChoice(view: GameView, me: PlayerId, action: GameAction): number {
                 ? (view.players[owner].hand ?? [])
                 : zone === "trash"
                   ? view.players[owner].trashCards
-                  : (view.revealedCards?.cardIds ?? [])
+                  : zone === "tegamoto"
+                    ? view.players[owner].tegamoto
+                    : (view.revealedCards?.cardIds ?? [])
         const cardId = zone === "deck" ? choice.cardIds?.[(choice.cardIndices ?? []).indexOf(action.cardIndex)] : cards[action.cardIndex]
         const cost = cardId ? getCard(cardId).cost : 0
         // 手札から選ぶ場面は破棄・コストであることが多いので**軽いカード**を出す。
