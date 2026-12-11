@@ -948,6 +948,7 @@ const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
     ["resolveOwnVanishTriggers", "消滅で誘発した効果の列に「消滅したカード自身の『消滅時』ぜんぶ」を1グループとして入れるための再開フレーム（removal.ts。カードデータには書かない）"],
     ["bunshinSeparate", "重ねた分身を分離するバトル終了時の予約（keywords/bunshin.ts の bunshinStack が atBattleEnd に積む。カードデータには書かない）"],
     ["rensaActivated", "【連鎖】の[色]の節（if の then）の解決後に if ハンドラが積む（keywords/rensa.ts。027・033 の「【連鎖】が発揮したとき」用）"],
+    ["myUnitActivated", "【マイユニット】の lineUp が B を解いた後に積む（keywords/myUnit.ts。「【マイユニット】で並べたとき」用）"],
     ["uTriggerCounterUse", "ヒットされた側が手札の【トリガーカウンター】1枚を使う（logic/uTriggerCounter.ts。uTrigger の窓から積まれる内部専用で、カードデータには書かない）"],
     ["uTriggerCounterBraveAfter", "【トリガーカウンター】のブレイヴの召喚が済んだあと、■の発揮と後回しにした召喚時効果の並べを行う（logic/uTriggerCounter.ts の useTriggerCounter が積む内部専用）"],
     ["resolveHandFreeSummon", "破壊・アルティメットの召喚で誘発した効果の列に並ぶ、手札の「〜のときコストを支払わずに召喚できる」1枚分（removal.ts。手札が発生源なのでカードデータには書かない）"],

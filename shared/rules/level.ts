@@ -68,6 +68,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     meisai: { id: "meisai", label: "迷彩" },
     levelup: { id: "levelup", label: "レベルアップ" },
     rensa: { id: "rensa", label: "連鎖" },
+    myUnit: { id: "myUnit", label: "マイユニット" },
     kyoka: { id: "kyoka", label: "強化" },
     bunshin: { id: "bunshin", label: "分身" },
     batto: { id: "batto", label: "抜刀" },

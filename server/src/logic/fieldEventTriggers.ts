@@ -231,6 +231,8 @@ export function fireFieldEventTriggers(
         // event: "ownKeywordActivated" + keyword:"rensa" 限定：発揮した【連鎖】の色と、その節の中でドローしたか
         rensaColor?: Color
         rensaDrew?: boolean
+        // event: "ownKeywordActivated" + keyword:"myUnit" 限定：【マイユニット】で並べたスピリットの instanceId（並べた側は selfOverride）
+        myUnitPartners?: string[]
         // event: "ownSpiritBpReached" 限定：前回観測したBPと今回のBP（bpReachedAt の判定に使う）
         bpFrom?: number
         bpTo?: number
@@ -529,6 +531,11 @@ export function fireFieldEventTriggers(
             }
             if (effect.rensaColor !== undefined && eventInfo?.rensaColor !== effect.rensaColor) continue
             if (effect.rensaDrew && eventInfo?.rensaDrew !== true) continue
+            if (effect.myUnitPartnerIsSelf && !(eventInfo?.myUnitPartners ?? []).includes(inst.instanceId)) continue
+            if (effect.myUnitPartnerFilter !== undefined) {
+                const pick = effect.myUnitPartnerFilter
+                if (!(eventInfo?.myUnitPartners ?? []).some((id) => { const p = findInstanceAnywhere(state, id); return p != null && matchesPick(p.cardId, pick) })) continue
+            }
             // 破壊/消滅したスピリットのコストで絞る（BS05天使クレイオ：コスト2）。
             // 道化師クランの付与コストも見るため、eventInfo.costsのいずれかが条件を満たせばよい
             if (

@@ -27,6 +27,7 @@ import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandid
 import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay } from "./bounce"
 import { removeCoresAchievableCountForPay, removeCoresKyokaBonus } from "./removeCores"
 import { kyokaBonus } from "../keywords/kyoka"
+import { canLineUp } from "../keywords/myUnit"
 import { availableFromSource, isLegacyPlaceCores, gainTo, placeCoresPoolCandidates } from "./placeCores"
 import { gatherPayable } from "./placeCoresGather"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
@@ -85,7 +86,7 @@ export const PAYABLE_TYPES = [
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "soulCoreToTrash", "treatAsUnblocked", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "endAttackStepAfterBattle", "destroyBrave", "activateBurstIgnoringCondition",
-    "remainOnFieldSelf", "revealOpen", "combineOwnBrave", "skipHostUTrigger",
+    "remainOnFieldSelf", "revealOpen", "combineOwnBrave", "skipHostUTrigger", "lineUp",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -209,6 +210,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (burstId === null || !getCard(burstId).effects.some((e) => e.kind === "burst")) return false
         return matchesPick(burstId, rest)
     },
+    // 【マイユニット】：発生源がフィールドにいて、並べられる自分のスピリットが count 体いること
+    lineUp: (state, owner, self, action) => action.type === "lineUp" && canLineUp(state, owner, self, action),
     lendSelfThisTurn: () => true,
     // 『破壊時』の中で破壊を取り消して残る（BS25-009）：発生源自身が破壊待機中のときだけ払える
     remainOnFieldSelf: (_state, _owner, self) => self !== null && (self.waiting?.kind === "destroy" || self.waiting?.kind === "vanish"),
@@ -246,7 +249,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // sequence：中身のアクションすべてが成立するときだけ成立（一般則どおり「書いてある数どおり」全部）
     sequence: (state, owner, self, action, srcColors, srcType, eventTarget) => {
         if (action.type !== "sequence") return false
-        return action.actions.every((a) => canPayResolve(state, owner, self, a, srcColors, srcType, eventTarget))
+        // revealOpen より後ろの手はオープンした中身で決まるので、revealOpen まで見る（BSC18-015-2：デッキ0枚なら成立しない）
+        const open = action.actions.findIndex((a) => a.type === "revealOpen")
+        return (open < 0 ? action.actions : action.actions.slice(0, open + 1)).every((a) => canPayResolve(state, owner, self, a, srcColors, srcType, eventTarget))
     },
     // simultaneous：中の全部が成立するとき。自分自身を壊す組では、同じ個体を相手方の destroy の候補に数えない
     simultaneous: (state, owner, self, action, srcColors, srcType, eventTarget) => {
@@ -525,6 +530,7 @@ export const canPayResolve = (
 // 成立しなかった cost／then の種類ごとの理由（不発ログ用。表に無い type は汎用文）。revive.ts・burst.ts からも使う
 const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     toTegamoto: "手札に手元へ置けるカードがない",
+    lineUp: "並べられる回復状態のスピリットが足りない",
     draw: "ドローできるデッキの枚数がない",
     discard: "破棄できるカードが足りない",
     setBurstFromHand: "手札にセットできるバーストがない",
@@ -1046,6 +1052,11 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     const scope = newRecordScope()
     // then には「そのスピリット」（イベント対象）、cost には払うと決めた個体を明示する
     const targetOf = (a: EffectAction): string | undefined => (a === then ? eventTargetId : a === cost ? paidId : undefined)
+    // 【マイユニット】は並べたあと B を解き、そのあと「並べたとき」を発火するので、B は lineUp に渡して解かせる
+    if (cost.type === "lineUp") {
+        ctx.resolve({ ...cost, andThen: then, ...(eventTargetId !== undefined ? { eventTargetId } : {}) })
+        return
+    }
     resolveInOrder(state, tollCovered ? [then] : [cost, then], {
         resolve: (a) => {
             state.recordScope = scope

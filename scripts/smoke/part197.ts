@@ -193,6 +193,15 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // eventTargetIsSelf（「このスピリットが〜したとき」）は主体が発生源自身でないと発火しない
             const fireSubject = entry["eventTargetIsSelf"] === true && sourceInst !== undefined ? { pid: "p1" as PlayerId, inst: sourceInst } : { pid: subjectPid, inst: subject }
             if (/Exhausted/.test(event)) fireSubject.inst.isRested = true
+            // 「【マイユニット】で並べたとき」（BSC18）は並べたスピリットを渡す。myUnitPartnerIsSelf は発生源自身、
+            // myUnitPartnerFilter は名前の合う駒を自分の場に置いてそれを渡す
+            let myUnitInfo: { keyword: "myUnit"; myUnitPartners: string[] } | undefined
+            if (entry["keywordActivatedFilter"] === "myUnit") {
+                const want = (entry["myUnitPartnerFilter"] as { nameIncludes?: string } | undefined)?.nameIncludes
+                const partnerCard = want !== undefined ? CARDS.find((c) => c.type === "spirit" && c.name.includes(want)) : undefined
+                const partner = entry["myUnitPartnerIsSelf"] === true ? sourceInst : partnerCard ? put(s, "p1", partnerCard, coresFor(partnerCard, 1)) : undefined
+                if (partner) myUnitInfo = { keyword: "myUnit", myUnitPartners: [partner.instanceId] }
+            }
             refreshLevelAsOverrides(s)
             s.battle = {
                 attackerInstanceId: subject.instanceId,
@@ -229,7 +238,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 : entry["exhaustedBy"] !== undefined
                   ? { cause: entry["exhaustedBy"] as never }
                   : placedInfo
-            const causeInfo = destroyCause ? { ...causeInfo0, ...destroyCause } : causeInfo0
+            const causeInfo1 = destroyCause ? { ...causeInfo0, ...destroyCause } : causeInfo0
+            const causeInfo = myUnitInfo ? { ...causeInfo1, ...myUnitInfo } : causeInfo1
             fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
                 s.players.p2.field.spirits[0]?.instanceId, undefined, causeInfo)
             // 選択待ちは先頭で解消する
