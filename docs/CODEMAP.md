@@ -1855,7 +1855,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `cardImageUrl`（fn）
 - `cardImageSrcset`（fn）：高精細の画面（devicePixelRatio 2 以上）でだけ lg（幅360px）を読ませる srcset。md（幅144px）を
 - `cardSetDir`（fn）：画像の置き場の弾フォルダ。プロモ（P001・PX01・X014）は番号に「-」が無いので英字の部分で分ける。
-- `installSecretCardArt`（fn）
 - `preloadCardArt`（fn）：対戦で使うデッキの画像を先に読んでおく（画面に出た時点で初めて読むと、出た瞬間に絵が無い・遅れて出る）。
 - `attachCardArt`（fn）
 - `hoverArt`（fn）：マウスのある端末で、カードに載せたときの拡大表示（lg）を出す。絵が無いカード・読めないときは何も出さない。
@@ -1908,10 +1907,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MERGED_SERIES_LABELS`（const）
 - `seriesLabel`（fn）
 - `seriesByEra`（fn）
-
-## public/src/deck/state/artEpoch.svelte.ts
-
-- `artEpoch`（const）：合言葉でカード絵の表示が切り替わったら増やす。一覧は {#key} で張り直し、use:cardArt をやり直す
 
 ## public/src/deck/state/cards.svelte.ts
 
