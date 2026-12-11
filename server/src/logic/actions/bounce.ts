@@ -851,6 +851,20 @@ function returnToDeckBottomByBudget(ctx: ActionCtx, action: DeckBottomReturn): v
 
 function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" | "bottom"): void {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
+        // countCounter（BS30-X06アヴリエル「シンボル1つにつき」・BS24-047「ベヒモス1体につき」）：
+        // 手札戻しと同じく解決時点の数で count を決める。解決した action（countCounter を外したもの）で
+        // 選択の再入を受けるので、選び直しのたびに数え直さない。leaveCount では解決値が「残す体数」で
+        // 0も意味を持つ（全員戻す）ため、不発にしない
+        if ("countCounter" in action && action.countCounter !== undefined) {
+            const n = countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+            const leave = action.to === "deckBottom" && action.leaveCount === true
+            if (n <= 0 && !leave) {
+                log(state, `${sourceName}：カウントが0のためデッキに戻さなかった。`)
+                return
+            }
+            const { countCounter: _cc, ...rest } = action
+            action = { ...rest, count: Math.max(0, n) }
+        }
         // filter（BS09-X38要塞騎神オーディーンType-X＝【転召】を持たない相手3体）：候補の絞り込み。
         // 自動選択・明示ターゲットの両方に効かせる
         const resolvedFilter = action.filter === undefined ? undefined : normalizeFilter(ctx, { filter: action.filter })
