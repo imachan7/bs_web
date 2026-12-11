@@ -5143,6 +5143,57 @@
         text-overflow: ellipsis;
     }
 
+    /* --- 効果・コストによる疲労、コア減少・Lv/BP低下の短いカード上演出（#1031） --- */
+    @keyframes pcVfxRestArc {
+        0% { opacity: 0; transform: translate(-50%, -50%) rotate(-35deg) scale(0.75); }
+        22% { opacity: 0.96; transform: translate(-50%, -50%) rotate(15deg) scale(1); }
+        75% { opacity: 0.9; transform: translate(-50%, -50%) rotate(45deg) scale(1.04); }
+        100% { opacity: 0; transform: translate(-50%, -50%) rotate(58deg) scale(0.96); }
+    }
+    .pc-vfx-rest-arc {
+        position: absolute;
+        z-index: 67;
+        width: 56px;
+        height: 56px;
+        color: #E2B857;
+        pointer-events: none;
+        animation: pcVfxRestArc 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-rest-arc.heavy {
+        color: #B998FF;
+    }
+    @keyframes pcVfxStatePill {
+        0% { opacity: 0; transform: translate(-50%, -40%) scale(0.86); }
+        18% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        78% { opacity: 1; transform: translate(-50%, -58%) scale(1); }
+        100% { opacity: 0; transform: translate(-50%, -72%) scale(0.96); }
+    }
+    .pc-vfx-state-pill {
+        position: absolute;
+        z-index: 68;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 7px;
+        background: rgba(15, 20, 17, 0.94);
+        border: 1.5px solid #D4A64A;
+        border-radius: 3px;
+        white-space: nowrap;
+        pointer-events: none;
+        animation: pcVfxStatePill 0.64s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-state-chip {
+        font-size: 11px;
+        font-weight: 900;
+        line-height: 1.15;
+        letter-spacing: 0.03em;
+        color: #FFFDF8;
+    }
+    .pc-vfx-state-chip.kind-rest { color: #F4D58D; }
+    .pc-vfx-state-chip.kind-core { color: #9ED0FF; }
+    .pc-vfx-state-chip.kind-lv,
+    .pc-vfx-state-chip.kind-bp { color: #FFB3A8; }
+
     /* --- 11. PC専用「演出テストパネル」（開いたまま各演出をワンクリック再生） --- */
     #btn-vfx-studio[aria-expanded="true"] {
         border-color: var(--t-gold, #D4A64A) !important;
@@ -5557,7 +5608,8 @@
         overflow-wrap: anywhere;
     }
 
-    /* Uトリガー判定・バースト・マジック演出の再生中は、結果を見る前に選択UIが先に出てネタバレしないよう一時的に伏せる（PC・スマホ共通） */
+    /* Uトリガー判定・バースト・マジック演出の再生中は、結果を見る前に選択UIが先に出てネタバレしないよう一時的に伏せる（PC・スマホ共通）。
+       #action-buttons button 等の transition で 0.2s 残像が出ると演出前にボタンが写り込むため、伏せる瞬間は transition を切る（#1030） */
     #game.vfx-choice-defer #targeting-info,
     #game.vfx-choice-defer #choice-options,
     #game.vfx-choice-defer #choice-counter,
@@ -5567,6 +5619,7 @@
     #game.vfx-choice-defer #effect-notice {
         opacity: 0 !important;
         pointer-events: none !important;
+        transition: none !important;
     }
     /* リザーブ・トラッシュなどコアの置き先の枠も候補として光るので、カードに限らず伏せる（2026-12-02 ユーザー指摘：バースト演出中に輪郭が出た） */
     #game.vfx-choice-defer .targetable {

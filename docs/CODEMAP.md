@@ -2311,6 +2311,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `BurstColorTheme`（型）：バースト発動時の6色別ビジュアルパレット（覇王アニメ風の光柱・放射閃光・破片カラー）
 - `BURST_COLOR_THEME`（const）
 - `CachedCardRect`（型）
+- `CardStateSnap`（型）
 - `VfxSnapshot`（型）
 - `snap`（const）
 - `activeCutinTimer`（const）
@@ -2377,6 +2378,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `drawBofuVortexSvg`（fn）：【暴風】：相手スピリット欄を横切る翠の渦巻き疾風リボン（SVG）
 - `drawCurvedReturnArc`（fn）
 - `drawKyoshuEnergyBeam`（fn）：【強襲】：疲労させたネクサスから回復したスピリットへ走る紅金エネルギービーム（SVG）
+
+## public/src/ui/vfx/stateChange.ts
+
+- `noteOwnCoreAction`（fn）：自分の操作（手動コア移動・コスト支払い）で減るコアを記録し、状態変化演出の対象から外す
+- `consumeOwnCoreSpend`（fn）
+- `pruneOwnCoreSpends`（fn）
+- `captureCardStates`（fn）：現在のフィールド上カードの状態（コア数・Lv・BP・疲労）をスナップショット記録する
+- `CardStateChangeOptions`（型）
+- `playCardStateChangeVfx`（fn）：効果・コストによる疲労、コア減少、Lv/BP低下をその場で短く（0.6秒前後）まとめて1段で表示する（#1031）
 
 ## public/src/ui/vfx/summon.ts
 

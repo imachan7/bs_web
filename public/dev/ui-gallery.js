@@ -798,6 +798,103 @@ const SCENES = [
       await sleep(220)
     },
   },
+  // メインステップで自分がコアを移して Lv が下がる（#1031：自分の操作では状態変化演出を出さない）
+  {
+    id: "manualCoreDown", motion: true, expectNoStateVfx: true, name: "19i メインステップで自分がコアを移して Lv が下がる（演出なし）",
+    board: () => ({
+      me: base({ reserve: 2, field: { spirits: [{ cardId: FILL[1], cores: 3 }, ...spirits(1)], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const seen = []
+      const iv = setInterval(() => {
+        if (c.A.querySelector(".pc-vfx-state-pill, .pc-vfx-rest-arc")) seen.push("自分でコアを移したのに状態変化演出が出た")
+      }, 30)
+      try {
+        if (isMobile(c)) {
+          await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[1]}"]`, 200)
+          const btn = await find(c.A, "−", "#card-dock-buttons button", 2000)
+          btn.click()
+        } else {
+          await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[1]}"] [data-core="remove"]`, 200)
+        }
+        for (let t = 0; t < 2000; t += 50) {
+          const lv = c.A.querySelector(`#my-spirits .card[data-card-id="${FILL[1]}"] .stat-lv`)?.textContent || ""
+          if (lv.includes("1")) break
+          await sleep(50)
+        }
+        await sleep(700)
+      } finally {
+        clearInterval(iv)
+      }
+      if (seen.length) throw new Error(seen[0])
+    },
+  },
+  // 場のコアで払って召喚する（#1031：支払い元スピリットのコア減少・Lv低下で状態変化演出を出さない）
+  {
+    id: "payFromFieldSummon", motion: true, expectNoStateVfx: true, name: "19j 場のコアで払って召喚する（演出なし）",
+    board: () => ({
+      me: base({ reserve: 0, hand: [GRIP], field: { spirits: [{ cardId: FILL[1], cores: 4 }, ...spirits(2, 0, 4)], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const seen = []
+      let watchPay = false
+      const iv = setInterval(() => {
+        if (watchPay && c.A.querySelector(".pc-vfx-state-pill, .pc-vfx-rest-arc")) {
+          seen.push("場のコアで支払ったのに状態変化演出が出た")
+        }
+      }, 30)
+      try {
+        await play(c, GRIP, "召喚")
+        await waitSel(c.A, "#choice-options .pay-sheet")
+        // リザーブ 0 なので、①コスト・②置くコアとも場のスピリットからコアを取る（865-6 と同じ押し方）
+        const btnOf = (label) => [...c.A.querySelectorAll("#choice-options .pay-sheet button")].find((b) => vis(b) && !b.disabled && (b.textContent || "").includes(label))
+        let submitted = false
+        for (let i = 0; i < 12 && !submitted; i++) {
+          const submit = btnOf("召喚")
+          if (submit) { watchPay = true; submit.click(); submitted = true; break }
+          const next = btnOf("次へ")
+          if (next) { next.click(); await sleep(250); continue }
+          await clickSel(c.A, "#my-spirits .card.targetable", 350)
+        }
+        if (!submitted) throw new Error("場のコアで払って召喚まで進めなかった")
+        await waitSel(c.A, `#my-spirits .card[data-card-id="${GRIP}"]`, 4000)
+        await sleep(800)
+      } finally {
+        clearInterval(iv)
+      }
+      if (seen.length) throw new Error(seen[0])
+    },
+  },
+  // 相手がメインステップでコアを動かして Lv が下がる（#1031：相手の手操作でも状態変化演出を出さない）
+  {
+    id: "oppManualCoreDown", motion: true, expectNoStateVfx: true, turn: "opp", name: "19k 相手がメインステップでコアを動かして Lv が下がる（演出なし）",
+    board: () => ({
+      me: base(),
+      opp: base({ reserve: 2, field: { spirits: [{ cardId: FILL[1], cores: 3 }, ...spirits(1)], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const seen = []
+      const iv = setInterval(() => {
+        if (c.A.querySelector(".pc-vfx-state-pill, .pc-vfx-rest-arc")) seen.push("相手がコアを動かしたのに状態変化演出が出た")
+      }, 30)
+      try {
+        await clickSel(c.B, `#my-spirits .card[data-card-id="${FILL[1]}"]`, 200)
+        const btn = await find(c.B, "−", "#card-dock-buttons button", 2000)
+        btn.click()
+        for (let t = 0; t < 2000; t += 50) {
+          const lv = c.A.querySelector(`#opp-spirits .card[data-card-id="${FILL[1]}"] .stat-lv`)?.textContent || ""
+          if (lv.includes("1")) break
+          await sleep(50)
+        }
+        await sleep(700)
+      } finally {
+        clearInterval(iv)
+      }
+      if (seen.length) throw new Error(seen[0])
+    },
+  },
 ]
 
 // ---- 1 場面×大きさを作る ----
@@ -1228,7 +1325,10 @@ async function buildInner(scene, size, cell, head) {
       if (!A.contentDocument?.getElementById("game")?.classList.contains("vfx-choice-defer")) break
       await sleep(250)
     }
-    const motion = await watch.stop()
+    const rawMotion = await watch.stop()
+    const motion = scene.expectNoStateVfx
+      ? rawMotion.filter((m) => !/^演出なし: (?:自分の|相手の).*(コア|Lv|BP)/.test(m))
+      : rawMotion
     const found = [...audit(A), ...motion]
     head.dataset.issues = JSON.stringify(found)
     head.dataset.motion = JSON.stringify(motion)

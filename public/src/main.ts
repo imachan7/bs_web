@@ -22,6 +22,7 @@ import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, onBurstS
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, setShowcaseCards } from "./ui/deckShowcase"
 import { installVfxTestPanel } from "./ui/battleVfx"
+import { noteOwnCoreAction } from "./ui/vfx/stateChange"
 import { createAiPacer } from "./ui/aiPacing"
 import { randomId } from "../../shared/randomId"
 
@@ -235,6 +236,7 @@ export function send(action: GameAction): void {
         return
     }
     if (joinMode === "ai") aiPacer.markOwnAction()
+    noteOwnCoreAction(action)
     if (aiWorker) aiWorker.postMessage({ event: "action", payload: action })
     else socket.emit("action", action)
 }
