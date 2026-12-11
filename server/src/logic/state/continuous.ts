@@ -826,10 +826,22 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 if (effect.kind === "bpAs") {
                     // 継続的な「BPを◯として扱う」（levelAsのBP版。器Q。BS13-X011）
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    if (effect.target === "allUltimates") {
+                        // お互いのアルティメットすべて（BS30-X03-2）。相手側は【装甲】等の判定を通す
+                        for (const targetPid of [pid, opponentOf(pid)] as PlayerId[]) {
+                            for (const ult of state.players[targetPid].field.ultimates) {
+                                if (!continuousEffectReaches(state, targetPid, ult, { pid, type: getCard(source.cardId).type, colors: instColors(source), instanceId: source.instanceId })) continue
+                                noteCoverage(effect, "bpAs")
+                                ult.bpAsContinuous = { amount: effect.amount, ...(effect.targetLevels ? { levels: [...effect.targetLevels] } : {}) }
+                            }
+                        }
+                        continue
+                    }
+                    if (!effect.familyFilter) continue
                     for (const spirit of player.field.spirits) {
                         if (!matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
                         noteCoverage(effect, "bpAs")
-                        spirit.bpAsContinuous = effect.amount
+                        spirit.bpAsContinuous = { amount: effect.amount, ...(effect.targetLevels ? { levels: [...effect.targetLevels] } : {}) }
                     }
                     continue
                 }
