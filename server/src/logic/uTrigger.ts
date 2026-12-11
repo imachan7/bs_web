@@ -1,7 +1,7 @@
 // 【Uトリガー】の手順（docs/design/ULTIMATE_STAGE6.md §2。規則は ULTIMATE_PLAN C1〜C13）。
 // 段1 置く → 段2 判定 → 段3 窓 → 段4 ヒット効果 → 段5 派生。段1〜3 は同期。段4 以降の中断は sequence の再開スタックに乗る
 import type { ActionCtx } from "./actions/types"
-import type { CardInstance, EffectAction, EffectDef, FieldEvent, UTriggerProgress } from "../type"
+import type { CardInstance, EffectAction, EffectDef, FieldEvent, PlayerId, UTriggerProgress } from "../type"
 import { getCard, log, opponentOf, pushResumeFrames } from "./GameState"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { uTriggerGuardedHandItems } from "./removal"
@@ -141,7 +141,7 @@ function uTriggerHitCardJudgedCost(ctx: ActionCtx, cardId: string, progress: UTr
 
 // ヒット札数 n を countCounter:"uTriggerHits" の action に書き換えて運ぶ。
 // ヒットした札の印刷コスト合計も同じ形で運ぶ（"uTriggerHitCardCost"。BS24-058「コスト1につき」）
-function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number, forceCritical = false): EffectAction {
+function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number, forceCritical = false, hitCardIds: string[] = []): EffectAction {
     if ("countCounter" in a && a.countCounter === "uTriggerHits") {
         const { countCounter: _cc, ...rest } = a
         const base = "count" in a && typeof a.count === "number" ? a.count : 1
@@ -152,7 +152,7 @@ function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number, for
         const base = "count" in a && typeof a.count === "number" ? a.count : 1
         return { ...rest, count: base * hitCostSum } as EffectAction
     }
-    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withUTriggerHits(x, hits, hitCostSum, forceCritical)) }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withUTriggerHits(x, hits, hitCostSum, forceCritical, hitCardIds)) }
     // 【クリティカルヒット】の条件（BS25-X06・X08）。ヒットした札のコストはカウンタと同じく外で読めないので、
     // 置く時点で真偽に解決する（真＝allOf:[]、偽＝anyOf:[]）。単発（count:1）なら合計＝その札のコスト。
     // F5①（BS29-063-3）：クリティカルヒットの強制があるときは、ヒットした札すべてが pick に合うものとして数え、
@@ -160,16 +160,33 @@ function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number, for
     if (a.type === "if" && a.cond !== undefined && "uTriggerHitCost" in a.cond) {
         const c = a.cond.uTriggerHitCost
         const met = forceCritical === true || ((c.min === undefined || hitCostSum >= c.min) && (c.max === undefined || hitCostSum <= c.max))
-        return withUTriggerHits({ ...a, cond: met ? { allOf: [] } : { anyOf: [] } }, hits, hitCostSum, forceCritical)
+        return withUTriggerHits({ ...a, cond: met ? { allOf: [] } : { anyOf: [] } }, hits, hitCostSum, forceCritical, hitCardIds)
     }
     if (a.type === "if") {
-        return { ...a, then: withUTriggerHits(a.then, hits, hitCostSum, forceCritical), ...(a.else !== undefined ? { else: withUTriggerHits(a.else, hits, hitCostSum, forceCritical) } : {}) }
+        return { ...a, then: withUTriggerHits(a.then, hits, hitCostSum, forceCritical, hitCardIds), ...(a.else !== undefined ? { else: withUTriggerHits(a.else, hits, hitCostSum, forceCritical, hitCardIds) } : {}) }
     }
     if (a.type === "chooseActionMode") {
-        return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withUTriggerHits(x, hits, hitCostSum, forceCritical)) })) }
+        return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withUTriggerHits(x, hits, hitCostSum, forceCritical, hitCardIds)) })) }
     }
-    // timedEffect の中身も置く時点で解決する。symbolAdd の countCounter と level の upCounter は
-    // ヒットした札の数へ（BS28-X03・X08）。unblockable の fromMaxCostCounter は従来どおり
+    // 「トラッシュに置いたカードと同じ系統」（BS30-053-3。TargetFilter.sameFamilyAsHitCard）。
+    // ヒット札の系統は盤面に残らないので、置く時点で family 軸へ解決して action に載せて運ぶ（state には置かない）。
+    // 複数枚ヒットしたときは、先にヒット札1枚を選んでその系統で対象を選ぶ（#968 の確定した読み。和集合にはしない）。
+    // 札の選択は既存の chooseActionMode で表し、ヒット札が1枚なら選ばせない。
+    // 系統を持たない札は family:[] になり、matchesTarget が誰にも一致しない（不発）
+    if ("filter" in a && a.filter !== undefined && "sameFamilyAsHitCard" in a.filter && a.filter.sameFamilyAsHitCard === true) {
+        const { sameFamilyAsHitCard: _sf, ...restFilter } = a.filter
+        const withFamily = (families: string[]): EffectAction =>
+            ({ ...a, filter: { ...restFilter, family: families } }) as EffectAction
+        const distinct = [...new Set(hitCardIds)]
+        if (distinct.length <= 1) return withFamily(distinct[0] !== undefined ? [...getCard(distinct[0]).family] : [])
+        const labels = hitLabels(distinct)
+        return {
+            type: "chooseActionMode",
+            modes: distinct.map((cardId, i) => ({ label: `${labels[i]!}の系統`, actions: [withFamily([...getCard(cardId).family])] })),
+        }
+    }
+    // timedEffect の中身も置く時点で解決する。symbolAdd の countCounter・level の upCounter・bp の
+    // amountCounter はヒットした札の数へ（BS28-X03・X08・BS30-046）。unblockable の fromMaxCostCounter は従来どおり
     // ヒットした札の印刷コスト合計の上限へ（BS24-072・073「トラッシュに置いたカードのコスト以下の相手にブロックされない」）。
     // 置く時点で cost.max へ解決する（カウンタは uTrigger の外で読めないためここで固定する）
     if (a.type === "timedEffect") {
@@ -183,6 +200,12 @@ function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number, for
                 const { upCounter: _uc, ...rest } = c
                 const base = typeof c.up === "number" ? c.up : 1
                 return { ...rest, up: base * hits }
+            }
+            // bp の amountCounter も同じく置く時点で固定する（BS30-046-2「ヒットしたUトリガー1回につきBP+5000」。
+            // ヒット数は盤面に残らないので BP 計算時に数え直せない）
+            if (c.type === "bp" && c.amountCounter === "uTriggerHits") {
+                const { amountCounter: _ac, ...rest } = c
+                return { ...rest, amount: c.amount * hits }
             }
             if (c.type !== "unblockable" || c.fromMaxCostCounter !== "uTriggerHitCardCost") return c
             const { fromMaxCostCounter: _m, ...rest } = c
@@ -220,6 +243,18 @@ function stampUTriggerHit(a: EffectAction): EffectAction {
         return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map(stampUTriggerHit) })) }
     }
     return { ...a, uTriggerHit: true } as EffectAction
+}
+
+// XU の段6で積む入れ子の Uトリガーに、外側の Uトリガーが始まった時点で発生源がトラッシュ待機だったかを付ける
+// （uTriggerStart が段1の配置の可否で読む。stampUTriggerHit と同じ木の歩き方）
+function stampXuOuterStartedWaiting(a: EffectAction, outerStartedWaiting: boolean): EffectAction {
+    if (a.type === "uTrigger") return { ...a, xuOuterStartedWaiting: outerStartedWaiting }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => stampXuOuterStartedWaiting(x, outerStartedWaiting)) }
+    if (a.type === "if") {
+        return { ...a, then: stampXuOuterStartedWaiting(a.then, outerStartedWaiting), ...(a.else !== undefined ? { else: stampXuOuterStartedWaiting(a.else, outerStartedWaiting) } : {}) }
+    }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => stampXuOuterStartedWaiting(x, outerStartedWaiting)) })) }
+    return a
 }
 
 // F5①（BS29-063-3）：このアルティメットのヒットした Uトリガーをクリティカルヒットにする継続効果が、
@@ -280,6 +315,14 @@ function emitUTriggerView(ctx: ActionCtx, ult: CardInstance, placed: UTriggerPro
 function uTriggerStart(ctx: ActionCtx, action: UTriggerAction): void {
     const { self } = ctx
     if (self === null) return
+    // 段1の前に、発生源がまだフィールドにいるかを見る。外側の Uトリガーがトラッシュ待機で始まる場合と、
+    // 外側もトラッシュ待機で始まった XU は従来どおり始める（startedWaiting）。それ以外で場にいない
+    // （派生の解決で場を離れた XU など）場合は、置くところから行わない（SD28-009-4）
+    const startedWaitingOk = isTrashWaiting(self) && action.xuOuterStartedWaiting !== false
+    if (!startedWaitingOk && !stillOnField(ctx, self, undefined)) {
+        log(ctx.state, `${ctx.sourceName}のUトリガー：発生源がフィールドにいないため行わなかった。`)
+        return
+    }
     const placedIds = uTriggerPlace(ctx, action.count)
     // 判定（段2）の前に、置かれた札のコスト加算の払い（BS25-069-2）を置かれた側に聞く
     const progress: UTriggerProgress = { stage: "placedPay", ultimateInstanceId: self.instanceId, placed: uTriggerJudge(ctx, self, placedIds, new Set()), ...(isTrashWaiting(self) ? { startedWaiting: true as const } : {}) }
@@ -409,22 +452,25 @@ function buildUTriggerHitActions(ctx: ActionCtx, action: UTriggerAction, progres
     // ヒット効果をゲーム中に同名で1回だけ（BS28-065。Q19291：反転しても発揮したものとして数える。
     // ガード・不ヒット・場離れは数えない）。2回目以降はヒット効果を積まないが、hitFired は立てたまま
     // （窓とほかの「Uトリガーがヒットしたとき」は引き続き発揮する。Q19292）
-    const onceName = action.hitOncePerGameByName === true ? getCard(self.cardId).name : undefined
-    const used = onceName !== undefined && (state.players[owner].usedOncePerGameNames ?? []).includes(onceName)
+    // 借りた Uトリガー（BS30-058-3）は、記録する名前・持ち主を借り元のカード名・持ち主にする
+    // （効果は借り元のものなので、借り元が既に使っていたら借りても発揮しないし、借りて発揮したら借り元も使えなくなる）
+    const onceName = action.hitOncePerGameByName === true ? (action.oncePerGameName ?? getCard(self.cardId).name) : undefined
+    const onceOwner = action.oncePerGameOwner ?? owner
+    const used = onceName !== undefined && (state.players[onceOwner].usedOncePerGameNames ?? []).includes(onceName)
     if (used) return { hit: [], bonus: [] }
     // 置き換え（BS29-X07-3）で hit が発揮されないときは記録を使わない：置き換えたのに「ゲーム中1回」を
     // 使ってしまうと、次のヒットで hit が出なくなる。断った・条件が崩れて hit が発揮されるときは記録する
     if (onceName !== undefined && !skipOnceRecord) {
-        const names = state.players[owner].usedOncePerGameNames ?? []
-        state.players[owner].usedOncePerGameNames = [...names, onceName]
+        const names = state.players[onceOwner].usedOncePerGameNames ?? []
+        state.players[onceOwner].usedOncePerGameNames = [...names, onceName]
     }
-    const hit = action.hit.map((a) => stampUTriggerHit(withHitSummonCount(ctx, stampUTriggerMill(withUTriggerHits(a, n, hitCostSum, forceCritical)))))
+    const hit = action.hit.map((a) => stampUTriggerHit(withHitSummonCount(ctx, stampUTriggerMill(withUTriggerHits(a, n, hitCostSum, forceCritical, placed.filter((p) => p.verdict === "hit").map((p) => p.cardId))))))
     const bonus: EffectAction[] = []
     for (const b of action.hitBonus ?? []) {
         // pick があるときは、ヒットした札のうち pick に合う枚数だけで need と比べる（"all" は置いた枚数 count との一致）。
         // クリティカルヒットの強制（F5①）があるときは、ヒットした札すべてが pick に合うものとして数える
         const m = forceCritical === true ? n : b.pick ? placed.filter((p) => p.verdict === "hit" && matchesPick(p.cardId, b.pick)).length : n
-        if (b.need === "all" ? m === action.count : m >= b.need) bonus.push(...b.actions.map((a) => stampUTriggerHit(stampUTriggerMill(withUTriggerHits(a, n, hitCostSum, forceCritical)))))
+        if (b.need === "all" ? m === action.count : m >= b.need) bonus.push(...b.actions.map((a) => stampUTriggerHit(stampUTriggerMill(withUTriggerHits(a, n, hitCostSum, forceCritical, placed.filter((p) => p.verdict === "hit").map((p) => p.cardId))))))
     }
     return { hit, bonus }
 }
@@ -557,6 +603,105 @@ function uTriggerAfter(ctx: ActionCtx, action: UTriggerAction, progress: UTrigge
             }
         }
     }
-    if (action.xu && action.xu.length > 0) ctx.resolve({ type: "sequence", actions: [{ type: "settleDerived" }, ...action.xu.map(stampUTriggerHit), ...repeatActions] })
+    // 段6：XU は発生源がまだフィールドにいるときだけ行う（SD28-009-4。2026-11-27 ユーザー確認）。
+    // repeat（N3）の分岐は従来どおり stillOnField で包む。入れ子の Uトリガーには外側の startedWaiting を
+    // 運び、派生の解決で場を離れた場合に段1の配置から行わないよう uTriggerStart が読む
+    if (action.xu && action.xu.length > 0 && self !== null && stillOnField(ctx, self, progress)) ctx.resolve({ type: "sequence", actions: [{ type: "settleDerived" }, ...action.xu.map((x) => stampXuOuterStartedWaiting(stampUTriggerHit(x), progress.startedWaiting === true)), ...repeatActions] })
     else if (repeatActions.length > 0) ctx.resolve({ type: "sequence", actions: repeatActions })
+}
+
+// N1（BS30-058-3）：ほかのアルティメットの『アタック時』Uトリガーを借りて、発生源（合体アルティメット）の
+// Uトリガーとして発揮する。借り先はこのアルティメット以外のお互いのフィールドのアルティメット。
+// Lv・【合体時】などの条件は借り元の個体で判定する（Q20507・Q20508）。バトル時のエントリは
+// 『バトル時』を『アタック時』に読み替える確定規則（TIMING_CHART §1.9）により、合体アタック時に選んで
+// その場で発揮する（遅らせない。Q20504）。XUだけのエントリは借りられない（Q20506）。
+// ヒット判定はホスト（発生源）のコストで行う（Q20502）。「アタックごとに1つだけ」（Q20509）は、
+// 借りるエントリ自体が合体アタック時のトリガーであることで満たされる。
+type BorrowUTriggerAction = Extract<EffectAction, { type: "borrowUTrigger" }>
+type BorrowCandidate = { inst: CardInstance; pid: PlayerId; entry: Extract<EffectDef, { kind: "triggered" }> }
+
+export function resolveBorrowUTrigger(ctx: ActionCtx, action: BorrowUTriggerAction): void {
+    const { state, owner, opp, self, sourceName, targetInstanceId, chosenOption } = ctx
+    if (self === null) return
+    const candidates: BorrowCandidate[] = []
+    for (const pid of [owner, opp] as const) {
+        for (const inst of state.players[pid].field.ultimates) {
+            if (inst.instanceId === self.instanceId) continue
+            const level = currentLevel(inst).level
+            for (const effect of getCard(inst.cardId).effects) {
+                if (effect.kind !== "triggered") continue
+                if (effect.trigger !== "onAttack" && effect.trigger !== "onBattleStart") continue
+                if (effect.action.type !== "uTrigger") continue
+                // XUだけ（hit が空）のエントリは借りられない（Q20506）。XUを含む Uトリガーは借りられる
+                if (effect.action.hit.length === 0) continue
+                if (!entryActive(state, pid, inst, effect, level)) continue
+                candidates.push({ inst, pid, entry: effect })
+            }
+        }
+    }
+    if (candidates.length === 0) {
+        log(state, `${sourceName}：借りられるUトリガーがなかった。`)
+        return
+    }
+    // 借りる元のカードを選ぶ（対話で2枚以上あるときだけ聞く。1枚ならそのまま。BS13-049 と同じ形）
+    const uniqueIds = [...new Set(candidates.map((c) => c.inst.instanceId))]
+    if (targetInstanceId === undefined && action.borrowInstanceId === undefined && state.interactiveTargets && uniqueIds.length >= 2) {
+        requestChoice(state, owner, `${sourceName}：借りるUトリガーを選んでください`, uniqueIds, false, { type: "borrowUTrigger" }, self)
+        return
+    }
+    const pickedId = targetInstanceId ?? action.borrowInstanceId ?? uniqueIds[0]!
+    const groups = candidates.filter((c) => c.inst.instanceId === pickedId)
+    if (groups.length === 0) return
+    if (groups.length === 1) {
+        fireBorrowedUTrigger(ctx, self, groups[0]!)
+        return
+    }
+    // 1枚に借りられるエントリが2つ以上あるときは、どのエントリかを選ぶ（対話のときだけ聞く）
+    const labels = borrowUTriggerLabels(groups)
+    if (chosenOption !== undefined) {
+        const picked = groups[labels.indexOf(chosenOption)]
+        if (picked) fireBorrowedUTrigger(ctx, self, picked)
+        return
+    }
+    if (state.interactiveTargets) {
+        requestChoice(state, owner, `${sourceName}：${getCard(groups[0]!.inst.cardId).name}のどのUトリガーを借りますか？`, [], false, { type: "borrowUTrigger", borrowInstanceId: pickedId }, self, "option", labels)
+        return
+    }
+    fireBorrowedUTrigger(ctx, self, groups[0]!)
+}
+
+// 1枚の借り先にある複数エントリの選択肢。Lvで区別できなければ「効果N」にする
+// （BS13-049 の borrowOptionLabels と同じ考え方）
+function borrowUTriggerLabels(groups: BorrowCandidate[]): string[] {
+    const bases = groups.map((g) => {
+        const lv = g.entry.levels
+        return lv === null || lv === undefined ? "Uトリガー" : `Uトリガー（Lv${lv.join("・")}）`
+    })
+    if (new Set(bases).size === bases.length) return bases
+    return groups.map((_, i) => `効果${i + 1}`)
+}
+
+function fireBorrowedUTrigger(ctx: ActionCtx, host: CardInstance, candidate: BorrowCandidate): void {
+    const { state, owner } = ctx
+    const lender = candidate.inst
+    const ut = candidate.entry.action
+    if (ut.type !== "uTrigger") return
+    log(state, `${state.players[owner].name}は${ctx.sourceName}の効果として、${getCard(lender.cardId).name}のUトリガーを借りて発揮した。`)
+    // 借りた Uトリガーをホストのものとして解決する（self＝ホスト。ヒット判定はホストのコスト、
+    // 置くのはホストの持ち主の相手のデッキ、ヒット効果の「自分」はホストの持ち主）。
+    // hitOncePerGameByName の記録だけ、借り元のカード名・持ち主で取る
+    ctx.resolve(
+        {
+            type: "uTrigger",
+            count: ut.count,
+            hit: ut.hit,
+            ...(ut.hitBonus !== undefined ? { hitBonus: ut.hitBonus } : {}),
+            ...(ut.xu !== undefined ? { xu: ut.xu } : {}),
+            ...(ut.hitOncePerGameByName === true
+                ? { hitOncePerGameByName: true as const, oncePerGameName: getCard(lender.cardId).name, oncePerGameOwner: candidate.pid }
+                : {}),
+            ...(ut.uTriggerRepeatCount !== undefined ? { uTriggerRepeatCount: ut.uTriggerRepeatCount } : {}),
+        },
+        { self: host },
+    )
 }

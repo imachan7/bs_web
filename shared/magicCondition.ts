@@ -10,9 +10,17 @@ import { ownFieldSymbolColors } from "./cost"
 export function magicConditionFailure(board: Board, owner: PlayerId, cond: MagicCondition): string | null {
     const field = board.players[owner].field
     if ("ownFamilyCountAtLeast" in cond) {
-        const { family, count } = cond.ownFamilyCountAtLeast
-        const total = countSpiritsWeighted(board, owner, owner, (s) => spiritHasFamily(board, owner, s, family), "magic")
-        return total < count ? `系統「${family}」を持つスピリットが${count}体未満` : null
+        const { family, count, kinds } = cond.ownFamilyCountAtLeast
+        const total = countSpiritsWeighted(
+            board,
+            owner,
+            owner,
+            (s) => spiritHasFamily(board, owner, s, family),
+            "magic",
+            kinds !== undefined ? { kinds } : undefined,
+        )
+        const kindName = kinds?.length === 1 && kinds[0] === "ultimate" ? "アルティメット" : "スピリット"
+        return total < count ? `系統「${family}」を持つ${kindName}が${count}体未満` : null
     }
     if ("ownFieldHasMinSymbolSpirit" in cond) {
         const min = cond.ownFieldHasMinSymbolSpirit

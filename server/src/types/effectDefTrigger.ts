@@ -70,6 +70,8 @@ export type EffectDefTrigger =
               | { ownHandAtLeast: number } // 発火しないので確認も出ない
               | { bothFieldsHaveMinBpSpirit: number } // 両陣営のフィールドにそれぞれ実効BPがこの値以上のスピリットがいる
               | { battleOpponentMatches: ResolvedTargetFilter } // いま成立しているバトルの、発生源がアタッカーならブロッカー・ブロッカーならアタッカーが絞り込みに合う（AuraCondition 側は発生源でなく持ち主から見た相手側で引く）
+              | { blockedByDirectedTarget: true } // onBlocked 限定。このブロックが指定アタックの指定先によるもの。単独でも battleOpponentMatches と組み合わせても効く（判定は条件の分岐の連なりより前で独立に行う。指定の事実は fireTrigger の引数で運ぶ）
+              | { blockedByDirectedTarget: true; battleOpponentMatches: ResolvedTargetFilter } // 同上＋バトル相手が絞り込みに合う（BS30-X01-2 後半）
               | { requirePrevAttackerCombined: true } // ターン開始でリセット
               | { ownLifeAtMost: number } // 自分のライフ
               | { selfSummonedByFushi: true } // onSummon 限定
@@ -188,7 +190,9 @@ export type EffectDefTrigger =
     | {
           id: string
           kind: "freeSummonFromHandOnOwnSummoned" // 手札にあるこのカード自身の効果（「できる」＝任意）。きっかけの召喚の『召喚時』と同じ列に並ぶ。召喚条件は召喚の直前に判定する（ULTIMATE_PLAN A2）。同名が複数あれば1枚ずつ（Q19150）
-          when: "ultimateSummoned" | "shoraiSummoned" // ultimateSummoned＝自分のアルティメットが召喚されたとき／shoraiSummoned＝【招雷】で自分のスピリットが召喚されたとき
+          when: "ultimateSummoned" | "shoraiSummoned" | "braveSummoned" // ultimateSummoned＝自分のアルティメットが召喚されたとき／shoraiSummoned＝【招雷】で自分のスピリットが召喚されたとき／braveSummoned＝自分のブレイヴが召喚されたとき（合体した状態・スピリット状態のどちらも。BS30-X02-1）
+          familyFilter?: FamilyFilter // when:"braveSummoned" 用。召喚されたブレイヴの系統の絞り込み（配列＝OR）
+          cost?: number // 指定時は有償版：そのコストとして召喚できる（軽減はさらに効く。Q5251）。省略時はコストを支払わずに召喚できる
           levels: null
       }
     | {
@@ -241,6 +245,7 @@ export type EffectDefTrigger =
           id: string
           kind: "fieldEvent"
           event: FieldEvent // 既存のFieldEventを流用
+          keyword?: Keyword // 【連鎖】等のラベル（spiritHasLabeledKeyword が読む。BS30-017-2）
           levels: number[] | null
           vanishedBy?: "ownerAction" // anySpiritVanished 限定。消滅した個体の持ち主自身の行動（コストの支払い・自分の効果によるコア除去）による消滅だけ。維持コア割れ・相手の効果による消滅は含まない
           perDestroyed?: true // ownSpiritDestroyed | opponentSpiritDestroyed | anySpiritVanished 限定。同時破壊でも破壊体数ぶん発火（「1体につき」「すべて」用）。省略時は同時破壊グループにつき1回＝Q22359
@@ -269,6 +274,7 @@ export type EffectDefTrigger =
           subjectRefreshed?: true // そのイベントの時点の状態
           subjectReceivesBpPlus?: true // 期間つき・常時・自身の効果を問わない（receivesBpPlus）
           subjectMinCost?: number // イベントの主体のコスト
+          subjectUnderCardsMin?: number // イベントの主体が離れる直前に下にあったカードの枚数（eventInfo.underCardsAtLeave で判定。013-1）
           subjectOriginalNexus?: true // 本来はネクサスのカード（スピリットとして扱われているネクサス）
           subjectDifferentNameFromSelf?: true // 主体が発生源と異なるカード名のときのみ
           subjectTeamFilter?: string // CardData.team
@@ -411,6 +417,7 @@ export type EffectDefTrigger =
           // false＝回復／true＝疲労。toHand＝場に残らず手札へ（コアはリザーブへ）。braveStay 指定時は合体していたブレイヴを確認なしで指定状態のまま残す。省略時は detachBravesOnLeave へ
           cost?: {
               returnSelfToHand?: true // 発生源自身を手札に戻すことがコスト。発生源が破壊待機中（同時破壊）でも払える（Q2814）。同時に破壊された2体目以降は1回しか払えない（groupOnce）
+              returnCombinedBraveToHand?: true // 発生源のブレイヴ（このホストと合体中）を手札に戻すことがコスト（BS30-063【合体時】）。発生源は合体中ブレイヴの走査から引数で渡る。合体が解けていれば支払い不可＝不発
               exhaustSelf?: true // 疲労済みなら支払えず不発
               sourceCoresToTrash?: number // 足りなければ支払い不可＝不発
               keepOneCoreRestToTrash?: boolean // 自身のコアを1個だけ残し、残りをトラッシュへ
@@ -431,6 +438,7 @@ export type EffectDefTrigger =
               millSelfCount?: number // 自分のデッキを上からこの枚数だけ無条件に破棄
               opponentMillCount?: number // 相手のデッキを上からこの枚数だけ破棄する（相手のデッキが足りなければ払えない。BS26-040）
               opponentUltimateCoreOneToReserve?: true // 相手のアルティメット1体（コアのあるもの）のコア1個を相手のリザーブに置く（持ち主が選ぶ。BS26-009）
+              opponentHandDiscardRandomOne?: true // 相手の手札1枚を内容を見ないで選んで破棄する（BS30-035）。相手の手札が無い・破棄できない・手札が効果を受けないなら支払い不可＝不発
               exhaustOwnSameFamilyOne?: true // このスピリット自身の系統と一致する、自身以外の持ち主のフィールドの回復状態スピリット1体
               opponentLifeOneToTrash?: true // 相手のライフが0なら不発。結果0になれば持ち主の勝利が決まる
               discardOwnBurst?: true // 自分のバースト1つを破棄することがコスト

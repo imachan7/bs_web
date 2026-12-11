@@ -290,11 +290,15 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "triggerSuppression" // 相手のスピリットの指定トリガーを発揮させない
+          kind: "triggerSuppression" // 指定トリガーを発揮させない。既定は発生源の持ち主の相手だけ（古代闘技場Lv2）
           levels: number[] | null
           trigger: TriggerEvent
           phase?: Phase
-          turn?: "own" | "opponent"
+          turn?: "own" | "opponent" // 発生源の持ち主とターンプレイヤーの関係（affectedSide とは別物）
+          affectedSide?: "opponent" | "both" // 止める範囲。省略時は "opponent"（相手だけ）。"both" は両陣営（BS30-015-2）
+          kinds?: ("spirit" | "brave" | "ultimate" | "nexus")[] // 止める対象のカテゴリ（『このスピリットの召喚時』は ["spirit"]）。省略時は種別不問（従来どおり）
+          keyword?: Keyword // 【連鎖】の印（condition の条件無視が効く）
+          condition?: { ownColorSymbolsAtLeast: { color: Color; count: number } } // 【連鎖】の条件。isTriggerSuppressed の中で ownColorSymbolsMet で見る（entryActive は広げない。#935 論点2）
       }
     | {
           id: string
@@ -442,8 +446,9 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "immunityGrant" // target:"self"は発生源自身だけが受けない
+          kind: "immunityGrant" // target:"self"は発生源自身だけが受けない。whileCombined のブレイヴでは合体先ホストに寄せる（BS30-055-3）
           levels: number[] | null
+          whileCombined?: true // 【合体時】限定。合体中のブレイヴが発生源になり、target:"self" はホストを指す
           target: "ownAll" | "self"
           familyFilter?: FamilyFilter
           includeSelf?: boolean // familyFilterに関わらず発生源自身も対象に含む
@@ -477,6 +482,7 @@ export type EffectDefContinuous =
           kind: "summonConditionIgnore"
           levels: number[] | null
           colorFilter?: Color
+          familyFilter?: FamilyFilter // 対象カードが持つ系統（BS30-041-2。系統「竜人」のアルティメットカードだけ）
           maxPrintedCost?: number // カードに書かれたコストがこの値以下のものだけ（Q19191・Q19197。効果でコストが変わっていても印刷のコストで見る）
           burstOnly?: true // 指定時はバースト効果による召喚（from === "burst"）のときにだけ効く（BS28-066）
       }
@@ -495,7 +501,9 @@ export type EffectDefContinuous =
           id: string
           kind: "ultimateSymbolAs"
           levels: number[] | null
+          whileCombined?: true // 【合体時】限定（CP14-X17-3。continuous.ts の entryActive が見る）
           familyFilter?: FamilyFilter // 省略＝自分のアルティメットすべて（P14-X02）
+          colorFilter?: Color // 対象のアルティメットの色。省略＝すべての色（BS30-041-3「自分の赤のアルティメット」）
           color: Color
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS28-063）
       }
@@ -566,11 +574,12 @@ export type EffectDefContinuous =
     | {
           id: string
           kind: "bpAs"
-          levels: number[] | null
+          levels: number[] | null // 発生源のレベル
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileCombined?: true
-          target: "ownSpiritsByFamily" // 現状これだけ対応
-          familyFilter: FamilyFilter
+          target: "ownSpiritsByFamily" | "allUltimates" // allUltimates＝お互いのアルティメットすべて（BS30-X03-2。相手側は【装甲】等の判定を通す）
+          familyFilter?: FamilyFilter // ownSpiritsByFamily のときだけ
+          targetLevels?: number[] // 対象の現在レベルがこのどれかのときだけ置き換える（「Lv3/Lv4/Lv5BPを1000にする」は [3,4,5]。Lv6 は変えない）
           amount: number
       }
     | {
@@ -638,6 +647,7 @@ export type EffectDefContinuous =
           color?: Color
           condition?: { ownBurstSet: true } // 自分のバーストがセットされている間だけ（BS28-043-3。symbolAddGrant の condition と同じ形）
           summonReductionOnly?: true // 召喚の軽減計算の間だけ。ライフダメージ等の他のシンボル参照には効かない（2026-09-02確認）
+          summonedPick?: CardPick // 召喚するカードの絞り込み（BS30-068-1。summonReductionOnly と併用し、pick に合うカードを召喚するときだけ固定する。刻印に pick を持たせ、軽減計算が召喚中のカードを引数で渡して照合する。pick が無い既存 entry は従来どおりスピリットカードの召喚でのみ読む）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
@@ -678,7 +688,7 @@ export type EffectDefContinuous =
               trigger: TriggerEvent
               action: EffectAction
               oncePerTurn?: true // 付与された個体ごとにターンに1回だけ（BS29-X01。Q5189）。記録は受け手個体の triggeredUsedTurn に付与エントリの id で乗せる（logic/triggers.ts の collectGrantedTriggerActions）。確認式で、断ったら消費しない
-              condition?: { targetMaxCost: number } | { targetMaxBp: number } | "selfWasAttacker" // targetMaxBp は onBattleEnd 用。selfWasAttacker は付与された個体自身がこのバトルのアタッカーだったときだけ発火（BS14-032）
+              condition?: { targetMaxCost: number } | { targetMaxBp: number } | "selfWasAttacker" | "selfDestroyedByOpponent" // targetMaxBp は onBattleEnd 用。selfWasAttacker は付与された個体自身がこのバトルのアタッカーだったときだけ発火（BS14-032）。selfDestroyedByOpponent は onDestroy 限定で、相手によって破壊されたときだけ発火（バトルのBP比較も含む。triggered.condition の同名軸と同じ判定。BS30-028-1）
               keywordBody?: Keyword // この誘発がキーワードの本体（【聖命】等）。同じキーワードは重ねて持っても1回なので、元から持つ個体には付けず、付与が重なっても1回
           } // 付与される誘発効果（levelsは常に有効扱い）
           lendFrom?: "sourceBraves" | "self" // granted.action のかわりに、ブレイヴが持つ onAttack＋whileCombined のエントリすべてを与える。sourceBraves＝発生源に合体しているブレイヴ（BS23-031）、self＝付与された個体自身（BS23-044）。2026-11-08 ユーザー決定：『合体アタック時』と【合体時】『アタック時』を区別しない。granted.action は使われない

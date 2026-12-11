@@ -109,12 +109,25 @@ export function blockDestroyTolls(board: Board, attackerInst: CardInstance | und
     )
 }
 
+// 記録の中の blockCost destroyOwnSpirit（combinedOnly / includeUltimates を読む用。無いときは undefined）
+type BlockDestroyCost = Extract<TimedRecord["content"][number], { type: "blockCost" }>
+export function blockDestroyCostOf(rec: TimedRecord): BlockDestroyCost | undefined {
+    return rec.content.find((c): c is BlockDestroyCost => c.type === "blockCost" && c.cost === "destroyOwnSpirit")
+}
+
 // blockCost destroyOwnSpirit で破壊できるスピリット。破壊はアタッカー側の効果なので、【装甲】などで効果を受けない個体は選べず、
-// 1体もいなければブロックできない（BS22-X02 Q4430〜Q4432）。選ぶのは防御側で効果の対象指定ではないので scope は area とした
+// 1体もいなければブロックできない（BS22-X02 Q4430〜Q4432）。選ぶのは防御側で効果の対象指定ではないので scope は area とした。
+// combinedOnly＝合体しているものだけ（X05-2）。includeUltimates＝アルティメットも候補に入れる（X05-2）
 export function blockDestroyCandidates(board: Board, blockerPid: PlayerId, blockerInstanceId: string, rec: TimedRecord): CardInstance[] {
-    return board.players[blockerPid].field.spirits.filter(
+    const cost = blockDestroyCostOf(rec)
+    const pool =
+        cost?.includeUltimates === true
+            ? [...board.players[blockerPid].field.spirits, ...board.players[blockerPid].field.ultimates]
+            : board.players[blockerPid].field.spirits
+    return pool.filter(
         (sp) =>
             sp.instanceId !== blockerInstanceId &&
+            (cost?.combinedOnly !== true || instIsCombined(sp)) &&
             boardResistanceAgainst(board, blockerPid, sp, {
                 op: "destroy",
                 scope: "area",

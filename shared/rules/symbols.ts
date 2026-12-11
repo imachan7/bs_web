@@ -1,6 +1,7 @@
 // シンボルの数と色（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 
 import type {
+    CardData,
     CardInstance,
     Color,
     PlayerId,
@@ -8,7 +9,7 @@ import type {
 } from "../../server/src/type"
 import type { Board, BoardPlayer } from "../board"
 import { card } from "../cardDb"
-import { battlers } from "./level"
+import { battlers, cardMatchesSummonPick } from "./level"
 
 // ---- シンボル ----
 
@@ -28,14 +29,25 @@ export function grantedColorsOf(inst: CardInstance): Color[] {
 // 受けた個体は固定値だけを持つ。追加・失う・ブレイヴのシンボルは効かない（公式のルール改定で「シンボル2つに固定する」へ
 // 表記変更。固定の後に1つ加えても2つのまま。2026-09-25 ユーザー確認。BRAVE.md §12 の3 もこの一般則の1例）。
 // 複数の固定が重なったときは期間つき＞継続の順で1つだけ見る（発揮順は見ていない）
-function fixedSymbolsOf(inst: CardInstance, forSummon: boolean): Color[] | undefined {
-    return (forSummon ? inst.symbolsForSummonReduction : undefined) ?? inst.timedSymbolsOverride ?? inst.symbolsOverrideContinuous
+function fixedSymbolsOf(inst: CardInstance, forSummon: boolean, summonedCard?: CardData): Color[] | undefined {
+    // 召喚の軽減計算の間だけの刻印（symbolFix summonReductionOnly）。
+    // pick がある刻印は召喚中のカードが pick に合うときだけ固定する（BS30-068-1。召喚中のカードは
+    // 軽減計算から引数で渡る）。pick が無い既存の刻印は従来どおりスピリットカードの召喚でのみ読む
+    // （summonedCard を渡さない直接の呼び出しは従来の forSummon の意味のまま）
+    const stamp = forSummon ? inst.symbolsForSummonReduction : undefined
+    if (stamp !== undefined) {
+        const applies = stamp.pick !== undefined
+            ? summonedCard !== undefined && cardMatchesSummonPick(summonedCard, stamp.pick)
+            : summonedCard === undefined || summonedCard.type === "spirit"
+        if (applies) return stamp.symbols
+    }
+    return inst.timedSymbolsOverride ?? inst.symbolsOverrideContinuous
 }
 
 // 個体が持つシンボルの色の列。timedSymbolLoss（指定色を1つ失う）は持っている色だけ減る（持たなければ無変化）。
 // ダブルハートの timedExtraSymbols は色を持たない数だけの加算なので、呼び出し側で足す
-function symbolsOf(inst: CardInstance, forSummon = false): { symbols: SymbolMark[]; fixed: boolean } {
-    const fixed = fixedSymbolsOf(inst, forSummon)
+function symbolsOf(inst: CardInstance, forSummon = false, summonedCard?: CardData): { symbols: SymbolMark[]; fixed: boolean } {
+    const fixed = fixedSymbolsOf(inst, forSummon, summonedCard)
     if (fixed) return { symbols: [...fixed], fixed: true }
     // 合体しているブレイヴのシンボルが加わる（BRAVE.md §3）。混色でも合成するだけ（§12.2）
     const symbols = [
@@ -94,9 +106,10 @@ export function instanceSymbolCount(inst: CardInstance): number {
 // 軽減計算用：プレイヤーのフィールドにある指定色シンボルの数を数える。
 // timedExtraSymbols（ダブルハート）は「持っているシンボルと同じ色を1つ追加」の簡略化として、
 // そのインスタンスが元々colors該当のシンボルを持つ場合にのみ加算する
-// forSummon: スピリット召喚の軽減計算から呼ばれたか。true のときだけ
-// symbolsForSummonReduction（BS11-039 天使ティアエル＝召喚の軽減の間だけ黄3つ）を使う
-export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummon = false, skipGranted = false): number {
+// forSummon: 召喚の軽減計算から呼ばれたか。true のときだけ
+// symbolsForSummonReduction（BS11-039 天使ティアエル＝召喚の軽減の間だけ黄3つ）を使う。
+// summonedCard は召喚中のカード（pick つきの刻印の照合用。BS30-068-1）
+export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummon = false, skipGranted = false, summonedCard?: CardData): number {
     let count = 0
     const all = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses]
     for (const inst of all) {
@@ -104,7 +117,7 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
         // colorless（器S）：色とシンボルを無いものとして扱う個体は軽減の数からまるごと飛ばす
         // （BS13-011/015/052。docs/design/BS13_PLAN.md §1 #10）
         if (inst.colorless) continue
-        const { symbols: cardSymbols, fixed } = symbolsOf(inst, forSummon)
+        const { symbols: cardSymbols, fixed } = symbolsOf(inst, forSummon, summonedCard)
         // 「このスピリットは◯色のスピリットとしても扱う」（colorAs / timedColors）を持つ個体は、
         // **そのシンボルを付与色のシンボルとしても数える**（2026-08-20 ユーザー確認）。
         // 元の色を失うわけではないので、緑1シンボルの個体が白としても扱われるなら
@@ -128,14 +141,14 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
 
 // 軽減計算用：「◯色としても扱う」を持つ個体のシンボルを、1つずつ「満たせる色の集合」にして返す。
 // 1つのシンボルで軽減シンボル複数は満たせないので、countSymbols(skipGranted) と対にして、どの色に当てるかは呼び出し側が最適に割り当てる
-export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false): SymbolMark[][] {
+export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summonedCard?: CardData): SymbolMark[][] {
     const units: SymbolMark[][] = []
     for (const inst of [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses]) {
         if (inst.colorless) continue
         const granted = grantedColorsOf(inst)
         const ultimateAs = inst.ultimateSymbolAsContinuous ?? []
         if (granted.length === 0 && ultimateAs.length === 0) continue
-        const { symbols, fixed } = symbolsOf(inst, forSummon)
+        const { symbols, fixed } = symbolsOf(inst, forSummon, summonedCard)
         const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0
         // 極のシンボルは colorAs 系の付与では極のまま（極の枠にしか使えない）。ultimateSymbolAs だけが色としても数える
         const unit = (sym: SymbolMark): SymbolMark[] => (sym === "ultimate" ? [sym, ...ultimateAs] : [sym, ...granted])

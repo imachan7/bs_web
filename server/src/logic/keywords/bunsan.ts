@@ -10,6 +10,7 @@ import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from 
 import { currentLevel, findBattler, getCard } from "../GameState"
 import { bravesOf, combinedBraveEntryOk, effectActiveAtLevel, hostKindOf, instEffectsSuppressed, instIsCombined, timedKeywords } from "../../../../shared/rules"
 import { noteCoverage } from "../../../../shared/coverage"
+import { combinedGateOk } from "../../../../shared/rules/effectStop"
 
 export interface BunsanBest {
     count: number
@@ -41,7 +42,7 @@ function bunsanCountOf(state: GameState, pid: PlayerId, inst: CardInstance): Bun
     for (const e of getCard(inst.cardId).effects) {
         if (e.kind !== "keyword" || e.keyword !== "bunsan") continue
         if (e.outsideFieldOnly === true) continue
-        if (e.whileCombined === true && !instIsCombined(inst)) continue
+        if (!combinedGateOk(state, pid, inst, e)) continue
         if (!combinedBraveEntryOk(inst, e)) continue
         if (!effectActiveAtLevel(e.levels, level)) continue
         const n = e.count ?? 1

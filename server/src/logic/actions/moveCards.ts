@@ -31,6 +31,25 @@ import { lastMovedOf, recordMoved } from "../record"
 
 type MoveCards = Extract<EffectAction, { type: "moveCards" }>
 
+// F1（BS30-040-1）：色が互いに異なるカードを1枚ずつ選ぶ。選んだカードの集まりに、互いに違う色を
+// 1つずつ割り当てられるか（二部マッチング。最大6枚×6色なので総当たりで足りる）を見るだけにし、
+// 「担当」は保存しない（#933 承認）。色は印刷の色（getCard(id).colors）。色を持たないカードは割り当てられない
+function distinctColorsAssignable(ids: string[]): boolean {
+    const ordered = [...ids].sort((a, b) => getCard(a).colors.length - getCard(b).colors.length)
+    const used = new Set<Color>()
+    const dfs = (i: number): boolean => {
+        if (i >= ordered.length) return true
+        for (const c of getCard(ordered[i]!).colors) {
+            if (used.has(c)) continue
+            used.add(c)
+            if (dfs(i + 1)) return true
+            used.delete(c)
+        }
+        return false
+    }
+    return dfs(0)
+}
+
 function zoneOf(player: PlayerState, from: MoveCards["from"]): string[] {
     return from === "hand" ? player.hand : from === "deck" ? player.deck : player.trashCards
 }
@@ -202,7 +221,7 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
     const player = state.players[pid]
     const card = getCard(cardId)
     const fieldCores = costSpendableField(state, pid)
-    if (action.dest === "summon") return action.pay === "cost" ? player.reserve + fieldCores >= summonMinCores(state, pid, card) + effectiveCost(state, pid, card, false, [], soryo, action.from === "hand") + summonVoidToll(state, card) : canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card), true)
+    if (action.dest === "summon") return action.pay === "cost" ? player.reserve + fieldCores >= summonMinCores(state, pid, card) + effectiveCost(state, pid, card, false, [], soryo, action.from === "hand", false, action.from === "deck" || action.from === "revealed" ? "deck" : undefined) + summonVoidToll(state, card) : canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card), true)
     if (action.dest === "cast") return action.pay === "cost" ? canPayMagicCost(state, pid, effectiveCost(state, pid, card)) : true
     if (action.pay === "fieldCoresOnly") return fieldCoresSpendable(state, pid).reduce((sum, x) => sum + x.max, 0) >= effectiveCost(state, pid, card)
     return player.reserve >= summonMinCores(state, pid, card)
@@ -437,7 +456,9 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
         (j) =>
             (action.costBudget === undefined || getCard(zone[j]!).cost <= action.costBudget) &&
             (action.dest !== "summon" || (action.pay !== "cost" ? canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true) : affordable(state, pid, action, zone[j]!, viaSoryo(action)))) &&
-            (!(action.dest === "cast" && action.pay === "cost") || affordable(state, pid, action, zone[j]!)),
+            (!(action.dest === "cast" && action.pay === "cost") || affordable(state, pid, action, zone[j]!)) &&
+            // F1：既に送ったカードと合わせて色の割り当てが存在する候補だけ（担当は保存しない）
+            (action.pick?.distinctColors !== true || distinctColorsAssignable([...done, zone[j]!])),
     )
     if ((action.count !== "all" && action.count <= 0) || choosable.length === 0) {
         end()
@@ -525,8 +546,8 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
             frame: (a) => ({ kind: "action" as const, selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: a }),
         })
     }
-    // 通常のコストを支払う召喚は、リザーブとフィールドのコアで払えるカードに限る（支払い方は revealApplyOne が置くコアの待ちで聞く）
-    const payable = (id: string): boolean => action.pay !== "cost" || (dest !== "summon" && dest !== "summonOrPlace") || summonPayPlan(state, owner, summonMinCores(state, owner, getCard(id)) + effectiveCost(state, owner, getCard(id), false, [], false, false) + summonVoidToll(state, getCard(id))) !== null
+    // 通常のコストを支払う召喚は、リザーブとフィールドのコアで払えるカードに限る（支払い方は revealApplyOne が置くコアの待ちで聞く）。公開中の札はデッキ出どころ（F2）
+    const payable = (id: string): boolean => action.pay !== "cost" || (dest !== "summon" && dest !== "summonOrPlace") || summonPayPlan(state, owner, summonMinCores(state, owner, getCard(id)) + effectiveCost(state, owner, getCard(id), false, [], false, false, false, "deck") + summonVoidToll(state, getCard(id))) !== null
     // 召喚を禁じられているカード（コストを支払わなければ召喚できない等）は対象にできない＝候補に入れず、残りのカードとして後の手順へ回る
     const summonable = (id: string): boolean =>
         (dest !== "summon" && dest !== "summonOrPlace") ||
@@ -830,7 +851,9 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     const chooser = action.chooserIsTarget ? zonePid : owner
     const toDeck = action.dest === "deckTop" || action.dest === "deckBottom"
     const all = moveCardCandidates(state, owner, action, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId)
-    const choosable = (exclude: number[]): number[] => all.filter((j) => !exclude.includes(j))
+    // F1：exclude＝既に選んだ位置。候補は、既に選んだカードと合わせて色の割り当てが存在するものだけ
+    const choosable = (exclude: number[]): number[] =>
+        all.filter((j) => !exclude.includes(j) && (action.pick?.distinctColors !== true || distinctColorsAssignable([...exclude, j].map((k) => zone[k]!))))
     // 召喚・配置・使用と、手札の破棄（旧 discardSelfChoose：選んだ1枚をその場で捨ててから次を聞く）は1枚ずつ送る
     if (action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast" || action.dest === "exMark" || (action.from === "hand" && action.dest === "trash")) {
         moveOneAtATime(ctx, action, all)
@@ -982,6 +1005,17 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         return
     }
     // 非対話（テスト・AI）と選ぶ余地が無いとき：末尾（新しい方）から。既に選んだぶんが先
+    // F1：まとめて取ると、個々には割り当て可でも全体で不可になる組み合わせが入るため、候補を
+    // 1枚ずつ割り当て可否を見ながら積む（自動選択も同じ判定を通す。#933 承認）
+    if (action.pick?.distinctColors === true) {
+        const taken: number[] = [...picked]
+        for (const j of candidates.reverse()) {
+            if (taken.length >= count) break
+            if (distinctColorsAssignable(taken.map((k) => zone[k]!).concat(zone[j]!))) taken.push(j)
+        }
+        finish(taken)
+        return
+    }
     finish([...picked, ...candidates.reverse().slice(0, count - picked.length)])
 }
 

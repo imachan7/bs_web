@@ -9,7 +9,7 @@ import type { CardPick } from "../server/src/types/effectAction"
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
-import { noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers } from "./rules"
+import { noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers } from "./rules"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
 // 走査し、レベル有効な costMod のうち条件（colorFilter・cardType・side・phaseTurn。すべて省略時は
@@ -285,7 +285,6 @@ export function hasMagicRestriction(
                 if (effect.kind !== "magicRestriction") continue
                 if (effect.restriction !== restriction) continue
                 if (handIgnoresBan(board, usingPid, fromHand, ownerPid, card(source.cardId).type)) continue
-                if (effect.whileCombined === true && !instIsCombined(source)) continue
                 if (!entryActive(board, ownerPid, source, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
@@ -558,6 +557,7 @@ export function costSetOverride(
     pid: PlayerId,
     cardData: CardData,
     fromHand = true,
+    origin?: "deck", // デッキ（オープン中を含む）から出すときだけ "deck"。fromHand と同時に指定しない（F2。BS30-005-1）
 ): number | undefined {
     let result: number | undefined
     // BS10-059：手札にあるこのスピリットカード自身の効果（scope:"self"）。effectSourcesでは拾えないため
@@ -606,6 +606,12 @@ export function costSetOverride(
             const { family, count } = effect.condition.ownFamilyCountAtLeast
             if (board.players[pid].field.spirits.filter((s) => matchesFamilyFilter(board, pid, s, family)).length < count) continue
         }
+        // BS30-020-1：自分の指定色のスピリットがいる間だけ。色で数える（シンボル追加だけの
+        // ウバタマンは青のスピリットではない。Q5213）。reductionGrant の同名軸と同じ数え方
+        if (effect.condition !== undefined && "ownColorSpiritsAtLeast" in effect.condition) {
+            const { color, count } = effect.condition.ownColorSpiritsAtLeast
+            if (board.players[pid].field.spirits.filter((s) => instHasColor(s, color)).length < count) continue
+        }
         noteCoverage(effect, "costMod")
         const selfSetTo = effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo
         if (result === undefined || selfSetTo < result) result = selfSetTo
@@ -613,7 +619,7 @@ export function costSetOverride(
     // handCostSetForPid：手札のカードだけ（両陣営に掛かる＝timedEffect side:"both"）
     if (fromHand) {
         for (const r of timedPlayerRules(board, pid)) {
-            if (r.type === "handCostSetForPid" && (result === undefined || r.value < result)) result = r.value
+            if (r.type === "handCostSetForPid" && (r.color === undefined || cardData.colors.includes(r.color)) && (r.cardType === undefined || cardData.type === r.cardType) && (result === undefined || r.value < result)) result = r.value
             if (r.type === "summonCostSetOnceForPid" && cardData.type === r.cardType && cardData.name.includes(r.nameContains)) {
                 const value = board.players[pid].life
                 if (result === undefined || value < result) result = value
@@ -643,6 +649,11 @@ export function costSetOverride(
             if (effect.keywordFilter !== undefined && !hasKeyword(cardData.cardId, effect.keywordFilter)) continue
             if (effect.colorFilter !== undefined && !cardData.colors.includes(effect.colorFilter)) continue
             if (effect.fromHandOnly && !fromHand) continue
+            // F2（BS30-005-1）：zones の絞り。出どころを手札／デッキ（オープン中を含む）／それ以外として照らす
+            if (effect.zones !== undefined) {
+                const zone = fromHand ? "hand" : origin === "deck" ? "deck" : "other"
+                if (zone === "other" || !effect.zones.includes(zone)) continue
+            }
             if (effect.costFilter !== undefined && !matchesCostFilter(cardData.cost, effect.costFilter)) continue
             // BS07女帝ペンプレスLv2-3：手札のカード名に「ペンタン」を含むスピリットカードのみ
             if (effect.nameContains !== undefined && !cardData.name.includes(effect.nameContains)) continue
@@ -767,18 +778,6 @@ function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData
 // noReductionOpponent（イワトビペンタン）が有効なマジックは軽減シンボルによる軽減自体ができない
 // kind:"symbolWhenSummoning"（26系RDB01-030「自分がコスト7以上で【イエローライズ】を持つスピリットカードを召喚する時、
 // このスピリットに黄シンボル1つを追加する」）。召喚するカードによって変わるので、盤面のシンボルでなく軽減計算で足す
-export function cardMatchesSummonPick(c: CardData, pick: CardPick): boolean {
-    if (pick.cardType !== undefined && !([] as string[]).concat(pick.cardType).includes(c.type)) return false
-    if (pick.family !== undefined && !([] as string[]).concat(pick.family as string | string[]).some((f) => (c.family ?? []).includes(f))) return false
-    if (pick.cost !== undefined && !matchesCostFilter(c.cost, typeof pick.cost === "number" ? { min: pick.cost, max: pick.cost } : pick.cost)) return false
-    if (pick.color !== undefined && !([] as Color[]).concat(pick.color).some((col) => cardHasColor(c, col))) return false
-    if (pick.nameIncludes !== undefined && !c.name.includes(pick.nameIncludes)) return false
-    if (pick.team !== undefined && !cardHasTeam(c, pick.team)) return false
-    if (pick.vanilla && !isVanillaCard(c)) return false
-    if (pick.costIn !== undefined && !pick.costIn.includes(c.cost)) return false
-    return true
-}
-
 // 召喚するカードに対して有効な symbolWhenSummoning エントリ（件数は count×追加先の数）
 function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData): { color: Color | "summoned" | Color[]; n: number }[] {
     const out: { color: Color | "summoned" | Color[]; n: number }[] = []
@@ -856,6 +855,8 @@ export function effectiveCost(
     // 手札以外（トラッシュの【不死】・デッキ・バースト等）から出すときは false。既定は手札
     fromHand = true,
     forceFullReduction = false, // 「軽減をすべて満たしたものとして扱う」（kind:"summonPayOff" treatAs:"fullReduction"）
+    origin?: "deck", // デッキ（オープン中を含む）から出すときだけ "deck"。fromHand と同時に指定しない（F2。BS30-005-1）
+    costOverride?: number, // 総コストの置き換え（「コスト◯として召喚できる」。BS30-X02-1）。costMod mode:"set" と同じく①総コスト決定の値で、軽減はさらに効く
 ): number {
     // マジック無償化（薔薇人バロッサ）：相手フィールドに noFreeCastOpponent（力奪う凱旋門Lv2）が
     // なければコスト0（costModも無視。他の軽減とは独立した完全無償化）。
@@ -873,7 +874,7 @@ export function effectiveCost(
     // コスト置換（BS05パントマイスター／ゴッドスピード等「コストを◯にする」）は①で総コストを決めるだけなので、
     // **置換したコストからさらに軽減できる**（2026-09-16 ユーザー確定。以前は置換すると軽減を一切適用しなかった）
     // 軽減の前に足すコスト増（beforeReduction:true。「コスト+1する」＝軽減で打ち消せる。BS15共通器：虚神）
-    const baseCost = Math.max(0, (selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand))
+    const baseCost = Math.max(0, (costOverride ?? selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand, origin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand))
     const totalCost = baseCost + costModTotal(board, pid, cardData, true) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo)
     let base: number
     {
@@ -894,7 +895,7 @@ export function effectiveCost(
             (c) => c.type === "handReductionColorAsForPid" && c.cardType === cardData.type,
         )
         const baseReduction =
-            handColorOverride && "color" in handColorOverride
+            handColorOverride?.type === "handReductionColorAsForPid"
                 ? cardData.reduction.map(() => handColorOverride.color)
                 : cardData.reduction
         const grantedReduction = reductionGrantSymbols(board, pid, cardData, fromHand)
@@ -928,8 +929,8 @@ export function effectiveCost(
             const alsoColors: (Color | "ultimate")[] = alsoEntries.map((e) => e.color)
             // 極の枠は極シンボルだけで埋まる（トラッシュ・《継召》・シンボルを足す効果は色のシンボルだけ）
             const haveOf = (color: SymbolMark): number =>
-                color === "ultimate" ? countSymbols(board.players[pid], [color], cardData.type === "spirit", true) :
-                countSymbols(board.players[pid], [color], cardData.type === "spirit", true) +
+                color === "ultimate" ? countSymbols(board.players[pid], [color], true, true, cardData) :
+                countSymbols(board.players[pid], [color], true, true, cardData) +
                 (withTrash ? countTrashSymbols(board.players[pid], [color]) : 0) +
                 // 《継召》：除外したカードのシンボルのうち、この色に一致するものだけ軽減に加算する
                 exReductionSymbols.filter((c) => c === color).length +
@@ -937,7 +938,7 @@ export function effectiveCost(
             if (fullReduction) {
                 reduction += reductionColors.length
             } else {
-                const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], cardData.type === "spirit"), ...summonedColorUnits(board, pid, cardData)]
+                const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], true, cardData), ...summonedColorUnits(board, pid, cardData)]
                 for (const color of new Set([...reductionColors, ...alsoColors])) {
                     // cap（BS25-064）：この色のシンボルで満たせるのは cap つまで（発生源の数が上限）
                     const cap = alsoEntries.find((e) => e.color === color && e.cap !== undefined)?.cap
@@ -980,7 +981,6 @@ function opponentMagicCostIncrease(board: Board, usingPid: PlayerId, cardData: C
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "opponentMagicCostIncrease") continue
                 if (!entryActive(board, ownerPid, source, effect, level)) continue
-                if (effect.whileCombined === true && !instIsCombined(source)) continue
                 noteCoverage(effect, "globalConstraint")
                 total += effect.constraint.amount
             }

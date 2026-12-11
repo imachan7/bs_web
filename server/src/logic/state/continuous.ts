@@ -6,7 +6,7 @@ import { bpWatched } from "../stepTriggers"
 import type { CardInstance, Color, SymbolMark, GameState, PlayerId, ResolvedTargetFilter, TimedRecord, PlayerRuleDef } from "../../type"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, rawLevel } from "../GameState"
 import { ownFieldSymbolColors } from "../../../../shared/cost"
-import { entryActive } from "../../../../shared/rules/effectStop"
+import { combinedGateOk, effectActiveOnBoard, entryActive } from "../../../../shared/rules/effectStop"
 import { continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
 import { matchesPick } from "../actions/revealAction"
@@ -14,6 +14,7 @@ import {
     effectActiveOn,
     effectiveBp,
     effectSources,
+    instBaseCost,
     instHasStaticKeyword,
     instAllCosts,
     instColors,
@@ -32,7 +33,7 @@ import {
     spiritHasKeyword,
     spiritHasKeywordOrLabel,
     bravesOf,
-    braveCostZeroFor,
+    braveCostAsFor,
     hostsOf,
     instIsCombined,
     opponentFieldColorCount,
@@ -217,7 +218,11 @@ export function braveCompositeOf(state: GameState, pid: PlayerId, braves: CardIn
     const composite = { cost: 0, colors: [] as Color[], symbols: [] as SymbolMark[], grantedColors: [] as Color[] }
     for (const brave of braves) {
         const master = getCard(brave.cardId)
-        if (!braveCostZeroFor(state, pid, brave, host)) composite.cost += master.cost
+        // ブレイヴの寄与は印刷コストではなく実効コスト（instBaseCost）。ブレイヴ自身への costDelta
+        // （BS30-058-2「このブレイヴをコスト2として扱う」）や、ブレイヴに合体したさらに下のブレイヴの
+        // コストも合体コストへ反映する。costAsContinuous は継続効果のループで書かれるため、読めるのは
+        // ループの後（refreshLevelAsOverrides の末尾の組み直し）。braveCostAs（BS30-X08-3 の value:2 等）があればその値を足す
+        composite.cost += braveCostAsFor(state, pid, brave, host) ?? instBaseCost(brave)
         for (const c of master.colors) if (!composite.colors.includes(c)) composite.colors.push(c)
         composite.symbols.push(...master.symbol)
         // ブレイヴに与えられた色（「本来の色とは別に与える」）は、合体スピリットに与えられた色になる（#507）
@@ -276,14 +281,19 @@ export function refreshLevelAsOverrides(state: GameState): void {
         for (const host of battlers(player)) {
             const braves = bravesOf(player, host)
             if (braves.length === 0) continue
+            // 合体状態の目印（braveCombined）と判定に使うコア数は、組み直しの**前**に立てる。
+            // braveCostAsFor は entryActive で【合体時】を見るので、印が立っていないと
+            // selfOnly のコスト0を見失う（SD26-X02）。印を立ててから組めば、組み直しの
+            // 呼び出し時点（ループ前・ループ後・合体条件の確かめ直し）で答えが変わらない。
+            // ⚠️ ホストの levelCostBonusContinuous（バァラル型「Lvコスト+N」）は**写さない**
+            // （§12 の5。上がるのはホストのLvコストだけ）
+            for (const brave of braves) {
+                brave.braveCombined = true
+                brave.coresOverride = host.coresOverride ?? host.cores
+            }
             const composite = braveCompositeOf(state, pid, braves, host)
             host.braveComposite = composite
             for (const brave of braves) {
-                // 合体状態のレベル表を引かせる目印と、判定に使うコア数（＝ホストのコア数）。
-                // ⚠️ ホストの levelCostBonusContinuous（バァラル型「Lvコスト+N」）は**写さない**
-                // （§12 の5。上がるのはホストのLvコストだけ）
-                brave.braveCombined = true
-                brave.coresOverride = host.coresOverride ?? host.cores
                 // ブレイヴが持つ静的【装甲】もホストへ反映する（hasArmorAgainstはstateを受け取らない
                 // 純粋述語で、ホストのカード自身しか見ないため。BS10フェンリルキャノンType-B）
                 const braveLevel = currentLevel(brave).level
@@ -459,7 +469,6 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     // self（BS12-046ナタ・ゴレム／BS12-059ショゴルス）：発生源自身。
                     // 合体中ブレイヴ自身の効果なら「このスピリット」はホストを指す（BRAVE.md §12.3。destroyAsMaxLevelGrantと同じ考え方）
                     if (effect.target === "self") {
-                        if (effect.whileCombined && !instIsCombined(source)) continue
                         noteCoverage(effect, "vanillaAsGrant")
                         const isBrave = player.field.combinedBraves.some((b) => b.instanceId === source.instanceId)
                         if (isBrave) {
@@ -563,7 +572,6 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     // whileCombined（ブレイヴの【合体時】限定。P044 星鎧龍ジーク・ブレイヴ）：
                     // 合体していなければ付与しない。合体中のブレイヴは field.combinedBraves にいるため、
                     // 「このスピリット」＝ホスト（合体スピリット）に付与する（BRAVE.md §12.3。vanillaAsGrant と同じ考え方）
-                    if (effect.whileCombined && !instIsCombined(source)) continue
                     const combinedBrave = player.field.combinedBraves.find((b) => b.instanceId === source.instanceId)
                     if (effect.whileCombined && combinedBrave) {
                         for (const host of hostsOf(player, source)) {
@@ -631,6 +639,8 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     noteCoverage(effect, "ultimateSymbolAs")
                     for (const target of player.field.ultimates) {
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
+                        // colorFilter（BS30-041-3「自分の赤のアルティメット」）：対象の今の色で見る（colorAs の付与も含む。対象の絞りは matchesTarget の color と同じ見方）
+                        if (effect.colorFilter !== undefined && !instColors(target).includes(effect.colorFilter)) continue
                         if (!target.ultimateSymbolAsContinuous) target.ultimateSymbolAsContinuous = []
                         if (!target.ultimateSymbolAsContinuous.includes(effect.color)) target.ultimateSymbolAsContinuous.push(effect.color)
                     }
@@ -639,7 +649,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 if (effect.kind === "symbolAddGrant") {
                     // 継続的な「シンボルを追加する」（BS12初出。BS12-006竜拳士アルディ・バロン／
                     // BS12-X01金牛龍神ドラゴニック・タウラス）。盤面のシンボル数に効く（軽減計算・ライフダメージ両方）
-                    if (!effectActiveOn(source, effect, currentLevel(source).level)) continue
+                    if (!effectActiveOnBoard(state, pid, source, effect, currentLevel(source).level)) continue
                     if (effect.whileSpirit === true && player.field.combinedBraves.some((b) => b.instanceId === source.instanceId)) continue
                     // condition.ownFieldHasBraveInSpiritState（BS13-006炎獣ファイオリックLv2-3）：
                     // 持ち主のフィールドにスピリット状態のブレイヴが**いる間**だけ有効
@@ -708,12 +718,19 @@ export function refreshLevelAsOverrides(state: GameState): void {
                     const costDeltaTargets = effect.target === "self"
                         ? [source]
                         : [...(kindList.includes("spirit") ? costDeltaField.spirits : []), ...(kindList.includes("ultimate") ? costDeltaField.ultimates : [])]
+                    // amountCounter（BS30-032-1・BS30-049-3）：量は amount × 数。数は発生源の持ち主基準で
+                    // 1回だけ数える（対象ごとに変わる軸はこの欄では使わない）
+                    const counterValue = effect.amountCounter !== undefined
+                        ? countEffectCounter(state, pid, source, effect.amountCounter, getCard(source.cardId).type)
+                        : 1
                     for (const spirit of costDeltaTargets) {
+                        // uncombinedOnly（BS30-X08-4）：合体している個体には足さない
+                        if (effect.uncombinedOnly === true && instIsCombined(spirit)) continue
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
                         if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
                         noteCoverage(effect, "costDelta")
                         if (effect.setTo !== undefined) spirit.costAsContinuous = effect.setTo
-                        else spirit.costDeltaContinuous = (spirit.costDeltaContinuous ?? 0) + (effect.amountPerUnderCard !== undefined ? effect.amountPerUnderCard * (spirit.underCards?.length ?? 0) : effect.amount ?? 0)
+                        else spirit.costDeltaContinuous = (spirit.costDeltaContinuous ?? 0) + (effect.amountPerUnderCard !== undefined ? effect.amountPerUnderCard * (spirit.underCards?.length ?? 0) : (effect.amount ?? 0) * counterValue)
                     }
                     continue
                 }
@@ -743,8 +760,9 @@ export function refreshLevelAsOverrides(state: GameState): void {
                         if (!baseColor) continue
                         noteCoverage(effect, "symbolFix")
                         const fixed = new Array<Color>(effect.count).fill(baseColor)
-                        // summonReductionOnly：スピリット召喚の軽減計算のあいだだけ使う置き場へ入れる
-                        if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = fixed
+                        // summonReductionOnly：召喚の軽減計算のあいだだけ使う置き場へ入れる。
+                        // summonedPick（BS30-068-1）は刻印に一緒に持たせ、読み側が召喚中のカードと照合する
+                        if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = { symbols: fixed, ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}) }
                         else spirit.symbolsOverrideContinuous = fixed
                     }
                     continue
@@ -807,12 +825,23 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 }
                 if (effect.kind === "bpAs") {
                     // 継続的な「BPを◯として扱う」（levelAsのBP版。器Q。BS13-X011）
-                    if (effect.whileCombined === true && !instIsCombined(source)) continue
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    if (effect.target === "allUltimates") {
+                        // お互いのアルティメットすべて（BS30-X03-2）。相手側は【装甲】等の判定を通す
+                        for (const targetPid of [pid, opponentOf(pid)] as PlayerId[]) {
+                            for (const ult of state.players[targetPid].field.ultimates) {
+                                if (!continuousEffectReaches(state, targetPid, ult, { pid, type: getCard(source.cardId).type, colors: instColors(source), instanceId: source.instanceId })) continue
+                                noteCoverage(effect, "bpAs")
+                                ult.bpAsContinuous = { amount: effect.amount, ...(effect.targetLevels ? { levels: [...effect.targetLevels] } : {}) }
+                            }
+                        }
+                        continue
+                    }
+                    if (!effect.familyFilter) continue
                     for (const spirit of player.field.spirits) {
                         if (!matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
                         noteCoverage(effect, "bpAs")
-                        spirit.bpAsContinuous = effect.amount
+                        spirit.bpAsContinuous = { amount: effect.amount, ...(effect.targetLevels ? { levels: [...effect.targetLevels] } : {}) }
                     }
                     continue
                 }
@@ -843,8 +872,8 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 // 合体中のブレイヴが発生源なら、アタックしているのはホスト（合体スピリット）
                 const attackerId = state.battle?.attackerInstanceId
                 if (effect.whileAttacking === true && attackerId !== source.instanceId && !hostsOf(player, source).some((h) => h.instanceId === attackerId)) continue
-                // 【合体時】：発生源が合体しているときだけ（BS10-078 聖鎧獣アメミード）
-                if (effect.whileCombined === true && !instIsCombined(source)) continue
+                // 【合体時】：発生源が合体しているときだけ（BS10-078 聖鎧獣アメミード。BS30-X08-4 の付与も通す）
+                if (!combinedGateOk(state, pid, source, effect)) continue
                 if (
                     effect.sourceMinLevel !== undefined &&
                     (source.timedLevel ?? rawLevel(source)) < effect.sourceMinLevel
@@ -1033,7 +1062,6 @@ export function refreshLevelAsOverrides(state: GameState): void {
             for (const effect of getCard(source.cardId).effects) {
                 if (effect.kind !== "armorEffectiveGrant") continue
                 if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
-                if (effect.whileCombined === true && !instIsCombined(source)) continue
                 if (effect.armorKind === "superArmor") {
                     // 【超装甲】版（BS28-031）：写し元は sourceFilter に合う自分のスピリット（エントリ持ち自身ではない）。
                     // 写すのは【超装甲】だけ（【装甲】とは別の効果。Q843）。時限付与は写さない（装甲版と同じ）
@@ -1115,6 +1143,20 @@ export function refreshLevelAsOverrides(state: GameState): void {
                 if (inst.instanceId === attackerId && colorlessWhenAttacking(state, pid, inst)) inst.colorless = true
                 if (inst.instanceId === blockerId && colorlessWhenAttacking(state, pid, inst, "blocker")) inst.colorless = true
             }
+        }
+    }
+    // 合体コストの組み直し（2回目）。ブレイヴ自身への costDelta（BS30-058-2「このブレイヴをコスト2として扱う」）
+    // は継続効果のループで costAsContinuous / costDeltaContinuous へ書かれるため、ループより前
+    // （上の組み直し）の時点ではまだ読めない。ループの後に全ホストで組み直す。
+    // braveCostAsFor は組み直しの前に braveCombined を立てる形に直したので、ここで全ホストを
+    // 組み直しても selfOnly のコスト0を見失わない（SD26-X02）。下のブレイヴへの costDelta
+    // も、合体コストへは bravesOf 経由で入るので再帰で拾う
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const player = state.players[pid]
+        for (const host of battlers(player)) {
+            const braves = bravesOf(player, host)
+            if (braves.length === 0) continue
+            host.braveComposite = braveCompositeOf(state, pid, braves, host)
         }
     }
 }

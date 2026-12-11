@@ -108,10 +108,12 @@ export interface PendingChoice {
         isUse?: true // 【分散】の印（「使用」から来たときだけ立つ）。確認を挟んでも失わないよう、再開側へこの欄で運ぶ
     }
     handFreeSummon?: {
-        // 手札のカード自身による無償召喚（kind:"freeSummonFromHandOnLifeDamaged"）の確認待ち。
-        // **action は解決しない**。選べば手札のそのカードをコストを支払わず召喚する
+        // 手札のカード自身による召喚の確認待ち（kind:"freeSummonFromHandOnLifeDamaged" 等）。
+        // **action は解決しない**。選べば手札のそのカードを召喚する。
+        // cost があるときは有償版（そのコストとして召喚できる。BS30-X02-1）。無ければコストを支払わない
         pid: PlayerId
         cardId: string
+        cost?: number
     }
     trashFreeSummon?: {
         // 手札から破棄されてトラッシュに置かれたカード自身による無償召喚
@@ -446,6 +448,7 @@ export type ResumeFrame =
           groupOnce?: string // 同時破壊につき1回の項目（destroyGroup.used の鍵）。解決する時点で消費し、使用済みなら空振りする
           requiresRestStateOf?: { instanceId: string; rested: boolean } // 『疲労したとき』『回復したとき』の続き。解決する時点でこの個体の疲労状態が rested と違えば空振りさせる（公式Q230。#537・#567）
           requiresReturnWaitingOf?: string // 「手札に戻るとき／戻ったとき」の続き。解決する時点でこのカードが戻す待機でなければ空振りさせる（破壊されて待機が変わった。PENDING_STATE §3 C4）
+          requiresVanishWaitingOf?: string // 同時消滅の続き。解決する時点でこの消滅の出来事（vanishEvent）の消滅待機が1体でも残っていなければ空振りさせる（CONFIRMED_RULES 2026-11-26。BS30-013-1）。バッチの後に解決する遅らせた誘発（COST_PAYMENT hold。BS27-071 ジュデッカ）には付けない（遅らせる側が skipVanishGuard で明示する）
           // 名前スコープの「ターンに1回」（onceScope:"name"）の効果。消化時に枠を取り、取れなければ何もしない
           onceClaim?: { instanceId: string; effectId: string }
           // effectGrant の付与エントリ id（付与の「ターンに1回」の記録のキー）。列の再開で発動確認を

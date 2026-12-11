@@ -125,10 +125,10 @@ export function boardResistanceAgainst(
     // 重装甲は装甲と別枠と確定したため（BS12_PLAN.md §1 の1）、「装甲」を名指しする効果は届かない
     // 第3の耐性軸：相手のブレイヴの効果を受けない（kind:"braveImmuneGrant"。BS12初出）。
     // 重装甲と同じく sourceType を問わず判定するが、実際に防ぐのは attempt.sourceType==="brave" のときだけ
-    if (attempt.sourceType === "brave" && hasBraveImmuneAgainst(target, attempt.sourceColors)) {
+    if (attempt.sourceType === "brave" && hasBraveImmuneAgainst(target, attempt.sourceColors, board)) {
         return { category: "braveImmune", label: "相手のブレイヴの効果を受けない状態" }
     }
-    if (hasHeavyArmorAgainst(target, attempt.sourceColors)) {
+    if (hasHeavyArmorAgainst(target, attempt.sourceColors, board)) {
         return { category: "armor", label: `【${KEYWORDS.heavyArmor.label}】` }
     }
     // 【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ。ブレイヴの効果は

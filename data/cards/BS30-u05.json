@@ -1,0 +1,529 @@
+[
+  {
+    "cardId": "BS30-X08",
+    "name": "木星神剣ジュピターセイバー",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\nボイドからコア1個ずつを自分のアルティメットすべてに置く。\n合体条件：コスト4以上のアルティメット\n【合体時】\nこのブレイヴをコスト2として扱う。\n【合体時】\n自分の合体していないアルティメットすべてを、コスト+2、BP+5000し、【合体時】効果を使えるようにする。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト4以上のアルティメット",
+    "braveCondition": {
+      "kind": "ultimate",
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS30-X08-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "all",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS30-X08-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "braveCostAs",
+          "selfOnly": true,
+          "value": 2
+        }
+      },
+      {
+        "id": "BS30-X08-e3",
+        "kind": "aura",
+        "levels": null,
+        "whileCombined": true,
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 5000,
+          "filter": {
+            "uncombined": true,
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS30-X08-e4",
+        "kind": "costDelta",
+        "levels": null,
+        "whileCombined": true,
+        "target": "ownAll",
+        "kinds": [
+          "ultimate"
+        ],
+        "amount": 2,
+        "uncombinedOnly": true
+      },
+      {
+        "id": "BS30-X08-e5",
+        "kind": "constraintGrant",
+        "levels": null,
+        "whileCombined": true,
+        "target": "ownAll",
+        "filter": {
+          "kinds": [
+            "ultimate"
+          ],
+          "uncombined": true
+        },
+        "constraint": {
+          "type": "combinedEffectsUsable"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-044",
+    "name": "ブレイドパンサー",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "次代",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：コスト1以上の自分のスピリット1体以上】\nLv3･Lv4\n系統：「剣獣」を持つ自分のスピリット/アルティメットがバトルしている間、相手はバーストを発動できない。\n【合体時】【Uトリガー】Lv4『このアルティメットの合体アタック時』\nUトリガーがヒットしたとき、自分の手札にある系統：「剣獣」を持つスピリットカード2枚までを、コストを支払わずに召喚できる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "コスト1以上の自分のスピリット1体以上",
+    "effects": [
+      {
+        "id": "BS30-044-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          3,
+          4
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "either",
+          "ownBattler": {
+            "family": "剣獣",
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS30-044-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "summon",
+              "declinable": true,
+              "from": "hand",
+              "familyFilter": "剣獣",
+              "count": 2,
+              "upTo": true
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "cost": {
+            "min": 1
+          }
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "BS30-059",
+    "name": "星山戟ベネトナシュ",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "合体条件：コスト4以上のスピリット/アルティメット\n【合体時】『このスピリットの合体アタック時』\n相手のスピリット1体を疲労させる。\n【合体時】『このアルティメットの合体アタック時』\n相手のアルティメット1体を疲労させる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "コスト4以上のスピリット/アルティメット",
+    "braveCondition": {
+      "kind": [
+        "spirit",
+        "ultimate"
+      ],
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS30-059-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "kinds": [
+                "spirit"
+              ]
+            }
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS30-059-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-076",
+    "name": "ニードルライド",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "ultimate"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "自分のトラッシュにある[ニードルライド]1枚は、『自分のエンドステップ』に手札に戻る。\nこの効果はターンに1回しか使えない。\nフラッシュ：\nこのバトルの間、系統：「殻人」を持つ自分のスピリット1体をBP+3000する。\n相手のアルティメットとバトルしている間、さらに、そのスピリットをBP+7000する。",
+    "effects": [
+      {
+        "id": "BS30-076-e1",
+        "kind": "trashReturnAtEndStep",
+        "maxCount": 1
+      },
+      {
+        "id": "BS30-076-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 3000
+                }
+              ],
+              "duration": "battle",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "family": "殻人",
+                "kinds": [
+                  "spirit"
+                ],
+                "inBattle": true
+              }
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 7000
+                }
+              ],
+              "duration": "battle",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "lastBpBuffTarget": true,
+                "battleOpponentMatches": {
+                  "kinds": [
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS30-077",
+    "name": "リーフバインド",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット/アルティメット1体を疲労させる。\nこの効果でアルティメットを疲労させたとき、そのアルティメットは、次の『相手のリフレッシュステップ』で回復できない。",
+    "effects": [
+      {
+        "id": "BS30-077-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "cantRefresh",
+                  "by": "step"
+                }
+              ],
+              "duration": "nextRefresh",
+              "target": "lastTargets",
+              "filter": {
+                "kinds": [
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CP14-X17",
+    "name": "翠凰弓ニックスボウ",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1\nコスト7以下の自分のアルティメットカードの召喚条件を無視する。\n合体条件：コスト3以上のスピリット/アルティメット\n【合体時】\n自分の究極シンボルすべてを緑のシンボルとしても扱う。\n【合体時】『このアルティメットのバトル時』\n相手は、相手のスピリット1体を疲労させる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "コスト3以上のスピリット/アルティメット",
+    "braveCondition": {
+      "kind": [
+        "spirit",
+        "ultimate"
+      ],
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "CP14-X17-e1",
+        "kind": "summonConditionIgnore",
+        "levels": [
+          1
+        ],
+        "maxPrintedCost": 7
+      },
+      {
+        "id": "CP14-X17-e2",
+        "kind": "ultimateSymbolAs",
+        "levels": null,
+        "whileCombined": true,
+        "color": "green"
+      },
+      {
+        "id": "CP14-X17-e3",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 1,
+            "chooserIsTarget": true
+          }
+        }
+      }
+    ]
+  }
+]

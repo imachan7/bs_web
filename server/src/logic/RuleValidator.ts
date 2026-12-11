@@ -5,7 +5,7 @@ import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summo
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
 import { coreGainAllowed } from "./coreGainCap"
 import { coreRemovalAllowed } from "./coreGate"
-import { entryActive } from "../../../shared/rules/effectStop"
+import { entryActive, hasCombinedEffectsUsable } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { moveCardCandidates } from "./actions/moveCards"
@@ -1061,7 +1061,7 @@ export function validateActivateAbility(
         (e) => e.kind === "activated" && e.id === effectId,
     )
     if (!effect || effect.kind !== "activated") return "起動能力が見つかりません"
-    if (effect.whileCombined && !brave) return "合体しているときだけ発動できます"
+    if (effect.whileCombined && !brave && !hasCombinedEffectsUsable(state, pid, inst)) return "合体しているときだけ発動できます"
     if (!effect.whileCombined && brave) return "この効果は合体中のブレイヴからは発動できません"
     // ステップ・手番の明示（『自分のアタックステップ』等）。timing だけでは絞れないぶんをここで見る（entryActive も見るが、理由の文言を分けるため先に見る）
     if (effect.phaseTurn) {

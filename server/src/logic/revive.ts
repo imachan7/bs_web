@@ -5,7 +5,7 @@ import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { takeFromTrash } from "./zones/trash"
 import { coreRemovalAllowed } from "./coreGate"
 import { removeCores } from "./coreRemoval"
-import { entryActive } from "../../../shared/rules/effectStop"
+import { entryActive, hasCombinedEffectsUsable } from "../../../shared/rules/effectStop"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { noteCoverage, noteGrantedFrom, noteKeyword } from "../../../shared/coverage"
 import { summonSurcharge } from "../../../shared/cost"
@@ -22,11 +22,11 @@ import { currentLevel, findInstanceAnywhere, getCard, log, instMinLevelCores, su
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
 import { revertDestroyGroupUsage } from "./triggers"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
-import { destroySpirit, destroyNexus, returnSpiritToHand } from "./removal"
+import { destroySpirit, destroyNexus, returnSpiritToHand, tryFreeSummonOnHandDiscard } from "./removal"
 import { destroyDenial } from "./destroyGate"
 import { returnWaitingSpiritToHand } from "./actions/bounce"
 import { fieldCandidates, matchesTarget } from "../../../shared/rules/targetFilter"
-import { detachBravesOnLeave, detachBravesOnLeaveFree } from "./brave"
+import { detachBravesOnLeave, detachBravesOnLeaveFree, returnCombinedBraveToHand } from "./brave"
 import { unpayableLine } from "./actions/pay"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { removeFromField } from "./leaveField"
@@ -39,6 +39,7 @@ import {
 } from "../../../shared/cost"
 import {
     canDiscardHand,
+    handImmuneFor,
     hostsOf,
     effectActiveAtLevel,
     effectiveBp,
@@ -841,7 +842,7 @@ function tryReviveOnDestroy(
         // 器AI：byBattleVsArmorColorの【重装甲】版（BS13-067光導く巨塔）
         if (when.byBattleVsHeavyArmorColor) {
             const attackerColors = context?.battle?.attackerColors
-            if (attackerColors === undefined || !hasHeavyArmorAgainst(inst, attackerColors)) return false
+            if (attackerColors === undefined || !hasHeavyArmorAgainst(inst, attackerColors, state)) return false
         }
         if (when.byBattle && context?.battle === undefined) return false
         if (
@@ -955,6 +956,14 @@ function tryReviveOnDestroy(
             if (isTrashWaiting(source)) returnWaitingSpiritToHand(state, ownerPid, source, getCard(source.cardId).name)
             else returnSpiritToHand(state, ownerPid, source, getCard(source.cardId).name)
             return !battlers(player).some((s) => s.instanceId === source.instanceId)
+        }
+        // 「このブレイヴを手札に戻すことで」（BS30-063【合体時】）。発生源は合体中ブレイヴの走査から
+        // 引数で渡るブレイヴ自身。ホスト（破壊される個体）と合体したままでなければ払えない
+        if (effect.cost?.returnCombinedBraveToHand) {
+            if (!source || !player.field.combinedBraves.some((b) => b.instanceId === source.instanceId)) return false
+            if (!hostsOf(player, source).some((h) => h.instanceId === inst.instanceId)) return false
+            returnCombinedBraveToHand(state, ownerPid, inst, source)
+            return !player.field.combinedBraves.some((b) => b.instanceId === source.instanceId)
         }
         // 発生源自身を疲労させる（BS17-069）。COST_MODEL.mdのexhaustSelfと同じく既疲労なら不発
         if (effect.cost?.exhaustSelf) {
@@ -1271,6 +1280,18 @@ function tryReviveOnDestroy(
             if (picked === undefined) return false
             return destroyNexus(state, ownerPid, picked.instanceId)
         }
+        if (effect.cost?.opponentHandDiscardRandomOne) {
+            // BS30-035：相手の手札1枚を内容を見ないで選んで破棄することがコスト（ランダム。SEMANTICS_AUDIT.md §3.14）
+            const oppPid = opponentOf(ownerPid)
+            const opp = state.players[oppPid]
+            if (opp.hand.length === 0 || !canDiscardHand(state, oppPid) || handImmuneFor(state, oppPid, costSourceType(source))) return false
+            const pick = Math.floor(Math.random() * opp.hand.length)
+            const cardId = opp.hand.splice(pick, 1)[0]!
+            opp.trashCards.push(cardId)
+            log(state, `${opp.name}は手札「${getCard(cardId).name}」を破棄した。`)
+            tryFreeSummonOnHandDiscard(state, oppPid, cardId, costSourceType(source), ownerPid)
+            return true
+        }
         if (effect.cost?.discardUnderOne) {
             // BS19-X02：下のカード1枚の破棄がコスト。場を離れずに残るので下のカードはそのまま
             if (trashUnderCards(state, ownerPid, inst, 1) < 1) return false
@@ -1295,6 +1316,10 @@ function tryReviveOnDestroy(
         if (!cost) return null
         if (cost.exhaustSelf) return !source || source.isRested ? "疲労させられない" : null
         if (cost.returnSelfToHand) return !source || !battlers(player).some((s) => s.instanceId === source.instanceId) ? "手札に戻せない" : null
+        if (cost.returnCombinedBraveToHand) {
+            const combined = source !== undefined && player.field.combinedBraves.some((b) => b.instanceId === source.instanceId) && hostsOf(player, source).some((h) => h.instanceId === inst.instanceId)
+            return combined ? null : "ブレイヴを手札に戻せない"
+        }
         if ((cost.millSelfCount !== undefined || cost.millSelfOneMatching) && millAllowed(state, { pid: ownerPid, count: cost.millSelfCount ?? 1, actorPid: ownerPid, sourceType: costSourceType(source) }) < (cost.millSelfCount ?? 1)) return "デッキを破棄できない"
         if (cost.millSelfCount !== undefined) return player.deck.length < cost.millSelfCount ? "デッキが足りない" : null
         if (cost.opponentMillCount !== undefined) {
@@ -1332,6 +1357,10 @@ function tryReviveOnDestroy(
         if (cost.ownLifeOneToVoid || cost.ownLifeOneToReserve) return player.life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) ? "ライフを減らせない" : null
         if (cost.opponentLifeOneToTrash) return state.players[opponentOf(ownerPid)].life <= 0 || !canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid)) ? "相手のライフを減らせない" : null
         if (cost.discardOwnBurst) return player.burst === null ? "破棄できるバーストがセットされていない" : null
+        if (cost.opponentHandDiscardRandomOne) {
+            const oppPid = opponentOf(ownerPid)
+            return state.players[oppPid].hand.length === 0 || !canDiscardHand(state, oppPid) || handImmuneFor(state, oppPid, costSourceType(source)) ? "相手の手札を破棄できない" : null
+        }
         if (cost.discardUnderOne) return (inst.underCards?.length ?? 0) < 1 ? "下のカードがない" : null
         if (cost.destroySelf) {
             if (!source || isTrashWaiting(source) || !battlers(player).some((s) => s.instanceId === source.instanceId)) return "破壊できない"
@@ -1437,7 +1466,9 @@ function tryReviveOnDestroy(
         return oppColors.size <= condition.opponentFieldSymbolColorsAtMost
     }
 
-    const tryEffect = (effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>, sourceName: string): boolean => {
+    // source＝発生源の個体。scope:"self" は破壊される個体自身、合体中ブレイヴ由来（BS30-063）は
+    // 合体中ブレイヴの走査から引数で渡るブレイヴ（state には置かない）
+    const tryEffect = (effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>, sourceName: string, source: CardInstance = inst): boolean => {
         if (forced && effect.id !== forced.effectId) return false
         if (!effectActiveAtLevel(effect.levels, level)) return false
         if ("toHand" in effect.revived && handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" })) return false // 手札へ戻れないなら復活しない＝通常どおり破壊される
@@ -1446,7 +1477,7 @@ function tryReviveOnDestroy(
         if (!matchesReviveCondition(effect.condition)) return false
         if (!matchesWhen(effect.when)) return false
         if (!matchesPhaseTurn(effect.phaseTurn)) return false
-        if (oncePerTurnBlocked(effect, inst)) return false
+        if (oncePerTurnBlocked(effect, source)) return false
         // 「〜できる」＝任意（optional）は、実対戦では持ち主に確認してから確定させる。
         // allowSuspend（destroySpirits のバッチ経由）なら**その場で**確認を出す。
         // それ以外の呼び出し元はまだ中断を受け止められないので、従来どおり保留へ積む
@@ -1457,22 +1488,22 @@ function tryReviveOnDestroy(
             return false
         }
         if ((effect.optional || effect.cost !== undefined) && state.interactiveTargets && !forced?.skipConfirm) {
-            if (skipUnpayable(effect, inst, sourceName)) return false
+            if (skipUnpayable(effect, source, sourceName)) return false
             if (probe) return true // 下見：ここで確認が出る
             if (allowSuspend) {
-                suspendReviveConfirm(state, ownerPid, inst, effect.id, inst.instanceId, context)
+                suspendReviveConfirm(state, ownerPid, inst, effect.id, source.instanceId, context)
             } else {
-                queueReviveConfirm(state, ownerPid, inst, effect.id, inst.instanceId, context)
+                queueReviveConfirm(state, ownerPid, inst, effect.id, source.instanceId, context)
             }
             return true
         }
         // 任意でない復活（＝確認を出さずに確定する）。"any" は復活しうるので true、
         // "confirm" は確認が出ないので次のエントリを見に行く
         if (probe) return probe === "any"
-        const paid = applyCost(effect, inst)
+        const paid = applyCost(effect, source)
         if (paid === "pending") return true // コストの対象の選択待ち（applyReviveCostPick が確定させる）
         if (!paid) return false
-        markOncePerTurn(effect, inst)
+        markOncePerTurn(effect, source)
         const name = getCard(inst.cardId).name
         // BS15-030愛の女神ロヴンLv2：復活成立とセットで、場を離れる前にボイドからコアをリザーブへ置く
         if (effect.alsoVoidCoreToReserve) {
@@ -1498,7 +1529,7 @@ function tryReviveOnDestroy(
         if (effect.kind !== "reviveOnDestroy") continue
         if (effect.scope !== "self") continue
         // スピリットの【合体時】：合体していなければ働かない（ブレイヴ側の合体時は下のホスト経由の走査が持つ）
-        if (effect.whileCombined && getCard(inst.cardId).type !== "brave" && !state.players[ownerPid].field.combinedBraves.some((b) => hostsOf(state.players[ownerPid], b).some((h) => h.instanceId === inst.instanceId))) continue
+        if (effect.whileCombined && getCard(inst.cardId).type !== "brave" && !state.players[ownerPid].field.combinedBraves.some((b) => hostsOf(state.players[ownerPid], b).some((h) => h.instanceId === inst.instanceId)) && !hasCombinedEffectsUsable(state, ownerPid, inst)) continue
         if (tryEffect(effect, getCard(inst.cardId).name)) return true
     }
 
@@ -1514,7 +1545,7 @@ function tryReviveOnDestroy(
             if (effect.kind !== "reviveOnDestroy") continue
             if (effect.scope !== "self" || effect.whileCombined !== true) continue
             if (!effectActiveAtLevel(effect.levels, braveLevel)) continue
-            if (tryEffect({ ...effect, levels: null }, getCard(brave.cardId).name)) return true
+            if (tryEffect({ ...effect, levels: null }, getCard(brave.cardId).name, brave)) return true
         }
     }
 

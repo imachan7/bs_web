@@ -61,7 +61,7 @@ export function normalizeFilter(
     const spec: TargetFilter = action.filter ?? {}
     // exactOptionalPropertyTypes 対応：BP系は下で条件付きに代入するため、いったん除いて展開する
     // バトル敗者参照の軸も、ここで既存の color / family 軸へ畳んでから matchesTarget に渡す
-    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameCostAsLast, maxCostAsLast, sameCostAsSelf, costSameAsOwn, maxCostAsSelf, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
+    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameCostAsLast, maxCostAsLast, sameCostAsSelf, costSameAsOwn, maxCostAsSelf, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
     const resolved: ResolvedTargetFilter = { ...rest }
 
     // 直前のバトルで「BPを比べ相手のスピリットだけを破壊した」ときの、破壊された側の色／系統。
@@ -82,6 +82,9 @@ export function normalizeFilter(
         if (families.length === 0) return SELF_REQUIRED
         resolved.family = families // 配列＝いずれかの系統でOR
     }
+    // sameFamilyAsHitCard は uTrigger の withUTriggerHits が family 軸へ解決済みのはず。
+    // ここに残っているのは Uトリガーの外で書かれた誤用なので、対象なしにして空振りさせる（BS30-053-3）
+    if (sameFamilyAsHitCard) return SELF_REQUIRED
     if (sameFamilyAsDestroyed) {
         // 同時破壊の列の途中は、同時に破壊された相手のスピリット全員の系統（両者のスピリットが同時に破壊されると、直近の記録は片方のぶんしか持たない）
         const families = ctx.state.destroyGroup?.familiesByPid[ctx.owner === "p1" ? "p2" : "p1"] ?? ctx.state.lastOpponentSpiritDestroyedFamilies

@@ -20,7 +20,7 @@ type Headed = { trigger: TriggerEvent; heading?: "attack" | "block" | "attackOrB
 export type HeadingRewrites = { blockToAttack: boolean; attackToBlock: boolean; combinedAttackToBlock: boolean }
 
 // 見出しが『合体アタック時』か。データ上は『アタック時』の【合体時】と同じ形なので、印刷文で見分ける（両方の見出しを持つカードは無い）
-function isCombinedAttackEntry(e: { id?: string; whileCombined?: true }): boolean {
+export function isCombinedAttackEntry(e: { id?: string; whileCombined?: true }): boolean {
     return e.whileCombined === true && e.id !== undefined && card(e.id.slice(0, e.id.lastIndexOf("-e"))).effect.includes("合体アタック時")
 }
 

@@ -14,7 +14,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
 import { timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
-import { entryActive } from "./effectStop"
+import { combinedGateOk, effectActiveOnBoard, entryActive } from "./effectStop"
 import { bravesOf, cardHasColor, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
 import { instMatchesCostFilter, matchesTarget } from "./targetFilter"
 
@@ -54,6 +54,20 @@ export function spiritHasKeyword(
     // 「持つ」＝現在のレベルで発揮できる状態（Lv表記のあるキーワードはそのLvのときだけ）。
     // 合体中のブレイヴのキーワードはレベルを見ず、合体していれば持つ（2026-10-08 ユーザー確認）
     if (instHasStaticKeyword(inst, keyword)) return true
+    // 【合体時】キーワードは、合体していなくても combinedEffectsUsable の付与を受けていれば持つ（BS30-X08-4）
+    if (
+        card(inst.cardId).effects.some(
+            (e) =>
+                e.kind === "keyword" &&
+                e.outsideFieldOnly !== true &&
+                keywordMatches(e.keyword, keyword) &&
+                combinedGateOk(board, ownerPid, inst, e) &&
+                combinedBraveEntryOk(inst, e) &&
+                effectActiveAtLevel(e.levels, currentLevel(inst).level),
+        )
+    ) {
+        return true
+    }
     if (
         bravesOf(board.players[ownerPid], inst).some((src) =>
             card(src.cardId).effects.some(
@@ -107,7 +121,7 @@ export function spiritHasLabeledKeyword(
             // kind:"keyword" の宣言レコードも levels 付きで拾う（Lv2書きの宣言はLv1では「持たない」）
             if ((effect as { keyword?: Keyword }).keyword !== keyword) continue
             if (!effectActiveAtLevel((effect as { levels?: number[] | null }).levels ?? null, level)) continue
-            if ((effect as { whileCombined?: true }).whileCombined === true && !instIsCombined(inst)) continue
+            if (!combinedGateOk(board, ownerPid, inst, effect as { whileCombined?: true })) continue
             // 合体中のブレイヴ（src）のエントリは【合体時】のものだけ（BRAVE.md §12 の #8）
             if (!combinedBraveEntryOk(src, effect)) continue
             return true
@@ -172,7 +186,6 @@ export function hasDestroyAsMaxLevelGrant(
     for (const src of [inst, ...bravesOf(board.players[ownerPid], inst)]) {
         for (const effect of card(src.cardId).effects) {
             if (effect.kind !== "destroyAsMaxLevelGrant" || effect.target !== "self") continue
-            if (effect.whileCombined === true && !instIsCombined(inst)) continue
             if (!entryActive(board, ownerPid, src, effect, currentLevel(src).level)) continue
             noteCoverage(effect, "destroyAsMaxLevelGrant")
             return true
@@ -236,7 +249,7 @@ export function continuousKeywordGrantCount(
             if (kyoka !== undefined && effect.kyoka !== kyoka) continue
             if (excludeExceptUltimate && effect.exceptUltimate) continue
             // 【合体時】＝発生源自身が合体しているときだけ（BS13-005強暴竜ディラノ・レックス【合体時】Lv3）
-            if (!effectActiveOn(source, effect, sourceLevel)) continue
+            if (!effectActiveOnBoard(board, ownerPid, source, effect, sourceLevel)) continue
             // onlyWhileSpiritState＝whileCombinedの逆。発生源自身が合体しているときは発揮しない（BS13-056ホーク・ブレイカー）
             if (effect.onlyWhileSpiritState && instIsCombined(source)) continue
             if (effect.phase && board.phase !== effect.phase) continue
@@ -377,8 +390,7 @@ export function spiritHasFamily(
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "familyGrant") continue
-            // 【合体時】＝発生源自身が合体しているときだけ（BS13-X05Lv3）
-            if (effect.whileCombined && !instIsCombined(source)) continue
+            // 【合体時】は entryActive が見る（BS30-X08-4 の付与も通す）
             // target:"self"（器BH）：発生源自身にしか付与しない
             if (effect.target === "self" && source.instanceId !== inst.instanceId) continue
             // 器BH：familiesFromOwnField＝持ち主のフィールドのスピリットが（カード静的に）持つ系統すべてを動的に付与する

@@ -1,7 +1,7 @@
 // 効果の**流れ**を決めるだけのアクション（何かを破壊したりコアを動かしたりはしない）。
 // いまは「〜する。**または**、〜する」の分岐だけが入っている。
 import { createSummoned } from "../summonInstance"
-import { pickEnemyCandidates, targetableSpirits } from "../targeting"
+import { pickEnemyCandidates, targetableNexuses, targetableSpirits } from "../targeting"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { payMagicCostThenResolve } from "../magic/payThenResolve"
 import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
@@ -21,6 +21,8 @@ import { destroyAllTargetList, destroyTargetList, ownSideDestroyCandidates } fro
 import { returnToHandCandidateCountForPay } from "./bounce"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { settleList } from "../designation"
+import { destroyNexus } from "../removal"
+import { exhaustSpirit } from "../state/exhaust"
 import { toAttackPhase } from "../PhaseManager"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
@@ -256,18 +258,146 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
     recordMoved(state, movedCards)
 }
 
+
+// exhaust メンバーの simultaneous（BS30-X02-2「相手のスピリット1体と相手のアルティメット1体を疲労させる」）。
+// 1文の複数対象は全部選んでから同時に適用する（BS30-006-1 と同じ読み）。書けるのは相手側を選ぶ
+// exhaust{count:数}（filter あり可）だけ。破壊との混在は未対応（findBadSimultaneous と同じ形にすること）。
+// 候補は通常の exhaust と同じく疲労していない体だけ（既に疲労した体も選べる一般則は exhaust 本体側の話で、ここでは変えない）
+const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
+    const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
+    const supported = (a: EffectAction): boolean =>
+        a.type === "exhaust" &&
+        typeof a.count === "number" &&
+        a.all !== true &&
+        a.anySide !== true &&
+        a.upTo !== true &&
+        a.nexus === undefined &&
+        a.nexusOnly !== true &&
+        a.target === undefined &&
+        a.side === undefined &&
+        a.chooserIsTarget !== true &&
+        a.budget === undefined &&
+        a.countCounter === undefined &&
+        a.countFromBofu !== true &&
+        a.viaKyoshu !== true &&
+        a.untilRefreshedCount === undefined &&
+        a.noRefreshUntilOwnEndSteps === undefined &&
+        a.excludeIds === undefined &&
+        a.excludeTarget !== true
+    if (!action.actions.every(supported)) {
+        log(state, `${sourceName}：同時に解決できない効果が含まれているため発揮しなかった。`)
+        return
+    }
+    const picked = [...(action.chosenIds ?? [])]
+    if (action.choosing && ctx.targetInstanceId !== undefined && action.picked?.settled !== true) picked.push(ctx.targetInstanceId)
+    const targets: string[] = []
+    const poolIds: string[] = []
+    let pickIdx = 0
+    for (const a of action.actions) {
+        if (a.type !== "exhaust") continue
+        const filter = normalizeFilter(ctx, a)
+        if (filter === SELF_REQUIRED) continue
+        for (let i = 0; i < (a.count as number); i++) {
+            const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => !s.isRested, srcColors, srcType, "exhaust", filter).filter(
+                (s) => !targets.includes(s.instanceId),
+            )
+            for (const c of candidates) if (!poolIds.includes(c.instanceId)) poolIds.push(c.instanceId)
+            let id = picked[pickIdx++]
+            if (id === undefined) {
+                if (candidates.length === 0) {
+                    log(state, `${sourceName}の疲労付与：対象がいなかった。`)
+                    break
+                }
+                if (state.interactiveTargets && candidates.length >= 2) {
+                    const kinds = a.filter?.kinds
+                    const what = kinds !== undefined && kinds.length === 1 && kinds[0] === "ultimate" ? "アルティメット" : "スピリット"
+                    requestChoice(
+                        state,
+                        owner,
+                        `${sourceName}の疲労付与：疲労させる相手の${what}を選んでください`,
+                        candidates.map((s) => s.instanceId),
+                        false,
+                        { ...action, choosing: true, chosenIds: picked },
+                        self,
+                    )
+                    return
+                }
+                id = candidates.reduce((best, s) => (effectiveBp(state, opp, s) > effectiveBp(state, opp, best) ? s : best)).instanceId
+            }
+            targets.push(id)
+        }
+    }
+    if (targets.length === 0) return
+    // 耐性・対象の付け替えは全部選び終えた対象にまとめて通す（途中経過 picked も action に載る）
+    const passed = gatePickedTargets(
+        ctx,
+        action,
+        targets,
+        poolIds,
+        (id) => findSpiritAny(state, id) ?? undefined,
+        attemptOf(ctx, "exhaust", "targeted"),
+        (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
+        () => false,
+    )
+    if (passed === null) return
+    for (const id of passed) {
+        const found = findSpiritAny(state, id)
+        if (!found || found.inst.isRested) continue
+        exhaustSpirit(state, found.pid, found.inst, undefined, owner, srcType)
+        log(state, `${sourceName}：${getCard(found.inst.cardId).name}は疲労した。`)
+    }
+}
+
 // 「Aして、B」＝同時に解決する（CONJUNCTION.md。BS04-108。2026-09-27 ユーザー確認）。
 // 対象はすべて解決の開始時に決め、1回の破壊にまとめる（片方の破壊時の誘発がもう片方の対象を変えないように）。
 // 「このスピリットと自分の〜1体を破壊することで」（BS13-004）の2体も同時（2026-10-02 ユーザー確認）。
-// 選ぶ分（destroy{side:"own"}）は持ち主が先に全部決め、途中経過は choosing／chosenIds で持ち回る
+// 選ぶ分（destroy{side:"own"}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}）は持ち主が先に全部決め、
+// 途中経過は choosing／chosenIds で持ち回る。破壊待機には全部選び終えてからまとめて入れる（BS30-X07-4・BS30-006-1）
 const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
-    const { state, owner, self, sourceName } = ctx
+    const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
     if (action.actions.some((a) => a.type === "return" || (a.type === "if" && a.then.type === "return"))) {
         simultaneousReturnHandler(ctx, action)
         return
     }
-    const supported = (a: EffectAction): boolean =>
-        a.type === "destroy" && !a.nexus && (a.target === "self" || a.all === true || (a.side === "own" && typeof a.count === "number"))
+    if (action.actions.some((a) => a.type === "exhaust")) {
+        simultaneousExhaustHandler(ctx, action)
+        return
+    }
+    // 書けるのは destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・
+    // 相手側を選ぶ destroy{count:数}（side 省略。BS30-X07-4）・相手のネクサスを選ぶ destroy{nexus:"only", count:数}（BS30-006-1）。
+    // それ以外は発揮しない（findBadSimultaneous・effectAction.ts の注記と同じ形にすること）
+    const supported = (a: EffectAction): boolean => {
+        if (a.type !== "destroy") return false
+        if (a.target === "self" || a.all === true || (a.side === "own" && typeof a.count === "number")) return a.nexus === undefined
+        if (a.nexus === "only")
+            return (
+                a.side === undefined &&
+                typeof a.count === "number" &&
+                a.filter === undefined &&
+                a.eachFilter === undefined &&
+                a.countCounter === undefined &&
+                a.anySide !== true &&
+                a.chooserIsTarget !== true &&
+                a.upTo !== true &&
+                a.lowestCost !== true &&
+                a.highestCost !== true &&
+                a.kindSwitch === undefined &&
+                a.levelFilter === undefined
+            )
+        return (
+            a.side === undefined &&
+            typeof a.count === "number" &&
+            a.anySide !== true &&
+            a.eachFilter === undefined &&
+            a.countCounter === undefined &&
+            a.countPerOpponentTrashMagicColors !== true &&
+            a.chooserIsTarget !== true &&
+            a.upTo !== true &&
+            a.lowestCost !== true &&
+            a.highestCost !== true &&
+            a.kindSwitch === undefined
+        )
+    }
     if (!action.actions.every(supported)) {
         log(state, `${sourceName}：同時に解決できない効果が含まれているため発揮しなかった。`)
         return
@@ -275,6 +405,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     const picked = [...(action.chosenIds ?? [])]
     if (action.choosing && ctx.targetInstanceId !== undefined && action.picked?.settled !== true) picked.push(ctx.targetInstanceId)
     const targets: { pid: PlayerId; instanceId: string }[] = []
+    const nexusTargets: { pid: PlayerId; instanceId: string }[] = []
     const add = (pid: PlayerId, instanceId: string): void => {
         if (!targets.some((x) => x.instanceId === instanceId)) targets.push({ pid, instanceId })
     }
@@ -282,6 +413,35 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     let pickIdx = 0
     for (const a of action.actions) {
         if (a.type !== "destroy" || a.target === "self") continue
+        if (a.nexus === "only") {
+            // 相手のネクサスを選ぶ分：スピリットと同じく、全部選び終えてからまとめて破壊待機に入れる（BS30-006-1）
+            for (let i = 0; i < (a.count as number); i++) {
+                const candidates = targetableNexuses(state, opp, (n) => !isTrashWaiting(n) && !nexusTargets.some((x) => x.instanceId === n.instanceId))
+                let id = picked[pickIdx++]
+                if (id === undefined) {
+                    if (candidates.length === 0) {
+                        log(state, `${sourceName}の破壊効果：対象がいなかった。`)
+                        break
+                    }
+                    if (state.interactiveTargets && candidates.length >= 2) {
+                        requestChoice(
+                            state,
+                            owner,
+                            `${sourceName}の破壊効果：破壊する相手のネクサスを選んでください`,
+                            candidates.map((n) => n.instanceId),
+                            false,
+                            { ...action, choosing: true, chosenIds: picked },
+                            self,
+                        )
+                        return
+                    }
+                    // 非対話は destroyHandler のネクサス経路と同じく先頭
+                    id = candidates[0]!.instanceId
+                }
+                nexusTargets.push({ pid: opp, instanceId: id })
+            }
+            continue
+        }
         if (a.all) {
             const list = destroyAllTargetList(ctx, a)
             if (list === SELF_REQUIRED) continue
@@ -290,8 +450,15 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         }
         const filter = normalizeFilter(ctx, a)
         if (filter === SELF_REQUIRED) continue
+        // 選ぶ分：まだ1体も破壊待機に入れていない。前に選んだ体だけを候補から除き、
+        // 全部選び終えてから1回の破壊待機にまとめる。相手側は destroyHandler と同じく
+        // 破壊待機の体を候補にしない（TIMING_CHART §1.5）
+        const own = a.side === "own"
         for (let i = 0; i < (a.count as number); i++) {
-            const candidates = ownSideDestroyCandidates(state, owner, self?.instanceId, filter).filter((s) => !targets.some((x) => x.instanceId === s.instanceId))
+            const candidates = (own
+                ? ownSideDestroyCandidates(state, owner, self?.instanceId, filter)
+                : pickEnemyCandidates(state, opp, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+            ).filter((s) => !targets.some((x) => x.instanceId === s.instanceId))
             let id = picked[pickIdx++]
             if (id === undefined) {
                 if (candidates.length === 0) {
@@ -299,12 +466,34 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
                     break
                 }
                 if (state.interactiveTargets && candidates.length >= 2) {
-                    requestChoice(state, owner, `${sourceName}の破壊効果：破壊する自分のスピリットを選んでください`, candidates.map((s) => s.instanceId), false, { ...action, choosing: true, chosenIds: picked }, self)
+                    const kinds = a.filter?.kinds
+                    const what = kinds !== undefined && kinds.length === 1 && kinds[0] === "ultimate" ? "アルティメット" : "スピリット"
+                    requestChoice(
+                        state,
+                        owner,
+                        own ? `${sourceName}の破壊効果：破壊する自分のスピリットを選んでください` : `${sourceName}の破壊効果：破壊する相手の${what}を選んでください`,
+                        candidates.map((s) => s.instanceId),
+                        false,
+                        { ...action, choosing: true, chosenIds: picked },
+                        self,
+                    )
                     return
                 }
-                id = candidates.reduce((best, s) => (effectiveBp(state, owner, s) > effectiveBp(state, owner, best) ? s : best)).instanceId
+                const pid = own ? owner : opp
+                id = candidates.reduce((best, s) => (effectiveBp(state, pid, s) > effectiveBp(state, pid, best) ? s : best)).instanceId
             }
-            add(owner, id)
+            add(own ? owner : opp, id)
+        }
+    }
+    // ネクサスは destroyTargetList（スピリット／アルティメット用）の対象外なので、選んだ分をここでまとめて破壊待機に入れる。
+    // destroyNexus は効果の中では待機に入れるだけで中断しないので、スピリットのバッチより先に呼ぶ
+    // （バッチが「復活しますか」の確認で中断しても、ネクサスの破壊は残る）。破壊耐性で不発のネクサスは
+    // そのまま場に残る（スピリット側の settleList が弾くのと同じく、選び直しはしない。destroyHandler の数え直しとは違う）
+    const nexusScope = currentRecordScope(state)
+    for (const t of nexusTargets) {
+        const nexus = state.players[t.pid].field.nexuses.find((n) => n.instanceId === t.instanceId)
+        if (nexus !== undefined && destroyNexus(state, t.pid, t.instanceId, ctx.destroyContext)) {
+            recordMoved(state, [nexus.cardId], nexusScope)
         }
     }
     // 同時に指定された対象を1回の指定として扱う（TARGET_REDIRECT.md §3.2 C）
@@ -396,6 +585,8 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           ? state.attacksThisTurn === 1
           : "ownBurstSet" in cond
           ? state.players[owner].burstSet === cond.ownBurstSet
+          : "opponentBurstSet" in cond
+          ? state.players[owner === "p1" ? "p2" : "p1"].burstSet === cond.opponentBurstSet
           : "ownLifeLostThisTurn" in cond
           ? state.lifeLostThisTurn?.[owner] === true
           : "opponentLifeNotLostThisTurn" in cond

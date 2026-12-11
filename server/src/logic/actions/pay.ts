@@ -47,6 +47,7 @@ import { soulCoreToTrashAllowed } from "../soulCore"
 import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { ownHandDiscardModFor } from "./drawDiscard"
+import { handImmuneFor } from "../../../../shared/rules/handImmunity"
 
 // 手札・バースト・手元の破棄が払えるか（判定表の discard から呼ぶ）
 function discardPayable(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>, srcColors: Color[] | undefined, srcType: CardType | undefined): boolean {
@@ -56,7 +57,11 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
         const p = state.players[pid]
         if (action.from === "burst") return p.burst !== null
         if (action.from === "tegamoto") return p.tegamoto.length >= 1
-        if (action.from === "handAndTegamoto") return p.hand.length + p.tegamoto.length >= 1
+        // 相手の手札が効果を受けない状態なら手札は破棄できないので「ことで」が成立しない（BS30-083-1。#968）。
+        // 自分の手札（pid === owner）は自分の効果では防がない。手元は耐性の対象外なので handAndTegamoto は手元だけで判定する
+        const handImmune = pid !== owner && handImmuneFor(state, pid, srcType)
+        if (action.from === "handAndTegamoto") return (handImmune ? 0 : p.hand.length) + p.tegamoto.length >= 1
+        if (handImmune) return false
         if (action.count === "all") return p.hand.length >= 1 && canDiscardHand(state, pid)
         const n = action.cardTypeFilter ? p.hand.filter((id) => getCard(id).type === action.cardTypeFilter).length : p.hand.length
         const need = action.count ?? 1
@@ -177,8 +182,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             action.countCounter !== undefined
                 ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
                 : action.count
-        // 解決した枚数が 0 ならドローは成立しない（BS28-025-1：相手の手札 0 枚で pay 全体が不発になる）
-        return count >= 1 && state.players[owner].deck.length >= count
+        // 解決した枚数が 0 ならドローは成立しない（BS28-025-1：相手の手札 0 枚で pay 全体が不発になる）。
+        // side:"opponent"（BS30-083-1）は相手のデッキを見る（相手のデッキが足りなければ破棄もしない）
+        const drawer = action.side === "opponent" ? opponentOf(owner) : owner
+        return count >= 1 && state.players[drawer].deck.length >= count
     },
     // revealOpen：デッキが1枚以上あればオープンできる（見える分だけ開くので、count ちょうどは要求しない。BS28-034-1）
     revealOpen: (state, owner, _self, action) => {
@@ -277,7 +284,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.target === "lastBuffed") return state.lastBpBuffTargetId !== undefined && findSpiritAny(state, state.lastBpBuffTargetId) !== null
         // target:"event"（BS29-080-1）：解決中の出来事の主語がいること。主語が渡されていない経路では確かめられないので成立とする
         if (action.target === "event") return eventTarget !== undefined ? findSpiritAny(state, eventTarget) !== null : true
-        if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostZero")) return true
+        if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs")) return true
         const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
         if (filter.kinds === undefined) {
             const alsoKinds = grantedTargetKinds(state, owner, self)

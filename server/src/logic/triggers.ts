@@ -30,6 +30,7 @@ import type { KeywordInfo } from "../../../shared/rules"
 import type { Keyword } from "../types/keyword"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { grantReaches } from "../../../shared/rules/lend"
+import { isCombinedAttackEntry } from "../../../shared/rules/effectHeading"
 import { isTriggerSuppressed, triggerStopped } from "../../../shared/rules/triggerSuppression"
 export { isTriggerSuppressed }
 import {
@@ -225,6 +226,7 @@ export function fireTrigger(
     battleOpponent?: CardInstance, // 相手が既に場から離れているとき（相打ちの解決後）に、相手の写しを直接渡す。種別の既定判定だけが読み、id で引けた場合はそちらを使わない
     battleOpponentKind?: "spirit" | "ultimate", // onBattleLose：破壊が起きた時点で決めた勝者の種別。渡されたら id からの引き直しよりこちらを優先する（解決時に勝者が場を離れていても判定できる）
     wasAttacker?: boolean, // onDestroy：破壊が起きた時点で決めた「この個体がアタッカーだったか」。付与誘発の selfWasAttacker が読む（BS14-032）
+    blockedByDirectedTarget?: boolean, // onBlocked：このブロックが指定アタックの指定先によるものか（condition.blockedByDirectedTarget の判定に使う。BS30-X01-2 後半）
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
     if (!canFireWhileWaiting(selfInstance, event)) return
@@ -258,6 +260,9 @@ export function fireTrigger(
         // 『このスピリットの**合体アタック時**』もこの形で表す（＝ブレイヴが付いているときだけの『アタック時』。
         // 2026-08-25 ユーザー確認）
         if (!entryActive(state, owner, src, effect, src === selfInstance ? level : currentLevel(src).level)) return false
+        // 『合体アタック時』は合体していないとそのタイミング自体が起きない。combinedEffectsUsable の
+        // 付与（BS30-X08-4）で【合体時】ゲートが通っても発火しない（Q20532）
+        if (isCombinedAttackEntry(effect) && !instIsCombined(selfInstance)) return false
         // 【合体時】の色条件（X008）。ホストは selfInstance 側（合体スピリットは1体）
         if (
             effect.kind === "triggered" &&
@@ -303,6 +308,15 @@ export function fireTrigger(
             // 26系【地鳴】の『アタック中』窓: selfがこのバトルのアタッカーのときだけ発火
             if (state.battle?.attackerInstanceId !== selfInstance.instanceId) return false
         }
+        // blockedByDirectedTarget（onBlocked 限定。BS30-X01-2 後半）は、ほかの軸と組み合わせても
+        // 単独で書いても効くよう、条件の分岐の連なりより前に独立して判定する。
+        // 指定先が場を離れて通常のアタックに戻った場合は directed が立たないので付かない
+        if (
+            effect.condition !== undefined &&
+            typeof effect.condition === "object" &&
+            "blockedByDirectedTarget" in effect.condition &&
+            blockedByDirectedTarget !== true
+        ) return false
         if (effect.condition && typeof effect.condition === "object") {
             if ("opponentNexusColorsAtLeast" in effect.condition) {
                 // 溶海竜プレシオスLv3：持ち主から見て相手フィールドのネクサスの色数（重複除く）が
@@ -520,7 +534,7 @@ export function fireTrigger(
         })
         .map((g): EffectAction => (g.optional ? { type: "grantedTriggerAskInternal", action: g.action } : g.action))
     const grantedActions: { action: EffectAction; grantId?: string }[] = onlyEffectIds !== undefined || asCard !== undefined ? [] : [
-        ...collectGrantedTriggerActions(state, owner, selfInstance, event, targetInstanceId, battleRole, wasAttacker).filter(() => !stopped(event) || noteStopped()),
+        ...collectGrantedTriggerActions(state, owner, selfInstance, event, targetInstanceId, battleRole, wasAttacker, byOpponent).filter(() => !stopped(event) || noteStopped()),
         ...tempGranted.map((action) => ({ action })),
     ]
 
@@ -779,8 +793,8 @@ export function fireCombinedAttackTrigger(
 
 // 付与された誘発（継続の effectGrant と、このターン限りの grantTrigger）を持つか。破壊待機の列に「自身の誘発」を積むかの判定に使う
 // wasAttacker は破壊が起きた時点で決めた「この個体がアタッカーだったか」（付与誘発の selfWasAttacker が読む。渡されないときは selfWasAttacker 付きの付与は数えない）
-export function hasGrantedTrigger(state: GameState, owner: PlayerId, inst: CardInstance, event: TriggerEvent, wasAttacker?: boolean): boolean {
-    return collectGrantedTriggerActions(state, owner, inst, event, undefined, undefined, wasAttacker).length > 0 || timedContentsOn(state, inst).some((c) => c.type === "grantTrigger" && c.trigger === event)
+export function hasGrantedTrigger(state: GameState, owner: PlayerId, inst: CardInstance, event: TriggerEvent, wasAttacker?: boolean, byOpponent?: boolean): boolean {
+    return collectGrantedTriggerActions(state, owner, inst, event, undefined, undefined, wasAttacker, byOpponent).length > 0 || timedContentsOn(state, inst).some((c) => c.type === "grantTrigger" && c.trigger === event)
 }
 
 // fireTrigger 用: 持ち主(owner)フィールドの kind:"effectGrant" 発生源から、selfInstance に
@@ -794,6 +808,7 @@ function collectGrantedTriggerActions(
     targetInstanceId?: string,
     battleRole?: "attacker" | "blocker",
     wasAttacker?: boolean, // 破壊が起きた時点で決めた「この個体がアタッカーだったか」（resolveOwnDestroyTriggers の action で運ぶ。BS14-032）
+    byOpponent?: boolean, // 相手によって破壊されたか（onDestroy限定。granted.condition の selfDestroyedByOpponent が読む。BS30-028-1）
 ): { action: EffectAction; grantId?: string }[] {
     // effectSources()：このターンだけの仮想発生源（マジックが貸した継続効果。BS03ブリッツ）も含める。
     // 破壊後に誘発する『バトル時』破壊されたとき等は、場を離れた直前の状態を見るので、誘発している個体自身も発生源に含める
@@ -814,6 +829,10 @@ function collectGrantedTriggerActions(
             // 持ち主確認や、ブレイヴだけの破壊）では発火しない。解決時に state.battle を読まない
             if (effect.granted.condition === "selfWasAttacker") {
                 if (wasAttacker !== true) continue
+            } else if (effect.granted.condition === "selfDestroyedByOpponent") {
+                // 『相手によるこのスピリットの破壊時』（BS30-028-1）。破壊時点で決めた byOpponent が
+                // 真のときだけ発火する（運ばれてこない経路では発火しない。selfWasAttacker と同じ筋）
+                if (byOpponent !== true) continue
             } else if (effect.granted.condition !== undefined) {
                 // BS07ライフセービング＝コスト3以下をブロックしたとき。fireTrigger が渡す
                 // targetInstanceId（onBlock ならアタッカー）を見る

@@ -125,6 +125,15 @@ export function canCombineBraveCount(board: Board, pid: PlayerId, host: CardInst
         const held = board.players[pid].field.combinedBraves.filter((b) => ids.includes(b.instanceId)).map((b) => b.cardId)
         if (![...held, braveCardId].every((id) => card(id).family.some((f) => c.braveFamilies!.includes(f)))) limit -= c.limit - 1
     }
+    // perColor の上限（BS30-X06-2）：1色につき1つまで。色は上の braveColors 分岐と同じく
+    // 印刷の色（card().colors）で見て、多色のブレイヴは持っている色すべてを埋める（Q19415）
+    if (c && c.type === "combineLimit" && c.perColor === true && n >= 1) {
+        const ids = (host.braveRefs ?? []).map((r) => r.instanceId)
+        const heldColors = new Set(
+            board.players[pid].field.combinedBraves.filter((b) => ids.includes(b.instanceId)).flatMap((b) => card(b.cardId).colors),
+        )
+        if (card(braveCardId).colors.some((col) => heldColors.has(col))) limit = Math.min(limit, n)
+    }
     return n < limit || extraCombineAllowed(board, pid, host, braveCardId)
 }
 
