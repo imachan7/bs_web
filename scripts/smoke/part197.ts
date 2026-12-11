@@ -223,7 +223,11 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const destroyCause = (entry["byOpponentOnly"] === true || entry["byOpponentEffectOnly"] === true || entry["byOpponentSpiritEffectOnly"] === true)
                 ? { byOpponentEffect: true, bySpiritEffect: true }
                 : undefined
-            const causeInfo0 = event === "opponentSpiritExhaustedByOwnSpiritEffect"
+            // ownLifeDamaged は減ったライフの数を渡す（draw countCounter:"lifeReducedThisEvent" と
+            // condition lifeReducedAtLeast が読む。BS24-090・BSC19-042-2）
+            const causeInfo0 = event === "ownLifeDamaged"
+                ? { lifeReduced: 2 }
+                : event === "opponentSpiritExhaustedByOwnSpiritEffect"
                 ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
                 // exhaustedBy（BS30-039-1【強襲】で疲労したとき）は疲労の原因を渡す
                 : entry["exhaustedBy"] !== undefined

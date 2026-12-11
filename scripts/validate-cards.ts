@@ -342,7 +342,7 @@ const FILTER_FIELD_NAMES = new Set([
     // globalConstraint／aura の絞り込み
     "ownBattler", "uTriggerHitting",
     // IfCond の絞り込み
-    "self", "blockedAttacker", "lastBuffed",
+    "self", "blockedAttacker", "lastBuffed", "lastTargetMatches",
     // count（EffectCounter／AuraCounter）の絞り込み軸
     "ownSpirits", "opponentSpirits", "ownFieldCards", "lastVanished", "ownSpiritsMatching",
     // そのほかの絞り込み欄
