@@ -1776,6 +1776,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DerivedNexusDestroy`（型）：ネクサスの破壊が、効果の出口で列を集めるために持つ控え（after＝破壊した側の「破壊したとき〜」）
 - `DestroyBurstInfo`（型）
 
+## server/src/types/cardPick.ts
+
+- `CardPick`（型）
+
 ## server/src/types/choice.ts
 
 - `MagicUsedDecision`（型）：バースト判定1回ぶん（fireBurstOnEvent の引数そのまま。再開スタックに載せるので実体参照を持たない）
@@ -1795,8 +1799,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectAction.ts
 
-- `CardPick`（型）
-- `IfCond`（型）：last＝GameState.lastMoved に pick を満たすカードが1枚以上
 - `PickedTargets`（型）：複数の対象を選び終えた後の、耐性の確認の途中経過（logic/pickTargets.ts）
 - `SummonTail`（型）：召喚の後半（ブレイヴの召喚の誘発・トラッシュの同名召喚・同名で手札へ戻る・天使長ファニムの疲労）の続き。stage＝次に行う段。
 - `UTriggerProgress`（型）：【Uトリガー】の途中経過。カードデータには書かない（再開フレームの action に載って中断をまたぐ。ULTIMATE_STAGE6.md）
@@ -1840,6 +1842,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/globalConstraint.ts
 
 - `GlobalConstraintDef`（型）：kind: "constraint" は発生源自身への制約だが、こちらは発生源の持ち主に関係なく両陣営のスピリット／ネクサスすべてに効く
+
+## server/src/types/ifCond.ts
+
+- `IfCond`（型）：last＝GameState.lastMoved に pick を満たすカードが1枚以上
 
 ## server/src/types/keyword.ts
 

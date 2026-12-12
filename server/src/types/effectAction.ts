@@ -12,7 +12,6 @@ import type {
  EndStepLock,
  MagicUsedDecision,
  FamilyFilter,
- FieldEvent,
  GameAction,
  GameState,
  Keyword,
@@ -28,28 +27,12 @@ import type {
 } from "../type"
 import type { ConstraintDef } from "./constraintDef"
 import type { LineUpAction, MyUnitActivatedAction } from "./myUnitAction"
+import type { CardPick } from "./cardPick"
+import type { IfCond } from "./ifCond"
+export type { CardPick } from "./cardPick"
+export type { IfCond } from "./ifCond"
 
-export type CardPick = { declared?: "match"; cardType?: CardType | CardType[]; family?: FamilyFilter; familyAll?: string[]; color?: Color | Color[]; anyOf?: CardPick[]; noBurst?: true; hasWhileCombined?: true; name?: string; keyword?: Keyword; keywordExclude?: Keyword; nameIncludes?: string; team?: string; typeTag?: string; cost?: number | { min?: number; max?: number }; hasBurst?: true; burstEvent?: FieldEvent; differentNameFromSelf?: true; distinctColors?: true; nameExcludes?: string; vanilla?: true; keisho?: true; costIn?: number[]; hasEx?: true; hasTrigger?: TriggerEvent; hasSpiritSoul?: true; atLeastTaxedCost?: true; lowerCostThanEventTarget?: true; maxCostAsPaid?: true; sameColorAsPaid?: true } // 払ったスピリットとの関係。pay が払う個体の合計コスト・色（合体中はブレイヴ込み）へ置き換えてから then を解決する（pay.ts の bindPaidValues）。lowerCostThanEventTarget＝破壊されたスピリットより低いコスト（fieldEventTriggers が cost.max に置き換えてから解決する。合体スピリットはホストとブレイヴの合計。BS22-X02）。atLeastTaxedCost＝税（effectTax）を課されたカードの印刷コスト以上（effectTax.ts が cost に置き換えてから解決するので matchesPick は読まない）。color の配列＝どれかの色。anyOf＝ほかの軸とは AND。costIn は symbolWhenSummoning の pick だけが読む。differentNameFromSelf・keisho は reveal のみ対応。hasTrigger＝レベル不問（reveal 等のデッキ・手札のカード用）。keywordExclude＝そのキーワードを**持たない**（ラベルは効果の見出しの keyword フィールドで判定。手札のカード用）。distinctColors＝色が互いに異なるカードを1枚ずつ選ぶ（二部マッチングで判定し、担当は保存しない。moveCards の choosable が読む。BS30-040-1）
-
-// last＝GameState.lastMoved に pick を満たすカードが1枚以上
-// event＝誘発のきっかけ（destroyedColor＝このバースト発動時に破壊されたスピリットの色。targetBpAtLeast＝きっかけの個体の実効BP）
-// ownAllHaveTeam＝0体では不成立の簡略化（1体以上必要）
-// ownTeamAtLeast／ownFamilyNameKindsAtLeast＝チーム体数／系統の名前種類数（F14）
-// ownKeishoExcludedTeamAtLeast＝直近の《継召》で除外したカードのうち指定チーム所属がcount枚以上
-// magicUsedVia＝いま解決中のマジックの使用経路が一致（ctx.usedVia を優先し、無ければ state.magicUsedVia）
-// firstBlockOfTurn＝state.blocksThisTurn === 1。『ブロック時』の誘発中に限り「このターンの最初のブロック」（Q4528）
-// firstBattleOfTurn＝state.attacksThisTurn === 1（アタック回数は誘発より前に加算）
-// selfNameIs＝発生源（合体中のブレイヴの誘発ならホストの合体スピリット）のカード名が一致（nameIs と同じ判定）。
-// selfSummonedBy＝CardInstance.summonedBy が一致。「かわりに」は if/else で書く
-// self＝発生源（selfNameIs と同じく、合体中のブレイヴの誘発ならホストの合体スピリット）が filter に合う（「このスピリットが系統：〜を持つとき」）
-// ownAllSpiritsHaveFamily.costIn＝すべてが、そのコストのどれかでもあること
-// ownMagicUsedThisTurn＝このターンに自分が pick に合うマジックカードを使用していた
-// opponentLifeNotLostThisTurn＝このターンに相手のライフが減っていない（state.lifeLostThisTurn）
-// lastBuffed＝直前に BP を上げた個体（state.lastBpBuffTargetId）がいまもフィールドにいて filter に合う
-// lastTargetMatches＝直前の対象（recordTargets）のどれかが場にいて filter に合う（BSC19-049-5）
-// lastEmptied＝直前の removeCores の解決でスピリットのコアが0個になった（lastEmptiedSpirits が1以上）
 // removeCores.emptiedSoFar＝1体ずつ選ぶ再入までに0個にした体数（入口で記録をこの値から数え直す。以前は入口で0に戻して過少に数えた。#437 R8-4）
-export type IfCond = { allOf: IfCond[] } | { anyOf: IfCond[] } | { last: CardPick } | { lastAll: CardPick } | { lastCombined: true } | { lastEmptied: true } | { opponentAttackStepNow: true } | { opponentMainStepNow: true } | { count: EffectCounter; atLeast?: number; atMost?: number } | { event: { destroyedColor: Color } | { targetBpAtLeast: number } } | { ownAllHaveTeam: string } | { ownAllHaveFamily: string } | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } | { ownFamilyNameKindsAtLeast: { family: string; count: number } } | { soulCoreInReserve: true } | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } | { ownAttackStepNow: true } | { magicUsedVia: string } | { firstBattleOfTurn: true } | { firstBlockOfTurn: true } | { selfSummonedBy: string } | { lastBuffed: TargetFilter } | { lastTargetMatches: TargetFilter } | { ownMagicUsedThisTurn: CardPick } | { ownLifeLostThisTurn: true } | { opponentLifeNotLostThisTurn: true } | { keishoUsedForSummon: true } | { selfBpAtLeast: number } | { summonPaidWithSoulCore: true } | { soulCoreInTrash: true } | { ownAllSpiritsHaveFamily: string; costIn?: number[] } | { ownSpiritDestroyedThisTurn: true } | { ownSpiritDestroyedByBattleThisTurn: true } | { ownAllNexusesHaveFamily: string } | { selfBlocked: true } | { opponentTurn: true } | { ownEffectDestroyedOwnSpirit: { color: Color } } | { ownEffectRemovedOpponentSpirit: { kinds: ("destroy" | "vanish")[]; spiritMagicOnly?: true } } | { selfRested: boolean } | { blockedAttacker: TargetFilter } | { ownEffectDestroyedOwnOnDestroySpirit: true } | { ownBurstSet: boolean } | { opponentBurstSet: boolean } | { selfNameIs: string } | { self: TargetFilter } | { uTriggerHitting: TargetFilter } | { selfSymbolColor: Color } | { uTriggerHitCost: { min?: number; max?: number } } | { uTriggerHitCard: CardPick } | { burstSummonSourceType: CardType } // このスピリット（合体スピリットならブレイヴ込み）がその色のシンボルを持つとき。uTriggerHitCost＝ヒットした札のコストの条件（【クリティカルヒット】。uTrigger の withUTriggerHits が置く時点で allOf:[]／anyOf:[] の真偽に解決する）。uTriggerHitCard＝ヒットした札の絞り込み（BS28-082。withCounterHitCost が置く時点で allOf:[]／anyOf:[] の真偽に解決する。ヒットした札が分からない再入は偽）
 
 // 複数の対象を選び終えた後の、耐性の確認の途中経過（logic/pickTargets.ts）
 export type PickedTargets = { ids: string[]; passed: string[]; failed: string[]; settled?: true }
