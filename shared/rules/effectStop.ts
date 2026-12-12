@@ -7,7 +7,7 @@ import { activeConstraints } from "./constraints"
 import type { AuraCondition } from "../../server/src/types/auraCondition"
 import { checkAuraCondition } from "./bp"
 import { rensaIgnoresCondition } from "./rensa"
-import { selfHasSoulCore } from "./soulCore"
+import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { matchesTarget } from "./targetFilter"
 
 // effectActiveOn（Lv＋【合体時】）に、「持つ効果すべては発揮されない」個体でないこと、場のネクサスなら「個体ごと止められていない」「エントリ単位の停止（targetEffectLevels）に当たらない」を足す。
@@ -48,6 +48,12 @@ export function entryActive(
     // 同じ形で書けるようにし、後の単位は自分の kind の型に欄を足すだけでよい。誘発・起動の同名条件は
     // 各読み側でも見るが、同じ判定の二重確認になるだけ）
     if (effect.condition !== null && typeof effect.condition === "object" && "selfHasSoulCore" in effect.condition && !selfHasSoulCore(board, source)) return false
+    // condition の { soulCoreIn } も同じ形でここで読む（F5。継続の器 levelCostMod に条件欄を足すだけで
+    // 済むようにする。誘発・起動・globalConstraint の同名条件は各読み側でも見るが二重確認になるだけ）
+    if (effect.condition !== null && typeof effect.condition === "object" && "soulCoreIn" in effect.condition) {
+        const spec = (effect.condition as { soulCoreIn?: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } }).soulCoreIn
+        if (spec !== undefined && !soulCoreInZone(board, pid, spec)) return false
+    }
     if (!board.players[pid].field.nexuses.includes(source)) return true
     return !nexusEffectsStopped(board, pid, source) && !nexusEffectsDisabledFor(board, pid, source, effect)
 }

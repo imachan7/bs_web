@@ -6,6 +6,7 @@ import { requestChoice } from "../EffectModules"
 import { cardNameIs, instBaseCost, instColors } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { matchesPick } from "./revealAction"
+import { trashCardCostAs } from "../../../../shared/cost"
 
 type DeclareAction = Extract<EffectAction, { type: "declare" }>
 type Value = string | number
@@ -102,7 +103,7 @@ const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
                 picked[next] = Math.max(...(candidates as number[]))
             } else if (action.autoFrom) {
                 const pick = action.autoFrom.ownTrash
-                const ids = state.players[next].trashCards.filter((id) => matchesPick(id, pick))
+                const ids = state.players[next].trashCards.filter((id) => matchesPick(id, pick, trashCardCostAs(state, next, getCard(id))))
                 picked[next] = mostFrequent(candidates, ids.map((id) => cardValuesOf(action.what, id)))
             } else {
                 const pool = action.from

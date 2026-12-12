@@ -5,6 +5,7 @@ import { noteCoverage } from "./coverage"
 // クライアントは「軽減後のコスト表示」と「使用可能ハイライト」にこれを使うため、
 // サーバーと実装がズレると『使えるのに使えないように見える』表示バグになる（旧 renderer のミラーで実在した）。
 import type { CardData, Color, Keyword, PlayerId, SymbolMark } from "../server/src/type"
+import type { EffectDef } from "../server/src/types/effectDef"
 import type { CardPick } from "../server/src/types/effectAction"
 import type { Board } from "./board"
 import { card } from "./cardDb"
@@ -558,6 +559,121 @@ function ownFieldNameAtLeastMet(board: Board, pid: PlayerId, cond: { nameContain
     return n >= cond.count
 }
 
+// scope:"self" のコスト置換の condition（手札の自身形と、F6 のトラッシュの自身形で共通）
+function costSetSelfConditionMet(
+    board: Board,
+    pid: PlayerId,
+    effect: Extract<EffectDef, { kind: "costMod"; mode: "set" }>,
+): boolean {
+    if (effect.condition !== undefined && "ownNexusAtLeast" in effect.condition) {
+        if (board.players[pid].field.nexuses.length < effect.condition.ownNexusAtLeast) return false
+    }
+    // BS11-X03 星騎士ハーキュリーΩ：自分のライフが3以下の間だけ
+    if (effect.condition !== undefined && "ownLifeAtMost" in effect.condition) {
+        if (board.players[pid].life > effect.condition.ownLifeAtMost) return false
+    }
+    // BS12-016骸巨人ギ・ガッシャ：自分のトラッシュに指定系統（配列＝OR）を持つスピリットカードがcount枚以上
+    if (effect.condition !== undefined && "ownTrashFamilyCountAtLeast" in effect.condition) {
+        const { family, count } = effect.condition.ownTrashFamilyCountAtLeast
+        const wanted = Array.isArray(family) ? family : [family]
+        const trashCount = board.players[pid].trashCards.filter((id) => {
+            const c = card(id)
+            return c.type === "spirit" && wanted.some((f) => c.family.includes(f))
+        }).length
+        if (trashCount < count) return false
+    }
+    // BS15共通器：虚神。発生源の持ち主が自分のバーストをセットしている間（true）／していない間（false）だけ
+    if (effect.condition !== undefined && "ownBurstSet" in effect.condition) {
+        if (board.players[pid].burstSet !== effect.condition.ownBurstSet) return false
+    }
+    if (effect.condition !== undefined && "opponentSpiritCostAtMost" in effect.condition) {
+        const max = effect.condition.opponentSpiritCostAtMost
+        const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
+        if (!board.players[oppPid].field.spirits.some((s) => instMatchesCostFilter(s, { max }))) return false
+    }
+    if (effect.condition !== undefined && "ownNoSpirit" in effect.condition) {
+        if (board.players[pid].field.spirits.length > 0) return false
+    }
+    // BS24-010：自分のアルティメットがいる間だけ（アルティメットはスピリットとは別置き。ULTIMATE_PLAN B1・B7）
+    if (effect.condition !== undefined && "ownUltimateAtLeast" in effect.condition) {
+        const { ownUltimateAtLeast, color } = effect.condition
+        // color（BS25-007「自分の赤のアルティメットがいる間」）：instHasColor は合体で増えた色も見る
+        if (board.players[pid].field.ultimates.filter((u) => color === undefined || instHasColor(u, color)).length < ownUltimateAtLeast) return false
+    }
+    if (effect.condition !== undefined && "ownFamilyCountAtLeast" in effect.condition) {
+        const { family, count } = effect.condition.ownFamilyCountAtLeast
+        if (board.players[pid].field.spirits.filter((s) => matchesFamilyFilter(board, pid, s, family)).length < count) return false
+    }
+    // BS30-020-1：自分の指定色のスピリットがいる間だけ。色で数える（シンボル追加だけの
+    // ウバタマンは青のスピリットではない。Q5213）。reductionGrant の同名軸と同じ数え方
+    if (effect.condition !== undefined && "ownColorSpiritsAtLeast" in effect.condition) {
+        const { color, count } = effect.condition.ownColorSpiritsAtLeast
+        if (board.players[pid].field.spirits.filter((s) => instHasColor(s, color)).length < count) return false
+    }
+    // F29（BSC19-012-1）：名前条件の自分のスピリットが count 体以上いる間だけ
+    if (effect.condition !== undefined && "ownFieldNameAtLeast" in effect.condition) {
+        if (!ownFieldNameAtLeastMet(board, pid, effect.condition.ownFieldNameAtLeast)) return false
+    }
+    return true
+}
+
+// F6（BS31-020-1）：pid のトラッシュにあるカードのコスト置換値（kind:"costMod" mode:"set"
+// zones に "trash" を含むもの）。「トラッシュにある〜はコストNとして扱う」は召喚コストだけでなく
+// コストを見る判定すべてに効く（2026-12-13 確定）ので、トラッシュのカードのコストを読む側は
+// すべてここを通す。場の発生源から系統などで絞ったすべてと、自身形（scope:"self"。u07）の
+// 両方をここで読む。競合（Q5279・Q5280「後から発揮した効果が優先」）は未対応で最小値を採る
+// （u07 の設計で決める。#1134 の既知の制限）
+export function trashCardCostAs(board: Board, pid: PlayerId, cardData: CardData): number | undefined {
+    let result: number | undefined
+    const take = (v: number): void => {
+        if (result === undefined || v < result) result = v
+    }
+    for (const effect of cardData.effects) {
+        if (effect.kind !== "costMod" || effect.mode !== "set" || effect.scope !== "self") continue
+        if (!effect.zones?.includes("trash")) continue
+        if (zoneSpiritEffectsDisabled(board, cardData.cardId)) continue
+        if (effect.phaseTurn !== undefined && !inPhaseTurn(board, pid, effect.phaseTurn)) continue
+        if (!costSetSelfConditionMet(board, pid, effect)) continue
+        noteCoverage(effect, "costMod")
+        take(effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo)
+    }
+    for (const source of effectSources(board, pid)) {
+        const sourceLevel = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "costMod" || effect.mode !== "set" || effect.scope === "self") continue
+            if (!effect.zones?.includes("trash")) continue
+            if (effect.lentOnly && !isVirtualSource(source)) continue
+            if (!entryActive(board, pid, source, effect, sourceLevel)) continue
+            if (effect.condition !== undefined && "ownBurstSet" in effect.condition) {
+                if (board.players[pid].burstSet !== effect.condition.ownBurstSet) continue
+            }
+            if (effect.condition !== undefined && "ownFieldNameAtLeast" in effect.condition) {
+                if (!ownFieldNameAtLeastMet(board, pid, effect.condition.ownFieldNameAtLeast)) continue
+            }
+            if (effect.familyFilter !== undefined) {
+                const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
+                if (!wanted.some((f) => cardData.family.includes(f))) continue
+            }
+            if (effect.keywordFilter !== undefined && !hasKeyword(cardData.cardId, effect.keywordFilter)) continue
+            if (effect.colorFilter !== undefined && !cardData.colors.includes(effect.colorFilter)) continue
+            if (effect.fromHandOnly) continue
+            if (effect.costFilter !== undefined && !matchesCostFilter(cardData.cost, effect.costFilter)) continue
+            if (effect.nameContains !== undefined && !cardData.name.includes(effect.nameContains)) continue
+            if (effect.cardTypeFilter !== undefined && cardData.type !== effect.cardTypeFilter) continue
+            noteCoverage(effect, "costMod")
+            take(effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo)
+        }
+    }
+    return result
+}
+
+function inPhaseTurn(board: Board, pid: PlayerId, t: { phase: string; turn: "own" | "opponent" | "both" }): boolean {
+    if (board.phase !== t.phase) return false
+    if (t.turn === "own") return board.turnPlayer === pid
+    if (t.turn === "opponent") return board.turnPlayer !== pid
+    return true
+}
+
 // コスト置換（kind:"costMod"のmode:"set"）を求める。pid自身のeffectSources（フィールド＋
 // このターンの仮想発生源。lendSelfThisTurnでマジックが貸与するBS05ゴッドスピードに対応）を走査し、
 // レベル有効・familyFilter/keywordFilter/costFilter一致の値を返す（複数重なる状況は現状無いが、
@@ -567,66 +683,22 @@ export function costSetOverride(
     pid: PlayerId,
     cardData: CardData,
     fromHand = true,
-    origin?: "deck", // デッキ（オープン中を含む）から出すときだけ "deck"。fromHand と同時に指定しない（F2。BS30-005-1）
+    origin?: "deck" | "trash", // デッキ（オープン中を含む）から出すときだけ "deck"（F2。BS30-005-1）、トラッシュから出すときだけ "trash"（F6）。origin が出どころの正で、fromHand より優先する
 ): number | undefined {
     let result: number | undefined
+    const zone = origin ?? (fromHand ? "hand" : "other")
     // BS10-059：手札にあるこのスピリットカード自身の効果（scope:"self"）。effectSourcesでは拾えないため
     // cardData.effects を直接見る（hasTrashSymbolReductionと同じ形）
     for (const effect of cardData.effects) {
         if (effect.kind !== "costMod" || effect.mode !== "set" || effect.scope !== "self") continue
         if (zoneSpiritEffectsDisabled(board, cardData.cardId)) continue
         // scope:"self" の効果文は通常「手札にあるこのカード」で、トラッシュ・デッキ・バーストからの召喚には効かない。
-        // anyZone（BSC17-X02-2「このアルティメットカードは、召喚するときコスト5として扱う」）だけはゾーンを問わない
-        if (!fromHand && effect.anyZone !== true) continue
-        if (effect.condition !== undefined && "ownNexusAtLeast" in effect.condition) {
-            if (board.players[pid].field.nexuses.length < effect.condition.ownNexusAtLeast) continue
-        }
-        // BS11-X03 星騎士ハーキュリーΩ：自分のライフが3以下の間だけ
-        if (effect.condition !== undefined && "ownLifeAtMost" in effect.condition) {
-            if (board.players[pid].life > effect.condition.ownLifeAtMost) continue
-        }
-        // BS12-016骸巨人ギ・ガッシャ：自分のトラッシュに指定系統（配列＝OR）を持つスピリットカードがcount枚以上
-        if (effect.condition !== undefined && "ownTrashFamilyCountAtLeast" in effect.condition) {
-            const { family, count } = effect.condition.ownTrashFamilyCountAtLeast
-            const wanted = Array.isArray(family) ? family : [family]
-            const trashCount = board.players[pid].trashCards.filter((id) => {
-                const c = card(id)
-                return c.type === "spirit" && wanted.some((f) => c.family.includes(f))
-            }).length
-            if (trashCount < count) continue
-        }
-        // BS15共通器：虚神。発生源の持ち主が自分のバーストをセットしている間（true）／していない間（false）だけ
-        if (effect.condition !== undefined && "ownBurstSet" in effect.condition) {
-            if (board.players[pid].burstSet !== effect.condition.ownBurstSet) continue
-        }
-        if (effect.condition !== undefined && "opponentSpiritCostAtMost" in effect.condition) {
-            const max = effect.condition.opponentSpiritCostAtMost
-            const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
-            if (!board.players[oppPid].field.spirits.some((s) => instMatchesCostFilter(s, { max }))) continue
-        }
-        if (effect.condition !== undefined && "ownNoSpirit" in effect.condition) {
-            if (board.players[pid].field.spirits.length > 0) continue
-        }
-        // BS24-010：自分のアルティメットがいる間だけ（アルティメットはスピリットとは別置き。ULTIMATE_PLAN B1・B7）
-        if (effect.condition !== undefined && "ownUltimateAtLeast" in effect.condition) {
-            const { ownUltimateAtLeast, color } = effect.condition
-            // color（BS25-007「自分の赤のアルティメットがいる間」）：instHasColor は合体で増えた色も見る
-            if (board.players[pid].field.ultimates.filter((u) => color === undefined || instHasColor(u, color)).length < ownUltimateAtLeast) continue
-        }
-        if (effect.condition !== undefined && "ownFamilyCountAtLeast" in effect.condition) {
-            const { family, count } = effect.condition.ownFamilyCountAtLeast
-            if (board.players[pid].field.spirits.filter((s) => matchesFamilyFilter(board, pid, s, family)).length < count) continue
-        }
-        // BS30-020-1：自分の指定色のスピリットがいる間だけ。色で数える（シンボル追加だけの
-        // ウバタマンは青のスピリットではない。Q5213）。reductionGrant の同名軸と同じ数え方
-        if (effect.condition !== undefined && "ownColorSpiritsAtLeast" in effect.condition) {
-            const { color, count } = effect.condition.ownColorSpiritsAtLeast
-            if (board.players[pid].field.spirits.filter((s) => instHasColor(s, color)).length < count) continue
-        }
-        // F29（BSC19-012-1）：名前条件の自分のスピリットが count 体以上いる間だけ
-        if (effect.condition !== undefined && "ownFieldNameAtLeast" in effect.condition) {
-            if (!ownFieldNameAtLeastMet(board, pid, effect.condition.ownFieldNameAtLeast)) continue
-        }
+        // anyZone（BSC17-X02-2「このアルティメットカードは、召喚するときコスト5として扱う」）だけはゾーンを問わない。
+        // zones 指定はそのゾーンにある間だけ（F6 の zones:["trash"] 自身形は trashCardCostAs が読むのでここでは読まない）
+        if (effect.zones !== undefined) {
+            if (zone === "trash" || zone === "other" || !effect.zones.includes(zone)) continue
+        } else if (zone !== "hand" && effect.anyZone !== true) continue
+        if (!costSetSelfConditionMet(board, pid, effect)) continue
         noteCoverage(effect, "costMod")
         const selfSetTo = effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo
         if (result === undefined || selfSetTo < result) result = selfSetTo
@@ -668,10 +740,10 @@ export function costSetOverride(
             if (effect.keywordFilter !== undefined && !hasKeyword(cardData.cardId, effect.keywordFilter)) continue
             if (effect.colorFilter !== undefined && !cardData.colors.includes(effect.colorFilter)) continue
             if (effect.fromHandOnly && !fromHand) continue
-            // F2（BS30-005-1）：zones の絞り。出どころを手札／デッキ（オープン中を含む）／それ以外として照らす
+            // F2（BS30-005-1）：zones の絞り。出どころ（手札／デッキ／トラッシュ／それ以外）と照らす。
+            // zones に "trash" を含むものは trashCardCostAs が読むので、トラッシュ出どころではここで読まない（F6）
             if (effect.zones !== undefined) {
-                const zone = fromHand ? "hand" : origin === "deck" ? "deck" : "other"
-                if (zone === "other" || !effect.zones.includes(zone)) continue
+                if (zone === "trash" || zone === "other" || !effect.zones.includes(zone)) continue
             }
             if (effect.costFilter !== undefined && !matchesCostFilter(cardData.cost, effect.costFilter)) continue
             // BS07女帝ペンプレスLv2-3：手札のカード名に「ペンタン」を含むスピリットカードのみ
@@ -685,6 +757,12 @@ export function costSetOverride(
             noteCoverage(effect, "costMod")
             if (result === undefined || setTo < result) result = setTo
         }
+    }
+    // F6：トラッシュから出すときは、トラッシュにある間の置換も総コスト決定に合流する
+    // （置換後の値からさらに軽減できる既存の順序のまま）
+    if (origin === "trash") {
+        const asTrash = trashCardCostAs(board, pid, cardData)
+        if (asTrash !== undefined && (result === undefined || asTrash < result)) result = asTrash
     }
     return result
 }
@@ -874,7 +952,7 @@ export function effectiveCost(
     // 手札以外（トラッシュの【不死】・デッキ・バースト等）から出すときは false。既定は手札
     fromHand = true,
     forceFullReduction = false, // 「軽減をすべて満たしたものとして扱う」（kind:"summonPayOff" treatAs:"fullReduction"）
-    origin?: "deck", // デッキ（オープン中を含む）から出すときだけ "deck"。fromHand と同時に指定しない（F2。BS30-005-1）
+    origin?: "deck" | "trash", // 出どころ（F2 の "deck"・F6 の "trash"）。costSetOverride へそのまま渡す
     costOverride?: number, // 総コストの置き換え（「コスト◯として召喚できる」。BS30-X02-1）。costMod mode:"set" と同じく①総コスト決定の値で、軽減はさらに効く
 ): number {
     // マジック無償化（薔薇人バロッサ）：相手フィールドに noFreeCastOpponent（力奪う凱旋門Lv2）が

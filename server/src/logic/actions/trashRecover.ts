@@ -5,7 +5,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, requestTrashReturn, returnTrashCardToHand } from "../GameState"
 import { summonFreeFromTrashIndex, payCost, notifyHandGained, requestCardChoice, resolveMagic } from "../EffectModules"
 import { cardHasColor, isTrashCardProtected, timedMagicLocked } from "../../../../shared/rules"
-import { effectiveCost } from "../../../../shared/cost"
+import { effectiveCost, trashCardCostAs } from "../../../../shared/cost"
 import { lastMovedOf, recordMagicUsed } from "../record"
 import { matchesPick } from "./revealAction"
 
@@ -33,7 +33,7 @@ const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal
 const takeLastHandler: ActionHandler<"takeLast"> = (ctx, action) => {
     const { state, owner, sourceName } = ctx
     const player = state.players[owner]
-    const cardId = [...lastMovedOf(state)].reverse().find((id) => matchesPick(id, action.pick))
+    const cardId = [...lastMovedOf(state)].reverse().find((id) => matchesPick(id, action.pick, player.trashCards.includes(id) ? trashCardCostAs(state, owner, getCard(id)) : undefined))
     const idx = cardId === undefined ? -1 : player.trashCards.lastIndexOf(cardId)
     if (cardId === undefined || idx === -1) {
         log(state, `${sourceName}：対象のカードがトラッシュになかった。`)

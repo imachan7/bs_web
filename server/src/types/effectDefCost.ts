@@ -142,7 +142,7 @@ export type EffectDefCost =
           colorFilter?: Color // 対象カードの色
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 持ち主基準のステップ・turn条件
           fromHandOnly?: true // 「手札にある」カードの召喚だけ（トラッシュ・デッキからの召喚には効かない）
-          zones?: ("hand" | "deck")[] // 置き換えが効くゾーン。未指定は全ゾーン（従来どおり）。BS30-005-1（Q5196：デッキからオープンされた札もコスト4で召喚できる）
+          zones?: ("hand" | "deck" | "trash")[] // 置き換えが効くゾーン。未指定は全ゾーン（従来どおり）。BS30-005-1（Q5196：デッキからオープンされた札もコスト4で召喚できる）。"trash" は F6（BS31-020-1）：トラッシュにある間の置換で、読みは shared/cost.ts の trashCardCostAs 1か所（召喚コスト・対象判定・【Uトリガー】のヒット確認すべて）
           keywordFilter?: Keyword // 対象カードが静的に持つキーワード
           costFilter?: { max?: number; min?: number } // 対象カードの元コストの範囲
           nameContains?: string // 対象カードのカード名にこの文字列を含むもののみ
@@ -173,6 +173,7 @@ export type EffectDefCost =
           amount?: number // setLv1 だけのエントリでは省略する（加算なし）
           familyFilter?: FamilyFilter // 指定時はこの系統（配列＝OR）を持つスピリットのみ（F7。BSC17-X02-3）
           setLv1?: { value: number; lock: true } // 最低Lvのコストを value に固定し、他の Lvコスト増減（amount・levelCostUp）では変えない（F7。「この効果以外でLv1コストは変更されない」。BSC17-X02-3。Q19620・Q19621）
+          condition?: { soulCoreIn: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } // [ソウルコア]が指定の場所にある間だけ（F5。BS31-017-2。読みは entryActive 1か所）
       }
     | {
           id: string

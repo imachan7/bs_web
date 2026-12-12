@@ -8,7 +8,7 @@ import { removeCores } from "./coreRemoval"
 import { entryActive, hasCombinedEffectsUsable } from "../../../shared/rules/effectStop"
 import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { noteCoverage, noteGrantedFrom, noteKeyword } from "../../../shared/coverage"
-import { summonSurcharge } from "../../../shared/cost"
+import { summonSurcharge, trashCardCostAs } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { coreZoneChoiceId } from "../../../shared/rules/activation"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "./summonCores"
@@ -369,7 +369,7 @@ export function destroyedFamiliesOf(inst: CardInstance): string[] {
 // （BS14-098ダークリボーン。維持コアはここに含まない＝通常どおり要る）
 function fushiCostOf(state: GameState, ownerPid: PlayerId, card: CardData): number {
     if (timedPlayerRules(state, ownerPid).some((c) => c.type === "freeFushiSummonForPid")) return summonSurcharge(state, ownerPid, card)
-    return effectiveCost(state, ownerPid, card, false, [], false, false)
+    return effectiveCost(state, ownerPid, card, false, [], false, false, false, "trash")
 }
 
 // 通常のコスト＋維持コアを、リザーブとフィールドのコアで払えるか（支払い元はフィールドも含む。2026-10-15 ユーザー確認）
@@ -387,7 +387,8 @@ function fushiFreeExhaustSource(state: GameState, ownerPid: PlayerId, card: Card
         if (nexus.isRested) continue
         const level = currentLevel(nexus).level
         const hit = getCard(nexus.cardId).effects.some(
-            (e) => e.kind === "fushiFreeByExhaust" && entryActive(state, ownerPid, nexus, e, level) && card.cost <= e.maxCost,
+            // F6：トラッシュにある間のコスト置換で上限を見る
+            (e) => e.kind === "fushiFreeByExhaust" && entryActive(state, ownerPid, nexus, e, level) && (trashCardCostAs(state, ownerPid, card) ?? card.cost) <= e.maxCost,
         )
         if (hit) {
             noteCoverage(getCard(nexus.cardId).effects.find((e) => e.kind === "fushiFreeByExhaust"), "fushiFreeByExhaust")
@@ -1318,9 +1319,9 @@ function tryReviveOnDestroy(
         if (effect.cost?.trashCardsToHandAll) {
             // PX14-05：自分のトラッシュにある pick に合うカードすべてを手札に戻すことがコスト（最低 min 枚）
             const { pick, min } = effect.cost.trashCardsToHandAll
-            const matched = player.trashCards.filter((id) => matchesPick(id, pick))
+            const matched = player.trashCards.filter((id) => matchesPick(id, pick, trashCardCostAs(state, ownerPid, getCard(id))))
             if (matched.length < min) return false
-            player.trashCards = player.trashCards.filter((id) => !matchesPick(id, pick))
+            player.trashCards = player.trashCards.filter((id) => !matchesPick(id, pick, trashCardCostAs(state, ownerPid, getCard(id))))
             player.hand.push(...matched)
             log(state, `${player.name}はトラッシュのカード${matched.length}枚を手札に戻した。`)
             notifyHandGained(state, ownerPid, matched.length)
@@ -1400,7 +1401,7 @@ function tryReviveOnDestroy(
             return state.players[oppPid].hand.length === 0 || !canDiscardHand(state, oppPid) || handImmuneFor(state, oppPid, costSourceType(source)) ? "相手の手札を破棄できない" : null
         }
         if (cost.discardUnderOne) return (inst.underCards?.length ?? 0) < 1 ? "下のカードがない" : null
-        if (cost.trashCardsToHandAll) return handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" }) || player.trashCards.filter((id) => matchesPick(id, cost.trashCardsToHandAll!.pick)).length < cost.trashCardsToHandAll.min ? "トラッシュに戻せるカードがない" : null
+        if (cost.trashCardsToHandAll) return handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" }) || player.trashCards.filter((id) => matchesPick(id, cost.trashCardsToHandAll!.pick, trashCardCostAs(state, ownerPid, getCard(id)))).length < cost.trashCardsToHandAll.min ? "トラッシュに戻せるカードがない" : null
         if (cost.destroySelf) {
             if (!source || isTrashWaiting(source) || !battlers(player).some((s) => s.instanceId === source.instanceId)) return "破壊できない"
             if (destroyDenial(state, { ownerPid: ownerPid, target: source, cause: "effect", actorPid: ownerPid, sourceType: "spirit" }) !== null) return "破壊できない"

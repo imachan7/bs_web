@@ -15,6 +15,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { instEffectsSuppressed, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { matchesTarget } from "../../../shared/rules/targetFilter"
 import { noteCoverage } from "../../../shared/coverage"
+import { trashCardCostAs } from "../../../shared/cost"
 import { isUTriggerGuard, uTriggerVerdict } from "../../../shared/rules/uTrigger"
 import { requestChoice } from "./targeting"
 import { emitEvent } from "./EffectModules"
@@ -63,7 +64,8 @@ function uTriggerJudge(ctx: ActionCtx, ult: CardInstance, placedIds: string[], p
     const cost = instBaseCost(ult)
     return placedIds.map((cardId) => {
         const c = getCard(cardId)
-        const judged = c.cost + uTriggerPlacedCostDelta(ctx, cardId) + (paid.has(cardId) ? uTriggerPlacedCostPayAmount(ctx, cardId) : 0)
+        // F6：置かれた札は置かれた側のトラッシュにあるので、トラッシュにある間のコスト置換で見る（Q5278）
+        const judged = (trashCardCostAs(ctx.state, ctx.opp, c) ?? c.cost) + uTriggerPlacedCostDelta(ctx, cardId) + (paid.has(cardId) ? uTriggerPlacedCostPayAmount(ctx, cardId) : 0)
         return { cardId, verdict: uTriggerVerdict(judged, cost, isUTriggerGuard(c, ult)) }
     })
 }
@@ -136,7 +138,7 @@ function uTriggerPlacedCostPaySource(ctx: ActionCtx): { source: CardInstance; ef
 // 「ヒットしたカードのコスト」1枚ぶん。uTriggerHitCost 条件が読む値と同じ（BS29-X07-3 は新しい計算を作らない）。
 // 印刷コスト＋置かれた札のコスト加算（BS25-033-2・040-2）＋払い（BS25-069-2）の加算。Q20492
 function uTriggerHitCardJudgedCost(ctx: ActionCtx, cardId: string, progress: UTriggerProgress): number {
-    return getCard(cardId).cost + uTriggerPlacedCostDelta(ctx, cardId) + (progress.placedCostPaid?.includes(cardId) === true ? uTriggerPlacedCostPayAmount(ctx, cardId) : 0)
+    return (trashCardCostAs(ctx.state, ctx.opp, getCard(cardId)) ?? getCard(cardId).cost) + uTriggerPlacedCostDelta(ctx, cardId) + (progress.placedCostPaid?.includes(cardId) === true ? uTriggerPlacedCostPayAmount(ctx, cardId) : 0)
 }
 
 // ヒット札数 n を countCounter:"uTriggerHits" の action に書き換えて運ぶ。
