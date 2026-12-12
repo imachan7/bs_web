@@ -44,7 +44,7 @@ import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { newRecordScope, withMovedProbe } from "../record"
 import { matchesPick } from "./revealAction"
 import { deckDiscardKyokaCount } from "./mill"
-import { soulCoreToTrashAllowed } from "../soulCore"
+import { moveSoulCoreAllowed } from "../soulCore"
 import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { ownHandDiscardModFor } from "./drawDiscard"
@@ -84,7 +84,7 @@ export const PAYABLE_TYPES = [
     "moveCards", "destroyBlockerAfterBattle",
     "lifeCrush", "levelOverrideOpponentNexuses", "protectLifeByCostThisTurn",
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
-    "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "soulCoreToTrash", "treatAsUnblocked", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
+    "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "treatAsUnblocked", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "endAttackStepAfterBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame",
 ] as const
@@ -272,7 +272,17 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             return canPayResolve(state, owner, self, a, srcColors, srcType, eventTarget)
         })
     },
-    soulCoreToTrash: (state, owner, self, action) => action.type === "soulCoreToTrash" && soulCoreToTrashAllowed(state.players[owner].soulCore, action.from, self?.instanceId, self),
+    moveSoulCore: (state, owner, self, action) => {
+        if (action.type !== "moveSoulCore") return false
+        const player = state.players[owner]
+        if (!moveSoulCoreAllowed(player.soulCore, action.from, action.to, self?.instanceId, self)) return false
+        if (action.to !== "instance") return true
+        // 行き先の個体が1体でもあること（ハンドラの候補と同じ。既に載っている個体は除く）
+        const soul = player.soulCore
+        const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+        const candidates = action.target === "self" ? (self ? [self] : []) : [...player.field.spirits, ...player.field.nexuses].filter((inst) => matchesTarget(state, owner, inst, filter, self?.instanceId))
+        return candidates.some((inst) => !(soul !== null && soul.zone === "instance" && soul.instanceId === inst.instanceId))
+    },
     // combineOwnBrave：合体させられるブレイヴと合体先の組が1つでもあること
     // （ブレイヴの候補はハンドラと同じ combineOwnBraveCandidates で見る）。
     // hostSelf は発生源自身への合体だけを見る。通常形はブレイヴごとに合体先候補があるか
@@ -555,7 +565,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     timedEffect: "指定できるスピリットがいない",
     destroy: "破壊するスピリットがいない",
     simultaneous: "破壊するスピリットがいない",
-    soulCoreToTrash: "トラッシュに置ける[ソウルコア]がない",
+    moveSoulCore: "移せる[ソウルコア]がない",
     discardUnder: "このスピリットの下のカードが足りない",
     destroyBlockerAfterBattle: "破壊できるブロックしたスピリットがいない",
     return: "デッキに戻すカードがない",
@@ -864,6 +874,21 @@ export function markPays(action: EffectAction, fields: { confirmed?: true; onceR
     return walk(action) as EffectAction
 }
 
+// cost の木の中の moveSoulCore すべてに asPayment を付けた写しを返す（元は変えない）
+function markSoulCorePayment(cost: EffectAction): EffectAction {
+    const walk = (v: unknown): unknown => {
+        if (Array.isArray(v)) return v.map(walk)
+        if (v !== null && typeof v === "object") {
+            const out: Record<string, unknown> = {}
+            for (const [k, x] of Object.entries(v)) out[k] = walk(x)
+            if (out.type === "moveSoulCore") out.asPayment = true
+            return out
+        }
+        return v
+    }
+    return walk(cost) as EffectAction
+}
+
 export function markPayConfirmed(action: EffectAction): EffectAction {
     return markPays(action, { confirmed: true }, true)
 }
@@ -987,6 +1012,8 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     }
     cost = verdict.cost
     if (action.limitByKeyword === "kyoshu" && cost.type === "exhaust") cost = { ...cost, viaKyoshu: true }
+    // [ソウルコア]を払う cost は支払いとして印を付ける（支払いでトラッシュへ送るときは soulCorePlaced を出さない。部品 G）
+    cost = markSoulCorePayment(cost)
     let tollCovered = false
     if (kyoshuAlt) {
         // 払い方の選択（ネクサスか、発生源自身か）。選び直しの再開では ctx.targetInstanceId に選んだ個体が入る

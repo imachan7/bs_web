@@ -84,7 +84,7 @@ export interface GameState {
     // （fieldEvent.sourceColorFilter）。ドローステップのドローやコアステップのコア置きのような
     // **効果によらない**動きでは undefined のままなので、それだけで「効果によるものか」を区別できる。
     // 詳細は docs/design/EFFECT_SOURCE_CONTEXT.md
-    currentEffectSource?: { effectId?: string; pid: PlayerId; type?: CardType; colors?: Color[]; instanceId?: string; cardId?: string; burst?: true } // burst：バースト効果そのものを解決している間だけ立つ（バースト効果で召喚されたスピリット自身の効果には引き継がない。EFFECT_GATE.md §4 2b）。instanceIdはresolveActionのself（発生源インスタンス）が確定しているときだけ載る（BS15共通器：BS15-042オリンピアの天使アラトロンLv2「そのスピリットを相手のデッキの下に戻す」＝デッキ破棄を起こしたスピリット自身を特定するために使う）
+    currentEffectSource?: { effectId?: string; pid: PlayerId; type?: CardType; colors?: Color[]; instanceId?: string; cardId?: string; burst?: true; paidWithSoulCore?: true } // burst：バースト効果そのものを解決している間だけ立つ（バースト効果で召喚されたスピリット自身の効果には引き継がない。EFFECT_GATE.md §4 2b）。instanceIdはresolveActionのself（発生源インスタンス）が確定しているときだけ載る（BS15共通器：BS15-042オリンピアの天使アラトロンLv2「そのスピリットを相手のデッキの下に戻す」＝デッキ破棄を起こしたスピリット自身を特定するために使う）
     // 直近の coresGainedFromVoid で増えたコアの置き場所（voidGainedCores が読む）。同じ効果で両陣営に増えたときは後のもの
     lastCoresGained?: { gainerPid: PlayerId; places: { where: "reserve" | "life" | "instance"; instanceId?: string; n: number }[] }
     // 選択待ち・再開フレームから再開した直後の解決だけが読む。バースト効果の文脈を resolveAction に戻すための橋
@@ -147,7 +147,6 @@ export interface GameState {
     burstTaxUnpaid?: number // 発動中のバーストに掛かった税のうち、まだ払われていない数。0でなければ thenPay も止める（effectTax.ts）
     burstEventLifeDamagerId?: string // event:"ownLifeDamaged"のバースト発動時、ライフを減らしたスピリットのinstanceId（burstEventCostと同じ寿命。取れなければundefined）
     lastDeckMill?: { pid: PlayerId; cardIds: string[] } // 直近の破棄（toDeck.fromEvent が読む。次の破棄で上書き）
-    summonPaidWithSoulCore?: true // 直近の召喚・マジック使用のコストの支払いに[ソウルコア]を使ったか
     keishoExcludedCardIds?: string[] // 直近の召喚・マジック使用の《継召》で除外したカード（毎回の召喚・使用で上書き＝《継召》不使用なら空配列。コストを払わない使用でも空にする。条件{ownKeishoExcludedTeamAtLeast}・{keishoUsedForSummon}が読む）
     // 直前の「破壊される代わりに復活できる」の確認で、**結局その個体が破壊されたか**。
     // 破壊バッチ（destroyBatch フレーム）が中断から再開したときに、中断の原因になった1体を

@@ -1494,6 +1494,8 @@ export function resolveAction(
     sourceInstanceId?: string,
     // バーストの thenPay・無償発揮の経路（"burst"）。resolveMagic を通らない解決でのみ入口が渡し、ctx に載る（BS29-078。F11）
     usedVia?: string,
+    // 召喚／マジック使用のコスト支払いに[ソウルコア]を使った（部品 C。入口が引数で運び、ctx と currentEffectSource に載る）
+    paidWithSoulCore?: boolean,
 ): void {
     // 召喚時効果を発揮した印。pay は払えないと発動していないので、確認を済ませたか払った時点で付ける（pay.ts）
     // summonSequence は召喚の手順の続き（内部専用）で、召喚時効果の発揮ではない
@@ -1501,8 +1503,12 @@ export function resolveAction(
     const selfIsSource = self !== null && (sourceCardId === undefined || sourceCardId === self.cardId)
     if (self !== null && selfIsSource && action.type !== "pay" && action.type !== "summonSequence") markSummonEffectResolved(state, self)
     // 一番外側の新しい解決だけ通知する（入れ子・選択待ちからの再開は effectId を引き継ぐので出ない）。
-    // 召喚の手順の続きとバーストの入口は効果の発揮ではない
-    if (self !== null && selfIsSource && burst !== true && state.currentEffectSource === undefined && state.resumeEffectId === undefined && state.resumeBurst === undefined && action.type !== "summonSequence" && getCard(self.cardId).type !== "magic") emitEffectNotice(state, owner, self, action)
+    // 召喚の手順の続きとバーストの入口は効果の発揮ではない。
+    // self が発生源でないとき（合体中ブレイヴの効果をホストを self にして解く形）は、発生源カードで出す（#1113）
+    if (self !== null && burst !== true && state.currentEffectSource === undefined && state.resumeEffectId === undefined && state.resumeBurst === undefined && action.type !== "summonSequence" && getCard(self.cardId).type !== "magic") {
+        if (selfIsSource) emitEffectNotice(state, owner, self, action)
+        else if (sourceCardId !== undefined) emitSourceEffectNotice(state, owner, sourceCardId, sourceInstanceId, action)
+    }
     const opp = opponentOf(owner)
     // 効果の id。一番外側の効果が発行し、入れ子はそれを引き継ぐ。中断からの再開は resumeEffectId で同じ効果の続きになる
     // （derivedSettle：効果の中で待機に入ったカードの列は、この id の効果が終わってから解決する）
@@ -1553,6 +1559,7 @@ export function resolveAction(
         chosenCardIndex,
         paySources,
         usedVia,
+        paidWithSoulCore,
         // 発生源（色・種別・カード）は、self を差し替えない限り引き継ぐ。効果の途中で発生源は変わらないため
         // （以前は毎回手で渡す形で、渡し忘れた再入だけ【装甲】・色指定の耐性を素通りした。#437 R4-2 色F2）
         resolve: (next, opts) => {
@@ -1572,6 +1579,7 @@ export function resolveAction(
                 undefined,
                 sameSource ? srcInstanceId : undefined,
                 opts?.usedVia ?? (sameSource ? usedVia : undefined),
+                opts?.paidWithSoulCore ?? (sameSource ? paidWithSoulCore : undefined),
             )
         },
     }
@@ -1595,6 +1603,7 @@ export function resolveAction(
         ...(srcColors !== undefined ? { colors: srcColors } : {}),
         ...(srcInstanceId !== undefined ? { instanceId: srcInstanceId } : {}),
         ...(srcCardId !== undefined ? { cardId: srcCardId } : {}),
+        ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
     }
     // 「効果でコアが置かれた」の検出用スナップショット。**一番外側の効果でだけ**取る
     // （ネストで取ると同じ配置を二重に数える）。監視するカードが場に無ければ何もしない
@@ -1707,5 +1716,5 @@ export {
 } from "./targeting"
 export { placeBurst, finishBurstActivation, fireOwnBurstActivated, continueBurstActivation, announceBurstActivation, fireEventBursts, eventBurstsFrame, applyDeclaredBursts } from "./keywords/burst"
 import { markSummonEffectResolved } from "./keywords/burst"
-import { emitEffectNotice } from "./effectNotice"
+import { emitEffectNotice, emitSourceEffectNotice } from "./effectNotice"
 export { fireSummonSequence, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "./summon"

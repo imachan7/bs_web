@@ -22,6 +22,7 @@ import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
 import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
 import { countSymbols, handSizeOf, instanceSymbolCount } from "./symbols"
+import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { cardNameContains, fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
 
 // ---- 常時BP修正（オーラ）と実効BP ----
@@ -254,9 +255,8 @@ export function checkAuraCondition(
     if (typeof condition === "object" && "selfRested" in condition) return sourceInst !== undefined && sourceInst.isRested === condition.selfRested
     if (typeof condition === "object" && "selfBpAtMost" in condition) return sourceInst !== undefined && effectiveBp(board, sourcePid, sourceInst) <= condition.selfBpAtMost
     if (condition === "ownReserveNotEmpty") return player.reserve >= 1
-    if (condition === "ownSoulCoreInTrash") {
-        return player.soulCore?.zone === "trash"
-    }
+    if (typeof condition === "object" && "selfHasSoulCore" in condition) return selfHasSoulCore(board, sourceInst)
+    if (typeof condition === "object" && "soulCoreIn" in condition) return soulCoreInZone(board, sourcePid, condition.soulCoreIn)
     if (typeof condition === "object" && "firstBattleOfTurn" in condition) return board.attacksThisTurn === 1
     if (typeof condition === "object" && "ownAttacksAtLeast" in condition) return board.turnPlayer === sourcePid && board.attacksThisTurn >= condition.ownAttacksAtLeast
     if (condition === "opponentAttackerRefreshed") {
@@ -416,7 +416,7 @@ export function checkAuraCondition(
 // 忘れると validate:cards が正しいデータを落とす。
 // （BS28-041：{ ownBurstSet: true } は AuraCondition の書き方ではなく、
 //  知らない形は上の hasOwnFamily へ落ちて無言で不成立になっていた。#897）
-const AURA_CONDITION_STRING_FORMS = new Set(["ownSoulCoreInTrash", "ownReserveNotEmpty", "hasOwnBurstSet", "opponentAttackerRefreshed"])
+const AURA_CONDITION_STRING_FORMS = new Set(["ownReserveNotEmpty", "hasOwnBurstSet", "opponentAttackerRefreshed"])
 const AURA_CONDITION_OBJECT_KEYS = new Set([
     "anyOf", "allOf", "selfInBattle", "not", "selfNotCombined", "selfRested", "selfBpAtMost",
     "firstBattleOfTurn", "ownAttacksAtLeast", "ownTrashAllColor", "ownTrashOnlyColor",
@@ -427,7 +427,7 @@ const AURA_CONDITION_OBJECT_KEYS = new Set([
     "ownUltimateAtLeast", "ownFieldHasAllNames", "selfSpiritCores", "ownColorSymbolsAtLeast",
     "ownAllSpiritsHaveFamily", "ownAllHaveFamily", "hasOwnColor", "hasOwnColorSpirit",
     "ownHasKeyword", "ownLifeAtMost", "opponentHandAtLeast", "uTriggerHitting", "maxOwnSpirits",
-    "battleOpponentMatches", "hasOwnFamily", "ownFieldMagicTypeTag",
+    "battleOpponentMatches", "hasOwnFamily", "ownFieldMagicTypeTag", "selfHasSoulCore", "soulCoreIn",
 ])
 // 同じ分岐が読む添えキー（型のオプショナル欄）。分岐の主キーと一緒に書いてよい
 const AURA_CONDITION_COMPANION_KEYS: Record<string, string[]> = {

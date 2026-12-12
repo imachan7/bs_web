@@ -998,8 +998,8 @@ const AWAITING_MIGRATION = new Set<string>([])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの（2026-10-15 に bs_web_standard から持ち込み）
 const STANDARD_POOL_ONLY = new Set<string>([
     "bpBuffAll", "bpMinus", "designate", "exhaustOwnNexuses", "fireSoryoSelf", "grantKeywordThisTurn", "heavyExhaust",
-    "levelAsSelfThisBattle", "nexusAsSpiritThisStep", "openAwakenMode", "placeSoulCore", "refreshOwnNexus",
-    "returnLastUsedMagicToHand", "returnOwnNexusToDeckBottom", "soulCoreToTrash", "spawnToken",
+    "levelAsSelfThisBattle", "moveSoulCore", "nexusAsSpiritThisStep", "openAwakenMode", "refreshOwnNexus",
+    "returnLastUsedMagicToHand", "returnOwnNexusToDeckBottom", "spawnToken",
 ])
 
 // declared は declare の then の中でだけ置き換わる。外に書くと絞り込みが何も絞らずに通る（DECLARE_UNIFY §1）
