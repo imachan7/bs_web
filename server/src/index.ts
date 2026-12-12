@@ -15,6 +15,7 @@ import { applyDebugBoard, type DebugBoard } from "./logic/debugBoard"
 import { DECK_RECIPES } from "../../data/constants"
 import { accessLogMiddleware, logSocketJoin } from "./accessLog"
 import { registerAdmin } from "./admin"
+import { notePresence, onlineCount } from "./onlinePresence"
 import { MatchTickets } from "./matchTickets"
 import { IMMUTABLE_CACHE, contentVersion, isCurrentVersion, scanAssetVersions, versionHtml } from "./assetVersions"
 import { registerDeckOgRoutes } from "./deckOgImage"
@@ -121,8 +122,9 @@ app.post("/api/match/wait", express.json({ limit: "16kb" }), (req, res) => {
     res.json(matchTickets.poll(body.ticket, pool, opts))
 })
 // ロビーの表示用（認証なし）。待ちの人数と公開ルームの一覧は接続を張らずに数秒おきに取れる
-app.get("/api/lobby", (_req, res) => {
-    res.json({ ...matchTickets.lobby(), playing: roomManager.playingCount })
+app.get("/api/lobby", (req, res) => {
+    notePresence(req.query["ref"])
+    res.json({ ...matchTickets.lobby(), playing: roomManager.playingCount, online: onlineCount(io) })
 })
 // sendBeacon（ページを閉じるとき）からも来る
 app.post("/api/match/cancel", express.json({ limit: "1kb" }), (req, res) => {
@@ -210,9 +212,9 @@ app.get("/api/changelog", (_req, res) => {
     res.json(readAnnouncements())
 })
 
-// トップ画面の「オンライン N」。数えるのは接続（タブ）の数で、人の数ではない。インスタンスは1台（--max-instances=1）なので全体の数になる
+// 30秒おきに取っていた古いタブ向け。いまの画面はロビーの返事の online を使う
 app.get("/api/online", (_req, res) => {
-    res.json({ count: io.sockets.sockets.size })
+    res.json({ count: onlineCount(io) })
 })
 
 // ---- バグ報告フォーム ----
