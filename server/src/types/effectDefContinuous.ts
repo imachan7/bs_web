@@ -441,6 +441,7 @@ export type EffectDefContinuous =
           id: string
           kind: "grantTeams"
           levels: number[] | null
+          whileCombined?: true // 【合体時】限定。合体中のブレイヴが発生源になり、target:"self" はホストを指す（symbolAddGrant と同じ。BSC16-031-2）
           target: "self" // 038-2 は発生源自身だけ
           teams: string[]
       }

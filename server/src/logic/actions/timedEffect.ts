@@ -290,15 +290,21 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
         log(state, `${getCard(target.cardId).name}は${symbolLabel(c.color)}のシンボルを${c.count ?? 1}つ追加した（${action.duration === "battle" ? "このバトルの間" : "ターン終了時まで"}）。`)
     }
     const untilLabel = action.duration === "battle" ? "このバトルの間" : "ターン終了時まで"
-    if (content.amountCounter === undefined) {
-        recordBp(state, owner, target, content.amount, bpUntil(action))
-        log(state, `${getCard(target.cardId).name}はBP+${content.amount}（${untilLabel}）。`)
+    // 「疲労させたスピリットのBP」（BSC16-035-1）：直前に記録した個体を置く時点で束縛し、BPの増減に追従させる
+    // （placeSelfBp の lastTargetBp と同じ書き方。疲労させた個体自身に付ける場合は置く時点の値で固定する）
+    const boundId = lastTargetsOf(state)[0] ?? ""
+    const boundContent: typeof content = typeof content.amountCounter === "object" && "lastTargetBp" in content.amountCounter
+        ? { ...content, amountCounter: { bpOfInstance: boundId }, ...(boundId === target.instanceId ? { countOnce: true as const } : {}) }
+        : content
+    if (boundContent.amountCounter === undefined) {
+        recordBp(state, owner, target, boundContent.amount, bpUntil(action))
+        log(state, `${getCard(target.cardId).name}はBP+${boundContent.amount}（${untilLabel}）。`)
         applyMagicBuffBonus(state, target, srcType, srcColors)
         return
     }
     // 解決時に数えて固定する：countOnce と、共有層で数えられない数え方（数え直せない）
-    if (content.countOnce || !isAllowedRuleCounter(content.amountCounter)) {
-        const amount = countedAmount(state, owner, self, content.amount, content.amountCounter, srcType, undefined, target)
+    if (boundContent.countOnce || !isAllowedRuleCounter(boundContent.amountCounter)) {
+        const amount = countedAmount(state, owner, self, boundContent.amount, boundContent.amountCounter, srcType, undefined, target)
         if (amount === 0) {
             log(state, `${sourceName}：カウントが0のため増加しなかった。`)
             return
@@ -309,8 +315,8 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
         return
     }
     // 量が可変（amountCounter あり）：「1体につき」の数は計算のたびに数え直す（timedRuleBp。2026-09-24 ユーザー確認）。解決時に0でも置く
-    recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: target.instanceId }, until: action.duration, ownerPid: owner, ...(srcType ? { sourceType: srcType } : {}) })
-    const preview = content.amount * countAuraCounter(state, owner, content.amountCounter as AuraCounter, target)
+    recordFrom(ctx, { content: [boundContent], target: { kind: "instance", instanceId: target.instanceId }, until: action.duration, ownerPid: owner, ...(srcType ? { sourceType: srcType } : {}) })
+    const preview = boundContent.amount * countAuraCounter(state, owner, boundContent.amountCounter as AuraCounter, target)
     log(state, `${getCard(target.cardId).name}はBP+${preview}（${untilLabel}、数に応じて増減）。`)
     applyMagicBuffBonus(state, target, srcType, srcColors)
 }
