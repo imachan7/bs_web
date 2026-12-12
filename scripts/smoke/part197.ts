@@ -169,6 +169,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     put(s, "p1", helper, coresFor(helper, topLevel(helper)))
                     // 手札から召喚する効果は、手札に候補が無いと何も起きない
                     if ((entry["action"] as Record<string, unknown> | undefined)?.["from"] === "hand") s.players.p1.hand.push(helper.cardId)
+                    // 手元のみ／トラッシュからも召喚する効果（BSC18-035-3）は、トラッシュにも候補を置く
+                    if ((entry["action"] as Record<string, unknown> | undefined)?.["alsoFrom"] === "trash") s.players.p1.trashCards.push(helper.cardId)
                 }
             }
             const anyNexus = CARDS.find((c) => c.type === "nexus")!

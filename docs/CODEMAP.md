@@ -1219,7 +1219,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `ONSTAGE_SUBSTITUTE_REST`（const）：選択肢ラベル。再開ハンドラと共有する（転召の TENSHO_SUBSTITUTE_* と同じ形）
 - `ONSTAGE_SUBSTITUTE_RETURN`（const）
-- `tryOnstageSubstitute`（fn）：の起動能力の解決入口（doActivateAbility から）。
+- `tryOnstageSubstitute`（fn）：【オンステージ】の起動能力の解決入口（doActivateAbility から）。
 
 ## server/src/logic/keywords/rensa.ts
 
