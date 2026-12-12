@@ -895,6 +895,102 @@ const SCENES = [
       if (seen.length) throw new Error(seen[0])
     },
   },
+  // 合体スピリットのカード中央からコア増減ボタンへ動かしても :hover が途切れない（#1045。立ち・疲労・隣カード干渉なし）
+  {
+    id: "braveCoreGap", name: "19l 合体スピリットのカード→コアボタンの当たり判定（PC）",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        field: {
+          spirits: [
+            { cardId: FILL[0], cores: 3, braves: [BRAVE1] },
+            { cardId: FILL[1], cores: 3 },
+            { cardId: FILL[2], cores: 3, braves: [BRAVE1], isRested: true },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      if (isMobile(c)) return
+      // style.css の合体スピリット用 :hover 橋ルール（isolation と .core-buttons::before）を [data-hover-sim] に複製し、elementFromPoint で隙間を測る
+      const collectHoverBridge = (rules, out) => {
+        for (const r of rules) {
+          if (r.type === 4) { // CSSMediaRule
+            if (c.A.defaultView.matchMedia(r.conditionText).matches) collectHoverBridge(r.cssRules, out)
+          } else if (r.type === 1 && r.selectorText.includes(".has-brave") && r.selectorText.includes(":hover")) {
+            out.push(r.cssText.replace(/:hover/g, "[data-hover-sim]"))
+          }
+        }
+      }
+      const bridgeCss = []
+      for (const sheet of c.A.styleSheets) {
+        try { collectHoverBridge(sheet.cssRules, bridgeCss) } catch {}
+      }
+      if (!bridgeCss.some((s) => s.includes(".core-buttons::before"))) {
+        throw new Error("style.css に合体スピリット用の .core-buttons::before ルールが見つからない")
+      }
+      const simStyle = c.A.createElement("style")
+      // pc-theme.css の :root[data-pc-theme]... .card .core-buttons { visibility: hidden } より確実に勝たせる
+      simStyle.textContent = `[data-hover-sim] .core-buttons { visibility: visible !important; opacity: 1 !important; }\n${bridgeCss.join("\n")}`
+      c.A.head.appendChild(simStyle)
+      try {
+        const cards = [...c.A.querySelectorAll("#my-spirits > .card")]
+        const standing = cards[0], neighbor = cards[1], rested = cards[2]
+        if (!standing?.classList.contains("has-brave") || !neighbor || !rested?.classList.contains("rested")) {
+          throw new Error("テスト用の合体・隣・疲労スピリットが揃っていない")
+        }
+        const checkPath = (label, card, x0, y0, x1, y1) => {
+          card.dataset.hoverSim = "1"
+          const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 4))
+          for (let i = 0; i <= steps; i++) {
+            const x = x0 + (x1 - x0) * (i / steps), y = y0 + (y1 - y0) * (i / steps)
+            const hit = c.A.elementFromPoint(x, y)
+            if (!hit || hit.closest(".card") !== card) {
+              delete card.dataset.hoverSim
+              throw new Error(`${label}: (${Math.round(x)},${Math.round(y)}) で当たり判定が途切れた (${hit?.className || hit?.tagName || "null"})`)
+            }
+          }
+          delete card.dataset.hoverSim
+        }
+        const checkAll = (mode) => {
+          const sr = standing.getBoundingClientRect()
+          const sBtn = standing.querySelector(".core-buttons button")
+          if (!sBtn) throw new Error(`${mode}: 立ち合体のコアボタンが見つからない`)
+          const sbr = sBtn.getBoundingClientRect()
+          // カード中央と下寄りからボタンへ横に動かしても途切れないこと
+          checkPath(`${mode}/立ち中央`, standing, sr.left + sr.width / 2, sr.top + sr.height / 2, sbr.left + sbr.width / 2, sr.top + sr.height / 2)
+          checkPath(`${mode}/立ち下部`, standing, sr.left + sr.width / 2, sr.top + sr.height * 0.85, sbr.left + sbr.width / 2, sr.top + sr.height * 0.85)
+          // 隣のカードの中央はホバー中も非ホバー中も隣のカードに当たること
+          const nr = neighbor.getBoundingClientRect()
+          for (const sim of [false, true]) {
+            if (sim) standing.dataset.hoverSim = "1"
+            const hit = c.A.elementFromPoint(nr.left + nr.width / 2, nr.top + nr.height / 2)
+            delete standing.dataset.hoverSim
+            if (!hit || hit.closest(".card") !== neighbor) {
+              throw new Error(`${mode}: 隣のカードが合体スピリットの当たり判定に塞がれている (sim=${sim})`)
+            }
+          }
+          // 疲労（90度回転）合体スピリットもカード中央からボタン方向（下向き）へ途切れないこと
+          const rr = rested.getBoundingClientRect()
+          const rBtn = rested.querySelector(".core-buttons button")
+          if (!rBtn) throw new Error(`${mode}: 疲労合体のコアボタンが見つからない`)
+          const rbr = rBtn.getBoundingClientRect()
+          checkPath(`${mode}/疲労中央`, rested, rr.left + rr.width / 2, rr.top + rr.height / 2, rr.left + rr.width / 2, rbr.top + rbr.height / 2)
+        }
+        checkAll("通常表示")
+        c.A.documentElement.dataset.brave = "art"
+        await sleep(100)
+        checkAll("イラスト表示(art)")
+        c.A.documentElement.dataset.brave = "full"
+        await sleep(100)
+        checkAll("全体表示(full)")
+      } finally {
+        simStyle.remove()
+      }
+    },
+  },
 ]
 
 // ---- 1 場面×大きさを作る ----
