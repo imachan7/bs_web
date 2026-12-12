@@ -429,13 +429,16 @@ function showLeaveGhost(instanceId: string, kind: "vanish" | "destroy" | "bounce
     setTimeout(() => ghost.remove(), LEAVE_MS)
     // 消えるまでは元の場所を空けておく（詰めると隣のカードが写しの下から出てくるように見えるため）
     if (source === undefined && keepLeavingSlot(instanceId, el)) {
-        setTimeout(() => releaseLeavingSlot(instanceId), LEAVE_MS)
+        playingLeaves.add(instanceId)
+        window.setTimeout(() => finishLeavingAnimation(instanceId), LEAVE_MS)
     }
 }
 
 // 演出の列があるときは、場を離れたカードを演出の番まで元の位置に止めて残す。先にカードが消えて、
 // あとから空いた場所に破壊・消滅の演出が出ていた（2026-12-03 ユーザー指摘）。演出が始まったら（onLeaveVfx）消える動きに移る
 const heldLeaves = new Map<string, { ghost: HTMLElement; kind: "vanish" | "destroy" | "bounce"; timer: number }>()
+// 消える動き（LEAVE_MS）を再生中のカード。同時に複数離れるとき、全部が終わるまで席を詰めない（#1006）
+const playingLeaves = new Set<string>()
 // 演出が先に再生されたカード（破壊待機のまま誘発を解決している間など）。場を離れたら止めずにすぐ消す
 const leaveVfxPlayed = new Set<string>()
 const HOLD_LEAVE_MAX_MS = 12000
@@ -443,13 +446,15 @@ const HOLD_LEAVE_MAX_MS = 12000
 function holdLeavingCard(instanceId: string, kind: "vanish" | "destroy" | "bounce"): void {
     const el = document.querySelector<HTMLElement>(`.card[data-instance-id="${CSS.escape(instanceId)}"]`)
     if (!el) return
-    const rect = el.getBoundingClientRect()
+    if (!keepLeavingSlot(instanceId, el)) {
+        showLeaveGhost(instanceId, kind)
+        return
+    }
     const ghost = el.cloneNode(true) as HTMLElement
-    ghost.removeAttribute("data-instance-id")
+    ghost.classList.remove("clickable", "targetable", "selected", "effect-source")
     ghost.classList.add("leave-hold")
-    placeCopy(ghost, el, rect)
-    document.body.appendChild(ghost)
-    keepLeavingSlot(instanceId, el)
+    // 演出の番が来るまで元の欄の中に元の姿のまま残す（body へ出すと状態到着と同時に欄から消えた扱いになる。#1029）
+    ghost.dataset.slot = instanceId
     // 演出が来ないまま（飛ばした・位置が取れず積まれなかった）残り続けないよう、演出の列が止んだら・一定時間で消す。
     // 演出の列はこの描画の最後に積まれるので、積み終えてから待つ
     const timer = window.setTimeout(() => onLeaveVfx(instanceId), HOLD_LEAVE_MAX_MS)
@@ -467,10 +472,32 @@ export function onLeaveVfx(instanceId: string | undefined): void {
     }
     heldLeaves.delete(instanceId)
     clearTimeout(held.timer)
+    playingLeaves.add(instanceId)
     showLeaveGhost(instanceId, held.kind, held.ghost)
-    held.ghost.remove()
-    // 席は消える演出が終わるまで残す。演出の始まりで詰めると、破壊の最中に横のカードが寄って早すぎた（2026-12-03 ユーザー指摘）
-    window.setTimeout(() => releaseLeavingSlot(instanceId), LEAVE_MS)
+    // 欄の中に残していた仮カードを同じ位置・同じ order の空き席（.leave-slot）へ差し替え、全部の演出が終わるまで並びを保つ（#1006・#1029）
+    const slot = leavingSlots.get(instanceId)
+    if (slot && held.ghost.parentElement) {
+        const spacer = document.createElement("div")
+        spacer.className = "leave-slot"
+        spacer.dataset.slot = instanceId
+        spacer.style.width = `${slot.width}px`
+        spacer.style.height = `${slot.height}px`
+        spacer.style.margin = "0"
+        spacer.style.order = held.ghost.style.order
+        if (held.ghost.style.marginLeft) spacer.style.marginLeft = held.ghost.style.marginLeft
+        if (held.ghost.style.marginRight) spacer.style.marginRight = held.ghost.style.marginRight
+        held.ghost.replaceWith(spacer)
+    } else {
+        held.ghost.remove()
+    }
+    // 席は同時に離れるカード全部の演出が終わるまで残し、終わってからまとめて詰める（#1006）
+    window.setTimeout(() => finishLeavingAnimation(instanceId), LEAVE_MS)
+}
+
+function finishLeavingAnimation(instanceId: string): void {
+    playingLeaves.delete(instanceId)
+    if (heldLeaves.size > 0 || playingLeaves.size > 0) return
+    releaseAllLeavingSlots()
 }
 
 const LEAVE_MS = 1200
@@ -535,7 +562,7 @@ function keepLeavingSlot(instanceId: string, el: HTMLElement): boolean {
     el.style.marginRight = ""
     const cs = getComputedStyle(el)
     const px = (v: string): number => Number.parseFloat(v) || 0
-    const width = el.offsetWidth + px(cs.marginLeft) + px(cs.marginRight)
+    const width = el.getBoundingClientRect().width + px(cs.marginLeft) + px(cs.marginRight)
     const height = el.offsetHeight + px(cs.marginTop) + px(cs.marginBottom)
     el.style.marginLeft = inlineLeft
     el.style.marginRight = inlineRight
@@ -544,20 +571,28 @@ function keepLeavingSlot(instanceId: string, el: HTMLElement): boolean {
     return true
 }
 
-// 席を外して並べ直す（スマホは段の割り振りを席込みで決めているので、外したまま放っておくと段が崩れたまま残る）
-function releaseLeavingSlot(instanceId: string): void {
-    leavingSlots.delete(instanceId)
-    const slot = document.querySelector(`.leave-slot[data-slot="${CSS.escape(instanceId)}"]`)
-    if (!slot) return
-    slot.remove()
+// 席をまとめて外して並べ直す（スマホは段の割り振りを席込みで決めているので、外したまま放っておくと段が崩れたまま残る）
+function releaseAllLeavingSlots(): void {
+    if (leavingSlots.size === 0) return
+    leavingSlots.clear()
+    const slots = document.querySelectorAll(".leave-slot")
+    if (slots.length === 0) return
+    for (const slot of slots) slot.remove()
     layoutSpirits()
 }
 
 // 場を描き直したあとに、消えている途中のカードの場所へ同じ大きさの空きを入れ直す
+// 複数枚が同時に離れるとき、元の位置がずれないよう index の昇順で差し込む（#1006）
 function restoreLeavingSlots(): void {
-    for (const [id, slot] of leavingSlots) {
+    const ordered = [...leavingSlots.entries()].sort((a, b) => a[1].index - b[1].index)
+    for (const [id, slot] of ordered) {
         const zone = document.getElementById(slot.zoneId)
         if (!zone) continue
+        const held = heldLeaves.get(id)
+        if (held) {
+            zone.insertBefore(held.ghost, zone.children[slot.index] ?? null)
+            continue
+        }
         const spacer = document.createElement("div")
         spacer.className = "leave-slot"
         spacer.dataset.slot = id
@@ -1438,7 +1473,7 @@ export function render(view: GameView, ui: UiState): void {
     // 再描画でホバー中のカードがDOMから外れた場合、ツールチップを消す
     if (currentHoverCard !== null && !document.body.contains(currentHoverCard)) hideEffectTooltip()
     highlightActiveEffectSource(view)
-    syncBattleVfx(view, effectNoticeEvents)
+    syncBattleVfx(view, effectNoticeEvents, anyMode || pendingChoiceActive)
     syncEffectNotice(view, effectNoticeEvents)
     effectNoticeEvents = []
 }

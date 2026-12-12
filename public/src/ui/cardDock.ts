@@ -130,6 +130,9 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
                 const label = document.createElement("span")
                 label.className = "dock-brave-name"
                 label.textContent = entry.name
+                // 行（分離・交換のボタン以外）を押すと、そのブレイヴを手札の長押しと同じ大きな表示で出す（2026-12-11 ユーザー案）
+                row.dataset.braveLarge = ""
+                row.dataset.cardId = entry.cardId
                 row.append(dots, label)
                 if (entry.detachBtn) {
                     const btn = document.createElement("button")
@@ -206,7 +209,11 @@ export function installCardDock(fieldAction: (btn: HTMLElement) => void): void {
     }, true)
     $("card-dock-braves").addEventListener("click", (e) => {
         const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-detach], [data-exchange]")
-        if (!btn) return
+        if (!btn) {
+            const row = (e.target as HTMLElement).closest<HTMLElement>("[data-brave-large]")
+            if (row) showCardLarge(row)
+            return
+        }
         onFieldAction(btn)
         renderCardDock()
     })

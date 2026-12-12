@@ -7,12 +7,13 @@ import { master, onLeaveVfx } from "../../renderer"
 import { getAllDeckCoverIds, SYMBOL_IMG } from "../deckVisuals"
 import { blockObligationReason } from "../infoPanels"
 import { drawAttackVector, playDrawVfx, playEffectPlateVfx, playRevealCardsVfx, showPhaseRibbon } from "./battle"
-import { playBurstActivationVfx } from "./burst"
+import { playBurstActivationVfx, playBurstDiscardVfx, playBurstSetVfx } from "./burst"
 import { COLOR_HEX, KEYWORD_VFX_MAP, activeAttackRibbonTimer, snap } from "./common"
 import { playKeywordVfx } from "./keywords"
 import { playMagicCastVfx } from "./magic"
 import { centerInBoard, ensureLayers, playVfxQueue, resolveAceSpec, stopVfxQueue } from "./queue"
 import { playBounceToHandVfx, playDeckMillVfx, playDestroyVfx, playReturnToDeckVfx } from "./removal"
+import { captureCardStates, consumeOwnCoreSpend, playCardStateChangeVfx, pruneOwnCoreSpends } from "./stateChange"
 import { playLandingPulse, showAceSummonCutin } from "./summon"
 import { playUltimateTriggerVfx } from "./uTrigger"
 import { classifyEffectEvent, playAttackDeclaration, playBlockClash, playCardEffectTrigger, playLifeDamageVfx } from "./battle"
@@ -29,10 +30,19 @@ function isLightEffectDetail(detail: string | undefined): boolean {
     return !HEAVY_EFFECT_DETAIL.test(detail)
 }
 
+function pendingChoiceSnapshot(choice: GameView["pendingChoice"]): { key: string | null; isEffect: boolean } {
+    if (!choice) return { key: null, isEffect: false }
+    return {
+        key: `${choice.pid}:${choice.kind}:${choice.prompt}:${choice.selfInstanceId ?? ""}:${choice.sourceCardId ?? ""}`,
+        isEffect: choice.effectCostPay === undefined,
+    }
+}
+
 // 7. リセット・試写・メイン同期エントリポイント
 // ---------------------------------------------------------------------------
 export function resetBattleVfx(): void {
     stopVfxQueue()
+    pruneOwnCoreSpends()
     snap.current = {
         initialized: false,
         turn: 0,
@@ -40,9 +50,16 @@ export function resetBattleVfx(): void {
         logLen: 0,
         fieldIds: new Set(),
         restedIds: new Set(),
+        cardStates: new Map(),
+        pendingChoiceKey: null,
+        pendingChoiceIsEffect: false,
         battleKey: null,
         blockerId: null,
         cardRects: new Map(),
+        burstSet: { p1: false, p2: false },
+        burstCardId: { p1: null, p2: null },
+        burstRevealed: { p1: false, p2: false },
+        trashLen: { p1: 0, p2: 0 },
     }
     document.getElementById("pc-vfx-layer")?.remove()
 }
@@ -623,12 +640,16 @@ export function previewBattleVfx(kind: string): void {
 // ---------------------------------------------------------------------------
 
 // renderer.ts の render() 末尾（フィールドDOM描画完了後）から毎回呼ぶ
-export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
+export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActive = false): void {
     const allInsts = collectFieldInstances(view)
     const currentFieldIds = new Set(allInsts.map((x) => x.inst.instanceId))
     const currentRestedIds = new Set(allInsts.filter((x) => x.inst.isRested).map((x) => x.inst.instanceId))
+    const currentCardStates = captureCardStates(view, allInsts)
+    const currChoiceSnap = pendingChoiceSnapshot(view.pendingChoice)
     const currentBattleKey = view.battle ? `${view.turn}:${view.battle.attackerInstanceId}` : null
     const currentBlockerId = view.battle?.blockerInstanceId ?? null
+    const hasEffectNotice = document.getElementById("effect-notice") !== null || newEvents.some((e) => e.type === "effect")
+    const isIdle = !choiceActive && !hasEffectNotice
 
     const isNewMatch =
         !snap.current.initialized ||
@@ -636,6 +657,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
         view.log.length < snap.current.logLen
 
     if (isNewMatch) {
+        pruneOwnCoreSpends()
         const rects = captureCardRects(allInsts)
         snap.current = {
             initialized: true,
@@ -644,13 +666,20 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
             logLen: view.log.length,
             fieldIds: currentFieldIds,
             restedIds: currentRestedIds,
+            cardStates: currentCardStates,
+            pendingChoiceKey: currChoiceSnap.key,
+            pendingChoiceIsEffect: currChoiceSnap.isEffect,
             battleKey: currentBattleKey,
             blockerId: currentBlockerId,
             cardRects: rects,
+            burstSet: { p1: view.players.p1.burstSet, p2: view.players.p2.burstSet },
+            burstCardId: { p1: view.players.p1.burst, p2: view.players.p2.burst },
+            burstRevealed: { p1: view.players.p1.burstRevealed, p2: view.players.p2.burstRevealed },
+            trashLen: { p1: view.players.p1.trashCards.length, p2: view.players.p2.trashCards.length },
         }
         if (isPcVfxEnabled() && currentVfxMode() === "on" && view.turn === 1 && !view.winner) {
             const mine = view.turnPlayer === view.you
-            showPhaseRibbon(mine ? "あなたのターン" : "相手のターン", `ターン ${view.turn}`, mine ? "mine" : "opp")
+            showPhaseRibbon(mine ? "あなたのターン" : "相手のターン", `ターン ${view.turn}`, mine ? "mine" : "opp", isIdle)
         }
         return
     }
@@ -709,29 +738,23 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                 const c2 = secondaryColorOf(aceCandidate.item.inst, c)
                 const spec = aceCandidate.spec
                 const instId = aceCandidate.item.inst.instanceId
+                playLandingPulse(instId, c1, true)
                 queue.push({
                     badge: "召喚",
                     label: c.name,
                     tone: "gold",
                     holdMs: 1350,
                     run: () => {
-                        playLandingPulse(instId, c1, true)
                         showAceSummonCutin(c, c1, c2, bp, spec, isMine ? "あなたの召喚" : "相手の召喚", isMine)
                     },
                 })
                 majorCutinShown = true
+            } else if (aceCandidate) {
+                playLandingPulse(aceCandidate.item.inst.instanceId, primaryColorOf(aceCandidate.item.inst, aceCandidate.card), false)
             }
+            // 通常召喚・効果による召喚／配置の着地演出はキューの空きを待たず場に出た瞬間に鳴らす（キュー満杯で落ちたり遅れたりしない。#1029）
             for (const entry of normalEntered) {
-                const instId = entry.item.inst.instanceId
-                const isNexus = entry.card.type === "nexus"
-                queue.push({
-                    badge: isNexus ? "配置" : "召喚",
-                    label: entry.card.name,
-                    tone: isNexus ? "blue" : "gold",
-                    holdMs: 560,
-                    derived: markDerived(),
-                    run: () => playLandingPulse(instId, entry.color, false),
-                })
+                playLandingPulse(entry.item.inst.instanceId, entry.color, false)
             }
         }
 
@@ -773,7 +796,8 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
 
         // 4. ゲームイベント別演出を発生順にキュー積載（マジック→破壊→破壊時効果→ドロー等の派生連鎖を順番に可視化）
         const hasNonDrawEvents = newEvents.some((e) => e.type !== "draw") || queue.length > 0
-        for (const ev of newEvents) {
+        for (let evIdx = 0; evIdx < newEvents.length; evIdx++) {
+            const ev = newEvents[evIdx]!
             const isMine = ev.pid === view.you
             switch (ev.type) {
                 case "magic": {
@@ -839,17 +863,35 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
                     break
                 }
                 case "destroy": {
-                    const origin = resolveLeaveOrigin(ev.instanceId, ev.pid, isMine)
-                    if (origin) {
-                        if (ev.instanceId) destroyedOrigins.set(ev.instanceId, origin)
-                        const vanish = ev.vanish === true
+                    // 連続する同種の消滅／破壊は1段にまとめ、それぞれの元の位置で同時に演出する（#1006）
+                    const vanish = ev.vanish === true
+                    const batch: Array<{ ev: Extract<GameEvent, { type: "destroy" }>; origin: { x: number; y: number } }> = []
+                    let j = evIdx
+                    while (j < newEvents.length) {
+                        const cur = newEvents[j]!
+                        if (cur.type !== "destroy" || (cur.vanish === true) !== vanish) break
+                        const curOrigin = resolveLeaveOrigin(cur.instanceId, cur.pid, cur.pid === view.you)
+                        if (curOrigin) {
+                            if (cur.instanceId) destroyedOrigins.set(cur.instanceId, curOrigin)
+                            batch.push({ ev: cur, origin: curOrigin })
+                        }
+                        j++
+                    }
+                    evIdx = j - 1
+                    if (batch.length > 0) {
+                        const label = batch.length === 1 ? batch[0]!.ev.cardName : `${batch[0]!.ev.cardName} ほか${batch.length - 1}体`
                         queue.push({
                             badge: vanish ? "消滅" : "破壊",
-                            label: ev.cardName,
+                            label,
                             tone: vanish ? "blue" : "crimson",
-                            holdMs: 760,
+                            holdMs: 860,
                             derived: markDerived(),
-                            run: () => { onLeaveVfx(ev.instanceId); playDestroyVfx(origin, ev.cardName, vanish) },
+                            run: () => {
+                                for (const item of batch) {
+                                    onLeaveVfx(item.ev.instanceId)
+                                    playDestroyVfx(item.origin, item.ev.cardName, vanish)
+                                }
+                            },
                         })
                     }
                     break
@@ -1017,6 +1059,85 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
             }
         }
 
+        // 4.6 バーストの破棄（効果・上書き）・セットの検出（発動演出が出た枠や公開済みバーストの解決終了は除外）
+        const addedLogsForBurst = view.log.length > snap.current.logLen ? view.log.slice(snap.current.logLen) : []
+        for (const pid of ["p1", "p2"] as const) {
+            const pv = view.players[pid]
+            const isMine = pid === view.you
+            const prevSet = snap.current.burstSet[pid]
+            const currSet = pv.burstSet
+            const prevCardId = snap.current.burstCardId[pid]
+            const prevRevealed = snap.current.burstRevealed[pid]
+            const hadBurstActivation = newEvents.some((e) => e.type === "burst" && e.pid === pid)
+            const addedTrash = pv.trashCards.slice(snap.current.trashLen[pid])
+
+            const overwritePrefix = `${pv.name}は既にセットしていたバースト（`
+            const overwriteLine = addedLogsForBurst.find((l) => l.startsWith(overwritePrefix) && l.endsWith("）をトラッシュに置いた。"))
+            const overwriteName = overwriteLine
+                ? overwriteLine.slice(overwritePrefix.length, -"）をトラッシュに置いた。".length)
+                : null
+
+            const effectDiscardLogged = addedLogsForBurst.some(
+                (l) =>
+                    l.endsWith(`：${pv.name}のバーストを破棄した。`) ||
+                    (l.startsWith(`${pv.name}は`) && l.endsWith("のコストとして自分のバーストを破棄した。")),
+            )
+
+            const stateDiscarded = prevSet && !currSet && !hadBurstActivation && !prevRevealed && addedTrash.length > 0
+
+            if (overwriteName !== null || effectDiscardLogged || stateDiscarded) {
+                let discardedCard: CardData | null = null
+                if (overwriteName !== null) {
+                    const matchId =
+                        (prevCardId !== null && master(prevCardId).name === overwriteName ? prevCardId : null) ??
+                        [...addedTrash].reverse().find((id) => master(id).name === overwriteName) ??
+                        prevCardId
+                    if (matchId) discardedCard = master(matchId)
+                } else {
+                    const matchId =
+                        prevCardId ??
+                        [...addedTrash].reverse().find((id) => master(id).effects.some((e) => e.kind === "burst")) ??
+                        addedTrash[addedTrash.length - 1] ??
+                        null
+                    if (matchId) discardedCard = master(matchId)
+                }
+                const cardName = overwriteName ?? discardedCard?.name ?? "バースト"
+                queue.push({
+                    badge: "バースト破棄",
+                    label: cardName,
+                    tone: "crimson",
+                    holdMs: 1120,
+                    noStretch: true,
+                    derived: markDerived(),
+                    run: () => playBurstDiscardVfx(discardedCard, cardName, isMine),
+                })
+            }
+
+            const burstSetLogged = addedLogsForBurst.some((l) => l === `${pv.name}はバーストをセットした。`)
+            if ((!prevSet && currSet) || burstSetLogged) {
+                const showCenterNotice = burstSetLogged && mode === "on" && !majorCutinShown && isIdle
+                queue.push({
+                    badge: "バーストセット",
+                    label: isMine ? "自分" : "相手",
+                    tone: "gold",
+                    holdMs: 780,
+                    noStretch: true,
+                    derived: markDerived(),
+                    run: () => {
+                        playBurstSetVfx(isMine)
+                        if (showCenterNotice) {
+                            showPhaseRibbon(
+                                isMine ? "バーストをセット" : "相手がバーストをセット",
+                                isMine ? "あなたのバースト" : "相手のバースト",
+                                "burst",
+                                true,
+                            )
+                        }
+                    },
+                })
+            }
+        }
+
         // 5. ログ差分から、個別 effect イベントを経由しないキーワード発動（【呪撃】【光芒】【超覚醒】【転召】【氷壁】【分身】【神速】等）を拾う
         if (!keywordShownThisFrame && view.log.length > snap.current.logLen) {
             const addedLogs = view.log.slice(snap.current.logLen)
@@ -1045,13 +1166,49 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
             enqueueVfxSteps(queue, false)
         }
 
-        // 6. ターン切替 / アタックステップ突入帯（重要カットインと重ならないときのみ）
-        if (mode === "on" && !majorCutinShown && queue.length === 0) {
+        // 5.5 効果・コストによる疲労、コア減少、Lv/BP低下をその場で短くまとめて出す（#1031）
+        //     コア減少と Lv/BP 低下は、効果の出来事（または効果の選択解決）が起きたフレームだけ出し、
+        //     さらに自分の手動操作・支払いで減ったコア分（consumeOwnCoreSpend）は差し引く。
+        //     キューの空きを待つと変化から 600ms 以上遅れることがあるため、変化したフレームで即座に出す
+        const hasEffectEvent = newEvents.some(
+            (e) => e.type === "effect" || e.type === "magic" || e.type === "burst" || e.type === "burstMagicEffect" || e.type === "uTrigger",
+        )
+        const resolvedEffectChoice = snap.current.pendingChoiceIsEffect && currChoiceSnap.key !== snap.current.pendingChoiceKey
+        const allowCoreDropVfx = hasEffectEvent || resolvedEffectChoice
+        const attackDeclaredThisFrame = currentBattleKey !== null && currentBattleKey !== snap.current.battleKey && !takenOver
+        const blockDeclaredThisFrame = currentBlockerId !== null && currentBlockerId !== snap.current.blockerId
+        for (const [instanceId, curr] of currentCardStates) {
+            const prev = snap.current.cardStates.get(instanceId)
+            if (!prev) continue
+            const isSelfAttack = attackDeclaredThisFrame && view.battle?.attackerInstanceId === instanceId
+            const isSelfBlock = blockDeclaredThisFrame && currentBlockerId === instanceId
+            const newlyRested = !prev.rested && curr.rested && !isSelfAttack && !isSelfBlock
+            const newlyHeavyRested = !prev.heavyRested && curr.heavyRested
+            const rawCoreLoss = prev.cores > curr.cores ? prev.cores - curr.cores : 0
+            const ownCoreSpent = rawCoreLoss > 0 ? consumeOwnCoreSpend(instanceId, rawCoreLoss) : 0
+            const coreLoss = allowCoreDropVfx ? Math.max(0, rawCoreLoss - ownCoreSpent) : 0
+            const pureOwnSpend = ownCoreSpent > 0 && coreLoss === 0
+            const lvDrop = allowCoreDropVfx && !pureOwnSpend && prev.lv > curr.lv ? { from: prev.lv, to: curr.lv } : null
+            const bpDrop = allowCoreDropVfx && !pureOwnSpend && prev.bp !== null && curr.bp !== null && prev.bp > curr.bp ? { from: prev.bp, to: curr.bp } : null
+            if (newlyRested || newlyHeavyRested || coreLoss > 0 || lvDrop || bpDrop) {
+                playCardStateChangeVfx(instanceId, {
+                    rested: newlyRested,
+                    heavyRested: newlyHeavyRested,
+                    coreLoss,
+                    lvDrop,
+                    bpDrop,
+                })
+            }
+        }
+        pruneOwnCoreSpends(currentFieldIds)
+
+        // 6. ターン切替 / アタックステップ突入帯（重要カットインと重ならないときのみ。選ぶものが無いときは画面中央、選択・効果処理中は上部に控えめに出す。#1007）
+        if (mode === "on" && !majorCutinShown && (queue.length === 0 || !isIdle)) {
             if (view.turn !== snap.current.turn) {
                 const mine = view.turnPlayer === view.you
-                showPhaseRibbon(mine ? "あなたのターン" : "相手のターン", `ターン ${view.turn}`, mine ? "mine" : "opp")
+                showPhaseRibbon(mine ? "あなたのターン" : "相手のターン", `ターン ${view.turn}`, mine ? "mine" : "opp", isIdle)
             } else if (view.phase === "attack" && snap.current.phase !== "attack") {
-                showPhaseRibbon("アタックステップ", view.turnPlayer === view.you ? "攻撃フェイズ" : "防御フェイズ", "attack")
+                showPhaseRibbon("アタックステップ", view.turnPlayer === view.you ? "攻撃フェイズ" : "防御フェイズ", "attack", isIdle)
             }
         }
     }
@@ -1063,8 +1220,15 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[]): void {
         logLen: view.log.length,
         fieldIds: currentFieldIds,
         restedIds: currentRestedIds,
+        cardStates: currentCardStates,
+        pendingChoiceKey: currChoiceSnap.key,
+        pendingChoiceIsEffect: currChoiceSnap.isEffect,
         battleKey: currentBattleKey,
         blockerId: currentBlockerId,
         cardRects: captureCardRects(allInsts),
+        burstSet: { p1: view.players.p1.burstSet, p2: view.players.p2.burstSet },
+        burstCardId: { p1: view.players.p1.burst, p2: view.players.p2.burst },
+        burstRevealed: { p1: view.players.p1.burstRevealed, p2: view.players.p2.burstRevealed },
+        trashLen: { p1: view.players.p1.trashCards.length, p2: view.players.p2.trashCards.length },
     }
 }

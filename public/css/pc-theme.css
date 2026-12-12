@@ -641,18 +641,33 @@
    ============================================================================ */
 @media (min-width: 1100px) {
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:not(.hidden) {
-        min-height: 100vh;
-        display: flex;
-        flex-direction: column;
+        --pc-status-h: 36px;
+        --pc-center-h: 20px;
+        --pc-info-h: 28px;
+        --pc-hand-zoom: 0.9;
+        /* カード本体(146px)＋コスト丸(-9px)＋枚数札(-6px)＋上下余白を zoom から算出する */
+        --pc-hand-h: calc(146px * var(--pc-hand-zoom) + 32px);
+        --pc-field-h: calc((100vh - var(--pc-status-h) - var(--pc-center-h) - var(--pc-hand-h)) / 2);
+        --pc-spirit-zoom: 1.08;
+        /* カード幅 76px・高さ 76×985/675≒111px の90度回転は左右に (111-76)/2≒17.5px はみ出すため、左右 20px（席幅 116px）を常時確保する */
+        --pc-spirit-pad: 20px;
+        /* 合体スピリットはブレイヴのはみ出し側（自分＝右・相手＝左）に 66px（席幅 162px）を常時確保する */
+        --pc-brave-pad: 66px;
+        height: 100vh;
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: var(--pc-status-h) minmax(0, 1fr);
         background: var(--t-outer);
         color: var(--t-text);
     }
 
     /* ---- 上部アリーナヘッダー：中央にターン＆シェブロン・フェーズトラックを据える ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar {
-        position: sticky;
-        top: 0;
+        position: relative;
         z-index: 140;
+        height: var(--pc-status-h);
+        box-sizing: border-box;
         display: flex;
         align-items: center;
         gap: 6px;
@@ -782,12 +797,13 @@
 
     /* ---- プレイマット舞台（卓上に敷かれた実寸マット） ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #board {
-        flex: 1;
-        /* 幅の上限は付けない。自分の場（#player-area）は #board の外にあって上限が無く、広い画面で相手の場だけ狭くなっていた（2026-12-04 ユーザー指摘） */
         width: 100%;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
+        height: 100%;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: var(--pc-field-h) var(--pc-center-h) calc(var(--pc-field-h) + var(--pc-hand-h));
+        overflow: hidden;
         background: var(--t-desk);
         box-shadow: none;
     }
@@ -801,16 +817,31 @@
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .player-area {
-        padding: 3px 20px;
+        padding: 2px 20px;
         gap: 4px;
-        flex: 0 1 auto;
+        min-height: 0;
+        box-sizing: border-box;
         border-left: none;
     }
 
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #player-area {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area {
+        width: 100%;
+        height: 100%;
         padding-bottom: 4px;
-        flex: 1;
-        justify-content: flex-start;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: var(--pc-info-h) minmax(0, 1fr);
+        align-content: stretch;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #player-area {
+        width: 100%;
+        height: 100%;
+        padding-bottom: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) var(--pc-info-h) var(--pc-hand-h);
+        align-content: stretch;
     }
 
     /* 相手の手元ボタンが非表示のときは空行の余白・gap を消す */
@@ -822,6 +853,9 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .player-info {
         width: fit-content;
         max-width: 100%;
+        height: var(--pc-info-h);
+        flex: 0 0 var(--pc-info-h);
+        box-sizing: border-box;
         align-items: center;
         gap: 10px;
         padding: 2px 12px;
@@ -868,14 +902,17 @@
 
     /* ---- フィールド（スピリット＆ネクサス：くっきり二重印刷フレーム） ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row {
+        height: 100%;
+        min-height: 0;
         grid-template-columns: 172px minmax(0, 1fr) 172px;
-        grid-template-rows: 82px 82px 76px;
+        grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) 76px;
         gap: 5px 14px;
-        flex: 0 1 auto;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area .field-row {
-        grid-template-rows: 76px 82px 82px;
+        height: 100%;
+        min-height: 0;
+        grid-template-rows: 76px minmax(0, 1fr) minmax(0, 1fr);
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone,
@@ -895,29 +932,24 @@
         background: var(--t-field-opp);
     }
 
-    /* スピリット欄は固定高さのまま、横スクロールにせず体数に応じて縮小→2行で全表示する */
+    /* スピリット欄は固定高さのまま、入りきらないときだけ欄の中で横スクロールする（縮小・折り返ししない）。
+       通常時は overflow: visible のままにして、疲労合体スピリットのコア増減ボタンやブレイヴ絵の上下はみ出しを切らない */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone {
         height: 100%;
         min-height: 0;
+        min-width: 0;
         padding: 4px 10px;
         gap: 4px 8px;
         flex-wrap: nowrap;
         overflow: visible;
-        justify-content: center;
+        justify-content: safe center;
         align-items: center;
     }
 
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone:has(> .card:nth-child(8)) {
-        padding: 4px 8px;
-        gap: 4px 6px;
-    }
-
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone:has(> .card:nth-child(10)) {
-        flex-wrap: wrap;
-        align-content: center;
-        padding: 2px 8px;
-        row-gap: 4px;
-        column-gap: 6px;
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone[data-pc-scroll="x"] {
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: thin;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row .nexus-zone {
@@ -1407,8 +1439,12 @@
 
     /* ---- オープン手札ドック（箱枠を外し、マット手前にカードが直接並ぶ感覚に） ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .my-hand-area {
-        margin-top: auto;
-        padding: 2px 218px 2px 24px;
+        margin-top: 0;
+        height: 100%;
+        min-height: 0;
+        box-sizing: border-box;
+        overflow: hidden;
+        padding: 0 218px 0 24px;
         background: transparent;
         border: none;
         border-top: 1px solid var(--t-border);
@@ -1416,19 +1452,29 @@
     }
     @media (min-width: 1280px) {
         :root[data-pc-theme]:not([data-pc-theme="legacy"]) .my-hand-area {
-            padding: 2px 218px 2px 218px;
+            padding: 0 218px;
         }
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: thin;
+        min-width: 0;
+        width: 100%;
+        max-width: 100%;
+        height: 100%;
+        box-sizing: border-box;
+        align-items: flex-start;
         gap: 10px;
-        padding-top: 6px;
-        padding-bottom: 2px;
-        justify-content: center;
+        padding: 12px 10px 16px;
+        justify-content: safe center;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card {
-        zoom: 0.96;
+        flex: 0 0 auto;
+        zoom: var(--pc-hand-zoom);
         box-shadow: none;
         border-radius: 3px;
         transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.14s ease;
@@ -1463,25 +1509,26 @@
         filter: none;
     }
 
-    /* フィールドカード */
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone > .card {
-        zoom: 1.08;
+    /* フィールドカード：大きさは行の高さ（--pc-spirit-zoom）だけで決め、席の幅は疲労・回復で変えない */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card.has-art.rested,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card.has-art.rested.heavy-rested {
+        zoom: var(--pc-spirit-zoom);
+        align-self: center;
+        margin-left: var(--pc-spirit-pad);
+        margin-right: var(--pc-spirit-pad);
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone > .card:not(.has-brave):not(.rested) {
-        margin-right: 14px;
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card.has-brave,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card.has-brave.has-art.rested,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card.has-brave.has-art.rested.heavy-rested {
+        margin-left: var(--pc-spirit-pad);
+        margin-right: var(--pc-brave-pad);
     }
-    /* #board は index.html の閉じタグ位置の都合で相手側のみを包むため、両方を含む #game で判定する（#962） */
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(8)) .spirit-zone > .card {
-        zoom: 0.92;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(8)) .spirit-zone > .card:not(.has-brave):not(.rested) {
-        margin-right: 6px;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(10)) .spirit-zone > .card {
-        zoom: 0.7;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(10)) .spirit-zone > .card:not(.has-brave):not(.rested) {
-        margin-right: 4px;
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card[data-side="opp"].has-brave,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card[data-side="opp"].has-brave.has-art.rested,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card[data-side="opp"].has-brave.has-art.rested.heavy-rested {
+        margin-left: var(--pc-brave-pad);
+        margin-right: var(--pc-spirit-pad);
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card:hover {
         z-index: 25;
@@ -1537,16 +1584,23 @@
     }
 
     @media (min-height: 980px) {
-        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row,
-        :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area .field-row {
-            grid-template-rows: auto auto auto;
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:not(.hidden) {
+            --pc-hand-zoom: 1.1;
+            --pc-spirit-zoom: 1.22;
         }
-        :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card { zoom: 1.16; }
-        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone > .card,
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row {
+            height: 100%;
+            grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) 103px;
+        }
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area .field-row {
+            height: 100%;
+            grid-template-rows: 103px minmax(0, 1fr) minmax(0, 1fr);
+        }
         :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone > .card,
         :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone > .nexus-slot { zoom: 1.22; }
         :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone { min-height: 142px; }
-        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row .nexus-zone { min-height: 82px; }
+        /* ネクサスを置くと 1.22 倍のカードで帯が高くなり、場全体が押し下げられていた。置いたときの高さで固定する（2026-12-11 ユーザー指摘） */
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row .nexus-zone { min-height: 103px; }
     }
 
     /* ---- フローティングパネル・ツールチップ・バナー ---- */
@@ -3196,52 +3250,85 @@
         animation: pcVfxBoardHit 0.38s ease-out both;
     }
 
-    /* --- 6. ターン開始・アタックステップ突入スリム帯 --- */
-    @keyframes pcVfxPhaseRibbon {
-        0% { opacity: 0; transform: translateY(-50%) scaleX(0.4); }
-        18% { opacity: 1; transform: translateY(-50%) scaleX(1); }
-        80% { opacity: 1; transform: translateY(-50%) scaleX(1); }
-        100% { opacity: 0; transform: translateY(-50%) scaleX(1.06); }
+    /* --- 6. ターン開始・アタックステップ突入・バーストセットの知らせ（#1007：待機中は画面中央に半透明、選択・効果中は上部） --- */
+    @keyframes pcVfxPhaseCenter {
+        0% { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }
+        16% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        100% { opacity: 0; transform: translate(-50%, -50%) scale(1.03); }
+    }
+    @keyframes pcVfxPhaseTop {
+        0% { opacity: 0; transform: translateX(-50%) translateY(-6px); }
+        16% { opacity: 1; transform: translateX(-50%) translateY(0); }
+        80% { opacity: 1; transform: translateX(-50%) translateY(0); }
+        100% { opacity: 0; transform: translateX(-50%) translateY(-4px); }
     }
     .pc-vfx-phase-ribbon {
         position: absolute;
-        left: 0;
-        right: 0;
-        top: 43%;
+        left: 50%;
         z-index: 64;
-        display: flex;
+        pointer-events: none;
+        display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 16px;
-        padding: 10px 24px;
-        background: rgba(12, 16, 14, 0.92);
-        border-top: 1.5px solid #D4A64A;
-        border-bottom: 1.5px solid #D4A64A;
-        animation: pcVfxPhaseRibbon 0.88s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        gap: 14px;
+        max-width: min(400px, 86vw);
+        background: rgba(12, 16, 14, 0.78);
+        border: 1.5px solid #D4A64A;
+        box-shadow: 0 6px 22px rgba(0, 0, 0, 0.52);
+        backdrop-filter: blur(4px);
+    }
+    .pc-vfx-phase-ribbon.is-center {
+        top: 50%;
+        padding: 12px 26px;
+        border-radius: 10px;
+        animation: pcVfxPhaseCenter 1.02s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-phase-ribbon.is-top {
+        top: 46px;
+        padding: 5px 16px;
+        border-radius: 999px;
+        gap: 10px;
+        animation: pcVfxPhaseTop 1.02s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
     .pc-vfx-phase-ribbon.tone-opp {
         border-color: #C84B3E;
     }
     .pc-vfx-phase-ribbon.tone-attack {
-        background: rgba(34, 14, 13, 0.94);
+        background: rgba(34, 14, 13, 0.82);
         border-color: #DF5A4C;
+    }
+    .pc-vfx-phase-ribbon.tone-burst {
+        background: rgba(28, 20, 9, 0.8);
+        border-color: #E5B429;
     }
     .pc-vfx-phase-sub {
         font-size: 12px;
         font-weight: 800;
-        letter-spacing: 0.14em;
+        letter-spacing: 0.12em;
         color: #D4A64A;
+        white-space: nowrap;
+    }
+    .pc-vfx-phase-ribbon.is-top .pc-vfx-phase-sub {
+        font-size: 10px;
     }
     .pc-vfx-phase-ribbon.tone-opp .pc-vfx-phase-sub,
     .pc-vfx-phase-ribbon.tone-attack .pc-vfx-phase-sub {
         color: #F2A59C;
     }
+    .pc-vfx-phase-ribbon.tone-burst .pc-vfx-phase-sub {
+        color: #FFE494;
+    }
     .pc-vfx-phase-main {
         font-family: var(--t-font-display, "Hiragino Mincho ProN", serif);
-        font-size: 22px;
+        font-size: 21px;
         font-weight: 900;
-        letter-spacing: 0.14em;
+        letter-spacing: 0.12em;
         color: #F8F4EA;
+        white-space: nowrap;
+    }
+    .pc-vfx-phase-ribbon.is-top .pc-vfx-phase-main {
+        font-size: 14px;
     }
 
     /* --- 7. マジック使用演出（メイン / フラッシュ別の幾何学魔法陣＆カットインプレート） --- */
@@ -3728,6 +3815,139 @@
         font-weight: 700;
         color: #CFCAC0;
         letter-spacing: 0.06em;
+    }
+
+    /* バーストセット・バースト破棄の短い演出（#1003。バースト枠の上だけで完結し盤面を揺らさない） */
+    @keyframes pcVfxBurstSetZone {
+        0% { outline: 0 solid rgba(242, 200, 92, 0); outline-offset: 0; filter: brightness(1); }
+        32% { outline: 2.5px solid rgba(242, 200, 92, 0.92); outline-offset: 4px; filter: brightness(1.3); }
+        100% { outline: 0 solid rgba(242, 200, 92, 0); outline-offset: 9px; filter: brightness(1); }
+    }
+    #my-burst.vfx-burst-set,
+    #opp-burst.vfx-burst-set {
+        animation: pcVfxBurstSetZone 0.74s ease-out both;
+    }
+    #my-burst.vfx-burst-discard,
+    #opp-burst.vfx-burst-discard {
+        animation: pcVfxBurstZone 0.78s ease-out both;
+    }
+
+    .pc-vfx-burst-set {
+        position: absolute;
+        z-index: 67;
+        pointer-events: none;
+        transform: translate(-50%, -50%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .pc-vfx-burst-set-ring {
+        position: absolute;
+        width: 74px;
+        height: 74px;
+        border-radius: 50%;
+        border: 2.5px solid #FFE29A;
+        box-shadow: 0 0 12px rgba(242, 198, 92, 0.7);
+        animation: pcVfxBurstSetRing 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes pcVfxBurstSetRing {
+        0% { transform: scale(0.55); opacity: 0; }
+        28% { transform: scale(1.05); opacity: 0.95; }
+        100% { transform: scale(1.55); opacity: 0; }
+    }
+    .pc-vfx-burst-set-card {
+        width: 56px;
+        aspect-ratio: 675 / 985;
+        border-radius: 5px;
+        overflow: hidden;
+        border: 1.5px solid rgba(255, 226, 154, 0.9);
+        box-shadow: 0 0 14px rgba(242, 198, 92, 0.7), 0 4px 12px rgba(0, 0, 0, 0.65);
+    }
+    .pc-vfx-burst-set-card img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .pc-vfx-burst-set.mine .pc-vfx-burst-set-card {
+        animation: pcVfxBurstSetDropMine 0.76s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .pc-vfx-burst-set.opp .pc-vfx-burst-set-card {
+        animation: pcVfxBurstSetDropOpp 0.76s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes pcVfxBurstSetDropMine {
+        0% { transform: translateY(34px) scale(1.18); opacity: 0; }
+        26% { transform: translateY(0) scale(1.02); opacity: 1; }
+        62% { transform: translateY(0) scale(1); opacity: 1; }
+        100% { transform: translateY(0) scale(0.9); opacity: 0; }
+    }
+    @keyframes pcVfxBurstSetDropOpp {
+        0% { transform: translateY(-34px) scale(1.18); opacity: 0; }
+        26% { transform: translateY(0) scale(1.02); opacity: 1; }
+        62% { transform: translateY(0) scale(1); opacity: 1; }
+        100% { transform: translateY(0) scale(0.9); opacity: 0; }
+    }
+
+    .pc-vfx-burst-discard {
+        position: absolute;
+        z-index: 68;
+        pointer-events: none;
+        transform: translate(-50%, -50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+    }
+    .pc-vfx-burst-discard-scene {
+        width: 72px;
+        aspect-ratio: 675 / 985;
+        perspective: 700px;
+    }
+    .pc-vfx-burst-discard-card {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        transform-style: preserve-3d;
+        animation: pcVfxBurstDiscardFlip 1.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes pcVfxBurstDiscardFlip {
+        0% { transform: rotateY(0deg) scale(0.88); opacity: 0; }
+        12% { transform: rotateY(0deg) scale(1.04); opacity: 1; }
+        34% { transform: rotateY(180deg) scale(1.12); opacity: 1; }
+        64% { transform: rotateY(180deg) scale(1.06); opacity: 1; }
+        100% { transform: translate(var(--vfx-dx, 60px), var(--vfx-dy, 0px)) rotateY(180deg) rotate(12deg) scale(0.42); opacity: 0; }
+    }
+    .pc-vfx-burst-discard-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: rgba(20, 12, 16, 0.9);
+        border: 1.5px solid var(--vfx-b-main, #E03A24);
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+        white-space: nowrap;
+        max-width: 240px;
+        animation: pcVfxBurstDiscardTag 1.18s ease-out forwards;
+    }
+    .pc-vfx-burst-discard-verb {
+        font-size: 11px;
+        font-weight: 800;
+        color: var(--vfx-b-bright, #FFB15E);
+        flex: none;
+    }
+    .pc-vfx-burst-discard-name {
+        font-size: 11px;
+        font-weight: 700;
+        color: #FCF9F0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    @keyframes pcVfxBurstDiscardTag {
+        0% { opacity: 0; transform: translateY(4px); }
+        16% { opacity: 1; transform: translateY(0); }
+        76% { opacity: 1; transform: translateY(0); }
+        100% { opacity: 0; transform: translateY(-4px); }
     }
 
     /* --- 8.5 アルティメットトリガー（Uトリガー）専用演出（ロックオン → 3D反転＆コスト比較 → ヒット／ガード） --- */
@@ -4976,6 +5196,57 @@
         text-overflow: ellipsis;
     }
 
+    /* --- 効果・コストによる疲労、コア減少・Lv/BP低下の短いカード上演出（#1031） --- */
+    @keyframes pcVfxRestArc {
+        0% { opacity: 0; transform: translate(-50%, -50%) rotate(-35deg) scale(0.75); }
+        22% { opacity: 0.96; transform: translate(-50%, -50%) rotate(15deg) scale(1); }
+        75% { opacity: 0.9; transform: translate(-50%, -50%) rotate(45deg) scale(1.04); }
+        100% { opacity: 0; transform: translate(-50%, -50%) rotate(58deg) scale(0.96); }
+    }
+    .pc-vfx-rest-arc {
+        position: absolute;
+        z-index: 67;
+        width: 56px;
+        height: 56px;
+        color: #E2B857;
+        pointer-events: none;
+        animation: pcVfxRestArc 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-rest-arc.heavy {
+        color: #B998FF;
+    }
+    @keyframes pcVfxStatePill {
+        0% { opacity: 0; transform: translate(-50%, -40%) scale(0.86); }
+        18% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        78% { opacity: 1; transform: translate(-50%, -58%) scale(1); }
+        100% { opacity: 0; transform: translate(-50%, -72%) scale(0.96); }
+    }
+    .pc-vfx-state-pill {
+        position: absolute;
+        z-index: 68;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 7px;
+        background: rgba(15, 20, 17, 0.94);
+        border: 1.5px solid #D4A64A;
+        border-radius: 3px;
+        white-space: nowrap;
+        pointer-events: none;
+        animation: pcVfxStatePill 0.64s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pc-vfx-state-chip {
+        font-size: 11px;
+        font-weight: 900;
+        line-height: 1.15;
+        letter-spacing: 0.03em;
+        color: #FFFDF8;
+    }
+    .pc-vfx-state-chip.kind-rest { color: #F4D58D; }
+    .pc-vfx-state-chip.kind-core { color: #9ED0FF; }
+    .pc-vfx-state-chip.kind-lv,
+    .pc-vfx-state-chip.kind-bp { color: #FFB3A8; }
+
     /* --- 11. PC専用「演出テストパネル」（開いたまま各演出をワンクリック再生） --- */
     #btn-vfx-studio[aria-expanded="true"] {
         border-color: var(--t-gold, #D4A64A) !important;
@@ -5390,7 +5661,8 @@
         overflow-wrap: anywhere;
     }
 
-    /* Uトリガー判定・バースト・マジック演出の再生中は、結果を見る前に選択UIが先に出てネタバレしないよう一時的に伏せる（PC・スマホ共通） */
+    /* Uトリガー判定・バースト・マジック演出の再生中は、結果を見る前に選択UIが先に出てネタバレしないよう一時的に伏せる（PC・スマホ共通）。
+       #action-buttons button 等の transition で 0.2s 残像が出ると演出前にボタンが写り込むため、伏せる瞬間は transition を切る（#1030） */
     #game.vfx-choice-defer #targeting-info,
     #game.vfx-choice-defer #choice-options,
     #game.vfx-choice-defer #choice-counter,
@@ -5400,6 +5672,7 @@
     #game.vfx-choice-defer #effect-notice {
         opacity: 0 !important;
         pointer-events: none !important;
+        transition: none !important;
     }
     /* リザーブ・トラッシュなどコアの置き先の枠も候補として光るので、カードに限らず伏せる（2026-12-02 ユーザー指摘：バースト演出中に輪郭が出た） */
     #game.vfx-choice-defer .targetable {
@@ -6015,6 +6288,24 @@
     .pc-vfx-burst-sub {
         font-size: 11px;
     }
+    .pc-vfx-burst-set-card {
+        width: 44px;
+    }
+    .pc-vfx-burst-set-ring {
+        width: 58px;
+        height: 58px;
+    }
+    .pc-vfx-burst-discard-scene {
+        width: 56px;
+    }
+    .pc-vfx-burst-discard-tag {
+        padding: 2px 7px;
+        max-width: 190px;
+    }
+    .pc-vfx-burst-discard-verb,
+    .pc-vfx-burst-discard-name {
+        font-size: 10px;
+    }
 
     /* スマホ版アルティメットトリガー（UT）演出 */
     .pc-vfx-ut-stage {
@@ -6105,8 +6396,23 @@
         max-width: 110px;
         font-size: 10px;
     }
+    .pc-vfx-phase-ribbon.is-center {
+        padding: 9px 18px;
+        gap: 10px;
+    }
+    .pc-vfx-phase-ribbon.is-top {
+        top: 38px;
+        padding: 4px 12px;
+        gap: 8px;
+    }
     .pc-vfx-phase-main {
-        font-size: 17px;
+        font-size: 16px;
+    }
+    .pc-vfx-phase-ribbon.is-top .pc-vfx-phase-main {
+        font-size: 12px;
+    }
+    .pc-vfx-phase-sub {
+        font-size: 10px;
     }
 
     /* スマホ版「演出テスト」パネル：画面下から開くコンパクトシート */

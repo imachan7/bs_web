@@ -2880,11 +2880,9 @@ body:has(#notice-banner:not(.hidden)) {
 
 /* 場を離れたカードの写し（消滅・破壊・手札/デッキへ戻る） */
 /* --base は写し元の回転（renderer.ts の placeCopy が入れる） */
-.leave-hold, .leave-ghost, .shatter-piece { --base: rotate(0deg); }
+.leave-ghost, .shatter-piece { --base: rotate(0deg); }
+/* 演出の番まで元の欄の中に残す仮カード（#1029。クリックだけ無効化し、見た目と並びは元のカードのまま） */
 .leave-hold {
-    position: fixed;
-    margin: 0;
-    z-index: 60;
     pointer-events: none;
 }
 .leave-ghost {
@@ -3522,3 +3520,33 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
     pointer-events: none;
     opacity: 0.55;
 }
+
+/* ---- #1045 PC で合体スピリットのカードとコア増減ボタン（.core-buttons）の間の隙間で :hover が途切れないようにする ----
+   合体スピリットの .core-buttons はカード枠の右外（right: -68px）にあり、カード本体との隙間で :hover が外れてボタンが消えていた。
+   .card::before は絵なしカードの帯で使うため触らず、.core-buttons::before を左へ伸ばして透明な橋にする。
+   .core-buttons をカード全高まで広げ、橋を z-index: -1 に置くことで、カード下部からの横移動でも途切れず、
+   分離ボタン（.detach-badge）のクリックも妨げない。ホバー中だけ出すので隣のカードも邪魔しない */
+@media (hover: hover) and (min-width: 769px) {
+    .spirit-zone .card.has-brave:hover {
+        isolation: isolate;
+    }
+    .spirit-zone .card.has-brave .core-buttons {
+        min-height: 100%;
+        z-index: auto;
+    }
+    .spirit-zone .card.has-brave .core-buttons button {
+        position: relative;
+        z-index: 10;
+    }
+    .spirit-zone .card.has-brave:hover .core-buttons::before {
+        content: "";
+        position: absolute;
+        top: -3px;
+        bottom: -3px;
+        right: 100%;
+        width: 48px;
+        background: transparent;
+        z-index: -1;
+    }
+}
+

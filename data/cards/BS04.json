@@ -5138,7 +5138,10 @@
     ],
     "trigger": "onSummon",
     "phase": "main",
-    "turn": "opponent"
+    "turn": "opponent",
+    "kinds": [
+     "spirit"
+    ]
    },
    {
     "id": "BS04-086-e2",

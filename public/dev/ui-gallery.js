@@ -1,6 +1,8 @@
 // UI 点検ページ：場面×画面の大きさを iframe で作って並べる（ビルド不要）
 const SIZES = [
   { id: "pc", name: "PC 1280×800", w: 1280, h: 800, s: 0.3 },
+  { id: "mbp", name: "MBP14 1512×860", w: 1512, h: 860, s: 0.25 },
+  { id: "mbpf", name: "MBP14 全画面 1512×982", w: 1512, h: 982, s: 0.25 },
   { id: "phone", name: "スマホ 375×667", w: 375, h: 667, s: 0.6 },
   { id: "se", name: "SE Safari 375×553", w: 375, h: 553, s: 0.6 },
   { id: "pro", name: "Pro Max 430×932", w: 430, h: 932, s: 0.6 },
@@ -138,8 +140,12 @@ const SCENES = [
       await play(c, "BS16-X03", "召喚")
       await waitSel(c.A, "#choice-options .core-alloc")
       for (let i = 0; i < 2; i++) await clickSel(c.A, "#my-spirits .card.targetable", 400)
-      await clickSel(c.A, "#choice-options [data-alloc-toggle]", 400)
-      await clickSel(c.A, '#choice-options [data-alloc]:not([data-alloc="reserve"])[data-delta="-1"]', 300)
+      // PC は最初から広げて出す（renderer.ts）ので、たたむ／広げるのボタンは見えない。見えているときだけ押す
+      if ([...c.A.querySelectorAll("#choice-options [data-alloc-toggle]")].some(vis)) await clickSel(c.A, "#choice-options [data-alloc-toggle]", 400)
+      // PC は置き先ごとの −／＋ が場のカードの上に出る（欄の中の行は出ない）ので、欄に限らず押せる − を探す
+      const minus = [...c.A.querySelectorAll('[data-alloc]:not([data-alloc="reserve"])[data-delta="-1"]')].find((e) => vis(e) && !e.disabled)
+      if (!minus) throw new Error("置いたコアを戻す − が見つからない")
+      minus.click(); await sleep(300)
       for (let i = 0; i < 2; i++) await clickSel(c.A, '#choice-options [data-alloc="reserve"][data-delta="1"]', 300)
     },
   },
@@ -230,7 +236,8 @@ const SCENES = [
   {
     id: "trash", name: "14 トラッシュを開いた",
     board: () => ({ me: base({ trashCards: [GRIP, GRIP, "SD06-001", LAMP] }), opp: base({ trashCards: [GRIP] }) }),
-    run: async (c) => clickSel(c.A, isMobile(c) ? "#mat-trash-self" : "#btn-toggle-trash"),
+    // PC の新テーマでは上の「トラッシュ」ボタン（#btn-toggle-trash）は出ず、マットのトラッシュの枠を押して開く
+    run: async (c) => clickSel(c.A, "#mat-trash-self"),
   },
   // 相手のデッキを破棄する（マジックドリル：相手の手札1枚につき1枚）。破棄したカードの欄は、選ぶ場面の前後で動かず上に出たまま
   {
@@ -253,6 +260,20 @@ const SCENES = [
         if (!(await pressOpt(c.A, "ライフで受ける", 300)) && !(await pressOpt(c.A, "パス", 300))) await pressOpt(c.B, "パス", 300)
       }
       await sleep(1000)
+    },
+  },
+  // バーストの「その後コストを支払うことで」：リザーブが足りず場から取るので、コアを選ぶ支払いの画面がすぐ開く（「支払う」を挟まない。2026-12-11）
+  {
+    id: "burstPay", name: "15d バーストのコストを場のコアで払う（絶甲氷盾）", turn: "opp", phase: "attack",
+    board: () => ({ me: base({ reserve: 1, burst: "SD06-016", field: { spirits: spirits(3, 0, 4), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      for (let i = 0; i < 12 && !(await pressOpt(c.A, "発動する", 300)); i++) {
+        if (!(await pressOpt(c.A, "ライフで受ける", 300)) && !(await pressOpt(c.A, "パス", 300))) await pressOpt(c.B, "パス", 300)
+      }
+      await sleep(1500)
+      for (let i = 0; i < 10 && !(await pressOpt(c.A, "発動する", 300)); i++) await sleep(300)
+      await sleep(1500)
     },
   },
   { id: "burst", name: "15 バーストをセット", board: () => ({ me: base({ burst: BURST }), opp: base({ burst: BURST }) }), run: async () => {} },
@@ -406,7 +427,7 @@ const SCENES = [
     run: async (c) => {
       await press(c.A, "アタックステップへ")
       await pressOpt(c.A, "発動する")
-      await waitSel(c.A, "#choice-options .stepper")
+      await waitSel(c.A, "#choice-options .stepper-row")
       await find(c.A, "やめる")
     },
   },
@@ -430,8 +451,14 @@ const SCENES = [
       opp: base(),
     }),
     run: async (c) => {
-      if (isMobile(c)) await clickSel(c.A, '#hand .card[data-card-id="BS14-092"]')
-      await press(c.A, "バーストセット")
+      if (isMobile(c)) {
+        await clickSel(c.A, '#hand .card[data-card-id="BS14-092"]')
+        // スマホでは手札のバッジは押せない（pointer-events: none）ので、下の欄のボタンを押す。
+        // 文言だけで探すとバッジの方を押してしまい、欄が閉じるだけで確認が出ない
+        ;(await find(c.A, "バーストセット", "#card-dock-buttons button")).click(); await sleep(650)
+      } else {
+        await press(c.A, "バーストセット")
+      }
       await find(c.A, "はい（セットし直す）")
     },
   },
@@ -488,6 +515,22 @@ const SCENES = [
       return { me: side(), opp: side() }
     },
     run: async () => { await sleep(300) },
+  },
+  {
+    id: "brave6effect", name: "6合体のアヴリエルを押し、合体中のブレイヴ1枚の行を押して大きく出す（スマホ）",
+    board: () => SCENES.find((x) => x.id === "brave6").board(),
+    run: async (c) => {
+      c.A.querySelector('#my-spirits .card[data-card-id="BS30-X06"]')?.click(); await sleep(500)
+      c.A.querySelector("#card-dock-braves .dock-brave-name")?.click(); await sleep(800)
+    },
+  },
+  {
+    id: "braveHover", name: "合体したスピリットにカーソルを乗せた（PC。説明が操作ボタンに重ならない）",
+    board: () => SCENES.find((x) => x.id === "brave6").board(),
+    run: async (c) => {
+      const card = c.A.querySelector('#my-spirits .card[data-card-id="BS30-X06"]')
+      card?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); await sleep(600)
+    },
   },
   {
     id: "fix865_7", name: "865-7 2体合体の「カード全体」表示（スマホでずれない）",
@@ -565,7 +608,656 @@ const SCENES = [
       await waitSel(c.A, "#choice-options .core-spread")
     },
   },
+  // ---- #972 移り変わりを見る場面（動きの点検の検出確認用） ----
+  // アタック時の効果で自分を回復：隼の剣士ファルコニア BS07-052（spirit・Lv2『このスピリットのアタック時』
+  // 【強襲：1】自分のネクサス1つを疲労させることで回復できる）。アタックで疲労→強襲で回復まで進める
+  {
+    id: "motionRefresh", motion: true, name: "19 アタック時効果で自分を回復（強襲）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "BS07-052", cores: 4 }, ...spirits(2)], nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS07-052"].clickable', 1200)
+      // 強襲の確認（発動する等）→ 疲労させるネクサスを選ぶ、の順に出るものを押していく
+      for (let i = 0; i < 8; i++) {
+        const rested = c.A.querySelector('#my-nexuses .card.rested')
+        const attacker = c.A.querySelector('#my-spirits .card[data-card-id="BS07-052"]')
+        if (rested && attacker && !attacker.classList.contains("rested")) break
+        if (await pressOpt(c.A, "発動する", 1700)) continue // 効果の強調が消えてから選ぶ（人の操作の間合い）
+        const nx = c.A.querySelector("#my-nexuses .card.targetable")
+        if (nx) { nx.click(); await sleep(600); continue }
+        if (await pressOpt(c.A, "回復", 500)) continue
+        await sleep(400)
+      }
+      await sleep(800)
+    },
+  },
+  // 支払いの後にバーストが発動する（#923 の流れ）：相手のアタックでライフが減り、烈光閃刃 BS14-092
+  // （magic・【バースト：自分のライフ減少後】BP3000以下すべて破壊、その後コストを支払うことでメイン効果）が
+  // 発動し、コスト支払い→トラッシュのカードを選ぶ所まで進める
+  {
+    id: "motionBurstPay", motion: true, name: "19b 支払いの後にバースト発動（烈光閃刃）", turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 6, burst: "BS14-092", trashCards: [BRAVE1, GRIP], field: { spirits: spirits(3), nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      // #923 の形（演出の再生中にバーストの状態が届き、支払いの欄が演出より先に見える）を
+      // 再現できるよう、ボタンは出た瞬間に押す（待ちを入れると演出が終わってしまう）
+      const tap = async (doc, text) => {
+        const el = [...doc.querySelectorAll("button")].find((e) => vis(e) && (e.textContent || "").includes(text))
+        if (!el) return false
+        el.click(); await sleep(120); return true
+      }
+      await clickSel(c.B, "#my-spirits .card.clickable", 500)
+      for (let i = 0; i < 60; i++) {
+        if (c.A.querySelector("#choice-options .pay-sheet")) break
+        if (await tap(c.A, "発動する")) continue
+        if (await tap(c.A, "コストを支払う")) continue
+        if (await tap(c.A, "ライフで受ける")) continue
+        if (await tap(c.A, "パス")) continue
+        if (await tap(c.B, "パス")) continue
+        await sleep(120)
+      }
+      await sleep(1500)
+    },
+  },
+  // 効果で相手のスピリットが疲労し、コアが外れて Lv が下がる：
+  // バインディングソーン BS01-134（magic・フラッシュ：相手のスピリット1体を疲労）→
+  // クリスタルクラック BS18-076（magic・フラッシュ：相手のスピリット1体のコアを1個だけになるようにトラッシュへ）
+  {
+    id: "motionExhaustCore", motion: true, name: "19c 効果で相手を疲労・コア取り除きでLv低下",
+    board: () => ({
+      me: base({ reserve: 10, hand: [BURST, "BS18-076", GRIP], field: { spirits: spirits(2), nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[0], cores: 3 }, { cardId: FILL[1], cores: 3 }, ...spirits(2)], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await play(c, BURST, "使用")
+      for (const t of ["フラッシュ", "この支払いで確定"]) await pressOpt(c.A, t)
+      await waitSel(c.A, "#opp-spirits .card.targetable")
+      await clickSel(c.A, "#opp-spirits .card.targetable", 1000)
+      await play(c, "BS18-076", "使用")
+      for (const t of ["フラッシュ", "この支払いで確定"]) await pressOpt(c.A, t)
+      await waitSel(c.A, "#opp-spirits .card.targetable")
+      // 疲労させていない2体目（Lv2・コア3）を選ぶ
+      const targets = [...c.A.querySelectorAll("#opp-spirits .card.targetable")]
+      ;(targets.find((el) => !el.classList.contains("rested")) || targets[0]).click()
+      await sleep(1200)
+    },
+  },
+  // アタックしてブロックされ、BP 比べで破壊される（演出があるはずの基準場面）：
+  // 隼の剣士ファルコニア BS07-052（Lv2 BP8000）が、オードラン SD06-001（Lv1 BP1000）にブロックされる
+  {
+    id: "motionBlockDestroy", motion: true, name: "19d アタック→ブロック→BP比べで破壊", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "BS07-052", cores: 4 }, ...spirits(2)], nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[0], cores: 1 }, ...spirits(3, 3)], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS07-052"].clickable', 1200)
+      // 相手役（B）がブロックする：ブロックできるスピリットを押すか「ブロック」ボタンを押す
+      for (let i = 0; i < 10; i++) {
+        if (!c.A.querySelector(`#opp-spirits .card[data-card-id="${FILL[0]}"]`)) break
+        const blocker = c.B.querySelector("#my-spirits .card.clickable, #my-spirits .card.targetable")
+        if (blocker && i === 0) { blocker.click(); await sleep(800); continue }
+        if (await pressOpt(c.B, "ブロック", 500)) continue
+        if (await pressOpt(c.A, "パス", 400)) continue
+        if (await pressOpt(c.B, "パス", 400)) continue
+        await sleep(400)
+      }
+      await sleep(1200)
+    },
+  },
+  // 効果で相手のバーストを破棄する演出（#1003）：
+  // ホワイトジェットドラグーン SD20-007（Lv2 コア3『このスピリットのアタック時』相手のバースト1つを破棄する）で
+  // アタックし、相手のセット中の烈光閃刃 BS14-092 が表になってトラッシュへ消える演出を出す
+  {
+    id: "burstDiscardVfx", motion: true, name: "19e 効果で相手のバーストを破棄（ホワイトジェットドラグーン）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "SD20-007", cores: 3 }, ...spirits(2)], nexuses: [] } }),
+      opp: base({ burst: "BS14-092", field: { spirits: spirits(2, 3), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD20-007"].clickable', 200)
+      await waitSel(c.A, ".pc-vfx-burst-discard", 6000)
+      await sleep(380)
+    },
+  },
+  // 3体が同時に消滅する演出（#1006）：
+  // マーク・オブ・ゾロ BS18-075（magic・コスト5・フラッシュ：コスト5以下の相手のスピリットすべてのコア1個ずつを相手のリザーブに置く）で、
+  // 相手の5体［コア1, 3, 1, 3, 1］のうち1・3・5体目が同時に消滅し、演出が終わるまで残りの2体が元の位置・間隔を保つ
+  {
+    id: "simultaneousVanishVfx", motion: true, name: "19f 3体が同時に消滅（マーク・オブ・ゾロ）",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS18-075", GRIP], field: { spirits: spirits(2), nexuses: [] } }),
+      opp: base({
+        field: {
+          spirits: [
+            { cardId: FILL[0], cores: 1 },
+            { cardId: FILL[1], cores: 3 },
+            { cardId: FILL[2], cores: 1 },
+            { cardId: FILL[3], cores: 3 },
+            { cardId: FILL[0], cores: 1 },
+          ],
+          nexuses: [],
+        },
+      }),
+    }),
+    run: async (c) => {
+      // 残る2体（2・4体目）の位置を、消える演出が終わるまで盤面が変わるたびに測る。途中で動いたら止める
+      const zone = c.A.getElementById("opp-spirits")
+      const keep = () => [...zone.querySelectorAll(":scope > .card")].map((el) => Math.round(el.getBoundingClientRect().left))
+      const before = keep()
+      const want = JSON.stringify([before[1], before[3]])
+      let maxSlots = 0, moved = null, done = false
+      const check = () => {
+        const slots = zone.querySelectorAll(".leave-slot").length
+        maxSlots = Math.max(maxSlots, slots)
+        if (maxSlots > 0 && slots === 0) { done = true; return }
+        const now = keep()
+        // 小数の丸めで1px は揺れるので、2px 以上動いたら止める
+        if (maxSlots > 0 && now.length === 2 && now.some((x, i) => Math.abs(x - [before[1], before[3]][i]) > 1) && moved === null) moved = JSON.stringify(now)
+      }
+      const mo = new MutationObserver(check)
+      mo.observe(zone, { childList: true, subtree: true, attributes: true })
+      const iv = setInterval(check, 30)
+      await play(c, "BS18-075", "使用")
+      await pressOpt(c.A, "この支払いで確定", 250)
+      await pressOpt(c.A, "フラッシュ効果を使う", 250)
+      for (let t = 0; t < 120 && !done; t++) await sleep(50)
+      mo.disconnect(); clearInterval(iv)
+      if (moved !== null) throw new Error(`演出の途中で残りのカードが動いた: ${want} → ${moved}`)
+      if (maxSlots !== 3) throw new Error(`消える席が3つそろわなかった（最大 ${maxSlots}）`)
+      await sleep(300)
+    },
+  },
+  // 待機中にアタックステップへ移る（#1007：選ぶものが無いときは画面中央に半透明の知らせが出る）
+  {
+    id: "phaseNoticeIdle", motion: true, name: "19g 待機中にアタックステップへ移る（中央の知らせ）",
+    board: () => ({
+      me: base({ field: { spirits: spirits(3), nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#btn-attack-phase", 150)
+      await waitSel(c.A, ".pc-vfx-phase-ribbon.is-center", 4000)
+      await sleep(220)
+    },
+  },
+  // 選択の欄が出ている最中にアタックステップへ移る（#1007：北風の狼ボレアースウルフ BS26-021 のステップ開始時効果で
+  // 選択欄が開くため、知らせは中央に出さず上部に控えめに出す）
+  {
+    id: "phaseNoticeChoice", motion: true, name: "19h 選択の欄が出ている最中にアタックステップへ移る（上の知らせ）",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "BS26-021", cores: 2 }, ...spirits(2)], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#btn-attack-phase", 150)
+      await waitSel(c.A, ".pc-vfx-phase-ribbon.is-top", 4000)
+      await waitSel(c.A, "#choice-options button", 4000)
+      await sleep(220)
+    },
+  },
+  // メインステップで自分がコアを移して Lv が下がる（#1031：自分の操作では状態変化演出を出さない）
+  {
+    id: "manualCoreDown", motion: true, expectNoStateVfx: true, name: "19i メインステップで自分がコアを移して Lv が下がる（演出なし）",
+    board: () => ({
+      me: base({ reserve: 2, field: { spirits: [{ cardId: FILL[1], cores: 3 }, ...spirits(1)], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const seen = []
+      const iv = setInterval(() => {
+        if (c.A.querySelector(".pc-vfx-state-pill, .pc-vfx-rest-arc")) seen.push("自分でコアを移したのに状態変化演出が出た")
+      }, 30)
+      try {
+        if (isMobile(c)) {
+          await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[1]}"]`, 200)
+          const btn = await find(c.A, "−", "#card-dock-buttons button", 2000)
+          btn.click()
+        } else {
+          await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[1]}"] [data-core="remove"]`, 200)
+        }
+        for (let t = 0; t < 2000; t += 50) {
+          const lv = c.A.querySelector(`#my-spirits .card[data-card-id="${FILL[1]}"] .stat-lv`)?.textContent || ""
+          if (lv.includes("1")) break
+          await sleep(50)
+        }
+        await sleep(700)
+      } finally {
+        clearInterval(iv)
+      }
+      if (seen.length) throw new Error(seen[0])
+    },
+  },
+  // 場のコアで払って召喚する（#1031：支払い元スピリットのコア減少・Lv低下で状態変化演出を出さない）
+  {
+    id: "payFromFieldSummon", motion: true, expectNoStateVfx: true, name: "19j 場のコアで払って召喚する（演出なし）",
+    board: () => ({
+      me: base({ reserve: 0, hand: [GRIP], field: { spirits: [{ cardId: FILL[1], cores: 4 }, ...spirits(2, 0, 4)], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const seen = []
+      let watchPay = false
+      const iv = setInterval(() => {
+        if (watchPay && c.A.querySelector(".pc-vfx-state-pill, .pc-vfx-rest-arc")) {
+          seen.push("場のコアで支払ったのに状態変化演出が出た")
+        }
+      }, 30)
+      try {
+        await play(c, GRIP, "召喚")
+        await waitSel(c.A, "#choice-options .pay-sheet")
+        // リザーブ 0 なので、①コスト・②置くコアとも場のスピリットからコアを取る（865-6 と同じ押し方）
+        const btnOf = (label) => [...c.A.querySelectorAll("#choice-options .pay-sheet button")].find((b) => vis(b) && !b.disabled && (b.textContent || "").includes(label))
+        let submitted = false
+        for (let i = 0; i < 12 && !submitted; i++) {
+          const submit = btnOf("召喚")
+          if (submit) { watchPay = true; submit.click(); submitted = true; break }
+          const next = btnOf("次へ")
+          if (next) { next.click(); await sleep(250); continue }
+          await clickSel(c.A, "#my-spirits .card.targetable", 350)
+        }
+        if (!submitted) throw new Error("場のコアで払って召喚まで進めなかった")
+        await waitSel(c.A, `#my-spirits .card[data-card-id="${GRIP}"]`, 4000)
+        await sleep(800)
+      } finally {
+        clearInterval(iv)
+      }
+      if (seen.length) throw new Error(seen[0])
+    },
+  },
+  // 相手がメインステップでコアを動かして Lv が下がる（#1031：相手の手操作でも状態変化演出を出さない）
+  {
+    id: "oppManualCoreDown", motion: true, expectNoStateVfx: true, turn: "opp", name: "19k 相手がメインステップでコアを動かして Lv が下がる（演出なし）",
+    board: () => ({
+      me: base(),
+      opp: base({ reserve: 2, field: { spirits: [{ cardId: FILL[1], cores: 3 }, ...spirits(1)], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const seen = []
+      const iv = setInterval(() => {
+        if (c.A.querySelector(".pc-vfx-state-pill, .pc-vfx-rest-arc")) seen.push("相手がコアを動かしたのに状態変化演出が出た")
+      }, 30)
+      try {
+        await clickSel(c.B, `#my-spirits .card[data-card-id="${FILL[1]}"]`, 200)
+        const btn = await find(c.B, "−", "#card-dock-buttons button", 2000)
+        btn.click()
+        for (let t = 0; t < 2000; t += 50) {
+          const lv = c.A.querySelector(`#opp-spirits .card[data-card-id="${FILL[1]}"] .stat-lv`)?.textContent || ""
+          if (lv.includes("1")) break
+          await sleep(50)
+        }
+        await sleep(700)
+      } finally {
+        clearInterval(iv)
+      }
+      if (seen.length) throw new Error(seen[0])
+    },
+  },
+  // 合体スピリットのカード中央からコア増減ボタンへ動かしても :hover が途切れない（#1045。立ち・疲労・隣カード干渉なし）
+  {
+    id: "braveCoreGap", name: "19l 合体スピリットのカード→コアボタンの当たり判定（PC）",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        field: {
+          spirits: [
+            { cardId: FILL[0], cores: 3, braves: [BRAVE1] },
+            { cardId: FILL[1], cores: 3 },
+            { cardId: FILL[2], cores: 3, braves: [BRAVE1], isRested: true },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      if (isMobile(c)) return
+      // style.css の合体スピリット用 :hover 橋ルール（isolation と .core-buttons::before）を [data-hover-sim] に複製し、elementFromPoint で隙間を測る
+      const collectHoverBridge = (rules, out) => {
+        for (const r of rules) {
+          if (r.type === 4) { // CSSMediaRule
+            if (c.A.defaultView.matchMedia(r.conditionText).matches) collectHoverBridge(r.cssRules, out)
+          } else if (r.type === 1 && r.selectorText.includes(".has-brave") && r.selectorText.includes(":hover")) {
+            out.push(r.cssText.replace(/:hover/g, "[data-hover-sim]"))
+          }
+        }
+      }
+      const bridgeCss = []
+      for (const sheet of c.A.styleSheets) {
+        try { collectHoverBridge(sheet.cssRules, bridgeCss) } catch {}
+      }
+      if (!bridgeCss.some((s) => s.includes(".core-buttons::before"))) {
+        throw new Error("style.css に合体スピリット用の .core-buttons::before ルールが見つからない")
+      }
+      const simStyle = c.A.createElement("style")
+      // pc-theme.css の :root[data-pc-theme]... .card .core-buttons { visibility: hidden } より確実に勝たせる
+      simStyle.textContent = `[data-hover-sim] .core-buttons { visibility: visible !important; opacity: 1 !important; }\n${bridgeCss.join("\n")}`
+      c.A.head.appendChild(simStyle)
+      try {
+        const cards = [...c.A.querySelectorAll("#my-spirits > .card")]
+        const standing = cards[0], neighbor = cards[1], rested = cards[2]
+        if (!standing?.classList.contains("has-brave") || !neighbor || !rested?.classList.contains("rested")) {
+          throw new Error("テスト用の合体・隣・疲労スピリットが揃っていない")
+        }
+        const checkPath = (label, card, x0, y0, x1, y1) => {
+          card.dataset.hoverSim = "1"
+          const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 4))
+          for (let i = 0; i <= steps; i++) {
+            const x = x0 + (x1 - x0) * (i / steps), y = y0 + (y1 - y0) * (i / steps)
+            const hit = c.A.elementFromPoint(x, y)
+            if (!hit || hit.closest(".card") !== card) {
+              delete card.dataset.hoverSim
+              throw new Error(`${label}: (${Math.round(x)},${Math.round(y)}) で当たり判定が途切れた (${hit?.className || hit?.tagName || "null"})`)
+            }
+          }
+          delete card.dataset.hoverSim
+        }
+        const checkAll = (mode) => {
+          const sr = standing.getBoundingClientRect()
+          const sBtn = standing.querySelector(".core-buttons button")
+          if (!sBtn) throw new Error(`${mode}: 立ち合体のコアボタンが見つからない`)
+          const sbr = sBtn.getBoundingClientRect()
+          // カード中央と下寄りからボタンへ横に動かしても途切れないこと
+          checkPath(`${mode}/立ち中央`, standing, sr.left + sr.width / 2, sr.top + sr.height / 2, sbr.left + sbr.width / 2, sr.top + sr.height / 2)
+          checkPath(`${mode}/立ち下部`, standing, sr.left + sr.width / 2, sr.top + sr.height * 0.85, sbr.left + sbr.width / 2, sr.top + sr.height * 0.85)
+          // 隣のカードの中央はホバー中も非ホバー中も隣のカードに当たること
+          const nr = neighbor.getBoundingClientRect()
+          for (const sim of [false, true]) {
+            if (sim) standing.dataset.hoverSim = "1"
+            const hit = c.A.elementFromPoint(nr.left + nr.width / 2, nr.top + nr.height / 2)
+            delete standing.dataset.hoverSim
+            if (!hit || hit.closest(".card") !== neighbor) {
+              throw new Error(`${mode}: 隣のカードが合体スピリットの当たり判定に塞がれている (sim=${sim})`)
+            }
+          }
+          // 疲労（90度回転）合体スピリットもカード中央からボタン方向（下向き）へ途切れないこと
+          const rr = rested.getBoundingClientRect()
+          const rBtn = rested.querySelector(".core-buttons button")
+          if (!rBtn) throw new Error(`${mode}: 疲労合体のコアボタンが見つからない`)
+          const rbr = rBtn.getBoundingClientRect()
+          checkPath(`${mode}/疲労中央`, rested, rr.left + rr.width / 2, rr.top + rr.height / 2, rr.left + rr.width / 2, rbr.top + rbr.height / 2)
+        }
+        checkAll("通常表示")
+        c.A.documentElement.dataset.brave = "art"
+        await sleep(100)
+        checkAll("イラスト表示(art)")
+        c.A.documentElement.dataset.brave = "full"
+        await sleep(100)
+        checkAll("全体表示(full)")
+      } finally {
+        simStyle.remove()
+      }
+    },
+  },
+  // ---- PC 画面の「位置の揺れ」計測用（記録器で毎フレームの矩形と zoom・スクロールバーを測る） ----
+  {
+    id: "motionHandEmpty", name: "20a 揺れ計測：手札1枚→0枚", motion: true,
+    board: () => ({
+      me: base({ reserve: 6, hand: [FILL[0]], field: { spirits: spirits(6), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const rec = startLayoutRecorder(c.A)
+      await play(c, FILL[0], "召喚")
+      await waitSel(c.A, '#choice-options .pay-sheet button[data-btn-role="primary"]', 3000).catch(() => {})
+      const sub = [...c.A.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((b) => vis(b) && !b.disabled)
+      if (sub) { sub.click(); await sleep(200) }
+      for (let t = 0; t < 3000 && c.A.querySelectorAll("#hand .card").length > 0; t += 100) await sleep(100)
+      await sleep(800)
+      c.notes.push(rec.stop("手札1→0枚"))
+    },
+  },
+  {
+    id: "motionOppSummon", name: "20b 揺れ計測：相手スピリット召喚（7→8→9→10体）", turn: "opp", motion: true,
+    board: () => ({
+      me: base(),
+      opp: base({ reserve: 12, hand: [FILL[0], FILL[1], FILL[2]], field: { spirits: spirits(7), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      for (let step = 0; step < 3; step++) {
+        const before = c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length
+        await clickSel(c.B, `#hand .card[data-card-id="${FILL[step]}"]`, 200)
+        await press(c.B, "召喚", 200)
+        await waitSel(c.B, '#choice-options .pay-sheet button[data-btn-role="primary"]', 3000).catch(() => {})
+        const rec = startLayoutRecorder(c.A)
+        const sub = [...c.B.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((b) => vis(b) && !b.disabled)
+        if (sub) { sub.click(); await sleep(200) }
+        for (let t = 0; t < 4000 && c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length <= before; t += 100) await sleep(100)
+        await sleep(800)
+        c.notes.push(rec.stop(`相手召喚 ${before}→${before + 1}体`))
+      }
+    },
+  },
+  {
+    id: "motionStep", name: "20c 揺れ計測：ステップ・ターン移行（リフレッシュ回復を含む）", turn: "opp", phase: "main", motion: true,
+    board: () => ({
+      me: base({ field: { spirits: spirits(6, 4), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const rec1 = startLayoutRecorder(c.A)
+      await press(c.B, "アタックステップへ", 200)
+      await sleep(800)
+      c.notes.push(rec1.stop("相手メイン→アタック"))
+
+      const rec2 = startLayoutRecorder(c.A)
+      await press(c.B, "ターン終了", 200)
+      for (let t = 0; t < 8000; t += 100) {
+        const isMyTurn = (c.A.querySelector("#turn-info")?.textContent || "").includes("あなた")
+        const activeMain = c.A.querySelector('#phase-bar .phase-step.active[data-phase="main"]')
+        if (isMyTurn && activeMain) break
+        await sleep(100)
+      }
+      await sleep(800)
+      c.notes.push(rec2.stop("ターン移行＋リフレッシュ回復"))
+
+      const rec3 = startLayoutRecorder(c.A)
+      await press(c.A, "アタックステップへ", 200)
+      await sleep(800)
+      c.notes.push(rec3.stop("自分メイン→アタック"))
+    },
+  },
+  {
+    id: "motionScrollbar", name: "20d 揺れ計測：高さ超過でスクロールバー出現・消失", motion: true,
+    board: () => ({
+      me: base({ hand: [FILL[0], FILL[1], FILL[2]], field: { spirits: spirits(6), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      // 既存の場面で使っている別IDを20枚並べて手札を2段にし、画面の高さを確実に超えさせる（手札だけ差し替えて場の個体は維持する）
+      const manyHand = [
+        "SD06-001", "BS17-010", "BS17-019", "BS17-046", "BS01-030", "BS01-098",
+        "BS12-083", "BS17-057", "BS21-055", "BS01-134", "BS14-092", "BS04-111",
+        "BS16-X03", "BS01-050", "BS01-060", "BS01-002", "BS12-065", "BS16-001",
+        "SD06-016", "BS06-081",
+      ]
+      const rec1 = startLayoutRecorder(c.A)
+      await c.setup({ me: { hand: manyHand } })
+      for (let t = 0; t < 3000 && c.A.querySelectorAll("#hand .card").length < 20; t += 100) await sleep(100)
+      await sleep(800)
+      c.notes.push(rec1.stop("高さ超過（手札3→20枚）"))
+
+      const rec2 = startLayoutRecorder(c.A)
+      await c.setup({ me: { hand: [FILL[0], FILL[1], FILL[2]] } })
+      for (let t = 0; t < 3000 && c.A.querySelectorAll("#hand .card").length > 3; t += 100) await sleep(100)
+      await sleep(800)
+      c.notes.push(rec2.stop("高さ復帰（手札20→3枚）"))
+    },
+  },
 ]
+
+// ---- 位置の揺れ記録器（毎フレーム getBoundingClientRect と zoom・スクロールバーを記録） ----
+const LAYOUT_REGIONS = [
+  ["#my-spirits", "自分の場"],
+  ["#opp-spirits", "相手の場"],
+  ["#my-nexuses", "自分ネクサス"],
+  ["#opp-nexuses", "相手ネクサス"],
+  ["#hand", "手札"],
+  ["#phase-bar", "ステップ表示"],
+  ["#action-buttons-container", "操作ボタン欄"],
+  ["#action-buttons", "操作ボタン群"],
+]
+function startLayoutRecorder(doc) {
+  const win = doc.defaultView
+  const de = doc.documentElement
+  const t0 = win.performance.now()
+  const frames = []
+  const labels = new Map()
+  const cardIndex = { mine: new Map(), opp: new Map() }
+  let rafId = 0
+  let stopped = false
+
+  const zoomOf = (sel) => {
+    const el = doc.querySelector(sel)
+    if (!el) return "-"
+    const cz = win.getComputedStyle(el).zoom || "1"
+    const iz = el.style.zoom
+    return iz && iz !== cz ? `${cz}(style:${iz})` : cz
+  }
+  const padTopOf = (sel) => {
+    const el = doc.querySelector(sel)
+    return el ? (win.getComputedStyle(el).paddingTop || "0px") : "-"
+  }
+  const capture = () => {
+    const t = Math.round(win.performance.now() - t0)
+    const idx = frames.length
+    const rects = new Map()
+    for (const [sel, name] of LAYOUT_REGIONS) {
+      const el = doc.querySelector(sel)
+      if (!el) continue
+      const r = el.getBoundingClientRect()
+      labels.set(sel, name)
+      rects.set(sel, { x: r.left, y: r.top, w: r.width, h: r.height })
+    }
+    const cardZones = [
+      ["#my-spirits > .card[data-instance-id]", "mine", "自分SP"],
+      ["#opp-spirits > .card[data-instance-id]", "opp", "相手SP"],
+      ["#my-nexuses .card[data-instance-id]", "mine", "自分NX"],
+      ["#opp-nexuses .card[data-instance-id]", "opp", "相手NX"],
+    ]
+    for (const [sel, side, prefix] of cardZones) {
+      for (const el of doc.querySelectorAll(sel)) {
+        const iid = el.dataset.instanceId
+        const cid = el.dataset.cardId || "?"
+        const map = cardIndex[side]
+        if (!map.has(iid)) map.set(iid, map.size)
+        const key = `card:${side}:${iid}`
+        if (!labels.has(key)) labels.set(key, `${prefix}[${map.get(iid)}:${cid}]`)
+        const r = el.getBoundingClientRect()
+        rects.set(key, { x: r.left, y: r.top, w: r.width, h: r.height })
+      }
+    }
+    const cw = de.clientWidth
+    const ch = de.clientHeight
+    const iw = win.innerWidth
+    const ih = win.innerHeight
+    const sh = de.scrollHeight
+    const sbY = sh > ch + 1
+    const sbW = iw - cw
+    const meta = {
+      cw, ch, iw, ih, sh, sbY, sbW,
+      mySp: zoomOf("#my-spirits > .card"),
+      oppSp: zoomOf("#opp-spirits > .card"),
+      hand: zoomOf("#hand > .card"),
+      myNx: zoomOf("#my-nexuses > .nexus-slot, #my-nexuses > .card"),
+      oppNx: zoomOf("#opp-nexuses > .nexus-slot, #opp-nexuses > .card"),
+      myPadT: padTopOf("#my-spirits"),
+      oppPadT: padTopOf("#opp-spirits"),
+    }
+    frames.push({ idx, t, rects, meta })
+  }
+  const loop = () => {
+    if (stopped) return
+    capture()
+    rafId = win.requestAnimationFrame(loop)
+  }
+  capture()
+  rafId = win.requestAnimationFrame(loop)
+
+  const rd = (v) => Math.round(v * 10) / 10
+  const fmtSigned = (v) => (v > 0 ? `+${v}` : String(v))
+  const fmtDiff = (d) => {
+    const parts = []
+    if (Math.abs(d.dx) > 1) parts.push(`dx=${fmtSigned(rd(d.dx))}`)
+    if (Math.abs(d.dy) > 1) parts.push(`dy=${fmtSigned(rd(d.dy))}`)
+    if (Math.abs(d.dw) > 1) parts.push(`dw=${fmtSigned(rd(d.dw))}`)
+    if (Math.abs(d.dh) > 1) parts.push(`dh=${fmtSigned(rd(d.dh))}`)
+    return parts.length ? parts.join(" ") : "0"
+  }
+  const maxAbs = (d) => Math.max(Math.abs(d.dx), Math.abs(d.dy), Math.abs(d.dw), Math.abs(d.dh))
+
+  return {
+    stop(title) {
+      stopped = true
+      win.cancelAnimationFrame(rafId)
+      capture()
+      const first = frames[0]
+      const last = frames[frames.length - 1]
+      const lines = []
+      const m0 = first.meta, m1 = last.meta
+      const sbStr = (m) => `${m.sbY ? "有" : "無"}(幅${m.sbW}px,sh=${m.sh}/${m.ih})`
+      lines.push(
+        `[${title}] frames=${frames.length}(${last.t}ms) cw:${m0.cw}→${m1.cw} sbY:${sbStr(m0)}→${sbStr(m1)} ` +
+        `zoom(mySp:${m0.mySp}→${m1.mySp} oppSp:${m0.oppSp}→${m1.oppSp} hand:${m0.hand}→${m1.hand} nx:${m0.myNx}→${m1.myNx}) ` +
+        `padT(my:${m0.myPadT}→${m1.myPadT} opp:${m0.oppPadT}→${m1.oppPadT})`
+      )
+      // 途中で cw・sbY・sbW・zoom が変わったフレームがあれば記録
+      const metaChanges = []
+      for (let i = 1; i < frames.length; i++) {
+        const p = frames[i - 1].meta, cur = frames[i].meta
+        const diffs = []
+        if (p.cw !== cur.cw) diffs.push(`cw:${p.cw}→${cur.cw}`)
+        if (p.sbY !== cur.sbY || p.sbW !== cur.sbW) diffs.push(`sbY:${cur.sbY ? "有" : "無"}(${cur.sbW}px)`)
+        if (p.mySp !== cur.mySp) diffs.push(`mySpZ:${p.mySp}→${cur.mySp}`)
+        if (p.oppSp !== cur.oppSp) diffs.push(`oppSpZ:${p.oppSp}→${cur.oppSp}`)
+        if (p.hand !== cur.hand) diffs.push(`handZ:${p.hand}→${cur.hand}`)
+        if (p.myPadT !== cur.myPadT) diffs.push(`myPadT:${p.myPadT}→${cur.myPadT}`)
+        if (p.oppPadT !== cur.oppPadT) diffs.push(`oppPadT:${p.oppPadT}→${cur.oppPadT}`)
+        if (diffs.length) metaChanges.push(`@f${frames[i].idx}(${frames[i].t}ms):${diffs.join(",")}`)
+      }
+      if (metaChanges.length) lines.push(`  meta変化: ${metaChanges.join(" / ")}`)
+
+      // 各要素の前後差と途中の最大ずれ（1px以下は出さない）
+      let movedCount = 0
+      for (const [key, label] of labels) {
+        let baseFrame = null
+        let endFrame = null
+        for (const f of frames) {
+          if (f.rects.has(key)) {
+            if (!baseFrame) baseFrame = f
+            endFrame = f
+          }
+        }
+        if (!baseFrame || !endFrame) continue
+        const b = baseFrame.rects.get(key)
+        const e = endFrame.rects.get(key)
+        const endDiff = { dx: e.x - b.x, dy: e.y - b.y, dw: e.w - b.w, dh: e.h - b.h }
+        let peakDiff = { dx: 0, dy: 0, dw: 0, dh: 0 }
+        let peakVal = 0
+        let peakFrame = baseFrame
+        for (const f of frames) {
+          const r = f.rects.get(key)
+          if (!r) continue
+          const d = { dx: r.x - b.x, dy: r.y - b.y, dw: r.w - b.w, dh: r.h - b.h }
+          const v = maxAbs(d)
+          if (v > peakVal) { peakVal = v; peakDiff = d; peakFrame = f }
+        }
+        if (maxAbs(endDiff) <= 1 && peakVal <= 1) continue
+        movedCount++
+        const tag = baseFrame.idx > 0 ? `(f${baseFrame.idx}出現)` : ""
+        const endTxt = fmtDiff(endDiff)
+        const peakTxt = peakVal > 1 ? `${fmtDiff(peakDiff)} @f${peakFrame.idx}(${peakFrame.t}ms)` : "0"
+        lines.push(`  ${label}${tag}: 前後[${endTxt}] 最大[${peakTxt}]`)
+      }
+      if (movedCount === 0) lines.push("  （1pxを超える位置・サイズ変化なし）")
+      return lines.join("\n")
+    },
+  }
+}
 
 // ---- 1 場面×大きさを作る ----
 const post = (roomId, board) =>
@@ -658,6 +1350,8 @@ function audit(f) {
     if (l.el.tagName === "IMG") continue // カードの絵は枠で切り抜いて見せる作り（合体ブレイヴの絵など）
     for (let a = l.el.parentElement; a && a !== d.body; a = a.parentElement) {
       const cs = w.getComputedStyle(a), r = a.getBoundingClientRect()
+      if (/auto|scroll/.test(cs.overflowX) && (l.r.right <= r.left || l.r.left >= r.right)) break
+      if (/auto|scroll/.test(cs.overflowY) && (l.r.bottom <= r.top || l.r.top >= r.bottom)) break
       const cutY = /hidden|clip/.test(cs.overflowY) && (l.r.top < r.top - 2 || l.r.bottom > r.bottom + 2) && l.r.bottom > r.top && l.r.top < r.bottom
       const cutX = /hidden|clip/.test(cs.overflowX) && (l.r.left < r.left - 2 || l.r.right > r.right + 2) && l.r.right > r.left && l.r.left < r.right
       if (cutY || cutX) { out.push(`見切れ: ${l.blk}の${(l.el.textContent.trim() || l.el.className || l.el.tagName).toString().slice(0, 12)}`); break }
@@ -673,12 +1367,263 @@ function audit(f) {
   }
   const sv = d.querySelector(".stepper-value")
   if (sv) for (const x of rs) if (overlap(x.vr, visRect(sv))) out.push(`数とボタンが重なる: ${x.t}`)
+  // ---- 決まりの検査（#971） ----
+  // 同じ列のボタンは高さをそろえる：親要素が同じで縦位置が重なるものを同じ行とみなし、高さの差が2pxを超えたら報告
+  const byParent = new Map()
+  for (const x of rs) {
+    const p = x.b.parentElement
+    if (!byParent.has(p)) byParent.set(p, [])
+    byParent.get(p).push(x)
+  }
+  const heightSpread = (list) => {
+    const lo = list.reduce((a, x) => (x.r.height < a.r.height ? x : a))
+    const hi = list.reduce((a, x) => (x.r.height > a.r.height ? x : a))
+    return hi.r.height - lo.r.height > 2 ? [lo, hi] : null
+  }
+  for (const list of byParent.values()) {
+    const rows = []
+    for (const x of list) {
+      const row = rows.find((r) => Math.min(r[0].r.bottom, x.r.bottom) - Math.max(r[0].r.top, x.r.top) > Math.min(r[0].r.height, x.r.height) / 2)
+      if (row) row.push(x); else rows.push([x])
+    }
+    for (const row of rows) {
+      if (row.length < 2) continue
+      const s = heightSpread(row)
+      if (s) out.push(`ボタンの高さがそろっていない: ${s[0].t}(${Math.round(s[0].r.height)}px) × ${s[1].t}(${Math.round(s[1].r.height)}px)`)
+    }
+  }
+  // 縦に並んだ操作ボタンの組も高さをそろえる：同じ欄（操作の欄）の中のボタンで高さが2種類以上なら報告。
+  // 増減の −／＋（.stepper-row・.pay-field-row）と支払いの欄の開閉は、操作ボタンの組には入れない。
+  // 主ボタンと副ボタン（アタックステップへ × ターン終了など）は高さが違ってよいので、同じ役割（data-btn-role、無ければ id か class）の中だけで比べる（2026-12-11 #998 レビュー）
+  const opAreas = new Map()
+  for (const x of rs) {
+    if (x.b.closest(".stepper-row, .pay-field-row") || x.b.classList.contains("pay-sheet-toggle")) continue
+    const area = x.b.closest("#choice-options, #action-buttons, #card-dock-buttons")
+    if (!area) continue
+    const key = `${area.id}|${x.b.dataset.btnRole ?? (x.b.id || x.b.className)}`
+    if (!opAreas.has(key)) opAreas.set(key, [])
+    opAreas.get(key).push(x)
+  }
+  for (const list of opAreas.values()) {
+    if (list.length < 2) continue
+    const s = heightSpread(list)
+    if (s) out.push(`縦のボタンの高さがそろっていない: ${s[0].t}(${Math.round(s[0].r.height)}px) × ${s[1].t}(${Math.round(s[1].r.height)}px)`)
+  }
+  // 文字が読める：ボタン・見出しの文字色と背景色のコントラスト比（4.5未満、大きい太字は3未満）。
+  // 背景は透明なら親をたどり、半透明は重ねて合成する。無効なボタンは対象外（押せない表示は薄くてよい）
+  const rgba = (s) => {
+    const m = /rgba?\(([^)]+)\)/.exec(s || "")
+    if (!m) return null
+    const v = m[1].split(",").map(Number)
+    return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]
+  }
+  const over = (fg, bg) => [0, 1, 2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3])).concat(1)
+  const bgOf = (el) => {
+    const layers = []
+    for (let a = el; a; a = a.parentElement) {
+      const c = rgba(w.getComputedStyle(a).backgroundColor)
+      if (!c || c[3] === 0) continue
+      layers.push(c)
+      if (c[3] >= 1) break
+    }
+    let bg = [255, 255, 255, 1]
+    for (const c of layers.reverse()) bg = over(c, bg)
+    return bg
+  }
+  const lum = (c) => {
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
+  }
+  for (const el of d.querySelectorAll("#game button, #card-dock button, #game h1, #game h2, #game h3")) {
+    if (!el.offsetParent || el.disabled || w.getComputedStyle(el).visibility === "hidden") continue
+    const t = el.textContent.trim()
+    if (!t) continue
+    const cs = w.getComputedStyle(el), fg0 = rgba(cs.color)
+    if (!fg0) continue
+    const bg = bgOf(el), fg = fg0[3] < 1 ? over(fg0, bg) : fg0
+    const ratio = (Math.max(lum(fg), lum(bg)) + 0.05) / (Math.min(lum(fg), lum(bg)) + 0.05)
+    const large = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && Number(cs.fontWeight) >= 700)
+    if (ratio < (large ? 3 : 4.5)) out.push(`文字が読みにくい: ${t.slice(0, 14)} 比${ratio.toFixed(2)}`)
+  }
+  // 自分と相手の場のカードは同じ大きさ：疲労（回転）していないカードの幅の中央値で比べる
+  const cardW = (sel) => {
+    const ws = [...d.querySelectorAll(`${sel} .card:not(.rested)`)]
+      .filter((c) => c.offsetParent).map((c) => c.getBoundingClientRect().width).filter((x) => x > 0).sort((a, b) => a - b)
+    return ws.length ? ws[Math.floor(ws.length / 2)] : null
+  }
+  const myW = cardW("#my-spirits"), oppW = cardW("#opp-spirits")
+  if (myW !== null && oppW !== null && Math.abs(myW - oppW) > 2) {
+    out.push(`自分と相手の場のカードの大きさが違う: 自分${Math.round(myW)}px × 相手${Math.round(oppW)}px`)
+  }
   return [...new Set(out)]
 }
 const issues = []
 function renderIssues() {
   const el = document.getElementById("issues")
   if (el) el.textContent = issues.length === 0 ? "崩れ：まだ見つかっていない" : "崩れ：\n" + issues.join("\n")
+}
+
+// ---- 時間を追って見る点検（#972） ----
+// 場面を動かしている間 50ms ごとに見る側（A）の画面を見て、場のカードの変化と演出の要素を記録する。
+// 変化の前後 600ms に、そのカードに重なる演出の要素が1つも無ければ「演出なし」。
+// 演出の要素が現れた瞬間に支払い・選択・確認の欄が見えていたら「演出の前に残る」。
+// 欄の一覧は public/src/renderer.ts の表示切り替えと ui/payStages.ts・coreAllocSheet.ts・
+// coreSpreadDock.ts（いずれも #choice-options の中）から拾った。
+const MOTION_SHEETS = [
+  ["#choice-options", "選択の欄（支払い・コア配分・spread を含む）"],
+  ["#choice-counter", "選択の数の欄"],
+  ["#targeting-info", "対象選択の案内"],
+  ["#btn-skip-choice", "選ばないボタン"],
+  ["#btn-confirm-pay", "支払い確定ボタン"],
+  ["#btn-cancel-target", "対象選択をやめるボタン"],
+]
+function startMotionWatch(frame) {
+  const d = frame.contentDocument, w = frame.contentWindow
+  const findings = []
+  const seenFinding = new Set()
+  const add = (s) => { if (!seenFinding.has(s)) { seenFinding.add(s); findings.push(s) } }
+  const rectOf = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height } }
+  const overlaps = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0
+  const shown = (el) => {
+    if (!el) return false
+    const cs = w.getComputedStyle(el)
+    if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) <= 0.05) return false
+    const r = el.getBoundingClientRect()
+    return r.width > 0 && r.height > 0
+  }
+  const num = (s) => { const m = /(\d+)/.exec(s || ""); return m ? m[1] : "?" }
+  const snapshot = () => {
+    const map = new Map()
+    for (const zone of ["#my-spirits", "#opp-spirits", "#my-nexuses", "#opp-nexuses"]) {
+      for (const el of d.querySelectorAll(`${zone} > .card[data-instance-id]`)) {
+        map.set(el.dataset.instanceId, {
+          name: el.querySelector(".name")?.textContent || el.dataset.cardId,
+          side: el.dataset.side === "mine" ? "自分" : "相手",
+          rested: el.classList.contains("heavy-rested") ? "重疲労" : el.classList.contains("rested") ? "疲労" : "回復",
+          lv: num(el.querySelector(".stat-lv")?.textContent),
+          bp: el.querySelector(".stat-bp") ? num(el.querySelector(".stat-bp").textContent) : null,
+          cores: num((el.querySelector(".cores")?.textContent || "").split("→")[0]),
+          rect: rectOf(el),
+        })
+      }
+    }
+    return map
+  }
+  // 演出の要素：#pc-vfx-layer の中の要素と、カード等に付く一時的な強調クラス（vfx-*）。
+  // #game 自身の vfx-choice-defer（選択UIを伏せる印）と vfx-board-hit（画面全体の揺れ）は
+  // 個別のカードの演出ではないので数えない
+  const vfxNow = () => {
+    const list = []
+    const layer = d.getElementById("pc-vfx-layer")
+    if (layer) for (const el of layer.querySelectorAll("*")) {
+      if (!shown(el)) continue
+      const cls = typeof el.className === "string" ? el.className : el.className.baseVal || ""
+      list.push({ el, name: cls.split(" ")[0] || el.tagName, rect: rectOf(el) })
+    }
+    for (const el of d.querySelectorAll("#game [class*='vfx-']")) {
+      if (el.id === "game" || el.closest("#pc-vfx-layer")) continue
+      const cls = [...el.classList].find((c) => c.startsWith("vfx-"))
+      if (cls && shown(el)) list.push({ el, name: cls, rect: rectOf(el) })
+    }
+    return list
+  }
+  let prev = null
+  const sightings = [] // { t, rect } 演出の要素が見えた記録
+  const knownVfx = new Set() // 既に見た演出の要素（現れた瞬間だけ欄を見るため）
+  const pending = [] // { t, rect, text } 前後600msの判定待ちの変化
+  const sheetStreak = new Map() // 欄が演出の前／最中に見え続けた tick 数
+  const sheetSeen = (label, vfxName) => {
+    const key = `${label} / ${vfxName}`
+    const n = (sheetStreak.get(key) || 0) + 1
+    sheetStreak.set(key, n)
+    if (n >= 2) add(`演出の前に残る: ${key}`)
+  }
+  const tick = () => {
+    const now = Date.now()
+    const vfx = vfxNow()
+    const game = d.getElementById("game")?.getBoundingClientRect()
+    for (const v of vfx) {
+      // 画面いっぱいの帯・プレートは、どのカードにも重なってしまうので
+      // 「そのカードの演出」としては数えない（中央のカットイン等）
+      if (!game || (v.rect.w <= game.width * 0.6 && v.rect.h <= game.height * 0.4)) sightings.push({ t: now, rect: v.rect })
+      if (!knownVfx.has(v.el)) {
+        knownVfx.add(v.el)
+        // 欄が残っていたら困るのは、選択UIを伏せる決まりの演出
+        // （マジック・バースト・Uトリガー。vfx/queue.ts の deferChoice）の前。
+        // アタック等の演出と選択の欄が同時に出るのは通常の流れなので数えない
+        if (["pc-vfx-magic-stage", "pc-vfx-burst-stage", "pc-vfx-ut-stage"].includes(v.name)) {
+          for (const [sel, label] of MOTION_SHEETS) {
+            if (shown(d.querySelector(sel))) sheetSeen(label, v.name)
+          }
+        }
+      }
+    }
+    // 演出の要素は、ステップが終わったあとも少し残る（マジックの stage は1350ms、
+    // ステップは1200ms）。残像の間に欄が出るのは作りどおりなので、処理の流れで
+    // その演出が実行中のときだけ数える
+    const deferActive = [...d.querySelectorAll("#pc-vfx-chain-tracker .pc-vfx-chain-item.is-active")]
+      .some((li) => ["バースト", "バースト効果", "マジック", "フラッシュ", "Tカウンター", "Uトリガー"].includes(li.querySelector(".pc-vfx-chain-badge")?.textContent))
+    if (deferActive) for (const v of vfx) {
+      if (!["pc-vfx-magic-stage", "pc-vfx-burst-stage", "pc-vfx-ut-stage"].includes(v.name)) continue
+      for (const [sel, label] of MOTION_SHEETS) {
+        if (shown(d.querySelector(sel))) sheetSeen(label, v.name)
+      }
+    }
+    // 演出待ちの間も見る：#923 の形は、バースト等の演出がキューで待っている間に
+    // 支払い・対象選択の欄が先に見えるもの（演出が始まると伏せ直される）。
+    // 処理の流れ（#pc-vfx-chain-tracker）の未実行・実行中の項目で、選択UIを伏せる
+    // 決まりの演出（マジック・バースト・Uトリガー）が待っていたら、その間に欄が
+    // 見えていること自体を拾う
+    const deferBadges = ["バースト", "バースト効果", "マジック", "フラッシュ", "Tカウンター", "Uトリガー"]
+    for (const li of d.querySelectorAll("#pc-vfx-chain-tracker .pc-vfx-chain-item.is-pending, #pc-vfx-chain-tracker .pc-vfx-chain-item.is-active")) {
+      const badge = li.querySelector(".pc-vfx-chain-badge")?.textContent
+      if (!deferBadges.includes(badge)) continue
+      for (const [sel, label] of MOTION_SHEETS) {
+        if (shown(d.querySelector(sel))) sheetSeen(label, `${badge}の演出待ち`)
+      }
+    }
+    for (const key of sheetStreak.keys()) {
+      const label = key.split(" / ")[0]
+      const sel = MOTION_SHEETS.find(([, l]) => l === label)?.[0]
+      if (!sel || !shown(d.querySelector(sel))) sheetStreak.delete(key)
+    }
+    for (const el of knownVfx) if (!el.isConnected) knownVfx.delete(el)
+    while (sightings.length && sightings[0].t < now - 1500) sightings.shift()
+    const cur = snapshot()
+    if (prev) {
+      const change = (rect, text) => pending.push({ t: now, rect, text })
+      for (const [id, c] of cur) {
+        const p = prev.get(id)
+        if (!p) { change(c.rect, `${c.side}の${c.name} 場に出た`); continue }
+        if (p.rested !== c.rested) change(c.rect, `${c.side}の${c.name} ${p.rested}→${c.rested}`)
+        if (p.lv !== c.lv) change(c.rect, `${c.side}の${c.name} Lv${p.lv}→Lv${c.lv}`)
+        if (p.bp !== c.bp) change(c.rect, `${c.side}の${c.name} BP${p.bp}→BP${c.bp}`)
+        if (p.cores !== c.cores) change(c.rect, `${c.side}の${c.name} コア${p.cores}→${c.cores}`)
+      }
+      for (const [id, p] of prev) if (!cur.has(id)) change(p.rect, `${p.side}の${p.name} 場を離れた`)
+    }
+    prev = cur
+    // 変化から600ms過ぎたら、その前後600msに重なる演出があったかで決める
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const ch = pending[i]
+      if (now - ch.t < 600) continue
+      pending.splice(i, 1)
+      if (!sightings.some((s) => Math.abs(s.t - ch.t) <= 600 && overlaps(s.rect, ch.rect))) add(`演出なし: ${ch.text}`)
+    }
+  }
+  const timer = setInterval(tick, 50)
+  return {
+    // 判定待ちの変化が残っていたら、前後600msを見終えるまで待ってから止める
+    async stop() {
+      for (let t = 0; t < 900 && pending.length; t += 100) await sleep(100)
+      clearInterval(timer)
+      tick()
+      for (const ch of pending.splice(0)) {
+        if (!sightings.some((s) => Math.abs(s.t - ch.t) <= 600 && overlaps(s.rect, ch.rect))) add(`演出なし: ${ch.text}`)
+      }
+      return findings
+    },
+  }
 }
 
 // 1枚ごとの上限。部屋に入れないまま止まると、後ろの場面が全部作られなかった
@@ -693,7 +1638,7 @@ async function build(scene, size, cell, head) {
 }
 async function buildInner(scene, size, cell, head) {
   const log = (s, ok) => { head.textContent = `${scene.name} / ${size.name}：${s}`; head.className = "hd " + (ok === undefined ? "" : ok ? "ok" : "ng") }
-  let B
+  let B, watch
   try {
     log("準備中")
     localStorage.removeItem("bs_player_ref")
@@ -723,7 +1668,27 @@ async function buildInner(scene, size, cell, head) {
     r = await post(roomId, mk(scene.turn || "me", p))
     if (!r.ok) throw new Error("盤面の差し替え失敗 " + JSON.stringify(r))
     await sleep(1200)
-    const c = { A: A.contentDocument, B: B.contentDocument, w: size.w, h: size.h }
+    const c = {
+      A: A.contentDocument, B: B.contentDocument, w: size.w, h: size.h, notes: [],
+      setup: async (b, opts = {}) => {
+        const players = {}
+        if (b.me) players[p.me] = b.me
+        if (b.opp) players[p.opp] = b.opp
+        const res = await post(roomId, { turn: opts.turn ?? 3, turnPlayer: (opts.turnPlayer || scene.turn || "me") === "me" ? p.me : p.opp, phase: opts.phase || scene.phase || "main", players })
+        if (!res.ok) throw new Error("盤面の差し替え失敗 " + JSON.stringify(res))
+      },
+    }
+    if (scene.motion) {
+      // 盤面の差し替えで積まれた召喚演出のキューが終わるまで待つ。残っていると
+      // 場面の演出が後ろに並んで、変化と演出の時刻がずれてしまう
+      for (let t = 0; t < 25000; t += 250) {
+        const tr = A.contentDocument?.getElementById("pc-vfx-chain-tracker")
+        if (!tr || tr.classList.contains("is-complete")) break
+        await sleep(250)
+      }
+      await sleep(600)
+    }
+    watch = startMotionWatch(A) // 動きの点検（#972）。盤面の差し替えが終わってから見始める
     await scene.run(c)
     // 演出の伏せ（#game.vfx-choice-defer）の最中は選択UIが透明（opacity: 0）のままで、
     // このまま監査・撮影するとシートが空に見える。spread7 はマジック演出のキューが
@@ -733,10 +1698,19 @@ async function buildInner(scene, size, cell, head) {
       if (!A.contentDocument?.getElementById("game")?.classList.contains("vfx-choice-defer")) break
       await sleep(250)
     }
-    const found = audit(A)
+    const rawMotion = await watch.stop()
+    const motion = scene.expectNoStateVfx
+      ? rawMotion.filter((m) => !/^演出なし: (?:自分の|相手の).*(コア|Lv|BP)/.test(m))
+      : rawMotion
+    const found = [...audit(A), ...motion]
+    head.dataset.issues = JSON.stringify(found)
+    head.dataset.motion = JSON.stringify(motion)
     if (found.length > 0) { issues.push(`${scene.name} / ${size.name}：${found.join("、")}`); renderIssues() }
     log(found.length > 0 ? "最後まで進んだ／崩れ：" + found.join("、") : "最後まで進んだ", found.length === 0)
+    if (c.notes.length > 0) head.textContent += "\n" + c.notes.join("\n")
   } catch (e) {
+    if (watch) await watch.stop().catch(() => [])
+    head.dataset.issues = JSON.stringify(["止まった：" + e.message])
     log("止まった：" + e.message, false)
   } finally {
     if (B && !location.search.includes("scene=")) B.remove() // 1枚撮りでは相手役を残す（消すと「相手の接続が切れました」が写る）
@@ -792,7 +1766,11 @@ if (solo.has("scene")) {
     Object.assign(cell.style, { width: z.w + "px", height: z.h + "px" })
     build(sc, z, cell, hd).then(() => {
       const r = cell.getBoundingClientRect()
-      window.__galleryDone = { ok: hd.className.includes("ok"), text: hd.textContent, rect: { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height } }
+      window.__galleryDone = { ok: hd.className.includes("ok"), text: hd.textContent, scene: sc.id, sceneName: sc.name, size: z.id, sizeName: z.name, issues: JSON.parse(hd.dataset.issues || "[]"), motion: JSON.parse(hd.dataset.motion || "[]"), rect: { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height } }
     })
   }
 }
+
+// 外の道具（scripts/ui-sheet.mjs）が場面と大きさの一覧を読む
+window.__galleryScenes = SCENES.map((s) => ({ id: s.id, name: s.name }))
+window.__gallerySizes = SIZES.map((z) => ({ id: z.id, name: z.name, w: z.w, h: z.h }))
