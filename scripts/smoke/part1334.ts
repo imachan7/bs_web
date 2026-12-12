@@ -148,16 +148,16 @@ tired.tempBpBuff = 2000
 assert(effectiveBp(s, "p1", target) === 1000 + 5000, "疲労させたスピリットのBPの増減に追従する")
 }
 
-console.log("=== BSC16-035-1 疲労させたスピリットが場を離れても、増えたBPはそのまま ===")
+console.log("=== BSC16-035-1 疲労させたスピリットが場を離れたら、増えたBPは0になる ===")
 {
 const { s, tired, target } = run035("bsc16-035-leave")
 tired.tempBpBuff = 2000
 assert(effectiveBp(s, "p1", target) === 1000 + 5000, "場を離れる前は疲労させたスピリットのBPぶん上がっている")
 destroySpirit(s, "p1", tired.instanceId, "destroy")
 assert(!s.players.p1.field.spirits.some((x) => x.instanceId === tired.instanceId), "疲労させたスピリットが場を離れる")
-assert(effectiveBp(s, "p1", target) === 1000 + 5000, "場を離れた後は最後の値で固定され、増えたBPはそのまま")
+assert(effectiveBp(s, "p1", target) === 1000, "場を離れたら増えたBPは0になる")
 refreshLevelAsOverrides(s)
-assert(effectiveBp(s, "p1", target) === 1000 + 5000, "写しを作り直しても二重にならない")
+assert(effectiveBp(s, "p1", target) === 1000, "写しを作り直しても0のまま")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1334）")
