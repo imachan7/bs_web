@@ -10,8 +10,8 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
 import { activeConstraints, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
-import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel } from "./keywordState"
-import { bravesOf, currentLevel, effectActiveAtLevel, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
+import { familiesSuppressed, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel } from "./keywordState"
+import { bravesOf, currentLevel, effectActiveAtLevel, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount } from "./symbols"
 
 // ---- 対象選択の絞り込み（TargetFilter） ----
@@ -78,6 +78,7 @@ export function matchesTarget(
     if (filter.colorAny !== undefined && !filter.colorAny.some((c) => instColors(inst).includes(c))) return false
     if (filter.family !== undefined && !matchesFamilyFilter(board, ownerPid, inst, filter.family)) return false
     if (filter.familyExclude !== undefined && matchesFamilyFilter(board, ownerPid, inst, filter.familyExclude)) return false
+    if (filter.originalFamily !== undefined && (familiesSuppressed(board, inst) || ![filter.originalFamily].flat().some((f) => instFamilies(inst).includes(f)))) return false
     // familyAll（AND版。BS13-061戴冠する活火山Lv2：系統「地竜」と系統「竜人」両方）
     if (filter.familyAll !== undefined && !filter.familyAll.every((f) => spiritHasFamily(board, ownerPid, inst, f))) return false
     // チーム所属（26系【チーム：X】）。カード静的な team 配列と grantTeams で付与されたチームの両方を見る（instTeams。ゾーンを問わない）
