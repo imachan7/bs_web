@@ -66,13 +66,14 @@ export function renderField(
     for (const inst of player.field.nexuses) {
         nexusZone.appendChild(fieldCardEl(view, ui, inst, isMine, pid, true))
     }
-    // 場に残るマジック（BS19-099 等）。対象にもコア移動にもならないので、絵と名前だけ出す
+    // 場に残るマジック（BS19-099 等）。コア移動にはならないので絵と名前だけ出す。選択待ちの候補（moveCards from:"fieldMagic"。BSC18-008）のときだけ
+    // 印を付ける（押すとネクサス置き場のクリックが tryResolveChoice へ渡す）
     for (const inst of player.field.magics ?? []) {
-        nexusZone.appendChild(fieldMagicEl(inst, isMine))
+        nexusZone.appendChild(fieldMagicEl(inst, isMine, view.pendingChoice?.candidates.includes(inst.instanceId) === true))
     }
 }
 
-function fieldMagicEl(inst: CardInstance, isMine: boolean): HTMLElement {
+function fieldMagicEl(inst: CardInstance, isMine: boolean, candidate: boolean): HTMLElement {
     const m = master(inst.cardId)
     const el = document.createElement("div")
     el.className = "card field-magic"
@@ -81,6 +82,7 @@ function fieldMagicEl(inst: CardInstance, isMine: boolean): HTMLElement {
     el.dataset.instanceId = inst.instanceId
     el.dataset.cardId = inst.cardId
     el.dataset.side = isMine ? "mine" : "opp"
+    if (candidate) el.classList.add("targetable", "clickable")
     el.appendChild(cornerBadge("場のマジック", "#6a1b9a"))
     attachCardArt(el, inst.cardId, m.name)
     const name = document.createElement("div")

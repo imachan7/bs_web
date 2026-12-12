@@ -125,6 +125,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         if (!card.name.includes(pick.nameIncludes) && !zoneOk) return false
     }
     if (pick.team !== undefined && !cardHasTeam(card, pick.team)) return false
+    if (pick.typeTag !== undefined && !(card.typeTags ?? []).includes(pick.typeTag)) return false
     if (pick.cost !== undefined) {
         const cost = costOverride ?? card.cost
         if (typeof pick.cost === "number") {

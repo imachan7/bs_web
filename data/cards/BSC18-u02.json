@@ -488,13 +488,45 @@
         ],
         "optional": false,
         "action": {
-          "type": "return",
-          "to": "hand",
-          "count": 1,
-          "budget": {
-            "by": "bp",
-            "counter": "selfBp"
-          }
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "budget": {
+                "by": "bp",
+                "counter": "selfBp"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownFieldMagics": {
+                    "typeTag": "歌"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "unblockable",
+                    "opponentOnly": true,
+                    "from": {
+                      "kinds": [
+                        "spirit"
+                      ]
+                    }
+                  }
+                ],
+                "duration": "battle",
+                "target": "self"
+              }
+            }
+          ]
         }
       },
       {

@@ -28,6 +28,7 @@ import { ownHandDiscardModFor } from "./drawDiscard"
 import { cardNameIs, matchesTarget } from "../../../../shared/rules/targetFilter"
 import type { ResolvedTargetFilter } from "../../type"
 import { lastMovedOf, recordMoved } from "../record"
+import { fieldMagicCandidates, moveFromFieldMagic } from "../zones/fieldMagic"
 
 type MoveCards = Extract<EffectAction, { type: "moveCards" }>
 
@@ -137,7 +138,8 @@ function effectiveFrom(action: MoveCards): MoveCards["from"] {
 // "revealed" は表示上 "reveal"）
 function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "reveal" {
     const z = effectiveFrom(action)
-    return z === "revealed" ? "reveal" : z
+    // fieldMagic は moveFromFieldOrTrash が先に引き取るのでここへは来ない
+    return z === "revealed" ? "reveal" : z === "fieldMagic" ? "trash" : z
 }
 
 // 候補（ゾーンのインデックス）。選び終わるまでゾーンは変わらないので、選択の途中でも同じ値になる
@@ -504,6 +506,38 @@ function candidatesForAsk(ctx: ActionCtx, action: MoveCards): boolean {
     return ids.some((id) => matchesPick(id, action.pick, undefined, ctx.sourceCardId, ctx.state, zonePid))
 }
 
+function moveFromFieldOrTrash(ctx: ActionCtx, action: MoveCards): void {
+    const { state, owner, self, sourceName, chosenOption } = ctx
+    const { alsoFrom: _a, pendingZone: _p, ...rest } = action
+    const trashAction: MoveCards = { ...rest, from: "trash" }
+    if (action.alsoFrom === "trash" && action.pendingZone === undefined) {
+        const selfCardId = ctx.sourceCardId ?? self?.cardId
+        const inField = fieldMagicCandidates(state, owner, action, selfCardId).length > 0
+        const inTrash = moveCardCandidates(state, owner, trashAction, ctx.targetInstanceId, selfCardId).length > 0
+        // 選び済み → そのゾーン。片方だけ候補 → そちら。両方なし → フィールド（対象なしのログへ）。両方あり → 対話は聞く・非対話はフィールド
+        let zone: "fieldMagic" | "trash" | undefined
+        if (chosenOption !== undefined) zone = chosenOption === "トラッシュから選ぶ" ? "trash" : "fieldMagic"
+        else if (inField !== inTrash) zone = inTrash ? "trash" : "fieldMagic"
+        else if (!inField || !state.interactiveTargets) zone = "fieldMagic"
+        if (zone === undefined) {
+            suspend(state, {
+                pid: owner,
+                kind: "option",
+                prompt: `${sourceName}：${destLabel(action)}マジックをフィールド／トラッシュのどちらから選びますか`,
+                candidates: [],
+                options: ["フィールドから選ぶ", "トラッシュから選ぶ"],
+                optional: action.optional === true,
+                action,
+                selfInstanceId: self ? self.instanceId : null,
+            })
+            return
+        }
+        ctx.resolve(zone === "trash" ? trashAction : { ...action, pendingZone: "fieldMagic" }, carry(ctx))
+        return
+    }
+    moveFromFieldMagic(ctx, action)
+}
+
 // オープン中のカード（GameState.revealedCards）から。pick 無し・count:"all" でデッキ/トラッシュ/手札行きは「残り」（revealRest：デッキへは戻す順番を選ばせる）。
 // それ以外は選んだ1枚ずつ revealApplyOne へ送る。count:1 の自動選択はコスト最大（同コストは前）、2以上と "all" は前から（旧 reveal のまま）
 function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
@@ -729,6 +763,12 @@ function moveCombineToEach(ctx: ActionCtx, action: MoveCards): void {
 // upTo 指定時は0〜count枚を選べる（2026-09-28ユーザー決定。途中で1枚も選ばずに終えられる）
 const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcType, chosenCardIndex, chosenOption } = ctx
+    // F19（BSC18-008・026）：フィールドに残っているマジックから。alsoFrom:"trash" ならトラッシュとどちらから選ぶかを先に聞き、
+    // トラッシュを選んだら from:"trash" の通常の経路へ入り直す（手札＋トラッシュの alsoFrom と同じ形）
+    if (action.from === "fieldMagic") {
+        moveFromFieldOrTrash(ctx, action)
+        return
+    }
     // 承認後の再入は ask を外した同じ action で来るので二度聞かない。断ると確認の解決側が再開スタックの次の手順へ進む
     if (action.ask && state.interactiveTargets && chosenCardIndex === undefined && candidatesForAsk(ctx, action)) {
         const { ask: _ask, ...confirmed } = action

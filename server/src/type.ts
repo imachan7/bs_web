@@ -247,6 +247,7 @@ export interface CardData {
     family: string[] // 系統（日本語のまま）
     team?: string[] // 所属チーム（26系。【チーム：レッドステラ/シャイニーハーツ】＝2要素。effect文言から抽出した
     // カード静的な値で、ゾーンを問わず参照できる。付与系チームは現プールに無く未対応）
+    typeTags?: string[] // 【タイプ：X】の X（例 ["歌"]。BSC18-042）。team と同じくカード静的な値で、CardPick.typeTag が読む
     levels: LevelDef[] // magic は空配列
     symbol: SymbolMark[] // magic は空配列
     symbolEx?: boolean // EXシンボル持ちか（wiki の「シンボル：EX赤」等の表記由来）

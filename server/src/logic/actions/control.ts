@@ -170,6 +170,8 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
                 ...(action.passEventTarget && ctx.targetInstanceId !== undefined ? { targetInstanceId: ctx.targetInstanceId } : {}),
                 ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
                 ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                // 発生源のカードも運ぶ。マジックは self が無いので、途中で選択待ちになると後ろの手順が「このマジック」を見失う（BSC18-043 の placeSelfOnField）
+                ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
             }),
         })
         return

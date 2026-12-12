@@ -1,10 +1,16 @@
 // 場に残るマジック（BS19-099 等）の配置と破棄。置き場所は PlayerState.field.magics、
 // 中身の継続効果・fieldEvent は effectSources() がこの配列を返すことで効く（shared/rules/level.ts）
 import { takeFromTrash } from "./trash"
-import { redirectMagicInUse } from "../magic/inUse"
-import type { ActionRegistry } from "../actions/types"
-import type { CardInstance, GameState, PlayerId } from "../../type"
-import { createInstance, getCard, log } from "../GameState"
+import { inUseOf, redirectMagicInUse } from "../magic/inUse"
+import type { ActionCtx, ActionRegistry } from "../actions/types"
+import type { CardInstance, EffectAction, GameState, PlayerId } from "../../type"
+import { createInstance, getCard, log, opponentOf, suspend } from "../GameState"
+import { matchesPick } from "../actions/revealAction"
+import { handGainDenial } from "../handGate"
+import { notifyHandGained } from "../fieldEventTriggers"
+import { recordMoved } from "../record"
+
+type MoveCards = Extract<EffectAction, { type: "moveCards" }>
 
 // フィールドに置いてあるマジック1枚を持ち主のトラッシュへ破棄する（破棄条件の fieldEvent から呼ぶ）
 export function trashFieldMagic(state: GameState, ownerPid: PlayerId, inst: CardInstance): void {
@@ -16,28 +22,119 @@ export function trashFieldMagic(state: GameState, ownerPid: PlayerId, inst: Card
     log(state, `${getCard(inst.cardId).name}は破棄され、${player.name}のトラッシュへ置かれた。`)
 }
 
+// moveCards from:"fieldMagic" の候補：ゾーンの持ち主（side）のフィールドに残っているマジックで pick に合うもの（BSC18-008・026）
+export function fieldMagicCandidates(state: GameState, owner: PlayerId, action: MoveCards, selfCardId?: string): CardInstance[] {
+    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
+    return state.players[zonePid].field.magics.filter((m) => matchesPick(m.cardId, action.pick, undefined, selfCardId, state, zonePid))
+}
+
+// moveCards from:"fieldMagic"：フィールドのマジックを1枚ずつ選んで dest（"trash"＝破棄／"hand"）へ送る。
+// 選ぶのは効果の持ち主（場の個体なので kind:"target"。選んだ個体は targetInstanceId で戻る）。
+// asked＝選択を出したあとの再入（targetInstanceId が無ければ選ばずに終えた）。動いたカードは lastMoved に書く
+export function moveFromFieldMagic(ctx: ActionCtx, action: MoveCards): void {
+    const { state, owner, self, sourceName } = ctx
+    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
+    const player = state.players[zonePid]
+    const done = action.done ?? []
+    const left = action.count === "all" ? Infinity : action.count - done.length
+    const finish = (): void => recordMoved(state, done)
+    if (action.dest !== "trash" && action.dest !== "hand") {
+        log(state, `${sourceName}：フィールドのマジックをその行き先へは動かせない。`)
+        finish()
+        return
+    }
+    const cands = fieldMagicCandidates(state, owner, action, ctx.sourceCardId ?? self?.cardId)
+    const send = (inst: CardInstance): void => {
+        if (action.dest === "hand") {
+            const denied = handGainDenial(state, { pid: zonePid, from: "field", cause: "effect" })
+            if (denied !== null) {
+                log(state, `${sourceName}：${denied}。`)
+                return
+            }
+            player.field.magics = player.field.magics.filter((m) => m.instanceId !== inst.instanceId)
+            player.hand.push(inst.cardId)
+            log(state, `${getCard(inst.cardId).name}は${player.name}の手札に戻った。`)
+            notifyHandGained(state, zonePid, 1)
+        } else {
+            trashFieldMagic(state, zonePid, inst)
+        }
+        const { asked: _a, ...rest } = action
+        ctx.resolve({ ...rest, done: [...done, inst.cardId] })
+    }
+    if (action.asked) {
+        const chosen = cands.find((m) => m.instanceId === ctx.targetInstanceId)
+        if (chosen === undefined) {
+            finish()
+            return
+        }
+        send(chosen)
+        return
+    }
+    if (left <= 0 || cands.length === 0) {
+        if (done.length === 0) log(state, `${sourceName}：対象になるマジックがなかった。`)
+        finish()
+        return
+    }
+    const optional = action.optional === true || action.upTo === true
+    if (state.interactiveTargets && (cands.length >= 2 || optional)) {
+        suspend(state, {
+            pid: owner,
+            kind: "target",
+            prompt: `${sourceName}：${action.dest === "hand" ? "手札に戻す" : "破棄する"}マジックを選んでください${optional ? "（選ばない場合は終了します）" : ""}`,
+            candidates: cands.map((m) => m.instanceId),
+            optional,
+            ...(optional ? { resolveOnSkip: true } : {}),
+            action: { ...action, asked: true },
+            selfInstanceId: self ? self.instanceId : null,
+        })
+        return
+    }
+    // 自動（テスト・AI）：コスト最大、同コストは後から置かれた方
+    const best = cands.reduce((b, m) => (getCard(m.cardId).cost >= getCard(b.cardId).cost ? m : b))
+    send(best)
+}
+
 const handlers = {
     // 解決中（使用中）のこのマジックをフィールドへ置く（解決し終えてもトラッシュへ行かない。magic/inUse.ts）
-    placeSelfOnField: (ctx, _action) => {
-        const { state, owner, sourceCardId, sourceName } = ctx
+    placeSelfOnField: (ctx, action) => {
+        const { state, owner, self, sourceCardId, sourceName } = ctx
         if (sourceCardId === undefined) {
             log(state, `${sourceName}：フィールドに置くカードが特定できなかった。`)
             return
         }
         const player = state.players[owner]
+        // マジックは self が無く sourceName が「効果」になるので、表示はカード名で出す
+        const cardName = getCard(sourceCardId).name
+        // ask（「〜置くことができる」）：置く前に1回だけ聞く。確認を済ませた action（ask を外したもの）が再入する（return.ask と同じ作法）。
+        // 使用中でもトラッシュにも無ければ聞かない
+        if (action.ask === true && state.interactiveTargets && (inUseOf(state, owner, sourceCardId) || player.trashCards.includes(sourceCardId))) {
+            const { ask: _ask, ...confirmed } = action
+            suspend(state, {
+                pid: owner,
+                kind: "option",
+                prompt: `${cardName}：このマジックカードを自分のフィールドに置きますか？`,
+                candidates: [],
+                options: ["置く"],
+                optional: true,
+                confirm: true,
+                action: confirmed,
+                selfInstanceId: self ? self.instanceId : null,
+            })
+            return
+        }
         if (redirectMagicInUse(state, owner, sourceCardId, "field")) {
             player.field.magics.push(createInstance(sourceCardId, state.turn, 0))
-            log(state, `${sourceName}は${player.name}のフィールドに置かれた。`)
+            log(state, `${cardName}は${player.name}のフィールドに置かれた。`)
             return
         }
         const index = player.trashCards.lastIndexOf(sourceCardId)
         if (index === -1) {
-            log(state, `${sourceName}：トラッシュにこのカードが見つからなかった。`)
+            log(state, `${cardName}：トラッシュにこのカードが見つからなかった。`)
             return
         }
         takeFromTrash(state, owner, index, "rule")
         player.field.magics.push(createInstance(sourceCardId, state.turn, 0))
-        log(state, `${sourceName}は${player.name}のフィールドに置かれた。`)
+        log(state, `${cardName}は${player.name}のフィールドに置かれた。`)
     },
     trashSelfFromField: (ctx, _action) => {
         const { state, owner, self } = ctx
