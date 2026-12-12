@@ -1137,7 +1137,7 @@ export function validateActivateAbility(
         }
     }
     if (typeof effect.condition === "object" && "ownTeamAtLeast" in effect.condition) {
-        if (!ownTeamAtLeast(state, pid, effect.condition.ownTeamAtLeast)) {
+        if (!ownTeamAtLeast(state, pid, effect.condition.ownTeamAtLeast, getCard(inst.cardId).type)) {
             return "条件となるチーム所属の自分のスピリットが足りません"
         }
     }

@@ -563,7 +563,7 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           : "ownAllHaveFamily" in cond
           ? ownAllHaveFamily(state, owner, cond.ownAllHaveFamily)
           : "ownTeamAtLeast" in cond
-          ? ownTeamAtLeast(state, owner, cond.ownTeamAtLeast)
+          ? ownTeamAtLeast(state, owner, cond.ownTeamAtLeast, srcType)
           : "ownFamilyNameKindsAtLeast" in cond
           ? ownFamilyNameKindsAtLeast(state, owner, cond.ownFamilyNameKindsAtLeast)
           : "soulCoreInReserve" in cond

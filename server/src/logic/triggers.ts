@@ -500,7 +500,7 @@ export function fireTrigger(
             } else if ("ownTeamAtLeast" in effect.condition) {
                 // 26系「【X】を持つ自分のスピリットがN体以上いるなら」：
                 // AuraCondition.ownTeamAtLeastと同じ判定（restedOnly指定時は疲労状態の個体だけを数える）
-                if (!ownTeamAtLeast(state, owner, effect.condition.ownTeamAtLeast)) return false
+                if (!ownTeamAtLeast(state, owner, effect.condition.ownTeamAtLeast, getCard(src.cardId).type)) return false
             } else if ("soulCoreInReserve" in effect.condition) {
                 // 26系「自分のリザーブに[ソウルコア]があるなら」
                 if (!soulCoreInReserve(state.players[owner])) return false
