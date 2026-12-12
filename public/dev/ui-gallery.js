@@ -1,6 +1,8 @@
 // UI 点検ページ：場面×画面の大きさを iframe で作って並べる（ビルド不要）
 const SIZES = [
   { id: "pc", name: "PC 1280×800", w: 1280, h: 800, s: 0.3 },
+  { id: "mbp", name: "MBP14 1512×860", w: 1512, h: 860, s: 0.25 },
+  { id: "mbpf", name: "MBP14 全画面 1512×982", w: 1512, h: 982, s: 0.25 },
   { id: "phone", name: "スマホ 375×667", w: 375, h: 667, s: 0.6 },
   { id: "se", name: "SE Safari 375×553", w: 375, h: 553, s: 0.6 },
   { id: "pro", name: "Pro Max 430×932", w: 430, h: 932, s: 0.6 },
@@ -991,7 +993,271 @@ const SCENES = [
       }
     },
   },
+  // ---- PC 画面の「位置の揺れ」計測用（記録器で毎フレームの矩形と zoom・スクロールバーを測る） ----
+  {
+    id: "motionHandEmpty", name: "20a 揺れ計測：手札1枚→0枚", motion: true,
+    board: () => ({
+      me: base({ reserve: 6, hand: [FILL[0]], field: { spirits: spirits(6), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const rec = startLayoutRecorder(c.A)
+      await play(c, FILL[0], "召喚")
+      await waitSel(c.A, '#choice-options .pay-sheet button[data-btn-role="primary"]', 3000).catch(() => {})
+      const sub = [...c.A.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((b) => vis(b) && !b.disabled)
+      if (sub) { sub.click(); await sleep(200) }
+      for (let t = 0; t < 3000 && c.A.querySelectorAll("#hand .card").length > 0; t += 100) await sleep(100)
+      await sleep(800)
+      c.notes.push(rec.stop("手札1→0枚"))
+    },
+  },
+  {
+    id: "motionOppSummon", name: "20b 揺れ計測：相手スピリット召喚（7→8→9→10体）", turn: "opp", motion: true,
+    board: () => ({
+      me: base(),
+      opp: base({ reserve: 12, hand: [FILL[0], FILL[1], FILL[2]], field: { spirits: spirits(7), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      for (let step = 0; step < 3; step++) {
+        const before = c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length
+        await clickSel(c.B, `#hand .card[data-card-id="${FILL[step]}"]`, 200)
+        await press(c.B, "召喚", 200)
+        await waitSel(c.B, '#choice-options .pay-sheet button[data-btn-role="primary"]', 3000).catch(() => {})
+        const rec = startLayoutRecorder(c.A)
+        const sub = [...c.B.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((b) => vis(b) && !b.disabled)
+        if (sub) { sub.click(); await sleep(200) }
+        for (let t = 0; t < 4000 && c.A.querySelectorAll("#opp-spirits > .card[data-instance-id]").length <= before; t += 100) await sleep(100)
+        await sleep(800)
+        c.notes.push(rec.stop(`相手召喚 ${before}→${before + 1}体`))
+      }
+    },
+  },
+  {
+    id: "motionStep", name: "20c 揺れ計測：ステップ・ターン移行（リフレッシュ回復を含む）", turn: "opp", phase: "main", motion: true,
+    board: () => ({
+      me: base({ field: { spirits: spirits(6, 4), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const rec1 = startLayoutRecorder(c.A)
+      await press(c.B, "アタックステップへ", 200)
+      await sleep(800)
+      c.notes.push(rec1.stop("相手メイン→アタック"))
+
+      const rec2 = startLayoutRecorder(c.A)
+      await press(c.B, "ターン終了", 200)
+      for (let t = 0; t < 8000; t += 100) {
+        const isMyTurn = (c.A.querySelector("#turn-info")?.textContent || "").includes("あなた")
+        const activeMain = c.A.querySelector('#phase-bar .phase-step.active[data-phase="main"]')
+        if (isMyTurn && activeMain) break
+        await sleep(100)
+      }
+      await sleep(800)
+      c.notes.push(rec2.stop("ターン移行＋リフレッシュ回復"))
+
+      const rec3 = startLayoutRecorder(c.A)
+      await press(c.A, "アタックステップへ", 200)
+      await sleep(800)
+      c.notes.push(rec3.stop("自分メイン→アタック"))
+    },
+  },
+  {
+    id: "motionScrollbar", name: "20d 揺れ計測：高さ超過でスクロールバー出現・消失", motion: true,
+    board: () => ({
+      me: base({ hand: [FILL[0], FILL[1], FILL[2]], field: { spirits: spirits(6), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      // 既存の場面で使っている別IDを20枚並べて手札を2段にし、画面の高さを確実に超えさせる（手札だけ差し替えて場の個体は維持する）
+      const manyHand = [
+        "SD06-001", "BS17-010", "BS17-019", "BS17-046", "BS01-030", "BS01-098",
+        "BS12-083", "BS17-057", "BS21-055", "BS01-134", "BS14-092", "BS04-111",
+        "BS16-X03", "BS01-050", "BS01-060", "BS01-002", "BS12-065", "BS16-001",
+        "SD06-016", "BS06-081",
+      ]
+      const rec1 = startLayoutRecorder(c.A)
+      await c.setup({ me: { hand: manyHand } })
+      for (let t = 0; t < 3000 && c.A.querySelectorAll("#hand .card").length < 20; t += 100) await sleep(100)
+      await sleep(800)
+      c.notes.push(rec1.stop("高さ超過（手札3→20枚）"))
+
+      const rec2 = startLayoutRecorder(c.A)
+      await c.setup({ me: { hand: [FILL[0], FILL[1], FILL[2]] } })
+      for (let t = 0; t < 3000 && c.A.querySelectorAll("#hand .card").length > 3; t += 100) await sleep(100)
+      await sleep(800)
+      c.notes.push(rec2.stop("高さ復帰（手札20→3枚）"))
+    },
+  },
 ]
+
+// ---- 位置の揺れ記録器（毎フレーム getBoundingClientRect と zoom・スクロールバーを記録） ----
+const LAYOUT_REGIONS = [
+  ["#my-spirits", "自分の場"],
+  ["#opp-spirits", "相手の場"],
+  ["#my-nexuses", "自分ネクサス"],
+  ["#opp-nexuses", "相手ネクサス"],
+  ["#hand", "手札"],
+  ["#phase-bar", "ステップ表示"],
+  ["#action-buttons-container", "操作ボタン欄"],
+  ["#action-buttons", "操作ボタン群"],
+]
+function startLayoutRecorder(doc) {
+  const win = doc.defaultView
+  const de = doc.documentElement
+  const t0 = win.performance.now()
+  const frames = []
+  const labels = new Map()
+  const cardIndex = { mine: new Map(), opp: new Map() }
+  let rafId = 0
+  let stopped = false
+
+  const zoomOf = (sel) => {
+    const el = doc.querySelector(sel)
+    if (!el) return "-"
+    const cz = win.getComputedStyle(el).zoom || "1"
+    const iz = el.style.zoom
+    return iz && iz !== cz ? `${cz}(style:${iz})` : cz
+  }
+  const padTopOf = (sel) => {
+    const el = doc.querySelector(sel)
+    return el ? (win.getComputedStyle(el).paddingTop || "0px") : "-"
+  }
+  const capture = () => {
+    const t = Math.round(win.performance.now() - t0)
+    const idx = frames.length
+    const rects = new Map()
+    for (const [sel, name] of LAYOUT_REGIONS) {
+      const el = doc.querySelector(sel)
+      if (!el) continue
+      const r = el.getBoundingClientRect()
+      labels.set(sel, name)
+      rects.set(sel, { x: r.left, y: r.top, w: r.width, h: r.height })
+    }
+    const cardZones = [
+      ["#my-spirits > .card[data-instance-id]", "mine", "自分SP"],
+      ["#opp-spirits > .card[data-instance-id]", "opp", "相手SP"],
+      ["#my-nexuses .card[data-instance-id]", "mine", "自分NX"],
+      ["#opp-nexuses .card[data-instance-id]", "opp", "相手NX"],
+    ]
+    for (const [sel, side, prefix] of cardZones) {
+      for (const el of doc.querySelectorAll(sel)) {
+        const iid = el.dataset.instanceId
+        const cid = el.dataset.cardId || "?"
+        const map = cardIndex[side]
+        if (!map.has(iid)) map.set(iid, map.size)
+        const key = `card:${side}:${iid}`
+        if (!labels.has(key)) labels.set(key, `${prefix}[${map.get(iid)}:${cid}]`)
+        const r = el.getBoundingClientRect()
+        rects.set(key, { x: r.left, y: r.top, w: r.width, h: r.height })
+      }
+    }
+    const cw = de.clientWidth
+    const ch = de.clientHeight
+    const iw = win.innerWidth
+    const ih = win.innerHeight
+    const sh = de.scrollHeight
+    const sbY = sh > ch + 1
+    const sbW = iw - cw
+    const meta = {
+      cw, ch, iw, ih, sh, sbY, sbW,
+      mySp: zoomOf("#my-spirits > .card"),
+      oppSp: zoomOf("#opp-spirits > .card"),
+      hand: zoomOf("#hand > .card"),
+      myNx: zoomOf("#my-nexuses > .nexus-slot, #my-nexuses > .card"),
+      oppNx: zoomOf("#opp-nexuses > .nexus-slot, #opp-nexuses > .card"),
+      myPadT: padTopOf("#my-spirits"),
+      oppPadT: padTopOf("#opp-spirits"),
+    }
+    frames.push({ idx, t, rects, meta })
+  }
+  const loop = () => {
+    if (stopped) return
+    capture()
+    rafId = win.requestAnimationFrame(loop)
+  }
+  capture()
+  rafId = win.requestAnimationFrame(loop)
+
+  const rd = (v) => Math.round(v * 10) / 10
+  const fmtSigned = (v) => (v > 0 ? `+${v}` : String(v))
+  const fmtDiff = (d) => {
+    const parts = []
+    if (Math.abs(d.dx) > 1) parts.push(`dx=${fmtSigned(rd(d.dx))}`)
+    if (Math.abs(d.dy) > 1) parts.push(`dy=${fmtSigned(rd(d.dy))}`)
+    if (Math.abs(d.dw) > 1) parts.push(`dw=${fmtSigned(rd(d.dw))}`)
+    if (Math.abs(d.dh) > 1) parts.push(`dh=${fmtSigned(rd(d.dh))}`)
+    return parts.length ? parts.join(" ") : "0"
+  }
+  const maxAbs = (d) => Math.max(Math.abs(d.dx), Math.abs(d.dy), Math.abs(d.dw), Math.abs(d.dh))
+
+  return {
+    stop(title) {
+      stopped = true
+      win.cancelAnimationFrame(rafId)
+      capture()
+      const first = frames[0]
+      const last = frames[frames.length - 1]
+      const lines = []
+      const m0 = first.meta, m1 = last.meta
+      const sbStr = (m) => `${m.sbY ? "有" : "無"}(幅${m.sbW}px,sh=${m.sh}/${m.ih})`
+      lines.push(
+        `[${title}] frames=${frames.length}(${last.t}ms) cw:${m0.cw}→${m1.cw} sbY:${sbStr(m0)}→${sbStr(m1)} ` +
+        `zoom(mySp:${m0.mySp}→${m1.mySp} oppSp:${m0.oppSp}→${m1.oppSp} hand:${m0.hand}→${m1.hand} nx:${m0.myNx}→${m1.myNx}) ` +
+        `padT(my:${m0.myPadT}→${m1.myPadT} opp:${m0.oppPadT}→${m1.oppPadT})`
+      )
+      // 途中で cw・sbY・sbW・zoom が変わったフレームがあれば記録
+      const metaChanges = []
+      for (let i = 1; i < frames.length; i++) {
+        const p = frames[i - 1].meta, cur = frames[i].meta
+        const diffs = []
+        if (p.cw !== cur.cw) diffs.push(`cw:${p.cw}→${cur.cw}`)
+        if (p.sbY !== cur.sbY || p.sbW !== cur.sbW) diffs.push(`sbY:${cur.sbY ? "有" : "無"}(${cur.sbW}px)`)
+        if (p.mySp !== cur.mySp) diffs.push(`mySpZ:${p.mySp}→${cur.mySp}`)
+        if (p.oppSp !== cur.oppSp) diffs.push(`oppSpZ:${p.oppSp}→${cur.oppSp}`)
+        if (p.hand !== cur.hand) diffs.push(`handZ:${p.hand}→${cur.hand}`)
+        if (p.myPadT !== cur.myPadT) diffs.push(`myPadT:${p.myPadT}→${cur.myPadT}`)
+        if (p.oppPadT !== cur.oppPadT) diffs.push(`oppPadT:${p.oppPadT}→${cur.oppPadT}`)
+        if (diffs.length) metaChanges.push(`@f${frames[i].idx}(${frames[i].t}ms):${diffs.join(",")}`)
+      }
+      if (metaChanges.length) lines.push(`  meta変化: ${metaChanges.join(" / ")}`)
+
+      // 各要素の前後差と途中の最大ずれ（1px以下は出さない）
+      let movedCount = 0
+      for (const [key, label] of labels) {
+        let baseFrame = null
+        let endFrame = null
+        for (const f of frames) {
+          if (f.rects.has(key)) {
+            if (!baseFrame) baseFrame = f
+            endFrame = f
+          }
+        }
+        if (!baseFrame || !endFrame) continue
+        const b = baseFrame.rects.get(key)
+        const e = endFrame.rects.get(key)
+        const endDiff = { dx: e.x - b.x, dy: e.y - b.y, dw: e.w - b.w, dh: e.h - b.h }
+        let peakDiff = { dx: 0, dy: 0, dw: 0, dh: 0 }
+        let peakVal = 0
+        let peakFrame = baseFrame
+        for (const f of frames) {
+          const r = f.rects.get(key)
+          if (!r) continue
+          const d = { dx: r.x - b.x, dy: r.y - b.y, dw: r.w - b.w, dh: r.h - b.h }
+          const v = maxAbs(d)
+          if (v > peakVal) { peakVal = v; peakDiff = d; peakFrame = f }
+        }
+        if (maxAbs(endDiff) <= 1 && peakVal <= 1) continue
+        movedCount++
+        const tag = baseFrame.idx > 0 ? `(f${baseFrame.idx}出現)` : ""
+        const endTxt = fmtDiff(endDiff)
+        const peakTxt = peakVal > 1 ? `${fmtDiff(peakDiff)} @f${peakFrame.idx}(${peakFrame.t}ms)` : "0"
+        lines.push(`  ${label}${tag}: 前後[${endTxt}] 最大[${peakTxt}]`)
+      }
+      if (movedCount === 0) lines.push("  （1pxを超える位置・サイズ変化なし）")
+      return lines.join("\n")
+    },
+  }
+}
 
 // ---- 1 場面×大きさを作る ----
 const post = (roomId, board) =>
@@ -1400,7 +1666,16 @@ async function buildInner(scene, size, cell, head) {
     r = await post(roomId, mk(scene.turn || "me", p))
     if (!r.ok) throw new Error("盤面の差し替え失敗 " + JSON.stringify(r))
     await sleep(1200)
-    const c = { A: A.contentDocument, B: B.contentDocument, w: size.w, h: size.h }
+    const c = {
+      A: A.contentDocument, B: B.contentDocument, w: size.w, h: size.h, notes: [],
+      setup: async (b, opts = {}) => {
+        const players = {}
+        if (b.me) players[p.me] = b.me
+        if (b.opp) players[p.opp] = b.opp
+        const res = await post(roomId, { turn: opts.turn ?? 3, turnPlayer: (opts.turnPlayer || scene.turn || "me") === "me" ? p.me : p.opp, phase: opts.phase || scene.phase || "main", players })
+        if (!res.ok) throw new Error("盤面の差し替え失敗 " + JSON.stringify(res))
+      },
+    }
     if (scene.motion) {
       // 盤面の差し替えで積まれた召喚演出のキューが終わるまで待つ。残っていると
       // 場面の演出が後ろに並んで、変化と演出の時刻がずれてしまう
@@ -1430,6 +1705,7 @@ async function buildInner(scene, size, cell, head) {
     head.dataset.motion = JSON.stringify(motion)
     if (found.length > 0) { issues.push(`${scene.name} / ${size.name}：${found.join("、")}`); renderIssues() }
     log(found.length > 0 ? "最後まで進んだ／崩れ：" + found.join("、") : "最後まで進んだ", found.length === 0)
+    if (c.notes.length > 0) head.textContent += "\n" + c.notes.join("\n")
   } catch (e) {
     if (watch) await watch.stop().catch(() => [])
     head.dataset.issues = JSON.stringify(["止まった：" + e.message])
