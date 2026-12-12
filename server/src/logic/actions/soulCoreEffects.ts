@@ -59,7 +59,7 @@ const soulCoreToTrashHandler: ActionHandler<"soulCoreToTrash"> = (ctx, action) =
     const { state, owner, sourceName, self } = ctx
     const player = state.players[owner]
     const soul = player.soulCore
-    if (!soulCoreToTrashAllowed(soul, action.from, self?.instanceId)) {
+    if (!soulCoreToTrashAllowed(soul, action.from, self?.instanceId, self)) {
         log(state, `${sourceName}：トラッシュに置ける[ソウルコア]がなかった。`)
         return
     }

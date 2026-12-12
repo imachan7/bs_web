@@ -138,6 +138,7 @@ function snapshot(s: GameState, me: PlayerId, labels: Labels): Snapshot {
         return l
     }
     const seen = new Set<string>()
+    const soulLines: [string, NonNullable<GameState["players"][PlayerId]["soulCore"]>][] = []
     for (const side of ["me", "opp"] as const) {
         const pid = side === "me" ? me : me === "p1" ? "p2" : "p1"
         const p = s.players[pid]
@@ -149,7 +150,7 @@ function snapshot(s: GameState, me: PlayerId, labels: Labels): Snapshot {
         out.set(`${k}.デッキ枚数`, String(p.deck.length))
         out.set(`${k}.トラッシュ`, names(p.trashCards))
         out.set(`${k}.バースト`, p.burst ? getCard(p.burst).name : "なし")
-        if (p.soulCore !== null) out.set(`${k}.ソウルコア`, soulCoreWhere(p.soulCore, (id) => labels.get(id)))
+        if (p.soulCore !== null) soulLines.push([k, p.soulCore])
         const put = (inst: CardInstance, where: string, withBp: boolean) => {
             const l = labelOf(inst, k)
             seen.add(inst.instanceId)
@@ -164,6 +165,8 @@ function snapshot(s: GameState, me: PlayerId, labels: Labels): Snapshot {
         for (const x of p.field.nexuses) put(x, "ネクサス", false)
         for (const x of p.field.combinedBraves) put(x, "合体", false)
     }
+    // ソウルコアの行き先は、新しく現れた個体（召喚先など）のラベルが付いてから書く（#1096）
+    for (const [k, soul] of soulLines) out.set(`${k}.ソウルコア`, soulCoreWhere(soul, (id) => labels.get(id)))
     // 開始時にいた個体がフィールドを離れたら「場所: なし」だけを残す（行き先は手札・トラッシュの行に出る）
     for (const [instanceId, label] of labels) if (!seen.has(instanceId)) out.set(`${label}.場所`, "なし")
     out.set("選択待ち", s.pendingChoice ? `${s.pendingChoice.pid === me ? "自分" : "相手"}：${s.pendingChoice.prompt}` : "なし")

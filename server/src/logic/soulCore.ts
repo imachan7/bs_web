@@ -39,10 +39,13 @@ export function soulCoreToTrashPossible(soul: SoulCoreLocation | null): boolean 
 }
 
 // soulCoreToTrash の from つき判定。self＝発生源自身の上にあるときだけ
-export function soulCoreToTrashAllowed(soul: SoulCoreLocation | null, from: "reserve" | "self" | undefined, selfId: string | undefined): boolean {
+export function soulCoreToTrashAllowed(soul: SoulCoreLocation | null, from: "reserve" | "self" | undefined, selfId: string | undefined, self?: CardInstance | null): boolean {
     if (!soulCoreToTrashPossible(soul)) return false
     if (from === "reserve") return soul!.zone === "reserve"
-    if (from === "self") return soul!.zone === "instance" && soul!.instanceId === selfId
+    if (from === "self" && !(soul!.zone === "instance" && soul!.instanceId === selfId)) return false
+    // デメリットルール（SOULCORE.md §1）: ソウルコアを動かすことで発揮したスピリット自身が
+    // 消滅するなら発揮できない
+    if (self && soul!.zone === "instance" && soul!.instanceId === self.instanceId && self.cores - 1 < instMinLevelCores(self)) return false
     return true
 }
 
