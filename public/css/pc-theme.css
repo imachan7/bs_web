@@ -1320,17 +1320,29 @@
         outline-offset: 2px;
     }
 
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-notice {
-        padding: 9px 16px;
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-notice-stack .notice-card {
+        border-radius: 2px;
+        background: var(--t-rail);
+        border: 1px solid rgba(212, 166, 74, 0.55);
+        border-left-width: 4px;
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-notice-stack .notice-card.notice-mine { border-left-color: var(--t-gold); }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-notice-stack .notice-card.notice-opp { border-left-color: var(--t-crimson); }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-notice-stack .notice-card.notice-kind-magic { border-left-color: #9b7bf5; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-notice-stack .notice-card-body { color: var(--t-muted); }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-notice-stack .notice-history-pill {
+        border-radius: 2px;
+        background: var(--t-rail);
+        border: 1px solid rgba(212, 166, 74, 0.55);
+        color: var(--t-text);
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #notice-history-panel {
         border-radius: 2px;
         background: var(--t-rail);
         border: 1.5px solid var(--t-gold);
-        border-left-width: 5px;
         color: var(--t-text);
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-notice.effect-mine { border-left-color: var(--t-gold); }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-notice.effect-opp { border-left-color: var(--t-crimson); }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .effect-notice-body { color: var(--t-muted); }
 
     /* ---- 右下：斜角コマンドボタン群（固定箱で中身の変化に揺れない） ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons-container,
