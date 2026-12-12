@@ -12,8 +12,8 @@ import { cardSetDir } from "../public/src/cardArt"
 const BASE_URL = "https://www.battlespirits.com/images/cardlist/"
 const OUTPUT_ROOT = "public/imgs/cards/original"
 const prefixes = process.argv.slice(2)
-// 公式に EX 番号の画像が無く、同じカードのプロモ番号にだけあるもの（2026-11-06 ユーザー指摘）
-const OFFICIAL_ALIAS: Record<string, string> = { EX023: "P027", EX032: "P042" }
+// 公式に EX 番号の画像が無く、同じカードのプロモ番号にだけあるもの（2026-11-06 ユーザー指摘。EX027〜031 は効果文が P079〜083 と同じ。2026-12-13）
+const OFFICIAL_ALIAS: Record<string, string> = { EX023: "P027", EX032: "P042", EX027: "P079", EX028: "P080", EX029: "P081", EX030: "P082", EX031: "P083" }
 
 const ids = loadAllCards()
     .map((c) => c.cardId)
