@@ -191,9 +191,14 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const drawer = action.side === "opponent" ? opponentOf(owner) : owner
         return count >= 1 && state.players[drawer].deck.length >= count
     },
-    // revealOpen：デッキが1枚以上あればオープンできる（見える分だけ開くので、count ちょうどは要求しない。BS28-034-1）
-    revealOpen: (state, owner, _self, action) => {
+    // revealOpen：デッキが1枚以上あればオープンできる（見える分だけ開くので、count ちょうどは要求しない。BS28-034-1）。
+    // countCounter のときは数えた枚数ぶんデッキが要る（pay の「好きなだけ払うことで、払った数だけオープンする」
+    // BSC16-039-1 の上限判定。戻すスピリットは待機のままなのでデッキには入っていない）
+    revealOpen: (state, owner, self, action, _srcColors, srcType) => {
         if (action.type !== "revealOpen") return false
+        if (action.countCounter !== undefined) {
+            return state.players[owner].deck.length >= countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+        }
         return state.players[owner].deck.length >= 1
     },
     toTegamoto: (state, owner, _self, action) => {
@@ -320,7 +325,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "return") return false
         if (action.to !== "hand") {
             if (action.to === "deckBottom" && action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "deckBottom", true) === null
-            return returnToDeckTopCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= (action.count ?? 1)
+            // count:"any"（F15）は1体以上戻せれば成立（上限は anyCapacity が後半と合わせて決める）
+            return returnToDeckTopCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= (typeof action.count === "number" ? action.count : 1)
         }
         if (action.costBudget !== undefined) return true
         // 戻らないスピリットは戻すコストの候補から外す（cantBounce）。この表はマジックの対象の有無にも使うので、相手を戻す形には掛けない
@@ -511,6 +517,10 @@ const anyCapacity = (state: GameState, owner: PlayerId, self: CardInstance | nul
     if (cost.type === "moveCards" && cost.count === "all" && cost.upTo) {
         if (cost.from === "hand" && cost.dest === "trash" && !canDiscardHand(state, owner)) return 0
         return moveCardCandidates(state, owner, cost, undefined, self?.cardId).length
+    }
+    // return の「好きなだけ」（F15。BSC16-039-1）：自分の場で filter に合う候補の体数
+    if (cost.type === "return" && cost.to === "deckBottom" && cost.count === "any" && cost.side === "own") {
+        return ownSideBounceCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter, "deckTop").length
     }
     if (cost.type === "toTegamoto" && cost.count === "any") {
         return Math.min(state.players[owner].hand.filter((id) => matchesPick(id, cost.pick)).length, cost.upTo ?? Infinity)
@@ -751,17 +761,22 @@ export function unpayablePayReason(state: GameState, owner: PlayerId, action: Ex
     return judgePay(state, owner, self, action, source.colors, source.type, undefined, skipThen).reason
 }
 
-// chooseActionMode payableOnly（「AかBを破棄することで〜」BSC15-X01）の提示絞り用。
-// 各モードが pay 1つだけのとき、払えるモードの番号を返す（形が違えば null＝絞らない）
-export function payableModeIndexes(
+// chooseActionMode viableOnly（「Aする。または、Bする」）の提示絞り用。成立するモードの番号を返す。
+// pay 1つだけのモードは judgePay（cost と then の両方）、それ以外は canPayResolve で見る
+// （BSC15-X01 の支払い選択を、BSC16-036・038 の「または／かわりに」へ一般化）
+export function viableModeIndexes(
     state: GameState, owner: PlayerId, self: CardInstance | null,
     action: Extract<EffectAction, { type: "chooseActionMode" }>,
     srcColors: Color[] | undefined, srcType: CardType | undefined,
 ): number[] | null {
-    if (!action.payableOnly) return null
-    const pays = action.modes.map((m) => (m.actions.length === 1 && m.actions[0]!.type === "pay" ? m.actions[0]! : null))
-    if (pays.some((p) => p === null)) return null
-    return pays.flatMap((p, i) => (judgePay(state, owner, self, p!, srcColors, srcType).reason === null ? [i] : []))
+    if (!action.viableOnly) return null
+    return action.modes.flatMap((m, i) => {
+        const only = m.actions.length === 1 ? m.actions[0]! : null
+        const ok = only?.type === "pay"
+            ? judgePay(state, owner, self, only, srcColors, srcType).reason === null
+            : canPayResolve(state, owner, self, { type: "sequence", actions: m.actions }, srcColors, srcType)
+        return ok ? [i] : []
+    })
 }
 
 // 任意（optional）の誘発が出す「発動しますか？」の前に呼ぶ。最上位が pay で成立しないなら、確認を出さずに理由つきで不発にして true を返す
@@ -800,11 +815,11 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
         state.effectFizzled = true
         return true
     }
-    // 支払い選択（chooseActionMode payableOnly、BSC15-X01）：どの組も払えなければ確認を出さず不発
-    if (action.type === "chooseActionMode" && action.payableOnly) {
+    // モード選択（chooseActionMode viableOnly）：どのモードも成立しなければ確認を出さず不発
+    if (action.type === "chooseActionMode" && action.viableOnly) {
         const srcColors = self ? instColors(self) : undefined
         const srcType = self ? getCard(self.cardId).type : undefined
-        const payable = payableModeIndexes(state, owner, self, action, srcColors, srcType)
+        const payable = viableModeIndexes(state, owner, self, action, srcColors, srcType)
         if (payable === null || payable.length > 0) return false
         const first = action.modes[0]?.actions[0]
         const reason = first?.type === "pay" ? judgePay(state, owner, self, first, srcColors, srcType).reason : null

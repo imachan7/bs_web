@@ -3,7 +3,7 @@
 import type { CardData, CardInstance, EffectAction, GameState, PlayerId } from "../../type"
 import type { ActionCtx } from "../actions/types"
 import { getCard, opponentOf } from "../GameState"
-import { canPayResolve } from "../actions/pay"
+import { canPayResolve, viableModeIndexes } from "../actions/pay"
 import { normalizeFilter, SELF_REQUIRED } from "../actions/filter"
 import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { pickEnemyCandidates } from "../targeting"
@@ -58,6 +58,11 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         return results.every((r) => r === true)
     }
     if (action.type === "chooseActionMode") {
+        // viableOnly（BSC16-036・038）：成立するモードが1つも無ければ使用できない
+        if (action.viableOnly) {
+            const viable = viableModeIndexes(state, pid, null, action, card.colors, "magic")
+            return viable !== null && viable.length === 0
+        }
         const modeResults = action.modes.map((m) => targetMissing(state, pid, { type: "sequence", actions: m.actions }, card))
         if (modeResults.some((r) => r === null)) return null
         return modeResults.every((r) => r === true)

@@ -640,7 +640,7 @@
     "optional": true,
     "action": {
      "type": "chooseActionMode",
-     "payableOnly": true,
+     "viableOnly": true,
      "modes": [
       {
        "label": "アルティメットカード1枚を破棄する",

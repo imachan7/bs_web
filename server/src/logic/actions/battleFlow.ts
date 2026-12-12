@@ -166,7 +166,7 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
         // バトル中のみ有効：フラグを立て、バトル終了直後にターン終了処理側で強制実行する
         if (!state.battle) {
             if (action.alsoOutsideBattle && state.phase === "attack") {
-                if (action.ifOwnLifeAtMost === undefined) delete state.endAttackStepLifeCheck
+                if (action.cond === undefined) delete state.endAttackStepCondCheck
                 state.endAttackStepAfterBattle = true
                 log(state, `${sourceName}：このターンのアタックステップを終了する。`)
                 return
@@ -184,9 +184,9 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
             }
         }
         // 無条件の終了が先にも後にも1つあれば、条件つき（081）より優先する
-        const unconditionalAlready = state.endAttackStepAfterBattle && !state.endAttackStepLifeCheck
-        if (action.ifOwnLifeAtMost === undefined) delete state.endAttackStepLifeCheck
-        else if (!unconditionalAlready) state.endAttackStepLifeCheck = { pid: owner, max: action.ifOwnLifeAtMost }
+        const unconditionalAlready = state.endAttackStepAfterBattle && !state.endAttackStepCondCheck
+        if (action.cond === undefined) delete state.endAttackStepCondCheck
+        else if (!unconditionalAlready) state.endAttackStepCondCheck = { pid: owner, cond: action.cond }
         state.endAttackStepAfterBattle = true
         log(
             state,

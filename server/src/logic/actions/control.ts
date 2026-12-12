@@ -20,7 +20,7 @@ import { matchesPick } from "./revealAction"
 import { destroyAllTargetList, destroyTargetList, ownSideDestroyCandidates } from "./destroy"
 import { returnToHandCandidateCountForPay } from "./bounce"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
-import { payableModeIndexes, unpayableLine } from "./pay"
+import { viableModeIndexes, unpayableLine } from "./pay"
 import { settleList } from "../designation"
 import { destroyNexus } from "../removal"
 import { exhaustSpirit } from "../state/exhaust"
@@ -98,9 +98,9 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
             runMode(index === -1 ? 0 : index)
             return
         }
-        // 支払い選択（payableOnly、BSC15-X01）：払えるモードだけを提示する。
+        // モード選択（viableOnly）：成立するモードだけを提示する。
         // どれも払えなければ確認を出さず不発（任意誘発の確認前は skipUnpayablePay が同じ判定で止める）
-        const payable = payableModeIndexes(state, owner, self, action, srcColors, srcType)
+        const payable = viableModeIndexes(state, owner, self, action, srcColors, srcType)
         if (payable !== null) {
             if (payable.length === 0) {
                 log(state, unpayableLine(sourceName, "コストを支払えない"))
@@ -114,7 +114,9 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
             requestChoice(
                 state,
                 owner,
-                `${sourceName}：どちらを支払いますか`,
+                action.modes.every((m) => m.actions.length === 1 && m.actions[0]!.type === "pay")
+                    ? `${sourceName}：どちらを支払いますか`
+                    : `${sourceName}：どちらの効果にしますか`,
                 [],
                 false,
                 action,
@@ -186,7 +188,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
     const members: (Member | "unsupported")[] = action.actions.map((a): Member | "unsupported" => {
         const m = a.type === "if" ? (ifCondMet(ctx, a.cond) ? a.then : null) : a
         if (m === null) return null
-        if (m.type === "return" && m.to === "deckBottom" && m.leaveCount === true) return { kind: "leave", count: m.count ?? 1, ...(m.filter !== undefined ? { filter: m.filter } : {}) }
+        if (m.type === "return" && m.to === "deckBottom" && m.leaveCount === true) return { kind: "leave", count: typeof m.count === "number" ? m.count : 1, ...(m.filter !== undefined ? { filter: m.filter } : {}) }
         if (m.type === "return" && m.to === "hand" && m.side !== "own" && m.target === undefined && m.all !== true) return { kind: "hand", count: m.count }
         return "unsupported"
     })
