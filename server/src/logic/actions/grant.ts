@@ -603,12 +603,12 @@ const returnLastUsedMagicToHandHandler: ActionHandler<"returnLastUsedMagicToHand
 }
 
 const grantedTriggerAskInternalHandler: ActionHandler<"grantedTriggerAskInternal"> = (ctx, action) => {
-    const { state, owner, self } = ctx
+    const { state, owner, self, sourceCardId } = ctx
     if (!state.interactiveTargets || !self) {
         ctx.resolve(action.action)
         return
     }
-    requestActivationConfirm(state, owner, `${getCard(self.cardId).name}の効果を発動しますか？`, action.action, self)
+    requestActivationConfirm(state, owner, `${sourceCardId ? getCard(sourceCardId).name : getCard(self.cardId).name}の効果を発動しますか？`, action.action, self, undefined, { sourceCardId })
 }
 
 const handlers = {

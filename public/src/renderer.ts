@@ -958,7 +958,8 @@ export function render(view: GameView, ui: UiState): void {
     // 効果による召喚・配置の支払いのシートでは「対象選択をやめる」を出さない（押しても置く数の選択に戻るだけで、「召喚しない」と紛らわしい。#745）。
     // ui.burstResetConfirm（「いいえ」）・ui.abilitySelect（「やめる」）・ui.magicConfirm（「やめる」）も選択肢の中に断るボタンがあるため二重に出さない
     const inEffectSummonSheet = effectSummonSheet(view, ui.paying)
-    const hasInlineCancel = inEffectSummonSheet || ui.burstResetConfirm !== null || ui.abilitySelect !== null || ui.magicConfirm !== null
+    const inPaySheet = ui.paying?.step !== undefined
+    const hasInlineCancel = inEffectSummonSheet || inPaySheet || ui.burstResetConfirm !== null || ui.abilitySelect !== null || ui.magicConfirm !== null
     show("btn-cancel-target", anyMode && !hasInlineCancel)
     $("btn-cancel-target").textContent = ui.combineBrave !== null ? (ui.combineBrave.exchange ? "交換をやめる" : "合体をやめる") : "対象選択をやめる"
     // 支払いモードで、これ以上コアを足さなくても成立するときに出す確定ボタン。
@@ -969,8 +970,28 @@ export function render(view: GameView, ui: UiState): void {
     show("targeting-info", anyMode || pendingChoiceActive)
     // 任意の召喚・配置の支払い（#743）は、支払いのシートを開いている間も「召喚しない」でやめられるようにする
     const skippable = myPendingChoice ?? (view.pendingChoice?.pid === view.you && view.pendingChoice.effectCostPay ? view.pendingChoice : null)
-    // シートの中に断るボタンを出すときは、外の「選ばない」は出さない（二重になる）
-    show("btn-skip-choice", skippable?.optional === true && !inEffectSummonSheet)
+    // #choice-options に選択肢を出す任意選択（効果発動の確認・オープン/トラッシュ選択等）は、断るボタンを同じ欄の中に並べて外側の「選ばない」と離れないようにする
+    const choiceOptionsHasSkip =
+        !inPaySheet &&
+        myPendingChoice?.optional === true &&
+        !myPendingChoice.distributeCores &&
+        !myPendingChoice.coreSpread &&
+        (myPendingChoice.kind === "option" ||
+            (myPendingChoice.kind === "card" &&
+                (myPendingChoice.cardZone === "trash" ||
+                    myPendingChoice.cardZone === "tegamoto" ||
+                    myPendingChoice.cardZone === "reveal" ||
+                    myPendingChoice.cardZone === "deck")))
+    const appendInlineSkip = (): void => {
+        if (!choiceOptionsHasSkip || !myPendingChoice) return
+        const skip = document.createElement("button")
+        skip.dataset.skipChoice = "1"
+        skip.dataset.btnRole = "ghost"
+        skip.textContent = myPendingChoice.skipLabel ?? declineLabelOf(myPendingChoice)
+        choiceOptionsEl.appendChild(skip)
+    }
+    // シートや選択肢の欄の中に断るボタンを出すときは、外の「選ばない」は出さない（二重になる）
+    show("btn-skip-choice", skippable?.optional === true && !inEffectSummonSheet && !choiceOptionsHasSkip)
     // トグル選択では、スキップは「中止」ではなく「これで確定」を意味する（PendingChoice.skipLabel）
     $("btn-skip-choice").textContent = skippable?.skipLabel ?? declineLabelOf(skippable)
     const counterView = myPendingChoice?.counter ? choiceCounterView(myPendingChoice.counter) : null
@@ -1021,6 +1042,7 @@ export function render(view: GameView, ui: UiState): void {
         confirm.dataset.btnRole = "primary"
         confirm.textContent = "決定"
         choiceOptionsEl.append(stepperRow(minus, readout, plus), confirm)
+        appendInlineSkip()
         show("choice-options", true)
     } else if (myPendingChoice && myPendingChoice.kind === "option") {
         // バーストのあとにコストを払って発揮するかの確認では、発揮する効果の中身を一緒に出す（払うか決めるのに要る。2026-11-25 ユーザー指摘）
@@ -1049,6 +1071,7 @@ export function render(view: GameView, ui: UiState): void {
             else b.textContent = opt
             choiceOptionsEl.appendChild(b)
         }
+        appendInlineSkip()
         show("choice-options", true)
     } else if (myPendingChoice && myPendingChoice.kind === "card" && (myPendingChoice.cardZone === "trash" || myPendingChoice.cardZone === "tegamoto")) {
         const zoneCards = myPendingChoice.cardZone === "tegamoto" ? view.players[view.you].tegamoto : view.players[view.you].trashCards
@@ -1062,6 +1085,7 @@ export function render(view: GameView, ui: UiState): void {
             b.dataset.cardId = cardId
             choiceOptionsEl.appendChild(b)
         }
+        appendInlineSkip()
         show("choice-options", true)
     } else if (myPendingChoice && myPendingChoice.kind === "card" && (myPendingChoice.cardZone === "reveal" || myPendingChoice.cardZone === "deck")) {
         // 公開ゾーン（デッキから「オープン」したカード）とデッキ全体からの選択。トラッシュと同じボタンUIで並べる。
@@ -1079,6 +1103,7 @@ export function render(view: GameView, ui: UiState): void {
             b.dataset.cardId = cardId
             choiceOptionsEl.appendChild(b)
         }
+        appendInlineSkip()
         show("choice-options", true)
     } else if (ui.magicConfirm) {
         const card = master(ui.magicConfirm.cardId)

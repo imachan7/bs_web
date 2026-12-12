@@ -4,6 +4,8 @@ import { coreIcon } from "./coreIcon"
 import { markMillCount } from "./millCount"
 import { coreZoneChoiceId, canAwakenFromReserve } from "../../../shared/rules"
 import { plannedOf } from "./coreSpreadDock"
+import { paySourceSplitOf } from "./paying"
+import { reservePayableNow } from "./payStages"
 import type { UiState } from "../renderer"
 
 const MAX_ICONS = 10
@@ -67,6 +69,17 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
             reserve.dataset.reserve = "self"
             const awakenInst = ui.awakenTarget !== null ? view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenTarget) : undefined
             if (ui.awakenTarget !== null && canAwakenFromReserve(view, view.you, awakenInst) && p.reserve >= 1) reserve.classList.add("targetable", "clickable")
+            if (ui.paying !== null && ui.paying.step !== undefined) {
+                const taken = paySourceSplitOf(ui.paying, "reserve").normal
+                if (reservePayableNow(view, ui.paying)) reserve.classList.add("targetable", "clickable")
+                if (taken > 0) {
+                    reserve.classList.add("pay-source-active")
+                    const badge = document.createElement("span")
+                    badge.className = "pay-take-badge"
+                    badge.textContent = `−${taken}`
+                    reserve.appendChild(badge)
+                }
+            }
         }
         mark(reserve, coreZoneChoiceId("reserve", pid))
         spreadBadge(reserve, coreZoneChoiceId("reserve", pid))

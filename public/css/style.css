@@ -1616,9 +1616,9 @@ button:active {
 .card-actions > button {
     position: static;
 }
-/* ボタンが出ているカードの下に、その行のぶんの隙間を空ける */
-.spirit-zone .card:has(> .card-actions),
-.nexus-zone .card:has(> .card-actions) {
+/* ボタンが出ているカードの下に、その行のぶんの隙間を空ける（支払いバッジだけのときはカードを動かさない） */
+.spirit-zone .card:has(> .card-actions > :not(.pay-badge)),
+.nexus-zone .card:has(> .card-actions > :not(.pay-badge)) {
     margin-bottom: 28px;
 }
 
@@ -2241,8 +2241,11 @@ button:active {
     border: 1px solid #3a3f4e;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
 }
-/* 召喚・使用の途中（「対象選択をやめる」または選択肢が出ている間）は、アタックステップへ・ターン終了を出さない（押す場面がない。スマホと同じ） */
-#game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason) { display: none; }
+/* 召喚・使用の途中（「対象選択をやめる」または選択肢が出ている間）は、アタックステップへ・ターン終了を出さない（押す場面がない）。
+   スマホは battle-mobile.css 側で visibility: hidden にして操作ボタン欄の高さが縮まないようにする */
+@media (min-width: 769px) {
+    #game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason) { display: none; }
+}
 /* 支払いの画面は背が高いので、右の列を上下中央でなく盤面の上端から並べ、入りきらなければ列の中でスクロールする（中央寄せだと「対象選択をやめる」が画面の上へはみ出した） */
 @media (min-width: 769px) {
     #action-buttons-container:has(#choice-options .pay-sheet) { top: 8px; transform: none; max-height: calc(100vh - 24px); overflow-y: auto; }
@@ -2251,8 +2254,13 @@ button:active {
 @media (min-width: 769px) {
     body:has(#choice-options .pay-sheet) :is(#reveal-panel, #mill-panel) { right: auto; left: 12px; }
 }
+#choice-options .pay-soul-slot { font-size: 12px; color: #ffd97a; padding: 2px 6px; border-radius: 6px; background: rgba(255, 217, 122, 0.1); }
+#choice-options .pay-soul-slot[hidden] { display: none; }
+#choice-options .pay-summary { display: flex; flex-direction: column; gap: 3px; }
 #choice-options .pay-stage-title { font-weight: 700; }
 #choice-options .pay-meter { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+#choice-options .pay-meter.sub { font-size: 12px; color: #b8b8b8; }
+#choice-options .pay-meter.sub .pay-stage-title { font-weight: 500; }
 /* 支払いの欄のたたむ／広げる（#962）。PC は欄が右上で場を隠さないので出さない */
 #choice-options .pay-sheet .pay-sheet-toggle { display: none; margin-left: auto; flex: none; min-height: 36px; padding: 0 10px; }
 #choice-options .pay-boxes { letter-spacing: 2px; color: #7fd1ff; }
@@ -2267,9 +2275,30 @@ button:active {
 #choice-options .pay-field-row > button { flex: none; width: 32px; min-width: 0; padding: 4px 0; }
 #choice-options .pay-warn { color: #ffb347; font-size: 12px; }
 #choice-options .pay-levels,
-#choice-options .pay-tools,
 #choice-options .pay-nav { display: flex; flex-direction: column; gap: 6px; }
+#choice-options .pay-sub-nav { display: flex; flex-direction: row; gap: 6px; width: 100%; }
+#choice-options .pay-sub-nav > button { flex: 1 1 0; min-width: 0; }
+#choice-options .pay-tools { display: flex; flex-direction: row; gap: 6px; }
+#choice-options .pay-tools > button { flex: 1 1 0; min-width: 0; }
 #choice-options .pay-sheet button.selected { border-color: #7fd1ff; box-shadow: 0 0 0 1px #7fd1ff inset; }
+#my-info [data-reserve="self"] { position: relative; }
+#mat-reserve-self.pay-source-active,
+#my-info [data-reserve="self"].pay-source-active { outline: 2px solid var(--accent); outline-offset: -1px; }
+.pay-take-badge {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.3;
+    pointer-events: none;
+    z-index: 6;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
 
 /* ---- ネクサスのコア移動ボタン ----
    ネクサスは clip-path で六角形に切り抜くため、カード要素の子に置いたボタンは
@@ -3403,9 +3432,9 @@ body:has(#notice-banner:not(.hidden)) {
 .card .alloc-step > button { width: 28px; height: 24px; padding: 0; font-size: 15px; line-height: 1; }
 .card .alloc-step > span { min-width: 2em; text-align: center; font-size: 13px; font-weight: bold; }
 /* 任意の効果による召喚の「召喚しない」（#745）は決定の左に横並び。縦に「召喚しない」「召喚」と並ぶと押し間違えやすい */
-#choice-options .pay-nav:has([data-skip-choice]) { display: flex; flex-direction: row; gap: 6px; }
-#choice-options .pay-nav:has([data-skip-choice]) > button { flex: 2 1 0; }
-#choice-options .pay-nav:has([data-skip-choice]) > [data-skip-choice] { flex: 1 1 0; white-space: nowrap; }
+#choice-options .pay-nav:has(> [data-skip-choice]) { display: flex; flex-direction: row; gap: 6px; }
+#choice-options .pay-nav:has(> [data-skip-choice]) > button { flex: 2 1 0; }
+#choice-options .pay-nav:has(> [data-skip-choice]) > [data-skip-choice] { flex: 1 1 0; white-space: nowrap; }
 
 /* コア取り除き spread の帯＋一覧（#927。ui/coreSpreadDock.ts） */
 #choice-options .core-spread { width: 330px; }

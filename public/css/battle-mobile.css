@@ -167,6 +167,7 @@
     .field-row > [id^="mat-deck"] { right: 80px; width: 60px; }
     /* ライフ・リザーブはスピリットの横の列（バーストの下）に置く。幅がカード1枚ぶんなので、コアの丸印は出さず「ライフ 5」の1行 */
     .field-row > [id^="mat-life"].mat-box, .field-row > [id^="mat-reserve"].mat-box { position: static; width: var(--card-w); height: auto; padding: 3px; }
+    .field-row > #mat-reserve-self.mat-box { position: relative; }
     .field-row > [id^="mat-life"] { grid-area: life; margin-top: 2px; }
     #opponent-area .field-row > [id^="mat-life"] { margin: 0 0 2px; }
     .field-row > [id^="mat-reserve"] { grid-area: reserve; margin-top: 2px; }
@@ -384,8 +385,9 @@
     #action-buttons:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)) > :is(#choice-options, #choice-counter) { grid-column: 1 / -1; }
     #choice-options:not(.hidden) { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     #choice-options > .stepper-row { grid-column: 1 / -1; }
-    /* 2列の最後に1つだけ余ったボタン（決定・召喚など）と、選択肢の外のボタン（対象選択をやめる・選ばない）は横幅いっぱいにする（右に空きを残さない） */
+    /* 2列の最後に1つだけ余ったボタン（決定・召喚など）と、stepper-row と同居するボタン、選択肢の外のボタンは横幅いっぱいにする（右に空きを残さない） */
     #choice-options > button:last-child:is(:nth-child(odd), .stepper-row + button),
+    #choice-options:has(> .stepper-row) > button,
     #action-buttons:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)) > button { grid-column: 1 / -1; }
     /* オープン中・破棄したカードの欄は、いつも上（上の行の下）に出す。下だと選択肢に隠れて選ぶ元のカードが見えず、選ぶ間だけ上へ移していたが、
        選び終えると欄が下へ飛び、相手のデッキの破棄が自分の側にもう一度出たように見えた（2026-11-25 ユーザー指摘） */
@@ -404,7 +406,26 @@
     #choice-options .pay-sheet .stepper-row > .stepper-value { flex: 0 1 auto; min-width: 0; white-space: normal; }
     /* シートを出している間は、帯の ≡ を隠す（シートの下に重なって押せないのに残っていた） */
     #game:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)) #btn-status-menu { visibility: hidden; }
-    #action-buttons-container:has(#choice-options .pay-sheet) { max-height: 75dvh; }
+    /* 支払いシート（.pay-sheet）は操作ボタンの箱から独立して画面下に重ねる（開閉しても操作ボタン欄が動かない） */
+    #action-buttons-container:has(#choice-options .pay-sheet) { pointer-events: none; }
+    #choice-options:not(.hidden):has(.pay-sheet) {
+        position: fixed;
+        bottom: calc(8px + env(safe-area-inset-bottom));
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        width: var(--sheet-w);
+        max-height: 75dvh;
+        padding: 6px;
+        background: var(--bg-panel);
+        border: 1px solid #444;
+        border-radius: 10px;
+        box-shadow: 0 -4px 14px #000a;
+        overflow-y: auto;
+        z-index: 980;
+        pointer-events: auto;
+        box-sizing: border-box;
+    }
     /* spread のシートも一覧だけを中でスクロールさせ、見出しとボタン行は常時表示（PC と同じ。入れ物の余白・枠のぶんだけ引く） */
     #choice-options > .pay-sheet.core-spread { max-height: calc(75dvh - 24px); }
     /* spread の取り元名は幅を伸ばしてそろえ、−／＋ を縦に並べる（#928 レビュー。名前の長さで −／＋ が行ごとにずれた。
@@ -423,7 +444,7 @@
     #choice-options .core-alloc .core-alloc-toggle { width: auto; flex: none; padding: 0 12px; white-space: nowrap; }
     /* 召喚・配置の支払いの欄のたたむ／広げる（#962。core-alloc-toggle と同じ作り）。スマホの「対象選択をやめる」はシート内の .pay-sub-nav に並べるため外側は隠す */
     #choice-options .pay-sheet .pay-meter { justify-content: flex-start; }
-    #choice-options .pay-sheet .pay-sheet-toggle { display: inline-flex; align-items: center; width: auto; flex: none; padding: 0 12px; white-space: nowrap; }
+    #choice-options .pay-sheet .pay-sheet-toggle { display: inline-flex; align-items: center; width: auto; flex: none; min-height: 44px; padding: 0 12px; white-space: nowrap; }
     #action-buttons:has(#choice-options .pay-sheet) > #btn-cancel-target { display: none; }
     /* spread の帯の「▴ 一覧」も見出しの右に小さく置く（core-alloc-toggle と同じ） */
     #choice-options .core-spread .spread-toggle { width: auto; flex: none; padding: 0 12px; white-space: nowrap; }
@@ -446,8 +467,27 @@
     :root { --sheet-w: min(360px, calc(100vw - 16px)); }
     #action-buttons-container:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)),
     #status-bar.menu-open #status-menu { width: var(--sheet-w); left: 50%; right: auto; transform: translateX(-50%); }
-    :root[data-hand="left"] :is(#action-buttons-container:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)), #status-bar.menu-open #status-menu) { left: 8px; transform: none; }
-    :root[data-hand="right"] :is(#action-buttons-container:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)), #status-bar.menu-open #status-menu) { left: auto; right: 8px; transform: none; }
+    :root[data-hand="left"] :is(#action-buttons-container:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)), #choice-options:not(.hidden):has(.pay-sheet), #status-bar.menu-open #status-menu) { left: 8px; transform: none; }
+    :root[data-hand="right"] :is(#action-buttons-container:has(#choice-options:not(.hidden), #choice-counter:not(.hidden)), #choice-options:not(.hidden):has(.pay-sheet), #status-bar.menu-open #status-menu) { left: auto; right: 8px; transform: none; }
+    /* 支払いシート（.pay-sheet）は #choice-options 自体を position: fixed で重ねるので、親の操作ボタン箱は元の位置・幅のまま変えない */
+    #game #action-buttons-container:has(#choice-options .pay-sheet) {
+        left: auto;
+        right: 8px;
+        transform: none;
+        width: var(--action-col-width);
+        max-height: 140px;
+        padding: 0;
+        background: none;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        pointer-events: none;
+    }
+    #game #action-buttons:has(#choice-options .pay-sheet) {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
     /* 手元の欄は画面幅いっぱいなので、左寄せのときは中の並びを左右反転する（× を左手の親指側に置く） */
     :root[data-hand="left"] #card-dock:not(.hidden) { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "name name art" "braves braves art" "close buttons art"; }
     /* ≡ の位置（<html data-menuside>）。左なら中央の帯の左端に置き、案内はその右側に出す */
@@ -468,9 +508,11 @@
     #action-buttons #btn-confirm-pay { order: 100; min-height: 44px; }
     #action-buttons:has(#btn-confirm-pay:not(.hidden)) > #btn-cancel-target { order: 10; min-height: 44px; }
     #action-buttons { flex-direction: column; gap: 6px; }
-    /* 召喚・使用の途中（支払い・対象選択など「対象選択をやめる」が出ている間）と、下の欄を開いている間は、アタックステップへ・ターン終了を出さない。
-       その場で押す場面がなく、狭い画面で欄や支払いのボタンの場所を取っていた（2026-11-24 ユーザー指摘） */
-    #game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden), #card-dock:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason) { display: none; }
+    /* 召喚・使用の途中や下の欄を開いている間は、アタックステップへ・ターン終了を出さない。
+       支払いシート（.pay-sheet）と #card-dock は独立オーバーレイのため visibility: hidden にして操作ボタン欄の高さを保つ */
+    #game:has(#btn-cancel-target:not(.hidden), #choice-options:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason) { display: none; }
+    #game:has(#choice-options .pay-sheet) :is(#btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason):not(.hidden),
+    #game:has(#card-dock:not(.hidden)) :is(#btn-attack-phase, #btn-end-turn, #end-turn-blocked-reason):not(.hidden) { display: block; visibility: hidden; pointer-events: none; }
     #action-buttons button { padding: 8px 6px; font-size: 13px; width: 100%; white-space: normal; }
     /* ターン終了が「必ずアタック」で拒否される間の理由（#926 レビュー (a)）。ボタンの下に足さず、
        ボタンの中の文言を短い理由に置き換える（renderer が data-reason-short に入れる）。別要素は出さない。

@@ -6,7 +6,7 @@ import { payingAltPay, spendableNormals } from "./paying"
 import { flashSummonFromHandNow, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, minLevelCores, sokuPayableInstanceIds } from "../../../shared/rules"
 import { view, ui, send, rerender } from "../main"
 import { sendPlay } from "./play"
-import { assignPayStageCore } from "./payStages"
+import { assignPayStageCore, initStagedPay } from "./payStages"
 
 // コアの支払い方式はブラウザごとに覚える。保存できない環境（プライベートモード等）では毎回「自動」に戻る
 export const PAY_MODE_KEY = "bs_pay_mode"
@@ -206,6 +206,7 @@ export function startChoicePaying(cardIndex: number): boolean {
         millPay: 0,
         shinsokuAssistInstanceIds: [],
     }
+    initStagedPay(view, ui.paying)
     rerender()
     return true
 }

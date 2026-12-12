@@ -4,7 +4,7 @@ import { master, render, setCardDb, showToast, showWaiting, hideWaiting, type Ui
 import { handCardEl } from "./ui/hand"
 import { effectiveCost } from "../../shared/cost"
 import { attachCardArt, preloadCardArt } from "./cardArt"
-import { onPaySoulCoreToggle, onPayStageClick, openBravePay, openEffectSummonPay, openEffectSummonScreen, installPayStages } from "./ui/payStages"
+import { assignPayReserve, initStagedPay, onPaySoulCoreToggle, onPayStageClick, openBravePay, openEffectSummonPay, openEffectSummonScreen, installPayStages, updatePayUi } from "./ui/payStages"
 import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
 import { driveCoreSpread, stepSpreadPlan } from "./ui/coreSpreadDock"
 import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbolsFor, payingCardId, payingIsCostOnly, payingRemaining } from "./ui/paying"
@@ -553,6 +553,7 @@ onGame("state", (v: GameView) => {
         if (costPay.reserveOnly) send({ type: "resolveChoice", option: "支払う" })
         else {
             ui.paying = { handIndex: -1, forMeisai: { option: "支払う", cardId: costPay.sourceCardId, need: costPay.need + (costPay.keep ?? 0), effectCost: true }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
+            initStagedPay(v, ui.paying)
             rerender()
         }
     }
@@ -937,13 +938,16 @@ async function init(): Promise<void> {
         if (el) onHandClick(Number(el.dataset.handIndex))
     })
 
-    // 覚醒モード中に自分のリザーブをクリックしたら、リザーブからコアを移す
-    // （ディノゾールLv2が【覚醒】を「自分のスピリット上か自分のリザーブから」に書き換えている場合のみ有効）
+    // 自分のリザーブをクリックしたとき：支払い中ならリザーブから＋1コア、覚醒モード中ならリザーブからコアを移す
     for (const reserveId of ["my-info", "mat-reserve-self"]) {
         byId(reserveId).addEventListener("click", (e) => {
-            if (ui.awakenTarget === null) return
             if (!closestData(e, "data-reserve")) return
             if (!view) return
+            if (ui.paying !== null && ui.paying.step !== undefined) {
+                assignPayReserve()
+                return
+            }
+            if (ui.awakenTarget === null) return
             const awakenInst = view.players[view.you].field.spirits.find((s) => s.instanceId === ui.awakenTarget)
             if (!canAwakenFromReserve(view, view.you, awakenInst)) return
             send({
@@ -1068,7 +1072,11 @@ async function init(): Promise<void> {
         const mode = String(btn.dataset.souluse)
         ui.paying.useSoulCore = mode === "cost"
         ui.paying.placeSoulCore = mode === "maintain"
-        if (view && ui.paying.step !== undefined) onPaySoulCoreToggle(view, ui.paying)
+        if (view && ui.paying.step !== undefined) {
+            onPaySoulCoreToggle(view, ui.paying)
+            updatePayUi(view, ui.paying)
+            return
+        }
         rerender()
     })
     byId("targeting-info").addEventListener("click", (e) => {
@@ -1234,6 +1242,7 @@ async function init(): Promise<void> {
                 ui.awakenTarget = null
                 ui.combineBrave = null
                 ui.paying = { handIndex: -1, forMeisai: { option, cardId: meisai.cardId, need: meisai.need, ...(meisai.effectCost ? { effectCost: true as const } : {}) }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
+                initStagedPay(view, ui.paying)
                 rerender()
                 return
             }

@@ -3,6 +3,8 @@ import { coreIcon } from "./coreIcon"
 import { renderMat } from "./mat"
 import { attachCardArt } from "../cardArt"
 import { markMillCount, refreshMillTexts } from "./millCount"
+import { paySourceSplitOf } from "./paying"
+import { reservePayableNow } from "./payStages"
 import type { CardInstance, GameView, PlayerId } from "../../../server/src/type"
 import {
     battlers,
@@ -177,6 +179,17 @@ export function renderInfo(
         if (isSelf && isReserve) {
             span.dataset.reserve = "self"
             if (reserveHighlight) span.classList.add("targetable", "clickable")
+            if (ui.paying !== null && ui.paying.step !== undefined) {
+                const taken = paySourceSplitOf(ui.paying, "reserve").normal
+                if (reservePayableNow(view, ui.paying)) span.classList.add("targetable", "clickable")
+                if (taken > 0) {
+                    span.classList.add("pay-source-active")
+                    const badge = document.createElement("span")
+                    badge.className = "pay-take-badge"
+                    badge.textContent = `−${taken}`
+                    span.appendChild(badge)
+                }
+            }
         }
         // リザーブ／トラッシュのコアは、選択待ちの候補になっているときだけクリック対象にする
         const choiceId = isReserve ? zoneChoice("reserve") : cls === "trash-cores" ? zoneChoice("trash") : undefined
