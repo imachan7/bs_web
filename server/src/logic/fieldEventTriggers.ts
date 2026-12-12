@@ -762,7 +762,8 @@ export function fireFieldEventTriggers(
         // （BS10鎧馬アルファズル・BS12-053オオヅツナナフシ：refresh{target:"self"} はホストの isRested を操作する必要がある）
         const src = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
         if (effect.selfMode === "source") {
-            return { actionPid: pid, actionSelf: src, actionTargetId, srcColors: undefined, srcType: undefined }
+            // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
+            return { actionPid: pid, actionSelf: src, actionTargetId, srcColors: undefined, srcType: undefined, srcCardId: inst.cardId, srcInstanceId: inst.instanceId }
         }
         if (selfOverride) {
             // self はイベント対象（召喚されたスピリット等。filter の self 相対BPが参照する）だが、
@@ -790,7 +791,8 @@ export function fireFieldEventTriggers(
                 srcCardId: inst.cardId,
             }
         }
-        return { actionPid: pid, actionSelf: src, actionTargetId, srcColors: undefined, srcType: undefined }
+        // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
+        return { actionPid: pid, actionSelf: src, actionTargetId, srcColors: undefined, srcType: undefined, srcCardId: inst.cardId, srcInstanceId: inst.instanceId }
     }
 
     // extraItems（破壊で誘発した効果の列）を同じプールに混ぜる。

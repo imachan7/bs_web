@@ -1067,6 +1067,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `noticeOf`（fn）：決められないときは何も返さない（違う段落を出すより出さないほうがよい）
 - `emitEffectNotice`（fn）
 - `emitReservedNotice`（fn）：発生源の個体を持たない予約（ターン終了時・エンドステップ）の解決通知。どのカードの予約かは action の記録（sourceCardId）が運ぶ
+- `emitSourceEffectNotice`（fn）：self が発生源でない解決（合体中ブレイヴの効果をホストを self にして解く形）の通知。
 - `emitEffectNoticeFor`（fn）：効果の定義が手元にある入口（fieldEvent の解決）から直接出す。fieldEvent は self がイベントの主語になることがあり、
 
 ## server/src/logic/effectTax.ts
