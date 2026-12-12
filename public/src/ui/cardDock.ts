@@ -5,6 +5,7 @@ import type { GameView } from "../../../server/src/type"
 import type { UiState } from "../renderer"
 import { cardLargeShown, hideEffectTooltip, showCardLarge } from "./tooltip"
 import { braveStackOf, dockActionsOf } from "./fieldCard"
+import { magicTimingChoosable } from "../../../shared/magicTiming"
 
 // 場のカードの下に出すと、押しにくい（32×24px）うえ、場の行の高さが変わって画面が上下にずれる。
 // 場のカードの操作は、スマホではカードに付けず fieldCard が渡す（dockActionsOf）。押したら main.ts の cardButtonAction に渡すので、押したときの動きは PC と同じ。
@@ -18,7 +19,17 @@ const PLAY_LABEL = { spirit: "召喚", brave: "召喚", nexus: "配置", magic: 
 
 interface Selection { zone: "field" | "hand"; id: string }
 // els が2つ以上なら、押したときにどのブレイヴかを選ぶ（names は els と同じ順のブレイヴ名）
-interface Entry { label: string; title: string; disabled: boolean; els: HTMLElement[]; names?: string[] }
+interface Entry {
+    label: string
+    title: string
+    disabled: boolean
+    els: HTMLElement[]
+    names?: string[]
+    role?: "primary" | "ghost"
+    // マジックはドック自体が確認欄を兼ねるため、押したら直接 startMagic へ渡す（PC 用の確認欄を二重に出さない）
+    magic?: { handIndex: number; cardId: string; timing?: "main" | "flash" }
+    closeOnly?: true
+}
 
 let selected: Selection | null = null
 // 最後に描いた盤面と操作の状態。main.ts を読み込むと renderer 経由で smoke（ブラウザ無し）に通信の初期化まで入るので、描画のたびに受け取って持つ
@@ -28,6 +39,8 @@ let ui: UiState | null = null
 let passing = false
 // 場のカードの操作を押したときの処理（main.ts の cardButtonAction）
 let onFieldAction: (btn: HTMLElement) => void = () => {}
+// ドックからマジックを使用するときの処理（main.ts の startMagic 経由）
+let onMagicAction: (handIndex: number, cardId: string, timing?: "main" | "flash") => void = () => {}
 // 分離・交換でどのブレイヴかを選んでいる途中なら、その項目の番号
 let picking: number | null = null
 
@@ -59,14 +72,29 @@ function entriesOf(sel: Selection, card: HTMLElement): Entry[] {
         return [...plain, ...brave]
     }
     // .clickable は召喚・使用できるカード。できないカードも絵と名前だけは見せる
-    const verb = PLAY_LABEL[master(sel.id).type]
+    const m = master(sel.id)
+    const verb = PLAY_LABEL[m.type]
     const short = card.dataset.short
+    const badges = [...card.querySelectorAll<HTMLButtonElement>(HAND_SOURCES)].map((src) => ({ els: [src], title: src.title, disabled: src.disabled, label: src.textContent ?? "" }))
+    if (m.type === "magic" && card.classList.contains("clickable")) {
+        const handIndex = Number(card.dataset.handIndex)
+        const inFlash = !!view?.battle && view.isFlashTiming && view.priorityPlayer === view.you
+        // メイン＋フラッシュ両方使えるマジックはドック内でタイミングを選ばせ、確認を二度出さない
+        const play: Entry[] = !inFlash && magicTimingChoosable(m)
+            ? [
+                { els: [card], title: "", disabled: false, label: "メイン効果を使う", magic: { handIndex, cardId: sel.id, timing: "main" } },
+                { els: [card], title: "", disabled: false, label: "フラッシュ効果を使う", magic: { handIndex, cardId: sel.id, timing: "flash" } },
+            ]
+            : [{ els: [card], title: "", disabled: false, label: "使う", magic: { handIndex, cardId: sel.id } }]
+        // 閉じる操作は右上の × ボタンに一本化する（「やめる」を並べると二重になる）
+        return [...play, ...badges]
+    }
     const play: Entry[] = card.classList.contains("clickable")
         ? [{ els: [card], title: "", disabled: false, label: verb }]
         : short !== undefined
           ? [{ els: [card], title: "", disabled: true, label: `${verb}できない（コアがあと${short}個）` }]
           : []
-    return [...play, ...[...card.querySelectorAll<HTMLButtonElement>(HAND_SOURCES)].map((src) => ({ els: [src], title: src.title, disabled: src.disabled, label: src.textContent ?? "" }))]
+    return [...play, ...badges]
 }
 
 // 対象選択・支払いなどの途中は、手札・場のカードを押すとその場で何かが決まるので欄を挟まない（今までの動きのまま）。
@@ -75,7 +103,7 @@ function uiIsFree(): boolean {
     if (!view || !ui || view.pendingChoice) return false
     const u = ui
     // renderer.ts の anyMode（「対象選択をやめる」を出す条件）と同じ並び
-    return [u.targeting, u.awakenTarget, u.paying, u.directedAttack, u.battleSwapSummon, u.braveSummonSelect, u.altSummonSelect, u.exReductionSelect, u.soulCoreOnlySelect, u.magicTimingSelect, u.soulSwapSelect, u.burstResetConfirm, u.combineBrave].every((m) => m === null)
+    return [u.targeting, u.awakenTarget, u.paying, u.directedAttack, u.battleSwapSummon, u.braveSummonSelect, u.altSummonSelect, u.exReductionSelect, u.soulCoreOnlySelect, u.magicConfirm, u.soulSwapSelect, u.burstResetConfirm, u.combineBrave].every((m) => m === null)
 }
 
 function select(sel: Selection): void {
@@ -180,13 +208,17 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
     $("card-dock-buttons").replaceChildren(
         ...(picking !== null && pick?.names
             ? [...pick.names.map((name, j) => button(`${pick.label}：${name}`, { dockIndex: String(picking), dockPick: String(j) })), button("戻る", { dockBack: "" }, "", false, "ghost")]
-            : entries.map((entry, i) => button(entry.label, { dockIndex: String(i) }, entry.title, entry.disabled))),
+            : entries.map((entry, i) => button(entry.label, { dockIndex: String(i) }, entry.title, entry.disabled, entry.role ?? "primary"))),
     )
     dock.classList.remove("hidden")
 }
 
-export function installCardDock(fieldAction: (btn: HTMLElement) => void): void {
+export function installCardDock(
+    fieldAction: (btn: HTMLElement) => void,
+    magicAction: (handIndex: number, cardId: string, timing?: "main" | "flash") => void,
+): void {
     onFieldAction = fieldAction
+    onMagicAction = magicAction
     // 押せる状態のカード（アタック・ブロック・対象選択など。.clickable）は今までの動きを優先する。
     // その状態では欄は開かない（ボタンが要る起動・覚醒はアタックと同時に出ない）
     for (const id of ["my-spirits", "my-nexuses"]) {
@@ -259,6 +291,18 @@ export function installCardDock(fieldAction: (btn: HTMLElement) => void): void {
         const index = Number(btn.dataset.dockIndex)
         const entry = entriesOf(sel, card)[index]
         if (!entry) return
+        if (entry.closeOnly) {
+            close()
+            return
+        }
+        if (entry.magic) {
+            selected = null
+            picking = null
+            document.querySelectorAll(".dock-selected").forEach((el) => el.classList.remove("dock-selected"))
+            renderCardDock()
+            onMagicAction(entry.magic.handIndex, entry.magic.cardId, entry.magic.timing)
+            return
+        }
         // ブレイヴが2つ以上の分離・交換は、まずどれかを選ばせる
         if (entry.els.length > 1 && btn.dataset.dockPick === undefined) {
             picking = index

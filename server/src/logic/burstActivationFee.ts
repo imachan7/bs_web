@@ -2,7 +2,7 @@
 import { effectiveCost } from "../../../shared/cost"
 import { burstActivationCostActive } from "../../../shared/rules/constraints"
 import type { GameState, PlayerId } from "../type"
-import { costPayPlan, payCost } from "./EffectModules"
+import { costPayPlan, payAutoPlan } from "./EffectModules"
 import { getCard, log } from "./GameState"
 
 export function burstActivationFee(state: GameState, holderPid: PlayerId, cardId: string): number {
@@ -20,6 +20,6 @@ export function payBurstActivationFee(state: GameState, holderPid: PlayerId, car
     if (fee <= 0) return
     const plan = costPayPlan(state, holderPid, fee)
     if (plan === null) return
-    payCost(state, holderPid, fee, plan.paySources, 0, plan.soulFromReserve)
+    payAutoPlan(state, holderPid, fee, 0, plan)
     log(state, `${state.players[holderPid].name}は${getCard(cardId).name}の発動のためコスト${fee}を支払った。`)
 }

@@ -587,7 +587,8 @@ export function fireTrigger(
                 effect.action,
                 selfInstance,
                 effect.oncePerTurn === true ? { instanceId: entry.src.instanceId, effectId: effect.id } : undefined,
-                { targetInstanceId: effect.eventTarget === "ignore" ? undefined : targetInstanceId },
+                // 発生源のカードはエントリの持ち主（合体中のブレイヴならブレイヴ。self はホストのまま。#1099）
+                { targetInstanceId: effect.eventTarget === "ignore" ? undefined : targetInstanceId, sourceCardId: entry.src.cardId },
             )
         } else {
             // 中の pay が確認で止まると、下の effectFizzled による巻き戻しは再開前に通り過ぎる。断った／不発のときに戻せるよう pay に渡す
@@ -624,6 +625,8 @@ export function fireTrigger(
             actorPid: owner,
             ...frameWaitingEvent(related, selfInstance),
             levelRecheck: { instanceId: entry.src.instanceId, effectId: effect.id },
+            // 確認・対象選択の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。#1099）
+            sourceCardId: entry.src.cardId,
             ...(target !== undefined ? { targetInstanceId: target } : {}),
             ...(effect.optional && state.interactiveTargets ? { confirmPrompt: `${getCard(entry.src.cardId).name}の効果を発動しますか？` } : {}),
         }
@@ -683,6 +686,8 @@ export function fireTrigger(
             const brave = entry.src !== selfInstance
             sink.push({
                 key: brave ? `${owner}:${entry.src.cardId}` : key,
+                firedKey: `${entry.src.instanceId}:${entry.effect.id}`,
+                sourceInstanceId: entry.src.instanceId,
                 label: brave ? `${state.players[owner].name}の${getCard(entry.src.cardId).name}` : label,
                 run: () => resolveEntry(entry),
                 skip: () => !levelStillMet(state, { instanceId: entry.src.instanceId, effectId: entry.effect.id }),
@@ -692,6 +697,9 @@ export function fireTrigger(
         for (const g of grantedActions) {
             sink.push({
                 key,
+                // 付与された誘発はエントリ id が無いことがあるので、grantId かアクションの中身で識別する
+                firedKey: `${selfInstance.instanceId}:granted:${g.grantId ?? JSON.stringify(g.action)}`,
+                sourceInstanceId: selfInstance.instanceId,
                 label,
                 run: () => resolveGranted(g),
                 frame: grantedFrame(g),
@@ -780,7 +788,7 @@ export function fireCombinedAttackTrigger(
         if (!entry) continue
         const { effect } = entry
         if (effect.optional && state.interactiveTargets) {
-            requestActivationConfirm(state, owner, `${getCard(host.cardId).name}の効果を発動しますか？`, effect.action, host)
+            requestActivationConfirm(state, owner, `${getCard(entry.src.cardId).name}の効果を発動しますか？`, effect.action, host, undefined, { sourceCardId: entry.src.cardId })
         } else {
             resolveAction(state, owner, host, effect.action, undefined)
         }
@@ -788,7 +796,7 @@ export function fireCombinedAttackTrigger(
             const remaining = entries.slice(i + 1)
             pushResumeFrames(
                 state,
-                remaining.map((x) => ({ kind: "action" as const, selfInstanceId: host.instanceId, action: x.effect.action })),
+                remaining.map((x) => ({ kind: "action" as const, selfInstanceId: host.instanceId, action: x.effect.action, sourceCardId: x.src.cardId })),
             )
             return
         }

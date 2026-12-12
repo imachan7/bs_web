@@ -146,7 +146,7 @@ export function fireBattleWonTriggers(
         resolve: (e) => withWaitingEvent(state, waitingEventFor(true, undefined, state.waitingEvent), () => {
             // 「〜できる」（optional）は実対戦では発動可否を確認する（step / triggered と同じ扱い）
             if (e.effect.optional && state.interactiveTargets) {
-                requestActivationConfirm(state, winnerPid, activationPrompt(e.inst), e.effect.action, selfOf(e))
+                requestActivationConfirm(state, winnerPid, activationPrompt(e.inst), e.effect.action, selfOf(e), undefined, { sourceCardId: e.inst.cardId })
             } else {
                 resolveAction(state, winnerPid, selfOf(e), e.effect.action)
             }
@@ -157,6 +157,7 @@ export function fireBattleWonTriggers(
             action: e.effect.action,
             actorPid: winnerPid,
             levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
+            sourceCardId: e.inst.cardId,
             ...confirmPromptIfOptional(state, e.inst, e.effect.optional),
         }),
         // 同時発揮の解決順はターンプレイヤーが決める（TIMING_CHART.md §0-3）
@@ -447,6 +448,8 @@ export function fireStepTriggers(
             actorPid: e.pid,
             waitingEvent: null,
             levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
+            // 確認の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。self はホスト。#1099）
+            sourceCardId: e.inst.cardId,
             ...(e.effect.onceScope === "name" ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id } } : {}),
             logText: `${state.players[e.pid].name}の${getCard(e.inst.cardId).name}の効果が発動した。（${STEP_LABELS[step]}${timing === "end" ? "終了時" : ""}）`,
             ...confirmPromptIfOptional(state, e.inst, e.effect.optional),

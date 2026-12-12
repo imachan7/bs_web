@@ -1,15 +1,58 @@
 // アタック宣言で誘発する効果を1つの列にして同時発揮として解決する（TIMING_CHART ＞１-2・§0-3。解決順はターンプレイヤーが選ぶ）。
 // アタッカーの疲労による「疲労したとき」も同じ列に入れる（＞１-1 の疲労はアタック宣言そのもの。2026-11-03 ユーザー確認）。
 // アタック後バースト（＞１-3）は列を解決し終えてから判定する
-import type { CardInstance, EventBurstCheck, GameState, PlayerId } from "../type"
-import { getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
+import type { CardInstance, EventBurstCheck, GameState, PlayerId, TriggerRecollect } from "../type"
+import { getCard, log, opponentOf, pushResumeFrames, recollectNewTriggers, resolveInOrder, suspend } from "./GameState"
 import { eventBurstsFrame, fireEventBursts, fireFieldEventTriggers, fireTrigger, instColors } from "./EffectModules"
 import { consumeNextAttackTimedEffects } from "./state/continuous"
 import { exhaustedEvents } from "./state/exhaust"
 import { attackEffectsTollActive, instAllCosts } from "../../../shared/rules"
+import { presentAtDeclare } from "./blockDeclared"
 import type { CollectedTrigger } from "./blockDeclared"
 
+// アタック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
+// 集め直し（#1090）でも同じものを呼ぶ。バースト判定は宣言時に1回だけなので、checks を渡した
+// ときだけ判定材料も一緒に積む（集め直しでは渡さない）
 // directed：指定アタック。『バトル時』は相手が決まるブロック確定時に発火するので、ここでは積まない
+export function collectAttackTriggers(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    directed: boolean,
+    checks?: EventBurstCheck[],
+): CollectedTrigger[] {
+    const items: CollectedTrigger[] = []
+    fireTrigger(state, pid, inst, "onAttack", undefined, undefined, undefined, undefined, undefined, undefined, items)
+    if (!directed) fireTrigger(state, pid, inst, "onBattleStart", "attacker", undefined, undefined, undefined, undefined, undefined, items)
+    const colors = instColors(inst)
+    // 自分のアルティメットがバトルしたとき（BS24-053）。『バトル時』と同じ地点・同じ条件で発火する
+    if (!directed && getCard(inst.cardId).type === "ultimate") {
+        fireFieldEventTriggers(state, pid, "ownUltimateBattled", { pid, inst }, colors, undefined, undefined, undefined, undefined, undefined, undefined, undefined, items)
+    }
+    // instAllCosts：本来のコストに加え、道化師クランの付与コストも含める（costFilter で絞る効果のため）
+    const attacked = { costs: instAllCosts(inst) }
+    // 相手のアルティメットがアタックしたとき（BS24-X03）。アタックした側から見た相手のフィールドで発火する
+    if (getCard(inst.cardId).type === "ultimate") {
+        fireFieldEventTriggers(state, opponentOf(pid), "opponentUltimateAttacked", { pid, inst }, colors, undefined, undefined, attacked, undefined, undefined, undefined, undefined, items)
+        // 自分のアルティメットがアタックしたとき（BS24-039）。アタックした側のフィールドで発火する
+        fireFieldEventTriggers(state, pid, "ownUltimateAttacked", { pid, inst }, colors, undefined, undefined, attacked, undefined, undefined, undefined, undefined, items)
+    }
+    const events = [
+        { pid, event: "anySpiritAttacked" as const, info: attacked },
+        { pid: opponentOf(pid), event: "anySpiritAttacked" as const, info: attacked },
+        ...exhaustedEvents(pid, inst),
+    ]
+    for (const ev of events) {
+        // バースト判定（EventBurstCheck）にはアタックしたスピリットを target として載せる。
+        // バースト条件の targetBpAtLeast 等が ctx.targetInstanceId から読むため、載せ忘れると条件が常に不成立になる（#776）。
+        // なお fireFieldEventTriggers 側へは渡さない：観測効果の対象解決の前提が変わり、既存の選択フローが壊れるため
+        const targetId = ev.event === "anySpiritAttacked" ? inst.instanceId : undefined
+        fireFieldEventTriggers(state, ev.pid, ev.event, { pid, inst }, colors, undefined, undefined, ev.info, undefined, undefined, undefined, undefined, items)
+        checks?.push({ pid: ev.pid, event: ev.event, subject: { pid, cardId: inst.cardId }, colors, info: ev.info, ...(targetId !== undefined ? { targetInstanceId: targetId } : {}) })
+    }
+    return items
+}
+
 export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: CardInstance, directed: boolean): void {
     // BS20-072 Lv2（attackEffectsToll）：アタッカーの『アタック時』より先に支払いを聞く（2026-11-05 ユーザー確認）。
     // 応答したらこの関数をやり直すので、聞いたかどうかを BattleState に印して二度聞きを防ぐ
@@ -41,41 +84,24 @@ export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: Car
     }
     // アタック宣言の時点で付与される予約（BS27-059-3）はアタック時効果より前に反映する（2026-12-04 ユーザー確認）
     consumeNextAttackTimedEffects(state, pid, inst)
-    const items: CollectedTrigger[] = []
     const checks: EventBurstCheck[] = []
-    fireTrigger(state, pid, inst, "onAttack", undefined, undefined, undefined, undefined, undefined, undefined, items)
-    if (!directed) fireTrigger(state, pid, inst, "onBattleStart", "attacker", undefined, undefined, undefined, undefined, undefined, items)
-    const colors = instColors(inst)
-    // 自分のアルティメットがバトルしたとき（BS24-053）。『バトル時』と同じ地点・同じ条件で発火する
-    if (!directed && getCard(inst.cardId).type === "ultimate") {
-        fireFieldEventTriggers(state, pid, "ownUltimateBattled", { pid, inst }, colors, undefined, undefined, undefined, undefined, undefined, undefined, undefined, items)
-    }
-    // instAllCosts：本来のコストに加え、道化師クランの付与コストも含める（costFilter で絞る効果のため）
-    const attacked = { costs: instAllCosts(inst) }
-    // 相手のアルティメットがアタックしたとき（BS24-X03）。アタックした側から見た相手のフィールドで発火する
-    if (getCard(inst.cardId).type === "ultimate") {
-        fireFieldEventTriggers(state, opponentOf(pid), "opponentUltimateAttacked", { pid, inst }, colors, undefined, undefined, attacked, undefined, undefined, undefined, undefined, items)
-        // 自分のアルティメットがアタックしたとき（BS24-039）。アタックした側のフィールドで発火する
-        fireFieldEventTriggers(state, pid, "ownUltimateAttacked", { pid, inst }, colors, undefined, undefined, attacked, undefined, undefined, undefined, undefined, items)
-    }
-    const events = [
-        { pid, event: "anySpiritAttacked" as const, info: attacked },
-        { pid: opponentOf(pid), event: "anySpiritAttacked" as const, info: attacked },
-        ...exhaustedEvents(pid, inst),
-    ]
-    for (const ev of events) {
-        // バースト判定（EventBurstCheck）にはアタックしたスピリットを target として載せる。
-        // バースト条件の targetBpAtLeast 等が ctx.targetInstanceId から読むため、載せ忘れると条件が常に不成立になる（#776）。
-        // なお fireFieldEventTriggers 側へは渡さない：観測効果の対象解決の前提が変わり、既存の選択フローが壊れるため
-        const targetId = ev.event === "anySpiritAttacked" ? inst.instanceId : undefined
-        fireFieldEventTriggers(state, ev.pid, ev.event, { pid, inst }, colors, undefined, undefined, ev.info, undefined, undefined, undefined, undefined, items)
-        checks.push({ pid: ev.pid, event: ev.event, subject: { pid, cardId: inst.cardId }, colors, info: ev.info, ...(targetId !== undefined ? { targetInstanceId: targetId } : {}) })
+    const items = collectAttackTriggers(state, pid, inst, directed, checks)
+    // 1つ解決するたびに集め直す（#1090）。すでに出た効果は firedKeys で二度出さず、
+    // 宣言時点でフィールドに無かったカードの効果は足さない
+    const recollect: TriggerRecollect = {
+        kind: "attack",
+        attackerPid: pid,
+        attackerInstanceId: inst.instanceId,
+        directed,
+        firedKeys: items.flatMap((i) => (i.firedKey !== undefined ? [i.firedKey] : [])),
+        presentAtDeclare: presentAtDeclare(state),
     }
     resolveInOrder(state, items, {
         skip: (i) => i.skip?.() === true,
         resolve: (i) => i.run(),
         frame: (i) => i.frame,
         askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+        recollect: { data: recollect, collectNew: () => recollectNewTriggers(state, recollect) },
     })
     if (state.winner) return
     if (state.pendingChoice) {

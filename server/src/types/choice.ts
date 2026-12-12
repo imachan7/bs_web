@@ -12,6 +12,31 @@ export type MagicUsedDecision = {
     opponent: { key: string; label: string; frame: Extract<ResumeFrame, { kind: "action" }> }[]
 }
 
+// アタック時・ブロック時の効果を1つ解決するたびに集め直す（#1090。確定規則：先の効果で Lv が
+// 上がって新しく条件を満たした効果も、残りと一緒に順番の候補に入る。一度出た効果は二度出ない）。
+// 集め直しに要るのは「どの宣言の列か」と「すでに出た効果」だけなので、個体の実体参照は持たず
+// instanceId で運び、集め直す時点で場から引き直す（場を離れていたら集め直さない）
+export type TriggerRecollect = {
+    kind: "attack" | "block"
+    attackerPid: PlayerId
+    attackerInstanceId: string
+    blockerPid?: PlayerId // block のとき。ブロッカーの持ち主（強制ブロックではアタッカー側のこともある）
+    blockerInstanceId?: string // block のとき。ブロッカー無しで確定した場合は無い
+    directed: boolean // 指定アタック（『バトル時』の集め方が変わる）
+    exhaustedInstanceIds?: string[] // block のとき。ブロック宣言で疲労した個体（追加ブロッカーを含む）
+    // すでに出た効果の識別子（発生源の instanceId と効果エントリ id の組＝CollectedTrigger.firedKey）。
+    // グループ化の key はカード単位なので別に持つ
+    firedKeys: string[]
+    // 宣言の時点でフィールドにあった instanceId（両プレイヤー、合体中のブレイヴはブレイヴ自身）。
+    // 集め直しで足すのはこの中のカードの効果だけ。宣言後にフィールド外から出たカード
+    // （直接合体させたブレイヴ等）の『アタック時』『ブロック時』効果はそのアタックでは出ない
+    // （2026-12-12 ユーザー提供の裁定）
+    presentAtDeclare: string[]
+    // 1グループ以上解決し終えた後の再開かどうか。宣言直後の最初の再開では集め直さない
+    // （まだ何も解決しておらず、新しく条件を満たすものは無い）
+    afterResolve?: true
+}
+
 export type EventBurstCheck = {
     pid: PlayerId
     event: FieldEvent
@@ -478,6 +503,11 @@ export type ResumeFrame =
           // **グループは「カード単位」**。同じカードの複数エントリは「ドロー後、〜する」のように
           // テキストで順序が決まっているので、まとめて1つの選択肢として扱い、中は元の順で解決する
           groups: { label: string; frames: ResumeFrame[] }[]
+          // アタック時・ブロック時の列だけ付く（#1090）。1グループ解決するたびに集め直すための材料。
+          // 既存の欄（groups の frames）からは「どのアタック／ブロックの列か」「すでに出た効果はどれか」を
+          // 復元できない（frames は解決用に変換済みで、条件を満たさず出なかった効果の情報を持たない）ため、
+          // この欄で運ぶ
+          recollect?: TriggerRecollect
       }
     | {
           // 【転召】の対象選択で中断した召喚の続き。

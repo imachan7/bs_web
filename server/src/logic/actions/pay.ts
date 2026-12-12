@@ -15,7 +15,7 @@ import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, resolve
 import { revertDestroyGroupUsage, revertOncePerTurn } from "../triggers"
 import { isOnceUsed, markOnceUsed } from "../oncePerTurn"
 import { levelStillMet } from "../levelRecheck"
-import { canExhaustNexus, costPayPlan, payCost } from "../EffectModules"
+import { canExhaustNexus, costPayPlan, payAutoPlan } from "../EffectModules"
 import { currentLevel } from "../GameState"
 import { burstTenshoUnpayable } from "../keywords/tensho"
 import { suspend } from "../GameState"
@@ -272,7 +272,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             return canPayResolve(state, owner, self, a, srcColors, srcType, eventTarget)
         })
     },
-    soulCoreToTrash: (state, owner, self, action) => action.type === "soulCoreToTrash" && soulCoreToTrashAllowed(state.players[owner].soulCore, action.from, self?.instanceId),
+    soulCoreToTrash: (state, owner, self, action) => action.type === "soulCoreToTrash" && soulCoreToTrashAllowed(state.players[owner].soulCore, action.from, self?.instanceId, self),
     // combineOwnBrave：合体させられるブレイヴと合体先の組が1つでもあること
     // （ブレイヴの候補はハンドラと同じ combineOwnBraveCandidates で見る）。
     // hostSelf は発生源自身への合体だけを見る。通常形はブレイヴごとに合体先候補があるか
@@ -914,7 +914,7 @@ function oncePayEffectId(cardIds: string[], action: Extract<EffectAction, { type
 }
 
 const payHandler: ActionHandler<"pay"> = (ctx, action) => {
-    const { state, owner, self, srcColors, srcType, sourceName } = ctx
+    const { state, owner, self, srcColors, srcType, sourceName, sourceCardId } = ctx
     // 「そのスピリット」＝イベント対象は then にだけ渡す（cost は自分の場から払うもの）。確認で止まると ctx から落ちるので行動に持たせる
     const kyoshuAlt = kyoshuSelfPayable(state, owner, action)
     const paidMode = needsPaidSpirit(action.then)
@@ -977,7 +977,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             : action.cost.type === "revealOpen"
             ? `${sourceName}：デッキをオープンしますか？`
             : `${sourceName}：コストを支払って効果を発揮しますか？`
-        requestActivationConfirm(state, owner, prompt, resume, self, action.onceRevert)
+        requestActivationConfirm(state, owner, prompt, resume, self, action.onceRevert, { sourceCardId })
         return
     }
     const verdict = judge()
@@ -1049,7 +1049,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
                 fizzle(unpayableLine(sourceName, UNPAYABLE_REASONS.removeCores ?? "コアが足りない"))
                 return
             }
-            payCost(state, owner, need, plan.paySources, 0, plan.soulFromReserve)
+            payAutoPlan(state, owner, need, 0, plan)
             log(state, `${sourceName}：${need}コストを支払った。`)
             tollCovered = true
         }

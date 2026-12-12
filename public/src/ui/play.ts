@@ -10,7 +10,7 @@ import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } fro
 import { blockPayCost } from "../../../shared/block"
 import { magicTimingChoosable, magicUseTiming } from "../../../shared/magicTiming"
 import { toggleDiscardPay, startChoicePaying, assignPayCore } from "./payInput"
-import { fillFromReserve } from "./payStages"
+import { fillFromReserve, initStagedPay } from "./payStages"
 import { stepCoreAlloc } from "./coreAllocSheet"
 import { stepSpreadPlan } from "./coreSpreadDock"
 import { view, ui, send, rerender, opponentOf } from "../main"
@@ -310,7 +310,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     ui.altSummonSelect = null
     ui.exReductionSelect = null
     ui.soulCoreOnlySelect = null
-    ui.magicTimingSelect = null
+    ui.magicConfirm = null
     ui.soulSwapSelect = null
     ui.combineBrave = null
     ui.paying = { 
@@ -341,16 +341,11 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     // waiver配置（[ソウルコア]1個のみでLv2）を選んだときは[ソウルコア]の使い方を「維持コア」に
     // 固定して支払いモードに入る（3択トグルで「使わない」に変えれば通常のLv1配置に戻る）
     if (soulWaiver === true && soulInReserve) ui.paying.placeSoulCore = true
-    // 召喚・配置は①コスト→②置くコアの2段で払う（マジックは従来の画面）。Lv／置く数は通常の召喚・配置だけ②で選べる
-    if (card.type === "spirit" || card.type === "nexus" || card.type === "brave") {
-        ui.paying.step = payingStageNeeds(view, ui.paying).cost > 0 || altAvailable ? "cost" : "place"
-        ui.paying.costAssigned = {}
-        ui.paying.costReserve = 0
-        ui.paying.placeReserve = 0
-        if (substituteInstanceId === undefined && braveTargetInstanceId === undefined && soulWaiver !== true && card.type !== "brave") ui.paying.levelChoosable = true
-        // 自動でリザーブだけで払えるときは、最小の置き方まで埋めて②から始める（押すのは「召喚」1回。増やすなら②で足す）
-        if (chooseInSheet && view) fillFromReserve(view, ui.paying)
-    }
+    // 召喚・配置・マジックすべて同じ支払いシート（payStages.ts）で払う。Lv／置く数は通常の召喚・配置だけ②で選べる
+    const levelChoosable = (card.type === "spirit" || card.type === "nexus") && substituteInstanceId === undefined && braveTargetInstanceId === undefined && soulWaiver !== true
+    initStagedPay(view, ui.paying, { forceCostStage: altAvailable, levelChoosable })
+    // 自動でリザーブだけで払えるときは、最小の置き方まで埋めて②から始める（押すのは「召喚」1回。増やすなら②で足す）
+    if (chooseInSheet && view) fillFromReserve(view, ui.paying)
     rerender()
 }
 
@@ -407,11 +402,12 @@ export function onHandBurstEffectClick(handIndex: number): void {
     ui.altSummonSelect = null
     ui.exReductionSelect = null
     ui.soulCoreOnlySelect = null
-    ui.magicTimingSelect = null
+    ui.magicConfirm = null
     ui.soulSwapSelect = null
     ui.combineBrave = null
     ui.paying = { handIndex, forHandBurst: true, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
     if (soulInReserve && player.reserve - 1 === cost - 1) ui.paying.useSoulCore = true
+    initStagedPay(view, ui.paying)
     rerender()
 }
 
@@ -425,6 +421,7 @@ function openBraveSummonSelect(handIndex: number, cardId: string): void {
     ui.battleSwapSummon = null
     ui.altSummonSelect = null
     ui.exReductionSelect = null
+    ui.magicConfirm = null
     ui.braveSummonSelect = {
         handIndex,
         cardId,
@@ -468,6 +465,7 @@ export function onHandClick(handIndex: number): void {
             return
         }
         if (card.type === "spirit") {
+            ui.magicConfirm = null
             // 代替召喚（BS10-058）を持つカードは、通常召喚と代替召喚のどちらで出すか選ばせる
             const alt = canAltSummonFromHand(view, view.you, handIndex)
             if (alt.ok) {
@@ -486,6 +484,7 @@ export function onHandClick(handIndex: number): void {
             return
         }
         if (card.type === "nexus" || card.type === "ultimate") {
+            ui.magicConfirm = null
             tryPlay(handIndex, card, undefined)
             return
         }
@@ -524,15 +523,21 @@ export function onHandClick(handIndex: number): void {
         }
     }
 
+    // 手札のマジックは確認欄を挟んでから使う。確認欄の「使う」またはスマホのドックから進む
     if (card.type === "magic" && (myMainFree || (inFlash && card.flash))) {
         ui.magicTiming = null
-        // メインステップではメイン効果とフラッシュ効果のどちらを使うかを選ばせる
-        if (!inFlash && magicTimingChoosable(card)) {
-            ui.magicTimingSelect = { handIndex, cardId }
-            rerender()
-            return
-        }
-        startMagic(handIndex, card, magicUseTiming(card, inFlash) ?? "flash")
+        ui.targeting = null
+        ui.braveSummonSelect = null
+        ui.altSummonSelect = null
+        ui.battleSwapSummon = null
+        ui.exReductionSelect = null
+        ui.soulCoreOnlySelect = null
+        ui.abilitySelect = null
+        ui.combineBrave = null
+        ui.burstResetConfirm = null
+        ui.magicConfirm = { handIndex, cardId, choosable: !inFlash && magicTimingChoosable(card), inFlash }
+        rerender()
+        return
     }
 }
 
@@ -654,6 +659,7 @@ export function onMySpiritClick(instanceId: string): void {
         const soulSelectable = me.soulCore !== null && me.soulCore.zone !== "trash"
         if (need > 0 && (soulSelectable || !(ui.payMode === "auto" && me.reserve >= need))) {
             ui.paying = { handIndex: -1, forBlock: { instanceId, need }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
+            initStagedPay(view, ui.paying)
             rerender()
             return
         }
@@ -694,6 +700,7 @@ export function sendAttack(instanceId: string, targetSpiritInstanceId?: string):
         const soulSelectable = me.soulCore !== null && me.soulCore.zone !== "trash"
         if (soulSelectable || !(ui.payMode === "auto" && me.reserve >= need)) {
             ui.paying = { handIndex: -1, forAttack: { instanceId, need, ...(targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId } : {}) }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
+            initStagedPay(view, ui.paying)
             rerender()
             return
         }

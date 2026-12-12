@@ -3,7 +3,7 @@
 // 断りのない「コストを支払う」なので、リザーブだけでなくスピリットのコアからも払える（COST_MODEL §12）
 import type { EffectAction, GameState, PlayerId } from "../../type"
 import { getCard, log } from "../GameState"
-import { costPayPlan, payCost, resolveAction } from "../EffectModules"
+import { costPayPlan, payAutoPlan, resolveAction } from "../EffectModules"
 import { askCostPay } from "../summonSurcharge"
 import { markPayConfirmed } from "../actions/pay"
 import { magicEffectiveColors } from "../../../../shared/cost"
@@ -44,7 +44,7 @@ export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId:
         state.pendingChoice!.effectSource = { type: "magic", colors, ...(usedVia !== undefined ? { usedVia } : {}) }
         return
     }
-    payCost(state, pid, cost, plan.paySources, 0, plan.soulFromReserve)
+    payAutoPlan(state, pid, cost, 0, plan)
     log(state, `${state.players[pid].name}は${card.name}のコスト${String(cost)}を支払った。`)
     resolveAction(state, pid, null, run, undefined, colors, "magic", undefined, undefined, cardId, undefined, undefined, undefined, usedVia)
 }

@@ -44,6 +44,7 @@ import {
     requestActivationConfirm,
     autoPayPlan,
     costPayPlan,
+    payAutoPlan,
     payCost,
 } from "./EffectModules"
 import { validatePaySources } from "./RuleValidator"
@@ -356,7 +357,8 @@ function resolveChoiceInner(
         const invalid = validatePaySources(state, info.pid, info.need, plan.paySources, plan.soulFromReserve)
         if (invalid) return invalid
         state.pendingChoice = null
-        payCost(state, info.pid, info.need, plan.paySources, 0, plan.soulFromReserve)
+        if (paySources === undefined && !soul) payAutoPlan(state, info.pid, info.need, 0, plan)
+        else payCost(state, info.pid, info.need, plan.paySources, 0, plan.soulFromReserve)
         log(state, `${getCard(info.targetCardId).name}の【迷彩】：${state.players[info.pid].name}は${info.need}コストを支払った。`)
         state.meisaiPaidFor = info.targetInstanceId
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
@@ -389,7 +391,11 @@ function resolveChoiceInner(
         const invalid = validatePaySources(state, info.pid, info.need + keep, plan.paySources, plan.soulFromReserve)
         if (invalid) return invalid
         state.pendingChoice = null
-        const placed = payCost(state, info.pid, info.need, plan.paySources, keep, plan.soulFromReserve)
+        // 自動の計画（summonPayPlan）で払うときは、リザーブの[ソウルコア]をコストに使わず
+        // 維持コア用にリザーブへ残す（続きの召喚が個体へ置く。payAutoPlan）
+        const placed = auto !== null && info.keep !== undefined
+            ? payAutoPlan(state, info.pid, info.need, keep, auto).placedFromField
+            : payCost(state, info.pid, info.need, plan.paySources, keep, plan.soulFromReserve)
         state.players[info.pid].reserve += placed
         if (info.need > 0) log(state, info.surcharge ? `${state.players[info.pid].name}：${getCard(info.sourceCardId).name}のために${info.need}コスト余分に支払った。` : `${getCard(info.sourceCardId).name}：${info.need}コストを支払った。`)
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
@@ -877,6 +883,9 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     const frameSelf = frame.selfInstanceId
         ? findInstanceAnywhere(state, frame.selfInstanceId) ?? null
         : null
+    // 発生源は個体が今も居るなら、その個体の今の色で判定する（#579。集めた時点の色は使わない）
+    const srcInst = frame.sourceInstanceId !== undefined ? findInstanceAnywhere(state, frame.sourceInstanceId) : undefined
+    const srcColors = srcInst ? instColors(srcInst) : frame.sourceColors
     // optional な誘発の残りは、解決ではなく**発動確認から**再開する
     if (frame.confirmPrompt !== undefined) {
         // 断ったら「同時破壊につき1回」の消費を戻す（次の破壊誘発元の項目で、もう一度確認できる）。
@@ -894,6 +903,14 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
                     : frame.groupOnce !== undefined
                       ? frame.levelRecheck
                       : undefined),
+            // フレームが運ぶ発生源（持ち主カード・対象・色・種別）を、直接解決する経路と同じく確認へ渡す（#1099）
+            {
+                targetInstanceId: frame.targetInstanceId,
+                sourceColors: srcColors,
+                sourceType: frame.sourceType,
+                sourceCardId: frame.sourceCardId,
+                sourceInstanceId: frame.sourceInstanceId,
+            },
         )
         return
     }
@@ -903,9 +920,6 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     else delete state.resumeBurst
     if (frame.effectId !== undefined) state.resumeEffectId = frame.effectId
     else delete state.resumeEffectId
-    // 発生源は個体が今も居るなら、その個体の今の色で判定する（#579。集めた時点の色は使わない）
-    const srcInst = frame.sourceInstanceId !== undefined ? findInstanceAnywhere(state, frame.sourceInstanceId) : undefined
-    const srcColors = srcInst ? instColors(srcInst) : frame.sourceColors
     resolveAction(
         state,
         frame.actorPid ?? pid,

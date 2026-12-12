@@ -619,6 +619,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `voidCoreToOwnTrash`（fn）：ボイドからコアcount個を直接、持ち主のトラッシュに置く。スピリット上のコアを取り除く処理ではないので checkExhaustOnCoreChange は呼ばない
 - `sweepLevelCostDepletion`（fn）：維持コア（Lv1に必要なコア数。Lvコスト上昇・Lv1コスト固定を反映した今の値）を下回った個体を、
 - `payCost`（fn）：コストと「置くコア」をまとめて支払う。paySources（フィールド上のコア）から取ったぶんは**先にコストへ充当し、余りを置くコアへ回す**。
+- `payAutoPlan`（fn）：自動の計画（summonPayPlan 等）でコストと置くコアを払う共通の入口。
 - `findSpiritAny`（fn）
 - `applyMagicBuffBonus`（fn）：マジックによる BP バフ（timedEffect の bp）が対象に適用された直後にフックし、条件を満たせば magicBuffBonus 分の BP+ を追加する。
 - `countEffectCounter`（fn）：selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ集計。数える側の基準：
@@ -668,6 +669,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `requestTrashReturn`（fn）：トラッシュのカードを「手札に戻せる」（任意）。持ち主に確認する（非対話なら戻す）。
 - `returnTrashCardToHand`（fn）：選択待ちをはさむ間にトラッシュから無くなっていたら何もしない
 - `resolveInOrder`（fn）：複数の効果／アクションを**順に解決する**共通形（docs/design/RESUME_STACK.md §9）。
+- `recollectNewTriggers`（fn）：アタック時・ブロック時の列を集め直し、まだ出ていない効果だけを返す（#1090）。
 - `resumeTriggerBatch`（fn）：誘発バッチの再開：残りが2件以上ならターンプレイヤーに解決順を聞き、
 - `resolveBattleEndActions`（fn）：atBattleEnd の予約（BS24-103）を解決する。バトル終了時の効果は固定の順番
 - `resolveBattleResolveActions`（fn）：atBattleResolve の予約（BS25-X05）を解決する。バトル解決の先頭（BP を比べる前・ライフを減らす前）に呼ぶ
@@ -880,7 +882,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/attackDeclared.ts
 
-- `resolveAttackDeclared`（fn）：directed：指定アタック。『バトル時』は相手が決まるブロック確定時に発火するので、ここでは積まない
+- `collectAttackTriggers`（fn）：アタック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
+- `resolveAttackDeclared`（fn）
 
 ## server/src/logic/battleEndDestroy.ts
 
@@ -904,7 +907,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/blockDeclared.ts
 
 - `CollectedTrigger`（型）：収集モードで fireTrigger／fireFieldEventTriggers が積む1件。run は非対話時にその場で解決する用、
+- `collectBlockTriggers`（fn）：ブロック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
 - `resolveBlockDeclared`（fn）：非対話（テスト・AI）では収集順＝従来の発火順で解決する（ブロッカーの疲労による誘発が先頭）。
+- `presentAtDeclare`（fn）：宣言の時点でフィールドにあった instanceId（両プレイヤー。合体中のブレイヴはブレイヴ自身、
 
 ## server/src/logic/bounceGate.ts
 
@@ -1603,7 +1608,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `surchargeOwed`（fn）：batch＝1つの効果で複数体を同時に召喚している（召喚は1回なので余分も1回）。単発の召喚は毎回払う。
 - `canPayFreeSummonSurcharge`（fn）：余分に加えて、続けて置くコア（extraNeeded）も賄えるか。余分が無いときは従来どおりリザーブだけで見る
 - `payVoidToll`（fn）：召喚するカードに掛かるボイドの通行料を払う（リザーブから引くだけ。トラッシュには数えない）。払えなければ何もせず false。
-- `payFreeSummonSurchargeKeeping`（fn）：余分を払い、置くコア（maintain）のうちフィールドのコアで賄えた数を返す（呼び出し側はリザーブから maintain - 戻り値 を引く）。
+- `payFreeSummonSurchargeKeeping`（fn）：余分を払い、置くコア（maintain）のうちフィールドのコアで賄えた数と、
 - `payFreeSummonSurcharge`（fn）：払えたら true（置くコアは考えない。余分が無い・同じ召喚で払済みも true）。払えないときは何も動かさず false
 - `askCostPay`（fn）：対話中で支払い元を選べる場面なら、コストの支払い待ち（effectCostPay）を立てて true を返す。
 - `askSurchargePay`（fn）：無償召喚の余分の支払い待ち。resume には余分を払い済みとして扱う続きを渡す
@@ -1790,6 +1795,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/choice.ts
 
 - `MagicUsedDecision`（型）：バースト判定1回ぶん（fireBurstOnEvent の引数そのまま。再開スタックに載せるので実体参照を持たない）
+- `TriggerRecollect`（型）：アタック時・ブロック時の効果を1つ解決するたびに集め直す（#1090。確定規則：先の効果で Lv が
 - `EventBurstCheck`（型）
 - `DeclaredBurst`（型）：発動を宣言したバースト（BURST.md §1.4「宣言と適用は別の時点」）。適用は applyDeclaredBursts が、以降に解決する効果が無くなってから行う。
 - `PendingChoice`（型）：効果解決中のプレイヤー選択（v1は対象選択のみ）。resolveAction が候補2件以上のときに
@@ -2156,11 +2162,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/ui/effectNotice.ts
 
+- `NoticeKind`（型）
+- `NoticeInput`（型）
 - `effectBodyText`（fn）：見出し行から次の見出し行の手前までの本文。見出し行は Lv1･Lv2『…』／【合体時】Lv2『…』のように行頭が見出しの形
-- `clearEffectNotice`（fn）：通知の再生（renderer.ts）が次の通知へ移るとき、この帯を消す
-- `setNoticeSkip`（fn）
-- `showEffectEvent`（fn）：効果の通知を、待たせずにいま出す（再生の順番は renderer.ts が決める）
-- `syncEffectNotice`（fn）：描画のたびに呼ぶ。新しい出来事を並べ、選び終わっていれば消し、発生源のカードを光らせ直す（描き直しで class が落ちるため）
+- `clearEffectNotice`（fn）
+- `enqueueNotices`（fn）
+- `syncEffectNotice`（fn）：描画のたびに呼ぶ。ステップが進んだ古い通知は画面とキューから即座に外し、発生源のカードが場にいるときだけ光らせ直す
 
 ## public/src/ui/fieldCard.ts
 
@@ -2234,6 +2241,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/ui/payStages.ts
 
 - `installPayStages`（fn）
+- `initStagedPay`（fn）：すべての手動支払いを支払いシート（pay-sheet）で開くための初期化
+- `reservePayableNow`（fn）：初期描画（mat.ts / infoPanels.ts）と部分更新（updatePayUi）で共有するリザーブの支払い可否判定
 - `effectSummonSheet`（fn）：効果による召喚・配置の支払いを2段の画面で開く。②の置く数は index 番目から始める
 - `openEffectSummonPay`（fn）
 - `openEffectSummonScreen`（fn）：効果による召喚・配置で置く数を聞かれたら、−／＋ だけの画面でなく、手札からの召喚と同じ支払いの画面で開く
@@ -2241,6 +2250,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `openBravePay`（fn）：ブレイヴを残す（BRAVE.md §6.3）・分離（§6.4）の置くコアも、召喚と同じ支払いの画面で払う（コストが無いので②だけ）。
 - `fillFromReserve`（fn）：自動でリザーブだけで払えるときに、最小の置き方までリザーブで埋めて②から始める（play.tryPlay から）
 - `onPaySoulCoreToggle`（fn）
+- `updatePayUi`（fn）
+- `assignPayReserve`（fn）：盤面のリザーブをクリックしたときの入口（main.ts から呼ぶ）
 - `assignPayStageCore`（fn）：フィールドの個体を押したときの入口（payInput.assignPayCore から呼ぶ）
 - `onPayStageClick`（fn）
 - `payStageHeading`（fn）
@@ -2252,6 +2263,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `spendableNormals`（fn）：1個体から支払いに使える通常コアの数。[ソウルコア]（専用ボタンで払う）と、コアの下限（GameView.costSpendable。#743）で取れないぶんを除く
 - `payingIsCostOnly`（fn）：コストだけの支払い（ブロックの追加コスト・【迷彩】）。置くコアが無いので[ソウルコア]は「コストに使う」だけ選べる
 - `payingStageNeeds`（fn）：支払いモードで満たすべきコア数を、コスト（①）と置くコア（②）に分けて返す。
+- `PaySourceSplit`（型）：支払い元ごとのコア内訳（通常コアと[ソウルコア]を分けて持つ。将来[ソウルコア]が稼働したときにバッジを足せる形）
+- `paySourceSplitOf`（fn）
 - `payingNeed`（fn）：支払いモードで満たすべき合計コア数（フィールド割り当て＋リザーブの合計がこれに達すれば送信可能）
 - `payingStageFilled`（fn）：2段の画面で、その段にいま積んである数（リザーブ・フィールド・[ソウルコア]）。
 - `payingRemaining`（fn）：支払いモードでの残り不足コア数（0なら送信可能）

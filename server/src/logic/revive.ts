@@ -30,7 +30,7 @@ import { detachBravesOnLeave, detachBravesOnLeaveFree, returnCombinedBraveToHand
 import { unpayableLine } from "./actions/pay"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { removeFromField } from "./leaveField"
-import { soulCoreLeavesField } from "./soulCore"
+import { placeSoulCoreOnSummoned, soulCoreLeavesField } from "./soulCore"
 
 import { handGainDenial } from "./handGate"
 import {
@@ -65,6 +65,7 @@ import {
 
 import {
     autoPayPlan,
+    payAutoPlan,
     payCost,
     canExhaustNexus,
     exhaustNexus,
@@ -550,9 +551,10 @@ export function applyFushiSummon(
     if (takeFromTrash(state, info.pid, index, "effect") === null) return
     payVoidToll(state, info.pid, card)
     let placedFromField = 0
+    let soulMaintain = false
     if (!prepaid) {
         const plan = summonPayPlan(state, info.pid, cost + maintain)!
-        placedFromField = payCost(state, info.pid, cost, plan.paySources, maintain, plan.soulFromReserve)
+        ;({ placedFromField, soulMaintain } = payAutoPlan(state, info.pid, cost, maintain, plan))
     }
     if (freeNexus) {
         exhaustSpirit(state, info.pid, freeNexus)
@@ -564,8 +566,9 @@ export function applyFushiSummon(
         if (freeIndex !== -1) state.timedEffects.splice(freeIndex, 1)
     }
     // 維持コアはリザーブからスピリットの上へ（無償召喚でも通常どおり要る）
-    player.reserve -= maintain - placedFromField
+    player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
     const inst = createSummoned(state, info.pid, info.cardId, maintain)
+    if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (freeNexus) inst.noOnSummon = true
     player.field.spirits.push(inst)
     log(
@@ -646,16 +649,18 @@ export function applySpiritMillFreeSummon(
     }
     // 待ちで払い済みのときも、通行料はここでリザーブから払う（待ちが置くコアと一緒に取り置いてある）
     if (prepaid) payVoidToll(state, info.pid, card)
-    const placed = prepaid ? 0 : payFreeSummonSurchargeKeeping(state, info.pid, card, false, maintain)
-    if (placed === null) {
+    const paid = prepaid ? { placedFromField: 0, soulMaintain: false } : payFreeSummonSurchargeKeeping(state, info.pid, card, false, maintain)
+    if (paid === null) {
         log(state, `${card.name}：転召の祭壇などの余分のコストを払えず、召喚できなかった。`)
         return
     }
+    const { placedFromField: placed, soulMaintain } = paid
     if (takeFromTrash(state, info.pid, index, "effect") === null) return
     // 召喚コストは無料だが、Lv1 に要るコアは通常の召喚と同じくリザーブから置く（フィールドのコアで賄えたぶんは除く）
-    const cores = Math.min(maintain - placed, player.reserve) + placed
-    player.reserve -= cores - placed
+    const cores = soulMaintain ? maintain : Math.min(maintain - placed, player.reserve) + placed
+    player.reserve -= cores - placed - (soulMaintain ? 1 : 0)
     const inst = createSummoned(state, info.pid, info.cardId, cores)
+    if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     player.field.spirits.push(inst)
     log(state, `${player.name}は${card.name}をコストを支払わずに召喚した。`)
     if (!state.winner) resolveTensho(state, info.pid, inst, false, true)

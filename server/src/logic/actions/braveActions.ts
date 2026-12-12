@@ -284,7 +284,7 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
 // 「このスピリット」は発揮する側（self）を指すため、借りた効果はselfのレベルで判定しselfへ渡す
 // （docs/design/BRAVE.md §12。2026-09-07/08 ユーザー確認）
 const borrowCombinedAttackEffectHandler: ActionHandler<"borrowCombinedAttackEffect"> = (ctx, action) => {
-    const { state, owner, self, sourceName, targetInstanceId, chosenOption } = ctx
+    const { state, owner, self, sourceName, sourceCardId, targetInstanceId, chosenOption } = ctx
     if (!self) {
         log(state, `${sourceName}：発揮する対象がいなかった。`)
         return
@@ -346,7 +346,7 @@ const borrowCombinedAttackEffectHandler: ActionHandler<"borrowCombinedAttackEffe
     // 「発揮できる」は確認式（SEMANTICS_AUDIT §3 の一般則）。借りる元があるときだけ、選ぶ前に1回聞く
     // 自身しか候補が無い（借りても何も起きない）ときは聞かない
     if (state.interactiveTargets && !action.confirmed && effectiveCandidates.some((c) => !isSelfBorrow(c))) {
-        requestActivationConfirm(state, owner, `${sourceName}：『合体アタック時』効果を借りて発揮しますか？`, { type: "borrowCombinedAttackEffect", confirmed: true }, self)
+        requestActivationConfirm(state, owner, `${sourceName}：『合体アタック時』効果を借りて発揮しますか？`, { type: "borrowCombinedAttackEffect", confirmed: true }, self, undefined, { sourceCardId })
         return
     }
     const fire = (chosen: Candidate): void => {

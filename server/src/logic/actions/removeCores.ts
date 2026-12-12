@@ -109,12 +109,14 @@ function depositTo(state: GameState, pid: PlayerId, to: Dest, amount: number, la
 
 // 相手の効果でスピリットからリザーブ／トラッシュへ移すとき、[ソウルコア]を含めるかを持ち主に聞く（§1.3・2026-10-05 確定）。
 // 答えは action.soulAnswers に溜める。resume は「この個体の続きから」解決し直すアクション
-function soulFor(ctx: ActionCtx, resume0: RemoveCoresAction, pid: PlayerId, inst: CardInstance, to: Dest): boolean | "asked" {
+function soulFor(ctx: ActionCtx, resume0: RemoveCoresAction, pid: PlayerId, inst: CardInstance, to: Dest, amount: number): boolean | "asked" {
     const resume = continueWith(ctx, resume0)
     if (to !== "reserve" && to !== "trash") return false
     if (!battlers(ctx.state.players[pid]).includes(inst)) return false
     const answered = resume.soulAnswers?.[inst.instanceId]
     if (answered !== undefined) return answered
+    // 全部取る・通常コアだけでは足りない数は必ず含むので聞かない（SOULCORE.md §5）
+    if (amount > normalCoresOn(ctx.state.players[pid], inst)) return true
     return soulCoreInclusionDecision(ctx.state, ctx.owner, pid, inst, to, resume, ctx.self, ctx.sourceName, ctx.chosenOption)
 }
 
@@ -223,7 +225,7 @@ function applyToIndividual(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, am
         noteEmptied(ctx, pid, inst, before)
         return
     }
-    const taken = Math.min(amount, inst.cores)
+    const taken = Math.min(amount, to === "void" || to === "life" ? normalCoresOn(state.players[pid], inst) : inst.cores)
     inst.cores -= taken
     depositTo(state, pid, to, taken, `${getCard(inst.cardId).name}（ネクサス）`)
 }
@@ -294,11 +296,13 @@ export function removeCoresAchievableCountForPay(
         return canPayLife(state, lifeCostQuery(owner, countSpec, self)) ? state.players[owner].life : 0
     }
 
+    const toVoidOrLife = action.to === "void" || action.to === "life"
     if (defaultTarget(action) === "self") {
         if (!self) return 0
         const own = state.players[owner]
         if (!battlers(own).includes(self) && !own.field.nexuses.includes(self)) return 0
-        return amountFor(self, countSpec, action.leaveAtLeast)
+        const amount = amountFor(self, countSpec, action.leaveAtLeast)
+        return toVoidOrLife ? Math.min(amount, normalCoresOn(own, self)) : amount
     }
 
     const from = action.from ?? ["spirit"]
@@ -309,20 +313,20 @@ export function removeCoresAchievableCountForPay(
     let zones = 0
     for (const pid of pids) {
         const player = state.players[pid]
-        if (from.includes("reserve")) zones += player.reserve
-        if (from.includes("trash")) zones += player.trashCores
+        if (from.includes("reserve")) zones += toVoidOrLife ? normalReserveOf(player) : player.reserve
+        if (from.includes("trash")) zones += toVoidOrLife ? normalTrashOf(player) : player.trashCores
         if (takesSpirits(from)) {
             for (const s of spiritsIn(player, from)) {
                 if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
                 if (!canTakeCoresFrom(state, pid, s, owner, srcColors, srcType)) continue
                 const allowed = coreRemovalAllowed(state, { ownerPid: pid, target: s, amount: s.cores, cause: "effect", actorPid: owner, sourceType: srcType, ...(action.to === "trash" || action.to === "void" || action.to === "life" ? {} : { toReserve: true as const }) })
-                perInst.push(Math.max(0, Math.min(allowed, s.cores - (action.leaveAtLeast ?? 0))))
+                perInst.push(Math.max(0, Math.min(allowed, s.cores - (action.leaveAtLeast ?? 0), ...(toVoidOrLife ? [normalCoresOn(player, s)] : []))))
             }
         }
         if (takesNexuses(from)) {
             for (const n of player.field.nexuses) {
                 if (!matchesTarget(state, pid, n, filter, self?.instanceId)) continue
-                perInst.push(n.cores)
+                perInst.push(toVoidOrLife ? normalCoresOn(player, n) : n.cores)
             }
         }
     }
@@ -379,7 +383,7 @@ const resolveEventTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => 
     if (floorPay === "asked") return
     const vanishPay = floorPay === true ? undefined : vanishPayFor(ctx, action, found.pid, found.inst, amount)
     if (vanishPay === "asked") return
-    const soul = soulFor(ctx, action, found.pid, found.inst, to)
+    const soul = soulFor(ctx, action, found.pid, found.inst, to, amount)
     if (soul === "asked") return
     applyToIndividual(ctx, found.pid, found.inst, amount, to, soul, floorPay === true, vanishPay)
 }
@@ -444,7 +448,7 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         if (amount > 0 && floorPayFor(ctx, action, pid, inst, amount) !== true && vanishPayFor(ctx, action, pid, inst, amount) === "asked") return
     }
     for (const { pid, inst } of settledList) {
-        if (amountFor(inst, count, action.leaveAtLeast) > 0 && soulFor(ctx, action, pid, inst, to) === "asked") return
+        if (amountFor(inst, count, action.leaveAtLeast) > 0 && soulFor(ctx, action, pid, inst, to, amountFor(inst, count, action.leaveAtLeast)) === "asked") return
     }
     for (const { pid, inst } of settledList) {
         const amount = amountFor(inst, count, action.leaveAtLeast)
@@ -452,7 +456,7 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         const floorPay = floorPayFor(ctx, action, pid, inst, amount) === true
         const vanishPay = floorPay ? undefined : vanishPayFor(ctx, action, pid, inst, amount)
         if (vanishPay === "asked") return
-        applyToIndividual(ctx, pid, inst, amount, to, soulFor(ctx, action, pid, inst, to) === true, floorPay, vanishPay)
+        applyToIndividual(ctx, pid, inst, amount, to, soulFor(ctx, action, pid, inst, to, amount) === true, floorPay, vanishPay)
     }
 }
 
@@ -540,7 +544,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         if (floorPay === "asked") return true
         const vanishPay = floorPay === true ? undefined : vanishPayFor(ctx, resume, pid, inst, amount)
         if (vanishPay === "asked") return true
-        const soul = soulFor(ctx, resume, pid, inst, to)
+        const soul = soulFor(ctx, resume, pid, inst, to, amount)
         if (soul === "asked") return true
         applyToIndividual(ctx, pid, inst, amount, to, soul, floorPay === true, vanishPay)
         return false
@@ -661,7 +665,9 @@ function spreadSpiritRemovable(ctx: ActionCtx, pid: PlayerId, s: CardInstance, l
         ...(to === "reserve" ? { toReserve: true as const } : {}),
     }
     const floorLimit = Math.max(coreFloorFor(state, s, pid, owner), coreProtectionLeaveFloor(state, attempt), leaveAtLeast ?? 0)
-    return s.cores - floorLimit
+    const removable = s.cores - floorLimit
+    // ソウルコアはボイド／ライフへ行けない（SOULCORE.md §1・§4）
+    return to === "void" || to === "life" ? Math.min(removable, normalCoresOn(state.players[pid], s)) : removable
 }
 
 // 対話の再入で選ばれた取り元が「床・空で取り尽くしている」か。取り尽くした取り元からは
@@ -860,7 +866,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         if (floorPay === "asked") return
         const vanishPay = picked.kind === "spirit" && floorPay !== true ? vanishPayFor(ctx, resumeAction, picked.pid, picked.inst!, 1) : undefined
         if (vanishPay === "asked") return
-        const soul = picked.kind === "spirit" ? soulFor(ctx, resumeAction, picked.pid, picked.inst!, to) : false
+        const soul = picked.kind === "spirit" ? soulFor(ctx, resumeAction, picked.pid, picked.inst!, to, 1) : false
         if (soul === "asked") return
         const taken = takeOneFromSource(ctx, picked, to, soul, floorPay === true, vanishPay)
         notePicked(picked, taken)
@@ -880,7 +886,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             if (floorPay === "asked") return
             const vanishPay = chosen.kind === "spirit" && floorPay !== true ? vanishPayFor(ctx, action, chosen.pid, chosen.inst!, 1) : undefined
             if (vanishPay === "asked") return
-            const soul = chosen.kind === "spirit" ? soulFor(ctx, action, chosen.pid, chosen.inst!, to) : false
+            const soul = chosen.kind === "spirit" ? soulFor(ctx, action, chosen.pid, chosen.inst!, to, 1) : false
             if (soul === "asked") return
             taken = takeOneFromSource(ctx, chosen, to, soul, floorPay === true, vanishPay)
             notePicked(chosen, taken)
