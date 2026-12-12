@@ -260,7 +260,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     // ダイレクトブレイヴ（braveTargetInstanceId あり）は合体状態のLv1固定でコアを置かないため、
     // 入れ替え召喚と同じくレベル選択をスキップする（サーバーもレベル指定を受け付けない）
     let chooseInSheet = false
-    if (level === undefined && cores === undefined && substituteInstanceId === undefined && braveTargetInstanceId === undefined && soulWaiver !== true && (card.type === "spirit" || card.type === "nexus")) {
+    if (level === undefined && cores === undefined && substituteInstanceId === undefined && braveTargetInstanceId === undefined && soulWaiver !== true && (card.type === "spirit" || card.type === "ultimate" || card.type === "nexus")) {
         const cardIdForField = zoneCards?.[handIndex]
         // コストも置くコアも、リザーブに加えてフィールドのコアで賄える（2026-08-01）ため、
         // 選択肢に出すレベルの判定にもフィールドのコアを含める
@@ -342,7 +342,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     // 固定して支払いモードに入る（3択トグルで「使わない」に変えれば通常のLv1配置に戻る）
     if (soulWaiver === true && soulInReserve) ui.paying.placeSoulCore = true
     // 召喚・配置・マジックすべて同じ支払いシート（payStages.ts）で払う。Lv／置く数は通常の召喚・配置だけ②で選べる
-    const levelChoosable = (card.type === "spirit" || card.type === "nexus") && substituteInstanceId === undefined && braveTargetInstanceId === undefined && soulWaiver !== true
+    const levelChoosable = (card.type === "spirit" || card.type === "ultimate" || card.type === "nexus") && substituteInstanceId === undefined && braveTargetInstanceId === undefined && soulWaiver !== true
     initStagedPay(view, ui.paying, { forceCostStage: altAvailable, levelChoosable })
     // 自動でリザーブだけで払えるときは、最小の置き方まで埋めて②から始める（押すのは「召喚」1回。増やすなら②で足す）
     if (chooseInSheet && view) fillFromReserve(view, ui.paying)
