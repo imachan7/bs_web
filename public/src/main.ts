@@ -4,7 +4,7 @@ import { master, render, setCardDb, showToast, showWaiting, hideWaiting, type Ui
 import { handCardEl } from "./ui/hand"
 import { effectiveCost } from "../../shared/cost"
 import { attachCardArt, preloadCardArt } from "./cardArt"
-import { assignPayReserve, initStagedPay, onPaySoulCoreToggle, onPayStageClick, openBravePay, openEffectSummonPay, openEffectSummonScreen, installPayStages, updatePayUi } from "./ui/payStages"
+import { assignPayReserve, initStagedPay, onPaySoulCoreToggle, onPayStageClick, openBravePay, openEffectSummonPay, openEffectSummonScreen, installPayStages, togglePayFieldSoulCore, togglePayReserveSoulCore, updatePayUi } from "./ui/payStages"
 import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
 import { driveCoreSpread, stepSpreadPlan } from "./ui/coreSpreadDock"
 import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbolsFor, payingCardId, payingIsCostOnly, payingRemaining } from "./ui/paying"
@@ -790,12 +790,23 @@ function cardButtonAction(t: HTMLElement): boolean {
         }
         return true
     }
+    // 支払いモード中: リザーブ上のソウルコア別札をクリックで使う／使わない切り替え（§8.4）
+    const soulReserveBtn = t.closest<HTMLElement>("[data-soul-reserve]")
+    if (soulReserveBtn) {
+        if (!ui.paying || !view) return true
+        togglePayReserveSoulCore()
+        return true
+    }
     // 支払いモード中: 対象カードの[ソウルコア]の使い方を選ぶボタン（2026-10-06）。
-    // クリックで 使わない→コスト→維持コア→使わない のサイクル
+    // 2段支払いシート中（§8.4）は現在の段（コスト／置くコア）での使う／使わないをトグルする
     const soulPayBtn = t.closest<HTMLElement>("[data-soulpay]")
     if (soulPayBtn) {
         if (!ui.paying || !view) return true
         const id = String(soulPayBtn.dataset.soulpay)
+        if (ui.paying.step !== undefined) {
+            togglePayFieldSoulCore(id)
+            return true
+        }
         const payingId = payingCardId(view, ui.paying)
         const placesCores =
             !payingIsCostOnly(ui.paying) &&

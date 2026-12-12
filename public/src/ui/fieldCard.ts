@@ -6,6 +6,7 @@ import { braveCombineCandidates, braveExchangeTargets } from "../../../shared/su
 import { attachCardArt, cardImageUrl } from "../cardArt"
 import { activeConstraints, cantActByTimed, instCostCantAct, effectiveBp, hasGlobalConstraint, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost } from "../../../shared/rules"
 import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
+import { soulCoreSelectableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
 import { plannedOf } from "./coreSpreadDock"
 import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbilities, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
@@ -244,12 +245,12 @@ export function coreButtonsEl(
     removeBtn.title = "コアを1個リザーブへ戻す"
     btns.appendChild(removeBtn)
 
-    // この個体の[ソウルコア]をリザーブへ戻す
+    // この個体の[ソウルコア]をリザーブへ戻す（§8.4：文字ではなくソウルコア画像＋−）
     if (soulOpts?.soulHere) {
         const soulRemoveBtn = document.createElement("button")
         soulRemoveBtn.dataset.core = "remove-soul"
         soulRemoveBtn.dataset.instanceId = instanceId
-        soulRemoveBtn.textContent = "魂−"
+        soulRemoveBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="ソウルコア">−`
         soulRemoveBtn.title = "[ソウルコア]をリザーブへ戻す"
         btns.appendChild(soulRemoveBtn)
     }
@@ -278,12 +279,12 @@ export function coreButtonsEl(
     addBtn.title = "リザーブからコアを1個置く"
     btns.appendChild(addBtn)
 
-    // リザーブの[ソウルコア]をこの個体に置く（docs/design/SOULCORE.md §1.4の自由なコア移動）
+    // リザーブの[ソウルコア]をこの個体に置く（§8.4：文字ではなくソウルコア画像＋＋）
     if (soulOpts?.soulInReserve) {
         const soulAddBtn = document.createElement("button")
         soulAddBtn.dataset.core = "add-soul"
         soulAddBtn.dataset.instanceId = instanceId
-        soulAddBtn.textContent = "魂＋"
+        soulAddBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="ソウルコア">＋`
         soulAddBtn.title = "リザーブの[ソウルコア]をこの個体に置く"
         btns.appendChild(soulAddBtn)
     }
@@ -557,6 +558,10 @@ export function fieldCardEl(
     const paySoulHere = ui.paying?.soulPayInstanceId === inst.instanceId ? 1 : 0
     const afterPay = inst.cores - payAssigned - paySoulHere
     cores.append(coreIcon(), labelEl("コア "), `${inst.cores}${afterPay !== inst.cores ? `→${afterPay}` : ""}`)
+    // §8.4：数字は合計（ソウルコア込み）にし、ソウルコアがあるところには画像の印を添える（相手も同じ）
+    if (soulOnThis) {
+        cores.append(Object.assign(document.createElement("img"), { src: "/imgs/soulcore.png", className: "soul-core-inline", alt: "[ソウルコア]" }))
+    }
     overlay.appendChild(cores)
     el.appendChild(overlay)
     // [ソウルコア]が載っている個体には画像バッジを重ねる（公開情報。docs/design/SOULCORE.md）
@@ -739,39 +744,40 @@ export function fieldCardEl(
             if (split.normal > 0 || split.soul > 0) {
                 const badge = document.createElement("div")
                 badge.className = "pay-badge"
-                badge.textContent = split.soul > 0 ? `−${split.normal}＋魂` : `−${split.normal}`
+                badge.innerHTML =
+                    split.soul > 0
+                        ? split.normal > 0
+                            ? `−${split.normal}＋<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">`
+                            : `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">−1`
+                        : `−${split.normal}`
                 cardActions(el).appendChild(badge)
             }
             if (split.normal < normals) {
                 el.classList.add("targetable", "clickable")
             }
             const soulPayHere = split.soul > 0
-            // [ソウルコア]が載っているときは[ソウルコア]の使い方を選ぶ専用ボタンを出す（2026-10-06）。
-            // クリックで 使わない→コスト→維持コア→使わない のサイクル
-            if (soulOnThis && ui.paying.forDetachBraveInstanceId === undefined && ui.paying.forBraveKeep === undefined) {
+            // §8.4：ソウルコアは通常のコアとは別の札として出し、この段で支払い元として選べるときだけ表示する
+            const stage = ui.paying.step
+            const canSelectSoul =
+                stage !== undefined
+                    ? soulCoreSelectableOn(view, ui.paying, inst.instanceId)
+                    : soulOnThis && ui.paying.forDetachBraveInstanceId === undefined && ui.paying.forBraveKeep === undefined
+            if (canSelectSoul) {
                 const soulBtn = document.createElement("button")
                 soulBtn.className = "soul-pay-badge"
                 soulBtn.dataset.soulpay = inst.instanceId
                 const payMode = soulPayHere ? (ui.paying.soulPayMode ?? "cost") : "none"
-                const placesCores =
-                    ui.paying.braveTargetInstanceId === undefined &&
-                    payingCardId(view, ui.paying) !== undefined &&
-                    master(payingCardId(view, ui.paying)!).type !== "magic"
                 if (payMode === "cost") {
                     soulBtn.classList.add("active")
-                    soulBtn.title = "この個体の[ソウルコア]をコスト支払いに使う（→トラッシュ）"
-                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">コスト`
+                    soulBtn.title = "この個体の[ソウルコア]をコスト支払いに使う（クリックで解除）"
+                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">使う`
                 } else if (payMode === "maintain") {
                     soulBtn.classList.add("active", "maintain")
-                    soulBtn.title = "この個体の[ソウルコア]を維持コアとして場のカードに置く"
-                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">維持`
+                    soulBtn.title = "この個体の[ソウルコア]を置くコアに使う（クリックで解除）"
+                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">置く`
                 } else {
-                    soulBtn.title = "この個体の[ソウルコア]を支払いに使う（クリックで切り替え）"
+                    soulBtn.title = "この個体の[ソウルコア]を支払いに使う（クリックで選択）"
                     soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">使わない`
-                }
-                if (payMode === "none" && !placesCores) {
-                    // コアを置かない支払い（マジック等）では維持コアの選択肢が無いことを明記
-                    soulBtn.title = "この個体の[ソウルコア]をコスト支払いに使う"
                 }
                 el.appendChild(soulBtn)
             }
@@ -783,7 +789,10 @@ export function fieldCardEl(
         // クリップされないラッパーの直下へ、カードと**兄弟**として置く
         if (isMine && myMainFree && !view.pendingChoice) {
             const levelsToUse = inst.asSpiritThisTurn?.levels ?? m.levels
-            const btns = coreButtonsEl(inst.instanceId, inst.cores, levelsToUse)
+            const btns = coreButtonsEl(inst.instanceId, inst.cores, levelsToUse, {
+                soulHere: soulOnThis,
+                soulInReserve: view.players[view.you].soulCore?.zone === "reserve",
+            })
             if (mobile.matches) {
                 offerCoreButtons(el, btns, () => {})
                 return el
@@ -826,39 +835,40 @@ export function fieldCardEl(
             if (split.normal > 0 || split.soul > 0) {
                 const badge = document.createElement("div")
                 badge.className = "pay-badge"
-                badge.textContent = split.soul > 0 ? `−${split.normal}＋魂` : `−${split.normal}`
+                badge.innerHTML =
+                    split.soul > 0
+                        ? split.normal > 0
+                            ? `−${split.normal}＋<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">`
+                            : `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">−1`
+                        : `−${split.normal}`
                 cardActions(el).appendChild(badge)
             }
             if (split.normal < normals) {
                 el.classList.add("targetable", "clickable")
             }
             const soulPayHere = split.soul > 0
-            // [ソウルコア]が載っているときは[ソウルコア]の使い方を選ぶ専用ボタンを出す（2026-10-06）。
-            // クリックで 使わない→コスト→維持コア→使わない のサイクル
-            if (soulOnThis && ui.paying.forDetachBraveInstanceId === undefined && ui.paying.forBraveKeep === undefined) {
+            // §8.4：ソウルコアは通常のコアとは別の札として出し、この段で支払い元として選べるときだけ表示する
+            const stage = ui.paying.step
+            const canSelectSoul =
+                stage !== undefined
+                    ? soulCoreSelectableOn(view, ui.paying, inst.instanceId)
+                    : soulOnThis && ui.paying.forDetachBraveInstanceId === undefined && ui.paying.forBraveKeep === undefined
+            if (canSelectSoul) {
                 const soulBtn = document.createElement("button")
                 soulBtn.className = "soul-pay-badge"
                 soulBtn.dataset.soulpay = inst.instanceId
                 const payMode = soulPayHere ? (ui.paying.soulPayMode ?? "cost") : "none"
-                const placesCores =
-                    ui.paying.braveTargetInstanceId === undefined &&
-                    payingCardId(view, ui.paying) !== undefined &&
-                    master(payingCardId(view, ui.paying)!).type !== "magic"
                 if (payMode === "cost") {
                     soulBtn.classList.add("active")
-                    soulBtn.title = "この個体の[ソウルコア]をコスト支払いに使う（→トラッシュ）"
-                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">コスト`
+                    soulBtn.title = "この個体の[ソウルコア]をコスト支払いに使う（クリックで解除）"
+                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">使う`
                 } else if (payMode === "maintain") {
                     soulBtn.classList.add("active", "maintain")
-                    soulBtn.title = "この個体の[ソウルコア]を維持コアとして場のカードに置く"
-                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">維持`
+                    soulBtn.title = "この個体の[ソウルコア]を置くコアに使う（クリックで解除）"
+                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">置く`
                 } else {
-                    soulBtn.title = "この個体の[ソウルコア]を支払いに使う（クリックで切り替え）"
+                    soulBtn.title = "この個体の[ソウルコア]を支払いに使う（クリックで選択）"
                     soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">使わない`
-                }
-                if (payMode === "none" && !placesCores) {
-                    // コアを置かない支払い（マジック等）では維持コアの選択肢が無いことを明記
-                    soulBtn.title = "この個体の[ソウルコア]をコスト支払いに使う"
                 }
                 el.appendChild(soulBtn)
             }

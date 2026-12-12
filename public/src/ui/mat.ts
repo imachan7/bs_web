@@ -6,7 +6,7 @@ import { markMillCount } from "./millCount"
 import { coreZoneChoiceId, canAwakenFromReserve } from "../../../shared/rules"
 import { plannedOf } from "./coreSpreadDock"
 import { paySourceSplitOf } from "./paying"
-import { reservePayableNow } from "./payStages"
+import { reservePayableNow, soulCoreSelectableOn } from "./payStages"
 import type { UiState } from "../renderer"
 
 const MAX_ICONS = 10
@@ -81,6 +81,22 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
                     badge.textContent = `−${taken}`
                     reserve.appendChild(badge)
                 }
+                // §8.4：リザーブのソウルコアを通常コアとは別の札として出し、この段で選べるときだけクリックで切り替え
+                const stage = ui.paying.step
+                const usedHere = stage === "cost" ? ui.paying.useSoulCore === true : ui.paying.placeSoulCore === true
+                if (soulCoreSelectableOn(view, ui.paying, "reserve")) {
+                    const soulBtn = document.createElement("button")
+                    soulBtn.className = "soul-pay-badge mat-soul-pay-badge"
+                    soulBtn.dataset.soulReserve = "1"
+                    if (usedHere) {
+                        soulBtn.classList.add("active")
+                        if (stage === "place") soulBtn.classList.add("maintain")
+                        soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">${stage === "place" ? "置く" : "使う"}`
+                    } else {
+                        soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">使わない`
+                    }
+                    reserve.appendChild(soulBtn)
+                }
             }
         }
         mark(reserve, coreZoneChoiceId("reserve", pid))
@@ -111,6 +127,9 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
         const co = document.createElement("div")
         co.className = "mat-half"
         co.append(coreIcon(), `コア ${p.trashCores}`)
+        if (p.soulCore?.zone === "trash") {
+            co.append(Object.assign(document.createElement("img"), { src: "/imgs/soulcore.png", className: "soul-core-inline", alt: "[ソウルコア]" }))
+        }
         mark(co, coreZoneChoiceId("trash", pid))
         spreadBadge(co, coreZoneChoiceId("trash", pid))
         trash.append(cards, co)

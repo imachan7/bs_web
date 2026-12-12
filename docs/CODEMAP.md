@@ -2267,6 +2267,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `installPayStages`（fn）
 - `initStagedPay`（fn）：すべての手動支払いを支払いシート（pay-sheet）で開くための初期化
 - `reservePayableNow`（fn）：初期描画（mat.ts / infoPanels.ts）と部分更新（updatePayUi）で共有するリザーブの支払い可否判定
+- `soulCoreSelectableOn`（fn）：支払い元のソウルコアが、この段で札として選んでよい状態か（§8.4：選べるときだけ表示する）
 - `effectSummonSheet`（fn）：効果による召喚・配置の支払いを2段の画面で開く。②の置く数は index 番目から始める
 - `openEffectSummonPay`（fn）
 - `openEffectSummonScreen`（fn）：効果による召喚・配置で置く数を聞かれたら、−／＋ だけの画面でなく、手札からの召喚と同じ支払いの画面で開く
@@ -2275,6 +2276,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fillFromReserve`（fn）：自動でリザーブだけで払えるときに、最小の置き方までリザーブで埋めて②から始める（play.tryPlay から）
 - `onPaySoulCoreToggle`（fn）
 - `updatePayUi`（fn）
+- `togglePayReserveSoulCore`（fn）：2段支払いシート中：リザーブのソウルコアを現在の段で使う／使わない切り替え（mat.ts・シート共通）
+- `togglePayFieldSoulCore`（fn）：2段支払いシート中：盤面カードのソウルコアを現在の段で使う／使わない切り替え
 - `assignPayReserve`（fn）：盤面のリザーブをクリックしたときの入口（main.ts から呼ぶ）
 - `assignPayStageCore`（fn）：フィールドの個体を押したときの入口（payInput.assignPayCore から呼ぶ）
 - `onPayStageClick`（fn）

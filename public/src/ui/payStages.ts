@@ -70,6 +70,41 @@ export function reservePayableNow(v: GameView, pay: PayingState): boolean {
     return canTakeMore(v, pay, pay.step) && paySourceSplitOf(pay, "reserve").normal < reservePool(v)
 }
 
+// 支払い元のソウルコアが、この段で札として選んでよい状態か（§8.4：選べるときだけ表示する）
+export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "reserve" | string): boolean {
+    const stage = pay.step
+    if (stage === undefined) return false
+    if (pay.forDetachBraveInstanceId !== undefined || pay.forBraveKeep !== undefined || pay.forChoiceCardIndex !== undefined) return false
+    const soul = v.players[v.you].soulCore
+    if (source === "reserve") {
+        if (soul?.zone !== "reserve") return false
+        const usedHere = stage === "cost" ? pay.useSoulCore === true : pay.placeSoulCore === true
+        if (usedHere) return true
+        const usedOther = stage === "cost" ? pay.placeSoulCore === true : pay.useSoulCore === true
+        if (usedOther) return false
+        return canTakeMore(v, pay, stage)
+    }
+    if (soul?.zone !== "instance" || soul.instanceId !== source) return false
+    const inst = fieldInsts(v).find((i) => i.instanceId === source)
+    if (!inst) return false
+    const usedHere = pay.soulPayInstanceId === source && ((stage === "cost" && pay.soulPayMode !== "maintain") || (stage === "place" && pay.soulPayMode === "maintain"))
+    if (usedHere) return true
+    const usedOther = pay.soulPayInstanceId === source && !usedHere
+    if (usedOther) return false
+    // 【神速】やアタック／ブロック宣言自身の維持コア制限で取れない個体は除外
+    const cardId = payingCardId(v, pay)
+    if (pay.forMeisai === undefined && cardId !== undefined && v.isFlashTiming) {
+        const t = master(cardId).type
+        const soku = (t === "spirit" || t === "brave" || t === "ultimate") && (ownHandKeyword(v, cardId, "soku") || flashSummonFromHandNow(v, v.you, cardId))
+        if (soku && !sokuPayableInstanceIds(v, v.you).has(source)) return false
+    }
+    if ((pay.forBlock !== undefined && source === pay.forBlock.instanceId) || (pay.forAttack !== undefined && source === pay.forAttack.instanceId)) {
+        if (inst.cores <= minLevelCores(master(inst.cardId))) return false
+    }
+    if ((v.costSpendable?.[source] ?? Infinity) <= (pay.assigned[source] ?? 0)) return false
+    return canTakeMore(v, pay, stage)
+}
+
 function stageField(pay: PayingState, stage: Stage): Record<string, number> {
     const cost = pay.costAssigned ?? {}
     if (stage === "cost") return { ...cost }
@@ -83,9 +118,19 @@ function resetStage(pay: PayingState, stage: Stage): void {
         pay.assigned = stageField(pay, "place")
         pay.costAssigned = {}
         pay.costReserve = 0
+        pay.useSoulCore = false
+        if (pay.soulPayInstanceId !== undefined && pay.soulPayMode !== "maintain") {
+            pay.soulPayInstanceId = undefined
+            pay.soulPayMode = undefined
+        }
     } else {
         pay.assigned = { ...(pay.costAssigned ?? {}) }
         pay.placeReserve = 0
+        pay.placeSoulCore = false
+        if (pay.soulPayInstanceId !== undefined && pay.soulPayMode === "maintain") {
+            pay.soulPayInstanceId = undefined
+            pay.soulPayMode = undefined
+        }
     }
 }
 
@@ -372,12 +417,35 @@ export function updatePayUi(v: GameView, pay: PayingState): void {
             if (split.normal > 0 || split.soul > 0) {
                 const badge = existing ?? document.createElement("div")
                 badge.className = "pay-badge"
-                badge.textContent = split.soul > 0 ? `−${split.normal}＋魂` : `−${split.normal}`
+                badge.innerHTML =
+                    split.soul > 0
+                        ? split.normal > 0
+                            ? `−${split.normal}＋<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">`
+                            : `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">−1`
+                        : `−${split.normal}`
                 if (!existing) cardActionsOf(el).appendChild(badge)
             } else if (existing) {
                 const parent = existing.parentElement
                 existing.remove()
                 if (parent?.classList.contains("card-actions") && parent.childElementCount === 0) parent.remove()
+            }
+            // 盤面カード上のソウルコア札をこの段の可否・選択状態に同期する
+            const existingSoul = el.querySelector<HTMLButtonElement>(":scope > .soul-pay-badge")
+            if (inst !== undefined && soulCoreSelectableOn(v, pay, id)) {
+                const soulBtn = existingSoul ?? document.createElement("button")
+                soulBtn.className = "soul-pay-badge"
+                soulBtn.dataset.soulpay = id
+                const usedHere = pay.soulPayInstanceId === id && ((stage === "cost" && pay.soulPayMode !== "maintain") || (stage === "place" && pay.soulPayMode === "maintain"))
+                if (usedHere) {
+                    soulBtn.classList.add("active")
+                    if (stage === "place") soulBtn.classList.add("maintain")
+                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">${stage === "place" ? "置く" : "使う"}`
+                } else {
+                    soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">使わない`
+                }
+                if (!existingSoul) el.appendChild(soulBtn)
+            } else if (existingSoul) {
+                existingSoul.remove()
             }
         }
     }
@@ -392,7 +460,7 @@ export function updatePayUi(v: GameView, pay: PayingState): void {
     for (const el of reserveTargets) {
         el.classList.toggle("targetable", canRes)
         el.classList.toggle("clickable", canRes)
-        el.classList.toggle("pay-source-active", resSplit.normal > 0)
+        el.classList.toggle("pay-source-active", resSplit.normal > 0 || resSplit.soul > 0)
         const existing = el.querySelector<HTMLElement>(":scope > .pay-take-badge")
         if (resSplit.normal > 0) {
             const badge = existing ?? document.createElement("span")
@@ -403,9 +471,75 @@ export function updatePayUi(v: GameView, pay: PayingState): void {
             existing.remove()
         }
     }
+    // リザーブマット上のソウルコア札を同期する
+    if (matRes) {
+        const existingMatSoul = matRes.querySelector<HTMLButtonElement>(":scope > .mat-soul-pay-badge")
+        if (soulCoreSelectableOn(v, pay, "reserve")) {
+            const soulBtn = existingMatSoul ?? document.createElement("button")
+            soulBtn.className = "soul-pay-badge mat-soul-pay-badge"
+            soulBtn.dataset.soulReserve = "1"
+            const usedHere = stage === "cost" ? pay.useSoulCore === true : pay.placeSoulCore === true
+            if (usedHere) {
+                soulBtn.classList.add("active")
+                if (stage === "place") soulBtn.classList.add("maintain")
+                soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">${stage === "place" ? "置く" : "使う"}`
+            } else {
+                soulBtn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]">使わない`
+            }
+            if (!existingMatSoul) matRes.appendChild(soulBtn)
+        } else if (existingMatSoul) {
+            existingMatSoul.remove()
+        }
+    }
 }
 
 // ---- 入力 ----
+
+// 2段支払いシート中：リザーブのソウルコアを現在の段で使う／使わない切り替え（mat.ts・シート共通）
+export function togglePayReserveSoulCore(): void {
+    const v = deps?.view()
+    const pay = ui().paying
+    if (!v || !pay || pay.step === undefined) return
+    const stage = pay.step
+    if (stage === "cost") {
+        if (pay.useSoulCore === true) {
+            pay.useSoulCore = false
+        } else {
+            if (!soulCoreSelectableOn(v, pay, "reserve")) return
+            pay.useSoulCore = true
+            pay.placeSoulCore = false
+        }
+    } else {
+        if (pay.placeSoulCore === true) {
+            pay.placeSoulCore = false
+        } else {
+            if (!soulCoreSelectableOn(v, pay, "reserve")) return
+            pay.placeSoulCore = true
+            pay.useSoulCore = false
+        }
+    }
+    syncPlaceToSources(v, pay)
+    updatePayUi(v, pay)
+}
+
+// 2段支払いシート中：盤面カードのソウルコアを現在の段で使う／使わない切り替え
+export function togglePayFieldSoulCore(instanceId: string): void {
+    const v = deps?.view()
+    const pay = ui().paying
+    if (!v || !pay || pay.step === undefined) return
+    const stage = pay.step
+    const usedHere = pay.soulPayInstanceId === instanceId && ((stage === "cost" && pay.soulPayMode !== "maintain") || (stage === "place" && pay.soulPayMode === "maintain"))
+    if (usedHere) {
+        pay.soulPayInstanceId = undefined
+        pay.soulPayMode = undefined
+    } else {
+        if (!soulCoreSelectableOn(v, pay, instanceId)) return
+        pay.soulPayInstanceId = instanceId
+        pay.soulPayMode = stage === "cost" ? "cost" : "maintain"
+    }
+    syncPlaceToSources(v, pay)
+    updatePayUi(v, pay)
+}
 
 function assignStagedCore(v: GameView, pay: PayingState, instanceId: string): void {
     const stage = pay.step
@@ -457,6 +591,12 @@ export function onPayStageClick(e: Event): void {
         case "res-":
             pay[key] = Math.max(0, (pay[key] ?? 0) - 1)
             break
+        case "soul-res":
+            togglePayReserveSoulCore()
+            return
+        case "soul-fld-":
+            if (pay.soulPayInstanceId !== undefined) togglePayFieldSoulCore(pay.soulPayInstanceId)
+            return
         case "fld-": {
             const id = String(t.dataset.id)
             if ((stageField(pay, stage)[id] ?? 0) <= 0) break
@@ -611,9 +751,25 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
     const open = pay.folded !== true || !mobile
     const sheet = div(open ? "pay-sheet" : "pay-sheet pay-folded")
 
-    // 将来ソウルコアの注意表示を1行出せる空き枠（今は非稼働なので隠しておく）
+    // §8.4：自動支払いではソウルコアを使わないことを明示し、通常コアだけでは足りないがソウルコアで払える盤面では注意を出して手動選択へ誘う
     const soulSlot = div("pay-soul-slot")
-    soulSlot.hidden = true
+    const pSoul = v.players[v.you].soulCore
+    const normalTotal = reservePool(v) + fieldInsts(v).reduce((a, i) => a + usableOn(v, pay, i), 0)
+    const soulCanHelp =
+        pay.forDetachBraveInstanceId === undefined &&
+        pay.forBraveKeep === undefined &&
+        pay.forChoiceCardIndex === undefined &&
+        (pSoul?.zone === "reserve" || (pSoul?.zone === "instance" && fieldInsts(v).some((i) => i.instanceId === pSoul.instanceId)))
+    const totalNeed = needs.cost + needs.place
+    if (soulCanHelp && normalTotal < totalNeed && normalTotal + 1 >= totalNeed) {
+        soulSlot.classList.add("warn")
+        soulSlot.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]"> 通常コアだけでは足りません（自動支払いはソウルコア不使用）。ソウルコア札を選んで手動で支払ってください。`
+    } else if (soulCanHelp) {
+        soulSlot.classList.add("info")
+        soulSlot.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]"> 自動支払い・おまかせではソウルコアを使いません`
+    } else {
+        soulSlot.hidden = true
+    }
     sheet.append(soulSlot)
 
     // 上部のサマリー：「支払い X／コスト」（召喚など置くコアが必要なときは「置くコア Y／N」も並べる）
@@ -658,6 +814,20 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         // 使えるリザーブが無いときは −／＋ を出さない
         if (reserveUsable > 0) sheet.append(stepRow(btn("−", "res-", { disabled: reserveTaken <= 0 }), `リザーブ ${reserveTaken}／${reserveUsable}`, btn("＋", "res+", { disabled: !canTakeReserve })))
         else sheet.append(div("pay-hint pay-no-reserve", "リザーブ 0（使えるコアなし）"))
+        // §8.4：リザーブのソウルコアを通常コアとは別の札として出し、選べるときだけ表示する
+        if (soulCoreSelectableOn(v, pay, "reserve")) {
+            const usedHere = stage === "cost" ? pay.useSoulCore === true : pay.placeSoulCore === true
+            const chip = document.createElement("button")
+            chip.className = "pay-soul-chip"
+            chip.dataset.ps = "soul-res"
+            if (usedHere) {
+                chip.classList.add("selected")
+                if (stage === "place") chip.classList.add("maintain")
+            }
+            const stateLabel = usedHere ? (stage === "place" ? "置く（選択中）" : "使う（選択中）") : stage === "place" ? "維持コアに置く" : "支払いに使う"
+            chip.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]"> リザーブのソウルコア：${stateLabel}`
+            sheet.append(chip)
+        }
         const list = div("pay-fields")
         for (const [id, n] of Object.entries(fields)) {
             const inst = fieldInsts(v).find((i) => i.instanceId === id)
@@ -669,7 +839,21 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
             row.append(label, btn("−", "fld-", { id }))
             list.append(row)
         }
-        if (fieldTaken === 0 && canTakeMore(v, pay, stage)) list.append(div("pay-hint", "盤面を押してコアを選択"))
+        // 盤面カードのソウルコアがこの段で選択中なら支払い元一覧に出す
+        const soulFieldUsedHere =
+            pay.soulPayInstanceId !== undefined &&
+            ((stage === "cost" && pay.soulPayMode !== "maintain") || (stage === "place" && pay.soulPayMode === "maintain"))
+        if (soulFieldUsedHere) {
+            const sInst = fieldInsts(v).find((i) => i.instanceId === pay.soulPayInstanceId)
+            if (sInst) {
+                const row = div("pay-field-row")
+                const label = document.createElement("span")
+                label.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]"> ${master(sInst.cardId).name}のソウルコア　−1`
+                row.append(label, btn("−", "soul-fld-"))
+                list.append(row)
+            }
+        }
+        if (fieldTaken === 0 && !soulFieldUsedHere && canTakeMore(v, pay, stage)) list.append(div("pay-hint", "盤面を押してコアを選択"))
         sheet.append(list)
         const note = vanishingNote(v, pay.assigned)
         if (note) sheet.append(div("pay-warn", note))

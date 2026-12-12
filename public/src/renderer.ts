@@ -1247,6 +1247,7 @@ export function render(view: GameView, ui: UiState): void {
         // 置くコアだけの支払い（ブレイヴを残す/分離）と選択待ちの解決では出さない
         const soulInReserve = view.players[view.you].soulCore?.zone === "reserve"
         const soulApplies =
+            !staged &&
             soulInReserve &&
             ui.paying.forBraveKeep === undefined &&
             ui.paying.forDetachBraveInstanceId === undefined &&
