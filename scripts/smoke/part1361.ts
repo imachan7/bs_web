@@ -7,15 +7,15 @@ import { enumerateLegalMoves } from "../../server/src/ai/legalMoves"
 const SHARK = "BS30-037" // 異海獣アビスシャーク
 const VAN = "BS01-002"
 
-function base(rested: boolean): GameState {
+function base(rested: boolean, main = false): GameState {
     const s = createGame("p1361", { p1: "アキラ", p2: "ユウキ" }, { p1: "green", p2: "red" })
     s.turn = 3
-    s.turnPlayer = "p2"
+    s.turnPlayer = main ? "p1" : "p2"
     s.priorityPlayer = "p1"
-    s.phase = "attack" as GameState["phase"]
+    s.phase = (main ? "main" : "attack") as GameState["phase"]
     s.interactiveTargets = true
-    s.isFlashTiming = true
-    s.battle = { attackerPid: "p2", attackerInstanceId: "dummy", phase: "flash" } as unknown as GameState["battle"]
+    s.isFlashTiming = !main
+    if (!main) s.battle = { attackerPid: "p2", attackerInstanceId: "dummy", phase: "flash" } as unknown as GameState["battle"]
     const p1 = s.players.p1
     p1.reserve = 5
     p1.hand = []
@@ -37,5 +37,9 @@ assert(sharkMoves(base(false)).length === 1, "回復状態ではフラッシュ�
 
 console.log("=== アビスシャーク：疲労済みなら AI の合法手に載らない ===")
 assert(sharkMoves(base(true)).length === 0, "疲労済みではフラッシュ効果が合法手に無い")
+
+console.log("=== アビスシャーク：自分のメインステップでも、回復状態なら載り、疲労済みなら載らない ===")
+assert(sharkMoves(base(false, true)).length === 1, "メインステップの回復状態ではフラッシュ効果が合法手にある")
+assert(sharkMoves(base(true, true)).length === 0, "メインステップの疲労済みではフラッシュ効果が合法手に無い")
 
 console.log("すべてのチェックに合格しました 🎉（part1361）")
