@@ -145,7 +145,7 @@ export function activeConstraintsWithSource(
             if (effect.lentOnly && !isVirtualSource(source)) continue
             // 【合体時】は entryActive が見る（BS30-X08-4 の付与も通す）
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
-            if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition)) continue
+            if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition, undefined, card(source.cardId).type)) continue
             if (effect.filter && !grantFilterMatches(board, pid, inst, effect.filter, source.instanceId)) continue
             // keywordFilter（【激突】など）だけ filter に移していない。matchesTarget はラベル系を現在Lvで見るため挙動が変わる
             if (effect.keywordFilter && !spiritHasKeyword(board, pid, inst, effect.keywordFilter)) continue
@@ -172,7 +172,7 @@ export function activeConstraintsWithSource(
             if (effect.kind !== "constraintGrant" || effect.target !== "opponentAll") continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!entryActive(board, oppPid, source, effect, sourceLevel)) continue
-            if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, oppPid, source)) && !checkAuraCondition(board, oppPid, effect.condition)) continue
+            if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, oppPid, source)) && !checkAuraCondition(board, oppPid, effect.condition, undefined, card(source.cardId).type)) continue
             if (effect.filter && !matchesTarget(board, pid, inst, effect.filter, source.instanceId)) continue
             if (effect.keywordFilter && !spiritHasKeyword(board, pid, inst, effect.keywordFilter)) continue
             if (effect.phaseTurn) {

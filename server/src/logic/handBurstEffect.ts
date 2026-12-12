@@ -39,7 +39,7 @@ export function doUseHandBurstEffect(
     log(state, `${player.name}は手札の${card.name}のバースト効果を発揮した。（コスト${cost}）`)
 
     const blocked = burstEffectBlocked(state, pid, cardId)
-    const action: EffectAction = burstConditionMet(state, pid, entry.condition) && !blocked ? markPayConfirmed(entry.action) : { type: "noop" }
+    const action: EffectAction = burstConditionMet(state, pid, entry.condition, card.type) && !blocked ? markPayConfirmed(entry.action) : { type: "noop" }
     // バースト事象の値は無い（バースト条件を見ないため）。前の発動の値を読ませない
     delete state.burstEventCost
     delete state.burstEventColors

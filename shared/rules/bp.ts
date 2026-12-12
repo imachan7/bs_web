@@ -20,7 +20,7 @@ import { entryActive, whileEntryHolds } from "./effectStop"
 import { firesAs, headingRewritesOn } from "./effectHeading"
 import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
-import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf } from "./level"
+import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
 import { countSymbols, handSizeOf, instanceSymbolCount } from "./symbols"
 import { cardNameContains, fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
 
@@ -28,50 +28,6 @@ import { cardNameContains, fieldCandidates, instMatchesCostFilter, matchesTarget
 
 // オーラのカウンタを、発生源の持ち主（sourcePid）基準で数える。
 // "targetArmorColors" のみ対象（targetInst）基準（発生源ではない）のため、呼び出し側から渡す
-// ---- スピリットの「数を数える」ときの重み ----
-//
-// 「このスピリットは◯体分として数える」（BS05シーサーズLv2＝2体分／BS05スリーカード＝このターン3体分）を
-// **すべての数え上げに一元的に効かせる**ための重み。通常のスピリットは 1 を返すので、
-// 該当カードが場にない限り従来と完全に同じ結果になる。
-//
-// countingPid ＝ 数えている効果の持ち主。カードの効果文は「**自分の**スピリット/マジック/ネクサスの効果で
-// 数えるとき」と限定しているため、数える側が重みの持ち主でなければ 1 のまま。
-//
-// countingSourceType ＝ 数えている効果の**発生源の種別**。シーサーズは「スピリット/マジックの効果」
-// （＝ネクサス除外）、スリーカードは「スピリット/ネクサスの効果」（＝マジック除外）と限定しているため、
-// 一致しなければ重みを載せない。**渡されなかったときは限定しない**（従来どおり効く側に倒す）：
-// 数える経路は多く、渡し漏れが「効かない」に倒れると発見しづらいため
-export function spiritCountWeight(
-    board: Board,
-    countingPid: PlayerId,
-    ownerPid: PlayerId,
-    inst: CardInstance,
-    countingSourceType?: CardType,
-): number {
-    const typeAllowed = (allowed?: readonly CardType[]): boolean =>
-        allowed === undefined || countingSourceType === undefined || allowed.includes(countingSourceType)
-    let weight = 1
-    // シーサーズLv2：持ち主自身の効果で数えるときだけ N 体分
-    if (countingPid === ownerPid) {
-        for (const effect of card(inst.cardId).effects) {
-            if (effect.kind !== "countAsMultiple") continue
-            if (!effectActiveAtLevel(effect.levels, currentLevel(inst).level)) continue
-            if (!typeAllowed(effect.sourceTypes)) continue
-            noteCoverage(effect, "countAsMultiple")
-            weight = Math.max(weight, effect.count)
-        }
-    }
-    // スリーカード：このターンの間、印を付けた側の効果でだけ N 体分（相手のスピリットにも付けられる）
-    if (
-        inst.countAsThisTurn &&
-        inst.countAsThisTurn.pid === countingPid &&
-        typeAllowed(inst.countAsThisTurn.sourceTypes)
-    ) {
-        weight = Math.max(weight, inst.countAsThisTurn.count)
-    }
-    return weight
-}
-
 // ownerPid のフィールドで predicate に合うスピリットを、上記の重みつきで数える。
 // **効果が「スピリットの数を数える」箇所はすべてこれを通すこと**（素の .filter().length を使わない）。
 // ゲームのルールとしての数え上げ（フィールドに置けるスピリット数の上限など）は対象外なので従来どおり
@@ -283,15 +239,17 @@ export function checkAuraCondition(
     sourcePid: PlayerId,
     condition: AuraCondition,
     sourceInst?: CardInstance,
+    countingSourceType?: CardType, // F25：条件の数え方に重みを通すときの発生源種別（sourceInst があればそちら）
 ): boolean {
+    const srcType = countingSourceType ?? (sourceInst ? card(sourceInst.cardId).type : undefined)
     const player = board.players[sourcePid]
-    if (typeof condition === "object" && "anyOf" in condition) return condition.anyOf.some((c) => checkAuraCondition(board, sourcePid, c, sourceInst))
-    if (typeof condition === "object" && "allOf" in condition) return condition.allOf.every((c) => checkAuraCondition(board, sourcePid, c, sourceInst))
+    if (typeof condition === "object" && "anyOf" in condition) return condition.anyOf.some((c) => checkAuraCondition(board, sourcePid, c, sourceInst, countingSourceType))
+    if (typeof condition === "object" && "allOf" in condition) return condition.allOf.every((c) => checkAuraCondition(board, sourcePid, c, sourceInst, countingSourceType))
     if (typeof condition === "object" && "selfInBattle" in condition) {
         const battling = sourceInst !== undefined && (board.battle?.attackerInstanceId === sourceInst.instanceId || board.battle?.blockerInstanceId === sourceInst.instanceId)
         return battling === condition.selfInBattle
     }
-    if (typeof condition === "object" && "not" in condition) return !checkAuraCondition(board, sourcePid, condition.not, sourceInst)
+    if (typeof condition === "object" && "not" in condition) return !checkAuraCondition(board, sourcePid, condition.not, sourceInst, countingSourceType)
     if (typeof condition === "object" && "selfNotCombined" in condition) return sourceInst !== undefined && !instIsCombined(sourceInst)
     if (typeof condition === "object" && "selfRested" in condition) return sourceInst !== undefined && sourceInst.isRested === condition.selfRested
     if (typeof condition === "object" && "selfBpAtMost" in condition) return sourceInst !== undefined && effectiveBp(board, sourcePid, sourceInst) <= condition.selfBpAtMost
@@ -333,7 +291,7 @@ export function checkAuraCondition(
     // スピリットがcount体以上いる間（26系ジェーン・ボゥ）。restedOnly指定時は疲労状態の個体だけを数える。
     // 判定は level.ts の ownTeamAtLeast に一本化（triggered/if/step/activated の条件系と共有）
     if ("ownTeamAtLeast" in condition) {
-        return ownTeamAtLeast(board, sourcePid, condition.ownTeamAtLeast)
+        return ownTeamAtLeast(board, sourcePid, condition.ownTeamAtLeast, srcType)
     }
     // { ownAllHaveTeam: string }：自分のフィールドのスピリット/ネクサスが1体以上あり、そのすべてが
     // 指定チーム（CardData.team）に所属する間（26系「自分のスピリット/ネクサスすべてが【X】を持つなら」）。
@@ -354,7 +312,7 @@ export function checkAuraCondition(
         return board.oppSpiritRemovedByEffectThisTurn?.[sourcePid]?.includes("vanish") === true
     }
     if ("ownVanillaSpiritsAtLeast" in condition) {
-        return player.field.spirits.filter((s) => instIsVanilla(s)).length >= condition.ownVanillaSpiritsAtLeast
+        return countSpiritsWeighted(board, sourcePid, sourcePid, (s) => instIsVanilla(s), srcType) >= condition.ownVanillaSpiritsAtLeast
     }
     if ("allOwnNexusesHaveColor" in condition) {
         return player.field.nexuses.every((n) => instHasColor(n, condition.allOwnNexusesHaveColor))
@@ -367,7 +325,8 @@ export function checkAuraCondition(
     }
     if ("ownFamilyCountAtLeast" in condition) {
         const { family, count } = condition.ownFamilyCountAtLeast
-        return player.field.spirits.filter((s) => matchesFamilyFilter(board, sourcePid, s, family)).length >= count
+        // F25：条件の数え方にも「2体と数える」重みを通す（triggered/step 側の同名軸と同じ）
+        return countSpiritsWeighted(board, sourcePid, sourcePid, (s) => matchesFamilyFilter(board, sourcePid, s, family), srcType) >= count
     }
     if ("ownFamilyNameKindsAtLeast" in condition) {
         return ownFamilyNameKindsAtLeast(board, sourcePid, condition.ownFamilyNameKindsAtLeast)

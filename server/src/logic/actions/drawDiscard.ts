@@ -233,6 +233,16 @@ function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, dis
         log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」を手札に戻した。`)
         return
     }
+    // F28（CP14-X22-3）：発生源の持ち主のバーストは破棄されない（自分の効果でも相手の効果でも）
+    if (hasGlobalConstraint(state, "noOwnBurstDiscard", (effect, sourcePid) =>
+        sourcePid === pid &&
+        (effect.phase === undefined || state.phase === effect.phase) &&
+        (effect.turn === undefined || effect.turn === "both" || (effect.turn === "own") === (sourcePid === state.turnPlayer)),
+    )) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：${player.name}のバーストは破棄されなかった。`)
+        return
+    }
     player.burst = null
     player.burstSet = false
     player.trashCards.push(cardId)
