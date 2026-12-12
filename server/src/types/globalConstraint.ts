@@ -98,7 +98,7 @@ export type GlobalConstraintDef =
     | { type: "summonLimitByEffectForOpponent"; limit: number } // summonLimitByCostForOpponent の兄弟：コストでなく効果の記述を持つ（isVanillaCard が false）スピリットカードでターンに limit 体までしか召喚できない
     | { type: "voidCoreBlockedOutsideCoreStep" } // お互い、コアステップ以外でボイドからフィールド/リザーブにコアを置けない（ライフ・トラッシュへは対象外）。
     // ボイドから直接置く各アクションが冒頭で coreGainCap.ts の coreGainBlocked を呼ぶ（コアステップ自身の `player.reserve += 1` はガード不要）
-    | { type: "braveSummonNeedsCost" } // お互い、効果による無償のブレイヴ召喚ができない。コストを払う召喚（軽減で0になった場合も「0を払った」）は止めない（公式 Q17764）。summonDenial が cause:"effect" のブレイヴを弾く
+    | { type: "noFreeSummonByEffect"; kinds: ("spirit" | "brave")[] } // お互い、効果/バースト効果による無償の召喚ができない（kinds で対象種別を指定。P040 は ["brave"]、PX13-04 は ["spirit"]）。コストを払う召喚（軽減で0になった場合も「0を払った」）は止めない（公式 Q17764）。summonDenial が cause:"effect" かつ !paid の対象種別を弾く
     | { type: "noSummonByEffect"; spiritOnly?: true } // お互い、スピリット/ブレイヴ/ネクサス/マジックの効果でスピリット/ブレイヴを召喚できない（通常の doSummon 経由は対象外。主語なし）。
     // エントリの phase を書けばその区間だけ有効。summonByEffectBlocked が判定し、
     // summonFreeFromHandIndex/summonFreeFromTrashIndex/summonRevealedFree（効果による召喚の共通経路）の冒頭で弾く
