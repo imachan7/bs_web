@@ -203,10 +203,21 @@ export function emitReservedNotice(state: GameState, owner: PlayerId, sourceCard
     emitEvent(state, { type: "effect", pid: owner, cardId: sourceCardId, cardName: getCard(sourceCardId).name, trigger, logAt: state.log.length })
 }
 
-function emitNotice(state: GameState, owner: PlayerId, source: CardInstance, n: { heading?: string; trigger?: string }): void {
+function emitNotice(state: GameState, owner: PlayerId, source: { cardId: string; instanceId?: string }, n: { heading?: string; trigger?: string }): void {
     const last = state.events[state.events.length - 1]
-    if (last?.type === "effect" && last.instanceId === source.instanceId) return
-    emitEvent(state, { type: "effect", pid: owner, cardId: source.cardId, cardName: getCard(source.cardId).name, instanceId: source.instanceId, ...(n.heading !== undefined ? { heading: n.heading } : {}), ...(n.trigger !== undefined ? { trigger: n.trigger } : {}), logAt: state.log.length })
+    if (last?.type === "effect" && source.instanceId !== undefined && last.instanceId === source.instanceId) return
+    emitEvent(state, { type: "effect", pid: owner, cardId: source.cardId, cardName: getCard(source.cardId).name, ...(source.instanceId !== undefined ? { instanceId: source.instanceId } : {}), ...(n.heading !== undefined ? { heading: n.heading } : {}), ...(n.trigger !== undefined ? { trigger: n.trigger } : {}), logAt: state.log.length })
+}
+
+// self が発生源でない解決（合体中ブレイヴの効果をホストを self にして解く形）の通知。
+// 発生源は sourceCardId／sourceInstanceId が運ぶ（#1113：ホストのカードで出ていた）。
+// マジック・バーストは別の出来事を持つので出さない
+export function emitSourceEffectNotice(state: GameState, owner: PlayerId, sourceCardId: string, sourceInstanceId: string | undefined, action: EffectAction): void {
+    const card = getCard(sourceCardId)
+    if (card.type === "magic") return
+    const effect = effectOf(card, action)
+    const { heading, trigger } = effect ? noticeOf(sourceCardId, effect) : ({} as { heading?: string; trigger?: string })
+    emitNotice(state, owner, { cardId: sourceCardId, ...(sourceInstanceId !== undefined ? { instanceId: sourceInstanceId } : {}) }, { ...(heading !== undefined ? { heading } : {}), ...(trigger !== undefined ? { trigger } : {}) })
 }
 
 // 効果の定義が手元にある入口（fieldEvent の解決）から直接出す。fieldEvent は self がイベントの主語になることがあり、

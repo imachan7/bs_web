@@ -592,12 +592,13 @@ export function fireTrigger(
                 selfInstance,
                 effect.oncePerTurn === true ? { instanceId: entry.src.instanceId, effectId: effect.id } : undefined,
                 // 発生源のカードはエントリの持ち主（合体中のブレイヴならブレイヴ。self はホストのまま。#1099）
-                { targetInstanceId: effect.eventTarget === "ignore" ? undefined : targetInstanceId, sourceCardId: entry.src.cardId, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
+                { targetInstanceId: effect.eventTarget === "ignore" ? undefined : targetInstanceId, sourceCardId: entry.src.cardId, sourceInstanceId: entry.src.instanceId, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
             )
         } else {
             // 中の pay が確認で止まると、下の effectFizzled による巻き戻しは再開前に通り過ぎる。断った／不発のときに戻せるよう pay に渡す
             const action = effect.oncePerTurn === true ? markPays(effect.action, { onceRevert: { instanceId: entry.src.instanceId, effectId: effect.id } }) : effect.action
-            resolveAction(state, owner, selfInstance, action, effect.eventTarget === "ignore" ? undefined : targetInstanceId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore)
+            // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
+            resolveAction(state, owner, selfInstance, action, effect.eventTarget === "ignore" ? undefined : targetInstanceId, undefined, undefined, undefined, undefined, entry.src.cardId, undefined, undefined, entry.src.instanceId, undefined, paidWithSoulCore)
         }
         // コストを払えないなどで何も起きなかったら、「ターンに1回」の消費を戻す
         if (effect.oncePerTurn === true && state.effectFizzled) {
@@ -631,6 +632,7 @@ export function fireTrigger(
             levelRecheck: { instanceId: entry.src.instanceId, effectId: effect.id },
             // 確認・対象選択の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。#1099）
             sourceCardId: entry.src.cardId,
+            sourceInstanceId: entry.src.instanceId,
             ...(target !== undefined ? { targetInstanceId: target } : {}),
             ...(effect.optional && state.interactiveTargets ? { confirmPrompt: `${getCard(entry.src.cardId).name}の効果を発動しますか？` } : {}),
             ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
@@ -794,15 +796,16 @@ export function fireCombinedAttackTrigger(
         if (!entry) continue
         const { effect } = entry
         if (effect.optional && state.interactiveTargets) {
-            requestActivationConfirm(state, owner, `${getCard(entry.src.cardId).name}の効果を発動しますか？`, effect.action, host, undefined, { sourceCardId: entry.src.cardId })
+            requestActivationConfirm(state, owner, `${getCard(entry.src.cardId).name}の効果を発動しますか？`, effect.action, host, undefined, { sourceCardId: entry.src.cardId, sourceInstanceId: entry.src.instanceId })
         } else {
-            resolveAction(state, owner, host, effect.action, undefined)
+            // self はホストでも発生源はブレイヴ（通知・名前は発生源で出す。#1113）
+            resolveAction(state, owner, host, effect.action, undefined, undefined, undefined, undefined, undefined, entry.src.cardId, undefined, undefined, entry.src.instanceId)
         }
         if (state.pendingChoice) {
             const remaining = entries.slice(i + 1)
             pushResumeFrames(
                 state,
-                remaining.map((x) => ({ kind: "action" as const, selfInstanceId: host.instanceId, action: x.effect.action, sourceCardId: x.src.cardId })),
+                remaining.map((x) => ({ kind: "action" as const, selfInstanceId: host.instanceId, action: x.effect.action, sourceCardId: x.src.cardId, sourceInstanceId: x.src.instanceId })),
             )
             return
         }

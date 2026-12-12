@@ -1793,7 +1793,8 @@ function doActivateAbility(
         const markedAction = markPayConfirmed(reserveTollViaPay ? { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "trash", count: (effect.cost as { reserveToTrash: number }).reserveToTrash, ...((effect.cost as { reserveOnly?: true }).reserveOnly ? { reserveOnly: true as const } : {}) }, then: effect.action, costOnly: true } : effect.action)
         // 【オンステージ】の戻しをネクサスの疲労で代えられるなら、払う前に聞く（BSC18-039-1）
         if (!tryOnstageSubstitute(state, pid, host, effect, markedAction)) {
-            resolveAction(state, pid, host, markedAction)
+            // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
+            resolveAction(state, pid, host, markedAction, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId)
         }
     } finally {
         if (prevFlash) state.flashEffect = true
