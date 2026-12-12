@@ -1603,6 +1603,133 @@ const SCENES = [
       c.notes.push(`疲労: ${rest.start}°→${rest.end}°（累計 ${rest.total}°） / 回復: ${recover.start}°→${recover.end}°（累計 ${recover.total}°）`)
     },
   },
+  // 起動ボタン出現時の揺れ（0px）と疲労スピリットのコア増減ボタン正位置検証
+  {
+    id: "activateAndCoreBtn", name: "21i 起動ボタン揺れなし＋疲労コアボタン正位置", motion: true,
+    board: () => ({
+      me: base({ reserve: 6, field: { spirits: [{ cardId: "SD06-005", cores: 3 }, { cardId: "SD06-001", cores: 2 }, { cardId: "SD06-001", cores: 2, isRested: true }], nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      // メインステップで疲労したスピリットの .core-buttons が画面に対して正位置（カード回転 + ボタン回転 ≡ 0°）か確認
+      const rested = c.A.querySelector("#my-spirits .card.rested")
+      const btns = rested?.querySelector(".core-buttons")
+      if (!rested || !btns) throw new Error(`疲労カード=${!!rested}, .core-buttons=${!!btns}`)
+      const ang = (el) => {
+        const tf = c.A.defaultView.getComputedStyle(el).transform
+        const m = tf && tf.match(/matrix\(([^)]+)\)/)
+        if (!m) return 0
+        const [a, b] = m[1].split(",").map(Number)
+        return Math.round(((Math.atan2(b, a) * 180) / Math.PI + 360) % 360)
+      }
+      const cardDeg = ang(rested)
+      const btnDeg = ang(btns)
+      const netDeg = (cardDeg + btnDeg) % 360
+      c.notes.push(`疲労カード角度=${cardDeg}° / コアボタン相対=${btnDeg}° / 画面上=${netDeg}°`)
+      if (netDeg !== 0) throw new Error(`疲労スピリットのコアボタンが傾いている: ${netDeg}°`)
+
+      const rec = startLayoutRecorder(c.A)
+      // アタックステップへ進み、未疲労スピリットでアタック → フラッシュで SD06-005 に起動ボタンが出る
+      await press(c.A, "アタックステップ", 300)
+      await clickSel(c.A, '#my-spirits .card:not(.rested)[data-card-id="SD06-001"]', 350)
+      await sleep(300)
+      c.notes.push(rec.stop("起動ボタン出現"))
+    },
+  },
+  // 対象なしマジック「使う」→エラー後に確認欄が残らないことの確認
+  {
+    id: "noTargetMagicCancel", name: "21j 対象なしマジック使用エラー後の復帰",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS01-118"], field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#hand .card[data-card-id="BS01-118"]', 250)
+      const mainBtn = [...c.A.querySelectorAll("#choice-options button, #card-dock button")].find((b) => vis(b) && b.textContent.includes("メイン効果を使う"))
+      if (!mainBtn) throw new Error("メイン効果を使うボタンが出ない")
+      mainBtn.click()
+      await sleep(500)
+      const optsVisible = vis(c.A.querySelector("#choice-options"))
+      const cancelVisible = vis(c.A.querySelector("#btn-cancel-target"))
+      c.notes.push(`エラー後: choice-options表示=${optsVisible}, cancel-target表示=${cancelVisible}`)
+      if (optsVisible) throw new Error("対象なしマジックのエラー後に確認欄が残っている")
+    },
+  },
+  // 手札戻し（BS22-033 ジャコウ・キャット）vs 破壊（BS14-010）の演出タイミング実測
+  {
+    id: "bounceVsDestroyTiming", name: "21k 手札戻し vs 破壊の演出タイミング実測", motion: true,
+    board: () => ({
+      me: base({ reserve: 12, hand: ["BS22-033", "BS14-010"], field: { spirits: [], nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: "SD06-001", cores: 2 }, { cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const measureSummonRemoval = async (cardId, vfxSel, label) => {
+        const t0 = performance.now()
+        let tLog = null, tVfx = null, tGone = null
+        const initCount = c.A.querySelectorAll("#opp-spirits .card:not(.leave-hold)").length
+        const initLogLen = c.A.querySelectorAll("#log-list > *").length
+        let watching = true
+        const poll = () => {
+          const now = Math.round(performance.now() - t0)
+          if (tLog === null && c.A.querySelectorAll("#log-list > *").length > initLogLen + 1) tLog = now
+          if (tVfx === null && c.A.querySelector(vfxSel)) tVfx = now
+          const curCards = c.A.querySelectorAll("#opp-spirits .card").length
+          if (tGone === null && curCards < initCount) tGone = now
+          if (watching) c.A.defaultView.requestAnimationFrame(poll)
+        }
+        c.A.defaultView.requestAnimationFrame(poll)
+        await play(c, cardId, "召喚")
+        await waitSel(c.A, '#choice-options .pay-sheet button[data-btn-role="primary"]', 2000).catch(() => {})
+        const sub = [...c.A.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((b) => vis(b) && !b.disabled)
+        if (sub) { sub.click(); await sleep(100) }
+        // 対象選択待ちが出たら最初の相手スピリットを選ぶ
+        await sleep(300)
+        const target = c.A.querySelector("#opp-spirits .card.targetable")
+        const tPick = target ? Math.round(performance.now() - t0) : null
+        if (target) target.click()
+        for (let i = 0; i < 60 && (tVfx === null || tGone === null); i++) await sleep(100)
+        await sleep(500)
+        watching = false
+        c.notes.push(`[${label}] pick=${tPick ?? "-"}ms log=${tLog ?? "-"}ms vfx=${tVfx ?? "-"}ms gone=${tGone ?? "-"}ms (vfx-pick=${tVfx != null && tPick != null ? tVfx - tPick : "-"}ms, gone-vfx=${tGone != null && tVfx != null ? tGone - tVfx : "-"}ms)`)
+      }
+      await measureSummonRemoval("BS22-033", ".pc-vfx-bounce-ripple", "手札戻し(BS22-033)")
+      await sleep(1200)
+      await measureSummonRemoval("BS14-010", ".pc-vfx-destroy-slash", "破壊(BS14-010)")
+    },
+  },
+  // Uトリガー結果演出 → ライフ減少の順に見えることの検証（#1114）
+  {
+    id: "uTriggerLifeOrder", name: "21l Uトリガー結果→ライフ減少の表示順", phase: "attack", motion: true,
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "BS25-X03", cores: 3 }, { cardId: "SD06-001", cores: 1 }], nexuses: [] } }),
+      opp: base({ deck: ["SD06-001", "SD06-001", "SD06-001"], field: { spirits: [], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const t0 = performance.now()
+      let tUt = null, lifeAtUt = null, tLifeDrop = null, tLifeVfx = null
+      const readLife = () => c.A.querySelector("#opp-info .life")?.textContent?.trim() ?? ""
+      let watching = true
+      const poll = () => {
+        const now = Math.round(performance.now() - t0)
+        if (tUt === null && c.A.querySelector(".pc-vfx-ut-stage")) {
+          tUt = now
+          lifeAtUt = readLife()
+        }
+        if (tLifeDrop === null && readLife().includes("4")) tLifeDrop = now
+        if (tLifeVfx === null && c.A.querySelector(".pc-vfx-life-burst, .pc-vfx-life-num")) tLifeVfx = now
+        if (watching) c.A.defaultView.requestAnimationFrame(poll)
+      }
+      c.A.defaultView.requestAnimationFrame(poll)
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS25-X03"]', 200)
+      for (let i = 0; i < 70 && tLifeDrop === null; i++) await sleep(100)
+      await sleep(600)
+      watching = false
+      c.notes.push(`Uトリガー開始=${tUt ?? "-"}ms(相手ライフ=${lifeAtUt ?? "-"}) / ライフ減少表示=${tLifeDrop ?? "-"}ms / ライフVFX=${tLifeVfx ?? "-"}ms`)
+      if (tUt !== null && tLifeDrop !== null && tLifeDrop <= tUt + 500) {
+        throw new Error(`Uトリガー結果より先にライフが減った: ut=${tUt}ms, lifeDrop=${tLifeDrop}ms`)
+      }
+    },
+  },
 ]
 
 // ---- 位置の揺れ記録器（毎フレーム getBoundingClientRect と zoom・スクロールバーを記録） ----
