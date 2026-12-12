@@ -44,6 +44,7 @@ import {
     requestActivationConfirm,
     autoPayPlan,
     costPayPlan,
+    payAutoPlan,
     payCost,
 } from "./EffectModules"
 import { validatePaySources } from "./RuleValidator"
@@ -356,7 +357,8 @@ function resolveChoiceInner(
         const invalid = validatePaySources(state, info.pid, info.need, plan.paySources, plan.soulFromReserve)
         if (invalid) return invalid
         state.pendingChoice = null
-        payCost(state, info.pid, info.need, plan.paySources, 0, plan.soulFromReserve)
+        if (paySources === undefined && !soul) payAutoPlan(state, info.pid, info.need, 0, plan)
+        else payCost(state, info.pid, info.need, plan.paySources, 0, plan.soulFromReserve)
         log(state, `${getCard(info.targetCardId).name}の【迷彩】：${state.players[info.pid].name}は${info.need}コストを支払った。`)
         state.meisaiPaidFor = info.targetInstanceId
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
@@ -389,7 +391,11 @@ function resolveChoiceInner(
         const invalid = validatePaySources(state, info.pid, info.need + keep, plan.paySources, plan.soulFromReserve)
         if (invalid) return invalid
         state.pendingChoice = null
-        const placed = payCost(state, info.pid, info.need, plan.paySources, keep, plan.soulFromReserve)
+        // 自動の計画（summonPayPlan）で払うときは、リザーブの[ソウルコア]をコストに使わず
+        // 維持コア用にリザーブへ残す（続きの召喚が個体へ置く。payAutoPlan）
+        const placed = auto !== null && info.keep !== undefined
+            ? payAutoPlan(state, info.pid, info.need, keep, auto).placedFromField
+            : payCost(state, info.pid, info.need, plan.paySources, keep, plan.soulFromReserve)
         state.players[info.pid].reserve += placed
         if (info.need > 0) log(state, info.surcharge ? `${state.players[info.pid].name}：${getCard(info.sourceCardId).name}のために${info.need}コスト余分に支払った。` : `${getCard(info.sourceCardId).name}：${info.need}コストを支払った。`)
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null

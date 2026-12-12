@@ -619,6 +619,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `voidCoreToOwnTrash`（fn）：ボイドからコアcount個を直接、持ち主のトラッシュに置く。スピリット上のコアを取り除く処理ではないので checkExhaustOnCoreChange は呼ばない
 - `sweepLevelCostDepletion`（fn）：維持コア（Lv1に必要なコア数。Lvコスト上昇・Lv1コスト固定を反映した今の値）を下回った個体を、
 - `payCost`（fn）：コストと「置くコア」をまとめて支払う。paySources（フィールド上のコア）から取ったぶんは**先にコストへ充当し、余りを置くコアへ回す**。
+- `payAutoPlan`（fn）：自動の計画（summonPayPlan 等）でコストと置くコアを払う共通の入口。
 - `findSpiritAny`（fn）
 - `applyMagicBuffBonus`（fn）：マジックによる BP バフ（timedEffect の bp）が対象に適用された直後にフックし、条件を満たせば magicBuffBonus 分の BP+ を追加する。
 - `countEffectCounter`（fn）：selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ集計。数える側の基準：
@@ -1607,7 +1608,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `surchargeOwed`（fn）：batch＝1つの効果で複数体を同時に召喚している（召喚は1回なので余分も1回）。単発の召喚は毎回払う。
 - `canPayFreeSummonSurcharge`（fn）：余分に加えて、続けて置くコア（extraNeeded）も賄えるか。余分が無いときは従来どおりリザーブだけで見る
 - `payVoidToll`（fn）：召喚するカードに掛かるボイドの通行料を払う（リザーブから引くだけ。トラッシュには数えない）。払えなければ何もせず false。
-- `payFreeSummonSurchargeKeeping`（fn）：余分を払い、置くコア（maintain）のうちフィールドのコアで賄えた数を返す（呼び出し側はリザーブから maintain - 戻り値 を引く）。
+- `payFreeSummonSurchargeKeeping`（fn）：余分を払い、置くコア（maintain）のうちフィールドのコアで賄えた数と、
 - `payFreeSummonSurcharge`（fn）：払えたら true（置くコアは考えない。余分が無い・同じ召喚で払済みも true）。払えないときは何も動かさず false
 - `askCostPay`（fn）：対話中で支払い元を選べる場面なら、コストの支払い待ち（effectCostPay）を立てて true を返す。
 - `askSurchargePay`（fn）：無償召喚の余分の支払い待ち。resume には余分を払い済みとして扱う続きを渡す

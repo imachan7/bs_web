@@ -5,7 +5,7 @@ import { costSpendableField } from "./coreGate"
 import { trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { braveCombinableWithHost } from "../../../shared/summon"
 import { noteCoverage } from "../../../shared/coverage"
-import { countEffectCounter, getAllFamilies, hasSummonedExhaustGrant, payCost, spiritHasFamily } from "./EffectModules"
+import { countEffectCounter, getAllFamilies, hasSummonedExhaustGrant, payAutoPlan, payCost, spiritHasFamily } from "./EffectModules"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { refreshLevelAsOverrides } from "./state/continuous"
 import type { CardData, CardInstance, EffectAction, EffectDefTrigger, GameState, PaySource, PlayerId } from "../type"
@@ -26,6 +26,7 @@ import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
 import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
 import { isSpiritCard, matchesPick } from "./actions/revealAction"
 import { resolveTensho } from "./keywords/tensho"
+import { placeSoulCoreOnSummoned } from "./soulCore"
 import { tryTrashReturnOnShoraiSummon } from "./keywords/shorai"
 import { exhaustSpirit } from "./state/exhaust"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
@@ -434,11 +435,23 @@ export function summonFreeFromHandIndex(
     if (voidToll > 0) payVoidToll(state, owner, card)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る。
     // 支払い元が維持コア割れしたらそこで消滅する）。無償のときは余分をここで払う
-    const placedFromField = opts?.payCost ? payCost(state, owner, cost, opts.paySources ?? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true)?.paySources, maintain) : payFreeSummonSurchargeKeeping(state, owner, card, opts?.surchargeBatch === true, maintain, opts?.reserveOnly === true) ?? 0
-    player.reserve -= maintain - placedFromField
+    const autoPlan = opts?.payCost && opts.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true) : undefined
+    let placedFromField = 0
+    let soulMaintain = false
+    if (opts?.payCost && autoPlan) {
+        ;({ placedFromField, soulMaintain } = payAutoPlan(state, owner, cost, maintain, autoPlan))
+    } else if (opts?.payCost) {
+        placedFromField = payCost(state, owner, cost, opts.paySources, maintain)
+    } else {
+        const paid = payFreeSummonSurchargeKeeping(state, owner, card, opts?.surchargeBatch === true, maintain, opts?.reserveOnly === true)
+        placedFromField = paid?.placedFromField ?? 0
+        soulMaintain = paid?.soulMaintain ?? false
+    }
+    player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
     if (zone === "hand") state.summoningFromHand = true // 効果による手札からの召喚（fieldEvent.fromHandOnly。BS11-X05）。手元からは手札召喚にしない（F9）
     if (opts?.payCost) state.summoningPaid = true
     const inst = createSummoned(state, owner, cardId, maintain, opts?.summonedBy)
+    if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     if (opts?.destroyAtBattleEnd) inst.destroyAtBattleEnd = true
     // ダイレクトブレイヴ：field.spiritsではなくfield.combinedBravesへ入れ、ホストがbraveRefsで参照する
@@ -550,10 +563,22 @@ export function summonFreeFromTrashIndex(
     if (takeFromTrash(state, owner, trashIndex, "effect") === null) return
     if (voidToll > 0) payVoidToll(state, owner, card)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る）。無償のときは余分をここで払う
-    const placedFromField = opts?.payCost ? payCost(state, owner, cost, opts.paySources ?? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true)?.paySources, maintain) : payFreeSummonSurchargeKeeping(state, owner, card, opts?.surchargeBatch === true, maintain, opts?.reserveOnly === true) ?? 0
-    player.reserve -= maintain - placedFromField
+    const autoPlan = opts?.payCost && opts.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true) : undefined
+    let placedFromField = 0
+    let soulMaintain = false
+    if (opts?.payCost && autoPlan) {
+        ;({ placedFromField, soulMaintain } = payAutoPlan(state, owner, cost, maintain, autoPlan))
+    } else if (opts?.payCost) {
+        placedFromField = payCost(state, owner, cost, opts.paySources, maintain)
+    } else {
+        const paid = payFreeSummonSurchargeKeeping(state, owner, card, opts?.surchargeBatch === true, maintain, opts?.reserveOnly === true)
+        placedFromField = paid?.placedFromField ?? 0
+        soulMaintain = paid?.soulMaintain ?? false
+    }
+    player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
     if (opts?.payCost) state.summoningPaid = true
     const inst = createSummoned(state, owner, cardId, maintain, opts?.summonedBy)
+    if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     const braveHost = opts?.braveTargetInstanceId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === opts.braveTargetInstanceId)
     if (braveHost !== undefined) attachBrave(state, owner, braveHost, inst)

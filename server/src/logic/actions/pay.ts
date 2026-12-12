@@ -15,7 +15,7 @@ import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, resolve
 import { revertDestroyGroupUsage, revertOncePerTurn } from "../triggers"
 import { isOnceUsed, markOnceUsed } from "../oncePerTurn"
 import { levelStillMet } from "../levelRecheck"
-import { canExhaustNexus, costPayPlan, payCost } from "../EffectModules"
+import { canExhaustNexus, costPayPlan, payAutoPlan } from "../EffectModules"
 import { currentLevel } from "../GameState"
 import { burstTenshoUnpayable } from "../keywords/tensho"
 import { suspend } from "../GameState"
@@ -272,7 +272,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             return canPayResolve(state, owner, self, a, srcColors, srcType, eventTarget)
         })
     },
-    soulCoreToTrash: (state, owner, self, action) => action.type === "soulCoreToTrash" && soulCoreToTrashAllowed(state.players[owner].soulCore, action.from, self?.instanceId),
+    soulCoreToTrash: (state, owner, self, action) => action.type === "soulCoreToTrash" && soulCoreToTrashAllowed(state.players[owner].soulCore, action.from, self?.instanceId, self),
     // combineOwnBrave：合体させられるブレイヴと合体先の組が1つでもあること
     // （ブレイヴの候補はハンドラと同じ combineOwnBraveCandidates で見る）。
     // hostSelf は発生源自身への合体だけを見る。通常形はブレイヴごとに合体先候補があるか
@@ -1049,7 +1049,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
                 fizzle(unpayableLine(sourceName, UNPAYABLE_REASONS.removeCores ?? "コアが足りない"))
                 return
             }
-            payCost(state, owner, need, plan.paySources, 0, plan.soulFromReserve)
+            payAutoPlan(state, owner, need, 0, plan)
             log(state, `${sourceName}：${need}コストを支払った。`)
             tollCovered = true
         }

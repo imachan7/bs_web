@@ -3,9 +3,9 @@
 // 最低Lvぶんのコアを自分のリザーブ＋フィールドから置く。体数の上限は設けない（用意枚数は管理しない簡略化）
 import type { ActionRegistry, ActionHandler } from "./types"
 import { CARD_DB, createInstance, findSpirit, log } from "../GameState"
-import { payCost } from "../EffectModules"
+import { payAutoPlan } from "../EffectModules"
 import { summonPayPlan } from "../summonCores"
-import { moveSoulCore, wouldDeplete } from "../soulCore"
+import { placeSoulCoreOnSummoned, wouldDeplete } from "../soulCore"
 import { destroySpirit } from "../removal"
 import { summonMinCores } from "../../../../shared/rules/summonLevelCost"
 import { isTokenCard } from "../../../../shared/cardDb"
@@ -24,12 +24,11 @@ const spawnTokenHandler: ActionHandler<"spawnToken"> = (ctx, action) => {
     for (let i = 0; i < action.count; i++) {
         const plan = summonPayPlan(state, owner, maintain)
         if (plan === null) break
-        const normal = maintain - (plan.soulFromReserve ? 1 : 0)
-        const placedFromField = payCost(state, owner, 0, plan.paySources, normal)
-        player.reserve -= normal - placedFromField
-        const inst = createInstance(card.cardId, state.turn, normal)
+        const { placedFromField, soulMaintain } = payAutoPlan(state, owner, 0, maintain, plan)
+        player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
+        const inst = createInstance(card.cardId, state.turn, maintain)
         player.field.spirits.push(inst)
-        if (plan.soulFromReserve) moveSoulCore(player, { zone: "instance", instanceId: inst.instanceId })
+        if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
         made++
         // コアを出したスピリットが維持コアを割ったら消滅（支払い元はまだ場にあるので次の1体の支払いには使わない）
         for (const src of plan.paySources) {
