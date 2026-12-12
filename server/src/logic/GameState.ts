@@ -17,6 +17,7 @@ import type {
     PlayerState,
     PlayerView,
     ResumeFrame,
+    TriggerRecollect,
 } from "../type"
 import {
     DECK_MIN_SIZE,
@@ -34,6 +35,11 @@ import { DECK_RECIPES, TEST_DECK_RECIPES } from "../../../data/constants"
 // 呼ぶために必要
 import { revertAttackStepNexusAsSpirit } from "./PhaseManager"
 import { emitEvent, fireFieldEventTriggers, notifyHandGained, refreshLevelAsOverrides, resolveAction } from "./EffectModules"
+// アタック時・ブロック時の集め直し（#1090）で、宣言時の収集をそのまま呼び直すため。
+// 双方とも関数宣言のみの相互参照（EffectModules と同じ理由で安全）
+import { collectAttackTriggers } from "./attackDeclared"
+import { collectBlockTriggers } from "./blockDeclared"
+import type { CollectedTrigger } from "./blockDeclared"
 import { setCardLookup } from "../../../shared/cardDb"
 import { startCoverageIfRequested } from "./coverageRecorder"
 import { applyDeckPolicy } from "./deckPolicy"
@@ -445,6 +451,10 @@ export function resolveInOrder<T>(
         // （同名ネクサスを2枚並べた場合など。解決順を入れ替えても結果が同じ＝対称なので、
         // 聞いても選ぶ意味がなく、ドローステップのたびに確認が出て煩雑になるだけ）
         askOrder?: { pid: PlayerId; label: (item: T) => string; key: (item: T) => string }
+        // アタック時・ブロック時の列だけ付ける（#1090）：1つ解決するたびに集め直し、新しく
+        // 条件を満たした効果を残りに足す。対話経路では data を triggerBatch フレームに載せて
+        // resumeTriggerBatch が集め直し、非対話のループでは collectNew をその場で呼ぶ
+        recollect?: { data: TriggerRecollect; collectNew: () => T[] }
     },
 ): void {
     // 2件以上が同時に発揮するなら、解決順はターンプレイヤーが決める。
@@ -470,19 +480,63 @@ export function resolveInOrder<T>(
                 kind: "triggerBatch",
                 askPid: ask.pid,
                 groups: groups.map((g, i) => ({ label: `${i + 1}. ${g.label}`, frames: g.frames })),
+                ...(handlers.recollect !== undefined ? { recollect: handlers.recollect.data } : {}),
             })
             return
         }
     }
-    for (let i = 0; i < items.length; i++) {
-        const item = items[i]
+    const queue = [...items]
+    for (let i = 0; i < queue.length; i++) {
+        const item = queue[i]
         if (item === undefined) continue
         if (handlers.skip?.(item) === true) continue
         handlers.resolve(item)
         if (state.winner) return
         if (state.pendingChoice) {
-            pushResumeFrames(state, items.slice(i + 1).map(handlers.frame))
+            // 集め直しがある列は、残りの後ろに空のバッチ（集め直しの材料つき）を積む。
+            // 残りを解決し終えた再開で集め直し、新しく条件を満たした効果を候補に入れる
+            const restBatch: ResumeFrame[] =
+                handlers.recollect !== undefined
+                    ? [
+                          {
+                              kind: "triggerBatch",
+                              askPid: handlers.askOrder?.pid ?? state.turnPlayer,
+                              groups: [],
+                              recollect: { ...handlers.recollect.data, afterResolve: true as const },
+                          },
+                      ]
+                    : []
+            pushResumeFrames(state, [...queue.slice(i + 1).map(handlers.frame), ...restBatch])
             return
+        }
+        // 1つ解決するたびに集め直す（#1090。2グループ以上の対話経路は resumeTriggerBatch が行う）
+        if (handlers.recollect !== undefined) {
+            const fresh = handlers.recollect.collectNew()
+            if (fresh.length === 0) continue
+            // 対話で、残り＋新しく出た分が2グループ以上になるなら、順番を聞くバッチへ移す
+            // （1グループのままなら聞く必要が無いので、このループで続けて解決する。
+            // バッチに預けても再開スタックは選択の応答でしか消化されず、放置されるため）
+            if (state.interactiveTargets && handlers.askOrder !== undefined) {
+                const ask = handlers.askOrder
+                const rest = [...queue.slice(i + 1), ...fresh].filter((x) => handlers.skip?.(x) !== true)
+                const groups: { key: string; label: string; frames: ResumeFrame[] }[] = []
+                for (const x of rest) {
+                    const key = ask.key(x)
+                    const found = groups.find((g) => g.key === key)
+                    if (found) found.frames.push(handlers.frame(x))
+                    else groups.push({ key, label: ask.label(x), frames: [handlers.frame(x)] })
+                }
+                if (groups.length >= 2) {
+                    resumeTriggerBatch(state, {
+                        kind: "triggerBatch",
+                        askPid: ask.pid,
+                        groups: groups.map((g, gi) => ({ label: `${gi + 1}. ${g.label}`, frames: g.frames })),
+                        recollect: { ...handlers.recollect.data, afterResolve: true as const },
+                    })
+                    return
+                }
+            }
+            queue.push(...fresh)
         }
     }
 }
@@ -529,6 +583,49 @@ function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind
     return null
 }
 
+// アタック時・ブロック時の列を集め直し、まだ出ていない効果だけを返す（#1090）。
+// 先の効果で Lv が上がるなどして新しく条件を満たした効果がここで拾われる。
+// 一度出た効果（firedKeys）は、Lv が下がって上がり直しても二度は出さない。
+// アタッカー／ブロッカーが場を離れていたら集め直さない（その個体の『アタック時』等は
+// 場にいなければ発揮できず、宣言の主体が居ない列を新たに作らないため）
+export function recollectNewTriggers(state: GameState, recollect: TriggerRecollect): CollectedTrigger[] {
+    if (state.winner) return []
+    const attacker = findInstanceAnywhere(state, recollect.attackerInstanceId)
+    if (attacker === undefined) return []
+    let items: CollectedTrigger[]
+    if (recollect.kind === "attack") {
+        items = collectAttackTriggers(state, recollect.attackerPid, attacker, recollect.directed)
+    } else {
+        const blocker =
+            recollect.blockerInstanceId !== undefined ? findInstanceAnywhere(state, recollect.blockerInstanceId) : undefined
+        if (recollect.blockerInstanceId !== undefined && blocker === undefined) return []
+        const exhausted = (recollect.exhaustedInstanceIds ?? []).flatMap((id) => {
+            const inst = findInstanceAnywhere(state, id)
+            return inst !== undefined ? [inst] : []
+        })
+        items = collectBlockTriggers(
+            state,
+            recollect.blockerPid ?? opponentOf(recollect.attackerPid),
+            blocker,
+            recollect.blockerInstanceId ?? "",
+            recollect.directed,
+            exhausted,
+        )
+    }
+    const fresh: CollectedTrigger[] = []
+    for (const item of items) {
+        if (item.firedKey === undefined || recollect.firedKeys.includes(item.firedKey)) continue
+        // 宣言時点でフィールドに無かったカードの効果は足さない（宣言後に直接合体させた
+        // ブレイヴの『アタック時』等。2026-12-12 ユーザー提供の裁定）
+        if (item.sourceInstanceId === undefined || !recollect.presentAtDeclare.includes(item.sourceInstanceId)) continue
+        // 出た時点で記録する（解決前に条件を満たさなくなって飛ばされても、二度は出さない）
+        recollect.firedKeys.push(item.firedKey)
+        if (item.skip?.() === true) continue
+        fresh.push(item)
+    }
+    return fresh
+}
+
 // 誘発バッチの再開：残りが2件以上ならターンプレイヤーに解決順を聞き、
 // 選ばれた1件を解決フレームとして積む。残りはまたバッチとして積み直すので、
 // **1件解決するごとに聞き直す**（docs/design/TIMING_CHART.md §0-3）。
@@ -538,6 +635,19 @@ export function resumeTriggerBatch(
     frame: Extract<ResumeFrame, { kind: "triggerBatch" }>,
 ): void {
     const groups = [...frame.groups]
+    // アタック時・ブロック時の列は、1グループ解決し終えるたびに集め直す（#1090）。
+    // 新しく条件を満たした効果は残りと一緒に順番の候補に入る。順番を聞いた直後
+    // （triggerOrderPick あり）はまだ何も解決していないので集め直さない
+    // （選ばれた番号がずれるため）
+    if (frame.recollect?.afterResolve === true && state.triggerOrderPick === undefined) {
+        // 後から条件を満たした効果は、既存グループへ合流させず新しいグループとして足す
+        for (const item of recollectNewTriggers(state, frame.recollect)) {
+            groups.push({ label: item.label, frames: [item.frame] })
+        }
+        groups.forEach((g, i) => {
+            g.label = `${i + 1}. ${g.label.replace(/^\d+\.\s*/, "")}`
+        })
+    }
     if (groups.length === 0) return
     let index = 0
     if (groups.length >= 2) {
@@ -565,8 +675,22 @@ export function resumeTriggerBatch(
     }
     const picked = groups.splice(index, 1)[0]
     if (picked === undefined) return
-    // 選ばれたグループ（中は元の順） → その後に残りのバッチ、の順で積む
-    const rest: ResumeFrame[] = groups.length > 0 ? [{ kind: "triggerBatch", askPid: frame.askPid, groups }] : []
+    // 選ばれたグループ（中は元の順） → その後に残りのバッチ、の順で積む。
+    // 集め直しがある列は、残りが空でもバッチを積む（解決後に集め直して、新しく条件を
+    // 満たした効果があればそこで候補に入れるため。無ければそのまま終わる）
+    const rest: ResumeFrame[] =
+        groups.length > 0 || frame.recollect !== undefined
+            ? [
+                  {
+                      kind: "triggerBatch",
+                      askPid: frame.askPid,
+                      groups,
+                      ...(frame.recollect !== undefined
+                          ? { recollect: { ...frame.recollect, afterResolve: true as const } }
+                          : {}),
+                  },
+              ]
+            : []
     pushResumeFrames(state, [...picked.frames, ...rest])
 }
 

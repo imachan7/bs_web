@@ -683,6 +683,8 @@ export function fireTrigger(
             const brave = entry.src !== selfInstance
             sink.push({
                 key: brave ? `${owner}:${entry.src.cardId}` : key,
+                firedKey: `${entry.src.instanceId}:${entry.effect.id}`,
+                sourceInstanceId: entry.src.instanceId,
                 label: brave ? `${state.players[owner].name}の${getCard(entry.src.cardId).name}` : label,
                 run: () => resolveEntry(entry),
                 skip: () => !levelStillMet(state, { instanceId: entry.src.instanceId, effectId: entry.effect.id }),
@@ -692,6 +694,9 @@ export function fireTrigger(
         for (const g of grantedActions) {
             sink.push({
                 key,
+                // 付与された誘発はエントリ id が無いことがあるので、grantId かアクションの中身で識別する
+                firedKey: `${selfInstance.instanceId}:granted:${g.grantId ?? JSON.stringify(g.action)}`,
+                sourceInstanceId: selfInstance.instanceId,
                 label,
                 run: () => resolveGranted(g),
                 frame: grantedFrame(g),
