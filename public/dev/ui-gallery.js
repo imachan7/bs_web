@@ -97,6 +97,7 @@ const SCENES = [
   // 召喚の支払いは「①コスト → ②置くコア」の2段の画面（ui/payStages.ts）。リザーブが足りないので画面が開く
   { id: "lv", name: "4 召喚の支払い①（コスト）", board: lvBoard, run: async (c) => { await play(c, GRIP, "召喚"); await waitSel(c.A, "#choice-options .pay-sheet") } },
   { id: "lvres", name: "4b リザーブで足りる召喚（②から・置く数は取った数）", board: lvResBoard, run: async (c) => { await play(c, GRIP, "召喚"); await waitSel(c.A, "#choice-options .pay-sheet"); await press(c.A, "＋") } },
+  // 2段の支払いシート：リザーブ1個＋場から1個でコストを払い、「次へ」で②（置くコア）へ進む
   { id: "pay", name: "5 召喚の支払い②（リザーブ＋場から→次へ）", board: lvBoard, run: async (c) => { await play(c, GRIP, "召喚"); await press(c.A, "＋"); c.A.querySelector("#my-spirits .card").click(); await sleep(300); await press(c.A, "次へ") } },
   { id: "lampStep", name: "6 効果配置の支払い（②置くコア）", board: lampBoard, run: lampToPay },
   { id: "lampPay", name: "7 6 で場から2個取った（置く数が増える）", board: lampBoard, run: async (c) => { await lampToPay(c); for (let i = 0; i < 2; i++) { c.A.querySelector("#my-spirits .card").click(); await sleep(300) } } },
@@ -1448,6 +1449,61 @@ const SCENES = [
       c.notes.push(rec.stop("相手マジック3連発→即アタック→履歴開閉"))
       c.notes.push(`メイン中表示=${duringMain}件 / アタック移行後メイン表示=0件 / 履歴残存=${historyItems.length}件`)
       c.notes.push(`履歴見出し: ${titles[0]} / 履歴本文例: ${bodies[0].replace(/\n/g, " | ")}`)
+    },
+  },
+  // アルティメット召喚の Lv 増減検証（既存のリザーブ − ＋ 行で Lv3→Lv4→Lv5 に上げて召喚）
+  {
+    id: "ultimateSummonLevel", name: "21f 揺れ計測：アルティメット召喚の Lv 選択（Lv3→Lv4→Lv5）", motion: true,
+    board: () => ({
+      me: base({
+        reserve: 10,
+        hand: ["BS24-059", GRIP],
+        field: { spirits: [{ cardId: "SD06-001", cores: 2 }, { cardId: "SD06-001", cores: 2 }], nexuses: [] },
+      }),
+      opp: base({ field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const rec = startLayoutRecorder(c.A)
+      await play(c, "BS24-059", "召喚")
+      await waitSel(c.A, '#choice-options .pay-sheet [data-ps="res+"]')
+      const cardsBefore = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+      const meter = () => c.A.querySelector("#choice-options .pay-sheet .pay-meter.active .pay-stage-title")?.textContent ?? ""
+      const lv3Text = meter()
+      if (!lv3Text.includes("置くコア 1（Lv3）")) throw new Error(`初期見出しが 置くコア 1（Lv3） ではない: ${lv3Text}`)
+      // ＋ を 2 回押して 1→3 コア（Lv4）
+      for (let i = 0; i < 2; i++) {
+        c.A.querySelector('#choice-options .pay-sheet [data-ps="res+"]')?.click()
+        await sleep(80)
+      }
+      const lv4Text = meter()
+      if (!lv4Text.includes("置くコア 3（Lv4）")) throw new Error(`＋2回で 置くコア 3（Lv4） に上がっていない: ${lv4Text}`)
+      // さらに ＋ を 2 回押して 3→5 コア（Lv5）
+      for (let i = 0; i < 2; i++) {
+        c.A.querySelector('#choice-options .pay-sheet [data-ps="res+"]')?.click()
+        await sleep(80)
+      }
+      const lv5Text = meter()
+      if (!lv5Text.includes("置くコア 5（Lv5）")) throw new Error(`＋4回で 置くコア 5（Lv5） に上がっていない: ${lv5Text}`)
+      // − で 1 回戻して 4（Lv4）、＋ で戻して 5（Lv5）
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="res-"]')?.click()
+      await sleep(80)
+      const backText = meter()
+      if (!backText.includes("置くコア 4（Lv4）")) throw new Error(`− で 置くコア 4（Lv4） に戻っていない: ${backText}`)
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="res+"]')?.click()
+      await sleep(80)
+      // ＋／− で場のカード DOM が再生成されていないこと
+      const cardsAfter = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+      if (cardsAfter.length !== cardsBefore.length || !cardsBefore.every((el, i) => el === cardsAfter[i])) {
+        throw new Error("リザーブ ＋／− で場のカード DOM が作り直された")
+      }
+      // 召喚を確定し、Lv5 で場に出たことを確認
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')?.click()
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS24-059"]')
+      const summoned = c.A.querySelector('#my-spirits .card[data-card-id="BS24-059"]')
+      const summonedText = summoned?.textContent ?? ""
+      if (!summonedText.includes("Lv5")) throw new Error(`召喚したアルティメットが Lv5 で出ていない: ${summonedText}`)
+      c.notes.push(rec.stop("アルティメット召喚 Lv3→Lv4→Lv5"))
+      c.notes.push(`推移: ${lv3Text} → ${lv4Text} → ${lv5Text}（戻し: ${backText}）→ 場にLv5で召喚確認`)
     },
   },
 ]
