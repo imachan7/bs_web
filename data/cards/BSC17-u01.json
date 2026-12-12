@@ -1,0 +1,676 @@
+[
+  {
+    "cardId": "BSC17-001",
+    "name": "アルティメット・ブレイドラ",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 1,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "新生",
+      "翼竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤スピリット1体以上】\nLv3･Lv4･Lv5『自分のメインステップ』\n自分の究極シンボルすべてを赤のシンボルとしても扱う。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、BP10000以下の相手のスピリット1体を破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "red"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC17-001-e1",
+        "kind": "ultimateSymbolAs",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "color": "red",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BSC17-001-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 10000
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC17-003",
+    "name": "アルティメット・ソウルホース",
+    "type": "ultimate",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple",
+      "red",
+      "red"
+    ],
+    "family": [
+      "新生",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤/紫スピリット1体以上】\nLv3･Lv4『自分のメインステップ』\n自分の究極シンボルすべてを赤/紫のシンボルとしても扱う。\n【Uトリガー】Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、疲労状態の相手のスピリット1体を破壊する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤/紫スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": [
+            "red",
+            "purple"
+          ]
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC17-003-e1a",
+        "kind": "ultimateSymbolAs",
+        "levels": [
+          3,
+          4
+        ],
+        "color": "red",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BSC17-003-e1b",
+        "kind": "ultimateSymbolAs",
+        "levels": [
+          3,
+          4
+        ],
+        "color": "purple",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BSC17-003-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "rested": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC17-005",
+    "name": "アルティメット・セッコーキジ",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green",
+      "red",
+      "red"
+    ],
+    "family": [
+      "新生",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤/緑スピリット1体以上】\nLv3･Lv4『自分のメインステップ』\n自分の究極シンボルすべてを赤/緑のシンボルとしても扱う。\n【Uトリガー】Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のスピリット2体を疲労させる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤/緑スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": [
+            "red",
+            "green"
+          ]
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC17-005-e1a",
+        "kind": "ultimateSymbolAs",
+        "levels": [
+          3,
+          4
+        ],
+        "color": "red",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BSC17-005-e1b",
+        "kind": "ultimateSymbolAs",
+        "levels": [
+          3,
+          4
+        ],
+        "color": "green",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BSC17-005-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "exhaust",
+              "count": 2
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC17-007",
+    "name": "アルティメット・イグア・バギー",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white",
+      "red",
+      "red"
+    ],
+    "family": [
+      "新生",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：自分の赤/白スピリット1体以上】\nLv3･Lv4『自分のメインステップ』\n自分の究極シンボルすべてを赤/白のシンボルとしても扱う。\n【Uトリガー】Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手のスピリット1体を手札に戻す。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の赤/白スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": [
+            "red",
+            "white"
+          ]
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC17-007-e1a",
+        "kind": "ultimateSymbolAs",
+        "levels": [
+          3,
+          4
+        ],
+        "color": "red",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BSC17-007-e1b",
+        "kind": "ultimateSymbolAs",
+        "levels": [
+          3,
+          4
+        ],
+        "color": "white",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BSC17-007-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC17-012",
+    "name": "アルティメット・シー・サーペンダー",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：自分の青スピリット1体以上】\nLv3･Lv4『このアルティメットの召喚時』\n相手の合体スピリット1体を破壊する。\n【Uトリガー】Lv4『相手のアタックステップ開始時』\nUトリガーがヒットしたとき、このターンの間、コスト5以下の相手のスピリットはアタックできない。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の青スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "blue"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC17-012-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "combined": true
+          }
+        }
+      },
+      {
+        "id": "BSC17-012-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "cantAttack"
+                }
+              ],
+              "duration": "turn",
+              "side": "opponent",
+              "all": true,
+              "filter": {
+                "cost": {
+                  "max": 5
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC17-013",
+    "name": "アルティメット・ゴルディアス",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 11000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 18000
+      },
+      {
+        "level": 5,
+        "cores": 7,
+        "bp": 27000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【召喚条件：自分の青スピリット1体以上】\nLv3･Lv4･Lv5\nお互いのトラッシュにあるカードすべては、この効果以外の一切の効果を受けず、その効果を使えない。\n【WUトリガー】Lv4･Lv5『このアルティメットのアタック時』\nヒットしたUトリガー1回につき、コスト4以下の相手のスピリット1体を破壊する。\n【ダブルヒット】：Uトリガーが2回ヒットしたら、さらに、相手のスピリット1体を破壊する。\n(WUトリガー：相手デッキの上から2枚をトラッシュに置く。それらのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の青スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "blue"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC17-013-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "constraint": {
+          "type": "trashFrozen"
+        }
+      },
+      {
+        "id": "BSC17-013-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 2,
+          "hit": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "countCounter": "uTriggerHits",
+              "filter": {
+                "cost": {
+                  "max": 4
+                }
+              }
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 2,
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC17-014",
+    "name": "アルティメット・オライオン",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 15000
+      },
+      {
+        "level": 4,
+        "cores": 4,
+        "bp": 25000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分の青スピリット3体以上】\n【Uトリガー】Lv3･Lv4『このアルティメットの召喚時』\nUトリガーがヒットしたとき、コスト合計12まで相手のスピリットを好きなだけ破壊する。\n【クリティカルヒット】：ヒットしたカードのコストが5以下なら、さらに、相手のデッキを上から12枚破棄する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の青スピリット3体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "blue"
+        }
+      },
+      "atLeast": 3
+    },
+    "effects": [
+      {
+        "id": "BSC17-014-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "destroy",
+              "count": "any",
+              "budget": {
+                "by": "cost",
+                "amount": 12
+              }
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 1,
+              "pick": {
+                "cost": {
+                  "max": 5
+                }
+              },
+              "actions": [
+                {
+                  "type": "discard",
+                  "from": "deck",
+                  "side": "opponent",
+                  "count": 12
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

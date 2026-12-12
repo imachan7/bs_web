@@ -9,7 +9,7 @@ import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
 import { flushSummonBatch } from "../summon"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { summonFromHandFreeCandidateMatches } from "../summon"
+import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { normalReserveOf, soulCoreLeavesField } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { summonBurstCardFreeHandler } from "./control"
@@ -166,7 +166,7 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
         // バトル中のみ有効：フラグを立て、バトル終了直後にターン終了処理側で強制実行する
         if (!state.battle) {
             if (action.alsoOutsideBattle && state.phase === "attack") {
-                if (action.ifOwnLifeAtMost === undefined) delete state.endAttackStepLifeCheck
+                if (action.cond === undefined) delete state.endAttackStepCondCheck
                 state.endAttackStepAfterBattle = true
                 log(state, `${sourceName}：このターンのアタックステップを終了する。`)
                 return
@@ -184,9 +184,9 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
             }
         }
         // 無条件の終了が先にも後にも1つあれば、条件つき（081）より優先する
-        const unconditionalAlready = state.endAttackStepAfterBattle && !state.endAttackStepLifeCheck
-        if (action.ifOwnLifeAtMost === undefined) delete state.endAttackStepLifeCheck
-        else if (!unconditionalAlready) state.endAttackStepLifeCheck = { pid: owner, max: action.ifOwnLifeAtMost }
+        const unconditionalAlready = state.endAttackStepAfterBattle && !state.endAttackStepCondCheck
+        if (action.cond === undefined) delete state.endAttackStepCondCheck
+        else if (!unconditionalAlready) state.endAttackStepCondCheck = { pid: owner, cond: action.cond }
         state.endAttackStepAfterBattle = true
         log(
             state,
@@ -501,6 +501,12 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
         return { ...rest, count: countedAmount(state, owner, self, rawAction.count ?? 1, countCounter, srcType), chooseEach: true }
     })()
     if (rawAction.countCounter !== undefined && action.count === 0) return
+    // F9：count の無い手札/手元・手元だけの召喚も、count:1 の置き場選択へ寄せる
+    // （ブレイヴ専用・好きなだけ召喚は手札だけの既存経路のまま）
+    if (action.count === undefined && (action.alsoFrom !== undefined || action.onlyFrom !== undefined) && !action.bravesOnly && !action.repeatWhileChosen) {
+        ctx.resolve({ ...action, count: 1 })
+        return
+    }
         // 老賢樹トレントン／竜戦車アースガルド：自分の手札にある条件（colorFilter一致／
         // sameFamilyAsSelf=selfと系統1つ以上共通）を満たすスピリットカードのうちコスト最大の1枚
         // （同コストは手札の先頭側）を、コストを支払わずに召喚する（プレイヤー選択の決定的簡略化）。
@@ -509,7 +515,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
         // 直接 createInstance → push する（summonFreeFromHandIndex に共通化）
         const player = state.players[owner]
         const pairUsed = [...(action.namePairUsed ?? [])]
-        const matchesCardId = (candidateId: string, zone: "hand" | "trash" = "hand"): boolean =>
+        const matchesCardId = (candidateId: string, zone: SummonZone = "hand"): boolean =>
             summonFromHandFreeCandidateMatches(state, owner, self, action.namePair ? { ...action, namePairUsed: pairUsed } : action, candidateId, zone)
         const usePairName = (cardId: string | undefined): void => {
             const name = cardId === undefined ? undefined : action.namePair?.find((n) => !pairUsed.includes(n) && getCard(cardId).name.includes(n))
@@ -722,23 +728,36 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                 pushResumeFrames(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: next }])
                 return true
             }
-            // alsoFrom:"trash"：手札とトラッシュの合計でcount枚まで、1枚ずつどちらの場所かを選べる（X05）
-            if (action.alsoFrom === "trash") {
-                // 同時の召喚なので、1枚目の【転召】などで途中から手札・トラッシュに来たカードは選べない（COST_MODEL §11。part762）。
+            // alsoFrom／onlyFrom（F9）：候補の置き場が手札だけではない召喚。
+            // 手札/トラッシュ（X05）・手札/手元（【オンステージ】）・手元だけ・手元/トラッシュを
+            // 同じ形で扱い、合計でcount枚まで、1枚ずつどちらの場所かを選べる
+            const zones = summonZones(action)
+            if (zones.length > 1 || zones[0] !== "hand") {
+                // 同時の召喚なので、1枚目の【転召】などで途中から候補の置き場に来たカードは選べない（COST_MODEL §11。part762）。
                 // 位置は末尾に追加されるので、始めた時点の枚数より前の位置だけを候補にする
-                const bounds = { ...(action.zoneBounds ?? { hand: player.hand.length, trash: player.trashCards.length }) }
-                const matchesTrashId = (candidateId: string): boolean =>
-                    !isTrashCardProtected(candidateId, state) && matchesCardId(candidateId, "trash")
-                const requestZone = (zone: "hand" | "trash", remaining: number): void => {
+                const bounds = { ...(action.zoneBounds ?? { hand: player.hand.length, trash: player.trashCards.length, tegamoto: player.tegamoto.length }) }
+                // 「〜まで」「〜できる」だけが選ばずに終われる。【オンステージ】のような必須の1枚は候補がある限り選ばせる
+                const optionalPick = action.upTo === true || action.declinable === true || action.cancelable === true
+                const matchesInZone = (candidateId: string, zone: SummonZone): boolean =>
+                    (zone !== "trash" || !isTrashCardProtected(candidateId, state)) && matchesCardId(candidateId, zone)
+                const indicesInZone = (zone: SummonZone): number[] => {
+                    const cards = summonZoneCards(state, owner, zone)
                     const idxs: number[] = []
-                    if (zone === "hand") {
-                        for (let i = 0; i < Math.min(bounds.hand, player.hand.length); i++) if (matchesCardId(player.hand[i]!)) idxs.push(i)
-                    } else {
-                        for (let i = 0; i < Math.min(bounds.trash, player.trashCards.length); i++) {
-                            const id = player.trashCards[i]
-                            if (id !== undefined && matchesTrashId(id)) idxs.push(i)
-                        }
+                    for (let i = 0; i < Math.min(bounds[zone], cards.length); i++) {
+                        const id = cards[i]
+                        if (id !== undefined && matchesInZone(id, zone)) idxs.push(i)
                     }
+                    return idxs
+                }
+                const summonFromZone = (zone: SummonZone, index: number): void => {
+                    usePairName(summonZoneCards(state, owner, zone)[index])
+                    if (zone === "hand") summonFreeFromHandIndex(state, owner, sourceName, index, action.skipTensho, summonOpts)
+                    else if (zone === "tegamoto") summonFreeFromTegamotoIndex(state, owner, sourceName, index, action.skipTensho, summonOpts)
+                    else summonFreeFromTrashIndex(state, owner, sourceName, index, summonOpts)
+                    bounds[zone]--
+                }
+                const requestZone = (zone: SummonZone, remaining: number): void => {
+                    const idxs = indicesInZone(zone)
                     if (idxs.length === 0) {
                         askPick(remaining)
                         return
@@ -746,13 +765,13 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                     requestCardChoice(
                         state,
                         owner,
-                        `${sourceName}：召喚する${zone === "hand" ? "手札" : "トラッシュ"}のカードを選んでください（あと${remaining}枚まで）`,
+                        `${sourceName}：召喚する${SUMMON_ZONE_LABEL[zone]}のカードを選んでください（あと${remaining}枚${optionalPick ? "まで" : ""}）`,
                         zone,
                         idxs,
-                        true,
+                        optionalPick,
                         { ...action, count: remaining, pendingZone: zone, zoneBounds: bounds, ...pairState() },
                         self,
-                        true,
+                        optionalPick,
                     )
                 }
                 function askPick(remaining: number): void {
@@ -760,73 +779,58 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                     if (!state.interactiveTargets) {
                         let left = remaining
                         while (left > 0) {
-                            let bestZone: "hand" | "trash" | null = null
+                            let bestZone: SummonZone | null = null
                             let bestIdx = -1
                             let bestCost = -1
-                            for (let i = 0; i < Math.min(bounds.hand, player.hand.length); i++) {
-                                if (!matchesCardId(player.hand[i]!)) continue
-                                const cost = getCard(player.hand[i]!).cost
-                                if (cost > bestCost) {
-                                    bestCost = cost
-                                    bestIdx = i
-                                    bestZone = "hand"
-                                }
-                            }
-                            for (let i = 0; i < Math.min(bounds.trash, player.trashCards.length); i++) {
-                                const id = player.trashCards[i]
-                                if (id === undefined || !matchesTrashId(id)) continue
-                                const cost = getCard(id).cost
-                                if (cost > bestCost) {
-                                    bestCost = cost
-                                    bestIdx = i
-                                    bestZone = "trash"
+                            for (const zone of zones) {
+                                const cards = summonZoneCards(state, owner, zone)
+                                for (const i of indicesInZone(zone)) {
+                                    const cost = getCard(cards[i]!).cost
+                                    if (cost > bestCost) {
+                                        bestCost = cost
+                                        bestIdx = i
+                                        bestZone = zone
+                                    }
                                 }
                             }
                             if (bestZone === null) break
-                            usePairName(bestZone === "hand" ? player.hand[bestIdx] : player.trashCards[bestIdx])
-                            if (bestZone === "hand") summonFreeFromHandIndex(state, owner, sourceName, bestIdx, action.skipTensho, summonOpts)
-                            else summonFreeFromTrashIndex(state, owner, sourceName, bestIdx, summonOpts)
-                            bounds[bestZone]--
+                            summonFromZone(bestZone, bestIdx)
                             left--
                             if (state.winner) return
                         }
+                        if (left === remaining) log(state, `${sourceName}：召喚できるスピリットがいなかった。`)
                         return
                     }
-                    const handIdxs: number[] = []
-                    for (let i = 0; i < Math.min(bounds.hand, player.hand.length); i++) if (matchesCardId(player.hand[i]!)) handIdxs.push(i)
-                    const trashIdxs: number[] = []
-                    for (let i = 0; i < Math.min(bounds.trash, player.trashCards.length); i++) {
-                        const id = player.trashCards[i]
-                        if (id !== undefined && matchesTrashId(id)) trashIdxs.push(i)
+                    const withCandidates = zones.filter((zone) => indicesInZone(zone).length > 0)
+                    if (withCandidates.length === 0) {
+                        if (!optionalPick) log(state, `${sourceName}：召喚できるスピリットがいなかった。`)
+                        return
                     }
-                    if (handIdxs.length === 0 && trashIdxs.length === 0) return
-                    if (handIdxs.length > 0 && trashIdxs.length > 0) {
+                    if (withCandidates.length > 1) {
                         suspend(state, {
                             pid: owner,
                             kind: "option",
-                            prompt: `${sourceName}：召喚するカードを手札／トラッシュのどちらから選びますか（あと${remaining}枚まで。選ばない場合は終了します）`,
+                            prompt: `${sourceName}：召喚するカードを${withCandidates.map((z) => SUMMON_ZONE_LABEL[z]).join("／")}のどちらから選びますか（あと${remaining}枚${optionalPick ? "まで。選ばない場合は終了します" : ""}）`,
                             candidates: [],
-                            options: ["手札から選ぶ", "トラッシュから選ぶ"],
-                            optional: true,
+                            options: withCandidates.map((z) => `${SUMMON_ZONE_LABEL[z]}から選ぶ`),
+                            optional: optionalPick,
                             action: { ...action, count: remaining, zoneBounds: bounds, ...pairState() },
                             selfInstanceId: self ? self.instanceId : null,
                         })
                         return
                     }
-                    requestZone(handIdxs.length > 0 ? "hand" : "trash", remaining)
+                    requestZone(withCandidates[0]!, remaining)
                 }
                 if (chosenCardIndex !== undefined) {
-                    usePairName(action.pendingZone === "trash" ? player.trashCards[chosenCardIndex] : player.hand[chosenCardIndex])
-                    if (action.pendingZone === "trash") summonFreeFromTrashIndex(state, owner, sourceName, chosenCardIndex, summonOpts)
-                    else summonFreeFromHandIndex(state, owner, sourceName, chosenCardIndex, action.skipTensho, summonOpts)
-                    bounds[action.pendingZone === "trash" ? "trash" : "hand"]--
+                    summonFromZone(action.pendingZone ?? zones[0]!, chosenCardIndex)
                     if (state.winner) return
                     if (resumeAfterPending({ ...action, count: action.count - 1, zoneBounds: bounds, ...pairState() })) return
                     askPick(action.count - 1)
                     return
                 }
                 if (chosenOption !== undefined) {
-                    requestZone(chosenOption === "トラッシュから選ぶ" ? "trash" : "hand", action.count)
+                    const zone = zones.find((z) => chosenOption === `${SUMMON_ZONE_LABEL[z]}から選ぶ`) ?? zones[0]!
+                    requestZone(zone, action.count)
                     return
                 }
                 askPick(action.count)

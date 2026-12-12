@@ -836,25 +836,27 @@ export function voidCoreToOwnTrash(state: GameState, ownerPid: PlayerId, count: 
 }
 
 
-// 継続効果で「Lvコスト」が上がり、維持コア（Lv1）を下回った個体を消滅させる。コアが減ったのではなく**必要なコア数が増えた**ことで起きるので、コアを動かす各所の判定では拾えない。
-// プレイヤーに手番が戻る地点（GameEngine.handleAction の事後フック）でまとめて掃除する（2026-08-14 ユーザー確認）。levelCostBonusContinuous が乗っている個体だけを見るので既存の挙動は変わらない
+// 維持コア（Lv1に必要なコア数。Lvコスト上昇・Lv1コスト固定を反映した今の値）を下回った個体を、
+// 理由を問わず消滅させる（2026-12-11 ユーザー決定。#1035）。必要なコア数が増えた場合（継続効果）や
+// 固定が外れた場合はコアを動かす各所の判定では拾えないので、プレイヤーに手番が戻る地点
+// （GameEngine.handleAction の事後フック）で場のスピリット・アルティメット・ネクサスすべてを掃除する。
+// 破壊待機中の個体は除き、選択待ち（pendingChoice）の間は走らせない
 export function sweepLevelCostDepletion(state: GameState): void {
     for (let guard = 0; guard < 20; guard++) {
         if (state.winner || state.pendingChoice) return
         let destroyed = false
         for (const pid of ["p1", "p2"] as PlayerId[]) {
             for (const inst of battlers(state.players[pid])) {
-                if ((inst.levelCostBonusContinuous ?? 0) === 0) continue
+                if (isTrashWaiting(inst)) continue
                 if (!wouldDeplete(state, pid, inst)) continue
-                destroySpirit(state, pid, inst.instanceId, "deplete")
-                destroyed = true
+                if (destroySpirit(state, pid, inst.instanceId, "deplete")) destroyed = true
                 if (state.winner || state.pendingChoice) return
             }
         }
         // Lv1 コストを満たさなくなったネクサスも消滅する（Q19858）
         for (const pid of ["p1", "p2"] as PlayerId[]) {
             for (const nexus of [...state.players[pid].field.nexuses]) {
-                if ((nexus.levelCostBonusContinuous ?? 0) === 0 || isTrashWaiting(nexus) || !wouldDeplete(state, pid, nexus)) continue
+                if (isTrashWaiting(nexus) || !wouldDeplete(state, pid, nexus)) continue
                 vanishNexus(state, pid, nexus.instanceId)
                 destroyed = true
             }
@@ -1238,6 +1240,10 @@ export function countEffectCounter(
     if ("ownTrashCards" in counter) {
         const pick = counter.ownTrashCards
         return state.players[owner].trashCards.filter((id) => matchesPick(id, pick)).length
+    }
+    if ("ownFieldMagics" in counter) {
+        const pick = counter.ownFieldMagics
+        return state.players[owner].field.magics.filter((m) => matchesPick(m.cardId, pick)).length
     }
     if ("ownFieldCards" in counter) {
         const filter = counter.ownFieldCards as unknown as ResolvedTargetFilter
@@ -1684,4 +1690,4 @@ export {
 export { placeBurst, finishBurstActivation, fireOwnBurstActivated, continueBurstActivation, announceBurstActivation, fireEventBursts, eventBurstsFrame, applyDeclaredBursts } from "./keywords/burst"
 import { markSummonEffectResolved } from "./keywords/burst"
 import { emitEffectNotice } from "./effectNotice"
-export { fireSummonSequence, summonFreeFromHandIndex, summonFreeFromTrashIndex } from "./summon"
+export { fireSummonSequence, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "./summon"

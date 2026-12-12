@@ -1,0 +1,765 @@
+[
+  {
+    "cardId": "BSC18-028",
+    "name": "ディアナ・フルール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3『お互いのアタックステップ』\nアルティメットとバトルしている【トワイライトゴシック】を持つ自分のスピリットすべてをBP+10000する。\nLv2･Lv3『自分のアタックステップ開始時』\n自分のフィールドにある【歌】を持つマジックカード1枚を破棄することで、自分の手札/手元の系統：「衣装」を持つ「ディアナ・フルール」1枚を、コストを支払わずに召喚し、このスピリットをデッキの下に戻す。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC18-028-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "team": "トワイライトゴシック",
+            "inBattle": true
+          },
+          "amount": 10000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          },
+          "condition": {
+            "battleOpponentMatches": {
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BSC18-028-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "fieldMagic",
+            "dest": "trash",
+            "count": 1,
+            "pick": {
+              "cardType": "magic",
+              "typeTag": "歌"
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "summon",
+                "from": "hand",
+                "alsoFrom": "tegamoto",
+                "count": 1,
+                "familyFilter": "衣装",
+                "nameIncludes": "ディアナ・フルール",
+                "reserveOnly": true
+              },
+              {
+                "type": "return",
+                "to": "deckBottom",
+                "target": "self",
+                "count": 1
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-030",
+    "name": "［闇夜の微風］セイナ・リューミン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 7,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のネクサス1つを手札に戻す。\nLv2･Lv3『自分のエンドステップ』\n【歌】を持つマジックカードが自分のフィールドにあるとき、自分のトラッシュのコアすべてを自分のスピリットに好きなように置く。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC18-030-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "nexus": "only",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC18-030-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownFieldMagics": {
+                "typeTag": "歌"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "trash",
+            "to": "spirit",
+            "count": "all",
+            "spread": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-032",
+    "name": "［幻の姫君］マイ・アスカ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      },
+      {
+        "level": 4,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3･Lv4『このスピリットのアタック時』\n自分のフィールドにある【歌】を持つマジックカード1枚を破棄することで、このスピリットは回復する。\nLv3･Lv4『このスピリットのアタック時』\n【歌】を持つマジックカードが自分のフィールドにある間、BPを比べ破壊した相手のスピリットのコアすべてはボイドに置かれる。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC18-032-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "fieldMagic",
+            "dest": "trash",
+            "count": 1,
+            "pick": {
+              "cardType": "magic",
+              "typeTag": "歌"
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BSC18-032-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "destroyedCoresTo",
+              "to": "void",
+              "byBattle": true
+            }
+          ],
+          "duration": "battle",
+          "whileCondition": {
+            "ownFieldMagicTypeTag": "歌"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-035",
+    "name": "［アルティメットスタイル］ラクェル",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 11000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【召喚条件：系統：「詩姫」を持つ自分のスピリット1体以上】\n【Uトリガー】Lv3･Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このバトルの間、相手のスピリット/アルティメット1体をBP-10000する。\nその相手のスピリット/アルティメットがターンで初めてBP0になったとき、自分の手元/トラッシュにある系統：「詩姫」を持つスピリットカード1枚を、コストを支払わずに召喚できる。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "系統：「詩姫」を持つ自分のスピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "family": "詩姫"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC18-035-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "bpMinus",
+              "amount": 10000,
+              "count": 1,
+              "scope": "battle",
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC18-035-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritBpReachedZero",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "bySelfEffectOnly": true,
+        "duringSelfAttack": true,
+        "selfMode": "source",
+        "firstZeroOfSpiritThisTurn": true,
+        "optional": true,
+        "action": {
+          "type": "summon",
+          "from": "hand",
+          "onlyFrom": "tegamoto",
+          "alsoFrom": "trash",
+          "count": 1,
+          "familyFilter": "詩姫"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-024",
+    "name": "キャシー・レイム",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2『このスピリットの召喚時』\n自分の黄のシンボル1つにつき、自分のデッキを上から1枚オープンできる。\nその中の【歌】を持つマジックカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC18-024-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "upTo": true,
+              "countPer": {
+                "ownSymbols": "yellow"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "magic",
+                "typeTag": "歌"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-020",
+    "name": "セフィ・アリエス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ】\nLv1･Lv2･Lv3『お互いのメインステップ』\nお互い、系統：「詩姫」を持たないコスト6以上のスピリットカードを召喚するとき、疲労状態で召喚する。",
+    "team": [
+      "プリティアニマルズ"
+    ],
+    "effects": [
+      {
+        "id": "BSC18-020-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "main",
+        "constraint": {
+          "type": "summonExhausted",
+          "cardTypes": [
+            "spirit"
+          ],
+          "familyExclude": "詩姫",
+          "costFilter": {
+            "min": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-021",
+    "name": "［もふもふひつじ］セフィ・アリエス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ】\nLv1･Lv2･Lv3\n【プリティアニマルズ】を持つ自分のスピリットすべてをBP+3000する。\nLv2･Lv3『自分のアタックステップ』\n自分のスピリットがBPを比べ相手のスピリット/アルティメットだけを破壊したとき、系統：「詩姫」を持つ自分のスピリット1体を回復させる。",
+    "team": [
+      "プリティアニマルズ"
+    ],
+    "effects": [
+      {
+        "id": "BSC18-021-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "team": "プリティアニマルズ"
+          },
+          "amount": 3000
+        }
+      },
+      {
+        "id": "BSC18-021-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleWon",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "selfMode": "source",
+        "partnerFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "family": "詩姫"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-X02",
+    "name": "［漆黒の女神］ディアナ・フルール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3『自分のアタックステップ』\n【トワイライトゴシック】を持つ自分のスピリットがBPを比べ相手のスピリット/アルティメットだけを破壊したとき、相手のライフのコア1個を相手のリザーブに置く。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\nLv3\n相手は、ブレイヴをスピリット状態にできない。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC18-X02-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleWon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "selfMode": "source",
+        "subjectFilter": {
+          "team": "トワイライトゴシック"
+        },
+        "partnerFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "optional": false,
+        "action": {
+          "type": "opponentLifeToReserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC18-X02-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        }
+      },
+      {
+        "id": "BSC18-X02-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          3
+        ],
+        "constraint": {
+          "type": "opponentCantSpiritStateBrave"
+        }
+      }
+    ]
+  }
+]

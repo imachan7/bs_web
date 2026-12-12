@@ -20,6 +20,7 @@ import { matchesPick } from "./revealAction"
 import { destroyAllTargetList, destroyTargetList, ownSideDestroyCandidates } from "./destroy"
 import { returnToHandCandidateCountForPay } from "./bounce"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
+import { viableModeIndexes, unpayableLine } from "./pay"
 import { settleList } from "../designation"
 import { destroyNexus } from "../removal"
 import { exhaustSpirit } from "../state/exhaust"
@@ -31,11 +32,11 @@ import { askSummonCores } from "../summonCores"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { placeDenial, summonDenial } from "../summonGate"
 import { stayOnFieldRevived } from "../revive"
-import { combinedSpiritSymbolColors, effectiveBp, iceWallColorsOf, matchesTarget, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownTeamAtLeast, spiritHasKeyword } from "../../../../shared/rules"
+import { combinedSpiritSymbolColors, effectiveBp, iceWallColorsOf, matchesTarget, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast, spiritHasKeyword } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { uTriggerHittingNow } from "../../../../shared/rules/uTrigger"
 import { claimOnce, markOnceUsed } from "../oncePerTurn"
-import { currentRecordScope, lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, newRecordScope, recordMoved } from "../record"
+import { currentRecordScope, lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastTargetsOf, newRecordScope, recordMoved } from "../record"
 
 // 効果文の「AするB。または、CするD。」。使用者がモードを1つ選び、その actions を順に解決する
 // （SD01-033 ヴィクトリーファイア）。
@@ -97,6 +98,35 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
             runMode(index === -1 ? 0 : index)
             return
         }
+        // モード選択（viableOnly）：成立するモードだけを提示する。
+        // どれも払えなければ確認を出さず不発（任意誘発の確認前は skipUnpayablePay が同じ判定で止める）
+        const payable = viableModeIndexes(state, owner, self, action, srcColors, srcType)
+        if (payable !== null) {
+            if (payable.length === 0) {
+                log(state, unpayableLine(sourceName, "コストを支払えない"))
+                state.effectFizzled = true
+                return
+            }
+            if (payable.length === 1 || !state.interactiveTargets) {
+                runMode(payable[0]!)
+                return
+            }
+            requestChoice(
+                state,
+                owner,
+                action.modes.every((m) => m.actions.length === 1 && m.actions[0]!.type === "pay")
+                    ? `${sourceName}：どちらを支払いますか`
+                    : `${sourceName}：どちらの効果にしますか`,
+                [],
+                false,
+                action,
+                self,
+                "option",
+                payable.map((i) => action.modes[i]!.label),
+                undefined,
+            )
+            return
+        }
         if (action.modes.length === 1) {
             runMode(0)
             return
@@ -142,6 +172,8 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
                 ...(action.passEventTarget && ctx.targetInstanceId !== undefined ? { targetInstanceId: ctx.targetInstanceId } : {}),
                 ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
                 ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                // 発生源のカードも運ぶ。マジックは self が無いので、途中で選択待ちになると後ろの手順が「このマジック」を見失う（BSC18-043 の placeSelfOnField）
+                ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
             }),
         })
         return
@@ -158,7 +190,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
     const members: (Member | "unsupported")[] = action.actions.map((a): Member | "unsupported" => {
         const m = a.type === "if" ? (ifCondMet(ctx, a.cond) ? a.then : null) : a
         if (m === null) return null
-        if (m.type === "return" && m.to === "deckBottom" && m.leaveCount === true) return { kind: "leave", count: m.count ?? 1, ...(m.filter !== undefined ? { filter: m.filter } : {}) }
+        if (m.type === "return" && m.to === "deckBottom" && m.leaveCount === true) return { kind: "leave", count: typeof m.count === "number" ? m.count : 1, ...(m.filter !== undefined ? { filter: m.filter } : {}) }
         if (m.type === "return" && m.to === "hand" && m.side !== "own" && m.target === undefined && m.all !== true) return { kind: "hand", count: m.count }
         return "unsupported"
     })
@@ -298,7 +330,7 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
         const filter = normalizeFilter(ctx, a)
         if (filter === SELF_REQUIRED) continue
         for (let i = 0; i < (a.count as number); i++) {
-            const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => !s.isRested, srcColors, srcType, "exhaust", filter).filter(
+            const candidates = pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "exhaust", filter).filter( // 疲労状態も選べる（確定規則298行目）
                 (s) => !targets.includes(s.instanceId),
             )
             for (const c of candidates) if (!poolIds.includes(c.instanceId)) poolIds.push(c.instanceId)
@@ -322,7 +354,7 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
                     )
                     return
                 }
-                id = candidates.reduce((best, s) => (effectiveBp(state, opp, s) > effectiveBp(state, opp, best) ? s : best)).instanceId
+                id = [...candidates].sort((a, b) => Number(a.isRested) - Number(b.isRested) || effectiveBp(state, opp, b) - effectiveBp(state, opp, a))[0]!.instanceId // 自動は回復状態を先に
             }
             targets.push(id)
         }
@@ -531,7 +563,9 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           : "ownAllHaveFamily" in cond
           ? ownAllHaveFamily(state, owner, cond.ownAllHaveFamily)
           : "ownTeamAtLeast" in cond
-          ? ownTeamAtLeast(state, owner, cond.ownTeamAtLeast)
+          ? ownTeamAtLeast(state, owner, cond.ownTeamAtLeast, srcType)
+          : "ownFamilyNameKindsAtLeast" in cond
+          ? ownFamilyNameKindsAtLeast(state, owner, cond.ownFamilyNameKindsAtLeast)
           : "soulCoreInReserve" in cond
           ? soulCoreInReserve(state.players[owner])
           : "ownKeishoExcludedTeamAtLeast" in cond
@@ -606,6 +640,11 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
                 state.lastBpBuffTargetId !== undefined ? findSpiritAny(state, state.lastBpBuffTargetId) : null,
                 normalizeFilter(ctx, { filter: cond.lastBuffed }),
             )
+          : "lastTargetMatches" in cond
+          ? ((f) => f !== SELF_REQUIRED && lastTargetsOf(state).some((id) => {
+                const t = findSpiritAny(state, id)
+                return t !== null && matchesTarget(state, t.pid, t.inst, f, self?.instanceId)
+            }))(normalizeFilter(ctx, { filter: cond.lastTargetMatches }))
           : "event" in cond
           ? "destroyedColor" in cond.event
               ? (state.burstEventColors ?? []).includes(cond.event.destroyedColor)
@@ -616,6 +655,8 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           ? false // uTrigger の withUTriggerHits が置く時点で真偽に解決済み（ここに来たのは解決前の誤用）
           : "uTriggerHitCard" in cond
           ? false // withCounterHitCost が置く時点で真偽に解決済み（ここに来たのは解決前の誤用）
+          : "burstSummonSourceType" in cond
+          ? false // バースト適用の直前に withBurstSummonSourceType が真偽に解決済み（ここに来たのは出来事の無い発動・誤用）
           : self !== null && typeof cond.count === "object" && "ownColorSymbols" in cond.count && rensaIgnoresCondition(state, owner, self)
         ? true // 【連鎖】の条件無視（SD11-X02【合体時】）：合体中のブレイヴが rensaIgnoreCondition を持つなら、シンボル条件を満た扱いにする
         : ((n) => (cond.atLeast === undefined || n >= cond.atLeast) && (cond.atMost === undefined || n <= cond.atMost))(

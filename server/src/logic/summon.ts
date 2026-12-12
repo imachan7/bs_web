@@ -24,13 +24,28 @@ import { ownSummonedHandItems } from "./removal"
 import { effectiveCost } from "../../../shared/cost"
 import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
 import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
-import { isSpiritCard } from "./actions/revealAction"
+import { isSpiritCard, matchesPick } from "./actions/revealAction"
 import { resolveTensho } from "./keywords/tensho"
 import { tryTrashReturnOnShoraiSummon } from "./keywords/shorai"
 import { exhaustSpirit } from "./state/exhaust"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "./summonCores"
 import { placeSummonedOnField } from "./summonPlacement"
+
+// F9：summon{from:"hand"} の候補の置き場。既定は手札だけ。
+// alsoFrom:"tegamoto"＝手札/手元、onlyFrom:"tegamoto"＝手元だけ、
+// onlyFrom:"tegamoto"＋alsoFrom:"trash"＝手元/トラッシュ
+export type SummonZone = "hand" | "trash" | "tegamoto"
+export function summonZones(action: Extract<EffectAction, { type: "summon"; from: "hand" }>): SummonZone[] {
+    const zones: SummonZone[] = [action.onlyFrom ?? "hand"]
+    if (action.alsoFrom !== undefined && !zones.includes(action.alsoFrom)) zones.push(action.alsoFrom)
+    return zones
+}
+export function summonZoneCards(state: GameState, owner: PlayerId, zone: SummonZone): string[] {
+    const player = state.players[owner]
+    return zone === "hand" ? player.hand : zone === "trash" ? player.trashCards : player.tegamoto
+}
+export const SUMMON_ZONE_LABEL: Record<SummonZone, string> = { hand: "手札", trash: "トラッシュ", tegamoto: "手元" }
 
 // 召喚が済んだ後にまとめて走る処理：『このスピリットの召喚時』効果 →「自分のスピリットが
 // 召喚されたとき」のフィールド誘発 → 天使長ファニムの疲労付与、の順。
@@ -356,15 +371,18 @@ export function summonFreeFromHandIndex(
         costPaid?: true // payCost のコストは置くコアの待ちで払い済み
         reserveOnly?: true // payCost のコストと置くコアをリザーブだけで払う（BS12-075）
         declinable?: true // 任意の召喚：支払いの選択待ちで「召喚しない」を選べる
+        zone?: "hand" | "tegamoto" // F9：手元からの効果召喚（summonFreeFromTegamotoIndex）。手札からの召喚として扱わない
     },
 ): void {
     const player = state.players[owner]
-    const cardId = player.hand[handIndex]
+    const zone = opts?.zone ?? "hand"
+    const zoneCards = zone === "hand" ? player.hand : player.tegamoto
+    const cardId = zoneCards[handIndex]
     if (cardId === undefined) {
         log(state, `${sourceName}：対象がいなかった。`)
         return
     }
-    const denial = summonDenial(state, { pid: owner, cardId, from: "hand", cause: "effect", braveTargetInstanceId: opts?.braveTargetInstanceId, ...(opts?.payCost ? { paid: true as const } : {}) })
+    const denial = summonDenial(state, { pid: owner, cardId, from: zone, cause: "effect", braveTargetInstanceId: opts?.braveTargetInstanceId, ...(opts?.payCost ? { paid: true as const } : {}) })
     if (denial) {
         log(state, `${sourceName}：${denial}：${getCard(cardId).name}を召喚できなかった。`)
         return
@@ -376,7 +394,7 @@ export function summonFreeFromHandIndex(
     // BS08帝竜騎サイクル）。支払い元はリザーブに加えて**フィールドのコア**も使える
     // （paySources。通常の召喚と同じ。2026-08-23 まではリザーブのみの簡略化で、
     // 盤面のコアでなら払えるカードが候補にすら出なかった＝利用者報告）
-    const fullCost = opts?.payCost && !isTriggerCounterFree(state, owner, opts.summonedBy) ? Math.max(0, effectiveCost(state, owner, card, false, [], false, true, false, undefined, opts.costOverride) - (opts.paidAsIf ?? 0)) : 0
+    const fullCost = opts?.payCost && !isTriggerCounterFree(state, owner, opts.summonedBy) ? Math.max(0, effectiveCost(state, owner, card, false, [], false, zone === "hand", false, undefined, opts.costOverride) - (opts.paidAsIf ?? 0)) : 0
     const cost = opts?.costPaid ? 0 : fullCost
     const askCores = opts?.payCost === true && !opts.costPaid && opts.placeCores === undefined && opts.paySources === undefined && opts.braveTargetInstanceId === undefined && state.interactiveTargets
     const fromField = (opts?.paySources ?? []).reduce((sum, s) => sum + s.count, 0)
@@ -395,7 +413,7 @@ export function summonFreeFromHandIndex(
     // 余分の支払い元を選ばせる待ち。払ったあと同じ召喚を再開する（呼び出し側からは「召喚されなかった」ように見えるが、待ちが立っている）
     const resume = {
         type: "summonFreeIndexInternal" as const,
-        zone: "hand" as const,
+        zone,
         index: handIndex,
         ...(skipTensho ? { skipTensho } : {}),
         ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
@@ -409,16 +427,16 @@ export function summonFreeFromHandIndex(
     if (askCores && askSummonCores(state, owner, card, cost, resume, false, opts?.reserveOnly === true, opts?.declinable === true)) return
     if (!opts?.payCost && opts?.placeCores === undefined && opts?.braveTargetInstanceId === undefined && voidToll === 0) {
         const owed = surchargeOwed(state, owner, card, opts?.surchargeBatch === true)
-        if (askSummonCores(state, owner, card, owed, resume, owed > 0, false, opts?.declinable === true)) return
+        if (askSummonCores(state, owner, card, owed, resume, owed > 0, opts?.reserveOnly === true, opts?.declinable === true)) return
     }
-    if (!opts?.payCost && askSurchargePay(state, owner, card, opts?.surchargeBatch === true, maintain, resume, opts?.declinable === true)) return
-    player.hand.splice(handIndex, 1)
+    if (!opts?.payCost && askSurchargePay(state, owner, card, opts?.surchargeBatch === true, maintain, resume, opts?.declinable === true, opts?.reserveOnly === true)) return
+    zoneCards.splice(handIndex, 1)
     if (voidToll > 0) payVoidToll(state, owner, card)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る。
     // 支払い元が維持コア割れしたらそこで消滅する）。無償のときは余分をここで払う
-    const placedFromField = opts?.payCost ? payCost(state, owner, cost, opts.paySources ?? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true)?.paySources, maintain) : payFreeSummonSurchargeKeeping(state, owner, card, opts?.surchargeBatch === true, maintain) ?? 0
+    const placedFromField = opts?.payCost ? payCost(state, owner, cost, opts.paySources ?? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true)?.paySources, maintain) : payFreeSummonSurchargeKeeping(state, owner, card, opts?.surchargeBatch === true, maintain, opts?.reserveOnly === true) ?? 0
     player.reserve -= maintain - placedFromField
-    state.summoningFromHand = true // 効果による手札からの召喚（fieldEvent.fromHandOnly。BS11-X05）
+    if (zone === "hand") state.summoningFromHand = true // 効果による手札からの召喚（fieldEvent.fromHandOnly。BS11-X05）。手元からは手札召喚にしない（F9）
     if (opts?.payCost) state.summoningPaid = true
     const inst = createSummoned(state, owner, cardId, maintain, opts?.summonedBy)
     if (opts?.skipOnSummon) inst.noOnSummon = true
@@ -438,7 +456,7 @@ export function summonFreeFromHandIndex(
         braveHost !== undefined ? `${getCard(braveHost.cardId).name}に合体させて` : ""
     log(
         state,
-        `${player.name}は${sourceName}の効果で、${braveNote}${card.name}を` +
+        `${player.name}は${sourceName}の効果で、${zone === "tegamoto" ? "手元から" : ""}${braveNote}${card.name}を` +
             (opts?.payCost ? `コスト${fullCost}を支払って召喚した。` : "コストを支払わずに召喚した。") +
             (skipTensho ? "（【転召】させずに召喚した）" : ""),
     )
@@ -460,6 +478,19 @@ export function summonFreeFromHandIndex(
     } else {
         fireSummonSequence(state, owner, inst)
     }
+}
+
+// F9：手元からの効果召喚。実行部は手札版と共通で、置き場だけが違う
+// （手札召喚の印を付けない・軽減の fromHand を渡さない点は zone で分ける）
+export function summonFreeFromTegamotoIndex(
+    state: GameState,
+    owner: PlayerId,
+    sourceName: string,
+    tegamotoIndex: number,
+    skipTensho?: true,
+    opts?: Parameters<typeof summonFreeFromHandIndex>[5],
+): void {
+    summonFreeFromHandIndex(state, owner, sourceName, tegamotoIndex, skipTensho, { ...opts, zone: "tegamoto" })
 }
 
 // summonFromTrashFree 共通の召喚実行部：summonFreeFromHandIndexのトラッシュ版。
@@ -513,13 +544,13 @@ export function summonFreeFromTrashIndex(
     if (askCores && askSummonCores(state, owner, card, cost, resume, false, opts?.reserveOnly === true, opts?.declinable === true)) return
     if (!opts?.payCost && opts?.placeCores === undefined && opts?.braveTargetInstanceId === undefined && voidToll === 0) {
         const owed = surchargeOwed(state, owner, card, opts?.surchargeBatch === true)
-        if (askSummonCores(state, owner, card, owed, resume, owed > 0, false, opts?.declinable === true)) return
+        if (askSummonCores(state, owner, card, owed, resume, owed > 0, opts?.reserveOnly === true, opts?.declinable === true)) return
     }
-    if (!opts?.payCost && askSurchargePay(state, owner, card, opts?.surchargeBatch === true, maintain, resume, opts?.declinable === true)) return
+    if (!opts?.payCost && askSurchargePay(state, owner, card, opts?.surchargeBatch === true, maintain, resume, opts?.declinable === true, opts?.reserveOnly === true)) return
     if (takeFromTrash(state, owner, trashIndex, "effect") === null) return
     if (voidToll > 0) payVoidToll(state, owner, card)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る）。無償のときは余分をここで払う
-    const placedFromField = opts?.payCost ? payCost(state, owner, cost, opts.paySources ?? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true)?.paySources, maintain) : payFreeSummonSurchargeKeeping(state, owner, card, opts?.surchargeBatch === true, maintain) ?? 0
+    const placedFromField = opts?.payCost ? payCost(state, owner, cost, opts.paySources ?? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true)?.paySources, maintain) : payFreeSummonSurchargeKeeping(state, owner, card, opts?.surchargeBatch === true, maintain, opts?.reserveOnly === true) ?? 0
     player.reserve -= maintain - placedFromField
     if (opts?.payCost) state.summoningPaid = true
     const inst = createSummoned(state, owner, cardId, maintain, opts?.summonedBy)
@@ -563,7 +594,7 @@ export function summonFromHandFreeCandidateMatches(
     self: CardInstance | null,
     action: Extract<EffectAction, { type: "summon", from: "hand" }>,
     candidateId: string,
-    zone: "hand" | "trash" = "hand",
+    zone: SummonZone = "hand",
 ): boolean {
     const player = state.players[owner]
     const selfFamily = action.sameFamilyAsSelf && self ? getCard(self.cardId).family : null
@@ -574,7 +605,7 @@ export function summonFromHandFreeCandidateMatches(
     // 手札のアルティメットカードをスピリットカードとして扱う（BS29-051/054 の handAsSpiritCard）。
     // zone:"trash" のときは手札に無いので従来通り type で見る（「手札では」は手札だけの扱い）。
     // 候補は呼び出し側がそのゾーンから取るので、手札にあること自体はここでは見ない
-    if (action.bravesOnly ? candidate.type !== "brave" : zone === "trash" ? candidate.type !== "spirit" : !isSpiritCard(candidateId, false)) return false
+    if (action.bravesOnly ? candidate.type !== "brave" : zone !== "hand" ? candidate.type !== "spirit" : !isSpiritCard(candidateId, false)) return false
     if (action.combinableWithSelf && (!self || !braveCombinableWithHost(state, owner, self, candidateId))) return false
     if (action.colorFilter !== undefined) {
         const wantedColors = Array.isArray(action.colorFilter) ? action.colorFilter : [action.colorFilter]
@@ -611,6 +642,8 @@ export function summonFromHandFreeCandidateMatches(
     if (action.maxCostFromOwnTrashCores && candidate.cost > player.trashCores) return false
     // keywordFilter：このキーワードエントリを静的に持つカードのみ（summonFromTrashFreeと同型。BS08雷帝竜騎レイブリッツ＝転召持ち）
     if (action.keywordFilter !== undefined && !hasKeyword(candidateId, action.keywordFilter)) return false
+    // pick（F26）：候補を CardPick でさらに絞る。判定は moveCards と同じ matchesPick（チーム・【歌】の typeTag 等）
+    if (action.pick !== undefined && !matchesPick(candidateId, action.pick, undefined, self?.cardId, state, owner)) return false
     // payCost：通常の召喚コストを支払う効果では、払えないカードは最初から候補にしない
     // （選ばせてから「払えなかった」で不発にすると、ターンに1回の権利だけ失う）。
     // **リザーブだけでなくフィールドのコアも支払いに使える**（通常の召喚と同じ。paySources）。
@@ -627,7 +660,7 @@ const isTriggerCounterFree = (state: GameState, owner: PlayerId, summonedBy: str
 // 効果による召喚を、置くコアの数を聞かずに払えるか（支払い元の指定があればそれで、無ければ summonPayPlan のおまかせで）。
 // toll は呼び出し時点でまだリザーブに残っているボイドの通行料
 function summonPayable(state: GameState, owner: PlayerId, card: CardData, cost: number, maintain: number, toll: number, fromField: number, opts?: { payCost?: true; paySources?: PaySource[]; surchargeBatch?: true; reserveOnly?: true }): boolean {
-    if (!opts?.payCost) return canPayFreeSummonSurcharge(state, owner, card, maintain, opts?.surchargeBatch === true)
+    if (!opts?.payCost) return canPayFreeSummonSurcharge(state, owner, card, maintain, opts?.surchargeBatch === true, opts?.reserveOnly === true)
     if (opts.paySources !== undefined) return state.players[owner].reserve - toll + fromField >= maintain + cost
     return summonPayPlan(state, owner, cost + maintain + toll, opts.reserveOnly === true) !== null
 }

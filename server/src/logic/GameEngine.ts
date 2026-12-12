@@ -24,7 +24,7 @@ import {
     log,
     instMinLevelCores,
     summonMinCores,
-    summonLevelCostBonus,
+    summonLevelCostBonus, summonLv1Lock,
     opponentOf,
     placedCoresForSummon,
     checkNoMutationAfterSuspend,
@@ -43,6 +43,9 @@ import { resolveAttackDeclared } from "./attackDeclared"
 import { resolveBlockDeclared } from "./blockDeclared"
 import { applyDeclaredBursts, finishSummonEffect } from "./keywords/burst"
 import { markPayConfirmed } from "./actions/pay"
+import { ifCondMet } from "./actions/control"
+import type { ActionCtx } from "./actions/types"
+import { tryOnstageSubstitute } from "./keywords/onstage"
 import { doUseHandBurstEffect } from "./handBurstEffect"
 import { blockDestroyCandidates, blockDestroyCostOf, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount } from "../../../shared/block"
 import {
@@ -440,11 +443,16 @@ function forceEndTurnIfFlagged(state: GameState): void {
     // 宣言したバーストの適用が先（適用の後で、後始末がここをもう一度通る）
     if ((state.declaredBursts?.length ?? 0) > 0) return
     state.endAttackStepAfterBattle = false
-    const lifeCheck = state.endAttackStepLifeCheck
-    delete state.endAttackStepLifeCheck
-    if (lifeCheck && state.players[lifeCheck.pid].life > lifeCheck.max) {
-        log(state, `${state.players[lifeCheck.pid].name}のライフのコアが${lifeCheck.max}個を超えているため、アタックステップは終了しない。`)
-        return
+    const condCheck = state.endAttackStepCondCheck
+    delete state.endAttackStepCondCheck
+    // cond はバトル終了時の盤面で判定する（F17。BS23-081 ライフ／BSC16-037 詩姫 Q26104）
+    if (condCheck) {
+        const pid = condCheck.pid
+        const ctx: ActionCtx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: undefined, srcType: "magic", sourceCardId: undefined, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, resolve: () => {} }
+        if (!ifCondMet(ctx, condCheck.cond)) {
+            log(state, "条件を満たしていないため、アタックステップは終了しない。")
+            return
+        }
     }
     log(state, "このバトルの終了にともない、アタックステップを終了する。")
     endTurn(state)
@@ -678,7 +686,7 @@ export function doSummon(
         braveTarget: braveTargetInstanceId !== undefined,
         placeSoulCoreFromReserve,
         cores,
-        levelCostBonus: summonLevelCostBonus(state, pid, card),
+        levelCostBonus: summonLevelCostBonus(state, pid, card), lv1Lock: summonLv1Lock(state, pid, card),
     })
 
     // コアで足りない分の召喚コストを手札破棄で支払う（枚数は validateSummon と同じ関数で出す）
@@ -974,7 +982,7 @@ function doSetNexus(
     const card = getCard(cardId)
     const cost = effectiveCost(state, pid, card)
     // レベル指定があればそのレベルぶんのコアを置いて配置する（省略時はLv1。ネクサスのLv1は0コアが多い）。《真界放》の waiver 配置は doSummon と同じ
-    const maintain = placedCoresForSummon(card, level, { placeSoulCoreFromReserve, cores, levelCostBonus: summonLevelCostBonus(state, pid, card) })
+    const maintain = placedCoresForSummon(card, level, { placeSoulCoreFromReserve, cores, levelCostBonus: summonLevelCostBonus(state, pid, card), lv1Lock: summonLv1Lock(state, pid, card) })
 
     // 配置コストをデッキ破棄で支払う場合（コア払いとの併用はできないので全額かゼロ。枚数は validateSetNexus と同じ関数で出す）
     const millPaid = nexusMillPayAmount(state, pid, cost, maintain, paySources, millPay)
@@ -1765,7 +1773,11 @@ function doActivateAbility(
     const prevFlash = state.flashEffect
     if (effect.timing === "flash" || effect.timing === "flashBattle") state.flashEffect = true
     try {
-        resolveAction(state, pid, host, markPayConfirmed(reserveTollViaPay ? { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "trash", count: (effect.cost as { reserveToTrash: number }).reserveToTrash, ...((effect.cost as { reserveOnly?: true }).reserveOnly ? { reserveOnly: true as const } : {}) }, then: effect.action, costOnly: true } : effect.action))
+        const markedAction = markPayConfirmed(reserveTollViaPay ? { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "trash", count: (effect.cost as { reserveToTrash: number }).reserveToTrash, ...((effect.cost as { reserveOnly?: true }).reserveOnly ? { reserveOnly: true as const } : {}) }, then: effect.action, costOnly: true } : effect.action)
+        // 【オンステージ】の戻しをネクサスの疲労で代えられるなら、払う前に聞く（BSC18-039-1）
+        if (!tryOnstageSubstitute(state, pid, host, effect, markedAction)) {
+            resolveAction(state, pid, host, markedAction)
+        }
     } finally {
         if (prevFlash) state.flashEffect = true
         else delete state.flashEffect

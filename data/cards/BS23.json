@@ -2628,7 +2628,8 @@
       "type": "timedEffect",
       "content": [
        {
-        "type": "ownAttackStepEffectsDisabled"
+        "type": "attackStepEffectsDisabled",
+        "turn": "own"
        }
       ],
       "duration": "turn",
@@ -6713,7 +6714,10 @@
     "timing": "flash",
     "action": {
      "type": "endAttackStepAfterBattle",
-     "ifOwnLifeAtMost": 2
+     "cond": {
+      "count": "ownLife",
+      "atMost": 2
+     }
     }
    }
   ]

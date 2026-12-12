@@ -354,7 +354,7 @@ export function fireStepTriggers(
                 if (effect.condition && typeof effect.condition === "object" && "ownTeamAtLeast" in effect.condition) {
                     // 26系「【X】を持つ自分のスピリットがN体以上いるなら」：
                     // AuraCondition.ownTeamAtLeastと同じ判定（発火元インスタンス自身も数に入る）
-                    if (!ownTeamAtLeast(state, pid, effect.condition.ownTeamAtLeast)) continue
+                    if (!ownTeamAtLeast(state, pid, effect.condition.ownTeamAtLeast, getCard(inst.cardId).type)) continue
                 }
                 if (effect.condition && typeof effect.condition === "object" && "soulCoreInReserve" in effect.condition) {
                     // 26系「自分のリザーブに[ソウルコア]があるなら」（step軸。triggeredの条件判定と同じ）

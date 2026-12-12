@@ -10,8 +10,8 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
 import { activeConstraints, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
-import { matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel } from "./keywordState"
-import { bravesOf, currentLevel, effectActiveAtLevel, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
+import { familiesSuppressed, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel } from "./keywordState"
+import { bravesOf, currentLevel, effectActiveAtLevel, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount } from "./symbols"
 
 // ---- 対象選択の絞り込み（TargetFilter） ----
@@ -78,6 +78,7 @@ export function matchesTarget(
     if (filter.colorAny !== undefined && !filter.colorAny.some((c) => instColors(inst).includes(c))) return false
     if (filter.family !== undefined && !matchesFamilyFilter(board, ownerPid, inst, filter.family)) return false
     if (filter.familyExclude !== undefined && matchesFamilyFilter(board, ownerPid, inst, filter.familyExclude)) return false
+    if (filter.originalFamily !== undefined && (familiesSuppressed(board, inst) || ![filter.originalFamily].flat().some((f) => instFamilies(inst).includes(f)))) return false
     // familyAll（AND版。BS13-061戴冠する活火山Lv2：系統「地竜」と系統「竜人」両方）
     if (filter.familyAll !== undefined && !filter.familyAll.every((f) => spiritHasFamily(board, ownerPid, inst, f))) return false
     // チーム所属（26系【チーム：X】）。カード静的な team 配列と grantTeams で付与されたチームの両方を見る（instTeams。ゾーンを問わない）
@@ -105,6 +106,8 @@ export function matchesTarget(
     if (filter.combined !== undefined && instIsCombined(inst) !== filter.combined) return false
     // 合体しているブレイヴの系統（ホスト自身の系統は見ない。BS22-067）
     if (filter.braveFamily !== undefined && !bravesOf(board.players[ownerPid], inst).some((b) => matchesFamilyFilter(board, ownerPid, b, filter.braveFamily!))) return false
+    // 合体しているブレイヴのカード名（BSC16-023-2。名前扱い込みは cardNameIs）
+    if (filter.braveName !== undefined && !bravesOf(board.players[ownerPid], inst).some((b) => cardNameIs(b, filter.braveName!))) return false
     // スピリット状態のブレイヴ＝カード種別がブレイヴで、合体していない個体。
     // 合体中のブレイヴは field.combinedBraves にいて field.spirits の走査に入らないので、
     // ここへ来る時点で「スピリット状態」だが、braveCombined でも二重に確かめておく
@@ -269,7 +272,12 @@ export function trashCardNameMatches(cardId: string, needle: string, board?: Boa
     if (board !== undefined && trashCardEffectsDisabled(board, cardId)) return false
     const found = c.effects.find((e) => e.kind === "trashNameAs" && e.name.includes(needle))
     if (found) noteCoverage(found, "trashNameAs")
-    return found !== undefined
+    if (found !== undefined) return true
+    // F32（BSC19-014-1）：このスピリット/スピリットカード自身の名前扱いはトラッシュでも効く。
+    // 付与名との照合は場側（cardNameContains）と同じ完全一致
+    const selfName = c.effects.find((e) => e.kind === "nameAsGrant" && e.target === "self" && e.selfInZones === true && e.nameIncludes === needle)
+    if (selfName) noteCoverage(selfName, "nameAsGrant")
+    return selfName !== undefined
 }
 
 // コスト範囲の判定（TargetFilter.cost）。

@@ -3,7 +3,7 @@
 import type { CardData, CardInstance, EffectAction, GameState, PlayerId } from "../../type"
 import type { ActionCtx } from "../actions/types"
 import { getCard, opponentOf } from "../GameState"
-import { canPayResolve } from "../actions/pay"
+import { canPayResolve, viableModeIndexes } from "../actions/pay"
 import { normalizeFilter, SELF_REQUIRED } from "../actions/filter"
 import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { pickEnemyCandidates } from "../targeting"
@@ -13,6 +13,7 @@ import { moveCardCandidates } from "../actions/moveCards"
 import { fireEffectHasCandidate } from "../actions/fireEffect"
 import { stripRevealedColor } from "../actions/peekHand"
 import { matchesTarget } from "../../../../shared/rules"
+import { ifCondMet } from "../actions/control"
 
 // 候補の有無を「1体ぶん払えるか」で見られる type。疲労・回復・コアを置くは下の countsAnyState で見る
 // （「払えるか」は回復状態・置けるコアの数まで見るが、対象としては状態を問わず選べるため）
@@ -57,17 +58,27 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         return results.every((r) => r === true)
     }
     if (action.type === "chooseActionMode") {
+        // viableOnly（BSC16-036・038）：成立するモードが1つも無ければ使用できない
+        if (action.viableOnly) {
+            const viable = viableModeIndexes(state, pid, null, action, card.colors, "magic")
+            return viable !== null && viable.length === 0
+        }
         const modeResults = action.modes.map((m) => targetMissing(state, pid, { type: "sequence", actions: m.actions }, card))
         if (modeResults.some((r) => r === null)) return null
         return modeResults.every((r) => r === true)
     }
     if (action.type === "if") {
-        // if の then（・else）の 中の対象も見る。cond の真偽は見ない
+        // else がある if は、使用時点の cond の真偽で選ばれる側の対象だけを見る
+        // （3式絶対零度砲 BSC19-051：条件を満たさない側は「相手のスピリット1体」なので、
+        // 相手にアルティメットしかいなければ対象が無く使用できない。issue #1037。
+        // ミストバラッジ BS28-078 も同形。else 付きのマジックは全カードで9枚だけ）
+        if (action.else !== undefined) {
+            const ctx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: card.colors, srcType: "magic" as const, sourceCardId: card.cardId, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, resolve: () => {} }
+            return targetMissing(state, pid, ifCondMet(ctx, action.cond) ? action.then : action.else, card)
+        }
+        // else が無い if は cond の真偽を見ず、then の中の対象を見る
         // （青でないときも「使ったことになる」ため、使えるかは対象の有無だけで決まる。BS28-082）
-        const branches = [action.then, ...(action.else !== undefined ? [action.else] : [])]
-        const results = branches.map((b) => targetMissing(state, pid, b, card))
-        if (results.some((r) => r === null)) return null
-        return results.every((r) => r === true)
+        return targetMissing(state, pid, action.then, card)
     }
     if (action.type === "destroyBrave") {
         if (action.side === "own" || action.allHosts) return null

@@ -46,7 +46,9 @@ export type AuraCondition =
     | { allOwnNexusesHaveFamily: string } // 自分のネクサスが1個以上あり、すべてがこの系統（0個は不成立）
     | { ownNexusCountExactly: number } // 自分のネクサスがちょうどN個の間
     | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // 指定系統（配列＝OR）のスピリットがcount体以上（triggered 側の同名軸と同じ判定）
+    | { ownFamilyNameKindsAtLeast: { family: string; count: number } } // 指定系統の自分のスピリットの異なるカード名の種類数がcount以上（F14。BSC16-033-1）
     | { ownNexusAtLeast: number } // 自分のネクサスがN個以上ある間（26RBS01-080「自分のネクサスがあるなら」）
     | { ownNexusColorAtLeast: { color: Color; count: number } }
     | { ownFieldHasAllNames: string[] } // 自分のフィールドに指定したカード名すべてが1体ずつ揃っている間（MagicCondition の同名軸と同じ判定。名前の完全一致。BS24-043）
     | { ownUltimateAtLeast: number; color?: Color }
+    | { ownFieldMagicTypeTag: string } // 自分のフィールドに残っているマジック（field.magics）に、指定した【タイプ：X】を持つものがある間（BSC18-030-3・032-3【歌】。F18）

@@ -181,7 +181,7 @@ console.log("=== 049 Lv2：[海皇子イオン]以外のコスト6/7のスピリ
     const s = game("ion-lv2-opp", "main", "p2")
     put(s, "p1", ION, 3) // 相手側のイオン Lv2
     const mine = put(s, "p2", METAL, 1)
-    const theirs = put(s, "p1", DANSTON, 1)
+    const theirs = put(s, "p1", DANSTON, 2)
     summon(s, "p2", [EURY])
     assert(onField(s, "p2", mine) && onField(s, "p1", theirs), "相手のイオン Lv2 もお互いに効く：p2 のエウリュトスの効果も発揮しない")
 }
@@ -217,7 +217,7 @@ function flashCast(s: GameState, attacker: Inst, picks: string[], payable = true
     const s = game("res-same", "attack")
     const atk = put(s, "p1", VAN, 1)
     const own = put(s, "p1", METAL, 1) // コスト3
-    const o3 = put(s, "p2", DANSTON, 1) // コスト3
+    const o3 = put(s, "p2", DANSTON, 2) // コスト3
     const o5 = put(s, "p2", STIRA, 1) // コスト5
     flashCast(s, atk, [own.instanceId, o3.instanceId, o5.instanceId])
     assert(!onField(s, "p1", own) && s.players.p1.trashCards.includes(METAL), "自分のスピリットが破壊される")

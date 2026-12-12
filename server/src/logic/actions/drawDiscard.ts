@@ -8,7 +8,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { createInstance, draw, getCard, log, opponentOf, pushResumeFrames } from "../GameState"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
-import { fireDiscardedBurstCheck } from "../keywords/burst"
+import { burstCardIgnoresEffects, fireDiscardedBurstCheck } from "../keywords/burst"
 import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
 import { KEYWORDS, canDiscardHand, instanceSymbolCount, hasGlobalConstraint, hasKeyword } from "../../../../shared/rules"
@@ -208,12 +208,39 @@ function discardBothHands(ctx: ActionCtx, action: DiscardAction): void {
     }
 }
 
-function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, discarderPid: PlayerId): void {
+function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, discarderPid: PlayerId, dest?: "hand"): void {
     const player = state.players[pid]
     const cardId = player.burst
     if (cardId === null) {
         recordMoved(state, [])
         log(state, `${sourceName}：${player.name}はバーストをセットしていなかった。`)
+        return
+    }
+    // dest:"hand"（F3。BSC15-007-1「相手のバースト1つを手札に戻す」）：破棄ではなく手札へ戻す。
+    // 内容は公開される（ログに名前を出す）。破棄の誘発（ownBurstDiscardedByOpponent 等）は出さない。
+    // 相手の効果を受けないバーストは戻せない（Q11483）
+    if (dest === "hand") {
+        if (discarderPid !== pid && burstCardIgnoresEffects(cardId)) {
+            recordMoved(state, [])
+            log(state, `${sourceName}：${player.name}のバーストは相手の効果を受けないため手札に戻らなかった。`)
+            return
+        }
+        player.burst = null
+        player.burstSet = false
+        delete player.burstRevealedCardId
+        player.hand.push(cardId)
+        recordMoved(state, [cardId])
+        log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」を手札に戻した。`)
+        return
+    }
+    // F28（CP14-X22-3）：発生源の持ち主のバーストは破棄されない（自分の効果でも相手の効果でも）
+    if (hasGlobalConstraint(state, "noOwnBurstDiscard", (effect, sourcePid) =>
+        sourcePid === pid &&
+        (effect.phase === undefined || state.phase === effect.phase) &&
+        (effect.turn === undefined || effect.turn === "both" || (effect.turn === "own") === (sourcePid === state.turnPlayer)),
+    )) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：${player.name}のバーストは破棄されなかった。`)
         return
     }
     player.burst = null
@@ -324,7 +351,7 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     const sides = action.side === "both" ? bothSidesPids(state, srcType) : [action.side === "own" ? owner : opp]
     for (const pid of [owner, opp]) {
         if (!sides.includes(pid)) continue
-        if (action.from === "burst") discardBurstOf(state, pid, sourceName, owner)
+        if (action.from === "burst") discardBurstOf(state, pid, sourceName, owner, action.dest)
         else if (action.count === "all") discardTegamotoOf(state, pid, sourceName)
         else discardTegamotoCount(ctx, action, pid)
     }

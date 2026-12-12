@@ -27,10 +27,11 @@ import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandid
 import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay } from "./bounce"
 import { removeCoresAchievableCountForPay, removeCoresKyokaBonus } from "./removeCores"
 import { kyokaBonus } from "../keywords/kyoka"
+import { canLineUp } from "../keywords/myUnit"
 import { availableFromSource, isLegacyPlaceCores, gainTo, placeCoresPoolCandidates } from "./placeCores"
 import { gatherPayable } from "./placeCoresGather"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
-import { summonFromHandFreeCandidateMatches } from "../summon"
+import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "../summon"
 import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./moveCards"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../../../../shared/summon"
@@ -85,13 +86,16 @@ export const PAYABLE_TYPES = [
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "soulCoreToTrash", "treatAsUnblocked", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "endAttackStepAfterBattle", "destroyBrave", "activateBurstIgnoringCondition",
-    "remainOnFieldSelf", "revealOpen", "combineOwnBrave", "skipHostUTrigger",
+    "remainOnFieldSelf", "revealOpen", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
 
 function summonFromHandPayable(state: GameState, owner: PlayerId, self: CardInstance | null, action: Extract<EffectAction, { type: "summon"; from: "hand" }>, srcType: CardType | undefined): boolean {
-    const candidates = state.players[owner].hand.filter((id) => summonFromHandFreeCandidateMatches(state, owner, self, action, id))
+    // F9：候補の置き場（手札／手元／トラッシュ）を全部読む。手元だけに候補がいても成立する
+    const candidates = summonZones(action).flatMap((zone) =>
+        summonZoneCards(state, owner, zone).filter((id) => summonFromHandFreeCandidateMatches(state, owner, self, action, id, zone)),
+    )
     if (action.countCounter === undefined) return candidates.length > 0
     // 払ったコアの数ぶん召喚できるか。召喚先に置くコアは、払った後に残るリザーブから出す（記録は pay の探索中の仮の値）
     const n = countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
@@ -187,7 +191,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const drawer = action.side === "opponent" ? opponentOf(owner) : owner
         return count >= 1 && state.players[drawer].deck.length >= count
     },
-    // revealOpen：デッキが1枚以上あればオープンできる（見える分だけ開くので、count ちょうどは要求しない。BS28-034-1）
+    // revealOpen：デッキが1枚以上あればオープンできる（見える分だけ開くので、count ちょうどは要求しない。BS28-034-1。
+    // countCounter でも同じ。BS23-074・BS17-041 はデッキが足りなくても使える）
     revealOpen: (state, owner, _self, action) => {
         if (action.type !== "revealOpen") return false
         return state.players[owner].deck.length >= 1
@@ -209,6 +214,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (burstId === null || !getCard(burstId).effects.some((e) => e.kind === "burst")) return false
         return matchesPick(burstId, rest)
     },
+    // 【マイユニット】：発生源がフィールドにいて、並べられる自分のスピリットが count 体いること
+    lineUp: (state, owner, self, action) => action.type === "lineUp" && canLineUp(state, owner, self, action),
     lendSelfThisTurn: () => true,
     // 『破壊時』の中で破壊を取り消して残る（BS25-009）：発生源自身が破壊待機中のときだけ払える
     remainOnFieldSelf: (_state, _owner, self) => self !== null && (self.waiting?.kind === "destroy" || self.waiting?.kind === "vanish"),
@@ -231,6 +238,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // if：条件が成り立たないことは「解決できない」ではない（then の中身は条件が成り立ったときだけ見る側の責任）
     if: () => true,
+    // 勝利（BSC18-040-3「コア10個をボイドに置くことで、自分はゲームに勝利する」）：常に対象なしで解決できる
+    loseGame: () => true,
     // settleDerived：区切り自体はいつでも置ける（BS28-034/083 の pay の then に含む。判定表に無いと canPayResolve が偽になる）
     settleDerived: () => true,
     // destroyBrave：side:"own" は発生源（self＝ホスト）に cardId のブレイヴが合体していれば支払える。
@@ -246,7 +255,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // sequence：中身のアクションすべてが成立するときだけ成立（一般則どおり「書いてある数どおり」全部）
     sequence: (state, owner, self, action, srcColors, srcType, eventTarget) => {
         if (action.type !== "sequence") return false
-        return action.actions.every((a) => canPayResolve(state, owner, self, a, srcColors, srcType, eventTarget))
+        // revealOpen より後ろの手はオープンした中身で決まるので、revealOpen まで見る（BSC18-015-2：デッキ0枚なら成立しない）
+        const open = action.actions.findIndex((a) => a.type === "revealOpen")
+        return (open < 0 ? action.actions : action.actions.slice(0, open + 1)).every((a) => canPayResolve(state, owner, self, a, srcColors, srcType, eventTarget))
     },
     // simultaneous：中の全部が成立するとき。自分自身を壊す組では、同じ個体を相手方の destroy の候補に数えない
     simultaneous: (state, owner, self, action, srcColors, srcType, eventTarget) => {
@@ -277,7 +288,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         return state.players[owner].hand.some((cardId) => getCard(cardId).effects.some((e) => e.kind === "burst"))
     },
     // 自分自身に置くものは自分が場にいること。プレイヤーに掛ける制約（playerRule／battleLock）は対象を要らないので常に成立
-    // target 未指定（相手のスピリットを1体指定する書き方）は、filter に合う相手のスピリットが1体以上いること
+    // target 未指定（相手のスピリットを指定する書き方）は、filter に合う相手のスピリットが count 体（数でなければ1体）以上いること
     timedEffect: (state, owner, self, action, srcColors, srcType, eventTarget) => {
         if (action.type !== "timedEffect") return false
         if (action.target === "self") return self !== null
@@ -291,10 +302,13 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
         }
         const pids = action.side === "own" ? [owner] : action.side === "both" ? [owner, opponentOf(owner)] : [opponentOf(owner)]
-        // 相手側は【装甲】・指定不可を除いて数える（使用の時点で、相手が【装甲】持ちだけなら使えない）
-        return pids.some((pid) => pid === owner
-            ? fieldCandidates(state.players[pid], filter).some((s) => matchesTarget(state, pid, s, filter, self?.instanceId))
-            : pickEnemyCandidates(state, pid, Infinity, (s) => matchesTarget(state, pid, s, filter, self?.instanceId), srcColors, srcType, "other", filter).length > 0)
+        // 相手側は【装甲】・指定不可を除いて数える（使用の時点で、相手が【装甲】持ちだけなら使えない）。
+        // 数の書かれた N 体は N 体いなければ使えない（BSC18-X03-1。Q11625）
+        const need = typeof action.count === "number" ? Math.max(1, action.count) : 1
+        const found = pids.reduce((n, pid) => n + (pid === owner
+            ? fieldCandidates(state.players[pid], filter).filter((s) => matchesTarget(state, pid, s, filter, self?.instanceId)).length
+            : pickEnemyCandidates(state, pid, Infinity, (s) => matchesTarget(state, pid, s, filter, self?.instanceId), srcColors, srcType, "other", filter).length), 0)
+        return found >= need
     },
     destroy: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "destroy") return false
@@ -309,7 +323,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "return") return false
         if (action.to !== "hand") {
             if (action.to === "deckBottom" && action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "deckBottom", true) === null
-            return returnToDeckTopCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= (action.count ?? 1)
+            // count:"any"（F15）は1体以上戻せれば成立（上限は anyCapacity が後半と合わせて決める）
+            return returnToDeckTopCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= (typeof action.count === "number" ? action.count : 1)
         }
         if (action.costBudget !== undefined) return true
         // 戻らないスピリットは戻すコストの候補から外す（cantBounce）。この表はマジックの対象の有無にも使うので、相手を戻す形には掛けない
@@ -353,8 +368,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             ).length
             return count >= action.count
         }
-        // 相手を疲労させる（then に置く書き方）：回復状態の相手が数どおりいなければ発揮しない（COST_MODEL §1）。
-        // 疲労耐性は見ない（耐性で減る分は解決時に任せる）
+        // 相手を疲労させる（then に置く書き方）：相手が数どおりいなければ発揮しない（COST_MODEL §1）。
+        // 疲労状態も対象に選べる（確定規則298行目）。疲労耐性は見ない（耐性で減る分は解決時に任せる）
         const need = action.countFromBofu
             ? (self ? bofuCountFor(state, owner, self) : 0)
             : (action.countCounter !== undefined
@@ -363,7 +378,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (need <= 0) return false
         const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
         const opp = opponentOf(owner)
-        return state.players[opp].field.spirits.filter((s) => !s.isRested && !costExhaustLocked(state, opp, s) && matchesTarget(state, opp, s, filter, self?.instanceId)).length >= need
+        return state.players[opp].field.spirits.filter((s) => !costExhaustLocked(state, opp, s) && matchesTarget(state, opp, s, filter, self?.instanceId)).length >= need
     },
     // discard：from ごとに「破棄できるものがあるか」（COST_MODEL §1。手札が0枚なら不発）。デッキは side 側に count 枚（countCounter があれば数えた値）以上あり、止められていないか
     discard: (state, owner, self, action, srcColors, srcType) => {
@@ -382,7 +397,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const targetPid = action.side === "own" ? owner : opponentOf(owner)
         return state.players[targetPid].deck.length >= count && millAllowed(state, { pid: targetPid, count, actorPid: owner, sourceType: srcType }) >= count
     },
-    // refresh：self は回復状態でもよい。それ以外は条件に合う疲労状態の自分のスピリットが1体以上（exhaustRefresh.ts の既定経路のみ。
+    // refresh：self は回復状態でもよい。それ以外は条件に合う自分のスピリットが1体以上（回復状態も選べる。確定規則298行目。exhaustRefresh.ts の既定経路のみ。
     // eventTargetOnly／all／anySide を pay の then に書くケースは想定しない）
     // heavyExhaust：重疲労させられる相手のスピリット（重疲労でない・絞り込みに合う・耐性で弾かれない）が1体以上いるか
     heavyExhaust: (state, owner, self, action, srcColors, srcType) => {
@@ -501,6 +516,12 @@ const anyCapacity = (state: GameState, owner: PlayerId, self: CardInstance | nul
         if (cost.from === "hand" && cost.dest === "trash" && !canDiscardHand(state, owner)) return 0
         return moveCardCandidates(state, owner, cost, undefined, self?.cardId).length
     }
+    // return の「好きなだけ」（F15。BSC16-039-1）：自分の場で filter に合う候補の体数。
+    // 後半は払った体数ぶんオープンするので、デッキ枚数でも抑える（戻すスピリットは待機のままなのでデッキには入っていない）
+    if (cost.type === "return" && cost.to === "deckBottom" && cost.count === "any" && cost.side === "own") {
+        const candidates = ownSideBounceCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter, "deckTop").length
+        return Math.min(candidates, state.players[owner].deck.length)
+    }
     if (cost.type === "toTegamoto" && cost.count === "any") {
         return Math.min(state.players[owner].hand.filter((id) => matchesPick(id, cost.pick)).length, cost.upTo ?? Infinity)
     }
@@ -525,6 +546,7 @@ export const canPayResolve = (
 // 成立しなかった cost／then の種類ごとの理由（不発ログ用。表に無い type は汎用文）。revive.ts・burst.ts からも使う
 const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     toTegamoto: "手札に手元へ置けるカードがない",
+    lineUp: "並べられる回復状態のスピリットが足りない",
     draw: "ドローできるデッキの枚数がない",
     discard: "破棄できるカードが足りない",
     setBurstFromHand: "手札にセットできるバーストがない",
@@ -570,7 +592,7 @@ export function unpayableReason(
     if (action.type === "moveCards") return moveCardsUnpayableReason(action)
     if (action.type === "destroy") return destroyUnpayableReason(action)
     if (action.type === "return" && action.to === "hand") return "手札に戻すスピリットがいない"
-    if (action.type === "summon" && action.from === "hand") return "手札に召喚できるカードがない"
+    if (action.type === "summon" && action.from === "hand") return summonUnpayableReason(action)
     return UNPAYABLE_REASONS[action.type] ?? "条件を満たさない"
 }
 
@@ -579,11 +601,16 @@ function destroyUnpayableReason(a: Extract<EffectAction, { type: "destroy" }>): 
     return a.nexus === "only" ? "破壊するネクサスがない" : "破壊するスピリットがいない"
 }
 
+function summonUnpayableReason(action: Extract<EffectAction, { type: "summon"; from: "hand" }>): string {
+    const zones = summonZones(action).map((z) => (z === "hand" ? "手札" : z === "tegamoto" ? "手元" : "トラッシュ")).join("/")
+    return `${zones}に召喚できるカードがない`
+}
+
 function costReasonOf(action: EffectAction): string {
     if (action.type === "moveCards") return moveCardsUnpayableReason(action)
     if (action.type === "destroy") return destroyUnpayableReason(action)
     if (action.type === "return" && action.to === "hand") return "手札に戻すスピリットがいない"
-    if (action.type === "summon" && action.from === "hand") return "手札に召喚できるカードがない"
+    if (action.type === "summon" && action.from === "hand") return summonUnpayableReason(action)
     return UNPAYABLE_REASONS[action.type]!
 }
 
@@ -734,6 +761,24 @@ export function unpayablePayReason(state: GameState, owner: PlayerId, action: Ex
     return judgePay(state, owner, self, action, source.colors, source.type, undefined, skipThen).reason
 }
 
+// chooseActionMode viableOnly（「Aする。または、Bする」）の提示絞り用。成立するモードの番号を返す。
+// pay 1つだけのモードは judgePay（cost と then の両方）、それ以外は canPayResolve で見る
+// （BSC15-X01 の支払い選択を、BSC16-036・038 の「または／かわりに」へ一般化）
+export function viableModeIndexes(
+    state: GameState, owner: PlayerId, self: CardInstance | null,
+    action: Extract<EffectAction, { type: "chooseActionMode" }>,
+    srcColors: Color[] | undefined, srcType: CardType | undefined,
+): number[] | null {
+    if (!action.viableOnly) return null
+    return action.modes.flatMap((m, i) => {
+        const only = m.actions.length === 1 ? m.actions[0]! : null
+        const ok = only?.type === "pay"
+            ? judgePay(state, owner, self, only, srcColors, srcType).reason === null
+            : canPayResolve(state, owner, self, { type: "sequence", actions: m.actions }, srcColors, srcType)
+        return ok ? [i] : []
+    })
+}
+
 // 任意（optional）の誘発が出す「発動しますか？」の前に呼ぶ。最上位が pay で成立しないなら、確認を出さずに理由つきで不発にして true を返す
 // （2026-10-02 ユーザー確認）。イベント対象を then に使う書き方は対象がここでは分からないので、cost だけを見る
 export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, sourceName: string): boolean {
@@ -767,6 +812,18 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
         const srcType = self ? getCard(self.cardId).type : undefined
         if (canPayResolve(state, owner, self, action, undefined, srcType)) return false
         log(state, unpayableLine(sourceName, costReasonOf(action)))
+        state.effectFizzled = true
+        return true
+    }
+    // モード選択（chooseActionMode viableOnly）：どのモードも成立しなければ確認を出さず不発
+    if (action.type === "chooseActionMode" && action.viableOnly) {
+        const srcColors = self ? instColors(self) : undefined
+        const srcType = self ? getCard(self.cardId).type : undefined
+        const payable = viableModeIndexes(state, owner, self, action, srcColors, srcType)
+        if (payable === null || payable.length > 0) return false
+        const first = action.modes[0]?.actions[0]
+        const reason = first?.type === "pay" ? judgePay(state, owner, self, first, srcColors, srcType).reason : null
+        log(state, unpayableLine(sourceName, reason ?? "コストを支払えない"))
         state.effectFizzled = true
         return true
     }
@@ -1021,6 +1078,11 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     const scope = newRecordScope()
     // then には「そのスピリット」（イベント対象）、cost には払うと決めた個体を明示する
     const targetOf = (a: EffectAction): string | undefined => (a === then ? eventTargetId : a === cost ? paidId : undefined)
+    // 【マイユニット】は並べたあと B を解き、そのあと「並べたとき」を発火するので、B は lineUp に渡して解かせる
+    if (cost.type === "lineUp") {
+        ctx.resolve({ ...cost, andThen: then, ...(eventTargetId !== undefined ? { eventTargetId } : {}) })
+        return
+    }
     resolveInOrder(state, tollCovered ? [then] : [cost, then], {
         resolve: (a) => {
             state.recordScope = scope

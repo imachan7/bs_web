@@ -626,7 +626,7 @@ export function minLevelCoresOf(levels: LevelDef[]): number {
 export function placedCoresForSummon(
     cardData: CardData,
     level: number | undefined,
-    opts?: { braveTarget?: boolean | undefined; placeSoulCoreFromReserve?: boolean | undefined; cores?: number | undefined; levelCostBonus?: number | undefined },
+    opts?: { braveTarget?: boolean | undefined; placeSoulCoreFromReserve?: boolean | undefined; cores?: number | undefined; levelCostBonus?: number | undefined; lv1Lock?: number | undefined },
 ): number {
     if (opts?.braveTarget === true) return 0
     if (opts?.placeSoulCoreFromReserve === true && cardData.levels.some((l) => l.soulCoreRequired === true)) {
@@ -636,7 +636,12 @@ export function placedCoresForSummon(
     // 「Lvコスト+N」（summonLevelCostBonus）は素の Lv 表に足す。cores 指定は数そのまま（最小の検証側が bonus を足す）
     if (opts?.cores !== undefined) return opts.cores
     const bonus = opts?.levelCostBonus ?? 0
-    return (level === undefined ? minLevelCores(cardData) : cardData.levels.find((l) => l.level === level)?.cores ?? minLevelCores(cardData)) + bonus
+    const minCores = minLevelCores(cardData)
+    const levelCores = level === undefined ? minCores : cardData.levels.find((l) => l.level === level)?.cores ?? minCores
+    // Lv1固定（F7。summonLv1Lock）：最低Lvで出すときは固定値そのもの（他の増減では変わらない）。
+    // 上のLvで出すときは通常どおり素の Lv 表＋bonus
+    if (opts?.lv1Lock !== undefined && levelCores === minCores) return opts.lv1Lock
+    return levelCores + bonus
 }
 
 // ---- フラッシュのロック ----

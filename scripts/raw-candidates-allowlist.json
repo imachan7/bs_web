@@ -14,6 +14,7 @@
     "burstNegate.ts:findBurstNegate": "ルール処理（ブロック・攻撃・継続効果・誘発の走査）で、効果の対象選択ではない",
     "counted.ts:countForTarget": "数える・条件を見る（待機中も場にいるので数える）",
     "keywords/burst.ts:burstConditionMet": "数える・条件を見る（待機中も場にいるので数える）",
+    "keywords/myUnit.ts:placeBeside": "並べ替えるために発生源と並べる相手以外の残りを集めるだけで、候補ではない",
     "keywords/tensho.ts:tenshoCandidates": "コスト支払い・条件の判定（効果の対象ではない）（【転召】のコストになる個体）",
     "revive.ts:tryReviveOnDestroy": "コスト支払い・条件の判定（効果の対象ではない）",
     "triggers.ts:fireTrigger": "数える・条件を見る（待機中も場にいるので数える）"

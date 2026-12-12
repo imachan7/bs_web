@@ -7,6 +7,7 @@ import type {
     BraveConditionTerm,
     CardData,
     CardInstance,
+    CardType,
     Color,
     Keyword,
     LevelDef,
@@ -68,6 +69,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     meisai: { id: "meisai", label: "迷彩" },
     levelup: { id: "levelup", label: "レベルアップ" },
     rensa: { id: "rensa", label: "連鎖" },
+    myUnit: { id: "myUnit", label: "マイユニット" },
     kyoka: { id: "kyoka", label: "強化" },
     bunshin: { id: "bunshin", label: "分身" },
     batto: { id: "batto", label: "抜刀" },
@@ -542,16 +544,77 @@ export function instTeams(board: Board, pid: PlayerId, inst: CardInstance): stri
     return [...(card(inst.cardId).team ?? []), ...(inst.teamsAsContinuous ?? [])]
 }
 
+// ---- スピリットの「数を数える」ときの重み ----
+//
+// 「このスピリットは◯体分として数える」（BS05シーサーズLv2＝2体分／BS05スリーカード＝このターン3体分）を
+// **すべての数え上げに一元的に効かせる**ための重み。通常のスピリットは 1 を返すので、
+// 該当カードが場にない限り従来と完全に同じ結果になる。
+//
+// countingPid ＝ 数えている効果の持ち主。カードの効果文は「**自分の**スピリット/マジック/ネクサスの効果で
+// 数えるとき」と限定しているため、数える側が重みの持ち主でなければ 1 のまま。
+//
+// countingSourceType ＝ 数えている効果の**発生源の種別**。シーサーズは「スピリット/マジックの効果」
+// （＝ネクサス除外）、スリーカードは「スピリット/ネクサスの効果」（＝マジック除外）と限定しているため、
+// 一致しなければ重みを載せない。**渡されなかったときは限定しない**（従来どおり効く側に倒す）：
+// 数える経路は多く、渡し漏れが「効かない」に倒れると発見しづらいため
+export function spiritCountWeight(
+    board: Board,
+    countingPid: PlayerId,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    countingSourceType?: CardType,
+): number {
+    const typeAllowed = (allowed?: readonly CardType[]): boolean =>
+        allowed === undefined || countingSourceType === undefined || allowed.includes(countingSourceType)
+    let weight = 1
+    // シーサーズLv2：持ち主自身の効果で数えるときだけ N 体分
+    if (countingPid === ownerPid) {
+        for (const effect of card(inst.cardId).effects) {
+            if (effect.kind !== "countAsMultiple") continue
+            if (!effectActiveAtLevel(effect.levels, currentLevel(inst).level)) continue
+            if (!typeAllowed(effect.sourceTypes)) continue
+            noteCoverage(effect, "countAsMultiple")
+            weight = Math.max(weight, effect.count)
+        }
+    }
+    // スリーカード：このターンの間、印を付けた側の効果でだけ N 体分（相手のスピリットにも付けられる）
+    if (
+        inst.countAsThisTurn &&
+        inst.countAsThisTurn.pid === countingPid &&
+        typeAllowed(inst.countAsThisTurn.sourceTypes)
+    ) {
+        weight = Math.max(weight, inst.countAsThisTurn.count)
+    }
+    return weight
+}
+
 // 自分フィールドに指定チーム（CardData.team）所属のスピリットがcount体以上いるか。
 // grantTeams で付与されたチームも数える（instTeams）
 // 26系「【X】を持つ自分のスピリットがN体以上いるなら」。restedOnly指定時は疲労状態の個体だけを数える。
 // AuraCondition.ownTeamAtLeast（オーラの発動条件）と、triggered/if/step/activated の
 // 効果レベル条件がこの判定を共有する（片側だけ挙動が変わらないように一本化する）
-export function ownTeamAtLeast(board: Board, pid: PlayerId, spec: { team: string; count: number; restedOnly?: true }): boolean {
-    const n = board.players[pid].field.spirits.filter(
-        (s) => instTeams(board, pid, s).includes(spec.team) && (spec.restedOnly !== true || s.isRested),
-    ).length
+export function ownTeamAtLeast(board: Board, pid: PlayerId, spec: { team: string; count: number; restedOnly?: true }, countingSourceType?: CardType): boolean {
+    // F25：条件の数え方にも「2体と数える」重みを通す（countSpiritsWeighted と同じ重み）
+    let n = 0
+    for (const s of board.players[pid].field.spirits) {
+        if (!instTeams(board, pid, s).includes(spec.team)) continue
+        if (spec.restedOnly === true && !s.isRested) continue
+        n += spiritCountWeight(board, pid, pid, s, countingSourceType)
+    }
     return n >= spec.count
+}
+
+// 自分フィールドの指定系統スピリットの「異なるカード名の種類数」が count 以上か（F14。
+// ownNexusNameKindsAtLeast のスピリット版。BSC16-X01-3「カード名の異なる系統：「衣装」を
+// 持つ自分のスピリットが3体以上」）。同名は1種類。アルティメットは数えない
+// （field.spirits のみ）。待機状態も数える（除外しない）。系統は付与込み（instFamilies）
+export function ownFamilyNameKindsAtLeast(board: Board, pid: PlayerId, spec: { family: string; count: number }): boolean {
+    const kinds = new Set(
+        board.players[pid].field.spirits
+            .filter((s) => instFamilies(s).includes(spec.family))
+            .map((s) => card(s.cardId).name),
+    )
+    return kinds.size >= spec.count
 }
 
 // 自分のフィールドのスピリット/ネクサスが1体以上あり、そのすべてが指定チーム（CardData.team）に所属するか。
@@ -799,8 +862,14 @@ export function instLevels(inst: CardInstance): LevelDef[] {
     // 「Lvコストを+Nする」の継続効果（BS09-017蛇凰神バァラル）。**Lv1のコストも上がる**ので、
     // 維持コア（instMinLevelCores）もここを通って自然に引き上がる
     const bonus = inst.levelCostBonusContinuous ?? 0
-    if (bonus === 0) return levels
-    return levels.map((lv) => ({ ...lv, cores: lv.cores + bonus }))
+    // 「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）：
+    // 最低Lvのコストは固定値のまま bonus では変えず、上のLvだけ bonus を足す
+    const lock = inst.levelCostLv1LockContinuous
+    if (bonus === 0 && lock === undefined) return levels
+    const minCores = Math.min(...levels.map((lv) => lv.cores))
+    return levels.map((lv) =>
+        lock !== undefined && lv.cores === minCores ? { ...lv, cores: lock } : { ...lv, cores: lv.cores + bonus },
+    )
 }
 
 // インスタンス単位の維持コア数（最小レベルに必要なコア数）。

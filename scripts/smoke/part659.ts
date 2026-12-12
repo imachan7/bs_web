@@ -850,7 +850,7 @@ scenario({
         meBlock(t, "ブロッカー")
         meHasPriority(t)
         t.act("me", { type: "castMagic", handIndex: 0, timing: "flash" })
-        settle(t, ["R", "ブロッカー"])
+        settle(t, ["R", "SKIP", "ブロッカー"])
         t.closeFlash()
     },
     // ブロッカー 5000+1000=6000 対 6000 で相打ち

@@ -1,6 +1,6 @@
 // 出来事で動いた札（破壊されたカード・Uトリガーで置かれたカード）を、moveCards.onlyEventCard の候補に運ぶ。
 // 札の一覧は action に入れて渡す（中断・フレームを挟んでも一緒に運ばれる）
-import type { EffectAction } from "../type"
+import type { CardType, EffectAction } from "../type"
 
 export function withEventCards(a: EffectAction, ids: string[]): EffectAction {
     if (a.type === "moveCards" && a.onlyEventCard) return { ...a, onlyCardIds: ids }
@@ -43,5 +43,18 @@ export function withEventSubjectCost(a: EffectAction, n: number | undefined): Ef
     }
     if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => withEventSubjectCost(x, n)) }
     if (a.type === "if") return { ...a, then: withEventSubjectCost(a.then, n), ...(a.else ? { else: withEventSubjectCost(a.else, n) } : {}) }
+    return a
+}
+
+// 「このバースト発動時に『このブレイヴの召喚時』効果が発揮されていたら」（BSC17-006-2。F6）。
+// 発生源の種別は eventInfo.summonSourceType → 宣言（DeclaredBurst.summonSourceType）に載せて運び、
+// 適用の直前に if の条件を真偽へ解決する（盤面を後から読まない）。出来事が無い発動（条件無視）は偽
+export function withBurstSummonSourceType(a: EffectAction, sourceType: CardType | undefined): EffectAction {
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withBurstSummonSourceType(x, sourceType)) }
+    if (a.type === "if") {
+        const cond = a.cond !== undefined && "burstSummonSourceType" in a.cond ? (a.cond.burstSummonSourceType === sourceType ? { allOf: [] } : { anyOf: [] }) : a.cond
+        return { ...a, ...(cond !== undefined ? { cond } : {}), then: withBurstSummonSourceType(a.then, sourceType), ...(a.else ? { else: withBurstSummonSourceType(a.else, sourceType) } : {}) }
+    }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withBurstSummonSourceType(x, sourceType)) })) }
     return a
 }

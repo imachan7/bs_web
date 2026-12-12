@@ -12,6 +12,7 @@ import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { affectableBraves, destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
 import { currentRecordScope, lastDestroyedCountOf, recordDestroyedCount, recordTargets } from "../record"
 import type { ActionRegistry } from "./types"
+import { opponentBraveHosts } from "./bounce"
 
 // 相手の合体スピリットの**ブレイヴだけ**を破壊する（BRAVE.md §6.5。BS11-014／BS11-016）。
 // ホストは無傷で場に残る。どのホストのブレイヴを壊すかは**効果の使用者**が選ぶ
@@ -463,7 +464,8 @@ const detachOpponentBraveHandler: ActionHandler<"detachOpponentBrave"> = (ctx, a
     const sides = action.side === "both" ? [state.turnPlayer, opponentOf(state.turnPlayer)] : [opp]
     const matchedHosts = sides.flatMap((pid) => {
         const player = state.players[pid]
-        return player.field.spirits
+        // hostKinds（BSC18-045「合体スピリット/合体アルティメット」）：省略時はスピリットだけ（return と同じ）
+        return opponentBraveHosts(player, action.hostKinds)
             .filter(
                 (sp) =>
                     bravesOf(player, sp).length > 0 &&

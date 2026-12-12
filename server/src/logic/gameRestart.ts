@@ -64,7 +64,7 @@ export function restartGame(state: GameState): void {
     state.endStepLocks = []
     delete state.turnEndActions
     state.endAttackStepAfterBattle = false
-    delete state.endAttackStepLifeCheck
+    delete state.endAttackStepCondCheck
     for (const k of [
         "extraStepAfterAttackUsed", "extraMainStep", "secondMainStep", "skipMainStepNow", "oweSecondMain", "secondMainDone",
         "extraTurnStepsPending", "extraAttackStepPending", "lastAttackerCombinedPid", "prevAttackerCombinedPid",

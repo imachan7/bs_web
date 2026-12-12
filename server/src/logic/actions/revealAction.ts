@@ -10,7 +10,7 @@ import { askSummonCores, summonPayPlan } from "../summonCores"
 import { normalReserveOf } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardPick, EffectAction, GameState, Keyword, PlayerId, PlayerState } from "../../type"
-import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames } from "../GameState"
+import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, suspend } from "../GameState"
 import { emitEvent, payCost, fireSummonSequence, fireSummonTrigger, notifyHandGained, requestCardChoice, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
@@ -36,13 +36,19 @@ function takeOwnBurst(player: PlayerState): string[] {
     return [cardId]
 }
 
-// nameAsGrant includeZones（BS29-068 翡翠の老木 Lv2）：ゾーンにあるスピリットカードに付いた
+// nameAsGrant includeZones（BS29-068 翡翠の老木 Lv2）／selfInZones（F32。BSC19-014-1）：ゾーンにあるスピリットカードに付いた
 // 「カード名に『◯◯』が入っているものとして扱う」付与名の一覧。フィールド側は continuous.ts が読む。
 // 系統フィルタは印刷の系統で判定する（ゾーンのカードにインスタンスは無い）
 export function grantedZoneNames(state: GameState, pid: PlayerId, cardId: string): string[] {
     const card = getCard(cardId)
     if (card.type !== "spirit") return []
     const out: string[] = []
+    // F32（BSC19-014-1）：このスピリット/スピリットカード自身の名前扱いは、ゾーンにあるときも効く
+    for (const effect of card.effects) {
+        if (effect.kind !== "nameAsGrant" || effect.target !== "self" || effect.selfInZones !== true) continue
+        noteCoverage(effect, "nameAsGrant")
+        if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
+    }
     for (const source of effectSources(state, pid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
@@ -119,6 +125,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         if (!card.name.includes(pick.nameIncludes) && !zoneOk) return false
     }
     if (pick.team !== undefined && !cardHasTeam(card, pick.team)) return false
+    if (pick.typeTag !== undefined && !(card.typeTags ?? []).includes(pick.typeTag)) return false
     if (pick.cost !== undefined) {
         const cost = costOverride ?? card.cost
         if (typeof pick.cost === "number") {
@@ -310,6 +317,9 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                     : payCost(state, owner, cost, (action.placeCores === undefined ? ctx.paySources : undefined) ?? summonPayPlan(state, owner, cost + maintain)?.paySources, maintain)
             player.reserve -= maintain - placedFromField
             const inst = createSummoned(state, owner, cardId, maintain)
+            // skipOnSummon（F16）：自身の『召喚時』だけ止める（noOnSummon を fireSummonSequence が読む。
+            // 他のカードの「召喚されたとき」は通常どおり。noSummonEffects は全部止める別物）
+            if (action.skipOnSummon) inst.noOnSummon = true
             if (action.returnToDeckBottomAtEndStep) inst.returnToDeckBottomAtEndStep = true
             if (action.destroyAtBattleEnd) inst.destroyAtBattleEnd = true
             const braveHost = hostId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === hostId)
@@ -324,7 +334,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                             kind: "action",
                             selfInstanceId: inst.instanceId,
                             actorPid: owner,
-                            action: { type: "revealFinishSummon", ...(action.noSummonEffects ? { noSummonEffects: true as const } : {}) },
+                            action: { type: "revealFinishSummon", ...(action.noSummonEffects ? { noSummonEffects: true as const } : {}), ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}) },
                         },
                     ])
                     return
@@ -458,10 +468,31 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
           : action.countCounter !== undefined
             ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
             : action.count ?? 0
-    const revealed = from === "burst" ? takeOwnBurst(srcPlayer) : srcPlayer.deck.splice(0, count)
+    // upTo（F27）：0〜上限の枚数を持ち主が選ぶ。対話では枚数を聞き、選んだ枚数で入り直す（chosenOption で運ぶ）。
+    // 非対話は上限まで開く（moveCards の upTo と同じ自動選択）
+    if (action.upTo && from !== "burst" && ctx.chosenOption === undefined && state.interactiveTargets) {
+        const max = Math.min(count, srcPlayer.deck.length)
+        if (max >= 1) {
+            suspend(state, {
+                pid: owner,
+                kind: "option",
+                prompt: `${sourceName}：デッキの上から何枚オープンしますか（0〜${max}枚）`,
+                candidates: [],
+                options: Array.from({ length: max + 1 }, (_, i) => `${i}枚`),
+                optional: false,
+                action,
+                selfInstanceId: self ? self.instanceId : null,
+            })
+            return
+        }
+    }
+    const openCount = action.upTo && ctx.chosenOption !== undefined
+        ? Math.min(parseInt(ctx.chosenOption, 10) || 0, count)
+        : count
+    const revealed = from === "burst" ? takeOwnBurst(srcPlayer) : srcPlayer.deck.splice(0, openCount)
     recordMoved(state, [...revealed])
     if (revealed.length === 0) {
-        log(state, from === "burst" ? `${sourceName}：バーストをセットしていなかった。` : `${sourceName}：デッキにカードがないため公開できなかった。`)
+        log(state, from === "burst" ? `${sourceName}：バーストをセットしていなかった。` : action.upTo && openCount === 0 ? `${sourceName}：オープンしなかった。` : `${sourceName}：デッキにカードがないため公開できなかった。`)
         return
     }
     log(state, `${srcPlayer.name}は${from === "burst" ? "バースト" : `デッキ上${revealed.length}枚`}（${revealed.map((id) => getCard(id).name).join("、")}）を公開した。`)
