@@ -191,14 +191,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const drawer = action.side === "opponent" ? opponentOf(owner) : owner
         return count >= 1 && state.players[drawer].deck.length >= count
     },
-    // revealOpen：デッキが1枚以上あればオープンできる（見える分だけ開くので、count ちょうどは要求しない。BS28-034-1）。
-    // countCounter のときは数えた枚数ぶんデッキが要る（pay の「好きなだけ払うことで、払った数だけオープンする」
-    // BSC16-039-1 の上限判定。戻すスピリットは待機のままなのでデッキには入っていない）
-    revealOpen: (state, owner, self, action, _srcColors, srcType) => {
+    // revealOpen：デッキが1枚以上あればオープンできる（見える分だけ開くので、count ちょうどは要求しない。BS28-034-1。
+    // countCounter でも同じ。BS23-074・BS17-041 はデッキが足りなくても使える）
+    revealOpen: (state, owner, _self, action) => {
         if (action.type !== "revealOpen") return false
-        if (action.countCounter !== undefined) {
-            return state.players[owner].deck.length >= countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
-        }
         return state.players[owner].deck.length >= 1
     },
     toTegamoto: (state, owner, _self, action) => {
@@ -518,9 +514,11 @@ const anyCapacity = (state: GameState, owner: PlayerId, self: CardInstance | nul
         if (cost.from === "hand" && cost.dest === "trash" && !canDiscardHand(state, owner)) return 0
         return moveCardCandidates(state, owner, cost, undefined, self?.cardId).length
     }
-    // return の「好きなだけ」（F15。BSC16-039-1）：自分の場で filter に合う候補の体数
+    // return の「好きなだけ」（F15。BSC16-039-1）：自分の場で filter に合う候補の体数。
+    // 後半は払った体数ぶんオープンするので、デッキ枚数でも抑える（戻すスピリットは待機のままなのでデッキには入っていない）
     if (cost.type === "return" && cost.to === "deckBottom" && cost.count === "any" && cost.side === "own") {
-        return ownSideBounceCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter, "deckTop").length
+        const candidates = ownSideBounceCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter, "deckTop").length
+        return Math.min(candidates, state.players[owner].deck.length)
     }
     if (cost.type === "toTegamoto" && cost.count === "any") {
         return Math.min(state.players[owner].hand.filter((id) => matchesPick(id, cost.pick)).length, cost.upTo ?? Infinity)

@@ -1,7 +1,8 @@
 // smoke パート1335（BSC16-u06：F15 pay の戻すコスト任意体数・F16 revealed 召喚の skipOnSummon・
 // F17 endAttackStepAfterBattle の cond・chooseActionMode viableOnly。issue #1074）
-import { assert, createGame, createInstance, effectiveBp, handleAction, refreshLevelAsOverrides, resolveAction, runTurnStart, takeLifeAndResolve } from "./helpers"
+import { assert, createGame, createInstance, effectiveBp, getCard, handleAction, refreshLevelAsOverrides, resolveAction, runTurnStart, takeLifeAndResolve } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
+import { canPayResolve } from "../../server/src/logic/actions/pay"
 
 const VANILLA = "BS01-002" // ロクケラトプス
 const SHIHIME1 = "BSC16-001" // ラン・ブレイセア（詩姫・私服）
@@ -61,6 +62,22 @@ console.log("=== F15 効かない: 詩姫がいなければ使えない／デッ
     const err2 = handleAction(s2, "p1", { type: "castMagic", handIndex: 0 })
     assert(err2 === null, "デッキ1枚でも1体戻しで使用できる")
     assert(s2.players.p1.field.spirits.length === 1, "後半を解決しきれる1体だけ戻る（もう1体は場に残る）")
+}
+
+console.log("=== revealOpen の成立判定は countCounter でもデッキ枚数を要求しない: BS23-074 は【抜刀】3体・デッキ5枚でも使える ===")
+{
+    const s = game("swordraid-deck-short")
+    put(s, "p1", "BS23-033") // 機甲剣聖ミノタウロス（【抜刀】）
+    put(s, "p1", "BS23-005") // 流星の剣聖シューティングスター（【抜刀】）
+    put(s, "p1", "BS23-050") // 異海剣聖シュブ・ニグラ（【抜刀】）
+    s.players.p1.deck = Array.from({ length: 5 }, () => VANILLA)
+    s.players.p1.hand = ["BS23-074"]
+    // 成立判定（pay の then・任意効果の確認でも読まれる）自体がデッキ枚数を要求しないこと
+    const main = getCard("BS23-074").effects[0]!
+    assert(main.kind === "magic" && canPayResolve(s, "p1", null, main.action, ["red"], "magic"), "成立判定でもデッキ不足で不成立にならない")
+    const err = handleAction(s, "p1", { type: "castMagic", handIndex: 0 })
+    assert(err === null, "オープン枚数（3+3=6枚）よりデッキが少なくても使用できる")
+    assert(s.players.p1.deck.length === 0, "見える分だけ（5枚）オープンする")
 }
 
 console.log("=== F16 効く: 他のカードの「召喚されたとき」は発揮する ===")
