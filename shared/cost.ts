@@ -4,7 +4,7 @@ import { noteCoverage } from "./coverage"
 // 軽減シンボル・コスト修正・マジック使用制約・無償化の判定を一本化する。
 // クライアントは「軽減後のコスト表示」と「使用可能ハイライト」にこれを使うため、
 // サーバーと実装がズレると『使えるのに使えないように見える』表示バグになる（旧 renderer のミラーで実在した）。
-import type { CardData, Color, Keyword, PlayerId, SymbolMark } from "../server/src/type"
+import type { CardData, Color, Keyword, PaySource, PlayerId, SoulCoreLocation, SymbolMark } from "../server/src/type"
 import type { EffectDef } from "../server/src/types/effectDef"
 import type { CardPick } from "../server/src/types/effectAction"
 import type { Board } from "./board"
@@ -621,12 +621,18 @@ function costSetSelfConditionMet(
 // zones に "trash" を含むもの）。「トラッシュにある〜はコストNとして扱う」は召喚コストだけでなく
 // コストを見る判定すべてに効く（2026-12-13 確定）ので、トラッシュのカードのコストを読む側は
 // すべてここを通す。場の発生源から系統などで絞ったすべてと、自身形（scope:"self"。u07）の
-// 両方をここで読む。競合（Q5279・Q5280「後から発揮した効果が優先」）は未対応で最小値を採る
-// （u07 の設計で決める。#1134 の既知の制限）
+// 両方をここで読む。競合は「後から発揮した効果が優先」（Q5279・Q5280）：自身形はカードが
+// トラッシュに入った時点でかかり始め、場の形は発生源が有効になった時点と入った時点の遅い方
+// なので、場の形が必ず後か同時。よって場の形があればそれを使い、無ければ自身形を使う
+// （#1138 承認）。同時の場合のターンプレイヤー選択（Q5280）は未対応で場の形を採る（既知の制限）
 export function trashCardCostAs(board: Board, pid: PlayerId, cardData: CardData): number | undefined {
-    let result: number | undefined
-    const take = (v: number): void => {
-        if (result === undefined || v < result) result = v
+    let selfResult: number | undefined
+    let fieldResult: number | undefined
+    const takeSelf = (v: number): void => {
+        if (selfResult === undefined || v < selfResult) selfResult = v
+    }
+    const takeField = (v: number): void => {
+        if (fieldResult === undefined || v < fieldResult) fieldResult = v
     }
     for (const effect of cardData.effects) {
         if (effect.kind !== "costMod" || effect.mode !== "set" || effect.scope !== "self") continue
@@ -635,7 +641,7 @@ export function trashCardCostAs(board: Board, pid: PlayerId, cardData: CardData)
         if (effect.phaseTurn !== undefined && !inPhaseTurn(board, pid, effect.phaseTurn)) continue
         if (!costSetSelfConditionMet(board, pid, effect)) continue
         noteCoverage(effect, "costMod")
-        take(effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo)
+        takeSelf(effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo)
     }
     for (const source of effectSources(board, pid)) {
         const sourceLevel = currentLevel(source).level
@@ -661,10 +667,28 @@ export function trashCardCostAs(board: Board, pid: PlayerId, cardData: CardData)
             if (effect.nameContains !== undefined && !cardData.name.includes(effect.nameContains)) continue
             if (effect.cardTypeFilter !== undefined && cardData.type !== effect.cardTypeFilter) continue
             noteCoverage(effect, "costMod")
-            take(effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo)
+            takeField(effect.setToCounter === "ownLife" ? board.players[pid].life : effect.setTo)
         }
     }
-    return result
+    return fieldResult ?? selfResult
+}
+
+// F8（BS31-088-2・BS31-101-2）：「コストの支払いに[ソウルコア]を使用することで／使用していたら」
+// の必須判定。召喚側（trashSummon.ts）とマジック側（RuleValidator.validateCastMagic）の
+// 両方がここ1か所を通す。満たさなければ理由の文字列、満たせば null。
+// 維持コアとして置く指定（placeSoulCoreFromReserve／soulCoreToMaintain）は支払いではないので満たさない
+export function soulCorePaymentError(args: {
+    cost: number // 軽減後のコスト
+    paySoulCoreFromReserve?: boolean | undefined
+    paySources?: PaySource[] | undefined
+    soulCore: SoulCoreLocation | null
+}): string | null {
+    // 軽減でコスト0なら[ソウルコア]を使えない（余計に支払うことはできない。Q22672）
+    if (args.cost < 1) return "コストが0のため、[ソウルコア]を支払いに使えません"
+    if (args.soulCore === null || args.soulCore.zone === "trash") return "[ソウルコア]が支払いに使えません"
+    const included = args.paySoulCoreFromReserve === true || (args.paySources ?? []).some((src) => src.includeSoulCore === true)
+    if (!included) return "コストの支払いに[ソウルコア]を使用する必要があります"
+    return null
 }
 
 function inPhaseTurn(board: Board, pid: PlayerId, t: { phase: string; turn: "own" | "opponent" | "both" }): boolean {

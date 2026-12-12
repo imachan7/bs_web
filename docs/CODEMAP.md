@@ -45,6 +45,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicEffectiveColors`（fn）：kind:"ownMagicColorless"（BS15-015吸血令嬢エサルフリーダ Lv1-3）：発生源自身が現在のバトルの当事者
 - `ownFieldSymbolColors`（fn）：pidのフィールド（スピリット＋ネクサス）が持つシンボルの色集合（力奪う凱旋門のcolorLockOpponent判定用。
 - `trashCardCostAs`（fn）：F6（BS31-020-1）：pid のトラッシュにあるカードのコスト置換値（kind:"costMod" mode:"set"
+- `soulCorePaymentError`（fn）：F8（BS31-088-2・BS31-101-2）：「コストの支払いに[ソウルコア]を使用することで／使用していたら」
 - `costSetOverride`（fn）：コスト置換（kind:"costMod"のmode:"set"）を求める。pid自身のeffectSources（フィールド＋
 - `exTrashReductionCandidateIndices`（fn）：トラッシュのEXシンボル持ちカード（軽減に使える候補）のインデックス一覧。
 - `exSymbolsOfTrashCard`（fn）：除外するトラッシュのカードのEXシンボルの色。もともとEXなら全シンボル、指定で扱うだけなら指定した1つ
@@ -707,10 +708,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/RuleValidator.ts
 
+- `checkMainTiming`（fn）
 - `validatePaySources`（fn）：コスト支払いの妥当性検証。paySources 未指定・空ならリザーブのみで cost を賄えるか見る。
 - `validateSummon`（fn）
 - `validateResshinsokuSummon`（fn）：【烈神速】：お互いのアタックステップのフラッシュで、トラッシュのコア5個以上を自分のフィールド/リザーブに置くことで
 - `validateSwapSoulCore`（fn）
+- `validateSummonCores`（fn）：召喚／配置のレベル指定を検証する（未指定＝Lv1は常に有効）。
+- `validateSummonLevel`（fn）
 - `validateSetNexus`（fn）
 - `validateSetBurst`（fn）：バーストのセット（docs/design/BURST.md）：自分のターンのメインステップ限定・ターン1回。
 - `nexusMillPayAmount`（fn）：ネクサスの配置コストをデッキ破棄で支払う枚数を決める。
@@ -1657,6 +1661,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/trashReturnOnDestroyed.ts
 
 - `returnTrashOnOwnKeywordSpiritDestroyed`（fn）
+
+## server/src/logic/trashSummon.ts
+
+- `TrashSummonOptions`（型）
+- `validateTrashSummon`（fn）
+- `trashSummonPayment`（fn）：支払い指定の候補を組み立て、validateTrashSummon を通る最初のものを返す（無ければ null）。
+- `trashSummonableIndices`（fn）：いま召喚できる自分のトラッシュのインデックス列（GameView.trashSummonable。本人にだけ返す）
+- `doTrashSummon`（fn）
 
 ## server/src/logic/triggers.ts
 

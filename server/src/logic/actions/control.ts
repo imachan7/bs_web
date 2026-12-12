@@ -399,12 +399,13 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     }
     // 書けるのは destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・
     // 相手側を選ぶ destroy{count:数}（side 省略。BS30-X07-4）・相手のネクサスを選ぶ destroy{nexus:"only", count:数}（BS30-006-1）・
-    // if の then の destroyBrave（相手の合体ブレイヴ1つを選ぶ形。BS31-074-1）。
+    // if の then の destroyBrave（相手の合体ブレイヴ1つを選ぶ形。BS31-074-1）・
+    // if の then の相手側を選ぶ destroy{count:数}（条件を満たすときだけ対象を同時に選ぶ。BS31-022-2）。
     // それ以外は発揮しない（findBadSimultaneous・effectAction.ts の注記と同じ形にすること）
     const supportedDestroyBrave = (a: EffectAction): boolean =>
         a.type === "destroyBrave" && a.side === undefined && a.allHosts !== true && a.allBraves !== true && a.recordHost !== true
     const supported = (a: EffectAction): boolean => {
-        if (a.type === "if") return a.else === undefined && supportedDestroyBrave(a.then)
+        if (a.type === "if") return a.else === undefined && (supportedDestroyBrave(a.then) || supported(a.then))
         if (a.type !== "destroy") return false
         if (a.target === "self" || a.all === true || (a.side === "own" && typeof a.count === "number")) return a.nexus === undefined
         if (a.nexus === "only")
@@ -450,7 +451,10 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     }
     if (self && action.actions.some((a) => a.type === "destroy" && a.target === "self")) add(findSpiritAny(state, self.instanceId)?.pid ?? owner, self.instanceId)
     let pickIdx = 0
-    for (const a of action.actions) {
+    for (const rawA of action.actions) {
+        // if の then の destroy は、条件を満たすときだけ通常の destroy メンバーとして同時に選ぶ（BS31-022-2）
+        const a: EffectAction | null = rawA.type === "if" && rawA.then.type === "destroy" ? (ifCondMet(ctx, rawA.cond) ? rawA.then : null) : rawA
+        if (a === null) continue
         if (a.type === "if") {
             if (!ifCondMet(ctx, a.cond)) continue
             const db = a.then
@@ -650,7 +654,7 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           : "ownFamilyNameKindsAtLeast" in cond
           ? ownFamilyNameKindsAtLeast(state, owner, cond.ownFamilyNameKindsAtLeast)
           : "selfHasSoulCore" in cond
-          ? selfHasSoulCore(state, self)
+          ? ctx.soulCoreAtLeave === true || selfHasSoulCore(state, self) // 破壊／消滅の時点で置かれていた分も当たる（BS31-021-1。印はその誘発の解決中だけ ctx に載る）
           : "soulCoreIn" in cond
           ? soulCoreInZone(state, owner, cond.soulCoreIn)
           : "ownKeishoExcludedTeamAtLeast" in cond

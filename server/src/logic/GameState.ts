@@ -3,6 +3,7 @@ import { takeFromTrash } from "./zones/trash"
 import { costSpendableOn } from "./coreGate"
 import { summonConditionMet } from "./summonGate"
 import { validateEndTurn } from "./RuleValidator"
+import { trashSummonableIndices } from "./trashSummon"
 import { noteInstance } from "../../../shared/coverage"
 import { deckCopyLimit, MAX_COPIES } from "../../../shared/deckLimit"
 import type {
@@ -302,10 +303,10 @@ export function setWaitingEvent(state: GameState, event: string | null | undefin
 export function suspend(state: GameState, choice: PendingChoice): void {
     const src = state.currentEffectSource
     const withSource: PendingChoice =
-        src !== undefined && choice.effectSource === undefined && (src.type !== undefined || src.colors !== undefined || src.instanceId !== undefined || src.paidWithSoulCore === true)
-            ? { ...choice, effectSource: { ...(src.type !== undefined ? { type: src.type } : {}), ...(src.colors !== undefined ? { colors: src.colors } : {}), ...(src.instanceId !== undefined ? { instanceId: src.instanceId } : {}), ...(src.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) } }
-            : src?.paidWithSoulCore === true && choice.effectSource !== undefined && choice.effectSource.paidWithSoulCore === undefined
-              ? { ...choice, effectSource: { ...choice.effectSource, paidWithSoulCore: true as const } }
+        src !== undefined && choice.effectSource === undefined && (src.type !== undefined || src.colors !== undefined || src.instanceId !== undefined || src.paidWithSoulCore === true || src.soulCoreAtLeave === true)
+            ? { ...choice, effectSource: { ...(src.type !== undefined ? { type: src.type } : {}), ...(src.colors !== undefined ? { colors: src.colors } : {}), ...(src.instanceId !== undefined ? { instanceId: src.instanceId } : {}), ...(src.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) } }
+            : choice.effectSource !== undefined && ((src?.paidWithSoulCore === true && choice.effectSource.paidWithSoulCore === undefined) || (src?.soulCoreAtLeave === true && choice.effectSource.soulCoreAtLeave === undefined))
+              ? { ...choice, effectSource: { ...choice.effectSource, ...(src?.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src?.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) } }
               : choice
     const withCard: PendingChoice = src?.cardId !== undefined && withSource.sourceCardId === undefined ? { ...withSource, sourceCardId: src.cardId } : withSource
     const withBurst: PendingChoice = src?.burst && src.cardId !== undefined && withCard.burst === undefined ? { ...withCard, burst: { pid: src.pid, cardId: src.cardId } } : withCard
@@ -382,7 +383,8 @@ export function pushResumeFrames(state: GameState, frames: ResumeFrame[]): void 
         const f = frame.kind === "action" && frame.burst === undefined && burst?.burst && burst.cardId !== undefined ? { ...frame, burst: { pid: burst.pid, cardId: burst.cardId } } : frame
         const g0 = f.kind === "action" && f.waitingEvent === undefined && state.waitingEvent !== undefined ? { ...f, waitingEvent: state.waitingEvent } : f
         const g1 = g0.kind === "action" && g0.effectId === undefined && burst?.effectId !== undefined ? { ...g0, effectId: burst.effectId } : g0
-        const g = g1.kind === "action" && g1.paidWithSoulCore === undefined && burst?.paidWithSoulCore === true ? { ...g1, paidWithSoulCore: true as const } : g1
+        const g2 = g1.kind === "action" && g1.paidWithSoulCore === undefined && burst?.paidWithSoulCore === true ? { ...g1, paidWithSoulCore: true as const } : g1
+        const g = g2.kind === "action" && g2.soulCoreAtLeave === undefined && burst?.soulCoreAtLeave === true ? { ...g2, soulCoreAtLeave: true as const } : g2
         state.resumeStack.splice(state.resumeInsertAt++, 0, g)
     }
 }
@@ -1144,6 +1146,10 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
         ...((() => {
             const unmet = state.players[viewer].hand.filter((id) => getCard(id).summonCondition !== undefined && !summonConditionMet(state, viewer, getCard(id)))
             return unmet.length > 0 ? { summonConditionUnmet: unmet } : {}
+        })()),
+        ...((() => {
+            const indices = trashSummonableIndices(state, viewer)
+            return indices.length > 0 ? { trashSummonable: indices } : {}
         })()),
         costSpendable: Object.fromEntries([...battlers(state.players[viewer]), ...state.players[viewer].field.nexuses].map((i) => [i.instanceId, costSpendableOn(state, viewer, i)])),
         magicUsedThisTurn: { ...state.magicUsedThisTurn },

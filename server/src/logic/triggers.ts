@@ -231,6 +231,7 @@ export function fireTrigger(
     wasAttacker?: boolean, // onDestroy：破壊が起きた時点で決めた「この個体がアタッカーだったか」。付与誘発の selfWasAttacker が読む（BS14-032）
     blockedByDirectedTarget?: boolean, // onBlocked：このブロックが指定アタックの指定先によるものか（condition.blockedByDirectedTarget の判定に使う。BS30-X01-2 後半）
     paidWithSoulCore?: boolean, // onSummon：召喚コストの支払いに[ソウルコア]を使った（部品 C）
+    soulCoreAtLeave?: boolean, // onDestroy／onVanish：破壊／消滅の時点で[ソウルコア]が置かれていた（BS31-021-1）
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
     if (!canFireWhileWaiting(selfInstance, event)) return
@@ -592,13 +593,13 @@ export function fireTrigger(
                 selfInstance,
                 effect.oncePerTurn === true ? { instanceId: entry.src.instanceId, effectId: effect.id } : undefined,
                 // 発生源のカードはエントリの持ち主（合体中のブレイヴならブレイヴ。self はホストのまま。#1099）
-                { targetInstanceId: effect.eventTarget === "ignore" ? undefined : targetInstanceId, sourceCardId: entry.src.cardId, sourceInstanceId: entry.src.instanceId, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
+                { targetInstanceId: effect.eventTarget === "ignore" ? undefined : targetInstanceId, sourceCardId: entry.src.cardId, sourceInstanceId: entry.src.instanceId, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) },
             )
         } else {
             // 中の pay が確認で止まると、下の effectFizzled による巻き戻しは再開前に通り過ぎる。断った／不発のときに戻せるよう pay に渡す
             const action = effect.oncePerTurn === true ? markPays(effect.action, { onceRevert: { instanceId: entry.src.instanceId, effectId: effect.id } }) : effect.action
             // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
-            resolveAction(state, owner, selfInstance, action, effect.eventTarget === "ignore" ? undefined : targetInstanceId, undefined, undefined, undefined, undefined, entry.src.cardId, undefined, undefined, entry.src.instanceId, undefined, paidWithSoulCore)
+            resolveAction(state, owner, selfInstance, action, effect.eventTarget === "ignore" ? undefined : targetInstanceId, undefined, undefined, undefined, undefined, entry.src.cardId, undefined, undefined, entry.src.instanceId, undefined, paidWithSoulCore, soulCoreAtLeave)
         }
         // コストを払えないなどで何も起きなかったら、「ターンに1回」の消費を戻す
         if (effect.oncePerTurn === true && state.effectFizzled) {
@@ -635,14 +636,14 @@ export function fireTrigger(
             sourceInstanceId: entry.src.instanceId,
             ...(target !== undefined ? { targetInstanceId: target } : {}),
             ...(effect.optional && state.interactiveTargets ? { confirmPrompt: `${getCard(entry.src.cardId).name}の効果を発動しますか？` } : {}),
-            ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+            ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
         }
     }
     // 付与された誘発の解決。oncePerTurn の付与（grantId 付き）は、エントリ側の resolveEntry と同じ作法で、
     // 解決時に受け手個体へ記録し、確認式（断ったら revertTriggered の作法で戻る）にして、不発なら戻す
     const resolveGranted = (g: { action: EffectAction; grantId?: string }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {
         if (g.grantId === undefined) {
-            resolveAction(state, owner, selfInstance, g.action, targetInstanceId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore)
+            resolveAction(state, owner, selfInstance, g.action, targetInstanceId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, soulCoreAtLeave)
             return
         }
         markOnceUsed(state, owner, selfInstance, { id: g.grantId }, "triggeredUsedTurn")
@@ -655,10 +656,10 @@ export function fireTrigger(
                 g.action,
                 selfInstance,
                 { instanceId: selfInstance.instanceId, effectId: g.grantId },
-                { targetInstanceId, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
+                { targetInstanceId, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) },
             )
         } else {
-            resolveAction(state, owner, selfInstance, g.action, targetInstanceId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore)
+            resolveAction(state, owner, selfInstance, g.action, targetInstanceId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, soulCoreAtLeave)
         }
         if (state.effectFizzled) {
             revertOncePerTurn(state, selfInstance, g.grantId)
@@ -679,7 +680,7 @@ export function fireTrigger(
             // 「ターンに1回」の記録を戻す（受け手のカードデータには付与エントリが無いため引き直せない）
             ...(g.grantId !== undefined ? { grantId: g.grantId } : {}),
             ...(g.grantId !== undefined && state.interactiveTargets ? { confirmPrompt: activationPrompt(selfInstance) } : {}),
-            ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+            ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
         }
     }
     // 効果の中の回復は、出来事の時点で誘発を集め、効果の出口でまとめて解決する（derivedSettle.ts）

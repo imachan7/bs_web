@@ -17,6 +17,7 @@ import type { CardInstance, CardType, Color, EffectAction, EventBurstCheck, Pend
 import type { WaitingState } from "../types/cardInstance"
 import { currentLevel, draw, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend, findBattler } from "./GameState"
 import { soulCoreOnInstance, moveSoulCore, soulCoreLeavesField } from "./soulCore"
+import { instanceHasSoulCore } from "../../../shared/rules/soulCore"
 import { getAllFamilies, resolveAction } from "./EffectModules"
 import { destroyDenial, hasIndestructibleConstraint } from "./destroyGate"
 
@@ -164,7 +165,7 @@ export interface DestroyEntry {
     inst: CardInstance
     cause: "destroy" | "deplete"
     context: DestroyContext | undefined
-    options: { skipRevive?: true; allowSuspend?: true; suppressOnDestroy?: true; includeFushi?: boolean } | undefined
+    options: { skipRevive?: true; allowSuspend?: true; suppressOnDestroy?: true; includeFushi?: boolean; soulCoreAtLeave?: true } | undefined
     byBattle: boolean
     wasAttacker: boolean
     bySpiritEffect: boolean
@@ -200,7 +201,9 @@ function enterDestroyWaiting(
     // （効果文が名指ししているのは「このスピリットの破壊時」だけなので、他カードが見る一般則イベントは止めない）
     // includeFushi: この破壊で誘発する【不死】も**同じ列**に並べる（docs/design/TIMING_CHART.md）。
     // 既定は有効（2026-10-16 ユーザー確認：【不死】は破壊なら手段・体数を問わず誘発する）。消滅は cause で除かれる
-    options?: { skipRevive?: true; allowSuspend?: true; suppressOnDestroy?: true; includeFushi?: boolean },
+    // soulCoreAtLeave: コア除去で[ソウルコア]ごと取られた経路（待機に入る時点で既にリザーブ／トラッシュへ移っている）。
+    // 待機の控えへ明示的に渡す（BS31-021-1。Q5284）
+    options?: { skipRevive?: true; allowSuspend?: true; suppressOnDestroy?: true; includeFushi?: boolean; soulCoreAtLeave?: true },
     // 戻り値：**実際に破壊できたか**。false は「場にいなかった」か
     // 「破壊されるかわりにフィールドに残った（復活）」。
     // 「この効果で破壊したスピリット1体につき」を数える効果が参照する（RESUME_STACK.md §7）
@@ -216,8 +219,8 @@ function enterDestroyWaiting(
     // ただし skipRevive（復活を断ったあとの同じ破壊の続き）は通す
     // 効果の出口を待っている破壊待機のカードのコアが0になったら、消滅の待機に切り替わる（Q26092。『破壊時』は集めない）
     if (cause === "deplete" && inst.waiting?.kind === "destroy" && inst.waiting.effectId !== undefined) {
-        const { event, burstInfo, effectId, derived } = inst.waiting
-        inst.waiting = { kind: "vanish", event, ...(burstInfo ? { burstInfo } : {}), ...(effectId !== undefined ? { effectId } : {}), ...(derived ? { derived } : {}) }
+        const { event, burstInfo, effectId, derived, soulCoreAtLeave } = inst.waiting
+        inst.waiting = { kind: "vanish", event, ...(burstInfo ? { burstInfo } : {}), ...(effectId !== undefined ? { effectId } : {}), ...(derived ? { derived } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) }
         log(state, `${getCard(inst.cardId).name}はコアがなくなり、消滅した。`)
         return null
     }
@@ -264,10 +267,13 @@ function enterDestroyWaiting(
 
     // ＞６：まず**破壊待機状態**にする。カードはフィールドに残り、コアも乗ったまま。
     // 「フィールドに残る」は、この待機状態を解除する効果として働く（applyRevived が印を消す）
+    // [ソウルコア]が置かれていたかは待機に入るこの時点で控える（BS31-021-1。誘発の解決時には既にリザーブへ移っている。Q5284）。
+    // コア除去でごと取られた経路は options で明示的に渡ってくる
+    const soulCoreAtLeave = options?.soulCoreAtLeave === true || instanceHasSoulCore(state, inst)
     const waiting: WaitingState =
         cause === "deplete"
-            ? { kind: "vanish", event: waitingEventOf(state, inst), ...(state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid ? { byOpponent: true as const } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}) }
-            : { kind: "destroy", event: waitingEventOf(state, inst) }
+            ? { kind: "vanish", event: waitingEventOf(state, inst), ...(state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid ? { byOpponent: true as const } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}) }
+            : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}) }
     inst.waiting = waiting
     inst.coresAtDestruction = inst.cores
     // ⚠️ 復活チェックは**ここではやらない**。「フィールドに残る」は破壊を無効にするのではなく
@@ -359,7 +365,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
         extraItems.push({
             key: `selfOnDestroy:${inst.instanceId}`,
             label: `${player.name}の${master.name}（破壊時）`,
-            action: { type: "resolveOwnDestroyTriggers", instanceId: inst.instanceId, wasAttacker, ...(byOpponentEffect ? { byOpponent: true } : {}) },
+            action: { type: "resolveOwnDestroyTriggers", instanceId: inst.instanceId, wasAttacker, ...(byOpponentEffect ? { byOpponent: true } : {}), ...((inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish") && inst.waiting.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) },
             selfInstanceId: inst.instanceId,
             actorPid: ownerPid,
             requiresPendingDestructionOf: inst.instanceId,
@@ -371,7 +377,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
         extraItems.push({
             key: `selfOnVanish:${inst.instanceId}`,
             label: `${player.name}の${master.name}（消滅時）`,
-            action: { type: "resolveOwnVanishTriggers", instanceId: inst.instanceId, ...(inst.waiting?.kind === "vanish" && inst.waiting.byOpponent === true ? { byOpponent: true } : {}) },
+            action: { type: "resolveOwnVanishTriggers", instanceId: inst.instanceId, ...(inst.waiting?.kind === "vanish" && inst.waiting.byOpponent === true ? { byOpponent: true } : {}), ...((inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish") && inst.waiting.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) },
             selfInstanceId: inst.instanceId,
             actorPid: ownerPid,
             requiresPendingDestructionOf: inst.instanceId,
@@ -481,7 +487,7 @@ export function destroySpirit(
     instanceId: string,
     cause: "destroy" | "deplete" = "destroy",
     context?: DestroyContext,
-    options?: { skipRevive?: true; allowSuspend?: true; suppressOnDestroy?: true; includeFushi?: boolean },
+    options?: { skipRevive?: true; allowSuspend?: true; suppressOnDestroy?: true; includeFushi?: boolean; soulCoreAtLeave?: true },
 ): boolean {
     const entry = enterDestroyWaiting(state, ownerPid, instanceId, cause, context, options)
     if (!entry) return false
@@ -1439,7 +1445,7 @@ export function destroyNexus(
     // 破壊待機状態のネクサスは、そこからさらに破壊されない（TIMING_CHART.md §1.5）
     if (isTrashWaiting(inst)) return false
     // この間もネクサスの効果（誘発・継続効果）は普通に働く（2026-08-14 ユーザー確認）
-    inst.waiting = { kind: "destroy", event: inst.instanceId }
+    inst.waiting = { kind: "destroy", event: inst.instanceId, ...(instanceHasSoulCore(state, inst) ? { soulCoreAtLeave: true as const } : {}) } // 控えだけ（ネクサス自身の誘発は fieldEvent 経由で、この印を読む節はまだ無い）
     log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）は破壊された。`)
     // 直近に破壊されたネクサスを記録する（「その破壊されたネクサス」を参照する効果用）
     state.lastDestroyedNexus = { pid: ownerPid, cardId: inst.cardId }

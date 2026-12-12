@@ -1388,7 +1388,7 @@ const resolveOwnDestroyTriggersHandler: ActionHandler<"resolveOwnDestroyTriggers
     // 列に並べたあとで場から消えた／破壊が無かったことになった個体は発揮しない
     if (!found || !isTrashWaiting(found.inst)) return
     // 破壊時点で決めた wasAttacker をそのまま渡す。解決時に引き直さない（付与誘発の selfWasAttacker が読む）
-    fireTrigger(state, found.pid, found.inst, "onDestroy", undefined, undefined, undefined, action.byOpponent === true, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.wasAttacker)
+    fireTrigger(state, found.pid, found.inst, "onDestroy", undefined, undefined, undefined, action.byOpponent === true, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.wasAttacker, undefined, undefined, action.soulCoreAtLeave)
 }
 
 // 同じ列の「BPを比べ相手のスピリットに破壊されたとき」（敗者自身と合体中のブレイヴ）。生き残っていても発揮する
@@ -1406,7 +1406,7 @@ const resolveOwnVanishTriggersHandler: ActionHandler<"resolveOwnVanishTriggers">
     const { state } = ctx
     const found = findSpiritAny(state, action.instanceId)
     if (!found || found.inst.waiting?.kind !== "vanish") return
-    fireTrigger(state, found.pid, found.inst, "onVanish", undefined, undefined, undefined, action.byOpponent === true)
+    fireTrigger(state, found.pid, found.inst, "onVanish", undefined, undefined, undefined, action.byOpponent === true, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.soulCoreAtLeave)
 }
 
 // 同じ列の「フィールドに残る／戻る」1グループ分。適用できたらその破壊は無かったことになり、

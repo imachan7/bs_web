@@ -103,7 +103,7 @@ export function removeCores(
     if (wouldDeplete(state, ownerPid, inst)) {
         // vanishSaveByPay で残ったときは消滅待機にしない（コアの除去自体は起きているので、下の通知・発火はそのまま流す）
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
-            destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+            destroySpirit(state, ownerPid, inst.instanceId, "deplete", undefined, includeSoulUnit ? { soulCoreAtLeave: true } : undefined) // [ソウルコア]ごと取られた場合は待機の控えへ明示的に渡す（BS31-021-1。Q5284）
             markVanishByCoreRemoval(state, inst, actorPid, srcType, levelBefore)
         }
     }
@@ -155,7 +155,7 @@ export function removeCoresToTrash(
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
-            destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+            destroySpirit(state, ownerPid, inst.instanceId, "deplete", undefined, includeSoulUnit ? { soulCoreAtLeave: true } : undefined) // [ソウルコア]ごと取られた場合は待機の控えへ明示的に渡す（BS31-021-1。Q5284）
             markVanishByCoreRemoval(state, inst, actorPid, srcType, levelBefore)
         }
     }
