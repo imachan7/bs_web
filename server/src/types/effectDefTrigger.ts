@@ -170,6 +170,7 @@ export type EffectDefTrigger =
               | { soulCoreInReserve: true } // 自分のリザーブ
               | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } // 直近の《継召》で除外したカードを数える
               | { summonedBy: string } // CardInstance.summonedBy と突合
+              | { ownFieldMagicTypeTag: string } // 自分のフィールドに残っているマジックに【タイプ：X】持ちがある（AuraCondition.ownFieldMagicTypeTag と同じ判定。BSC18-030-3）
       }
     | {
           id: string

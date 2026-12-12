@@ -10,7 +10,7 @@ import { askSummonCores, summonPayPlan } from "../summonCores"
 import { normalReserveOf } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardPick, EffectAction, GameState, Keyword, PlayerId, PlayerState } from "../../type"
-import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames } from "../GameState"
+import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, suspend } from "../GameState"
 import { emitEvent, payCost, fireSummonSequence, fireSummonTrigger, notifyHandGained, requestCardChoice, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
@@ -468,10 +468,31 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
           : action.countCounter !== undefined
             ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
             : action.count ?? 0
-    const revealed = from === "burst" ? takeOwnBurst(srcPlayer) : srcPlayer.deck.splice(0, count)
+    // upTo（F27）：0〜上限の枚数を持ち主が選ぶ。対話では枚数を聞き、選んだ枚数で入り直す（chosenOption で運ぶ）。
+    // 非対話は上限まで開く（moveCards の upTo と同じ自動選択）
+    if (action.upTo && from !== "burst" && ctx.chosenOption === undefined && state.interactiveTargets) {
+        const max = Math.min(count, srcPlayer.deck.length)
+        if (max >= 1) {
+            suspend(state, {
+                pid: owner,
+                kind: "option",
+                prompt: `${sourceName}：デッキの上から何枚オープンしますか（0〜${max}枚）`,
+                candidates: [],
+                options: Array.from({ length: max + 1 }, (_, i) => `${i}枚`),
+                optional: false,
+                action,
+                selfInstanceId: self ? self.instanceId : null,
+            })
+            return
+        }
+    }
+    const openCount = action.upTo && ctx.chosenOption !== undefined
+        ? Math.min(parseInt(ctx.chosenOption, 10) || 0, count)
+        : count
+    const revealed = from === "burst" ? takeOwnBurst(srcPlayer) : srcPlayer.deck.splice(0, openCount)
     recordMoved(state, [...revealed])
     if (revealed.length === 0) {
-        log(state, from === "burst" ? `${sourceName}：バーストをセットしていなかった。` : `${sourceName}：デッキにカードがないため公開できなかった。`)
+        log(state, from === "burst" ? `${sourceName}：バーストをセットしていなかった。` : action.upTo && openCount === 0 ? `${sourceName}：オープンしなかった。` : `${sourceName}：デッキにカードがないため公開できなかった。`)
         return
     }
     log(state, `${srcPlayer.name}は${from === "burst" ? "バースト" : `デッキ上${revealed.length}枚`}（${revealed.map((id) => getCard(id).name).join("、")}）を公開した。`)

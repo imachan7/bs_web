@@ -199,7 +199,12 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     if (action.upTo && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) return action.count === "all"
     if (action.from === "hand" && action.dest === "trash" && !canDiscardHand(state, action.side === "opponent" ? opponentOf(owner) : owner)) return false
     if (action.from === "trash" && action.dest === "hand" && handGainDenial(state, { pid: owner, from: "trash", cause: "effect" })) return false
-    const found = moveCardCandidates(state, owner, action).length
+    // from:"fieldMagic"（F19）は候補が field.magics 側にある（moveCardCandidates はトラッシュを見てしまう）。
+    // alsoFrom:"trash" ならトラッシュ側の候補も数える。pay のコストとして書くときの成立判定（BSC18-028-3・032-2）
+    const found = action.from === "fieldMagic"
+        ? fieldMagicCandidates(state, owner, action, self?.cardId).length +
+          (action.alsoFrom === "trash" ? moveCardCandidates(state, owner, { ...action, from: "trash" }).length : 0)
+        : moveCardCandidates(state, owner, action).length
     // 召喚・配置・使用は1枚でもあれば成り立つ（旧 summonFromTrashFree と同じ）
     if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") return found >= 1
     const need = action.countCounter !== undefined ? countedAmount(state, owner, self, action.count, action.countCounter, srcType) : action.count

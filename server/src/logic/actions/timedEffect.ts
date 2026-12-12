@@ -1191,14 +1191,19 @@ function placeBraveZero(ctx: Parameters<ActionHandler<"timedEffect">>[0], action
 }
 
 // whileTargetMatches：この効果が1体に置いた記録へ絞りを写す（置き方は中身ごとに分かれるので、置いた後にまとめて写す）。
+// whileCondition：置いた記録すべてへ条件を写す（条件が成り立つ間だけ効く。BSC18-032-3）。
 // 選択待ちで中断しても、再開は同じ action でここを通るので写し漏れない
 const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
     const filter = action.whileTargetMatches
-    if (filter === undefined) return placeTimedEffect(ctx, action)
+    const condition = action.whileCondition
+    if (filter === undefined && condition === undefined) return placeTimedEffect(ctx, action)
     const before = new Set(ctx.state.timedEffects)
     placeTimedEffect(ctx, action)
-    const placed = ctx.state.timedEffects.filter((r) => !before.has(r) && r.target.kind === "instance")
-    for (const r of placed) r.whileTargetMatches = filter
+    const placed = ctx.state.timedEffects.filter((r) => !before.has(r))
+    for (const r of placed) {
+        if (filter !== undefined && r.target.kind === "instance") r.whileTargetMatches = filter
+        if (condition !== undefined) r.whileCondition = condition
+    }
     if (placed.length > 0) refreshLevelAsOverrides(ctx.state)
 }
 
