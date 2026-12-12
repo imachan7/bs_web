@@ -640,10 +640,9 @@ export function resumeTriggerBatch(
     // （triggerOrderPick あり）はまだ何も解決していないので集め直さない
     // （選ばれた番号がずれるため）
     if (frame.recollect?.afterResolve === true && state.triggerOrderPick === undefined) {
+        // 後から条件を満たした効果は、既存グループへ合流させず新しいグループとして足す
         for (const item of recollectNewTriggers(state, frame.recollect)) {
-            const found = groups.find((g) => g.label.replace(/^\d+\.\s*/, "") === item.label)
-            if (found) found.frames.push(item.frame)
-            else groups.push({ label: item.label, frames: [item.frame] })
+            groups.push({ label: item.label, frames: [item.frame] })
         }
         groups.forEach((g, i) => {
             g.label = `${i + 1}. ${g.label.replace(/^\d+\.\s*/, "")}`

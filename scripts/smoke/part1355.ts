@@ -105,7 +105,7 @@ console.log("=== アークLv3＋ゾディアックソード：対話でも集め
             assert(pc.candidates.includes(victim.instanceId), "Uトリガーの破壊対象に相手スピリットが入る")
             assert(act(s, pc.pid, { type: "resolveChoice", instanceId: victim.instanceId }) === null, "破壊対象を選ぶ")
         } else if ((pc.options ?? []).length > 0) {
-            assert(act(s, pc.pid, { type: "resolveChoice", option: pc.options![0] }) === null, "確認・順番の先頭を選ぶ")
+            assert(act(s, pc.pid, { type: "resolveChoice", option: pc.options![0]! }) === null, "確認・順番の先頭を選ぶ")
         } else {
             assert(act(s, pc.pid, { type: "resolveChoice" }) === null, "確認を進める")
         }
@@ -136,13 +136,13 @@ console.log("=== ブロック時：ガルーダのコア1個でジャガーがLv
             const garudaOption = (pc.options ?? []).find((o) => o.includes("ガルーダ"))
             const jaguarOption = (pc.options ?? []).find((o) => o.includes("ジェット・ジャガー"))
             const pick = jaguarOption ?? garudaOption ?? pc.options![0]
-            assert(act(s, pc.pid, { type: "resolveChoice", option: pick }) === null, "解決順を選ぶ")
+            assert(act(s, pc.pid, { type: "resolveChoice", option: pick! }) === null, "解決順を選ぶ")
         } else if (pc.kind === "target") {
             const pick = pc.candidates.includes(big.instanceId) ? big.instanceId : small.instanceId
             assert(pc.candidates.includes(pick), "疲労させる対象が候補に入る")
             assert(act(s, pc.pid, { type: "resolveChoice", instanceId: pick }) === null, "疲労させる対象を選ぶ")
         } else if ((pc.options ?? []).length > 0) {
-            assert(act(s, pc.pid, { type: "resolveChoice", option: pc.options![0] }) === null, "確認の先頭を選ぶ")
+            assert(act(s, pc.pid, { type: "resolveChoice", option: pc.options![0]! }) === null, "確認の先頭を選ぶ")
         } else {
             assert(act(s, pc.pid, { type: "resolveChoice" }) === null, "確認を進める")
         }
@@ -170,12 +170,12 @@ console.log("=== 宣言後に直接合体したブレイヴの『アタック時
         if (pc.kind === "card") {
             const idx = (pc.cardIndices ?? []).find((j) => s.players.p1.trashCards[j] === ZODIAC) ?? pc.cardIndices?.[0]
             assert(idx !== undefined, "召喚するカードの候補がある")
-            assert(act(s, pc.pid, { type: "resolveChoice", cardIndex: idx }) === null, "ゾディアックソードを選ぶ")
+            assert(act(s, pc.pid, { type: "resolveChoice", cardIndex: idx! }) === null, "ゾディアックソードを選ぶ")
         } else if (pc.kind === "target") {
             assert(pc.candidates.includes(belze.instanceId), "合体先にベルゼビートが入る")
             assert(act(s, pc.pid, { type: "resolveChoice", instanceId: belze.instanceId }) === null, "ベルゼビートに合体させる")
         } else if ((pc.options ?? []).length > 0) {
-            assert(act(s, pc.pid, { type: "resolveChoice", option: pc.options![0] }) === null, "確認の先頭を選ぶ")
+            assert(act(s, pc.pid, { type: "resolveChoice", option: pc.options![0]! }) === null, "確認の先頭を選ぶ")
         } else {
             assert(act(s, pc.pid, { type: "resolveChoice" }) === null, "確認を進める")
         }
