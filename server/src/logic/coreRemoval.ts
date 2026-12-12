@@ -1,7 +1,7 @@
 // 効果によるコアの除去（取り除ける上限・下限・ボーナス）
 import type { CardInstance, CardType, Color, GameState, PlayerId } from "../type"
 import { currentLevel, findBattler, getCard, log, instMinLevelCores } from "./GameState"
-import { wouldDeplete, soulCoreOnInstance, moveSoulCore } from "./soulCore"
+import { wouldDeplete, soulCoreOnInstance, moveSoulCore, normalCoresOn } from "./soulCore"
 import { battlers, coresToOpponentReserveGoToTrash, effectActiveAtLevel, effectSources, matchesTarget, spiritHasKeywordOrLabel } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
@@ -78,7 +78,7 @@ export function removeCores(
     // 含めない指定なら、取り除き上限は[ソウルコア]を差し引いた通常コア数
     const soulHere = soulCoreOnInstance(player, inst.instanceId)
     // 通常コアだけでは足りない（全部取るときを含む）なら、聞かずに[ソウルコア]も取る（SOULCORE.md §5）
-    const includeSoulUnit = soulHere && allowed > 0 && (includeSoul === true || count + bonus > allowed - 1)
+    const includeSoulUnit = soulHere && !viaLife && allowed > 0 && (includeSoul === true || count + bonus > allowed - 1)
     const soulUnits = includeSoulUnit ? 1 : 0
     const capacity = Math.max(0, allowed - (soulHere && !includeSoulUnit ? 1 : 0))
     const removed = Math.min(count + bonus, capacity)
@@ -221,7 +221,8 @@ export function removeCoresToVoid(
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const player = state.players[ownerPid]
     const levelBefore = currentLevel(inst).level
-    const removed = Math.min(count, effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer))
+    // ソウルコアはボイドへ行けない（SOULCORE.md §1・§4）。通常コアの数で頭打ちにする
+    const removed = Math.min(count, effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer), normalCoresOn(player, inst))
     inst.cores -= removed
     // 0個しか取れなかったときは「コア0個をボイドに置いた」とは書かない（#857）
     if (removed > 0) {

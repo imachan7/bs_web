@@ -272,7 +272,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             return canPayResolve(state, owner, self, a, srcColors, srcType, eventTarget)
         })
     },
-    soulCoreToTrash: (state, owner, self, action) => action.type === "soulCoreToTrash" && soulCoreToTrashAllowed(state.players[owner].soulCore, action.from, self?.instanceId),
+    soulCoreToTrash: (state, owner, self, action) => action.type === "soulCoreToTrash" && soulCoreToTrashAllowed(state.players[owner].soulCore, action.from, self?.instanceId, self),
     // combineOwnBrave：合体させられるブレイヴと合体先の組が1つでもあること
     // （ブレイヴの候補はハンドラと同じ combineOwnBraveCandidates で見る）。
     // hostSelf は発生源自身への合体だけを見る。通常形はブレイヴごとに合体先候補があるか
