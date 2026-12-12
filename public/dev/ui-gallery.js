@@ -1350,6 +1350,8 @@ function audit(f) {
     if (l.el.tagName === "IMG") continue // カードの絵は枠で切り抜いて見せる作り（合体ブレイヴの絵など）
     for (let a = l.el.parentElement; a && a !== d.body; a = a.parentElement) {
       const cs = w.getComputedStyle(a), r = a.getBoundingClientRect()
+      if (/auto|scroll/.test(cs.overflowX) && (l.r.right <= r.left || l.r.left >= r.right)) break
+      if (/auto|scroll/.test(cs.overflowY) && (l.r.bottom <= r.top || l.r.top >= r.bottom)) break
       const cutY = /hidden|clip/.test(cs.overflowY) && (l.r.top < r.top - 2 || l.r.bottom > r.bottom + 2) && l.r.bottom > r.top && l.r.top < r.bottom
       const cutX = /hidden|clip/.test(cs.overflowX) && (l.r.left < r.left - 2 || l.r.right > r.right + 2) && l.r.right > r.left && l.r.left < r.right
       if (cutY || cutX) { out.push(`見切れ: ${l.blk}の${(l.el.textContent.trim() || l.el.className || l.el.tagName).toString().slice(0, 12)}`); break }

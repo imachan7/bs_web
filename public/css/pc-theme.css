@@ -641,18 +641,33 @@
    ============================================================================ */
 @media (min-width: 1100px) {
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:not(.hidden) {
-        min-height: 100vh;
-        display: flex;
-        flex-direction: column;
+        --pc-status-h: 36px;
+        --pc-center-h: 20px;
+        --pc-info-h: 28px;
+        --pc-hand-zoom: 0.9;
+        /* カード本体(146px)＋コスト丸(-9px)＋枚数札(-6px)＋上下余白を zoom から算出する */
+        --pc-hand-h: calc(146px * var(--pc-hand-zoom) + 32px);
+        --pc-field-h: calc((100vh - var(--pc-status-h) - var(--pc-center-h) - var(--pc-hand-h)) / 2);
+        --pc-spirit-zoom: 1.08;
+        /* カード幅 76px・高さ 76×985/675≒111px の90度回転は左右に (111-76)/2≒17.5px はみ出すため、左右 20px（席幅 116px）を常時確保する */
+        --pc-spirit-pad: 20px;
+        /* 合体スピリットはブレイヴのはみ出し側（自分＝右・相手＝左）に 66px（席幅 162px）を常時確保する */
+        --pc-brave-pad: 66px;
+        height: 100vh;
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: var(--pc-status-h) minmax(0, 1fr);
         background: var(--t-outer);
         color: var(--t-text);
     }
 
     /* ---- 上部アリーナヘッダー：中央にターン＆シェブロン・フェーズトラックを据える ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar {
-        position: sticky;
-        top: 0;
+        position: relative;
         z-index: 140;
+        height: var(--pc-status-h);
+        box-sizing: border-box;
         display: flex;
         align-items: center;
         gap: 6px;
@@ -782,12 +797,13 @@
 
     /* ---- プレイマット舞台（卓上に敷かれた実寸マット） ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #board {
-        flex: 1;
-        /* 幅の上限は付けない。自分の場（#player-area）は #board の外にあって上限が無く、広い画面で相手の場だけ狭くなっていた（2026-12-04 ユーザー指摘） */
         width: 100%;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
+        height: 100%;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: var(--pc-field-h) var(--pc-center-h) calc(var(--pc-field-h) + var(--pc-hand-h));
+        overflow: hidden;
         background: var(--t-desk);
         box-shadow: none;
     }
@@ -801,16 +817,31 @@
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .player-area {
-        padding: 3px 20px;
+        padding: 2px 20px;
         gap: 4px;
-        flex: 0 1 auto;
+        min-height: 0;
+        box-sizing: border-box;
         border-left: none;
     }
 
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #player-area {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area {
+        width: 100%;
+        height: 100%;
         padding-bottom: 4px;
-        flex: 1;
-        justify-content: flex-start;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: var(--pc-info-h) minmax(0, 1fr);
+        align-content: stretch;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #player-area {
+        width: 100%;
+        height: 100%;
+        padding-bottom: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) var(--pc-info-h) var(--pc-hand-h);
+        align-content: stretch;
     }
 
     /* 相手の手元ボタンが非表示のときは空行の余白・gap を消す */
@@ -822,6 +853,9 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .player-info {
         width: fit-content;
         max-width: 100%;
+        height: var(--pc-info-h);
+        flex: 0 0 var(--pc-info-h);
+        box-sizing: border-box;
         align-items: center;
         gap: 10px;
         padding: 2px 12px;
@@ -868,14 +902,17 @@
 
     /* ---- フィールド（スピリット＆ネクサス：くっきり二重印刷フレーム） ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row {
+        height: 100%;
+        min-height: 0;
         grid-template-columns: 172px minmax(0, 1fr) 172px;
-        grid-template-rows: 82px 82px 76px;
+        grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) 76px;
         gap: 5px 14px;
-        flex: 0 1 auto;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area .field-row {
-        grid-template-rows: 76px 82px 82px;
+        height: 100%;
+        min-height: 0;
+        grid-template-rows: 76px minmax(0, 1fr) minmax(0, 1fr);
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone,
@@ -895,29 +932,24 @@
         background: var(--t-field-opp);
     }
 
-    /* スピリット欄は固定高さのまま、横スクロールにせず体数に応じて縮小→2行で全表示する */
+    /* スピリット欄は固定高さのまま、入りきらないときだけ欄の中で横スクロールする（縮小・折り返ししない）。
+       通常時は overflow: visible のままにして、疲労合体スピリットのコア増減ボタンやブレイヴ絵の上下はみ出しを切らない */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone {
         height: 100%;
         min-height: 0;
+        min-width: 0;
         padding: 4px 10px;
         gap: 4px 8px;
         flex-wrap: nowrap;
         overflow: visible;
-        justify-content: center;
+        justify-content: safe center;
         align-items: center;
     }
 
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone:has(> .card:nth-child(8)) {
-        padding: 4px 8px;
-        gap: 4px 6px;
-    }
-
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone:has(> .card:nth-child(10)) {
-        flex-wrap: wrap;
-        align-content: center;
-        padding: 2px 8px;
-        row-gap: 4px;
-        column-gap: 6px;
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone[data-pc-scroll="x"] {
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: thin;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row .nexus-zone {
@@ -1407,8 +1439,12 @@
 
     /* ---- オープン手札ドック（箱枠を外し、マット手前にカードが直接並ぶ感覚に） ---- */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .my-hand-area {
-        margin-top: auto;
-        padding: 2px 218px 2px 24px;
+        margin-top: 0;
+        height: 100%;
+        min-height: 0;
+        box-sizing: border-box;
+        overflow: hidden;
+        padding: 0 218px 0 24px;
         background: transparent;
         border: none;
         border-top: 1px solid var(--t-border);
@@ -1416,19 +1452,29 @@
     }
     @media (min-width: 1280px) {
         :root[data-pc-theme]:not([data-pc-theme="legacy"]) .my-hand-area {
-            padding: 2px 218px 2px 218px;
+            padding: 0 218px;
         }
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: thin;
+        min-width: 0;
+        width: 100%;
+        max-width: 100%;
+        height: 100%;
+        box-sizing: border-box;
+        align-items: flex-start;
         gap: 10px;
-        padding-top: 6px;
-        padding-bottom: 2px;
-        justify-content: center;
+        padding: 12px 10px 16px;
+        justify-content: safe center;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card {
-        zoom: 0.96;
+        flex: 0 0 auto;
+        zoom: var(--pc-hand-zoom);
         box-shadow: none;
         border-radius: 3px;
         transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.14s ease;
@@ -1463,25 +1509,26 @@
         filter: none;
     }
 
-    /* フィールドカード */
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone > .card {
-        zoom: 1.08;
+    /* フィールドカード：大きさは行の高さ（--pc-spirit-zoom）だけで決め、席の幅は疲労・回復で変えない */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card.has-art.rested,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card.has-art.rested.heavy-rested {
+        zoom: var(--pc-spirit-zoom);
+        align-self: center;
+        margin-left: var(--pc-spirit-pad);
+        margin-right: var(--pc-spirit-pad);
     }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone > .card:not(.has-brave):not(.rested) {
-        margin-right: 14px;
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card.has-brave,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card.has-brave.has-art.rested,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card.has-brave.has-art.rested.heavy-rested {
+        margin-left: var(--pc-spirit-pad);
+        margin-right: var(--pc-brave-pad);
     }
-    /* #board は index.html の閉じタグ位置の都合で相手側のみを包むため、両方を含む #game で判定する（#962） */
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(8)) .spirit-zone > .card {
-        zoom: 0.92;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(8)) .spirit-zone > .card:not(.has-brave):not(.rested) {
-        margin-right: 6px;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(10)) .spirit-zone > .card {
-        zoom: 0.7;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:has(.spirit-zone > .card:nth-child(10)) .spirit-zone > .card:not(.has-brave):not(.rested) {
-        margin-right: 4px;
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card[data-side="opp"].has-brave,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card[data-side="opp"].has-brave.has-art.rested,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game .spirit-zone > .card[data-side="opp"].has-brave.has-art.rested.heavy-rested {
+        margin-left: var(--pc-brave-pad);
+        margin-right: var(--pc-spirit-pad);
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone .card:hover {
         z-index: 25;
@@ -1537,12 +1584,18 @@
     }
 
     @media (min-height: 980px) {
-        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row,
-        :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area .field-row {
-            grid-template-rows: auto auto auto;
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:not(.hidden) {
+            --pc-hand-zoom: 1.1;
+            --pc-spirit-zoom: 1.22;
         }
-        :root[data-pc-theme]:not([data-pc-theme="legacy"]) #hand > .card { zoom: 1.16; }
-        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone > .card,
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row {
+            height: 100%;
+            grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) 103px;
+        }
+        :root[data-pc-theme]:not([data-pc-theme="legacy"]) #opponent-area .field-row {
+            height: 100%;
+            grid-template-rows: 103px minmax(0, 1fr) minmax(0, 1fr);
+        }
         :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone > .card,
         :root[data-pc-theme]:not([data-pc-theme="legacy"]) .nexus-zone > .nexus-slot { zoom: 1.22; }
         :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row > .spirit-zone { min-height: 142px; }
