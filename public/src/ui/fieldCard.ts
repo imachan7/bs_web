@@ -5,7 +5,7 @@ import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl } from "../cardArt"
 import { activeConstraints, cantActByTimed, instCostCantAct, effectiveBp, hasGlobalConstraint, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost } from "../../../shared/rules"
-import { payingCardId, spendableNormals } from "./paying"
+import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
 import { coreAllocCanMove } from "./coreAllocSheet"
 import { plannedOf } from "./coreSpreadDock"
 import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbilities, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
@@ -46,6 +46,132 @@ function offerCoreButtons(card: HTMLElement, btns: HTMLElement, attach: (b: HTML
     else attach(btns)
 }
 
+function instanceIdOf(el: HTMLElement): string | undefined {
+    if (el.dataset.instanceId !== undefined) return el.dataset.instanceId
+    return el.querySelector<HTMLElement>(":scope > .card[data-instance-id]")?.dataset.instanceId
+}
+
+function syncElementAttrs(prev: HTMLElement, next: HTMLElement): void {
+    prev.className = next.className
+    const nextStyle = next.getAttribute("style")
+    if (nextStyle === null) prev.removeAttribute("style")
+    else prev.setAttribute("style", nextStyle)
+    const nextTitle = next.getAttribute("title")
+    if (nextTitle === null) prev.removeAttribute("title")
+    else prev.setAttribute("title", nextTitle)
+    for (const k of Object.keys(prev.dataset)) if (!(k in next.dataset)) delete prev.dataset[k]
+    for (const [k, v] of Object.entries(next.dataset)) if (v !== undefined) prev.dataset[k] = v
+}
+
+function patchCoreButtons(prevBtns: HTMLElement, nextBtns: HTMLElement): void {
+    syncElementAttrs(prevBtns, nextBtns)
+    const prevByKey = new Map<string, HTMLButtonElement>()
+    for (const child of prevBtns.children) {
+        if (child instanceof HTMLButtonElement && child.dataset.core !== undefined) {
+            prevByKey.set(child.dataset.core, child)
+        }
+    }
+    const desired: HTMLElement[] = []
+    for (const child of [...nextBtns.children]) {
+        if (child instanceof HTMLButtonElement && child.dataset.core !== undefined) {
+            const reused = prevByKey.get(child.dataset.core)
+            if (reused) {
+                prevByKey.delete(child.dataset.core)
+                syncElementAttrs(reused, child)
+                reused.textContent = child.textContent
+                reused.disabled = child.disabled
+                desired.push(reused)
+                continue
+            }
+        }
+        desired.push(child as HTMLElement)
+    }
+    for (const stale of prevByKey.values()) stale.remove()
+    for (let i = 0; i < desired.length; i++) {
+        const node = desired[i]!
+        if (prevBtns.children[i] !== node) prevBtns.insertBefore(node, prevBtns.children[i] ?? null)
+    }
+}
+
+function patchCardInPlace(prev: HTMLElement, next: HTMLElement): void {
+    syncElementAttrs(prev, next)
+    const da = dockActions.get(next)
+    if (da) dockActions.set(prev, da)
+    else dockActions.delete(prev)
+    const bs = braveStacks.get(next)
+    if (bs) braveStacks.set(prev, bs)
+    else braveStacks.delete(prev)
+
+    const prevBtns = prev.querySelector<HTMLElement>(":scope > .core-buttons")
+    const nextBtns = next.querySelector<HTMLElement>(":scope > .core-buttons")
+    if (prevBtns && nextBtns) {
+        // .core-buttons と中の ＋／− ボタンを DOM から抜かずに更新し、ホバー状態を保つ
+        patchCoreButtons(prevBtns, nextBtns)
+        for (const child of [...prev.childNodes]) if (child !== prevBtns) prev.removeChild(child)
+        let seenBtns = false
+        for (const child of [...next.childNodes]) {
+            if (child === nextBtns) {
+                seenBtns = true
+                continue
+            }
+            if (!seenBtns) prev.insertBefore(child, prevBtns)
+            else prev.appendChild(child)
+        }
+        return
+    }
+    prev.replaceChildren(...next.childNodes)
+}
+
+function patchFieldItem(prev: HTMLElement, next: HTMLElement): HTMLElement {
+    const prevSlot = prev.classList.contains("nexus-slot")
+    const nextSlot = next.classList.contains("nexus-slot")
+    if (prevSlot !== nextSlot) return next
+    if (prevSlot) {
+        syncElementAttrs(prev, next)
+        const prevCard = prev.querySelector<HTMLElement>(":scope > .card")
+        const nextCard = next.querySelector<HTMLElement>(":scope > .card")
+        if (!prevCard || !nextCard) return next
+        patchCardInPlace(prevCard, nextCard)
+        const prevBtns = prev.querySelector<HTMLElement>(":scope > .core-buttons")
+        const nextBtns = next.querySelector<HTMLElement>(":scope > .core-buttons")
+        if (prevBtns && nextBtns) patchCoreButtons(prevBtns, nextBtns)
+        else if (nextBtns) prev.appendChild(nextBtns)
+        else if (prevBtns) prevBtns.remove()
+        return prev
+    }
+    patchCardInPlace(prev, next)
+    return prev
+}
+
+// 同じ instanceId のカードは DOM 要素を作り直さず中身だけ同期する（コア増減 ＋／− 連打で :hover が外れないように）
+function reconcileFieldZone(zone: HTMLElement, nextItems: HTMLElement[]): void {
+    const existing = new Map<string, HTMLElement>()
+    for (const child of [...zone.children]) {
+        const el = child as HTMLElement
+        const id = instanceIdOf(el)
+        if (id !== undefined && !existing.has(id)) existing.set(id, el)
+        else el.remove()
+    }
+    const finalItems: HTMLElement[] = []
+    for (const next of nextItems) {
+        const id = instanceIdOf(next)
+        const prev = id !== undefined ? existing.get(id) : undefined
+        if (prev && id !== undefined) {
+            existing.delete(id)
+            const patched = patchFieldItem(prev, next)
+            if (patched !== prev) prev.remove()
+            finalItems.push(patched)
+        } else {
+            finalItems.push(next)
+        }
+    }
+    for (const stale of existing.values()) stale.remove()
+    for (let i = 0; i < finalItems.length; i++) {
+        const node = finalItems[i]!
+        if (zone.children[i] !== node) zone.insertBefore(node, zone.children[i] ?? null)
+    }
+}
+
 export function renderField(
     spiritZoneId: string,
     nexusZoneId: string,
@@ -57,20 +183,18 @@ export function renderField(
     const player = view.players[pid]
     const spiritZone = $(spiritZoneId)
     const nexusZone = $(nexusZoneId)
-    spiritZone.innerHTML = ""
-    nexusZone.innerHTML = ""
 
-    for (const inst of battlers(player)) {
-        spiritZone.appendChild(fieldCardEl(view, ui, inst, isMine, pid))
-    }
-    for (const inst of player.field.nexuses) {
-        nexusZone.appendChild(fieldCardEl(view, ui, inst, isMine, pid, true))
-    }
-    // 場に残るマジック（BS19-099 等）。コア移動にはならないので絵と名前だけ出す。選択待ちの候補（moveCards from:"fieldMagic"。BSC18-008）のときだけ
-    // 印を付ける（押すとネクサス置き場のクリックが tryResolveChoice へ渡す）
-    for (const inst of player.field.magics ?? []) {
-        nexusZone.appendChild(fieldMagicEl(inst, isMine, view.pendingChoice?.candidates.includes(inst.instanceId) === true))
-    }
+    const nextSpirits = battlers(player).map((inst) => fieldCardEl(view, ui, inst, isMine, pid))
+    const nextNexuses = [
+        ...player.field.nexuses.map((inst) => fieldCardEl(view, ui, inst, isMine, pid, true)),
+        // 場に残るマジック（BS19-099 等）。コア移動にはならないので絵と名前だけ出す。選択待ちの候補（moveCards from:"fieldMagic"。BSC18-008）のときだけ
+        // 印を付ける（押すとネクサス置き場のクリックが tryResolveChoice へ渡す）
+        ...(player.field.magics ?? []).map((inst) =>
+            fieldMagicEl(inst, isMine, view.pendingChoice?.candidates.includes(inst.instanceId) === true),
+        ),
+    ]
+    reconcileFieldZone(spiritZone, nextSpirits)
+    reconcileFieldZone(nexusZone, nextNexuses)
 }
 
 function fieldMagicEl(inst: CardInstance, isMine: boolean, candidate: boolean): HTMLElement {
@@ -608,20 +732,20 @@ export function fieldCardEl(
         }
         // 支払いモード中：自分のネクサス上のコアも支払いに割り当てられる
         if (isMine && ui.paying !== null) {
-            const assigned = ui.paying.assigned[inst.instanceId] ?? 0
-            const soulPayHere = ui.paying.soulPayInstanceId === inst.instanceId
+            const split = paySourceSplitOf(ui.paying, inst.instanceId)
             // 案B-inside: coresには[ソウルコア]が含まれる。[ソウルコア]は専用ボタンで支払うため、
             // クリック割り当ての上限は通常コア数にする（2026-10-06）
             const normals = spendableNormals(view, inst)
-            if (assigned > 0 || soulPayHere) {
+            if (split.normal > 0 || split.soul > 0) {
                 const badge = document.createElement("div")
                 badge.className = "pay-badge"
-                badge.textContent = soulPayHere ? `支払${assigned}＋魂` : `支払${assigned}`
+                badge.textContent = split.soul > 0 ? `−${split.normal}＋魂` : `−${split.normal}`
                 cardActions(el).appendChild(badge)
             }
-            if (assigned < normals) {
+            if (split.normal < normals) {
                 el.classList.add("targetable", "clickable")
             }
+            const soulPayHere = split.soul > 0
             // [ソウルコア]が載っているときは[ソウルコア]の使い方を選ぶ専用ボタンを出す（2026-10-06）。
             // クリックで 使わない→コスト→維持コア→使わない のサイクル
             if (soulOnThis && ui.paying.forDetachBraveInstanceId === undefined && ui.paying.forBraveKeep === undefined) {
@@ -695,20 +819,20 @@ export function fieldCardEl(
         // 支払いモード中：割り当て済みコア数をバッジ表示し、割り当て可能なら強調表示のみ行う
         // （他の操作（コア移動・アタック・覚醒等）と競合しないよう、ここで処理を打ち切る）
         if (ui.paying !== null) {
-            const assigned = ui.paying.assigned[inst.instanceId] ?? 0
-            const soulPayHere = ui.paying.soulPayInstanceId === inst.instanceId
+            const split = paySourceSplitOf(ui.paying, inst.instanceId)
             // 案B-inside: coresには[ソウルコア]が含まれる。[ソウルコア]は専用ボタンで支払うため、
             // クリック割り当ての上限は通常コア数にする（2026-10-06）
             const normals = spendableNormals(view, inst)
-            if (assigned > 0 || soulPayHere) {
+            if (split.normal > 0 || split.soul > 0) {
                 const badge = document.createElement("div")
                 badge.className = "pay-badge"
-                badge.textContent = soulPayHere ? `支払${assigned}＋魂` : `支払${assigned}`
+                badge.textContent = split.soul > 0 ? `−${split.normal}＋魂` : `−${split.normal}`
                 cardActions(el).appendChild(badge)
             }
-            if (assigned < normals) {
+            if (split.normal < normals) {
                 el.classList.add("targetable", "clickable")
             }
+            const soulPayHere = split.soul > 0
             // [ソウルコア]が載っているときは[ソウルコア]の使い方を選ぶ専用ボタンを出す（2026-10-06）。
             // クリックで 使わない→コスト→維持コア→使わない のサイクル
             if (soulOnThis && ui.paying.forDetachBraveInstanceId === undefined && ui.paying.forBraveKeep === undefined) {

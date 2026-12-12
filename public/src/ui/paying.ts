@@ -65,6 +65,25 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     return { cost: Math.max(0, cost - Math.min(alt.used, cost) - shinsokuDiscount), place: maintain }
 }
 
+// 支払い元ごとのコア内訳（通常コアと[ソウルコア]を分けて持つ。将来[ソウルコア]が稼働したときにバッジを足せる形）
+export interface PaySourceSplit {
+    normal: number
+    soul: number
+}
+
+export function paySourceSplitOf(paying: PayingState, sourceId: "reserve" | string): PaySourceSplit {
+    if (sourceId === "reserve") {
+        return {
+            normal: (paying.costReserve ?? 0) + (paying.placeReserve ?? 0),
+            soul: paying.useSoulCore === true || paying.placeSoulCore === true ? 1 : 0,
+        }
+    }
+    return {
+        normal: paying.assigned[sourceId] ?? 0,
+        soul: paying.soulPayInstanceId === sourceId ? 1 : 0,
+    }
+}
+
 // 支払いモードで満たすべき合計コア数（フィールド割り当て＋リザーブの合計がこれに達すれば送信可能）
 export function payingNeed(view: GameView, paying: PayingState): number {
     const n = payingStageNeeds(view, paying)
