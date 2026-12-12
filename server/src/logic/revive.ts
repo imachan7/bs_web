@@ -568,7 +568,7 @@ export function applyFushiSummon(
     }
     // 維持コアはリザーブからスピリットの上へ（無償召喚でも通常どおり要る）
     player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
-    const inst = createSummoned(state, info.pid, info.cardId, maintain)
+    const inst = createSummoned(state, info.pid, info.cardId, maintain, "trash")
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (freeNexus) inst.noOnSummon = true
     player.field.spirits.push(inst)
@@ -660,7 +660,7 @@ export function applySpiritMillFreeSummon(
     // 召喚コストは無料だが、Lv1 に要るコアは通常の召喚と同じくリザーブから置く（フィールドのコアで賄えたぶんは除く）
     const cores = soulMaintain ? maintain : Math.min(maintain - placed, player.reserve) + placed
     player.reserve -= cores - placed - (soulMaintain ? 1 : 0)
-    const inst = createSummoned(state, info.pid, info.cardId, cores)
+    const inst = createSummoned(state, info.pid, info.cardId, cores, "trash")
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     player.field.spirits.push(inst)
     log(state, `${player.name}は${card.name}をコストを支払わずに召喚した。`)

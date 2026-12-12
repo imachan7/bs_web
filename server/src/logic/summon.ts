@@ -451,7 +451,7 @@ export function summonFreeFromHandIndex(
     player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
     if (zone === "hand") state.summoningFromHand = true // 効果による手札からの召喚（fieldEvent.fromHandOnly。BS11-X05）。手元からは手札召喚にしない（F9）
     if (opts?.payCost) state.summoningPaid = true
-    const inst = createSummoned(state, owner, cardId, maintain, opts?.summonedBy)
+    const inst = createSummoned(state, owner, cardId, maintain, zone, opts?.summonedBy)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     if (opts?.destroyAtBattleEnd) inst.destroyAtBattleEnd = true
@@ -579,7 +579,7 @@ export function summonFreeFromTrashIndex(
     }
     player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
     if (opts?.payCost) state.summoningPaid = true
-    const inst = createSummoned(state, owner, cardId, maintain, opts?.summonedBy)
+    const inst = createSummoned(state, owner, cardId, maintain, "trash", opts?.summonedBy)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     const braveHost = opts?.braveTargetInstanceId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === opts.braveTargetInstanceId)
