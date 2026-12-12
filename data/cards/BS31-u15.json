@@ -1,0 +1,407 @@
+[
+  {
+    "cardId": "BS31-049",
+    "name": "一つ目ボーズ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 0,
+    "reduction": [],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの破壊時』\n系統：「妖戒」を持つ自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BS31-049-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "family": "妖戒",
+            "excludeSelf": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-050",
+    "name": "からかさマン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 1,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS31-051",
+    "name": "かっぱっぱ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "家臣",
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\nコスト3以下の相手のスピリット1体を疲労させる。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、このスピリットは疲労状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BS31-051-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 3
+            }
+          }
+        }
+      },
+      {
+        "id": "BS31-051-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "filter": {
+          "hasSoulCore": true
+        },
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "rested": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-052",
+    "name": "ワンコマ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "戯狩",
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "このスピリットカードが相手の「デッキ破棄効果」で破棄されたとき、自分のトラッシュにあるカードすべてを好きな順番でデッキの下に戻すことができる。\nLv1･Lv2\nこのスピリット以外の自分のスピリットが破壊されたとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS31-052-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "thenAction": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": "all",
+          "dest": "deckBottom",
+          "ask": true
+        }
+      },
+      {
+        "id": "BS31-052-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2
+        ],
+        "selfMode": "source",
+        "subjectFilter": {
+          "excludeSelf": true
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-053",
+    "name": "戦国姫 瑠璃",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "楽族",
+      "戦姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。その中のバースト効果を持たないマジックカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\n召喚コストに[ソウルコア]を使用していたら、この効果でデッキからオープンできる枚数を6枚にする。",
+    "effects": [
+      {
+        "id": "BS31-053-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 6
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "count": 1,
+                "dest": "hand",
+                "pick": {
+                  "cardType": "magic",
+                  "noBurst": true
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "count": "all",
+                "dest": "deckBottom"
+              }
+            ]
+          },
+          "else": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 3
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "count": 1,
+                "dest": "hand",
+                "pick": {
+                  "cardType": "magic",
+                  "noBurst": true
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "count": "all",
+                "dest": "deckBottom"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-054",
+    "name": "座敷ガール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\nこのスピリットに[ソウルコア]が置かれている間、系統：「妖戒」を持つ自分のスピリットが召喚されたとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS31-054-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "main",
+        "turn": "own",
+        "selfMode": "source",
+        "subjectFilter": {
+          "family": "妖戒",
+          "excludeSelf": true
+        },
+        "action": {
+          "type": "if",
+          "cond": {
+            "selfHasSoulCore": true
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  }
+]
