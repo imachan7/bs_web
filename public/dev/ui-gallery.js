@@ -1207,15 +1207,26 @@ const SCENES = [
     }),
     run: async (c) => {
       const handCount = () => c.A.querySelectorAll("#hand .card").length
-      const boxSel = isMobile(c) ? "#card-dock-buttons button" : "#choice-options button"
+      const mobile = isMobile(c)
+      const boxSel = mobile ? "#card-dock-buttons button" : "#choice-options button"
+      const closeConfirm = async () => {
+        if (mobile) {
+          // モバイルのドックは × で閉じる仕様（「やめる」ボタンは出さない）
+          const hasCancel = [...c.A.querySelectorAll(boxSel)].some((b) => b.textContent?.includes("やめる"))
+          if (hasCancel) throw new Error("モバイルのマジック確認ドックに「やめる」ボタンが残っている")
+          await clickSel(c.A, "#card-dock-close", 400)
+          return
+        }
+        ;(await find(c.A, "やめる", boxSel)).click(); await sleep(400)
+      }
 
-      // 1) フラッシュ専用：開く → やめる（何も起きない）
+      // 1) フラッシュ専用：開く → 閉じる（何も起きない）
       const rec1 = startLayoutRecorder(c.A)
       await clickSel(c.A, `#hand .card[data-card-id="${BURST}"]`, 400)
       await find(c.A, "使う", boxSel)
-      ;(await find(c.A, "やめる", boxSel)).click(); await sleep(400)
-      if (handCount() !== 4) throw new Error(`フラッシュ専用の「やめる」で手札が変わった: ${handCount()}`)
-      c.notes.push(rec1.stop("フラッシュ専用 確認→やめる"))
+      await closeConfirm()
+      if (handCount() !== 4) throw new Error(`フラッシュ専用の閉じる操作で手札が変わった: ${handCount()}`)
+      c.notes.push(rec1.stop("フラッシュ専用 確認→閉じる"))
 
       // 2) フラッシュ専用：開く → 使う → コスト支払い後に対象選択
       await clickSel(c.A, `#hand .card[data-card-id="${BURST}"]`, 400)
@@ -1225,13 +1236,13 @@ const SCENES = [
       await clickSel(c.A, "#opp-spirits .card.targetable", 800)
       if (handCount() !== 3) throw new Error(`フラッシュ専用の使用後に手札が減っていない: ${handCount()}`)
 
-      // 3) メイン専用：開く → やめる（何も起きない）
+      // 3) メイン専用：開く → 閉じる（何も起きない）
       const rec2 = startLayoutRecorder(c.A)
       await clickSel(c.A, '#hand .card[data-card-id="BS14-099"]', 400)
       await find(c.A, "使う", boxSel)
-      ;(await find(c.A, "やめる", boxSel)).click(); await sleep(400)
-      if (handCount() !== 3) throw new Error(`メイン専用の「やめる」で手札が変わった: ${handCount()}`)
-      c.notes.push(rec2.stop("メイン専用 確認→やめる"))
+      await closeConfirm()
+      if (handCount() !== 3) throw new Error(`メイン専用の閉じる操作で手札が変わった: ${handCount()}`)
+      c.notes.push(rec2.stop("メイン専用 確認→閉じる"))
 
       // 4) メイン専用：開く → 使う → コスト支払い後に対象選択
       await clickSel(c.A, '#hand .card[data-card-id="BS14-099"]', 400)
@@ -1241,14 +1252,14 @@ const SCENES = [
       await clickSel(c.A, "#my-spirits .card.targetable", 800)
       if (handCount() !== 2) throw new Error(`メイン専用の使用後に手札が減っていない: ${handCount()}`)
 
-      // 5) 両持ち（メイン＋フラッシュ）：1回の欄にまとまり「やめる」で何も起きない
+      // 5) 両持ち（メイン＋フラッシュ）：1回の欄にまとまり閉じる操作で何も起きない
       const rec3 = startLayoutRecorder(c.A)
       await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`, 400)
       await find(c.A, "メイン効果を使う", boxSel)
       await find(c.A, "フラッシュ効果を使う", boxSel)
-      ;(await find(c.A, "やめる", boxSel)).click(); await sleep(400)
-      if (handCount() !== 2) throw new Error(`両持ちの「やめる」で手札が変わった: ${handCount()}`)
-      c.notes.push(rec3.stop("両持ち 確認→やめる"))
+      await closeConfirm()
+      if (handCount() !== 2) throw new Error(`両持ちの閉じる操作で手札が変わった: ${handCount()}`)
+      c.notes.push(rec3.stop("両持ち 確認→閉じる"))
 
       // 6) 両持ち：メイン効果を使う → デッキオープンへ進む
       await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`, 400)
@@ -1387,6 +1398,56 @@ const SCENES = [
       ;(await find(c.A, "燃えさかる戦場（ネクサス）")).click(); await sleep(400)
       await waitSel(c.A, "#choice-options .pay-sheet")
       c.notes.push("DOM同一性OK（＋/−10回・Lv操作・マジック・効果配置すべて再生成なし）")
+    },
+  },
+  // 通知のステップ同期検証（相手がメインでマジック3連発→即アタック。アタック後にメイン通知0件・履歴に3件残る）
+  {
+    id: "motionNoticeSync", name: "21e 揺れ計測：通知同期（相手マジック3連発→即アタック・履歴3件）", turn: "opp", motion: true,
+    board: () => ({
+      me: base({ field: { spirits: spirits(2), nexuses: [] } }),
+      opp: base({
+        reserve: 12,
+        hand: ["BS04-111", "BS04-111", "BS04-111", GRIP],
+        deck: [GRIP, GRIP, GRIP, GRIP, GRIP, GRIP, GRIP, GRIP],
+        field: { spirits: spirits(2), nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      const rec = startLayoutRecorder(c.A)
+      // 相手がメインステップでマジックを3連発する
+      for (let i = 0; i < 3; i++) {
+        await clickSel(c.B, '#hand .card[data-card-id="BS04-111"]', 150)
+        await press(c.B, "メイン効果を使う", 150)
+        await pressOpt(c.B, "この支払いで確定", 150)
+      }
+      // メインステップ中は通知スタックにメインの通知が出ていることを確認
+      await waitSel(c.A, '#effect-notice-stack .notice-card[data-notice-phase="main"]')
+      const duringMain = c.A.querySelectorAll('#effect-notice-stack .notice-card[data-notice-phase="main"]').length
+      // すぐアタックステップへ進む
+      await press(c.B, "アタックステップへ", 500)
+      // アタックステップ移行後、画面上にメインステップの通知は 0 件であること
+      const mainAfterAttack = c.A.querySelectorAll('#effect-notice-stack .notice-card[data-notice-phase="main"]').length
+      if (mainAfterAttack !== 0) {
+        throw new Error(`アタックステップ移行後もメインの通知が画面に残っている: ${mainAfterAttack}件`)
+      }
+      // 履歴ボタンから履歴パネルを開き、メインのマジック3件すべてが履歴に残っていることを確認
+      await clickSel(c.A, "#notice-history-btn", 300)
+      await waitSel(c.A, "#notice-history-panel .notice-history-head")
+      const historyItems = [...c.A.querySelectorAll('#notice-history-panel .notice-history-item[data-notice-phase="main"]')]
+      if (historyItems.length !== 3) {
+        throw new Error(`履歴に残ったメイン通知の件数が3件ではない: ${historyItems.length}件`)
+      }
+      const titles = historyItems.map((el) => el.querySelector(".notice-card-title")?.textContent?.trim() ?? "")
+      const bodies = historyItems.map((el) => el.querySelector(".notice-card-body")?.textContent?.trim() ?? "")
+      if (titles.some((t) => t.includes("（メイン）"))) {
+        throw new Error(`見出しに「（メイン）」が残っている: ${titles.join(" / ")}`)
+      }
+      if (bodies.some((b) => b === "" || b.includes("デッキから2枚ドローする"))) {
+        throw new Error(`履歴本文がログの行になっていない: ${bodies.join(" / ")}`)
+      }
+      c.notes.push(rec.stop("相手マジック3連発→即アタック→履歴開閉"))
+      c.notes.push(`メイン中表示=${duringMain}件 / アタック移行後メイン表示=0件 / 履歴残存=${historyItems.length}件`)
+      c.notes.push(`履歴見出し: ${titles[0]} / 履歴本文例: ${bodies[0].replace(/\n/g, " | ")}`)
     },
   },
 ]
@@ -1615,8 +1676,8 @@ function audit(f) {
   }
   const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3
   for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
-    // 開いた欄（メニュー・選択肢・手元の欄・トラッシュ）が下のボタンに重なるのは作りどおりなので数えない
-    const layer = (b) => b.closest("#status-menu, #card-dock, #trash-panel, #tegamoto-panel, #action-buttons-container:has(#choice-options:not(.hidden))")
+    // 開いた欄（メニュー・選択肢・手元の欄・トラッシュ・通知履歴）が下のボタンに重なるのは作りどおりなので数えない
+    const layer = (b) => b.closest("#status-menu, #card-dock, #trash-panel, #tegamoto-panel, #notice-history-panel, #action-buttons-container:has(#choice-options:not(.hidden))")
     if (layer(rs[i].b) !== layer(rs[j].b)) continue
     if (overlap(rs[i].vr, rs[j].vr) && !rs[i].b.contains(rs[j].b) && !rs[j].b.contains(rs[i].b)) out.push(`重なり: ${rs[i].t} × ${rs[j].t}`)
   }

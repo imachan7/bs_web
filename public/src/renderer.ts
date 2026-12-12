@@ -44,7 +44,7 @@ import { payableFieldCores, payingIsCostOnly, payingNeed, payingRemaining, Payin
 import { renderField } from "./ui/fieldCard"
 import { renderCardDock } from "./ui/cardDock"
 import { layoutSpirits, revealBattlingSpirits, saveSpiritScroll } from "./ui/spiritLayout"
-import { syncEffectNotice, showEffectEvent, clearEffectNotice, setNoticeSkip } from "./ui/effectNotice"
+import { syncEffectNotice, enqueueNotices, type NoticeInput } from "./ui/effectNotice"
 import { isPcVfxEnabled, onVfxQueueIdle, syncBattleVfx } from "./ui/battleVfx"
 import { renderHand } from "./ui/hand"
 import { renderInfo, renderBurst, renderBattle, flashBurstReveal, blockObligationReason } from "./ui/infoPanels"
@@ -327,79 +327,12 @@ function burstEffectText(cardId: string): string {
     return lines.slice(start, end).join("\n")
 }
 
-// カードに印刷されているタイミングのアイコン（素材は本人提供。2026-11-17）
-function timingIcon(kind: "main" | "flash" | "burst"): HTMLImageElement {
-    const img = document.createElement("img")
-    img.className = "timing-icon"
-    img.src = `/imgs/timing/${kind}.png`
-    img.alt = kind === "main" ? "メイン" : kind === "flash" ? "フラッシュ" : "バースト"
-    return img
-}
-
-// 誰が何をしたかと中身を読める大きめの通知。相手の行動は長めに出し、押せば閉じる（2026-11-12 ユーザー要望：使ったマジック・オープンしたカードが分かりづらい）
-// 通知を出したときの場面（ターン・ステップ・アタック中のスピリット）。場面が先へ進んだら、出してから DETAIL_MIN_MS たった時点で閉じる。
-// 時間だけで消すと、操作の速い AI が次へ進んでも相手のマジックの通知が8秒残り、アタックしているのにマジックの通知が出ていた（2026-11-25 ユーザー指摘）
-let detailScene = ""
-const DETAIL_MIN_MS = 1500
-function sceneOf(view: GameView): string {
-    return `${view.turn}:${view.phase}:${view.battle?.attackerInstanceId ?? ""}`
-}
-function closeStaleDetails(): void {
-    for (const el of document.querySelectorAll<HTMLElement>(".event-detail")) {
-        if (el.dataset.scene === detailScene || el.dataset.closing !== undefined) continue
-        el.dataset.closing = ""
-        setTimeout(() => el.remove(), Math.max(0, DETAIL_MIN_MS - (Date.now() - Number(el.dataset.at))))
-    }
-}
-
-function showDetailBanner(layer: HTMLElement, kind: string, title: string, body: string, mine: boolean, icon?: "main" | "flash" | "burst"): void {
-    const banner = document.createElement("div")
-    banner.className = `event-detail event-${kind}`
-    banner.dataset.scene = detailScene
-    banner.dataset.at = String(Date.now())
-    const t = document.createElement("div")
-    t.className = "event-detail-title"
-    t.textContent = title
-    if (icon) t.prepend(timingIcon(icon))
-    const b = document.createElement("div")
-    b.className = "event-detail-body"
-    b.textContent = body
-    banner.append(t, b)
-    banner.addEventListener("click", () => { if (!skipNotice()) banner.remove() })
-    mountDetail(layer, banner, mine)
-}
-
-// 効果の通知は最新の1つだけ。前の通知は置き換える（2026-11-29 ユーザー指摘：いま処理している効果と表示がずれた）
-function mountDetail(layer: HTMLElement, banner: HTMLElement, mine: boolean): void {
-    for (const old of layer.querySelectorAll(".event-detail")) old.remove()
-    layer.appendChild(banner)
-    setTimeout(() => banner.remove(), mine ? 4000 : 8000)
-}
-
-// 【Uトリガー】で置いた札を並べ、札ごとに「コスト2 ＜ 5 ヒット」と出す。両プレイヤーに出す（ヒットされた側がカウンターを使うか決める）
-function showUTriggerBanner(layer: HTMLElement, ev: Extract<GameEvent, { type: "uTrigger" }>, mine: boolean): void {
-    const banner = document.createElement("div")
-    banner.className = "event-detail event-utrigger"
-    banner.dataset.scene = detailScene
-    banner.dataset.at = String(Date.now())
-    const t = document.createElement("div")
-    t.className = "event-detail-title"
-    t.textContent = `${mine ? "あなた" : "相手"}の ${ev.ultimateName} のUトリガー（コスト${ev.ultimateCost}）${ev.guarded ? "：ガード" : ""}`
-    const row = document.createElement("div")
-    row.className = "utrigger-row"
-    for (const p of ev.placed) {
-        const cell = document.createElement("div")
-        cell.className = `utrigger-cell utrigger-${p.hit}`
+// 【Uトリガー】の通知本文（VFXオフ時に統一通知キューへ流す）
+function uTriggerNoticeBody(ev: Extract<GameEvent, { type: "uTrigger" }>): string {
+    return ev.placed.map((p) => {
         const verdict = p.hit === "hit" ? `コスト${p.cost} ＜ ${ev.ultimateCost} ヒット` : p.hit === "guard" ? `コスト${p.cost} ガード` : `コスト${p.cost} ≧ ${ev.ultimateCost} ガード`
-        const v = document.createElement("div")
-        v.className = "utrigger-verdict"
-        v.textContent = verdict
-        cell.append(revealCardEl(p.cardId), v)
-        row.appendChild(cell)
-    }
-    banner.append(t, row)
-    banner.addEventListener("click", () => { if (!skipNotice()) banner.remove() })
-    mountDetail(layer, banner, mine)
+        return `${master(p.cardId).name}：${verdict}`
+    }).join("\n")
 }
 
 // 場を離れたカードの位置に、消えていく写しを重ねる（描き直す前に呼ぶ。急に消えたように見えないため）
@@ -681,38 +614,8 @@ export function revealCardEl(id: string, artSize: "lg" | "md" = "md"): HTMLDivEl
 }
 
 // view.events のうち前回描画より新しいものだけを処理する：
-// 召喚・破壊・マジック・相手ドローはオーバーレイのバナー通知、ライフダメージは
-// 対象プレイヤーのpidを集めて返す（renderInfoでの life-changed クラス付与に使う）
-// 通知の再生。途中のものは短く、Uトリガーの公開はカードとコストを見比べる分だけ長く出す。最後のものは各通知の表示時間のまま残す。
-// 次の回の通知が来たら残りは捨てる（古いものを後から出さない）。通知を押すと次へ進む
-interface NoticeStep { hold: number; run: () => void }
-const HOLD_MS = 1200
-const HOLD_UTRIGGER_MS = 2500
-let playRest: NoticeStep[] = []
-let playTimer: number | undefined
-function playNotices(steps: NoticeStep[]): void {
-    clearTimeout(playTimer)
-    playRest = steps
-    advanceNotice()
-}
-function advanceNotice(): void {
-    clearTimeout(playTimer)
-    const step = playRest.shift()
-    if (!step) return
-    document.getElementById("event-layer")?.querySelectorAll(".event-detail").forEach((e) => e.remove())
-    clearEffectNotice()
-    step.run()
-    if (playRest.length > 0) playTimer = window.setTimeout(advanceNotice, step.hold)
-}
-// 再生の途中なら次へ進む。進めたら true
-function skipNotice(): boolean {
-    if (playRest.length === 0) return false
-    advanceNotice()
-    return true
-}
-setNoticeSkip(skipNotice)
+// マジック・バースト・効果・Uトリガーは統一通知キュー（effectNotice.ts）へ流し、画面のステップに同期させる
 let effectNoticeEvents: GameEvent[] = []
-let deferredNotices: NoticeStep[] | null = null
 function isVfxQueueHandlingEvents(): boolean {
     if (typeof document === "undefined") return false
     const mode = document.documentElement.dataset.vfx
@@ -726,9 +629,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
     const lifeDamagedPids = new Set<PlayerId>()
     const newEvents = view.events.filter((ev) => ev.seq > lastEventSeq)
     const vfxHandled = isVfxQueueHandlingEvents()
-    detailScene = sceneOf(view)
-    // 同じ回に届いた通知は届いた順に1つずつ再生する（最後の1つだけだと、Uトリガーの公開が一瞬も出ずに消えた。2026-11-29）
-    const steps: NoticeStep[] = []
+    const notices: NoticeInput[] = []
     for (const ev of newEvents) {
         if (ev.type === "lifeDamage") {
             lifeDamagedPids.add(ev.pid)
@@ -742,32 +643,76 @@ function processNewEvents(view: GameView): Set<PlayerId> {
         const mine = ev.pid === view.you
         if (ev.type === "effect") {
             // 演出の列があるときは、効果の札（vfx/sync.ts）が結果の行まで見せるので、同じ内容の通知は出さない。
-            // PC では通知と札が盤面の中央のほぼ同じ場所に続けて出て、重なって見えた（2026-12-03 ユーザー指摘：ダンデラビット）
             // 「控えめ」では札を出さないので、通知で見せる
-            if (!vfxHandled || document.documentElement.dataset.vfx === "minimal") steps.push({ hold: HOLD_MS, run: () => showEffectEvent(ev, view) })
+            if (!vfxHandled || document.documentElement.dataset.vfx === "minimal") {
+                notices.push({
+                    kind: "effect",
+                    mine,
+                    title: `${mine ? "あなた" : "相手"}の ${ev.cardName}${ev.heading !== undefined ? ` ${ev.heading.slice(ev.heading.indexOf("『"))}` : "の効果"}${ev.trigger !== undefined ? ` ${ev.trigger}` : ""}`,
+                    body: "",
+                    cardId: ev.cardId,
+                    instanceId: ev.instanceId,
+                    logAt: ev.logAt,
+                    effectHeading: ev.heading,
+                })
+            }
             continue
         }
         if (ev.type === "uTrigger") {
-            // VFXキュー有効時は中央の3D Uトリガー演出と順番制御に一本化し、旧バナーとの二重表示・同時発火を防ぐ
-            if (layer && !vfxHandled) steps.push({ hold: HOLD_UTRIGGER_MS, run: () => showUTriggerBanner(layer, ev, mine) })
+            // VFXキュー有効時は中央の3D Uトリガー演出に一本化し、旧バナーとの二重表示を防ぐ
+            if (!vfxHandled) {
+                notices.push({
+                    kind: "utrigger",
+                    mine,
+                    title: `${mine ? "あなた" : "相手"}の ${ev.ultimateName} のUトリガー（コスト${ev.ultimateCost}）${ev.guarded ? "：ガード" : ""}`,
+                    body: uTriggerNoticeBody(ev),
+                    logAt: ev.logAt,
+                })
+            }
             continue
         }
-        if (ev.type === "magic" && layer) {
-            steps.push({ hold: HOLD_MS, run: () => showDetailBanner(layer, "magic", `${mine ? "あなた" : "相手"}が ${ev.cardName} を${ev.timing === "triggerCounter" ? "【トリガーカウンター】で使用" : `使用${ev.timing === "flash" ? "（フラッシュ）" : ev.timing === "main" ? "（メイン）" : ""}`}`, ev.cardId !== undefined ? magicEffectText(ev.cardId, ev.timing) : "", mine, ev.timing === "triggerCounter" ? "flash" : ev.timing) })
+        if (ev.type === "magic") {
+            notices.push({
+                kind: "magic",
+                mine,
+                // 「メイン」はステップ名バッジと重複するため見出しには付けない
+                title: `${mine ? "あなた" : "相手"}が ${ev.cardName} を${ev.timing === "triggerCounter" ? "【トリガーカウンター】で使用" : ev.timing === "flash" ? "使用（フラッシュ）" : "使用"}`,
+                body: ev.cardId !== undefined ? magicEffectText(ev.cardId, ev.timing) : "",
+                icon: ev.timing === "triggerCounter" ? "flash" : ev.timing,
+                cardId: ev.cardId,
+                logAt: ev.logAt,
+                phaseOverride: ev.timing === "main" && !view.secondMainStep && !view.extraMainStep ? "main" : undefined,
+            })
             continue
         }
-        if (ev.type === "burst" && layer) {
+        if (ev.type === "burst") {
             if (ev.cardId !== undefined) {
                 flashBurstReveal(ev.pid, ev.cardId)
                 if (!vfxHandled) showBurstCard(ev.cardId, mine)
             }
-            steps.push({ hold: HOLD_MS, run: () => showDetailBanner(layer, "burst", `${mine ? "あなた" : "相手"}の ${ev.cardName} バースト発動`, ev.cardId !== undefined ? burstEffectText(ev.cardId) : "", mine, "burst") })
+            notices.push({
+                kind: "burst",
+                mine,
+                title: `${mine ? "あなた" : "相手"}の ${ev.cardName} バースト発動`,
+                body: ev.cardId !== undefined ? burstEffectText(ev.cardId) : "",
+                icon: "burst",
+                cardId: ev.cardId,
+                logAt: ev.logAt,
+            })
             continue
         }
-        // バーストのあとに発揮するメイン効果・フラッシュ効果。何の効果を発揮したかを出す（2026-11-25 ユーザー指摘：絶甲氷盾のフラッシュ効果の中身が分からなかった）
-        if (ev.type === "burstMagicEffect" && layer) {
+        // バーストのあとに発揮するメイン効果・フラッシュ効果。何の効果を発揮したかを出す
+        if (ev.type === "burstMagicEffect") {
             const label = ev.timing === "flash" ? "フラッシュ" : "メイン"
-            steps.push({ hold: HOLD_MS, run: () => showDetailBanner(layer, "burst", `${mine ? "あなた" : "相手"}の ${ev.cardName} の${label}効果を発揮`, magicEffectText(ev.cardId, ev.timing), mine, ev.timing) })
+            notices.push({
+                kind: "burst",
+                mine,
+                title: `${mine ? "あなた" : "相手"}の ${ev.cardName} の${label}効果を発揮`,
+                body: magicEffectText(ev.cardId, ev.timing),
+                icon: ev.timing,
+                cardId: ev.cardId,
+                logAt: ev.logAt,
+            })
             continue
         }
         if (ev.type === "reveal") {
@@ -791,21 +736,9 @@ function processNewEvents(view: GameView): Set<PlayerId> {
     if (newEvents.length > 0) {
         lastEventSeq = newEvents.reduce((max, ev) => Math.max(max, ev.seq), lastEventSeq)
     }
-    if (steps.length > 0) {
-        // 演出の列が同じ出来事を再生している間は、通知（効果の結果の帯など）を出さずに待たせる。同時に出て重なり、
-        // 結果の文が演出より先に出ていた（2026-12-03 ユーザー指摘：相手のリューマン・ウィソードの召喚）。
-        // 演出の列はこの描画の最後（syncBattleVfx）で積まれるので、積み終えてから判断する
-        if (vfxHandled) {
-            deferredNotices = steps
-            window.setTimeout(() => onVfxQueueIdle(() => {
-                if (deferredNotices !== steps) return
-                deferredNotices = null
-                playNotices(steps)
-            }), 0)
-        } else playNotices(steps)
-    }
+    // 画面更新やVFX待ちで遅延させず、その時点の (turn, phase) を付けて即座に統一キューへ積む
+    if (notices.length > 0) enqueueNotices(view, notices)
     flushPendingLeaves(view, vfxHandled)
-    closeStaleDetails()
     effectNoticeEvents = newEvents
     return lifeDamagedPids
 }
