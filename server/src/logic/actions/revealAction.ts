@@ -269,7 +269,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 return
             }
             const resume = { type: "useMagicCard" as const, cardId, timing: "flash" as const, paidCost: false }
-            const paid = payMagicFreeUseSurcharge(state, owner, card, resume)
+            const paid = payMagicFreeUseSurcharge(state, owner, card, resume, { magicReturn: { cardId, to: "revealedFail", ...(action.orHand ? { orHand: true as const } : {}), ...(action.fromDeck ? { fromDeck: true as const } : {}) } })
             if (paid === "cannot") {
                 log(state, `${sourceName}：余分のコストを支払えず、${card.name}を使用できなかった。`)
                 failDest(ctx, action.orHand, cardId, action.fromDeck)
@@ -309,7 +309,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 failDest(ctx, action.orHand, cardId, action.fromDeck)
                 return
             }
-            if (action.pay !== "cost" && action.placeCores === undefined && hostId === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, action.declinable === true)) return
+            if (action.pay !== "cost" && action.placeCores === undefined && hostId === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, { declinable: action.declinable === true })) return
             if (action.pay === "cost") payVoidToll(state, owner, card)
             const autoPlan = action.pay === "cost" && action.placeCores === undefined && ctx.paySources === undefined ? summonPayPlan(state, owner, cost + maintain) : undefined
             let placedFromField = 0

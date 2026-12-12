@@ -74,6 +74,76 @@ function revertActivatedIfSkipped(state: GameState, pending: PendingChoice): voi
     }
 }
 
+// 効果コストの支払い待ちを断ったとき（#1118）の後始末。支払い待ちを立てる前に付けた印を戻し、
+// ゾーンから出して使用中に置いたマジックを元の行き先へ戻す。続き（再開スタック）は呼び出し側が消化する
+function applyCostPayDecline(state: GameState, pending: PendingChoice): void {
+    revertActivatedIfSkipped(state, pending)
+    const decline = pending.effectCostPay?.decline
+    if (!decline) return
+    const pid = pending.effectCostPay!.pid
+    if (decline.revertOnce) {
+        const inst = findInstanceAnywhere(state, decline.revertOnce.instanceId)
+        if (inst) revertOncePerTurn(state, inst, decline.revertOnce.effectId)
+        revertDestroyGroupUsage(state, decline.revertOnce.instanceId, decline.revertOnce.effectId)
+    }
+    if (decline.kyoshu) {
+        const inst = findInstanceAnywhere(state, decline.kyoshu.instanceId)
+        if (inst) inst.kyoshuUsed = { turn: state.turn, count: decline.kyoshu.used }
+    }
+    if (decline.assistNexusInstanceId) {
+        const nexus = state.players[pid].field.nexuses.find((n) => n.instanceId === decline.assistNexusInstanceId)
+        if (nexus) nexus.isRested = false
+    }
+    if (decline.restoreSummonEffectInstanceId) {
+        const src = state.summonEffectSources?.find((x) => x.instanceId === decline.restoreSummonEffectInstanceId)
+        if (src) delete src.resolved
+    }
+    if (decline.magicFreeUseInstanceId) {
+        const inst = findInstanceAnywhere(state, decline.magicFreeUseInstanceId)
+        if (inst && inst.magicFreeUseTurn === state.turn && (inst.magicFreeUseCount ?? 0) > 0) inst.magicFreeUseCount = inst.magicFreeUseCount! - 1
+    }
+    if (decline.restoreUTriggerHitter && state.battle) {
+        state.battle.uTriggerHitters = [...new Set([...(state.battle.uTriggerHitters ?? []), decline.restoreUTriggerHitter])]
+    }
+    if (decline.drawnSeedEffectId) delete state.effectDrawnByUse?.drawnByEffect[decline.drawnSeedEffectId]
+    const ret = decline.magicReturn
+    if (ret) {
+        // 使用中に置いてあった分を取り除く（beginMagicUse が付け替えた派生効果の枠も戻す）
+        const inUse = state.magicsInUse ?? []
+        for (let i = inUse.length - 1; i >= 0; i--) {
+            if (inUse[i]!.pid === pid && inUse[i]!.cardId === ret.cardId) {
+                const slot = state.derivedItems?.find((d) => d.effectId === `cost:${inUse.length}`)
+                inUse.splice(i, 1)
+                if (slot) slot.effectId = inUse.length > 0 ? `cost:${inUse.length}` : "cost"
+                break
+            }
+        }
+        if (state.magicsInUse?.length === 0) delete state.magicsInUse
+        const player = state.players[ret.srcPid ?? pid]
+        if (ret.to === "revealedFail") {
+            if (ret.fromDeck) {
+                player.deck.push(ret.cardId)
+                log(state, `${getCard(ret.cardId).name}はデッキに残った。`)
+            } else if (ret.orHand && !handGainDenial(state, { pid, from: "revealed", cause: "effect" })) {
+                player.hand.push(ret.cardId)
+                notifyHandGained(state, pid, 1)
+                log(state, `${getCard(ret.cardId).name}を手札に加えた。`)
+            } else {
+                player.trashCards.push(ret.cardId)
+            }
+        } else if (ret.to === "hand") {
+            player.hand.push(ret.cardId)
+            notifyHandGained(state, ret.srcPid ?? pid, 1)
+        } else if (ret.to === "tegamoto") {
+            player.tegamoto.push(ret.cardId)
+        } else if (ret.to === "deck") {
+            player.deck.push(ret.cardId)
+        } else {
+            player.trashCards.push(ret.cardId)
+        }
+    }
+}
+
 // pendingChoice（効果解決中のプレイヤー選択）への応答を処理する。
 // instanceId 省略時は「選ばない」（optional な選択のみ許可）。
 // 選択実行後、退避していた queue（同一トリガー内の残りの誘発）を先頭から順に消化する。
@@ -87,8 +157,16 @@ export function doResolveChoice(
     const prevBurst = state.resumeBurst
     if (state.pendingChoice?.burst) state.resumeBurst = state.pendingChoice.burst
     if (state.pendingChoice?.effectId !== undefined) state.resumeEffectId = state.pendingChoice.effectId
+    // 確認・対象選択のあとに効果コストの支払い待ちが立ったら、「ターンに1回」の巻き戻し情報を引き継ぐ（#1118）
+    const prevPending = state.pendingChoice
     try {
-        return resolveChoiceInner(state, ...rest)
+        const result = resolveChoiceInner(state, ...rest)
+        const next = state.pendingChoice
+        if (prevPending && !prevPending.effectCostPay && next?.effectCostPay && next.optional === true) {
+            if (prevPending.revertActivated && !next.revertActivated) next.revertActivated = prevPending.revertActivated
+            if (prevPending.revertTriggered && !next.revertTriggered) next.revertTriggered = prevPending.revertTriggered
+        }
+        return result
     } finally {
         delete state.resumeEffectId
         if (prevBurst) state.resumeBurst = prevBurst
@@ -369,11 +447,17 @@ function resolveChoiceInner(
 
     // 効果の「Nコスト支払う」の支払い。払ってから pay の then を解決する。支払い元の指定が無いとき（AI・自動応答）は autoPayPlan で払う
     if (pending.effectCostPay) {
-        // 任意の召喚・配置（declinable）では、支払いの途中でもやめられる。カードは支払いが済むまで動かしていない
+        // 支払い待ちの「やめる」は発動しない／召喚しないと同じ（#1118）。コストを払わず、続き（再開スタック）へ進む
         if (option === undefined && pending.optional === true) {
             state.pendingChoice = null
             const card = getCard(pending.effectCostPay.sourceCardId)
-            log(state, `${state.players[pending.pid].name}：${card.name}を${card.type === "nexus" ? "配置" : "召喚"}しなかった。`)
+            if (pending.skipLabel === "召喚しない" || pending.skipLabel === "配置しない") {
+                log(state, `${state.players[pending.pid].name}：${card.name}を${pending.skipLabel === "配置しない" ? "配置" : "召喚"}しなかった。`)
+            } else {
+                log(state, `${card.name}：効果を発動しなかった。`)
+            }
+            applyCostPayDecline(state, pending)
+            if (state.winner) return null
             return finishChoiceResolution(state, pending.pid)
         }
         if (option === undefined || !(pending.options ?? []).includes(option)) return "支払ってください"
@@ -398,6 +482,7 @@ function resolveChoiceInner(
             : payCost(state, info.pid, info.need, plan.paySources, keep, plan.soulFromReserve)
         state.players[info.pid].reserve += placed
         if (info.need > 0) log(state, info.surcharge ? `${state.players[info.pid].name}：${getCard(info.sourceCardId).name}のために${info.need}コスト余分に支払った。` : `${getCard(info.sourceCardId).name}：${info.need}コストを支払った。`)
+        if (info.announceBurstMagicEffect) announceBurstMagicEffect(state, info.announceBurstMagicEffect.pid, info.announceBurstMagicEffect.cardId, info.announceBurstMagicEffect.timing)
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
         const resume = placeCores === undefined ? pending.action : ({ ...pending.action, placeCores } as typeof pending.action)
         resolveAction(state, pending.actorPid ?? pending.pid, self, resume, info.targetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore === true || soul || plan.paySources.some((s) => s.includeSoulCore === true))
@@ -744,8 +829,11 @@ function resolveChoiceInner(
                 if (pending.burstThenPay) {
                     // バーストのthenPay：確認どおりコストを支払ってから発揮する（docs/design/BURST.md）
                     const info = pending.burstThenPay
-                    announceBurstMagicEffect(state, info.pid, info.cardId, info.timing)
-                    payMagicCostThenResolve(state, info.pid, info.cardId, info.cost, pending.action, info.drawn, "burst")
+                    payMagicCostThenResolve(state, info.pid, info.cardId, info.cost, pending.action, {
+                        drawnSeed: info.drawn,
+                        usedVia: "burst",
+                        announceBurstMagicEffect: { pid: info.pid, cardId: info.cardId, timing: info.timing },
+                    })
                 } else if (pending.burstActivate && !pending.burstNegateChecked && negateBurstActivation(state, pending.burstActivate.pid, pending.burstActivate.cardId, { kind: "confirm", original: pending, option })) {
                     // 無効にした、または相手の BS21-052 の確認待ち（続きは burstNegate の解決で行う）
                 } else if (pending.burstActivate) {

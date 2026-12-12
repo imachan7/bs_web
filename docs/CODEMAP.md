@@ -1331,7 +1331,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/magic/payThenResolve.ts
 
 - `canPayMagicCost`（fn）
-- `payMagicCostThenResolve`（fn）：払えるときだけ払って action を解決する。対話ではどのコアから払うかを聞く（effectCostPay）
+- `PayThenResolveOptions`（型）：払えるときだけ払って action を解決する。対話ではどのコアから払うかを聞く（effectCostPay）
+- `payMagicCostThenResolve`（fn）
 
 ## server/src/logic/magic/redirect.ts
 
@@ -1622,8 +1623,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payVoidToll`（fn）：召喚するカードに掛かるボイドの通行料を払う（リザーブから引くだけ。トラッシュには数えない）。払えなければ何もせず false。
 - `payFreeSummonSurchargeKeeping`（fn）：余分を払い、置くコア（maintain）のうちフィールドのコアで賄えた数と、
 - `payFreeSummonSurcharge`（fn）：払えたら true（置くコアは考えない。余分が無い・同じ召喚で払済みも true）。払えないときは何も動かさず false
-- `askCostPay`（fn）：対話中で支払い元を選べる場面なら、コストの支払い待ち（effectCostPay）を立てて true を返す。
-- `askSurchargePay`（fn）：無償召喚の余分の支払い待ち。resume には余分を払い済みとして扱う続きを渡す
+- `CostPayOptions`（型）：対話中で支払い元を選べる場面なら、コストの支払い待ち（effectCostPay）を立てて true を返す。
+- `askCostPay`（fn）
+- `askSurchargePay`（fn）：無償召喚の余分の支払い待ち。resume には余分を払い済みとして扱う続きを渡す。
 
 ## server/src/logic/targetKindsGrant.ts
 
@@ -1810,6 +1812,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `TriggerRecollect`（型）：アタック時・ブロック時の効果を1つ解決するたびに集め直す（#1090。確定規則：先の効果で Lv が
 - `EventBurstCheck`（型）
 - `DeclaredBurst`（型）：発動を宣言したバースト（BURST.md §1.4「宣言と適用は別の時点」）。適用は applyDeclaredBursts が、以降に解決する効果が無くなってから行う。
+- `CostPayDecline`（型）：効果コストの支払い待ちを断ったとき（#1118：払う欄の「やめる」＝発動しない）の後始末。
 - `PendingChoice`（型）：効果解決中のプレイヤー選択（v1は対象選択のみ）。resolveAction が候補2件以上のときに
 - `ResumeFrame`（型）：中断した処理の再開情報（GameState.resumeStack の要素）。
 
@@ -2023,7 +2026,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/deck/state/hoverTip.svelte.ts
 
-- `tip`（const）：マウスを載せたカードの横に浮かべる文字だけの欄。詳細カラムの hoverCard（遅れて切り替える）とは独立
+- `tip`（const）：マウスを載せたカードの横に浮かべる文字だけの欄。詳細カラムの hoverCard（250ms 遅れ）とは独立
 - `showTip`（fn）
 - `hideTip`（fn）
 
@@ -2171,6 +2174,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/ui/declineLabel.ts
 
 - `declineLabelOf`（fn）：断るボタンの既定の文言。「発動しますか」型の確認（confirm）は、選択肢の動詞の打ち消しにする（「発動する」→「発動しない」、「戻す」→「戻さない」）。
+
+## public/src/ui/deferredStats.ts
+
+- `DeferredStatKey`（型）
+- `setDeferredStatsListener`（fn）
+- `holdDeferredStat`（fn）
+- `releaseDeferredStat`（fn）
+- `flushAllDeferredStats`（fn）
+- `deferredStatOffset`（fn）
 
 ## public/src/ui/effectNotice.ts
 

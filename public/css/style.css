@@ -1616,11 +1616,7 @@ button:active {
 .card-actions > button {
     position: static;
 }
-/* ボタンが出ているカードの下に、その行のぶんの隙間を空ける（支払いバッジだけのときはカードを動かさない） */
-.spirit-zone .card:has(> .card-actions > :not(.pay-badge)),
-.nexus-zone .card:has(> .card-actions > :not(.pay-badge)) {
-    margin-bottom: 28px;
-}
+/* 起動ボタン等はカードの下（top: 100%）に重ねて出し、ボタン有無でカード位置を動かさない */
 
 /* 合体（メインステップの任意合体。§6.4）。スピリット状態のブレイヴにだけ出る */
 .combine-badge {
@@ -1729,6 +1725,36 @@ button:active {
 .core-buttons button:hover {
     background: var(--accent);
     border-color: var(--accent);
+}
+
+/* 疲労・重疲労のカードでもコア増減ボタンは画面に対して正位置・カードの右側に保つ（DOM はカードの子のままにしてホバーを維持） */
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .core-buttons {
+    top: -2px;
+    left: 0;
+    right: auto;
+    min-height: 0;
+    transform-origin: 0 0;
+    transform: rotate(-90deg);
+}
+.card.rested.heavy-rested:not([data-side="opp"]) > .core-buttons {
+    top: auto;
+    bottom: 0;
+    left: -26px;
+    right: auto;
+    min-height: 0;
+    transform: rotate(180deg);
+}
+.card[data-side="opp"].rested:not(.heavy-rested) > .core-buttons {
+    top: auto;
+    bottom: -2px;
+    right: 0;
+    left: auto;
+    min-height: 0;
+    transform-origin: 100% 100%;
+    transform: rotate(90deg);
+}
+.card.has-brave.rested > .core-buttons::before {
+    display: none;
 }
 
 /* ---- 手札 ---- */
@@ -3188,9 +3214,11 @@ body:has(#notice-banner:not(.hidden)) {
     margin-bottom: 20px;
 }
 #lobby .lobby-top h1 { margin: 0; letter-spacing: 0.5px; }
-.lobby-links { display: flex; gap: 4px 18px; flex-wrap: wrap; font-size: 13px; }
+.lobby-links { display: flex; align-items: center; gap: 4px 18px; flex-wrap: wrap; font-size: 13px; }
 .lobby-links a { color: var(--text-muted); text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
 .lobby-links a:hover { color: var(--text-main); }
+.online-count { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 5px; }
+.online-count::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--success, #22c55e); opacity: 0.75; }
 
 .lobby-player {
     display: grid;

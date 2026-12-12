@@ -75,6 +75,26 @@ export type DeclaredBurst = {
     summonSourceType?: CardType // opponentSummonEffectResolved：発揮されていた『召喚時』効果の発生源の種別（BSC17-006-2。適用の直前に if 条件へ解決する。F6）
 }
 
+// 効果コストの支払い待ちを断ったとき（#1118：払う欄の「やめる」＝発動しない）の後始末。
+// 支払い待ちを立てる前に付けた印や、ゾーンから出したマジックを、断った時点で戻すために明示で運ぶ。
+// 相手視点では effectCostPay ごとマスクする（view.ts）
+export type CostPayDecline = {
+    revertOnce?: { instanceId: string; effectId: string } // 「ターンに1回」の消費（pay の onceRevert）
+    kyoshu?: { instanceId: string; used: number } // 【強襲】の使用回数を支払い待ち前の値へ戻す
+    assistNexusInstanceId?: string // 肩代わりで疲労させたネクサスを回復状態へ戻す
+    restoreSummonEffectInstanceId?: string // markSummonEffectResolved で付けた resolved を外す発生源
+    magicReturn?: {
+        cardId: string
+        to: "hand" | "trash" | "tegamoto" | "deck" | "revealedFail" // revealedFail＝公開マジックの払えなかったときの行き先（revealAction の failDest と同じ）
+        srcPid?: PlayerId // tegamoto の持ち主（省略＝支払うプレイヤー）
+        orHand?: true
+        fromDeck?: true
+    }
+    magicFreeUseInstanceId?: string // 無償使用の回数（magicFreeUseCount）を1戻す
+    restoreUTriggerHitter?: string // 【Uトリガー】の打撃者を戻す（ガードで消した分）
+    drawnSeedEffectId?: string // payThenResolve が先に置いた effectDrawnByUse の種を消す
+}
+
 // 効果解決中のプレイヤー選択（v1は対象選択のみ）。resolveAction が候補2件以上のときに
 // requestChoice 経由でセットし、GameAction "resolveChoice" で消費される。
 // queue は、選択待ち中に中断された「同一トリガー内の残りエントリ」を直列化したもの
@@ -216,6 +236,8 @@ export interface PendingChoice {
         keep?: number // 払ったあとリザーブに残さなければならない数（余分のあと召喚で置くコア）。支払いはこれを割り込めない
         reserveOnly?: true // フィールドのコアを支払い元にできない（paySources 付きの答えは拒否する）
         surcharge?: true // 召喚の余分（転召の祭壇など。logic/summonSurcharge.ts）の支払い。ログの文面だけが変わる
+        decline?: CostPayDecline // 断ったときの後始末（#1118）
+        announceBurstMagicEffect?: { pid: PlayerId; cardId: string; timing: "main" | "flash" } // バースト thenPay の発揮通知は払えた時点で出す（断ったら出さない）
     }
     braveKeep?: {
         // 合体スピリットが場を離れたとき、「ブレイヴをスピリット状態で残しますか？」の確認待ち
