@@ -1,7 +1,7 @@
 // smoke パート553
 //   - TargetFilter orMinBp（26RBS02-045「5000以下か8000以上」）
 //   - reveal countPer keishoExcluded＋dest trash（26RBS02-018）／dest placeNexus（26RBS02-064）
-//   - AuraCondition ownAttacksAtLeast＋unblockableBy noSoulCore（26RBS02-057）
+//   - AuraCondition ownAttacksAtLeast＋unblockableBy filter:{hasSoulCore:false}（26RBS02-057）
 //   - bpMinus.per keishoExcludedCount（26RBS02-053）
 import { assert, createGame, createInstance, resolveAction } from "./helpers"
 import { getCard } from "../../server/src/logic/GameState"
@@ -65,7 +65,7 @@ console.log("=== 4. ターンN回目以降のアタックなら[ソウルコア]
     const s = game("553d")
     s.phase = "attack"
     const effects = getCard("BS01-006").effects as unknown as object[]
-    effects.push({ id: "t-ub", kind: "constraint", levels: [1], condition: { ownAttacksAtLeast: 2 }, constraint: { type: "unblockableBy", noSoulCore: true } })
+    effects.push({ id: "t-ub", kind: "constraint", levels: [1], condition: { ownAttacksAtLeast: 2 }, constraint: { type: "unblockableBy", filter: { hasSoulCore: false } } })
     try {
         const atk = createInstance("BS01-006", 1, 1)
         const blocker = createInstance("BS01-001", 1, 1)

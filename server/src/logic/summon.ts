@@ -175,14 +175,14 @@ export function flushSummonBatch(state: GameState, pid: PlayerId): void {
     })
 }
 
-export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false): void {
+export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false, paidWithSoulCore?: boolean): void {
     if (state.winner) return
     if (state.summonBatch) {
         state.summonBatch.push(inst.instanceId)
         return
     }
-    // コストを払っていない召喚（効果による無償召喚）に、前の召喚・マジックの[ソウルコア]支払いの記録を持ち込まない（PB15-01「召喚コストに[ソウルコア]を使用していたら」）
-    if (state.summoningPaid !== true) delete state.summonPaidWithSoulCore
+    // [ソウルコア]で払ったかは引数で運ぶ（部品 C）。コストを払っていない召喚では引数が渡らないので、
+    // 前の召喚・マジックの支払いを持ち込むことはない（PB15-01「召喚コストに[ソウルコア]を使用していたら」）
     // **召喚時効果を解決する前に継続効果を組み直す**（2026-08-20 修正）。
     // refreshLevelAsOverrides は handleAction の事後フックでしか走らないため、
     // 召喚直後は「場に出たばかりの個体が自分に掛けている継続効果」がまだ反映されていない。
@@ -209,10 +209,10 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         items.push({
             key: `${pid}:${inst.cardId}`,
             label: `${player.name}の${getCard(inst.cardId).name}`,
-            frame: { kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", triggerOnly: true, ...(byFushi ? { byFushi: true } : {}), ...(byBurst ? { byBurst: true } : {}) } },
-            run: () => fireSummonTrigger(state, pid, inst, byFushi, undefined, byBurst),
+            frame: { kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", triggerOnly: true, ...(byFushi ? { byFushi: true } : {}), ...(byBurst ? { byBurst: true } : {}), ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
+            run: () => fireSummonTrigger(state, pid, inst, byFushi, undefined, byBurst, paidWithSoulCore),
         })
-    } else if (inst.noOnSummon !== true) fireSummonTrigger(state, pid, inst, byFushi, undefined, byBurst)
+    } else if (inst.noOnSummon !== true) fireSummonTrigger(state, pid, inst, byFushi, undefined, byBurst, paidWithSoulCore)
     const checks: EventBurstCheck[] = []
     // ⚠️ こちらは **spirits だけ**でよい：下で発火させる fieldEvent は
     // 「自分の**スピリット**が召喚されたとき」（BS08海底に眠りし古代都市など）なので、
@@ -239,6 +239,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             // 手札からの召喚か（doSummon / summonFreeFromHandIndex が立てる。BS11-X05 魔導双神ジェミナイズ）
             fromHand: state.summoningFromHand === true,
             paidCost: state.summoningPaid === true,
+            paidWithSoulCore: paidWithSoulCore === true,
             // 召喚されたスピリットがバニラ（効果の記述を持たない）かどうか（BS10-080炎の結晶石Lv2）
             vanilla: instIsVanilla(inst),
             // 器AG：summonedSpiritAsTarget指定時に、召喚されたスピリット自身をactionTargetIdとして渡す
@@ -273,7 +274,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         frame: (i) => i.frame,
         askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
     })
-    const tail: SummonTail = { stage: 0, paidCost: state.summoningPaid === true }
+    const tail: SummonTail = { stage: 0, paidCost: state.summoningPaid === true, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) }
     delete state.summoningBySoku
     delete state.summoningFromHand
     delete state.summoningPaid
@@ -303,11 +304,11 @@ export function finishSummonSequence(state: GameState, pid: PlayerId, inst: Card
         // （ダイレクトブレイヴ）に入った場合も対象にするため isOnFieldAnyZone で判定する
         () => {
             if (!isOnFieldAnyZone(player, inst.instanceId) || getCard(inst.cardId).type !== "brave") return
-            fireFieldEventTriggers(state, pid, "anyBraveSummoned", { pid, inst }, undefined, undefined, undefined, { paidCost: tail.paidCost })
+            fireFieldEventTriggers(state, pid, "anyBraveSummoned", { pid, inst }, undefined, undefined, undefined, { paidCost: tail.paidCost, paidWithSoulCore: tail.paidWithSoulCore === true })
         },
         () => {
             if (!isOnFieldAnyZone(player, inst.instanceId) || getCard(inst.cardId).type !== "brave") return
-            fireFieldEventTriggers(state, opponentOf(pid), "anyBraveSummoned", { pid, inst }, undefined, undefined, undefined, { paidCost: tail.paidCost })
+            fireFieldEventTriggers(state, opponentOf(pid), "anyBraveSummoned", { pid, inst }, undefined, undefined, undefined, { paidCost: tail.paidCost, paidWithSoulCore: tail.paidWithSoulCore === true })
         },
         // トラッシュにあるカードの「〜が召喚されたとき、コストを支払わずに召喚できる」
         // （kind:"trashSummonOnNameSummoned"。BS11-004 プロミネンスワイバーン）
@@ -486,10 +487,11 @@ export function summonFreeFromHandIndex(
     // summonSequence として積み直して選択の解決後に合流する
     // skipOnSummon は召喚されたスピリット自身の召喚時効果だけを止める（inst.noOnSummon を fireSummonSequence が読む）。
     // ほかのカードの「召喚されたとき」・トラッシュからの戻りは通常どおり出す（2026-11-08 ユーザー確認。旧：2026-08-17 は全部止めていた）
+    const paidWithSoulCore = opts?.payCost === true && opts.paySources?.some((s) => s.includeSoulCore === true) === true
     if (state.pendingChoice) {
-        pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence" } }])
+        pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence", ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}) }, ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}) }])
     } else {
-        fireSummonSequence(state, owner, inst)
+        fireSummonSequence(state, owner, inst, false, paidWithSoulCore)
     }
 }
 
@@ -594,10 +596,11 @@ export function summonFreeFromTrashIndex(
     // 転召持ちを召喚しても転召は無視できない）
     if (!state.winner) resolveTensho(state, owner, inst, false, true)
     // 手札版と同じく、これも「召喚」なので召喚時効果と「召喚されたとき」の誘発が発揮される（2026-08-17 修正）
+    const paidWithSoulCore = opts?.payCost === true && opts.paySources?.some((s) => s.includeSoulCore === true) === true
     if (state.pendingChoice) {
-        pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence" } }])
+        pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence", ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}) }, ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}) }])
     } else {
-        fireSummonSequence(state, owner, inst)
+        fireSummonSequence(state, owner, inst, false, paidWithSoulCore)
     }
 }
 

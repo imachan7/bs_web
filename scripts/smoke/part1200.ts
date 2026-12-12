@@ -68,7 +68,7 @@ function summonAnt(seed: string, withSoul: boolean): number | undefined {
     const s = game("ant-stale")
     s.phase = "main"
     s.players.p1.hand = [ANT]
-    s.summonPaidWithSoulCore = true // 前の召喚・マジックの記録が残っている
+    // 前の召喚・マジックの支払いは state に残らない（部品 C）ので、持ち込みようがない
     resolveAction(s, "p1", null, { type: "summon", from: "hand", count: 1 })
     assert(s.players.p1.field.spirits.find((x) => x.cardId === ANT)?.cores === 2, "効果による無償召喚には前の[ソウルコア]支払いの記録を持ち込まない（1+1）")
 }

@@ -11,14 +11,14 @@ import { revertOncePerTurn } from "../triggers"
 type Held = MagicUsedDecision["own"][number]
 
 // 集めるだけで解決しない。「ターンに1回」は処理する時点で消費する（相手側 opponentMagicUsed に oncePerTurn つきの効果はデータに無い）
-export function decideMagicUsedTriggers(state: GameState, owner: PlayerId, card: CardData, timing: "main" | "flash", paidCost: boolean): MagicUsedDecision {
-    const collect = (pid: PlayerId, event: "ownMagicUsed" | "opponentMagicUsed", info: { paidCost?: boolean; claimOnceAtResolve?: true; magicCardId?: string; magicCost?: number; magicTiming?: "main" | "flash" }): Held[] => {
+export function decideMagicUsedTriggers(state: GameState, owner: PlayerId, card: CardData, timing: "main" | "flash", paidCost: boolean, paidWithSoulCore?: boolean): MagicUsedDecision {
+    const collect = (pid: PlayerId, event: "ownMagicUsed" | "opponentMagicUsed", info: { paidCost?: boolean; paidWithSoulCore?: boolean | undefined; claimOnceAtResolve?: true; magicCardId?: string; magicCost?: number; magicTiming?: "main" | "flash" }): Held[] => {
         const sink: CollectedTrigger[] = []
         fireFieldEventTriggers(state, pid, event, undefined, undefined, undefined, undefined, info, undefined, undefined, undefined, undefined, sink)
         return sink.flatMap((i) => (i.frame.kind === "action" ? [{ key: i.key, label: i.label, frame: { ...i.frame, notice: true as const } }] : []))
     }
     return {
-        own: collect(owner, "ownMagicUsed", { paidCost, claimOnceAtResolve: true, magicCardId: card.cardId }),
+        own: collect(owner, "ownMagicUsed", { paidCost, paidWithSoulCore, claimOnceAtResolve: true, magicCardId: card.cardId }),
         // コストは軽減前の素のコスト。magicCardId は magicHasEndAttackStep（効果の中身で絞る軸。BS25-011）が読む
         opponent: collect(opponentOf(owner), "opponentMagicUsed", { magicCardId: card.cardId, magicCost: card.cost, magicTiming: timing }),
     }

@@ -11,7 +11,8 @@ import { isWaiting, waitingEventFor } from "../../../shared/rules/waiting"
 import { countSpiritsWeighted, countSymbols, effectiveBp, effectSources, hostsOf, instColors, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, instMatchesCostFilter, matchesFamilyFilter, spiritHasKeyword, effectActiveOn, instIsCombined, cardHasColor, ownFieldOnlyColor, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, isTrashReturnAtEndStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
 import { applyDeclaredBursts, requestActivationConfirm, resolveAction } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, revertOnceUsed } from "./oncePerTurn"
-import { keishoExcludedTeamAtLeast, soulCoreInReserve } from "./soulCore"
+import { keishoExcludedTeamAtLeast } from "./soulCore"
+import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { moveCardCandidates } from "./actions/moveCards"
 import { activationPrompt, confirmPromptIfOptional, isStillOnField } from "./triggers"
@@ -146,9 +147,10 @@ export function fireBattleWonTriggers(
         resolve: (e) => withWaitingEvent(state, waitingEventFor(true, undefined, state.waitingEvent), () => {
             // 「〜できる」（optional）は実対戦では発動可否を確認する（step / triggered と同じ扱い）
             if (e.effect.optional && state.interactiveTargets) {
-                requestActivationConfirm(state, winnerPid, activationPrompt(e.inst), e.effect.action, selfOf(e), undefined, { sourceCardId: e.inst.cardId })
+                requestActivationConfirm(state, winnerPid, activationPrompt(e.inst), e.effect.action, selfOf(e), undefined, { sourceCardId: e.inst.cardId, sourceInstanceId: e.inst.instanceId })
             } else {
-                resolveAction(state, winnerPid, selfOf(e), e.effect.action)
+                // self は勝者（ホスト）でも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。#1113）
+                resolveAction(state, winnerPid, selfOf(e), e.effect.action, undefined, undefined, undefined, undefined, undefined, e.inst.cardId, undefined, undefined, e.inst.instanceId)
             }
         }),
         frame: (e) => ({
@@ -158,6 +160,7 @@ export function fireBattleWonTriggers(
             actorPid: winnerPid,
             levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
             sourceCardId: e.inst.cardId,
+            sourceInstanceId: e.inst.instanceId,
             ...confirmPromptIfOptional(state, e.inst, e.effect.optional),
         }),
         // 同時発揮の解決順はターンプレイヤーが決める（TIMING_CHART.md §0-3）
@@ -357,9 +360,11 @@ export function fireStepTriggers(
                     // AuraCondition.ownTeamAtLeastと同じ判定（発火元インスタンス自身も数に入る）
                     if (!ownTeamAtLeast(state, pid, effect.condition.ownTeamAtLeast, getCard(inst.cardId).type)) continue
                 }
-                if (effect.condition && typeof effect.condition === "object" && "soulCoreInReserve" in effect.condition) {
-                    // 26系「自分のリザーブに[ソウルコア]があるなら」（step軸。triggeredの条件判定と同じ）
-                    if (!soulCoreInReserve(state.players[pid])) continue
+                if (effect.condition && typeof effect.condition === "object" && "selfHasSoulCore" in effect.condition) {
+                    if (!selfHasSoulCore(state, inst)) continue
+                }
+                if (effect.condition && typeof effect.condition === "object" && "soulCoreIn" in effect.condition) {
+                    if (!soulCoreInZone(state, pid, effect.condition.soulCoreIn)) continue
                 }
                 if (effect.condition && typeof effect.condition === "object" && "ownKeishoExcludedTeamAtLeast" in effect.condition) {
                     // 26系「この継召で【X】を持つカードをN枚以上除外していたなら」（step軸。triggeredの条件判定と同じ）
@@ -425,12 +430,13 @@ export function fireStepTriggers(
                 state,
                 `${state.players[e.pid].name}の${getCard(e.inst.cardId).name}の効果が発動した。（${STEP_LABELS[step]}${timing === "end" ? "終了時" : ""}）`,
             )
+            // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
             if (!byName) {
-                resolveAction(state, e.pid, e.self, e.effect.action)
+                resolveAction(state, e.pid, e.self, e.effect.action, undefined, undefined, undefined, undefined, undefined, e.inst.cardId, undefined, undefined, e.inst.instanceId)
                 return
             }
             delete state.effectFizzled
-            resolveAction(state, e.pid, e.self, markPays(e.effect.action, { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } }))
+            resolveAction(state, e.pid, e.self, markPays(e.effect.action, { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } }), undefined, undefined, undefined, undefined, undefined, e.inst.cardId, undefined, undefined, e.inst.instanceId)
             if (state.effectFizzled) revertOnceUsed(state, e.inst, e.effect.id, "stepUsedTurn")
             delete state.effectFizzled
         }),
@@ -450,6 +456,7 @@ export function fireStepTriggers(
             levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
             // 確認の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。self はホスト。#1099）
             sourceCardId: e.inst.cardId,
+            sourceInstanceId: e.inst.instanceId,
             ...(e.effect.onceScope === "name" ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id } } : {}),
             logText: `${state.players[e.pid].name}の${getCard(e.inst.cardId).name}の効果が発動した。（${STEP_LABELS[step]}${timing === "end" ? "終了時" : ""}）`,
             ...confirmPromptIfOptional(state, e.inst, e.effect.optional),

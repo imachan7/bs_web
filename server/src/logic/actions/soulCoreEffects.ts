@@ -1,33 +1,57 @@
-// [ソウルコア]を自分の個体に置く効果アクション（docs/design/SOULCORE.md 部品5）。
-// 「自分のトラッシュの[ソウルコア]をそれに置く」等の26系文言の器。
-// ソウルコアが指定元（リザーブ/トラッシュ）にないときは不発。
-// 置いた個体にはコア増加の誘発（夢魔の寝所）が効く（ソウルコアもコアとして置かれたため）
+// [ソウルコア]を移す効果アクション moveSoulCore（docs/design/SOULCORE.md §8.1 部品 D）。
+// from（省略＝どこにあっても）→ to（リザーブ／トラッシュ／自分のスピリット・ネクサス1体）。
+// pay の cost にも書ける（「コア2個か、ソウルコア1個」は chooseOne で並べる）。
+// 位置を書き換えるのは soulCore.ts の moveSoulCore だけ。個体へ置いたときは
+// soulCorePlaced の出来事（部品 G）とコア増加の誘発を通し、個体から取ったときは
+// コア減少の誘発と、維持コアを下回ったときの消滅を通す。
 import type { ActionRegistry, ActionHandler } from "./types"
-import type { CardInstance, PlayerId, ResolvedTargetFilter } from "../../type"
+import type { CardInstance, ResolvedTargetFilter } from "../../type"
 import { findNexus, findSpirit, getCard, log } from "../GameState"
 import { matchesTarget } from "../../../../shared/rules"
 import { requestChoice } from "../targeting"
 import { checkExhaustOnCoreChange } from "../state/exhaust"
-import { moveSoulCore, soulCoreInReserve, soulCoreInTrash, soulCoreToTrashAllowed, wouldDeplete } from "../soulCore"
+import { moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
+import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { destroySpirit } from "../removal"
 
-const placeSoulCoreHandler: ActionHandler<"placeSoulCore"> = (ctx, action) => {
+const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
+    // 置かれた原因（部品 G）。pay の cost として払うときは asPayment（トラッシュ行きでは出来事を出さない）
+    const cause = {
+        by: "effect" as const,
+        ...(action.asPayment === true ? { asPayment: true as const } : {}),
+        effectPid: owner,
+        ...(ctx.srcType !== undefined ? { effectType: ctx.srcType } : {}),
+        ...(ctx.srcInstanceId !== undefined ? { effectInstanceId: ctx.srcInstanceId } : {}),
+    }
     const player = state.players[owner]
-    const from = action.from ?? "trash"
-    if (from === "trash" ? !soulCoreInTrash(player) : !soulCoreInReserve(player)) {
-        log(state, `${sourceName}：[ソウルコア]が${from === "trash" ? "トラッシュ" : "リザーブ"}にないため発揮しなかった。`)
+    const soul = player.soulCore
+    if (!moveSoulCoreAllowed(soul, action.from, action.to, self?.instanceId, self)) {
+        log(state, `${sourceName}：移せる[ソウルコア]がなかった。`)
         return
     }
-    // 対象: target:"self"＝効果発生源自身。それ以外は filter に合う自分のスピリット/ネクサス1体
+    const fromInst =
+        soul!.zone === "instance" ? (findSpirit(player, soul!.instanceId) ?? findNexus(player, soul!.instanceId)) : undefined
+    const afterLeave = (): void => {
+        if (!fromInst) return
+        checkExhaustOnCoreChange(state, owner, fromInst, { viaEffect: true, isRemoval: true })
+        if (findSpirit(player, fromInst.instanceId) && wouldDeplete(state, owner, fromInst)) {
+            destroySpirit(state, owner, fromInst.instanceId, "deplete")
+        }
+    }
+    if (action.to !== "instance") {
+        moveSoulCoreWithTrigger(state, owner, { zone: action.to }, cause)
+        log(state, `${sourceName}：[ソウルコア]を${action.to === "trash" ? "トラッシュ" : "リザーブ"}に置いた。`)
+        afterLeave()
+        return
+    }
+    // 行き先: target:"self"＝効果発生源自身。それ以外は filter に合う自分のスピリット/ネクサス1体。
+    // 既に[ソウルコア]が載っている個体は行き先にならない（移動にならないため）
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
     const ownInstances: CardInstance[] = [...player.field.spirits, ...player.field.nexuses]
-    const candidates: CardInstance[] =
-        action.target === "self"
-            ? self
-                ? [self]
-                : []
-            : ownInstances.filter((inst) => matchesTarget(state, owner, inst, filter, self?.instanceId))
+    const candidates: CardInstance[] = (
+        action.target === "self" ? (self ? [self] : []) : ownInstances.filter((inst) => matchesTarget(state, owner, inst, filter, self?.instanceId))
+    ).filter((inst) => !(soul!.zone === "instance" && soul!.instanceId === inst.instanceId))
     if (candidates.length === 0) {
         log(state, `${sourceName}：[ソウルコア]を置く対象がいなかった。`)
         return
@@ -48,29 +72,13 @@ const placeSoulCoreHandler: ActionHandler<"placeSoulCore"> = (ctx, action) => {
         log(state, `${sourceName}：[ソウルコア]を置く対象がいなかった。`)
         return
     }
-    moveSoulCore(player, { zone: "instance", instanceId: chosen.instanceId })
+    moveSoulCoreWithTrigger(state, owner, { zone: "instance", instanceId: chosen.instanceId }, cause)
     log(state, `${sourceName}：${getCard(chosen.cardId).name}に[ソウルコア]を置いた。`)
     // [ソウルコア]もコアとして置かれたため、コア増加の誘発（夢魔の寝所）を通す
     checkExhaustOnCoreChange(state, owner, chosen)
+    afterLeave()
 }
 
-// 場の個体から取るときは、コア減少の誘発と、維持コアを下回ったときの消滅を通す
-const soulCoreToTrashHandler: ActionHandler<"soulCoreToTrash"> = (ctx, action) => {
-    const { state, owner, sourceName, self } = ctx
-    const player = state.players[owner]
-    const soul = player.soulCore
-    if (!soulCoreToTrashAllowed(soul, action.from, self?.instanceId, self)) {
-        log(state, `${sourceName}：トラッシュに置ける[ソウルコア]がなかった。`)
-        return
-    }
-    const inst = soul!.zone === "instance" ? (findSpirit(player, soul!.instanceId) ?? findNexus(player, soul!.instanceId)) : undefined
-    moveSoulCore(player, { zone: "trash" })
-    log(state, `${sourceName}：[ソウルコア]をトラッシュに置いた。`)
-    if (!inst) return
-    checkExhaustOnCoreChange(state, owner, inst, { viaEffect: true, isRemoval: true })
-    if (findSpirit(player, inst.instanceId) && wouldDeplete(state, owner, inst)) destroySpirit(state, owner, inst.instanceId, "deplete")
-}
-
-const handlers = { placeSoulCore: placeSoulCoreHandler, soulCoreToTrash: soulCoreToTrashHandler } satisfies Partial<ActionRegistry>
+const handlers = { moveSoulCore: moveSoulCoreHandler } satisfies Partial<ActionRegistry>
 
 export default handlers
