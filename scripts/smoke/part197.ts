@@ -178,6 +178,16 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     if ((entry["action"] as Record<string, unknown> | undefined)?.["alsoFrom"] === "trash") s.players.p1.trashCards.push(helper.cardId)
                 }
             }
+            // 手札から召喚する効果は、系統指定が無くても手札に候補が無いと何も起きない
+            // （初期手札はシャッフル任せで、BSC16-035-e2 が時々「動かなかった」に入っていた）
+            const hasHandSummon = (node: unknown): boolean => {
+                if (Array.isArray(node)) return node.some(hasHandSummon)
+                if (node === null || typeof node !== "object") return false
+                const o = node as Record<string, unknown>
+                if (o["type"] === "summon" && o["from"] === "hand") return true
+                return Object.values(o).some(hasHandSummon)
+            }
+            if (hasHandSummon(entry["action"])) s.players.p1.hand.push(foe.cardId)
             const anyNexus = CARDS.find((c) => c.type === "nexus")!
             putNexus(s, "p1", anyNexus, coresFor(anyNexus, 1))
             // 【連鎖】の条件（ownColorSymbols）が action にあれば、その色のシンボルを持つ駒を置く
@@ -264,13 +274,13 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const destroyCause = (entry["byOpponentOnly"] === true || entry["byOpponentEffectOnly"] === true || entry["byOpponentSpiritEffectOnly"] === true)
                 ? { byOpponentEffect: true, bySpiritEffect: true }
                 : undefined
-            // ownLifeDamaged は減ったライフの数を渡す（draw countCounter:"lifeReducedThisEvent" と
-            // condition lifeReducedAtLeast が読む。BS24-090・BSC19-042-2）
+            // ownLifeDamaged／ownLifeLost は減ったライフの数を渡す（draw countCounter:"lifeReducedThisEvent" と
+            // condition lifeReducedAtLeast が読む。BS24-090・BSC19-042-2・BS31-089-1）
             // opponentSpiritBpReachedZero は原因（発生源自身の効果）と「ターンで初めて」の材料を渡す（BSC16-029-2）
             const bpZeroInfo = event === "opponentSpiritBpReachedZero"
                 ? { ...(sourceInst ? { sourceInstanceId: sourceInst.instanceId } : {}), firstZeroIds: [fireSubject.inst.instanceId], eventTargetIds: [fireSubject.inst.instanceId] }
                 : undefined
-            const causeInfo0 = bpZeroInfo ?? (event === "ownLifeDamaged"
+            const causeInfo0 = bpZeroInfo ?? (event === "ownLifeDamaged" || event === "ownLifeLost"
                 ? { lifeReduced: 2 }
                 : event === "opponentSpiritExhaustedByOwnSpiritEffect"
                 ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }

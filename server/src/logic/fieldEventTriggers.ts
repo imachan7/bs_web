@@ -191,7 +191,7 @@ export function fireFieldEventTriggers(
         // event: "ownSpiritCoresRemovedByOpponent" 限定：実際に取り除かれたコア数。
         // effect.countMode === "cores" のエントリのみ repeatPerCount の繰り返し回数として使う（BS06希望の大灯台Lv1）
         coresRemoved?: number
-        // event: "ownLifeDamaged" 限定：その出来事で減ったライフの数。draw の countCounter:"lifeReducedThisEvent" の count へ書き換える（BS24-090）
+        // event: "ownLifeDamaged"／"ownLifeLost"：その出来事で減ったライフの数。draw の countCounter:"lifeReducedThisEvent" の count へ書き換える（BS24-090・BS31-089-1）。ownLifeLost の発火点は全部この数を載せる
         lifeReduced?: number
         // event: "ownSpiritSummoned" 限定：その召喚が【不死】によるものだったか（fushiSummonOnly の判定に使う。BS09-013ミミズクロ）
         byFushi?: boolean
