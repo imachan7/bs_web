@@ -20,7 +20,7 @@ import { entryActive, whileEntryHolds } from "./effectStop"
 import { firesAs, headingRewritesOn } from "./effectHeading"
 import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
-import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf } from "./level"
+import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf } from "./level"
 import { countSymbols, handSizeOf, instanceSymbolCount } from "./symbols"
 import { cardNameContains, fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
 
@@ -369,6 +369,9 @@ export function checkAuraCondition(
         const { family, count } = condition.ownFamilyCountAtLeast
         return player.field.spirits.filter((s) => matchesFamilyFilter(board, sourcePid, s, family)).length >= count
     }
+    if ("ownFamilyNameKindsAtLeast" in condition) {
+        return ownFamilyNameKindsAtLeast(board, sourcePid, condition.ownFamilyNameKindsAtLeast)
+    }
     if ("ownNexusAtLeast" in condition) {
         return player.field.nexuses.length >= condition.ownNexusAtLeast
     }
@@ -458,7 +461,7 @@ const AURA_CONDITION_OBJECT_KEYS = new Set([
     "opponentFieldColorsAtLeast", "ownFieldOnlyColor", "opponentBurstSet", "ownTeamAtLeast",
     "ownAllHaveTeam", "ownSpiritMatches", "opponentSpiritMatches", "ownEffectVanishedOpponentSpirit",
     "ownVanillaSpiritsAtLeast", "allOwnNexusesHaveColor", "allOwnNexusesHaveFamily",
-    "ownNexusCountExactly", "ownFamilyCountAtLeast", "ownNexusAtLeast", "ownNexusColorAtLeast",
+    "ownNexusCountExactly", "ownFamilyCountAtLeast", "ownFamilyNameKindsAtLeast", "ownNexusAtLeast", "ownNexusColorAtLeast",
     "ownUltimateAtLeast", "ownFieldHasAllNames", "selfSpiritCores", "ownColorSymbolsAtLeast",
     "ownAllSpiritsHaveFamily", "ownAllHaveFamily", "hasOwnColor", "hasOwnColorSpirit",
     "ownHasKeyword", "ownLifeAtMost", "opponentHandAtLeast", "uTriggerHitting", "maxOwnSpirits",

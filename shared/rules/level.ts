@@ -555,6 +555,19 @@ export function ownTeamAtLeast(board: Board, pid: PlayerId, spec: { team: string
     return n >= spec.count
 }
 
+// 自分フィールドの指定系統スピリットの「異なるカード名の種類数」が count 以上か（F14。
+// ownNexusNameKindsAtLeast のスピリット版。BSC16-X01-3「カード名の異なる系統：「衣装」を
+// 持つ自分のスピリットが3体以上」）。同名は1種類。アルティメットは数えない
+// （field.spirits のみ）。待機状態も数える（除外しない）。系統は付与込み（instFamilies）
+export function ownFamilyNameKindsAtLeast(board: Board, pid: PlayerId, spec: { family: string; count: number }): boolean {
+    const kinds = new Set(
+        board.players[pid].field.spirits
+            .filter((s) => instFamilies(s).includes(spec.family))
+            .map((s) => card(s.cardId).name),
+    )
+    return kinds.size >= spec.count
+}
+
 // 自分のフィールドのスピリット/ネクサスが1体以上あり、そのすべてが指定チーム（CardData.team）に所属するか。
 // grantTeams で付与されたチームも数える（instTeams）
 // 26系「自分のスピリット/ネクサスすべてが【X】を持つなら」。0体では不成立とする簡略化

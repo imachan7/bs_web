@@ -444,7 +444,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
     } else {
         perTarget =
             action.countCounter !== undefined
-                ? countedAmount(state, owner, self, action.count, action.countCounter, srcType)
+                ? countedAmount(state, owner, self, action.count, action.countCounter, srcType, action.countMax)
                 : action.count
         if (action.countCounter !== undefined && perTarget === 0) {
             log(state, `${sourceName}：カウントが0のため発動しなかった。`)
