@@ -2,7 +2,7 @@
 // 払い方は無償召喚の余分（summonSurcharge.ts）と同じ：対話中は支払い元を選ばせ、非対話は自動で払う。払えなければ使用しない
 import type { CardData, EffectAction, GameState, PlayerId } from "../../type"
 import { hasMagicRestriction, magicFreeUseSurcharge } from "../../../../shared/cost"
-import { payCost } from "../EffectModules"
+import { payAutoPlan } from "../EffectModules"
 import { log } from "../GameState"
 import { summonPayPlan } from "../summonCores"
 import { askCostPay } from "../summonSurcharge"
@@ -29,7 +29,7 @@ export function payMagicFreeUseSurcharge(state: GameState, pid: PlayerId, card: 
         beginMagicUse(state, pid, card.cardId)
         return "asked"
     }
-    payCost(state, pid, n, p.paySources, 0, p.soulFromReserve)
+    payAutoPlan(state, pid, n, 0, p)
     log(state, `${state.players[pid].name}：${card.name}の使用に${n}コスト余分に支払った。`)
     return "paid"
 }

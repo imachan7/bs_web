@@ -8,7 +8,7 @@ import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { isSummonableCardType } from "../../../../shared/summon"
 import { placeSummonedOnField } from "../summonPlacement"
-import { keishoExcludedTeamAtLeast, normalReserveOf, soulCoreInReserve } from "../soulCore"
+import { keishoExcludedTeamAtLeast, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve } from "../soulCore"
 import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId, TargetFilter } from "../../type"
 import { burstTenshoTargets, hasBurstTensho } from "../keywords/tensho"
 import { rensaIgnoresCondition } from "../../../../shared/rules/rensa"
@@ -811,10 +811,13 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         player.burstSet = false
     }
     if (action.payCost) payVoidToll(state, owner, card)
-    const placedFromField = action.payCost ? 0 : payFreeSummonSurchargeKeeping(state, owner, card, true, maintain) ?? 0
-    player.reserve -= maintain + cost - placedFromField
+    const paid = action.payCost ? undefined : payFreeSummonSurchargeKeeping(state, owner, card, true, maintain)
+    const placedFromField = paid?.placedFromField ?? 0
+    const soulMaintain = paid?.soulMaintain ?? false
+    player.reserve -= maintain + cost - placedFromField - (soulMaintain ? 1 : 0)
     player.trashCores += cost
     const inst = createSummoned(state, owner, cardId, maintain)
+    if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     const combineHost = combineHostId !== undefined ? findSpiritAny(state, combineHostId)?.inst : undefined
     if (combineHost !== undefined) {
         attachBrave(state, owner, combineHost, inst)

@@ -6,7 +6,8 @@ import { createSummoned } from "../summonInstance"
 import type { ActionCtx } from "./types"
 import type { CardData, EffectAction, PlayerId } from "../../type"
 import { findSpirit, getCard, log, summonMinCores, pushResumeFrames, suspend } from "../GameState"
-import { payCost, requestChoice } from "../EffectModules"
+import { payAutoPlan, requestChoice } from "../EffectModules"
+import { placeSoulCoreOnSummoned } from "../soulCore"
 import { placeSummonedOnField } from "../summonPlacement"
 import { askCostPay, payVoidToll } from "../summonSurcharge"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
@@ -62,6 +63,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
         const t = totals(idx, lv)
         const cards = idx.map((i) => player.hand[i]!)
         let placed = 0
+        let soulMaintain = false
         if (payNow) {
             if (t.toll > player.reserve) {
                 log(state, `${sourceName}：ボイドにコアを置けず召喚できなかった。`)
@@ -73,11 +75,13 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
                 log(state, `${sourceName}：コアが足りず召喚できなかった。`)
                 return
             }
-            placed = payCost(state, owner, t.cost, plan.paySources, t.keep, plan.soulFromReserve)
+            ;({ placedFromField: placed, soulMaintain } = payAutoPlan(state, owner, t.cost, t.keep, plan))
         }
         for (const i of [...idx].sort((a, b) => b - a)) player.hand.splice(i, 1)
-        player.reserve -= t.keep - placed
+        player.reserve -= t.keep - placed - (soulMaintain ? 1 : 0)
         const insts = cards.map((id, k) => ({ ...createSummoned(state, owner, id, lv[k] ?? summonMinCores(state, owner, getCard(id))), noOnSummon: true as const }))
+        // 維持コアに回した[ソウルコア]は先頭の個体へ置く
+        if (soulMaintain && insts[0]) placeSoulCoreOnSummoned(player, insts[0])
         for (const i of insts) placeSummonedOnField(state, owner, i)
         log(state, `${player.name}は${sourceName}の効果で「${cards.map((id) => getCard(id).name).join("、")}」をコスト${t.cost}を支払い召喚した。（このスピリットの召喚時効果は発揮されない）`)
         // 【転召】は無償召喚でも必ず行う（公式Q&A 2024-10-31）。対象は支払いの前に選んである

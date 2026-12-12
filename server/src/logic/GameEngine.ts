@@ -38,7 +38,7 @@ import { fireQueuedDestroyBursts } from "./removal"
 import { destroyCombinedBrave, separateBravesCantCombine } from "./brave"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
-import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash } from "./soulCore"
+import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf } from "./soulCore"
 import { resolveAttackDeclared } from "./attackDeclared"
 import { resolveBlockDeclared } from "./blockDeclared"
 import { applyDeclaredBursts, finishSummonEffect } from "./keywords/burst"
@@ -753,9 +753,11 @@ export function doSummon(
     // フィールドの[ソウルコア]を維持コアに使う指定（soulCoreToMaintain。payCost が一旦リザーブへ移している）でも、
     // placeSoulCoreOnSummoned で新しい個体へ置く
     const soulFromFieldToMaintain = paySources?.some((s) => s.soulCoreToMaintain === true) === true
-    const placeSoulOnSummon = (placeSoulCoreFromReserve === true || soulFromFieldToMaintain) && maintain >= 1 && soulCoreInReserve(player)
+    // 自動の支払い（paySources 指定なし）では維持コアにソウルコアを優先して回す（SOULCORE.md §2）
+    const autoPlaceSoul = paySources === undefined && paySoulCoreFromReserve !== true
+    const placeSoulOnSummon = (placeSoulCoreFromReserve === true || soulFromFieldToMaintain || autoPlaceSoul) && maintain >= 1 && soulCoreInReserve(player)
     // -1調整（リザーブから[ソウルコア]ぶんを引く）はリザーブ由来のときだけ。フィールド由来は placedFromField に既に含まれ、payCost がリザーブへ移し済みなので引かない
-    const reserveDelta = maintain - placedFromField - (placeSoulOnSummon && placeSoulCoreFromReserve === true ? 1 : 0)
+    const reserveDelta = maintain - placedFromField - (placeSoulOnSummon && !soulFromFieldToMaintain ? 1 : 0)
 
     // 【転召】は「コストを支払う → 転召 → 維持コアを置く → 召喚完了」の順（docs/design/RESUME_STACK.md §6。2026-08-13 ユーザー確認）。
     // この時点でスピリットはまだ場に出ておらず、summoningInstanceId が立っている間は『転召したとき』の誘発が保留され、場に出た時点で発火する。
@@ -993,9 +995,11 @@ function doSetNexus(
     const placedFromField = payCost(state, pid, cost - millPaid, paySources, maintain, paySoulCoreFromReserve)
     // [ソウルコア]を維持コアとして置く（2026-10-06）
     const soulFromFieldToMaintainNexus = paySources?.some((s) => s.soulCoreToMaintain === true) === true
-    const placeSoulOnNexus = (placeSoulCoreFromReserve === true || soulFromFieldToMaintainNexus) && maintain >= 1 && soulCoreInReserve(player)
+    // 自動配置（paySources未指定）も維持コアはソウルコア優先（doSummonと同じ・#1096）
+    const autoPlaceSoulNexus = paySources === undefined && paySoulCoreFromReserve !== true && placeSoulCoreFromReserve === undefined
+    const placeSoulOnNexus = (placeSoulCoreFromReserve === true || soulFromFieldToMaintainNexus || autoPlaceSoulNexus) && maintain >= 1 && soulCoreInReserve(player)
     // -1調整はリザーブ由来のときだけ（doSummonと同じ理由）
-    player.reserve -= maintain - placedFromField - (placeSoulOnNexus && placeSoulCoreFromReserve === true ? 1 : 0)
+    player.reserve -= maintain - placedFromField - (placeSoulOnNexus && (placeSoulCoreFromReserve === true || autoPlaceSoulNexus) ? 1 : 0)
     player.hand.splice(handIndex, 1)
 
     const nexusInst = createInstance(cardId, state.turn, maintain)
@@ -1223,8 +1227,12 @@ function doAwaken(
     // リザーブからの【覚醒】（書き換えられた場合）。移動元スピリットの消滅判定は不要
     if (fromInstanceId === AWAKEN_FROM_RESERVE) {
         noteAwaken()
-        player.reserve -= count
-        target.cores += count
+        // 【覚醒】ではソウルコアも動かせる（SOULCORE.md §1）。通常コアで足りない分はソウルコアが移る
+        const soulMoves = soulCoreInReserve(player) && count > normalReserveOf(player)
+        // moveSoulCore がリザーブ・対象の数値も1個ぶん動かすので、残りの通常コアだけを移す
+        if (soulMoves) moveSoulCore(player, { zone: "instance", instanceId: target.instanceId })
+        player.reserve -= count - (soulMoves ? 1 : 0)
+        target.cores += count - (soulMoves ? 1 : 0)
         checkExhaustOnCoreChange(state, pid, target)
         log(
             state,
@@ -1239,8 +1247,11 @@ function doAwaken(
     if (!from) return "対象のスピリットが見つかりません"
 
     noteAwaken()
-    from.cores -= count
-    target.cores += count
+    const soulMoves = soulCoreOnInstance(player, from.instanceId) && count > normalCoresOn(player, from)
+    // moveSoulCore が移動元・対象の数値と写しも動かすので、残りの通常コアだけを移す
+    if (soulMoves) moveSoulCore(player, { zone: "instance", instanceId: target.instanceId }, from)
+    from.cores -= count - (soulMoves ? 1 : 0)
+    target.cores += count - (soulMoves ? 1 : 0)
     checkExhaustOnCoreChange(state, pid, target)
     log(
         state,
