@@ -16,9 +16,10 @@ import { destroySpirit } from "../removal"
 
 const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
-    // 置かれた原因（部品 G）。pay の cost として払うときは payment（トラッシュ行きでは出来事を出さない）
+    // 置かれた原因（部品 G）。pay の cost として払うときは asPayment（トラッシュ行きでは出来事を出さない）
     const cause = {
-        by: action.asPayment === true ? ("payment" as const) : ("effect" as const),
+        by: "effect" as const,
+        ...(action.asPayment === true ? { asPayment: true as const } : {}),
         effectPid: owner,
         ...(ctx.srcType !== undefined ? { effectType: ctx.srcType } : {}),
         ...(ctx.srcInstanceId !== undefined ? { effectInstanceId: ctx.srcInstanceId } : {}),

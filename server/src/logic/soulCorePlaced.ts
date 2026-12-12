@@ -1,7 +1,7 @@
 // [ソウルコア]を置く移動と、その出来事 soulCorePlaced（部品 G）の配線。
 // 位置を書き換えるのは soulCore.ts の moveSoulCore だけ。ここは「置かれた」出来事を
 // 両者のフィールド発生源へ渡すためだけの薄い包みで、soulCore.ts ↔ fieldEventTriggers.ts の循環を避ける。
-// 置き先（個体／リザーブ／トラッシュ）と原因（【覚醒】／効果／操作／支払い）は出来事の引数で渡し、
+// 置き先（個体／リザーブ／トラッシュ）と原因（【覚醒】／効果／操作）は出来事の引数で渡し、
 // 「このスピリット」は主語の絞り込み（selfOnly）で書く。支払いでトラッシュへ送る経路では発火しない
 // （2026-12-12 判断。取り込み時に確認）。
 import type { CardInstance, CardType, GameState, PlayerId, SoulCoreLocation } from "../type"
@@ -12,7 +12,9 @@ import { fireFieldEventTriggers } from "./fieldEventTriggers"
 // 置かれた原因。effect のときは、その効果の持ち主・種別・発生源個体も引数で渡す
 // （「自分のスピリットの効果で」は causedByOwnEffect:"spirit" で絞る）
 export interface SoulCorePlacedCause {
-    by: "awaken" | "effect" | "manual" | "payment"
+    by: "awaken" | "effect" | "manual"
+    // pay の cost として払う移動。トラッシュ行きでは出来事を出さないための区別（原因の選択肢にはしない）
+    asPayment?: true
     effectPid?: PlayerId
     effectType?: CardType
     effectInstanceId?: string
@@ -41,7 +43,7 @@ export function moveSoulCoreWithTrigger(
 // 置かれた出来事だけを発火する。【覚醒】のように、移動の後に通常コアの移動や
 // ログ・回復が続く手順では、手順を終えてからこれを呼ぶ（途中の盤面で誘発を解かない）
 export function fireSoulCorePlaced(state: GameState, pid: PlayerId, to: SoulCoreLocation, cause: SoulCorePlacedCause): void {
-    if (cause.by === "payment" && to.zone === "trash") return
+    if (cause.asPayment === true && to.zone === "trash") return
     const player = state.players[pid]
     const inst = to.zone === "instance" ? (findBattler(player, to.instanceId) ?? findNexus(player, to.instanceId)) : undefined
     const eventInfo = {
