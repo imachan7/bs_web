@@ -1484,6 +1484,7 @@ export function timedRecordsOn(
     return board.timedEffects.filter((r) => {
         if (pick && !pick(r)) return false
         if (!whileEntryHolds(board, r)) return false
+        if (r.whileCondition !== undefined && !checkAuraCondition(board, r.ownerPid, r.whileCondition)) return false
         const t = r.target
         return t.kind === "instance"
             ? t.instanceId === inst.instanceId
@@ -1509,7 +1510,7 @@ export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyw
 export function timedContentsFor(board: Board, pid: PlayerId, fromHand = false): TimedContent[] {
     const open = isBeforeBlockWindow(board)
     return board.timedEffects.flatMap((r) =>
-        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && whileEntryHolds(board, r) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType) ? r.content : [],
+        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType) ? r.content : [],
     )
 }
 

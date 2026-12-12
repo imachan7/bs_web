@@ -19,15 +19,15 @@ export function surchargeOwed(state: GameState, pid: PlayerId, cardData: CardDat
 }
 
 // 余分に加えて、続けて置くコア（extraNeeded）も賄えるか。余分が無いときは従来どおりリザーブだけで見る
-export function canPayFreeSummonSurcharge(state: GameState, pid: PlayerId, cardData: CardData, extraNeeded = 0, batch = false): boolean {
+export function canPayFreeSummonSurcharge(state: GameState, pid: PlayerId, cardData: CardData, extraNeeded = 0, batch = false, reserveOnly = false): boolean {
     // ボイドの通行料（BS22-012）はリザーブから先に引かれるものとして、残りで余分と置くコアを賄えるかを見る
     const toll = summonVoidToll(state, cardData)
-    if (toll === 0) return canPayFreeSummonSurchargeBase(state, pid, cardData, extraNeeded, batch)
+    if (toll === 0) return canPayFreeSummonSurchargeBase(state, pid, cardData, extraNeeded, batch, reserveOnly)
     const player = state.players[pid]
     if (player.reserve < toll) return false
     player.reserve -= toll
     try {
-        return canPayFreeSummonSurchargeBase(state, pid, cardData, extraNeeded, batch)
+        return canPayFreeSummonSurchargeBase(state, pid, cardData, extraNeeded, batch, reserveOnly)
     } finally {
         player.reserve += toll
     }
@@ -45,25 +45,25 @@ export function payVoidToll(state: GameState, pid: PlayerId, cardData: CardData)
     return true
 }
 
-function canPayFreeSummonSurchargeBase(state: GameState, pid: PlayerId, cardData: CardData, extraNeeded: number, batch: boolean): boolean {
-    return summonPayPlan(state, pid, surchargeOwed(state, pid, cardData, batch) + extraNeeded) !== null
+function canPayFreeSummonSurchargeBase(state: GameState, pid: PlayerId, cardData: CardData, extraNeeded: number, batch: boolean, reserveOnly = false): boolean {
+    return summonPayPlan(state, pid, surchargeOwed(state, pid, cardData, batch) + extraNeeded, reserveOnly) !== null
 }
 
 // 余分を払い、置くコア（maintain）のうちフィールドのコアで賄えた数を返す（呼び出し側はリザーブから maintain - 戻り値 を引く）。
 // 払えないときは何も動かさず null。余分が無い・同じ召喚で払済みは 0
-export function payFreeSummonSurchargeKeeping(state: GameState, pid: PlayerId, cardData: CardData, batch: boolean, maintain: number): number | null {
+export function payFreeSummonSurchargeKeeping(state: GameState, pid: PlayerId, cardData: CardData, batch: boolean, maintain: number, reserveOnly = false): number | null {
     const toll = summonVoidToll(state, cardData)
-    if (toll === 0) return payFreeSummonSurchargeBase(state, pid, cardData, batch, maintain)
+    if (toll === 0) return payFreeSummonSurchargeBase(state, pid, cardData, batch, maintain, reserveOnly)
     if (!payVoidToll(state, pid, cardData)) return null
-    const placed = payFreeSummonSurchargeBase(state, pid, cardData, batch, maintain)
+    const placed = payFreeSummonSurchargeBase(state, pid, cardData, batch, maintain, reserveOnly)
     if (placed === null) state.players[pid].reserve += toll
     return placed
 }
 
-function payFreeSummonSurchargeBase(state: GameState, pid: PlayerId, cardData: CardData, batch: boolean, maintain: number): number | null {
+function payFreeSummonSurchargeBase(state: GameState, pid: PlayerId, cardData: CardData, batch: boolean, maintain: number, reserveOnly = false): number | null {
     const n = surchargeOwed(state, pid, cardData, batch)
     if (n === 0 && state.players[pid].reserve >= maintain) return 0
-    const plan = summonPayPlan(state, pid, n + maintain)
+    const plan = summonPayPlan(state, pid, n + maintain, reserveOnly)
     if (plan === null) return null
     const placed = payCost(state, pid, n, plan.paySources, maintain, plan.soulFromReserve)
     if (n === 0) return placed
@@ -80,7 +80,7 @@ export function payFreeSummonSurcharge(state: GameState, pid: PlayerId, cardData
 // 対話中で支払い元を選べる場面なら、コストの支払い待ち（effectCostPay）を立てて true を返す。
 // resume は払ったあとに解決する続き。立てる条件は効果のコストの支払い（pay.ts）と同じ。
 // 後で置くコア（keep）も支払い元から選べる（フィールドから選んだぶんはリザーブ経由で置く。choice.ts）
-export function askCostPay(state: GameState, pid: PlayerId, need: number, keep: number, prompt: string, sourceCardId: string, resume: EffectAction, surcharge = false, declinable = false): boolean {
+export function askCostPay(state: GameState, pid: PlayerId, need: number, keep: number, prompt: string, sourceCardId: string, resume: EffectAction, surcharge = false, declinable = false, reserveOnly = false): boolean {
     if (need <= 0 || !state.interactiveTargets) return false
     const player = state.players[pid]
     const soulSelectable = player.soulCore != null && player.soulCore.zone !== "trash"
@@ -95,13 +95,13 @@ export function askCostPay(state: GameState, pid: PlayerId, need: number, keep: 
         ...(declinable ? { skipLabel: sourceCardId !== "" && getCard(sourceCardId).type === "nexus" ? "配置しない" : "召喚しない" } : {}),
         action: resume,
         selfInstanceId: null,
-        effectCostPay: { pid, need, sourceCardId, keep, ...(surcharge ? { surcharge: true as const } : {}) },
+        effectCostPay: { pid, need, sourceCardId, keep, ...(surcharge ? { surcharge: true as const } : {}), ...(reserveOnly ? { reserveOnly: true as const } : {}) },
     })
     return true
 }
 
 // 無償召喚の余分の支払い待ち。resume には余分を払い済みとして扱う続きを渡す
-export function askSurchargePay(state: GameState, pid: PlayerId, cardData: CardData, batch: boolean, keep: number, resume: EffectAction, declinable = false): boolean {
+export function askSurchargePay(state: GameState, pid: PlayerId, cardData: CardData, batch: boolean, keep: number, resume: EffectAction, declinable = false, reserveOnly = false): boolean {
     const n = surchargeOwed(state, pid, cardData, batch)
-    return n > 0 && askCostPay(state, pid, n, keep, `${cardData.name}の召喚に${n}コスト余分に支払ってください`, cardData.cardId, resume, true, declinable)
+    return n > 0 && askCostPay(state, pid, n, keep, `${cardData.name}の召喚に${n}コスト余分に支払ってください`, cardData.cardId, resume, true, declinable, reserveOnly)
 }

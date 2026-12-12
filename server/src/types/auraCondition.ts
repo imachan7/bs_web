@@ -51,3 +51,4 @@ export type AuraCondition =
     | { ownNexusColorAtLeast: { color: Color; count: number } }
     | { ownFieldHasAllNames: string[] } // 自分のフィールドに指定したカード名すべてが1体ずつ揃っている間（MagicCondition の同名軸と同じ判定。名前の完全一致。BS24-043）
     | { ownUltimateAtLeast: number; color?: Color }
+    | { ownFieldMagicTypeTag: string } // 自分のフィールドに残っているマジック（field.magics）に、指定した【タイプ：X】を持つものがある間（BSC18-030-3・032-3【歌】。F18）

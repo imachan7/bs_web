@@ -401,6 +401,9 @@ export function checkAuraCondition(
         if (!oppInst) return false
         return matchesTarget(board, oppPid, oppInst, condition.battleOpponentMatches, sourceInst?.instanceId)
     }
+    if ("ownFieldMagicTypeTag" in condition) {
+        return player.field.magics.some((m) => card(m.cardId).typeTags?.includes(condition.ownFieldMagicTypeTag))
+    }
     // { hasOwnFamily: FamilyFilter }：発生源自身を含んでよい（配列＝いずれかの系統でOR。BS05黄道の虚空）
     return player.field.spirits.some((s) =>
         matchesFamilyFilter(board, sourcePid, s, condition.hasOwnFamily),
@@ -424,7 +427,7 @@ const AURA_CONDITION_OBJECT_KEYS = new Set([
     "ownUltimateAtLeast", "ownFieldHasAllNames", "selfSpiritCores", "ownColorSymbolsAtLeast",
     "ownAllSpiritsHaveFamily", "ownAllHaveFamily", "hasOwnColor", "hasOwnColorSpirit",
     "ownHasKeyword", "ownLifeAtMost", "opponentHandAtLeast", "uTriggerHitting", "maxOwnSpirits",
-    "battleOpponentMatches", "hasOwnFamily",
+    "battleOpponentMatches", "hasOwnFamily", "ownFieldMagicTypeTag",
 ])
 // 同じ分岐が読む添えキー（型のオプショナル欄）。分岐の主キーと一緒に書いてよい
 const AURA_CONDITION_COMPANION_KEYS: Record<string, string[]> = {
