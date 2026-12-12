@@ -1800,6 +1800,55 @@ const SCENES = [
       c.notes.push("ソウルコア画像印・自動不使用注意・手動別札トグル OK")
     },
   },
+  // トップ画面の「オンライン N」を /api/lobby?ref=... の返事から表示する確認
+  {
+    id: "lobbyOnline", name: "21n トップ画面のオンライン数（/api/lobby?ref= から表示）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      // 対戦からの自動再接続を切ってトップ画面（#lobby）へ遷移し、読み込み完了を待つ
+      c.A.defaultView.sessionStorage.clear()
+      c.A.defaultView.localStorage.clear()
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("トップ画面の読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/"
+      })
+      const win = frame.contentWindow
+      const doc = frame.contentDocument
+      // 実際の /api/lobby リクエストを観測し、ref= が付いているか＆サーバーが online を返すか確認
+      const origFetch = win.fetch.bind(win)
+      let seenUrl = ""
+      let serverOnline = undefined
+      let fetchCount = 0
+      win.fetch = async (input, init) => {
+        const url = typeof input === "string" ? input : input?.url ?? ""
+        const res = await origFetch(input, init)
+        if (url.startsWith("/api/lobby")) {
+          fetchCount++
+          const data = await res.clone().json()
+          serverOnline = data.online
+          seenUrl = url
+        }
+        return res
+      }
+      // 1回目の /api/lobby ポーリングを待つ
+      for (let i = 0; i < 40 && fetchCount < 1; i++) await sleep(150)
+      if (!seenUrl || !seenUrl.includes("?ref=")) throw new Error(`/api/lobby に ?ref= が付いていない: ${seenUrl}`)
+      const el = doc.getElementById("online-count")
+      if (!el) throw new Error("#online-count が見つからない")
+      if (typeof serverOnline === "number") {
+        await sleep(200)
+        if (el.classList.contains("hidden") || !el.textContent?.includes(`オンライン ${serverOnline}`)) {
+          throw new Error(`サーバーの online=${serverOnline} が表示されていない: ${el.textContent}`)
+        }
+        c.notes.push(`実サーバー /api/lobby?ref=... で online=${serverOnline} を表示確認 OK`)
+      } else {
+        throw new Error(`サーバーが online を返していない: ${seenUrl}`)
+      }
+    },
+  },
 ]
 
 // ---- 位置の揺れ記録器（毎フレーム getBoundingClientRect と zoom・スクロールバーを記録） ----
