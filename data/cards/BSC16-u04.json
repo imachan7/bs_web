@@ -1,0 +1,605 @@
+[
+ {
+  "cardId": "BSC16-023",
+  "name": "ペンタン大好きラクェル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分の手札にある、カード名に「ペンタン」を含むコスト4以下のスピリットカード/ブレイヴカード1枚を、コストを支払わずに召喚できる。\nLv2『お互いのアタックステップ』\nカード名：「きぐるみペンタン」と合体している自分のスピリットすべてをBP+3000する。",
+  "effects": [
+   {
+    "id": "BSC16-023-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": true,
+    "action": {
+     "type": "moveCards",
+     "declinable": true,
+     "from": "hand",
+     "count": 1,
+     "dest": "summon",
+     "pick": {
+      "cardType": [
+       "spirit",
+       "brave"
+      ],
+      "nameIncludes": "ペンタン",
+      "cost": {
+       "max": 4
+      }
+     }
+    }
+   },
+   {
+    "id": "BSC16-023-e2",
+    "kind": "aura",
+    "levels": [
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "ownAll",
+     "amount": 3000,
+     "filter": {
+      "braveName": "きぐるみペンタン"
+     },
+     "phaseTurn": {
+      "phase": "attack",
+      "turn": "both"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-024",
+  "name": "プリム・アンジュ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n自分のスピリットが【オンステージ】で召喚されたとき、自分はデッキから1枚ドローする。\nこの効果は重複しない。",
+  "effects": [
+   {
+    "id": "BSC16-024-e1",
+    "kind": "fieldEvent",
+    "event": "ownSpiritSummoned",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "subjectFilter": {
+     "summonedBy": "onstage"
+    },
+    "uniqueByName": true,
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-025",
+  "name": "休日のアーシア",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-5000する。\nLv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードがコスト5以上のとき、ターンに1回、このスピリットは回復する。\nオープンしたカードは手札に加える。",
+  "effects": [
+   {
+    "id": "BSC16-025-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "bpMinus",
+     "amount": 5000,
+     "count": 1
+    }
+   },
+   {
+    "id": "BSC16-025-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 1
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "hand",
+       "pick": {}
+      },
+      {
+       "type": "if",
+       "cond": {
+        "last": {
+         "cost": {
+          "min": 5
+         }
+        }
+       },
+       "oncePerTurn": "BSC16-025-e2",
+       "then": {
+        "type": "refresh",
+        "target": "self"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-026",
+  "name": "歌姫エンジュ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "team": [
+   "レジェンドール"
+  ],
+  "effect": "【チーム：レジェンドール】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から1枚オープンし、系統：「詩姫」を持つスピリットカードなら手元に置く。他のカードのときは、デッキの下に戻す。\nオープンしたスピリットカードは、ゲーム終了時まで、手札にあるときと同様に使用できる。",
+  "effects": [
+   {
+    "id": "BSC16-026-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 1
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "tegamoto",
+       "pick": {
+        "cardType": "spirit",
+        "family": "詩姫"
+       }
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "deckBottom"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-027",
+  "name": "歌姫アヴリエル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "team": [
+   "レジェンドール"
+  ],
+  "effect": "【チーム：レジェンドール】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「詩姫」を持つ自分のスピリットが3体以上いるとき、自分のトラッシュにある黄のマジックカード1枚を手札に戻す。\nLv2･Lv3『このスピリットのアタック時』\nBP3000以下の相手のスピリット1体をデッキの下に戻す。",
+  "effects": [
+   {
+    "id": "BSC16-027-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": {
+       "ownSpirits": {
+        "family": "詩姫"
+       }
+      },
+      "atLeast": 3
+     },
+     "then": {
+      "type": "moveCards",
+      "from": "trash",
+      "count": 1,
+      "dest": "hand",
+      "pick": {
+       "cardType": "magic",
+       "color": "yellow"
+      }
+     }
+    }
+   },
+   {
+    "id": "BSC16-027-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "return",
+     "to": "deckBottom",
+     "count": 1,
+     "filter": {
+      "maxBp": 3000
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-028",
+  "name": "歌姫カトレア",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "team": [
+   "レジェンドール"
+  ],
+  "effect": "【チーム：レジェンドール】\nLv2･Lv3『自分のアタックステップ』\nステップ開始時、相手のスピリット1体を指定する。\nこのターンの間、そのスピリットの『相手のアタックステップ』/『このスピリットのブロック時』効果は発揮しない。",
+  "effects": [
+   {
+    "id": "BSC16-028-e1",
+    "kind": "step",
+    "step": "attack",
+    "turn": "own",
+    "levels": [
+     2,
+     3
+    ],
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "attackStepEffectsDisabled",
+       "turn": "opponent"
+      },
+      {
+       "type": "suppressTrigger",
+       "trigger": "onBlock"
+      }
+     ],
+     "duration": "turn",
+     "side": "opponent",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-029",
+  "name": "歌姫ヴィエルジェ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "team": [
+   "レジェンドール"
+  ],
+  "effect": "【チーム：レジェンドール】\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのバトルの間、相手のスピリット1体をBP-5000する。\nこの効果で相手のスピリットがターンで初めてBP0になったとき、自分はデッキから1枚ドローする。\nLv2･Lv3\n系統：「詩姫」を持つ自分のスピリットすべては、相手によって破壊されたとき手札に戻すことができる。",
+  "effects": [
+   {
+    "id": "BSC16-029-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "bpMinus",
+     "amount": 5000,
+     "count": 1,
+     "scope": "battle"
+    }
+   },
+   {
+    "id": "BSC16-029-e2",
+    "kind": "fieldEvent",
+    "event": "opponentSpiritBpReachedZero",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "bySelfEffectOnly": true,
+    "duringSelfAttack": true,
+    "selfMode": "source",
+    "firstZeroOfSpiritThisTurn": true,
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   },
+   {
+    "id": "BSC16-029-e3",
+    "kind": "reviveOnDestroy",
+    "levels": [
+     2,
+     3
+    ],
+    "scope": "ownAll",
+    "perDestroyed": true,
+    "filter": {
+     "family": "詩姫"
+    },
+    "when": {
+     "byOpponent": true
+    },
+    "revived": {
+     "toHand": true
+    },
+    "optional": true
+   }
+  ]
+ }
+]

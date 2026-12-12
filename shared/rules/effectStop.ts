@@ -35,7 +35,7 @@ export function entryActive(
     if (!combinedGateOk(board, pid, source, effect)) return false
     if (effect.phaseTurn && !inActivePeriod(board, pid, effect.phaseTurn)) return false
     if (instEffectsSuppressed(source)) return false
-    if (source.timedAttackStepEffectsDisabled && isOwnAttackStepEntry(effect)) return false
+    if (source.timedAttackStepEffectsDisabled?.some((t) => isAttackStepEntry(effect, t))) return false
     // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：TimedContent effectsDisabled の exceptContinuous）。
     // 継続効果は止めない（isNonContinuousEntry が偽の kind は通す）。前例 timedAttackStepEffectsDisabled と同じ形
     if (source.timedEffectsDisabledExceptContinuous && isNonContinuousEntry(effect)) return false
@@ -154,11 +154,11 @@ function inActivePeriod(board: Board, pid: PlayerId, t: { phase?: Phase; turn?: 
     return true
 }
 
-// 見出し『自分のアタックステップ』のエントリ。aura は aura.phaseTurn、そのほかの継続は phaseTurn、誘発・ステップ誘発は直下の phase/turn（step 誘発は step）で書かれている
-function isOwnAttackStepEntry(effect: { phaseTurn?: { phase?: Phase; turn?: TurnSide }; phase?: Phase; turn?: "own" | "opponent" | "both"; step?: string; aura?: { phaseTurn?: { phase?: Phase; turn?: TurnSide } } }): boolean {
+// 見出し『自分のアタックステップ』／『相手のアタックステップ』のエントリ。aura は aura.phaseTurn、そのほかの継続は phaseTurn、誘発・ステップ誘発は直下の phase/turn（step 誘発は step）で書かれている
+function isAttackStepEntry(effect: { phaseTurn?: { phase?: Phase; turn?: TurnSide }; phase?: Phase; turn?: "own" | "opponent" | "both"; step?: string; aura?: { phaseTurn?: { phase?: Phase; turn?: TurnSide } } }, turn: "own" | "opponent"): boolean {
     const t = effect.phaseTurn ?? effect.aura?.phaseTurn
-    if (t?.phase === "attack" && t.turn === "own") return true
-    return (effect.phase === "attack" || effect.step === "attack") && effect.turn === "own"
+    if (t?.phase === "attack" && t.turn === turn) return true
+    return (effect.phase === "attack" || effect.step === "attack") && effect.turn === turn
 }
 
 // whileEntry つきの記録（宣言時の処理に続く BP+ など）は、置いた誘発エントリが今も有効な間だけ効く。
