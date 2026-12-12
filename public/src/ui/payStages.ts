@@ -878,6 +878,20 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
     const nav = div("pay-nav")
     const pc = v.pendingChoice
     const inEffectSummon = effectSummonSheet(v, pay)
+    const inEffectCostPay = pc?.pid === v.you && pc.effectCostPay !== undefined && pay.forMeisai !== undefined
+    const appendDeclineOrCancel = (subNav: HTMLElement): void => {
+        if (inEffectCostPay) {
+            if (pc.optional === true) {
+                const decline = document.createElement("button")
+                decline.dataset.skipChoice = "1"
+                decline.dataset.btnRole = "ghost"
+                decline.textContent = pc.skipLabel ?? (inEffectSummon ? "召喚しない" : "発動しない")
+                subNav.append(decline)
+            }
+        } else {
+            subNav.append(btn("やめる", "cancel", { role: "ghost" }))
+        }
+    }
     const ok = filled === need
     const allOk = costFilled === needs.cost && placeFilled === needs.place
     if (mobile) {
@@ -885,15 +899,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         if (open) {
             const subNav = div("pay-sub-nav")
             if (stage === "place" && hasCostStage) subNav.append(btn("戻る", "back", { role: "ghost" }))
-            if (inEffectSummon && pc?.optional === true) {
-                const decline = document.createElement("button")
-                decline.dataset.skipChoice = "1"
-                decline.dataset.btnRole = "ghost"
-                decline.textContent = pc.skipLabel ?? "召喚しない"
-                subNav.append(decline)
-            } else if (!inEffectSummon) {
-                subNav.append(btn("やめる", "cancel", { role: "ghost" }))
-            }
+            appendDeclineOrCancel(subNav)
             if (subNav.childElementCount > 0) nav.append(subNav)
         }
         if (stage === "cost" && hasPlaceStage) {
@@ -905,15 +911,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         // PC でも「やめる」「戻る」を決定ボタンと同じ欄の中に並べる（右下に離さない）
         const subNav = div("pay-sub-nav")
         if (stage === "place" && hasCostStage) subNav.append(btn("戻る", "back", { role: "ghost" }))
-        if (inEffectSummon && pc?.optional === true) {
-            const decline = document.createElement("button")
-            decline.dataset.skipChoice = "1"
-            decline.dataset.btnRole = "ghost"
-            decline.textContent = pc.skipLabel ?? "召喚しない"
-            subNav.append(decline)
-        } else if (!inEffectSummon) {
-            subNav.append(btn("やめる", "cancel", { role: "ghost" }))
-        }
+        appendDeclineOrCancel(subNav)
         if (subNav.childElementCount > 0) nav.append(subNav)
         if (stage === "cost" && hasPlaceStage) {
             nav.append(btn("次へ", "next", { disabled: !ok, role: "primary" }))
