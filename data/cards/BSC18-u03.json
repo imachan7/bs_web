@@ -1,0 +1,770 @@
+[
+  {
+    "cardId": "BSC18-004",
+    "name": "ローラ・ビャクラン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C,U",
+    "limited": false,
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「ローラ・ビャクラン」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2･Lv3『自分のアタックステップ』\nこのスピリットの【オンステージ】で召喚する対象を、自分の手札/手元にある系統：「衣装」と【シャイニーハーツ】を持つスピリットカード1枚に変更できる。",
+    "effects": [
+      {
+        "id": "BSC18-004-e1",
+        "kind": "activated",
+        "keyword": "onstage",
+        "timing": "attackInstead",
+        "levels": [
+          1
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckBottom",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "summon",
+                "from": "hand",
+                "alsoFrom": "tegamoto",
+                "count": 1,
+                "familyFilter": "衣装",
+                "nameIncludes": "ローラ・ビャクラン",
+                "summonedBy": "onstage"
+              },
+              {
+                "type": "draw",
+                "count": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC18-004-e2",
+        "kind": "activated",
+        "keyword": "onstage",
+        "timing": "attackInstead",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckBottom",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "summon",
+                "from": "hand",
+                "alsoFrom": "tegamoto",
+                "count": 1,
+                "familyFilter": "衣装",
+                "pick": {
+                  "team": "シャイニーハーツ"
+                },
+                "summonedBy": "onstage"
+              },
+              {
+                "type": "draw",
+                "count": 1
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-007",
+    "name": "［トライセーラー］デリス・ペルティオ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "team": [
+      "アブソリューツ"
+    ],
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『自分のアタックステップ』\n【アブソリューツ】を持つ自分のスピリットが【オンステージ】で召喚されたとき、このターンの間、相手のスピリット/アルティメット1体をBP-5000する。\nそのスピリット/アルティメットがBP0になったとき、そのスピリット/アルティメットを破壊する。",
+    "effects": [
+      {
+        "id": "BSC18-007-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "team": "アブソリューツ",
+          "summonedBy": "onstage"
+        },
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-010",
+    "name": "ローズ・ベリィ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "team": [
+      "アブソリューツ"
+    ],
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元にある系統：「衣装」を持つ「ローズ・ベリィ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3『自分のアタックステップ』\nこのスピリットの【オンステージ】でドローする枚数を+2枚する。",
+    "effects": [
+      {
+        "id": "BSC18-010-e1",
+        "kind": "activated",
+        "keyword": "onstage",
+        "timing": "attackInstead",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckBottom",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "summon",
+                "from": "hand",
+                "alsoFrom": "tegamoto",
+                "count": 1,
+                "familyFilter": "衣装",
+                "nameIncludes": "ローズ・ベリィ",
+                "summonedBy": "onstage"
+              },
+              {
+                "type": "draw",
+                "count": 3
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-011",
+    "name": "［アイドルクィーン］ローズ・ベリィ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "team": [
+      "アブソリューツ"
+    ],
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nさらに、【オンステージ】で召喚していたとき、ボイドからコア2個をこのスピリットに置く。\nLv2･Lv3『このスピリットのアタック時』\n【アブソリューツ】を持つ自分のスピリット1体につき、相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BSC18-011-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfSummonedBy": "onstage"
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 2
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC18-011-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {
+              "team": "アブソリューツ"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-012",
+    "name": "ガーネット・ルーティ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "team": [
+      "アブソリューツ"
+    ],
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「ガーネット・ルーティ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2･Lv3『自分のアタックステップ』\n相手のスピリットが疲労したとき、ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BSC18-012-e1",
+        "kind": "activated",
+        "keyword": "onstage",
+        "timing": "attackInstead",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckBottom",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "summon",
+                "from": "hand",
+                "alsoFrom": "tegamoto",
+                "count": 1,
+                "familyFilter": "衣装",
+                "nameIncludes": "ガーネット・ルーティ",
+                "summonedBy": "onstage"
+              },
+              {
+                "type": "draw",
+                "count": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC18-012-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritExhausted",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "opponent",
+        "selfMode": "source",
+        "oncePerSimultaneousExhaust": true,
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-013",
+    "name": "［薫風の舞姫］ガーネット・ルーティ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "team": [
+      "アブソリューツ"
+    ],
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n【オンステージ】で召喚されたとき、相手のスピリット/アルティメット3体を疲労させる。\nLv3『自分のアタックステップ』\n【アブソリューツ】を持つ自分のスピリットは、相手のスピリットにブロックされたとき回復する。",
+    "effects": [
+      {
+        "id": "BSC18-013-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "summonedBy": "onstage"
+        },
+        "action": {
+          "type": "exhaust",
+          "count": 3,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC18-013-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBlocked",
+        "levels": [
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "team": "アブソリューツ"
+        },
+        "partnerFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-039",
+    "name": "バックステージ",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n自分のスピリットが【オンステージ】を発揮したとき、このネクサスを疲労させることで、【オンステージ】を発揮した自分のスピリット1体をデッキの下に戻したものとして扱う。\nLv2\n自分のライフは、ターンごとに、シンボル2つ以上を持つ相手のスピリット/アルティメット1体から1までしか減らされない。",
+    "effects": [
+      {
+        "id": "BSC18-039-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "onstageReturnSubstitute"
+        }
+      },
+      {
+        "id": "BSC18-039-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "lifeGuard",
+          "side": "own",
+          "byOpponentOnly": true,
+          "source": {
+            "minSymbols": 2
+          },
+          "max": 1,
+          "per": "spirit"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-040",
+    "name": "ギャラクシーエキスポ",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 10,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "このカードには配置時を含め、このネクサスの効果以外でコアを置けない。\nLv1･Lv2『お互いのアタックステップ』\n自分のスピリットが【マイユニット】を発揮したとき、ボイドからコア1個をこのネクサスに置く。\nLv2『自分のスタートステップ』\nこのネクサスのコア10個をボイドに置くことで、自分はゲームに勝利する。",
+    "effects": [
+      {
+        "id": "BSC18-040-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "coreIntakeSelfOnly"
+        }
+      },
+      {
+        "id": "BSC18-040-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "keywordActivatedFilter": "myUnit",
+        "selfMode": "source",
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "nexus",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC18-040-e3",
+        "kind": "step",
+        "step": "start",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "target": "self",
+            "to": "void",
+            "count": 10
+          },
+          "then": {
+            "type": "loseGame",
+            "side": "opponent"
+          }
+        }
+      }
+    ]
+  }
+]

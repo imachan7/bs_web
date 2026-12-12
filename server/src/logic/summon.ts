@@ -24,7 +24,7 @@ import { ownSummonedHandItems } from "./removal"
 import { effectiveCost } from "../../../shared/cost"
 import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
 import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
-import { isSpiritCard } from "./actions/revealAction"
+import { isSpiritCard, matchesPick } from "./actions/revealAction"
 import { resolveTensho } from "./keywords/tensho"
 import { tryTrashReturnOnShoraiSummon } from "./keywords/shorai"
 import { exhaustSpirit } from "./state/exhaust"
@@ -642,6 +642,8 @@ export function summonFromHandFreeCandidateMatches(
     if (action.maxCostFromOwnTrashCores && candidate.cost > player.trashCores) return false
     // keywordFilter：このキーワードエントリを静的に持つカードのみ（summonFromTrashFreeと同型。BS08雷帝竜騎レイブリッツ＝転召持ち）
     if (action.keywordFilter !== undefined && !hasKeyword(candidateId, action.keywordFilter)) return false
+    // pick（F26）：候補を CardPick でさらに絞る。判定は moveCards と同じ matchesPick（チーム・【歌】の typeTag 等）
+    if (action.pick !== undefined && !matchesPick(candidateId, action.pick, undefined, self?.cardId, state, owner)) return false
     // payCost：通常の召喚コストを支払う効果では、払えないカードは最初から候補にしない
     // （選ばせてから「払えなかった」で不発にすると、ターンに1回の権利だけ失う）。
     // **リザーブだけでなくフィールドのコアも支払いに使える**（通常の召喚と同じ。paySources）。

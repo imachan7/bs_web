@@ -47,6 +47,7 @@ import { settleDerivedHandler } from "../derivedSettle"
 import bunshin from "../keywords/bunshin"
 import shorai from "../keywords/shorai"
 import myUnit from "../keywords/myUnit"
+import onstage from "../keywords/onstage"
 import declare from "./declare"
 import fireEffect from "./fireEffect"
 import forcedBlock from "./forcedBlock"
@@ -102,6 +103,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...bunshin,
     ...shorai,
     ...myUnit,
+    ...onstage,
     ...declare,
     ...fireEffect,
     ...forcedBlock,

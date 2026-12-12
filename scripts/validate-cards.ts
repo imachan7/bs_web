@@ -139,6 +139,7 @@ function collectActions(node: unknown, out: { type?: unknown }[]): void {
 const SELF_REFERENCING_ACTIONS = new Set([
     "tenshoCoreDump",
     "tenshoSubstituteChoice",
+    "onstageSubstituteChoice",
     "markNoRefreshTarget",
 ])
 
@@ -955,6 +956,7 @@ const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
     ["funsaiOnBlock", "ブロック宣言時の同時発揮で【粉砕】を他の誘発と同じ列に並べるための再開フレーム（blockDeclared.ts）"],
     ["tenshoCoreDump", "【転召】のコア支払いを resolveTensho が内部で呼ぶ"],
     ["tenshoSubstituteChoice", "【転召】の「疲労で代替する」選択を内部で出す"],
+    ["onstageSubstituteChoice", "【オンステージ】の「ネクサスの疲労で代替する」選択を内部で出す（BSC18-039-1）"],
     ["revealReturnToDeck", "公開したカードをデッキへ戻す後始末を内部で呼ぶ"],
     ["fireAgain", "ブレイヴの『合体アタック時』効果の後ろに combinedAttackRepeat.ts が足す「もう1度」の確認（BS22-009 の目印 repeatCombinedAttackMarker が有効なときだけ）"],
     ["noop", "アクションを解決しない pendingChoice（マジック無効化の確認など）のプレースホルダ"],

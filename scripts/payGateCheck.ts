@@ -42,6 +42,7 @@ const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreSte
 
 // 確認を出さないのが正しいもの・「ことで」がコストの意味でないもの
 const VERIFIED: Record<string, string> = {
+    "BSC18-039": "「ことで」は globalConstraint onstageReturnSubstitute で、払う時点で「ネクサスを疲労させて戻したものとして扱う／デッキの下に戻す」を必ず聞く（keywords/onstage.ts）。断れば通常の【オンステージ】",
     "GX25": "「ことで」はバースト側（冗談の効果で実装しない）にあり、実装済みのフラッシュ側には無い",
     "BS23-X05": "braveFreeSummonByCoreTrash は召喚時に「コアをトラッシュに置いて無償で召喚するか」を対話では必ず聞く（braveFreeSummon.ts）。断れば通常の召喚",
     "BS23-084": "疲労させるネクサスは召喚アクションで1つずつ指定する（0個でもよい）。指定した時点が確認",

@@ -360,6 +360,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/onstage.ts
 
 - `attackInsteadDenial`（fn）：公式にこの枠の条件を定めた記録は無い。アタック宣言のかわりに使うので、アタックを宣言できない個体には使わせない読み（2026-12-04 実装役。要確認）。
+- `onstageSubstituteSource`（fn）：【オンステージ】の戻しを疲労で代えられる発生源（globalConstraint "onstageReturnSubstitute"。BSC18-039-1）。
 
 ## shared/rules/rensa.ts
 
@@ -1213,6 +1214,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `lineUpCandidates`（fn）：並べられる自分のスピリット（アルティメットと発生源自身は入らない）
 - `canLineUp`（fn）
+
+## server/src/logic/keywords/onstage.ts
+
+- `ONSTAGE_SUBSTITUTE_REST`（const）：選択肢ラベル。再開ハンドラと共有する（転召の TENSHO_SUBSTITUTE_* と同じ形）
+- `ONSTAGE_SUBSTITUTE_RETURN`（const）
+- `tryOnstageSubstitute`（fn）：の起動能力の解決入口（doActivateAbility から）。
 
 ## server/src/logic/keywords/rensa.ts
 

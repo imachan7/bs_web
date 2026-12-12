@@ -79,6 +79,8 @@ function snapshot(s: GameState): string {
         const p = s.players[pid]
         parts.push(`${p.hand.length}/${p.deck.length}/${p.trashCards.length}/${p.reserve}/${p.trashCores}/${p.life}/${p.field.spirits.length}/${p.field.nexuses.length}`)
         for (const sp of p.field.spirits) parts.push(`${effectiveBp(s, pid, sp)}:${JSON.stringify(sp)}`)
+        // ネクサスにコアを置く効果（BSC18-040-2）も盤面の変化として数える
+        for (const nx of p.field.nexuses) parts.push(JSON.stringify(nx))
     }
     parts.push(JSON.stringify(s.battle))
     return parts.join("|")
@@ -201,6 +203,9 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // eventTargetIsSelf（「このスピリットが〜したとき」）は主体が発生源自身でないと発火しない
             // 「回復する」効果は発生源が疲労していないと盤面が動かない（BSC16-021-3）
             if (sourceInst && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) sourceInst.isRested = true
+            // 主体自身が回復する形（「ブロックされたとき回復する」BSC18-013-3）は、主体も疲労させておく
+            // （実際のアタックではアタッカーは疲労している）
+            if (event === "ownSpiritBlocked" && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) subject.isRested = true
             const fireSubject = entry["eventTargetIsSelf"] === true && sourceInst !== undefined ? { pid: "p1" as PlayerId, inst: sourceInst } : { pid: subjectPid, inst: subject }
             if (/Exhausted/.test(event)) fireSubject.inst.isRested = true
             // 「【マイユニット】で並べたとき」（BSC18）は並べたスピリットを渡す。myUnitPartnerIsSelf は発生源自身、
@@ -212,7 +217,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     ? CARDS.find((c) => c.type === "spirit" && (want.nameIncludes === undefined || c.name.includes(want.nameIncludes)) && (want.family === undefined || (c.family ?? []).includes(want.family)))
                     : undefined
                 const partner = entry["myUnitPartnerIsSelf"] === true ? sourceInst : partnerCard ? put(s, "p1", partnerCard, coresFor(partnerCard, 1)) : undefined
-                if (partner) myUnitInfo = { keyword: "myUnit", myUnitPartners: [partner.instanceId] }
+                // 並べた相手を問わない形（BSC18-040-2「【マイユニット】を発揮したとき」）も keyword は渡す
+                myUnitInfo = { keyword: "myUnit", myUnitPartners: [(partner ?? subject).instanceId] }
             }
             refreshLevelAsOverrides(s)
             s.battle = {
