@@ -276,7 +276,7 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
         // フィールドイベント誘発「相手によって自分のライフが減らされたとき」（命の果実）とライフ減少後バースト。
         // targetInstanceIdにアタッカーを渡す（BS08竜騎集う円卓：BP5000以下のアタックによって減らされたとき、そのスピリットを破壊する）
         if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeDamaged", undefined, undefined, attacker.instanceId, undefined, { causeType: getCard(attacker.cardId).type, lifeReduced: f.dealt }, undefined, undefined, undefined, true)
-        if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeLost")
+        if (f.lifeTriggers) fireFieldEventTriggers(state, defenderPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: f.dealt })
     } else if (step === 1) {
         if (f.lifeTriggers) fireFieldEventTriggers(state, attackerPid, "opponentLifeDamaged")
     } else if (step === 2) {

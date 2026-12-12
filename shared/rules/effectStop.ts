@@ -7,6 +7,7 @@ import { activeConstraints } from "./constraints"
 import type { AuraCondition } from "../../server/src/types/auraCondition"
 import { checkAuraCondition } from "./bp"
 import { rensaIgnoresCondition } from "./rensa"
+import { selfHasSoulCore } from "./soulCore"
 import { matchesTarget } from "./targetFilter"
 
 // effectActiveOn（Lv＋【合体時】）に、「持つ効果すべては発揮されない」個体でないこと、場のネクサスなら「個体ごと止められていない」「エントリ単位の停止（targetEffectLevels）に当たらない」を足す。
@@ -43,6 +44,10 @@ export function entryActive(
     // globalConstraint の condition はここ1か所で見る（読み側ごとに見ていたため、見ない型では条件が素通りしていた。2026-11-18）。
     // ほかの kind の condition は型が別（誘発の条件など）なので見ない
     if (effect.kind === "globalConstraint" && effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition as AuraCondition, source)) return false
+    // condition の { selfHasSoulCore: true } は kind を問わずここで読む（F1。条件欄の無い継続の器にも
+    // 同じ形で書けるようにし、後の単位は自分の kind の型に欄を足すだけでよい。誘発・起動の同名条件は
+    // 各読み側でも見るが、同じ判定の二重確認になるだけ）
+    if (effect.condition !== null && typeof effect.condition === "object" && "selfHasSoulCore" in effect.condition && !selfHasSoulCore(board, source)) return false
     if (!board.players[pid].field.nexuses.includes(source)) return true
     return !nexusEffectsStopped(board, pid, source) && !nexusEffectsDisabledFor(board, pid, source, effect)
 }

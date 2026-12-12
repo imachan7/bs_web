@@ -453,7 +453,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             } else {
                 const ctx = { state, owner, self, targetInstanceId: undefined } as ActionCtx
                 const candidates = placeCoresPoolCandidates(ctx, action)
-                if (candidates === SELF_REQUIRED || candidates.length === 0) return false
+                // targets 体に1個ずつ置く形は、その体数がいなければコストを完全に払えない（「ことで」の完全解決）
+                if (candidates === SELF_REQUIRED || candidates.length < (action.target === "all" ? 1 : (action.targets ?? 1))) return false
             }
         }
         if (action.from === "reserve" || action.from === "trash" || action.from === "self" || action.from === "field") {
