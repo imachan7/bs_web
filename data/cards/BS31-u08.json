@@ -1,0 +1,459 @@
+[
+ {
+  "cardId": "BS31-100",
+  "name": "式鬼神オブザデッド",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n自分のトラッシュにある系統：「呪鬼」/「霊獣」を持つスピリットカードかブレイヴカード1枚を召喚する。",
+  "effects": [
+   {
+    "id": "BS31-100-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "moveCards",
+     "from": "trash",
+     "dest": "summon",
+     "pay": "cost",
+     "count": 1,
+     "pick": {
+      "cardType": [
+       "spirit",
+       "brave"
+      ],
+      "family": [
+       "呪鬼",
+       "霊獣"
+      ]
+     },
+     "requireCandidate": true
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-101",
+  "name": "呪葬流転掌",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "メイン：\n相手のネクサスすべてのコアすべてを相手のトラッシュに置く。\nフラッシュ：\nコストの支払いに[ソウルコア]を使用していたら、疲労状態のコスト6以下の相手のスピリット/アルティメット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BS31-101-e1",
+    "kind": "magic",
+    "timing": "main",
+    "action": {
+     "type": "removeCores",
+     "side": "opponent",
+     "from": [
+      "nexus"
+     ],
+     "to": "trash",
+     "target": "all",
+     "count": "all"
+    }
+   },
+   {
+    "id": "BS31-101-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "if",
+     "cond": {
+      "paidWithSoulCore": true
+     },
+     "then": {
+      "type": "destroy",
+      "count": 1,
+      "filter": {
+       "rested": true,
+       "cost": {
+        "max": 6
+       },
+       "kinds": [
+        "spirit",
+        "ultimate"
+       ]
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-102",
+  "name": "ソウルシュート",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ：\n相手のスピリット/アルティメットのコア1個を相手のリザーブに置く。\nコストの支払いに[ソウルコア]を使用していたら、さらに、相手のスピリット/アルティメットのコア1個を相手のリザーブに置く。",
+  "effects": [
+   {
+    "id": "BS31-102-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "if",
+     "cond": {
+      "paidWithSoulCore": true
+     },
+     "then": {
+      "type": "removeCores",
+      "side": "opponent",
+      "from": [
+       "field"
+      ],
+      "to": "reserve",
+      "target": "spread",
+      "count": 2,
+      "filter": {
+       "kinds": [
+        "spirit",
+        "ultimate"
+       ]
+      }
+     },
+     "else": {
+      "type": "removeCores",
+      "side": "opponent",
+      "from": [
+       "field"
+      ],
+      "to": "reserve",
+      "target": "spread",
+      "count": 1,
+      "filter": {
+       "kinds": [
+        "spirit",
+        "ultimate"
+       ]
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-CP02",
+  "name": "家臣鬼シキ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "家臣",
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n召喚コストに[ソウルコア]を使用していたら、自分のトラッシュにあるコスト6以下の系統：「家臣」を持つスピリットカード1枚を、コストを支払わずに召喚できる。",
+  "effects": [
+   {
+    "id": "BS31-CP02-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "paidWithSoulCore": true
+     },
+     "then": {
+      "type": "moveCards",
+      "from": "trash",
+      "dest": "summon",
+      "count": 1,
+      "optional": true,
+      "pick": {
+       "cardType": "spirit",
+       "family": "家臣",
+       "cost": {
+        "max": 6
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-X02",
+  "name": "邪法師オグマ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "夜族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   },
+   {
+    "level": 4,
+    "cores": 8,
+    "bp": 28000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3･Lv4：フラッシュ『お互いのアタックステップ』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分のトラッシュにある系統：「呪鬼」/「霊獣」/「夜族」を持つスピリットカード/ブレイヴカードを、好きなだけ召喚する。\nLv2･Lv3･Lv4『相手によるこのスピリットの破壊時』\n自分のデッキを上から4枚破棄することで、このスピリットは同じ状態でフィールドに残る。",
+  "effects": [
+   {
+    "id": "BS31-X02-e1",
+    "kind": "activated",
+    "timing": "flash",
+    "levels": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    },
+    "condition": {
+     "selfHasSoulCore": true
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "moveSoulCore",
+      "from": "self",
+      "to": "trash"
+     },
+     "then": {
+      "type": "moveCards",
+      "from": "trash",
+      "dest": "summon",
+      "pay": "cost",
+      "count": "all",
+      "upTo": true,
+      "pick": {
+       "cardType": [
+        "spirit",
+        "brave"
+       ],
+       "family": [
+        "呪鬼",
+        "霊獣",
+        "夜族"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "id": "BS31-X02-e2",
+    "kind": "reviveOnDestroy",
+    "levels": [
+     2,
+     3,
+     4
+    ],
+    "scope": "self",
+    "when": {
+     "byOpponent": true
+    },
+    "revived": {
+     "keepState": true
+    },
+    "cost": {
+     "millSelfCount": 4
+    },
+    "optional": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-XX01",
+  "name": "六絶神 欲望のデス・ガル・ヴァドス",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "絶晶神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "XX",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュに紫のカードが5枚以上あるとき、自分はデッキから5枚ドローする。\nLv3『このスピリットの破壊時』\n自分の手札が20枚以上のとき、相手のスピリット/アルティメットのコアすべてを相手のトラッシュに置く。",
+  "effects": [
+   {
+    "id": "BS31-XX01-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": {
+       "ownTrashCards": {
+        "color": "purple"
+       }
+      },
+      "atLeast": 5
+     },
+     "then": {
+      "type": "draw",
+      "count": 5
+     }
+    }
+   },
+   {
+    "id": "BS31-XX01-e2",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "count": "ownHand",
+      "atLeast": 20
+     },
+     "then": {
+      "type": "removeCores",
+      "side": "opponent",
+      "from": [
+       "field"
+      ],
+      "to": "trash",
+      "target": "all",
+      "count": "all",
+      "filter": {
+       "kinds": [
+        "spirit",
+        "ultimate"
+       ]
+      }
+     }
+    }
+   }
+  ]
+ }
+]
