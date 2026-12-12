@@ -199,6 +199,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 sourceInst = put(s, "p1", src, coresFor(src, activeLevel(src, entry)))
             }
             // eventTargetIsSelf（「このスピリットが〜したとき」）は主体が発生源自身でないと発火しない
+            // 「回復する」効果は発生源が疲労していないと盤面が動かない（BSC16-021-3）
+            if (sourceInst && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) sourceInst.isRested = true
             const fireSubject = entry["eventTargetIsSelf"] === true && sourceInst !== undefined ? { pid: "p1" as PlayerId, inst: sourceInst } : { pid: subjectPid, inst: subject }
             if (/Exhausted/.test(event)) fireSubject.inst.isRested = true
             // 「【マイユニット】で並べたとき」（BSC18）は並べたスピリットを渡す。myUnitPartnerIsSelf は発生源自身、
