@@ -6,7 +6,7 @@
 // カバレッジで「盤面にあるのに一度も適用されていない」と出ていた9件がまさにそれだった。
 //
 // ここでは**エントリごとに条件を満たす盤面を組み立てて**撃ち、盤面が実際に動くことを確かめる。
-import { assert, createGame, createInstance, effectiveBp, refreshLevelAsOverrides, runTurnStart } from "./helpers"
+import { assert, createGame, createInstance, effectiveBp, enableSoulCore, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { fireFieldEventTriggers, resolveAction, spiritHasKeyword } from "../../server/src/logic/EffectModules"
 import { loadAllCards } from "../../data/loadCards"
@@ -153,6 +153,11 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // subjectFilter.summonedBy（【オンステージ】で召喚されたとき等）は主体の召喚経路に合わせる
             const wantSummonedBy = ((entry["subjectFilter"] ?? {}) as Record<string, unknown>)["summonedBy"] as string | undefined
             if (wantSummonedBy !== undefined) subject.summonedBy = wantSummonedBy
+            // subjectFilter.hasSoulCore（ソウルコアが置かれている自分のスピリットが〜）は主体の上にソウルコアを置く
+            if (((entry["subjectFilter"] ?? {}) as Record<string, unknown>)["hasSoulCore"] === true) {
+                enableSoulCore(s)
+                s.players[subjectPid].soulCore = { zone: "instance", instanceId: subject.instanceId }
+            }
             // ライフを減らしておく（「ライフが5になるように置く」系は満タンだと何も起きない）
             s.players.p1.life = 2
             s.players.p2.life = 2

@@ -1801,6 +1801,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/cardInstance.ts
 
+- `SummonedFrom`（型）
 - `CardInstance`（型）：盤面インスタンス（可変）。data.md 6.2 に対応
 - `WaitingState`（型）：kind は「何を待っているか」。destroy・vanish（維持コア割れ）はトラッシュ、return は to の場所へ移る。
 - `DerivedDestroy`（型）：効果の中で待機に入った破壊・消滅が、効果の出口（derivedSettle）で列を集めるために持つ控え。effectId は出口で集めたら消す

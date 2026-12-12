@@ -492,7 +492,7 @@ function doBattleSwapSummon(
     const placedFromField = payCost(state, pid, cost, paySources, maintain)
     player.reserve -= maintain - placedFromField
     player.hand.splice(handIndex, 1)
-    const inst = createInstance(cardId, state.turn, maintain, "summon")
+    const inst = createInstance(cardId, state.turn, maintain, "summon", "hand")
     inst.isRested = true
     player.field.spirits.push(inst)
     log(
@@ -740,7 +740,7 @@ export function doSummon(
     // 手順が「コストを支払う → 転召 → 維持コアを置く → 召喚完了」なのでここでは引かない
 
     // フラッシュでの手札からの召喚＝【神速】。「【神速】で召喚したとき」の連鎖（BS19-024・028）が summonedBy で見る
-    const inst = createSummoned(state, pid, cardId, maintain, state.isFlashTiming ? "soku" : "summon")
+    const inst = createSummoned(state, pid, cardId, maintain, fromTegamoto ? "tegamoto" : "hand", state.isFlashTiming ? "soku" : "summon")
     const flashNote = state.isFlashTiming ? "【神速】で" : ""
     const soulWaiverNote = placeSoulCoreFromReserve === true && maintain === 1 && card.levels.some((l) => l.soulCoreRequired === true) ? "《真界放》で" : ""
     const levelNote = level !== undefined && level > 1 ? `Lv${level}で` : soulWaiverNote

@@ -1,0 +1,594 @@
+[
+ {
+  "cardId": "BS31-025",
+  "name": "甲蛾忍ホッパ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 1,
+  "reduction": [],
+  "family": [
+   "忍風",
+   "刃虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2\nこのスピリットに[ソウルコア]が置かれている間、このスピリットをBP+3000する。",
+  "effects": [
+   {
+    "id": "BS31-025-e1",
+    "kind": "keyword",
+    "keyword": "soku",
+    "levels": [
+     1,
+     2
+    ]
+   },
+   {
+    "id": "BS31-025-e2",
+    "kind": "aura",
+    "levels": [
+     1,
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amount": 3000,
+     "condition": {
+      "selfHasSoulCore": true
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-026",
+  "name": "ウズラッキー",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 2,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "",
+  "effects": []
+ },
+ {
+  "cardId": "BS31-027",
+  "name": "風魔シノビリカ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 2,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "忍風",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\nソウルコアが置かれている系統：「忍風」を持つ自分のスピリットがアタックしたとき、疲労状態の相手のスピリット/アルティメット1体を手札に戻す。",
+  "effects": [
+   {
+    "id": "BS31-027-e1",
+    "kind": "fieldEvent",
+    "event": "anySpiritAttacked",
+    "levels": [
+     1,
+     2
+    ],
+    "subjectSide": "own",
+    "subjectFilter": {
+     "kinds": [
+      "spirit"
+     ],
+     "family": "忍風",
+     "hasSoulCore": true
+    },
+    "phase": "attack",
+    "turn": "own",
+    "optional": false,
+    "action": {
+     "type": "return",
+     "to": "hand",
+     "count": 1,
+     "filter": {
+      "rested": true,
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-028",
+  "name": "甲蛾忍トックリワスプ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "忍風",
+   "刃虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nこのスピリットがデッキから召喚されていたら、さらに、相手のスピリット/アルティメット1体を疲労させる。",
+  "effects": [
+   {
+    "id": "BS31-028-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "placeCores",
+       "from": "void",
+       "to": "spirit",
+       "target": "self",
+       "count": 1
+      },
+      {
+       "type": "if",
+       "cond": {
+        "selfSummonedFrom": "deck"
+       },
+       "then": {
+        "type": "exhaust",
+        "count": 1,
+        "filter": {
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-029",
+  "name": "風魔ニンコウチョウ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "家臣",
+   "忍風",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を疲労させる。\nさらに、召喚コストに[ソウルコア]を使用していたら、ボイドからコア1個をこのスピリットに置く。",
+  "effects": [
+   {
+    "id": "BS31-029-e1",
+    "kind": "keyword",
+    "keyword": "soku",
+    "levels": [
+     1,
+     2
+    ]
+   },
+   {
+    "id": "BS31-029-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "exhaust",
+       "count": 1
+      },
+      {
+       "type": "if",
+       "cond": {
+        "paidWithSoulCore": true
+       },
+       "then": {
+        "type": "placeCores",
+        "from": "void",
+        "to": "spirit",
+        "target": "self",
+        "count": 1
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-030",
+  "name": "異牙忍ラッパンサー",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "家臣",
+   "忍風",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック/ブロック時』\nボイドからコア1個をこのスピリットに置く。\nLv2\n[ソウルコア]が自分のリザーブにある間、このスピリットをBP+4000する。",
+  "effects": [
+   {
+    "id": "BS31-030-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "target": "self",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS31-030-e2",
+    "kind": "triggered",
+    "trigger": "onBlock",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "eventTarget": "ignore",
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "target": "self",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS31-030-e3",
+    "kind": "aura",
+    "levels": [
+     2
+    ],
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "amount": 4000,
+     "condition": {
+      "soulCoreIn": {
+       "whose": "own",
+       "zone": "reserve"
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-031",
+  "name": "甲蛾忍シュリカブト",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "忍風",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のリザーブに置くことで、自分のデッキを上から1枚オープンする。\nそのカードが系統：「忍風」を持つスピリットカードのとき、コストを支払わずに召喚できる。\n召喚しない、または、他のカードのときはデッキの下に戻す。",
+  "effects": [
+   {
+    "id": "BS31-031-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "moveSoulCore",
+      "from": "self",
+      "to": "reserve"
+     },
+     "then": {
+      "type": "sequence",
+      "keepScope": true,
+      "actions": [
+       {
+        "type": "revealOpen",
+        "count": 1
+       },
+       {
+        "type": "moveCards",
+        "from": "revealed",
+        "count": 1,
+        "dest": "summon",
+        "pick": {
+         "cardType": "spirit",
+         "family": "忍風"
+        },
+        "optional": true,
+        "declinable": true
+       },
+       {
+        "type": "moveCards",
+        "from": "revealed",
+        "count": "all",
+        "dest": "deckBottom"
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-032",
+  "name": "甲蛾忍クサリカマ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "家臣",
+   "忍風",
+   "刃虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア2個を自分のリザーブに置く。\nこのスピリットがデッキから召喚されていたら、さらに、相手は、相手の手札1枚を破棄する。\nLv2『このスピリットのバトル時』\n相手のアルティメット2体を疲労させる。",
+  "effects": [
+   {
+    "id": "BS31-032-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "placeCores",
+       "from": "void",
+       "to": "reserve",
+       "count": 2
+      },
+      {
+       "type": "if",
+       "cond": {
+        "selfSummonedFrom": "deck"
+       },
+       "then": {
+        "type": "discard",
+        "from": "hand",
+        "side": "opponent",
+        "count": 1
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS31-032-e2",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "levels": [
+     2
+    ],
+    "optional": false,
+    "eventTarget": "ignore",
+    "action": {
+     "type": "exhaust",
+     "count": 2,
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ }
+]

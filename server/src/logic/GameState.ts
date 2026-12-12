@@ -83,6 +83,7 @@ export function createInstance(
     // この個体の召喚経路（CardInstance.summonedBy。"summon"=通常GameAction召喚／"fchange"=【Fチェンジ】／
     // "freeEffect"=その他の効果による無償召喚。未指定=記録なし）
     summonedBy?: string,
+    summonedFrom?: CardInstance["summonedFrom"],
 ): CardInstance {
     noteInstance(cardId)
     instanceSeq += 1
@@ -96,6 +97,7 @@ export function createInstance(
         isRested: exhaustedOnSummon,
         summonedTurn: turn,
         ...(summonedBy !== undefined ? { summonedBy } : {}),
+        ...(summonedFrom !== undefined ? { summonedFrom } : {}),
         tempBpBuff: 0,
         immuneToOpponentThisTurn: false,
         blockConstraintNegatedThisTurn: false,
