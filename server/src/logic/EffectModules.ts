@@ -1241,6 +1241,10 @@ export function countEffectCounter(
         const pick = counter.ownTrashCards
         return state.players[owner].trashCards.filter((id) => matchesPick(id, pick)).length
     }
+    if ("ownFieldMagics" in counter) {
+        const pick = counter.ownFieldMagics
+        return state.players[owner].field.magics.filter((m) => matchesPick(m.cardId, pick)).length
+    }
     if ("ownFieldCards" in counter) {
         const filter = counter.ownFieldCards as unknown as ResolvedTargetFilter
         const f = state.players[owner].field

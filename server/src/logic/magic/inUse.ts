@@ -38,6 +38,11 @@ function finishMagicUse(state: GameState): void {
     player.trashCards.push(entry.cardId)
 }
 
+// このマジックが使用中で、まだ行き先が決まっていないか
+export function inUseOf(state: GameState, pid: PlayerId, cardId: string): boolean {
+    return (state.magicsInUse ?? []).some((e) => e.pid === pid && e.cardId === cardId && e.dest === undefined)
+}
+
 // 使用中のこのマジックの行き先を変える（「このマジックカードは手札に戻る」・場に残るマジック）。使用中でなければ false
 export function redirectMagicInUse(state: GameState, pid: PlayerId, cardId: string, dest: "hand" | "field"): boolean {
     const entry = [...(state.magicsInUse ?? [])].reverse().find((e) => e.pid === pid && e.cardId === cardId && e.dest === undefined)

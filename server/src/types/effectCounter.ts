@@ -75,6 +75,7 @@ export type EffectCounter =
     | { lastVanished: TargetFilter } // 直前の removeCores で消滅待機になった個体のうち絞り込みに合う数（「この効果で消滅したアルティメット1体につき」。今の状態で絞る）
     | { opponentSpirits: TargetFilter } // 絞り込みに合う相手のスピリットの数
     | { ownTrashCards: CardPick } // 自分のトラッシュで pick に合うカードの枚数（26系「自分のトラッシュに系統：「瞳剣」を持つマジックカードが2枚以上あるなら」）
+    | { ownFieldMagics: CardPick } // 自分のフィールドに残っているマジック（field.magics）で pick に合う枚数（「【歌】を持つマジックカードが自分のフィールドにあるとき」。BSC18-025-3）
     | { ownFieldCards: TargetFilter } // 絞り込みに合う自分のスピリットとネクサスの数
     | { ownSpirits: TargetFilter } // 絞り込みに合う自分のスピリットの数（declare の then の中なら declared を書ける）
     | { ownFamily: string | string[] } // 配列＝いずれかの系統でOR（BS10-X02双魚賊神ピスケガレオン：「光導」/「星魂」）
