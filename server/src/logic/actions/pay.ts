@@ -15,7 +15,7 @@ import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, resolve
 import { revertDestroyGroupUsage, revertOncePerTurn } from "../triggers"
 import { isOnceUsed, markOnceUsed } from "../oncePerTurn"
 import { levelStillMet } from "../levelRecheck"
-import { canExhaustNexus, costPayPlan, payCost } from "../EffectModules"
+import { canExhaustNexus, costPayPlan, payAutoPlan } from "../EffectModules"
 import { currentLevel } from "../GameState"
 import { burstTenshoUnpayable } from "../keywords/tensho"
 import { suspend } from "../GameState"
@@ -1049,7 +1049,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
                 fizzle(unpayableLine(sourceName, UNPAYABLE_REASONS.removeCores ?? "コアが足りない"))
                 return
             }
-            payCost(state, owner, need, plan.paySources, 0, plan.soulFromReserve)
+            payAutoPlan(state, owner, need, 0, plan)
             log(state, `${sourceName}：${need}コストを支払った。`)
             tollCovered = true
         }

@@ -1229,12 +1229,10 @@ function doAwaken(
         noteAwaken()
         // 【覚醒】ではソウルコアも動かせる（SOULCORE.md §1）。通常コアで足りない分はソウルコアが移る
         const soulMoves = soulCoreInReserve(player) && count > normalReserveOf(player)
-        player.reserve -= count
-        target.cores += count
-        if (soulMoves) {
-            player.soulCore = { zone: "instance", instanceId: target.instanceId }
-            target.soulCoreOn = true
-        }
+        // moveSoulCore がリザーブ・対象の数値も1個ぶん動かすので、残りの通常コアだけを移す
+        if (soulMoves) moveSoulCore(player, { zone: "instance", instanceId: target.instanceId })
+        player.reserve -= count - (soulMoves ? 1 : 0)
+        target.cores += count - (soulMoves ? 1 : 0)
         checkExhaustOnCoreChange(state, pid, target)
         log(
             state,
@@ -1250,13 +1248,10 @@ function doAwaken(
 
     noteAwaken()
     const soulMoves = soulCoreOnInstance(player, from.instanceId) && count > normalCoresOn(player, from)
-    from.cores -= count
-    target.cores += count
-    if (soulMoves) {
-        player.soulCore = { zone: "instance", instanceId: target.instanceId }
-        delete from.soulCoreOn
-        target.soulCoreOn = true
-    }
+    // moveSoulCore が移動元・対象の数値と写しも動かすので、残りの通常コアだけを移す
+    if (soulMoves) moveSoulCore(player, { zone: "instance", instanceId: target.instanceId }, from)
+    from.cores -= count - (soulMoves ? 1 : 0)
+    target.cores += count - (soulMoves ? 1 : 0)
     checkExhaustOnCoreChange(state, pid, target)
     log(
         state,

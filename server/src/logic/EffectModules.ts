@@ -241,7 +241,7 @@ function tryMeisaiToll(
     if (plan === null) return { category: "meisai", label: "【迷彩】のコストが払えない" }
     if (attempt.probing) return null
     // 非対話（テスト・AI）は通常コアのリザーブ→フィールドの順に自動で払い、足りなければ[ソウルコア]も使う
-    payCost(state, attempt.actorPid, toll.cost, plan.paySources, 0, plan.soulFromReserve)
+    payAutoPlan(state, attempt.actorPid, toll.cost, 0, plan)
     log(state, `${getCard(target.cardId).name}の【迷彩】：${state.players[attempt.actorPid].name}は${toll.cost}コストを支払った。`)
     return null
 }
@@ -948,6 +948,24 @@ export function payCost(
         }
     }
     return placedFromField
+}
+
+// 自動の計画（summonPayPlan 等）でコストと置くコアを払う共通の入口。
+// 計画がリザーブの[ソウルコア]を使うとき、置くコア（maintain）が1個以上あれば
+// コストとしてトラッシュへ送らず維持コアに回す（SOULCORE.md §2。呼び出し側は
+// reserve から maintain - placedFromField - 1 を引き、召喚した個体へ
+// placeSoulCoreOnSummoned で置く）。置くコアが無ければコストとしてトラッシュへ。
+// 戻り値 placedFromField は置くコアのうちフィールドから賄えた数（payCost と同じ）
+export function payAutoPlan(
+    state: GameState,
+    pid: PlayerId,
+    cost: number,
+    maintain: number,
+    plan: { paySources: PaySource[]; soulFromReserve: boolean },
+): { placedFromField: number; soulMaintain: boolean } {
+    const soulMaintain = plan.soulFromReserve && maintain >= 1
+    const placedFromField = payCost(state, pid, cost, plan.paySources, maintain, soulMaintain ? false : plan.soulFromReserve)
+    return { placedFromField, soulMaintain }
 }
 
 export function findSpiritAny(

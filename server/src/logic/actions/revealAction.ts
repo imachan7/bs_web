@@ -11,7 +11,7 @@ import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardPick, EffectAction, GameState, Keyword, PlayerId, PlayerState } from "../../type"
 import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, suspend } from "../GameState"
-import { emitEvent, payCost, fireSummonSequence, fireSummonTrigger, notifyHandGained, requestCardChoice, requestChoice, resolveTensho } from "../EffectModules"
+import { emitEvent, payAutoPlan, payCost, fireSummonSequence, fireSummonTrigger, notifyHandGained, requestCardChoice, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
 import { placeDenial, summonDenial } from "../summonGate"
@@ -312,12 +312,17 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (action.pay !== "cost" && action.placeCores === undefined && hostId === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, action.declinable === true)) return
             if (action.pay === "cost") payVoidToll(state, owner, card)
             const autoPlan = action.pay === "cost" && action.placeCores === undefined && ctx.paySources === undefined ? summonPayPlan(state, owner, cost + maintain) : undefined
-            const placedFromField =
-                action.pay !== "cost"
-                    ? payFreeSummonSurchargeKeeping(state, owner, card, true, maintain) ?? 0
-                    : payCost(state, owner, cost, (action.placeCores === undefined ? ctx.paySources : undefined) ?? autoPlan?.paySources, maintain)
-            // 計画がリザーブのソウルコアを使うなら維持コアとして召喚した個体へ（SOULCORE.md §2）
-            const soulMaintain = autoPlan?.soulFromReserve === true && maintain >= 1
+            let placedFromField = 0
+            let soulMaintain = false
+            if (action.pay !== "cost") {
+                const paid = payFreeSummonSurchargeKeeping(state, owner, card, true, maintain)
+                placedFromField = paid?.placedFromField ?? 0
+                soulMaintain = paid?.soulMaintain ?? false
+            } else if (autoPlan) {
+                ;({ placedFromField, soulMaintain } = payAutoPlan(state, owner, cost, maintain, autoPlan))
+            } else {
+                placedFromField = payCost(state, owner, cost, action.placeCores === undefined ? ctx.paySources : undefined, maintain)
+            }
             player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
             const inst = createSummoned(state, owner, cardId, maintain)
             if (soulMaintain) placeSoulCoreOnSummoned(player, inst)

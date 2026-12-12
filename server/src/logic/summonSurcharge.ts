@@ -4,7 +4,7 @@
 import { summonSurcharge } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import type { CardData, EffectAction, GameState, PlayerId } from "../type"
-import { payCost } from "./EffectModules"
+import { payAutoPlan } from "./EffectModules"
 import { summonPayPlan } from "./summonCores"
 import { getCard, log, suspend } from "./GameState"
 import { normalReserveOf } from "./soulCore"
@@ -49,9 +49,12 @@ function canPayFreeSummonSurchargeBase(state: GameState, pid: PlayerId, cardData
     return summonPayPlan(state, pid, surchargeOwed(state, pid, cardData, batch) + extraNeeded, reserveOnly) !== null
 }
 
-// 余分を払い、置くコア（maintain）のうちフィールドのコアで賄えた数を返す（呼び出し側はリザーブから maintain - 戻り値 を引く）。
-// 払えないときは何も動かさず null。余分が無い・同じ召喚で払済みは 0
-export function payFreeSummonSurchargeKeeping(state: GameState, pid: PlayerId, cardData: CardData, batch: boolean, maintain: number, reserveOnly = false): number | null {
+// 余分を払い、置くコア（maintain）のうちフィールドのコアで賄えた数と、
+// リザーブの[ソウルコア]を維持コアに回すかどうかを返す（呼び出し側はリザーブから
+// maintain - placedFromField - (soulMaintain ? 1 : 0) を引き、soulMaintain なら
+// 召喚した個体へ placeSoulCoreOnSummoned で置く。payAutoPlan と同じ約束）。
+// 払えないときは何も動かさず null
+export function payFreeSummonSurchargeKeeping(state: GameState, pid: PlayerId, cardData: CardData, batch: boolean, maintain: number, reserveOnly = false): { placedFromField: number; soulMaintain: boolean } | null {
     const toll = summonVoidToll(state, cardData)
     if (toll === 0) return payFreeSummonSurchargeBase(state, pid, cardData, batch, maintain, reserveOnly)
     if (!payVoidToll(state, pid, cardData)) return null
@@ -60,16 +63,16 @@ export function payFreeSummonSurchargeKeeping(state: GameState, pid: PlayerId, c
     return placed
 }
 
-function payFreeSummonSurchargeBase(state: GameState, pid: PlayerId, cardData: CardData, batch: boolean, maintain: number, reserveOnly = false): number | null {
+function payFreeSummonSurchargeBase(state: GameState, pid: PlayerId, cardData: CardData, batch: boolean, maintain: number, reserveOnly = false): { placedFromField: number; soulMaintain: boolean } | null {
     const n = surchargeOwed(state, pid, cardData, batch)
-    if (n === 0 && state.players[pid].reserve >= maintain) return 0
+    if (n === 0 && normalReserveOf(state.players[pid]) >= maintain) return { placedFromField: 0, soulMaintain: false }
     const plan = summonPayPlan(state, pid, n + maintain, reserveOnly)
     if (plan === null) return null
-    const placed = payCost(state, pid, n, plan.paySources, maintain, plan.soulFromReserve)
-    if (n === 0) return placed
+    const paid = payAutoPlan(state, pid, n, maintain, plan)
+    if (n === 0) return paid
     if (batch) state.summonSurchargePaid = pid
     log(state, `${state.players[pid].name}：${cardData.name}の召喚に${n}コスト余分に支払った。`)
-    return placed
+    return paid
 }
 
 // 払えたら true（置くコアは考えない。余分が無い・同じ召喚で払済みも true）。払えないときは何も動かさず false

@@ -21,6 +21,7 @@ import {
 import type { CardInstance, GameState, PlayerId} from "./helpers"
 import { moveSoulCore, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance} from "../../server/src/logic/soulCore"
 import { enumerateLegalMoves } from "../../server/src/ai/legalMoves"
+import { applyFushiSummon } from "../../server/src/logic/revive"
 
 const VANILLA = "BS01-002" // ロクケラトプス（コスト1・Lv1維持コア1）
 const PENDRAGON = "BS10-066" // 騎士王蛇ペンドラゴン（召喚時: 相手スピリット1体のコア2個をリザーブへ）
@@ -499,6 +500,22 @@ console.log("=== 場面25: reserveOnly でも 11・12 と同じ（自動では�
     assert(summoned === undefined, "通常コア1個ではコスト2＋維持1を払えない（ソウルコアを自動で使わない）")
     assert(soulCoreInReserve(s.players.p1), "ソウルコアはリザーブに残る")
     checkSoul(s, "場面25")
+}
+
+console.log("=== 場面26: 【不死】（revive）の自動計画でも維持コアはソウルコア ===")
+{
+    // フィールドに通常コア3のスピリット、リザーブはソウルコアだけ。
+    // コスト2はフィールドから払い、維持コア1はリザーブのソウルコアが回る（場面24と同じ形）
+    const s = game("soul26")
+    const payer = put(s, "p1", VANILLA, 3)
+    s.players.p1.reserve = 1
+    s.players.p1.trashCards = [ANGELA]
+    applyFushiSummon(s, { pid: "p1", cardId: ANGELA, trashIndex: 0 })
+    const summoned = s.players.p1.field.spirits.find((sp) => sp.cardId === ANGELA)
+    assert(summoned !== undefined, "【不死】で召喚できた")
+    assert(payer.cores < 3, "フィールドのコアから払った")
+    assert(summoned !== undefined && soulCoreOnInstance(s.players.p1, summoned.instanceId), "維持コアはソウルコア")
+    checkSoul(s, "場面26")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1356）")
