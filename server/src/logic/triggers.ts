@@ -231,7 +231,6 @@ export function fireTrigger(
     wasAttacker?: boolean, // onDestroy：破壊が起きた時点で決めた「この個体がアタッカーだったか」。付与誘発の selfWasAttacker が読む（BS14-032）
     blockedByDirectedTarget?: boolean, // onBlocked：このブロックが指定アタックの指定先によるものか（condition.blockedByDirectedTarget の判定に使う。BS30-X01-2 後半）
     paidWithSoulCore?: boolean, // onSummon：召喚コストの支払いに[ソウルコア]を使った（部品 C）
-    soulPlacedByAwaken?: boolean, // soulCorePlacedOnSelf：【覚醒】で置かれたか（部品 G）
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
     if (!canFireWhileWaiting(selfInstance, event)) return
@@ -446,9 +445,6 @@ export function fireTrigger(
             } else if ("selfSummonedByFushi" in effect.condition) {
                 // BS13-014闇騎士アグラヴェイン：その召喚が【不死】によるものだったときのみ発火
                 if (byFushi !== true) return false
-            } else if ("placedByAwaken" in effect.condition) {
-                // 部品 G：「【覚醒】でこのスピリットに[ソウルコア]が置かれたとき」だけ
-                if (soulPlacedByAwaken !== true) return false
             } else if ("selfDestroyedByOwnEffect" in effect.condition) {
                 const dc = destroyContextOf(selfInstance)
                 const want = effect.condition.selfDestroyedByOwnEffect.sourceFamily

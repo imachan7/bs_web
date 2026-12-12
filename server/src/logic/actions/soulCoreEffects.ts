@@ -2,7 +2,7 @@
 // from（省略＝どこにあっても）→ to（リザーブ／トラッシュ／自分のスピリット・ネクサス1体）。
 // pay の cost にも書ける（「コア2個か、ソウルコア1個」は chooseOne で並べる）。
 // 位置を書き換えるのは soulCore.ts の moveSoulCore だけ。個体へ置いたときは
-// soulCorePlacedOnSelf の誘発（部品 G）とコア増加の誘発を通し、個体から取ったときは
+// soulCorePlaced の出来事（部品 G）とコア増加の誘発を通し、個体から取ったときは
 // コア減少の誘発と、維持コアを下回ったときの消滅を通す。
 import type { ActionRegistry, ActionHandler } from "./types"
 import type { CardInstance, ResolvedTargetFilter } from "../../type"
@@ -16,6 +16,13 @@ import { destroySpirit } from "../removal"
 
 const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
+    // 置かれた原因（部品 G）。pay の cost として払うときは payment（トラッシュ行きでは出来事を出さない）
+    const cause = {
+        by: action.asPayment === true ? ("payment" as const) : ("effect" as const),
+        effectPid: owner,
+        ...(ctx.srcType !== undefined ? { effectType: ctx.srcType } : {}),
+        ...(ctx.srcInstanceId !== undefined ? { effectInstanceId: ctx.srcInstanceId } : {}),
+    }
     const player = state.players[owner]
     const soul = player.soulCore
     if (!moveSoulCoreAllowed(soul, action.from, action.to, self?.instanceId, self)) {
@@ -32,7 +39,7 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
         }
     }
     if (action.to !== "instance") {
-        moveSoulCoreWithTrigger(state, owner, { zone: action.to })
+        moveSoulCoreWithTrigger(state, owner, { zone: action.to }, cause)
         log(state, `${sourceName}：[ソウルコア]を${action.to === "trash" ? "トラッシュ" : "リザーブ"}に置いた。`)
         afterLeave()
         return
@@ -64,7 +71,7 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
         log(state, `${sourceName}：[ソウルコア]を置く対象がいなかった。`)
         return
     }
-    moveSoulCoreWithTrigger(state, owner, { zone: "instance", instanceId: chosen.instanceId })
+    moveSoulCoreWithTrigger(state, owner, { zone: "instance", instanceId: chosen.instanceId }, cause)
     log(state, `${sourceName}：${getCard(chosen.cardId).name}に[ソウルコア]を置いた。`)
     // [ソウルコア]もコアとして置かれたため、コア増加の誘発（夢魔の寝所）を通す
     checkExhaustOnCoreChange(state, owner, chosen)

@@ -142,7 +142,6 @@ export type TriggerEvent =
     | "onLifeReduced" // このスピリットが相手のライフを減らしたとき（アタックでも、このスピリットの効果でも。onLifeDealt の効果版を含む。与える誘発「それが相手のライフを減らした時」用）
     | "onRefreshed" // このスピリットが回復したとき（疲労状態から回復状態になった瞬間。リフレッシュステップ・効果による回復のいずれからも発火。BS07神凰兵フェニックス・ゴレム）
     | "onTenshoTarget" // このスピリットが【転召】の対象（生贄）になったとき（dumpAllCoresTenshoの唯一の解決点から発火。tenshoCoreSubstituteで疲労を選んだ場合も含め必ず発火する。BS08天使オリフィア）
-    | "soulCorePlacedOnSelf" // このスピリット・ネクサスに[ソウルコア]が置かれたとき（部品 G。moveSoulCore の移動先が個体のときに発火。【覚醒】で置かれたかは condition.placedByAwaken で絞る）
 
  // 自分のスピリットがキーワードラベルを持つ起動効果（kind:"activated"+effect.keyword）を
     // **解決したとき**（doActivateAbility のコスト支払い・効果解決が済んだ後から発火。不発・選択待ちに入った

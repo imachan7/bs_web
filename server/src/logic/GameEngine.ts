@@ -1135,7 +1135,7 @@ function doSwapSoulCore(
     )
     checkExhaustOnCoreChange(state, pid, from)
     checkExhaustOnCoreChange(state, pid, to)
-    fireSoulCorePlaced(state, pid, to, false)
+    fireSoulCorePlaced(state, pid, { zone: "instance", instanceId: to.instanceId }, { by: "manual" })
     return null
 }
 
@@ -1162,7 +1162,7 @@ function doMoveCore(
             log(state, `${player.name}はリザーブの[ソウルコア]を${getCard(inst.cardId).name}に置いた。`)
             // ソウルコアでも「コアを増やした」誘発は発火する（コアとして置かれたため）
             if (spirit) checkExhaustOnCoreChange(state, pid, spirit)
-            fireSoulCorePlaced(state, pid, inst, false)
+            fireSoulCorePlaced(state, pid, { zone: "instance", instanceId: inst.instanceId }, { by: "manual" })
         } else {
             moveSoulCore(player, { zone: "reserve" })
             log(state, `${player.name}は${getCard(inst.cardId).name}の[ソウルコア]をリザーブへ戻した。`)
@@ -1243,7 +1243,7 @@ function doAwaken(
             `【覚醒】${player.name}はリザーブから${getCard(target.cardId).name}へコア${count}個を移した。`,
         )
         refreshOnSuperAwaken(state, pid, target)
-        if (soulMoves) fireSoulCorePlaced(state, pid, target, true)
+        if (soulMoves) fireSoulCorePlaced(state, pid, { zone: "instance", instanceId: target.instanceId }, { by: "awaken" })
         passFlashPriority(state, pid)
         return null
     }
@@ -1264,7 +1264,7 @@ function doAwaken(
     )
     refreshOnSuperAwaken(state, pid, target)
     afterManualCoreRemoval(state, pid, from, `${getCard(from.cardId).name}は維持コアを下回ったため消滅した。`)
-    if (soulMoves) fireSoulCorePlaced(state, pid, target, true)
+    if (soulMoves) fireSoulCorePlaced(state, pid, { zone: "instance", instanceId: target.instanceId }, { by: "awaken" })
     passFlashPriority(state, pid)
     return null
 }

@@ -4,7 +4,7 @@
 //   C paidWithSoulCore（召喚の発動確認・マジックの対象選択をまたいでも消えない）
 //   D moveSoulCore（reserve／trash／instance・pay の cost・デメリット・chooseActionMode）
 //   E soulCoreIn {whose, zone}
-//   G soulCorePlacedOnSelf（効果で置いたとき／【覚醒】で置いたときの絞り込み）
+//   G soulCorePlaced（【覚醒】でこのスピリット／別の自分のスピリット・効果でトラッシュ・支払いでトラッシュ）
 import { act, assert, createGame, createInstance, enableSoulCore, fireTrigger, getCard, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
 import { checkAuraCondition, matchesTarget } from "../../shared/rules"
 import { moveSoulCore } from "../../server/src/logic/soulCore"
@@ -167,39 +167,46 @@ console.log("=== E. soulCoreIn {whose, zone} ===")
     assert(s.players.p1.hand.length === 1, "相手のトラッシュにあるとき if が引く")
 }
 
-console.log("=== G. soulCorePlacedOnSelf ===")
+console.log("=== G. soulCorePlaced ===")
 {
-    const s = game("1359g")
-    const me = put(s, "p1", VANILLA, 1)
-    const effects = getCard(VANILLA).effects as unknown as object[]
-    effects.push({ id: "t-g", kind: "triggered", trigger: "soulCorePlacedOnSelf", levels: [1, 2, 3], optional: false, action: { type: "draw", count: 1 } })
+    // 場面1・2：【覚醒】でこのスピリット（selfOnly）と、別の自分のスピリット（subjectSide own）
+    const s = game("1359g", true)
+    const awakener = put(s, "p1", AWAKENER, 1)
+    const watcher = put(s, "p1", VANILLA, 2)
+    const source = put(s, "p1", "BS01-001", 3)
+    moveSoulCore(s.players.p1, { zone: "instance", instanceId: source.instanceId })
+    const effectsA = getCard(AWAKENER).effects as unknown as object[]
+    const effectsW = getCard(VANILLA).effects as unknown as object[]
+    effectsA.push({ id: "t-g1", kind: "fieldEvent", event: "soulCorePlaced", levels: [1, 2, 3], selfOnly: true, soulCorePlacedBy: "awaken", action: { type: "draw", count: 1 } })
+    effectsW.push({ id: "t-g2", kind: "fieldEvent", event: "soulCorePlaced", levels: [1, 2, 3], subjectSide: "own", subjectFilter: { kinds: ["spirit"] }, soulCorePlacedBy: "awaken", selfMode: "source", action: { type: "draw", count: 1 } })
     try {
-        resolveAction(s, "p1", me, { type: "moveSoulCore", from: "reserve", to: "instance", target: "self" } as never)
-        assert(s.players.p1.hand.length === 1, "効果で置かれたら誘発して引く")
-        resolveAction(s, "p1", me, { type: "moveSoulCore", from: "self", to: "reserve" } as never)
-        assert(s.players.p1.hand.length === 1, "リザーブへ戻しても誘発しない")
-    } finally {
-        effects.pop()
-    }
-    // placedByAwaken：効果で置いても発揮せず、【覚醒】で置いたときだけ発揮する
-    const s2 = game("1359g2", true)
-    const awakener = put(s2, "p1", AWAKENER, 1)
-    const source = put(s2, "p1", VANILLA, 3)
-    moveSoulCore(s2.players.p1, { zone: "instance", instanceId: source.instanceId })
-    const effects2 = getCard(AWAKENER).effects as unknown as object[]
-    effects2.push({ id: "t-g2", kind: "triggered", trigger: "soulCorePlacedOnSelf", levels: [1, 2, 3], optional: false, condition: { placedByAwaken: true }, action: { type: "draw", count: 1 } })
-    try {
-        resolveAction(s2, "p1", awakener, { type: "moveSoulCore", from: "field", to: "instance", target: "self" } as never)
-        assert(s2.players.p1.hand.length === 0, "効果で置かれたときは placedByAwaken が発揮しない")
-        resolveAction(s2, "p1", awakener, { type: "moveSoulCore", from: "self", to: "instance", filter: {} } as never)
-        // ソウルコアを source へ戻してから覚醒で移す（通常コア0個ぶん＝ソウルコアが移る形にする）
-        moveSoulCore(s2.players.p1, { zone: "instance", instanceId: source.instanceId })
+        // 効果で置いても、【覚醒】でないのでどちらも発揮しない
+        resolveAction(s, "p1", awakener, { type: "moveSoulCore", from: "field", to: "instance", target: "self" } as never)
+        assert(s.players.p1.hand.length === 0, "効果で置かれたときは【覚醒】限定の誘発は発揮しない")
+        moveSoulCore(s.players.p1, { zone: "instance", instanceId: source.instanceId })
         source.cores = 1
-        s2.phase = "attack"
-        assert(act(s2, "p1", { type: "attack", instanceId: awakener.instanceId }) === null, "アタックしてフラッシュへ")
-        assert(act(s2, "p2", { type: "pass" }) === null, "防御側がパス")
-        assert(act(s2, "p1", { type: "awaken", instanceId: awakener.instanceId, fromInstanceId: source.instanceId, count: 1 }) === null, "覚醒でコアを移す")
-        assert(s2.players.p1.soulCore?.zone === "instance" && s2.players.p1.hand.length === 1, "【覚醒】で置かれたら placedByAwaken が発揮して引く")
+        s.phase = "attack"
+        assert(act(s, "p1", { type: "attack", instanceId: awakener.instanceId }) === null, "アタックしてフラッシュへ")
+        assert(act(s, "p2", { type: "pass" }) === null, "防御側がパス")
+        assert(act(s, "p1", { type: "awaken", instanceId: awakener.instanceId, fromInstanceId: source.instanceId, count: 1 }) === null, "覚醒でコアを移す")
+        while (s.pendingChoice?.options) assert(act(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options[0]! }) === null, "同時発揮の順番を選ぶ")
+        assert(s.players.p1.soulCore?.zone === "instance" && s.players.p1.hand.length === 2, "【覚醒】でこのスピリットに置かれたら selfOnly が、別の自分のスピリットに置かれたら subjectSide own が発揮して引く")
+        assert(watcher.cores === 2, "見ている側の個体は変わらない")
+    } finally {
+        effectsA.pop()
+        effectsW.pop()
+    }
+    // 場面3・4：自分のスピリットの効果で自分のトラッシュ（動く）／支払いでトラッシュ（動かない）
+    const s2 = game("1359g2")
+    const me = put(s2, "p1", VANILLA, 2)
+    const effects2 = getCard(VANILLA).effects as unknown as object[]
+    effects2.push({ id: "t-g3", kind: "fieldEvent", event: "soulCorePlaced", levels: [1, 2, 3], subjectSide: "own", soulCorePlacedTo: "trash", causedByOwnEffect: "spirit", selfMode: "source", action: { type: "draw", count: 1 } })
+    try {
+        resolveAction(s2, "p1", me, { type: "moveSoulCore", from: "reserve", to: "trash" } as never)
+        assert(s2.players.p1.soulCore?.zone === "trash" && s2.players.p1.hand.length === 1, "自分のスピリットの効果でトラッシュに置かれたら発揮して引く")
+        moveSoulCore(s2.players.p1, { zone: "reserve" })
+        resolveAction(s2, "p1", me, { type: "pay", cost: { type: "moveSoulCore", from: "reserve", to: "trash" }, then: { type: "draw", count: 1 } } as never)
+        assert(s2.players.p1.soulCore?.zone === "trash" && s2.players.p1.hand.length === 2, "支払いでトラッシュへ送っても発揮しない（then の1枚だけ）")
     } finally {
         effects2.pop()
     }

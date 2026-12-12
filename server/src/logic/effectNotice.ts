@@ -66,6 +66,7 @@ const FIELD_EVENT: Record<string, RegExp> = {
     ownSpiritReturned: /手札|デッキ/,
     anySpiritReturnedToHand: /手札/,
     coresGainedFromVoid: /ボイド/,
+    soulCorePlaced: /ソウルコア/,
 }
 
 const STEP_WORD: Record<string, string> = { start: "スタート", draw: "ドロー", refresh: "リフレッシュ", main: "メイン", attack: "アタック", end: "エンド", core: "コア" }

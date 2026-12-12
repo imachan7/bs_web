@@ -242,6 +242,11 @@ export function fireFieldEventTriggers(
         // event: "ownLifeLost" 限定：noOwnBurst 付きの placeCores（BS21_PLAN §3 N14）で減ったライフか。
         // その減少をきっかけにしたバーストの発動確認は、ライフが減った本人に対しては出さない
         lifeLossByNoOwnBurst?: boolean
+        // event: "soulCorePlaced" 限定：[ソウルコア]の持ち主・置き先・原因（部品 G）。
+        // subjectSide は持ち主で判定し、効果の持ち主・種別は causePid／causeType、発生源個体は sourceInstanceId で運ぶ
+        soulCoreOwnerPid?: PlayerId
+        soulCoreTo?: "instance" | "reserve" | "trash"
+        soulCoreBy?: "awaken" | "effect" | "manual" | "payment"
         // ネクサスの破壊の列：この instanceId が解決時に破壊待機状態でなければ発揮しない（「残す／戻す」が先に解決したとき。#553）。
         // スピリットの破壊は selfOverride から求める
         pendingDestructionOf?: string
@@ -368,10 +373,11 @@ export function fireFieldEventTriggers(
                 if (!partner || !battlePartnerMatchesKinds(partner.inst)) continue
             }
             // コア増加イベントの主体は「コアが増えた側」（selfOverride を持たない）
-            const gainerEvent = event === "coresGainedFromVoid" || event === "lifeCorePlaced"
+            const gainerEvent = event === "coresGainedFromVoid" || event === "lifeCorePlaced" || event === "soulCorePlaced"
             if (gainerEvent) {
-                if (effect.subjectSide === "own" && eventInfo?.gainerPid !== pid) continue
-                if (effect.subjectSide === "opponent" && eventInfo?.gainerPid === pid) continue
+                const subjectPid = event === "soulCorePlaced" ? eventInfo?.soulCoreOwnerPid : eventInfo?.gainerPid
+                if (effect.subjectSide === "own" && subjectPid !== pid) continue
+                if (effect.subjectSide === "opponent" && subjectPid === pid) continue
             } else if (effect.subjectSide === "own" && selfOverride?.pid !== pid) continue
             if (
                 !gainerEvent &&
@@ -508,6 +514,9 @@ export function fireFieldEventTriggers(
             // 「相手の〜の効果で増えたとき」：効果の持ち主が発生源の持ち主でないことも見る
             if (event === "coresGainedFromVoid" && effect.opponentEffectSourceTypes && eventInfo?.causePid === pid) continue
             if (effect.exhaustedBy !== undefined && eventInfo?.cause !== effect.exhaustedBy) continue
+            // soulCorePlaced の置き先・原因の絞り込み（部品 G）
+            if (effect.soulCorePlacedTo !== undefined && eventInfo?.soulCoreTo !== effect.soulCorePlacedTo) continue
+            if (effect.soulCorePlacedBy !== undefined && eventInfo?.soulCoreBy !== effect.soulCorePlacedBy) continue
             if (effect.causedByOpponent && !(eventInfo?.causePid !== undefined && eventInfo.causePid !== pid)) continue
             if (effect.causedByOwnEffect !== undefined) {
                 if (eventInfo?.causePid !== pid || eventInfo.causeType === undefined) continue
