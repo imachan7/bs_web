@@ -79,9 +79,12 @@ console.log("=== 3. 効果の召喚で置くコアを、味方を消滅させて
     act(s, "p1", { type: "resolveChoice", option: yes })
     const pc: any = s.pendingChoice
     assert(pc?.effectCostPay?.keepByOption?.includes(3), `前提：サーバーは味方を消滅させて3個置く選択肢も出す（${JSON.stringify(pc?.options)}）`)
-    const opts = enumerateLegalMoves(s, "p1").map((m: any) => m.action.option)
+    // 【不死】のコスト支払いは断れる（#1118）ので合法手に skip（option なし）が入る。比べるのは skip を除いた選択肢だけ
+    const moves = enumerateLegalMoves(s, "p1").filter((m: any) => m.action.option != null)
+    const opts = moves.map((m: any) => m.action.option)
     assert(JSON.stringify(opts) === JSON.stringify(["コア1個（Lv1）", "コア2個（Lv1）"]), `AI の候補は消滅させない2個まで（${JSON.stringify(opts)}）`)
-    act(s, "p1", enumerateLegalMoves(s, "p1").at(-1)!.action as any)
+    act(s, "p1", moves.at(-1)!.action as any)
+    assert(s.players.p1.field.spirits.some((x) => x.cardId === BELD), "ベルドゴールが場に出た")
     assert(s.players.p1.field.spirits.some((x) => x.instanceId === ally.instanceId), "味方のロクケラトプスは場に残る")
 }
 

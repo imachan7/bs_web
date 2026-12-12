@@ -979,7 +979,9 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             return
         }
     }
-    // 確認で「発動する」を押した後の不発は、発動した扱い（【相手の『召喚時』発揮後】が反応する。2026-10-03 ユーザー確認）
+    // 確認で「発動する」を押した後の不発は、発動した扱い（【相手の『召喚時』発揮後】が反応する。2026-10-03 ユーザー確認）。
+    // ただし支払い待ちを断ったとき（#1118）は発動しなかった扱いに戻すので、付ける前の値を控える
+    const summonWasResolved = self ? state.summonEffectSources?.find((src) => src.instanceId === self.instanceId)?.resolved : undefined
     if (action.confirmed && self) markSummonEffectResolved(state, self)
     // 税（effectTax.ts）の確認文・不発ログは、税の発生源と、効果を止められるカードの名前で出す
     const unpaidLine = (reason: string): string =>
@@ -1032,6 +1034,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         tollCovered = true
     }
     const assist = isReserveToll(cost) ? effectCostDiscountNexus(state, owner, ctx.sourceCardId) : null
+    let assistExhaustedId: string | undefined
     if (assist && isReserveToll(cost)) {
         if (ctx.chosenOption === undefined && state.interactiveTargets) {
             requestChoice(state, owner, `${sourceName}：${getCard(assist.nexus.cardId).name}を疲労させて${assist.amount}コスト支払ったものとして扱いますか？`, [], false, { ...action, confirmed: true }, self, "option", ["疲労して肩代わりする", "しない"])
@@ -1039,6 +1042,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         }
         if (ctx.chosenOption === undefined || ctx.chosenOption === "疲労して肩代わりする") {
             exhaustNexus(state, owner, assist.nexus, owner, srcType)
+            assistExhaustedId = assist.nexus.instanceId
             log(state, `${getCard(assist.nexus.cardId).name}を疲労させ、${assist.amount}コスト支払ったものとして扱った。`)
             // 肩代わりで0コストになったら払わない
             const left = cost.count - assist.amount
@@ -1062,11 +1066,23 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
                 candidates: [],
                 prompt: `${sourceName}：${need}コストを支払ってください`,
                 options: ["支払う"],
-                optional: false,
+                optional: true,
+                skipLabel: "発動しない",
                 action: action.then,
                 selfInstanceId: self ? self.instanceId : null,
                 effectSource: { ...(srcType !== undefined ? { type: srcType } : {}), ...(srcColors !== undefined ? { colors: [...srcColors] } : {}) },
-                effectCostPay: { pid: owner, need, sourceCardId, ...(eventTargetId !== undefined ? { targetInstanceId: eventTargetId } : {}) },
+                effectCostPay: {
+                    pid: owner,
+                    need,
+                    sourceCardId,
+                    ...(eventTargetId !== undefined ? { targetInstanceId: eventTargetId } : {}),
+                    decline: {
+                        ...(action.onceRevert ? { revertOnce: action.onceRevert } : {}),
+                        ...(action.limitByKeyword === "kyoshu" && self ? { kyoshu: { instanceId: self.instanceId, used: kyoshuUsed } } : {}),
+                        ...(assistExhaustedId !== undefined ? { assistNexusInstanceId: assistExhaustedId } : {}),
+                        ...(action.confirmed && self && !summonWasResolved ? { restoreSummonEffectInstanceId: self.instanceId } : {}),
+                    },
+                },
             })
             return
         }

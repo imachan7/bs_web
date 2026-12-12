@@ -433,5 +433,5 @@ export function applyProvocationUse(state: GameState, entry: NonNullable<Pending
     player.hand.splice(handIndex, 1)
     log(state, `${player.name}は${card.name}を使用した。（コスト${cost}）`)
     // 支払い（対話ではどのコアから払うかを聞く）の後、通常の使用と同じ手続き（使用回数の記録・無効化・使用時の誘発・使用中の扱い）で解決する（#525）
-    payMagicCostThenResolve(state, entry.pid, card.cardId, cost, { type: "useMagicCard", cardId: card.cardId, timing: "flash", paidCost: true })
+    payMagicCostThenResolve(state, entry.pid, card.cardId, cost, { type: "useMagicCard", cardId: card.cardId, timing: "flash", paidCost: true }, { decline: { magicReturn: { cardId: card.cardId, to: "hand" } } })
 }

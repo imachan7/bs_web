@@ -1800,12 +1800,11 @@ function doActivateAbility(
         if (prevFlash) state.flashEffect = true
         else delete state.flashEffect
     }
-    if (effect.oncePerTurn && cancelable) {
-        if (state.effectFizzled) {
-            revertActivatedUse(state, inst, effectId)
-        } else if (state.pendingChoice) {
-            state.pendingChoice.revertActivated = { instanceId, effectId }
-        }
+    if (effect.oncePerTurn && cancelable && state.effectFizzled) {
+        revertActivatedUse(state, inst, effectId)
+    } else if (effect.oncePerTurn && state.pendingChoice && (cancelable || (state.pendingChoice.effectCostPay && state.pendingChoice.optional === true))) {
+        // 効果コストの支払い待ちを断ったときも「ターンに1回」を戻す（#1118）
+        state.pendingChoice.revertActivated = { instanceId, effectId }
     }
     // キーワードラベルを持つ起動効果の解決後に発火（FieldEvent "ownKeywordActivated"）。不発・選択待ちに入った場合は発火しない（選択待ちから再開した解決とキャンセル経路も発火しない簡略化）
     if (effect.keyword !== undefined && !state.effectFizzled && !state.pendingChoice) {

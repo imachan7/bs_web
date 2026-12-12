@@ -68,7 +68,7 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
         const viaMajutsu = getCard(self.cardId).effects.some((e) => e.kind === "activated" && e.keyword === "majutsu")
         const resume = { type: "useMagicCard" as const, cardId, timing, paidCost: false, ...(viaMajutsu ? { usedVia: "majutsu" as const } : {}) }
         // 余分を払えないカードは候補に出していない（matchesFilter）
-        if (payMagicFreeUseSurcharge(state, owner, cardData, resume) === "paid") useMagicByEffect(state, owner, cardId, timing, false, resume.usedVia)
+        if (payMagicFreeUseSurcharge(state, owner, cardData, resume, { magicReturn: { cardId, to: zone }, magicFreeUseInstanceId: self.instanceId }) === "paid") useMagicByEffect(state, owner, cardId, timing, false, resume.usedVia)
     }
 
     if (chosenOption !== undefined) {

@@ -196,8 +196,11 @@ function tryBurstThenPay(
         if (state.pendingChoice) state.pendingChoice.burstThenPay = { pid, cost, cardId, timing: thenPay, ...(drawn !== undefined ? { drawn } : {}) }
         return
     }
-    announceBurstMagicEffect(state, pid, cardId, thenPay)
-    payMagicCostThenResolve(state, pid, cardId, cost, entry.action, drawn, "burst")
+    payMagicCostThenResolve(state, pid, cardId, cost, entry.action, {
+        drawnSeed: drawn,
+        usedVia: "burst",
+        announceBurstMagicEffect: { pid, cardId, timing: thenPay },
+    })
 }
 
 // burstMagicFreeEffect持ち（BS16-070）の分岐：「コストを払ってthenPay」「無償でメイン」「無償でフラッシュ」
@@ -231,8 +234,11 @@ function tryBurstMagicFreeOrThenPay(
         if (flashEntry) return resolveFree(flashEntry)
         if (mainEntry) return resolveFree(mainEntry)
         if (canPay && payEntry) {
-            announceBurstMagicEffect(state, pid, cardId, payEntry.timing as "main" | "flash")
-            payMagicCostThenResolve(state, pid, cardId, payCost, payEntry.action, drawn, "burst")
+            payMagicCostThenResolve(state, pid, cardId, payCost, payEntry.action, {
+                drawnSeed: drawn,
+                usedVia: "burst",
+                announceBurstMagicEffect: { pid, cardId, timing: payEntry.timing as "main" | "flash" },
+            })
         }
         return
     }

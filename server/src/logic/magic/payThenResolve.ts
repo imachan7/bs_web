@@ -1,10 +1,11 @@
 // 「コストを支払って、このマジックの効果を発揮する」の支払いと解決。バーストの thenPay（2026-11-11 の報告）と、
 // プロボケイションの相手のメインステップ終了時の使用（#513）が使う。
 // 断りのない「コストを支払う」なので、リザーブだけでなくスピリットのコアからも払える（COST_MODEL §12）
-import type { EffectAction, GameState, PlayerId } from "../../type"
+import type { CostPayDecline, EffectAction, GameState, PlayerId } from "../../type"
 import { getCard, log } from "../GameState"
 import { costPayPlan, payAutoPlan, resolveAction } from "../EffectModules"
 import { askCostPay } from "../summonSurcharge"
+import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
 import { markPayConfirmed } from "../actions/pay"
 import { magicEffectiveColors } from "../../../../shared/cost"
 import { randomId } from "../../../../shared/randomId"
@@ -25,7 +26,15 @@ export function canPayMagicCost(state: GameState, pid: PlayerId, cost: number): 
 // askCostPay の待ちをまたいでも state に置いてあるので残る。0枚のときは種を置かない
 // usedVia：使用経路（バーストの thenPay は "burst"）。resolveMagic を通らないので state.magicUsedVia には載らない。
 // resolveAction の ctx に載せて運び、支払い待ち（effectCostPay）を挟むときは pendingChoice.effectSource に写して再開時に渡し直す（BS29-078。F11）
-export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId: string, cost: number, action: EffectAction, drawnSeed?: number, usedVia?: string): void {
+export interface PayThenResolveOptions {
+    drawnSeed?: number | undefined
+    usedVia?: string
+    decline?: CostPayDecline // 支払い待ちを断ったときの後始末（#1118。手札から出したマジックを戻す等）
+    announceBurstMagicEffect?: { pid: PlayerId; cardId: string; timing: "main" | "flash" } // 発揮通知は払えた時点で出す
+}
+
+export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId: string, cost: number, action: EffectAction, opts: PayThenResolveOptions = {}): void {
+    const { drawnSeed, usedVia } = opts
     const card = getCard(cardId)
     const plan = costPayPlan(state, pid, cost)
     if (plan === null) {
@@ -34,17 +43,24 @@ export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId:
     }
     const colors = magicEffectiveColors(state, pid, card)
     const run = markPayConfirmed(action)
+    let seedEffectId: string | undefined
     if (drawnSeed !== undefined && drawnSeed > 0) {
-        const seedEffectId = state.currentEffectSource?.effectId ?? randomId()
+        seedEffectId = state.currentEffectSource?.effectId ?? randomId()
         if (state.currentEffectSource === undefined) state.resumeEffectId = seedEffectId
         const byEffect = (state.effectDrawnByUse ??= { drawnByEffect: {} }).drawnByEffect
         byEffect[seedEffectId] = { [pid]: drawnSeed }
     }
-    if (askCostPay(state, pid, cost, 0, `${card.name}：コスト${String(cost)}を支払ってください`, cardId, run)) {
+    const decline: CostPayDecline = { ...opts.decline, ...(seedEffectId !== undefined ? { drawnSeedEffectId: seedEffectId } : {}) }
+    if (askCostPay(state, pid, cost, 0, `${card.name}：コスト${String(cost)}を支払ってください`, cardId, run, {
+        declineLabel: "発動しない",
+        decline,
+        announceBurstMagicEffect: opts.announceBurstMagicEffect,
+    })) {
         state.pendingChoice!.effectSource = { type: "magic", colors, ...(usedVia !== undefined ? { usedVia } : {}) }
         return
     }
     payAutoPlan(state, pid, cost, 0, plan)
+    if (opts.announceBurstMagicEffect) announceBurstMagicEffect(state, opts.announceBurstMagicEffect.pid, opts.announceBurstMagicEffect.cardId, opts.announceBurstMagicEffect.timing)
     log(state, `${state.players[pid].name}は${card.name}のコスト${String(cost)}を支払った。`)
     resolveAction(state, pid, null, run, undefined, colors, "magic", undefined, undefined, cardId, undefined, undefined, undefined, usedVia)
 }
