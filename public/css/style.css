@@ -2259,6 +2259,10 @@ button:active {
 #choice-options .pay-hint { color: #b8b8b8; font-size: 12px; }
 /* バーストのあとにコストを払って発揮するかの確認で、発揮する効果の中身（renderer.ts） */
 #choice-options .choice-effect-text { grid-column: 1 / -1; flex-basis: 100%; font-size: 12px; line-height: 1.5; color: var(--text-main); white-space: pre-wrap; text-align: left; padding: 4px 2px; }
+/* 手札のマジックを使う前の確認欄の見出し（カード名と軽減後コスト） */
+#choice-options .magic-confirm-head { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 2px; padding: 2px 2px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.14); text-align: left; }
+#choice-options .magic-confirm-name { font-size: 13px; font-weight: 700; color: var(--text-main); }
+#choice-options .magic-confirm-cost { font-size: 12px; color: #ffd97a; font-variant-numeric: tabular-nums; }
 #choice-options .pay-field-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 #choice-options .pay-field-row > button { flex: none; width: 32px; min-width: 0; padding: 4px 0; }
 #choice-options .pay-warn { color: #ffb347; font-size: 12px; }

@@ -188,8 +188,8 @@ export interface UiState {
     // 起動能力が複数発動可能な合体スピリットで「起動」を押したときの選択モード（#772）。
     // 対象はホストの instanceId。候補は表示のたびに activatableAbilities で引き直す
     abilitySelect: { hostInstanceId: string } | null
-    // メインステップでマジックのメイン効果／フラッシュ効果を選ぶモードと、選んだ結果（castMagic を送るときに付ける）
-    magicTimingSelect: { handIndex: number; cardId: string } | null
+    // 手札のマジックを使う前の確認待ち（メイン＋フラッシュ両方使えるときはタイミング選択も同じ欄にまとめる）
+    magicConfirm: { handIndex: number; cardId: string; choosable: boolean; inFlash: boolean } | null
     magicTiming: "main" | "flash" | null
     // [ソウルコア]の1:1交換モード（メインステップ・§1.4）: fromInstanceId＝[ソウルコア]が載った自分の個体。
     // 次にクリックした通常コア1個以上の自分の個体と交換する
@@ -954,11 +954,11 @@ export function render(view: GameView, ui: UiState): void {
     )
     show("btn-pass", inFlash && !pendingChoiceActive)
     const anyMode =
-        ui.targeting !== null || ui.awakenTarget !== null || ui.paying !== null || ui.directedAttack !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.combineBrave !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.magicTimingSelect !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null
+        ui.targeting !== null || ui.awakenTarget !== null || ui.paying !== null || ui.directedAttack !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.combineBrave !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.magicConfirm !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null
     // 効果による召喚・配置の支払いのシートでは「対象選択をやめる」を出さない（押しても置く数の選択に戻るだけで、「召喚しない」と紛らわしい。#745）。
-    // ui.burstResetConfirm（「いいえ」）・ui.abilitySelect（「やめる」）も選択肢の中に断るボタンがあるため二重に出さない
+    // ui.burstResetConfirm（「いいえ」）・ui.abilitySelect（「やめる」）・ui.magicConfirm（「やめる」）も選択肢の中に断るボタンがあるため二重に出さない
     const inEffectSummonSheet = effectSummonSheet(view, ui.paying)
-    const hasInlineCancel = inEffectSummonSheet || ui.burstResetConfirm !== null || ui.abilitySelect !== null
+    const hasInlineCancel = inEffectSummonSheet || ui.burstResetConfirm !== null || ui.abilitySelect !== null || ui.magicConfirm !== null
     show("btn-cancel-target", anyMode && !hasInlineCancel)
     $("btn-cancel-target").textContent = ui.combineBrave !== null ? (ui.combineBrave.exchange ? "交換をやめる" : "合体をやめる") : "対象選択をやめる"
     // 支払いモードで、これ以上コアを足さなくても成立するときに出す確定ボタン。
@@ -1080,14 +1080,44 @@ export function render(view: GameView, ui: UiState): void {
             choiceOptionsEl.appendChild(b)
         }
         show("choice-options", true)
-    } else if (ui.magicTimingSelect) {
-        const main = document.createElement("button")
-        main.dataset.magictiming = "main"
-        main.textContent = "メイン効果を使う"
-        const flash = document.createElement("button")
-        flash.dataset.magictiming = "flash"
-        flash.textContent = "フラッシュ効果を使う"
-        choiceOptionsEl.append(main, flash)
+    } else if (ui.magicConfirm) {
+        const card = master(ui.magicConfirm.cardId)
+        const cost = effectiveCost(view, view.you, card)
+        const head = document.createElement("div")
+        head.className = "magic-confirm-head"
+        const title = document.createElement("div")
+        title.className = "magic-confirm-name"
+        title.textContent = card.name
+        const costEl = document.createElement("div")
+        costEl.className = "magic-confirm-cost"
+        costEl.textContent = cost < card.cost ? `コスト ${String(cost)}（軽減後・元 ${String(card.cost)}）` : `コスト ${String(cost)}`
+        head.append(title, costEl)
+        choiceOptionsEl.appendChild(head)
+        if (ui.magicConfirm.choosable) {
+            const main = document.createElement("button")
+            main.dataset.magicConfirm = "main"
+            main.dataset.btnRole = "primary"
+            main.textContent = "メイン効果を使う"
+            const flash = document.createElement("button")
+            flash.dataset.magicConfirm = "flash"
+            flash.dataset.btnRole = "primary"
+            flash.textContent = "フラッシュ効果を使う"
+            const cancel = document.createElement("button")
+            cancel.dataset.magicConfirm = "cancel"
+            cancel.dataset.btnRole = "ghost"
+            cancel.textContent = "やめる"
+            choiceOptionsEl.append(main, flash, cancel)
+        } else {
+            const use = document.createElement("button")
+            use.dataset.magicConfirm = "use"
+            use.dataset.btnRole = "primary"
+            use.textContent = "使う"
+            const cancel = document.createElement("button")
+            cancel.dataset.magicConfirm = "cancel"
+            cancel.dataset.btnRole = "ghost"
+            cancel.textContent = "やめる"
+            choiceOptionsEl.append(use, cancel)
+        }
         show("choice-options", true)
     } else if (ui.abilitySelect) {
         // 起動能力が複数ある合体スピリット：発生源ごとに1ボタン（#772）
@@ -1321,8 +1351,12 @@ export function render(view: GameView, ui: UiState): void {
                 : "⚔️ 指定アタック: アタック対象の相手スピリットを選択（またはプレイヤーへアタック）"
     } else if (ui.soulSwapSelect !== null) {
         $("targeting-info").textContent = "🔄 [ソウルコア]交換: 交換相手の自分のスピリット/ネクサスを選んでください（通常コア1個以上が必要）"
-    } else if (ui.magicTimingSelect) {
-        $("targeting-info").textContent = `${master(ui.magicTimingSelect.cardId).name}：メイン効果とフラッシュ効果のどちらを使うか選んでください`
+    } else if (ui.magicConfirm) {
+        const card = master(ui.magicConfirm.cardId)
+        const cost = effectiveCost(view, view.you, card)
+        $("targeting-info").textContent = ui.magicConfirm.choosable
+            ? `${card.name}（コスト${String(cost)}）：メイン効果とフラッシュ効果のどちらを使うか選んでください`
+            : `${card.name}（コスト${String(cost)}）を使いますか？`
     } else if (ui.abilitySelect) {
         $("targeting-info").textContent = "起動：使う効果を選んでください"
     } else if (ui.soulCoreOnlySelect) {
