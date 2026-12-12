@@ -542,11 +542,11 @@ export function applyFushiSummon(
             return
         }
         const resume = { type: "trashSummonPaidInternal", via: freeNexus ? "fushiFree" : "fushi", cardId: info.cardId, trashIndex: index, ...(freeNexus ? { freeNexusInstanceId: freeNexus.instanceId } : {}) } as const
-        const asked = askSummonCores(state, info.pid, card, cost, resume, freeNexus !== undefined)
+        const asked = askSummonCores(state, info.pid, card, cost, resume, freeNexus !== undefined, false, true)
             ? true
             : freeNexus
-            ? askSurchargePay(state, info.pid, card, false, maintain, resume)
-            : askCostPay(state, info.pid, cost, maintain, `【不死】${card.name}：${cost}コストを支払ってください`, info.cardId, resume)
+            ? askSurchargePay(state, info.pid, card, false, maintain, resume, { declinable: true })
+            : askCostPay(state, info.pid, cost, maintain, `【不死】${card.name}：${cost}コストを支払ってください`, info.cardId, resume, { declineLabel: "発動しない" })
         if (asked) return
     }
     if (takeFromTrash(state, info.pid, index, "effect") === null) return
@@ -645,8 +645,8 @@ export function applySpiritMillFreeSummon(
     const resume = { type: "trashSummonPaidInternal", via: "mill", cardId: info.cardId, trashIndex: index } as const
     if (!prepaid) {
         const owed = surchargeOwed(state, info.pid, card, false)
-        if (askSummonCores(state, info.pid, card, owed, resume, owed > 0)) return
-        if (askSurchargePay(state, info.pid, card, false, maintain + summonVoidToll(state, card), resume)) return
+        if (askSummonCores(state, info.pid, card, owed, resume, owed > 0, false, true)) return
+        if (askSurchargePay(state, info.pid, card, false, maintain + summonVoidToll(state, card), resume, { declinable: true })) return
     }
     // 待ちで払い済みのときも、通行料はここでリザーブから払う（待ちが置くコアと一緒に取り置いてある）
     if (prepaid) payVoidToll(state, info.pid, card)

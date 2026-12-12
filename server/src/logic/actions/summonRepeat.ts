@@ -163,7 +163,8 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
             candidates: [],
             options: options.map(summonCoreLabel),
             stepper: true,
-            optional: false,
+            optional: true,
+            skipLabel: "発動しない",
             action: { ...action, choosing: true, chosenIdx: idx, tenshoPicks: pk, lvCores: lv, lvAsk: true },
             selfInstanceId: ctx.self ? ctx.self.instanceId : null,
         })
@@ -181,7 +182,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
         const t = totals(idx, lv)
         const sourceCardId = ctx.sourceCardId ?? ctx.self?.cardId
         const resume: EffectAction = { ...action, choosing: true, chosenIdx: idx, prepaid: true, tenshoPicks: pk, lvCores: lv }
-        if (sourceCardId !== undefined && askCostPay(state, owner, t.cost, t.keep, `${sourceName}：${t.cost}コストを支払ってください`, sourceCardId, resume)) return
+        if (sourceCardId !== undefined && askCostPay(state, owner, t.cost, t.keep, `${sourceName}：${t.cost}コストを支払ってください`, sourceCardId, resume, { declineLabel: "発動しない" })) return
         summonAll(idx, true, pk, lv)
     }
 

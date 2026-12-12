@@ -372,7 +372,7 @@ function castWithCost(ctx: ActionCtx, pid: PlayerId, zone: string[], j: number):
         zone.splice(j, 1)
         beginMagicUse(state, pid, cardId)
         log(state, `${player.name}はトラッシュの${card.name}を手札にあるときと同様に使用する。（コスト${cost}）`)
-        payMagicCostThenResolve(state, pid, cardId, cost, { type: "useMagicCard", cardId, timing, paidCost: true, inUse: true })
+        payMagicCostThenResolve(state, pid, cardId, cost, { type: "useMagicCard", cardId, timing, paidCost: true, inUse: true }, { decline: { magicReturn: { cardId, to: "trash" } } })
         return true
     }
     const fromField = (ctx.paySources ?? []).reduce((sum, src) => {
