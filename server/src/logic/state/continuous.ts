@@ -100,6 +100,7 @@ function applyTimedCopies(state: GameState): void {
             delete inst.timedEffectsDisabledExceptContinuous
             delete inst.timedVanillaAs
             delete inst.timedAttackStepEffectsDisabled
+            delete inst.timedOpponentAttackStepEffectsDisabled
         }
         // 合体中のブレイヴにも写す。スピリット状態で与えた色は合体しても残る（#507。2026-11-14 ユーザー確認）
         all.push(...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves)
@@ -118,6 +119,7 @@ function applyTimedCopies(state: GameState): void {
             else if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
             if (c.type === "vanillaAs") inst.timedVanillaAs = true
             if (c.type === "ownAttackStepEffectsDisabled") inst.timedAttackStepEffectsDisabled = true
+            if (c.type === "opponentAttackStepEffectsDisabled") inst.timedOpponentAttackStepEffectsDisabled = true
             if (c.type === "colorless") inst.colorless = true
             if (c.type === "alsoCost" && !inst.tempAlsoCosts.includes(c.cost)) inst.tempAlsoCosts.push(c.cost)
             if (c.type === "cost" && c.setTo !== undefined) inst.timedCostSetTo = c.setTo

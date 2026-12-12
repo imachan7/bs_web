@@ -214,7 +214,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             }
             refreshLevelAsOverrides(s)
             s.battle = {
-                attackerInstanceId: subject.instanceId,
+                // duringSelfAttack（『このスピリットのアタック時』限定）は発生源自身がアタッカー
+                attackerInstanceId: entry["duringSelfAttack"] === true && sourceInst !== undefined ? sourceInst.instanceId : subject.instanceId,
                 blockerInstanceId: s.players.p2.field.spirits[0]?.instanceId ?? null,
                 directed: false,
             }
@@ -244,14 +245,18 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 : undefined
             // ownLifeDamaged は減ったライフの数を渡す（draw countCounter:"lifeReducedThisEvent" と
             // condition lifeReducedAtLeast が読む。BS24-090・BSC19-042-2）
-            const causeInfo0 = event === "ownLifeDamaged"
+            // opponentSpiritBpReachedZero は原因（発生源自身の効果）と「ターンで初めて」の材料を渡す（BSC16-029-2）
+            const bpZeroInfo = event === "opponentSpiritBpReachedZero"
+                ? { sourceInstanceId: sourceInst?.instanceId, firstZeroIds: [fireSubject.inst.instanceId], eventTargetIds: [fireSubject.inst.instanceId] }
+                : undefined
+            const causeInfo0 = bpZeroInfo ?? (event === "ownLifeDamaged"
                 ? { lifeReduced: 2 }
                 : event === "opponentSpiritExhaustedByOwnSpiritEffect"
                 ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
                 // exhaustedBy（BS30-039-1【強襲】で疲労したとき）は疲労の原因を渡す
                 : entry["exhaustedBy"] !== undefined
                   ? { cause: entry["exhaustedBy"] as never }
-                  : placedInfo
+                  : placedInfo)
             const causeInfo1 = destroyCause ? { ...causeInfo0, ...destroyCause } : causeInfo0
             const causeInfo = myUnitInfo ? { ...causeInfo1, ...myUnitInfo } : causeInfo1
             fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
