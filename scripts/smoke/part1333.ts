@@ -1,4 +1,4 @@
-// smoke パート1333（BSC16-u04：F11 braveName・F12 opponentAttackStepEffectsDisabled。issue #1064）
+// smoke パート1333（BSC16-u04：F11 braveName・F12 attackStepEffectsDisabled（turn:"opponent"）。issue #1064）
 import { act, assert, createGame, createInstance, effectiveBp, getCard, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { matchesTarget } from "../../shared/rules"
@@ -60,6 +60,23 @@ console.log("=== F11 効かない: 違う名前のブレイヴ・合体してい
     assert(!matchesTarget(s, "p1", alone, { braveName: "剣鎧竜バスター・ドラゴン" }), "合体していないスピリットは当たらない")
 }
 
+console.log("=== F11 実場面: 023-2 の BP+3000 が合体中スピリットに乗る ===")
+{
+    // きぐるみペンタン（BSC16-031）未実装のため、既存ブレイヴに名前扱いを付けて合体させる
+    const s = game("f11-aura")
+    put(s, "p1", "BSC16-023", 2) // Lv2
+    const host = put(s, "p1", HOST, 1)
+    const brave = createInstance(BRAVE, s.turn, 0)
+    brave.braveCombined = true
+    s.players.p1.field.combinedBraves.push(brave)
+    host.braveRefs = [{ slot: "single", instanceId: brave.instanceId }]
+    refreshLevelAsOverrides(s)
+    brave.namesAsContinuous = ["きぐるみペンタン"]
+    const mainBp = effectiveBp(s, "p1", host)
+    s.phase = "attack"
+    assert(effectiveBp(s, "p1", host) === mainBp + 3000, "アタックステップで合体中スピリットがBP+3000")
+}
+
 console.log("=== F12 効く: 指定した相手の『相手のアタックステップ』効果が発揮しない ===")
 {
     const s = game("f12-stop")
@@ -71,7 +88,7 @@ console.log("=== F12 効く: 指定した相手の『相手のアタックステ
     s.phase = "main"
     refreshLevelAsOverrides(s)
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ（028-2 がステップ開始時に指定する）")
-    assert(s.phase === "attack", "アタックステップに入った")
+    assert((s.phase as string) === "attack", "アタックステップに入った")
     assert(effectiveBp(s, "p2", alma) === 7000, "指定後は『相手のアタックステップ』のBP+が止まる")
     assert(
         s.timedEffects.some((r) => r.content.some((c) => c.type === "suppressTrigger" && c.trigger === "onBlock")),

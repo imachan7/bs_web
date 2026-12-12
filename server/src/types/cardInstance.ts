@@ -64,8 +64,7 @@ export interface CardInstance {
     tempAlsoCosts: number[] // このターンの間、実コストに加えてこれらのコストとしても扱われる（ターン終了でリセット。道化師クラン）
     costDeltaContinuous?: number // 継続的なコストの増減（kind:"costDelta"。EffectModules.refreshLevelAsOverridesが毎回再計算し、shared/rules.instCostDelta が読む。BS11-017 ムシャツバメ）
     costAsContinuous?: number // 継続的な「コストNとして扱う」の置き換え（kind:"costDelta" の setTo。BS25-008 アパト。instBaseCost が読む）
-    timedAttackStepEffectsDisabled?: true // TimedContent ownAttackStepEffectsDisabled の写し（applyTimedCopies だけが作り直す）
-    timedOpponentAttackStepEffectsDisabled?: true // TimedContent opponentAttackStepEffectsDisabled の写し（applyTimedCopies だけが作り直す）
+    timedAttackStepEffectsDisabled?: ("own" | "opponent")[] // TimedContent attackStepEffectsDisabled の turn の写し（applyTimedCopies だけが作り直す）
     timedEffectsDisabled?: true // TimedContent effectsDisabled の写し（applyTimedCopies だけが作り直す）
     timedEffectsDisabledExceptContinuous?: true // TimedContent effectsDisabled（exceptContinuous）の写し。誘発・起動・Uトリガーだけを止める（BS28-082。applyTimedCopies だけが作り直す）
     timedVanillaAs?: true // TimedContent vanillaAs の写し（applyTimedCopies だけが作り直す）

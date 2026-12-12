@@ -27,8 +27,7 @@ export type TimedContent =
     | { type: "uTriggerHitReversed" } // そのアルティメットのヒット効果に書かれた「相手」を「自分」と読む（BS26-080）
     | { type: "uTriggerSuppressed" } // そのアルティメット自身のUトリガーを行わない（期間は turn。置かず・ヒットも起きない。SD28-015）
     | { type: "suppressTrigger"; trigger: TriggerEvent } // そのスピリット自身の指定トリガーの効果が発揮されない（期間は turn のみ。onAttack は『合体アタック時』も含む）
-    | { type: "ownAttackStepEffectsDisabled" } // そのスピリットの『自分のアタックステップ』の効果すべてが発揮されない（期間は turn のみ。解決済みの継続効果も止まる＝Q4521。entryActive が読む）
-    | { type: "opponentAttackStepEffectsDisabled" } // そのスピリットの『相手のアタックステップ』の効果すべてが発揮されない（ownAttackStepEffectsDisabled の鏡像。期間は turn のみ。entryActive が読む。BSC16-028-2）
+    | { type: "attackStepEffectsDisabled"; turn: "own" | "opponent" } // そのスピリットの『自分／相手のアタックステップ』（turn で指定）の効果すべてが発揮されない（期間は turn のみ。解決済みの継続効果も止まる＝Q4521。entryActive が読む。BS23-032・BSC16-028-2）
     | { type: "cantBlock" }
     | { type: "braveBpBonusZero" } // 効くのは target.kind:"player" の持ち主の合体スピリット。TimedRecord.sourceInstanceId の発生源が場を離れたら戻る（Q20310・Q20311）
     | { type: "braveCostAs"; value: number } // 合体スピリットのコストに足すブレイヴ分を value として扱う。期間 effect は効果の解決が終わるまで（Q4418・Q4419）

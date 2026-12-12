@@ -247,7 +247,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // condition lifeReducedAtLeast が読む。BS24-090・BSC19-042-2）
             // opponentSpiritBpReachedZero は原因（発生源自身の効果）と「ターンで初めて」の材料を渡す（BSC16-029-2）
             const bpZeroInfo = event === "opponentSpiritBpReachedZero"
-                ? { sourceInstanceId: sourceInst?.instanceId, firstZeroIds: [fireSubject.inst.instanceId], eventTargetIds: [fireSubject.inst.instanceId] }
+                ? { ...(sourceInst ? { sourceInstanceId: sourceInst.instanceId } : {}), firstZeroIds: [fireSubject.inst.instanceId], eventTargetIds: [fireSubject.inst.instanceId] }
                 : undefined
             const causeInfo0 = bpZeroInfo ?? (event === "ownLifeDamaged"
                 ? { lifeReduced: 2 }

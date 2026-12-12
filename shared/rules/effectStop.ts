@@ -35,8 +35,7 @@ export function entryActive(
     if (!combinedGateOk(board, pid, source, effect)) return false
     if (effect.phaseTurn && !inActivePeriod(board, pid, effect.phaseTurn)) return false
     if (instEffectsSuppressed(source)) return false
-    if (source.timedAttackStepEffectsDisabled && isAttackStepEntry(effect, "own")) return false
-    if (source.timedOpponentAttackStepEffectsDisabled && isAttackStepEntry(effect, "opponent")) return false
+    if (source.timedAttackStepEffectsDisabled?.some((t) => isAttackStepEntry(effect, t))) return false
     // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：TimedContent effectsDisabled の exceptContinuous）。
     // 継続効果は止めない（isNonContinuousEntry が偽の kind は通す）。前例 timedAttackStepEffectsDisabled と同じ形
     if (source.timedEffectsDisabledExceptContinuous && isNonContinuousEntry(effect)) return false
