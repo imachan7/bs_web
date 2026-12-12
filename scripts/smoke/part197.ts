@@ -190,6 +190,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             if (hasHandSummon(entry["action"])) s.players.p1.hand.push(foe.cardId)
             const anyNexus = CARDS.find((c) => c.type === "nexus")!
             putNexus(s, "p1", anyNexus, coresFor(anyNexus, 1))
+            // 相手のネクサスを破壊する効果（BS31-085-1 等）は相手側にもネクサスを置く
+            if (JSON.stringify(entry["action"] ?? {}).includes('"nexus":"only"')) putNexus(s, "p2", anyNexus, coresFor(anyNexus, 1))
             // 【連鎖】の条件（ownColorSymbols）が action にあれば、その色のシンボルを持つ駒を置く
             // （BS30-017-2。条件を満たさないと if が不成立で盤面が動かない）
             const rensaColors = new Set<string>()
@@ -289,7 +291,24 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                   ? { cause: entry["exhaustedBy"] as never }
                   : placedInfo)
             const causeInfo1 = destroyCause ? { ...causeInfo0, ...destroyCause } : causeInfo0
-            const causeInfo = myUnitInfo ? { ...causeInfo1, ...myUnitInfo } : causeInfo1
+            const causeInfo2 = myUnitInfo ? { ...causeInfo1, ...myUnitInfo } : causeInfo1
+            // killerFilter（opponentSpiritDestroyed で破壊した自分の個体を絞る。BS31-085-2）は条件に合う自分の個体を置いて渡す
+            let killerInfo: { killerPid: PlayerId; killerInstanceId: string } | undefined
+            if (entry["killerFilter"] !== undefined) {
+                const kf = entry["killerFilter"] as Record<string, unknown>
+                const kCol = kf["color"] as string | undefined
+                const kKinds = (kf["kinds"] as string[] | undefined) ?? ["spirit"]
+                const killerCard = CARDS.find(
+                    (c) => kKinds.includes(c.type ?? "") && (kCol === undefined || (c.colors ?? []).includes(kCol)),
+                )
+                if (killerCard) {
+                    const killerInst = put(s, "p1", killerCard, coresFor(killerCard, 1))
+                    killerInfo = { killerPid: "p1", killerInstanceId: killerInst.instanceId }
+                }
+            }
+            const paidSoulInfo = JSON.stringify(entry["action"] ?? {}).includes('"paidWithSoulCore":true') ? { paidWithSoulCore: true } : undefined
+            const causeInfo3 = killerInfo ? { ...causeInfo2, ...killerInfo } : causeInfo2
+            const causeInfo = paidSoulInfo ? { ...causeInfo3, ...paidSoulInfo } : causeInfo3
             fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
                 s.players.p2.field.spirits[0]?.instanceId, undefined, causeInfo)
             // 選択待ちは先頭で解消する

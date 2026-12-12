@@ -16,7 +16,8 @@ import { rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { fireRensaActivated, markRensa } from "../keywords/rensa"
 import { createInstance, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, resolveInOrder } from "../GameState"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
-import { attachBrave, countEffectCounter, recordBp, recordTimed, findSpiritAny, fireNexusDeployed, fireSummonSequence, flushBounces, markBounce, placeBurst, requestChoice, resolveAction, resolveTensho, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
+import { attachBrave, countEffectCounter, destroyCombinedBraves, recordBp, recordTimed, findSpiritAny, fireNexusDeployed, fireSummonSequence, flushBounces, markBounce, placeBurst, requestChoice, resolveAction, resolveTensho, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
+import { destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
 import { matchesPick } from "./revealAction"
 import { destroyAllTargetList, destroyTargetList, ownSideDestroyCandidates } from "./destroy"
 import { returnToHandCandidateCountForPay } from "./bounce"
@@ -397,9 +398,13 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         return
     }
     // 書けるのは destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・
-    // 相手側を選ぶ destroy{count:数}（side 省略。BS30-X07-4）・相手のネクサスを選ぶ destroy{nexus:"only", count:数}（BS30-006-1）。
+    // 相手側を選ぶ destroy{count:数}（side 省略。BS30-X07-4）・相手のネクサスを選ぶ destroy{nexus:"only", count:数}（BS30-006-1）・
+    // if の then の destroyBrave（相手の合体ブレイヴ1つを選ぶ形。BS31-074-1）。
     // それ以外は発揮しない（findBadSimultaneous・effectAction.ts の注記と同じ形にすること）
+    const supportedDestroyBrave = (a: EffectAction): boolean =>
+        a.type === "destroyBrave" && a.side === undefined && a.allHosts !== true && a.allBraves !== true && a.recordHost !== true
     const supported = (a: EffectAction): boolean => {
+        if (a.type === "if") return a.else === undefined && supportedDestroyBrave(a.then)
         if (a.type !== "destroy") return false
         if (a.target === "self" || a.all === true || (a.side === "own" && typeof a.count === "number")) return a.nexus === undefined
         if (a.nexus === "only")
@@ -439,12 +444,75 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     if (action.choosing && ctx.targetInstanceId !== undefined && action.picked?.settled !== true) picked.push(ctx.targetInstanceId)
     const targets: { pid: PlayerId; instanceId: string }[] = []
     const nexusTargets: { pid: PlayerId; instanceId: string }[] = []
+    const braveTargets: { host: CardInstance; brave: CardInstance }[] = []
     const add = (pid: PlayerId, instanceId: string): void => {
         if (!targets.some((x) => x.instanceId === instanceId)) targets.push({ pid, instanceId })
     }
     if (self && action.actions.some((a) => a.type === "destroy" && a.target === "self")) add(findSpiritAny(state, self.instanceId)?.pid ?? owner, self.instanceId)
     let pickIdx = 0
     for (const a of action.actions) {
+        if (a.type === "if") {
+            if (!ifCondMet(ctx, a.cond)) continue
+            const db = a.then
+            if (db.type !== "destroyBrave" || db.side === "own") continue
+            const braveFilter = db.filter === undefined ? undefined : normalizeFilter(ctx, { filter: db.filter })
+            if (braveFilter === SELF_REQUIRED) continue
+            const hosts = destroyBraveHostCandidates(ctx, "targeted", braveFilter, undefined, db.hostKinds).filter((h) =>
+                destroyableBravesOfHost(ctx, h, "targeted", braveFilter, opp).some((b) => !braveTargets.some((x) => x.brave.instanceId === b.instanceId)),
+            )
+            let hostId = picked[pickIdx++]
+            if (hostId === undefined) {
+                if (hosts.length === 0) {
+                    log(state, `${sourceName}：ブレイヴを破壊できる相手の合体スピリットがいなかった。`)
+                    continue
+                }
+                if (state.interactiveTargets && hosts.length >= 2) {
+                    requestChoice(
+                        state,
+                        owner,
+                        `${sourceName}：ブレイヴを破壊する相手の合体スピリットを選んでください`,
+                        hosts.map((h) => h.instanceId),
+                        false,
+                        { ...action, choosing: true, chosenIds: picked },
+                        self,
+                    )
+                    return
+                }
+                hostId = hosts[0]!.instanceId
+                picked.push(hostId)
+            }
+            const host = hosts.find((h) => h.instanceId === hostId)
+            if (!host) continue
+            const options = destroyableBravesOfHost(ctx, host, "targeted", braveFilter, opp).filter(
+                (b) => !braveTargets.some((x) => x.brave.instanceId === b.instanceId),
+            )
+            if (options.length === 0) continue
+            let brave: CardInstance | undefined
+            if (options.length === 1) {
+                brave = options[0]
+            } else {
+                let braveId = picked[pickIdx++]
+                if (braveId === undefined) {
+                    if (state.interactiveTargets) {
+                        requestChoice(
+                            state,
+                            owner,
+                            `${sourceName}：破壊するブレイヴを選んでください`,
+                            options.map((b) => b.instanceId),
+                            false,
+                            { ...action, choosing: true, chosenIds: picked },
+                            self,
+                        )
+                        return
+                    }
+                    braveId = options[0]!.instanceId
+                    picked.push(braveId)
+                }
+                brave = options.find((b) => b.instanceId === braveId)
+            }
+            if (brave) braveTargets.push({ host, brave })
+            continue
+        }
         if (a.type !== "destroy" || a.target === "self") continue
         if (a.nexus === "only") {
             // 相手のネクサスを選ぶ分：スピリットと同じく、全部選び終えてからまとめて破壊待機に入れる（BS30-006-1）
@@ -470,6 +538,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
                     }
                     // 非対話は destroyHandler のネクサス経路と同じく先頭
                     id = candidates[0]!.instanceId
+                    picked.push(id)
                 }
                 nexusTargets.push({ pid: opp, instanceId: id })
             }
@@ -514,6 +583,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
                 }
                 const pid = own ? owner : opp
                 id = candidates.reduce((best, s) => (effectiveBp(state, pid, s) > effectiveBp(state, pid, best) ? s : best)).instanceId
+                picked.push(id)
             }
             add(own ? owner : opp, id)
         }
@@ -529,9 +599,21 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
             recordMoved(state, [nexus.cardId], nexusScope)
         }
     }
-    // 同時に指定された対象を1回の指定として扱う（TARGET_REDIRECT.md §3.2 C）
-    const settled = settleList(ctx, action, targets, attemptOf(ctx, "destroy", "area"))
+    // 同時に指定された対象を1回の指定として扱う（TARGET_REDIRECT.md §3.2 C）。
+    // ホストの合体ブレイヴを切り離す前に settleList を通す（合体状態の色・BP・耐性で確定させるため）
+    const { choosing: _choosing, ...baseAction } = action
+    const resumeAction: Extract<EffectAction, { type: "simultaneous" }> = { ...baseAction, chosenIds: picked }
+    const settled = settleList(ctx, resumeAction, targets, attemptOf(ctx, "destroy", "area"))
     if (settled === null) return
+    const passedBraves: { host: CardInstance; brave: CardInstance }[] = []
+    for (const bt of braveTargets) {
+        const passed = gateBraveTargets(ctx, opp, bt.host, [bt.brave], "destroy", "targeted", resumeAction)
+        if (passed === null) return
+        if (passed[0]) passedBraves.push({ host: bt.host, brave: passed[0] })
+    }
+    // 合体ブレイヴを先に切り離して同じ effectId の破壊待機に入れ、続けてホスト側を破壊待機に入れる
+    // （ホスト破壊時にブレイヴが残る選択を出さず、A・B 同時に解決させる）
+    if (passedBraves.length > 0) destroyCombinedBraves(state, opp, passedBraves, ctx.destroyContext)
     destroyTargetList(ctx, settled)
 }
 

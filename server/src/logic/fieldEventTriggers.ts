@@ -167,6 +167,9 @@ export function fireFieldEventTriggers(
         ownEffectSourceCardId?: string
         // destroyedByOwnEffect.sourceKeyword の判定に使う発生源の個体（場にいなければ sourceKeyword は不成立）
         ownEffectSourceInstanceId?: string
+        // event: "opponentSpiritDestroyed" 限定：破壊した側の個体（バトル＝battleOpponent、効果＝sourceInstanceId。killerFilter が読む。F3）
+        killerPid?: PlayerId
+        killerInstanceId?: string
         // event: "ownSpiritDestroyed" 限定：**相手のスピリットの**効果による破壊か（byOpponentSpiritEffectOnly の判定に使う）
         bySpiritEffect?: boolean
         // event: "opponentDeckMilled" 限定：その破棄が自分のUトリガーのヒット効果の破棄だったか
@@ -472,6 +475,12 @@ export function fireFieldEventTriggers(
                 }
             }
             if (effect.destroyedByOwn && (selfOverride === undefined || isVanishWaiting(selfOverride.inst) || !eventInfo?.byOpponentEffect)) continue
+            if (effect.killerFilter !== undefined) {
+                if (selfOverride === undefined || isVanishWaiting(selfOverride.inst)) continue
+                if (eventInfo?.killerPid !== pid || eventInfo.killerInstanceId === undefined) continue
+                const killer = findInstanceAnywhere(state, eventInfo.killerInstanceId)
+                if (killer === undefined || !matchesTarget(state, pid, killer, effect.killerFilter)) continue
+            }
             if (effect.vanishedBy === "ownerAction" && eventInfo?.ownerAction !== true) continue
             // 下のカード1枚につき繰り返す効果は、下のカードが無い消滅では出さない（repeatTimes の既定は1回）
             if (event === "anySpiritVanished" && effect.repeatPerCount && !eventCount) continue
