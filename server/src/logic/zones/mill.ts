@@ -183,6 +183,9 @@ export function millDeck(
     const byOpponent = actorPid !== undefined && actorPid !== pid
     const blocked = millBlockReason(state, pid, byOpponent)
     if (blocked) {
+        // 破棄が0枚でも直前の破棄の記録を空で上書きする（F7。lastMilledMagic・{ lastMilled } が
+        // 前の破棄を数えないため）
+        state.lastDeckMill = { pid, cardIds: [] }
         log(state, `${state.players[pid].name}のデッキは破棄されなかった（${blocked}）。`)
         // 破棄を起こした側の「相手の効果で1枚も破棄できなかった」（BS19-X06）。デッキ切れは含まない
         if (byOpponent && actorPid !== undefined) fireOwnDeckMillPrevented(state, actorPid)
@@ -242,6 +245,8 @@ export function millDeck(
         }
     }
     const actual = milled.length
+    // デッキ不足・上限0で0枚のときも空の記録で上書きする（F7。上の blocked と同じ理由）
+    if (actual === 0) state.lastDeckMill = { pid, cardIds: [] }
     recordMoved(state, milled)
     // mutual版の累計は誰が引き起こしたかを問わず加算する（既存millCountThisTurnはbyOpponent限定のまま別集計）
     noteMilled(state, pid, milled, actorPid, cause?.sourceType)
@@ -462,6 +467,8 @@ export function applyDeckMillNegate(
         return
     }
     payDeckMillNegateCost(state, entry.pid, source, effect, entry.causingInstanceId, entry.actorPid)
+    // 無効化されて破棄が0枚になった場合も空の記録で上書きする（F7）
+    state.lastDeckMill = { pid: entry.pid, cardIds: [] }
 }
 
 // 同上、断られたときの処理。見送っていた破棄をここで行う（skipNegate で確認の再入を防ぐ）

@@ -20,6 +20,7 @@ import { notifyHandGained, payCost, recordTimed, summonFreeFromHandIndex, summon
 import { handGainDenial } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
 import { effectiveCost } from "../RuleValidator"
+import { trashCardCostAs } from "../../../../shared/cost"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { normalCoresOn } from "../soulCore"
 import { countedAmount } from "../counted"
@@ -134,6 +135,12 @@ function effectiveFrom(action: MoveCards): MoveCards["from"] {
     return action.pendingZone ?? action.from
 }
 
+// ゾーンにあるカードのコスト。トラッシュでは F6 の置換（trashCardCostAs）で見る
+function zoneCardCost(state: GameState, action: MoveCards, zonePid: PlayerId, id: string): number {
+    const card = getCard(id)
+    return effectiveFrom(action) === "trash" ? trashCardCostAs(state, zonePid, card) ?? card.cost : card.cost
+}
+
 // カード選択の中断でクライアントへ見せるゾーン（effectiveFrom を cardZone の型へ畳む。
 // "revealed" は表示上 "reveal"）
 function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "reveal" {
@@ -164,7 +171,7 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
         .map((id, j) => ({ id, j }))
         .filter(
             ({ id, j }) =>
-                (matchesPick(id, pickRest, undefined, selfCardId, state, zonePid) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId)) &&
+                (matchesPick(id, pickRest, effectiveFrom(action) === "trash" ? trashCardCostAs(state, zonePid, getCard(id)) : undefined, selfCardId, state, zonePid) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId)) &&
                 nameOk(id) &&
                 (!action.unlessSameNameOnField || !sameNameOnField(state, owner, id)) &&
                 (action.dest !== "summon" || !summonDenial(state, { pid: owner, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : "trash", cause: "effect", mayCombine: true, ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })) &&
@@ -228,9 +235,9 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
     const player = state.players[pid]
     const card = getCard(cardId)
     const fieldCores = costSpendableField(state, pid)
-    if (action.dest === "summon") return action.pay === "cost" ? player.reserve + fieldCores >= summonMinCores(state, pid, card) + effectiveCost(state, pid, card, false, [], soryo, action.from === "hand", false, action.from === "deck" || action.from === "revealed" ? "deck" : undefined) + summonVoidToll(state, card) : canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card), true)
-    if (action.dest === "cast") return action.pay === "cost" ? canPayMagicCost(state, pid, effectiveCost(state, pid, card)) : true
-    if (action.pay === "fieldCoresOnly") return fieldCoresSpendable(state, pid).reduce((sum, x) => sum + x.max, 0) >= effectiveCost(state, pid, card)
+    if (action.dest === "summon") return action.pay === "cost" ? player.reserve + fieldCores >= summonMinCores(state, pid, card) + effectiveCost(state, pid, card, false, [], soryo, effectiveFrom(action) === "hand", false, effectiveFrom(action) === "deck" || effectiveFrom(action) === "revealed" ? "deck" : effectiveFrom(action) === "trash" ? "trash" : undefined) + summonVoidToll(state, card) : canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card), true)
+    if (action.dest === "cast") return action.pay === "cost" ? canPayMagicCost(state, pid, effectiveCost(state, pid, card, false, [], false, true, false, effectiveFrom(action) === "trash" ? "trash" : undefined)) : true
+    if (action.pay === "fieldCoresOnly") return fieldCoresSpendable(state, pid).reduce((sum, x) => sum + x.max, 0) >= effectiveCost(state, pid, card, false, [], false, true, false, effectiveFrom(action) === "trash" ? "trash" : undefined)
     return player.reserve >= summonMinCores(state, pid, card)
 }
 
@@ -313,7 +320,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         log(state, `${sourceName}：このステップの間、トラッシュの${card.name}の${COLOR_LABELS[action.exColor]}シンボル1つを${COLOR_LABELS[action.exColor]}のEXシンボルとして扱う。`)
         return true
     }
-    if (action.dest === "cast" && action.pay === "cost") return castWithCost(ctx, pid, zone, j)
+    if (action.dest === "cast" && action.pay === "cost") return castWithCost(ctx, pid, zone, j, effectiveFrom(action) === "trash" ? "trash" : undefined)
     if (action.dest === "placeNexus" && action.pay === "fieldCoresOnly") return deployByFieldCores(ctx, pid, zone, j, action.from === "hand" ? "hand" : "trash")
     // コストを支払わない配置／使用：オープンしたカードと同じ送り先の処理に渡す
     if (card.type !== (action.dest === "cast" ? "magic" : "nexus") || !affordable(state, pid, action, cardId)) return false
@@ -328,7 +335,7 @@ function deployByFieldCores(ctx: ActionCtx, pid: PlayerId, zone: string[], j: nu
     const { state, sourceName } = ctx
     const player = state.players[pid]
     const cardId = zone[j]!
-    const cost = effectiveCost(state, pid, getCard(cardId))
+    const cost = effectiveCost(state, pid, getCard(cardId), false, [], false, from === "hand", false, from === "trash" ? "trash" : undefined)
     const pool = fieldCoresSpendable(state, pid)
     if (pool.reduce((sum, x) => sum + x.max, 0) < cost) {
         log(state, `${sourceName}：フィールドのコアが足りないため配置できなかった。`)
@@ -350,7 +357,7 @@ function deployByFieldCores(ctx: ActionCtx, pid: PlayerId, zone: string[], j: nu
 
 // トラッシュのマジックを、手札にあるときと同様にコストを支払って使用する（BS08堕天使ミカファールLv2-3）。
 // 支払い元はリザーブ＋フィールドのスピリット/ネクサス上のコア（手札から使うときと同じ。2026-08-24 ユーザー確認）
-function castWithCost(ctx: ActionCtx, pid: PlayerId, zone: string[], j: number): boolean {
+function castWithCost(ctx: ActionCtx, pid: PlayerId, zone: string[], j: number, origin?: "trash"): boolean {
     const { state, sourceName } = ctx
     const player = state.players[pid]
     const cardId = zone[j]!
@@ -362,7 +369,7 @@ function castWithCost(ctx: ActionCtx, pid: PlayerId, zone: string[], j: number):
         log(state, `${sourceName}：${card.name}を使用できなかった（${denial}）。`)
         return false
     }
-    const cost = effectiveCost(state, pid, card)
+    const cost = effectiveCost(state, pid, card, false, [], false, true, false, origin)
     // 支払い元の指定が無いときは払い方を聞く（対話）／自動で払う。払う間、カードは使用中に置く（magic/inUse.ts）
     if (!ctx.paySources) {
         if (!canPayMagicCost(state, pid, cost)) {
@@ -420,7 +427,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             ...rest,
             count: action.count === "all" ? "all" : action.count - 1,
             done: [...done, cardId],
-            ...(action.costBudget !== undefined ? { costBudget: action.costBudget - getCard(cardId).cost } : {}),
+            ...(action.costBudget !== undefined ? { costBudget: action.costBudget - zoneCardCost(state, action, pid, cardId) } : {}),
         }
         if (state.winner) return
         if (state.pendingChoice) pushResumeFrames(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: next }])
@@ -461,7 +468,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     }
     const choosable = cands.filter(
         (j) =>
-            (action.costBudget === undefined || getCard(zone[j]!).cost <= action.costBudget) &&
+            (action.costBudget === undefined || zoneCardCost(state, action, pid, zone[j]!) <= action.costBudget) &&
             (action.dest !== "summon" || (action.pay !== "cost" ? canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true) : affordable(state, pid, action, zone[j]!, viaSoryo(action)))) &&
             (!(action.dest === "cast" && action.pay === "cost") || affordable(state, pid, action, zone[j]!)) &&
             // F1：既に送ったカードと合わせて色の割り当てが存在する候補だけ（担当は保存しない）
@@ -508,7 +515,7 @@ function candidatesForAsk(ctx: ActionCtx, action: MoveCards): boolean {
     // 付与を読む持ち主は、選ぶカードがあるゾーンの持ち主（オープン中のカードは zone.pid）
     const zonePid = action.from === "revealed" ? (ctx.state.revealedCards?.pid ?? ctx.owner) : action.side === "opponent" ? ctx.opp : ctx.owner
     const ids = action.from === "revealed" ? ctx.state.revealedCards?.cardIds ?? [] : zoneOf(p, action.from)
-    return ids.some((id) => matchesPick(id, action.pick, undefined, ctx.sourceCardId, ctx.state, zonePid))
+    return ids.some((id) => matchesPick(id, action.pick, action.from === "trash" ? trashCardCostAs(ctx.state, zonePid, getCard(id)) : undefined, ctx.sourceCardId, ctx.state, zonePid))
 }
 
 function moveFromFieldOrTrash(ctx: ActionCtx, action: MoveCards): void {
@@ -958,8 +965,8 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         // 動かすのは確定してからまとめて
         if (state.interactiveTargets) {
             const sel = chosenCardIndex !== undefined ? [...picked, chosenCardIndex] : picked
-            const left = action.costBudget - sel.reduce((n, j) => n + getCard(zone[j]!).cost, 0)
-            const next = choosable(sel).filter((j) => getCard(zone[j]!).cost <= left)
+            const left = action.costBudget - sel.reduce((n, j) => n + zoneCardCost(state, action, zonePid, zone[j]!), 0)
+            const next = choosable(sel).filter((j) => zoneCardCost(state, action, zonePid, zone[j]!) <= left)
             if (next.length === 0 || (action.picked !== undefined && chosenCardIndex === undefined)) {
                 finish(sel)
                 return
@@ -984,11 +991,11 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         const order: number[] = []
         for (;;) {
             const best = choosable(order)
-                .filter((j) => getCard(zone[j]!).cost <= remaining)
-                .reduce<number | undefined>((b, j) => (b === undefined || getCard(zone[j]!).cost > getCard(zone[b]!).cost ? j : b), undefined)
+                .filter((j) => zoneCardCost(state, action, zonePid, zone[j]!) <= remaining)
+                .reduce<number | undefined>((b, j) => (b === undefined || zoneCardCost(state, action, zonePid, zone[j]!) > zoneCardCost(state, action, zonePid, zone[b]!) ? j : b), undefined)
             if (best === undefined) break
             order.push(best)
-            remaining -= getCard(zone[best]!).cost
+            remaining -= zoneCardCost(state, action, zonePid, zone[best]!)
         }
         finish(order)
         return

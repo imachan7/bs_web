@@ -34,6 +34,7 @@ import { wouldDeplete, soulCoreLeavesField, soulCoreInReserve, moveSoulCore, sou
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import ACTION_HANDLERS from "./actions"
 import { matchesPick } from "./actions/revealAction"
+import { trashCardCostAs } from "../../../shared/cost"
 import type { ActionCtx } from "./actions/types"
 import { handGainDenial } from "./handGate"
 import { separateBravesLostCondition, separateBravesOverLimit, trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
@@ -1193,6 +1194,11 @@ export function countEffectCounter(
     if (counter === "lastFunsaiTotal") return state.lastFunsai?.total ?? 0
     if (counter === "lastFunsaiSpirits") return state.lastFunsai?.spirits ?? 0
     if (counter === "lastMilledMagic") return state.lastDeckMill?.cardIds.filter((id) => getCard(id).type === "magic").length ?? 0
+    // F7（BS31-019-2）：直前の破棄のうち pick に合う枚数。破棄が0枚のときは空の記録で上書き
+    // されている（millDeck）ので、前の破棄を数えない
+    if (typeof counter === "object" && "lastMilled" in counter) {
+        return state.lastDeckMill?.cardIds.filter((id) => matchesPick(id, counter.lastMilled)).length ?? 0
+    }
     if (counter === "ownCombinedSpirits") {
         return state.players[owner].field.spirits.filter((s) => instIsCombined(s)).length
     }
@@ -1257,7 +1263,8 @@ export function countEffectCounter(
     }
     if ("ownTrashCards" in counter) {
         const pick = counter.ownTrashCards
-        return state.players[owner].trashCards.filter((id) => matchesPick(id, pick)).length
+        // F6：トラッシュにある間のコスト置換（trashCardCostAs）でコストの絞り込みを見る
+        return state.players[owner].trashCards.filter((id) => matchesPick(id, pick, trashCardCostAs(state, owner, getCard(id)))).length
     }
     if ("ownFieldMagics" in counter) {
         const pick = counter.ownFieldMagics

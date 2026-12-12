@@ -17,6 +17,7 @@ import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { battlers, effectActiveAtLevel, effectSources, noteHeldKeyword } from "../../../../shared/rules"
 import { trashCardEffectsDisabled } from "../../../../shared/rules/constraints"
 import { noteCoverage } from "../../../../shared/coverage"
+import { trashCardCostAs } from "../../../../shared/cost"
 
 const SHORAI_LABEL = "発動する"
 const ZONE_HAND = "手札から"
@@ -75,7 +76,8 @@ function shoraiTrashCandidates(state: GameState, pid: PlayerId, inst: CardInstan
         .map((cardId, index) => ({ cardId, index }))
         .filter(({ cardId }) => {
             const card = getCard(cardId)
-            return card.type === "spirit" && costs.includes(card.cost) && card.family.some((f) => selfFamily.includes(f))
+            // F6：トラッシュにある間のコスト置換で指定コストを見る
+            return card.type === "spirit" && costs.includes(trashCardCostAs(state, pid, card) ?? card.cost) && card.family.some((f) => selfFamily.includes(f))
         })
         .map(({ index }) => index)
 }
@@ -148,7 +150,9 @@ function resolveShorai(state: GameState, pid: PlayerId, inst: CardInstance, cost
 // 手札の指定位置を【招雷】で無償召喚する。mode:"battleEnd" のときは召喚の解決後に自己破壊する（Q4813）
 function summonShoraiCard(state: GameState, pid: PlayerId, inst: CardInstance, mode: "battleEnd" | "destroyed", handIndex: number, zone: "hand" | "trash" = "hand"): void {
     const player = state.players[pid]
-    const remaining = mode === "battleEnd" ? shoraiRemainingCosts(inst, shoraiCostsOf(inst) ?? [], getCard((zone === "hand" ? player.hand : player.trashCards)[handIndex]!).cost) : []
+    const shoraiCard = getCard((zone === "hand" ? player.hand : player.trashCards)[handIndex]!)
+    // F6：トラッシュから招雷したカードのコストはトラッシュにある間の置換で見る
+    const remaining = mode === "battleEnd" ? shoraiRemainingCosts(inst, shoraiCostsOf(inst) ?? [], zone === "trash" ? trashCardCostAs(state, pid, shoraiCard) ?? shoraiCard.cost : shoraiCard.cost) : []
     // 召喚の成否は手札の枚数では分からない（082-1 のトラッシュ誘発が召喚の解決中にカードを手札へ戻す）。
     // 【招雷】の由来が付いた新しい個体が場に出たかで見る（バトラーはスピリット＋アルティメット。BS29-054 はアルティメットを招雷召喚する）
     const beforeIds = new Set(battlers(player).map((i) => i.instanceId))
