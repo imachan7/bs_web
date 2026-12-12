@@ -1258,6 +1258,137 @@ const SCENES = [
       c.notes.push("全3種（フラッシュ専用・メイン専用・両持ち）の「やめる」／「使う」を確認済み")
     },
   },
+  // 手動支払いの総合検証（スピリット召喚・マジック・効果配置 × リザーブ/場クリック・−取り消し・おまかせ・DOM同一性10回・揺れ計測）
+  {
+    id: "motionManualPay", name: "21d 揺れ計測：手動支払い（召喚・マジック・効果配置・DOM再生成なし）", motion: true,
+    board: () => ({
+      me: base({
+        reserve: 4,
+        hand: [GRIP, BURST, LAMP],
+        deck: [NEXUS, GRIP, GRIP, GRIP],
+        field: { spirits: [{ cardId: "BS01-002", cores: 3 }, { cardId: "BS01-002", cores: 2 }], nexuses: [{ cardId: NEXUS, cores: 2 }] },
+      }),
+      opp: base({ field: { spirits: spirits(2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const boxSel = isMobile(c) ? "#card-dock-buttons button" : "#choice-options button"
+      const cancelPay = async () => {
+        const inline = c.A.querySelector('#choice-options .pay-sheet [data-ps="cancel"]')
+        if (inline && vis(inline)) { inline.click(); await sleep(300); return }
+        const btn = c.A.querySelector("#btn-cancel-target")
+        if (btn && vis(btn)) { btn.click(); await sleep(300) }
+      }
+      // 支払い方式を「手動」にする
+      const modeBtn = c.A.querySelector("#btn-pay-mode")
+      if (modeBtn && (modeBtn.textContent || "").includes("自動")) { modeBtn.click(); await sleep(200) }
+
+      // 0) PC: 場のスピリットのコア増減ボタン「＋」を3回連続で押しても DOM が作り直されず3回とも効くこと（「−」3回で元に戻す）
+      if (!isMobile(c)) {
+        const cardEl = c.A.querySelector("#my-spirits .card")
+        const btnsEl = cardEl?.querySelector(":scope > .core-buttons")
+        const addBtn = btnsEl?.querySelector('button[data-core="add"]')
+        if (!cardEl || !btnsEl || !addBtn) throw new Error("PC のスピリットに .core-buttons の「＋」が無い")
+        const readCores = () => Number((cardEl.querySelector(".cores")?.textContent || "").match(/\d+/)?.[0] ?? 0)
+        const beforeCores = readCores()
+        for (let i = 0; i < 3; i++) {
+          addBtn.click()
+          await sleep(220)
+          if (c.A.querySelector("#my-spirits .card") !== cardEl) throw new Error(`「＋」${i + 1}回目でカード DOM が作り直された`)
+          if (cardEl.querySelector(":scope > .core-buttons") !== btnsEl) throw new Error(`「＋」${i + 1}回目で .core-buttons が作り直された`)
+          if (btnsEl.querySelector('button[data-core="add"]') !== addBtn) throw new Error(`「＋」${i + 1}回目で「＋」ボタンが作り直された`)
+        }
+        const afterAdd = readCores()
+        if (afterAdd !== beforeCores + 3) throw new Error(`「＋」3連打のコア数が想定外: ${beforeCores} → ${afterAdd}`)
+        const remBtn = btnsEl.querySelector('button[data-core="remove"]')
+        for (let i = 0; i < 3; i++) { remBtn.click(); await sleep(220) }
+        if (readCores() !== beforeCores) throw new Error(`「−」3連打で元のコア数に戻らない: ${readCores()} !== ${beforeCores}`)
+        c.notes.push(`PC コア「＋」3連打OK（${beforeCores}→${afterAdd}→${beforeCores}、カード/.core-buttons/＋ボタンすべて同一DOM維持）`)
+      }
+
+      // 1) スピリット召喚（置くコアあり）：リザーブ直接クリック・場クリック・−取り消し・＋/−10回でDOM同一性・おまかせ
+      const rec1 = startLayoutRecorder(c.A)
+      await play(c, GRIP, "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      const sheetText1 = c.A.querySelector("#choice-options .pay-sheet")?.textContent || ""
+      if (!sheetText1.includes("支払い") || !sheetText1.includes("置くコア")) throw new Error(`支払い/置くコア表示が無い: ${sheetText1}`)
+      if (sheetText1.includes("残りはリザーブから")) throw new Error("「残りはリザーブから」が残っている")
+      if (!c.A.querySelector("#choice-options .pay-sheet .pay-soul-slot[hidden]")) throw new Error("ソウルコア用の隠し枠が無い")
+      if (isMobile(c)) {
+        for (const b of c.A.querySelectorAll("#choice-options .pay-sheet button")) {
+          if (!vis(b)) continue
+          const h = b.getBoundingClientRect().height
+          if (h < 43.5) throw new Error(`スマホの支払いボタンが44px未満: ${b.textContent} (${h.toFixed(1)}px)`)
+        }
+      }
+
+      const cardsBefore = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+      if (cardsBefore.length < 3) throw new Error(`場のカード数が想定外: ${cardsBefore.length}`)
+
+      // 盤面リザーブ直接クリック → −1 バッジ確認
+      const matRes = c.A.querySelector("#mat-reserve-self")
+      if (!matRes) throw new Error("#mat-reserve-self が無い")
+      matRes.click(); await sleep(120)
+      if (matRes.querySelector(".pay-take-badge")?.textContent !== "−1") throw new Error(`リザーブの −1 バッジが出ない: ${matRes.querySelector(".pay-take-badge")?.textContent}`)
+
+      // 盤面スピリット直接クリック → −1 バッジ確認 → − ボタンで取り消し
+      const sp0 = c.A.querySelector("#my-spirits .card")
+      sp0.click(); await sleep(120)
+      if (sp0.querySelector(".pay-badge")?.textContent !== "−1") throw new Error(`スピリットの −1 バッジが出ない: ${sp0.querySelector(".pay-badge")?.textContent}`)
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="fld-"]')?.click(); await sleep(120)
+      if (sp0.querySelector(".pay-badge")) throw new Error("− で取り消したのにバッジが残っている")
+
+      // ＋／− を10回押しても場のカード DOM が作り直されないことを確認
+      for (let i = 0; i < 5; i++) {
+        c.A.querySelector('#choice-options .pay-sheet [data-ps="res-"]')?.click(); await sleep(40)
+        c.A.querySelector('#choice-options .pay-sheet [data-ps="res+"]')?.click(); await sleep(40)
+      }
+      const cardsAfter10 = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+      if (cardsAfter10.length !== cardsBefore.length || !cardsBefore.every((el, i) => el === cardsAfter10[i])) {
+        throw new Error("＋／− を10回押した際に場のカード DOM が作り直された")
+      }
+
+      // おまかせ → 召喚ボタンが押せる状態＆Lv＋/−でも DOM 同一性を確認
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="auto"]')?.click(); await sleep(150)
+      const submitBtn = c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')
+      if (!submitBtn || submitBtn.disabled) throw new Error("おまかせ後に召喚ボタンが有効になっていない")
+      for (let i = 0; i < 2; i++) {
+        c.A.querySelector('#choice-options .pay-sheet [data-ps="res+"]')?.click(); await sleep(40)
+        c.A.querySelector('#choice-options .pay-sheet [data-ps="res-"]')?.click(); await sleep(40)
+      }
+      const cardsAfterLv = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+      if (!cardsBefore.every((el, i) => el === cardsAfterLv[i])) {
+        throw new Error("置くコアの ＋／− で場のカード DOM が作り直された")
+      }
+      await cancelPay()
+      c.notes.push(rec1.stop("召喚 手動支払い（＋/−10回・おまかせ）"))
+
+      // 2) マジック（コストのみ）：確認欄→使う→手動支払いシート
+      const rec2 = startLayoutRecorder(c.A)
+      await clickSel(c.A, `#hand .card[data-card-id="${BURST}"]`, 300)
+      ;(await find(c.A, "使う", boxSel)).click(); await sleep(300)
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      const magicBefore = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+      c.A.querySelector("#mat-reserve-self").click(); await sleep(100)
+      c.A.querySelector("#my-spirits .card").click(); await sleep(100)
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="auto"]')?.click(); await sleep(120)
+      const magicSubmit = c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')
+      if (!magicSubmit || magicSubmit.disabled) throw new Error("マジックのおまかせ後に決定ボタンが有効になっていない")
+      const magicAfter = [...c.A.querySelectorAll("#my-spirits .card, #my-nexuses .card")]
+      if (!magicBefore.every((el, i) => el === magicAfter[i])) throw new Error("マジック手動支払いで場のカード DOM が作り直された")
+      await cancelPay()
+      c.notes.push(rec2.stop("マジック 手動支払い"))
+
+      // 3) 効果配置（LAMP メイン効果 → 支払いシートでおまかせ確定 → ネクサス配置シート）
+      await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`, 300)
+      ;(await find(c.A, "メイン効果を使う", boxSel)).click(); await sleep(300)
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="auto"]')?.click(); await sleep(150)
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')?.click(); await sleep(500)
+      ;(await find(c.A, "燃えさかる戦場（ネクサス）")).click(); await sleep(400)
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      c.notes.push("DOM同一性OK（＋/−10回・Lv操作・マジック・効果配置すべて再生成なし）")
+    },
+  },
 ]
 
 // ---- 位置の揺れ記録器（毎フレーム getBoundingClientRect と zoom・スクロールバーを記録） ----
