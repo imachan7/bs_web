@@ -3,7 +3,7 @@
 // 支払い元はリザーブとフィールドのコア。対話中は効果のコストと同じ effectCostPay の待ちで聞き、非対話は summonPayPlan で払う
 import { summonSurcharge } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
-import type { CardData, EffectAction, GameState, PlayerId } from "../type"
+import type { CardData, CostPayDecline, EffectAction, GameState, PlayerId } from "../type"
 import { payAutoPlan } from "./EffectModules"
 import { summonPayPlan } from "./summonCores"
 import { getCard, log, suspend } from "./GameState"
@@ -83,7 +83,16 @@ export function payFreeSummonSurcharge(state: GameState, pid: PlayerId, cardData
 // 対話中で支払い元を選べる場面なら、コストの支払い待ち（effectCostPay）を立てて true を返す。
 // resume は払ったあとに解決する続き。立てる条件は効果のコストの支払い（pay.ts）と同じ。
 // 後で置くコア（keep）も支払い元から選べる（フィールドから選んだぶんはリザーブ経由で置く。choice.ts）
-export function askCostPay(state: GameState, pid: PlayerId, need: number, keep: number, prompt: string, sourceCardId: string, resume: EffectAction, surcharge = false, declinable = false, reserveOnly = false): boolean {
+export interface CostPayOptions {
+    surcharge?: true
+    reserveOnly?: boolean | undefined
+    // 断れる支払い待ちの「やめる」の文言（#1118）。省略＝断れない（強制召喚の余分など、COST_MODEL §14）
+    declineLabel?: string
+    decline?: CostPayDecline | undefined
+    announceBurstMagicEffect?: { pid: PlayerId; cardId: string; timing: "main" | "flash" } | undefined
+}
+
+export function askCostPay(state: GameState, pid: PlayerId, need: number, keep: number, prompt: string, sourceCardId: string, resume: EffectAction, opts: CostPayOptions = {}): boolean {
     if (need <= 0 || !state.interactiveTargets) return false
     const player = state.players[pid]
     const soulSelectable = player.soulCore != null && player.soulCore.zone !== "trash"
@@ -94,17 +103,31 @@ export function askCostPay(state: GameState, pid: PlayerId, need: number, keep: 
         candidates: [],
         prompt,
         options: ["支払う"],
-        optional: declinable,
-        ...(declinable ? { skipLabel: sourceCardId !== "" && getCard(sourceCardId).type === "nexus" ? "配置しない" : "召喚しない" } : {}),
+        optional: opts.declineLabel !== undefined,
+        ...(opts.declineLabel !== undefined ? { skipLabel: opts.declineLabel } : {}),
         action: resume,
         selfInstanceId: null,
-        effectCostPay: { pid, need, sourceCardId, keep, ...(surcharge ? { surcharge: true as const } : {}), ...(reserveOnly ? { reserveOnly: true as const } : {}) },
+        effectCostPay: {
+            pid,
+            need,
+            sourceCardId,
+            keep,
+            ...(opts.surcharge ? { surcharge: true as const } : {}),
+            ...(opts.reserveOnly ? { reserveOnly: true as const } : {}),
+            ...(opts.decline ? { decline: opts.decline } : {}),
+            ...(opts.announceBurstMagicEffect ? { announceBurstMagicEffect: opts.announceBurstMagicEffect } : {}),
+        },
     })
     return true
 }
 
-// 無償召喚の余分の支払い待ち。resume には余分を払い済みとして扱う続きを渡す
-export function askSurchargePay(state: GameState, pid: PlayerId, cardData: CardData, batch: boolean, keep: number, resume: EffectAction, declinable = false, reserveOnly = false): boolean {
+// 無償召喚の余分の支払い待ち。resume には余分を払い済みとして扱う続きを渡す。
+// declinable は任意の召喚／配置のときだけ（強制召喚は余分があっても断れない。COST_MODEL §14）
+export function askSurchargePay(state: GameState, pid: PlayerId, cardData: CardData, batch: boolean, keep: number, resume: EffectAction, opts: { declinable?: boolean; reserveOnly?: boolean } = {}): boolean {
     const n = surchargeOwed(state, pid, cardData, batch)
-    return n > 0 && askCostPay(state, pid, n, keep, `${cardData.name}の召喚に${n}コスト余分に支払ってください`, cardData.cardId, resume, true, declinable, reserveOnly)
+    return n > 0 && askCostPay(state, pid, n, keep, `${cardData.name}の召喚に${n}コスト余分に支払ってください`, cardData.cardId, resume, {
+        surcharge: true,
+        reserveOnly: opts.reserveOnly,
+        ...(opts.declinable ? { declineLabel: cardData.type === "nexus" ? "配置しない" : "召喚しない" } : {}),
+    })
 }

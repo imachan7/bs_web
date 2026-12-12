@@ -1002,8 +1002,11 @@ const burstMagicFreeOrThenPayHandler: ActionHandler<"burstMagicFreeOrThenPay"> =
     if (action.payTiming === undefined || action.payCost === undefined) return
     const entry = magicEntry(action.payTiming)
     if (entry) {
-        announceBurstMagicEffect(state, owner, action.cardId, action.payTiming)
-        payMagicCostThenResolve(state, owner, action.cardId, action.payCost, entry.action, action.drawn, "burst")
+        payMagicCostThenResolve(state, owner, action.cardId, action.payCost, entry.action, {
+            drawnSeed: action.drawn,
+            usedVia: "burst",
+            announceBurstMagicEffect: { pid: owner, cardId: action.cardId, timing: action.payTiming },
+        })
     }
 }
 
