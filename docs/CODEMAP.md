@@ -1514,7 +1514,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/soulCorePlaced.ts
 
-- `moveSoulCoreWithTrigger`（fn）：ソウルコアを to へ移し、移動先が個体で実際に置かれた（元の場所と違う）ときは
+- `SoulCorePlacedCause`（型）：置かれた原因。effect のときは、その効果の持ち主・種別・発生源個体も引数で渡す
+- `moveSoulCoreWithTrigger`（fn）：ソウルコアを to へ移し、実際に置かれた（元の場所と違う）ときは soulCorePlaced を発火する。
 - `fireSoulCorePlaced`（fn）：置かれた出来事だけを発火する。【覚醒】のように、移動の後に通常コアの移動や
 
 ## server/src/logic/state/continuous.ts
