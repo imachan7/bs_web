@@ -1506,6 +1506,103 @@ const SCENES = [
       c.notes.push(`推移: ${lv3Text} → ${lv4Text} → ${lv5Text}（戻し: ${backText}）→ 場にLv5で召喚確認`)
     },
   },
+  // ブレイヴの単独召喚（置くコア数をリザーブ＋で増やせる）と直接合体（選ぶ欄が出ない）の検証
+  {
+    id: "braveSummonCores", name: "21g ブレイヴ単独召喚の置くコア選択＆直接合体", motion: true,
+    board: () => ({
+      me: base({
+        reserve: 8,
+        hand: [BRAVE1, BRAVE1, GRIP],
+        field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      // 1) 単独召喚：支払いシートで置くコアを 1 → 3 に増やして召喚
+      await play(c, BRAVE1, "召喚")
+      await press(c.A, "スピリット状態で召喚", 300)
+      await waitSel(c.A, '#choice-options .pay-sheet [data-ps="res+"]')
+      const meter = () => c.A.querySelector("#choice-options .pay-sheet .pay-meter.active .pay-stage-title")?.textContent ?? ""
+      const beforeText = meter()
+      if (!beforeText.includes("置くコア 1")) throw new Error(`単独ブレイヴ初期表示が 置くコア 1 ではない: ${beforeText}`)
+      for (let i = 0; i < 2; i++) {
+        c.A.querySelector('#choice-options .pay-sheet [data-ps="res+"]')?.click()
+        await sleep(80)
+      }
+      const afterText = meter()
+      if (!afterText.includes("置くコア 3")) throw new Error(`＋2回で 置くコア 3 になっていない: ${afterText}`)
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')?.click()
+      await waitSel(c.A, `#my-spirits .card[data-card-id="${BRAVE1}"]`)
+      const summoned = c.A.querySelector(`#my-spirits .card[data-card-id="${BRAVE1}"]`)
+      const coreText = summoned?.querySelector(".stat-cores, .core-count")?.textContent ?? summoned?.textContent ?? ""
+      if (!coreText.includes("3")) throw new Error(`単独召喚ブレイヴのコア数が 3 ではない: ${coreText}`)
+
+      // 2) 直接合体：合体先を選んだら置くコア選択シートを出さずにそのまま合体する
+      await play(c, BRAVE1, "召喚")
+      ;(await find(c.A, "オードラン", "#choice-options button")).click()
+      await sleep(500)
+      if (c.A.querySelector("#choice-options .pay-sheet")) {
+        throw new Error("ブレイヴの直接合体で支払いシートが出てしまった")
+      }
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SD06-001"].has-brave')
+      c.notes.push(`単独召喚: ${beforeText} → ${afterText}（コア3で召喚） / 直接合体: シートなし合体OK`)
+    },
+  },
+  // 相手カードの疲労・回復の回転角検証（180deg ↔ 270deg の 90度回転であり 270度回らないこと）
+  {
+    id: "oppCardRotate", name: "21h 相手カードの疲労・回復の回転角（90度）", turn: "opp", phase: "attack", motion: true,
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const angleOf = (el) => {
+        const tf = c.A.defaultView.getComputedStyle(el).transform
+        if (!tf || tf === "none") return 0
+        const m = tf.match(/matrix\(([^)]+)\)/)
+        if (!m) return 0
+        const [a, b] = m[1].split(",").map(Number)
+        return ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360
+      }
+      const measureRotate = async (action) => {
+        const angles = []
+        let active = true
+        const tick = () => {
+          const el = c.A.querySelector("#opp-spirits .card")
+          if (el) angles.push(angleOf(el))
+          if (active) c.A.defaultView.requestAnimationFrame(tick)
+        }
+        c.A.defaultView.requestAnimationFrame(tick)
+        await action()
+        await sleep(350)
+        active = false
+        let total = 0
+        for (let i = 1; i < angles.length; i++) {
+          let d = angles[i] - angles[i - 1]
+          if (d > 180) d -= 360
+          if (d < -180) d += 360
+          total += d
+        }
+        return { start: Math.round(angles[0] ?? 0), end: Math.round(angles.at(-1) ?? 0), total: Math.round(total) }
+      }
+      // 1) 相手がアタックして疲労（180deg → 270deg、回転量 +90度）
+      const rest = await measureRotate(async () => {
+        await clickSel(c.B, "#my-spirits .card.clickable", 400)
+      })
+      if (Math.abs(rest.total) > 120) throw new Error(`疲労時の回転角が大きすぎる（270度回転疑い）: ${rest.total}度`)
+      // バトルを終わらせて次の相手ターン（リフレッシュ）まで進める
+      await press(c.A, "パス", 200)
+      await press(c.B, "パス", 200)
+      await press(c.A, "ライフで受ける", 350)
+      await press(c.B, "ターン終了", 350)
+      // 2) 自分ターン終了 → 相手のリフレッシュで回復（270deg → 180deg、回転量 -90度）
+      const recover = await measureRotate(async () => {
+        await press(c.A, "ターン終了", 400)
+      })
+      if (Math.abs(recover.total) > 120) throw new Error(`回復時の回転角が大きすぎる（270度回転疑い）: ${recover.total}度`)
+      c.notes.push(`疲労: ${rest.start}°→${rest.end}°（累計 ${rest.total}°） / 回復: ${recover.start}°→${recover.end}°（累計 ${recover.total}°）`)
+    },
+  },
 ]
 
 // ---- 位置の揺れ記録器（毎フレーム getBoundingClientRect と zoom・スクロールバーを記録） ----
