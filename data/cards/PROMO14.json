@@ -5529,7 +5529,7 @@
             {
               "type": "if",
               "cond": {
-                "summonPaidWithSoulCore": true
+                "paidWithSoulCore": true
               },
               "then": {
                 "type": "placeCores",
@@ -5553,8 +5553,9 @@
         "action": {
           "type": "pay",
           "cost": {
-            "type": "soulCoreToTrash",
-            "from": "reserve"
+            "type": "moveSoulCore",
+            "from": "reserve",
+            "to": "trash"
           },
           "costOnly": true,
           "then": {
@@ -5630,8 +5631,9 @@
                 {
                   "type": "pay",
                   "cost": {
-                    "type": "soulCoreToTrash",
-                    "from": "self"
+                    "type": "moveSoulCore",
+                    "from": "self",
+                    "to": "trash"
                   },
                   "then": {
                     "type": "placeCores",

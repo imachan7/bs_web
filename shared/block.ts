@@ -206,9 +206,9 @@ export function canBlock(
         for (const c of activeConstraints(board, attackerPid, attackerInst)) {
             if (c.type !== "unblockableBy") continue
             if (c.opponentOnly && blockerPid === attackerPid) continue
-            // filter も noSoulCore も無い unblockableBy は「すべてにブロックされない」（require* は有効かどうかの条件で、ブロッカーの絞り込みではない）。__eid は coverage:effects が足す計測用の印
+            // filter が無い unblockableBy は「すべてにブロックされない」（require* は有効かどうかの条件で、ブロッカーの絞り込みではない）。__eid は coverage:effects が足す計測用の印
+            // 「[ソウルコア]が置かれていないスピリットにブロックされない」は filter:{hasSoulCore:false} で書く（部品 B）
             if (Object.keys(c).every((k) => k === "type" || k === "__eid" || k.startsWith("require"))) return "このスピリットはブロックされません"
-            if (c.noSoulCore && blockerInst.soulCoreOn !== true) return "このスピリットは[ソウルコア]が置かれていないスピリットにブロックされません"
             if (c.filter !== undefined && matchesTarget(board, blockerPid, blockerInst, resolveSelfRelative(c.filter, attackerInst), attackerInst.instanceId)) {
                 return "このスピリットはこの相手にブロックされません"
             }

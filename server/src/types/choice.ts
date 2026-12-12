@@ -88,7 +88,7 @@ export interface PendingChoice {
     flashEffect?: true // 中断した効果がフラッシュ効果だったか（再開時に GameState.flashEffect へ戻す）
     confirmTargetInstanceId?: string // confirm を承認したら resolveAction に渡す効果の対象（イベント対象）
     sourceCardId?: string // 画面で「どのカードの効果か」を出して効果文を見られるようにするため（選ぶ本人にだけ送る。2026-11-12 ユーザー要望）
-    effectSource?: { type?: CardType; colors?: Color[]; instanceId?: string; usedVia?: string } // 中断した効果の発生源の種別・色・個体（個体は fieldEvent で self と別になる。#682）。再開時に渡し直す（渡さないとマジックの効果が種別なしで続き、耐性や封印された魔導書が効かない）。usedVia＝バースト thenPay の使用経路（支払い待ちを挟んでも if の magicUsedVia 判定が読めるように運ぶ。BS29-078）
+    effectSource?: { type?: CardType; colors?: Color[]; instanceId?: string; usedVia?: string; paidWithSoulCore?: true } // 中断した効果の発生源の種別・色・個体（個体は fieldEvent で self と別になる。#682）。再開時に渡し直す（渡さないとマジックの効果が種別なしで続き、耐性や封印された魔導書が効かない）。usedVia＝バースト thenPay の使用経路（支払い待ちを挟んでも if の magicUsedVia 判定が読めるように運ぶ。BS29-078）
     kind: "target" | "option" | "card" // target=フィールド上のインスタンスから選択／option=固定の選択肢ラベルから選択／card=自分の手札かトラッシュのカードから選択
     prompt: string // クライアント表示用の説明文（日本語）
     candidates: string[] // kind:"target" のとき使用する候補instanceId（kind:"option"/"card"のときは空配列）
@@ -129,6 +129,7 @@ export interface PendingChoice {
         eventTargetInstanceId?: string // 【トリガーカウンター】の出来事の主語（timedEffect target:"event" 用）。確認を挟んでも失わないよう再開側へ運ぶ
         sourceInstanceId: string // 無効化する側の発生源（コストの支払い元）
         paidCost: boolean // 使用者が「コストを支払って」使用したか（BS11-X05 魔導双神ジェミナイズ用。中断をまたいで持ち回す）
+        paidWithSoulCore?: true // 使用コストの支払いに[ソウルコア]を使った（部品 C）
         triggers: MagicUsedDecision
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         isUse?: true // 【分散】の印（「使用」から来たときだけ立つ）。確認を挟んでも失わないよう、再開側へこの欄で運ぶ
@@ -351,6 +352,7 @@ export interface PendingChoice {
         sourceInstanceId: string // 魔導書＝確認を出す側の発生源
         ownerPid: PlayerId // 魔導書の持ち主（＝選ぶ人）
         paidCost: boolean // magicNegate と同じ（BS11-X05 用）
+        paidWithSoulCore?: true // magicNegate と同じ（部品 C）
         triggers: MagicUsedDecision
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         isUse?: true // magicNegate と同じ【分散】の印
@@ -366,6 +368,7 @@ export interface PendingChoice {
         eventTargetInstanceId?: string // magicNegate と同じ（【トリガーカウンター】の出来事の主語）
         sourceInstanceId: string // 再発揮を与えている発生源
         paidCost: boolean // magicNegate と同じ（BS11-X05 用）
+        paidWithSoulCore?: true // magicNegate と同じ（部品 C）
         triggers: MagicUsedDecision
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
     }
@@ -489,6 +492,7 @@ export type ResumeFrame =
           sourceInstanceId?: string // 発生源の個体。再開時はこの個体の今の色で判定する（集めた時点の色を焼き付けない。#579）。見つからないときだけ sourceColors を使う
           sourceType?: CardType // 発生源の種別（同上）
           sourceCardId?: string // 発生源のカード（同上。名前と召喚時効果の印・「〜の効果で」の記録に使う）
+          paidWithSoulCore?: true // 召喚／マジックのコスト支払いに[ソウルコア]を使った（部品 C。選択待ちをまたいで IfCond が読む）
       }
     | {
           // 宣言のあとのバースト判定（アタック後バースト等。TIMING_CHART ＞１-3）。同時発揮の列が選択待ちで中断しても、
@@ -523,6 +527,7 @@ export type ResumeFrame =
           cardName: string // クライアント演出用イベントに載せる名前
           braveTargetInstanceId?: string // ダイレクトブレイヴのとき、合体先スピリットの instanceId（BRAVE.md §5.2）
           placeSoul?: true // [ソウルコア]を維持コアとして置く（doSummon の placeSoulCoreFromReserve。2026-10-06）
+          paidWithSoulCore?: true // 召喚コストの支払いに[ソウルコア]を使った（部品 C）
       }
     | {
           kind: "endTurn" // ターン終了の途中で誘発が選択待ちになったときの続き（PhaseManager.endTurn を from の区切りから再開する）

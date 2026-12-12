@@ -207,6 +207,8 @@ export function fireFieldEventTriggers(
         fromHand?: boolean
         // event: "ownMagicUsed" 限定：そのマジックが「コストを支払って」使用されたか（paidCostOnly の判定に使う。BS11-X05 魔導双神ジェミナイズ Lv2-3）
         paidCost?: boolean
+        // 召喚／マジック使用のコスト支払いに[ソウルコア]を使った（部品 C。誘発の解決へ引数で渡し IfCond が読む）
+        paidWithSoulCore?: boolean | undefined
         // 同上：使用したマジックの cardId（magicPick の判定に使う）
         magicCardId?: string
         // event: "ownUTriggerHit" 限定：ヒットした札の cardId（hitCardPick の判定に使う）
@@ -863,14 +865,14 @@ export function fireFieldEventTriggers(
                     // （revertDestroyGroupUsageは対象キーが無ければ何もしないので常に渡してよい）
                     { instanceId: e.inst.instanceId, effectId: e.effect.id },
                     // 発生源のカードはエントリの持ち主（合体中のブレイヴならブレイヴ。actionSelf はホスト。#1099）
-                    { targetInstanceId: c.actionTargetId, sourceColors: c.srcColors, sourceType: c.srcType, sourceCardId: e.inst.cardId, sourceInstanceId: c.srcInstanceId },
+                    { targetInstanceId: c.actionTargetId, sourceColors: c.srcColors, sourceType: c.srcType, sourceCardId: e.inst.cardId, sourceInstanceId: c.srcInstanceId, ...(eventInfo?.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
                 )
             } else {
                 delete state.effectFizzled
                 // 中の pay が確認で止まったとき、断った／不発で消費を戻せるよう渡す（triggered と同じ）
                 const action = markPays(bindEventAction(e.effect, bindInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } })
                 emitEffectNoticeFor(state, c.actionPid, e.inst, e.effect)
-                resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId)
+                resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId, undefined, eventInfo?.paidWithSoulCore)
                 // コストを払えないなどで何も起きなかったら、「ターンに1回」／同時破壊グループの消費を戻す（2026-09-16／fix/destroyed-trigger-once）
                 if (state.effectFizzled) {
                     if (e.effect.oncePerTurn) revertOncePerTurn(state, e.inst, e.effect.id)
@@ -918,6 +920,7 @@ export function fireFieldEventTriggers(
                 // 確認・対象選択の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。#1099）
                 sourceCardId: e.inst.cardId,
                 ...confirmPromptIfOptional(state, e.inst, e.effect.optional),
+                ...(eventInfo?.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
             }
         },
         // 同時発揮の解決順はターンプレイヤーが決める（TIMING_CHART.md §0-3）

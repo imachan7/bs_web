@@ -130,7 +130,8 @@ import {
 } from "./EffectModules"
 import { isOnceUsed, markOnceUsed, revertOnceUsed } from "./oncePerTurn"
 import { finishSummonEffect } from "./keywords/burst"
-import { keishoExcludedTeamAtLeast, soulCoreInReserve } from "./soulCore"
+import { keishoExcludedTeamAtLeast } from "./soulCore"
+import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import type { CollectedTrigger } from "./blockDeclared"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { derivedHoldId, holdDerived } from "./derivedSettle"
@@ -162,6 +163,7 @@ export function fireSummonTrigger(
     onlyEffectIds?: string[],
     // 召喚の時点の値を運ぶ（効果の出口へ回すと、解決時にはバーストの効果の中ではない）
     byBurst: boolean = summonedByBurst(state, owner),
+    paidWithSoulCore?: boolean, // 召喚コストの支払いに[ソウルコア]を使った（部品 C。IfCond が読む）
 ): void {
     // globalConstraint "noSummonTriggerByCost"（BS08共鳴する音叉の塔）：コストが低いスピリットの
     // 『このスピリットの召喚時』効果は発揮されない
@@ -172,7 +174,7 @@ export function fireSummonTrigger(
     // 召喚時効果の中で別のスピリットが召喚されたら積み重ねる。選択待ちで止まったら、handleAction の事後フックが内側から順に閉じる
     ;(state.summonEffectSources ??= []).push({ pid: owner, instanceId: selfInstance.instanceId, cardId: selfInstance.cardId, level: currentLevel(selfInstance).level, cost: getCard(selfInstance.cardId).cost, colors: instColors(selfInstance) })
     state.resolvingSummonTriggerPid = owner
-    fireTrigger(state, owner, selfInstance, "onSummon", undefined, undefined, byFushi, undefined, undefined, onlyEffectIds, undefined, undefined, byBurst)
+    fireTrigger(state, owner, selfInstance, "onSummon", undefined, undefined, byFushi, undefined, undefined, onlyEffectIds, undefined, undefined, byBurst, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore)
     if (!state.pendingChoice) {
         delete state.resolvingSummonTriggerPid
         finishSummonEffect(state)
@@ -228,6 +230,8 @@ export function fireTrigger(
     battleOpponentKind?: "spirit" | "ultimate", // onBattleLose：破壊が起きた時点で決めた勝者の種別。渡されたら id からの引き直しよりこちらを優先する（解決時に勝者が場を離れていても判定できる）
     wasAttacker?: boolean, // onDestroy：破壊が起きた時点で決めた「この個体がアタッカーだったか」。付与誘発の selfWasAttacker が読む（BS14-032）
     blockedByDirectedTarget?: boolean, // onBlocked：このブロックが指定アタックの指定先によるものか（condition.blockedByDirectedTarget の判定に使う。BS30-X01-2 後半）
+    paidWithSoulCore?: boolean, // onSummon：召喚コストの支払いに[ソウルコア]を使った（部品 C）
+    soulPlacedByAwaken?: boolean, // soulCorePlacedOnSelf：【覚醒】で置かれたか（部品 G）
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
     if (!canFireWhileWaiting(selfInstance, event)) return
@@ -442,6 +446,9 @@ export function fireTrigger(
             } else if ("selfSummonedByFushi" in effect.condition) {
                 // BS13-014闇騎士アグラヴェイン：その召喚が【不死】によるものだったときのみ発火
                 if (byFushi !== true) return false
+            } else if ("placedByAwaken" in effect.condition) {
+                // 部品 G：「【覚醒】でこのスピリットに[ソウルコア]が置かれたとき」だけ
+                if (soulPlacedByAwaken !== true) return false
             } else if ("selfDestroyedByOwnEffect" in effect.condition) {
                 const dc = destroyContextOf(selfInstance)
                 const want = effect.condition.selfDestroyedByOwnEffect.sourceFamily
@@ -501,9 +508,10 @@ export function fireTrigger(
                 // 26系「【X】を持つ自分のスピリットがN体以上いるなら」：
                 // AuraCondition.ownTeamAtLeastと同じ判定（restedOnly指定時は疲労状態の個体だけを数える）
                 if (!ownTeamAtLeast(state, owner, effect.condition.ownTeamAtLeast, getCard(src.cardId).type)) return false
-            } else if ("soulCoreInReserve" in effect.condition) {
-                // 26系「自分のリザーブに[ソウルコア]があるなら」
-                if (!soulCoreInReserve(state.players[owner])) return false
+            } else if ("selfHasSoulCore" in effect.condition) {
+                if (!selfHasSoulCore(state, src)) return false
+            } else if ("soulCoreIn" in effect.condition) {
+                if (!soulCoreInZone(state, owner, effect.condition.soulCoreIn)) return false
             } else if ("ownKeishoExcludedTeamAtLeast" in effect.condition) {
                 // 26系「この継召で【X】を持つカードをN枚以上除外していたなら」：
                 // 直近の《継召》で除外したカード（keishoExcludedCardIds）で判定する
@@ -588,12 +596,12 @@ export function fireTrigger(
                 selfInstance,
                 effect.oncePerTurn === true ? { instanceId: entry.src.instanceId, effectId: effect.id } : undefined,
                 // 発生源のカードはエントリの持ち主（合体中のブレイヴならブレイヴ。self はホストのまま。#1099）
-                { targetInstanceId: effect.eventTarget === "ignore" ? undefined : targetInstanceId, sourceCardId: entry.src.cardId },
+                { targetInstanceId: effect.eventTarget === "ignore" ? undefined : targetInstanceId, sourceCardId: entry.src.cardId, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
             )
         } else {
             // 中の pay が確認で止まると、下の effectFizzled による巻き戻しは再開前に通り過ぎる。断った／不発のときに戻せるよう pay に渡す
             const action = effect.oncePerTurn === true ? markPays(effect.action, { onceRevert: { instanceId: entry.src.instanceId, effectId: effect.id } }) : effect.action
-            resolveAction(state, owner, selfInstance, action, effect.eventTarget === "ignore" ? undefined : targetInstanceId)
+            resolveAction(state, owner, selfInstance, action, effect.eventTarget === "ignore" ? undefined : targetInstanceId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore)
         }
         // コストを払えないなどで何も起きなかったら、「ターンに1回」の消費を戻す
         if (effect.oncePerTurn === true && state.effectFizzled) {
@@ -629,13 +637,14 @@ export function fireTrigger(
             sourceCardId: entry.src.cardId,
             ...(target !== undefined ? { targetInstanceId: target } : {}),
             ...(effect.optional && state.interactiveTargets ? { confirmPrompt: `${getCard(entry.src.cardId).name}の効果を発動しますか？` } : {}),
+            ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
         }
     }
     // 付与された誘発の解決。oncePerTurn の付与（grantId 付き）は、エントリ側の resolveEntry と同じ作法で、
     // 解決時に受け手個体へ記録し、確認式（断ったら revertTriggered の作法で戻る）にして、不発なら戻す
     const resolveGranted = (g: { action: EffectAction; grantId?: string }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {
         if (g.grantId === undefined) {
-            resolveAction(state, owner, selfInstance, g.action, targetInstanceId)
+            resolveAction(state, owner, selfInstance, g.action, targetInstanceId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore)
             return
         }
         markOnceUsed(state, owner, selfInstance, { id: g.grantId }, "triggeredUsedTurn")
@@ -648,10 +657,10 @@ export function fireTrigger(
                 g.action,
                 selfInstance,
                 { instanceId: selfInstance.instanceId, effectId: g.grantId },
-                { targetInstanceId },
+                { targetInstanceId, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
             )
         } else {
-            resolveAction(state, owner, selfInstance, g.action, targetInstanceId)
+            resolveAction(state, owner, selfInstance, g.action, targetInstanceId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore)
         }
         if (state.effectFizzled) {
             revertOncePerTurn(state, selfInstance, g.grantId)
@@ -672,6 +681,7 @@ export function fireTrigger(
             // 「ターンに1回」の記録を戻す（受け手のカードデータには付与エントリが無いため引き直せない）
             ...(g.grantId !== undefined ? { grantId: g.grantId } : {}),
             ...(g.grantId !== undefined && state.interactiveTargets ? { confirmPrompt: activationPrompt(selfInstance) } : {}),
+            ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
         }
     }
     // 効果の中の回復は、出来事の時点で誘発を集め、効果の出口でまとめて解決する（derivedSettle.ts）

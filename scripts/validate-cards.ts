@@ -35,7 +35,7 @@ const VALID_TYPES = new Set(["spirit", "nexus", "magic", "brave", "ultimate"])
 // TriggerEvent を追加・改名したらここにも追記すること
 const VALID_TRIGGERS = new Set([
     "onSummon", "onDeploy", "onAttack", "onDestroy", "onVanish", "onBattleWin", "onBattleDestroy", "onBattleStart", "onBattleLose",
-    "onBlock", "onBlocked", "onUnblocked", "onBattleResolve", "onBattleEnd", "onLifeDealt", "onLifeReduced", "onRefreshed", "onTenshoTarget",
+    "onBlock", "onBlocked", "onUnblocked", "onBattleResolve", "onBattleEnd", "onLifeDealt", "onLifeReduced", "onRefreshed", "onTenshoTarget", "soulCorePlacedOnSelf",
 ])
 
 // 『』で囲まれた効果は**カテゴリ**で、効果を借りる／発揮させない器は『』付きしか対象にできない
@@ -998,8 +998,8 @@ const AWAITING_MIGRATION = new Set<string>([])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの（2026-10-15 に bs_web_standard から持ち込み）
 const STANDARD_POOL_ONLY = new Set<string>([
     "bpBuffAll", "bpMinus", "designate", "exhaustOwnNexuses", "fireSoryoSelf", "grantKeywordThisTurn", "heavyExhaust",
-    "levelAsSelfThisBattle", "nexusAsSpiritThisStep", "openAwakenMode", "placeSoulCore", "refreshOwnNexus",
-    "returnLastUsedMagicToHand", "returnOwnNexusToDeckBottom", "soulCoreToTrash", "spawnToken",
+    "levelAsSelfThisBattle", "moveSoulCore", "nexusAsSpiritThisStep", "openAwakenMode", "refreshOwnNexus",
+    "returnLastUsedMagicToHand", "returnOwnNexusToDeckBottom", "spawnToken",
 ])
 
 // declared は declare の then の中でだけ置き換わる。外に書くと絞り込みが何も絞らずに通る（DECLARE_UNIFY §1）

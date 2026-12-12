@@ -75,6 +75,7 @@ export type EffectDefTrigger =
               | { requirePrevAttackerCombined: true } // ターン開始でリセット
               | { ownLifeAtMost: number } // 自分のライフ
               | { selfSummonedByFushi: true } // onSummon 限定
+              | { placedByAwaken: true } // soulCorePlacedOnSelf 限定。【覚醒】で置かれたときだけ
               | { selfDestroyedByOwnEffect: { sourceFamily: string | string[] } } // onDestroy 限定。sourceFamily＝発生源カードが静的に持つ系統（配列＝OR）。バトルは含まない。waiting.context を読む
               | { selfDestroyedByUltimate: true } // onDestroy 限定。破壊した側が相手のアルティメット（バトルの相手、または効果の発生源。相打ちを含む）
               | { selfDestroyedByOpponent: true } // onDestroy 限定。バトルのBP比較も含む
@@ -88,7 +89,8 @@ export type EffectDefTrigger =
               | { ownAllHaveTeam: string } // 1体以上かつ全員が所属。0体は不成立とする簡略化
               | { ownAllHaveFamily: string }
               | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } // AuraCondition.ownTeamAtLeast と同じ判定。restedOnly 指定時は疲労状態の個体だけを数える
-              | { soulCoreInReserve: true } // 自分のリザーブ
+              | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれているとき（部品 A）
+              | { soulCoreIn: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } // [ソウルコア]の居場所（部品 E）
               | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } // 直近の《継召》で除外したカードを数える
               | { summonedBy: string } // CardInstance.summonedBy と突合
               | { selfHasBraveNamed: string } // 発火したスピリット（合体スピリットのホスト）に、このカード名のブレイヴが合体している
@@ -167,7 +169,8 @@ export type EffectDefTrigger =
               | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } // AuraCondition.ownTeamAtLeast と同じ判定。restedOnly 指定時は疲労状態の個体だけを数える
               | { ownAllHaveTeam: string } // triggered/activated と同じ判定
               | { ownAllHaveFamily: string }
-              | { soulCoreInReserve: true } // 自分のリザーブ
+              | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれているとき（部品 A）
+              | { soulCoreIn: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } // [ソウルコア]の居場所（部品 E）
               | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } // 直近の《継召》で除外したカードを数える
               | { summonedBy: string } // CardInstance.summonedBy と突合
       }
