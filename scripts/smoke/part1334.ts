@@ -1,5 +1,5 @@
 // smoke パート1334（BSC16-u05：F13 grantTeams の whileCombined。issue #1069）
-import { assert, createGame, createInstance, effectiveBp, fireStepTriggers, handleAction, refreshLevelAsOverrides, resolveAction, runTurnStart} from "./helpers"
+import { assert, createGame, createInstance, destroySpirit, effectiveBp, fireStepTriggers, handleAction, refreshLevelAsOverrides, resolveAction, runTurnStart} from "./helpers"
 import type { GameState, PlayerId} from "./helpers"
 import { activeConstraints, matchesTarget, ownTeamAtLeast} from "../../shared/rules"
 
@@ -115,9 +115,8 @@ assert(s.pendingChoice === null && !s.winner, "衣装9種類では発動しな�
 }
 
 
-console.log("=== BSC16-035-1 疲労させたスピリットのBPぶん上がり、増減に追従する ===")
-{
-const s = game("bsc16-035-bp")
+function run035(seed: string) {
+const s = game(seed)
 s.phase = "attack"
 const nexus = createInstance("BSC16-035", s.turn, 0)
 s.players.p1.field.nexuses.push(nexus)
@@ -138,9 +137,27 @@ else break
 }
 assert(s.pendingChoice === null, "選択が全部解消する")
 assert(tired.isRested === true, "私服のスピリットが疲労する")
+return { s, tired, target }
+}
+
+console.log("=== BSC16-035-1 疲労させたスピリットのBPぶん上がり、増減に追従する ===")
+{
+const { s, tired, target } = run035("bsc16-035-bp")
 assert(effectiveBp(s, "p1", target) === 1000 + 3000, "疲労させたスピリットのBPぶん上がる")
 tired.tempBpBuff = 2000
 assert(effectiveBp(s, "p1", target) === 1000 + 5000, "疲労させたスピリットのBPの増減に追従する")
+}
+
+console.log("=== BSC16-035-1 疲労させたスピリットが場を離れても、増えたBPはそのまま ===")
+{
+const { s, tired, target } = run035("bsc16-035-leave")
+tired.tempBpBuff = 2000
+assert(effectiveBp(s, "p1", target) === 1000 + 5000, "場を離れる前は疲労させたスピリットのBPぶん上がっている")
+destroySpirit(s, "p1", tired.instanceId, "destroy")
+assert(!s.players.p1.field.spirits.some((x) => x.instanceId === tired.instanceId), "疲労させたスピリットが場を離れる")
+assert(effectiveBp(s, "p1", target) === 1000 + 5000, "場を離れた後は最後の値で固定され、増えたBPはそのまま")
+refreshLevelAsOverrides(s)
+assert(effectiveBp(s, "p1", target) === 1000 + 5000, "写しを作り直しても二重にならない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1334）")

@@ -48,7 +48,7 @@ export type EffectCounter =
     | "lastPlacedCores" // 直前の placeCores が実際に置いたコアの数（logic/record.ts。複数取り元を扱う placeCoresGather の経路だけが記録する）
     | "lastEmptiedSpirits" // 直前の removeCores の解決でコアが0個になった体数（logic/record.ts）
     | { lastTargetBp: true } // 直前に指定（designate）した個体の今の BP。bp の amountCounter として置くとき、指定した個体の instanceId を { bpOfInstance } に束縛し直す（timedEffect の target:"self"）
-    | { bpOfInstance: string } // 指定した個体の今の実効 BP（計算のたびに数え直す。場を離れたら 0）。AuraCounter と同じ
+    | { bpOfInstance: string } // 指定した個体の今の実効 BP（計算のたびに数え直す。場を離れたらその時点の値で固定）。AuraCounter と同じ
     | "lastBp" // 直前に疲労させた個体の実効BP（logic/record.ts）
     | "burstEventCount" // opponentHandAdded のバースト：増えた枚数。宣言に載せて運び、適用の直前に count へ書き換える（withBurstEventCount）ので、数える側は読まない
     | "burstEventCost" // BS15共通器：GameState.burstEventCost（バースト発動時のeventInfo.costs先頭値）。未設定なら0（BS15-084爆砕轟神掌／BS15-X06鉄の覇王サイゴード・ゴレム）

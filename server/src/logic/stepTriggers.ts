@@ -8,7 +8,7 @@ import { markPays } from "./actions/pay"
 import type { CardInstance, EffectAction, EffectDef, GameState, Phase, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, getCard, log, opponentOf, resolveInOrder, withWaitingEvent } from "./GameState"
 import { isWaiting, waitingEventFor } from "../../../shared/rules/waiting"
-import { countSpiritsWeighted, countSymbols, effectiveBp, effectSources, hostsOf, instColors, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, instMatchesCostFilter, matchesFamilyFilter, spiritHasKeyword, effectActiveOn, instIsCombined, cardHasColor, ownFieldOnlyColor, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, ownFamilyNameKindsAtLeast, isTrashReturnAtEndStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
+import { countSpiritsWeighted, countSymbols, effectiveBp, effectSources, hostsOf, instColors, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, instMatchesCostFilter, matchesFamilyFilter, spiritHasKeyword, effectActiveOn, instIsCombined, cardHasColor, ownFieldOnlyColor, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, isTrashReturnAtEndStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
 import { applyDeclaredBursts, requestActivationConfirm, resolveAction } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, revertOnceUsed } from "./oncePerTurn"
 import { keishoExcludedTeamAtLeast, soulCoreInReserve } from "./soulCore"
@@ -355,10 +355,6 @@ export function fireStepTriggers(
                     // 26系「【X】を持つ自分のスピリットがN体以上いるなら」：
                     // AuraCondition.ownTeamAtLeastと同じ判定（発火元インスタンス自身も数に入る）
                     if (!ownTeamAtLeast(state, pid, effect.condition.ownTeamAtLeast)) continue
-                }
-                if (effect.condition && typeof effect.condition === "object" && "ownFamilyNameKindsAtLeast" in effect.condition) {
-                    // AuraCondition.ownFamilyNameKindsAtLeastと同じ判定（F14。BSC16-034-2）
-                    if (!ownFamilyNameKindsAtLeast(state, pid, effect.condition.ownFamilyNameKindsAtLeast)) continue
                 }
                 if (effect.condition && typeof effect.condition === "object" && "soulCoreInReserve" in effect.condition) {
                     // 26系「自分のリザーブに[ソウルコア]があるなら」（step軸。triggeredの条件判定と同じ）

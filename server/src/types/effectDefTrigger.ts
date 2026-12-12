@@ -165,7 +165,6 @@ export type EffectDefTrigger =
               | { noAttacksThisTurn: true } // このターン未アタック
               | { opponentBurstSet: boolean } // false 指定時はしていない間だけ
               | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } // AuraCondition.ownTeamAtLeast と同じ判定。restedOnly 指定時は疲労状態の個体だけを数える
-              | { ownFamilyNameKindsAtLeast: { family: string; count: number } } // AuraCondition.ownFamilyNameKindsAtLeast と同じ判定（F14。BSC16-034-2）
               | { ownAllHaveTeam: string } // triggered/activated と同じ判定
               | { ownAllHaveFamily: string }
               | { soulCoreInReserve: true } // 自分のリザーブ

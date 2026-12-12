@@ -345,15 +345,18 @@
      2
     ],
     "optional": true,
-    "condition": {
-     "ownFamilyNameKindsAtLeast": {
-      "family": "衣装",
-      "count": 10
-     }
-    },
     "action": {
-     "type": "loseGame",
-     "side": "opponent"
+     "type": "if",
+     "cond": {
+      "ownFamilyNameKindsAtLeast": {
+       "family": "衣装",
+       "count": 10
+      }
+     },
+     "then": {
+      "type": "loseGame",
+      "side": "opponent"
+     }
     }
    }
   ]
