@@ -1088,6 +1088,87 @@ const SCENES = [
       c.notes.push(rec2.stop("高さ復帰（手札20→3枚）"))
     },
   },
+  {
+    id: "motionActionBox", name: "20e 揺れ計測：操作ボタンの箱（選択待ち・メイン→アタック→フラッシュ→ブロック待ち）", motion: true,
+    board: () => ({
+      me: base({ reserve: 8, hand: [FILL[0]], field: { spirits: spirits(2), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ reserve: 6, field: { spirits: spirits(2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const rec1 = startLayoutRecorder(c.A)
+      await clickSel(c.A, "#hand .card", 1000)
+      await sleep(500)
+      const cancelBtn = [...c.A.querySelectorAll("#choice-options button, #action-buttons > button")].find(
+        (b) => vis(b) && /やめる|キャンセル/.test(b.textContent || ""),
+      )
+      if (cancelBtn) cancelBtn.click()
+      await sleep(500)
+      c.notes.push(rec1.stop("選択待ち開閉"))
+
+      const rec2 = startLayoutRecorder(c.A)
+      await press(c.A, "アタックステップへ", 200)
+      await sleep(500)
+      c.notes.push(rec2.stop("自分メイン→アタック"))
+
+      const rec3 = startLayoutRecorder(c.A)
+      await clickSel(c.A, "#my-spirits .card.clickable", 1000)
+      await find(c.B, "パス")
+      await press(c.B, "パス", 200)
+      await find(c.A, "パス")
+      await sleep(500)
+      c.notes.push(rec3.stop("アタック宣言→フラッシュ待ち"))
+
+      const rec4 = startLayoutRecorder(c.A)
+      await press(c.A, "パス", 200)
+      await find(c.B, "ライフで受ける")
+      await press(c.B, "ライフで受ける", 200)
+      await find(c.A, "ターン終了")
+      await press(c.A, "ターン終了", 200)
+      await find(c.B, "アタックステップへ")
+      await press(c.B, "アタックステップへ", 200)
+      await clickSel(c.B, "#my-spirits .card.clickable", 2000)
+      await find(c.A, "パス")
+      await press(c.A, "パス", 200)
+      await find(c.B, "パス")
+      await press(c.B, "パス", 200)
+      await find(c.A, "ライフで受ける")
+      await sleep(500)
+      c.notes.push(rec4.stop("ターン移行→相手アタック→ブロック待ち"))
+    },
+  },
+  {
+    id: "motionBurstSet", name: "20f 揺れ計測：召喚→バーストセット（自分・相手）", motion: true,
+    board: () => ({
+      me: base({ reserve: 8, hand: [FILL[0], "BS14-092"], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ reserve: 8, hand: ["BS14-092"], field: { spirits: spirits(3), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const rec1 = startLayoutRecorder(c.A)
+      await play(c, FILL[0], "召喚")
+      await waitSel(c.A, '#choice-options .pay-sheet button[data-btn-role="primary"]', 3000).catch(() => {})
+      const sub = [...c.A.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((b) => vis(b) && !b.disabled)
+      if (sub) { sub.click(); await sleep(200) }
+      for (let t = 0; t < 4000 && c.A.querySelectorAll("#my-spirits .card").length < 4; t += 100) await sleep(100)
+      await sleep(900)
+      c.notes.push(rec1.stop("自分スピリット召喚"))
+
+      const rec2 = startLayoutRecorder(c.A)
+      await press(c.A, "バーストセット", 200)
+      for (let t = 0; t < 4000 && !c.A.querySelector("#my-burst .burst-slot"); t += 100) await sleep(100)
+      await sleep(900)
+      c.notes.push(rec2.stop("自分バーストセット"))
+
+      await press(c.A, "ターン終了", 200)
+      await find(c.B, "バーストセット")
+      await sleep(500)
+
+      const rec3 = startLayoutRecorder(c.A)
+      await press(c.B, "バーストセット", 200)
+      for (let t = 0; t < 4000 && !c.A.querySelector("#opp-burst .burst-slot"); t += 100) await sleep(100)
+      await sleep(900)
+      c.notes.push(rec3.stop("相手バーストセット"))
+    },
+  },
 ]
 
 // ---- 位置の揺れ記録器（毎フレーム getBoundingClientRect と zoom・スクロールバーを記録） ----
@@ -1096,6 +1177,8 @@ const LAYOUT_REGIONS = [
   ["#opp-spirits", "相手の場"],
   ["#my-nexuses", "自分ネクサス"],
   ["#opp-nexuses", "相手ネクサス"],
+  ["#my-burst", "自分バースト"],
+  ["#opp-burst", "相手バースト"],
   ["#hand", "手札"],
   ["#phase-bar", "ステップ表示"],
   ["#action-buttons-container", "操作ボタン欄"],
