@@ -462,7 +462,9 @@ export function playBurstSetVfx(isMine: boolean): void {
 
     const burstZone = document.getElementById(isMine ? "my-burst" : "opp-burst")
     if (!burstZone) return
-    const origin = centerInBoard(burstZone)
+    // スロット実寸に合わせて演出カードの位置・大きさを揃える（PC・スマホとも着地後のカードと一致させる）
+    const slot = burstZone.querySelector<HTMLElement>(".burst-slot")
+    const origin = centerInBoard(slot ?? burstZone)
     if (!origin) return
 
     burstZone.classList.remove("vfx-burst-set")
@@ -477,6 +479,15 @@ export function playBurstSetVfx(isMine: boolean): void {
 
     const card = document.createElement("div")
     card.className = "pc-vfx-burst-set-card"
+    if (slot) {
+        const rect = slot.getBoundingClientRect()
+        if (rect.width > 0) {
+            card.style.width = `${rect.width}px`
+            if (!slot.classList.contains("burst-empty") && rect.height > 0) {
+                card.style.height = `${rect.height}px`
+            }
+        }
+    }
     const img = document.createElement("img")
     img.src = "/imgs/card-back.jpg"
     img.alt = ""
