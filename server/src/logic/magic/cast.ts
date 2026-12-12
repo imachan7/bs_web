@@ -56,6 +56,7 @@ function resolveMagicInner(
     // 入り、対象を選ぶ効果が聞かずに空振りする（BS29-076）。target:"event" だけが withEventTarget
     // 経由で読む（resolve.ts の runMagicEntryAction）
     eventTargetInstanceId?: string,
+    paidWithSoulCore?: boolean, // 使用コストの支払いに[ソウルコア]を使った（部品 C。doCastMagic が引数で運ぶ）
 ): void {
     // 解決中のマジック効果（action "if" の magicUsedVia）から読めるように、いまの使用経路を記録する
     if (usedVia !== undefined) state.magicUsedVia = usedVia
@@ -81,7 +82,7 @@ function resolveMagicInner(
     if (!declinedFree) consumeOncePerBattleMagicFree(state, owner, card)
     emitEvent(state, { type: "magic", pid: owner, cardName: card.name, cardId, timing, logAt: state.log.length })
     // 「マジックを使用したとき」に反応するものは、コストを払い終えた今ここで決める（効果の解決中に出たものは入らない）
-    const triggers = decideMagicUsedTriggers(state, owner, card, flashTiming, paidCost)
+    const triggers = decideMagicUsedTriggers(state, owner, card, flashTiming, paidCost, paidWithSoulCore)
 
     // マジックの無効化（鏡の回廊Lv2／今後の【氷壁】）。効果を1つも解決する前に判定する。
     // 実対戦（interactiveTargets）では防御側に「無効にするか」を確認し、
@@ -105,6 +106,7 @@ function resolveMagicInner(
                     ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}),
                     sourceInstanceId: negate.inst.instanceId,
                     paidCost,
+                    ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
                     triggers,
                     ...(hitCardId !== undefined ? { hitCardId } : {}),
                     ...(isUse ? { isUse: true as const } : {}),
@@ -119,8 +121,8 @@ function resolveMagicInner(
         return
     }
 
-    if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId)) return
-    resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId)
+    if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore)) return
+    resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore)
 }
 
 // oncePerBattle の magicFreeGrant を「このバトルで1枚使った」として記録する。
@@ -263,9 +265,8 @@ export function doCastMagic(
     // resolveMagic は magicFreeDeclined を見て oncePerBattle の枠を消費しない
     const declinedFree = isFree && freeChoice === false
     if (declinedFree) state.magicFreeDeclined = true
-    // 召喚（doSummon）と共通の記録。使用のたびにリセットする
-    delete state.summonPaidWithSoulCore
-    if (useSoulCoreOnly || paySoulCoreFromReserve === true || paySources?.some((src) => src.includeSoulCore === true)) state.summonPaidWithSoulCore = true
+    // [ソウルコア]で払ったかは resolveMagic へ引数で運ぶ（部品 C。state には書かない）
+    const paidWithSoulCore = useSoulCoreOnly || paySoulCoreFromReserve === true || paySources?.some((src) => src.includeSoulCore === true)
     if (useSoulCoreOnly) {
         // [ソウルコア]だけで使用: コスト全額を[ソウルコア]1個で支払う（validate済み＝該当色シンボル＋[ソウルコア]の存在）。
         // 案B-inside: moveSoulCore がリザーブ・個体のどちらからでも数値ごとトラッシュへ動かす。
@@ -349,7 +350,7 @@ export function doCastMagic(
     if (state.battle) {
         // クライアントが先に選んだ対象は、効果の条件に合うものだけ採用する（usableMagicTarget）
         const target = usableMagicTarget(state, pid, cardId, "flash", targetInstanceId)
-        resolveMagic(state, pid, cardId, "flash", target, true, undefined, undefined, true)
+        resolveMagic(state, pid, cardId, "flash", target, true, undefined, undefined, true, undefined, paidWithSoulCore)
         if (state.lastMagicCast === beforeLastMagicCast) {
             state.lastMagicCast = {
                 pid,
@@ -364,7 +365,7 @@ export function doCastMagic(
     } else {
         const timing = usedTiming
         const target = usableMagicTarget(state, pid, cardId, timing, targetInstanceId)
-        resolveMagic(state, pid, cardId, timing, target, true, undefined, undefined, true)
+        resolveMagic(state, pid, cardId, timing, target, true, undefined, undefined, true, undefined, paidWithSoulCore)
         if (state.lastMagicCast === beforeLastMagicCast) {
             state.lastMagicCast = {
                 pid,

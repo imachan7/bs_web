@@ -33,19 +33,26 @@ export function soulCoreInReserve(player: PlayerState): boolean {
     return player.soulCore !== null && player.soulCore.zone === "reserve"
 }
 
-// [ソウルコア]がトラッシュ以外（リザーブ・場の個体）にあるか（soulCoreToTrash が成立するか）
-export function soulCoreToTrashPossible(soul: SoulCoreLocation | null): boolean {
-    return soul !== null && soul.zone !== "trash"
-}
-
-// soulCoreToTrash の from つき判定。self＝発生源自身の上にあるときだけ
-export function soulCoreToTrashAllowed(soul: SoulCoreLocation | null, from: "reserve" | "self" | undefined, selfId: string | undefined, self?: CardInstance | null): boolean {
-    if (!soulCoreToTrashPossible(soul)) return false
-    if (from === "reserve") return soul!.zone === "reserve"
-    if (from === "self" && !(soul!.zone === "instance" && soul!.instanceId === selfId)) return false
+// moveSoulCore アクション（部品 D）が成立するか。from 省略＝どこにあってもよい。
+// from:"self"＝発生源自身の上／"field"＝場の個体の上。既に行き先にあるときは成立しない
+// （to:"instance" の行き先個体はハンドラが選ぶので、ここでは「その個体に既に載っている」を見ない）
+export function moveSoulCoreAllowed(
+    soul: SoulCoreLocation | null,
+    from: "reserve" | "trash" | "self" | "field" | undefined,
+    to: "reserve" | "trash" | "instance",
+    selfId: string | undefined,
+    self?: CardInstance | null,
+): boolean {
+    if (soul === null) return false
+    if (from === "reserve" && soul.zone !== "reserve") return false
+    if (from === "trash" && soul.zone !== "trash") return false
+    if (from === "field" && soul.zone !== "instance") return false
+    if (from === "self" && !(soul.zone === "instance" && soul.instanceId === selfId)) return false
+    if (to !== "instance" && soul.zone === to) return false
     // デメリットルール（SOULCORE.md §1）: ソウルコアを動かすことで発揮したスピリット自身が
-    // 消滅するなら発揮できない
-    if (self && soul!.zone === "instance" && soul!.instanceId === self.instanceId && self.cores - 1 < instMinLevelCores(self)) return false
+    // 消滅するなら発揮できない（行き先が自身の上に戻る場合を除く。to:"instance" は
+    // ハンドラが行き先を決めるため、ここでは保守的に見る）
+    if (self && soul.zone === "instance" && soul.instanceId === self.instanceId && self.cores - 1 < instMinLevelCores(self)) return false
     return true
 }
 

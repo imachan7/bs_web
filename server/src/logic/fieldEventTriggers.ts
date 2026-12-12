@@ -207,6 +207,8 @@ export function fireFieldEventTriggers(
         fromHand?: boolean
         // event: "ownMagicUsed" 限定：そのマジックが「コストを支払って」使用されたか（paidCostOnly の判定に使う。BS11-X05 魔導双神ジェミナイズ Lv2-3）
         paidCost?: boolean
+        // 召喚／マジック使用のコスト支払いに[ソウルコア]を使った（部品 C。誘発の解決へ引数で渡し IfCond が読む）
+        paidWithSoulCore?: boolean | undefined
         // 同上：使用したマジックの cardId（magicPick の判定に使う）
         magicCardId?: string
         // event: "ownUTriggerHit" 限定：ヒットした札の cardId（hitCardPick の判定に使う）
@@ -240,6 +242,11 @@ export function fireFieldEventTriggers(
         // event: "ownLifeLost" 限定：noOwnBurst 付きの placeCores（BS21_PLAN §3 N14）で減ったライフか。
         // その減少をきっかけにしたバーストの発動確認は、ライフが減った本人に対しては出さない
         lifeLossByNoOwnBurst?: boolean
+        // event: "soulCorePlaced" 限定：[ソウルコア]の持ち主・置き先・原因（部品 G）。
+        // subjectSide は持ち主で判定し、効果の持ち主・種別は causePid／causeType、発生源個体は sourceInstanceId で運ぶ
+        soulCoreOwnerPid?: PlayerId
+        soulCoreTo?: "instance" | "reserve" | "trash"
+        soulCoreBy?: "awaken" | "effect" | "manual"
         // ネクサスの破壊の列：この instanceId が解決時に破壊待機状態でなければ発揮しない（「残す／戻す」が先に解決したとき。#553）。
         // スピリットの破壊は selfOverride から求める
         pendingDestructionOf?: string
@@ -366,10 +373,11 @@ export function fireFieldEventTriggers(
                 if (!partner || !battlePartnerMatchesKinds(partner.inst)) continue
             }
             // コア増加イベントの主体は「コアが増えた側」（selfOverride を持たない）
-            const gainerEvent = event === "coresGainedFromVoid" || event === "lifeCorePlaced"
+            const gainerEvent = event === "coresGainedFromVoid" || event === "lifeCorePlaced" || event === "soulCorePlaced"
             if (gainerEvent) {
-                if (effect.subjectSide === "own" && eventInfo?.gainerPid !== pid) continue
-                if (effect.subjectSide === "opponent" && eventInfo?.gainerPid === pid) continue
+                const subjectPid = event === "soulCorePlaced" ? eventInfo?.soulCoreOwnerPid : eventInfo?.gainerPid
+                if (effect.subjectSide === "own" && subjectPid !== pid) continue
+                if (effect.subjectSide === "opponent" && subjectPid === pid) continue
             } else if (effect.subjectSide === "own" && selfOverride?.pid !== pid) continue
             if (
                 !gainerEvent &&
@@ -506,6 +514,9 @@ export function fireFieldEventTriggers(
             // 「相手の〜の効果で増えたとき」：効果の持ち主が発生源の持ち主でないことも見る
             if (event === "coresGainedFromVoid" && effect.opponentEffectSourceTypes && eventInfo?.causePid === pid) continue
             if (effect.exhaustedBy !== undefined && eventInfo?.cause !== effect.exhaustedBy) continue
+            // soulCorePlaced の置き先・原因の絞り込み（部品 G）
+            if (effect.soulCorePlacedTo !== undefined && eventInfo?.soulCoreTo !== effect.soulCorePlacedTo) continue
+            if (effect.soulCorePlacedBy !== undefined && eventInfo?.soulCoreBy !== effect.soulCorePlacedBy) continue
             if (effect.causedByOpponent && !(eventInfo?.causePid !== undefined && eventInfo.causePid !== pid)) continue
             if (effect.causedByOwnEffect !== undefined) {
                 if (eventInfo?.causePid !== pid || eventInfo.causeType === undefined) continue
@@ -863,14 +874,14 @@ export function fireFieldEventTriggers(
                     // （revertDestroyGroupUsageは対象キーが無ければ何もしないので常に渡してよい）
                     { instanceId: e.inst.instanceId, effectId: e.effect.id },
                     // 発生源のカードはエントリの持ち主（合体中のブレイヴならブレイヴ。actionSelf はホスト。#1099）
-                    { targetInstanceId: c.actionTargetId, sourceColors: c.srcColors, sourceType: c.srcType, sourceCardId: e.inst.cardId, sourceInstanceId: c.srcInstanceId },
+                    { targetInstanceId: c.actionTargetId, sourceColors: c.srcColors, sourceType: c.srcType, sourceCardId: e.inst.cardId, sourceInstanceId: c.srcInstanceId, ...(eventInfo?.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
                 )
             } else {
                 delete state.effectFizzled
                 // 中の pay が確認で止まったとき、断った／不発で消費を戻せるよう渡す（triggered と同じ）
                 const action = markPays(bindEventAction(e.effect, bindInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } })
                 emitEffectNoticeFor(state, c.actionPid, e.inst, e.effect)
-                resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId)
+                resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId, undefined, eventInfo?.paidWithSoulCore)
                 // コストを払えないなどで何も起きなかったら、「ターンに1回」／同時破壊グループの消費を戻す（2026-09-16／fix/destroyed-trigger-once）
                 if (state.effectFizzled) {
                     if (e.effect.oncePerTurn) revertOncePerTurn(state, e.inst, e.effect.id)
@@ -918,6 +929,7 @@ export function fireFieldEventTriggers(
                 // 確認・対象選択の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。#1099）
                 sourceCardId: e.inst.cardId,
                 ...confirmPromptIfOptional(state, e.inst, e.effect.optional),
+                ...(eventInfo?.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
             }
         },
         // 同時発揮の解決順はターンプレイヤーが決める（TIMING_CHART.md §0-3）

@@ -13,6 +13,7 @@ import type {
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
+import { soulCoreInZone } from "./soulCore"
 import { timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
 import { combinedGateOk, effectActiveOnBoard, entryActive } from "./effectStop"
 import { bravesOf, cardHasColor, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
@@ -336,7 +337,7 @@ export function flashSummonFromHandNow(board: Board, pid: PlayerId, cardId: stri
         const family = c.ownTrashHasFamily
         if (family !== undefined && !me.trashCards.some((id) => (card(id).family ?? []).includes(family))) return false
         if (c.ownAllHaveTeam !== undefined && !ownAllHaveTeam(board, pid, c.ownAllHaveTeam)) return false
-        if (c.soulCoreInReserve && me.soulCore?.zone !== "reserve") return false
+        if (c.soulCoreIn && !soulCoreInZone(board, pid, c.soulCoreIn)) return false
         return true
     })
 }

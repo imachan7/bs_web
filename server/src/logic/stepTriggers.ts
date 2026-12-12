@@ -11,7 +11,8 @@ import { isWaiting, waitingEventFor } from "../../../shared/rules/waiting"
 import { countSpiritsWeighted, countSymbols, effectiveBp, effectSources, hostsOf, instColors, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, instMatchesCostFilter, matchesFamilyFilter, spiritHasKeyword, effectActiveOn, instIsCombined, cardHasColor, ownFieldOnlyColor, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, isTrashReturnAtEndStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
 import { applyDeclaredBursts, requestActivationConfirm, resolveAction } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, revertOnceUsed } from "./oncePerTurn"
-import { keishoExcludedTeamAtLeast, soulCoreInReserve } from "./soulCore"
+import { keishoExcludedTeamAtLeast } from "./soulCore"
+import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { moveCardCandidates } from "./actions/moveCards"
 import { activationPrompt, confirmPromptIfOptional, isStillOnField } from "./triggers"
@@ -357,9 +358,11 @@ export function fireStepTriggers(
                     // AuraCondition.ownTeamAtLeastと同じ判定（発火元インスタンス自身も数に入る）
                     if (!ownTeamAtLeast(state, pid, effect.condition.ownTeamAtLeast, getCard(inst.cardId).type)) continue
                 }
-                if (effect.condition && typeof effect.condition === "object" && "soulCoreInReserve" in effect.condition) {
-                    // 26系「自分のリザーブに[ソウルコア]があるなら」（step軸。triggeredの条件判定と同じ）
-                    if (!soulCoreInReserve(state.players[pid])) continue
+                if (effect.condition && typeof effect.condition === "object" && "selfHasSoulCore" in effect.condition) {
+                    if (!selfHasSoulCore(state, inst)) continue
+                }
+                if (effect.condition && typeof effect.condition === "object" && "soulCoreIn" in effect.condition) {
+                    if (!soulCoreInZone(state, pid, effect.condition.soulCoreIn)) continue
                 }
                 if (effect.condition && typeof effect.condition === "object" && "ownKeishoExcludedTeamAtLeast" in effect.condition) {
                     // 26系「この継召で【X】を持つカードをN枚以上除外していたなら」（step軸。triggeredの条件判定と同じ）

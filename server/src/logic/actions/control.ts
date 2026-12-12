@@ -8,7 +8,8 @@ import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { isSummonableCardType } from "../../../../shared/summon"
 import { placeSummonedOnField } from "../summonPlacement"
-import { keishoExcludedTeamAtLeast, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve } from "../soulCore"
+import { keishoExcludedTeamAtLeast, normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
+import { selfHasSoulCore, soulCoreInZone } from "../../../../shared/rules/soulCore"
 import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId, TargetFilter } from "../../type"
 import { burstTenshoTargets, hasBurstTensho } from "../keywords/tensho"
 import { rensaIgnoresCondition } from "../../../../shared/rules/rensa"
@@ -566,8 +567,10 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           ? ownTeamAtLeast(state, owner, cond.ownTeamAtLeast, srcType)
           : "ownFamilyNameKindsAtLeast" in cond
           ? ownFamilyNameKindsAtLeast(state, owner, cond.ownFamilyNameKindsAtLeast)
-          : "soulCoreInReserve" in cond
-          ? soulCoreInReserve(state.players[owner])
+          : "selfHasSoulCore" in cond
+          ? selfHasSoulCore(state, self)
+          : "soulCoreIn" in cond
+          ? soulCoreInZone(state, owner, cond.soulCoreIn)
           : "ownKeishoExcludedTeamAtLeast" in cond
           ? keishoExcludedTeamAtLeast(state, cond.ownKeishoExcludedTeamAtLeast)
           : "ownAttackStepNow" in cond
@@ -576,10 +579,8 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           ? (state.keishoExcludedCardIds?.length ?? 0) > 0
           : "selfBpAtLeast" in cond
           ? self !== null && effectiveBp(state, owner, self) >= cond.selfBpAtLeast
-          : "summonPaidWithSoulCore" in cond
-          ? state.summonPaidWithSoulCore === true
-          : "soulCoreInTrash" in cond
-          ? state.players[owner].soulCore?.zone === "trash"
+          : "paidWithSoulCore" in cond
+          ? ctx.paidWithSoulCore === true
           : "ownAllSpiritsHaveFamily" in cond
           ? ownAllSpiritsHaveFamily(state, owner, cond.ownAllSpiritsHaveFamily, cond.costIn)
           : "ownAllNexusesHaveFamily" in cond

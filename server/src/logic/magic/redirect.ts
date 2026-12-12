@@ -110,6 +110,7 @@ export function askBothSidesRedirect(
     hitCardId?: string,
     isUse?: boolean,
     eventTargetInstanceId?: string,
+    paidWithSoulCore?: boolean,
 ): boolean {
     delete state.magicSideDecision
     if (!state.interactiveTargets) return false
@@ -135,6 +136,7 @@ export function askBothSidesRedirect(
             sourceInstanceId: found.inst.instanceId,
             ownerPid: found.pid,
             paidCost,
+            ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
             triggers,
             ...(hitCardId !== undefined ? { hitCardId } : {}),
             ...(isUse ? { isUse: true as const } : {}),
@@ -175,5 +177,5 @@ export function applyMagicSideChoice(
         const name = source ? getCard(source.cardId).name : "効果"
         log(state, `${name}：${getCard(info.cardId).name}の効果の対象を変更しなかった。`)
     }
-    resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId)
+    resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore)
 }

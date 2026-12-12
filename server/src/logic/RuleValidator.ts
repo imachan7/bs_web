@@ -14,6 +14,7 @@ import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from
 import { summonDenial } from "./summonGate"
 import { summonExtraDiscardPlan } from "./summonCostRules"
 import { normalReserveOf, soulCoreInReserve, soulCoreOnInstance, keishoExcludedTeamAtLeast } from "./soulCore"
+import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import {
     committedSummonReserve,
     coresForLevel,
@@ -1141,9 +1142,12 @@ export function validateActivateAbility(
             return "条件となるチーム所属の自分のスピリットが足りません"
         }
     }
-    if (typeof effect.condition === "object" && "soulCoreInReserve" in effect.condition) {
-        if (!soulCoreInReserve(state.players[pid])) {
-            return "リザーブに[ソウルコア]がありません"
+    if (typeof effect.condition === "object" && "selfHasSoulCore" in effect.condition) {
+        if (!selfHasSoulCore(state, inst)) return "このカードに[ソウルコア]が置かれていません"
+    }
+    if (typeof effect.condition === "object" && "soulCoreIn" in effect.condition) {
+        if (!soulCoreInZone(state, pid, effect.condition.soulCoreIn)) {
+            return "[ソウルコア]が条件の場所にありません"
         }
     }
     if (typeof effect.condition === "object" && "ownKeishoExcludedTeamAtLeast" in effect.condition) {

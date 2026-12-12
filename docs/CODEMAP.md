@@ -378,6 +378,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isExhaustImmuneOnBoard`（fn）：【疲労しない】（kind:"exhaustImmunityGrant"。トランプの王国）。
 - `continuousEffectReaches`（fn）：相手の継続効果（相手に与える制約・常時のBP増減・期間つきの範囲効果・指定アタック）が、この個体に届くか。
 
+## shared/rules/soulCore.ts
+
+- `instanceHasSoulCore`（fn）：この個体（合体中のブレイヴならホスト）に[ソウルコア]が置かれているか（部品 A・B 共通）
+- `selfHasSoulCore`（fn）：発生源自身に[ソウルコア]が置かれているか（部品 A。発生源が無い解決では不成立）
+- `soulCoreInZone`（fn）：自分／相手の[ソウルコア]が指定の場所にあるか（部品 E）。
+
 ## shared/rules/summonLevelCost.ts
 
 - `summonLevelCostBonus`（fn）
@@ -1493,8 +1499,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `soulCoreIsAt`（fn）：ソウルコアが loc にいるか。soulCore === null（この対戦でソウルコアなし）なら常に false
 - `soulCoreOnInstance`（fn）：instanceId の個体（スピリット/ネクサス）の上にソウルコアが載っているか
 - `soulCoreInReserve`（fn）：リザーブにソウルコアがあるか（支払い・「リザーブの[ソウルコア]」効果の判定用）
-- `soulCoreToTrashPossible`（fn）：[ソウルコア]がトラッシュ以外（リザーブ・場の個体）にあるか（soulCoreToTrash が成立するか）
-- `soulCoreToTrashAllowed`（fn）：soulCoreToTrash の from つき判定。self＝発生源自身の上にあるときだけ
+- `moveSoulCoreAllowed`（fn）：moveSoulCore アクション（部品 D）が成立するか。from 省略＝どこにあってもよい。
 - `soulCoreInTrash`（fn）：トラッシュにソウルコアがあるか（「トラッシュの[ソウルコア]」効果・支払いの判定用）
 - `keishoExcludedTeamAtLeast`（fn）：直近の《継召》（exTrashReduction）で除外したカードのうち、指定チーム（CardData.team）所属が
 - `moveSoulCore`（fn）：ソウルコアを to へ移す。**ポインタと数値の両方を書き換えてよい唯一の関数**（案B-inside）。
@@ -1506,6 +1511,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `wouldDeplete`（fn）：上の state + ownerPid 版（呼び出し側が pid しか持っていない場面で使う）
 - `soulCoreLeavesField`（fn）：個体が場を離れるときのソウルコア退避（破壊・消滅・手札/デッキへ戻る・バーストへ）。
 - `soulCoreInclusionDecision`（fn）：段4（§1.3・2026-10-05 ユーザー確定「文言の有無にかかわらず一律に聞く」）:
+
+## server/src/logic/soulCorePlaced.ts
+
+- `SoulCorePlacedCause`（型）：置かれた原因。effect のときは、その効果の持ち主・種別・発生源個体も引数で渡す
+- `moveSoulCoreWithTrigger`（fn）：ソウルコアを to へ移し、実際に置かれた（元の場所と違う）ときは soulCorePlaced を発火する。
+- `fireSoulCorePlaced`（fn）：置かれた出来事だけを発火する。【覚醒】のように、移動の後に通常コアの移動や
 
 ## server/src/logic/state/continuous.ts
 

@@ -9,6 +9,7 @@ import type {
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
+import { instanceHasSoulCore } from "./soulCore"
 import { activeConstraints, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
 import { familiesSuppressed, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel } from "./keywordState"
 import { bravesOf, currentLevel, effectActiveAtLevel, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
@@ -159,14 +160,8 @@ export function matchesTarget(
     if (filter.onlyInstanceId !== undefined && inst.instanceId !== filter.onlyInstanceId) return false
     if (filter.cores !== undefined && inst.cores !== filter.cores) return false
     if (filter.maxCores !== undefined && inst.cores > filter.maxCores) return false
-    // [ソウルコア]が載っている/載っていない（26系）。ソウルコアの居場所は公開情報で、
-    // 両プレイヤーのポインタを見る＝対象がどちらの側でも判定できる（コア数値には含まれないため inst.cores と独立）
-    if (filter.soulCore !== undefined) {
-        const hasSoul =
-            (board.players.p1.soulCore?.zone === "instance" && board.players.p1.soulCore.instanceId === inst.instanceId) ||
-            (board.players.p2.soulCore?.zone === "instance" && board.players.p2.soulCore.instanceId === inst.instanceId)
-        if (filter.soulCore === "present" ? !hasSoul : hasSoul) return false
-    }
+    // [ソウルコア]が置かれている/置かれていない（部品 B）。判定は soulCore.ts の1関数
+    if (filter.hasSoulCore !== undefined && instanceHasSoulCore(board, inst) !== filter.hasSoulCore) return false
     // 真界放状態（26系《真界放》のLv2に現在いるか。コアの内訳は問わない）
     if (filter.shinkaiho !== undefined && instInShinkaihoState(inst) !== filter.shinkaiho) return false
     // 召喚経路（26系「【Fチェンジ】で召喚されているか」等。CardInstance.summonedByと突合。未記録の個体はどの値とも一致しない）

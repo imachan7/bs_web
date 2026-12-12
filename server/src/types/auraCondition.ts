@@ -10,7 +10,8 @@ export type AuraCondition =
     | { hasOwnFamily: FamilyFilter } // 自分フィールドに指定系統のスピリットがいる（自身を含んでよい。配列＝いずれかの系統でOR。BS05黄道の虚空）
     | { firstBattleOfTurn: true } // どちらのターンでもよい
     | { ownAttacksAtLeast: number } // 自分のターン中で、このターンのアタック回数（宣言済みの今のアタックを含む）がN回以上（26RBS02-057「ターンのN回目以降のアタックなら」）
-    | "ownSoulCoreInTrash" // 自分のトラッシュに[ソウルコア]がある間（26RSD09-X01）
+    | { selfHasSoulCore: true } // 発生源自身（合体中のブレイヴはホスト）に[ソウルコア]が置かれている間（部品 A）
+    | { soulCoreIn: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } // 自分／相手の[ソウルコア]が指定の場所にある間（部品 E）
     | "ownReserveNotEmpty" // 自分のリザーブが1個以上
     | { selfBpAtMost: number } // 発生源自身の実効BPがこの値以下の間（kind:"constraint" の condition だけが発生源を渡す。26RBS02-001「このスピリットがBP3000以下なら、アタック/ブロックできない」）
     | { selfNotCombined: true } // 発生源自身が合体していない間（合体したらその場で外れる。auraAmount だけが発生源を渡す）

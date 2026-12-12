@@ -39,6 +39,7 @@ import { destroyCombinedBrave, separateBravesCantCombine } from "./brave"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
 import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf } from "./soulCore"
+import { fireSoulCorePlaced } from "./soulCorePlaced"
 import { resolveAttackDeclared } from "./attackDeclared"
 import { resolveBlockDeclared } from "./blockDeclared"
 import { applyDeclaredBursts, finishSummonEffect } from "./keywords/burst"
@@ -448,7 +449,7 @@ function forceEndTurnIfFlagged(state: GameState): void {
     // cond はバトル終了時の盤面で判定する（F17。BS23-081 ライフ／BSC16-037 詩姫 Q26104）
     if (condCheck) {
         const pid = condCheck.pid
-        const ctx: ActionCtx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: undefined, srcType: "magic", sourceCardId: undefined, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, resolve: () => {} }
+        const ctx: ActionCtx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: undefined, srcType: "magic", sourceCardId: undefined, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore: undefined, resolve: () => {} }
         if (!ifCondMet(ctx, condCheck.cond)) {
             log(state, "条件を満たしていないため、アタックステップは終了しない。")
             return
@@ -532,6 +533,7 @@ export function placeSummonedSpirit(
     braveTargetInstanceId?: string,
     // [ソウルコア]を維持コアとして置く（2026-10-06）。cores は createInstance に含まれているので、リザーブの取り崩しとポインタだけ動かす
     placeSoulOnSummoned?: boolean,
+    paidWithSoulCore?: boolean, // 召喚コストの支払いに[ソウルコア]を使った（部品 C）
 ): void {
     const player = state.players[pid]
     player.reserve -= reserveDelta
@@ -554,11 +556,11 @@ export function placeSummonedSpirit(
     flushPendingTenshoEvent(state)
     if (state.pendingChoice) {
         pushResumeFrames(state, [
-            { kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence" } },
+            { kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence", ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
         ])
         return
     }
-    if (!state.winner) fireSummonSequence(state, pid, inst)
+    if (!state.winner) fireSummonSequence(state, pid, inst, false, paidWithSoulCore)
 }
 
 export function doSummon(
@@ -591,7 +593,6 @@ export function doSummon(
 
     // 《継召》の除外記録は「直近の召喚」ぶんだけ残る（毎回の召喚で空配列に上書きする）
     state.keishoExcludedCardIds = []
-    delete state.summonPaidWithSoulCore
 
     // kind:"battleSwapSummon"：バトル中の自分のスピリット1体を手札に戻し（追加コスト）、疲労状態で召喚してバトルを引き継ぐ
     if (substituteInstanceId !== undefined) {
@@ -724,7 +725,7 @@ export function doSummon(
         // 「スピリットカード**1枚**の召喚に」＝実際に使った時点で貸与を使い切る
         consumeSummonHandDiscardPay(state, pid)
     }
-    if (paySoulCoreFromReserve === true || paySources?.some((src) => src.includeSoulCore === true)) state.summonPaidWithSoulCore = true
+    const paidWithSoulCore = paySoulCoreFromReserve === true || paySources?.some((src) => src.includeSoulCore === true)
     payVoidToll(state, pid, card)
     // 破壊（payOff）は召喚コストの支払いより先（2026-11-08 ユーザー確認）。戻ったコアは支払い元に使えるので、
     // 破壊する個体を指していた支払い元はリザーブ払いに読み替える（リザーブ払いは不足分の残りとして払われる）
@@ -777,12 +778,13 @@ export function doSummon(
             {
                 kind: "placeSummon", pid, inst, reserveDelta, logText, cardName: card.name,
                 ...(placeSoulOnSummon ? { placeSoul: true } : {}),
+                ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}),
                 ...(braveTargetInstanceId !== undefined ? { braveTargetInstanceId } : {}),
             },
         ])
         return null
     }
-    placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, braveTargetInstanceId, placeSoulOnSummon)
+    placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, braveTargetInstanceId, placeSoulOnSummon, paidWithSoulCore)
     passFlashPriority(state, pid)
     if (state.winner) state.battle = null
     return null
@@ -1133,6 +1135,7 @@ function doSwapSoulCore(
     )
     checkExhaustOnCoreChange(state, pid, from)
     checkExhaustOnCoreChange(state, pid, to)
+    fireSoulCorePlaced(state, pid, { zone: "instance", instanceId: to.instanceId }, { by: "manual" })
     return null
 }
 
@@ -1159,6 +1162,7 @@ function doMoveCore(
             log(state, `${player.name}はリザーブの[ソウルコア]を${getCard(inst.cardId).name}に置いた。`)
             // ソウルコアでも「コアを増やした」誘発は発火する（コアとして置かれたため）
             if (spirit) checkExhaustOnCoreChange(state, pid, spirit)
+            fireSoulCorePlaced(state, pid, { zone: "instance", instanceId: inst.instanceId }, { by: "manual" })
         } else {
             moveSoulCore(player, { zone: "reserve" })
             log(state, `${player.name}は${getCard(inst.cardId).name}の[ソウルコア]をリザーブへ戻した。`)
@@ -1239,6 +1243,7 @@ function doAwaken(
             `【覚醒】${player.name}はリザーブから${getCard(target.cardId).name}へコア${count}個を移した。`,
         )
         refreshOnSuperAwaken(state, pid, target)
+        if (soulMoves) fireSoulCorePlaced(state, pid, { zone: "instance", instanceId: target.instanceId }, { by: "awaken" })
         passFlashPriority(state, pid)
         return null
     }
@@ -1259,6 +1264,7 @@ function doAwaken(
     )
     refreshOnSuperAwaken(state, pid, target)
     afterManualCoreRemoval(state, pid, from, `${getCard(from.cardId).name}は維持コアを下回ったため消滅した。`)
+    if (soulMoves) fireSoulCorePlaced(state, pid, { zone: "instance", instanceId: target.instanceId }, { by: "awaken" })
     passFlashPriority(state, pid)
     return null
 }
