@@ -914,7 +914,7 @@ function oncePayEffectId(cardIds: string[], action: Extract<EffectAction, { type
 }
 
 const payHandler: ActionHandler<"pay"> = (ctx, action) => {
-    const { state, owner, self, srcColors, srcType, sourceName } = ctx
+    const { state, owner, self, srcColors, srcType, sourceName, sourceCardId } = ctx
     // 「そのスピリット」＝イベント対象は then にだけ渡す（cost は自分の場から払うもの）。確認で止まると ctx から落ちるので行動に持たせる
     const kyoshuAlt = kyoshuSelfPayable(state, owner, action)
     const paidMode = needsPaidSpirit(action.then)
@@ -977,7 +977,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             : action.cost.type === "revealOpen"
             ? `${sourceName}：デッキをオープンしますか？`
             : `${sourceName}：コストを支払って効果を発揮しますか？`
-        requestActivationConfirm(state, owner, prompt, resume, self, action.onceRevert)
+        requestActivationConfirm(state, owner, prompt, resume, self, action.onceRevert, { sourceCardId })
         return
     }
     const verdict = judge()

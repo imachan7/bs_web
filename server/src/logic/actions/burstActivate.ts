@@ -7,7 +7,7 @@ import { matchesPick } from "./revealAction"
 import type { EffectDef, GameState } from "../../type"
 
 const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnoringCondition"> = (ctx, action) => {
-    const { state, owner, self, sourceName, chosenCardIndex } = ctx
+    const { state, owner, self, sourceName, sourceCardId, chosenCardIndex } = ctx
     // then（BSC17-X01-3）：実際に発動できたときだけ、そのバーストの解決後に続ける。
     // バーストの解決が選択待ちで止まっていたら、burstFinish フレームの後ろへ積む
     // （pushResumeFrames は積んだ順に実行されるので、後から積んだ then が後になる）
@@ -74,7 +74,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
             return
         }
         if (action.optional && !action.confirmed && state.interactiveTargets) {
-            requestActivationConfirm(state, owner, `${sourceName}：${getCard(cardId).name}のバーストを、バースト条件を無視して発動しますか？`, { ...action, handIndex: idx, confirmed: true }, self)
+            requestActivationConfirm(state, owner, `${sourceName}：${getCard(cardId).name}のバーストを、バースト条件を無視して発動しますか？`, { ...action, handIndex: idx, confirmed: true }, self, undefined, { sourceCardId })
             return
         }
         player.hand.splice(idx, 1)
@@ -93,7 +93,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
         return
     }
     if (action.optional && !action.confirmed && state.interactiveTargets) {
-        requestActivationConfirm(state, owner, `${sourceName}：${getCard(cardId).name}のバーストを、バースト条件を無視して発動しますか？`, { ...action, confirmed: true }, self)
+        requestActivationConfirm(state, owner, `${sourceName}：${getCard(cardId).name}のバーストを、バースト条件を無視して発動しますか？`, { ...action, confirmed: true }, self, undefined, { sourceCardId })
         return
     }
     if (!activateBurstCard(state, owner, cardId, true)) {

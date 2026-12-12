@@ -31,10 +31,10 @@ const markerHandler: ActionHandler<"repeatCombinedAttackMarker"> = (ctx) => {
 }
 
 const fireAgainHandler: ActionHandler<"fireAgain"> = (ctx, action) => {
-    const { state, owner, self, sourceName } = ctx
+    const { state, owner, self, sourceName, sourceCardId } = ctx
     if (self?.combinedAttackRepeated) return
     if (state.interactiveTargets && !action.confirmed) {
-        requestActivationConfirm(state, owner, `${sourceName}：発揮した効果をもう1度発揮しますか？`, { ...action, confirmed: true }, self)
+        requestActivationConfirm(state, owner, `${sourceName}：発揮した効果をもう1度発揮しますか？`, { ...action, confirmed: true }, self, undefined, { sourceCardId })
         return
     }
     if (self) self.combinedAttackRepeated = true
