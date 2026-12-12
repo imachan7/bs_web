@@ -595,11 +595,14 @@ function collectDestroyTriggers(
     // 破壊した側（発火する側）の効果による破壊なら、その発生源の種別とカード（「自分のスピリット/マジックの効果で」）。バトルは含まない
     const dctx = destroyContextOf(inst)
     const ownEffect = !byBattle && dctx?.sourcePid !== undefined && dctx.sourcePid !== ownerPid ? dctx : undefined
+    const killerPid = byBattle ? dctx?.battleOpponent?.pid : dctx?.sourcePid
+    const killerInstanceId = byBattle ? dctx?.battleOpponent?.instanceId : dctx?.sourceInstanceId
     fireFieldEventTriggers(state, opponentOf(ownerPid), "opponentSpiritDestroyed", { pid: ownerPid, inst }, colors, undefined, undefined, {
         byBattle,
         bySpiritEffect,
         byOpponentEffect,
         ...(ownEffect !== undefined ? { byOwnEffect: true as const } : {}),
+        ...(killerPid === opponentOf(ownerPid) && killerInstanceId !== undefined ? { killerPid, killerInstanceId } : {}),
         destroyedBp: effectiveBp(state, ownerPid, inst),
         ...(ownEffect?.sourceType !== undefined ? { ownEffectSourceType: ownEffect.sourceType } : {}),
         ...(ownEffect?.sourceCardId !== undefined ? { ownEffectSourceCardId: ownEffect.sourceCardId } : {}),
