@@ -417,7 +417,7 @@ export function payDeckMillNegateCost(
             state,
             `${getCard(source.cardId).name}：${player.name}はライフのコア${paid}個をリザーブに置き、デッキの破棄を無効にした。（残りライフ${player.life}）`,
         )
-        if (paid > 0 && settleLifeZero(state, pid) !== "lost") fireFieldEventTriggers(state, pid, "ownLifeLost")
+        if (paid > 0 && settleLifeZero(state, pid) !== "lost") fireFieldEventTriggers(state, pid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: paid })
     } else {
         exhaustSpirit(state, pid, source)
         log(state, `${getCard(source.cardId).name}：${player.name}はこのスピリットを疲労させ、デッキの破棄を無効にした。`)
