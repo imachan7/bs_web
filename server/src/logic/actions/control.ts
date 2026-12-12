@@ -636,6 +636,8 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           ? ((f) => f !== SELF_REQUIRED && uTriggerHittingNow(state, owner, f))(normalizeFilter(ctx, { filter: cond.uTriggerHitting }))
           : "selfSummonedBy" in cond
           ? self?.summonedBy === cond.selfSummonedBy
+          : "selfSummonedFrom" in cond
+          ? self?.summonedFrom === cond.selfSummonedFrom
           : "lastBuffed" in cond
           ? ((t, f) => t !== null && f !== SELF_REQUIRED && matchesTarget(state, t.pid, t.inst, f, self?.instanceId))(
                 state.lastBpBuffTargetId !== undefined ? findSpiritAny(state, state.lastBpBuffTargetId) : null,
@@ -817,7 +819,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     const soulMaintain = paid?.soulMaintain ?? false
     player.reserve -= maintain + cost - placedFromField - (soulMaintain ? 1 : 0)
     player.trashCores += cost
-    const inst = createSummoned(state, owner, cardId, maintain)
+    const inst = createSummoned(state, owner, cardId, maintain, "burst")
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     const combineHost = combineHostId !== undefined ? findSpiritAny(state, combineHostId)?.inst : undefined
     if (combineHost !== undefined) {
