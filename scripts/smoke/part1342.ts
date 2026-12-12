@@ -3,6 +3,7 @@
 import { act, assert, createGame, createInstance, getCard, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
 import type { CardInstance, GameState, PlayerId } from "./helpers"
 import { activeConstraints, checkAuraCondition } from "../../shared/rules"
+import { burstConditionMet } from "../../server/src/logic/keywords/burst"
 
 const LYRA = "CP14-X21" // 双星の歌姫ライラ姉妹（詩姫・衣装）
 const AZILUS = "CP14-X22" // 智剣の歌姫アジルス（詩姫・衣装）
@@ -65,6 +66,18 @@ console.log("=== F25 効かない場面：ライラ姉妹がいなければ詩�
     assert(checkAuraCondition(s2, "p1", cond, undefined, "spirit"), "スピリットの効果の数え方では4体以上")
     assert(!checkAuraCondition(s2, "p1", cond, undefined, "nexus"), "ネクサスの効果の数え方では3体のまま")
     assert(!checkAuraCondition(s2, "p1", cond, undefined, "magic"), "マジックの効果の数え方でも3体のまま")
+}
+
+console.log("=== F25 効かない場面：マジックのバーストの条件では CP14-X21 を1体と数える ===")
+{
+    const s = game("f25-burst-magic")
+    put(s, "p1", AZILUS, 2)
+    put(s, "p1", LYRA)
+    put(s, "p1", WENDY)
+    refreshLevelAsOverrides(s)
+    const cond = { ownFamilyCountAtLeast: { family: "詩姫", count: 4 } } as const
+    assert(burstConditionMet(s, "p1", cond, "spirit"), "スピリットのバーストの条件では2体と数えて4体以上")
+    assert(!burstConditionMet(s, "p1", cond, "magic"), "マジックのバーストの条件では1体と数えて3体のまま")
 }
 
 console.log("=== F28 CP14-X22-3 Lv3・お互いのアタックステップ中、自分のバーストは破棄されない ===")

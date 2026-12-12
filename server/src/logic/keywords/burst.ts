@@ -846,7 +846,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     // 発動したバーストは元の状態（手札）に戻す（Q899・Q902）。「バースト効果を発揮できない」
     // （blocked・Q905）は別で、そちらはトラッシュへ行く
     const minBpMet = effect.destroyedMinBp === undefined || (d.destroyedBp ?? 0) >= effect.destroyedMinBp
-    const conditionMet = burstConditionMet(state, d.pid, effect.condition, d.members)
+    const conditionMet = burstConditionMet(state, d.pid, effect.condition, card.type, d.members)
     const conditionFailed = !conditionMet || !minBpMet
     const baseAction: EffectAction = conditionMet && !blocked && minBpMet ? markPayConfirmed(effect.action) : { type: "noop" }
     // alsoDraw（BS14-X02「さらに、…1枚ドローする」）はバースト効果と同じ1回の発揮（#877 の回答②）。
@@ -924,7 +924,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     announceBurstActivation(state, owner, cardId)
     const blocked = burstEffectBlocked(state, owner, cardId)
     // destroyedMinBp は破壊の出来事が無い経路（ignoreCondition・reveal）では満たせないので不発。バースト条件を無視しても効果の条件は残る
-    const baseAction: EffectAction = (ignoreCondition || burstConditionMet(state, owner, effect.condition)) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
+    const baseAction: EffectAction = (ignoreCondition || burstConditionMet(state, owner, effect.condition, card.type)) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
     const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstSummonSourceType(baseAction, undefined))
     const before = fieldInstanceIdsOf(state, owner)
     const trashBefore = [...player.trashCards] // 発動開始時点のトラッシュ（BSC15-003）
@@ -962,6 +962,8 @@ export function burstConditionMet(
     state: GameState,
     pid: PlayerId,
     condition: Extract<EffectDef, { kind: "burst" }>["condition"],
+    // バーストのカードの種類（「2体と数える」重みの発生源種別の限定に使う。F25）
+    burstCardType: CardType,
     // 破壊後バーストのときだけ渡る（破壊されたメンバーごとの色・コスト・系統）
     members?: { colors: Color[]; cost: number; families: string[] }[],
 ): boolean {
@@ -1017,13 +1019,13 @@ export function burstConditionMet(
     // （BS16-005ゴエモン・シーフ・ドラゴン：「系統：「覇皇」/「雄将」を持つ自分のスピリットがいるとき」）
     if ("ownFamilyCountAtLeast" in condition) {
         const { family, count } = condition.ownFamilyCountAtLeast
-        // F25：条件の数え方にも「2体と数える」重みを通す（発生源種別は渡らないので限定しない）
-        return countSpiritsWeighted(state, pid, pid, (s) => matchesFamilyFilter(state, pid, s, family)) >= count
+        // F25：条件の数え方にも「2体と数える」重みを通す（発生源はバーストのカードの種類で限る）
+        return countSpiritsWeighted(state, pid, pid, (s) => matchesFamilyFilter(state, pid, s, family), burstCardType) >= count
     }
     // ownFamilyCountAtLeastの相手版（BS16-027：「系統：『覇皇』/『雄将』を持つ相手のスピリットがいるとき」）
     if ("opponentFamilyCountAtLeast" in condition) {
         const { family, count } = condition.opponentFamilyCountAtLeast
-        return countSpiritsWeighted(state, pid, opponentOf(pid), (s) => matchesFamilyFilter(state, opponentOf(pid), s, family)) >= count
+        return countSpiritsWeighted(state, pid, opponentOf(pid), (s) => matchesFamilyFilter(state, opponentOf(pid), s, family), burstCardType) >= count
     }
     // フィールド（スピリット・ネクサス・合体中のブレイヴの上）＋リザーブ＋トラッシュのコアの合計。
     // ライフとソウルコアは数えない（効果文が挙げている3つのゾーンだけ。BS14-X03）
