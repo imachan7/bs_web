@@ -1265,7 +1265,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return
         if (action.all && action.content.some((c) => c.type === "symbolLoss")) placeSymbolLossRule(ctx, action, filter)
-        else if (action.all && action.content.some((c) => c.type === "symbolAdd")) placeRule(ctx, action, filter)
+        else if (action.all && action.content.some((c) => c.type === "symbolAdd" || c.type === "cost")) placeRule(ctx, action, filter) // cost の all（LM14-06「自分のアルティメットすべてをコスト6として扱う」）もルール記録。読み側は timedCostSetTo
         else placeSymbolOrCost(ctx, action, filter)
         return
     }

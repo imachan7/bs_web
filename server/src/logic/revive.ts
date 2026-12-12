@@ -29,6 +29,7 @@ import { fieldCandidates, matchesTarget } from "../../../shared/rules/targetFilt
 import { detachBravesOnLeave, detachBravesOnLeaveFree, returnCombinedBraveToHand } from "./brave"
 import { unpayableLine } from "./actions/pay"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
+import { matchesPick } from "./actions/revealAction"
 import { removeFromField } from "./leaveField"
 import { placeSoulCoreOnSummoned, soulCoreLeavesField } from "./soulCore"
 
@@ -1314,6 +1315,17 @@ function tryReviveOnDestroy(
             if (trashUnderCards(state, ownerPid, inst, 1) < 1) return false
             return true
         }
+        if (effect.cost?.trashCardsToHandAll) {
+            // PX14-05：自分のトラッシュにある pick に合うカードすべてを手札に戻すことがコスト（最低 min 枚）
+            const { pick, min } = effect.cost.trashCardsToHandAll
+            const matched = player.trashCards.filter((id) => matchesPick(id, pick))
+            if (matched.length < min) return false
+            player.trashCards = player.trashCards.filter((id) => !matchesPick(id, pick))
+            player.hand.push(...matched)
+            log(state, `${player.name}はトラッシュのカード${matched.length}枚を手札に戻した。`)
+            notifyHandGained(state, ownerPid, matched.length)
+            return true
+        }
         // 発生源自身を破壊することがコスト（BS25-047）。破壊待機中の個体は破壊し直せないので支払えない。
         // 破壊は通常の destroySpirit 経由で行う（破壊待機・誘発・耐性を通る）
         if (effect.cost?.destroySelf) {
@@ -1388,6 +1400,7 @@ function tryReviveOnDestroy(
             return state.players[oppPid].hand.length === 0 || !canDiscardHand(state, oppPid) || handImmuneFor(state, oppPid, costSourceType(source)) ? "相手の手札を破棄できない" : null
         }
         if (cost.discardUnderOne) return (inst.underCards?.length ?? 0) < 1 ? "下のカードがない" : null
+        if (cost.trashCardsToHandAll) return handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" }) || player.trashCards.filter((id) => matchesPick(id, cost.trashCardsToHandAll!.pick)).length < cost.trashCardsToHandAll.min ? "トラッシュに戻せるカードがない" : null
         if (cost.destroySelf) {
             if (!source || isTrashWaiting(source) || !battlers(player).some((s) => s.instanceId === source.instanceId)) return "破壊できない"
             if (destroyDenial(state, { ownerPid: ownerPid, target: source, cause: "effect", actorPid: ownerPid, sourceType: "spirit" }) !== null) return "破壊できない"
@@ -1496,6 +1509,7 @@ function tryReviveOnDestroy(
     // source＝発生源の個体。scope:"self" は破壊される個体自身、合体中ブレイヴ由来（BS30-063）は
     // 合体中ブレイヴの走査から引数で渡るブレイヴ（state には置かない）
     const tryEffect = (effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>, sourceName: string, source: CardInstance = inst): boolean => {
+        if (effect.returnOnly) return false // PX13 共通：戻るときだけ残る（bounceGate）。破壊・消滅では残らない
         if (forced && effect.id !== forced.effectId) return false
         if (!vanishGate(effect)) return false
         if (!effectActiveAtLevel(effect.levels, level)) return false
@@ -1589,6 +1603,7 @@ function tryReviveOnDestroy(
         const sourceLevel = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "reviveOnDestroy") continue
+            if (effect.returnOnly) continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!vanishGate(effect)) continue
             if (forced && effect.id !== forced.effectId) continue
