@@ -360,6 +360,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/onstage.ts
 
 - `attackInsteadDenial`（fn）：公式にこの枠の条件を定めた記録は無い。アタック宣言のかわりに使うので、アタックを宣言できない個体には使わせない読み（2026-12-04 実装役。要確認）。
+- `onstageSubstituteSource`（fn）：【オンステージ】の戻しを疲労で代えられる発生源（globalConstraint "onstageReturnSubstitute"。BSC18-039-1）。
 
 ## shared/rules/rensa.ts
 
@@ -1214,6 +1215,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `lineUpCandidates`（fn）：並べられる自分のスピリット（アルティメットと発生源自身は入らない）
 - `canLineUp`（fn）
 
+## server/src/logic/keywords/onstage.ts
+
+- `ONSTAGE_SUBSTITUTE_REST`（const）：選択肢ラベル。再開ハンドラと共有する（転召の TENSHO_SUBSTITUTE_* と同じ形）
+- `ONSTAGE_SUBSTITUTE_RETURN`（const）
+- `tryOnstageSubstitute`（fn）：の起動能力の解決入口（doActivateAbility から）。
+
 ## server/src/logic/keywords/rensa.ts
 
 - `markRensa`（fn）：【連鎖】の節の中のアクションすべてに rensa を付ける。選択待ちで中断しても、再開用の action（{...action}）が印を運ぶ。
@@ -1776,6 +1783,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DerivedNexusDestroy`（型）：ネクサスの破壊が、効果の出口で列を集めるために持つ控え（after＝破壊した側の「破壊したとき〜」）
 - `DestroyBurstInfo`（型）
 
+## server/src/types/cardPick.ts
+
+- `CardPick`（型）
+
 ## server/src/types/choice.ts
 
 - `MagicUsedDecision`（型）：バースト判定1回ぶん（fireBurstOnEvent の引数そのまま。再開スタックに載せるので実体参照を持たない）
@@ -1795,8 +1806,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectAction.ts
 
-- `CardPick`（型）
-- `IfCond`（型）：last＝GameState.lastMoved に pick を満たすカードが1枚以上
 - `PickedTargets`（型）：複数の対象を選び終えた後の、耐性の確認の途中経過（logic/pickTargets.ts）
 - `SummonTail`（型）：召喚の後半（ブレイヴの召喚の誘発・トラッシュの同名召喚・同名で手札へ戻る・天使長ファニムの疲労）の続き。stage＝次に行う段。
 - `UTriggerProgress`（型）：【Uトリガー】の途中経過。カードデータには書かない（再開フレームの action に載って中断をまたぐ。ULTIMATE_STAGE6.md）
@@ -1840,6 +1849,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/globalConstraint.ts
 
 - `GlobalConstraintDef`（型）：kind: "constraint" は発生源自身への制約だが、こちらは発生源の持ち主に関係なく両陣営のスピリット／ネクサスすべてに効く
+
+## server/src/types/ifCond.ts
+
+- `IfCond`（型）：last＝GameState.lastMoved に pick を満たすカードが1枚以上
 
 ## server/src/types/keyword.ts
 
