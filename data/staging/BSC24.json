@@ -1,0 +1,2088 @@
+[
+ {
+  "cardId": "BSC24-001",
+  "name": "友好珍獣ピグモン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 1,
+  "reduction": [],
+  "family": [
+   "漂精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの破壊時』\nこのターンの間、自分のスピリット1体をBP+5000する。"
+ },
+ {
+  "cardId": "BSC24-002",
+  "name": "古代怪獣ツインテール",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 2,
+  "reduction": [
+   "red",
+   "blue"
+  ],
+  "family": [
+   "溶魚",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": ""
+ },
+ {
+  "cardId": "BSC24-003",
+  "name": "カプセル怪獣アギラ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red"
+  ],
+  "family": [
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "『相手のアタックステップ』\n手札にあるこのスピリットカードは、自分のライフが減ったとき、コストを支払わずに召喚できる。"
+ },
+ {
+  "cardId": "BSC24-004",
+  "name": "宇宙大怪獣ベムスター",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\nこのスピリットをBP+5000する。"
+ },
+ {
+  "cardId": "BSC24-005",
+  "name": "超古代怪獣ゴルザ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、自分はデッキから1枚ドローする。\nLv2･Lv3【真・激突】『このスピリットのアタック時』\n相手は可能ならスピリット/アルティメットでブロックする。"
+ },
+ {
+  "cardId": "BSC24-006",
+  "name": "変身怪人ゼットン星人",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "purple"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名に「ゼットン」/「ゴモラ」/「バルタン星人」/「レッドキング」と入っているスピリットカード1枚を手札に加える。\n残ったカードは破棄する。"
+ },
+ {
+  "cardId": "BSC24-007",
+  "name": "閻魔分身獣ゴーグファイヤーゴルザ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにあるスピリットカード1枚を手札に戻す。\nこのスピリットが[閻魔獣ザイゴーグ]の効果で召喚されていたら、かわりに、自分のトラッシュにあるカード名に「閻魔」と入っているスピリットカードすべてを手札に戻す。"
+ },
+ {
+  "cardId": "BSC24-008",
+  "name": "用心棒怪獣ブラックキング",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【Sバースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\nBP5000以下の相手のスピリット2体までを破壊する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+5000する。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、BP5000以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BSC24-009",
+  "name": "閻魔分身獣ツルギデマーガ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP5000以下の相手のスピリット1体を破壊する。\nこのスピリットが[閻魔獣ザイゴーグ]の効果で召喚されていたら、さらに、BP10000以下の相手のスピリット/アルティメット1体を破壊する。\nLv3『自分のアタックステップ』\nカード名に「閻魔」と入っている自分のスピリットすべてに赤のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BSC24-010",
+  "name": "どくろ怪獣レッドキング",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3：フラッシュ『このスピリットのアタック時』\nこのスピリットのコア2個か、[ソウルコア]1個を自分のトラッシュに置くことで、BP6000以下のスピリット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットの効果でスピリットを破壊したとき、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BSC24-011",
+  "name": "宇宙恐竜ハイパーゼットン（イマーゴ）",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "地竜",
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 13000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 18000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 25000
+   }
+  ],
+  "symbol": [
+   "red",
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": ""
+ },
+ {
+  "cardId": "BSC24-012",
+  "name": "閻魔獣ザイゴーグ",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "魔神",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red",
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリットのコア3個を相手のリザーブに置く。\nLv2『このスピリットのアタック時』\nBP8000以下の相手のスピリット1体を破壊し、自分の手札にあるカード名の異なる、カード名に「閻魔分身獣」と入っているスピリットカード1枚ずつを、コストを支払わずに召喚できる。"
+ },
+ {
+  "cardId": "BSC24-013",
+  "name": "コイン怪獣カネゴン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 1,
+  "reduction": [],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ開始時』\nこのスピリットのコア1個を自分のトラッシュに置かなければ、このスピリットを破壊する。\nLv1･Lv2『このスピリットのアタック時』\n相手のスピリットのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BSC24-014",
+  "name": "三面怪人ダダ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": ""
+ },
+ {
+  "cardId": "BSC24-015",
+  "name": "亡霊怪獣シーボーズ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple",
+   "purple",
+   "red",
+   "red"
+  ],
+  "family": [
+   "無魔",
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは赤としても扱う。"
+ },
+ {
+  "cardId": "BSC24-016",
+  "name": "幻覚宇宙人メトロン星人",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nこのスピリット以外のカード名に「怪獣」/「星人」と入っている自分のスピリットにソウルコアが置かれているとき、さらに、自分はデッキから1枚ドローする。\nLv2･Lv3『相手によるこのスピリットの破壊時』\nこのスピリットに[ソウルコア]が置かれているとき、相手は、相手の手札2枚を破棄する。"
+ },
+ {
+  "cardId": "BSC24-017",
+  "name": "分身宇宙人ガッツ星人",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": ""
+ },
+ {
+  "cardId": "BSC24-018",
+  "name": "奇獣ガンQ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "幽魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nコアが2個の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BSC24-019",
+  "name": "閻魔分身獣ゴーグアントラー",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "red"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nこのスピリットが[閻魔獣ザイゴーグ]の効果で召喚されていたら、かわりに、自分はデッキから2枚ドローする。"
+ },
+ {
+  "cardId": "BSC24-020",
+  "name": "悪質宇宙人メフィラス星人",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\nカード名に「怪獣」/「星人」と入っている自分のスピリットが相手によって破壊されたとき、相手のスピリット/アルティメットのコア1個を相手のトラッシュに置く。"
+ },
+ {
+  "cardId": "BSC24-021",
+  "name": "炎魔戦士キリエロイド",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "white",
+   "white"
+  ],
+  "family": [
+   "冥主",
+   "機人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリットのコア3個を相手のリザーブに置く。\nこの効果で相手のスピリットのコアを0個にはできない。\nLv3『このスピリットのアタック時』\nこのスピリットに[ソウルコア]が置かれているとき、コアが1個の相手のスピリット3体か、コアが2個以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BSC24-022",
+  "name": "地獄星人ヒッポリト星人",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体のコア2個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BSC24-023",
+  "name": "宇宙剣豪ザムシャー",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "white"
+  ],
+  "family": [
+   "剣使",
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3『相手によるこのスピリットの破壊時』\n自分のデッキを上から1枚オープンする。\nそのカードが紫のスピリットカードのとき、このスピリットは疲労状態で自分のフィールドに残る。\nオープンしたカードは手札に加える。"
+ },
+ {
+  "cardId": "BSC24-024",
+  "name": "宇宙忍者バルタン星人ベーシカルバージョン",
+  "type": "spirit",
+  "colors": [
+   "purple",
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "green"
+  ],
+  "family": [
+   "冥主",
+   "忍風"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "[宇宙忍者バルタン星人ベーシカルバージョン]はデッキに何枚でも入れることができる。\nLv2【分身：1】『このスピリットの破壊時』\n自分のデッキの上から1枚を裏向きで自分のフィールドに置き、自分のリザーブのコア1個以上を置くことで、ゲーム終了時まで、そのカードを“コスト0/系統：「分身」/<1>Lv1/BP3000/[緑]”の緑の分身スピリットにする。\n(分身スピリットは合体できず、手札/デッキに戻るとき破棄される)"
+ },
+ {
+  "cardId": "BSC24-025",
+  "name": "うす怪獣モチロン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 2,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "動器"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": ""
+ },
+ {
+  "cardId": "BSC24-026",
+  "name": "カプセル怪獣ウインダム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "機人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "『相手のアタックステップ』\n手札にあるこのスピリットカードは、自分のライフが減ったとき、コストを支払わずに召喚できる。"
+ },
+ {
+  "cardId": "BSC24-027",
+  "name": "宇宙ロボットキングジョーブラック",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "blue"
+  ],
+  "family": [
+   "機人",
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【超装甲：赤/紫】\nこのスピリットは、相手の赤/紫のスピリット/アルティメット/ネクサス/マジックの効果を受けない。"
+ },
+ {
+  "cardId": "BSC24-028",
+  "name": "無双鉄神インペライザー",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "blue"
+  ],
+  "family": [
+   "機人",
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。\n召喚コストに[ソウルコア]を使用していたら、さらに、ボイドからコア1個をこのスピリット以外の自分のスピリットに置く。"
+ },
+ {
+  "cardId": "BSC24-029",
+  "name": "電脳怪獣サイバーゴモラ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "red",
+   "red"
+  ],
+  "family": [
+   "甲竜",
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは赤としても扱う。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットは、このスピリットのBP以下の相手のスピリットからブロックされない。"
+ },
+ {
+  "cardId": "BSC24-030",
+  "name": "ダークロプスゼロ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "機人",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n召喚コストに[ソウルコア]を使用していたら、このターンの間、このスピリットは相手のスピリットからブロックされない。\nLv2･Lv3『このスピリットのアタック時』\n相手は、相手のスピリット1体を手札に戻すことができる。\n戻さなかったとき、ボイドからコア1個をこのスピリットに置く。"
+ },
+ {
+  "cardId": "BSC24-031",
+  "name": "宇宙ロボットキングジョー",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "blue"
+  ],
+  "family": [
+   "機人",
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【Sバースト：相手のスピリットのアタック後】\nこのターンの間、自分のスピリット1体をBP+10000し、そのスピリットを回復させる。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのバトル時』\nこのスピリットのBP以下の相手のスピリット1体を手札に戻す。"
+ },
+ {
+  "cardId": "BSC24-032",
+  "name": "異次元超人エースキラー",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "機人",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のアタックステップ』\n相手のスピリットがアタックしたとき、相手のネクサス1つを手札に戻し、このスピリットは回復する。\nLv2『このスピリットのアタック時』\n相手のスピリット1体の『このスピリットのアタック時』効果1つを、このスピリットの効果として発揮できる。"
+ },
+ {
+  "cardId": "BSC24-033",
+  "name": "オイル怪獣タッコング",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 1,
+  "reduction": [],
+  "family": [
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの破壊時』\nコスト3以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BSC24-034",
+  "name": "超古代尖兵怪獣ゾイガー",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 2,
+  "reduction": [
+   "blue",
+   "red"
+  ],
+  "family": [
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nソウルコアが置かれているカード名に「神」と入っている自分のスピリットを、そのスピリットが持つ最高Lvとして扱う。\nLv2『自分のメインステップ』\n自分の手札にある[邪神ガタノゾーア]を召喚するとき、そのコストを-1する。"
+ },
+ {
+  "cardId": "BSC24-035",
+  "name": "カプセル怪獣ミクラス",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue"
+  ],
+  "family": [
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "『相手のアタックステップ』\n手札にあるこのスピリットカードは、自分のライフが減ったとき、コストを支払わずに召喚できる。"
+ },
+ {
+  "cardId": "BSC24-036",
+  "name": "棲星怪獣ジャミラ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": ""
+ },
+ {
+  "cardId": "BSC24-037",
+  "name": "一角超獣バキシム",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue",
+   "red"
+  ],
+  "family": [
+   "異合",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【Sバースト：相手による自分のスピリット消滅/破壊後】\nこのバースト発動時に消滅/破壊された自分のスピリットのコスト以下の相手のスピリット1体を破壊する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットの破壊時』\nこのスピリットをバーストとしてセットできる。"
+ },
+ {
+  "cardId": "BSC24-038",
+  "name": "暴君怪獣タイラント",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "red",
+   "red"
+  ],
+  "family": [
+   "異合",
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 7,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\nコスト5以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BSC24-039",
+  "name": "宇宙怪獣エレキング",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "red",
+   "red"
+  ],
+  "family": [
+   "異合",
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから3枚ドローできる。この効果でドローしたとき、自分は手札3枚を破棄する。\nLv2『このスピリットのアタック時』\n相手の手札が5枚以上のとき、相手は、相手の手札を3枚になるように破棄する。\nこの効果で破棄したカード1枚につき、コスト5以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BSC24-040",
+  "name": "暗黒破壊神ダークザギ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 7,
+  "reduction": [
+   "blue",
+   "blue",
+   "purple"
+  ],
+  "family": [
+   "闘神",
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 6,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分か相手のデッキを上から8枚破棄する。\nこの効果で破棄したカード1枚と同じコストの相手のスピリット/アルティメット1体を破壊する。"
+ },
+ {
+  "cardId": "BSC24-041",
+  "name": "破壊された城",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このネクサスの破壊時』\nBP10000以下の相手のスピリット1体を破壊する。\nLv2『自分のドローステップ』\nドローの枚数を+1枚する。"
+ },
+ {
+  "cardId": "BSC24-042",
+  "name": "科学特捜隊基地",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のメインステップ』\n自分がカード名に「ゼットン」/「ゴモラ」/「バルタン星人」/「レッドキング」と入っているスピリットカードを召喚するとき、このネクサスを疲労させることで、1コストを支払ったものとして扱う。\nLv2『相手のアタックステップ』\n相手によって自分のライフが減ったとき、BP7000以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BSC24-043",
+  "name": "怪獣墓場",
+  "type": "nexus",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\n自分のスピリットが相手によって破壊されたとき、自分はデッキから1枚ドローする。\nLv2『相手のアタックステップ開始時』\n自分のトラッシュにあるカード名に「怪獣」/「星人」と入っているコスト5以下のスピリットカード1枚を、召喚コストに[ソウルコア]を使用することで召喚できる。"
+ },
+ {
+  "cardId": "BSC24-044",
+  "name": "狙われた街",
+  "type": "nexus",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\nカード名に「星人」と入っている自分のスピリットがアタックしたとき、疲労状態の相手のスピリット1体を指定してアタックできる。\nLv2『自分のアタックステップ』\nカード名に「星人」と入っている自分のスピリットがアタックしたとき、相手のスピリット1体のコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BSC24-045",
+  "name": "防衛センター急襲",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のアタックステップ』\n自分の白のスピリットすべてをBP+3000し、カード名に「キングジョー」と入っている自分のスピリットすべては疲労状態でブロックできる。\nLv2『相手のアタックステップ』\nバトル終了時、このネクサスを破壊することで、アタックステップを終了する。"
+ },
+ {
+  "cardId": "BSC24-046",
+  "name": "超古代遺跡ルルイエ",
+  "type": "nexus",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『お互いのアタックステップ』\nカード名に「怪獣」と入っている自分のスピリットが破壊されたとき、自分はデッキから2枚ドローする。\nその後、自分は手札2枚を破棄する。\nLv2『お互いのアタックステップ開始時』\n自分の手札/トラッシュにある[超古代尖兵怪獣ゾイガー]1枚を、コストを支払わずに召喚できる。"
+ },
+ {
+  "cardId": "BSC24-047",
+  "name": "一兆度の火球",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "フラッシュ：\nBP5000以下の相手のスピリット1体を破壊する。\nカード名に「宇宙恐竜」と入っている自分のスピリットがいるとき、さらに、BP20000以下の相手のスピリット/アルティメット1体を破壊する。"
+ },
+ {
+  "cardId": "BSC24-048",
+  "name": "溶岩熱線",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ：\n自分か相手のネクサスすべてを破壊する。\nこの効果で破壊したネクサス1つにつき、BP8000以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BSC24-049",
+  "name": "ベリアルジェノサンダー",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n相手のスピリット/アルティメットのコア1個を相手のリザーブに置く。\n自分の[ウルトラマンベリアル]がいるとき、さらに、相手のスピリット/アルティメットのコア2個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BSC24-050",
+  "name": "バルタン星人の分身",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【Sバースト：相手による自分のスピリット破壊後】\n自分のトラッシュにあるコスト3以下のスピリットカード1枚を召喚できる。\nこのバースト発動時にカード名に「バルタン星人」と入っているスピリットが破壊されていたら、かわりに、自分のトラッシュにあるカード名に「バルタン星人」と入っているスピリットカード3枚までを召喚できる。\nただし、『このスピリットの召喚時』効果は発揮されない。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n疲労状態の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BSC24-051",
+  "name": "ペンシル爆弾",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "フラッシュ：\nコスト6以下の相手のスピリット1体を手札に戻す。\nコストの支払いに[ソウルコア]を使用していたら、かわりに、カード名に「怪獣」/「恐竜」と入っている相手のスピリット1体をデッキの下に戻す。"
+ },
+ {
+  "cardId": "BSC24-052",
+  "name": "電気ショック",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "フラッシュ：\nコスト6以下の相手のスピリット1体を破壊する。\n自分の[宇宙怪獣エレキング]がいるとき、さらに、最高Lvではない相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BSC24-X01",
+  "name": "古代怪獣ゴモラ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "地竜",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\nLv2･Lv3『このスピリットのアタック時』\nネクサス1つを破壊することで、自分はデッキから1枚ドローする。\nこの効果でカード名に「城」と入っているネクサスを破壊したとき、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BSC24-X02",
+  "name": "宇宙恐竜ゼットン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 9,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "地竜",
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 15000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 17000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP15000以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果で相手のスピリット/アルティメットを破壊できなかったとき、自分はデッキから3枚ドローできる。\nLv2･Lv3\nこのスピリットが相手のスピリット/アルティメット/ブレイヴの効果の対象になるたび、自分の手札1枚を破棄することで、その効果を受けない。"
+ },
+ {
+  "cardId": "BSC24-X03",
+  "name": "ウルトラマンベリアル",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 8,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "冥主",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分のトラッシュにあるカード名に「怪獣」/「星人」と入っているスピリットカード1枚を、コストを支払わずに召喚できる。\nLv2『このスピリットのアタック時』\n疲労状態の相手のスピリット1体を破壊する。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、この効果で破壊された相手のスピリットのコアは、そのスピリットのLvと同じ数だけボイドに置かれる。"
+ },
+ {
+  "cardId": "BSC24-X04",
+  "name": "宇宙忍者バルタン星人",
+  "type": "spirit",
+  "colors": [
+   "purple",
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "green",
+   "green"
+  ],
+  "family": [
+   "冥主",
+   "忍風"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から5枚オープンできる。\nその中のカード名に「バルタン星人」と入っているスピリットカードをコストを支払わずに好きなだけ召喚する。\n召喚しない、または、残ったカードは破棄する。\nLv2･Lv3『自分のアタックステップ』\n系統：「冥主」/「忍風」/「分身」を持つ自分のスピリットがアタックしたとき、ボイドからコア1個を自分のリザーブに置く。\nまたは、相手のスピリットのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BSC24-X05",
+  "name": "邪神ガタノゾーア",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 9,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 15000
+   },
+   {
+    "level": 3,
+    "cores": 10,
+    "bp": 30000
+   }
+  ],
+  "symbol": [
+   "blue",
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『相手のリフレッシュステップ』\n相手のフィールド/リザーブにソウルコアがあるとき、相手は、相手のトラッシュのコアすべてを相手のリザーブに戻せない。\nLv2･Lv3『このスピリットのアタック時』\nコスト8以下の相手のスピリット1体を破壊する。\nこのスピリットに[ソウルコア]が置かれているとき、この効果で破壊した相手のスピリットをデッキの下に戻す。"
+ }
+]
