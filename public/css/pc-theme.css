@@ -1138,6 +1138,7 @@
         flex-direction: column;
         justify-content: flex-start;
         align-items: center;
+        align-self: stretch;
         gap: 3px;
         padding: 0 0 4px;
         min-height: 0;
@@ -1146,6 +1147,7 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row .burst-zone::before {
         position: static;
         display: block;
+        flex: none;
         width: 100%;
         padding: 2px 10px;
         background: var(--t-head-burst);
@@ -1155,8 +1157,15 @@
         color: var(--t-text);
         text-align: left;
     }
+    /* バースト枠の残り高さに合わせてカード比率で広げ、盤面の高さを変えずにセット演出と大きさを揃える */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .burst-zone .burst-slot {
-        zoom: 0.72;
+        zoom: 1;
+        flex: 1 1 0;
+        min-height: 0;
+        width: auto;
+        height: auto;
+        max-width: calc(100% - 12px);
+        aspect-ratio: 675 / 985;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .burst-empty {
         border: 1px dashed var(--t-border-strong);
@@ -4006,13 +4015,13 @@
         0% { transform: translateY(34px) scale(1.18); opacity: 0; }
         26% { transform: translateY(0) scale(1.02); opacity: 1; }
         62% { transform: translateY(0) scale(1); opacity: 1; }
-        100% { transform: translateY(0) scale(0.9); opacity: 0; }
+        100% { transform: translateY(0) scale(1); opacity: 0; }
     }
     @keyframes pcVfxBurstSetDropOpp {
         0% { transform: translateY(-34px) scale(1.18); opacity: 0; }
         26% { transform: translateY(0) scale(1.02); opacity: 1; }
         62% { transform: translateY(0) scale(1); opacity: 1; }
-        100% { transform: translateY(0) scale(0.9); opacity: 0; }
+        100% { transform: translateY(0) scale(1); opacity: 0; }
     }
 
     .pc-vfx-burst-discard {
@@ -6416,7 +6425,7 @@
         font-size: 11px;
     }
     .pc-vfx-burst-set-card {
-        width: 44px;
+        width: var(--card-w, 44px);
     }
     .pc-vfx-burst-set-ring {
         width: 58px;
