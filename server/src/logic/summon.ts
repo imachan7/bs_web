@@ -427,14 +427,14 @@ export function summonFreeFromHandIndex(
     if (askCores && askSummonCores(state, owner, card, cost, resume, false, opts?.reserveOnly === true, opts?.declinable === true)) return
     if (!opts?.payCost && opts?.placeCores === undefined && opts?.braveTargetInstanceId === undefined && voidToll === 0) {
         const owed = surchargeOwed(state, owner, card, opts?.surchargeBatch === true)
-        if (askSummonCores(state, owner, card, owed, resume, owed > 0, false, opts?.declinable === true)) return
+        if (askSummonCores(state, owner, card, owed, resume, owed > 0, opts?.reserveOnly === true, opts?.declinable === true)) return
     }
-    if (!opts?.payCost && askSurchargePay(state, owner, card, opts?.surchargeBatch === true, maintain, resume, opts?.declinable === true)) return
+    if (!opts?.payCost && askSurchargePay(state, owner, card, opts?.surchargeBatch === true, maintain, resume, opts?.declinable === true, opts?.reserveOnly === true)) return
     zoneCards.splice(handIndex, 1)
     if (voidToll > 0) payVoidToll(state, owner, card)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る。
     // 支払い元が維持コア割れしたらそこで消滅する）。無償のときは余分をここで払う
-    const placedFromField = opts?.payCost ? payCost(state, owner, cost, opts.paySources ?? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true)?.paySources, maintain) : payFreeSummonSurchargeKeeping(state, owner, card, opts?.surchargeBatch === true, maintain) ?? 0
+    const placedFromField = opts?.payCost ? payCost(state, owner, cost, opts.paySources ?? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true)?.paySources, maintain) : payFreeSummonSurchargeKeeping(state, owner, card, opts?.surchargeBatch === true, maintain, opts?.reserveOnly === true) ?? 0
     player.reserve -= maintain - placedFromField
     if (zone === "hand") state.summoningFromHand = true // 効果による手札からの召喚（fieldEvent.fromHandOnly。BS11-X05）。手元からは手札召喚にしない（F9）
     if (opts?.payCost) state.summoningPaid = true
@@ -544,13 +544,13 @@ export function summonFreeFromTrashIndex(
     if (askCores && askSummonCores(state, owner, card, cost, resume, false, opts?.reserveOnly === true, opts?.declinable === true)) return
     if (!opts?.payCost && opts?.placeCores === undefined && opts?.braveTargetInstanceId === undefined && voidToll === 0) {
         const owed = surchargeOwed(state, owner, card, opts?.surchargeBatch === true)
-        if (askSummonCores(state, owner, card, owed, resume, owed > 0, false, opts?.declinable === true)) return
+        if (askSummonCores(state, owner, card, owed, resume, owed > 0, opts?.reserveOnly === true, opts?.declinable === true)) return
     }
-    if (!opts?.payCost && askSurchargePay(state, owner, card, opts?.surchargeBatch === true, maintain, resume, opts?.declinable === true)) return
+    if (!opts?.payCost && askSurchargePay(state, owner, card, opts?.surchargeBatch === true, maintain, resume, opts?.declinable === true, opts?.reserveOnly === true)) return
     if (takeFromTrash(state, owner, trashIndex, "effect") === null) return
     if (voidToll > 0) payVoidToll(state, owner, card)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る）。無償のときは余分をここで払う
-    const placedFromField = opts?.payCost ? payCost(state, owner, cost, opts.paySources ?? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true)?.paySources, maintain) : payFreeSummonSurchargeKeeping(state, owner, card, opts?.surchargeBatch === true, maintain) ?? 0
+    const placedFromField = opts?.payCost ? payCost(state, owner, cost, opts.paySources ?? summonPayPlan(state, owner, cost + maintain, opts.reserveOnly === true)?.paySources, maintain) : payFreeSummonSurchargeKeeping(state, owner, card, opts?.surchargeBatch === true, maintain, opts?.reserveOnly === true) ?? 0
     player.reserve -= maintain - placedFromField
     if (opts?.payCost) state.summoningPaid = true
     const inst = createSummoned(state, owner, cardId, maintain, opts?.summonedBy)
@@ -660,7 +660,7 @@ const isTriggerCounterFree = (state: GameState, owner: PlayerId, summonedBy: str
 // 効果による召喚を、置くコアの数を聞かずに払えるか（支払い元の指定があればそれで、無ければ summonPayPlan のおまかせで）。
 // toll は呼び出し時点でまだリザーブに残っているボイドの通行料
 function summonPayable(state: GameState, owner: PlayerId, card: CardData, cost: number, maintain: number, toll: number, fromField: number, opts?: { payCost?: true; paySources?: PaySource[]; surchargeBatch?: true; reserveOnly?: true }): boolean {
-    if (!opts?.payCost) return canPayFreeSummonSurcharge(state, owner, card, maintain, opts?.surchargeBatch === true)
+    if (!opts?.payCost) return canPayFreeSummonSurcharge(state, owner, card, maintain, opts?.surchargeBatch === true, opts?.reserveOnly === true)
     if (opts.paySources !== undefined) return state.players[owner].reserve - toll + fromField >= maintain + cost
     return summonPayPlan(state, owner, cost + maintain + toll, opts.reserveOnly === true) !== null
 }

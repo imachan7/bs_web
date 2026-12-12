@@ -368,11 +368,6 @@ export function fireStepTriggers(
                     // 26系「【Fチェンジ】で召喚されているか」など（step軸。triggeredの条件判定と同じ。発生源自身の召喚経路と突合）
                     if (inst.summonedBy !== effect.condition.summonedBy) continue
                 }
-                if (effect.condition && typeof effect.condition === "object" && "ownFieldMagicTypeTag" in effect.condition) {
-                    // BSC18-030-3：自分のフィールドに【タイプ：X】のマジックが残っているときだけ（AuraCondition と同じ判定）
-                    const tag = effect.condition.ownFieldMagicTypeTag
-                    if (!state.players[pid].field.magics.some((m) => getCard(m.cardId).typeTags?.includes(tag))) continue
-                }
                 if (effect.uniqueByName === true) {
                     const key = `${pid}|${card.name}|${effect.id}`
                     if (noStackSeen.has(key)) continue

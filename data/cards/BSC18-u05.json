@@ -104,7 +104,8 @@
                 "alsoFrom": "tegamoto",
                 "count": 1,
                 "familyFilter": "衣装",
-                "nameIncludes": "ディアナ・フルール"
+                "nameIncludes": "ディアナ・フルール",
+                "reserveOnly": true
               },
               {
                 "type": "return",
@@ -190,15 +191,23 @@
           3
         ],
         "optional": true,
-        "condition": {
-          "ownFieldMagicTypeTag": "歌"
-        },
         "action": {
-          "type": "placeCores",
-          "from": "trash",
-          "to": "spirit",
-          "count": "all",
-          "spread": true
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownFieldMagics": {
+                "typeTag": "歌"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "trash",
+            "to": "spirit",
+            "count": "all",
+            "spread": true
+          }
         }
       }
     ]
