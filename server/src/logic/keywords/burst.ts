@@ -21,7 +21,7 @@ import { takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { randomId } from "../../../../shared/randomId"
 
-import { instHasColor, matchesFamilyFilter, spiritHasKeyword } from "../../../../shared/rules"
+import { countSpiritsWeighted, instHasColor, matchesFamilyFilter, spiritHasKeyword } from "../../../../shared/rules"
 
 // burstMagicFreeEffect（BS16-070）の選択肢ラベル。actions/control.tsのburstMagicFreeOrThenPayHandlerと
 // 一致させること（circular import回避のためここでは定数を共有せず複製）
@@ -1017,13 +1017,13 @@ export function burstConditionMet(
     // （BS16-005ゴエモン・シーフ・ドラゴン：「系統：「覇皇」/「雄将」を持つ自分のスピリットがいるとき」）
     if ("ownFamilyCountAtLeast" in condition) {
         const { family, count } = condition.ownFamilyCountAtLeast
-        return player.field.spirits.filter((s) => matchesFamilyFilter(state, pid, s, family)).length >= count
+        // F25：条件の数え方にも「2体と数える」重みを通す（発生源種別は渡らないので限定しない）
+        return countSpiritsWeighted(state, pid, pid, (s) => matchesFamilyFilter(state, pid, s, family)) >= count
     }
     // ownFamilyCountAtLeastの相手版（BS16-027：「系統：『覇皇』/『雄将』を持つ相手のスピリットがいるとき」）
     if ("opponentFamilyCountAtLeast" in condition) {
         const { family, count } = condition.opponentFamilyCountAtLeast
-        const oppPlayer = state.players[opponentOf(pid)]
-        return oppPlayer.field.spirits.filter((s) => matchesFamilyFilter(state, opponentOf(pid), s, family)).length >= count
+        return countSpiritsWeighted(state, pid, opponentOf(pid), (s) => matchesFamilyFilter(state, opponentOf(pid), s, family)) >= count
     }
     // フィールド（スピリット・ネクサス・合体中のブレイヴの上）＋リザーブ＋トラッシュのコアの合計。
     // ライフとソウルコアは数えない（効果文が挙げている3つのゾーンだけ。BS14-X03）
