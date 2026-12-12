@@ -1,12 +1,13 @@
 // 効果1つ（エントリ）単位で「いま発揮されるか」を決める入口（docs/design/ENTRY_ACTIVE.md）。
-import type { CardInstance, Phase, PlayerId } from "../../server/src/type"
+import type { CardInstance, Phase, PlayerId, TimedRecord } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped } from "./level"
+import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped } from "./level"
 import { activeConstraints } from "./constraints"
 import type { AuraCondition } from "../../server/src/types/auraCondition"
 import { checkAuraCondition } from "./bp"
 import { rensaIgnoresCondition } from "./rensa"
+import { matchesTarget } from "./targetFilter"
 
 // effectActiveOn（Lv＋【合体時】）に、「持つ効果すべては発揮されない」個体でないこと、場のネクサスなら「個体ごと止められていない」「エントリ単位の停止（targetEffectLevels）に当たらない」を足す。
 // effectSources も同じ個体を外しているが、場を直接走査する呼び出し元（cost.ts の magicRestriction など）はここでしか止まらない
@@ -163,10 +164,30 @@ function isOwnAttackStepEntry(effect: { phaseTurn?: { phase?: Phase; turn?: Turn
 
 // whileEntry つきの記録（宣言時の処理に続く BP+ など）は、置いた誘発エントリが今も有効な間だけ効く。
 // 発生源が場を離れた・Lv や合体が外れた・効果が止められたら、記録は残っていても効かない（戻れば効く）
-export function whileEntryHolds(board: Board, r: { ownerPid: PlayerId; whileEntry?: { sourceInstanceId: string; effectId: string } }): boolean {
+export function whileEntryHolds(board: Board, r: Pick<TimedRecord, "ownerPid" | "whileEntry" | "target" | "whileTargetMatches">): boolean {
+    if (!whileTargetHolds(board, r)) return false
     const w = r.whileEntry
     if (w === undefined) return true
     const source = effectSources(board, r.ownerPid).find((s) => s.instanceId === w.sourceInstanceId)
     const effect = source ? card(source.cardId).effects.find((e) => e.id === w.effectId) : undefined
     return source !== undefined && effect !== undefined && entryActive(board, r.ownerPid, source, effect as Parameters<typeof entryActive>[3], currentLevel(source).level)
+}
+
+// whileTargetMatches つきの記録は、対象の個体が今その絞りに合う間だけ効く（Q20910：指定した相手が BP6000以下でなくなったらブロックできる）。
+// 絞りの BP を読むと実効BPの計算が期間つき記録をまた読むので、その読み直しの間はこの種類の記録を「効いている」とみなす。
+// BP を変える中身（bp・bpAs など）にこの欄を書くと値が循環するので書かない
+let checkingTarget = false
+function whileTargetHolds(board: Board, r: Pick<TimedRecord, "target" | "whileTargetMatches">): boolean {
+    const f = r.whileTargetMatches
+    if (f === undefined || checkingTarget || r.target.kind !== "instance") return true
+    const id = r.target.instanceId
+    const pid = (["p1", "p2"] as const).find((p) => battlers(board.players[p]).some((s) => s.instanceId === id))
+    const inst = pid === undefined ? undefined : battlers(board.players[pid]).find((s) => s.instanceId === id)
+    if (pid === undefined || inst === undefined) return true
+    checkingTarget = true
+    try {
+        return matchesTarget(board, pid, inst, f)
+    } finally {
+        checkingTarget = false
+    }
 }

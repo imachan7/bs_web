@@ -772,7 +772,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         effect.target === "ownAll"
                             ? fieldCandidates(player, effect.filter).filter((sp) => matchesTarget(state, pid, sp, effect.filter as ResolvedTargetFilter | undefined))
                             : effect.whileCombined === true && player.field.combinedBraves.includes(source)
-                              ? hostsOf(player, source) // 合体中のブレイヴの「このスピリットに」はホスト（BS23-066）
+                              ? hostsOf(player, source).filter((h) => matchesTarget(state, pid, h, effect.filter as ResolvedTargetFilter | undefined)) // 合体中のブレイヴの「このスピリットに」はホスト（BS23-066）。filter は「合体元が〜のとき」（BSC18-036-2）
                               : [source]
                     for (const target of targets) {
                         noteCoverage(effect, "symbolAddGrant")

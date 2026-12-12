@@ -1184,7 +1184,19 @@ function placeBraveZero(ctx: Parameters<ActionHandler<"timedEffect">>[0], action
     log(state, `${sourceName}：${pids.map((p) => state.players[p].name).join("と")}の合体スピリットの${what}として扱う。`)
 }
 
+// whileTargetMatches：この効果が1体に置いた記録へ絞りを写す（置き方は中身ごとに分かれるので、置いた後にまとめて写す）。
+// 選択待ちで中断しても、再開は同じ action でここを通るので写し漏れない
 const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
+    const filter = action.whileTargetMatches
+    if (filter === undefined) return placeTimedEffect(ctx, action)
+    const before = new Set(ctx.state.timedEffects)
+    placeTimedEffect(ctx, action)
+    const placed = ctx.state.timedEffects.filter((r) => !before.has(r) && r.target.kind === "instance")
+    for (const r of placed) r.whileTargetMatches = filter
+    if (placed.length > 0) refreshLevelAsOverrides(ctx.state)
+}
+
+const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
     // 【強化】（黄）：負の BP（BP-効果）は -1000×n だけ深くする（可変量の amountCounter には足さない）。
     // 置き方（指定・すべて・ルール）は下流の placement がそのまま使う
@@ -1212,7 +1224,7 @@ const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
     // 下の振り分けは中身の種類ごとに1つの置き方へ進み、ほかの中身を捨てる。発生源自身に置くときは選択が無いので中身ごとに分けて置く
     // （BS23-064 で「シンボル追加＋ブロックされない」の後者が消えた）。対象を選ぶ形は1回の選択で全部を置く必要があるので分けない
     if (action.target === "self" && new Set(action.content.map((c) => c.type)).size > 1) {
-        for (const c of action.content) timedEffectHandler(ctx, { ...action, content: [c] })
+        for (const c of action.content) placeTimedEffect(ctx, { ...action, content: [c] })
         return
     }
     if (action.target === "nextAttack") {
