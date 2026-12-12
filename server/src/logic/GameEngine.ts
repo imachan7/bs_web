@@ -43,6 +43,8 @@ import { resolveAttackDeclared } from "./attackDeclared"
 import { resolveBlockDeclared } from "./blockDeclared"
 import { applyDeclaredBursts, finishSummonEffect } from "./keywords/burst"
 import { markPayConfirmed } from "./actions/pay"
+import { ifCondMet } from "./actions/control"
+import type { ActionCtx } from "./actions/types"
 import { doUseHandBurstEffect } from "./handBurstEffect"
 import { blockDestroyCandidates, blockDestroyCostOf, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount } from "../../../shared/block"
 import {
@@ -440,11 +442,16 @@ function forceEndTurnIfFlagged(state: GameState): void {
     // 宣言したバーストの適用が先（適用の後で、後始末がここをもう一度通る）
     if ((state.declaredBursts?.length ?? 0) > 0) return
     state.endAttackStepAfterBattle = false
-    const lifeCheck = state.endAttackStepLifeCheck
-    delete state.endAttackStepLifeCheck
-    if (lifeCheck && state.players[lifeCheck.pid].life > lifeCheck.max) {
-        log(state, `${state.players[lifeCheck.pid].name}のライフのコアが${lifeCheck.max}個を超えているため、アタックステップは終了しない。`)
-        return
+    const condCheck = state.endAttackStepCondCheck
+    delete state.endAttackStepCondCheck
+    // cond はバトル終了時の盤面で判定する（F17。BS23-081 ライフ／BSC16-037 詩姫 Q26104）
+    if (condCheck) {
+        const pid = condCheck.pid
+        const ctx: ActionCtx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: undefined, srcType: "magic", sourceCardId: undefined, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, resolve: () => {} }
+        if (!ifCondMet(ctx, condCheck.cond)) {
+            log(state, "条件を満たしていないため、アタックステップは終了しない。")
+            return
+        }
     }
     log(state, "このバトルの終了にともない、アタックステップを終了する。")
     endTurn(state)

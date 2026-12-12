@@ -25,6 +25,7 @@ export interface PickOptions {
     candidates: string[]
     count: number
     upTo: boolean // 「N体まで」：0〜N で確定できる。無ければ min(候補, N) ちょうど
+    minCount?: number // upTo の下限（「好きなだけ〜することで」は1体以上。F15 BSC16-039-1）。省略時は0
     prompt: string
     verb: string // 確定ボタンの動詞（「破壊する」）
     chooserPid?: PlayerId // 選ぶのが効果の持ち主でないとき（「相手は、相手のスピリットN体を〜」）
@@ -44,15 +45,15 @@ export function pickTargets<A extends EffectAction & PickProgress>(ctx: ActionCt
     if (opts.count === 1) {
         if (action.choosing) {
             if (targetInstanceId !== undefined && opts.candidates.includes(targetInstanceId)) return [targetInstanceId]
-            if (targetInstanceId === undefined && opts.upTo) return []
+            if (targetInstanceId === undefined && opts.upTo && (opts.minCount ?? 0) === 0) return []
         }
         suspend(state, {
             pid: chooser,
             kind: "target",
             prompt: opts.prompt,
             candidates: opts.candidates,
-            optional: opts.upTo,
-            ...(opts.upTo ? { resolveOnSkip: true } : {}),
+            optional: opts.upTo && (opts.minCount ?? 0) === 0,
+            ...(opts.upTo && (opts.minCount ?? 0) === 0 ? { resolveOnSkip: true } : {}),
             action: { ...action, choosing: true as const } as unknown as EffectAction,
             selfInstanceId: self ? self.instanceId : null,
             ...(chooser !== owner ? { actorPid: owner } : {}),
@@ -69,7 +70,7 @@ export function pickTargets<A extends EffectAction & PickProgress>(ctx: ActionCt
     // 順番だけを決めている最後の1体は聞かない
     if (opts.ordered && !opts.upTo && rest.length === 1 && need - chosen.length === 1) return [...chosen, rest[0]!]
     if (chosen.length >= need || rest.length === 0) return chosen
-    if (action.choosing && targetInstanceId === undefined && opts.upTo) return chosen
+    if (action.choosing && targetInstanceId === undefined && opts.upTo && chosen.length >= (opts.minCount ?? 0)) return chosen
     const left = need - chosen.length
     const verbNot = opts.verb.endsWith("する") ? `${opts.verb.slice(0, -2)}しない` : `${opts.verb}ない`
     suspend(state, {
@@ -78,8 +79,8 @@ export function pickTargets<A extends EffectAction & PickProgress>(ctx: ActionCt
         prompt: `${opts.prompt}（${opts.upTo ? `あと${left}体まで` : `あと${left}体`}）`,
         candidates: rest,
         ...(chosen.length > 0 ? { selectedIds: chosen } : {}),
-        optional: opts.upTo,
-        ...(opts.upTo ? { resolveOnSkip: true, skipLabel: chosen.length > 0 ? `これで${opts.verb}（${chosen.length}体）` : verbNot } : {}),
+        optional: opts.upTo && chosen.length >= (opts.minCount ?? 0),
+        ...(opts.upTo && chosen.length >= (opts.minCount ?? 0) ? { resolveOnSkip: true, skipLabel: chosen.length > 0 ? `これで${opts.verb}（${chosen.length}体）` : verbNot } : {}),
         action: { ...action, choosing: true as const, chosenIds: chosen } as unknown as EffectAction,
         selfInstanceId: self ? self.instanceId : null,
         ...(chooser !== owner ? { actorPid: owner } : {}),

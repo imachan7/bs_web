@@ -856,7 +856,7 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         // 選択の再入を受けるので、選び直しのたびに数え直さない。leaveCount では解決値が「残す体数」で
         // 0も意味を持つ（全員戻す）ため、不発にしない
         if ("countCounter" in action && action.countCounter !== undefined) {
-            const n = countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+            const n = countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType)
             const leave = action.to === "deckBottom" && action.leaveCount === true
             if (n <= 0 && !leave) {
                 log(state, `${sourceName}：カウントが0のためデッキに戻さなかった。`)
@@ -911,7 +911,12 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         // leaveCount（BS25-X06）：countは「残す体数」。候補のうち count 体を残し、残りすべてを
         // 選んだ順でデッキの下へ戻す（戻す側が残す体の補集合を選ぶ形。結果の分け方は同じ）
         const leave = action.to === "deckBottom" && action.leaveCount === true
-        const count = leave ? Math.max(0, pool.length - (action.count ?? 1)) : (action.count ?? 1)
+        // count:"any"（F15。pay のコスト「好きなだけデッキの下に戻すことで」BSC16-039-1）：
+        // 1体以上・anyMax（pay が後半を解決しきれる数として渡す上限）まで。非対話は上限まで
+        const anyCount = action.to === "deckBottom" && action.count === "any"
+        const count = leave ? Math.max(0, pool.length - (typeof action.count === "number" ? action.count : 1))
+            : anyCount ? Math.min((action.to === "deckBottom" ? action.anyMax : undefined) ?? pool.length, pool.length)
+            : (typeof action.count === "number" ? action.count : 1)
         if (leave && count === 0) {
             log(state, `${sourceName}：残す体数が相手のスピリットの数以上なので、デッキの下に戻さなかった。`)
             return
@@ -921,7 +926,8 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             ids = pickTargets(ctx, action, {
                 candidates: pool.map((sp) => sp.instanceId),
                 count,
-                upTo: action.upTo === true,
+                upTo: action.upTo === true || anyCount,
+                ...(anyCount ? { minCount: 1 } : {}),
                 prompt: action.chooserIsTarget
                     ? `${sourceName}：デッキの${position === "top" ? "上" : "下"}に戻す自分のスピリットを選んでください`
                     : `${sourceName}のデッキ戻し：対象を選んでください`,
@@ -945,7 +951,7 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         }
         if (ids.length === 0) {
             // 「N体まで」で0体を選んだときも、直前の記録を0枚で更新する（lastMoved を数える後続が前の効果の枚数を読まないように）
-            if (action.upTo === true) recordMoved(state, [])
+            if (action.upTo === true || anyCount) recordMoved(state, [])
             log(state, `${sourceName}のデッキ戻し：対象がいなかった。`)
             return
         }
