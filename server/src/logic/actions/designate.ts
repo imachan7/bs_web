@@ -7,6 +7,7 @@ import { pickEnemyCandidates, targetableSpirits } from "../targeting"
 import { lastTargetsOf, recordTargets } from "../record"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { settleTargets } from "../designation"
+import { pickWithinBudget } from "./budgetPick"
 
 const designateHandler: ActionHandler<"designate"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
@@ -30,6 +31,26 @@ const designateHandler: ActionHandler<"designate"> = (ctx, action) => {
     const matches = (s: Parameters<typeof matchesTarget>[2]): boolean => !chosen.includes(s.instanceId) && matchesTarget(state, pid, s, filter, self?.instanceId)
     // 相手のスピリットは装甲などの「指定されない」を通す（自分のスピリットには働かない）
     const candidates = action.side === "opponent" ? pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "other", filter) : targetableSpirits(state, owner, matches, filter)
+    // budget：合計の上限まで好きなだけ（選び方は exhaust の budget と同じ）。重さは選ぶ時点の値
+    if (action.budget !== undefined) {
+        const byCost = action.budget.by === "cost"
+        const picked = pickWithinBudget(ctx, action.choosing === true, chosen, {
+            budget: action.budget.amount,
+            unitLabel: byCost ? "コスト" : "BP",
+            verb: "指定する",
+            noneLabel: "指定しない",
+            what: "対象",
+            weightOf: (s) => (byCost ? getCard(s.cardId).cost : effectiveBp(state, pid, s)),
+            // 選んだものも候補に残す（もう一度押すと外れる）
+            candidates: () => {
+                const any = (s: Parameters<typeof matchesTarget>[2]): boolean => matchesTarget(state, pid, s, filter, self?.instanceId)
+                return action.side === "opponent" ? pickEnemyCandidates(state, opp, Infinity, any, srcColors, srcType, "other", filter) : targetableSpirits(state, owner, any, filter)
+            },
+            resume: (ids) => ({ ...action, choosing: true as const, chosen: ids }),
+        })
+        if (picked !== null) settleAndFinish(picked, [])
+        return
+    }
     const count = action.count ?? 1
     if (action.picked?.settled === true) {
         settleAndFinish(action.picked.ids, candidates.map((s) => s.instanceId))

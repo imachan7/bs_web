@@ -13,6 +13,7 @@ import { Keyword } from "./types/keyword"
 import { TimedContent } from "./types/timedContent"
 import type { CantRefreshDef } from "./types/cantRefresh"
 import type { FieldEvent } from "./types/fieldEvent"
+import type { AuraCondition } from "./types/auraCondition"
 export type { AuraCounter } from "./types/auraCounter"
 export type { AuraCondition } from "./types/auraCondition"
 export type { PlayerState } from "./types/playerState"
@@ -219,6 +220,7 @@ export interface DestroyContext {
     sourceType?: CardType
     trashedCount?: number // この破壊で実際にトラッシュへ置かれた体数（removal.ts の commitPendingDestruction が数える。手札へ戻った個体・トークンは数えない。BS22-073 Q25205）
     ownerAction?: true // 消滅（deplete）限定：持ち主自身の行動（コストの支払い・コアの手動移動・【転召】）で維持コアを割った。待機に ownerAction として載り、anySpiritVanished の vanishedBy:"ownerAction" が読む
+    vanishedByOpponent?: true // 消滅（deplete）限定：相手の効果で消滅待機になった（waiting.byOpponent を列の項目から reviveOnDestroy の判定へ運ぶ。F4。BSC15-007-2）
     suppressOnDestroy?: true
     suppressOwnEffects?: true // suppressOnDestroy に加え、破壊された個体自身の「フィールドに残る／戻る」も出さない（BS22-054。【不死】やほかのカードの効果は止めない。2026-11-07 ユーザー確認）
     braveCantRemain?: true // 合体スピリットが破壊されるとき、ブレイヴを残す確認を出さずトラッシュへ（BS22-016）
@@ -246,6 +248,7 @@ export interface CardData {
     family: string[] // 系統（日本語のまま）
     team?: string[] // 所属チーム（26系。【チーム：レッドステラ/シャイニーハーツ】＝2要素。effect文言から抽出した
     // カード静的な値で、ゾーンを問わず参照できる。付与系チームは現プールに無く未対応）
+    typeTags?: string[] // 【タイプ：X】の X（例 ["歌"]。BSC18-042）。team と同じくカード静的な値で、CardPick.typeTag が読む
     levels: LevelDef[] // magic は空配列
     symbol: SymbolMark[] // magic は空配列
     symbolEx?: boolean // EXシンボル持ちか（wiki の「シンボル：EX赤」等の表記由来）
@@ -340,6 +343,8 @@ export type TimedRecord = {
     sourceInstanceId?: string // 発生源が場を離れたら効かなくなる記録だけが付ける（braveBpBonusZero）。blockCost の記録は、コストの破壊を起こした効果の発生源として持つ（GameEngine.destroyBlockToll が DestroyContext へ渡す）
     sourceType?: CardType // amountCounter を数え直すとき、数える効果の発生源の種別（スリーカードの sourceTypes 判定に要る）
     whileEntry?: { sourceInstanceId: string; effectId: string; slot?: number } // 置いた誘発エントリが有効（発生源が場にいて Lv・合体・効果停止を満たす）な間だけ効く記録（whileEntryHolds）。slot はエントリの中のどの手か（#888。重複除去のキーに使う）
+    whileTargetMatches?: ResolvedTargetFilter // 対象の個体（target.kind:"instance"）が今この絞りに合う間だけ効く記録（whileEntryHolds。timedEffect の同名の欄から写す）
+    whileCondition?: AuraCondition // 記録を置いた側（ownerPid）基準でこの条件が成り立つ間だけ効く記録（timedContentsFor／timedRecordsOn が読むたびに判定。BSC18-032-3「【歌】が自分のフィールドにある間」。timedEffect の同名の欄から写す）
     sourceColors?: Color[] // 「すべて」の Lv の置き換えを計算し直すたびに耐性（装甲を含む）を判定するため
 }
 

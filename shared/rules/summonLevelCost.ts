@@ -34,8 +34,13 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "levelCostMod") continue
                 if (!entryActive(board, owner, source, effect, currentLevel(source).level)) continue
+                // familyFilter（F7）：これから出すカードの印刷系統で見る（場に出た後は continuous.ts が付与系統込みで見る）
+                if (effect.familyFilter !== undefined) {
+                    const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
+                    if (!wanted.some((f) => cardData.family.includes(f))) continue
+                }
                 const hitsPid = effect.target === "opponentNexusesAll" ? owner !== pid && nexus : effect.target === "opponentAll" ? owner !== pid && !nexus : owner === pid && !nexus
-                if (hitsPid) sum += effect.amount
+                if (hitsPid) sum += effect.amount ?? 0
             }
         }
     }
@@ -52,8 +57,35 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
     return sum
 }
 
+// 「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）が
+// これから出すカードに効くときの固定値。効かなければ undefined。
+// 場の個体への反映は continuous.ts（levelCostLv1LockContinuous）で、ここは召喚・配置で置く数の判定
+export function summonLv1Lock(board: Board, pid: PlayerId, cardData: CardData): number | undefined {
+    // スピリット状態のブレイヴも対象（Q19620）。アルティメット・ネクサスには効かない
+    if (cardData.type !== "spirit" && cardData.type !== "brave") return undefined
+    let lock: number | undefined
+    for (const owner of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, owner)) {
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "levelCostMod" || effect.setLv1 === undefined) continue
+                if (!entryActive(board, owner, source, effect, currentLevel(source).level)) continue
+                const hitsPid = effect.target === "opponentAll" ? owner !== pid : effect.target === "ownAll" ? owner === pid : false
+                if (!hitsPid) continue
+                if (effect.familyFilter !== undefined) {
+                    const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
+                    if (!wanted.some((f) => cardData.family.includes(f))) continue
+                }
+                lock = lock === undefined ? effect.setLv1.value : Math.min(lock, effect.setLv1.value)
+            }
+        }
+    }
+    return lock
+}
+
 // これから場に出すカード（召喚・配置・入れ替え・【不死】・トークンなど）の置くコアの最小。
-// 場にいる個体は instMinLevelCores を使う
+// 場にいる個体は instMinLevelCores を使う。Lv1固定（F7）が効くときは他の増減を見ず固定値そのもの
 export function summonMinCores(board: Board, pid: PlayerId, cardData: CardData): number {
+    const lock = summonLv1Lock(board, pid, cardData)
+    if (lock !== undefined) return lock
     return minLevelCores(cardData) + summonLevelCostBonus(board, pid, cardData)
 }

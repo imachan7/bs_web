@@ -101,6 +101,7 @@ export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     burstTensho: { label: "バースト転召", caption: "バースト継承召喚", color: "#D95A3A", style: "soul" },
     fushi: { label: "不死", caption: "トラッシュからの蘇生", color: "#8C4CC2", style: "soul" },
     rensa: { label: "連鎖", caption: "混色シンボル連動", color: "#D4A64A", style: "chain" },
+    myUnit: { label: "マイユニット", caption: "隣に並べて発揮", color: "#E0679A", style: "radiance" },
     kyoka: { label: "強化", caption: "BP破壊上限・効果増幅", color: "#D95932", style: "awaken" },
     batto: { label: "抜刀", caption: "一閃・ブレイヴ展開", color: "#E2B857", style: "batto" },
     bunshin: { label: "分身", caption: "分身スピリット展開", color: "#36A868", style: "speed" },

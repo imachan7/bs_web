@@ -19,6 +19,7 @@ import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
 import { revertOncePerTurn, revertDestroyGroupUsage, fireTrigger, activationPrompt, confirmPromptIfOptional, isStillOnField } from "./triggers"
 import { derivedHoldId, holdDerived } from "./derivedSettle"
+import { bindEntry } from "./entryBinding"
 
 // 主体がアルティメット自身の出来事（主体の既定がスピリットでも止めない）
 export const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "ownUltimateBattled", "opponentUltimateAttacked", "ownUltimateAttacked"])
@@ -221,6 +222,8 @@ export function fireFieldEventTriggers(
         claimOnceAtResolve?: true
         // event: "ownBurstActivated" 限定：発動したバーストのカードのコスト（docs/design/BURST.md）
         burstCost?: number
+        // event: "opponentSummonEffectResolved" 限定：発揮されていた『召喚時』効果の発生源の種別（BSC17-006-2。F6）
+        summonSourceType?: CardType
         // event: "anySpiritRefreshed" 限定：回復させた効果の発生源種別（refreshSpiritのsourceType引数をそのまま渡す。
         // undefined＝リフレッシュステップ・ネクサスの効果由来。refreshSourceTypeFilterの判定に使う。BS14-085賛美するパイプオルガン）
         refreshSourceType?: CardType
@@ -229,6 +232,8 @@ export function fireFieldEventTriggers(
         // event: "ownKeywordActivated" + keyword:"rensa" 限定：発揮した【連鎖】の色と、その節の中でドローしたか
         rensaColor?: Color
         rensaDrew?: boolean
+        // event: "ownKeywordActivated" + keyword:"myUnit" 限定：【マイユニット】で並べたスピリットの instanceId（並べた側は selfOverride）
+        myUnitPartners?: string[]
         // event: "ownSpiritBpReached" 限定：前回観測したBPと今回のBP（bpReachedAt の判定に使う）
         bpFrom?: number
         bpTo?: number
@@ -527,6 +532,11 @@ export function fireFieldEventTriggers(
             }
             if (effect.rensaColor !== undefined && eventInfo?.rensaColor !== effect.rensaColor) continue
             if (effect.rensaDrew && eventInfo?.rensaDrew !== true) continue
+            if (effect.myUnitPartnerIsSelf && !(eventInfo?.myUnitPartners ?? []).includes(inst.instanceId)) continue
+            if (effect.myUnitPartnerFilter !== undefined) {
+                const pick = effect.myUnitPartnerFilter
+                if (!(eventInfo?.myUnitPartners ?? []).some((id) => { const p = findInstanceAnywhere(state, id); return p != null && matchesPick(p.cardId, pick) })) continue
+            }
             // 破壊/消滅したスピリットのコストで絞る（BS05天使クレイオ：コスト2）。
             // 道化師クランの付与コストも見るため、eventInfo.costsのいずれかが条件を満たせばよい
             if (
@@ -712,10 +722,10 @@ export function fireFieldEventTriggers(
             noteCoverage(effect, "fieldEvent")
             const lowerBound = bindLowerCostPick(effect.action, (eventInfo?.costs?.[0] ?? 0) - 1)
             if (lowerBound !== undefined) {
-                firing.push({ inst, effect: { ...effect, action: lowerBound }, repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
+                firing.push({ inst, effect: bindEntry({ ...effect, action: lowerBound }, inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
                 continue
             }
-            firing.push({ inst, effect, repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
+            firing.push({ inst, effect: bindEntry(effect, inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
         }
     }
 

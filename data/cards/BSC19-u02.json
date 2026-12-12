@@ -1,0 +1,672 @@
+[
+ {
+  "cardId": "BSC19-009",
+  "name": "モンスターX",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【真・激突】『このスピリットのアタック時』\n相手は可能ならスピリット/アルティメットでブロックする。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから2枚ドローする。",
+  "effects": [
+   {
+    "id": "BSC19-009-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "opponentMustBlock",
+       "includeUltimate": true
+      }
+     ],
+     "duration": "battle",
+     "target": "self"
+    }
+   },
+   {
+    "id": "BSC19-009-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 2
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC19-010",
+  "name": "ガイガン［2004］",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv2･Lv3『このスピリットのアタック時』\nBP3000以下の相手のスピリット2体を破壊する。",
+  "effects": [
+   {
+    "id": "BSC19-010-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 2,
+     "filter": {
+      "maxBp": 3000
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC19-011",
+  "name": "ゴジラジュニア",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のネクサス1つを破壊する。\nLv3『このスピリットのアタック時』\n回復状態の相手のスピリット1体を指定し、そのスピリットにアタックできる。",
+  "effects": [
+   {
+    "id": "BSC19-011-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "nexus": "only",
+     "count": 1
+    }
+   },
+   {
+    "id": "BSC19-011-e2",
+    "kind": "constraint",
+    "levels": [
+     3
+    ],
+    "constraint": {
+     "type": "canDirectAttack",
+     "targetFilter": "recovered"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC19-012",
+  "name": "デストロイア（集合体）",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "爬獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "カード名に「デストロイア」と入っている自分のスピリットが3体以上いる間、手札にあるこのスピリットカードを召喚するとき、コスト3として扱う。\nLv1･Lv2『このスピリットの召喚時』\nBP5000以下の相手のスピリット1体を破壊する。\nこの効果でスピリットを破壊したとき、自分はデッキから1枚ドローする。",
+  "effects": [
+   {
+    "id": "BSC19-012-e1",
+    "kind": "costMod",
+    "levels": null,
+    "mode": "set",
+    "setTo": 3,
+    "scope": "self",
+    "condition": {
+     "ownFieldNameAtLeast": {
+      "nameContains": "デストロイア",
+      "count": 3
+     }
+    }
+   },
+   {
+    "id": "BSC19-012-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 1,
+       "filter": {
+        "maxBp": 5000
+       }
+      },
+      {
+       "type": "if",
+       "cond": {
+        "last": {}
+       },
+       "then": {
+        "type": "draw",
+        "count": 1
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC19-013",
+  "name": "ファイヤーラドン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "翼竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。\nLv1･Lv2･Lv3『このスピリットの破壊時』\n自分のトラッシュにある、カード名に「ゴジラ」と入っている赤のスピリットカード1枚を、コストを支払わずに召喚できる。",
+  "effects": [
+   {
+    "id": "BSC19-013-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 5000
+     }
+    }
+   },
+   {
+    "id": "BSC19-013-e2",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": true,
+    "action": {
+     "type": "moveCards",
+     "declinable": true,
+     "from": "trash",
+     "dest": "summon",
+     "pick": {
+      "cardType": "spirit",
+      "nameIncludes": "ゴジラ",
+      "color": "red"
+     },
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC19-014",
+  "name": "千年竜王・魏怒羅",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "このスピリット/スピリットカードはカード名に「キングギドラ」が入っているものとして扱う。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nBP3000以下の相手のスピリット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。\nLv3『このスピリットのアタック時』\nBP7000以下の相手のスピリット1体を破壊する。",
+  "effects": [
+   {
+    "id": "BSC19-014-e1",
+    "kind": "nameAsGrant",
+    "levels": null,
+    "target": "self",
+    "nameIncludes": "キングギドラ",
+    "selfInZones": true
+   },
+   {
+    "id": "BSC19-014-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 3000
+     }
+    }
+   },
+   {
+    "id": "BSC19-014-e3",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 5000
+     }
+    }
+   },
+   {
+    "id": "BSC19-014-e4",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 7000
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC19-015",
+  "name": "カイザーギドラ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 10,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "星竜",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 15000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "手札にあるこのスピリットカードは、自分の[モンスターX]が相手によって破壊されたとき、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nBP合計15000まで相手のスピリット/アルティメットを好きなだけ破壊する。",
+  "effects": [
+   {
+    "id": "BSC19-015-e1",
+    "kind": "freeSummonFromHand",
+    "event": "ownSpiritDestroyed",
+    "levels": null,
+    "filter": {
+     "nameContains": "モンスターX",
+     "kinds": [
+      "spirit"
+     ]
+    },
+    "byOpponent": true
+   },
+   {
+    "id": "BSC19-015-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": "any",
+     "budget": {
+      "by": "bp",
+      "amount": 15000
+     },
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC19-016",
+  "name": "オルガ",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "white",
+   "white"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\nこのスピリットカードを召喚する。\nその後、自分のライフが5以下のとき、ボイドからコア1個を自分のライフに置く。\nLv2･Lv3『このスピリットのバトル時』\nBP3000以下の相手のスピリット1体を破壊する。\nLv3『このスピリットの破壊時』\nこのスピリットは手札に戻る。",
+  "effects": [
+   {
+    "id": "BSC19-016-e1",
+    "kind": "burst",
+    "event": "ownLifeDamaged",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "summon",
+       "from": "burst"
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": "ownLife",
+        "atMost": 5
+       },
+       "then": {
+        "type": "placeCores",
+        "from": "void",
+        "to": "life",
+        "count": 1
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BSC19-016-e2",
+    "kind": "triggered",
+    "trigger": "onBattleStart",
+    "eventTarget": "ignore",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "maxBp": 3000
+     }
+    }
+   },
+   {
+    "id": "BSC19-016-e3",
+    "kind": "triggered",
+    "trigger": "onDestroy",
+    "levels": [
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "return",
+     "to": "hand",
+     "target": "self",
+     "count": 1
+    }
+   }
+  ]
+ }
+]

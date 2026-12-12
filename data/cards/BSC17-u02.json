@@ -1,0 +1,812 @@
+[
+  {
+    "cardId": "BSC17-010",
+    "name": "アルティメット・ヒポグリフィー",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【召喚条件：自分の黄スピリット1体以上】\nLv3･Lv4･Lv5『このアルティメットのアタック時』\n相手は、相手のリザーブのコア1個を相手のトラッシュに置かなければブロックできない。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、自分のトラッシュにある系統：「想獣」を持つスピリットカード1枚を手札に戻す。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の黄スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "yellow"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC17-010-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "target": "self",
+          "duration": "battle",
+          "content": [
+            {
+              "type": "blockCost",
+              "cost": "reserveCoreToTrash",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC17-010-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "family": "想獣"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC17-011",
+    "name": "アルティメット・タマモノイン",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 11000
+      },
+      {
+        "level": 5,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分の黄スピリット1体以上】\nLv3･Lv4･Lv5『自分のアタックステップ』\n自分のアルティメットすべては、Lv1の相手のスピリットからブロックされない。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このターンの間、【聖命】を持つ自分のスピリットすべては、相手のアルティメットからブロックされない。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の黄スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "yellow"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC17-011-e1",
+        "kind": "constraintGrant",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "target": "ownAll",
+        "filter": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "level": [
+              1
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC17-011-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "unblockable",
+                  "from": {
+                    "kinds": [
+                      "ultimate"
+                    ]
+                  },
+                  "opponentOnly": true
+                }
+              ],
+              "duration": "turn",
+              "side": "own",
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "keyword": "seimei"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC17-X04",
+    "name": "アルティメット・トリックスター",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "ultimate",
+      "ultimate",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "道化"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 5,
+        "cores": 3,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分のアルティメット1体以上】\nLv3･Lv4･Lv5『このアルティメットの召喚時』\n自分のトラッシュにあるマジックカード1枚を手札に戻す。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、自分のトラッシュにあるカード1枚を手札に戻す。\n【クリティカルヒット】：ヒットしたカードがコスト4以下なら、このアルティメット以外の自分のアルティメットすべてを回復させる。\n(Uトリガー：相手デッキの上から1枚をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分のアルティメット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "kinds": [
+            "ultimate"
+          ]
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC17-X04-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "cardType": "magic"
+          }
+        }
+      },
+      {
+        "id": "BSC17-X04-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "count": 1,
+              "dest": "hand"
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 1,
+              "pick": {
+                "cost": {
+                  "max": 4
+                }
+              },
+              "actions": [
+                {
+                  "type": "refresh",
+                  "all": true,
+                  "filter": {
+                    "kinds": [
+                      "ultimate"
+                    ],
+                    "excludeSelf": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC17-008",
+    "name": "アルティメット・サンク・シャイン",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分の白スピリット1体以上】\n【バースト：自分のライフ減少後】\nこのアルティメットカードを召喚する。\nLv3･Lv4『相手のアタックステップ』\nこのアルティメットは疲労状態でブロックできる。\n【Uトリガー】Lv4『このアルティメットのブロック時』\nUトリガーがヒットしたとき、BPを比べ相手のスピリットだけを破壊したら、相手のライフのコア1個を相手のリザーブに置く。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の白スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "white"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC17-008-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "BSC17-008-e2",
+        "kind": "constraint",
+        "levels": [
+          3,
+          4
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      },
+      {
+        "id": "BSC17-008-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onBattleWin",
+                  "battleRole": "blocker",
+                  "targetFilter": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "action": {
+                    "type": "lifeCrush",
+                    "count": 1
+                  }
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        },
+        "eventTarget": "ignore"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC17-009",
+    "name": "究極元帥アルティメット・レイ・ザウラー",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 15000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【召喚条件：自分の白スピリット1体以上】\nLv3･Lv4･Lv5『相手のアタックステップ開始時』\n相手のスピリット1体を指定できる。\nこのターンの間、指定されたスピリットはアタックできない。\n【Uトリガー】Lv4･Lv5『このアルティメットのアタック時』\nUトリガーがヒットしたとき、このアルティメットは相手のスピリットからブロックされない。\n【クリティカルヒット】：ヒットしたカードがコスト3以下なら、さらに、このアルティメットに究極シンボル1つを追加する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の白スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "white"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC17-009-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": true,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "cantAttack"
+            }
+          ],
+          "duration": "turn"
+        }
+      },
+      {
+        "id": "BSC17-009-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "unblockable",
+                  "from": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "opponentOnly": true
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 1,
+              "pick": {
+                "cost": {
+                  "max": 3
+                }
+              },
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "content": [
+                    {
+                      "type": "symbolAdd",
+                      "color": "ultimate",
+                      "count": 1
+                    }
+                  ],
+                  "duration": "battle",
+                  "target": "self"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC17-006",
+    "name": "アルティメット・グラント・ベンケイ",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 4,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分の緑スピリット1体以上】\n【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\nこのアルティメットカードを召喚する。\nその後、このバースト発動時に『このブレイヴの召喚時』効果が発揮されていたら、相手は、相手の手札1枚を破棄する。\n【Uトリガー】Lv4『このアルティメットのアタック時』\nUトリガーがヒットしたとき、相手は、相手の手札1枚を破棄する。\n(Uトリガー：相手のデッキの1枚目をトラッシュに置く。そのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分の緑スピリット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "color": "green"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC17-006-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "burstSummonSourceType": "brave"
+              },
+              "then": {
+                "type": "discard",
+                "from": "hand",
+                "side": "opponent",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC17-006-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 1,
+          "hit": [
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "opponent",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC17-002",
+    "name": "アルティメット・ソードマスター・ドラゴン",
+    "type": "ultimate",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "ultimate"
+    ],
+    "family": [
+      "新生",
+      "戦竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 17000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 27000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分のアルティメット1体以上】\nLv3･Lv4･Lv5【真・激突】『このアルティメットのアタック時』\n相手は可能ならスピリット/アルティメットでブロックする。\n【WUトリガー】Lv4･Lv5『このアルティメットのアタック時』\nヒットしたUトリガー1回につき、このアルティメットが相手のスピリットにブロックされたら、相手のライフのコア1個を相手のリザーブに置く。\n【ダブルヒット】：Uトリガーが2回ヒットしたら、さらに、相手の合体スピリットのブレイヴ1つを破壊する。\n(WUトリガー：相手デッキの上から2枚をトラッシュに置く。それらのカードのコストが、このアルティメットより低ければヒットとする)",
+    "summonConditionText": "自分のアルティメット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "kinds": [
+            "ultimate"
+          ]
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BSC17-002-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "opponentMustBlock",
+              "includeUltimate": true
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BSC17-002-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "uTrigger",
+          "count": 2,
+          "hit": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onBlocked",
+                  "targetFilter": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "action": {
+                    "type": "lifeCrush",
+                    "count": 1,
+                    "countCounter": "uTriggerHits"
+                  }
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ],
+          "hitBonus": [
+            {
+              "need": 2,
+              "actions": [
+                {
+                  "type": "destroyBrave"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

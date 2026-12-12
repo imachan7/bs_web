@@ -24,7 +24,7 @@ const bpUntil = (action: TimedEffect): "turn" | "battle" => (action.duration ===
 type Content = TimedEffect["content"][number]
 
 // 一覧 state.timedEffects に記録する内容（docs/design/TIMED_EFFECTS.md。移し終えたものから増やす）
-const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "opponentMustBlock", "canBlockWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerHitReversed", "uTriggerDestroyBpBonus", "kindSwitch", "ownAttackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "levelCostUp"] as const
+const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "opponentMustBlock", "canBlockWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerHitReversed", "uTriggerDestroyBpBonus", "kindSwitch", "attackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "levelCostUp"] as const
 const isRecorded = (c: Content): boolean => (RECORDED as readonly string[]).includes(c.type)
 const symbolLabel = (s: SymbolMark): string => (s === "ultimate" ? "究極" : COLOR_LABELS[s])
 
@@ -85,7 +85,7 @@ function contentLabel(action: TimedEffect): string {
     const suppress = action.content.some((c) => c.type === "suppressTrigger") ? ["効果が発揮されない"] : []
     const disabled = action.content.some((c) => c.type === "effectsDisabled") ? ["効果すべてを失い、新たに得ることもない"] : []
     const vanilla = action.content.some((c) => c.type === "vanillaAs") ? ["効果の記述を持たないスピリットとして扱う"] : []
-    const stepOff = action.content.some((c) => c.type === "ownAttackStepEffectsDisabled") ? ["『自分のアタックステップ』の効果が発揮されない"] : []
+    const stepOff = action.content.flatMap((c) => (c.type === "attackStepEffectsDisabled" ? [`『${c.turn === "own" ? "自分の" : "相手の"}アタックステップ』の効果が発揮されない`] : []))
     const rested = action.content.some((c) => c.type === "canBlockWhileRested") ? ["疲労状態でもブロックできる"] : []
     const mustBlock = action.content.some((c) => c.type === "mustBlock") ? ["可能ならばブロックしなければならない"] : []
     const granted = action.content.some((c) => c.type === "grantTrigger" || c.type === "grantEntry") ? ["効果を持つ"] : []
@@ -290,15 +290,21 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
         log(state, `${getCard(target.cardId).name}は${symbolLabel(c.color)}のシンボルを${c.count ?? 1}つ追加した（${action.duration === "battle" ? "このバトルの間" : "ターン終了時まで"}）。`)
     }
     const untilLabel = action.duration === "battle" ? "このバトルの間" : "ターン終了時まで"
-    if (content.amountCounter === undefined) {
-        recordBp(state, owner, target, content.amount, bpUntil(action))
-        log(state, `${getCard(target.cardId).name}はBP+${content.amount}（${untilLabel}）。`)
+    // 「疲労させたスピリットのBP」（BSC16-035-1）：直前に記録した個体を置く時点で束縛し、BPの増減に追従させる
+    // （placeSelfBp の lastTargetBp と同じ書き方。疲労させた個体自身に付ける場合は置く時点の値で固定する）
+    const boundId = lastTargetsOf(state)[0] ?? ""
+    const boundContent: typeof content = typeof content.amountCounter === "object" && "lastTargetBp" in content.amountCounter
+        ? { ...content, amountCounter: { bpOfInstance: boundId }, ...(boundId === target.instanceId ? { countOnce: true as const } : {}) }
+        : content
+    if (boundContent.amountCounter === undefined) {
+        recordBp(state, owner, target, boundContent.amount, bpUntil(action))
+        log(state, `${getCard(target.cardId).name}はBP+${boundContent.amount}（${untilLabel}）。`)
         applyMagicBuffBonus(state, target, srcType, srcColors)
         return
     }
     // 解決時に数えて固定する：countOnce と、共有層で数えられない数え方（数え直せない）
-    if (content.countOnce || !isAllowedRuleCounter(content.amountCounter)) {
-        const amount = countedAmount(state, owner, self, content.amount, content.amountCounter, srcType, undefined, target)
+    if (boundContent.countOnce || !isAllowedRuleCounter(boundContent.amountCounter)) {
+        const amount = countedAmount(state, owner, self, boundContent.amount, boundContent.amountCounter, srcType, undefined, target)
         if (amount === 0) {
             log(state, `${sourceName}：カウントが0のため増加しなかった。`)
             return
@@ -309,8 +315,8 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
         return
     }
     // 量が可変（amountCounter あり）：「1体につき」の数は計算のたびに数え直す（timedRuleBp。2026-09-24 ユーザー確認）。解決時に0でも置く
-    recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: target.instanceId }, until: action.duration, ownerPid: owner, ...(srcType ? { sourceType: srcType } : {}) })
-    const preview = content.amount * countAuraCounter(state, owner, content.amountCounter as AuraCounter, target)
+    recordFrom(ctx, { content: [boundContent], target: { kind: "instance", instanceId: target.instanceId }, until: action.duration, ownerPid: owner, ...(srcType ? { sourceType: srcType } : {}) })
+    const preview = boundContent.amount * countAuraCounter(state, owner, boundContent.amountCounter as AuraCounter, target)
     log(state, `${getCard(target.cardId).name}はBP+${preview}（${untilLabel}、数に応じて増減）。`)
     applyMagicBuffBonus(state, target, srcType, srcColors)
 }
@@ -1184,7 +1190,24 @@ function placeBraveZero(ctx: Parameters<ActionHandler<"timedEffect">>[0], action
     log(state, `${sourceName}：${pids.map((p) => state.players[p].name).join("と")}の合体スピリットの${what}として扱う。`)
 }
 
+// whileTargetMatches：この効果が1体に置いた記録へ絞りを写す（置き方は中身ごとに分かれるので、置いた後にまとめて写す）。
+// whileCondition：置いた記録すべてへ条件を写す（条件が成り立つ間だけ効く。BSC18-032-3）。
+// 選択待ちで中断しても、再開は同じ action でここを通るので写し漏れない
 const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
+    const filter = action.whileTargetMatches
+    const condition = action.whileCondition
+    if (filter === undefined && condition === undefined) return placeTimedEffect(ctx, action)
+    const before = new Set(ctx.state.timedEffects)
+    placeTimedEffect(ctx, action)
+    const placed = ctx.state.timedEffects.filter((r) => !before.has(r))
+    for (const r of placed) {
+        if (filter !== undefined && r.target.kind === "instance") r.whileTargetMatches = filter
+        if (condition !== undefined) r.whileCondition = condition
+    }
+    if (placed.length > 0) refreshLevelAsOverrides(ctx.state)
+}
+
+const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
     // 【強化】（黄）：負の BP（BP-効果）は -1000×n だけ深くする（可変量の amountCounter には足さない）。
     // 置き方（指定・すべて・ルール）は下流の placement がそのまま使う
@@ -1212,7 +1235,7 @@ const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
     // 下の振り分けは中身の種類ごとに1つの置き方へ進み、ほかの中身を捨てる。発生源自身に置くときは選択が無いので中身ごとに分けて置く
     // （BS23-064 で「シンボル追加＋ブロックされない」の後者が消えた）。対象を選ぶ形は1回の選択で全部を置く必要があるので分けない
     if (action.target === "self" && new Set(action.content.map((c) => c.type)).size > 1) {
-        for (const c of action.content) timedEffectHandler(ctx, { ...action, content: [c] })
+        for (const c of action.content) placeTimedEffect(ctx, { ...action, content: [c] })
         return
     }
     if (action.target === "nextAttack") {

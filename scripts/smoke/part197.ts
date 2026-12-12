@@ -23,6 +23,7 @@ interface CardRow {
     cost?: number
     colors?: string[]
     family?: string[]
+    team?: string[]
     effects?: Record<string, unknown>[]
     levels?: { cores: number; bp: number }[]
 }
@@ -78,6 +79,8 @@ function snapshot(s: GameState): string {
         const p = s.players[pid]
         parts.push(`${p.hand.length}/${p.deck.length}/${p.trashCards.length}/${p.reserve}/${p.trashCores}/${p.life}/${p.field.spirits.length}/${p.field.nexuses.length}`)
         for (const sp of p.field.spirits) parts.push(`${effectiveBp(s, pid, sp)}:${JSON.stringify(sp)}`)
+        // ネクサスにコアを置く効果（BSC18-040-2）も盤面の変化として数える
+        for (const nx of p.field.nexuses) parts.push(JSON.stringify(nx))
     }
     parts.push(JSON.stringify(s.battle))
     return parts.join("|")
@@ -95,6 +98,8 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
     const kw = (sf["keyword"] ?? entry["keywordFilter"]) as string | undefined
     const costFilter = (sf["cost"] ?? entry["costFilter"]) as Record<string, unknown> | undefined
     const maxCost = costFilter?.["max"] as number | undefined
+    const minCost = costFilter?.["min"] as number | undefined
+    const wantTeam = sf["team"] as string | undefined
     // subjectFilter.kinds がスピリットを含まないときは、その種別の札を主体にする（BS30-023-1 はアルティメット限定）
     const kinds = sf["kinds"] as string[] | undefined
     const wantTypes = kinds !== undefined && !kinds.includes("spirit") ? kinds : ["spirit"]
@@ -110,7 +115,9 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
             (wantColors.length === 0 || wantColors.some((x) => (c.colors ?? []).includes(x))) &&
             // ラベルだけのキーワード（【連鎖】など）は、宣言でなく効果エントリの keyword ラベルで持つ
             (kw === undefined || (c.effects ?? []).some((e) => e["keyword"] === kw && (e["kind"] === "keyword" || LABELED_KEYWORDS.has(kw as Keyword)))) &&
-            (maxCost === undefined || (c.cost ?? 99) <= maxCost),
+            (maxCost === undefined || (c.cost ?? 99) <= maxCost) &&
+            (minCost === undefined || (c.cost ?? 0) >= minCost) &&
+            (wantTeam === undefined || (c.team ?? []).includes(wantTeam)),
     )
 }
 
@@ -143,6 +150,9 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const subject = put(s, subjectPid, subjectCard, coresFor(subjectCard, subjectMaxBp !== undefined ? 1 : topLevel(subjectCard)))
             // 「疲労したとき」は解決時に主語が疲労状態であることを確かめる（#537）。実際の疲労と同じく、主語を疲労させておく
             if (/Exhausted/.test(event)) subject.isRested = true
+            // subjectFilter.summonedBy（【オンステージ】で召喚されたとき等）は主体の召喚経路に合わせる
+            const wantSummonedBy = ((entry["subjectFilter"] ?? {}) as Record<string, unknown>)["summonedBy"] as string | undefined
+            if (wantSummonedBy !== undefined) subject.summonedBy = wantSummonedBy
             // ライフを減らしておく（「ライフが5になるように置く」系は満タンだと何も起きない）
             s.players.p1.life = 2
             s.players.p2.life = 2
@@ -159,6 +169,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     put(s, "p1", helper, coresFor(helper, topLevel(helper)))
                     // 手札から召喚する効果は、手札に候補が無いと何も起きない
                     if ((entry["action"] as Record<string, unknown> | undefined)?.["from"] === "hand") s.players.p1.hand.push(helper.cardId)
+                    // 手元のみ／トラッシュからも召喚する効果（BSC18-035-3）は、トラッシュにも候補を置く
+                    if ((entry["action"] as Record<string, unknown> | undefined)?.["alsoFrom"] === "trash") s.players.p1.trashCards.push(helper.cardId)
                 }
             }
             const anyNexus = CARDS.find((c) => c.type === "nexus")!
@@ -191,11 +203,29 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 sourceInst = put(s, "p1", src, coresFor(src, activeLevel(src, entry)))
             }
             // eventTargetIsSelf（「このスピリットが〜したとき」）は主体が発生源自身でないと発火しない
+            // 「回復する」効果は発生源が疲労していないと盤面が動かない（BSC16-021-3）
+            if (sourceInst && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) sourceInst.isRested = true
+            // 主体自身が回復する形（「ブロックされたとき回復する」BSC18-013-3）は、主体も疲労させておく
+            // （実際のアタックではアタッカーは疲労している）
+            if (event === "ownSpiritBlocked" && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) subject.isRested = true
             const fireSubject = entry["eventTargetIsSelf"] === true && sourceInst !== undefined ? { pid: "p1" as PlayerId, inst: sourceInst } : { pid: subjectPid, inst: subject }
             if (/Exhausted/.test(event)) fireSubject.inst.isRested = true
+            // 「【マイユニット】で並べたとき」（BSC18）は並べたスピリットを渡す。myUnitPartnerIsSelf は発生源自身、
+            // myUnitPartnerFilter は名前（または系統）の合う駒を自分の場に置いてそれを渡す
+            let myUnitInfo: { keyword: "myUnit"; myUnitPartners: string[] } | undefined
+            if (entry["keywordActivatedFilter"] === "myUnit") {
+                const want = entry["myUnitPartnerFilter"] as { nameIncludes?: string; family?: string } | undefined
+                const partnerCard = want !== undefined
+                    ? CARDS.find((c) => c.type === "spirit" && (want.nameIncludes === undefined || c.name.includes(want.nameIncludes)) && (want.family === undefined || (c.family ?? []).includes(want.family)))
+                    : undefined
+                const partner = entry["myUnitPartnerIsSelf"] === true ? sourceInst : partnerCard ? put(s, "p1", partnerCard, coresFor(partnerCard, 1)) : undefined
+                // 並べた相手を問わない形（BSC18-040-2「【マイユニット】を発揮したとき」）も keyword は渡す
+                myUnitInfo = { keyword: "myUnit", myUnitPartners: [(partner ?? subject).instanceId] }
+            }
             refreshLevelAsOverrides(s)
             s.battle = {
-                attackerInstanceId: subject.instanceId,
+                // duringSelfAttack（『このスピリットのアタック時』限定）は発生源自身がアタッカー
+                attackerInstanceId: entry["duringSelfAttack"] === true && sourceInst !== undefined ? sourceInst.instanceId : subject.instanceId,
                 blockerInstanceId: s.players.p2.field.spirits[0]?.instanceId ?? null,
                 directed: false,
             }
@@ -223,13 +253,22 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const destroyCause = (entry["byOpponentOnly"] === true || entry["byOpponentEffectOnly"] === true || entry["byOpponentSpiritEffectOnly"] === true)
                 ? { byOpponentEffect: true, bySpiritEffect: true }
                 : undefined
-            const causeInfo0 = event === "opponentSpiritExhaustedByOwnSpiritEffect"
+            // ownLifeDamaged は減ったライフの数を渡す（draw countCounter:"lifeReducedThisEvent" と
+            // condition lifeReducedAtLeast が読む。BS24-090・BSC19-042-2）
+            // opponentSpiritBpReachedZero は原因（発生源自身の効果）と「ターンで初めて」の材料を渡す（BSC16-029-2）
+            const bpZeroInfo = event === "opponentSpiritBpReachedZero"
+                ? { ...(sourceInst ? { sourceInstanceId: sourceInst.instanceId } : {}), firstZeroIds: [fireSubject.inst.instanceId], eventTargetIds: [fireSubject.inst.instanceId] }
+                : undefined
+            const causeInfo0 = bpZeroInfo ?? (event === "ownLifeDamaged"
+                ? { lifeReduced: 2 }
+                : event === "opponentSpiritExhaustedByOwnSpiritEffect"
                 ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
                 // exhaustedBy（BS30-039-1【強襲】で疲労したとき）は疲労の原因を渡す
                 : entry["exhaustedBy"] !== undefined
                   ? { cause: entry["exhaustedBy"] as never }
-                  : placedInfo
-            const causeInfo = destroyCause ? { ...causeInfo0, ...destroyCause } : causeInfo0
+                  : placedInfo)
+            const causeInfo1 = destroyCause ? { ...causeInfo0, ...destroyCause } : causeInfo0
+            const causeInfo = myUnitInfo ? { ...causeInfo1, ...myUnitInfo } : causeInfo1
             fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
                 s.players.p2.field.spirits[0]?.instanceId, undefined, causeInfo)
             // 選択待ちは先頭で解消する

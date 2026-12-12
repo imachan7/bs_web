@@ -147,7 +147,8 @@ export type EffectDefCost =
           nameContains?: string // 対象カードのカード名にこの文字列を含むもののみ
           cardTypeFilter?: CardType // 対象カードの種別
           scope?: "self" // 指定時は「手札にあるこのカード自身」の効果
-          condition?: { ownNexusAtLeast: number } | { ownLifeAtMost: number } | { ownTrashFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownBurstSet: boolean } | { opponentSpiritCostAtMost: number } | { ownNoSpirit: true } | { ownUltimateAtLeast: number; color?: Color } | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownColorSpiritsAtLeast: { color: Color; count: number } } // opponentSpiritCostAtMost＝相手のフィールドにコストがこれ以下のスピリットがいるときのみ有効／ownNoSpirit＝自分のスピリットがいないときのみ有効（26RBS03-017/037）。ownLifeAtMost＝ライフがこれ以下のときのみ有効。ownUltimateAtLeast＝自分のアルティメットがこれ以上いる間だけ有効（アルティメットはスピリットの数に入らない。ULTIMATE_PLAN B1・B7。BS24-010）。color を付けるとその色のアルティメットだけを数える（BS25-007）。ownColorSpiritsAtLeast＝指定色の自分のスピリットがcount体以上いる間だけ有効（色で判定し、シンボル追加だけでは数えない。reductionGrant の同名軸と同じ数え方。BS30-020-1）
+          anyZone?: true // scope:"self" 限定。「手札にある」と書かれていない「このカードは、召喚するときコスト◯として扱う」（BSC17-X02-2）：効果による召喚（トラッシュ・デッキ等から）でも効く
+          condition?: { ownNexusAtLeast: number } | { ownLifeAtMost: number } | { ownTrashFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownBurstSet: boolean } | { opponentSpiritCostAtMost: number } | { ownNoSpirit: true } | { ownUltimateAtLeast: number; color?: Color } | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownColorSpiritsAtLeast: { color: Color; count: number } } | { ownFieldNameAtLeast: { nameContains?: string; nameIs?: string; count: number } } // opponentSpiritCostAtMost＝相手のフィールドにコストがこれ以下のスピリットがいるときのみ有効／ownNoSpirit＝自分のスピリットがいないときのみ有効（26RBS03-017/037）。ownLifeAtMost＝ライフがこれ以下のときのみ有効。ownUltimateAtLeast＝自分のアルティメットがこれ以上いる間だけ有効（アルティメットはスピリットの数に入らない。ULTIMATE_PLAN B1・B7。BS24-010）。color を付けるとその色のアルティメットだけを数える（BS25-007）。ownColorSpiritsAtLeast＝指定色の自分のスピリットがcount体以上いる間だけ有効（色で判定し、シンボル追加だけでは数えない。reductionGrant の同名軸と同じ数え方。BS30-020-1）。ownFieldNameAtLeast＝カード名に nameContains を含む（nameIs は完全一致）自分のスピリットが count 体以上いる間だけ有効（名前扱い込み・待機状態も数える・アルティメットは数えない。F29。BSC19-012-1）
           // scope:"self"用：発生源の持ち主のネクサス数がこれ以上のときのみ有効。ownBurstSet＝バーストセット中(true)／未セット(false)のみ有効
           // ownTrashFamilyCountAtLeast＝トラッシュにある指定系統（配列＝OR）のスピリットカード枚数がcount以上のときのみ有効
       }
@@ -168,7 +169,9 @@ export type EffectDefCost =
           // Lv1のコストも上がるので、コアが足りなくなった個体は維持コア割れで消滅する（2026-08-14確認。BS09-017蛇凰神バァラル）
           levels: number[] | null
           target: "opponentAll" | "ownAll" | "opponentNexusesAll" // opponentNexusesAll=対象がスピリットでなく相手のネクサスすべて
-          amount: number
+          amount?: number // setLv1 だけのエントリでは省略する（加算なし）
+          familyFilter?: FamilyFilter // 指定時はこの系統（配列＝OR）を持つスピリットのみ（F7。BSC17-X02-3）
+          setLv1?: { value: number; lock: true } // 最低Lvのコストを value に固定し、他の Lvコスト増減（amount・levelCostUp）では変えない（F7。「この効果以外でLv1コストは変更されない」。BSC17-X02-3。Q19620・Q19621）
       }
     | {
           id: string

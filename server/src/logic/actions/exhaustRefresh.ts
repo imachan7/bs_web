@@ -94,10 +94,9 @@ const exhaustBody: ActionHandler<"exhaust"> = (ctx, action) => {
             log(state, `${sourceName}の疲労付与：BP参照元がいなかった。`)
             return
         }
-        // 疲労状態も対象に選べる（2026-10-22 ユーザー裁定）が、「好きなだけ」では選んでも何も起きず記録にも入らない
-        // （BS18-080 の BP 合計は実際に疲労させた分だけ）。聞き直しで同じ個体を選び続けられるので、候補から外す
+        // 疲労状態も対象に選べる（確定規則298行目）。選んでも記録（実際に疲労させた分）には入らない
         const matches = (s: CardInstance) => matchesTarget(state, owner, s, filter, self?.instanceId) && !action.excludeIds?.includes(s.instanceId)
-        const candidates = () => targetableSpirits(state, owner, (s) => matches(s) && !s.isRested)
+        const candidates = () => targetableSpirits(state, owner, matches)
         const ask = (picked?: string) =>
             requestUpToChoice(
                 state,
@@ -132,7 +131,7 @@ const exhaustBody: ActionHandler<"exhaust"> = (ctx, action) => {
             ask()
             return
         }
-        const all = candidates()
+        const all = candidates().filter((s) => !s.isRested) // 非対話は実際に疲労する分だけ
         for (const s of all) {
             exhaustSpirit(state, owner, s, undefined, owner, srcType)
             log(state, exhaustLog(sourceName, getCard(s.cardId).name, false))
@@ -297,7 +296,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
             s.instanceId !== excludedId && matchesTarget(state, opp, s, filter, self?.instanceId)
         // 未指定時（自動選択・対象choice共通）は対象が常に相手側（opp）のため、疲労免疫を無条件でフィルタする
         // 疲労耐性は候補列挙（pickEnemy*）へ op:"exhaust" を渡すことで効く
-        const matchesCandidate = (s: CardInstance) => !s.isRested && matchesLevel(s) && !action.excludeIds?.includes(s.instanceId)
+        const matchesCandidate = (s: CardInstance) => matchesLevel(s) && !action.excludeIds?.includes(s.instanceId) // 疲労状態も選べる（確定規則298行目）。「回復状態の〜」は filter.refreshed が絞る
         // highestLevel（SD13-005 連鎖「最もLvの高い相手のスピリット1体を疲労させる」）：候補の最大Lvへ
         // 絞る。同Lvが複数残れば候補全員が level に一致するので、対話時は対象選択に回る
         if (action.filter?.highestLevel) {
@@ -357,7 +356,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
                 if (remaining > 0) {
                     const nextCandidates = (
                         action.anySide
-                            ? pickAnySideCandidates(state, owner, (sp) => !sp.isRested && matchesLevel(sp), srcColors, srcType, "exhaust")
+                            ? pickAnySideCandidates(state, owner, (sp) => matchesLevel(sp) && sp.instanceId !== found.inst.instanceId && !action.excludeIds?.includes(sp.instanceId), srcColors, srcType, "exhaust")
                             : pickEnemyCandidates(state, opp, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter)
                     ).map((s) => s.instanceId)
                     requestUpToChoice(
@@ -369,7 +368,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
                               ? `${sourceName}：疲労させる自分のスピリットを選んでください（あと${remaining}体まで）`
                               : `${sourceName}の疲労付与：対象を選んでください（あと${remaining}体まで）`,
                         nextCandidates,
-                        { ...action, count: remaining },
+                        { ...action, count: remaining, excludeIds: [...(action.excludeIds ?? []), found.inst.instanceId] },
                         self,
                         action.chooserIsTarget ? opp : undefined,
                     )
@@ -384,7 +383,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
         // anySide（BS03-104 運命分かつ岐路など）は自分側に疲労免疫・装甲を見ない（既存の anySide 系と同じ非対称ルール）。
         // chooserIsTarget（【暴風】）は疲労させられる側が選び、解決は発生源の持ち主の効果として行う
         const pool = action.anySide
-            ? pickAnySideCandidates(state, owner, (sp) => !sp.isRested && matchesLevel(sp), srcColors, srcType, "exhaust")
+            ? pickAnySideCandidates(state, owner, (sp) => matchesLevel(sp) && !action.excludeIds?.includes(sp.instanceId), srcColors, srcType, "exhaust")
             : pickEnemyCandidates(state, opp, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter)
         let ids: string[] | null
         if (state.interactiveTargets) {
@@ -405,9 +404,12 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
             // 自動は実効BP最大から count 体（両陣営は相手側→自分側の順で同値は先勝ち）
             ids = []
             for (let i = 0; i < action.count; i++) {
+                // 非対話の自動選択は回復状態を先に（疲労済みは体数が余ったときだけ充てる）
                 const target = action.anySide
-                    ? pool.filter((sp) => !ids!.includes(sp.instanceId)).reduce<CardInstance | undefined>((b, sp) => (!b || effectiveBp(state, owner, sp) > effectiveBp(state, owner, b) ? sp : b), undefined)
-                    : pickEnemyByBp(state, opp, Infinity, (s) => matchesCandidate(s) && !ids!.includes(s.instanceId), srcColors, srcType, "exhaust", filter) ?? undefined
+                    ? pool.filter((sp) => !ids!.includes(sp.instanceId)).sort((a, b) => Number(a.isRested) - Number(b.isRested) || effectiveBp(state, owner, b) - effectiveBp(state, owner, a))[0]
+                    : pickEnemyByBp(state, opp, Infinity, (s) => matchesCandidate(s) && !s.isRested && !ids!.includes(s.instanceId), srcColors, srcType, "exhaust", filter) ??
+                      pickEnemyByBp(state, opp, Infinity, (s) => matchesCandidate(s) && !ids!.includes(s.instanceId), srcColors, srcType, "exhaust", filter) ??
+                      undefined
                 if (!target) break
                 ids.push(target.instanceId)
             }
@@ -501,10 +503,11 @@ function exhaustOwnNexus(ctx: ActionCtx, action: ExhaustNum): void {
 function exhaustNexusOrSpirit(ctx: ActionCtx, action: ExhaustNum): void {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
     const oppField = state.players[opp].field
-    const nexusCandidates = () => oppField.nexuses.filter((n) => !n.isRested)
+    // 疲労状態のスピリット／ネクサスも選べる（確定規則298行目）。選んだ分は excludeIds で除く
+    const nexusCandidates = () => oppField.nexuses.filter((n) => !action.excludeIds?.includes(n.instanceId))
     const spiritCandidates = () =>
         action.nexus === "also"
-            ? oppField.spirits.filter((s) => !s.isRested && !isResisted(state, opp, s, { ...attemptOf(ctx, "exhaust", action.all ? "area" : "targeted"), probing: true }))
+            ? oppField.spirits.filter((s) => !action.excludeIds?.includes(s.instanceId) && !isResisted(state, opp, s, { ...attemptOf(ctx, "exhaust", action.all ? "area" : "targeted"), probing: true }))
             : []
     const label = action.nexus === "also" ? "スピリット/ネクサス" : "ネクサス"
 
@@ -521,14 +524,14 @@ function exhaustNexusOrSpirit(ctx: ActionCtx, action: ExhaustNum): void {
         return
     }
 
-    const askNext = (remaining: number): void => {
+    const askNext = (remaining: number, pickedId?: string): void => {
         if (remaining <= 0) return
         requestUpToChoice(
             state,
             owner,
             `${sourceName}：疲労させる相手の${label}を選んでください（あと${remaining}つまで）`,
             [...spiritCandidates(), ...nexusCandidates()].map((c) => c.instanceId),
-            { ...withoutPicked(action), count: remaining },
+            { ...withoutPicked(action), count: remaining, excludeIds: [...(action.excludeIds ?? []), ...(pickedId ? [pickedId] : [])] },
             self,
         )
     }
@@ -548,7 +551,7 @@ function exhaustNexusOrSpirit(ctx: ActionCtx, action: ExhaustNum): void {
             if (gate === "asked") return
             if (gate) {
                 log(state, `${getCard(spirit.cardId).name}は${sourceName}の効果を受けなかった（${gate.label}）。`)
-                askNext(action.count - 1)
+                askNext(action.count - 1, spirit.instanceId)
                 return
             }
         }
@@ -561,7 +564,7 @@ function exhaustNexusOrSpirit(ctx: ActionCtx, action: ExhaustNum): void {
         const picked = (nexus ?? spirit)!
         log(state, exhaustLog(sourceName, getCard(picked.cardId).name, false))
         recordTargets(state, [picked.instanceId])
-        askNext(action.count - 1)
+        askNext(action.count - 1, picked.instanceId)
         return
     }
 
@@ -575,10 +578,7 @@ function exhaustNexusOrSpirit(ctx: ActionCtx, action: ExhaustNum): void {
     let exhausted = 0
     const handled = new Set<string>()
     while (remaining > 0) {
-        const target = spiritCandidates().filter((s) => !handled.has(s.instanceId)).reduce<CardInstance | undefined>(
-            (best, s) => (!best || effectiveBp(state, opp, s) > effectiveBp(state, opp, best) ? s : best),
-            undefined,
-        )
+        const target = spiritCandidates().filter((s) => !handled.has(s.instanceId)).sort((a, b) => Number(a.isRested) - Number(b.isRested) || effectiveBp(state, opp, b) - effectiveBp(state, opp, a))[0]
         if (!target) break
         handled.add(target.instanceId)
         // 非対話では聞かない（払えるなら払う）ので "asked" は返らない
@@ -592,7 +592,7 @@ function exhaustNexusOrSpirit(ctx: ActionCtx, action: ExhaustNum): void {
         if (exhaustSpirit(state, opp, target, undefined, owner, srcType)) exhausted++
         remaining--
     }
-    for (const n of nexusCandidates()) {
+    for (const n of [...nexusCandidates()].sort((a, b) => Number(a.isRested) - Number(b.isRested))) {
         if (remaining <= 0) break
         if (exhaustNexus(state, opp, n, owner, srcType)) exhausted++
         remaining--
@@ -625,8 +625,9 @@ function exhaustSpiritsOfColor(ctx: ActionCtx, chosen: Color, side?: "opponent")
     )
 }
 
-// refresh の「own側・疲労状態・filter一致」の候補集め（all/eventTargetOnly/anySideは含まない、
-// pay の then で使う既定経路のみ）。pay の checker（pay.ts）とこのハンドラで共有する
+// refresh の「own側・filter一致」の候補集め（all/eventTargetOnly/anySideは含まない、
+// pay の then で使う既定経路のみ）。回復状態も選べる（確定規則298行目。「疲労状態の〜」は
+// filter.rested が絞る）。pay の checker（pay.ts）とこのハンドラで共有する
 export function refreshOneOwnCandidates(
     state: GameState,
     owner: PlayerId,
@@ -636,14 +637,14 @@ export function refreshOneOwnCandidates(
     return targetableSpirits(
         state,
         owner,
-        (s) => s.isRested && matchesTarget(state, owner, s, filter, self?.instanceId),
+        (s) => matchesTarget(state, owner, s, filter, self?.instanceId),
         filter,
     )
 }
 
 const refreshOwnNexusHandler: ActionHandler<"refreshOwnNexus"> = (ctx, action) => {
     const { state, owner, self, sourceName, srcType, targetInstanceId } = ctx
-    const candidates = targetableNexuses(state, owner, (n) => n.isRested)
+    const candidates = targetableNexuses(state, owner, () => true) // 回復状態のネクサスも選べる
     if (candidates.length === 0) {
         log(state, `${sourceName}の回復：回復できる自分のネクサスがなかった。`)
         return
@@ -656,10 +657,11 @@ const refreshOwnNexusHandler: ActionHandler<"refreshOwnNexus"> = (ctx, action) =
         if (action.upTo) requestUpToChoice(state, owner, prompt, ids, { ...action, chosenByPlayer: true }, self)
         else requestChoice(state, owner, prompt, ids, false, { ...action, chosenByPlayer: true }, self)
         return
-    } else nexus = [...candidates].sort((a, b) => b.cores - a.cores)[0]
+    } else nexus = [...candidates].sort((a, b) => Number(b.isRested) - Number(a.isRested) || b.cores - a.cores)[0]
     if (!nexus) return
+    const wasRested = nexus.isRested
     nexus.isRested = false
-    log(state, `${getCard(nexus.cardId).name}は回復した。`)
+    log(state, wasRested ? `${getCard(nexus.cardId).name}は回復した。` : `${getCard(nexus.cardId).name}はすでに回復している。`)
     recordTargets(state, [nexus.instanceId])
 }
 
@@ -794,103 +796,64 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
             log(state, refreshed === 0 ? `${sourceName}の回復：対象がいなかった。` : `${sourceName}：条件を満たすスピリット${refreshed}体を回復させた。`)
             return
         }
-        const candidates = refreshOneOwnCandidates(state, owner, self, filter)
+        const candidates = refreshOneOwnCandidates(state, owner, self, filter).filter((c) => !action.excludeIds?.includes(c.instanceId))
         if (candidates.length === 0) {
             log(state, `${sourceName}の回復：対象がいなかった。`)
             return
         }
-        // 選択の解決：選ばれた1体だけ回復する（count 指定の残りは resume スタックが持っている）。
-        // **chosenByPlayer が付いているときだけ** targetInstanceId を回復対象として読む。
-        // 素の targetInstanceId は誘発が渡すイベント対象（BS03ベル・ダンディアの onBlock なら
-        // 相手のアタッカー）なので、これを回復対象と誤読すると候補外で不発になる
-        if (action.chosenByPlayer && targetInstanceId !== undefined) {
-            const chosen = candidates.find((s) => s.instanceId === targetInstanceId)
-            if (!chosen) {
-                log(state, `${sourceName}の回復：対象がいなかった。`)
-                return
-            }
+        const applyOne = (chosen: CardInstance): void => {
+            const wasRested = chosen.isRested
             refreshSpirit(state, owner, chosen, srcType)
             if (action.thenLevelUpThisTurn) applyLevelUpThisTurn(state, chosen)
             applyBpIfCombined(state, owner, chosen, action.thenBpIfCombined)
             if (action.thenCantAttackThisTurn) {
                 recordTimed(state, { content: [{ type: "cantAttack" }], target: { kind: "instance", instanceId: chosen.instanceId }, until: "turn", ownerPid: owner })
-                recordTargets(state, [chosen.instanceId]) // 続く「そのスピリットをBP+」が filter.lastTarget で引く
             }
-            log(state, `${getCard(chosen.cardId).name}は回復した。`)
-            // upTo：1体処理するたびに残数で聞き直す（再開スタックには積まない。2026-09-28）
+            log(state, wasRested ? `${getCard(chosen.cardId).name}は回復した。` : `${getCard(chosen.cardId).name}はすでに回復している。`)
+        }
+        // 選択の解決：選ばれた1体を回復し、残りは excludeIds で選んだ分を除いて聞き直す
+        // （回復状態も候補なので、回復した個体が再び候補に入らないようにする）。
+        // **chosenByPlayer が付いているときだけ** targetInstanceId を回復対象として読む
+        // （素の targetInstanceId は誘発が渡すイベント対象）
+        if (action.chosenByPlayer && targetInstanceId !== undefined) {
+            const chosen = candidates.find((c) => c.instanceId === targetInstanceId)
+            if (!chosen) {
+                log(state, `${sourceName}の回復：対象がいなかった。`)
+                return
+            }
+            applyOne(chosen)
+            recordTargets(state, [chosen.instanceId])
+            const remaining = (action.count ?? 1) - 1
+            if (remaining > 0) {
+                const nextAction = { ...action, count: remaining, excludeIds: [...(action.excludeIds ?? []), chosen.instanceId] }
+                const nextCandidates = refreshOneOwnCandidates(state, owner, self, filter).filter((c) => !nextAction.excludeIds.includes(c.instanceId))
+                if (nextCandidates.length > 0 && state.interactiveTargets) {
+                    if (action.upTo) {
+                        requestUpToChoice(state, owner, `${sourceName}：回復させるスピリットを選んでください（あと${remaining}体まで）`, nextCandidates.map((c) => c.instanceId), nextAction, self)
+                    } else if (nextCandidates.length === 1) {
+                        applyOne(nextCandidates[0]!)
+                        recordTargets(state, [nextCandidates[0]!.instanceId])
+                    } else {
+                        requestChoice(state, owner, `${sourceName}：回復させるスピリットを選んでください`, nextCandidates.map((c) => c.instanceId), false, nextAction, self)
+                    }
+                }
+            }
+            return
+        }
+        // 実対戦ではどれを回復させるかはプレイヤーが選ぶ（回復状態も候補。確定規則298行目）
+        if (state.interactiveTargets && (candidates.length >= 2 || action.upTo)) {
             if (action.upTo) {
-                const remaining = (action.count ?? 1) - 1
-                if (remaining > 0) {
-                    const nextCandidates = refreshOneOwnCandidates(state, owner, self, filter).map((s) => s.instanceId)
-                    requestUpToChoice(
-                        state,
-                        owner,
-                        `${sourceName}：回復させるスピリットを選んでください（あと${remaining}体まで）`,
-                        nextCandidates,
-                        { ...action, count: remaining },
-                        self,
-                    )
-                }
+                requestUpToChoice(state, owner, `${sourceName}：回復させるスピリットを選んでください（あと${action.count ?? 1}体まで）`, candidates.map((c) => c.instanceId), { ...action, chosenByPlayer: true }, self)
+            } else {
+                requestChoice(state, owner, `${sourceName}：回復させるスピリットを選んでください`, candidates.map((c) => c.instanceId), false, { ...action, chosenByPlayer: true }, self)
             }
             return
         }
-        // upTo（0〜count の好きな数を選べる）：既存の tryInteractiveTargetChoice（強制count体選択）とは
-        // 分けて、聞くたびに「選ばない」を残す requestUpToChoice を使う
-        if (action.upTo && state.interactiveTargets) {
-            requestUpToChoice(
-                state,
-                owner,
-                `${sourceName}：回復させるスピリットを選んでください（あと${action.count ?? 1}体まで）`,
-                candidates.map((s) => s.instanceId),
-                { ...action, chosenByPlayer: true },
-                self,
-            )
-            return
-        }
-        // 実対戦では**どれを回復させるかはプレイヤーが選ぶ**（2026-08-23）。
-        // count 指定は1体ぶんずつ選ばせ、残りを resume スタックへ積んで繰り返す（exhaust と同じ形）。
-        // 候補が1体しかないときは tryInteractiveTargetChoice が false を返し、下の自動選択に落ちる
-        const { count: _count, ...single } = action
-        if (
-            tryInteractiveTargetChoice(
-                state,
-                owner,
-                self,
-                `${sourceName}：回復させるスピリットを選んでください`,
-                candidates,
-                { ...single, chosenByPlayer: true },
-                action.count !== undefined && action.count > 1 ? { ...action, count: action.count - 1 } : null,
-            )
-        ) {
-            return
-        }
-        // 以下は非対話（テスト・自動解決）と、候補が1体しかないときの経路。
-        // count指定時はその体数まで回復する（実効BP最大から順に。cantAttackThisTurn は付与しない。
-        // BS09-033槍戦騎ガウト＝黄3体／BS09-X37終焉の騎神ラグナ・ロック＝コスト8以下3体）
-        if (action.count !== undefined) {
-            const ordered = [...candidates].sort((a, b) => effectiveBp(state, owner, b) - effectiveBp(state, owner, a))
-            const picked = ordered.slice(0, action.count)
-            for (const c of picked) {
-                refreshSpirit(state, owner, c, srcType)
-                if (action.thenCantAttackThisTurn) {
-                    recordTimed(state, { content: [{ type: "cantAttack" }], target: { kind: "instance", instanceId: c.instanceId }, until: "turn", ownerPid: owner })
-                }
-            }
-            recordTargets(state, picked.map((c) => c.instanceId))
-            log(state, `${sourceName}：スピリット${String(picked.length)}体を回復させた。`)
-            return
-        }
-        const target = candidates.reduce((best, s) =>
-            effectiveBp(state, owner, s) > effectiveBp(state, owner, best) ? s : best,
-        )
-        refreshSpirit(state, owner, target, srcType)
-        if (action.thenLevelUpThisTurn) applyLevelUpThisTurn(state, target)
-        applyBpIfCombined(state, owner, target, action.thenBpIfCombined)
-        if (action.thenCantAttackThisTurn) {
-            recordTimed(state, { content: [{ type: "cantAttack" }], target: { kind: "instance", instanceId: target.instanceId }, until: "turn", ownerPid: owner })
-            recordTargets(state, [target.instanceId]) // 続く「そのスピリットをBP+」が filter.lastTarget で引く
-        }
-        log(state, `${getCard(target.cardId).name}は回復した。`)
+        // 非対話の自動選択は疲労状態を先に（回復状態は体数が余ったときだけ充てる）
+        const ordered = [...candidates].sort((a, b) => Number(b.isRested) - Number(a.isRested) || effectiveBp(state, owner, b) - effectiveBp(state, owner, a))
+        const picked = ordered.slice(0, action.count ?? 1)
+        for (const c of picked) applyOne(c)
+        recordTargets(state, picked.map((c) => c.instanceId))
         return
 }
 

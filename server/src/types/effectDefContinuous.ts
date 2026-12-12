@@ -441,6 +441,7 @@ export type EffectDefContinuous =
           id: string
           kind: "grantTeams"
           levels: number[] | null
+          whileCombined?: true // 【合体時】限定。合体中のブレイヴが発生源になり、target:"self" はホストを指す（symbolAddGrant と同じ。BSC16-031-2）
           target: "self" // 038-2 は発生源自身だけ
           teams: string[]
       }
@@ -560,6 +561,7 @@ export type EffectDefContinuous =
               | { ownAllUltimatesHaveFamily: string[] } // 自分のアルティメットがすべて指定系統のどれかを持つ間。0体では不成立
               | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数
               | { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間（ネクサスも数える。【連鎖：条件《青シンボル》】[青][青] 等。BS25-X01-2）
+              | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } // AuraCondition.ownTeamAtLeast と同じ判定（BSC18-017-3）
           sourceMinLevel?: number // 素のレベル（コア数基準。上書き無視）
           sourceLevels?: number[] // 素のレベル（上書き無視）がこのどれかのとき
       }
@@ -627,7 +629,7 @@ export type EffectDefContinuous =
           whileSpirit?: true // ブレイヴがスピリット状態（単独）のときだけ。whileCombinedの逆
           levels: number[] | null
           target: "self" | "ownAll" // self=発生源自身／ownAll=持ち主のスピリットすべて
-          filter?: TargetFilter
+          filter?: TargetFilter // ownAll の絞り。合体中のブレイヴの self（ホスト）にも当てる（「合体元が〜のとき」）
           color: Color
           count?: number // 省略時1
           counter?: EffectCounter // 指定時はcountを無視（0なら追加しない）
@@ -712,6 +714,7 @@ export type EffectDefContinuous =
           colorFilter?: Color
           familyFilter?: FamilyFilter // 対象をこの系統を持つものだけに絞る（フィールド側。BS29-068 翡翠の老木 Lv2「系統：殻人」）
           includeZones?: true // ゾーンにあるスピリットカードにも付与する（BS29-068 翡翠の老木 Lv2「スピリット/スピリットカードすべて」。読み手は revealAction.ts の grantedZoneNames 経由の matchesPick と moveCards の名前チェック）
+          selfInZones?: true // target:"self" 用。このスピリット/スピリットカード自身は、手札・デッキ・トラッシュにあるときも名前照合に効く（F32。BSC19-014-1。読み手は grantedZoneNames と trashCardNameMatches。場では通常の自己付与として働く）
           whileCombined?: true // ブレイヴの【合体時】限定。合体中の間、ホスト（合体スピリット）に付与する（P044 星鎧龍ジーク・ブレイヴ）
           lentOnly?: boolean
       }

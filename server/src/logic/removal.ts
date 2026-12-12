@@ -396,8 +396,14 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
             requiresPendingDestructionOf: inst.instanceId,
         })
     }
-    if (cause === "destroy" && !(inst.waiting?.kind === "destroy" && inst.waiting.skipRevive === true)) {
-        for (const entry of collectReviveEntries(state, ownerPid, inst, context)) {
+    // F4（BSC15-007-2）：相手の効果による消滅でも「フィールドに残る」を列の項目にする。
+    // 相手起因は消滅待機の byOpponent を context で運ぶ（reviveOnDestroy.onVanishByOpponent だけが拾う）
+    const reviveContext: DestroyContext | undefined =
+        cause === "deplete"
+            ? { ...context, ...(inst.waiting?.kind === "vanish" && inst.waiting.byOpponent === true ? { vanishedByOpponent: true as const } : {}) }
+            : context
+    if ((cause === "destroy" && !(inst.waiting?.kind === "destroy" && inst.waiting.skipRevive === true)) || cause === "deplete") {
+        for (const entry of collectReviveEntries(state, ownerPid, inst, reviveContext)) {
             extraItems.push({
                 // 「残る」は破壊誘発元ごとに別の項目として並べる（同時破壊で、どのスピリットから解決するか・どれを残すかを順番選びで選べる）。
                 // 先頭で戻すスピリットを選び終えたもの（pickMany）は確認もコストも残っていないので、同じ鍵にまとめて順番を聞かない
@@ -828,6 +834,16 @@ export function commitPendingDestruction(
         hostCost: instAllCosts(inst)[0]! - (inst.braveComposite?.cost ?? 0),
         braves: bravesOf(player, inst).map((b) => ({ instanceId: b.instanceId, cost: instAllCosts(b)[0]! })),
         byOpponentEffect: burstInfo?.byOpponentEffect ?? false,
+        // 消滅は破壊ではないので byOpponentEffect には入れない（通常の破壊バーストを誤発動させない）。
+        // 相手起因の消滅だけ別印で運び、alsoOnVanishByOpponent のバースト（BSC15-005）だけが読む。
+        // 相手起因＝消滅待機の byOpponent（相手の効果の解決中）／coreRemoval の actor が相手／
+        // 破壊待機から消滅待機へ切り替わった場合の burstInfo.byOpponentEffect（元の破壊が相手による）
+        ...(inst.waiting?.kind === "vanish" &&
+        (inst.waiting.byOpponent === true ||
+            (inst.waiting.coreRemoval !== undefined && inst.waiting.coreRemoval.actorPid !== ownerPid) ||
+            burstInfo?.byOpponentEffect === true)
+            ? { vanishedByOpponent: true as const }
+            : {}),
         destroyedBp: burstInfo?.bp ?? 0,
         ...(burstInfo?.forbiddenBy !== undefined ? { forbiddenBy: burstInfo.forbiddenBy } : {}),
         setCardId: player.burst,
@@ -948,6 +964,7 @@ export function fireQueuedDestroyBursts(state: GameState): void {
         const memberInfos: { colors: Color[]; cost: number; families: string[] }[] = []
         let destroyedBp = 0
         let byOpponentEffect = false
+        let vanishedByOpponentEffect = false
         let forbiddenBy: PlayerId | undefined
         for (const m of members) {
             for (const c of m.colors) colors.add(c)
@@ -958,6 +975,7 @@ export function fireQueuedDestroyBursts(state: GameState): void {
             memberInfos.push({ colors: m.colors, cost: m.hostCost + braveCost, families: m.families })
             destroyedBp = Math.max(destroyedBp, m.destroyedBp)
             byOpponentEffect ||= m.byOpponentEffect
+            vanishedByOpponentEffect ||= m.vanishedByOpponent === true
             forbiddenBy ??= m.forbiddenBy
         }
         // destroyedAsTarget：1体なら cardId を対象として、2体以上なら全員の cardId を候補として渡す（戻す1枚は持ち主が選ぶ。SD23_PLAN 013-1）
@@ -970,6 +988,7 @@ export function fireQueuedDestroyBursts(state: GameState): void {
             colors: [...colors],
             info: {
                 byOpponentEffect,
+                ...(vanishedByOpponentEffect ? { vanishedByOpponentEffect: true } : {}),
                 destroyedBp,
                 costs,
                 members: memberInfos,

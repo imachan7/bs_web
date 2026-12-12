@@ -85,6 +85,7 @@ import {
     ownAllHaveFamily,
     ownAllHaveTeam,
     ownTeamAtLeast,
+    ownFamilyNameKindsAtLeast,
 } from "../../../shared/rules"
 export type { KeywordInfo }
 export {
@@ -473,6 +474,9 @@ export function fireTrigger(
                         .map((n) => getCard(n.cardId).name),
                 )
                 if (kinds.size < count) return false
+            } else if ("ownFamilyNameKindsAtLeast" in effect.condition) {
+                // F14：指定系統の自分のスピリットの異なるカード名の種類数（BSC16-X01-3）
+                if (!ownFamilyNameKindsAtLeast(state, owner, effect.condition.ownFamilyNameKindsAtLeast)) return false
             } else if ("ownBurstSet" in effect.condition) {
                 // 発生源の持ち主が自分のバーストエリアにカードをセットしている間だけ発火（docs/design/BURST.md）。
                 // false指定時は**セットしていない**間だけ発火（SD06-009キジ・トリアLv2）
@@ -496,7 +500,7 @@ export function fireTrigger(
             } else if ("ownTeamAtLeast" in effect.condition) {
                 // 26系「【X】を持つ自分のスピリットがN体以上いるなら」：
                 // AuraCondition.ownTeamAtLeastと同じ判定（restedOnly指定時は疲労状態の個体だけを数える）
-                if (!ownTeamAtLeast(state, owner, effect.condition.ownTeamAtLeast)) return false
+                if (!ownTeamAtLeast(state, owner, effect.condition.ownTeamAtLeast, getCard(src.cardId).type)) return false
             } else if ("soulCoreInReserve" in effect.condition) {
                 // 26系「自分のリザーブに[ソウルコア]があるなら」
                 if (!soulCoreInReserve(state.players[owner])) return false

@@ -1,6 +1,6 @@
 // バースト条件を無視したバースト発動（BS18-016 セット中 / BS18-X05 公開中 / BS25-006 手札）
 import type { ActionHandler, ActionRegistry } from "./types"
-import { getCard, log } from "../GameState"
+import { getCard, log, pushResumeFrames } from "../GameState"
 import { requestActivationConfirm, requestCardChoice } from "../targeting"
 import { activateBurstCard, declareDiscardedBurst } from "../keywords/burst"
 import { matchesPick } from "./revealAction"
@@ -8,6 +8,17 @@ import type { EffectDef, GameState } from "../../type"
 
 const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnoringCondition"> = (ctx, action) => {
     const { state, owner, self, sourceName, chosenCardIndex } = ctx
+    // then（BSC17-X01-3）：実際に発動できたときだけ、そのバーストの解決後に続ける。
+    // バーストの解決が選択待ちで止まっていたら、burstFinish フレームの後ろへ積む
+    // （pushResumeFrames は積んだ順に実行されるので、後から積んだ then が後になる）
+    const runThen = (): void => {
+        if (action.then === undefined) return
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: action.then, actorPid: owner }])
+        } else {
+            ctx.resolve(action.then)
+        }
+    }
     if (action.from === "revealed") {
         ctx.resolve(
             {
@@ -70,7 +81,9 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
         if (!activateBurstCard(state, owner, cardId, true)) {
             player.hand.splice(idx, 0, cardId)
             log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
+            return
         }
+        runThen()
         return
     }
     const cardId = state.players[owner].burst
@@ -83,7 +96,11 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
         requestActivationConfirm(state, owner, `${sourceName}：${getCard(cardId).name}のバーストを、バースト条件を無視して発動しますか？`, { ...action, confirmed: true }, self)
         return
     }
-    if (!activateBurstCard(state, owner, cardId, true)) log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
+    if (!activateBurstCard(state, owner, cardId, true)) {
+        log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
+        return
+    }
+    runThen()
 }
 
 const handlers = {

@@ -1,4 +1,4 @@
-// 誘発エントリの action の中の whileEntry:true（宣言時の処理に続く BP+ など）を、発生源とエントリ id に束縛し直す。
+// 誘発エントリ（triggered・fieldEvent）の action の中の whileEntry:true（宣言時の処理に続く BP+ など）を、発生源とエントリ id に束縛し直す。
 // 記録は action に入れて運ぶので、選択待ちや再開フレームを挟んでも一緒に残る（記録の枠や state の一時欄は使わない）
 // slot：エントリの中のどの手かを表す番号。同じエントリの再発火では同じ slot になるので重複除去で重ならず、
 // 別の手（hit と hitBonus）は別の slot になるので重なる。同じアクション木が2回現れる場合（合体アタックの
@@ -6,7 +6,7 @@
 import type { CardInstance, EffectDef } from "../type"
 
 export function bindEntry<T extends EffectDef>(effect: T, src: CardInstance): T {
-    if (effect.kind !== "triggered") return effect
+    if (effect.kind !== "triggered" && effect.kind !== "fieldEvent") return effect
     const slots = new Map<object, number>()
     let next = 0
     const walk = (v: unknown): unknown => {

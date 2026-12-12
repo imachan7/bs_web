@@ -10,7 +10,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { moveCardCandidates } from "./actions/moveCards"
 import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, PaySource, PlayerId, TimedContent } from "../type"
-import { summonFromHandFreeCandidateMatches } from "./summon"
+import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summon"
 import { summonDenial } from "./summonGate"
 import { summonExtraDiscardPlan } from "./summonCostRules"
 import { normalReserveOf, soulCoreInReserve, soulCoreOnInstance, keishoExcludedTeamAtLeast } from "./soulCore"
@@ -28,7 +28,7 @@ import {
     placedCoresForSummon,
     findBattler,
 } from "./GameState"
-import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreToll, blockSelfCoreToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
+import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreToll, blockSelfCoreToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, handCardBanned, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
@@ -405,7 +405,7 @@ export function validateSummon(
         braveTarget: braveTargetInstanceId !== undefined,
         placeSoulCoreFromReserve,
         cores,
-        levelCostBonus: summonLevelCostBonus(state, pid, card),
+        levelCostBonus: summonLevelCostBonus(state, pid, card), lv1Lock: summonLv1Lock(state, pid, card),
     })
     // [ソウルコア]の使い方の排他と維持コアとして置けるか（2026-10-06 ユーザー確定）
     if (paySoulCoreFromReserve === true && placeSoulCoreFromReserve === true) {
@@ -524,7 +524,7 @@ export function validateSetNexus(
     const cost = effectiveCost(state, pid, card)
     const placeError = validateSummonLevel(card, level) ?? validateSummonCores(state, pid, card, cores)
     if (placeError) return placeError
-    const maintain = placedCoresForSummon(card, level, { placeSoulCoreFromReserve, cores, levelCostBonus: summonLevelCostBonus(state, pid, card) })
+    const maintain = placedCoresForSummon(card, level, { placeSoulCoreFromReserve, cores, levelCostBonus: summonLevelCostBonus(state, pid, card), lv1Lock: summonLv1Lock(state, pid, card) })
     // 配置コストを「コスト1につきデッキ1枚破棄」で払える（置くコアは不可）。
     // **コア払いとの併用はできない**ので、配置の時点でどちらか一方に決める（millPay は 0 か実効コスト）
     if (millPay !== undefined && millPay > 0 && !canPayNexusCostByMill(state, pid)) {
@@ -1137,7 +1137,7 @@ export function validateActivateAbility(
         }
     }
     if (typeof effect.condition === "object" && "ownTeamAtLeast" in effect.condition) {
-        if (!ownTeamAtLeast(state, pid, effect.condition.ownTeamAtLeast)) {
+        if (!ownTeamAtLeast(state, pid, effect.condition.ownTeamAtLeast, getCard(inst.cardId).type)) {
             return "条件となるチーム所属の自分のスピリットが足りません"
         }
     }
@@ -1236,10 +1236,10 @@ export function validateActivateAbility(
             if (moveCardCandidates(state, pid, action, undefined, inst.cardId).length === 0) return "手札に召喚できる対象がありません"
         }
         if (action.type === "summon" && action.from === "hand" && action.requireCandidate === true) {
-            const hasCandidate = state.players[pid].hand.some((cardId) =>
-                summonFromHandFreeCandidateMatches(state, pid, inst, action, cardId),
+            const hasCandidate = summonZones(action).some((zone) =>
+                summonZoneCards(state, pid, zone).some((cardId) => summonFromHandFreeCandidateMatches(state, pid, inst, action, cardId, zone)),
             )
-            if (!hasCandidate) return "手札に召喚できる対象がありません"
+            if (!hasCandidate) return "召喚できる対象がありません"
         }
     }
     return null

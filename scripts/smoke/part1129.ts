@@ -130,7 +130,10 @@ const redirect = (want: "ult" | "keep") => (t: ScenarioCtx): void => {
         const pc = tt.state.pendingChoice
         if (!pc) return undefined
         if (pc.kind === "target") {
-            const wantLabel = want === "ult" ? ["敵U", "敵U2"] : ["a"]
+            // 疲労済みのアルティメットも候補に入るので、回復状態のほうを先に選ぶ
+            const wantLabel = (want === "ult" ? ["敵U", "敵U2"] : ["a"]).sort((x, y) => {
+                try { return Number(tt.inst(x).isRested) - Number(tt.inst(y).isRested) } catch { return 0 }
+            })
             for (const l of wantLabel) {
                 try {
                     if (pc.candidates.includes(tt.id(l))) return { type: "resolveChoice" as const, instanceId: tt.id(l) }

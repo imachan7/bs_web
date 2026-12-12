@@ -145,7 +145,7 @@ export function activeConstraintsWithSource(
             if (effect.lentOnly && !isVirtualSource(source)) continue
             // 【合体時】は entryActive が見る（BS30-X08-4 の付与も通す）
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
-            if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition)) continue
+            if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition, undefined, card(source.cardId).type)) continue
             if (effect.filter && !grantFilterMatches(board, pid, inst, effect.filter, source.instanceId)) continue
             // keywordFilter（【激突】など）だけ filter に移していない。matchesTarget はラベル系を現在Lvで見るため挙動が変わる
             if (effect.keywordFilter && !spiritHasKeyword(board, pid, inst, effect.keywordFilter)) continue
@@ -172,7 +172,7 @@ export function activeConstraintsWithSource(
             if (effect.kind !== "constraintGrant" || effect.target !== "opponentAll") continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!entryActive(board, oppPid, source, effect, sourceLevel)) continue
-            if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, oppPid, source)) && !checkAuraCondition(board, oppPid, effect.condition)) continue
+            if (effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, oppPid, source)) && !checkAuraCondition(board, oppPid, effect.condition, undefined, card(source.cardId).type)) continue
             if (effect.filter && !matchesTarget(board, pid, inst, effect.filter, source.instanceId)) continue
             if (effect.keywordFilter && !spiritHasKeyword(board, pid, inst, effect.keywordFilter)) continue
             if (effect.phaseTurn) {
@@ -1484,6 +1484,7 @@ export function timedRecordsOn(
     return board.timedEffects.filter((r) => {
         if (pick && !pick(r)) return false
         if (!whileEntryHolds(board, r)) return false
+        if (r.whileCondition !== undefined && !checkAuraCondition(board, r.ownerPid, r.whileCondition)) return false
         const t = r.target
         return t.kind === "instance"
             ? t.instanceId === inst.instanceId
@@ -1509,7 +1510,7 @@ export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyw
 export function timedContentsFor(board: Board, pid: PlayerId, fromHand = false): TimedContent[] {
     const open = isBeforeBlockWindow(board)
     return board.timedEffects.flatMap((r) =>
-        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && whileEntryHolds(board, r) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType) ? r.content : [],
+        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType) ? r.content : [],
     )
 }
 

@@ -99,7 +99,7 @@ export function noteHeldKeyword(board: Board, ownerPid: PlayerId, inst: CardInst
 // だけで「持つ」を判定する26系キーワード）。TargetFilter.keyword はこの集合のキーワードを
 // spiritHasLabeledKeyword（Lv条件を尊重）で解決し、旧キーワードは従来どおり spiritHasKeyword を使う。
 // 26系キーワードを増やすときはここへ足すだけで参照側（matchesTarget）が追従する
-export const LABELED_KEYWORDS: ReadonlySet<Keyword> = new Set(["zofuku", "suiryu", "chimei", "soryo", "majutsu", "kyoso", "clash", "meisai", "levelup", "fchange", "onstage", "rensa", "bunshin", "batto", "dokuba", "triggerCounter", "shinseimei"])
+export const LABELED_KEYWORDS: ReadonlySet<Keyword> = new Set(["zofuku", "suiryu", "chimei", "soryo", "majutsu", "kyoso", "clash", "meisai", "levelup", "fchange", "onstage", "rensa", "myUnit", "bunshin", "batto", "dokuba", "triggerCounter", "shinseimei"])
 
 // 効果レコードの keyword ラベル（triggered/activated の effect.keyword、kind:"keyword" の宣言レコード）に
 // よるキーワード保持判定。【増幅】/【水流】のように挙動が起動効果そのもので kind:"keyword" の宣言
@@ -391,8 +391,11 @@ export function spiritHasFamily(
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "familyGrant") continue
             // 【合体時】は entryActive が見る（BS30-X08-4 の付与も通す）
-            // target:"self"（器BH）：発生源自身にしか付与しない
-            if (effect.target === "self" && source.instanceId !== inst.instanceId) continue
+            // target:"self"（器BH）：発生源自身にしか付与しない。合体中のブレイヴの「このスピリットに」はホスト（symbolAddGrant の BS23-066 と同じ。BSC18-036-3）
+            if (effect.target === "self") {
+                const toHost = effect.whileCombined === true && player.field.combinedBraves.includes(source)
+                if (toHost ? !bravesOf(player, inst).includes(source) : source.instanceId !== inst.instanceId) continue
+            }
             // 器BH：familiesFromOwnField＝持ち主のフィールドのスピリットが（カード静的に）持つ系統すべてを動的に付与する
             // （付与系統の再帰を避けるため getCard(...).family の静的系統だけを見る）
             if (effect.familiesFromOwnField) {

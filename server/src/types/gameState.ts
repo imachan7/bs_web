@@ -1,5 +1,5 @@
 // 対戦全体の状態 GameState（サーバーだけが持つ。クライアントへは GameView に写して渡す）
-import type { EffectAction } from "./effectAction"
+import type { EffectAction, IfCond } from "./effectAction"
 import type { DeclaredBurst, PendingChoice, ResumeFrame } from "./choice"
 import { PlayerId, Phase, Color, CardType, GameEvent, EndStepLock, DestroyContext, CardInstance, PlayerState, BattleState, TimedRecord } from "../type"
 
@@ -19,7 +19,7 @@ export interface GameState {
     players: Record<PlayerId, PlayerState>
     log: string[]
     winner: PlayerId | null
-    endAttackStepLifeCheck?: { pid: PlayerId; max: number } // endAttackStepAfterBattle の ifOwnLifeAtMost。バトル終了時に判定する
+    endAttackStepCondCheck?: { pid: PlayerId; cond: IfCond } // endAttackStepAfterBattle の cond。バトル終了時に判定する（F17）
     endAttackStepAfterBattle: boolean // 今のバトルが終了したときアタックステップを強制終了するか（サイレントウォール用）
     extraStepAfterAttackUsed?: true // BS15-X04 Lv2 をこのターンに使った（ターン終了でリセット）
     extraMainStep?: true // BS15-X04 Lv2 で行っている追加のメインステップ中。アタックステップへは進めず、ターン終了でエンドステップへ（ターン終了でリセット）
@@ -138,6 +138,7 @@ export interface GameState {
         hostCost: number // ホスト自身のコスト（合体中のブレイヴぶんは含まない。braves側で別途足す）
         braves: { instanceId: string; cost: number }[] // 破壊時に合体していたブレイヴ。トラッシュへ行った分だけ発火時にhostCostへ加算する
         byOpponentEffect: boolean
+        vanishedByOpponent?: true // 破壊でなく相手による消滅（alsoOnVanishByOpponent のバースト用。BSC15-005）
         destroyedBp: number
         forbiddenBy?: PlayerId // この破壊でバーストを発動できるのはこのプレイヤーだけ（BS24-099）
         setCardId: string | null // トラッシュに置かれた時点で持ち主がセットしていたバースト（EventBurstCheck.setCardId と同じ）

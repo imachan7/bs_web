@@ -89,7 +89,7 @@ const VALID_KINDS = new Set([
     "rensaIgnoreCondition", "braveExtraCombine", "braveConditionLocked", "keywordCountBonus",
     "triggered", "magic", "keyword", "constraint", "aura", "step", "fieldEvent", "jugekiCoreToVoid", "battleBpAsLevel", "destroyOpponentAtBattleEnd", "familySuppression", "handKeywordGrant", "magicNegate", "burstActivationNegate", "nexusCostMillPay", "countAsMultiple",
     "reviveOnDestroy", "targetKindsGrant", "reductionGrant", "reductionAlsoColor", "levelAs", "battleWon", "magicRestriction",
-    "globalConstraint", "coreBonus", "coreReturnBonus", "costMod", "costDelta", "effectGrant", "colorAs", "funsaiBonus", "trashSummonOnNameSummoned", "trashReturnOnNameSummoned", "trashReturnOnOwnKeywordSpiritDestroyed", "trashReturnOnShoraiSummon",
+    "globalConstraint", "coreBonus", "coreReturnBonus", "costMod", "costDelta", "effectGrant", "colorAs", "funsaiBonus", "trashSummonOnNameSummoned", "trashReturnOnNameSummoned", "trashReturnOnOwnKeywordSpiritDestroyed", "trashReturnOnShoraiSummon", "trashReturnOnOwnBurstActivated",
     "activated", "mustBlockGrant", "magicBuffBonus", "familyGrant", "exhaustOnManualCoreAdd",
     "magicFreeGrant", "coreStepBonus", "drawStepBonus", "ownHandDiscardMod", "immunityGrant", "constraintGrant", "drawDouble",
     "keywordGrant", "levelCostMod", "magicNegatePayByNexusGrant", "magicNegateTurnOverrideGrant", "freeSummonFromHandOnDiscardedByOpponent", "freeSummonFromHandOnOwnNexusDeployed", "freeSummonFromHandOnOwnSummoned", "lifeDamageNegate", "exhaustImmunityGrant", "funsaiOnBlock", "kyoshuOnBlock", "flashLockWhileAttackingFamily",
@@ -139,6 +139,7 @@ function collectActions(node: unknown, out: { type?: unknown }[]): void {
 const SELF_REFERENCING_ACTIONS = new Set([
     "tenshoCoreDump",
     "tenshoSubstituteChoice",
+    "onstageSubstituteChoice",
     "markNoRefreshTarget",
 ])
 
@@ -268,12 +269,13 @@ function checkCostSetEffects(
                     "ownBurstSet" in e.condition ||
                     "ownUltimateAtLeast" in e.condition ||
                     "ownFamilyCountAtLeast" in e.condition ||
-                    "ownColorSpiritsAtLeast" in e.condition)
+                    "ownColorSpiritsAtLeast" in e.condition ||
+                    "ownFieldNameAtLeast" in e.condition)
             )
         ) {
             add(
                 c.cardId,
-                `costMod mode:"set" の ${e.id ?? e.kind} の condition が ownNexusAtLeast / ownLifeAtMost / ownTrashFamilyCountAtLeast / ownBurstSet / ownUltimateAtLeast / ownFamilyCountAtLeast / ownColorSpiritsAtLeast 形式ではない（costSetOverride が参照しないため絞り込みが無言で無視される）`,
+                `costMod mode:"set" の ${e.id ?? e.kind} の condition が ownNexusAtLeast / ownLifeAtMost / ownTrashFamilyCountAtLeast / ownBurstSet / ownUltimateAtLeast / ownFamilyCountAtLeast / ownColorSpiritsAtLeast / ownFieldNameAtLeast 形式ではない（costSetOverride が参照しないため絞り込みが無言で無視される）`,
             )
         }
         if ("amount" in e) {
@@ -341,7 +343,7 @@ const FILTER_FIELD_NAMES = new Set([
     // globalConstraint／aura の絞り込み
     "ownBattler", "uTriggerHitting",
     // IfCond の絞り込み
-    "self", "blockedAttacker", "lastBuffed",
+    "self", "blockedAttacker", "lastBuffed", "lastTargetMatches",
     // count（EffectCounter／AuraCounter）の絞り込み軸
     "ownSpirits", "opponentSpirits", "ownFieldCards", "lastVanished", "ownSpiritsMatching",
     // そのほかの絞り込み欄
@@ -947,12 +949,14 @@ const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
     ["resolveOwnVanishTriggers", "消滅で誘発した効果の列に「消滅したカード自身の『消滅時』ぜんぶ」を1グループとして入れるための再開フレーム（removal.ts。カードデータには書かない）"],
     ["bunshinSeparate", "重ねた分身を分離するバトル終了時の予約（keywords/bunshin.ts の bunshinStack が atBattleEnd に積む。カードデータには書かない）"],
     ["rensaActivated", "【連鎖】の[色]の節（if の then）の解決後に if ハンドラが積む（keywords/rensa.ts。027・033 の「【連鎖】が発揮したとき」用）"],
+    ["myUnitActivated", "【マイユニット】の lineUp が B を解いた後に積む（keywords/myUnit.ts。「【マイユニット】で並べたとき」用）"],
     ["uTriggerCounterUse", "ヒットされた側が手札の【トリガーカウンター】1枚を使う（logic/uTriggerCounter.ts。uTrigger の窓から積まれる内部専用で、カードデータには書かない）"],
     ["uTriggerCounterBraveAfter", "【トリガーカウンター】のブレイヴの召喚が済んだあと、■の発揮と後回しにした召喚時効果の並べを行う（logic/uTriggerCounter.ts の useTriggerCounter が積む内部専用）"],
     ["resolveHandFreeSummon", "破壊・アルティメットの召喚で誘発した効果の列に並ぶ、手札の「〜のときコストを支払わずに召喚できる」1枚分（removal.ts。手札が発生源なのでカードデータには書かない）"],
     ["funsaiOnBlock", "ブロック宣言時の同時発揮で【粉砕】を他の誘発と同じ列に並べるための再開フレーム（blockDeclared.ts）"],
     ["tenshoCoreDump", "【転召】のコア支払いを resolveTensho が内部で呼ぶ"],
     ["tenshoSubstituteChoice", "【転召】の「疲労で代替する」選択を内部で出す"],
+    ["onstageSubstituteChoice", "【オンステージ】の「ネクサスの疲労で代替する」選択を内部で出す（BSC18-039-1）"],
     ["revealReturnToDeck", "公開したカードをデッキへ戻す後始末を内部で呼ぶ"],
     ["fireAgain", "ブレイヴの『合体アタック時』効果の後ろに combinedAttackRepeat.ts が足す「もう1度」の確認（BS22-009 の目印 repeatCombinedAttackMarker が有効なときだけ）"],
     ["noop", "アクションを解決しない pendingChoice（マジック無効化の確認など）のプレースホルダ"],

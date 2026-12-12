@@ -1415,7 +1415,14 @@ const applyReviveOnDestroyHandler: ActionHandler<"applyReviveOnDestroy"> = (ctx,
     const { state } = ctx
     const found = findSpiritAny(state, action.instanceId)
     if (!found || !isTrashWaiting(found.inst)) return
-    applyReviveEntry(state, found.pid, found.inst, action.effectId, destroyContextOf(found.inst))
+    // 消滅待機（F4）は destroyContextOf が無いので、相手起因を待機の byOpponent から運ぶ
+    const context =
+        found.inst.waiting?.kind === "vanish"
+            ? found.inst.waiting.byOpponent === true
+                ? { vanishedByOpponent: true as const }
+                : {}
+            : destroyContextOf(found.inst)
+    applyReviveEntry(state, found.pid, found.inst, action.effectId, context)
 }
 
 // ネクサスの破壊の列の「疲労させて残す」。残ったら列の残りは requiresPendingDestructionOf のガードで空振りする
