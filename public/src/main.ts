@@ -467,7 +467,7 @@ function startWaiting(mode: "room" | "random", pool: string, button: HTMLElement
 // ---- いまのロビー（待ち人数・対戦中の卓・公開ルームの一覧）。socket は使わず3秒おきに取る ----
 // 待ちの問い合わせ（matchWait.ts）と同じ間隔。閉じた部屋が一覧に残って見える時間をこれ以下にするため
 const LOBBY_POLL_MS = 3_000
-type LobbyInfo = { random: number; playing: number; rooms: { pool: string; name: string; since: number }[] }
+type LobbyInfo = { random: number; playing: number; online?: number; rooms: { pool: string; name: string; since: number }[] }
 let lobbyInfo: LobbyInfo | null = null
 let lobbyTimer: ReturnType<typeof setInterval> | undefined
 
@@ -498,34 +498,28 @@ function renderLobby(): void {
     }
 }
 
-async function refreshLobby(): Promise<void> {
-    try {
-        lobbyInfo = (await (await fetch("/api/lobby")).json()) as LobbyInfo
-        renderLobby()
-    } catch {
-        // 次の回に任せる（表示は前の値のまま）
+function renderOnlineCount(online: unknown): void {
+    const el = document.getElementById("online-count")
+    if (!el) return
+    if (typeof online === "number") {
+        el.textContent = `オンライン ${online}`
+        el.classList.remove("hidden")
+    } else {
+        el.classList.add("hidden")
     }
 }
 
-const ONLINE_POLL_MS = 30_000
-let onlineTimer: ReturnType<typeof setInterval> | undefined
-
-async function refreshOnline(): Promise<void> {
-    const el = document.getElementById("online-count")
-    if (!el) return
+async function refreshLobby(): Promise<void> {
     try {
-        const res = await fetch("/api/online")
+        const res = await fetch(`/api/lobby?ref=${encodeURIComponent(loadPlayerRef())}`)
         if (!res.ok) throw new Error("not ok")
-        const data = (await res.json()) as { count?: unknown }
-        if (typeof data.count === "number") {
-            el.textContent = `オンライン ${data.count}`
-            el.classList.remove("hidden")
-            return
-        }
+        lobbyInfo = (await res.json()) as LobbyInfo
+        renderLobby()
+        renderOnlineCount(lobbyInfo.online)
     } catch {
-        // 取れなかったときは出さない
+        // 取れなかったときはオンライン数を出さない（ロビー一覧の表示は前の値のまま次の回に任せる）
+        renderOnlineCount(undefined)
     }
-    el.classList.add("hidden")
 }
 
 function syncLobbyPolling(): void {
@@ -539,16 +533,6 @@ function syncLobbyPolling(): void {
     } else if (!active && lobbyTimer !== undefined) {
         clearInterval(lobbyTimer)
         lobbyTimer = undefined
-    }
-    if (active && onlineTimer === undefined) {
-        void refreshOnline()
-        onlineTimer = setInterval(() => {
-            if (byId("lobby").classList.contains("hidden")) return syncLobbyPolling()
-            void refreshOnline()
-        }, ONLINE_POLL_MS)
-    } else if (!active && onlineTimer !== undefined) {
-        clearInterval(onlineTimer)
-        onlineTimer = undefined
     }
 }
 
