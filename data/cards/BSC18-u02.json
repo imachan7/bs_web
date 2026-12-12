@@ -1,0 +1,777 @@
+[
+  {
+    "cardId": "BSC18-017",
+    "name": "［パワフルドッグ］ウェンディ・ケイト",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "team": [
+      "プリティアニマルズ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ】\nLv1･Lv2･Lv3【マイユニット：1】『このスピリットのアタック時』\n系統：「詩姫」を持つ回復状態の自分のスピリット1体をこのスピリットの右隣に並べることで、BP5000以下の相手のスピリット1体を破壊する。\nLv2･Lv3\n【プリティアニマルズ】を持つ自分のスピリットが5体以上いるとき、自分のスピリットすべてを、そのスピリットが持つ最高Lvとして扱う。",
+    "effects": [
+      {
+        "id": "BSC18-017-e1",
+        "kind": "triggered",
+        "keyword": "myUnit",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "lineUp",
+            "count": 1,
+            "filter": {
+              "family": "詩姫",
+              "refreshed": true
+            }
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 5000
+            }
+          }
+        }
+      },
+      {
+        "id": "BSC18-017-e2",
+        "kind": "levelAs",
+        "levels": null,
+        "target": "ownSpiritsAll",
+        "treatAs": "max",
+        "sourceLevels": [
+          2,
+          3
+        ],
+        "condition": {
+          "ownTeamAtLeast": {
+            "team": "プリティアニマルズ",
+            "count": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-018",
+    "name": "ダイヤ・ルーン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "team": [
+      "プリティアニマルズ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ】\nLv2『自分のアタックステップ』\nこのスピリットを【マイユニット】で並べたとき、このバトルの間、アタックしている自分のスピリットに黄シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BSC18-018-e1",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "keywordActivatedFilter": "myUnit",
+        "myUnitPartnerIsSelf": true,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "symbolAdd",
+              "color": "yellow",
+              "count": 1
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-019",
+    "name": "［レディークロコダイル］ダイヤ・ルーン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "team": [
+      "プリティアニマルズ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ】\nLv1･Lv2･Lv3【マイユニット：1】『このスピリットのアタック時』\n系統：「詩姫」を持つ回復状態の自分のスピリット1体をこのスピリットの右隣に並べることで、ボイドからコア1個をこのスピリットに置く。\nLv3\n系統：「衣装」を持つ自分のスピリットすべては、相手の効果で破壊されたとき、疲労状態でフィールドに残ることができる。",
+    "effects": [
+      {
+        "id": "BSC18-019-e1",
+        "kind": "triggered",
+        "keyword": "myUnit",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "lineUp",
+            "count": 1,
+            "filter": {
+              "family": "詩姫",
+              "refreshed": true
+            }
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "target": "self",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BSC18-019-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          3
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "family": "衣装"
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "rested": true
+        },
+        "optional": true
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-022",
+    "name": "シュウ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "team": [
+      "プリティアニマルズ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにある系統：「私服」を持つスピリットカード3枚をコストを支払わずに召喚する。\nただし、『このスピリットの召喚時』効果は発揮されない。\nLv2･Lv3『自分のアタックステップ』\nこのスピリットを【マイユニット】で並べたとき、アタックしている自分のスピリットはLv2/Lv3の相手のスピリットからブロックされない。",
+    "effects": [
+      {
+        "id": "BSC18-022-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "count": 3,
+          "skipOnSummon": true,
+          "pick": {
+            "cardType": "spirit",
+            "family": "私服"
+          }
+        }
+      },
+      {
+        "id": "BSC18-022-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "keywordActivatedFilter": "myUnit",
+        "myUnitPartnerIsSelf": true,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "unblockable",
+              "opponentOnly": true,
+              "from": {
+                "kinds": [
+                  "spirit"
+                ],
+                "level": [
+                  2,
+                  3
+                ]
+              }
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-023",
+    "name": "［カウガール］シュウ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "team": [
+      "プリティアニマルズ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ】\nLv2･Lv3【マイユニット：2】『このスピリットのアタック時』\n系統：「詩姫」を持つ回復状態の自分のスピリット2体をこのスピリットの両隣に並べることで、コスト5以下の相手のスピリット2体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BSC18-023-e1",
+        "kind": "triggered",
+        "keyword": "myUnit",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "lineUp",
+            "count": 2,
+            "filter": {
+              "family": "詩姫",
+              "refreshed": true
+            }
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 2,
+            "filter": {
+              "cost": {
+                "max": 5
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-027",
+    "name": "［黒曜石の乙女］ネイ・ランテイル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット1体を手札に戻す。\n【歌】を持つマジックカードが自分のフィールドにあるとき、さらに、このスピリットは相手のスピリットからブロックされない。\nLv2･Lv3【マイユニット：1】『このスピリットのアタック時』\n系統：「詩姫」を持つ回復状態の自分のスピリット1体をこのスピリットの右隣に並べることで、このスピリットをBP+10000する。",
+    "effects": [
+      {
+        "id": "BSC18-027-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "budget": {
+            "by": "bp",
+            "counter": "selfBp"
+          }
+        }
+      },
+      {
+        "id": "BSC18-027-e2",
+        "kind": "triggered",
+        "keyword": "myUnit",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "lineUp",
+            "count": 1,
+            "filter": {
+              "family": "詩姫",
+              "refreshed": true
+            }
+          },
+          "then": {
+            "type": "timedEffect",
+            "whileEntry": true,
+            "content": [
+              {
+                "type": "bp",
+                "amount": 10000
+              }
+            ],
+            "duration": "battle",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-X01",
+    "name": "［クリムゾンシューター］ポロン・サジータ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【マイユニット：2】『このスピリットのアタック時』\n系統：「詩姫」を持つ回復状態の自分のスピリット2体をこのスピリットの両隣に並べることで、BP10000以下の相手のスピリット/アルティメット2体を破壊する。\nLv2･Lv3\n【シャイニーハーツ】を持つ自分のスピリットすべてをBP+5000する。",
+    "effects": [
+      {
+        "id": "BSC18-X01-e1",
+        "kind": "triggered",
+        "keyword": "myUnit",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "lineUp",
+            "count": 2,
+            "filter": {
+              "family": "詩姫",
+              "refreshed": true
+            }
+          },
+          "then": {
+            "type": "destroy",
+            "count": 2,
+            "filter": {
+              "maxBp": 10000,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BSC18-X01-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "team": "シャイニーハーツ"
+          },
+          "amount": 5000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC18-X03",
+    "name": "［トップアイドル］トリックスター",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【マイユニット：2】『このスピリットのアタック時』\n系統：「詩姫」を持つ回復状態の自分のスピリット2体をこのスピリットの両隣に並べることで、このターンの間、相手のスピリット/アルティメット2体をBP-5000する。\nLv2･Lv3『このスピリットのアタック時』\n【マイユニット】で系統：「私服」を持つスピリットを並べたとき、BP5000以下の相手のスピリット/アルティメット1体をデッキの下に戻す。\n系統：「衣装」を持つスピリットを並べたとき、このスピリットに黄のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BSC18-X03-e1",
+        "kind": "triggered",
+        "keyword": "myUnit",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "lineUp",
+            "count": 2,
+            "filter": {
+              "family": "詩姫",
+              "refreshed": true
+            }
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "bp",
+                "amount": -5000
+              }
+            ],
+            "duration": "turn",
+            "side": "opponent",
+            "count": 2,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BSC18-X03-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "keywordActivatedFilter": "myUnit",
+        "eventTargetIsSelf": true,
+        "myUnitPartnerFilter": {
+          "family": "私服"
+        },
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "maxBp": 5000,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC18-X03-e3",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "keywordActivatedFilter": "myUnit",
+        "eventTargetIsSelf": true,
+        "myUnitPartnerFilter": {
+          "family": "衣装"
+        },
+        "action": {
+          "type": "timedEffect",
+          "whileEntry": true,
+          "content": [
+            {
+              "type": "symbolAdd",
+              "color": "yellow",
+              "count": 1
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  }
+]

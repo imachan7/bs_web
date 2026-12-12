@@ -19,6 +19,7 @@ import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
 import { revertOncePerTurn, revertDestroyGroupUsage, fireTrigger, activationPrompt, confirmPromptIfOptional, isStillOnField } from "./triggers"
 import { derivedHoldId, holdDerived } from "./derivedSettle"
+import { bindEntry } from "./entryBinding"
 
 // 主体がアルティメット自身の出来事（主体の既定がスピリットでも止めない）
 export const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "ownUltimateBattled", "opponentUltimateAttacked", "ownUltimateAttacked"])
@@ -721,10 +722,10 @@ export function fireFieldEventTriggers(
             noteCoverage(effect, "fieldEvent")
             const lowerBound = bindLowerCostPick(effect.action, (eventInfo?.costs?.[0] ?? 0) - 1)
             if (lowerBound !== undefined) {
-                firing.push({ inst, effect: { ...effect, action: lowerBound }, repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
+                firing.push({ inst, effect: bindEntry({ ...effect, action: lowerBound }, inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
                 continue
             }
-            firing.push({ inst, effect, repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
+            firing.push({ inst, effect: bindEntry(effect, inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}) })
         }
     }
 

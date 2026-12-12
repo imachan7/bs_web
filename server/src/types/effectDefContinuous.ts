@@ -560,6 +560,7 @@ export type EffectDefContinuous =
               | { ownAllUltimatesHaveFamily: string[] } // 自分のアルティメットがすべて指定系統のどれかを持つ間。0体では不成立
               | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数
               | { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間（ネクサスも数える。【連鎖：条件《青シンボル》】[青][青] 等。BS25-X01-2）
+              | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } // AuraCondition.ownTeamAtLeast と同じ判定（BSC18-017-3）
           sourceMinLevel?: number // 素のレベル（コア数基準。上書き無視）
           sourceLevels?: number[] // 素のレベル（上書き無視）がこのどれかのとき
       }

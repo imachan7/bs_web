@@ -285,7 +285,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         return state.players[owner].hand.some((cardId) => getCard(cardId).effects.some((e) => e.kind === "burst"))
     },
     // 自分自身に置くものは自分が場にいること。プレイヤーに掛ける制約（playerRule／battleLock）は対象を要らないので常に成立
-    // target 未指定（相手のスピリットを1体指定する書き方）は、filter に合う相手のスピリットが1体以上いること
+    // target 未指定（相手のスピリットを指定する書き方）は、filter に合う相手のスピリットが count 体（数でなければ1体）以上いること
     timedEffect: (state, owner, self, action, srcColors, srcType, eventTarget) => {
         if (action.type !== "timedEffect") return false
         if (action.target === "self") return self !== null
@@ -299,10 +299,13 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
         }
         const pids = action.side === "own" ? [owner] : action.side === "both" ? [owner, opponentOf(owner)] : [opponentOf(owner)]
-        // 相手側は【装甲】・指定不可を除いて数える（使用の時点で、相手が【装甲】持ちだけなら使えない）
-        return pids.some((pid) => pid === owner
-            ? fieldCandidates(state.players[pid], filter).some((s) => matchesTarget(state, pid, s, filter, self?.instanceId))
-            : pickEnemyCandidates(state, pid, Infinity, (s) => matchesTarget(state, pid, s, filter, self?.instanceId), srcColors, srcType, "other", filter).length > 0)
+        // 相手側は【装甲】・指定不可を除いて数える（使用の時点で、相手が【装甲】持ちだけなら使えない）。
+        // 数の書かれた N 体は N 体いなければ使えない（BSC18-X03-1。Q11625）
+        const need = typeof action.count === "number" ? Math.max(1, action.count) : 1
+        const found = pids.reduce((n, pid) => n + (pid === owner
+            ? fieldCandidates(state.players[pid], filter).filter((s) => matchesTarget(state, pid, s, filter, self?.instanceId)).length
+            : pickEnemyCandidates(state, pid, Infinity, (s) => matchesTarget(state, pid, s, filter, self?.instanceId), srcColors, srcType, "other", filter).length), 0)
+        return found >= need
     },
     destroy: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "destroy") return false

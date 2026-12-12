@@ -39,6 +39,7 @@ import {
     opponentFieldColorCount,
     ownAllSpiritsHaveFamily,
     ownAllUltimatesHaveFamily,
+    ownTeamAtLeast,
     spiritHasLabeledKeyword,
     LABELED_KEYWORDS,
     onlyColors,
@@ -1002,6 +1003,8 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (!ownAllSpiritsHaveFamily(state, pid, effect.condition.ownAllSpiritsHaveFamily)) continue
                     } else if ("ownAllUltimatesHaveFamily" in effect.condition) {
                         if (!ownAllUltimatesHaveFamily(state, pid, effect.condition.ownAllUltimatesHaveFamily)) continue
+                    } else if ("ownTeamAtLeast" in effect.condition) {
+                        if (!ownTeamAtLeast(state, pid, effect.condition.ownTeamAtLeast)) continue
                     } else if ("opponentFieldColorsAtLeast" in effect.condition) {
                         // BS15共通器：BS15-047パンクマウス
                         if (
