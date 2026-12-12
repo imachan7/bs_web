@@ -49,6 +49,8 @@ export function collectBlockTriggers(
     directed = false,
     exhausted: CardInstance[] = [],
     checks?: EventBurstCheck[],
+    coBlocker?: CardInstance | undefined, // 【連刃】の2体目
+    coBlockerInstanceId?: string,
 ): CollectedTrigger[] {
     const battle = state.battle
     if (!battle) return []
@@ -71,7 +73,9 @@ export function collectBlockTriggers(
         fireFieldEventTriggers(state, firePid, event, { pid: selfPid, inst: self }, instColors(self), targetId, undefined, undefined, undefined, undefined, undefined, undefined, items)
         checks?.push({ pid: firePid, event, subject: { pid: selfPid, cardId: self.cardId }, colors: instColors(self), targetInstanceId: targetId })
     }
-    if (blocker) {
+    // ブロッカー側の『ブロック時』『バトル時』「ブロックしたとき」は、【連刃】では2体とも同時に集める（Q937）
+    const blockers = [blocker, coBlocker].filter((b): b is CardInstance => b !== undefined)
+    for (const blocker of blockers) {
         fireTrigger(state, pid, blocker, "onBlock", undefined, attackerId, undefined, undefined, undefined, undefined, items)
         fieldEvent(pid, "ownSpiritDeclaredBlock", blocker, pid, attackerId)
         fieldEvent(pid, "anySpiritDeclaredBlock", blocker, pid, attackerId)
@@ -92,6 +96,7 @@ export function collectBlockTriggers(
             })
         }
     }
+    const blockerIds = [instanceId, ...(coBlockerInstanceId !== undefined ? [coBlockerInstanceId] : [])]
     const attackerPid = state.turnPlayer // 強制ブロックではブロッカーの持ち主(pid)＝アタッカー側なので opponentOf(pid) は使えない
     const attacker = findBattler(state.players[attackerPid], attackerId)
     // アタッカーの『このスピリットのバトル時』のうちバトル相手を条件に持つもの
@@ -107,8 +112,35 @@ export function collectBlockTriggers(
         }
     }
     if (attacker) {
-        fireTrigger(state, attackerPid, attacker, "onBlocked", "attacker", instanceId, undefined, undefined, undefined, undefined, items, undefined, undefined, undefined, undefined, undefined, undefined, directed)
-        fieldEvent(attackerPid, "ownSpiritBlocked", attacker, attackerPid, instanceId)
+        // アタッカー側の「ブロックされたとき」は【連刃】でも1回のアタックで1回だけ（仮。PR の未決欄）。
+        // partnerFilter はブロッカーのどちらか1体が合えば集める（CP01-1）
+        const seen = new Set<string>()
+        for (const blockerId of blockerIds) {
+            const tmp: CollectedTrigger[] = []
+            fireTrigger(state, attackerPid, attacker, "onBlocked", "attacker", blockerId, undefined, undefined, undefined, undefined, tmp, undefined, undefined, undefined, undefined, undefined, undefined, directed)
+            for (const item of tmp) {
+                const key = item.firedKey ?? item.key
+                if (seen.has(key)) continue
+                seen.add(key)
+                items.push(item)
+            }
+        }
+        const seenField = new Set<string>()
+        for (const blockerId of blockerIds) {
+            const tmp: CollectedTrigger[] = []
+            const tmpChecks: EventBurstCheck[] = []
+            fireFieldEventTriggers(state, attackerPid, "ownSpiritBlocked", { pid: attackerPid, inst: attacker }, instColors(attacker), blockerId, undefined, undefined, undefined, undefined, undefined, undefined, tmp)
+            tmpChecks.push({ pid: attackerPid, event: "ownSpiritBlocked", subject: { pid: attackerPid, cardId: attacker.cardId }, colors: instColors(attacker), targetInstanceId: blockerId })
+            let added = false
+            for (const item of tmp) {
+                const key = item.firedKey ?? item.key
+                if (seenField.has(key)) continue
+                seenField.add(key)
+                items.push(item)
+                added = true
+            }
+            if (added || blockerId === blockerIds[0]) checks?.push(...tmpChecks)
+        }
     }
     return items
 }
@@ -121,11 +153,13 @@ export function resolveBlockDeclared(
     instanceId: string,
     directed = false,
     exhausted: CardInstance[] = [],
+    coBlocker?: CardInstance | undefined,
+    coBlockerInstanceId?: string,
 ): void {
     const battle = state.battle
     if (!battle) return
     const checks: EventBurstCheck[] = []
-    const items = collectBlockTriggers(state, pid, blocker, instanceId, directed, exhausted, checks)
+    const items = collectBlockTriggers(state, pid, blocker, instanceId, directed, exhausted, checks, coBlocker, coBlockerInstanceId)
     // 1つ解決するたびに集め直す（#1090）。すでに出た効果は firedKeys で二度出さず、
     // 宣言時点でフィールドに無かったカードの効果は足さない
     const recollect: TriggerRecollect = {
@@ -134,6 +168,7 @@ export function resolveBlockDeclared(
         attackerInstanceId: battle.attackerInstanceId,
         blockerPid: pid,
         ...(blocker !== undefined ? { blockerInstanceId: blocker.instanceId } : {}),
+        blockerInstanceIds: [instanceId, ...(coBlockerInstanceId !== undefined ? [coBlockerInstanceId] : [])],
         directed,
         exhaustedInstanceIds: exhausted.map((x) => x.instanceId),
         firedKeys: items.flatMap((i) => (i.firedKey !== undefined ? [i.firedKey] : [])),

@@ -142,6 +142,8 @@ export type EffectAction =
 | { type: "peekOpponentDeckTop" } // 相手のデッキの1番上の内容だけを見る（盤面は変わらない。BS26-021）。PlayerState.peekedOpponentDeckTop に控え、持ち主の PlayerView にだけ返す
  // all＝countを無視し、各自の手札すべて（枚数は各自バラバラ。count自体は0を置く）
  // countCounter指定時はcountを無視し、EffectCounterの値を破棄枚数として使う（0ならログのみ）
+ | { type: "renjin" } // 【連刃】（BS31-X01-3 の pay の then）：このバトルに2体ブロックの義務を立てる（BattleState.renjin）。指定アタックと競合したら後から発揮した方が残る（Q943）
+ | { type: "renjinDestroyedCount"; destroyedSpiritIds: string[]; action: EffectAction } // **内部専用**。perRenjinDestroyedSpirit の battleWon（BS31-X01-3）が破壊待機の列で解決する形：解決時点でまだ破壊待機の体数ぶん action を解決する（「残る」で戻った体は数えない）
  | { type: "treatAsUnblocked"; when?: "blockerLevel1" | "levelAtLeastBlocker" | { blockerMaxBp: number } | { blockerMaxLevel: number } | { blockerBpBelowSelf: true } } // このバトルの解決で、when を満たせば BP を比べずブロックされなかったものとして扱う（when を省くと無条件）。blockerBpBelowSelf＝ブロッカーの実効BPが発生源（このスピリット）の実効BPより低いとき
  // 継続効果を期間つきで置く（ACTION_VOCABULARY §3）。対象は相手のスピリット、選ぶのは発生源の持ち主。
  // 内容をすべて既に持つ個体は候補にしない。all:true は個体を選ばず「条件に合うものすべて」をルールとして置く
@@ -290,7 +292,7 @@ export type EffectAction =
  // clearBattle でリセットされるため、同じターンの2回目のバトルには持ち越さない。効果テキストが「このバトルの間」のマジックはこちらを使うこと
  | { type: "grantedTriggerAskInternal"; action: EffectAction } // **内部専用**：期間つきで与えた任意の誘発（grantTrigger.optional）を、発火したとき「発動しますか？」と聞いてから解決する（非対話なら発動する）
  | { type: "trashReturnToHandInternal"; cardId: string; onceEffectId?: string; ask?: true } // **内部専用**：トラッシュの自分のカードを手札に戻す。ask＝持ち主に「戻しますか？」を聞く（非対話なら戻す）。trashReturnOnOwnSpiritDestroyed／trashReturnOnOwnHeavyExhaust の「手札に戻せる」（任意。2026-10-11 ユーザー確認）。onceEffectId＝同名ターン1回の枠（戻したときに取る）
- | { type: "askBraveBattleContinueInternal"; pid: PlayerId; hostInstanceId: string; keptIds: string[]; role: "attacker" | "blocker" } // **内部専用**：合体スピリットのブレイヴを2つ以上残したときの「どちらでバトルを継続しますか」を、残した直後に別の選択待ち（remainedAction 等）が立っていた場合に再開スタックから聞く（#869）。カードデータには書かない
+ | { type: "askBraveBattleContinueInternal"; pid: PlayerId; hostInstanceId: string; keptIds: string[]; role: "attacker" | "blocker" | "coBlocker" } // **内部専用**：合体スピリットのブレイヴを2つ以上残したときの「どちらでバトルを継続しますか」を、残した直後に別の選択待ち（remainedAction 等）が立っていた場合に再開スタックから聞く（#869）。カードデータには書かない
  | { type: "summonFreeFromTrashIndexInternal"; trashIndex: number } // **内部専用**：トラッシュの指定位置のカードを、コストを支払わずに召喚する。trashSummonOnNameSummoned の確認に答えたときの解決に使う
  | { type: "trashSummonPaidInternal"; via: "fushi" | "fushiFree" | "mill"; cardId: string; trashIndex: number; freeNexusInstanceId?: string; placeCores?: number } // 【不死】（fushiFree＝魔門で無償）・ミノガメンの支払い待ち（effectCostPay）から、払い済みとして召喚を再開する内部専用
  | { type: "summonFreeIndexInternal"; zone: "hand" | "trash" | "tegamoto"; index: number; ignoreSummonCondition?: true; skipTensho?: true; skipOnSummon?: true; summonedBy?: string; destroyAtBattleEnd?: true; braveTargetInstanceId?: string; placeCores?: number; payCost?: true; costPaid?: true; costOverride?: number; declinable?: true } // **内部専用**：召喚の余分の支払い待ちを挟んだ召喚の続き（summonSurcharge.ts）。costPaid＝payCost のコストは置くコアの待ちで払い済み。costOverride＝payCost の総コストの置き換え（「コスト◯として召喚できる」。軽減はさらに効く。BS30-X02-1）

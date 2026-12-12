@@ -84,7 +84,7 @@ export const PAYABLE_TYPES = [
     "moveCards", "destroyBlockerAfterBattle",
     "lifeCrush", "levelOverrideOpponentNexuses", "protectLifeByCostThisTurn",
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
-    "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "treatAsUnblocked", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
+    "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "treatAsUnblocked", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "endAttackStepAfterBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame",
 ] as const
@@ -362,6 +362,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         return achievable >= need
     },
     treatAsUnblocked: (state) => (state.battle?.blockerInstanceId ?? null) !== null,
+    // 【連刃】：自分のアタック中で、まだブロックが確定していないときだけ成立（BS31-X01）
+    renjin: (state, _owner, self) => self !== null && state.battle !== null && state.battle.attackerInstanceId === self.instanceId && state.battle.blockerInstanceId === null,
     // exhaust：target:"self"（発生源自身が回復状態か）／side:"own"（自分の場に条件に合う回復状態の個体がcount体以上いるか）
     exhaust: (state, owner, self, action, _srcColors, srcType) => {
         if (action.type !== "exhaust") return false
@@ -577,6 +579,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     summon: "バーストのカードを召喚できない",
     lifeCrush: "相手のライフを減らせない",
     treatAsUnblocked: "ブロックしたスピリットがいない",
+    renjin: "【連刃】を発揮できるアタック中ではない",
     destroyBrave: "破壊できる合体中のブレイヴがない",
     skipHostUTrigger: "待機中のUトリガーがない",
     repeatBurstEffect: "もう1度発揮できるバースト効果がない",

@@ -220,8 +220,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 sourceInst = put(s, "p1", src, coresFor(src, activeLevel(src, entry)))
             }
             // eventTargetIsSelf（「このスピリットが〜したとき」）は主体が発生源自身でないと発火しない
-            // action 内の selfHasSoulCore（発生源にソウルコアが置かれている間〜）は発生源にソウルコアを置く
-            if (sourceInst && JSON.stringify(entry["action"] ?? {}).includes('"selfHasSoulCore":true')) {
+            // action 内／condition の selfHasSoulCore（発生源にソウルコアが置かれている間〜。BS31-CP01-1）は発生源にソウルコアを置く
+            if (sourceInst && (JSON.stringify(entry["action"] ?? {}).includes('"selfHasSoulCore":true') || JSON.stringify(entry["condition"] ?? {}).includes('"selfHasSoulCore":true'))) {
                 enableSoulCore(s)
                 s.players.p1.soulCore = { zone: "instance", instanceId: sourceInst.instanceId }
                 sourceInst.soulCoreOn = true

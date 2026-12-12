@@ -19,7 +19,7 @@ import { resolveFunsai } from "../keywords/funsai"
 import type { CardInstance, EffectAction } from "../../type"
 import { clearBattle, createInstance, draw, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, findBattler } from "../GameState"
 import { destroyCombinedBrave, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, returnNexusToHand, returnNexusToDeckBottom, returnSpiritToHand, returnSpiritToDeckBottom, destroyNexus, destroySpirit, emitEvent, findSpiritAny, resistanceAgainst, fireFieldEventTriggers, fireSummonSequence, fireSummonTrigger, fireTrigger, instanceSymbolCount, fireNexusDeployed, countEffectCounter, refreshSpirit, requestCardChoice, requestChoice, requestUpToChoice, requestActivationConfirm, resolveKoboOnBattleEnd, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveTargetChoice } from "../EffectModules"
-import { cardHasColor, cardNameContains, effectiveBp, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers } from "../../../../shared/rules"
+import { cardHasColor, cardNameContains, effectiveBp, instColors, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers } from "../../../../shared/rules"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { attemptOf } from "./filter"
@@ -1116,6 +1116,8 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
         if (!target) return
         battle.directed = true
         battle.directedTargetInstanceId = target.instanceId
+        battle.directedSeq = ++state.eventSeq
+        delete battle.renjin // 【連刃】と競合したら後から発揮した方が残る（Q943）
         log(state, `${state.players[owner].name}の${getCard(self.cardId).name}は${getCard(target.cardId).name}を指定してアタックする。`)
         return
     }
@@ -1203,6 +1205,8 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
     }
     battle.directed = true
     battle.directedTargetInstanceId = chosen.instanceId
+    battle.directedSeq = ++state.eventSeq
+    delete battle.renjin // 【連刃】と競合したら後から発揮した方が残る（Q943）
     log(state, `${state.players[owner].name}の${getCard(self.cardId).name}は${getCard(chosen.cardId).name}を指定してアタックする。`)
     if (nextActions.length > 0) ctx.resolve({ type: "sequence", keepScope: true, actions: nextActions })
 }
@@ -1362,6 +1366,35 @@ const treatAsUnblockedLabel = (when: "always" | "blockerLevel1" | "levelAtLeastB
             : "このスピリットよりBPの低いスピリットにブロックされても、ブロックされなかったものとして扱う。"
         : TREAT_AS_UNBLOCKED_LABEL[when]
 
+// 【連刃】（BS31-X01）：このバトルに「可能なら2体でブロックし同時にバトルする」義務を立てる。
+// 義務の判定・宣言の確定は RuleValidator.renjinObligation と GameEngine.continueBlockDeclaration。
+// 指定アタックと競合したら後から発揮した方が残る（Q943）ので、ここで指定を消す
+const renjinHandler: ActionHandler<"renjin"> = (ctx) => {
+    const { state, self, sourceName } = ctx
+    if (!state.battle || !self || state.battle.attackerInstanceId !== self.instanceId || state.battle.blockerInstanceId !== null) {
+        log(state, `${sourceName}：【連刃】は発揮されなかった。`)
+        return
+    }
+    state.battle.renjin = { sourceInstanceId: self.instanceId, seq: ++state.eventSeq, sourceColors: instColors(self) }
+    if (state.battle.directed) {
+        state.battle.directed = false
+        delete state.battle.directedTargetInstanceId
+        delete state.battle.directedSeq
+    }
+    log(state, `${sourceName}：【連刃】相手は可能なら2体でブロックする。`)
+}
+
+// perRenjinDestroyedSpirit（BS31-X01-3）の解決形。破壊した体数は引数で運び、
+// 解決時点でまだ破壊待機の体数ぶんだけ action を解決する（「残る」で戻った体は数えない）
+const renjinDestroyedCountHandler: ActionHandler<"renjinDestroyedCount"> = (ctx, action) => {
+    const { state } = ctx
+    const stillWaiting = action.destroyedSpiritIds.filter((id) => {
+        const found = findSpiritAny(state, id)
+        return found !== null && isTrashWaiting(found.inst)
+    }).length
+    for (let i = 0; i < stillWaiting; i++) ctx.resolve(action.action)
+}
+
 const treatAsUnblockedHandler: ActionHandler<"treatAsUnblocked"> = (ctx, action) => {
     const { state, sourceName, self } = ctx
     if (!state.battle) {
@@ -1380,6 +1413,8 @@ const handlers = {
     endBattle: endBattleHandler,
     funsaiOnBlock: funsaiOnBlockHandler,
     treatAsUnblocked: treatAsUnblockedHandler,
+    renjin: renjinHandler,
+    renjinDestroyedCount: renjinDestroyedCountHandler,
     battleLoserCoresToVoid: battleLoserCoresToVoidHandler,
     endStepLock: endStepLockHandler,
     skipBpCompare: skipBpCompareHandler,

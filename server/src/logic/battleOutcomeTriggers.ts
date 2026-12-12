@@ -5,11 +5,15 @@
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
-import { instColors } from "../../../shared/rules"
+import { effectSources, hostsOf, instColors, isVirtualSource } from "../../../shared/rules"
+import { entryActive } from "../../../shared/rules/effectStop"
+import { noteCoverage } from "../../../shared/coverage"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { fireBattleWonTriggers } from "./stepTriggers"
-import { fireTrigger } from "./triggers"
-import { withWaitingEvent, findBattler } from "./GameState"
+import { fireTrigger, isStillOnField } from "./triggers"
+import { resolveAction } from "./EffectModules"
+import { levelStillMet } from "./levelRecheck"
+import { withWaitingEvent, currentLevel, findBattler, findInstanceAnywhere, getCard } from "./GameState"
 
 export type BattleWinner = { pid: PlayerId; instanceId: string; role: "attacker" | "blocker" }
 
@@ -19,6 +23,8 @@ export function collectBattleOutcomeTriggers(
     loser: CardInstance,
     winner: BattleWinner,
     collect: CollectedTrigger[],
+    // 同時破壊バッチ全体で共有する重複排除の鍵（【連刃】で敗者が2体いても勝者側の誘発は1回だけ。Q936）
+    seen?: Set<string>,
 ): void {
     const winnerInst = findBattler(state.players[winner.pid], winner.instanceId)
     if (!winnerInst) return
@@ -27,16 +33,91 @@ export function collectBattleOutcomeTriggers(
     fireTrigger(state, winner.pid, winnerInst, "onBattleDestroy", winner.role, undefined, undefined, undefined, undefined, undefined, raw, undefined, undefined, loser.instanceId)
     fireBattleWonTriggers(state, winner.pid, winnerInst, winner.role, loser, raw)
     fireFieldEventTriggers(state, winner.pid, "ownSpiritBattleWon", { pid: winner.pid, inst: winnerInst }, instColors(winnerInst), loser.instanceId, undefined, undefined, undefined, undefined, undefined, undefined, raw)
+    // 勝者側は同じ勝者・同じエントリで1回だけ（敗者側は敗者ごとに集める）
+    const winnerItems = raw.filter((item) => {
+        if (seen === undefined) return true
+        const key = `battleOutcome:${winner.instanceId}:${item.firedKey ?? item.key}`
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+    })
+    const loserItems: CollectedTrigger[] = []
     // 敗者側の「相手のスピリットだけに破壊されたとき」の既定判定のために、勝者の id を相手役として渡す
-    fireFieldEventTriggers(state, loserPid, "ownSpiritBattleLost", { pid: loserPid, inst: loser }, instColors(loser), winner.instanceId, undefined, undefined, undefined, undefined, undefined, undefined, raw)
+    fireFieldEventTriggers(state, loserPid, "ownSpiritBattleLost", { pid: loserPid, inst: loser }, instColors(loser), winner.instanceId, undefined, undefined, undefined, undefined, undefined, undefined, loserItems)
     // 勝敗の誘発は敗者の破壊待機で誘発した効果。主語の勝者は待機していないので、敗者の出来事をここで渡す
     const event = loser.waiting?.event
-    for (const item of raw) {
+    for (const item of [...winnerItems, ...loserItems]) {
         collect.push({
             ...item,
             skip: () => !isTrashWaiting(loser) || item.skip?.() === true,
             run: () => withWaitingEvent(state, event, item.run),
             frame: item.frame.kind === "action" ? { ...item.frame, requiresPendingDestructionOf: loser.instanceId, ...(event !== undefined ? { waitingEvent: event } : {}) } : item.frame,
         })
+    }
+}
+
+// 【連刃】でBPを比べ破壊した相手スピリット1体につき解決する battleWon（perRenjinDestroyedSpirit。BS31-X01-3）。
+// 相打ちでも発揮する（Q5330）ので「だけを破壊したとき」の収集とは別に、破壊待機の列へここで集める。
+// 破壊した体数は誘発の引数（renjinDestroyedCount）で運び、解決時点でまだ破壊待機の体数だけ数える。
+// 合体アタッカーが破壊されてブレイヴが残った場合、後継のブレイヴでは発揮しない（仮。PR の未決欄）
+export function collectRenjinDestroyedTriggers(
+    state: GameState,
+    attackerPid: PlayerId,
+    attackerInstanceId: string,
+    destroyedSpiritIds: string[],
+    collect: CollectedTrigger[],
+    seen?: Set<string>,
+): void {
+    const attacker = findBattler(state.players[attackerPid], attackerInstanceId)
+    if (!attacker || destroyedSpiritIds.length === 0) return
+    for (const inst of effectSources(state, attackerPid)) {
+        const card = getCard(inst.cardId)
+        const level = currentLevel(inst).level
+        for (const effect of card.effects) {
+            if (effect.kind !== "battleWon" || effect.perRenjinDestroyedSpirit !== true) continue
+            if (effect.role !== "any" && effect.role !== "attacker") continue
+            if (effect.selfOnly && inst.instanceId !== attacker.instanceId && !hostsOf(state.players[attackerPid], inst).some((h) => h.instanceId === attacker.instanceId)) continue
+            if (effect.lentOnly && !isVirtualSource(inst)) continue
+            if (!entryActive(state, attackerPid, inst, effect, level)) continue
+            if (effect.turn === "own" && attackerPid !== state.turnPlayer) continue
+            if (effect.turn === "opponent" && attackerPid === state.turnPlayer) continue
+            const key = `renjinDestroyed:${inst.instanceId}:${effect.id}`
+            if (seen !== undefined) {
+                if (seen.has(key)) continue
+                seen.add(key)
+            }
+            noteCoverage(effect, "battleWon")
+            const action = { type: "renjinDestroyedCount" as const, destroyedSpiritIds: [...destroyedSpiritIds], action: effect.action }
+            const stillWaiting = (): boolean =>
+                destroyedSpiritIds.some((id) => {
+                    const found = findInstanceAnywhere(state, id)
+                    return found !== undefined && isTrashWaiting(found)
+                })
+            collect.push({
+                key: `${attackerPid}:${inst.cardId}`,
+                firedKey: `${inst.instanceId}:${effect.id}`,
+                sourceInstanceId: inst.instanceId,
+                label: `${state.players[attackerPid].name}の${card.name}`,
+                frame: {
+                    kind: "action" as const,
+                    selfInstanceId: attacker.instanceId,
+                    action,
+                    actorPid: attackerPid,
+                    levelRecheck: { instanceId: inst.instanceId, effectId: effect.id },
+                    sourceCardId: inst.cardId,
+                    sourceInstanceId: inst.instanceId,
+                },
+                skip: () =>
+                    !stillWaiting() ||
+                    (!isVirtualSource(inst) && !isStillOnField(state, attackerPid, inst.instanceId)) ||
+                    !levelStillMet(state, { instanceId: inst.instanceId, effectId: effect.id }),
+                run: () => {
+                    const event = findInstanceAnywhere(state, destroyedSpiritIds[0]!)?.waiting?.event
+                    withWaitingEvent(state, event, () =>
+                        resolveAction(state, attackerPid, attacker, action, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId),
+                    )
+                },
+            })
+        }
     }
 }
