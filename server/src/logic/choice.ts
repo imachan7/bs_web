@@ -883,6 +883,9 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     const frameSelf = frame.selfInstanceId
         ? findInstanceAnywhere(state, frame.selfInstanceId) ?? null
         : null
+    // 発生源は個体が今も居るなら、その個体の今の色で判定する（#579。集めた時点の色は使わない）
+    const srcInst = frame.sourceInstanceId !== undefined ? findInstanceAnywhere(state, frame.sourceInstanceId) : undefined
+    const srcColors = srcInst ? instColors(srcInst) : frame.sourceColors
     // optional な誘発の残りは、解決ではなく**発動確認から**再開する
     if (frame.confirmPrompt !== undefined) {
         // 断ったら「同時破壊につき1回」の消費を戻す（次の破壊誘発元の項目で、もう一度確認できる）。
@@ -900,6 +903,14 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
                     : frame.groupOnce !== undefined
                       ? frame.levelRecheck
                       : undefined),
+            // フレームが運ぶ発生源（持ち主カード・対象・色・種別）を、直接解決する経路と同じく確認へ渡す（#1099）
+            {
+                targetInstanceId: frame.targetInstanceId,
+                sourceColors: srcColors,
+                sourceType: frame.sourceType,
+                sourceCardId: frame.sourceCardId,
+                sourceInstanceId: frame.sourceInstanceId,
+            },
         )
         return
     }
@@ -909,9 +920,6 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     else delete state.resumeBurst
     if (frame.effectId !== undefined) state.resumeEffectId = frame.effectId
     else delete state.resumeEffectId
-    // 発生源は個体が今も居るなら、その個体の今の色で判定する（#579。集めた時点の色は使わない）
-    const srcInst = frame.sourceInstanceId !== undefined ? findInstanceAnywhere(state, frame.sourceInstanceId) : undefined
-    const srcColors = srcInst ? instColors(srcInst) : frame.sourceColors
     resolveAction(
         state,
         frame.actorPid ?? pid,
