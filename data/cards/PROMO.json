@@ -2846,7 +2846,10 @@
           2
         ],
         "constraint": {
-          "type": "braveSummonNeedsCost"
+          "type": "noFreeSummonByEffect",
+          "kinds": [
+            "brave"
+          ]
         },
         "phase": "main",
         "turn": "both"

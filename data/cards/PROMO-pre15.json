@@ -1302,7 +1302,7 @@
           2
         ],
         "constraint": {
-          "type": "braveSummonNeedsCost",
+          "type": "noFreeSummonByEffect",
           "kinds": [
             "spirit"
           ]
