@@ -1,11 +1,13 @@
-// smoke パート1373（issue #1133：マジックの「何も起きないなら使用できない」判定で、
-// removeCores の target:"all"／"spread" も見る。BS31-101-1・BS31-102-1）
+// smoke パート1384（issue #1133：マジックの「何も起きないなら使用できない」判定で、
+// removeCores の target:"all"／"spread" も見る。BS31-101-1・BS31-102-1。
+// filter.kinds がある removeCores は解決側でもネクサスを候補にしない）
 import {
     assert,
     createGame,
     createInstance,
     getCard,
     refreshLevelAsOverrides,
+    resolveAction,
     runTurnStart,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
@@ -19,6 +21,9 @@ const KNIGHT = "BS11-010" // 闇騎士ガヘリス（紫スピリット・コス
 const ARMOR = "BS02-045" // 装甲機竜ファーブニル（白スピリット・コスト6。Lv1【装甲：紫】）
 const NEXUS = "BS07-056" // 隕石落下地点（赤ネクサス・コスト4）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
+const SNOW = "P13-04" // ダーク・スノパルド（白スピリット。【連鎖：緑】スピリットすべてのコアの数はLv1コストより少なくならない）
+const GREEN = "BS17-019" // テリムック（緑・コスト0・バニラ。緑シンボル要員）
+const REMOVE = "BS17-075" // ストラングルフォッグ（紫マジック・フラッシュ：相手のスピリットのコア1個を相手のリザーブへ）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -30,6 +35,8 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(ARMOR).name === "装甲機竜ファーブニル" && getCard(ARMOR).type === "spirit", "ARMORは装甲機竜ファーブニル")
     assert(getCard(NEXUS).name === "隕石落下地点" && getCard(NEXUS).type === "nexus", "NEXUSは隕石落下地点")
     assert(getCard(VANILLA).name === "ロクケラトプス" && getCard(VANILLA).cost === 1, "VANILLAはコスト1のバニラ")
+    assert(getCard(SNOW).name === "ダーク・スノパルド" && getCard(GREEN).name === "テリムック", "SNOWとGREENは床の場面のカード")
+    assert(getCard(REMOVE).name === "ストラングルフォッグ" && getCard(REMOVE).type === "magic", "REMOVEはストラングルフォッグ")
 }
 
 function game(seed: string): GameState {
@@ -87,6 +94,21 @@ console.log("=== 2. target:\"spread\"（BS31-102-1）：取れる相手がいな
 
     const v = game("spread4")
     assert(magicTargetMissing(v, "p1", getCard(SPREAD), "flash") === true, "相手の場に何もいなければ使用できない")
+
+    const w = game("spread5")
+    put(w, "p2", NEXUS, 3)
+    assert(magicTargetMissing(w, "p1", getCard(SPREAD), "flash") === true, "相手がネクサスだけなら使用できない（filter.kinds にネクサスは入らない）")
+
+    const x = game("spread6")
+    const spirit = put(x, "p2", VANILLA, 4)
+    const nexus = put(x, "p2", NEXUS, 1)
+    assert(magicTargetMissing(x, "p1", getCard(SPREAD), "flash") === false, "相手のスピリットにコアがあればネクサスがあっても使用できる")
+    const reserveBefore = x.players.p2.reserve
+    const action = getCard(SPREAD).effects.find((e) => e.kind === "magic")!.action
+    resolveAction(x, "p1", null, action, undefined, getCard(SPREAD).colors, "magic", undefined, undefined, SPREAD)
+    assert(spirit.cores === 3, "解決では相手のスピリットのコアが1個減る")
+    assert(nexus.cores === 1, "解決でも相手のネクサスのコアは減らない")
+    assert(x.players.p2.reserve === reserveBefore + 1, "取り除いたコアは相手のリザーブに置かれる")
 }
 
 console.log("=== 3. side:\"both\" の target:\"all\"（BS03-122）：どちらか一方でも取れれば使用できる ===")
@@ -113,4 +135,13 @@ console.log("=== 4. 数える数が0の target:\"spread\"（BS17-076）：何も
     assert(magicTargetMissing(t, "p1", getCard(COUNTED), "flash") === false, "自分の闇騎士と相手のスピリットがいれば使用できる")
 }
 
-console.log("すべてのチェックに合格しました 🎉（part1373）")
+console.log("=== 5. コアの床で止まる相手だけ（P13-04＋BS17-075）：対象にはできるので使用できる ===")
+{
+    const s = game("floor1")
+    put(s, "p2", SNOW, 1)
+    put(s, "p2", GREEN, 1)
+    put(s, "p2", VANILLA, 1) // Lv1コスト1。緑シンボルがあるのでコア1個から減らない
+    assert(magicTargetMissing(s, "p1", getCard(REMOVE), "flash") === false, "床でコアが減らない相手だけでも使用できる")
+}
+
+console.log("すべてのチェックに合格しました 🎉（part1384）")
