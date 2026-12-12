@@ -217,7 +217,8 @@ console.log("=== 1. 新旧一致：selfBuff を持つ全カード（変換後の
     // BS30-002-1・BS30-003-2 は『アタック時』の「そのバトルの間」の BP+（sequence の中）なので +2
     // BS30-X01-2 後半は指定したアルティメットにブロックされたときの「このバトルの間」BP+15000 なので +1
     // BSC18-003-3 は【マイユニット】（pay の then）の「このバトルの間、BP+5000」なので +1
-    assert(entries.length === 52, `期間つきの「このスピリットをBP+」は52件（実際${entries.length}件。アタック時・ブロック時・バトル時の期間なしの BP+ は常時効果へ移した。【連鎖】前半・バトル相手の条件・Uトリガーのヒットの BP+ は aura に分けた）`)
+    // BSC18-027-3 も同じ形（BP+10000）なので +1
+    assert(entries.length === 53, `期間つきの「このスピリットをBP+」は53件（実際${entries.length}件。アタック時・ブロック時・バトル時の期間なしの BP+ は常時効果へ移した。【連鎖】前半・バトル相手の条件・Uトリガーのヒットの BP+ は aura に分けた）`)
     assert(!JSON.stringify(ALL_CARDS.map((c) => c.effects)).includes('"type":"selfBuff"'), "カードデータに旧 selfBuff は残っていない")
 
     let mismatches = 0

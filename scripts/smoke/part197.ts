@@ -202,11 +202,13 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const fireSubject = entry["eventTargetIsSelf"] === true && sourceInst !== undefined ? { pid: "p1" as PlayerId, inst: sourceInst } : { pid: subjectPid, inst: subject }
             if (/Exhausted/.test(event)) fireSubject.inst.isRested = true
             // 「【マイユニット】で並べたとき」（BSC18）は並べたスピリットを渡す。myUnitPartnerIsSelf は発生源自身、
-            // myUnitPartnerFilter は名前の合う駒を自分の場に置いてそれを渡す
+            // myUnitPartnerFilter は名前（または系統）の合う駒を自分の場に置いてそれを渡す
             let myUnitInfo: { keyword: "myUnit"; myUnitPartners: string[] } | undefined
             if (entry["keywordActivatedFilter"] === "myUnit") {
-                const want = (entry["myUnitPartnerFilter"] as { nameIncludes?: string } | undefined)?.nameIncludes
-                const partnerCard = want !== undefined ? CARDS.find((c) => c.type === "spirit" && c.name.includes(want)) : undefined
+                const want = entry["myUnitPartnerFilter"] as { nameIncludes?: string; family?: string } | undefined
+                const partnerCard = want !== undefined
+                    ? CARDS.find((c) => c.type === "spirit" && (want.nameIncludes === undefined || c.name.includes(want.nameIncludes)) && (want.family === undefined || (c.family ?? []).includes(want.family)))
+                    : undefined
                 const partner = entry["myUnitPartnerIsSelf"] === true ? sourceInst : partnerCard ? put(s, "p1", partnerCard, coresFor(partnerCard, 1)) : undefined
                 if (partner) myUnitInfo = { keyword: "myUnit", myUnitPartners: [partner.instanceId] }
             }
