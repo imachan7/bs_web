@@ -328,16 +328,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         ...(braveTargetInstanceId ? { braveTargetInstanceId } : {}),
         ...(altSummonNexusInstanceIds ? { altSummonNexusInstanceIds } : {})
     }
-    // 案B-inside: 通常コアがちょうど1個ぶんだけ足りないときは[ソウルコア]の使い方を事前選択する。
-    // 維持コアを置くカードなら「維持コアとして置く」（自然な初期値。2026-10-06 ユーザー確認）、
-    // マジックなら「コスト支払いに使う」
-    if (soulInReserve) {
-        const normals = reserve - 1
-        if (normals === cost + maintain - 1) {
-            if (maintain >= 1) ui.paying.placeSoulCore = true
-            else ui.paying.useSoulCore = true
-        }
-    }
+    // §8.4：自動ではソウルコアを使わない（通常コアだけで足りないときは支払い画面で注意を出し、手動でソウルコアの札を選ばせる）
     // waiver配置（[ソウルコア]1個のみでLv2）を選んだときは[ソウルコア]の使い方を「維持コア」に
     // 固定して支払いモードに入る（3択トグルで「使わない」に変えれば通常のLv1配置に戻る）
     if (soulWaiver === true && soulInReserve) ui.paying.placeSoulCore = true
@@ -406,7 +397,6 @@ export function onHandBurstEffectClick(handIndex: number): void {
     ui.soulSwapSelect = null
     ui.combineBrave = null
     ui.paying = { handIndex, forHandBurst: true, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
-    if (soulInReserve && player.reserve - 1 === cost - 1) ui.paying.useSoulCore = true
     initStagedPay(view, ui.paying)
     rerender()
 }

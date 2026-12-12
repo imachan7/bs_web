@@ -206,6 +206,10 @@ export function renderInfo(
         } else {
             if (isReserve || cls === "trash-cores") span.appendChild(coreIcon())
             span.append(text)
+            // §8.4：リザーブ・トラッシュの合計の横にソウルコアの画像の印を添える（相手も同じ）
+            if ((isReserve && p.soulCore?.zone === "reserve") || (cls === "trash-cores" && p.soulCore?.zone === "trash")) {
+                span.append(Object.assign(document.createElement("img"), { src: "/imgs/soulcore.png", className: "soul-core-inline", alt: "[ソウルコア]" }))
+            }
         }
         if (cls === "deck-n") markMillCount(span, "deck", pid, p.deckCount, "デッキ ", "枚")
         if (cls === "trash-n") markMillCount(span, "trash", pid, p.trashCards.length, "トラッシュ ", "枚")
