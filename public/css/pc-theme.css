@@ -733,13 +733,20 @@
         font-weight: 700;
     }
 
-    /* 中央ターンバッジ */
+    /* 中央ターンバッジ（文字長でステップ表示が横にずれないよう幅を固定する） */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #turn-info {
+        width: 144px;
+        flex: 0 0 144px;
+        box-sizing: border-box;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
         font-size: 13px;
         font-weight: 700;
         font-variant-numeric: tabular-nums;
         letter-spacing: 0.04em;
-        padding: 3px 12px;
+        padding: 3px 10px;
         border-radius: 2px;
         border: 1.5px solid var(--t-border-strong);
         background: var(--t-panel);
@@ -756,10 +763,13 @@
         color: #FFFFFF;
     }
 
-    /* 中央シェブロン型フェーズステップトラック */
+    /* 中央シェブロン型フェーズステップトラック（幅固定で位置を揺らさない） */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #phase-bar {
         display: flex;
         align-items: center;
+        width: 448px;
+        flex: 0 0 448px;
+        box-sizing: border-box;
         gap: 0;
         padding: 0;
         background: transparent;
@@ -768,7 +778,11 @@
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .phase-step {
         position: relative;
-        padding: 4px 12px 4px 15px;
+        flex: 1 1 0;
+        box-sizing: border-box;
+        text-align: center;
+        white-space: nowrap;
+        padding: 4px 8px 4px 11px;
         margin-left: -4px;
         font-size: 11.5px;
         font-weight: 700;
@@ -780,11 +794,11 @@
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .phase-step:first-child {
         margin-left: 0;
-        padding-left: 12px;
+        padding-left: 8px;
         clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%);
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .phase-step:last-child {
-        padding-right: 12px;
+        padding-right: 8px;
         clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 7px 50%);
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .phase-step.active {
@@ -1318,27 +1332,58 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #effect-notice.effect-opp { border-left-color: var(--t-crimson); }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .effect-notice-body { color: var(--t-muted); }
 
-    /* ---- 右下：斜角コマンドボタン群 ---- */
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons-container {
+    /* ---- 右下：斜角コマンドボタン群（固定箱で中身の変化に揺れない） ---- */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons-container,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons-container:has(#choice-options .pay-sheet),
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons-container:has(#choice-options .core-spread.spread-closed) {
         position: fixed;
-        right: 22px;
-        bottom: 18px;
+        right: 18px;
+        bottom: 14px;
         top: auto;
+        width: 196px;
+        height: 140px;
+        max-height: none;
+        box-sizing: border-box;
+        overflow: visible;
         transform: none;
+        pointer-events: none;
         z-index: 978; /* style.css の末尾と同じ理由（右側の情報の欄より上） */
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons {
-        gap: 9px;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
         align-items: stretch;
-        min-width: 192px;
+        gap: 8px;
+        width: 100%;
+        height: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+        overflow-y: auto;
+        overflow-x: hidden;
+        pointer-events: none;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons > * {
+        pointer-events: auto;
+    }
+
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons > button {
+        width: 100%;
+        flex: 0 0 auto;
+        box-sizing: border-box;
+        white-space: normal;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+        line-height: 1.25;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons button {
-        padding: 11px 22px;
+        padding: 10px 12px;
         font-size: 14px;
         font-weight: 700;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.04em;
         border-radius: 0;
         clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
         background: var(--t-surface);
@@ -1408,12 +1453,30 @@
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-counter {
+        width: 100%;
+        flex: 0 0 auto;
+        box-sizing: border-box;
+        white-space: normal;
         background: var(--t-rail);
         border: 1.5px solid var(--t-gold);
         color: var(--t-gold);
         border-radius: 2px;
     }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #end-turn-blocked-reason {
+        width: 100%;
+        flex: 0 0 auto;
+        box-sizing: border-box;
+        white-space: normal;
+        word-break: break-word;
+    }
+    /* 選択シート・選択肢は操作ボタンの固定箱から浮かせて配置計算に混ぜない */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options:not(.hidden) {
+        position: fixed;
+        right: 18px;
+        bottom: 162px;
+        min-width: 196px;
+        max-width: min(360px, calc(100vw - 36px));
+        box-sizing: border-box;
         display: flex;
         flex-direction: column;
         gap: 6px;
@@ -1421,14 +1484,15 @@
         border-radius: 2px;
         background: var(--t-rail);
         border: 1.5px solid var(--t-gold);
-        max-height: 46vh;
+        max-height: calc(100vh - 208px);
         overflow-y: auto;
+        z-index: 979;
     }
-    /* spread のシートが入るときは 46vh の上限を外す。シートは中で一覧だけスクロールする作りなので、
-       この上限のままだとシートの下（案内・「確定する」）が欄の中で切れる（#928 レビュー。800px 高で 368px 止まり）。
-       高さは入れ物（top: 8px・bottom: 18px）いっぱいまで。シート側は 100vh - 50px まで伸ばしてある */
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options:has(.core-spread) {
-        max-height: calc(100vh - 26px);
+    /* pay-sheet / core-spread は中に確定・やめるボタンを持つので、右下いっぱいまで使って一覧が切れないようにする（#928） */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options:not(.hidden):has(.pay-sheet),
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options:not(.hidden):has(.core-spread) {
+        bottom: 18px;
+        max-height: calc(100vh - 60px);
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options button {
         clip-path: none;
