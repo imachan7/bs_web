@@ -282,6 +282,37 @@ const SCENES = [
       await sleep(1500)
     },
   },
+  // 15d の支払いの欄で「発動しない」を押すと、欄が閉じてバーストカードがトラッシュへ行きアタックステップが続くこと
+  {
+    id: "burstPayDecline", name: "15e バースト支払い欄で「発動しない」を押して辞退（絶甲氷盾）", turn: "opp", phase: "attack",
+    board: () => ({ me: base({ reserve: 1, burst: "SD06-016", field: { spirits: spirits(3, 0, 4), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      for (let i = 0; i < 12 && !(await pressOpt(c.A, "発動する", 300)); i++) {
+        if (!(await pressOpt(c.A, "ライフで受ける", 300)) && !(await pressOpt(c.A, "パス", 300))) await pressOpt(c.B, "パス", 300)
+      }
+      await sleep(1500)
+      for (let i = 0; i < 10 && !(await pressOpt(c.A, "発動する", 300)); i++) await sleep(300)
+      await sleep(500)
+      const declineBtn = c.A.querySelector('#choice-options .pay-sheet button[data-skip-choice="1"]')
+      if (!declineBtn || !vis(declineBtn) || declineBtn.textContent?.trim() !== "発動しない") {
+        throw new Error(`支払い欄に「発動しない」が出ていない: text=${declineBtn?.textContent}`)
+      }
+      const outerSkip = c.A.querySelector("#btn-skip-choice")
+      if (outerSkip && vis(outerSkip)) throw new Error("外の #btn-skip-choice が二重に表示されている")
+      declineBtn.click()
+      await sleep(600)
+      const sheetAfter = c.A.querySelector("#choice-options .pay-sheet")
+      if (sheetAfter && vis(sheetAfter)) throw new Error("「発動しない」を押しても支払い欄が閉じていない")
+      const trashText = (c.A.querySelector("#mat-trash-self")?.textContent ?? "") + (c.A.querySelector("#my-info")?.textContent ?? "")
+      if (!trashText.includes("1枚") && !trashText.includes("トラッシュ 1")) {
+        throw new Error(`バーストカードがトラッシュへ行っていない: ${trashText}`)
+      }
+      const phaseText = c.A.querySelector("#phase-bar")?.textContent ?? ""
+      if (!phaseText.includes("アタック")) throw new Error(`アタックステップが続いていない: ${phaseText}`)
+      c.notes.push("「発動しない」押下→欄閉じる・トラッシュ1枚・アタックステップ継続 OK")
+    },
+  },
   { id: "burst", name: "15 バーストをセット", board: () => ({ me: base({ burst: BURST }), opp: base({ burst: BURST }) }), run: async () => {} },
   // 相手のアタックをブロックせずライフが減り、自分の伏せた烈光閃刃（【バースト：自分のライフ減少後】）が発動する。PC は左に大きくカードが出る
   {
