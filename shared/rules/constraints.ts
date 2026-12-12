@@ -103,10 +103,9 @@ export function activeConstraintsWithSource(
             if (whileCount === undefined) return true
             return board.players[pid].field.nexuses.length === whileCount
         })
-        // 26RSD09-001：自身に[ソウルコア]が置かれていない間だけ／26RBS03-046：自分のフィールドに指定系統のスピリットがいない間だけ（自身も数える）
+        // 26RBS03-046：自分のフィールドに指定系統のスピリットがいない間だけ（自身も数える）
         .filter((c) => {
             if (c.type !== "cantAttack") return true
-            if (c.whileNoOwnSoulCore && inst.soulCoreOn === true) return false
             if (c.whileNoOwnFamilySpirit !== undefined) {
                 const fam = c.whileNoOwnFamilySpirit
                 if (board.players[pid].field.spirits.some((s) => spiritHasFamily(board, pid, s, fam))) return false

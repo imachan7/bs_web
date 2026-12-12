@@ -1,0 +1,38 @@
+// ソウルコアの居場所の判定（docs/design/SOULCORE.md §8.1 部品 A・B・E）。
+// 継続効果の条件（AuraCondition）・if の条件（IfCond）・誘発の条件・filter の軸は
+// すべてここの判定関数1つを通す。居場所の正は PlayerState.soulCore のポインタで、
+// 個体の soulCoreOn はその写し（moveSoulCore だけが両方を書く）。
+import type { CardInstance, PlayerId } from "../../server/src/type"
+import type { Board } from "../board"
+import { hostsOf } from "./level"
+
+// この個体（合体中のブレイヴならホスト）に[ソウルコア]が置かれているか（部品 A・B 共通）
+export function instanceHasSoulCore(board: Board, inst: CardInstance): boolean {
+    // 写し（soulCoreOn）が立っていればそれで足りる。ポインタは合体中のブレイヴ→ホストの解決に使う
+    if (inst.soulCoreOn === true) return true
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const soul = board.players[pid].soulCore
+        if (soul?.zone !== "instance") continue
+        if (soul.instanceId === inst.instanceId) return true
+        if (hostsOf(board.players[pid], inst).some((h) => h.instanceId === soul.instanceId || h.soulCoreOn === true)) return true
+    }
+    return false
+}
+
+// 発生源自身に[ソウルコア]が置かれているか（部品 A。発生源が無い解決では不成立）
+export function selfHasSoulCore(board: Board, inst: CardInstance | null | undefined): boolean {
+    return inst !== null && inst !== undefined && instanceHasSoulCore(board, inst)
+}
+
+// 自分／相手の[ソウルコア]が指定の場所にあるか（部品 E）。
+// zone:"field" はスピリット・アルティメット・ネクサスの上（ポインタの instance）
+export function soulCoreInZone(
+    board: Board,
+    pid: PlayerId,
+    spec: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" },
+): boolean {
+    const targetPid: PlayerId = spec.whose === "own" ? pid : pid === "p1" ? "p2" : "p1"
+    const soul = board.players[targetPid].soulCore
+    if (soul === null || soul === undefined) return false
+    return spec.zone === "field" ? soul.zone === "instance" : soul.zone === spec.zone
+}

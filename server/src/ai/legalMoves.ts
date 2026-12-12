@@ -8,7 +8,7 @@
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
 import { ifCondMet } from "../logic/actions/control"
 import type { ActionCtx } from "../logic/actions/types"
-import type { GameAction, GameState, PaySource, PlayerId } from "../type"
+import type { EffectAction, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { autoPayPlan } from "../logic/EffectModules"
 import { normalReserveOf } from "../logic/soulCore"
 import { getCard } from "../logic/GameState"
@@ -52,7 +52,7 @@ function opponentOf(pid: PlayerId): PlayerId {
 // 条件判定だけに使う ActionCtx（resolve は呼ばれない）
 function stubCtx(state: GameState, pid: PlayerId): ActionCtx {
     return { state, owner: pid, opp: pid === "p1" ? "p2" : "p1", self: null, sourceName: "", srcColors: undefined, srcType: "magic", sourceCardId: undefined, srcInstanceId: undefined,
-        destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, resolve: () => {} }
+        destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore: undefined, resolve: () => {} }
 }
 
 // 発動確認を出しているバーストが、いま発動しても何も起きないか。
@@ -273,6 +273,9 @@ function abilityMoves(state: GameState, pid: PlayerId): AiMove[] {
             // 候補の無い cancelable 召喚は押せても不発で盤面が変わらない。CPU が同じ起動を繰り返して手数上限で降参していた（#497）
             const effect = [inst, ...bravesOf(state.players[pid], inst)].flatMap((src) => getCard(src.cardId).effects).find((e) => e.id === ability.effectId)
             if (effect?.kind === "activated" && "cancelable" in effect.action && effect.action.cancelable === true && !activatedActionResolvable(state, pid, inst, effect.action)) continue
+            // 「このスピリットを疲労させる。そうしたとき〜」は、疲労済みなら何も起きない。フラッシュでは使うたびに相手へ手番が渡るので、
+            // 相手がパスするたびに同じ起動を繰り返し、ステップが進まなくなっていた（2026-12-13 今関さん報告。BS30-037）
+            if (effect?.kind === "activated" && inst.isRested && selfExhaustGated(effect.action)) continue
             const source = [inst, ...bravesOf(state.players[pid], inst)].find((src) => src.instanceId === sourceId)
             moves.push({
                 action: { type: "activateAbility", instanceId: sourceId, effectId: ability.effectId },
@@ -395,4 +398,11 @@ export function enumerateLegalMoves(state: GameState, pid: PlayerId): AiMove[] {
     if (state.phase === "main") return mainStepMoves(state, pid)
     if (state.phase === "attack") return attackStepMoves(state, pid)
     return []
+}
+
+// 先頭で自分を疲労させ、残りがすべてその成否（lastMoved）で分かれる効果
+function selfExhaustGated(a: EffectAction): boolean {
+    if (a.type !== "sequence") return false
+    const [head, ...rest] = a.actions
+    return head?.type === "exhaust" && head.target === "self" && rest.every((t) => t.type === "if" && JSON.stringify(t.cond).includes("lastMoved"))
 }
