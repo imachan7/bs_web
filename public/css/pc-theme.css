@@ -1353,10 +1353,8 @@
         color: var(--t-text);
     }
 
-    /* ---- 右下：斜角コマンドボタン群（固定箱で中身の変化に揺れない） ---- */
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons-container,
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons-container:has(#choice-options .pay-sheet),
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons-container:has(#choice-options .core-spread.spread-closed) {
+    /* ---- 右下：斜角コマンドボタン群（ボタンだけのときは固定箱で中身の変化に揺れない） ---- */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons-container {
         position: fixed;
         right: 18px;
         bottom: 14px;
@@ -1369,6 +1367,16 @@
         transform: none;
         pointer-events: none;
         z-index: 978; /* style.css の末尾と同じ理由（右側の情報の欄より上） */
+    }
+    /* 支払いの欄・コアを取り除く欄（.pay-sheet / .core-spread）が出ている間は 196px・140px の固定箱から外し、中身に合わせて広げる */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons-container:has(#choice-options .pay-sheet),
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons-container:has(#choice-options .core-spread) {
+        top: auto;
+        bottom: 18px;
+        width: auto;
+        min-width: 196px;
+        height: auto;
+        max-height: calc(100vh - 36px);
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #action-buttons {
@@ -1509,62 +1517,11 @@
         overflow-y: auto;
         z-index: 979;
     }
-    /* core-spread は背が高いので右下いっぱいまで使って一覧が切れないようにする（#928）。
-       pay-sheet は操作ボタンの箱の上（#choice-options の固定位置・196px幅）に収め、盤面右端に重ねない */
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options:not(.hidden):has(.core-spread) {
+    /* core-spread・pay-sheet は背が高いので右下いっぱいまで使って中身が切れないようにする（#928） */
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options:not(.hidden):has(.core-spread),
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options:not(.hidden):has(.pay-sheet) {
         bottom: 18px;
         max-height: calc(100vh - 60px);
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options:not(.hidden):has(.pay-sheet) {
-        width: 196px;
-        max-width: 196px;
-        padding: 8px;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options .pay-sheet {
-        width: 100%;
-        max-width: 100%;
-        padding: 0;
-        background: none;
-        border: none;
-        box-shadow: none;
-        font-size: 12px;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options .pay-sheet .stepper-row {
-        gap: 4px;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options .pay-sheet .stepper-row > button {
-        min-width: 30px;
-        padding: 4px 6px;
-        font-size: 13px;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options .pay-sheet .stepper-row > .stepper-value {
-        min-width: 0;
-        font-size: 12px;
-        white-space: nowrap;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options .pay-sheet :is(.pay-tools, .pay-sub-nav) > button {
-        padding: 6px 4px;
-        font-size: 12px;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options .pay-sheet .pay-field-row {
-        font-size: 11px;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options .pay-sheet .pay-field-row > span {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options .pay-sheet .pay-field-row > button {
-        width: 28px;
-        padding: 3px 0;
-        font-size: 12px;
-    }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options .pay-sheet .pay-hint {
-        font-size: 11px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #choice-options button {
         clip-path: none;

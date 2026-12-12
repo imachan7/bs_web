@@ -210,6 +210,11 @@ app.get("/api/changelog", (_req, res) => {
     res.json(readAnnouncements())
 })
 
+// トップ画面の「オンライン N」。数えるのは接続（タブ）の数で、人の数ではない。インスタンスは1台（--max-instances=1）なので全体の数になる
+app.get("/api/online", (_req, res) => {
+    res.json({ count: io.sockets.sockets.size })
+})
+
 // ---- バグ報告フォーム ----
 // ファイルは /api/bug-reports で直近の報告を見るためのもの（Cloud Run ではデプロイで消える。正本はログ）
 const BUG_REPORT_DIR = process.env.BUG_REPORT_DIR || path.resolve(__dirname, "../../data")
