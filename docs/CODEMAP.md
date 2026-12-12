@@ -858,6 +858,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/removeCores.ts
 
 - `removeCoresKyokaBonus`（fn）：【強化】（紫）でリザーブに置くコアが+1個になる条件。行き先がリザーブ（既定）で、スピリットから
+- `removeCoresTargetCandidateCount`（fn）：マジックの使用可否判定（targetMissing）が使う、removeCores の候補数。
 - `removeCoresAchievableCountForPay`（fn）：pay の判定表（removeCores）が使う、取れる最大数。filter は self相対軸を解決せずに比べる
 
 ## server/src/logic/actions/repeatBurst.ts

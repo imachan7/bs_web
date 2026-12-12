@@ -40,6 +40,13 @@ type Zone = "spirit" | "nexus" | "field" | "reserve" | "trash" | "life"
 // "field" はスピリット・アルティメット・ネクサスのコア。"spirit" はスピリットだけ（B1）
 const takesSpirits = (from: Zone[]): boolean => from.includes("spirit") || from.includes("field")
 const takesNexuses = (from: Zone[]): boolean => from.includes("nexus") || from.includes("field")
+// filter.kinds はスピリット／アルティメットの絞り込みで、ネクサスを含む指定は書けない。
+// そのため kinds がある removeCores では、from に field／nexus があってもネクサスを候補にしない
+// （BS31-102-1「相手のスピリット/アルティメットのコア」。matchesTarget の kinds の読みは変えない）
+const nexusIsRemoveCoresCandidate = (filter: { kinds?: readonly string[] } | undefined): boolean =>
+    filter?.kinds === undefined || filter.kinds.includes("nexus")
+const takesNexusCandidates = (from: Zone[], filter: { kinds?: readonly string[] } | undefined): boolean =>
+    takesNexuses(from) && nexusIsRemoveCoresCandidate(filter)
 const spiritsIn = (player: GameState["players"][PlayerId], from: Zone[]): CardInstance[] =>
     from.includes("field") ? battlers(player) : from.includes("spirit") ? player.field.spirits : []
 type Dest = "reserve" | "trash" | "void" | "life"
@@ -262,6 +269,47 @@ function defaultTarget(action: RemoveCoresAction): NonNullable<RemoveCoresAction
     return takesSpirits(from) || takesNexuses(from) ? "one" : "spread"
 }
 
+// マジックの使用可否判定（targetMissing）が使う、removeCores の候補数。
+// 「取り除けない」系の床・保護は対象に取ることを防がない（CONFIRMED_RULES）ので、
+// 実際に動く量ではなく、コアがあり対象にできる候補がいるかで数える。
+// 【装甲】等で対象にできないもの、filter に合わないもの、filter.kinds で外れるネクサスは数えない
+export function removeCoresTargetCandidateCount(
+    state: GameState,
+    owner: PlayerId,
+    action: RemoveCoresAction,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+): number {
+    const from = action.from ?? ["spirit"]
+    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    const pids = pidsFor(action.side ?? "opponent", owner, opponentOf(owner))
+    const leaveAtLeast = action.leaveAtLeast ?? 0
+    const toVoidOrLife = action.to === "void" || action.to === "life"
+    let candidates = 0
+    for (const pid of pids) {
+        const player = state.players[pid]
+        if (from.includes("reserve") && normalReserveOf(player) > 0) candidates += 1
+        if (from.includes("trash") && normalTrashOf(player) > 0) candidates += 1
+        if (takesSpirits(from)) {
+            for (const s of spiritsIn(player, from)) {
+                if (s.cores <= leaveAtLeast) continue
+                if (!matchesTarget(state, pid, s, filter)) continue
+                if (!canTakeCoresFrom(state, pid, s, owner, srcColors, srcType)) continue
+                candidates += 1
+            }
+        }
+        if (takesNexusCandidates(from, filter)) {
+            for (const n of player.field.nexuses) {
+                const cores = toVoidOrLife ? normalCoresOn(player, n) : n.cores
+                if (cores <= leaveAtLeast) continue
+                if (!matchesTarget(state, pid, n, filter)) continue
+                candidates += 1
+            }
+        }
+    }
+    return candidates
+}
+
 // pay の判定表（removeCores）が使う、取れる最大数。filter は self相対軸を解決せずに比べる
 // （destroyCandidateCountForPay と同じ簡略化）。止める判定（保護・下限・耐性）は実際に取る処理と揃える
 export function removeCoresAchievableCountForPay(
@@ -323,7 +371,7 @@ export function removeCoresAchievableCountForPay(
                 perInst.push(Math.max(0, Math.min(allowed, s.cores - (action.leaveAtLeast ?? 0), ...(toVoidOrLife ? [normalCoresOn(player, s)] : []))))
             }
         }
-        if (takesNexuses(from)) {
+        if (takesNexusCandidates(from, filter)) {
             for (const n of player.field.nexuses) {
                 if (!matchesTarget(state, pid, n, filter, self?.instanceId)) continue
                 perInst.push(toVoidOrLife ? normalCoresOn(player, n) : n.cores)
@@ -416,7 +464,7 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
                 list.push({ pid, inst: s })
             }
         }
-        if (takesNexuses(from)) {
+        if (takesNexusCandidates(from, filter)) {
             for (const n of state.players[pid].field.nexuses) {
                 if (n.cores <= 0) continue
                 if (!matchesTarget(state, pid, n, filter, self?.instanceId)) continue
@@ -490,7 +538,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         return
     }
     const pids = pidsFor(action.side ?? "opponent", owner, ctx.opp)
-    const wantsNexus = takesNexuses(from)
+    const wantsNexus = takesNexusCandidates(from, filter)
     const excludeIds = action.excludeIds ?? []
 
     const candidatesFor = (): { pid: PlayerId; inst: CardInstance }[] => {
@@ -707,7 +755,7 @@ function spreadCandidatesFor(
                     out.push({ pid, kind: "spirit", inst: s })
                 }
             }
-            if (zone === "nexus" || zone === "field") {
+            if ((zone === "nexus" || zone === "field") && nexusIsRemoveCoresCandidate(filter)) {
                 for (const n of player.field.nexuses) {
                     if (normalCoresOn(player, n) <= 0) continue
                     if (!matchesTarget(state, pid, n, filter, self?.instanceId)) continue

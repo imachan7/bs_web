@@ -14,6 +14,8 @@ import { fireEffectHasCandidate } from "../actions/fireEffect"
 import { stripRevealedColor } from "../actions/peekHand"
 import { matchesTarget } from "../../../../shared/rules"
 import { ifCondMet } from "../actions/control"
+import { removeCoresKyokaBonus, removeCoresTargetCandidateCount } from "../actions/removeCores"
+import { countedAmount } from "../counted"
 
 // 候補の有無を「1体ぶん払えるか」で見られる type。疲労・回復・コアを置くは下の countsAnyState で見る
 // （「払えるか」は回復状態・置けるコアの数まで見るが、対象としては状態を問わず選べるため）
@@ -136,6 +138,27 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), card.colors, "magic", "other", filter).length === 0
     }
     if (action.type === "removeCores") {
+        // 「すべて」から取る形と合計N個を分けて取る形は、候補が1つも無ければ何も起きないので使用できない
+        // （BS31-101-1・102-1。issue #1133。確定規則 173〜175）。
+        // 候補は解決側と同じ述語で数える（filter.kinds があるときはネクサスを候補にしない）。
+        // 「取り除けない」系の床・保護は対象に取ることを防がないので、床で止まる相手しかいなくても使用できる
+        if (action.target === "all" || action.target === "spread") {
+            // count:"any" は0個も選べる形なので対象を取らない扱い。downTo と「その〜」の filter は
+            // 使用前には取れる量を数えられないので見ない（従来どおり）
+            if (action.count === "any" || action.downTo !== undefined || action.filter?.lastTarget !== undefined) return null
+            // 数える数が0なら何も起きない（「闇騎士1体につき1個」で闇騎士がいない等。BS17-076）
+            if (typeof action.count === "number") {
+                const counted = action.countCounter === undefined ? action.count : countedAmount(state, pid, null, action.count, action.countCounter, "magic")
+                if (counted + removeCoresKyokaBonus(state, pid, action, "magic") <= 0) return true
+            }
+            // side:"both" は陣営ごとに解決するので、どちらか一方でも候補がいれば何か起きる
+            const sides = action.side === "both" ? (["own", "opponent"] as const) : [action.side]
+            const candidates = sides.reduce(
+                (sum, side) => sum + removeCoresTargetCandidateCount(state, pid, side === undefined ? action : { ...action, side }, card.colors, "magic"),
+                0,
+            )
+            return candidates === 0
+        }
         // 相手のスピリット1体を選ぶ形だけ。コア数は問わない（1個しか無い相手にも使え、何も起きない）
         if (action.side !== undefined && action.side !== "opponent") return null
         if ((action.target ?? "one") !== "one" || (action.targets ?? 1) !== 1 || action.targetsCounter !== undefined) return null
