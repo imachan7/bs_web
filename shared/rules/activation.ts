@@ -15,6 +15,7 @@ import type {
     LevelDef,
     PlayerId,
 } from "../../server/src/type"
+import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveCost } from "../cost"
@@ -424,7 +425,7 @@ function activatableAbilityOf(
     const inBattle =
         board.battle !== null &&
         (board.battle.attackerInstanceId === host.instanceId ||
-            board.battle.blockerInstanceId === host.instanceId)
+            battleBlockerIds(board.battle).includes(host.instanceId))
     const level = currentLevel(host).level
     for (const e of card(source.cardId).effects) {
         if (e.kind !== "activated") continue
@@ -450,7 +451,7 @@ function activatableAbilityOf(
         }
         if (e.condition === "selfInBattle" && !inBattle) continue
         if (e.condition === "selfAttacking" && board.battle?.attackerInstanceId !== host.instanceId) continue
-        if (e.condition === "selfBlocking" && board.battle?.blockerInstanceId !== host.instanceId) continue
+        if (e.condition === "selfBlocking" && !battleBlockerIds(board.battle).includes(host.instanceId)) continue
         if (e.action.type === "combineOwnBrave" && e.action.hostSelf && braveCombineOntoSelfCandidates(board, pid, source, e.action).length === 0) continue
         if ((e.cost !== undefined || e.action.type === "pay") && !activatedActionResolvable(board, pid, source, e.action)) continue
         // 「ターンに1回」：既定は発生源1体につき1回。onceScope:"name" は同名で1回（キーは server/src/logic/oncePerTurn.ts の onceNameKey と同じ）

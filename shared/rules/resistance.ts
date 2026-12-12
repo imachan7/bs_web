@@ -9,6 +9,7 @@ import type {
     Color,
     PlayerId,
 } from "../../server/src/type"
+import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { activeConstraints, hasArmorAgainst, hasBraveImmuneAgainst, hasFullEffectImmunity, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, timedPlayerRules } from "./constraints"
@@ -193,7 +194,7 @@ export function hasUntargetableConstraint(inst: CardInstance): boolean {
 export function isInBattle(board: Board, inst: CardInstance): boolean {
     const battle = board.battle
     if (!battle) return false
-    return battle.attackerInstanceId === inst.instanceId || battle.blockerInstanceId === inst.instanceId
+    return battle.attackerInstanceId === inst.instanceId || battleBlockerIds(battle).includes(inst.instanceId)
 }
 
 // 【疲労しない】（kind:"exhaustImmunityGrant"。トランプの王国）。

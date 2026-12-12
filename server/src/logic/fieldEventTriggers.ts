@@ -10,6 +10,8 @@ import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
 import { withEventCards, withEventSubjectCost, withLifeReducedCount } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
+import { battleBlockerIds } from "../type"
+import { selfHasSoulCore } from "../../../shared/rules/soulCore"
 import { currentLevel, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
 import { countSpiritsWeighted, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
@@ -603,7 +605,7 @@ export function fireFieldEventTriggers(
             // 【不死】の効果で召喚されたときのみ（BS09-013ミミズクロ）。通常の召喚では発火しない
             if (effect.fushiSummonOnly && eventInfo?.byFushi !== true) continue
             if (effect.sokuSummonOnly && eventInfo?.bySoku !== true) continue
-            if (effect.subjectNotInBattle && (selfOverride === undefined || selfOverride.inst.instanceId === state.battle?.attackerInstanceId || selfOverride.inst.instanceId === state.battle?.blockerInstanceId)) continue
+            if (effect.subjectNotInBattle && (selfOverride === undefined || selfOverride.inst.instanceId === state.battle?.attackerInstanceId || battleBlockerIds(state.battle).includes(selfOverride.inst.instanceId))) continue
             if (effect.keishoSummonOnly && eventInfo?.byKeisho !== true) continue
             // 【招雷】の効果で召喚されたときのみ（BS25-X02-2）
             if (effect.shoraiSummonOnly && eventInfo?.summonedBy !== "shorai") continue
@@ -623,7 +625,7 @@ export function fireFieldEventTriggers(
             if (effect.condition) {
                 if (effect.condition === "selfInBattle") {
                     const selfHost = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
-                    if (!state.battle || (state.battle.attackerInstanceId !== selfHost.instanceId && state.battle.blockerInstanceId !== selfHost.instanceId)) continue
+                    if (!state.battle || (state.battle.attackerInstanceId !== selfHost.instanceId && !battleBlockerIds(state.battle).includes(selfHost.instanceId))) continue
                 } else if (effect.condition === "selfIsAttacking") {
                     // キノコノコ：発生源自身が現在のバトルのアタッカーであるときのみ
                     // 合体中のブレイヴが発生源なら、アタッカーはホスト（合体スピリットは1体）
@@ -697,6 +699,9 @@ export function fireFieldEventTriggers(
                     if (state.players[pid].burstSet !== effect.condition.ownBurstSet) continue
                 } else if ("lifeReducedAtLeast" in effect.condition) {
                     if ((eventInfo?.lifeReduced ?? 0) < effect.condition.lifeReducedAtLeast) continue
+                } else if ("selfHasSoulCore" in effect.condition) {
+                    // BS31-CP01-1：発生源自身に[ソウルコア]が置かれている間だけ。集める時点で判定する
+                    if (!selfHasSoulCore(state, inst)) continue
                 }
             }
             // repeatPerCount（バラン・バラン「置かれるたび」）: 実破棄枚数ぶんアクションを繰り返す。

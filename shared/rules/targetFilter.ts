@@ -6,6 +6,7 @@ import type {
     PlayerId,
     ResolvedTargetFilter,
 } from "../../server/src/type"
+import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
@@ -187,11 +188,11 @@ export function matchesTarget(
     if (filter.attackingOnly && board.battle?.attackerInstanceId !== inst.instanceId) return false
     if (filter.notHeavyRested && inst.heavyRested) return false
     if (filter.notAttacking && board.battle?.attackerInstanceId === inst.instanceId) return false
-    if (filter.notBlocking && board.battle?.blockerInstanceId === inst.instanceId) return false
-    if (filter.blocking && board.battle?.blockerInstanceId !== inst.instanceId) return false
-    if (filter.notInBattle && (board.battle?.attackerInstanceId === inst.instanceId || board.battle?.blockerInstanceId === inst.instanceId)) return false
+    if (filter.notBlocking && battleBlockerIds(board.battle).includes(inst.instanceId)) return false
+    if (filter.blocking && !battleBlockerIds(board.battle).includes(inst.instanceId)) return false
+    if (filter.notInBattle && (board.battle?.attackerInstanceId === inst.instanceId || battleBlockerIds(board.battle).includes(inst.instanceId))) return false
     if (filter.underCardsMin !== undefined && (inst.underCards?.length ?? inst.underCount ?? 0) < filter.underCardsMin) return false
-    if (filter.inBattle && board.battle?.attackerInstanceId !== inst.instanceId && board.battle?.blockerInstanceId !== inst.instanceId) return false
+    if (filter.inBattle && board.battle?.attackerInstanceId !== inst.instanceId && !battleBlockerIds(board.battle).includes(inst.instanceId)) return false
     // 指定トリガーの誘発効果を静的に持つものだけ（BS08プテラディア捕獲部隊：『召喚時』効果持ち）
     if (filter.bunshin && inst.bunshinOf === undefined) return false
     if (filter.hasTrigger !== undefined && !instHasTriggerEffect(inst, filter.hasTrigger)) return false
@@ -204,9 +205,10 @@ export function matchesTarget(
     // いまのバトルの相手側（アタッカーならブロッカー、ブロッカーならアタッカー）が絞り込みに合う（BS26-019）
     if (filter.battleOpponentMatches !== undefined) {
         const battle = board.battle
-        const otherId = !battle ? undefined : battle.attackerInstanceId === inst.instanceId ? battle.blockerInstanceId : battle.blockerInstanceId === inst.instanceId ? battle.attackerInstanceId : undefined
-        const other = otherId === undefined || otherId === null ? undefined : findOnBoardWithPid(board, otherId)
-        if (other === undefined || !matchesTarget(board, other.pid, other.inst, filter.battleOpponentMatches as unknown as ResolvedTargetFilter, selfInstanceId)) return false
+        // 【連刃】ではバトルの相手が2体いる。どれか1体が絞り込みに合えばよい
+        const otherIds = !battle ? [] : battle.attackerInstanceId === inst.instanceId ? battleBlockerIds(battle) : battleBlockerIds(battle).includes(inst.instanceId) ? [battle.attackerInstanceId] : []
+        const others = otherIds.flatMap((id) => { const f = findOnBoardWithPid(board, id); return f === undefined ? [] : [f] })
+        if (!others.some((other) => matchesTarget(board, other.pid, other.inst, filter.battleOpponentMatches as unknown as ResolvedTargetFilter, selfInstanceId))) return false
     }
     if (filter.instanceIn !== undefined && !filter.instanceIn.includes(inst.instanceId)) return false
     if (filter.instanceIds !== undefined && !filter.instanceIds.includes(inst.instanceId)) return false

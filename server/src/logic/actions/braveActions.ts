@@ -599,7 +599,7 @@ const detachBraveHandler: ActionHandler<"detachBrave"> = (ctx, action) => {
 // 再開時に条件を改めて確認する（maybeAskBattleContinue がバトルの継続・場に残る候補・2つ以上を確かめる）
 const askBraveBattleContinueInternalHandler: ActionHandler<"askBraveBattleContinueInternal"> = (ctx, action) => {
     const { state } = ctx
-    maybeAskBattleContinue(state, { pid: action.pid, wasAttacker: action.role === "attacker", wasBlocker: action.role === "blocker", hostInstanceId: action.hostInstanceId, keptIds: action.keptIds }, false)
+    maybeAskBattleContinue(state, { pid: action.pid, wasAttacker: action.role === "attacker", wasBlocker: action.role === "blocker", wasCoBlocker: action.role === "coBlocker", hostInstanceId: action.hostInstanceId, keptIds: action.keptIds }, false)
 }
 
 const handlers = {

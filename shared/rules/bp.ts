@@ -13,6 +13,7 @@ import type {
     PlayerId,
     ResolvedTargetFilter,
 } from "../../server/src/type"
+import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { bofuCountFor, matchesFamilyFilter, spiritHasFamily, spiritHasKeywordOrLabel, targetArmorColorCount } from "./keywordState"
@@ -127,15 +128,14 @@ export function countAuraCounter(
     if (counter === "battlingOpponentSymbols" || counter === "battlingOpponentCombinedSymbols") {
         if (!board.battle || !targetInst) return 0
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
-        const otherId =
+        const otherIds =
             board.battle.attackerInstanceId === targetInst.instanceId
-                ? board.battle.blockerInstanceId
-                : board.battle.attackerInstanceId
-        if (!otherId) return 0
-        const otherInst = battlers(board.players[opp]).find((s) => s.instanceId === otherId)
-        if (!otherInst) return 0
-        if (counter === "battlingOpponentCombinedSymbols" && !instIsCombined(otherInst)) return 0
-        return instanceSymbolCount(otherInst)
+                ? battleBlockerIds(board.battle)
+                : [board.battle.attackerInstanceId]
+        const otherInsts = battlers(board.players[opp]).filter((s) => otherIds.includes(s.instanceId))
+        if (otherInsts.length === 0) return 0
+        if (counter === "battlingOpponentCombinedSymbols" && !otherInsts.some((s) => instIsCombined(s))) return 0
+        return otherInsts.reduce((sum, s) => sum + instanceSymbolCount(s), 0)
     }
     // **対象自身**の軽減シンボル数（カード静的な reduction の個数。SD01-038 エメラルドブースト）。
     // targetArmorColors と同じく発生源ではなく対象基準
@@ -247,7 +247,7 @@ export function checkAuraCondition(
     if (typeof condition === "object" && "anyOf" in condition) return condition.anyOf.some((c) => checkAuraCondition(board, sourcePid, c, sourceInst, countingSourceType))
     if (typeof condition === "object" && "allOf" in condition) return condition.allOf.every((c) => checkAuraCondition(board, sourcePid, c, sourceInst, countingSourceType))
     if (typeof condition === "object" && "selfInBattle" in condition) {
-        const battling = sourceInst !== undefined && (board.battle?.attackerInstanceId === sourceInst.instanceId || board.battle?.blockerInstanceId === sourceInst.instanceId)
+        const battling = sourceInst !== undefined && (board.battle?.attackerInstanceId === sourceInst.instanceId || battleBlockerIds(board.battle).includes(sourceInst.instanceId))
         return battling === condition.selfInBattle
     }
     if (typeof condition === "object" && "not" in condition) return !checkAuraCondition(board, sourcePid, condition.not, sourceInst, countingSourceType)
@@ -395,11 +395,11 @@ export function checkAuraCondition(
     if ("battleOpponentMatches" in condition) {
         if (!board.battle) return false
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
-        const oppInst = battlers(board.players[oppPid]).find(
-            (s) => s.instanceId === board.battle!.attackerInstanceId || s.instanceId === board.battle!.blockerInstanceId,
+        // 【連刃】では相手側の当事者が2体いる。どれか1体が絞り込みに合えばよい
+        const oppInsts = battlers(board.players[oppPid]).filter(
+            (s) => s.instanceId === board.battle!.attackerInstanceId || battleBlockerIds(board.battle).includes(s.instanceId),
         )
-        if (!oppInst) return false
-        return matchesTarget(board, oppPid, oppInst, condition.battleOpponentMatches, sourceInst?.instanceId)
+        return oppInsts.some((oppInst) => matchesTarget(board, oppPid, oppInst, condition.battleOpponentMatches, sourceInst?.instanceId))
     }
     if ("ownFieldMagicTypeTag" in condition) {
         return player.field.magics.some((m) => card(m.cardId).typeTags?.includes(condition.ownFieldMagicTypeTag))
@@ -467,7 +467,7 @@ export function auraConditionUnknownKeys(condition: unknown, path = "condition")
 // 見出し（書き換え後の側を含む）の間だけ効く。アタックシフト等は firesAs で側が増える
 function headingActiveOn(board: Board, ownerPid: PlayerId, inst: CardInstance, heading: "attack" | "block" | "battle", entry?: { id: string; whileCombined?: true }): boolean {
     if (heading === "battle") {
-        const isBattling = board.battle?.attackerInstanceId === inst.instanceId || board.battle?.blockerInstanceId === inst.instanceId
+        const isBattling = board.battle?.attackerInstanceId === inst.instanceId || battleBlockerIds(board.battle).includes(inst.instanceId)
         return isBattling && !triggerStopped(board, ownerPid, inst, "onBattleStart")
     }
     const sides = firesAs({ ...(entry && { id: entry.id, whileCombined: entry.whileCombined }), trigger: heading === "attack" ? "onAttack" : "onBlock" }, headingRewritesOn(board, ownerPid, inst))
@@ -475,7 +475,7 @@ function headingActiveOn(board: Board, ownerPid: PlayerId, inst: CardInstance, h
     if (!battle) return false
     // 「『〜時』効果は発揮されない」は印刷された見出しで照合する（書き換えで別の側に効いても止めない。Q24751）
     if (triggerStopped(board, ownerPid, inst, heading === "attack" ? "onAttack" : "onBlock")) return false
-    return (sides.includes("attack") && battle.attackerInstanceId === inst.instanceId) || (sides.includes("block") && battle.blockerInstanceId === inst.instanceId)
+    return (sides.includes("attack") && battle.attackerInstanceId === inst.instanceId) || (sides.includes("block") && battleBlockerIds(battle).includes(inst.instanceId))
 }
 // オーラ1件が対象インスタンス（targetOwnerPid が持ち主）に効くか判定する
 export function auraAppliesTo(

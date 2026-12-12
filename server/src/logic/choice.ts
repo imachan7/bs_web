@@ -52,7 +52,7 @@ import { doCastMagic } from "./magic/cast"
 import { resumeBraveDestroy } from "./brave"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
-import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit, revertActivatedUse } from "./GameEngine"
+import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit, revertActivatedUse } from "./GameEngine"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { newRecordScope } from "./record"
 import { levelStillMet } from "./levelRecheck"
@@ -244,6 +244,26 @@ function resolveChoiceInner(
         if (!state.battle) return null
         state.battle.extraBlockerIds = pending.candidates.filter((id) => id !== instanceId)
         finishBlockDeclaration(state, blockerPid, instanceId)
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 【連刃】の2体目ブロッカーの選択待ち。action は解決しない。
+    // 選んだら通常のブロック宣言（doBlock）として通す（追加コストの支払いもその経路）。
+    // 選ばなければ1体で確定する（optional のときだけ）
+    if (pending.renjinSecondBlocker) {
+        if (instanceId !== undefined && !pending.candidates.includes(instanceId)) return "選択できない対象です"
+        if (instanceId === undefined && !pending.optional) return "対象を選択してください"
+        const { blockerPid, firstBlockerInstanceId } = pending.renjinSecondBlocker
+        state.pendingChoice = null
+        if (!state.battle) return null
+        if (instanceId === undefined) {
+            delete state.battle.pendingBlockerIds
+            finishBlockDeclaration(state, blockerPid, firstBlockerInstanceId)
+        } else {
+            const error = doBlock(state, blockerPid, instanceId)
+            if (error) return error
+        }
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -549,6 +569,7 @@ function resolveChoiceInner(
         state.pendingChoice = null
         if (state.battle) {
             if (info.role === "attacker") state.battle.attackerInstanceId = id
+            else if (info.role === "coBlocker") state.battle.coBlockerInstanceId = id
             else state.battle.blockerInstanceId = id
         }
         const brave = findInstanceAnywhere(state, id)

@@ -1490,7 +1490,8 @@ export function validateBlock(
     const declared = state.battle.pendingBlockerIds ?? []
     const isUltimate = (sp: CardInstance): boolean => getCard(sp.cardId).type === "ultimate"
     // スピリットとアルティメットは混ぜてそろえられない。強制ブロックの個体はアタッカー側の場にいる
-    if (declared.some((id) => { const d = findBattler(state.players[pid], id) ?? findBattler(state.players[attackerPid], id); return d !== undefined && isUltimate(d) !== isUltimate(inst) })) {
+    // 【連刃】はスピリット/アルティメットを混ぜて2体でブロックできる（BS31-X01 の文言）
+    if (!state.battle.renjin && declared.some((id) => { const d = findBattler(state.players[pid], id) ?? findBattler(state.players[attackerPid], id); return d !== undefined && isUltimate(d) !== isUltimate(inst) })) {
         return "スピリットとアルティメットを混ぜてブロックすることはできません"
     }
     if (required > 1) {
@@ -1659,6 +1660,34 @@ function blockDuty(state: GameState, pid: PlayerId): { kind: "clash" | "effect";
     return null
 }
 
+// 【連刃】（BS31-X01）の義務の材料。legal＝いまブロック宣言が通る防御側の個体（宣言済みは除く）、
+// affected＝そのうち【連刃】の効果を受ける個体（装甲などで受けない個体は除く。Q940〜Q942）。
+// ブロックに追加コストが要る間は支払いが任意なので、誰も義務を受けない（hasLegalBlocker と同じ扱い）
+export function renjinObligation(state: GameState, pid: PlayerId): { legal: CardInstance[]; affected: CardInstance[] } | null {
+    const renjin = state.battle?.renjin
+    if (!renjin || !state.battle || state.battle.blockerInstanceId !== null) return null
+    const legal = battlers(state.players[pid]).filter((s) => validateBlock(state, pid, s.instanceId, undefined, undefined, true) === null)
+    const attacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
+    const tollFree =
+        blockPayCost(state, opponentOf(pid), attacker) === 0 &&
+        blockReserveToTrashCount(state, opponentOf(pid), attacker) === 0 &&
+        blockFieldCoreTollCount(state, attacker) === 0 &&
+        !blockExhaustSpiritRequired(state, opponentOf(pid), attacker)
+    const affected = !tollFree
+        ? []
+        : legal.filter(
+              (s) =>
+                  boardResistanceAgainst(state, pid, s, {
+                      op: "other",
+                      scope: "area",
+                      actorPid: opponentOf(pid),
+                      sourceType: "spirit",
+                      sourceColors: renjin.sourceColors,
+                  }) === null,
+          )
+    return { legal, affected }
+}
+
 export function validateTakeLife(state: GameState, pid: PlayerId): string | null {
     if (!state.battle) return "バトルが発生していません"
     if (pid !== opponentOf(state.turnPlayer)) return "防御側ではありません"
@@ -1673,6 +1702,8 @@ export function validateTakeLife(state: GameState, pid: PlayerId): string | null
     if (state.isFlashTiming) {
         return "フラッシュタイミング中はライフで受けられません"
     }
+    // 【連刃】：義務を受ける個体が1体でもいればライフでは受けられない（Q939〜Q942）
+    if ((renjinObligation(state, pid)?.affected.length ?? 0) > 0) return "【連刃】によりブロックしなければなりません"
     const duty = blockDuty(state, pid)
     if (duty?.kind === "clash") return "【激突】によりブロックしなければなりません"
     if (forcedBlockers(state, pid).length > 0) return "相手の効果により、指定されたスピリットでブロックしなければなりません"

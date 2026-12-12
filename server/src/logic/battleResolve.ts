@@ -50,6 +50,7 @@ export function takeOverBattle(state: GameState, leavingInstanceId: string, succ
     if (battle === null) return
     if (battle.attackerInstanceId === leavingInstanceId) battle.attackerInstanceId = successorInstanceId
     else if (battle.blockerInstanceId === leavingInstanceId) battle.blockerInstanceId = successorInstanceId
+    else if (battle.coBlockerInstanceId === leavingInstanceId) battle.coBlockerInstanceId = successorInstanceId
 }
 
 // ライフで受けることを宣言した場でライフダメージを解決する（doTakeLifeから直接呼ばれる）。
@@ -427,8 +428,15 @@ function battlersOf(state: GameState) {
     const attackerPid = state.turnPlayer
     const blockerPid = battle.blockerPid ?? opponentOf(attackerPid)
     const attacker = findBattler(state.players[attackerPid], battle.attackerInstanceId)
-    const blocker = battle.blockerInstanceId ? findBattler(state.players[blockerPid], battle.blockerInstanceId) : undefined
-    return { attackerPid, blockerPid, attacker, blocker }
+    // 【連刃】ではブロッカーが2体いる。解決時点で場に残っているものだけを比べる
+    // （1体が離れていれば残り1体だけ、全員離れていればブロック成立のままライフは減らない）
+    const blockers = [battle.blockerInstanceId, battle.coBlockerInstanceId]
+        .filter((id): id is string => id !== null && id !== undefined)
+        .flatMap((id) => {
+            const found = findBattler(state.players[blockerPid], id)
+            return found !== undefined ? [found] : []
+        })
+    return { attackerPid, blockerPid, attacker, blocker: blockers[0], blockers }
 }
 
 // ブロック成立後のバトル解決：BP比較で敗者を破壊（同値は相打ち）
@@ -436,7 +444,7 @@ function battlersOf(state: GameState) {
 export function resolveBattle(state: GameState): void {
     if (!state.battle) return
     const defenderPid = opponentOf(state.turnPlayer)
-    const { attackerPid, blockerPid, attacker, blocker } = battlersOf(state)
+    const { attackerPid, blockerPid, attacker, blocker, blockers } = battlersOf(state)
 
     if (!attacker || !blocker) {
         endBattleWithoutBlocker(state, attackerPid, blockerPid, attacker)
@@ -463,15 +471,17 @@ export function resolveBattle(state: GameState): void {
     // 本来は「アタックしてブロックされたとき」だが、これがある間はブロックした側が発揮する。
     // 疲労させられるのはアタッカー側で、既に疲労しているアタッカー自身は除く（excludeTarget）
     if (blockerPid === defenderPid && hasBofuOnBlock(state, defenderPid)) {
-        const count = bofuCountFor(state, defenderPid, blocker)
-        if (count > 0) {
-            resolveAction(
-                state,
-                defenderPid,
-                blocker,
-                { type: "exhaust", count, chooserIsTarget: true, excludeTarget: true },
-                attacker.instanceId,
-            )
+        for (const b of blockers) {
+            const count = bofuCountFor(state, defenderPid, b)
+            if (count > 0) {
+                resolveAction(
+                    state,
+                    defenderPid,
+                    b,
+                    { type: "exhaust", count, chooserIsTarget: true, excludeTarget: true },
+                    attacker.instanceId,
+                )
+            }
         }
     }
     // 疲労誘発でアタッカー／ブロッカーが消滅したらバトルは成立しない（BS05藍紫の虚空Lv1のような
@@ -479,7 +489,7 @@ export function resolveBattle(state: GameState): void {
     if (state.winner) return
     if (
         !findBattler(state.players[attackerPid], attacker.instanceId) ||
-        !findBattler(state.players[blockerPid], blocker.instanceId)
+        blockers.every((b) => !findBattler(state.players[blockerPid], b.instanceId))
     ) {
         clearBattle(state)
         return
@@ -489,11 +499,15 @@ export function resolveBattle(state: GameState): void {
     // （相手のスピリットが居ないので、バトル相手を条件にする効果はどれも発揮しない）
     const items: CollectedTrigger[] = []
     fireTrigger(state, attackerPid, attacker, "onBattleResolve", "attacker", blocker.instanceId, undefined, undefined, undefined, undefined, items)
-    fireTrigger(state, blockerPid, blocker, "onBattleResolve", "blocker", attacker.instanceId, undefined, undefined, undefined, undefined, items)
+    for (const b of blockers) {
+        fireTrigger(state, blockerPid, b, "onBattleResolve", "blocker", attacker.instanceId, undefined, undefined, undefined, undefined, items)
+    }
     // 「バトル解決時」のフィールド誘発（BS28-070）：onBattleResolve と同じ items に積み、順番はターンプレイヤーが決める。
     // ブロックされなかったアタックには流さない（ここはブロッカーがいる場合だけ）
     fireFieldEventTriggers(state, attackerPid, "ownSpiritBattleResolve", { pid: attackerPid, inst: attacker }, instColors(attacker), blocker.instanceId, undefined, undefined, undefined, undefined, undefined, undefined, items)
-    fireFieldEventTriggers(state, blockerPid, "ownSpiritBattleResolve", { pid: blockerPid, inst: blocker }, instColors(blocker), attacker.instanceId, undefined, undefined, undefined, undefined, undefined, undefined, items)
+    for (const b of blockers) {
+        fireFieldEventTriggers(state, blockerPid, "ownSpiritBattleResolve", { pid: blockerPid, inst: b }, instColors(b), attacker.instanceId, undefined, undefined, undefined, undefined, undefined, undefined, items)
+    }
     resolveInOrder(state, items, {
         skip: (i) => i.skip?.() === true,
         resolve: (i) => i.run(),
@@ -532,48 +546,43 @@ export function resumeBattleCompare(state: GameState): void {
 function compareBattle(state: GameState): void {
     if (!state.battle) return
     const defenderPid = opponentOf(state.turnPlayer)
-    const { attackerPid, blockerPid, attacker, blocker } = battlersOf(state)
+    const { attackerPid, blockerPid, attacker, blocker, blockers } = battlersOf(state)
     if (!attacker || !blocker) {
         endBattleWithoutBlocker(state, attackerPid, blockerPid, attacker)
         return
     }
     const attackerColors = instColors(attacker)
     // 「BPを比べずブロックされなかったものとして扱う」＝ライフに通る。どちらも破壊されず、
-    // ブロッカーは疲労したまま場に残る（BS09_PLAN.md §4。2026-08-14 ユーザー確認）
-    const unblocked = (state.battle.treatAsUnblocked ?? []).find(
-        (when) =>
-            when === "always" ||
-            (when === "blockerLevel1" && currentLevel(blocker).level === 1) ||
-            (when === "levelAtLeastBlocker" && currentLevel(attacker).level >= currentLevel(blocker).level) ||
-            (typeof when === "object" &&
-                ("blockerMaxBp" in when
-                    ? effectiveBp(state, blockerPid, blocker) <= when.blockerMaxBp
-                    : "blockerMaxLevel" in when
-                    ? currentLevel(blocker).level <= when.blockerMaxLevel
-                    : // 発生源が既に場にいなければ効かない（「このスピリットよりBPの低い」のこのスピリットがいないため）
-                      (() => {
-                          const src = findSpiritAny(state, when.selfInstanceId)
-                          return src !== null && effectiveBp(state, blockerPid, blocker) < effectiveBp(state, src.pid, src.inst)
-                      })())),
-    )
-    if (unblocked !== undefined) {
+    // ブロッカーは疲労したまま場に残る（BS09_PLAN.md §4。2026-08-14 ユーザー確認）。
+    // 【連刃】ではバトル全体をブロックされなかったものとして扱う（どちらか1体で条件を満たせばよい）
+    const unblockedFor = (b: CardInstance) =>
+        (state.battle!.treatAsUnblocked ?? []).find(
+            (when) =>
+                when === "always" ||
+                (when === "blockerLevel1" && currentLevel(b).level === 1) ||
+                (when === "levelAtLeastBlocker" && currentLevel(attacker).level >= currentLevel(b).level) ||
+                (typeof when === "object" &&
+                    ("blockerMaxBp" in when
+                        ? effectiveBp(state, blockerPid, b) <= when.blockerMaxBp
+                        : "blockerMaxLevel" in when
+                        ? currentLevel(b).level <= when.blockerMaxLevel
+                        : // 発生源が既に場にいなければ効かない（「このスピリットよりBPの低い」のこのスピリットがいないため）
+                          (() => {
+                              const src = findSpiritAny(state, when.selfInstanceId)
+                              return src !== null && effectiveBp(state, blockerPid, b) < effectiveBp(state, src.pid, src.inst)
+                          })())),
+        )
+    if (blockers.some((b) => unblockedFor(b) !== undefined)) {
         log(state, `${getCard(attacker.cardId).name}：BPを比べずブロックされなかったものとして扱う。`)
         resolveLifeDamage(state)
         return
     }
-    reserveBlockerDestroyByEntries(state, attackerPid, attacker, blockerPid, blocker)
+    for (const b of blockers) reserveBlockerDestroyByEntries(state, attackerPid, attacker, blockerPid, b)
     // 果て無き地平線Lv1：バトルのBP比較のときだけ、Lv1スピリットがLv2BPを使う（battleBp が差分を足す）
     const attackerBp = battleBp(state, attackerPid, attacker)
-    const blockerBp = battleBp(state, blockerPid, blocker)
     // バトルによる破壊コンテキストに載せる「破壊した側（勝者）」のレベル（子供部屋 午前0時の
     // byBattleKillerLevel判定用）。命名はattackerColorと同じく歴史的なもので、実際は勝者側の値
     const attackerLevel = currentLevel(attacker).level
-    const blockerLevel = currentLevel(blocker).level
-
-    log(
-        state,
-        `${getCard(blocker.cardId).name}（BP${blockerBp}）が${getCard(attacker.cardId).name}（BP${attackerBp}）をブロック！`,
-    )
 
     // エンジェルボイス：バトル解決時、BPの代わりにLvを比較する（Lvが低い方が破壊される。同Lvは相打ち）
     const battleContents = timedBattleContents(state)
@@ -603,64 +612,81 @@ function compareBattle(state: GameState): void {
     }
     // swapBattleBp（BS17-082）：BPを比べるときだけ入れ替える。ログ・破壊記録の BP は実際の値のまま
     const swapBp = !compareByLevel && !compareByCores && !compareByCost && battleContents.some((c) => c.type === "swapBattleBp")
-    const attackerValue = compareByLevel
-        ? currentLevel(attacker).level
-        : compareByCores
-          ? attacker.cores
-          : compareByCost
-            ? getCard(attacker.cardId).cost
-            : swapBp
-              ? blockerBp
-              : (bpStandIn(attackerPid) ?? attackerBp)
-    const blockerValue = compareByLevel
-        ? currentLevel(blocker).level
-        : compareByCores
-          ? blocker.cores
-          : compareByCost
-            ? getCard(blocker.cardId).cost
-            : swapBp
-              ? attackerBp
-              : (bpStandIn(blockerPid) ?? blockerBp)
-
-    // ＞５：BP比較で勝敗（＝どちらが破壊されるか）が確定する。『BPを比べ相手のスピリットだけを破壊したとき』は
-    // ＞６の敗者の破壊待機の列で解決し、先に「フィールドに残る」が解決したら発揮しない（docs/design/TIMING_CHART.md §2）
-    // 器AV：BS13-082ペガサスフラップ「BPを比べずにバトルを終了させる」。BP比較自体を飛ばし、
-    // どちらも破壊されない（勝敗が付かない＝onBattleWin/onBattleLose/fireBattleWonTriggersも発火しない）
-    const rawOutcome: BattleOutcome = state.battle.skipBpCompare
-        ? "none"
-        : attackerValue > blockerValue
-            ? "attackerWins"
-            : attackerValue < blockerValue
-              ? "blockerWins"
-              : "mutual"
-    // invertBattleWinner（P070カオティック・リクゴー）＝勝敗を反転し、値が高い方を破壊する
-    // （同値の相打ちはそのまま。BPそのものではなくcompareBy*の代替比較にも同じく効く）
-    const outcome: BattleOutcome =
-        battleContents.some((c) => c.type === "invertBattleWinner") && (rawOutcome === "attackerWins" || rawOutcome === "blockerWins")
-            ? rawOutcome === "attackerWins"
-                ? "blockerWins"
-                : "attackerWins"
-            : rawOutcome
+    const invert = battleContents.some((c) => c.type === "invertBattleWinner")
     if (state.battle.skipBpCompare) {
         log(state, "バトル解決：BPを比べずにバトルを終了させる。")
     }
-    if (outcome === "attackerWins") {
+
+    // 【連刃】ではブロッカーごとに独立に比べる（Q934・Q935）。compareBy／swap／invert もペアごとに同じく効く
+    const pairs = blockers.map((b) => {
+        const blockerBp = battleBp(state, blockerPid, b)
+        const blockerLevel = currentLevel(b).level
+        log(
+            state,
+            `${getCard(b.cardId).name}（BP${blockerBp}）が${getCard(attacker.cardId).name}（BP${attackerBp}）をブロック！`,
+        )
+        const attackerValue = compareByLevel
+            ? currentLevel(attacker).level
+            : compareByCores
+              ? attacker.cores
+              : compareByCost
+                ? getCard(attacker.cardId).cost
+                : swapBp
+                  ? blockerBp
+                  : (bpStandIn(attackerPid) ?? attackerBp)
+        const blockerValue = compareByLevel
+            ? currentLevel(b).level
+            : compareByCores
+              ? b.cores
+              : compareByCost
+                ? getCard(b.cardId).cost
+                : swapBp
+                  ? attackerBp
+                  : (bpStandIn(blockerPid) ?? blockerBp)
+        // ＞５：BP比較で勝敗（＝どちらが破壊されるか）が確定する。『BPを比べ相手のスピリットだけを破壊したとき』は
+        // ＞６の敗者の破壊待機の列で解決し、先に「フィールドに残る」が解決したら発揮しない（docs/design/TIMING_CHART.md §2）
+        // 器AV：BS13-082ペガサスフラップ「BPを比べずにバトルを終了させる」。BP比較自体を飛ばし、
+        // どちらも破壊されない（勝敗が付かない＝onBattleWin/onBattleLose/fireBattleWonTriggersも発火しない）
+        const rawOutcome: BattleOutcome = state.battle!.skipBpCompare
+            ? "none"
+            : attackerValue > blockerValue
+                ? "attackerWins"
+                : attackerValue < blockerValue
+                  ? "blockerWins"
+                  : "mutual"
+        // invertBattleWinner（P070カオティック・リクゴー）＝勝敗を反転し、値が高い方を破壊する
+        // （同値の相打ちはそのまま。BPそのものではなくcompareBy*の代替比較にも同じく効く）
+        const outcome: BattleOutcome =
+            invert && (rawOutcome === "attackerWins" || rawOutcome === "blockerWins")
+                ? rawOutcome === "attackerWins"
+                    ? "blockerWins"
+                    : "attackerWins"
+                : rawOutcome
+        return { inst: b, bp: blockerBp, level: blockerLevel, outcome }
+    })
+    const first = pairs[0]!
+    const co = pairs[1]
+    // 破壊直前の記録は、破壊された側が1体のときの従来どおり。【連刃】で複数破壊されるときは
+    // 最初に破壊されたブロッカーの値を残す（記録は1体ぶんしか持てない）
+    const destroyedBlocker = pairs.find((pair) => pair.outcome === "attackerWins")
+    if (destroyedBlocker) {
         // BPを比べ相手のスピリットだけを破壊：破壊直前のブロッカーのコア数・Lvを記録（魔界七将デストロードLv2／魔界伯爵ヴィールLv3）
-        state.lastBattleDestroyedCores = blocker.cores
-        state.lastBattleDestroyedInstanceId = blocker.instanceId
-        state.lastBattleDestroyedCardId = blocker.cardId
-        state.lastBattleDestroyedLevel = blockerLevel
-        state.lastBattleDestroyedColors = instColors(blocker)
-        state.lastBattleDestroyedFamilies = [...getCard(blocker.cardId).family]
+        state.lastBattleDestroyedCores = destroyedBlocker.inst.cores
+        state.lastBattleDestroyedInstanceId = destroyedBlocker.inst.instanceId
+        state.lastBattleDestroyedCardId = destroyedBlocker.inst.cardId
+        state.lastBattleDestroyedLevel = destroyedBlocker.level
+        state.lastBattleDestroyedColors = instColors(destroyedBlocker.inst)
+        state.lastBattleDestroyedFamilies = [...getCard(destroyedBlocker.inst.cardId).family]
         // 破壊直前の実効BP（TargetFilter.sameBpAsBattleLoser。BS03熾烈極める最前線Lv2）
-        state.lastBattleDestroyedBp = blockerBp
+        state.lastBattleDestroyedBp = destroyedBlocker.bp
         // 破壊直前のコスト（mill の countCounter:"lastBattleDestroyedCost" が読む。BS06名誉ある御前試合）
-        state.lastBattleDestroyedCost = getCard(blocker.cardId).cost
-    } else if (outcome === "blockerWins") {
+        state.lastBattleDestroyedCost = getCard(destroyedBlocker.inst.cardId).cost
+    } else if (pairs.some((pair) => pair.outcome === "blockerWins")) {
         // 破壊直前のアタッカーのコア数も同様に記録する（BS10ヘッジボルグ：role制限なしでattacker/blocker両方から発火する）
         state.lastBattleDestroyedCores = attacker.cores
         state.lastBattleDestroyedInstanceId = attacker.instanceId
         state.lastBattleDestroyedCardId = attacker.cardId
+        state.lastBattleDestroyedLevel = attackerLevel
         state.lastBattleDestroyedColors = instColors(attacker)
         state.lastBattleDestroyedFamilies = [...getCard(attacker.cardId).family]
         state.lastBattleDestroyedBp = attackerBp
@@ -672,20 +698,31 @@ function compareBattle(state: GameState): void {
         step: 1,
         attackerPid,
         attackerInstanceId: attacker.instanceId,
-        blockerInstanceId: blocker.instanceId,
+        blockerInstanceId: first.inst.instanceId,
         ...(blockerPid !== defenderPid ? { blockerPid } : {}),
-        outcome,
+        outcome: first.outcome,
         attackerColors,
-        blockerColors: instColors(blocker),
+        blockerColors: instColors(first.inst),
         attackerLevel,
-        blockerLevel,
+        blockerLevel: first.level,
         attackerJugeki: spiritHasKeywordOrLabel(state, attackerPid, attacker, "jugeki"),
         attackerBp,
-        blockerBp,
+        blockerBp: first.bp,
         // ＞６に入る直前の写し。破壊されると場から消えるが、『相手のスピリットに破壊されたとき』や
         // ログのカード名は破壊後にも参照する（destroySpirit と同じく、コア数は破壊直前の値）
         attackerSnapshot: { ...attacker, coresAtDestruction: attacker.cores },
-        blockerSnapshot: { ...blocker, coresAtDestruction: blocker.cores },
+        blockerSnapshot: { ...first.inst, coresAtDestruction: first.inst.cores },
+        ...(co !== undefined
+            ? {
+                  coBlockerInstanceId: co.inst.instanceId,
+                  coOutcome: co.outcome,
+                  coBlockerColors: instColors(co.inst),
+                  coBlockerLevel: co.level,
+                  coBlockerBp: co.bp,
+                  coBlockerSnapshot: { ...co.inst, coresAtDestruction: co.inst.cores },
+              }
+            : {}),
+        ...(state.battle.renjin ? { renjin: true as const } : {}),
     })
 }
 
@@ -751,48 +788,118 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
             ...(getCard(blocker.cardId).type === "ultimate" ? { byUltimate: true as const } : {}),
         },
     }
+    // 【連刃】のペア（アタッカー対ブロッカー）。2体目が無ければ1ペアで現行どおり
+    const coBlocker =
+        f.coBlockerInstanceId !== undefined
+            ? (findBattler(state.players[blockerPid], f.coBlockerInstanceId) ?? f.coBlockerSnapshot!)
+            : undefined
+    const pairs = [
+        { instanceId: f.blockerInstanceId, inst: blocker, outcome: f.outcome, context: blockerContext, colors: f.blockerColors },
+        ...(coBlocker !== undefined && f.coBlockerInstanceId !== undefined
+            ? [{
+                  instanceId: f.coBlockerInstanceId,
+                  inst: coBlocker,
+                  outcome: f.coOutcome ?? "none" as const,
+                  colors: f.coBlockerColors ?? [],
+                  context: {
+                      sourcePid: blockerPid,
+                      sourceType: "spirit" as const,
+                      battle: {
+                          attackerColors: f.coBlockerColors ?? [],
+                          ...(f.coBlockerLevel !== undefined ? { attackerLevel: f.coBlockerLevel } : {}),
+                          ...(f.coBlockerBp !== undefined ? { attackerBp: f.coBlockerBp } : {}),
+                          ...(getCard(coBlocker.cardId).type === "ultimate" ? { byUltimate: true as const } : {}),
+                      },
+                  } satisfies DestroyContext,
+              }]
+            : []),
+    ]
 
     switch (step) {
         // ＞６：破壊処理。相打ちは**同時破壊**なので1つのバッチにまとめる
         // （復活の確認が2体に出るなら、バッチがターンプレイヤーに順番を聞く。TIMING_CHART.md §0-3）。
         // 破壊元は対象ごとに違う（ブロッカーを破壊したのはアタッカー、その逆も同様）ため context も対象ごとに渡す
         case 1: {
-            if (f.outcome === "none") return
+            if (pairs.every((pair) => pair.outcome === "none")) return
             // 26RBS03-036：BP比べでは破壊されない個体はバッチから外す（相打ちなら相手側だけ破壊）
             const guarded = (pid: PlayerId, id: string): boolean => {
                 const s = findBattler(state.players[pid], id)
                 return s !== undefined && destroyDenial(state, { ownerPid: pid, target: s, cause: "bpCompare" }) !== null
             }
-            if (f.outcome === "attackerWins" && guarded(blockerPid, f.blockerInstanceId)) return
-            if (f.outcome === "blockerWins" && guarded(attackerPid, f.attackerInstanceId)) return
-            if (f.outcome === "attackerWins") {
-                destroyTargetsBatch(state, attackerPid, [
-                    { pid: blockerPid, instanceId: f.blockerInstanceId, context: { ...attackerContext, battleLoser: true, ...(sameSide ? {} : { battleWinner: { pid: attackerPid, instanceId: f.attackerInstanceId, role: "attacker" as const }, battleOpponent: { pid: attackerPid, instanceId: f.attackerInstanceId } }) } },
-                ], undefined, undefined, true)
-            } else if (f.outcome === "blockerWins") {
-                destroyTargetsBatch(state, blockerPid, [
-                    { pid: attackerPid, instanceId: f.attackerInstanceId, context: { ...blockerContext, battleLoser: true, ...(sameSide ? {} : { battleWinner: { pid: blockerPid, instanceId: f.blockerInstanceId, role: "blocker" as const }, battleOpponent: { pid: blockerPid, instanceId: f.blockerInstanceId } }) } },
-                ], undefined, undefined, true)
-            } else {
-                // 相打ちでも「バトルの相手に破壊された」として扱うため、battleOpponent は両方へ載せる（F14。battleWinner は片方だけが破壊されたとき専用）
-                const batch = [
-                    { pid: blockerPid, instanceId: f.blockerInstanceId, context: sameSide ? attackerContext : { ...attackerContext, battleOpponent: { pid: attackerPid, instanceId: f.attackerInstanceId } } },
-                    { pid: attackerPid, instanceId: f.attackerInstanceId, context: sameSide ? blockerContext : { ...blockerContext, battleOpponent: { pid: blockerPid, instanceId: f.blockerInstanceId } } },
-                ].filter((t) => !guarded(t.pid, t.instanceId))
-                if (batch.length > 0) destroyTargetsBatch(state, attackerPid, batch, undefined, undefined, true)
+            // 【連刃】では最大3体（アタッカー＋ブロッカー2体）の同時破壊（Q934・Q935）。
+            // アタッカーはどちらかに負けるか相打てば破壊され、ブロッカーは各自の比較で決まる
+            const destroyedBlockers = pairs.filter(
+                (pair) => (pair.outcome === "attackerWins" || pair.outcome === "mutual") && !guarded(blockerPid, pair.instanceId),
+            )
+            const attackerDestroyed =
+                pairs.some((pair) => pair.outcome === "blockerWins" || pair.outcome === "mutual") &&
+                !guarded(attackerPid, f.attackerInstanceId)
+            const winningBlocker = pairs.find((pair) => pair.outcome === "blockerWins")
+            const beatingBlocker = pairs.find((pair) => pair.outcome === "blockerWins" || pair.outcome === "mutual")
+            // 【連刃】で破壊した相手スピリット（X01-3 の集計。アルティメットは数えない）
+            const renjinDestroyedIds = destroyedBlockers
+                .filter((pair) => getCard(pair.inst.cardId).type === "spirit")
+                .map((pair) => pair.instanceId)
+            const batch: { pid: PlayerId; instanceId: string; context: DestroyContext }[] = destroyedBlockers.map((pair) => ({
+                pid: blockerPid,
+                instanceId: pair.instanceId,
+                context: {
+                    ...attackerContext,
+                    ...(pair.outcome === "attackerWins" ? { battleLoser: true as const } : {}),
+                    ...(sameSide
+                        ? {}
+                        : {
+                              // アタッカー自身も破壊されるなら「だけを破壊したとき」は出さない（Q935）
+                              ...(pair.outcome === "attackerWins" && !attackerDestroyed
+                                  ? { battleWinner: { pid: attackerPid, instanceId: f.attackerInstanceId, role: "attacker" as const } }
+                                  : {}),
+                              battleOpponent: { pid: attackerPid, instanceId: f.attackerInstanceId },
+                          }),
+                    ...(f.renjin && renjinDestroyedIds.length > 0
+                        ? { renjinDestroyed: { attackerPid, attackerInstanceId: f.attackerInstanceId, destroyedSpiritIds: renjinDestroyedIds } }
+                        : {}),
+                },
+            }))
+            if (attackerDestroyed && beatingBlocker !== undefined) {
+                batch.push({
+                    pid: attackerPid,
+                    instanceId: f.attackerInstanceId,
+                    context: {
+                        ...beatingBlocker.context,
+                        ...(winningBlocker !== undefined ? { battleLoser: true as const } : {}),
+                        ...(sameSide
+                            ? {}
+                            : {
+                                  // 勝ったブロッカー側の「だけを破壊したとき」は、もう1体が破壊されていても出る（Q935）
+                                  ...(winningBlocker !== undefined
+                                      ? { battleWinner: { pid: blockerPid, instanceId: winningBlocker.instanceId, role: "blocker" as const } }
+                                      : {}),
+                                  battleOpponent: { pid: blockerPid, instanceId: beatingBlocker.instanceId },
+                              }),
+                    },
+                })
             }
+            if (batch.length > 0) destroyTargetsBatch(state, destroyedBlockers.length > 0 ? attackerPid : blockerPid, batch, undefined, undefined, true)
             return
         }
         // 勝敗を条件にする誘発（勝者側の「BPを比べ相手のスピリットだけを破壊したとき」、敗者側の「〜に破壊されたとき」）は、
         // step 1 の敗者の破壊待機の列で解決する（battleOutcomeTriggers.ts。2026-11-14 ユーザー確認。#554）
         case 3: {
             if (state.winner || sameSide) return
-            if (f.outcome === "mutual") {
-                // 相打ちは同時破壊なので、どちらの onBattleDestroy も（破壊後の写しから）発揮する
-                // 種別の既定判定（「相手のスピリットだけを破壊したとき」）のために、相手の id と写しも渡す
-                // （この時点では相手は場から離れているので、id では引き直せない）
-                fireTrigger(state, attackerPid, attacker, "onBattleDestroy", "attacker", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, f.blockerInstanceId, blocker)
-                fireTrigger(state, blockerPid, blocker, "onBattleDestroy", "blocker", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, f.attackerInstanceId, attacker)
+            const mutualPairs = pairs.filter((pair) => pair.outcome === "mutual")
+            const attackerDestroyedBlocker = pairs.some((pair) => pair.outcome === "attackerWins" || pair.outcome === "mutual")
+            const attackerWasDestroyed = pairs.some((pair) => pair.outcome === "blockerWins" || pair.outcome === "mutual")
+            // 相打ちは同時破壊なので、どちらの onBattleDestroy も（破壊後の写しから）発揮する。
+            // 【連刃】で勝ちと負けが混ざる場合も、アタッカー自身が破壊されていれば
+            // 「だけを破壊したとき」の収集を通らないので、ここで onBattleDestroy を出す
+            // 種別の既定判定（「相手のスピリットだけを破壊したとき」）のために、相手の id と写しも渡す
+            // （この時点では相手は場から離れているので、id では引き直せない）
+            if (attackerDestroyedBlocker && attackerWasDestroyed) {
+                const partner = pairs.find((pair) => pair.outcome === "attackerWins" || pair.outcome === "mutual")!
+                fireTrigger(state, attackerPid, attacker, "onBattleDestroy", "attacker", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, partner.instanceId, partner.inst)
+            }
+            for (const pair of mutualPairs) {
+                fireTrigger(state, blockerPid, pair.inst, "onBattleDestroy", "blocker", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, f.attackerInstanceId, attacker)
             }
             return
         }
@@ -812,17 +919,21 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
             // 差し替えが効いている側はアタック時に発揮しなくなり、代わりにブロック時に発揮する
             const attackerJugekiReplaced = hasJugekiOnBlockReplace(state, attackerPid)
             if (sameSide || !(f.attackerJugeki ?? spiritHasKeywordOrLabel(state, attackerPid, attacker, "jugeki")) || attackerJugekiReplaced) return
-            const stillOnField = findBattler(state.players[blockerPid], f.blockerInstanceId)
-            if (!stillOnField) return
-            // 対象は「ブロックしていた相手のスピリット1体」。アルティメットがブロックしたときは発揮しない（#981 確定、BSC15-002）
-            if (getCard(stillOnField.cardId).type === "ultimate") return
-            if (hasArmorAgainst(state, stillOnField, f.attackerColors)) {
-                log(state, `${getCard(blocker.cardId).name}は装甲によって【呪撃】を防いだ。`)
-                return
-            }
+            // 対象は「ブロックした相手のスピリット」。【連刃】では2体とも対象で、耐性はこの時点でそれぞれ判定する
+            // （確定規則94行・155行。アルティメットがブロックしたときはその体には発揮しない。#981 確定、BSC15-002）
+            const targets = pairs.flatMap((pair) => {
+                const stillOnField = findBattler(state.players[blockerPid], pair.instanceId)
+                if (!stillOnField || getCard(stillOnField.cardId).type === "ultimate") return []
+                if (hasArmorAgainst(state, stillOnField, f.attackerColors)) {
+                    log(state, `${getCard(pair.inst.cardId).name}は装甲によって【呪撃】を防いだ。`)
+                    return []
+                }
+                return [stillOnField]
+            })
+            if (targets.length === 0) return
             log(
                 state,
-                `${getCard(attacker.cardId).name}の【呪撃】：${getCard(blocker.cardId).name}を破壊した。`,
+                `${getCard(attacker.cardId).name}の【呪撃】：${targets.map((t) => getCard(t.cardId).name).join("・")}を破壊した。`,
             )
             const jugekiEntry = getCard(attacker.cardId).effects.find(
                 (e) => e.kind === "keyword" && e.keyword === "jugeki" && effectActiveAtLevel(e.levels, f.attackerLevel),
@@ -836,48 +947,50 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
                 if (brave) noteKeyword(getCard(brave.cardId).effects, "jugeki")
             }
             // 魔影街Lv1：破壊の直前に、そのスピリット上のコアをボイドへ（リザーブに戻らなくなる）
-            applyJugekiCoreToVoid(state, attackerPid, blockerPid, stillOnField)
-            destroyTargetsBatch(state, attackerPid, [
-                {
-                    pid: blockerPid,
-                    instanceId: f.blockerInstanceId,
-                    context: {
-                        sourcePid: attackerPid,
-                        sourceType: "spirit",
-                        battle: { attackerColors: f.attackerColors, attackerLevel: f.attackerLevel },
-                    },
+            for (const target of targets) applyJugekiCoreToVoid(state, attackerPid, blockerPid, target)
+            destroyTargetsBatch(state, attackerPid, targets.map((target) => ({
+                pid: blockerPid,
+                instanceId: target.instanceId,
+                context: {
+                    sourcePid: attackerPid,
+                    sourceType: "spirit" as const,
+                    battle: { attackerColors: f.attackerColors, attackerLevel: f.attackerLevel },
                 },
-            ])
+            })))
             return
         }
         // BS06カウンターカース：差し替えが効いている側では、**ブロッカー**の【呪撃】が
         // バトルした相手（＝アタッカー）をバトル終了時に破壊する
         case 7: {
             if (sameSide || !hasJugekiOnBlockReplace(state, defenderPid)) return
-            if (!spiritHasKeywordOrLabel(state, blockerPid, blocker, "jugeki")) return
             const attackerStill = findBattler(state.players[attackerPid], f.attackerInstanceId)
             if (!attackerStill) return
             if (getCard(attackerStill.cardId).type === "ultimate") return // 対象はスピリットのみ（上と同じ）
-            if (hasArmorAgainst(state, attackerStill, f.blockerColors)) {
-                log(state, `${getCard(attacker.cardId).name}は装甲によって【呪撃】を防いだ。`)
+            // 【連刃】ではブロッカーごとに判定し、どれか1体の【呪撃】が通ればアタッカーを破壊する
+            for (const pair of pairs) {
+                if (!spiritHasKeywordOrLabel(state, blockerPid, pair.inst, "jugeki")) continue
+                if (hasArmorAgainst(state, attackerStill, pair.colors)) {
+                    log(state, `${getCard(attacker.cardId).name}は装甲によって【呪撃】を防いだ。`)
+                    continue
+                }
+                log(
+                    state,
+                    `${getCard(pair.inst.cardId).name}の【呪撃】（ブロック時）：${getCard(attacker.cardId).name}を破壊した。`,
+                )
+                applyJugekiCoreToVoid(state, defenderPid, attackerPid, attackerStill)
+                destroyTargetsBatch(state, defenderPid, [
+                    {
+                        pid: attackerPid,
+                        instanceId: f.attackerInstanceId,
+                        context: {
+                            sourcePid: defenderPid,
+                            sourceType: "spirit",
+                            battle: { attackerColors: pair.colors, attackerLevel: pair.instanceId === f.blockerInstanceId ? f.blockerLevel : (f.coBlockerLevel ?? f.blockerLevel) },
+                        },
+                    },
+                ])
                 return
             }
-            log(
-                state,
-                `${getCard(blocker.cardId).name}の【呪撃】（ブロック時）：${getCard(attacker.cardId).name}を破壊した。`,
-            )
-            applyJugekiCoreToVoid(state, defenderPid, attackerPid, attackerStill)
-            destroyTargetsBatch(state, defenderPid, [
-                {
-                    pid: attackerPid,
-                    instanceId: f.attackerInstanceId,
-                    context: {
-                        sourcePid: defenderPid,
-                        sourceType: "spirit",
-                        battle: { attackerColors: f.blockerColors, attackerLevel: f.blockerLevel },
-                    },
-                },
-            ])
             return
         }
         // ＞７：「バトル終了後に破壊する」の予約（BattleState.endBattleDestroy）。
@@ -936,8 +1049,10 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
         }
         case 10: {
             if (state.winner) return
-            const survivingBlocker = findBattler(state.players[blockerPid], f.blockerInstanceId)
-            if (survivingBlocker) fireBattleEndFor(state, blockerPid, survivingBlocker, "blocker", f.attackerInstanceId)
+            for (const pair of pairs) {
+                const survivingBlocker = findBattler(state.players[blockerPid], pair.instanceId)
+                if (survivingBlocker) fireBattleEndFor(state, blockerPid, survivingBlocker, "blocker", f.attackerInstanceId)
+            }
             return
         }
         // atBattleEnd の予約（BS24-103）。ブロッカーの『バトル終了時』の後、印の破壊と【光芒】の前
@@ -954,7 +1069,7 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
         // ブロッカー側の使用マジックを、ブロッカーの持ち主基準でもう一度解決する
         case 13: {
             if (!sameSide && hasKoboOnBlock(state, defenderPid)) {
-                resolveKoboOnBattleEnd(state, defenderPid, blocker)
+                for (const pair of pairs) resolveKoboOnBattleEnd(state, defenderPid, pair.inst)
             }
             return
         }
