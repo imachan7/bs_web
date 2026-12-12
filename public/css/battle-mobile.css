@@ -80,13 +80,21 @@
     #board { overflow: visible; }
     /* 案内は「何が起きたか」を太字、「何をすればよいか」を小さく1行にする（ui/infoPanels.ts）。効果の発動は絵を出さず、効果文は2行まで（光っている場のカードで分かる） */
     #battle-info .battle-hint { display: block; font-size: 10px; font-weight: normal; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #effect-notice { padding: 3px 8px; }
-    #effect-notice .effect-notice-art { display: none; }
-    #effect-notice .effect-notice-title { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #effect-notice .effect-notice-body { -webkit-line-clamp: 2; font-size: 11px; text-align: left; }
-    /* 切れた効果文は帯を押すと全文を開く（ui/effectNotice.ts）。長ければ中をスクロール */
-    #effect-notice.expanded .effect-notice-body { -webkit-line-clamp: unset; display: block; max-height: 40dvh; overflow-y: auto; }
-    #effect-notice.truncated:not(.expanded) .effect-notice-text::after { content: "▼ 押すと全部"; display: block; font-size: 9px; color: var(--accent-hover); text-align: right; }
+    #effect-notice-stack {
+        top: 40px;
+        left: 8px;
+        width: min(296px, calc(100vw - 16px));
+        gap: 4px;
+    }
+    #effect-notice-stack .notice-card { padding: 5px 8px; }
+    #effect-notice-stack .notice-card-title { font-size: 11.5px; }
+    #effect-notice-stack .notice-card-body { -webkit-line-clamp: 2; font-size: 10.5px; }
+    #notice-history-panel {
+        top: 40px;
+        left: 8px;
+        width: calc(100vw - 16px);
+        max-height: calc(100dvh - 100px);
+    }
     /* 召喚・破壊などの通知は小さくし、新しい2件だけ出す（大きいまま積み重なって相手の場が埋まっていた） */
     .event-banner { padding: 3px 10px; font-size: 12px; border-radius: 6px; }
     #event-layer { gap: 3px; left: 8px; right: 8px; max-width: none; }

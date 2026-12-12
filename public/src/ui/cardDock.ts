@@ -86,8 +86,8 @@ function entriesOf(sel: Selection, card: HTMLElement): Entry[] {
                 { els: [card], title: "", disabled: false, label: "フラッシュ効果を使う", magic: { handIndex, cardId: sel.id, timing: "flash" } },
             ]
             : [{ els: [card], title: "", disabled: false, label: "使う", magic: { handIndex, cardId: sel.id } }]
-        const cancel: Entry = { els: [], title: "", disabled: false, label: "やめる", role: "ghost", closeOnly: true }
-        return [...play, ...badges, cancel]
+        // 閉じる操作は右上の × ボタンに一本化する（「やめる」を並べると二重になる）
+        return [...play, ...badges]
     }
     const play: Entry[] = card.classList.contains("clickable")
         ? [{ els: [card], title: "", disabled: false, label: verb }]
