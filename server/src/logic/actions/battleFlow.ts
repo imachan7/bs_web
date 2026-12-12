@@ -1108,7 +1108,7 @@ const summonBatchFlushHandler: ActionHandler<"summonBatchFlush"> = (ctx) => {
 // （BS13-049イリテバンが BS20-058 等の指定を借りた場合）。指定の確定は今と同じくフラッシュ①を閉じる時（settleDirectedAttack）
 // 対話では任意（選ばない＝指定しない）。「〜できる」は確認式なので、候補が1体でも自動では決めない
 const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
-    const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
+    const { state, owner, opp, self, sourceName, sourceCardId, srcColors, srcType, targetInstanceId } = ctx
     const battle = state.battle
     if (action.designatedId !== undefined && action.confirmed) {
         if (!self || !battle || battle.blockerInstanceId !== null || battle.directedTargetInstanceId !== undefined || battle.attackerInstanceId !== self.instanceId) return
@@ -1182,6 +1182,8 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
             `${sourceName}：${getCard(chosen.cardId).name}にアタックしますか？`,
             { type: "directAttack", constraint: action.constraint, optional: true, designatedId: chosen.instanceId, confirmed: true },
             self,
+            undefined,
+            { sourceCardId },
         )
         if (nextActions.length > 0) {
             pushResumeFrames(

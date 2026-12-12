@@ -190,6 +190,8 @@ function tryBurstThenPay(
             `${card.name}：コスト${cost}を支払って効果を発揮しますか？`,
             entry.action,
             null,
+            undefined,
+            { sourceCardId: cardId },
         )
         if (state.pendingChoice) state.pendingChoice.burstThenPay = { pid, cost, cardId, timing: thenPay, ...(drawn !== undefined ? { drawn } : {}) }
         return

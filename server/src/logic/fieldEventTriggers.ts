@@ -862,7 +862,8 @@ export function fireFieldEventTriggers(
                     // oncePerTurn／同時破壊グループの仮消費どちらも、断ったときにここで戻す
                     // （revertDestroyGroupUsageは対象キーが無ければ何もしないので常に渡してよい）
                     { instanceId: e.inst.instanceId, effectId: e.effect.id },
-                    { targetInstanceId: c.actionTargetId, sourceColors: c.srcColors, sourceType: c.srcType, sourceCardId: c.srcCardId, sourceInstanceId: c.srcInstanceId },
+                    // 発生源のカードはエントリの持ち主（合体中のブレイヴならブレイヴ。actionSelf はホスト。#1099）
+                    { targetInstanceId: c.actionTargetId, sourceColors: c.srcColors, sourceType: c.srcType, sourceCardId: e.inst.cardId, sourceInstanceId: c.srcInstanceId },
                 )
             } else {
                 delete state.effectFizzled
@@ -914,7 +915,8 @@ export function fireFieldEventTriggers(
                 ...(c.srcColors !== undefined ? { sourceColors: c.srcColors } : {}),
                 ...(c.srcInstanceId !== undefined ? { sourceInstanceId: c.srcInstanceId } : {}),
                 ...(c.srcType !== undefined ? { sourceType: c.srcType } : {}),
-                ...(c.srcCardId !== undefined ? { sourceCardId: c.srcCardId } : {}),
+                // 確認・対象選択の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。#1099）
+                sourceCardId: e.inst.cardId,
                 ...confirmPromptIfOptional(state, e.inst, e.effect.optional),
             }
         },
