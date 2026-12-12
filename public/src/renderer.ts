@@ -10,6 +10,7 @@ import type {
 } from "../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../data/constants"
 import { attachCardArt, cardImageSrcset, cardImageUrl } from "./cardArt"
+import { holdDeferredStat, setDeferredStatsListener } from "./ui/deferredStats"
 import { startMillCount } from "./ui/millCount"
 import { setCardLookup } from "../../shared/cardDb"
 import { choiceCounterView } from "./choiceCounter"
@@ -624,6 +625,17 @@ function isVfxQueueHandlingEvents(): boolean {
     return true
 }
 
+// 演出キューの順番が来るまで保留したライフ差分が解放されたとき、情報欄・マットだけ再描画する
+let lastInfoView: GameView | null = null
+let lastInfoUi: UiState | null = null
+setDeferredStatsListener((releasedPid, key) => {
+    if (!lastInfoView || !lastInfoUi) return
+    const you = lastInfoView.you
+    const opp: PlayerId = you === "p1" ? "p2" : "p1"
+    renderInfo("opp-info", lastInfoView, lastInfoUi, opp, false, key === "life" && releasedPid === opp)
+    renderInfo("my-info", lastInfoView, lastInfoUi, you, true, key === "life" && releasedPid === you)
+})
+
 function processNewEvents(view: GameView): Set<PlayerId> {
     const layer = document.getElementById("event-layer")
     const lifeDamagedPids = new Set<PlayerId>()
@@ -632,7 +644,12 @@ function processNewEvents(view: GameView): Set<PlayerId> {
     const notices: NoticeInput[] = []
     for (const ev of newEvents) {
         if (ev.type === "lifeDamage") {
-            lifeDamagedPids.add(ev.pid)
+            if (vfxHandled && ev.amount > 0) {
+                // 演出の順番（Uトリガー結果など）が終わって lifeDamage 演出が始まるまで減る前のライフを保つ（#1114）
+                holdDeferredStat(ev.pid, "life", ev.amount)
+            } else {
+                lifeDamagedPids.add(ev.pid)
+            }
             continue
         }
         // 枚数を1枚ずつ数える（バナーは下の通常の流れで出す）
@@ -1351,7 +1368,9 @@ export function render(view: GameView, ui: UiState): void {
         $("targeting-info").textContent = "⏳ 相手のターン…"
     }
 
-    // プレイヤー情報
+    // プレイヤー情報（演出待ちのライフ差分が解放されたときにここだけ再描画できるよう最後の状態を持つ）
+    lastInfoView = view
+    lastInfoUi = ui
     renderInfo("opp-info", view, ui, opp, false, lifeDamagedPids.has(opp))
     renderInfo("my-info", view, ui, you, true, lifeDamagedPids.has(you))
 

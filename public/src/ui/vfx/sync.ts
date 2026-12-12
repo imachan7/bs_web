@@ -4,6 +4,7 @@ import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master, onLeaveVfx } from "../../renderer"
+import { releaseDeferredStat } from "../deferredStats"
 import { getAllDeckCoverIds, SYMBOL_IMG } from "../deckVisuals"
 import { blockObligationReason } from "../infoPanels"
 import { drawAttackVector, playDrawVfx, playEffectPlateVfx, playRevealCardsVfx, showPhaseRibbon } from "./battle"
@@ -947,7 +948,10 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                             tone: "crimson",
                             holdMs: 800,
                             derived: markDerived(),
-                            run: () => playLifeDamageVfx(view, ev.pid, amt),
+                            run: () => {
+                                releaseDeferredStat(ev.pid, "life", amt)
+                                playLifeDamageVfx(view, ev.pid, amt)
+                            },
                         })
                     }
                     break
