@@ -2023,7 +2023,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/deck/state/hoverTip.svelte.ts
 
-- `tip`（const）：マウスを載せたカードの横に浮かべる文字だけの欄。詳細カラムの hoverCard（遅れて切り替える）とは独立
+- `tip`（const）：マウスを載せたカードの横に浮かべる文字だけの欄。詳細カラムの hoverCard（250ms 遅れ）とは独立
 - `showTip`（fn）
 - `hideTip`（fn）
 
@@ -2171,6 +2171,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/ui/declineLabel.ts
 
 - `declineLabelOf`（fn）：断るボタンの既定の文言。「発動しますか」型の確認（confirm）は、選択肢の動詞の打ち消しにする（「発動する」→「発動しない」、「戻す」→「戻さない」）。
+
+## public/src/ui/deferredStats.ts
+
+- `DeferredStatKey`（型）
+- `setDeferredStatsListener`（fn）
+- `holdDeferredStat`（fn）
+- `releaseDeferredStat`（fn）
+- `flushAllDeferredStats`（fn）
+- `deferredStatOffset`（fn）
 
 ## public/src/ui/effectNotice.ts
 

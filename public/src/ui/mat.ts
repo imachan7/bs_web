@@ -1,6 +1,7 @@
 // PC の対戦画面のプレイマット（ライフ・リザーブ・デッキ・トラッシュの枠）。狭い画面では CSS で隠し、情報の行が同じ数を出す
 import type { GameView, PlayerId } from "../../../server/src/type"
 import { coreIcon } from "./coreIcon"
+import { deferredStatOffset } from "./deferredStats"
 import { markMillCount } from "./millCount"
 import { coreZoneChoiceId, canAwakenFromReserve } from "../../../shared/rules"
 import { plannedOf } from "./coreSpreadDock"
@@ -55,9 +56,10 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
         el.appendChild(badge)
     }
 
-    const life = slotOf("life", side, "ライフ", String(p.life))
+    const displayLife = p.life + deferredStatOffset(pid, "life")
+    const life = slotOf("life", side, "ライフ", String(displayLife))
     life?.classList.add("mat-life")
-    life?.appendChild(cores(p.life))
+    life?.appendChild(cores(displayLife))
 
     const reserve = slotOf("reserve", side, "リザーブ", String(p.reserve))
     if (reserve) {
