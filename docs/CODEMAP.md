@@ -1743,6 +1743,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PollOpts`（型）
 - `MatchTickets`（class）
 
+## server/src/onlinePresence.ts
+
+- `notePresence`（fn）
+- `onlineCount`（fn）
+
 ## server/src/roomManager.ts
 
 - `RoomPlayer`（型）

@@ -941,7 +941,8 @@ export function render(view: GameView, ui: UiState): void {
         choiceOptionsEl.appendChild(skip)
     }
     // シートや選択肢の欄の中に断るボタンを出すときは、外の「選ばない」は出さない（二重になる）
-    show("btn-skip-choice", skippable?.optional === true && !inEffectSummonSheet && !choiceOptionsHasSkip)
+    const inEffectCostPaySheet = inPaySheet && view.pendingChoice?.pid === view.you && view.pendingChoice.effectCostPay !== undefined && ui.paying?.forMeisai !== undefined
+    show("btn-skip-choice", skippable?.optional === true && !inEffectSummonSheet && !inEffectCostPaySheet && !choiceOptionsHasSkip)
     // トグル選択では、スキップは「中止」ではなく「これで確定」を意味する（PendingChoice.skipLabel）
     $("btn-skip-choice").textContent = skippable?.skipLabel ?? declineLabelOf(skippable)
     const counterView = myPendingChoice?.counter ? choiceCounterView(myPendingChoice.counter) : null
