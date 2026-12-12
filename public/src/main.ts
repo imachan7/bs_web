@@ -19,6 +19,7 @@ import { installCardDock } from "./ui/cardDock"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
 import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
+import { magicUseTiming } from "../../shared/magicTiming"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, setShowcaseCards } from "./ui/deckShowcase"
 import { installVfxTestPanel } from "./ui/battleVfx"
@@ -129,7 +130,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
 
 
 export let view: GameView | null = null
-export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, magicTimingSelect: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
+export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, exReductionSelect: null, soulCoreOnlySelect: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
 let activeTrashTab: "mine" | "opp" = "mine"
 let activeTegamotoTab: "mine" | "opp" = "mine"
 let lastErrorText: string = ""
@@ -528,7 +529,7 @@ onGame("state", (v: GameView) => {
     ui.directedAttack = null // 指定アタックの対象選択モードもリセット
     ui.exReductionSelect = null // 《継召》の除外カード選択もリセット
     ui.soulCoreOnlySelect = null // 《ソウルマジック》の選択もリセット
-    ui.magicTimingSelect = null
+    ui.magicConfirm = null
     ui.magicTiming = null
     ui.abilitySelect = null // 起動能力の選択もリセット
     ui.soulSwapSelect = null // [ソウルコア]の交換モードもリセット
@@ -816,7 +817,16 @@ async function init(): Promise<void> {
     // お知らせ（Gitコミット履歴）を非同期で取得・表示
     loadChangelog()
     installDisplaySettings()
-    installCardDock(cardButtonAction)
+    installCardDock(cardButtonAction, (handIndex, cardId, timing) => {
+        ui.magicTiming = null
+        const card = master(cardId)
+        if (timing !== undefined) {
+            startMagic(handIndex, card, timing, true)
+            return
+        }
+        const inFlash = !!view?.battle && view.isFlashTiming && view.priorityPlayer === view.you
+        startMagic(handIndex, card, magicUseTiming(card, inFlash) ?? "flash")
+    })
     installPayStages({ view: () => view, ui, rerender, submitPaying })
     installStatusMenu()
     installSpiritLayout()
@@ -1097,7 +1107,7 @@ async function init(): Promise<void> {
         ui.combineBrave = null
         ui.exReductionSelect = null
         ui.soulCoreOnlySelect = null
-        ui.magicTimingSelect = null
+        ui.magicConfirm = null
         ui.magicTiming = null
         ui.abilitySelect = null
         ui.soulSwapSelect = null
@@ -1266,11 +1276,21 @@ async function init(): Promise<void> {
                 choice === "single" ? undefined : choice)
             return
         }
-        const timingEl = closestData(e, "data-magictiming")
-        if (timingEl && ui.magicTimingSelect) {
-            const { handIndex, cardId } = ui.magicTimingSelect
-            ui.magicTimingSelect = null
-            startMagic(handIndex, master(cardId), timingEl.dataset.magictiming === "flash" ? "flash" : "main", true)
+        const magicConfirmEl = closestData(e, "data-magic-confirm")
+        if (magicConfirmEl && ui.magicConfirm) {
+            const { handIndex, cardId, inFlash } = ui.magicConfirm
+            const action = magicConfirmEl.dataset.magicConfirm
+            ui.magicConfirm = null
+            if (action === "cancel") {
+                rerender()
+                return
+            }
+            const card = master(cardId)
+            if (action === "main" || action === "flash") {
+                startMagic(handIndex, card, action, true)
+            } else {
+                startMagic(handIndex, card, magicUseTiming(card, inFlash) ?? "flash")
+            }
             return
         }
         const abilityPickEl = closestData(e, "data-ability-pick")

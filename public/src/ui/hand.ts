@@ -134,12 +134,16 @@ export function handCardEl(
         attachCardArt(el, cardId, m.name)
         
         // スマホの欄に出す、必要なコアと払える元の見比べ（手札のカードは小さく「盤面コア必要」のバッジを隠している。2026-11-25 ユーザー指摘）
-        if (isUsableState && need > 0) {
-            const lvPart = minLv && minLv.cores > 0 && m.type !== "magic" ? `＋Lv${minLv.level}の${minLv.cores}` : ""
-            const fromField = Math.max(0, need - reserve)
-            // 場のコアは、リザーブで足りないときだけ出す（足りるときに場の合計を出しても見比べに要らない）
-            const fieldPart = reserve >= need ? "" : usableField ? ` → 場から${fromField}` : `・場 ${fieldCores}`
-            el.dataset.payInfo = `必要 ${need}（コスト${cost}${lvPart}）／ リザーブ ${reserve}${fieldPart}`
+        if (isUsableState && (need > 0 || m.type === "magic")) {
+            if (need === 0) {
+                el.dataset.payInfo = cost < m.cost ? `コスト 0（軽減後・元 ${m.cost}）` : "コスト 0"
+            } else {
+                const lvPart = minLv && minLv.cores > 0 && m.type !== "magic" ? `＋Lv${minLv.level}の${minLv.cores}` : ""
+                const fromField = Math.max(0, need - reserve)
+                // 場のコアは、リザーブで足りないときだけ出す（足りるときに場の合計を出しても見比べに要らない）
+                const fieldPart = reserve >= need ? "" : usableField ? ` → 場から${fromField}` : `・場 ${fieldCores}`
+                el.dataset.payInfo = `必要 ${need}（コスト${cost}${lvPart}）／ リザーブ ${reserve}${fieldPart}`
+            }
         }
         if (usable) el.classList.add("usable", "clickable")
         else if (usableField) {
@@ -167,7 +171,7 @@ export function handCardEl(
         const selectedHandIndex = !isHand || selectingTegamoto ? null :
             ui.paying?.handIndex ??
             ui.soulCoreOnlySelect?.handIndex ??
-            ui.magicTimingSelect?.handIndex ??
+            ui.magicConfirm?.handIndex ??
             ui.exReductionSelect?.handIndex ??
             ui.targeting?.handIndex ?? null
         if (selectedHandIndex !== null && g.indices.includes(selectedHandIndex)) {

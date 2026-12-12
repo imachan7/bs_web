@@ -668,6 +668,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `requestTrashReturn`（fn）：トラッシュのカードを「手札に戻せる」（任意）。持ち主に確認する（非対話なら戻す）。
 - `returnTrashCardToHand`（fn）：選択待ちをはさむ間にトラッシュから無くなっていたら何もしない
 - `resolveInOrder`（fn）：複数の効果／アクションを**順に解決する**共通形（docs/design/RESUME_STACK.md §9）。
+- `recollectNewTriggers`（fn）：アタック時・ブロック時の列を集め直し、まだ出ていない効果だけを返す（#1090）。
 - `resumeTriggerBatch`（fn）：誘発バッチの再開：残りが2件以上ならターンプレイヤーに解決順を聞き、
 - `resolveBattleEndActions`（fn）：atBattleEnd の予約（BS24-103）を解決する。バトル終了時の効果は固定の順番
 - `resolveBattleResolveActions`（fn）：atBattleResolve の予約（BS25-X05）を解決する。バトル解決の先頭（BP を比べる前・ライフを減らす前）に呼ぶ
@@ -880,7 +881,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/attackDeclared.ts
 
-- `resolveAttackDeclared`（fn）：directed：指定アタック。『バトル時』は相手が決まるブロック確定時に発火するので、ここでは積まない
+- `collectAttackTriggers`（fn）：アタック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
+- `resolveAttackDeclared`（fn）
 
 ## server/src/logic/battleEndDestroy.ts
 
@@ -904,7 +906,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/blockDeclared.ts
 
 - `CollectedTrigger`（型）：収集モードで fireTrigger／fireFieldEventTriggers が積む1件。run は非対話時にその場で解決する用、
+- `collectBlockTriggers`（fn）：ブロック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
 - `resolveBlockDeclared`（fn）：非対話（テスト・AI）では収集順＝従来の発火順で解決する（ブロッカーの疲労による誘発が先頭）。
+- `presentAtDeclare`（fn）：宣言の時点でフィールドにあった instanceId（両プレイヤー。合体中のブレイヴはブレイヴ自身、
 
 ## server/src/logic/bounceGate.ts
 
@@ -1790,6 +1794,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/choice.ts
 
 - `MagicUsedDecision`（型）：バースト判定1回ぶん（fireBurstOnEvent の引数そのまま。再開スタックに載せるので実体参照を持たない）
+- `TriggerRecollect`（型）：アタック時・ブロック時の効果を1つ解決するたびに集め直す（#1090。確定規則：先の効果で Lv が
 - `EventBurstCheck`（型）
 - `DeclaredBurst`（型）：発動を宣言したバースト（BURST.md §1.4「宣言と適用は別の時点」）。適用は applyDeclaredBursts が、以降に解決する効果が無くなってから行う。
 - `PendingChoice`（型）：効果解決中のプレイヤー選択（v1は対象選択のみ）。resolveAction が候補2件以上のときに

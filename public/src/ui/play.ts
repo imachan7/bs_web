@@ -310,7 +310,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     ui.altSummonSelect = null
     ui.exReductionSelect = null
     ui.soulCoreOnlySelect = null
-    ui.magicTimingSelect = null
+    ui.magicConfirm = null
     ui.soulSwapSelect = null
     ui.combineBrave = null
     ui.paying = { 
@@ -407,7 +407,7 @@ export function onHandBurstEffectClick(handIndex: number): void {
     ui.altSummonSelect = null
     ui.exReductionSelect = null
     ui.soulCoreOnlySelect = null
-    ui.magicTimingSelect = null
+    ui.magicConfirm = null
     ui.soulSwapSelect = null
     ui.combineBrave = null
     ui.paying = { handIndex, forHandBurst: true, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
@@ -425,6 +425,7 @@ function openBraveSummonSelect(handIndex: number, cardId: string): void {
     ui.battleSwapSummon = null
     ui.altSummonSelect = null
     ui.exReductionSelect = null
+    ui.magicConfirm = null
     ui.braveSummonSelect = {
         handIndex,
         cardId,
@@ -468,6 +469,7 @@ export function onHandClick(handIndex: number): void {
             return
         }
         if (card.type === "spirit") {
+            ui.magicConfirm = null
             // 代替召喚（BS10-058）を持つカードは、通常召喚と代替召喚のどちらで出すか選ばせる
             const alt = canAltSummonFromHand(view, view.you, handIndex)
             if (alt.ok) {
@@ -486,6 +488,7 @@ export function onHandClick(handIndex: number): void {
             return
         }
         if (card.type === "nexus" || card.type === "ultimate") {
+            ui.magicConfirm = null
             tryPlay(handIndex, card, undefined)
             return
         }
@@ -524,15 +527,21 @@ export function onHandClick(handIndex: number): void {
         }
     }
 
+    // 手札のマジックは確認欄を挟んでから使う。確認欄の「使う」またはスマホのドックから進む
     if (card.type === "magic" && (myMainFree || (inFlash && card.flash))) {
         ui.magicTiming = null
-        // メインステップではメイン効果とフラッシュ効果のどちらを使うかを選ばせる
-        if (!inFlash && magicTimingChoosable(card)) {
-            ui.magicTimingSelect = { handIndex, cardId }
-            rerender()
-            return
-        }
-        startMagic(handIndex, card, magicUseTiming(card, inFlash) ?? "flash")
+        ui.targeting = null
+        ui.braveSummonSelect = null
+        ui.altSummonSelect = null
+        ui.battleSwapSummon = null
+        ui.exReductionSelect = null
+        ui.soulCoreOnlySelect = null
+        ui.abilitySelect = null
+        ui.combineBrave = null
+        ui.burstResetConfirm = null
+        ui.magicConfirm = { handIndex, cardId, choosable: !inFlash && magicTimingChoosable(card), inFlash }
+        rerender()
+        return
     }
 }
 

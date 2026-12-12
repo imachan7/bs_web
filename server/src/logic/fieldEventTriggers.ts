@@ -960,6 +960,12 @@ export function fireFieldEventTriggers(
         for (const e of pool) {
             sink.push({
                 key: ask.key(e),
+                firedKey: e.extra !== undefined ? `extra:${e.extra.key}:${e.extra.action.type}` : `${pid}:${e.inst.instanceId}:${e.effect.id}`,
+                ...(e.extra !== undefined
+                    ? e.extra.selfInstanceId !== null
+                        ? { sourceInstanceId: e.extra.selfInstanceId }
+                        : {}
+                    : { sourceInstanceId: e.inst.instanceId }),
                 label: ask.label(e),
                 frame: handlers.frame(e),
                 skip: () => handlers.skip?.(e) === true,
