@@ -417,7 +417,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         if (state.phase === "attack" && state.extraTurnStepsPending === true) {
             delete state.extraTurnStepsPending
             state.endAttackStepAfterBattle = false
-            delete state.endAttackStepLifeCheck
+            delete state.endAttackStepCondCheck
             log(state, `${state.players[state.turnPlayer].name}はコア・ドロー・リフレッシュ・メイン・アタックの各ステップを、もう1回ずつ行う。`)
             driveTurnStart(state, 1, MAIN_SEGMENT)
             return
@@ -518,7 +518,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
             // 前のアタックステップで立った「バトル終了時に畳む」フラグは役目を終えているので落とす
             // （残すと追加ステップの最初のバトルで即座に終了してしまう）
             state.endAttackStepAfterBattle = false
-            delete state.endAttackStepLifeCheck
+            delete state.endAttackStepCondCheck
             log(state, `${state.players[state.turnPlayer].name}はアタックステップとエンドステップを、もう1回ずつ行う。`)
             toAttackPhase(state)
             return
@@ -596,7 +596,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     }
     // 遅延アタックステップ終了フラグ（サイレントウォール）もリセット
     state.endAttackStepAfterBattle = false
-    delete state.endAttackStepLifeCheck
+    delete state.endAttackStepCondCheck
     // このターン限りの全体制約（ヘビィゲート）もリセット
     // バトル限定の記録も、バトルが成立しないまま終わる経路のためにここで消す
     // 「次のリフレッシュステップで」の記録だけはターンをまたいで残す

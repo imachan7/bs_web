@@ -317,6 +317,9 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                     : payCost(state, owner, cost, (action.placeCores === undefined ? ctx.paySources : undefined) ?? summonPayPlan(state, owner, cost + maintain)?.paySources, maintain)
             player.reserve -= maintain - placedFromField
             const inst = createSummoned(state, owner, cardId, maintain)
+            // skipOnSummon（F16）：自身の『召喚時』だけ止める（noOnSummon を fireSummonSequence が読む。
+            // 他のカードの「召喚されたとき」は通常どおり。noSummonEffects は全部止める別物）
+            if (action.skipOnSummon) inst.noOnSummon = true
             if (action.returnToDeckBottomAtEndStep) inst.returnToDeckBottomAtEndStep = true
             if (action.destroyAtBattleEnd) inst.destroyAtBattleEnd = true
             const braveHost = hostId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === hostId)
@@ -331,7 +334,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                             kind: "action",
                             selfInstanceId: inst.instanceId,
                             actorPid: owner,
-                            action: { type: "revealFinishSummon", ...(action.noSummonEffects ? { noSummonEffects: true as const } : {}) },
+                            action: { type: "revealFinishSummon", ...(action.noSummonEffects ? { noSummonEffects: true as const } : {}), ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}) },
                         },
                     ])
                     return

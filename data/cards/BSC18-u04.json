@@ -322,7 +322,7 @@
           "actions": [
             {
               "type": "endAttackStepAfterBattle",
-              "ifOwnLifeAtMost": 2
+              "cond": { "count": "ownLife", "atMost": 2 }
             },
             {
               "type": "atBattleEnd",
