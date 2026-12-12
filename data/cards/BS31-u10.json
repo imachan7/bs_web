@@ -1,0 +1,611 @@
+[
+  {
+    "cardId": "BS31-033",
+    "name": "異牙忍コクロウ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "家臣",
+      "忍風",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nソウルコアが自分のリザーブにある間、このスピリットをBP+5000する。\nLv1･Lv2･Lv3『このスピリットのバトル時』\n相手のスピリット/アルティメット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS31-033-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 5000,
+          "condition": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "reserve"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS31-033-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-034",
+    "name": "異僧兵ゾウム",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "殻人",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3：フラッシュ『お互いのアタックステップ』\n系統：「異合」を持つ自分のスピリット1体を疲労させることで、相手のスピリット/アルティメット1体を疲労させる。\nLv2･Lv3『相手のリフレッシュステップ』\nコスト8以上の相手のスピリット/アルティメットすべては回復できない。",
+    "effects": [
+      {
+        "id": "BS31-034-e1",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "cost": {
+          "exhaustOwnFamilyOne": "異合"
+        },
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS31-034-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "refresh",
+        "turn": "opponent",
+        "constraint": {
+          "type": "cantRefresh",
+          "side": "opponent",
+          "by": "step",
+          "target": {
+            "cost": {
+              "min": 8
+            },
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-035",
+    "name": "エルダームース",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 13000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS31-036",
+    "name": "甲蛾上忍ベッコウ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個ずつを自分のスピリット2体に置くことで、相手のスピリット/アルティメット1体を疲労させる。\nLv2『このスピリットのアタック時』\nこのスピリットに[ソウルコア]が置かれているとき、BP10000以下の相手のスピリット1体か、BP20000以下の相手のアルティメット1体を疲労させることで、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS31-036-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "count": 1,
+            "targets": 2
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS31-036-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "count": 1,
+            "filter": {
+              "anyOf": [
+                {
+                  "kinds": [
+                    "spirit"
+                  ],
+                  "maxBp": 10000
+                },
+                {
+                  "kinds": [
+                    "ultimate"
+                  ],
+                  "maxBp": 20000
+                }
+              ]
+            }
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-077",
+    "name": "ハグルガマ",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\nボイドからコア1個を自分のリザーブに置く。\n合体条件：コスト3以上\n【合体時】『このスピリットのアタック時』\nこのスピリットに[ソウルコア]が置かれている間、相手はバーストを発動できない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveCondition": {
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "BS31-077-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS31-077-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-078",
+    "name": "カラクリオオカミ",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【合体時】『このスピリットのアタック時』\n相手のスピリット1体を疲労させる。\nこのスピリットに[ソウルコア]が置かれている間、さらに、BPを比べ相手のスピリットだけを破壊したとき、このスピリットは回復する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS31-078-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS31-078-e2",
+        "kind": "triggered",
+        "trigger": "onBattleWin",
+        "heading": "attack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-089",
+    "name": "No.22 サイレントヒル",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\n自分のライフが減ったとき、減ったライフのコア1個につき、自分はデッキから1枚ドローする。\nLv2『自分のアタックステップ』\nこのネクサスに[ソウルコア]が置かれている間、自分の【神速】で使用するコアを自分のスピリット/アルティメット/ネクサスからも使用できる。",
+    "effects": [
+      {
+        "id": "BS31-089-e1",
+        "kind": "fieldEvent",
+        "event": "ownLifeLost",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "action": {
+          "type": "draw",
+          "count": 1,
+          "countCounter": "lifeReducedThisEvent"
+        }
+      },
+      {
+        "id": "BS31-089-e2",
+        "kind": "sokuPaySourceGrant",
+        "levels": [
+          2
+        ],
+        "scope": "anyField",
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-090",
+    "name": "吹き荒ぶ旋風",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のエンドステップ』\n系統：「殻人」/「忍風」を持つ自分のスピリット2体を回復させる。\nLv2\n自分のスピリットが破壊されたとき、相手のスピリット/アルティメット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS31-090-e1",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "refresh",
+          "count": 2,
+          "filter": {
+            "family": [
+              "殻人",
+              "忍風"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS31-090-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

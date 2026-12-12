@@ -30,6 +30,7 @@ export type EffectDefCost =
           scope: "anyField" | "self" // anyField=フィールドのスピリット/ネクサスすべて／self=発生源自身の上のみ
           phase?: Phase // 指定時はこのステップ中のみ有効
           turn?: "own" // 指定時、持ち主がturnPlayerのときのみ有効（『自分のアタックステップ』）
+          condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ有効（F1。読みは entryActive の1か所）
       }
     | {
           id: string

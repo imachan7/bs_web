@@ -20,7 +20,7 @@ const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ct
     target.reserve += moved
     log(state, `${sourceName}：${target.name}のライフのコア${moved}個をリザーブに置いた。`)
     if (settleLifeZero(state, opp) === "lost") return
-    fireFieldEventTriggers(state, opp, "ownLifeLost")
+    fireFieldEventTriggers(state, opp, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: moved })
     if (ctx.srcType === "spirit" && ctx.self) fireFieldEventTriggers(state, ctx.owner, "ownSpiritReducedLife", { pid: ctx.owner, inst: ctx.self })
     // アルティメットの効果によるライフ減少も同じ出来事で流す。主体がアルティメットなので、
     // subjectFilter.kinds に ultimate を書いたエントリだけが反応する（BS24-091）
