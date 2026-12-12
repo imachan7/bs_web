@@ -705,10 +705,17 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 if (effect.kind === "grantTeams") {
                     // 発生源自身（target:"self"）に指定チームを与える継続効果（colorAs のチーム版。BS28-038）
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
-                    noteCoverage(effect, "grantTeams")
-                    if (!source.teamsAsContinuous) source.teamsAsContinuous = []
-                    for (const t of effect.teams) {
-                        if (!source.teamsAsContinuous.includes(t)) source.teamsAsContinuous.push(t)
+                    // whileCombined の合体中ブレイヴの「このスピリットに」はホスト（symbolAddGrant と同じ。BSC16-031-2）
+                    const targets =
+                        effect.whileCombined === true && player.field.combinedBraves.includes(source)
+                            ? hostsOf(player, source)
+                            : [source]
+                    for (const target of targets) {
+                        noteCoverage(effect, "grantTeams")
+                        if (!target.teamsAsContinuous) target.teamsAsContinuous = []
+                        for (const t of effect.teams) {
+                            if (!target.teamsAsContinuous.includes(t)) target.teamsAsContinuous.push(t)
+                        }
                     }
                     continue
                 }

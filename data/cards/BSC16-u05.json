@@ -1,0 +1,463 @@
+[
+ {
+  "cardId": "BSC16-030",
+  "name": "ゴールデンウィングマイク",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "合体条件：詩姫\n【合体時】『このスピリットの合体アタック時』\n自分はデッキから1枚ドローする。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "詩姫",
+  "braveCondition": [
+   {
+    "family": "詩姫"
+   }
+  ],
+  "effects": [
+   {
+    "id": "BSC16-030-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-031",
+  "name": "きぐるみペンタン",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "歌鳥",
+   "動玩"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【合体時】\nこのスピリットに【シャイニーハーツ】【アブソリューツ】を与える。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "braveCondition": {
+   "minCost": 4
+  },
+  "effects": [
+   {
+    "id": "BSC16-031-e1",
+    "kind": "grantTeams",
+    "levels": null,
+    "whileCombined": true,
+    "target": "self",
+    "teams": [
+     "シャイニーハーツ",
+     "アブソリューツ"
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-032",
+  "name": "ソロウィング",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "翼船"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "合体条件：コスト5以上\n【合体時】『このスピリットの合体アタック時』\nターンに1回、このスピリットのコア1個を自分のリザーブに置くことで、このスピリットを回復し、このスピリットは、Lv2の相手のスピリットからブロックされない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 2000
+   }
+  ],
+  "braveConditionText": "コスト5以上",
+  "braveCondition": {
+   "minCost": 5
+  },
+  "effects": [
+   {
+    "id": "BSC16-032-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": true,
+    "oncePerTurn": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "removeCores",
+      "side": "own",
+      "target": "self",
+      "to": "reserve",
+      "count": 1
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "refresh",
+        "target": "self"
+       },
+       {
+        "type": "timedEffect",
+        "content": [
+         {
+          "type": "unblockable",
+          "opponentOnly": true,
+          "from": {
+           "level": [
+            2
+           ]
+          }
+         }
+        ],
+        "duration": "battle",
+        "target": "self"
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-033",
+  "name": "ディーバの休日",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\nカード名の異なる系統：「私服」を持つ自分のスピリットが6体以上いるとき、系統：「私服」を持つ自分のスピリットすべては、相手のスピリットからブロックされない。\nLv2\n系統：「私服」を持つ自分のスピリットが相手によって破壊されたとき、ボイドからコア1個を自分のリザーブに置く。",
+  "effects": [
+   {
+    "id": "BSC16-033-e1",
+    "kind": "constraintGrant",
+    "levels": [
+     1,
+     2
+    ],
+    "target": "ownAll",
+    "filter": {
+     "family": "私服"
+    },
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "condition": {
+     "ownFamilyNameKindsAtLeast": {
+      "family": "私服",
+      "count": 6
+     }
+    },
+    "constraint": {
+     "type": "unblockableBy",
+     "opponentOnly": true
+    }
+   },
+   {
+    "id": "BSC16-033-e2",
+    "kind": "fieldEvent",
+    "event": "ownSpiritDestroyed",
+    "levels": [
+     2
+    ],
+    "subjectFilter": {
+     "family": "私服"
+    },
+    "byOpponentOnly": true,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "reserve",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-034",
+  "name": "ディーバステージ",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\n自分のスピリットが【オンステージ】で召喚されたとき、このターンの間、そのスピリットが持つ最高Lvとして扱う。\nLv2『自分のスタートステップ』\nカード名の異なる系統：「衣装」を持つ自分のスピリットが10体以上いるとき、自分はゲームに勝利する。",
+  "effects": [
+   {
+    "id": "BSC16-034-e1",
+    "kind": "fieldEvent",
+    "event": "ownSpiritSummoned",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "subjectFilter": {
+     "summonedBy": "onstage"
+    },
+    "optional": false,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "level",
+       "max": true
+      }
+     ],
+     "duration": "turn",
+     "target": "self"
+    }
+   },
+   {
+    "id": "BSC16-034-e2",
+    "kind": "step",
+    "step": "start",
+    "turn": "own",
+    "levels": [
+     2
+    ],
+    "optional": true,
+    "condition": {
+     "ownFamilyNameKindsAtLeast": {
+      "family": "衣装",
+      "count": 10
+     }
+    },
+    "action": {
+     "type": "loseGame",
+     "side": "opponent"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BSC16-035",
+  "name": "ファン感謝祭",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2：フラッシュ『お互いのアタックステップ』\n系統：「私服」/「衣装」を持つ自分のスピリット1体を疲労させることで、このバトルの間、自分のスピリット1体をBP+(疲労させたスピリットのBP)する。\nLv2『自分のアタックステップ』\n自分のスピリットのアタックによって相手のライフを減らしたとき、自分の手札/手元のコスト3以下のスピリットカード1枚をコストを支払わずに召喚できる。\nこの効果はターンに1回しか使えない。",
+  "effects": [
+   {
+    "id": "BSC16-035-e1",
+    "kind": "activated",
+    "timing": "flashBattle",
+    "levels": [
+     1,
+     2
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    },
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "exhaust",
+      "side": "own",
+      "autoPickMaxBp": true,
+      "count": 1,
+      "filter": {
+       "family": [
+        "私服",
+        "衣装"
+       ]
+      }
+     },
+     "then": {
+      "type": "timedEffect",
+      "content": [
+       {
+        "type": "bp",
+        "amount": 1,
+        "amountCounter": {
+         "lastTargetBp": true
+        }
+       }
+      ],
+      "duration": "battle",
+      "side": "own",
+      "count": 1
+     }
+    }
+   },
+   {
+    "id": "BSC16-035-e2",
+    "kind": "fieldEvent",
+    "event": "ownSpiritDealtLife",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "optional": true,
+    "oncePerTurn": true,
+    "onceScope": "name",
+    "action": {
+     "type": "summon",
+     "from": "hand",
+     "alsoFrom": "tegamoto",
+     "declinable": true,
+     "count": 1,
+     "costFilter": {
+      "max": 3
+     }
+    }
+   }
+  ]
+ }
+]
