@@ -1643,21 +1643,24 @@ const SCENES = [
     }),
     run: async (c) => {
       // メインステップで疲労したスピリットの .core-buttons が画面に対して正位置（カード回転 + ボタン回転 ≡ 0°）か確認
-      const rested = c.A.querySelector("#my-spirits .card.rested")
-      const btns = rested?.querySelector(".core-buttons")
-      if (!rested || !btns) throw new Error(`疲労カード=${!!rested}, .core-buttons=${!!btns}`)
-      const ang = (el) => {
-        const tf = c.A.defaultView.getComputedStyle(el).transform
-        const m = tf && tf.match(/matrix\(([^)]+)\)/)
-        if (!m) return 0
-        const [a, b] = m[1].split(",").map(Number)
-        return Math.round(((Math.atan2(b, a) * 180) / Math.PI + 360) % 360)
+      // スマホ（<=768px）はカード上に .core-buttons を出さず #card-dock でコア移動するため、PC幅でのみ検証する
+      if (c.A.defaultView.innerWidth > 768) {
+        const rested = c.A.querySelector("#my-spirits .card.rested")
+        const btns = rested?.querySelector(".core-buttons")
+        if (!rested || !btns) throw new Error(`疲労カード=${!!rested}, .core-buttons=${!!btns}`)
+        const ang = (el) => {
+          const tf = c.A.defaultView.getComputedStyle(el).transform
+          const m = tf && tf.match(/matrix\(([^)]+)\)/)
+          if (!m) return 0
+          const [a, b] = m[1].split(",").map(Number)
+          return Math.round(((Math.atan2(b, a) * 180) / Math.PI + 360) % 360)
+        }
+        const cardDeg = ang(rested)
+        const btnDeg = ang(btns)
+        const netDeg = (cardDeg + btnDeg) % 360
+        c.notes.push(`疲労カード角度=${cardDeg}° / コアボタン相対=${btnDeg}° / 画面上=${netDeg}°`)
+        if (netDeg !== 0) throw new Error(`疲労スピリットのコアボタンが傾いている: ${netDeg}°`)
       }
-      const cardDeg = ang(rested)
-      const btnDeg = ang(btns)
-      const netDeg = (cardDeg + btnDeg) % 360
-      c.notes.push(`疲労カード角度=${cardDeg}° / コアボタン相対=${btnDeg}° / 画面上=${netDeg}°`)
-      if (netDeg !== 0) throw new Error(`疲労スピリットのコアボタンが傾いている: ${netDeg}°`)
 
       const rec = startLayoutRecorder(c.A)
       // アタックステップへ進み、未疲労スピリットでアタック → フラッシュで SD06-005 に起動ボタンが出る
@@ -1759,6 +1762,42 @@ const SCENES = [
       if (tUt !== null && tLifeDrop !== null && tLifeDrop <= tUt + 500) {
         throw new Error(`Uトリガー結果より先にライフが減った: ut=${tUt}ms, lifeDrop=${tLifeDrop}ms`)
       }
+    },
+  },
+  // §8.4 ソウルコアUI（各所の画像印・自動支払い不使用の注意・手動支払い別札）
+  {
+    id: "soulCoreUi", name: "21m ソウルコアUI（画像印・自動不使用注意・手動別札）",
+    board: () => ({
+      // リザーブ4（通常3＋ソウル1）＋場1（通常1）＝通常4・合計5。手札 SD06-005 はコスト5・赤1軽減→実効コスト4＋維持1＝計5でソウルコア必須
+      me: base({ reserve: 4, soulCore: "reserve", hand: ["SD06-005"], field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [] } }),
+      opp: base({ trashCores: 2, soulCore: "trash", field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      // 1) メインステップ：自分リザーブ・相手トラッシュにソウルコア画像印があること、PC幅ならスピリットにソウルコア移動ボタンがあること
+      const oppTrashImg = c.A.querySelector("#mat-trash-opp .soul-core-inline, #opp-info .soul-core-inline")
+      const myResImg = c.A.querySelector("#mat-reserve-self .soul-core-inline, #my-info .soul-core-inline")
+      if (!myResImg || !oppTrashImg) throw new Error(`ソウルコア画像印が足りない: myRes=${!!myResImg}, oppTrash=${!!oppTrashImg}`)
+      if (c.A.defaultView.innerWidth > 768) {
+        const moveSoulImg = c.A.querySelector('#my-spirits .core-buttons button[data-core="add-soul"] img.soul-core-inline')
+        if (!moveSoulImg) throw new Error("メインステップのソウルコア移動ボタンに画像がない")
+      }
+      // 2) 手札 SD06-005 をクリック → スマホは #card-dock の召喚ボタンを押す → 通常コア不足＋ソウルコア可の注意表示とリザーブソウルコア別札が出る
+      await clickSel(c.A, '#hand .card[data-card-id="SD06-005"]', 300)
+      const dockSummon = [...c.A.querySelectorAll("#card-dock button")].find((b) => vis(b) && b.textContent.includes("召喚"))
+      if (dockSummon) {
+        dockSummon.click()
+        await sleep(300)
+      }
+      const warn = c.A.querySelector("#choice-options .pay-soul-slot.warn")
+      const chip = c.A.querySelector('#choice-options .pay-soul-chip[data-ps="soul-res"]')
+      if (!warn || warn.hidden) throw new Error("通常コア不足時のソウルコア注意表示が出ていない")
+      if (!chip) throw new Error("支払いシートにリザーブのソウルコア別札が出ていない")
+      // 3) 別札クリックで選択状態に切り替わること
+      chip.click()
+      await sleep(200)
+      const selectedChip = c.A.querySelector('#choice-options .pay-soul-chip.selected[data-ps="soul-res"]')
+      if (!selectedChip) throw new Error("リザーブのソウルコア別札が選択状態にならない")
+      c.notes.push("ソウルコア画像印・自動不使用注意・手動別札トグル OK")
     },
   },
 ]
