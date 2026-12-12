@@ -1,0 +1,2268 @@
+[
+ {
+  "cardId": "BSC23-001",
+  "name": "［うさみみジャンプ］ラビィ・ダーリン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「ラビィ・ダーリン」すべては、相手の効果で破壊されない。\nLv2『自分のアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、【シャイニーハーツ】を持つ自分のスピリットが【オンステージ】したとき、相手のスピリット1体を手札に戻す。"
+ },
+ {
+  "cardId": "BSC23-002",
+  "name": "［微笑み小町］ラン・ブレイセア",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「ラン・ブレイセア」すべては、相手の効果で破壊されない。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、このスピリット以外の「ラン・ブレイセア」が疲労したとき、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BSC23-003",
+  "name": "［神星姫］ノア・フルール",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【ソロパート】\nこのスピリットの[ソウルコア]が置かれている間、自分の「ノア・フルール」すべては、相手の効果で破壊されない。\nLv2･Lv3『自分のアタックステップ』\nソウルコアが置かれている【シャイニーハーツ】を持つ自分のスピリットは、コスト7以下の相手のスピリット/アルティメットからブロックされない。"
+ },
+ {
+  "cardId": "BSC23-004",
+  "name": "サイカ・ウンディーネ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 0,
+  "reduction": [],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「サイカ・ウンディーネ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2『相手のアタックステップ』\n【シャイニーハーツ】を持つ自分のスピリットすべてをBP+3000する。"
+ },
+ {
+  "cardId": "BSC23-005",
+  "name": "［蒼き歌姫］サイカ・ウンディーネ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。\nLv2『相手のアタックステップ』\n【シャイニーハーツ】を持つ自分のスピリットがブロックしたとき、ボイドからコア1個を、その自分のスピリットに置く。"
+ },
+ {
+  "cardId": "BSC23-006",
+  "name": "カサネ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 1,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「カサネ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BSC23-007",
+  "name": "［いたずら子猫］カサネ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットのアタック時』\nターンに1回、このスピリット以外の【シャイニーハーツ】を持つ自分のスピリット1体を回復できる。\nそうしたとき、【シャイニーハーツ】を持つ自分のスピリットの[ソウルコア]を、他の自分のスピリットに移動できる。"
+ },
+ {
+  "cardId": "BSC23-008",
+  "name": "ジークフリーダ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「ジークフリーダ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2･Lv3『自分のアタックステップ』\n自分のスピリットが【オンステージ】したとき、相手のネクサス1つを破壊する。"
+ },
+ {
+  "cardId": "BSC23-009",
+  "name": "［戦国龍姫］ジークフリーダ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3：フラッシュ『お互いのアタックステップ』\n【シャイニーハーツ】を持つ自分のスピリットの[ソウルコア]を、他の自分のスピリットに移動できる。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、【シャイニーハーツ】を持つ自分のスピリットが相手によって破壊されたとき、ボイドからコア1個を自分のライフに置く。"
+ },
+ {
+  "cardId": "BSC23-010",
+  "name": "レイ・オーバ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「レイ・オーバ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2『このスピリットのアタック時』\n【シャイニーハーツ】を持つ自分のスピリット1体につき、BP3000以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BSC23-011",
+  "name": "［人形姫］ヒルダ・マーガレット",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「ヒルダ・マーガレット」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「ヒルダ・マーガレット」すべては、相手の効果で破壊されない。"
+ },
+ {
+  "cardId": "BSC23-012",
+  "name": "［黄金姫］ローズ・ベリィ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2『自分のターン』\n系統：「衣装」を持つコスト8以上の自分のスピリットが召喚されたとき、ボイドからコア3個をこのスピリットに置く。\nこの効果は重複しない。\nLv2【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「ローズ・ベリィ」すべては、相手の効果で破壊されない。"
+ },
+ {
+  "cardId": "BSC23-013",
+  "name": "キャンディ・サード",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「キャンディ・サード」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv1･Lv2『自分のアタックステップ』\nこのスピリットが【オンステージ】したとき、ボイドからコア1個を自分のスピリットに置く。"
+ },
+ {
+  "cardId": "BSC23-014",
+  "name": "［全力歌姫］キャンディ・サード",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「キャンディ・サード」すべては、相手の効果で破壊されない。\nLv2『自分のアタックステップ』\n自分の「キャンディ・サード」がアタックしたとき、相手はブロックするなら、Lv合計4以上のスピリット/アルティメット1体以上でないとブロックできない。\nその「キャンディ・サード」がブロックされたとき、どれか1体とだけバトルする。"
+ },
+ {
+  "cardId": "BSC23-015",
+  "name": "モモ・ギュウモンジェ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3【オンステージ】『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分の手札/手元の系統：「衣装」を持つ「モモ・ギュウモンジェ」1枚を、コストを支払わずに召喚し、自分はデッキから1枚ドローする。\nLv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、【アブソリューツ】を持つ自分のスピリットすべてをBP+4000する。"
+ },
+ {
+  "cardId": "BSC23-016",
+  "name": "［猛烈歌姫］モモ・ギュウモンジェ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 11000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 14000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nBP合計15000まで相手のスピリットを好きなだけ手札に戻す。\n【オンステージ】で召喚されたとき、かわりに、BP合計15000まで相手のスピリットを好きなだけ破壊する。\nLv2･Lv3『このスピリットのアタック時』\nBP10000以下の相手のスピリット1体を手札に戻すことで、このスピリットに黄のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BSC23-017",
+  "name": "［鉄壁女王］リゼ・クロムウェル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 12,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 15000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 18000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 21000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "このスピリットカードは、自分の[リゼ・クロムウェル]がいるとき、コスト8として扱う。\n【チーム：アブソリューツ】\nLv2･Lv3\n【アブソリューツ】を持つ自分のスピリットすべてに“【超装甲：黄/青】このスピリットは、相手の黄/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない”を与える。"
+ },
+ {
+  "cardId": "BSC23-018",
+  "name": "［黒き女王］セイナ・リューミン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3：フラッシュ『お互いのアタックステップ』\n自分の手札にある【歌】を持つマジックカード1枚をオープンしてフィールドに置くことで、このターンの間、【トワイライトゴシック】を持つ自分のスピリット1体をBP+3000する。"
+ },
+ {
+  "cardId": "BSC23-019",
+  "name": "［戦国乙女］ネイ・ランテイル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。\n【歌】を持つマジックカードが自分のフィールドにあるとき、さらに、ボイドからコア1個をこのスピリットに置く。"
+ },
+ {
+  "cardId": "BSC23-020",
+  "name": "レイヤ・クワトロ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 1,
+  "reduction": [],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2：フラッシュ『お互いのアタックステップ』\nこのスピリットを破壊することで、自分の手札/手元にある系統：「衣装」を持つ「レイヤ・クワトロ」1枚を、コストを支払わずに召喚する。\nLv2\nこのスピリットの効果で系統：「衣装」を持つ「レイヤ・クワトロ」を召喚するとき、3枚まで召喚できる。"
+ },
+ {
+  "cardId": "BSC23-021",
+  "name": "［宵闇の撫子］レイヤ・クワトロ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2『このスピリットのアタック時』\n自分のフィールドにある【歌】を持つマジックカード1枚を破棄することで、自分のデッキを上から3枚オープンする。\nその中の【トワイライトゴシック】を持つスピリットカード1枚を、コストを支払わずに召喚できる。\n召喚しない、または残ったカードは破棄する。"
+ },
+ {
+  "cardId": "BSC23-022",
+  "name": "ムドゥーニャ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2『このスピリットの召喚時』\n自分の手札にある【歌】を持つマジックカード1枚をオープンしてフィールドに置くことで、自分はデッキから1枚ドローする。\nLv2：フラッシュ『お互いのアタックステップ』\nこのスピリットを破壊することで、自分の手札にある系統：「衣装」を持つ「ムドゥーニャ」1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "BSC23-023",
+  "name": "［戦国六姫］ムドゥーニャ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2『このスピリットの召喚時』\n系統：「私服」を持つ「ムドゥーニャ」の効果で召喚されたとき、自分のフィールドにある【歌】を持つマジックカード1枚につき、相手のスピリット1体のコア1個をボイドに置く。\nLv2『このスピリットのアタック時』\n【トワイライトゴシック】を持つ自分のスピリット1体につき、相手のスピリットのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BSC23-024",
+  "name": "ジャンヌ・ドラニエス",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のフィールドにある【歌】を持つマジックカード1枚につき、BP5000以下の相手のスピリット1体を破壊する。\nLv3『自分のアタックステップ』\nステップ終了後、このスピリットに[ソウルコア]が置かれているとき、『自分のリフレッシュステップ』をもう1回行える。\nこの効果はターンに1回しか使えない。"
+ },
+ {
+  "cardId": "BSC23-025",
+  "name": "［断罪の歌姫］ジャンヌ・ドラニエス",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 10,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 14000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3\n【トワイライトゴシック】を持つ自分のスピリットすべてをBP+5000する。\nLv3『自分のアタックステップ』\nステップ終了後、自分のフィールドに【歌】を持つマジックカードが5枚以上あるとき、追加でリフレッシュステップとアタックステップを1回ずつ行える。\nこの効果はゲーム中に1回しか使えない。"
+ },
+ {
+  "cardId": "BSC23-026",
+  "name": "［ふわふわ小姫］セフィ・アリエス",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【チーム：プリティアニマルズ】\nLv1･Lv2･Lv3『相手のターン』\n【プリティアニマルズ】を持つ自分のスピリットが相手のスピリットに破壊されたとき、自分の「セフィ・アリエス」1体につき、相手のスピリット1体を手札に戻す。\nLv2･Lv3【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「セフィ・アリエス」すべては、相手の効果で破壊されない。"
+ },
+ {
+  "cardId": "BSC23-027",
+  "name": "［妖しき黒姫］ダイヤ・ルーン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：プリティアニマルズ】\nLv2･Lv3【マイユニット：2】『このスピリットのアタック時』\n系統：「詩姫」を持つ回復状態の自分のスピリット2体をこのスピリットの両隣に並べることで、相手のスピリット1体のコア3個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BSC23-028",
+  "name": "ムゥ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 1,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：プリティアニマルズ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から1枚オープンできる。\nそれが【プリティアニマルズ】を持つスピリットカードのとき手札に加える。\n残ったカードは破棄する。"
+ },
+ {
+  "cardId": "BSC23-029",
+  "name": "［一番星アイドル］ムゥ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【チーム：プリティアニマルズ】\nLv1･Lv2･Lv3【マイユニット：1】『このスピリットのアタック時』\n系統：「詩姫」を持つ回復状態の自分のスピリット1体をこのスピリットの右隣に並べることで、自分はデッキから1枚ドローする。\nLv3【マイユニット：2】『このスピリットのアタック時』\n系統：「詩姫」を持つ回復状態の自分のスピリット2体をこのスピリットの両隣に並べることで、このスピリットに黄のシンボル2つを追加する。"
+ },
+ {
+  "cardId": "BSC23-030",
+  "name": "アン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 1,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：プリティアニマルズ】\nLv2『お互いのアタックステップ』\nこのスピリットを【マイユニット】で並べている間、バトルしている自分のスピリットが破壊されたとき、そのスピリットを同じ状態でフィールドに残す。"
+ },
+ {
+  "cardId": "BSC23-031",
+  "name": "［流星アイドル］アン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：プリティアニマルズ】\nLv1･Lv2【マイユニット：1】『このスピリットのアタック時』\n系統：「詩姫」を持つ回復状態の自分のスピリット1体をこのスピリットの右隣に並べることで、ターンに1回、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BSC23-032",
+  "name": "ショコ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 1,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：プリティアニマルズ】\nLv1･Lv2･Lv3『お互いのアタックステップ』\nこのスピリットを【マイユニット】で並べている間、バトルしている自分のスピリットが破壊されたとき、自分の手札にある【プリティアニマルズ】を持つコスト3以下のスピリットカード1枚を、コストを支払わずに召喚できる。"
+ },
+ {
+  "cardId": "BSC23-033",
+  "name": "［明星アイドル］ショコ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：プリティアニマルズ】\nLv1･Lv2･Lv3【マイユニット：1】『このスピリットのアタック時』\n系統：「詩姫」を持つ回復状態の自分のスピリット1体をこのスピリットの右隣に並べることで、自分のトラッシュにある【プリティアニマルズ】を持つスピリットカード1枚を手札に戻す。"
+ },
+ {
+  "cardId": "BSC23-034",
+  "name": "［剣聖歌姫］ツル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "戦姫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：レジェンドール/百華繚乱】\nLv1･Lv2･Lv3：フラッシュ『お互いのアタックステップ』\n自分の手札にあるマジックカード1枚を破棄することで、自分のスピリット/アルティメット1体に発揮されている相手の効果すべてを無効にする。\nLv2･Lv3【起導：黄】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分の黄のSバースト1つをただちに発動させる。"
+ },
+ {
+  "cardId": "BSC23-035",
+  "name": "戦国姫 謡",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "戦姫",
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：百華繚乱】\nLv1･Lv2『このスピリットのアタック時』\n系統：「戦姫」を持つ自分のスピリット2体につき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BSC23-036",
+  "name": "戦国姫 萌菜可",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "戦姫",
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 14000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "【チーム：百華繚乱/プリティアニマルズ】"
+ },
+ {
+  "cardId": "BSC23-037",
+  "name": "戦国姫 由月",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "戦姫",
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "セットしているこのカードが相手によって破棄されたとき、バースト条件を無視して発動できる。\n【チーム：百華繚乱】\n【Sバースト：相手による自分のスピリット消滅/破壊後】\nこのターンの間、相手のスピリット1体をBP-20000する。\nこの効果でBP0になったスピリットを疲労させる。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\n相手のネクサス1つをデッキの上に戻す。"
+ },
+ {
+  "cardId": "BSC23-038",
+  "name": "［ペンタン祭り］ラクェル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個ずつを、カード名に「ペンタン」を含む自分のスピリットすべてに置く。\nLv3\nこのスピリットに[ソウルコア]が置かれている間、カード名に「ペンタン」を含む自分のスピリットすべては、相手の効果で破壊されない。"
+ },
+ {
+  "cardId": "BSC23-039",
+  "name": "シャイニング・ガンタン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットに[ソウルコア]が置かれているとき、チーム名が異なる自分のスピリット1体につき、このスピリットをBP+5000し、このスピリットに黄のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BSC23-040",
+  "name": "［敏腕マネージャー］リリ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中のブレイヴカード1枚と、【オンステージ】を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2『自分のアタックステップ』\nこのスピリットを、アタックするかわりにデッキの下に戻すことで、自分のトラッシュにある【シャイニーハーツ】を持つスピリットカード1枚を手札に戻す。"
+ },
+ {
+  "cardId": "BSC23-041",
+  "name": "きぐるみフーリン",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "妖戒"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "合体条件：詩姫\n【合体時】『相手によるこのスピリットの破壊時』\n自分のトラッシュにあるマジックカード1枚を手札に戻す。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "詩姫"
+ },
+ {
+  "cardId": "BSC23-042",
+  "name": "桜戦華の扇",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【合体時】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、このスピリット以外の、このスピリットと同じチームの自分のスピリット1体を回復させる。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "BSC23-043",
+  "name": "星華のかんざし",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C,U",
+  "limited": false,
+  "effect": "手札にあるこのカードは、自分のスピリットが【オンステージ】したとき、コストを支払わずに召喚できる。\n合体条件：コスト4以上\n【合体中】\nこのスピリットと、このスピリットと同じチームの自分のスピリットすべてをBP+3000する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "BSC23-044",
+  "name": "戦国トロフィー",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C,U",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【合体中】『このスピリットのアタック時』\nこのスピリットをBP+5000する。\nさらに、系統：「詩姫」を持つスピリットとの合体中、相手のネクサス1つをデッキの下に戻す。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "BSC23-045",
+  "name": "戦国フェス メインステージ",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C,U",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ開始時』\n自分の手札にある系統：「衣装」を持つスピリットカード1枚を破棄することで、自分はデッキから1枚ドローする。\nLv2『自分のメインステップ』\n系統：「私服」を持つ自分のスピリットを召喚したとき、自分のトラッシュにある、系統：「衣装」を持つ召喚したスピリットと同じチームのスピリットカード1枚を手札に戻す。"
+ },
+ {
+  "cardId": "BSC23-046",
+  "name": "熱響のアブソリューツステージ",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C,U",
+  "limited": false,
+  "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のデッキを上から2枚オープンできる。\nその中の【アブソリューツ】を持つスピリットカード1枚を手札に加える。\n残ったカードはデッキの上に戻す。\nLv2『自分のアタックステップ』\n【ソロパート】を持つ自分のスピリットがアタックしたとき、相手のスピリット1体を疲労させる。"
+ },
+ {
+  "cardId": "BSC23-047",
+  "name": "夢幻のシャイニーハーツステージ",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C,U",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\n【シャイニーハーツ】を持つ自分のスピリットが召喚されたとき、自分のトラッシュにあるブレイヴカード1枚を手札に戻す。\nLv2『自分のアタックステップ』\n【ソロパート】を持つ自分のスピリットに[ソウルコア]が置かれている間、そのスピリットをBP+10000する。"
+ },
+ {
+  "cardId": "BSC23-048",
+  "name": "夜想のトワイライトゴシックステージ",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C,U",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のドローステップ』\nドローするかわりに、自分のフィールド/トラッシュにある【歌】を持つマジックカード1枚を手札に戻せる。\nLv2\n自分のフィールドにある【歌】を持つマジックカード1枚につき、【トワイライトゴシック】を持つ自分のスピリットすべてをBP+2000する。"
+ },
+ {
+  "cardId": "BSC23-049",
+  "name": "溢れる奇跡",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C,U",
+  "limited": false,
+  "effect": "【タイプ：歌】\nメイン：\n自分はデッキから1枚ドローする。\nコストの支払いに[ソウルコア]を使用していたら、さらに、このターンの間、自分の手札/手元にある系統：「詩姫」を持つスピリットカードすべてのコストを-1する。\nその後、このカードを自分のフィールドに置ける。"
+ },
+ {
+  "cardId": "BSC23-050",
+  "name": "ネバーアゲイン もう一度",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【タイプ：歌】\nフラッシュ：\nこのターンの間、系統：「詩姫」を持つ自分のスピリット1体は疲労状態でブロックできる。\nコストの支払いに[ソウルコア]を使用していたら、さらに、このターンの間、自分のスピリット1体をBP+3000する。\nその後、このマジックカードを自分のフィールドに置くことができる。"
+ },
+ {
+  "cardId": "BSC23-051",
+  "name": "跪いて エブリワン",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C,U",
+  "limited": false,
+  "effect": "【タイプ：歌】\nフラッシュ：\nこのターンの間、自分のライフは、コスト4以上の相手のスピリットのアタックでは減らない。\nその後、このカードを自分のフィールドに置ける。"
+ },
+ {
+  "cardId": "BSC23-052",
+  "name": "戦乱魂歌",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【タイプ：歌】\n【Sバースト：自分のライフ減少後】\nボイドからコア1個を自分のライフに置き、相手のフィールドの【歌】を持つマジックカード1枚を破棄する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nこのターンの間、相手のスピリット/アルティメット1体をBP-10000する。\nこの効果でBP0になったスピリット/アルティメットを破壊する。\nその後、このカードを自分のフィールドに置ける。"
+ },
+ {
+  "cardId": "BSC23-CP01",
+  "name": "七美の歌姫モモミン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP7000以下の相手のスピリット1体を手札に戻す。\nその後、BP3000以下の相手のスピリット1体を手札に戻す。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットに[ソウルコア]が置かれているとき、ターンに1回、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BSC23-CP02",
+  "name": "七代目最可愛将 孫市",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "手札にあるこのカードは、系統：「詩姫」を持つ自分のスピリットが相手のスピリットに破壊されたとき、コストを支払わずに召喚できる。\nそうしたとき、自分のスピリットを破壊した相手のスピリット1体を破壊する。\nLv3『相手のターン』\n相手がマジックカードを使用したとき、このスピリットの[ソウルコア]をトラッシュに置くことで、ただちにその効果を無効にする。"
+ },
+ {
+  "cardId": "BSC23-CP03",
+  "name": "誠魂の戦乙女ミズノ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "戦姫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   },
+   {
+    "level": 4,
+    "cores": 9,
+    "bp": 30000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3･Lv4『このスピリットのバトル時』\n系統：「詩姫」/「戦姫」を持つ自分のスピリット1体につき、相手のスピリット/アルティメット1体を指定する。\nこのターンの間、そのスピリット/アルティメットはアタック/ブロックできない。\nLv2･Lv3･Lv4\n系統：「詩姫」/「戦姫」を持つ自分のスピリットが4体以上いる間、このスピリットに黄のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BSC23-X01",
+  "name": "［輝き天女］レイ・オーバ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3\n【シャイニーハーツ】を持つ自分のスピリットすべては、ブレイヴ2つまでと合体できる。\nさらに、【オンステージ】で召喚されたとき、フィールドにある自分のブレイヴ2つまでと合体できる。\nLv2･Lv3『自分のアタックステップ』\n【シャイニーハーツ】を持つ自分のスピリットがアタックしたとき、そのスピリットのブレイヴ1つにつき、相手のスピリット1体をデッキの下に戻す。"
+ },
+ {
+  "cardId": "BSC23-X02",
+  "name": "リゼ・クロムウェル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 0,
+  "reduction": [],
+  "family": [
+   "詩姫",
+   "私服"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『自分のアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、自分のスピリットが【オンステージ】するとき、そのスピリットを疲労させることで、【オンステージ】した自分のスピリット1体をデッキの下に戻したものとして扱う。\nLv3\n系統：「私服」を持つ自分のスピリットすべては、相手のスピリット/アルティメットの効果を受けない。"
+ },
+ {
+  "cardId": "BSC23-X03",
+  "name": "［戦国の女神］ディアナ・フルール",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「ディアナ・フルール」すべては、相手の効果で破壊されない。\nLv2･Lv3『このスピリットのアタック時』\n自分のフィールドにある【歌】を持つマジックカード2枚につき、相手のスピリット/アルティメット1体を破壊する。"
+ },
+ {
+  "cardId": "BSC23-X04",
+  "name": "戦国姫 真姫奈",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "戦姫",
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【チーム：百華繚乱】\n【Sバースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\n相手のスピリット/アルティメット1体の効果を無効にし、そのスピリット/アルティメットをデッキの下に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv3\n系統：「詩姫」/「戦姫」を持つ自分のスピリットすべてに黄シンボル1つを追加する。"
+ },
+ {
+  "cardId": "BSC23-X05",
+  "name": "［戦国艶姫］ブラックスター",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【チーム：レジェンドール】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「詩姫」を持つ自分のスピリット1体につき、自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を手札に戻す。\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、さらに、自分の手札にある、系統：「詩姫」を持つスピリットカード1枚を、コストを支払わずに召喚できる。"
+ }
+]

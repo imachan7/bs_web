@@ -1,0 +1,750 @@
+[
+ {
+  "cardId": "BS04-082",
+  "name": "侵されざる聖域",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nコスト8以上の自分のスピリットすべてに“【装甲：紫/緑/白/黄/青】このスピリットは、相手の紫/緑/白/黄/青のスピリット/ネクサス/マジックの効果を受けない”を与える。\nLv2\n自分のデッキは、相手のスピリット/ネクサス/マジックの効果では、ターンに5枚までしか破棄されない。",
+  "limitCount": 1
+ },
+ {
+  "cardId": "BS12-009",
+  "name": "ソードール",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 1,
+  "reduction": [
+   "purple",
+   "white"
+  ],
+  "family": [
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットの色とシンボルは白としても扱う。"
+ },
+ {
+  "cardId": "BS14-X01",
+  "name": "龍の覇王ジーク・ヤマト・フリード",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "覇皇",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   },
+   {
+    "level": 4,
+    "cores": 8,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\n自分のライフが3以下のとき、BP15000以下の相手のスピリット1体を破壊する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3･Lv4『このスピリットのアタック時』\n相手のスピリット1体を指定してアタックできる。\nLv3･Lv4『このスピリットのアタック時』\n自分のバーストをセットしているとき、このスピリットのBP以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BS22-010",
+  "name": "ボーン・ダイル",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のメインステップ』\nこのスピリットに白のシンボル2つを追加する。"
+ },
+ {
+  "cardId": "BS22-057",
+  "name": "スカル・ガルダ",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "white"
+  ],
+  "family": [
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\n自分はデッキから1枚ドローする。\n合体条件：コスト4以上",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "BS22-070",
+  "name": "水銀海に浮かぶ工場島",
+  "type": "nexus",
+  "colors": [
+   "white",
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "purple"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white",
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のターン』\n相手の効果で相手の手札が増えたとき、増えたカード1枚につき、相手は、相手の手札1枚を破棄する。\nLv2\n自分の紫/白のスピリットすべてに“【重装甲：紫/白】このスピリットは、相手の紫/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない”を与える。"
+ },
+ {
+  "cardId": "BS23-034",
+  "name": "ネガ・テュポーン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "purple"
+  ],
+  "family": [
+   "機獣",
+   "妖蛇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のネクサス3つを手札に戻す。\n【連鎖：条件《紫シンボル》】\n(自分の紫シンボルがあるとき、下の効果を続けて発揮する)\n[紫]：自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3『相手のアタックステップ』\n相手のスピリットがアタックしたとき、ボイドからコア1個を自分の紫のスピリットに置き、このスピリットは回復する。\nLv2･Lv3\nこのスピリットの色とシンボルは紫としても扱う。"
+ },
+ {
+  "cardId": "BS23-X04",
+  "name": "双銃機神ディルム・ダイナ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【重装甲：赤/緑/青】\nこのスピリットは、相手の赤/緑/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv1･Lv2･Lv3：フラッシュ『相手のアタックステップ』\n系統：「武装」を持つ自分のスピリット1体を疲労させることで、「ブロックされない」効果を持つ相手のスピリット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\n相手のバースト1つを破棄することで、自分のスピリット1体を回復させる。"
+ },
+ {
+  "cardId": "BS24-102",
+  "name": "デスマサカー",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 7,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "フラッシュ：\n疲労状態の相手のスピリット1体を破壊する。\n【連鎖：条件《白シンボル》】\n(自分の白シンボルがあるとき、下の効果を続けて発揮する)\n[白]：自分の紫のスピリット1体を回復させる。\n[白][白]：相手のバースト1つを破棄する。この効果は、メインステップで発揮しない。"
+ },
+ {
+  "cardId": "BS24-107",
+  "name": "ドリームネビュラ",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ：\n相手のスピリット1体を手札に戻す。\n【連鎖：条件《紫シンボル》】\n(自分の紫シンボルがあるとき、下の効果を続けて発揮する)\n[紫]：相手のスピリットのコア1個を相手のリザーブに置く。\n[紫][紫]：自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "P14-29",
+  "name": "バトルシップ・モア",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "ultimate"
+  ],
+  "family": [
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "U,P",
+  "limited": false,
+  "effect": "Lv1･Lv2\nお互いのデッキは破棄されない。\nLv1･Lv2『このスピリットのアタック時』\n相手のバースト1つを破棄する。\n自分のバーストをセットしているとき、さらに、コスト3以下の相手のスピリット1体を手札に戻す。"
+ },
+ {
+  "cardId": "SD06-016",
+  "name": "絶甲氷盾",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C,U",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\nボイドからコア1個を自分のライフに置く。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nこのバトルが終了したとき、アタックステップを終了する。"
+ },
+ {
+  "cardId": "SD32-001",
+  "name": "さまよう甲冑",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "white"
+  ],
+  "family": [
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nLv1･Lv2\nこのスピリットの色とシンボルは白としても扱う。"
+ },
+ {
+  "cardId": "SD32-002",
+  "name": "イチバンスピアー",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 2,
+  "reduction": [
+   "white",
+   "red",
+   "purple"
+  ],
+  "family": [
+   "機巧",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットの色とシンボルは赤としても扱う。\nLv1･Lv2\n自分の手札にあるカード名：「天魔王ゴッド・ゼクス」すべてをコスト6にする。\nLv2【超装甲：赤/白/青】\nこのスピリットは、相手の赤/白/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない。"
+ },
+ {
+  "cardId": "SD32-003",
+  "name": "機巧武者ジャコ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "red"
+  ],
+  "family": [
+   "機巧",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。\nこのスピリット以外の自分の赤のスピリットにソウルコアが置かれているとき、さらに、自分はデッキから1枚ドローする。\nLv1･Lv2\nこのスピリットの色とシンボルは赤としても扱う。"
+ },
+ {
+  "cardId": "SD32-004",
+  "name": "機巧武者イテカゼ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "red",
+   "purple"
+  ],
+  "family": [
+   "機巧",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【Sバースト：相手による自分のスピリット消滅/破壊後】\n相手のスピリット1体を手札に戻す。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3\nこのスピリットの色とシンボルは赤/紫としても扱う。\nLv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、色を2色以上持つ自分のスピリットすべてをBP+3000する。"
+ },
+ {
+  "cardId": "SD32-005",
+  "name": "折神アントラー",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "red",
+   "white"
+  ],
+  "family": [
+   "霊獣",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【合体時】『このスピリットのアタック時』\n相手のスピリットのコア1個を相手のリザーブに置く。\nその後、ボイドからコア1個を、ソウルコアが置かれている自分の白のスピリットに置く。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト4以上"
+ },
+ {
+  "cardId": "SD32-006",
+  "name": "朱に染まる六天城",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのネクサスの色とシンボルは紫としても扱う。\nLv2『自分のドローステップ』\nドローの枚数を+1枚する。\nドロー後、自分は手札1枚を破棄する。"
+ },
+ {
+  "cardId": "SD32-007",
+  "name": "魔王刃",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "red",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "U",
+  "limited": false,
+  "effect": "【Sバースト：相手のスピリットのアタック後】\n自分のシンボルの色1色につき、自分のスピリット1体を回復させる。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手のスピリット1体を手札に戻す。\n自分の赤/紫のスピリットにソウルコアが置かれているとき、さらに、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "SD32-X01",
+  "name": "黒皇武将ダークネス・グリフォン",
+  "type": "spirit",
+  "colors": [
+   "purple",
+   "white"
+  ],
+  "cost": 9,
+  "reduction": [
+   "purple",
+   "purple",
+   "white",
+   "white"
+  ],
+  "family": [
+   "機巧",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のシンボルの色1色につき、相手のスピリット/アルティメット1体を手札に戻す。\n召喚コストに[ソウルコア]を使用していたら、この効果で手札に戻した相手のスピリット/アルティメットのコアすべては、相手のリザーブではなくトラッシュに置かれる。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、疲労状態の相手のスピリット1体を破壊し、このスピリットは回復する。"
+ },
+ {
+  "cardId": "SD32-X02",
+  "name": "天魔王ゴッド・ゼクス",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "purple",
+   "purple",
+   "red",
+   "red"
+  ],
+  "family": [
+   "天魔王"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 18000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手のスピリット/マジックの効果を受けない。\n【六天連鎖：条件《シンボル3色》】\n自分のシンボルが3色以上ある間、相手のスピリット/アルティメットすべては回復できない。\nLv2･Lv3『自分のアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、自分の2色以上のスピリットがアタックしたとき、相手のスピリット/アルティメットのコア2個をトラッシュに置く。"
+ }
+]
