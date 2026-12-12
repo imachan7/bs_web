@@ -59,10 +59,11 @@ export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target:
     for (const effect of getCard(target.cardId).effects) {
         if (effect.kind !== "reviveOnDestroy" || effect.alsoOnReturn !== true || effect.scope !== "self") continue
         if (!effectActiveAtLevel(effect.levels, level)) continue
-        if (effect.cost?.discardUnderOne !== true) continue
-        if ((target.underCards?.length ?? 0) < 1) continue
+        // cost が無い形（PX13 共通）は無償で残る。discardUnderOne 以外のコスト形は戻しでは払えないので不発
+        if (effect.cost !== undefined && effect.cost.discardUnderOne !== true) continue
+        if (effect.cost?.discardUnderOne === true && (target.underCards?.length ?? 0) < 1) continue
         noteCoverage(effect, "reviveOnDestroy")
-        trashUnderCards(state, ownerPid, target, 1)
+        if (effect.cost?.discardUnderOne === true) trashUnderCards(state, ownerPid, target, 1)
         if ("rested" in effect.revived) target.isRested = effect.revived.rested
         const stayed = "rested" in effect.revived ? (effect.revived.rested ? "疲労" : "回復") + "状態でフィールドに残った" : "フィールドに残った"
         log(state, `${state.players[ownerPid].name}の${getCard(target.cardId).name}は、手札/デッキに戻る代わりに${stayed}。`)

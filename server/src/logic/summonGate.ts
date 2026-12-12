@@ -172,12 +172,13 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
 
     if (a.cause === "effect" && a.from === "trash" && trashFrozen(state)) return "トラッシュのカードは効果を受けない"
 
-    if (a.cause === "effect" && card.type === "brave") {
+    if (a.cause === "effect" && !a.paid && (card.type === "brave" || card.type === "spirit")) {
         for (const p of both) {
             for (const { effect } of globalConstraintsOf(state, p, "braveSummonNeedsCost", true)) {
                 if (effect.phase !== undefined && state.phase !== effect.phase) continue
+                if (!(effect.constraint.kinds ?? ["brave"]).includes(card.type)) continue
                 noteCoverage(effect, "globalConstraint")
-                return "コストを支払わなければブレイヴを召喚できません"
+                return card.type === "brave" ? "コストを支払わなければブレイヴを召喚できません" : "コストを支払わなければスピリットを召喚できません"
             }
         }
     }
