@@ -60,16 +60,20 @@ async function clickSel(doc, sel, wait = 650) {
   if (!el) throw new Error(`${sel} が見つからない`)
   el.click(); await sleep(wait)
 }
-// 手札のカードを選んで使う。スマホは欄のボタン（label）、PC はカードを押すだけ
+// 手札のカードを選んで使う。スマホは欄のボタン（label）、PC はカードを押すだけ（マジックは PC でも確認欄の「使う」を押す）
 async function play(c, cardId, label) {
   await clickSel(c.A, `#hand .card[data-card-id="${cardId}"]`)
-  if (isMobile(c)) await press(c.A, label)
+  if (label === "使用") {
+    await pressOpt(c.A, "使う")
+  } else if (isMobile(c)) {
+    await press(c.A, label)
+  }
 }
 // マジックランプ → メイン効果 → （開いた状態）
 async function lampToOpen(c) {
-  await play(c, LAMP, "使用")
-  await pressOpt(c.A, "この支払いで確定")
+  await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`)
   await press(c.A, "メイン効果を使う")
+  await pressOpt(c.A, "この支払いで確定")
 }
 // 効果による配置も、手札からと同じ支払いの画面（②置くコア）で開く
 async function lampToPay(c) {
@@ -103,8 +107,8 @@ const SCENES = [
     board: () => ({ me: base(), opp: base({ reserve: 3, hand: [LAMP], deck: [NEXUS, GRIP, GRIP, GRIP], field: { spirits: spirits(2, 0, 3), nexuses: [] } }) }),
     run: async (c) => { // B が打つ。B はスマホ幅なので手札を押して欄のボタン
       await clickSel(c.B, `#hand .card[data-card-id="${LAMP}"]`)
-      await press(c.B, "使用"); await pressOpt(c.B, "この支払いで確定")
-      await press(c.B, "メイン効果を使う"); await press(c.B, "燃えさかる戦場（ネクサス）")
+      await press(c.B, "メイン効果を使う"); await pressOpt(c.B, "この支払いで確定")
+      await press(c.B, "燃えさかる戦場（ネクサス）")
       await pressOpt(c.B, "決定"); await pressOpt(c.B, "この支払いで確定"); await sleep(800)
     },
   },
@@ -114,8 +118,8 @@ const SCENES = [
     board: () => ({ me: base(), opp: base({ hand: ["BS04-111", GRIP] }) }),
     run: async (c) => {
       await clickSel(c.B, '#hand .card[data-card-id="BS04-111"]')
-      await press(c.B, "使用")
-      for (const t of ["メイン", "この支払いで確定"]) await pressOpt(c.B, t)
+      await press(c.B, "メイン効果を使う")
+      await pressOpt(c.B, "この支払いで確定")
       await sleep(300)
       await press(c.B, "アタックステップへ")
     },
@@ -244,8 +248,9 @@ const SCENES = [
     id: "mill", name: "14b 相手のデッキを破棄した（マジックドリル）",
     board: () => ({ me: base({ hand: ["BS04-111", GRIP] }), opp: base() }),
     run: async (c) => {
-      await play(c, "BS04-111", "使用")
-      for (const t of ["メイン", "この支払いで確定"]) await pressOpt(c.A, t)
+      await clickSel(c.A, '#hand .card[data-card-id="BS04-111"]')
+      await press(c.A, "メイン効果を使う")
+      await pressOpt(c.A, "この支払いで確定")
       await sleep(1500) // 1枚ずつ並べ終わるのを待つ（欄は position: fixed で vis() に掛からない）
     },
   },
@@ -380,9 +385,8 @@ const SCENES = [
     }),
     run: async (c) => {
       await clickSel(c.B, '#hand .card[data-card-id="BS02-094"]')
-      await press(c.B, "使用")
+      await press(c.B, "メイン効果を使う")
       await pressOpt(c.B, "この支払いで確定")
-      await pressOpt(c.B, "メイン効果を使う")
       await waitSel(c.A, "#mat-reserve-self[data-corezone]")
       await clickSel(c.A, "#mat-reserve-self[data-corezone]", 800)
       await waitSel(c.A, "#mat-reserve-self[data-corezone]")
@@ -580,9 +584,8 @@ const SCENES = [
     }),
     run: async (c) => {
       await clickSel(c.B, '#hand .card[data-card-id="BS02-094"]')
-      await press(c.B, "使用")
+      await press(c.B, "メイン効果を使う")
       await pressOpt(c.B, "この支払いで確定")
-      await pressOpt(c.B, "メイン効果を使う")
       await waitSel(c.A, "#choice-options .core-spread")
       // 場を2回押して 2 / 2 にする（スピリット1回＋ネクサス1回）
       await clickSel(c.A, "#my-spirits .card", 800)
@@ -600,9 +603,8 @@ const SCENES = [
     }),
     run: async (c) => {
       await clickSel(c.B, '#hand .card[data-card-id="BS02-094"]')
-      await press(c.B, "使用")
+      await press(c.B, "メイン効果を使う")
       await pressOpt(c.B, "この支払いで確定")
-      await pressOpt(c.B, "メイン効果を使う")
       await waitSel(c.A, "#choice-options .core-spread")
       await clickSel(c.A, "#mat-reserve-self[data-corezone]", 800)
       await waitSel(c.A, "#choice-options .core-spread")
@@ -762,9 +764,9 @@ const SCENES = [
       const mo = new MutationObserver(check)
       mo.observe(zone, { childList: true, subtree: true, attributes: true })
       const iv = setInterval(check, 30)
-      await play(c, "BS18-075", "使用")
+      await clickSel(c.A, '#hand .card[data-card-id="BS18-075"]')
+      await press(c.A, "フラッシュ効果を使う", 250)
       await pressOpt(c.A, "この支払いで確定", 250)
-      await pressOpt(c.A, "フラッシュ効果を使う", 250)
       for (let t = 0; t < 120 && !done; t++) await sleep(50)
       mo.disconnect(); clearInterval(iv)
       if (moved !== null) throw new Error(`演出の途中で残りのカードが動いた: ${want} → ${moved}`)
@@ -1167,6 +1169,93 @@ const SCENES = [
       for (let t = 0; t < 4000 && !c.A.querySelector("#opp-burst .burst-slot"); t += 100) await sleep(100)
       await sleep(900)
       c.notes.push(rec3.stop("相手バーストセット"))
+    },
+  },
+  // マジック確認欄の静止画点検（フラッシュ専用マジックをクリックした直後）
+  {
+    id: "magicConfirm", name: "21a マジック使用の確認欄（フラッシュ専用）",
+    board: () => ({
+      me: base({ reserve: 6, hand: [BURST, "BS14-099", LAMP, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, `#hand .card[data-card-id="${BURST}"]`)
+      await find(c.A, "使う")
+      await find(c.A, "やめる")
+    },
+  },
+  // マジック確認欄（両持ち：メイン効果を使う／フラッシュ効果を使う／やめる を1回にまとめる）
+  {
+    id: "magicConfirmDual", name: "21b マジック使用の確認欄（メイン＋フラッシュ）",
+    board: () => ({
+      me: base({ reserve: 6, hand: [LAMP, BURST, "BS14-099", GRIP], deck: [NEXUS, GRIP, GRIP, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`)
+      await find(c.A, "メイン効果を使う")
+      await find(c.A, "フラッシュ効果を使う")
+      await find(c.A, "やめる")
+    },
+  },
+  // マジック確認欄の総合検証（フラッシュ専用・メイン専用・両持ち × やめる／使う ＋ 揺れ計測）
+  {
+    id: "motionMagicConfirm", name: "21c 揺れ計測：マジック確認欄（フラッシュ専用・メイン専用・両持ち）", motion: true,
+    board: () => ({
+      me: base({ reserve: 8, hand: [BURST, "BS14-099", LAMP, GRIP], deck: [NEXUS, GRIP, GRIP, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base({ field: { spirits: spirits(3), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const handCount = () => c.A.querySelectorAll("#hand .card").length
+      const boxSel = isMobile(c) ? "#card-dock-buttons button" : "#choice-options button"
+
+      // 1) フラッシュ専用：開く → やめる（何も起きない）
+      const rec1 = startLayoutRecorder(c.A)
+      await clickSel(c.A, `#hand .card[data-card-id="${BURST}"]`, 400)
+      await find(c.A, "使う", boxSel)
+      ;(await find(c.A, "やめる", boxSel)).click(); await sleep(400)
+      if (handCount() !== 4) throw new Error(`フラッシュ専用の「やめる」で手札が変わった: ${handCount()}`)
+      c.notes.push(rec1.stop("フラッシュ専用 確認→やめる"))
+
+      // 2) フラッシュ専用：開く → 使う → コスト支払い後に対象選択
+      await clickSel(c.A, `#hand .card[data-card-id="${BURST}"]`, 400)
+      ;(await find(c.A, "使う", boxSel)).click(); await sleep(400)
+      await pressOpt(c.A, "この支払いで確定", 400)
+      await waitSel(c.A, "#opp-spirits .card.targetable")
+      await clickSel(c.A, "#opp-spirits .card.targetable", 800)
+      if (handCount() !== 3) throw new Error(`フラッシュ専用の使用後に手札が減っていない: ${handCount()}`)
+
+      // 3) メイン専用：開く → やめる（何も起きない）
+      const rec2 = startLayoutRecorder(c.A)
+      await clickSel(c.A, '#hand .card[data-card-id="BS14-099"]', 400)
+      await find(c.A, "使う", boxSel)
+      ;(await find(c.A, "やめる", boxSel)).click(); await sleep(400)
+      if (handCount() !== 3) throw new Error(`メイン専用の「やめる」で手札が変わった: ${handCount()}`)
+      c.notes.push(rec2.stop("メイン専用 確認→やめる"))
+
+      // 4) メイン専用：開く → 使う → コスト支払い後に対象選択
+      await clickSel(c.A, '#hand .card[data-card-id="BS14-099"]', 400)
+      ;(await find(c.A, "使う", boxSel)).click(); await sleep(400)
+      await pressOpt(c.A, "この支払いで確定", 400)
+      await waitSel(c.A, "#my-spirits .card.targetable")
+      await clickSel(c.A, "#my-spirits .card.targetable", 800)
+      if (handCount() !== 2) throw new Error(`メイン専用の使用後に手札が減っていない: ${handCount()}`)
+
+      // 5) 両持ち（メイン＋フラッシュ）：1回の欄にまとまり「やめる」で何も起きない
+      const rec3 = startLayoutRecorder(c.A)
+      await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`, 400)
+      await find(c.A, "メイン効果を使う", boxSel)
+      await find(c.A, "フラッシュ効果を使う", boxSel)
+      ;(await find(c.A, "やめる", boxSel)).click(); await sleep(400)
+      if (handCount() !== 2) throw new Error(`両持ちの「やめる」で手札が変わった: ${handCount()}`)
+      c.notes.push(rec3.stop("両持ち 確認→やめる"))
+
+      // 6) 両持ち：メイン効果を使う → デッキオープンへ進む
+      await clickSel(c.A, `#hand .card[data-card-id="${LAMP}"]`, 400)
+      ;(await find(c.A, "メイン効果を使う", boxSel)).click(); await sleep(400)
+      await pressOpt(c.A, "この支払いで確定", 400)
+      await find(c.A, "燃えさかる戦場（ネクサス）")
+      c.notes.push("全3種（フラッシュ専用・メイン専用・両持ち）の「やめる」／「使う」を確認済み")
     },
   },
 ]
