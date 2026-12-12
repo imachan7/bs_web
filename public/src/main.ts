@@ -507,6 +507,27 @@ async function refreshLobby(): Promise<void> {
     }
 }
 
+const ONLINE_POLL_MS = 30_000
+let onlineTimer: ReturnType<typeof setInterval> | undefined
+
+async function refreshOnline(): Promise<void> {
+    const el = document.getElementById("online-count")
+    if (!el) return
+    try {
+        const res = await fetch("/api/online")
+        if (!res.ok) throw new Error("not ok")
+        const data = (await res.json()) as { count?: unknown }
+        if (typeof data.count === "number") {
+            el.textContent = `オンライン ${data.count}`
+            el.classList.remove("hidden")
+            return
+        }
+    } catch {
+        // 取れなかったときは出さない
+    }
+    el.classList.add("hidden")
+}
+
 function syncLobbyPolling(): void {
     const active = document.visibilityState === "visible" && !byId("lobby").classList.contains("hidden")
     if (active && lobbyTimer === undefined) {
@@ -518,6 +539,16 @@ function syncLobbyPolling(): void {
     } else if (!active && lobbyTimer !== undefined) {
         clearInterval(lobbyTimer)
         lobbyTimer = undefined
+    }
+    if (active && onlineTimer === undefined) {
+        void refreshOnline()
+        onlineTimer = setInterval(() => {
+            if (byId("lobby").classList.contains("hidden")) return syncLobbyPolling()
+            void refreshOnline()
+        }, ONLINE_POLL_MS)
+    } else if (!active && onlineTimer !== undefined) {
+        clearInterval(onlineTimer)
+        onlineTimer = undefined
     }
 }
 
@@ -565,6 +596,10 @@ onGame("errorMessage", (message: string) => {
     if (joinMode === "ai") aiPacer.clearOwnAction()
     lastErrorText = message
     ui.coreSpreadAuto = false // spread の自動送信がエラーで止まったら、ドックを操作できる状態に戻す（#927）
+    ui.magicTiming = null
+    // 送信時に ui.magicConfirm や ui.paying を消して state 待ちにした操作がエラーで却下されたとき、
+    // 画面に残った確認欄・支払いシートを消して元の操作状態へ戻す
+    if (view) rerender()
     showToast(message)
 })
 

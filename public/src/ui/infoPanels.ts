@@ -1,5 +1,6 @@
 // 情報欄・バースト欄・バトル欄の表示
 import { coreIcon } from "./coreIcon"
+import { deferredStatOffset } from "./deferredStats"
 import { renderMat } from "./mat"
 import { attachCardArt } from "../cardArt"
 import { markMillCount, refreshMillTexts } from "./millCount"
@@ -138,12 +139,14 @@ export function renderInfo(
     const myChoiceCandidates = view.pendingChoice?.pid === view.you ? (view.pendingChoice.candidates ?? []) : []
     const zoneChoice = (zone: "reserve" | "trash"): string | undefined =>
         myChoiceCandidates.includes(coreZoneChoiceId(zone, pid)) ? coreZoneChoiceId(zone, pid) : undefined
+    // 演出キュー待ちのライフ減少がある間は減る前の値で出す（#1114）
+    const displayLife = p.life + deferredStatOffset(pid, "life")
     // ライフダメージのGameEventがあれば演出用クラスを付与（一過性のアニメーションなので毎描画で再生されるだけでよい）
     const items: [string, string][] = [
         // 名前だけ出す。「あなた:」「相手:」は場の位置と枠の色で分かる（2026-11-25 ユーザー指摘）
         ["player-name", p.name],
         // 「⏵ターン中」は出さない。上の行の「ターンN（あなた／相手）」と場の枠の色で分かり、同じことの二重だった（2026-11-25 ユーザー指摘で PC も外した）
-        ["life" + (lifeDamaged ? " life-changed" : ""), `❤ ${p.life}`],
+        ["life" + (lifeDamaged ? " life-changed" : ""), `❤ ${displayLife}`],
         // ソウルコアはコア数値に含まれない（docs/design/SOULCORE.md 案A-outside）。
         // 案B-inside: 数値には最初から[ソウルコア]が含まれる（2026-10-06 ユーザー確定）。所在は別項目で特定する
         ["reserve", `リザーブ ${p.reserve}`],
