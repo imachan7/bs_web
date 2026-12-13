@@ -344,8 +344,12 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const causeInfo3 = killerInfo ? { ...causeInfo2, ...killerInfo } : causeInfo2
             const causeInfo4 = paidSoulInfo ? { ...causeInfo3, ...paidSoulInfo } : causeInfo3
             const causeInfo = soulPlacedInfo ? { ...causeInfo4, ...soulPlacedInfo } : causeInfo4
+            if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
+                const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
+                s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }
+            }
             fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
-                partnerId ?? s.players.p2.field.spirits[0]?.instanceId, undefined, causeInfo)
+                partnerId ?? s.players.p2.field.spirits[0]?.instanceId, event === "opponentHandAdded" ? 1 : undefined, causeInfo)
             // 選択待ちは先頭で解消する
             for (let i = 0; i < 20 && s.pendingChoice; i++) {
                 const pc = s.pendingChoice
