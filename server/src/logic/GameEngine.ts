@@ -76,6 +76,7 @@ import {
     noteHeldKeyword,
     battlers,
     mandatoryAttackTargets,
+    blockersMustBeRestedActive,
 } from "../../../shared/rules"
 import {
     placeBurst,
@@ -1586,6 +1587,16 @@ function exhaustDeclaredBlocker(
     withKyoshu: boolean,
 ): boolean {
     const attackerPid = opponentOf(defenderPid)
+    // ブロックのルール変更（blockersMustBeRested。BS32-018-2、Q5392）：疲労状態でブロックしたスピリットは、
+    // 疲労させる代わりに回復する。ルール変更なので耐性（装甲・効果を受けない）は見ない。
+    // 回復は唯一の入口 refreshSpirit を通す（重疲労は疲労へ1段戻るだけ、回復を止める印もその判定どおり）
+    if (blocker.isRested && blockersMustBeRestedActive(state, defenderPid, blocker, attackerPid, attacker)) {
+        refreshSpirit(state, defenderPid, blocker, "spirit")
+        if (withKyoshu && hasKyoshuOnBlock(state, defenderPid)) {
+            resolveAction(state, defenderPid, blocker, KYOSHU_PAY)
+        }
+        return false
+    }
     // 発生源つきで取るのは、「ターンに1回」を**ネクサス1枚ごと**に数えるため（下記）
     const matched = activeConstraintsWithSource(state, defenderPid, blocker).filter(
         ({ constraint: c }) => c.type === "noRestWhenBlocking" && matchesTarget(state, attackerPid, attacker, resolveSelfRelative(c.filter, blocker)),

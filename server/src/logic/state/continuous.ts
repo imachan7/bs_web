@@ -9,6 +9,7 @@ import { currentLevel, findInstanceAnywhere, getCard, opponentOf, rawLevel } fro
 import { ownFieldSymbolColors } from "../../../../shared/cost"
 import { combinedGateOk, effectActiveOnBoard, entryActive } from "../../../../shared/rules/effectStop"
 import { continuousEffectReaches } from "../../../../shared/rules/resistance"
+import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
 import { matchesPick } from "../actions/revealAction"
 import {
@@ -563,9 +564,21 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // 加算は重ねられる（同名を2体並べたら+2）。維持コア割れの掃除は
                     // GameEngine.handleAction の事後フック（sweepLevelCostDepletion）が行う
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    // 相手側へ当てる加算は装甲などで防げる（Q5469。BS32-X02-2）。発生源の種別はカードの種別そのまま渡す
+                    // （「スピリットの効果を受けない」等の種別で結果が変わる耐性のため）。ownAll には付けない
+                    const reaches = (targetPid: PlayerId, target: typeof source): boolean =>
+                        effect.target === "ownAll" ||
+                        continuousEffectReaches(state, targetPid, target, {
+                            pid,
+                            type: getCard(source.cardId).type,
+                            colors: instColors(source),
+                            instanceId: source.instanceId,
+                        })
                     if (effect.target === "opponentNexusesAll") {
                         // BS15-015吸血令嬢エサルフリーダ：相手のネクサスすべての「Lvコスト」を+amount
                         for (const nexus of state.players[opponentOf(pid)].field.nexuses) {
+                            if (!levelCostModCostIn(effect.costIn, instAllCosts(nexus))) continue
+                            if (!reaches(opponentOf(pid), nexus)) continue
                             noteCoverage(effect, "levelCostMod")
                             nexus.levelCostBonusContinuous = (nexus.levelCostBonusContinuous ?? 0) + (effect.amount ?? 0)
                         }
@@ -576,6 +589,9 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         // familyFilter（F7）：系統を持つスピリットだけ。field.spirits だけを走査するので
                         // アルティメットには効かない（「スピリット」と書かれている。ULTIMATE_PLAN B1）
                         if (effect.familyFilter && !matchesFamilyFilter(state, targetPid, spirit, effect.familyFilter)) continue
+                        // costIn（BS32-X02-2）：場の個体は「コストとしても扱う」・合体ブレイヴ分を含む instAllCosts で見る
+                        if (!levelCostModCostIn(effect.costIn, instAllCosts(spirit))) continue
+                        if (!reaches(targetPid, spirit)) continue
                         noteCoverage(effect, "levelCostMod")
                         if (effect.amount !== undefined) {
                             spirit.levelCostBonusContinuous =
