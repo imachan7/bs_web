@@ -133,12 +133,12 @@ console.log("=== D. moveSoulCore ===")
     assert(s.players.p1.soulCore?.zone === "trash" && s.players.p1.hand.length === 1, "pay の cost としてトラッシュへ置いて引く")
     resolveAction(s, "p1", me, { type: "moveSoulCore", from: "trash", to: "instance", target: "self" } as never)
     assert(s.players.p1.soulCore?.zone === "instance" && me.cores === 4, "トラッシュから自身の上へ置く")
-    // デメリット：維持コアちょうどで自身のソウルコアを払うと消滅するので払えない
+    // 維持コアちょうどで自身のソウルコアを払うと、消滅しながら発揮できる（ルールマニュアル Ver.17.0・Q952。2026-12-13 に逆の期待値から直した）
     const s2 = game("1359d2")
     const me2 = put(s2, "p1", VANILLA, 0)
     moveSoulCore(s2.players.p1, { zone: "instance", instanceId: me2.instanceId })
     resolveAction(s2, "p1", me2, { type: "pay", cost: { type: "moveSoulCore", from: "self", to: "trash" }, then: { type: "draw", count: 1 } } as never)
-    assert(s2.players.p1.hand.length === 0 && s2.players.p1.soulCore?.zone === "instance", "消滅する支払いはできない")
+    assert(s2.players.p1.hand.length === 1 && s2.players.p1.soulCore?.zone === "trash" && s2.players.p1.field.spirits.length === 0, "消滅しながら払って発揮できる")
     // 「コア2個か、ソウルコア1個」は chooseActionMode で並べる
     const s3 = game("1359d3", true)
     const me3 = put(s3, "p1", VANILLA, 3)

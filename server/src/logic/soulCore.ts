@@ -41,7 +41,6 @@ export function moveSoulCoreAllowed(
     from: "reserve" | "trash" | "self" | "field" | undefined,
     to: "reserve" | "trash" | "instance",
     selfId: string | undefined,
-    self?: CardInstance | null,
 ): boolean {
     if (soul === null) return false
     if (from === "reserve" && soul.zone !== "reserve") return false
@@ -49,10 +48,6 @@ export function moveSoulCoreAllowed(
     if (from === "field" && soul.zone !== "instance") return false
     if (from === "self" && !(soul.zone === "instance" && soul.instanceId === selfId)) return false
     if (to !== "instance" && soul.zone === to) return false
-    // デメリットルール（SOULCORE.md §1）: ソウルコアを動かすことで発揮したスピリット自身が
-    // 消滅するなら発揮できない（行き先が自身の上に戻る場合を除く。to:"instance" は
-    // ハンドラが行き先を決めるため、ここでは保守的に見る）
-    if (self && soul.zone === "instance" && soul.instanceId === self.instanceId && self.cores - 1 < instMinLevelCores(self)) return false
     return true
 }
 

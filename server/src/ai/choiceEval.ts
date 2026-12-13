@@ -6,6 +6,7 @@ import {
     currentLevel,
     instHasTriggerEffect,
     instanceSymbolCount,
+    instMinLevelCores,
 } from "../../../shared/rules"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { anyNode, burstRank, fieldEffectTags } from "./moveTags"
@@ -202,6 +203,10 @@ function confirmIsSelfHarmful(view: GameView, me: PlayerId, choice: PendingChoic
     })
     if (ownDraw > 0 && (mine.deckCount <= 2 || mine.deckCount <= ownDraw)) return true
 
+    // ソウルコアを置くと自身が消滅する払い方は、得かどうかを読めないので使わない（ルール上は発揮できる。SOULCORE.md §1）
+    const soul = view.players[me].soulCore
+    const carrier = soul?.zone === "instance" ? battlers(view.players[me]).find((b) => b.instanceId === soul.instanceId) : undefined
+    if (carrier && carrier.cores - 1 < instMinLevelCores(carrier) && anyNode(act, (x) => x.type === "pay" && x.cost.type === "moveSoulCore")) return true
     let mutualHarm = false
     anyNode(act, (x) => {
         if (x.type === "mutualDestroyChoice" || (x.type === "destroy" && x.side === "both")) {
