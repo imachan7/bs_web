@@ -4,6 +4,7 @@ import type { Color, EffectAction, TargetFilter } from "../../type"
 import { log, getCard } from "../GameState"
 import { recordMoved } from "../record"
 import { matchesPick } from "./revealAction"
+import { zoneCardCostAs } from "../../../../shared/cost"
 import { requestCardChoice } from "../targeting"
 
 // revealOpponentBurst の then の中にある colorNotInRevealed の印を、オープンしたカードの色で置き換える／外す。
@@ -110,7 +111,7 @@ const revealHandCardHandler: ActionHandler<"revealHandCard"> = (ctx, action) => 
         reveal(chosenCardIndex)
         return
     }
-    const indices = hand.flatMap((id, i) => (matchesPick(id, action.pick, undefined, ctx.sourceCardId) ? [i] : []))
+    const indices = hand.flatMap((id, i) => (matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), ctx.sourceCardId) ? [i] : []))
     if (indices.length === 0) {
         log(state, `${sourceName}：見せられる手札がなかった。`)
         return

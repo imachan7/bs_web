@@ -17,7 +17,7 @@ import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { battlers, effectActiveAtLevel, effectSources, noteHeldKeyword } from "../../../../shared/rules"
 import { trashCardEffectsDisabled } from "../../../../shared/rules/constraints"
 import { noteCoverage } from "../../../../shared/coverage"
-import { trashCardCostAs } from "../../../../shared/cost"
+import { trashCardCostAs, zoneCardCostAs } from "../../../../shared/cost"
 
 const SHORAI_LABEL = "発動する"
 const ZONE_HAND = "手札から"
@@ -50,7 +50,7 @@ function shoraiHandCandidates(state: GameState, pid: PlayerId, inst: CardInstanc
         .map((cardId, index) => ({ cardId, index }))
         .filter(({ cardId }) => {
             const card = getCard(cardId)
-            return isSpiritCardInHand(state, pid, cardId, true) && costs.includes(card.cost) && card.family.some((f) => selfFamily.includes(f))
+            return isSpiritCardInHand(state, pid, cardId, true) && costs.includes(zoneCardCostAs(state, pid, card, "hand") ?? card.cost) && card.family.some((f) => selfFamily.includes(f))
         })
         .map(({ index }) => index)
 }
@@ -151,8 +151,8 @@ function resolveShorai(state: GameState, pid: PlayerId, inst: CardInstance, cost
 function summonShoraiCard(state: GameState, pid: PlayerId, inst: CardInstance, mode: "battleEnd" | "destroyed", handIndex: number, zone: "hand" | "trash" = "hand"): void {
     const player = state.players[pid]
     const shoraiCard = getCard((zone === "hand" ? player.hand : player.trashCards)[handIndex]!)
-    // F6：トラッシュから招雷したカードのコストはトラッシュにある間の置換で見る
-    const remaining = mode === "battleEnd" ? shoraiRemainingCosts(inst, shoraiCostsOf(inst) ?? [], zone === "trash" ? trashCardCostAs(state, pid, shoraiCard) ?? shoraiCard.cost : shoraiCard.cost) : []
+    // 招雷したカードのコストは、いた場所（手札／トラッシュ）にある間の置換で見る
+    const remaining = mode === "battleEnd" ? shoraiRemainingCosts(inst, shoraiCostsOf(inst) ?? [], zoneCardCostAs(state, pid, shoraiCard, zone) ?? shoraiCard.cost) : []
     // 召喚の成否は手札の枚数では分からない（082-1 のトラッシュ誘発が召喚の解決中にカードを手札へ戻す）。
     // 【招雷】の由来が付いた新しい個体が場に出たかで見る（バトラーはスピリット＋アルティメット。BS29-054 はアルティメットを招雷召喚する）
     const beforeIds = new Set(battlers(player).map((i) => i.instanceId))

@@ -21,7 +21,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { bravesOf, currentLevel, battlers, matchesFamilyFilter } from "../../../shared/rules"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { ownSummonedHandItems } from "./removal"
-import { effectiveCost } from "../../../shared/cost"
+import { effectiveCost, zoneCardCostAs } from "../../../shared/cost"
 import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
 import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
 import { isSpiritCard, matchesPick } from "./actions/revealAction"
@@ -666,12 +666,14 @@ export function summonFromHandFreeCandidateMatches(
     }
     // costFilter：数値指定時はコストが完全一致するもののみ（BS05シーサーズ：コスト2）。
     // {max,min}指定時は範囲一致（BS06リクラメーション：コスト4以下）
+    // 手札にある間のコスト置換（zoneCardCostAs）で候補判定を見る（トラッシュは既存経路のまま）
+    const candidateCost = zone === "hand" ? zoneCardCostAs(state, owner, candidate, "hand") ?? candidate.cost : candidate.cost
     if (action.costFilter !== undefined) {
         const costFilter = action.costFilter
         const ok = (cost: number): boolean => (typeof costFilter === "number" ? cost === costFilter : matchesCostFilter(cost, costFilter))
         // 26系X06「手札のこのカードは、自分が【Fチェンジ】を発揮する時、自分か相手のライフがN以下なら、コストMにできる」
         const asCost = action.summonedBy === "fchange" ? fchangeCostAs(state, owner, candidateId) : undefined
-        if (!ok(candidate.cost) && (asCost === undefined || !ok(asCost))) return false
+        if (!ok(candidateCost) && (asCost === undefined || !ok(asCost))) return false
     }
     // symbolCount：手札のカードの印刷シンボル数がちょうど一致するもののみ
     if (action.symbolCount !== undefined && candidate.symbol.length !== action.symbolCount) return false
@@ -682,11 +684,11 @@ export function summonFromHandFreeCandidateMatches(
     // nameExcludesSelf（26系【Fチェンジ】の「異なるカード名」）：発生源自身のカード名を含む＝同じカード名のものを候補から外す
     if (action.nameExcludesSelf === true && self && candidate.name.includes(getCard(self.cardId).name)) return false
     // maxCostFromOwnTrashCores：コスト上限が「自分のトラッシュにあるコアの数」（BS02ディバインウィンド）
-    if (action.maxCostFromOwnTrashCores && candidate.cost > player.trashCores) return false
+    if (action.maxCostFromOwnTrashCores && candidateCost > player.trashCores) return false
     // keywordFilter：このキーワードエントリを静的に持つカードのみ（summonFromTrashFreeと同型。BS08雷帝竜騎レイブリッツ＝転召持ち）
     if (action.keywordFilter !== undefined && !hasKeyword(candidateId, action.keywordFilter)) return false
     // pick（F26）：候補を CardPick でさらに絞る。判定は moveCards と同じ matchesPick（チーム・【歌】の typeTag 等）
-    if (action.pick !== undefined && !matchesPick(candidateId, action.pick, undefined, self?.cardId, state, owner)) return false
+    if (action.pick !== undefined && !matchesPick(candidateId, action.pick, zone === "hand" ? candidateCost : undefined, self?.cardId, state, owner)) return false
     // payCost：通常の召喚コストを支払う効果では、払えないカードは最初から候補にしない
     // （選ばせてから「払えなかった」で不発にすると、ターンに1回の権利だけ失う）。
     // **リザーブだけでなくフィールドのコアも支払いに使える**（通常の召喚と同じ。paySources）。

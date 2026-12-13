@@ -4,6 +4,7 @@ import { getCard, log, pushResumeFrames } from "../GameState"
 import { requestActivationConfirm, requestCardChoice } from "../targeting"
 import { activateBurstCard, declareDiscardedBurst } from "../keywords/burst"
 import { matchesPick } from "./revealAction"
+import { zoneCardCostAs } from "../../../../shared/cost"
 import type { EffectDef, GameState } from "../../type"
 
 const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnoringCondition"> = (ctx, action) => {
@@ -55,7 +56,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
     if (action.from === "hand") {
         const player = state.players[owner]
         // 手札の候補＝バースト効果を持ち、filter（色など）に合うカード
-        const isMatch = (cardId: string): boolean => getCard(cardId).effects.some((e) => e.kind === "burst") && matchesPick(cardId, { ...action.filter, hasBurst: true })
+        const isMatch = (cardId: string): boolean => getCard(cardId).effects.some((e) => e.kind === "burst") && matchesPick(cardId, { ...action.filter, hasBurst: true }, zoneCardCostAs(state, owner, getCard(cardId), "hand"))
         const indices: number[] = []
         for (let i = 0; i < player.hand.length; i++) if (isMatch(player.hand[i]!)) indices.push(i)
         if (indices.length === 0) {

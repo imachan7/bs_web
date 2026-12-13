@@ -31,6 +31,7 @@ import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
+import { matchesPick } from "./actions/revealAction"
 import { separateBravesLostCondition, separateBravesOverLimit } from "./braveConditionGate"
 import { currentRecordScope, recordDestroyedCount, recordLeftCombined, recordLeftCost } from "./record"
 import { isOnceNameUsed } from "./oncePerTurn"
@@ -1175,12 +1176,12 @@ export function uTriggerGuardedHandItems(state: GameState, pid: PlayerId): Field
 // fieldEvent opponentDeckMilled の extraItems として、破棄を起こした側の誘発と同じ列に混ぜる
 export function deckMillHandItems(state: GameState, pid: PlayerId, milledCardIds: string[]): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
-    const hasMagic = milledCardIds.some((id) => getCard(id).type === "magic")
     for (const cardId of state.players[pid].hand) {
         if (zoneSpiritEffectsDisabled(state, cardId)) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnOwnDeckMill")
         if (!effect || effect.kind !== "freeSummonFromHandOnOwnDeckMill") continue
-        if (effect.magicOnly && !hasMagic) continue
+        // F22：破棄されたカードの絞り込みは印刷だけで判定する（バースト効果の有無も印刷で決まる）
+        if (effect.milledPick !== undefined && !milledCardIds.some((id) => matchesPick(id, effect.milledPick))) continue
         noteCoverage(effect, "freeSummonFromHandOnOwnDeckMill")
         items.push({
             key: `handFreeSummonOnDeckMill:${pid}:${cardId}`,

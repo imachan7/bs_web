@@ -648,15 +648,16 @@ function costSetSelfConditionMet(
     return true
 }
 
-// F6（BS31-020-1）：pid のトラッシュにあるカードのコスト置換値（kind:"costMod" mode:"set"
-// zones に "trash" を含むもの）。「トラッシュにある〜はコストNとして扱う」は召喚コストだけでなく
-// コストを見る判定すべてに効く（2026-12-13 確定）ので、トラッシュのカードのコストを読む側は
-// すべてここを通す。場の発生源から系統などで絞ったすべてと、自身形（scope:"self"。u07）の
-// 両方をここで読む。競合は「後から発揮した効果が優先」（Q5279・Q5280）：自身形はカードが
-// トラッシュに入った時点でかかり始め、場の形は発生源が有効になった時点と入った時点の遅い方
-// なので、場の形が必ず後か同時。よって場の形があればそれを使い、無ければ自身形を使う
-// （#1138 承認）。同時の場合のターンプレイヤー選択（Q5280）は未対応で場の形を採る（既知の制限）
-export function trashCardCostAs(board: Board, pid: PlayerId, cardData: CardData): number | undefined {
+// F6（BS31-020-1）・BS31-095-2：pid の zone（手札／トラッシュ）にあるカードのコスト置換値
+// （kind:"costMod" mode:"set" zones にそのゾーンを含むもの）。「（手札／トラッシュ）にある〜は
+// コストNとして扱う」は召喚コストだけでなく、その場所にある間のコストを見る判定すべてに効く
+// （2026-12-13 確定）ので、その場所のカードのコストを読む側はすべてここを通す。場の発生源から
+// 系統などで絞ったすべてと、自身形（scope:"self"。u07）の両方をここで読む。競合は「後から
+// 発揮した効果が優先」（Q5279・Q5280）：自身形はカードがその場所に入った時点でかかり始め、
+// 場の形は発生源が有効になった時点と入った時点の遅い方なので、場の形が必ず後か同時。よって
+// 場の形があればそれを使い、無ければ自身形を使う（#1138 承認）。同時の場合のターンプレイヤー
+// 選択（Q5280）は未対応で場の形を採る（既知の制限）
+export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, zone: "hand" | "trash"): number | undefined {
     let selfResult: number | undefined
     let fieldResult: number | undefined
     const takeSelf = (v: number): void => {
@@ -667,7 +668,7 @@ export function trashCardCostAs(board: Board, pid: PlayerId, cardData: CardData)
     }
     for (const effect of cardData.effects) {
         if (effect.kind !== "costMod" || effect.mode !== "set" || effect.scope !== "self") continue
-        if (!effect.zones?.includes("trash")) continue
+        if (!effect.zones?.includes(zone)) continue
         if (zoneSpiritEffectsDisabled(board, cardData.cardId)) continue
         if (effect.phaseTurn !== undefined && !inPhaseTurn(board, pid, effect.phaseTurn)) continue
         if (!costSetSelfConditionMet(board, pid, effect)) continue
@@ -678,7 +679,7 @@ export function trashCardCostAs(board: Board, pid: PlayerId, cardData: CardData)
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "costMod" || effect.mode !== "set" || effect.scope === "self") continue
-            if (!effect.zones?.includes("trash")) continue
+            if (!effect.zones?.includes(zone)) continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
             if (effect.condition !== undefined && "ownBurstSet" in effect.condition) {
@@ -693,7 +694,7 @@ export function trashCardCostAs(board: Board, pid: PlayerId, cardData: CardData)
             }
             if (effect.keywordFilter !== undefined && !hasKeyword(cardData.cardId, effect.keywordFilter)) continue
             if (effect.colorFilter !== undefined && !cardData.colors.includes(effect.colorFilter)) continue
-            if (effect.fromHandOnly) continue
+            if (effect.fromHandOnly && zone !== "hand") continue
             if (effect.costFilter !== undefined && !matchesCostFilter(cardData.cost, effect.costFilter)) continue
             if (effect.nameContains !== undefined && !cardData.name.includes(effect.nameContains)) continue
             if (effect.cardTypeFilter !== undefined && cardData.type !== effect.cardTypeFilter) continue
@@ -702,6 +703,10 @@ export function trashCardCostAs(board: Board, pid: PlayerId, cardData: CardData)
         }
     }
     return fieldResult ?? selfResult
+}
+
+export function trashCardCostAs(board: Board, pid: PlayerId, cardData: CardData): number | undefined {
+    return zoneCardCostAs(board, pid, cardData, "trash")
 }
 
 // F8（BS31-088-2・BS31-101-2）：「コストの支払いに[ソウルコア]を使用することで／使用していたら」
@@ -749,9 +754,10 @@ export function costSetOverride(
         if (zoneSpiritEffectsDisabled(board, cardData.cardId)) continue
         // scope:"self" の効果文は通常「手札にあるこのカード」で、トラッシュ・デッキ・バーストからの召喚には効かない。
         // anyZone（BSC17-X02-2「このアルティメットカードは、召喚するときコスト5として扱う」）だけはゾーンを問わない。
-        // zones 指定はそのゾーンにある間だけ（F6 の zones:["trash"] 自身形は trashCardCostAs が読むのでここでは読まない）
+        // zones 指定はそのゾーンにある間だけ。手札／トラッシュの分は zoneCardCostAs が読んで
+        // 最後に合流させるので、ここではデッキ出どころの分だけ読む
         if (effect.zones !== undefined) {
-            if (zone === "trash" || zone === "other" || !effect.zones.includes(zone)) continue
+            if (zone !== "deck" || !effect.zones.includes(zone)) continue
         } else if (zone !== "hand" && effect.anyZone !== true) continue
         if (!costSetSelfConditionMet(board, pid, effect)) continue
         noteCoverage(effect, "costMod")
@@ -796,9 +802,10 @@ export function costSetOverride(
             if (effect.colorFilter !== undefined && !cardData.colors.includes(effect.colorFilter)) continue
             if (effect.fromHandOnly && !fromHand) continue
             // F2（BS30-005-1）：zones の絞り。出どころ（手札／デッキ／トラッシュ／それ以外）と照らす。
-            // zones に "trash" を含むものは trashCardCostAs が読むので、トラッシュ出どころではここで読まない（F6）
+            // 手札／トラッシュの分は zoneCardCostAs が読んで最後に合流させるので、ここでは
+            // デッキ出どころの分だけ読む
             if (effect.zones !== undefined) {
-                if (zone === "trash" || zone === "other" || !effect.zones.includes(zone)) continue
+                if (zone !== "deck" || !effect.zones.includes(zone)) continue
             }
             if (effect.costFilter !== undefined && !matchesCostFilter(cardData.cost, effect.costFilter)) continue
             // BS07女帝ペンプレスLv2-3：手札のカード名に「ペンタン」を含むスピリットカードのみ
@@ -813,11 +820,11 @@ export function costSetOverride(
             if (result === undefined || setTo < result) result = setTo
         }
     }
-    // F6：トラッシュから出すときは、トラッシュにある間の置換も総コスト決定に合流する
+    // 手札／トラッシュから出すときは、その場所にある間の置換も総コスト決定に合流する
     // （置換後の値からさらに軽減できる既存の順序のまま）
-    if (origin === "trash") {
-        const asTrash = trashCardCostAs(board, pid, cardData)
-        if (asTrash !== undefined && (result === undefined || asTrash < result)) result = asTrash
+    if (zone === "hand" || zone === "trash") {
+        const asZone = zoneCardCostAs(board, pid, cardData, zone)
+        if (asZone !== undefined && (result === undefined || asZone < result)) result = asZone
     }
     return result
 }
