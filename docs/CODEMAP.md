@@ -1586,6 +1586,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `wouldDeplete`（fn）：上の state + ownerPid 版（呼び出し側が pid しか持っていない場面で使う）
 - `soulCoreLeavesField`（fn）：個体が場を離れるときのソウルコア退避（破壊・消滅・手札/デッキへ戻る・バーストへ）。
 - `soulCoreInclusionDecision`（fn）：段4（§1.3・2026-10-05 ユーザー確定「文言の有無にかかわらず一律に聞く」）:
+- `decksUseSoulCore`（fn）：2026-12-13 ユーザー決定：どちらかのデッキに効果文に「ソウルコア」を含むカードが1枚でもあれば、
 
 ## server/src/logic/soulCorePlaced.ts
 
