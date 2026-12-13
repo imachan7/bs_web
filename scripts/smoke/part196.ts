@@ -7,7 +7,7 @@
 // ここでは付与元と付与先を並べ、**付与前には起きず、付与後には起きる**ことを盤面の変化で確かめる。
 // 付与される action は draw / selfBuff / exhaust など様々なので、
 // 「何が起きるか」ではなく「**付与によって盤面が動くこと**」を共通の物差しにしている。
-import { assert, createGame, createInstance, effectiveBp, refreshLevelAsOverrides, runTurnStart } from "./helpers"
+import { assert, createGame, createInstance, effectiveBp, enableSoulCore, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { fireTrigger, resolveAction, spiritHasKeyword } from "../../server/src/logic/EffectModules"
 import type { Color } from "../../server/src/type"
@@ -198,7 +198,7 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             const foeId = granted?.["condition"] !== undefined ? s.players.p2.field.spirits[0]?.instanceId : undefined
             // onDestroy の付与（BS14-032）は、破壊時点で決めた「アタッカーだったか」を引数で運ぶ。
             // この総当たりの作ったバトルでは付与先がアタッカーなので、真を渡す
-            const wasAttacker = trigger === "onDestroy" && s.battle?.attackerInstanceId === target.instanceId
+            const wasAttacker = (trigger === "onDestroy" || trigger === "onBattleEnd") && s.battle?.attackerInstanceId === target.instanceId
             // 『相手によるこのスピリットの破壊時』の付与（BS30-028-1）は、破壊時点で決めた
             // 「相手によって破壊されたか」を引数で運ぶ。この場面では相手による破壊として真を渡す
             const byOpponent = granted?.["condition"] === "selfDestroyedByOpponent" ? true : undefined
@@ -224,7 +224,12 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             } else if (src.type === "nexus") {
                 putNexus(s, "p1", src, coresFor(src, level))
             } else {
-                put(s, "p1", src, coresFor(src, level))
+                const srcInst = put(s, "p1", src, coresFor(src, level))
+                // 「[ソウルコア]が置かれている間」の付与（BS31-044-2）は、付与元にソウルコアを置く
+                if ((entry["condition"] as Record<string, unknown> | undefined)?.["selfHasSoulCore"] === true) {
+                    enableSoulCore(s)
+                    s.players.p1.soulCore = { zone: "instance", instanceId: srcInst.instanceId }
+                }
             }
             refreshLevelAsOverrides(s)
             const beforeGrant = snapshot(s)
