@@ -1748,6 +1748,21 @@ export function mustAttackOnceBlocksEnd(board: Board, pid: PlayerId, canDeclare:
     return true
 }
 
+// ブロックのルール変更（制約 blockersMustBeRested。BS32-018-2、Q5392）がこのブロッカーに効いているか。
+// アタッカー側の制約で、相手側のスピリット（スピリット状態のブレイヴ含む）にだけ効く。アルティメットは対象外。
+// ブロック成立時の回復（GameEngine.exhaustDeclaredBlocker）も同じ判定を読む
+export function blockersMustBeRestedActive(
+    board: Board,
+    blockerPid: PlayerId,
+    blockerInst: CardInstance,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+): boolean {
+    if (!attackerInst || blockerPid === attackerPid) return false
+    if (card(blockerInst.cardId).type === "ultimate") return false
+    return activeConstraints(board, attackerPid, attackerInst).some((c) => c.type === "blockersMustBeRested")
+}
+
 // ブロッカー側の「ブロックできない」理由（無ければ null）。canBlock（shared/block.ts）の前半。
 // アタッカー側の「ブロックされない」（unblockableReason）は含まない。指定アタックの指定可否
 // （Q320：ブロックできないスピリットは指定できない）もここを通す。
@@ -1763,8 +1778,16 @@ export function cantBlockReason(
     // ブロッカー側の制約（cantBlock / cantBlockLowerBp）。
     // バーストファイアで無効化されている場合はこれらのチェックをスキップする
     const blockerConstraints = activeConstraints(board, blockerPid, blockerInst)
+    // ブロックのルール変更（blockersMustBeRested。Q5392）：回復状態ではブロックできず、疲労状態でブロックできる。
+    // ルール変更なので「ブロックされない」を乗り越える効果（canBlockUnblockable 等）でも、ignoreRested でも解けない。
+    // 指定アタックでは回復状態が候補から外れ、疲労状態は指定できる（Q320）
+    const mustBeRested = blockersMustBeRestedActive(board, blockerPid, blockerInst, attackerPid, attackerInst)
+    if (mustBeRested && !blockerInst.isRested) {
+        return "回復状態のスピリットではブロックできません"
+    }
     if (blockerInst.isRested && !opts?.ignoreRested) {
         const canBlockRested =
+            mustBeRested ||
             blockerConstraints.some((c) => {
                 if (c.type !== "canBlockWhileRested") return false
                 if (c.filter === undefined) return true

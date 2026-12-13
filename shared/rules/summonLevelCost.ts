@@ -24,6 +24,12 @@ function provisionalInstance(cardData: CardData): CardInstance {
     }
 }
 
+// levelCostMod の costIn（対象コストの絞り込み。BS32-X02-2）の述語。場の個体への加算（continuous.ts）と
+// 召喚・配置で置くコア数（このファイル）の両方がここを通る。costs は場なら instAllCosts、召喚時なら印刷コスト1つ
+export function levelCostModCostIn(costIn: number[] | undefined, costs: number[]): boolean {
+    return costIn === undefined || costs.some((c) => costIn.includes(c))
+}
+
 export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: CardData): number {
     // ブレイヴ単体は field.spirits に載るのでスピリット扱い
     const nexus = cardData.type === "nexus"
@@ -39,6 +45,8 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
                     const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
                     if (!wanted.some((f) => cardData.family.includes(f))) continue
                 }
+                // costIn（BS32-X02-2）：これから出すカードは印刷コストで見る（場に出た後は continuous.ts が instAllCosts で見る）
+                if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
                 const hitsPid = effect.target === "opponentNexusesAll" ? owner !== pid && nexus : effect.target === "opponentAll" ? owner !== pid && !nexus : owner === pid && !nexus
                 if (hitsPid) sum += effect.amount ?? 0
             }
@@ -75,6 +83,7 @@ export function summonLv1Lock(board: Board, pid: PlayerId, cardData: CardData): 
                     const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
                     if (!wanted.some((f) => cardData.family.includes(f))) continue
                 }
+                if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
                 lock = lock === undefined ? effect.setLv1.value : Math.min(lock, effect.setLv1.value)
             }
         }

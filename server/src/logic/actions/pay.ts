@@ -357,7 +357,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "hand", true) === null
         if (action.target === "selfBrave") return self !== null && (self.braveRefs?.length ?? 0) >= 1
         if (action.target === "ownBrave") return ownBraveCandidates(state, owner, self, action.filter).length >= (action.count ?? 1)
-        return returnToHandCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= action.count
+        // countCounter（PB13-02 の lastDestroyedCount 等）は数えた体数どおり戻せること。
+        // pay の「好きなだけ」上限探索では probe が仮の破壊数を入れるので、後半を解決しきれる数で頭打ちになる
+        const need = action.countCounter !== undefined ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType) : (action.count ?? 1)
+        return returnToHandCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= need
     },
     returnOwnNexusToDeckBottom: (state, owner, self, action) => {
         if (action.type !== "returnOwnNexusToDeckBottom") return false
@@ -552,6 +555,12 @@ const anyCapacity = (state: GameState, owner: PlayerId, self: CardInstance | nul
     if (cost.type === "return" && cost.to === "deckBottom" && cost.count === "any" && cost.side === "own") {
         const candidates = ownSideBounceCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter, "deckTop").length
         return Math.min(candidates, state.players[owner].deck.length)
+    }
+    // destroy の「好きなだけ」（BS32-074-1・PB13-02）：自分の候補の体数。後半を解決しきれる数は
+    // judgePay が probe（lastDestroyedCount）で絞る。破壊するスピリット自身はまだトラッシュに
+    // 入っていないので、074 の後半の候補（トラッシュのスピリットカード）には数えられない（Q25428）
+    if (cost.type === "destroy" && cost.side === "own" && cost.count === "any") {
+        return ownSideDestroyCandidates(state, owner, self?.instanceId, (cost.filter ?? {}) as unknown as ResolvedTargetFilter).length
     }
     if (cost.type === "toTegamoto" && cost.count === "any") {
         return Math.min(state.players[owner].hand.filter((id) => matchesPick(id, cost.pick, zoneCardCostAs(state, owner, getCard(id), "hand"))).length, cost.upTo ?? Infinity)
