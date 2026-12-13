@@ -10,12 +10,12 @@ import { noteKeyword } from "../../../../shared/coverage"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { millAllowed } from "../zones/mill"
 import { coreGainAllowed } from "../coreGainCap"
-import type { CardData, CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, ResumeFrame } from "../../type"
+import type { CardData, CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, ResumeFrame, TargetFilter } from "../../type"
 import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, resolveInOrder } from "../GameState"
 import { revertDestroyGroupUsage, revertOncePerTurn } from "../triggers"
 import { isOnceUsed, markOnceUsed } from "../oncePerTurn"
 import { levelStillMet } from "../levelRecheck"
-import { canExhaustNexus, costPayPlan, payAutoPlan } from "../EffectModules"
+import { canExhaustNexus, costPayPlan, payAutoPlan, refreshLevelAsOverrides } from "../EffectModules"
 import { currentLevel } from "../GameState"
 import { burstTenshoUnpayable } from "../keywords/tensho"
 import { instMinLevelCores, suspend } from "../GameState"
@@ -33,7 +33,7 @@ import { gatherPayable } from "./placeCoresGather"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "../summon"
 import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./moveCards"
-import { moveSoulCoreFromFilterOk } from "./soulCoreEffects"
+import { moveSoulCoreDestinationCandidates, moveSoulCoreFromFilterOk } from "./soulCoreEffects"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { braveCombineOntoSelfCandidates } from "../../../../shared/rules/activation"
@@ -46,7 +46,7 @@ import { newRecordScope, withMovedProbe } from "../record"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { deckDiscardKyokaCount } from "./mill"
-import { moveSoulCoreAllowed, soulCoreOnInstance } from "../soulCore"
+import { moveSoulCore as moveSoulCorePrimitive, moveSoulCoreAllowed, soulCoreOnInstance } from "../soulCore"
 import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { ownHandDiscardModFor } from "./drawDiscard"
@@ -281,11 +281,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (!moveSoulCoreAllowed(player.soulCore, action.from, action.to, self?.instanceId)) return false
         if (!moveSoulCoreFromFilterOk(state, owner, self, action.fromFilter)) return false
         if (action.to !== "instance") return true
-        // 行き先の個体が1体でもあること（ハンドラの候補と同じ。既に載っている個体は除く）
-        const soul = player.soulCore
-        const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-        const candidates = action.target === "self" ? (self ? [self] : []) : [...player.field.spirits, ...player.field.nexuses].filter((inst) => matchesTarget(state, owner, inst, filter, self?.instanceId))
-        return candidates.some((inst) => !(soul !== null && soul.zone === "instance" && soul.instanceId === inst.instanceId))
+        // 行き先の個体が1体でもあること（ハンドラと同じ候補）
+        return moveSoulCoreDestinationCandidates(state, owner, self, action).length > 0
     },
     // combineOwnBrave：合体させられるブレイヴと合体先の組が1つでもあること
     // （ブレイヴの候補はハンドラと同じ combineOwnBraveCandidates で見る）。
@@ -716,6 +713,52 @@ function paidSpiritCandidates(
     })
 }
 
+// then が cost でソウルコアを置いた先を要るか（BS32-062-2「そのスピリットのBP以下」・
+// BS32-067-2「その自分のスピリットを回復させる」）。置き先は記録せず、then の写しに束縛して運ぶ
+function needsPaidDestination(then: EffectAction): boolean {
+    const filter = (then as { filter?: TargetFilter }).filter
+    return filter?.maxBpOfPaidDestination === true || filter?.paidDestination === true
+}
+
+// 置き先を then の写しに入れる。maxBpOfPaidDestination は maxBpOfInstance へ、
+// paidDestination は instanceIn（既存があれば積集合）へ置き換えるのはここだけ
+function bindPaidDestination(then: EffectAction, instanceId: string): EffectAction {
+    const filter: TargetFilter = { ...(then as { filter?: TargetFilter }).filter }
+    if (filter.maxBpOfPaidDestination === true) {
+        delete filter.maxBpOfPaidDestination
+        filter.maxBpOfInstance = instanceId
+    }
+    if (filter.paidDestination === true) {
+        delete filter.paidDestination
+        filter.instanceIn = filter.instanceIn === undefined ? [instanceId] : filter.instanceIn.filter((id) => id === instanceId)
+    }
+    return { ...then, filter } as EffectAction
+}
+
+// 置き先候補のうち、その置き先で then が解決できるもの。then の成立は置いた後の盤面で決まる
+// （置いた先のレベル・BPが上がる）ので、判定の間だけソウルコアを仮に移して見る。
+// 仮移動は原始の移動だけ（ログ・誘発は出さない）で、finally で必ず戻し、
+// levelAs 等の上書きの写しも仮盤面の値が残らないよう戻した後にもう一度作り直す
+function paidDestinationCandidates(
+    state: GameState, owner: PlayerId, self: CardInstance | null, cost: EffectAction, then: EffectAction,
+    srcColors: Color[] | undefined, srcType: CardType | undefined, eventTargetId?: string,
+): CardInstance[] {
+    if (cost.type !== "moveSoulCore" || cost.to !== "instance") return []
+    const player = state.players[owner]
+    const original = player.soulCore
+    if (original === null) return []
+    return moveSoulCoreDestinationCandidates(state, owner, self, cost).filter((dest) => {
+        try {
+            moveSoulCorePrimitive(player, { zone: "instance", instanceId: dest.instanceId })
+            refreshLevelAsOverrides(state)
+            return canPayResolve(state, owner, self, bindPaidDestination(then, dest.instanceId), srcColors, srcType, eventTargetId)
+        } finally {
+            moveSoulCorePrimitive(player, original)
+            refreshLevelAsOverrides(state)
+        }
+    })
+}
+
 // then が cost で動いたカードのコスト（sameCostAsLast／maxCostAsLast）を読むとき、cost で選べるカードを then が解決できるものに絞る
 // （COST_MODEL §1：両方が完全に解決できるときだけ。cost を払った後でないと記録が無いので、then の判定は記録なしでは通らない）。
 // 対応は then が相手のスピリットを destroy する形、cost が手札を見せる／自分のスピリットを破壊する形だけ
@@ -780,6 +823,14 @@ function judgePay(
     // [ソウルコア]を動かして自身が消滅しても発揮はできる（ルールマニュアル Ver.17.0）。then が自身にだけ掛かるときは、掛ける相手がいなくなるので払えない
     if (!skipThen && self && soulCoreCostVanishesSelf(state, owner, self, c) && (action.then.type === "renjin" || ("target" in action.then && action.then.target === "self"))) {
         return { cost: c, reason: "効果を受けるこのスピリットが消滅する" }
+    }
+    // then がソウルコアの置き先を要るとき：置き先候補のうち then を解決できる組が1つでもあれば成立
+    if (needsPaidDestination(action.then) && !skipThen) {
+        const ok = paidDestinationCandidates(state, owner, self, c, action.then, srcColors, srcType, eventTargetId).length > 0
+        return {
+            cost: c,
+            reason: ok ? null : action.then.type === "destroy" ? "破壊する相手のスピリットがいない" : action.then.type === "refresh" ? "回復させる対象がいない" : "条件を満たすスピリットがいない",
+        }
     }
     // then が払ったスピリットの値を要るとき：払える個体のうち then を解決できるものが1体でもいれば成立（値は解決時に入る）
     if (needsPaidSpirit(action.then) && !skipThen) {
@@ -976,7 +1027,9 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     // 「そのスピリット」＝イベント対象は then にだけ渡す（cost は自分の場から払うもの）。確認で止まると ctx から落ちるので行動に持たせる
     const kyoshuAlt = kyoshuSelfPayable(state, owner, action)
     const paidMode = needsPaidSpirit(action.then)
-    const eventTargetId = action.eventTargetId ?? (kyoshuAlt || paidMode ? undefined : ctx.targetInstanceId)
+    const destinationMode = needsPaidDestination(action.then)
+    // 置き先を選ぶ再入では ctx.targetInstanceId が選んだ置き先なので、イベント対象と混ぜない
+    const eventTargetId = action.eventTargetId ?? (kyoshuAlt || paidMode || destinationMode ? undefined : ctx.targetInstanceId)
     const fizzle = (message: string): void => {
         log(state, message)
         state.effectFizzled = true
@@ -1147,6 +1200,23 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         }
         paidId = paid.instanceId
         then = bindPaidValues(action.then, paidValuesOf(paid))
+    }
+    // ソウルコアの置き先を then に入れる（BS32-062-2・067-2）。置き先は pay が先に選び、
+    // cost にはその個体を明示して渡す（moveSoulCore ハンドラで選び直さない）
+    if (destinationMode) {
+        const cands = paidDestinationCandidates(state, owner, self, cost, action.then, srcColors, srcType, eventTargetId)
+        const chosen = action.paidChoosing === true ? cands.find((i) => i.instanceId === ctx.targetInstanceId) : undefined
+        if (chosen === undefined && cands.length >= 2 && state.interactiveTargets) {
+            requestChoice(state, owner, `${sourceName}：ソウルコアを置く対象を選んでください`, cands.map((i) => i.instanceId), false, { ...action, confirmed: true, paidChoosing: true }, self)
+            return
+        }
+        const dest = chosen ?? cands[0]
+        if (dest === undefined) {
+            fizzle(unpaidLine(action.then.type === "destroy" ? "破壊する相手のスピリットがいない" : "回復させる対象がいない"))
+            return
+        }
+        paidId = dest.instanceId
+        then = bindPaidDestination(action.then, dest.instanceId)
     }
     if (action.tax && state.burstTaxUnpaid) state.burstTaxUnpaid--
     // コストを払って then に進む直前で「ターンに1回」の枠を取る（断った場合はここへ来ない＝消費しない）

@@ -120,6 +120,9 @@ export interface TargetFilter {
     maxCostPerOwn?: { per: TargetFilter; amount: number; includeNexus?: true } // cost.max と併用。per に合う自分のスピリット（includeNexus 指定時はネクサスも。per.kinds に "ultimate" を書けばアルティメットも。発生源自身も含む）1つにつき cost.max に amount を足す（26RCB01-071「自分のスピリット/ネクサス1つにつき、指定するコストを+1する」）
     sameCostAsLastTarget?: true // 直前に指定した自分のスピリット（lastTargetsOf の先頭）と同じ印刷コスト。normalizeFilter が cost 軸へ解決する（P058）
     sameNameAsLastTarget?: true // 直前の対象（lastTargetsOf の先頭）と同じカード名。normalizeFilter が nameIs 軸へ解決する（BS31-103-1。「として扱う」名も一致）
+    maxBpOfPaidDestination?: true // pay の cost（moveSoulCore）でソウルコアを置いた先のスピリットの実効BP以下。pay が置き先を選んで maxBpOfInstance へ束縛し、normalizeFilter が解決時点の実効BPへ解決する（BS32-062-2。数値で書かれた上限ではないので、BP破壊の上限加算は付かない）
+    paidDestination?: true // pay の cost（moveSoulCore）でソウルコアを置いた先そのもの。pay が置き先を選んで instanceIn へ束縛する（BS32-067-2）
+    maxBpOfInstance?: string // 内部用：この個体の実効BP以下（pay が maxBpOfPaidDestination から束縛する。カードデータには書かない）
     maxLv1BpOfLastTarget?: true // 直前の対象（自分のスピリット1体）のカードのLv1BP（印刷値。効果による増減は含めない）以下。normalizeFilter が maxBp 軸へ解決する（26RCB01-066）
     lastTarget?: true // 直前の対象（recordTargets の記録。placeCores で置き先にした個体など）
     eventTargets?: true // その誘発のまとまりの体（「BP0になったスピリットすべて」）。発火元が渡した一覧へ fieldEventTriggers.bindEventTargets が instanceIn として置き換える

@@ -61,8 +61,12 @@ export function normalizeFilter(
     const spec: TargetFilter = action.filter ?? {}
     // exactOptionalPropertyTypes 対応：BP系は下で条件付きに代入するため、いったん除いて展開する
     // バトル敗者参照の軸も、ここで既存の color / family 軸へ畳んでから matchesTarget に渡す
-    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, sameCostAsLast, maxCostAsLast, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
+    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, maxBpOfPaidDestination, paidDestination, maxBpOfInstance, sameCostAsLast, maxCostAsLast, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
     const resolved: ResolvedTargetFilter = { ...rest }
+
+    // ソウルコアの置き先への参照は pay が束縛してから解決する。束縛されずに来たものは
+    // 置き先が決まっていないので対象なし（BS32-062-2・067-2）
+    if (maxBpOfPaidDestination || paidDestination) return SELF_REQUIRED
 
     // 直前のバトルで「BPを比べ相手のスピリットだけを破壊した」ときの、破壊された側の色／系統。
     // 記録が空（バトル外での発動など）なら対象なしにしたいので、一致しえない値を入れて空振りさせる
@@ -240,6 +244,19 @@ export function normalizeFilter(
         resolved.maxBp = selfBp
     } else if (maxBp !== undefined) {
         resolved.maxBp = maxBp
+    }
+
+    // ソウルコアを置いた先の実効BP以下（BS32-062-2）。置き先が場を離れていたら対象なし。
+    // 解決時点の実効BPで見る（置いたことで上がったレベル・BPも含む）
+    if (maxBpOfInstance !== undefined) {
+        let bp: number | undefined
+        for (const pid of ["p1", "p2"] as const) {
+            const f = ctx.state.players[pid].field
+            const inst = [...f.spirits, ...f.ultimates, ...f.nexuses].find((x) => x.instanceId === maxBpOfInstance)
+            if (inst) bp = effectiveBp(ctx.state, pid, inst)
+        }
+        if (bp === undefined) return SELF_REQUIRED
+        resolved.maxBp = resolved.maxBp === undefined ? bp : Math.min(resolved.maxBp, bp)
     }
 
     if (maxBpPerOwn && resolved.maxBp !== undefined) {

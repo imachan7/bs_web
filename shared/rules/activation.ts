@@ -360,6 +360,8 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     if (action.type !== "destroy" || action.nexus !== undefined || action.side === "own" || action.anySide || action.all || action.countCounter || action.countPerOpponentTrashMagicColors) return true
     const filter = { ...(action.filter ?? {}) } as unknown as NonNullable<Parameters<typeof matchesTarget>[3]>
     if ([filter.maxBp, filter.minBp, filter.exactBp].some((v) => typeof v === "string")) return true
+    // ソウルコアの置き先のBP以下（BS32-062-2）は置いた後の盤面で決まる。組の判定はサーバーの pay が行う
+    if (filter.maxBpOfPaidDestination || filter.paidDestination || filter.maxBpOfInstance !== undefined) return true
     const srcKind = card(source.cardId).type
     if (filter.maxBp !== undefined && (srcKind === "spirit" || srcKind === "ultimate")) {
         // forUltimate の欄はアルティメットの効果で数値の上限のときだけ。destroyBpThresholdBonusFor と同じ条件

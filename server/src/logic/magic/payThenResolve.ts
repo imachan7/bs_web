@@ -62,5 +62,6 @@ export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId:
     payAutoPlan(state, pid, cost, 0, plan)
     if (opts.announceBurstMagicEffect) announceBurstMagicEffect(state, opts.announceBurstMagicEffect.pid, opts.announceBurstMagicEffect.cardId, opts.announceBurstMagicEffect.timing)
     log(state, `${state.players[pid].name}は${card.name}のコスト${String(cost)}を支払った。`)
-    resolveAction(state, pid, null, run, undefined, colors, "magic", undefined, undefined, cardId, undefined, undefined, undefined, usedVia)
+    // 自動支払いでソウルコアを使ったら、その事実を効果へ運ぶ（対話支払い choice.ts と同じ。BS32-072-2）
+    resolveAction(state, pid, null, run, undefined, colors, "magic", undefined, undefined, cardId, undefined, undefined, undefined, usedVia, plan.soulFromReserve)
 }

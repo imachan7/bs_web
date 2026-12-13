@@ -5,7 +5,7 @@
 // soulCorePlaced の出来事（部品 G）とコア増加の誘発を通し、個体から取ったときは
 // コア減少の誘発と、維持コアを下回ったときの消滅を通す。
 import type { ActionRegistry, ActionHandler } from "./types"
-import type { CardInstance, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
+import type { CardInstance, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findBattler, findNexus, findSpirit, getCard, log } from "../GameState"
 import { matchesTarget } from "../../../../shared/rules"
 import { requestChoice } from "../targeting"
@@ -33,6 +33,26 @@ export function moveSoulCoreFromFilterOk(
     const fromInst = pool.find((inst) => inst.instanceId === soul.instanceId)
     if (!fromInst) return false
     return matchesTarget(state, owner, fromInst, resolved, self?.instanceId)
+}
+
+// to:"instance" の置き先候補。target:"self"＝効果発生源自身、それ以外は filter に合う
+// 自分のスピリット/ネクサス（アルティメットは候補に入らない。既存の候補の出し方そのまま）。
+// 既にソウルコアが載っている個体は置き先にならない（移動にならないため）。
+// ハンドラ・pay の成立判定・pay の置き先と後半の組の判定が同じ候補を見るための共通の入口
+export function moveSoulCoreDestinationCandidates(
+    state: GameState,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: Extract<EffectAction, { type: "moveSoulCore" }>,
+): CardInstance[] {
+    const player = state.players[owner]
+    const soul = player.soulCore
+    if (soul === null) return []
+    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    const ownInstances: CardInstance[] = [...player.field.spirits, ...player.field.nexuses]
+    return (
+        action.target === "self" ? (self ? [self] : []) : ownInstances.filter((inst) => matchesTarget(state, owner, inst, filter, self?.instanceId))
+    ).filter((inst) => !(soul.zone === "instance" && soul.instanceId === inst.instanceId))
 }
 
 const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
@@ -66,13 +86,7 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
         afterLeave()
         return
     }
-    // 行き先: target:"self"＝効果発生源自身。それ以外は filter に合う自分のスピリット/ネクサス1体。
-    // 既に[ソウルコア]が載っている個体は行き先にならない（移動にならないため）
-    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-    const ownInstances: CardInstance[] = [...player.field.spirits, ...player.field.nexuses]
-    const candidates: CardInstance[] = (
-        action.target === "self" ? (self ? [self] : []) : ownInstances.filter((inst) => matchesTarget(state, owner, inst, filter, self?.instanceId))
-    ).filter((inst) => !(soul!.zone === "instance" && soul!.instanceId === inst.instanceId))
+    const candidates = moveSoulCoreDestinationCandidates(state, owner, self, action)
     if (candidates.length === 0) {
         log(state, `${sourceName}：[ソウルコア]を置く対象がいなかった。`)
         return
