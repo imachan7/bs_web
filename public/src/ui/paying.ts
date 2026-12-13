@@ -1,7 +1,7 @@
 // コスト支払いモードの状態と、残りコスト・軽減の計算
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
-import type { CardData, Color, GameView } from "../../../server/src/type"
-import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, effectiveCost, exSymbolsOfTrashCard } from "../../../shared/cost"
+import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
+import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, effectiveCost, exSymbolsOfTrashCard, soulCorePaymentError } from "../../../shared/cost"
 import { battlers, ownHandKeyword, flashSummonFromHandNow, hasKeyword, minLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, sokuPayableInstanceIds, handSizeOf, payAssistCandidates } from "../../../shared/rules"
 import { master } from "../renderer"
 
@@ -50,7 +50,7 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     // 代替召喚（ネクサスをデッキの下に戻して払う）は召喚コストが0になる
     const exSymbols = exReductionSymbolsFor(view, paying.exReductionTrashIndices)
     const payOff = paying.payOffInstanceId === undefined ? undefined : summonPayOffOptions(view, view.you, cardId).find((o) => o.targetInstanceId === paying.payOffInstanceId)
-    const cost = paying.altSummonNexusInstanceIds ? 0 : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols)
+    const cost = paying.altSummonNexusInstanceIds ? 0 : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols, false, false, false, paying.fromTrash === true ? "trash" : undefined)
     // 置くコア数。サーバー（placedCoresForSummon）と同じ計算。《真界放》マーカー付きで
     // [ソウルコア]を維持コアに使う選択ならwaiver配置（1コア）になる
     const maintain =
@@ -127,6 +127,8 @@ export function payingRemaining(view: GameView, paying: PayingState): number {
 export interface PayingState {
     handIndex: number
     fromTegamoto?: true // handIndex を手元（tegamoto）の添字として読む。summon／castMagic にも付けて送る（#512）
+    fromTrash?: true // handIndex をトラッシュ（trashCards）の添字として読む（F8：BS31-088-2 の summonFromTrash）
+    requiresSoulCore?: true // 支払いに[ソウルコア]を含めることが必須（F8：summonFromTrash／requiresSoulCorePayment マジック）
     // 選択待ち（pendingChoice）の解決として送る場合の手札インデックス。
     // 「コストを支払って召喚できる」起動効果（BS08帝竜騎サイクル＝summon{from:"hand"} の payCost）で、
     // リザーブだけでは払えないときに通常の召喚と同じ支払いUIを流用するためのもの。
@@ -256,12 +258,30 @@ export function payingCardId(view: GameView, paying: PayingState): string | unde
     if (paying.forDetachBraveInstanceId !== undefined) {
         return player.field.combinedBraves.find((b) => b.instanceId === paying.forDetachBraveInstanceId)?.cardId
     }
-    if (paying.choiceZone === "trash") return player.trashCards[paying.handIndex]
+    if (paying.choiceZone === "trash" || paying.fromTrash === true) return player.trashCards[paying.handIndex]
     if (paying.fromTegamoto === true) return player.tegamoto[paying.handIndex]
     return player.hand?.[paying.handIndex]
 }
 
+// F8（BS31-088-2・BS31-101-2）：支払いに[ソウルコア]が必須のとき、shared/cost.ts の soulCorePaymentError で
+// サーバーと同一条件を検証する。満たせば null、満たさなければ理由の文字列
+export function payingSoulCoreError(view: GameView, paying: PayingState): string | null {
+    if (paying.requiresSoulCore !== true) return null
+    const cost = payingStageNeeds(view, paying).cost
+    const paySources: PaySource[] | undefined =
+        paying.soulPayInstanceId !== undefined && paying.soulPayMode !== "maintain"
+            ? [{ instanceId: paying.soulPayInstanceId, count: 1, includeSoulCore: true }]
+            : undefined
+    return soulCorePaymentError({
+        cost,
+        paySoulCoreFromReserve: paying.useSoulCore === true,
+        paySources,
+        soulCore: view.players[view.you].soulCore,
+    })
+}
+
 export function payingAltPay(view: GameView, paying: PayingState): AltPayInfo {
+    if (paying.fromTrash === true) return { kind: null, used: 0, max: 0 }
     const player = view.players[view.you]
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return { kind: null, used: 0, max: 0 }
@@ -283,6 +303,7 @@ export function payingAltPay(view: GameView, paying: PayingState): AltPayInfo {
 
 // kind:"payAssistByExhaust"：この支払いで選べる肩代わり候補
 export function payingShinsokuAssistCandidates(view: GameView, paying: PayingState): { instanceId: string; discount: number }[] {
+    if (paying.fromTrash === true) return []
     const card = payingCardId(view, paying)
     if (card === undefined) return []
     return payAssistCandidates(view, view.you, { cardId: card, flash: view.isFlashTiming })

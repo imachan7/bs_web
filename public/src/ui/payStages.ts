@@ -5,7 +5,7 @@ import type { CardInstance, GameView } from "../../../server/src/type"
 import { battlers, flashSummonFromHandNow, minLevelCores, ownHandKeyword, sokuPayableInstanceIds, summonLevelCostBonus, summonMinCores } from "../../../shared/rules"
 import { master } from "../renderer"
 import type { UiState } from "../renderer"
-import { payableFieldCores, payingCardId, payingStageFilled, payingStageNeeds, paySourceSplitOf, type PayingState } from "./paying"
+import { payableFieldCores, payingCardId, payingSoulCoreError, payingStageFilled, payingStageNeeds, paySourceSplitOf, type PayingState } from "./paying"
 
 // 本体（main.ts）の状態と操作は起動時に受け取る。ここから main.ts や payInput.ts を読み込むと、
 // renderer 経由でブラウザの無い smoke に通信の初期化まで入って落ちる
@@ -82,7 +82,7 @@ export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "res
         if (usedHere) return true
         const usedOther = stage === "cost" ? pay.placeSoulCore === true : pay.useSoulCore === true
         if (usedOther) return false
-        return canTakeMore(v, pay, stage)
+        return canTakeMore(v, pay, stage) || (pay.requiresSoulCore === true && stage === "cost" && payingStageNeeds(v, pay).cost >= 1)
     }
     if (soul?.zone !== "instance" || soul.instanceId !== source) return false
     const inst = fieldInsts(v).find((i) => i.instanceId === source)
@@ -102,7 +102,7 @@ export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "res
         if (inst.cores <= minLevelCores(master(inst.cardId))) return false
     }
     if ((v.costSpendable?.[source] ?? Infinity) <= (pay.assigned[source] ?? 0)) return false
-    return canTakeMore(v, pay, stage)
+    return canTakeMore(v, pay, stage) || (pay.requiresSoulCore === true && stage === "cost" && payingStageNeeds(v, pay).cost >= 1)
 }
 
 function stageField(pay: PayingState, stage: Stage): Record<string, number> {
@@ -508,6 +508,8 @@ export function togglePayReserveSoulCore(): void {
             if (!soulCoreSelectableOn(v, pay, "reserve")) return
             pay.useSoulCore = true
             pay.placeSoulCore = false
+            const excess = payingStageFilled(pay, "cost") - payingStageNeeds(v, pay).cost
+            if (excess > 0) trimStage(pay, "cost", excess)
         }
     } else {
         if (pay.placeSoulCore === true) {
@@ -536,6 +538,10 @@ export function togglePayFieldSoulCore(instanceId: string): void {
         if (!soulCoreSelectableOn(v, pay, instanceId)) return
         pay.soulPayInstanceId = instanceId
         pay.soulPayMode = stage === "cost" ? "cost" : "maintain"
+        if (stage === "cost") {
+            const excess = payingStageFilled(pay, "cost") - payingStageNeeds(v, pay).cost
+            if (excess > 0) trimStage(pay, "cost", excess)
+        }
     }
     syncPlaceToSources(v, pay)
     updatePayUi(v, pay)
@@ -624,13 +630,13 @@ export function onPayStageClick(e: Event): void {
             deps?.rerender()
             return
         case "next":
-            if (payingStageFilled(pay, "cost") === needs.cost) pay.step = "place"
+            if (payingStageFilled(pay, "cost") === needs.cost && payingSoulCoreError(v, pay) === null) pay.step = "place"
             break
         case "back":
             pay.step = "cost"
             break
         case "submit":
-            if (payingStageFilled(pay, "cost") === needs.cost && payingStageFilled(pay, "place") === needs.place) deps?.submitPaying()
+            if (payingStageFilled(pay, "cost") === needs.cost && payingStageFilled(pay, "place") === needs.place && payingSoulCoreError(v, pay) === null) deps?.submitPaying()
             return
         case "waiver":
             changePlace(pay, () => {
@@ -732,6 +738,7 @@ export function payStageHeading(v: GameView, pay: PayingState): string {
     if (pay.forAttack !== undefined) return `アタックのコスト：${name}`
     if (pay.forHandBurst === true) return `バースト効果のコスト：${name}`
     if (pay.forMeisai !== undefined && pay.forMeisai.placing !== true) return `${pay.forMeisai.effectCost ? "効果" : "【迷彩】"}のコスト：${name}`
+    if (pay.fromTrash === true) return `トラッシュから召喚：${name}`
     if (master(id).type === "magic") return `マジック使用：${name}`
     return `${payVerb(v, pay)}：${name}`
 }
@@ -753,6 +760,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
 
     // §8.4：自動支払いではソウルコアを使わないことを明示し、通常コアだけでは足りないがソウルコアで払える盤面では注意を出して手動選択へ誘う
     const soulSlot = div("pay-soul-slot")
+    const soulErr = payingSoulCoreError(v, pay)
     const pSoul = v.players[v.you].soulCore
     const normalTotal = reservePool(v) + fieldInsts(v).reduce((a, i) => a + usableOn(v, pay, i), 0)
     const soulCanHelp =
@@ -761,7 +769,15 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         pay.forChoiceCardIndex === undefined &&
         (pSoul?.zone === "reserve" || (pSoul?.zone === "instance" && fieldInsts(v).some((i) => i.instanceId === pSoul.instanceId)))
     const totalNeed = needs.cost + needs.place
-    if (soulCanHelp && normalTotal < totalNeed && normalTotal + 1 >= totalNeed) {
+    if (pay.requiresSoulCore === true) {
+        if (soulErr !== null) {
+            soulSlot.classList.add("warn")
+            soulSlot.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]"> ${soulErr}`
+        } else {
+            soulSlot.classList.add("info")
+            soulSlot.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]"> [ソウルコア]を支払いに含めています`
+        }
+    } else if (soulCanHelp && normalTotal < totalNeed && normalTotal + 1 >= totalNeed) {
         soulSlot.classList.add("warn")
         soulSlot.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="[ソウルコア]"> 通常コアだけでは足りません（自動支払いはソウルコア不使用）。ソウルコア札を選んで手動で支払ってください。`
     } else if (soulCanHelp) {
@@ -892,8 +908,8 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
             subNav.append(btn("やめる", "cancel", { role: "ghost" }))
         }
     }
-    const ok = filled === need
-    const allOk = costFilled === needs.cost && placeFilled === needs.place
+    const ok = filled === need && soulErr === null
+    const allOk = costFilled === needs.cost && placeFilled === needs.place && soulErr === null
     if (mobile) {
         // スマホ（#962）：上の行に補助操作を横並び、下の行に決定（主ボタン）を全幅1つ。たたんだ間は主ボタンだけ
         if (open) {
