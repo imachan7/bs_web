@@ -131,19 +131,18 @@ void (async () => {
         // 18種・40枚のデッキ1つで 100字未満（#953）
         check(single.length < 100, `40枚デッキ1つの文字列が100字未満（${single.length}字）`)
 
-        // 長さの実測（PR 記載用）：40枚デッキ1つと、構築済み36デッキまとめて
-        const recipes36: DeckLinkEntry[] = Object.values(DECK_RECIPES).map((v) => ({
+        // 長さの実測（PR 記載用）：40枚デッキ1つと、構築済みデッキ全部まとめて
+        const allRecipes: DeckLinkEntry[] = Object.values(DECK_RECIPES).map((v) => ({
             name: v.label.replace(/（構築済み\d+枚）$/, ""),
             cards: v.cards,
         }))
-        check(recipes36.length === 36, `構築済みは36デッキ（${recipes36.length}）`)
-        const allString = await encodeDeckString(recipes36)
+        const allString = await encodeDeckString(allRecipes)
         const allBack = await decodeDeckString(allString)
         check(
-            allBack.length === 36 && allBack.every((d, i) => d.name === recipes36[i]!.name && sameDeckCards(d.cards, recipes36[i]!.cards)),
-            "36デッキまとめての往復で元に戻る",
+            allBack.length === allRecipes.length && allBack.every((d, i) => d.name === allRecipes[i]!.name && sameDeckCards(d.cards, allRecipes[i]!.cards)),
+            `構築済み${allRecipes.length}デッキまとめての往復で元に戻る`,
         )
-        console.log(`デッキ文字列の長さ: 40枚デッキ1つ=${single.length}文字、構築済み36デッキまとめて=${allString.length}文字`)
+        console.log(`デッキ文字列の長さ: 40枚デッキ1つ=${single.length}文字、構築済み${allRecipes.length}デッキまとめて=${allString.length}文字`)
     } catch (e) {
         failures++
         console.error("part1323で例外:", e)
