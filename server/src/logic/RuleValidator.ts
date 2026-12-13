@@ -863,7 +863,8 @@ export function validateCastMagic(
         }
     }
 
-    if (magicTargetMissing(state, pid, card, useTiming)) return "効果の対象がいないため、このマジックは使用できません"
+    const paidWithSoulCore = useSoulCoreOnly === true || paySoulCoreFromReserve === true || (paySources ?? []).some((src) => src.includeSoulCore === true)
+    if (magicTargetMissing(state, pid, card, useTiming, paidWithSoulCore)) return "効果の対象がいないため、このマジックは使用できません"
     // 「〜することで」を払えない・後半を解決できないなら使用できない（COST_MODEL §1）。使うタイミングの効果がすべてそうなるときだけ拒否する
     const payFailures = useEntries.map((e) => (e.kind === "magic" && e.action.type === "pay" ? unpayablePayReason(state, pid, e.action, card) : null))
     if (payFailures.length > 0 && payFailures.every((f) => f !== null)) return `${payFailures[0]}ため、このマジックは使用できません`

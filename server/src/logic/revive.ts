@@ -34,6 +34,7 @@ import { removeFromField } from "./leaveField"
 import { placeSoulCoreOnSummoned, soulCoreLeavesField } from "./soulCore"
 
 import { handGainDenial } from "./handGate"
+import { bounceRedirectToDeckBottom } from "./bounceGate"
 import {
     effectiveCost,
     ownFieldSymbolColors,
@@ -1434,7 +1435,8 @@ function tryReviveOnDestroy(
 
     // 復活時の状態反映：{rested}は場に留まったまま状態を変更、{toHand}は場から除去して手札へ戻す
     // （コアは持ち主のリザーブへ。トラッシュは経由しない。深緑の樹海Lv2）
-    const applyRevived = (revived: Revived): void => {
+    const applyRevived = (revived: Revived): boolean => {
+        let redirected = false
         // 復活が成立した＝**破壊待機状態が解除された**（TIMING_CHART.md §1.5）。
         // 印を消さないと、以後この個体は「疲労も回復もできず、破壊もされない」ままになる
         delete inst.waiting
@@ -1455,6 +1457,10 @@ function tryReviveOnDestroy(
             player.burstSet = true
             delete player.burstRevealedCardId
         } else if ("toHand" in revived || "handOrDeckTop" in revived) {
+            // 手札を増やせないときは手札に戻る効果自体が発揮しないので、振り替えもしない（Q5341）。
+            // 振り替えの判定は場を離れる前に行い、行き先選択へは印で運ぶ
+            const handBlocked = "handOrDeckTop" in revived && handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }) !== null
+            const redirect = !handBlocked && bounceRedirectToDeckBottom(state, ownerPid, inst)
             // 場にいなくても下のカードの破棄・退避・コアの戻しは行う（従来どおり。ここは leaveField の「場にいなければ何もしない」と違う）
             removeFromField(state, ownerPid, inst)
             trashUnderCards(state, ownerPid, inst) // 場を離れるので下のカードは破棄（BS19-X02）
@@ -1462,11 +1468,14 @@ function tryReviveOnDestroy(
             player.reserve += inst.cores
             // handOrDeckTop の対話モードは行き先が決まるまでどのゾーンにも入れない（手札を経由すると手札が増えた誘発が起きる）。
             // 破壊処理の途中では中断できないので、確認は handleAction の末尾で出す
-            if ("handOrDeckTop" in revived && handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" })) {
+            if (handBlocked) {
                 player.deck.unshift(inst.cardId)
                 log(state, `${player.name}の${getCard(inst.cardId).name}は、手札が増やせないためデッキの上に置かれた。`)
             } else if ("handOrDeckTop" in revived && state.interactiveTargets) {
-                ;(state.pendingReviveDestinations ??= []).push({ pid: ownerPid, cardId: inst.cardId })
+                ;(state.pendingReviveDestinations ??= []).push({ pid: ownerPid, cardId: inst.cardId, ...(redirect ? { bounceRedirect: true as const } : {}) })
+            } else if (redirect) {
+                player.deck.push(inst.cardId)
+                redirected = true
             } else {
                 player.hand.push(inst.cardId)
                 notifyHandGained(state, ownerPid, 1)
@@ -1481,10 +1490,11 @@ function tryReviveOnDestroy(
         } else {
             stayOnFieldRevived(state, ownerPid, inst, "keepState" in revived ? inst.isRested === true : revived.rested)
         }
+        return redirected
     }
 
-    const revivedLabel = (revived: Revived): string =>
-        "toBurst" in revived ? "バーストとしてセットされた" : "toHand" in revived || "handOrDeckTop" in revived ? "手札に戻った" : "keepState" in revived ? "破壊時の状態のまま自分のフィールドに戻った" : `${revived.rested ? "疲労" : "回復"}状態で自分のフィールドに戻った`
+    const revivedLabel = (revived: Revived, redirected = false): string =>
+        redirected ? "デッキの一番下に戻った" : "toBurst" in revived ? "バーストとしてセットされた" : "toHand" in revived || "handOrDeckTop" in revived ? "手札に戻った" : "keepState" in revived ? "破壊時の状態のまま自分のフィールドに戻った" : `${revived.rested ? "疲労" : "回復"}状態で自分のフィールドに戻った`
 
     // 持ち主のフィールド（スピリット）に指定カード名を持つ個体が1体以上いるか
     // （BS05プリンセス・スノーホワイト：自分のフィールドに[ドワッフー・セブン]がいるとき）
@@ -1557,10 +1567,10 @@ function tryReviveOnDestroy(
         // BS07ブラックリチュアル：「破壊時効果を発揮した自分のスピリットは手札に戻る」。
         // 既定では復活が成立すると破壊時効果は発揮されないので、場に留める（手札へ戻す）前に先に発揮させる
         noteCoverage(effect, "reviveOnDestroy")
-        applyRevived(effect.revived)
+        const redirected = applyRevived(effect.revived)
         log(
             state,
-            `${player.name}の${name}は、${sourceName}の効果で${effect.onVanishByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived)}。`,
+            `${player.name}の${name}は、${sourceName}の効果で${effect.onVanishByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived, redirected)}。`,
         )
         // then（BS19-X05「フィールドに残り、1枚ドローする」）：復活の直後に解決する
         if (effect.then) resolveAction(state, ownerPid, inst, effect.then)
@@ -1661,10 +1671,10 @@ function tryReviveOnDestroy(
             }
             // BS07ブラックリチュアル：場に留める（手札へ戻す）前に破壊時効果を先に発揮させる
             noteCoverage(effect, "reviveOnDestroy")
-            applyRevived(effect.revived)
+            const redirected = applyRevived(effect.revived)
             log(
                 state,
-                `${player.name}の${name}は、${getCard(source.cardId).name}の効果で${effect.onVanishByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived)}。`,
+                `${player.name}の${name}は、${getCard(source.cardId).name}の効果で${effect.onVanishByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived, redirected)}。`,
             )
             // then は scope:"self\" と同じく復活の直後に解決する（SD15-X01「手札に戻る。その後、1枚ドローする」）
             if (effect.then) resolveAction(state, ownerPid, inst, effect.then)

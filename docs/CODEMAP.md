@@ -936,7 +936,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `BounceTo`（型）
 - `bounceDenial`（fn）：asEffect：払えるかの判定（pay の CHECKERS）は効果の外で呼ばれるので、「効果による戻し」として聞く
+- `bounceRedirectToDeckBottom`（fn）：globalConstraint opponentBounceToDeckBottom（BS31-X04-3）：手札に戻る相手の
 - `reviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn（BS19-X02）：相手の効果で手札・デッキに戻るときも、
+
+## server/src/logic/bounceRedirectOrder.ts
+
+- `BounceRedirectOrderInfo`（型）
+- `suspendBounceRedirectOrder`（fn）
+- `applyBounceRedirectOrderChoice`（fn）：順番選択への答え。選び終えたら「戻ったとき」系の誘発と移動（flushBounces の後半）へ進む
 
 ## server/src/logic/brave.ts
 
@@ -1479,6 +1486,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withBounceBraveCantRemain`（fn）
 - `markBounce`（fn）
 - `flushBounces`（fn）：戻す待機のカードについて、誘発を1本の列で解決してから、まとめて移す（PENDING_STATE §3 C3。破壊の待機と違うのは行き先だけ）。
+- `flushBouncesAfterOrder`（fn）：flushBounces の後半：出来事の番号を付け、「戻ったとき」系の誘発を列で解決してから移す。
 - `moveReturned`（fn）：誘発の列を解決し終えた後：この出来事でまだ戻す待機のカードを移す。途中で破壊されて待機が変わったカードは、ここでは移さない（C4）
 - `fireBounceTriggers`（fn）：移した後の通知：バーストとしてセットした。**選択待ちで中断したら残りを再開スタックへ送る**（docs/design/RESUME_STACK.md）
 - `returnSpiritToDeckTop`（fn）：スピリットを持ち主のデッキの一番上へ戻す。破壊ではないため onDestroy は誘発しない。

@@ -1,7 +1,8 @@
 // スピリット／ネクサスの除去。EffectModules.ts / triggers.ts と相互 import の関係にある（破壊は誘発を発火し、誘発は破壊を呼ぶ）。
 // CommonJS の循環 require で安全に動く（関数宣言はホイストされ、呼び出しは対戦処理中）。EffectModules.ts がここの export を再エクスポートしている
 import { isReturnWaiting, isTrashWaiting, isVanishWaiting, destroyContextOf, destroyBurstInfoOf } from "../../../shared/rules/waiting"
-import { bounceDenial, reviveOnReturnStay } from "./bounceGate"
+import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay } from "./bounceGate"
+import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { battlerKind, battlers, instIsCombined, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
@@ -1735,9 +1736,14 @@ export function markBounce(
         return false
     }
     // 解決中の効果の持ち主が「このターンの間、自分の効果で手札に戻るスピリットは持ち主のデッキの上に戻る」を張っていれば、
-    // 手札への戻しをデッキの上へ振り替える。手札への戻しはすべてここを通るので、「〜を手札に戻すことで」のコスト支払いも同じ扱いになる
+    // 手札への戻しをデッキの上へ振り替える。手札への戻しはすべてここを通るので、「〜を手札に戻すことで」のコスト支払いも同じ扱いになる。
+    // opponentBounceToDeckBottom（BS31-X04-3）との重なりは裁定が無いため、仮にデッキの上への振り替えを先に適用し、
+    // 行き先がまだ手札のときだけデッキの下へ振り替える（未決。docs/QUESTIONS.md）
     const srcPid = state.currentEffectSource?.pid
-    inst.waiting = { kind: "return", event: inst.instanceId, to: to === "hand" && bouncesToDeckTop(state) ? "deckTop" : to, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}) }
+    let dest = to === "hand" && bouncesToDeckTop(state) ? "deckTop" as const : to
+    const redirected = dest === "hand" && bounceRedirectToDeckBottom(state, ownerPid, inst)
+    if (redirected) dest = "deckBottom"
+    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}) }
     recordLeftCost(state, inst.cardId, instBaseCost(inst))
     if (sourceName !== undefined) bounceSourceNames.set(inst.instanceId, sourceName)
     return true
@@ -1773,6 +1779,38 @@ export function flushBounces(state: GameState, order?: string[]): void {
     if (fresh.length === 0) return
     const ranked = fresh.filter((m) => m.inst.waiting?.kind === "return" && m.inst.waiting.rank !== undefined).sort((a, b) => (a.inst.waiting as { rank: number }).rank - (b.inst.waiting as { rank: number }).rank)
     if (order === undefined && ranked.length > 0) order = ranked.map((m) => m.inst.instanceId)
+    // 振り替え分が2体以上ある組は、「戻ったとき」系の誘発より前に順番を聞く。
+    // 1体だけ・非対話・勝敗決定後は聞かず、今の流れのまま（非対話は集めた順）
+    if (state.interactiveTargets && !state.winner && !state.pendingChoice) {
+        const decided = new Set(order ?? [])
+        const groups: { chooser: PlayerId; ownerPid: PlayerId; ids: string[] }[] = []
+        for (const m of fresh) {
+            const w = m.inst.waiting
+            if (w?.kind !== "return" || w.bounceRedirect !== true || w.rank !== undefined || decided.has(m.inst.instanceId)) continue
+            const chooser = w.bounceOrderChooser ?? m.pid
+            const group = groups.find((g) => g.chooser === chooser && g.ownerPid === m.pid)
+            if (group) group.ids.push(m.inst.instanceId)
+            else groups.push({ chooser, ownerPid: m.pid, ids: [m.inst.instanceId] })
+        }
+        const askGroups = groups.filter((g) => g.ids.length >= 2)
+        if (askGroups.length > 0) {
+            const [first, ...rest] = askGroups
+            suspendBounceRedirectOrder(state, {
+                freshIds: fresh.map((m) => m.inst.instanceId),
+                sequence: [...(order ?? []), ...fresh.map((m) => m.inst.instanceId).filter((id) => !decided.has(id))],
+                groups: rest,
+                current: { chooser: first!.chooser, ownerPid: first!.ownerPid, remaining: [...first!.ids], picked: [] },
+                completed: [],
+            })
+            return
+        }
+    }
+    flushBouncesAfterOrder(state, fresh, order)
+}
+
+// flushBounces の後半：出来事の番号を付け、「戻ったとき」系の誘発を列で解決してから移す。
+// 順番選択を挟んだときは、選び終えた順（order）を持ってここから再開する
+export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId; inst: CardInstance }[], order?: string[]): void {
     // 1回でまとめて戻すカードは同じ出来事（互いの誘発から対象に取れる。C2）
     const event = randomId()
     for (const { inst } of fresh) {
@@ -1833,7 +1871,8 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             if (!leaveField(state, pid, inst)) continue // 下のカードの破棄（BS19-X02）・[ソウルコア]退避を含む
             // 合体していたブレイヴを外す（§6.1.1。コアを移した後。§6.3.1）。残すかの確認は全員を移し終えてから出す
             // （途中で確認の中断を立てると、その後の移動で盤面が変わる。smoke part778 の場面25）
-            detachBravesOnLeave(state, pid, inst, true, pb.to === "burst" ? "trash" : pb.to, pb.braveCantRemain === true)
+            // 振り替え（bounceRedirect）はスピリット/アルティメットだけが対象なので、合体ブレイヴの行き先は手札のまま
+            detachBravesOnLeave(state, pid, inst, true, pb.to === "burst" ? "trash" : pb.bounceRedirect ? "hand" : pb.to, pb.braveCantRemain === true)
             delete inst.waiting
             const sourceName = bounceSourceNames.get(inst.instanceId)
             bounceSourceNames.delete(inst.instanceId)
