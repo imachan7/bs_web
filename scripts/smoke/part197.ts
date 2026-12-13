@@ -165,6 +165,14 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const foe = CARDS.find((c) => c.type === "spirit" && (c.effects ?? []).length === 0 && (c.cost ?? 99) <= 3)!
             put(s, "p2", foe, coresFor(foe, 1))
             put(s, "p2", foe, coresFor(foe, 1)).isRested = true
+            // partnerFilter がアルティメット限定（「相手のアルティメットにブロックされたとき」BS31-005-3 等）は、
+            // 相手役もアルティメットでないと partnerFilter に合わず永久に発揮しない
+            let partnerId: string | undefined
+            const partnerKinds = ((entry["partnerFilter"] ?? {}) as Record<string, unknown>)["kinds"] as string[] | undefined
+            if (partnerKinds !== undefined && !partnerKinds.includes("spirit") && partnerKinds.includes("ultimate")) {
+                const ult = CARDS.find((c) => c.type === "ultimate")
+                if (ult) partnerId = put(s, "p2", ult, coresFor(ult, 1)).instanceId
+            }
             // action が系統を指定していれば、その駒を自分側にも置く（コスト・対象用）
             const actFams = new Set<string>()
             collectFamilies(entry["action"], actFams)
@@ -231,7 +239,14 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // 主体自身が回復する形（「ブロックされたとき回復する」BSC18-013-3）は、主体も疲労させておく
             // （実際のアタックではアタッカーは疲労している）
             if (event === "ownSpiritBlocked" && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) subject.isRested = true
-            const fireSubject = entry["eventTargetIsSelf"] === true && sourceInst !== undefined ? { pid: "p1" as PlayerId, inst: sourceInst } : { pid: subjectPid, inst: subject }
+            // selfOnly（「このスピリットが〜したとき」）も主体は発生源自身（eventTargetIsSelf と同じ）
+            const fireSubject = (entry["eventTargetIsSelf"] === true || entry["selfOnly"] === true) && sourceInst !== undefined ? { pid: "p1" as PlayerId, inst: sourceInst } : { pid: subjectPid, inst: subject }
+            // soulCorePlaced で主体が発生源自身なら、置かれたソウルコアも発生源の上に置いておく（BS31-008-2）
+            if (event === "soulCorePlaced" && entry["selfOnly"] === true && sourceInst !== undefined) {
+                enableSoulCore(s)
+                s.players.p1.soulCore = { zone: "instance", instanceId: sourceInst.instanceId }
+                sourceInst.soulCoreOn = true
+            }
             if (/Exhausted/.test(event)) fireSubject.inst.isRested = true
             // 「【マイユニット】で並べたとき」（BSC18）は並べたスピリットを渡す。myUnitPartnerIsSelf は発生源自身、
             // myUnitPartnerFilter は名前（または系統）の合う駒を自分の場に置いてそれを渡す
@@ -249,7 +264,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             s.battle = {
                 // duringSelfAttack（『このスピリットのアタック時』限定）は発生源自身がアタッカー
                 attackerInstanceId: entry["duringSelfAttack"] === true && sourceInst !== undefined ? sourceInst.instanceId : subject.instanceId,
-                blockerInstanceId: s.players.p2.field.spirits[0]?.instanceId ?? null,
+                blockerInstanceId: partnerId ?? s.players.p2.field.spirits[0]?.instanceId ?? null,
                 directed: false,
             }
 
@@ -307,10 +322,19 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 }
             }
             const paidSoulInfo = JSON.stringify(entry["action"] ?? {}).includes('"paidWithSoulCore":true') ? { paidWithSoulCore: true } : undefined
+            // soulCorePlaced は持ち主・置き先・原因を引数で渡す（soulCorePlacedBy／soulCorePlacedTo の絞り込み。BS31-008-2）
+            const soulPlacedInfo = event === "soulCorePlaced"
+                ? {
+                      soulCoreOwnerPid: "p1" as PlayerId,
+                      soulCoreTo: (entry["soulCorePlacedTo"] as "instance" | "reserve" | "trash" | undefined) ?? "instance",
+                      soulCoreBy: (entry["soulCorePlacedBy"] as "awaken" | "effect" | "manual" | undefined) ?? "effect",
+                  }
+                : undefined
             const causeInfo3 = killerInfo ? { ...causeInfo2, ...killerInfo } : causeInfo2
-            const causeInfo = paidSoulInfo ? { ...causeInfo3, ...paidSoulInfo } : causeInfo3
+            const causeInfo4 = paidSoulInfo ? { ...causeInfo3, ...paidSoulInfo } : causeInfo3
+            const causeInfo = soulPlacedInfo ? { ...causeInfo4, ...soulPlacedInfo } : causeInfo4
             fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
-                s.players.p2.field.spirits[0]?.instanceId, undefined, causeInfo)
+                partnerId ?? s.players.p2.field.spirits[0]?.instanceId, undefined, causeInfo)
             // 選択待ちは先頭で解消する
             for (let i = 0; i < 20 && s.pendingChoice; i++) {
                 const pc = s.pendingChoice
