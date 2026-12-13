@@ -2329,6 +2329,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `exReductionEffectiveCount`（fn）：《継召》：選ばれた除外カードが軽減に効く個数（色ごとに軽減シンボル数で頭打ち）。
 - `exReductionPickedIndices`（fn）：《継召》：各グループの選択枚数から、実際に除外する trashCards 内インデックスを返す
 - `payingCardId`（fn）：支払いモードで使える代替コストを求める。**サーバーの上限計算と同じ式にすること**
+- `payingSoulCoreError`（fn）：F8（BS31-088-2・BS31-101-2）：支払いに[ソウルコア]が必須のとき、shared/cost.ts の soulCorePaymentError で
 - `payingAltPay`（fn）
 - `payingShinsokuAssistCandidates`（fn）：kind:"payAssistByExhaust"：この支払いで選べる肩代わり候補
 - `payingShinsokuAssistDiscount`（fn）：選択済みの肩代わり候補ぶんの合計割引
@@ -2345,6 +2346,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `sendCoreRemove`（fn）：スピリット／ネクサスからコアを1個取り除く。
 - `sendSoulCoreRemove`（fn）：[ソウルコア]をリザーブへ戻す。取り除くと維持コアを割るなら確認を取る（通常コアと同じ流れ）
 - `sendPlay`（fn）：カード種別に応じたアクションを送信する（paySources/targetInstanceId/levelは値がある場合のみキーを含める）
+- `magicRequiresSoulCore`（fn）：使うタイミングのマジック効果に requiresSoulCorePayment（BS31-101-2）があるか
+- `startTrashSummon`（fn）：トラッシュ一覧の「召喚」ボタンから支払い画面を開く（F8：BS31-088-2 の summonFromTrash）
 - `tryPlay`（fn）：軽減後コスト（+維持コア）がリザーブで足りるなら即送信、足りなければ支払いモードを開始する
 - `tryResolveCardChoice`（fn）：pendingChoiceが自分宛かつkind:"card"・cardZone:"hand"、クリックしたhandIndexが候補内なら
 - `onBurstSetClick`（fn）：バーストセットボタン（docs/design/BURST.md）。すでにバーストがセットされている場合は
