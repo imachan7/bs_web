@@ -174,7 +174,7 @@ export function buildDeck(spec: DeckSpec): string[] {
 
 // ---- ゲーム状態の生成 ----
 
-function createPlayer(id: PlayerId, name: string, deckSpec: DeckSpec): PlayerState {
+function createPlayer(id: PlayerId, name: string, deckSpec: DeckSpec, soulCore = false): PlayerState {
     const deck = buildDeck(deckSpec)
     const hand = deck.splice(0, INITIAL_HAND)
     return {
@@ -196,9 +196,9 @@ function createPlayer(id: PlayerId, name: string, deckSpec: DeckSpec): PlayerSta
         burst: null,
         burstSet: false,
         burstSetThisTurn: false,
-        // 旧カードの対戦ではソウルコアを使わない（2026-10-15 ユーザー決定。場にあるだけで旧カードの裁定が変わるため。
-        // 有効にするなら INITIAL_RESERVE を通常コアだけの数にして { zone: "reserve" } を置く：案B-inside）
-        soulCore: null,
+        // 2026-12-13 ユーザー決定：どちらかのデッキに効果文に「ソウルコア」を含むカードがあるときだけ有効（matchSetup で判定。「[ソウルコア]以外」とだけ書くカードは数えない）。
+        // 有効にするときもリザーブ総数は INITIAL_RESERVE（4個）のまま、内訳が通常コア3個＋ソウルコア1個になる（SOULCORE.md §3）
+        soulCore: soulCore ? { zone: "reserve" } : null,
     }
 }
 
@@ -208,7 +208,9 @@ export function createGame(
     names: Record<PlayerId, string>,
     decks: Record<PlayerId, DeckSpec>,
     first: PlayerId = "p1",
+    options?: { soulCore?: boolean },
 ): GameState {
+    const soulCore = options?.soulCore === true
     const state: GameState = {
         gameId,
         turn: 1,
@@ -219,8 +221,8 @@ export function createGame(
         flashCount: 0,
         battle: null,
         players: {
-            p1: createPlayer("p1", names.p1, decks.p1),
-            p2: createPlayer("p2", names.p2, decks.p2),
+            p1: createPlayer("p1", names.p1, decks.p1, soulCore),
+            p2: createPlayer("p2", names.p2, decks.p2, soulCore),
         },
         log: [],
         winner: null,

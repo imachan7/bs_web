@@ -7,8 +7,8 @@
 //
 // 通常コアだけを扱いたい場面（通常コアの取り出し上限・「リザーブからコアを置く」の候補数等）では
 // normalReserveOf / normalTrashOf / normalCoresOn を使うこと（ソウルコアぶんを差し引いた数）。
-import type { CardInstance, GameState, PlayerId, PlayerState, SoulCoreLocation } from "../type"
-import { instMinLevelCores, getCard, findBattler } from "./GameState"
+import type { CardInstance, DeckSpec, GameState, PlayerId, PlayerState, SoulCoreLocation } from "../type"
+import { buildDeck, instMinLevelCores, getCard, findBattler } from "./GameState"
 import { requestChoice } from "./targeting"
 import { cardHasTeam } from "../../../shared/rules/level"
 import type { EffectAction } from "../types/effectAction"
@@ -198,4 +198,15 @@ export function soulCoreInclusionDecision(
         targetPid, // 選ぶのは対象の持ち主。効果の解決は発動者側のまま（actorPid）
     )
     return "asked"
+}
+
+// 2026-12-13 ユーザー決定：どちらかのデッキに効果文に「ソウルコア」を含むカードが1枚でもあれば、
+// その対戦は両方のプレイヤーをソウルコアありで始める（片方だけありにはしない）。
+// ただし「[ソウルコア]以外」とだけ書くカードは数えない（ソウルコアを使わず、無効の対戦でもそのまま正しく動くため）
+export function decksUseSoulCore(decks: Record<PlayerId, DeckSpec>): boolean {
+    return (Object.values(decks) as DeckSpec[]).some((spec) =>
+        buildDeck(spec).some((cardId) =>
+            getCard(cardId).effect.replaceAll("[ソウルコア]以外", "").includes("ソウルコア"),
+        ),
+    )
 }

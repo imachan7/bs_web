@@ -3,6 +3,7 @@
 // ここに Node 専用の import（node:fs など）を足さないこと
 import type { DeckSpec, GameState, PlayerId } from "./type"
 import { createGame, validateDeckCards } from "./logic/GameState"
+import { decksUseSoulCore } from "./logic/soulCore"
 import { runTurnStart } from "./logic/PhaseManager"
 import { DECK_RECIPES } from "../../data/constants"
 
@@ -27,7 +28,7 @@ export function createStartedGame(
 ): GameState {
     // 先攻はランダム（以前は先に入った側＝p1 が必ず先攻だった。2026-11-13 ユーザー要望）
     const first: PlayerId = Math.random() < 0.5 ? "p1" : "p2"
-    const game = createGame(roomId, names, decks, first)
+    const game = createGame(roomId, names, decks, first, { soulCore: decksUseSoulCore(decks) })
     game.log.push(`先攻は${names[first]}に決まった。`)
     // 実対戦は誘発効果の対象をプレイヤーに選ばせる（smokeは既定falseのまま自動選択）。
     // AI戦でも true にする：AI 側の選択待ちは AI が自分で resolveChoice に答える
