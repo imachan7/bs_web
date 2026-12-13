@@ -510,6 +510,26 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `evaluateBreakdown`（fn）：項目ごとの（自分 − 相手）。勝敗が決まっていれば null
 - `evaluateBoard`（fn）：pid 視点の盤面の良さ（自分 − 相手）。大きいほど pid に有利
 
+## server/src/ai/choiceEval.ts
+
+- `scoreSmartChoice`（fn）
+
+## server/src/ai/corePlan.ts
+
+- `evaluateInstanceAtLevel`（fn）
+- `pickCorePlanMove`（fn）
+
+## server/src/ai/damageCalc.ts
+
+- `otherPlayer`（const）
+- `combatBp`（fn）
+- `computeGuaranteedDamage`（fn）
+- `hasContinuousSupportEffect`（fn）
+- `canWinCombatAgainstBlockers`（fn）
+- `TacticalAttackPlan`（型）
+- `planTacticalAttacks`（fn）
+- `pickTacticalBlock`（fn）
+
 ## server/src/ai/determinize.ts
 
 - `determinize`（fn）
@@ -574,7 +594,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `KEEP_GUARD_POLICY`（const）：無駄撃ちのマジックを撃たない（keepGuard.ts・spellFilter.ts）：守りのマジックを自分のターンに撃たない＋的のいない除去・自分だけ失うお互いの破壊を撃たない。
 - `SUMMON_POLICY`（const）：相手の召喚の見込みを、相手が次のターンに使えるコア（リザーブ＋トラッシュ＋1＋このターンこちらが取りうるライフ）÷3体まで増やす（下限は従来の2体）。
 - `LEVEL_POLICY`（const）
-- `DEFAULT_POLICY`（const）：本番の既定。ai:bench --vs-old の旧側（基準）もこれ（BS_AI_OLD=stage1 で段階1の OLD_POLICY）
+- `smartSpellPick`（fn）
+- `SMART_SPELL_POLICY`（const）：Step 4: 無駄マジック・無駄起動の抑止＋選択待ち評価＋任意合体評価
+- `damageCorePick`（fn）
+- `DAMAGE_CORE_POLICY`（const）：Step 5: 厳密な戦闘BP・二部マッチング打点・Lv効果解禁の純粋コア配分
+- `tacticalPick`（fn）
+- `TACTICAL_POLICY`（const）：Step 6: デッキ・カード役割別の戦術判断＋軽減連鎖展開＋【覚醒】＋アタック順序最適化
+- `DEFAULT_POLICY`（const）：本番の既定（旧基準との比較は ai:bench --vs-old で BS_AI_OLD=level または BS_AI_OLD=main を使う）
 - `CANDIDATE_POLICY`（const）：ai:bench --vs-old の新側（試す案）。基準を動かさないため、案は既存の pick 関数を書き換えず、新しい関数で手を足し引きしてここに差す
 
 ## server/src/ai/runner.ts
@@ -584,9 +610,27 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `pumpAi`（fn）：AI が打てる手が無くなるまで1手ずつ進める。すでに走っていれば何もしない
 - `pumpAiSync`（fn）：テスト用：間隔を空けずに、AI が打てなくなるまでその場で進める。
 
+## server/src/ai/smartFilter.ts
+
+- `findOnBoard`（fn）
+- `isMutualHarmful`（fn）
+- `actionHasValidTargets`（fn）：chooseActionMode を含むアクション列が、指定条件で1つでも有効なモード/効果を持つか
+- `isSmartWastedMove`（fn）
+- `scoreSmartSpell`（fn）：真の実行タイミングのタグと耐性を考慮して点数を返す（マジック・起動能力・合体以外は null）
+
 ## server/src/ai/spellFilter.ts
 
 - `wastedSpell`（fn）
+
+## server/src/ai/strategy.ts
+
+- `DeckArchetype`（型）
+- `DeckPlan`（型）
+- `InstanceRole`（型）
+- `analyzeDeckPlan`（fn）
+- `classifyInstanceRole`（fn）
+- `scoreTacticalMove`（fn）
+- `pickStrategicAttack`（fn）
 
 ## server/src/assetVersions.ts
 

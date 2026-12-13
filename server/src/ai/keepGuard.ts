@@ -41,7 +41,13 @@ export const isGuardFlash = (cardId: string): boolean => {
 
 export function keepGuardPick(view: GameView, me: PlayerId, moves: AiMove[], opts?: PlanOptions): AiMove | null {
     const hand = view.players[me].hand ?? []
+    const tegamoto = view.players[me].tegamoto ?? []
     const mine = view.turnPlayer === me
-    const kept = moves.filter((m) => m.action.type !== "castMagic" || !(wastedSpell(view, me, m) || (mine && (isStopFlash(hand[m.action.handIndex]!) || isGuardFlash(hand[m.action.handIndex]!)))))
+    const kept = moves.filter((m) => {
+        if (m.action.type !== "castMagic") return true
+        const cardId = m.action.fromTegamoto ? tegamoto[m.action.handIndex] : hand[m.action.handIndex]
+        if (!cardId) return true
+        return !(wastedSpell(view, me, m) || (mine && (isStopFlash(cardId) || isGuardFlash(cardId))))
+    })
     return blockPick(view, me, kept.length > 0 ? kept : moves, opts)
 }
