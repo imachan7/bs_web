@@ -347,7 +347,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           amount: number
           uniqueByName?: true // 〔重複しない〕：同名の発生源は合計に1回だけ足す（drawStepBonus.uniqueByName と同じ。BS25-038-3）
-          condition?: { ownFieldHasNames: string[] } | { ownFieldHasFamily: string } | { ownLifeAtMost: number } | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // ownLifeAtMost は toLife と併用（ライフがこの値以下のときだけ行き先を変える）。ownFamilyCountAtLeast は配列＝OR・合計count体以上（BS25-038-3）
+          condition?: { ownFieldHasNames: string[] } | { ownFieldHasFamily: string } | { ownLifeAtMost: number } | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownFieldOnlySymbolColor: Color } // ownLifeAtMost は toLife と併用（ライフがこの値以下のときだけ行き先を変える）。ownFamilyCountAtLeast は配列＝OR・合計count体以上（BS25-038-3）
           toLife?: true // コアステップでリザーブに置く1個のかわりにライフに置く（amount の追加コアはリザーブのまま。「置くことができる」＝任意だが、条件を満たせば自動で置く簡略化。BS19-092）
       }
     | {

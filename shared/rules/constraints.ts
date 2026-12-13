@@ -1358,6 +1358,35 @@ export function hasBounceImmunity(
     return hasImmunityAgainst(board, ownerPid, inst, "bounce", sourceType, to)
 }
 
+// globalConstraint cantBounce。発生源の持ち主基準の phase/turn を見るので hasGlobalConstraint ではなく専用に走査する
+export function cantBounceActive(
+    board: Board,
+    ownerPid: PlayerId,
+    target: CardInstance,
+    to: "hand" | "deck",
+    byEffect: boolean,
+): boolean {
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "cantBounce") continue
+                const c = effect.constraint
+                if (!entryActive(board, pid, source, effect, level)) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn === "own" && pid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && pid === board.turnPlayer) continue
+                if (c.by === "effect" && !byEffect) continue
+                if (!(c.to ?? ["hand"]).includes(to)) continue
+                if (c.target && !matchesTarget(board, ownerPid, target, c.target)) continue
+                noteCoverage(effect, "globalConstraint")
+                return true
+            }
+        }
+    }
+    return false
+}
+
 export function hasDestroyImmunity(
     board: Board,
     ownerPid: PlayerId,

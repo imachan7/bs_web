@@ -70,6 +70,26 @@ export function instanceSymbolColors(inst: CardInstance): Color[] {
     return onlyColors(extra > 0 && symbols[0] !== undefined ? [...symbols, ...new Array<SymbolMark>(extra).fill(symbols[0])] : symbols)
 }
 
+// 自分のフィールドにあるシンボルが指定色だけか（Q5481・Q5482：他色としても扱うシンボルや究極シンボルがあれば false。
+// シンボルを持たないカード・無色化個体は妨げにならない。シンボルが1つも無ければ false）
+export function ownFieldOnlySymbolColor(board: Board, pid: PlayerId, color: Color): boolean {
+    const p = board.players[pid]
+    let hasColor = false
+    for (const inst of [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses]) {
+        if (inst.colorless) continue
+        const { symbols } = symbolsOf(inst)
+        if (symbols.length === 0) continue
+        for (const sym of symbols) {
+            if (sym !== color) return false
+            hasColor = true
+        }
+        for (const g of grantedColorsOf(inst)) {
+            if (g !== color) return false
+        }
+    }
+    return hasColor
+}
+
 // 画面用：シンボル1つずつを「数えられる色の集合」で返す。「◯色としても扱う」を持つ個体のシンボルは
 // 元の色と付与色のどれとしても数える（flexibleSymbolUnits と同じ規則。2026-08-20 ユーザー確認）
 export function instanceSymbolUnits(inst: CardInstance): Color[][] {

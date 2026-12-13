@@ -911,3 +911,14 @@ export function isOnFieldAnyZone(player: BoardPlayer, instanceId: string): boole
         player.field.magics.some((x) => x.instanceId === instanceId)
     )
 }
+
+// 自分のフィールド（スピリット・アルティメット・ネクサス・合体中ブレイヴの上）＋リザーブ＋トラッシュのコア合計。
+// ライフは含まない。ソウルコアは各ゾーンのコア数に1個として含まれる（BS14-X03・BS32-XX01）
+export function ownCoresTotal(board: Board, pid: PlayerId): number {
+    const player = board.players[pid]
+    const fieldCores =
+        battlers(player).reduce((n, i) => n + i.cores, 0) +
+        player.field.nexuses.reduce((n, i) => n + i.cores, 0) +
+        player.field.combinedBraves.reduce((n, i) => n + i.cores, 0)
+    return fieldCores + player.reserve + player.trashCores
+}
