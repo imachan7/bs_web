@@ -74,6 +74,7 @@ import {
     ownHandKeyword,
     noteHeldKeyword,
     battlers,
+    mandatoryAttackTargets,
 } from "../../../shared/rules"
 import {
     placeBurst,
@@ -1308,11 +1309,16 @@ function doAttack(
     // ただしアタック宣言の時点ではブロックを確定させない（2026-09-06 ユーザー確認）。
     // 確定はアタック時効果と【バースト】をすべて解決した後＝フラッシュ①を閉じる doPass の時点で、
     // そこまでに指定先が場を離れたり耐性を得たりしたら通常のアタックに戻る
+    // mustBeAttackTarget の mandatoryAttack（BS31-048-3）による指定アタックだけ、無効化判定（Q5309）の印を付ける
+    const mustTarget = targetSpiritInstanceId !== undefined
+        ? mandatoryAttackTargets(state, pid, inst).find((t) => t.instanceId === targetSpiritInstanceId)
+        : undefined
     state.battle = {
         attackerInstanceId: instanceId,
         blockerInstanceId: null,
         directed: targetSpiritInstanceId !== undefined,
         ...(targetSpiritInstanceId !== undefined ? { directedTargetInstanceId: targetSpiritInstanceId, directedSeq: ++state.eventSeq } : {}),
+        ...(mustTarget ? { directedMustTarget: { ...(mustTarget.maxBp !== undefined ? { maxBp: mustTarget.maxBp } : {}) } } : {}),
     }
     // アタッカーが場を離れてバトルが終わるときの＞７（【光芒】）で読むために実体参照を控える
     state.battleAttackerRef = inst

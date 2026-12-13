@@ -200,6 +200,8 @@ export function fireFieldEventTriggers(
         lifeReduced?: number
         // event: "ownSpiritSummoned" 限定：その召喚が【不死】によるものだったか（fushiSummonOnly の判定に使う。BS09-013ミミズクロ）
         byFushi?: boolean
+        // 同上：そのターンの最初の召喚だったか（firstSummonOfTurn の判定に使う。BS31-091-1）
+        firstSummonOfTurn?: boolean
         // 同上：その召喚が【神速】によるものだったか（sokuSummonOnly の判定に使う。BS11-065 満天の牧草地Lv2）
         bySoku?: boolean
         // 同上：《継召》で召喚されたか（keishoSummonOnly の判定に使う。26RBS02-079）
@@ -604,6 +606,7 @@ export function fireFieldEventTriggers(
             }
             // 【不死】の効果で召喚されたときのみ（BS09-013ミミズクロ）。通常の召喚では発火しない
             if (effect.fushiSummonOnly && eventInfo?.byFushi !== true) continue
+            if (effect.firstSummonOfTurn && eventInfo?.firstSummonOfTurn !== true) continue
             if (effect.sokuSummonOnly && eventInfo?.bySoku !== true) continue
             if (effect.subjectNotInBattle && (selfOverride === undefined || selfOverride.inst.instanceId === state.battle?.attackerInstanceId || battleBlockerIds(state.battle).includes(selfOverride.inst.instanceId))) continue
             // subjectBlockingSelf（SD29-X01-3）：主体が、発生源自身がアタッカーの今のバトルのブロッカーであるときだけ。

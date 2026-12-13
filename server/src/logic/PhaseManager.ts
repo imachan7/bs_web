@@ -621,6 +621,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     state.magicUsedThisTurn = { p1: 0, p2: 0 }
     delete state.magicIdsUsedThisTurn
     delete state.lifeLostThisTurn
+    delete state.summonsThisTurn
     delete state.magicEffectsUsedByName
     delete state.ownSpiritDestroyedThisTurn
     delete state.ownSpiritDestroyedByBattleThisTurn

@@ -11,7 +11,7 @@ import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardPick, EffectAction, GameState, Keyword, PlayerId, PlayerState } from "../../type"
 import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, suspend } from "../GameState"
-import { emitEvent, payAutoPlan, payCost, fireSummonSequence, fireSummonTrigger, notifyHandGained, requestCardChoice, requestChoice, resolveTensho } from "../EffectModules"
+import { emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestCardChoice, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
 import { placeDenial, summonDenial } from "../summonGate"
@@ -349,6 +349,8 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                     return
                 }
                 if (action.noSummonEffects) {
+                    // 召喚自体は起きているので「ターンの最初の召喚」の数だけ進める（BS31-091-1）
+                    countSummonThisTurn(state, owner)
                     log(state, `${sourceName}：『召喚時』効果は発揮されない。`)
                     return
                 }
@@ -356,12 +358,14 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 return
             }
             if (action.noSummonEffects) {
+                countSummonThisTurn(state, owner)
                 log(state, `${sourceName}：『召喚時』効果は発揮されない。`)
                 return
             }
             // asIfDone：【転召】を発揮したものとして扱うため resolveTensho は呼ばない。
             // 召喚時効果は fireSummonTrigger のみ（fieldEvent ownSpiritSummoned は起こさない。旧revealAndSummonKeywordの挙動を踏襲）
             if (action.tensho === "asIfDone") {
+                countSummonThisTurn(state, owner)
                 if (!state.winner) fireSummonTrigger(state, owner, inst)
                 return
             }
@@ -379,7 +383,10 @@ const revealApplyOneHandler: ActionHandler<"revealApplyOne"> = (ctx, action) => 
 const revealFinishSummonHandler: ActionHandler<"revealFinishSummon"> = (ctx, action) => {
     const { state, owner, self } = ctx
     if (!self || state.winner) return
-    if (action.noSummonEffects) return
+    if (action.noSummonEffects) {
+        countSummonThisTurn(state, owner)
+        return
+    }
     fireSummonSequence(state, owner, self)
 }
 

@@ -187,11 +187,23 @@ export function canBlock(
         }
     }
 
-    // アタッカー側の制約（unblockableBy）。
+    // アタッカー側の制約（unblockableBy）
+    return unblockableReason(board, blockerPid, blockerInst, attackerPid, attackerInst)
+}
+
+// 「ブロックされない」で blockerInst が attackerInst をブロックできない理由（無ければ null）。
+// canBlock の後半の切り出し。指定アタックの無効化判定（BS31-048-3 Q5309）もここを通す
+export function unblockableReason(
+    board: Board,
+    blockerPid: PlayerId,
+    blockerInst: CardInstance,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+): string | null {
     // レッドウォール使用中は、ブロック側がこのターン「ブロックされない」効果を無視できる
     // BS09-049炎蜥蜴クトゥグマ：このスピリットは「ブロックされない」効果を持つ相手もブロックできる
     // （継続的な制約・ターン限定の印のどちらも乗り越える。2026-08-14 ユーザー確認）
-    const ignoresUnblockable = blockerConstraints.some((c) => c.type === "canBlockUnblockable")
+    const ignoresUnblockable = activeConstraints(board, blockerPid, blockerInst).some((c) => c.type === "canBlockUnblockable")
     if (attackerInst && !ignoresUnblockable && !timedPlayerRules(board, blockerPid).some((c) => c.type === "ignoreUnblockableForPid")) {
         // 期間つき効果の「ブロックされない」（1体・すべて・ブレイヴのホスト）。from があればそれに合う相手からだけ
         for (const c of timedContentsOn(board, attackerInst)) {

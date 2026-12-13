@@ -13,7 +13,7 @@ import type {
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
-import { soulCoreInZone } from "./soulCore"
+import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
 import { combinedGateOk, effectActiveOnBoard, entryActive } from "./effectStop"
 import { bravesOf, cardHasColor, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
@@ -63,6 +63,8 @@ export function spiritHasKeyword(
                 e.outsideFieldOnly !== true &&
                 keywordMatches(e.keyword, keyword) &&
                 combinedGateOk(board, ownerPid, inst, e) &&
+                // condition つきキーワード（BS31-079-3）は条件を満たす間だけ持つ
+                (e.condition === undefined || selfHasSoulCore(board, inst)) &&
                 combinedBraveEntryOk(inst, e) &&
                 effectActiveAtLevel(e.levels, currentLevel(inst).level),
         )
@@ -78,6 +80,8 @@ export function spiritHasKeyword(
                     keywordMatches(e.keyword, keyword) &&
                     // hostKinds があるエントリは合体先の種別が合うときだけ合流する（Q20486）
                     (e.hostKinds === undefined || e.hostKinds.includes(hostKindOf(board, ownerPid, inst))) &&
+                    // condition つきキーワード（BS31-079-3）はホストにソウルコアがある間だけ合流する
+                    (e.condition === undefined || selfHasSoulCore(board, inst)) &&
                     // 合体中のブレイヴのキーワードは【合体時】のものだけ（BRAVE.md §12 の #8）
                     combinedBraveEntryOk(src, e),
             ),

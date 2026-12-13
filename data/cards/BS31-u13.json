@@ -1,0 +1,632 @@
+[
+ {
+  "cardId": "BS31-045",
+  "name": "機巧将ギョウテン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "家臣",
+   "武装",
+   "機巧"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のエンドステップ』\nこのターン、自分のライフが減っていなかったとき、相手のスピリット/アルティメット1体を手札に戻す。\nLv2『相手のアタックステップ開始時』\n相手のアルティメット1体を指定できる。このターンの間、指定されたアルティメットはアタックできない。",
+  "effects": [
+   {
+    "id": "BS31-045-e1",
+    "kind": "step",
+    "step": "end",
+    "turn": "opponent",
+    "levels": [
+     1,
+     2
+    ],
+    "action": {
+     "type": "if",
+     "cond": {
+      "ownLifeNotLostThisTurn": true
+     },
+     "then": {
+      "type": "return",
+      "to": "hand",
+      "count": 1,
+      "filter": {
+       "kinds": [
+        "spirit",
+        "ultimate"
+       ]
+      }
+     }
+    }
+   },
+   {
+    "id": "BS31-045-e2",
+    "kind": "step",
+    "step": "attack",
+    "turn": "opponent",
+    "levels": [
+     2
+    ],
+    "optional": true,
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "cantAttack"
+      }
+     ],
+     "duration": "turn",
+     "filter": {
+      "kinds": [
+       "ultimate"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-046",
+  "name": "モロクリザード",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 11000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 16000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 21000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "",
+  "effects": []
+ },
+ {
+  "cardId": "BS31-047",
+  "name": "砲獣機ライオメイル",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP10000以下の相手のスピリットすべてを手札に戻す。\n召喚コストに[ソウルコア]を使用していたら、かわりに、BP15000以下の相手のアルティメットすべてを手札に戻す。",
+  "effects": [
+   {
+    "id": "BS31-047-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "paidWithSoulCore": true
+     },
+     "then": {
+      "type": "return",
+      "to": "hand",
+      "count": 1,
+      "all": true,
+      "filter": {
+       "kinds": [
+        "ultimate"
+       ],
+       "maxBp": 15000
+      }
+     },
+     "else": {
+      "type": "return",
+      "to": "hand",
+      "count": 1,
+      "all": true,
+      "filter": {
+       "maxBp": 10000
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-048",
+  "name": "巨腕の機巧武者ラカン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "家臣",
+   "武装",
+   "機巧"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 13000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "white",
+   "white"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「機巧」を持つ自分のスピリット1体につき、相手のスピリット1体を手札に戻す。\nLv1･Lv2･Lv3『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。\nLv2･Lv3『相手のアタックステップ』\nBP10000以下の相手のスピリットすべては、可能ならこのスピリットにアタックしなければならない。",
+  "effects": [
+   {
+    "id": "BS31-048-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "return",
+     "to": "hand",
+     "count": 1,
+     "countCounter": {
+      "ownFamily": "機巧"
+     }
+    }
+   },
+   {
+    "id": "BS31-048-e2",
+    "kind": "constraint",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "opponent"
+    },
+    "constraint": {
+     "type": "canBlockWhileRested"
+    }
+   },
+   {
+    "id": "BS31-048-e3",
+    "kind": "constraint",
+    "levels": [
+     2,
+     3
+    ],
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "opponent"
+    },
+    "constraint": {
+     "type": "mustBeAttackTarget",
+     "attackerMaxBp": 10000,
+     "attackerKinds": [
+      "spirit"
+     ],
+     "mandatoryAttack": true
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-079",
+  "name": "鎧戦車ヒッターカブト",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "動器"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【合体時】【超装甲：白/黄】\nこのスピリットは、相手の白/黄のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\n【合体時】\nこのスピリットに[ソウルコア]が置かれている間、このスピリットは【超装甲：紫】を得る。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "braveCondition": {
+   "minCost": 4
+  },
+  "effects": [
+   {
+    "id": "BS31-079-e1",
+    "kind": "keyword",
+    "keyword": "superArmor",
+    "levels": null,
+    "whileCombined": true,
+    "colors": [
+     "white",
+     "yellow"
+    ]
+   },
+   {
+    "id": "BS31-079-e2",
+    "kind": "keyword",
+    "keyword": "superArmor",
+    "levels": null,
+    "whileCombined": true,
+    "colors": [
+     "purple"
+    ],
+    "condition": {
+     "selfHasSoulCore": true
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-080",
+  "name": "鎧袖ファイター",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "動器"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\nBP6000以下の相手のスピリット/アルティメット1体をデッキの下に戻す。\n合体条件：コスト3以上\n【合体時】【超装甲：緑/青】\nこのスピリットは、相手の緑/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト3以上",
+  "braveCondition": {
+   "minCost": 3
+  },
+  "effects": [
+   {
+    "id": "BS31-080-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "action": {
+     "type": "return",
+     "to": "deckBottom",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ],
+      "maxBp": 6000
+     }
+    }
+   },
+   {
+    "id": "BS31-080-e2",
+    "kind": "keyword",
+    "keyword": "superArmor",
+    "levels": null,
+    "whileCombined": true,
+    "colors": [
+     "green",
+     "blue"
+    ]
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-091",
+  "name": "No.1 ノースシーロード",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のメインステップ』\nターンの最初に自分の白のスピリットが召喚されたとき、ボイドからコア1個をそのスピリットに置く。\nLv2『相手のアタックステップ』\nこのネクサスに[ソウルコア]が置かれている間、自分のライフは、BP20000以下の相手のアルティメットから減らされない。",
+  "effects": [
+   {
+    "id": "BS31-091-e1",
+    "kind": "fieldEvent",
+    "event": "ownSpiritSummoned",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "main",
+    "turn": "own",
+    "selfMode": "source",
+    "summonedSpiritAsTarget": true,
+    "subjectFilter": {
+     "color": "white"
+    },
+    "firstSummonOfTurn": true,
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS31-091-e2",
+    "kind": "globalConstraint",
+    "levels": [
+     2
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "condition": {
+     "selfHasSoulCore": true
+    },
+    "constraint": {
+     "type": "lifeGuard",
+     "side": "own",
+     "byOpponentOnly": true,
+     "source": {
+      "kinds": [
+       "ultimate"
+      ],
+      "maxBp": 20000
+     },
+     "max": 0
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-092",
+  "name": "機巧城",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のエンドステップ』\n〔重複不可〕このターン、自分のライフが減っていなかったとき、自分はデッキから2枚ドローする。\nLv2『相手のエンドステップ』\n自分のデッキを上から1枚オープンする。\nそれが系統：「機巧」を持つスピリットカードのとき、コストを支払わずに召喚できる。\n残ったカードは破棄する。",
+  "effects": [
+   {
+    "id": "BS31-092-e1",
+    "kind": "step",
+    "step": "end",
+    "turn": "opponent",
+    "levels": [
+     1,
+     2
+    ],
+    "uniqueByName": true,
+    "action": {
+     "type": "if",
+     "cond": {
+      "ownLifeNotLostThisTurn": true
+     },
+     "then": {
+      "type": "draw",
+      "count": 2
+     }
+    }
+   },
+   {
+    "id": "BS31-092-e2",
+    "kind": "step",
+    "step": "end",
+    "turn": "opponent",
+    "levels": [
+     2
+    ],
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 1
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": 1,
+       "dest": "summon",
+       "pick": {
+        "cardType": "spirit",
+        "family": [
+         "機巧"
+        ]
+       },
+       "optional": true
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "trash"
+      }
+     ]
+    }
+   }
+  ]
+ }
+]
