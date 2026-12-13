@@ -586,6 +586,7 @@ export type ResumeFrame =
           braveTargetInstanceId?: string // ダイレクトブレイヴのとき、合体先スピリットの instanceId（BRAVE.md §5.2）
           placeSoul?: true // [ソウルコア]を維持コアとして置く（doSummon の placeSoulCoreFromReserve。2026-10-06）
           paidWithSoulCore?: true // 召喚コストの支払いに[ソウルコア]を使った（部品 C）
+          bySokuAction?: true // 【神速】の追加 action を発揮する召喚（F8）
       }
     | {
           kind: "endTurn" // ターン終了の途中で誘発が選択待ちになったときの続き（PhaseManager.endTurn を from の区切りから再開する）

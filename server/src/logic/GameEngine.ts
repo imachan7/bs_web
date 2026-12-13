@@ -543,6 +543,7 @@ export function placeSummonedSpirit(
     // [ソウルコア]を維持コアとして置く（2026-10-06）。cores は createInstance に含まれているので、リザーブの取り崩しとポインタだけ動かす
     placeSoulOnSummoned?: boolean,
     paidWithSoulCore?: boolean, // 召喚コストの支払いに[ソウルコア]を使った（部品 C）
+    bySokuAction?: boolean, // 【神速】の追加 action を発揮する召喚（F8）
 ): void {
     const player = state.players[pid]
     player.reserve -= reserveDelta
@@ -565,11 +566,30 @@ export function placeSummonedSpirit(
     flushPendingTenshoEvent(state)
     if (state.pendingChoice) {
         pushResumeFrames(state, [
-            { kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence", ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
+            { kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence", ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(bySokuAction === true ? { bySokuAction: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
         ])
         return
     }
-    if (!state.winner) fireSummonSequence(state, pid, inst, false, paidWithSoulCore)
+    if (!state.winner) fireSummonSequence(state, pid, inst, false, paidWithSoulCore, bySokuAction)
+}
+
+// メインステップでも召喚コストと上に置くコアをすべてリザーブから出していれば【神速】の召喚として扱う（Q5396・2026-12-13 ユーザー確認）
+function isSokuSummonPayment(
+    state: GameState,
+    cardId: string,
+    opts: {
+        fromTegamoto?: boolean
+        paySources?: PaySource[]
+        altSummonNexusInstanceIds?: string[]
+        payOff?: SummonPayOffOption
+        discardPaid: number
+        shinsokuAssistInstanceIds?: string[]
+    },
+): boolean {
+    if (opts.fromTegamoto === true || !ownHandKeyword(state, cardId, "soku")) return false
+    if (state.isFlashTiming) return true
+    if (opts.paySources?.some((s) => s.count > 0) === true) return false
+    return opts.altSummonNexusInstanceIds === undefined && opts.payOff === undefined && opts.discardPaid === 0 && (opts.shinsokuAssistInstanceIds?.length ?? 0) === 0
 }
 
 export function doSummon(
@@ -735,6 +755,14 @@ export function doSummon(
         consumeSummonHandDiscardPay(state, pid)
     }
     const paidWithSoulCore = paySoulCoreFromReserve === true || paySources?.some((src) => src.includeSoulCore === true)
+    const bySokuAction = isSokuSummonPayment(state, cardId, {
+        ...(fromTegamoto !== undefined ? { fromTegamoto } : {}),
+        ...(paySources !== undefined ? { paySources } : {}),
+        ...(altSummonNexusInstanceIds !== undefined ? { altSummonNexusInstanceIds } : {}),
+        ...(payOff !== undefined ? { payOff } : {}),
+        discardPaid,
+        ...(shinsokuAssistInstanceIds !== undefined ? { shinsokuAssistInstanceIds } : {}),
+    })
     payVoidToll(state, pid, card)
     // 破壊（payOff）は召喚コストの支払いより先（2026-11-08 ユーザー確認）。戻ったコアは支払い元に使えるので、
     // 破壊する個体を指していた支払い元はリザーブ払いに読み替える（リザーブ払いは不足分の残りとして払われる）
@@ -788,12 +816,13 @@ export function doSummon(
                 kind: "placeSummon", pid, inst, reserveDelta, logText, cardName: card.name,
                 ...(placeSoulOnSummon ? { placeSoul: true } : {}),
                 ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}),
+                ...(bySokuAction ? { bySokuAction: true as const } : {}),
                 ...(braveTargetInstanceId !== undefined ? { braveTargetInstanceId } : {}),
             },
         ])
         return null
     }
-    placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, braveTargetInstanceId, placeSoulOnSummon, paidWithSoulCore)
+    placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, braveTargetInstanceId, placeSoulOnSummon, paidWithSoulCore, bySokuAction)
     passFlashPriority(state, pid)
     if (state.winner) state.battle = null
     return null

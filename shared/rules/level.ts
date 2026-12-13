@@ -518,14 +518,16 @@ export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardIn
 // 「相手のフィールドのスピリット/ネクサスの色1色につき」を表す共通器（BS15）。
 // 多色カードは各色を数える。合体中のブレイヴの色は instColors（braveComposite.colors 経由）で
 // 自動的に含まれる。colorless の個体は instColors が空配列を返すため自動的に除外される
-export function opponentFieldColorCount(board: Board, pid: PlayerId, spiritsOnly = false): number {
-    return fieldColorCount(board, pid === "p1" ? "p2" : "p1", spiritsOnly)
+export function opponentFieldColorCount(board: Board, pid: PlayerId, spiritsOnly = false, includeUltimates = false): number {
+    return fieldColorCount(board, pid === "p1" ? "p2" : "p1", spiritsOnly, includeUltimates)
 }
 
 // 指定した陣営（side）のフィールドの色の種類数（重複除く）。自分側は side に持ち主を渡す（X13-16 バースト条件：自分のスピリットの色が2色以上）
-export function fieldColorCount(board: Board, side: PlayerId, spiritsOnly = false): number {
+export function fieldColorCount(board: Board, side: PlayerId, spiritsOnly = false, includeUltimates = false): number {
     const p = board.players[side]
-    const insts = spiritsOnly ? p.field.spirits : [...p.field.spirits, ...p.field.nexuses]
+    const insts = spiritsOnly
+        ? includeUltimates ? [...p.field.spirits, ...p.field.ultimates] : p.field.spirits
+        : includeUltimates ? [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses] : [...p.field.spirits, ...p.field.nexuses]
     const colors = new Set<Color>()
     for (const inst of insts) for (const c of instColors(inst)) colors.add(c)
     return colors.size

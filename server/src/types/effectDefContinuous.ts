@@ -114,6 +114,7 @@ export type EffectDefContinuous =
           vanillaFilter?: true
           cardType?: CardType // 省略時はスピリット
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { selfHasSoulCore: true }
       }
     | {
           id: string

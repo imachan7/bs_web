@@ -37,6 +37,7 @@ export type EffectDef =
           triggerFamilies?: FamilyFilter // 不死用: 引き金になる自分のスピリットの系統。triggerCostsとはどちらか一致で可
           shoraiEachLevels?: number[] // 招雷用: このLvの間、shoraiCosts の各コスト1体ずつを召喚できる
           shoraiCosts?: number[] // 招雷用: 無償召喚するスピリットカードのコスト（【招雷：コスト3/4】＝[3,4]）
+          action?: EffectAction // 神速用: 【神速】で召喚したときに続けて行う処理（『召喚時』効果ではない。BS32-021）
       }
     | {
           id: string
