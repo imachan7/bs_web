@@ -279,4 +279,20 @@ for (const via of ["kido", undefined] as const) {
     assert(red(enemy) === 1, "相手のスピリットは変わらない")
 }
 
+console.log("=== 9. BS32-009-3：ソウルコアが載っている間だけ、自分のアタック時の破壊の上限が+10000される ===")
+for (const soul of [true, false]) {
+    const s = game(`case9-${soul}`)
+    assert(getCard("BS32-009").name === "業炎獣将グレンベルス" && getCard("BS01-X01").name === "龍皇ジークフリード", "009・BS01-X01の確認")
+    s.turnPlayer = "p1"
+    s.phase = "attack"
+    const lv2 = getCard("BS32-009").levels.find((l) => l.level === 2)!.cores
+    const me = putSpirit(s, "p1", "BS32-009", lv2)
+    if (soul) s.players.p1.soulCore = { zone: "instance", instanceId: me.instanceId }
+    refreshLevelAsOverrides(s)
+    const big = putSpirit(s, "p2", HIGH_BP, 3)
+    assert(currentLevel(me).level === 2 && effectiveBp(s, "p2", big) === 6000, "Lv2で、相手はBP6000")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: me.instanceId }) === null, "アタックする")
+    assert(s.players.p2.field.spirits.length === (soul ? 0 : 1), soul ? "上限15000なのでBP6000を破壊する" : "上限5000なので破壊できない")
+}
+
 console.log("すべてのチェックに合格しました 🎉（part1391）")
