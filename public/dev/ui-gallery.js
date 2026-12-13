@@ -1776,6 +1776,13 @@ const SCENES = [
       // 1) メインステップ：自分リザーブ・相手トラッシュにソウルコア画像印があること、PC幅ならスピリットにソウルコア移動ボタンがあること
       const oppTrashImg = c.A.querySelector("#mat-trash-opp .soul-core-inline, #opp-info .soul-core-inline")
       const myResImg = c.A.querySelector("#mat-reserve-self .soul-core-inline, #my-info .soul-core-inline")
+      // PC のリザーブはコアの並びの最後の1個がソウルコアで、数の横には出さない
+      if (!isMobile(c)) {
+        const row = [...c.A.querySelectorAll("#mat-reserve-self .mat-cores img")].map((i) => i.alt)
+        const head = c.A.querySelector("#mat-reserve-self .mat-head-soul")
+        if (row.length !== 4 || row.filter((a) => a === "[ソウルコア]").length !== 1 || row[3] !== "[ソウルコア]") throw new Error(`リザーブの並びが違う: ${JSON.stringify(row)}`)
+        if (head && vis(head)) throw new Error("リザーブの数の横にもソウルコアの印が出ている")
+      } else if (!vis(c.A.querySelector("#mat-reserve-self .mat-head-soul"))) throw new Error("スマホのリザーブにソウルコアの印が見えない")
       if (!myResImg || !oppTrashImg) throw new Error(`ソウルコア画像印が足りない: myRes=${!!myResImg}, oppTrash=${!!oppTrashImg}`)
       if (c.A.defaultView.innerWidth > 768) {
         const moveSoulImg = c.A.querySelector('#my-spirits .core-buttons button[data-core="add-soul"] img.soul-core-inline')
