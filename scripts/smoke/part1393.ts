@@ -14,6 +14,7 @@ import {
 import type { GameState, PlayerId } from "./helpers"
 import { canBlock } from "../../shared/block"
 import { cantBlockReason } from "../../shared/rules"
+import { validateAttack } from "../../server/src/logic/RuleValidator"
 import { summonLevelCostBonus } from "../../shared/rules/summonLevelCost"
 
 const RINNE = "BS32-018" // 裏巫女リンネ（紫・スピリット・コスト7・系統 家臣/夜族。Lv2コア2）
@@ -27,6 +28,9 @@ const COST3 = "BS01-008" // メタルバーン（赤・コスト3・バニラ。
 const COST4_ARMOR_TOGGLE = "BS08-033" // 守護機獣スノパルド（白・コスト4・装甲：紫/青はLv2だけ）
 const IMMUNE_SPIRIT = "BS22-028" // キャリバラー（白・コスト2・Lv2で相手のスピリットの効果を受けない）
 const BAARARU = "BS09-017" // 蛇凰神バァラル（紫・コスト10・Lv2で相手のスピリットすべてのLvコスト+1）
+const DARK = "BS32-074" // ダークイニシエーション（紫・マジック。好きなだけ破壊→破壊数だけトラッシュのスピリットを手札へ）
+const PEGAS = "PB13-02" // 光翼の騎神ペガシオーネ・カスタム（白・コスト8。召喚時：好きなだけ破壊→破壊数だけ相手を手札へ）
+const DENEBOLA = "EX014" // 幻羅獅龍アポロドラゴン・デネボラ（自分のスピリットすべてに指定アタックを付与）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -92,7 +96,7 @@ console.log("=== 1. N5 動く：回復状態ではブロックできず、疲労
     const errRested = declareBlock(s, "p2", rested.instanceId)
     assert(errRested === null, `疲労状態のスピリットでブロックできる（重装甲：紫でも防げない。実際: ${errRested}）`)
     assert(s.battle?.blockerInstanceId === rested.instanceId, "疲労状態だったスピリットがブロッカー")
-    assert(rested.isRested === false, "ブロックしたスピリットは回復状態でバトルする")
+    assert((rested.isRested as boolean) === false, "ブロックしたスピリットは回復状態でバトルする")
 }
 
 console.log("=== 2. N5 動かない：ソウルコアなしでは通常どおり回復状態でブロックできる ===")
@@ -211,6 +215,108 @@ console.log("=== 8. 装甲の着脱で加算が切り替わる（再計算の順
     target.cores = 1 // Lv1に戻って装甲が外れる
     refreshLevelAsOverrides(s)
     assert(target.levelCostBonusContinuous === 3, "装甲が外れると加算が戻る")
+}
+
+
+console.log("=== 9. 074-1 上限：トラッシュ1枚・場3体なら1体まで（自動・対話）／0枚なら破壊しない ===")
+{
+    // 自動：上限1体だけ破壊し、トラッシュのスピリット1枚が手札に戻る
+    const s = game("dark-cap-auto")
+    const own = [putSpirit(s, "p1", VANILLA, 1), putSpirit(s, "p1", VANILLA, 1), putSpirit(s, "p1", VANILLA, 1)]
+    s.players.p1.trashCards = [ARMOR_PURPLE2]
+    s.players.p1.hand = [DARK]
+    s.phase = "main"
+    assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "main" }) === null, "074を使う")
+    assert(s.pendingChoice === null, "選択待ちが残らない")
+    assert(s.players.p1.field.spirits.length === 2, `破壊は1体まで（残り${s.players.p1.field.spirits.length}体）`)
+    assert(s.players.p1.hand.includes(ARMOR_PURPLE2), "トラッシュのスピリットが手札に戻る")
+    assert(!s.players.p1.hand.includes(VANILLA), "破壊したスピリットは戻らない（Q25428）")
+    void own
+}
+{
+    // 対話：1体選んだら2体目は選べない
+    const s = game("dark-cap-interactive")
+    s.interactiveTargets = true
+    const own = [putSpirit(s, "p1", VANILLA, 1), putSpirit(s, "p1", VANILLA, 1), putSpirit(s, "p1", VANILLA, 1)]
+    s.players.p1.trashCards = [ARMOR_PURPLE2]
+    s.players.p1.hand = [DARK]
+    s.phase = "main"
+    assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "main" }) === null, "074を使う（対話）")
+    assert(s.pendingChoice?.kind === "target", "破壊するスピリットの選択が出る")
+    assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: own[0]!.instanceId }) === null, "1体目を選ぶ")
+    assert((s.pendingChoice?.selectedIds ?? []).length === 1, "1体選ばれている")
+    assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: own[1]!.instanceId }) === null, "2体目を押す")
+    assert((s.pendingChoice?.selectedIds ?? []).length === 1, "上限1体なので2体目は選べない")
+    assert(handleAction(s, "p1", { type: "resolveChoice" }) === null, "これで破壊する")
+    // 後半のトラッシュ回収の選択を答える
+    for (let i = 0; i < 5 && s.pendingChoice !== null; i++) {
+        const pc = s.pendingChoice
+        if (pc.kind === "target") handleAction(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]! })
+        else if (pc.kind === "option") handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options![0]! })
+        else handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices![0]! })
+    }
+    assert(s.pendingChoice === null, "選択待ちが残らない（対話）")
+    assert(s.players.p1.field.spirits.length === 2, "対話でも破壊は1体まで")
+    assert(s.players.p1.hand.includes(ARMOR_PURPLE2), "トラッシュのスピリットが手札に戻る（対話）")
+}
+{
+    // トラッシュ0枚：破壊しない（0体で終わる）
+    const s = game("dark-cap-zero")
+    putSpirit(s, "p1", VANILLA, 1)
+    putSpirit(s, "p1", VANILLA, 1)
+    s.players.p1.trashCards = []
+    s.players.p1.hand = [DARK]
+    s.phase = "main"
+    assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "main" }) === null, "074を使う（トラッシュ0枚）")
+    assert(s.pendingChoice === null, "選択待ちが残らない（0枚）")
+    assert(s.players.p1.field.spirits.length === 2, "トラッシュにスピリットが無ければ破壊しない")
+}
+
+console.log("=== 10. 074-1 上限内：トラッシュ2枚・場2体なら2体破壊して2枚戻る（破壊したものは戻らない） ===")
+{
+    const s = game("dark-cap-full")
+    putSpirit(s, "p1", VANILLA, 1)
+    putSpirit(s, "p1", VANILLA, 1)
+    s.players.p1.trashCards = [ARMOR_PURPLE2, COST2]
+    s.players.p1.hand = [DARK]
+    s.phase = "main"
+    assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "main" }) === null, "074を使う（2枚・2体）")
+    assert(s.pendingChoice === null, "選択待ちが残らない（2枚・2体）")
+    assert(s.players.p1.field.spirits.length === 0, "2体とも破壊する")
+    assert(s.players.p1.hand.includes(ARMOR_PURPLE2) && s.players.p1.hand.includes(COST2), "トラッシュの2枚が手札に戻る")
+    assert(!s.players.p1.hand.includes(VANILLA), "破壊したスピリットは戻らない（2枚・2体）")
+}
+
+console.log("=== 11. PB13-02 上限：相手1体・自分の場3体＋召喚で、破壊は1体まで ===")
+{
+    const s = game("pegas-cap")
+    putSpirit(s, "p1", VANILLA, 1)
+    putSpirit(s, "p1", VANILLA, 1)
+    putSpirit(s, "p1", VANILLA, 1)
+    putSpirit(s, "p2", VANILLA, 1)
+    s.players.p1.hand = [PEGAS]
+    s.phase = "main"
+    assert(handleAction(s, "p1", { type: "summon", handIndex: 0 }) === null, "PB13-02を召喚する")
+    assert(s.pendingChoice === null, "選択待ちが残らない（PB13-02）")
+    assert(s.players.p1.field.spirits.length === 3, `破壊は1体まで（自分の場${s.players.p1.field.spirits.length}体）`)
+    assert(s.players.p2.field.spirits.length === 0, "相手のスピリット1体が手札に戻る")
+    assert(s.players.p2.hand.includes(VANILLA), "戻ったスピリットは相手の手札にある")
+}
+
+console.log("=== 12. N5＋指定アタック：validateAttack 経由でも回復状態の相手を指定できない ===")
+{
+    const s = game("n5-directed")
+    const rinne = putSpirit(s, "p1", RINNE, 2)
+    setSoulCoreOn(s, "p1", rinne)
+    putSpirit(s, "p1", DENEBOLA, 1) // 自分のスピリットすべてに指定アタック
+    const refreshed = putSpirit(s, "p2", VANILLA, 1)
+    const rested = putSpirit(s, "p2", VANILLA, 1)
+    rested.isRested = true
+    refreshLevelAsOverrides(s)
+    s.phase = "attack"
+    assert(validateAttack(s, "p1", rinne.instanceId, refreshed.instanceId) !== null, "回復状態の相手は指定アタックで指定できない")
+    assert(validateAttack(s, "p1", rinne.instanceId, rested.instanceId) === null, "疲労状態の相手は指定アタックで指定できる")
+    assert(validateAttack(s, "p1", rinne.instanceId) === null, "通常のアタックはできる")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1393）")

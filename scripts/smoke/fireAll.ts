@@ -595,9 +595,11 @@ function pickWinner(s: GameState, cond: Record<string, unknown>): ReturnType<typ
     return null
 }
 
-// バトルを成立させる（バトル関連の誘発・継続効果のため）
-function setBattle(s: GameState, attacker: string, blocker: string | null): void {
-    s.battle = { attackerInstanceId: attacker, blockerInstanceId: blocker, directed: false }
+// バトルを成立させる（バトル関連の誘発・継続効果のため）。
+// メイン効果で自分のスピリットが全滅するマジック（BS32-074：好きなだけ破壊）では、
+// 続くフラッシュでアタッカーにできる個体が残っていないので、バトルを立てずに撃つ
+function setBattle(s: GameState, attacker: string | null, blocker: string | null): void {
+    s.battle = attacker === null ? null : { attackerInstanceId: attacker, blockerInstanceId: blocker, directed: false }
 }
 
 // 継続効果は「読まれた時点」で計測されるので、盤面を一通り読む
@@ -1511,7 +1513,7 @@ for (const card of CARDS) {
                     )
                     if (needsBurstSet) s.players.p1.burstSet = true
                     const target = s.players.p2.field.spirits[0]
-                    setBattle(s, s.players.p1.field.spirits[0]!.instanceId, target?.instanceId ?? null)
+                    setBattle(s, s.players.p1.field.spirits[0]?.instanceId ?? null, target?.instanceId ?? null)
                     shoot(`${card.cardId} magic:${timing}`, () => resolveMagic(s, "p1", card.cardId, timing, target?.instanceId), s)
                 }
             } finally {
@@ -1536,7 +1538,7 @@ for (const card of CARDS) {
             // バーストとして発動（条件の出来事は起こさず、条件を無視する発動の口を使う）
             if (hasBurst) {
                 const target = s.players.p2.field.spirits[0]
-                setBattle(s, s.players.p1.field.spirits[0]!.instanceId, target?.instanceId ?? null)
+                setBattle(s, s.players.p1.field.spirits[0]?.instanceId ?? null, target?.instanceId ?? null)
                 shoot(`${card.cardId} burst`, () => void activateBurstCard(s, "p1", card.cardId, true), s)
                 fired++
             }
@@ -1559,7 +1561,7 @@ for (const card of CARDS) {
             bb.s.players.p1.burstSet = true
             const burstBefore = totalCards(bb.s)
             const target = bb.s.players.p2.field.spirits[0]
-            setBattle(bb.s, bb.s.players.p1.field.spirits[0]!.instanceId, target?.instanceId ?? null)
+            setBattle(bb.s, bb.s.players.p1.field.spirits[0]?.instanceId ?? null, target?.instanceId ?? null)
             shoot(`${card.cardId} burst`, () => void activateBurstCard(bb.s, "p1", card.cardId, true), bb.s)
             fired++
             if (process.env["COV_OUT"] && effects.some((e) => e.kind === "aura" && e.aura.lentOnly)) {
