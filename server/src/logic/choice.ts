@@ -15,7 +15,8 @@ import { instColors } from "../../../shared/rules"
 import { claimOnce, ownerPidOfInstance } from "./oncePerTurn"
 import { emitEffectNoticeFor } from "./effectNotice"
 import { EXTRA_STEP_OPTIONS, driveTurnStart, endTurn, runExtraStep, toAttackPhase } from "./PhaseManager"
-import { resumeDestroyBatch, resumeDestroyCommit, resumeDestroyNexusCommit, applyCoreDestination, flushCoreDestinations } from "./removal"
+import { resumeDestroyBatch, resumeDestroyCommit, resumeDestroyNexusCommit, applyCoreDestination, flushCoreDestinations, flushBounces, flushBouncesAfterOrder } from "./removal"
+import { applyBounceRedirectOrderChoice } from "./bounceRedirectOrder"
 import { resolveRevivePickMany } from "./revivePickMany"
 import { applyFushiSummon, applyNexusReviveConfirm, applySpiritMillFreeSummon, applyReviveCostPick, declineSpiritMillFreeSummon } from "./revive"
 import {
@@ -383,6 +384,14 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
+    // 手札行きがデッキの下へ振り替わった複数体の順番選択。action は解決しない
+    if (pending.bounceRedirectOrder) {
+        const err = applyBounceRedirectOrderChoice(state, pending, instanceId, flushBouncesAfterOrder)
+        if (err) return err
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
     // 復活で手札に入ったカードの行き先。デッキの上を選べば手札の同名の最後の1枚を移す
     if (pending.reviveDestination) {
         if (option === undefined || !(pending.options ?? []).includes(option)) return "選択できない候補です"
@@ -392,6 +401,9 @@ function resolveChoiceInner(
         if (option === "デッキの上に置く" || handGainDenial(state, { pid: info.pid, from: "field", cause: "effect" })) {
             player.deck.unshift(info.cardId)
             log(state, `${player.name}の${getCard(info.cardId).name}はデッキの上に置かれた。`)
+        } else if (info.bounceRedirect) {
+            player.deck.push(info.cardId)
+            log(state, `${player.name}の${getCard(info.cardId).name}はデッキの一番下に戻った。`)
         } else {
             player.hand.push(info.cardId)
             notifyHandGained(state, info.pid, 1)
@@ -1166,6 +1178,11 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         if (frame.kind === "returnMove") {
             // 戻す待機の誘発の列を解決し終えた。この出来事でまだ戻す待機のカードを移す
             moveReturned(state, frame.event, frame.order)
+            continue
+        }
+        if (frame.kind === "bounceRedirectFlush") {
+            // 別の選択待ちの答えが終わった。振り替え分の順番選択から戻す待機を流し直す
+            flushBounces(state, frame.order)
             continue
         }
         if (frame.kind === "battleResolve") {

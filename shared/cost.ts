@@ -1,5 +1,6 @@
 // サーバー／クライアント共有のコスト計算層。
 import { handIgnoresBan } from "./rules/handImmunity"
+import { instColors } from "./rules/level"
 import { noteCoverage } from "./coverage"
 // 軽減シンボル・コスト修正・マジック使用制約・無償化の判定を一本化する。
 // クライアントは「軽減後のコスト表示」と「使用可能ハイライト」にこれを使うため、
@@ -20,16 +21,30 @@ import { noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillB
 //   螺旋の塔：「自分のアタックステップ中、相手のマジックは+1コスト」＝side:"opponent"＋phaseTurn）
 // beforeReduction：省略時は「軽減の後に足す」ものだけ合計する。true 指定時は「軽減の前に足す」ものだけ合計する
 // （effectiveCost が①置換→②beforeReduction加算→③軽減→④通常加算 の順で呼び分ける。BS15共通器：虚神）
-export function costModTotal(board: Board, usingPid: PlayerId, cardData: CardData, beforeReduction = false): number {
-    return costModSum(board, usingPid, cardData, beforeReduction, false)
+export function costModTotal(
+    board: Board,
+    usingPid: PlayerId,
+    cardData: CardData,
+    beforeReduction = false,
+    zone: "hand" | "deck" | "trash" | "other" = "hand",
+): number {
+    return costModSum(board, usingPid, cardData, beforeReduction, false, zone)
 }
 
 // asSurcharge の costMod（余分のコスト）だけの合計。summonSurcharge 経由で、無償召喚でも払う余分として扱う（COST_MODEL §11）
+// 出どころはこの経路では分からないため手札として扱う（fromHandOnly と asSurcharge の併用カードは無い）
 function costModSurcharge(board: Board, usingPid: PlayerId, cardData: CardData): number {
-    return costModSum(board, usingPid, cardData, false, true)
+    return costModSum(board, usingPid, cardData, false, true, "hand")
 }
 
-function costModSum(board: Board, usingPid: PlayerId, cardData: CardData, beforeReduction: boolean, surchargeOnly: boolean): number {
+function costModSum(
+    board: Board,
+    usingPid: PlayerId,
+    cardData: CardData,
+    beforeReduction: boolean,
+    surchargeOnly: boolean,
+    zone: "hand" | "deck" | "trash" | "other",
+): number {
     let total = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = board.players[pid]
@@ -42,6 +57,7 @@ function costModSum(board: Board, usingPid: PlayerId, cardData: CardData, before
                 // 別途処理するため、加算合計のこちらでは読み飛ばす（二重適用を防ぐ）
                 if (effect.mode === "set") continue
                 if ((effect.asSurcharge === true) !== surchargeOnly) continue
+                if (effect.fromHandOnly === true && zone !== "hand") continue
                 if (!entryActive(board, pid, source, effect, sourceLevel)) continue
                 if (effect.colorFilter !== undefined && !cardHasColor(cardData, effect.colorFilter)) continue
                 if (effect.cardType !== undefined && cardData.type !== effect.cardType) continue
@@ -610,6 +626,12 @@ function costSetSelfConditionMet(
         const { color, count } = effect.condition.ownColorSpiritsAtLeast
         if (board.players[pid].field.spirits.filter((s) => instHasColor(s, color)).length < count) return false
     }
+    // BS31-XX02-1：指定色でない色を持つ自分のスピリットがいる間だけ。指定色を含む多色も
+    // その色を持つので数える（Q5349）。アルティメット・ネクサスは数えず、色を失った個体も数えない
+    if (effect.condition !== undefined && "ownSpiritWithColorOtherThan" in effect.condition) {
+        const color = effect.condition.ownSpiritWithColorOtherThan
+        if (!board.players[pid].field.spirits.some((s) => instColors(s).some((c) => c !== color))) return false
+    }
     // F29（BSC19-012-1）：名前条件の自分のスピリットが count 体以上いる間だけ
     if (effect.condition !== undefined && "ownFieldNameAtLeast" in effect.condition) {
         if (!ownFieldNameAtLeastMet(board, pid, effect.condition.ownFieldNameAtLeast)) return false
@@ -996,7 +1018,9 @@ export function effectiveCost(
     // **置換したコストからさらに軽減できる**（2026-09-16 ユーザー確定。以前は置換すると軽減を一切適用しなかった）
     // 軽減の前に足すコスト増（beforeReduction:true。「コスト+1する」＝軽減で打ち消せる。BS15共通器：虚神）
     const baseCost = Math.max(0, (costOverride ?? selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand, origin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand))
-    const totalCost = baseCost + costModTotal(board, pid, cardData, true) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo)
+    // トラッシュから使うマジックは fromHand:true で origin:"trash" が来るため、出どころを優先する
+    const zone = origin ?? (fromHand ? "hand" : "other")
+    const totalCost = baseCost + costModTotal(board, pid, cardData, true, zone) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo)
     let base: number
     {
         // handReductionVoidForPid（BS19-078「相手の手札にある〜」）：該当カードの軽減シンボルすべてを
@@ -1081,7 +1105,7 @@ base = Math.max(totalCost - reduction, 0)
     // 追加コストを課す（「1コスト余分に支払わなければならない」）。軽減の後に足す
     return Math.max(
         base +
-            costModTotal(board, pid, cardData) +
+            costModTotal(board, pid, cardData, false, zone) +
             summonSurcharge(board, pid, cardData) +
             opponentMagicCostIncrease(board, pid, cardData),
         0,

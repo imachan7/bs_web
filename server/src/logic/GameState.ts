@@ -1086,7 +1086,7 @@ function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState,
 function maskPendingChoiceForOpponent(pc: NonNullable<GameState["pendingChoice"]>): NonNullable<GameState["pendingChoice"]> {
     const isCard = pc.kind === "card"
     // 発動確認の時点ではバーストはまだ非公開（断れば公開されない）ので、カードIDを相手に渡さない
-    const { burstActivate: _hidden, counter: _counter, sourceCardId: _source, coreSpread: _spread, ...rest } = pc
+    const { burstActivate: _hidden, counter: _counter, sourceCardId: _source, coreSpread: _spread, bounceRedirectOrder: _bounceOrder, ...rest } = pc
     // 支払い待ちを断ったときの後始末（戻すマジック等）は相手に見せない
     if (rest.effectCostPay?.decline || rest.effectCostPay?.announceBurstMagicEffect) {
         const { decline: _decline, announceBurstMagicEffect: _announce, ...pay } = rest.effectCostPay

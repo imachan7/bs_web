@@ -298,9 +298,11 @@ function requestPendingReviveDestination(state: GameState): void {
     suspend(state, {
         pid: entry.pid,
         kind: "option",
-        prompt: `${getCard(entry.cardId).name}：手札に戻すか、デッキの上に置くかを選んでください`,
+        prompt: entry.bounceRedirect
+            ? `${getCard(entry.cardId).name}：デッキの下に戻すか、デッキの上に置くかを選んでください`
+            : `${getCard(entry.cardId).name}：手札に戻すか、デッキの上に置くかを選んでください`,
         candidates: [],
-        options: ["手札に残す", "デッキの上に置く"],
+        options: entry.bounceRedirect ? ["デッキの下に置く", "デッキの上に置く"] : ["手札に残す", "デッキの上に置く"],
         optional: false,
         reviveDestination: entry,
         action: { type: "noop" },

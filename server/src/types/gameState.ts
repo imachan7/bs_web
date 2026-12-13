@@ -188,7 +188,7 @@ export interface GameState {
     // pendingChoice の queue は EffectAction の列しか運べない）ため、いったん破壊を見送って
     // ここへ積み、handleAction の末尾＝安全な地点で1件ずつ確認する
     // reviveOnDestroy.revived:"handOrDeckTop" で手札に入れたカードの、行き先（手札のまま／デッキの上）の確認待ち行列
-    pendingReviveDestinations?: { pid: PlayerId; cardId: string }[]
+    pendingReviveDestinations?: { pid: PlayerId; cardId: string; bounceRedirect?: true }[] // bounceRedirect＝手札を選ぶとデッキの下へ振り替わる（BS31-X04-3）
     pendingReviveConfirms?: {
         pid: PlayerId
         instanceId: string

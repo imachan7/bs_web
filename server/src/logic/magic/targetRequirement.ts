@@ -24,7 +24,7 @@ const ONE_TARGET_TYPES = new Set<EffectAction["type"]>([
 ])
 
 // true＝対象を取る効果で候補が0、false＝候補がいる、null＝対象を取らない（または判定できない）部分がある
-function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, card: CardData): boolean | null {
+function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, card: CardData, paidWithSoulCore?: boolean): boolean | null {
     if (action.type === "sequence" || action.type === "simultaneous") {
         if (action.actions.length === 0) return null
         // 「そのスピリット」（直前に BP を上げた個体）を受ける後半は、前半が対象を取れないなら後半も何も起きないので前半の結果に従う
@@ -52,11 +52,11 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
             if (a.type === "peekOpponentHand" && next?.type === "destroy" && next.filter?.maxCostAsLast === true) {
                 const { maxCostAsLast: _m, ...filter } = next.filter
                 const probe = { ...next, filter } as EffectAction
-                peekDestroy = targetMissing(state, pid, a, card) === true || !canPayResolve(state, pid, null, probe, card.colors, "magic")
+                peekDestroy = targetMissing(state, pid, a, card, paidWithSoulCore) === true || !canPayResolve(state, pid, null, probe, card.colors, "magic")
                 results.push(peekDestroy)
                 return
             }
-            results.push(i > 0 && (dependsOnPrev(a) || turnAddOn(a)) ? results[i - 1]! : targetMissing(state, pid, a, card))
+            results.push(i > 0 && (dependsOnPrev(a) || turnAddOn(a)) ? results[i - 1]! : targetMissing(state, pid, a, card, paidWithSoulCore))
         })
         if (results.some((r) => r === null)) return null
         return results.every((r) => r === true)
@@ -67,22 +67,34 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
             const viable = viableModeIndexes(state, pid, null, action, card.colors, "magic")
             return viable !== null && viable.length === 0
         }
-        const modeResults = action.modes.map((m) => targetMissing(state, pid, { type: "sequence", actions: m.actions }, card))
+        const modeResults = action.modes.map((m) => targetMissing(state, pid, { type: "sequence", actions: m.actions }, card, paidWithSoulCore))
         if (modeResults.some((r) => r === null)) return null
         return modeResults.every((r) => r === true)
     }
     if (action.type === "if") {
+        // コストの支払いに[ソウルコア]を使ったかは使用宣言の時点で決まっているので、
+        // その条件の if は実際に選ばれる側だけを見る（BS31-106-2 は使わなければ何も起きず使用できず、
+        // BS31-108-1 は使えばアルティメットも対象になる）。支払い方が分からない呼び出しでは、
+        // どちらかの払い方で対象が取れれば使用できるものとして見る
+        if (action.cond !== undefined && "paidWithSoulCore" in action.cond) {
+            if (paidWithSoulCore === true) return targetMissing(state, pid, action.then, card, paidWithSoulCore)
+            if (paidWithSoulCore === false) return action.else === undefined ? true : targetMissing(state, pid, action.else, card, paidWithSoulCore)
+            const thenMissing = targetMissing(state, pid, action.then, card, paidWithSoulCore)
+            if (action.else === undefined) return thenMissing
+            const elseMissing = targetMissing(state, pid, action.else, card, paidWithSoulCore)
+            return thenMissing === true && elseMissing === true ? true : thenMissing === null || elseMissing === null ? null : false
+        }
         // else がある if は、使用時点の cond の真偽で選ばれる側の対象だけを見る
         // （3式絶対零度砲 BSC19-051：条件を満たさない側は「相手のスピリット1体」なので、
         // 相手にアルティメットしかいなければ対象が無く使用できない。issue #1037。
         // ミストバラッジ BS28-078 も同形。else 付きのマジックは全カードで9枚だけ）
         if (action.else !== undefined) {
-            const ctx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: card.colors, srcType: "magic" as const, sourceCardId: card.cardId, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore: undefined, soulCoreAtLeave: undefined, resolve: () => {} }
-            return targetMissing(state, pid, ifCondMet(ctx, action.cond) ? action.then : action.else, card)
+            const ctx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: card.colors, srcType: "magic" as const, sourceCardId: card.cardId, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore, soulCoreAtLeave: undefined, resolve: () => {} }
+            return targetMissing(state, pid, ifCondMet(ctx, action.cond) ? action.then : action.else, card, paidWithSoulCore)
         }
         // else が無い if は cond の真偽を見ず、then の中の対象を見る
         // （青でないときも「使ったことになる」ため、使えるかは対象の有無だけで決まる。BS28-082）
-        return targetMissing(state, pid, action.then, card)
+        return targetMissing(state, pid, action.then, card, paidWithSoulCore)
     }
     if (action.type === "destroyBrave") {
         if (action.side === "own" || action.allHosts) return null
@@ -121,7 +133,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         // 色の印を外して候補の有無だけを見る（ランダムボムの peekDestroy と同じ考え方。色で消えるだけなら使える）
         if (action.then === undefined) return null
         if (state.players[opponentOf(pid)].burst === null) return true
-        const results = action.then.map((a) => targetMissing(state, pid, stripRevealedColor(a), card))
+        const results = action.then.map((a) => targetMissing(state, pid, stripRevealedColor(a), card, paidWithSoulCore))
         if (results.some((r) => r === null)) return null
         return results.every((r) => r === true)
     }
@@ -224,8 +236,8 @@ function anyStateMissing(state: GameState, pid: PlayerId, action: Extract<Effect
     return !found
 }
 
-export function magicTargetMissing(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash" | "triggerCounter"): boolean {
+export function magicTargetMissing(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash" | "triggerCounter", paidWithSoulCore?: boolean): boolean {
     const entries = card.effects.filter((e) => e.kind === "magic" && e.timing === timing)
     if (entries.length === 0) return false
-    return entries.every((e) => e.kind === "magic" && targetMissing(state, pid, e.action, card) === true)
+    return entries.every((e) => e.kind === "magic" && targetMissing(state, pid, e.action, card, paidWithSoulCore) === true)
 }

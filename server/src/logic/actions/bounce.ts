@@ -3,7 +3,7 @@ import { targetableSpirits } from "../targeting"
 import { canBeTargeted, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
 import { handGainDenial } from "../handGate"
-import { bounceDenial } from "../bounceGate"
+import { bounceDenial, bounceRedirectToDeckBottom } from "../bounceGate"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -1045,9 +1045,43 @@ function returnDestroyedGroupToHand(ctx: ActionCtx, action: HandReturn): void {
         })
         return
     }
-    for (const inst of candidates) {
+    // デッキの下へ振り替わる分が2体以上なら、移す前に効果の使用者へ順番を聞く
+    // （確認の後。orderedIds に選んだ順を積んで再入する。手札を増やせないときは戻す効果自体が
+    // 発揮しないので聞かない。Q5341）
+    const redirectedIds = handGainDenial(state, { pid: owner, from: "field", cause: "effect" })
+        ? []
+        : candidates.filter((inst) => bounceRedirectToDeckBottom(state, owner, inst)).map((inst) => inst.instanceId)
+    let sequence = candidates.map((inst) => inst.instanceId)
+    if (state.interactiveTargets && !state.winner && redirectedIds.length >= 2) {
+        const ordered = action.orderedIds ?? []
+        if (action.orderedIds !== undefined && ctx.targetInstanceId !== undefined && redirectedIds.includes(ctx.targetInstanceId) && !ordered.includes(ctx.targetInstanceId)) {
+            ctx.resolve(
+                { ...action, orderedIds: [...ordered, ctx.targetInstanceId] },
+                { sourceColors: ctx.srcColors, sourceType: ctx.srcType, usedVia: ctx.usedVia, paidWithSoulCore: ctx.paidWithSoulCore, soulCoreAtLeave: ctx.soulCoreAtLeave },
+            )
+            return
+        }
+        const remaining = redirectedIds.filter((id) => !ordered.includes(id))
+        if (remaining.length >= 2) {
+            // 破壊待機中の個体は requestChoice の候補フィルタ（canBeTargeted）で落ちうるので直接立てる
+            suspend(state, {
+                pid: owner,
+                kind: "target",
+                prompt: `${sourceName}：デッキの下に戻す順番を選んでください（残り${remaining.length}体）`,
+                candidates: remaining,
+                optional: false,
+                action: { ...action, orderedIds: ordered },
+                selfInstanceId: self ? self.instanceId : null,
+            })
+            return
+        }
+        const finalRedirected = [...ordered.filter((id) => redirectedIds.includes(id)), ...remaining]
+        let at = 0
+        sequence = sequence.map((id) => (redirectedIds.includes(id) ? finalRedirected[at++]! : id))
+    }
+    for (const id of sequence) {
         // 1体戻すたびに場が変わるので、その時点でも破壊待機のままか確かめ直す
-        const now = findSpiritAny(state, inst.instanceId)
+        const now = findSpiritAny(state, id)
         if (!now || !isTrashWaiting(now.inst)) continue
         returnDestroyedSelfToHand({ ...ctx, self: now.inst })
     }
@@ -1068,6 +1102,7 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
         // 破壊待機状態を解いてから抜けるので、あとで commitPendingDestruction がトラッシュへ送ることはない
         if (isTrashWaiting(self)) {
             if (blocked("field")) return
+            const redirected = bounceRedirectToDeckBottom(state, owner, self)
             if (leaveField(state, owner, self, false)) {
                 detachBravesOnLeave(state, owner, self, false, "hand") // 合体していたブレイヴを外す（§6.1.1。コアを移した後。§6.3.1。残さないなら手札へ §6.3.2）
             }
@@ -1076,14 +1111,21 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
             // ponytail: ブレイヴ自身の『破壊時』で自身だけを戻すカードが出たら、同時に破壊された他のブレイヴまで戻してしまう。そのときは誘発の引数で対象の一覧を渡す
             const event = self.waiting?.event
             const returned = player.field.combinedBraves.includes(self) ? player.field.combinedBraves.filter((b) => b.waiting?.kind === "destroy" && b.waiting.event === event) : [self]
+            let handGained = 0
             for (const card of returned) {
                 const braveIdx = player.field.combinedBraves.indexOf(card)
                 if (braveIdx >= 0) player.field.combinedBraves.splice(braveIdx, 1)
                 delete card.waiting
-                player.hand.push(card.cardId)
-                log(state, `${getCard(card.cardId).name}は手札に戻った。`)
+                if (card === self && redirected) {
+                    player.deck.push(card.cardId)
+                    log(state, `${getCard(card.cardId).name}はデッキの一番下に戻った。`)
+                } else {
+                    player.hand.push(card.cardId)
+                    handGained += 1
+                    log(state, `${getCard(card.cardId).name}は手札に戻った。`)
+                }
             }
-            notifyHandGained(state, owner, returned.length)
+            if (handGained > 0) notifyHandGained(state, owner, handGained)
             return
         }
         // 破壊以外の経路（既にトラッシュへ送られている場合）への保険

@@ -382,6 +382,9 @@ export function checkAuraCondition(
     if ("ownLifeAtMost" in condition) {
         return player.life <= condition.ownLifeAtMost
     }
+    if ("ownLifeExactly" in condition) {
+        return player.life === condition.ownLifeExactly
+    }
     // { opponentHandAtLeast: number }：相手の手札枚数がこれ以上（BS08ブラックウガルルムLv2）
     if ("opponentHandAtLeast" in condition) {
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
@@ -426,7 +429,7 @@ const AURA_CONDITION_OBJECT_KEYS = new Set([
     "ownNexusCountExactly", "ownFamilyCountAtLeast", "ownFamilyNameKindsAtLeast", "ownNexusAtLeast", "ownNexusColorAtLeast",
     "ownUltimateAtLeast", "ownFieldHasAllNames", "selfSpiritCores", "ownColorSymbolsAtLeast",
     "ownAllSpiritsHaveFamily", "ownAllHaveFamily", "hasOwnColor", "hasOwnColorSpirit",
-    "ownHasKeyword", "ownLifeAtMost", "opponentHandAtLeast", "uTriggerHitting", "maxOwnSpirits",
+    "ownHasKeyword", "ownLifeAtMost", "ownLifeExactly", "opponentHandAtLeast", "uTriggerHitting", "maxOwnSpirits",
     "battleOpponentMatches", "hasOwnFamily", "ownFieldMagicTypeTag", "selfHasSoulCore", "soulCoreIn",
 ])
 // 同じ分岐が読む添えキー（型のオプショナル欄）。分岐の主キーと一緒に書いてよい

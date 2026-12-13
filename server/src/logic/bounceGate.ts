@@ -50,6 +50,31 @@ function cantBounceActive(state: GameState, ownerPid: PlayerId, target: CardInst
     return false
 }
 
+// globalConstraint opponentBounceToDeckBottom（BS31-X04-3）：手札に戻る相手の
+// スピリット/アルティメットは、戻る原因を問わずデッキの下に戻る。手札に戻る経路は
+// すべてこの判定を呼ぶ。対象に取っていない効果なので、戻される側の装甲は見ない（Q5340）。
+// 手札に戻らない個体・手札を増やせないときは、呼び出し側の既存判定が先に止める（Q5339・Q5341）
+export function bounceRedirectToDeckBottom(state: GameState, ownerPid: PlayerId, target: CardInstance): boolean {
+    const type = getCard(target.cardId).type
+    if (type !== "spirit" && type !== "ultimate") return false
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        if (pid === ownerPid) continue
+        for (const source of effectSources(state, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of getCard(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentBounceToDeckBottom") continue
+                if (!entryActive(state, pid, source, effect, level)) continue
+                if (effect.phase !== undefined && state.phase !== effect.phase) continue
+                if (effect.turn === "own" && pid !== state.turnPlayer) continue
+                if (effect.turn === "opponent" && pid === state.turnPlayer) continue
+                noteCoverage(effect, "globalConstraint")
+                return true
+            }
+        }
+    }
+    return false
+}
+
 // kind:"reviveOnDestroy".alsoOnReturn（BS19-X02）：相手の効果で手札・デッキに戻るときも、
 // 破壊のときと同じコスト（cost.discardUnderOne のみ対応）で revived の状態で場に残る。
 // optional（「〜できる」）の問い直しは出さず、コストを払えるなら自動で残る。

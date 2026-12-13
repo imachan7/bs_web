@@ -204,6 +204,17 @@ export interface PendingChoice {
         // 復活で手札に入ったカードの行き先の選択（action は解決しない）。options は["手札に残す","デッキの上に置く"]
         pid: PlayerId
         cardId: string
+        bounceRedirect?: true // 手札を選ぶと opponentBounceToDeckBottom でデッキの下へ戻る（場を離れる前に判定して運ぶ）
+    }
+    bounceRedirectOrder?: {
+        // 手札行きがデッキの下へ振り替わった複数体の順番選択（action は解決しない）。
+        // 「戻ったとき」系の誘発より前に、選ぶ人とデッキの持ち主の組ごとに1体ずつ聞く。
+        // sequence は順番選択前の移動順（既に決まっている順番を含む）で、選び終えた組をここへ差し込む
+        freshIds: string[] // 同時に戻す待機の全個体（集めた順。誘発を集める順）
+        sequence: string[]
+        groups: { chooser: PlayerId; ownerPid: PlayerId; ids: string[] }[] // まだ聞いていない組（聞く順）
+        current: { chooser: PlayerId; ownerPid: PlayerId; remaining: string[]; picked: string[] }
+        completed: { ownerPid: PlayerId; ids: string[] }[] // 選び終えた組（聞いた順）
     }
     reviveConfirm?: {
         // 「破壊される代わりに復活できる」の確認待ち。magicNegate と同じく **action は解決しない**。
@@ -643,6 +654,12 @@ export type ResumeFrame =
           kind: "returnMove"
           event: string // CardInstance.waiting.event
           order?: string[] // 移す順（instanceId）。好きな順番でデッキに戻す効果
+      }
+    | {
+          // デッキの下へ振り替わった複数体の順番を聞く時点で別の選択待ちが立っていたときの続き。
+          // その答えの後に flushBounces を呼び直し、順番選択から始める（確定規則285行目）
+          kind: "bounceRedirectFlush"
+          order?: string[] // 既に決まっている移す順（instanceId）
       }
     | {
           // ネクサスの破壊処理（＞６）の続き。誘発が中断したときに、
