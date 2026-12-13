@@ -13,6 +13,8 @@ import {
     runTurnStart,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
+import { activateBurstCard } from "../../server/src/logic/keywords/burst"
+import { instanceSymbolColors } from "../../shared/rules"
 import { unpayablePayReason } from "../../server/src/logic/actions/pay"
 import type { EffectAction } from "../../server/src/type"
 
@@ -258,6 +260,23 @@ console.log("=== 7. BS32-072-2 動かない：通常コアだけの支払いで�
     assert(!s.players.p2.field.nexuses.some((x) => x.instanceId === enemyNexus.instanceId), "相手のネクサスが破壊された（通常支払い）")
     assert(s.players.p2.field.spirits.some((x) => x.instanceId === sym2.instanceId), "シンボル2つの相手スピリットは残る（通常支払い）")
     assert(s.players.p1.soulCore?.zone === "reserve", "ソウルコアはリザーブに残る")
+}
+
+console.log("=== 8. BS32-072-1：起導で発動したときだけ、自分のスピリットすべてに赤シンボルを足す ===")
+for (const via of ["kido", undefined] as const) {
+    const s = game(`case8-${via}`)
+    s.players.p1.reserve = 0
+    const a = putSpirit(s, "p1", VANILLA)
+    const b = putSpirit(s, "p1", VANILLA)
+    const enemy = putSpirit(s, "p2", VANILLA)
+    activateBurstCard(s, "p1", TENKA, true, false, via)
+    const late = putSpirit(s, "p1", VANILLA)
+    const red = (inst: typeof a) => instanceSymbolColors(inst).filter((c) => c === "red").length
+    const want = via === "kido" ? 2 : 1
+    assert(s.players.p1.hand.length === 1, "1枚ドローする")
+    assert(red(a) === want && red(b) === want, `自分のスピリット2体とも赤${want}つ（${via ?? "通常"}）`)
+    assert(red(late) === want, `後から出たスピリットも同じ（${via ?? "通常"}）`)
+    assert(red(enemy) === 1, "相手のスピリットは変わらない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1391）")

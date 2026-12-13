@@ -594,6 +594,7 @@
               "then": {
                 "type": "timedEffect",
                 "duration": "turn",
+                "all": true,
                 "side": "own",
                 "content": [
                   {
