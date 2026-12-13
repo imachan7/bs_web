@@ -33,10 +33,11 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(COST7).type === "spirit" && getCard(COST7).cost === 7, "COST7はコスト7のスピリット")
     assert(getCard(ULT4).type === "ultimate" && getCard(ULT4).cost === 4, "ULT4はコスト4のアルティメット")
     assert(getCard(BRAVE4).type === "brave" && getCard(BRAVE4).cost === 4, "BRAVE4はコスト4のブレイヴ")
+    // coverage の計測はデータに id を書き足すので、閉じ括弧まで比べない
     const e114 = getCard(HYDRO).effects.find((e) => e.id === "BS31-114-e1")
-    assert(e114 !== undefined && JSON.stringify(e114).includes("\"costIgnoringBraves\":{\"max\":6}"), "114-1は costIgnoringBraves の範囲形")
+    assert(e114 !== undefined && JSON.stringify(e114).includes("\"costIgnoringBraves\":{\"max\":6"), "114-1は costIgnoringBraves の範囲形")
     const e113 = getCard(BLAZE).effects.find((e) => e.id === "BS31-113-e1")
-    assert(e113 !== undefined && JSON.stringify(e113).includes("\"lastCost\":{\"kinds\":[\"spirit\"]}"), "113-1は lastCost の種別絞り込み")
+    assert(e113 !== undefined && JSON.stringify(e113).includes("\"lastCost\":{\"kinds\":[\"spirit\"]"), "113-1は lastCost の種別絞り込み")
 }
 
 function game(seed: string): GameState {
