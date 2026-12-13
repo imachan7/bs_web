@@ -23,15 +23,21 @@ function slotOf(key: string, side: string, label: string, count: string): HTMLEl
     return box
 }
 
-function cores(n: number): HTMLDivElement {
+function soulImg(className: string): HTMLImageElement {
+    return Object.assign(document.createElement("img"), { src: "/imgs/soulcore.png", className, alt: "[ソウルコア]" })
+}
+
+// soul＝n 個のうち1個がソウルコア。並びの最後の1個をソウルコアの絵にする
+function cores(n: number, soul = false): HTMLDivElement {
     const row = document.createElement("div")
     row.className = "mat-cores"
     // 並べるのは MAX_ICONS 個まで。超えたら1個と「×N」で数を出す（並べきれず黙って切れていた）
     if (n > MAX_ICONS) {
-        row.append(coreIcon(), Object.assign(document.createElement("span"), { className: "mat-core-count", textContent: `×${n}` }))
+        row.append(coreIcon(), Object.assign(document.createElement("span"), { className: "mat-core-count", textContent: `×${soul ? n - 1 : n}` }))
+        if (soul) row.append(soulImg("core-icon"))
         return row
     }
-    for (let i = 0; i < n; i++) row.appendChild(coreIcon())
+    for (let i = 0; i < n; i++) row.appendChild(soul && i === n - 1 ? soulImg("core-icon") : coreIcon())
     return row
 }
 
@@ -64,8 +70,10 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
     const reserve = slotOf("reserve", side, "リザーブ", String(p.reserve))
     if (reserve) {
         reserve.classList.add("mat-reserve")
-        reserve.appendChild(cores(p.reserve))
-        if (p.soulCore?.zone === "reserve") reserve.firstElementChild!.append(Object.assign(document.createElement("img"), { src: "/imgs/soulcore.png", className: "soul-core-inline", alt: "[ソウルコア]" }))
+        const soulHere = p.soulCore?.zone === "reserve"
+        reserve.appendChild(cores(p.reserve, soulHere))
+        // スマホはコアを並べないので、数の横に印を出す（PC では CSS で隠す）
+        if (soulHere) reserve.firstElementChild!.append(soulImg("soul-core-inline mat-head-soul"))
         // renderInfo のリザーブ欄と同じ判定（コアの移動元・取り先として押せる）
         if (isSelf) {
             reserve.dataset.reserve = "self"
@@ -129,7 +137,7 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
         co.className = "mat-half"
         co.append(coreIcon(), `コア ${p.trashCores}`)
         if (p.soulCore?.zone === "trash") {
-            co.append(Object.assign(document.createElement("img"), { src: "/imgs/soulcore.png", className: "soul-core-inline", alt: "[ソウルコア]" }))
+            co.append(soulImg("soul-core-inline"))
         }
         mark(co, coreZoneChoiceId("trash", pid))
         spreadBadge(co, coreZoneChoiceId("trash", pid))

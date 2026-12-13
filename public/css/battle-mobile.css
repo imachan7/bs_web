@@ -737,3 +737,11 @@
     .spirit-zone .card.has-art.has-compact-symbols > .card-overlay .cores { font-size: 8.5px; line-height: 1.08; }
     .spirit-zone .card.has-art.has-compact-symbols > .card-overlay .stat-bp { font-size: 9px; }
 }
+/* 小さい画面はカードも小さいので、ソウルコアの印を小さくして文字とコストの丸を避ける（位置の考え方は style.css の .soul-core-badge） */
+@media (max-width: 768px) and (max-height: 700px) {
+    .spirit-zone .soul-core-badge { width: 14px; height: 14px; left: 0; }
+}
+@media (max-width: 768px) and (max-height: 666px) {
+    .spirit-zone .soul-core-badge { width: 12px; height: 12px; bottom: 25px; }
+    .spirit-zone .card[data-side="opp"]:not(.rested) > .soul-core-badge { bottom: 0; }
+}
