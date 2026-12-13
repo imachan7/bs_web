@@ -1764,6 +1764,35 @@ const SCENES = [
       }
     },
   },
+  // 相手・疲労・重疲労のカードで、ソウルコアの印がコアの数や BP に重なった（2026-12-13）。ソウルコアは1人1個なので、印だけを全部のカードに足して見る
+  {
+    id: "soulBadgeSpot", expectNoStateVfx: true, name: "21t ソウルコアの印が BP・コアの数・コストに重ならない（自分・相手 × 通常・疲労・重疲労）",
+    board: () => {
+      const field = () => ({ spirits: [{ cardId: FILL[0], cores: 3 }, { cardId: FILL[0], cores: 3, isRested: true }, { cardId: FILL[0], cores: 3 }, { cardId: FILL[2], cores: 3, braves: [BRAVE1], isRested: true }], nexuses: [] })
+      return { me: base({ field: field() }), opp: base({ field: field() }) }
+    },
+    run: async (c) => {
+      const rectsOf = (el) => { const r = c.A.createRange(); r.selectNodeContents(el); return [...r.getClientRects()].filter((x) => x.width > 0) }
+      const bad = []
+      for (const zone of ["#my-spirits", "#opp-spirits"]) {
+        const cards = [...c.A.querySelectorAll(`${zone} .card[data-card-id]`)]
+        cards[2].classList.add("rested", "heavy-rested")
+        for (const el of cards) el.appendChild(Object.assign(c.A.createElement("div"), { className: "soul-core-badge" }))
+        await sleep(700)
+        cards.forEach((el, i) => {
+          const b = el.querySelector(".soul-core-badge").getBoundingClientRect()
+          for (const part of el.querySelectorAll(".cores, .stat-bp, .cost-badge")) {
+            for (const r of part.className.includes("cost-badge") ? [part.getBoundingClientRect()] : rectsOf(part)) {
+              const w = Math.min(b.right, r.right) - Math.max(b.left, r.left), h = Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top)
+              if (w > 4 && h > 4) bad.push(`${zone}[${i}] ${part.className} に ${Math.round(w)}×${Math.round(h)}px`)
+            }
+          }
+        })
+      }
+      if (bad.length) throw new Error(`印が重なった：${bad.join("、")}`)
+      c.notes.push("印は BP・コアの数・コストに重なっていない OK")
+    },
+  },
   // §8.4 ソウルコアUI（各所の画像印・自動支払い不使用の注意・手動支払い別札）
   {
     id: "soulCoreUi", name: "21m ソウルコアUI（画像印・自動不使用注意・手動別札）",
