@@ -92,7 +92,6 @@
 
 ### 既知の残り（触るときに読む）
 
-- **ソウルコアを有効にする前に直すもの**（#437 R9-4・R11A-3〜5。2026-11-12 保留）：自動の支払いでソウルコアを使わない・ボイドへ取り除く処理と【覚醒】の区別・【迷彩】の支払いが維持コアを残す・トークンの支払い元を選ばせる・reveal 経由の pay:"cost" がフィールドから払えない
 - 見えない経路で情報を運ぶ state の一時フィールド（`payNegateDecision`・`meisaiPaidFor`・`magicRedirectDecision`・`magicSideDecision`・`magicFreeDeclined`・`destroyOrderPick`・`triggerOrderPick`・`summoningFromHand`・`effectFizzled`・`bpMinusSourceBy`、派生の `holdDerivedFor`・`resumeEffectId`・`derivedItems`）は原則3に反する。触るときに action・引数へ移す
 - 効果の中の出来事を効果の後に回す一覧は `derivedSettle.ts` の `HELD_EVENTS`。**出来事（fieldEvent）を足したら入れる**（2026-11-22 ユーザー確認。DERIVED_AFTER_EFFECT §11）。戻す待機の `rank` 衝突は既知の限界
 - 保留：`returnLastUsedMagicToHand`（26RBS01-X14 だけ）にトラッシュ回収の禁止を効かせるか。プールに無い
