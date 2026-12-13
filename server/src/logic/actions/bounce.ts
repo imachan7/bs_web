@@ -6,6 +6,7 @@ import { handGainDenial } from "../handGate"
 import { bounceDenial, bounceRedirectToDeckBottom } from "../bounceGate"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
+import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { getCard, log, opponentOf, pushResumeFrames, suspend } from "../GameState"
@@ -452,11 +453,25 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
                 returnNexusToHand(state, pid, nexus.instanceId)
             }
             if (pid !== owner && voidCore) {
-                voidCoreToOwnTrash(state, owner, voidCore)
-                log(
-                    state,
-                    `${sourceName}：相手のネクサスを手札に戻したため、ボイドからコア${voidCore}個を自分のトラッシュに置いた。`,
-                )
+                if (hasVoidCoreFromLife(state)) {
+                    const placed = takeReplacedVoidCores(state, owner, self, srcType, voidCore)
+                    if (placed > 0) {
+                        voidCoreToOwnTrash(state, owner, placed)
+                        log(
+                            state,
+                            `${sourceName}：相手のネクサスを手札に戻したため、ライフからコア${placed}個を自分のトラッシュに置いた。`,
+                        )
+                        finishReplacedLifeLoss(state, owner, placed)
+                    } else {
+                        log(state, `${sourceName}：ライフからコアを置けなかった。`)
+                    }
+                } else {
+                    voidCoreToOwnTrash(state, owner, voidCore)
+                    log(
+                        state,
+                        `${sourceName}：相手のネクサスを手札に戻したため、ボイドからコア${voidCore}個を自分のトラッシュに置いた。`,
+                    )
+                }
             }
         }
         // all：countを無視し、side（省略時はopponent）が指すネクサスすべてを戻す。

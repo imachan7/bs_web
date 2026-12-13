@@ -5,7 +5,7 @@ import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay } from "./
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { battlerKind, battlers, instIsCombined, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
-import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
+import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
 import { kyokaBonus } from "./keywords/kyoka"
 import { noteCoverage } from "../../../shared/coverage"
@@ -1406,19 +1406,13 @@ export function applyDestroyBatchAfter(
     }
     if (after.voidCoreToSelfPerDestroyed && after.selfInstanceId) {
         const self = findInstanceAnywhere(state, after.selfInstanceId)
-        if (self && coreGainBlocked(state, "void", "field")) {
-            log(state, `${getCard(self.cardId).name}：コアステップ以外はボイドからコアを置けないため置かなかった。`)
-        } else if (self) {
-            const placed = takeCoreGainAllowance(state, ownerPid, getCard(self.cardId).type, "void", "field", destroyed)
-            if (placed <= 0) {
-                log(state, `${getCard(self.cardId).name}：効果により、これ以上コアを置けなかった。`)
-                return
-            }
+        if (self) {
+            const name = getCard(self.cardId).name
+            const { placed, fromLife } = takeVoidOrLifeCores(state, ownerPid, self, getCard(self.cardId).type, "field", destroyed, name)
+            if (placed <= 0) return
             placeCoresOnSpirit(state, self, placed, ownerPid)
-            log(
-                state,
-                `${getCard(self.cardId).name}は、破壊した${destroyed}体につきボイドからコア${placed}個を自身の上に置いた。`,
-            )
+            log(state, `${name}は、破壊した${destroyed}体につき${fromLife ? "ライフ" : "ボイド"}からコア${placed}個を自身の上に置いた。`)
+            if (fromLife) finishReplacedLifeLoss(state, ownerPid, placed)
         }
     }
 }
