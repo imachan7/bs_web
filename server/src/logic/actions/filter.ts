@@ -61,7 +61,7 @@ export function normalizeFilter(
     const spec: TargetFilter = action.filter ?? {}
     // exactOptionalPropertyTypes 対応：BP系は下で条件付きに代入するため、いったん除いて展開する
     // バトル敗者参照の軸も、ここで既存の color / family 軸へ畳んでから matchesTarget に渡す
-    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, sameCostAsLast, maxCostAsLast, sameCostAsSelf, costSameAsOwn, maxCostAsSelf, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
+    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, sameCostAsLast, maxCostAsLast, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
     const resolved: ResolvedTargetFilter = { ...rest }
 
     // 直前のバトルで「BPを比べ相手のスピリットだけを破壊した」ときの、破壊された側の色／系統。
@@ -159,6 +159,13 @@ export function normalizeFilter(
         if (!ctx.self) return SELF_REQUIRED
         const cost = getCard(ctx.self.cardId).cost
         resolved.cost = { min: cost, max: cost }
+    }
+
+    // self と同じコストでないもの（sameCostAsSelf の否定。BS31-060-1）。
+    // アクションの filter に書かれても無言で素通りしないよう、ここでも解決する
+    if (costNotSameAsSelf) {
+        if (!ctx.self) return SELF_REQUIRED
+        resolved.cost = { ...resolved.cost, notIn: [...(resolved.cost?.notIn ?? []), ...instAllCosts(ctx.self)] }
     }
 
     // self と同じかそれ以下のコスト（sameCostAsSelfの以下版。BS10-X06天蠍神騎スコル・スピア＝

@@ -26,6 +26,7 @@ interface CardRow {
     team?: string[]
     effects?: Record<string, unknown>[]
     levels?: { cores: number; bp: number }[]
+    braveCondition?: { minCost?: number }
 }
 const CARDS = loadAllCards() as unknown as CardRow[]
 const coresFor = (c: CardRow, level: number): number => c.levels?.[level - 1]?.cores ?? 1
@@ -81,6 +82,8 @@ function snapshot(s: GameState): string {
         for (const sp of p.field.spirits) parts.push(`${effectiveBp(s, pid, sp)}:${JSON.stringify(sp)}`)
         // ネクサスにコアを置く効果（BSC18-040-2）も盤面の変化として数える
         for (const nx of p.field.nexuses) parts.push(JSON.stringify(nx))
+        // 合体中のブレイヴも数える（合体時の効果の置き先になる）
+        for (const br of p.field.combinedBraves) parts.push(JSON.stringify(br))
     }
     parts.push(JSON.stringify(s.battle))
     parts.push(JSON.stringify(s.timedEffects))
@@ -226,13 +229,42 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
 
             // 発生源を用意する（マジックは場に置けないので「このターンの間だけ貸す」）
             let sourceInst: ReturnType<typeof createInstance> | undefined
+            // バトルで発生源として見る個体（合体中のブレイヴが発生源ならホスト）
+            let sourceBattleInst: ReturnType<typeof createInstance> | undefined
             if (src.type === "magic") {
                 resolveAction(s, "p1", null, { type: "lendSelfThisTurn" }, undefined,
                     (src.colors ?? ["blue"]) as Color[], "magic", undefined, undefined, src.cardId)
             } else if (src.type === "nexus") {
                 sourceInst = putNexus(s, "p1", src, coresFor(src, activeLevel(src, entry)))
+                sourceBattleInst = sourceInst
+            } else if (entry["whileCombined"] === true && src.type === "brave") {
+                // 合体時の効果（BS31-082-2 等）は、合体していないと発揮しない。
+                // 合体条件のコストを満たす効果なしスピリットをホストにして合体させる。
+                // ホストのコア数はブレイヴ側の有効Lvのコア数に合わせる（合体中のLvはホストのコア数で決まる）
+                const hostCard = CARDS.find(
+                    (c) => c.type === "spirit" && (c.effects ?? []).length === 0 && (c.cost ?? 0) >= (src.braveCondition?.minCost ?? 0),
+                )!
+                const host = put(s, "p1", hostCard, coresFor(src, activeLevel(src, entry)))
+                sourceInst = createInstance(src.cardId, s.turn, 0)
+                s.players.p1.field.combinedBraves.push(sourceInst)
+                host.braveRefs = [{ slot: "single", instanceId: sourceInst.instanceId }]
+                refreshLevelAsOverrides(s)
+                sourceBattleInst = host
             } else {
                 sourceInst = put(s, "p1", src, coresFor(src, activeLevel(src, entry)))
+                sourceBattleInst = sourceInst
+                if (entry["whileCombined"] === true) {
+                    // 発生源がスピリット／アルティメット側の合体時も、ブレイヴを合体させないと発揮しない
+                    const braveCard = CARDS.find(
+                        (c) => c.type === "brave" && (c.effects ?? []).length === 0 && (c.braveCondition?.minCost ?? 0) <= (src.cost ?? 0),
+                    )
+                    if (braveCard) {
+                        const brave = createInstance(braveCard.cardId, s.turn, 0)
+                        s.players.p1.field.combinedBraves.push(brave)
+                        sourceInst.braveRefs = [{ slot: "single", instanceId: brave.instanceId }]
+                        refreshLevelAsOverrides(s)
+                    }
+                }
             }
             // eventTargetIsSelf（「このスピリットが〜したとき」）は主体が発生源自身でないと発火しない
             // action 内／condition の selfHasSoulCore（発生源にソウルコアが置かれている間〜。BS31-CP01-1）は発生源にソウルコアを置く
@@ -271,10 +303,15 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             s.battle = {
                 // duringSelfAttack（『このスピリットのアタック時』限定）は発生源自身がアタッカー。
                 // subjectBlockingSelf（SD29-X01-3）も発生源自身がアタッカーで、主体がそのブロッカー。
-                // action に attackingOnly かつ系統指定がある効果（BS31-X05-e1 等）はその系統の駒をアタッカーにする
+                // condition selfInBattle／selfIsAttacking（『このスピリットのバトル時』にマジックを使ったとき等）も発生源自身（合体中のブレイヴならホスト）がアタッカーでないと発揮しない。
+                // action に attackingOnly かつ系統指定がある効果はその系統の駒をアタッカーにする
                 attackerInstanceId:
-                    (entry["duringSelfAttack"] === true || entry["subjectBlockingSelf"] === true) && sourceInst !== undefined
-                        ? sourceInst.instanceId
+                    (entry["duringSelfAttack"] === true ||
+                        entry["subjectBlockingSelf"] === true ||
+                        entry["condition"] === "selfInBattle" ||
+                        entry["condition"] === "selfIsAttacking") &&
+                    sourceBattleInst !== undefined
+                        ? sourceBattleInst.instanceId
                         : actFamInst !== undefined && JSON.stringify(entry["action"] ?? {}).includes('"attackingOnly":true')
                           ? actFamInst.instanceId
                           : subject.instanceId,
@@ -349,10 +386,30 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                       soulCoreBy: (entry["soulCorePlacedBy"] as "awaken" | "effect" | "manual" | undefined) ?? "effect",
                   }
                 : undefined
+            // ownMagicUsed／opponentMagicUsed は、本番では発火前に lastMagicUsed が記録され、
+            // 使用したマジックと「コストを支払った」ことが引数で渡る（magicPick・paidCostOnly・
+            // maxCostLastMagic が読む。BS31-058-2）。magicPick に合う中でコストの高いマジックを使う
+            let magicUsedInfo: { magicCardId: string; paidCost: true; magicCost: number; magicTiming: "flash" } | undefined
+            if (event === "ownMagicUsed" || event === "opponentMagicUsed") {
+                const mp = (entry["magicPick"] ?? {}) as Record<string, unknown>
+                const mpCost = mp["cost"] as number | { min?: number; max?: number } | undefined
+                const matchesMagicPick = (c: CardRow): boolean =>
+                    (mp["color"] === undefined || (c.colors ?? []).includes(mp["color"] as string)) &&
+                    (mp["family"] === undefined || (c.family ?? []).includes(mp["family"] as string)) &&
+                    (mpCost === undefined ||
+                        (typeof mpCost === "number"
+                            ? c.cost === mpCost
+                            : (mpCost.min === undefined || (c.cost ?? 0) >= mpCost.min) && (mpCost.max === undefined || (c.cost ?? 99) <= mpCost.max)))
+                const magics = CARDS.filter((c) => c.type === "magic")
+                const usedMagic = magics.filter(matchesMagicPick).sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0))[0] ?? magics[0]!
+                s.lastMagicUsed = { pid: event === "ownMagicUsed" ? "p1" : "p2", cardId: usedMagic.cardId }
+                magicUsedInfo = { magicCardId: usedMagic.cardId, paidCost: true, magicCost: usedMagic.cost ?? 0, magicTiming: "flash" }
+            }
             const causeInfo3 = killerInfo ? { ...causeInfo2, ...killerInfo } : causeInfo2
             const causeInfo4 = paidSoulInfo ? { ...causeInfo3, ...paidSoulInfo } : causeInfo3
             const causeInfo5 = soulPlacedInfo ? { ...causeInfo4, ...soulPlacedInfo } : causeInfo4
-            const causeInfo = firstSummonInfo ? { ...causeInfo5, ...firstSummonInfo } : causeInfo5
+            const causeInfo6 = firstSummonInfo ? { ...causeInfo5, ...firstSummonInfo } : causeInfo5
+            const causeInfo = magicUsedInfo ? { ...causeInfo6, ...magicUsedInfo } : causeInfo6
             if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                 const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                 s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }

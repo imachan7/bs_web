@@ -71,6 +71,7 @@ const DYNAMIC_FILTER_KEYS = new Set([
     "lowerBpThanBattleLoser",
     "costSameAsOwn",
     "sameCostAsSelf",
+    "costNotSameAsSelf",
     "maxCostLastMagic",
     "maxCostAsSelf",
     "lowerCostThanSelf",
@@ -205,7 +206,7 @@ function matchesFilterSafe(
         if (DYNAMIC_FILTER_KEYS.has(key)) return true
     }
     if (f.maxBp === "subjectBp" || f.minBp === "subjectBp") return true
-    if ((f.maxCostAsSelf || f.sameCostAsSelf || f.maxLevelAsSelf || f.lowerBpThanSelf || f.excludeSelf) && !selfInst) {
+    if ((f.maxCostAsSelf || f.sameCostAsSelf || f.costNotSameAsSelf || f.maxLevelAsSelf || f.lowerBpThanSelf || f.excludeSelf) && !selfInst) {
         return true
     }
     const copy: Record<string, any> = { ...f }
