@@ -3992,7 +3992,7 @@
     "effects": [
       {
         "id": "P055-e1",
-        "kind": "kyoshuSelfExhaustGrant",
+        "kind": "kyoshuAlternativePayGrant",
         "levels": [
           1,
           2,
@@ -4001,7 +4001,13 @@
         "phaseTurn": {
           "phase": "attack",
           "turn": "both"
-        }
+        },
+        "cost": {
+          "type": "exhaust",
+          "target": "self",
+          "count": 1
+        },
+        "payLabel": "プリふじさんを疲労させる"
       },
       {
         "id": "P055-e2",

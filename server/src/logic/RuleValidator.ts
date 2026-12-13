@@ -54,7 +54,7 @@ import {
 } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 export { effectiveCost }
-import { boardResistanceAgainst, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, timedContentsOn, timedPlayerRules, magicColorBanned, braveKeepCores, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword } from "../../../shared/rules"
+import { boardResistanceAgainst, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, timedContentsOn, timedPlayerRules, magicUseBanKind, braveKeepCores, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword } from "../../../shared/rules"
 import {
     activeConstraints,
     effectiveBp,
@@ -693,7 +693,10 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     const player = state.players[pid]
     // battleLock "magic"（BS16-X06）：手札・手元どちらの経路でも「使用」自体を止める。バースト発動は別経路なので掛からない
     if (timedMagicLocked(state, pid, fromHand)) return "効果により、このバトルの間マジックを使用できません"
-    if (magicColorBanned(state, pid, card.colors, card.cost, fromHand)) return "効果により、この色のマジックは使用できません"
+    // 色で止まったときは元の文言、コストで止まったときだけ色に触れない文言（#1207 差し戻し3）
+    const banKind = magicUseBanKind(state, pid, card.colors, card.cost, fromHand)
+    if (banKind === "color") return "効果により、この色のマジックは使用できません"
+    if (banKind === "cost") return "効果により、このマジックは使用できません"
     // フィールドに発生源があれば、お互いターンに1回しかマジックの効果を使用できない
     if (hasMagicRestriction(state, pid, "oncePerTurnAll", fromHand) && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
         return "このターンはすでにマジックの効果を使用しているため使用できません"

@@ -567,6 +567,7 @@ export type EffectDefContinuous =
           target: "self" | "ownNexusesAll" | "opponentNexusesAll" | "ownSpiritsAll" | "ownSpiritsByKeyword" | "ownSpiritsByFamily" | "ownSpiritsVanilla" | "opponentSpiritsAll" | "opponentBlockersOfOwnKeyword" // ByKeyword＝keywordFilter 一致（Lv不問）／ByFamily＝familyFilter のどれか／Vanilla＝効果の記述を持たないスピリット
           treatAs: number | "max" | "coresScaled" | { plus: number } // 数値=固定／"max"=対象カードの最高Lv（対象ごとに算出）／"coresScaled"=コア数で換算／{plus:N}=相対（2026-08-25確認で「文字どおり」）。⚠️相対シフトは最高Lvで頭打ち（レベル定義が無いとlevelOfが黙って無視し効果が無言で消える）
           costMinFilter?: number
+          subjectFilter?: ResolvedTargetFilter // 対象個体ごとの絞り込み（matchesTarget で判定。BS32-053-1 は hasSoulCore）。⚠️ Lv で変わる軸（BP 等）を入れると Lv 扱いの計算が循環するため書かない
           nameContains?: string
           nameExcludes?: string[] // カード名がこのいずれかに完全一致するものを対象から除く（「[カード名]以外の」。BS28-X08）
           keywordFilter?: Keyword // target:"opponentBlockersOfOwnKeyword"では「このキーワードを持つ自分のスピリットをブロックしている相手」を指す。ラベル系キーワード（【連鎖】等）は現在Lvで「持つ」（Q774）

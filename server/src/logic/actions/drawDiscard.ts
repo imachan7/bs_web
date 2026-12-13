@@ -439,6 +439,27 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             recordMoved(state, [cardId])
             log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
             tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+            // count が2以上（BS32-053-2「カード2枚を破棄する」）は、残りを手札へ戻した上で
+            // もう一度見て選ぶ。手札が count 未満ならある分だけになる。
+            // 破棄したカードの召喚確認（BS09-025）が選択待ちを立てていたら、2枚目はその場で
+            // 解決せず再開フレームに積む（相手が1枚ずつ選ぶ経路 tryInteractiveCardChoice と同じ形。
+            // 待ちの上に次の選択を立てると確認が上書きされて消える。#1207 差し戻し2）
+            if (count > 1 && target.hand.length > 0) {
+                const rest: DiscardAction = { ...action, count: count - 1, handDiscardModApplied: true, forcedTargetPid: targetPid }
+                if (state.pendingChoice) {
+                    pushResumeFrames(state, [{
+                        kind: "action",
+                        selfInstanceId: self ? self.instanceId : null,
+                        action: rest,
+                        actorPid: owner,
+                        ...(state.recordScope !== undefined ? { recordScope: state.recordScope } : {}),
+                        ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+                        ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                    }])
+                } else {
+                    ctx.resolve(rest)
+                }
+            }
             return
         }
         if (chosenCardIndex !== undefined) {
@@ -521,17 +542,23 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
                 )
                 return
             }
-            // 非対話：自分が選ぶので**自分に有利な1枚**＝該当カードのうちコスト最大を落とす（決定的簡略化）
-            let best = eligible[0]!
-            for (const i of eligible) {
-                if (getCard(target.hand[i]!).cost > getCard(target.hand[best]!).cost) best = i
+            // 非対話：自分が選ぶので**自分に有利なカード**＝該当カードのうちコスト最大から count 枚落とす（決定的簡略化）
+            const discardedIds: string[] = []
+            for (let n = 0; n < count; n++) {
+                const rest = target.hand.map((_, i) => i).filter((i) => matchesType(target.hand[i]!))
+                if (rest.length === 0) break
+                let best = rest[0]!
+                for (const i of rest) {
+                    if (getCard(target.hand[i]!).cost > getCard(target.hand[best]!).cost) best = i
+                }
+                const [cardId] = target.hand.splice(best, 1)
+                if (cardId === undefined) break
+                target.trashCards.push(cardId)
+                discardedIds.push(cardId)
+                log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
+                tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
             }
-            const [cardId] = target.hand.splice(best, 1)
-            if (cardId === undefined) return
-            target.trashCards.push(cardId)
-            recordMoved(state, [cardId])
-            log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
-            tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+            recordMoved(state, discardedIds)
             return
         }
         if (state.interactiveTargets) {

@@ -176,10 +176,14 @@ export type EffectDef =
       }
     | {
           id: string
-          // 【強襲】のコスト（ネクサスの疲労）の代わりに、発生源自身（回復状態のとき）を疲労させて払える。回数の上限は変わらない（P055）
-          kind: "kyoshuSelfExhaustGrant"
+          // 【強襲】のコスト（ネクサスの疲労）の代わりに、cost の支払いで払える。回数の上限は変わらない。
+          // cost は発生源を self として解決する（P055＝自身の疲労、BS32-051-2＝トラッシュのネクサスカードを手札に戻す）。
+          // 判定・支払いは actions/pay.ts（kyoshuAlternativePays が有効な付与を集める）
+          kind: "kyoshuAlternativePayGrant"
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          cost: EffectAction // 代替の支払い
+          payLabel: string // 支払い方の選択肢に出す文言
       }
     | {
           id: string
