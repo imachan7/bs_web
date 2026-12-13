@@ -50,7 +50,11 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     // 代替召喚（ネクサスをデッキの下に戻して払う）は召喚コストが0になる
     const exSymbols = exReductionSymbolsFor(view, paying.exReductionTrashIndices)
     const payOff = paying.payOffInstanceId === undefined ? undefined : summonPayOffOptions(view, view.you, cardId).find((o) => o.targetInstanceId === paying.payOffInstanceId)
-    const cost = paying.altSummonNexusInstanceIds ? 0 : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols, false, false, false, paying.fromTrash === true ? "trash" : undefined)
+    // サーバーの支払いと同じ出どころを渡す（違うと、手札にある間だけのコスト変更・軽減が外れて払えなくなる）。
+    // 手元からの召喚は手札と同じ、手元からのマジックは手札以外（validateSummon・validateCastMagic）
+    const fromTrash = paying.fromTrash === true || paying.choiceZone === "trash"
+    const fromHand = paying.fromTrash !== true && !(card.type === "magic" && paying.fromTegamoto === true)
+    const cost = paying.altSummonNexusInstanceIds ? 0 : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, fromTrash ? "trash" : undefined)
     // 置くコア数。サーバー（placedCoresForSummon）と同じ計算。《真界放》マーカー付きで
     // [ソウルコア]を維持コアに使う選択ならwaiver配置（1コア）になる
     const maintain =
