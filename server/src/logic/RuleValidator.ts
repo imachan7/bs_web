@@ -1462,12 +1462,16 @@ export function validateBlock(
         return "疲労させるスピリットがいないためブロックできません"
     }
     // 義務があり、ブロックできるスピリットがいるなら、アルティメットで済ませて義務を逃れることはできない（2026-11-29 ユーザー確認）
-    if (!checkingDuty && getCard(inst.cardId).type === "ultimate") {
+    if (!checkingDuty && getCard(inst.cardId).type === "ultimate" && !(state.battle.designatedBlockerIds ?? []).includes(instanceId)) {
         const duty = blockDuty(state, pid)
         if (duty !== null && !duty.includeUltimate) return "可能ならばスピリットでブロックしなければなりません"
     }
     const forced = forcedBlockers(state, pid)
     if (forced.length > 0 && !forced.some((s) => s.instanceId === instanceId)) return "相手の効果により、指定されたスピリットでブロックしなければなりません"
+    // BS31-004-1 の指定：ブロックできる指定個体がいる間は、その個体以外では宣言できない。
+    // 指定個体が全員ブロックできなくなっていたら指定は無いものとして通常の義務に戻る
+    const designated = designatedBlockers(state, pid)
+    if (designated.length > 0 && !designated.some((s) => s.instanceId === instanceId)) return "相手の効果により、指定されたスピリット/アルティメットでブロックしなければなりません"
     const payNeed = blockPayCost(state, opponentOf(pid), costAttacker)
     if (payNeed > 0) {
         const payError = validatePaySources(state, pid, payNeed, paySources, paySoulCoreFromReserve)
@@ -1489,7 +1493,8 @@ export function validateBlock(
 
     // 制約判定（cantBlock / cantBlockLowerBp / unblockableBy）はクライアントの
     // ブロック可能ハイライトと同一の共有実装を使う
-    const reason = canBlock(state, pid, inst, attackerPid, attacker)
+    // 疲労状態の指定個体を通すのはここ1か所（BS31-004-1。疲労のままブロックし「疲労したとき」は起きない）
+    const reason = canBlock(state, pid, inst, attackerPid, attacker, { ignoreRested: (state.battle.designatedBlockerIds ?? []).includes(instanceId) })
     if (reason) return reason
     // 複数体ブロック：必要な体数をそろえられないならブロックそのものができない
     // （1体だけ宣言して止まると「1体でブロックできた」ことになってしまう）
@@ -1497,7 +1502,8 @@ export function validateBlock(
     const declared = state.battle.pendingBlockerIds ?? []
     const isUltimate = (sp: CardInstance): boolean => getCard(sp.cardId).type === "ultimate"
     // スピリットとアルティメットは混ぜてそろえられない。強制ブロックの個体はアタッカー側の場にいる
-    if (declared.some((id) => { const d = findBattler(state.players[pid], id) ?? findBattler(state.players[attackerPid], id); return d !== undefined && isUltimate(d) !== isUltimate(inst) })) {
+    // 【連刃】はスピリット/アルティメットを混ぜて2体でブロックできる（BS31-X01 の文言）
+    if (!state.battle.renjin && declared.some((id) => { const d = findBattler(state.players[pid], id) ?? findBattler(state.players[attackerPid], id); return d !== undefined && isUltimate(d) !== isUltimate(inst) })) {
         return "スピリットとアルティメットを混ぜてブロックすることはできません"
     }
     if (required > 1) {
@@ -1564,10 +1570,12 @@ function hasMustBlockAgainst(
     state: GameState,
     attackerPid: PlayerId,
     attacker: CardInstance,
-): { blockerMaxBp?: number; source: CardInstance; includeUltimate?: true } | null {
+): { blockerMaxBp?: number; source: CardInstance; includeUltimate?: true; shinGekitotsu?: true } | null {
     const timed = timedContentsOn(state, attacker).filter((c): c is Extract<TimedContent, { type: "opponentMustBlock" }> => c.type === "opponentMustBlock")
-    if (timed.length > 0) return { source: attacker, ...(timed.some((c) => c.includeUltimate === true) ? { includeUltimate: true as const } : {}) }
-    // effectSources() でこのターンだけの仮想発生源（マジックが貸した継続効果）も含めて走査する
+    if (timed.length > 0) return { source: attacker, ...(timed.some((c) => c.includeUltimate === true) ? { includeUltimate: true as const } : {}), ...(timed.some((c) => c.shinGekitotsu === true) ? { shinGekitotsu: true as const } : {}) }
+    // effectSources() でこのターンだけの仮想発生源（マジックが貸した継続効果）も含めて走査する。
+    // 真・激突の付与が後ろにある場合も拾うため、真・激突でない最初の一致は控えて走査を続ける
+    let first: { blockerMaxBp?: number; source: CardInstance; includeUltimate?: true; shinGekitotsu?: true } | null = null
     for (const inst of effectSources(state, attackerPid)) {
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
@@ -1581,6 +1589,8 @@ function hasMustBlockAgainst(
             // 合体していないアタッカーは合体ブレイヴが無いので外れる。ブレイヴ2つのときはどちらかが合えば付く
             if (effect.combinedBraveColors !== undefined && !combinedBraveColorsOk(state.players[attackerPid], attacker, effect.combinedBraveColors)) continue
             if (effect.firstAttackOnly && state.attacksThisTurn !== 1) continue
+            if (effect.selfOnly === true && inst.instanceId !== attacker.instanceId) continue
+            if (effect.colorFilter !== undefined && !effect.colorFilter.some((c) => instColors(attacker).includes(c))) continue
             if (
                 effect.familyFilter !== undefined &&
                 !matchesFamilyFilter(state, attackerPid, attacker, effect.familyFilter)
@@ -1588,14 +1598,17 @@ function hasMustBlockAgainst(
                 continue
             }
             noteCoverage(effect, "mustBlockGrant")
-            return {
+            const hit = {
                 ...(effect.blockerMaxBp !== undefined ? { blockerMaxBp: effect.blockerMaxBp } : {}),
                 source: inst,
                 ...(effect.includeUltimate === true ? { includeUltimate: true as const } : {}),
+                ...(effect.shinGekitotsu === true ? { shinGekitotsu: true as const } : {}),
             }
+            if (hit.shinGekitotsu === true) return hit
+            first ??= hit
         }
     }
-    return null
+    return first
 }
 
 // 「可能ならば必ずブロックする」の判定用：実際にブロック宣言が通るスピリットが1体でもいるか。
@@ -1666,6 +1679,128 @@ function blockDuty(state: GameState, pid: PlayerId): { kind: "clash" | "effect";
     return null
 }
 
+// 【連刃】（BS31-X01）の義務の材料。legal＝いまブロック宣言が通る防御側の個体（宣言済みは除く）、
+// affected＝そのうち【連刃】の効果を受ける個体（装甲などで受けない個体は除く。Q940〜Q942）。
+// ブロックに追加コストが要る間は支払いが任意なので、誰も義務を受けない（hasLegalBlocker と同じ扱い）
+export function renjinObligation(state: GameState, pid: PlayerId): { legal: CardInstance[]; affected: CardInstance[] } | null {
+    const renjin = state.battle?.renjin
+    if (!renjin || !state.battle || state.battle.blockerInstanceId !== null) return null
+    const legal = battlers(state.players[pid]).filter((s) => validateBlock(state, pid, s.instanceId, undefined, undefined, true) === null)
+    const attacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
+    const tollFree =
+        blockPayCost(state, opponentOf(pid), attacker) === 0 &&
+        blockReserveToTrashCount(state, opponentOf(pid), attacker) === 0 &&
+        blockFieldCoreTollCount(state, attacker) === 0 &&
+        !blockExhaustSpiritRequired(state, opponentOf(pid), attacker)
+    const affected = !tollFree
+        ? []
+        : legal.filter(
+              (s) =>
+                  boardResistanceAgainst(state, pid, s, {
+                      op: "other",
+                      scope: "area",
+                      actorPid: opponentOf(pid),
+                      sourceType: "spirit",
+                      sourceColors: renjin.sourceColors,
+                  }) === null,
+          )
+    return { legal, affected }
+}
+
+// BS31-004-1 で指定され、いまブロックできる個体（宣言済みの個体は除く）。
+// 疲労状態は理由にしない。指定個体が全員ブロックできなくなったら空＝指定は消えたものとして扱う
+export function designatedBlockers(state: GameState, pid: PlayerId): CardInstance[] {
+    const ids = state.battle?.designatedBlockerIds ?? []
+    if (ids.length === 0 || !state.battle) return []
+    const attackerPid = opponentOf(pid)
+    const attacker = findBattler(state.players[attackerPid], state.battle.attackerInstanceId)
+    const declared = state.battle.pendingBlockerIds ?? []
+    return ids
+        .filter((id) => !declared.includes(id))
+        .map((id) => findBattler(state.players[pid], id))
+        .filter((s): s is CardInstance => s !== undefined)
+        .filter(
+            (s) =>
+                currentLevel(s).level >= 1 &&
+                !instCostCantAct(state, s) &&
+                !(s.cores === 1 && hasGlobalConstraint(state, "singleCoreCantAct")) &&
+                canBlock(state, pid, s, attackerPid, attacker, { ignoreRested: true }) === null,
+        )
+}
+
+// BS31-004-1 で指定できる候補：相手のスピリット/アルティメットで、Lv1以上、
+// 発生源（004）の効果を受けないもの（色の合う装甲・効果耐性は候補から外す）。
+// 疲労状態は理由にしない。cantBlock・「ブロックされない」等は canBlock の既存判定どおり外れる
+export function blockerDesignateCandidates(
+    state: GameState,
+    attackerPid: PlayerId,
+    defenderPid: PlayerId,
+    source: CardInstance,
+    excludeIds: string[] = [],
+): CardInstance[] {
+    if (!state.battle) return []
+    const attacker = findBattler(state.players[attackerPid], state.battle.attackerInstanceId)
+    return battlers(state.players[defenderPid]).filter(
+        (s) =>
+            !excludeIds.includes(s.instanceId) &&
+            currentLevel(s).level >= 1 &&
+            !instCostCantAct(state, s) &&
+            !(s.cores === 1 && hasGlobalConstraint(state, "singleCoreCantAct")) &&
+            canBlock(state, defenderPid, s, attackerPid, attacker, { ignoreRested: true }) === null &&
+            boardResistanceAgainst(state, defenderPid, s, {
+                op: "other",
+                scope: "targeted",
+                actorPid: attackerPid,
+                sourceType: "spirit",
+                sourceInstanceId: source.instanceId,
+                sourceColors: instColors(source),
+            }) === null,
+    )
+}
+
+// BS31-004-1 の指定を出せるか（ブロック宣言に入る直前に GameEngine が見る）。
+// 真・激突（shinGekitotsu の印のある記録／付与）か連刃が立っている自分のスピリットのアタックで、
+// 有効な blockerDesignateGrant があり、候補が1体以上いるときだけ。
+// ブロックに追加コストが掛かるアタックでは出さない（支払いが任意なので強制できない。forcedBlockers と同じ扱い）。
+// 指定アタック・強制ブロックが決まっているバトルでも出さない（ブロックが固定済み）
+export function blockerDesignateOffer(
+    state: GameState,
+): { attackerPid: PlayerId; defenderPid: PlayerId; count: number; candidates: CardInstance[]; source: CardInstance } | null {
+    const battle = state.battle
+    if (!battle || battle.blockerInstanceId !== null || battle.forcedBlockerInstanceId || battle.directedTargetInstanceId) return null
+    if ((battle.designatedBlockerIds ?? []).length > 0) return null
+    const attackerPid = state.turnPlayer
+    const defenderPid = opponentOf(attackerPid)
+    const attacker = findBattler(state.players[attackerPid], battle.attackerInstanceId)
+    if (!attacker || getCard(attacker.cardId).type !== "spirit") return null
+    const renjin = battle.renjin !== undefined
+    if (!renjin && hasMustBlockAgainst(state, attackerPid, attacker)?.shinGekitotsu !== true) return null
+    // 強制ブロック（mustBlock の指定個体）・複数体ブロック（blockRequiresCount）と重なると
+    // 宣言の縛りが両立せず詰むため、そのアタックでは指定を出さない（簡略化）
+    if (forcedBlockers(state, defenderPid).length > 0 || blockRequiredCount(state, attackerPid, attacker) > 1) return null
+    if (
+        blockPayCost(state, attackerPid, attacker) > 0 ||
+        blockReserveToTrashCount(state, attackerPid, attacker) > 0 ||
+        blockFieldCoreTollCount(state, attacker) > 0 ||
+        blockExhaustSpiritRequired(state, attackerPid, attacker) ||
+        blockDestroyTolls(state, attacker).length > 0
+    ) {
+        return null
+    }
+    for (const inst of effectSources(state, attackerPid)) {
+        const level = currentLevel(inst).level
+        for (const effect of getCard(inst.cardId).effects) {
+            if (effect.kind !== "blockerDesignateGrant") continue
+            if (!entryActive(state, attackerPid, inst, effect, level)) continue
+            const candidates = blockerDesignateCandidates(state, attackerPid, defenderPid, inst)
+            if (candidates.length === 0) return null
+            noteCoverage(effect, "blockerDesignateGrant")
+            return { attackerPid, defenderPid, count: renjin ? 2 : 1, candidates, source: inst }
+        }
+    }
+    return null
+}
+
 export function validateTakeLife(state: GameState, pid: PlayerId): string | null {
     if (!state.battle) return "バトルが発生していません"
     if (pid !== opponentOf(state.turnPlayer)) return "防御側ではありません"
@@ -1680,6 +1815,10 @@ export function validateTakeLife(state: GameState, pid: PlayerId): string | null
     if (state.isFlashTiming) {
         return "フラッシュタイミング中はライフで受けられません"
     }
+    // BS31-004-1 の指定：ブロックできる指定個体がいる間はライフで受けられない
+    if (designatedBlockers(state, pid).length > 0) return "相手の効果により、指定されたスピリット/アルティメットでブロックしなければなりません"
+    // 【連刃】：義務を受ける個体が1体でもいればライフでは受けられない（Q939〜Q942）
+    if ((renjinObligation(state, pid)?.affected.length ?? 0) > 0) return "【連刃】によりブロックしなければなりません"
     const duty = blockDuty(state, pid)
     if (duty?.kind === "clash") return "【激突】によりブロックしなければなりません"
     if (forcedBlockers(state, pid).length > 0) return "相手の効果により、指定されたスピリットでブロックしなければなりません"

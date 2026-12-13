@@ -22,6 +22,7 @@ export type TriggerRecollect = {
     attackerInstanceId: string
     blockerPid?: PlayerId // block のとき。ブロッカーの持ち主（強制ブロックではアタッカー側のこともある）
     blockerInstanceId?: string // block のとき。ブロッカー無しで確定した場合は無い
+    blockerInstanceIds?: string[] // block のとき。【連刃】の2体を含むブロッカー全員（1体が場を離れても集め直しを止めない）
     directed: boolean // 指定アタック（『バトル時』の集め方が変わる）
     exhaustedInstanceIds?: string[] // block のとき。ブロック宣言で疲労した個体（追加ブロッカーを含む）
     // すでに出た効果の識別子（発生源の instanceId と効果エントリ id の組＝CollectedTrigger.firedKey）。
@@ -262,7 +263,7 @@ export interface PendingChoice {
         // 選んだブレイヴをバトルのアタッカー／ブロッカーに据える
         pid: PlayerId
         instanceIds: string[]
-        role: "attacker" | "blocker"
+        role: "attacker" | "blocker" | "coBlocker" // coBlocker＝【連刃】の2体目
     }
     coreDestination?: {
         // 破壊されたスピリットのコアの行き先選び（destroyedCoresToSelf。BS20-X01）。**action は解決しない**。
@@ -276,6 +277,20 @@ export interface PendingChoice {
         // どのブロッカーとバトルするかを選ぶ待ち。**action は解決しない**。
         // 選ばれなかったブロッカーは BattleState.extraBlockerIds に入り、バトルには参加しない
         blockerPid: PlayerId
+    }
+    renjinSecondBlocker?: {
+        // 【連刃】で1体目を宣言したあと、2体目を選ぶ（または1体で確定する）待ち。**action は解決しない**。
+        // optional＝1体で確定してよいときだけ true（義務を受ける個体が宣言済みの1体だけ、または誰も受けない。Q940・Q941）
+        blockerPid: PlayerId
+        firstBlockerInstanceId: string
+    }
+    blockerDesignate?: {
+        // BS31-004-1：アタック側が相手のブロッカーを指定する待ち。**action は解決しない**。
+        // optional＝「指定しない」を選べる。連刃で1体目を選んだら、候補が残る限り2体目の待ちを続けて立てる
+        defenderPid: PlayerId
+        count: number // 指定する体数（真・激突1・連刃2）
+        pickedIds: string[] // すでに選んだ指定個体
+        sourceInstanceId: string // 付与の発生源（2体目の候補を同じ耐性判定で絞るため）
     }
     blockExhaustPick?: {
         // 制約 blockExhaustSpirit：ブロック宣言のコストとして、ブロックする側が疲労させる自分のスピリットを選ぶ待ち。
@@ -662,6 +677,15 @@ export type ResumeFrame =
           // ＞６に入る直前の写しを持ち回る（coresAtDestruction は destroySpirit と同じく破壊直前のコア数）
           attackerSnapshot: CardInstance
           blockerSnapshot: CardInstance
+          // 【連刃】の2体目（無いバトルは現行どおり）。outcome はアタッカー対1体目の結果で、
+          // coOutcome がアタッカー対2体目の結果。破壊は最大3体を同時バッチで処理する
+          coBlockerInstanceId?: string
+          coOutcome?: "attackerWins" | "blockerWins" | "mutual" | "none"
+          coBlockerColors?: Color[]
+          coBlockerLevel?: number
+          coBlockerBp?: number
+          coBlockerSnapshot?: CardInstance
+          renjin?: true // 【連刃】が立っていたバトル（1体ブロックでも X01-3 の集計が要る）
       }
     | {
           // 「バトル解決時」誘発（resolveBattle の BP 比較の前）の列が中断したあと、BP 比較へ進む続き。

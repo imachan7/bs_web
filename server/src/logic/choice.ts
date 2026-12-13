@@ -47,12 +47,12 @@ import {
     payAutoPlan,
     payCost,
 } from "./EffectModules"
-import { validatePaySources } from "./RuleValidator"
+import { blockerDesignateCandidates, validatePaySources } from "./RuleValidator"
 import { doCastMagic } from "./magic/cast"
 import { resumeBraveDestroy } from "./brave"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
-import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit, revertActivatedUse } from "./GameEngine"
+import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit, revertActivatedUse } from "./GameEngine"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { newRecordScope } from "./record"
 import { levelStillMet } from "./levelRecheck"
@@ -245,6 +245,62 @@ function resolveChoiceInner(
         state.battle.extraBlockerIds = pending.candidates.filter((id) => id !== instanceId)
         finishBlockDeclaration(state, blockerPid, instanceId)
         if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 【連刃】の2体目ブロッカーの選択待ち。action は解決しない。
+    // 選んだら通常のブロック宣言（doBlock）として通す（追加コストの支払いもその経路）。
+    // 選ばなければ1体で確定する（optional のときだけ）
+    if (pending.renjinSecondBlocker) {
+        if (instanceId !== undefined && !pending.candidates.includes(instanceId)) return "選択できない対象です"
+        if (instanceId === undefined && !pending.optional) return "対象を選択してください"
+        const { blockerPid, firstBlockerInstanceId } = pending.renjinSecondBlocker
+        state.pendingChoice = null
+        if (!state.battle) return null
+        if (instanceId === undefined) {
+            delete state.battle.pendingBlockerIds
+            finishBlockDeclaration(state, blockerPid, firstBlockerInstanceId)
+        } else {
+            const error = doBlock(state, blockerPid, instanceId)
+            if (error) return error
+        }
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // BS31-004-1 のブロッカー指定の選択待ち。action は解決しない。
+    // 選ばなければ何も起きず通常のブロック宣言に戻る。連刃で1体目を選んだら候補が残る限り2体目を続けて聞く
+    if (pending.blockerDesignate) {
+        if (instanceId !== undefined && !pending.candidates.includes(instanceId)) return "選択できない対象です"
+        if (instanceId === undefined && !pending.optional) return "対象を選択してください"
+        const info = pending.blockerDesignate
+        state.pendingChoice = null
+        if (!state.battle) return null
+        if (instanceId === undefined) {
+            log(state, `${state.players[pending.pid].name}はブロッカーを指定しなかった。`)
+            return finishChoiceResolution(state, pending.pid)
+        }
+        const picked = [...info.pickedIds, instanceId]
+        const chosen = findBattler(state.players[info.defenderPid], instanceId)
+        log(state, `${state.players[pending.pid].name}は${chosen ? getCard(chosen.cardId).name : "スピリット/アルティメット"}をブロッカーに指定した。`)
+        if (picked.length < info.count) {
+            const source = findBattler(state.players[pending.pid], info.sourceInstanceId)
+            const rest = source ? blockerDesignateCandidates(state, pending.pid, info.defenderPid, source, picked) : []
+            if (rest.length > 0) {
+                state.pendingChoice = {
+                    pid: pending.pid,
+                    kind: "target",
+                    prompt: "相手がブロックするスピリット/アルティメットを指定してください（2体目）",
+                    candidates: rest.map((s) => s.instanceId),
+                    optional: false,
+                    action: { type: "noop" },
+                    selfInstanceId: state.battle.attackerInstanceId,
+                    blockerDesignate: { ...info, pickedIds: picked },
+                }
+                return finishChoiceResolution(state, pending.pid)
+            }
+        }
+        state.battle.designatedBlockerIds = picked
         return finishChoiceResolution(state, pending.pid)
     }
 
@@ -549,6 +605,7 @@ function resolveChoiceInner(
         state.pendingChoice = null
         if (state.battle) {
             if (info.role === "attacker") state.battle.attackerInstanceId = id
+            else if (info.role === "coBlocker") state.battle.coBlockerInstanceId = id
             else state.battle.blockerInstanceId = id
         }
         const brave = findInstanceAnywhere(state, id)

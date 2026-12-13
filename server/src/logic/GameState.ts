@@ -603,9 +603,11 @@ export function recollectNewTriggers(state: GameState, recollect: TriggerRecolle
     if (recollect.kind === "attack") {
         items = collectAttackTriggers(state, recollect.attackerPid, attacker, recollect.directed)
     } else {
-        const blocker =
-            recollect.blockerInstanceId !== undefined ? findInstanceAnywhere(state, recollect.blockerInstanceId) : undefined
-        if (recollect.blockerInstanceId !== undefined && blocker === undefined) return []
+        // 【連刃】ではブロッカーが2体いる。1体が場を離れても集め直しは止めない
+        const blockerIds = recollect.blockerInstanceIds ?? (recollect.blockerInstanceId !== undefined ? [recollect.blockerInstanceId] : [])
+        const blocker = blockerIds[0] !== undefined ? findInstanceAnywhere(state, blockerIds[0]) : undefined
+        const coBlocker = blockerIds[1] !== undefined ? findInstanceAnywhere(state, blockerIds[1]) : undefined
+        if (blockerIds.length > 0 && blocker === undefined && coBlocker === undefined) return []
         const exhausted = (recollect.exhaustedInstanceIds ?? []).flatMap((id) => {
             const inst = findInstanceAnywhere(state, id)
             return inst !== undefined ? [inst] : []
@@ -614,9 +616,12 @@ export function recollectNewTriggers(state: GameState, recollect: TriggerRecolle
             state,
             recollect.blockerPid ?? opponentOf(recollect.attackerPid),
             blocker,
-            recollect.blockerInstanceId ?? "",
+            blockerIds[0] ?? "",
             recollect.directed,
             exhausted,
+            undefined,
+            coBlocker,
+            blockerIds[1],
         )
     }
     const fresh: CollectedTrigger[] = []

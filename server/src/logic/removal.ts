@@ -38,7 +38,7 @@ import { leavesNothingBehind } from "./keywords/bunshin"
 import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
 import { leaveField, removeFromField } from "./leaveField"
-import { collectBattleOutcomeTriggers } from "./battleOutcomeTriggers"
+import { collectBattleOutcomeTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
 import type { BattleWinner } from "./battleOutcomeTriggers"
 import { collectReviveEntries, destroyedCostsOf, destroyedFamiliesOf, fushiCandidates, nexusReviveSource } from "./revive"
 import {
@@ -569,6 +569,8 @@ function collectDestroyTriggers(
     extraItems: FieldEventExtraItem[] | undefined,
     battleWinner: BattleWinner | undefined,
     items: CollectedTrigger[],
+    // 同時破壊バッチ全体で共有する勝敗誘発の重複排除の鍵（【連刃】Q936）
+    battleOutcomeSeen?: Set<string>,
 ): EventBurstCheck {
     const burstSourceType = destroyBurstInfoOf(inst)?.sourceType
     // 色・系統は付与込み（破壊待機中でまだ場にいるので、場を離れる直前の状態を読める）
@@ -656,7 +658,12 @@ function collectDestroyTriggers(
         }
         if (late !== undefined) holdDerived(state, COST_PAYMENT, late)
     }
-    if (battleWinner) collectBattleOutcomeTriggers(state, ownerPid, inst, battleWinner, items)
+    if (battleWinner) collectBattleOutcomeTriggers(state, ownerPid, inst, battleWinner, items, battleOutcomeSeen)
+    // 【連刃】で破壊した相手スピリット1体につき（BS31-X01-3）。敗者ごとに同じ項目が集まるので seen で1回にする
+    const renjinDestroyed = destroyContextOf(inst)?.renjinDestroyed
+    if (renjinDestroyed) {
+        collectRenjinDestroyedTriggers(state, renjinDestroyed.attackerPid, renjinDestroyed.attackerInstanceId, renjinDestroyed.destroyedSpiritIds, items, battleOutcomeSeen)
+    }
     return { pid: opponentOf(ownerPid), event: "opponentSpiritDestroyed", subject: { pid: ownerPid, cardId: inst.cardId }, colors, info: { destroyedBp: effectiveBp(state, ownerPid, inst), costs: instAllCosts(inst) } }
 }
 
@@ -1297,8 +1304,9 @@ export function runDestroyQueue(state: GameState, frame: DestroyBatchFrame, entr
     // 非対話（順番を聞かない）の並びは、破壊誘発元の順。その中は単体の破壊と同じ
     const items: CollectedTrigger[] = []
     const oppBursts: EventBurstCheck[] = []
+    const battleOutcomeSeen = new Set<string>()
     for (const e of entries) {
-        oppBursts.push(collectDestroyTriggers(state, e.pid, e.inst, e.byBattle, e.wasAttacker, e.bySpiritEffect, e.byOpponentEffect, e.sourceInstanceId, destroyExtraItems(state, e), e.context?.battleWinner, items))
+        oppBursts.push(collectDestroyTriggers(state, e.pid, e.inst, e.byBattle, e.wasAttacker, e.bySpiritEffect, e.byOpponentEffect, e.sourceInstanceId, destroyExtraItems(state, e), e.context?.battleWinner, items, battleOutcomeSeen))
     }
     if (derived) items.push(...derived.items)
     // バーストの判定材料には、条件の時点（＝破壊された今）にセットされていたカードを控える。列の途中でセットされたバーストは発動できない（BURST.md §1.4）

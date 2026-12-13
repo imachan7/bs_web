@@ -233,6 +233,7 @@ export interface DestroyContext {
     battleWinner?: { pid: PlayerId; instanceId: string; role: "attacker" | "blocker" } // battleLoser の相手（勝者）。勝者側の「BPを比べ相手のスピリットだけを破壊したとき」を同じ列に積む。同じ陣営どうしのバトルでは立てない
     battleOpponent?: { pid: PlayerId; instanceId: string } // バトルで破壊した相手（勝敗・相打ちを問わず立つ。battleWinner は勝者だけ）。reviveOnDestroy の when.killerFilter が「破壊した個体」として読む（F14）。同じ陣営どうしのバトルでは立てない
     battleLoser?: true // BPを比べて片方だけが破壊された敗者（『BPを比べ相手のスピリットに破壊されたとき』を破壊待機の列に積む。相打ちでは立てない）
+    renjinDestroyed?: { attackerPid: PlayerId; attackerInstanceId: string; destroyedSpiritIds: string[] } // 【連刃】でBPを比べ破壊した相手スピリット全員（BS31-X01-3）。破壊されたブロッカーの context に載せ、破壊待機の列で perRenjinDestroyedSpirit の battleWon を集める。相打ちでも立つ（Q5330）
     battle?: { attackerColors: Color[]; attackerLevel?: number; attackerBp?: number; byUltimate?: true } // byUltimate＝破壊した側がアルティメット（相打ちでも立つ）。 バトルによる破壊のときの「破壊した側（勝者）」の色・レベル・実効BP（装甲・reviveOnDestroy判定用。呼び出し側の命名は歴史的にattacker*だが、実際は勝者側の値を渡す）
 }
 
@@ -281,6 +282,10 @@ export type SoulCoreLocation =
 export interface BattleState {
     attackerInstanceId: string
     blockerInstanceId: string | null // **実際にバトルするブロッカー**。複数体ブロック（blockRequiresCount）でも1体しか入らない
+    coBlockerInstanceId?: string // 【連刃】で同時にバトルする2体目のブロッカー（BS31-X01）。無いバトルは1体ブロックで現行どおり
+    renjin?: { sourceInstanceId: string; seq: number; sourceColors: Color[] } // 【連刃】の義務（action renjin が立てる）。バトル側に持つので、合体アタッカーが破壊されてブレイヴが残っても義務と比較は残る（Q5331）。seq は指定アタックとの後勝ち判定（Q943）。sourceColors は義務を受けない個体（装甲等）の判定用に発揮時の色を控える
+    designatedBlockerIds?: string[] // BS31-004-1 でアタック側が指定したブロッカー（真・激突なら1体、連刃なら可能な限り2体）。宣言はこの個体に縛られ、疲労状態でもブロックできる。指定個体が全員ブロックできなくなったら指定は無いものとして通常の義務に戻る。防御側の画面にも出す（viewFor は battle をそのまま写す）
+    directedSeq?: number // 指定アタックが最後に成立した順序（【連刃】との後勝ち判定 Q943。宣言型はアタック宣言時＝最小）
     // exhaustAndForceBlock が記録する、ブロック宣言で代わりにブロックする**アタッカー側**のスピリット。
     // ブロック前のフラッシュが閉じた時点で resolveForcedBlock が宣言に変える（成立しなければ消える）
     forcedBlockerInstanceId?: string
@@ -323,6 +328,12 @@ export interface BattleState {
     flashOneClosed?: true
     // このバトル中に【Uトリガー】がヒットしているアルティメットの instanceId。バトル外のUトリガーでは書かない。条件 uTriggerHitting だけが読む
     uTriggerHitters?: string[]
+}
+
+// バトル参加者のブロッカー全員（【連刃】の2体目を含む）。参加者を読む場所はここを通す
+export function battleBlockerIds(battle: BattleState | null | undefined): string[] {
+    if (!battle) return []
+    return [battle.blockerInstanceId, battle.coBlockerInstanceId].filter((id): id is string => id !== null && id !== undefined)
 }
 
 

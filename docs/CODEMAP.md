@@ -647,6 +647,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `finishResshinsokuSummon`（fn）：コアの配置がすべて終わったところで、通常の無償召喚と同じ手順で手札から召喚する（Q19299）。
 - `MAGIC_FREE_OPTIONS`（const）：無償化の確認の選択肢。**この並び順に doResolveChoice が依存する**（0=無償で使う / 1=コストを払って使う）
 - `COUNT_IS_BODIES`（const）：count が「対象の体数」を表すアクション。ここに挙げたものだけを「複数体が対象なのに1体しか渡されていない」の判定にかける。
+- `doBlock`（fn）
 - `payBlockDestroyTolls`（fn）：blockCost destroyOwnSpirit：ブロックするスピリット以外の自分のスピリットを、発生源ごとに1体ずつ選んで破壊する（from 番目から）。
 - `destroyBlockToll`（fn）：破壊はアタッカー側の効果（相手によって破壊された扱い。Q4429 で破壊時効果も発揮する）。帰属は rec（その破壊を求めた記録）の発生源
 - `exhaustBlockToll`（fn）
@@ -733,6 +734,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validateBlock`（fn）
 - `validatePass`（fn）
 - `validateEndTurn`（fn）：ターン終了の妥当性。「必ずアタック」制約（mustAttack）を持ち現在アタック可能な自分のスピリットが1体でもいれば拒否する（メイン・アタックステップ両方）
+- `renjinObligation`（fn）：【連刃】（BS31-X01）の義務の材料。legal＝いまブロック宣言が通る防御側の個体（宣言済みは除く）、
+- `designatedBlockers`（fn）：BS31-004-1 で指定され、いまブロックできる個体（宣言済みの個体は除く）。
+- `blockerDesignateCandidates`（fn）：BS31-004-1 で指定できる候補：相手のスピリット/アルティメットで、Lv1以上、
+- `blockerDesignateOffer`（fn）：BS31-004-1 の指定を出せるか（ブロック宣言に入る直前に GameEngine が見る）。
 - `validateTakeLife`（fn）
 
 ## server/src/logic/actions/bounce.ts
@@ -905,6 +910,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `BattleWinner`（型）
 - `collectBattleOutcomeTriggers`（fn）
+- `collectRenjinDestroyedTriggers`（fn）：【連刃】でBPを比べ破壊した相手スピリット1体につき解決する battleWon（perRenjinDestroyedSpirit。BS31-X01-3）。
 
 ## server/src/logic/battleResolve.ts
 
@@ -1792,6 +1798,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `CardData`（型）：効果定義（kind による判別ユニオン）。
 - `SoulCoreLocation`（型）：ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 - `BattleState`（型）：バトル（アタック〜解決まで）の状態
+- `battleBlockerIds`（fn）：バトル参加者のブロッカー全員（【連刃】の2体目を含む）。参加者を読む場所はここを通す
 - `TimedRecord`（型）：期間つき効果の記録（docs/design/TIMED_EFFECTS.md）。追加順に意味がある（後から掛けた方が勝つもの）
 - `PlayerRuleDef`（型）：プレイヤーに掛かる「このターンの間」の制約（期間つき効果の一覧に target.kind:"player" で記録する。効くプレイヤーは timedEffect の side）
 - `PlayerView`（型）

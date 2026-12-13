@@ -1,6 +1,7 @@
 // マジックの条件。condition（「〜とき、〜する」＝解決の時点で見る）と useCondition（「この効果は〜ないと使えない」＝使う前に見る）が
 // 同じ軸を使う（2026-09-26 ユーザー確認：そもそも使えないものは使用条件、条件を満たすと効果が出るものは解決時の条件）
 import type { MagicCondition, PlayerId } from "../server/src/type"
+import { battleBlockerIds } from "../server/src/type"
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { countSpiritsWeighted, instanceSymbolCount, instHasColor, opponentFieldColorCount, spiritHasFamily } from "./rules"
@@ -35,15 +36,15 @@ export function magicConditionFailure(board: Board, owner: PlayerId, cond: Magic
     }
     if ("ownBattlingSpiritHasFamily" in cond) {
         const b = board.battle
-        const ids = [b?.attackerInstanceId, b?.blockerInstanceId]
+        const ids = [b?.attackerInstanceId, ...battleBlockerIds(b)]
         return field.spirits.some((s) => ids.includes(s.instanceId) && spiritHasFamily(board, owner, s, cond.ownBattlingSpiritHasFamily)) ? null : `バトルしている系統「${cond.ownBattlingSpiritHasFamily}」の自分のスピリットがいない`
     }
     if ("ownHandHasCardType" in cond) {
         return (board.players[owner].hand ?? []).some((id) => card(id).type === cond.ownHandHasCardType) ? null : "手札に該当するカードがない"
     }
     if ("ownSpiritIsBlocking" in cond) {
-        const blockerId = board.battle?.blockerInstanceId
-        return blockerId != null && field.spirits.some((s) => s.instanceId === blockerId) ? null : "自分のスピリットがブロックしていない"
+        const blockerIds = battleBlockerIds(board.battle)
+        return blockerIds.length > 0 && field.spirits.some((s) => blockerIds.includes(s.instanceId)) ? null : "自分のスピリットがブロックしていない"
     }
     if ("bothFieldsHaveNexus" in cond) {
         return board.players.p1.field.nexuses.length > 0 && board.players.p2.field.nexuses.length > 0 ? null : "どちらかのフィールドにネクサスがない"

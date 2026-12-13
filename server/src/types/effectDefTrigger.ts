@@ -244,6 +244,7 @@ export type EffectDefTrigger =
           selfMode?: "source" // self に勝利スピリットでなく発生源インスタンス（ネクサス）を渡す
           condition?: { ownFieldOnlyColor: Color; spiritsOnly?: true }
           uniqueByName?: true // 「この効果は重複しない」（BS21_PLAN §2 の3）：同じ持ち主の同名の発生源の同じ効果idが1つの出来事で複数誘発しても、集めた候補の段階で2つ目以降を除く
+          perRenjinDestroyedSpirit?: true // 【連刃】でBPを比べ破壊した相手スピリット1体につき action を解決する（BS31-X01-3）。相打ちでも発揮し（Q5330）、通常の「だけを破壊したとき」の収集（fireBattleWonTriggers）では集めず、破壊待機の列で DestroyContext.renjinDestroyed から集める
       }
     | {
           id: string
@@ -338,6 +339,7 @@ export type EffectDefTrigger =
               | { burstEvent: FieldEvent } // ownBurstActivated 限定。発動したバーストのバースト条件（kind:"burst" の event）
               | { ownBurstSet: boolean } // false 指定時はしていない間だけ
               | { lifeReducedAtLeast: number } // Q22606：1度の減少数で見る
+              | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（BS31-CP01-1。集める時点で判定し、列の解決中に移っても集めた分は発揮する＝triggered 側と同じ）
           repeatPerCount?: boolean // ownFunsaiMilled | opponentHandAdded | opponentCorePlaced | opponentLifeCoreFromVoid | ownUTriggerHit（ヒットした札の数）用。実カウント数ぶんアクションを繰り返す
           countMode?: "cores" | "funsaiSpirits" // ownSpiritCoresRemovedByOpponent 限定。repeatPerCount の回数を「取り除かれたコア数」にする
           // "funsaiSpirits"：event: "ownFunsaiMilled" 限定。回数を直前の【粉砕】で破棄したスピリット枚数にする
@@ -356,6 +358,7 @@ export type EffectDefTrigger =
           familyFilter?: FamilyFilter // ownTensho 限定（主体が場に居ないので eventInfo.families で判定）。ほかのイベントは subjectFilter.family
           fromHandOnly?: true
           subjectNotInBattle?: true // 主体が今のバトルのアタッカーでもブロッカーでもないときのみ
+          subjectBlockingSelf?: true // 主体が、発生源自身がアタッカーの今のバトルのブロッカーであるときのみ（SD29-X01-3。合体中のブレイヴが発生源ならホストで見る。連刃の2体目も含む。condition は単一の union で selfIsAttacking と selfHasSoulCore を併記できないため1軸に両方を含める）
           keishoSummonOnly?: true // ownSpiritSummoned 限定。《継召》（トラッシュのEXシンボル持ちを除外してコスト軽減）による召喚のみ
           shoraiSummonOnly?: true // ownSpiritSummoned 限定。【招雷】の効果による召喚のみ（eventInfo.summonedBy === "shorai"。BS25-X02）
           byOpponentVanishOnly?: true // ownSpiritDestroyed 限定。消滅（維持コア割れ。破壊ではない）で、その原因が相手の効果のとき

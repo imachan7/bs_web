@@ -130,6 +130,9 @@ import {
     validateSetNexus,
     validateSummon,
     validateTakeLife,
+    renjinObligation,
+    blockerDesignateOffer,
+    designatedBlockers,
     validateUseHandAbility,
 } from "./RuleValidator"
 import { doCastMagic } from "./magic/cast"
@@ -1312,7 +1315,7 @@ function doAttack(
         attackerInstanceId: instanceId,
         blockerInstanceId: null,
         directed: targetSpiritInstanceId !== undefined,
-        ...(targetSpiritInstanceId !== undefined ? { directedTargetInstanceId: targetSpiritInstanceId } : {}),
+        ...(targetSpiritInstanceId !== undefined ? { directedTargetInstanceId: targetSpiritInstanceId, directedSeq: ++state.eventSeq } : {}),
     }
     // アタッカーが場を離れてバトルが終わるときの＞７（【光芒】）で読むために実体参照を控える
     state.battleAttackerRef = inst
@@ -1370,7 +1373,7 @@ function doAttack(
     return null
 }
 
-function doBlock(state: GameState, pid: PlayerId, instanceId: string, paySources?: PaySource[], paySoulCoreFromReserve?: boolean): string | null {
+export function doBlock(state: GameState, pid: PlayerId, instanceId: string, paySources?: PaySource[], paySoulCoreFromReserve?: boolean): string | null {
     const error = validateBlock(state, pid, instanceId, paySources, paySoulCoreFromReserve)
     if (error) return error
     if (!state.battle) return "バトルが発生していません"
@@ -1457,6 +1460,38 @@ export function exhaustBlockToll(state: GameState, pid: PlayerId, sp: CardInstan
 // ブロックのコストを払ったあとの宣言処理（blockExhaustSpirit の選択待ちからも再開する）
 export function continueBlockDeclaration(state: GameState, pid: PlayerId, instanceId: string): string | null {
     if (!state.battle) return "バトルが発生していません"
+    // 【連刃】（BS31-X01）：2体でブロックし同時にバトルする。1体目を宣言したら2体目を選ぶ待ちを立て、
+    // 義務を受ける個体が宣言済みの1体だけ（または誰も受けない）ときだけ1体で確定できる（Q939〜Q942）
+    if (state.battle.renjin) {
+        const declared = [...(state.battle.pendingBlockerIds ?? []), instanceId]
+        if (declared.length >= 2) {
+            delete state.battle.pendingBlockerIds
+            return finishBlockDeclaration(state, pid, declared[0]!, false, declared[1]!)
+        }
+        state.battle.pendingBlockerIds = declared
+        const obligation = renjinObligation(state, pid)
+        // BS31-004-1 で2体指定されているときは、2体目は残りの指定個体だけ（候補がいる限り必須）
+        const designated = designatedBlockers(state, pid)
+        const candidates = designated.length > 0 ? designated.map((s) => s.instanceId) : (obligation?.legal ?? []).map((s) => s.instanceId)
+        if (candidates.length === 0) {
+            delete state.battle.pendingBlockerIds
+            return finishBlockDeclaration(state, pid, declared[0]!)
+        }
+        const first = findBattler(state.players[pid], declared[0]!)
+        log(state, `${state.players[pid].name}の${first ? getCard(first.cardId).name : "スピリット"}がブロック宣言。`)
+        state.pendingChoice = {
+            pid,
+            kind: "target",
+            prompt: "【連刃】2体目のブロッカーを選んでください",
+            candidates,
+            optional: designated.length === 0 && (obligation?.affected.length ?? 0) === 0,
+            skipLabel: "1体でブロックする",
+            action: { type: "noop" },
+            selfInstanceId: state.battle.attackerInstanceId,
+            renjinSecondBlocker: { blockerPid: pid, firstBlockerInstanceId: declared[0]! },
+        }
+        return null
+    }
     // 複数体ブロック（blockRequiresCount）：必要数がそろうまでは宣言を貯めるだけで、誘発もフラッシュの再オープンもしない
     const attackerPidForCount = opponentOf(pid)
     const attackerForCount = findBattler(state.players[attackerPidForCount], state.battle.attackerInstanceId)
@@ -1547,78 +1582,89 @@ const KYOSHU_PAY: EffectAction = {
     limitByKeyword: "kyoshu",
 }
 
-export function finishBlockDeclaration(state: GameState, pid: PlayerId, instanceId: string, directed = false): string | null {
+export function finishBlockDeclaration(state: GameState, pid: PlayerId, instanceId: string, directed = false, coBlockerInstanceId?: string): string | null {
     if (!state.battle) return "バトルが発生していません"
     const forced = state.battle.forcedBlockerInstanceId === instanceId
     const blockerPid = forced ? opponentOf(pid) : pid
     delete state.battle.forcedBlockerInstanceId
     if (forced) state.battle.blockerPid = blockerPid
     state.battle.blockerInstanceId = instanceId
+    // 【連刃】の2体目（同時にバトルする。無いバトルは現行どおり）
+    if (coBlockerInstanceId !== undefined) state.battle.coBlockerInstanceId = coBlockerInstanceId
     const blocker = findBattler(state.players[blockerPid], instanceId)
+    const coBlocker = coBlockerInstanceId !== undefined ? findBattler(state.players[pid], coBlockerInstanceId) : undefined
+    const declaredBlockers = [blocker, coBlocker].filter((b): b is CardInstance => b !== undefined)
     // 26系【地鳴】の減算材料：ブロックを宣言したスピリットのカードを宣言時点で記録する（スワップで複数回宣言されたら最後のブロッカーで上書き）
-    if (blocker) state.lastBattleBlockerCardId = blocker.cardId
+    const lastDeclared = declaredBlockers[declaredBlockers.length - 1]
+    if (lastDeclared) state.lastBattleBlockerCardId = lastDeclared.cardId
     // ブロックの追加コスト（アタッカーに掛かっている blockCost）。validateBlock で払えることは確認済み。マジックの破棄は自動選択（最初に見つかったマジック）
-    const costAttacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
-    const selfToll = forced || !blocker ? 0 : blockSelfCoreToll(state, pid, blocker)
-    if (selfToll > 0) {
-        payCost(state, pid, selfToll, [{ instanceId, count: selfToll }], 0)
-        log(state, `${state.players[pid].name}はブロックのため${getCard(blocker!.cardId).name}のコア${String(selfToll)}個をトラッシュに置いた。`)
-    }
-    const reserveToll = forced ? 0 : blockReserveToTrashCount(state, opponentOf(pid), costAttacker)
-    if (reserveToll > 0) {
-        state.players[pid].reserve -= reserveToll
-        state.players[pid].trashCores += reserveToll
-        log(state, `${state.players[pid].name}はブロックのためリザーブのコア${reserveToll}個をトラッシュに置いた。`)
-    }
-    for (const c of costAttacker && !forced ? timedContentsOn(state, costAttacker) : []) {
-        if (c.type !== "blockCost") continue
-        const blockerPlayer = state.players[pid]
-        if (c.cost === "destroyOwnSpirit") continue
-        if (c.cost === "reserveCoreToTrash") {
-            blockerPlayer.reserve -= c.count
-            blockerPlayer.trashCores += c.count
-            log(state, `${blockerPlayer.name}はブロックのためリザーブのコア${c.count}個をトラッシュに置いた。`)
-            continue
+    // ブロックの追加コストは宣言したブロッカーごとに払う（【連刃】では2体ぶん）
+    for (const declared of declaredBlockers) {
+        const costAttacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
+        const selfToll = forced ? 0 : blockSelfCoreToll(state, pid, declared)
+        if (selfToll > 0) {
+            payCost(state, pid, selfToll, [{ instanceId: declared.instanceId, count: selfToll }], 0)
+            log(state, `${state.players[pid].name}はブロックのため${getCard(declared.cardId).name}のコア${String(selfToll)}個をトラッシュに置いた。`)
         }
-        if (c.cost === "lifeCoreToReserve") {
-            if (c.ultimateOnly && (!blocker || getCard(blocker.cardId).type !== "ultimate")) continue
-            blockerPlayer.life -= c.count
-            recordLifeLoss(state, pid, c.count, null, "cost")
-            blockerPlayer.reserve += c.count
-            log(state, `${blockerPlayer.name}はブロックのためライフのコア${c.count}個をリザーブに置いた。（残りライフ${blockerPlayer.life}）`)
-            if (settleLifeZero(state, pid) === "lost") {
-                state.battle = null
-                return null
+        const reserveToll = forced ? 0 : blockReserveToTrashCount(state, opponentOf(pid), costAttacker)
+        if (reserveToll > 0) {
+            state.players[pid].reserve -= reserveToll
+            state.players[pid].trashCores += reserveToll
+            log(state, `${state.players[pid].name}はブロックのためリザーブのコア${reserveToll}個をトラッシュに置いた。`)
+        }
+        for (const c of costAttacker && !forced ? timedContentsOn(state, costAttacker) : []) {
+            if (c.type !== "blockCost") continue
+            const blockerPlayer = state.players[pid]
+            if (c.cost === "destroyOwnSpirit") continue
+            if (c.cost === "reserveCoreToTrash") {
+                blockerPlayer.reserve -= c.count
+                blockerPlayer.trashCores += c.count
+                log(state, `${blockerPlayer.name}はブロックのためリザーブのコア${c.count}個をトラッシュに置いた。`)
+                continue
             }
-            // この支払いで減ったライフのバーストだけ発動できない（Q4851の続き。BS26-016-2）
-            fireFieldEventTriggers(state, pid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeLossByNoOwnBurst: true, lifeReduced: c.count })
-            continue
-        }
-        for (let i = 0; i < c.count; i++) {
-            const magicIdx = blockerPlayer.hand.findIndex((id) => c.cost === "discardHand" || getCard(id).type === "magic")
-            if (magicIdx === -1) break
-            const cardId = blockerPlayer.hand[magicIdx]!
-            blockerPlayer.hand.splice(magicIdx, 1)
-            blockerPlayer.trashCards.push(cardId)
-            log(state, `${blockerPlayer.name}はブロックのため手札の${getCard(cardId).name}を破棄した。`)
+            if (c.cost === "lifeCoreToReserve") {
+                if (c.ultimateOnly && getCard(declared.cardId).type !== "ultimate") continue
+                blockerPlayer.life -= c.count
+                recordLifeLoss(state, pid, c.count, null, "cost")
+                blockerPlayer.reserve += c.count
+                log(state, `${blockerPlayer.name}はブロックのためライフのコア${c.count}個をリザーブに置いた。（残りライフ${blockerPlayer.life}）`)
+                if (settleLifeZero(state, pid) === "lost") {
+                    state.battle = null
+                    return null
+                }
+                // この支払いで減ったライフのバーストだけ発動できない（Q4851の続き。BS26-016-2）
+                fireFieldEventTriggers(state, pid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeLossByNoOwnBurst: true, lifeReduced: c.count })
+                continue
+            }
+            for (let i = 0; i < c.count; i++) {
+                const magicIdx = blockerPlayer.hand.findIndex((id) => c.cost === "discardHand" || getCard(id).type === "magic")
+                if (magicIdx === -1) break
+                const cardId = blockerPlayer.hand[magicIdx]!
+                blockerPlayer.hand.splice(magicIdx, 1)
+                blockerPlayer.trashCards.push(cardId)
+                log(state, `${blockerPlayer.name}はブロックのため手札の${getCard(cardId).name}を破棄した。`)
+            }
         }
     }
     const declaredAttacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
     const exhaustedBlockers: CardInstance[] = []
     if (declaredAttacker) {
-        if (blocker && !forced && exhaustDeclaredBlocker(state, pid, blocker, declaredAttacker, true)) exhaustedBlockers.push(blocker)
+        // 【連刃】では2体とも同時に疲労する（どちらもバトルするので【強襲】の差し替えも両方）
+        for (const declared of declaredBlockers) {
+            if (!forced && exhaustDeclaredBlocker(state, pid, declared, declaredAttacker, true)) exhaustedBlockers.push(declared)
+        }
         for (const extraId of state.battle.extraBlockerIds ?? []) {
             const extra = findBattler(state.players[pid], extraId)
             if (extra && exhaustDeclaredBlocker(state, pid, extra, declaredAttacker, false)) exhaustedBlockers.push(extra)
         }
     }
-    const blockerName = blocker ? getCard(blocker.cardId).name : "スピリット"
+    const blockerName = declaredBlockers.length > 0 ? declaredBlockers.map((b) => getCard(b.cardId).name).join("・") : "スピリット"
     log(state, `${state.players[pid].name}の${blockerName}がブロックした！ フラッシュタイミングを開始する。`)
     // ブロッカーが決まって初めて効く継続効果（blockingOnly の効果無効など）を『ブロック時』より先に反映する（BS20_PLAN §2 の6）
     refreshLevelAsOverrides(state)
     state.blocksThisTurn += 1
     // ブロック宣言で誘発する効果は同時発揮。解決順はターンプレイヤーが選ぶ（blockDeclared.ts）
-    resolveBlockDeclared(state, blockerPid, blocker, instanceId, directed, exhaustedBlockers)
+    resolveBlockDeclared(state, blockerPid, blocker, instanceId, directed, exhaustedBlockers, coBlocker, coBlockerInstanceId)
     if (state.winner) {
         state.battle = null
         return null
@@ -1855,6 +1901,22 @@ function doPass(state: GameState, pid: PlayerId): string | null {
         } else if (state.battle && state.battle.directedTargetInstanceId) {
             // 指定アタック：アタック時効果と【バースト】の解決がすべて終わり、ブロック宣言に入る時点で自動的にブロックを確定させる（防御側に選ばせない）
             resolveDirectedBlock(state)
+        } else if (state.battle && !state.battle.blockerInstanceId) {
+            // BS31-004-1：相手がブロックを宣言するとき（Q5259）に、アタック側へブロッカー指定の選択待ちを立てる
+            const offer = blockerDesignateOffer(state)
+            if (offer) {
+                state.pendingChoice = {
+                    pid: offer.attackerPid,
+                    kind: "target",
+                    prompt: offer.count > 1 ? "相手がブロックするスピリット/アルティメットを指定してください（1体目）" : "相手がブロックするスピリット/アルティメットを指定してください",
+                    candidates: offer.candidates.map((s) => s.instanceId),
+                    optional: true,
+                    skipLabel: "指定しない",
+                    action: { type: "noop" },
+                    selfInstanceId: state.battle.attackerInstanceId,
+                    blockerDesignate: { defenderPid: offer.defenderPid, count: offer.count, pickedIds: [], sourceInstanceId: offer.source.instanceId },
+                }
+            }
         }
         // ブロック未宣言なら isFlashTiming を下ろすのみ（ライフ受けはフラッシュ②を開かず宣言時に即解決するため、ここでは扱わない）
         // ブロックされずに閉じたフラッシュ①の印（ブロックが確定した経路は blockerInstanceId が立っているので付かない）

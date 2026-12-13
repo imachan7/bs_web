@@ -4499,7 +4499,8 @@
     "familyFilter": [
      "星竜"
     ],
-    "includeUltimate": true
+    "includeUltimate": true,
+    "shinGekitotsu": true
    },
    {
     "id": "BS25-052-e2",
@@ -6322,7 +6323,8 @@
         "content": [
          {
           "type": "opponentMustBlock",
-          "includeUltimate": true
+          "includeUltimate": true,
+          "shinGekitotsu": true
          }
         ],
         "duration": "battle",

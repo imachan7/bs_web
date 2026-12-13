@@ -230,14 +230,24 @@ export type EffectDefContinuous =
           id: string
           kind: "mustBlockGrant" // 持ち主のスピリットのアタックに対し、相手は可能なら必ずブロックする
           levels: number[] | null
+          condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ有効（F1。読みは entryActive の1か所。SD29-004-1）
+          selfOnly?: true // 発生源自身のアタックにだけ付く（F2。SD29-004-1）
+          colorFilter?: Color[] // アタッカーがこの色のいずれかを持つときだけ付く（F2。判定は instColors＝合体ブレイヴの色も含む。SD29-011-2）
           familyFilter?: FamilyFilter
           blockerMaxBp?: number
           firstAttackOnly?: boolean
           includeUltimate?: true // ブロック義務がアルティメットにも掛かる（【真・激突】。B4 の【激突】と違い除かない。BS25-052）
+          shinGekitotsu?: true // 真・激突の付与（BS31-004-1 の指定が付く。timedContent の同名の印と同じ意味）
           kinds?: ("spirit" | "ultimate")[]
           combinedBraveColors?: Color[] // 合体ブレイヴのいずれかがこの色を持つアタッカーにだけ付与（BS29-003。`triggered`・`fieldEvent` と同軸）
           phase?: Phase
           turn?: "own" | "opponent"
+      }
+    | {
+          id: string
+          kind: "blockerDesignateGrant" // 自分のスピリットが真・激突／連刃を発揮するとき、相手がブロックするスピリット/アルティメットを指定できる（疲労状態も可。BS31-004-1）。指定の選択待ちはブロック宣言に入る直前に GameEngine が立てる
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
           id: string
@@ -634,7 +644,7 @@ export type EffectDefContinuous =
           count?: number // 省略時1
           counter?: EffectCounter // 指定時はcountを無視（0なら追加しない）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase省略＝そのターンの間ずっと
-          condition?: { ownFieldHasBraveInSpiritState: true } | { ownBurstSet: true } | { ownMagicUsedThisTurn: CardPick } | { count: EffectCounter; atLeast?: number; atMost?: number } | { combinedWithSymbollessBrave: true } // ownFieldHasBraveInSpiritState＝スピリット状態のブレイヴがいる間。ownMagicUsedThisTurn＝このターンに自分が pick に合うマジックを使用している間。combinedWithSymbollessBrave＝発生源自身がシンボルを持たないブレイヴと合体している間（BS19-040【合体時】Lv3）
+          condition?: { ownFieldHasBraveInSpiritState: true } | { ownBurstSet: true } | { ownMagicUsedThisTurn: CardPick } | { count: EffectCounter; atLeast?: number; atMost?: number } | { combinedWithSymbollessBrave: true } | { selfHasSoulCore: true } // ownFieldHasBraveInSpiritState＝スピリット状態のブレイヴがいる間。ownMagicUsedThisTurn＝このターンに自分が pick に合うマジックを使用している間。combinedWithSymbollessBrave＝発生源自身がシンボルを持たないブレイヴと合体している間（BS19-040合体時Lv3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間（SD30-X01-3。symbolAddGrant は entryActive を通らないため continuous.ts の塊で読む）
       }
     | {
           id: string
@@ -686,6 +696,7 @@ export type EffectDefContinuous =
           keywordFilter?: Keyword // 効果で得たキーワードも含む（2026-09-25 ユーザー確認）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileCombined?: true
+          condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ有効（F1。読みは entryActive の1か所）
           granted: {
               trigger: TriggerEvent
               action: EffectAction

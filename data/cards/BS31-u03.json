@@ -1,0 +1,573 @@
+[
+  {
+    "cardId": "BS31-097",
+    "name": "ソウルオーラ",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、自分のスピリットすべてをBP+3000する。\nさらに、ソウルコアが置かれている自分のスピリットをBP+3000する。",
+    "effects": [
+      {
+        "id": "BS31-097-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 3000
+                }
+              ],
+              "duration": "turn",
+              "all": true,
+              "side": "own"
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 3000
+                }
+              ],
+              "duration": "turn",
+              "all": true,
+              "side": "own",
+              "filter": {
+                "hasSoulCore": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-098",
+    "name": "火炎烈破斬",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n相手の合体しているブレイヴ1つを破壊する。\nこの効果発揮後、コストの支払いに[ソウルコア]を使用していたら、BP7000以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS31-098-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroyBrave",
+              "hostKinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "maxBp": 7000
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-099",
+    "name": "ソウルドロー",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン：\n自分はデッキから2枚ドローする。\nさらに、コストの支払いに[ソウルコア]を使用していたら、自分はデッキから1枚ドローする。\nフラッシュ：\nこのターンの間、スピリット1体をBP+4000する。",
+    "effects": [
+      {
+        "id": "BS31-099-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS31-099-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 4000
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-CP01",
+    "name": "筆頭家臣アカツキドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "家臣",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、系統：「主君」/「家臣」を持つ自分のスピリットが、BP5000以下の相手のスピリットか、BP15000以下の相手のアルティメットにブロックされたとき、相手のライフのコア1個を相手のリザーブに置く。\nLv2【真・激突】『このスピリットのアタック時』\n相手は可能ならスピリット/アルティメットでブロックする。",
+    "effects": [
+      {
+        "id": "BS31-CP01-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBlocked",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": [
+            "主君",
+            "家臣"
+          ]
+        },
+        "partnerFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "anyOf": [
+            {
+              "kinds": [
+                "spirit"
+              ],
+              "maxBp": 5000
+            },
+            {
+              "kinds": [
+                "ultimate"
+              ],
+              "maxBp": 15000
+            }
+          ]
+        },
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS31-CP01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "opponentMustBlock",
+              "includeUltimate": true,
+              "shinGekitotsu": true
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-X01",
+    "name": "戦国龍ソウルドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "主君",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      },
+      {
+        "level": 4,
+        "cores": 9,
+        "bp": 30000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3･Lv4『このスピリットの召喚時』\nBP20000以下の相手のアルティメットすべてを破壊する。\nLv1･Lv2･Lv3･Lv4【連刃】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]をトラッシュに置くことで、相手のスピリット/アルティメットは、可能なら2体でブロックし、同時にバトルする。\nLv2･Lv3･Lv4『このスピリットのアタック時』\n【連刃】でBPを比べ破壊した相手のスピリット1体につき、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS31-X01-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "all": true,
+          "filter": {
+            "kinds": [
+              "ultimate"
+            ],
+            "maxBp": 20000
+          }
+        }
+      },
+      {
+        "id": "BS31-X01-e2",
+        "kind": "keyword",
+        "keyword": "renjin",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "id": "BS31-X01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "renjin"
+          }
+        }
+      },
+      {
+        "id": "BS31-X01-e4",
+        "kind": "battleWon",
+        "role": "attacker",
+        "levels": [
+          2,
+          3,
+          4
+        ],
+        "selfOnly": true,
+        "perRenjinDestroyedSpirit": true,
+        "action": {
+          "type": "lifeCrush",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD29-001",
+    "name": "イクサトカゲ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 0,
+    "reduction": [],
+    "family": [
+      "爬獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv3\nこのスピリットに[ソウルコア]が置かれている間、このスピリットをBP+6000する。",
+    "effects": [
+      {
+        "id": "SD29-001-e1",
+        "kind": "aura",
+        "levels": [
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 6000,
+          "condition": {
+            "selfHasSoulCore": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD29-002",
+    "name": "ムシャダリュー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 1,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "SD29-003",
+    "name": "オオソデプテラ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "地竜",
+      "空牙"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nこのスピリットがブロックされたとき、自分はデッキから1枚ドローする。\nLv2\nこのスピリットに[ソウルコア]が置かれている間、このスピリットをBP+4000する。",
+    "effects": [
+      {
+        "id": "SD29-003-e1",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "heading": "attack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        },
+        "eventTarget": "ignore"
+      },
+      {
+        "id": "SD29-003-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 4000,
+          "condition": {
+            "selfHasSoulCore": true
+          }
+        }
+      }
+    ]
+  }
+]

@@ -19,6 +19,7 @@ import type {
     TriggerEvent,
     ResolvedTargetFilter,
 } from "../../server/src/type"
+import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { isEndStepLocked } from "./activation"
@@ -1573,11 +1574,11 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
                 return true
             }
             const body = c.ownBattler !== undefined
-                ? battlers(board.players[opp]).find((b) => (b.instanceId === board.battle!.attackerInstanceId || b.instanceId === board.battle!.blockerInstanceId) && matchesTarget(board, opp, b, c.ownBattler))
+                ? battlers(board.players[opp]).find((b) => (b.instanceId === board.battle!.attackerInstanceId || battleBlockerIds(board.battle).includes(b.instanceId)) && matchesTarget(board, opp, b, c.ownBattler))
                 : hostsOf(board.players[opp], source)[0] ?? source
             if (body === undefined) continue
             const isAttacker = board.battle.attackerInstanceId === body.instanceId
-            const isBlocker = board.battle.blockerInstanceId === body.instanceId
+            const isBlocker = battleBlockerIds(board.battle).includes(body.instanceId)
             if (!(c.role === "attacker" ? isAttacker : c.role === "blocker" ? isBlocker : isAttacker || isBlocker)) continue
             if (!entryActive(board, opp, source, effect, level)) continue
             noteCoverage(effect, "globalConstraint")

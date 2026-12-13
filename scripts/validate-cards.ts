@@ -90,7 +90,7 @@ const VALID_KINDS = new Set([
     "triggered", "magic", "keyword", "constraint", "aura", "step", "fieldEvent", "jugekiCoreToVoid", "battleBpAsLevel", "destroyOpponentAtBattleEnd", "familySuppression", "handKeywordGrant", "magicNegate", "burstActivationNegate", "nexusCostMillPay", "countAsMultiple",
     "reviveOnDestroy", "targetKindsGrant", "reductionGrant", "reductionAlsoColor", "levelAs", "battleWon", "magicRestriction",
     "globalConstraint", "coreBonus", "coreReturnBonus", "costMod", "costDelta", "effectGrant", "colorAs", "funsaiBonus", "trashSummonOnNameSummoned", "trashReturnOnNameSummoned", "trashReturnOnOwnKeywordSpiritDestroyed", "trashReturnOnShoraiSummon", "trashReturnOnOwnBurstActivated",
-    "activated", "mustBlockGrant", "magicBuffBonus", "familyGrant", "exhaustOnManualCoreAdd",
+    "activated", "mustBlockGrant", "blockerDesignateGrant", "magicBuffBonus", "familyGrant", "exhaustOnManualCoreAdd",
     "magicFreeGrant", "trashSummonGrant", "coreStepBonus", "drawStepBonus", "ownHandDiscardMod", "immunityGrant", "constraintGrant", "drawDouble",
     "keywordGrant", "levelCostMod", "magicNegatePayByNexusGrant", "magicNegateTurnOverrideGrant", "freeSummonFromHandOnDiscardedByOpponent", "freeSummonFromHandOnOwnNexusDeployed", "freeSummonFromHandOnOwnSummoned", "lifeDamageNegate", "exhaustImmunityGrant", "funsaiOnBlock", "kyoshuOnBlock", "flashLockWhileAttackingFamily",
     "triggerSuppression", "alsoCostGrant", "bpBuffSuppression", "awakenFromReserve", "bunshinCoreFromVoid", "constraintSuppression", "noDeckMillSuppression", "targetRedirect", "voidCoreRedirect", "sokuPaySourceGrant", "payAssistByExhaust", "summonPayOff", "burstSetCost",
@@ -945,6 +945,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
 // ここに載せた action.type がカードデータに書かれていたら validate:cards で落とす（2026-09-25）。
 // 「先に仕組みだけ入れる」用途でここに載せない（カードが入った時点で落ちて気づけるが、載せっぱなしの原因になる）
 const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
+    ["renjinDestroyedCount", "perRenjinDestroyedSpirit の battleWon が破壊待機の列で解決する形（battleOutcomeTriggers.ts が集める。BS31-X01-3。カードデータには書かない）"],
     ["returnOpenedToDeckBottom", "openBothCompareCost が開いた2枚を、それぞれの持ち主のデッキの下へ戻す再開フレーム（logic/actions/revealAction.ts。BS29-081-1。カードデータには書かない）"],
     ["resolveOwnVanishTriggers", "消滅で誘発した効果の列に「消滅したカード自身の『消滅時』ぜんぶ」を1グループとして入れるための再開フレーム（removal.ts。カードデータには書かない）"],
     ["bunshinSeparate", "重ねた分身を分離するバトル終了時の予約（keywords/bunshin.ts の bunshinStack が atBattleEnd に積む。カードデータには書かない）"],
@@ -1019,7 +1020,7 @@ export function findStrayDeclared(cards: CardData[]): { cardId: string; message:
     return out
 }
 
-// simultaneous の中は destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}・if の then の destroyBrave（単体選択）・if の then の相手側を選ぶ destroy{count:数}・exhaust{count:数}・return メンバーだけ（それ以外はハンドラが発揮しない）
+// simultaneous の中は destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:"only", count:数}・if の then の相手側を選ぶ destroy{count:数}・exhaust{count:数}・return メンバーだけ（それ以外はハンドラが発揮しない）
 export function findBadSimultaneous(cards: CardData[]): { cardId: string; message: string }[] {
     const out: { cardId: string; message: string }[] = []
     const walk = (o: unknown, cardId: string): void => {
@@ -1036,11 +1037,12 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
                     (a["nexus"] === "only" && a["side"] === undefined && typeof a["count"] === "number" && a["filter"] === undefined && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["anySide"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["kindSwitch"] === undefined && a["levelFilter"] === undefined) ||
                     (!a["nexus"] && a["side"] === undefined && typeof a["count"] === "number" && a["anySide"] !== true && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["countPerOpponentTrashMagicColors"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["kindSwitch"] === undefined)))
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroyBrave" && thenObj["side"] === undefined && thenObj["allHosts"] !== true && thenObj["allBraves"] !== true && thenObj["recordHost"] !== true)
-                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && !thenObj["nexus"] && thenObj["side"] === undefined && typeof thenObj["count"] === "number" && thenObj["anySide"] !== true && thenObj["eachFilter"] === undefined && thenObj["countCounter"] === undefined && thenObj["chooserIsTarget"] !== true && thenObj["upTo"] !== true && thenObj["lowestCost"] !== true && thenObj["highestCost"] !== true && thenObj["kindSwitch"] === undefined)
+                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["nexus"] === "only" && thenObj["side"] === undefined && typeof thenObj["count"] === "number" && thenObj["filter"] === undefined && thenObj["eachFilter"] === undefined && thenObj["countCounter"] === undefined && thenObj["anySide"] !== true && thenObj["chooserIsTarget"] !== true && thenObj["upTo"] !== true && thenObj["lowestCost"] !== true && thenObj["highestCost"] !== true && thenObj["kindSwitch"] === undefined && thenObj["levelFilter"] === undefined)
+                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && !thenObj["nexus"] && thenObj["side"] === undefined && typeof thenObj["count"] === "number" && thenObj["anySide"] !== true && thenObj["eachFilter"] === undefined && thenObj["countCounter"] === undefined && thenObj["countPerOpponentTrashMagicColors"] !== true && thenObj["chooserIsTarget"] !== true && thenObj["upTo"] !== true && thenObj["lowestCost"] !== true && thenObj["highestCost"] !== true && thenObj["kindSwitch"] === undefined)
                     || (a["type"] === "exhaust" && typeof a["count"] === "number" && a["all"] !== true && a["anySide"] !== true && a["upTo"] !== true && a["nexus"] === undefined && a["nexusOnly"] !== true && a["target"] === undefined && a["side"] === undefined && a["chooserIsTarget"] !== true && a["budget"] === undefined && a["countCounter"] === undefined && a["countFromBofu"] !== true && a["viaKyoshu"] !== true && a["untilRefreshedCount"] === undefined && a["noRefreshUntilOwnEndSteps"] === undefined && a["excludeIds"] === undefined && a["excludeTarget"] !== true)
                     || (a["type"] === "return" && a["to"] === "deckBottom" && a["leaveCount"] === true)
                     || (a["type"] === "if" && thenObj?.["type"] === "return")
-                if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:only,count:数}・if の then の destroyBrave（単体選択）・相手側を選ぶ exhaust{count:数} と return メンバー（return{to:deckBottom,leaveCount}・if の then の return） だけ書ける" })
+                if (!ok) out.push({ cardId, message: "simultaneous の中には destroy{all}・destroy{target:self}・destroy{side:own,count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:only,count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:only,count:数}・if の then の相手側を選ぶ destroy{count:数}・相手側を選ぶ exhaust{count:数} と return メンバー（return{to:deckBottom,leaveCount}・if の then の return） だけ書ける" })
             }
         }
         for (const v of Object.values(r)) walk(v, cardId)

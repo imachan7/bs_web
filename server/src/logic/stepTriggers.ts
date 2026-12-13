@@ -49,6 +49,8 @@ export function fireBattleWonTriggers(
         const level = currentLevel(inst).level
         for (const effect of card.effects) {
             if (effect.kind !== "battleWon") continue
+            // perRenjinDestroyedSpirit は相打ちでも発揮する別収集（battleOutcomeTriggers.collectRenjinDestroyedTriggers）
+            if (effect.perRenjinDestroyedSpirit) continue
             if (effect.role !== "any" && effect.role !== role) continue
             // 『このスピリットのバトル時』：発生源自身が勝利したときだけ発火する（BS01要塞龍ギガLv2）。
             // 同名の別個体が場にいても、勝っていない側では発火させない
@@ -178,6 +180,7 @@ export function fireBattleWonTriggers(
             collect.push({
                 // 列には両陣営の効果が並ぶので、持ち主込みにする
                 key: `${winnerPid}:${e.inst.cardId}`,
+                firedKey: `${e.inst.instanceId}:${e.effect.id}`,
                 label: `${state.players[winnerPid].name}の${getCard(e.inst.cardId).name}`,
                 frame: handlers.frame(e),
                 skip: () => handlers.skip?.(e) === true,

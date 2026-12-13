@@ -10,6 +10,8 @@ import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
 import { withEventCards, withEventSubjectCost, withLifeReducedCount } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
+import { battleBlockerIds } from "../type"
+import { selfHasSoulCore } from "../../../shared/rules/soulCore"
 import { currentLevel, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
 import { countSpiritsWeighted, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
@@ -603,7 +605,19 @@ export function fireFieldEventTriggers(
             // 【不死】の効果で召喚されたときのみ（BS09-013ミミズクロ）。通常の召喚では発火しない
             if (effect.fushiSummonOnly && eventInfo?.byFushi !== true) continue
             if (effect.sokuSummonOnly && eventInfo?.bySoku !== true) continue
-            if (effect.subjectNotInBattle && (selfOverride === undefined || selfOverride.inst.instanceId === state.battle?.attackerInstanceId || selfOverride.inst.instanceId === state.battle?.blockerInstanceId)) continue
+            if (effect.subjectNotInBattle && (selfOverride === undefined || selfOverride.inst.instanceId === state.battle?.attackerInstanceId || battleBlockerIds(state.battle).includes(selfOverride.inst.instanceId))) continue
+            // subjectBlockingSelf（SD29-X01-3）：主体が、発生源自身がアタッカーの今のバトルのブロッカーであるときだけ。
+            // 合体中のブレイヴが発生源ならアタッカーはホスト。ブロック後のフラッシュでブロッカーが消滅しても当たる（Q16752）
+            if (effect.subjectBlockingSelf) {
+                const selfAttacker = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                if (
+                    selfOverride === undefined ||
+                    state.battle?.attackerInstanceId !== selfAttacker.instanceId ||
+                    !battleBlockerIds(state.battle).includes(selfOverride.inst.instanceId)
+                ) {
+                    continue
+                }
+            }
             if (effect.keishoSummonOnly && eventInfo?.byKeisho !== true) continue
             // 【招雷】の効果で召喚されたときのみ（BS25-X02-2）
             if (effect.shoraiSummonOnly && eventInfo?.summonedBy !== "shorai") continue
@@ -623,7 +637,7 @@ export function fireFieldEventTriggers(
             if (effect.condition) {
                 if (effect.condition === "selfInBattle") {
                     const selfHost = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
-                    if (!state.battle || (state.battle.attackerInstanceId !== selfHost.instanceId && state.battle.blockerInstanceId !== selfHost.instanceId)) continue
+                    if (!state.battle || (state.battle.attackerInstanceId !== selfHost.instanceId && !battleBlockerIds(state.battle).includes(selfHost.instanceId))) continue
                 } else if (effect.condition === "selfIsAttacking") {
                     // キノコノコ：発生源自身が現在のバトルのアタッカーであるときのみ
                     // 合体中のブレイヴが発生源なら、アタッカーはホスト（合体スピリットは1体）
@@ -697,6 +711,9 @@ export function fireFieldEventTriggers(
                     if (state.players[pid].burstSet !== effect.condition.ownBurstSet) continue
                 } else if ("lifeReducedAtLeast" in effect.condition) {
                     if ((eventInfo?.lifeReduced ?? 0) < effect.condition.lifeReducedAtLeast) continue
+                } else if ("selfHasSoulCore" in effect.condition) {
+                    // BS31-CP01-1：発生源自身に[ソウルコア]が置かれている間だけ。集める時点で判定する
+                    if (!selfHasSoulCore(state, inst)) continue
                 }
             }
             // repeatPerCount（バラン・バラン「置かれるたび」）: 実破棄枚数ぶんアクションを繰り返す。
@@ -852,6 +869,10 @@ export function fireFieldEventTriggers(
     const bindInfo = event === "ownSpiritExhausted" && selfOverride !== undefined && eventInfo?.eventTargetIds === undefined
         ? { ...eventInfo, eventTargetIds: [selfOverride.inst.instanceId] }
         : eventInfo
+    // 支払いの印は出来事の引数に加え、貸与した仮想発生源に写した分も運ぶ（BS31-105-1。
+    // 読むのは if の paidWithSoulCore 条件だけ）
+    const paidOf = (e: PoolItem): boolean =>
+        eventInfo?.paidWithSoulCore === true || (e.extra === undefined && e.inst.lentPaidWithSoulCore === true)
     const handlers: Parameters<typeof resolveInOrder<PoolItem>>[2] = {
         // 集めたあとに場を離れた発生源は発火させない（先に解決した効果で破壊されうる）。
         // 仮想発生源はフィールドに実体が無いので在否を見ない
@@ -885,14 +906,14 @@ export function fireFieldEventTriggers(
                     // （revertDestroyGroupUsageは対象キーが無ければ何もしないので常に渡してよい）
                     { instanceId: e.inst.instanceId, effectId: e.effect.id },
                     // 発生源のカードはエントリの持ち主（合体中のブレイヴならブレイヴ。actionSelf はホスト。#1099）
-                    { targetInstanceId: c.actionTargetId, sourceColors: c.srcColors, sourceType: c.srcType, sourceCardId: e.inst.cardId, sourceInstanceId: c.srcInstanceId, ...(eventInfo?.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
+                    { targetInstanceId: c.actionTargetId, sourceColors: c.srcColors, sourceType: c.srcType, sourceCardId: e.inst.cardId, sourceInstanceId: c.srcInstanceId, ...(paidOf(e) ? { paidWithSoulCore: true as const } : {}) },
                 )
             } else {
                 delete state.effectFizzled
                 // 中の pay が確認で止まったとき、断った／不発で消費を戻せるよう渡す（triggered と同じ）
                 const action = markPays(bindEventAction(e.effect, bindInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } })
                 emitEffectNoticeFor(state, c.actionPid, e.inst, e.effect)
-                resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId, undefined, eventInfo?.paidWithSoulCore)
+                resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId, undefined, paidOf(e) ? true : undefined)
                 // コストを払えないなどで何も起きなかったら、「ターンに1回」／同時破壊グループの消費を戻す（2026-09-16／fix/destroyed-trigger-once）
                 if (state.effectFizzled) {
                     if (e.effect.oncePerTurn) revertOncePerTurn(state, e.inst, e.effect.id)
@@ -940,7 +961,7 @@ export function fireFieldEventTriggers(
                 // 確認・対象選択の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。#1099）
                 sourceCardId: e.inst.cardId,
                 ...confirmPromptIfOptional(state, e.inst, e.effect.optional),
-                ...(eventInfo?.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+                ...(paidOf(e) ? { paidWithSoulCore: true as const } : {}),
             }
         },
         // 同時発揮の解決順はターンプレイヤーが決める（TIMING_CHART.md §0-3）
