@@ -11,6 +11,7 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(c.name === "ナスノ・アーチャー" && c.colors.includes("purple") && c.type === "spirit", "COND_BURSTは紫のスピリット")
     assert(c.effects.some((e) => e.kind === "burst" && e.condition !== undefined), "バースト条件を持つ")
     assert(getCard(VANILLA).name === "ロクケラトプス", "VANILLA")
+    assert(getCard("BS01-031").colors.join() === "purple", "PURPLEは紫")
 }
 
 function game(seed: string): GameState {
@@ -24,13 +25,25 @@ function game(seed: string): GameState {
 }
 const onField = (s: GameState, id: string): boolean => s.players.p1.field.spirits.some((x) => x.cardId === id)
 
-console.log("=== 1. セット中のバーストを条件を無視して発動する ===")
+const PURPLE = "BS01-031"
+console.log("=== 1. セット中のバーストを、発動の条件（ライフ減少後）を無視して発動する ===")
 {
     const s = game("c1")
+    s.players.p1.trashCards = [PURPLE, PURPLE, PURPLE, PURPLE]
     placeBurst(s, "p1", COND_BURST)
     resolveAction(s, "p1", null, { type: "activateBurstIgnoringCondition", from: "set", filter: { color: "purple" } })
-    assert(onField(s, COND_BURST), "条件（トラッシュの紫4枚）を満たさなくても召喚された")
+    assert(onField(s, COND_BURST), "ライフが減っていなくても発動し、トラッシュに紫が4枚あるので召喚された")
     assert(s.players.p1.burst === null, "バーストエリアは空")
+}
+
+console.log("=== 1b. 効果の文の条件（トラッシュの紫4枚）は残る。満たさなければ発動しても召喚されずトラッシュへ（CONFIRMED_RULES 2026-10-22） ===")
+{
+    const s = game("c1b")
+    s.players.p1.trashCards = [PURPLE, PURPLE, PURPLE]
+    placeBurst(s, "p1", COND_BURST)
+    resolveAction(s, "p1", null, { type: "activateBurstIgnoringCondition", from: "set", filter: { color: "purple" } })
+    assert(!onField(s, COND_BURST), "トラッシュの紫が3枚なら召喚されない")
+    assert(s.players.p1.burst === null && s.players.p1.trashCards.includes(COND_BURST), "発動はしたのでトラッシュに置かれる")
 }
 
 console.log("=== 2. 境界：フィルタに合わない／セットが無いと何も起きない ===")
@@ -47,6 +60,7 @@ console.log("=== 2. 境界：フィルタに合わない／セットが無いと
 console.log("=== 3. 公開中のカードからバースト持ちを1枚選んで発動する ===")
 {
     const s = game("c3")
+    s.players.p1.trashCards = [PURPLE, PURPLE, PURPLE, PURPLE]
     s.revealedCards = { pid: "p1", cardIds: [VANILLA, COND_BURST] }
     resolveAction(s, "p1", null, { type: "activateBurstIgnoringCondition", from: "revealed" })
     assert(onField(s, COND_BURST), "公開中のバーストが条件を無視して召喚された")

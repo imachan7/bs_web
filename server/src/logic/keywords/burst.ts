@@ -939,18 +939,19 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     payBurstActivationFee(state, owner, cardId)
     announceBurstActivation(state, owner, cardId)
     const blocked = burstEffectBlocked(state, owner, cardId)
-    // destroyedMinBp は破壊の出来事が無い経路（ignoreCondition・reveal）では満たせないので不発。バースト条件を無視しても効果の条件は残る
-    const baseAction: EffectAction = (ignoreCondition || burstConditionMet(state, owner, effect.condition, card.type)) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
-    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstActivatedVia(withBurstSummonSourceType(baseAction, undefined), via))
-    const before = fieldInstanceIdsOf(state, owner)
-    const trashBefore = [...player.trashCards] // 発動開始時点のトラッシュ（BSC15-003）
-    // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算
-    const drawBaseline = state.drawCount?.[owner] ?? 0
     if (ignoreCondition) {
         delete state.burstEventCost
         delete state.burstEventColors
         delete state.burstEventLifeDamagerId
     }
+    // destroyedMinBp は破壊の出来事が無い経路（ignoreCondition・reveal）では満たせないので不発。
+    // ignoreCondition が無視するのは発動の条件（【バースト：〜】の中。Q450）だけで、「〜のとき」は効果の解決時に見る（CONFIRMED_RULES 2026-10-22）
+    const baseAction: EffectAction = burstConditionMet(state, owner, effect.condition, card.type) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
+    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstActivatedVia(withBurstSummonSourceType(baseAction, undefined), via))
+    const before = fieldInstanceIdsOf(state, owner)
+    const trashBefore = [...player.trashCards] // 発動開始時点のトラッシュ（BSC15-003）
+    // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算
+    const drawBaseline = state.drawCount?.[owner] ?? 0
     // thenPay との合算（Q22650）の元になる、バースト効果そのもので引いた枚数を effectDrawnByUse で数えるための id。
     // 最外のバーストは id を先に決めて resumeEffectId へ置き、burstFinish フレームへ載せて運ぶ。
     // 入れ子のバースト（reveal からの発動など）は effectId を共有するので、id は載せず drawBaseline の差分を使う
