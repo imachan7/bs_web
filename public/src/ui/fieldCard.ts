@@ -550,7 +550,6 @@ export function fieldCardEl(
 
     const cores = document.createElement("div")
     cores.className = "cores"
-    // [ソウルコア]が載っている個体には画像バッジ（soulcore.png）で示すため、コア数値は通常コアのみ（2026-10-06 ユーザー確認）
     const soulOnThis =
         view.players[ownerPid].soulCore?.zone === "instance" &&
         view.players[ownerPid].soulCore.instanceId === inst.instanceId
@@ -559,13 +558,9 @@ export function fieldCardEl(
     const paySoulHere = ui.paying?.soulPayInstanceId === inst.instanceId ? 1 : 0
     const afterPay = inst.cores - payAssigned - paySoulHere
     cores.append(coreIcon(), labelEl("コア "), `${inst.cores}${afterPay !== inst.cores ? `→${afterPay}` : ""}`)
-    // §8.4：数字は合計（ソウルコア込み）にし、ソウルコアがあるところには画像の印を添える（相手も同じ）
-    if (soulOnThis) {
-        cores.append(Object.assign(document.createElement("img"), { src: "/imgs/soulcore.png", className: "soul-core-inline", alt: "[ソウルコア]" }))
-    }
     overlay.appendChild(cores)
     el.appendChild(overlay)
-    // [ソウルコア]が載っている個体には画像バッジを重ねる（公開情報。docs/design/SOULCORE.md）
+    // §8.4：数字は合計（ソウルコア込み）。印はカードに重ねるこの1つだけにする（数字の横にも添えると2個載っているように見えた。2026-12-13 ユーザー決定）
     if (soulOnThis) {
         const soulBadge = document.createElement("div")
         soulBadge.className = "soul-core-badge"
