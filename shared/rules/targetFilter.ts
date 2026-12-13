@@ -91,8 +91,12 @@ export function matchesTarget(
     // destroy/exhaust/refresh等すべてが付与コストを無視していた）
     if (filter.cost !== undefined && !instMatchesCostFilter(inst, filter.cost)) return false
     if (filter.cost?.notIn !== undefined && instAllCosts(inst).some((c) => filter.cost!.notIn!.includes(c))) return false
-    // 合体ブレイヴのコストを0として数えたコストとの一致（cost 軸とは独立の AND。F13①）
-    if (filter.costIgnoringBraves !== undefined && instCostWithoutBraves(inst) !== filter.costIgnoringBraves) return false
+    // 合体ブレイヴのコストを0として数えたコストへの絞り込み（cost 軸とは独立の AND。F13①・F23）
+    if (filter.costIgnoringBraves !== undefined) {
+        const c = instCostWithoutBraves(inst)
+        const v = filter.costIgnoringBraves
+        if (typeof v === "number" ? c !== v : (v.max !== undefined && c > v.max) || (v.min !== undefined && c < v.min)) return false
+    }
     if (filter.level !== undefined && !filter.level.includes(currentLevel(inst).level)) return false
     if (filter.maxLevelAsSelf) {
         const self = selfInstanceId === undefined ? undefined : findOnBoard(board, selfInstanceId)

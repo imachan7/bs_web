@@ -1,0 +1,267 @@
+[
+ {
+  "cardId": "BS31-112",
+  "name": "マントラドロー",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "メイン：\n自分はデッキから3枚ドローした後、手札2枚を破棄する。\n自分のスピリットの「明王」/「童子」に[ソウルコア]が置かれているとき、この効果で破棄する枚数を-1枚する。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。",
+  "limitCount": 1,
+  "effects": [
+   {
+    "id": "BS31-112-e1",
+    "kind": "magic",
+    "timing": "main",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "draw",
+       "count": 3
+      },
+      {
+       "type": "if",
+       "cond": {
+        "count": {
+         "ownSpirits": {
+          "nameContains": [
+           "明王",
+           "童子"
+          ],
+          "hasSoulCore": true
+         }
+        },
+        "atLeast": 1
+       },
+       "then": {
+        "type": "discard",
+        "from": "hand",
+        "side": "own",
+        "count": 1
+       },
+       "else": {
+        "type": "discard",
+        "from": "hand",
+        "side": "own",
+        "count": 2
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS31-112-e2",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "bp",
+       "amount": 3000
+      }
+     ],
+     "duration": "turn",
+     "side": "both"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-113",
+  "name": "蒼激ブレイズ",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ：\nコスト4以下の相手のスピリット/アルティメット2体を破壊する。\nこの効果で破壊したスピリットのコスト1につき、相手のデッキを上から1枚破棄する。",
+  "effects": [
+   {
+    "id": "BS31-113-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "destroy",
+       "count": 2,
+       "filter": {
+        "cost": {
+         "max": 4
+        },
+        "kinds": [
+         "spirit",
+         "ultimate"
+        ]
+       }
+      },
+      {
+       "type": "discard",
+       "from": "deck",
+       "side": "opponent",
+       "count": 1,
+       "countCounter": {
+        "lastCost": {
+         "kinds": [
+          "spirit"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-114",
+  "name": "ハイドロ曝龍",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 7,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "",
+  "limited": false,
+  "effect": "フラッシュ：\n相手の合体しているブレイヴすべてをコスト0として扱い、コスト6以下の相手のスピリット/アルティメット1体を破壊する。\nコストの支払いに[ソウルコア]を使用していたら、かわりに、相手の合体しているブレイヴすべてをコスト0として扱い、コスト6以下の相手のスピリット/アルティメット3体を破壊する。",
+  "effects": [
+   {
+    "id": "BS31-114-e1",
+    "kind": "magic",
+    "timing": "flash",
+    "action": {
+     "type": "if",
+     "cond": {
+      "paidWithSoulCore": true
+     },
+     "then": {
+      "type": "destroy",
+      "count": 3,
+      "filter": {
+       "kinds": [
+        "spirit",
+        "ultimate"
+       ],
+       "costIgnoringBraves": {
+        "max": 6
+       }
+      }
+     },
+     "else": {
+      "type": "destroy",
+      "count": 1,
+      "filter": {
+       "kinds": [
+        "spirit",
+        "ultimate"
+       ],
+       "costIgnoringBraves": {
+        "max": 6
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-CP06",
+  "name": "家臣明王ルドラー",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "家臣",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のメインステップ』\nこのスピリットに[ソウルコア]が置かれている間、系統：「家臣」を持つ自分のスピリットが召喚されたとき、ボイドからコア1個をこのスピリットに置く。",
+  "effects": [
+   {
+    "id": "BS31-CP06-e1",
+    "kind": "fieldEvent",
+    "event": "ownSpiritSummoned",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "main",
+    "turn": "own",
+    "subjectFilter": {
+     "family": "家臣",
+     "kinds": [
+      "spirit"
+     ]
+    },
+    "condition": {
+     "selfHasSoulCore": true
+    },
+    "selfMode": "source",
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "spirit",
+     "target": "self",
+     "count": 1
+    }
+   }
+  ]
+ }
+]

@@ -1160,6 +1160,14 @@ export function countEffectCounter(
     if (counter === "bothNexusColors") return new Set([...state.players.p1.field.nexuses, ...state.players.p2.field.nexuses].flatMap(instColors)).size
     // 場から離れたカードは離れたときのコスト（増減込み。2026-10-08 ユーザー確認）
     if (counter === "lastCost") return lastMovedOf(state).reduce((n, id) => n + (lastLeftCostOf(state, id) ?? getCard(id).cost), 0)
+    // F24（BS31-113）：種別で絞った lastCost。スピリット状態のブレイヴはスピリット、ネクサス・マジックはどちらにも入らない
+    if (typeof counter === "object" && "lastCost" in counter) {
+        return lastMovedOf(state).reduce((n, id) => {
+            const t = getCard(id).type
+            const kind = t === "ultimate" ? "ultimate" : t === "spirit" || t === "brave" ? "spirit" : undefined
+            return kind !== undefined && counter.lastCost.kinds.includes(kind) ? n + (lastLeftCostOf(state, id) ?? getCard(id).cost) : n
+        }, 0)
+    }
     if (typeof counter === "object" && "div" in counter) {
         const [a, d] = counter.div
         return Math.floor(countEffectCounter(state, owner, self, a, sourceType) / d)

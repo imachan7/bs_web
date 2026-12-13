@@ -39,6 +39,7 @@ export type EffectCounter =
     | "selfCost" // このスピリット（self）自身のコスト（instBaseCost＝合体中はホストとブレイヴの合計。selfがnullなら0。BS21-054）
     | "ownCoresTotal" // 自分のフィールド（合体中ブレイヴを含む）・リザーブ・トラッシュのコアの合計
     | "lastCost" // 直前に動いたカードの印刷コストの合計
+    | { lastCost: { kinds: ("spirit" | "ultimate")[] } } // 直前に動いたカードのうち種別が合うものだけのコスト合計（場を離れたときのコスト。スピリット状態のブレイヴはスピリットとして数える＝matchesTarget の kinds と同じ読み。BS31-113）
     | "lastTargetCount" // 直前に記録した個体（recordTargets）の数。exhaustOwnNexuses が実際に疲労させたネクサスの数（26RBS02-073）
     | "lastDestroyedCount" // 直前の destroy（まとめて破壊する経路）で実際に破壊できた体数。0体なら0（logic/record.ts。復活して残った個体は数えない）
     | "lastMoved" // 直前に動いたカードの枚数（logic/record.ts）
