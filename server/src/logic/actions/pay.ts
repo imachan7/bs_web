@@ -18,7 +18,7 @@ import { levelStillMet } from "../levelRecheck"
 import { canExhaustNexus, costPayPlan, payAutoPlan } from "../EffectModules"
 import { currentLevel } from "../GameState"
 import { burstTenshoUnpayable } from "../keywords/tensho"
-import { suspend } from "../GameState"
+import { instMinLevelCores, suspend } from "../GameState"
 import { exhaustNexus, exhaustSpirit } from "../state/exhaust"
 import { kyoshuLimitOf, kyoshuSelfExhaustSources, kyoshuUsedOf } from "../keywords/kyoshu"
 import { lifeLossAllowed } from "../lifeGate"
@@ -46,7 +46,7 @@ import { newRecordScope, withMovedProbe } from "../record"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { deckDiscardKyokaCount } from "./mill"
-import { moveSoulCoreAllowed } from "../soulCore"
+import { moveSoulCoreAllowed, soulCoreOnInstance } from "../soulCore"
 import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { ownHandDiscardModFor } from "./drawDiscard"
@@ -277,7 +277,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     moveSoulCore: (state, owner, self, action) => {
         if (action.type !== "moveSoulCore") return false
         const player = state.players[owner]
-        if (!moveSoulCoreAllowed(player.soulCore, action.from, action.to, self?.instanceId, self)) return false
+        if (!moveSoulCoreAllowed(player.soulCore, action.from, action.to, self?.instanceId)) return false
         if (!moveSoulCoreFromFilterOk(state, owner, self, action.fromFilter)) return false
         if (action.to !== "instance") return true
         // 行き先の個体が1体でもあること（ハンドラの候補と同じ。既に載っている個体は除く）
@@ -749,6 +749,10 @@ function narrowCostByLastRecord(state: GameState, owner: PlayerId, self: CardIns
 
 // pay の成立判定の本体（payHandler と skipUnpayablePay が共有する）。好きなだけ払う cost は then を解決しきれる最大数までしか選べない
 // （2026-09-27 ユーザー確認）。skipThen：then を見ない（イベント対象が呼び出し側で分からないとき）
+function soulCoreCostVanishesSelf(state: GameState, owner: PlayerId, self: CardInstance, cost: EffectAction): boolean {
+    return cost.type === "moveSoulCore" && soulCoreOnInstance(state.players[owner], self.instanceId) && self.cores - 1 < instMinLevelCores(self)
+}
+
 function judgePay(
     state: GameState, owner: PlayerId, self: CardInstance | null, action: Extract<EffectAction, { type: "pay" }>,
     srcColors: Color[] | undefined, srcType: CardType | undefined, eventTargetId?: string, skipThen = false,
@@ -771,6 +775,10 @@ function judgePay(
     } else if (!kyoshuSelfPayable(state, owner, action)) {
         const costReason = unpayableReason(state, owner, self, c, srcColors, srcType)
         if (costReason !== null) return { cost: c, reason: costReason }
+    }
+    // [ソウルコア]を動かして自身が消滅しても発揮はできる（ルールマニュアル Ver.17.0）。then が自身にだけ掛かるときは、掛ける相手がいなくなるので払えない
+    if (!skipThen && self && soulCoreCostVanishesSelf(state, owner, self, c) && (action.then.type === "renjin" || ("target" in action.then && action.then.target === "self"))) {
+        return { cost: c, reason: "効果を受けるこのスピリットが消滅する" }
     }
     // then が払ったスピリットの値を要るとき：払える個体のうち then を解決できるものが1体でもいれば成立（値は解決時に入る）
     if (needsPaidSpirit(action.then) && !skipThen) {
