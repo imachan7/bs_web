@@ -13,7 +13,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `blockDestroyCandidates`（fn）：blockCost destroyOwnSpirit で破壊できるスピリット。破壊はアタッカー側の効果なので、【装甲】などで効果を受けない個体は選べず、
 - `blockExhaustSpiritRequired`（fn）：このアタッカーをブロックするのに、ブロックするスピリット以外の回復状態のスピリット1体を疲労させる必要があるか（制約 blockExhaustSpirit）
 - `canBlock`（fn）
-- `cantBlockReason`（fn）：ブロッカー側の「ブロックできない」理由（無ければ null）。canBlock の前半の切り出し。
 - `unblockableReason`（fn）：「ブロックされない」で blockerInst が attackerInst をブロックできない理由（無ければ null）。
 - `matchesDirectedAttackFilter`（fn）：指定アタック（canDirectAttack）の対象条件に、指定された相手スピリットが合致するか。
 - `mandatoryDirectAttackTargetIds`（fn）：必ず指定アタック（canDirectAttack.mandatory。X13-13）の指定先候補：指定できる相手のスピリット。mandatory でなければ空。
@@ -228,6 +227,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `burstActivationCostActive`（fn）：globalConstraint "burstActivationCost"：holderPid のバースト発動にコストの支払いが課されているか（金額は server/src/lo…
 - `attackEffectsTollActive`（fn）：globalConstraint "attackEffectsToll"（BS20-072 Lv2）：attackerPid の今回のアタックに効いているか。
 - `mustAttackOnceBlocksEnd`（fn）：globalConstraint "opponentMustAttackOnce"：pid がアタックを1回もしていないのに、アタックを強いられているか。
+- `cantBlockReason`（fn）：ブロッカー側の「ブロックできない」理由（無ければ null）。canBlock（shared/block.ts）の前半。
+- `blockPaymentRequired`（fn）：このアタッカーをこの個体でブロックするのに支払いが要るか（Q330：支払いが要るブロックでは
 - `mustBeAttackTargetIds`（fn）：constraint "mustBeAttackTarget"：attacker がアタックするとき指定しなければならない相手スピリットの instanceId（無ければ空）
 - `mandatoryAttackTargets`（fn）：mustBeAttackTarget の mandatoryAttack（BS31-048-3）：「可能ならアタックしなければならない」指定先。
 

@@ -13,18 +13,15 @@ import {
     activeConstraintsWithSource,
     battlers,
     boardResistanceAgainst,
-    cantActByTimed,
     matchesTarget,
     resolveSelfRelative,
     timedPlayerRules,
     timedContentsOn,
     timedRecordsOn,
-    canBlockWhileRestedThisTurn,
     currentLevel,
     effectiveBp,
     hasGlobalConstraint,
     instAllCosts,
-    instCantBlockByCost,
     instCostCantAct,
     instHasColor,
     instHasTriggerEffect,
@@ -39,6 +36,8 @@ import {
     KEYWORDS,
     spiritHasKeyword,
     directAttackFilter,
+    cantBlockReason,
+    blockPaymentRequired,
     type DirectAttackFilter,
 } from "./rules"
 
@@ -163,53 +162,6 @@ export function canBlock(
     )
 }
 
-// ブロッカー側の「ブロックできない」理由（無ければ null）。canBlock の前半の切り出し。
-// アタッカー側の「ブロックされない」（unblockableReason）は含まない。指定アタックの指定可否
-// （Q320：ブロックできないスピリットは指定できない）もここを通す
-export function cantBlockReason(
-    board: Board,
-    blockerPid: PlayerId,
-    blockerInst: CardInstance,
-    attackerPid: PlayerId,
-    attackerInst: CardInstance | undefined,
-    opts?: { ignoreRested?: boolean },
-): string | null {
-    // ブロッカー側の制約（cantBlock / cantBlockLowerBp）。
-    // バーストファイアで無効化されている場合はこれらのチェックをスキップする
-    const blockerConstraints = activeConstraints(board, blockerPid, blockerInst)
-    if (blockerInst.isRested && !opts?.ignoreRested) {
-        const canBlockRested =
-            blockerConstraints.some((c) => {
-                if (c.type !== "canBlockWhileRested") return false
-                if (c.filter === undefined) return true
-                // 「自身のコスト以下」などの self はブロッカー（P063）
-                return attackerInst !== undefined && matchesTarget(board, attackerPid, attackerInst, resolveSelfRelative(c.filter, blockerInst), blockerInst.instanceId)
-            }) || canBlockWhileRestedThisTurn(board, blockerPid, blockerInst)
-        if (!canBlockRested) return "疲労しているためブロックできません"
-    }
-    // 期間つき効果でブロックできない（1体指定・「すべて」とも）。
-    // 効果で直接掛けたものなので blockConstraintNegatedThisTurn（制約の無効化）では消えない
-    if (cantActByTimed(board, blockerInst, "block")) {
-        return "このスピリットは効果によりブロックできません"
-    }
-    if (instCantBlockByCost(board, blockerInst)) {
-        return "このスピリットはコストによりブロックできません"
-    }
-    if (!blockerInst.blockConstraintNegatedThisTurn) {
-        if (blockerConstraints.some((c) => c.type === "cantBlock")) {
-            return "このスピリットはブロックできません"
-        }
-        if (
-            attackerInst &&
-            blockerConstraints.some((c) => c.type === "cantBlockLowerBp") &&
-            effectiveBp(board, attackerPid, attackerInst) < effectiveBp(board, blockerPid, blockerInst)
-        ) {
-            return "BPの低いスピリットはブロックできません"
-        }
-    }
-    return null
-}
-
 // 「ブロックされない」で blockerInst が attackerInst をブロックできない理由（無ければ null）。
 // canBlock の後半の切り出し。指定アタックの無効化判定（BS31-048-3 Q5309）もここを通す
 export function unblockableReason(
@@ -277,6 +229,10 @@ export function matchesDirectedAttackFilter(
     // 疲労は理由にしない。アタッカー側の「ブロックされない」はここでは見ない（従来どおり指定できる）
     if (cantBlockReason(board, targetPid, target, attacker?.pid ?? targetPid, attacker?.inst, { ignoreRested: true }) !== null) {
         return "このスピリットはブロックできないため指定できません"
+    }
+    // ブロックに支払いが要るアタッカーは指定できない（Q330「相手のスピリットはブロックできない状態なので、指定アタックできません」）
+    if (attacker && blockPaymentRequired(board, attacker.pid, attacker.inst, target)) {
+        return "このアタッカーはブロックに支払いが必要なため指定できません"
     }
     if (card(target.cardId).type === "ultimate" && !filter.includeUltimate) return "アルティメットは指定できません"
     if (filter.ultimateOnly && card(target.cardId).type !== "ultimate") return "アルティメットしか指定できません"
