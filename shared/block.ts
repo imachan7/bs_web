@@ -292,6 +292,12 @@ export function matchesDirectedAttackFilter(
     ) {
         return `BP${filter.targetMaxBp}以下のスピリットしか指定できません`
     }
+    if (
+        filter.targetMaxCores !== undefined &&
+        target.cores > filter.targetMaxCores
+    ) {
+        return `コア${filter.targetMaxCores}個以下のスピリットしか指定できません`
+    }
     // BS05天焦がす大聖火Lv2：コスト5以上のみ指定できる（道化師クランの付与コストも見る）
     if (
         filter.targetMinCost !== undefined &&
