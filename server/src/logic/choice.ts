@@ -17,6 +17,7 @@ import { emitEffectNoticeFor } from "./effectNotice"
 import { EXTRA_STEP_OPTIONS, driveTurnStart, endTurn, runExtraStep, toAttackPhase } from "./PhaseManager"
 import { resumeDestroyBatch, resumeDestroyCommit, resumeDestroyNexusCommit, applyCoreDestination, flushCoreDestinations, flushBounces, flushBouncesAfterOrder } from "./removal"
 import { applyBounceRedirectOrderChoice } from "./bounceRedirectOrder"
+import { applyReturnMoveOrderChoice } from "./returnMoveOrder"
 import { resolveRevivePickMany } from "./revivePickMany"
 import { applyFushiSummon, applyNexusReviveConfirm, applySpiritMillFreeSummon, applyReviveCostPick, declineSpiritMillFreeSummon } from "./revive"
 import {
@@ -387,6 +388,14 @@ function resolveChoiceInner(
     // 手札行きがデッキの下へ振り替わった複数体の順番選択。action は解決しない
     if (pending.bounceRedirectOrder) {
         const err = applyBounceRedirectOrderChoice(state, pending, instanceId, flushBouncesAfterOrder)
+        if (err) return err
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 待機時誘発の解決後に、場に残らなかったカードを戻す順番の選択（Q29480）。action は解決しない
+    if (pending.returnMoveOrder) {
+        const err = applyReturnMoveOrderChoice(state, pending, instanceId, moveReturned)
         if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)

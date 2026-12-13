@@ -216,6 +216,14 @@ export interface PendingChoice {
         current: { chooser: PlayerId; ownerPid: PlayerId; remaining: string[]; picked: string[] }
         completed: { ownerPid: PlayerId; ids: string[] }[] // 選び終えた組（聞いた順）
     }
+    returnMoveOrder?: {
+        // 待機時誘発の解決後に、場に残らなかったカード（スピリット・アルティメット・ネクサス）を戻す順番の選択（Q29480）。action は解決しない
+        event: string
+        chooser: PlayerId
+        remaining: string[]
+        picked: string[]
+        baseOrder?: string[]
+    }
     reviveConfirm?: {
         // 「破壊される代わりに復活できる」の確認待ち。magicNegate と同じく **action は解決しない**。
         // 選べばコストを払って復活が確定し、選ばなければその場で破壊する

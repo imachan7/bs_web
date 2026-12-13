@@ -13,6 +13,7 @@ import { currentRecordScope, newRecordScope, recordDestroyedCount } from "./reco
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { randomId } from "../../../shared/randomId"
 import { battlers } from "../../../shared/rules"
+import { consumeEffectDrawTwoTriggers } from "./effectDrawStreak"
 
 type DestroyBatchFrame = Extract<ResumeFrame, { kind: "destroyBatch" }>
 const PIDS: PlayerId[] = ["p1", "p2"]
@@ -191,6 +192,7 @@ export function pushSettleDerivedAfterSeparation(state: GameState, effectId: str
 
 function settleAll(state: GameState, effectId: string, recordTo?: string, separateAfterCommit = false): number {
     const derived = takeDerived(state, effectId)
+    if (separateAfterCommit) consumeEffectDrawTwoTriggers(state, effectId, derived.items)
     if (state.winner) derived.items.length = 0
     const entries = collectSpiritEntries(state, effectId)
     if (state.winner) {
