@@ -3,6 +3,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, pushResumeFrames } from "../GameState"
 import { requestActivationConfirm, requestCardChoice } from "../targeting"
 import { activateBurstCard, declareDiscardedBurst } from "../keywords/burst"
+import { sourceAtLevels } from "../levelRecheck"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import type { EffectDef, GameState } from "../../type"
@@ -14,9 +15,13 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
     // （pushResumeFrames は積んだ順に実行されるので、後から積んだ then が後になる）
     const runThen = (): void => {
         if (action.then === undefined) return
+        // 起導の後続（「そのバースト発動後、〜」）は、発生源が場にいて発揮できるLvのときだけ（Q952・Q954）。
+        // バースト発動自体は止めない。選択待ちが残れば再開フレームに判定を添えて運ぶ
+        const guard = action.via === "kido" && action.thenLevels !== undefined ? (self ? { instanceId: self.instanceId, levels: action.thenLevels } : null) : undefined
+        if (guard === null) return
         if (state.pendingChoice) {
-            pushResumeFrames(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: action.then, actorPid: owner }])
-        } else {
+            pushResumeFrames(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: action.then, actorPid: owner, ...(guard !== undefined ? { requiresSourceAtLevels: guard } : {}) }])
+        } else if (guard === undefined || sourceAtLevels(state, guard)) {
             ctx.resolve(action.then)
         }
     }
@@ -79,7 +84,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
             return
         }
         player.hand.splice(idx, 1)
-        if (!activateBurstCard(state, owner, cardId, true)) {
+        if (!activateBurstCard(state, owner, cardId, true, false, action.via)) {
             player.hand.splice(idx, 0, cardId)
             log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
             return
@@ -97,7 +102,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
         requestActivationConfirm(state, owner, `${sourceName}：${getCard(cardId).name}のバーストを、バースト条件を無視して発動しますか？`, { ...action, confirmed: true }, self, undefined, { sourceCardId })
         return
     }
-    if (!activateBurstCard(state, owner, cardId, true)) {
+    if (!activateBurstCard(state, owner, cardId, true, false, action.via)) {
         log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
         return
     }

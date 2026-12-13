@@ -608,6 +608,8 @@ export type EffectDefContinuous =
           levels: number[] | null
           amount: number
           forUltimate?: true // アルティメットの効果（合体中のブレイヴ側の効果も、合体アルティメット1体として）の、数値で書かれた上限だけに乗る。省略時はスピリット・マジックの効果にだけ乗る（SD26-006）
+          sourceTypes?: CardType[] // 乗る発生源の種別（BS32-007-2 は ["spirit"]、009-3 は ["spirit","brave","magic"]）。書いたエントリは数値で指定された上限だけに乗る。省略時は従来どおりスピリット・マジック（forUltimate ならアルティメット）
+          condition?: { selfHasSoulCore: true } // このスピリットに[ソウルコア]が置かれている間だけ（BS32-007-2。entryActive が読む）
       }
     | {
           id: string

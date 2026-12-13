@@ -281,11 +281,11 @@ export function millDeck(
     }
     // 破棄されたカード自身の『デッキから破棄されたとき』（kind:"onMilledFromDeck"）。
     // 上のフィールド誘発の**後**に処理する（破棄そのものは先に確定させる）
-    if (byOpponent && milled.length > 0 && !state.winner) {
-        resolveMilledFromDeck(state, pid, milled, cause)
+    if (milled.length > 0 && !state.winner) {
+        resolveMilledFromDeck(state, pid, milled, cause, undefined, byOpponent)
         // 破棄されたマジックを手元へ（BS06混迷する魔法実験場Lv2）。
         // カード自身の効果（onMilledFromDeck）の方が優先なので、その解決の**後**に残りを拾う
-        collectMilledMagicToTegamoto(state, pid, milled)
+        if (byOpponent) collectMilledMagicToTegamoto(state, pid, milled)
     }
     return actual
 }
@@ -497,6 +497,7 @@ export function resolveMilledFromDeck(
     milled: string[],
     cause?: { sourceType?: CardType },
     onlyAlsoByUTrigger?: true,
+    byOpponent = true,
 ): void {
     const player = state.players[pid]
     for (const cardId of milled) {
@@ -508,6 +509,7 @@ export function resolveMilledFromDeck(
             // 効果は発揮しない（Uトリガーで置かれたときだけ。BS29-008-1・024-1）
             if (onlyAlsoByUTrigger === true && effect.alsoByOpponentUTrigger !== true && effect.by !== "opponentUTriggerOnly") continue
             if (onlyAlsoByUTrigger !== true && effect.by === "opponentUTriggerOnly") continue
+            if (!byOpponent && effect.by !== "anyEffect") continue
             // 「相手の**スピリット**の効果で」（BS08鳳翼の聖剣）は発生源の種別まで一致を要求する。
             // 種別が渡っていない呼び出しでは、限定を緩めない側に倒して発火させない
             if (effect.by === "opponentSpiritEffect" && cause?.sourceType !== "spirit") continue

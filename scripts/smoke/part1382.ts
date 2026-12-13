@@ -40,9 +40,9 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(BURST_SPIRIT).type === "spirit" && getCard(BURST_SPIRIT).effects.some((e) => e.kind === "burst"), "BURST_SPIRITはバースト効果を持つスピリット")
     assert(getCard(MAGIC).type === "magic" && !getCard(MAGIC).effects.some((e) => e.kind === "burst"), "MAGICはバースト効果を持たないマジック")
     const e072 = getCard(SAVIOR).effects.find((e) => e.id === "BS31-072-e1")
-    assert(e072 !== undefined && JSON.stringify(e072).includes("\"milledPick\":{\"hasBurst\":true}"), "072-1は milledPick hasBurst")
+    assert(e072 !== undefined && "milledPick" in e072 && e072.milledPick?.hasBurst === true, "072-1は milledPick hasBurst")
     const ePb = getCard(STEGO).effects.find((e) => e.id === "PB15-03-e1")
-    assert(ePb !== undefined && JSON.stringify(ePb).includes("\"milledPick\":{\"cardType\":\"magic\"}"), "PB15-03は milledPick cardType magic へ移行")
+    assert(ePb !== undefined && "milledPick" in ePb && ePb.milledPick?.cardType === "magic", "PB15-03は milledPick cardType magic へ移行")
 }
 
 function game(seed: string): GameState {
