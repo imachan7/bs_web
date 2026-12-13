@@ -5,7 +5,7 @@ import { costSpendableField } from "./coreGate"
 import { trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { braveCombinableWithHost } from "../../../shared/summon"
 import { noteCoverage } from "../../../shared/coverage"
-import { countEffectCounter, getAllFamilies, hasSummonedExhaustGrant, payAutoPlan, payCost, spiritHasFamily } from "./EffectModules"
+import { countEffectCounter, getAllFamilies, hasSummonedExhaustGrant, payAutoPlan, payCost, resolveAction, spiritHasFamily } from "./EffectModules"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { refreshLevelAsOverrides } from "./state/continuous"
 import type { CardData, CardInstance, EffectAction, EffectDefTrigger, GameState, PaySource, PlayerId } from "../type"
@@ -185,11 +185,25 @@ export function countSummonThisTurn(state: GameState, pid: PlayerId): number {
     return n
 }
 
-export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false, paidWithSoulCore?: boolean): void {
+export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false, paidWithSoulCore?: boolean, bySokuAction?: boolean): void {
     if (state.winner) return
     if (state.summonBatch) {
         state.summonBatch.push(inst.instanceId)
         return
+    }
+    if (bySokuAction === true) {
+        refreshLevelAsOverrides(state)
+        if (isOnFieldAnyZone(state.players[pid], inst.instanceId)) {
+            const sokuEntry = getCard(inst.cardId).effects.find((e) => e.kind === "keyword" && e.keyword === "soku" && e.action !== undefined)
+            if (sokuEntry && sokuEntry.kind === "keyword" && sokuEntry.action !== undefined) {
+                noteCoverage(sokuEntry, "keyword")
+                resolveAction(state, pid, inst, sokuEntry.action, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId, undefined, paidWithSoulCore)
+                if (state.pendingChoice) {
+                    pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "summonSequence", ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) }])
+                    return
+                }
+            }
+        }
     }
     const firstSummonOfTurn = countSummonThisTurn(state, pid) === 1
     // [ソウルコア]で払ったかは引数で運ぶ（部品 C）。コストを払っていない召喚では引数が渡らないので、
