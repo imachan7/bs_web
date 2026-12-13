@@ -23,6 +23,9 @@ const WHITE_ARMOR = "BS12-028" // セイルフィッシュ（白・Lv1【重装�
 const HAND_IMMUNE_NEXUS = "BS14-082" // 五角形の砦（白・Lv1手札が相手の効果を受けない）
 const STRONG_DRAW = "SD02-017" // ストロングドロー（赤マジック。3枚ドローした後、手札2枚を破棄）
 const KCMD = "SD24-013" // キングスコマンド（青マジック。バースト：3枚ドロー、1枚破棄）
+const MESSIAH = "BS22-009" // 剣星メサイア・ドラゴン（合体しているブレイヴの合体アタック時をもう1度発揮できる）
+const HOTJUP = "BS20-056" // ホットジュピター・ドラゴン（ブレイヴ。合体アタック時：1枚ドロー）
+const RURI = "BS31-053" // 戦国姫 瑠璃（系統：戦姫）
 const ON_DESTROY_DRAW = "TEST-BS32-U08-INTERRUPT" // 破壊時に別効果で1枚引く割り込み用スピリット
 
 console.log("=== 前提: カードの機械確認 ===")
@@ -286,6 +289,55 @@ console.log("=== 9. バースト効果のドローでも発揮し、集計が残
     assert(s.log.some((l) => l.includes("3枚ドロー")), "バーストで3枚引いた")
     assert(s.players.p2.field.spirits.length === 0, "バーストの持ち主のスピリットが戻る")
     assert(s.effectDrawStreak === undefined, "集計が残らない")
+}
+
+console.log("=== 10. 「もう1度発揮」は別の発揮なので1枚＋1枚を足さない。断って終わっても集計が残らない ===")
+for (const again of [true, false]) {
+    const s = game(`case10-${again}`, true)
+    assert(getCard(MESSIAH).name === "剣星メサイア・ドラゴン" && getCard(HOTJUP).name === "ホットジュピター・ドラゴン", "MESSIAH・HOTJUP確認")
+    s.phase = "attack"
+    put(s, "p1", KISHU, 1)
+    const host = put(s, "p2", MESSIAH, 3)
+    const brave = createInstance(HOTJUP, s.turn, 0)
+    brave.braveCombined = true
+    s.players.p2.field.combinedBraves.push(brave)
+    host.braveRefs = [{ slot: "single", instanceId: brave.instanceId }]
+    refreshLevelAsOverrides(s)
+    assert(act(s, "p2", { type: "attack", instanceId: host.instanceId }) === null, "アタックする")
+    let asked = false
+    for (let i = 0; i < 20 && s.pendingChoice; i++) {
+        const c = s.pendingChoice
+        const repeat = c.prompt.includes("もう1度")
+        if (repeat) asked = true
+        const no = repeat && !again
+        const err = c.kind === "option"
+            ? act(s, c.pid, no ? { type: "resolveChoice" } : { type: "resolveChoice", option: c.options![0]! })
+            : act(s, c.pid, { type: "resolveChoice", instanceId: c.candidates[0]! })
+        assert(err === null, `選択に答える（${c.prompt}）`)
+    }
+    assert(asked, "もう1度の確認が出た")
+    assert(s.players.p2.hand.length === (again ? 2 : 1), `引いた枚数（実際=${s.players.p2.hand.length}）`)
+    assert(s.players.p2.field.spirits.length === 1, "キシュードッグの効果は発揮しない")
+    assert(s.effectDrawStreak === undefined, "集計が残らない")
+}
+
+console.log("=== 11. 戦国姫 瑞樹：アタックステップにマジックを使うと、効果発揮後に戦姫のスピリットカードを1枚戻す ===")
+for (const phase of ["attack", "main"] as const) {
+    const s = game(`case11-${phase}`)
+    assert(getCard(RURI).name === "戦国姫 瑠璃" && getCard(RURI).family.includes("戦姫"), "RURI確認")
+    s.phase = phase
+    put(s, "p2", "BS32-038", 1)
+    s.players.p2.trashCards = [VANILLA, RURI]
+    s.players.p2.hand = [STRONG_DRAW]
+    if (phase === "attack") {
+        const atk = put(s, "p2", VANILLA, 1)
+        assert(act(s, "p2", { type: "attack", instanceId: atk.instanceId }) === null, "アタックする")
+        assert(act(s, "p1", { type: "pass" }) === null, "相手のパスで自分の番になる")
+        assert(act(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash", targetInstanceId: atk.instanceId }) === null, "フラッシュで使う")
+    } else {
+        assert(act(s, "p2", { type: "castMagic", handIndex: 0, timing: "main" }) === null, "メインで使う")
+    }
+    assert(s.players.p2.hand.includes(RURI) === (phase === "attack"), `戦姫が手札に戻るのはアタックステップだけ（${phase}）`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1397）")

@@ -18,8 +18,9 @@ export function recordEffectDraw(state: GameState, drawerPid: PlayerId, count: n
 }
 
 // 別の効果（異なる effectId）の解決が始まった時点で、進行中の他効果の連続ドロー区間を切る（Q5413）。
-// すでに2枚以上に達していた記録（reachedTwoBy）は残す
-export function interruptOtherEffectDrawStreaks(state: GameState, currentEffectId: string): void {
+// すでに2枚以上に達していた記録（reachedTwoBy）は残す。
+// currentEffectId なし＝すべて切る（同じ effectId のまま「もう1度発揮する」とき。別の発揮なので枚数を足さない）
+export function interruptOtherEffectDrawStreaks(state: GameState, currentEffectId?: string): void {
     const map = state.effectDrawStreak
     if (!map) return
     for (const [id, entry] of Object.entries(map)) {

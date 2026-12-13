@@ -44,6 +44,8 @@ export function pendingEffectIds(state: GameState): string[] {
         }
     }
     for (const d of state.derivedItems ?? []) ids.add(d.effectId)
+    // 最後の確認を断って終わった効果は出口を通らない。引いた枚数の集計もここで締める（BS22-009 のもう1度）
+    for (const id of Object.keys(state.effectDrawStreak ?? {})) ids.add(id)
     return [...ids]
 }
 
