@@ -32,6 +32,7 @@ const SERIES_LABELS: Record<string, string> = {
     "BS29": "アルティメットバトル06",
     "BS30": "アルティメットバトル07",
     "BS31": "烈火伝 第1章",
+    "BS32": "烈火伝 第2章",
     "SD01": "紅蓮の稲妻／白銀の機神",
     "SD02": "轟天のヘヴンズドア",
     "SD03": "太陽の合体ドラゴン",
@@ -88,7 +89,7 @@ const ERAS: ReadonlyArray<{ heading: string; bs: [number, number]; sd: [number, 
     { heading: "覇王編", bs: [14, 18], sd: [6, 9] },
     { heading: "剣刃編", bs: [19, 23], sd: [10, 18] },
     { heading: "アルティメット編", bs: [24, 30], sd: [19, 28] },
-    { heading: "烈火伝編", bs: [31, 31], sd: [29, 99] },
+    { heading: "烈火伝編", bs: [31, 34], sd: [29, 99] },
 ]
 
 export function seriesByEra(all: string[]): { heading: string; series: string[] }[] {
