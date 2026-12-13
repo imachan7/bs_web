@@ -65,6 +65,7 @@ export type EffectDef =
           oncePerTurn?: true // 使用者ごと・カード名ごとにそのターン1回だけ発揮。2枚目は使用はできるが効果は発揮されない
           condition?: MagicCondition // 「〜とき、〜する」：使うことはでき、解決の時点で満たさなければこのエントリは発揮しない
           useCondition?: MagicCondition // 「この効果は〜ないと使えない」：使う前に見て、満たさなければ使用できない（解決の時点でも見る。2026-09-26 ユーザー確認）
+          requiresSoulCorePayment?: true // 「コストの支払いに[ソウルコア]を使用していたら〜」：ソウルコアを使わない支払いでは何も起きないので、その支払い方では使用できない（BS31-101-2。判定は shared/cost.ts の soulCorePaymentError 1か所。#1138）
       }
     | {
           id: string

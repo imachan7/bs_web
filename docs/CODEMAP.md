@@ -46,6 +46,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicEffectiveColors`（fn）：kind:"ownMagicColorless"（BS15-015吸血令嬢エサルフリーダ Lv1-3）：発生源自身が現在のバトルの当事者
 - `ownFieldSymbolColors`（fn）：pidのフィールド（スピリット＋ネクサス）が持つシンボルの色集合（力奪う凱旋門のcolorLockOpponent判定用。
 - `trashCardCostAs`（fn）：F6（BS31-020-1）：pid のトラッシュにあるカードのコスト置換値（kind:"costMod" mode:"set"
+- `soulCorePaymentError`（fn）：F8（BS31-088-2・BS31-101-2）：「コストの支払いに[ソウルコア]を使用することで／使用していたら」
 - `costSetOverride`（fn）：コスト置換（kind:"costMod"のmode:"set"）を求める。pid自身のeffectSources（フィールド＋
 - `exTrashReductionCandidateIndices`（fn）：トラッシュのEXシンボル持ちカード（軽減に使える候補）のインデックス一覧。
 - `exSymbolsOfTrashCard`（fn）：除外するトラッシュのカードのEXシンボルの色。もともとEXなら全シンボル、指定で扱うだけなら指定した1つ
@@ -710,10 +711,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/RuleValidator.ts
 
+- `checkMainTiming`（fn）
 - `validatePaySources`（fn）：コスト支払いの妥当性検証。paySources 未指定・空ならリザーブのみで cost を賄えるか見る。
 - `validateSummon`（fn）
 - `validateResshinsokuSummon`（fn）：【烈神速】：お互いのアタックステップのフラッシュで、トラッシュのコア5個以上を自分のフィールド/リザーブに置くことで
 - `validateSwapSoulCore`（fn）
+- `validateSummonCores`（fn）：召喚／配置のレベル指定を検証する（未指定＝Lv1は常に有効）。
+- `validateSummonLevel`（fn）
 - `validateSetNexus`（fn）
 - `validateSetBurst`（fn）：バーストのセット（docs/design/BURST.md）：自分のターンのメインステップ限定・ターン1回。
 - `nexusMillPayAmount`（fn）：ネクサスの配置コストをデッキ破棄で支払う枚数を決める。
@@ -1667,6 +1671,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `returnTrashOnOwnKeywordSpiritDestroyed`（fn）
 
+## server/src/logic/trashSummon.ts
+
+- `TrashSummonOptions`（型）
+- `validateTrashSummon`（fn）
+- `trashSummonPayment`（fn）：支払い指定の候補を組み立て、validateTrashSummon を通る最初のものを返す（無ければ null）。
+- `trashSummonableIndices`（fn）：いま召喚できる自分のトラッシュのインデックス列（GameView.trashSummonable。本人にだけ返す）
+- `doTrashSummon`（fn）
+
 ## server/src/logic/triggers.ts
 
 - `summonedByBurst`（fn）：selfInstance が持つ、指定イベントの誘発効果を実行する。
@@ -2320,6 +2332,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `exReductionEffectiveCount`（fn）：《継召》：選ばれた除外カードが軽減に効く個数（色ごとに軽減シンボル数で頭打ち）。
 - `exReductionPickedIndices`（fn）：《継召》：各グループの選択枚数から、実際に除外する trashCards 内インデックスを返す
 - `payingCardId`（fn）：支払いモードで使える代替コストを求める。**サーバーの上限計算と同じ式にすること**
+- `payingSoulCoreError`（fn）：F8（BS31-088-2・BS31-101-2）：支払いに[ソウルコア]が必須のとき、shared/cost.ts の soulCorePaymentError で
 - `payingAltPay`（fn）
 - `payingShinsokuAssistCandidates`（fn）：kind:"payAssistByExhaust"：この支払いで選べる肩代わり候補
 - `payingShinsokuAssistDiscount`（fn）：選択済みの肩代わり候補ぶんの合計割引
@@ -2336,6 +2349,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `sendCoreRemove`（fn）：スピリット／ネクサスからコアを1個取り除く。
 - `sendSoulCoreRemove`（fn）：[ソウルコア]をリザーブへ戻す。取り除くと維持コアを割るなら確認を取る（通常コアと同じ流れ）
 - `sendPlay`（fn）：カード種別に応じたアクションを送信する（paySources/targetInstanceId/levelは値がある場合のみキーを含める）
+- `magicRequiresSoulCore`（fn）：使うタイミングのマジック効果に requiresSoulCorePayment（BS31-101-2）があるか
+- `startTrashSummon`（fn）：トラッシュ一覧の「召喚」ボタンから支払い画面を開く（F8：BS31-088-2 の summonFromTrash）
 - `tryPlay`（fn）：軽減後コスト（+維持コア）がリザーブで足りるなら即送信、足りなければ支払いモードを開始する
 - `tryResolveCardChoice`（fn）：pendingChoiceが自分宛かつkind:"card"・cardZone:"hand"、クリックしたhandIndexが候補内なら
 - `onBurstSetClick`（fn）：バーストセットボタン（docs/design/BURST.md）。すでにバーストがセットされている場合は

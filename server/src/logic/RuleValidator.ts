@@ -49,6 +49,7 @@ import {
     hasMagicColorBan,
     hasMagicRestriction,
     ownFieldSymbolColors,
+    soulCorePaymentError,
     summonSurcharge,
 } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
@@ -82,7 +83,7 @@ import { magicUseTiming } from "../../../shared/magicTiming"
 
 
 
-function checkMainTiming(state: GameState, pid: PlayerId): string | null {
+export function checkMainTiming(state: GameState, pid: PlayerId): string | null {
     if (state.turnPlayer !== pid) return "自分のターンではありません"
     if (state.phase !== "main") return "メインステップではありません"
     if (state.battle) return "バトル中は使用できません"
@@ -484,14 +485,14 @@ export function validateSwapSoulCore(state: GameState, pid: PlayerId, fromInstan
 }
 
 // 召喚／配置のレベル指定を検証する（未指定＝Lv1は常に有効）。
-function validateSummonCores(state: GameState, pid: PlayerId, card: CardData, cores?: number): string | null {
+export function validateSummonCores(state: GameState, pid: PlayerId, card: CardData, cores?: number): string | null {
     if (cores === undefined) return null
     const min = summonMinCores(state, pid, card)
     if (!Number.isInteger(cores) || cores < min) return `置くコアは${min}個以上の整数で指定してください`
     return null
 }
 
-function validateSummonLevel(card: CardData, level?: number): string | null {
+export function validateSummonLevel(card: CardData, level?: number): string | null {
     if (level === undefined) return null
     if (!Number.isInteger(level) || level < 1) return "レベルの指定が不正です"
     const cores = coresForLevel(card, level)
@@ -895,9 +896,15 @@ export function validateCastMagic(
     // doCastMagic と同じ候補の最初の1つで割り引く
     const magicAssist = magicPayAssistCandidates(state, pid)[0]
     const magicAssistDiscount = magicAssist ? magicAssist.discount : 0
+    const magicCost = Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols) - magicAssistDiscount)
+    // requiresSoulCorePayment（BS31-101-2）：使う timing のエントリにあれば、支払いに[ソウルコア]が必須
+    if (!useSoulCoreOnly && useEntries.some((e) => e.kind === "magic" && e.requiresSoulCorePayment === true)) {
+        const soulError = soulCorePaymentError({ cost: magicCost, paySoulCoreFromReserve, paySources, soulCore: player.soulCore })
+        if (soulError) return soulError
+    }
     const payError = useSoulCoreOnly
         ? null // [ソウルコア]だけで使用するとき通常コアの支払い検証は不要（コスト0として扱う）
-        : validatePaySources(state, pid, Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols) - magicAssistDiscount), paySources, paySoulCoreFromReserve)
+        : validatePaySources(state, pid, magicCost, paySources, paySoulCoreFromReserve)
     if (payError) return payError
     return null
 }

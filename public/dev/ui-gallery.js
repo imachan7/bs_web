@@ -1849,6 +1849,71 @@ const SCENES = [
       }
     },
   },
+  // F8（BS31-088-2）：トラッシュからソウルコアで召喚できるカードがある場面（枚数印＋一覧の召喚ボタン）
+  {
+    id: "trashSummonable", name: "21o トラッシュ召喚可能（枚数印＋一覧の召喚ボタン）",
+    board: () => ({
+      me: base({
+        reserve: 5,
+        soulCore: "reserve",
+        trashCards: ["BS31-023", "BS01-002"],
+        field: { spirits: spirits(2, 0, 2), nexuses: [{ cardId: "BS31-088", cores: 1 }] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const matTrash = c.A.querySelector("#mat-trash-self.usable")
+      if (!matTrash) throw new Error("#mat-trash-self に .usable 印が付いていない")
+      await clickSel(c.A, "#mat-trash-self", 350)
+      await waitSel(c.A, "#trash-content .trash-summon-btn")
+      const btns = [...c.A.querySelectorAll("#trash-content .trash-summon-btn")].filter(vis)
+      if (btns.length !== 1) throw new Error(`召喚ボタンの数が1ではない: ${btns.length}`)
+      const cardId = btns[0].closest(".trash-card-item")?.querySelector(".card")?.dataset.cardId
+      if (cardId !== "BS31-023") throw new Error(`召喚ボタンの対象が違う: ${cardId}`)
+      if (isMobile(c)) {
+        const h = btns[0].getBoundingClientRect().height
+        if (h < 44) throw new Error(`スマホの召喚ボタンが44px未満: ${Math.round(h)}px`)
+      }
+      c.notes.push("トラッシュ枚数印・召喚対象のみ召喚ボタン表示 OK")
+    },
+  },
+  // F8（BS31-088-2）：ソウルコア必須の支払いでソウルコアを外した状態（支払う／次へボタンが押せない）
+  {
+    id: "soulCorePayRequired", name: "21p ソウルコア必須の支払い（ソウルコアを外すと確定不可）",
+    board: () => ({
+      me: base({
+        reserve: 5,
+        soulCore: "reserve",
+        trashCards: ["BS31-023", "BS01-002"],
+        field: { spirits: spirits(2, 0, 2), nexuses: [{ cardId: "BS31-088", cores: 1 }] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#mat-trash-self", 350)
+      await waitSel(c.A, "#trash-content .trash-summon-btn")
+      await clickSel(c.A, "#trash-content .trash-summon-btn", 400)
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      // 初期状態ではリザーブのソウルコアが選択済みで次へが押せる
+      const chipOn = c.A.querySelector('#choice-options .pay-soul-chip.selected[data-ps="soul-res"]')
+      if (!chipOn) throw new Error("初期状態でソウルコア札が選択されていない")
+      const nextBefore = c.A.querySelector('#choice-options [data-ps="next"]')
+      if (!nextBefore || nextBefore.disabled) throw new Error("ソウルコア選択中に次へボタンが押せない")
+      // ソウルコアを外し、通常コアでコスト満額を埋めてもソウルコア必須で押せないことを確認
+      chipOn.click()
+      await sleep(250)
+      const resPlus = c.A.querySelector('#choice-options [data-ps="res+"]')
+      if (resPlus && !resPlus.disabled) {
+        resPlus.click()
+        await sleep(250)
+      }
+      const nextAfter = c.A.querySelector('#choice-options [data-ps="next"]')
+      if (!nextAfter || !nextAfter.disabled) throw new Error("ソウルコアを外したのに次へボタンが押せてしまう")
+      const warn = c.A.querySelector("#choice-options .pay-soul-slot.warn")
+      if (!warn || !warn.textContent?.includes("ソウルコア")) throw new Error("ソウルコア必須の警告が出ていない")
+      c.notes.push("ソウルコア必須：外すと次へボタン無効＋警告表示 OK")
+    },
+  },
 ]
 
 // ---- 位置の揺れ記録器（毎フレーム getBoundingClientRect と zoom・スクロールバーを記録） ----

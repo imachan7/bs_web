@@ -83,6 +83,7 @@
     "id": "BS31-101-e2",
     "kind": "magic",
     "timing": "flash",
+    "requiresSoulCorePayment": true,
     "action": {
      "type": "if",
      "cond": {
