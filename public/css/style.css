@@ -2822,6 +2822,16 @@ button:active {
     filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
     z-index: 6;
 }
+/* スピリットの印は、Lv・BP・コアの文字とブレイヴに重ならない所へ、カードの向きごとに置く（2026-12-13）。
+   文字は向きに関係なく正位置なので、カードの枠を基準にした1つの位置では、相手・疲労・重疲労で文字に重なった。
+   見た目の位置（自分と相手で点対称）：自分＝Lv の左／相手＝Lv の右、疲労は自分＝左上／相手＝右下、重疲労は自分と相手が入れ替わる */
+.spirit-zone .card.rested:not(.heavy-rested) > .soul-core-badge { bottom: 0; }
+/* スマホは縦向きなら 34px のままで重ならない */
+@media (min-width: 769px) {
+    .spirit-zone .card[data-side="opp"]:not(.rested) > .soul-core-badge,
+    .spirit-zone .card.heavy-rested:not([data-side="opp"]) > .soul-core-badge { bottom: -4px; }
+    .spirit-zone .card.rested:not(.heavy-rested) > .soul-core-badge { left: -3px; }
+}
 /* 支払いUIの[ソウルコア]の使い方3択（使わない/コスト/維持コア）の選択中ボタン */
 #targeting-info button.souluse-selected {
     border: 2px solid var(--accent);
