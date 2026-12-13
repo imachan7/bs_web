@@ -162,11 +162,10 @@ function totalCores(s: GameState, pid: PlayerId): number {
     )
 }
 
-console.log("=== F28 条件1：置くコアの合計はリザーブを超えない（ソウルコアがリザーブ） ===")
+console.log("=== F28 条件1：置くコアの合計はリザーブを超えない ===")
 {
     const s = game("1402-f28-cores")
-    enableSoulCore(s) // リザーブのうち1個がソウルコア
-    s.players.p1.reserve = 3 // 通常2＋ソウル1
+    s.players.p1.reserve = 2
     s.players.p1.hand = ["BS32-071"]
     s.players.p1.trashCards = ["BS32-070"]
     setBurst(s, "p1", "BS32-054")
@@ -176,21 +175,104 @@ console.log("=== F28 条件1：置くコアの合計はリザーブを超えな�
     answer(s, "p1", "手札から選ぶ")
     answerCard(s, "p1", 0)
     answerCard(s, "p1", 0) // 手札が空になったのでトラッシュの候補が直接出る
-    // 1枚目：通常リザーブ2個まで選べる
-    assert((s.pendingChoice?.options ?? []).includes("コア2個（Lv1）"), "1枚目は2個まで選べる")
-    assert(!(s.pendingChoice?.options ?? []).includes("コア3個（Lv1）"), "ソウルコアは置くコアに数えない")
+    // 1枚目：リザーブ2個まで選べる
+    assert(JSON.stringify(s.pendingChoice?.options) === JSON.stringify(["コア0個（Lv1）", "コア1個（Lv1）", "コア2個（Lv1）"]), "1枚目は2個まで選べる")
     answer(s, "p1", "コア2個（Lv1）")
-    // 2枚目：残り0個だけ
-    assert(JSON.stringify(s.pendingChoice?.options) === JSON.stringify(["コア0個（Lv1）"]), "2枚目は0個だけ選べる")
-    answer(s, "p1", "コア0個（Lv1）")
+    // 2枚目は0個しか選べないので、1枚配置と同じく聞かずに配置される
     assert(nexusIds(s, "p1").join(",") === "BS32-071,BS32-070", "手札とトラッシュから2枚配置された")
-    assert(s.players.p1.soulCore?.zone === "reserve", "ソウルコアはリザーブに残る")
+    assert(s.players.p1.field.nexuses[0]?.cores === 2 && s.players.p1.field.nexuses[1]?.cores === 0, "1枚目に2個、2枚目は0個")
     // その後に054自身の召喚（置くコアは場の071から払う）
     answer(s, "p1", "コア1個（Lv1）")
     assert(spiritIds(s, "p1").includes("BS32-054"), "054自身が召喚された")
     assert(totalCores(s, "p1") === coresBefore, "配置と召喚の前後でコア総数は変わらない")
     assert(countCards(s) === cardsBefore, "カード総数は変わらない")
     assert(!s.pendingChoice, "選択待ちは残らない")
+}
+
+console.log("=== F28：リザーブ0個でも場のコアを1枚ずつ置くコアに回せる ===")
+{
+    const s = game("1402-f28-field-cores")
+    const carrier = put(s, "p1", VANILLA, 3)
+    s.players.p1.reserve = 0
+    s.players.p1.hand = ["BS32-071"]
+    s.players.p1.trashCards = ["BS32-070"]
+    setBurst(s, "p1", "BS32-054")
+    const cardsBefore = countCards(s)
+    const coresBefore = totalCores(s, "p1")
+    assert(activateBurstCard(s, "p1", "BS32-054", true), "054のSバーストを発動する")
+    answer(s, "p1", "手札から選ぶ")
+    answerCard(s, "p1", 0)
+    answerCard(s, "p1", 0)
+    answer(s, "p1", "コア1個（Lv1）")
+    answer(s, "p1", "コア1個（Lv1）")
+    assert(nexusIds(s, "p1").join(",") === "BS32-071,BS32-070", "手札とトラッシュから2枚配置された")
+    assert(s.players.p1.field.nexuses.every((n) => n.cores === 1), "場のコアを1個ずつ回した")
+    assert(carrier.cores === 1 && s.players.p1.reserve === 0, "場のスピリットから2個移った")
+    answer(s, "p1", "コア1個（Lv1）")
+    assert(spiritIds(s, "p1").includes("BS32-054"), "054自身が召喚された")
+    assert(totalCores(s, "p1") === coresBefore, "配置と召喚の前後でコア総数は変わらない")
+    assert(countCards(s) === cardsBefore, "カード総数は変わらない")
+    assert(!s.pendingChoice, "選択待ちは残らない")
+}
+
+console.log("=== F28：場にソウルコアがあるときも総数が変わらない ===")
+{
+    const s = game("1402-f28-field-soul")
+    enableSoulCore(s)
+    const carrier = put(s, "p1", VANILLA, 3, true) // 通常3＋ソウル1
+    s.players.p1.reserve = 0
+    s.players.p1.hand = ["BS32-071", "BS32-070"]
+    const coresBefore = totalCores(s, "p1")
+    resolveAction(s, "p1", null, { type: "deployNexus", from: "hand", count: 2, optional: true } as never)
+    answerCard(s, "p1", 0)
+    answerCard(s, "p1", 1)
+    answer(s, "p1", "コア1個（Lv1）")
+    answer(s, "p1", "コア1個（Lv1）")
+    assert(s.players.p1.field.nexuses.every((n) => n.cores === 1), "通常コアを1個ずつ回した")
+    assert(carrier.cores === 2 && s.players.p1.soulCore?.zone === "instance" && s.players.p1.soulCore.instanceId === carrier.instanceId, "ソウルコアは場のスピリットに残る")
+    assert(totalCores(s, "p1") === coresBefore, "コア総数は変わらない")
+    assert(!s.pendingChoice, "選択待ちは残らない")
+}
+
+console.log("=== F28：リザーブのソウルコアは1枚目だけに充て、2枚目で数え直さない ===")
+{
+    const s = game("1402-f28-reserve-soul")
+    enableSoulCore(s)
+    s.players.p1.reserve = 1 // ソウルコアだけ
+    s.players.p1.hand = ["BS32-071", "BS32-070"]
+    const coresBefore = totalCores(s, "p1")
+    resolveAction(s, "p1", null, { type: "deployNexus", from: "hand", count: 2, optional: true } as never)
+    answerCard(s, "p1", 0)
+    answerCard(s, "p1", 1)
+    answer(s, "p1", "コア1個（Lv1）")
+    assert(nexusIds(s, "p1").join(",") === "BS32-071,BS32-070", "2枚目を聞かずに配置まで進む")
+    assert(s.players.p1.field.nexuses[0]?.cores === 1 && s.players.p1.field.nexuses[0]?.soulCoreOn === true, "1枚目にソウルコアが置かれた")
+    assert(s.players.p1.field.nexuses[1]?.cores === 0, "2枚目は0個")
+    assert(s.players.p1.reserve === 0 && totalCores(s, "p1") === coresBefore, "リザーブは負にならずコア総数も変わらない")
+    assert(!s.pendingChoice, "選択待ちは残らない")
+}
+
+console.log("=== F28：配置できなくなった札へ引いたコアはリザーブへ戻る ===")
+{
+    const s = game("1402-f28-refund")
+    s.players.p1.reserve = 8 // 2枚ぶん2個を引いた後の想定
+    s.players.p1.hand = [VANILLA, "BS32-071"]
+    resolveAction(s, "p1", null, {
+        type: "deployNexus",
+        from: "hand",
+        count: 2,
+        optional: true,
+        picked: [
+            { zone: "hand", index: 0, placeCores: 2, coresDrawn: true },
+            { zone: "hand", index: 1 },
+        ],
+        coreAskAt: 1,
+        placeCores: 1,
+    } as never)
+    assert(nexusIds(s, "p1").join(",") === "BS32-071", "配置できる札だけ配置された")
+    assert(s.players.p1.field.nexuses[0]?.cores === 1, "配置された札には引いた1個が置かれた")
+    assert(s.players.p1.reserve === 9, "配置できなかった札へ引いた2個がリザーブへ戻った")
+    assert(s.players.p1.hand.includes(VANILLA), "配置できなかった札は手札に残る")
 }
 
 console.log("=== F28 条件2：配置時効果は全部出た後に選んだ順、選択待ちでも後ろが失われない ===")
@@ -445,6 +527,40 @@ console.log("=== 071-2：ソウルコアの無い相手はアタックにコア1
     s3.phase = "attack"
     s3.players.p2.reserve = 0
     assert(act(s3, "p2", { type: "attack", instanceId: atk3.instanceId }) === null, "ソウルコアを持つアタッカーは払わない")
+}
+
+
+console.log("=== 082-1：相手とのバトルで破壊されたら発動できる ===")
+{
+    const s = game("1402-082-battle")
+    const blocker = put(s, "p1", VANILLA, 1)
+    const attacker = put(s, "p2", VANILLA, 2)
+    setBurst(s, "p1", "BS32-082")
+    assert(act(s, "p1", { type: "endTurn" }) === null, "p1のターンを終了")
+    assert(act(s, "p2", { type: "nextPhase" }) === null, "p2はアタックステップへ")
+    assert(act(s, "p2", { type: "attack", instanceId: attacker.instanceId }) === null, "相手がアタックする")
+    assert(act(s, "p1", { type: "pass" }) === null, "防御側パス（フラッシュ①を閉じる）")
+    assert(act(s, "p2", { type: "pass" }) === null, "攻撃側パス（フラッシュ①終了）")
+    assert(act(s, "p1", { type: "block", instanceId: blocker.instanceId }) === null, "自分のスピリットでブロックする")
+    assert(act(s, "p1", { type: "pass" }) === null, "防御側パス")
+    assert(act(s, "p2", { type: "pass" }) === null, "攻撃側パス（バトル解決）")
+    assert(!spiritIds(s, "p1").includes(VANILLA), "自分のスピリットがバトルで破壊された")
+    assert(s.pendingChoice?.pid === "p1" && (s.pendingChoice.options ?? []).includes("発動する"), "082の発動確認が出る")
+    answer(s, "p1", "発動する")
+    assert(!spiritIds(s, "p2").includes(VANILLA), "コスト6以下の相手スピリット1体を破壊した")
+    skip(s, "p1") // thenPay を断る
+    assert(s.players.p1.burst === null && s.players.p1.trashCards.includes("BS32-082"), "082は発動してトラッシュへ行く")
+}
+
+console.log("=== 082-1 動かない：自分の効果で破壊したときは発動しない ===")
+{
+    const s = game("1402-082-own-effect")
+    put(s, "p1", VANILLA, 1)
+    setBurst(s, "p1", "BS32-082")
+    resolveAction(s, "p1", null, { type: "destroy", side: "own", count: 1 } as never)
+    assert(!spiritIds(s, "p1").includes(VANILLA), "自分のスピリットが自分の効果で破壊された")
+    assert(!s.pendingChoice, "082の発動確認は出ない")
+    assert(s.players.p1.burst === "BS32-082", "082はセットされたまま残る")
 }
 
 console.log("=== 082-2：闘神1体を回復し、このターンの間最大レベルとして扱う ===")

@@ -10,7 +10,7 @@ import { flushSummonBatch } from "../summon"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
-import { normalReserveOf, soulCoreLeavesField } from "../soulCore"
+import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { summonBurstCardFreeHandler } from "./control"
 import { placeDenial, summonDenial } from "../summonGate"
@@ -399,10 +399,10 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
                 ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
                 : action.count ?? 0
             if (limit <= 0) return
-            type Picked = { zone: "hand" | "trash"; index: number; placeCores?: number }
+            type Picked = { zone: "hand" | "trash"; index: number; placeCores?: number; coresDrawn?: true; placeSoulCore?: true }
             const picked: Picked[] = (action.picked ?? []).map((p) => ({ ...p }))
             const baseAction = (): Extract<EffectAction, { type: "deployNexus" }> => {
-                const { countCounter: _countCounter, pendingZone: _pendingZone, deployIndex: _deployIndex, placeCores: _placeCores, coreAskAt: _coreAskAt, asked: _asked, picked: _picked, ...rest } = action
+                const { countCounter: _countCounter, pendingZone: _pendingZone, deployIndex: _deployIndex, placeCores: _placeCores, placeSoulCore: _placeSoulCore, coreAskAt: _coreAskAt, asked: _asked, picked: _picked, ...rest } = action
                 return { ...rest, count: limit, picked: picked.map((p) => ({ ...p })) }
             }
             const collect = (zone: "hand" | "trash"): number[] => {
@@ -414,26 +414,46 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
                 }
                 return idxs
             }
+            const refundDrawn = (entry: Picked): void => {
+                if (entry.coresDrawn !== true || entry.placeCores === undefined) return
+                // ソウルコアぶんはまだリザーブにあり、配置時に placeSoulCoreOnSummoned が引く形にしていたため、
+                // 戻すのは通常コアぶんだけ（合計では引いた placeCores ぶんがリザーブに戻る）
+                player.reserve += entry.placeCores - (entry.placeSoulCore === true ? 1 : 0)
+                delete entry.coresDrawn
+            }
             const deployPicked = (): void => {
-                const entries = picked.flatMap((p) => {
-                    const zoneCards = p.zone === "hand" ? player.hand : player.trashCards
-                    const cardId = zoneCards[p.index]
-                    return cardId !== undefined && isMatch(cardId, p.zone) ? [{ ...p, cardId }] : []
-                })
+                const entries: (Picked & { cardId: string })[] = []
+                for (const entry of picked) {
+                    const zoneCards = entry.zone === "hand" ? player.hand : player.trashCards
+                    const cardId = zoneCards[entry.index]
+                    if (cardId !== undefined && isMatch(cardId, entry.zone)) entries.push({ ...entry, cardId })
+                    else refundDrawn(entry)
+                }
                 if (entries.length === 0) return
-                // 先に全部抜く（位置の大きい方から）。場へ出すのも配置時効果も、その後
+                // 先に全部抜く（位置の大きい方から）。場へ出すのも配置時効果も、その後。
+                // 抜けなかった札は配置せず、引いてあった置くコアをリザーブへ戻す
+                const removed = new Set<(typeof entries)[number]>()
                 for (const zone of ["hand", "trash"] as const) {
-                    const idxs = entries.filter((e) => e.zone === zone).map((e) => e.index).sort((a, b) => b - a)
-                    for (const idx of idxs) {
-                        if (zone === "hand") player.hand.splice(idx, 1)
-                        else takeFromTrash(state, owner, idx, "effect")
+                    const zoneEntries = entries.filter((e) => e.zone === zone).sort((a, b) => b.index - a.index)
+                    for (const entry of zoneEntries) {
+                        if (zone === "hand") {
+                            if (player.hand[entry.index] === entry.cardId) {
+                                player.hand.splice(entry.index, 1)
+                                removed.add(entry)
+                            }
+                        } else if (takeFromTrash(state, owner, entry.index, "effect") === entry.cardId) {
+                            removed.add(entry)
+                        }
+                        if (!removed.has(entry)) refundDrawn(entry)
                     }
                 }
-                const placed = entries.map((e) => {
+                const placed = entries.filter((e) => removed.has(e)).map((e) => {
                     const maintain = e.placeCores ?? summonMinCores(state, owner, getCard(e.cardId))
-                    if (e.placeCores !== undefined) player.reserve -= e.placeCores
+                    // 置くコアを聞いた札は、その場でリザーブから引き済み（coresDrawn）。聞かなかった札は1枚配置と同じ扱い
+                    if (e.placeCores !== undefined && e.coresDrawn !== true) player.reserve -= e.placeCores
                     const inst = createInstance(e.cardId, state.turn, maintain)
                     player.field.nexuses.push(inst)
+                    if (e.placeSoulCore === true && maintain >= 1) placeSoulCoreOnSummoned(player, inst)
                     log(state, `${player.name}は${sourceName}の効果で、${e.zone === "hand" ? "手札" : "トラッシュ"}から${getCard(e.cardId).name}をコストを支払わずに配置した。`)
                     return { inst, fromHand: e.zone === "hand" }
                 })
@@ -458,31 +478,19 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
                 }
                 const zoneCards = entry.zone === "hand" ? player.hand : player.trashCards
                 const cardId = zoneCards[entry.index]
-                if (cardId === undefined) {
-                    deployPicked()
+                if (cardId === undefined || !isMatch(cardId, entry.zone)) {
+                    askCore(at + 1)
                     return
                 }
-                const card = getCard(cardId)
-                const already = picked.slice(0, at).reduce((n, p) => n + (p.placeCores ?? 0), 0)
-                // 全部聞き終わるまでリザーブから減らさないので、上限は「リザーブの通常コア − ここまでに選んだ合計」。
-                // summonCoreOptions の cost に足す形は effectCostPay の need として実際に払ってしまうため使わない
-                const max = Math.max(0, normalReserveOf(player) - already)
-                const min = Math.min(summonMinCores(state, owner, card), max)
-                const options: number[] = []
-                for (let n = min; n <= max; n++) options.push(n)
-                const levelOf = (n: number): number => [...card.levels].sort((a, b) => a.cores - b.cores).filter((l) => l.cores <= n).at(-1)?.level ?? card.levels[0]?.level ?? 1
-                suspend(state, {
-                    pid: owner,
-                    kind: "option",
-                    candidates: [],
-                    prompt: `${card.name}：置くコアの数を選んでください`,
-                    options: options.map((n) => `コア${n}個（Lv${levelOf(n)}）`),
-                    stepper: true,
-                    optional: false,
-                    action: { ...baseAction(), asked: true, coreAskAt: at },
-                    selfInstanceId: state.currentEffectSource?.pid === owner ? state.currentEffectSource.instanceId ?? null : null,
-                    effectCostPay: { pid: owner, need: 0, sourceCardId: cardId, keep: options[0] ?? 0, keepByOption: options, suggestByOption: options.map(() => []), reserveOnly: true },
-                })
+                // 前の札の置くコアにソウルコアを充てた場合、そのぶんは配置までリザーブに残してある。
+                // 次の札の選択肢で同じソウルコアを数えないよう、聞く間だけトラッシュへ退避する
+                const soulReservedForPicked = picked.slice(0, at).some((p) => p.placeSoulCore === true) && soulCoreInReserve(player)
+                if (soulReservedForPicked) moveSoulCore(player, { zone: "trash" })
+                const asked = askSummonCores(state, owner, getCard(cardId), 0, { ...baseAction(), asked: true, coreAskAt: at })
+                if (soulReservedForPicked) moveSoulCore(player, { zone: "reserve" })
+                if (asked) return
+                // 選ぶ余地が無いときは1枚配置と同じく、placeCores を付けずに維持コアで配置する
+                askCore(at + 1)
             }
             const finishSelection = (): void => {
                 if (picked.length === 0) return
@@ -491,7 +499,18 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             }
             if (action.coreAskAt !== undefined) {
                 const entry = picked[action.coreAskAt]
-                if (entry !== undefined && action.placeCores !== undefined) entry.placeCores = action.placeCores
+                if (entry !== undefined && action.placeCores !== undefined && entry.coresDrawn !== true) {
+                    entry.placeCores = action.placeCores
+                    entry.coresDrawn = true
+                    // 場のソウルコアを置くコアに回した答えは placeSoulCore で戻る。リザーブのソウルコアを
+                    // 充てた場合は、通常コアだけでは選んだ数に届かないことで分かる
+                    if (action.placeCores >= 1 && soulCoreInReserve(player) && (action.placeSoulCore === true || action.placeCores > normalReserveOf(player))) {
+                        entry.placeSoulCore = true
+                    }
+                    // 次の1枚は減った後のリザーブで聞く。ソウルコアぶんは配置時に
+                    // placeSoulCoreOnSummoned が引くので、ここでは通常コアぶんだけ引く
+                    player.reserve -= action.placeCores - (entry.placeSoulCore === true ? 1 : 0)
+                }
                 if (action.coreAskAt + 1 < picked.length) askCore(action.coreAskAt + 1)
                 else deployPicked()
                 return

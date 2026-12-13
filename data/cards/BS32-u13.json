@@ -54,7 +54,6 @@
               "from": "hand",
               "alsoFrom": "trash",
               "count": 3,
-              "upTo": true,
               "optional": true
             },
             {
@@ -324,6 +323,7 @@
         "kind": "burst",
         "event": "ownSpiritDestroyed",
         "subjectSide": "own",
+        "byOpponentEffectOnly": true,
         "sBurst": true,
         "thenPay": "flash",
         "action": {
@@ -432,7 +432,6 @@
               "from": "trash",
               "count": 1,
               "countCounter": "lastDestroyedCount",
-              "upTo": true,
               "optional": true
             }
           ]
