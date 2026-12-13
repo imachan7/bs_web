@@ -182,6 +182,11 @@ export function matchesTarget(
         const names = Array.isArray(filter.nameContains) ? filter.nameContains : [filter.nameContains]
         if (!names.some((n) => cardNameContains(inst, n))) return false
     }
+    // カード名の部分一致の否定（BS31-094-2）。配列はいずれも含まない（nameContains の OR の否定）
+    if (filter.nameNotContains !== undefined) {
+        const names = Array.isArray(filter.nameNotContains) ? filter.nameNotContains : [filter.nameNotContains]
+        if (names.some((n) => cardNameContains(inst, n))) return false
+    }
     // 「[カード名]以外の」：完全一致の除外（BS20-X01 Lv2・BS20-054）
     if (filter.nameExcludes !== undefined && filter.nameExcludes.some((n) => cardNameIs(inst, n))) return false
     // 「アタックしている」（BS07桜の妖精オウカ）：現在のバトルのアタッカーだけ。バトル外では対象なし
@@ -238,10 +243,11 @@ function findOnBoard(board: Board, instanceId: string): CardInstance | undefined
 // コストは normalizeFilter（印刷コスト1個）と違い、付与コスト込みの総当たり：「どれかのコスト同士が条件を満たせば一致」
 // （shared/block.ts の旧 costAtMostAttacker・GameEngine の旧 noRestWhenBlockingCost と同じ見方）
 export function resolveSelfRelative(filter: ResolvedTargetFilter, self: CardInstance): ResolvedTargetFilter {
-    const { maxCostAsSelf, sameCostAsSelf, maxLevelAsSelf, ...rest } = filter
+    const { maxCostAsSelf, sameCostAsSelf, costNotSameAsSelf, maxLevelAsSelf, ...rest } = filter
     const out: ResolvedTargetFilter = rest
     if (maxCostAsSelf) out.cost = { ...out.cost, max: Math.max(...instAllCosts(self)) }
     if (sameCostAsSelf) out.cost = { ...out.cost, in: instAllCosts(self) }
+    if (costNotSameAsSelf) out.cost = { ...out.cost, notIn: [...(out.cost?.notIn ?? []), ...instAllCosts(self)] }
     if (maxLevelAsSelf) out.level = Array.from({ length: currentLevel(self).level }, (_, i) => i + 1)
     return out
 }
