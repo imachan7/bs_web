@@ -368,7 +368,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
             const lv = currentLevel(s).level
             for (const e of card(s.cardId).effects) {
                 if (e.kind !== "destroyBpThresholdBonus" || !entryActive(board, pid, s, e, lv)) continue
-                if (e.forUltimate ? srcKind === "ultimate" && numeric : srcKind === "spirit") filter.maxBp += e.amount
+                if (e.sourceTypes !== undefined ? e.sourceTypes.includes(srcKind) && numeric : e.forUltimate ? srcKind === "ultimate" && numeric : srcKind === "spirit") filter.maxBp += e.amount
             }
         }
         // uTriggerDestroyBpBonus（期間つき。SJ14-27-3）も同じ条件で足す

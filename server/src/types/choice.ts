@@ -458,7 +458,7 @@ export interface PendingChoice {
         // card＝activateBurstCard を確認済みで呼び直す
         burstPid: PlayerId
         cardId: string
-        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; ignoreCondition: boolean }
+        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; ignoreCondition: boolean; via?: "kido" }
     }
     burstNegateChecked?: true
     burstThenPay?: {
@@ -523,6 +523,7 @@ export type ResumeFrame =
           // 積み忘れで実バグ4件を出して作られたものなので穴を開けず、消化時に無効化する
           requiresPendingDestructionOf?: string
           groupOnce?: string // 同時破壊につき1回の項目（destroyGroup.used の鍵）。解決する時点で消費し、使用済みなら空振りする
+          requiresSourceAtLevels?: { instanceId: string; levels: number[] } // 起導の後続（「そのバースト発動後、〜」）。解決する時点で発生源が場にいて（消滅・破壊の待機中は不可。Q952）現在のLvが levels に入っていなければ空振りさせる（Q954）
           requiresRestStateOf?: { instanceId: string; rested: boolean } // 『疲労したとき』『回復したとき』の続き。解決する時点でこの個体の疲労状態が rested と違えば空振りさせる（公式Q230。#537・#567）
           requiresReturnWaitingOf?: string // 「手札に戻るとき／戻ったとき」の続き。解決する時点でこのカードが戻す待機でなければ空振りさせる（破壊されて待機が変わった。PENDING_STATE §3 C4）
           requiresVanishWaitingOf?: string // 同時消滅の続き。解決する時点でこの消滅の出来事（vanishEvent）の消滅待機が1体でも残っていなければ空振りさせる（CONFIRMED_RULES 2026-11-26。BS30-013-1）。バッチの後に解決する遅らせた誘発（COST_PAYMENT hold。BS27-071 ジュデッカ）には付けない（遅らせる側が skipVanishGuard で明示する）

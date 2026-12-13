@@ -691,6 +691,64 @@ function checkTimedCounters(cardId: string, node: unknown, add: (cardId: string,
     for (const v of Object.values(obj)) checkTimedCounters(cardId, v, add)
 }
 
+
+// 起導（BS32）の検査。
+// - via:"kido" はセット中のSバーストを発動させる形（from:"set"）だけ。then を持つときは
+//   thenLevels（後続が発揮できる発生源のLv）がエントリの levels と一致すること（Q952・Q954）。
+// - if の条件 burstActivatedVia は、バースト効果の解決前に withBurstActivatedVia が降りる範囲
+//   （burst エントリの action の sequence／simultaneous／if／chooseActionMode の中）だけに書ける。
+//   範囲外（pay の then 等）に書くと起導で発動しても黙って偽になるので落とす
+function checkKidoEffects(c: CardData, add: (cardId: string, message: string) => void): void {
+    for (const e of c.effects as { id?: string; kind?: string; levels?: unknown; action?: unknown }[]) {
+        const walkActivate = (node: unknown): void => {
+            if (!node || typeof node !== "object") return
+            if (Array.isArray(node)) { for (const x of node) walkActivate(x); return }
+            const obj = node as Record<string, unknown>
+            if (obj["type"] === "activateBurstIgnoringCondition" && ("via" in obj || "thenLevels" in obj)) {
+                if (obj["via"] !== "kido") add(c.cardId, `${e.id ?? e.kind} の activateBurstIgnoringCondition に thenLevels があるのに via:"kido" が無い`)
+                if (obj["from"] !== "set") add(c.cardId, `${e.id ?? e.kind} の via:"kido" は from:"set" だけ（セット中のSバーストだけ発動できる。Q950）`)
+                if ("then" in obj) {
+                    const levels = Array.isArray(e.levels) ? e.levels : null
+                    const thenLevels = obj["thenLevels"]
+                    if (!Array.isArray(thenLevels) || levels === null || thenLevels.length !== levels.length || thenLevels.some((lv, i) => lv !== levels[i])) {
+                        add(c.cardId, `${e.id ?? e.kind} の thenLevels がエントリの levels と一致しない（後続「そのバースト発動後、〜」の発生源判定。Q952・Q954）`)
+                    }
+                } else if ("thenLevels" in obj) {
+                    add(c.cardId, `${e.id ?? e.kind} の activateBurstIgnoringCondition に then が無いのに thenLevels がある`)
+                }
+            }
+            for (const v of Object.values(obj)) walkActivate(v)
+        }
+        walkActivate(e)
+        const walkVia = (node: unknown, allowed: boolean): void => {
+            if (!node || typeof node !== "object") return
+            if (Array.isArray(node)) { for (const x of node) walkVia(x, allowed); return }
+            const obj = node as Record<string, unknown>
+            if ("burstActivatedVia" in obj && !allowed) {
+                add(c.cardId, `${e.id ?? e.kind} の burstActivatedVia が withBurstActivatedVia の降りる範囲の外にある（burst の action の sequence／simultaneous／if／chooseActionMode の中だけ。範囲外は黙って偽になる）`)
+            }
+            for (const [key, value] of Object.entries(obj)) {
+                let child = false
+                if (!allowed) {
+                    child = e.kind === "burst" && obj === (e as unknown) && key === "action"
+                } else if (obj["type"] === "sequence" || obj["type"] === "simultaneous") {
+                    child = key === "actions"
+                } else if (obj["type"] === "if") {
+                    child = key === "cond" || key === "then" || key === "else"
+                } else if (obj["type"] === "chooseActionMode") {
+                    child = key === "modes"
+                } else if (typeof obj["label"] === "string" && Array.isArray(obj["actions"])) {
+                    child = key === "actions"
+                } else if ("allOf" in obj || "anyOf" in obj) {
+                    child = key === "allOf" || key === "anyOf"
+                }
+                walkVia(value, child)
+            }
+        }
+        walkVia(e, false)
+    }
+}
+
 export function validateCards(cards: CardData[]): ValidationIssue[] {
     const issues: ValidationIssue[] = []
     const add = (cardId: string, message: string): void => {
@@ -909,6 +967,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
 
         // --- costMod mode:"set"（コスト置換）の検査 ---
         checkCostSetEffects(c, add)
+        checkKidoEffects(c, add)
 
         // --- TargetFilter（旧フィールド残存・未知の軸・無視される軸）の検査 ---
         checkTargetFilters(id, actions, add)

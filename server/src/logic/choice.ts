@@ -56,7 +56,7 @@ import { doSummonFromTegamoto } from "./tegamotoSummon"
 import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit, revertActivatedUse } from "./GameEngine"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { newRecordScope } from "./record"
-import { levelStillMet } from "./levelRecheck"
+import { levelStillMet, sourceAtLevels } from "./levelRecheck"
 
 // 選択を「やめた」ときに、「ターンに1回」を巻き戻す
 // （起動能力＝PendingChoice.revertActivated／誘発＝revertTriggered。2026-09-16）
@@ -226,7 +226,7 @@ function resolveChoiceInner(
             return finishChoiceResolution(state, pending.pid)
         }
         if (info.resume.kind === "card") {
-            activateBurstCard(state, info.burstPid, info.cardId, info.resume.ignoreCondition, true)
+            activateBurstCard(state, info.burstPid, info.cardId, info.resume.ignoreCondition, true, info.resume.via)
             if (state.winner) return null
             return finishChoiceResolution(state, pending.pid)
         }
@@ -1023,6 +1023,7 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     // 解決の時点で「今バッチの中か」を state から読んで切り替えてはいけない（設計の3原則の3）
     if (frame.requiresVanishWaitingOf !== undefined && !vanishWaitingHolds(state, { vanishEvent: frame.requiresVanishWaitingOf })) return
     if (frame.levelRecheck !== undefined && !levelStillMet(state, frame.levelRecheck)) return
+    if (frame.requiresSourceAtLevels !== undefined && !sourceAtLevels(state, frame.requiresSourceAtLevels)) return
     if (frame.onceClaim !== undefined) {
         const src = findInstanceAnywhere(state, frame.onceClaim.instanceId)
         const eff = src && getCard(src.cardId).effects.find((x) => x.id === frame.onceClaim!.effectId)

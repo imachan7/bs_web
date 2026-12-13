@@ -41,6 +41,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     awaken: { id: "awaken", label: "覚醒" },
     superAwaken: { id: "superAwaken", label: "超覚醒" },
     clash: { id: "clash", label: "激突" },
+    kido: { id: "kido", label: "起導" },
     renjin: { id: "renjin", label: "連刃" },
     armor: { id: "armor", label: "装甲" },
     heavyArmor: { id: "heavyArmor", label: "重装甲" },

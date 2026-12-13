@@ -453,6 +453,8 @@ export function destroyAllTargetList(ctx: ActionCtx, action: AllTargetsSpec): { 
         if (areaFilter.maxBp !== undefined && typeof action.filter?.maxBp === "number") {
             const kyoka = kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
             if (kyoka > 0) areaFilter.maxBp += kyoka
+            // destroyBpThresholdBonus も「すべて破壊」の数値の上限に乗る（BS32 F1。Q22378 の文面どおり）
+            areaFilter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, true)
         }
         const oppTargets = action.side === "own" ? [] : fieldCandidates(state.players[opp], areaFilter)
             .filter(
@@ -960,7 +962,9 @@ function budgetOf(state: GameState, owner: PlayerId, self: CardInstance | null, 
     }
     // 【強化】（赤）は数値で書かれた予算だけに足す（counter・BP合計参照は除く：Q756）
     const kyoka = b.by === "bp" && b.counter === undefined && b.amount !== undefined ? kyokaBonus(state, owner, "bpDestroy", srcType) * 1000 : 0
-    return (b.counter !== undefined ? countedAmount(state, owner, self, b.amount ?? 1, b.counter, srcType) : (b.amount ?? 0)) + kyoka
+    // destroyBpThresholdBonus も BP合計の数値の予算に乗る（BS32 F1。Q22378・Q22381）
+    const threshold = b.by === "bp" && b.counter === undefined && b.amount !== undefined ? destroyBpThresholdBonusFor(state, owner, srcType, true) : 0
+    return (b.counter !== undefined ? countedAmount(state, owner, self, b.amount ?? 1, b.counter, srcType) : (b.amount ?? 0)) + kyoka + threshold
 }
 
 // pay の払える判定：予算に収まる相手のスピリットが1体以上いるか
