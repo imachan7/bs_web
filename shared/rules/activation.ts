@@ -591,9 +591,9 @@ export function directAttackFilter(
 // サーバー側は server/src/logic/GameState.ts の re-export 経由で使う
 // 効果で手札から召喚するとき、通常の召喚コスト（維持コア・ボイドの通行料込み）をリザーブとフィールドのコアで払えるか。paid＝払ったものとして扱うコスト
 // fieldCores：払いに使える場のコアの数（コアの下限を除く。#743）。サーバーは coreGate.ts の costSpendableField を渡す。省略時は GameView.costSpendable で数える
-export function handSummonCostPayable(board: Board, pid: PlayerId, cardData: CardData, paid = 0, fieldCores = viewCostSpendableField(board, pid)): boolean {
+export function handSummonCostPayable(board: Board, pid: PlayerId, cardData: CardData, paid = 0, fieldCores = viewCostSpendableField(board, pid), fullReduction = false): boolean {
     const p = board.players[pid]
-    return p.reserve + fieldCores >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData) - paid) + summonVoidToll(board, cardData)
+    return p.reserve + fieldCores >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction) - paid) + summonVoidToll(board, cardData)
 }
 
 // 画面側の「払いに使える場のコアの数」。サーバーが GameView.costSpendable で渡す（下限の判定はサーバーにしか無い）。無ければ全部を数える

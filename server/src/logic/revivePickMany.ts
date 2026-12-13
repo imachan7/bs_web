@@ -3,7 +3,7 @@
 import { canDiscardHand } from "../../../shared/rules"
 import type { CardInstance, DestroyContext, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { findInstanceAnywhere, getCard, log, suspend, findBattler } from "./GameState"
-import { collectPickManyEntries } from "./revive"
+import { canPayOpponentMillCount, collectPickManyEntries, payOpponentMillCount } from "./revive"
 
 type Target = { pid: PlayerId; instanceId: string; context?: DestroyContext }
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
@@ -50,6 +50,14 @@ function nextOffer(state: GameState, targets: Target[], context?: DestroyContext
         const source = findInstanceAnywhere(state, row.sourceId)
         const effect = source ? getCard(source.cardId).effects.find((x): x is ReviveEffect => x.kind === "reviveOnDestroy" && x.id === row.effectId) : undefined
         if (!source || !effect) continue
+        if (effect.reviveGroupAll) {
+            const n = effect.cost?.opponentMillCount
+            if (n !== undefined && !canPayOpponentMillCount(state, row.pid, n, getCard(source.cardId).type)) {
+                group.pickMany[key] = []
+                continue
+            }
+            return { pid: row.pid, source, effect, candidates: row.candidates, handIdx: [] }
+        }
         const handIdx = handIndices(state, row.pid, effect)
         if (handIdx.length === 0) {
             group.pickMany[key] = []
@@ -106,12 +114,36 @@ function suspendCards(state: GameState, offer: Offer, bodies: string[], chosen: 
     })
 }
 
+function suspendGroupConfirm(state: GameState, offer: Offer, context?: DestroyContext): void {
+    suspend(state, {
+        pid: offer.pid,
+        kind: "option",
+        prompt: `${getCard(offer.source.cardId).name}：同時に破壊される${offer.candidates.length}体をフィールドに残しますか？`,
+        candidates: offer.candidates,
+        options: ["残す", "残さない"],
+        optional: false,
+        revivePickMany: { pid: offer.pid, sourceInstanceId: offer.source.instanceId, effectId: offer.effect.id, phase: "confirm", ...(context ? { context } : {}) },
+        action: { type: "noop" },
+        selfInstanceId: offer.source.instanceId,
+    })
+}
+
 // 選択待ちを立てたら true（呼び出し元は destroyBatch フレームを積んで止まる）。
 // 非対話は、候補の先頭から可能な限りの体数を選び、手札の該当カードは末尾から破棄する（簡略化）
 export function askNextPickMany(state: GameState, targets: Target[], context?: DestroyContext): boolean {
     for (;;) {
         const offer = nextOffer(state, targets, context)
         if (!offer) return false
+        if (offer.effect.reviveGroupAll) {
+            if (state.interactiveTargets) {
+                suspendGroupConfirm(state, offer, context)
+                return true
+            }
+            const n = offer.effect.cost?.opponentMillCount
+            const ok = n === undefined || payOpponentMillCount(state, offer.pid, n, getCard(offer.source.cardId).type)
+            record(state, offer, ok ? offer.candidates : [])
+            continue
+        }
         if (state.interactiveTargets) {
             suspendBodies(state, offer, [], context)
             return true
@@ -123,13 +155,26 @@ export function askNextPickMany(state: GameState, targets: Target[], context?: D
 }
 
 // 選択待ちへの応答。選択中はエラーなら選択待ちを残し、確定したら次の発生源へ進む（無ければ破壊バッチの再開に任せる）
-export function resolveRevivePickMany(state: GameState, pending: PendingChoice, instanceId?: string, cardIndex?: number): string | null {
+export function resolveRevivePickMany(state: GameState, pending: PendingChoice, instanceId?: string, cardIndex?: number, option?: string): string | null {
     const info = pending.revivePickMany!
     const source = findInstanceAnywhere(state, info.sourceInstanceId)
     const effect = source ? getCard(source.cardId).effects.find((x): x is ReviveEffect => x.kind === "reviveOnDestroy" && x.id === info.effectId) : undefined
     const max = pending.counter?.max ?? 0
     if (!source || !effect) return "選択できません"
     const offer: Offer = { pid: info.pid, source, effect, candidates: pending.candidates, handIdx: handIndices(state, info.pid, effect) }
+
+    if (info.phase === "confirm") {
+        if (option !== "残す" && option !== "残さない") return "選択できない候補です"
+        state.pendingChoice = null
+        if (option === "残す") {
+            const n = effect.cost?.opponentMillCount
+            const ok = n === undefined || payOpponentMillCount(state, info.pid, n, getCard(source.cardId).type)
+            record(state, offer, ok ? pending.candidates : [])
+        } else {
+            record(state, offer, [])
+        }
+        return proceed(state)
+    }
 
     if (info.phase === "bodies") {
         const chosen = pending.selectedIds ?? []

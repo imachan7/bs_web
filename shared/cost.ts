@@ -933,7 +933,7 @@ function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData
 // kind:"symbolWhenSummoning"（26系RDB01-030「自分がコスト7以上で【イエローライズ】を持つスピリットカードを召喚する時、
 // このスピリットに黄シンボル1つを追加する」）。召喚するカードによって変わるので、盤面のシンボルでなく軽減計算で足す
 // 召喚するカードに対して有効な symbolWhenSummoning エントリ（件数は count×追加先の数）
-function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData): { color: Color | "summoned" | Color[]; n: number }[] {
+function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData, fromHand = true): { color: Color | "summoned" | Color[]; n: number }[] {
     const out: { color: Color | "summoned" | Color[]; n: number }[] = []
     if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") return out
     // BS29-070【スピリットソウル】無効化（suppressSpiritSoul）：両陣営の発生源を見て、有効な上限の最大値を取る。
@@ -951,6 +951,7 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
             if (effect.kind !== "symbolWhenSummoning") continue
             if (suppressMax !== undefined && card(source.cardId).type === "spirit" && instBaseCost(source) <= suppressMax) continue
             if (!entryActive(board, pid, source, effect, level)) continue
+            if (effect.fromHandOnly && !fromHand) continue
             if (effect.ownMainStepOnly && (board.phase !== "main" || board.turnPlayer !== pid)) continue
             if (effect.team !== undefined && !cardHasTeam(cardData, effect.team)) continue
             if (effect.minCost !== undefined && cardData.cost < effect.minCost) continue
@@ -971,15 +972,15 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
     return out
 }
 
-function summoningSymbolBonus(board: Board, pid: PlayerId, cardData: CardData, color: Color): number {
-    return activeSummoningSymbolEffects(board, pid, cardData).reduce((n, e) => (e.color === color ? n + e.n : n), 0)
+function summoningSymbolBonus(board: Board, pid: PlayerId, cardData: CardData, color: Color, fromHand = true): number {
+    return activeSummoningSymbolEffects(board, pid, cardData, fromHand).reduce((n, e) => (e.color === color ? n + e.n : n), 0)
 }
 
 // color:"summoned"：追加するシンボル1つ1つが、召喚するカードの色のどれとしても数えられる（多色でも総数は増えない。SD24-007・2026-11-29 ユーザー確認）
 // color:Color[]：追加するシンボル1つが、配列のどれか1色として使える（Q5060。BS28-037）。1つのユニットは赤か黄のどちらか1色にだけ使う
-function summonedColorUnits(board: Board, pid: PlayerId, cardData: CardData): SymbolMark[][] {
+function summonedColorUnits(board: Board, pid: PlayerId, cardData: CardData, fromHand = true): SymbolMark[][] {
     const units: SymbolMark[][] = []
-    for (const e of activeSummoningSymbolEffects(board, pid, cardData)) {
+    for (const e of activeSummoningSymbolEffects(board, pid, cardData, fromHand)) {
         if (e.color === "summoned") for (let i = 0; i < e.n; i++) units.push([...cardData.colors])
         else if (Array.isArray(e.color)) for (let i = 0; i < e.n; i++) units.push([...e.color])
     }
@@ -1084,17 +1085,18 @@ export function effectiveCost(
             const alsoEntries = fromHand ? reductionAlsoColors(board, pid, cardData) : []
             const alsoColors: (Color | "ultimate")[] = alsoEntries.map((e) => e.color)
             // 極の枠は極シンボルだけで埋まる（トラッシュ・《継召》・シンボルを足す効果は色のシンボルだけ）
+            const fromHandExact = fromHand && origin === undefined
             const haveOf = (color: SymbolMark): number =>
                 color === "ultimate" ? countSymbols(board.players[pid], [color], true, true, cardData) :
                 countSymbols(board.players[pid], [color], true, true, cardData) +
                 (withTrash ? countTrashSymbols(board.players[pid], [color]) : 0) +
                 // 《継召》：除外したカードのシンボルのうち、この色に一致するものだけ軽減に加算する
                 exReductionSymbols.filter((c) => c === color).length +
-                summoningSymbolBonus(board, pid, cardData, color)
+                summoningSymbolBonus(board, pid, cardData, color, fromHandExact)
             if (fullReduction) {
                 reduction += reductionColors.length
             } else {
-                const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], true, cardData), ...summonedColorUnits(board, pid, cardData)]
+                const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], true, cardData), ...summonedColorUnits(board, pid, cardData, fromHandExact)]
                 for (const color of new Set([...reductionColors, ...alsoColors])) {
                     // cap（BS25-064）：この色のシンボルで満たせるのは cap つまで（発生源の数が上限）
                     const cap = alsoEntries.find((e) => e.color === color && e.cap !== undefined)?.cap

@@ -186,7 +186,7 @@ export interface PendingChoice {
         pid: PlayerId
         sourceInstanceId: string
         effectId: string
-        phase: "bodies" | "cards"
+        phase: "bodies" | "cards" | "confirm"
         chosenIds?: string[]
         context?: DestroyContext
     }
