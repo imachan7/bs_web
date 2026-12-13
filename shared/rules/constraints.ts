@@ -32,7 +32,7 @@ import { rensaIgnoresCondition } from "./rensa"
 import { continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
 import { handSizeOf, instanceSymbolCount } from "./symbols"
 import { ownFieldSymbolColors } from "../cost"
-import { cardNameContains, instMatchesCostFilter, matchesTarget } from "./targetFilter"
+import { cardNameContains, instMatchesCostFilter, matchesTarget, resolveSelfRelative } from "./targetFilter"
 import { lifeGuardBounds } from "./lifeGuard"
 import { uTriggerHittingNow } from "./uTrigger"
 
@@ -1748,6 +1748,75 @@ export function mustAttackOnceBlocksEnd(board: Board, pid: PlayerId, canDeclare:
     return true
 }
 
+// ブロッカー側の「ブロックできない」理由（無ければ null）。canBlock（shared/block.ts）の前半。
+// アタッカー側の「ブロックされない」（unblockableReason）は含まない。指定アタックの指定可否
+// （Q320：ブロックできないスピリットは指定できない）もここを通す。
+// mustBeAttackTargets からも読むため shared/block.ts ではなくこちらに置く（import の循環回避）
+export function cantBlockReason(
+    board: Board,
+    blockerPid: PlayerId,
+    blockerInst: CardInstance,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+    opts?: { ignoreRested?: boolean },
+): string | null {
+    // ブロッカー側の制約（cantBlock / cantBlockLowerBp）。
+    // バーストファイアで無効化されている場合はこれらのチェックをスキップする
+    const blockerConstraints = activeConstraints(board, blockerPid, blockerInst)
+    if (blockerInst.isRested && !opts?.ignoreRested) {
+        const canBlockRested =
+            blockerConstraints.some((c) => {
+                if (c.type !== "canBlockWhileRested") return false
+                if (c.filter === undefined) return true
+                // 「自身のコスト以下」などの self はブロッカー（P063）
+                return attackerInst !== undefined && matchesTarget(board, attackerPid, attackerInst, resolveSelfRelative(c.filter, blockerInst), blockerInst.instanceId)
+            }) || canBlockWhileRestedThisTurn(board, blockerPid, blockerInst)
+        if (!canBlockRested) return "疲労しているためブロックできません"
+    }
+    // 期間つき効果でブロックできない（1体指定・「すべて」とも）。
+    // 効果で直接掛けたものなので blockConstraintNegatedThisTurn（制約の無効化）では消えない
+    if (cantActByTimed(board, blockerInst, "block")) {
+        return "このスピリットは効果によりブロックできません"
+    }
+    if (instCantBlockByCost(board, blockerInst)) {
+        return "このスピリットはコストによりブロックできません"
+    }
+    if (!blockerInst.blockConstraintNegatedThisTurn) {
+        if (blockerConstraints.some((c) => c.type === "cantBlock")) {
+            return "このスピリットはブロックできません"
+        }
+        if (
+            attackerInst &&
+            blockerConstraints.some((c) => c.type === "cantBlockLowerBp") &&
+            effectiveBp(board, attackerPid, attackerInst) < effectiveBp(board, blockerPid, blockerInst)
+        ) {
+            return "BPの低いスピリットはブロックできません"
+        }
+    }
+    return null
+}
+
+// このアタッカーをこの個体でブロックするのに支払いが要るか（Q330：支払いが要るブロックでは
+// 指定アタックできない）。期間つき blockCost と制約 blockPayCost・blockReserveToTrash・
+// blockExhaustSpirit を見る。ブロックする側の種類で変わるもの（lifeCoreToReserve の
+// ultimateOnly＝BS26-016 はアルティメットでブロックするときだけ）は、その個体に掛かるときだけ数える
+// （validateBlock・finishBlockDeclaration の絞り込みと同じ）。blockRequiresCount は支払いではないので見ない
+export function blockPaymentRequired(
+    board: Board,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance,
+    blockerInst: CardInstance,
+): boolean {
+    for (const c of timedContentsOn(board, attackerInst)) {
+        if (c.type !== "blockCost") continue
+        if (c.cost === "lifeCoreToReserve" && c.ultimateOnly && card(blockerInst.cardId).type !== "ultimate") continue
+        return true
+    }
+    return activeConstraints(board, attackerPid, attackerInst).some(
+        (c) => c.type === "blockPayCost" || c.type === "blockReserveToTrash" || c.type === "blockExhaustSpirit",
+    )
+}
+
 // constraint "mustBeAttackTarget"：attacker に効いている指定先と、その制約の組。
 // アタッカーの絞り込みは書かれた軸だけを見る（BS18-035 はコスト下限のみ、BS31-048-3 はBP上限＋スピリットのみ）
 function mustBeAttackTargets(
@@ -1759,6 +1828,11 @@ function mustBeAttackTargets(
     const attackerKind = card(attacker.cardId).type === "ultimate" ? "ultimate" : "spirit"
     const out: { source: CardInstance; constraint: Extract<ConstraintDef, { type: "mustBeAttackTarget" }> }[] = []
     for (const s of board.players[opp].field.spirits) {
+        // 発生源がブロックできない／ブロックに支払いが要って指定できない間は、その縛りを数えない
+        // （Q5308：ブロックできなくしたらアタックしなくてもよくなる。Q320・Q330 で指定できない
+        // 指定先を縛りに残すと、指定も通常のアタックもできない詰みになる。疲労は理由にしない）
+        if (cantBlockReason(board, opp, s, attackerPid, attacker, { ignoreRested: true }) !== null) continue
+        if (blockPaymentRequired(board, attackerPid, attacker, s)) continue
         // アタッカーに向けた効果なので、アタッカーの装甲などで防げる（バッファロング・ビル。Q683 の指定アタックと同じ形）
         if (!continuousEffectReaches(board, attackerPid, attacker, { pid: opp, type: card(s.cardId).type, colors: instColors(s), instanceId: s.instanceId })) continue
         for (const c of activeConstraints(board, opp, s)) {
@@ -1778,23 +1852,17 @@ export function mustBeAttackTargetIds(board: Board, attackerPid: PlayerId, attac
 }
 
 // mustBeAttackTarget の mandatoryAttack（BS31-048-3）：「可能ならアタックしなければならない」指定先。
-// 発生源がブロックできない状態（cantBlock 制約・期間つき cantBlock）の間は強制が解ける（Q5308）ので除く。
-// 指定アタック自体の縛り（mustBeAttackTargetIds）は変えない。maxBp は指定アタック無効化の判定用（Q5309）
+// 発生源がブロックできない／ブロックに支払いが要って指定できない間は強制が解ける（Q5308）のは
+// mustBeAttackTargets 側で除いてある。maxBp は指定アタック無効化の判定用（Q5309）
 export function mandatoryAttackTargets(
     board: Board,
     attackerPid: PlayerId,
     attacker: CardInstance,
 ): { instanceId: string; maxBp?: number }[] {
-    const opp: PlayerId = attackerPid === "p1" ? "p2" : "p1"
     const out: { instanceId: string; maxBp?: number }[] = []
     for (const t of mustBeAttackTargets(board, attackerPid, attacker)) {
         if (t.constraint.mandatoryAttack !== true) continue
-        const source = t.source
-        const cantBlock =
-            cantActByTimed(board, source, "block") ||
-            (!source.blockConstraintNegatedThisTurn && activeConstraints(board, opp, source).some((c) => c.type === "cantBlock"))
-        if (cantBlock) continue
-        out.push({ instanceId: source.instanceId, ...(t.constraint.attackerMaxBp !== undefined ? { maxBp: t.constraint.attackerMaxBp } : {}) })
+        out.push({ instanceId: t.source.instanceId, ...(t.constraint.attackerMaxBp !== undefined ? { maxBp: t.constraint.attackerMaxBp } : {}) })
     }
     return out
 }
