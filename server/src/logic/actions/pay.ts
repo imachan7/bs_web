@@ -33,12 +33,13 @@ import { gatherPayable } from "./placeCoresGather"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "../summon"
 import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./moveCards"
+import { moveSoulCoreFromFilterOk } from "./soulCoreEffects"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { braveCombineOntoSelfCandidates } from "../../../../shared/rules/activation"
 import { normalReserveOf } from "../soulCore"
-import { bofuCountFor, findSpiritAny, millCapBonusFor } from "../EffectModules"
-import { pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice } from "../targeting"
+import { bofuCountFor, countEffectCounter, findSpiritAny, millCapBonusFor } from "../EffectModules"
+import { pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, targetableSpirits } from "../targeting"
 import { countedAmount } from "../counted"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { newRecordScope, withMovedProbe } from "../record"
@@ -78,7 +79,7 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
 // 判定表に載っている type だけが pay の cost/then に書ける（scripts/validate-cards.ts が突き合わせる）
 export const PAYABLE_TYPES = [
     "draw", "discard", "setBurstFromHand", "timedEffect",
-    "destroy", "return", "removeCores", "refresh",
+    "bpMinus", "destroy", "return", "removeCores", "refresh",
     "exhaust",
     "placeCores", "summon",
     "moveCards", "destroyBlockerAfterBattle",
@@ -276,6 +277,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "moveSoulCore") return false
         const player = state.players[owner]
         if (!moveSoulCoreAllowed(player.soulCore, action.from, action.to, self?.instanceId, self)) return false
+        if (!moveSoulCoreFromFilterOk(state, owner, self, action.fromFilter)) return false
         if (action.to !== "instance") return true
         // 行き先の個体が1体でもあること（ハンドラの候補と同じ。既に載っている個体は除く）
         const soul = player.soulCore
@@ -319,6 +321,21 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             ? fieldCandidates(state.players[pid], filter).filter((s) => matchesTarget(state, pid, s, filter, self?.instanceId)).length
             : pickEnemyCandidates(state, pid, Infinity, (s) => matchesTarget(state, pid, s, filter, self?.instanceId), srcColors, srcType, "other", filter).length), 0)
         return found >= need
+    },
+    bpMinus: (state, owner, self, action, srcColors, srcType) => {
+        if (action.type !== "bpMinus") return false
+        const opp = opponentOf(owner)
+        const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
+        if (filter.kinds === undefined) {
+            const alsoKinds = grantedTargetKinds(state, owner, self)
+            if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
+        }
+        if (action.all) {
+            return targetableSpirits(state, opp, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), filter).length > 0
+        }
+        const need = action.countCounter !== undefined ? countEffectCounter(state, owner, self, action.countCounter, srcType) : (action.count ?? 1)
+        if (need <= 0) return false
+        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter).length >= need
     },
     destroy: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "destroy") return false

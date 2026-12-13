@@ -5,14 +5,35 @@
 // soulCorePlaced の出来事（部品 G）とコア増加の誘発を通し、個体から取ったときは
 // コア減少の誘発と、維持コアを下回ったときの消滅を通す。
 import type { ActionRegistry, ActionHandler } from "./types"
-import type { CardInstance, ResolvedTargetFilter } from "../../type"
-import { findNexus, findSpirit, getCard, log } from "../GameState"
+import type { CardInstance, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
+import { findBattler, findNexus, findSpirit, getCard, log } from "../GameState"
 import { matchesTarget } from "../../../../shared/rules"
 import { requestChoice } from "../targeting"
 import { checkExhaustOnCoreChange } from "../state/exhaust"
 import { moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { destroySpirit } from "../removal"
+
+// fromFilter 指定時、[ソウルコア]が載っている場の個体が条件を満たすかを見る（ULTIMATE_PLAN B1: kinds 未指定はスピリットのみ）
+export function moveSoulCoreFromFilterOk(
+    state: GameState,
+    owner: PlayerId,
+    self: CardInstance | null,
+    fromFilter: TargetFilter | undefined,
+): boolean {
+    if (!fromFilter) return true
+    const player = state.players[owner]
+    const soul = player.soulCore
+    if (soul === null || soul.zone !== "instance") return false
+    const resolved = fromFilter as unknown as ResolvedTargetFilter
+    const pool: CardInstance[] = [
+        ...player.field.spirits,
+        ...(resolved.kinds?.includes("ultimate") ? player.field.ultimates : []),
+    ]
+    const fromInst = pool.find((inst) => inst.instanceId === soul.instanceId)
+    if (!fromInst) return false
+    return matchesTarget(state, owner, fromInst, resolved, self?.instanceId)
+}
 
 const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
@@ -26,12 +47,12 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
     }
     const player = state.players[owner]
     const soul = player.soulCore
-    if (!moveSoulCoreAllowed(soul, action.from, action.to, self?.instanceId, self)) {
+    if (!moveSoulCoreAllowed(soul, action.from, action.to, self?.instanceId, self) || !moveSoulCoreFromFilterOk(state, owner, self, action.fromFilter)) {
         log(state, `${sourceName}：移せる[ソウルコア]がなかった。`)
         return
     }
     const fromInst =
-        soul!.zone === "instance" ? (findSpirit(player, soul!.instanceId) ?? findNexus(player, soul!.instanceId)) : undefined
+        soul!.zone === "instance" ? (findBattler(player, soul!.instanceId) ?? findNexus(player, soul!.instanceId)) : undefined
     const afterLeave = (): void => {
         if (!fromInst) return
         checkExhaustOnCoreChange(state, owner, fromInst, { viaEffect: true, isRemoval: true })

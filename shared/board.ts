@@ -66,6 +66,7 @@ export interface Board {
     ownSpiritDestroyedByOwnEffectColors?: Partial<Record<PlayerId, Color[]>> // selfSummonCost.condition.ownEffectDestroyedOwnSpirit（破壊は公開情報）
     selfSummonCostUsedNames?: Partial<Record<PlayerId, string[]>> // selfSummonCost.oncePerTurnName：このターンに注記のコストで召喚したカード名
     magicIdsUsedThisTurn?: Partial<Record<PlayerId, string[]>> // selfSummonCost.condition.ownMagicUsedThisTurn をクライアントの軽減計算も読む（使用済みマジックは公開情報）
+    oncePerStepMagicFreeUsed?: string[] // magicFreeGrant.oncePerStep：このステップに無償化を使い切った発生源の instanceId（ステップ終了でリセット）
     spiritVanishedThisTurn?: Partial<Record<PlayerId, true>> // symbolWhenSummoning.opponentSpiritVanishedThisTurn をクライアントの軽減計算も読む
     players: Record<PlayerId, BoardPlayer>
 }

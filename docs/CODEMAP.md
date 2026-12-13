@@ -929,6 +929,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isSpiritCardInHand`（fn）：手札にあるカードをスピリットカードとして扱うか（matchesPick・shoraiHandCandidates 用）
 - `matchesPick`（fn）：costOverride＝待機状態に入ったときのコスト（記録があるとき。if の cond.last）
 
+## server/src/logic/actions/soulCoreEffects.ts
+
+- `moveSoulCoreFromFilterOk`（fn）：fromFilter 指定時、[ソウルコア]が載っている場の個体が条件を満たすかを見る（ULTIMATE_PLAN B1: kinds 未指定はスピリットのみ）
+
 ## server/src/logic/actions/summonRepeat.ts
 
 - `resolveSummonRepeatPaid`（fn）
