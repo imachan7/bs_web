@@ -6,7 +6,7 @@ import type { MagicUsedDecision } from "../../types/choice"
 import { currentLevel, findInstanceAnywhere, findSpirit, findBattler, getCard, log, pushResumeFrames, suspend } from "../GameState"
 import { isSelfInBattle, magicEffectiveColors } from "../../../../shared/cost"
 import { magicConditionFailure } from "../../../../shared/magicCondition"
-import { effectSources } from "../../../../shared/rules"
+import { effectSources, magicEffectsOf } from "../../../../shared/rules"
 import { resolveAction } from "../EffectModules"
 import { hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation, settleDerived } from "../derivedSettle"
 import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
@@ -221,7 +221,7 @@ function runMagicEntryAction(state: GameState, owner: PlayerId, card: CardData, 
 export const resumeMagicEntryHandler: ActionHandler<"resumeMagicEntry"> = (ctx, action) => {
     const { state, owner } = ctx
     const card = getCard(action.cardId)
-    const effect = card.effects.find((e): e is MagicEntry => e.kind === "magic" && e.id === action.effectId)
+    const effect = magicEffectsOf(card, state, owner).find((e) => e.id === action.effectId)
     if (!effect || magicEntryBlocked(state, owner, card, effect)) return
     // 【分散】の値は再開時点のバトルで判定し直す（エントリの解決直前に掛ける作法と同じ）
     const entryAction = action.isUse === true && effect.keyword !== "rensa" ? applyBunsan(state, owner, effect.action, action.paidWithSoulCore) : effect.action
@@ -242,9 +242,8 @@ export function runMagicActions(
     paidWithSoulCore?: boolean,
 ): void {
     const card = getCard(cardId)
-    const matches = (effect: EffectDef): effect is Extract<EffectDef, { kind: "magic" }> =>
-        effect.kind === "magic" && effect.timing === timing
-    const effects = card.effects
+    const matches = (effect: MagicEntry): boolean => effect.timing === timing
+    const effects = magicEffectsOf(card, state, owner)
     // 税を課されているときは、同じタイミングの効果をまとめて1回だけ払わせるため、集めてから解決する
     const taxed = hasEffectTax(state, owner, "magic")
     const collected: EffectAction[] = []

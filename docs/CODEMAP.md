@@ -365,6 +365,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `noteLifeGuardTotal`（fn）：アタックで実際に減ったぶんを、記録してからの合計（total）の lifeGuard に足す。通常のアタック以外の減少で total を使うカードは無いので、呼ぶのはアタックの解決…
 - `noteLifeGuardedDealt`（fn）：per:"sourceWhileActive" の累計に足す。ライフが減る前の盤面でこの制限が効いていたかを見るので、呼び出し側が
 
+## shared/rules/magicAs.ts
+
+- `MagicCheckZone`（型）
+- `MagicEffectEntry`（型）
+- `isMagicCard`（fn）：対象カードがそのゾーンでマジックカードとして扱われるか。
+- `cardIsType`（fn）：場の外にあるカードがその種別か。マジックとしても扱うスピリットカードは spirit と magic の両方に当たる
+- `magicEffectsOf`（fn）：そのカードをマジックとして使用するときに使える kind:"magic" エントリ一覧（自身のエントリ＋magicAsGrant の仮想エントリ）
+
 ## shared/rules/onlyUsableBy.ts
 
 - `onlyUsableDenial`（fn）
@@ -1413,10 +1421,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/magic/inUse.ts
 
+- `MagicInUseEntry`（型）
 - `beginMagicUse`（fn）
 - `finishMagicUseOrDefer`（fn）：解決が選択待ちで止まっていれば、トラッシュへ置くのを再開スタックに積む（使用は解決の外側の層なので、
 - `inUseOf`（fn）：このマジックが使用中で、まだ行き先が決まっていないか
 - `redirectMagicInUse`（fn）：使用中のこのマジックの行き先を変える（「このマジックカードは手札に戻る」・場に残るマジック）。使用中でなければ false
+- `findMagicInUseById`（fn）：F16（BS32-039-1・X05-2）：一意IDで指定された使用中マジックを取得する。
 - `finishMagicUseHandler`（const）
 
 ## server/src/logic/magic/negate.ts

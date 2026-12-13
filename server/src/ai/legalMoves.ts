@@ -14,6 +14,7 @@ import { normalReserveOf } from "../logic/soulCore"
 import { getCard } from "../logic/GameState"
 import { trashSummonableIndices, trashSummonPayment } from "../logic/trashSummon"
 import { magicTimingChoosable } from "../../../shared/magicTiming"
+import { isMagicCard } from "../../../shared/rules"
 import {
     validateActivateAbility,
     validateAttack,
@@ -242,7 +243,8 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
                     ...(o.added ? { added: true as const } : {}),
                 })
             }
-        } else if (card.type === "magic") {
+        }
+        if (isMagicCard(card, "hand", state, pid)) {
             // 対象を取らない形で通るならそれを使う（対象が要る効果は解決中に選択待ちが立つ）。
             // 通らない場合だけ、盤面のスピリット・ネクサスを1つずつ対象に当ててみる。
             // リザーブだけで払えなければ場のコアも使う（fieldPaid）
@@ -299,7 +301,7 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
     // 手元（tegamoto）にあるマジックの使用も列挙する（旧ポリシーとの互換のため added 扱い）
     player.tegamoto.forEach((cardId, tegamotoIndex) => {
         const card = getCard(cardId)
-        if (card.type !== "magic") return
+        if (!isMagicCard(card, "tegamoto", state, pid)) return
         const cast = (check: (ps?: PaySource[]) => string | null): { paySources?: PaySource[] } | null => {
             if (check() === null) return {}
             const ps = fieldPaid(state, pid, check)

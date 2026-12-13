@@ -6,7 +6,7 @@ import { getCard, log, opponentOf } from "../GameState"
 import { millCapBonusFor, millDeck, requestCardChoice } from "../EffectModules"
 import { resolveMagicEffects } from "../triggers"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
-import { canDiscardHand, hasGlobalConstraint } from "../../../../shared/rules"
+import { canDiscardHand, hasGlobalConstraint, isMagicCard } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
 import { currentRecordScope, recordMoved } from "../record"
 import { chimeiBonus } from "../keywords/chimei"
@@ -71,9 +71,9 @@ function runMillUntilMagicCastFree(state: GameState, owner: PlayerId, sourceName
     const player = state.players[owner]
     const before = player.trashCards.length
     // maxCount 省略時は上限なし（デッキが尽きるまで）
-    const milled = millDeck(state, owner, action.maxCount ?? player.deck.length, owner, sourceType !== undefined ? { sourceType } : undefined, { until: (cardId) => getCard(cardId).type === "magic" })
+    const milled = millDeck(state, owner, action.maxCount ?? player.deck.length, owner, sourceType !== undefined ? { sourceType } : undefined, { until: (cardId) => isMagicCard(getCard(cardId), "deck", state, owner) })
     const last = milled > 0 ? player.trashCards[before + milled - 1] : undefined
-    const found = last !== undefined && getCard(last).type === "magic" ? last : undefined
+    const found = last !== undefined && isMagicCard(getCard(last), "trash", state, owner) ? last : undefined
     log(state, `${sourceName}：デッキを上から${milled}枚破棄した。`)
     if (found === undefined) {
         log(state, `${sourceName}：マジックカードが出なかった。`)

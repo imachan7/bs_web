@@ -1,6 +1,6 @@
 // マジック使用時の誘発（ownMagicUsed／opponentMagicUsed）。コストを払った時点で決め、効果の解決後に処理する
 // （2026-11-25 ユーザー決定・#709。解決中に場へ出たものは反応せず、処理時に場を離れた・Lv を満たさないものは発揮しない）
-import type { CardData, GameState, PlayerId } from "../../type"
+import type { CardData, EffectAction, GameState, PlayerId } from "../../type"
 import type { MagicUsedDecision } from "../../types/choice"
 import type { CollectedTrigger } from "../blockDeclared"
 import { findInstanceAnywhere, opponentOf, resolveInOrder, setWaitingEvent } from "../GameState"
@@ -10,15 +10,58 @@ import { revertOncePerTurn } from "../triggers"
 
 type Held = MagicUsedDecision["own"][number]
 
+// F16（BS32-039-1・X05-2）：誘発収集時に使ったマジックの一意ID（magicUseId）を action へ結び、
+// 誘発解決中の別マジック割り込みや同名2連発でも取り違えないようにする
+function bindMagicUseId(a: EffectAction, magicUseId: string | undefined): EffectAction {
+    if (magicUseId === undefined) return a
+    if (a.type === "redirectUsedMagic") return { ...a, magicUseId }
+    if (a.type === "sequence" || a.type === "simultaneous") {
+        return { ...a, actions: a.actions.map((x) => bindMagicUseId(x, magicUseId)) }
+    }
+    if (a.type === "if") {
+        return { ...a, then: bindMagicUseId(a.then, magicUseId), ...(a.else ? { else: bindMagicUseId(a.else, magicUseId) } : {}) }
+    }
+    if (a.type === "pay") {
+        return { ...a, then: bindMagicUseId(a.then, magicUseId) }
+    }
+    if (a.type === "chooseActionMode") {
+        return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => bindMagicUseId(x, magicUseId)) })) }
+    }
+    return a
+}
+
 // 集めるだけで解決しない。「ターンに1回」は処理する時点で消費する（相手側 opponentMagicUsed に oncePerTurn つきの効果はデータに無い）
-export function decideMagicUsedTriggers(state: GameState, owner: PlayerId, card: CardData, timing: "main" | "flash", paidCost: boolean, paidWithSoulCore?: boolean): MagicUsedDecision {
-    const collect = (pid: PlayerId, event: "ownMagicUsed" | "opponentMagicUsed", info: { paidCost?: boolean; paidWithSoulCore?: boolean | undefined; claimOnceAtResolve?: true; magicCardId?: string; magicCost?: number; magicTiming?: "main" | "flash" }): Held[] => {
+export function decideMagicUsedTriggers(
+    state: GameState,
+    owner: PlayerId,
+    card: CardData,
+    timing: "main" | "flash",
+    paidCost: boolean,
+    paidWithSoulCore?: boolean,
+    fromHand?: boolean,
+    magicUseId?: string,
+): MagicUsedDecision {
+    const collect = (
+        pid: PlayerId,
+        event: "ownMagicUsed" | "opponentMagicUsed",
+        info: { paidCost?: boolean; paidWithSoulCore?: boolean | undefined; claimOnceAtResolve?: true; magicCardId?: string; magicCost?: number; magicTiming?: "main" | "flash"; fromHand?: boolean },
+    ): Held[] => {
         const sink: CollectedTrigger[] = []
         fireFieldEventTriggers(state, pid, event, undefined, undefined, undefined, undefined, info, undefined, undefined, undefined, undefined, sink)
-        return sink.flatMap((i) => (i.frame.kind === "action" ? [{ key: i.key, label: i.label, frame: { ...i.frame, notice: true as const } }] : []))
+        return sink.flatMap((i) =>
+            i.frame.kind === "action"
+                ? [{ key: i.key, label: i.label, frame: { ...i.frame, notice: true as const, action: bindMagicUseId(i.frame.action, magicUseId) } }]
+                : [],
+        )
     }
     return {
-        own: collect(owner, "ownMagicUsed", { paidCost, paidWithSoulCore, claimOnceAtResolve: true, magicCardId: card.cardId }),
+        own: collect(owner, "ownMagicUsed", {
+            paidCost,
+            paidWithSoulCore,
+            claimOnceAtResolve: true,
+            magicCardId: card.cardId,
+            ...(fromHand !== undefined ? { fromHand } : {}),
+        }),
         // コストは軽減前の素のコスト。magicCardId は magicHasEndAttackStep（効果の中身で絞る軸。BS25-011）が読む
         opponent: collect(opponentOf(owner), "opponentMagicUsed", { magicCardId: card.cardId, magicCost: card.cost, magicTiming: timing }),
     }

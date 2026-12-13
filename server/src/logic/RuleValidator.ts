@@ -32,7 +32,7 @@ import {
 import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreToll, blockSelfCoreToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
-import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, handCardBanned, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, handCardBanned, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
 import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
@@ -740,7 +740,7 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
         const lockedColors = new Set<Color>()
         for (const trashed of state.players[pid].trashCards) {
             const t = getCard(trashed)
-            if (t.type !== "magic") continue
+            if (!isMagicCard(t, "trash", state, pid)) continue
             for (const c of t.colors) lockedColors.add(c)
         }
         if (card.colors.some((c) => lockedColors.has(c))) {
@@ -797,7 +797,7 @@ export function validateCastMagic(
     // 手札に限った使用禁止は、手元からの使用には掛からない（Q2592 と同じ考え方。#528）
     const bannedMagic = fromTegamoto ? null : handCardBanned(state, pid, cardId)
     if (bannedMagic) return bannedMagic
-    if (card.type !== "magic") return "マジックカードではありません"
+    if (!isMagicCard(card, fromTegamoto ? "tegamoto" : "hand", state, pid)) return "マジックカードではありません"
 
     if (targetInstanceId !== undefined) {
         const exists =
@@ -818,6 +818,7 @@ export function validateCastMagic(
                 scope: "targeted",
                 actorPid: pid,
                 sourceType: "magic",
+                ...(card.type !== "magic" ? { extraSourceTypes: [card.type] } : {}),
                 sourceColors: card.colors,
             })
         ) {
@@ -825,11 +826,12 @@ export function validateCastMagic(
         }
     }
 
-    const useTiming = magicUseTiming(card, !!state.battle, timing)
+    const useTiming = magicUseTiming(card, !!state.battle, timing, state, pid)
     if (useTiming === null) return timing === "main" ? "フラッシュタイミングではメイン効果を使用できません" : "このマジックにはその効果がありません"
     const restricted = magicUseRestriction(state, pid, card, useTiming, paySources, !fromTegamoto)
     if (restricted) return restricted
-    const useEntries = card.effects.filter((e) => e.kind === "magic" && e.timing === useTiming)
+    const allMagicEffects = magicEffectsOf(card, state, pid)
+    const useEntries = allMagicEffects.filter((e) => e.timing === useTiming)
     if (state.phase === "main" && card.effects.some((e) => e.kind === "castRestriction" && e.notInMainStep)) {
         return "このカードはメインステップでは使用できない"
     }
@@ -838,23 +840,19 @@ export function validateCastMagic(
     if (state.battle) {
         const flashError = validateHandFlash(state, pid, fromTegamoto ? undefined : "magic", !fromTegamoto)
         if (flashError) return flashError
-        if (!card.flash) return "このマジックはフラッシュタイミングで使用できません"
+        if (!card.flash && !allMagicEffects.some((e) => e.timing === "flash")) return "このマジックはフラッシュタイミングで使用できません"
         // 「ブロック宣言後のフラッシュで使えない」。ブロックされているかは blockerInstanceId で見る
         // （ブロックしない＝takeLife はその場でライフ処理まで進むので、ここに来る窓が無い）
         if (
             state.battle.blockerInstanceId !== null &&
-            card.effects.some((e) => e.kind === "magic" && e.timing === "flash" && e.afterBlockForbidden)
+            allMagicEffects.some((e) => e.timing === "flash" && e.afterBlockForbidden)
         ) {
             return "このマジックはブロック宣言後のフラッシュタイミングでは使用できません"
         }
     } else {
         const timing = checkMainTiming(state, pid)
         if (timing) return timing
-        const usedEntries = card.effects.filter(
-            (e): e is Extract<EffectDef, { kind: "magic" }> =>
-                e.kind === "magic" && e.timing === useTiming,
-        )
-        if (usedEntries.length > 0 && usedEntries.every((e) => e.mainForbidden)) {
+        if (useEntries.length > 0 && useEntries.every((e) => e.mainForbidden)) {
             return "このマジックはメインステップでは使用できません"
         }
         // メインステップからフラッシュ効果を使うことを禁止する
@@ -900,7 +898,7 @@ export function validateCastMagic(
     // doCastMagic と同じ候補の最初の1つで割り引く
     const magicAssist = magicPayAssistCandidates(state, pid)[0]
     const magicAssistDiscount = magicAssist ? magicAssist.discount : 0
-    const magicCost = Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols, false, !fromTegamoto) - magicAssistDiscount)
+    const magicCost = Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols, false, !fromTegamoto, false, undefined, undefined, true) - magicAssistDiscount)
     // requiresSoulCorePayment（BS31-101-2）：使う timing のエントリにあれば、支払いに[ソウルコア]が必須
     if (!useSoulCoreOnly && useEntries.some((e) => e.kind === "magic" && e.requiresSoulCorePayment === true)) {
         const soulError = soulCorePaymentError({ cost: magicCost, paySoulCoreFromReserve, paySources, soulCore: player.soulCore })
@@ -1442,7 +1440,7 @@ export function validateBlock(
         }
         if (c.cost === "discardHand" && (state.players[pid].hand.length < c.count || !canDiscardHand(state, pid))) return "手札を破棄できないためブロックできません"
         if (c.cost === "discardMagic" && !canDiscardHand(state, pid)) return "手札を破棄できないためブロックできません"
-        if (c.cost === "discardMagic" && state.players[pid].hand.filter((id) => getCard(id).type === "magic").length < c.count) {
+        if (c.cost === "discardMagic" && state.players[pid].hand.filter((id) => isMagicCard(getCard(id), "hand", state, pid)).length < c.count) {
             return "手札にマジックカードがないためブロックできません"
         }
     }

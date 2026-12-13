@@ -77,6 +77,7 @@ import {
     battlers,
     mandatoryAttackTargets,
     blockersMustBeRestedActive,
+    isMagicCard,
 } from "../../../shared/rules"
 import {
     placeBurst,
@@ -1685,7 +1686,7 @@ export function finishBlockDeclaration(state: GameState, pid: PlayerId, instance
                 continue
             }
             for (let i = 0; i < c.count; i++) {
-                const magicIdx = blockerPlayer.hand.findIndex((id) => c.cost === "discardHand" || getCard(id).type === "magic")
+                const magicIdx = blockerPlayer.hand.findIndex((id) => c.cost === "discardHand" || isMagicCard(getCard(id), "hand", state, pid))
                 if (magicIdx === -1) break
                 const cardId = blockerPlayer.hand[magicIdx]!
                 blockerPlayer.hand.splice(magicIdx, 1)

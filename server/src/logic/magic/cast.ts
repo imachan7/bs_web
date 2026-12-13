@@ -58,6 +58,8 @@ function resolveMagicInner(
     eventTargetInstanceId?: string,
     paidWithSoulCore?: boolean, // 使用コストの支払いに[ソウルコア]を使った（部品 C。doCastMagic が引数で運ぶ）
     fromTegamoto = false,
+    fromHand?: boolean,
+    magicUseId?: string,
 ): void {
     // 解決中のマジック効果（action "if" の magicUsedVia）から読めるように、いまの使用経路を記録する
     if (usedVia !== undefined) state.magicUsedVia = usedVia
@@ -83,7 +85,7 @@ function resolveMagicInner(
     if (!declinedFree) consumeOncePerBattleMagicFree(state, owner, card, fromTegamoto)
     emitEvent(state, { type: "magic", pid: owner, cardName: card.name, cardId, timing, logAt: state.log.length })
     // 「マジックを使用したとき」に反応するものは、コストを払い終えた今ここで決める（効果の解決中に出たものは入らない）
-    const triggers = decideMagicUsedTriggers(state, owner, card, flashTiming, paidCost, paidWithSoulCore)
+    const triggers = decideMagicUsedTriggers(state, owner, card, flashTiming, paidCost, paidWithSoulCore, fromHand, magicUseId)
 
     // マジックの無効化（鏡の回廊Lv2／今後の【氷壁】）。効果を1つも解決する前に判定する。
     // 実対戦（interactiveTargets）では防御側に「無効にするか」を確認し、
@@ -306,7 +308,7 @@ export function doCastMagic(
         )
     }
     // [ソウルコア]だけで使用するときは通常の支払い（payCost）を行わない。通常コアの消費は0
-    const cost = useSoulCoreOnly ? 0 : effectiveCost(state, pid, card, declinedFree, exReductionSymbols, false, !fromTegamoto)
+    const cost = useSoulCoreOnly ? 0 : effectiveCost(state, pid, card, declinedFree, exReductionSymbols, false, !fromTegamoto, false, undefined, undefined, true)
 
     // kind:"payAssistByExhaust" via:"magic"（BS19-054）：回復状態の発生源を疲労させ、使用コストの一部を肩代わりする。
     // 無償化（declinedFree）や[ソウルコア]だけで使用するときは疲労させない
@@ -335,10 +337,10 @@ export function doCastMagic(
         consumeHandCostDelta(state, pid, cardId)
     }
     // 解決し終えるまでは使用中（トラッシュへは最後に置く。magic/inUse.ts）
-    beginMagicUse(state, pid, cardId)
+    const magicUseId = beginMagicUse(state, pid, cardId)
     log(state, `${player.name}は${card.name}を使用した。（コスト${cost - magicAssistDiscount}）`)
     // validate 済みなので null にはならない
-    const usedTiming = magicUseTiming(card, !!state.battle, requestedTiming) ?? "flash"
+    const usedTiming = magicUseTiming(card, !!state.battle, requestedTiming, state, pid) ?? "flash"
     recordMagicUse(state, pid, card, usedTiming)
 
     // 使用タイミングに応じた効果を実行する。
@@ -349,10 +351,11 @@ export function doCastMagic(
     // 「直前に使用されたマジック」を読んでからここと同じ場所を書き換える。先に（resolveMagicの前に）
     // 記録すると自分自身を読んでしまい、後で（無条件に）書き換えるとマジックミラー側の記録を潰してしまう
     const beforeLastMagicCast = state.lastMagicCast
+    const fromHand = !fromTegamoto
     if (state.battle) {
         // クライアントが先に選んだ対象は、効果の条件に合うものだけ採用する（usableMagicTarget）
         const target = usableMagicTarget(state, pid, cardId, "flash", targetInstanceId)
-        resolveMagic(state, pid, cardId, "flash", target, true, undefined, undefined, true, undefined, paidWithSoulCore, !!fromTegamoto)
+        resolveMagic(state, pid, cardId, "flash", target, true, undefined, undefined, true, undefined, paidWithSoulCore, !!fromTegamoto, fromHand, magicUseId)
         if (state.lastMagicCast === beforeLastMagicCast) {
             state.lastMagicCast = {
                 pid,
@@ -361,13 +364,13 @@ export function doCastMagic(
                 ...(target !== undefined ? { targetInstanceId: target } : {}),
             }
         }
-        finishMagicUseOrDefer(state)
+        finishMagicUseOrDefer(state, magicUseId)
         // フラッシュで使用したら優先権を相手へ移し、再応答の機会を与える
         passFlashPriority(state, pid)
     } else {
         const timing = usedTiming
         const target = usableMagicTarget(state, pid, cardId, timing, targetInstanceId)
-        resolveMagic(state, pid, cardId, timing, target, true, undefined, undefined, true, undefined, paidWithSoulCore, !!fromTegamoto)
+        resolveMagic(state, pid, cardId, timing, target, true, undefined, undefined, true, undefined, paidWithSoulCore, !!fromTegamoto, fromHand, magicUseId)
         if (state.lastMagicCast === beforeLastMagicCast) {
             state.lastMagicCast = {
                 pid,
@@ -376,7 +379,7 @@ export function doCastMagic(
                 ...(target !== undefined ? { targetInstanceId: target } : {}),
             }
         }
-        finishMagicUseOrDefer(state)
+        finishMagicUseOrDefer(state, magicUseId)
     }
     if (state.winner) state.battle = null
     return null

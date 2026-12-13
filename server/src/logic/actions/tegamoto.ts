@@ -3,7 +3,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import type { EffectDef } from "../../type"
 import { getCard, log } from "../GameState"
 import { requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
-import { handCardBanned, instColors } from "../../../../shared/rules"
+import { handCardBanned, instColors, isMagicCard, magicEffectsOf } from "../../../../shared/rules"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { magicEffectConditionFailure } from "../magic/resolve"
 import { canPayMagicFreeUseSurcharge, payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
@@ -20,13 +20,13 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
     if (!self) return
     const player = state.players[owner]
     // 使うタイミングは効果が決める（バトル中はフラッシュ、それ以外はメインがあればメイン）
-    const timingOf = (id: string): "main" | "flash" => (state.battle ? "flash" : getCard(id).effects.some((e) => e.kind === "magic" && e.timing === "main") ? "main" : "flash")
+    const timingOf = (id: string): "main" | "flash" => (state.battle ? "flash" : magicEffectsOf(getCard(id), state, owner).some((e) => e.timing === "main") ? "main" : "flash")
     // 「使用」なので使用の制限を受ける（magic/effectUse.ts。#526）
     const matchesFilter = (id: string, fromHand: boolean): boolean =>
-        getCard(id).type === "magic" &&
+        isMagicCard(getCard(id), fromHand ? "hand" : "tegamoto", state, owner) &&
         // 使うタイミングの効果を持たないマジックは候補にしない（バトル中はフラッシュ効果を持つ
         // マジックだけ。通常使用の validateCastMagic の絞りと同じ。BS29-X01 の追加条件）
-        getCard(id).effects.some((e) => e.kind === "magic" && e.timing === timingOf(id)) &&
+        magicEffectsOf(getCard(id), state, owner).some((e) => e.timing === timingOf(id)) &&
         effectMagicUseDenial(state, owner, getCard(id), timingOf(id), undefined, fromHand) === null &&
         canPayMagicFreeUseSurcharge(state, owner, getCard(id)) &&
         (action.colorFilter === undefined || getCard(id).colors.includes(action.colorFilter)) &&
@@ -67,9 +67,10 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
         // usedVia="majutsu"：発生源が【魔述】の起動効果を持つ場合だけ（26系「【魔述】でこのカードを使用していたなら」）。
         // 同じアクションをBS11-X05も使うため、魔述持ちか静的に判定してから渡す
         const viaMajutsu = getCard(self.cardId).effects.some((e) => e.kind === "activated" && e.keyword === "majutsu")
-        const resume = { type: "useMagicCard" as const, cardId, timing, paidCost: false, ...(viaMajutsu ? { usedVia: "majutsu" as const } : {}) }
+        const fromHand = zone === "hand"
+        const resume = { type: "useMagicCard" as const, cardId, timing, paidCost: false, ...(viaMajutsu ? { usedVia: "majutsu" as const } : {}), ...(fromHand ? { fromHand: true as const } : {}) }
         // 余分を払えないカードは候補に出していない（matchesFilter）
-        if (payMagicFreeUseSurcharge(state, owner, cardData, resume, { magicReturn: { cardId, to: zone }, magicFreeUseInstanceId: self.instanceId }) === "paid") useMagicByEffect(state, owner, cardId, timing, false, resume.usedVia)
+        if (payMagicFreeUseSurcharge(state, owner, cardData, resume, { magicReturn: { cardId, to: zone }, magicFreeUseInstanceId: self.instanceId }) === "paid") useMagicByEffect(state, owner, cardId, timing, false, resume.usedVia, false, undefined, undefined, fromHand)
     }
 
     if (chosenOption !== undefined) {
@@ -120,7 +121,7 @@ const fireMagicFlashFromTegamotoHandler: ActionHandler<"fireMagicFlashFromTegamo
     const player = state.players[owner]
     const candidates = player.tegamoto.filter((id) => {
         const card = getCard(id)
-        return card.type === "magic" && card.cost === action.cost && card.effects.some((e) => e.kind === "magic" && e.timing === "flash")
+        return isMagicCard(card, "tegamoto", state, owner) && card.cost === action.cost && magicEffectsOf(card, state, owner).some((e) => e.timing === "flash")
     })
     if (candidates.length === 0) {
         log(state, `${sourceName}：手元にコスト${action.cost}のフラッシュ効果を持つマジックカードがなかった。`)
@@ -128,7 +129,7 @@ const fireMagicFlashFromTegamotoHandler: ActionHandler<"fireMagicFlashFromTegamo
     }
     const fire = (cardId: string): void => {
         const card = getCard(cardId)
-        const flash = card.effects.find((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === "flash")
+        const flash = magicEffectsOf(card, state, owner).find((e) => e.timing === "flash")
         if (!flash) return
         // 効果文の条件は「使用」ではない発揮でも掛かる（magicEntryBlocked の condition と同じ判定。
         // useCondition・oncePerTurnByName は掛からない。2026-12-09 ユーザー確認・#901）

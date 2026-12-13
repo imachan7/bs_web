@@ -11,7 +11,7 @@ import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { burstCardIgnoresEffects, fireDiscardedBurstCheck } from "../keywords/burst"
 import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
-import { KEYWORDS, canDiscardHand, instanceSymbolCount, hasGlobalConstraint, hasKeyword } from "../../../../shared/rules"
+import { cardIsType, KEYWORDS, canDiscardHand, instanceSymbolCount, hasGlobalConstraint, hasKeyword, isMagicCard } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
 import { recordDrawn, recordMoved } from "../record"
 
@@ -489,7 +489,7 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
         // cardTypeFilter（BS08関将龍皇ドラグロン：相手の手札を見てスピリットカード1枚を破棄）：
         // このカード種別のカードだけを候補にする。該当がなければ不発
         const matchesType = (cardId: string): boolean =>
-            action.cardTypeFilter === undefined || getCard(cardId).type === action.cardTypeFilter
+            action.cardTypeFilter === undefined || cardIsType(state, targetPid, getCard(cardId), action.cardTypeFilter)
         // random 指定時は**誰も選ばない**。効果文「自分は、相手の手札1枚を内容を見ないで破棄する」は
         // 自分も相手も中身を見ないので、選択式にすると相手が不要牌を差し出せてしまう
         // （髑髏騎士ズ・ガイン／巨猫ブリンクス。2026-08-17 ユーザー確認）
@@ -647,7 +647,7 @@ const randomOpponentHandMagicDiscardHandler: ActionHandler<"randomOpponentHandMa
     }
     const pick = Math.floor(Math.random() * target.hand.length)
     const cardId = target.hand[pick]!
-    if (getCard(cardId).type === "magic") {
+    if (isMagicCard(getCard(cardId), "hand", state, opp)) {
         target.hand.splice(pick, 1)
         target.trashCards.push(cardId)
         log(state, `${sourceName}：${target.name}の手札から内容を見ないで選んだ「${getCard(cardId).name}」はマジックカードだったため破棄した。`)

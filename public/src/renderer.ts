@@ -191,7 +191,7 @@ export interface UiState {
     // 対象はホストの instanceId。候補は表示のたびに activatableAbilities で引き直す
     abilitySelect: { hostInstanceId: string } | null
     // 手札のマジックを使う前の確認待ち（メイン＋フラッシュ両方使えるときはタイミング選択も同じ欄にまとめる）
-    magicConfirm: { handIndex: number; cardId: string; choosable: boolean; inFlash: boolean } | null
+    magicConfirm: { handIndex: number; cardId: string; choosable: boolean; inFlash: boolean; summonable?: true; fromTegamoto?: true } | null
     magicTiming: "main" | "flash" | null
     // [ソウルコア]の1:1交換モード（メインステップ・§1.4）: fromInstanceId＝[ソウルコア]が載った自分の個体。
     // 次にクリックした通常コア1個以上の自分の個体と交換する
@@ -1091,7 +1091,7 @@ export function render(view: GameView, ui: UiState): void {
         show("choice-options", true)
     } else if (ui.magicConfirm) {
         const card = master(ui.magicConfirm.cardId)
-        const cost = effectiveCost(view, view.you, card)
+        const cost = effectiveCost(view, view.you, card, false, [], false, !ui.magicConfirm.fromTegamoto, false, undefined, undefined, true)
         const head = document.createElement("div")
         head.className = "magic-confirm-head"
         const title = document.createElement("div")
@@ -1102,7 +1102,21 @@ export function render(view: GameView, ui: UiState): void {
         costEl.textContent = cost < card.cost ? `コスト ${String(cost)}（軽減後・元 ${String(card.cost)}）` : `コスト ${String(cost)}`
         head.append(title, costEl)
         choiceOptionsEl.appendChild(head)
-        if (ui.magicConfirm.choosable) {
+        if (ui.magicConfirm.summonable) {
+            const summon = document.createElement("button")
+            summon.dataset.magicConfirm = "summon"
+            summon.dataset.btnRole = "primary"
+            summon.textContent = "召喚する"
+            const use = document.createElement("button")
+            use.dataset.magicConfirm = "use"
+            use.dataset.btnRole = "primary"
+            use.textContent = "マジックとして使う"
+            const cancel = document.createElement("button")
+            cancel.dataset.magicConfirm = "cancel"
+            cancel.dataset.btnRole = "ghost"
+            cancel.textContent = "やめる"
+            choiceOptionsEl.append(summon, use, cancel)
+        } else if (ui.magicConfirm.choosable) {
             const main = document.createElement("button")
             main.dataset.magicConfirm = "main"
             main.dataset.btnRole = "primary"
@@ -1296,7 +1310,7 @@ export function render(view: GameView, ui: UiState): void {
             const soulRequired = reserve - 1 + assignedTotal < need && reserve + assignedTotal >= need
             // 維持コアを置く支払い（マジック・ダイレクトブレイヴ以外）だけ「維持コアとして置く」を出す
             const payingId = payingCardId(view, ui.paying)
-            const placesCores = !payingIsCostOnly(ui.paying) && ui.paying.braveTargetInstanceId === undefined && payingId !== undefined && master(payingId).type !== "magic"
+            const placesCores = !payingIsCostOnly(ui.paying) && ui.paying.braveTargetInstanceId === undefined && ui.paying.asMagic !== true && payingId !== undefined && master(payingId).type !== "magic"
             // 選択中のボタンは青い縁でハイライトする（2026-10-06 ユーザー要望）
             const sel = (on: boolean) => (on ? ' class="souluse-selected"' : "")
             const costBtn = `<button data-souluse="cost"${sel(useCost)}>${useCost ? "☑" : "☐"} コスト支払いに使う（トラッシュへ）</button>`

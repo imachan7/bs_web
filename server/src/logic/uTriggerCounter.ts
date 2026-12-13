@@ -15,7 +15,7 @@ import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
 import { resolveAction } from "./EffectModules"
 import { flushSummonBatch, startSummonBatch, summonFromHandFreeCandidateMatches } from "./summon"
 import { withCounterHitCost } from "./counterHitCost"
-import { currentLevel, effectSources } from "../../../shared/rules"
+import { currentLevel, effectSources, isMagicCard } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 
 type CounterEntry = Extract<EffectDef, { kind: "magic" }>
@@ -43,7 +43,7 @@ export function handCounterGrant(state: GameState, pid: PlayerId): HandGrant | u
 // 手札のカードの【トリガーカウンター】を判定するときに見るカード。もともと持たないマジックには与えた分（ガードだけ。元の効果は付かない）を足す
 export function counterCardOf(state: GameState, pid: PlayerId, cardId: string): CardData {
     const card = getCard(cardId)
-    const grant = card.type === "magic" && counterEntryOf(card) === undefined ? handCounterGrant(state, pid) : undefined
+    const grant = isMagicCard(card, "hand", state, pid) && counterEntryOf(card) === undefined ? handCounterGrant(state, pid) : undefined
     if (grant === undefined) return card
     const entry: CounterEntry = { id: `${cardId}-grantedTC`, kind: "magic", keyword: "triggerCounter", timing: "triggerCounter", guardIfHitCard: grant.guardIfHitCard, action: { type: "sequence", actions: [] } }
     return { ...card, effects: [...card.effects, entry] }

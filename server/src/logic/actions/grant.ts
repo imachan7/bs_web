@@ -5,7 +5,7 @@ import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
 import { requestActivationConfirm, targetableSpirits, targetableNexuses } from "../targeting"
 import { redirectReentryId, settleOne } from "../designation"
-import { redirectMagicInUse } from "../magic/inUse"
+import { findMagicInUseById, redirectMagicInUse } from "../magic/inUse"
 import { coreRemovalAllowed } from "../coreGate"
 import { handGainDenial } from "../handGate"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -615,8 +615,47 @@ const grantedTriggerAskInternalHandler: ActionHandler<"grantedTriggerAskInternal
     requestActivationConfirm(state, owner, `${sourceCardId ? getCard(sourceCardId).name : getCard(self.cardId).name}の効果を発動しますか？`, action.action, self, undefined, { sourceCardId })
 }
 
+// F16（BS32-039-1・X05-2）：誘発収集時に結ばれた magicUseId で、直前に使用したそのマジック1枚だけを指し、
+// 手元へ置く（039-1）または無償召喚する（X05-2）。
+// すでに手札や別の領域へ移ったカードは追わない（2026-12-13 決定）。場に置かれるマジックも includeFieldPlaced で拾う（Q5430）
+const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, action) => {
+    const { state, owner, sourceName } = ctx
+    if (action.magicUseId === undefined) {
+        log(state, `${sourceName}：対象のマジックカードが見つからなかった。`)
+        return
+    }
+    const found = findMagicInUseById(state, owner, action.magicUseId, { allowFieldPlaced: action.includeFieldPlaced === true })
+    if (!found) {
+        log(state, `${sourceName}：使用したマジックカードはすでに別の領域へ移動していた。`)
+        return
+    }
+    const { entry, fromField } = found
+    const player = state.players[owner]
+    const card = getCard(entry.cardId)
+    if (action.to === "tegamoto") {
+        if (fromField && entry.fieldInstanceId !== undefined) {
+            const idx = player.field.magics.findIndex((m) => m.instanceId === entry.fieldInstanceId)
+            if (idx === -1) {
+                log(state, `${sourceName}：フィールドに置かれた${card.name}はすでに場を離れていた。`)
+                return
+            }
+            player.field.magics.splice(idx, 1)
+        }
+        entry.dest = "tegamoto"
+        player.tegamoto.push(entry.cardId)
+        log(state, `${sourceName}：${player.name}は使用した${card.name}を手元に置いた。`)
+        return
+    }
+    // to === "summonFree"（u10 BS32-X05-2 向け予約）
+    if (fromField) return
+    entry.dest = "summoned"
+    player.trashCards.push(entry.cardId)
+    ctx.resolve({ type: "moveCards", from: "trash", dest: "summon", count: 1, pick: { name: card.name } })
+}
+
 const handlers = {
     returnLastUsedMagicToHand: returnLastUsedMagicToHandHandler,
+    redirectUsedMagic: redirectUsedMagicHandler,
     nexusAsSpiritThisStep: nexusAsSpiritThisStepHandler,
     treatOwnNexusesAsSpiritsThisTurn: treatOwnNexusesAsSpiritsThisTurnHandler,
     grantKeywordToHandCard: grantKeywordToHandCardHandler,

@@ -952,31 +952,35 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
 }
 
 // バースト専用：自分の手札にあるバースト効果（kind:"burst"）を持つカード1枚をセットする。
-// setBurst（GameAction）と異なりターン1回制限を受けない
+// setBurst（GameAction）と異なりターン1回制限を受けない。from:"tegamoto" は手元からセット（F17：BS32-043-2）
 const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action) => {
     const { state, owner, self, sourceName, chosenCardIndex } = ctx
     const player = state.players[owner]
+    const zone = action.from ?? "hand"
+    const zoneCards = zone === "tegamoto" ? player.tegamoto : player.hand
+    const zoneLabel = zone === "tegamoto" ? "手元" : "手札"
+    const nextAction: Extract<EffectAction, { type: "setBurstFromHand" }> = zone === "tegamoto" ? { type: "setBurstFromHand", from: "tegamoto" } : { type: "setBurstFromHand" }
     if (chosenCardIndex !== undefined) {
-        const cardId = player.hand[chosenCardIndex]
+        const cardId = zoneCards[chosenCardIndex]
         if (cardId === undefined) {
             log(state, `${sourceName}：対象がいなかった。`)
             return
         }
-        player.hand.splice(chosenCardIndex, 1)
+        zoneCards.splice(chosenCardIndex, 1)
         placeBurst(state, owner, cardId)
         return
     }
-    const candidates = player.hand
+    const candidates = zoneCards
         .map((cardId, i) => ({ cardId, i }))
         .filter(({ cardId }) => getCard(cardId).effects.some((e) => e.kind === "burst"))
     if (candidates.length === 0) {
-        log(state, `${sourceName}：セットできるバースト持ちのカードが手札になかった。`)
+        log(state, `${sourceName}：セットできるバースト持ちのカードが${zoneLabel}になかった。`)
         return
     }
     if (action.ask === true) {
         requestCardChoice(
-            state, owner, `${sourceName}：セットするバーストを選んでください（セットしない場合はスキップ）`, "hand",
-            candidates.map((c) => c.i), true, { type: "setBurstFromHand" }, self, true,
+            state, owner, `${sourceName}：セットするバーストを選んでください（セットしない場合はスキップ）`, zone,
+            candidates.map((c) => c.i), true, nextAction, self, true,
         )
         return
     }
@@ -986,9 +990,9 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
             owner,
             self,
             `${sourceName}：セットするバーストを選んでください`,
-            "hand",
+            zone,
             candidates.map((c) => c.i),
-            { type: "setBurstFromHand" },
+            nextAction,
             null,
         )
     ) {
@@ -999,7 +1003,7 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
     for (const c of candidates) {
         if (getCard(c.cardId).cost > getCard(best.cardId).cost) best = c
     }
-    player.hand.splice(best.i, 1)
+    zoneCards.splice(best.i, 1)
     placeBurst(state, owner, best.cardId)
 }
 

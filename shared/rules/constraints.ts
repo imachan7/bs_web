@@ -1,4 +1,5 @@
 // 制約・免疫・期間つき効果の読み取り（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { cardIsType } from "./magicAs"
 import { noteCoverage, noteGrantedFrom, noteKeyword } from "../coverage"
 
 import type {
@@ -1556,7 +1557,7 @@ export function handCardBanned(board: Board, pid: PlayerId, cardId: string): str
     const data = card(cardId)
     for (const c of timedPlayerRules(board, pid, true)) {
         if (c.type !== "cantUseHandCardsForPid") continue
-        if (c.cardType !== undefined && data.type !== c.cardType) continue
+        if (c.cardType !== undefined && !cardIsType(board, pid, data, c.cardType)) continue
         if (c.minCost !== undefined && data.cost < c.minCost) continue
         if (c.allowedColor !== undefined && data.colors.includes(c.allowedColor)) continue
         // bannedColors は置く時点（timedEffect.ts）で"last"を具体色へ解決済みなので、ここでは配列のみ来る

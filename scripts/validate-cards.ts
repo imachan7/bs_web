@@ -106,6 +106,7 @@ const VALID_KINDS = new Set([
     "trashReturnAtEndStep", "trashSummonAtEndStep", "handDrawStepBonus", "nexusAsSpiritDuringAttackStep", "burst", "extraStepAfterAttackStep",
     "handActivated", "ownMagicColorless", "fushiFreeByExhaust", "freeSummonFromHand", "freeSummonFromHandOnOwnDeckMill",
     "bpEqualizeFamily", "destroyBpThresholdBonus", "burstMagicFreeEffect", "handBurstEffectGrant", "shoraiTrashSource", "handAsSpiritCard", "handTriggerCounterGrant", "lifeDamageReplace", "seimeiReplace", "symbolWhenSummoning", "effectTax", "uTriggerHitSummonCount", "uTriggerPlacedCostBonus", "uTriggerForceCritical", "uTriggerRepeat", "uTriggerHitReplace", "alsoRefreshAtOpponentRefreshStep", "selfSummonCost",
+    "magicAs", "magicAsGrant",
 ])
 
 export interface ValidationIssue {

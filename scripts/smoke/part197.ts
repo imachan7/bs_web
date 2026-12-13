@@ -9,6 +9,9 @@
 import { assert, createGame, createInstance, effectiveBp, enableSoulCore, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { fireFieldEventTriggers, resolveAction, spiritHasKeyword } from "../../server/src/logic/EffectModules"
+import { beginMagicUse } from "../../server/src/logic/magic/inUse"
+import { decideMagicUsedTriggers, runMagicUsedTriggers } from "../../server/src/logic/magic/usedTriggers"
+import { getCard } from "../../server/src/logic/GameState"
 import { loadAllCards } from "../../data/loadCards"
 import type { Color, Phase } from "../../server/src/type"
 import * as fs from "node:fs"
@@ -78,7 +81,7 @@ function snapshot(s: GameState): string {
     const parts: string[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const p = s.players[pid]
-        parts.push(`${p.hand.length}/${p.deck.length}/${p.trashCards.length}/${p.reserve}/${p.trashCores}/${p.life}/${p.field.spirits.length}/${p.field.nexuses.length}`)
+        parts.push(`${p.hand.length}/${p.tegamoto.length}/${p.deck.length}/${p.trashCards.length}/${p.reserve}/${p.trashCores}/${p.life}/${p.field.spirits.length}/${p.field.nexuses.length}`)
         for (const sp of p.field.spirits) parts.push(`${effectiveBp(s, pid, sp)}:${JSON.stringify(sp)}`)
         // ネクサスにコアを置く効果（BSC18-040-2）も盤面の変化として数える
         for (const nx of p.field.nexuses) parts.push(JSON.stringify(nx))
@@ -450,7 +453,6 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // ownMagicUsed／opponentMagicUsed は、本番では発火前に lastMagicUsed が記録され、
             // 使用したマジックと「コストを支払った」ことが引数で渡る（magicPick・paidCostOnly・
             // maxCostLastMagic が読む。BS31-058-2）。magicPick に合う中でコストの高いマジックを使う
-            let magicUsedInfo: { magicCardId: string; paidCost: true; magicCost: number; magicTiming: "flash" } | undefined
             if (event === "ownMagicUsed" || event === "opponentMagicUsed") {
                 const mp = (entry["magicPick"] ?? {}) as Record<string, unknown>
                 const mpCost = mp["cost"] as number | { min?: number; max?: number } | undefined
@@ -463,21 +465,24 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                             : (mpCost.min === undefined || (c.cost ?? 0) >= mpCost.min) && (mpCost.max === undefined || (c.cost ?? 99) <= mpCost.max)))
                 const magics = CARDS.filter((c) => c.type === "magic")
                 const usedMagic = magics.filter(matchesMagicPick).sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0))[0] ?? magics[0]!
-                s.lastMagicUsed = { pid: event === "ownMagicUsed" ? "p1" : "p2", cardId: usedMagic.cardId }
-                magicUsedInfo = { magicCardId: usedMagic.cardId, paidCost: true, magicCost: usedMagic.cost ?? 0, magicTiming: "flash" }
+                const caster: PlayerId = event === "ownMagicUsed" ? "p1" : "p2"
+                const magicCard = getCard(usedMagic.cardId)
+                const magicUseId = beginMagicUse(s, caster, usedMagic.cardId)
+                const decision = decideMagicUsedTriggers(s, caster, magicCard, "flash", true, true, true, magicUseId)
+                runMagicUsedTriggers(s, caster, magicCard, decision)
+            } else {
+                const causeInfo3 = killerInfo ? { ...causeInfo2, ...killerInfo } : causeInfo2
+                const causeInfo4 = paidSoulInfo ? { ...causeInfo3, ...paidSoulInfo } : causeInfo3
+                const causeInfo5 = soulPlacedInfo ? { ...causeInfo4, ...soulPlacedInfo } : causeInfo4
+                const causeInfo6 = millInfo ? { ...causeInfo5, ...millInfo } : causeInfo5
+                const causeInfo7 = firstSummonInfo ? { ...causeInfo6, ...firstSummonInfo } : causeInfo6
+                if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
+                    const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
+                    s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }
+                }
+                fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
+                    partnerId ?? s.players.p2.field.spirits[0]?.instanceId, event === "opponentHandAdded" ? 1 : undefined, causeInfo7)
             }
-            const causeInfo3 = killerInfo ? { ...causeInfo2, ...killerInfo } : causeInfo2
-            const causeInfo4 = paidSoulInfo ? { ...causeInfo3, ...paidSoulInfo } : causeInfo3
-            const causeInfo5 = soulPlacedInfo ? { ...causeInfo4, ...soulPlacedInfo } : causeInfo4
-            const causeInfo6 = millInfo ? { ...causeInfo5, ...millInfo } : causeInfo5
-            const causeInfo7 = firstSummonInfo ? { ...causeInfo6, ...firstSummonInfo } : causeInfo6
-            const causeInfo = magicUsedInfo ? { ...causeInfo7, ...magicUsedInfo } : causeInfo7
-            if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
-                const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
-                s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }
-            }
-            fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
-                partnerId ?? s.players.p2.field.spirits[0]?.instanceId, event === "opponentHandAdded" ? 1 : undefined, causeInfo)
             // 選択待ちは先頭で解消する
             for (let i = 0; i < 20 && s.pendingChoice; i++) {
                 const pc = s.pendingChoice

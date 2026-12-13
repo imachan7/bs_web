@@ -4,6 +4,7 @@ import { placeDenial } from "../summonGate"
 import { grantedBpDestroySwitch, KIND_SWITCH_ULTIMATE } from "../exhaustKindSwitch"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { canBeTargeted, destroyContextOf, isTrashWaiting } from "../../../../shared/rules/waiting"
+import { isMagicCard } from "../../../../shared/rules"
 import { takeFromTrash } from "../zones/trash"
 import { coreRemovalAllowed } from "../coreGate"
 import { kyokaBonus } from "../keywords/kyoka"
@@ -153,7 +154,7 @@ function distinctOpponentTrashMagicColors(state: GameState, opp: PlayerId): numb
     const colors = new Set<Color>()
     for (const cardId of state.players[opp].trashCards) {
         const card = getCard(cardId)
-        if (card.type !== "magic") continue
+        if (!isMagicCard(card, "trash", state, opp)) continue
         for (const c of card.colors) colors.add(c)
     }
     return colors.size

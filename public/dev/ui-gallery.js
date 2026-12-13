@@ -2144,6 +2144,41 @@ const SCENES = [
       c.notes.push("ブロッカー指定済み（防御側）：指定印・指定外ロック・ライフ受け非表示 OK")
     },
   },
+  // BS32 u09（N3 magicAs）：手札の雪ガール（BS32-040）をメインステップで押したとき、召喚とマジック使用の両方が選べる
+  {
+    id: "magicAsHand",
+    name: "BS32-040 雪ガール（召喚＋マジック使用の両ボタン）",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS32-040", "BS32-042", GRIP], field: { spirits: spirits(3, 0, 2), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const handBefore = c.A.querySelector("#hand")?.getBoundingClientRect().top ?? 0
+      const fieldBefore = c.A.querySelector("#my-spirits")?.getBoundingClientRect().top ?? 0
+      await clickSel(c.A, '#hand .card[data-card-id="BS32-040"]', 500)
+      if (isMobile(c)) {
+        await waitSel(c.A, "#card-dock-buttons button")
+        const btns = [...c.A.querySelectorAll("#card-dock-buttons button")].filter(vis)
+        const labels = btns.map((b) => (b.textContent || "").trim())
+        if (!labels.some((l) => l.includes("召喚"))) throw new Error(`スマホドックに「召喚」が無い: ${labels.join(", ")}`)
+        if (!labels.some((l) => l.includes("マジック"))) throw new Error(`スマホドックに「マジックとして使う」が無い: ${labels.join(", ")}`)
+        for (const b of btns) {
+          const h = b.getBoundingClientRect().height
+          if (h < 44) throw new Error(`スマホドックボタンの高さが44px未満: ${b.textContent}=${h}px`)
+        }
+        const handAfter = c.A.querySelector("#hand")?.getBoundingClientRect().top ?? 0
+        const fieldAfter = c.A.querySelector("#my-spirits")?.getBoundingClientRect().top ?? 0
+        if (Math.abs(handAfter - handBefore) > 1 || Math.abs(fieldAfter - fieldBefore) > 1) {
+          throw new Error(`手札・場の位置がずれた: hand=${handBefore}->${handAfter}, field=${fieldBefore}->${fieldAfter}`)
+        }
+        c.notes.push(`スマホドック2ボタン OK（${labels.join(" / ")}、高さ>=44px、手札・場ずれ無し）`)
+      } else {
+        await find(c.A, "召喚する")
+        await find(c.A, "マジックとして使う")
+        c.notes.push("PC確認欄：召喚する / マジックとして使う OK")
+      }
+    },
+  },
 ]
 
 // ---- 位置の揺れ記録器（毎フレーム getBoundingClientRect と zoom・スクロールバーを記録） ----

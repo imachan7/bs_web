@@ -4,7 +4,7 @@ import type { GameView } from "../../../server/src/type"
 import { CARD_TYPE_LABELS, COLOR_LABELS } from "../../../data/constants"
 import { effectiveCost, hasMagicRestriction, ownFieldSymbolColors } from "../../../shared/cost"
 import { attachCardArt } from "../cardArt"
-import { ownHandKeyword, zoneSpiritEffectsDisabled, hasHandKeywordGrant, flashSummonFromHandNow, hasKeyword, burstSetCoresRequired, timedFlashLocked, timedMagicLocked, magicColorBanned, isFlashLockedFor, handCardBanned, onlyUsableDenial, magicUseWindowDenial } from "../../../shared/rules"
+import { ownHandKeyword, zoneSpiritEffectsDisabled, hasHandKeywordGrant, flashSummonFromHandNow, hasKeyword, burstSetCoresRequired, timedFlashLocked, timedMagicLocked, magicColorBanned, isFlashLockedFor, handCardBanned, onlyUsableDenial, magicUseWindowDenial, isMagicCard, magicEffectsOf } from "../../../shared/rules"
 import { handBurstEffectDenial } from "../../../shared/handBurstEffect"
 import { minLevelCores } from "../../../shared/rules/activation"
 import { payableFieldCores, payingAltPay } from "./paying"
@@ -91,15 +91,21 @@ export function handCardEl(
             ownHandKeyword(view, cardId, "resshinsoku") &&
             view.players[view.you].trashCores >= 5
 
+        const isMagic = isMagicCard(m, zone, view, view.you)
+        const magicEffs = isMagic ? magicEffectsOf(m, view, view.you) : []
+        const hasFlashMagic = isMagic && (m.flash || magicEffs.some((e) => e.timing === "flash"))
+        const hasMainMagic = isMagic && magicEffs.some((e) => e.timing === "main")
+        const magicCost = isMagic ? effectiveCost(view, view.you, m, false, [], false, isHand, false, undefined, undefined, true) : cost
+
         // 力奪う凱旋門：相手フィールドに発生源があれば、自分のフィールドのシンボル色と一致しない
         // 色のマジックは使用不可（クリック自体は可能だが usable ハイライトからは除外する）
         const magicColorLocked =
-            m.type === "magic" &&
+            isMagic &&
             hasMagicRestriction(view, view.you, "colorLockOpponent", isHand) &&
             !m.colors.some((c) => ownFieldSymbolColors(view, view.you).has(c))
         // battleLock "magic"（BS16-X06）：メイン・フラッシュとも使用不可（バースト発動は別経路なので掛からない）
         const magicBattleLocked =
-            m.type === "magic" &&
+            isMagic &&
             (timedMagicLocked(view, view.you, isHand) ||
                 magicColorBanned(view, view.you, m.colors, m.cost, isHand) ||
                 (isHand && handCardBanned(view, view.you, cardId) !== null) ||
@@ -107,14 +113,38 @@ export function handCardEl(
                 magicUseWindowDenial(view, view.you, cardId, "flash") !== null)
 
         const fieldCores = payableFieldCores(view, cardId)
-        const isTimingValid =
-            (myMainFree) ||
-            (inFlash && !flashLocked && ((m.type === "magic" && m.flash) || flashSummonable || resshinsokuReady))
+        const summonTimingValid =
+            myMainFree ||
+            (inFlash && !flashLocked && (flashSummonable || resshinsokuReady))
+        const summonStateOk =
+            m.type !== "magic" &&
+            !view.pendingChoice &&
+            !(isHand && view.summonConditionUnmet?.includes(cardId)) &&
+            onlyUsableDenial(view, view.you, cardId) === null &&
+            summonTimingValid
+        const summonUsable = summonStateOk && (resshinsokuReady || reserve >= need)
+        const summonUsableField = summonStateOk && !summonUsable && (reserve + fieldCores >= need)
 
-        const isUsableState = !view.pendingChoice && !(isHand && view.summonConditionUnmet?.includes(cardId)) && onlyUsableDenial(view, view.you, cardId) === null && !magicColorLocked && !magicBattleLocked && isTimingValid
-        const usable = isUsableState && (resshinsokuReady || reserve >= need)
-        const usableField = isUsableState && !usable && (reserve + fieldCores >= need)
-        const unusable = !usable && !usableField
+        const magicTimingValid =
+            isMagic &&
+            ((myMainFree && (hasMainMagic || hasFlashMagic || m.type === "magic")) ||
+                (inFlash && !flashLocked && hasFlashMagic))
+        const magicStateOk =
+            isMagic &&
+            !view.pendingChoice &&
+            onlyUsableDenial(view, view.you, cardId) === null &&
+            !magicColorLocked &&
+            !magicBattleLocked &&
+            magicTimingValid
+        const magicUsable = magicStateOk && reserve >= magicCost
+        const magicUsableField = magicStateOk && !magicUsable && (reserve + fieldCores >= magicCost)
+
+        const isUsableState = m.type === "magic" ? magicStateOk : (summonStateOk || magicStateOk)
+        const usable = m.type === "magic" ? magicUsable : (summonUsable || magicUsable)
+        const usableField = !usable && (m.type === "magic" ? magicUsableField : (summonUsableField || magicUsableField))
+        const magicOnlyView = m.type === "magic" || (!summonStateOk && magicStateOk)
+        const dispCost = magicOnlyView ? magicCost : cost
+        const dispNeed = magicOnlyView ? magicCost : need
 
         let targetable = false
         let activeIndex = index
@@ -133,16 +163,19 @@ export function handCardEl(
         el.dataset.cardId = cardId
         attachCardArt(el, cardId, m.name)
         
+        if (summonUsable || summonUsableField) el.dataset.summonUsable = "1"
+        if (magicUsable || magicUsableField) el.dataset.magicUsable = "1"
+
         // スマホの欄に出す、必要なコアと払える元の見比べ（手札のカードは小さく「盤面コア必要」のバッジを隠している。2026-11-25 ユーザー指摘）
-        if (isUsableState && (need > 0 || m.type === "magic")) {
-            if (need === 0) {
-                el.dataset.payInfo = cost < m.cost ? `コスト 0（軽減後・元 ${m.cost}）` : "コスト 0"
+        if (isUsableState && (dispNeed > 0 || magicOnlyView)) {
+            if (dispNeed === 0) {
+                el.dataset.payInfo = dispCost < m.cost ? `コスト 0（軽減後・元 ${m.cost}）` : "コスト 0"
             } else {
-                const lvPart = minLv && minLv.cores > 0 && m.type !== "magic" ? `＋Lv${minLv.level}の${minLv.cores}` : ""
-                const fromField = Math.max(0, need - reserve)
+                const lvPart = minLv && minLv.cores > 0 && !magicOnlyView ? `＋Lv${minLv.level}の${minLv.cores}` : ""
+                const fromField = Math.max(0, dispNeed - reserve)
                 // 場のコアは、リザーブで足りないときだけ出す（足りるときに場の合計を出しても見比べに要らない）
-                const fieldPart = reserve >= need ? "" : usableField ? ` → 場から${fromField}` : `・場 ${fieldCores}`
-                el.dataset.payInfo = `必要 ${need}（コスト${cost}${lvPart}）／ リザーブ ${reserve}${fieldPart}`
+                const fieldPart = reserve >= dispNeed ? "" : usableField ? ` → 場から${fromField}` : `・場 ${fieldCores}`
+                el.dataset.payInfo = `必要 ${dispNeed}（コスト${dispCost}${lvPart}）／ リザーブ ${reserve}${fieldPart}`
             }
         }
         if (usable) el.classList.add("usable", "clickable")
@@ -156,7 +189,7 @@ export function handCardEl(
         else {
             el.classList.add("unusable")
             // 出せる場面なのにコアだけが足りないときは、欄の「召喚」を押せない形で残して足りない数を出す（コストと Lv1 の維持コアの合計で見る。2026-11-25 ユーザー指摘）
-            if (isUsableState) el.dataset.short = String(need - reserve - fieldCores)
+            if (isUsableState) el.dataset.short = String(dispNeed - reserve - fieldCores)
         }
 
         if (targetable) {

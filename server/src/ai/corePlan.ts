@@ -13,6 +13,8 @@ import {
     instEffectsSuppressed,
     instLevels,
     instMinLevelCores,
+    isMagicCard,
+    magicEffectsOf,
     nexusEffectsDisabledFor,
     spiritHasKeywordOrLabel,
 } from "../../../shared/rules"
@@ -207,13 +209,14 @@ function minGuardFlashCost(view: GameView, me: PlayerId): number | null {
     let minCost: number | null = null
     for (const cardId of cards) {
         const card = getCard(cardId)
-        if (card.type !== "magic" || !card.flash) continue
+        const mfx = magicEffectsOf(card, view, me)
+        if (!isMagicCard(card, "hand", view, me) || (!card.flash && !mfx.some((e) => e.timing === "flash"))) continue
         const isGuard =
             isStopFlash(cardId) ||
             isGuardFlash(cardId) ||
-            card.effects.some((e) => e.kind === "magic" && e.timing === "flash" && tagsOfAction([e.action]).tags.includes("removal"))
+            mfx.some((e) => e.timing === "flash" && tagsOfAction([e.action]).tags.includes("removal"))
         if (!isGuard) continue
-        const cost = effectiveCost(view, me, card)
+        const cost = effectiveCost(view, me, card, false, [], false, true, false, undefined, undefined, true)
         if (cost < 1) continue
         if (minCost === null || cost < minCost) minCost = cost
     }
