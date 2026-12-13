@@ -212,7 +212,10 @@ export function renderInfo(
             }
         }
         if (cls === "deck-n") markMillCount(span, "deck", pid, p.deckCount, "デッキ ", "枚")
-        if (cls === "trash-n") markMillCount(span, "trash", pid, p.trashCards.length, "トラッシュ ", "枚")
+        if (cls === "trash-n") {
+            markMillCount(span, "trash", pid, p.trashCards.length, "トラッシュ ", "枚")
+            if (isSelf && (view.trashSummonable?.length ?? 0) > 0) span.classList.add("usable")
+        }
         el.appendChild(span)
     }
     renderMat(view, ui, pid, isSelf)

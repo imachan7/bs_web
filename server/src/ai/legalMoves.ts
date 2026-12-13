@@ -12,6 +12,7 @@ import type { EffectAction, GameAction, GameState, PaySource, PlayerId } from ".
 import { autoPayPlan } from "../logic/EffectModules"
 import { normalReserveOf } from "../logic/soulCore"
 import { getCard } from "../logic/GameState"
+import { trashSummonableIndices, trashSummonPayment } from "../logic/trashSummon"
 import { magicTimingChoosable } from "../../../shared/magicTiming"
 import {
     validateActivateAbility,
@@ -52,7 +53,7 @@ function opponentOf(pid: PlayerId): PlayerId {
 // 条件判定だけに使う ActionCtx（resolve は呼ばれない）
 function stubCtx(state: GameState, pid: PlayerId): ActionCtx {
     return { state, owner: pid, opp: pid === "p1" ? "p2" : "p1", self: null, sourceName: "", srcColors: undefined, srcType: "magic", sourceCardId: undefined, srcInstanceId: undefined,
-        destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore: undefined, resolve: () => {} }
+        destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore: undefined, soulCoreAtLeave: undefined, resolve: () => {} }
 }
 
 // 発動確認を出しているバーストが、いま発動しても何も起きないか。
@@ -219,22 +220,45 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
                 const ps = fieldPaid(state, pid, check)
                 return ps ? { paySources: ps } : null
             }
-            const push = (o: { paySources?: PaySource[] }, extra: Record<string, unknown>, reason: string, timing: "main" | "flash"): void => {
-                moves.push({ action: { type: "castMagic", handIndex, ...extra, ...(o.paySources ? { paySources: o.paySources } : {}) } as GameAction, reason, tags: magicTags(cardId, timing), ...(o.paySources ? { added: true as const } : {}) })
+            const push = (o: { paySources?: PaySource[]; paySoulCoreFromReserve?: true }, extra: Record<string, unknown>, reason: string, timing: "main" | "flash"): void => {
+                moves.push({ action: { type: "castMagic", handIndex, ...extra, ...(o.paySources ? { paySources: o.paySources } : {}), ...(o.paySoulCoreFromReserve ? { paySoulCoreFromReserve: true } : {}) } as GameAction, reason, tags: magicTags(cardId, timing), ...(o.paySources ? { added: true as const } : {}) })
             }
-            const plain = cast((ps) => validateCastMagic(state, pid, handIndex, undefined, ps))
+            // requiresSoulCorePayment（BS31-101-2）：[ソウルコア]を含む支払い方でも試す
+            const soulCast = (target: string | undefined, timing?: "main" | "flash"): { paySources?: PaySource[]; paySoulCoreFromReserve?: true } | null => {
+                if (!card.effects.some((e) => e.kind === "magic" && e.requiresSoulCorePayment === true)) return null
+                if (validateCastMagic(state, pid, handIndex, target, undefined, undefined, undefined, true, undefined, timing) === null) return { paySoulCoreFromReserve: true }
+                const soul = player.soulCore
+                if (soul !== null && soul.zone === "instance") {
+                    const host: PaySource = { instanceId: soul.instanceId, count: 1, includeSoulCore: true }
+                    if (validateCastMagic(state, pid, handIndex, target, [host], undefined, undefined, undefined, undefined, timing) === null) return { paySources: [host] }
+                    const ps = fieldPaid(state, pid, (p) => {
+                        const merged = p.map((x) => ({ ...x }))
+                        const h = merged.find((x) => x.instanceId === soul.instanceId)
+                        if (h) { h.count += 1; h.includeSoulCore = true } else merged.push({ ...host })
+                        return validateCastMagic(state, pid, handIndex, target, merged, undefined, undefined, undefined, undefined, timing)
+                    })
+                    if (ps) {
+                        const merged = ps.map((x) => ({ ...x }))
+                        const h = merged.find((x) => x.instanceId === soul.instanceId)
+                        if (h) { h.count += 1; h.includeSoulCore = true } else merged.push({ ...host })
+                        return { paySources: merged }
+                    }
+                }
+                return null
+            }
+            const plain = cast((ps) => validateCastMagic(state, pid, handIndex, undefined, ps)) ?? soulCast(undefined)
             if (plain) {
                 push(plain, {}, `${card.name}を使用`, state.battle ? "flash" : "main")
                 // メインステップではフラッシュ効果も選べる（既定はメイン効果）
                 if (!state.battle && magicTimingChoosable(card)) {
-                    const flash = cast((ps) => validateCastMagic(state, pid, handIndex, undefined, ps, undefined, undefined, undefined, undefined, "flash"))
+                    const flash = cast((ps) => validateCastMagic(state, pid, handIndex, undefined, ps, undefined, undefined, undefined, undefined, "flash")) ?? soulCast(undefined, "flash")
                     if (flash) push(flash, { timing: "flash" }, `${card.name}のフラッシュ効果を使用`, "flash")
                 }
             } else {
                 for (const side of ["p1", "p2"] as const) {
                     const field = state.players[side].field
                     for (const inst of [...field.spirits, ...field.nexuses]) {
-                        const o = cast((ps) => validateCastMagic(state, pid, handIndex, inst.instanceId, ps))
+                        const o = cast((ps) => validateCastMagic(state, pid, handIndex, inst.instanceId, ps)) ?? soulCast(inst.instanceId)
                         if (o) push(o, { targetInstanceId: inst.instanceId }, `${card.name}を${getCard(inst.cardId).name}に使用`, state.battle ? "flash" : "main")
                     }
                 }
@@ -310,9 +334,29 @@ function coreMoves(state: GameState, pid: PlayerId): AiMove[] {
 }
 
 // 自分のメインステップ
+// トラッシュから召喚（kind:"trashSummonGrant"。F8）：召喚できるカードごとに、[ソウルコア]を含む支払い方で1手
+function trashSummonMoves(state: GameState, pid: PlayerId): AiMove[] {
+    const moves: AiMove[] = []
+    for (const trashIndex of trashSummonableIndices(state, pid)) {
+        const card = getCard(state.players[pid].trashCards[trashIndex]!)
+        const levelsDesc = card.levels.map((l) => l.level).sort((a, b) => b - a)
+        for (const level of levelsDesc) {
+            const payment = trashSummonPayment(state, pid, trashIndex, level)
+            if (payment === null) continue
+            moves.push({
+                action: { type: "summonFromTrash", trashIndex, level, ...(payment.paySources ? { paySources: payment.paySources } : {}), ...(payment.paySoulCoreFromReserve ? { paySoulCoreFromReserve: true } : {}) },
+                reason: `トラッシュから${card.name}をLv${level}で召喚`,
+            })
+            break
+        }
+    }
+    return moves
+}
+
 function mainStepMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves = [
         ...handMoves(state, pid),
+        ...trashSummonMoves(state, pid),
         ...abilityMoves(state, pid),
         ...coreMoves(state, pid),
         ...burstMoves(state, pid),

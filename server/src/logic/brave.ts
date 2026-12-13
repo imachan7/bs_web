@@ -23,6 +23,7 @@ import {
     instColors,
 } from "../../../shared/rules"
 import { isWaiting } from "../../../shared/rules/waiting"
+import { instanceHasSoulCore } from "../../../shared/rules/soulCore"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { battlers } from "../../../shared/rules/level"
 import { noteCoverage } from "../../../shared/coverage"
@@ -208,12 +209,14 @@ export function destroyCombinedBraves(state: GameState, ownerPid: PlayerId, targ
     if (!first) return
     const event = passed.length === 1 ? first.brave.instanceId : randomId()
     for (const { host, brave } of passed) {
+        // [ソウルコア]が置かれていたかは参照を切る前に控える（ホスト経由の解決が要る。BS31-021-1 と同じ控え）
+        const soulCoreAtLeave = instanceHasSoulCore(state, brave)
         host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
         if (host.braveRefs.length === 0) delete host.braveRefs
         delete brave.braveCombined
         // 効果の中なら、列と確定は効果の出口（derivedSettle）。待機に入れる（スピリットとの参照・合体の印は今切る）
         const effectId = context?.effectId ?? state.currentEffectSource?.effectId
-        brave.waiting = { kind: "destroy", event, ...(effectId !== undefined ? { effectId } : {}) }
+        brave.waiting = { kind: "destroy", event, ...(effectId !== undefined ? { effectId } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}) }
         const name = getCard(brave.cardId).name
         log(state, `${player.name}の${getCard(host.cardId).name}のブレイヴ「${name}」は破壊された。`)
         emitEvent(state, { type: "destroy", pid: ownerPid, cardName: name })
@@ -228,7 +231,7 @@ export function destroyCombinedBraves(state: GameState, ownerPid: PlayerId, targ
 // 「そのブレイヴ」が同時に破壊された全部を指すことは、戻す側（returnDestroyedSelfToHand）が同じ出来事の待機で見る（C8）
 export function collectBraveDestroyItems(state: GameState, ownerPid: PlayerId, braves: CardInstance[], items: CollectedTrigger[]): void {
     const subject = braves[0]
-    for (const b of braves) fireTrigger(state, ownerPid, b, "onDestroy", undefined, undefined, undefined, undefined, undefined, undefined, items)
+    for (const b of braves) fireTrigger(state, ownerPid, b, "onDestroy", undefined, undefined, undefined, undefined, undefined, undefined, items, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, b.waiting?.kind === "destroy" ? b.waiting.soulCoreAtLeave : undefined)
     if (subject) fireFieldEventTriggers(state, ownerPid, "ownBraveOnlyDestroyed", { pid: ownerPid, inst: subject }, instColors(subject), undefined, undefined, undefined, undefined, undefined, undefined, undefined, items)
 }
 

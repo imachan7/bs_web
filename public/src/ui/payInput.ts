@@ -93,6 +93,22 @@ export function submitPaying(): void {
         ui.paying = null
         return
     }
+    // トラッシュからの召喚（F8：BS31-088-2 の summonFromTrash）
+    if (pay.fromTrash === true) {
+        const paySources: PaySource[] = buildPaySources(view, pay.assigned, pay.soulPayInstanceId, pay.soulPayMode)
+        send({
+            type: "summonFromTrash",
+            trashIndex: pay.handIndex,
+            ...(pay.level !== undefined ? { level: pay.level } : {}),
+            ...(pay.cores !== undefined ? { cores: pay.cores } : {}),
+            ...(paySources.length > 0 ? { paySources } : {}),
+            ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
+            ...(pay.placeSoulCore === true ? { placeSoulCoreFromReserve: true } : {}),
+            ...(pay.exReductionTrashIndices && pay.exReductionTrashIndices.length > 0 ? { exReductionTrashIndices: pay.exReductionTrashIndices } : {}),
+        })
+        ui.paying = null
+        return
+    }
     const cardId = pay.fromTegamoto === true ? view.players[view.you].tegamoto[pay.handIndex] : view.players[view.you].hand?.[pay.handIndex]
     if (cardId === undefined) {
         ui.paying = null

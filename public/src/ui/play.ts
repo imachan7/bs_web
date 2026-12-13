@@ -1,5 +1,5 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
-import type { CardData, GameAction, PaySource } from "../../../server/src/type"
+import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
 import { battlers, ownHandKeyword, onlyColors, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
@@ -160,6 +160,50 @@ export function sendPlay(
     }
 }
 
+// 使うタイミングのマジック効果に requiresSoulCorePayment（BS31-101-2）があるか
+export function magicRequiresSoulCore(v: GameView, card: CardData, requestedTiming?: "main" | "flash" | null): boolean {
+    if (card.type !== "magic") return false
+    const timing = magicUseTiming(card, !!v.battle, requestedTiming ?? undefined)
+    if (timing === null) return false
+    return card.effects.some((e) => e.kind === "magic" && e.timing === timing && e.requiresSoulCorePayment === true)
+}
+
+// トラッシュ一覧の「召喚」ボタンから支払い画面を開く（F8：BS31-088-2 の summonFromTrash）
+export function startTrashSummon(trashIndex: number): void {
+    if (!view || view.pendingChoice) return
+    if (!view.trashSummonable?.includes(trashIndex)) return
+    const cardId = view.players[view.you].trashCards[trashIndex]
+    if (cardId === undefined) return
+    ui.targeting = null
+    ui.awakenTarget = null
+    ui.battleSwapSummon = null
+    ui.braveSummonSelect = null
+    ui.altSummonSelect = null
+    ui.exReductionSelect = null
+    ui.soulCoreOnlySelect = null
+    ui.magicConfirm = null
+    ui.soulSwapSelect = null
+    ui.combineBrave = null
+    ui.paying = {
+        handIndex: trashIndex,
+        fromTrash: true,
+        requiresSoulCore: true,
+        assigned: {},
+        discardHandIndices: [],
+        millPay: 0,
+        shinsokuAssistInstanceIds: [],
+    }
+    initStagedPay(view, ui.paying, { forceCostStage: true, levelChoosable: true })
+    const needs = payingStageNeeds(view, ui.paying)
+    const soulInReserve = view.players[view.you].soulCore?.zone === "reserve"
+    if (soulInReserve && needs.cost >= 1) {
+        ui.paying.useSoulCore = true
+        const normalRes = view.players[view.you].reserve - 1
+        ui.paying.costReserve = Math.min(normalRes, Math.max(0, needs.cost - 1))
+    }
+    rerender()
+}
+
 // 軽減後コスト（+維持コア）がリザーブで足りるなら即送信、足りなければ支払いモードを開始する
 export function tryPlay(handIndex: number, card: CardData, targetInstanceId: string | undefined, level?: number, substituteInstanceId?: string, braveTargetInstanceId?: string, altSummonNexusInstanceIds?: string[], exReductionTrashIndices?: number[], soulOnlyDeclined?: boolean, soulWaiver?: boolean, fromTegamoto?: boolean, cores?: number): void {
     if (!view) return
@@ -293,12 +337,13 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
               ? 0
               : placedCoresForSummon(card, level, { cores, levelCostBonus: summonLevelCostBonus(view, view.you, card), lv1Lock: summonLv1Lock(view, view.you, card) })
 
+    const requiresSoulCore = magicRequiresSoulCore(view, card, ui.magicTiming)
     // waiver配置は維持コア1個を[ソウルコア]が担うため、通常コアはコストぶんだけで足りる
     if (soulWaiver === true && ui.payMode === "auto" && !altAvailable && soulInReserve && reserve - 1 >= cost) {
         sendPlay(card.type, handIndex, targetInstanceId, undefined, undefined, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, exReductionTrashIndices, undefined, true, undefined, fromTegamoto)
         return
     }
-    if (!chooseInSheet && ui.payMode === "auto" && !altAvailable && soulWaiver !== true && reserve - (soulInReserve ? 1 : 0) >= cost + maintain) {
+    if (!chooseInSheet && ui.payMode === "auto" && !altAvailable && !requiresSoulCore && soulWaiver !== true && reserve - (soulInReserve ? 1 : 0) >= cost + maintain) {
         sendPlay(card.type, handIndex, targetInstanceId, undefined, level, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, undefined, undefined, undefined, undefined, fromTegamoto, cores)
         return
     }
@@ -316,6 +361,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     ui.paying = { 
         handIndex, 
         ...tg,
+        ...(requiresSoulCore ? { requiresSoulCore: true as const } : {}),
         ...(targetInstanceId ? { targetInstanceId } : {}), 
         assigned: {}, 
         discardHandIndices: [],
@@ -334,7 +380,12 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     if (soulWaiver === true && soulInReserve) ui.paying.placeSoulCore = true
     // 召喚・配置・マジックすべて同じ支払いシート（payStages.ts）で払う。Lv／置く数は通常の召喚・配置（単独召喚のブレイヴ含む）だけ②で選べる
     const levelChoosable = (card.type === "spirit" || card.type === "ultimate" || card.type === "nexus" || card.type === "brave") && substituteInstanceId === undefined && braveTargetInstanceId === undefined && soulWaiver !== true
-    initStagedPay(view, ui.paying, { forceCostStage: altAvailable, levelChoosable })
+    initStagedPay(view, ui.paying, { forceCostStage: altAvailable || requiresSoulCore, levelChoosable })
+    // ソウルコア必須のマジック（BS31-101-2）はリザーブにあれば最初から選択状態にしておき、外すと確定できなくなる
+    if (requiresSoulCore && soulInReserve && cost >= 1) {
+        ui.paying.useSoulCore = true
+        ui.paying.costReserve = Math.min(reserve - 1, Math.max(0, cost - 1))
+    }
     // 自動でリザーブだけで払えるときは、最小の置き方まで埋めて②から始める（押すのは「召喚」1回。増やすなら②で足す）
     if (chooseInSheet && view) fillFromReserve(view, ui.paying)
     rerender()

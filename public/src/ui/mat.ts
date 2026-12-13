@@ -120,6 +120,7 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
     const trash = slotOf("trash", side, "トラッシュ", "")
     if (trash) {
         trash.classList.add("mat-trash")
+        if (isSelf && (view.trashSummonable?.length ?? 0) > 0) trash.classList.add("usable")
         const cards = document.createElement("div")
         cards.className = "mat-half"
         markMillCount(cards, "trash", pid, p.trashCards.length, "カード ", "枚")
