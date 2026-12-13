@@ -582,25 +582,27 @@ export function fireTrigger(
             if (!names.includes(name)) state.players[owner].usedOncePerGameNames = [...names, name]
             delete state.effectFizzled
         }
-        // 「〜できる」（optional）は実対戦では発動可否をプレイヤーに確認する。
-        // interactiveTargets=false（テスト）では従来どおり常に発動する
-        if (effect.optional && state.interactiveTargets) {
-            requestActivationConfirm(
-                state,
-                owner,
-                `${getCard(entry.src.cardId).name}の効果を発動しますか？`,
-                effect.action,
-                selfInstance,
-                effect.oncePerTurn === true ? { instanceId: entry.src.instanceId, effectId: effect.id } : undefined,
-                // 発生源のカードはエントリの持ち主（合体中のブレイヴならブレイヴ。self はホストのまま。#1099）
-                { targetInstanceId: effect.eventTarget === "ignore" ? undefined : targetInstanceId, sourceCardId: entry.src.cardId, sourceInstanceId: entry.src.instanceId, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) },
-            )
-        } else {
-            // 中の pay が確認で止まると、下の effectFizzled による巻き戻しは再開前に通り過ぎる。断った／不発のときに戻せるよう pay に渡す
-            const action = effect.oncePerTurn === true ? markPays(effect.action, { onceRevert: { instanceId: entry.src.instanceId, effectId: effect.id } }) : effect.action
-            // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
-            resolveAction(state, owner, selfInstance, action, effect.eventTarget === "ignore" ? undefined : targetInstanceId, undefined, undefined, undefined, undefined, entry.src.cardId, undefined, undefined, entry.src.instanceId, undefined, paidWithSoulCore, soulCoreAtLeave)
-        }
+            const actOf = (a: EffectAction): EffectAction => (event === "onAttack" ? stampOnAttackMill(a) : a)
+            // 「〜できる」（optional）は実対戦では発動可否をプレイヤーに確認する。
+            // interactiveTargets=false（テスト）では従来どおり常に発動する
+            if (effect.optional && state.interactiveTargets) {
+                requestActivationConfirm(
+                    state,
+                    owner,
+                    `${getCard(entry.src.cardId).name}の効果を発動しますか？`,
+                    actOf(effect.action),
+                    selfInstance,
+                    effect.oncePerTurn === true ? { instanceId: entry.src.instanceId, effectId: effect.id } : undefined,
+                    // 発生源のカードはエントリの持ち主（合体中のブレイヴならブレイヴ。self はホストのまま。#1099）
+                    { targetInstanceId: effect.eventTarget === "ignore" ? undefined : targetInstanceId, sourceCardId: entry.src.cardId, sourceInstanceId: entry.src.instanceId, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) },
+                )
+            } else {
+                // 中の pay が確認で止まると、下の effectFizzled による巻き戻しは再開前に通り過ぎる。断った／不発のときに戻せるよう pay に渡す
+                const raw = actOf(effect.action)
+                const action = effect.oncePerTurn === true ? markPays(raw, { onceRevert: { instanceId: entry.src.instanceId, effectId: effect.id } }) : raw
+                // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
+                resolveAction(state, owner, selfInstance, action, effect.eventTarget === "ignore" ? undefined : targetInstanceId, undefined, undefined, undefined, undefined, entry.src.cardId, undefined, undefined, entry.src.instanceId, undefined, paidWithSoulCore, soulCoreAtLeave)
+            }
         // コストを払えないなどで何も起きなかったら、「ターンに1回」の消費を戻す
         if (effect.oncePerTurn === true && state.effectFizzled) {
             revertOncePerTurn(state, entry.src, effect.id)
@@ -624,10 +626,11 @@ export function fireTrigger(
             if (!names.includes(name)) state.players[owner].usedOncePerGameNames = [...names, name]
         }
         const target = effect.eventTarget === "ignore" ? undefined : targetInstanceId
+        const raw = event === "onAttack" ? stampOnAttackMill(effect.action) : effect.action
         return {
             kind: "action",
             selfInstanceId: selfInstance.instanceId,
-            action: effect.oncePerTurn === true ? markPays(effect.action, { onceRevert: { instanceId: entry.src.instanceId, effectId: effect.id } }) : effect.action,
+            action: effect.oncePerTurn === true ? markPays(raw, { onceRevert: { instanceId: entry.src.instanceId, effectId: effect.id } }) : raw,
             actorPid: owner,
             ...frameWaitingEvent(related, selfInstance),
             levelRecheck: { instanceId: entry.src.instanceId, effectId: effect.id },
@@ -642,8 +645,9 @@ export function fireTrigger(
     // 付与された誘発の解決。oncePerTurn の付与（grantId 付き）は、エントリ側の resolveEntry と同じ作法で、
     // 解決時に受け手個体へ記録し、確認式（断ったら revertTriggered の作法で戻る）にして、不発なら戻す
     const resolveGranted = (g: { action: EffectAction; grantId?: string }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {
+        const gAct = event === "onAttack" ? stampOnAttackMill(g.action) : g.action
         if (g.grantId === undefined) {
-            resolveAction(state, owner, selfInstance, g.action, targetInstanceId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, soulCoreAtLeave)
+            resolveAction(state, owner, selfInstance, gAct, targetInstanceId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, soulCoreAtLeave)
             return
         }
         markOnceUsed(state, owner, selfInstance, { id: g.grantId }, "triggeredUsedTurn")
@@ -653,13 +657,13 @@ export function fireTrigger(
                 state,
                 owner,
                 activationPrompt(selfInstance),
-                g.action,
+                gAct,
                 selfInstance,
                 { instanceId: selfInstance.instanceId, effectId: g.grantId },
                 { targetInstanceId, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) },
             )
         } else {
-            resolveAction(state, owner, selfInstance, g.action, targetInstanceId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, soulCoreAtLeave)
+            resolveAction(state, owner, selfInstance, gAct, targetInstanceId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, soulCoreAtLeave)
         }
         if (state.effectFizzled) {
             revertOncePerTurn(state, selfInstance, g.grantId)
@@ -672,7 +676,7 @@ export function fireTrigger(
         return {
             kind: "action",
             selfInstanceId: selfInstance.instanceId,
-            action: g.action,
+            action: event === "onAttack" ? stampOnAttackMill(g.action) : g.action,
             actorPid: owner,
             ...frameWaitingEvent(related, selfInstance),
             ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
@@ -947,5 +951,22 @@ export function notifySpiritCoresRemovedByOpponent(
         affectedCount,
         removedCoreCount !== undefined ? { coresRemoved: removedCoreCount } : undefined,
     )
+}
+
+// 『このスピリットのアタック時』から解決するアクション木の中のデッキ破棄に fromOnAttack を貼る
+// （F21：pendingChoice で中断・再開しても印がアクションに残るよう state ではなく木に持たせる）
+function stampOnAttackMill(a: EffectAction): EffectAction {
+    if (a.type === "discard" && a.from === "deck") return { ...a, fromOnAttack: true }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map(stampOnAttackMill) }
+    if (a.type === "if") {
+        return { ...a, then: stampOnAttackMill(a.then), ...(a.else !== undefined ? { else: stampOnAttackMill(a.else) } : {}) }
+    }
+    if (a.type === "pay") {
+        return { ...a, cost: stampOnAttackMill(a.cost), then: stampOnAttackMill(a.then) }
+    }
+    if (a.type === "chooseActionMode") {
+        return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map(stampOnAttackMill) })) }
+    }
+    return a
 }
 

@@ -431,7 +431,7 @@ function resolveChoiceInner(
 
     // 復活の複数選択（pickMany）。選択中・確定のどちらも action は解決しない
     if (pending.revivePickMany) {
-        const err = resolveRevivePickMany(state, pending, instanceId, cardIndex)
+        const err = resolveRevivePickMany(state, pending, instanceId, cardIndex, option)
         if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)

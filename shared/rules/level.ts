@@ -451,7 +451,7 @@ export function cardMatchesSummonPick(c: CardData, pick: CardPick): boolean {
     if (pick.family !== undefined && !([] as string[]).concat(pick.family as string | string[]).some((f) => (c.family ?? []).includes(f))) return false
     if (pick.cost !== undefined && !matchesCostFilter(c.cost, typeof pick.cost === "number" ? { min: pick.cost, max: pick.cost } : pick.cost)) return false
     if (pick.color !== undefined && !([] as Color[]).concat(pick.color).some((col) => cardHasColor(c, col))) return false
-    if (pick.nameIncludes !== undefined && !c.name.includes(pick.nameIncludes)) return false
+    if (pick.nameIncludes !== undefined && !([] as string[]).concat(pick.nameIncludes).some((n) => c.name.includes(n))) return false
     if (pick.team !== undefined && !cardHasTeam(c, pick.team)) return false
     if (pick.vanilla && !isVanillaCard(c)) return false
     if (pick.costIn !== undefined && !pick.costIn.includes(c.cost)) return false

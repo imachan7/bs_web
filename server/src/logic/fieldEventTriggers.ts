@@ -177,6 +177,10 @@ export function fireFieldEventTriggers(
         // event: "opponentDeckMilled" 限定：その破棄が自分のUトリガーのヒット効果の破棄だったか
         // （discard の fromUTriggerHit が millDeck の原因を経てここへ届く。BS24-095）
         byUTriggerHit?: boolean
+        // event: "opponentDeckMilled" 限定：その破棄が『このスピリットのアタック時』（【粉砕】を含む）の破棄だったか（F21）
+        byOnAttackEffect?: boolean
+        // event: "opponentDeckMilled" 限定：その破棄でトラッシュに置かれたカードの cardId 一覧（milledPick が読む。F21）
+        milledCardIds?: string[]
         // event: "ownSpiritDestroyed" 限定：破壊した効果の発生源の種別（opponentEffectSourceTypes の判定に使う）
         destroySourceType?: CardType
         // event: "ownSpiritReturned" 限定：戻した効果の発生源の種別
@@ -435,6 +439,19 @@ export function fireFieldEventTriggers(
                 const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
                 const ownEffectIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
                 if (!ownEffectIds.has(causeId)) continue
+            }
+            if (effect.byOwnEffectOnly && eventInfo?.byOwnEffect !== true) continue
+            if (effect.millSourceOnAttackOnly && eventInfo?.byOnAttackEffect !== true) continue
+            if (effect.milledPick !== undefined && !(eventInfo?.milledCardIds ?? []).some((id) => matchesPick(id, effect.milledPick!, undefined, inst.cardId, state, pid))) continue
+            if (effect.millSourceFilter !== undefined) {
+                const causeId = eventInfo?.sourceInstanceId
+                if (causeId === undefined) continue
+                const combinedBrave = player.field.combinedBraves.find((b) => b.instanceId === causeId)
+                const srcInst =
+                    player.field.spirits.find((s) => s.instanceId === causeId) ??
+                    player.field.ultimates.find((u) => u.instanceId === causeId) ??
+                    (combinedBrave ? hostsOf(player, combinedBrave)[0] : undefined)
+                if (!srcInst || !matchesTarget(state, pid, srcInst, effect.millSourceFilter, inst.instanceId)) continue
             }
             if (effect.subjectMinCost !== undefined) {
                 if (selfOverride === undefined || !instMatchesCostFilter(selfOverride.inst, { min: effect.subjectMinCost })) continue

@@ -172,7 +172,7 @@ export function millDeck(
     actorPid?: PlayerId,
     // sourceInstanceId：破棄を起こした効果の発生源の個体（【粉砕】のように resolveAction の外で破棄するときは
     // 呼び出し側が渡す。opponentDeckMilled の bySelfEffectOnly が読む）
-    cause?: { sourceType?: CardType; funsai?: true; sourceInstanceId?: string; uTriggerHit?: true },
+    cause?: { sourceType?: CardType; funsai?: true; sourceInstanceId?: string; uTriggerHit?: true; onAttackEffect?: true },
     // skipNegate: kind:"deckMillNegate" の確認で「無効にしない」が選ばれたあとの破棄。
     // 再び確認待ちへ積んで無限に確認を出すのを防ぐ（destroySpirit の skipRevive と同型）
     // until：このカードを破棄したところで止める（「〜が出るまで破棄する」）
@@ -256,8 +256,11 @@ export function millDeck(
     if (actual > 0 && !state.winner) {
         const millCauseId = cause?.sourceInstanceId ?? state.currentEffectSource?.instanceId
         fireFieldEventTriggers(state, opponentOf(pid), "opponentDeckMilled", undefined, undefined, undefined, actual, {
+            byOwnEffect: byOpponent,
+            milledCardIds: [...milled],
             ...(millCauseId !== undefined ? { sourceInstanceId: millCauseId } : {}),
             ...(cause?.uTriggerHit === true ? { byUTriggerHit: true } : {}),
+            ...(cause?.onAttackEffect === true || cause?.funsai === true ? { byOnAttackEffect: true } : {}),
         }, undefined, byOpponent && actorPid !== undefined ? deckMillHandItems(state, actorPid, milled) : undefined)
         // 自分のアルティメットの「デッキ破棄効果」でマジックが破棄されたとき（BS24-056・BS24-078）。
         // 破棄を起こした発生源がアルティメットのときだけ、破棄した側のフィールドへ発火する

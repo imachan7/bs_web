@@ -935,8 +935,8 @@ const isReserveToll = (a: EffectAction): a is Extract<EffectAction, { type: "rem
 // pay.oncePerTurn の枠の键となる効果 idを、発生源カードの効果木からこの pay と同じ cost/then の節を探して得る
 // ブレイヴが付ける効果は発生源（self）がホストなので、合体しているブレイヴのカードの効果木も探す
 function oncePayEffectId(cardIds: string[], action: Extract<EffectAction, { type: "pay" }>): string | undefined {
-    // 【連鎖】の節の印（markRensa が解決中に足す rensa）は形に入れない（データ側には無い）
-    const shapeOf = (cost: unknown, then: unknown) => JSON.stringify({ cost, then }, (k, x) => (k === "rensa" ? undefined : x))
+    // 解決中に足す印（【連鎖】の rensa、アタック時の効果の fromOnAttack）は形に入れない（データ側には無い）
+    const shapeOf = (cost: unknown, then: unknown) => JSON.stringify({ cost, then }, (k, x) => (k === "rensa" || k === "fromOnAttack" ? undefined : x))
     const shape = shapeOf(action.cost, action.then)
     for (const effect of cardIds.flatMap((id) => getCard(id).effects)) {
         let hit = false

@@ -526,6 +526,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
         // フィールドのコアからの支払い指定）
         const summonOpts = {
             ...(action.payCost ? { payCost: action.payCost } : {}),
+            ...(action.payCost && action.fullReduction ? { fullReduction: true as const } : {}),
             ...(action.payCost && action.costPaidAsIfCounter !== undefined ? { paidAsIf: countEffectCounter(state, owner, self, action.costPaidAsIfCounter) } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: action.skipOnSummon } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),

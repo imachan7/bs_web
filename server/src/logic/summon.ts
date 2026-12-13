@@ -370,6 +370,7 @@ export function summonFreeFromHandIndex(
     skipTensho?: true,
     opts?: {
         payCost?: true
+        fullReduction?: true // payCost 併用：軽減すべてを満たしたものとして扱う（BS31-061-1）
         paidAsIf?: number // payCost 併用：通常のコストのうち支払ったものとして扱う量（BS22-073）
         costOverride?: number // payCost 併用：総コストの置き換え（「コスト◯として召喚できる」。軽減はさらに効く。BS30-X02-1）
         skipOnSummon?: true
@@ -409,7 +410,7 @@ export function summonFreeFromHandIndex(
     // BS08帝竜騎サイクル）。支払い元はリザーブに加えて**フィールドのコア**も使える
     // （paySources。通常の召喚と同じ。2026-08-23 まではリザーブのみの簡略化で、
     // 盤面のコアでなら払えるカードが候補にすら出なかった＝利用者報告）
-    const fullCost = opts?.payCost && !isTriggerCounterFree(state, owner, opts.summonedBy) ? Math.max(0, effectiveCost(state, owner, card, false, [], false, zone === "hand", false, undefined, opts.costOverride) - (opts.paidAsIf ?? 0)) : 0
+    const fullCost = opts?.payCost && !isTriggerCounterFree(state, owner, opts.summonedBy) ? Math.max(0, effectiveCost(state, owner, card, false, [], false, zone === "hand", opts?.fullReduction === true, undefined, opts.costOverride) - (opts.paidAsIf ?? 0)) : 0
     const cost = opts?.costPaid ? 0 : fullCost
     const askCores = opts?.payCost === true && !opts.costPaid && opts.placeCores === undefined && opts.paySources === undefined && opts.braveTargetInstanceId === undefined && state.interactiveTargets
     const fromField = (opts?.paySources ?? []).reduce((sum, s) => sum + s.count, 0)
@@ -436,6 +437,7 @@ export function summonFreeFromHandIndex(
         ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
         ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
         ...(opts?.payCost ? { payCost: true as const, costPaid: true as const } : {}),
+        ...(opts?.fullReduction ? { fullReduction: true as const } : {}),
         ...(opts?.costOverride !== undefined ? { costOverride: opts.costOverride } : {}),
         ...(opts?.declinable ? { declinable: true as const } : {}),
     }
@@ -690,7 +692,7 @@ export function summonFromHandFreeCandidateMatches(
     // **リザーブだけでなくフィールドのコアも支払いに使える**（通常の召喚と同じ。paySources）。
     // 2026-08-23 まではリザーブだけで判定しており、盤面のコアでなら払えるカードが
     // 候補にすら出なかった（利用者報告。BS08空帝竜騎プラチナム等の帝竜騎サイクル6枚）
-    if (action.payCost && !isTriggerCounterFree(state, owner, action.summonedBy) && !handSummonCostPayable(state, owner, candidate, action.costPaidAsIfCounter === undefined ? 0 : countEffectCounter(state, owner, self, action.costPaidAsIfCounter), costSpendableField(state, owner))) return false
+    if (action.payCost && !isTriggerCounterFree(state, owner, action.summonedBy) && !handSummonCostPayable(state, owner, candidate, action.costPaidAsIfCounter === undefined ? 0 : countEffectCounter(state, owner, self, action.costPaidAsIfCounter), costSpendableField(state, owner), action.fullReduction === true)) return false
     return true
 }
 
