@@ -29,7 +29,7 @@ import {
     placedCoresForSummon,
     findBattler,
 } from "./GameState"
-import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreToll, blockSelfCoreToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
+import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreToll, blockSelfCoreToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, handCardBanned, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
@@ -49,6 +49,7 @@ import {
     hasMagicColorBan,
     hasMagicRestriction,
     ownFieldSymbolColors,
+    soulCorePaymentError,
     summonSurcharge,
 } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
@@ -82,7 +83,7 @@ import { magicUseTiming } from "../../../shared/magicTiming"
 
 
 
-function checkMainTiming(state: GameState, pid: PlayerId): string | null {
+export function checkMainTiming(state: GameState, pid: PlayerId): string | null {
     if (state.turnPlayer !== pid) return "自分のターンではありません"
     if (state.phase !== "main") return "メインステップではありません"
     if (state.battle) return "バトル中は使用できません"
@@ -484,14 +485,14 @@ export function validateSwapSoulCore(state: GameState, pid: PlayerId, fromInstan
 }
 
 // 召喚／配置のレベル指定を検証する（未指定＝Lv1は常に有効）。
-function validateSummonCores(state: GameState, pid: PlayerId, card: CardData, cores?: number): string | null {
+export function validateSummonCores(state: GameState, pid: PlayerId, card: CardData, cores?: number): string | null {
     if (cores === undefined) return null
     const min = summonMinCores(state, pid, card)
     if (!Number.isInteger(cores) || cores < min) return `置くコアは${min}個以上の整数で指定してください`
     return null
 }
 
-function validateSummonLevel(card: CardData, level?: number): string | null {
+export function validateSummonLevel(card: CardData, level?: number): string | null {
     if (level === undefined) return null
     if (!Number.isInteger(level) || level < 1) return "レベルの指定が不正です"
     const cores = coresForLevel(card, level)
@@ -895,9 +896,15 @@ export function validateCastMagic(
     // doCastMagic と同じ候補の最初の1つで割り引く
     const magicAssist = magicPayAssistCandidates(state, pid)[0]
     const magicAssistDiscount = magicAssist ? magicAssist.discount : 0
+    const magicCost = Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols) - magicAssistDiscount)
+    // requiresSoulCorePayment（BS31-101-2）：使う timing のエントリにあれば、支払いに[ソウルコア]が必須
+    if (!useSoulCoreOnly && useEntries.some((e) => e.kind === "magic" && e.requiresSoulCorePayment === true)) {
+        const soulError = soulCorePaymentError({ cost: magicCost, paySoulCoreFromReserve, paySources, soulCore: player.soulCore })
+        if (soulError) return soulError
+    }
     const payError = useSoulCoreOnly
         ? null // [ソウルコア]だけで使用するとき通常コアの支払い検証は不要（コスト0として扱う）
-        : validatePaySources(state, pid, Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols) - magicAssistDiscount), paySources, paySoulCoreFromReserve)
+        : validatePaySources(state, pid, magicCost, paySources, paySoulCoreFromReserve)
     if (payError) return payError
     return null
 }
@@ -1526,6 +1533,9 @@ function mustAttackNow(state: GameState, pid: PlayerId, inst: CardInstance): boo
     // メインステップからのターン終了でもアタックステップは来るので、phase だけ attack にした写しで見る。
     // 制約も写しで読む：「相手のアタックステップ」の間だけの強制アタック（天眼機神ディアリーン Lv3）を、メインから直接ターン終了して避けられたため（2026-11-12）
     const atAttack = { ...state, phase: "attack" as const }
+    // mustBeAttackTarget の mandatoryAttack（BS31-048-3）：指定先への指定アタックが通る間はアタックしなければならない（Q5304）。
+    // 対象なしの宣言は指定の縛りで拒否されるので、指定先ごとに試す（mustAttackOnceBlocksEnd と同じ試し方）
+    if (mandatoryAttackTargets(atAttack, pid, inst).some((t) => validateAttack(atAttack, pid, inst.instanceId, t.instanceId, undefined, undefined, true) === null)) return true
     if (!activeConstraints(atAttack, pid, inst).some((c) => c.type === "mustAttack") && !mustAttackThisTurn(atAttack, pid, inst)) return false
     // 「アタックできるとき」は、実際のアタック宣言が通るか（mustAttackOnceBlocksEnd と同じ）。条件を別に持つと片方だけ抜けて、
     // アタックもターン終了もできずに詰む（2026-11-03：自分のスピリットが少ないとアタックできない制限が抜けていた。fuzz seed=187）

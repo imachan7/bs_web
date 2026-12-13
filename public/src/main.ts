@@ -18,7 +18,7 @@ import { assetUrl } from "./assetUrl"
 import { installCardDock } from "./ui/cardDock"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
-import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
+import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, startTrashSummon, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
 import { magicUseTiming } from "../../shared/magicTiming"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, setShowcaseCards } from "./ui/deckShowcase"
@@ -249,16 +249,25 @@ function renderTrashPanel(view: GameView, tab: "mine" | "opp"): void {
     
     const pid = tab === "mine" ? view.you : opponentOf(view.you)
     const trash = view.players[pid].trashCards || []
+    const summonableSet = tab === "mine" && view.trashSummonable ? new Set(view.trashSummonable) : null
+    const firstSummonableIndex = new Map<string, number>()
     
     const groupedTrash = new Map<string, number>()
-    trash.forEach(cardId => {
+    trash.forEach((cardId, idx) => {
         groupedTrash.set(cardId, (groupedTrash.get(cardId) || 0) + 1)
+        if (summonableSet?.has(idx) && !firstSummonableIndex.has(cardId)) {
+            firstSummonableIndex.set(cardId, idx)
+        }
     })
     
     groupedTrash.forEach((count, cardId) => {
         const m = master(cardId)
+        const item = document.createElement("div")
+        item.className = "trash-card-item"
         const el = document.createElement("div")
         el.className = "card"
+        const summonIdx = firstSummonableIndex.get(cardId)
+        if (summonIdx !== undefined) el.classList.add("usable")
         el.style.setProperty("--c-main", `var(--c-${m.colors[0]})`)
         el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
         const name = document.createElement("div")
@@ -279,7 +288,16 @@ function renderTrashPanel(view: GameView, tab: "mine" | "opp"): void {
         
         attachCardArt(el, cardId, m.name)
         el.dataset.cardId = cardId // enable tooltip
-        trashContent.appendChild(el)
+        item.appendChild(el)
+        if (summonIdx !== undefined) {
+            const btn = document.createElement("button")
+            btn.type = "button"
+            btn.className = "trash-summon-btn"
+            btn.dataset.trashSummon = String(summonIdx)
+            btn.textContent = "召喚"
+            item.appendChild(btn)
+        }
+        trashContent.appendChild(item)
     })
 }
 
@@ -1455,6 +1473,14 @@ async function init(): Promise<void> {
     }
     byId("btn-close-trash").addEventListener("click", () => {
         byId("trash-panel").classList.add("hidden")
+    })
+    byId("trash-content").addEventListener("click", (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-trash-summon]")
+        if (!btn) return
+        const idx = Number(btn.dataset.trashSummon)
+        if (!Number.isInteger(idx)) return
+        byId("trash-panel").classList.add("hidden")
+        startTrashSummon(idx)
     })
     byId("tab-my-trash").addEventListener("click", () => {
         activeTrashTab = "mine"

@@ -84,7 +84,7 @@ export interface GameState {
     // （fieldEvent.sourceColorFilter）。ドローステップのドローやコアステップのコア置きのような
     // **効果によらない**動きでは undefined のままなので、それだけで「効果によるものか」を区別できる。
     // 詳細は docs/design/EFFECT_SOURCE_CONTEXT.md
-    currentEffectSource?: { effectId?: string; pid: PlayerId; type?: CardType; colors?: Color[]; instanceId?: string; cardId?: string; burst?: true; paidWithSoulCore?: true } // burst：バースト効果そのものを解決している間だけ立つ（バースト効果で召喚されたスピリット自身の効果には引き継がない。EFFECT_GATE.md §4 2b）。instanceIdはresolveActionのself（発生源インスタンス）が確定しているときだけ載る（BS15共通器：BS15-042オリンピアの天使アラトロンLv2「そのスピリットを相手のデッキの下に戻す」＝デッキ破棄を起こしたスピリット自身を特定するために使う）
+    currentEffectSource?: { effectId?: string; pid: PlayerId; type?: CardType; colors?: Color[]; instanceId?: string; cardId?: string; burst?: true; paidWithSoulCore?: true; soulCoreAtLeave?: true } // burst：バースト効果そのものを解決している間だけ立つ（バースト効果で召喚されたスピリット自身の効果には引き継がない。EFFECT_GATE.md §4 2b）。instanceIdはresolveActionのself（発生源インスタンス）が確定しているときだけ載る（BS15共通器：BS15-042オリンピアの天使アラトロンLv2「そのスピリットを相手のデッキの下に戻す」＝デッキ破棄を起こしたスピリット自身を特定するために使う）
     // 直近の coresGainedFromVoid で増えたコアの置き場所（voidGainedCores が読む）。同じ効果で両陣営に増えたときは後のもの
     lastCoresGained?: { gainerPid: PlayerId; places: { where: "reserve" | "life" | "instance"; instanceId?: string; n: number }[] }
     // 選択待ち・再開フレームから再開した直後の解決だけが読む。バースト効果の文脈を resolveAction に戻すための橋
@@ -215,6 +215,7 @@ export interface GameState {
     ownSpiritDestroyedThisTurn?: Partial<Record<PlayerId, true>> // このターンに自分のスピリットが破壊された（26系「このターンに自分のスピリットが破壊されていたなら」）
     magicEffectsUsedByName?: Partial<Record<PlayerId, string[]>> // このターンに使ったマジック効果の "カード名|timing"（EffectDef.oncePerTurnByName の判定。2026-10-08 ユーザー確定）
     lifeLostThisTurn?: Partial<Record<PlayerId, true>> // このターンにライフが1以上減ったプレイヤー（26系「このターンに自分のライフが減っていたなら」）
+    summonsThisTurn?: Partial<Record<PlayerId, number>> // このターンにそのプレイヤーが召喚した回数（スピリット・アルティメット・ブレイヴを通算。ネクサス配置は数えない。BS31-091-1「ターンの最初に召喚されたとき」Q22674・Q22675。召喚の合流点 fireSummonSequence 入口と迂回経路で数え、誘発へは引数 firstSummonOfTurn で渡す）
     magicIdsUsedThisTurn?: Partial<Record<PlayerId, string[]>> // このターンに各プレイヤーが使用したマジックのカードID（record.ts の recordMagicUsed）
     magicUsedThisTurn: Record<PlayerId, number> // このターンに各プレイヤーがマジックを使用した回数（ターン終了でリセット。magicRestriction:"oncePerTurnAll"用。作戦参謀フォクシン）
     coreGainCountThisTurn: Record<PlayerId, number> // このターンに各プレイヤーが相手の発生源の coreGainCap の対象となる配置で置いたコアの累計（サーバー内部のみ）

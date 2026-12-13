@@ -13,6 +13,7 @@ import { tryShoraiOnBattleEnd } from "./keywords/shorai"
 import { matchesPick } from "./actions/revealAction"
 import type { EffectAttempt } from "../../../shared/rules"
 import { battlers, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, noteLifeGuardTotal, bravesOf, effectiveBp } from "../../../shared/rules"
+import { unblockableReason } from "../../../shared/block"
 import {
     activeConstraints,
     destroySpirit,
@@ -377,7 +378,18 @@ export function resolveDirectedBlock(state: GameState): void {
                   sourceColors: instColors(attacker),
               })
             : null
-    if (target && attacker && !instEffectsSuppressed(attacker) && !resisted) {
+    // mustBeAttackTarget の mandatoryAttack（BS31-048-3）による指定アタックは、アタック時効果で
+    // BPが上限を超えた／ブロックされない効果が発揮したら無効になり、通常アタックに戻る（Q5309）。
+    // canDirectAttack 由来の指定アタック（印なし）では無効化しない。ブロック確定後のBP上昇も見ない
+    const mustTarget = state.battle.directedMustTarget
+    delete state.battle.directedMustTarget
+    const mustTargetInvalid =
+        mustTarget !== undefined &&
+        target !== undefined &&
+        attacker !== undefined &&
+        ((mustTarget.maxBp !== undefined && effectiveBp(state, state.turnPlayer, attacker) > mustTarget.maxBp) ||
+            unblockableReason(state, defenderPid, target, state.turnPlayer, attacker) !== null)
+    if (target && attacker && !instEffectsSuppressed(attacker) && !resisted && !mustTargetInvalid) {
         finishBlockDeclaration(state, defenderPid, id!, true)
     }
     // アタッカーの『このスピリットのバトル時』は、指定アタックでは**ブロックが確定したこの時点**で

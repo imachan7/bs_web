@@ -1503,6 +1503,8 @@ export function resolveAction(
     usedVia?: string,
     // 召喚／マジック使用のコスト支払いに[ソウルコア]を使った（部品 C。入口が引数で運び、ctx と currentEffectSource に載る）
     paidWithSoulCore?: boolean,
+    // 破壊／消滅の時点で発生源に[ソウルコア]が置かれていた（BS31-021-1。入口が引数で運び、ctx と currentEffectSource に載る）
+    soulCoreAtLeave?: boolean,
 ): void {
     // 召喚時効果を発揮した印。pay は払えないと発動していないので、確認を済ませたか払った時点で付ける（pay.ts）
     // summonSequence は召喚の手順の続き（内部専用）で、召喚時効果の発揮ではない
@@ -1567,6 +1569,7 @@ export function resolveAction(
         paySources,
         usedVia,
         paidWithSoulCore,
+        soulCoreAtLeave,
         // 発生源（色・種別・カード）は、self を差し替えない限り引き継ぐ。効果の途中で発生源は変わらないため
         // （以前は毎回手で渡す形で、渡し忘れた再入だけ【装甲】・色指定の耐性を素通りした。#437 R4-2 色F2）
         resolve: (next, opts) => {
@@ -1587,6 +1590,7 @@ export function resolveAction(
                 sameSource ? srcInstanceId : undefined,
                 opts?.usedVia ?? (sameSource ? usedVia : undefined),
                 opts?.paidWithSoulCore ?? (sameSource ? paidWithSoulCore : undefined),
+                opts?.soulCoreAtLeave ?? (sameSource ? soulCoreAtLeave : undefined),
             )
         },
     }
@@ -1611,6 +1615,7 @@ export function resolveAction(
         ...(srcInstanceId !== undefined ? { instanceId: srcInstanceId } : {}),
         ...(srcCardId !== undefined ? { cardId: srcCardId } : {}),
         ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+        ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
     }
     // 「効果でコアが置かれた」の検出用スナップショット。**一番外側の効果でだけ**取る
     // （ネストで取ると同じ配置を二重に数える）。監視するカードが場に無ければ何もしない
@@ -1724,4 +1729,4 @@ export {
 export { placeBurst, finishBurstActivation, fireOwnBurstActivated, continueBurstActivation, announceBurstActivation, fireEventBursts, eventBurstsFrame, applyDeclaredBursts } from "./keywords/burst"
 import { markSummonEffectResolved } from "./keywords/burst"
 import { emitEffectNotice, emitSourceEffectNotice } from "./effectNotice"
-export { fireSummonSequence, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "./summon"
+export { fireSummonSequence, countSummonThisTurn, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "./summon"

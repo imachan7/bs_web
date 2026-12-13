@@ -286,6 +286,7 @@ export interface BattleState {
     renjin?: { sourceInstanceId: string; seq: number; sourceColors: Color[] } // 【連刃】の義務（action renjin が立てる）。バトル側に持つので、合体アタッカーが破壊されてブレイヴが残っても義務と比較は残る（Q5331）。seq は指定アタックとの後勝ち判定（Q943）。sourceColors は義務を受けない個体（装甲等）の判定用に発揮時の色を控える
     designatedBlockerIds?: string[] // BS31-004-1 でアタック側が指定したブロッカー（真・激突なら1体、連刃なら可能な限り2体）。宣言はこの個体に縛られ、疲労状態でもブロックできる。指定個体が全員ブロックできなくなったら指定は無いものとして通常の義務に戻る。防御側の画面にも出す（viewFor は battle をそのまま写す）
     directedSeq?: number // 指定アタックが最後に成立した順序（【連刃】との後勝ち判定 Q943。宣言型はアタック宣言時＝最小）
+    directedMustTarget?: { maxBp?: number } // mustBeAttackTarget の mandatoryAttack（BS31-048-3）による指定アタックの印。ブロック確定の直前に、アタッカーの実効BPが maxBp を超えた／指定先からブロックされない状態なら指定アタックは無効になり通常アタックに戻る（Q5309）。canDirectAttack 由来の指定アタックには付けない
     // exhaustAndForceBlock が記録する、ブロック宣言で代わりにブロックする**アタッカー側**のスピリット。
     // ブロック前のフラッシュが閉じた時点で resolveForcedBlock が宣言に変える（成立しなければ消える）
     forcedBlockerInstanceId?: string
@@ -456,6 +457,7 @@ export interface GameView {
     magicUsedThisTurn: Record<PlayerId, number> // このターンの各プレイヤーのマジック使用回数（隠匿情報なし。クライアントのmagicRestriction判定に必要＝作戦参謀フォクシン）
     pendingChoice: PendingChoice | null // 相手視点では candidates を空配列・prompt をマスクして配信（viewFor）
     events: GameEvent[] // クライアント演出用の一時イベント列（隠匿情報なし。viewForがそのまま渡す）
+    trashSummonable?: number[] // 自分のトラッシュのうち、いま召喚できるカードのインデックス（kind:"trashSummonGrant"。F8。本人にだけ返す）
     summonConditionUnmet?: string[] // 自分の手札のうち【召喚条件】を満たさないカード（summonGate.ts summonConditionMet。手札の「使える」表示がサーバーとずれないように渡す）
     costSpendable?: Record<string, number> // 自分の場の各カードから支払いに使えるコアの数（コアの下限・[ソウルコア]を除く。coreGate.ts costSpendableOn。#743）
     revealedCards?: { pid: PlayerId; cardIds: string[] } // 公開ゾーン（オープンされたカードは両者に見えるためマスクしない）

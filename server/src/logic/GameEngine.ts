@@ -9,6 +9,7 @@ import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { askSurchargePay, payFreeSummonSurcharge, payVoidToll } from "./summonSurcharge"
 import { consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, noteSummonExtraDiscard, summonExtraDiscardPlan } from "./summonCostRules"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
+import { doTrashSummon } from "./trashSummon"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { exSymbolsOfTrashCard, findSokuFreeSummonSource, selfSetCost, summonSurcharge } from "../../../shared/cost"
 import type { CardInstance, Color, EffectAction, EffectDef, GameAction, GameState, PaySource, PlayerId } from "../type"
@@ -74,6 +75,7 @@ import {
     ownHandKeyword,
     noteHeldKeyword,
     battlers,
+    mandatoryAttackTargets,
 } from "../../../shared/rules"
 import {
     placeBurst,
@@ -347,6 +349,8 @@ function dispatchAction(
             if (action.fromTegamoto) return doSummonFromTegamoto(state, pid, action)
             return doSummon(state, pid, action.handIndex, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, undefined, action.cores)
         }
+        case "summonFromTrash":
+            return doTrashSummon(state, pid, action.trashIndex, action)
         case "resshinsokuSummon":
             return doResshinsokuSummon(state, pid, action.handIndex)
         case "setBurst":
@@ -452,7 +456,7 @@ function forceEndTurnIfFlagged(state: GameState): void {
     // cond はバトル終了時の盤面で判定する（F17。BS23-081 ライフ／BSC16-037 詩姫 Q26104）
     if (condCheck) {
         const pid = condCheck.pid
-        const ctx: ActionCtx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: undefined, srcType: "magic", sourceCardId: undefined, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore: undefined, resolve: () => {} }
+        const ctx: ActionCtx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: undefined, srcType: "magic", sourceCardId: undefined, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore: undefined, soulCoreAtLeave: undefined, resolve: () => {} }
         if (!ifCondMet(ctx, condCheck.cond)) {
             log(state, "条件を満たしていないため、アタックステップは終了しない。")
             return
@@ -1308,11 +1312,16 @@ function doAttack(
     // ただしアタック宣言の時点ではブロックを確定させない（2026-09-06 ユーザー確認）。
     // 確定はアタック時効果と【バースト】をすべて解決した後＝フラッシュ①を閉じる doPass の時点で、
     // そこまでに指定先が場を離れたり耐性を得たりしたら通常のアタックに戻る
+    // mustBeAttackTarget の mandatoryAttack（BS31-048-3）による指定アタックだけ、無効化判定（Q5309）の印を付ける
+    const mustTarget = targetSpiritInstanceId !== undefined
+        ? mandatoryAttackTargets(state, pid, inst).find((t) => t.instanceId === targetSpiritInstanceId)
+        : undefined
     state.battle = {
         attackerInstanceId: instanceId,
         blockerInstanceId: null,
         directed: targetSpiritInstanceId !== undefined,
         ...(targetSpiritInstanceId !== undefined ? { directedTargetInstanceId: targetSpiritInstanceId, directedSeq: ++state.eventSeq } : {}),
+        ...(mustTarget ? { directedMustTarget: { ...(mustTarget.maxBp !== undefined ? { maxBp: mustTarget.maxBp } : {}) } } : {}),
     }
     // アタッカーが場を離れてバトルが終わるときの＞７（【光芒】）で読むために実体参照を控える
     state.battleAttackerRef = inst

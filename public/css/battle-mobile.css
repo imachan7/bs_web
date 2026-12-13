@@ -172,6 +172,21 @@
     /* トラッシュは押すと中身が開く。押せると分かるよう、枠を青くして右端に「›」を出す（2026-11-25 ユーザー指摘） */
     .field-row > [id^="mat-trash"] { right: 0; width: 76px; padding-right: 14px; cursor: pointer; border-color: var(--accent); background: rgba(59, 130, 246, 0.08); }
     .field-row > [id^="mat-trash"]::after { content: "›"; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); font-size: 18px; line-height: 1; color: var(--accent-hover, #60a5fa); }
+    .field-row > #mat-trash-self.usable { border-color: var(--warning); background: rgba(245, 158, 11, 0.14); box-shadow: 0 0 0 2px var(--warning), 0 0 12px rgba(245, 158, 11, 0.4); }
+    .field-row > #mat-trash-self.usable::after { color: var(--warning); }
+    /* トラッシュ一覧：スマホでは片手で届く画面下に置き、召喚ボタンは高さ44px以上にする */
+    #trash-panel {
+        left: 8px;
+        right: 8px;
+        bottom: 8px;
+        width: auto;
+        height: auto;
+        max-height: 46dvh;
+    }
+    #trash-content .trash-summon-btn {
+        min-height: 44px;
+        font-size: 13px;
+    }
     .field-row > [id^="mat-deck"] { right: 80px; width: 60px; }
     /* ライフ・リザーブはスピリットの横の列（バーストの下）に置く。幅がカード1枚ぶんなので、コアの丸印は出さず「ライフ 5」の1行 */
     .field-row > [id^="mat-life"].mat-box, .field-row > [id^="mat-reserve"].mat-box { position: static; width: var(--card-w); height: auto; padding: 3px; }

@@ -401,7 +401,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     // 相手側を選ぶ destroy{count:数}（side 省略。BS30-X07-4）・相手のネクサスを選ぶ destroy{nexus:"only", count:数}（BS30-006-1）・
     // if の then の destroyBrave（相手の合体ブレイヴ1つを選ぶ形。BS31-074-1）・
     // if の then の destroy{nexus:"only", count:数}（条件つきで相手のネクサスを選ぶ形。BS31-006-1）・
-    // if の then の相手側を選ぶ destroy{count:数}（条件つきで相手のスピリット/アルティメットを選ぶ形。SD29-009-1・010-2）。
+    // if の then の相手側を選ぶ destroy{count:数}（条件つきで相手のスピリット/アルティメットを選ぶ形。BS31-022-2・SD29-009-1・010-2）。
     // それ以外は発揮しない（findBadSimultaneous・effectAction.ts の注記と同じ形にすること）
     const supportedDestroyBrave = (a: EffectAction): boolean =>
         a.type === "destroyBrave" && a.side === undefined && a.allHosts !== true && a.allBraves !== true && a.recordHost !== true
@@ -669,7 +669,7 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           : "ownFamilyNameKindsAtLeast" in cond
           ? ownFamilyNameKindsAtLeast(state, owner, cond.ownFamilyNameKindsAtLeast)
           : "selfHasSoulCore" in cond
-          ? selfHasSoulCore(state, self)
+          ? ctx.soulCoreAtLeave === true || selfHasSoulCore(state, self) // 破壊／消滅の時点で置かれていた分も当たる（BS31-021-1。印はその誘発の解決中だけ ctx に載る）
           : "soulCoreIn" in cond
           ? soulCoreInZone(state, owner, cond.soulCoreIn)
           : "ownKeishoExcludedTeamAtLeast" in cond

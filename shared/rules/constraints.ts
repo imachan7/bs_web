@@ -1748,16 +1748,53 @@ export function mustAttackOnceBlocksEnd(board: Board, pid: PlayerId, canDeclare:
     return true
 }
 
+// constraint "mustBeAttackTarget"：attacker に効いている指定先と、その制約の組。
+// アタッカーの絞り込みは書かれた軸だけを見る（BS18-035 はコスト下限のみ、BS31-048-3 はBP上限＋スピリットのみ）
+function mustBeAttackTargets(
+    board: Board,
+    attackerPid: PlayerId,
+    attacker: CardInstance,
+): { source: CardInstance; constraint: Extract<ConstraintDef, { type: "mustBeAttackTarget" }> }[] {
+    const opp: PlayerId = attackerPid === "p1" ? "p2" : "p1"
+    const attackerKind = card(attacker.cardId).type === "ultimate" ? "ultimate" : "spirit"
+    const out: { source: CardInstance; constraint: Extract<ConstraintDef, { type: "mustBeAttackTarget" }> }[] = []
+    for (const s of board.players[opp].field.spirits) {
+        // アタッカーに向けた効果なので、アタッカーの装甲などで防げる（バッファロング・ビル。Q683 の指定アタックと同じ形）
+        if (!continuousEffectReaches(board, attackerPid, attacker, { pid: opp, type: card(s.cardId).type, colors: instColors(s), instanceId: s.instanceId })) continue
+        for (const c of activeConstraints(board, opp, s)) {
+            if (c.type !== "mustBeAttackTarget") continue
+            if (c.attackerMinCost !== undefined && !instMatchesCostFilter(attacker, { min: c.attackerMinCost })) continue
+            if (c.attackerMaxBp !== undefined && effectiveBp(board, attackerPid, attacker) > c.attackerMaxBp) continue
+            if (c.attackerKinds !== undefined && !c.attackerKinds.includes(attackerKind)) continue
+            out.push({ source: s, constraint: c })
+        }
+    }
+    return out
+}
+
 // constraint "mustBeAttackTarget"：attacker がアタックするとき指定しなければならない相手スピリットの instanceId（無ければ空）
 export function mustBeAttackTargetIds(board: Board, attackerPid: PlayerId, attacker: CardInstance): string[] {
+    return [...new Set(mustBeAttackTargets(board, attackerPid, attacker).map((t) => t.source.instanceId))]
+}
+
+// mustBeAttackTarget の mandatoryAttack（BS31-048-3）：「可能ならアタックしなければならない」指定先。
+// 発生源がブロックできない状態（cantBlock 制約・期間つき cantBlock）の間は強制が解ける（Q5308）ので除く。
+// 指定アタック自体の縛り（mustBeAttackTargetIds）は変えない。maxBp は指定アタック無効化の判定用（Q5309）
+export function mandatoryAttackTargets(
+    board: Board,
+    attackerPid: PlayerId,
+    attacker: CardInstance,
+): { instanceId: string; maxBp?: number }[] {
     const opp: PlayerId = attackerPid === "p1" ? "p2" : "p1"
-    return board.players[opp].field.spirits
-        .filter((s) =>
-            activeConstraints(board, opp, s).some(
-                (c) => c.type === "mustBeAttackTarget" && instMatchesCostFilter(attacker, { min: c.attackerMinCost }),
-            ) &&
-            // アタッカーに向けた効果なので、アタッカーの【装甲】などで防げる（バッファロング・ビル。Q683 の指定アタックと同じ形）
-            continuousEffectReaches(board, attackerPid, attacker, { pid: opp, type: card(s.cardId).type, colors: instColors(s), instanceId: s.instanceId }),
-        )
-        .map((s) => s.instanceId)
+    const out: { instanceId: string; maxBp?: number }[] = []
+    for (const t of mustBeAttackTargets(board, attackerPid, attacker)) {
+        if (t.constraint.mandatoryAttack !== true) continue
+        const source = t.source
+        const cantBlock =
+            cantActByTimed(board, source, "block") ||
+            (!source.blockConstraintNegatedThisTurn && activeConstraints(board, opp, source).some((c) => c.type === "cantBlock"))
+        if (cantBlock) continue
+        out.push({ instanceId: source.instanceId, ...(t.constraint.attackerMaxBp !== undefined ? { maxBp: t.constraint.attackerMaxBp } : {}) })
+    }
+    return out
 }

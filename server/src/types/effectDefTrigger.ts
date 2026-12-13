@@ -364,6 +364,7 @@ export type EffectDefTrigger =
           byOpponentVanishOnly?: true // ownSpiritDestroyed 限定。消滅（維持コア割れ。破壊ではない）で、その原因が相手の効果のとき
           sokuSummonOnly?: true // ownSpiritSummoned 限定。⚠️ keywordFilter:"soku"（召喚されたカードが【神速】を持つ）とは別物
           fushiSummonOnly?: true // ownSpiritSummoned 限定。【不死】召喚も通常と同じくこのイベントを起こすので限定したいときだけ指定
+          firstSummonOfTurn?: true // ownSpiritSummoned 限定。そのターンに最初に召喚されたもの（スピリット・アルティメット・ブレイヴを通算。ネクサス配置は数えない）のときだけ（BS31-091-1。Q22674・Q22675。eventInfo.firstSummonOfTurn で判定）
           costFilter?: { max?: number; min?: number } // ownSpiritSummoned 限定。カード静的な本来のコストで判定する（付与コスト込みの subjectFilter.cost とは別。軽減後の支払いコストでもない）
           eventTargetIsSelf?: true // ownSpiritExhausted | anySpiritExhausted 限定
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurn で貸したもの）からのみ有効

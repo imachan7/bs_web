@@ -303,3 +303,11 @@ export type EffectDefCost =
           whileCombined?: true
           oncePerBattle?: true // 指定時、この発生源が無償化できるのは1バトルにつきマジック1枚だけ
       }
+    | {
+          id: string
+          kind: "trashSummonGrant" // 発生源が場にある間、持ち主は自分のトラッシュにある pick に合うカードを、召喚コストを通常どおり支払って召喚できる（F8。BS31-088-2）。道そのものは GameAction "summonFromTrash"（logic/trashSummon.ts）で、ここは「どのカードを・いつ・どんな支払い条件で」の付与だけを持つ
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はこのステップかつturn条件のときのみ有効（BS31-088-2 は自分のメインステップ）
+          pick: CardPick // トラッシュのカードの絞り込み（cardType/family等。matchesPick で見る）
+          payRequirement: "soulCore" // 召喚コストの支払いに[ソウルコア]を含めることが条件（判定は shared/cost.ts の soulCorePaymentError）
+      }

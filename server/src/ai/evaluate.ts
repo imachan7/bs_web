@@ -197,6 +197,13 @@ export function scoreMove(view: GameView, me: PlayerId, move: AiMove): number {
             // ブレイヴの合体召喚は維持コアが要らず、合体先の打点も上がるので、同じブレイヴの単体召喚より少し上に置く
             return 80 + (level ? level.bp / 1000 : 0) + card.symbol.length * 5 + (action.braveTargetInstanceId !== undefined ? 10 : 0)
         }
+        case "summonFromTrash": {
+            const cardId = my.trashCards[action.trashIndex]
+            if (!cardId) return 0
+            const card = getCard(cardId)
+            const level = card.levels.find((l) => l.level === (action.level ?? 1))
+            return 80 + (level ? level.bp / 1000 : 0) + card.symbol.length * 5
+        }
         case "setNexus":
             return 60
         // パス(40)より上・召喚(80〜)より下。良いバーストほど高い
