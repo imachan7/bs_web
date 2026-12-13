@@ -884,6 +884,7 @@ function selfSummonCostNotes(board: Board, pid: PlayerId, cardData: CardData, mo
             if ("ownFieldNameAtLeast" in c && !ownFieldNameAtLeastMet(board, pid, c.ownFieldNameAtLeast)) return []
         }
         if (e.oncePerTurnName && (board.selfSummonCostUsedNames?.[pid] ?? []).includes(cardData.name)) return []
+        noteCoverage(e, "selfSummonCost")
         return [e]
     })
 }
