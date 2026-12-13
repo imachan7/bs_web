@@ -172,10 +172,17 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // 相手に2体（1体は疲労状態）。破壊・疲労・コア除去の対象になる
             const foe = CARDS.find((c) => c.type === "spirit" && (c.effects ?? []).length === 0 && (c.cost ?? 99) <= 3)!
             put(s, "p2", foe, coresFor(foe, 1))
-            put(s, "p2", foe, coresFor(foe, 1)).isRested = true
+            const restedFoe = put(s, "p2", foe, coresFor(foe, 1))
+            restedFoe.isRested = true
             // partnerFilter がアルティメット限定（「相手のアルティメットにブロックされたとき」BS31-005-3 等）は、
             // 相手役もアルティメットでないと partnerFilter に合わず永久に発揮しない
             let partnerId: string | undefined
+            // 破壊対象が疲労状態限定（BS32-017-2）のときは、誘発に渡す相手も疲労状態の駒にする。
+            // 回復状態の駒を渡すと destroy が明示ターゲットとして読み、filter に合わず何も起きない
+            // （本番の ownSpiritDestroyed は対象を渡さないので、候補から疲労状態を選ぶ）
+            if (JSON.stringify(entry["action"] ?? {}).includes('"type":"destroy"') && JSON.stringify(entry["action"] ?? {}).includes('"rested":true')) {
+                partnerId = restedFoe.instanceId
+            }
             const partnerKinds = ((entry["partnerFilter"] ?? {}) as Record<string, unknown>)["kinds"] as string[] | undefined
             if (partnerKinds !== undefined && !partnerKinds.includes("spirit") && partnerKinds.includes("ultimate")) {
                 const ult = CARDS.find((c) => c.type === "ultimate")

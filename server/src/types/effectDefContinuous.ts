@@ -40,9 +40,20 @@ export type EffectDefContinuous =
           phase?: Phase
           sourceTypes?: CardType[] // 付け替えられる相手の効果の発生源の種類（省略＝問わない）
           includes: "self" | "own" | "bothSides" | { filter: TargetFilter }
-          to: "self" | "chosenOwn" | "side"
+          to: "self" | "chosenOwn" | "side" | "summoned"
           requireReceivable?: true // 付け替え先は、その指定の候補に入り、効果を受けられるものに限る
           optional?: true
+      }
+    | {
+          id: string
+          kind: "kagemushaFreeByExhaust" // 自分の【影武者】でスピリットカードを召喚するとき、このネクサスを疲労させることでコストを支払わずに召喚できる（BS32-066）
+          levels: number[]
+      }
+    | {
+          id: string
+          kind: "kagemushaIncludesRelax" // 自分の【影武者】の発揮条件（ソウルコア）を、指定条件を満たす自分のスピリットにも緩める（BS32-X04）
+          levels: number[]
+          filter: TargetFilter
       }
     | {
           id: string

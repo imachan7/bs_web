@@ -9,7 +9,7 @@ import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { countedAmount } from "../counted"
 import { bothSidesPids } from "../magic/redirect"
-import { redirectReentryId, settleList, settleOne, settleTargets } from "../designation"
+import { redirectedTargetId, redirectReentryId, settleList, settleOne, settleTargets } from "../designation"
 import { pickTargets } from "../pickTargets"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { lastMovedOf, lastTargetsOf } from "../record"
@@ -230,7 +230,8 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
         pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter).map((s) => s.instanceId)
     if (action.picked) {
         const ids = settleTargets(ctx, action, action.picked.ids, settleCandidateIds(), attempt)
-        target = (ids?.[0] !== undefined ? findSpiritAny(state, ids[0])?.inst : undefined) ?? null
+        if (ids === null || ids.length === 0) return
+        target = findSpiritAny(state, ids[0]!)?.inst ?? null
     } else if (targetInstanceId !== undefined) {
         const found = findSpiritAny(state, targetInstanceId)
         if (found && matchesTarget(state, found.pid, found.inst, filter, self?.instanceId)) target = found.inst
@@ -447,9 +448,9 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
         const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId), filter))
         const settled = settleList(ctx, action, now, attemptOf(ctx, "other", "area"))
         if (settled === null) return
-        // 付け替えたかは持ち主の答えで見る（該当が元から1体だけでも、付け替えたら後から出たものには効かない）
-        const redirected = action.picked?.settled === true && settled.length === 1 && ctx.targetInstanceId === settled[0]!.instanceId
-        if (redirected) {
+        // 付け替えたかは持ち主の答えで見る（該当が元から1体だけでも、付け替えたら後から出たものには効かない。
+        // 付け替え先が条件不一致・耐性で受けられないときは settled が空になり誰にも効かない。Q956・Q957）
+        if (redirectedTargetId(ctx, action) !== undefined) {
             for (const s of settled) log(state, apply(state, owner, s, action))
             return
         }
@@ -1076,10 +1077,12 @@ function placeSymbolLossRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], a
     const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId), filter))
     const settled = settleList(ctx, settledAction, now, attemptOf(ctx, "other", "area"))
     if (settled === null) return
-    if (action.picked?.settled === true && settled.length === 1 && ctx.targetInstanceId === settled[0]!.instanceId) {
-        const to = settled[0]!
-        recordFrom(ctx, { content: [{ type: "symbolLoss", color }], target: { kind: "instance", instanceId: to.instanceId }, until: action.duration === "step" ? "step" : "turn", ownerPid: owner })
-        log(state, `${sourceName}：色「${COLOR_LABELS[color]}」を指定した。${getCard(to.cardId).name}はそのシンボル1つを失う。`)
+    if (redirectedTargetId(ctx, settledAction) !== undefined) {
+        const to = settled[0]
+        if (to) {
+            recordFrom(ctx, { content: [{ type: "symbolLoss", color }], target: { kind: "instance", instanceId: to.instanceId }, until: action.duration === "step" ? "step" : "turn", ownerPid: owner })
+            log(state, `${sourceName}：色「${COLOR_LABELS[color]}」を指定した。${getCard(to.cardId).name}はそのシンボル1つを失う。`)
+        }
         return
     }
     recordFrom(ctx, {

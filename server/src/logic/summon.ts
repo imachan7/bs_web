@@ -26,7 +26,7 @@ import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
 import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
 import { isSpiritCard, matchesPick } from "./actions/revealAction"
 import { resolveTensho } from "./keywords/tensho"
-import { placeSoulCoreOnSummoned } from "./soulCore"
+import { placeSoulCoreOnSummoned, soulCoreInReserve } from "./soulCore"
 import { tryTrashReturnOnShoraiSummon } from "./keywords/shorai"
 import { exhaustSpirit } from "./state/exhaust"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
@@ -398,6 +398,7 @@ export function summonFreeFromHandIndex(
         // 維持コアを置かない・field.combinedBravesへ入れる・host.braveRefsで参照する。BS10-096最後の優勝旗）
         braveTargetInstanceId?: string
         placeCores?: number // 置くコアの選択待ちで選ばれた数（summonCores.ts）
+        placeSoulCore?: true // フィールドの[ソウルコア]を置くコアに充てた（effectCostPay の soulCoreToMaintain）
         costPaid?: true // payCost のコストは置くコアの待ちで払い済み
         reserveOnly?: true // payCost のコストと置くコアをリザーブだけで払う（BS12-075）
         declinable?: true // 任意の召喚：支払いの選択待ちで「召喚しない」を選べる
@@ -477,11 +478,12 @@ export function summonFreeFromHandIndex(
         placedFromField = paid?.placedFromField ?? 0
         soulMaintain = paid?.soulMaintain ?? false
     }
-    player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
+    const soulToPlace = soulMaintain || (opts?.placeSoulCore === true && maintain >= 1 && soulCoreInReserve(player))
+    player.reserve -= maintain - placedFromField - (soulToPlace ? 1 : 0)
     if (zone === "hand") state.summoningFromHand = true // 効果による手札からの召喚（fieldEvent.fromHandOnly。BS11-X05）。手元からは手札召喚にしない（F9）
     if (opts?.payCost) state.summoningPaid = true
     const inst = createSummoned(state, owner, cardId, maintain, zone, opts?.summonedBy)
-    if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
+    if (soulToPlace) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     if (opts?.destroyAtBattleEnd) inst.destroyAtBattleEnd = true
     // ダイレクトブレイヴ：field.spiritsではなくfield.combinedBravesへ入れ、ホストがbraveRefsで参照する

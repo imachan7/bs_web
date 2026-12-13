@@ -1,7 +1,7 @@
 // 疲労・回復系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
 import { targetableSpirits, targetableNexuses } from "../targeting"
-import { isTrashWaiting } from "../../../../shared/rules/waiting"
+import { isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { redirectReentryId, settleList, settleOne } from "../designation"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -942,7 +942,8 @@ const markNoRefreshTargetHandler: ActionHandler<"markNoRefreshTarget"> = (ctx, a
 const refreshSelfHandler = (ctx: ActionCtx): void => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
         // 「相手だけ破壊したとき、このスピリットは回復する」等のバトル勝利時効果
-        if (!self) {
+        // 自身を手札に戻すことで発動したときは、戻るのを待っている間に解決するので空振りする（BS32-X04 Q5473）
+        if (!self || isReturnWaiting(self)) {
             log(state, `${sourceName}：回復対象がいなかった。`)
             return
         }

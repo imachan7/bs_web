@@ -1501,22 +1501,26 @@ const destroyEntryHandler: ActionHandler<"destroy"> = (ctx, action) => {
 }
 
 // count:"any"（「自分の〜を好きなだけ」）の選び方。対話は複数選んで確定（選び直し可）、非対話は候補すべて。
+// anyMax（pay が後半を解決しきれる数として渡す上限。BS32-074-1・PB13-02）があるときはその数まで。
 // 途中経過は action.chosenIds／choosing で持ち回る。選択待ちを立てたら null
 function chooseOwnAny(ctx: ActionCtx, action: DestroyAction | DestroyNexusAction, candidates: string[], noun: string): string[] | null {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
-    if (!state.interactiveTargets) return candidates
+    const max = action.anyMax ?? Infinity
+    if (!state.interactiveTargets) return candidates.slice(0, max)
     let chosen = [...(action.chosenIds ?? [])]
     if (action.choosing && targetInstanceId !== undefined) {
-        chosen = chosen.includes(targetInstanceId) ? chosen.filter((id) => id !== targetInstanceId) : [...chosen, targetInstanceId]
+        // 上限に達したら、選んだものを外す操作だけ受け付ける
+        if (chosen.includes(targetInstanceId)) chosen = chosen.filter((id) => id !== targetInstanceId)
+        else if (chosen.length < max) chosen = [...chosen, targetInstanceId]
     }
-    chosen = chosen.filter((id) => candidates.includes(id))
+    chosen = chosen.filter((id) => candidates.includes(id)).slice(0, max)
     // スキップ（＝「これで破壊する」）で戻ってきたときだけ、聞き直さずに確定する
     if (action.choosing && targetInstanceId === undefined) return chosen
-    if (candidates.length === 0) return []
+    if (candidates.length === 0 || max === 0) return []
     suspend(state, {
         pid: owner,
         kind: "target",
-        prompt: `${sourceName}：破壊する自分の${noun}を選んでください（選んだものをもう一度押すと外れます）`,
+        prompt: `${sourceName}：破壊する自分の${noun}を選んでください（${max === Infinity ? "" : `${max}体まで。`}選んだものをもう一度押すと外れます）`,
         candidates,
         selectedIds: chosen,
         skipLabel: chosen.length > 0 ? `これで破壊する（${chosen.length}）` : "破壊しない",
