@@ -203,7 +203,7 @@ export type EffectDefTrigger =
           id: string
           kind: "freeSummonFromHandOnOwnDeckMill" // 手札にあるこのカード自身の効果（「できる」＝任意）。自分の「相手へのデッキ破棄効果」（【粉砕】を含む。Uトリガーのヒット効果は含まない）で相手のデッキから破棄されたとき。手札に同名が複数あれば1枚ずつ（Q18344）
           levels: null // 手札のカードにレベルは無いので常にnull
-          magicOnly?: true // 破棄されたカードにマジックが含まれるときだけ
+          milledPick?: CardPick // 破棄されたカードの中に pick に合うカードが1枚以上あるときだけ（fieldEvent の milledPick と同名・同義。F22）
       }
     | {
           id: string

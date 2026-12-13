@@ -1,0 +1,568 @@
+[
+ {
+  "cardId": "BS31-069",
+  "name": "ノーチラス・ゴレム",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 18000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "",
+  "effects": []
+ },
+ {
+  "cardId": "BS31-070",
+  "name": "蒼海明王",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手のデッキを上から7枚破棄する。\nLv2『このスピリットのアタック時』\nこのスピリットの効果で相手のデッキを破棄したとき、このスピリットの[ソウルコア]をトラッシュに置くことで、相手のデッキを上から7枚、可能な限り破棄する。",
+  "effects": [
+   {
+    "id": "BS31-070-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "discard",
+     "from": "deck",
+     "side": "opponent",
+     "count": 7
+    }
+   },
+   {
+    "id": "BS31-070-e2",
+    "kind": "fieldEvent",
+    "event": "opponentDeckMilled",
+    "levels": [
+     2
+    ],
+    "bySelfEffectOnly": true,
+    "duringSelfAttack": true,
+    "optional": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "moveSoulCore",
+      "from": "self",
+      "to": "trash"
+     },
+     "then": {
+      "type": "discard",
+      "from": "deck",
+      "side": "opponent",
+      "count": 7,
+      "asMany": true
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-071",
+  "name": "剣豪獣人ガオウ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 7,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "剣使",
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nソウルコアが置かれていないコスト7以下の相手のスピリット/アルティメット1体を破壊する。\nLv2『このスピリットのアタック時』\nこのスピリットに[ソウルコア]が置かれている間、相手は、ソウルコアが置かれているスピリットでしかブロックできない。",
+  "effects": [
+   {
+    "id": "BS31-071-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": false,
+    "action": {
+     "type": "destroy",
+     "count": 1,
+     "filter": {
+      "cost": {
+       "max": 7
+      },
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ],
+      "hasSoulCore": false
+     }
+    }
+   },
+   {
+    "id": "BS31-071-e2",
+    "kind": "constraint",
+    "levels": [
+     2
+    ],
+    "condition": {
+     "selfHasSoulCore": true
+    },
+    "constraint": {
+     "type": "unblockableBy",
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ],
+      "anyOf": [
+       {
+        "kinds": [
+         "spirit"
+        ],
+        "hasSoulCore": false
+       },
+       {
+        "kinds": [
+         "ultimate"
+        ]
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-072",
+  "name": "救世明王",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 10,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 15000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 18000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "手札にあるこのスピリットカードは、自分の「相手へのデッキ破棄効果」でバースト効果を持つカードが破棄されたとき、コストを支払わずに召喚できる。\nLv2･Lv3『このスピリットのアタック時』\n相手のデッキを上から5枚破棄する。\nこの効果でコスト5以下のカードが破棄されたとき、相手のバースト1つを破棄する。",
+  "effects": [
+   {
+    "id": "BS31-072-e1",
+    "kind": "freeSummonFromHandOnOwnDeckMill",
+    "levels": null,
+    "milledPick": {
+     "hasBurst": true
+    }
+   },
+   {
+    "id": "BS31-072-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "discard",
+       "from": "deck",
+       "side": "opponent",
+       "count": 5
+      },
+      {
+       "type": "if",
+       "cond": {
+        "last": {
+         "cost": {
+          "max": 5
+         }
+        }
+       },
+       "then": {
+        "type": "discard",
+        "from": "burst",
+        "side": "opponent",
+        "count": 1
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-083",
+  "name": "双竜船ハイドラシップ",
+  "type": "brave",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【合体時】『このスピリットのアタック時』\n相手のデッキを上から1枚破棄する。\nこの効果でコスト6以上のカードが破棄されたとき、このスピリットは回復する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "braveCondition": {
+   "minCost": 4
+  },
+  "effects": [
+   {
+    "id": "BS31-083-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": null,
+    "whileCombined": true,
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "discard",
+       "from": "deck",
+       "side": "opponent",
+       "count": 1
+      },
+      {
+       "type": "if",
+       "cond": {
+        "last": {
+         "cost": {
+          "min": 6
+         }
+        }
+       },
+       "then": {
+        "type": "refresh",
+        "target": "self"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-084",
+  "name": "ジェットカルラ",
+  "type": "brave",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\n自分はデッキから2枚ドローする。\nその後、自分は手札2枚を破棄する。\n召喚コストに[ソウルコア]を使用していたら、この効果でドローする枚数を+1枚する。\n合体条件：コスト1以上\n【合体時】『このスピリットのバトル時』\nこのスピリットをBP+4000する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト1以上",
+  "braveCondition": {
+   "minCost": 1
+  },
+  "effects": [
+   {
+    "id": "BS31-084-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "action": {
+     "type": "sequence",
+     "actions": [
+      {
+       "type": "if",
+       "cond": {
+        "paidWithSoulCore": true
+       },
+       "then": {
+        "type": "draw",
+        "count": 3
+       },
+       "else": {
+        "type": "draw",
+        "count": 2
+       }
+      },
+      {
+       "type": "discard",
+       "from": "hand",
+       "side": "own",
+       "count": 2
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS31-084-e2",
+    "kind": "aura",
+    "levels": null,
+    "whileCombined": true,
+    "aura": {
+     "type": "bp",
+     "target": "self",
+     "heading": "battle",
+     "amount": 4000
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-095",
+  "name": "No.34 ラージアイランド",
+  "type": "nexus",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\nこのネクサスに[ソウルコア]が置かれている間、自分の青のスピリットがアタックしたとき、相手のデッキを上から1枚破棄し、そのバトルの間、そのスピリットをBP+5000する。\nLv2『自分のメインステップ』\n自分の手札にあるカード名に「明王」と入っているスピリットカードすべてを、コスト6として扱う。",
+  "effects": [
+   {
+    "id": "BS31-095-e1",
+    "kind": "fieldEvent",
+    "event": "anySpiritAttacked",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "subjectSide": "own",
+    "subjectFilter": {
+     "color": "blue"
+    },
+    "selfMode": "source",
+    "attackerAsTarget": true,
+    "action": {
+     "type": "if",
+     "cond": {
+      "selfHasSoulCore": true
+     },
+     "then": {
+      "type": "sequence",
+      "actions": [
+       {
+        "type": "discard",
+        "from": "deck",
+        "side": "opponent",
+        "count": 1
+       },
+       {
+        "type": "timedEffect",
+        "content": [
+         {
+          "type": "bp",
+          "amount": 5000
+         }
+        ],
+        "duration": "battle",
+        "target": "event"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS31-095-e2",
+    "kind": "costMod",
+    "levels": [
+     2
+    ],
+    "mode": "set",
+    "setTo": 6,
+    "zones": [
+     "hand"
+    ],
+    "nameContains": "明王",
+    "cardTypeFilter": "spirit",
+    "phaseTurn": {
+     "phase": "main",
+     "turn": "own"
+    }
+   }
+  ]
+ }
+]

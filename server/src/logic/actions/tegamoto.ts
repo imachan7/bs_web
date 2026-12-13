@@ -9,6 +9,7 @@ import { magicEffectConditionFailure } from "../magic/resolve"
 import { canPayMagicFreeUseSurcharge, payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
 import { recordMagicUse, recordMoved } from "../record"
 import { matchesPick } from "./revealAction"
+import { zoneCardCostAs } from "../../../../shared/cost"
 
 // BS11-X05 魔導双神ジェミナイズLv2-3：自分の手札/手元(tegamoto)にあるマジックカード1枚を選び、
 // コストを支払わずに使用する（任意。候補0なら不発）。「ターンに2回」の判定は
@@ -187,7 +188,7 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
     }
     if (chosenCardIndex !== undefined) {
         const cardId = player.hand[chosenCardIndex]
-        if (cardId === undefined || !matchesPick(cardId, action.pick)) {
+        if (cardId === undefined || !matchesPick(cardId, action.pick, zoneCardCostAs(state, owner, getCard(cardId), "hand"))) {
             finish(placed)
             return
         }
@@ -207,7 +208,7 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
         finish(placed)
         return
     }
-    const indices = player.hand.map((_, i) => i).filter((i) => matchesPick(player.hand[i]!, action.pick))
+    const indices = player.hand.map((_, i) => i).filter((i) => matchesPick(player.hand[i]!, action.pick, zoneCardCostAs(state, owner, getCard(player.hand[i]!), "hand")))
     if (indices.length === 0) {
         finish(placed)
         return

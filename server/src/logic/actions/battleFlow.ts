@@ -27,6 +27,7 @@ import { redirectReentryId, settleOne } from "../designation"
 import { countedAmount } from "../counted"
 import { currentRecordScope, lastTargetsOf, recordMoved } from "../record"
 import { withDesignatedInstanceIds } from "./braveActions"
+import { zoneCardCostAs } from "../../../../shared/cost"
 
 const funsaiOnBlockHandler: ActionHandler<"funsaiOnBlock"> = (ctx) => {
     const { state, owner, self } = ctx
@@ -554,7 +555,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
             // summonFreeFromHandIndexは不発時に手札を消費しないので、手札枚数の増減で成否を判定する
             const beforeHandLen = player.hand.length
             const summonedCardId = player.hand[handIndex]
-            if (action.costBudget !== undefined && summonedCardId !== undefined) budgetSpent += getCard(summonedCardId).cost
+            if (action.costBudget !== undefined && summonedCardId !== undefined) budgetSpent += zoneCardCostAs(state, owner, getCard(summonedCardId), "hand") ?? getCard(summonedCardId).cost
             if (action.maxCount !== undefined && summonedCardId !== undefined) countSpent += 1
             summonFreeFromHandIndex(state, owner, sourceName, handIndex, action.skipTensho, {
                 ...summonOpts,
@@ -675,7 +676,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
             const indices: number[] = []
             for (let i = 0; i < player.hand.length; i++) {
                 if (!matchesCardId(player.hand[i]!)) continue
-                if (budgetLeft() !== undefined && getCard(player.hand[i]!).cost > budgetLeft()!) continue
+                if (budgetLeft() !== undefined && (zoneCardCostAs(state, owner, getCard(player.hand[i]!), "hand") ?? getCard(player.hand[i]!).cost) > budgetLeft()!) continue
                 indices.push(i)
             }
             if (indices.length === 0) return
@@ -954,7 +955,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
         // 手札のブレイヴ側はカード静的なcostで行う（手札カードはinstance化されていないため）
         if (action.costDestroyOwnSpiritSameCost && chosenCardIndex === undefined) {
             const sacrifices = player.field.spirits.filter((s) =>
-                player.hand.some((cardId) => matchesCardId(cardId) && getCard(cardId).cost === instBaseCost(s)),
+                player.hand.some((cardId) => matchesCardId(cardId) && (zoneCardCostAs(state, owner, getCard(cardId), "hand") ?? getCard(cardId).cost) === instBaseCost(s)),
             )
             if (sacrifices.length === 0) {
                 log(state, `${sourceName}：破壊して召喚できる組み合わせがないため発動しなかった。`)
@@ -1084,7 +1085,7 @@ const summonBatchPaidInternalHandler: ActionHandler<"summonBatchPaidInternal"> =
             if (!wanted.some((f) => candidate.family.includes(f))) return false
         }
         const cf = action.costFilter
-        if (!matchesCostFilter(candidate.cost, typeof cf === "number" ? { in: [cf] } : cf)) return false
+        if (!matchesCostFilter(zoneCardCostAs(state, owner, candidate, "hand") ?? candidate.cost, typeof cf === "number" ? { in: [cf] } : cf)) return false
         return summonDenial(state, { pid: owner, cardId: candidateId, from: "hand", cause: "effect", paid: true }) === null
     }
     resolveSummonRepeatPaid(ctx, action, matchesCardId)

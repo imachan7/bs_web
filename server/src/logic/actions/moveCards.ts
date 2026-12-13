@@ -20,7 +20,7 @@ import { notifyHandGained, payCost, recordTimed, summonFreeFromHandIndex, summon
 import { handGainDenial } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
 import { effectiveCost } from "../RuleValidator"
-import { trashCardCostAs } from "../../../../shared/cost"
+import { zoneCardCostAs } from "../../../../shared/cost"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { normalCoresOn } from "../soulCore"
 import { countedAmount } from "../counted"
@@ -135,10 +135,11 @@ function effectiveFrom(action: MoveCards): MoveCards["from"] {
     return action.pendingZone ?? action.from
 }
 
-// ゾーンにあるカードのコスト。トラッシュでは F6 の置換（trashCardCostAs）で見る
+// ゾーンにあるカードのコスト。手札／トラッシュではその場所にある間の置換（zoneCardCostAs）で見る
 function zoneCardCost(state: GameState, action: MoveCards, zonePid: PlayerId, id: string): number {
     const card = getCard(id)
-    return effectiveFrom(action) === "trash" ? trashCardCostAs(state, zonePid, card) ?? card.cost : card.cost
+    const from = effectiveFrom(action)
+    return from === "hand" || from === "trash" ? zoneCardCostAs(state, zonePid, card, from) ?? card.cost : card.cost
 }
 
 // カード選択の中断でクライアントへ見せるゾーン（effectiveFrom を cardZone の型へ畳む。
@@ -173,7 +174,7 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
         .map((id, j) => ({ id, j }))
         .filter(
             ({ id, j }) =>
-                (matchesPick(id, pickRest, effectiveFrom(action) === "trash" ? trashCardCostAs(state, zonePid, getCard(id)) : undefined, selfCardId, state, zonePid) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId)) &&
+                (matchesPick(id, pickRest, effectiveFrom(action) === "hand" || effectiveFrom(action) === "trash" ? zoneCardCost(state, action, zonePid, id) : undefined, selfCardId, state, zonePid) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId)) &&
                 nameOk(id) &&
                 (!action.unlessSameNameOnField || !sameNameOnField(state, owner, id)) &&
                 (action.dest !== "summon" || !summonDenial(state, { pid: owner, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : "trash", cause: "effect", mayCombine: true, ...(action.pay === "cost" ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })) &&
@@ -517,7 +518,7 @@ function candidatesForAsk(ctx: ActionCtx, action: MoveCards): boolean {
     // 付与を読む持ち主は、選ぶカードがあるゾーンの持ち主（オープン中のカードは zone.pid）
     const zonePid = action.from === "revealed" ? (ctx.state.revealedCards?.pid ?? ctx.owner) : action.side === "opponent" ? ctx.opp : ctx.owner
     const ids = action.from === "revealed" ? ctx.state.revealedCards?.cardIds ?? [] : zoneOf(p, action.from)
-    return ids.some((id) => matchesPick(id, action.pick, action.from === "trash" ? trashCardCostAs(ctx.state, zonePid, getCard(id)) : undefined, ctx.sourceCardId, ctx.state, zonePid))
+    return ids.some((id) => matchesPick(id, action.pick, action.from === "hand" || action.from === "trash" ? zoneCardCostAs(ctx.state, zonePid, getCard(id), action.from) : undefined, ctx.sourceCardId, ctx.state, zonePid))
 }
 
 function moveFromFieldOrTrash(ctx: ActionCtx, action: MoveCards): void {

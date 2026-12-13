@@ -32,6 +32,7 @@ import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { coreFloorPayApplicable, revealFloorPayCard } from "../state/coreFloorPay"
 import { vanishSaveApplicable } from "../state/vanishSave"
 import { matchesPick } from "./revealAction"
+import { zoneCardCostAs } from "../../../../shared/cost"
 import { requestCardChoice } from "../targeting"
 
 type RemoveCoresAction = Extract<EffectAction, { type: "removeCores" }>
@@ -142,7 +143,7 @@ function floorPayFor(ctx: ActionCtx, resume0: RemoveCoresAction, pid: PlayerId, 
         // 見せる旨の答えが戻っている：コストを払う（見せる手札が複数なら持ち主に選ばせる）
         const effect = getCard(inst.cardId).effects.find((e) => e.kind === "coreFloorByPay") as { cost: { type: "revealHandCard"; pick?: CardPick } } | undefined
         const hand = ctx.state.players[pid].hand
-        const indices = hand.flatMap((id, i) => (matchesPick(id, effect?.cost.pick, undefined, ctx.sourceCardId) ? [i] : []))
+        const indices = hand.flatMap((id, i) => (matchesPick(id, effect?.cost.pick, zoneCardCostAs(ctx.state, pid, getCard(id), "hand"), ctx.sourceCardId) ? [i] : []))
         if (indices.length <= 1) {
             if (indices[0] !== undefined) revealFloorPayCard(ctx.state, pid, hand[indices[0]]!)
             resume0.floorPayAnswers = { ...resume0.floorPayAnswers, [inst.instanceId]: "paid" }
