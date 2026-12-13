@@ -1089,8 +1089,12 @@ function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState,
 // 空にし、表示用promptを種別に応じた汎用メッセージに差し替える（内容が漏れないようにする）
 function maskPendingChoiceForOpponent(pc: NonNullable<GameState["pendingChoice"]>): NonNullable<GameState["pendingChoice"]> {
     const isCard = pc.kind === "card"
-    // 発動確認の時点ではバーストはまだ非公開（断れば公開されない）ので、カードIDを相手に渡さない
-    const { burstActivate: _hidden, counter: _counter, sourceCardId: _source, coreSpread: _spread, bounceRedirectOrder: _bounceOrder, ...rest } = pc
+    // 発動確認の時点ではバースト・【影武者】はまだ非公開（断れば公開されない）ので、カードIDや手札の中身を相手に渡さない
+    const { burstActivate: _hidden, counter: _counter, sourceCardId: _source, coreSpread: _spread, bounceRedirectOrder: _bounceOrder, kagemusha: _kagemusha, ...rest } = pc
+    if (pc.kagemusha) {
+        delete rest.options
+        delete rest.skipLabel
+    }
     // 支払い待ちを断ったときの後始末（戻すマジック等）は相手に見せない
     if (rest.effectCostPay?.decline || rest.effectCostPay?.announceBurstMagicEffect) {
         const { decline: _decline, announceBurstMagicEffect: _announce, ...pay } = rest.effectCostPay

@@ -1147,7 +1147,11 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
         return
     }
     let chosen: CardInstance | undefined
-    if (targetInstanceId !== undefined) {
+    const reentryId = redirectReentryId(action)
+    if (reentryId !== undefined) {
+        chosen = battlers(state.players[opp]).find((c) => c.instanceId === reentryId)
+        if (!chosen) return
+    } else if (targetInstanceId !== undefined) {
         chosen = candidates.find((c) => c.instanceId === targetInstanceId)
         if (!chosen) return
     } else if (state.interactiveTargets) {
@@ -1176,6 +1180,10 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
     } else {
         chosen = candidates.reduce((best, c) => (effectiveBp(state, opp, c) < effectiveBp(state, opp, best) ? c : best))
     }
+    // 【影武者】等の対象の付け替えを挟む（Q964：シモカゼは相手のスピリットの効果を受けないため指定アタックにならず普通にアタックする）
+    const settled = settleOne(ctx, action, chosen, candidates.map((c) => c.instanceId), attemptOf(ctx, "other", "targeted"))
+    if (settled === null) return
+    chosen = settled
     const nextActions = (action.then ?? []).map((a) => withDesignatedInstanceIds(a, [chosen.instanceId]) as EffectAction)
     if (action.optional && state.interactiveTargets) {
         log(state, `${sourceName}：${getCard(chosen.cardId).name}を指定した。`)
