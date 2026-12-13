@@ -17,7 +17,7 @@ import { placeDenial, summonDenial } from "../summonGate"
 import { askSummonCores } from "../summonCores"
 import { resolveFunsai } from "../keywords/funsai"
 import type { CardInstance, EffectAction } from "../../type"
-import { clearBattle, createInstance, draw, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, findBattler } from "../GameState"
+import { clearBattle, createInstance, draw, getCard, log, summonMinCores, opponentOf, pushResumeFrames, resolveInOrder, suspend, findBattler } from "../GameState"
 import { destroyCombinedBrave, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, returnNexusToHand, returnNexusToDeckBottom, returnSpiritToHand, returnSpiritToDeckBottom, destroyNexus, destroySpirit, emitEvent, findSpiritAny, resistanceAgainst, fireFieldEventTriggers, fireSummonSequence, fireSummonTrigger, fireTrigger, instanceSymbolCount, fireNexusDeployed, countEffectCounter, refreshSpirit, requestCardChoice, requestChoice, requestUpToChoice, requestActivationConfirm, resolveKoboOnBattleEnd, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveTargetChoice } from "../EffectModules"
 import { cardHasColor, cardNameContains, effectiveBp, instColors, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers } from "../../../../shared/rules"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
@@ -333,7 +333,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
         // 本来は「できる」＝任意発動だが、自動処理では常に発動する簡略化。
         // interactiveTargets時は選択式（選択者=使用者。cardZoneはfromに応じてhand/trash）
         const player = state.players[owner]
-        const isMatch = (cardId: string, zone: "hand" | "trash" = action.from): boolean => {
+        const isMatch = (cardId: string, zone: "hand" | "trash" = action.from === "trash" ? "trash" : "hand"): boolean => {
             const c = getCard(cardId)
             // colors 省略時は色を問わない（SD02-006 鼬の暗殺者ウィゼーブ）
             if (c.type !== "nexus" || placeDenial(cardId, false) !== null) return false
@@ -343,7 +343,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
         }
         // 置くコアの選択待ちを立てたら true（all は1枚ずつ聞くので、待ちが立ったらそこで止める）
         const deployFromIndex = (idx: number, placeCores?: number, zoneOverride?: "hand" | "trash"): boolean => {
-            const zone = zoneOverride ?? action.pendingZone ?? action.from
+            const zone = zoneOverride ?? action.pendingZone ?? (action.from === "trash" ? "trash" : "hand")
             const zoneCards = zone === "hand" ? player.hand : player.trashCards
             const cardId = zoneCards[idx]
             if (cardId === undefined) {
@@ -364,6 +364,196 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             )
             fireNexusDeployed(state, owner, inst)
             return false
+        }
+        if (action.fireInstanceId !== undefined) {
+            const inst = player.field.nexuses.find((n) => n.instanceId === action.fireInstanceId)
+            if (inst) fireNexusDeployed(state, owner, inst, action.fireFromHand === true)
+            return
+        }
+        if (action.from === "burst") {
+            const cardId = ctx.sourceCardId ?? player.burst
+            if (cardId === null) {
+                log(state, `${sourceName}：発動中のバーストが見つからなかった。`)
+                return
+            }
+            const card = getCard(cardId)
+            if (card.type !== "nexus" || placeDenial(cardId, false) !== null) {
+                log(state, `${sourceName}：${card.name}はコストを支払わなければ配置できない。`)
+                return
+            }
+            if (action.placeCores === undefined && askSummonCores(state, owner, card, 0, action)) return
+            if (player.burst === cardId) {
+                player.burst = null
+                player.burstSet = false
+            }
+            const maintain = action.placeCores ?? summonMinCores(state, owner, card)
+            if (action.placeCores !== undefined) player.reserve -= action.placeCores
+            const inst = createInstance(cardId, state.turn, maintain)
+            player.field.nexuses.push(inst)
+            log(state, `${player.name}はバーストとして${card.name}を配置した。`)
+            fireNexusDeployed(state, owner, inst)
+            return
+        }
+        if (action.count !== undefined || action.countCounter !== undefined) {
+            const limit = action.countCounter !== undefined
+                ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+                : action.count ?? 0
+            if (limit <= 0) return
+            type Picked = { zone: "hand" | "trash"; index: number; placeCores?: number }
+            const picked: Picked[] = (action.picked ?? []).map((p) => ({ ...p }))
+            const baseAction = (): Extract<EffectAction, { type: "deployNexus" }> => {
+                const { countCounter: _countCounter, pendingZone: _pendingZone, deployIndex: _deployIndex, placeCores: _placeCores, coreAskAt: _coreAskAt, asked: _asked, picked: _picked, ...rest } = action
+                return { ...rest, count: limit, picked: picked.map((p) => ({ ...p })) }
+            }
+            const collect = (zone: "hand" | "trash"): number[] => {
+                const zoneCards = zone === "hand" ? player.hand : player.trashCards
+                const idxs: number[] = []
+                for (let i = 0; i < zoneCards.length; i++) {
+                    if (picked.some((p) => p.zone === zone && p.index === i)) continue
+                    if (isMatch(zoneCards[i]!, zone)) idxs.push(i)
+                }
+                return idxs
+            }
+            const deployPicked = (): void => {
+                const entries = picked.flatMap((p) => {
+                    const zoneCards = p.zone === "hand" ? player.hand : player.trashCards
+                    const cardId = zoneCards[p.index]
+                    return cardId !== undefined && isMatch(cardId, p.zone) ? [{ ...p, cardId }] : []
+                })
+                if (entries.length === 0) return
+                // 先に全部抜く（位置の大きい方から）。場へ出すのも配置時効果も、その後
+                for (const zone of ["hand", "trash"] as const) {
+                    const idxs = entries.filter((e) => e.zone === zone).map((e) => e.index).sort((a, b) => b - a)
+                    for (const idx of idxs) {
+                        if (zone === "hand") player.hand.splice(idx, 1)
+                        else takeFromTrash(state, owner, idx, "effect")
+                    }
+                }
+                const placed = entries.map((e) => {
+                    const maintain = e.placeCores ?? summonMinCores(state, owner, getCard(e.cardId))
+                    if (e.placeCores !== undefined) player.reserve -= e.placeCores
+                    const inst = createInstance(e.cardId, state.turn, maintain)
+                    player.field.nexuses.push(inst)
+                    log(state, `${player.name}は${sourceName}の効果で、${e.zone === "hand" ? "手札" : "トラッシュ"}から${getCard(e.cardId).name}をコストを支払わずに配置した。`)
+                    return { inst, fromHand: e.zone === "hand" }
+                })
+                // 全部が場に出た後、選んだ順に配置時効果を発揮する。選択待ちで止まっても残りは積む
+                resolveInOrder(state, placed, {
+                    skip: ({ inst }) => !player.field.nexuses.some((n) => n.instanceId === inst.instanceId),
+                    resolve: ({ inst, fromHand }) => fireNexusDeployed(state, owner, inst, fromHand),
+                    frame: ({ inst, fromHand }) => ({
+                        kind: "action" as const,
+                        selfInstanceId: self ? self.instanceId : null,
+                        actorPid: owner,
+                        action: { type: "deployNexus" as const, from: "hand" as const, fireInstanceId: inst.instanceId, ...(fromHand ? { fireFromHand: true as const } : {}) },
+                        ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
+                    }),
+                })
+            }
+            const askCore = (at: number): void => {
+                const entry = picked[at]
+                if (entry === undefined) {
+                    deployPicked()
+                    return
+                }
+                const zoneCards = entry.zone === "hand" ? player.hand : player.trashCards
+                const cardId = zoneCards[entry.index]
+                if (cardId === undefined) {
+                    deployPicked()
+                    return
+                }
+                const card = getCard(cardId)
+                const already = picked.slice(0, at).reduce((n, p) => n + (p.placeCores ?? 0), 0)
+                // 全部聞き終わるまでリザーブから減らさないので、上限は「リザーブの通常コア − ここまでに選んだ合計」。
+                // summonCoreOptions の cost に足す形は effectCostPay の need として実際に払ってしまうため使わない
+                const max = Math.max(0, normalReserveOf(player) - already)
+                const min = Math.min(summonMinCores(state, owner, card), max)
+                const options: number[] = []
+                for (let n = min; n <= max; n++) options.push(n)
+                const levelOf = (n: number): number => [...card.levels].sort((a, b) => a.cores - b.cores).filter((l) => l.cores <= n).at(-1)?.level ?? card.levels[0]?.level ?? 1
+                suspend(state, {
+                    pid: owner,
+                    kind: "option",
+                    candidates: [],
+                    prompt: `${card.name}：置くコアの数を選んでください`,
+                    options: options.map((n) => `コア${n}個（Lv${levelOf(n)}）`),
+                    stepper: true,
+                    optional: false,
+                    action: { ...baseAction(), asked: true, coreAskAt: at },
+                    selfInstanceId: state.currentEffectSource?.pid === owner ? state.currentEffectSource.instanceId ?? null : null,
+                    effectCostPay: { pid: owner, need: 0, sourceCardId: cardId, keep: options[0] ?? 0, keepByOption: options, suggestByOption: options.map(() => []), reserveOnly: true },
+                })
+            }
+            const finishSelection = (): void => {
+                if (picked.length === 0) return
+                if (state.interactiveTargets) askCore(0)
+                else deployPicked()
+            }
+            if (action.coreAskAt !== undefined) {
+                const entry = picked[action.coreAskAt]
+                if (entry !== undefined && action.placeCores !== undefined) entry.placeCores = action.placeCores
+                if (action.coreAskAt + 1 < picked.length) askCore(action.coreAskAt + 1)
+                else deployPicked()
+                return
+            }
+            if (chosenCardIndex !== undefined && action.pendingZone !== undefined) {
+                const zone = action.pendingZone
+                const cardId = (zone === "hand" ? player.hand : player.trashCards)[chosenCardIndex]
+                if (cardId !== undefined && isMatch(cardId, zone) && !picked.some((p) => p.zone === zone && p.index === chosenCardIndex)) {
+                    picked.push({ zone, index: chosenCardIndex })
+                }
+            } else if (chosenOption !== undefined) {
+                const zone: "hand" | "trash" = chosenOption === "トラッシュから選ぶ" ? "trash" : "hand"
+                const idxs = collect(zone)
+                if (idxs.length === 0) {
+                    finishSelection()
+                    return
+                }
+                requestCardChoice(state, owner, `${sourceName}：配置するネクサスを選んでください（あと${limit - picked.length}枚まで）`, zone, idxs, true, { ...baseAction(), pendingZone: zone, asked: true }, self, true, true)
+                return
+            } else if (action.asked === true) {
+                finishSelection()
+                return
+            }
+            if (picked.length >= limit) {
+                finishSelection()
+                return
+            }
+            const zones: ("hand" | "trash")[] = action.alsoFrom === "trash" ? ["hand", "trash"] : [action.from === "trash" ? "trash" : "hand"]
+            const candidates = zones.map((zone) => ({ zone, idxs: collect(zone) })).filter((c) => c.idxs.length > 0)
+            if (candidates.length === 0) {
+                finishSelection()
+                return
+            }
+            if (!state.interactiveTargets) {
+                // 非対話の決定的自動選択：手札を優先し手札は先頭から、トラッシュは末尾から
+                while (picked.length < limit) {
+                    const handIdxs = zones.includes("hand") ? collect("hand") : []
+                    const trashIdxs = zones.includes("trash") ? collect("trash") : []
+                    if (handIdxs.length > 0) picked.push({ zone: "hand", index: handIdxs[0]! })
+                    else if (trashIdxs.length > 0) picked.push({ zone: "trash", index: trashIdxs[trashIdxs.length - 1]! })
+                    else break
+                }
+                deployPicked()
+                return
+            }
+            if (candidates.length === 2) {
+                suspend(state, {
+                    pid: owner,
+                    kind: "option",
+                    prompt: `${sourceName}：配置するネクサスを手札／トラッシュのどちらから選びますか（あと${limit - picked.length}枚まで）`,
+                    candidates: [],
+                    options: ["手札から選ぶ", "トラッシュから選ぶ"],
+                    optional: true,
+                    resolveOnSkip: true,
+                    action: { ...baseAction(), asked: true },
+                    selfInstanceId: self ? self.instanceId : null,
+                })
+                return
+            }
+            const only = candidates[0]!
+            requestCardChoice(state, owner, `${sourceName}：配置するネクサスを選んでください（あと${limit - picked.length}枚まで）`, only.zone, only.idxs, true, { ...baseAction(), pendingZone: only.zone, asked: true }, self, true, true)
+            return
         }
         if (action.deployIndex !== undefined) {
             deployFromIndex(action.deployIndex, action.placeCores)

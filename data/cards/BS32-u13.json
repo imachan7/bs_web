@@ -1,0 +1,550 @@
+[
+  {
+    "cardId": "BS32-054",
+    "name": "鉄拳明王",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "家臣",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\n自分の手札/トラッシュにあるネクサスカード3枚までをコストを支払わずに配置できる。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3【強襲：3】『このスピリットのアタック時』\nこのスピリットは、ターンに3回まで、自分のネクサス1つを疲労させることで回復する。",
+    "effects": [
+      {
+        "id": "BS32-054-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "deployNexus",
+              "from": "hand",
+              "alsoFrom": "trash",
+              "count": 3,
+              "upTo": true,
+              "optional": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS32-054-e2",
+        "kind": "keyword",
+        "keyword": "kyoshu",
+        "count": 3,
+        "levels": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS32-054-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          },
+          "limitByKeyword": "kyoshu"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS32-070",
+    "name": "芙蓉の五重塔",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【Sバースト：相手の『このスピリット/アルティメットの召喚時』発揮後】\nコスト4以下の相手のスピリット1体を破壊する。\n【起導】でこのバーストが発動していたら、さらに、ボイドからコア2個を自分の青のスピリット1体に置く。\nこの効果発揮後、このネクサスカードをコストを支払わずに配置する。\nLv1：フラッシュ『相手のアタックステップ』\nターンに1回、自分の手札にある青のカード1枚を破棄することで、自分はデッキから2枚ドローする。\nその後、自分は手札1枚を破棄する。",
+    "effects": [
+      {
+        "id": "BS32-070-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "sBurst": true,
+        "summonSourceTypes": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 4
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "burstActivatedVia": "kido"
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "one",
+                "count": 2,
+                "filter": {
+                  "color": "blue"
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "deployNexus",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS32-070-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          1
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "oncePerTurn": true,
+        "cost": {
+          "discardHandColor": "blue"
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS32-071",
+    "name": "No.26 キャピタルキャピタル",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\nこのカードをコストを支払わずに配置する。\nLv1『相手のアタックステップ』\n[ソウルコア]が置かれていない相手のスピリット/アルティメットがアタックするとき、相手は、相手のリザーブのコア1個をトラッシュに置かなければアタックできない。\nこのネクサスに[ソウルコア]が置かれている間、この効果でトラッシュに置くコアを+1個する。",
+    "effects": [
+      {
+        "id": "BS32-071-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "deployNexus",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "BS32-071-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "constraint": {
+          "type": "attackRequiresCoreToll",
+          "count": 1,
+          "side": "opponent",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "hasSoulCore": false
+          }
+        }
+      },
+      {
+        "id": "BS32-071-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "constraint": {
+          "type": "attackRequiresCoreToll",
+          "count": 1,
+          "side": "opponent",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "hasSoulCore": false
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS32-082",
+    "name": "観音千撃掌",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【Sバースト：相手による自分のスピリット破壊後】\n相手の合体しているブレイヴすべてを破壊する。\nこの効果発揮後、コスト6以下の相手のスピリット/アルティメット1体を破壊する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n系統：「闘神」を持つ自分のスピリット1体を回復させ、このターンの間、そのスピリットが持つ最高Lvとして扱う。",
+    "effects": [
+      {
+        "id": "BS32-082-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "sBurst": true,
+        "thenPay": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroyBrave",
+              "allHosts": true,
+              "allBraves": true,
+              "hostKinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "cost": {
+                  "max": 6
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS32-082-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "family": "闘神"
+              }
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "level",
+                  "max": true
+                }
+              ],
+              "duration": "turn",
+              "side": "own",
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS32-083",
+    "name": "クラッシュアンドビルド",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nコスト合計5まで相手のスピリットを好きなだけ破壊する。\nこの効果で破壊したスピリット1体につき、自分のトラッシュにあるネクサスカード1枚を、コストを支払わずに配置できる。",
+    "effects": [
+      {
+        "id": "BS32-083-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": "any",
+              "budget": {
+                "by": "cost",
+                "amount": 5
+              }
+            },
+            {
+              "type": "deployNexus",
+              "from": "trash",
+              "count": 1,
+              "countCounter": "lastDestroyedCount",
+              "upTo": true,
+              "optional": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS32-X06",
+    "name": "蓮華王センジュ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起導者",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【起導：全色】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分のSバースト1つをただちに発動させる。\nそのバースト発動後、コスト合計10まで相手のスピリット/アルティメットを好きなだけ破壊する。\nLv2･Lv3『自分のアタックステップ』\n自分のネクサス1つにつき、このスピリットに青のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS32-X06-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "keyword": "kido",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "activateBurstIgnoringCondition",
+            "from": "set",
+            "filter": {
+              "hasSBurst": true
+            },
+            "via": "kido",
+            "then": {
+              "type": "destroy",
+              "count": "any",
+              "budget": {
+                "by": "cost",
+                "amount": 10
+              },
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            "thenLevels": [
+              1,
+              2,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS32-X06-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "color": "blue",
+        "counter": "ownNexuses",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  }
+]

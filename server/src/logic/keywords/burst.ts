@@ -352,9 +352,9 @@ export function finishSummonEffect(state: GameState): void {
     const src = state.summonEffectSources?.pop()
     if (src === undefined) return
     if (!src.resolved || state.winner) return
-    // 「相手の『召喚時』発揮後」は、アルティメットの召喚時には発動しない（B9）。lastOpponentSummonEffect も立てない
-    if (src.cardId !== undefined && getCard(src.cardId).type === "ultimate") return
-    if (src.cardId !== undefined && src.level !== undefined) state.lastOpponentSummonEffect = { cardId: src.cardId, level: src.level }
+    // アルティメットの召喚時でも出来事は飛ばす（F26。発動できるかはバースト側の summonSourceTypes が決める）。
+    // replayOpponentSummonEffect 用の記録だけは従来どおりアルティメットでは立てない
+    if (src.cardId !== undefined && src.level !== undefined && getCard(src.cardId).type !== "ultimate") state.lastOpponentSummonEffect = { cardId: src.cardId, level: src.level }
     fireFieldEventTriggers(state, opponentOf(src.pid), "opponentSummonEffectResolved", undefined, src.colors, undefined, undefined, { costs: [src.cost], ...(src.cardId !== undefined ? { summonSourceType: getCard(src.cardId).type } : {}) })
 }
 
@@ -465,10 +465,17 @@ function findBurstEffectForEvent(
 function burstEventMatches(
     effect: Extract<EffectDef, { kind: "burst" }>,
     holderPid: PlayerId,
+    event: FieldEvent,
     selfOverride: { pid: PlayerId; cardId?: string } | undefined,
     eventColors: Color[] | undefined,
-    eventInfo?: { byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean },
+    eventInfo?: { byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; summonSourceType?: CardType },
 ): boolean {
+    // F26：実際の opponentSummonEffectResolved のときだけ発生源の種別で絞る。
+    // 代替条件（burstAltEventFromOpponentSummon）や起導・条件無視の発動では見ない
+    if (effect.event === "opponentSummonEffectResolved" && event === effect.event) {
+        const sourceType = eventInfo?.summonSourceType ?? "spirit"
+        if (!(effect.summonSourceTypes ?? ["spirit", "brave"]).includes(sourceType)) return false
+    }
     // subjectSide：fieldEvent の同名軸と同じ判定（own=バーストの持ち主自身の事象、opponent=その相手の事象）
     if (effect.subjectSide === "own" && selfOverride?.pid !== holderPid) return false
     if (effect.subjectSide === "opponent" && (selfOverride === undefined || selfOverride.pid === holderPid)) return false
@@ -609,7 +616,7 @@ export function fireBurstOnEvent(
         const effect = findBurstEffectForEvent(state, holderPid, burstCardId, event, eventInfo)
         if (!effect) continue
         if (burstActivationBlocked(state, holderPid, burstCardId, effect.event, eventInfo)) continue
-        if (!burstEventMatches(effect, holderPid, selfOverride, eventColors, eventInfo)) continue
+        if (!burstEventMatches(effect, holderPid, event, selfOverride, eventColors, eventInfo)) continue
         // destroyedMinBp は発動の条件ではなく効果の条件。満たさなくても発動はでき、適用の時点で不発になる（applyDeclaredBurst）
         // 効果の条件（condition）・発揮できない・税は、適用の時点で判定する（applyDeclaredBursts）
         const record = burstRecord(state, holderPid, burstCardId, effect, event, selfOverride, eventColors, targetInstanceId, eventInfo)
@@ -638,7 +645,7 @@ function setBurstCandidate(state: GameState, check: EventBurstCheck): boolean {
     const effect = findBurstEffectForEvent(state, check.pid, burstCardId, check.event, check.info)
     if (!effect) return false
     if (burstActivationBlocked(state, check.pid, burstCardId, effect.event, check.info)) return false
-    return burstEventMatches(effect, check.pid, check.subject, check.colors, check.info)
+    return burstEventMatches(effect, check.pid, check.event, check.subject, check.colors, check.info)
 }
 
 // 【Uハンド】（BS28）を持つ自分のアルティメットが場にいる色。levels が有効なエントリだけ読む
@@ -682,7 +689,7 @@ function uHandCandidates(
         if ((state.declaredBursts ?? []).some((d) => d.pid === pid && d.cardId === cardId)) continue
         const effect = findBurstEffectForEvent(state, pid, cardId, event, eventInfo)
         if (!effect) continue
-        if (!burstEventMatches(effect, pid, selfOverride, eventColors, eventInfo)) continue
+        if (!burstEventMatches(effect, pid, event, selfOverride, eventColors, eventInfo)) continue
         // 手札のバーストカード自身の色が、【Uハンド】の色のどれかと合うこと
         if (!colors.some((c) => getCard(cardId).colors.includes(c))) continue
         // 発動コストが払えない・無効化されるものは候補にしない（Q4・Q5 は宣言の時点で判定する）。
