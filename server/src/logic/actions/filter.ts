@@ -61,7 +61,7 @@ export function normalizeFilter(
     const spec: TargetFilter = action.filter ?? {}
     // exactOptionalPropertyTypes 対応：BP系は下で条件付きに代入するため、いったん除いて展開する
     // バトル敗者参照の軸も、ここで既存の color / family 軸へ畳んでから matchesTarget に渡す
-    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameCostAsLast, maxCostAsLast, sameCostAsSelf, costSameAsOwn, maxCostAsSelf, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
+    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, sameCostAsLast, maxCostAsLast, sameCostAsSelf, costSameAsOwn, maxCostAsSelf, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
     const resolved: ResolvedTargetFilter = { ...rest }
 
     // 直前のバトルで「BPを比べ相手のスピリットだけを破壊した」ときの、破壊された側の色／系統。
@@ -205,6 +205,12 @@ export function normalizeFilter(
         if (!last) return SELF_REQUIRED
         const cost = getCard(last.cardId).cost
         resolved.cost = { min: cost, max: cost }
+    }
+
+    if (sameNameAsLastTarget) {
+        const last = findInstanceAnywhere(ctx.state, lastTargetsOf(ctx.state)[0] ?? "")
+        if (!last) return SELF_REQUIRED
+        resolved.nameIs = getCard(last.cardId).name
     }
 
     if (maxLv1BpOfLastTarget) {

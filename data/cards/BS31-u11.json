@@ -1,0 +1,419 @@
+[
+  {
+    "cardId": "BS31-103",
+    "name": "瞬身之術",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n系統：「忍風」を持つ自分のスピリット1体を回復させる。\nコストの支払いに[ソウルコア]を使用していたら、さらに、この効果で回復したスピリットと同じカード名の自分のスピリットすべてを回復させる。",
+    "effects": [
+      {
+        "id": "BS31-103-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "count": 1,
+              "recordOnlyRefreshed": true,
+              "filter": {
+                "family": "忍風"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "refresh",
+                "all": true,
+                "filter": {
+                  "sameNameAsLastTarget": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-104",
+    "name": "風遁之術",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\nソウルコアが置かれていない相手のスピリット/アルティメット1体を疲労させる。\nその後、このターンの間、自分のスピリット1体をBP+5000する。",
+    "effects": [
+      {
+        "id": "BS31-104-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "hasSoulCore": false
+              }
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 5000
+                }
+              ],
+              "duration": "turn",
+              "side": "own",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-105",
+    "name": "身代之術",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": true,
+    "effect": "メイン：\nこのターンの間、自分のスピリットが破壊されたとき、相手のスピリット1体を疲労させる。\nコストの支払いに[ソウルコア]を使用していたら、さらに、破壊された自分のスピリットすべては手札に戻る。\nフラッシュ：\nコストの支払いに[ソウルコア]を使用していたら、相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS31-105-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "lendSelfThisTurn"
+        }
+      },
+      {
+        "id": "BS31-105-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": null,
+        "lentOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "target": "destroyedGroup"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS31-105-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-CP03",
+    "name": "筆頭家臣キマダラ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "家臣",
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個ずつを系統：「家臣」を持つ自分のスピリット2体に置く。\n召喚コストに[ソウルコア]を使用していたら、さらに、ボイドからコア2個を系統：「主君」を持つ自分のスピリット1体に置く。",
+    "effects": [
+      {
+        "id": "BS31-CP03-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "count": 1,
+              "targets": 2,
+              "filter": {
+                "family": "家臣"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 2,
+                "filter": {
+                  "family": "主君"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS31-X03",
+    "name": "甲蛾頭首クワガスレイヤー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 12,
+        "bp": 32000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nボイドからコア1個を自分のスピリットに置く。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットの[ソウルコア]を自分のリザーブに置くことで、自分のデッキを上から3枚オープンする。\nその中の系統：「忍風」を持つスピリットカード/ブレイヴカードを、コストを支払わずに好きなだけ召喚する。\n残ったカードは好きな順番でデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS31-X03-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS31-X03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "reserve"
+          },
+          "then": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 3
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "summon",
+                "count": "all",
+                "upTo": true,
+                "pick": {
+                  "cardType": [
+                    "spirit",
+                    "brave"
+                  ],
+                  "family": "忍風"
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "count": "all",
+                "dest": "deckBottom"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS31-X03-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "reserve"
+          },
+          "then": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 3
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "summon",
+                "count": "all",
+                "upTo": true,
+                "pick": {
+                  "cardType": [
+                    "spirit",
+                    "brave"
+                  ],
+                  "family": "忍風"
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "count": "all",
+                "dest": "deckBottom"
+              }
+            ]
+          }
+        },
+        "eventTarget": "ignore"
+      }
+    ]
+  }
+]
