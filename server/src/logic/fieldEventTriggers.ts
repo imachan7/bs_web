@@ -606,6 +606,18 @@ export function fireFieldEventTriggers(
             if (effect.fushiSummonOnly && eventInfo?.byFushi !== true) continue
             if (effect.sokuSummonOnly && eventInfo?.bySoku !== true) continue
             if (effect.subjectNotInBattle && (selfOverride === undefined || selfOverride.inst.instanceId === state.battle?.attackerInstanceId || battleBlockerIds(state.battle).includes(selfOverride.inst.instanceId))) continue
+            // subjectBlockingSelf（SD29-X01-3）：主体が、発生源自身がアタッカーの今のバトルのブロッカーであるときだけ。
+            // 合体中のブレイヴが発生源ならアタッカーはホスト。ブロック後のフラッシュでブロッカーが消滅しても当たる（Q16752）
+            if (effect.subjectBlockingSelf) {
+                const selfAttacker = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                if (
+                    selfOverride === undefined ||
+                    state.battle?.attackerInstanceId !== selfAttacker.instanceId ||
+                    !battleBlockerIds(state.battle).includes(selfOverride.inst.instanceId)
+                ) {
+                    continue
+                }
+            }
             if (effect.keishoSummonOnly && eventInfo?.byKeisho !== true) continue
             // 【招雷】の効果で召喚されたときのみ（BS25-X02-2）
             if (effect.shoraiSummonOnly && eventInfo?.summonedBy !== "shorai") continue

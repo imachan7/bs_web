@@ -145,7 +145,11 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // 主体は相手のスピリット（自分の駒を主体にすると永久に条件を満たさない）
             // subjectSide:"opponent" の「どちらかの〜」（any…）は主体が相手の駒（BS30-023-1）
             const subjectPid: PlayerId =
-                event.startsWith("any") && (entry["turn"] === "opponent" || entry["subjectSide"] === "opponent") ? "p2" : "p1"
+                // subjectBlockingSelf（SD29-X01-3）は主体が今のバトルのブロッカー＝相手の駒
+                entry["subjectBlockingSelf"] === true ||
+                (event.startsWith("any") && (entry["turn"] === "opponent" || entry["subjectSide"] === "opponent"))
+                    ? "p2"
+                    : "p1"
             const subjectMaxBp = ((entry["subjectFilter"] ?? {}) as Record<string, unknown>)["maxBp"] as number | undefined
             const subject = put(s, subjectPid, subjectCard, coresFor(subjectCard, subjectMaxBp !== undefined ? 1 : topLevel(subjectCard)))
             // 「疲労したとき」は解決時に主語が疲労状態であることを確かめる（#537）。実際の疲労と同じく、主語を疲労させておく
@@ -262,9 +266,16 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             }
             refreshLevelAsOverrides(s)
             s.battle = {
-                // duringSelfAttack（『このスピリットのアタック時』限定）は発生源自身がアタッカー
-                attackerInstanceId: entry["duringSelfAttack"] === true && sourceInst !== undefined ? sourceInst.instanceId : subject.instanceId,
-                blockerInstanceId: partnerId ?? s.players.p2.field.spirits[0]?.instanceId ?? null,
+                // duringSelfAttack（『このスピリットのアタック時』限定）は発生源自身がアタッカー。
+                // subjectBlockingSelf（SD29-X01-3）も発生源自身がアタッカーで、主体がそのブロッカー
+                attackerInstanceId:
+                    (entry["duringSelfAttack"] === true || entry["subjectBlockingSelf"] === true) && sourceInst !== undefined
+                        ? sourceInst.instanceId
+                        : subject.instanceId,
+                blockerInstanceId:
+                    entry["subjectBlockingSelf"] === true
+                        ? subject.instanceId
+                        : (partnerId ?? s.players.p2.field.spirits[0]?.instanceId ?? null),
                 directed: false,
             }
 

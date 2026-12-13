@@ -1,5 +1,6 @@
 // 継続効果を個体へ書き戻す再計算（refreshLevelAsOverrides）と、期間つき効果の記録
 import { ownColorSymbolsMet, rensaIgnoresCondition } from "../../../../shared/rules/rensa"
+import { selfHasSoulCore } from "../../../../shared/rules/soulCore"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
 import { countEffectCounter, fireFieldEventTriggers } from "../EffectModules"
 import { bpWatched } from "../stepTriggers"
@@ -748,6 +749,11 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // 器BS16：condition.ownBurstSet（BS16-063釣魂台）：発生源の持ち主が自分の
                     // バーストエリアにカードをセットしている間だけ有効
                     if (effect.condition && "ownBurstSet" in effect.condition && !player.burstSet) {
+                        continue
+                    }
+                    // condition.selfHasSoulCore（SD30-X01-3）：発生源自身に[ソウルコア]が置かれている間だけ。
+                    // symbolAddGrant は entryActive を通らないため、ほかの条件と同じくこの塊で読む
+                    if (effect.condition && "selfHasSoulCore" in effect.condition && !selfHasSoulCore(state, source)) {
                         continue
                     }
                     if (effect.condition && "ownMagicUsedThisTurn" in effect.condition) {
