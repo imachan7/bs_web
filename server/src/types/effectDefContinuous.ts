@@ -230,6 +230,9 @@ export type EffectDefContinuous =
           id: string
           kind: "mustBlockGrant" // 持ち主のスピリットのアタックに対し、相手は可能なら必ずブロックする
           levels: number[] | null
+          condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ有効（F1。読みは entryActive の1か所。SD29-004-1）
+          selfOnly?: true // 発生源自身のアタックにだけ付く（F2。SD29-004-1）
+          colorFilter?: Color[] // アタッカーがこの色のいずれかを持つときだけ付く（F2。判定は instColors＝合体ブレイヴの色も含む。SD29-011-2）
           familyFilter?: FamilyFilter
           blockerMaxBp?: number
           firstAttackOnly?: boolean
