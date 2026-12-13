@@ -10,6 +10,7 @@ import { soulCoreSelectableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
 import { plannedOf } from "./coreSpreadDock"
 import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbilities, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
+import { activeDesignatedBlockerIds } from "./infoPanels"
 
 // スマホはカードの操作ボタンをカードに付けず、下の欄（ui/cardDock.ts）がここから読んで出す。カードに付けて CSS で隠すと、
 // 隠しが #game の中でしか効かず、消滅・破壊の演出でカードを写したときにボタンまで写っていた（2026-11-25 ユーザー指摘）。
@@ -624,6 +625,13 @@ export function fieldCardEl(
     if (view.battle?.attackerInstanceId === inst.instanceId) {
         el.classList.add("attacker-mark")
     }
+    if (!view.battle?.blockerInstanceId && view.battle?.designatedBlockerIds?.includes(inst.instanceId)) {
+        el.classList.add("designated-blocker")
+        const badge = document.createElement("div")
+        badge.className = "designated-blocker-badge"
+        badge.textContent = "ブロック指定"
+        el.appendChild(badge)
+    }
 
     // 効果解決中の選択待ち（自分宛）：候補なら最優先でハイライトし、他の操作モードは無視する。
     // ただし**選択の解決として支払い中**（起動効果の召喚コストをフィールドのコアから払う（2026-08-23）・効果のコストや効果による召喚・配置を払う）のときは、
@@ -692,6 +700,20 @@ export function fieldCardEl(
             badge.className = "choice-selected-badge"
             badge.textContent = "✓"
             badge.setAttribute("aria-label", "選択中")
+            el.appendChild(badge)
+        }
+        if (view.pendingChoice.renjinSecondBlocker?.firstBlockerInstanceId === inst.instanceId) {
+            el.classList.add("choice-selected")
+            const badge = document.createElement("div")
+            badge.className = "designated-blocker-badge"
+            badge.textContent = "1体目"
+            el.appendChild(badge)
+        }
+        if (view.pendingChoice.blockerDesignate?.pickedIds.includes(inst.instanceId)) {
+            el.classList.add("choice-selected")
+            const badge = document.createElement("div")
+            badge.className = "designated-blocker-badge"
+            badge.textContent = "指定済"
             el.appendChild(badge)
         }
         return el
@@ -971,15 +993,20 @@ export function fieldCardEl(
             el.classList.add("clickable", "usable")
         }
         // ブロック可能（cantBlock / cantBlockLowerBp / unblockableBy / singleCoreCantAct の制約を反映）。
-        // 疲労状態でも canBlockWhileRested（BS06計画された場外乱闘）を持てばブロックできるため、
-        // isRestedでの早期除外はせず canBlockAttacker（shared/block.canBlock）にまとめて判定させる
-        if (
+        // BS31-004-1 でブロッカーが指定されているときは、指定個体だけがブロック可能（疲労・アルティメット可）で、
+        // それ以外はブロック不可として暗く見せる
+        const designated = canDefend && !view.battle?.blockerInstanceId ? activeDesignatedBlockerIds(view, ownerPid) : []
+        const isDesignated = designated.includes(inst.instanceId)
+        if (designated.length > 0 && !isDesignated) {
+            el.classList.add("block-locked")
+        } else if (
             canDefend &&
             !view.battle?.blockerInstanceId &&
             !singleCoreLocked &&
             !costLocked &&
             level >= 1 &&
-            (!attacker || canBlockAttacker(view, ownerPid, inst, view.turnPlayer, attacker))
+            (m.type !== "ultimate" || isDesignated) &&
+            (!attacker || canBlockAttacker(view, ownerPid, inst, view.turnPlayer, attacker, isDesignated ? { ignoreRested: true } : undefined))
         ) {
             el.classList.add("clickable", "usable")
         }

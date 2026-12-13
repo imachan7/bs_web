@@ -1259,6 +1259,38 @@ button:active {
     filter: brightness(0.5) grayscale(30%);
     opacity: 0.6;
 }
+.card.block-locked {
+    filter: brightness(0.45) grayscale(40%);
+    opacity: 0.55;
+}
+.card.designated-blocker {
+    box-shadow: 0 0 0 2.5px #f97316, 0 0 14px rgba(249, 115, 22, 0.55);
+}
+.designated-blocker-badge {
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #ea580c;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1.2;
+    padding: 1px 5px;
+    border-radius: 4px;
+    white-space: nowrap;
+    z-index: 12;
+    pointer-events: none;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+}
+#choice-options .target-choice-note {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    line-height: 1.35;
+    color: #e2e8f0;
+    text-align: center;
+    padding: 2px 4px;
+}
 /* バーストセットのボタンが乗っているカードは、カードの中身だけを暗くしてボタンは明るいまま（2026-11-17 ユーザー指摘：使えないマジックと一緒にボタンまで暗くて見づらい）。
    親に filter・opacity を掛けると子で打ち消せないので、掛ける先を子に移す */
 .card.unusable:has(> .burst-set-badge) { filter: none; opacity: 1; }
@@ -3175,6 +3207,29 @@ body:has(#notice-banner:not(.hidden)) {
 .card.rested:not([data-side="opp"]):not(.heavy-rested) > .brave-stack-badge { transform: translateX(-50%) rotate(-90deg); }
 .card[data-side="opp"].rested:not(.heavy-rested) > .brave-stack-badge { transform: translateX(-50%) rotate(90deg); }
 .card.rested.heavy-rested:not([data-side="opp"]) > .brave-stack-badge { transform: translateX(-50%) rotate(180deg); }
+/* ブロック指定／連刃1体目／指定済の印も、相手（180度）・疲労（±90度）・重疲労（180度）で見た目の上端中央に横書き正位置で寄せる */
+.card[data-side="opp"]:not(.rested) > .designated-blocker-badge,
+.card[data-side="opp"]:not(.has-art):not(.rested) > .designated-blocker-badge,
+.card.rested.heavy-rested:not([data-side="opp"]) > .designated-blocker-badge {
+    top: auto;
+    bottom: -6px;
+    left: 50%;
+    transform: translateX(-50%) rotate(180deg);
+}
+.card.rested:not([data-side="opp"]):not(.heavy-rested) > .designated-blocker-badge {
+    top: 50%;
+    left: 0;
+    right: auto;
+    bottom: auto;
+    transform: translate(-50%, -50%) rotate(-90deg);
+}
+.card[data-side="opp"].rested:not(.heavy-rested) > .designated-blocker-badge {
+    top: 50%;
+    right: 0;
+    left: auto;
+    bottom: auto;
+    transform: translate(50%, -50%) rotate(90deg);
+}
 
 /* 画像表示の能力値の枠（.card-overlay）は、自分のカードと同じくカードの文字欄（回した後は見た目の上半分）に置き、イラストに重ねない。
    枠だけ逆回転して文字を正位置にし、文字は外側（見た目の上端）に寄せる（2026-11-17 ユーザー指摘：イラストと重なっていた） */

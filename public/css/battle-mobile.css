@@ -403,6 +403,8 @@
     /* マジックの効果などの通知（#event-layer。盤面の上から60px）は欄（上の行の下から約140px）と重なるので、欄の下へずらす */
     body:has(#reveal-panel, #mill-panel) #event-layer { top: 154px; }
     #choice-options > button { min-height: 44px; }
+    #choice-options > .target-choice-note { grid-column: 1 / -1; font-size: 12px; }
+    #choice-options > button[data-skip-choice] { grid-column: 1 / -1; min-height: 44px; }
     /* 同時誘発の解決順の札は、絵と効果文が入るので2列に割らず横幅いっぱいに縦に並べる */
     #choice-options > button.trigger-order-card { grid-column: 1 / -1; }
     /* 召喚・配置の支払い（①コスト／②置くコア）。シート全体を1つの項目として横幅いっぱいに置き、中は自前で並べる。ボタンは44px以上、はみ出すときはシートの中でスクロール */

@@ -13,6 +13,7 @@ import { toggleDiscardPay, startChoicePaying, assignPayCore } from "./payInput"
 import { fillFromReserve, initStagedPay } from "./payStages"
 import { stepCoreAlloc } from "./coreAllocSheet"
 import { stepSpreadPlan } from "./coreSpreadDock"
+import { activeDesignatedBlockerIds } from "./infoPanels"
 import { view, ui, send, rerender, opponentOf } from "../main"
 
 // 器BM（BS13-043 鳥人イカロッシュ）／器BU（BS13-047 深海大帝ノーグ・デンス）：
@@ -639,6 +640,8 @@ export function onMySpiritClick(instanceId: string): void {
     const canDefend = isDefender && !view.isFlashTiming
 
     if (canDefend && !view.battle?.blockerInstanceId) {
+        const designated = activeDesignatedBlockerIds(view, view.you)
+        if (designated.length > 0 && !designated.includes(instanceId)) return
         // ブロックの追加コスト（blockPayCost）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る
         const attackerPid = opponentOf(view.you)
         const attackerId = view.battle?.attackerInstanceId

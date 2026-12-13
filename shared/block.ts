@@ -11,6 +11,7 @@ import { COLOR_LABELS } from "../data/constants"
 import {
     activeConstraints,
     activeConstraintsWithSource,
+    battlers,
     boardResistanceAgainst,
     cantActByTimed,
     matchesTarget,
@@ -21,8 +22,10 @@ import {
     canBlockWhileRestedThisTurn,
     currentLevel,
     effectiveBp,
+    hasGlobalConstraint,
     instAllCosts,
     instCantBlockByCost,
+    instCostCantAct,
     instHasColor,
     instHasTriggerEffect,
     instHasCost,
@@ -303,4 +306,25 @@ export function mandatoryDirectAttackTargetIds(board: Board, pid: PlayerId, inst
     return board.players[oppPid].field.spirits
         .filter((t) => matchesDirectedAttackFilter(filter, t, board, oppPid, { pid, inst }) === null)
         .map((t) => t.instanceId)
+}
+
+// BS31-004-1 で指定され、いまブロックできる防御側の個体 ID 列（宣言済みの個体は除く）。
+// 疲労状態は理由にしない。指定個体が全員ブロックできなくなったら空＝指定は消えたものとして扱う。
+// サーバー（RuleValidator.designatedBlockers）とクライアント（infoPanels.activeDesignatedBlockerIds）の双方から呼ぶ
+export function designatedBlockerIds(board: Board, defenderPid: PlayerId, attackerPid: PlayerId): string[] {
+    const ids = board.battle?.designatedBlockerIds ?? []
+    if (ids.length === 0 || !board.battle) return []
+    const attacker = battlers(board.players[attackerPid]).find((s) => s.instanceId === board.battle?.attackerInstanceId)
+    const declared = board.battle.pendingBlockerIds ?? []
+    return ids.filter((id) => {
+        if (declared.includes(id)) return false
+        const sp = battlers(board.players[defenderPid]).find((s) => s.instanceId === id)
+        if (!sp) return false
+        return (
+            currentLevel(sp).level >= 1 &&
+            !instCostCantAct(board, sp) &&
+            !(sp.cores === 1 && hasGlobalConstraint(board, "singleCoreCantAct")) &&
+            canBlock(board, defenderPid, sp, attackerPid, attacker, { ignoreRested: true }) === null
+        )
+    })
 }

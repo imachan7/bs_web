@@ -34,7 +34,7 @@ import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, handCardBanned, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
-import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
 import {
@@ -1701,24 +1701,11 @@ export function renjinObligation(state: GameState, pid: PlayerId): { legal: Card
 }
 
 // BS31-004-1 で指定され、いまブロックできる個体（宣言済みの個体は除く）。
-// 疲労状態は理由にしない。指定個体が全員ブロックできなくなったら空＝指定は消えたものとして扱う
+// 判定本体は shared/block.ts の designatedBlockerIds に集約し、ここでは ID から個体を引く
 export function designatedBlockers(state: GameState, pid: PlayerId): CardInstance[] {
-    const ids = state.battle?.designatedBlockerIds ?? []
-    if (ids.length === 0 || !state.battle) return []
-    const attackerPid = opponentOf(pid)
-    const attacker = findBattler(state.players[attackerPid], state.battle.attackerInstanceId)
-    const declared = state.battle.pendingBlockerIds ?? []
-    return ids
-        .filter((id) => !declared.includes(id))
+    return designatedBlockerIds(state, pid, opponentOf(pid))
         .map((id) => findBattler(state.players[pid], id))
         .filter((s): s is CardInstance => s !== undefined)
-        .filter(
-            (s) =>
-                currentLevel(s).level >= 1 &&
-                !instCostCantAct(state, s) &&
-                !(s.cores === 1 && hasGlobalConstraint(state, "singleCoreCantAct")) &&
-                canBlock(state, pid, s, attackerPid, attacker, { ignoreRested: true }) === null,
-        )
 }
 
 // BS31-004-1 で指定できる候補：相手のスピリット/アルティメットで、Lv1以上、
