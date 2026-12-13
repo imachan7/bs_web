@@ -70,7 +70,8 @@ export function reservePayableNow(v: GameView, pay: PayingState): boolean {
     return canTakeMore(v, pay, pay.step) && paySourceSplitOf(pay, "reserve").normal < reservePool(v)
 }
 
-// 支払い元のソウルコアが、この段で札として選んでよい状態か（§8.4：選べるときだけ表示する）
+// 支払い元のソウルコアが、この段で札として選んでよい状態か（§8.4：選べるときだけ表示する）。
+// 必要数まで取った後も出す（押すと通常コア1個と入れ替わる。2026-12-13 ユーザー決定）
 export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "reserve" | string): boolean {
     const stage = pay.step
     if (stage === undefined) return false
@@ -82,7 +83,7 @@ export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "res
         if (usedHere) return true
         const usedOther = stage === "cost" ? pay.placeSoulCore === true : pay.useSoulCore === true
         if (usedOther) return false
-        return canTakeMore(v, pay, stage) || (pay.requiresSoulCore === true && stage === "cost" && payingStageNeeds(v, pay).cost >= 1)
+        return canTakeMore(v, pay, stage) || payingStageNeeds(v, pay)[stage] >= 1
     }
     if (soul?.zone !== "instance" || soul.instanceId !== source) return false
     const inst = fieldInsts(v).find((i) => i.instanceId === source)
@@ -102,7 +103,7 @@ export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "res
         if (inst.cores <= minLevelCores(master(inst.cardId))) return false
     }
     if ((v.costSpendable?.[source] ?? Infinity) <= (pay.assigned[source] ?? 0)) return false
-    return canTakeMore(v, pay, stage) || (pay.requiresSoulCore === true && stage === "cost" && payingStageNeeds(v, pay).cost >= 1)
+    return canTakeMore(v, pay, stage) || payingStageNeeds(v, pay)[stage] >= 1
 }
 
 function stageField(pay: PayingState, stage: Stage): Record<string, number> {
@@ -291,6 +292,11 @@ function canTakeMore(v: GameView, pay: PayingState, stage: "cost" | "place"): bo
     if (!placeFollowsSources(v, pay)) return false
     const keeps = effectKeeps(v, pay)
     return keeps === undefined || filled < (keeps.at(-1) ?? 0)
+}
+// ソウルコアを選んで取れる数を超えたぶんの通常コアを外す（ソウルコアとの入れ替え）
+function dropExcess(v: GameView, pay: PayingState, stage: Stage): void {
+    const max = stage === "place" && placeFollowsSources(v, pay) ? (effectKeeps(v, pay)?.at(-1) ?? Infinity) : payingStageNeeds(v, pay)[stage]
+    trimStage(pay, stage, payingStageFilled(pay, stage) - max)
 }
 function syncPlaceToSources(v: GameView, pay: PayingState): void {
     const id = payingCardId(v, pay)
@@ -508,8 +514,7 @@ export function togglePayReserveSoulCore(): void {
             if (!soulCoreSelectableOn(v, pay, "reserve")) return
             pay.useSoulCore = true
             pay.placeSoulCore = false
-            const excess = payingStageFilled(pay, "cost") - payingStageNeeds(v, pay).cost
-            if (excess > 0) trimStage(pay, "cost", excess)
+            dropExcess(v, pay, "cost")
         }
     } else {
         if (pay.placeSoulCore === true) {
@@ -518,6 +523,7 @@ export function togglePayReserveSoulCore(): void {
             if (!soulCoreSelectableOn(v, pay, "reserve")) return
             pay.placeSoulCore = true
             pay.useSoulCore = false
+            dropExcess(v, pay, "place")
         }
     }
     syncPlaceToSources(v, pay)
@@ -538,10 +544,7 @@ export function togglePayFieldSoulCore(instanceId: string): void {
         if (!soulCoreSelectableOn(v, pay, instanceId)) return
         pay.soulPayInstanceId = instanceId
         pay.soulPayMode = stage === "cost" ? "cost" : "maintain"
-        if (stage === "cost") {
-            const excess = payingStageFilled(pay, "cost") - payingStageNeeds(v, pay).cost
-            if (excess > 0) trimStage(pay, "cost", excess)
-        }
+        dropExcess(v, pay, stage)
     }
     syncPlaceToSources(v, pay)
     updatePayUi(v, pay)

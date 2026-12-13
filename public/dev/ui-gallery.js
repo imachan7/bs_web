@@ -1944,6 +1944,47 @@ const SCENES = [
       c.notes.push("＋／−の後もソウルコアの画像が残る OK")
     },
   },
+  // 必要数まで取るとソウルコアの札が消え、置くコアの段では札を押すと「2／1」にはみ出して召喚できなかった（2026-12-13）
+  {
+    id: "soulChipSwap", expectNoStateVfx: true, name: "21s 支払いの満額でもソウルコアの札が残り、押すと普通のコアと入れ替わる",
+    board: () => ({
+      me: base({ reserve: 9, soulCore: "reserve", hand: ["SD06-005"], field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const q = (s) => c.A.querySelector(`#choice-options ${s}`)
+      const tap = async (s) => { const b = q(s); if (!b || b.disabled) throw new Error(`押せない: ${s}`); b.click(); await sleep(200) }
+      const expect = (text, when) => { const now = q(".pay-sheet").textContent.replace(/\s+/g, ""); if (!now.includes(text)) throw new Error(`${when}：「${text}」のはずが ${now.slice(0, 80)}`) }
+      const payMode = c.A.querySelector("#btn-pay-mode")
+      if (payMode.textContent.includes("自動")) { payMode.click(); await sleep(200) }
+      // 場のカードに載ったソウルコア（PC だけ。スマホは場のカードのコアのボタンが無い）
+      const onField = !isMobile(c)
+      if (onField) { c.A.querySelector('#my-spirits [data-core="add-soul"]').click(); await sleep(500) }
+      await play(c, "SD06-005", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet")
+      const soul = () => (onField ? c.A.querySelector("#my-spirits [data-soulpay]") : q(".pay-soul-chip"))
+      const tapSoul = async (when) => { if (!soul()) throw new Error(`${when}：ソウルコアの札が無い`); soul().click(); await sleep(200) }
+      for (let i = 0; i < 4; i++) await tap('[data-ps="res+"]')
+      expect("支払い4／4", "コストを満額まで取った")
+      await tapSoul("コストの満額")
+      expect("支払い4／4", "札を押した後")
+      expect("リザーブ3／", "札を押した後")
+      await tapSoul("選択中")
+      await tap('[data-ps="res+"]')
+      await tap('[data-ps="next"]')
+      await tap('[data-ps="res+"]')
+      await tap('[data-ps="res+"]')
+      await tapSoul("置くコアを2個取った後")
+      // 場のソウルコアは置く数に足される。リザーブのソウルコアを置くときは数が決まるので、入れ替わる
+      expect(onField ? "置くコア3" : "リザーブ1／", "置くコアの札を押した後")
+      await tap('[data-ps="confirm"], [data-ps="submit"], [data-ps="ok"], .primary, [data-btn-role="primary"]')
+      await sleep(1200)
+      const placed = c.A.querySelector('#my-spirits .card[data-card-id="SD06-005"]')
+      if (!placed) throw new Error("召喚できていない")
+      if (!placed.querySelector(".cores .soul-core-inline, img.soul-core-inline")) throw new Error("召喚したスピリットにソウルコアが置かれていない")
+      c.notes.push(`満額で札が残る・入れ替わる・置くコアに使って召喚 OK（${onField ? "場のカードのソウルコア" : "リザーブのソウルコア"}）：${placed.querySelector(".cores")?.textContent ?? ""}`)
+    },
+  },
   // 【連刃】2体目のブロッカー選択（PendingChoice.renjinSecondBlocker）
   {
     id: "renjinSecondBlocker", name: "21q 【連刃】2体目のブロッカー選択", turn: "opp", phase: "main",
