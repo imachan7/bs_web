@@ -83,6 +83,7 @@ function snapshot(s: GameState): string {
         for (const nx of p.field.nexuses) parts.push(JSON.stringify(nx))
     }
     parts.push(JSON.stringify(s.battle))
+    parts.push(JSON.stringify(s.timedEffects))
     return parts.join("|")
 }
 
@@ -180,10 +181,12 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // action が系統を指定していれば、その駒を自分側にも置く（コスト・対象用）
             const actFams = new Set<string>()
             collectFamilies(entry["action"], actFams)
+            let actFamInst: ReturnType<typeof createInstance> | undefined
             for (const f of actFams) {
                 const helper = CARDS.find((c) => c.type === "spirit" && (c.family ?? []).includes(f))
                 if (helper) {
-                    put(s, "p1", helper, coresFor(helper, topLevel(helper)))
+                    const placed = put(s, "p1", helper, coresFor(helper, topLevel(helper)))
+                    actFamInst ??= placed
                     // 手札から召喚する効果は、手札に候補が無いと何も起きない
                     if ((entry["action"] as Record<string, unknown> | undefined)?.["from"] === "hand") s.players.p1.hand.push(helper.cardId)
                     // 手元のみ／トラッシュからも召喚する効果（BSC18-035-3）は、トラッシュにも候補を置く
@@ -267,11 +270,14 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             refreshLevelAsOverrides(s)
             s.battle = {
                 // duringSelfAttack（『このスピリットのアタック時』限定）は発生源自身がアタッカー。
-                // subjectBlockingSelf（SD29-X01-3）も発生源自身がアタッカーで、主体がそのブロッカー
+                // subjectBlockingSelf（SD29-X01-3）も発生源自身がアタッカーで、主体がそのブロッカー。
+                // action に attackingOnly かつ系統指定がある効果（BS31-X05-e1 等）はその系統の駒をアタッカーにする
                 attackerInstanceId:
                     (entry["duringSelfAttack"] === true || entry["subjectBlockingSelf"] === true) && sourceInst !== undefined
                         ? sourceInst.instanceId
-                        : subject.instanceId,
+                        : actFamInst !== undefined && JSON.stringify(entry["action"] ?? {}).includes('"attackingOnly":true')
+                          ? actFamInst.instanceId
+                          : subject.instanceId,
                 blockerInstanceId:
                     entry["subjectBlockingSelf"] === true
                         ? subject.instanceId
