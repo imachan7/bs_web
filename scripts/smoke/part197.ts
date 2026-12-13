@@ -349,10 +349,50 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                       soulCoreBy: (entry["soulCorePlacedBy"] as "awaken" | "effect" | "manual" | undefined) ?? "effect",
                   }
                 : undefined
+            // opponentDeckMilled（BS31-068-2 等）は自分の効果による破棄・破棄カード（milledPick）・発生源（millSourceFilter）を渡す
+            let millInfo: { byOwnEffect: true; byOnAttackEffect: true; milledCardIds?: string[]; sourceInstanceId?: string } | undefined
+            if (event === "opponentDeckMilled") {
+                const mp = entry["milledPick"] as Record<string, unknown> | undefined
+                let milledIds: string[] | undefined
+                if (mp !== undefined) {
+                    const mTypes = mp["cardType"] as string[] | string | undefined
+                    const mCard = CARDS.find(
+                        (c) =>
+                            (mTypes === undefined || (Array.isArray(mTypes) ? mTypes : [mTypes]).includes(c.type ?? "")) &&
+                            (mp["color"] === undefined || (c.colors ?? []).includes(mp["color"] as string)) &&
+                            (mp["family"] === undefined || (c.family ?? []).includes(mp["family"] as string)),
+                    )
+                    if (mCard) milledIds = [mCard.cardId]
+                }
+                let srcId = sourceInst?.instanceId
+                if (entry["millSourceFilter"] !== undefined) {
+                    const mf = entry["millSourceFilter"] as Record<string, unknown>
+                    const mFams = mf["family"] as string[] | string | undefined
+                    const mKinds = (mf["kinds"] as string[] | undefined) ?? ["spirit"]
+                    const srcCard = CARDS.find(
+                        (c) =>
+                            mKinds.includes(c.type ?? "") &&
+                            (mf["color"] === undefined || (c.colors ?? []).includes(mf["color"] as string)) &&
+                            (mFams === undefined || (Array.isArray(mFams) ? mFams : [mFams]).some((f) => (c.family ?? []).includes(f))),
+                    )
+                    if (srcCard) {
+                        const inst = put(s, "p1", srcCard, coresFor(srcCard, 1))
+                        inst.isRested = true
+                        srcId = inst.instanceId
+                    }
+                }
+                millInfo = {
+                    byOwnEffect: true,
+                    byOnAttackEffect: true,
+                    ...(milledIds !== undefined ? { milledCardIds: milledIds } : {}),
+                    ...(srcId !== undefined ? { sourceInstanceId: srcId } : {}),
+                }
+            }
             const causeInfo3 = killerInfo ? { ...causeInfo2, ...killerInfo } : causeInfo2
             const causeInfo4 = paidSoulInfo ? { ...causeInfo3, ...paidSoulInfo } : causeInfo3
             const causeInfo5 = soulPlacedInfo ? { ...causeInfo4, ...soulPlacedInfo } : causeInfo4
-            const causeInfo = firstSummonInfo ? { ...causeInfo5, ...firstSummonInfo } : causeInfo5
+            const causeInfo6 = millInfo ? { ...causeInfo5, ...millInfo } : causeInfo5
+            const causeInfo = firstSummonInfo ? { ...causeInfo6, ...firstSummonInfo } : causeInfo6
             if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                 const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                 s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }
