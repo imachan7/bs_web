@@ -105,7 +105,7 @@
 ### standard 版エンジンの持ち込み（2026-10-15）— 残したもの
 
 索引は `git -C ~/develop/bs_web_standard show docs/legacy-port:docs/design/LEGACY_PORT.md`。
-- **ソウルコアは常に無効**（`createGame` で `soulCore: null`）。有効にする条件は烈火伝などを取り込むときに決める
+- **ソウルコアは 2026-12-13 ユーザー決定により、どちらかのデッキに効果文に「ソウルコア」を含むカードがあるときだけ有効**（「[ソウルコア]以外」とだけ書くカードは数えない。`matchSetup.ts` が `decksUseSoulCore` で判定して `createGame` の `options.soulCore` に渡す。`createGame` 既定および既存 smoke は無効のまま）
 - **第2メインステップは入口だけ閉じた**（`PhaseManager.ts` の `SECOND_MAIN_STEP = false`）
 - 26系カードの smoke 76パートは持ち込んでいない。26系だけの action 16種は `validate:cards` の `STANDARD_POOL_ONLY`
 - **standard 側のエンジン修正は自動では入らない**。旧カードにも効く直しは、そのつど持ち込む

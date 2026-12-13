@@ -196,7 +196,7 @@ function createPlayer(id: PlayerId, name: string, deckSpec: DeckSpec, soulCore =
         burst: null,
         burstSet: false,
         burstSetThisTurn: false,
-        // 旧カードの対戦ではソウルコアを使わない（2026-10-15 ユーザー決定。場にあるだけで旧カードの裁定が変わるため）。
+        // 2026-12-13 ユーザー決定：どちらかのデッキに効果文に「ソウルコア」を含むカードがあるときだけ有効（matchSetup で判定。「[ソウルコア]以外」とだけ書くカードは数えない）。
         // 有効にするときもリザーブ総数は INITIAL_RESERVE（4個）のまま、内訳が通常コア3個＋ソウルコア1個になる（SOULCORE.md §3）
         soulCore: soulCore ? { zone: "reserve" } : null,
     }

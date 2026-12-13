@@ -12,8 +12,9 @@ import {
     summary,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
-import { createGame as engineCreateGame } from "../../server/src/logic/GameState"
-import { moveSoulCore, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance } from "../../server/src/logic/soulCore"
+import { createGame as engineCreateGame, getCard } from "../../server/src/logic/GameState"
+import { createStartedGame } from "../../server/src/matchSetup"
+import { decksUseSoulCore, moveSoulCore, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance } from "../../server/src/logic/soulCore"
 import { pumpAiSync } from "../../server/src/ai/runner"
 import type { DeckSpec } from "../../server/src/type"
 
@@ -46,6 +47,40 @@ console.log("=== 1. engineCreateGame の soulCore オプション ===")
     assert(on.players.p1.reserve === 4 && on.players.p2.reserve === 4, "soulCore:true: リザーブ総数は4のまま（通常3＋ソウル1）")
     assert(soulCoreInReserve(on.players.p1) && soulCoreInReserve(on.players.p2), "soulCore:true: 両者のソウルコアがリザーブにある")
     checkSoul(on, "soulCore:true")
+}
+
+console.log("=== 1b. createStartedGame: デッキに「ソウルコア」効果文があるときだけ両方あり ===")
+{
+    const SOUL_CARD = "BS31-061" // 緑鳥童子（効果文に「ソウルコア」を含む）
+    assert(getCard(SOUL_CARD).effect.includes("ソウルコア"), "前提: BS31-061 の効果文に「ソウルコア」を含む")
+
+    // 片方（p1）だけに1枚入っている → 両方ソウルコアあり
+    const oneSideDeck: DeckSpec = { [SOUL_CARD]: 1, [VANILLA]: 39 }
+    assert(decksUseSoulCore({ p1: oneSideDeck, p2: "red" }), "decksUseSoulCore: p1 のみに含まれていれば true")
+    const startedP1 = createStartedGame("sc-match-p1", { p1: "アキラ", p2: "ユウキ" }, { p1: oneSideDeck, p2: "red" })
+    assert(soulCoreInReserve(startedP1.players.p1) && soulCoreInReserve(startedP1.players.p2), "createStartedGame(p1のみ): 両方のプレイヤーがソウルコアありで始まる")
+    checkSoul(startedP1, "createStartedGame(p1のみ)")
+
+    // 片方（p2）だけに1枚入っている → 両方ソウルコアあり
+    assert(decksUseSoulCore({ p1: "red", p2: oneSideDeck }), "decksUseSoulCore: p2 のみに含まれていれば true")
+    const startedP2 = createStartedGame("sc-match-p2", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: oneSideDeck })
+    assert(soulCoreInReserve(startedP2.players.p1) && soulCoreInReserve(startedP2.players.p2), "createStartedGame(p2のみ): 両方のプレイヤーがソウルコアありで始まる")
+    checkSoul(startedP2, "createStartedGame(p2のみ)")
+
+    // どちらにも無い（BS01 レシピ同士） → 両方 null
+    assert(!decksUseSoulCore({ p1: "red", p2: "purple" }), "decksUseSoulCore: どちらにも無ければ false")
+    const startedNone = createStartedGame("sc-match-none", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "purple" })
+    assert(startedNone.players.p1.soulCore === null && startedNone.players.p2.soulCore === null, "createStartedGame(どちらも無し): 両方とも null で始まる")
+    checkSoul(startedNone, "createStartedGame(どちらも無し)")
+
+    // 「[ソウルコア]以外」とだけ書くカード（BS06-X23）だけを入れたデッキ同士 → 両方 null のまま
+    const EXCEPT_ONLY_CARD = "BS06-X23"
+    assert(getCard(EXCEPT_ONLY_CARD).effect.includes("[ソウルコア]以外"), "前提: BS06-X23 の効果文に「[ソウルコア]以外」を含む")
+    const exceptOnlyDeck: DeckSpec = { [EXCEPT_ONLY_CARD]: 3, [VANILLA]: 37 }
+    assert(!decksUseSoulCore({ p1: exceptOnlyDeck, p2: exceptOnlyDeck }), "decksUseSoulCore: 「[ソウルコア]以外」とだけ書くカードは数えない")
+    const startedExcept = createStartedGame("sc-match-except", { p1: "アキラ", p2: "ユウキ" }, { p1: exceptOnlyDeck, p2: exceptOnlyDeck })
+    assert(startedExcept.players.p1.soulCore === null && startedExcept.players.p2.soulCore === null, "createStartedGame(BS06-X23のみ): 両方とも null のまま")
+    checkSoul(startedExcept, "createStartedGame(BS06-X23のみ)")
 }
 
 console.log("=== 2. 相手効果でトラッシュへコアが動くときに持ち主へ聞く（含める／残す） ===")
