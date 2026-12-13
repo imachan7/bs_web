@@ -16,7 +16,7 @@ import type { CardInstance, CardType, Color, DeclaredBurst, EffectAction, Effect
 import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
-import { onlyUsableDenial, burstActivationForbidden, effectActiveAtLevel, effectSources, timedContentsFor, timedPlayerRules, trashCardEffectsDisabled } from "../../../../shared/rules"
+import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectActiveAtLevel, effectSources, isMagicCard, timedContentsFor, timedPlayerRules, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { randomId } from "../../../../shared/randomId"
@@ -163,7 +163,7 @@ function tryBurstThenPay(
     if (state.winner) return
     const card = getCard(cardId)
     // burstMagicFreeEffect持ちがいれば、こちらの分岐（無償選択肢つき）に委ねる（BS16-070）
-    if (card.type === "magic" && !handUse && hasBurstMagicFreeEffect(state, pid)) {
+    if (isMagicCard(card, "revealed", state, pid) && !handUse && hasBurstMagicFreeEffect(state, pid)) {
         tryBurstMagicFreeOrThenPay(state, pid, cardId, thenPay, drawn)
         return
     }
@@ -1001,7 +1001,7 @@ export function burstConditionMet(
     }
     if ("ownTrashCardTypeCountAtLeast" in condition) {
         const { cardType, count } = condition.ownTrashCardTypeCountAtLeast
-        return player.trashCards.filter((id) => getCard(id).type === cardType).length >= count
+        return player.trashCards.filter((id) => cardIsType(state, pid, getCard(id), cardType, "trash")).length >= count
     }
     // BS15-017エンプレス・ヨウクィーン：自分の手札が5枚以上のとき
     if ("ownHandAtLeast" in condition) return player.hand.length >= condition.ownHandAtLeast

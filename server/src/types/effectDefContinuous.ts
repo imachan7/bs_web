@@ -305,6 +305,19 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "magicAs" // N3（BS32-040 雪ガール・BS32-042 琵琶剣士ぼくぼく）：手札・手元・デッキ・トラッシュ・オープン中にあるこのスピリットカードをマジックカードとしても扱う（フィールド上は対象外）。読み手は shared/rules/magicAs.ts の isMagicCard
+          levels: null
+      }
+    | {
+          id: string
+          kind: "magicAsGrant" // N3 付与形（BS32-X05-1 妖戒大将カシャネコ・イクサ）：指定系統を持つ自分のスピリットカードをマジックカードとしても扱い、仮想フラッシュ効果を与える（フィールド上は対象外）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          families: string[]
+          magicEffect: { timing: "flash"; action: EffectAction }
+      }
+    | {
+          id: string
           kind: "handTriggerCounterGrant" // 自分の手札の【トリガーカウンター】を持たないマジックに、guardIfHitCard だけの【トリガーカウンター】を与える。判定時に発生源を見る（書き込まない）。元の効果は付かない
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }

@@ -40,7 +40,7 @@ import {
     effectiveCost,
     ownFieldSymbolColors,
 } from "../../../shared/cost"
-import {
+import { cardIsType,
     canDiscardHand,
     handImmuneFor,
     hostsOf,
@@ -64,6 +64,7 @@ import {
     trashCardEffectsDisabled,
     battlers,
     instColors,
+    isMagicCard,
 } from "../../../shared/rules"
 
 import {
@@ -1088,9 +1089,9 @@ function tryReviveOnDestroy(
             const indices = handModZero || !canDiscardHand(state, ownerPid)
                 ? []
                 : player.hand
-                      .map((id, i) => (cardType === undefined || getCard(id).type === cardType ? i : -1))
+                      .map((id, i) => (cardType === undefined || cardIsType(state, ownerPid, getCard(id), cardType) ? i : -1))
                       .filter((i) => i !== -1)
-            const tegamotoMagics = effect.cost.alsoFromTegamoto ? [...new Set(player.tegamoto.filter((id) => getCard(id).type === "magic"))] : []
+            const tegamotoMagics = effect.cost.alsoFromTegamoto ? [...new Set(player.tegamoto.filter((id) => isMagicCard(getCard(id), "tegamoto", state, ownerPid)))] : []
             const trashTegamoto = (cardId: string): void => {
                 player.tegamoto.splice(player.tegamoto.lastIndexOf(cardId), 1)
                 player.trashCards.push(cardId)
@@ -1151,7 +1152,7 @@ function tryReviveOnDestroy(
             player.trashCards.push(cardId)
             noteMilled(state, ownerPid, [cardId], ownerPid, costSourceType(source))
             log(state, `${player.name}はデッキを上から1枚（${milled.name}）破棄した。`)
-            const ok = (Array.isArray(cardType) ? cardType.includes(milled.type) : milled.type === cardType) && milled.colors.includes(color)
+            const ok = [cardType].flat().some((t) => cardIsType(state, ownerPid, milled, t, "trash")) && milled.colors.includes(color)
             if (!ok) log(state, `${milled.name}は条件を満たさなかった。`)
             // BS15共通器：thenHandIfNameIncludes（BS15-043ショーグンペンタン）。成立の可否と独立に、
             // カード名が一致すればトラッシュから手札へ移す（CONJUNCTION.md「さらに」）
@@ -1392,7 +1393,7 @@ function tryReviveOnDestroy(
             return any ? null : "トラッシュへ置けるコアがない"
         }
         if (cost.handDiscardOne) {
-            if (cost.alsoFromTegamoto && player.tegamoto.some((id) => getCard(id).type === "magic")) return null
+            if (cost.alsoFromTegamoto && player.tegamoto.some((id) => isMagicCard(getCard(id), "tegamoto", state, ownerPid))) return null
             if (!canDiscardHand(state, ownerPid)) return "手札を破棄できない"
             // ownHandDiscardMod（BS28-071-2）：発生源（reviveOnDestroy を持つ個体）の色・種別で引く。1枚が0枚になるなら手札の経路は選べない
             if (ownHandDiscardModFor(state, ownerPid, instColors(source ?? inst), costSourceType(source)) >= 1) return "手札に破棄できるカードがない"

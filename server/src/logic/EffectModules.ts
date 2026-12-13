@@ -25,7 +25,7 @@ import type {
     PlayerId,
     ResolvedTargetFilter,
 } from "../type"
-import { instLevels, battlers, fieldCandidates, ownFieldOnlySymbolColor } from "../../../shared/rules"
+import { cardIsType, instLevels, battlers, fieldCandidates, isMagicCard, ownFieldOnlySymbolColor } from "../../../shared/rules"
 import { CARD_DB, currentLevel, findNexus, findSpirit, getCard, log, instMinLevelCores, noteMissedPayAsk, opponentOf, suspend, findBattler } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
@@ -203,16 +203,18 @@ export function resistanceAgainst(
     // バースト効果の解決中は burst を立てる（against:"burst"の耐性が読む。発生源の種別とは別の軸）
     const withBurst = state.currentEffectSource?.burst === true && attempt.burst === undefined ? { ...attempt, burst: true as const } : attempt
     const srcInstanceId = state.currentEffectSource?.instanceId
-    const burstAware = withBurst.sourceInstanceId === undefined && srcInstanceId !== undefined ? { ...withBurst, sourceInstanceId: srcInstanceId } : withBurst
+    const withInstance = withBurst.sourceInstanceId === undefined && srcInstanceId !== undefined ? { ...withBurst, sourceInstanceId: srcInstanceId } : withBurst
+    const srcExtraTypes = state.currentEffectSource?.extraSourceTypes
+    const burstAware = withInstance.extraSourceTypes === undefined && srcExtraTypes !== undefined ? { ...withInstance, extraSourceTypes: srcExtraTypes } : withInstance
     const boardResisted = boardResistanceAgainst(state, targetOwnerPid, target, burstAware)
     if (boardResisted) return boardResisted
     // ③ 【迷彩：N】（26系）。**盤面だけで決まる耐性を全部見たあと**に判定する（装甲などで元々対象に取れない個体にコストを請求しない）
-    const meisaiToll = tryMeisaiToll(state, targetOwnerPid, target, attempt)
+    const meisaiToll = tryMeisaiToll(state, targetOwnerPid, target, burstAware)
     if (meisaiToll) return meisaiToll
     // ④ コストを払って受けない耐性（円卓）。③同様、盤面の耐性を全部見たあとに判定する（先に払うと、元々防げていた対象化にまで手札を使ってしまう）。
     // 「一切の効果で防げない」なら払っても防げないので聞かない。【迷彩】は防ぐ効果ではなくコスト要求なので上で残す
     if (attempt.pierce !== undefined) return null
-    return tryPayableTargetNegate(state, targetOwnerPid, target, attempt)
+    return tryPayableTargetNegate(state, targetOwnerPid, target, burstAware)
 }
 
 // kind:"meisai"（【迷彩：N】。26系）：対戦相手がスピリットの効果でこのスピリットを指定するとき、指定する側へリザーブからコアN個のトラッシュ支払いを要求する。
@@ -226,7 +228,7 @@ function tryMeisaiToll(
 ): Resistance | null {
     // 「指定する」効果限定（範囲効果は対象外）・スピリットの効果限定・持ち主自身の効果には支払い不要
     if (attempt.scope !== "targeted") return null
-    if (attempt.sourceType !== "spirit") return null
+    if (attempt.sourceType !== "spirit" && !attempt.extraSourceTypes?.includes("spirit")) return null
     if (attempt.actorPid === targetOwnerPid) return null
     // 対象はスピリット本体のみ（合体ブレイヴのレコードは見ない）
     const level = currentLevel(target).level
@@ -302,7 +304,8 @@ function negateEntryMatches(
     attempt: EffectAttempt,
 ): boolean {
     const types = effect.bySourceTypes ?? (effect.bySourceType !== undefined ? [effect.bySourceType] : undefined)
-    if (types !== undefined && !(types as (CardType | undefined)[]).includes(attempt.sourceType)) return false
+    const attemptTypes = [attempt.sourceType, ...(attempt.extraSourceTypes ?? [])]
+    if (types !== undefined && !attemptTypes.some((t) => (types as (CardType | undefined)[]).includes(t))) return false
     if (effect.phaseTurn) {
         if (state.phase !== effect.phaseTurn.phase) return false
         if (effect.phaseTurn.turn === "own" && targetOwnerPid !== state.turnPlayer) return false
@@ -579,10 +582,10 @@ export function tryLifeDamageMillGuard(
             noteMilled(state, defenderPid, [cardId], defenderPid, guardType)
             const milled = getCard(cardId)
             const guarded =
-                milled.type === effect.match.cardType &&
+                cardIsType(state, defenderPid, milled, effect.match.cardType, "deck") &&
                 (effect.match.color === undefined || milled.colors.includes(effect.match.color))
             const toHand =
-                (effect.keepToHandIfType !== undefined && milled.type === effect.keepToHandIfType) ||
+                (effect.keepToHandIfType !== undefined && cardIsType(state, defenderPid, milled, effect.keepToHandIfType, "deck")) ||
                 (effect.keepToHandIfKeyword !== undefined && hasKeyword(cardId, effect.keepToHandIfKeyword))
             if (toHand && !handGainDenial(state, { pid: defenderPid, from: "deck", cause: "effect" })) {
                 player.hand.push(cardId)
@@ -1220,7 +1223,7 @@ export function countEffectCounter(
     // 直前の【粉砕】で破棄した総枚数／うちスピリットカードの枚数（resolveFunsai が記録）
     if (counter === "lastFunsaiTotal") return state.lastFunsai?.total ?? 0
     if (counter === "lastFunsaiSpirits") return state.lastFunsai?.spirits ?? 0
-    if (counter === "lastMilledMagic") return state.lastDeckMill?.cardIds.filter((id) => getCard(id).type === "magic").length ?? 0
+    if (counter === "lastMilledMagic") return state.lastDeckMill?.cardIds.filter((id) => isMagicCard(getCard(id), "trash", state, owner)).length ?? 0
     // F7（BS31-019-2）：直前の破棄のうち pick に合う枚数。破棄が0枚のときは空の記録で上書き
     // されている（millDeck）ので、前の破棄を数えない
     if (typeof counter === "object" && "lastMilled" in counter) {
@@ -1634,11 +1637,20 @@ export function resolveAction(
         burst === true ||
         (outerEffectSource?.burst === true && self === null && owner === outerEffectSource.pid && srcCardId === outerEffectSource.cardId) ||
         (outerEffectSource === undefined && resumed !== undefined && self === null && owner === resumed.pid && (srcCardId === undefined || srcCardId === resumed.cardId))
+    // N3（BS32-040/042 等）：スピリットカードをマジックとして使用したときは sourceType:"magic" に固定し、
+    // 元のカード種別（"spirit"）を extraSourceTypes に載せて二重耐性（Q5438・Q5475）を効かせる
+    const extraSourceTypes: CardType[] | undefined =
+        srcType === "magic" && srcCardId !== undefined && getCard(srcCardId).type !== "magic"
+            ? [getCard(srcCardId).type]
+            : state.currentEffectSource?.pid === owner && state.currentEffectSource.cardId === srcCardId
+              ? state.currentEffectSource.extraSourceTypes
+              : undefined
     state.currentEffectSource = {
         effectId,
         ...(inBurst ? { burst: true as const } : {}),
         pid: owner,
         ...(srcType !== undefined ? { type: srcType } : {}),
+        ...(extraSourceTypes !== undefined ? { extraSourceTypes } : {}),
         ...(srcColors !== undefined ? { colors: srcColors } : {}),
         ...(srcInstanceId !== undefined ? { instanceId: srcInstanceId } : {}),
         ...(srcCardId !== undefined ? { cardId: srcCardId } : {}),

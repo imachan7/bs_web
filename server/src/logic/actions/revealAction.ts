@@ -5,6 +5,7 @@ import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
 import { handGainDenial } from "../handGate"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { isMagicCard } from "../../../../shared/rules"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "../summonSurcharge"
 import { askSummonCores, summonPayPlan } from "../summonCores"
 import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
@@ -98,7 +99,10 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         const wanted = Array.isArray(pick.cardType) ? pick.cardType : [pick.cardType]
         if (!wanted.includes(card.type)) {
             // 手札のアルティメットカードをスピリットカードとして扱う（BS29-051/054）
-            if (!(wanted.includes("spirit") && state !== undefined && pid !== undefined && isSpiritCardInHand(state, pid, id, false))) return false
+            const asSpirit = wanted.includes("spirit") && state !== undefined && pid !== undefined && isSpiritCardInHand(state, pid, id, false)
+            // N3（BS32-040/042・X05-1）：ゾーンにあるスピリットカードをマジックカードとしても扱う
+            const asMagic = wanted.includes("magic") && isMagicCard(card, "hand", state, pid)
+            if (!asSpirit && !asMagic) return false
         }
     }
     if (pick.family !== undefined) {
@@ -259,7 +263,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             return
         }
         case "cast": {
-            if (card.type !== "magic") {
+            if (!isMagicCard(card, "revealed", state, owner)) {
                 failDest(ctx, action.orHand, cardId, action.fromDeck)
                 return
             }

@@ -5,13 +5,13 @@ import { noteCoverage } from "./coverage"
 // 軽減シンボル・コスト修正・マジック使用制約・無償化の判定を一本化する。
 // クライアントは「軽減後のコスト表示」と「使用可能ハイライト」にこれを使うため、
 // サーバーと実装がズレると『使えるのに使えないように見える』表示バグになる（旧 renderer のミラーで実在した）。
-import type { CardData, Color, Keyword, PaySource, PlayerId, SoulCoreLocation, SymbolMark } from "../server/src/type"
+import type { CardData, CardType, Color, Keyword, PaySource, PlayerId, SoulCoreLocation, SymbolMark } from "../server/src/type"
 import type { EffectDef } from "../server/src/types/effectDef"
 import type { CardPick } from "../server/src/types/effectAction"
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
-import { noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs } from "./rules"
+import { cardIsType, isMagicCard, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs } from "./rules"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
 // 走査し、レベル有効な costMod のうち条件（colorFilter・cardType・side・phaseTurn。すべて省略時は
@@ -27,14 +27,15 @@ export function costModTotal(
     cardData: CardData,
     beforeReduction = false,
     zone: "hand" | "deck" | "trash" | "other" = "hand",
+    isMagicUse = cardData.type === "magic",
 ): number {
-    return costModSum(board, usingPid, cardData, beforeReduction, false, zone)
+    return costModSum(board, usingPid, cardData, beforeReduction, false, zone, isMagicUse)
 }
 
 // asSurcharge の costMod（余分のコスト）だけの合計。summonSurcharge 経由で、無償召喚でも払う余分として扱う（COST_MODEL §11）
 // 出どころはこの経路では分からないため手札として扱う（fromHandOnly と asSurcharge の併用カードは無い）
-function costModSurcharge(board: Board, usingPid: PlayerId, cardData: CardData): number {
-    return costModSum(board, usingPid, cardData, false, true, "hand")
+function costModSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, isMagicUse = cardData.type === "magic"): number {
+    return costModSum(board, usingPid, cardData, false, true, "hand", isMagicUse)
 }
 
 function costModSum(
@@ -44,7 +45,13 @@ function costModSum(
     beforeReduction: boolean,
     surchargeOnly: boolean,
     zone: "hand" | "deck" | "trash" | "other",
+    isMagicUse: boolean,
 ): number {
+    // 「召喚するとき」「マジックの効果を使用するとき」は、いまどちらとして使うかで見る。
+    // 余分でない「マジックカードすべてのコスト」は、マジックとしても扱うスピリットカードなら召喚でも掛かる（Q5431）
+    const useType: CardType = isMagicUse ? "magic" : cardData.type
+    const matchesType = (types: readonly CardType[]): boolean =>
+        types.includes(useType) || (!surchargeOnly && types.includes("magic") && isMagicCard(cardData, "hand", board, usingPid))
     let total = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = board.players[pid]
@@ -60,8 +67,8 @@ function costModSum(
                 if (effect.fromHandOnly === true && zone !== "hand") continue
                 if (!entryActive(board, pid, source, effect, sourceLevel)) continue
                 if (effect.colorFilter !== undefined && !cardHasColor(cardData, effect.colorFilter)) continue
-                if (effect.cardType !== undefined && cardData.type !== effect.cardType) continue
-                if (effect.cardTypes !== undefined && !effect.cardTypes.includes(cardData.type)) continue
+                if (effect.cardType !== undefined && !matchesType([effect.cardType])) continue
+                if (effect.cardTypes !== undefined && !matchesType(effect.cardTypes)) continue
                 if (effect.costIn !== undefined && !effect.costIn.includes(cardData.cost)) continue
                 // side:"opponent"：発生源の持ち主（pid）から見て相手（usingPid !== pid）のカードのみ
                 if (effect.side === "opponent" && usingPid === pid) continue
@@ -138,7 +145,7 @@ function reductionAlsoColors(board: Board, pid: PlayerId, cardData: CardData): A
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "reductionAlsoColor" || effect.scope === "self" || !entryActive(board, pid, source, effect, level)) continue
             if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor)) continue
-            if (effect.cardTypes !== undefined && !effect.cardTypes.includes(cardData.type)) continue
+            if (effect.cardTypes !== undefined && !effect.cardTypes.some((t) => cardIsType(board, pid, cardData, t))) continue
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn === "own" && pid !== board.turnPlayer) continue
             if (effect.turn === "opponent" && pid === board.turnPlayer) continue
@@ -189,7 +196,7 @@ export function reductionGrantSymbols(
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
             if (noReductionGrantFrom(board, card(source.cardId).type)) continue
-            if (effect.cardType !== undefined && cardData.type !== effect.cardType) continue
+            if (effect.cardType !== undefined && !cardIsType(board, pid, cardData, effect.cardType)) continue
             if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor)) continue
             if (effect.keywordFilter !== undefined && !hasKeyword(cardData.cardId, effect.keywordFilter)) continue
             // vanillaFilter（BS10-080炎の結晶石：効果の記述を持たないスピリットカードのみ）
@@ -534,7 +541,7 @@ export function findSokuFreeSummonSource(board: Board, pid: PlayerId): string | 
 // BS15_PLAN.md §7.3
 // viaBurst：バーストの発動（「使用」ではない。Q17877）から呼ぶとき true。useOnly の継続効果はそこでは働かない
 export function magicEffectiveColors(board: Board, pid: PlayerId, cardData: CardData, viaBurst?: true): Color[] {
-    if (cardData.type !== "magic") return cardData.colors
+    if (!isMagicCard(cardData, "hand", board, pid)) return cardData.colors
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -767,7 +774,7 @@ export function costSetOverride(
     // handCostSetForPid：手札のカードだけ（両陣営に掛かる＝timedEffect side:"both"）
     if (fromHand) {
         for (const r of timedPlayerRules(board, pid)) {
-            if (r.type === "handCostSetForPid" && (r.color === undefined || cardData.colors.includes(r.color)) && (r.cardType === undefined || cardData.type === r.cardType) && (result === undefined || r.value < result)) result = r.value
+            if (r.type === "handCostSetForPid" && (r.color === undefined || cardData.colors.includes(r.color)) && (r.cardType === undefined || cardIsType(board, pid, cardData, r.cardType)) && (result === undefined || r.value < result)) result = r.value
             if (r.type === "summonCostSetOnceForPid" && cardData.type === r.cardType && cardData.name.includes(r.nameContains)) {
                 const value = board.players[pid].life
                 if (result === undefined || value < result) result = value
@@ -834,7 +841,7 @@ function handCostDelta(board: Board, pid: PlayerId, cardData: CardData, fromHand
     let delta = 0
     for (const r of timedPlayerRules(board, pid)) {
         if (r.type !== "handCostDeltaForPid") continue
-        if (r.cardType !== undefined && cardData.type !== r.cardType) continue
+        if (r.cardType !== undefined && !cardIsType(board, pid, cardData, r.cardType)) continue
         if (r.cardIds !== undefined && !r.cardIds.includes(cardData.cardId)) continue
         delta += r.amount
     }
@@ -924,7 +931,7 @@ function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "trashSymbolReduction" || effect.scope !== "ownHand") continue
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
-            if (effect.cardType !== undefined && cardData.type !== effect.cardType) continue
+            if (effect.cardType !== undefined && !cardIsType(board, pid, cardData, effect.cardType)) continue
             if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor)) continue
             noteCoverage(effect, "trashSymbolReduction")
             return true
@@ -1019,14 +1026,16 @@ export function effectiveCost(
     forceFullReduction = false, // 「軽減をすべて満たしたものとして扱う」（kind:"summonPayOff" treatAs:"fullReduction"）
     origin?: "deck" | "trash", // 出どころ（F2 の "deck"・F6 の "trash"）。costSetOverride へそのまま渡す
     costOverride?: number, // 総コストの置き換え（「コスト◯として召喚できる」。BS30-X02-1）。costMod mode:"set" と同じく①総コスト決定の値で、軽減はさらに効く
+    asMagic?: boolean, // N3：スピリットカードをマジックとして使用するときのコスト計算なら true（省略時は cardData.type === "magic"）
 ): number {
+    const isMagicUse = asMagic ?? cardData.type === "magic"
     // マジック無償化（薔薇人バロッサ）：相手フィールドに noFreeCastOpponent（力奪う凱旋門Lv2）が
     // なければコスト0（costModも無視。他の軽減とは独立した完全無償化）。
     // ignoreFreeGrant は「無償で使えるが**あえてコストを払う**」を選んだとき（2026-08-15 ユーザー確認）。
     // 無償化の枠が1枚きりのカード（大天使イスフィール）で枠を温存する余地があるため、使用時に選ばせる
     if (
         !ignoreFreeGrant &&
-        cardData.type === "magic" &&
+        isMagicUse &&
         hasMagicFreeGrant(board, pid, cardData, !fromHand, fromHand && origin === undefined) &&
         !hasMagicRestriction(board, pid, "noFreeCastOpponent")
     ) {
@@ -1039,7 +1048,7 @@ export function effectiveCost(
     const baseCost = Math.max(0, (costOverride ?? selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand, origin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand))
     // トラッシュから使うマジックは fromHand:true で origin:"trash" が来るため、出どころを優先する
     const zone = origin ?? (fromHand ? "hand" : "other")
-    const totalCost = baseCost + costModTotal(board, pid, cardData, true, zone) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo)
+    const totalCost = baseCost + costModTotal(board, pid, cardData, true, zone, isMagicUse) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo)
     let base: number
     {
         // handReductionVoidForPid（BS19-078「相手の手札にある〜」）：該当カードの軽減シンボルすべてを
@@ -1049,14 +1058,14 @@ export function effectiveCost(
             ? timedPlayerRules(board, pid).find(
                   (c) =>
                       c.type === "handReductionVoidForPid" &&
-                      (c.cardType === undefined || c.cardType === cardData.type) &&
+                      (c.cardType === undefined || cardIsType(board, pid, cardData, c.cardType)) &&
                       (c.keywordExclude === undefined || !cardData.effects.some((e) => (e as { keyword?: Keyword }).keyword === c.keywordExclude)),
               )
             : undefined
         // handReductionColorAsForPid（BS12-042ヒノキ・ゴレムLv1）：このターンの間、手札にある該当カード種別の
         // 軽減シンボルすべてを指定色1色として扱う（printed reduction の色を置き換え。件数は変えない）
         const handColorOverride = timedPlayerRules(board, pid).find(
-            (c) => c.type === "handReductionColorAsForPid" && c.cardType === cardData.type,
+            (c) => c.type === "handReductionColorAsForPid" && cardIsType(board, pid, cardData, c.cardType),
         )
         const baseReduction =
             handColorOverride?.type === "handReductionColorAsForPid"
@@ -1072,7 +1081,7 @@ export function effectiveCost(
             (s) => voidKept === null || voidKept.includes(s),
         )
         const reductionBlocked =
-            (cardData.type === "magic" && hasMagicRestriction(board, pid, "noReductionOpponent")) ||
+            (isMagicUse && hasMagicRestriction(board, pid, "noReductionOpponent")) ||
             // 器AZ：発生源の持ち主の相手は、ネクサス配置時に軽減シンボルによる軽減ができない（BS13-069）
             (cardData.type === "nexus" && hasMagicRestriction(board, pid, "noReductionOpponentNexus"))
         // 軽減シンボルは**色ごとに**、その色のフィールドシンボル数までしか適用されない。
@@ -1082,7 +1091,7 @@ export function effectiveCost(
         // noReductionBySummonCost（BS08超時空重力炉）：コストがmaxCost以下のスピリットカードを
         // 召喚するとき、軽減シンボルによる軽減が一切できなくなる（**カード静的なコスト**で判定）
         const reductionBlockedBySummonCost =
-            cardData.type === "spirit" && noReductionBySummonCost(board, cardData.cost, pid)
+            !isMagicUse && cardData.type === "spirit" && noReductionBySummonCost(board, cardData.cost, pid)
         let reduction = 0
         if (!reductionBlocked && !reductionBlockedBySummonCost) {
             // BS10-092／BS10-X05：フィールドのシンボルに加え、自分のトラッシュにあるカードのシンボルでも
@@ -1125,9 +1134,9 @@ base = Math.max(totalCost - reduction, 0)
     // 追加コストを課す（「1コスト余分に支払わなければならない」）。軽減の後に足す
     return Math.max(
         base +
-            costModTotal(board, pid, cardData, false, zone) +
-            summonSurcharge(board, pid, cardData) +
-            opponentMagicCostIncrease(board, pid, cardData),
+            costModTotal(board, pid, cardData, false, zone, isMagicUse) +
+            (isMagicUse ? costModSurcharge(board, pid, cardData, true) : summonSurcharge(board, pid, cardData)) +
+            opponentMagicCostIncrease(board, pid, cardData, isMagicUse),
         0,
     )
 }
@@ -1135,8 +1144,8 @@ base = Math.max(totalCost - reduction, 0)
 // globalConstraint "opponentMagicCostIncrease"：発生源の持ち主の**相手**が、マジックの効果を
 // 使用するときに増える追加コストの合計（BS10-077 ギョクリューン＝2コスト）。
 // opponentSummonCostIncrease のマジック版で、絞り込み条件は持たない
-function opponentMagicCostIncrease(board: Board, usingPid: PlayerId, cardData: CardData): number {
-    if (cardData.type !== "magic") return 0
+function opponentMagicCostIncrease(board: Board, usingPid: PlayerId, cardData: CardData, isMagicUse: boolean): number {
+    if (!isMagicUse) return 0
     let total = 0
     for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
         if (ownerPid === usingPid) continue
@@ -1159,7 +1168,7 @@ function opponentMagicCostIncrease(board: Board, usingPid: PlayerId, cardData: C
 // 条件は**カード静的な**コストとキーワードで見る（場に出る前の判定のため）
 // 「コストを支払わずに」マジックを使っても払う余分（Q20060：ペリュトーンでも螺旋の塔の余分が掛かる。COST_MODEL §11 の召喚と同じ）
 export function magicFreeUseSurcharge(board: Board, usingPid: PlayerId, cardData: CardData): number {
-    return costModSurcharge(board, usingPid, cardData) + opponentMagicCostIncrease(board, usingPid, cardData)
+    return costModSurcharge(board, usingPid, cardData, true) + opponentMagicCostIncrease(board, usingPid, cardData, true)
 }
 
 export function summonSurcharge(board: Board, usingPid: PlayerId, cardData: CardData): number {

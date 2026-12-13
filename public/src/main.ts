@@ -9,7 +9,8 @@ import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
 import { driveCoreSpread, stepSpreadPlan } from "./ui/coreSpreadDock"
 import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbolsFor, payingCardId, payingIsCostOnly, payingRemaining } from "./ui/paying"
 import { setupEffectTooltip } from "./ui/tooltip"
-import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores } from "../../shared/rules"
+import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores, isMagicCard } from "../../shared/rules"
+import { magicUseTiming, magicTimingChoosable } from "../../shared/magicTiming"
 import { braveCombineCandidates, braveExchangeTargets } from "../../shared/summon"
 import { DECK_STORAGE_KEY, CUSTOM_DECK_PREFIX, customDecks, deckRecipes, setDeckRecipes, rebuildDeckSelects, rememberDeckSelection, rememberLobbyInputs, loadChangelog } from "./ui/lobby"
 import { loadPayMode, savePayMode, payModeLabel, payModeHint, submitPaying, changeAltPay, startChoicePaying, assignPayCore } from "./ui/payInput"
@@ -19,7 +20,6 @@ import { installCardDock } from "./ui/cardDock"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
 import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, startTrashSummon, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
-import { magicUseTiming } from "../../shared/magicTiming"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, setShowcaseCards } from "./ui/deckShowcase"
 import { installVfxTestPanel } from "./ui/battleVfx"
@@ -813,6 +813,7 @@ function cardButtonAction(t: HTMLElement): boolean {
         const placesCores =
             !payingIsCostOnly(ui.paying) &&
             ui.paying.braveTargetInstanceId === undefined &&
+            ui.paying.asMagic !== true &&
             payingId !== undefined &&
             master(payingId).type !== "magic"
         if (ui.paying.soulPayInstanceId !== id) {
@@ -874,7 +875,9 @@ async function init(): Promise<void> {
             return
         }
         const inFlash = !!view?.battle && view.isFlashTiming && view.priorityPlayer === view.you
-        startMagic(handIndex, card, magicUseTiming(card, inFlash) ?? "flash")
+        startMagic(handIndex, card, magicUseTiming(card, inFlash, undefined, view ?? undefined, view?.you) ?? "flash")
+    }, (handIndex, cardId) => {
+        tryPlay(handIndex, master(cardId), undefined)
     })
     installPayStages({ view: () => view, ui, rerender, submitPaying })
     installStatusMenu()
@@ -1335,7 +1338,7 @@ async function init(): Promise<void> {
         }
         const magicConfirmEl = closestData(e, "data-magic-confirm")
         if (magicConfirmEl && ui.magicConfirm) {
-            const { handIndex, cardId, inFlash } = ui.magicConfirm
+            const { handIndex, cardId, inFlash, fromTegamoto } = ui.magicConfirm
             const action = magicConfirmEl.dataset.magicConfirm
             ui.magicConfirm = null
             if (action === "cancel") {
@@ -1343,10 +1346,12 @@ async function init(): Promise<void> {
                 return
             }
             const card = master(cardId)
-            if (action === "main" || action === "flash") {
-                startMagic(handIndex, card, action, true)
+            if (action === "summon") {
+                tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamoto)
+            } else if (action === "main" || action === "flash") {
+                startMagic(handIndex, card, action, true, fromTegamoto)
             } else {
-                startMagic(handIndex, card, magicUseTiming(card, inFlash) ?? "flash")
+                startMagic(handIndex, card, magicUseTiming(card, inFlash, undefined, view ?? undefined, view?.you) ?? "flash", false, fromTegamoto)
             }
             return
         }
@@ -1533,11 +1538,29 @@ async function init(): Promise<void> {
     byId("tegamoto-content").addEventListener("click", (e) => {
         if (activeTegamotoTab !== "mine") return
         const cardEl = closestData(e, "data-tegamoto-index")
-        if (cardEl) {
+        if (cardEl && view) {
             const index = Number(cardEl.dataset.tegamotoIndex)
-            // 手札と同じ支払いの流れ（フィールドのコアからの支払い・レベル選択）を通す（#512）
-            tryPlay(index, master(cardEl.dataset.cardId ?? ""), undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true)
+            const cardId = cardEl.dataset.cardId ?? ""
+            const card = master(cardId)
+            const myTurn = view.turnPlayer === view.you
+            const myMainFree = myTurn && view.phase === "main" && !view.battle
+            const inFlash = !!view.battle && view.isFlashTiming && view.priorityPlayer === view.you
             byId("tegamoto-panel").classList.add("hidden")
+            if (card.type !== "magic" && isMagicCard(card, "tegamoto", view, view.you)) {
+                ui.magicTiming = null
+                ui.magicConfirm = {
+                    handIndex: index,
+                    cardId,
+                    choosable: !inFlash && magicTimingChoosable(card, view, view.you),
+                    inFlash,
+                    ...(myMainFree ? { summonable: true as const } : {}),
+                    fromTegamoto: true,
+                }
+                rerender()
+                return
+            }
+            // 手札と同じ支払いの流れ（フィールドのコアからの支払い・レベル選択）を通す（#512）
+            tryPlay(index, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true)
         }
     })
 }

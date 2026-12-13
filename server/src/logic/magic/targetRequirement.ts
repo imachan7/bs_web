@@ -12,7 +12,7 @@ import { ownBraveCandidates } from "../actions/destroyOwnBrave"
 import { moveCardCandidates } from "../actions/moveCards"
 import { fireEffectHasCandidate } from "../actions/fireEffect"
 import { stripRevealedColor } from "../actions/peekHand"
-import { matchesTarget } from "../../../../shared/rules"
+import { magicEffectsOf, matchesTarget } from "../../../../shared/rules"
 import { ifCondMet } from "../actions/control"
 import { removeCoresKyokaBonus, removeCoresTargetCandidateCount } from "../actions/removeCores"
 import { countedAmount } from "../counted"
@@ -240,7 +240,16 @@ function anyStateMissing(state: GameState, pid: PlayerId, action: Extract<Effect
 }
 
 export function magicTargetMissing(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash" | "triggerCounter", paidWithSoulCore?: boolean): boolean {
-    const entries = card.effects.filter((e) => e.kind === "magic" && e.timing === timing)
+    const entries = magicEffectsOf(card, state, pid).filter((e) => e.timing === timing)
     if (entries.length === 0) return false
-    return entries.every((e) => e.kind === "magic" && targetMissing(state, pid, e.action, card, paidWithSoulCore) === true)
+    const prev = state.currentEffectSource
+    if (card.type !== "magic" && prev === undefined) {
+        state.currentEffectSource = { pid, type: "magic", extraSourceTypes: [card.type], colors: card.colors, cardId: card.cardId }
+    }
+    try {
+        return entries.every((e) => targetMissing(state, pid, e.action, card, paidWithSoulCore) === true)
+    } finally {
+        if (prev === undefined) delete state.currentEffectSource
+        else state.currentEffectSource = prev
+    }
 }

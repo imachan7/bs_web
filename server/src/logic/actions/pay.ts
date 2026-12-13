@@ -22,7 +22,7 @@ import { instMinLevelCores, suspend } from "../GameState"
 import { exhaustNexus } from "../state/exhaust"
 import { kyoshuAlternativePays, kyoshuLimitOf, kyoshuUsedOf } from "../keywords/kyoshu"
 import { lifeLossAllowed } from "../lifeGate"
-import { canDiscardHand, effectiveBp, hasGlobalConstraint, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, battlers } from "../../../../shared/rules"
+import { cardIsType, canDiscardHand, effectiveBp, hasGlobalConstraint, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, battlers } from "../../../../shared/rules"
 import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
 import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay } from "./bounce"
 import { removeCoresAchievableCountForPay, removeCoresKyokaBonus } from "./removeCores"
@@ -66,7 +66,7 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
         if (action.from === "handAndTegamoto") return (handImmune ? 0 : p.hand.length) + p.tegamoto.length >= 1
         if (handImmune) return false
         if (action.count === "all") return p.hand.length >= 1 && canDiscardHand(state, pid)
-        const n = action.cardTypeFilter ? p.hand.filter((id) => getCard(id).type === action.cardTypeFilter).length : p.hand.length
+        const n = action.cardTypeFilter ? p.hand.filter((id) => cardIsType(state, pid, getCard(id), action.cardTypeFilter!)).length : p.hand.length
         const need = action.count ?? 1
         // ownHandDiscardMod（BS28-071-2）：破棄される側が効果の持ち主のときだけ count − 減算。0 以下なら払えない（Q22641）。count:"all"・downTo は減らさない
         if (typeof action.count === "number" && action.downTo === undefined && pid === owner) {
@@ -295,8 +295,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // discardUnder：発生源のスピリットの下に count 枚あること（BS19-X02）
     discardUnder: (state, owner, self, action) => action.type === "discardUnder" && self !== null && (self.underCards?.length ?? 0) >= action.count,
-    setBurstFromHand: (state, owner) => {
-        return state.players[owner].hand.some((cardId) => getCard(cardId).effects.some((e) => e.kind === "burst"))
+    setBurstFromHand: (state, owner, _self, action) => {
+        if (action.type !== "setBurstFromHand") return false
+        const cards = action.from === "tegamoto" ? state.players[owner].tegamoto : state.players[owner].hand
+        return cards.some((cardId) => getCard(cardId).effects.some((e) => e.kind === "burst"))
     },
     // 自分自身に置くものは自分が場にいること。プレイヤーに掛ける制約（playerRule／battleLock）は対象を要らないので常に成立
     // target 未指定（相手のスピリットを指定する書き方）は、filter に合う相手のスピリットが count 体（数でなければ1体）以上いること

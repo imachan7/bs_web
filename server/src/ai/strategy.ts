@@ -15,6 +15,7 @@ import {
     instIsCombined,
     instMinLevelCores,
     instanceSymbolCount,
+    isMagicCard,
     isVanillaCard,
     minLevelCoresOf,
     onlyColors,
@@ -135,7 +136,7 @@ export function analyzeDeckPlan(view: GameView, me: PlayerId): DeckPlan {
         costSum += c.cost
         if (isDeckoutCard(c)) deckoutCount++
         if (isUltimateCoreCard(c)) hasUltimate = true
-        if (c.type === "magic") magicCount++
+        if (isMagicCard(c, "hand")) magicCount++
         if (c.effects.some((e) => e.kind === "fieldEvent" && e.event === "ownMagicUsed")) hasOwnMagicUsed = true
         if (isControlCard(c)) controlCount++
         if (c.type === "spirit" || c.type === "ultimate" || c.type === "brave") {

@@ -13,7 +13,7 @@ import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, 
 import { battleBlockerIds } from "../type"
 import { selfHasSoulCore } from "../../../shared/rules/soulCore"
 import { currentLevel, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
-import { countSpiritsWeighted, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, ownCoresTotal, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
+import { countSpiritsWeighted, isMagicCard, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, ownCoresTotal, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
 import { findSpiritAny, requestActivationConfirm, resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
@@ -697,7 +697,7 @@ export function fireFieldEventTriggers(
                     if (!(state.lastDeckMill?.cardIds ?? []).some((id) => getCard(id).symbolEx === true)) continue
                 } else if ("lastMilledHasMagic" in effect.condition) {
                     // PX10 導魔神姫ジェラルディー：破棄されたカードにマジックが含まれるときのみ（state.lastDeckMill）
-                    if (!(state.lastDeckMill?.cardIds ?? []).some((id) => getCard(id).type === "magic")) continue
+                    if (!(state.lastDeckMill?.cardIds ?? []).some((id) => isMagicCard(getCard(id), "trash", state, state.lastDeckMill?.pid))) continue
                 } else if ("lastMilledHasUltimate" in effect.condition) {
                     // BS25-054：破棄されたカードにアルティメットカードが含まれるときのみ（state.lastDeckMill）
                     if (!(state.lastDeckMill?.cardIds ?? []).some((id) => getCard(id).type === "ultimate")) continue

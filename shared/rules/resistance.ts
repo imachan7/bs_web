@@ -56,6 +56,9 @@ export interface EffectAttempt {
     scope: "targeted" | "area"
     actorPid: PlayerId // この効果を行っている側。targetOwnerPid と同じなら「自分の効果」＝相手限定の耐性は効かない
     sourceType?: CardType
+    // N3（BS32-040/042 等）：スピリットカードをマジックとして使用したときは sourceType:"magic", extraSourceTypes:["spirit"]。
+    // いずれか一方でも防ぐ耐性があれば防ぐ（Q5438・Q5475）
+    extraSourceTypes?: CardType[]
     sourceInstanceId?: string // 発生源インスタンス。immuneToEffects の exceptSelf だけが読む。サーバーの resistanceAgainst が currentEffectSource から補う
     sourceColors?: Color[] // 装甲の判定に必要。**渡さないと装甲を判定できない**（不明時は防がない側に倒す）
     burst?: true // バースト効果の解決中（against:"burst"の一時耐性が読む。発生源の種別とは別の軸）。サーバーの resistanceAgainst が currentEffectSource から入れる
@@ -79,6 +82,22 @@ export interface EffectAttempt {
 // 一時的な解決状態（対象の絞り込み・召喚時効果免疫）はここでは見ない＝サーバー側の
 // EffectModules.resistanceAgainst が上乗せする
 export function boardResistanceAgainst(
+    board: Board,
+    targetOwnerPid: PlayerId,
+    target: CardInstance,
+    attempt: EffectAttempt,
+): Resistance | null {
+    const first = boardResistanceAgainstOne(board, targetOwnerPid, target, attempt)
+    if (first !== null || !attempt.extraSourceTypes || attempt.extraSourceTypes.length === 0) return first
+    const { extraSourceTypes: _drop, ...rest } = attempt
+    for (const extra of attempt.extraSourceTypes) {
+        const hit = boardResistanceAgainstOne(board, targetOwnerPid, target, { ...rest, sourceType: extra })
+        if (hit !== null) return hit
+    }
+    return null
+}
+
+function boardResistanceAgainstOne(
     board: Board,
     targetOwnerPid: PlayerId,
     target: CardInstance,

@@ -9,9 +9,11 @@ import { blockPick } from "./blockPlan"
 import type { PlanOptions } from "./attackPlan"
 import { wastedSpell } from "./spellFilter"
 
+import { isMagicCard } from "../../../shared/rules"
+
 const STOPS = new Set(["endAttackStepAfterBattle", "endAttackStep", "endBattle"])
 export const isStopFlash = (cardId: string): boolean =>
-    getCard(cardId).type === "magic" && getCard(cardId).effects.some((e) => e.kind === "magic" && e.timing === "flash" && anyNode((e as { action: unknown }).action, (x) => STOPS.has(x.type)))
+    isMagicCard(getCard(cardId), "hand") && getCard(cardId).effects.some((e) => e.kind === "magic" && e.timing === "flash" && anyNode((e as { action: unknown }).action, (x) => STOPS.has(x.type)))
 
 // 相手のアタック・ブロックにだけ働く「このターンの間」の効果（2026-11-22 ユーザー確認：自分のターンに相手の効果でライフを守る場面より、相手のターンに残す方が多い）。
 // 1つでも自分のターンに働く部分があるマジック（フェーズチェンジの連鎖の召喚など）は含めない
@@ -33,7 +35,7 @@ function leaves(a: Record<string, any>, out: Record<string, any>[]): void {
 }
 export const isGuardFlash = (cardId: string): boolean => {
     const fl = getCard(cardId).effects.filter((e) => e.kind === "magic" && e.timing === "flash")
-    if (getCard(cardId).type !== "magic" || fl.length === 0) return false
+    if (!isMagicCard(getCard(cardId), "hand") || fl.length === 0) return false
     const ls: Record<string, any>[] = []
     for (const e of fl) leaves((e as { action: Record<string, any> }).action, ls)
     return ls.some((x) => x.type !== "designate") && ls.every((x) => guardLeaf(x, cardId))

@@ -68,7 +68,7 @@ export type EffectAction =
 
 
 
- | { type: "setBurstFromHand"; ask?: true } // ask＝「〜できる」を式の中で確認する（候補が1枚でも選択を出し、スキップ可）。外側に optional の確認が無い sequence の中で使う。 バースト専用：自分の手札のバースト効果持ち1枚をセットする。setBurst（GameAction）と違い**ターン1回制限を受けない**。自動選択はコスト最大の1枚（決定的簡略化）
+ | { type: "setBurstFromHand"; from?: "hand" | "tegamoto"; ask?: true } // ask＝「〜できる」を式の中で確認する（候補が1枚でも選択を出し、スキップ可）。外側に optional の確認が無い sequence の中で使う。from 省略時は手札、from:"tegamoto" は手元（F17：BS32-043-2）。setBurst（GameAction）と違い**ターン1回制限を受けない**。自動選択はコスト最大の1枚（決定的簡略化）
 
  // chooserIsTarget（count:1・side省略時のみ対応）は破壊される側が対象を選ぶ（解決は発生源の持ち主の効果＝PendingChoice.actorPid）。chooseColor＝使用者が先に色を指定して colorFilter へ載せ解決し直す（自動選択は破壊できる数が最大の色。同数はred/purple/green/white/yellow/blueの順）。colorFilter の多色はOR
  | { type: "bunshin"; max: number; left?: number; fromVoid?: boolean; voidAsked?: true } // 【分身：N】（keywords/bunshin.ts）。left は個体ごとのコア個数の選択から戻る再入用。fromVoid／voidAsked はコアの出所をボイドに置き換えるか（BS24-089）の答えと、聞いたかどうかの再入用の印
@@ -185,10 +185,11 @@ export type EffectAction =
  | { type: "mutualDestroyChoice"; chosenOwn?: string; chosenOpp?: string; awaiting?: "own" | "opponent"; keywordExclude?: Keyword; eachOwn?: true } // keywordExclude＝そのキーワードを持たないスピリットだけが候補（一時付与・継続付与も見る）。destroyAllExceptChosenColorsと同じ二段階choice：発生源の持ち主→相手の順にフィールド（両陣営どちらでも可）から1体を指定し、2体（重複可）をそれぞれ破壊する。進捗はchosenOwn/chosenOpp/awaiting。自動選択は各プレイヤーが相手フィールドの実効BP最大（決定的簡略化）
  | { type: "mutualKeepChoice"; chosenOwn?: string; chosenOpp?: string; awaiting?: "own" | "opponent" } // mutualDestroyChoiceの否定版：各自は**自分の**フィールドから1体を指定し、その2体を除く両陣営のスピリットすべてを破壊する。破壊待機中のself自身は候補に含めない。自動選択は各自の実効BP最大（決定的簡略化）
  | { type: "summonSequence"; byFushi?: true; byBurst?: true; triggerOnly?: true; tail?: SummonTail; paidWithSoulCore?: true; bySokuAction?: true } // byFushi＝【不死】による召喚として「自分のスピリットが召喚されたとき」を発火する（fieldEvent.fushiSummonOnlyの判定に使う）。**内部専用**：【転召】の対象選択で中断したとき、GameEngineがpendingChoice.queueへ積んで選択の解決後に合流させる
- | { type: "useMagicCard"; cardId: string; timing: "main" | "flash" | "triggerCounter"; paidCost: boolean; usedVia?: "majutsu"; inUse?: true; hitCardId?: string; ultimateInstanceId?: string } // **内部専用**。ゾーンから抜いて支払いを済ませたマジック1枚を「使用」する（支払いの選択の後の続き。magic/effectUse.ts）。ultimateInstanceId＝【トリガーカウンター】で使われたとき、そのUトリガーをヒットさせたアルティメット（BS29-080-1。timedEffect target:"event" の主語として resolveMagic の eventTargetInstanceId へ渡す。targetInstanceId には混ぜない）
+ | { type: "useMagicCard"; cardId: string; timing: "main" | "flash" | "triggerCounter"; paidCost: boolean; usedVia?: "majutsu"; inUse?: true; hitCardId?: string; ultimateInstanceId?: string; fromHand?: true } // **内部専用**。ゾーンから抜いて支払いを済ませたマジック1枚を「使用」する（支払いの選択の後の続き。magic/effectUse.ts）。ultimateInstanceId＝【トリガーカウンター】で使われたとき、そのUトリガーをヒットさせたアルティメット（BS29-080-1。timedEffect target:"event" の主語として resolveMagic の eventTargetInstanceId へ渡す。targetInstanceId には混ぜない）
  | { type: "uTriggerCounterUse"; cardId: string; guard: boolean; ultimateInstanceId: string; hitCardId?: string } // **内部専用**。ヒットされた側が手札の【トリガーカウンター】1枚を使う（logic/uTriggerCounter.ts）。guard はヒットした札が guardIfHitCard に合ったこと。hitCardId＝カウンターが参照する「ヒットしたカード」（ダブルヒットなら使う側が選んだ1枚）
  | { type: "uTriggerCounterBraveAfter"; cardId: string; before: string[]; hitCardId?: string } // **内部専用**。【トリガーカウンター】のブレイヴの召喚が済んだあと、召喚したブレイヴの■を発揮し、後回しにした召喚時効果を並べる（logic/uTriggerCounter.ts）
- | { type: "finishMagicUse" } // **内部専用**。選択待ちで止まったマジックを、解決し終えた時点でトラッシュ（または変えた行き先）へ置く
+ | { type: "finishMagicUse"; magicUseId?: string } // **内部専用**。選択待ちで止まったマジックを、解決し終えた時点でトラッシュ（または変えた行き先）へ置く
+ | { type: "redirectUsedMagic"; to: "tegamoto" | "summonFree"; includeFieldPlaced?: true; magicUseId?: string } // F16（BS32-039-1・X05-2）：直前に使用したマジックカードの行き先を手元（または無償召喚）へ変える。magicUseId は ownMagicUsed 収集時に usedTriggers.ts が結び、別マジックの割り込みや同名2連発でも取り違えない。includeFieldPlaced＝場に置かれるマジックも対象（Q5430）。すでに手札など別領域へ移ったカードは追わない
  | { type: "resumeMagicAfterEffects"; cardId: string; timing: "main" | "flash" | "triggerCounter"; targetInstanceId?: string; eventTargetInstanceId?: string; paidCost: boolean; repeatSourceId?: string; triggers: MagicUsedDecision; hitCardId?: string; paidWithSoulCore?: true } // **内部専用**。選択待ちで止まったマジックの、効果を解決し終えたあとの再発揮の確認と「マジックを使用したとき」の誘発
  | { type: "resumeMagicEntry"; cardId: string; effectId: string; hitCardId?: string; eventTargetInstanceId?: string; isUse?: true; paidWithSoulCore?: true } // **内部専用**。選択待ちで止まったマジックの残りのエントリ1つを、条件の判定から解決し直す。isUse＝この解決が「マジックカードの使用」である印（【分散】の書き換え用。cast／effectUse から resolveMagic 経由でだけ立つ。hitCardId と同じ持ち回り方）
  | { type: "magicMirrorRepeat" } // 相手が直前に使用したマジックの効果を自分が使用したものとして解決し直す（対象・コストは無償の再現。GameState.lastMagicCast。相手の使用でなければ不発。[マジックミラー]自身は対象にできない＝連鎖ミラー防止）

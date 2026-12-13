@@ -53,12 +53,13 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     // サーバーの支払いと同じ出どころを渡す（違うと、手札にある間だけのコスト変更・軽減が外れて払えなくなる）。
     // 手元からの召喚は手札と同じ、手元からのマジックは手札以外（validateSummon・validateCastMagic）
     const fromTrash = paying.fromTrash === true || paying.choiceZone === "trash"
-    const fromHand = paying.fromTrash !== true && !(card.type === "magic" && paying.fromTegamoto === true)
-    const cost = paying.altSummonNexusInstanceIds ? 0 : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, fromTrash ? "trash" : undefined)
+    const isMagicUse = paying.asMagic === true || card.type === "magic"
+    const fromHand = paying.fromTrash !== true && !(isMagicUse && paying.fromTegamoto === true)
+    const cost = paying.altSummonNexusInstanceIds ? 0 : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, fromTrash ? "trash" : undefined, undefined, isMagicUse)
     // 置くコア数。サーバー（placedCoresForSummon）と同じ計算。《真界放》マーカー付きで
     // [ソウルコア]を維持コアに使う選択ならwaiver配置（1コア）になる
     const maintain =
-        card.type === "magic" || paying.braveTargetInstanceId !== undefined
+        isMagicUse || paying.braveTargetInstanceId !== undefined
             ? 0
             : placedCoresForSummon(card, paying.level, { placeSoulCoreFromReserve: paying.placeSoulCore === true, cores: paying.cores, levelCostBonus: summonLevelCostBonus(view, view.you, card), lv1Lock: summonLv1Lock(view, view.you, card) })
     // 代替コスト（手札破棄／デッキ破棄）は**コスト側だけ**を肩代わりする（置くコアには使えない）
@@ -130,6 +131,7 @@ export function payingRemaining(view: GameView, paying: PayingState): number {
 // 支払いモード：コストをフィールドのコア／代替コストで賄うための一時状態
 export interface PayingState {
     handIndex: number
+    asMagic?: true // N3（BS32-040/042・X05-1）：スピリットカードをマジックとして使用している印（維持コア0・castMagic 送信）
     fromTegamoto?: true // handIndex を手元（tegamoto）の添字として読む。summon／castMagic にも付けて送る（#512）
     fromTrash?: true // handIndex をトラッシュ（trashCards）の添字として読む（F8：BS31-088-2 の summonFromTrash）
     requiresSoulCore?: true // 支払いに[ソウルコア]を含めることが必須（F8：summonFromTrash／requiresSoulCorePayment マジック）

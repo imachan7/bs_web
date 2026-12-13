@@ -139,7 +139,7 @@ export function submitPaying(): void {
         return
     }
     sendPlay(
-        card.type,
+        pay.asMagic === true ? "magic" : card.type,
         pay.handIndex,
         pay.targetInstanceId,
         paySources.length > 0 ? paySources : undefined,
@@ -209,12 +209,14 @@ export function startChoicePaying(cardIndex: number): boolean {
     const cardId = zone === "trash" ? player.trashCards[cardIndex] : player.hand?.[cardIndex]
     if (cardId === undefined) return false
     const card = master(cardId)
+    const isMagicChoice = action?.dest === "cast" || card.type === "magic"
     // マジックには「置くコア」が無いのでコストだけ
-    const need = effectiveCost(view, view.you, card) + (card.type === "magic" ? 0 : summonMinCores(view, view.you, card))
+    const need = effectiveCost(view, view.you, card, false, [], false, zone !== "trash", false, zone === "trash" ? "trash" : undefined, undefined, isMagicChoice) + (isMagicChoice ? 0 : summonMinCores(view, view.you, card))
     // 案B-inside: [ソウルコア]ぶんを差し引いた通常コアでauto判定する
     if (ui.payMode === "auto" && player.reserve - (player.soulCore?.zone === "reserve" ? 1 : 0) >= need) return false
     ui.paying = {
         handIndex: cardIndex,
+        ...(isMagicChoice && card.type !== "magic" ? { asMagic: true as const } : {}),
         forChoiceCardIndex: cardIndex,
         ...(zone === "trash" ? { choiceZone: zone } : {}),
         assigned: {},
@@ -297,10 +299,11 @@ export function assignPayCore(instanceId: string): void {
     }
     // payingRemaining（renderer）と同じ計算にすること。
     // 代替召喚は召喚コスト0、ダイレクトブレイヴは維持コアを置かない
-    const cost = pay.altSummonNexusInstanceIds ? 0 : effectiveCost(view, view.you, card)
+    const isMagicUse = pay.asMagic === true || card.type === "magic"
+    const cost = pay.altSummonNexusInstanceIds ? 0 : effectiveCost(view, view.you, card, false, [], false, !(isMagicUse && pay.fromTegamoto === true), false, undefined, undefined, isMagicUse)
     // [ソウルコア]を維持コアに使う選択の《真界放》マーカー付きはwaiver配置（1コア）
     const maintain =
-        card.type === "magic" || pay.braveTargetInstanceId !== undefined
+        isMagicUse || pay.braveTargetInstanceId !== undefined
             ? 0
             : placedCoresForSummon(card, pay.level, { placeSoulCoreFromReserve: pay.placeSoulCore === true, cores: pay.cores, levelCostBonus: summonLevelCostBonus(view, view.you, card), lv1Lock: summonLv1Lock(view, view.you, card) })
     const assignedTotal = Object.values(pay.assigned).reduce((a, b) => a + b, 0)

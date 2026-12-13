@@ -5,30 +5,44 @@ import type { ActionHandler } from "../actions/types"
 import { getCard, log, pushResumeFrames } from "../GameState"
 import { notifyHandGained } from "../fieldEventTriggers"
 import { claimCostForMagic, settleMagicCost } from "../derivedSettle"
+import { randomId } from "../../../../shared/randomId"
 
-export function beginMagicUse(state: GameState, pid: PlayerId, cardId: string): void {
-    ;(state.magicsInUse ??= []).push({ pid, cardId })
+export type MagicInUseEntry = NonNullable<GameState["magicsInUse"]>[number]
+
+export function beginMagicUse(state: GameState, pid: PlayerId, cardId: string): string {
+    const id = randomId()
+    ;(state.magicsInUse ??= []).push({ id, pid, cardId })
     claimCostForMagic(state)
+    return id
 }
 
 // 解決が選択待ちで止まっていれば、トラッシュへ置くのを再開スタックに積む（使用は解決の外側の層なので、
 // 残りのエントリ・派生効果のフレームより後に解決される。RESUME_STACK §3）
-export function finishMagicUseOrDefer(state: GameState): void {
+export function finishMagicUseOrDefer(state: GameState, magicUseId?: string): void {
     if (!state.pendingChoice) settleMagicCost(state)
     if (state.pendingChoice) {
-        pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, action: { type: "finishMagicUse" } }])
+        pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, action: { type: "finishMagicUse", ...(magicUseId !== undefined ? { magicUseId } : {}) } }])
         return
     }
-    finishMagicUse(state)
+    finishMagicUse(state, magicUseId)
 }
 
-// いちばん新しい使用中のマジックを、行き先（既定はトラッシュ）へ置く。場に置かれたもの（dest:"field"）は置き済み
-function finishMagicUse(state: GameState): void {
-    const entry = state.magicsInUse?.pop()
-    if (state.magicsInUse?.length === 0) delete state.magicsInUse
+// 使用中のマジックを、行き先（既定はトラッシュ）へ置く。場に置かれたもの・手元へ置かれたもの・召喚されたものは置き済み
+function finishMagicUse(state: GameState, magicUseId?: string): void {
+    const list = state.magicsInUse
+    if (!list || list.length === 0) return
+    let entry: MagicInUseEntry | undefined
+    if (magicUseId !== undefined) {
+        const idx = list.findIndex((e) => e.id === magicUseId)
+        if (idx === -1) return
+        entry = list.splice(idx, 1)[0]
+    } else {
+        entry = list.pop()
+    }
+    if (list.length === 0) delete state.magicsInUse
     if (!entry) return
     const player = state.players[entry.pid]
-    if (entry.dest === "field") return
+    if (entry.dest === "field" || entry.dest === "tegamoto" || entry.dest === "summoned") return
     if (entry.dest === "hand") {
         player.hand.push(entry.cardId)
         log(state, `${getCard(entry.cardId).name}は手札に戻った。`)
@@ -44,13 +58,42 @@ export function inUseOf(state: GameState, pid: PlayerId, cardId: string): boolea
 }
 
 // 使用中のこのマジックの行き先を変える（「このマジックカードは手札に戻る」・場に残るマジック）。使用中でなければ false
-export function redirectMagicInUse(state: GameState, pid: PlayerId, cardId: string, dest: "hand" | "field"): boolean {
+export function redirectMagicInUse(
+    state: GameState,
+    pid: PlayerId,
+    cardId: string,
+    dest: "hand" | "field",
+    fieldInstanceId?: string,
+): boolean {
     const entry = [...(state.magicsInUse ?? [])].reverse().find((e) => e.pid === pid && e.cardId === cardId && e.dest === undefined)
     if (!entry) return false
     entry.dest = dest
+    if (fieldInstanceId !== undefined) entry.fieldInstanceId = fieldInstanceId
     return true
 }
 
-export const finishMagicUseHandler: ActionHandler<"finishMagicUse"> = (ctx) => {
-    finishMagicUseOrDefer(ctx.state)
+// F16（BS32-039-1・X05-2）：一意IDで指定された使用中マジックを取得する。
+// すでに手札や手元など別領域へ移っている場合は null（追わない）。
+// allowFieldPlaced=true のとき、場に置かれたマジックも fieldInstanceId で厳密に照合して返す（Q5430）
+export function findMagicInUseById(
+    state: GameState,
+    pid: PlayerId,
+    magicUseId: string,
+    opts?: { allowFieldPlaced?: boolean },
+): { entry: MagicInUseEntry; fromField: boolean } | null {
+    const entry = (state.magicsInUse ?? []).find((e) => e.id === magicUseId && e.pid === pid)
+    if (!entry) return null
+    if (entry.dest === undefined) return { entry, fromField: false }
+    if (entry.dest === "field" && opts?.allowFieldPlaced === true) {
+        const fid = entry.fieldInstanceId
+        if (fid === undefined) return null
+        const onField = state.players[pid].field.magics.some((m) => m.instanceId === fid)
+        if (!onField) return null
+        return { entry, fromField: true }
+    }
+    return null
+}
+
+export const finishMagicUseHandler: ActionHandler<"finishMagicUse"> = (ctx, action) => {
+    finishMagicUseOrDefer(ctx.state, action.magicUseId)
 }

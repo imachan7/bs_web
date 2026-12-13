@@ -4,7 +4,7 @@ import { noteCoverage } from "../../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId } from "../../type"
 import { currentLevel, getCard, opponentOf } from "../GameState"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
-import { deckMillBlockedByRule, countSymbols, effectActiveAtLevel, effectSources, isVirtualSource, noteHeldKeyword, spiritHasKeyword, battlers } from "../../../../shared/rules"
+import { deckMillBlockedByRule, countSymbols, effectActiveAtLevel, effectSources, isMagicCard, isVirtualSource, noteHeldKeyword, spiritHasKeyword, battlers } from "../../../../shared/rules"
 import { millDeck } from "../zones/mill"
 import { kyokaBonus } from "./kyoka"
 
@@ -114,7 +114,7 @@ export function resolveFunsai(
             const card = getCard(cardId)
             if (card.type === "spirit") spirits++
             else if (card.type === "nexus") nexuses++
-            else if (card.type === "magic") magics++
+            if (isMagicCard(card, "trash", state, opponentPid)) magics++
             // BS15共通器：BS15-053コジロンド・ゴレムLv2-3「コスト4以上のカードを破棄したとき」用
             if (card.cost >= 4) costAtLeast4++
             if (card.effects.some((e) => e.kind === "burst")) bursts++

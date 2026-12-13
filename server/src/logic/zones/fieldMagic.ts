@@ -122,8 +122,9 @@ const handlers = {
             })
             return
         }
-        if (redirectMagicInUse(state, owner, sourceCardId, "field")) {
-            player.field.magics.push(createInstance(sourceCardId, state.turn, 0))
+        const placed = createInstance(sourceCardId, state.turn, 0)
+        if (redirectMagicInUse(state, owner, sourceCardId, "field", placed.instanceId)) {
+            player.field.magics.push(placed)
             log(state, `${cardName}は${player.name}のフィールドに置かれた。`)
             return
         }

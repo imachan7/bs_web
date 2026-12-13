@@ -742,7 +742,7 @@ export function payStageHeading(v: GameView, pay: PayingState): string {
     if (pay.forHandBurst === true) return `バースト効果のコスト：${name}`
     if (pay.forMeisai !== undefined && pay.forMeisai.placing !== true) return `${pay.forMeisai.effectCost ? "効果" : "【迷彩】"}のコスト：${name}`
     if (pay.fromTrash === true) return `トラッシュから召喚：${name}`
-    if (master(id).type === "magic") return `マジック使用：${name}`
+    if (pay.asMagic === true || master(id).type === "magic") return `マジック使用：${name}`
     return `${payVerb(v, pay)}：${name}`
 }
 

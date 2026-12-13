@@ -11,7 +11,7 @@ import { returnSpiritToDeckBottom, deckMillHandItems } from "../removal"
 import { spiritMillFreeSummonOrConfirm } from "../revive"
 import { resolveMagicEffects } from "../triggers"
 import { fireFieldEventTriggers, fireNexusDeployed } from "../fieldEventTriggers"
-import { effectSources, deckMillBlockedByRule, isEndStepLocked, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "../../../../shared/rules"
+import { effectSources, deckMillBlockedByRule, isEndStepLocked, isMagicCard, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "../../../../shared/rules"
 import { exhaustSpirit } from "../state/exhaust"
 import { emitEvent, recordPlayerRule, resolveAction } from "../EffectModules"
 
@@ -266,7 +266,7 @@ export function millDeck(
         // 破棄を起こした発生源がアルティメットのときだけ、破棄した側のフィールドへ発火する
         if (byOpponent && actorPid !== undefined) {
             const srcUlt = millCauseId !== undefined ? state.players[actorPid].field.ultimates.find((u) => u.instanceId === millCauseId) : undefined
-            const magicCount = milled.filter((id) => getCard(id).type === "magic").length
+            const magicCount = milled.filter((id) => isMagicCard(getCard(id), "trash", state, pid)).length
             if (srcUlt !== undefined && magicCount > 0) {
                 fireFieldEventTriggers(state, actorPid, "ownUltimateDeckMilledMagic", undefined, undefined, undefined, magicCount)
             }
@@ -304,7 +304,7 @@ export function collectMilledMagicToTegamoto(state: GameState, pid: PlayerId, mi
     const player = state.players[pid]
     const moved: string[] = []
     for (const cardId of milled) {
-        if (getCard(cardId).type !== "magic") continue
+        if (!isMagicCard(getCard(cardId), "trash", state, pid)) continue
         const idx = player.trashCards.lastIndexOf(cardId)
         if (idx === -1) continue // onMilledFromDeck が先に取り除いたカード
         if (takeFromTrash(state, pid, idx, "effect") === null) continue
