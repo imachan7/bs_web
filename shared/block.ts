@@ -156,6 +156,24 @@ export function canBlock(
     // ignoreRested：強制ブロック(exhaustAndForceBlock)は疲労させた直後の個体が宣言するので、疲労は理由にしない
     opts?: { ignoreRested?: boolean },
 ): string | null {
+    return (
+        cantBlockReason(board, blockerPid, blockerInst, attackerPid, attackerInst, opts) ??
+        // アタッカー側の制約（unblockableBy）
+        unblockableReason(board, blockerPid, blockerInst, attackerPid, attackerInst)
+    )
+}
+
+// ブロッカー側の「ブロックできない」理由（無ければ null）。canBlock の前半の切り出し。
+// アタッカー側の「ブロックされない」（unblockableReason）は含まない。指定アタックの指定可否
+// （Q320：ブロックできないスピリットは指定できない）もここを通す
+export function cantBlockReason(
+    board: Board,
+    blockerPid: PlayerId,
+    blockerInst: CardInstance,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+    opts?: { ignoreRested?: boolean },
+): string | null {
     // ブロッカー側の制約（cantBlock / cantBlockLowerBp）。
     // バーストファイアで無効化されている場合はこれらのチェックをスキップする
     const blockerConstraints = activeConstraints(board, blockerPid, blockerInst)
@@ -189,9 +207,7 @@ export function canBlock(
             return "BPの低いスピリットはブロックできません"
         }
     }
-
-    // アタッカー側の制約（unblockableBy）
-    return unblockableReason(board, blockerPid, blockerInst, attackerPid, attackerInst)
+    return null
 }
 
 // 「ブロックされない」で blockerInst が attackerInst をブロックできない理由（無ければ null）。
@@ -256,6 +272,11 @@ export function matchesDirectedAttackFilter(
             sourceColors: colorlessWhenAttacking(board, attacker.pid, attacker.inst) ? [] : instColors(attacker.inst),
         })
         if (resisted) return "このスピリットは効果を受けないため指定できません"
+    }
+    // 「ブロックできない」スピリットは指定できない（Q320・Q331。「できない」効果が優先）。
+    // 疲労は理由にしない。アタッカー側の「ブロックされない」はここでは見ない（従来どおり指定できる）
+    if (cantBlockReason(board, targetPid, target, attacker?.pid ?? targetPid, attacker?.inst, { ignoreRested: true }) !== null) {
+        return "このスピリットはブロックできないため指定できません"
     }
     if (card(target.cardId).type === "ultimate" && !filter.includeUltimate) return "アルティメットは指定できません"
     if (filter.ultimateOnly && card(target.cardId).type !== "ultimate") return "アルティメットしか指定できません"

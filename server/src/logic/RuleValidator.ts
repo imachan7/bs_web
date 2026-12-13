@@ -1357,8 +1357,16 @@ export function validateAttack(
 
     const forcedTargets = mustBeAttackTargetIds(state, pid, inst)
     if (forcedTargets.length > 0) {
-        if (targetSpiritInstanceId === undefined) return "相手の効果により、相手のスピリットを指定してアタックしなければなりません"
-        if (!forcedTargets.includes(targetSpiritInstanceId)) return "相手の効果により、指定されたスピリットしか指定できません"
+        // 指定先が全員「ブロックできない」などで指定できない間は縛りが果たせないので、通常のアタックができる（Q320）
+        const forcedFilter = directAttackFilter(state, pid, inst)
+        const designatableForced = forcedTargets.filter((id) => {
+            const t = findSpirit(state.players[opponentOf(pid)], id)
+            return t !== undefined && forcedFilter !== null && matchesDirectedAttackFilter(forcedFilter, t, state, opponentOf(pid), { pid, inst }) === null
+        })
+        if (designatableForced.length > 0) {
+            if (targetSpiritInstanceId === undefined) return "相手の効果により、相手のスピリットを指定してアタックしなければなりません"
+            if (!designatableForced.includes(targetSpiritInstanceId)) return "相手の効果により、指定されたスピリットしか指定できません"
+        }
     }
 
     // 必ず指定アタック（X13-13）：指定できる相手のスピリットがいるのに、指定せずアタックするのは拒否する

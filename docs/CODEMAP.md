@@ -13,6 +13,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `blockDestroyCandidates`（fn）：blockCost destroyOwnSpirit で破壊できるスピリット。破壊はアタッカー側の効果なので、【装甲】などで効果を受けない個体は選べず、
 - `blockExhaustSpiritRequired`（fn）：このアタッカーをブロックするのに、ブロックするスピリット以外の回復状態のスピリット1体を疲労させる必要があるか（制約 blockExhaustSpirit）
 - `canBlock`（fn）
+- `cantBlockReason`（fn）：ブロッカー側の「ブロックできない」理由（無ければ null）。canBlock の前半の切り出し。
 - `unblockableReason`（fn）：「ブロックされない」で blockerInst が attackerInst をブロックできない理由（無ければ null）。
 - `matchesDirectedAttackFilter`（fn）：指定アタック（canDirectAttack）の対象条件に、指定された相手スピリットが合致するか。
 - `mandatoryDirectAttackTargetIds`（fn）：必ず指定アタック（canDirectAttack.mandatory。X13-13）の指定先候補：指定できる相手のスピリット。mandatory でなければ空。

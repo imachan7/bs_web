@@ -13,7 +13,7 @@ import { tryShoraiOnBattleEnd } from "./keywords/shorai"
 import { matchesPick } from "./actions/revealAction"
 import type { EffectAttempt } from "../../../shared/rules"
 import { battlers, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, noteLifeGuardTotal, bravesOf, effectiveBp } from "../../../shared/rules"
-import { unblockableReason } from "../../../shared/block"
+import { cantBlockReason, unblockableReason } from "../../../shared/block"
 import {
     activeConstraints,
     destroySpirit,
@@ -389,7 +389,13 @@ export function resolveDirectedBlock(state: GameState): void {
         attacker !== undefined &&
         ((mustTarget.maxBp !== undefined && effectiveBp(state, state.turnPlayer, attacker) > mustTarget.maxBp) ||
             unblockableReason(state, defenderPid, target, state.turnPlayer, attacker) !== null)
-    if (target && attacker && !instEffectsSuppressed(attacker) && !resisted && !mustTargetInvalid) {
+    // 宣言の後に指定先がブロックできなくなったら指定アタックは無効で、通常のアタックに戻る
+    // （Q320。疲労は理由にしない。アタッカー側の「ブロックされない」は上の mustTarget の扱いのまま）
+    const cantBlockInvalid =
+        target !== undefined &&
+        attacker !== undefined &&
+        cantBlockReason(state, defenderPid, target, state.turnPlayer, attacker, { ignoreRested: true }) !== null
+    if (target && attacker && !instEffectsSuppressed(attacker) && !resisted && !mustTargetInvalid && !cantBlockInvalid) {
         finishBlockDeclaration(state, defenderPid, id!, true)
     }
     // アタッカーの『このスピリットのバトル時』は、指定アタックでは**ブロックが確定したこの時点**で

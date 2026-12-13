@@ -230,8 +230,9 @@ console.log("=== 5. F13 回帰（BS18-035型・通常の指定アタックは変
     s1.phase = "attack"
     assert(validateEndTurn(s1, "p1") === null, "BS18-035型ではアタックしないでターン終了できる")
     timedCantBlock(s1, bill)
-    assert(handleAction(s1, "p1", { type: "attack", instanceId: atk.instanceId, targetSpiritInstanceId: bill.instanceId }) === null, "指定先がブロックできない状態でも指定アタックできる")
-    assert(s1.battle?.blockerInstanceId === bill.instanceId, "BS18-035型では指定アタックが成立する（無効化しない）")
+    // Q320（#1198）：ブロックできない指定先は指定できない。縛りが果たせない間は通常のアタックができる
+    assert(handleAction(s1, "p1", { type: "attack", instanceId: atk.instanceId, targetSpiritInstanceId: bill.instanceId }) !== null, "指定先がブロックできない状態では指定アタックできない（Q320）")
+    assert(handleAction(s1, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "指定できない間は通常のアタックができる")
 
     const s2 = game("f13-regress-direct")
     const target = put(s2, "p2", VANILLA, 1)
