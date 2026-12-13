@@ -58,6 +58,7 @@ import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockD
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { newRecordScope } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
+import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
 
 // 選択を「やめた」ときに、「ターンに1回」を巻き戻す
 // （起動能力＝PendingChoice.revertActivated／誘発＝revertTriggered。2026-09-16）
@@ -501,6 +502,14 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
+    // 場の付け替え＋手札の【影武者】の確認・追加提示・順番決定（BS32 u07・N2）
+    if (pending.kagemusha) {
+        const err = resolveKagemushaChoice(state, pending, option)
+        if (err) return err
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
     // 【迷彩：N】の支払い（26系）。払ってから指定を含む元の効果を解決し直す。
     // 支払い元の指定が無いとき（AI・自動応答）は autoPayPlan で払う
     if (pending.meisaiPay) {
@@ -553,15 +562,21 @@ function resolveChoiceInner(
         if (invalid) return invalid
         state.pendingChoice = null
         // 自動の計画（summonPayPlan）で払うときは、リザーブの[ソウルコア]をコストに使わず
-        // 維持コア用にリザーブへ残す（続きの召喚が個体へ置く。payAutoPlan）
+        // 維持コア用にリザーブへ残す（続きの召喚が個体へ置く。payAutoPlan）。
+        // 手動でフィールドの[ソウルコア]を置くコアへ回したとき（soulCoreToMaintain）は、payCost が既に
+        // リザーブへ移して reserve++ 済みなので二重加算せず、続きの召喚に placeSoulCore を渡す
+        const soulFromFieldToMaintain = auto === null && plan.paySources.some((s) => s.soulCoreToMaintain === true) && keep >= 1
         const placed = auto !== null && info.keep !== undefined
             ? payAutoPlan(state, info.pid, info.need, keep, auto).placedFromField
             : payCost(state, info.pid, info.need, plan.paySources, keep, plan.soulFromReserve)
-        state.players[info.pid].reserve += placed
+        state.players[info.pid].reserve += placed - (soulFromFieldToMaintain ? 1 : 0)
         if (info.need > 0) log(state, info.surcharge ? `${state.players[info.pid].name}：${getCard(info.sourceCardId).name}のために${info.need}コスト余分に支払った。` : `${getCard(info.sourceCardId).name}：${info.need}コストを支払った。`)
         if (info.announceBurstMagicEffect) announceBurstMagicEffect(state, info.announceBurstMagicEffect.pid, info.announceBurstMagicEffect.cardId, info.announceBurstMagicEffect.timing)
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
-        const resume = placeCores === undefined ? pending.action : ({ ...pending.action, placeCores } as typeof pending.action)
+        const resume =
+            placeCores === undefined && !soulFromFieldToMaintain
+                ? pending.action
+                : ({ ...pending.action, ...(placeCores !== undefined ? { placeCores } : {}), ...(soulFromFieldToMaintain ? { placeSoulCore: true as const } : {}) } as typeof pending.action)
         resolveAction(state, pending.actorPid ?? pending.pid, self, resume, info.targetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore === true || soul || plan.paySources.some((s) => s.includeSoulCore === true), pending.effectSource?.soulCoreAtLeave)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
@@ -1140,6 +1155,10 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         if (frame.kind === "placeSummon") {
             // 【転召】の対象選択で中断していた召喚の続き。維持コアを置いて場に出し、召喚時効果へ進む
             placeSummonedSpirit(state, frame.pid, frame.inst, frame.reserveDelta, frame.logText, frame.cardName, frame.braveTargetInstanceId, frame.placeSoul === true ? true : undefined, frame.paidWithSoulCore, frame.bySokuAction)
+            continue
+        }
+        if (frame.kind === "kagemushaStep") {
+            runKagemushaStep(state, frame)
             continue
         }
         // ターンやステップを先へ進める前に、宣言されたバーストを適用する（誘発が選択待ちで止まった後の続き。

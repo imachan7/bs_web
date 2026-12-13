@@ -1285,10 +1285,11 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
     return false
 }
 
-// フィールド全体制約 noReductionBySummonCost（両陣営）：コストがmaxCost以下のスピリットカードを
-// 召喚するとき、軽減シンボルによるコスト軽減ができなくなる（BS08超時空重力炉）。
+// フィールド全体制約 noReductionBySummonCost：本来のコストがmaxCost以下のスピリットカードを
+// 召喚するとき、軽減シンボルによるコスト軽減ができなくなる（BS08超時空重力炉・BS32-034ハクドウトカゲ）。
+// side:"opponent" なら発生源の持ち主から見た相手だけ、省略・"both" なら両陣営。
 // **カード静的なコスト**（軽減前の値）で判定する。effectiveCost（shared/cost.ts）から呼ぶ
-export function noReductionBySummonCost(board: Board, staticCost: number): boolean {
+export function noReductionBySummonCost(board: Board, staticCost: number, summonerPid?: PlayerId): boolean {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
             const level = currentLevel(source).level
@@ -1296,6 +1297,7 @@ export function noReductionBySummonCost(board: Board, staticCost: number): boole
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "noReductionBySummonCost") continue
                 if (!entryActive(board, pid, source, effect, level)) continue
+                if (effect.constraint.side === "opponent" && summonerPid === pid) continue
                 if (staticCost <= effect.constraint.maxCost) return true
             }
         }

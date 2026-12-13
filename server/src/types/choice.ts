@@ -494,6 +494,7 @@ export interface PendingChoice {
         effectId: string
     }
     action: EffectAction // 選択後に resolveAction する本体
+    kagemusha?: KagemushaResume // 場の付け替え＋手札の【影武者】の確認・追加提示・順番決定の選択待ち（action は解決しない）
     actorPid?: PlayerId // action を「誰の効果として」解決するか。省略時は pid（選択者自身）。
     // **選択者と実行者が別**のケースで使う（BS02-012 ケンドラゴス：相手に色を選ばせて、破壊は発生源の持ち主の効果として行う）
     selfInstanceId: string | null // 発生源スピリット（self の復元用）
@@ -733,3 +734,53 @@ export type ResumeFrame =
           // noLifeReduction＝ライフを動かさない置換（F12①）。実行したかは executed（確認の答え・非対話の解決が明示的に載せる）だけで見る
           settle?: { lifeBefore: number; noLifeReduction?: true; executed?: boolean }
       }
+    | {
+          // 【影武者】で提示した手札のカードの召喚を1枚ずつ進め、最後に元の効果の対象を召喚したスピリットへ付け替えて再入する（Q959）
+          kind: "kagemushaStep"
+          holder: PlayerId
+          actorPid: PlayerId
+          selfInstanceId: string | null
+          originalIds: string[]
+          action: EffectAction
+          queue: string[] // これから召喚する影武者の cardId（handIndex は持たず使う直前に引き直す）
+          currentTargetId?: string // 直前に召喚したスピリットの instanceId（次の影武者の条件判定と最終的な付け替え先）
+          beforeSpiritIds?: string[] // 直前の召喚前の holder の field.spirits の instanceId 一覧
+          effectId?: string
+          burst?: { pid: PlayerId; cardId: string }
+          flashEffect?: true
+          sourceCardId?: string
+          effectSource?: PendingChoice["effectSource"]
+          recordScope?: string
+          waitingEvent?: string
+      }
+
+// 場の付け替え＋手札の【影武者】の選択待ち（TARGET_REDIRECT.md §1・Q959）。
+// choose＝場の付け替えと手札の影武者を1回の確認に並べて選ぶ／addMore＝影武者の追加提示／order＝複数枚提示時のターンプレイヤーによる順番決定／freePay＝天守ドッグ等の疲労による無償召喚の確認。
+// 提示したカードは handIndex ではなく cardId で持つ（1枚目の召喚で手札の番号がずれるため）
+export type KagemushaResume = {
+    holder: PlayerId
+    actorPid: PlayerId
+    selfInstanceId: string | null
+    originalIds: string[]
+    action: EffectAction
+    stage: "choose" | "addMore" | "order" | "freePay"
+    fieldOptions?: { label: string; instanceId: string }[]
+    handOptions?: { label: string; cardId: string }[]
+    freePay?: {
+        cardId: string
+        nexusOptions: { label: string; instanceId: string }[]
+        canPay: boolean
+        queue: string[]
+        currentTargetId?: string
+    }
+    presented: string[]
+    ordered?: string[]
+    remaining?: string[]
+    effectId?: string
+    burst?: { pid: PlayerId; cardId: string }
+    flashEffect?: true
+    sourceCardId?: string
+    effectSource?: PendingChoice["effectSource"]
+    recordScope?: string
+    waitingEvent?: string
+}

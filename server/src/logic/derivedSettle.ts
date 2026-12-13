@@ -20,7 +20,12 @@ const PIDS: PlayerId[] = ["p1", "p2"]
 
 // この効果の続きがまだ再開スタックに残っているか（残っているあいだは効果が終わっていない）
 export function hasPendingFramesOfEffect(state: GameState, effectId: string): boolean {
-    return state.resumeStack.some((f) => (f.kind === "action" && f.effectId === effectId) || (f.kind === "destroyBatch" && f.context?.effectId === effectId))
+    return state.resumeStack.some(
+        (f) =>
+            (f.kind === "action" && f.effectId === effectId) ||
+            (f.kind === "destroyBatch" && f.context?.effectId === effectId) ||
+            (f.kind === "kagemushaStep" && f.effectId === effectId),
+    )
 }
 
 // どれかの効果の続きがまだ再開スタックに残っているか。resolveAction の外で再開される破壊の確定
@@ -29,7 +34,10 @@ export function hasPendingFramesOfEffect(state: GameState, effectId: string): bo
 // 写す。destroyBatch フレームは中断した破壊そのものが効果の続きなので、context の effectId を見る
 export function hasPendingEffectFrames(state: GameState): boolean {
     return state.resumeStack.some(
-        (f) => (f.kind === "action" && f.effectId !== undefined) || (f.kind === "destroyBatch" && f.context?.effectId !== undefined),
+        (f) =>
+            (f.kind === "action" && f.effectId !== undefined) ||
+            (f.kind === "destroyBatch" && f.context?.effectId !== undefined) ||
+            (f.kind === "kagemushaStep" && f.effectId !== undefined),
     )
 }
 

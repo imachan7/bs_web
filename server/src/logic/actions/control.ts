@@ -23,7 +23,7 @@ import { destroyAllTargetList, destroyTargetList, ownSideDestroyCandidates } fro
 import { returnToHandCandidateCountForPay } from "./bounce"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { viableModeIndexes, unpayableLine } from "./pay"
-import { settleList } from "../designation"
+import { redirectedTargetId, settleList } from "../designation"
 import { destroyNexus } from "../removal"
 import { exhaustSpirit } from "../state/exhaust"
 import { toAttackPhase } from "../PhaseManager"
@@ -607,28 +607,31 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         }
         if (pickDestroy(a)) return
     }
-    // ネクサスは destroyTargetList（スピリット／アルティメット用）の対象外なので、選んだ分をここでまとめて破壊待機に入れる。
-    // destroyNexus は効果の中では待機に入れるだけで中断しないので、スピリットのバッチより先に呼ぶ
-    // （バッチが「復活しますか」の確認で中断しても、ネクサスの破壊は残る）。破壊耐性で不発のネクサスは
-    // そのまま場に残る（スピリット側の settleList が弾くのと同じく、選び直しはしない。destroyHandler の数え直しとは違う）
-    const nexusScope = currentRecordScope(state)
-    for (const t of nexusTargets) {
-        const nexus = state.players[t.pid].field.nexuses.find((n) => n.instanceId === t.instanceId)
-        if (nexus !== undefined && destroyNexus(state, t.pid, t.instanceId, ctx.destroyContext)) {
-            recordMoved(state, [nexus.cardId], nexusScope)
-        }
-    }
     // 同時に指定された対象を1回の指定として扱う（TARGET_REDIRECT.md §3.2 C）。
-    // ホストの合体ブレイヴを切り離す前に settleList を通す（合体状態の色・BP・耐性で確定させるため）
+    // ネクサス破壊やブレイヴ切り離しより先に settleList を通す（【影武者】で付け替えたときはネクサス・ブレイヴも含めて付け替え先のみになる。Q962）
     const { choosing: _choosing, ...baseAction } = action
     const resumeAction: Extract<EffectAction, { type: "simultaneous" }> = { ...baseAction, chosenIds: picked }
     const settled = settleList(ctx, resumeAction, targets, attemptOf(ctx, "destroy", "area"))
     if (settled === null) return
+    const redirected = redirectedTargetId(ctx, action) !== undefined
+    // ネクサスは destroyTargetList（スピリット／アルティメット用）の対象外なので、選んだ分をここでまとめて破壊待機に入れる。
+    // 付け替えが起きたときは対象が付け替え先のスピリットのみに変わっているのでネクサス・ブレイヴは破壊しない（Q962）
+    if (!redirected) {
+        const nexusScope = currentRecordScope(state)
+        for (const t of nexusTargets) {
+            const nexus = state.players[t.pid].field.nexuses.find((n) => n.instanceId === t.instanceId)
+            if (nexus !== undefined && destroyNexus(state, t.pid, t.instanceId, ctx.destroyContext)) {
+                recordMoved(state, [nexus.cardId], nexusScope)
+            }
+        }
+    }
     const passedBraves: { host: CardInstance; brave: CardInstance }[] = []
-    for (const bt of braveTargets) {
-        const passed = gateBraveTargets(ctx, opp, bt.host, [bt.brave], "destroy", "targeted", resumeAction)
-        if (passed === null) return
-        if (passed[0]) passedBraves.push({ host: bt.host, brave: passed[0] })
+    if (!redirected) {
+        for (const bt of braveTargets) {
+            const passed = gateBraveTargets(ctx, opp, bt.host, [bt.brave], "destroy", "targeted", resumeAction)
+            if (passed === null) return
+            if (passed[0]) passedBraves.push({ host: bt.host, brave: passed[0] })
+        }
     }
     // 合体ブレイヴを先に切り離して同じ effectId の破壊待機に入れ、続けてホスト側を破壊待機に入れる
     // （ホスト破壊時にブレイヴが残る選択を出さず、A・B 同時に解決させる）

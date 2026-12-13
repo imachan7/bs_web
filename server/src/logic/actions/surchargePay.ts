@@ -18,6 +18,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(action.costPaid ? { costPaid: true as const } : {}),
         ...(action.costOverride !== undefined ? { costOverride: action.costOverride } : {}),
         ...(action.placeCores !== undefined ? { placeCores: action.placeCores } : {}),
+        ...(action.placeSoulCore ? { placeSoulCore: true as const } : {}),
         ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
         ...(action.declinable ? { declinable: true as const } : {}),
