@@ -371,6 +371,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MagicEffectEntry`（型）
 - `isMagicCard`（fn）：対象カードがそのゾーンでマジックカードとして扱われるか。
 - `cardIsType`（fn）：場の外にあるカードがその種別か。マジックとしても扱うスピリットカードは spirit と magic の両方に当たる
+- `grantedMagicEntriesOf`（fn）：magicAsGrant による仮想エントリだけの一覧。使用を決めた時点で捕捉し、引数/action で解決まで運ぶために使う
 - `magicEffectsOf`（fn）：そのカードをマジックとして使用するときに使える kind:"magic" エントリ一覧（自身のエントリ＋magicAsGrant の仮想エントリ）
 
 ## shared/rules/onlyUsableBy.ts
@@ -392,6 +393,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ResistanceCategory`（型）：耐性の分類。**分岐用ではなくログ・UI表示用**（呼び出し側は「防がれたかどうか」だけ見ればよい）
 - `Resistance`（型）
 - `EffectAttempt`（型）：「何をしようとしているか」。耐性ごとに効く操作が違うので、**この2軸は必ず渡す**
+- `effectSourceTypeMatches`（fn）：「スピリットの効果で」「マジックの効果で」等の発生源種別の条件判定の集約（BS32-X05 C）。
 - `boardResistanceAgainst`（fn）：盤面だけで決まる耐性を判定する。防がれるなら理由を、通るなら null を返す。
 - `hasUntargetableConstraint`（fn）：constraint:"untargetableByOpponent" だけを見る（immuneToOpponentThisTurn は上で別扱いにしたので含めない）。
 - `isInBattle`（fn）：現在のバトルに参加しているか（サーバーの isInCurrentBattle と同じ判定。Board だけで決まる）
@@ -1913,6 +1915,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `GameEvent`（型）：クライアント演出用のゲームイベント（アクション単位の一時データ）。
 - `EndStepLock`（型）：ブロック可否などの制約定義（RuleValidator が参照する宣言的ルール）
 - `DestroyContext`（型）：破壊の発生源コンテキスト（省略可）。復活系効果（reviveOnDestroy）が参照する。
+- `MagicEntryDef`（型）：kind:"magic" エントリ（magicAsGrant の仮想エントリを含む）。使用決定時点で捕捉して解決まで運ぶ形（BS32-X05-1）
 - `CardData`（型）：効果定義（kind による判別ユニオン）。
 - `SoulCoreLocation`（型）：ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 - `BattleState`（型）：バトル（アタック〜解決まで）の状態

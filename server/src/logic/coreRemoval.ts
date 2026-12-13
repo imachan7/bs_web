@@ -175,7 +175,8 @@ function markVanishByCoreRemoval(state: GameState, inst: CardInstance, actorPid:
     const w = inst.waiting
     if (w?.kind !== "vanish" || w.coreRemoval !== undefined) return
     const sourceInstanceId = state.currentEffectSource?.pid === actorPid ? state.currentEffectSource.instanceId : undefined
-    w.coreRemoval = { actorPid, ...(srcType !== undefined ? { srcType } : {}), ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}) }
+    const extraSourceTypes = state.currentEffectSource?.pid === actorPid ? state.currentEffectSource.extraSourceTypes : undefined
+    w.coreRemoval = { actorPid, ...(srcType !== undefined ? { srcType } : {}), ...(extraSourceTypes !== undefined ? { extraSourceTypes } : {}), ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}) }
     w.levelAtVanish = levelBefore
     recordVanished(state, [...lastVanishedOf(state), inst.instanceId])
 }

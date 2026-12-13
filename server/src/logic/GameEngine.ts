@@ -460,7 +460,7 @@ function forceEndTurnIfFlagged(state: GameState): void {
     // cond はバトル終了時の盤面で判定する（F17。BS23-081 ライフ／BSC16-037 詩姫 Q26104）
     if (condCheck) {
         const pid = condCheck.pid
-        const ctx: ActionCtx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: undefined, srcType: "magic", sourceCardId: undefined, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore: undefined, soulCoreAtLeave: undefined, resolve: () => {} }
+        const ctx: ActionCtx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: undefined, srcType: "magic", srcExtraTypes: undefined, sourceCardId: undefined, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore: undefined, soulCoreAtLeave: undefined, resolve: () => {} }
         if (!ifCondMet(ctx, condCheck.cond)) {
             log(state, "条件を満たしていないため、アタックステップは終了しない。")
             return

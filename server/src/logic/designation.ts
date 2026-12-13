@@ -2,7 +2,7 @@
 // 魔導書（bothSides・side）は未対応。Q23559〜Q23568
 import type { CardInstance, EffectAction, PlayerId, ResolvedTargetFilter } from "../type"
 import type { EffectAttempt } from "../../../shared/rules"
-import { effectActiveAtLevel, effectSources, matchesTarget } from "../../../shared/rules"
+import { effectActiveAtLevel, effectSourceTypeMatches, effectSources, matchesTarget } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import type { ActionCtx } from "./actions/types"
 import type { PickProgress } from "./pickTargets"
@@ -15,7 +15,7 @@ interface RedirectOffer { source: CardInstance; effect: RedirectEffect; options:
 
 // 選べるのは、その指定の候補に入り、効果を受けられるもの。選ばれていない個体も選べる（Q23560・Q23562・Q23564）。
 // 確認を出すときと、答えを受け取るときで同じ集合を使う。bothSides・side は 3b で足す（今は起きない扱い）
-function redirectOffers(state: ActionCtx["state"], holder: PlayerId, srcType: ActionCtx["srcType"], ids: string[], candidates: string[], attempt: EffectAttempt, rensa?: true): RedirectOffer[] {
+function redirectOffers(state: ActionCtx["state"], holder: PlayerId, srcType: ActionCtx["srcType"], ids: string[], candidates: string[], attempt: EffectAttempt, rensa?: true, srcExtraTypes?: ActionCtx["srcExtraTypes"]): RedirectOffer[] {
     // 場の付け替え（魔王城・サンク系）はバースト効果そのもの（Q23567）と【連鎖】の部分（Q23568）を付け替えられない
     if (state.currentEffectSource?.burst === true || rensa === true) return []
     const spirits = state.players[holder].field.spirits
@@ -26,7 +26,7 @@ function redirectOffers(state: ActionCtx["state"], holder: PlayerId, srcType: Ac
             if (!effectActiveAtLevel(effect.levels, currentLevel(source).level)) continue
             if (effect.turn !== undefined && (effect.turn === "own") !== (holder === state.turnPlayer)) continue
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
-            if (effect.sourceTypes !== undefined && (srcType === undefined || !(effect.sourceTypes as string[]).includes(srcType))) continue
+            if (!effectSourceTypeMatches(effect.sourceTypes as never, srcType, srcExtraTypes)) continue
             const inc = effect.includes
             const involved = inc === "self"
                 ? ids.includes(source.instanceId)
@@ -73,7 +73,7 @@ export function settleTargets(
             return [targetId]
         }
         const pick = ctx.targetInstanceId
-        const found = pick === undefined ? undefined : redirectOffers(state, holder, srcType, action.picked.ids, candidates, attempt, action.rensa).find((o) => o.options.includes(pick))
+        const found = pick === undefined ? undefined : redirectOffers(state, holder, srcType, action.picked.ids, candidates, attempt, action.rensa, ctx.srcExtraTypes).find((o) => o.options.includes(pick))
         if (pick === undefined || !found) return ids
         noteCoverage(found.effect, "targetRedirect")
         log(state, `${sourceName}：効果の対象を${getCard(holderSpirit(pick)!.cardId).name}のみに変更した。`)
@@ -81,8 +81,8 @@ export function settleTargets(
     }
     if (action.picked !== undefined || owner === holder) return ids
     if (!ids.some((id) => holderSpirit(id) !== undefined)) return ids
-    const offers = redirectOffers(state, holder, srcType, ids, candidates, attempt, action.rensa)
-    const handKagemusha = state.interactiveTargets ? kagemushaHandCandidates(state, holder, srcType, ids) : []
+    const offers = redirectOffers(state, holder, srcType, ids, candidates, attempt, action.rensa, ctx.srcExtraTypes)
+    const handKagemusha = state.interactiveTargets ? kagemushaHandCandidates(state, holder, srcType, ids, [], ctx.srcExtraTypes) : []
     if (offers.length === 0 && handKagemusha.length === 0) return ids
     // 発生源が自分自身へ付け替える効果は、強制（optional なし）か非対話なら確認なしで先頭のものを使う
     const auto = offers.find((o) => o.effect.to === "self" && (o.effect.optional !== true || !state.interactiveTargets))

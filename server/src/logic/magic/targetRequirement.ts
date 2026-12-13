@@ -91,7 +91,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         // 相手にアルティメットしかいなければ対象が無く使用できない。issue #1037。
         // ミストバラッジ BS28-078 も同形。else 付きのマジックは全カードで9枚だけ）
         if (action.else !== undefined) {
-            const ctx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: card.colors, srcType: "magic" as const, sourceCardId: card.cardId, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore, soulCoreAtLeave: undefined, resolve: () => {} }
+            const ctx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: card.colors, srcType: "magic" as const, srcExtraTypes: card.type !== "magic" ? [card.type] : undefined, sourceCardId: card.cardId, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore, soulCoreAtLeave: undefined, resolve: () => {} }
             return targetMissing(state, pid, ifCondMet(ctx, action.cond) ? action.then : action.else, card, paidWithSoulCore)
         }
         // else が無い if は cond の真偽を見ず、then の中の対象を見る

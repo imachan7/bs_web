@@ -5,7 +5,7 @@ import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay } from "./
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { battlerKind, battlers, instIsCombined, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { battlerKind, battlers, effectSourceTypeMatches, instIsCombined, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
 import { kyokaBonus } from "./keywords/kyoka"
@@ -249,6 +249,7 @@ function enterDestroyWaiting(
             cause: "effect",
             actorPid: context.sourcePid,
             sourceType: context.sourceType,
+            ...(context.extraSourceTypes !== undefined ? { extraSourceTypes: context.extraSourceTypes } : {}),
             ...(context.sourceColors !== undefined ? { sourceColors: context.sourceColors } : {}),
         })
         if (denial !== null) {
@@ -321,14 +322,14 @@ function enterDestroyWaiting(
     const byBattle = context?.battle !== undefined
     // 「相手のスピリットの効果で破壊されたとき」（byOpponentSpiritEffectOnly）の判定材料。
     // バトルの BP 比較は sourceType:"spirit" で記録されるが、スピリットの効果ではない
-    const bySpiritEffect = !byBattle && context?.sourceType === "spirit" && context?.sourcePid !== undefined && context.sourcePid !== ownerPid
+    const bySpiritEffect = !byBattle && effectSourceTypeMatches(["spirit"], context?.sourceType, context?.extraSourceTypes) && context?.sourcePid !== undefined && context.sourcePid !== ownerPid
     const sourceInstanceId = context?.sourceInstanceId
     // 「自分のスピリットが相手によって破壊されたとき」（byOpponentEffectOnly）：
     // バトルのBP比較で敗れた場合も、相手のスピリット/ネクサス/マジックの効果による場合も含める
     // 強制ブロックで同じ陣営どうしが戦ったバトル（context.sourcePid が持ち主自身）は相手による破壊ではない
     const byOpponentEffect = byOpponentEffectOf(context, ownerPid) || (byBattle && context?.sourcePid !== ownerPid)
     // 破壊後バースト用の控え。BP は破壊直前（まだ場にいてコアも乗ったまま）のこの時点で確定させる
-    waiting.burstInfo = { byOpponentEffect, bp: effectiveBp(state, ownerPid, inst), ...(context?.sourceType !== undefined ? { sourceType: context.sourceType } : {}), ...(context?.forbidOpponentDestroyBurst === true && context.sourcePid !== undefined ? { forbiddenBy: context.sourcePid } : {}) }
+    waiting.burstInfo = { byOpponentEffect, bp: effectiveBp(state, ownerPid, inst), ...(context?.sourceType !== undefined ? { sourceType: context.sourceType } : {}), ...(context?.extraSourceTypes !== undefined ? { extraSourceTypes: context.extraSourceTypes } : {}), ...(context?.forbidOpponentDestroyBurst === true && context.sourcePid !== undefined ? { forbiddenBy: context.sourcePid } : {}) }
     // 効果の中なら、列の解決と確定は効果の出口へ送る。復活を断った後の破壊（skipRevive）は、出口の列の中の続きなのでその場で行う
     const effectId = options?.skipRevive || byBattle ? undefined : (context?.effectId ?? state.currentEffectSource?.effectId)
     if (effectId !== undefined) {
@@ -576,6 +577,7 @@ function collectDestroyTriggers(
     battleOutcomeSeen?: Set<string>,
 ): EventBurstCheck {
     const burstSourceType = destroyBurstInfoOf(inst)?.sourceType
+    const burstExtraSourceTypes = destroyBurstInfoOf(inst)?.extraSourceTypes
     // 色・系統は付与込み（破壊待機中でまだ場にいるので、場を離れる直前の状態を読める）
     const colors = instColors(inst)
     const families = grantedFamilies(state, ownerPid, inst)
@@ -589,6 +591,7 @@ function collectDestroyTriggers(
         bySpiritEffect,
         byOpponentEffect,
         ...(burstSourceType !== undefined ? { destroySourceType: burstSourceType } : {}),
+        ...(burstExtraSourceTypes !== undefined ? { destroyExtraSourceTypes: burstExtraSourceTypes } : {}),
         ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}),
         // 同時破壊グループの全員（target:"destroyedGroup" の return へ bindEventAction が結ぶ。BS29-070）
         ...(state.destroyGroup ? { destroyedGroupIds: [...state.destroyGroup.memberIds] } : {}),
@@ -616,6 +619,7 @@ function collectDestroyTriggers(
         ...(killerPid === opponentOf(ownerPid) && killerInstanceId !== undefined ? { killerPid, killerInstanceId } : {}),
         destroyedBp: effectiveBp(state, ownerPid, inst),
         ...(ownEffect?.sourceType !== undefined ? { ownEffectSourceType: ownEffect.sourceType } : {}),
+        ...(ownEffect?.extraSourceTypes !== undefined ? { ownEffectExtraSourceTypes: ownEffect.extraSourceTypes } : {}),
         ...(ownEffect?.sourceCardId !== undefined ? { ownEffectSourceCardId: ownEffect.sourceCardId } : {}),
         ...(ownEffect?.sourceInstanceId !== undefined ? { ownEffectSourceInstanceId: ownEffect.sourceInstanceId } : {}),
         ...(state.destroyGroup ? { destroyedGroupIds: [...state.destroyGroup.memberIds] } : {}),
@@ -632,6 +636,7 @@ function collectDestroyTriggers(
     if (vanishWaiting?.coreRemoval !== undefined) {
         fireFieldEventTriggers(state, vanishWaiting.coreRemoval.actorPid, "opponentSpiritVanished", { pid: ownerPid, inst }, colors, undefined, undefined, {
             ...(vanishWaiting.coreRemoval.srcType !== undefined ? { causeType: vanishWaiting.coreRemoval.srcType } : {}),
+            ...(vanishWaiting.coreRemoval.extraSourceTypes !== undefined ? { causeExtraTypes: vanishWaiting.coreRemoval.extraSourceTypes } : {}),
             vanishEvent: vanishWaiting.event,
             eventTargetIds: [inst.instanceId],
             ...(vanishWaiting.coreRemoval.sourceInstanceId !== undefined ? { sourceInstanceId: vanishWaiting.coreRemoval.sourceInstanceId } : {}),
@@ -1735,7 +1740,7 @@ export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInsta
     let dest = to === "hand" && bouncesToDeckTop(state) ? "deckTop" as const : to
     const redirected = to === "hand" && bounceRedirectToDeckBottom(state, ownerPid, inst)
     if (redirected) dest = "deckBottom"
-    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}) }
+    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}) }
     recordLeftCost(state, inst.cardId, instBaseCost(inst))
     if (sourceName !== undefined) bounceSourceNames.set(inst.instanceId, sourceName)
     return true
@@ -1829,7 +1834,7 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
         const w = m.inst.waiting
         // 分身は手札に入らないので「手札に戻ったとき」は誘発しない（Q788）
         if (w?.kind !== "return" || m.inst.bunshinOf !== undefined || getCard(m.inst.cardId).type === "nexus") continue
-        if (w.to !== "burst") fireFieldEventTriggers(state, m.pid, "ownSpiritReturned", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true, ...(w.sourceType !== undefined ? { returnSourceType: w.sourceType } : {}) }, undefined, undefined, undefined, true, items)
+        if (w.to !== "burst") fireFieldEventTriggers(state, m.pid, "ownSpiritReturned", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true, ...(w.sourceType !== undefined ? { returnSourceType: w.sourceType } : {}), ...(w.extraSourceTypes !== undefined ? { returnExtraSourceTypes: w.extraSourceTypes } : {}) }, undefined, undefined, undefined, true, items)
         if (w.to !== "hand") continue
         fireFieldEventTriggers(state, m.pid, "ownSpiritReturnedToHand", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true }, undefined, undefined, undefined, true, items)
         // 「**相手の**スピリットが手札に戻ったとき」を書けるように、両者のフィールド発生源にも配る（subjectSide で主体の陣営を絞る）

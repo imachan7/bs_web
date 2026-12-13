@@ -1,7 +1,7 @@
 // 【影武者】（targetRedirect to:"summoned"）の手札候補収集・確認・複数枚提示と順番決定・召喚再開（BS32 u07・N2）
 // docs/design/TARGET_REDIRECT.md §1・Q955〜Q968
 import type { CardInstance, CardType, EffectAction, GameState, KagemushaResume, PendingChoice, PlayerId, ResolvedTargetFilter, ResumeFrame } from "../type"
-import { currentLevel, effectSources, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { currentLevel, effectSourceTypeMatches, effectSources, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { ActionCtx } from "./actions/types"
@@ -63,10 +63,10 @@ function canSummonKagemusha(state: GameState, holder: PlayerId, cardId: string):
 }
 
 // ids の中に、この【影武者】の includes 条件（例：ソウルコアが置かれている自分のスピリット）または場の緩和条件を満たす自分のスピリットが含まれるか
-function kagemushaIncludesMatch(state: GameState, holder: PlayerId, srcType: CardType | undefined, ids: string[], effect: RedirectEffect): boolean {
+function kagemushaIncludesMatch(state: GameState, holder: PlayerId, srcType: CardType | undefined, ids: string[], effect: RedirectEffect, srcExtraTypes?: CardType[]): boolean {
     if (effect.turn !== undefined && (effect.turn === "own") !== (holder === state.turnPlayer)) return false
     if (effect.phase !== undefined && state.phase !== effect.phase) return false
-    if (effect.sourceTypes !== undefined && (srcType === undefined || !(effect.sourceTypes as string[]).includes(srcType))) return false
+    if (!effectSourceTypeMatches(effect.sourceTypes as never, srcType, srcExtraTypes)) return false
     const inc = effect.includes
     if (inc === "self" || inc === "bothSides") return false
     const spirits = state.players[holder].field.spirits.filter((s) => ids.includes(s.instanceId))
@@ -87,6 +87,7 @@ export function kagemushaHandCandidates(
     srcType: CardType | undefined,
     ids: string[],
     excludeCardIds: string[] = [],
+    srcExtraTypes?: CardType[],
 ): string[] {
     const excludeCounts = new Map<string, number>()
     for (const id of excludeCardIds) excludeCounts.set(id, (excludeCounts.get(id) ?? 0) + 1)
@@ -102,7 +103,7 @@ export function kagemushaHandCandidates(
         if (zoneSpiritEffectsDisabled(state, cardId)) continue
         const eff = kagemushaEffectOf(cardId)
         if (!eff) continue
-        if (!kagemushaIncludesMatch(state, holder, srcType, ids, eff)) continue
+        if (!kagemushaIncludesMatch(state, holder, srcType, ids, eff, srcExtraTypes)) continue
         const { canPay, canFree } = canSummonKagemusha(state, holder, cardId)
         if (!canPay && !canFree) continue
         result.push(cardId)
@@ -174,6 +175,7 @@ export function askRedirectOrKagemusha(
         ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
         effectSource: {
             ...(ctx.srcType !== undefined ? { type: ctx.srcType } : {}),
+            ...(ctx.srcExtraTypes !== undefined ? { extraSourceTypes: ctx.srcExtraTypes } : {}),
             ...(ctx.srcColors !== undefined ? { colors: ctx.srcColors } : {}),
             ...(ctx.srcInstanceId !== undefined ? { instanceId: ctx.srcInstanceId } : {}),
             ...(ctx.usedVia !== undefined ? { usedVia: ctx.usedVia } : {}),
@@ -306,7 +308,7 @@ function reenterOriginal(state: GameState, info: KagemushaResume, fieldRedirectI
 }
 
 function askAddMoreOrOrder(state: GameState, info: KagemushaResume, presented: string[]): void {
-    const more = kagemushaHandCandidates(state, info.holder, info.effectSource?.type, info.originalIds, presented)
+    const more = kagemushaHandCandidates(state, info.holder, info.effectSource?.type, info.originalIds, presented, info.effectSource?.extraSourceTypes)
     if (more.length > 0) {
         const handOptions = uniqueHandOptions(more, "を追加で提示する")
         const { fieldOptions: _f, ...baseInfo } = info

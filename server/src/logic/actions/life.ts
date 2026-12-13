@@ -10,7 +10,7 @@ import { fireFieldEventTriggers } from "../fieldEventTriggers"
 const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ctx, action) => {
     const { state, opp, sourceName } = ctx
     const target = state.players[opp]
-    const moved = lifeLossAllowed(state, { pid: opp, amount: Math.min(action.count, target.life), cause: "effect", actorPid: ctx.owner, sourceType: ctx.srcType, sourceInstance: ctx.self ?? undefined })
+    const moved = lifeLossAllowed(state, { pid: opp, amount: Math.min(action.count, target.life), cause: "effect", actorPid: ctx.owner, sourceType: ctx.srcType, extraSourceTypes: ctx.srcExtraTypes, sourceInstance: ctx.self ?? undefined })
     if (moved <= 0) {
         log(state, `${sourceName}：${target.name}のライフが無いため発動しなかった。`)
         return

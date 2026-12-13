@@ -11,7 +11,7 @@ import { returnSpiritToDeckBottom, deckMillHandItems } from "../removal"
 import { spiritMillFreeSummonOrConfirm } from "../revive"
 import { resolveMagicEffects } from "../triggers"
 import { fireFieldEventTriggers, fireNexusDeployed } from "../fieldEventTriggers"
-import { effectSources, deckMillBlockedByRule, isEndStepLocked, isMagicCard, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "../../../../shared/rules"
+import { effectSourceTypeMatches, effectSources, deckMillBlockedByRule, isEndStepLocked, isMagicCard, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "../../../../shared/rules"
 import { exhaustSpirit } from "../state/exhaust"
 import { emitEvent, recordPlayerRule, resolveAction } from "../EffectModules"
 
@@ -20,11 +20,11 @@ import { emitEvent, recordPlayerRule, resolveAction } from "../EffectModules"
 // 最も厳しい（小さい）maxCountを返す（無ければInfinity）。ownNexusIndestructibleと同じく
 // 発生源の持ち主のみに効く制約のため、両陣営を見るhasGlobalConstraintとは別の専用判定にしている
 // 上限に種類の指定があれば、その種類の効果による破棄だけを数える。種類が分からないときは数える側に倒す
-function capCoversType(types: CardType[] | undefined, sourceType: CardType | undefined): boolean {
-    return types === undefined || sourceType === undefined || types.includes(sourceType)
+function capCoversType(types: CardType[] | undefined, sourceType: CardType | undefined, extraSourceTypes?: CardType[]): boolean {
+    return types === undefined || sourceType === undefined || effectSourceTypeMatches(types, sourceType, extraSourceTypes)
 }
 
-export function millCapFor(state: GameState, pid: PlayerId, sourceType?: CardType): number {
+export function millCapFor(state: GameState, pid: PlayerId, sourceType?: CardType, extraSourceTypes?: CardType[]): number {
     let cap = Infinity
     const sources = effectSources(state, pid)
     for (const source of sources) {
@@ -35,7 +35,7 @@ export function millCapFor(state: GameState, pid: PlayerId, sourceType?: CardTyp
             if (effect.kind !== "globalConstraint") continue
             if (effect.constraint.type !== "millCap") continue
             if (!entryActive(state, pid, source, effect, level)) continue
-            if (!capCoversType(effect.constraint.sourceTypes, sourceType)) continue
+            if (!capCoversType(effect.constraint.sourceTypes, sourceType, extraSourceTypes)) continue
             noteCoverage(effect, "globalConstraint")
             cap = Math.min(cap, effect.constraint.maxCount)
         }
@@ -49,7 +49,7 @@ export function millCapFor(state: GameState, pid: PlayerId, sourceType?: CardTyp
             if (effect.kind !== "globalConstraint") continue
             if (effect.constraint.type !== "millCap" || effect.constraint.bothSides !== true) continue
             if (!entryActive(state, opponentOf(pid), source, effect, level)) continue
-            if (!capCoversType(effect.constraint.sourceTypes, sourceType)) continue
+            if (!capCoversType(effect.constraint.sourceTypes, sourceType, extraSourceTypes)) continue
             cap = Math.min(cap, effect.constraint.maxCount)
         }
     }
@@ -82,7 +82,7 @@ export function mutualMillCapRemainingFor(state: GameState, pid: PlayerId): numb
 // 無ければInfinity）。millCapForは1回のミル呼び出しあたりの上限（perTurn省略時）を返す既存の判定で、
 // 両者は独立に適用する（perTurn:trueのエントリはmillCapForの対象にもなるため、1回のミルでも
 // ターン上限を超える枚数は自動的に制限される）
-export function millCapPerTurnRemaining(state: GameState, pid: PlayerId, sourceType?: CardType): number {
+export function millCapPerTurnRemaining(state: GameState, pid: PlayerId, sourceType?: CardType, extraSourceTypes?: CardType[]): number {
     let remaining = Infinity
     // ponytail: 種類ごとの累計はブレイヴだけ分けて持つ（上限の種類の指定がブレイヴを外す形しか無いため）。ほかの種類を外すカードが来たら種類ごとに持つ
     const countedFor = (types: CardType[] | undefined): number =>
@@ -95,7 +95,7 @@ export function millCapPerTurnRemaining(state: GameState, pid: PlayerId, sourceT
             if (effect.constraint.type !== "millCap") continue
             if (!effect.constraint.perTurn) continue
             if (!entryActive(state, pid, source, effect, level)) continue
-            if (!capCoversType(effect.constraint.sourceTypes, sourceType)) continue
+            if (!capCoversType(effect.constraint.sourceTypes, sourceType, extraSourceTypes)) continue
             remaining = Math.min(remaining, effect.constraint.maxCount - countedFor(effect.constraint.sourceTypes))
         }
     }
@@ -107,7 +107,7 @@ export function millCapPerTurnRemaining(state: GameState, pid: PlayerId, sourceT
             if (effect.constraint.type !== "millCap" || effect.constraint.bothSides !== true) continue
             if (!effect.constraint.perTurn) continue
             if (!entryActive(state, opponentOf(pid), source, effect, level)) continue
-            if (!capCoversType(effect.constraint.sourceTypes, sourceType)) continue
+            if (!capCoversType(effect.constraint.sourceTypes, sourceType, extraSourceTypes)) continue
             remaining = Math.min(remaining, effect.constraint.maxCount - countedFor(effect.constraint.sourceTypes))
         }
     }
@@ -115,17 +115,17 @@ export function millCapPerTurnRemaining(state: GameState, pid: PlayerId, sourceT
 }
 
 // 期間つきの millCap（記録してからの合計）。消費量は記録の中の rule に足していく
-function recordedMillCaps(state: GameState, pid: PlayerId, sourceType: CardType | undefined): Extract<PlayerRuleDef, { type: "millCap" }>[] {
-    return timedPlayerRules(state, pid).filter((r): r is Extract<PlayerRuleDef, { type: "millCap" }> => r.type === "millCap" && capCoversType(r.sourceTypes, sourceType))
+function recordedMillCaps(state: GameState, pid: PlayerId, sourceType: CardType | undefined, extraSourceTypes?: CardType[]): Extract<PlayerRuleDef, { type: "millCap" }>[] {
+    return timedPlayerRules(state, pid).filter((r): r is Extract<PlayerRuleDef, { type: "millCap" }> => r.type === "millCap" && capCoversType(r.sourceTypes, sourceType, extraSourceTypes))
 }
 
 // デッキの破棄の問い合わせ（EFFECT_GATE.md §4 の 5h）：pid のデッキを count 枚破棄してよい枚数（0〜count）。
 // 「〜することで」のコストは効果の一部なので、actorPid／sourceType は効果と同じに渡す（10-30）
-export function millAllowed(state: GameState, a: { pid: PlayerId; count: number; actorPid?: PlayerId | undefined; sourceType?: CardType | undefined }): number {
+export function millAllowed(state: GameState, a: { pid: PlayerId; count: number; actorPid?: PlayerId | undefined; sourceType?: CardType | undefined; extraSourceTypes?: CardType[] | undefined }): number {
     const byOpponent = a.actorPid !== undefined && a.actorPid !== a.pid
     if (millBlockReason(state, a.pid, byOpponent)) return 0
     let n = a.count
-    if (byOpponent) n = Math.min(n, millCapFor(state, a.pid, a.sourceType), millCapPerTurnRemaining(state, a.pid, a.sourceType), ...recordedMillCaps(state, a.pid, a.sourceType).map((r) => r.maxCount - (r.used ?? 0)))
+    if (byOpponent) n = Math.min(n, millCapFor(state, a.pid, a.sourceType, a.extraSourceTypes), millCapPerTurnRemaining(state, a.pid, a.sourceType, a.extraSourceTypes), ...recordedMillCaps(state, a.pid, a.sourceType, a.extraSourceTypes).map((r) => r.maxCount - (r.used ?? 0)))
     return Math.max(0, Math.min(n, mutualMillCapRemainingFor(state, a.pid)))
 }
 
@@ -172,7 +172,7 @@ export function millDeck(
     actorPid?: PlayerId,
     // sourceInstanceId：破棄を起こした効果の発生源の個体（【粉砕】のように resolveAction の外で破棄するときは
     // 呼び出し側が渡す。opponentDeckMilled の bySelfEffectOnly が読む）
-    cause?: { sourceType?: CardType; funsai?: true; sourceInstanceId?: string; uTriggerHit?: true; onAttackEffect?: true },
+    cause?: { sourceType?: CardType; extraSourceTypes?: CardType[]; funsai?: true; sourceInstanceId?: string; uTriggerHit?: true; onAttackEffect?: true },
     // skipNegate: kind:"deckMillNegate" の確認で「無効にしない」が選ばれたあとの破棄。
     // 再び確認待ちへ積んで無限に確認を出すのを防ぐ（destroySpirit の skipRevive と同型）
     // until：このカードを破棄したところで止める（「〜が出るまで破棄する」）
@@ -196,7 +196,7 @@ export function millDeck(
     if (byOpponent && !options?.skipNegate && trySuspendDeckMillNegate(state, pid, count, actorPid, cause)) {
         return 0
     }
-    const effectiveCount = millAllowed(state, { pid, count, actorPid, sourceType: cause?.sourceType })
+    const effectiveCount = millAllowed(state, { pid, count, actorPid, sourceType: cause?.sourceType, extraSourceTypes: cause?.extraSourceTypes })
     const player = state.players[pid]
     const plannedCount = Math.min(effectiveCount, player.deck.length)
     const milled: string[] = []
@@ -213,7 +213,7 @@ export function millDeck(
                 (e) =>
                     e.kind === "onMilledFromDeck" &&
                     e.then === "destroyMillSource" &&
-                    (e.by !== "opponentSpiritEffect" || cause?.sourceType === "spirit"),
+                    (e.by !== "opponentSpiritEffect" || effectSourceTypeMatches(["spirit"], cause?.sourceType, cause?.extraSourceTypes)),
             )
             if (stops) break
             // thenProtectDeckThisTurn（ミノガメン・執事ペンタン）は召喚の成否・確認より先、破棄された瞬間に効く。
@@ -222,7 +222,7 @@ export function millDeck(
                 (e) =>
                     e.kind === "onMilledFromDeck" &&
                     e.thenProtectDeckThisTurn === true &&
-                    (e.by !== "opponentSpiritEffect" || cause?.sourceType === "spirit"),
+                    (e.by !== "opponentSpiritEffect" || effectSourceTypeMatches(["spirit"], cause?.sourceType, cause?.extraSourceTypes)),
             )
             if (protects) {
                 recordPlayerRule(state, pid, { type: "noDeckMill", by: "opponent" })
@@ -275,7 +275,7 @@ export function millDeck(
         // 既存のbySpiritEffect（相手のスピリットの効果による破棄か）をそのまま使う（BS16-039）
         state.lastDeckMill = { pid, cardIds: [...milled] }
         fireFieldEventTriggers(state, pid, "ownDeckMilled", undefined, undefined, undefined, actual, {
-            bySpiritEffect: byOpponent && cause?.sourceType === "spirit",
+            bySpiritEffect: byOpponent && effectSourceTypeMatches(["spirit"], cause?.sourceType, cause?.extraSourceTypes),
             byOpponentEffect: byOpponent,
         })
     }
@@ -325,7 +325,7 @@ export function collectMilledMagicToTegamoto(state: GameState, pid: PlayerId, mi
 export function findDeckMillNegate(
     state: GameState,
     pid: PlayerId,
-    cause?: { sourceType?: CardType; funsai?: true },
+    cause?: { sourceType?: CardType; extraSourceTypes?: CardType[]; funsai?: true },
 ): { source: CardInstance; effect: Extract<EffectDef, { kind: "deckMillNegate" }> } | null {
     for (const source of effectSources(state, pid)) {
         const level = currentLevel(source).level
@@ -334,7 +334,7 @@ export function findDeckMillNegate(
             if (!entryActive(state, pid, source, effect, level)) continue
             // 「相手の**スピリット**の効果で」。種別が渡っていない呼び出しでは、
             // onMilledFromDeck と同じく限定を緩めない側に倒して発火させない
-            if (effect.by === "opponentSpiritEffect" && cause?.sourceType !== "spirit") continue
+            if (effect.by === "opponentSpiritEffect" && !effectSourceTypeMatches(["spirit"], cause?.sourceType, cause?.extraSourceTypes)) continue
             // 見出しの『相手のターン』限定（BS15-028／030／042）。自分のターン中の破棄は無効にできない
             if (effect.turn === "opponent" && state.turnPlayer === pid) continue
             // 「【粉砕】以外の」（【粉砕】は resolveFunsai だけが cause.funsai を立てる）
@@ -364,7 +364,7 @@ export function trySuspendDeckMillNegate(
     pid: PlayerId,
     count: number,
     actorPid: PlayerId,
-    cause?: { sourceType?: CardType; funsai?: true },
+    cause?: { sourceType?: CardType; extraSourceTypes?: CardType[]; funsai?: true },
 ): boolean {
     if (count <= 0 || state.winner) return false
     // すでに別の選択待ちがあるならここでは中断できない。破棄を止めてしまうと
@@ -495,7 +495,7 @@ export function resolveMilledFromDeck(
     state: GameState,
     pid: PlayerId,
     milled: string[],
-    cause?: { sourceType?: CardType },
+    cause?: { sourceType?: CardType; extraSourceTypes?: CardType[] },
     onlyAlsoByUTrigger?: true,
     byOpponent = true,
 ): void {
@@ -512,7 +512,7 @@ export function resolveMilledFromDeck(
             if (!byOpponent && effect.by !== "anyEffect") continue
             // 「相手の**スピリット**の効果で」（BS08鳳翼の聖剣）は発生源の種別まで一致を要求する。
             // 種別が渡っていない呼び出しでは、限定を緩めない側に倒して発火させない
-            if (effect.by === "opponentSpiritEffect" && cause?.sourceType !== "spirit") continue
+            if (effect.by === "opponentSpiritEffect" && !effectSourceTypeMatches(["spirit"], cause?.sourceType, cause?.extraSourceTypes)) continue
             // F8②（BS29-008-1）：thenAction＝then の代わりに解決するアクション（draw count:2）。
             // カードはトラッシュに残したまま。解決の時点は段2・全員の判定の後（呼び出し側のまま）
             if (effect.thenAction !== undefined) {

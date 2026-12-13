@@ -10,6 +10,7 @@ import { currentLevel, effectSources } from "./level"
 import { checkAuraCondition } from "./bp"
 import { matchesTarget } from "./targetFilter"
 import { timedPlayerRules } from "./constraints"
+import { effectSourceTypeMatches } from "./resistance"
 import type { LifeLossQuery } from "./constraints"
 
 // 場にいる発生源の lifeGuard で、pid のライフを守る側に立つもの＋pid に積まれた期間つきの lifeGuard
@@ -58,7 +59,7 @@ function appliesTo(board: Board, g: LifeGuardDef, q: LifeLossQuery): boolean {
     if (g.from === "attack" && q.cause !== "attack") return false
     if (g.from === "effect" && q.cause !== "effect") return false
     if (g.byOpponentOnly && q.actorPid === q.pid) return false
-    if (g.effectSource?.sourceTypes && !(q.sourceType !== undefined && g.effectSource.sourceTypes.includes(q.sourceType))) return false
+    if (g.effectSource?.sourceTypes && !effectSourceTypeMatches(g.effectSource.sourceTypes, q.sourceType, q.extraSourceTypes)) return false
     if (g.per === "spirit" && !guardIndividual(g, q.sourceInstance)) return false
     if (g.per === "sourceWhileActive" && !q.sourceInstance) return false
     // 持ち主の引き方：付与キーワード（keywordExclude）は持ち主基準で見るので、減らす側（actorPid）を渡す

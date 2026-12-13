@@ -8,6 +8,7 @@ import { askCostPay } from "../summonSurcharge"
 import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
 import { markPayConfirmed } from "../actions/pay"
 import { magicEffectiveColors } from "../../../../shared/cost"
+import { grantedMagicEntriesOf } from "../../../../shared/rules"
 import { randomId } from "../../../../shared/randomId"
 
 export function canPayMagicCost(state: GameState, pid: PlayerId, cost: number): boolean {
@@ -42,7 +43,12 @@ export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId:
         return
     }
     const colors = magicEffectiveColors(state, pid, card)
-    const run = markPayConfirmed(action)
+    // 使用を決めた時点の magicAsGrant 仮想エントリを捕捉して action に載せる（BS32-X05-1。
+    // 支払い待ち・支払いで付与元が場を離れても使った時点の効果で解決する）
+    const captured = action.type === "useMagicCard" && action.grantedMagicEntries === undefined
+        ? { ...action, grantedMagicEntries: grantedMagicEntriesOf(card, state, pid) }
+        : action
+    const run = markPayConfirmed(captured)
     let seedEffectId: string | undefined
     if (drawnSeed !== undefined && drawnSeed > 0) {
         seedEffectId = state.currentEffectSource?.effectId ?? randomId()

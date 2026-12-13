@@ -3,7 +3,7 @@
 // 「破壊されない」は対象に取られることを防がない（Q1711・2026-10-30）。選択肢には出し、破壊の時点で止める。
 // コストの破壊だけは、全部払えるときだけ払えるので候補から外す（呼び出し側が cause:"cost" で聞く）
 import { entryActive } from "../../../shared/rules/effectStop"
-import { activeConstraints, cardNameContains, checkAuraCondition, hasDestroyImmunity, hasGlobalConstraint, instHasColor, timedContentsOn, battlers } from "../../../shared/rules"
+import { activeConstraints, cardNameContains, checkAuraCondition, effectSourceTypeMatches, hasDestroyImmunity, hasGlobalConstraint, instHasColor, timedContentsOn, battlers } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, CardType, Color, DestroyContext, GameState, PlayerId } from "../type"
 import { currentLevel, getCard } from "./GameState"
@@ -55,7 +55,7 @@ function hasOwnNexusIndestructible(
                 }
                 if (
                     effect.constraint.sourceTypes !== undefined &&
-                    (context.sourceType === undefined || !effect.constraint.sourceTypes.includes(context.sourceType))
+                    !effectSourceTypeMatches(effect.constraint.sourceTypes, context.sourceType, context.extraSourceTypes)
                 ) {
                     continue
                 }
@@ -100,7 +100,7 @@ export function hasOwnNexusBounceProtection(
             }
             if (
                 effect.constraint.sourceTypes !== undefined &&
-                (context.sourceType === undefined || !effect.constraint.sourceTypes.includes(context.sourceType))
+                !effectSourceTypeMatches(effect.constraint.sourceTypes, context.sourceType, context.extraSourceTypes)
             ) {
                 continue
             }
@@ -122,6 +122,7 @@ export interface DestroyDenialQuery {
     cause: "effect" | "cost" | "bpCompare"
     actorPid?: PlayerId
     sourceType?: CardType
+    extraSourceTypes?: CardType[]
     sourceColors?: Color[]
 }
 

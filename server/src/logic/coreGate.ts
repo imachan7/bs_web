@@ -2,7 +2,7 @@
 //
 // 「取り除けない」は対象に取られることを防がない（10-30 ユーザー確認）。効果の候補には出し、取り除く時点で止める。
 // コストと【転召】だけは、全部動かせるときだけ払える／対象にできるので、呼び出し側が amount に払う数を渡して比べる
-import { activeConstraints, battlers, currentLevel, effectSources, hasGlobalConstraint, matchesTarget, timedBattleContents } from "../../../shared/rules"
+import { activeConstraints, battlers, currentLevel, effectSourceTypeMatches, effectSources, hasGlobalConstraint, matchesTarget, timedBattleContents } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CoresProtectedRule } from "../types/coresProtected"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -19,6 +19,7 @@ export type CoreRemovalAttempt = {
     cause: "effect" | "cost" | "tensho" | "player"
     actorPid: PlayerId
     sourceType?: CardType | undefined
+    extraSourceTypes?: CardType[] | undefined
     pierce?: "all"
     // 取り除いたコアの行き先がリザーブか（coresImmovableByOpponent の toReserveOnly が見る）
     toReserve?: true
@@ -28,7 +29,7 @@ function ruleBlocks(r: CoresProtectedRule, a: CoreRemovalAttempt): boolean {
     if (r.causes !== undefined && !r.causes.includes(a.cause)) return false
     if (r.by === "opponent" && a.actorPid === a.ownerPid) return false
     if (r.exceptOwnerEffects && a.cause === "effect" && a.actorPid === a.ownerPid) return false
-    if (r.sourceTypes !== undefined && (a.sourceType === undefined || !r.sourceTypes.includes(a.sourceType))) return false
+    if (r.sourceTypes !== undefined && !effectSourceTypeMatches(r.sourceTypes, a.sourceType, a.extraSourceTypes)) return false
     if (r.to === "reserve" && !a.toReserve) return false
     return true
 }
@@ -99,6 +100,10 @@ export function coreProtectedBy(state: GameState, a: CoreRemovalAttempt): boolea
 
 // 取り除いてよい数（0〜min(amount, target.cores)）
 export function coreRemovalAllowed(state: GameState, a: CoreRemovalAttempt): number {
+    // スピリットカードをマジックとして使用した効果の元の種別（BS32-X05 C）。呼び出し側が渡さなければ解決中の効果から補う
+    if (a.extraSourceTypes === undefined && a.sourceType !== undefined && state.currentEffectSource?.type === a.sourceType && state.currentEffectSource.extraSourceTypes !== undefined) {
+        a = { ...a, extraSourceTypes: state.currentEffectSource.extraSourceTypes }
+    }
     const { ownerPid, target, cause, actorPid } = a
     const have = Math.min(a.amount, target.cores)
     if (a.pierce === "all" && cause === "effect") return have
