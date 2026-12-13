@@ -80,7 +80,7 @@ function patchCoreButtons(prevBtns: HTMLElement, nextBtns: HTMLElement): void {
             if (reused) {
                 prevByKey.delete(child.dataset.core)
                 syncElementAttrs(reused, child)
-                reused.textContent = child.textContent
+                reused.replaceChildren(...child.childNodes) // ソウルコアのボタンは画像を含むので、文字だけを写さない
                 reused.disabled = child.disabled
                 desired.push(reused)
                 continue
