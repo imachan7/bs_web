@@ -297,11 +297,12 @@ console.log("=== F23：両方払えるなら支払い方を選べる（代替を
     assert(act(b.s, "p2", { type: "takeLife" }) === null, "相手がライフで受ける")
 }
 
-console.log("=== F23：051が2体いると同じ文言の選択肢が2つ並び、どちらを選んでも1枚だけ手札に戻る ===")
+console.log("=== F23：051が2体いても選択肢の文言は1つで、戻るのは1枚だけ ===")
 {
     const s = game("1401-f23-two-051")
     const me = put(s, "p1", "BS32-051", 2)
     put(s, "p1", "BS32-051", 2)
+    const nexus = put(s, "p1", "TEST-1205-NEXUS4", 0)
     put(s, "p2", VANILLA, 1)
     s.players.p1.trashCards = [NEXUS_CARD, NEXUS_CARD]
     assert(act(s, "p1", { type: "attack", instanceId: me.instanceId }) === null, "051がアタックする")
@@ -309,16 +310,67 @@ console.log("=== F23：051が2体いると同じ文言の選択肢が2つ並び�
     answerIfOffered(s, "p1", "発動する")
     const labels = s.pendingChoice?.options ?? []
     assert(
-        labels.filter((l) => l === "トラッシュのネクサスカードを手札に戻す").length === 2,
-        `同じ文言の選択肢が2つ並ぶ（${labels.join("・")}）`,
+        JSON.stringify(labels) === JSON.stringify(["ネクサスを疲労させる", "トラッシュのネクサスカードを手札に戻す"]),
+        `051が2体いても文言は1つ（${labels.join("・")}）`,
     )
     answer(s, "p1", "トラッシュのネクサスカードを手札に戻す")
     if (s.pendingChoice?.cardIndices !== undefined) answerCard(s, "p1", s.pendingChoice.cardIndices[0]!)
     assert(s.players.p1.hand.filter((id) => id === NEXUS_CARD).length === 1, "手札に戻るのは1枚だけ")
+    assert(nexus.isRested !== true, "ネクサスは疲労しない")
     assert(me.isRested !== true, "回復した")
     assert(me.kyoshuUsed?.count === 1, "強襲の回数は1回分だけ減る")
     closeFlash(s)
     assert(act(s, "p2", { type: "takeLife" }) === null, "相手がライフで受ける")
+}
+
+console.log("=== F23：P055が2体いると疲労させる個体を選べる（2体目を選ぶと2体目だけが疲労する） ===")
+{
+    // ネクサスも払える：文言を選んだ後に発生源を選ぶ
+    const s = game("1401-f23-two-p055")
+    const falconia = put(s, "p1", FALCONIA, 1)
+    const p055a = put(s, "p1", "P055", 1)
+    const p055b = put(s, "p1", "P055", 1)
+    const nexus = put(s, "p1", "TEST-1205-NEXUS4", 0)
+    put(s, "p2", VANILLA, 1)
+    assert(act(s, "p1", { type: "attack", instanceId: falconia.instanceId }) === null, "ファルコニアがアタックする")
+    answerIfOffered(s, "p1", "発動する")
+    answerIfOffered(s, "p1", "発動する")
+    const labels = s.pendingChoice?.options ?? []
+    assert(
+        JSON.stringify(labels) === JSON.stringify(["ネクサスを疲労させる", "プリふじさんを疲労させる"]),
+        `P055が2体いても文言は1つ（${labels.join("・")}）`,
+    )
+    answer(s, "p1", "プリふじさんを疲労させる")
+    assert(
+        JSON.stringify([...(s.pendingChoice?.candidates ?? [])].sort()) === JSON.stringify([p055a.instanceId, p055b.instanceId].sort()),
+        `続けて発生源を選ぶ（候補: ${(s.pendingChoice?.candidates ?? []).join("・")}）`,
+    )
+    assert(act(s, "p1", { type: "resolveChoice", instanceId: p055b.instanceId }) === null, "2体目を選ぶ")
+    assert(p055b.isRested === true, "2体目が疲労した")
+    assert(p055a.isRested !== true, "1体目は疲労しない")
+    assert(nexus.isRested !== true, "ネクサスは疲労しない")
+    assert(falconia.isRested !== true, "ファルコニアが回復した")
+    closeFlash(s)
+    assert(act(s, "p2", { type: "takeLife" }) === null, "相手がライフで受ける")
+
+    // ネクサスが無い：文言の選択なしで発生源の選択が出る
+    const s2 = game("1401-f23-two-p055-no-nexus")
+    const falconia2 = put(s2, "p1", FALCONIA, 1)
+    const p055c = put(s2, "p1", "P055", 1)
+    const p055d = put(s2, "p1", "P055", 1)
+    put(s2, "p2", VANILLA, 1)
+    assert(act(s2, "p1", { type: "attack", instanceId: falconia2.instanceId }) === null, "ファルコニアがアタックする")
+    answerIfOffered(s2, "p1", "発動する")
+    answerIfOffered(s2, "p1", "発動する")
+    assert(
+        JSON.stringify([...(s2.pendingChoice?.candidates ?? [])].sort()) === JSON.stringify([p055c.instanceId, p055d.instanceId].sort()),
+        `ネクサスが無くても発生源を選ぶ（${s2.pendingChoice?.prompt ?? "選択待ちなし"}）`,
+    )
+    assert(act(s2, "p1", { type: "resolveChoice", instanceId: p055d.instanceId }) === null, "2体目を選ぶ")
+    assert(p055d.isRested === true && p055c.isRested !== true, "2体目だけが疲労する")
+    assert(falconia2.isRested !== true, "ファルコニアが回復した")
+    closeFlash(s2)
+    assert(act(s2, "p2", { type: "takeLife" }) === null, "相手がライフで受ける")
 }
 
 console.log("=== F23：他の自分のスピリットの強襲にも代替を使える ===")
@@ -357,7 +409,7 @@ console.log("=== F23 P055回帰：ネクサスが無くてもP055を疲労させ
     assert(act(s2, "p1", { type: "attack", instanceId: falconia2.instanceId }) === null, "ファルコニアがアタックする")
     answerIfOffered(s2, "p1", "発動する")
     answerIfOffered(s2, "p1", "発動する")
-    answer(s2, "p1", "このスピリットを疲労させる")
+    answer(s2, "p1", "プリふじさんを疲労させる")
     assert(p055b.isRested === true && nexus.isRested !== true, "選んだP055だけが疲労する")
     assert(falconia2.isRested !== true, "回復した")
     closeFlash(s2)
@@ -506,6 +558,45 @@ console.log("=== 053-2：Lv3でBP比べに勝つと相手の手札を見て2枚�
     }
     assert(s.players.p2.hand.length === 1, `相手の手札が2枚破棄された（残り${s.players.p2.hand.length}枚／選択待ち: ${s.pendingChoice?.prompt ?? "なし"}）`)
     assert(s.players.p2.trashCards.filter((id) => id === VANILLA).length >= 2, "破棄したカードはトラッシュへ")
+}
+
+console.log("=== 053-2：破棄したカードの召喚確認（BS09-025）が挟まっても2枚目を選べて総数が変わらない ===")
+{
+    const s = game("1401-053-free-summon")
+    const tiger = put(s, "p1", "BS32-053", 1, true) // 053-1でLv3扱い
+    const foe = put(s, "p2", VANILLA, 1)
+    s.players.p2.hand = ["BS09-025", HOST3, HOST4]
+    const totalOf = () =>
+        s.players.p2.hand.length +
+        s.players.p2.trashCards.filter((id) => id === "BS09-025" || id === HOST3 || id === HOST4).length +
+        s.players.p2.field.spirits.filter((i) => i.cardId === "BS09-025" || i.cardId === HOST3 || i.cardId === HOST4).length
+    assert(totalOf() === 3, "前提：対象カードは3枚")
+    assert(act(s, "p1", { type: "attack", instanceId: tiger.instanceId }) === null, "053がアタックする")
+    closeFlash(s)
+    assert(act(s, "p2", { type: "block", instanceId: foe.instanceId }) === null, "相手がブロックする")
+    closeFlash(s)
+    // 1枚目にBS09-025（相手の効果で破棄されたとき召喚できる）を選ぶ
+    const firstIdx = s.pendingChoice?.cardIndices?.[0]
+    assert(firstIdx !== undefined, `1枚目を選べる（${s.pendingChoice?.prompt ?? "選択待ちなし"}）`)
+    answerCard(s, "p1", firstIdx!)
+    // 召喚確認が出て、2枚目の選択で上書きされていない
+    assert(
+        s.pendingChoice?.pid === "p2" && s.pendingChoice.options?.includes("召喚する") === true,
+        `召喚確認が出る（${s.pendingChoice?.prompt ?? "選択待ちなし"}／${(s.pendingChoice?.options ?? []).join("・")}）`,
+    )
+    answer(s, "p2", "召喚する")
+    // 置くコアの数を聞かれたら先頭を選ぶ
+    for (let i = 0; i < 4 && s.pendingChoice?.pid === "p2" && s.pendingChoice.options !== undefined && s.pendingChoice.options.length > 0; i++) {
+        answer(s, "p2", s.pendingChoice.options[0]!)
+    }
+    assert(s.players.p2.field.spirits.some((i) => i.cardId === "BS09-025"), "BS09-025が召喚された")
+    // 確認の後に2枚目を選べる
+    const secondIdx = s.pendingChoice?.cardIndices?.[0]
+    assert(secondIdx !== undefined, `2枚目を選べる（${s.pendingChoice?.prompt ?? "選択待ちなし"}）`)
+    answerCard(s, "p1", secondIdx!)
+    assert(s.players.p2.hand.length === 1 && s.players.p2.hand.includes(HOST4), `相手の手札は選ばなかった1枚だけ残る（残り${s.players.p2.hand.length}枚）`)
+    assert(s.players.p2.trashCards.includes(HOST3), "2枚目はトラッシュへ")
+    assert(totalOf() === 3, "カードの総数が変わらない")
 }
 
 console.log("=== 061-2：合体中、相手のアタックステップのフラッシュでネクサスを疲労させて回復する（何度でも） ===")

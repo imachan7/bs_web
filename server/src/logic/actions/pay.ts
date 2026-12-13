@@ -682,6 +682,12 @@ function kyoshuPayableAlternatives(state: GameState, owner: PlayerId, action: Ex
     )
 }
 
+// 代替 cost が発生源自身を対象にするか（P055 の exhaust target:"self"）。同じ文言の付与が複数あるとき、
+// どちらで払うかで結果が変わるのはこの形だけなので、発生源の選択を聞くのはこのときだけ（#1207 差し戻し1）
+function kyoshuCostTargetsSelf(cost: EffectAction): boolean {
+    return "target" in cost && cost.target === "self"
+}
+
 // then が払ったスピリットの値（合計コスト・色）を要るか（BS11-076 の budget.atLeast・X13-17-e3 の CardPick）
 function needsPaidSpirit(then: EffectAction): boolean {
     return (then.type === "destroy" && then.budget?.atLeast === "paidCost") ||
@@ -835,7 +841,7 @@ function judgePay(
     if (isReserveToll(c)) {
         const assist = effectCostDiscountNexus(state, owner, self?.cardId)
         if (costPayPlan(state, owner, Math.max(0, c.count - (assist?.amount ?? 0))) === null) return { cost: c, reason: UNPAYABLE_REASONS.removeCores ?? "コアが足りない" }
-    } else if (isKyoshuNexusPay(action) && action.kyoshuPayVia !== undefined && action.kyoshuPayVia !== "nexus") {
+    } else if (isKyoshuNexusPay(action) && action.kyoshuPayVia !== undefined && action.kyoshuPayVia !== "nexus" && !("pickLabel" in action.kyoshuPayVia)) {
         // 支払い方を選んだ後の再判定（#1205 承認時の注意1）：選んだ代替が今も払えなければ不発。
         // 強襲の回数はこの判定を通った後にだけ減らす（payHandler）
         const via = action.kyoshuPayVia
@@ -1106,18 +1112,42 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     const unpaidLine = (reason: string): string =>
         action.tax ? `${action.tax.source}：${reason}ため、${action.tax.target}の効果を発揮できなかった。` : unpayableLine(sourceName, reason)
     let cost = action.cost
-    // 強襲の支払い方の選択結果（option 選択の答えは文言で来る。同じ文言が2つ並ぶときは先頭の付与で払う。
-    // どちらを選んでも支払いは1回分なので結果は同じ。#1205 承認時の注意1）
-    let kyoshuVia = action.kyoshuPayVia
-    if (kyoshuAlt && kyoshuVia === undefined && ctx.chosenOption !== undefined) {
+    // 強襲の支払い方の選択結果。option 選択の答えは文言で来る（文言は付与の種類ごとに1つにまとめる）。
+    // 同じ文言の付与が2つ以上あり cost が発生源自身を対象にする（P055）ときは、続けて発生源を
+    // 対象選択で聞く（kyoshuPickLabel）。答えは kyoshuPayVia（instanceId/effectId）に入れて運ぶ。
+    // トラッシュのカードを戻す BS32-051 のように結果が同じものは先頭の付与で払う（#1207 差し戻し1）
+    let kyoshuVia: "nexus" | { instanceId: string; effectId: string } | undefined =
+        action.kyoshuPayVia === undefined || action.kyoshuPayVia === "nexus" || !("pickLabel" in action.kyoshuPayVia)
+            ? action.kyoshuPayVia
+            : undefined
+    let kyoshuPickLabel: string | undefined
+    if (kyoshuAlt && action.kyoshuPayVia !== undefined && action.kyoshuPayVia !== "nexus" && "pickLabel" in action.kyoshuPayVia) {
+        // 発生源の選択から戻ってきた：選んだ個体の付与で払う
+        const label = action.kyoshuPayVia.pickLabel
+        const grant = kyoshuAlternativePays(state, owner).find(
+            ({ source, effect }) => effect.payLabel === label && source.instanceId === ctx.targetInstanceId,
+        )
+        if (grant) kyoshuVia = { instanceId: grant.source.instanceId, effectId: grant.effect.id }
+        else kyoshuPickLabel = label
+    }
+    if (kyoshuAlt && kyoshuVia === undefined && kyoshuPickLabel === undefined && ctx.chosenOption !== undefined) {
         if (ctx.chosenOption === "ネクサスを疲労させる") kyoshuVia = "nexus"
         else {
-            const grant = kyoshuAlternativePays(state, owner).find(({ effect }) => effect.payLabel === ctx.chosenOption)
-            if (grant) kyoshuVia = { instanceId: grant.source.instanceId, effectId: grant.effect.id }
+            const grants = kyoshuPayableAlternatives(state, owner, action).filter(({ effect }) => effect.payLabel === ctx.chosenOption)
+            const first = grants[0]
+            if (first) {
+                if (grants.length >= 2 && grants.every(({ effect }) => kyoshuCostTargetsSelf(effect.cost)) && state.interactiveTargets) {
+                    kyoshuPickLabel = ctx.chosenOption
+                } else {
+                    kyoshuVia = { instanceId: first.source.instanceId, effectId: first.effect.id }
+                }
+            }
         }
     }
-    const judge = () =>
-        judgePay(state, owner, self, kyoshuVia === undefined ? action : { ...action, kyoshuPayVia: kyoshuVia }, srcColors, srcType, eventTargetId)
+    const judge = () => {
+        const { kyoshuPayVia: _via, ...rest } = action
+        return judgePay(state, owner, self, kyoshuVia === undefined ? rest : { ...rest, kyoshuPayVia: kyoshuVia }, srcColors, srcType, eventTargetId)
+    }
     // 聞く前に成立しないなら確認を出さずに不発（2026-10-02 ユーザー確認。COST_MODEL §10 の「払えなくても確認は出る」を改訂）。
     // confirmed は発動の確認を済ませた経路なので、ここでは不発にしても確認の後の不発として扱う
     if (state.interactiveTargets && !action.confirmed) {
@@ -1154,16 +1184,45 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     if (kyoshuAlt) {
         const alternatives = kyoshuPayableAlternatives(state, owner, action)
         const nexusPayable = canPayResolve(state, owner, self, cost, srcColors, srcType)
-        if (kyoshuVia === undefined) {
-            const labels = [...(nexusPayable ? ["ネクサスを疲労させる"] : []), ...alternatives.map(({ effect }) => effect.payLabel)]
+        if (kyoshuVia === undefined && kyoshuPickLabel === undefined) {
+            // 文言は付与の種類ごとに1つにまとめる（BS32-051 が2体いても1つ。#1207 差し戻し1）
+            const labels = [...new Set([...(nexusPayable ? ["ネクサスを疲労させる"] : []), ...alternatives.map(({ effect }) => effect.payLabel)])]
             if (labels.length > 1 && state.interactiveTargets) {
                 requestChoice(state, owner, `${sourceName}：【強襲】のコストの支払い方を選んでください`, [], false, { ...action, confirmed: true }, self, "option", labels)
                 return
             }
             const first = alternatives[0]
-            kyoshuVia = nexusPayable || !first ? "nexus" : { instanceId: first.source.instanceId, effectId: first.effect.id }
+            if (nexusPayable || !first) {
+                kyoshuVia = "nexus"
+            } else {
+                // 払える方法が代替1種類だけでも、発生源自身を対象にする付与が複数あれば発生源を選ぶ
+                const grants = alternatives.filter(({ effect }) => effect.payLabel === first.effect.payLabel)
+                if (grants.length >= 2 && grants.every(({ effect }) => kyoshuCostTargetsSelf(effect.cost)) && state.interactiveTargets) {
+                    kyoshuPickLabel = first.effect.payLabel
+                } else {
+                    kyoshuVia = { instanceId: first.source.instanceId, effectId: first.effect.id }
+                }
+            }
         }
-        if (kyoshuVia !== "nexus") {
+        if (kyoshuVia === undefined && kyoshuPickLabel !== undefined) {
+            const grants = alternatives.filter(({ effect }) => effect.payLabel === kyoshuPickLabel)
+            const first = grants[0]
+            if (grants.length >= 2) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：【強襲】のコストを払うカードを選んでください`,
+                    grants.map(({ source }) => source.instanceId),
+                    false,
+                    { ...action, confirmed: true, kyoshuPayVia: { pickLabel: kyoshuPickLabel } },
+                    self,
+                )
+                return
+            }
+            // 選択の間に付与が1つ以下に減っていたら、その1つ（無ければネクサス）で払う
+            kyoshuVia = first ? { instanceId: first.source.instanceId, effectId: first.effect.id } : "nexus"
+        }
+        if (kyoshuVia !== undefined && kyoshuVia !== "nexus") {
             const via = kyoshuVia
             const grant = alternatives.find(({ source, effect }) => source.instanceId === via.instanceId && effect.id === via.effectId)
             if (!grant) {

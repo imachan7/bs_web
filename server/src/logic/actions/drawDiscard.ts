@@ -440,9 +440,25 @@ function discardHand(ctx: ActionCtx, action: DiscardAction): void {
             log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
             tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
             // count が2以上（BS32-053-2「カード2枚を破棄する」）は、残りを手札へ戻した上で
-            // もう一度見て選ぶ。手札が count 未満ならある分だけになる
+            // もう一度見て選ぶ。手札が count 未満ならある分だけになる。
+            // 破棄したカードの召喚確認（BS09-025）が選択待ちを立てていたら、2枚目はその場で
+            // 解決せず再開フレームに積む（相手が1枚ずつ選ぶ経路 tryInteractiveCardChoice と同じ形。
+            // 待ちの上に次の選択を立てると確認が上書きされて消える。#1207 差し戻し2）
             if (count > 1 && target.hand.length > 0) {
-                ctx.resolve({ ...action, count: count - 1, handDiscardModApplied: true, forcedTargetPid: targetPid })
+                const rest: DiscardAction = { ...action, count: count - 1, handDiscardModApplied: true, forcedTargetPid: targetPid }
+                if (state.pendingChoice) {
+                    pushResumeFrames(state, [{
+                        kind: "action",
+                        selfInstanceId: self ? self.instanceId : null,
+                        action: rest,
+                        actorPid: owner,
+                        ...(state.recordScope !== undefined ? { recordScope: state.recordScope } : {}),
+                        ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+                        ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                    }])
+                } else {
+                    ctx.resolve(rest)
+                }
             }
             return
         }

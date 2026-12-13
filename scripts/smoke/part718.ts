@@ -62,8 +62,8 @@ function resolveAll(t: ScenarioCtx, prefer: string[] = []): void {
             t.act(side, { type: "resolveChoice", instanceId: hit ?? pc.candidates[0]! })
         } else if (pc.kind === "option") {
             // 強襲の支払い方（option 選択）：prefer にプリふじさんがあれば代替の文言を選ぶ
-            const opt = prefer.some((l) => l.includes("プリふじさん")) && pc.options!.includes("このスピリットを疲労させる")
-                ? "このスピリットを疲労させる"
+            const opt = prefer.some((l) => l.includes("プリふじさん")) && pc.options!.includes("プリふじさんを疲労させる")
+                ? "プリふじさんを疲労させる"
                 : pc.options![0]!
             t.act(side, { type: "resolveChoice", option: opt })
         }
