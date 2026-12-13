@@ -145,8 +145,9 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         return pickEnemyCandidates(state, opp, Infinity, matches, card.colors, "magic", "exhaust").length === 0
     }
     if (action.type === "bpMinus") {
-        // 相手のスピリット1体を選ぶ形だけ（「すべて」は対象を取らない）
-        if (action.all || action.filter?.lastTarget) return null
+        // 相手のスピリット1体を選ぶ形だけ（「すべて」は対象を取らない）。
+        // countCounter 指定時は解決時に0体でも使用できて何も起きない（BS31-111-1）
+        if (action.all || action.filter?.lastTarget || action.countCounter !== undefined) return null
         const opp = opponentOf(pid)
         const filter = (action.filter ?? {}) as never
         return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), card.colors, "magic", "other", filter).length === 0

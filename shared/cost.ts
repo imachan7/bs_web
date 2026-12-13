@@ -881,8 +881,10 @@ function selfSummonCostNotes(board: Board, pid: PlayerId, cardData: CardData, mo
             if ("ownMagicUsedThisTurn" in c && !(board.magicIdsUsedThisTurn?.[pid] ?? []).some((id) => cardMatchesSummonPick(card(id), c.ownMagicUsedThisTurn))) return []
             if ("ownTrashAllColor" in c && !me.trashCards.every((id) => cardHasColor(card(id), c.ownTrashAllColor))) return []
             if ("ownEffectDestroyedOwnSpirit" in c && !(board.ownSpiritDestroyedByOwnEffectColors?.[pid]?.length)) return []
+            if ("ownFieldNameAtLeast" in c && !ownFieldNameAtLeastMet(board, pid, c.ownFieldNameAtLeast)) return []
         }
         if (e.oncePerTurnName && (board.selfSummonCostUsedNames?.[pid] ?? []).includes(cardData.name)) return []
+        noteCoverage(e, "selfSummonCost")
         return [e]
     })
 }
