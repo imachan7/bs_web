@@ -798,11 +798,15 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
         }
         const candidates = refreshOneOwnCandidates(state, owner, self, filter).filter((c) => !action.excludeIds?.includes(c.instanceId))
         if (candidates.length === 0) {
+            // recordOnlyRefreshed のときは空を記録し、前の記録を「この効果で回復した」と誤読させない
+            if (action.recordOnlyRefreshed) recordTargets(state, [])
             log(state, `${sourceName}の回復：対象がいなかった。`)
             return
         }
-        const applyOne = (chosen: CardInstance): void => {
+        // 戻り値は実際に状態が変わったか（疲労→回復・重疲労→疲労。recordOnlyRefreshed の記録判定）
+        const applyOne = (chosen: CardInstance): boolean => {
             const wasRested = chosen.isRested
+            const wasHeavy = chosen.heavyRested === true
             refreshSpirit(state, owner, chosen, srcType)
             if (action.thenLevelUpThisTurn) applyLevelUpThisTurn(state, chosen)
             applyBpIfCombined(state, owner, chosen, action.thenBpIfCombined)
@@ -810,6 +814,10 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
                 recordTimed(state, { content: [{ type: "cantAttack" }], target: { kind: "instance", instanceId: chosen.instanceId }, until: "turn", ownerPid: owner })
             }
             log(state, wasRested ? `${getCard(chosen.cardId).name}は回復した。` : `${getCard(chosen.cardId).name}はすでに回復している。`)
+            return wasRested !== chosen.isRested || wasHeavy !== (chosen.heavyRested === true)
+        }
+        const recordPicked = (picked: { inst: CardInstance; changed: boolean }[]): void => {
+            recordTargets(state, picked.filter((p) => !action.recordOnlyRefreshed || p.changed).map((p) => p.inst.instanceId))
         }
         // 選択の解決：選ばれた1体を回復し、残りは excludeIds で選んだ分を除いて聞き直す
         // （回復状態も候補なので、回復した個体が再び候補に入らないようにする）。
@@ -821,8 +829,7 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
                 log(state, `${sourceName}の回復：対象がいなかった。`)
                 return
             }
-            applyOne(chosen)
-            recordTargets(state, [chosen.instanceId])
+            recordPicked([{ inst: chosen, changed: applyOne(chosen) }])
             const remaining = (action.count ?? 1) - 1
             if (remaining > 0) {
                 const nextAction = { ...action, count: remaining, excludeIds: [...(action.excludeIds ?? []), chosen.instanceId] }
@@ -831,8 +838,7 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
                     if (action.upTo) {
                         requestUpToChoice(state, owner, `${sourceName}：回復させるスピリットを選んでください（あと${remaining}体まで）`, nextCandidates.map((c) => c.instanceId), nextAction, self)
                     } else if (nextCandidates.length === 1) {
-                        applyOne(nextCandidates[0]!)
-                        recordTargets(state, [nextCandidates[0]!.instanceId])
+                        recordPicked([{ inst: nextCandidates[0]!, changed: applyOne(nextCandidates[0]!) }])
                     } else {
                         requestChoice(state, owner, `${sourceName}：回復させるスピリットを選んでください`, nextCandidates.map((c) => c.instanceId), false, nextAction, self)
                     }
@@ -852,8 +858,7 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
         // 非対話の自動選択は疲労状態を先に（回復状態は体数が余ったときだけ充てる）
         const ordered = [...candidates].sort((a, b) => Number(b.isRested) - Number(a.isRested) || effectiveBp(state, owner, b) - effectiveBp(state, owner, a))
         const picked = ordered.slice(0, action.count ?? 1)
-        for (const c of picked) applyOne(c)
-        recordTargets(state, picked.map((c) => c.instanceId))
+        recordPicked(picked.map((c) => ({ inst: c, changed: applyOne(c) })))
         return
 }
 

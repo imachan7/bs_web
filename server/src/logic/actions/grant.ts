@@ -130,7 +130,7 @@ const grantFamilyChoiceAllHandler: ActionHandler<"grantFamilyChoiceAll"> = (ctx,
         }
         // 選んだ系統を載せた仮想発生源を積む（lendSelfThisTurn と同じ貸与。以後 kind:"familyGrant" の
         // familyFromChoice エントリが継続付与するので、このターンに召喚したスピリットにも乗る）
-        const virtual = pushVirtualSource(state, owner, sourceCardId)
+        const virtual = pushVirtualSource(state, owner, sourceCardId, "turn", ctx.paidWithSoulCore)
         if (!virtual) return
         virtual.lentChoiceFamily = chosenOption
         log(
@@ -365,6 +365,8 @@ function pushVirtualSource(
     owner: Parameters<ActionHandler<"lendSelfThisTurn">>[0]["owner"],
     sourceCardId: string | undefined,
     scope: "turn" | "battle" | "game" = "turn",
+    // 貸与したマジック等のコスト支払いに[ソウルコア]を使ったか（lentOnly の誘発へ引数で運ぶ。BS31-105-1）
+    paidWithSoulCore?: boolean,
 ): CardInstance | null {
     if (sourceCardId === undefined) {
         log(state, "効果：貸し出す発生源のカードIDが特定できなかった。")
@@ -372,6 +374,7 @@ function pushVirtualSource(
     }
     const inst = createInstance(sourceCardId, state.turn, 0)
     inst.instanceId = `virtual-${inst.instanceId}`
+    if (paidWithSoulCore === true) inst.lentPaidWithSoulCore = true
     const player = state.players[owner]
     if (scope === "battle") player.battleVirtualInstances.push(inst)
     else if (scope === "game") player.gameVirtualInstances.push(inst)
@@ -384,7 +387,7 @@ function pushVirtualSource(
 // ここでselfを参照すると（マジックの唯一の用途で）必ずno-opになる罠なので注意（§3.3）
 const lendSelfThisTurnHandler: ActionHandler<"lendSelfThisTurn"> = (ctx) => {
     const { state, owner, sourceCardId } = ctx
-    if (!pushVirtualSource(state, owner, sourceCardId)) return
+    if (!pushVirtualSource(state, owner, sourceCardId, "turn", ctx.paidWithSoulCore)) return
     log(
         state,
         `${getCard(sourceCardId!).name}：このターンの間、自分の仮想発生源としてこの効果を貸し出した。`,
@@ -430,10 +433,10 @@ const targetChoiceLendThisTurnHandler: ActionHandler<"targetChoiceLendThisTurn">
             log(state, "効果：対象がいなかった。")
             return
         }
-        doTargetChoiceLendThisTurn(state, owner, sourceCardId, found)
+        doTargetChoiceLendThisTurn(state, owner, sourceCardId, found, ctx.paidWithSoulCore)
         return
     }
-    doTargetChoiceLendThisTurn(state, owner, sourceCardId, targetInstanceId)
+    doTargetChoiceLendThisTurn(state, owner, sourceCardId, targetInstanceId, ctx.paidWithSoulCore)
 }
 
 function doTargetChoiceLendThisTurn(
@@ -441,8 +444,9 @@ function doTargetChoiceLendThisTurn(
     owner: PlayerId,
     sourceCardId: string | undefined,
     targetInstanceId: string,
+    paidWithSoulCore?: boolean,
 ): void {
-    const virtual = pushVirtualSource(state, owner, sourceCardId)
+    const virtual = pushVirtualSource(state, owner, sourceCardId, "turn", paidWithSoulCore)
     if (!virtual) return
     virtual.lentChoiceInstanceId = targetInstanceId
     const targetInst =
@@ -457,7 +461,7 @@ function doTargetChoiceLendThisTurn(
 // 「このゲームの間」版（GX05・GX20）。積む先が gameVirtualInstances になるだけで、どこでも消さない
 const lendSelfThisGameHandler: ActionHandler<"lendSelfThisGame"> = (ctx) => {
     const { state, owner, sourceCardId } = ctx
-    if (!pushVirtualSource(state, owner, sourceCardId, "game")) return
+    if (!pushVirtualSource(state, owner, sourceCardId, "game", ctx.paidWithSoulCore)) return
     log(state, `${getCard(sourceCardId!).name}：このゲームの間、自分の仮想発生源としてこの効果を貸し出した。`)
 }
 
@@ -466,7 +470,7 @@ const lendSelfThisGameHandler: ActionHandler<"lendSelfThisGame"> = (ctx) => {
 // これらのカードはいずれもフラッシュ限定なのでバトル中にしか撃てない
 const lendSelfThisBattleHandler: ActionHandler<"lendSelfThisBattle"> = (ctx) => {
     const { state, owner, sourceCardId } = ctx
-    const virtual = pushVirtualSource(state, owner, sourceCardId, "battle")
+    const virtual = pushVirtualSource(state, owner, sourceCardId, "battle", ctx.paidWithSoulCore)
     if (!virtual) return
     // 同じマジックの直前の効果でBP増加した1体を写しておく（「そのスピリットが〜したとき」の限定に使う。
     // kind:"battleWon" の winnerIsLentBuffTarget が読む。BS07ニードルショット）
