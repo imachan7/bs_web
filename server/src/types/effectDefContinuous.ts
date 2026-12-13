@@ -234,10 +234,17 @@ export type EffectDefContinuous =
           blockerMaxBp?: number
           firstAttackOnly?: boolean
           includeUltimate?: true // ブロック義務がアルティメットにも掛かる（【真・激突】。B4 の【激突】と違い除かない。BS25-052）
+          shinGekitotsu?: true // 真・激突の付与（BS31-004-1 の指定が付く。timedContent の同名の印と同じ意味）
           kinds?: ("spirit" | "ultimate")[]
           combinedBraveColors?: Color[] // 合体ブレイヴのいずれかがこの色を持つアタッカーにだけ付与（BS29-003。`triggered`・`fieldEvent` と同軸）
           phase?: Phase
           turn?: "own" | "opponent"
+      }
+    | {
+          id: string
+          kind: "blockerDesignateGrant" // 自分のスピリットが真・激突／連刃を発揮するとき、相手がブロックするスピリット/アルティメットを指定できる（疲労状態も可。BS31-004-1）。指定の選択待ちはブロック宣言に入る直前に GameEngine が立てる
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
           id: string

@@ -618,7 +618,8 @@
     ],
     "includeUltimate": true,
     "phase": "attack",
-    "turn": "own"
+    "turn": "own",
+    "shinGekitotsu": true
    }
   ]
  },

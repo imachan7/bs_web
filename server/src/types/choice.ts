@@ -284,6 +284,14 @@ export interface PendingChoice {
         blockerPid: PlayerId
         firstBlockerInstanceId: string
     }
+    blockerDesignate?: {
+        // BS31-004-1：アタック側が相手のブロッカーを指定する待ち。**action は解決しない**。
+        // optional＝「指定しない」を選べる。連刃で1体目を選んだら、候補が残る限り2体目の待ちを続けて立てる
+        defenderPid: PlayerId
+        count: number // 指定する体数（真・激突1・連刃2）
+        pickedIds: string[] // すでに選んだ指定個体
+        sourceInstanceId: string // 付与の発生源（2体目の候補を同じ耐性判定で絞るため）
+    }
     blockExhaustPick?: {
         // 制約 blockExhaustSpirit：ブロック宣言のコストとして、ブロックする側が疲労させる自分のスピリットを選ぶ待ち。
         // **action は解決しない**。選ばれたら疲労させて宣言の続き（continueBlockDeclaration）へ進む
