@@ -1981,7 +1981,7 @@ const SCENES = [
       await sleep(1200)
       const placed = c.A.querySelector('#my-spirits .card[data-card-id="SD06-005"]')
       if (!placed) throw new Error("召喚できていない")
-      if (!placed.querySelector(".cores .soul-core-inline, img.soul-core-inline")) throw new Error("召喚したスピリットにソウルコアが置かれていない")
+      if (!placed.querySelector(".soul-core-badge")) throw new Error("召喚したスピリットにソウルコアが置かれていない")
       c.notes.push(`満額で札が残る・入れ替わる・置くコアに使って召喚 OK（${onField ? "場のカードのソウルコア" : "リザーブのソウルコア"}）：${placed.querySelector(".cores")?.textContent ?? ""}`)
     },
   },

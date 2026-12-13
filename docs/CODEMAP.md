@@ -2359,7 +2359,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `installPayStages`（fn）
 - `initStagedPay`（fn）：すべての手動支払いを支払いシート（pay-sheet）で開くための初期化
 - `reservePayableNow`（fn）：初期描画（mat.ts / infoPanels.ts）と部分更新（updatePayUi）で共有するリザーブの支払い可否判定
-- `soulCoreSelectableOn`（fn）：支払い元のソウルコアが、この段で札として選んでよい状態か（§8.4：選べるときだけ表示する）
+- `soulCoreSelectableOn`（fn）：支払い元のソウルコアが、この段で札として選んでよい状態か（§8.4：選べるときだけ表示する）。
 - `effectSummonSheet`（fn）：効果による召喚・配置の支払いを2段の画面で開く。②の置く数は index 番目から始める
 - `openEffectSummonPay`（fn）
 - `openEffectSummonScreen`（fn）：効果による召喚・配置で置く数を聞かれたら、−／＋ だけの画面でなく、手札からの召喚と同じ支払いの画面で開く
