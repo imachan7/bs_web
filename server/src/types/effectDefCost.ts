@@ -303,11 +303,12 @@ export type EffectDefCost =
           levels: number[] | null
           colorFilter?: Color // scope省略時にこの色のマジックのみ無償化（scope指定時は色不問なので省略する）
           hasBurst?: true // 指定時は【バースト】効果を持つマジックカードだけ無償化する
-          scope?: "allMagicHandAndTegamoto" // 色を問わず、持ち主の手札/手元(tegamoto)のマジックカードすべてを無償化
+          scope?: "allMagicHandAndTegamoto" | "allMagicHand" // 色を問わず、持ち主の手札/手元(tegamoto)または手札のみのマジックカードを無償化
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-          condition?: "selfInBattle" // 指定時、発生源自身が現在のバトルの当事者であるときのみ有効
+          condition?: "selfInBattle" | { selfHasSoulCore: true } // 指定時、条件を満たすときのみ有効
           whileCombined?: true
           oncePerBattle?: true // 指定時、この発生源が無償化できるのは1バトルにつきマジック1枚だけ
+          oncePerStep?: true // 指定時、この発生源が無償化できるのは1ステップにつきマジック1枚だけ（Q5344）
       }
     | {
           id: string

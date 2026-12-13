@@ -451,6 +451,7 @@ export interface GameView {
     lifeLostThisTurn?: Partial<Record<PlayerId, true>> // GameState と同じ（公開情報）
     spiritVanishedThisTurn?: Partial<Record<PlayerId, true>> // GameState と同じ（公開情報）
     magicIdsUsedThisTurn?: Partial<Record<PlayerId, string[]>> // GameState と同じ（公開情報）
+    oncePerStepMagicFreeUsed?: string[] // GameState と同じ（公開情報）
     oppSpiritRemovedByEffectThisTurn?: Partial<Record<PlayerId, string[]>> // GameState と同じ（公開情報。AuraCondition.ownEffectVanishedOpponentSpirit が読む）
     ownSpiritDestroyedByOwnEffectColors?: Partial<Record<PlayerId, Color[]>> // GameState と同じ（公開情報。手札のコスト注記の計算に使う）
     selfSummonCostUsedNames?: Partial<Record<PlayerId, string[]>> // GameState と同じ

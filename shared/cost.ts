@@ -437,8 +437,9 @@ export function hasMagicFreeGrant(
     pid: PlayerId,
     cardData: CardData,
     requireTegamotoScope = false,
+    fromHandOnly = !requireTegamotoScope,
 ): boolean {
-    return findMagicFreeGrantSource(board, pid, cardData, requireTegamotoScope) !== null
+    return findMagicFreeGrantSource(board, pid, cardData, requireTegamotoScope, fromHandOnly) !== null
 }
 
 // hasMagicFreeGrant の実体。無償化を成立させている**発生源のinstanceId**を返す（無ければ null）。
@@ -449,6 +450,7 @@ export function findMagicFreeGrantSource(
     pid: PlayerId,
     cardData: CardData,
     requireTegamotoScope = false,
+    fromHandOnly = !requireTegamotoScope,
 ): string | null {
     const sources = [...battlers(board.players[pid]), ...board.players[pid].field.nexuses]
     for (const source of sources) {
@@ -460,11 +462,18 @@ export function findMagicFreeGrantSource(
             if (effect.oncePerBattle && board.battle?.oncePerBattleMagicFreeUsed?.includes(source.instanceId)) {
                 continue
             }
-            const isAllScope = effect.scope === "allMagicHandAndTegamoto"
+            // oncePerStep（BS31-X05 戦国姫 那由多、Q5344）：このステップで既に1枚使っていれば、もう無償にしない
+            if (effect.oncePerStep && board.oncePerStepMagicFreeUsed?.includes(source.instanceId)) {
+                continue
+            }
+            const isAllHandAndTegamoto = effect.scope === "allMagicHandAndTegamoto"
+            const isAllHand = effect.scope === "allMagicHand"
+            if (isAllHand && !fromHandOnly) continue
+            const isAllScope = isAllHandAndTegamoto || isAllHand
             // scope と colorFilter の両方を持つ発生源（BS09-X39 アンブロシウス＝「黄のマジックすべて」）は、手札・手元の両方で色を見る
             if (isAllScope && effect.colorFilter !== undefined && !cardHasColor(cardData, effect.colorFilter)) continue
             if (requireTegamotoScope) {
-                if (!isAllScope) continue
+                if (!isAllHandAndTegamoto) continue
             } else if (!isAllScope) {
                 if (effect.colorFilter === undefined || !cardHasColor(cardData, effect.colorFilter)) continue
                 // BS15共通器：hasBurst（BS15-044天使サクエルLv2-3）
@@ -1010,7 +1019,7 @@ export function effectiveCost(
     if (
         !ignoreFreeGrant &&
         cardData.type === "magic" &&
-        hasMagicFreeGrant(board, pid, cardData) &&
+        hasMagicFreeGrant(board, pid, cardData, !fromHand, fromHand && origin === undefined) &&
         !hasMagicRestriction(board, pid, "noFreeCastOpponent")
     ) {
         return 0
