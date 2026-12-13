@@ -22,7 +22,7 @@ import { effectiveCost } from "../cost"
 import { combineOwnBraveCandidates } from "../summon"
 import { summonVoidToll } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
-import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, costExhaustLocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
+import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, cantBounceActive, costExhaustLocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
 import { hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
 import { instanceSymbolCount } from "./symbols"
@@ -326,11 +326,11 @@ export function braveCombineOntoSelfCandidates(board: Board, pid: PlayerId, self
 
 // 起動能力の「〜することで」の後半を解決できるか（COST_MODEL §1。2026-10-16 ユーザー確認：できないなら起動できない）。
 // サーバーとクライアントの両方が同じ関数を呼ぶ。判定するのは destroy・pay の cost（疲労・バースト破棄）・スピリットに置く timedEffect・手札への付与だけ。ほかの action は常に true
-export function activatedActionResolvable(board: Board, pid: PlayerId, source: CardInstance, action: EffectAction): boolean {
+export function activatedActionResolvable(board: Board, pid: PlayerId, source: CardInstance, action: EffectAction, excludedId?: string): boolean {
     // 「その後」で続く文も、ことで の後半としてすべて解決できなければならない（COST_MODEL）。if の中は条件しだいなので見ない。
     // sequence の中の pay は「払えなければそこだけ不発」で前の文は解決する（ウィンガルのランサー）ので、払えるかを見ない＝最上位の pay だけが起動可否を決める
-    if (action.type === "sequence") return action.actions.every((a) => a.type === "pay" || activatedActionResolvable(board, pid, source, a))
-    if (action.type === "pay") return activatedPayResolvable(board, pid, source, action)
+    if (action.type === "sequence") return action.actions.every((a) => a.type === "pay" || activatedActionResolvable(board, pid, source, a, excludedId))
+    if (action.type === "pay") return activatedPayResolvable(board, pid, source, action, excludedId)
     // 対象を見てからやめられる手札からの召喚の候補があるか。起動ボタンは候補が無くても出す（押すと不発で「ターンに1回」は戻る。2026-11-13 ユーザー確認）。
     // activatableAbility の判定には使わず、不発の起動を繰り返さないよう CPU だけが見る（#497）
     // ponytail: 候補の絞り込みは keywordFilter と payCost だけ見る（cancelable を使うのは帝竜騎の6枚だけ）。ほかの絞り込みと併せるカードが出たら server/src/logic/summon.ts の summonFromHandFreeCandidateMatches を共有層へ移す
@@ -356,6 +356,10 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
         const srcCard = card(source.cardId)
         const bounce: EffectAttempt = { op: "bounce", scope: "targeted", actorPid: pid, sourceType: srcCard.type, sourceColors: srcCard.colors, probing: true }
         return board.players[oppPid].field.spirits.filter((s) => !isWaiting(s) && matchesTarget(board, oppPid, s, returnFilter, source.instanceId) && boardResistanceAgainst(board, oppPid, s, bounce) === null).length >= action.count
+    }
+    // 自分のスピリットを回復する単純な形だけ（filter・kinds・all・target 付きは従来どおり true）
+    if (action.type === "refresh" && action.target === undefined && typeof action.count === "number" && !action.all && action.filter === undefined && action.anySide !== true && action.countCounter === undefined && !action.eventTargetOnly) {
+        return board.players[pid].field.spirits.filter((s) => !isWaiting(s) && s.instanceId !== excludedId).length >= action.count
     }
     if (action.type !== "destroy" || action.nexus !== undefined || action.side === "own" || action.anySide || action.all || action.countCounter || action.countPerOpponentTrashMagicColors) return true
     const filter = { ...(action.filter ?? {}) } as unknown as NonNullable<Parameters<typeof matchesTarget>[3]>
@@ -400,7 +404,7 @@ function timedTargetsExist(board: Board, pid: PlayerId, source: CardInstance, ac
 
 // pay の cost を払えるか（疲労させる自分のスピリット・バーストの破棄だけ。ほかの cost は払える扱い）と、then を解決できるか。
 // サーバーの canPayResolve（server/src/logic/actions/pay.ts）と同じ答えになる範囲だけを共有層に写している
-function activatedPayResolvable(board: Board, pid: PlayerId, source: CardInstance, action: Extract<EffectAction, { type: "pay" }>): boolean {
+function activatedPayResolvable(board: Board, pid: PlayerId, source: CardInstance, action: Extract<EffectAction, { type: "pay" }>, excludedId?: string): boolean {
     const c = action.cost
     if (c.type === "exhaust" && c.target !== "self" && c.side === "own" && !c.nexusOnly && typeof c.count === "number") {
         const filter = (c.filter ?? {}) as unknown as NonNullable<Parameters<typeof matchesTarget>[3]>
@@ -409,7 +413,12 @@ function activatedPayResolvable(board: Board, pid: PlayerId, source: CardInstanc
     }
     if (c.type === "discard" && c.from === "burst" && c.side === "own" && !board.players[pid].burstSet) return false
     if (c.type === "discard" && c.from === "hand" && c.side === "own" && typeof c.count === "number" && (board.players[pid].hand?.length ?? c.count) < c.count) return false
-    return action.costOnly === true || activatedActionResolvable(board, pid, source, action.then)
+    let nextExcludedId = excludedId
+    if (c.type === "return" && c.to === "hand" && c.target === "self") {
+        if (cantBounceActive(board, pid, source, "hand", true)) return false
+        nextExcludedId = source.instanceId
+    }
+    return action.costOnly === true || activatedActionResolvable(board, pid, source, action.then, nextExcludedId)
 }
 
 function activatableAbilityOf(

@@ -25,7 +25,7 @@ import type {
     PlayerId,
     ResolvedTargetFilter,
 } from "../type"
-import { instLevels, battlers, fieldCandidates } from "../../../shared/rules"
+import { instLevels, battlers, fieldCandidates, ownFieldOnlySymbolColor } from "../../../shared/rules"
 import { CARD_DB, currentLevel, findNexus, findSpirit, getCard, log, instMinLevelCores, noteMissedPayAsk, opponentOf, suspend, findBattler } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
@@ -787,7 +787,9 @@ export function coreStepBonusFor(state: GameState, pid: PlayerId): number {
                                   (s) => matchesFamilyFilter(state, pid, s, cond.ownFamilyCountAtLeast.family),
                                   getCard(inst.cardId).type,
                               ) >= cond.ownFamilyCountAtLeast.count
-                            : true
+                            : "ownFieldOnlySymbolColor" in cond
+                              ? ownFieldOnlySymbolColor(state, pid, cond.ownFieldOnlySymbolColor)
+                              : true
                 if (!ok) continue
             }
             noteCoverage(effect, "coreStepBonus")

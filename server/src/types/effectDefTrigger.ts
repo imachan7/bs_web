@@ -346,6 +346,7 @@ export type EffectDefTrigger =
               | { ownBurstSet: boolean } // false 指定時はしていない間だけ
               | { lifeReducedAtLeast: number } // Q22606：1度の減少数で見る
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（BS31-CP01-1。集める時点で判定し、列の解決中に移っても集めた分は発揮する＝triggered 側と同じ）
+              | { ownCoresTotalAtLeast: number } // 自分のフィールド/リザーブ/トラッシュのコア合計（ソウルコアも含む。集める時点で判定。BS32-XX01-2）
           repeatPerCount?: boolean // ownFunsaiMilled | opponentHandAdded | opponentCorePlaced | opponentLifeCoreFromVoid | ownUTriggerHit（ヒットした札の数）用。実カウント数ぶんアクションを繰り返す
           countMode?: "cores" | "funsaiSpirits" // ownSpiritCoresRemovedByOpponent 限定。repeatPerCount の回数を「取り除かれたコア数」にする
           // "funsaiSpirits"：event: "ownFunsaiMilled" 限定。回数を直前の【粉砕】で破棄したスピリット枚数にする

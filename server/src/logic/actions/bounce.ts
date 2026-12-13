@@ -1011,8 +1011,12 @@ const returnToBurstHandler: ActionHandler<"returnToBurst"> = (ctx, action) => {
         log(state, `${sourceName}：バーストとしてセットするスピリットがいなかった。`)
         return
     }
-    if (targetInstanceId === undefined && candidates.length >= 2 && state.interactiveTargets) {
-        requestChoice(state, owner, `${sourceName}：バーストとしてセットするスピリットを選んでください`, candidates.map((s) => s.instanceId), false, action, self, "target")
+    if (targetInstanceId === undefined && state.interactiveTargets && (action.optional === true || candidates.length >= 2)) {
+        if (action.optional === true) {
+            requestUpToChoice(state, owner, `${sourceName}：バーストとしてセットするスピリットを選んでください`, candidates.map((s) => s.instanceId), action, self)
+        } else {
+            requestChoice(state, owner, `${sourceName}：バーストとしてセットするスピリットを選んでください`, candidates.map((s) => s.instanceId), false, action, self, "target")
+        }
         return
     }
     markBounce(state, owner, picked, "burst", sourceName)

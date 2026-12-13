@@ -3,7 +3,7 @@
 // 「〜されない」は対象に取られることを防がない（10-30 の一般則）ので、戻す入口（markBounce）がここを聞く。
 // 「手札に戻らない」はデッキへ戻すことを止めない（toDeck 付きの耐性だけデッキも止める）。誰の効果かは解決中の効果の記録（currentEffectSource）で見る
 import { entryActive } from "../../../shared/rules/effectStop"
-import { effectSources, hasBounceImmunity, matchesTarget } from "../../../shared/rules"
+import { cantBounceActive, effectSources, hasBounceImmunity } from "../../../shared/rules"
 import { effectActiveAtLevel } from "../../../shared/rules/level"
 import { noteCoverage } from "../../../shared/coverage"
 import { trashUnderCards } from "./zones/underCards"
@@ -25,29 +25,6 @@ export function bounceDenial(state: GameState, ownerPid: PlayerId, target: CardI
         return to === "hand" ? "相手の効果では手札に戻らない" : "相手の効果では手札/デッキに戻らない"
     }
     return null
-}
-
-// globalConstraint cantBounce。発生源の持ち主基準の phase/turn を見るので hasGlobalConstraint ではなく専用に走査する
-function cantBounceActive(state: GameState, ownerPid: PlayerId, target: CardInstance, to: "hand" | "deck", byEffect: boolean): boolean {
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        for (const source of effectSources(state, pid)) {
-            const level = currentLevel(source).level
-            for (const effect of getCard(source.cardId).effects) {
-                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "cantBounce") continue
-                const c = effect.constraint
-                if (!entryActive(state, pid, source, effect, level)) continue
-                if (effect.phase !== undefined && state.phase !== effect.phase) continue
-                if (effect.turn === "own" && pid !== state.turnPlayer) continue
-                if (effect.turn === "opponent" && pid === state.turnPlayer) continue
-                if (c.by === "effect" && !byEffect) continue
-                if (!(c.to ?? ["hand"]).includes(to)) continue
-                if (c.target && !matchesTarget(state, ownerPid, target, c.target)) continue
-                noteCoverage(effect, "globalConstraint")
-                return true
-            }
-        }
-    }
-    return false
 }
 
 // globalConstraint opponentBounceToDeckBottom（BS31-X04-3）：手札に戻る相手の

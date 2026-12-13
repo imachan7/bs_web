@@ -281,6 +281,9 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 s.players.p1.soulCore = { zone: "instance", instanceId: sourceInst.instanceId }
                 sourceInst.soulCoreOn = true
             }
+            // condition ownCoresTotalAtLeast（フィールド/リザーブ/トラッシュのコア合計。BS32-XX01-2）は、足りるだけリザーブに置く
+            const coresNeeded = (entry["condition"] as { ownCoresTotalAtLeast?: number } | undefined)?.ownCoresTotalAtLeast
+            if (coresNeeded !== undefined) s.players.p1.reserve = Math.max(s.players.p1.reserve, coresNeeded)
             // 「回復する」効果は発生源が疲労していないと盤面が動かない（BSC16-021-3）
             if (sourceInst && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) sourceInst.isRested = true
             // ソウルコアの置き先そのものを回復させる形（paidDestination。BS32-067-2）は、
@@ -371,6 +374,9 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 ? { lifeReduced: 2 }
                 : event === "opponentSpiritExhaustedByOwnSpiritEffect"
                 ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
+                // causedByOwnEffect（自分の効果で疲労したとき。BS32-XX01-2）は、自分のスピリットの効果を原因に渡す
+                : entry["causedByOwnEffect"] !== undefined
+                  ? { causePid: "p1" as PlayerId, causeType: "spirit" as never }
                 // exhaustedBy（BS30-039-1【強襲】で疲労したとき）は疲労の原因を渡す
                 : entry["exhaustedBy"] !== undefined
                   ? { cause: entry["exhaustedBy"] as never }

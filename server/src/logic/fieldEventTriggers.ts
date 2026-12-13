@@ -13,7 +13,7 @@ import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, 
 import { battleBlockerIds } from "../type"
 import { selfHasSoulCore } from "../../../shared/rules/soulCore"
 import { currentLevel, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
-import { countSpiritsWeighted, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
+import { countSpiritsWeighted, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, ownCoresTotal, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
 import { findSpiritAny, requestActivationConfirm, resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
@@ -736,6 +736,8 @@ export function fireFieldEventTriggers(
                 } else if ("selfHasSoulCore" in effect.condition) {
                     // BS31-CP01-1：発生源自身に[ソウルコア]が置かれている間だけ。集める時点で判定する
                     if (!selfHasSoulCore(state, inst)) continue
+                } else if ("ownCoresTotalAtLeast" in effect.condition) {
+                    if (ownCoresTotal(state, pid) < effect.condition.ownCoresTotalAtLeast) continue
                 }
             }
             // repeatPerCount（バラン・バラン「置かれるたび」）: 実破棄枚数ぶんアクションを繰り返す。
@@ -895,7 +897,7 @@ export function fireFieldEventTriggers(
     // 「ターンに1回」を、集める時点ではなく発揮する時点で記録するか（同名で1回の効果と、同時破壊の列の項目）
     const claimsAtResolve = (e: Extract<PoolItem, { extra?: undefined }>): boolean => e.effect.onceScope === "name" || (e.effect.oncePerTurn === true && (e.groupOnce !== undefined || eventInfo?.claimOnceAtResolve === true))
     // 疲労した本人を「その誘発のまとまりの体」として渡す（同時疲労の束は derivedSettle が mergeKey で束ねるとき広げる）
-    const bindInfo = event === "ownSpiritExhausted" && selfOverride !== undefined && eventInfo?.eventTargetIds === undefined
+    const bindInfo = (event === "ownSpiritExhausted" || event === "anySpiritExhausted") && selfOverride !== undefined && eventInfo?.eventTargetIds === undefined
         ? { ...eventInfo, eventTargetIds: [selfOverride.inst.instanceId] }
         : eventInfo
     // 支払いの印は出来事の引数に加え、貸与した仮想発生源に写した分も運ぶ（BS31-105-1。
