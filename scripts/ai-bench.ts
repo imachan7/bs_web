@@ -6,7 +6,7 @@ import { runTurnStart } from "../server/src/logic/PhaseManager"
 import type { Color, DeckSpec, GameState, PlayerId } from "../server/src/type"
 import { pumpAiSync } from "../server/src/ai/runner"
 import { magicTags } from "../server/src/ai/moveTags"
-import { BLOCK_POLICY, BURST_POLICY, CANDIDATE_POLICY, DEFAULT_POLICY, OLD_POLICY, PLAN_POLICY, type AiPolicy } from "../server/src/ai/policy"
+import { BLOCK_POLICY, BURST_POLICY, CANDIDATE_POLICY, DEFAULT_POLICY, LEVEL_POLICY, OLD_POLICY, PLAN_POLICY, type AiPolicy } from "../server/src/ai/policy"
 import { LOOKAHEAD_KINDS, LOOKAHEAD_MARGIN, LOOKAHEAD_BUDGET_MS, setLookaheadTrace, type OverrideTrace } from "../server/src/ai/lookahead"
 import { appendFileSync, writeFileSync } from "node:fs"
 import { enumerateLegalMoves } from "../server/src/ai/legalMoves"
@@ -31,13 +31,15 @@ const KIFU = args.includes("--kifu") ? new KifuSet(args[args.indexOf("--kifu") +
 // どのデッキも p1 側・p2 側を K 回ずつ持ち、毎回同じ組み合わせになる。N は1組あたりの局数
 type Matchup = { a: DeckSpec; b: DeckSpec; label: string }
 function matchups(): Matchup[] {
-    if (!args.includes("--decks") || args[args.indexOf("--decks") + 1] !== "sd") {
+    const decksMode = args.includes("--decks") ? args[args.indexOf("--decks") + 1] : undefined
+    if (decksMode !== "sd" && decksMode !== "ult") {
         const out: Matchup[] = []
         for (let i = 0; i < COLORS.length; i++) for (let j = i; j < COLORS.length; j++) out.push({ a: COLORS[i]!, b: COLORS[j]!, label: `${COLORS[i]}-${COLORS[j]}` })
         return out
     }
-    // 初期の SD は効果のかみ合いが少ないので、SD10 以降と SJ13 だけを使う（2026-11-20 ユーザー指示）
-    const keys = Object.keys(DECK_RECIPES).filter((key) => /^(SD1\d|SJ13)\b/.test(DECK_RECIPES[key]!.label))
+    // 初期の SD は効果のかみ合いが少ないので、SD10 以降と SJ13 だけを使う（2026-11-20 ユーザー指示）。--decks ult は SD19〜SD28
+    const pattern = decksMode === "ult" ? /^(SD19|SD2\d)\b/ : /^(SD1\d|SJ13)\b/
+    const keys = Object.keys(DECK_RECIPES).filter((key) => pattern.test(DECK_RECIPES[key]!.label))
     let seed = 20261120
     const rnd = (): number => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32)
     for (let i = keys.length - 1; i > 0; i--) {
@@ -51,8 +53,24 @@ function matchups(): Matchup[] {
 }
 const MATCHUPS = matchups()
 
-// 旧側（基準）は本番の既定 DEFAULT_POLICY。BS_AI_OLD=stage1／burst／plan／block で過去の版と比べる
-const OLD_SIDE: AiPolicy = ({ stage1: OLD_POLICY, burst: BURST_POLICY, plan: PLAN_POLICY, block: BLOCK_POLICY } as Record<string, AiPolicy>)[process.env.BS_AI_OLD ?? ""] ?? DEFAULT_POLICY
+// 旧側（基準）は本番の既定 DEFAULT_POLICY。BS_AI_OLD=stage1／burst／plan／block／level／main で過去の版と比べる
+const LEGACY_MAIN_POLICY: AiPolicy = {
+    pick: (view, me, moves) =>
+        LEVEL_POLICY.pick(
+            view,
+            me,
+            moves.filter((m) => {
+                if (m.action.type === "combineBrave" || m.action.type === "awaken") return false
+                if (m.action.type === "castMagic" && m.action.fromTegamoto) return false
+                if (m.action.type === "summon") {
+                    const cid = view.players[me].hand?.[m.action.handIndex]
+                    if (cid && getCard(cid).type === "ultimate") return false
+                }
+                return true
+            }),
+        ),
+}
+const OLD_SIDE: AiPolicy = ({ stage1: OLD_POLICY, burst: BURST_POLICY, plan: PLAN_POLICY, block: BLOCK_POLICY, level: LEVEL_POLICY, main: LEGACY_MAIN_POLICY } as Record<string, AiPolicy>)[process.env.BS_AI_OLD ?? ""] ?? DEFAULT_POLICY
 // 新（CANDIDATE_POLICY）対 旧（基準）。先後を入れ替えて同数回し、色の偏りと先手有利を消す。
 // 引き分け＝手数上限・詰まり・例外で決着しなかった局
 function vsOld(): void {
