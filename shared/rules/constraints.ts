@@ -1624,6 +1624,35 @@ export function timedFlashLocked(board: Board, pid: PlayerId, fromHand = false):
     return timedContentsFor(board, pid, fromHand).some((c) => c.type === "battleLock" && c.lock === "flash") || battleLockedByConstraint(board, pid, "flash", undefined, fromHand)
 }
 
+// globalConstraint "burstMagicBanByOwnNexusCost"（BS32-052-2）：holderPid の相手の発生源が有効な間、
+// 禁止されるコストの集合（発生源の持ち主のフィールドのネクサスの今のコスト。疲労状態も数え、
+// 多色ネクサスでも集合なので二重に数えない）。読み手は burstActivationForbidden と magicColorBanned の2つ。
+// fromHand はマジック側だけ（手札のカードが相手の効果を受けない状態では、その発生源の禁止を受けない。
+// magicOnlyOwnFieldSymbolColors の枝と同じ扱い）
+function burstMagicBannedCosts(
+    board: Board,
+    holderPid: PlayerId,
+    fromHand = false,
+): { costs: Set<number>; effects: Extract<EffectDef, { kind: "globalConstraint" }>[] } {
+    const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
+    const costs = new Set<number>()
+    const effects: Extract<EffectDef, { kind: "globalConstraint" }>[] = []
+    for (const source of effectSources(board, opp)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "burstMagicBanByOwnNexusCost") continue
+            if (!entryActive(board, opp, source, effect, level)) continue
+            if (!globalConstraintWindowOpen(board, effect, opp)) continue
+            if (handIgnoresBan(board, holderPid, fromHand, opp, card(source.cardId).type)) continue
+            effects.push(effect)
+            for (const nexus of board.players[opp].field.nexuses) {
+                for (const c of instAllCosts(nexus)) costs.add(c)
+            }
+        }
+    }
+    return { costs, effects }
+}
+
 // 期間つき効果で、このマジックの色が使用禁止か（cantUseMagicForPid。手札・手元・トラッシュなど使用元は問わない）
 // 色・コストの禁止は使うたびに見る（ユーザー確認 2026-10-31）。cost は印刷コスト
 export function magicColorBanned(board: Board, pid: PlayerId, colors: Color[], cost?: number, fromHand = false): boolean {
@@ -1631,6 +1660,15 @@ export function magicColorBanned(board: Board, pid: PlayerId, colors: Color[], c
     // globalConstraint "magicOnlyOwnFieldSymbolColors"（BS19-112）：それぞれの自分のフィールドのシンボルと
     // 同じ色のマジックしか使えない。両陣営に効くので、ここから見た自分側（pid）のフィールドで判定する
     if (hasGlobalConstraint(board, "magicOnlyOwnFieldSymbolColors", (_e, srcPid, src) => !handIgnoresBan(board, pid, fromHand, srcPid, card(src.cardId).type)) && !colors.some((c) => ownFieldSymbolColors(board, pid).has(c))) return true
+    // globalConstraint "burstMagicBanByOwnNexusCost"（BS32-052-2）：相手のネクサスの今のコストと
+    // 同じ印刷コストのマジックカードは使用できない
+    if (cost !== undefined) {
+        const banned = burstMagicBannedCosts(board, pid, fromHand)
+        if (banned.costs.has(cost)) {
+            for (const effect of banned.effects) noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
     return timedPlayerRules(board, pid, fromHand).some((r) => {
         if (r.type !== "cantUseMagicForPid") return false
         if (Array.isArray(r.colors) && r.colors.some((c) => colors.includes(c))) return true
@@ -1665,6 +1703,15 @@ function globalConstraintWindowOpen(board: Board, effect: { phase?: string; turn
 export function burstActivationForbidden(board: Board, holderPid: PlayerId, event: FieldEvent, burstCardId?: string, destroyedBp?: number): boolean {
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     if (battleLockedByConstraint(board, holderPid, "burst", burstCardId)) return true
+    // globalConstraint "burstMagicBanByOwnNexusCost"（BS32-052-2）：相手のネクサスの今のコストと
+    // 同じ印刷コストのバーストは発動できない（burstCardId が渡されない呼び出しでは見ない）
+    if (burstCardId !== undefined) {
+        const banned = burstMagicBannedCosts(board, holderPid)
+        if (banned.costs.has(card(burstCardId).cost)) {
+            for (const effect of banned.effects) noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
     for (const source of effectSources(board, opp)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {

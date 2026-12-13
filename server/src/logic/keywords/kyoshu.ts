@@ -48,21 +48,23 @@ export function kyoshuUsedOf(state: GameState, self: CardInstance): number {
     return self.kyoshuUsed?.turn === state.turn ? self.kyoshuUsed.count : 0
 }
 
-// 【強襲】のコストを自分の疲労で払える回復状態の発生源（kind:"kyoshuSelfExhaustGrant"）。
-// phaseTurn の turn は発生源の持ち主から見る（P055 は両者のアタックステップで有効）
-export function kyoshuSelfExhaustSources(state: GameState, ownerPid: PlayerId): CardInstance[] {
-    const out: CardInstance[] = []
+// 【強襲】のコストの代替支払い（kind:"kyoshuAlternativePayGrant"）のうち今有効な付与。
+// phaseTurn の turn は発生源の持ち主から見る（P055 は両者のアタックステップ、BS32-051-2 は自分のアタックステップ）。
+// 代替 cost が今払えるかは pay.ts が canPayResolve（発生源を self として）で見る。ここでは有効かどうかだけ
+export function kyoshuAlternativePays(
+    state: GameState,
+    ownerPid: PlayerId,
+): { source: CardInstance; effect: Extract<ReturnType<typeof getCard>["effects"][number], { kind: "kyoshuAlternativePayGrant" }> }[] {
+    const out: ReturnType<typeof kyoshuAlternativePays> = []
     for (const source of battlers(state.players[ownerPid])) {
-        if (source.isRested) continue
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "kyoshuSelfExhaustGrant") continue
+            if (effect.kind !== "kyoshuAlternativePayGrant") continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
             const pt = effect.phaseTurn
             if (pt && (state.phase !== pt.phase || (pt.turn !== "both" && (pt.turn === "own") !== (state.turnPlayer === ownerPid)))) continue
-            noteCoverage(effect, "kyoshuSelfExhaustGrant")
-            out.push(source)
-            break
+            noteCoverage(effect, "kyoshuAlternativePayGrant")
+            out.push({ source, effect })
         }
     }
     return out

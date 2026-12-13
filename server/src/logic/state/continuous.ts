@@ -1055,26 +1055,30 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (!anySpirits.some((s) => instHasColor(s, color))) continue
                     }
                 }
-                if (effect.target === "self") {
+                // subjectFilter（BS32-053-1）：対象個体ごとの絞り込み。全 target 分岐をこの入口に通す。
+                // 欄が無い既存データは素通りする
+                const applyLevelAs = (subject: CardInstance, subjectPid: PlayerId): boolean => {
+                    if (effect.subjectFilter !== undefined && !matchesTarget(state, subjectPid, subject, effect.subjectFilter, source.instanceId)) return false
                     noteCoverage(effect, "levelAs")
+                    setLevelAs(subject, resolveTreatAs(effect.treatAs, subject))
+                    return true
+                }
+                if (effect.target === "self") {
                     // 合体中のブレイヴの「このスピリット」は合体スピリット：ブレイヴ側のLv表（braveLevels）とホストの両方に掛ける
                     const subjects = player.field.combinedBraves.includes(source) ? [source, ...hostsOf(player, source)] : [source]
-                    for (const subject of subjects) setLevelAs(subject, resolveTreatAs(effect.treatAs, subject))
+                    for (const subject of subjects) applyLevelAs(subject, pid)
                 } else if (effect.target === "ownNexusesAll") {
                     // nameContains指定時はカード名にこの文字列を含む自分のネクサスのみ（BS13-072未完成の古代戦艦：羅針盤Lv2）
                     for (const nexus of player.field.nexuses) {
                         if (effect.nameContains !== undefined && !cardNameContains(nexus, effect.nameContains)) continue
-                        noteCoverage(effect, "levelAs")
-                        setLevelAs(nexus, resolveTreatAs(effect.treatAs, nexus))
+                        applyLevelAs(nexus, pid)
                     }
                 } else if (effect.target === "opponentNexusesAll") {
                     // 発生源の持ち主の相手の全ネクサス（ウッド・ゴレム）。
                     // effectsOnly 指定時は**効果の発揮判定にだけ効く**置き換えなので、
                     // 表示や「Lv1のネクサスを破壊する」の判定には当たらない（displayLevel が無視する）
                     for (const nexus of state.players[opponentOf(pid)].field.nexuses) {
-                        noteCoverage(effect, "levelAs")
-                        setLevelAs(nexus, resolveTreatAs(effect.treatAs, nexus))
-                        if (effect.effectsOnly) nexus.levelAsEffectsOnly = true
+                        if (applyLevelAs(nexus, opponentOf(pid)) && effect.effectsOnly) nexus.levelAsEffectsOnly = true
                     }
                 } else if (effect.target === "ownSpiritsAll") {
                     // 発生源の持ち主のスピリットすべて（修飾なし。BS10-056蒼天大聖モンゴクウ）。
@@ -1088,8 +1092,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         ) {
                             continue
                         }
-                        noteCoverage(effect, "levelAs")
-                        setLevelAs(spirit, resolveTreatAs(effect.treatAs, spirit))
+                        applyLevelAs(spirit, pid)
                     }
                 } else if (effect.target === "ownSpiritsByKeyword") {
                     // キーワード判定はカード静的のみ（getCard(s.cardId).effectsにkind"keyword"かつ
@@ -1107,8 +1110,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             getCard(spirit.cardId).effects.some((e) => e.kind === "keyword" && e.outsideFieldOnly !== true && e.keyword === effect.keywordFilter) ||
                             (effect.keywordFilter !== undefined && LABELED_KEYWORDS.has(effect.keywordFilter) && spiritHasLabeledKeyword(state, pid, spirit, effect.keywordFilter))
                         if (!hasStaticKeyword && !(effect.kinds !== undefined && effect.keywordFilter !== undefined && spiritHasKeyword(state, pid, spirit, effect.keywordFilter))) continue
-                        noteCoverage(effect, "levelAs")
-                        setLevelAs(spirit, resolveTreatAs(effect.treatAs, spirit))
+                        applyLevelAs(spirit, pid)
                     }
                 } else if (effect.target === "ownSpiritsByFamily") {
                     // マッスルチャージ：familyFilterの系統（配列＝OR）を持つ持ち主のスピリットすべてを
@@ -1122,8 +1124,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
                         if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                         if (effect.nameExcludes !== undefined && effect.nameExcludes.some((n) => cardNameIs(spirit, n))) continue
-                        noteCoverage(effect, "levelAs")
-                        setLevelAs(spirit, resolveTreatAs(effect.treatAs, spirit))
+                        applyLevelAs(spirit, pid)
                     }
                 } else if (effect.target === "ownSpiritsVanilla") {
                     // カードに効果の記述を持たない（バニラ）持ち主のスピリットすべて（サファイアの城壁）。
@@ -1131,14 +1132,12 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     for (const spirit of player.field.spirits) {
                         if (!instIsVanilla(spirit)) continue
                         if (effect.summonedThisTurnOnly && spirit.summonedTurn !== state.turn) continue
-                        noteCoverage(effect, "levelAs")
-                        setLevelAs(spirit, resolveTreatAs(effect.treatAs, spirit))
+                        applyLevelAs(spirit, pid)
                     }
                 } else if (effect.target === "opponentSpiritsAll") {
                     // 発生源の持ち主の相手のスピリットすべて（BS03フォーカード／BS04ジャッジメントライツ）
                     for (const spirit of state.players[opponentOf(pid)].field.spirits) {
-                        noteCoverage(effect, "levelAs")
-                        setLevelAs(spirit, resolveTreatAs(effect.treatAs, spirit))
+                        applyLevelAs(spirit, opponentOf(pid))
                     }
                 } else if (effect.target === "opponentBlockersOfOwnKeyword") {
                     // SD02-005 天使ヘルヴィムLv2-3：**このキーワードを持つ自分のスピリット**を
@@ -1155,8 +1154,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                                 (sp) => sp.instanceId === battle.blockerInstanceId,
                             )
                             if (blocker) {
-                                noteCoverage(effect, "levelAs")
-                                setLevelAs(blocker, resolveTreatAs(effect.treatAs, blocker))
+                                applyLevelAs(blocker, opponentOf(pid))
                             }
                         }
                     }

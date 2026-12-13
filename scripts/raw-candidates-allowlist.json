@@ -9,7 +9,6 @@
     "actions/exhaustRefresh.ts:exhaustCore": "数える・条件を見る（待機中も場にいるので数える）",
     "actions/filter.ts:normalizeFilter": "数える・条件を見る（待機中も場にいるので数える）",
     "actions/pay.ts:CHECKERS": "コスト支払い・条件の判定（効果の対象ではない）",
-    "actions/pay.ts:payHandler": "コスト支払い・条件の判定（効果の対象ではない）",
     "actions/placeCores.ts:takeFromSource": "コスト支払い・条件の判定（効果の対象ではない）（コアの取り元を機械的に決める）",
     "burstNegate.ts:findBurstNegate": "ルール処理（ブロック・攻撃・継続効果・誘発の走査）で、効果の対象選択ではない",
     "counted.ts:countForTarget": "数える・条件を見る（待機中も場にいるので数える）",

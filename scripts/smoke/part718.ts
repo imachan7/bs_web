@@ -60,7 +60,13 @@ function resolveAll(t: ScenarioCtx, prefer: string[] = []): void {
         if (pc.kind === "target") {
             const hit = prefer.map((l) => t.id(l)).find((id) => pc.candidates.includes(id))
             t.act(side, { type: "resolveChoice", instanceId: hit ?? pc.candidates[0]! })
-        } else if (pc.kind === "option") t.act(side, { type: "resolveChoice", option: pc.options![0]! })
+        } else if (pc.kind === "option") {
+            // 強襲の支払い方（option 選択）：prefer にプリふじさんがあれば代替の文言を選ぶ
+            const opt = prefer.some((l) => l.includes("プリふじさん")) && pc.options!.includes("このスピリットを疲労させる")
+                ? "このスピリットを疲労させる"
+                : pc.options![0]!
+            t.act(side, { type: "resolveChoice", option: opt })
+        }
         else {
             const zone = pc.cardZone === "trash" ? t.state.players[pc.cardOwner!].trashCards : t.state.players[pc.cardOwner!].hand
             const idx = pc.cardIndices!.find((i) => prefer.includes(getCard(zone[i]!).name))

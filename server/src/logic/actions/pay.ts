@@ -19,8 +19,8 @@ import { canExhaustNexus, costPayPlan, payAutoPlan, refreshLevelAsOverrides } fr
 import { currentLevel } from "../GameState"
 import { burstTenshoUnpayable } from "../keywords/tensho"
 import { instMinLevelCores, suspend } from "../GameState"
-import { exhaustNexus, exhaustSpirit } from "../state/exhaust"
-import { kyoshuLimitOf, kyoshuSelfExhaustSources, kyoshuUsedOf } from "../keywords/kyoshu"
+import { exhaustNexus } from "../state/exhaust"
+import { kyoshuAlternativePays, kyoshuLimitOf, kyoshuUsedOf } from "../keywords/kyoshu"
 import { lifeLossAllowed } from "../lifeGate"
 import { canDiscardHand, effectiveBp, hasGlobalConstraint, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, battlers } from "../../../../shared/rules"
 import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
@@ -667,9 +667,19 @@ function moveCardsUnpayableReason(a: Extract<EffectAction, { type: "moveCards" }
 
 export const unpayableLine = (sourceName: string, reason: string): string => `${sourceName}：${reason}ため発動しなかった。`
 
-// 【強襲】のネクサス疲労のコストを、kyoshuSelfExhaustGrant（P055）の疲労で代わりに払えるか
-function kyoshuSelfPayable(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "pay" }>): boolean {
-    return action.limitByKeyword === "kyoshu" && action.cost.type === "exhaust" && action.cost.nexusOnly === true && kyoshuSelfExhaustSources(state, owner).length > 0
+// 【強襲】のネクサス疲労のコストか（代替支払い kyoshuAlternativePayGrant が効くのはこの形だけ）
+function isKyoshuNexusPay(action: Extract<EffectAction, { type: "pay" }>): boolean {
+    return action.limitByKeyword === "kyoshu" && action.cost.type === "exhaust" && action.cost.nexusOnly === true
+}
+
+// 代替支払いのうち今払えるもの（発生源を self として cost の成立を見る。
+// moveCards はトラッシュのネクサスカードの有無と手札を増やせない状態を、exhaust self は
+// 「効果では疲労しない」も含めて既存の判定が見る）
+function kyoshuPayableAlternatives(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "pay" }>) {
+    if (!isKyoshuNexusPay(action)) return []
+    return kyoshuAlternativePays(state, owner).filter(({ source, effect }) =>
+        canPayResolve(state, owner, source, effect.cost, instColors(source), getCard(source.cardId).type),
+    )
 }
 
 // then が払ったスピリットの値（合計コスト・色）を要るか（BS11-076 の budget.atLeast・X13-17-e3 の CardPick）
@@ -825,9 +835,23 @@ function judgePay(
     if (isReserveToll(c)) {
         const assist = effectCostDiscountNexus(state, owner, self?.cardId)
         if (costPayPlan(state, owner, Math.max(0, c.count - (assist?.amount ?? 0))) === null) return { cost: c, reason: UNPAYABLE_REASONS.removeCores ?? "コアが足りない" }
-    } else if (!kyoshuSelfPayable(state, owner, action)) {
+    } else if (isKyoshuNexusPay(action) && action.kyoshuPayVia !== undefined && action.kyoshuPayVia !== "nexus") {
+        // 支払い方を選んだ後の再判定（#1205 承認時の注意1）：選んだ代替が今も払えなければ不発。
+        // 強襲の回数はこの判定を通った後にだけ減らす（payHandler）
+        const via = action.kyoshuPayVia
+        const grant = kyoshuAlternativePays(state, owner).find(
+            ({ source, effect }) => source.instanceId === via.instanceId && effect.id === via.effectId,
+        )
+        if (!grant) return { cost: c, reason: "強襲の代替支払いが使えない" }
+        const altReason = unpayableReason(state, owner, grant.source, grant.effect.cost, instColors(grant.source), getCard(grant.source.cardId).type)
+        if (altReason !== null) return { cost: c, reason: altReason }
+    } else {
+        // 強襲は通常のネクサス疲労か代替支払いのどちらかが払えれば成立する。
+        // どちらも払えなければ通常 cost の理由で不発にする
         const costReason = unpayableReason(state, owner, self, c, srcColors, srcType)
-        if (costReason !== null) return { cost: c, reason: costReason }
+        if (costReason !== null && (action.kyoshuPayVia === "nexus" || kyoshuPayableAlternatives(state, owner, action).length === 0)) {
+            return { cost: c, reason: costReason }
+        }
     }
     // [ソウルコア]を動かして自身が消滅しても発揮はできる（ルールマニュアル Ver.17.0）。then が自身にだけ掛かるときは、掛ける相手がいなくなるので払えない
     if (!skipThen && self && soulCoreCostVanishesSelf(state, owner, self, c) && (action.then.type === "renjin" || ("target" in action.then && action.then.target === "self"))) {
@@ -1034,7 +1058,7 @@ function oncePayEffectId(cardIds: string[], action: Extract<EffectAction, { type
 const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     const { state, owner, self, srcColors, srcType, sourceName, sourceCardId } = ctx
     // 「そのスピリット」＝イベント対象は then にだけ渡す（cost は自分の場から払うもの）。確認で止まると ctx から落ちるので行動に持たせる
-    const kyoshuAlt = kyoshuSelfPayable(state, owner, action)
+    const kyoshuAlt = isKyoshuNexusPay(action)
     const paidMode = needsPaidSpirit(action.then)
     const destinationMode = needsPaidDestination(action.then)
     // 置き先を選ぶ再入では ctx.targetInstanceId が選んだ置き先なので、イベント対象と混ぜない
@@ -1082,7 +1106,18 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     const unpaidLine = (reason: string): string =>
         action.tax ? `${action.tax.source}：${reason}ため、${action.tax.target}の効果を発揮できなかった。` : unpayableLine(sourceName, reason)
     let cost = action.cost
-    const judge = () => judgePay(state, owner, self, action, srcColors, srcType, eventTargetId)
+    // 強襲の支払い方の選択結果（option 選択の答えは文言で来る。同じ文言が2つ並ぶときは先頭の付与で払う。
+    // どちらを選んでも支払いは1回分なので結果は同じ。#1205 承認時の注意1）
+    let kyoshuVia = action.kyoshuPayVia
+    if (kyoshuAlt && kyoshuVia === undefined && ctx.chosenOption !== undefined) {
+        if (ctx.chosenOption === "ネクサスを疲労させる") kyoshuVia = "nexus"
+        else {
+            const grant = kyoshuAlternativePays(state, owner).find(({ effect }) => effect.payLabel === ctx.chosenOption)
+            if (grant) kyoshuVia = { instanceId: grant.source.instanceId, effectId: grant.effect.id }
+        }
+    }
+    const judge = () =>
+        judgePay(state, owner, self, kyoshuVia === undefined ? action : { ...action, kyoshuPayVia: kyoshuVia }, srcColors, srcType, eventTargetId)
     // 聞く前に成立しないなら確認を出さずに不発（2026-10-02 ユーザー確認。COST_MODEL §10 の「払えなくても確認は出る」を改訂）。
     // confirmed は発動の確認を済ませた経路なので、ここでは不発にしても確認の後の不発として扱う
     if (state.interactiveTargets && !action.confirmed) {
@@ -1112,21 +1147,33 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     // [ソウルコア]を払う cost は支払いとして印を付ける（支払いでトラッシュへ送るときは soulCorePlaced を出さない。部品 G）
     cost = markSoulCorePayment(cost)
     let tollCovered = false
+    // 強襲の支払い方を決める。払える方法が複数あれば option 選択で聞き、答えは kyoshuPayVia で運ぶ。
+    // 非対話時は通常のネクサス疲労を優先し、払えなければ先頭の代替を使う。
+    // 代替を選んだら cost を代替 cost に差し替え、発生源（altSource）を self として解決する
+    let altSource: CardInstance | undefined
     if (kyoshuAlt) {
-        // 払い方の選択（ネクサスか、発生源自身か）。選び直しの再開では ctx.targetInstanceId に選んだ個体が入る
-        const selfs = kyoshuSelfExhaustSources(state, owner)
-        const nexuses = canExhaustNexus(state, owner) ? state.players[owner].field.nexuses.filter((n) => !n.isRested) : []
-        const all = [...nexuses, ...selfs]
-        let pick = all.find((i) => i.instanceId === ctx.targetInstanceId)
-        if (!pick && all.length > 1 && state.interactiveTargets) {
-            requestChoice(state, owner, `${sourceName}：【強襲】のコストとして疲労させるカードを選んでください`, all.map((i) => i.instanceId), false, { ...action, confirmed: true }, self)
-            return
+        const alternatives = kyoshuPayableAlternatives(state, owner, action)
+        const nexusPayable = canPayResolve(state, owner, self, cost, srcColors, srcType)
+        if (kyoshuVia === undefined) {
+            const labels = [...(nexusPayable ? ["ネクサスを疲労させる"] : []), ...alternatives.map(({ effect }) => effect.payLabel)]
+            if (labels.length > 1 && state.interactiveTargets) {
+                requestChoice(state, owner, `${sourceName}：【強襲】のコストの支払い方を選んでください`, [], false, { ...action, confirmed: true }, self, "option", labels)
+                return
+            }
+            const first = alternatives[0]
+            kyoshuVia = nexusPayable || !first ? "nexus" : { instanceId: first.source.instanceId, effectId: first.effect.id }
         }
-        pick ??= all[0]!
-        if (selfs.includes(pick)) exhaustSpirit(state, owner, pick, undefined, owner, srcType)
-        else exhaustNexus(state, owner, pick, owner, srcType, "kyoshu")
-        log(state, `${sourceName}：【強襲】のコストとして${getCard(pick.cardId).name}を疲労させた。`)
-        tollCovered = true
+        if (kyoshuVia !== "nexus") {
+            const via = kyoshuVia
+            const grant = alternatives.find(({ source, effect }) => source.instanceId === via.instanceId && effect.id === via.effectId)
+            if (!grant) {
+                // judge を通った直後なので通常は来ない。来たら回数を減らさず不発にする
+                fizzle(unpaidLine("強襲の代替支払いが使えない"))
+                return
+            }
+            altSource = grant.source
+            cost = markSoulCorePayment(grant.effect.cost)
+        }
     }
     const assist = isReserveToll(cost) ? effectCostDiscountNexus(state, owner, ctx.sourceCardId) : null
     let assistExhaustedId: string | undefined
@@ -1238,22 +1285,34 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         ctx.resolve({ ...cost, andThen: then, ...(eventTargetId !== undefined ? { eventTargetId } : {}) })
         return
     }
+    // 強襲の代替 cost だけ発生源（altSource）を self として解決する（exhaust target:"self" は P055 自身、
+    // moveCards の発生源は BS32-051）。then は強襲したスピリット（self）のまま
+    const selfOf = (a: EffectAction): CardInstance | null => (a === cost && altSource !== undefined ? altSource : self)
     resolveInOrder(state, tollCovered ? [then] : [cost, then], {
         resolve: (a) => {
             state.recordScope = scope
             const target = targetOf(a)
-            ctx.resolve(a, { ...(target !== undefined ? { targetInstanceId: target } : {}) })
+            const aSelf = selfOf(a)
+            ctx.resolve(a, {
+                ...(target !== undefined ? { targetInstanceId: target } : {}),
+                ...(aSelf !== self ? { self: aSelf } : {}),
+            })
         },
-        frame: (a) => ({
-            kind: "action" as const,
-            selfInstanceId: self ? self.instanceId : null,
-            action: a,
-            actorPid: owner,
-            recordScope: scope,
-            ...(targetOf(a) !== undefined ? { targetInstanceId: targetOf(a)! } : {}),
-            ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
-            ...(srcType !== undefined ? { sourceType: srcType } : {}),
-        }),
+        frame: (a) => {
+            const aSelf = selfOf(a)
+            const aColors = aSelf !== self && aSelf ? instColors(aSelf) : srcColors
+            const aType = aSelf !== self && aSelf ? getCard(aSelf.cardId).type : srcType
+            return {
+                kind: "action" as const,
+                selfInstanceId: aSelf ? aSelf.instanceId : null,
+                action: a,
+                actorPid: owner,
+                recordScope: scope,
+                ...(targetOf(a) !== undefined ? { targetInstanceId: targetOf(a)! } : {}),
+                ...(aColors !== undefined ? { sourceColors: aColors } : {}),
+                ...(aType !== undefined ? { sourceType: aType } : {}),
+            }
+        },
     })
 }
 
