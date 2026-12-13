@@ -897,7 +897,7 @@ export function validateCastMagic(
     // doCastMagic と同じ候補の最初の1つで割り引く
     const magicAssist = magicPayAssistCandidates(state, pid)[0]
     const magicAssistDiscount = magicAssist ? magicAssist.discount : 0
-    const magicCost = Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols) - magicAssistDiscount)
+    const magicCost = Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols, false, !fromTegamoto) - magicAssistDiscount)
     // requiresSoulCorePayment（BS31-101-2）：使う timing のエントリにあれば、支払いに[ソウルコア]が必須
     if (!useSoulCoreOnly && useEntries.some((e) => e.kind === "magic" && e.requiresSoulCorePayment === true)) {
         const soulError = soulCorePaymentError({ cost: magicCost, paySoulCoreFromReserve, paySources, soulCore: player.soulCore })

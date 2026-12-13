@@ -86,8 +86,6 @@ function snapshot(s: GameState): string {
         for (const br of p.field.combinedBraves) parts.push(JSON.stringify(br))
     }
     parts.push(JSON.stringify(s.battle))
-    // 期間つき効果は記録（timedEffects）に置かれるだけで個体の見た目が変わらないことがある
-    // （BS31-082-2 のシンボルを黄2つにする、など）。記録そのものを変化として数える
     parts.push(JSON.stringify(s.timedEffects))
     return parts.join("|")
 }
@@ -186,10 +184,12 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // action が系統を指定していれば、その駒を自分側にも置く（コスト・対象用）
             const actFams = new Set<string>()
             collectFamilies(entry["action"], actFams)
+            let actFamInst: ReturnType<typeof createInstance> | undefined
             for (const f of actFams) {
                 const helper = CARDS.find((c) => c.type === "spirit" && (c.family ?? []).includes(f))
                 if (helper) {
-                    put(s, "p1", helper, coresFor(helper, topLevel(helper)))
+                    const placed = put(s, "p1", helper, coresFor(helper, topLevel(helper)))
+                    actFamInst ??= placed
                     // 手札から召喚する効果は、手札に候補が無いと何も起きない
                     if ((entry["action"] as Record<string, unknown> | undefined)?.["from"] === "hand") s.players.p1.hand.push(helper.cardId)
                     // 手元のみ／トラッシュからも召喚する効果（BSC18-035-3）は、トラッシュにも候補を置く
@@ -303,8 +303,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             s.battle = {
                 // duringSelfAttack（『このスピリットのアタック時』限定）は発生源自身がアタッカー。
                 // subjectBlockingSelf（SD29-X01-3）も発生源自身がアタッカーで、主体がそのブロッカー。
-                // condition selfInBattle／selfIsAttacking（『このスピリットのバトル時』にマジックを使ったとき等。
-                // BS31-058-2・BS31-082-2）も発生源自身（合体中のブレイヴならホスト）がアタッカーでないと発揮しない
+                // condition selfInBattle／selfIsAttacking（『このスピリットのバトル時』にマジックを使ったとき等）も発生源自身（合体中のブレイヴならホスト）がアタッカーでないと発揮しない。
+                // action に attackingOnly かつ系統指定がある効果はその系統の駒をアタッカーにする
                 attackerInstanceId:
                     (entry["duringSelfAttack"] === true ||
                         entry["subjectBlockingSelf"] === true ||
@@ -312,7 +312,9 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                         entry["condition"] === "selfIsAttacking") &&
                     sourceBattleInst !== undefined
                         ? sourceBattleInst.instanceId
-                        : subject.instanceId,
+                        : actFamInst !== undefined && JSON.stringify(entry["action"] ?? {}).includes('"attackingOnly":true')
+                          ? actFamInst.instanceId
+                          : subject.instanceId,
                 blockerInstanceId:
                     entry["subjectBlockingSelf"] === true
                         ? subject.instanceId

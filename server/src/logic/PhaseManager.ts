@@ -76,6 +76,7 @@ export function revertAttackStepNexusAsSpirit(state: GameState, battleOnly = fal
 // ステップの終わりの掃除。「このステップ中」の期間つき効果（until:"step"）を消し、ステップ限りでスピリット扱いにしたネクサスを戻す
 // （効果で「このステップ中スピリットとして扱う」にしたもの。2026-10-11 ユーザー確認）。ステップが変わる箇所（toAttackPhase・endTurn）から呼ぶ
 function endStepScoped(state: GameState): void {
+    delete state.oncePerStepMagicFreeUsed
     revertAttackStepNexusAsSpirit(state)
     if (!state.timedEffects.some((r) => r.until === "step")) return
     state.timedEffects = state.timedEffects.filter((r) => r.until !== "step")
