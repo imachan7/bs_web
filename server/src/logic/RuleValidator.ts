@@ -1582,6 +1582,8 @@ function hasMustBlockAgainst(
             // 合体していないアタッカーは合体ブレイヴが無いので外れる。ブレイヴ2つのときはどちらかが合えば付く
             if (effect.combinedBraveColors !== undefined && !combinedBraveColorsOk(state.players[attackerPid], attacker, effect.combinedBraveColors)) continue
             if (effect.firstAttackOnly && state.attacksThisTurn !== 1) continue
+            if (effect.selfOnly === true && inst.instanceId !== attacker.instanceId) continue
+            if (effect.colorFilter !== undefined && !effect.colorFilter.some((c) => instColors(attacker).includes(c))) continue
             if (
                 effect.familyFilter !== undefined &&
                 !matchesFamilyFilter(state, attackerPid, attacker, effect.familyFilter)
