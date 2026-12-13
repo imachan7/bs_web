@@ -767,7 +767,8 @@ export type EffectDefContinuous =
           coresBelowOpponentUnderCards?: true // 止める対象を、コアが「止められる側のスピリット/アルティメットの下のカード合計」より少ないネクサスに絞る。同数は止めない（BS27-012-3。Q4926）
           targetEffectLevels?: number[] // 止める対象は「Lvが合う」エントリ。levels が null か、これのいずれかを含むエントリが止まる（ネクサスの現在Lvは問わない）
           phase?: Phase
-          condition?: { ownFieldOnlyColor: Color; spiritsOnly?: true } // target:"bothAll" 用の発揮条件
+          condition?: { ownFieldOnlyColor: Color; spiritsOnly?: true } | { selfHasSoulCore: true } // ownFieldOnlyColor は target:"bothAll" 用の発揮条件。selfHasSoulCore は発生源自身に[ソウルコア]が置かれている間（BS31-094-2。entryActive を通らない読み口なので nexusEffectsDisabledFor の中で読む）
+          filter?: ResolvedTargetFilter // 止める対象ネクサスの絞り込み（BS31-094-2＝カード名に「No.」が入っていない）。対象が渡されていない呼び出しでは止めない側に倒す
           lentOnly?: boolean
       }
     | {

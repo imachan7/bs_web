@@ -1,0 +1,588 @@
+[
+ {
+  "cardId": "BS31-057",
+  "name": "ヌリカベ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "家臣",
+   "妖戒"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 9000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 11000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "",
+  "effects": []
+ },
+ {
+  "cardId": "BS31-058",
+  "name": "戦国姫 雷華",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "楽族",
+   "戦姫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【分散：2】『このスピリットのバトル時』\n自分が相手のスピリット/アルティメット1体を対象としたマジックカードを使用したとき、その対象を2体にする。\nLv2･Lv3『このスピリットのバトル時』\n自分がマジックカードを使用したとき、そのマジックカードの本来のコスト以下の相手のスピリット/アルティメット1体を手札に戻す。",
+  "effects": [
+   {
+    "id": "BS31-058-e1",
+    "kind": "keyword",
+    "keyword": "bunsan",
+    "count": 2,
+    "levels": [
+     1,
+     2,
+     3
+    ]
+   },
+   {
+    "id": "BS31-058-e2",
+    "kind": "fieldEvent",
+    "event": "ownMagicUsed",
+    "levels": [
+     2,
+     3
+    ],
+    "condition": "selfInBattle",
+    "action": {
+     "type": "return",
+     "to": "hand",
+     "count": 1,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ],
+      "maxCostLastMagic": true
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-059",
+  "name": "戦国姫トリックスター",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "道化",
+   "戦姫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分のデッキを上から5枚オープンできる。その中のマジックカードすべてを手札に加える。\n残ったカードは破棄する。\nLv2『自分のアタックステップ』\n自分の手札にあるマジックカードすべてのコストを-1する。",
+  "effects": [
+   {
+    "id": "BS31-059-e1",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     1,
+     2
+    ],
+    "optional": true,
+    "action": {
+     "type": "sequence",
+     "keepScope": true,
+     "actions": [
+      {
+       "type": "revealOpen",
+       "count": 5
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "hand",
+       "pick": {
+        "cardType": "magic"
+       }
+      },
+      {
+       "type": "moveCards",
+       "from": "revealed",
+       "count": "all",
+       "dest": "trash"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BS31-059-e2",
+    "kind": "costMod",
+    "levels": [
+     2
+    ],
+    "amount": -1,
+    "side": "own",
+    "cardType": "magic",
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "fromHandOnly": true
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-060",
+  "name": "泥ターボ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "妖戒"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "U",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、系統：「妖戒」を持つ自分のスピリットがアタックしているとき、相手は、アタックしている自分のスピリットと同じコストのスピリット/アルティメットでしかブロックできない。",
+  "effects": [
+   {
+    "id": "BS31-060-e1",
+    "kind": "constraintGrant",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "target": "ownAll",
+    "filter": {
+     "family": "妖戒"
+    },
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "own"
+    },
+    "condition": {
+     "selfHasSoulCore": true
+    },
+    "constraint": {
+     "type": "unblockableBy",
+     "opponentOnly": true,
+     "filter": {
+      "kinds": [
+       "spirit",
+       "ultimate"
+      ],
+      "costNotSameAsSelf": true
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-081",
+  "name": "朧ギッシャー",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "妖戒"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "手札にあるこのブレイヴカードは、系統：「妖戒」を持つ自分のスピリットが破壊されたとき、コストを支払わずに召喚できる。\nLv1『このブレイヴの召喚時』\n召喚コストに[ソウルコア]を使用していたら、自分はデッキから1枚ドローする。\n合体条件：コスト4以上",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "braveCondition": {
+   "minCost": 4
+  },
+  "effects": [
+   {
+    "id": "BS31-081-e1",
+    "kind": "freeSummonFromHand",
+    "event": "ownSpiritDestroyed",
+    "levels": null,
+    "filter": {
+     "family": "妖戒"
+    }
+   },
+   {
+    "id": "BS31-081-e2",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "action": {
+     "type": "if",
+     "cond": {
+      "paidWithSoulCore": true
+     },
+     "then": {
+      "type": "draw",
+      "count": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-082",
+  "name": "桜姫鶴",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "翼船"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\n自分のトラッシュにある系統：「戦姫」を持つスピリットカード1枚か、黄のマジックカード1枚を手札に戻す。\n合体条件：コスト4以上\n【合体時】『このスピリットのアタック時』\n自分がマジックカードを使用したとき、その効果発揮後、このスピリットのシンボルを黄のシンボル2つにする。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 2000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "braveCondition": {
+   "minCost": 4
+  },
+  "effects": [
+   {
+    "id": "BS31-082-e1",
+    "kind": "triggered",
+    "trigger": "onSummon",
+    "levels": [
+     1
+    ],
+    "optional": false,
+    "action": {
+     "type": "moveCards",
+     "from": "trash",
+     "count": 1,
+     "dest": "hand",
+     "pick": {
+      "anyOf": [
+       {
+        "cardType": "spirit",
+        "family": "戦姫"
+       },
+       {
+        "cardType": "magic",
+        "color": "yellow"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "BS31-082-e2",
+    "kind": "fieldEvent",
+    "event": "ownMagicUsed",
+    "levels": null,
+    "whileCombined": true,
+    "condition": "selfIsAttacking",
+    "action": {
+     "type": "timedEffect",
+     "content": [
+      {
+       "type": "symbolSet",
+       "color": "yellow",
+       "count": 2
+      }
+     ],
+     "duration": "battle",
+     "target": "self"
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-093",
+  "name": "マヨイ家",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のアタックステップ』\n自分のライフが減ったとき、自分の手札にある系統：「妖戒」を持つスピリットカード1枚を、コストを支払わずに召喚できる。\nLv2『自分のアタックステップ』\nソウルコアが置かれている自分のスピリットが破壊されたとき、ボイドからコア1個を自分のライフに置く。\nこの効果はターンに1回しか発揮しない。",
+  "effects": [
+   {
+    "id": "BS31-093-e1",
+    "kind": "fieldEvent",
+    "event": "ownLifeLost",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "attack",
+    "turn": "opponent",
+    "optional": true,
+    "action": {
+     "type": "summon",
+     "declinable": true,
+     "from": "hand",
+     "familyFilter": "妖戒",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS31-093-e2",
+    "kind": "fieldEvent",
+    "event": "ownSpiritDestroyed",
+    "levels": [
+     2
+    ],
+    "subjectFilter": {
+     "hasSoulCore": true
+    },
+    "phase": "attack",
+    "turn": "own",
+    "oncePerTurn": true,
+    "onceScope": "name",
+    "action": {
+     "type": "placeCores",
+     "from": "void",
+     "to": "life",
+     "count": 1
+    }
+   }
+  ]
+ },
+ {
+  "cardId": "BS31-094",
+  "name": "No.38 ラブプリンセス",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\n自分がマジックカードを使用したとき、自分はデッキから1枚ドローする。\nLv2\nこのネクサスに[ソウルコア]が置かれている間、カード名に「No.」が入っていない相手のネクサスすべては効果すべてを失う。",
+  "effects": [
+   {
+    "id": "BS31-094-e1",
+    "kind": "fieldEvent",
+    "event": "ownMagicUsed",
+    "levels": [
+     1,
+     2
+    ],
+    "phase": "attack",
+    "turn": "own",
+    "action": {
+     "type": "draw",
+     "count": 1
+    }
+   },
+   {
+    "id": "BS31-094-e2",
+    "kind": "nexusEffectsDisabled",
+    "levels": [
+     2
+    ],
+    "target": "opponentAll",
+    "condition": {
+     "selfHasSoulCore": true
+    },
+    "filter": {
+     "nameNotContains": "No."
+    }
+   }
+  ]
+ }
+]

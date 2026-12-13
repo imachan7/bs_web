@@ -22,6 +22,7 @@ import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExt
 import { grantedColorsOf, instanceSymbolColors, instanceSymbolCount } from "./symbols"
 import { LABELED_KEYWORDS, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
+import { selfHasSoulCore } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
 import { combinedGateOk } from "./effectStop"
 
@@ -333,7 +334,9 @@ export function nexusEffectsDisabledFor(
             if (effect.target !== "opponentAll" && effect.target !== "bothAll") continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(source).level)) continue
-            if (effect.condition?.ownFieldOnlyColor && !ownFieldOnlyColor(board, pid === "p1" ? "p2" : "p1", effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly)) continue
+            if (effect.condition !== undefined && "ownFieldOnlyColor" in effect.condition && !ownFieldOnlyColor(board, pid === "p1" ? "p2" : "p1", effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly)) continue
+            if (effect.condition !== undefined && "selfHasSoulCore" in effect.condition && !selfHasSoulCore(board, source)) continue
+            if (effect.filter !== undefined && (!nexus || !matchesTarget(board, pid, nexus, effect.filter, source.instanceId))) continue
             if (effect.targetLevels && (!nexus || !effect.targetLevels.includes(currentLevel(nexus).level))) continue
             if (effect.targetEffectLevels && (!entry || (entry.levels !== null && !entry.levels.some((l) => effect.targetEffectLevels!.includes(l))))) continue
             if (effect.phase !== undefined && effect.phase !== board.phase) continue
@@ -360,7 +363,9 @@ export function nexusEffectsDisabledFor(
             if (effect.targetLevels && (!nexus || !effect.targetLevels.includes(currentLevel(nexus).level))) continue
             if (effect.targetEffectLevels && (!entry || (entry.levels !== null && !entry.levels.some((l) => effect.targetEffectLevels!.includes(l))))) continue
             if (effect.phase !== undefined && effect.phase !== board.phase) continue
-            if (effect.condition?.ownFieldOnlyColor && !ownFieldOnlyColor(board, pid, effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly)) continue
+            if (effect.condition !== undefined && "ownFieldOnlyColor" in effect.condition && !ownFieldOnlyColor(board, pid, effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly)) continue
+            if (effect.condition !== undefined && "selfHasSoulCore" in effect.condition && !selfHasSoulCore(board, source)) continue
+            if (effect.filter !== undefined && (!nexus || !matchesTarget(board, pid, nexus, effect.filter, source.instanceId))) continue
             noteCoverage(effect, "nexusEffectsDisabled")
             return true
         }
