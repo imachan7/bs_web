@@ -47,7 +47,7 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
     }
     const player = state.players[owner]
     const soul = player.soulCore
-    if (!moveSoulCoreAllowed(soul, action.from, action.to, self?.instanceId, self) || !moveSoulCoreFromFilterOk(state, owner, self, action.fromFilter)) {
+    if (!moveSoulCoreAllowed(soul, action.from, action.to, self?.instanceId) || !moveSoulCoreFromFilterOk(state, owner, self, action.fromFilter)) {
         log(state, `${sourceName}：移せる[ソウルコア]がなかった。`)
         return
     }
