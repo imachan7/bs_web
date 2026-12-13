@@ -17,8 +17,10 @@ import { magicTimingChoosable } from "../../../shared/magicTiming"
 import {
     validateActivateAbility,
     validateAttack,
+    validateAwaken,
     validateBlock,
     validateCastMagic,
+    validateCombineBrave,
     validateEndTurn,
     validateMoveCore,
     validatePass,
@@ -27,7 +29,17 @@ import {
     validateSummon,
     validateTakeLife,
 } from "../logic/RuleValidator"
-import { activatableAbilities, battlers, activatedActionResolvable, bravesOf, mustBeAttackTargetIds } from "../../../shared/rules"
+import {
+    activatableAbilities,
+    activatedActionResolvable,
+    battlers,
+    bravesOf,
+    canAwaken,
+    currentLevel,
+    instLevels,
+    instMinLevelCores,
+    mustBeAttackTargetIds,
+} from "../../../shared/rules"
 import { mandatoryDirectAttackTargetIds } from "../../../shared/block"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { anyNode, burstRank, magicTags, tagsOfAction, type MoveTags } from "./moveTags"
@@ -64,8 +76,9 @@ function burstFutile(state: GameState, pid: PlayerId, cardId: string, event: unk
     const action = effect.action
     const head = action.type === "sequence" ? action.actions[0] : action
     if (head?.type === "if" && !ifCondMet(stubCtx(state, pid), head.cond)) return true
-    const opp = state.players[opponentOf(pid)].field
-    return tagsOfAction([action]).tags.every((t) => t === "removal") && opp.spirits.length + opp.nexuses.length === 0
+    const oppPlayer = state.players[opponentOf(pid)]
+    const opp = oppPlayer.field
+    return tagsOfAction([action]).tags.every((t) => t === "removal") && battlers(oppPlayer).length + opp.nexuses.length === 0
 }
 
 // 選択待ち（pendingChoice）への応答を列挙する。
@@ -83,7 +96,7 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
         // 受け取り側が confirm を見てラベルを捨てるので、クライアントと同じ送り方でよい
         // バーストの「コストを払ってフラッシュ効果を発揮」：効果の頭が if で条件を満たさない（何も起きない）なら払わない（2026-11-20 ユーザー決定。対戦者には払う選択肢を出す）
         const head = choice.action?.type === "sequence" ? choice.action.actions[0] : choice.action
-        const oppReady = state.players[opponentOf(pid)].field.spirits.some((sp) => !sp.isRested)
+        const oppReady = battlers(state.players[opponentOf(pid)]).some((sp) => !sp.isRested)
         const wasteful =
             choice.burstThenPay !== undefined &&
             ((head?.type === "if" && !ifCondMet(stubCtx(state, pid), head.cond)) ||
@@ -176,8 +189,26 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
     player.hand.forEach((cardId, handIndex) => {
         const card = getCard(cardId)
         const levelsDesc = card.type === "magic" ? [] : card.levels.map((l) => l.level).sort((a, b) => b - a)
-        if (card.type === "spirit") {
-            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv))) {
+        if (card.type === "spirit" || card.type === "ultimate") {
+            const summonOpts = payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv))
+            if (levelsDesc.length >= 3) {
+                const minLv = levelsDesc[levelsDesc.length - 1]!
+                for (const midLv of levelsDesc) {
+                    if (summonOpts.some((o) => o.level === midLv)) continue
+                    const unlocksEffect = card.effects.some((e) => {
+                        const lvls = (e as { levels?: number[] | null }).levels
+                        return Array.isArray(lvls) && lvls.includes(midLv) && !lvls.includes(minLv)
+                    })
+                    if (!unlocksEffect) continue
+                    if (validateSummon(state, pid, handIndex, undefined, midLv) === null) {
+                        summonOpts.push({ level: midLv, added: true })
+                    } else {
+                        const ps = fieldPaid(state, pid, (p) => validateSummon(state, pid, handIndex, p, midLv))
+                        if (ps) summonOpts.push({ level: midLv, paySources: ps, added: true })
+                    }
+                }
+            }
+            for (const o of summonOpts) {
                 moves.push({
                     action: { type: "summon", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}) },
                     reason: `${card.name}をLv${o.level}で召喚`,
@@ -204,7 +235,7 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
                 }
             }
         } else if (card.type === "nexus") {
-            for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) => validateSetNexus(state, pid, handIndex, ps, lv))) {
+            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSetNexus(state, pid, handIndex, ps, lv))) {
                 moves.push({
                     action: { type: "setNexus", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}) },
                     reason: `${card.name}をLv${o.level}で配置`,
@@ -257,10 +288,44 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
             } else {
                 for (const side of ["p1", "p2"] as const) {
                     const field = state.players[side].field
-                    for (const inst of [...field.spirits, ...field.nexuses]) {
+                    for (const inst of [...battlers(state.players[side]), ...field.nexuses]) {
                         const o = cast((ps) => validateCastMagic(state, pid, handIndex, inst.instanceId, ps)) ?? soulCast(inst.instanceId)
                         if (o) push(o, { targetInstanceId: inst.instanceId }, `${card.name}を${getCard(inst.cardId).name}に使用`, state.battle ? "flash" : "main")
                     }
+                }
+            }
+        }
+    })
+    // 手元（tegamoto）にあるマジックの使用も列挙する（旧ポリシーとの互換のため added 扱い）
+    player.tegamoto.forEach((cardId, tegamotoIndex) => {
+        const card = getCard(cardId)
+        if (card.type !== "magic") return
+        const cast = (check: (ps?: PaySource[]) => string | null): { paySources?: PaySource[] } | null => {
+            if (check() === null) return {}
+            const ps = fieldPaid(state, pid, check)
+            return ps ? { paySources: ps } : null
+        }
+        const push = (o: { paySources?: PaySource[] }, extra: Record<string, unknown>, reason: string, timing: "main" | "flash"): void => {
+            moves.push({
+                action: { type: "castMagic", handIndex: tegamotoIndex, fromTegamoto: true, ...extra, ...(o.paySources ? { paySources: o.paySources } : {}) } as GameAction,
+                reason,
+                tags: magicTags(cardId, timing),
+                added: true,
+            })
+        }
+        const plain = cast((ps) => validateCastMagic(state, pid, tegamotoIndex, undefined, ps, true))
+        if (plain) {
+            push(plain, {}, `${card.name}を使用`, state.battle ? "flash" : "main")
+            if (!state.battle && magicTimingChoosable(card)) {
+                const flash = cast((ps) => validateCastMagic(state, pid, tegamotoIndex, undefined, ps, true, undefined, undefined, undefined, "flash"))
+                if (flash) push(flash, { timing: "flash" }, `${card.name}のフラッシュ効果を使用`, "flash")
+            }
+        } else {
+            for (const side of ["p1", "p2"] as const) {
+                const field = state.players[side].field
+                for (const inst of [...battlers(state.players[side]), ...field.nexuses]) {
+                    const o = cast((ps) => validateCastMagic(state, pid, tegamotoIndex, inst.instanceId, ps, true))
+                    if (o) push(o, { targetInstanceId: inst.instanceId }, `${card.name}を${getCard(inst.cardId).name}に使用`, state.battle ? "flash" : "main")
                 }
             }
         }
@@ -289,7 +354,7 @@ function burstMoves(state: GameState, pid: PlayerId): AiMove[] {
 function abilityMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
     const field = state.players[pid].field
-    for (const inst of [...field.spirits, ...field.nexuses]) {
+    for (const inst of [...battlers(state.players[pid]), ...field.nexuses]) {
         for (const ability of activatableAbilities(state, pid, inst)) {
             // 起動対象は発生源（合体ブレイヴの起動能力ならブレイヴ自身）
             const sourceId = ability.instanceId ?? inst.instanceId
@@ -330,6 +395,35 @@ function coreMoves(state: GameState, pid: PlayerId): AiMove[] {
             reason: `${getCard(inst.cardId).name}のコアをリザーブへ外す`,
         })
     }
+    for (const inst of field.nexuses) {
+        if (validateMoveCore(state, pid, inst.instanceId, "remove") !== null) continue
+        moves.push({
+            action: { type: "moveCore", instanceId: inst.instanceId, direction: "remove" },
+            reason: `${getCard(inst.cardId).name}のコアをリザーブへ外す`,
+            added: true,
+        })
+    }
+    return moves
+}
+
+// メインステップでのブレイヴ任意合体（旧ポリシーとの互換のため added 扱い）
+function combineBraveMoves(state: GameState, pid: PlayerId): AiMove[] {
+    const moves: AiMove[] = []
+    const player = state.players[pid]
+    for (const inst of player.field.spirits) {
+        const card = getCard(inst.cardId)
+        if (card.type !== "brave" || (inst.braveRefs ?? []).length > 0) continue
+        for (const hostId of braveCombineCandidates(state, pid, inst.cardId)) {
+            if (validateCombineBrave(state, pid, inst.instanceId, hostId) !== null) continue
+            const host = battlers(player).find((sp) => sp.instanceId === hostId)
+            const hostName = host ? getCard(host.cardId).name : hostId
+            moves.push({
+                action: { type: "combineBrave", braveInstanceId: inst.instanceId, hostInstanceId: hostId },
+                reason: `${card.name}を${hostName}に合体`,
+                added: true,
+            })
+        }
+    }
     return moves
 }
 
@@ -358,6 +452,7 @@ function mainStepMoves(state: GameState, pid: PlayerId): AiMove[] {
         ...handMoves(state, pid),
         ...trashSummonMoves(state, pid),
         ...abilityMoves(state, pid),
+        ...combineBraveMoves(state, pid),
         ...coreMoves(state, pid),
         ...burstMoves(state, pid),
     ]
@@ -396,9 +491,46 @@ function attackStepMoves(state: GameState, pid: PlayerId): AiMove[] {
     return moves
 }
 
+// フラッシュ中の【覚醒】（バトル中のLvアップ逆転用に、味方を消滅させない範囲の余剰コアから1段階分を列挙）
+function awakenMoves(state: GameState, pid: PlayerId): AiMove[] {
+    if (!state.battle) return []
+    const moves: AiMove[] = []
+    const player = state.players[pid]
+    const units = battlers(player)
+    for (const target of units) {
+        if (!canAwaken(state, pid, target)) continue
+        const curLv = currentLevel(target).level
+        const nextLvDef = instLevels(target)
+            .filter((l) => l.level > curLv && l.cores > target.cores)
+            .sort((a, b) => a.level - b.level)[0]
+        if (!nextLvDef) continue
+        const need = nextLvDef.cores - target.cores
+        if (need < 1) continue
+        const donors = units
+            .filter((d) => d.instanceId !== target.instanceId && d.cores - instMinLevelCores(d) >= need)
+            .sort(
+                (a, b) =>
+                    Number(b.isRested) - Number(a.isRested) ||
+                    b.cores - instMinLevelCores(b) - (a.cores - instMinLevelCores(a)),
+            )
+        let added = 0
+        for (const donor of donors) {
+            if (validateAwaken(state, pid, target.instanceId, donor.instanceId, need) !== null) continue
+            moves.push({
+                action: { type: "awaken", instanceId: target.instanceId, fromInstanceId: donor.instanceId, count: need },
+                reason: `${getCard(donor.cardId).name}から${getCard(target.cardId).name}へ【覚醒】`,
+                added: true,
+            })
+            added++
+            if (added >= 2) break
+        }
+    }
+    return moves
+}
+
 // フラッシュタイミング（優先権を持っているとき）。パスは常に候補に入れる
 function flashMoves(state: GameState, pid: PlayerId): AiMove[] {
-    const moves = [...handMoves(state, pid), ...abilityMoves(state, pid)]
+    const moves = [...handMoves(state, pid), ...abilityMoves(state, pid), ...awakenMoves(state, pid)]
     if (validatePass(state, pid) === null) {
         moves.push({ action: { type: "pass" }, reason: "フラッシュをパス" })
     }
