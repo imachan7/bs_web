@@ -1133,6 +1133,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DestroyDenialQuery`（型）
 - `destroyDenial`（fn）：破壊を止める理由（ログ用）。止められないなら null。スピリットに効く禁止は bpCompare だけ
 
+## server/src/logic/effectDrawStreak.ts
+
+- `recordEffectDraw`（fn）：効果によるドロー（fromDrawStep 以外）で実際に引けた枚数を効果単位で積み上げる
+- `interruptOtherEffectDrawStreaks`（fn）：別の効果（異なる effectId）の解決が始まった時点で、進行中の他効果の連続ドロー区間を切る（Q5413）。
+- `consumeEffectDrawTwoTriggers`（fn）：効果の出口で集計を必ず消費・削除し、2枚以上引いたプレイヤーがいれば同時誘発の列へ積む。
+
 ## server/src/logic/effectNotice.ts
 
 - `noticeOf`（fn）：決められないときは何も返さない（違う段落を出すより出さないほうがよい）
@@ -1543,6 +1549,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fireBounceTriggers`（fn）：移した後の通知：バーストとしてセットした。**選択待ちで中断したら残りを再開スタックへ送る**（docs/design/RESUME_STACK.md）
 - `returnSpiritToDeckTop`（fn）：スピリットを持ち主のデッキの一番上へ戻す。破壊ではないため onDestroy は誘発しない。
 - `returnSpiritToDeckBottom`（fn）：スピリットをデッキの一番下へ戻す（returnSpiritToDeckTop のデッキ下版）。
+
+## server/src/logic/returnMoveOrder.ts
+
+- `markNexusBounce`（fn）
+- `suspendReturnMoveOrderIfNeeded`（fn）：待機時誘発の解決後に、まだ戻す待機に残っているカードが2枚以上あれば戻される側へ順番を聞く（Q29480）
+- `applyReturnMoveOrderChoice`（fn）
+- `moveReturnedNexusIfNexus`（fn）：戻す待機のネクサスなら実際にデッキの下へ移して true を返す（移動手順は returnNexusToDeckBottom と揃える）
 
 ## server/src/logic/revive.ts
 

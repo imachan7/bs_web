@@ -54,6 +54,7 @@ import forcedBlock from "./forcedBlock"
 import underCards from "./underCards"
 import fieldMagic from "../zones/fieldMagic"
 import extraTurn from "../extraTurn"
+import returnAllToDeckBottom from "./returnAllToDeckBottom"
 
 const ACTION_HANDLERS: ActionRegistry = {
     ...battleFlow,
@@ -110,6 +111,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...underCards,
     ...fieldMagic,
     ...extraTurn,
+    ...returnAllToDeckBottom,
 }
 
 export default ACTION_HANDLERS

@@ -1,5 +1,6 @@
 // GameState / PlayerState の状態生成・更新の土台
 import { takeFromTrash } from "./zones/trash"
+import { recordEffectDraw } from "./effectDrawStreak"
 import { costSpendableOn } from "./coreGate"
 import { summonConditionMet } from "./summonGate"
 import { validateEndTurn } from "./RuleValidator"
@@ -858,6 +859,7 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
         const byEffect = (state.effectDrawnByUse ??= { drawnByEffect: {} }).drawnByEffect
         byEffect[effectId] = { ...byEffect[effectId], [pid]: drawnBefore + count }
     }
+    if (!fromDrawStep) recordEffectDraw(state, pid, count)
     log(state, `${player.name}は${count}枚ドローした。`)
     emitEvent(state, { type: "draw", pid, count })
     // フィールドイベント誘発「相手がドローしたとき」：ドローしたpidの相手側（opponentOf(pid)）の

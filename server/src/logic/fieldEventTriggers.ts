@@ -155,6 +155,8 @@ export function fireFieldEventTriggers(
         byAttack?: boolean
         // event: "coresGainedFromVoid" | "lifeCorePlaced" 限定：コアが増えた側（subjectSide はこの陣営で判定する）
         gainerPid?: PlayerId
+        // event: "anyEffectDrewAtLeastTwo" 限定：2枚以上引かせた効果の持ち主（returnFieldAndHandToDeckBottom へ結ぶ）
+        effectOwnerPid?: PlayerId
         // 疲労イベント限定：疲労させた効果の実行者と発生源種別（効果によらない疲労＝アタック宣言等では undefined。causedByOwnEffect の判定に使う）
         causePid?: PlayerId
         causeType?: CardType
@@ -1153,20 +1155,37 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
 // action に入れるので、確認の中断や後回しのフレームを挟んでも対象が一緒に運ばれる（CLAUDE.md 設計の3原則の3）
 function bindEventAction(
     effect: { action: EffectAction; placedPick?: CardPick },
-    eventInfo: { eventTargetIds?: string[]; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[] } | undefined,
+    eventInfo: { eventTargetIds?: string[]; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId } | undefined,
 ): EffectAction {
-    const action = withDestroyedGroupIds(
-        withDiscardedCard(
-            withEventSubjectCost(
-                withLifeReducedCount(bindEventTargets(effect.action, eventInfo?.eventTargetIds), eventInfo?.lifeReduced),
-                eventInfo?.costs?.[0],
+    const action = withEffectOwnerPid(
+        withDestroyedGroupIds(
+            withDiscardedCard(
+                withEventSubjectCost(
+                    withLifeReducedCount(bindEventTargets(effect.action, eventInfo?.eventTargetIds), eventInfo?.lifeReduced),
+                    eventInfo?.costs?.[0],
+                ),
+                eventInfo?.discardedCardIds?.[0],
             ),
-            eventInfo?.discardedCardIds?.[0],
+            eventInfo?.destroyedGroupIds,
         ),
-        eventInfo?.destroyedGroupIds,
+        eventInfo?.effectOwnerPid,
     )
     const placed = eventInfo?.uTriggerPlacedCardIds
     return placed === undefined ? action : withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {})))
+}
+
+function withEffectOwnerPid(action: EffectAction, pid: PlayerId | undefined): EffectAction {
+    if (pid === undefined) return action
+    const bind = (v: unknown): unknown => {
+        if (Array.isArray(v)) return v.map(bind)
+        if (v === null || typeof v !== "object") return v
+        const o = v as Record<string, unknown>
+        const out: Record<string, unknown> = {}
+        for (const [k, x] of Object.entries(o)) out[k] = bind(x)
+        if (out.type === "returnFieldAndHandToDeckBottom" && out.targetPid === undefined) out.targetPid = pid
+        return out
+    }
+    return bind(action) as EffectAction
 }
 
 // 同時破壊グループの個体 id を、target:"destroyedGroup" の return（to:"hand"）へ結ぶ（BS29-070）。

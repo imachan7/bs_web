@@ -13,6 +13,7 @@ import { currentRecordScope, newRecordScope, recordDestroyedCount } from "./reco
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { randomId } from "../../../shared/randomId"
 import { battlers } from "../../../shared/rules"
+import { consumeEffectDrawTwoTriggers } from "./effectDrawStreak"
 
 type DestroyBatchFrame = Extract<ResumeFrame, { kind: "destroyBatch" }>
 const PIDS: PlayerId[] = ["p1", "p2"]
@@ -43,6 +44,8 @@ export function pendingEffectIds(state: GameState): string[] {
         }
     }
     for (const d of state.derivedItems ?? []) ids.add(d.effectId)
+    // 最後の確認を断って終わった効果は出口を通らない。引いた枚数の集計もここで締める（BS22-009 のもう1度）
+    for (const id of Object.keys(state.effectDrawStreak ?? {})) ids.add(id)
     return [...ids]
 }
 
@@ -191,6 +194,7 @@ export function pushSettleDerivedAfterSeparation(state: GameState, effectId: str
 
 function settleAll(state: GameState, effectId: string, recordTo?: string, separateAfterCommit = false): number {
     const derived = takeDerived(state, effectId)
+    if (separateAfterCommit) consumeEffectDrawTwoTriggers(state, effectId, derived.items)
     if (state.winner) derived.items.length = 0
     const entries = collectSpiritEntries(state, effectId)
     if (state.winner) {
