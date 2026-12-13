@@ -4,6 +4,7 @@ import { currentLevel, firesAs, headingRewritesOn, instIsCombined } from "../../
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, EffectDef, GameState, PlayerId } from "../../type"
 import { getCard, log } from "../GameState"
+import { interruptOtherEffectDrawStreaks } from "../effectDrawStreak"
 import { requestActivationConfirm } from "../targeting"
 import { noteCoverage } from "../../../../shared/coverage"
 
@@ -38,6 +39,7 @@ const fireAgainHandler: ActionHandler<"fireAgain"> = (ctx, action) => {
         return
     }
     if (self) self.combinedAttackRepeated = true
+    interruptOtherEffectDrawStreaks(state)
     log(state, `${sourceName}：効果をもう1度発揮する。`)
     ctx.resolve(action.action)
 }

@@ -30,6 +30,7 @@ import { CARD_DB, currentLevel, findNexus, findSpirit, getCard, log, instMinLeve
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
 import { destroySpirit, vanishNexus } from "./removal"
+import { interruptOtherEffectDrawStreaks } from "./effectDrawStreak"
 import { settleDerived, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation } from "./derivedSettle"
 import { wouldDeplete, soulCoreLeavesField, soulCoreInReserve, moveSoulCore, soulCoreOnInstance, normalReserveOf, normalCoresOn } from "./soulCore"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
@@ -1546,6 +1547,7 @@ export function resolveAction(
     // （derivedSettle：効果の中で待機に入ったカードの列は、この id の効果が終わってから解決する）
     const effectId = state.currentEffectSource?.effectId ?? state.resumeEffectId ?? randomId()
     if (state.currentEffectSource === undefined) delete state.resumeEffectId
+    interruptOtherEffectDrawStreaks(state, effectId)
     const sourceName = self ? getCard(selfIsSource ? self.cardId : sourceCardId!).name : "効果"
     const srcColors = sourceColors ?? (self ? instColors(self) : undefined)
     // マジック効果耐性判定用のカード種別（マジックは self=null なので、呼び出し側=resolveMagic が明示的に"magic"を渡す）

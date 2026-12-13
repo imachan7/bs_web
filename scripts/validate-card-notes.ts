@@ -22,6 +22,8 @@ interface NotesFile {
 interface CardLike {
     cardId: string
     name: string
+    type?: string
+    braveCondition?: unknown
     effect?: string
     effects?: unknown[]
 }
@@ -66,7 +68,10 @@ for (const [cardId, note] of Object.entries(notesFile.notes)) {
 // 効果文があるのに構造化が1件も無いカードは、必ず unimplemented として載っていなければならない。
 // これを検査しておくと、新しい弾を入れたときの載せ忘れが止まる
 for (const card of cards) {
-    const hasText = (card.effect ?? "").trim() !== ""
+    const text = (card.effect ?? "").trim()
+    // 合体条件だけのバニラブレイヴ（BS32-059 など）は braveCondition で構造化済みなので対象外
+    const braveConditionOnly = card.type === "brave" && card.braveCondition !== undefined && /^合体条件：[^\n]+$/.test(text)
+    const hasText = text !== "" && !braveConditionOnly
     const structured = (card.effects ?? []).length > 0
     if (!hasText || structured) continue
     const note = notesFile.notes[card.cardId]

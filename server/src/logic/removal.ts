@@ -3,6 +3,7 @@
 import { isReturnWaiting, isTrashWaiting, isVanishWaiting, destroyContextOf, destroyBurstInfoOf } from "../../../shared/rules/waiting"
 import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay } from "./bounceGate"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
+import { moveReturnedNexusIfNexus, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { battlerKind, battlers, instIsCombined, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
@@ -1711,13 +1712,7 @@ export function withBounceBraveCantRemain(on: boolean, run: () => void): void {
     }
 }
 
-export function markBounce(
-    state: GameState,
-    ownerPid: PlayerId,
-    inst: CardInstance,
-    to: "hand" | "deckTop" | "deckBottom" | "burst",
-    sourceName?: string,
-): boolean {
+export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInstance, to: "hand" | "deckTop" | "deckBottom" | "burst", sourceName?: string, orderOpts?: { orderAfterTriggers?: true; orderChooser?: PlayerId }): boolean {
     const player = state.players[ownerPid]
     if (!battlers(player).some((s) => s.instanceId === inst.instanceId)) return false
     if (isReturnWaiting(inst)) return false
@@ -1740,7 +1735,7 @@ export function markBounce(
     let dest = to === "hand" && bouncesToDeckTop(state) ? "deckTop" as const : to
     const redirected = to === "hand" && bounceRedirectToDeckBottom(state, ownerPid, inst)
     if (redirected) dest = "deckBottom"
-    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}) }
+    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}) }
     recordLeftCost(state, inst.cardId, instBaseCost(inst))
     if (sourceName !== undefined) bounceSourceNames.set(inst.instanceId, sourceName)
     return true
@@ -1769,7 +1764,7 @@ export function flushBounces(state: GameState, order?: string[]): void {
     }
     const fresh: { pid: PlayerId; inst: CardInstance }[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
-        for (const inst of battlers(state.players[pid])) {
+        for (const inst of [...battlers(state.players[pid]), ...state.players[pid].field.nexuses]) {
             if (inst.waiting?.kind === "return" && inst.waiting.resolving !== true) fresh.push({ pid, inst })
         }
     }
@@ -1833,7 +1828,7 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
     for (const m of fresh) {
         const w = m.inst.waiting
         // 分身は手札に入らないので「手札に戻ったとき」は誘発しない（Q788）
-        if (w?.kind !== "return" || m.inst.bunshinOf !== undefined) continue
+        if (w?.kind !== "return" || m.inst.bunshinOf !== undefined || getCard(m.inst.cardId).type === "nexus") continue
         if (w.to !== "burst") fireFieldEventTriggers(state, m.pid, "ownSpiritReturned", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true, ...(w.sourceType !== undefined ? { returnSourceType: w.sourceType } : {}) }, undefined, undefined, undefined, true, items)
         if (w.to !== "hand") continue
         fireFieldEventTriggers(state, m.pid, "ownSpiritReturnedToHand", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true }, undefined, undefined, undefined, true, items)
@@ -1868,6 +1863,7 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
 
 // 誘発の列を解決し終えた後：この出来事でまだ戻す待機のカードを移す。途中で破壊されて待機が変わったカードは、ここでは移さない（C4）
 export function moveReturned(state: GameState, event: string, order?: string[]): void {
+    if (suspendReturnMoveOrderIfNeeded(state, event, order)) return
     const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true; sourcePid?: PlayerId }[] = []
     const rank = (inst: CardInstance): number => {
         if (!order) return 0
@@ -1876,9 +1872,10 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
     }
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
-        for (const inst of battlers(player).sort((a, b) => rank(a) - rank(b))) {
+        for (const inst of [...battlers(player), ...player.field.nexuses].sort((a, b) => rank(a) - rank(b))) {
             const pb = inst.waiting?.kind === "return" && inst.waiting.event === event ? inst.waiting : undefined
             if (!pb) continue
+            if (moveReturnedNexusIfNexus(state, pid, inst, bounceSourceNames)) continue
 
             if (!leaveField(state, pid, inst)) continue // 下のカードの破棄（BS19-X02）・[ソウルコア]退避を含む
             // 合体していたブレイヴを外す（§6.1.1。コアを移した後。§6.3.1）。残すかの確認は全員を移し終えてから出す
