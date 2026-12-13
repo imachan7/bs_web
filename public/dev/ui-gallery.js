@@ -1914,6 +1914,36 @@ const SCENES = [
       c.notes.push("ソウルコア必須：外すと次へボタン無効＋警告表示 OK")
     },
   },
+  // ＋でコアを足すとボタンの中身だけを差し替えるので、ソウルコアの画像が落ちてただの「＋」になっていた（2026-12-13 今関さん報告）
+  {
+    id: "soulCoreButtonImage", expectNoStateVfx: true, name: "21r コアの＋を押してもソウルコアのボタンの画像が残る",
+    board: () => ({
+      me: base({ reserve: 5, soulCore: "reserve", hand: [], field: { spirits: [{ cardId: "SD06-001", cores: 1 }], nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      // スマホは場のカードにボタンを付けず、押したときの欄に出す
+      if (isMobile(c)) { c.notes.push("スマホは場のカードにコアのボタンが無いので対象外"); return }
+      for (const zone of ["#my-spirits", "#my-nexuses"]) {
+        const btn = (core) => c.A.querySelector(`${zone} [data-core="${core}"]`)
+        const check = (core, when) => { if (!btn(core)?.querySelector("img.soul-core-inline")) throw new Error(`${zone} ${when}：ソウルコアの画像が無い`) }
+        check("add-soul", "＋の前")
+        btn("add").click()
+        await sleep(500)
+        check("add-soul", "＋の後")
+        btn("add-soul").click()
+        await sleep(500)
+        check("remove-soul", "ソウルコアを置いた後")
+        btn("remove").click()
+        await sleep(500)
+        check("remove-soul", "−の後")
+        btn("remove-soul").click()
+        await sleep(500)
+        check("add-soul", "ソウルコアを戻した後")
+      }
+      c.notes.push("＋／−の後もソウルコアの画像が残る OK")
+    },
+  },
   // 【連刃】2体目のブロッカー選択（PendingChoice.renjinSecondBlocker）
   {
     id: "renjinSecondBlocker", name: "21q 【連刃】2体目のブロッカー選択", turn: "opp", phase: "main",
