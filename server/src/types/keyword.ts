@@ -12,6 +12,7 @@ export type Keyword =
     // 参照する効果が出うるため。ただし「【覚醒】を持つ〜」の参照には**【超覚醒】も引っかかる**
     // （shared/rules.ts の KEYWORD_INCLUDES）
     | "clash" // 激突（将来弾用に予約）
+    | "kido" // 起導：アタック時、このスピリットの[ソウルコア]をトラッシュに置くことでセット中のSバーストを条件無視で発動させる（BS32）。挙動は triggered の pay→activateBurstIgnoringCondition が持ち、エントリの keyword ラベルだけ
     | "renjin" // 連刃：アタック時、[ソウルコア]をトラッシュに置くことで相手は可能なら2体でブロックし同時にバトルする（BS31-X01）。挙動は triggered の pay→action renjin が持ち、宣言エントリは名前の登録だけ
     | "armor" // 装甲（将来弾用に予約）
     | "heavyArmor" // 重装甲：指定色の相手の**スピリット/ブレイヴ/ネクサス/マジック**の効果を受けない（BS12初出）。

@@ -77,6 +77,7 @@ export interface KeywordVfxSpec {
 
 export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     clash: { label: "激突", caption: "相手は可能ならブロック", color: "#D9432F", style: "clash" },
+    kido: { label: "起導", caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" },
     renjin: { label: "連刃", caption: "相手は可能なら2体でブロック", color: "#D9432F", style: "clash" },
     soku: { label: "神速", caption: "手札から急襲召喚", color: "#2FA85A", style: "ambush" },
     resshinsoku: { label: "烈神速", caption: "手札から烈風急襲", color: "#36C269", style: "ambush" },

@@ -1,7 +1,7 @@
 // 「〜することで〜する」の汎用の器（COST_MODEL.md §1）。cost・thenとも書いてある数どおりに
 // 解決できるときだけ発揮する。判定を通すのはこのファイルだけの責務で、実際の解決は
 // 各typeの既存ハンドラへ resolveInOrder 経由でそのまま委譲する（sequenceと同じ frame の作り方）。
-import { markSummonEffectResolved } from "../keywords/burst"
+import { burstActivationBlockedFor, markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked } from "../../../../shared/rules/constraints"
 import { bounceDenial } from "../bounceGate"
 import { fieldCandidates } from "../../../../shared/rules/targetFilter"
@@ -214,7 +214,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.from !== "set") return false
         const burstId = state.players[owner].burst
         if (burstId === null || !getCard(burstId).effects.some((e) => e.kind === "burst")) return false
-        return matchesPick(burstId, rest)
+        // 「バーストを発動できない」・発動費用が払えないときは、コストだけ払ってしまわないよう成立判定で止める（BS32 N1④）
+        return matchesPick(burstId, rest) && !burstActivationBlockedFor(state, owner, burstId)
     },
     // 【マイユニット】：発生源がフィールドにいて、並べられる自分のスピリットが count 体いること
     lineUp: (state, owner, self, action) => action.type === "lineUp" && canLineUp(state, owner, self, action),

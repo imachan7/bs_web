@@ -58,3 +58,24 @@ export function withBurstSummonSourceType(a: EffectAction, sourceType: CardType 
     if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withBurstSummonSourceType(x, sourceType)) })) }
     return a
 }
+
+// 「起導でこのバーストが発動していたら」（BS32）。発動の経路は activateBurstCard の引数で運び、
+// 適用の直前に if の条件を真偽へ解決する（盤面を後から読まない。state の一時欄に置かない）。
+// 通常条件・起導でない条件無視発動は via が無いので偽（Q453。後続はそのまま続行する）。
+// 降りる範囲は sequence／simultaneous／if／chooseActionMode（withBurstSummonSourceType と同じ）。
+// 範囲外（pay の then 等）に書かれた burstActivatedVia は validate-cards が落とす
+export function withBurstActivatedVia(a: EffectAction, via: "kido" | undefined): EffectAction {
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withBurstActivatedVia(x, via)) }
+    if (a.type === "if") {
+        const resolveCond = (cond: NonNullable<typeof a.cond>): NonNullable<typeof a.cond> => {
+            if ("burstActivatedVia" in cond) return cond.burstActivatedVia === via ? { allOf: [] } : { anyOf: [] }
+            if ("allOf" in cond) return { allOf: cond.allOf.map(resolveCond) }
+            if ("anyOf" in cond) return { anyOf: cond.anyOf.map(resolveCond) }
+            return cond
+        }
+        const cond = a.cond !== undefined ? resolveCond(a.cond) : a.cond
+        return { ...a, ...(cond !== undefined ? { cond } : {}), then: withBurstActivatedVia(a.then, via), ...(a.else ? { else: withBurstActivatedVia(a.else, via) } : {}) }
+    }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withBurstActivatedVia(x, via)) })) }
+    return a
+}

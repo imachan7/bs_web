@@ -5,7 +5,7 @@ import { battlers } from "../../../../shared/rules/level"
 import { requestActivationConfirm } from "../targeting"
 import { markPayConfirmed, unpayableLine } from "../actions/pay"
 import { negateBurstActivation } from "../burstNegate"
-import { withBurstEventCount, withBurstSummonSourceType, withEventCards } from "../eventCards"
+import { withBurstActivatedVia, withBurstEventCount, withBurstSummonSourceType, withEventCards } from "../eventCards"
 import { burstActivationFee, burstFeeUnpayable, payBurstActivationFee } from "../burstActivationFee"
 import { withEffectTax } from "../effectTax"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
@@ -416,6 +416,14 @@ function burstActivationBlocked(
     return timed.some((c) => c.type === "playerRule" && c.rule.type === "noBurstActivation" && (c.rule.byEvent === undefined || c.rule.byEvent === event))
 }
 
+
+// 条件無視発動（activateBurstIgnoringCondition）が、払う前に成立判定で見る「発動できない」一式。
+// activateBurstCard の入口と同じ判定（onlyUsableDenial＋burstActivationBlocked。発動費用も含む）を前倒しする
+export function burstActivationBlockedFor(state: GameState, pid: PlayerId, cardId: string): boolean {
+    const effect = getCard(cardId).effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
+    if (!effect) return true
+    return onlyUsableDenial(state, pid, cardId) !== null || burstActivationBlocked(state, pid, cardId, effect.event)
+}
 
 // kind:"burst" の出来事との照合（セット済み・手札どちらのバーストでも同じ）。
 // その出来事で発動するバースト効果を返す（無ければ undefined）
@@ -868,7 +876,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
                 ? { ...baseAction, actions: [...baseAction.actions, { type: "draw", count: 1 }] }
                 : { type: "sequence", actions: [baseAction, { type: "draw", count: 1 }] }
             : baseAction
-    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstSummonSourceType(withBurstEventCount(d.destroyedCardIds ? withEventCards(burstAction, d.destroyedCardIds) : burstAction, d.eventCount), d.summonSourceType))
+    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstActivatedVia(withBurstSummonSourceType(withBurstEventCount(d.destroyedCardIds ? withEventCards(burstAction, d.destroyedCardIds) : burstAction, d.eventCount), d.summonSourceType), undefined))
     const before = fieldInstanceIdsOf(state, d.pid)
     const trashBefore = [...state.players[d.pid].trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算。
@@ -914,7 +922,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
 // 出来事の情報を読む効果（破壊されたスピリットの色・コスト、ライフを減らしたスピリット）は読む先を消して不発にする
 // 戻り値 false＝相手の「バーストを発動できない」で発動できなかった（バースト条件を無視してもカード自身の条件は残る。2026-10-23 ユーザー確認）
 // negateChecked：BS21-052 の無効化を断られた後の呼び直し
-export function activateBurstCard(state: GameState, owner: PlayerId, cardId: string, ignoreCondition = false, negateChecked = false): boolean {
+export function activateBurstCard(state: GameState, owner: PlayerId, cardId: string, ignoreCondition = false, negateChecked = false, via?: "kido"): boolean {
     const player = state.players[owner]
     const card = getCard(cardId)
     const effect = card.effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
@@ -927,13 +935,13 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     noteCoverage(effect, "burst")
     player.burst = cardId
     player.burstSet = true
-    if (!negateChecked && negateBurstActivation(state, owner, cardId, { kind: "card", ignoreCondition })) return true
+    if (!negateChecked && negateBurstActivation(state, owner, cardId, { kind: "card", ignoreCondition, ...(via !== undefined ? { via } : {}) })) return true
     payBurstActivationFee(state, owner, cardId)
     announceBurstActivation(state, owner, cardId)
     const blocked = burstEffectBlocked(state, owner, cardId)
     // destroyedMinBp は破壊の出来事が無い経路（ignoreCondition・reveal）では満たせないので不発。バースト条件を無視しても効果の条件は残る
     const baseAction: EffectAction = (ignoreCondition || burstConditionMet(state, owner, effect.condition, card.type)) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
-    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstSummonSourceType(baseAction, undefined))
+    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstActivatedVia(withBurstSummonSourceType(baseAction, undefined), via))
     const before = fieldInstanceIdsOf(state, owner)
     const trashBefore = [...player.trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算
