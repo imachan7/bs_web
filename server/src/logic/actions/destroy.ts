@@ -98,6 +98,20 @@ export function destroyCandidateCountForPay(
         if (!src) return 0
         filter.level = [currentLevel(src).level]
     }
+    // ソウルコアの置き先の実効BP以下（BS32-062-2）。normalizeFilter を通らないのでここで解決する。
+    // 束縛前の軸が残っていたら置き先が決まっていないので候補なし
+    if (action.filter?.maxBpOfPaidDestination || action.filter?.paidDestination) return 0
+    if (action.filter?.maxBpOfInstance !== undefined) {
+        let bp: number | undefined
+        for (const pid of ["p1", "p2"] as PlayerId[]) {
+            const f = state.players[pid].field
+            const inst = [...f.spirits, ...f.ultimates, ...f.nexuses].find((x) => x.instanceId === action.filter!.maxBpOfInstance)
+            if (inst) bp = effectiveBp(state, pid, inst)
+        }
+        if (bp === undefined) return 0
+        filter.maxBp = filter.maxBp === undefined ? bp : Math.min(filter.maxBp, bp)
+        delete filter.maxBpOfInstance
+    }
     if (action.side === "own") return ownSideDestroyCandidates(state, owner, selfInstanceId, filter).length
     // ハンドラと同じ「BP◯以下」の閾値加算（destroyBpThresholdBonus）
     if (filter.maxBp !== undefined) filter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, typeof action.filter?.maxBp === "number")

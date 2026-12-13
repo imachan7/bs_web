@@ -220,6 +220,8 @@ export function matchesTarget(
         const others = otherIds.flatMap((id) => { const f = findOnBoardWithPid(board, id); return f === undefined ? [] : [f] })
         if (!others.some((other) => matchesTarget(board, other.pid, other.inst, filter.battleOpponentMatches as unknown as ResolvedTargetFilter, selfInstanceId))) return false
     }
+    // ソウルコアの置き先への参照は normalizeFilter が解決済みである前提。残っていたら対象なし
+    if (filter.maxBpOfPaidDestination || filter.paidDestination || filter.maxBpOfInstance !== undefined) return false
     if (filter.instanceIn !== undefined && !filter.instanceIn.includes(inst.instanceId)) return false
     if (filter.instanceIds !== undefined && !filter.instanceIds.includes(inst.instanceId)) return false
     return true

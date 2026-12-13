@@ -276,13 +276,19 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             }
             // 「回復する」効果は発生源が疲労していないと盤面が動かない（BSC16-021-3）
             if (sourceInst && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) sourceInst.isRested = true
+            // ソウルコアの置き先そのものを回復させる形（paidDestination。BS32-067-2）は、
+            // 置き先になる自分の疲労スピリットが要る
+            if (JSON.stringify(entry["action"] ?? {}).includes('"paidDestination":true')) {
+                put(s, "p1", foe, coresFor(foe, 1)).isRested = true
+            }
             // 主体自身が回復する形（「ブロックされたとき回復する」BSC18-013-3）は、主体も疲労させておく
             // （実際のアタックではアタッカーは疲労している）
             if (event === "ownSpiritBlocked" && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) subject.isRested = true
             // selfOnly（「このスピリットが〜したとき」）も主体は発生源自身（eventTargetIsSelf と同じ）。
             // 発生源のソウルコアを払う moveSoulCore from:"self"（BS31-070-2）も、self が発生源でないと払えない
-            // （本番の opponentDeckMilled は主体を渡さないので self は発生源になる）
-            const fireSubject = (entry["eventTargetIsSelf"] === true || entry["selfOnly"] === true || (JSON.stringify(entry["action"] ?? {}).includes('"type":"moveSoulCore"') && JSON.stringify(entry["action"] ?? {}).includes('"from":"self"'))) && sourceInst !== undefined ? { pid: "p1" as PlayerId, inst: sourceInst } : { pid: subjectPid, inst: subject }
+            // （本番の opponentDeckMilled は主体を渡さないので self は発生源になる）。
+            // ただし selfMode:"source" は self が発生源に寄るので、主体は出来事の主体のまま（BS32-067-2）
+            const fireSubject = (entry["eventTargetIsSelf"] === true || entry["selfOnly"] === true || (entry["selfMode"] !== "source" && JSON.stringify(entry["action"] ?? {}).includes('"type":"moveSoulCore"') && JSON.stringify(entry["action"] ?? {}).includes('"from":"self"'))) && sourceInst !== undefined ? { pid: "p1" as PlayerId, inst: sourceInst } : { pid: subjectPid, inst: subject }
             // soulCorePlaced で主体が発生源自身なら、置かれたソウルコアも発生源の上に置いておく（BS31-008-2）
             if (event === "soulCorePlaced" && entry["selfOnly"] === true && sourceInst !== undefined) {
                 enableSoulCore(s)
