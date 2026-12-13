@@ -10,6 +10,7 @@ import { noteAction, noteCoverage } from "../../../shared/coverage"
 import { chimeiBase, chimeiBonus } from "./keywords/chimei"
 import { recordBp, refreshLevelAsOverrides } from "./state/continuous"
 import { requestCardChoice } from "./targeting"
+import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import type {
     CardInstance,
     CardType,
@@ -824,11 +825,23 @@ export function placeCoresOnSpirit(
     const bonus = coreBonusFor(inst)
     inst.cores += baseCount
     if (bonus > 0) {
-        inst.cores += bonus
-        log(
-            state,
-            `${getCard(inst.cardId).name}の効果で、置かれるコアが${bonus}個追加された。`,
-        )
+        if (hasVoidCoreFromLife(state)) {
+            const taken = takeReplacedVoidCores(state, ownerPid, inst, getCard(inst.cardId).type, bonus)
+            if (taken > 0) {
+                inst.cores += taken
+                log(
+                    state,
+                    `${getCard(inst.cardId).name}の効果で、ライフからコア${taken}個が追加された。`,
+                )
+                finishReplacedLifeLoss(state, ownerPid, taken)
+            }
+        } else {
+            inst.cores += bonus
+            log(
+                state,
+                `${getCard(inst.cardId).name}の効果で、置かれるコアが${bonus}個追加された。`,
+            )
+        }
     }
     checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: false })
 }

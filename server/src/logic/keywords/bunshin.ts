@@ -13,6 +13,7 @@ import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { removeFromField } from "../leaveField"
 import { isTokenCard } from "../../../../shared/cardDb"
 import { canBunshinFromVoid } from "../../../../shared/rules/activation"
+import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
 
 export const BUNSHIN_CARD_ID = "BS22-T001"
 
@@ -42,9 +43,14 @@ const bunshinHandler: ActionHandler<"bunshin"> = (ctx, action) => {
             fromVoid = true
         }
     }
+    const replaced = fromVoid === true && hasVoidCoreFromLife(state)
     let cores = pendingOption
     if (left === undefined) {
-        const cap = fromVoid ? Math.min(action.max, player.deck.length) : Math.min(action.max, player.deck.length, player.reserve)
+        const cap = fromVoid
+            ? replaced
+                ? Math.min(action.max, player.deck.length, availableReplacedLifeCores(state, owner, self, ctx.srcType))
+                : Math.min(action.max, player.deck.length)
+            : Math.min(action.max, player.deck.length, player.reserve)
         if (cap <= 0) {
             log(state, `${sourceName}：【分身】で置けるカードがなかった。`)
             return
@@ -57,6 +63,7 @@ const bunshinHandler: ActionHandler<"bunshin"> = (ctx, action) => {
         cores = undefined
     }
     let placed = 0
+    let lifeTaken = 0
     // 置いた個体ごとに誘発する。選択待ちで抜ける前に、ここまでに置いた分を済ませる
     const placedInsts: CardInstance[] = []
     const announce = (): void => {
@@ -73,8 +80,14 @@ const bunshinHandler: ActionHandler<"bunshin"> = (ctx, action) => {
             return
         }
         cores = undefined
+        if (replaced) {
+            const taken = takeReplacedVoidCores(state, owner, self, ctx.srcType, n)
+            if (taken < n) break
+            lifeTaken += taken
+        } else if (!fromVoid) {
+            player.reserve -= n
+        }
         const original = player.deck.shift()!
-        if (!fromVoid) player.reserve -= n
         const inst = createInstance(BUNSHIN_CARD_ID, state.turn, n)
         inst.bunshinOf = original
         player.field.spirits.push(inst)
@@ -84,6 +97,7 @@ const bunshinHandler: ActionHandler<"bunshin"> = (ctx, action) => {
     }
     announce()
     if (placed > 0) log(state, `${sourceName}：${player.name}は【分身】で山札の上から${placed}枚を分身スピリットにした。`)
+    if (lifeTaken > 0) finishReplacedLifeLoss(state, owner, lifeTaken)
 }
 
 // BS25-023 ナイトアイビス：分身スピリットの上に分身スピリットを重ねる（Q4771〜Q4777）。

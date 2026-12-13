@@ -7,6 +7,7 @@ import { coreRemovalAllowed } from "./coreGate"
 import { removeCores } from "./coreRemoval"
 import { entryActive, hasCombinedEffectsUsable } from "../../../shared/rules/effectStop"
 import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
+import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import { noteCoverage, noteGrantedFrom, noteKeyword } from "../../../shared/coverage"
 import { summonSurcharge, trashCardCostAs } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
@@ -1345,6 +1346,14 @@ function tryReviveOnDestroy(
         // F4（BSC15-007-2）：ボイドからコア1個をこのスピリット自身に置く。
         // 「ボイドからコアを増やせない」制限（coreGainCap）で置けなければ支払い不可
         if (effect.cost?.voidOneToSelf) {
+            if (hasVoidCoreFromLife(state)) {
+                const taken = takeReplacedVoidCores(state, ownerPid, source ?? inst, costSourceType(source), 1)
+                if (taken < 1) return false
+                inst.cores += 1
+                log(state, `${getCard(inst.cardId).name}：ライフからコア1個を置いた。`)
+                finishReplacedLifeLoss(state, ownerPid, 1)
+                return true
+            }
             if (coreGainBlocked(state, "void", "field")) return false
             if (takeCoreGainAllowance(state, ownerPid, costSourceType(source), "void", "field", 1) < 1) return false
             inst.cores += 1
@@ -1416,7 +1425,10 @@ function tryReviveOnDestroy(
             return null
         }
         if (cost.exhaustOwnNexusOne) return !canExhaustNexus(state, ownerPid) || player.field.nexuses.every((n) => n.isRested) ? "疲労させられる自分のネクサスがない" : null
-        if (cost.voidOneToSelf) return coreGainBlocked(state, "void", "field") || coreGainAllowance(state, ownerPid, costSourceType(source), "void", "field") < 1 ? "ボイドからコアを置けない" : null
+        if (cost.voidOneToSelf) {
+            if (hasVoidCoreFromLife(state)) return availableReplacedLifeCores(state, ownerPid, source ?? inst, costSourceType(source), 1) < 1 ? "ライフからコアを置けない" : null
+            return coreGainBlocked(state, "void", "field") || coreGainAllowance(state, ownerPid, costSourceType(source), "void", "field") < 1 ? "ボイドからコアを置けない" : null
+        }
         return null
     }
     // 払えないなら確認を出さず不発にする。下見（probe）ではログを出さない。true＝不発として扱う
@@ -1567,9 +1579,18 @@ function tryReviveOnDestroy(
         const name = getCard(inst.cardId).name
         // BS15-030愛の女神ロヴンLv2：復活成立とセットで、場を離れる前にボイドからコアをリザーブへ置く
         if (effect.alsoVoidCoreToReserve) {
-            const placed = coreGainBlocked(state, "void", "reserve") ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(inst.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
-            player.reserve += placed
-            log(state, `${sourceName}：ボイドからコア${placed}個を${player.name}のリザーブに置いた。`)
+            if (hasVoidCoreFromLife(state)) {
+                const placed = takeReplacedVoidCores(state, ownerPid, source, getCard(source.cardId).type, effect.alsoVoidCoreToReserve)
+                if (placed > 0) {
+                    player.reserve += placed
+                    log(state, `${sourceName}：ライフからコア${placed}個を${player.name}のリザーブに置いた。`)
+                    finishReplacedLifeLoss(state, ownerPid, placed)
+                }
+            } else {
+                const placed = coreGainBlocked(state, "void", "reserve") ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(inst.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
+                player.reserve += placed
+                log(state, `${sourceName}：ボイドからコア${placed}個を${player.name}のリザーブに置いた。`)
+            }
         }
         // BS07ブラックリチュアル：「破壊時効果を発揮した自分のスピリットは手札に戻る」。
         // 既定では復活が成立すると破壊時効果は発揮されないので、場に留める（手札へ戻す）前に先に発揮させる
@@ -1672,9 +1693,18 @@ function tryReviveOnDestroy(
             markOncePerTurn(effect, source)
             const name = getCard(inst.cardId).name
             if (effect.alsoVoidCoreToReserve) {
-                const placed = coreGainBlocked(state, "void", "reserve") ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(source.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
-                player.reserve += placed
-                log(state, `${getCard(source.cardId).name}：ボイドからコア${placed}個を${player.name}のリザーブに置いた。`)
+                if (hasVoidCoreFromLife(state)) {
+                    const placed = takeReplacedVoidCores(state, ownerPid, source, getCard(source.cardId).type, effect.alsoVoidCoreToReserve)
+                    if (placed > 0) {
+                        player.reserve += placed
+                        log(state, `${getCard(source.cardId).name}：ライフからコア${placed}個を${player.name}のリザーブに置いた。`)
+                        finishReplacedLifeLoss(state, ownerPid, placed)
+                    }
+                } else {
+                    const placed = coreGainBlocked(state, "void", "reserve") ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(source.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
+                    player.reserve += placed
+                    log(state, `${getCard(source.cardId).name}：ボイドからコア${placed}個を${player.name}のリザーブに置いた。`)
+                }
             }
             // BS07ブラックリチュアル：場に留める（手札へ戻す）前に破壊時効果を先に発揮させる
             noteCoverage(effect, "reviveOnDestroy")

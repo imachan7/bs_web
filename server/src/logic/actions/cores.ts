@@ -4,6 +4,7 @@ import { battlers } from "../../../../shared/rules/level"
 import { targetableSpirits } from "../targeting"
 import { redirectReentryId, settleOne } from "../designation"
 import { coreGainBlocked, takeCoreGainAllowance } from "../coreGainCap"
+import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
 import { coreRemovalAllowed } from "../coreGate"
 import { lastTargetsOf } from "../record"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
@@ -129,6 +130,18 @@ const coreDrainAllOthersHandler: ActionHandler<"coreDrainAllOthers"> = (ctx, act
                     state,
                     `${sourceName}：この効果で${destroyed}体が消滅したため、自分はデッキから${destroyed}枚ドローした。`,
                 )
+            } else if (hasVoidCoreFromLife(state)) {
+                const placed = takeReplacedVoidCores(state, owner, self, srcType, destroyed)
+                if (placed > 0) {
+                    self.cores += placed
+                    log(
+                        state,
+                        `${sourceName}：この効果で${destroyed}体が消滅したため、ライフからコア${placed}個を自身の上に置いた。`,
+                    )
+                    finishReplacedLifeLoss(state, owner, placed)
+                } else {
+                    log(state, `${sourceName}：ライフからコアを置けなかった。`)
+                }
             } else if (coreGainBlocked(state, "void", "field")) {
                 log(state, `${sourceName}：コアステップ以外はボイドからコアを置けないため置かなかった。`)
             } else {

@@ -51,6 +51,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          // お互い、効果でボイドからコアを増やすとき、ボイドではなく効果の持ち主のライフから置く。この減少ではお互いバーストを発動できない（BS32-011。Q5374〜Q5379・Q28729・Q28730）。
+          // 「相手のライフ減少後」が条件のバーストはカードプールに0件のため、バースト抑止は既存の lifeLossByNoOwnBurst を使う
+          kind: "voidCoreFromLife"
+          levels: number[] | null
+          phase?: Phase
+      }
+    | {
+          id: string
           kind: "countAsMultiple" // 持ち主の効果が「スピリットの数を数える」とき、この個体をcount体分として数える
           levels: number[] | null
           count: number
