@@ -333,6 +333,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 }
             }
             const paidSoulInfo = JSON.stringify(entry["action"] ?? {}).includes('"paidWithSoulCore":true') ? { paidWithSoulCore: true } : undefined
+            // firstSummonOfTurn（そのターンの最初の召喚のときだけ。BS31-091-1）は、その引数を立てて発火する
+            const firstSummonInfo = entry["firstSummonOfTurn"] === true ? { firstSummonOfTurn: true } : undefined
             // soulCorePlaced は持ち主・置き先・原因を引数で渡す（soulCorePlacedBy／soulCorePlacedTo の絞り込み。BS31-008-2）
             const soulPlacedInfo = event === "soulCorePlaced"
                 ? {
@@ -343,7 +345,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 : undefined
             const causeInfo3 = killerInfo ? { ...causeInfo2, ...killerInfo } : causeInfo2
             const causeInfo4 = paidSoulInfo ? { ...causeInfo3, ...paidSoulInfo } : causeInfo3
-            const causeInfo = soulPlacedInfo ? { ...causeInfo4, ...soulPlacedInfo } : causeInfo4
+            const causeInfo5 = soulPlacedInfo ? { ...causeInfo4, ...soulPlacedInfo } : causeInfo4
+            const causeInfo = firstSummonInfo ? { ...causeInfo5, ...firstSummonInfo } : causeInfo5
             if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                 const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                 s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }

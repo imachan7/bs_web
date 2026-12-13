@@ -17,7 +17,7 @@ export type ConstraintDef =
     // ultimateCount 指定時は、アルティメットでブロックするならその体数をそろえる（count はスピリット側。スピリットとアルティメットは混ぜられない。BS26-X07）。省略時はアルティメット1体でブロックできる（Q494）。
     // count体そろえられないときはブロックそのものができない。宣言は BattleState.pendingBlockerIds に貯まり、
     // そろった時点で**アタック側**がどれとバトルするかを選ぶ（PendingChoice.blockBattlePick。「どれか1体とだけバトルする」）
-    | { type: "mustBeAttackTarget"; attackerMinCost: number } // 発生源の持ち主の相手の、コスト attackerMinCost 以上のスピリットは、アタックするとき発生源（複数ならそのどれか）を指定したアタックしかできない（ライフへは不可）。発生源が疲労していても指定できる（2026-10-23 ユーザー確認）。shared/rules/constraints.mustBeAttackTargetIds
+    | { type: "mustBeAttackTarget"; attackerMinCost?: number; attackerMaxBp?: number; attackerKinds?: ("spirit" | "ultimate")[]; mandatoryAttack?: true } // 発生源の持ち主の相手のうち、書かれた軸（コスト下限・実効BP上限・種別。スピリット状態のブレイヴはスピリット）に合うものは、アタックするとき発生源（複数ならそのどれか）を指定したアタックしかできない（ライフへは不可）。発生源が疲労していても指定できる（2026-10-23 ユーザー確認）。mandatoryAttack 指定時は「可能ならアタックしなければならない」強制も付く（BS31-048-3。Q5304〜Q5309。発生源がブロックできない状態の間は強制だけ解け、アタック時効果でBPが上限を超えた／ブロックされない効果が発揮した場合は指定アタックが無効になって通常アタックに戻る）。shared/rules/constraints.mustBeAttackTargetIds
     | { type: "mustAttack" } // このスピリットはアタックできるとき、必ずアタックしなければならない
     | { type: "protectOwnLifeByBpUpToSelf" } // ブロックされなかったアタッカーの実効BPが**この発生源自身の実効BP以下**のとき、そのアタックでは発生源の持ち主のライフは減らされない（片側のみ。ライフダメージ直前に activeConstraints から発生源ごとのBPを引き直して比較する。BS08空帝竜騎プラチナム）
     | { type: "untargetableByOpponent" } // このスピリットは相手のスピリット/マジックの効果の対象にならない（クイーン・ワルキューレ。「すべて」の効果も防ぐ＝Q1679）

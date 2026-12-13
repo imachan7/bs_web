@@ -175,12 +175,23 @@ export function flushSummonBatch(state: GameState, pid: PlayerId): void {
     })
 }
 
+// このターンの召喚回数を1つ進め、その召喚が何回目かを返す（BS31-091-1。スピリット・アルティメット・
+// ブレイヴを通算し、ネクサス配置は数えない。Q22674・Q22675）。
+// fireSummonSequence を通らない召喚（revealAction の noSummonEffects／tensho:"asIfDone"）もここで数だけ進める
+export function countSummonThisTurn(state: GameState, pid: PlayerId): number {
+    state.summonsThisTurn = state.summonsThisTurn ?? {}
+    const n = (state.summonsThisTurn[pid] ?? 0) + 1
+    state.summonsThisTurn[pid] = n
+    return n
+}
+
 export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false, paidWithSoulCore?: boolean): void {
     if (state.winner) return
     if (state.summonBatch) {
         state.summonBatch.push(inst.instanceId)
         return
     }
+    const firstSummonOfTurn = countSummonThisTurn(state, pid) === 1
     // [ソウルコア]で払ったかは引数で運ぶ（部品 C）。コストを払っていない召喚では引数が渡らないので、
     // 前の召喚・マジックの支払いを持ち込むことはない（PB15-01「召喚コストに[ソウルコア]を使用していたら」）
     // **召喚時効果を解決する前に継続効果を組み直す**（2026-08-20 修正）。
@@ -230,6 +241,8 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             // costFilter用：**カード静的なコスト（本来のコスト）**。軽減後の支払いコストではない（BS13-003カメレオプス）
             costs: [getCard(inst.cardId).cost],
             byFushi,
+            // そのターンの最初の召喚か（BS31-091-1。fieldEvent.firstSummonOfTurn が読む）
+            firstSummonOfTurn,
             // 召喚の由来（【招雷】は "shorai"。051-1 の「かわりに」・082-1 のトラッシュ誘発が読む）
             summonedBy: inst.summonedBy,
             // 【神速】による召喚か（doSummon が立てる。BS11-065 満天の牧草地Lv2）
