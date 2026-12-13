@@ -2,6 +2,7 @@
 import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, opponentOf, findBattler } from "../GameState"
 import { removeCoresToVoid } from "../EffectModules"
+import { checkNexusDeplete } from "../removal"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 
 // 「すべて」でも直近の1イベントぶんだけ。その場所のコアがすでに減っていれば残りぶんだけ戻す
@@ -35,6 +36,7 @@ const voidGainedCoresHandler: ActionHandler<"voidGainedCores"> = (ctx) => {
                 const n = Math.min(pl.n, nexus.cores)
                 nexus.cores -= n
                 if (n > 0) log(state, `${gp.name}の${getCard(nexus.cardId).name}のコア${n}個をボイドに置いた。`)
+                checkNexusDeplete(state, g.gainerPid, nexus, owner)
             }
         }
     }

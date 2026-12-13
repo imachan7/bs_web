@@ -289,6 +289,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.bpEqualizeContinuous
             delete inst.levelAsEffectsOnly
             delete inst.levelCostBonusContinuous
+            delete inst.levelCostBonusFromOpponentContinuous
             delete inst.levelCostLv1LockContinuous
             delete inst.namesAsContinuous
             delete inst.colorsAsContinuous
@@ -581,6 +582,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             if (!reaches(opponentOf(pid), nexus)) continue
                             noteCoverage(effect, "levelCostMod")
                             nexus.levelCostBonusContinuous = (nexus.levelCostBonusContinuous ?? 0) + (effect.amount ?? 0)
+                            if ((effect.amount ?? 0) > 0) nexus.levelCostBonusFromOpponentContinuous = true
                         }
                         continue
                     }

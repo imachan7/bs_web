@@ -15,7 +15,7 @@ import { startMillCount } from "./ui/millCount"
 import { setCardLookup } from "../../shared/cardDb"
 import { choiceCounterView } from "./choiceCounter"
 import { effectiveCost } from "../../shared/cost"
-import { minLevelCores } from "../../shared/rules/activation"
+import { minLevelCores, payAssistCandidates } from "../../shared/rules/activation"
 import { summonLevelCostBonus, summonMinCores } from "../../shared/rules/summonLevelCost"
 import { canBlock, matchesDirectedAttackFilter as sharedMatchesDirectedAttackFilter } from "../../shared/block"
 // ルール判定はサーバーと同一の実装を共有する（二重実装によるズレを防ぐ）
@@ -41,7 +41,7 @@ import { renderPayStageSheet, payStageHeading, effectSummonSheet } from "./ui/pa
 import { declineLabelOf } from "./ui/declineLabel"
 import { renderCoreAllocSheet, type CoreAlloc } from "./ui/coreAllocSheet"
 import { renderCoreSpreadDock } from "./ui/coreSpreadDock"
-import { payableFieldCores, payingIsCostOnly, payingNeed, payingRemaining, PayingState, exReductionSymbolsFor, ExReductionGroup, exReductionPickedIndices, payingCardId, payingAltPay, payingShinsokuAssistCandidates } from "./ui/paying"
+import { payableFieldCores, payingIsCostOnly, payingNeed, payingRemaining, payingStageNeeds, PayingState, exReductionSymbolsFor, ExReductionGroup, exReductionPickedIndices, payingCardId, payingAltPay, payingShinsokuAssistCandidates } from "./ui/paying"
 import { renderField } from "./ui/fieldCard"
 import { renderCardDock } from "./ui/cardDock"
 import { layoutSpirits, revealBattlingSpirits, saveSpiritScroll } from "./ui/spiritLayout"
@@ -1328,12 +1328,22 @@ export function render(view: GameView, ui: UiState): void {
         // kind:"payAssistByExhaust"（BS16-021）：【神速】召喚のとき、疲労させて肩代わりする候補があれば選ばせる
         const shinsokuCandidates = costExtras ? payingShinsokuAssistCandidates(view, ui.paying) : []
         if (shinsokuCandidates.length > 0) {
+            const remainCost = payingStageNeeds(view, ui.paying).cost
+            const assistCard = payingCardId(view, ui.paying)
+            const exactIds = new Set(
+                assistCard === undefined
+                    ? []
+                    : payAssistCandidates(view, view.you, { cardId: assistCard, flash: view.isFlashTiming })
+                          .filter((x) => x.exactPerCost === true)
+                          .map((x) => x.instanceId),
+            )
             const buttons = shinsokuCandidates
                 .map((c) => {
                     const inst = [...battlers(view.players[view.you]), ...view.players[view.you].field.nexuses].find((s) => s.instanceId === c.instanceId)
                     const name = inst ? master(inst.cardId).name : c.instanceId
                     const on = (ui.paying!.shinsokuAssistInstanceIds ?? []).includes(c.instanceId)
-                    return `<button data-shinsokuassist="${c.instanceId}">${on ? "☑" : "☐"} ${name}を疲労させてコスト${c.discount}までを肩代わり</button>`
+                    const over = !on && exactIds.has(c.instanceId) && remainCost <= 0
+                    return `<button data-shinsokuassist="${c.instanceId}"${over ? " disabled" : ""}>${on ? "☑" : "☐"} ${name}を疲労させてコスト${c.discount}までを肩代わり</button>`
                 })
                 .join(" ")
             $("targeting-info").innerHTML += `<br>${buttons}`

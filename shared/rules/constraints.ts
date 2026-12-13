@@ -461,6 +461,20 @@ export function trashCardEffectsDisabled(board: Board, cardId: string): boolean 
 export function costExhaustLocked(board: Board, pid: PlayerId, inst: CardInstance): boolean {
     return board.players[pid].field.spirits.includes(inst) && hasGlobalConstraint(board, "noExhaustByEffect")
 }
+// BS09-063花の宮殿Lv2：発生源の持ち主から見た相手のネクサスは疲労させられない。
+// ownerPid のネクサスを疲労させてよいかを返す（【強襲】の疲労元・氷壁のネクサス支払い・召喚コストのネクサス疲労が見る）
+export function canExhaustNexus(board: Board, ownerPid: PlayerId): boolean {
+    const opp: PlayerId = ownerPid === "p1" ? "p2" : "p1"
+    return !hasGlobalConstraint(
+        board,
+        "opponentNexusesUnexhaustable",
+        (effect, sourcePid) =>
+            sourcePid === opp &&
+            (effect.constraint.type !== "opponentNexusesUnexhaustable" ||
+                effect.constraint.phase === undefined ||
+                board.phase === effect.constraint.phase),
+    )
+}
 // 手札にあるカード自身のキーワード（【神速】【烈神速】）を行使できるか。持っているかの参照には hasKeyword を使うこと
 export function ownHandKeyword(board: Board, cardId: string, keyword: Keyword): boolean {
     return hasKeyword(cardId, keyword) && !zoneSpiritEffectsDisabled(board, cardId)

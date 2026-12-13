@@ -35,7 +35,7 @@ import {
     findBattler,
 } from "./GameState"
 import { endTurn, toAttackPhase } from "./PhaseManager"
-import { fireQueuedDestroyBursts } from "./removal"
+import { checkNexusDeplete, fireQueuedDestroyBursts } from "./removal"
 import { destroyCombinedBrave, separateBravesCantCombine } from "./brave"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
@@ -131,6 +131,7 @@ import {
     validateResshinsokuSummon,
     validateSetBurst,
     validateSetNexus,
+    isFlashHandSummon,
     validateSummon,
     validateTakeLife,
     renjinObligation,
@@ -639,13 +640,19 @@ export function doSummon(
     let shinsokuDiscount = 0
     let usedNexusExhaustRule = false
     if (shinsokuAssistInstanceIds !== undefined && shinsokuAssistInstanceIds.length > 0) {
-        // 【神速】かどうかの条件は validateSummon で確認済み。ここは割引額と消費記録を引くだけなので flash は見ない
-        const candidates = new Map(payAssistCandidates(state, pid, { cardId: player.hand[handIndex]!, flash: true }).map((c) => [c.instanceId, c]))
+        const summonCardId = player.hand[handIndex]!
+        const candidates = new Map(payAssistCandidates(state, pid, { cardId: summonCardId, flash: isFlashHandSummon(state, pid, summonCardId) }).map((c) => [c.instanceId, c]))
         for (const id of shinsokuAssistInstanceIds) {
             const inst = [...player.field.spirits, ...player.field.nexuses].find((s) => s.instanceId === id)
             if (inst) inst.isRested = true
             noteCoverage(inst ? getCard(inst.cardId).effects.find((e) => e.kind === "payAssistByExhaust") : undefined, "payAssistByExhaust")
             const c = candidates.get(id)
+            if (c?.byGrant) {
+                for (const s of [...player.field.spirits, ...player.field.nexuses]) {
+                    const g = getCard(s.cardId).effects.find((e) => e.kind === "summonPayByNexusExhaustGrant")
+                    if (g) noteCoverage(g, "summonPayByNexusExhaustGrant")
+                }
+            }
             if (c?.oncePerTurn) player.payAssistUsedThisTurn = [...(player.payAssistUsedThisTurn ?? []), id]
             shinsokuDiscount += c?.discount ?? 0
             if (c?.byRule) usedNexusExhaustRule = true
@@ -1212,6 +1219,8 @@ function doMoveCore(
                     `${player.name}は${getCard(spirit.cardId).name}の[ソウルコア]を取り除いた。維持コアを下回ったため消滅した。`,
                 )
                 destroySpirit(state, pid, spirit.instanceId, "deplete", { ownerAction: true })
+            } else if (!spirit) {
+                checkNexusDeplete(state, pid, inst, pid)
             }
         }
         return null
@@ -1226,6 +1235,7 @@ function doMoveCore(
         inst.cores -= 1
         player.reserve += 1
         if (spirit) afterManualCoreRemoval(state, pid, spirit, `${player.name}は${getCard(spirit.cardId).name}のコアを取り除いた。維持コアを下回ったため消滅した。`)
+        else checkNexusDeplete(state, pid, inst, pid)
     }
     return null
 }

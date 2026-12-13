@@ -5,7 +5,7 @@ import type { CardInstance, EffectAction } from "../../type"
 import { getCard, log, suspend } from "../GameState"
 import { fireFieldEventTriggers, placeCoresOnSpirit, requestChoice } from "../EffectModules"
 import { normalCoresOn, normalReserveOf, normalTrashOf } from "../soulCore"
-import { takeCoresFromSpirit } from "../removal"
+import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
 import { matchesTarget } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
@@ -89,6 +89,7 @@ function take(ctx: ActionCtx, src: Src, n: number): number {
     if (battlers(player).includes(inst)) return takeCoresFromSpirit(state, owner, inst, n)
     const t = Math.min(n, normalCoresOn(player, inst))
     inst.cores -= t
+    checkNexusDeplete(state, owner, inst, owner)
     return t
 }
 

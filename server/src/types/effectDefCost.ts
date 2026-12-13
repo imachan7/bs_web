@@ -55,6 +55,14 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "summonPayByNexusExhaustGrant" // 発生源が場にありレベル有効の間、持ち主が pick に合うカードを召喚するとき、回復状態の自分のネクサスを好きなだけ疲労させ、1つにつき costPerNexus コストを支払ったものとして扱える（軽減後の残りコスト超過不可・維持コアには充当不可。BS32-047-1）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          pick: CardPick
+          costPerNexus: number
+      }
+    | {
+          id: string
           kind: "summonPayOff" // 発生源が場にありレベル有効の間、持ち主が pick に合う手札のカードを召喚するとき、destroy の個体を破壊することを追加コストに、召喚コストを treatAs の形で払ったものとして扱える（任意。Summon アクションの payOffInstanceId で指定）。【合体時】は whileCombined
           levels: number[] | null
           pick: CardPick

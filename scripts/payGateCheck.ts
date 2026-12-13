@@ -30,6 +30,7 @@ const GATE_KINDS = new Set([
     "kagemushaFreeByExhaust", // kagemusha.ts（stage:"freePay"）が召喚時にネクサスを疲労させて無償召喚するかを必ず聞く（BS32-066）
     "magicNegatePayByNexusGrant",
     "payAssistByExhaust",
+    "summonPayByNexusExhaustGrant", // 疲労させるネクサスは召喚アクションで1つずつ指定する（0個でもよい。BS32-047）
     "summonPayOff", // 召喚アクションが破壊する個体を指定したときだけ使う（指定しなければ通常の召喚）
     "trashReturnOnShoraiSummon", // keywords/shorai.ts が「コア1個をトラッシュに置いて手札に戻すか」を必ず聞く（コアが置けなければ聞かない）
     "handDrawStepBonus", // stepTriggers.ts が pay（手札のこのカードの破棄）で解決するので、払うかの確認を必ず通る

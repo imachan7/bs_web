@@ -1,0 +1,338 @@
+[
+  {
+    "cardId": "BS32-046",
+    "name": "黄蛇童子",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 1,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分のネクサスが相手によって消滅/破壊されたとき、消滅/破壊されたネクサス1つにつき、ボイドからコア2個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS32-046-e1",
+        "kind": "fieldEvent",
+        "event": "ownNexusDestroyed",
+        "levels": [
+          1,
+          2
+        ],
+        "selfMode": "source",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 2,
+          "countCounter": {
+            "waitingEventSubjects": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS32-047",
+    "name": "鍛冶師カメミツ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "創手"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n自分が[蓮華王センジュ]を召喚するとき、自分のネクサスを好きなだけ疲労させることで、この効果で疲労させたネクサス1つにつき、1コストを支払ったものとして扱う。",
+    "effects": [
+      {
+        "id": "BS32-047-e1",
+        "kind": "summonPayByNexusExhaustGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "pick": {
+          "name": "蓮華王センジュ"
+        },
+        "costPerNexus": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BS32-048",
+    "name": "五聖童子",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "家臣",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n『このスピリットの召喚時』効果を持つスピリットすべての効果は発揮されない。\nLv1･Lv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、このスピリットが相手の効果で破壊されたとき、相手のデッキを上から5枚破棄する。\nその中のスピリットカード1枚につき、相手のライフのコア1個をリザーブに置く。",
+    "limitCount": 1,
+    "effects": [
+      {
+        "id": "BS32-048-e1",
+        "kind": "spiritEffectsDisabledGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "bothAll",
+        "filter": {
+          "hasTrigger": "onSummon"
+        }
+      },
+      {
+        "id": "BS32-048-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "selfOnly": true,
+        "byOpponentEffectOnly": true,
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 5
+            },
+            {
+              "type": "lifeCrush",
+              "count": 1,
+              "countCounter": {
+                "lastMilled": {
+                  "cardType": "spirit"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS32-049",
+    "name": "海竜明王",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起導者",
+      "家臣",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから2枚ドローする。その後、自分は手札2枚を破棄する。\nLv2･Lv3【起導：青】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分の青のSバースト1つをただちに発動させる。",
+    "effects": [
+      {
+        "id": "BS32-049-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS32-049-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "keyword": "kido",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "activateBurstIgnoringCondition",
+            "from": "set",
+            "filter": {
+              "hasSBurst": true,
+              "color": "blue"
+            },
+            "via": "kido"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS32-050",
+    "name": "ブル庵和尚",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  }
+]
