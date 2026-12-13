@@ -130,6 +130,8 @@ import {
     validateSummon,
     validateTakeLife,
     renjinObligation,
+    blockerDesignateOffer,
+    designatedBlockers,
     validateUseHandAbility,
 } from "./RuleValidator"
 import { doCastMagic } from "./magic/cast"
@@ -1465,7 +1467,9 @@ export function continueBlockDeclaration(state: GameState, pid: PlayerId, instan
         }
         state.battle.pendingBlockerIds = declared
         const obligation = renjinObligation(state, pid)
-        const candidates = (obligation?.legal ?? []).map((s) => s.instanceId)
+        // BS31-004-1 で2体指定されているときは、2体目は残りの指定個体だけ（候補がいる限り必須）
+        const designated = designatedBlockers(state, pid)
+        const candidates = designated.length > 0 ? designated.map((s) => s.instanceId) : (obligation?.legal ?? []).map((s) => s.instanceId)
         if (candidates.length === 0) {
             delete state.battle.pendingBlockerIds
             return finishBlockDeclaration(state, pid, declared[0]!)
@@ -1477,7 +1481,7 @@ export function continueBlockDeclaration(state: GameState, pid: PlayerId, instan
             kind: "target",
             prompt: "【連刃】2体目のブロッカーを選んでください",
             candidates,
-            optional: (obligation?.affected.length ?? 0) === 0,
+            optional: designated.length === 0 && (obligation?.affected.length ?? 0) === 0,
             skipLabel: "1体でブロックする",
             action: { type: "noop" },
             selfInstanceId: state.battle.attackerInstanceId,
@@ -1894,6 +1898,22 @@ function doPass(state: GameState, pid: PlayerId): string | null {
         } else if (state.battle && state.battle.directedTargetInstanceId) {
             // 指定アタック：アタック時効果と【バースト】の解決がすべて終わり、ブロック宣言に入る時点で自動的にブロックを確定させる（防御側に選ばせない）
             resolveDirectedBlock(state)
+        } else if (state.battle && !state.battle.blockerInstanceId) {
+            // BS31-004-1：相手がブロックを宣言するとき（Q5259）に、アタック側へブロッカー指定の選択待ちを立てる
+            const offer = blockerDesignateOffer(state)
+            if (offer) {
+                state.pendingChoice = {
+                    pid: offer.attackerPid,
+                    kind: "target",
+                    prompt: offer.count > 1 ? "相手がブロックするスピリット/アルティメットを指定してください（1体目）" : "相手がブロックするスピリット/アルティメットを指定してください",
+                    candidates: offer.candidates.map((s) => s.instanceId),
+                    optional: true,
+                    skipLabel: "指定しない",
+                    action: { type: "noop" },
+                    selfInstanceId: state.battle.attackerInstanceId,
+                    blockerDesignate: { defenderPid: offer.defenderPid, count: offer.count, pickedIds: [], sourceInstanceId: offer.source.instanceId },
+                }
+            }
         }
         // ブロック未宣言なら isFlashTiming を下ろすのみ（ライフ受けはフラッシュ②を開かず宣言時に即解決するため、ここでは扱わない）
         // ブロックされずに閉じたフラッシュ①の印（ブロックが確定した経路は blockerInstanceId が立っているので付かない）

@@ -731,6 +731,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validatePass`（fn）
 - `validateEndTurn`（fn）：ターン終了の妥当性。「必ずアタック」制約（mustAttack）を持ち現在アタック可能な自分のスピリットが1体でもいれば拒否する（メイン・アタックステップ両方）
 - `renjinObligation`（fn）：【連刃】（BS31-X01）の義務の材料。legal＝いまブロック宣言が通る防御側の個体（宣言済みは除く）、
+- `designatedBlockers`（fn）：BS31-004-1 で指定され、いまブロックできる個体（宣言済みの個体は除く）。
+- `blockerDesignateCandidates`（fn）：BS31-004-1 で指定できる候補：相手のスピリット/アルティメットで、Lv1以上、
+- `blockerDesignateOffer`（fn）：BS31-004-1 の指定を出せるか（ブロック宣言に入る直前に GameEngine が見る）。
 - `validateTakeLife`（fn）
 
 ## server/src/logic/actions/bounce.ts

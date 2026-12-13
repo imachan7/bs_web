@@ -54,7 +54,8 @@
      "content": [
       {
        "type": "opponentMustBlock",
-       "includeUltimate": true
+       "includeUltimate": true,
+       "shinGekitotsu": true
       }
      ],
      "duration": "battle",
