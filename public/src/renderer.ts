@@ -132,9 +132,10 @@ export function canBlockAttacker(
     blockerInst: CardInstance,
     attackerPid: PlayerId,
     attackerInst: CardInstance,
+    opts?: { ignoreRested?: boolean },
 ): boolean {
     // 判定はサーバーの validateBlock と同一の共有実装（shared/block.canBlock）
-    return canBlock(view, blockerPid, blockerInst, attackerPid, attackerInst) === null
+    return canBlock(view, blockerPid, blockerInst, attackerPid, attackerInst, opts) === null
 }
 
 // main.ts など既存の呼び出しを壊さないための別名（実体は shared/rules.hasMagicImmunity）
@@ -927,6 +928,8 @@ export function render(view: GameView, ui: UiState): void {
         !myPendingChoice.distributeCores &&
         !myPendingChoice.coreSpread &&
         (myPendingChoice.kind === "option" ||
+            myPendingChoice.renjinSecondBlocker !== undefined ||
+            myPendingChoice.blockerDesignate !== undefined ||
             (myPendingChoice.kind === "card" &&
                 (myPendingChoice.cardZone === "trash" ||
                     myPendingChoice.cardZone === "tegamoto" ||
@@ -966,6 +969,36 @@ export function render(view: GameView, ui: UiState): void {
     } else if (myPendingChoice?.coreSpread) {
         // コア取り除き spread の内訳ドック（#927。ui/coreSpreadDock.ts）
         renderCoreSpreadDock(view, myPendingChoice, ui, choiceOptionsEl)
+        show("choice-options", true)
+    } else if (myPendingChoice?.renjinSecondBlocker) {
+        // 【連刃】2体目のブロッカー選択：場の候補カードを押して選び、1体で確定できるときは下に「1体でブロックする」を出す
+        const first = battlers(view.players[myPendingChoice.renjinSecondBlocker.blockerPid]).find(
+            (s) => s.instanceId === myPendingChoice.renjinSecondBlocker?.firstBlockerInstanceId,
+        )
+        const note = document.createElement("div")
+        note.className = "target-choice-note"
+        note.textContent = first
+            ? `1体目：${master(first.cardId).name}（2体目を自分の場から選択）`
+            : "2体目のブロッカーを自分の場から選択"
+        choiceOptionsEl.appendChild(note)
+        appendInlineSkip()
+        show("choice-options", true)
+    } else if (myPendingChoice?.blockerDesignate) {
+        // BS31-004-1 ブロッカー指定：相手の場の候補カードを押して選び、任意なら下に「指定しない」を出す
+        const info = myPendingChoice.blockerDesignate
+        const defBattlers = battlers(view.players[info.defenderPid])
+        const pickedNames = info.pickedIds
+            .map((id) => defBattlers.find((s) => s.instanceId === id))
+            .filter((s): s is CardInstance => s !== undefined)
+            .map((s) => master(s.cardId).name)
+        const note = document.createElement("div")
+        note.className = "target-choice-note"
+        note.textContent =
+            pickedNames.length > 0
+                ? `指定済み：${pickedNames.join("・")}（2体目を相手の場から選択）`
+                : `相手の場からブロッカーを指定（${String(info.count)}体${info.count > 1 ? "まで" : ""}）`
+        choiceOptionsEl.appendChild(note)
+        appendInlineSkip()
         show("choice-options", true)
     } else if (myPendingChoice && myPendingChoice.kind === "option" && myPendingChoice.stepper) {
         // 増減式（PendingChoice.stepper）：ボタンを options の数だけ並べる代わりに −／＋ で数を決める。

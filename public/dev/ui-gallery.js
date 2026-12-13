@@ -1914,6 +1914,129 @@ const SCENES = [
       c.notes.push("ソウルコア必須：外すと次へボタン無効＋警告表示 OK")
     },
   },
+  // 【連刃】2体目のブロッカー選択（PendingChoice.renjinSecondBlocker）
+  {
+    id: "renjinSecondBlocker", name: "21q 【連刃】2体目のブロッカー選択", turn: "opp", phase: "main",
+    board: () => ({
+      me: base({
+        reserve: 4, hand: [],
+        field: { spirits: [{ cardId: "BS01-002", cores: 1 }, { cardId: "BS02-040", cores: 1 }], nexuses: [] },
+      }),
+      opp: base({
+        reserve: 4, soulCore: "reserve", hand: [],
+        field: { spirits: [{ cardId: "BS31-X01", cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      // B（相手役）が BS31-X01 にソウルコアを載せてアタックし、【連刃】を発揮する
+      await clickSel(c.B, '#my-spirits .card[data-card-id="BS31-X01"]', 350)
+      await clickSel(c.B, '#card-dock button[title="リザーブの[ソウルコア]をこの個体に置く"], #my-spirits button[data-core="add-soul"]', 350)
+      const dockClose = c.B.querySelector("#card-dock-close")
+      if (dockClose && vis(dockClose)) { dockClose.click(); await sleep(250) }
+      await press(c.B, "アタックステップへ", 400)
+      await clickSel(c.B, '#my-spirits .card[data-card-id="BS31-X01"]', 350)
+      await pressOpt(c.B, "アタック", 500)
+      // 【連刃】の誘発順・発揮確認をすべて承諾する
+      await waitSel(c.B, "#choice-options button")
+      for (let i = 0; i < 4; i++) {
+        const b = [...c.B.querySelectorAll("#choice-options button:not([data-skip-choice])")]
+          .find((el) => vis(el) && !/しない|やめる|見送/.test(el.textContent || ""))
+        if (!b) break
+        b.click()
+        await sleep(500)
+      }
+      await pressOpt(c.A, "パス", 400)
+      await pressOpt(c.B, "パス", 400)
+      // A（防御側）が1体目（BS01-002）でブロック宣言 → 2体目（BS02-040）を選ぶ待ちが開く
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS01-002"].usable')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS01-002"].usable', 400)
+      await waitSel(c.A, "#choice-options .target-choice-note")
+      const skipBtn = c.A.querySelector('#choice-options button[data-skip-choice]')
+      if (!skipBtn || !vis(skipBtn) || !skipBtn.textContent?.includes("1体でブロックする")) {
+        throw new Error("「1体でブロックする」ボタンが出ていない")
+      }
+      if (isMobile(c) && skipBtn.getBoundingClientRect().height < 44) {
+        throw new Error(`スマホの「1体でブロックする」ボタンが44px未満: ${Math.round(skipBtn.getBoundingClientRect().height)}px`)
+      }
+      const cand = c.A.querySelector('#my-spirits .card[data-card-id="BS02-040"].targetable')
+      if (!cand) throw new Error("2体目の候補（BS02-040）が targetable になっていない")
+      c.notes.push("【連刃】2体目選択・1体でブロックするボタン OK")
+    },
+  },
+  // BS31-004-1 ブロッカーの指定（アタック側：PendingChoice.blockerDesignate）
+  {
+    id: "blockerDesignate", name: "21r ブロッカーの指定（アタック側）", turn: "me", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4, hand: [],
+        field: { spirits: [{ cardId: "BS31-004", cores: 1 }, { cardId: "BS31-005", cores: 1 }], nexuses: [] },
+      }),
+      opp: base({
+        reserve: 4, hand: [],
+        field: {
+          spirits: [{ cardId: "BS01-002", cores: 1 }, { cardId: "BS02-040", cores: 1 }],
+          ultimates: [{ cardId: "BS24-058", cores: 3, isRested: true }],
+          nexuses: [],
+        },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS31-005"]', 350)
+      await pressOpt(c.A, "アタック", 500)
+      await pressOpt(c.B, "パス", 400)
+      await pressOpt(c.A, "パス", 400)
+      await waitSel(c.A, "#choice-options .target-choice-note")
+      const skipBtn = c.A.querySelector('#choice-options button[data-skip-choice]')
+      if (!skipBtn || !vis(skipBtn) || !skipBtn.textContent?.includes("指定しない")) {
+        throw new Error("「指定しない」ボタンが出ていない")
+      }
+      if (isMobile(c) && skipBtn.getBoundingClientRect().height < 44) {
+        throw new Error(`スマホの「指定しない」ボタンが44px未満: ${Math.round(skipBtn.getBoundingClientRect().height)}px`)
+      }
+      if (!c.A.querySelector('#opp-spirits .card[data-card-id="BS24-058"].targetable')) {
+        throw new Error("疲労状態の相手アルティメットが指定候補になっていない")
+      }
+      if (c.A.querySelector('#opp-spirits .card[data-card-id="BS02-040"].targetable')) {
+        throw new Error("装甲：赤持ちが指定候補に入ってしまっている")
+      }
+      c.notes.push("ブロッカー指定（アタック側）：候補強調＋指定しないボタン OK")
+    },
+  },
+  // BS31-004-1 ブロッカー指定済み（防御側：battle.designatedBlockerIds）
+  {
+    id: "blockerDesignatedDefend", name: "21s ブロッカー指定済み（防御側の画面）", turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4, hand: [],
+        field: {
+          spirits: [{ cardId: "BS01-002", cores: 1 }],
+          ultimates: [{ cardId: "BS24-058", cores: 3, isRested: true }],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        reserve: 4, hand: [],
+        field: { spirits: [{ cardId: "BS31-004", cores: 1 }, { cardId: "BS31-005", cores: 1 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#my-spirits .card[data-card-id="BS31-005"]', 350)
+      await pressOpt(c.B, "アタック", 500)
+      await pressOpt(c.A, "パス", 400)
+      await pressOpt(c.B, "パス", 400)
+      await waitSel(c.B, '#opp-spirits .card[data-card-id="BS24-058"].targetable')
+      await clickSel(c.B, '#opp-spirits .card[data-card-id="BS24-058"].targetable', 500)
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS24-058"].designated-blocker')
+      const desig = c.A.querySelector('#my-spirits .card[data-card-id="BS24-058"]')
+      const other = c.A.querySelector('#my-spirits .card[data-card-id="BS01-002"]')
+      if (!desig?.classList.contains("usable")) throw new Error("指定されたアルティメットがブロック可能（usable）になっていない")
+      if (!other?.classList.contains("block-locked") || other.classList.contains("usable")) {
+        throw new Error("指定外のスピリットがブロック不可表示になっていない")
+      }
+      if (vis(c.A.querySelector("#btn-take-life"))) throw new Error("ブロッカー指定中なのに「ライフで受ける」が出ている")
+      c.notes.push("ブロッカー指定済み（防御側）：指定印・指定外ロック・ライフ受け非表示 OK")
+    },
+  },
 ]
 
 // ---- 位置の揺れ記録器（毎フレーム getBoundingClientRect と zoom・スクロールバーを記録） ----

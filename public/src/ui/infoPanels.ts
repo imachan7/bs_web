@@ -26,8 +26,16 @@ import {
     blockPayCost,
     blockReserveToTrashCount,
     canBlock,
+    designatedBlockerIds,
 } from "../../../shared/block"
 import { master, UiState, $ } from "../renderer"
+
+// BS31-004-1 で指定され、いまブロックできる防御側の個体 ID 列（宣言済みの個体は除く）。
+// shared/block.ts の designatedBlockerIds をサーバー（RuleValidator.designatedBlockers）と共有する
+export function activeDesignatedBlockerIds(view: GameView, defenderPid: PlayerId): string[] {
+    if (defenderPid === view.turnPlayer) return []
+    return designatedBlockerIds(view, defenderPid, view.turnPlayer)
+}
 
 // 【激突】や強制ブロック効果により、防御側が「ライフで受ける」を選べない理由を返す（受けられるなら null）。
 // 判定はすべて shared/rules.ts / shared/block.ts の共有関数を使う（RuleValidator.validateTakeLife と同じ前提）。
@@ -38,6 +46,9 @@ export function blockObligationReason(view: GameView, defenderPid: PlayerId): st
     if (view.battle.blockerInstanceId) return null
     if ((view.battle.pendingBlockerIds ?? []).length > 0) {
         return "複数体ブロック宣言の途中です（残りのブロッカーを選んでください）"
+    }
+    if (activeDesignatedBlockerIds(view, defenderPid).length > 0) {
+        return "指定されたカードでブロックしてください"
     }
     const attacker = battlers(view.players[attackerPid]).find(
         (s) => s.instanceId === view.battle?.attackerInstanceId,
