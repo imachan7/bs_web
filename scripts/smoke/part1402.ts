@@ -252,6 +252,43 @@ console.log("=== F28：リザーブのソウルコアは1枚目だけに充て�
     assert(!s.pendingChoice, "選択待ちは残らない")
 }
 
+console.log("=== F28：1枚目に充てたリザーブのソウルコアは、2枚目に重ねて充てられない ===")
+{
+    const s = game("1402-f28-soul-twice")
+    enableSoulCore(s)
+    const carrier = put(s, "p1", VANILLA, 3)
+    s.players.p1.reserve = 1 // ソウルコアだけ
+    s.players.p1.hand = ["BS32-071", "BS32-070"]
+    const coresBefore = totalCores(s, "p1")
+    resolveAction(s, "p1", null, { type: "deployNexus", from: "hand", count: 2, optional: true } as never)
+    answerCard(s, "p1", 0)
+    answerCard(s, "p1", 1)
+    const soul = { type: "resolveChoice", option: "コア1個（Lv1）", paySoulCoreFromReserve: true } as const
+    assert(act(s, "p1", soul) === null, "1枚目にソウルコアを充てる")
+    assert(act(s, "p1", soul) !== null, "2枚目に同じソウルコアは充てられない")
+    assert(act(s, "p1", { type: "resolveChoice", option: "コア1個（Lv1）", paySources: [{ instanceId: carrier.instanceId, count: 1 }] }) === null, "2枚目には場のコアを回す")
+    assert(s.players.p1.field.nexuses[0]?.cores === 1 && s.players.p1.field.nexuses[0]?.soulCoreOn === true, "1枚目にソウルコアが置かれた")
+    assert(s.players.p1.field.nexuses[1]?.cores === 1 && carrier.cores === 2 && s.players.p1.reserve === 0, "2枚目に場のコアが置かれた")
+    assert(s.players.p1.trashCores === 0 && totalCores(s, "p1") === coresBefore, "コア総数は変わらない")
+}
+
+console.log("=== 1枚だけ配置するとき・バーストから配置するとき：リザーブのソウルコアは置いた先へ移る ===")
+for (const from of ["hand", "burst"] as const) {
+    const s = game(`1402-single-soul-${from}`)
+    enableSoulCore(s)
+    s.players.p1.reserve = 1 // ソウルコアだけ
+    if (from === "hand") s.players.p1.hand = ["BS32-071"]
+    else setBurst(s, "p1", "BS32-071")
+    const coresBefore = totalCores(s, "p1")
+    if (from === "hand") resolveAction(s, "p1", null, { type: "deployNexus", from: "hand" } as never)
+    else assert(activateBurstCard(s, "p1", "BS32-071", true), "071のSバーストを発動する")
+    if (s.pendingChoice?.cardIndices) answerCard(s, "p1", 0)
+    answer(s, "p1", "コア1個（Lv1）")
+    const nexus = s.players.p1.field.nexuses[0]
+    assert(nexus?.cores === 1 && nexus.soulCoreOn === true && s.players.p1.soulCore?.zone === "instance", `${from}：ソウルコアがネクサスに置かれた`)
+    assert(s.players.p1.reserve === 0 && totalCores(s, "p1") === coresBefore, `${from}：コア総数は変わらない`)
+}
+
 console.log("=== F28：配置できなくなった札へ引いたコアはリザーブへ戻る ===")
 {
     const s = game("1402-f28-refund")

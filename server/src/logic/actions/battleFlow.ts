@@ -341,6 +341,10 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             if (action.nameContains !== undefined && !c.name.includes(action.nameContains)) return false
             return action.colors === undefined || action.colors.some((col) => cardHasColor(c, col))
         }
+        // 選んだ置くコアにリザーブの[ソウルコア]が入るか。場の[ソウルコア]を回した答えは placeSoulCore で戻り、
+        // リザーブの[ソウルコア]を充てた答えは、通常コアだけでは選んだ数に届かないことで分かる
+        const soulAmongPlaced = (placeCores: number | undefined): boolean =>
+            placeCores !== undefined && placeCores >= 1 && soulCoreInReserve(player) && (action.placeSoulCore === true || placeCores > normalReserveOf(player))
         // 置くコアの選択待ちを立てたら true（all は1枚ずつ聞くので、待ちが立ったらそこで止める）
         const deployFromIndex = (idx: number, placeCores?: number, zoneOverride?: "hand" | "trash"): boolean => {
             const zone = zoneOverride ?? action.pendingZone ?? (action.from === "trash" ? "trash" : "hand")
@@ -355,9 +359,11 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             else if (takeFromTrash(state, owner, idx, "effect") === null) return false
             const maintain = placeCores ?? summonMinCores(state, owner, getCard(cardId))
             // 選んだ数はリザーブから置く。選ばない経路は従来どおり（リザーブを減らさない）
-            if (placeCores !== undefined) player.reserve -= placeCores
+            const soul = soulAmongPlaced(placeCores)
+            if (placeCores !== undefined) player.reserve -= placeCores - (soul ? 1 : 0)
             const inst = createInstance(cardId, state.turn, maintain)
             player.field.nexuses.push(inst)
+            if (soul) placeSoulCoreOnSummoned(player, inst)
             log(
                 state,
                 `${player.name}は${sourceName}の効果で、${zone === "hand" ? "手札" : "トラッシュ"}から${getCard(cardId).name}をコストを支払わずに配置した。`,
@@ -387,9 +393,11 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
                 player.burstSet = false
             }
             const maintain = action.placeCores ?? summonMinCores(state, owner, card)
-            if (action.placeCores !== undefined) player.reserve -= action.placeCores
+            const soul = soulAmongPlaced(action.placeCores)
+            if (action.placeCores !== undefined) player.reserve -= action.placeCores - (soul ? 1 : 0)
             const inst = createInstance(cardId, state.turn, maintain)
             player.field.nexuses.push(inst)
+            if (soul) placeSoulCoreOnSummoned(player, inst)
             log(state, `${player.name}はバーストとして${card.name}を配置した。`)
             fireNexusDeployed(state, owner, inst)
             return
@@ -416,9 +424,8 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             }
             const refundDrawn = (entry: Picked): void => {
                 if (entry.coresDrawn !== true || entry.placeCores === undefined) return
-                // ソウルコアぶんはまだリザーブにあり、配置時に placeSoulCoreOnSummoned が引く形にしていたため、
-                // 戻すのは通常コアぶんだけ（合計では引いた placeCores ぶんがリザーブに戻る）
                 player.reserve += entry.placeCores - (entry.placeSoulCore === true ? 1 : 0)
+                if (entry.placeSoulCore === true) moveSoulCore(player, { zone: "reserve" })
                 delete entry.coresDrawn
             }
             const deployPicked = (): void => {
@@ -451,9 +458,10 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
                     const maintain = e.placeCores ?? summonMinCores(state, owner, getCard(e.cardId))
                     // 置くコアを聞いた札は、その場でリザーブから引き済み（coresDrawn）。聞かなかった札は1枚配置と同じ扱い
                     if (e.placeCores !== undefined && e.coresDrawn !== true) player.reserve -= e.placeCores
-                    const inst = createInstance(e.cardId, state.turn, maintain)
+                    // moveSoulCore が置いた先のコアを1個増やすので、その分を除いて作る
+                    const inst = createInstance(e.cardId, state.turn, maintain - (e.placeSoulCore === true ? 1 : 0))
                     player.field.nexuses.push(inst)
-                    if (e.placeSoulCore === true && maintain >= 1) placeSoulCoreOnSummoned(player, inst)
+                    if (e.placeSoulCore === true) moveSoulCore(player, { zone: "instance", instanceId: inst.instanceId })
                     log(state, `${player.name}は${sourceName}の効果で、${e.zone === "hand" ? "手札" : "トラッシュ"}から${getCard(e.cardId).name}をコストを支払わずに配置した。`)
                     return { inst, fromHand: e.zone === "hand" }
                 })
@@ -482,13 +490,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
                     askCore(at + 1)
                     return
                 }
-                // 前の札の置くコアにソウルコアを充てた場合、そのぶんは配置までリザーブに残してある。
-                // 次の札の選択肢で同じソウルコアを数えないよう、聞く間だけトラッシュへ退避する
-                const soulReservedForPicked = picked.slice(0, at).some((p) => p.placeSoulCore === true) && soulCoreInReserve(player)
-                if (soulReservedForPicked) moveSoulCore(player, { zone: "trash" })
-                const asked = askSummonCores(state, owner, getCard(cardId), 0, { ...baseAction(), asked: true, coreAskAt: at })
-                if (soulReservedForPicked) moveSoulCore(player, { zone: "reserve" })
-                if (asked) return
+                if (askSummonCores(state, owner, getCard(cardId), 0, { ...baseAction(), asked: true, coreAskAt: at })) return
                 // 選ぶ余地が無いときは1枚配置と同じく、placeCores を付けずに維持コアで配置する
                 askCore(at + 1)
             }
@@ -502,13 +504,12 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
                 if (entry !== undefined && action.placeCores !== undefined && entry.coresDrawn !== true) {
                     entry.placeCores = action.placeCores
                     entry.coresDrawn = true
-                    // 場のソウルコアを置くコアに回した答えは placeSoulCore で戻る。リザーブのソウルコアを
-                    // 充てた場合は、通常コアだけでは選んだ数に届かないことで分かる
-                    if (action.placeCores >= 1 && soulCoreInReserve(player) && (action.placeSoulCore === true || action.placeCores > normalReserveOf(player))) {
+                    if (soulAmongPlaced(action.placeCores)) {
                         entry.placeSoulCore = true
+                        // 次の札の支払いにも同じソウルコアを充てられるとコアが増えるので、配置するまでトラッシュに預ける
+                        moveSoulCore(player, { zone: "trash" })
                     }
-                    // 次の1枚は減った後のリザーブで聞く。ソウルコアぶんは配置時に
-                    // placeSoulCoreOnSummoned が引くので、ここでは通常コアぶんだけ引く
+                    // 次の1枚は減った後のリザーブで聞く
                     player.reserve -= action.placeCores - (entry.placeSoulCore === true ? 1 : 0)
                 }
                 if (action.coreAskAt + 1 < picked.length) askCore(action.coreAskAt + 1)
