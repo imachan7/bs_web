@@ -44,6 +44,7 @@ import { countedAmount } from "../counted"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { newRecordScope, withMovedProbe } from "../record"
 import { matchesPick } from "./revealAction"
+import { zoneCardCostAs } from "../../../../shared/cost"
 import { deckDiscardKyokaCount } from "./mill"
 import { moveSoulCoreAllowed } from "../soulCore"
 import { lastBurstAction } from "./repeatBurst"
@@ -200,7 +201,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     toTegamoto: (state, owner, _self, action) => {
         if (action.type !== "toTegamoto") return false
-        return action.count === "any" || state.players[owner].hand.filter((id) => matchesPick(id, action.pick)).length >= action.count
+        return action.count === "any" || state.players[owner].hand.filter((id) => matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"))).length >= action.count
     },
     // バースト条件を無視して発動：セット中のバーストが、filter の盤面に依らない軸（種類・名前など）に合うこと。
     // 払ったスピリットとの関係（maxCostAsPaid・sameColorAsPaid）は、pay が払う個体を選んで値に置き換えてから見る（payHandler）
@@ -208,7 +209,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "activateBurstIgnoringCondition") return false
         const { maxCostAsPaid: _mc, sameColorAsPaid: _sc, ...rest } = action.filter ?? {}
         if (action.from === "hand") {
-            return state.players[owner].hand.some((id) => getCard(id).effects.some((e) => e.kind === "burst") && matchesPick(id, { ...rest, hasBurst: true }))
+            return state.players[owner].hand.some((id) => getCard(id).effects.some((e) => e.kind === "burst") && matchesPick(id, { ...rest, hasBurst: true }, zoneCardCostAs(state, owner, getCard(id), "hand")))
         }
         if (action.from !== "set") return false
         const burstId = state.players[owner].burst
@@ -231,7 +232,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // peekOpponentHand：相手の手札が1枚以上あるか
     peekOpponentHand: (state, owner) => state.players[opponentOf(owner)].hand.length >= 1,
     peekOpponentBurst: (state, owner) => state.players[opponentOf(owner)].burst !== null,
-    revealHandCard: (state, owner, self, action) => action.type === "revealHandCard" && state.players[owner].hand.some((id) => matchesPick(id, action.pick, undefined, self?.cardId)),
+    revealHandCard: (state, owner, self, action) => action.type === "revealHandCard" && state.players[owner].hand.some((id) => matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), self?.cardId)),
     // 繰り返すバースト効果の中身が、いま解決できるとき（選べる対象がなければ偽）
     repeatBurstEffect: (state, owner, self, _action, srcColors, srcType) => {
         const last = lastBurstAction(state, owner)
@@ -424,6 +425,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             srcType,
         )
         const targetPid = action.side === "own" ? owner : opponentOf(owner)
+        // asMany（「可能な限り」）：1枚以上破棄できれば成立する（Q5327。BS31-070-2）
+        if (action.asMany) return state.players[targetPid].deck.length >= 1 && millAllowed(state, { pid: targetPid, count: 1, actorPid: owner, sourceType: srcType }) >= 1
         return state.players[targetPid].deck.length >= count && millAllowed(state, { pid: targetPid, count, actorPid: owner, sourceType: srcType }) >= count
     },
     // refresh：self は回復状態でもよい。それ以外は条件に合う自分のスピリットが1体以上（回復状態も選べる。確定規則298行目。exhaustRefresh.ts の既定経路のみ。
@@ -553,7 +556,7 @@ const anyCapacity = (state: GameState, owner: PlayerId, self: CardInstance | nul
         return Math.min(candidates, state.players[owner].deck.length)
     }
     if (cost.type === "toTegamoto" && cost.count === "any") {
-        return Math.min(state.players[owner].hand.filter((id) => matchesPick(id, cost.pick)).length, cost.upTo ?? Infinity)
+        return Math.min(state.players[owner].hand.filter((id) => matchesPick(id, cost.pick, zoneCardCostAs(state, owner, getCard(id), "hand"))).length, cost.upTo ?? Infinity)
     }
     return undefined
 }

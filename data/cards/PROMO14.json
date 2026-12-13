@@ -5739,7 +5739,9 @@
         "id": "PB15-03-e1",
         "kind": "freeSummonFromHandOnOwnDeckMill",
         "levels": null,
-        "magicOnly": true
+        "milledPick": {
+          "cardType": "magic"
+        }
       },
       {
         "id": "PB15-03-e2",

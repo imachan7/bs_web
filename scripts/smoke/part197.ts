@@ -267,8 +267,9 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 }
             }
             // eventTargetIsSelf（「このスピリットが〜したとき」）は主体が発生源自身でないと発火しない
-            // action 内／condition の selfHasSoulCore（発生源にソウルコアが置かれている間〜。BS31-CP01-1）は発生源にソウルコアを置く
-            if (sourceInst && (JSON.stringify(entry["action"] ?? {}).includes('"selfHasSoulCore":true') || JSON.stringify(entry["condition"] ?? {}).includes('"selfHasSoulCore":true'))) {
+            // action 内／condition の selfHasSoulCore（発生源にソウルコアが置かれている間〜。BS31-CP01-1）と、
+            // 発生源のソウルコアを払う moveSoulCore from:"self"（BS31-070-2）は発生源にソウルコアを置く
+            if (sourceInst && (JSON.stringify(entry["action"] ?? {}).includes('"selfHasSoulCore":true') || JSON.stringify(entry["condition"] ?? {}).includes('"selfHasSoulCore":true') || (JSON.stringify(entry["action"] ?? {}).includes('"type":"moveSoulCore"') && JSON.stringify(entry["action"] ?? {}).includes('"from":"self"')))) {
                 enableSoulCore(s)
                 s.players.p1.soulCore = { zone: "instance", instanceId: sourceInst.instanceId }
                 sourceInst.soulCoreOn = true
@@ -278,8 +279,10 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // 主体自身が回復する形（「ブロックされたとき回復する」BSC18-013-3）は、主体も疲労させておく
             // （実際のアタックではアタッカーは疲労している）
             if (event === "ownSpiritBlocked" && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) subject.isRested = true
-            // selfOnly（「このスピリットが〜したとき」）も主体は発生源自身（eventTargetIsSelf と同じ）
-            const fireSubject = (entry["eventTargetIsSelf"] === true || entry["selfOnly"] === true) && sourceInst !== undefined ? { pid: "p1" as PlayerId, inst: sourceInst } : { pid: subjectPid, inst: subject }
+            // selfOnly（「このスピリットが〜したとき」）も主体は発生源自身（eventTargetIsSelf と同じ）。
+            // 発生源のソウルコアを払う moveSoulCore from:"self"（BS31-070-2）も、self が発生源でないと払えない
+            // （本番の opponentDeckMilled は主体を渡さないので self は発生源になる）
+            const fireSubject = (entry["eventTargetIsSelf"] === true || entry["selfOnly"] === true || (JSON.stringify(entry["action"] ?? {}).includes('"type":"moveSoulCore"') && JSON.stringify(entry["action"] ?? {}).includes('"from":"self"'))) && sourceInst !== undefined ? { pid: "p1" as PlayerId, inst: sourceInst } : { pid: subjectPid, inst: subject }
             // soulCorePlaced で主体が発生源自身なら、置かれたソウルコアも発生源の上に置いておく（BS31-008-2）
             if (event === "soulCorePlaced" && entry["selfOnly"] === true && sourceInst !== undefined) {
                 enableSoulCore(s)
