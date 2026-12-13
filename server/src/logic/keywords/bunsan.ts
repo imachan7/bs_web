@@ -6,11 +6,12 @@
 // バースト発動・バースト効果での発揮・再発揮は使用ではない＝Q907・Q909）。
 // 印（isUse）は cast／effectUse から resolveMagic の引数で運ばれ、エントリの解決直前に
 // applyBunsan が action を書き換える。元のカードデータの action は書き換えず、コピーを返す
-import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
+import type { CardInstance, EffectAction, EffectCounter, EffectDef, GameState, PlayerId } from "../../type"
 import { currentLevel, findBattler, getCard } from "../GameState"
 import { bravesOf, combinedBraveEntryOk, effectActiveAtLevel, hostKindOf, instEffectsSuppressed, instIsCombined, timedKeywords } from "../../../../shared/rules"
 import { noteCoverage } from "../../../../shared/coverage"
 import { combinedGateOk } from "../../../../shared/rules/effectStop"
+import { countEffectCounter } from "../EffectModules"
 
 export interface BunsanBest {
     count: number
@@ -75,7 +76,7 @@ interface Selection {
     rewritable: boolean
 }
 
-const SELECTION_TYPES = new Set(["destroy", "exhaust", "heavyExhaust", "return", "timedEffect", "removeCores", "designate", "moveUnder"])
+const SELECTION_TYPES = new Set(["destroy", "exhaust", "heavyExhaust", "return", "timedEffect", "removeCores", "designate", "moveUnder", "bpMinus"])
 
 // filter.kinds がスピリット/アルティメット以外を含むか（省いたときはスピリットだけ＝PATTERNS）
 function kindsOutsideSpiritUltimate(node: Record<string, unknown>): boolean {
@@ -88,7 +89,7 @@ function kindsOutsideSpiritUltimate(node: Record<string, unknown>): boolean {
 // 戻り値：{ selection } ＝相手のスピリット/アルティメットを選ぶ選択として数える／
 //         "ignored" ＝数えない（自分側・固定対象・ネクサスだけ等）／
 //         "blocking" ＝数えるが書き換えられない選択（種別が混ざる・すべて対象 等）
-function classify(node: Record<string, unknown>): { selection: Selection } | "ignored" | "blocking" {
+function classify(state: GameState, pid: PlayerId, node: Record<string, unknown>): { selection: Selection } | "ignored" | "blocking" {
     const type = node.type as string
     if (!SELECTION_TYPES.has(type)) return "ignored"
     const filter = node.filter as { lastTarget?: boolean } | undefined
@@ -146,12 +147,22 @@ function classify(node: Record<string, unknown>): { selection: Selection } | "ig
             // 移し先の相手のスピリット/アルティメット1体を選ぶ（軸が無いので書き換えられない）
             return { selection: { node, axis: null, value: 1, rewritable: false } }
         }
+        case "bpMinus": {
+            // countCounter 指定時は解決時の対象数を数え、1体のときだけ【分散】で書き換える（Q914・Q25423）
+            const value =
+                node.countCounter !== undefined
+                    ? countEffectCounter(state, pid, null, node.countCounter as EffectCounter, "magic")
+                    : typeof node.count === "number"
+                      ? node.count
+                      : 1
+            return { selection: { node, axis: "count", value, rewritable: true } }
+        }
     }
     return "ignored"
 }
 
 // 節の部分木を走査して選択を集める。if の内側の選択があった節は丸ごと対象外（Q914・Q915）
-function collectSelections(root: EffectAction): { selections: Selection[]; blocking: number; hasIfSelection: boolean } {
+function collectSelections(state: GameState, pid: PlayerId, root: EffectAction): { selections: Selection[]; blocking: number; hasIfSelection: boolean } {
     const selections: Selection[] = []
     let blocking = 0
     let hasIfSelection = false
@@ -174,7 +185,7 @@ function collectSelections(root: EffectAction): { selections: Selection[]; block
             return
         }
         if (type !== undefined && SELECTION_TYPES.has(type)) {
-            const result = classify(rec)
+            const result = classify(state, pid, rec)
             if (result === "blocking") {
                 if (inIf) hasIfSelection = true
                 else blocking++
@@ -216,11 +227,21 @@ function containsDesignate(root: unknown): boolean {
 // マジックのエントリの action に【分散】を掛ける。書き換えたコピーを返す（書き換えが無ければ元の action をそのまま返す）。
 // 節の分け方：トップの sequence の子がそれぞれ1節（「その後」でタイミングが分かれる節はそれぞれに効く＝Q916）。
 // pay は then が1節。designate の節は、それを lastTarget で消費する後続の節と同一の節として数える
-export function applyBunsan(state: GameState, pid: PlayerId, action: EffectAction): EffectAction {
+export function applyBunsan(state: GameState, pid: PlayerId, action: EffectAction, paidWithSoulCore?: boolean): EffectAction {
     const { count: n, entry } = bunsanValue(state, pid)
     if (n <= 1) return action
     const copy = structuredClone(action) as EffectAction
-    const roots: EffectAction[] = copy.type === "sequence" ? [...copy.actions] : copy.type === "pay" ? [copy.then] : [copy]
+    // 支払い時点で確定している paidWithSoulCore だけの分岐は、実際に解決される側の枝を通常の節として走査する（Q914・Q25423）
+    const entryRoot: EffectAction | undefined =
+        copy.type === "if" &&
+        copy.cond !== undefined &&
+        Object.keys(copy.cond as object).every((k) => k === "paidWithSoulCore" || k === "__eid")
+            ? paidWithSoulCore === true
+                ? copy.then
+                : copy.else
+            : copy
+    if (!entryRoot) return action
+    const roots: EffectAction[] = entryRoot.type === "sequence" ? [...entryRoot.actions] : entryRoot.type === "pay" ? [entryRoot.then] : [entryRoot]
     // designate を含む節と、それを消費する後続の節を1つの節にまとめる
     const sections: EffectAction[][] = []
     for (let i = 0; i < roots.length; i++) {
@@ -242,7 +263,7 @@ export function applyBunsan(state: GameState, pid: PlayerId, action: EffectActio
         let blocking = 0
         let hasIfSelection = false
         for (const root of section) {
-            const found = collectSelections(root)
+            const found = collectSelections(state, pid, root)
             selections = [...selections, ...found.selections]
             blocking += found.blocking
             hasIfSelection = hasIfSelection || found.hasIfSelection
@@ -252,6 +273,7 @@ export function applyBunsan(state: GameState, pid: PlayerId, action: EffectActio
         const only = selections[0]!
         if (!only.rewritable || only.axis === null || only.value !== 1) continue
         only.node[only.axis] = n
+        if (only.node.countCounter !== undefined) delete only.node.countCounter
         changed = true
     }
     if (changed && entry) noteCoverage(entry, "keyword")

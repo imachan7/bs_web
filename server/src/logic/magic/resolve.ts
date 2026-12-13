@@ -224,7 +224,7 @@ export const resumeMagicEntryHandler: ActionHandler<"resumeMagicEntry"> = (ctx, 
     const effect = card.effects.find((e): e is MagicEntry => e.kind === "magic" && e.id === action.effectId)
     if (!effect || magicEntryBlocked(state, owner, card, effect)) return
     // 【分散】の値は再開時点のバトルで判定し直す（エントリの解決直前に掛ける作法と同じ）
-    const entryAction = action.isUse === true && effect.keyword !== "rensa" ? applyBunsan(state, owner, effect.action) : effect.action
+    const entryAction = action.isUse === true && effect.keyword !== "rensa" ? applyBunsan(state, owner, effect.action, action.paidWithSoulCore) : effect.action
     runMagicEntryAction(state, owner, card, effect, undefined, action.hitCardId, entryAction, action.eventTargetInstanceId, action.paidWithSoulCore)
 }
 
@@ -259,7 +259,7 @@ export function runMagicActions(
         if (magicEntryBlocked(state, owner, card, effect)) continue
         // 【分散】：使用のときだけ、エントリの解決直前に今のバトルで値を判定して action を書き換える。
         // 【連鎖】の節には発揮しない（Q909）
-        const entryAction = isUse === true && effect.keyword !== "rensa" ? applyBunsan(state, owner, effect.action) : effect.action
+        const entryAction = isUse === true && effect.keyword !== "rensa" ? applyBunsan(state, owner, effect.action, paidWithSoulCore) : effect.action
         if (taxed) {
             // 税の後も出来事の主語は withEventTarget で運ぶ（targetInstanceId には混ぜない）。
             // withCounterHitCost は従来どおりここでは掛けない（税経路の既存の作法）

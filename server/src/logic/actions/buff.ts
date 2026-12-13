@@ -75,11 +75,19 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         return
     }
     const excluded = action.excludeIds ?? []
+    const totalCount =
+        action.excludeIds === undefined && action.countCounter !== undefined
+            ? countEffectCounter(state, owner, self, action.countCounter, srcType)
+            : (action.count ?? 1)
+    if (totalCount <= 0) {
+        log(state, `${sourceName}のBP-：対象が0体だった。`)
+        return
+    }
     const list = pickEnemyCandidates(state, opp, Infinity, (s) => !excluded.includes(s.instanceId) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
     // count 体を1体ずつ、選んだ個体を除いて繰り返す（exhaust と同じ形）
     const next = (t: CardInstance): void => {
-        const { chosenByPlayer: _c, picked: _p, ...rest } = action
-        if ((action.count ?? 1) > 1) ctx.resolve({ ...rest, count: action.count! - 1, excludeIds: [...excluded, t.instanceId] })
+        const { chosenByPlayer: _c, picked: _p, countCounter: _cc, ...rest } = action
+        if (totalCount > 1) ctx.resolve({ ...rest, count: totalCount - 1, excludeIds: [...excluded, t.instanceId] })
     }
     // マジックは使用時に対象を指定してくる（castMagic の targetInstanceId）。誘発の targetInstanceId は出来事の個体なので使わない
     // 付け替えの答えで再入したら、選ばれていた元の1体（targetInstanceId は付け替え先の答え）

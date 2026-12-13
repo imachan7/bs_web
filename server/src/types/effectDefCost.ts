@@ -253,7 +253,12 @@ export type EffectDefCost =
           // setCost＝総コストを setTo にする（そこから軽減できる）。oncePerTurnName＝同じカード名でターンに1回（この注記で setTo になった状態で召喚したら1回。2026-10-10 ユーザー確認）
           mode: "fullReduction" | "trashSymbols" | "perOppReserveCore" | "perOwnFamilySpirit" | "setCost"
           viaSoryo?: true // 【操霊】で召喚する時だけ有効
-          condition?: { ownAttacksAtLeast: number } | { ownMagicUsedThisTurn: CardPick } | { ownTrashAllColor: Color } | { ownEffectDestroyedOwnSpirit: true }
+          condition?:
+              | { ownAttacksAtLeast: number }
+              | { ownMagicUsedThisTurn: CardPick }
+              | { ownTrashAllColor: Color }
+              | { ownEffectDestroyedOwnSpirit: true }
+              | { ownFieldNameAtLeast: { nameContains?: string; nameIs?: string; count: number } }
           setTo?: number
           oncePerTurnName?: true
           family?: FamilyFilter
