@@ -725,6 +725,8 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           ? state.players[owner === "p1" ? "p2" : "p1"].burstSet === cond.opponentBurstSet
           : "ownLifeLostThisTurn" in cond
           ? state.lifeLostThisTurn?.[owner] === true
+          : "ownLifeNotLostThisTurn" in cond
+          ? state.lifeLostThisTurn?.[owner] !== true
           : "opponentLifeNotLostThisTurn" in cond
           ? state.lifeLostThisTurn?.[owner === "p1" ? "p2" : "p1"] !== true
           : "ownMagicUsedThisTurn" in cond
