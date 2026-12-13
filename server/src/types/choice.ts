@@ -656,6 +656,12 @@ export type ResumeFrame =
           order?: string[] // 移す順（instanceId）。好きな順番でデッキに戻す効果
       }
     | {
+          // デッキの下へ振り替わった複数体の順番を聞く時点で別の選択待ちが立っていたときの続き。
+          // その答えの後に flushBounces を呼び直し、順番選択から始める（確定規則285行目）
+          kind: "bounceRedirectFlush"
+          order?: string[] // 既に決まっている移す順（instanceId）
+      }
+    | {
           // ネクサスの破壊処理（＞６）の続き。誘発が中断したときに、
           // **ネクサスを破壊待機状態のまま**残して残りを後へ送る。docs/design/TIMING_CHART.md §1.5
           kind: "destroyNexusCommit"

@@ -17,6 +17,7 @@ import {
     runTurnStart,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
+import { flushBounces, markBounce } from "../../server/src/logic/removal"
 
 const TIME_REWIND = "BS31-106" // タイムリワインド（白マジック・コスト3）
 const DREAM_BUBBLE = "BS31-108" // ドリームバブル（白マジック・コスト4）
@@ -317,7 +318,7 @@ withEffects(SRC, [{ id: "t1", kind: "reviveOnDestroy", levels: null, scope: "own
     }
 })
 
-console.log("=== 16. N3 と BS13-079 の重なり（仮に079のデッキの上を先に適用） ===")
+console.log("=== 16. N3 と BS13-079 の重なり（後から発揮するX04-3が優先しデッキの下） ===")
 {
     const s = game("n3-vanishing-day")
     s.phase = "attack"
@@ -325,7 +326,8 @@ console.log("=== 16. N3 と BS13-079 の重なり（仮に079のデッキの上�
     resolveAction(s, "p1", null, { type: "timedEffect", content: [{ type: "playerRule", rule: { type: "bounceToDeckTopForPid" } }], duration: "turn", side: "own" })
     const target = put(s, "p2", B, 1)
     resolveAction(s, "p1", null, { type: "return", to: "hand", count: 1, filter: { kinds: ["spirit"] } }, target.instanceId)
-    assert(s.players.p2.deck[0] === B, "未決のため仮に持ち主のデッキの上に戻る")
+    assert(s.players.p2.deck[s.players.p2.deck.length - 1] === B, "ヴァニシングデイと重なっても持ち主のデッキの一番下に戻る")
+    assert(s.players.p2.deck[0] !== B, "デッキの上には戻らない")
     assert(!s.players.p2.hand.includes(B), "手札には戻らない")
 }
 
@@ -346,6 +348,29 @@ console.log("=== 17. 支払い方で使用可否が変わる（106-2・108-1） 
     assert(act(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) !== null, "108は相手アルティメットだけならソウルコアなしで使用できない")
     assert(act(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash", paySoulCoreFromReserve: true }) === null, "108はソウルコアを使えば相手アルティメットにも使用できる")
     assert(s.players.p2.hand.includes(ULTIMATE), "108で相手アルティメットが手札に戻る")
+}
+
+console.log("=== 18. N3 順番選択（別の選択待ちが立っていたら、答えた後に順番を聞く） ===")
+{
+    const s = game("n3-order-after-choice", true)
+    s.phase = "attack"
+    putKongou(s, 3, true)
+    const first = put(s, "p2", A, 1)
+    const second = put(s, "p2", B, 1)
+    // 戻す効果の使用者（p1）の効果で2体が振り替え待機に入り、流す時点で別の選択待ちが立っている状態
+    s.currentEffectSource = { pid: "p1" }
+    markBounce(s, "p2", first, "hand")
+    markBounce(s, "p2", second, "hand")
+    delete s.currentEffectSource
+    s.pendingChoice = { pid: "p1", kind: "option", prompt: "別の選択", candidates: [], options: ["進める"], optional: false, action: { type: "noop" }, selfInstanceId: null }
+    flushBounces(s)
+    assert(s.pendingChoice?.prompt === "別の選択", "別の選択待ちを上書きしない")
+    assert(s.players.p2.field.spirits.includes(first) && s.players.p2.field.spirits.includes(second), "順番を聞く前にデッキへ移さない")
+    assert(act(s, "p1", { type: "resolveChoice", option: "進める" }) === null, "別の選択に答える")
+    assert(s.pendingChoice?.pid === "p1" && (s.pendingChoice?.prompt ?? "").includes("デッキの下に戻す順番"), "答えた後に順番を聞く")
+    assert(act(s, "p1", { type: "resolveChoice", instanceId: second.instanceId }) === null, "後ろの1体を先に戻す順にする")
+    assert(s.pendingChoice === null, "順番選択後に待ちが消える")
+    assert(s.players.p2.deck.slice(-2).join("/") === `${B}/${A}`, "選んだ順でデッキの下に入る")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1376）")

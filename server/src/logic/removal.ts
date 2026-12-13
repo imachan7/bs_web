@@ -1737,11 +1737,13 @@ export function markBounce(
     }
     // 解決中の効果の持ち主が「このターンの間、自分の効果で手札に戻るスピリットは持ち主のデッキの上に戻る」を張っていれば、
     // 手札への戻しをデッキの上へ振り替える。手札への戻しはすべてここを通るので、「〜を手札に戻すことで」のコスト支払いも同じ扱いになる。
-    // opponentBounceToDeckBottom（BS31-X04-3）との重なりは裁定が無いため、仮にデッキの上への振り替えを先に適用し、
-    // 行き先がまだ手札のときだけデッキの下へ振り替える（未決。docs/QUESTIONS.md）
+    // opponentBounceToDeckBottom（BS31-X04-3）と重なったときはデッキの下が優先する。
+    // 矛盾する効果は後から発揮した効果が優先し（確定規則306行目）、BS13-079 ヴァニシングデイは
+    // メインのマジック、X04-3 はアタックステップの効果なので X04-3 が必ず後になる（2026-12-13 ユーザー回答）。
+    // そのためデッキの上への書き換えの後に N3 の判定を置き、元の行き先が手札なら上書きする
     const srcPid = state.currentEffectSource?.pid
     let dest = to === "hand" && bouncesToDeckTop(state) ? "deckTop" as const : to
-    const redirected = dest === "hand" && bounceRedirectToDeckBottom(state, ownerPid, inst)
+    const redirected = to === "hand" && bounceRedirectToDeckBottom(state, ownerPid, inst)
     if (redirected) dest = "deckBottom"
     inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}) }
     recordLeftCost(state, inst.cardId, instBaseCost(inst))
@@ -1780,8 +1782,11 @@ export function flushBounces(state: GameState, order?: string[]): void {
     const ranked = fresh.filter((m) => m.inst.waiting?.kind === "return" && m.inst.waiting.rank !== undefined).sort((a, b) => (a.inst.waiting as { rank: number }).rank - (b.inst.waiting as { rank: number }).rank)
     if (order === undefined && ranked.length > 0) order = ranked.map((m) => m.inst.instanceId)
     // 振り替え分が2体以上ある組は、「戻ったとき」系の誘発より前に順番を聞く。
-    // 1体だけ・非対話・勝敗決定後は聞かず、今の流れのまま（非対話は集めた順）
-    if (state.interactiveTargets && !state.winner && !state.pendingChoice) {
+    // 1体だけ・非対話・勝敗決定後は聞かず、今の流れのまま（非対話は集めた順）。
+    // 別の選択待ちが立っているときは上書きせず、再開スタックに積んでその答えの後に順番を聞く
+    // （順番は戻す効果を使った人が決める。確定規則285行目）。待機のまま移さないので、
+    // 答えるまでの間に場が変わった個体は、再開時の集め直しで自然に外れる
+    if (state.interactiveTargets && !state.winner) {
         const decided = new Set(order ?? [])
         const groups: { chooser: PlayerId; ownerPid: PlayerId; ids: string[] }[] = []
         for (const m of fresh) {
@@ -1793,6 +1798,18 @@ export function flushBounces(state: GameState, order?: string[]): void {
             else groups.push({ chooser, ownerPid: m.pid, ids: [m.inst.instanceId] })
         }
         const askGroups = groups.filter((g) => g.ids.length >= 2)
+        if (askGroups.length > 0 && state.pendingChoice) {
+            const existing = state.resumeStack.find((f): f is Extract<ResumeFrame, { kind: "bounceRedirectFlush" }> => f.kind === "bounceRedirectFlush")
+            if (existing) {
+                // 既に積んである分と合流させる（決まっている順番は先に積んだ分を優先し、残りを後ろへ）
+                const merged = [...(existing.order ?? [])]
+                for (const id of order ?? []) if (!merged.includes(id)) merged.push(id)
+                if (merged.length > 0) existing.order = merged
+            } else {
+                pushResumeFrames(state, [{ kind: "bounceRedirectFlush", ...(order ? { order: [...order] } : {}) }])
+            }
+            return
+        }
         if (askGroups.length > 0) {
             const [first, ...rest] = askGroups
             suspendBounceRedirectOrder(state, {

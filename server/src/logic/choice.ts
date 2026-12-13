@@ -15,7 +15,7 @@ import { instColors } from "../../../shared/rules"
 import { claimOnce, ownerPidOfInstance } from "./oncePerTurn"
 import { emitEffectNoticeFor } from "./effectNotice"
 import { EXTRA_STEP_OPTIONS, driveTurnStart, endTurn, runExtraStep, toAttackPhase } from "./PhaseManager"
-import { resumeDestroyBatch, resumeDestroyCommit, resumeDestroyNexusCommit, applyCoreDestination, flushCoreDestinations, flushBouncesAfterOrder } from "./removal"
+import { resumeDestroyBatch, resumeDestroyCommit, resumeDestroyNexusCommit, applyCoreDestination, flushCoreDestinations, flushBounces, flushBouncesAfterOrder } from "./removal"
 import { applyBounceRedirectOrderChoice } from "./bounceRedirectOrder"
 import { resolveRevivePickMany } from "./revivePickMany"
 import { applyFushiSummon, applyNexusReviveConfirm, applySpiritMillFreeSummon, applyReviveCostPick, declineSpiritMillFreeSummon } from "./revive"
@@ -1178,6 +1178,11 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         if (frame.kind === "returnMove") {
             // 戻す待機の誘発の列を解決し終えた。この出来事でまだ戻す待機のカードを移す
             moveReturned(state, frame.event, frame.order)
+            continue
+        }
+        if (frame.kind === "bounceRedirectFlush") {
+            // 別の選択待ちの答えが終わった。振り替え分の順番選択から戻す待機を流し直す
+            flushBounces(state, frame.order)
             continue
         }
         if (frame.kind === "battleResolve") {
