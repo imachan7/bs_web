@@ -797,8 +797,15 @@ export function fireFieldEventTriggers(
         // ignoreEventTarget：イベント対象を効果の対象にしない（SD01-029 蠢く地下墓地Lv2）
         // byOpponentSpiritEffectOnly：対象をイベント対象ではなく「その効果を発揮したスピリット」にする
         // （eventInfo.sourceInstanceId。BS10-012アントイーター/BS10-014闇騎士マリス）
+        // opponentDeckMilled では合体中ブレイヴの効果でも発生源は合体スピリット（ホスト）として扱う（BS31-X06 など）
+        const resolvedEventSourceId = (() => {
+            const id = eventInfo?.sourceInstanceId
+            if (id === undefined || event !== "opponentDeckMilled") return id
+            const combinedBrave = player.field.combinedBraves.find((b) => b.instanceId === id)
+            return combinedBrave ? (hostsOf(player, combinedBrave)[0]?.instanceId ?? id) : id
+        })()
         const actionTargetId = effect.byOpponentSpiritEffectOnly || effect.summonedSpiritAsTarget || effect.eventSourceAsTarget
-            ? eventInfo?.sourceInstanceId
+            ? resolvedEventSourceId
             : effect.attackerAsTarget
               ? selfOverride?.inst.instanceId
               : effect.ignoreEventTarget
