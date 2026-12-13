@@ -772,6 +772,22 @@ export function stayOnFieldRevived(state: GameState, ownerPid: PlayerId, inst: C
 }
 
 // pickMany の発生源が、この個体を戻す候補にできるか（revivePickMany.ts が使う。判定は破壊時の走査と同じ）
+export function canPayOpponentMillCount(state: GameState, ownerPid: PlayerId, n: number, sourceType?: CardType): boolean {
+    const oppPid = opponentOf(ownerPid)
+    return state.players[oppPid].deck.length >= n && millAllowed(state, { pid: oppPid, count: n, actorPid: ownerPid, sourceType }) >= n
+}
+
+export function payOpponentMillCount(state: GameState, ownerPid: PlayerId, n: number, sourceType?: CardType): boolean {
+    if (!canPayOpponentMillCount(state, ownerPid, n, sourceType)) return false
+    const oppPid = opponentOf(ownerPid)
+    const oppPlayer = state.players[oppPid]
+    const milledIds = oppPlayer.deck.splice(0, n)
+    oppPlayer.trashCards.push(...milledIds)
+    noteMilled(state, oppPid, milledIds, ownerPid, sourceType)
+    log(state, `${oppPlayer.name}のデッキを上から${n}枚破棄した。`)
+    return true
+}
+
 export function collectPickManyEntries(
     state: GameState,
     ownerPid: PlayerId,
@@ -1201,15 +1217,7 @@ function tryReviveOnDestroy(
         }
         // BS26-040：相手のデッキを上から N 枚破棄する（持ち主が払う。相手のデッキ保護が効けば払えない）
         if (effect.cost?.opponentMillCount !== undefined) {
-            const oppPid = opponentOf(ownerPid)
-            const oppPlayer = state.players[oppPid]
-            const n = effect.cost.opponentMillCount
-            if (oppPlayer.deck.length < n || millAllowed(state, { pid: oppPid, count: n, actorPid: ownerPid, sourceType: costSourceType(source) }) < n) return false
-            const milledIds = oppPlayer.deck.splice(0, n)
-            oppPlayer.trashCards.push(...milledIds)
-            noteMilled(state, oppPid, milledIds, ownerPid, costSourceType(source))
-            log(state, `${oppPlayer.name}のデッキを上から${n}枚破棄した。`)
-            return true
+            return payOpponentMillCount(state, ownerPid, effect.cost.opponentMillCount, costSourceType(source))
         }
         // BS26-009：相手のアルティメット1体（コアのあるもの）のコア1個を相手のリザーブに置く（持ち主が選ぶ）。払えなければ不発
         if (effect.cost?.opponentUltimateCoreOneToReserve) {
@@ -1363,8 +1371,7 @@ function tryReviveOnDestroy(
         if ((cost.millSelfCount !== undefined || cost.millSelfOneMatching) && millAllowed(state, { pid: ownerPid, count: cost.millSelfCount ?? 1, actorPid: ownerPid, sourceType: costSourceType(source) }) < (cost.millSelfCount ?? 1)) return "デッキを破棄できない"
         if (cost.millSelfCount !== undefined) return player.deck.length < cost.millSelfCount ? "デッキが足りない" : null
         if (cost.opponentMillCount !== undefined) {
-            const oppPid = opponentOf(ownerPid)
-            return state.players[oppPid].deck.length < cost.opponentMillCount || millAllowed(state, { pid: oppPid, count: cost.opponentMillCount, actorPid: ownerPid, sourceType: costSourceType(source) }) < cost.opponentMillCount ? "相手のデッキが足りない" : null
+            return canPayOpponentMillCount(state, ownerPid, cost.opponentMillCount, costSourceType(source)) ? null : "相手のデッキが足りない"
         }
         if (cost.opponentUltimateCoreOneToReserve) return ultimateCoreCostCandidates(opponentOf(ownerPid)).length === 0 ? "コアのある相手のアルティメットがいない" : null
         if (cost.sourceCoresToTrash !== undefined) return !source || source.cores < cost.sourceCoresToTrash ? "コアが足りない" : null
@@ -1623,8 +1630,8 @@ function tryReviveOnDestroy(
             if (effect.scope === "chosenInstance" && source.lentChoiceInstanceId !== inst.instanceId) continue
             if (!entryActive(state, sourcePid, source, effect, sourceLevel)) continue
             if (!matchesTarget(state, ownerPid, inst, effect.filter, source.instanceId)) continue
-            // pickMany：グループの先頭で戻す体が選ばれていれば、選ばれた体だけが確認・コストなしで戻る
-            const pickedBodies = effect.pickMany ? state.destroyGroup?.pickMany?.[`${source.instanceId}:${effect.id}`] : undefined
+            // pickMany / reviveGroupAll：グループの先頭で戻す体が決まっていれば、選ばれた体だけが確認・コストなしで戻る
+            const pickedBodies = effect.pickMany || effect.reviveGroupAll ? state.destroyGroup?.pickMany?.[`${source.instanceId}:${effect.id}`] : undefined
             if (pickedBodies !== undefined && !pickedBodies.includes(inst.instanceId)) continue
             if (effect.keywordFilter && ![effect.keywordFilter].flat().some((k) => spiritHasKeyword(state, ownerPid, inst, k))) continue
             // BS03エスケープルート：カード静的な family 配列の要素数が指定数以上のスピリットのみ対象
@@ -1640,7 +1647,7 @@ function tryReviveOnDestroy(
                     sourceName: getCard(source.cardId).name,
                     sourceInstanceId: source.instanceId,
                     ...(effect.perDestroyed || pickedBodies !== undefined ? { perDestroyed: true as const } : {}),
-                    ...(effect.pickMany ? { pickMany: true as const } : {}),
+                    ...(effect.pickMany || effect.reviveGroupAll ? { pickMany: true as const } : {}),
                 })
                 continue
             }

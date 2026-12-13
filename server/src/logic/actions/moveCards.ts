@@ -163,10 +163,12 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
     // ゾーンにあるスピリットカードに付いた「カード名に『◯◯』が入っているものとして扱う」
     // （BS29-068 の nameAsGrant includeZones）でも一致する
     const { nameIncludes, ...pickRest } = action.pick ?? {}
-    const nameOk = (id: string): boolean =>
-        nameIncludes === undefined ||
-        (effectiveFrom(action) === "trash" ? trashCardNameMatches(id, nameIncludes, state) : getCard(id).name.includes(nameIncludes)) ||
-        grantedZoneNames(state, zonePid, id).includes(nameIncludes)
+    const nameNeedles = nameIncludes === undefined ? undefined : Array.isArray(nameIncludes) ? nameIncludes : [nameIncludes]
+    const nameOk = (id: string): boolean => {
+        if (nameNeedles === undefined) return true
+        const granted = grantedZoneNames(state, zonePid, id)
+        return nameNeedles.some((n) => (effectiveFrom(action) === "trash" ? trashCardNameMatches(id, n, state) : getCard(id).name.includes(n)) || granted.includes(n))
+    }
     return zone
         .map((id, j) => ({ id, j }))
         .filter(
