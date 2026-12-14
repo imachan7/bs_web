@@ -28,6 +28,7 @@ import { countedAmount } from "../counted"
 import { currentRecordScope, lastTargetsOf, recordMoved } from "../record"
 import { withDesignatedInstanceIds } from "./braveActions"
 import { zoneCardCostAs } from "../../../../shared/cost"
+import { interceptActionTaxNegate } from "../actionTaxNegate"
 
 const funsaiOnBlockHandler: ActionHandler<"funsaiOnBlock"> = (ctx) => {
     const { state, owner, self } = ctx
@@ -157,6 +158,7 @@ const endAttackStepHandler: ActionHandler<"endAttackStep"> = (ctx, action) => {
             log(state, `${sourceName}：アタックステップではないため終了しない。`)
             return
         }
+        if (interceptActionTaxNegate(ctx, action)) return
         state.endAttackStepAfterBattle = true
         log(state, `${sourceName}：このターンのアタックステップを終了する。`)
         return
@@ -167,6 +169,7 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
         // バトル中のみ有効：フラグを立て、バトル終了直後にターン終了処理側で強制実行する
         if (!state.battle) {
             if (action.alsoOutsideBattle && state.phase === "attack") {
+                if (interceptActionTaxNegate(ctx, action)) return
                 if (action.cond === undefined) delete state.endAttackStepCondCheck
                 state.endAttackStepAfterBattle = true
                 log(state, `${sourceName}：このターンのアタックステップを終了する。`)
@@ -184,6 +187,7 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
                 return
             }
         }
+        if (interceptActionTaxNegate(ctx, action)) return
         // 無条件の終了が先にも後にも1つあれば、条件つき（081）より優先する
         const unconditionalAlready = state.endAttackStepAfterBattle && !state.endAttackStepCondCheck
         if (action.cond === undefined) delete state.endAttackStepCondCheck
