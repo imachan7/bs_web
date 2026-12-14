@@ -1721,6 +1721,7 @@ export function renjinObligation(state: GameState, pid: PlayerId): { legal: Card
                       sourceColors: renjin.sourceColors,
                   }) === null,
           )
+    if (affected.length > 0 && attacker) noteHeldKeyword(state, opponentOf(pid), attacker, "renjin")
     return { legal, affected }
 }
 

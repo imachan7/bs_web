@@ -29,7 +29,9 @@ import { activateBurstCard, fireEventBursts } from "../../server/src/logic/keywo
 import { resolveBattle, resolveLifeDamage } from "../../server/src/logic/battleResolve"
 import { attachBrave } from "../../server/src/logic/brave"
 import { destroySpirit } from "../../server/src/logic/removal"
+import { millDeck } from "../../server/src/logic/zones/mill"
 import { summonConditionMet, summonDenial } from "../../server/src/logic/summonGate"
+import { trashCardCostAs, zoneCardCostAs } from "../../shared/cost"
 import { activeConstraints, battleLockedByConstraint, battlers, hasBounceImmunity, hasDestroyImmunity, hasGlobalConstraint, hasMagicImmunity, hostsOf, instHasColor, lifeDamageLimit, lifeLossAllowed, matchesBraveCondition, matchesFamilyFilter, matchesTarget, spiritHasFamily } from "../../shared/rules"
 import { deckCopyLimit } from "../../shared/deckLimit"
 import { canBlock } from "../../shared/block"
@@ -45,6 +47,35 @@ export const CARDS = loadAllCards() as unknown as CardData[]
 const PHASES: Phase[] = ["start", "core", "draw", "refresh", "main", "attack", "end"]
 
 // 盤面を作るときの脇役。**実データから決定的に選ぶ**（cardIdの直書きは過去にIDズレ事故があるため）。
+function hasSelfSoulCoreCond(cond: unknown): boolean {
+    return typeof cond === "object" && cond !== null && "selfHasSoulCore" in cond
+}
+
+function actionUsesSelfSoulCore(action: unknown): boolean {
+    const json = JSON.stringify(action ?? {})
+    return json.includes('"type":"moveSoulCore"') && json.includes('"from":"self"')
+}
+
+function withSoulCoreOn<T>(s: GameState, inst: ReturnType<typeof createInstance>, fn: () => T): T {
+    const p1 = s.players.p1
+    const prevSoulCore = p1.soulCore
+    const prevCores = inst.cores
+    if (inst.cores < 1) inst.cores = 1
+    p1.soulCore = { zone: "instance", instanceId: inst.instanceId }
+    inst.soulCoreOn = true
+    try {
+        return fn()
+    } finally {
+        for (const u of [...p1.field.spirits, ...p1.field.ultimates, ...p1.field.nexuses]) delete u.soulCoreOn
+        p1.soulCore = prevSoulCore
+        if (prevSoulCore?.zone === "instance") {
+            const orig = [...p1.field.spirits, ...p1.field.ultimates, ...p1.field.nexuses].find((u) => u.instanceId === prevSoulCore.instanceId)
+            if (orig) orig.soulCoreOn = true
+        }
+        inst.cores = prevCores
+    }
+}
+
 // 色ごとに「効果の記述を持たないスピリット」を1枚ずつ拾う
 const VANILLA_BY_COLOR = new Map<string, CardData>()
 for (const c of CARDS) {
@@ -664,7 +695,11 @@ function readConstraintEffects(s: GameState, card: CardData, selfInst: ReturnTyp
                 }
             }
             try {
-                activeConstraints(s, "p1", selfInst)
+                if (hasSelfSoulCoreCond(e.condition)) {
+                    withSoulCoreOn(s, selfInst, () => activeConstraints(s, "p1", selfInst))
+                } else {
+                    activeConstraints(s, "p1", selfInst)
+                }
             } finally {
                 p1.burstSet = savedBurstSet
                 for (let i = 0; i < addedUlt; i++) p1.field.ultimates.pop()
@@ -862,8 +897,13 @@ function readGlobalConstraintEffects(s: GameState, card: CardData, selfInst: Ret
         const opp = p2.field.spirits[0]
         if (e.constraint.role === "blocker") setBattle(s, opp?.instanceId ?? battler.instanceId, battler.instanceId)
         else setBattle(s, battler.instanceId, opp?.instanceId ?? null)
+        const lock = e.constraint.lock
         try {
-            battleLockedByConstraint(s, "p2", e.constraint.lock)
+            if (hasSelfSoulCoreCond(e.condition)) {
+                withSoulCoreOn(s, battler, () => battleLockedByConstraint(s, "p2", lock))
+            } else {
+                battleLockedByConstraint(s, "p2", lock)
+            }
         } finally {
             s.turnPlayer = savedTurn
             s.phase = savedPhase
@@ -907,10 +947,16 @@ function fireReviveOnDestroy(
     let count = 0
     for (const e of effects) {
         if (e.kind !== "reviveOnDestroy") continue
-        if (e.lentOnly || (e.scope !== "self" && e.scope !== "ownAll")) continue
+        if (e.scope !== "self" && e.scope !== "ownAll") continue
+        if (e.lentOnly && e.scope !== "ownAll") continue
         const rb = buildBoard(card)
         hooks.setup?.(rb.s, card)
         const p1 = rb.s.players.p1
+        if (e.lentOnly === true) {
+            const v = createInstance(card.cardId, rb.s.turn, 0)
+            v.instanceId = `virtual-${v.instanceId}`
+            p1.turnVirtualInstances.push(v)
+        }
         rb.s.turnPlayer = e.phaseTurn?.turn === "opponent" ? "p2" : "p1"
         rb.s.phase = e.phaseTurn?.phase ?? "attack"
         let combinedHost: ReturnType<typeof createInstance> | null = null
@@ -952,6 +998,12 @@ function fireReviveOnDestroy(
         }
         if (!victim) continue
         victim.isRested = false
+        if (e.filter?.hasSoulCore === true || hasSelfSoulCoreCond(e.condition)) {
+            const soulTarget = e.filter?.hasSoulCore === true ? victim : (combinedHost ?? rb.selfInst ?? victim)
+            if (soulTarget.cores < 1) soulTarget.cores = 1
+            p1.soulCore = { zone: "instance", instanceId: soulTarget.instanceId }
+            soulTarget.soulCoreOn = true
+        }
         const byBattle =
             e.when.byBattle === true ||
             e.when.byBattleKillerLevel !== undefined ||
@@ -1040,15 +1092,22 @@ function readAuraEffects(s: GameState, card: CardData, selfInst: ReturnType<type
         const oppInst = addedOppUlt > 0 ? p2.field.ultimates[p2.field.ultimates.length - 1] : p2.field.spirits[0]
         const selfTarget = card.type === "brave" ? (combinedHost ?? selfInst) : selfInst
         const targets = e.aura.target === "self" ? (selfTarget ? [selfTarget] : []) : [...p1.field.spirits, ...p1.field.ultimates]
+        const needsSelfSoul = hasSelfSoulCoreCond(e.aura.condition) || hasSelfSoulCoreCond((e as { condition?: unknown }).condition)
+        const needsFilterSoul = e.aura.filter?.hasSoulCore === true
         try {
-            for (const inst of targets) {
-                if (e.aura.heading === "block") {
-                    setBattle(s, oppInst?.instanceId ?? inst.instanceId, inst.instanceId)
-                } else if (needsBattle) {
-                    setBattle(s, inst.instanceId, oppInst?.instanceId ?? null)
+            const runTargets = () => {
+                for (const inst of targets) {
+                    if (e.aura.heading === "block") {
+                        setBattle(s, oppInst?.instanceId ?? inst.instanceId, inst.instanceId)
+                    } else if (needsBattle) {
+                        setBattle(s, inst.instanceId, oppInst?.instanceId ?? null)
+                    }
+                    if (needsFilterSoul) withSoulCoreOn(s, inst, () => effectiveBp(s, "p1", inst))
+                    else effectiveBp(s, "p1", inst)
                 }
-                effectiveBp(s, "p1", inst)
             }
+            if (needsSelfSoul && selfTarget) withSoulCoreOn(s, selfTarget, runTargets)
+            else runTargets()
         } finally {
             s.turnPlayer = savedTurn
             s.phase = savedPhase
@@ -1182,7 +1241,10 @@ function readCostModEffects(s: GameState, card: CardData, effects: EffectDef[]):
             if (e.condition && "ownNoSpirit" in e.condition) p1.field.spirits = []
             try {
                 // cardDb 側のオブジェクトでないと __eid が刻まれておらず計測点が "?" になる
-                effectiveCost(s, "p1", getCard(card.cardId))
+                const cardObj = getCard(card.cardId)
+                if (e.zones?.includes("trash")) trashCardCostAs(s, "p1", cardObj)
+                if (e.zones?.includes("hand")) zoneCardCostAs(s, "p1", cardObj, "hand")
+                effectiveCost(s, "p1", cardObj)
             } finally {
                 p1.life = savedLife
                 p1.burstSet = savedBurstSet
@@ -1203,7 +1265,11 @@ function readCostModEffects(s: GameState, card: CardData, effects: EffectDef[]):
         const usingPid: PlayerId = e.mode !== "set" && e.side === "opponent" ? "p2" : "p1"
         const target = pickCostModTarget(e)
         try {
-            if (target) effectiveCost(s, usingPid, getCard(target.cardId))
+            if (target) {
+                const targetObj = getCard(target.cardId)
+                if (e.mode === "set" && e.zones?.includes("trash")) trashCardCostAs(s, usingPid, targetObj)
+                effectiveCost(s, usingPid, targetObj)
+            }
         } finally {
             s.turnPlayer = savedTurn
             s.phase = savedPhase
@@ -1218,12 +1284,14 @@ function freeSummonVictim(self: CardData, entry: Record<string, unknown>): CardD
     const f = (entry["filter"] ?? {}) as Record<string, unknown>
     const kinds = (f["kinds"] as string[] | undefined) ?? ["spirit"]
     const colors = f["color"] === undefined ? [] : [f["color"]].flat() as string[]
+    const fams = f["family"] === undefined ? [] : [f["family"]].flat() as string[]
     const cost = (f["cost"] ?? {}) as { min?: number; max?: number }
     const cands = CARDS.filter((c) => {
         if (c.cardId === self.cardId) return false
         if (!kinds.includes(c.type)) return false
         if (typeof f["nameContains"] === "string" && !c.name.includes(f["nameContains"])) return false
         if (colors.length > 0 && !colors.some((col) => c.colors.includes(col as never))) return false
+        if (fams.length > 0 && !fams.some((fam) => (c.family ?? []).includes(fam))) return false
         if (cost.min !== undefined && c.cost < cost.min) return false
         if (cost.max !== undefined && c.cost > cost.max) return false
         return true
@@ -1413,10 +1481,17 @@ function fireTriggeredEvent(
     let minLife: number | undefined
     let needsBunshin = false
     let needsBlockerRole = false
+    let needsSoulCore = false
+    let needsFirstAttack = false
+    let needsSelfRested = false
     let oppFilter: ResolvedTargetFilter | undefined
     for (const e of entries) {
         if (e.phaseTurn) phases.add(e.phaseTurn.phase)
         if (e.heading === "block" && ev !== "onBlock") needsBlockerRole = true
+        if (actionUsesSelfSoulCore(e.action)) needsSoulCore = true
+        if (e.action.type === "pay" && e.action.then?.type === "refresh" && "target" in e.action.then && e.action.then.target === "self") {
+            needsSelfRested = true
+        }
         const cond = e.condition
         if (cond && typeof cond === "object") {
             if ("selfDestroyedByOpponent" in cond || "selfVanishedByOpponent" in cond) needsByOpponent = true
@@ -1424,13 +1499,19 @@ function fireTriggeredEvent(
             if ("ownLifeAtMost" in cond) minLife = minLife === undefined ? cond.ownLifeAtMost : Math.min(minLife, cond.ownLifeAtMost)
             if ("ownSpiritMatches" in cond && cond.ownSpiritMatches.bunshin) needsBunshin = true
             if ("battleOpponentMatches" in cond && oppFilter === undefined) oppFilter = cond.battleOpponentMatches
+            if ("selfHasSoulCore" in cond) needsSoulCore = true
+            if ("firstAttackOfTurn" in cond) needsFirstAttack = true
         }
     }
     const prevBurstSet = s.players.p1.burstSet
     const prevLife = s.players.p1.life
+    const prevAttacks = s.attacksThisTurn
+    const prevRested = host.isRested
     let tempBunshinInst: ReturnType<typeof createInstance> | null = null
     if (needsBurstSet) s.players.p1.burstSet = true
     if (minLife !== undefined && s.players.p1.life > minLife) s.players.p1.life = minLife
+    if (needsFirstAttack) s.attacksThisTurn = 1
+    if (needsSelfRested) host.isRested = true
     if (needsBunshin && !s.players.p1.field.spirits.some((u) => u.bunshinOf !== undefined)) {
         const cand = s.players.p1.field.spirits.find((u) => u.instanceId !== host.instanceId) ?? s.players.p1.field.spirits[0]
         if (cand) {
@@ -1459,11 +1540,14 @@ function fireTriggeredEvent(
                         else setBattle(s, host.instanceId, opp?.instanceId ?? null)
                     }
                     const suffix = role === "blocker" ? " role:blocker" : ""
-                    shoot(
-                        `${card.cardId} ${labelPrefix}:${ev} turn:${tp}${suffix}`,
-                        () => fireTrigger(s, "p1", host, ev, role, opp?.instanceId, undefined, needsByOpponent ? true : undefined),
-                        s,
-                    )
+                    const runFire = () =>
+                        shoot(
+                            `${card.cardId} ${labelPrefix}:${ev} turn:${tp}${suffix}`,
+                            () => fireTrigger(s, "p1", host, ev, role, opp?.instanceId, undefined, needsByOpponent ? true : undefined),
+                            s,
+                        )
+                    if (needsSoulCore) withSoulCoreOn(s, host, runFire)
+                    else runFire()
                     fired++
                 }
             }
@@ -1471,6 +1555,8 @@ function fireTriggeredEvent(
     } finally {
         s.players.p1.burstSet = prevBurstSet
         s.players.p1.life = prevLife
+        s.attacksThisTurn = prevAttacks
+        host.isRested = prevRested
         if (tempBunshinInst) delete tempBunshinInst.bunshinOf
         s.turnPlayer = "p1"
         s.phase = "attack"
@@ -1639,13 +1725,7 @@ for (const card of CARDS) {
                     attachBrave(s, "p1", host, selfInst)
                     refreshLevelAsOverrides(s)
                     for (const ev of triggers) {
-                        for (const tp of ["p1", "p2"] as PlayerId[]) {
-                            s.turnPlayer = tp
-                            const opp = s.players.p2.field.spirits[0]
-                            if (BATTLE_EVENTS.includes(ev)) setBattle(s, host.instanceId, opp?.instanceId ?? null)
-                            shoot(`${card.cardId} combined trigger:${ev} turn:${tp}`, () => fireTrigger(s, "p1", host, ev, "attacker", opp?.instanceId), s)
-                            fired++
-                        }
+                        fired += fireTriggeredEvent(s, card, host, ev, trigEffects.filter((e) => e.trigger === ev), "combined trigger", shoot)
                     }
                     s.turnPlayer = "p1"
                 }
@@ -1695,19 +1775,28 @@ for (const card of CARDS) {
         // (6) 継続効果は「読まれた時点」で計測されるので、そのカードの継続効果が効くステップで読み直す。
         // 全カード×7ステップ×両ターンで読むと smoke 全体の9割超の時間を使っていた（2026-09-28 計測）。
         // 絞った後も smoke 全体の7割を使っていた（2026-11-07）ので、計測する実行（COV_OUT あり）でだけ読む
-        for (const ph of process.env["COV_OUT"] ? continuousPhases(effects) : []) {
-            for (const tp of ["p1", "p2"] as PlayerId[]) {
-                s.turnPlayer = tp
-                s.phase = ph
-                shoot(
-                    `${card.cardId} continuous turn:${tp} phase:${ph}`,
-                    () => {
-                        refreshLevelAsOverrides(s)
-                        readContinuousEffects(s)
-                    },
-                    s,
-                )
+        const contPhases = process.env["COV_OUT"] ? continuousPhases(effects) : []
+        const contNeedsSoul = selfInst !== null && effects.some((e) => !TRIGGERED_KINDS.has(e.kind) && hasSelfSoulCoreCond((e as { condition?: unknown }).condition))
+        const contSoulTarget = selfInst && selfInst.braveCombined ? (hostsOf(s.players.p1, selfInst)[0] ?? selfInst) : selfInst
+        const runContinuous = () => {
+            for (const ph of contPhases) {
+                for (const tp of ["p1", "p2"] as PlayerId[]) {
+                    s.turnPlayer = tp
+                    s.phase = ph
+                    shoot(
+                        `${card.cardId} continuous turn:${tp} phase:${ph}`,
+                        () => {
+                            refreshLevelAsOverrides(s)
+                            readContinuousEffects(s)
+                        },
+                        s,
+                    )
+                }
             }
+        }
+        if (contPhases.length > 0) {
+            if (contNeedsSoul && contSoulTarget) withSoulCoreOn(s, contSoulTarget, runContinuous)
+            else runContinuous()
         }
         // (6b) 召喚の手続きでしか読まれない効果（symbolWhenSummoning／summonConditionIgnore／summonNeedsCost）も、
         // 計測する実行でだけ読む。召喚は自分のメインステップの手続きなので、ターンとフェーズをそれに合わせる
@@ -1931,6 +2020,24 @@ for (const card of CARDS) {
                             const inst = cand.type === "ultimate" ? putUltimate(ab.s, "p1", cand, maxCores(cand)) : put(ab.s, "p1", cand, maxCores(cand))
                             inst.isRested = true
                         }
+                    }
+                    const moveAct = findAction(e.action, "moveCards")
+                    if (moveAct && moveAct["from"] === "trash") {
+                        const pick = (moveAct["pick"] ?? {}) as { cardType?: string | string[]; family?: string | string[]; color?: string | string[] }
+                        const types = pick.cardType === undefined ? null : [pick.cardType].flat()
+                        const fams = pick.family === undefined ? null : [pick.family].flat()
+                        const cols = pick.color === undefined ? null : [pick.color].flat()
+                        const cand = CARDS.find(
+                            (c) =>
+                                (!types || types.includes(c.type)) &&
+                                (!fams || fams.some((f) => (c.family ?? []).includes(f))) &&
+                                (!cols || cols.some((col) => c.colors.includes(col as never))),
+                        )
+                        if (cand) ab.s.players.p1.trashCards.push(cand.cardId)
+                    }
+                    if (hasSelfSoulCoreCond(e.condition) || actionUsesSelfSoulCore(e.action)) {
+                        ab.s.players.p1.soulCore = { zone: "instance", instanceId: ab.selfInst.instanceId }
+                        ab.selfInst.soulCoreOn = true
                     }
                     const abBefore = totalCards(ab.s)
                     shoot(
@@ -2305,6 +2412,20 @@ for (const card of CARDS) {
             // (6c) deckRule：デッキ構築時の枚数上限チェックを通す
             if (effects.some((e) => e.kind === "deckRule")) {
                 shoot(`${card.cardId} deckRule`, () => void deckCopyLimit(getCard(card.cardId)), s)
+            }
+            // (6c) onMilledFromDeck：相手の効果でデッキから破棄される場面を通す
+            if (effects.some((e) => e.kind === "onMilledFromDeck" && e.by !== "opponentUTriggerOnly")) {
+                const mb = buildBoard(card)
+                hooks.setup?.(mb.s, card)
+                mb.s.players.p1.deck.unshift(card.cardId)
+                mb.s.turnPlayer = "p2"
+                mb.s.phase = "attack"
+                const mbBefore = totalCards(mb.s)
+                shoot(`${card.cardId} onMilledFromDeck`, () => void millDeck(mb.s, "p1", 1, "p2", { sourceType: "spirit" }), mb.s)
+                const mbAfter = totalCards(mb.s)
+                if (mbAfter !== mbBefore) {
+                    throw new Error(`カードの総数が変わった（デッキ破棄盤面 ${mbBefore} → ${mbAfter}）`)
+                }
             }
             // (6c) colorlessGrant：アタック中の無色化を refreshLevelAsOverrides で通す
             if (selfInst && effects.some((e) => e.kind === "colorlessGrant")) {
