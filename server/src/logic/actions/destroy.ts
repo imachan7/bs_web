@@ -101,7 +101,7 @@ export function destroyCandidateCountForPay(
     }
     // ソウルコアの置き先の実効BP以下（BS32-062-2）。normalizeFilter を通らないのでここで解決する。
     // 束縛前の軸が残っていたら置き先が決まっていないので候補なし
-    if (action.filter?.maxBpOfPaidDestination || action.filter?.paidDestination) return 0
+    if (action.filter?.maxBpOfPaidDestination || action.filter?.maxCostOfPaidSource || action.filter?.paidDestination) return 0
     if (action.filter?.maxBpOfInstance !== undefined) {
         let bp: number | undefined
         for (const pid of ["p1", "p2"] as PlayerId[]) {

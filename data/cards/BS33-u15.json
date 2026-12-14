@@ -1,0 +1,466 @@
+[
+  {
+    "cardId": "BS33-051",
+    "name": "水師オット",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 1,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\n系統：「獣頭」を持つ自分のスピリット/アルティメットすべてのコアの数は、相手によって1個以下にならない。",
+    "effects": [
+      {
+        "id": "BS33-051-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "coreFloorByCost",
+          "floor": 2,
+          "ownOnly": true,
+          "byOpponentOnly": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "family": "獣頭"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-052",
+    "name": "薬売りのテリノスケ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "獣頭",
+      "創手"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2【スピリットソウル：青】\n自分がアルティメットカードを召喚するとき、このスピリットに[青](青のシンボル1つ)を追加する。\nLv1･Lv2『自分のメインステップ』\n系統：「獣頭」を持つ自分のスピリット/アルティメットを召喚したとき、召喚コストに[ソウルコア]を使用していたら、ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS33-052-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "color": "blue",
+        "count": 1,
+        "pick": {
+          "cardType": "ultimate"
+        }
+      },
+      {
+        "id": "BS33-052-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "main",
+        "turn": "own",
+        "selfMode": "source",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "family": "獣頭"
+        },
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "target": "self",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-053",
+    "name": "磯武者キリサメ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "家臣",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nその後、自分は手札1枚を破棄する。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、コスト3以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS33-053-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfHasSoulCore": true
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "cost": {
+                    "max": 3
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-054",
+    "name": "潮武者セイジュウロウ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "家臣",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「獣頭」を持つ自分のスピリット/アルティメットの効果で相手のスピリットを破壊したとき、自分はデッキから2枚ドローする。\nその後、自分は手札1枚を破棄する。\nLv2･Lv3『このスピリットのアタック時』\nコスト4以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS33-054-e1",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "destroyedByOwnEffect": {
+          "sourceTypes": [
+            "spirit",
+            "ultimate"
+          ],
+          "sourceFamily": "獣頭"
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS33-054-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 4
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-055",
+    "name": "シュモクパンサー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのバトル時』\nコスト4以下の相手のスピリット1体を破壊する。\nこのスピリットに[ソウルコア]が置かれているとき、さらに、相手の手札が4枚以上なら、相手は、相手の手札を3枚になるように破棄する。",
+    "effects": [
+      {
+        "id": "BS33-055-e1",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 4
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "selfHasSoulCore": true
+                  },
+                  {
+                    "count": "opponentHand",
+                    "atLeast": 4
+                  }
+                ]
+              },
+              "then": {
+                "type": "discard",
+                "from": "hand",
+                "side": "opponent",
+                "downTo": 3
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-056",
+    "name": "サソリザン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "green",
+      "green"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n系統：「殻人」を持つ自分のスピリットの[ソウルコア]を自分のトラッシュに置くことで、[ソウルコア]が置かれていたスピリットのコスト以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS33-056-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "field",
+            "to": "trash",
+            "fromFilter": {
+              "family": "殻人"
+            }
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxCostOfPaidSource": true
+            }
+          }
+        }
+      }
+    ]
+  }
+]

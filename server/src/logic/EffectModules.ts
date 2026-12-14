@@ -29,7 +29,7 @@ import { cardIsType, effectSourceTypeMatches, instLevels, battlers, fieldCandida
 import { CARD_DB, currentLevel, findInstanceAnywhere, findNexus, findSpirit, getCard, log, instMinLevelCores, noteMissedPayAsk, opponentOf, suspend, findBattler } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
-import { destroySpirit, vanishNexus } from "./removal"
+import { destroySpirit, grantedFamilies, vanishNexus } from "./removal"
 import { interruptOtherEffectDrawStreaks } from "./effectDrawStreak"
 import { settleDerived, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation } from "./derivedSettle"
 import { wouldDeplete, soulCoreLeavesField, soulCoreInReserve, moveSoulCore, soulCoreOnInstance, normalReserveOf, normalCoresOn } from "./soulCore"
@@ -1622,6 +1622,7 @@ export function resolveAction(
             : state.currentEffectSource?.pid === owner && state.currentEffectSource.cardId === srcCardId
               ? state.currentEffectSource.extraSourceTypes
               : undefined
+    const srcFamilies = self ? grantedFamilies(state, owner, self) : srcCardId !== undefined ? getCard(srcCardId).family : undefined
     const destroyContext: DestroyContext = {
         effectId,
         sourcePid: owner,
@@ -1632,6 +1633,7 @@ export function resolveAction(
         // 発生源インスタンス（「その効果を発揮したスピリット」を対象にする軸用）
         ...(srcInstanceId !== undefined ? { sourceInstanceId: srcInstanceId } : {}),
         ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}),
+        ...(srcFamilies !== undefined ? { sourceFamilies: srcFamilies } : {}),
     }
 
     // アクション本体は actions/ のドメイン別モジュール。ACTION_HANDLERS は全 EffectAction.type を網羅する型なので、書き漏れはコンパイル時に検出される
