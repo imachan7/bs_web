@@ -7,14 +7,16 @@ import type {
     CardInstance,
     CardType,
     Color,
+    ImmuneSource,
     PlayerId,
 } from "../../server/src/type"
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { activeConstraints, hasArmorAgainst, hasBraveImmuneAgainst, hasFullEffectImmunity, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, timedPlayerRules } from "./constraints"
+import { activeConstraints, hasArmorAgainst, hasBraveImmuneAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, timedPlayerRules } from "./constraints"
 import { spiritHasFamily } from "./keywordState"
 import { KEYWORDS, currentLevel, effectActiveAtLevel } from "./level"
+import { cardNameContains } from "./targetFilter"
 
 // ---- 効果耐性の一本化（2026-08-10） ----
 //
@@ -59,7 +61,8 @@ export interface EffectAttempt {
     // N3（BS32-040/042 等）：スピリットカードをマジックとして使用したときは sourceType:"magic", extraSourceTypes:["spirit"]。
     // いずれか一方でも防ぐ耐性があれば防ぐ（Q5438・Q5475）
     extraSourceTypes?: CardType[]
-    sourceInstanceId?: string // 発生源インスタンス。immuneToEffects の exceptSelf だけが読む。サーバーの resistanceAgainst が currentEffectSource から補う
+    sourceInstanceId?: string // 発生源インスタンス。immuneToEffects の exceptSelf／発生源カード名例外が読む。サーバーの resistanceAgainst が currentEffectSource から補う
+    sourceCardId?: string // 発生源カードID。発生源が場にいないときもカード名例外を判定するため、サーバーの resistanceAgainst が currentEffectSource から補う
     sourceColors?: Color[] // 装甲の判定に必要。**渡さないと装甲を判定できない**（不明時は防がない側に倒す）
     burst?: true // バースト効果の解決中（against:"burst"の一時耐性が読む。発生源の種別とは別の軸）。サーバーの resistanceAgainst が currentEffectSource から入れる
     // 「候補を数えているだけで、まだ適用しない」問い合わせ。**候補列挙（pickEnemy* / pickAnySide*）だけが立てる。**
@@ -142,7 +145,7 @@ function boardResistanceAgainstOne(
     }
     // 自分側の効果も止める耐性（immuneToEffects from:"own"/"any"）。これ以外の耐性は相手の効果限定
     if (attempt.actorPid === targetOwnerPid) {
-        return hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "own", attempt.sourceInstanceId)
+        return hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "own", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst)
             ? { category: "fullImmune", label: "自分の効果も受けない状態" }
             : null
     }
@@ -180,7 +183,7 @@ function boardResistanceAgainstOne(
     if (attempt.burst === true && activeConstraints(board, targetOwnerPid, target, false).some((c) => c.type === "immuneToEffects" && (Array.isArray(c.against) ? c.against.includes("burst") : c.against === "burst"))) {
         return { category: "fullImmune", label: "相手のバースト効果を受けない" }
     }
-    if (hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "opponent", attempt.sourceInstanceId)) {
+    if (hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "opponent", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst)) {
         return { category: "fullImmune", label: "相手の効果を受けない" }
     }
     if (attempt.sourceType === "magic" && hasMagicImmunity(board, targetOwnerPid, target)) {
@@ -264,10 +267,10 @@ export function isExhaustImmuneOnBoard(board: Board, targetOwnerPid: PlayerId, i
 // 相手の継続効果（相手に与える制約・常時のBP増減・期間つきの範囲効果・指定アタック）が、この個体に届くか。
 // こちらのスピリットに向けた効果は、継続していても【装甲】などで防げる（Q682・Q683・Q686・【装甲】の項「途中で装甲が付けば受けていた効果は消える」。2026-11-12 ユーザー確認）。
 // 自分のアタッカーに付く「ブロックされない」のような、相手のスピリットを受け手にしない効果はここを通さない（Q689）
-export function continuousEffectReaches(board: Board, targetPid: PlayerId, target: CardInstance, source: { pid: PlayerId; type?: CardType | undefined; colors?: Color[] | undefined; instanceId?: string | undefined }): boolean {
+export function continuousEffectReaches(board: Board, targetPid: PlayerId, target: CardInstance, source: { pid: PlayerId; type?: CardType | undefined; colors?: Color[] | undefined; instanceId?: string | undefined; cardId?: string | undefined }): boolean {
     // 自分側の継続効果は通る。ただし immuneToEffects from:"own"/"any" は自分のほかの発生源のものを止める（発生源が自分自身なら自身の定義なので通す）
     if (source.pid === targetPid) {
-        return source.instanceId === target.instanceId || !hasFullEffectImmunity(board, targetPid, target, source.type, "own", source.instanceId)
+        return source.instanceId === target.instanceId || !hasFullEffectImmunity(board, targetPid, target, source.type, "own", source.instanceId, source.cardId)
     }
     return (
         boardResistanceAgainst(board, targetPid, target, {
@@ -275,8 +278,63 @@ export function continuousEffectReaches(board: Board, targetPid: PlayerId, targe
             scope: "area",
             actorPid: source.pid,
             ...(source.instanceId !== undefined ? { sourceInstanceId: source.instanceId } : {}),
+            ...(source.cardId !== undefined ? { sourceCardId: source.cardId } : {}),
             ...(source.type !== undefined ? { sourceType: source.type } : {}),
             ...(source.colors !== undefined ? { sourceColors: source.colors } : {}),
         }) === null
     )
+}
+
+export function hasFullEffectImmunity(
+    board: Board,
+    pid: PlayerId,
+    inst: CardInstance,
+    srcType: CardType | undefined,
+    actor: "opponent" | "own" = "opponent",
+    sourceInstanceId?: string,
+    sourceCardId?: string,
+    isBurst?: boolean,
+): boolean {
+    return activeConstraints(board, pid, inst, false).some((c) => {
+        if (c.type !== "immuneToEffects") return false
+        if (c.from !== "any" && c.from !== actor) return false
+        if (c.exceptSelf === true && sourceInstanceId === inst.instanceId) return false
+        if (
+            c.exceptSourceNameContains !== undefined &&
+            sourceMatchesNameException(board, c.exceptSourceNameContains, c.exceptSourceTypes, srcType, sourceInstanceId, sourceCardId, isBurst)
+        ) {
+            return false
+        }
+        if (c.from !== "opponent" && c.against === undefined) return true
+        if (srcType === "brave" || srcType === "nexus" || srcType === "ultimate") return againstIncludes(c.against, srcType)
+        if (srcType !== "spirit" && srcType !== "magic") return false
+        return c.against === undefined || againstIncludes(c.against, srcType)
+    })
+}
+
+function sourceMatchesNameException(
+    board: Board,
+    nameContains: string,
+    sourceTypes: CardType[] | undefined,
+    srcType: CardType | undefined,
+    sourceInstanceId: string | undefined,
+    sourceCardId: string | undefined,
+    isBurst: boolean | undefined,
+): boolean {
+    if (isBurst === true) return false
+    if (sourceTypes !== undefined && (srcType === undefined || !sourceTypes.includes(srcType))) return false
+    if (sourceInstanceId !== undefined) {
+        for (const p of [board.players.p1, board.players.p2]) {
+            const found = [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves].find(
+                (s) => s.instanceId === sourceInstanceId,
+            )
+            if (found) return cardNameContains(found, nameContains)
+        }
+    }
+    return sourceCardId !== undefined && card(sourceCardId).name.includes(nameContains)
+}
+
+function againstIncludes(against: ImmuneSource | ImmuneSource[] | undefined, srcType: ImmuneSource): boolean {
+    if (against === undefined) return false
+    return Array.isArray(against) ? against.includes(srcType) : against === srcType
 }

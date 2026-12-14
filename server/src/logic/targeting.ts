@@ -21,6 +21,8 @@ function ownEffectImmune(state: GameState, pid: PlayerId, inst: CardInstance): b
             actorPid: pid,
             ...(src.type !== undefined ? { sourceType: src.type } : {}),
             ...(src.instanceId !== undefined ? { sourceInstanceId: src.instanceId } : {}),
+            ...(src.cardId !== undefined ? { sourceCardId: src.cardId } : {}),
+            ...(src.burst === true ? { burst: true as const } : {}),
         }) !== null
     )
 }

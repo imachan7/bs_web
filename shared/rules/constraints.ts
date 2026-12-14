@@ -186,7 +186,7 @@ export function activeConstraintsWithSource(
             if (effect.turn === "opponent" && oppPid === board.turnPlayer) continue
             if (!combinedBraveColorsOk(board.players[oppPid], source, effect.combinedBraveColors)) continue
             // 【装甲】などで防げる（天眼機神ディアリーン Lv3 の強制アタック。Q686 と同じ形）
-            if (!continuousEffectReaches(board, pid, inst, { pid: oppPid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId })) continue
+            if (!continuousEffectReaches(board, pid, inst, { pid: oppPid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
             noteCoverage(effect, "constraintGrant")
             granted.push({ constraint: effect.constraint, sourceInstanceId: source.instanceId, ...(effect.alsoJumetsugekiCost === true ? { alsoJumetsugekiCost: true } : {}) })
         }
@@ -275,34 +275,6 @@ function grantFilterMatches(board: Board, pid: PlayerId, inst: CardInstance, fil
 // srcType が spirit/magic のときのみ判定する（ネクサスの効果・自分自身の効果は通す。BS04ワルキューレ・ヒルド）
 // ⚠️ **これは boardResistanceAgainst の内部実装**。個別に呼ぶと他の耐性軸が抜けるので、
 // 効果が届くかを判定したい箇所は resistanceAgainst（サーバー）か boardResistanceAgainst を通すこと。
-export function hasFullEffectImmunity(
-    board: Board,
-    pid: PlayerId,
-    inst: CardInstance,
-    srcType: CardType | undefined,
-    actor: "opponent" | "own" = "opponent",
-    sourceInstanceId?: string,
-): boolean {
-    // activeConstraints は自前の kind:"constraint" だけでなく constraintGrant による範囲付与も含む
-    // （BS10-091シャボンの湖畔Lv2＝「自分のコスト2のスピリットすべては」）。
-    // ⚠️ against 未指定の from:"opponent" は**従来どおりスピリット/マジックだけ**を止める（既存カードの範囲を広げないため）。
-    // ブレイヴ・ネクサスを止めるのは against に書いたときだけ。from:"own"/"any" の against 未指定は発生源を問わず止める
-    return activeConstraints(board, pid, inst, false).some((c) => {
-        if (c.type !== "immuneToEffects") return false
-        if (c.from !== "any" && c.from !== actor) return false
-        if (c.exceptSelf === true && sourceInstanceId === inst.instanceId) return false
-        if (c.from !== "opponent" && c.against === undefined) return true
-        if (srcType === "brave" || srcType === "nexus" || srcType === "ultimate") return againstIncludes(c.against, srcType)
-        if (srcType !== "spirit" && srcType !== "magic") return false
-        return c.against === undefined || againstIncludes(c.against, srcType)
-    })
-}
-
-// against が単発／配列どちらでも書けることの吸収（BS17-072：spirit/braveの2種指定）
-function againstIncludes(against: ImmuneSource | ImmuneSource[] | undefined, srcType: ImmuneSource): boolean {
-    if (against === undefined) return false
-    return Array.isArray(against) ? against.includes(srcType) : against === srcType
-}
 // ⚠️ 原則 boardResistanceAgainst の内部実装。**直接呼んでよいのはバトル文脈だけ**
 // （【呪撃】を装甲で防ぐ判定と、reviveOnDestroy の byBattleVsArmorColor＝「装甲の色の相手に
 // バトルで破壊されたとき」。どちらも『効果が届くか』ではなく装甲の色そのものを問う判定）
@@ -1010,7 +982,7 @@ function selfCoreToll(board: Board, actorPid: PlayerId, inst: CardInstance, act:
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === pid)) continue
                 if (c.filter !== undefined && !matchesTarget(board, actorPid, inst, c.filter, source.instanceId)) continue
-                if (!continuousEffectReaches(board, actorPid, inst, { pid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId })) continue
+                if (!continuousEffectReaches(board, actorPid, inst, { pid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
                 total += c.count ?? 1
             }
         }
@@ -1542,7 +1514,7 @@ export function timedRecordsOn(
                 (r.content.some((c) => c.type === "levelCostUp" && c.nexus === true) ? isNexus : isSpirit || isUltimate) &&
                 (t.pid === undefined || t.pid === pid) &&
                 matchesTarget(board, pid, inst, t.filter, t.selfInstanceId) &&
-                (!resist || continuousEffectReaches(board, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors }))
+                (!resist || continuousEffectReaches(board, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceInstanceId !== undefined ? { instanceId: r.sourceInstanceId } : {}), ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}) }))
     })
 }
 
@@ -1963,7 +1935,7 @@ function mustBeAttackTargets(
         if (cantBlockReason(board, opp, s, attackerPid, attacker, { ignoreRested: true }) !== null) continue
         if (blockPaymentRequired(board, attackerPid, attacker, s)) continue
         // アタッカーに向けた効果なので、アタッカーの装甲などで防げる（バッファロング・ビル。Q683 の指定アタックと同じ形）
-        if (!continuousEffectReaches(board, attackerPid, attacker, { pid: opp, type: card(s.cardId).type, colors: instColors(s), instanceId: s.instanceId })) continue
+        if (!continuousEffectReaches(board, attackerPid, attacker, { pid: opp, type: card(s.cardId).type, colors: instColors(s), instanceId: s.instanceId, cardId: s.cardId })) continue
         for (const c of activeConstraints(board, opp, s)) {
             if (c.type !== "mustBeAttackTarget") continue
             if (c.attackerMinCost !== undefined && !instMatchesCostFilter(attacker, { min: c.attackerMinCost })) continue
