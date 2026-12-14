@@ -2,7 +2,7 @@
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { EffectDef } from "../../type"
 import { getCard, log } from "../GameState"
-import { requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
+import { emitEvent, requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
 import { handCardBanned, instColors, isMagicCard, magicEffectsOf } from "../../../../shared/rules"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { magicEffectConditionFailure } from "../magic/resolve"
@@ -195,7 +195,8 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
         }
         player.hand.splice(chosenCardIndex, 1)
         player.tegamoto.push(cardId)
-        log(state, `${player.name}は${getCard(cardId).name}を手元に置いた。`)
+        if (action.open) emitEvent(state, { type: "reveal", pid: owner, cardIds: [cardId] })
+        log(state, action.open ? `${player.name}は${getCard(cardId).name}をオープンして手元に置いた。` : `${player.name}は${getCard(cardId).name}を手元に置いた。`)
         const next = [...placed, cardId]
         if (next.length >= limit) {
             finish(next)
@@ -236,7 +237,8 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
     const ids = take.map((i) => player.hand[i]!)
     player.hand = player.hand.filter((_, i) => !take.includes(i))
     player.tegamoto.push(...ids)
-    log(state, `${player.name}は手元に「${ids.map((id) => getCard(id).name).join("、")}」を置いた。`)
+    if (action.open) emitEvent(state, { type: "reveal", pid: owner, cardIds: [...ids] })
+    log(state, action.open ? `${player.name}は「${ids.map((id) => getCard(id).name).join("、")}」をオープンして手元に置いた。` : `${player.name}は手元に「${ids.map((id) => getCard(id).name).join("、")}」を置いた。`)
     finish([...placed, ...ids])
 }
 

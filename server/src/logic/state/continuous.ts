@@ -576,6 +576,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             type: getCard(source.cardId).type,
                             colors: instColors(source),
                             instanceId: source.instanceId,
+                            cardId: source.cardId,
                         })
                     if (effect.target === "opponentNexusesAll") {
                         // BS15-015吸血令嬢エサルフリーダ：相手のネクサスすべての「Lvコスト」を+amount
@@ -644,7 +645,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             continue
                         }
                         // 【装甲】などで防げる対象は飛ばす（Q5012。constraintGrant の opponentAll 経路と同じ呼び方）
-                        if (!continuousEffectReaches(state, targetPid, spirit, { pid, type: "spirit", colors: instColors(source), instanceId: source.instanceId })) continue
+                        if (!continuousEffectReaches(state, targetPid, spirit, { pid, type: "spirit", colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
                         // 【転召】を持たない相手のみ。除外判定にはこのスピリットの静的キーワードだけを見る
                         // （spiritHasKeyword は effectsDisabledContinuous を見るため、ここで使うと
                         //   「無効化したせいでキーワードが消え、次の再構築でも無効化され続ける」自己参照になる）
@@ -1277,7 +1278,7 @@ function applyTimedSymbolSets(state: GameState): void {
                         isBattler &&
                         (t.pid === undefined || t.pid === pid) &&
                         matchesTarget(state, pid, inst, t.filter, t.selfInstanceId) &&
-                        continuousEffectReaches(state, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors })
+                        continuousEffectReaches(state, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceInstanceId !== undefined ? { instanceId: r.sourceInstanceId } : {}), ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}) })
             if (!matched) continue
             for (const c of sets) {
                 inst.timedSymbolsOverride = c.count === 0 ? [] : new Array<Color>(c.count).fill(c.color ?? onlyColors(getCard(inst.cardId).symbol)[0]!)
@@ -1303,7 +1304,7 @@ function applyBpAsOverrides(state: GameState): void {
                 if (effect.target === "opponentBattlers") {
                     const oppPid = opponentOf(pid)
                     for (const inst of battlers(state.players[oppPid])) {
-                        if (!continuousEffectReaches(state, oppPid, inst, { pid, type: getCard(source.cardId).type, colors: instColors(source), instanceId: source.instanceId })) continue
+                        if (!continuousEffectReaches(state, oppPid, inst, { pid, type: getCard(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
                         noteCoverage(effect, "bpAs")
                         inst.bpAsContinuous = { amount: effect.amount, ...(effect.targetLevels ? { levels: [...effect.targetLevels] } : {}) }
                     }
@@ -1313,7 +1314,7 @@ function applyBpAsOverrides(state: GameState): void {
                     // お互いのアルティメットすべて（BS30-X03-2）。相手側は【装甲】等の判定を通す
                     for (const targetPid of [pid, opponentOf(pid)] as PlayerId[]) {
                         for (const ult of state.players[targetPid].field.ultimates) {
-                            if (!continuousEffectReaches(state, targetPid, ult, { pid, type: getCard(source.cardId).type, colors: instColors(source), instanceId: source.instanceId })) continue
+                            if (!continuousEffectReaches(state, targetPid, ult, { pid, type: getCard(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
                             noteCoverage(effect, "bpAs")
                             ult.bpAsContinuous = { amount: effect.amount, ...(effect.targetLevels ? { levels: [...effect.targetLevels] } : {}) }
                         }

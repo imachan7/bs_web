@@ -17,7 +17,7 @@ import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
 import { combinedGateOk, effectActiveOnBoard, entryActive } from "./effectStop"
 import { bravesOf, cardHasColor, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
-import { instMatchesCostFilter, matchesTarget } from "./targetFilter"
+import { fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
 
 // ---- キーワード・系統の状態判定（盤面の付与効果を考慮する） ----
 
@@ -437,12 +437,17 @@ export function spiritHasFamily(
             if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
             if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
             if (effect.condition) {
-                // 「スピリットとネクサスが合計N以上」は**場に実在するもの**を数える（分類B。
-                // 仮想発生源を混ぜてはいけないため sources ではなく field を見る。TURN_EFFECT_SOURCES.md §1）
-                const { color, count } = effect.condition.ownColorTotalAtLeast
-                const onField = [...player.field.spirits, ...player.field.nexuses]
-                const total = onField.filter((s) => instHasColor(s, color)).length
-                if (total < count) continue
+                if ("ownColorTotalAtLeast" in effect.condition) {
+                    // 「スピリットとネクサスが合計N以上」は**場に実在するもの**を数える（分類B。
+                    // 仮想発生源を混ぜてはいけないため sources ではなく field を見る。TURN_EFFECT_SOURCES.md §1）
+                    const { color, count } = effect.condition.ownColorTotalAtLeast
+                    const onField = [...player.field.spirits, ...player.field.nexuses]
+                    const total = onField.filter((s) => instHasColor(s, color)).length
+                    if (total < count) continue
+                } else if ("ownSpiritMatches" in effect.condition) {
+                    const condFilter = effect.condition.ownSpiritMatches
+                    if (!fieldCandidates(player, condFilter).some((s) => matchesTarget(board, ownerPid, s, condFilter))) continue
+                }
             }
             noteCoverage(effect, "familyGrant")
             return true

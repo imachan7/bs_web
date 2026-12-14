@@ -341,7 +341,8 @@ export function fireFieldEventTriggers(
             // 発生源が合体中のブレイヴなら「自身」はホスト（合体スピリットは1体。eventTargetIsSelf と同じ寄せ方。BS29-064）
             if (effect.selfOnly) {
                 const selfTarget = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
-                if (selfTarget.instanceId !== selfOverride?.inst.instanceId) continue
+                const subjectId = selfOverride?.inst.instanceId ?? eventInfo?.pendingDestructionOf
+                if (selfTarget.instanceId !== subjectId) continue
             }
             if (!effectActiveOnBoard(state, pid, inst, effect, level)) continue
             // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：exceptContinuous）。
