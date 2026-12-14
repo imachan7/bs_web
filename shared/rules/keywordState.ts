@@ -289,7 +289,7 @@ export function continuousKeywordGrantCount(
             if (kyoka !== undefined && effect.kyoka !== kyoka) continue
             if (excludeExceptUltimate && effect.exceptUltimate) continue
             // 【合体時】＝発生源自身が合体しているときだけ（BS13-005強暴竜ディラノ・レックス【合体時】Lv3）
-            if (!effectActiveOnBoard(board, ownerPid, source, effect, sourceLevel)) continue
+            if (!entryActive(board, ownerPid, source, effect, sourceLevel)) continue
             // onlyWhileSpiritState＝whileCombinedの逆。発生源自身が合体しているときは発揮しない（BS13-056ホーク・ブレイカー）
             if (effect.onlyWhileSpiritState && instIsCombined(source)) continue
             if (effect.phase && board.phase !== effect.phase) continue

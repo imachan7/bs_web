@@ -250,7 +250,8 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 log(state, `${sourceName}の破壊効果：対象がいなかった。`)
                 return
             }
-            destroyTargetsBatch(state, owner, passed.map((instanceId) => ({ pid: findSpiritAny(state, instanceId)!.pid, instanceId })), destroyContext, self ? { selfInstanceId: self.instanceId } : undefined)
+            const redirectedTo = action.picked?.redirectedTo
+            destroyTargetsBatch(state, owner, passed.map((instanceId) => ({ pid: findSpiritAny(state, instanceId)!.pid, instanceId, ...(redirectedTo === instanceId ? { context: { ...destroyContext, byKagemushaEffect: true } } : {}) })), destroyContext, self ? { selfInstanceId: self.instanceId } : undefined)
             return
         }
         // 絞り込みは共通の TargetFilter に一本化（maxBp/keyword/cost と、self相対BP＝
@@ -440,10 +441,11 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
             log(state, `${sourceName}の破壊効果：対象がいなかった。`)
             return
         }
+        const redirectedTo = action.picked?.redirectedTo
         destroyTargetsBatch(
             state,
             owner,
-            passed.map((instanceId) => ({ pid: findSpiritAny(state, instanceId)!.pid, instanceId })),
+            passed.map((instanceId) => ({ pid: findSpiritAny(state, instanceId)!.pid, instanceId, ...(redirectedTo === instanceId ? { context: { ...destroyContext, byKagemushaEffect: true } } : {}) })),
             destroyContext,
             {
                 ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
@@ -517,7 +519,7 @@ function destroyAllTargets(
 export function destroyTargetList(
     ctx: ActionCtx,
     batchTargets: { pid: PlayerId; instanceId: string }[],
-    action: { drawPerDestroyed?: number; millPerDestroyed?: number; voidCoreToSelfPerDestroyed?: true } = {},
+    action: { drawPerDestroyed?: number; millPerDestroyed?: number; voidCoreToSelfPerDestroyed?: true; picked?: { redirectedTo?: string } } = {},
 ): void {
     const { state, owner, self, sourceName, destroyContext } = ctx
         if (batchTargets.length === 0) {
@@ -537,8 +539,12 @@ export function destroyTargetList(
             ...(action.voidCoreToSelfPerDestroyed ? { voidCoreToSelfPerDestroyed: true as const } : {}),
             ...(self ? { selfInstanceId: self.instanceId } : {}),
         }
+        const redirectedTo = action.picked?.redirectedTo
+        const targets = redirectedTo === undefined
+            ? batchTargets
+            : batchTargets.map((t) => (t.instanceId === redirectedTo ? { ...t, context: { ...destroyContext, byKagemushaEffect: true as const } } : t))
         // 同時破壊のグループ（全員が待機のまま誘発を解決してからまとめて確定・Q22359 の1回扱い）を通す
-        destroyTargetsBatch(state, owner, batchTargets, destroyContext, after)
+        destroyTargetsBatch(state, owner, targets, destroyContext, after)
 }
 
 // マインドフレア：相手のフィールドに同じカード名のスピリットが2体以上いるとき、

@@ -9,7 +9,7 @@ import { entryActive, hasCombinedEffectsUsable } from "../../../shared/rules/eff
 import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import { noteCoverage, noteGrantedFrom, noteKeyword } from "../../../shared/coverage"
-import { summonSurcharge, trashCardCostAs } from "../../../shared/cost"
+import { summonSurcharge, trashCardCostAs, zoneCardCostAs } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { coreZoneChoiceId } from "../../../shared/rules/activation"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "./summonCores"
@@ -1364,6 +1364,31 @@ function tryReviveOnDestroy(
             log(state, `${getCard(inst.cardId).name}：ボイドからコア1個を置いた。`)
             return true
         }
+        if (effect.cost?.revealHandCard) {
+            const pick = effect.cost.revealHandCard
+            const indices = player.hand.flatMap((id, i) =>
+                matchesPick(id, pick, zoneCardCostAs(state, ownerPid, getCard(id), "hand")) ? [i] : [],
+            )
+            if (indices.length === 0) return false
+            const pickedIndex = chosen?.cardIndex !== undefined && indices.includes(chosen.cardIndex) ? chosen.cardIndex : undefined
+            if (pickedIndex === undefined && chosen?.cardIndex !== undefined) return false
+            const index = pickedIndex ?? (indices.length === 1 ? indices[0]! : -1)
+            if (index === -1) {
+                if (!state.interactiveTargets) {
+                    const cardId = player.hand[indices[0]!]!
+                    log(state, `${player.name}は手札の${getCard(cardId).name}を相手に見せた。`)
+                    return true
+                }
+                return suspendReviveCostPick(
+                    state, ownerPid, inst, effect, source, context,
+                    undefined, indices,
+                    `${getCard((source ?? inst).cardId).name}：相手に見せる手札1枚を選んでください`,
+                )
+            }
+            const cardId = player.hand[index]!
+            log(state, `${player.name}は手札の${getCard(cardId).name}を相手に見せた。`)
+            return true
+        }
         return true
     }
 
@@ -1432,6 +1457,11 @@ function tryReviveOnDestroy(
         if (cost.voidOneToSelf) {
             if (hasVoidCoreFromLife(state)) return availableReplacedLifeCores(state, ownerPid, source ?? inst, costSourceType(source), 1) < 1 ? "ライフからコアを置けない" : null
             return coreGainBlocked(state, "void", "field", instColors(source ?? inst)) || coreGainAllowance(state, ownerPid, costSourceType(source), "void", "field") < 1 ? "ボイドからコアを置けない" : null
+        }
+        if (cost.revealHandCard) {
+            const pick = cost.revealHandCard
+            const has = player.hand.some((id) => matchesPick(id, pick, zoneCardCostAs(state, ownerPid, getCard(id), "hand")))
+            return has ? null : "見せられる手札がない"
         }
         return null
     }

@@ -721,8 +721,11 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
             return
         }
         const targetPid = action.side === "own" ? owner : opp
-        const pool = targetableSpirits(state, targetPid, (s) =>
-            resolvedFilter === undefined || matchesTarget(state, targetPid, s, resolvedFilter, self?.instanceId),
+        const pool = targetableSpirits(
+            state,
+            targetPid,
+            (s) => resolvedFilter === undefined || matchesTarget(state, targetPid, s, resolvedFilter, self?.instanceId),
+            resolvedFilter,
         )
         const ordered = action.orderedIds ?? []
         // まだ順番を決めていない対象を集める。耐性の判定とログは**1周目だけ**行う

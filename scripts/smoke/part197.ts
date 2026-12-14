@@ -90,6 +90,7 @@ function snapshot(s: GameState): string {
     }
     parts.push(JSON.stringify(s.battle))
     parts.push(JSON.stringify(s.timedEffects))
+    parts.push(String(s.endAttackStepAfterBattle))
     return parts.join("|")
 }
 
@@ -418,7 +419,9 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 ? { byOpponentEffect: true, bySpiritEffect: true }
                 : entry["byOpponentVanishOnly"] === true
                   ? { vanishedByOpponent: true }
-                  : undefined
+                  : entry["byKagemushaEffect"] === true
+                    ? { byKagemushaEffect: true }
+                    : undefined
             // ownLifeDamaged／ownLifeLost は減ったライフの数を渡す（draw countCounter:"lifeReducedThisEvent" と
             // condition lifeReducedAtLeast が読む。BS24-090・BSC19-042-2・BS31-089-1）
             // opponentSpiritBpReachedZero は原因（発生源自身の効果）と「ターンで初めて」の材料を渡す（BSC16-029-2）

@@ -63,6 +63,7 @@ export function removeCores(
     floorPayAnswer?: boolean,
     // vanishSaveByPay（BS24-038）の確認（置くコアの数。0＝消滅）への持ち主の答え。undefined＝確認を出せる地点を通らない経路
     vanishPayAnswer?: number,
+    byKagemushaEffect?: boolean,
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const player = state.players[ownerPid]
@@ -103,7 +104,7 @@ export function removeCores(
     if (wouldDeplete(state, ownerPid, inst)) {
         // vanishSaveByPay で残ったときは消滅待機にしない（コアの除去自体は起きているので、下の通知・発火はそのまま流す）
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
-            destroySpirit(state, ownerPid, inst.instanceId, "deplete", undefined, includeSoulUnit ? { soulCoreAtLeave: true } : undefined) // [ソウルコア]ごと取られた場合は待機の控えへ明示的に渡す（BS31-021-1。Q5284）
+            destroySpirit(state, ownerPid, inst.instanceId, "deplete", byKagemushaEffect ? { byKagemushaEffect: true } : undefined, includeSoulUnit ? { soulCoreAtLeave: true } : undefined) // [ソウルコア]ごと取られた場合は待機の控えへ明示的に渡す（BS31-021-1。Q5284）
             markVanishByCoreRemoval(state, inst, actorPid, srcType, levelBefore)
         }
     }
@@ -129,6 +130,7 @@ export function removeCoresToTrash(
     srcType?: CardType,
     floorPayAnswer?: boolean,
     vanishPayAnswer?: number,
+    byKagemushaEffect?: boolean,
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const player = state.players[ownerPid]
@@ -155,7 +157,7 @@ export function removeCoresToTrash(
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
-            destroySpirit(state, ownerPid, inst.instanceId, "deplete", undefined, includeSoulUnit ? { soulCoreAtLeave: true } : undefined) // [ソウルコア]ごと取られた場合は待機の控えへ明示的に渡す（BS31-021-1。Q5284）
+            destroySpirit(state, ownerPid, inst.instanceId, "deplete", byKagemushaEffect ? { byKagemushaEffect: true } : undefined, includeSoulUnit ? { soulCoreAtLeave: true } : undefined) // [ソウルコア]ごと取られた場合は待機の控えへ明示的に渡す（BS31-021-1。Q5284）
             markVanishByCoreRemoval(state, inst, actorPid, srcType, levelBefore)
         }
     }
@@ -218,6 +220,7 @@ export function removeCoresToVoid(
     srcType?: CardType,
     floorPayAnswer?: boolean,
     vanishPayAnswer?: number,
+    byKagemushaEffect?: boolean,
 ): number {
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const player = state.players[ownerPid]
@@ -232,7 +235,7 @@ export function removeCoresToVoid(
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
-            destroySpirit(state, ownerPid, inst.instanceId, "deplete")
+            destroySpirit(state, ownerPid, inst.instanceId, "deplete", byKagemushaEffect ? { byKagemushaEffect: true } : undefined)
             markVanishByCoreRemoval(state, inst, actorPid, srcType, levelBefore)
         }
     }

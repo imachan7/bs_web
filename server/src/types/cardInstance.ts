@@ -206,6 +206,7 @@ export type DerivedDestroy = {
     bySpiritEffect: boolean
     byOpponentEffect: boolean
     sourceInstanceId?: string
+    byKagemushaEffect?: true
     // 同時破壊で持ち主が選んだ「戻す体」（destroyGroup.pickMany）。出口で合わせて復活判定に渡す
     pickMany?: Record<string, string[]>
 }
