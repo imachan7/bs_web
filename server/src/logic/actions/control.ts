@@ -919,6 +919,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             card,
             costAt,
             resume: action,
+            from: "other",
             ...(combineHostId !== undefined ? { payableAt: (c: number) => normalReserveOf(player) >= c + summonVoidToll(state, card) } : {}),
         })
         if (millRes.status === "suspended") return

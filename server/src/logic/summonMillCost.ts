@@ -1,6 +1,6 @@
 // 召喚手順内の任意デッキ破棄コスト軽減（selfSummonCost mode:"millDeckUpTo"。Q5521・Q5528・Q5529・Q5530）
 import type { CardData, EffectAction, GameState, PaySource, PlayerId } from "../type"
-import { selfMillDeckSpec } from "../../../shared/cost"
+import { cantSummonByCostDenial, currentSummonCost, selfMillDeckSpec } from "../../../shared/cost"
 import { millDeck, payAutoPlan, payCost } from "./EffectModules"
 import { log, suspend } from "./GameState"
 import { validatePaySources } from "./RuleValidator"
@@ -28,8 +28,9 @@ export function askSummonMillCount(params: {
     declinable?: boolean
     viaSoryo?: boolean
     payableAt?: (cost: number) => boolean
+    from?: "hand" | "trash" | "deck" | "other"
 }): EffectSummonMillResult {
-    const { state, pid, card, costAt, resume, reserveOnly = false, declinable = false, viaSoryo = false, payableAt } = params
+    const { state, pid, card, costAt, resume, reserveOnly = false, declinable = false, viaSoryo = false, payableAt, from = "hand" } = params
     const spec = selfMillDeckSpec(state, pid, card, viaSoryo)
     if (!spec) return { status: "none" }
     const maxMill = Math.min(spec.maxCount, state.players[pid].deck.length)
@@ -37,6 +38,8 @@ export function askSummonMillCount(params: {
     const canPay = payableAt ?? ((c: number) => summonCoreOptions(state, pid, card, c, reserveOnly).length > 0)
     const valid: number[] = []
     for (let n = 0; n <= maxMill; n++) {
+        // 破棄で下げた後のコストが召喚禁止の域に入る枚数は選べない（Q5501）
+        if (cantSummonByCostDenial(state, pid, card, from, currentSummonCost(state, pid, card, from) + n * spec.per) !== null) continue
         if (canPay(costAt(n))) valid.push(n)
     }
     if (valid.length === 0) return { status: "unpayable" }

@@ -863,8 +863,8 @@ function tryReviveOnDestroy(
     }): boolean => {
         if (when.refreshedAtDestroy && inst.isRested) return false
         if (when.byOpponentEffect) {
-            // バトルのBP比較による破壊は「効果」ではない（BS19-X05。効果による破壊だけに効く）
-            if (context?.battle !== undefined) return false
+            // バトル／一騎打のBP比べによる破壊は「効果」ではない（BS19-X05・Q972。効果による破壊だけに効く）
+            if (context?.battle !== undefined || context?.bpCompare === true) return false
             if (context?.sourcePid === undefined || context.sourcePid === ownerPid) return false
             if (when.opponentEffectSourceTypes && !effectSourceTypeMatches(when.opponentEffectSourceTypes, context.sourceType, context.extraSourceTypes)) return false
         }

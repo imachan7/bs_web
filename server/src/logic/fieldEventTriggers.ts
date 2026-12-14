@@ -138,6 +138,8 @@ export function fireFieldEventTriggers(
         firstZeroIds?: string[]
         vanilla?: boolean
         byBattle?: boolean
+        // バトルでないBP比べ（一騎打）による破壊。相手起因だが相手の効果ではない（Q972）
+        byBpCompare?: boolean
         // event: "ownSpiritDestroyed" 限定：破壊されたスピリットがそのバトルのアタッカーだったか（attackerOnly の判定に使う）
         wasAttacker?: boolean
         // event: "ownSpiritDestroyed" 限定：破壊されたスピリットの実効BP（破壊直前の近似値。kind:"burst".destroyedMinBpの判定に使う。BS15-034ミブロック・ジーナス）
@@ -544,7 +546,7 @@ export function fireFieldEventTriggers(
             // 「相手のスピリット/ネクサス/マジックの効果で破壊されたとき」（BS07の各色ネクサス6枚・BS12-023ウドウ）：
             // 自分の効果による破壊・発生源が不明な破壊・バトルでの破壊では発火しない（「相手によって」は byOpponentOnly）
             if (event === "ownNexusDestroyed" && eventInfo?.vanished === true && effect.alsoOnVanishByOpponent !== true) continue
-            if (effect.byOpponentEffectOnly && !(eventInfo?.byOpponentEffect && !eventInfo.byBattle)) continue
+            if (effect.byOpponentEffectOnly && !(eventInfo?.byOpponentEffect && !eventInfo.byBattle && !eventInfo.byBpCompare)) continue
             if (effect.opponentEffectSourceTypes && event !== "ownSpiritReturned" && !effectSourceTypeMatches(effect.opponentEffectSourceTypes, eventInfo?.destroySourceType, eventInfo?.destroyExtraSourceTypes)) continue
             // 「スピリット/アルティメットの効果で消滅/破壊されたとき」（BS25-002 Q4733）：両陣営の効果で、バトルは含まない。
             // 破壊は待機の context.sourceType、消滅は coreRemoval.srcType を見る。原因が分からないときは発火しない側に倒す

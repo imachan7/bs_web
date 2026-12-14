@@ -73,6 +73,7 @@ export type EffectAction =
 
  // chooserIsTarget（count:1・side省略時のみ対応）は破壊される側が対象を選ぶ（解決は発生源の持ち主の効果＝PendingChoice.actorPid）。chooseColor＝使用者が先に色を指定して colorFilter へ載せ解決し直す（自動選択は破壊できる数が最大の色。同数はred/purple/green/white/yellow/blueの順）。colorFilter の多色はOR
  | { type: "bunshin"; max: number; left?: number; fromVoid?: boolean; voidAsked?: true } // 【分身：N】（keywords/bunshin.ts）。left は個体ごとのコア個数の選択から戻る再入用。fromVoid／voidAsked はコアの出所をボイドに置き換えるか（BS24-089）の答えと、聞いたかどうかの再入用の印
+ | { type: "ikkidachi"; then: EffectAction; choosing?: true; chosenIds?: string[]; picked?: PickedTargets } // 一騎打（keywords/ikkidachi.ts）。相手が指定する相手のスピリット1体と self のBPを比べ、同じか低い方を破壊する。相手のスピリットだけを破壊したとき then を破壊の列で解決する。choosing 等は指定の選択から戻る再入用（pickTargets）
  | { type: "bunshinStack"; hostInstanceId?: string; pickedId?: string } // バトル中の自分の分身スピリット（self）に、回復状態の別の自分の分身スピリット1体を上に重ねる（BS25-023。keywords/bunshin.ts）。hostInstanceId／pickedId は選択から戻る再入用
  | { type: "bunshinSeparate"; hostInstanceId: string } // 上に重ねた分身スピリットを疲労状態で分離する（BS25-023。バトル終了時の予約から）
  | { type: "spawnToken"; token: string; count: number; upTo?: true } // 召喚ではない（actions/token.ts）。upTo＝「N体まで」

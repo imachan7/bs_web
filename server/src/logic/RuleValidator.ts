@@ -49,6 +49,8 @@ import {
     hasMagicColorBan,
     hasMagicRestriction,
     ownFieldSymbolColors,
+    cantSummonByCostDenial,
+    currentSummonCost,
     selfMillDeckSpec,
     soulCorePaymentError,
     summonSurcharge,
@@ -359,6 +361,9 @@ export function validateSummon(
         if (!Number.isInteger(millDeckCount) || millDeckCount < 0 || millDeckCount > millSpec.maxCount) return `デッキから破棄できる枚数は${millSpec.maxCount}枚までです`
         if (deckMillBlockedByRule(state, pid, false)) return "効果によりデッキを破棄できません"
         if (millDeckCount > player.deck.length) return "デッキの残り枚数が足りません"
+        // 破棄で下げた後のコストが召喚禁止の域に入る選び方はできない（Q5501）
+        const millDenial = cantSummonByCostDenial(state, pid, card, "hand", currentSummonCost(state, pid, card, "hand") + millDeckCount * millSpec.per)
+        if (millDenial) return millDenial
     }
     const costBeforeAssist = sokuFree
         ? 0
