@@ -107,8 +107,9 @@ export function moveSoulCore(player: PlayerState, to: SoulCoreLocation, fromInst
     player.soulCore = to
 }
 
-// 合体でブレイヴのコア数そのものがホストへ移ったとき（attachBrave）、
-// 数値は動かさずポインタと写しだけをホストへ移す。from に載っていなければ何もしない
+// ソウルコアのポインタと写しだけを移す
+// 合体でブレイヴのコア数そのものがホストへ移ったとき（attachBrave）に使う。
+// 数値は動かさない。from に載っていなければ何もしない
 export function transferSoulCorePointer(player: PlayerState, from: CardInstance, to: CardInstance): void {
     if (!soulCoreOnInstance(player, from.instanceId)) return
     delete from.soulCoreOn

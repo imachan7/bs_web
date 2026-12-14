@@ -121,4 +121,30 @@ console.log("=== ホスト破壊: ソウルコアはリザーブへ、ブレイ�
     checkSoul(s, "ホスト破壊後")
 }
 
+console.log("=== バースト召喚の直接合体: 維持コア0でソウルコアはリザーブに残る ===")
+{
+    // ギョクジーグ（BS17-057）: 相手による自分のスピリット破壊後、回復して召喚。
+    // 合体条件コスト0/1/2 のホストがいれば直接合体する。直接合体は維持コアを
+    // 置かない（control.ts）ので、リザーブのソウルコアがブレイヴに載ることはなく、
+    // ポインタもリザーブのまま不変条件が保たれることを確かめる
+    const s = game("1220-burst-direct")
+    s.turnPlayer = "p2"
+    s.priorityPlayer = "p2"
+    s.interactiveTargets = true
+    const host = put(s, "p1", VANILLA, 2) // コスト1。合体条件を満たす
+    const victim = put(s, "p1", VANILLA, 1)
+    s.players.p1.burst = "BS17-057"
+    s.players.p1.burstSet = true
+    assert(s.players.p1.soulCore?.zone === "reserve", "準備: ソウルコアはリザーブ")
+    destroySpirit(s, "p1", victim.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
+    assert(s.pendingChoice?.pid === "p1", "バースト発動確認が出る")
+    assert(act(s, "p1", { type: "resolveChoice", option: "発動する" }) === null, "発動する")
+    const brave = s.players.p1.field.combinedBraves.find((b) => b.cardId === "BS17-057")
+    assert(brave !== undefined, "ブレイヴは直接合体している")
+    assert(brave?.cores === 0 && brave?.soulCoreOn === undefined, "合体中のブレイヴにコアもソウルコアも載っていない")
+    assert(host.cores === 2 && host.soulCoreOn === undefined, "ホストのコアは変わらない")
+    assert(s.players.p1.soulCore?.zone === "reserve", "ソウルコアはリザーブに残る")
+    checkSoul(s, "バースト直接合体後")
+}
+
 console.log("すべてのチェックに合格しました 🎉（part1409）")
