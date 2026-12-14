@@ -879,6 +879,33 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         if (candidates.length === 0) return
         // 候補が1つなら選ぶ余地が無いので聞かない（「リザーブのコアすべて」で個数ぶん確認が出ないように）
         if (state.interactiveTargets && candidates.length > 1) {
+            // 提示する残り個数は、候補から実際に取り除ける総数までに抑える（#1222）。
+            // 妖華吸血爪のように取り除ける総数より多く要求されると、クライアントのドックは
+            // その個数ちょうどの予定を積めず「確定する」が有効にならないため進行不可になる。
+            // 全止めの保護は取り除ける数に数える（候補に残して取り除く時点で止め、選んだ分を
+            // 消費する #857 の扱いは変えない）。分散の体数上限があるときは、新しく選べる体は
+            // 上限の残りぶんだけ数える
+            const removableOf = (c: RemoveSource): number => {
+                const player = state.players[c.pid]
+                if (c.kind === "reserve") return normalReserveOf(player)
+                if (c.kind === "trash") return normalTrashOf(player)
+                if (c.kind === "nexus") return normalCoresOn(player, c.inst!)
+                return Math.max(spreadSpiritRemovable(ctx, c.pid, c.inst!, action.leaveAtLeast, to), 0)
+            }
+            const nonSpiritTotal = candidates.filter((c) => c.kind !== "spirit").reduce((n, c) => n + removableOf(c), 0)
+            const spiritRemovable = candidates
+                .filter((c) => c.kind === "spirit")
+                .map((c) => ({ used: usedBodies.includes(c.inst!.instanceId), n: removableOf(c) }))
+            const newBodySlots = bodyCap === undefined ? Number.POSITIVE_INFINITY : Math.max(bodyCap - usedBodies.length, 0)
+            const spiritTotal =
+                spiritRemovable.filter((x) => x.used).reduce((n, x) => n + x.n, 0) +
+                spiritRemovable
+                    .filter((x) => !x.used)
+                    .map((x) => x.n)
+                    .sort((a, b) => b - a)
+                    .slice(0, newBodySlots)
+                    .reduce((n, x) => n + x, 0)
+            const shownLeft = Number.isFinite(left) ? Math.min(left, nonSpiritTotal + spiritTotal) : left
             // 合計2個以上のときだけ進捗を載せる（1個だけの選択は従来どおり盤面クリックで即決。#927）
             const spreadView: Partial<PendingChoice> =
                 totalWanted === 1
@@ -886,7 +913,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
                     : {
                           coreSpread: {
                               total: Number.isFinite(totalWanted) ? totalWanted : null,
-                              remaining: Number.isFinite(left) ? left : null,
+                              remaining: Number.isFinite(shownLeft) ? shownLeft : null,
                               to,
                               picked: Object.entries(pickedRec)
                                   .filter(([, n]) => n > 0)
@@ -896,7 +923,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             requestChoice(
                 state,
                 owner,
-                `${sourceName}のコア除去：コアを取り除く場所を選んでください${Number.isFinite(left) ? `（あと${String(left)}個）` : ""}`,
+                `${sourceName}のコア除去：コアを取り除く場所を選んでください${Number.isFinite(shownLeft) ? `（あと${String(shownLeft)}個）` : ""}`,
                 candidates.map(sourceIdOf),
                 false,
                 continueWith(ctx, { ...action, spreadRemaining: left, excludeIds, spreadBodiesUsed: usedBodies, spreadPicked: pickedRec }),
