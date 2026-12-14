@@ -344,6 +344,7 @@ export type EffectDefTrigger =
               | { burstCostAtMost: number } // ownBurstActivated 限定
               | { burstSummonedSpirit: true } // ownBurstActivated 限定。そのバースト効果の解決で自分のスピリットが召喚された
               | { burstEvent: FieldEvent } // ownBurstActivated 限定。発動したバーストのバースト条件（kind:"burst" の event）
+              | { burstColor: Color } // ownBurstActivated／opponentBurstActivated 限定。発動したバーストのカードがその色を含む（多色を含む。BS33-002-2・025-2。eventInfo.burstColors で判定）
               | { ownBurstSet: boolean } // false 指定時はしていない間だけ
               | { lifeReducedAtLeast: number } // Q22606：1度の減少数で見る
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（BS31-CP01-1。集める時点で判定し、列の解決中に移っても集めた分は発揮する＝triggered 側と同じ）

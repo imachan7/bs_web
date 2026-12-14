@@ -334,9 +334,12 @@ export function assertSoulCoreConsistent(state: GameState): string | null {
             if (p.trashCores < 1) return `${pid}の[ソウルコア]がトラッシュを指しているのにトラッシュコアが空`
             continue
         }
+        // 除外（ソウルドライブ）はどのゾーンの数値にも含まれない
+        if (soul.zone === "removed") continue
         const insts = p.field
         const inst =
             insts.spirits.find((s) => s.instanceId === soul.instanceId) ??
+            insts.ultimates.find((u) => u.instanceId === soul.instanceId) ??
             insts.nexuses.find((n) => n.instanceId === soul.instanceId) ??
             insts.combinedBraves.find((b) => b.instanceId === soul.instanceId)
         if (!inst) return `${pid}のソウルコアが場にいない個体 ${soul.instanceId} を指している`

@@ -244,6 +244,8 @@ export function fireFieldEventTriggers(
         claimOnceAtResolve?: true
         // event: "ownBurstActivated" 限定：発動したバーストのカードのコスト（docs/design/BURST.md）
         burstCost?: number
+        // event: "ownBurstActivated"／"opponentBurstActivated" 限定：発動したバーストのカードの色（多色は全色。BS33-002-2・025-2）
+        burstColors?: Color[]
         // event: "opponentSummonEffectResolved" 限定：発揮されていた『召喚時』効果の発生源の種別（BSC17-006-2。F6）
         summonSourceType?: CardType
         // event: "anySpiritRefreshed" 限定：回復させた効果の発生源種別（refreshSpiritのsourceType引数をそのまま渡す。
@@ -732,6 +734,9 @@ export function fireFieldEventTriggers(
                     // BS13-071巨人港Lv2：このターンに相手がマジックの効果を使用した回数がこれ以上のときのみ
                     // （state.magicUsedThisTurnはresolveMagicの解決前に加算済み＝この誘発の時点で最新値）
                     if ((state.magicUsedThisTurn[opponentOf(pid)] ?? 0) < effect.condition.opponentMagicUsedAtLeast) continue
+                } else if ("burstColor" in effect.condition) {
+                    // event: "ownBurstActivated"／"opponentBurstActivated" 限定：発動したバーストがその色のカードだったときのみ（BS33-002-2）
+                    if (!(eventInfo?.burstColors ?? []).includes(effect.condition.burstColor)) continue
                 } else if ("burstCostAtMost" in effect.condition) {
                     // event: "ownBurstActivated" 限定：発動したバーストのカードのコストがこれ以下のときのみ
                     // （SD06-007英雄龍ロード・ドラゴン：「発動したカードがコスト5以下のとき」）
@@ -1171,9 +1176,9 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
 // action に入れるので、確認の中断や後回しのフレームを挟んでも対象が一緒に運ばれる（CLAUDE.md 設計の3原則の3）
 function bindEventAction(
     effect: { action: EffectAction; placedPick?: CardPick },
-    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId } | undefined,
+    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId; burstColors?: Color[] } | undefined,
 ): EffectAction {
-    const action = withEffectOwnerPid(
+    const action = withBurstColor(withEffectOwnerPid(
         withDestroyedGroupIds(
             withDiscardedCard(
                 withEventSubjectCost(
@@ -1185,9 +1190,30 @@ function bindEventAction(
             eventInfo?.destroyedGroupIds,
         ),
         eventInfo?.effectOwnerPid,
-    )
+    ), eventInfo?.burstColors)
     const placed = eventInfo?.uTriggerPlacedCardIds
     return placed === undefined ? action : withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {})))
+}
+
+// if の条件 { burstColor }（「発動したバーストが赤のカードだったら」。BS33-025-2）を、
+// 発火時に渡された色で真偽（allOf:[]／anyOf:[]）へ解決した action を返す。
+// action に入れるので、確認の中断や後回しのフレームを挟んでも一緒に運ばれる（設計の3原則の3）
+function withBurstColor(action: EffectAction, colors: Color[] | undefined): EffectAction {
+    if (colors === undefined) return action
+    const bind = (v: unknown): unknown => {
+        if (Array.isArray(v)) return v.map(bind)
+        if (v === null || typeof v !== "object") return v
+        const o = v as Record<string, unknown>
+        // __eid は coverage:effects が条件オブジェクトにも刻む計測用の印（bunsan.ts と同じ扱い）
+        if (typeof o.burstColor === "string" && Object.keys(o).every((k) => k === "burstColor" || k === "__eid")) {
+            const bound = colors.includes(o.burstColor as Color) ? { allOf: [] as unknown[] } : { anyOf: [] as unknown[] }
+            return o.__eid !== undefined ? { ...bound, __eid: o.__eid } : bound
+        }
+        const out: Record<string, unknown> = {}
+        for (const [k, x] of Object.entries(o)) out[k] = bind(x)
+        return out
+    }
+    return bind(action) as EffectAction
 }
 
 function withEffectOwnerPid(action: EffectAction, pid: PlayerId | undefined): EffectAction {

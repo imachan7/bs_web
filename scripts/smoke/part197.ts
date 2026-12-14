@@ -401,7 +401,15 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                   ? { cause: entry["exhaustedBy"] as never }
                   : placedInfo)
             const causeInfo1 = destroyCause ? { ...causeInfo0, ...destroyCause } : causeInfo0
-            const causeInfo2 = myUnitInfo ? { ...causeInfo1, ...myUnitInfo } : causeInfo1
+            // ownKeywordActivated は発揮したキーワードを渡す（keywordActivatedFilter の絞り込み。BS33-021-2 ソウルドライブ）
+            const keywordInfo = entry["keywordActivatedFilter"] !== undefined && entry["keywordActivatedFilter"] !== "myUnit"
+                ? { keyword: entry["keywordActivatedFilter"] as never }
+                : undefined
+            // ownBurstActivated／opponentBurstActivated の burstColor（条件・if の両方。BS33-025-2）は発動したバーストの色を渡す
+            const burstColorOf = (entry["condition"] as { burstColor?: string } | undefined)?.burstColor
+                ?? (JSON.stringify(entry["action"] ?? {}).match(/"burstColor":"(\w+)"/)?.[1])
+            const burstInfo = burstColorOf !== undefined ? { burstColors: [burstColorOf] as never } : undefined
+            const causeInfo2 = { ...(myUnitInfo ? { ...causeInfo1, ...myUnitInfo } : causeInfo1), ...(keywordInfo ?? {}), ...(burstInfo ?? {}) }
             // killerFilter（opponentSpiritDestroyed で破壊した自分の個体を絞る。BS31-085-2）は条件に合う自分の個体を置いて渡す
             let killerInfo: { killerPid: PlayerId; killerInstanceId: string } | undefined
             if (entry["killerFilter"] !== undefined) {

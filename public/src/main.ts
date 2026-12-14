@@ -1283,7 +1283,7 @@ async function init(): Promise<void> {
             const meisai = pc?.meisaiPay ? { cardId: pc.meisaiPay.targetCardId, need: pc.meisaiPay.need, effectCost: false } : pc?.effectCostPay ? { cardId: pc.effectCostPay.sourceCardId, need: pc.effectCostPay.need + (pc.effectCostPay.keepByOption?.[(pc.options ?? []).indexOf(option)] ?? pc.effectCostPay.keep ?? 0), effectCost: true } : undefined
             if (meisai && view) {
                 const me = view.players[view.you]
-                const soulSelectable = me.soulCore !== null && me.soulCore.zone !== "trash"
+                const soulSelectable = me.soulCore !== null && me.soulCore.zone !== "trash" && me.soulCore.zone !== "removed"
                 // 効果による召喚・配置（置く数の選択つき）は、[ソウルコア]以外のリザーブだけで払えるなら送り、足りなければ選んだ置く数のまま2段の画面で開く
                 const summonPlace = pc?.effectCostPay?.keepByOption !== undefined
                 const reservePool = me.reserve - (me.soulCore?.zone === "reserve" ? 1 : 0)

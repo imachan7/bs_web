@@ -909,7 +909,7 @@ export function validateCastMagic(
         if (!ownFieldSymbolColors(state, pid, soulOnly.symbolAs).has(soulOnly.color)) return "自分のフィールドに指定色のシンボルがありません"
         // [ソウルコア]の所在は文言上限定されない。リザーブでも自分のスピリット/ネクサスの上でも使える
         // （2026-10-06 ユーザー確認。トラッシュの[ソウルコア]は支払いに使えないものとする）
-        if (player.soulCore === null || player.soulCore.zone === "trash") return "[ソウルコア]がありません"
+        if (player.soulCore === null || player.soulCore.zone === "trash" || player.soulCore.zone === "removed") return "[ソウルコア]がありません"
         if (paySources && paySources.some((s) => s.soulCoreToMaintain === true)) {
             return "マジックはコアを置かないため[ソウルコア]を維持コアにできません"
         }

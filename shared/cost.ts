@@ -732,7 +732,7 @@ export function soulCorePaymentError(args: {
 }): string | null {
     // 軽減でコスト0なら[ソウルコア]を使えない（余計に支払うことはできない。Q22672）
     if (args.cost < 1) return "コストが0のため、[ソウルコア]を支払いに使えません"
-    if (args.soulCore === null || args.soulCore.zone === "trash") return "[ソウルコア]が支払いに使えません"
+    if (args.soulCore === null || args.soulCore.zone === "trash" || args.soulCore.zone === "removed") return "[ソウルコア]が支払いに使えません"
     const included = args.paySoulCoreFromReserve === true || (args.paySources ?? []).some((src) => src.includeSoulCore === true)
     if (!included) return "コストの支払いに[ソウルコア]を使用する必要があります"
     return null

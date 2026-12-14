@@ -245,6 +245,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     loseGame: () => true,
     // settleDerived：区切り自体はいつでも置ける（BS28-034/083 の pay の then に含む。判定表に無いと canPayResolve が偽になる）
     settleDerived: () => true,
+    // soulDriveActivated：ソウルドライブの発揮を伝える内部専用（pay が then の後ろに積む）
+    soulDriveActivated: () => true,
     // destroyBrave：side:"own" は発生源（self＝ホスト）に cardId のブレイヴが合体していれば支払える。
     // 相手側（省略形）はブレイヴを壊せる相手の合体スピリットがいるか
     destroyBrave: (state, owner, self, action) => {
@@ -468,7 +470,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "placeCores") return false
         if (!isLegacyPlaceCores(action)) return gatherPayable({ state, owner, self } as ActionCtx, action)
         // 置く数が決まる形は、黒き聖杯・魂の海塔の上限まで含めて全部置けるときだけ（Q3721・Q22432）
-        const need = action.to === "life" && action.fillTo !== undefined ? Math.max(0, action.fillTo - state.players[owner].life) : typeof action.count === "number" ? action.count : 1
+        const need = action.to === "life" && action.fillTo !== undefined ? Math.max(0, action.fillTo - state.players[owner].life)
+            : action.countCounter !== undefined && typeof action.count === "number" ? countedAmount(state, owner, self, action.count, action.countCounter, srcType, action.countMax)
+            : typeof action.count === "number" ? action.count : 1
         if (coreGainAllowed(state, { pid: owner, from: action.from, to: gainTo(action.to), count: need, srcType }) < need) return false
         if (action.to === "spirit" || action.to === "nexus") {
             if (action.target === "self") {
@@ -1260,7 +1264,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         const need = cost.count
         const player = state.players[owner]
         const sourceCardId = ctx.sourceCardId ?? self?.cardId
-        const soulSelectable = player.soulCore != null && player.soulCore.zone !== "trash"
+        const soulSelectable = player.soulCore != null && player.soulCore.zone !== "trash" && player.soulCore.zone !== "removed"
         const mustChoose = soulSelectable || fieldCoresSpendable(state, owner).length > 0 || normalReserveOf(player) < need
         if (state.interactiveTargets && mustChoose && sourceCardId !== undefined) {
             suspend(state, {
@@ -1334,6 +1338,12 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         }
         paidId = dest.instanceId
         then = bindPaidDestination(action.then, dest.instanceId)
+    }
+    // ソウルドライブ（cost が [ソウルコア] のゲームからの除外）：then と派生効果まで解決し終えた後に
+    // 「自分のソウルドライブの効果発揮後」（BS33-021-2）を起こす。断った・払えなかった経路はここへ来ない。
+    // 発生源は除外で消滅しても主体として渡せるよう写しを action に入れる（Q983）
+    if (cost.type === "moveSoulCore" && cost.to === "removed" && self !== null) {
+        then = { type: "sequence", actions: [then, { type: "settleDerived" }, { type: "soulDriveActivated", source: structuredClone(self) }] }
     }
     if (action.tax && state.burstTaxUnpaid) state.burstTaxUnpaid--
     // コストを払って then に進む直前で「ターンに1回」の枠を取る（断った場合はここへ来ない＝消費しない）
