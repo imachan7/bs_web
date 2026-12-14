@@ -2,6 +2,7 @@
 import type { CardData, CardInstance, Color, EffectAction, GameView, Keyword, PlayerId } from "../type"
 import { getCard } from "../logic/GameState"
 import { effectiveCost } from "../../../shared/cost"
+import { canBlock } from "../../../shared/block"
 import {
     activeConstraints,
     battlers,
@@ -26,7 +27,7 @@ import { braveLevelOf, combinedBraveEntryOk } from "../../../shared/rules/level"
 import { combinedGateOk } from "../../../shared/rules/effectStop"
 import type { AiMove } from "./legalMoves"
 import { anyNode, tagsOfAction } from "./moveTags"
-import { combatBp, otherPlayer, planTacticalAttacks } from "./damageCalc"
+import { canWinCombatAgainstBlockers, combatBp, otherPlayer, planTacticalAttacks } from "./damageCalc"
 import { actionHasValidTargets } from "./smartFilter"
 
 export type DeckArchetype = "deckout" | "ultimate" | "spell_combo" | "control" | "aggro" | "midrange"
@@ -595,8 +596,121 @@ function hasAnyOnAttackEffect(view: GameView, me: PlayerId, inst: CardInstance):
     return false
 }
 
-function attackOrderScore(view: GameView, me: PlayerId, inst: CardInstance, move: AiMove): number {
+const ATTACK_BENEFIT_FIELD_EVENTS = new Set([
+    "ownSpiritAttacked",
+    "anySpiritAttacked",
+    "ownUltimateBattled",
+    "opponentLifeDamaged",
+])
+
+// アタック自体がライフ減少以外のアドバンテージ（ドロー・コアブースト・除去・Uトリガー・粉砕・盤面強制交換など）を生むか
+function hasIntrinsicAttackGain(view: GameView, me: PlayerId, inst: CardInstance, moves: AiMove[]): boolean {
+    if (isMillOrUtilityAttacker(view, me, inst)) return true
+    if (
+        spiritHasKeywordOrLabel(view, me, inst, "seimei") ||
+        spiritHasKeywordOrLabel(view, me, inst, "shinseimei")
+    ) {
+        return true
+    }
+
+    const opp = otherPlayer(me)
     const mine = view.players[me]
+    const theirs = view.players[opp]
+    const oppHasReady = battlers(theirs).some((b) => !b.isRested)
+
+    if (
+        oppHasReady &&
+        (spiritHasKeywordOrLabel(view, me, inst, "clash") ||
+            spiritHasKeywordOrLabel(view, me, inst, "jugeki") ||
+            spiritHasKeywordOrLabel(view, me, inst, "jumetsugeki") ||
+            spiritHasKeywordOrLabel(view, me, inst, "bofu"))
+    ) {
+        return true
+    }
+
+    if (
+        moves.some(
+            (m) =>
+                m.action.type === "attack" &&
+                m.action.instanceId === inst.instanceId &&
+                m.action.targetSpiritInstanceId !== undefined,
+        )
+    ) {
+        return true
+    }
+
+    if (!instEffectsSuppressed(inst)) {
+        const lv = currentLevel(inst).level
+        for (const src of [inst, ...bravesOf(mine, inst)]) {
+            if (instEffectsSuppressed(src)) continue
+            const srcLv = src === inst ? lv : braveLevelOf(inst, src)
+            for (const e of getCard(src.cardId).effects) {
+                const levels = (e as { levels?: number[] | null }).levels ?? null
+                if (!effectActiveAtLevel(levels, srcLv)) continue
+                const gated = e as { whileCombined?: true }
+                if (!combinedBraveEntryOk(src, e) || !combinedGateOk(view, me, inst, gated)) continue
+                if (e.kind === "mustBlockGrant" && oppHasReady) return true
+                if (e.kind === "battleWon" && oppHasReady) return true
+                if (e.kind !== "triggered" || (e.trigger !== "onAttack" && e.trigger !== "onBattleStart")) continue
+                if (e.oncePerTurn && src.triggeredUsedTurn?.[e.id] === view.turn) continue
+
+                const nonSelfBp = anyNode(e.action, (x) => {
+                    if (x.type === "sequence" || x.type === "simultaneous" || x.type === "if" || x.type === "pay") return false
+                    if (x.type === "timedEffect" && (x.target === "self" || x.side === "own")) {
+                        const cs = Array.isArray(x.content) ? (x.content as { type?: string }[]) : []
+                        return cs.some((c) => c.type !== "bp")
+                    }
+                    return true
+                })
+                if (nonSelfBp) return true
+            }
+        }
+    }
+
+    for (const src of [...battlers(mine), ...mine.field.nexuses, ...mine.field.magics]) {
+        if (instEffectsSuppressed(src)) continue
+        const srcLv = currentLevel(src).level
+        for (const e of getCard(src.cardId).effects) {
+            if (e.kind !== "fieldEvent" || !ATTACK_BENEFIT_FIELD_EVENTS.has(e.event)) continue
+            if (!effectActiveAtLevel(e.levels, srcLv)) continue
+            return true
+        }
+    }
+
+    return false
+}
+
+// 自軍の最大シンボル数（場の個体＋手札の合体可能シンボルブレイヴによる到達見込み）。
+// 例：3シンボル持ちがいれば相手ライフ3以下（特に2以下）でライフ受け不能＝毎回チャンプブロック強要になる
+function maxFinisherSymbolCount(view: GameView, me: PlayerId, plan: DeckPlan): number {
+    const mine = view.players[me]
+    let maxSym = 1
+    for (const b of battlers(mine)) {
+        const s = instanceSymbolCount(b)
+        if (s > maxSym) maxSym = s
+        if (plan.pendingBraveCards.length > 0 && !instIsCombined(b)) {
+            const hostCard = getCard(b.cardId)
+            for (const brave of plan.pendingBraveCards) {
+                if (brave.symbol.length > 0 && matchesBraveHostStatic(hostCard, brave)) {
+                    maxSym = Math.max(maxSym, s + brave.symbol.length)
+                }
+            }
+        }
+    }
+    return maxSym
+}
+
+function attackOrderScore(
+    view: GameView,
+    me: PlayerId,
+    inst: CardInstance,
+    move: AiMove,
+    hasMultiSymbolInWave: boolean,
+    maxWaveSym: number,
+): number {
+    const mine = view.players[me]
+    const opp = otherPlayer(me)
+    const theirs = view.players[opp]
     const lv = currentLevel(inst).level
     const suppressed = instEffectsSuppressed(inst)
     let vanguard = false
@@ -663,13 +777,34 @@ function attackOrderScore(view: GameView, me: PlayerId, inst: CardInstance, move
     else if (breaker) score += 22
     else if (engine) score += 15
 
+    const sym = instanceSymbolCount(inst)
     const myBp = combatBp(view, me, inst, "attacker")
-    score += instanceSymbolCount(inst) * 2 + myBp / 5000
+    const oppHasBlocker = battlers(theirs).some((b) => canBlock(view, opp, b, me, inst) === null)
+    const winsAllBlockers = canWinCombatAgainstBlockers(view, me, inst)
+
+    // 複数シンボル持ちと単シンボル持ちが並んでおり相手にブロッカーがいる場合：
+    // 相手ライフがまだ多シンボルの一撃圏外（theirs.life > maxWaveSym）なら、単シンボルから先に殴って
+    // 「チャンプブロックで壁を吐かせるか、ライフ受けさせて多シンボルのブロック強要ライン（例：3シンボルに対しライフ2〜3以下）へ落とすか」を迫る
+    if (hasMultiSymbolInWave && oppHasBlocker && !vanguard) {
+        if (theirs.life > maxWaveSym) {
+            score += sym === 1 ? 16 : -6
+        } else if (sym >= 2 && theirs.life <= sym) {
+            score += 12
+        }
+    } else {
+        score += sym * 2
+    }
+
+    // 相手の大型壁を頭数優位で突破するウェーブでは、壁に止められても被害が最小の軽量個体から先に突入させて壁を寝かせる
+    if (!winsAllBlockers && oppHasBlocker && !vanguard && !breaker) {
+        score -= getCard(inst.cardId).cost * 2 + myBp / 2500
+    } else {
+        score += myBp / 5000
+    }
 
     const targetId = move.action.type === "attack" ? move.action.targetSpiritInstanceId : undefined
     if (targetId !== undefined) {
-        const opp = otherPlayer(me)
-        const target = battlers(view.players[opp]).find((b) => b.instanceId === targetId)
+        const target = battlers(theirs).find((b) => b.instanceId === targetId)
         if (target) {
             const oppBp = combatBp(view, opp, target, "blocker")
             score += myBp > oppBp ? oppBp / 2000 : -20
@@ -731,18 +866,53 @@ export function pickStrategicAttack(
                 }
             }
         }
+
+        // 序盤の少数盤面で、複数シンボルのブロック強要ラインにも届かずアタック時メリットも無い単発1点小突きだけは、
+        // 手札を抱えてコアが枯渇している相手への無償のコア供給＋バースト誘発になるため温存する（盤面が並んだ中盤以降は二択強要を優先し止めない）
+        const canEndTurn = moves.some((m) => m.action.type === "endTurn")
+        if (canEndTurn && allowedIds.size > 0 && view.turn <= 4 && battlers(mine).length <= 2) {
+            const oppHand = theirs.handCount ?? theirs.hand?.length ?? 0
+            const oppLiquidCores = theirs.reserve + theirs.trashCores
+            const totalAllowedSymbols = [...allowedIds].reduce((sum, id) => {
+                const b = battlers(mine).find((x) => x.instanceId === id)
+                return sum + (b ? instanceSymbolCount(b) : 0)
+            }, 0)
+            const finisherSyms = maxFinisherSymbolCount(view, me, plan)
+            const reachesBlockForceLine = finisherSyms >= 2 && theirs.life - totalAllowedSymbols <= finisherSyms
+
+            if (
+                !reachesBlockForceLine &&
+                totalAllowedSymbols === 1 &&
+                theirs.life >= 4 &&
+                oppLiquidCores <= 1 &&
+                (oppHand >= 3 || (theirs.burstSet && oppHand >= 2))
+            ) {
+                for (const id of [...allowedIds]) {
+                    const inst = battlers(mine).find((b) => b.instanceId === id)
+                    if (!inst || instanceSymbolCount(inst) > 1 || getCard(inst.cardId).cost >= 5) continue
+                    if (hasIntrinsicAttackGain(view, me, inst, attacks)) continue
+                    allowedIds.delete(id)
+                }
+            }
+        }
     }
 
     const allowedAttacks = attacks.filter((m) => allowedIds.has((m.action as { instanceId: string }).instanceId))
     if (allowedAttacks.length === 0) return null
 
     const mine = view.players[me]
+    const allowedUnits = [...allowedIds]
+        .map((id) => battlers(mine).find((b) => b.instanceId === id))
+        .filter((b): b is CardInstance => b !== undefined)
+    const maxWaveSym = allowedUnits.reduce((m, b) => Math.max(m, instanceSymbolCount(b)), 1)
+    const hasMultiSymbolInWave = maxWaveSym >= 2 && allowedUnits.some((b) => instanceSymbolCount(b) === 1)
+
     let best: AiMove | null = null
     let bestScore = Number.NEGATIVE_INFINITY
     for (const m of allowedAttacks) {
         const inst = battlers(mine).find((b) => b.instanceId === (m.action as { instanceId: string }).instanceId)
         if (!inst) continue
-        const score = attackOrderScore(view, me, inst, m)
+        const score = attackOrderScore(view, me, inst, m, hasMultiSymbolInWave, maxWaveSym)
         if (score > bestScore) {
             best = m
             bestScore = score

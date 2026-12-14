@@ -48,6 +48,7 @@ function leafTags(a: EffectAction, out: MoveTag[], bp: { max: number }): void {
     const x = a as Record<string, any>
     switch (x.type) {
         case "sequence":
+        case "simultaneous":
             for (const s of x.actions) leafTags(s, out, bp)
             return
         case "if":

@@ -633,10 +633,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/ai/smartFilter.ts
 
+- `SourceMeta`（型）
 - `findOnBoard`（fn）
 - `isMutualHarmful`（fn）
+- `isActionWastedInContext`（fn）：単一モードまたはバースト thenPay のアクション列が現局面で空振り・無駄撃ちになるかを判定する
 - `actionHasValidTargets`（fn）：chooseActionMode を含むアクション列が、指定条件で1つでも有効なモード/効果を持つか
 - `isSmartWastedMove`（fn）
+- `scoreActionModeForBoard`（fn）：chooseActionMode の各モードが現盤面で生む戦術価値を採点する（choiceEval と scoreSmartSpell の双方で共用）
 - `scoreSmartSpell`（fn）：真の実行タイミングのタグと耐性を考慮して点数を返す（マジック・起動能力・合体以外は null）
 
 ## server/src/ai/spellFilter.ts
