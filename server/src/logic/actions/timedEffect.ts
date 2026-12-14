@@ -31,9 +31,11 @@ const symbolLabel = (s: SymbolMark): string => (s === "ultimate" ? "究極" : CO
 // 効果の期間つき記録は、発生源（種別・色）を必ず持たせる。相手の「すべて」の記録を【装甲】などで防ぐ判定（timedRecordsOn）が読むため
 // （以前は多くの記録が持たず、色が分からないので防げなかった：バキュームシンボル。2026-11-12）
 function recordFrom(ctx: Parameters<ActionHandler<"timedEffect">>[0], record: Parameters<typeof recordTimed>[1]): void {
+    const srcCardId = ctx.state.currentEffectSource?.cardId ?? ctx.self?.cardId
     recordTimed(ctx.state, {
         ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
         ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
+        ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}),
         ...record,
     })
 }

@@ -58,7 +58,7 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
         if (r.target.kind !== "rule" || (r.target.pid !== undefined && r.target.pid !== pid)) continue
         for (const c of r.content) {
             if (c.type !== "levelCostUp" || (c.nexus === true) !== nexus) continue
-            if (!nexus && !continuousEffectReaches(board, pid, provisionalInstance(cardData), { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors })) continue
+            if (!nexus && !continuousEffectReaches(board, pid, provisionalInstance(cardData), { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}) })) continue
             sum += c.amount
         }
     }

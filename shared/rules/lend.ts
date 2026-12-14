@@ -2,9 +2,11 @@
 // 誘発の借用（triggers.ts）と、見出しつきの常時効果の借用（bp.ts の eachBpAura）が同じ判定を通る
 import type { CardInstance, EffectDef, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
-import { currentLevel, instHasColor, instIsCombined, isVirtualSource } from "./level"
+import { currentLevel, instColors, instHasColor, instIsCombined, isVirtualSource } from "./level"
+import { card } from "../cardDb"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
+import { continuousEffectReaches } from "./resistance"
 import { cardNameContains, matchesTarget } from "./targetFilter"
 
 type Grant = Extract<EffectDef, { kind: "effectGrant" }>
@@ -23,5 +25,6 @@ export function grantReaches(board: Board, owner: PlayerId, source: CardInstance
         if (effect.phaseTurn.turn === "own" && owner !== board.turnPlayer) return false
         if (effect.phaseTurn.turn === "opponent" && owner === board.turnPlayer) return false
     }
+    if (!continuousEffectReaches(board, owner, target, { pid: owner, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) return false
     return true
 }
