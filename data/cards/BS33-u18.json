@@ -1,0 +1,98 @@
+[
+  {
+    "cardId": "BS33-XX02",
+    "name": "六絶神 封印のシュトローム・ハイド",
+    "type": "spirit",
+    "colors": ["blue"],
+    "cost": 5,
+    "reduction": ["blue", "blue", "blue"],
+    "family": ["絶晶神"],
+    "levels": [
+      { "level": 1, "cores": 1, "bp": 6000 },
+      { "level": 2, "cores": 4, "bp": 12000 }
+    ],
+    "symbol": ["blue"],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "Lv1･Lv2\nお互い、青以外の効果では、デッキから手札を増やせず、ボイドからコアを増やせない。\nLv2\nこのスピリットが相手の効果でフィールドを離れるとき、相手のトラッシュにカードが20枚以上あれば、青以外のスピリット/アルティメットすべてを破壊する。",
+    "effects": [
+      {
+        "id": "BS33-XX02-e1",
+        "kind": "globalConstraint",
+        "levels": [1, 2],
+        "constraint": {
+          "type": "noHandGainByEffect",
+          "from": ["deck", "revealed"],
+          "exceptSourceColors": ["blue"]
+        }
+      },
+      {
+        "id": "BS33-XX02-e2",
+        "kind": "globalConstraint",
+        "levels": [1, 2],
+        "constraint": {
+          "type": "noVoidCoreGainByEffect",
+          "exceptSourceColors": ["blue"]
+        }
+      },
+      {
+        "id": "BS33-XX02-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [2],
+        "selfOnly": true,
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "if",
+          "cond": { "count": "opponentTrashCards", "atLeast": 20 },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "all": true,
+            "anySide": true,
+            "filter": { "kinds": ["spirit", "ultimate"], "colorExclude": "blue" }
+          }
+        }
+      },
+      {
+        "id": "BS33-XX02-e4",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [2],
+        "selfOnly": true,
+        "byOpponentVanishOnly": true,
+        "action": {
+          "type": "if",
+          "cond": { "count": "opponentTrashCards", "atLeast": 20 },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "all": true,
+            "anySide": true,
+            "filter": { "kinds": ["spirit", "ultimate"], "colorExclude": "blue" }
+          }
+        }
+      },
+      {
+        "id": "BS33-XX02-e5",
+        "kind": "fieldEvent",
+        "event": "ownSpiritReturned",
+        "levels": [2],
+        "selfOnly": true,
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "if",
+          "cond": { "count": "opponentTrashCards", "atLeast": 20 },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "all": true,
+            "anySide": true,
+            "filter": { "kinds": ["spirit", "ultimate"], "colorExclude": "blue" }
+          }
+        }
+      }
+    ]
+  }
+]

@@ -1,7 +1,7 @@
 // kind:"voidCoreFromLife"（BS32-011 陰陽童。Q5374〜Q5379・Q28729・Q28730）。
 // 効果でボイドからコアを増やすとき、移動元を効果の持ち主のライフへ置き換える処理の共通入口。
 // ライフ0の勝敗確定と ownLifeLost（バースト抑止つき）は、コアを置き終わってから finishReplacedLifeLoss で行う
-import type { CardInstance, CardType, GameState, PlayerId } from "../type"
+import type { CardInstance, CardType, Color, GameState, PlayerId } from "../type"
 import { getCard, log } from "./GameState"
 import { currentLevel, effectSources } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -82,14 +82,16 @@ export function takeVoidOrLifeCores(
     to: "field" | "reserve",
     want: number,
     sourceName: string,
+    srcColors?: Color[],
 ): { placed: number; fromLife: boolean } {
     if (hasVoidCoreFromLife(state)) {
         const placed = takeReplacedVoidCores(state, actorPid, self, srcType, want)
         if (placed <= 0) log(state, `${sourceName}：ライフからコアを置けなかった。`)
         return { placed, fromLife: true }
     }
-    if (coreGainBlocked(state, "void", to)) {
-        log(state, `${sourceName}：コアステップ以外はボイドからコアを置けないため置かなかった。`)
+    const blocked = coreGainBlocked(state, "void", to, srcColors)
+    if (blocked) {
+        log(state, `${sourceName}：${blocked}ため置かなかった。`)
         return { placed: 0, fromLife: false }
     }
     const placed = takeCoreGainAllowance(state, actorPid, srcType, "void", to, want)

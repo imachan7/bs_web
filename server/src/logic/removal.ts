@@ -1415,7 +1415,7 @@ export function applyDestroyBatchAfter(
         const self = findInstanceAnywhere(state, after.selfInstanceId)
         if (self) {
             const name = getCard(self.cardId).name
-            const { placed, fromLife } = takeVoidOrLifeCores(state, ownerPid, self, getCard(self.cardId).type, "field", destroyed, name)
+            const { placed, fromLife } = takeVoidOrLifeCores(state, ownerPid, self, getCard(self.cardId).type, "field", destroyed, name, instColors(self))
             if (placed <= 0) return
             placeCoresOnSpirit(state, self, placed, ownerPid)
             log(state, `${name}は、破壊した${destroyed}体につき${fromLife ? "ライフ" : "ボイド"}からコア${placed}個を自身の上に置いた。`)

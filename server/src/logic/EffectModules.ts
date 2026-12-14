@@ -590,7 +590,7 @@ export function tryLifeDamageMillGuard(
             const toHand =
                 (effect.keepToHandIfType !== undefined && cardIsType(state, defenderPid, milled, effect.keepToHandIfType, "deck")) ||
                 (effect.keepToHandIfKeyword !== undefined && hasKeyword(cardId, effect.keepToHandIfKeyword))
-            if (toHand && !handGainDenial(state, { pid: defenderPid, from: "deck", cause: "effect" })) {
+            if (toHand && !handGainDenial(state, { pid: defenderPid, from: "deck", cause: "effect", srcColors: instColors(source) })) {
                 player.hand.push(cardId)
                 log(state, `${player.name}はデッキを上から1枚（${milled.name}）破棄し、手札に加えた。`)
                 notifyHandGained(state, defenderPid, 1)
@@ -1165,6 +1165,7 @@ export function countEffectCounter(
         return bofuCount
     }
     if (counter === "opponentTrashCores") return state.players[opp].trashCores
+    if (counter === "opponentTrashCards") return state.players[opp].trashCards.length
     if (counter === "selfSymbols") {
         if (!self) return 0
         // 合体中のブレイヴが発生源のときは、**合体スピリット全体**のシンボル数を数える（合体中は1体として扱う。2026-09-02 ユーザー確認）。
