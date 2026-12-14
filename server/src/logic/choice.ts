@@ -363,7 +363,7 @@ function resolveChoiceInner(
                 battle.attackEffectsSuppressed = true
                 log(state, `${player.name}はコアを置かなかったため、${getCard(attacker.cardId).name}の『アタック/バトル時』効果すべては発揮されない。`)
             }
-            resolveAttackDeclared(state, info.attackerPid, attacker, info.directed)
+            resolveAttackDeclared(state, info.attackerPid, attacker, info.directed, info.attackerNotExhausted !== true)
         }
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
@@ -1131,7 +1131,8 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
         const eff = src && getCard(src.cardId).effects.find((x) => x.id === frame.onceClaim!.effectId)
         const owner = src && ownerPidOfInstance(state, src)
         const slot = eff?.kind === "step" ? "stepUsedTurn" : "triggeredUsedTurn"
-        if (!src || !eff || !owner || !claimOnce(state, owner, src, eff as { id: string; onceScope?: "name" }, slot)) return
+        const claimEff = frame.onceClaim.key !== undefined ? { id: frame.onceClaim.key } : (eff as { id: string; onceScope?: "name" })
+        if (!src || !eff || !owner || !claimOnce(state, owner, src, claimEff, slot)) return
     }
     // logText：ステップ誘発の「〜の効果が発動した」を、再開経路でも同じ位置に残す
     if (frame.logText !== undefined) log(state, frame.logText)
@@ -1143,9 +1144,9 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     const frameSelf = frame.selfInstanceId
         ? findInstanceAnywhere(state, frame.selfInstanceId) ?? null
         : null
-    // 発生源は個体が今も居るなら、その個体の今の色で判定する（#579。集めた時点の色は使わない）
+    // 発生源は個体が今も居るなら、その個体の今の色で判定する（#579。集めた時点の色は使わない）。束縛済み（sourceColorsBound）はそのまま使う
     const srcInst = frame.sourceInstanceId !== undefined ? findInstanceAnywhere(state, frame.sourceInstanceId) : undefined
-    const srcColors = srcInst ? instColors(srcInst) : frame.sourceColors
+    const srcColors = frame.sourceColorsBound === true ? frame.sourceColors : srcInst ? instColors(srcInst) : frame.sourceColors
     // optional な誘発の残りは、解決ではなく**発動確認から**再開する
     if (frame.confirmPrompt !== undefined) {
         // 断ったら「同時破壊につき1回」の消費を戻す（次の破壊誘発元の項目で、もう一度確認できる）。
@@ -1157,12 +1158,13 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
             frame.confirmPrompt,
             frame.action,
             frameSelf,
-            frame.onceClaim ??
-                (frame.grantId !== undefined && frame.selfInstanceId !== null
-                    ? { instanceId: frame.selfInstanceId, effectId: frame.grantId }
-                    : frame.groupOnce !== undefined
-                      ? frame.levelRecheck
-                      : undefined),
+            frame.onceClaim !== undefined
+                ? { instanceId: frame.onceClaim.instanceId, effectId: frame.onceClaim.key ?? frame.onceClaim.effectId }
+                : frame.grantId !== undefined && frame.selfInstanceId !== null
+                  ? { instanceId: frame.selfInstanceId, effectId: frame.grantId }
+                  : frame.groupOnce !== undefined
+                    ? frame.levelRecheck
+                    : undefined,
             // フレームが運ぶ発生源（持ち主カード・対象・色・種別）を、直接解決する経路と同じく確認へ渡す（#1099）
             {
                 targetInstanceId: frame.targetInstanceId,

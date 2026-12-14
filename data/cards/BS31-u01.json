@@ -168,6 +168,7 @@
       {
         "id": "BS31-003-e2",
         "kind": "triggered",
+        "keyword": "shinGekitotsu",
         "trigger": "onAttack",
         "levels": [
           2,
@@ -240,6 +241,7 @@
       {
         "id": "BS31-004-e2",
         "kind": "triggered",
+        "keyword": "shinGekitotsu",
         "trigger": "onAttack",
         "levels": [
           2
@@ -304,6 +306,7 @@
       {
         "id": "BS31-005-e1",
         "kind": "triggered",
+        "keyword": "shinGekitotsu",
         "trigger": "onAttack",
         "levels": [
           1,

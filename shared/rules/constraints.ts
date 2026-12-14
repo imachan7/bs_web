@@ -996,6 +996,31 @@ function selfCoreToll(board: Board, actorPid: PlayerId, inst: CardInstance, act:
 export const attackSelfCoreToll = (board: Board, attackerPid: PlayerId, inst: CardInstance): number => selfCoreToll(board, attackerPid, inst, "attack")
 export const blockSelfCoreToll = (board: Board, blockerPid: PlayerId, inst: CardInstance): number => selfCoreToll(board, blockerPid, inst, "block")
 
+// 期間つきプレイヤールール attackBlockSelfCoreToVoidToll。
+// プレイヤーと個体の両方を対象にし、効果を受けない個体はコアをボイドに置けないため宣言不可（Q25451）
+export function selfCoreToVoidToll(board: Board, actorPid: PlayerId, inst: CardInstance): { count: number; blocked: boolean } {
+    const kind = card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit"
+    let count = 0
+    for (const r of board.timedEffects) {
+        if (r.target.kind !== "player" || r.target.pid !== actorPid) continue
+        for (const c of r.content) {
+            if (c.type !== "playerRule" || c.rule.type !== "attackBlockSelfCoreToVoidToll") continue
+            if (c.activeWhile !== undefined && handSizeOf(board.players[actorPid]) < c.activeWhile.handAtLeast) continue
+            if (c.rule.kinds !== undefined && !c.rule.kinds.includes(kind)) continue
+            const reaches = continuousEffectReaches(board, actorPid, inst, {
+                pid: r.ownerPid,
+                type: r.sourceType,
+                colors: r.sourceColors,
+                instanceId: r.sourceInstanceId,
+                cardId: r.sourceCardId,
+            })
+            if (!reaches) return { count: 0, blocked: true }
+            count += c.rule.count ?? 1
+        }
+    }
+    return { count, blocked: false }
+}
+
 // attackPayToll（26RSD06-011）：発生源の持ち主から見た相手のスピリットが、アタックのためにリザーブからトラッシュへ置くコア数。
 // 〔重複不可〕は同じカード名の発生源を1回分に数える
 export function attackPayTollCount(board: Board, attackerPid: PlayerId, inst: CardInstance): number {

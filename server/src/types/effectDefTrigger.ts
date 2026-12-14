@@ -212,10 +212,13 @@ export type EffectDefTrigger =
           id: string
           kind: "freeSummonFromHand" // 手札にあるこのカード自身の効果（「できる」＝任意）。event の出来事で誘発した効果の列に並ぶ
           levels: null // 手札のカードにレベルは無いので常にnull
-          // ownSpiritDestroyed＝破壊で誘発した列に並ぶ（2026-11-05ユーザー確認・TIMING_CHART）／ownUTriggerGuarded＝自分のUトリガーのガードで誘発した列に並ぶ（ULTIMATE_PLAN C12 段5）／coresGainedFromVoid＝ボイドからコアが増えた出来事の列に並ぶ（Q5537）
-          event: "ownSpiritDestroyed" | "ownUTriggerGuarded" | "coresGainedFromVoid"
+          // ownSpiritDestroyed＝破壊で誘発した列に並ぶ（2026-11-05ユーザー確認・TIMING_CHART）／ownUTriggerGuarded＝自分のUトリガーのガードで誘発した列に並ぶ（ULTIMATE_PLAN C12 段5）／coresGainedFromVoid＝ボイドからコアが増えた出来事の列に並ぶ（Q5537）／ownSpiritVanishedByAwaken＝【覚醒】で自分のスピリットが消滅した列に並ぶ（Q5512）／ownMagicUsed＝自分のマジック使用の効果発揮後に並ぶ（Q5581・Q5582）
+          event: "ownSpiritDestroyed" | "ownUTriggerGuarded" | "coresGainedFromVoid" | "ownSpiritVanishedByAwaken" | "ownMagicUsed"
           filter?: TargetFilter // ownSpiritDestroyed 限定：破壊された自分のスピリットの絞り込み（色・コスト）
           byOpponent?: true // ownSpiritDestroyed 限定：相手によって破壊されたとき（相手の効果またはBP比べ）だけ
+          phase?: Phase // ownMagicUsed 限定
+          turn?: "own" | "opponent" // ownMagicUsed 限定（省略＝お互い）
+          magicPick?: CardPick // ownMagicUsed 限定
           then?: EffectAction // 召喚に成功したときに続けて解決する効果
       }
     | {
@@ -260,6 +263,7 @@ export type EffectDefTrigger =
           perDestroyed?: true // ownSpiritDestroyed | opponentSpiritDestroyed | anySpiritVanished 限定。同時破壊でも破壊体数ぶん発火（「1体につき」「すべて」用）。省略時は同時破壊グループにつき1回＝Q22359
           oncePerSimultaneousExhaust?: true // ownSpiritExhausted | anySpiritExhausted 限定。1回の効果で同時に何体疲労しても1回（Q22561）。省略時は疲労した1体ごと（既存カードの挙動。全体に広げるかは未決 2026-12-02）
           oncePerTurn?: true // 発生源1体につきターン1回
+          oncePerTurnPerSubject?: true // 発生源1体と出来事の主体1体の組ごとにターン1回（Q5513）。確認を断ったら消費しない
           maxPerTurn?: number // 発生源1体につき、このターンにこの回数まで（oncePerTurn の回数版。BS19-X06「ターンに3回まで」）
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
           whileCombined?: true

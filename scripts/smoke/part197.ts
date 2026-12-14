@@ -103,7 +103,8 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
     const wantNames = typeof nm === "string" ? [nm] : Array.isArray(nm) ? (nm as string[]) : []
     const col = sf["color"] ?? entry["colorFilter"]
     const wantColors = typeof col === "string" ? [col] : Array.isArray(col) ? (col as string[]) : []
-    const kw = (sf["keyword"] ?? entry["keywordFilter"]) as string | undefined
+    const rawKw = sf["keyword"] ?? entry["keywordFilter"]
+    const kw = (Array.isArray(rawKw) ? rawKw[0] : rawKw) as string | undefined
     const costFilter = (sf["cost"] ?? entry["costFilter"]) as Record<string, unknown> | undefined
     const maxCost = costFilter?.["max"] as number | undefined
     const minCost = costFilter?.["min"] as number | undefined

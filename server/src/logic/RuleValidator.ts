@@ -13,7 +13,7 @@ import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, 
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summon"
 import { summonDenial } from "./summonGate"
 import { summonExtraDiscardPlan } from "./summonCostRules"
-import { normalReserveOf, soulCoreInReserve, soulCoreOnInstance, keishoExcludedTeamAtLeast } from "./soulCore"
+import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance, keishoExcludedTeamAtLeast } from "./soulCore"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import {
     committedSummonReserve,
@@ -29,7 +29,7 @@ import {
     placedCoresForSummon,
     findBattler,
 } from "./GameState"
-import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreToll, blockSelfCoreToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
+import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreToll, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, handCardBanned, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
@@ -57,7 +57,7 @@ import {
 } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 export { effectiveCost }
-import { boardResistanceAgainst, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, timedContentsOn, timedPlayerRules, magicUseBanKind, braveKeepCores, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword } from "../../../shared/rules"
+import { boardResistanceAgainst, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, timedContentsOn, timedPlayerRules, magicUseBanKind, braveKeepCores, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
 import {
     activeConstraints,
     effectiveBp,
@@ -1350,6 +1350,13 @@ export function validateAttack(
     if (selfToll > 0 && (inst.cores < selfToll || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: selfToll, cause: "cost", actorPid: pid }) < selfToll)) {
         return `自分のコアが${String(selfToll)}個ないためアタックできません`
     }
+    const voidToll = selfCoreToVoidToll(state, pid, inst)
+    if (voidToll.blocked) {
+        return "効果を受けないためコアをボイドに置けずアタックできません"
+    }
+    if (voidToll.count > 0 && (normalCoresOn(state.players[pid], inst) < voidToll.count || inst.cores < selfToll + voidToll.count || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: voidToll.count, cause: "cost", actorPid: pid }) < voidToll.count)) {
+        return `ボイドに置けるコアが${String(voidToll.count)}個ないためアタックできません`
+    }
     // attackPayToll（26RSD06-011）はフィールドのコアも含めて払える（2026-10-11 ユーザー確認）。
     // paySources 省略時はリザーブだけで払う（AI・旧クライアント）
     if (payToll > 0) {
@@ -1484,6 +1491,13 @@ export function validateBlock(
     if (selfToll > 0 && (inst.cores < selfToll || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: selfToll, cause: "cost", actorPid: pid }) < selfToll)) {
         return `自分のコアが${String(selfToll)}個ないためブロックできません`
     }
+    const voidToll = selfCoreToVoidToll(state, pid, inst)
+    if (voidToll.blocked) {
+        return "効果を受けないためコアをボイドに置けずブロックできません"
+    }
+    if (voidToll.count > 0 && (normalCoresOn(state.players[pid], inst) < voidToll.count || inst.cores < selfToll + voidToll.count || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: voidToll.count, cause: "cost", actorPid: pid }) < voidToll.count)) {
+        return `ボイドに置けるコアが${String(voidToll.count)}個ないためブロックできません`
+    }
     const reserveToll = blockReserveToTrashCount(state, opponentOf(pid), costAttacker)
     if (reserveToll > 0 && normalReserveOf(state.players[pid]) < reserveToll) return `リザーブのコアが${String(reserveToll)}個ないためブロックできません`
     if (blockExhaustSpiritRequired(state, opponentOf(pid), costAttacker) && !state.players[pid].field.spirits.some((sp) => sp.instanceId !== instanceId && !sp.isRested)) {
@@ -1608,26 +1622,9 @@ function hasMustBlockAgainst(
     // 真・激突の付与が後ろにある場合も拾うため、真・激突でない最初の一致は控えて走査を続ける
     let first: { blockerMaxBp?: number; source: CardInstance; includeUltimate?: true; shinGekitotsu?: true } | null = null
     for (const inst of effectSources(state, attackerPid)) {
-        const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "mustBlockGrant") continue
-            if (!entryActive(state, attackerPid, inst, effect, level)) continue
-            if (effect.phase !== undefined && state.phase !== effect.phase) continue
-            if (effect.turn === "own" && attackerPid !== state.turnPlayer) continue
-            if (effect.turn === "opponent" && attackerPid === state.turnPlayer) continue
-            if (effect.kinds !== undefined && !effect.kinds.includes(getCard(attacker.cardId).type === "ultimate" ? "ultimate" : "spirit")) continue
-            // combinedBraveColors：付与先（アタッカー）の合体ブレイヴの色で絞る（BS29-003）。
-            // 合体していないアタッカーは合体ブレイヴが無いので外れる。ブレイヴ2つのときはどちらかが合えば付く
-            if (effect.combinedBraveColors !== undefined && !combinedBraveColorsOk(state.players[attackerPid], attacker, effect.combinedBraveColors)) continue
-            if (effect.firstAttackOnly && state.attacksThisTurn !== 1) continue
-            if (effect.selfOnly === true && inst.instanceId !== attacker.instanceId) continue
-            if (effect.colorFilter !== undefined && !effect.colorFilter.some((c) => instColors(attacker).includes(c))) continue
-            if (
-                effect.familyFilter !== undefined &&
-                !matchesFamilyFilter(state, attackerPid, attacker, effect.familyFilter)
-            ) {
-                continue
-            }
+            if (!mustBlockGrantMatches(state, attackerPid, inst, effect, attacker, state.attacksThisTurn)) continue
             noteCoverage(effect, "mustBlockGrant")
             const hit = {
                 ...(effect.blockerMaxBp !== undefined ? { blockerMaxBp: effect.blockerMaxBp } : {}),

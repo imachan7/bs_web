@@ -1,11 +1,12 @@
 // マジック使用時の誘発（ownMagicUsed／opponentMagicUsed）。コストを払った時点で決め、効果の解決後に処理する
 // （2026-11-25 ユーザー決定・#709。解決中に場へ出たものは反応せず、処理時に場を離れた・Lv を満たさないものは発揮しない）
 import type { CardData, EffectAction, GameState, PlayerId } from "../../type"
-import type { MagicUsedDecision } from "../../types/choice"
+import type { MagicUsedDecision, PresentedHandCard } from "../../types/choice"
 import type { CollectedTrigger } from "../blockDeclared"
 import { findInstanceAnywhere, opponentOf, resolveInOrder, setWaitingEvent } from "../GameState"
 import { runActionFrame } from "../choice"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { magicUsedHandItems } from "../handFreeSummon"
 import { revertOncePerTurn } from "../triggers"
 
 type Held = MagicUsedDecision["own"][number]
@@ -68,9 +69,10 @@ export function decideMagicUsedTriggers(
 }
 
 // 効果が無効にされたマジックも通す（使用宣言とコストの支払いは済んでいるため）
-export function runMagicUsedTriggers(state: GameState, owner: PlayerId, card: CardData, decision: MagicUsedDecision): void {
+export function runMagicUsedTriggers(state: GameState, owner: PlayerId, card: CardData, decision: MagicUsedDecision, presentedHand?: PresentedHandCard[]): void {
     state.lastMagicUsed = { pid: owner, cardId: card.cardId }
-    for (const items of [decision.own, decision.opponent]) {
+    const ownItems = [...decision.own, ...magicUsedHandItems(state, owner, card, presentedHand)]
+    for (const items of [ownItems, decision.opponent]) {
         if (state.winner) return
         resolveInOrder(state, items, {
             skip: (i) => {
@@ -85,7 +87,7 @@ export function runMagicUsedTriggers(state: GameState, owner: PlayerId, card: Ca
                 // 非対話で何も起きなかったら、処理時に取った「ターンに1回」を戻す（fieldEvent の通常経路と同じ）
                 if (state.effectFizzled && i.frame.onceClaim) {
                     const src = findInstanceAnywhere(state, i.frame.onceClaim.instanceId)
-                    if (src) revertOncePerTurn(state, src, i.frame.onceClaim.effectId)
+                    if (src) revertOncePerTurn(state, src, i.frame.onceClaim.key ?? i.frame.onceClaim.effectId)
                 }
                 delete state.effectFizzled
                 setWaitingEvent(state, undefined)

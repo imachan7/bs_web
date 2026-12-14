@@ -84,6 +84,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     onstage: { id: "onstage", label: "オンステージ" },
     ikkidachi: { id: "ikkidachi", label: "一騎打" },
     mugenba: { id: "mugenba", label: "無限刃" },
+    shinGekitotsu: { id: "shinGekitotsu", label: "真・激突" },
 }
 
 // キーワードの**包含関係**：左のキーワードを参照する効果は、右のキーワードを持つ個体にも当たる。

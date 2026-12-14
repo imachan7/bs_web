@@ -604,7 +604,7 @@ export function recollectNewTriggers(state: GameState, recollect: TriggerRecolle
     if (attacker === undefined) return []
     let items: CollectedTrigger[]
     if (recollect.kind === "attack") {
-        items = collectAttackTriggers(state, recollect.attackerPid, attacker, recollect.directed)
+        items = collectAttackTriggers(state, recollect.attackerPid, attacker, recollect.directed, undefined, recollect.attackerNotExhausted !== true)
     } else {
         // 【連刃】ではブロッカーが2体いる。1体が場を離れても集め直しは止めない
         const blockerIds = recollect.blockerInstanceIds ?? (recollect.blockerInstanceId !== undefined ? [recollect.blockerInstanceId] : [])

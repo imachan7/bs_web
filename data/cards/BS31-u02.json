@@ -446,6 +446,7 @@
    {
     "id": "BS31-074-e2",
     "kind": "triggered",
+    "keyword": "shinGekitotsu",
     "trigger": "onAttack",
     "levels": null,
     "whileCombined": true,
