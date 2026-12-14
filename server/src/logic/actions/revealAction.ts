@@ -8,6 +8,7 @@ import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { isMagicCard } from "../../../../shared/rules"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "../summonSurcharge"
 import { askSummonCores, summonPayPlan } from "../summonCores"
+import { askSummonMillCount } from "../summonMillCost"
 import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardPick, EffectAction, GameState, Keyword, PlayerId, PlayerState } from "../../type"
@@ -300,12 +301,33 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             }
             // placeCores が付いていれば、置くコアの選択待ちで pay:"cost" のコストと余分は払い済み（summonCores.ts）
             const maintain = hostId !== undefined ? 0 : action.placeCores ?? summonMinCores(state, owner, card)
-            const fullCost = action.pay === "cost" ? effectiveCost(state, owner, card, false, [], false, false, false, "deck") : 0
+            const costAt = (n: number) => (action.pay === "cost" ? effectiveCost(state, owner, card, false, [], false, false, false, "deck", undefined, undefined, true, n) : 0)
+            let millDeckCount = action.millDeckCount ?? 0
+            if (action.pay === "cost" && action.placeCores === undefined && action.millDeckCount === undefined && ctx.paySources === undefined) {
+                const millRes = askSummonMillCount({
+                    state,
+                    pid: owner,
+                    card,
+                    costAt,
+                    resume: action,
+                    declinable: action.declinable === true,
+                    ...(hostId !== undefined ? { payableAt: (c: number) => normalReserveOf(player) >= summonVoidToll(state, card) && summonPayPlan(state, owner, c + summonVoidToll(state, card)) !== null } : {}),
+                })
+                if (millRes.status === "suspended") return
+                if (millRes.status === "unpayable") {
+                    log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
+                    failDest(ctx, action.orHand, cardId, action.fromDeck)
+                    return
+                }
+                if (millRes.status === "done") millDeckCount = millRes.millDeckCount
+            }
+            const fullCost = costAt(millDeckCount)
             const cost = action.placeCores !== undefined ? 0 : fullCost
             if (action.surchargePrepaid) state.summonSurchargePaid = owner
             const owed = action.pay === "cost" ? fullCost : surchargeOwed(state, owner, card, true)
             const surchargeOnly = action.pay !== "cost" && owed > 0
-            if (action.placeCores === undefined && hostId === undefined && askCores(owed, surchargeOnly ? { ...action, surchargePrepaid: true } : action, surchargeOnly)) return
+            const resumeAction = millDeckCount > 0 || action.millDeckCount !== undefined ? { ...action, millDeckCount } : action
+            if (action.placeCores === undefined && hostId === undefined && askCores(owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly)) return
             // 支払いは手札・トラッシュからの召喚と同じ（リザーブとフィールドのコア。summonPayPlan。ユーザー決定 2026-11-20）。
             // placeCores 付きはコストを置くコアの待ちで払い済みなので、置くコアだけを見る
             const toll = summonVoidToll(state, card)

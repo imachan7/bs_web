@@ -372,8 +372,8 @@ export function destroyedFamiliesOf(inst: CardInstance): string[] {
 // 【不死】召喚で実際に払うコスト。このターン最初の1回だけ0になる制約があれば0
 // （BS14-098ダークリボーン。維持コアはここに含まない＝通常どおり要る）
 function fushiCostOf(state: GameState, ownerPid: PlayerId, card: CardData): number {
-    if (timedPlayerRules(state, ownerPid).some((c) => c.type === "freeFushiSummonForPid")) return summonSurcharge(state, ownerPid, card)
-    return effectiveCost(state, ownerPid, card, false, [], false, false, false, "trash")
+    if (timedPlayerRules(state, ownerPid).some((c) => c.type === "freeFushiSummonForPid")) return summonSurcharge(state, ownerPid, card, true)
+    return effectiveCost(state, ownerPid, card, false, [], false, false, false, "trash", undefined, undefined, true)
 }
 
 // 通常のコスト＋維持コアを、リザーブとフィールドのコアで払えるか（支払い元はフィールドも含む。2026-10-15 ユーザー確認）
