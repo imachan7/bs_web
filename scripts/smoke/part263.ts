@@ -101,7 +101,7 @@ console.log("=== BS10-027：非対話では分離し、合体先は選ばない�
     const { host, brave } = setupCombinedHost(s, "p1", hostCardId, false)
     fireTrigger(s, "p1", spirit, "onBattleEnd")
     assert(host.braveRefs === undefined, "分離してホストの参照が外れる")
-    assert(s.players.p1.field.spirits.some((sp) => sp.instanceId === brave.instanceId), "分離直後はスピリット状態へ移る（コア0個のため、効果解決後の掃除で消滅する。2026-12-12 ユーザー確認）")
+    assert(!s.players.p1.field.spirits.some((sp) => sp.instanceId === brave.instanceId) && s.players.p1.trashCards.includes(brave.cardId), "分離したブレイヴはコア0個のため効果解決後のルール処理で消滅しトラッシュへ移る（#1217）")
     assert(s.players.p1.field.combinedBraves.length === 0, "非対話では合体先を選ばせず終える（bravesOnly非対話フォールバックと同じ簡略化）")
 }
 
@@ -329,7 +329,7 @@ console.log("=== BS10-086 Lv2：合体スピリットがバトル終了時、分
     fireFieldEventTriggers(s, "p1", "ownCombinedSpiritBattleEnded", { pid: "p1", inst: host }, instColors(host), host.instanceId)
     assert(host.braveRefs === undefined, "分離してホストの参照が外れる")
     assert(host.isRested === false, "分離することでホスト（そのスピリット）は回復する")
-    assert(s.players.p1.field.spirits.some((sp) => sp.instanceId === brave.instanceId), "分離直後はスピリット状態へ移る（コア0個のため、効果解決後の掃除で消滅する。2026-12-12 ユーザー確認）")
+    assert(!s.players.p1.field.spirits.some((sp) => sp.instanceId === brave.instanceId) && s.players.p1.trashCards.includes(brave.cardId), "分離したブレイヴはコア0個のため効果解決後のルール処理で消滅しトラッシュへ移る（#1217）")
     assert(brave.isRested === true, "分離して出てきたブレイヴ自身は回復しない（BRAVE.md §12.7：「そのスピリット」はホスト1体だけ）")
 }
 

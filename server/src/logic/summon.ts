@@ -8,6 +8,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { countEffectCounter, getAllFamilies, hasSummonedExhaustGrant, payAutoPlan, payCost, resolveAction, spiritHasFamily } from "./EffectModules"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { refreshLevelAsOverrides } from "./state/continuous"
+import { settleRuleProcessing } from "./ruleProcessing"
 import type { CardData, CardInstance, EffectAction, EffectDefTrigger, GameState, PaySource, PlayerId } from "../type"
 import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 import { attachBrave } from "./brave"
@@ -163,6 +164,14 @@ export function flushSummonBatch(state: GameState, pid: PlayerId): void {
         }
         return
     }
+    // 同時召喚の完了時（召喚時効果を集める・順番を聞く前）にルール処理を通す（Q29669・2026-12-14 ユーザー確認）
+    settleRuleProcessing(state)
+    if (state.winner) return
+    if (state.pendingChoice) {
+        state.summonBatch = ids
+        pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "summonBatchFlush" } }])
+        return
+    }
     const cardIdOf = (id: string): string => findInstanceAnywhere(state, id)?.cardId ?? id
     resolveInOrder(state, ids, {
         skip: (id) => !isOnFieldAnyZone(state.players[pid], id),
@@ -190,6 +199,29 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     if (state.summonBatch) {
         state.summonBatch.push(inst.instanceId)
         return
+    }
+    // 召喚の完了時（召喚時効果を集める前）にルール処理を通す（Q29669・Q29690・2026-12-14 ユーザー確認）。
+    // 効果の中の召喚（heldEffectId が立っている）では元の効果の出口が受け持つ（Q5273）
+    if (heldEffectId(state) === undefined) {
+        settleRuleProcessing(state)
+        if (state.winner) return
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [
+                {
+                    kind: "action",
+                    selfInstanceId: inst.instanceId,
+                    actorPid: pid,
+                    action: {
+                        type: "summonSequence",
+                        ...(byFushi ? { byFushi: true as const } : {}),
+                        ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+                        ...(bySokuAction === true ? { bySokuAction: true as const } : {}),
+                    },
+                    ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+                },
+            ])
+            return
+        }
     }
     if (bySokuAction === true) {
         refreshLevelAsOverrides(state)

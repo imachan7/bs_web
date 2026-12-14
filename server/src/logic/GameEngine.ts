@@ -103,7 +103,6 @@ import {
     fireNexusDeployed,
     payCost,
     refreshLevelAsOverrides,
-    sweepLevelCostDepletion,
     resolveAction,
     resolveFunsai,
     resolveKoboOnBattleEnd,
@@ -142,7 +141,8 @@ import {
 import { doCastMagic } from "./magic/cast"
 import { effectActiveAtLevel } from "./EffectModules"
 import { doResolveChoice } from "./choice"
-import { separateBravesLostCondition, separateBravesOverLimit, trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
+import { trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
+import { settleRuleProcessing } from "./ruleProcessing"
 import { resolveBattle, resolveDirectedBlock, resolveLifeDamage } from "./battleResolve"
 import { resolveForcedBlock } from "./forcedBlock"
 import { markOnceUsed, markOnceNameUsed, revertOnceUsed, markOncePerBattleUsed, revertOncePerBattleUsed, markUsedOnceThisTurn, markNameUsedOnceThisTurn } from "./oncePerTurn"
@@ -170,11 +170,9 @@ function settleAfterResolution(state: GameState): void {
     forceEndTurnIfFlagged(state)
     // levelAs はスピリット数が変わるたび（召喚・破壊）に再計算が要る
     if (!state.winner) refreshLevelAsOverrides(state)
-    // 維持コアを下回った個体の掃除（refreshLevelAsOverrides の後に置くこと）
-    sweepLevelCostDepletion(state)
-    separateBravesLostCondition(state)
+    // ルール処理の安全網（Lv1 コスト割れの消滅 → 合体条件・合体数上限の分離）
+    settleRuleProcessing(state)
     separateBravesCantCombine(state)
-    separateBravesOverLimit(state)
     if (trashSpiritStateBravesWhenForbidden(state)) refreshLevelAsOverrides(state)
     // バウンス待機カードは選択待ちが無くなった時点で手札／デッキへ移す。resolveAction を通らない経路（エンドステップのデッキ下戻し・召喚時の入れ替え）の安全網
     if (!state.pendingChoice) settleAllDerived(state)

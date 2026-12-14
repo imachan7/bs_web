@@ -1630,6 +1630,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `askNextPickMany`（fn）：選択待ちを立てたら true（呼び出し元は destroyBatch フレームを積んで止まる）。
 - `resolveRevivePickMany`（fn）：選択待ちへの応答。選択中はエラーなら選択待ちを残し、確定したら次の発生源へ進む（無ければ破壊バッチの再開に任せる）
 
+## server/src/logic/ruleProcessing.ts
+
+- `settleRuleProcessing`（fn）：選択待ちで止まっている間・勝敗確定後は何もしない。
+
 ## server/src/logic/soulCore.ts
 
 - `soulCoreIsAt`（fn）：ソウルコアが loc にいるか。soulCore === null（この対戦でソウルコアなし）なら常に false

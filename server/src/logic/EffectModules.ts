@@ -39,7 +39,8 @@ import { matchesPick } from "./actions/revealAction"
 import { trashCardCostAs } from "../../../shared/cost"
 import type { ActionCtx } from "./actions/types"
 import { handGainDenial } from "./handGate"
-import { separateBravesLostCondition, separateBravesOverLimit, trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
+import { trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
+import { settleRuleProcessing } from "./ruleProcessing"
 import { separateBravesCantCombine } from "./brave"
 import type { EffectAttempt, KeywordInfo, Resistance } from "../../../shared/rules"
 import {
@@ -1734,8 +1735,7 @@ export function resolveAction(
     // separateBravesCantCombine の確認とは区別する）
     const choiceBeforeSeparation = state.pendingChoice
     if (isOutermostEffect && !state.pendingChoice && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId && !state.winner) {
-        separateBravesLostCondition(state)
-        separateBravesOverLimit(state)
+        settleRuleProcessing(state)
     }
     // 出口の分離の確認が立ってここで settleDerived が見送られる場合、答えの後に派生を他の
     // 続きより先に解決するため、フレームとして積む（PR #886 レビュー指摘）。分離が確認を
