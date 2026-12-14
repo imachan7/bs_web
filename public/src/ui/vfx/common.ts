@@ -122,6 +122,8 @@ export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     dokuba: { label: "毒刃", caption: "相手の下に札を仕込む", color: "#8A4FBF", style: "ambush" },
     bunsan: { label: "分散", caption: "マジックの対象を増やす", color: "#E6A635", style: "awaken" },
     onstage: { label: "オンステージ", caption: "入れ替えて召喚", color: "#D4A64A", style: "speed" },
+    ikkidachi: { label: "一騎打", caption: "相手が指定してBP比べ", color: "#D9432F", style: "clash" },
+    mugenba: { label: "無限刃", caption: "ソウルコアの刃", color: "#D4A64A", style: "batto" },
 }
 
 // 攻撃宣言の時点で演出を出すキーワード（優先度順）。アタック宣言そのもので効果が出るものだけ。

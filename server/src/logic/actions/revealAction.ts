@@ -310,6 +310,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                     card,
                     costAt,
                     resume: action,
+                    from: "other",
                     declinable: action.declinable === true,
                     ...(hostId !== undefined ? { payableAt: (c: number) => normalReserveOf(player) >= summonVoidToll(state, card) && summonPayPlan(state, owner, c + summonVoidToll(state, card)) !== null } : {}),
                 })

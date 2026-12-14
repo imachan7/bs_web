@@ -77,3 +77,5 @@ export type Keyword =
     | "uHand" // Uハンド：BS28。自分の手札にある指定色のバーストカードがバースト条件を満たしたとき、そのバーストを手札から発動できる（logic/keywords/burst.ts）
     | "shorai" // 招雷：『このスピリットのバトル時』バトル終了時に自分を破壊することで、同じ系統の指定コストの
     // スピリットカードを手札から無償召喚する（BS25）。宣言エントリの shoraiCosts がコストの列。挙動は logic/keywords/shorai.ts
+    | "ikkidachi" // 一騎打：ラベル専用（LABELED_KEYWORDS）。相手のスタートステップの step エントリに付ける。挙動は action ikkidachi（logic/keywords/ikkidachi.ts）
+    | "mugenba" // 無限刃：ラベル専用（LABELED_KEYWORDS）。保持は Lv の条件だけで判定し、ソウルコアが置かれていなくても持っている扱い（2026-12-14 ユーザー回答）。ラベル判定に selfHasSoulCore を読まない

@@ -485,6 +485,7 @@ export function summonFreeFromHandIndex(
             resume: millResume,
             reserveOnly: opts?.reserveOnly === true,
             declinable: opts?.declinable === true,
+            from: zone === "hand" ? "hand" : "other",
             ...(opts?.braveTargetInstanceId !== undefined ? { payableAt: (c: number) => summonPayable(state, owner, card, c, 0, summonVoidToll(state, card), 0, opts) } : {}),
         })
         if (millRes.status === "suspended") return
@@ -682,6 +683,7 @@ export function summonFreeFromTrashIndex(
             reserveOnly: opts.reserveOnly === true,
             declinable: opts.declinable === true,
             viaSoryo: opts.summonedBy === "soryo",
+            from: "trash",
             ...(opts.braveTargetInstanceId !== undefined ? { payableAt: (c: number) => summonPayable(state, owner, card, c, 0, summonVoidToll(state, card), 0, opts) } : {}),
         })
         if (millRes.status === "suspended") return
