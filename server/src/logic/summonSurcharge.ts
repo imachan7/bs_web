@@ -95,7 +95,7 @@ export interface CostPayOptions {
 export function askCostPay(state: GameState, pid: PlayerId, need: number, keep: number, prompt: string, sourceCardId: string, resume: EffectAction, opts: CostPayOptions = {}): boolean {
     if (need <= 0 || !state.interactiveTargets) return false
     const player = state.players[pid]
-    const soulSelectable = player.soulCore != null && player.soulCore.zone !== "trash"
+    const soulSelectable = player.soulCore != null && player.soulCore.zone !== "trash" && player.soulCore.zone !== "removed"
     if (!(soulSelectable || fieldCoresSpendable(state, pid).length > 0 || normalReserveOf(player) < need + keep)) return false
     suspend(state, {
         pid,

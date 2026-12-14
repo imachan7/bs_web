@@ -1,5 +1,5 @@
 // [ソウルコア]を移す効果アクション moveSoulCore（docs/design/SOULCORE.md §8.1 部品 D）。
-// from（省略＝どこにあっても）→ to（リザーブ／トラッシュ／自分のスピリット・ネクサス1体）。
+// from（省略＝どこにあっても）→ to（リザーブ／トラッシュ／自分のスピリット・ネクサス1体／ゲームからの除外）。
 // pay の cost にも書ける（「コア2個か、ソウルコア1個」は chooseOne で並べる）。
 // 位置を書き換えるのは soulCore.ts の moveSoulCore だけ。個体へ置いたときは
 // soulCorePlaced の出来事（部品 G）とコア増加の誘発を通し、個体から取ったときは
@@ -84,7 +84,7 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
     }
     if (action.to !== "instance") {
         moveSoulCoreWithTrigger(state, owner, { zone: action.to }, cause)
-        log(state, `${sourceName}：[ソウルコア]を${action.to === "trash" ? "トラッシュ" : "リザーブ"}に置いた。`)
+        log(state, action.to === "removed" ? `${sourceName}：[ソウルコア]をゲームから除外した。` : `${sourceName}：[ソウルコア]を${action.to === "trash" ? "トラッシュ" : "リザーブ"}に置いた。`)
         afterLeave()
         return
     }

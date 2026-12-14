@@ -275,12 +275,13 @@ export interface CardData {
 // ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 // （案A-outside・2026-10-05 ユーザー確定）。通常のコア操作では絶対に動かず、
 // ソウルコアを明示的に動かす操作・支払いだけがこのポインタを書き換える。
-// ライフ（《封印》）と除外（【ソウルドライブ】）は26系v1では型だけ用意しない
+// ライフ（《封印》）は型を用意しない。除外（ソウルドライブ）は BS33 で removed を足した
 // null＝この対戦でソウルコアなし（旧プール互換・テスト用）。案B-inside: 数値（reserve/trashCores/cores）には[ソウルコア]が含まれ、ポインタは「どのコアが[ソウルコア]か」を示す（2026-10-06 ユーザー確定）
 export type SoulCoreLocation =
     | { zone: "reserve" }
     | { zone: "trash" }
     | { zone: "instance"; instanceId: string } // スピリット/ネクサスの上。どの個体かはinstanceIdで特定（2026-10-05 ユーザー確認）
+    | { zone: "removed" } // ゲームから除外（ソウルドライブ。BS33・Q981・Q982）。どのゾーンのコア数にも含まれず、ゲーム中は再度使用できない。戻す経路は作らない
 
 // バトル（アタック〜解決まで）の状態
 export interface BattleState {

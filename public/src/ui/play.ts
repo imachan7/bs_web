@@ -724,7 +724,7 @@ export function onMySpiritClick(instanceId: string): void {
         const need = blockPayCost(view, attackerPid, attacker)
         const me = view.players[view.you]
         // [ソウルコア]が使える位置（リザーブ・自分の場）にあるときは、使うかを選ばせるため必ず支払いモードへ（2026-10-08 ユーザー要望）
-        const soulSelectable = me.soulCore !== null && me.soulCore.zone !== "trash"
+        const soulSelectable = me.soulCore !== null && me.soulCore.zone !== "trash" && me.soulCore.zone !== "removed"
         if (need > 0 && (soulSelectable || !(ui.payMode === "auto" && me.reserve >= need))) {
             ui.paying = { handIndex: -1, forBlock: { instanceId, need }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
             initStagedPay(view, ui.paying)
@@ -765,7 +765,7 @@ export function sendAttack(instanceId: string, targetSpiritInstanceId?: string):
     const need = view && inst ? attackPayTollCount(view, view.you, inst) : 0
     if (view && need > 0) {
         const me = view.players[view.you]
-        const soulSelectable = me.soulCore !== null && me.soulCore.zone !== "trash"
+        const soulSelectable = me.soulCore !== null && me.soulCore.zone !== "trash" && me.soulCore.zone !== "removed"
         if (soulSelectable || !(ui.payMode === "auto" && me.reserve >= need)) {
             ui.paying = { handIndex: -1, forAttack: { instanceId, need, ...(targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId } : {}) }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
             initStagedPay(view, ui.paying)

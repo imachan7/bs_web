@@ -1237,6 +1237,10 @@ export function countEffectCounter(
         const [a, b] = counter.minus
         return Math.max(0, countEffectCounter(state, owner, self, a, sourceType) - countEffectCounter(state, owner, self, b, sourceType))
     }
+    if (counter === "ownReserveBattlerCores") {
+        const p = state.players[owner]
+        return p.reserve + battlers(p).reduce((n, i) => n + i.cores, 0)
+    }
     if (counter === "ownCoresTotal" || counter === "opponentCoresTotal") {
         const p = state.players[counter === "ownCoresTotal" ? owner : opp]
         const onField = [...battlers(p), ...p.field.nexuses, ...p.field.combinedBraves].reduce((n, i) => n + i.cores, 0)

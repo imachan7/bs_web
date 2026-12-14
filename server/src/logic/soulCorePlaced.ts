@@ -44,6 +44,8 @@ export function moveSoulCoreWithTrigger(
 // ログ・回復が続く手順では、手順を終えてからこれを呼ぶ（途中の盤面で誘発を解かない）
 export function fireSoulCorePlaced(state: GameState, pid: PlayerId, to: SoulCoreLocation, cause: SoulCorePlacedCause): void {
     if (cause.asPayment === true && to.zone === "trash") return
+    // 除外はどこにも「置かれない」ので soulCorePlaced は出さない（ソウルドライブの発揮は ownKeywordActivated が伝える）
+    if (to.zone === "removed") return
     const player = state.players[pid]
     const inst = to.zone === "instance" ? (findBattler(player, to.instanceId) ?? findNexus(player, to.instanceId)) : undefined
     const eventInfo = {

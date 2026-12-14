@@ -1,0 +1,516 @@
+[
+  {
+    "cardId": "BS33-021",
+    "name": "伝令ジェネット",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 1,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2【スピリットソウル：緑】\n自分がアルティメットカードを召喚するとき、このスピリットに[緑](緑のシンボル1つ)を追加する。\nLv2\n自分の【ソウルドライブ】の効果発揮後、ボイドからコア3個を自分のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS33-021-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "color": "green",
+        "count": 1,
+        "pick": {
+          "cardType": "ultimate"
+        }
+      },
+      {
+        "id": "BS33-021-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordActivated",
+        "keywordActivatedFilter": "soulDrive",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 3
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-022",
+    "name": "ガガン坊",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "刃虫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのスピリットカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\n召喚コストに[ソウルコア]を使用していたら、さらに、自分の赤のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BS33-022-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": null,
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "refresh",
+            "count": 1,
+            "filter": {
+              "color": "red"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-023",
+    "name": "甲蛾忍ヒャクデ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "刃虫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nこのターンの間、系統：「忍風」を持つ自分のスピリットすべてに“『このスピリットのアタック時』相手はバーストを発動できない”を与える。\nさらに、このスピリットがデッキからオープンして召喚されていたら、このターンの間、このスピリットはブロックされない。",
+    "effects": [
+      {
+        "id": "BS33-023-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "all": true,
+              "side": "own",
+              "filter": {
+                "family": "忍風"
+              },
+              "content": [
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onAttack",
+                  "action": {
+                    "type": "timedEffect",
+                    "duration": "battle",
+                    "content": [
+                      {
+                        "type": "battleLock",
+                        "lock": "burst"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfSummonedFrom": "deck"
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "target": "self",
+                "content": [
+                  {
+                    "type": "unblockable"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-024",
+    "name": "忠臣ラテル",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "家臣",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nボイドからコア1個をこのスピリットに置く。\nさらに、ボイドからコア1個を、このスピリット以外の系統：「家臣」を持つ自分のスピリットに置く。\nLv2\nこのスピリットに[ソウルコア]が置かれている間、系統：「剣獣」を持つ自分のスピリット/アルティメットすべてをBP+4000する。",
+    "effects": [
+      {
+        "id": "BS33-024-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "count": 1,
+              "filter": {
+                "family": "家臣",
+                "excludeSelf": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS33-024-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 4000,
+          "filter": {
+            "family": "剣獣",
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "condition": {
+            "selfHasSoulCore": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-025",
+    "name": "甲殻武者シカク",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green",
+      "red",
+      "red"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは赤としても扱う。\nLv1･Lv2･Lv3『自分のバースト発動後』\n相手のスピリット1体を疲労させる。\n発動したバーストが赤のカードだったら、さらに、このターンの間、自分のスピリット1体に赤のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS33-025-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "BS33-025-e2",
+        "kind": "fieldEvent",
+        "event": "ownBurstActivated",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "burstColor": "red"
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "own",
+                "count": 1,
+                "content": [
+                  {
+                    "type": "symbolAdd",
+                    "color": "red",
+                    "count": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-029",
+    "name": "戦国六武将テンセイ",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "次代",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 16000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 22000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ3以下】\nLv3･Lv4･Lv5『このアルティメットのアタック時』\n【ソウルドライブ】このアルティメットの[ソウルコア]をゲームから除外すると、自分のリザーブとスピリットとアルティメットにあるコア1個につき、ボイドからコア1個を自分のスピリットとアルティメットに好きなように置く。\nLv4･Lv5『このアルティメットのバトル時』\n相手のスピリット/アルティメット1体を疲労させる。",
+    "summonConditionText": "自分のライフ3以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 3
+    },
+    "effects": [
+      {
+        "id": "BS33-029-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "soulDrive",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "removed"
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "count": 1,
+            "countCounter": {
+              "plus": [
+                "ownReserveBattlerCores",
+                1
+              ]
+            },
+            "spread": true,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS33-029-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

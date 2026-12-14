@@ -66,6 +66,7 @@ type Snapshot = Map<string, string>
 function soulCoreWhere(soul: SoulCoreLocation, label: (id: string) => string | undefined): string {
     if (soul.zone === "reserve") return "リザーブ"
     if (soul.zone === "trash") return "トラッシュ"
+    if (soul.zone === "removed") return "除外"
     return label(soul.instanceId) ?? soul.instanceId
 }
 
