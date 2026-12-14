@@ -190,6 +190,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instAttackRequiresCoreToll`（fn）：器BM：globalConstraint "attackRequiresCoreToll"（両陣営）：コストがmaxCost以下のスピリットが
 - `attackSelfCoreToll`（const）
 - `blockSelfCoreToll`（const）
+- `selfCoreToVoidToll`（fn）：期間つきプレイヤールール attackBlockSelfCoreToVoidToll。
 - `attackPayTollCount`（fn）：attackPayToll（26RSD06-011）：発生源の持ち主から見た相手のスピリットが、アタックのためにリザーブからトラッシュへ置くコア数。
 - `attackTollTotal`（fn）：アタックの宣言でリザーブからトラッシュへ置くコアの合計（attackRequiresCoreToll の1個と attackPayToll）
 - `instCantAttackByFewOwnSpirits`（fn）：器BV：globalConstraint "cantAttackIfFewOwnSpirits"（両陣営それぞれ独立に判定）：
@@ -366,7 +367,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `lifeGuardsApplying`（fn）：この減少に当たる lifeGuard を集める。アタックでは sourceInstance がアタッカー
 - `lifeGuardBounds`（fn）：当たった lifeGuard 全部を畳んだ「減らせる量」の上限と、下回れない値
-- `noteLifeGuardTotal`（fn）：アタックで実際に減ったぶんを、記録してからの合計（total）の lifeGuard に足す。通常のアタック以外の減少で total を使うカードは無いので、呼ぶのはアタックの解決…
+- `noteLifeGuardTotal`（fn）：実際に減ったぶんを、記録してからの合計（total）の lifeGuard に足す（アタック・効果・コスト支払いすべて。recordLifeLoss から呼ぶ）。
 - `noteLifeGuardedDealt`（fn）：per:"sourceWhileActive" の累計に足す。ライフが減る前の盤面でこの制限が効いていたかを見るので、呼び出し側が
 
 ## shared/rules/magicAs.ts
@@ -378,6 +379,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MagicEntryCapture`（型）：使用を決めた時点で捕捉するマジック効果エントリの一覧。引数/action で解決まで運ぶ
 - `magicEntryCaptureOf`（fn）
 - `magicEffectsOf`（fn）：そのカードをマジックとして使用するときに使える kind:"magic" エントリ一覧（自身のエントリ＋magicAsGrant の仮想エントリ）
+
+## shared/rules/nexusCount.ts
+
+- `nexusCountWeight`（fn）
+- `countNexusesWeighted`（fn）
 
 ## shared/rules/onlyUsableBy.ts
 
@@ -816,6 +822,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `blockerDesignateOffer`（fn）：BS31-004-1 の指定を出せるか（ブロック宣言に入る直前に GameEngine が見る）。
 - `validateTakeLife`（fn）
 
+## server/src/logic/actionTaxNegate.ts
+
+- `interceptActionTaxNegate`（fn）：対象動作の解決直前に呼ぶ。割り込み（確認待ち・無効化・支払い後の再入）を行ったら true を返し、元のハンドラを止める
+- `applyActionTaxNegateChoice`（fn）
+- `declineActionTaxNegateChoice`（fn）
+
 ## server/src/logic/actions/bounce.ts
 
 - `ownSideBounceCandidates`（fn）：side:"own"（return の to:"hand"／"deckTop" の自分側対象）の候補列挙。ハンドラ本体とpayの判定表
@@ -924,7 +936,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `unpayablePayReason`（fn）：使用・起動の前に、最上位の pay が成立するかを見る（理由は「〜ため」に続く形。成立するなら null）。self はマジックなら null
 - `viableModeIndexes`（fn）：chooseActionMode viableOnly（「Aする。または、Bする」）の提示絞り用。成立するモードの番号を返す。
 - `skipUnpayablePay`（fn）：任意（optional）の誘発が出す「発動しますか？」の前に呼ぶ。最上位が pay で成立しないなら、確認を出さずに理由つきで不発にして true を返す
-- `markPays`（fn）：木の中の pay すべてに内部欄を付けた写しを返す（元は変えない）。
+- `markPays`（fn）
 - `markPayConfirmed`（fn）
 - `effectCostDiscountNexus`（fn）：発生源（sourceCardId）が team を持つ効果の「Nコスト支払う」を、疲労して肩代わりできるネクサス（〔重複不可〕なので回復状態の先頭の1つだけ）
 
@@ -951,6 +963,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `removeCoresKyokaBonus`（fn）：【強化】（紫）でリザーブに置くコアが+1個になる条件。行き先がリザーブ（既定）で、スピリットから
 - `removeCoresTargetCandidateCount`（fn）：マジックの使用可否判定（targetMissing）が使う、removeCores の候補数。
 - `removeCoresAchievableCountForPay`（fn）：pay の判定表（removeCores）が使う、取れる最大数。filter は self相対軸を解決せずに比べる
+
+## server/src/logic/actions/removeCoresDeclaredSpread.ts
+
+- `DeclaredSpreadSource`（型）
+- `DeclaredSpreadOps`（型）
+- `resolveDeclaredSpread`（fn）
 
 ## server/src/logic/actions/repeatBurst.ts
 
@@ -1334,6 +1352,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasJugekiOnBlockReplace`（fn）：持ち主のスピリットの【呪撃】が『ブロック時』へ差し替えられているか（BS06カウンターカース）。
 - `applyJugekiCoreToVoid`（fn）：魔影街Lv1（kind:"jugekiCoreToVoid"）：アタッカー側のフィールドに発生源がある間、
 
+## server/src/logic/keywords/kidoTargetAll.ts
+
+- `applyKidoTargetAll`（fn）：バースト効果の action を書き換えたコピーを返す（元のカードデータは変更しない）
+
 ## server/src/logic/keywords/kobo.ts
 
 - `hasKeywordAtLevel`（fn）：静的キーワード（レベル判定つき）‖ 一時付与 ‖ 継続付与のいずれかで keyword を持つか。
@@ -1651,6 +1673,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/ruleProcessing.ts
 
 - `settleRuleProcessing`（fn）：選択待ちで止まっている間・勝敗確定後は何もしない。
+
+## server/src/logic/selfCoreVoidToll.ts
+
+- `paySelfCoreToVoidToll`（fn）
 
 ## server/src/logic/soulCore.ts
 

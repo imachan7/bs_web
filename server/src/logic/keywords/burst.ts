@@ -10,6 +10,7 @@ import { burstActivationFee, burstFeeUnpayable, payBurstActivationFee } from "..
 import { withEffectTax } from "../effectTax"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { announceBurstMagicEffect } from "./burstMagicEffect"
+import { applyKidoTargetAll } from "./kidoTargetAll"
 import { emitEvent, hasBurstMagicFreeEffect, resolveAction } from "../EffectModules"
 import { anyWaiting } from "../../../../shared/rules/waiting"
 import type { CardInstance, CardType, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
@@ -21,7 +22,7 @@ import { takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { randomId } from "../../../../shared/randomId"
 
-import { countSpiritsWeighted, instHasColor, matchesFamilyFilter, spiritHasKeyword } from "../../../../shared/rules"
+import { countNexusesWeighted, countSpiritsWeighted, instHasColor, matchesFamilyFilter, spiritHasKeyword } from "../../../../shared/rules"
 
 // burstMagicFreeEffect（BS16-070）の選択肢ラベル。actions/control.tsのburstMagicFreeOrThenPayHandlerと
 // 一致させること（circular import回避のためここでは定数を共有せず複製）
@@ -340,8 +341,13 @@ function returnTrashOnOwnBurstActivated(state: GameState, pid: PlayerId, trashBe
 }
 
 // 召喚時効果を発揮した印（効果を解決した・確認で「発動する」を押した）。入れ子のどの段でも、その発生源の分に付ける
-export function markSummonEffectResolved(state: GameState, self: CardInstance): void {
-    for (const src of state.summonEffectSources ?? []) if (src.instanceId === self.instanceId) src.resolved = true
+export function markSummonEffectResolved(state: GameState, self: CardInstance, suppressOpponentBurst?: boolean): void {
+    for (const src of state.summonEffectSources ?? []) {
+        if (src.instanceId === self.instanceId) {
+            src.resolved = true
+            if (suppressOpponentBurst === true) src.suppressOpponentBurst = true
+        }
+    }
 }
 
 // 召喚時効果を解決しきった地点で呼ぶ（選択を挟んだときは handleAction の事後フック）。
@@ -355,7 +361,12 @@ export function finishSummonEffect(state: GameState): void {
     // アルティメットの召喚時でも出来事は飛ばす（F26。発動できるかはバースト側の summonSourceTypes が決める）。
     // replayOpponentSummonEffect 用の記録だけは従来どおりアルティメットでは立てない
     if (src.cardId !== undefined && src.level !== undefined && getCard(src.cardId).type !== "ultimate") state.lastOpponentSummonEffect = { cardId: src.cardId, level: src.level }
-    fireFieldEventTriggers(state, opponentOf(src.pid), "opponentSummonEffectResolved", undefined, src.colors, undefined, undefined, { costs: [src.cost], ...(src.cardId !== undefined ? { summonSourceType: getCard(src.cardId).type } : {}) })
+    const opp = opponentOf(src.pid)
+    fireFieldEventTriggers(state, opp, "opponentSummonEffectResolved", undefined, src.colors, undefined, undefined, {
+        costs: [src.cost],
+        ...(src.cardId !== undefined ? { summonSourceType: getCard(src.cardId).type } : {}),
+        ...(src.suppressOpponentBurst === true ? { burstForbiddenFor: opp } : {}),
+    })
 }
 
 // kind:"burst" の走査本体（docs/design/BURST.md）。fireFieldEventTriggers の末尾から呼ぶほか、
@@ -397,7 +408,7 @@ function burstActivationBlocked(
     holderPid: PlayerId,
     burstCardId: string,
     event: FieldEvent,
-    eventInfo?: { lifeLossByNoOwnBurst?: boolean; destroyedBp?: number; destroyBurstForbiddenBy?: PlayerId },
+    eventInfo?: { lifeLossByNoOwnBurst?: boolean; destroyedBp?: number; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId },
     ignoreProhibition = false,
 ): boolean {
     if (burstCardIgnoresEffects(burstCardId)) return false
@@ -407,6 +418,8 @@ function burstActivationBlocked(
     if (eventInfo?.destroyBurstForbiddenBy !== undefined && holderPid !== eventInfo.destroyBurstForbiddenBy) return true
     if (burstFeeUnpayable(state, holderPid, burstCardId)) return true
     if (ignoreProhibition) return false
+    // この効果の解決をきっかけに条件を満たす相手のバーストだけを抑止（F10。2026-12-14 ユーザー確認）
+    if (eventInfo?.burstForbiddenFor === holderPid) return true
     // 相手の noBurstActivationByEvent／ByColor／burstOnlyOwnFieldSymbolColors
     if (burstActivationForbidden(state, holderPid, event, burstCardId, eventInfo?.destroyedBp)) return true
     const timed = timedContentsFor(state, holderPid)
@@ -510,6 +523,7 @@ function burstRecord(
         destroyedCardIds?: string[]
         count?: number
         destroyBurstForbiddenBy?: PlayerId
+        burstForbiddenFor?: PlayerId
         summonSourceType?: CardType
     } | undefined,
     fromHand?: true,
@@ -593,6 +607,7 @@ export function fireBurstOnEvent(
         destroyedCardIds?: string[]
         count?: number
         destroyBurstForbiddenBy?: PlayerId
+        burstForbiddenFor?: PlayerId
         summonSourceType?: CardType
     },
     setCardId?: string | null, // 確認を後回しにした経路だけ渡る（EventBurstCheck.setCardId）
@@ -930,7 +945,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
 // 出来事の情報を読む効果（破壊されたスピリットの色・コスト、ライフを減らしたスピリット）は読む先を消して不発にする
 // 戻り値 false＝相手の「バーストを発動できない」で発動できなかった（バースト条件を無視してもカード自身の条件は残る。2026-10-23 ユーザー確認）
 // negateChecked：BS21-052 の無効化を断られた後の呼び直し
-export function activateBurstCard(state: GameState, owner: PlayerId, cardId: string, ignoreCondition = false, negateChecked = false, via?: "kido"): boolean {
+export function activateBurstCard(state: GameState, owner: PlayerId, cardId: string, ignoreCondition = false, negateChecked = false, via?: "kido", targetAll?: true): boolean {
     const player = state.players[owner]
     const card = getCard(cardId)
     const effect = card.effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
@@ -943,7 +958,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     noteCoverage(effect, "burst")
     player.burst = cardId
     player.burstSet = true
-    if (!negateChecked && negateBurstActivation(state, owner, cardId, { kind: "card", ignoreCondition, ...(via !== undefined ? { via } : {}) })) return true
+    if (!negateChecked && negateBurstActivation(state, owner, cardId, { kind: "card", ignoreCondition, ...(via !== undefined ? { via } : {}), ...(targetAll ? { targetAll: true as const } : {}) })) return true
     payBurstActivationFee(state, owner, cardId)
     announceBurstActivation(state, owner, cardId)
     const blocked = burstEffectBlocked(state, owner, cardId)
@@ -955,7 +970,8 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     // destroyedMinBp は破壊の出来事が無い経路（ignoreCondition・reveal）では満たせないので不発。
     // ignoreCondition が無視するのは発動の条件（【バースト：〜】の中。Q450）だけで、「〜のとき」は効果の解決時に見る（CONFIRMED_RULES 2026-10-22）
     const baseAction: EffectAction = burstConditionMet(state, owner, effect.condition, card.type) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
-    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstActivatedVia(withBurstSummonSourceType(baseAction, undefined), via))
+    const prepared = targetAll ? applyKidoTargetAll(baseAction) : baseAction
+    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstActivatedVia(withBurstSummonSourceType(prepared, undefined), via))
     const before = fieldInstanceIdsOf(state, owner)
     const trashBefore = [...player.trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算
@@ -995,7 +1011,7 @@ export function burstConditionMet(
     if (condition === undefined) return true
     const player = state.players[pid]
     if ("ownLifeAtMost" in condition) return player.life <= condition.ownLifeAtMost
-    if ("ownNexusAtLeast" in condition) return player.field.nexuses.length >= condition.ownNexusAtLeast
+    if ("ownNexusAtLeast" in condition) return countNexusesWeighted(state, pid, undefined, burstCardType) >= condition.ownNexusAtLeast
     if ("ownTrashColorCountAtLeast" in condition) {
         const { color, count } = condition.ownTrashColorCountAtLeast
         return player.trashCards.filter((id) => getCard(id).colors.includes(color)).length >= count

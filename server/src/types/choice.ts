@@ -44,7 +44,7 @@ export type EventBurstCheck = {
     subject?: { pid: PlayerId; cardId?: string }
     colors?: Color[]
     targetInstanceId?: string
-    info?: { summonSourceType?: CardType; count?: number; byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: { colors: Color[]; cost: number; families: string[] }[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; destroyedCardIds?: string[] } // vanishedByOpponentEffect＝この出来事に相手による消滅が含まれる（alsoOnVanishByOpponent のバーストだけが読む。BSC15-005）
+    info?: { summonSourceType?: CardType; count?: number; byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: { colors: Color[]; cost: number; families: string[] }[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId; destroyedCardIds?: string[] } // vanishedByOpponentEffect＝この出来事に相手による消滅が含まれる（alsoOnVanishByOpponent のバーストだけが読む。BSC15-005）
     // 確認を後回しにしたとき、条件を満たした時点でセットされていたカード（null＝セットなし）。確認の時点で違えば発動しない
     // （条件の後にセットしたバーストは、その条件では発動できない。BURST.md §1.4）
     setCardId?: string | null
@@ -155,6 +155,20 @@ export interface PendingChoice {
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         isUse?: true // 【分散】の印（「使用」から来たときだけ立つ）。確認を挟んでも失わないよう、再開側へこの欄で運ぶ
         magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
+    }
+    actionTaxNegate?: {
+        // 特定動作への割り込み税・無効化（kind:"actionTaxNegate"）の確認待ち。action は解決しない（N4）
+        defenderPid: PlayerId
+        sourceInstanceId: string
+        effectId: string
+        casterPid: PlayerId
+        casterSelfInstanceId: string | null
+        casterSourceCardId?: string
+        casterSourceColors?: Color[]
+        casterSourceType?: CardType
+        casterSourceInstanceId?: string
+        action: Extract<EffectAction, { type: "endAttackStep" | "endAttackStepAfterBattle" }>
+        checkedIds: string[]
     }
     handFreeSummon?: {
         // 手札のカード自身による召喚の確認待ち（kind:"freeSummonFromHandOnLifeDamaged" 等）。
@@ -514,7 +528,7 @@ export interface PendingChoice {
         // card＝activateBurstCard を確認済みで呼び直す
         burstPid: PlayerId
         cardId: string
-        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; ignoreCondition: boolean; via?: "kido" }
+        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; ignoreCondition: boolean; via?: "kido"; targetAll?: true }
     }
     burstNegateChecked?: true
     burstThenPay?: {
@@ -595,6 +609,7 @@ export type ResumeFrame =
           notice?: true // 解決の直前に、levelRecheck の発生源・効果の通知（effect イベント）を出す。決めた時点で集めた誘発が、通知なしになるのを防ぐ
           targetInstanceId?: string // 効果の対象（イベント対象を引き継ぐ）
           sourceColors?: Color[] // 発生源の色（self とずれるとき）
+          sourceColorsBound?: true // 発揮時点で束縛した色をそのまま使い、再開時に個体の今の色で上書きしない（Q19432）
           sourceInstanceId?: string // 発生源の個体。再開時はこの個体の今の色で判定する（集めた時点の色を焼き付けない。#579）。見つからないときだけ sourceColors を使う
           sourceType?: CardType // 発生源の種別（同上）
           sourceCardId?: string // 発生源のカード（同上。名前と召喚時効果の印・「〜の効果で」の記録に使う）

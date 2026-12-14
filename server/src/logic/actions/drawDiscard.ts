@@ -100,14 +100,15 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
         }
         // side:"both"指定時は自分→相手の順で両者が引く（BS03巨猫ブリンクス：お互いドロー）。
         // 封印された魔導書Lv1が働くと片側だけになる（ドローは受ける側の利得なので相手が外れる）
+        const burstForbiddenFor = ctx.suppressOpponentBurst === true ? opp : undefined
         if (action.side === "both") {
             const pids = bothSidesPids(state, srcType, true)
             for (const pid of [owner, opp]) {
                 if (!pids.includes(pid)) continue
-                draw(state, pid, count * drawDoubleMultiplier(state, pid, srcType !== undefined ? { srcType } : {}), undefined, action.nth)
+                draw(state, pid, count * drawDoubleMultiplier(state, pid, srcType !== undefined ? { srcType } : {}), undefined, action.nth, burstForbiddenFor)
             }
         } else {
-            draw(state, drawer, count * drawDoubleMultiplier(state, drawer, { ...(srcType !== undefined ? { srcType } : {}), ...(paidInstanceId !== undefined ? { paidInstanceId } : {}) }), undefined, action.nth)
+            draw(state, drawer, count * drawDoubleMultiplier(state, drawer, { ...(srcType !== undefined ? { srcType } : {}), ...(paidInstanceId !== undefined ? { paidInstanceId } : {}) }), undefined, action.nth, burstForbiddenFor)
         }
         // 「ドローしたカード1枚につき」が読む（自分が引いたカードだけ。相手が引いた分は0）
         recordDrawn(state, drawer === owner ? state.players[owner].hand.length - handBefore : 0)
