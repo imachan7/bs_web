@@ -194,7 +194,11 @@ export function placeCoresPoolCandidates(
 function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
     const available = availableFromSource(state, owner, action.from, self, ctx.srcType)
-    let left = action.spreadRemaining ?? (action.count === "all" ? available : Math.min(action.count, available))
+    // countCounter（「〜1個につき」）は配り始める時点で数える（BS33-029-2。配る途中で置いたコアは数え直さない）
+    const wanted = action.countCounter !== undefined && action.count !== "all"
+        ? countedAmount(state, owner, self, action.count, action.countCounter, ctx.srcType, action.countMax)
+        : action.count === "all" ? available : action.count
+    let left = action.spreadRemaining ?? Math.min(wanted, available)
     let chosen = action.spreadChosen ?? []
     let lifeTaken = action.lifeTakenCount ?? 0
     let pick = targetInstanceId

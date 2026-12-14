@@ -39,10 +39,12 @@ export function soulCoreInReserve(player: PlayerState): boolean {
 export function moveSoulCoreAllowed(
     soul: SoulCoreLocation | null,
     from: "reserve" | "trash" | "self" | "field" | undefined,
-    to: "reserve" | "trash" | "instance",
+    to: "reserve" | "trash" | "instance" | "removed",
     selfId: string | undefined,
 ): boolean {
     if (soul === null) return false
+    // 除外したソウルコアはゲーム中は再度使用できない（Q981）。どの行き先へも移せない
+    if (soul.zone === "removed") return false
     if (from === "reserve" && soul.zone !== "reserve") return false
     if (from === "trash" && soul.zone !== "trash") return false
     if (from === "field" && soul.zone !== "instance") return false
@@ -85,6 +87,8 @@ export function moveSoulCore(player: PlayerState, to: SoulCoreLocation, fromInst
             player.reserve -= 1
         } else if (from.zone === "trash") {
             player.trashCores -= 1
+        } else if (from.zone === "removed") {
+            // 除外先にはコア数値が無い（moveSoulCoreAllowed がここへ来る前に止める）
         } else {
             const inst = fromInst ?? soulInstance(player, from.instanceId)
             if (inst) {
@@ -97,6 +101,8 @@ export function moveSoulCore(player: PlayerState, to: SoulCoreLocation, fromInst
         player.reserve += 1
     } else if (to.zone === "trash") {
         player.trashCores += 1
+    } else if (to.zone === "removed") {
+        // ゲームからの除外（ソウルドライブ）。どのゾーンのコア数にも足さない
     } else {
         const inst = soulInstance(player, to.instanceId)
         if (inst) {

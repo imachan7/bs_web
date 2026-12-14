@@ -38,6 +38,7 @@ export type EffectCounter =
     | "selfLevel" // このスピリット（self）自身の現在のLv（selfがnullなら0。BS09-018暗空の勇者皇ザンバ：「このスピリットのLvと同じ個数」）
     | "selfCost" // このスピリット（self）自身のコスト（instBaseCost＝合体中はホストとブレイヴの合計。selfがnullなら0。BS21-054）
     | "ownCoresTotal" // 自分のフィールド（合体中ブレイヴを含む）・リザーブ・トラッシュのコアの合計
+    | "ownReserveBattlerCores" // 自分のリザーブ＋自分のスピリット＋自分のアルティメットのコア合計（ネクサス・合体中ブレイヴ・トラッシュ・ライフは含まない。BS33-029-2。除外したソウルコアを含める形は { plus: ["ownReserveBattlerCores", 1] } とデータ側で足す）
     | "lastCost" // 直前に動いたカードの印刷コストの合計
     | { lastCost: { kinds: ("spirit" | "ultimate")[] } } // 直前に動いたカードのうち種別が合うものだけのコスト合計（場を離れたときのコスト。スピリット状態のブレイヴはスピリットとして数える＝matchesTarget の kinds と同じ読み。BS31-113）
     | "lastTargetCount" // 直前に記録した個体（recordTargets）の数。exhaustOwnNexuses が実際に疲労させたネクサスの数（26RBS02-073）

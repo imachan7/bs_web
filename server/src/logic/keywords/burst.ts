@@ -289,7 +289,7 @@ export function fireOwnBurstActivated(
         undefined,
         undefined,
         undefined,
-        { burstCost: getCard(cardId).cost },
+        { burstCost: getCard(cardId).cost, burstColors: getCard(cardId).colors },
         undefined,
         undefined,
         excludeInstanceIds,
@@ -312,7 +312,7 @@ export function fireOwnBurstActivated(
         undefined,
         undefined,
         undefined,
-        { burstCost: getCard(cardId).cost },
+        { burstCost: getCard(cardId).cost, burstColors: getCard(cardId).colors },
     )
 }
 

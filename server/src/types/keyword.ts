@@ -13,6 +13,7 @@ export type Keyword =
     // （shared/rules.ts の KEYWORD_INCLUDES）
     | "clash" // 激突（将来弾用に予約）
     | "kido" // 起導：アタック時、このスピリットの[ソウルコア]をトラッシュに置くことでセット中のSバーストを条件無視で発動させる（BS32）。挙動は triggered の pay→activateBurstIgnoringCondition が持ち、エントリの keyword ラベルだけ
+    | "soulDrive" // ソウルドライブ：BS33。誘発効果（triggered）の keyword ラベル専用（LABELED_KEYWORDS）。挙動は pay のコスト moveSoulCore to:"removed"（ソウルコアのゲームからの除外）と、解決後に ownKeywordActivated（keyword:"soulDrive"）を発火する keywords/soulDrive.ts
     | "renjin" // 連刃：アタック時、[ソウルコア]をトラッシュに置くことで相手は可能なら2体でブロックし同時にバトルする（BS31-X01）。挙動は triggered の pay→action renjin が持ち、宣言エントリは名前の登録だけ
     | "armor" // 装甲（将来弾用に予約）
     | "heavyArmor" // 重装甲：指定色の相手の**スピリット/ブレイヴ/ネクサス/マジック**の効果を受けない（BS12初出）。
