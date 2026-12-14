@@ -356,8 +356,9 @@ export function fireFieldEventTriggers(
             // fieldEvent は誘発なので止める。継続効果は止めない（isNonContinuousEntry）。
             // entryActive はここでは呼ばない（phaseTurn 等の判定がこのループに無いため）
             if (instNonContinuousEffectsSuppressed(inst) && isNonContinuousEntry(effect)) continue
-            // 個体ごとの枠は集める時点で取る。名前スコープの枠は resolve の直前に取る（同名の1体目が不発なら2体目が使える）
-            if (effect.oncePerTurn === true && isOnceUsed(state, pid, inst, effect, "triggeredUsedTurn")) continue
+            // 個体ごとの枠は集める時点で取る。名前スコープ・主体ごとの枠は resolve の直前に取る（同名の1体目が不発なら2体目が使える／2体同時誘発で片方を断っても戻せる）
+            const onceKey = effect.oncePerTurnPerSubject && selfOverride !== undefined ? `${effect.id}@${selfOverride.inst.instanceId}` : effect.id
+            if ((effect.oncePerTurn === true || effect.oncePerTurnPerSubject === true) && isOnceUsed(state, pid, inst, { id: onceKey, ...(effect.onceScope ? { onceScope: effect.onceScope } : {}) }, "triggeredUsedTurn")) continue
             if (effect.maxPerTurn !== undefined && usedCountThisTurn(state, inst, effect.id) >= effect.maxPerTurn) continue
             // 【合体時】の色条件（X008）
             if (!combinedBraveColorsOk(state.players[pid], inst, effect.combinedBraveColors)) continue
@@ -922,8 +923,11 @@ export function fireFieldEventTriggers(
             : destroyGuard !== undefined
               ? findInstanceAnywhere(state, destroyGuard) ?? undefined
               : selfOverride?.inst
-    // 「ターンに1回」を、集める時点ではなく発揮する時点で記録するか（同名で1回の効果と、同時破壊の列の項目）
-    const claimsAtResolve = (e: Extract<PoolItem, { extra?: undefined }>): boolean => e.effect.onceScope === "name" || (e.effect.oncePerTurn === true && (e.groupOnce !== undefined || eventInfo?.claimOnceAtResolve === true))
+    // 「ターンに1回」を、集める時点ではなく発揮する時点で記録するか（同名で1回・主体ごとに1回の効果と、同時破壊の列の項目）
+    const onceKeyOf = (effect: Extract<EffectDef, { kind: "fieldEvent" }>): string =>
+        effect.oncePerTurnPerSubject && selfOverride !== undefined ? `${effect.id}@${selfOverride.inst.instanceId}` : effect.id
+    const claimsAtResolve = (e: Extract<PoolItem, { extra?: undefined }>): boolean =>
+        e.effect.onceScope === "name" || e.effect.oncePerTurnPerSubject === true || (e.effect.oncePerTurn === true && (e.groupOnce !== undefined || eventInfo?.claimOnceAtResolve === true))
     // 疲労した本人を「その誘発のまとまりの体」として渡す（同時疲労の束は derivedSettle が mergeKey で束ねるとき広げる）
     const bindInfo = (event === "ownSpiritExhausted" || event === "anySpiritExhausted") && selfOverride !== undefined && eventInfo?.eventTargetIds === undefined
         ? { ...eventInfo, eventTargetIds: [selfOverride.inst.instanceId] }
@@ -950,7 +954,8 @@ export function fireFieldEventTriggers(
                 resolveAction(state, e.extra.actorPid, e.extra.selfInstanceId ? findInstanceAnywhere(state, e.extra.selfInstanceId) ?? null : null, e.extra.action)
                 return
             }
-            if (claimsAtResolve(e) && !claimOnce(state, pid, e.inst, e.effect, "triggeredUsedTurn")) return
+            const onceKey = onceKeyOf(e.effect)
+            if (claimsAtResolve(e) && !claimOnce(state, pid, e.inst, { id: onceKey, ...(e.effect.onceScope ? { onceScope: e.effect.onceScope } : {}) }, "triggeredUsedTurn")) return
             const c = contextOf(e.inst, e.effect)
             // 「〜できる」（optional）は実対戦では発動可否を確認する（triggered/step/battleWonと同じ扱い。
             // interactiveTargets=false（テスト）では従来どおり常に発動する。BS08聖なる柱状彫刻Lv2）
@@ -962,21 +967,21 @@ export function fireFieldEventTriggers(
                     activationPrompt(e.inst),
                     bindEventAction(e.effect, bindInfo),
                     c.actionSelf,
-                    // oncePerTurn／同時破壊グループの仮消費どちらも、断ったときにここで戻す
+                    // oncePerTurn／oncePerTurnPerSubject／同時破壊グループの仮消費どれも、断ったときにここで戻す
                     // （revertDestroyGroupUsageは対象キーが無ければ何もしないので常に渡してよい）
-                    { instanceId: e.inst.instanceId, effectId: e.effect.id },
+                    { instanceId: e.inst.instanceId, effectId: onceKey },
                     // 発生源のカードはエントリの持ち主（合体中のブレイヴならブレイヴ。actionSelf はホスト。#1099）
                     { targetInstanceId: c.actionTargetId, sourceColors: c.srcColors, sourceType: c.srcType, sourceCardId: e.inst.cardId, sourceInstanceId: c.srcInstanceId, ...(paidOf(e) ? { paidWithSoulCore: true as const } : {}) },
                 )
             } else {
                 delete state.effectFizzled
                 // 中の pay が確認で止まったとき、断った／不発で消費を戻せるよう渡す（triggered と同じ）
-                const action = markPays(bindEventAction(e.effect, bindInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } })
+                const action = markPays(bindEventAction(e.effect, bindInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } })
                 emitEffectNoticeFor(state, c.actionPid, e.inst, e.effect)
                 resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId, undefined, paidOf(e) ? true : undefined)
                 // コストを払えないなどで何も起きなかったら、「ターンに1回」／同時破壊グループの消費を戻す（2026-09-16／fix/destroyed-trigger-once）
                 if (state.effectFizzled) {
-                    if (e.effect.oncePerTurn) revertOncePerTurn(state, e.inst, e.effect.id)
+                    if (e.effect.oncePerTurn || e.effect.oncePerTurnPerSubject) revertOncePerTurn(state, e.inst, onceKey)
                     if (e.effect.maxPerTurn !== undefined) {
                         const rec = e.inst.triggeredUsedCount?.[e.effect.id]
                         if (rec !== undefined && rec.turn === state.turn && rec.count > 0) rec.count -= 1
@@ -1001,14 +1006,15 @@ export function fireFieldEventTriggers(
                 }
             }
             const c = contextOf(e.inst, e.effect)
+            const onceKey = onceKeyOf(e.effect)
             return {
                 kind: "action" as const,
                 selfInstanceId: c.actionSelf.instanceId,
                 ...frameWaitingEvent(related, subjectOf(e)),
-                action: claimsAtResolve(e) ? markPays(bindEventAction(e.effect, bindInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } }) : bindEventAction(e.effect, bindInfo),
+                action: claimsAtResolve(e) ? markPays(bindEventAction(e.effect, bindInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } }) : bindEventAction(e.effect, bindInfo),
                 actorPid: c.actionPid,
                 levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
-                ...(claimsAtResolve(e) ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id } } : {}),
+                ...(claimsAtResolve(e) ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id, ...(onceKey !== e.effect.id ? { key: onceKey } : {}) } } : {}),
                 ...(destroyGuard !== undefined ? { requiresPendingDestructionOf: destroyGuard } : {}),
                 ...(e.groupOnce !== undefined ? { groupOnce: e.groupOnce } : {}),
                 ...(restGuard !== undefined ? { requiresRestStateOf: restGuard } : {}),

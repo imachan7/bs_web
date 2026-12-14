@@ -79,6 +79,7 @@ import {
     mandatoryAttackTargets,
     blockersMustBeRestedActive,
     isMagicCard,
+    directAttackFilter,
 } from "../../../shared/rules"
 import {
     placeBurst,
@@ -1246,10 +1247,10 @@ function doMoveCore(
 // 操作（効果でない）でスピリットからコアを取り除いたあとの後始末。手動のコア移動と【覚醒】の移動元が通る（#437 R11A-1：覚醒だけ疲労の判定が抜けていた）。
 // 維持コア（Lv1）を下回ったら消滅させ、疲労の誘発より先に処理する（場を離れたスピリットが「コアを取り除かれて疲労した」ことにならないように）。
 // 残っていれば「コアを置く、または取り除くと疲労する」を見る（onRemove を持たない効果はここでは反応しない）
-function afterManualCoreRemoval(state: GameState, pid: PlayerId, spirit: CardInstance, depleteLog: string): void {
+function afterManualCoreRemoval(state: GameState, pid: PlayerId, spirit: CardInstance, depleteLog: string, byAwaken = false): void {
     if (wouldDepleteOf(state.players[pid], spirit)) {
         log(state, depleteLog)
-        destroySpirit(state, pid, spirit.instanceId, "deplete", { ownerAction: true })
+        destroySpirit(state, pid, spirit.instanceId, "deplete", { ownerAction: true, ...(byAwaken ? { byAwaken: true as const } : {}) })
         return
     }
     checkExhaustOnCoreChange(state, pid, spirit, { viaEffect: false, isRemoval: true })
@@ -1316,7 +1317,7 @@ function doAwaken(
         `【覚醒】${player.name}は${getCard(from.cardId).name}から${getCard(target.cardId).name}へコア${count}個を移した。`,
     )
     refreshOnSuperAwaken(state, pid, target)
-    afterManualCoreRemoval(state, pid, from, `${getCard(from.cardId).name}は維持コアを下回ったため消滅した。`)
+    afterManualCoreRemoval(state, pid, from, `${getCard(from.cardId).name}は維持コアを下回ったため消滅した。`, true)
     if (soulMoves) fireSoulCorePlaced(state, pid, { zone: "instance", instanceId: target.instanceId }, { by: "awaken" })
     passFlashPriority(state, pid)
     return null
@@ -1338,7 +1339,8 @@ function doAttack(
     if (!inst) return "対象のスピリットが見つかりません"
     const card = getCard(inst.cardId)
 
-    inst.isRested = true
+    const directNoExhaust = targetSpiritInstanceId !== undefined && directAttackFilter(state, pid, inst)?.noExhaust === true
+    if (!directNoExhaust) inst.isRested = true
     // 「このステップの最初に」の義務は、最初のアタック宣言で（誰が宣言しても）消える（2026-10-08 ユーザー確認）
     state.timedEffects = state.timedEffects.filter((r) => r.until !== "firstAttack")
     // 『自分の合体スピリットの次にアタックしたとき』用に、直前のアタック宣言を1つだけ覚える。
@@ -1416,7 +1418,7 @@ function doAttack(
     resolveFunsai(state, pid, inst)
 
     // アタック時・『バトル時』・アタックしたとき・アタッカーが疲労したときは同時発揮。続けてアタック後バースト（attackDeclared.ts）
-    if (!state.winner) resolveAttackDeclared(state, pid, inst, targetSpiritInstanceId !== undefined)
+    if (!state.winner) resolveAttackDeclared(state, pid, inst, targetSpiritInstanceId !== undefined, !directNoExhaust)
     if (state.pendingChoice) return null
     // アタック時の効果で場を離れてもフラッシュ①は行う（TIMING_CHART §1.8。2026-11-16 ユーザー確認）。
     // バトルの終了は、フラッシュ①が閉じた後に endBattleIfAttackerLeftField が見る
