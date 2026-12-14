@@ -344,9 +344,12 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 directed: false,
             }
 
-            // waitingEventSubjects を使う ownNexusDestroyed（BS32-046-1）は、破壊待機中のネクサスを1つ用意し eventTargetIds に渡す
-            let waitingNexusInfo: { eventTargetIds: string[] } | undefined
-            if (event === "ownNexusDestroyed" && JSON.stringify(entry["action"] ?? {}).includes('"waitingEventSubjects"')) {
+            // waitingEventSubjects や selfOnly を使う ownNexusDestroyed（BS32-046-1・BS33-067-3）は、破壊待機中のネクサスを用意して渡す
+            let waitingNexusInfo: { eventTargetIds: string[]; pendingDestructionOf?: string } | undefined
+            if (event === "ownNexusDestroyed" && entry["selfOnly"] === true && sourceInst) {
+                sourceInst.waiting = { kind: "destroy", event: "part197-nexus" }
+                waitingNexusInfo = { eventTargetIds: [sourceInst.instanceId], pendingDestructionOf: sourceInst.instanceId }
+            } else if (event === "ownNexusDestroyed" && JSON.stringify(entry["action"] ?? {}).includes('"waitingEventSubjects"')) {
                 const nxCard = CARDS.find((c) => c.type === "nexus" && (c.effects ?? []).length === 0) ?? CARDS.find((c) => c.type === "nexus")
                 const nx = s.players.p1.field.nexuses[0] ?? (nxCard ? putNexus(s, "p1", nxCard, coresFor(nxCard, 1)) : undefined)
                 if (nx) {
