@@ -11,7 +11,7 @@ import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { getCard, log, opponentOf, pushResumeFrames, suspend } from "../GameState"
 import { applyBothSidesRedirectToCandidates, returnNexusToDeckTop, voidCoreToOwnTrash, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand, tryInteractiveTargetChoice } from "../EffectModules"
-import { bravesOf, effectiveBp, heavyArmorColorsOf, instColors, hasGlobalConstraint, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
+import { bravesOf, countNexusesWeighted, effectiveBp, heavyArmorColorsOf, instColors, hasGlobalConstraint, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
 import { instBaseCost } from "../../../../shared/rules/level"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { lastMovedOf, recordMoved } from "../record"
@@ -356,7 +356,7 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
         // countPerOpponentNexus指定時はcountを無視し、相手のネクサス数を対象数として使う
         // （BS05幻獣王リーン：相手のネクサス1つにつき）
         const resolvedCount = action.countPerOpponentNexus
-            ? state.players[opp].field.nexuses.length
+            ? countNexusesWeighted(state, opp, undefined, ctx.srcType)
             : action.count
         if (resolvedCount === 0) {
             log(state, `${sourceName}の手札戻し：相手にネクサスがなかった。`)

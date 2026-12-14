@@ -206,7 +206,8 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
     let left = action.spreadRemaining ?? Math.min(wanted, available)
     let chosen = action.spreadChosen ?? []
     let lifeTaken = action.lifeTakenCount ?? 0
-    let pick = targetInstanceId
+    // 誘発が渡す出来事の対象（破壊された相手など）を置き先の選択と誤認しないよう、再入時だけ読む
+    let pick = action.spreadRemaining !== undefined ? targetInstanceId : undefined
     while (left > 0 && availableFromSource(state, owner, action.from, self, ctx.srcType) > 0) {
         const pool = placeCoresPoolCandidates(ctx, action)
         if (pool === SELF_REQUIRED) break
@@ -222,7 +223,7 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
             requestChoice(
                 state,
                 owner,
-                `${sourceName}：コアを置くスピリットを選んでください（あと${left}個まで）`,
+                `${sourceName}：コアを置く${action.anyField ? "対象" : "スピリット"}を選んでください（あと${left}個まで）`,
                 candidates.map((c) => c.instanceId),
                 true,
                 { ...action, spreadRemaining: left, spreadChosen: chosen, ...(lifeTaken > 0 ? { lifeTakenCount: lifeTaken } : {}) },

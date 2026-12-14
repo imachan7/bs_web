@@ -347,7 +347,7 @@ const FILTER_FIELD_NAMES = new Set([
     // IfCond の絞り込み
     "self", "blockedAttacker", "lastBuffed", "lastTargetMatches",
     // count（EffectCounter／AuraCounter）の絞り込み軸
-    "ownSpirits", "opponentSpirits", "ownFieldCards", "lastVanished", "ownSpiritsMatching",
+    "ownSpirits", "opponentSpirits", "ownFieldCards", "ownFieldCostTotal", "lastVanished", "ownSpiritsMatching",
     // そのほかの絞り込み欄
     "target", "source", "from", "braveFilter", "eachFilter", "exhaustOpponentOne", "exhaustOwnOne",
     "opponentFilter", "targetFilter", "per",

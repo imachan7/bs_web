@@ -70,10 +70,11 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "countAsMultiple" // 持ち主の効果が「スピリットの数を数える」とき、この個体をcount体分として数える
+          kind: "countAsMultiple" // 持ち主の効果が「スピリットの数を数える」とき（ネクサスでは数を数える効果すべてで）、この個体をcount体／つ分として数える
           levels: number[] | null
           count: number
           sourceTypes?: CardType[] // 数える側の効果の発生源種別。省略時は種別を問わない
+          whileOwnNameAttacking?: string // 自分のこのカード名の個体がアタックしている間だけ有効（Q22712）
       }
     | {
           id: string
