@@ -188,6 +188,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instAttackRequiresCoreToll`（fn）：器BM：globalConstraint "attackRequiresCoreToll"（両陣営）：コストがmaxCost以下のスピリットが
 - `attackSelfCoreToll`（const）
 - `blockSelfCoreToll`（const）
+- `selfCoreToVoidToll`（fn）：期間つきプレイヤールール attackBlockSelfCoreToVoidToll。
 - `attackPayTollCount`（fn）：attackPayToll（26RSD06-011）：発生源の持ち主から見た相手のスピリットが、アタックのためにリザーブからトラッシュへ置くコア数。
 - `attackTollTotal`（fn）：アタックの宣言でリザーブからトラッシュへ置くコアの合計（attackRequiresCoreToll の1個と attackPayToll）
 - `instCantAttackByFewOwnSpirits`（fn）：器BV：globalConstraint "cantAttackIfFewOwnSpirits"（両陣営それぞれ独立に判定）：
@@ -944,6 +945,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `removeCoresTargetCandidateCount`（fn）：マジックの使用可否判定（targetMissing）が使う、removeCores の候補数。
 - `removeCoresAchievableCountForPay`（fn）：pay の判定表（removeCores）が使う、取れる最大数。filter は self相対軸を解決せずに比べる
 
+## server/src/logic/actions/removeCoresDeclaredSpread.ts
+
+- `DeclaredSpreadSource`（型）
+- `DeclaredSpreadOps`（型）
+- `resolveDeclaredSpread`（fn）
+
 ## server/src/logic/actions/repeatBurst.ts
 
 - `lastBurstAction`（fn）：発動した本人でなければ（相手のバースト発動後に反応する書き方になったときのため）繰り返さない
@@ -1637,6 +1644,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/ruleProcessing.ts
 
 - `settleRuleProcessing`（fn）：選択待ちで止まっている間・勝敗確定後は何もしない。
+
+## server/src/logic/selfCoreVoidToll.ts
+
+- `paySelfCoreToVoidToll`（fn）
 
 ## server/src/logic/soulCore.ts
 

@@ -393,6 +393,7 @@ export type PlayerRuleDef =
     | { type: "cantAttackByCostForPid"; costs: number[]; minCost?: number } // このプレイヤーのスピリットのうち、コストが配列のいずれかと一致するものはアタックできない（ブロックは可。globalConstraint opponentCantAttackByCost の期間つき版）
     | { type: "trashCardAsEx"; cardId: string; color: Color } // トラッシュにある cardId の1枚のシンボル1つを color のEXシンボルとして扱う（寿命 step。《継召》の除外候補になる。26RBS03-X04）
     | { type: "noBurstActivation"; byEvent?: FieldEvent } // このプレイヤーはバーストを発動できない（セットは残る。判定は fireBurstOnEvent）。byEvent＝そのバースト条件（【自分のライフ減少後】等）のバーストだけ
+    | { type: "attackBlockSelfCoreToVoidToll"; count?: number; kinds?: ("spirit" | "ultimate")[] } // プレイヤーと個体の両方を対象にし、効果を受けない個体はコアをボイドに置けず宣言不可（Q25451）
 
 
 // ---- クライアントへ送る公開ビュー（相手の手札・デッキ内容は隠す） ----

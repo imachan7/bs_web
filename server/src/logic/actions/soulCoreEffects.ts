@@ -6,7 +6,7 @@
 // コア減少の誘発と、維持コアを下回ったときの消滅を通す。
 import type { ActionRegistry, ActionHandler } from "./types"
 import type { CardInstance, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
-import { findBattler, findNexus, findSpirit, getCard, log } from "../GameState"
+import { findBattler, findNexus, getCard, log } from "../GameState"
 import { matchesTarget } from "../../../../shared/rules"
 import { requestChoice } from "../targeting"
 import { checkExhaustOnCoreChange } from "../state/exhaust"
@@ -76,7 +76,7 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
     const afterLeave = (): void => {
         if (!fromInst) return
         checkExhaustOnCoreChange(state, owner, fromInst, { viaEffect: true, isRemoval: true })
-        if (findSpirit(player, fromInst.instanceId) && wouldDeplete(state, owner, fromInst)) {
+        if (findBattler(player, fromInst.instanceId) && wouldDeplete(state, owner, fromInst)) {
             destroySpirit(state, owner, fromInst.instanceId, "deplete")
         } else {
             checkNexusDeplete(state, owner, fromInst, owner)

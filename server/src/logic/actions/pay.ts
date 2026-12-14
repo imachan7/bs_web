@@ -1339,9 +1339,35 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         paidId = dest.instanceId
         then = bindPaidDestination(action.then, dest.instanceId)
     }
-    // ソウルドライブ（cost が [ソウルコア] のゲームからの除外）：then と派生効果まで解決し終えた後に
+// 発揮時点のLv（selfLevel）を定数へ束縛する（Q19432：ソウルコア除外でLvが下がる前の値で解決する）
+function bindActivationLevel(action: EffectAction, level: number): EffectAction {
+    if (action.type === "removeCores" && action.countCounter === "selfLevel") {
+        return { ...action, countCounter: { const: level } }
+    }
+    if (action.type === "sequence") {
+        return { ...action, actions: action.actions.map((a) => bindActivationLevel(a, level)) }
+    }
+    if (action.type === "if") {
+        return {
+            ...action,
+            then: bindActivationLevel(action.then, level),
+            ...(action.else !== undefined ? { else: bindActivationLevel(action.else, level) } : {}),
+        }
+    }
+    return action
+}
+
+// ソウルドライブ（cost が [ソウルコア] のゲームからの除外）：then と派生効果まで解決し終えた後に
     // 「自分のソウルドライブの効果発揮後」（BS33-021-2）を起こす。断った・払えなかった経路はここへ来ない。
     // 発生源は除外で消滅しても主体として渡せるよう写しを action に入れる（Q983）
+    // 発揮時点のLvと色を束縛して then へ運ぶ（Q19432：コスト支払いによるLv低下・無色解除・消滅の前の値で解決する）
+    const boundColors: Color[] | undefined =
+        action.bindSourceAtActivation === true && self !== null
+            ? [...(srcColors ?? instColors(self))]
+            : undefined
+    if (action.bindSourceAtActivation === true && self !== null) {
+        then = bindActivationLevel(then, currentLevel(self).level)
+    }
     if (cost.type === "moveSoulCore" && cost.to === "removed" && self !== null) {
         then = { type: "sequence", actions: [then, { type: "settleDerived" }, { type: "soulDriveActivated", source: structuredClone(self) }] }
     }
@@ -1367,11 +1393,13 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             ctx.resolve(a, {
                 ...(target !== undefined ? { targetInstanceId: target } : {}),
                 ...(aSelf !== self ? { self: aSelf } : {}),
+                ...(a === then && boundColors !== undefined ? { sourceColors: boundColors } : {}),
             })
         },
         frame: (a) => {
             const aSelf = selfOf(a)
-            const aColors = aSelf !== self && aSelf ? instColors(aSelf) : srcColors
+            const useBound = a === then && boundColors !== undefined
+            const aColors = useBound ? boundColors : aSelf !== self && aSelf ? instColors(aSelf) : srcColors
             const aType = aSelf !== self && aSelf ? getCard(aSelf.cardId).type : srcType
             return {
                 kind: "action" as const,
@@ -1381,6 +1409,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
                 recordScope: scope,
                 ...(targetOf(a) !== undefined ? { targetInstanceId: targetOf(a)! } : {}),
                 ...(aColors !== undefined ? { sourceColors: aColors } : {}),
+                ...(useBound ? { sourceColorsBound: true as const } : {}),
                 ...(aType !== undefined ? { sourceType: aType } : {}),
             }
         },

@@ -1124,9 +1124,9 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     const frameSelf = frame.selfInstanceId
         ? findInstanceAnywhere(state, frame.selfInstanceId) ?? null
         : null
-    // 発生源は個体が今も居るなら、その個体の今の色で判定する（#579。集めた時点の色は使わない）
+    // 発生源は個体が今も居るなら、その個体の今の色で判定する（#579。集めた時点の色は使わない）。束縛済み（sourceColorsBound）はそのまま使う
     const srcInst = frame.sourceInstanceId !== undefined ? findInstanceAnywhere(state, frame.sourceInstanceId) : undefined
-    const srcColors = srcInst ? instColors(srcInst) : frame.sourceColors
+    const srcColors = frame.sourceColorsBound === true ? frame.sourceColors : srcInst ? instColors(srcInst) : frame.sourceColors
     // optional な誘発の残りは、解決ではなく**発動確認から**再開する
     if (frame.confirmPrompt !== undefined) {
         // 断ったら「同時破壊につき1回」の消費を戻す（次の破壊誘発元の項目で、もう一度確認できる）。

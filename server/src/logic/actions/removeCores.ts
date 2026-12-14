@@ -35,6 +35,7 @@ import { vanishSaveApplicable } from "../state/vanishSave"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { requestCardChoice } from "../targeting"
+import { resolveDeclaredSpread } from "./removeCoresDeclaredSpread"
 
 type RemoveCoresAction = Extract<EffectAction, { type: "removeCores" }>
 type Zone = "spirit" | "nexus" | "field" | "reserve" | "trash" | "life"
@@ -844,6 +845,38 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         return
     }
     const totalWanted = count === "all" ? Number.POSITIVE_INFINITY : (count as number)
+
+    if (action.declareBeforeRedirect === true) {
+        const removableOf = (c: RemoveSource): number => {
+            const player = state.players[c.pid]
+            if (c.kind === "reserve") return normalReserveOf(player)
+            if (c.kind === "trash") return normalTrashOf(player)
+            if (c.kind === "nexus") return normalCoresOn(player, c.inst!)
+            return Math.max(spreadSpiritRemovable(ctx, c.pid, c.inst!, action.leaveAtLeast, to), 0)
+        }
+        resolveDeclaredSpread(ctx, action, {
+            pids,
+            drainPid,
+            chooserPid,
+            hurting,
+            from,
+            to,
+            filter,
+            totalWanted,
+            spreadCandidates: () => spreadCandidatesFor(ctx, pids, from, filter, action.leaveAtLeast, to),
+            removableOf,
+            sourceIdOf,
+            pickAutoSource: (cands, h) => pickAutoSource(state, cands, h),
+            continueWith: (a) => continueWith(ctx, a),
+            depositTo: (pid, d, amount, label) => depositTo(state, pid, d, amount, label),
+            applyToIndividual: (pid, inst, amount, d, includeSoul, floorPay, vanishPay) => applyToIndividual(ctx, pid, inst, amount, d, includeSoul, floorPay, vanishPay),
+            floorPayFor: (resume, pid, inst, amount) => floorPayFor(ctx, resume, pid, inst, amount),
+            vanishPayFor: (resume, pid, inst, amount) => vanishPayFor(ctx, resume, pid, inst, amount),
+            soulFor: (resume, pid, inst, d, amount) => soulFor(ctx, resume, pid, inst, d, amount),
+            takesNexus: takesNexusCandidates(from, filter),
+        })
+        return
+    }
 
     // 付け替えの確認（スピリット・ネクサスの候補が対象）。決まった後は picked.ids の外の候補を除く。
     // リザーブ・トラッシュは場のカードではないので付け替えの対象にしない
