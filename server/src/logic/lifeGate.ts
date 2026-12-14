@@ -1,11 +1,14 @@
 // ライフを減らす処理の入口。制限の判定本体は shared/rules/constraints.ts の lifeLossAllowed（クライアントのアタック判定と共有するため）
 import type { CardInstance, GameState, PlayerId } from "../type"
-import { lifeLossAllowed, noteLifeGuardedDealt } from "../../../shared/rules"
+import { effectSources, lifeLossAllowed, noteLifeGuardedDealt, ownFieldOnlySymbolColor } from "../../../shared/rules"
+import { entryActive } from "../../../shared/rules/effectStop"
+import { noteCoverage } from "../../../shared/coverage"
 import { ownerPidOfInstance } from "./oncePerTurn"
 import type { LifeLossQuery } from "../../../shared/rules"
 import { recordLifeLost } from "./record"
-import { getCard, log, opponentOf } from "./GameState"
+import { currentLevel, getCard, log, opponentOf } from "./GameState"
 import { tryOwnLifeFloorByCost } from "./EffectModules"
+import { refreshLevelAsOverrides } from "./state/continuous"
 
 export { lifeLossAllowed }
 export type { LifeLossQuery }
@@ -40,14 +43,34 @@ export function addLifeDealt(source: CardInstance, pid: PlayerId, amount: number
     dealt[pid] = (dealt[pid] ?? 0) + amount
 }
 
+// ライフが0になっても敗北しない継続効果（BS32-XX02-1。Q5484〜Q5488・Q12487）。
+// Lv・無効化（entryActive）とシンボルの色（ownFieldOnlySymbolColor）を見る。待機中のカードはまだ場にいるので有効
+export function hasNoDefeatAtZeroLife(state: GameState, pid: PlayerId): boolean {
+    for (const source of effectSources(state, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "noDefeatAtZeroLife") continue
+            if (!entryActive(state, pid, source, effect, level)) continue
+            if (effect.constraint.onlySymbolColor !== undefined && !ownFieldOnlySymbolColor(state, pid, effect.constraint.onlySymbolColor)) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
+}
+
 // ライフが0以下になったときの勝敗の確定。勝敗はここでだけ決める（各経路に散らばっていて、書き忘れた経路で負けにならなかった。#437 R10）。
 // 王都（BS14-084：ネクサスをトラッシュに置いて0を回避）を払えれば "saved"。原因は問わない（2026-09-13 ユーザー判断）。
 // ライフを減らした経路は直後にこれを呼ぶ。呼び忘れても handleAction の最後（settleAllLifeZero）が拾う
 export function settleLifeZero(state: GameState, pid: PlayerId): "alive" | "saved" | "lost" {
     if (state.winner || state.players[pid].life > 0) return "alive"
+    // 最新の盤面で継続効果の写し（シンボルの増減や無効化）を組み直してから敗北を判定する
+    refreshLevelAsOverrides(state)
+    if (hasNoDefeatAtZeroLife(state, pid)) return "alive"
     if (tryOwnLifeFloorByCost(state, pid)) return "saved"
     const winner = opponentOf(pid)
     state.winner = winner
+    state.pendingChoice = null
     log(state, `${state.players[winner].name}の勝利！`)
     return "lost"
 }

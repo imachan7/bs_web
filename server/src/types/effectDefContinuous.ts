@@ -623,9 +623,10 @@ export type EffectDefContinuous =
           levels: number[] | null // 発生源のレベル
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileCombined?: true
-          target: "ownSpiritsByFamily" | "allUltimates" // allUltimates＝お互いのアルティメットすべて（BS30-X03-2。相手側は【装甲】等の判定を通す）
+          target: "ownSpiritsByFamily" | "allUltimates" | "opponentBattlers" // allUltimates＝お互いのアルティメットすべて（BS30-X03-2）。opponentBattlers＝相手のスピリット/アルティメットすべて（BS32-XX02-3）。相手側は【装甲】等の判定を通す
           familyFilter?: FamilyFilter // ownSpiritsByFamily のときだけ
           targetLevels?: number[] // 対象の現在レベルがこのどれかのときだけ置き換える（「Lv3/Lv4/Lv5BPを1000にする」は [3,4,5]。Lv6 は変えない）
+          condition?: { ownSymbolCountAtLeast: { color: Color; count: number } } // 自分の指定色シンボルが count 個以上の間だけ（BS32-XX02-3）
           amount: number
       }
     | {
