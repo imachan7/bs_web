@@ -179,6 +179,19 @@ function paySourcesTotal(paySources: PaySource[] | undefined): number {
     return (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
 }
 
+// フラッシュタイミングでの手札召喚（【神速】／付与された【神速】／flashSummonFromHand）かを判定する。
+// validateSummon と doSummon の両方が同じ式を使い、肩代わり候補のズレを防ぐ
+export function isFlashHandSummon(state: GameState, pid: PlayerId, cardId: string): boolean {
+    if (!state.isFlashTiming) return false
+    const player = state.players[pid]
+    const card = getCard(cardId)
+    const hasTempSoku = (player.tempHandKeywordGrants ?? []).some((g) => g.cardId === cardId && g.keyword === "soku")
+    const hasFieldSoku = hasHandKeywordGrant(state, pid, card, "soku")
+    const staticSoku = ownHandKeyword(state, cardId, "soku")
+    const grantedSoku = (hasTempSoku || hasFieldSoku) && !zoneSpiritEffectsDisabled(state, cardId)
+    return staticSoku || grantedSoku || flashSummonFromHandNow(state, pid, cardId)
+}
+
 export function validateSummon(
     state: GameState,
     pid: PlayerId,
@@ -249,20 +262,12 @@ export function validateSummon(
         return null
     }
 
-    // grantKeywordToHandCard の一時付与も同様に扱う
-    const hasTempSoku = (player.tempHandKeywordGrants ?? []).some(
-        (g) => g.cardId === cardId && g.keyword === "soku",
-    )
-    // 場の発生源が手札のカードに継続的に【神速】を与えている場合（手札には書き込まない）
-    const hasFieldSoku = hasHandKeywordGrant(state, pid, card, "soku")
     const staticSoku = ownHandKeyword(state, cardId, "soku")
     if (state.isFlashTiming && staticSoku) {
         const sokuEntry = getCard(cardId).effects.find((e) => e.kind === "keyword" && e.keyword === "soku")
         if (sokuEntry) noteCoverage(sokuEntry, "keyword")
     }
-    // 付与された【神速】も手札のスピリットの効果として止まる（2026-10-23 ユーザー確認。BS18-052）
-    const grantedSoku = (hasTempSoku || hasFieldSoku) && !zoneSpiritEffectsDisabled(state, cardId)
-    const flashSummon = state.isFlashTiming && (staticSoku || grantedSoku || flashSummonFromHandNow(state, pid, cardId))
+    const flashSummon = isFlashHandSummon(state, pid, cardId)
     if (!flashSummon) {
         const timing = checkMainTiming(state, pid)
         if (timing) return timing
@@ -287,15 +292,17 @@ export function validateSummon(
     }
 
     let shinsokuDiscount = 0
+    let exactAssistDiscount = 0
     if (shinsokuAssistInstanceIds && shinsokuAssistInstanceIds.length > 0) {
-        const candidates = new Map(payAssistCandidates(state, pid, { cardId, flash: flashSummon }).map((c) => [c.instanceId, c.discount]))
+        const candidates = new Map(payAssistCandidates(state, pid, { cardId, flash: flashSummon }).map((c) => [c.instanceId, c]))
         const seen = new Set<string>()
         for (const id of shinsokuAssistInstanceIds) {
             if (seen.has(id)) return "同じスピリットを重複して指定しています"
             seen.add(id)
-            const discount = candidates.get(id)
-            if (discount === undefined) return "指定したスピリットはこの効果を使えません"
-            shinsokuDiscount += discount
+            const cand = candidates.get(id)
+            if (cand === undefined) return "指定したスピリットはこの効果を使えません"
+            shinsokuDiscount += cand.discount
+            if (cand.exactPerCost === true) exactAssistDiscount += cand.discount
         }
     }
 
@@ -344,12 +351,17 @@ export function validateSummon(
         payOff = summonPayOffOptions(state, pid, cardId).find((o) => o.targetInstanceId === payOffInstanceId)
         if (payOff === undefined) return "指定した個体を破壊して召喚コストを払うことはできません"
     }
-    const cost = sokuFree
+    const costBeforeAssist = sokuFree
         ? 0
-        : Math.max(
-              0,
-              (altSummon !== null ? summonSurcharge(state, pid, card) : payOff !== undefined ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols) : effectiveCost(state, pid, card, false, exReductionSymbols)) - shinsokuDiscount,
-          )
+        : altSummon !== null
+          ? summonSurcharge(state, pid, card)
+          : payOff !== undefined
+            ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
+            : effectiveCost(state, pid, card, false, exReductionSymbols)
+    if (exactAssistDiscount > 0 && shinsokuDiscount > costBeforeAssist) {
+        return "支払うコストを超える数のネクサスは疲労させられません"
+    }
+    const cost = Math.max(0, costBeforeAssist - shinsokuDiscount)
     const noFree = card.effects.find((e) => e.kind === "noFreeSummon")
     if (noFree && sokuFree) {
         noteCoverage(noFree, "noFreeSummon")

@@ -344,6 +344,17 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 directed: false,
             }
 
+            // waitingEventSubjects を使う ownNexusDestroyed（BS32-046-1）は、破壊待機中のネクサスを1つ用意し eventTargetIds に渡す
+            let waitingNexusInfo: { eventTargetIds: string[] } | undefined
+            if (event === "ownNexusDestroyed" && JSON.stringify(entry["action"] ?? {}).includes('"waitingEventSubjects"')) {
+                const nxCard = CARDS.find((c) => c.type === "nexus" && (c.effects ?? []).length === 0) ?? CARDS.find((c) => c.type === "nexus")
+                const nx = s.players.p1.field.nexuses[0] ?? (nxCard ? putNexus(s, "p1", nxCard, coresFor(nxCard, 1)) : undefined)
+                if (nx) {
+                    nx.waiting = { kind: "destroy", event: "part197-nexus" }
+                    waitingNexusInfo = { eventTargetIds: [nx.instanceId] }
+                }
+            }
+
             const before = snapshot(s)
             // 「自分の効果で相手のスピリットを疲労させたとき」は、疲労させた効果の種別（sourceTypes。省略はスピリット）を渡す
             // opponentUTriggerPlaced は、placedPick に合う札が自分のトラッシュに置かれた場面を組む（BS30-021-2）
@@ -481,7 +492,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }
                 }
                 fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
-                    partnerId ?? s.players.p2.field.spirits[0]?.instanceId, event === "opponentHandAdded" ? 1 : undefined, causeInfo7)
+                    partnerId ?? s.players.p2.field.spirits[0]?.instanceId, event === "opponentHandAdded" ? 1 : undefined, waitingNexusInfo ? { ...causeInfo7, ...waitingNexusInfo } : causeInfo7)
             }
             // 選択待ちは先頭で解消する
             for (let i = 0; i < 20 && s.pendingChoice; i++) {

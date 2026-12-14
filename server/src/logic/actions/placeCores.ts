@@ -18,7 +18,7 @@ import {
 import { coreIntakeRefused, effectiveBp, hasGlobalConstraint, isEndStepLocked, noteHeldKeyword, spiritHasKeyword, battlers, currentLevel } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
-import { takeCoresFromSpirit } from "../removal"
+import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
 import { matchesTarget, fieldCandidates } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
@@ -121,6 +121,7 @@ function takeFromSource(
             if (battlers(player).includes(self)) return takeCoresFromSpirit(state, owner, self, amount)
             const taken = Math.min(amount, normalCoresOn(player, self))
             self.cores -= taken
+            checkNexusDeplete(state, owner, self, owner)
             return taken
         }
         case "destroyed": {
@@ -142,6 +143,7 @@ function takeFromSource(
                     const t = nexusCandidates.reduce((most, n) => (n.cores > most.cores ? n : most))
                     const got = Math.min(remaining, t.cores)
                     t.cores -= got
+                    checkNexusDeplete(state, owner, t, owner)
                     remaining -= got
                     taken += got
                     continue
