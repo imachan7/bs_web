@@ -33,6 +33,22 @@ export function withLifeReducedCount(a: EffectAction, n: number | undefined): Ef
     return a
 }
 
+// 「増えたコア1個につき」。増えた数は出来事の引数で運び、適用の直前に count へ掛け合わせて書き換える。
+// countCounter:"coresGainedThisEvent" を持つ action 一般が対象
+export function withCoresGainedCount(a: EffectAction, n: number | undefined): EffectAction {
+    if (n === undefined) return a
+    if ("countCounter" in a && a.countCounter === "coresGainedThisEvent") {
+        const { countCounter: _c, ...rest } = a
+        const unit = "count" in a && typeof a.count === "number" ? a.count : 1
+        return { ...rest, count: unit * n } as EffectAction
+    }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withCoresGainedCount(x, n)) }
+    if (a.type === "if") return { ...a, then: withCoresGainedCount(a.then, n), ...(a.else ? { else: withCoresGainedCount(a.else, n) } : {}) }
+    if (a.type === "pay") return { ...a, then: withCoresGainedCount(a.then, n) }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withCoresGainedCount(x, n)) })) }
+    return a
+}
+
 // 「破壊されたスピリットのコストと同じ枚数」。コストは eventInfo に載せて運び、適用の直前に discard の count へ書き換える。
 // if の中の discard にも届く（同じ出来事の中だけで使う）
 export function withEventSubjectCost(a: EffectAction, n: number | undefined): EffectAction {
