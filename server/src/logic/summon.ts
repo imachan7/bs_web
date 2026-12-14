@@ -436,6 +436,7 @@ export function summonFreeFromHandIndex(
         reserveOnly?: true // payCost のコストと置くコアをリザーブだけで払う（BS12-075）
         declinable?: true // 任意の召喚：支払いの選択待ちで「召喚しない」を選べる
         zone?: "hand" | "tegamoto" // F9：手元からの効果召喚（summonFreeFromTegamotoIndex）。手札からの召喚として扱わない
+        then?: EffectAction // 召喚成立後に続けて解決する効果（BS33-020）
         millDeckCount?: number // F12：選択待ちで確定・破棄済みのデッキ破棄枚数
     },
 ): void {
@@ -524,6 +525,7 @@ export function summonFreeFromHandIndex(
         ...(opts?.fullReduction ? { fullReduction: true as const } : {}),
         ...(opts?.costOverride !== undefined ? { costOverride: opts.costOverride } : {}),
         ...(opts?.declinable ? { declinable: true as const } : {}),
+        ...(opts?.then !== undefined ? { then: opts.then } : {}),
         ...(millDeckCount > 0 || opts?.millDeckCount !== undefined ? { millDeckCount } : {}),
     }
     if (askCores && askSummonCores(state, owner, card, cost, resume, false, opts?.reserveOnly === true, opts?.declinable === true)) return
@@ -589,8 +591,31 @@ export function summonFreeFromHandIndex(
     // skipOnSummon は召喚されたスピリット自身の召喚時効果だけを止める（inst.noOnSummon を fireSummonSequence が読む）。
     // ほかのカードの「召喚されたとき」・トラッシュからの戻りは通常どおり出す（2026-11-08 ユーザー確認。旧：2026-08-17 は全部止めていた）
     const paidWithSoulCore = opts?.payCost === true && opts.paySources?.some((s) => s.includeSoulCore === true) === true
+    const seqFrame = { kind: "action" as const, selfInstanceId: inst.instanceId, action: { type: "summonSequence" as const, ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}) }, ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}) }
+    if (opts?.then && !state.winner) {
+        const thenFrame = {
+            kind: "action" as const,
+            selfInstanceId: inst.instanceId,
+            actorPid: owner,
+            action: opts.then,
+            sourceColors: card.colors,
+            sourceType: card.type,
+            sourceCardId: card.cardId,
+            sourceInstanceId: inst.instanceId,
+        }
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [thenFrame, seqFrame])
+        } else {
+            resolveAction(state, owner, inst, opts.then, undefined, card.colors, card.type, undefined, undefined, card.cardId, undefined, undefined, inst.instanceId)
+            if (!state.winner) {
+                if (state.pendingChoice) pushResumeFrames(state, [seqFrame])
+                else fireSummonSequence(state, owner, inst, false, paidWithSoulCore)
+            }
+        }
+        return
+    }
     if (state.pendingChoice) {
-        pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence", ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}) }, ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}) }])
+        pushResumeFrames(state, [seqFrame])
     } else {
         fireSummonSequence(state, owner, inst, false, paidWithSoulCore)
     }

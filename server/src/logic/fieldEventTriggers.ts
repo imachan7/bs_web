@@ -11,7 +11,7 @@ import { matchesPick } from "./actions/revealAction"
 import { withEventCards, withEventSubjectCost, withLifeReducedCount } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
 import { battleBlockerIds } from "../type"
-import { selfHasSoulCore } from "../../../shared/rules/soulCore"
+import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { currentLevel, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
 import { countSpiritsWeighted, isMagicCard, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, ownCoresTotal, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
@@ -267,6 +267,8 @@ export function fireFieldEventTriggers(
         // event: "ownLifeLost" 限定：noOwnBurst 付きの placeCores（BS21_PLAN §3 N14）で減ったライフか。
         // その減少をきっかけにしたバーストの発動確認は、ライフが減った本人に対しては出さない
         lifeLossByNoOwnBurst?: boolean
+        // event: "ownLifeLost"／"ownLifeDamaged" 限定：ライフ減少の原因の持ち主と種別（byOpponentEffectOnly が読む）
+        lifeLossCause?: { pid: PlayerId; kind: "attack" | "effect" | "cost" }
         // event: "soulCorePlaced" 限定：[ソウルコア]の持ち主・置き先・原因（部品 G）。
         // subjectSide は持ち主で判定し、効果の持ち主・種別は causePid／causeType、発生源個体は sourceInstanceId で運ぶ
         soulCoreOwnerPid?: PlayerId
@@ -546,7 +548,11 @@ export function fireFieldEventTriggers(
             // 「相手のスピリット/ネクサス/マジックの効果で破壊されたとき」（BS07の各色ネクサス6枚・BS12-023ウドウ）：
             // 自分の効果による破壊・発生源が不明な破壊・バトルでの破壊では発火しない（「相手によって」は byOpponentOnly）
             if (event === "ownNexusDestroyed" && eventInfo?.vanished === true && effect.alsoOnVanishByOpponent !== true) continue
-            if (effect.byOpponentEffectOnly && !(eventInfo?.byOpponentEffect && !eventInfo.byBattle && !eventInfo.byBpCompare)) continue
+            if (effect.byOpponentEffectOnly) {
+                if (event === "ownLifeLost" || event === "ownLifeDamaged") {
+                    if (!(eventInfo?.lifeLossCause !== undefined && eventInfo.lifeLossCause.pid !== pid && eventInfo.lifeLossCause.kind === "effect")) continue
+                } else if (!(eventInfo?.byOpponentEffect && !eventInfo.byBattle && !eventInfo.byBpCompare)) continue
+            }
             if (effect.opponentEffectSourceTypes && event !== "ownSpiritReturned" && !effectSourceTypeMatches(effect.opponentEffectSourceTypes, eventInfo?.destroySourceType, eventInfo?.destroyExtraSourceTypes)) continue
             // 「スピリット/アルティメットの効果で消滅/破壊されたとき」（BS25-002 Q4733）：両陣営の効果で、バトルは含まない。
             // 破壊は待機の context.sourceType、消滅は coreRemoval.srcType を見る。原因が分からないときは発火しない側に倒す
@@ -754,6 +760,8 @@ export function fireFieldEventTriggers(
                 } else if ("selfHasSoulCore" in effect.condition) {
                     // BS31-CP01-1：発生源自身に[ソウルコア]が置かれている間だけ。集める時点で判定する
                     if (!selfHasSoulCore(state, inst)) continue
+                } else if ("soulCoreIn" in effect.condition) {
+                    if (!soulCoreInZone(state, pid, effect.condition.soulCoreIn)) continue
                 } else if ("ownCoresTotalAtLeast" in effect.condition) {
                     if (ownCoresTotal(state, pid) < effect.condition.ownCoresTotalAtLeast) continue
                 }

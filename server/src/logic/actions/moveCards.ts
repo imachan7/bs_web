@@ -31,6 +31,7 @@ import { cardNameIs, matchesTarget } from "../../../../shared/rules/targetFilter
 import type { ResolvedTargetFilter } from "../../type"
 import { lastMovedOf, recordMoved } from "../record"
 import { fieldMagicCandidates, moveFromFieldMagic } from "../zones/fieldMagic"
+import { moveCardsPicksCandidates, moveWithPicks } from "./moveCardsPicks"
 
 type MoveCards = Extract<EffectAction, { type: "moveCards" }>
 
@@ -153,6 +154,10 @@ function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "reveal" {
 
 // 候補（ゾーンのインデックス）。選び終わるまでゾーンは変わらないので、選択の途中でも同じ値になる
 export function moveCardCandidates(state: GameState, owner: PlayerId, action: MoveCards, targetInstanceId?: string, selfCardId?: string): number[] {
+    if (action.picks !== undefined) {
+        const { picks, ...rest } = action
+        return moveCardsPicksCandidates(picks, (p) => moveCardCandidates(state, owner, { ...rest, pick: p }, targetInstanceId, selfCardId))
+    }
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     const player = state.players[zonePid]
     const zone = zoneOf(player, effectiveFrom(action))
@@ -814,6 +819,11 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     }
     if (action.combineToEach) {
         moveCombineToEach(ctx, action)
+        return
+    }
+    if (action.picks !== undefined || action.picksQueue !== undefined) {
+        const { picks: _p, ...rest } = action
+        moveWithPicks(ctx, action, (p) => moveCardCandidates(state, owner, { ...rest, pick: p }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId))
         return
     }
     if (action.from === "revealed") {
