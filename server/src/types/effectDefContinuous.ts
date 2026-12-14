@@ -70,10 +70,11 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "countAsMultiple" // 持ち主の効果が「スピリットの数を数える」とき、この個体をcount体分として数える
+          kind: "countAsMultiple" // 持ち主の効果が「スピリットの数を数える」とき（ネクサスでは数を数える効果すべてで）、この個体をcount体／つ分として数える
           levels: number[] | null
           count: number
           sourceTypes?: CardType[] // 数える側の効果の発生源種別。省略時は種別を問わない
+          whileOwnNameAttacking?: string // 自分のこのカード名の個体がアタックしている間だけ有効（Q22712）
       }
     | {
           id: string
@@ -980,6 +981,15 @@ export type EffectDefContinuous =
           on: "magic" | "burst" | "deckMill" // deckMill＝このカードの持ち主のデッキを破棄する効果（破棄する側が払う。084）
           cost: EffectAction
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // turnは発生源の持ち主から見る
+      }
+    | {
+          id: string
+          kind: "actionTaxNegate" // 相手の特定動作の解決直前に割り込み、任意コストを払うことで相手に taxCost コストを課し、払わなければその動作だけを無効にする（N4。Q5515・Q5516）
+          levels: number[] | null
+          sourceTypes: CardType[]
+          actionTypes: ("endAttackStep" | "endAttackStepAfterBattle")[]
+          cost: EffectAction
+          taxCost: number
       }
     | {
           id: string

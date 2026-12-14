@@ -28,6 +28,7 @@ import { countedAmount } from "../counted"
 import { currentRecordScope, lastTargetsOf, recordMoved } from "../record"
 import { withDesignatedInstanceIds } from "./braveActions"
 import { zoneCardCostAs } from "../../../../shared/cost"
+import { interceptActionTaxNegate } from "../actionTaxNegate"
 
 const funsaiOnBlockHandler: ActionHandler<"funsaiOnBlock"> = (ctx) => {
     const { state, owner, self } = ctx
@@ -157,6 +158,7 @@ const endAttackStepHandler: ActionHandler<"endAttackStep"> = (ctx, action) => {
             log(state, `${sourceName}：アタックステップではないため終了しない。`)
             return
         }
+        if (interceptActionTaxNegate(ctx, action)) return
         state.endAttackStepAfterBattle = true
         log(state, `${sourceName}：このターンのアタックステップを終了する。`)
         return
@@ -167,6 +169,7 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
         // バトル中のみ有効：フラグを立て、バトル終了直後にターン終了処理側で強制実行する
         if (!state.battle) {
             if (action.alsoOutsideBattle && state.phase === "attack") {
+                if (interceptActionTaxNegate(ctx, action)) return
                 if (action.cond === undefined) delete state.endAttackStepCondCheck
                 state.endAttackStepAfterBattle = true
                 log(state, `${sourceName}：このターンのアタックステップを終了する。`)
@@ -184,6 +187,7 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
                 return
             }
         }
+        if (interceptActionTaxNegate(ctx, action)) return
         // 無条件の終了が先にも後にも1つあれば、条件つき（081）より優先する
         const unconditionalAlready = state.endAttackStepAfterBattle && !state.endAttackStepCondCheck
         if (action.cond === undefined) delete state.endAttackStepCondCheck
@@ -307,9 +311,9 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             // 相手（opp）から見て「相手（owner）によって自分のライフが減らされたとき」に該当（命の果実）
             // ownLifeLost と同じ扱い（#885 A）：効果の中なら誘発を出口まで遅らせる。
             // バーストは ownLifeLost 側の1回だけ（skipBurst。#887 指摘）
-            fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, srcType !== undefined ? { causeType: srcType, lifeReduced: dealt } : { lifeReduced: dealt }, undefined, undefined, undefined, true)
+            fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, { ...(srcType !== undefined ? { causeType: srcType } : {}), lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect" } }, undefined, undefined, undefined, true)
             fireFieldEventTriggers(state, owner, "opponentLifeDamaged")
-            fireFieldEventTriggers(state, opp, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: dealt })
+            fireFieldEventTriggers(state, opp, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect" } })
             // アルティメットの効果によるライフ減少も同じ出来事で流す（BS28-X06。主体がアルティメットなので subjectFilter.kinds に ultimate を書いたエントリだけが反応する）
             if ((srcType === "spirit" || srcType === "ultimate") && self) fireFieldEventTriggers(state, owner, "ownSpiritReducedLife", { pid: owner, inst: self })
             if ((srcType === "spirit" || srcType === "ultimate") && self && !state.winner) fireTrigger(state, owner, self, "onLifeReduced")

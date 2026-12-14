@@ -1,0 +1,432 @@
+[
+  {
+    "cardId": "BS33-048",
+    "name": "戦国姫 京",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "戦姫",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【Sバースト：相手による自分のスピリット消滅/破壊後】\nこのスピリットカードをコストを支払わずに召喚する。\nその後、自分の手札/手元にあるバースト効果を持つカード1枚をセットできる。\nLv2･Lv3『自分のバースト発動後』\n自分の手札/手元にあるバースト効果を持つカード1枚をセットすることで、自分のトラッシュのコア1個を自分のライフに置く。",
+    "effects": [
+      {
+        "id": "BS33-048-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "setBurstFromHand",
+              "from": "handAndTegamoto",
+              "ask": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS33-048-e2",
+        "kind": "fieldEvent",
+        "event": "ownBurstActivated",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "setBurstFromHand",
+            "from": "handAndTegamoto"
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "trash",
+            "to": "life",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-049",
+    "name": "戦国六武将バケルカッツェ",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "次代",
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 5,
+        "cores": 3,
+        "bp": 17000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ3以下】\nLv3･Lv4･Lv5『このアルティメットのアタック時』\n自分の手札にあるコスト6以下の黄のスピリットカード/アルティメットカード1枚を、コストを支払わずに召喚できる。\n【ソウルドライブ】このアルティメットの[ソウルコア]をゲームから除外すると、さらに、自分のライフが6になるように、ボイドからコアを置く。",
+    "summonConditionText": "自分のライフ3以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 3
+    },
+    "effects": [
+      {
+        "id": "BS33-049-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "declinable": true,
+          "from": "hand",
+          "count": 1,
+          "dest": "summon",
+          "pick": {
+            "cardType": [
+              "spirit",
+              "ultimate"
+            ],
+            "color": "yellow",
+            "maxCost": 6
+          }
+        }
+      },
+      {
+        "id": "BS33-049-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "soulDrive",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "removed"
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "life",
+            "count": 0,
+            "fillTo": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-069",
+    "name": "姫たちの空中庭園",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【Sバースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\nこのターンの間、自分のスピリット1体は破壊されない。\nこの効果発揮後、このネクサスカードをコストを支払わずに配置する。\nLv1･Lv2『このネクサスの配置時』\nこのターンの間、相手のスピリットすべてをLv1にする。\nLv2『お互いのアタックステップ』\nバトルしている相手のスピリットすべてをBP-3000する。",
+    "effects": [
+      {
+        "id": "BS33-069-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "indestructible"
+                }
+              ],
+              "duration": "turn",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "deployNexus",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS33-069-e2",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "level",
+              "set": 1
+            }
+          ],
+          "duration": "turn",
+          "all": true,
+          "side": "opponent",
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS33-069-e3",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "opponentAll",
+          "amount": -3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          },
+          "filter": {
+            "inBattle": true,
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-X05",
+    "name": "戦国姫 御琴",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起導者",
+      "戦姫",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 7,
+        "bp": 17000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\nこのターンの間、相手のスピリット1体をBP-10000する。\nこの効果でBP0になったスピリットを破壊する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3【起導：赤/白/黄】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分の赤/白/黄のSバースト1つをただちに発動させる。\nこの効果で発揮されるバースト効果の対象が1体のとき、その対象をすべてにする。",
+    "effects": [
+      {
+        "id": "BS33-X05-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 10000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS33-X05-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "keyword": "kido",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "activateBurstIgnoringCondition",
+            "from": "set",
+            "filter": {
+              "hasSBurst": true,
+              "color": [
+                "red",
+                "white",
+                "yellow"
+              ]
+            },
+            "via": "kido",
+            "targetAll": true
+          }
+        }
+      }
+    ]
+  }
+]

@@ -299,7 +299,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     discardUnder: (state, owner, self, action) => action.type === "discardUnder" && self !== null && (self.underCards?.length ?? 0) >= action.count,
     setBurstFromHand: (state, owner, _self, action) => {
         if (action.type !== "setBurstFromHand") return false
-        const cards = action.from === "tegamoto" ? state.players[owner].tegamoto : state.players[owner].hand
+        const p = state.players[owner]
+        const cards = action.from === "tegamoto" ? p.tegamoto : action.from === "handAndTegamoto" ? [...p.hand, ...p.tegamoto] : p.hand
         return cards.some((cardId) => getCard(cardId).effects.some((e) => e.kind === "burst"))
     },
     // 自分自身に置くものは自分が場にいること。プレイヤーに掛ける制約（playerRule／battleLock）は対象を要らないので常に成立

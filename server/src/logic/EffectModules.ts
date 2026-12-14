@@ -30,6 +30,7 @@ import { CARD_DB, currentLevel, findInstanceAnywhere, findNexus, findSpirit, get
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
 import { destroySpirit, grantedFamilies, vanishNexus } from "./removal"
+import { coresGainedFromVoidHandItems } from "./handFreeSummon"
 import { interruptOtherEffectDrawStreaks } from "./effectDrawStreak"
 import { settleDerived, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation } from "./derivedSettle"
 import { wouldDeplete, soulCoreLeavesField, soulCoreInReserve, moveSoulCore, soulCoreOnInstance, normalReserveOf, normalCoresOn } from "./soulCore"
@@ -52,6 +53,7 @@ import {
     checkAuraCondition,
     costCantAct,
     countAuraCounter,
+    countNexusesWeighted,
     countSpiritsWeighted,
     countSymbols,
     effectActiveAtLevel,
@@ -1123,7 +1125,7 @@ export function countEffectCounter(
     if (counter === "opponentFieldSpiritColors") return opponentFieldColorCount(state, owner, true)
     if (counter === "ownFieldSpiritColors") return fieldColorCount(state, owner, true)
     if (counter === "selfBraveCount") return self?.braveRefs?.length ?? 0
-    if (counter === "ownNexuses") return state.players[owner].field.nexuses.length
+    if (counter === "ownNexuses") return countNexusesWeighted(state, owner, undefined, sourceType)
     if (typeof counter === "object" && "waitingEventSubjects" in counter) {
         if (!Array.isArray(counter.waitingEventSubjects)) return 0
         if (counter.vanished === true) return counter.waitingEventSubjects.length
@@ -1131,7 +1133,8 @@ export function countEffectCounter(
     }
     if (counter === "allNexuses") {
         return (
-            state.players.p1.field.nexuses.length + state.players.p2.field.nexuses.length
+            countNexusesWeighted(state, "p1", undefined, sourceType) +
+            countNexusesWeighted(state, "p2", undefined, sourceType)
         )
     }
     if (counter === "ownExhausted") {
@@ -1198,6 +1201,7 @@ export function countEffectCounter(
     if (counter === "burstEventCount") return 0 // 適用の直前に count へ書き換え済み（withBurstEventCount）。ここへ来るのは宣言に枚数が載らなかった経路だけ
     if (counter === "eventSubjectCost") return 0 // 適用の直前に count へ書き換え済み（withEventSubjectCost）
     if (counter === "lifeReducedThisEvent") return 0 // 適用の直前に count へ書き換え済み（withLifeReducedCount）。ここへ来るのは eventInfo に減少数が載らなかった経路だけ
+    if (counter === "coresGainedThisEvent") return 0 // 適用の直前に count へ書き換え済み（withCoresGainedCount）。ここへ来るのは増加数が載らなかった経路だけ
     if (counter === "blockerCost") {
         const b = state.battle?.blockerInstanceId
         const f = b ? findSpiritAny(state, b) : undefined
@@ -1257,10 +1261,10 @@ export function countEffectCounter(
     if (counter === "uTriggerHits") throw new Error("uTriggerHits は uTrigger の外では使えない")
     if (counter === "uTriggerHitCardCost") throw new Error("uTriggerHitCardCost は uTrigger の外では使えない")
     if (counter === "restedEnemyNexuses") {
-        return state.players[opp].field.nexuses.filter((n) => n.isRested).length
+        return countNexusesWeighted(state, opp, (n) => n.isRested, sourceType)
     }
     if (counter === "ownRestedNexuses") {
-        return state.players[owner].field.nexuses.filter((n) => n.isRested).length
+        return countNexusesWeighted(state, owner, (n) => n.isRested, sourceType)
     }
     // 直前の【粉砕】で破棄した総枚数／うちスピリットカードの枚数（resolveFunsai が記録）
     if (counter === "lastFunsaiTotal") return state.lastFunsai?.total ?? 0
@@ -1347,6 +1351,12 @@ export function countEffectCounter(
         const f = state.players[owner].field
         return [...f.spirits, ...f.nexuses].filter((x) => matchesTarget(state, owner, x, filter, self?.instanceId)).length
     }
+    if ("ownFieldCostTotal" in counter) {
+        const filter = counter.ownFieldCostTotal as unknown as ResolvedTargetFilter
+        return fieldCandidates(state.players[owner], filter)
+            .filter((s) => matchesTarget(state, owner, s, filter, self?.instanceId))
+            .reduce((n, s) => n + instBaseCost(s), 0)
+    }
     if ("lastVanished" in counter) {
         const filter = counter.lastVanished as unknown as ResolvedTargetFilter
         return lastVanishedOf(state).filter((id) => {
@@ -1391,15 +1401,11 @@ export function countEffectCounter(
     if ("lastTargetBp" in counter) return countEffectCounter(state, owner, self, "lastBp", sourceType)
     if ("bpOfInstance" in counter) return countAuraCounter(state, owner, counter)
     if ("ownNexusColor" in counter) {
-        return state.players[owner].field.nexuses.filter((n) =>
-            instHasColor(n, counter.ownNexusColor),
-        ).length
+        return countNexusesWeighted(state, owner, (n) => instHasColor(n, counter.ownNexusColor), sourceType)
     }
     // { ownNexusNameIncludes }：同名重複もそのまま数える
     if ("ownNexusNameIncludes" in counter) {
-        return state.players[owner].field.nexuses.filter((n) =>
-            cardNameContains(n, counter.ownNexusNameIncludes),
-        ).length
+        return countNexusesWeighted(state, owner, (n) => cardNameContains(n, counter.ownNexusNameIncludes), sourceType)
     }
     // { ownColorSymbols: Color }：**ネクサスのシンボルも数える**（2026-08-20 修正。以前は field.spirits だけを見ていて取りこぼしていた）。
     // 軽減計算と同じ countSymbols に寄せることで、symbolFix によるシンボル固定・バウンス待機の除外・付与色（colorAs / tempColors）の扱いも揃う
@@ -1473,13 +1479,18 @@ export function drawDoubleCostSource(state: GameState, owner: PlayerId, srcType?
 // （2026-08-16 ユーザー確認）。減った側を差し引くと移動が0個になってしまうので引かない。
 type CorePlaces = Record<PlayerId, { reserve: number; life: number; byInstance: Map<string, number> }>
 
-// 監視するカードが1枚も場に無いなら、スナップショット自体を省く（毎アクション走るため）
+// 監視するカードが1枚も場・手札に無いなら、スナップショット自体を省く（毎アクション走るため）
 function hasCorePlacedWatcher(state: GameState): boolean {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
         for (const inst of [...battlers(player), ...player.field.nexuses]) {
             for (const effect of getCard(inst.cardId).effects) {
                 if (effect.kind === "fieldEvent" && (effect.event === "opponentCorePlaced" || effect.event === "coresGainedFromVoid" || effect.event === "lifeCorePlaced")) return true
+            }
+        }
+        for (const cardId of player.hand) {
+            for (const effect of getCard(cardId).effects) {
+                if (effect.kind === "freeSummonFromHand" && effect.event === "coresGainedFromVoid") return true
             }
         }
     }
@@ -1519,6 +1530,7 @@ function fireCorePlacedFromDiff(state: GameState, before: CorePlaces): void {
 // 同じ効果でトラッシュ等へ減らすと純増が相殺されて数え漏れる（簡略化）。増えた置き場所が純増より多いときは後ろから削る
 function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
     const src = state.currentEffectSource
+    const entries: { pid: PlayerId; gained: number; lifeUp: number; places: NonNullable<GameState["lastCoresGained"]>["places"]; info: Record<string, unknown> }[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
         const prev = before[pid]
@@ -1543,6 +1555,12 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
             ...(src?.instanceId !== undefined ? { sourceInstanceId: src.instanceId } : {}),
         }
         const gained = totalAfter - totalBefore
+        entries.push({ pid, gained, lifeUp, places, info })
+    }
+    const totalGained = entries.reduce((sum, e) => sum + Math.max(0, e.gained), 0)
+    const handTargetPid = src !== undefined && totalGained > 0 ? opponentOf(src.pid) : undefined
+    let handDelivered = false
+    for (const { pid, gained, lifeUp, places, info } of entries) {
         if (gained > 0) {
             let excess = places.reduce((a, p) => a + p.n, 0) - gained
             for (let i = places.length - 1; i >= 0 && excess > 0; i--) {
@@ -1551,7 +1569,11 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
                 excess -= cut
             }
             state.lastCoresGained = { gainerPid: pid, places: places.filter((p) => p.n > 0) }
-            for (const w of ["p1", "p2"] as PlayerId[]) fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, gained, info)
+            for (const w of ["p1", "p2"] as PlayerId[]) {
+                const extra = !handDelivered && w === handTargetPid ? coresGainedFromVoidHandItems(state, w, totalGained) : undefined
+                if (extra !== undefined) handDelivered = true
+                fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, gained, info, undefined, extra)
+            }
         }
         if (lifeUp > 0) for (const w of ["p1", "p2"] as PlayerId[]) fireFieldEventTriggers(state, w, "lifeCorePlaced", undefined, undefined, undefined, lifeUp, info)
     }
@@ -1578,12 +1600,14 @@ export function resolveAction(
     paidWithSoulCore?: boolean,
     // 破壊／消滅の時点で発生源に[ソウルコア]が置かれていた（BS31-021-1。入口が引数で運び、ctx と currentEffectSource に載る）
     soulCoreAtLeave?: boolean,
+    // 効果の解決をきっかけに条件を満たす相手のバーストだけを抑止する（F10）
+    suppressOpponentBurst?: boolean,
 ): void {
     // 召喚時効果を発揮した印。pay は払えないと発動していないので、確認を済ませたか払った時点で付ける（pay.ts）
     // summonSequence は召喚の手順の続き（内部専用）で、召喚時効果の発揮ではない
     // self が発生源でない（fieldEvent がイベントの主語を self にする）ときは、self の召喚時効果を発揮したことにしない
     const selfIsSource = self !== null && (sourceCardId === undefined || sourceCardId === self.cardId)
-    if (self !== null && selfIsSource && action.type !== "pay" && action.type !== "summonSequence") markSummonEffectResolved(state, self)
+    if (self !== null && selfIsSource && action.type !== "pay" && action.type !== "summonSequence") markSummonEffectResolved(state, self, suppressOpponentBurst)
     // 一番外側の新しい解決だけ通知する（入れ子・選択待ちからの再開は effectId を引き継ぐので出ない）。
     // 召喚の手順の続きとバーストの入口は効果の発揮ではない。
     // self が発生源でないとき（合体中ブレイヴの効果をホストを self にして解く形）は、発生源カードで出す（#1113）
@@ -1657,6 +1681,7 @@ export function resolveAction(
         usedVia,
         paidWithSoulCore,
         soulCoreAtLeave,
+        suppressOpponentBurst,
         // 発生源（色・種別・カード）は、self を差し替えない限り引き継ぐ。効果の途中で発生源は変わらないため
         // （以前は毎回手で渡す形で、渡し忘れた再入だけ【装甲】・色指定の耐性を素通りした。#437 R4-2 色F2）
         resolve: (next, opts) => {
@@ -1678,6 +1703,7 @@ export function resolveAction(
                 opts?.usedVia ?? (sameSource ? usedVia : undefined),
                 opts?.paidWithSoulCore ?? (sameSource ? paidWithSoulCore : undefined),
                 opts?.soulCoreAtLeave ?? (sameSource ? soulCoreAtLeave : undefined),
+                opts?.suppressOpponentBurst ?? (sameSource ? suppressOpponentBurst : undefined),
             )
         },
     }
