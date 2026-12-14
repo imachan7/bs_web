@@ -1,0 +1,555 @@
+[
+  {
+    "cardId": "BS33-057",
+    "name": "波濤の海将シャモン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "家臣",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリット以外の系統：「獣頭」を持つ自分のスピリット/アルティメットのコスト合計以下の相手のスピリット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\n相手は、コスト8以上の相手のスピリット/アルティメットでしかブロックできない。",
+    "effects": [
+      {
+        "id": "BS33-057-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 0
+            },
+            "maxCostPer": {
+              "counter": {
+                "ownFieldCostTotal": {
+                  "family": "獣頭",
+                  "excludeSelf": true,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              "amount": 1
+            }
+          }
+        }
+      },
+      {
+        "id": "BS33-057-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "unblockableBy",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "cost": {
+              "max": 7
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-058",
+    "name": "孔雀明王",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "家臣",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【Sバースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\n自分はデッキから3枚ドローする。\nその後、自分は手札1枚を破棄する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3【招雷：コスト2～8】『このスピリットのバトル時』\nバトル終了時、このスピリットを破壊することで、自分の手札にあるこのスピリットと同じ系統を持つコスト2～8のスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "BS33-058-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 3
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS33-058-e2",
+        "kind": "keyword",
+        "keyword": "shorai",
+        "levels": [
+          2,
+          3
+        ],
+        "shoraiCosts": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-059",
+    "name": "マッコウセラス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 9,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 16000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 32000
+      }
+    ],
+    "symbol": [
+      "blue",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS33-070",
+    "name": "No.2 ブルーフォレスト",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「獣頭」を持つ自分のスピリット/アルティメットの効果で相手のスピリットを破壊したとき、ボイドからコア2個を自分のスピリット/アルティメット/ネクサスに置く。\nLv2『相手のエンドステップ』\n自分のフィールドに[ソウルコア]があるとき、相手は、相手の手札を3枚以下になるように破棄する。",
+    "effects": [
+      {
+        "id": "BS33-070-e1",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "destroyedByOwnEffect": {
+          "sourceTypes": [
+            "spirit",
+            "ultimate"
+          ],
+          "sourceFamily": "獣頭"
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "anyField": true,
+          "count": 2,
+          "spread": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS33-070-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "opponent",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "if",
+          "cond": {
+            "soulCoreIn": {
+              "whose": "own",
+              "zone": "field"
+            }
+          },
+          "then": {
+            "type": "discard",
+            "from": "hand",
+            "side": "opponent",
+            "downTo": 3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-071",
+    "name": "阿弥陀如来像",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "【Sバースト：相手の効果によって相手の手札が増えた後】\nコスト8以上の相手のスピリット1体を破壊する。\nこの効果発揮後、このカードをコストを支払わずに配置する。\nLv1･Lv2『このネクサスの配置時』\nボイドからコア1個を自分のネクサスに置く。\nLv2\n自分のカード名：「蓮華王センジュ」がアタックしている間、このネクサスをネクサス3つとして数える。",
+    "effects": [
+      {
+        "id": "BS33-071-e1",
+        "kind": "burst",
+        "event": "opponentHandAdded",
+        "byOpponentEffectOnly": true,
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "min": 8
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "deployNexus",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS33-071-e2",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "nexus",
+          "target": "one",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS33-071-e3",
+        "kind": "countAsMultiple",
+        "levels": [
+          2
+        ],
+        "count": 3,
+        "whileOwnNameAttacking": "蓮華王センジュ"
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-082",
+    "name": "湧力招海",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "メイン：\n自分はデッキから2枚ドローした後、手札1枚を破棄する。\nさらに、コストの支払いに[ソウルコア]を使用していたら【連鎖】を持つ相手のスピリット1体を破壊する。\nフラッシュ：\nこのターンの間、スピリット/アルティメット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "BS33-082-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "keyword": "rensa"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS33-082-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-083",
+    "name": "天輪蒼破",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "フラッシュ：\nコスト0/3/5の相手のスピリット1体ずつを破壊する。\nこの効果で破壊したスピリット1体につき、ボイドからコア1個を自分のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS33-083-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "eachFilter": [
+                {
+                  "cost": {
+                    "min": 0,
+                    "max": 0
+                  }
+                },
+                {
+                  "cost": {
+                    "min": 3,
+                    "max": 3
+                  }
+                },
+                {
+                  "cost": {
+                    "min": 5,
+                    "max": 5
+                  }
+                }
+              ]
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "reserve",
+              "count": 1,
+              "countCounter": "lastDestroyedCount"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

@@ -21,7 +21,7 @@ import { takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { randomId } from "../../../../shared/randomId"
 
-import { countSpiritsWeighted, instHasColor, matchesFamilyFilter, spiritHasKeyword } from "../../../../shared/rules"
+import { countNexusesWeighted, countSpiritsWeighted, instHasColor, matchesFamilyFilter, spiritHasKeyword } from "../../../../shared/rules"
 
 // burstMagicFreeEffect（BS16-070）の選択肢ラベル。actions/control.tsのburstMagicFreeOrThenPayHandlerと
 // 一致させること（circular import回避のためここでは定数を共有せず複製）
@@ -995,7 +995,7 @@ export function burstConditionMet(
     if (condition === undefined) return true
     const player = state.players[pid]
     if ("ownLifeAtMost" in condition) return player.life <= condition.ownLifeAtMost
-    if ("ownNexusAtLeast" in condition) return player.field.nexuses.length >= condition.ownNexusAtLeast
+    if ("ownNexusAtLeast" in condition) return countNexusesWeighted(state, pid, undefined, burstCardType) >= condition.ownNexusAtLeast
     if ("ownTrashColorCountAtLeast" in condition) {
         const { color, count } = condition.ownTrashColorCountAtLeast
         return player.trashCards.filter((id) => getCard(id).colors.includes(color)).length >= count
