@@ -1,18 +1,28 @@
 // 選択待ち（resolveChoice）の戦術評価（GameView のみ参照）
-import type { CardInstance, EffectAction, GameAction, GameView, PendingChoice, PlayerId } from "../type"
+import type { EffectAction, GameAction, GameView, PendingChoice, PlayerId } from "../type"
 import { getCard } from "../logic/GameState"
+import { canBlock } from "../../../shared/block"
 import {
     battlers,
     currentLevel,
+    effectiveBp,
     instHasTriggerEffect,
     instanceSymbolCount,
     instMinLevelCores,
+    spiritHasKeywordOrLabel,
 } from "../../../shared/rules"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { anyNode, burstRank, fieldEffectTags } from "./moveTags"
 import { isGuardFlash, isStopFlash } from "./keepGuard"
 import { bpScore } from "./evaluate"
-import { actionHasValidTargets, findOnBoard, isMutualHarmful } from "./smartFilter"
+import { canWinCombatAgainstBlockers, combatBp } from "./damageCalc"
+import {
+    actionHasValidTargets,
+    findOnBoard,
+    isActionWastedInContext,
+    isMutualHarmful,
+    scoreActionModeForBoard,
+} from "./smartFilter"
 
 const opponentOf = (pid: PlayerId): PlayerId => (pid === "p1" ? "p2" : "p1")
 
@@ -123,6 +133,7 @@ function scoreTargetChoice(view: GameView, me: PlayerId, choice: PendingChoice, 
     if (!found) return 30
     if (found.owner !== me && isTrashWaiting(found.inst)) return 5
 
+    const opp = opponentOf(me)
     const bp = bpScore(view, found.owner, found.inst)
     const lv = currentLevel(found.inst).level
     const syms = instanceSymbolCount(found.inst)
@@ -132,25 +143,70 @@ function scoreTargetChoice(view: GameView, me: PlayerId, choice: PendingChoice, 
 
     if (found.owner === me) {
         if (isPositiveOwnTarget(choice)) {
-            let score = 50 + strength + syms * 3 + combinedBonus + fxBonus
-            if (isRefreshChoice(choice)) score += found.inst.isRested ? 20 : -20
-            return score
+            if (isRefreshChoice(choice)) {
+                // 既に回復状態の大型アルティメット等を疲労中の味方より上に選ばない
+                if (!found.inst.isRested) return 5
+                let score = 65 + strength + syms * 4 + combinedBonus + fxBonus
+                if (view.turnPlayer === me) {
+                    if (syms > 0 && canWinCombatAgainstBlockers(view, me, found.inst)) score += 16
+                } else if (view.battle && view.battle.blockerInstanceId === null) {
+                    const atk = battlers(view.players[opp]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
+                    if (atk && canBlock(view, me, found.inst, opp, atk) === null) {
+                        score += combatBp(view, me, found.inst, "blocker") > effectiveBp(view, opp, atk) ? 24 : 10
+                    }
+                }
+                return score
+            }
+            return 50 + strength + syms * 3 + combinedBonus + fxBonus
         }
         const onDestroyBonus = isDestroyChoice(choice) && instHasTriggerEffect(found.inst, "onDestroy") ? 6 : 0
         const keepValue = strength + syms * 2 + combinedBonus + fxBonus - onDestroyBonus
         return 50 - keepValue
     }
 
-    let score = 50 + strength + combinedBonus + (syms > 1 ? 5 : 0) + fxBonus
     if (isExhaustChoice(choice)) {
         const act = choice.action as Record<string, any> | undefined
         if (act?.type === "heavyExhaust" && !act.escalate) {
-            score += found.inst.heavyRested ? -20 : !found.inst.isRested ? 12 : 4
-        } else {
-            score += !found.inst.isRested ? 12 : -20
+            if (found.inst.heavyRested) return 5
+            if (found.inst.isRested) return 30 + Math.min(18, strength * 0.4)
+        } else if (act?.type !== "heavyExhaust" && found.inst.isRested) {
+            // 既に疲労済みの高BPアルティメットを未疲労スピリットより優先して選ぶ誤爆を防ぐ
+            return 5
+        } else if (act?.type === "heavyExhaust" && found.inst.heavyRested) {
+            return 5
         }
+
+        let score = 65 + strength + combinedBonus + fxBonus
+        if (view.turnPlayer === me) {
+            const myActive = battlers(view.players[me]).filter(
+                (a) => !a.isRested || (view.battle?.blockerInstanceId === null && a.instanceId === view.battle.attackerInstanceId),
+            )
+            const canBlk = myActive.some((a) => canBlock(view, opp, found.inst, me, a) === null)
+            if (canBlk) {
+                score += 20
+                const beatsUs = myActive.some(
+                    (a) =>
+                        canBlock(view, opp, found.inst, me, a) === null &&
+                        combatBp(view, opp, found.inst, "blocker") >= combatBp(view, me, a, "attacker"),
+                )
+                if (beatsUs) score += 12
+            } else {
+                score -= 25
+            }
+        } else {
+            score += syms * 8
+            if (
+                spiritHasKeywordOrLabel(view, opp, found.inst, "kyoshu") ||
+                spiritHasKeywordOrLabel(view, opp, found.inst, "funsai") ||
+                spiritHasKeywordOrLabel(view, opp, found.inst, "daifunsai")
+            ) {
+                score += 10
+            }
+        }
+        return score
     }
-    return score
+
+    return 50 + strength + combinedBonus + (syms > 1 ? 5 : 0) + fxBonus
 }
 
 function scoreCardChoice(view: GameView, me: PlayerId, choice: PendingChoice, cardIndex: number): number {
@@ -188,25 +244,35 @@ function scoreCardChoice(view: GameView, me: PlayerId, choice: PendingChoice, ca
 
 function confirmIsSelfHarmful(view: GameView, me: PlayerId, choice: PendingChoice): boolean {
     const mine = view.players[me]
+    const opp = opponentOf(me)
     const act = choice.action
     if (!act) return false
-    // 残り山札が引く枚数以下・2枚以下ならドロー／オープン確認を断ってデッキ切れを防ぐ
+
     let ownDraw = 0
+    let discardsAllOwnHand = false
     const handLen = mine.hand?.length ?? mine.handCount
+    const oppHand = view.players[opp].handCount ?? view.players[opp].hand?.length ?? 0
     anyNode(act, (x) => {
+        if (x.type === "pay" && x.cost?.type === "discard" && x.cost.from === "hand" && x.cost.side === "own" && x.cost.count === "all") {
+            discardsAllOwnHand = true
+        }
         if (x.type === "draw" && x.side !== "opponent") {
-            ownDraw += typeof x.fillTo === "number" ? Math.max(0, x.fillTo - handLen) : typeof x.count === "number" ? x.count : 1
+            if (typeof x.fillTo === "number") ownDraw += Math.max(0, x.fillTo - handLen)
+            else if (x.countCounter === "opponentHand") ownDraw += oppHand
+            else ownDraw += typeof x.count === "number" ? x.count : 1
         } else if (x.type === "revealOpen" && x.from !== "opponentDeck" && x.from !== "burst") {
             ownDraw += typeof x.count === "number" ? x.count : 1
         }
         return false
     })
     if (ownDraw > 0 && (mine.deckCount <= 2 || mine.deckCount <= ownDraw)) return true
+    if (discardsAllOwnHand && (handLen <= 0 || (ownDraw > 0 && handLen >= ownDraw))) return true
 
     // ソウルコアを置くと自身が消滅する払い方は、得かどうかを読めないので使わない（ルール上は発揮できる。SOULCORE.md §1）
     const soul = view.players[me].soulCore
     const carrier = soul?.zone === "instance" ? battlers(view.players[me]).find((b) => b.instanceId === soul.instanceId) : undefined
     if (carrier && carrier.cores - 1 < instMinLevelCores(carrier) && anyNode(act, (x) => x.type === "pay" && x.cost.type === "moveSoulCore")) return true
+
     let mutualHarm = false
     anyNode(act, (x) => {
         if (x.type === "mutualDestroyChoice" || (x.type === "destroy" && x.side === "both")) {
@@ -225,6 +291,10 @@ function scoreOptionChoice(view: GameView, me: PlayerId, choice: PendingChoice, 
     const opp = opponentOf(me)
     const theirs = view.players[opp]
 
+    if (choice.burstThenPay !== undefined && choice.action) {
+        if (isActionWastedInContext(view, me, [choice.action], undefined, true)) return 10
+    }
+
     if (choice.confirm) {
         return confirmIsSelfHarmful(view, me, choice) ? 10 : 80
     }
@@ -241,8 +311,8 @@ function scoreOptionChoice(view: GameView, me: PlayerId, choice: PendingChoice, 
         const modes = act.modes as { label: string; actions: EffectAction[] }[]
         const mode = modes.find((m) => m.label === option) ?? modes[index]
         if (mode) {
-            if (!actionHasValidTargets(view, me, mode.actions)) return 15
-            return 60 - Math.max(0, index)
+            if (!actionHasValidTargets(view, me, mode.actions)) return 12
+            return scoreActionModeForBoard(view, me, mode.actions, undefined, true) - Math.max(0, index) * 0.1
         }
     }
 
@@ -267,7 +337,11 @@ export function scoreSmartChoice(view: GameView, me: PlayerId, action: GameActio
 
     if (action.instanceId !== undefined) return scoreTargetChoice(view, me, choice, action.instanceId)
     if (action.option !== undefined) return scoreOptionChoice(view, me, choice, action.option)
-    if (action.cardIndex !== undefined) return scoreCardChoice(view, me, choice, action.cardIndex)
+    if (action.cardIndex !== undefined) return scoreCardChoice(view, me, choice, cardIndexOf(action))
 
     return choice.optional ? 20 : 10
+}
+
+function cardIndexOf(action: GameAction): number {
+    return action.type === "resolveChoice" && action.cardIndex !== undefined ? action.cardIndex : 0
 }

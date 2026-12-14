@@ -4,6 +4,7 @@ import type {
     AuraCounter,
     AuraDef,
     CardInstance,
+    Color,
     EffectAction,
     GameView,
     PlayerId,
@@ -11,11 +12,13 @@ import type {
 } from "../type"
 import { getCard } from "../logic/GameState"
 import { blockPayCost, blockRequiredCount, blockReserveToTrashCount, canBlock } from "../../../shared/block"
+import { effectiveCost, magicEffectiveColors } from "../../../shared/cost"
 import {
     activeConstraints,
     auraAmount,
     auraAppliesTo,
     battlers,
+    boardResistanceAgainst,
     bravesOf,
     checkAuraCondition,
     combinedBraveColorsOk,
@@ -27,15 +30,21 @@ import {
     effectActiveAtLevel,
     effectiveBp,
     fieldCandidates,
+    hasBounceImmunity,
+    hasDestroyImmunity,
     hostKindOf,
     instanceSymbolCount,
     instAllCosts,
+    instBaseCost,
     instEffectsSuppressed,
     instIsCombined,
     instLevels,
     instMinLevelCores,
     isBpBuffSuppressed,
+    isExhaustImmuneOnBoard,
+    isMagicCard,
     isVirtualSource,
+    magicEffectsOf,
     matchesTarget,
     nexusEffectsDisabledFor,
     nexusEffectsStopped,
@@ -46,6 +55,8 @@ import {
 } from "../../../shared/rules"
 import { combinedBraveEntryOk } from "../../../shared/rules/level"
 import { combinedGateOk, entryActive } from "../../../shared/rules/effectStop"
+import { isTrashWaiting } from "../../../shared/rules/waiting"
+import { tagsOfAction } from "./moveTags"
 import type { AiMove } from "./legalMoves"
 
 export const otherPlayer = (pid: PlayerId): PlayerId => (pid === "p1" ? "p2" : "p1")
@@ -622,7 +633,142 @@ export function canWinCombatAgainstBlockers(
     return effectiveBlockers.every((b) => myBp > combatBp(view, opp, b, "blocker"))
 }
 
-// ---- (C) 攻防の計画 ----
+// ---- (C) 手札フラッシュの攻防補助解析と戦術計画 ----
+
+type FlashOffenseOption = {
+    cost: number
+    clearIds: Set<string>
+    clearCount: number
+    refreshIds: Set<string>
+    refreshCount: number
+}
+
+function flattenActiveFlashLeaves(view: GameView, me: PlayerId, actions: EffectAction[], out: Record<string, any>[] = []): Record<string, any>[] {
+    for (const a of actions) {
+        const x = a as Record<string, any>
+        if (x.type === "sequence" || x.type === "simultaneous") {
+            if (Array.isArray(x.actions)) flattenActiveFlashLeaves(view, me, x.actions, out)
+        } else if (x.type === "if") {
+            const c = x.cond as Record<string, any> | undefined
+            if (c?.count && typeof c.count.ownColorSymbols === "string" && typeof c.atLeast === "number") {
+                if (countSymbols(view.players[me], [c.count.ownColorSymbols as Color]) >= c.atLeast) {
+                    flattenActiveFlashLeaves(view, me, [x.then], out)
+                } else if (x.else) {
+                    flattenActiveFlashLeaves(view, me, [x.else], out)
+                }
+            } else if (!c?.last && !c?.lastMoved && !c?.lastDestroyed && !c?.paidWithSoulCore) {
+                flattenActiveFlashLeaves(view, me, [x.then], out)
+            }
+        } else if (x.type === "pay") {
+            flattenActiveFlashLeaves(view, me, [x.then], out)
+        } else {
+            out.push(x)
+        }
+    }
+    return out
+}
+
+function analyzeHandFlashSupport(view: GameView, me: PlayerId): { maxReserveBpBonus: number; offenseOptions: FlashOffenseOption[] } {
+    const opp = otherPlayer(me)
+    const mine = view.players[me]
+    const theirs = view.players[opp]
+    const payable = defenderCoreBudgets(view, me).totalPayable
+    const reservePool = mine.reserve + mine.field.nexuses.reduce((s, n) => s + n.cores, 0)
+    const entries: { cardId: string; fromHand: boolean }[] = [
+        ...(mine.hand ?? []).map((cardId) => ({ cardId, fromHand: true })),
+        ...mine.tegamoto.map((cardId) => ({ cardId, fromHand: false })),
+    ]
+
+    let maxReserveBpBonus = 0
+    const offenseOptions: FlashOffenseOption[] = []
+    const seen = new Set<string>()
+
+    for (const { cardId, fromHand } of entries) {
+        const key = `${cardId}:${String(fromHand)}`
+        if (seen.has(key)) continue
+        seen.add(key)
+
+        const card = getCard(cardId)
+        if (!isMagicCard(card, fromHand ? "hand" : "tegamoto", view, me)) continue
+        const fl = magicEffectsOf(card, view, me).filter((e) => e.timing === "flash")
+        if (fl.length === 0) continue
+
+        const cost = effectiveCost(view, me, card, false, [], false, fromHand, false, undefined, undefined, true)
+        if (cost > payable) continue
+
+        const actions = fl.map((e) => e.action)
+        const tags = tagsOfAction(actions)
+        if (tags.bpPlus > 0 && cost <= reservePool) {
+            maxReserveBpBonus = Math.max(maxReserveBpBonus, tags.bpPlus)
+        }
+
+        const leaves = flattenActiveFlashLeaves(view, me, actions)
+        const locksAttack = leaves.some(
+            (x) =>
+                x.type === "timedEffect" &&
+                (x.target === "lastTargets" || x.side === "own") &&
+                Array.isArray(x.content) &&
+                x.content.some((c: Record<string, any>) => c.type === "cantAttack"),
+        )
+
+        const srcColors = magicEffectiveColors(view, me, card)
+        const clearIds = new Set<string>()
+        let clearCount = 0
+        const refreshIds = new Set<string>()
+        let refreshCount = 0
+
+        for (const x of leaves) {
+            if ((x.type === "exhaust" || x.type === "heavyExhaust" || x.type === "destroy" || x.type === "return") && x.side !== "own" && x.target !== "self" && x.nexus !== "only" && !x.nexusOnly && !x.asCost) {
+                const op = x.type === "destroy" ? "destroy" : x.type === "return" ? "bounce" : "exhaust"
+                const scope: "targeted" | "area" = x.all === true ? "area" : "targeted"
+                const bounceTo = x.to === "deckTop" || x.to === "deckBottom" ? "deck" : "hand"
+                const cands = fieldCandidates(theirs, x.filter as { kinds?: ("spirit" | "ultimate")[] } | undefined).filter((t) => {
+                    if (isTrashWaiting(t)) return false
+                    if (op === "exhaust" && (x.type === "heavyExhaust" ? t.heavyRested : t.isRested)) return false
+                    if (boardResistanceAgainst(view, opp, t, { op, scope, actorPid: me, sourceType: "magic", sourceColors: srcColors }) !== null) return false
+                    if (op === "destroy" && hasDestroyImmunity(view, opp, t, "magic")) return false
+                    if (op === "bounce" && hasBounceImmunity(view, opp, t, "magic", bounceTo)) return false
+                    if (op === "exhaust" && isExhaustImmuneOnBoard(view, opp, t, "magic")) return false
+                    if (x.budget && typeof x.budget.amount === "number" && x.budget.counter === undefined) {
+                        if (x.budget.by === "bp" && effectiveBp(view, opp, t) > x.budget.amount) return false
+                        if (x.budget.by === "cost" && instBaseCost(t) > x.budget.amount) return false
+                    }
+                    try {
+                        return matchesTarget(view, opp, t, x.filter as ResolvedTargetFilter | undefined)
+                    } catch {
+                        return false
+                    }
+                })
+                if (cands.length > 0) {
+                    for (const c of cands) clearIds.add(c.instanceId)
+                    const add = x.all === true || x.count === "any" ? cands.length : typeof x.count === "number" ? x.count : 1
+                    clearCount += Math.min(cands.length, add)
+                }
+            } else if (x.type === "refresh" && x.target !== "self" && !locksAttack) {
+                const cands = fieldCandidates(mine, x.filter as { kinds?: ("spirit" | "ultimate")[] } | undefined).filter((s) => {
+                    if (isTrashWaiting(s)) return false
+                    if (refreshBlockedByRule(view, me, s, { by: "effect", sourceType: "magic" })) return false
+                    try {
+                        return matchesTarget(view, me, s, x.filter as ResolvedTargetFilter | undefined)
+                    } catch {
+                        return false
+                    }
+                })
+                if (cands.length > 0) {
+                    for (const c of cands) refreshIds.add(c.instanceId)
+                    const add = x.all === true ? cands.length : typeof x.count === "number" ? x.count : 1
+                    refreshCount += Math.min(cands.length, add)
+                }
+            }
+        }
+
+        if (clearCount > 0 || refreshCount > 0) {
+            offenseOptions.push({ cost, clearIds, clearCount, refreshIds, refreshCount })
+        }
+    }
+
+    return { maxReserveBpBonus, offenseOptions }
+}
 
 export type TacticalAttackPlan = {
     lethal: boolean
@@ -639,8 +785,43 @@ export function planTacticalAttacks(view: GameView, me: PlayerId, attackerIds: s
         .filter((s): s is CardInstance => s !== undefined)
 
     const currentDmg = computeGuaranteedDamage(view, me, attackers, opp, battlers(theirs))
-    const lethal = currentDmg.guaranteedDamage >= theirs.life || currentDmg.millLethal
-    if (lethal) {
+    const directLethal = currentDmg.guaranteedDamage >= theirs.life || currentDmg.millLethal
+    const flashSupport = !directLethal && attackers.length > 0 ? analyzeHandFlashSupport(view, me) : { maxReserveBpBonus: 0, offenseOptions: [] }
+    const reserveAndNexusPool = mine.reserve + mine.field.nexuses.reduce((s, n) => s + n.cores, 0)
+
+    // 手札のフラッシュ（ストームアタック・疲労・除去・回復）をアタック宣言後フラッシュで撃てば今ターン確定リーサルに届くか
+    let flashLethal = false
+    if (!directLethal && flashSupport.offenseOptions.length > 0) {
+        const oppBlockersSorted = [...battlers(theirs)].sort((a, b) => combatBp(view, opp, b, "blocker") - combatBp(view, opp, a, "blocker"))
+        const myAttackersBySym = [...attackers].sort((a, b) => instanceSymbolCount(b) - instanceSymbolCount(a))
+        for (const opt of flashSupport.offenseOptions) {
+            if (opt.cost > reserveAndNexusPool) continue
+            let remClear = opt.clearCount
+            const simBlockers = oppBlockersSorted.filter((b) => {
+                if (remClear > 0 && opt.clearIds.has(b.instanceId)) {
+                    remClear--
+                    return false
+                }
+                return true
+            })
+            const extraRefreshed: CardInstance[] = []
+            let remRef = opt.refreshCount
+            for (const a of myAttackersBySym) {
+                if (remRef <= 0) break
+                if (opt.refreshIds.has(a.instanceId) && instanceSymbolCount(a) > 0) {
+                    extraRefreshed.push(a)
+                    remRef--
+                }
+            }
+            const simDmg = computeGuaranteedDamage(view, me, [...attackers, ...extraRefreshed], opp, simBlockers)
+            if (simDmg.guaranteedDamage >= theirs.life || simDmg.millLethal) {
+                flashLethal = true
+                break
+            }
+        }
+    }
+
+    if (directLethal || flashLethal) {
         const deckMillBlocked = deckMillBlockedByRule(view, opp, true)
         const allowed = new Set(
             attackers
@@ -656,12 +837,11 @@ export function planTacticalAttacks(view: GameView, me: PlayerId, attackerIds: s
         return { lethal: true, desperate: false, allowed }
     }
 
-    // 次の相手ターンのアタッカー群（重疲労以外は回復する＋追加召喚見込み）
+    // 次の相手ターンのアタッカー群（重疲労以外は回復する＋このターンのアタックで相手に渡すライフコアに応じた追加召喚見込み）
     const oppReadyAttackers = battlers(theirs)
         .filter((s) => !s.heavyRested)
         .map((s) => ({ ...s, isRested: false }))
-    const byCores = Math.floor((theirs.reserve + theirs.trashCores + 1 + currentDmg.guaranteedDamage) / 3)
-    const extraCount = Math.min(Math.max(2, byCores), theirs.handCount ?? theirs.hand?.length ?? 0)
+    const oppHand = theirs.handCount ?? theirs.hand?.length ?? 0
 
     // 自分が1体もアタックせず現在の守り手を残しても相手の場の実在バトラーだけで削り切られるなら全員突撃
     const staticDefense = computeGuaranteedDamage(view, opp, oppReadyAttackers, me, battlers(mine))
@@ -688,19 +868,101 @@ export function planTacticalAttacks(view: GameView, me: PlayerId, attackerIds: s
 
     for (const a of sorted) {
         if (instanceSymbolCount(a) <= 0 || a.lifeDamageNegatedFor === opp) continue
-        if (!canWinCombatAgainstBlockers(view, me, a)) continue
 
-        // allowed + a がアタックして疲労した後の残り自軍ブロッカー群で相手次ターンを防げるか
+        let winsOrFlashClears = canWinCombatAgainstBlockers(view, me, a)
+        let refreshedByCompoundSpell = false
+        if (!winsOrFlashClears && allowed.size === 0) {
+            const myBp = combatBp(view, me, a, "attacker")
+            const losingBlockers = battlers(theirs).filter(
+                (b) => canBlock(view, opp, b, me, a) === null && combatBp(view, opp, b, "blocker") >= myBp,
+            )
+            // ストームアタック・ブリッツオーダー等の「相手干渉＋味方回復」複合フラッシュをメインから温存している場合は、アタック宣言からフラッシュで打開する
+            const canCompoundBreak = flashSupport.offenseOptions.some(
+                (opt) =>
+                    opt.cost <= reserveAndNexusPool &&
+                    opt.clearCount >= losingBlockers.length &&
+                    opt.refreshCount >= 1 &&
+                    opt.refreshIds.has(a.instanceId) &&
+                    losingBlockers.every((b) => opt.clearIds.has(b.instanceId)),
+            )
+            const canPureClearBreak = flashSupport.offenseOptions.some(
+                (opt) =>
+                    opt.cost <= reserveAndNexusPool &&
+                    opt.clearCount >= losingBlockers.length &&
+                    losingBlockers.every((b) => opt.clearIds.has(b.instanceId)),
+            )
+            if (canCompoundBreak || canPureClearBreak) {
+                winsOrFlashClears = true
+                refreshedByCompoundSpell = canCompoundBreak
+            }
+        }
+        if (!winsOrFlashClears) continue
+
+        // allowed + a がアタックして相手にライフコアを渡した後の、相手次ターン展開力＋打点を防ぎ切れるか
         const nextAllowed = new Set(allowed)
         nextAllowed.add(a.instanceId)
+        const fedCores = attackers
+            .filter((x) => nextAllowed.has(x.instanceId) && x.lifeDamageNegatedFor !== opp)
+            .reduce((sum, x) => sum + instanceSymbolCount(x), 0)
+        const byCores = Math.floor((theirs.reserve + theirs.trashCores + 1 + fedCores) / 3)
+        const extraCount = Math.min(Math.max(2, byCores), oppHand)
+
         const remainingBlockers = battlers(mine).map((s) => {
             if (!nextAllowed.has(s.instanceId)) return s
-            if (refreshesAfterAttack.has(s.instanceId)) return { ...s, isRested: false }
+            if (refreshesAfterAttack.has(s.instanceId) || (refreshedByCompoundSpell && s.instanceId === a.instanceId)) {
+                return { ...s, isRested: false }
+            }
             return { ...s, isRested: true }
         })
         const oppNextDmg = computeGuaranteedDamage(view, opp, oppReadyAttackers, me, remainingBlockers, extraCount)
         if (oppNextDmg.guaranteedDamage < mine.life) {
             allowed.add(a.instanceId)
+        }
+    }
+
+    // 横展開の頭数優位による中盤以降の膠着打破：相手の大型ブロッカー少数（1〜2体）だけで自軍4体以上が全員立ち止まっている場合、
+    // 相手次ターンを耐える守り手を確実に残した上で軽量個体を含む余剰打点を送り出し、相手に「ライフか盤面か」の選択を迫る
+    if (allowed.size === 0 && view.turn >= 6 && attackers.length >= 4) {
+        const hitting = attackers.filter((a) => instanceSymbolCount(a) > 0 && a.lifeDamageNegatedFor !== opp)
+        const oppWalls = battlers(theirs).filter((b) =>
+            hitting.some((a) => canBlock(view, opp, b, me, a) === null),
+        )
+        const wallCount = oppWalls.length
+        const cheapFodderCount = hitting.filter(
+            (a) => !hasContinuousSupportEffect(a) && !instIsCombined(a) && getCard(a.cardId).type !== "ultimate" && getCard(a.cardId).cost <= 4,
+        ).length
+        if (wallCount >= 1 && wallCount <= 2 && cheapFodderCount >= wallCount && hitting.length >= wallCount + 3) {
+            const expendableSorted = [...hitting].sort((a, b) => {
+                const sysDiff = Number(hasContinuousSupportEffect(a)) - Number(hasContinuousSupportEffect(b))
+                if (sysDiff !== 0) return sysDiff
+                const ultDiff = Number(getCard(a.cardId).type === "ultimate") - Number(getCard(b.cardId).type === "ultimate")
+                if (ultDiff !== 0) return ultDiff
+                const combDiff = Number(instIsCombined(a)) - Number(instIsCombined(b))
+                if (combDiff !== 0) return combDiff
+                return getCard(a.cardId).cost - getCard(b.cardId).cost || combatBp(view, me, a, "attacker") - combatBp(view, me, b, "attacker")
+            })
+            const wave = new Set<string>()
+            for (const cand of expendableSorted) {
+                if ((hasContinuousSupportEffect(cand) || getCard(cand.cardId).type === "ultimate") && wave.size < wallCount) continue
+                const nextWave = new Set(wave)
+                nextWave.add(cand.instanceId)
+                const fedCores = Math.max(
+                    0,
+                    hitting
+                        .filter((x) => nextWave.has(x.instanceId))
+                        .reduce((sum, x) => sum + instanceSymbolCount(x), 0) - wallCount,
+                )
+                const byCores = Math.floor((theirs.reserve + theirs.trashCores + 1 + fedCores) / 3)
+                const extraCount = Math.min(Math.max(2, byCores), oppHand)
+                const uprightKeepers = battlers(mine).filter((s) => !nextWave.has(s.instanceId))
+                const oppNextDmg = computeGuaranteedDamage(view, opp, oppReadyAttackers, me, uprightKeepers, extraCount)
+                if (oppNextDmg.guaranteedDamage < mine.life) {
+                    wave.add(cand.instanceId)
+                }
+            }
+            if (wave.size >= wallCount + 2) {
+                for (const id of wave) allowed.add(id)
+            }
         }
     }
 
@@ -777,18 +1039,39 @@ export function pickTacticalBlock(view: GameView, me: PlayerId, moves: AiMove[])
         return sortedChomp[0]!.move
     }
 
-    // 2. ライフで受けた場合の残り打点計算
+    // 2. ライフで受けた場合の残り打点計算（現在のアタッカー自身がアタック時回復済みまたは【強襲】を残している場合も後続打点に含める）
     const attackerDamage = attacker.lifeDamageNegatedFor === me ? 0 : instanceSymbolCount(attacker)
     const remLife = mine.life - attackerDamage
     const restAttackers = battlers(theirs).filter((s) => !s.isRested && s.instanceId !== attacker.instanceId)
+    const oppUnrestedNexuses = theirs.field.nexuses.filter((n) => !n.isRested).length
+    const attackerUsedKyoshu = attacker.kyoshuUsed?.turn === view.turn ? attacker.kyoshuUsed.count : 0
+    const attackerCanKyoshuAgain =
+        spiritHasKeywordOrLabel(view, opp, attacker, "kyoshu") &&
+        oppUnrestedNexuses > 0 &&
+        kyoshuLimitOnView(view, opp, attacker) > attackerUsedKyoshu
+    if (!attacker.isRested || attackerCanKyoshuAgain) {
+        restAttackers.push({ ...attacker, isRested: false })
+    }
     const restDmg = computeGuaranteedDamage(view, opp, restAttackers, me, battlers(mine))
+
+    // 手札のフラッシュ BP+ でブロック後に逆転返り討ちできる場合、相手主力アタッカーに対してはブロックから入ってフラッシュで討ち取る
+    const oppIsBigFinisher =
+        instanceSymbolCount(attacker) >= 2 ||
+        instIsCombined(attacker) ||
+        getCard(attacker.cardId).type === "ultimate" ||
+        getCard(attacker.cardId).cost >= 6
+    if (oppIsBigFinisher || remLife <= restDmg.guaranteedDamage + 1) {
+        const { maxReserveBpBonus } = analyzeHandFlashSupport(view, me)
+        if (maxReserveBpBonus > 0) {
+            const trickWin = blockEntries
+                .filter((e) => e.bp <= attackerBp && e.bp + maxReserveBpBonus > attackerBp)
+                .sort((a, b) => blockerUtilityScore(view, me, b.inst, b.bp, "win") - blockerUtilityScore(view, me, a.inst, a.bp, "win"))
+            if (trickWin.length > 0) return trickWin[0]!.move
+        }
+    }
 
     if (remLife > restDmg.guaranteedDamage) {
         // 例外（有利な相打ちトレード）：相手フィニッシャーと単体1シンボルの非システム個体が相打ちならブロック
-        const oppIsBigFinisher =
-            instanceSymbolCount(attacker) >= 2 ||
-            instIsCombined(attacker) ||
-            getCard(attacker.cardId).type === "ultimate"
         if (mine.life >= 3 && oppIsBigFinisher) {
             const goodTrade = blockEntries
                 .filter(
