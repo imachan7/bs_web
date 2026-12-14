@@ -4,15 +4,17 @@ import { selfHasSoulCore } from "../../../../shared/rules/soulCore"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
 import { countEffectCounter, fireFieldEventTriggers } from "../EffectModules"
 import { bpWatched } from "../stepTriggers"
-import type { CardInstance, Color, SymbolMark, GameState, PlayerId, ResolvedTargetFilter, TimedRecord, PlayerRuleDef } from "../../type"
+import type { CardInstance, Color, SymbolMark, GameState, PlayerId, ResolvedTargetFilter, TimedContent, TimedRecord, PlayerRuleDef } from "../../type"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, rawLevel } from "../GameState"
 import { ownFieldSymbolColors } from "../../../../shared/cost"
-import { combinedGateOk, effectActiveOnBoard, entryActive } from "../../../../shared/rules/effectStop"
+import { combinedGateOk, effectActiveOnBoard, entryActive, whileEntryHolds } from "../../../../shared/rules/effectStop"
 import { continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
 import { matchesPick } from "../actions/revealAction"
 import {
+    checkAuraCondition,
+    countSymbols,
     effectActiveOn,
     effectiveBp,
     effectSources,
@@ -126,7 +128,7 @@ function applyTimedCopies(state: GameState): void {
             if (c.type === "cost" && c.setTo !== undefined) inst.timedCostSetTo = c.setTo
             else if (c.type === "cost") inst.timedCostDelta = (inst.timedCostDelta ?? 0) + c.amount
             if (c.type === "levelCostUp") inst.levelCostBonusContinuous = (inst.levelCostBonusContinuous ?? 0) + c.amount
-            if (c.type === "symbolSet") inst.timedSymbolsOverride = new Array<Color>(c.count).fill(c.color ?? onlyColors(getCard(inst.cardId).symbol)[0]!)
+            // symbolSet は継続効果のシンボル増減・固定と合体ブレイヴを載せた後（applyTimedSymbolSets）で適用する（BS32-069-2）
         }
     }
     // 1体に掛けた記録を写す。BP+ は一定量だけ（「すべて」と「1体につき」の量は effectiveBp が読むたびに数え直す＝timedRuleBp）
@@ -932,48 +934,8 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     }
                     continue
                 }
-                if (effect.kind === "bpAs") {
-                    // 継続的な「BPを◯として扱う」（levelAsのBP版。器Q。BS13-X011）
-                    if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
-                    if (effect.target === "allUltimates") {
-                        // お互いのアルティメットすべて（BS30-X03-2）。相手側は【装甲】等の判定を通す
-                        for (const targetPid of [pid, opponentOf(pid)] as PlayerId[]) {
-                            for (const ult of state.players[targetPid].field.ultimates) {
-                                if (!continuousEffectReaches(state, targetPid, ult, { pid, type: getCard(source.cardId).type, colors: instColors(source), instanceId: source.instanceId })) continue
-                                noteCoverage(effect, "bpAs")
-                                ult.bpAsContinuous = { amount: effect.amount, ...(effect.targetLevels ? { levels: [...effect.targetLevels] } : {}) }
-                            }
-                        }
-                        continue
-                    }
-                    if (!effect.familyFilter) continue
-                    for (const spirit of player.field.spirits) {
-                        if (!matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
-                        noteCoverage(effect, "bpAs")
-                        spirit.bpAsContinuous = { amount: effect.amount, ...(effect.targetLevels ? { levels: [...effect.targetLevels] } : {}) }
-                    }
-                    continue
-                }
-                if (effect.kind === "bpEqualizeFamily") {
-                    // 器BS16：他の同系統スピリットのLv別BPを、発生源自身の**現在の実効BP**と同じとして
-                    // 扱う（全面上書き。対象側のBP+は加算されない）。BS16-009百地ダイル
-                    if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
-                    if (effect.phaseTurn) {
-                        if (state.phase !== effect.phaseTurn.phase) continue
-                        if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
-                        if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
-                    }
-                    const sourceBp = effectiveBp(state, pid, source)
-                    for (const spirit of player.field.spirits) {
-                        if (spirit.instanceId === source.instanceId) continue
-                        if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
-                        if (effect.nameContains) {
-                            const name = getCard(spirit.cardId).name
-                            if (!name.includes(effect.nameContains) || name === getCard(source.cardId).name) continue
-                        }
-                        noteCoverage(effect, "bpEqualizeFamily")
-                        spirit.bpEqualizeContinuous = sourceBp
-                    }
+                if (effect.kind === "bpAs" || effect.kind === "bpEqualizeFamily") {
+                    // シンボル固定（applyTimedSymbolSets）の後にまとめて適用する（BS32-XX02-3 が0化後のシンボル数を読むため）
                     continue
                 }
                 if (effect.kind !== "levelAs") continue
@@ -1225,6 +1187,12 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             }
         }
     }
+    // 期間つき symbolSet（1体指定・全体ルールの両方）を記録順に適用する（BS32-069-2）。
+    // 継続効果のシンボル増減・固定と合体ブレイヴが載った後で評価するため、継続効果で増えた分も含めて
+    // minSymbols を照合でき、後から掛けた symbolSet が先に掛けたものを上書きする
+    applyTimedSymbolSets(state)
+    // bpAs・bpEqualizeFamily は symbolSet 後のシンボル数で条件を判定する（BS32-XX02-3）
+    applyBpAsOverrides(state)
     // クロスシザースのネクサス⇔コア数リンク（coresLinkedTo）を同期する。
     // リンク元スピリットが消えていれば両フィールドをクリアする
     for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -1279,6 +1247,107 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             const braves = bravesOf(player, host)
             if (braves.length === 0) continue
             host.braveComposite = braveCompositeOf(state, pid, braves, host)
+        }
+    }
+}
+
+// 期間つき symbolSet（1体指定・全体ルール）を記録順に適用する（BS32-069-2）。
+// 継続効果（symbolAddGrant / symbolFix / braveStatsAs）と合体ブレイヴを反映した後に評価することで、
+// 「この効果が無いときのシンボル数」に継続効果の増減も含めつつ、後から掛けた symbolSet が勝つ規則を保つ
+function applyTimedSymbolSets(state: GameState): void {
+    const entries: { pid: PlayerId; inst: CardInstance; isBattler: boolean }[] = []
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const field = state.players[pid].field
+        for (const inst of battlers(state.players[pid])) entries.push({ pid, inst, isBattler: true })
+        for (const inst of [...field.nexuses, ...field.combinedBraves]) entries.push({ pid, inst, isBattler: false })
+    }
+    for (const r of state.timedEffects) {
+        const sets = r.content.filter((c): c is Extract<TimedContent, { type: "symbolSet" }> => c.type === "symbolSet")
+        if (sets.length === 0) continue
+        if (!whileEntryHolds(state, r)) continue
+        if (r.whileCondition !== undefined && !checkAuraCondition(state, r.ownerPid, r.whileCondition)) continue
+        const t = r.target
+        for (const { pid, inst, isBattler } of entries) {
+            const matched =
+                t.kind === "instance"
+                    ? t.instanceId === inst.instanceId
+                    : t.kind === "braveHost"
+                      ? bravesOf(state.players[pid], inst).some((b) => b.instanceId === t.braveInstanceId)
+                      : t.kind === "rule" &&
+                        isBattler &&
+                        (t.pid === undefined || t.pid === pid) &&
+                        matchesTarget(state, pid, inst, t.filter, t.selfInstanceId) &&
+                        continuousEffectReaches(state, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors })
+            if (!matched) continue
+            for (const c of sets) {
+                inst.timedSymbolsOverride = c.count === 0 ? [] : new Array<Color>(c.count).fill(c.color ?? onlyColors(getCard(inst.cardId).symbol)[0]!)
+            }
+        }
+    }
+}
+
+// 継続的な「BPを◯として扱う」（bpAs）と「他スピリットと同じBP扱い」（bpEqualizeFamily）。
+// applyTimedSymbolSets の後に実行し、シンボル0化後のシンボル数で condition を判定する（BS32-XX02-3）
+function applyBpAsOverrides(state: GameState): void {
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const player = state.players[pid]
+        for (const source of effectSources(state, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of getCard(source.cardId).effects) {
+                if (effect.kind !== "bpAs") continue
+                if (!entryActive(state, pid, source, effect, level)) continue
+                if (effect.condition?.ownSymbolCountAtLeast !== undefined) {
+                    const { color, count } = effect.condition.ownSymbolCountAtLeast
+                    if (countSymbols(player, [color]) < count) continue
+                }
+                if (effect.target === "opponentBattlers") {
+                    const oppPid = opponentOf(pid)
+                    for (const inst of battlers(state.players[oppPid])) {
+                        if (!continuousEffectReaches(state, oppPid, inst, { pid, type: getCard(source.cardId).type, colors: instColors(source), instanceId: source.instanceId })) continue
+                        noteCoverage(effect, "bpAs")
+                        inst.bpAsContinuous = { amount: effect.amount, ...(effect.targetLevels ? { levels: [...effect.targetLevels] } : {}) }
+                    }
+                    continue
+                }
+                if (effect.target === "allUltimates") {
+                    // お互いのアルティメットすべて（BS30-X03-2）。相手側は【装甲】等の判定を通す
+                    for (const targetPid of [pid, opponentOf(pid)] as PlayerId[]) {
+                        for (const ult of state.players[targetPid].field.ultimates) {
+                            if (!continuousEffectReaches(state, targetPid, ult, { pid, type: getCard(source.cardId).type, colors: instColors(source), instanceId: source.instanceId })) continue
+                            noteCoverage(effect, "bpAs")
+                            ult.bpAsContinuous = { amount: effect.amount, ...(effect.targetLevels ? { levels: [...effect.targetLevels] } : {}) }
+                        }
+                    }
+                    continue
+                }
+                if (!effect.familyFilter) continue
+                for (const spirit of player.field.spirits) {
+                    if (!matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
+                    noteCoverage(effect, "bpAs")
+                    spirit.bpAsContinuous = { amount: effect.amount, ...(effect.targetLevels ? { levels: [...effect.targetLevels] } : {}) }
+                }
+            }
+        }
+    }
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const player = state.players[pid]
+        for (const source of effectSources(state, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of getCard(source.cardId).effects) {
+                if (effect.kind !== "bpEqualizeFamily") continue
+                if (!entryActive(state, pid, source, effect, level)) continue
+                const sourceBp = effectiveBp(state, pid, source)
+                for (const spirit of player.field.spirits) {
+                    if (spirit.instanceId === source.instanceId) continue
+                    if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
+                    if (effect.nameContains) {
+                        const name = getCard(spirit.cardId).name
+                        if (!name.includes(effect.nameContains) || name === getCard(source.cardId).name) continue
+                    }
+                    noteCoverage(effect, "bpEqualizeFamily")
+                    spirit.bpEqualizeContinuous = sourceBp
+                }
+            }
         }
     }
 }

@@ -1095,6 +1095,37 @@ function placeSymbolLossRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], a
     log(state, `${sourceName}：色「${COLOR_LABELS[color]}」を指定した。${action.duration === "step" ? "このステップ" : "このターン"}の間、${who}スピリットすべてはそのシンボル1つを失う。`)
 }
 
+// 「このターンの間、〜のスピリット/アルティメットすべてのシンボルを◯にする」（BS32-069-2）。
+// 解決後に場に出た個体にも効くようルール記録で置き、付け替え時はその1体だけの記録にする
+function placeSymbolSetRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect, filter: ResolvedTargetFilter): void {
+    const { state, owner, opp, self, sourceName } = ctx
+    const content = action.content.find((c): c is Extract<Content, { type: "symbolSet" }> => c.type === "symbolSet")
+    if (!content) return
+    const pid = rulePid(ctx, action.side)
+    const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId), filter))
+    const settled = settleList(ctx, action, now, attemptOf(ctx, "other", "area"))
+    if (settled === null) return
+    const symUntil = action.duration === "battle" ? "battle" : action.duration === "step" ? "step" : "turn"
+    const span = symUntil === "battle" ? "このバトル" : symUntil === "step" ? "このステップ" : "このターン"
+    if (redirectedTargetId(ctx, action) !== undefined) {
+        const to = settled[0]
+        if (to) {
+            recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: to.instanceId }, until: symUntil, ownerPid: owner })
+            log(state, `${getCard(to.cardId).name}は、${span}の間シンボルを${content.color ? COLOR_LABELS[content.color] : ""}${content.count}つとして扱う。`)
+        }
+        return
+    }
+    recordFrom(ctx, {
+        content: [content],
+        target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
+        until: symUntil,
+        ownerPid: owner,
+    })
+    const who = pid === undefined ? "お互いの" : `${state.players[pid].name}の`
+    const kindLabel = filter.kinds?.includes("ultimate") ? "スピリット／アルティメットすべて" : "スピリットすべて"
+    log(state, `${sourceName}：${span}の間、条件に合う${who}${kindLabel}のシンボルを${content.color ? COLOR_LABELS[content.color] : ""}${content.count}にする。`)
+}
+
 // アタック時⇔ブロック時の効果の付け替え。「すべて」は置き場が判定のたびに見られるので後から出たスピリットにも効く
 function placeTriggerSwap(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
@@ -1268,6 +1299,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return
         if (action.all && action.content.some((c) => c.type === "symbolLoss")) placeSymbolLossRule(ctx, action, filter)
+        else if (action.all && action.content.some((c) => c.type === "symbolSet")) placeSymbolSetRule(ctx, action, filter)
         else if (action.all && action.content.some((c) => c.type === "symbolAdd" || c.type === "cost")) placeRule(ctx, action, filter) // cost の all（LM14-06「自分のアルティメットすべてをコスト6として扱う」）もルール記録。読み側は timedCostSetTo
         else placeSymbolOrCost(ctx, action, filter)
         return

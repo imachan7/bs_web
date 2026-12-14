@@ -177,7 +177,7 @@ function afterLifeDamage(state: GameState, attackerPid: PlayerId, attacker: Card
 
     let lifeTriggers = false
     if (defender.life <= 0) {
-        if (settleLifeZero(state, defenderPid) === "saved") lifeTriggers = true
+        if (settleLifeZero(state, defenderPid) !== "lost" && dealt > 0 && !state.winner) lifeTriggers = true
     } else if (dealt > 0) {
         lifeTriggers = true
     }

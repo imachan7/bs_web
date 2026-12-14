@@ -388,6 +388,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 ? { lifeReduced: 2 }
                 : event === "opponentSpiritExhaustedByOwnSpiritEffect"
                 ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
+                : entry["refreshSourceTypeFilter"] !== undefined
+                ? { refreshSourceType: ((entry["refreshSourceTypeFilter"] as string[])[0] ?? "spirit") as never }
                 // causedByOwnEffect（自分の効果で疲労したとき。BS32-XX01-2）は、自分のスピリットの効果を原因に渡す
                 : entry["causedByOwnEffect"] !== undefined
                   ? { causePid: "p1" as PlayerId, causeType: "spirit" as never }

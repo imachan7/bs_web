@@ -302,17 +302,8 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             `${sourceName}：${player.name}のライフからコア${dealt}個を${action.dest === "trash" ? "トラッシュ" : action.dest === "void" ? "ボイド" : "リザーブ"}に置いた。（残りライフ${player.life}）`,
         )
         if (dealt > 0) emitEvent(state, { type: "lifeDamage", pid: opp, amount: dealt })
-        if (player.life <= 0 && !state.winner) {
-            if (settleLifeZero(state, opp) === "saved") {
-                // ownLifeLost と同じ扱い（#885 A）：効果の中なら誘発を出口まで遅らせる。
-                // バーストは ownLifeLost 側の1回だけ（skipBurst）。断ると宣言済みの重複防止が
-                // 効かず2回聞かれてしまうため（#887 指摘）。誘発の遅らせは holdFor が
-                // skipBurst とは別に決めるので、skipBurst を付けても遅らせは保たれる
-                fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, srcType !== undefined ? { causeType: srcType, lifeReduced: dealt } : { lifeReduced: dealt }, undefined, undefined, undefined, true)
-                fireFieldEventTriggers(state, owner, "opponentLifeDamaged")
-                fireFieldEventTriggers(state, opp, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: dealt })
-            }
-        } else if (dealt > 0) {
+        if (player.life <= 0 && !state.winner && settleLifeZero(state, opp) === "lost") return
+        if (dealt > 0 && !state.winner) {
             // 相手（opp）から見て「相手（owner）によって自分のライフが減らされたとき」に該当（命の果実）
             // ownLifeLost と同じ扱い（#885 A）：効果の中なら誘発を出口まで遅らせる。
             // バーストは ownLifeLost 側の1回だけ（skipBurst。#887 指摘）

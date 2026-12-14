@@ -124,8 +124,16 @@ function classify(state: GameState, pid: PlayerId, node: Record<string, unknown>
         }
         case "timedEffect": {
             if (node.target !== undefined) return "ignored" // self／lastTargets 等の固定対象は新しい選択ではない
-            const value = typeof node.count === "number" ? node.count : node.count === undefined ? 1 : Number.NaN
-            return { selection: { node, axis: "count", value, rewritable: !formula } }
+            // countCounter 指定時は解決時の対象数を数え、1体のときだけ【分散】で書き換える（BS32-081-1。Q25439）
+            const value =
+                node.countCounter !== undefined
+                    ? countEffectCounter(state, pid, null, node.countCounter as EffectCounter, "magic")
+                    : typeof node.count === "number"
+                      ? node.count
+                      : node.count === undefined
+                        ? 1
+                        : Number.NaN
+            return { selection: { node, axis: "count", value, rewritable: node.targetsCounter === undefined } }
         }
         case "removeCores": {
             if (node.target === "self" || node.target === "event") return "ignored"
