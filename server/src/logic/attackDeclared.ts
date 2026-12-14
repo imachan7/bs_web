@@ -20,6 +20,7 @@ export function collectAttackTriggers(
     inst: CardInstance,
     directed: boolean,
     checks?: EventBurstCheck[],
+    exhausted = true,
 ): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     fireTrigger(state, pid, inst, "onAttack", undefined, undefined, undefined, undefined, undefined, undefined, items)
@@ -40,7 +41,7 @@ export function collectAttackTriggers(
     const events = [
         { pid, event: "anySpiritAttacked" as const, info: attacked },
         { pid: opponentOf(pid), event: "anySpiritAttacked" as const, info: attacked },
-        ...exhaustedEvents(pid, inst),
+        ...(exhausted ? exhaustedEvents(pid, inst) : []),
     ]
     for (const ev of events) {
         // バースト判定（EventBurstCheck）にはアタックしたスピリットを target として載せる。
@@ -53,7 +54,7 @@ export function collectAttackTriggers(
     return items
 }
 
-export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: CardInstance, directed: boolean): void {
+export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: CardInstance, directed: boolean, exhausted = true): void {
     // BS20-072 Lv2（attackEffectsToll）：アタッカーの『アタック時』より先に支払いを聞く（2026-11-05 ユーザー確認）。
     // 応答したらこの関数をやり直すので、聞いたかどうかを BattleState に印して二度聞きを防ぐ
     const battle = state.battle
@@ -77,7 +78,7 @@ export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: Car
                 optional: false,
                 action: { type: "noop" },
                 selfInstanceId: inst.instanceId,
-                attackEffectsToll: { attackerPid: pid, attackerInstanceId: inst.instanceId, directed },
+                attackEffectsToll: { attackerPid: pid, attackerInstanceId: inst.instanceId, directed, ...(!exhausted ? { attackerNotExhausted: true as const } : {}) },
             })
             return
         }
@@ -85,7 +86,7 @@ export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: Car
     // アタック宣言の時点で付与される予約（BS27-059-3）はアタック時効果より前に反映する（2026-12-04 ユーザー確認）
     consumeNextAttackTimedEffects(state, pid, inst)
     const checks: EventBurstCheck[] = []
-    const items = collectAttackTriggers(state, pid, inst, directed, checks)
+    const items = collectAttackTriggers(state, pid, inst, directed, checks, exhausted)
     // 1つ解決するたびに集め直す（#1090）。すでに出た効果は firedKeys で二度出さず、
     // 宣言時点でフィールドに無かったカードの効果は足さない
     const recollect: TriggerRecollect = {
@@ -93,6 +94,7 @@ export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: Car
         attackerPid: pid,
         attackerInstanceId: inst.instanceId,
         directed,
+        ...(!exhausted ? { attackerNotExhausted: true as const } : {}),
         firedKeys: items.flatMap((i) => (i.firedKey !== undefined ? [i.firedKey] : [])),
         presentAtDeclare: presentAtDeclare(state),
     }

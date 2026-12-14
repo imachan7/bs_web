@@ -43,6 +43,8 @@ import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
 import { leaveField, removeFromField } from "./leaveField"
 import { collectBattleOutcomeTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
+import { awakenVanishHandItems } from "./handFreeSummon"
+export { tryFreeSummonOnHandDiscard, tryHandFreeSummonOnLifeDamaged, applyHandFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon } from "./handFreeSummon"
 import type { BattleWinner } from "./battleOutcomeTriggers"
 import { collectReviveEntries, destroyedCostsOf, destroyedFamiliesOf, fushiCandidates, nexusReviveSource } from "./revive"
 import {
@@ -277,7 +279,7 @@ function enterDestroyWaiting(
     const soulCoreAtLeave = options?.soulCoreAtLeave === true || instanceHasSoulCore(state, inst)
     const waiting: WaitingState =
         cause === "deplete"
-            ? { kind: "vanish", event: waitingEventOf(state, inst), ...(state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid ? { byOpponent: true as const } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}) }
+            ? { kind: "vanish", event: waitingEventOf(state, inst), ...(state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid ? { byOpponent: true as const } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}), ...(context?.byAwaken === true ? { byAwaken: true as const } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}) }
             : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}) }
     inst.waiting = waiting
     inst.coresAtDestruction = inst.cores
@@ -476,6 +478,9 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                 requiresPendingDestructionOf: inst.instanceId,
             })
         }
+    }
+    if (cause === "deplete" && inst.waiting?.kind === "vanish" && inst.waiting.byAwaken === true) {
+        extraItems.push(...awakenVanishHandItems(state, ownerPid, inst))
     }
     return extraItems
 }
@@ -1038,213 +1043,6 @@ export function fireQueuedDestroyBursts(state: GameState): void {
             setCardId: members[0]!.setCardId,
         })
     }
-}
-
-// 手札のカード自身が持つ「相手のスピリットの効果で手札から破棄されたとき、コストを支払わずに召喚できる」。
-// 破棄されてトラッシュに置かれた直後に呼ぶ。true なら、呼び出し側はトラッシュからそのカードを取り除いてある前提で進む
-export function tryFreeSummonOnHandDiscard(
-    state: GameState,
-    targetPid: PlayerId,
-    cardId: string,
-    sourceType: CardType | undefined,
-    sourcePid: PlayerId,
-): boolean {
-    if (sourceType !== "spirit" || sourcePid === targetPid) return false
-    if (state.pendingChoice || state.winner) return false
-    if (zoneSpiritEffectsDisabled(state, cardId)) return false
-    const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnDiscardedByOpponent")
-    if (!effect) return false
-    const player = state.players[targetPid]
-    if (!canPayFreeSummonSurcharge(state, targetPid, getCard(cardId), summonMinCores(state, targetPid, getCard(cardId)))) return false
-    const index = player.trashCards.lastIndexOf(cardId)
-    if (index === -1) return false
-    noteCoverage(effect, "freeSummonFromHandOnDiscardedByOpponent")
-    if (state.interactiveTargets) {
-        suspend(state, {
-            pid: targetPid,
-            kind: "option",
-            prompt: `${getCard(cardId).name}：破棄されたこのカードを、コストを支払わずに召喚しますか？`,
-            candidates: [],
-            options: ["召喚する"],
-            optional: true,
-            confirm: true,
-            trashFreeSummon: { pid: targetPid, cardId, trashIndex: index },
-            action: { type: "noop" },
-            selfInstanceId: null,
-        })
-        return true
-    }
-    summonFreeFromTrashIndex(state, targetPid, getCard(cardId).name, index)
-    return true
-}
-
-// ownLifeDamaged の発火点から呼ぶ。実対戦では確認を出し、非対話では自動で召喚する
-export function tryHandFreeSummonOnLifeDamaged(state: GameState, pid: PlayerId): void {
-    if (state.pendingChoice || state.winner) return
-    const player = state.players[pid]
-    for (let i = 0; i < player.hand.length; i++) {
-        const cardId = player.hand[i]
-        if (cardId === undefined) continue
-        if (zoneSpiritEffectsDisabled(state, cardId)) continue
-        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnLifeDamaged")
-        if (!effect || effect.kind !== "freeSummonFromHandOnLifeDamaged") continue
-        if (effect.phaseTurn) {
-            // phase 省略＝ステップ不問（turn 条件だけ見る）
-            if (effect.phaseTurn.phase !== undefined && state.phase !== effect.phaseTurn.phase) continue
-            if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
-            if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
-        }
-        // condition：この関数はライフが減った後に呼ばれるので、減った後のライフで判定される
-        if (effect.condition && player.life > effect.condition.ownLifeAtMost) continue
-        // 維持コアを置けないなら召喚できないので、確認自体を出さない
-        if (!canPayFreeSummonSurcharge(state, pid, getCard(cardId), summonMinCores(state, pid, getCard(cardId)))) continue
-        noteCoverage(effect, "freeSummonFromHandOnLifeDamaged")
-        if (state.interactiveTargets) {
-            suspend(state, {
-                pid,
-                kind: "option",
-                prompt: `${getCard(cardId).name}：手札からコストを支払わずに召喚しますか？`,
-                candidates: [],
-                options: ["召喚する"],
-                optional: true,
-                confirm: true,
-                handFreeSummon: { pid, cardId },
-                action: { type: "noop" },
-                selfInstanceId: null,
-            })
-            return
-        }
-        summonFreeFromHandIndex(state, pid, getCard(cardId).name, i)
-        return
-    }
-}
-
-// 確認を出したあとに手札から失われていた場合は何もしない
-export function applyHandFreeSummon(
-    state: GameState,
-    info: NonNullable<PendingChoice["handFreeSummon"]>,
-): void {
-    const index = state.players[info.pid].hand.indexOf(info.cardId)
-    if (index === -1) return
-    // 有償版（コスト◯として召喚できる。BS30-X02-1）：支払いは summonFreeFromHandIndex の payCost 経路
-    if (info.cost !== undefined) {
-        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { payCost: true, costOverride: info.cost, ...(info.then !== undefined ? { then: info.then } : {}) })
-        return
-    }
-    // ブレイヴは効果による召喚と同じ合体先の選択（選ばなければスピリット状態）。選択の解決は summon{from:"hand"} の combineHandIndex が受ける
-    if (getCard(info.cardId).type === "brave" && state.interactiveTargets) {
-        const hosts = braveCombineCandidates(state, info.pid, info.cardId)
-        if (hosts.length > 0) {
-            suspend(state, {
-                pid: info.pid,
-                kind: "target",
-                prompt: `${getCard(info.cardId).name}を合体させるスピリットを選んでください（選ばない場合は単体で召喚します）`,
-                candidates: hosts,
-                optional: true,
-                resolveOnSkip: true,
-                action: { type: "summon", from: "hand", bravesOnly: true, combineHandIndex: index },
-                selfInstanceId: null,
-            })
-            return
-        }
-    }
-    summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, info.then !== undefined ? { then: info.then } : undefined)
-}
-
-// 自分の召喚をきっかけにした、手札の「召喚できる」すべて（1枚ずつ列に並ぶ。Q19150）。
-// summonedFamilies は when:"braveSummoned" のとき召喚されたブレイヴの系統（引数で運ぶ。#935 論点3）
-export function ownSummonedHandItems(state: GameState, pid: PlayerId, when: "ultimateSummoned" | "shoraiSummoned" | "braveSummoned", summonedFamilies?: string[]): CollectedTrigger[] {
-    const items: CollectedTrigger[] = []
-    for (const cardId of state.players[pid].hand) {
-        if (zoneSpiritEffectsDisabled(state, cardId)) continue
-        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnOwnSummoned" && e.when === when)
-        if (!effect || effect.kind !== "freeSummonFromHandOnOwnSummoned") continue
-        if (effect.familyFilter !== undefined) {
-            const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
-            if (!wanted.some((f) => (summonedFamilies ?? []).includes(f))) continue
-        }
-        noteCoverage(effect, "freeSummonFromHandOnOwnSummoned")
-        items.push({
-            key: `handFreeSummonOn:${when}:${pid}:${cardId}`,
-            label: effect.cost !== undefined ? `${getCard(cardId).name}（手札からコスト${effect.cost}として召喚）` : `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
-            frame: { kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "resolveHandFreeSummon", pid, cardId, ...(effect.cost !== undefined ? { cost: effect.cost } : {}) } },
-            run: () => resolveHandFreeSummon(state, pid, cardId, effect.cost),
-        })
-    }
-    return items
-}
-
-// 自分のUトリガーがガードされたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
-// fieldEvent ownUTriggerGuarded の extraItems として、ガードされた側の誘発と同じ列に混ぜる
-export function uTriggerGuardedHandItems(state: GameState, pid: PlayerId): FieldEventExtraItem[] {
-    const items: FieldEventExtraItem[] = []
-    for (const cardId of state.players[pid].hand) {
-        if (zoneSpiritEffectsDisabled(state, cardId)) continue
-        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownUTriggerGuarded")
-        if (!effect) continue
-        noteCoverage(effect, "freeSummonFromHand")
-        items.push({
-            key: `handFreeSummonOnUTriggerGuarded:${pid}:${cardId}`,
-            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
-            action: { type: "resolveHandFreeSummon", pid, cardId },
-            selfInstanceId: null,
-            actorPid: pid,
-        })
-    }
-    return items
-}
-
-// 自分の「相手へのデッキ破棄効果」で相手のデッキが破棄されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q18344）。
-// fieldEvent opponentDeckMilled の extraItems として、破棄を起こした側の誘発と同じ列に混ぜる
-export function deckMillHandItems(state: GameState, pid: PlayerId, milledCardIds: string[]): FieldEventExtraItem[] {
-    const items: FieldEventExtraItem[] = []
-    for (const cardId of state.players[pid].hand) {
-        if (zoneSpiritEffectsDisabled(state, cardId)) continue
-        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHandOnOwnDeckMill")
-        if (!effect || effect.kind !== "freeSummonFromHandOnOwnDeckMill") continue
-        // F22：破棄されたカードの絞り込みは印刷だけで判定する（バースト効果の有無も印刷で決まる）
-        if (effect.milledPick !== undefined && !milledCardIds.some((id) => matchesPick(id, effect.milledPick))) continue
-        noteCoverage(effect, "freeSummonFromHandOnOwnDeckMill")
-        items.push({
-            key: `handFreeSummonOnDeckMill:${pid}:${cardId}`,
-            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
-            action: { type: "resolveHandFreeSummon", pid, cardId },
-            selfInstanceId: null,
-            actorPid: pid,
-        })
-    }
-    return items
-}
-
-// 破壊で誘発した効果の列に並んだ「〜が破壊されたとき召喚できる」1枚分（有償版は cost つき。BS30-X02-1）。
-// 実対戦では確認を出し、非対話では自動で召喚する
-export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: string, cost?: number, then?: EffectAction): void {
-    if (state.pendingChoice || state.winner) return
-    const index = state.players[pid].hand.indexOf(cardId)
-    if (index === -1) return
-    const card = getCard(cardId)
-    if (cost !== undefined) {
-        // 有償版：コスト◯として（軽減はさらに効く。Q5251）＋置くコア＋ボイドの通行料を賄えなければ確認自体を出さない
-        const need = effectiveCost(state, pid, card, false, [], false, true, false, undefined, cost) + summonMinCores(state, pid, card) + summonVoidToll(state, card) + surchargeOwed(state, pid, card, false)
-        if (summonPayPlan(state, pid, need) === null) return
-    } else if (!canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card))) return
-    if (state.interactiveTargets) {
-        suspend(state, {
-            pid,
-            kind: "option",
-            prompt: cost !== undefined ? `${card.name}：手札からコスト${cost}として召喚しますか？` : `${card.name}：手札からコストを支払わずに召喚しますか？`,
-            candidates: [],
-            options: ["召喚する"],
-            optional: true,
-            confirm: true,
-            handFreeSummon: { pid, cardId, ...(cost !== undefined ? { cost } : {}), ...(then !== undefined ? { then } : {}) },
-            action: { type: "noop" },
-            selfInstanceId: null,
-        })
-        return
-    }
-    if (cost !== undefined) summonFreeFromHandIndex(state, pid, card.name, index, undefined, { payCost: true, costOverride: cost, ...(then !== undefined ? { then } : {}) })
-    else summonFreeFromHandIndex(state, pid, card.name, index, undefined, then !== undefined ? { then } : undefined)
 }
 
 // 破壊で誘発した効果の列。持ち主側と相手側、同時に破壊された全員ぶんを1つの列で、ターンプレイヤーが順番を決めて解決する
