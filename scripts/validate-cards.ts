@@ -750,6 +750,17 @@ function checkKidoEffects(c: CardData, add: (cardId: string, message: string) =>
     }
 }
 
+// 「相手の効果によって相手の手札が増えた後」のバーストは byOpponentEffectOnly が要る。
+// 印が無いとドローステップの通常ドローでも発動してしまう（#1221。BS32-023・BS32-077 で漏れた）
+function checkBurstByOpponentEffectOnly(c: CardData, add: (cardId: string, message: string) => void): void {
+    if (!c.effect.includes("相手の効果によって相手の手札が増えた後")) return
+    for (const e of c.effects as { id?: string; kind?: string; event?: string; byOpponentEffectOnly?: unknown }[]) {
+        if (e.kind === "burst" && e.event === "opponentHandAdded" && e.byOpponentEffectOnly !== true) {
+            add(c.cardId, `${e.id ?? e.kind} は「相手の効果によって相手の手札が増えた後」なのに byOpponentEffectOnly が無い（通常ドローでも発動してしまう）`)
+        }
+    }
+}
+
 export function validateCards(cards: CardData[]): ValidationIssue[] {
     const issues: ValidationIssue[] = []
     const add = (cardId: string, message: string): void => {
@@ -969,6 +980,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         // --- costMod mode:"set"（コスト置換）の検査 ---
         checkCostSetEffects(c, add)
         checkKidoEffects(c, add)
+        checkBurstByOpponentEffectOnly(c, add)
 
         // --- TargetFilter（旧フィールド残存・未知の軸・無視される軸）の検査 ---
         checkTargetFilters(id, actions, add)
