@@ -14,9 +14,9 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
-import { timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
+import { timedContentsOn, timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
 import { combinedGateOk, effectActiveOnBoard, entryActive } from "./effectStop"
-import { bravesOf, cardHasColor, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
+import { bravesOf, cardHasColor, combinedBraveColorsOk, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instColors, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
 import { fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
 
 // ---- キーワード・系統の状態判定（盤面の付与効果を考慮する） ----
@@ -104,7 +104,41 @@ export function noteHeldKeyword(board: Board, ownerPid: PlayerId, inst: CardInst
 // だけで「持つ」を判定する26系キーワード）。TargetFilter.keyword はこの集合のキーワードを
 // spiritHasLabeledKeyword（Lv条件を尊重）で解決し、旧キーワードは従来どおり spiritHasKeyword を使う。
 // 26系キーワードを増やすときはここへ足すだけで参照側（matchesTarget）が追従する
-export const LABELED_KEYWORDS: ReadonlySet<Keyword> = new Set(["zofuku", "suiryu", "chimei", "soryo", "majutsu", "kyoso", "clash", "meisai", "levelup", "fchange", "onstage", "rensa", "myUnit", "bunshin", "batto", "dokuba", "triggerCounter", "shinseimei", "soulDrive", "ikkidachi", "mugenba"])
+export const LABELED_KEYWORDS: ReadonlySet<Keyword> = new Set(["zofuku", "suiryu", "chimei", "soryo", "majutsu", "kyoso", "clash", "meisai", "levelup", "fchange", "onstage", "rensa", "myUnit", "bunshin", "batto", "dokuba", "triggerCounter", "shinseimei", "soulDrive", "ikkidachi", "mugenba", "shinGekitotsu"])
+
+// mustBlockGrant が target に適用されるかの共通判定（RuleValidator.hasMustBlockAgainst と
+// 【真・激突】の付与分保持判定の1か所化）
+export function mustBlockGrantMatches(
+    board: Board,
+    ownerPid: PlayerId,
+    source: CardInstance,
+    effect: Extract<EffectDef, { kind: "mustBlockGrant" }>,
+    target: CardInstance,
+    attacksThisTurn?: number,
+): boolean {
+    if (!entryActive(board, ownerPid, source, effect, currentLevel(source).level)) return false
+    if (effect.phase !== undefined && board.phase !== effect.phase) return false
+    if (effect.turn === "own" && ownerPid !== board.turnPlayer) return false
+    if (effect.turn === "opponent" && ownerPid === board.turnPlayer) return false
+    if (effect.kinds !== undefined && !effect.kinds.includes(card(target.cardId).type === "ultimate" ? "ultimate" : "spirit")) return false
+    if (effect.combinedBraveColors !== undefined && !combinedBraveColorsOk(board.players[ownerPid], target, effect.combinedBraveColors)) return false
+    if (effect.firstAttackOnly && attacksThisTurn !== undefined && attacksThisTurn !== 1) return false
+    if (effect.selfOnly === true && source.instanceId !== target.instanceId) return false
+    if (effect.colorFilter !== undefined && !effect.colorFilter.some((c) => instColors(target).includes(c))) return false
+    if (effect.familyFilter !== undefined && !matchesFamilyFilter(board, ownerPid, target, effect.familyFilter)) return false
+    return true
+}
+
+function hasShinGekitotsuGrant(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
+    if (timedContentsOn(board, inst).some((c) => c.type === "opponentMustBlock" && c.shinGekitotsu === true)) return true
+    for (const source of effectSources(board, ownerPid)) {
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "mustBlockGrant" || effect.shinGekitotsu !== true) continue
+            if (mustBlockGrantMatches(board, ownerPid, source, effect, inst)) return true
+        }
+    }
+    return false
+}
 
 // 効果レコードの keyword ラベル（triggered/activated の effect.keyword、kind:"keyword" の宣言レコード）に
 // よるキーワード保持判定。【増幅】/【水流】のように挙動が起動効果そのもので kind:"keyword" の宣言
@@ -133,6 +167,7 @@ export function spiritHasLabeledKeyword(
         }
     }
     if (timedKeywords(board, inst).some((k) => keywordMatches(k.keyword, keyword))) return true
+    if (keyword === "shinGekitotsu" && hasShinGekitotsuGrant(board, ownerPid, inst)) return true
     return false
 }
 

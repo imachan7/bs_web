@@ -980,9 +980,13 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
     const { state, owner, self, sourceName, chosenCardIndex } = ctx
     const player = state.players[owner]
     const zone = action.from ?? "hand"
-    const zoneCards = zone === "tegamoto" ? player.tegamoto : player.hand
-    const zoneLabel = zone === "tegamoto" ? "手元" : "手札"
-    const nextAction: Extract<EffectAction, { type: "setBurstFromHand" }> = zone === "tegamoto" ? { type: "setBurstFromHand", from: "tegamoto" } : { type: "setBurstFromHand" }
+    const zoneCards = zone === "tegamoto" ? player.tegamoto : zone === "trash" ? player.trashCards : player.hand
+    const zoneLabel = zone === "tegamoto" ? "手元" : zone === "trash" ? "トラッシュ" : "手札"
+    const nextAction: Extract<EffectAction, { type: "setBurstFromHand" }> = {
+        type: "setBurstFromHand",
+        ...(zone !== "hand" ? { from: zone } : {}),
+        ...(action.pick !== undefined ? { pick: action.pick } : {}),
+    }
     if (chosenCardIndex !== undefined) {
         const cardId = zoneCards[chosenCardIndex]
         if (cardId === undefined) {
@@ -995,7 +999,10 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
     }
     const candidates = zoneCards
         .map((cardId, i) => ({ cardId, i }))
-        .filter(({ cardId }) => getCard(cardId).effects.some((e) => e.kind === "burst"))
+        .filter(({ cardId }) =>
+            getCard(cardId).effects.some((e) => e.kind === "burst") &&
+            matchesPick(cardId, action.pick, undefined, self?.cardId, state, owner),
+        )
     if (candidates.length === 0) {
         log(state, `${sourceName}：セットできるバースト持ちのカードが${zoneLabel}になかった。`)
         return

@@ -57,7 +57,7 @@ import {
 } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 export { effectiveCost }
-import { boardResistanceAgainst, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, timedContentsOn, timedPlayerRules, magicUseBanKind, braveKeepCores, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword } from "../../../shared/rules"
+import { boardResistanceAgainst, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast, timedContentsOn, timedPlayerRules, magicUseBanKind, braveKeepCores, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
 import {
     activeConstraints,
     effectiveBp,
@@ -1608,26 +1608,9 @@ function hasMustBlockAgainst(
     // 真・激突の付与が後ろにある場合も拾うため、真・激突でない最初の一致は控えて走査を続ける
     let first: { blockerMaxBp?: number; source: CardInstance; includeUltimate?: true; shinGekitotsu?: true } | null = null
     for (const inst of effectSources(state, attackerPid)) {
-        const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "mustBlockGrant") continue
-            if (!entryActive(state, attackerPid, inst, effect, level)) continue
-            if (effect.phase !== undefined && state.phase !== effect.phase) continue
-            if (effect.turn === "own" && attackerPid !== state.turnPlayer) continue
-            if (effect.turn === "opponent" && attackerPid === state.turnPlayer) continue
-            if (effect.kinds !== undefined && !effect.kinds.includes(getCard(attacker.cardId).type === "ultimate" ? "ultimate" : "spirit")) continue
-            // combinedBraveColors：付与先（アタッカー）の合体ブレイヴの色で絞る（BS29-003）。
-            // 合体していないアタッカーは合体ブレイヴが無いので外れる。ブレイヴ2つのときはどちらかが合えば付く
-            if (effect.combinedBraveColors !== undefined && !combinedBraveColorsOk(state.players[attackerPid], attacker, effect.combinedBraveColors)) continue
-            if (effect.firstAttackOnly && state.attacksThisTurn !== 1) continue
-            if (effect.selfOnly === true && inst.instanceId !== attacker.instanceId) continue
-            if (effect.colorFilter !== undefined && !effect.colorFilter.some((c) => instColors(attacker).includes(c))) continue
-            if (
-                effect.familyFilter !== undefined &&
-                !matchesFamilyFilter(state, attackerPid, attacker, effect.familyFilter)
-            ) {
-                continue
-            }
+            if (!mustBlockGrantMatches(state, attackerPid, inst, effect, attacker, state.attacksThisTurn)) continue
             noteCoverage(effect, "mustBlockGrant")
             const hit = {
                 ...(effect.blockerMaxBp !== undefined ? { blockerMaxBp: effect.blockerMaxBp } : {}),

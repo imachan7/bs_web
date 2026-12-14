@@ -297,10 +297,13 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // discardUnder：発生源のスピリットの下に count 枚あること（BS19-X02）
     discardUnder: (state, owner, self, action) => action.type === "discardUnder" && self !== null && (self.underCards?.length ?? 0) >= action.count,
-    setBurstFromHand: (state, owner, _self, action) => {
+    setBurstFromHand: (state, owner, self, action) => {
         if (action.type !== "setBurstFromHand") return false
-        const cards = action.from === "tegamoto" ? state.players[owner].tegamoto : state.players[owner].hand
-        return cards.some((cardId) => getCard(cardId).effects.some((e) => e.kind === "burst"))
+        const cards = action.from === "tegamoto" ? state.players[owner].tegamoto : action.from === "trash" ? state.players[owner].trashCards : state.players[owner].hand
+        return cards.some((cardId) =>
+            getCard(cardId).effects.some((e) => e.kind === "burst") &&
+            matchesPick(cardId, action.pick, undefined, self?.cardId, state, owner),
+        )
     },
     // 自分自身に置くものは自分が場にいること。プレイヤーに掛ける制約（playerRule／battleLock）は対象を要らないので常に成立
     // target 未指定（相手のスピリットを指定する書き方）は、filter に合う相手のスピリットが count 体（数でなければ1体）以上いること
