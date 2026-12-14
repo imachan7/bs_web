@@ -249,6 +249,7 @@ function collectSpiritEntries(state: GameState, effectId: string): { list: Destr
                 bySpiritEffect: d.bySpiritEffect,
                 byOpponentEffect: d.byOpponentEffect,
                 sourceInstanceId: d.sourceInstanceId,
+                ...(d.byKagemushaEffect ? { byKagemushaEffect: true } : {}),
             })
             Object.assign(pickMany, d.pickMany)
             delete w.effectId

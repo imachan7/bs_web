@@ -117,7 +117,7 @@ export function gatePickedTargets<A extends EffectAction & PickProgress>(
             passed.push(id)
             continue
         }
-        const resume = { ...action, picked: { ids: targets, passed, failed } } as unknown as EffectAction
+        const resume = { ...action, picked: { ids: targets, passed, failed, ...(action.picked?.redirectedTo !== undefined ? { redirectedTo: action.picked.redirectedTo } : {}) } } as unknown as EffectAction
         const r = gateTargetedApply(state, found.pid, found.inst, attempt, resume, self, sourceName)
         if (r === "asked") return null
         if (r) {

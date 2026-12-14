@@ -175,6 +175,7 @@ export interface DestroyEntry {
     bySpiritEffect: boolean
     byOpponentEffect: boolean
     sourceInstanceId: string | undefined
+    byKagemushaEffect?: boolean
 }
 
 // 待機の出来事の id。同時破壊の全員は同じ出来事（destroyGroup.id）、単体はそのカード自身
@@ -333,6 +334,7 @@ function enterDestroyWaiting(
     waiting.burstInfo = { byOpponentEffect, bp: effectiveBp(state, ownerPid, inst), ...(context?.sourceType !== undefined ? { sourceType: context.sourceType } : {}), ...(context?.extraSourceTypes !== undefined ? { extraSourceTypes: context.extraSourceTypes } : {}), ...(context?.forbidOpponentDestroyBurst === true && context.sourcePid !== undefined ? { forbiddenBy: context.sourcePid } : {}) }
     // 効果の中なら、列の解決と確定は効果の出口へ送る。復活を断った後の破壊（skipRevive）は、出口の列の中の続きなのでその場で行う
     const effectId = options?.skipRevive || byBattle ? undefined : (context?.effectId ?? state.currentEffectSource?.effectId)
+    const byKagemushaEffect = context?.byKagemushaEffect === true
     if (effectId !== undefined) {
         waiting.effectId = effectId
         waiting.derived = {
@@ -342,9 +344,10 @@ function enterDestroyWaiting(
             bySpiritEffect,
             byOpponentEffect,
             ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}),
+            ...(byKagemushaEffect ? { byKagemushaEffect: true as const } : {}),
         }
     }
-    return { pid: ownerPid, inst, cause, context, options, byBattle, wasAttacker, bySpiritEffect, byOpponentEffect, sourceInstanceId }
+    return { pid: ownerPid, inst, cause, context, options, byBattle, wasAttacker, bySpiritEffect, byOpponentEffect, sourceInstanceId, ...(byKagemushaEffect ? { byKagemushaEffect: true } : {}) }
 }
 
 // 破壊されたカード自身と、列に並ぶ「残る」・【不死】・手札からの召喚の項目
@@ -496,9 +499,9 @@ export function destroySpirit(
 ): boolean {
     const entry = enterDestroyWaiting(state, ownerPid, instanceId, cause, context, options)
     if (!entry) return false
-    const { inst, byBattle, wasAttacker, bySpiritEffect, byOpponentEffect, sourceInstanceId } = entry
+    const { inst, byBattle, wasAttacker, bySpiritEffect, byOpponentEffect, sourceInstanceId, byKagemushaEffect } = entry
     if (isDerived(inst)) return true
-    fireOwnSpiritDestroyed(state, ownerPid, inst, byBattle, wasAttacker, bySpiritEffect, byOpponentEffect, sourceInstanceId, destroyExtraItems(state, entry), entry.cause === "destroy" ? context?.battleWinner : undefined)
+    fireOwnSpiritDestroyed(state, ownerPid, inst, byBattle, wasAttacker, bySpiritEffect, byOpponentEffect, sourceInstanceId, destroyExtraItems(state, entry), entry.cause === "destroy" ? context?.battleWinner : undefined, byKagemushaEffect)
     if (state.pendingChoice || state.winner) {
         suspendDestroyCommit(state, ownerPid, inst, byBattle, wasAttacker, bySpiritEffect, byOpponentEffect, sourceInstanceId)
         return true
@@ -576,6 +579,7 @@ function collectDestroyTriggers(
     items: CollectedTrigger[],
     // 同時破壊バッチ全体で共有する勝敗誘発の重複排除の鍵（【連刃】Q936）
     battleOutcomeSeen?: Set<string>,
+    byKagemushaEffect?: boolean,
 ): EventBurstCheck {
     const burstSourceType = destroyBurstInfoOf(inst)?.sourceType
     const burstExtraSourceTypes = destroyBurstInfoOf(inst)?.extraSourceTypes
@@ -585,6 +589,7 @@ function collectDestroyTriggers(
     fireFieldEventTriggers(state, ownerPid, "ownSpiritDestroyed", { pid: ownerPid, inst }, colors, undefined, undefined, {
         vanilla: instIsVanilla(inst),
         vanishedByOpponent: inst.waiting?.kind === "vanish" && inst.waiting.byOpponent === true,
+        ...(byKagemushaEffect ? { byKagemushaEffect: true as const } : {}),
         byBattle,
         byBpCompare: destroyContextOf(inst)?.bpCompare === true,
         wasAttacker,
@@ -691,9 +696,10 @@ function fireOwnSpiritDestroyed(
     sourceInstanceId: string | undefined,
     extraItems?: FieldEventExtraItem[],
     battleWinner?: BattleWinner,
+    byKagemushaEffect?: boolean,
 ): void {
     const items: CollectedTrigger[] = []
-    const oppBurst = collectDestroyTriggers(state, ownerPid, inst, byBattle, wasAttacker, bySpiritEffect, byOpponentEffect, sourceInstanceId, extraItems, battleWinner, items)
+    const oppBurst = collectDestroyTriggers(state, ownerPid, inst, byBattle, wasAttacker, bySpiritEffect, byOpponentEffect, sourceInstanceId, extraItems, battleWinner, items, undefined, byKagemushaEffect)
     resolveDestroyQueue(state, items)
     if (!state.winner) {
         if (state.pendingChoice) pushResumeFrames(state, [eventBurstsFrame(state, [oppBurst])])
@@ -1318,7 +1324,7 @@ export function runDestroyQueue(state: GameState, frame: DestroyBatchFrame, entr
     const oppBursts: EventBurstCheck[] = []
     const battleOutcomeSeen = new Set<string>()
     for (const e of entries) {
-        oppBursts.push(collectDestroyTriggers(state, e.pid, e.inst, e.byBattle, e.wasAttacker, e.bySpiritEffect, e.byOpponentEffect, e.sourceInstanceId, destroyExtraItems(state, e), e.context?.battleWinner, items, battleOutcomeSeen))
+        oppBursts.push(collectDestroyTriggers(state, e.pid, e.inst, e.byBattle, e.wasAttacker, e.bySpiritEffect, e.byOpponentEffect, e.sourceInstanceId, destroyExtraItems(state, e), e.context?.battleWinner, items, battleOutcomeSeen, e.byKagemushaEffect))
     }
     if (derived) items.push(...derived.items)
     // バーストの判定材料には、条件の時点（＝破壊された今）にセットされていたカードを控える。列の途中でセットされたバーストは発動できない（BURST.md §1.4）

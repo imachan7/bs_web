@@ -637,7 +637,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     // 合体ブレイヴを先に切り離して同じ effectId の破壊待機に入れ、続けてホスト側を破壊待機に入れる
     // （ホスト破壊時にブレイヴが残る選択を出さず、A・B 同時に解決させる）
     if (passedBraves.length > 0) destroyCombinedBraves(state, opp, passedBraves, ctx.destroyContext)
-    destroyTargetList(ctx, settled)
+    destroyTargetList(ctx, settled, action)
 }
 
 // 【Re覚醒】覚醒モードを開く印（26系）。pendingChoiceを立てずログのみのno-op。

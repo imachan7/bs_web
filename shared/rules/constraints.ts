@@ -366,12 +366,15 @@ export function hasSuperArmorAgainst(board: Board, inst: CardInstance, sourceCol
     }
     // 継続付与の【超装甲】（kind:"keywordGrant"のkeyword:"superArmor"。BS25-067）
     const instPid = battlerOwnerOf(board, inst)
+    const instIsUlt = board.players[instPid].field.ultimates.includes(inst)
     // 発生源自身にも掛かる（P14-35：合体しているこのスピリット自身も含む。Q19862）
     for (const source of effectSources(board, instPid)) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "keywordGrant" || effect.keyword !== "superArmor") continue
-            if (!effectActiveOnBoard(board, instPid, source, effect, sourceLevel)) continue
+            if (instIsUlt && !effect.filter?.kinds?.includes("ultimate")) continue
+            if (!instIsUlt && effect.filter?.kinds !== undefined && !effect.filter.kinds.includes("spirit")) continue
+            if (!entryActive(board, instPid, source, effect, sourceLevel)) continue
             if (!keywordGrantTargetMatches(board, instPid, source, effect, inst)) continue
             if (!(effect.colors ?? []).some((c) => sourceColors.includes(c))) continue
             noteCoverage(effect, "keywordGrant")

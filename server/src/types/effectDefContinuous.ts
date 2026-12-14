@@ -406,6 +406,7 @@ export type EffectDefContinuous =
           costFilter?: { max?: number; min?: number }
           phase?: Phase
           turn?: "own" | "opponent"
+          condition?: { selfHasSoulCore: true }
           vanillaFilter?: true
           braveInSpiritState?: true
           minBp?: number
