@@ -123,9 +123,11 @@ export type EffectDefCost =
           amountCounter?: EffectCounter // 指定時、amountはカウンタ1につきの増分にする
           beforeReduction?: true // 指定時、この加算は軽減の前に総コストへ足す
           colorFilter?: Color // 対象カードの色（省略時は色不問。両陣営に効く）
+          colorExclude?: Color // この色を含むカードは対象外（多色でも含むなら除外）
           cardType?: CardType // 対象カードの種別
           cardTypes?: CardType[] // cardType の複数版（どれかに一致）。Q4338：コストは印刷のコストで見る
           asSurcharge?: true // 余分のコストとして扱う：軽減の後に足し、「コストを支払わずに」の召喚でも払う（COST_MODEL §11。summonSurcharge が読む）
+          effectSummonOnly?: true // 効果による召喚だけ（通常召喚には掛からない）
           fromHandOnly?: true // 「手札にある」カードだけ（トラッシュ・デッキから使うカードには効かない。BS31-059-2）
           costIn?: number[] // 対象カードの印刷のコストがこの一覧のどれか
           side?: "opponent" | "own" // 指定時は「発生源の持ち主から見て相手／自分」のカードのみに適用
@@ -262,7 +264,7 @@ export type EffectDefCost =
           kind: "selfSummonCost"
           levels: null
           // setCost＝総コストを setTo にする（そこから軽減できる）。oncePerTurnName＝同じカード名でターンに1回（この注記で setTo になった状態で召喚したら1回。2026-10-10 ユーザー確認）
-          mode: "fullReduction" | "trashSymbols" | "perOppReserveCore" | "perOwnFamilySpirit" | "setCost"
+          mode: "fullReduction" | "trashSymbols" | "perOppReserveCore" | "perOwnFamilySpirit" | "setCost" | "millDeckUpTo"
           viaSoryo?: true // 【操霊】で召喚する時だけ有効
           condition?:
               | { ownAttacksAtLeast: number }
@@ -274,6 +276,7 @@ export type EffectDefCost =
           oncePerTurnName?: true
           family?: FamilyFilter
           per?: number
+          maxCount?: number
           maxTotal?: number
       }
     | {

@@ -156,6 +156,8 @@ export function submitPaying(): void {
         pay.payOffInstanceId,
         pay.fromTegamoto,
         pay.cores,
+        pay.asMagic,
+        pay.millDeckCount,
     )
     ui.paying = null
 }
@@ -300,7 +302,7 @@ export function assignPayCore(instanceId: string): void {
     // payingRemaining（renderer）と同じ計算にすること。
     // 代替召喚は召喚コスト0、ダイレクトブレイヴは維持コアを置かない
     const isMagicUse = pay.asMagic === true || card.type === "magic"
-    const cost = pay.altSummonNexusInstanceIds ? 0 : effectiveCost(view, view.you, card, false, [], false, !(isMagicUse && pay.fromTegamoto === true), false, undefined, undefined, isMagicUse)
+    const cost = pay.altSummonNexusInstanceIds ? 0 : effectiveCost(view, view.you, card, false, [], false, !(isMagicUse && pay.fromTegamoto === true), false, undefined, undefined, isMagicUse, false, isMagicUse ? 0 : (pay.millDeckCount ?? 0))
     // [ソウルコア]を維持コアに使う選択の《真界放》マーカー付きはwaiver配置（1コア）
     const maintain =
         isMagicUse || pay.braveTargetInstanceId !== undefined
