@@ -918,6 +918,16 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
                               picked: Object.entries(pickedRec)
                                   .filter(([, n]) => n > 0)
                                   .map(([id, count]) => ({ id, count })),
+                              // 取り元ごとの上限と新規体の残り枠も送る。ドックの予定は
+                              // 取り元の残りコア数までしか制限されず、床や体数上限で
+                              // 実行できない組み合わせが積めてしまうため（#1222 レビュー対応）
+                              caps: candidates.map((c) => ({
+                                  id: sourceIdOf(c),
+                                  max: removableOf(c),
+                                  ...(c.kind === "spirit" ? { spirit: true as const } : {}),
+                                  ...(c.kind === "spirit" && usedBodies.includes(c.inst!.instanceId) ? { used: true as const } : {}),
+                              })),
+                              newBodyLimit: Number.isFinite(newBodySlots) ? newBodySlots : null,
                           },
                       }
             requestChoice(
