@@ -1,0 +1,246 @@
+[
+  {
+    "cardId": "BS33-066",
+    "name": "No.15 ニューラグーン",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ開始時』\n自分の手札にあるアルティメットカード1枚をオープンして手元に置くことで、自分はデッキから1枚ドローする。\nオープンしたカードは、ゲーム終了時まで、手札にあるときと同様に使用できる。\nLv2『自分のエンドステップ』\n自分のトラッシュにソウルコアがあるとき、自分の白のスピリット/アルティメット3体を回復させる。",
+    "effects": [
+      {
+        "id": "BS33-066-e1",
+        "kind": "step",
+        "step": "main",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "toTegamoto",
+            "count": 1,
+            "pick": {
+              "cardType": "ultimate"
+            },
+            "open": true
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS33-066-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "trash"
+          }
+        },
+        "action": {
+          "type": "refresh",
+          "count": 3,
+          "filter": {
+            "color": "white",
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-067",
+    "name": "機巧戦艦フツノミタマ",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\n相手のスピリット1体を手札に戻す。\nこの効果発揮後、このネクサスカードをコストを支払わずに配置する。\nLv1･Lv2\nお互い、ボイドからライフにコアを増やすことができない。\nLv2『このネクサスの破壊時』\nこのネクサスは手札に戻る。",
+    "effects": [
+      {
+        "id": "BS33-067-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "deployNexus",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS33-067-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noVoidToLife"
+        }
+      },
+      {
+        "id": "BS33-067-e3",
+        "kind": "fieldEvent",
+        "event": "ownNexusDestroyed",
+        "selfMode": "source",
+        "selfOnly": true,
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "target": "self",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-068",
+    "name": "No.37 フレグランスリバー",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のエンドステップ』\n自分のフィールドにソウルコアがあるとき、自分のトラッシュにある系統：「妖戒」を持つスピリットカード1枚を手札に戻す。\nLv2\n系統：「妖戒」を持つ自分のスピリットすべてに“【光芒】『このスピリットのアタック時』バトル終了時、自分のトラッシュにある、このバトルで使用したマジックカードすべては手札に戻る”を与える。",
+    "effects": [
+      {
+        "id": "BS33-068-e1",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "field"
+          }
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "cardType": "spirit",
+            "family": "妖戒"
+          }
+        }
+      },
+      {
+        "id": "BS33-068-e2",
+        "kind": "keywordGrant",
+        "levels": [
+          2
+        ],
+        "keyword": "kobo",
+        "target": "ownAll",
+        "familyFilter": "妖戒"
+      }
+    ]
+  }
+]
