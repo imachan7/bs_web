@@ -154,7 +154,7 @@ export interface PendingChoice {
         triggers: MagicUsedDecision
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         isUse?: true // 【分散】の印（「使用」から来たときだけ立つ）。確認を挟んでも失わないよう、再開側へこの欄で運ぶ
-        grantedMagicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した magicAsGrant の仮想エントリ（BS32-X05-1）
+        magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
     }
     handFreeSummon?: {
         // 手札のカード自身による召喚の確認待ち（kind:"freeSummonFromHandOnLifeDamaged" 等）。
@@ -413,7 +413,7 @@ export interface PendingChoice {
         triggers: MagicUsedDecision
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         isUse?: true // magicNegate と同じ【分散】の印
-        grantedMagicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した magicAsGrant の仮想エントリ（BS32-X05-1）
+        magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
     }
     magicRepeat?: {
         // 「マジックの効果発揮後、同じ効果をもう1度だけ発揮できる」（kind:"magicRepeatGrant"）の確認待ち。
@@ -429,7 +429,7 @@ export interface PendingChoice {
         paidWithSoulCore?: true // magicNegate と同じ（部品 C）
         triggers: MagicUsedDecision
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
-        grantedMagicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した magicAsGrant の仮想エントリ（BS32-X05-1）
+        magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
     }
     magicFreeChoice?: {
         // 「マジックをコストを支払わずに使用できる」（kind:"magicFreeGrant"）の使用時確認。
@@ -445,6 +445,48 @@ export interface PendingChoice {
         // リザーブの[ソウルコア]での支払いも同じく引き継ぐ
         paySoulCoreFromReserve?: boolean
         timing?: "main" | "flash"
+    }
+    magicEntryChoice?: {
+        // 同じタイミングにカード自身のマジック効果と magicAsGrant の仮想効果の両方があるとき、
+        // どちらとして使うかの選択待ち（BS32-X05-1 の続き、#1213。雪ガール・琵琶剣士ぼくぼく）。
+        // **action は解決しない**。options は [自身の効果, 付与の効果] で、alternatives の同じ添字が
+        // 選んだときに解決まで運ぶ効果エントリの一覧。continuation は使用を決めた経路ごとの続きで、
+        // 答えを持ってその経路をやり直す（支払いはまだ済んでいない経路では、答えの後に支払う）
+        alternatives: [MagicEntryDef[], MagicEntryDef[]]
+        continuation:
+            | {
+                  kind: "cast"
+                  handIndex: number
+                  targetInstanceId?: string
+                  paySources?: PaySource[]
+                  fromTegamoto?: boolean
+                  freeChoice?: boolean
+                  exReductionTrashIndices?: number[]
+                  paySoulCoreFromReserve?: boolean
+                  useSoulCoreOnly?: boolean
+                  timing?: "main" | "flash"
+              }
+            | {
+                  kind: "effectUse"
+                  cardId: string
+                  timing: "main" | "flash" | "triggerCounter"
+                  paidCost: boolean
+                  usedVia?: "majutsu"
+                  inUse?: true
+                  hitCardId?: string
+                  ultimateInstanceId?: string
+                  fromHand?: true
+              }
+            | {
+                  kind: "payThenResolve"
+                  cardId: string
+                  cost: number
+                  action: EffectAction
+                  drawnSeed?: number
+                  usedVia?: string
+                  decline?: CostPayDecline
+                  announceBurstMagicEffect?: { pid: PlayerId; cardId: string; timing: "main" | "flash" }
+              }
     }
     sokuFreeChoice?: {
         // 「【神速】でコストを支払わずに召喚できる」（kind:"sokuFreeSummon"）の使用時確認。

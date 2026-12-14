@@ -51,6 +51,7 @@ import {
 } from "./EffectModules"
 import { blockerDesignateCandidates, validatePaySources } from "./RuleValidator"
 import { doCastMagic } from "./magic/cast"
+import { useMagicByEffect } from "./magic/effectUse"
 import { resumeBraveDestroy } from "./brave"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
@@ -778,6 +779,64 @@ function resolveChoiceInner(
         const info = pending.magicRepeat
         state.pendingChoice = null
         applyMagicRepeatChoice(state, info, index === 0) // 0=もう1度発揮する
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 自身の効果と付与の効果のどちらで使うか（BS32-X05-1 の続き、#1213）。
+    // action は解決せず、選んだエントリの一覧を持って使用経路をやり直す
+    if (pending.magicEntryChoice) {
+        const options = pending.options ?? []
+        if (option === undefined) return "どちらの効果で使用するか選んでください"
+        const index = options.indexOf(option)
+        if (index < 0 || index > 1) return "選択できない候補です"
+        const info = pending.magicEntryChoice
+        const magicEntries = info.alternatives[index]!
+        const continuation = info.continuation
+        state.pendingChoice = null
+        if (continuation.kind === "cast") {
+            const error = doCastMagic(
+                state,
+                pending.pid,
+                continuation.handIndex,
+                continuation.targetInstanceId,
+                continuation.paySources,
+                continuation.fromTegamoto,
+                continuation.freeChoice,
+                continuation.exReductionTrashIndices,
+                continuation.paySoulCoreFromReserve,
+                continuation.useSoulCoreOnly,
+                continuation.timing,
+                magicEntries,
+            )
+            if (error) return error
+        } else if (continuation.kind === "effectUse") {
+            useMagicByEffect(
+                state,
+                pending.pid,
+                continuation.cardId,
+                continuation.timing,
+                continuation.paidCost,
+                continuation.usedVia,
+                continuation.inUse === true,
+                continuation.hitCardId,
+                continuation.ultimateInstanceId,
+                continuation.fromHand === true,
+                magicEntries,
+            )
+        } else {
+            const action = continuation.action.type === "useMagicCard"
+                ? { ...continuation.action, magicEntries }
+                : continuation.action
+            payMagicCostThenResolve(state, pending.pid, continuation.cardId, continuation.cost, action, {
+                ...(continuation.drawnSeed !== undefined ? { drawnSeed: continuation.drawnSeed } : {}),
+                ...(continuation.usedVia !== undefined ? { usedVia: continuation.usedVia } : {}),
+                ...(continuation.decline !== undefined ? { decline: continuation.decline } : {}),
+                ...(continuation.announceBurstMagicEffect !== undefined
+                    ? { announceBurstMagicEffect: continuation.announceBurstMagicEffect }
+                    : {}),
+            })
+        }
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }

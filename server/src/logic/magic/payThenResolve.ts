@@ -8,7 +8,8 @@ import { askCostPay } from "../summonSurcharge"
 import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
 import { markPayConfirmed } from "../actions/pay"
 import { magicEffectiveColors } from "../../../../shared/cost"
-import { grantedMagicEntriesOf } from "../../../../shared/rules"
+import { magicEntryCaptureOf } from "../../../../shared/rules"
+import { askMagicEntryChoice } from "./entryChoice"
 import { randomId } from "../../../../shared/randomId"
 
 export function canPayMagicCost(state: GameState, pid: PlayerId, cost: number): boolean {
@@ -43,11 +44,24 @@ export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId:
         return
     }
     const colors = magicEffectiveColors(state, pid, card)
-    // 使用を決めた時点の magicAsGrant 仮想エントリを捕捉して action に載せる（BS32-X05-1。
-    // 支払い待ち・支払いで付与元が場を離れても使った時点の効果で解決する）
-    const captured = action.type === "useMagicCard" && action.grantedMagicEntries === undefined
-        ? { ...action, grantedMagicEntries: grantedMagicEntriesOf(card, state, pid) }
-        : action
+    // 使用を決めた時点の効果エントリを捕捉して action に載せる（BS32-X05-1。
+    // 支払い待ち・支払いで付与元が場を離れても使った時点の効果で解決する）。
+    // 同じタイミングに自身と付与の両方があるときは、支払いの前にどちらで使うかを聞く（#1213）
+    let captured = action
+    if (action.type === "useMagicCard" && action.magicEntries === undefined) {
+        const capture = magicEntryCaptureOf(card, state, pid, action.timing)
+        if (askMagicEntryChoice(state, pid, card, capture, {
+            kind: "payThenResolve",
+            cardId,
+            cost,
+            action,
+            ...(opts.drawnSeed !== undefined ? { drawnSeed: opts.drawnSeed } : {}),
+            ...(opts.usedVia !== undefined ? { usedVia: opts.usedVia } : {}),
+            ...(opts.decline !== undefined ? { decline: opts.decline } : {}),
+            ...(opts.announceBurstMagicEffect !== undefined ? { announceBurstMagicEffect: opts.announceBurstMagicEffect } : {}),
+        })) return
+        captured = { ...action, magicEntries: capture.entries }
+    }
     const run = markPayConfirmed(captured)
     let seedEffectId: string | undefined
     if (drawnSeed !== undefined && drawnSeed > 0) {

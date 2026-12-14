@@ -4,11 +4,12 @@
 import type { CardData, GameState, MagicEntryDef, PaySource, PlayerId } from "../../type"
 import { getCard } from "../GameState"
 import { hasMagicRestriction } from "../../../../shared/cost"
-import { grantedMagicEntriesOf } from "../../../../shared/rules"
+import { magicEntryCaptureOf } from "../../../../shared/rules"
 import { magicUseRestriction } from "../RuleValidator"
 import { recordMagicUse } from "../record"
 import { beginMagicUse, finishMagicUseOrDefer } from "./inUse"
 import { resolveMagic } from "./cast"
+import { askMagicEntryChoice } from "./entryChoice"
 import type { ActionHandler } from "../actions/types"
 
 export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
@@ -25,7 +26,25 @@ export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: Card
 // resolveMagic の eventTargetInstanceId（第10引数）として渡す。targetInstanceId（第5引数）には混ぜない：
 // 混ぜると全カウンターマジックの解決に「既に選ばれた対象」として入り、対象を選ぶ効果が聞かずに
 // 空振りする（BS29-076 バインディングツリー）。target:"event" だけが withEventTarget 経由で読む
-export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", paidCost: boolean, usedVia?: "majutsu", inUse = false, hitCardId?: string, ultimateInstanceId?: string, fromHand = false, grantedMagicEntries?: MagicEntryDef[]): void {
+export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", paidCost: boolean, usedVia?: "majutsu", inUse = false, hitCardId?: string, ultimateInstanceId?: string, fromHand = false, magicEntries?: MagicEntryDef[]): void {
+    // 使用を決めた時点の効果エントリを捕捉する（BS32-X05-1）。同じタイミングに自身と付与の
+    // 両方があるときは、記録・解決の前にどちらで使うかを聞く（#1213）
+    if (magicEntries === undefined) {
+        const card = getCard(cardId)
+        const capture = magicEntryCaptureOf(card, state, pid, timing)
+        if (askMagicEntryChoice(state, pid, card, capture, {
+            kind: "effectUse",
+            cardId,
+            timing,
+            paidCost,
+            ...(usedVia !== undefined ? { usedVia } : {}),
+            ...(inUse ? { inUse: true as const } : {}),
+            ...(hitCardId !== undefined ? { hitCardId } : {}),
+            ...(ultimateInstanceId !== undefined ? { ultimateInstanceId } : {}),
+            ...(fromHand ? { fromHand: true as const } : {}),
+        })) return
+        magicEntries = capture.entries
+    }
     // inUse：余分の支払い待ちの間から使用中に置いてある（magic/freeUseSurcharge.ts）
     const magicUseId = inUse ? [...(state.magicsInUse ?? [])].reverse().find((e) => e.pid === pid && e.cardId === cardId && e.dest === undefined)?.id : beginMagicUse(state, pid, cardId)
     // 【トリガーカウンター】も通常の使用と同じ記録・誘発の対象（使用時の誘発は flash 扱い）
@@ -33,11 +52,11 @@ export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string
     // マジックミラー用の記録（解決中に書き換わっていれば＝使ったカード自身がマジックミラーなら上書きしない）
     const before = state.lastMagicCast
     state.keishoExcludedCardIds = []
-    resolveMagic(state, pid, cardId, timing, undefined, paidCost, usedVia, hitCardId, true, ultimateInstanceId, undefined, false, fromHand, magicUseId, grantedMagicEntries ?? grantedMagicEntriesOf(getCard(cardId), state, pid))
+    resolveMagic(state, pid, cardId, timing, undefined, paidCost, usedVia, hitCardId, true, ultimateInstanceId, undefined, false, fromHand, magicUseId, magicEntries)
     if (state.lastMagicCast === before) state.lastMagicCast = { pid, cardId, timing: timing === "triggerCounter" ? "flash" : timing }
     finishMagicUseOrDefer(state, magicUseId)
 }
 
 export const useMagicCardHandler: ActionHandler<"useMagicCard"> = (ctx, action) => {
-    useMagicByEffect(ctx.state, ctx.owner, action.cardId, action.timing, action.paidCost, action.usedVia, action.inUse === true, action.hitCardId, action.ultimateInstanceId, action.fromHand === true, action.grantedMagicEntries)
+    useMagicByEffect(ctx.state, ctx.owner, action.cardId, action.timing, action.paidCost, action.usedVia, action.inUse === true, action.hitCardId, action.ultimateInstanceId, action.fromHand === true, action.magicEntries)
 }
