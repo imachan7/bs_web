@@ -1051,52 +1051,56 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
 // 「色1色を指定できる」＝色を選ばずに終えられる（2026-10-11 ユーザー確認）。選ばなければ何もしない
 const NO_COLOR = "指定しない"
 
-// 「このターンの間、〜のスピリットすべては指定した色のシンボル1つを失う」。色を使う人が選ぶときは選んでからルールを置く。
-// 非対話は相手のフィールドに最も多い色（旧 grantSymbolLossThisTurn と同じ）
+// 「このターンの間、〜のスピリットすべては指定したシンボル1つを失う」。指定を使う人が選ぶときは選んでからルールを置く。
+// anySymbol（BS33-009-2）は色6色に究極・神を加えて指定できる（Q5511）。非対話は対象に最も多いシンボル
 function placeSymbolLossRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect, filter: ResolvedTargetFilter): void {
     const { state, owner, opp, self, sourceName, chosenOption } = ctx
     const content = action.content.find((c): c is Extract<Content, { type: "symbolLoss" }> => c.type === "symbolLoss")
     if (!content) return
     const pid = rulePid(ctx, action.side)
-    let color = content.color
-    if (color === undefined) {
+    const choices: (SymbolMark | "god")[] = content.anySymbol ? [...ALL_COLORS, "ultimate", "god"] : [...ALL_COLORS]
+    const labelOf = (sym: SymbolMark | "god"): string => (sym === "god" ? "神" : symbolLabel(sym))
+    let symbol: SymbolMark | "god" | undefined = content.symbol ?? content.color
+    if (symbol === undefined) {
         if (state.interactiveTargets) {
             if (chosenOption === undefined) {
-                requestChoice(state, owner, "指定する色を選んでください", [], false, action, null, "option", [...ALL_COLORS.map((c) => COLOR_LABELS[c]), ...(action.colorOptional ? [NO_COLOR] : [])])
+                requestChoice(state, owner, content.anySymbol ? "指定するシンボルを選んでください" : "指定する色を選んでください", [], false, action, null, "option", [...choices.map(labelOf), ...(action.colorOptional ? [NO_COLOR] : [])])
                 return
             }
-            color = ALL_COLORS.find((c) => COLOR_LABELS[c] === chosenOption)
-            if (color === undefined) {
+            symbol = choices.find((c) => labelOf(c) === chosenOption)
+            if (symbol === undefined) {
                 if (chosenOption === NO_COLOR) log(state, `${sourceName}：色を指定しなかった。`)
                 return
             }
         } else {
-            const targets = pid === undefined ? [...state.players.p1.field.spirits, ...state.players.p2.field.spirits] : state.players[pid].field.spirits
-            const counts = ALL_COLORS.map((c) => [c, targets.filter((sp) => instHasColor(sp, c)).length] as const)
-            color = counts.reduce((a, b) => (b[1] > a[1] ? b : a))[0]
+            const targets = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (sp) => matchesTarget(state, p, sp, filter, self?.instanceId), filter))
+            const counts = choices.map((c) => [c, targets.filter((sp) => (c === "god" ? false : c === "ultimate" ? getCard(sp.cardId).symbol.includes("ultimate") : instHasColor(sp, c))).length] as const)
+            symbol = counts.reduce((a, b) => (b[1] > a[1] ? b : a))[0]
         }
     }
-    // 色は action に焼き込む（付け替えの確認を挟んでも、再入で色を選び直さない）
-    const settledAction: TimedEffect = { ...action, content: [{ ...content, color }] }
-    const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId), filter))
+    // 指定は action に焼き込む（付け替えの確認を挟んでも、再入で選び直さない）
+    const settledContent: Extract<Content, { type: "symbolLoss" }> = { type: "symbolLoss", symbol, ...(content.anySymbol ? { anySymbol: true as const } : {}) }
+    const settledAction: TimedEffect = { ...action, content: [settledContent] }
+    const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (sp) => matchesTarget(state, p, sp, filter, self?.instanceId), filter))
     const settled = settleList(ctx, settledAction, now, attemptOf(ctx, "other", "area"))
     if (settled === null) return
     if (redirectedTargetId(ctx, settledAction) !== undefined) {
         const to = settled[0]
         if (to) {
-            recordFrom(ctx, { content: [{ type: "symbolLoss", color }], target: { kind: "instance", instanceId: to.instanceId }, until: action.duration === "step" ? "step" : "turn", ownerPid: owner })
-            log(state, `${sourceName}：色「${COLOR_LABELS[color]}」を指定した。${getCard(to.cardId).name}はそのシンボル1つを失う。`)
+            recordFrom(ctx, { content: [settledContent], target: { kind: "instance", instanceId: to.instanceId }, until: action.duration === "step" ? "step" : "turn", ownerPid: owner })
+            log(state, `${sourceName}：シンボル「${labelOf(symbol)}」を指定した。${getCard(to.cardId).name}はそのシンボル1つを失う。`)
         }
         return
     }
     recordFrom(ctx, {
-        content: [{ type: "symbolLoss", color }],
+        content: [settledContent],
         target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
         until: action.duration === "step" ? "step" : "turn",
         ownerPid: owner,
     })
     const who = pid === undefined ? "お互いの" : `${state.players[pid].name}の`
-    log(state, `${sourceName}：色「${COLOR_LABELS[color]}」を指定した。${action.duration === "step" ? "このステップ" : "このターン"}の間、${who}スピリットすべてはそのシンボル1つを失う。`)
+    const kindLabel = filter.kinds?.includes("ultimate") ? "スピリット／アルティメットすべて" : "スピリットすべて"
+    log(state, `${sourceName}：シンボル「${labelOf(symbol)}」を指定した。${action.duration === "step" ? "このステップ" : "このターン"}の間、${who}${kindLabel}はそのシンボル1つを失う。`)
 }
 
 // 「このターンの間、〜のスピリット/アルティメットすべてのシンボルを◯にする」（BS32-069-2）。

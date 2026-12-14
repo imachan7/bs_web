@@ -13,7 +13,7 @@ import { autoPayPlan } from "../logic/EffectModules"
 import { normalReserveOf } from "../logic/soulCore"
 import { getCard } from "../logic/GameState"
 import { trashSummonableIndices, trashSummonPayment } from "../logic/trashSummon"
-import { effectiveCost, selfMillDeckSpec } from "../../../shared/cost"
+import { cantSummonByCostDenial, currentSummonCost, effectiveCost, selfMillDeckSpec } from "../../../shared/cost"
 import { magicTimingChoosable } from "../../../shared/magicTiming"
 import { isMagicCard } from "../../../shared/rules"
 import {
@@ -191,6 +191,7 @@ function bestMillDeckCount(state: GameState, pid: PlayerId, card: CardData): num
     let bestCount = 0
     let bestCost = effectiveCost(state, pid, card)
     for (let m = 1; m <= maxMill; m++) {
+        if (cantSummonByCostDenial(state, pid, card, "hand", currentSummonCost(state, pid, card, "hand") + m * spec.per) !== null) continue
         const c = effectiveCost(state, pid, card, false, [], false, true, false, undefined, undefined, false, false, m)
         if (c < bestCost) {
             bestCost = c
