@@ -53,6 +53,7 @@ import {
     checkAuraCondition,
     costCantAct,
     countAuraCounter,
+    countNexusesWeighted,
     countSpiritsWeighted,
     countSymbols,
     effectActiveAtLevel,
@@ -1124,7 +1125,7 @@ export function countEffectCounter(
     if (counter === "opponentFieldSpiritColors") return opponentFieldColorCount(state, owner, true)
     if (counter === "ownFieldSpiritColors") return fieldColorCount(state, owner, true)
     if (counter === "selfBraveCount") return self?.braveRefs?.length ?? 0
-    if (counter === "ownNexuses") return state.players[owner].field.nexuses.length
+    if (counter === "ownNexuses") return countNexusesWeighted(state, owner, undefined, sourceType)
     if (typeof counter === "object" && "waitingEventSubjects" in counter) {
         if (!Array.isArray(counter.waitingEventSubjects)) return 0
         if (counter.vanished === true) return counter.waitingEventSubjects.length
@@ -1132,7 +1133,8 @@ export function countEffectCounter(
     }
     if (counter === "allNexuses") {
         return (
-            state.players.p1.field.nexuses.length + state.players.p2.field.nexuses.length
+            countNexusesWeighted(state, "p1", undefined, sourceType) +
+            countNexusesWeighted(state, "p2", undefined, sourceType)
         )
     }
     if (counter === "ownExhausted") {
@@ -1259,10 +1261,10 @@ export function countEffectCounter(
     if (counter === "uTriggerHits") throw new Error("uTriggerHits は uTrigger の外では使えない")
     if (counter === "uTriggerHitCardCost") throw new Error("uTriggerHitCardCost は uTrigger の外では使えない")
     if (counter === "restedEnemyNexuses") {
-        return state.players[opp].field.nexuses.filter((n) => n.isRested).length
+        return countNexusesWeighted(state, opp, (n) => n.isRested, sourceType)
     }
     if (counter === "ownRestedNexuses") {
-        return state.players[owner].field.nexuses.filter((n) => n.isRested).length
+        return countNexusesWeighted(state, owner, (n) => n.isRested, sourceType)
     }
     // 直前の【粉砕】で破棄した総枚数／うちスピリットカードの枚数（resolveFunsai が記録）
     if (counter === "lastFunsaiTotal") return state.lastFunsai?.total ?? 0
@@ -1349,6 +1351,12 @@ export function countEffectCounter(
         const f = state.players[owner].field
         return [...f.spirits, ...f.nexuses].filter((x) => matchesTarget(state, owner, x, filter, self?.instanceId)).length
     }
+    if ("ownFieldCostTotal" in counter) {
+        const filter = counter.ownFieldCostTotal as unknown as ResolvedTargetFilter
+        return fieldCandidates(state.players[owner], filter)
+            .filter((s) => matchesTarget(state, owner, s, filter, self?.instanceId))
+            .reduce((n, s) => n + instBaseCost(s), 0)
+    }
     if ("lastVanished" in counter) {
         const filter = counter.lastVanished as unknown as ResolvedTargetFilter
         return lastVanishedOf(state).filter((id) => {
@@ -1393,15 +1401,11 @@ export function countEffectCounter(
     if ("lastTargetBp" in counter) return countEffectCounter(state, owner, self, "lastBp", sourceType)
     if ("bpOfInstance" in counter) return countAuraCounter(state, owner, counter)
     if ("ownNexusColor" in counter) {
-        return state.players[owner].field.nexuses.filter((n) =>
-            instHasColor(n, counter.ownNexusColor),
-        ).length
+        return countNexusesWeighted(state, owner, (n) => instHasColor(n, counter.ownNexusColor), sourceType)
     }
     // { ownNexusNameIncludes }：同名重複もそのまま数える
     if ("ownNexusNameIncludes" in counter) {
-        return state.players[owner].field.nexuses.filter((n) =>
-            cardNameContains(n, counter.ownNexusNameIncludes),
-        ).length
+        return countNexusesWeighted(state, owner, (n) => cardNameContains(n, counter.ownNexusNameIncludes), sourceType)
     }
     // { ownColorSymbols: Color }：**ネクサスのシンボルも数える**（2026-08-20 修正。以前は field.spirits だけを見ていて取りこぼしていた）。
     // 軽減計算と同じ countSymbols に寄せることで、symbolFix によるシンボル固定・バウンス待機の除外・付与色（colorAs / tempColors）の扱いも揃う
