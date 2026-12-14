@@ -750,6 +750,32 @@ function checkKidoEffects(c: CardData, add: (cardId: string, message: string) =>
     }
 }
 
+// バースト条件が相手起因（「相手による自分のスピリット破壊後」
+// 「相手の効果によって相手の手札が増えた後」等）なら byOpponentEffectOnly が要る。
+// 印が無いと自分の効果・バトル以外・通常ドローでも発動してしまう
+// （#1221。BS32-023・BS32-077 で漏れた）。逆に印があるのに条件文が相手起因で
+// ないものも、発動すべき場面で発動しなくなるので落とす。
+// 条件文は効果文の「バースト：〜」の並びと burst エントリの並びを対応させる
+function checkBurstByOpponentEffectOnly(c: CardData, add: (cardId: string, message: string) => void): void {
+    const bursts = (c.effects as { id?: string; kind?: string; event?: string; byOpponentEffectOnly?: unknown }[]).filter((e) => e.kind === "burst")
+    if (bursts.length === 0) return
+    const phrases = [...c.effect.matchAll(/【S?バースト(?:転召)?：([^】]*)】/g)].map((m) => m[1]!)
+    if (phrases.length !== bursts.length) {
+        add(c.cardId, `バースト条件文が ${phrases.length} 個なのに burst エントリが ${bursts.length} 個ある（byOpponentEffectOnly の対応を検査できない）`)
+        return
+    }
+    bursts.forEach((e, i) => {
+        const phrase = phrases[i]!
+        const opponentCaused = /相手による|相手の効果/.test(phrase)
+        if (opponentCaused && e.byOpponentEffectOnly !== true) {
+            add(c.cardId, `${e.id ?? e.kind} は「${phrase}」なのに byOpponentEffectOnly が無い（相手起因でない出来事でも発動してしまう）`)
+        }
+        if (!opponentCaused && e.byOpponentEffectOnly === true) {
+            add(c.cardId, `${e.id ?? e.kind} は「${phrase}」なのに byOpponentEffectOnly がある（発動すべき場面で発動しなくなる）`)
+        }
+    })
+}
+
 export function validateCards(cards: CardData[]): ValidationIssue[] {
     const issues: ValidationIssue[] = []
     const add = (cardId: string, message: string): void => {
@@ -969,6 +995,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         // --- costMod mode:"set"（コスト置換）の検査 ---
         checkCostSetEffects(c, add)
         checkKidoEffects(c, add)
+        checkBurstByOpponentEffectOnly(c, add)
 
         // --- TargetFilter（旧フィールド残存・未知の軸・無視される軸）の検査 ---
         checkTargetFilters(id, actions, add)

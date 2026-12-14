@@ -481,7 +481,8 @@ function burstEventMatches(
     if (effect.subjectSide === "opponent" && (selfOverride === undefined || selfOverride.pid === holderPid)) return false
     // 主体の種別（既定はスピリット。B9：「スピリットの〜後」はアルティメットでは発動しない）。cardId の無い軽量な selfOverride はスピリット扱い
     if (selfOverride?.cardId !== undefined && !(effect.subjectKinds ?? ["spirit"]).includes(getCard(selfOverride.cardId).type === "ultimate" ? "ultimate" : "spirit")) return false
-    // byOpponentEffectOnly / destroyedColorFilter：fieldEvent の同名軸と同じ判定（event: "ownSpiritDestroyed" 限定）
+    // byOpponentEffectOnly / destroyedColorFilter：fieldEvent の同名軸と同じ判定
+    // （byOpponentEffectOnly は ownSpiritDestroyed と opponentHandAdded の相手起因条件）
     // alsoOnVanishByOpponent（「消滅/破壊後」BSC15-005）だけは相手による消滅でも発動する。
     // 消滅は byOpponentEffect に入らないので、通常の破壊バーストは消滅では発動しない
     if (effect.byOpponentEffectOnly && !eventInfo?.byOpponentEffect && !(effect.alsoOnVanishByOpponent && eventInfo?.vanishedByOpponentEffect)) return false

@@ -404,6 +404,7 @@
         "kind": "burst",
         "event": "opponentHandAdded",
         "sBurst": true,
+        "byOpponentEffectOnly": true,
         "thenPay": "flash",
         "action": {
           "type": "sequence",
