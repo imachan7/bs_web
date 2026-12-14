@@ -1358,7 +1358,7 @@ function tryReviveOnDestroy(
                 finishReplacedLifeLoss(state, ownerPid, 1)
                 return true
             }
-            if (coreGainBlocked(state, "void", "field")) return false
+            if (coreGainBlocked(state, "void", "field", instColors(source ?? inst))) return false
             if (takeCoreGainAllowance(state, ownerPid, costSourceType(source), "void", "field", 1) < 1) return false
             inst.cores += 1
             log(state, `${getCard(inst.cardId).name}：ボイドからコア1個を置いた。`)
@@ -1431,7 +1431,7 @@ function tryReviveOnDestroy(
         if (cost.exhaustOwnNexusOne) return !canExhaustNexus(state, ownerPid) || player.field.nexuses.every((n) => n.isRested) ? "疲労させられる自分のネクサスがない" : null
         if (cost.voidOneToSelf) {
             if (hasVoidCoreFromLife(state)) return availableReplacedLifeCores(state, ownerPid, source ?? inst, costSourceType(source), 1) < 1 ? "ライフからコアを置けない" : null
-            return coreGainBlocked(state, "void", "field") || coreGainAllowance(state, ownerPid, costSourceType(source), "void", "field") < 1 ? "ボイドからコアを置けない" : null
+            return coreGainBlocked(state, "void", "field", instColors(source ?? inst)) || coreGainAllowance(state, ownerPid, costSourceType(source), "void", "field") < 1 ? "ボイドからコアを置けない" : null
         }
         return null
     }
@@ -1591,7 +1591,7 @@ function tryReviveOnDestroy(
                     finishReplacedLifeLoss(state, ownerPid, placed)
                 }
             } else {
-                const placed = coreGainBlocked(state, "void", "reserve") ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(inst.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
+                const placed = coreGainBlocked(state, "void", "reserve", instColors(inst)) ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(inst.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
                 player.reserve += placed
                 log(state, `${sourceName}：ボイドからコア${placed}個を${player.name}のリザーブに置いた。`)
             }
@@ -1705,7 +1705,7 @@ function tryReviveOnDestroy(
                         finishReplacedLifeLoss(state, ownerPid, placed)
                     }
                 } else {
-                    const placed = coreGainBlocked(state, "void", "reserve") ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(source.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
+                    const placed = coreGainBlocked(state, "void", "reserve", instColors(source)) ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(source.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
                     player.reserve += placed
                     log(state, `${getCard(source.cardId).name}：ボイドからコア${placed}個を${player.name}のリザーブに置いた。`)
                 }
