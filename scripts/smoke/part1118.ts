@@ -29,8 +29,9 @@ scenario({
 console.log("=== 005-2 動く：ホストが【装甲：赤】でも破壊される（アルティメットの効果は装甲で防げない） ===")
 scenario({
     name: "sd25-005-2-armor",
-    ...sum005({ spirits: [{ card: RATA, label: "ホスト", brave: { card: BRAVE3, label: "ブレイヴ" } }] }, "^相手\\.ホスト\\.BP$"),
-    expect: [...handLines, "相手.ブレイヴ.場所: 合体 → なし", "相手.トラッシュ: なし → 剣鎧竜バスター・ドラゴン"],
+    // BS10-071 フェンリルキャノンType-B（合体条件：コスト4以上、【合体時】【装甲：赤/紫】）をコスト4ホストへ合体
+    ...sum005({ spirits: [{ card: B4, label: "ホスト", brave: { card: "BS10-071", label: "ブレイヴ" } }] }, "^相手\\.ホスト\\.BP$"),
+    expect: [...handLines, "相手.ブレイヴ.場所: 合体 → なし", "相手.トラッシュ: なし → フェンリルキャノンType-B"],
 })
 console.log("=== 005-2 動かない：相手に合体スピリットがいなければ不発 ===")
 scenario({

@@ -9,7 +9,7 @@ import { magicConditionFailure } from "../../../../shared/magicCondition"
 import { effectSources, magicEffectsOf } from "../../../../shared/rules"
 import { resolveAction } from "../EffectModules"
 import { hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation, settleDerived } from "../derivedSettle"
-import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
+import { settleRuleProcessing } from "../ruleProcessing"
 import { markPayConfirmed } from "../actions/pay"
 import { decideMagicUsedTriggers, runMagicUsedTriggers } from "./usedTriggers"
 import type { ActionHandler } from "../actions/types"
@@ -305,8 +305,7 @@ export function runMagicActions(
         // その出口は一番外側ではないので何もせず、ここが受け持つ。どちらも二重実行にはならない
         // （分離は条件を満たしたものが無ければ何もしない）
         if (!state.winner) {
-            separateBravesLostCondition(state)
-            separateBravesOverLimit(state)
+            settleRuleProcessing(state)
         }
         // 分離の確認が立ってここで settleDerived が見送られる場合、答えの後に派生を
         // 「マジックを使用したとき」の誘発より先に解決するため、フレームとして積む

@@ -33,7 +33,8 @@ import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
 import { matchesPick } from "./actions/revealAction"
-import { separateBravesLostCondition, separateBravesOverLimit } from "./braveConditionGate"
+import { separateBravesOverLimit } from "./braveConditionGate"
+import { settleRuleProcessing } from "./ruleProcessing"
 import { currentRecordScope, recordDestroyedCount, recordLeftCombined, recordLeftCost } from "./record"
 import { isOnceNameUsed } from "./oncePerTurn"
 import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed"
@@ -1349,8 +1350,7 @@ function finishDestroyBatch(state: GameState, frame: DestroyBatchFrame): number 
     // 再開スタックに効果の続きのフレームが残っている間も、まだ効果の途中なので見送る
     // （commitPendingDestruction の上限超過ゲートと同じ考え方）。
     if (frame.separateAfterCommit === true && !hasPendingEffectFrames(state)) {
-        separateBravesLostCondition(state)
-        separateBravesOverLimit(state)
+        settleRuleProcessing(state)
         if (state.pendingChoice) {
             // 分離の確認が立ったら、残り（後処理・バースト）は答えの後に回す。
             // 再開時は確定済みなので finishDestroyGroup は 0 体を返す。recordTo への記録は
