@@ -19,6 +19,7 @@ import {
 import type { GameState, PlayerId } from "./helpers"
 
 const NADESHIKO = "BS33-043" // 戦国姫 撫子（黄・スピリット・コスト3・戦姫）
+const CHARU = "BS32-039" // 戦国姫 茶亞琉（黄・スピリット・コスト3・戦姫・Lv1では復活効果なし）
 const MAKURA = "BS33-045" // 枕返しキッド（黄・スピリット・コスト3・道化）
 const MIKAGE = "BS33-046" // 戦国姫 御影（黄・スピリット・コスト4・戦姫）
 const SETO = "BS33-047" // ジェネラル瀬戸大将（黄・スピリット・コスト4・magicAs）
@@ -122,6 +123,54 @@ console.log("=== 1. F28: 戦国姫 撫子（selfHasSoulCore）成立する場面
     assert(!s.players.p1.field.spirits.some((sp) => sp.instanceId === ally.instanceId), "1c: 御影は場から消滅する")
     assert(s.players.p1.hand.length === handBefore + 1 && s.players.p1.hand.includes(MIKAGE), "1c: 相手効果で消滅した戦姫が手札に戻る")
     assert(s.players.p1.trashCards.length === 0, "1c: 消滅した戦姫はトラッシュに行かない")
+}
+{
+    // 1d: 撫子（ソウルコアあり）自身と別の戦姫（茶亞琉Lv1）が相手の効果で同時に破壊→両方とも手札に戻る（対話でも確認なし）
+    const s = game("f28-self-and-ally-simultaneous-destroy", true)
+    const nadeshiko = put(s, "p1", NADESHIKO, 2)
+    const ally = put(s, "p1", CHARU, 1)
+    putSoulCoreOn(s, "p1", nadeshiko)
+    const handBefore = s.players.p1.hand.length
+    destroyTargetsBatch(
+        s,
+        "p2",
+        [
+            { pid: "p1", instanceId: nadeshiko.instanceId },
+            { pid: "p1", instanceId: ally.instanceId },
+        ],
+        OPP_EFFECT,
+    )
+    assert(s.pendingChoice === null, "1d: 強制効果なので対話でも確認を出さない")
+    assert(s.players.p1.field.spirits.length === 0, "1d: 2体とも場から離れる")
+    assert(s.players.p1.hand.length === handBefore + 2 && s.players.p1.hand.includes(NADESHIKO) && s.players.p1.hand.includes(CHARU), "1d: 撫子自身と茶亞琉の両方が手札に戻る")
+    assert(s.players.p1.trashCards.length === 0, "1d: トラッシュは空")
+    assert(s.players.p1.soulCore?.zone === "reserve", "1d: ソウルコアはリザーブに戻る")
+}
+{
+    // 1e: 撫子（ソウルコアあり）自身と別の戦姫が相手の効果で同時に消滅→両方とも手札に戻る
+    const s = game("f28-self-and-ally-simultaneous-vanish")
+    const nadeshiko = put(s, "p1", NADESHIKO, 1)
+    const ally = put(s, "p1", MIKAGE, 1)
+    const oppSp = put(s, "p2", VANILLA, 1)
+    putSoulCoreOn(s, "p1", nadeshiko)
+    const handBefore = s.players.p1.hand.length
+    resolveAction(
+        s,
+        "p2",
+        oppSp,
+        {
+            type: "removeCores",
+            side: "opponent",
+            from: ["spirit"],
+            to: "reserve",
+            target: "all",
+            count: 2,
+        },
+    )
+    assert(s.players.p1.field.spirits.length === 0, "1e: 2体とも場から消滅する")
+    assert(s.players.p1.hand.length === handBefore + 2 && s.players.p1.hand.includes(NADESHIKO) && s.players.p1.hand.includes(MIKAGE), "1e: 同時消滅でも撫子自身と御影の両方が手札に戻る")
+    assert(s.players.p1.trashCards.length === 0, "1e: トラッシュは空")
+    assert(s.players.p1.soulCore?.zone === "reserve", "1e: ソウルコアはリザーブに戻る")
 }
 
 console.log("=== 2. F28: 戦国姫 撫子 成立しない場面 ===")

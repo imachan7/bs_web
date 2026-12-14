@@ -48,7 +48,7 @@
           3
         ],
         "scope": "ownAll",
-        "perDestroyed": true,
+        "reviveGroupAll": true,
         "filter": {
           "family": "戦姫"
         },
@@ -71,7 +71,7 @@
           3
         ],
         "scope": "ownAll",
-        "perDestroyed": true,
+        "reviveGroupAll": true,
         "filter": {
           "family": "戦姫"
         },

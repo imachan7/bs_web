@@ -1441,7 +1441,16 @@ const applyReviveOnDestroyHandler: ActionHandler<"applyReviveOnDestroy"> = (ctx,
                 ? { vanishedByOpponent: true as const }
                 : {}
             : destroyContextOf(found.inst)
-    applyReviveEntry(state, found.pid, found.inst, action.effectId, context)
+    applyReviveEntry(
+        state,
+        found.pid,
+        found.inst,
+        action.effectId,
+        context,
+        action.sourceInstanceId !== undefined && action.sourceCardId !== undefined && action.sourcePid !== undefined
+            ? { instanceId: action.sourceInstanceId, cardId: action.sourceCardId, pid: action.sourcePid }
+            : undefined,
+    )
 }
 
 // ネクサスの破壊の列の「疲労させて残す」。残ったら列の残りは requiresPendingDestructionOf のガードで空振りする

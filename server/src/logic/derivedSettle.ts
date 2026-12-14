@@ -8,6 +8,7 @@ import { pushResumeFrames, resolveInOrder, setWaitingEvent } from "./GameState"
 import { runActionFrame } from "./choice"
 import type { DestroyEntry } from "./removal"
 import { collectNexusDestructionItems, commitOrDefer, commitPendingDestruction, driveNexusDestruction, flushBounces, grantedFamilies, resumeDestroyNexusCommit, runDestroyQueue } from "./removal"
+import { askNextPickMany } from "./revivePickMany"
 import { collectBraveDestroyItems, resumeBraveDestroy } from "./brave"
 import { currentRecordScope, newRecordScope, recordDestroyedCount } from "./record"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
@@ -311,6 +312,10 @@ function settleQueue(state: GameState, collected: { list: DestroyEntry[]; pickMa
         for (const e of entries) familiesByPid[e.pid] = [...new Set([...(familiesByPid[e.pid] ?? []), ...grantedFamilies(state, e.pid, e.inst)])]
         // 全員ぶんを1つの同時破壊として1本の列に並べる。「1回」は待機の出来事ごと（groupOnce の鍵に出来事が入っている）
         state.destroyGroup = { id: randomId(), memberIds: entries.map((e) => e.inst.instanceId), used: [], familiesByPid, ...(Object.keys(collected.pickMany).length > 0 ? { pickMany: collected.pickMany } : {}) }
+        askNextPickMany(
+            state,
+            entries.map((e) => ({ pid: e.pid, instanceId: e.inst.instanceId, ...(e.context ? { context: e.context } : {}) })),
+        )
         for (const e of entries) commitOrDefer(state, e.pid, e.inst)
     }
     const frame: DestroyBatchFrame = { kind: "destroyBatch", ownerPid: state.turnPlayer, targets: [], phase: "start", settle: true, ...(separateAfterCommit ? { separateAfterCommit: true } : {}), ...(recordTo !== undefined ? { recordTo } : {}), ...(prevGroup ? { prevGroup } : {}) }

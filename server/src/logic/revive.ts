@@ -325,14 +325,22 @@ export function collectReviveEntries(
     ownerPid: PlayerId,
     inst: CardInstance,
     context?: DestroyContext,
-): { effectId: string; sourceName: string; groupOnce?: string; pickMany?: true }[] {
-    const found: { effectId: string; sourceName: string; sourceInstanceId?: string; perDestroyed?: true; pickMany?: true }[] = []
+): { effectId: string; sourceName: string; groupOnce?: string; pickMany?: true; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId }[] {
+    const found: { effectId: string; sourceName: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId; perDestroyed?: true; pickMany?: true }[] = []
     tryReviveOnDestroy(state, ownerPid, inst, context, undefined, undefined, undefined, found)
-    const result: { effectId: string; sourceName: string; groupOnce?: string; pickMany?: true }[] = []
+    const result: { effectId: string; sourceName: string; groupOnce?: string; pickMany?: true; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId }[] = []
     for (const entry of found) {
         if (context?.suppressOwnEffects && entry.sourceInstanceId === undefined) continue
         const once = state.destroyGroup && entry.sourceInstanceId !== undefined && entry.perDestroyed !== true
-        result.push({ effectId: entry.effectId, sourceName: entry.sourceName, ...(once ? { groupOnce: `${entry.sourceInstanceId}:${entry.effectId}` } : {}), ...(entry.pickMany ? { pickMany: true as const } : {}) })
+        result.push({
+            effectId: entry.effectId,
+            sourceName: entry.sourceName,
+            ...(once ? { groupOnce: `${entry.sourceInstanceId}:${entry.effectId}` } : {}),
+            ...(entry.pickMany ? { pickMany: true as const } : {}),
+            ...(entry.sourceInstanceId !== undefined ? { sourceInstanceId: entry.sourceInstanceId } : {}),
+            ...(entry.sourceCardId !== undefined ? { sourceCardId: entry.sourceCardId } : {}),
+            ...(entry.sourcePid !== undefined ? { sourcePid: entry.sourcePid } : {}),
+        })
     }
     return result
 }
@@ -346,8 +354,21 @@ export function applyReviveEntry(
     inst: CardInstance,
     effectId: string,
     context?: DestroyContext,
+    source?: { instanceId?: string; cardId?: string; pid?: PlayerId },
 ): boolean {
-    return tryReviveOnDestroy(state, ownerPid, inst, context, { effectId }, true)
+    return tryReviveOnDestroy(
+        state,
+        ownerPid,
+        inst,
+        context,
+        {
+            effectId,
+            ...(source?.instanceId !== undefined ? { sourceInstanceId: source.instanceId } : {}),
+            ...(source?.cardId !== undefined ? { sourceCardId: source.cardId } : {}),
+            ...(source?.pid !== undefined ? { sourcePid: source.pid } : {}),
+        },
+        true,
+    )
 }
 
 // ── 【不死】（BS09）──────────────────────────────────────────────────────
@@ -824,7 +845,7 @@ function tryReviveOnDestroy(
     // optional の保留分岐に入らず、他のエントリも見ない（applyReviveConfirm から渡る）
     // skipConfirm 指定時は optional の確認をスキップして即適用する（applyReviveConfirm＝
     // 既に持ち主が「はい」と答えたあとの経路。指定しなければ optional は従来どおり確認を出す）
-    forced?: { effectId: string; skipConfirm?: true },
+    forced?: { effectId: string; skipConfirm?: true; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId },
     // true なら「破壊される代わりに復活できる」の確認を**その場で**出す（保留リストに積まない）。
     // ①の破壊（destroySpirits のバッチ経由）だけが立てる。②は渡さず保留へ（destroySpirit の注記）
     allowSuspend?: boolean,
@@ -837,7 +858,7 @@ function tryReviveOnDestroy(
     // 「フィールドに残る／戻る」を列の項目として出すために使う。docs/design/TIMING_CHART.md）。
     // sourceInstanceId／perDestroyed は scope:"ownAll"（他の発生源）のときだけ載る
     // （collectReviveEntries が同時破壊グループの重複判定に使う。scope:"self" は対象外＝常に載らない）
-    collect?: { effectId: string; sourceName: string; sourceInstanceId?: string; perDestroyed?: true; pickMany?: true }[],
+    collect?: { effectId: string; sourceName: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId; perDestroyed?: true; pickMany?: true }[],
     // reviveCostPick の選択で持ち主が選んだ対象（スピリット/ネクサスのinstanceId、手札のcardIndex）。
     // 指定時は applyCost がその候補を使う（候補外・既に使えなければ不発）
     chosen?: { instanceId?: string; cardIndex?: number; fromHand?: true; tegamotoCardId?: string },
@@ -1556,7 +1577,9 @@ function tryReviveOnDestroy(
         source: CardInstance,
     ): boolean => {
         if (!condition) return true
-        if ("selfHasSoulCore" in condition) return selfHasSoulCore(state, source)
+        if ("selfHasSoulCore" in condition) {
+            return selfHasSoulCore(state, source) || ((source.waiting?.kind === "destroy" || source.waiting?.kind === "vanish") && source.waiting.soulCoreAtLeave === true)
+        }
         if ("ownSpiritMatches" in condition) return fieldCandidates(player, condition.ownSpiritMatches).some((s) => matchesTarget(state, ownerPid, s, condition.ownSpiritMatches, inst.instanceId))
         if ("ownHandAtLeast" in condition) return state.players[ownerPid].hand.length >= condition.ownHandAtLeast
         if ("ownBurstSet" in condition) return (player.burst !== null) === condition.ownBurstSet
@@ -1668,7 +1691,7 @@ function tryReviveOnDestroy(
         ...effectSources(state, opponentOf(ownerPid)).map((source) => ({ source, sourcePid: opponentOf(ownerPid) })),
     ]
     for (const { source, sourcePid } of sources) {
-        const sourceLevel = currentLevel(source).level
+        const sourceLevel = source.waiting?.kind === "vanish" && source.waiting.levelAtVanish !== undefined ? source.waiting.levelAtVanish : currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "reviveOnDestroy") continue
             if (effect.returnOnly) continue
@@ -1696,6 +1719,8 @@ function tryReviveOnDestroy(
                     effectId: effect.id,
                     sourceName: getCard(source.cardId).name,
                     sourceInstanceId: source.instanceId,
+                    sourceCardId: source.cardId,
+                    sourcePid,
                     ...(effect.perDestroyed || pickedBodies !== undefined ? { perDestroyed: true as const } : {}),
                     ...(effect.pickMany || effect.reviveGroupAll ? { pickMany: true as const } : {}),
                 })
@@ -1745,6 +1770,30 @@ function tryReviveOnDestroy(
             // then は scope:"self\" と同じく復活の直後に解決する（SD15-X01「手札に戻る。その後、1枚ドローする」）
             if (effect.then) resolveAction(state, ownerPid, inst, effect.then)
             return true
+        }
+    }
+
+    // 同時復活（pickMany / reviveGroupAll）で発生源が先に手札へ戻って場を離れた後でも、
+    // 先頭で確定した体リストに載っていれば残りの体も戻せる（BS33-043-1）
+    if (forced?.sourceInstanceId !== undefined && forced.sourceCardId !== undefined && forced.sourcePid !== undefined && !collect && !probe) {
+        const pickedBodies = state.destroyGroup?.pickMany?.[`${forced.sourceInstanceId}:${forced.effectId}`]
+        if (pickedBodies?.includes(inst.instanceId)) {
+            const effect = getCard(forced.sourceCardId).effects.find((x): x is Extract<EffectDef, { kind: "reviveOnDestroy" }> => x.kind === "reviveOnDestroy" && x.id === forced.effectId)
+            if (
+                effect &&
+                (effect.pickMany || effect.reviveGroupAll) &&
+                vanishGate(effect) &&
+                !("toHand" in effect.revived && handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }))
+            ) {
+                noteCoverage(effect, "reviveOnDestroy")
+                const redirected = applyRevived(effect.revived)
+                log(
+                    state,
+                    `${player.name}の${getCard(inst.cardId).name}は、${getCard(forced.sourceCardId).name}の効果で${effect.onVanishByOpponent === true ? "消滅せず" : "破壊される代わりに"}${revivedLabel(effect.revived, redirected)}。`,
+                )
+                if (effect.then) resolveAction(state, ownerPid, inst, effect.then)
+                return true
+            }
         }
     }
 
