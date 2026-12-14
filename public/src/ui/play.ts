@@ -3,9 +3,9 @@ import type { CardData, GameAction, GameView, PaySource } from "../../../server/
 import { battlers, ownHandKeyword, onlyColors, zoneSpiritEffectsDisabled, isMagicCard, magicEffectsOf } from "../../../shared/rules"
 import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
-import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingStageNeeds } from "./paying"
+import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds } from "./paying"
 import { canAltSummonFromHand, flashSummonFromHandNow, attackTollTotal, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, timedContentsOn } from "../../../shared/rules"
-import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, ownFieldSymbolColors } from "../../../shared/cost"
+import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, ownFieldSymbolColors, selfMillDeckSpec } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
 import { blockPayCost } from "../../../shared/block"
 import { magicTimingChoosable, magicUseTiming } from "../../../shared/magicTiming"
@@ -114,6 +114,7 @@ export function sendPlay(
     fromTegamoto?: boolean, // handIndex は手元の添字（#512）
     cores?: number, // 置くコアの数（level より優先。召喚・配置のみ）
     asMagic?: boolean, // マジックカードとしても扱うスピリット等をマジックとして使用する（BS32-040 等）
+    millDeckCount?: number, // F12（BS33-019-1）：召喚時にデッキ上から破棄する枚数
 ): void {
     const tg = fromTegamoto === true ? { fromTegamoto: true as const } : {}
     const effectiveType: CardData["type"] = asMagic === true ? "magic" : cardType
@@ -135,6 +136,7 @@ export function sendPlay(
             ...(paySoulCoreFromReserve ? { paySoulCoreFromReserve } : {}),
             ...(placeSoulCoreFromReserve ? { placeSoulCoreFromReserve } : {}),
             ...(payOffInstanceId ? { payOffInstanceId } : {}),
+            ...(millDeckCount !== undefined && millDeckCount > 0 ? { millDeckCount } : {}),
         })
     } else if (effectiveType === "nexus") {
         send({ type: "setNexus", handIndex, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(paySoulCoreFromReserve ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve ? { placeSoulCoreFromReserve } : {}) })
@@ -302,7 +304,9 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     // 手札破棄はどこまで代替で払うか、デッキ破棄はコアで払うかデッキで払うかをプレイヤーが選ぶ
     // （そのまま確定すれば従来どおり全額コア払いになる）
     const payOffAvailable = !actAsMagic && isSummonableCardType(card.type) && summonPayOffOptions(view, view.you, card.cardId).length > 0
-    const altAvailable = millPayable > 0 || handDiscardPayable > 0 || payOffAvailable
+    const millDeckSpec = !actAsMagic && !altSummonNexusInstanceIds && isSummonableCardType(card.type) ? selfMillDeckSpec(view, view.you, card) : null
+    const millDeckMax = millDeckSpec ? Math.min(millDeckSpec.maxCount, view.players[view.you].deckCount) : 0
+    const altAvailable = millPayable > 0 || handDiscardPayable > 0 || payOffAvailable || millDeckMax > 0
     // 案B-inside: reserveには[ソウルコア]が含まれる。auto即送信は通常コアで足りるときだけにして、
     // [ソウルコア]を使うかどうかは支払いモードのトグルでプレイヤーが選ぶ（2026-10-05確定）
     const soulInReserve = view.players[view.you].soulCore?.zone === "reserve"
@@ -386,6 +390,16 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     // 固定して支払いモードに入る（3択トグルで「使わない」に変えれば通常のLv1配置に戻る）
     if (soulWaiver === true && soulInReserve) ui.paying.placeSoulCore = true
     // 召喚・配置・マジックすべて同じ支払いシート（payStages.ts）で払う。Lv／置く数は通常の召喚・配置（単独召喚のブレイヴ含む）だけ②で選べる
+    if (millDeckMax > 0) {
+        let initialMill = 0
+        for (let n = 0; n <= millDeckMax; n++) {
+            if (payingMillDeckCountAffordable(view, ui.paying, n)) {
+                initialMill = n
+                break
+            }
+        }
+        ui.paying.millDeckCount = initialMill
+    }
     const levelChoosable = !actAsMagic && (card.type === "spirit" || card.type === "ultimate" || card.type === "nexus" || card.type === "brave") && substituteInstanceId === undefined && braveTargetInstanceId === undefined && soulWaiver !== true
     initStagedPay(view, ui.paying, { forceCostStage: altAvailable || requiresSoulCore, levelChoosable })
     // ソウルコア必須のマジック（BS31-101-2）はリザーブにあれば最初から選択状態にしておき、外すと確定できなくなる

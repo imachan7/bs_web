@@ -28,14 +28,15 @@ export function costModTotal(
     beforeReduction = false,
     zone: "hand" | "deck" | "trash" | "other" = "hand",
     isMagicUse = cardData.type === "magic",
+    effectSummon = false,
 ): number {
-    return costModSum(board, usingPid, cardData, beforeReduction, false, zone, isMagicUse)
+    return costModSum(board, usingPid, cardData, beforeReduction, false, zone, isMagicUse, effectSummon)
 }
 
 // asSurcharge の costMod（余分のコスト）だけの合計。summonSurcharge 経由で、無償召喚でも払う余分として扱う（COST_MODEL §11）
 // 出どころはこの経路では分からないため手札として扱う（fromHandOnly と asSurcharge の併用カードは無い）
-function costModSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, isMagicUse = cardData.type === "magic"): number {
-    return costModSum(board, usingPid, cardData, false, true, "hand", isMagicUse)
+function costModSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, isMagicUse = cardData.type === "magic", effectSummon = false): number {
+    return costModSum(board, usingPid, cardData, false, true, "hand", isMagicUse, effectSummon)
 }
 
 function costModSum(
@@ -46,6 +47,7 @@ function costModSum(
     surchargeOnly: boolean,
     zone: "hand" | "deck" | "trash" | "other",
     isMagicUse: boolean,
+    effectSummon = false,
 ): number {
     // 「召喚するとき」「マジックの効果を使用するとき」は、いまどちらとして使うかで見る。
     // 余分でない「マジックカードすべてのコスト」は、マジックとしても扱うスピリットカードなら召喚でも掛かる（Q5431）
@@ -67,6 +69,8 @@ function costModSum(
                 if (effect.fromHandOnly === true && zone !== "hand") continue
                 if (!entryActive(board, pid, source, effect, sourceLevel)) continue
                 if (effect.colorFilter !== undefined && !cardHasColor(cardData, effect.colorFilter)) continue
+                if (effect.colorExclude !== undefined && cardHasColor(cardData, effect.colorExclude)) continue
+                if (effect.effectSummonOnly === true && !effectSummon) continue
                 if (effect.cardType !== undefined && !matchesType([effect.cardType])) continue
                 if (effect.cardTypes !== undefined && !matchesType(effect.cardTypes)) continue
                 if (effect.costIn !== undefined && !effect.costIn.includes(cardData.cost)) continue
@@ -917,6 +921,12 @@ export function selfSetCost(board: Board, pid: PlayerId, cardData: CardData, via
     return selfSummonCostNotes(board, pid, cardData, "setCost", viaSoryo)[0]?.setTo
 }
 
+export function selfMillDeckSpec(board: Board, pid: PlayerId, cardData: CardData, viaSoryo = false): { maxCount: number; per: number } | null {
+    const e = selfSummonCostNotes(board, pid, cardData, "millDeckUpTo", viaSoryo)[0]
+    if (!e || e.maxCount === undefined) return null
+    return { maxCount: e.maxCount, per: e.per ?? -1 }
+}
+
 function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData, viaSoryo = false): boolean {
     // お互いのトラッシュの凍結（PX19）の間は、トラッシュのシンボルで軽減できない（2026-10-31 ユーザー確認）
     if (trashFrozen(board)) return false
@@ -1027,6 +1037,8 @@ export function effectiveCost(
     origin?: "deck" | "trash", // 出どころ（F2 の "deck"・F6 の "trash"）。costSetOverride へそのまま渡す
     costOverride?: number, // 総コストの置き換え（「コスト◯として召喚できる」。BS30-X02-1）。costMod mode:"set" と同じく①総コスト決定の値で、軽減はさらに効く
     asMagic?: boolean, // N3：スピリットカードをマジックとして使用するときのコスト計算なら true（省略時は cardData.type === "magic"）
+    effectSummon = false,
+    millDeckCount = 0,
 ): number {
     const isMagicUse = asMagic ?? cardData.type === "magic"
     // マジック無償化（薔薇人バロッサ）：相手フィールドに noFreeCastOpponent（力奪う凱旋門Lv2）が
@@ -1048,7 +1060,9 @@ export function effectiveCost(
     const baseCost = Math.max(0, (costOverride ?? selfSetCost(board, pid, cardData, viaSoryo) ?? costSetOverride(board, pid, cardData, fromHand, origin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand))
     // トラッシュから使うマジックは fromHand:true で origin:"trash" が来るため、出どころを優先する
     const zone = origin ?? (fromHand ? "hand" : "other")
-    const totalCost = baseCost + costModTotal(board, pid, cardData, true, zone, isMagicUse) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo)
+    const millSpec = millDeckCount > 0 ? selfMillDeckSpec(board, pid, cardData, viaSoryo) : null
+    const millAdjust = millSpec ? millDeckCount * millSpec.per : 0
+    const totalCost = Math.max(0, baseCost + costModTotal(board, pid, cardData, true, zone, isMagicUse, effectSummon) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo) + millAdjust)
     let base: number
     {
         // handReductionVoidForPid（BS19-078「相手の手札にある〜」）：該当カードの軽減シンボルすべてを
@@ -1134,8 +1148,8 @@ base = Math.max(totalCost - reduction, 0)
     // 追加コストを課す（「1コスト余分に支払わなければならない」）。軽減の後に足す
     return Math.max(
         base +
-            costModTotal(board, pid, cardData, false, zone, isMagicUse) +
-            (isMagicUse ? costModSurcharge(board, pid, cardData, true) : summonSurcharge(board, pid, cardData)) +
+            costModTotal(board, pid, cardData, false, zone, isMagicUse, effectSummon) +
+            (isMagicUse ? costModSurcharge(board, pid, cardData, true, effectSummon) : summonSurcharge(board, pid, cardData, effectSummon)) +
             opponentMagicCostIncrease(board, pid, cardData, isMagicUse),
         0,
     )
@@ -1171,8 +1185,8 @@ export function magicFreeUseSurcharge(board: Board, usingPid: PlayerId, cardData
     return costModSurcharge(board, usingPid, cardData, true) + opponentMagicCostIncrease(board, usingPid, cardData, true)
 }
 
-export function summonSurcharge(board: Board, usingPid: PlayerId, cardData: CardData): number {
-    return opponentSummonCostIncrease(board, usingPid, cardData) + costModSurcharge(board, usingPid, cardData)
+export function summonSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, effectSummon = false): number {
+    return opponentSummonCostIncrease(board, usingPid, cardData) + costModSurcharge(board, usingPid, cardData, false, effectSummon)
 }
 
 function opponentSummonCostIncrease(board: Board, usingPid: PlayerId, cardData: CardData): number {

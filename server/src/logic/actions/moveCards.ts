@@ -21,7 +21,7 @@ import { notifyHandGained, payCost, recordTimed, summonFreeFromHandIndex, summon
 import { handGainDenial } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
 import { effectiveCost } from "../RuleValidator"
-import { zoneCardCostAs } from "../../../../shared/cost"
+import { selfMillDeckSpec, zoneCardCostAs } from "../../../../shared/cost"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { normalCoresOn } from "../soulCore"
 import { countedAmount } from "../counted"
@@ -239,7 +239,13 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
     const player = state.players[pid]
     const card = getCard(cardId)
     const fieldCores = costSpendableField(state, pid)
-    if (action.dest === "summon") return action.pay === "cost" ? player.reserve + fieldCores >= summonMinCores(state, pid, card) + effectiveCost(state, pid, card, false, [], soryo, effectiveFrom(action) === "hand", false, effectiveFrom(action) === "deck" || effectiveFrom(action) === "revealed" ? "deck" : effectiveFrom(action) === "trash" ? "trash" : undefined) + summonVoidToll(state, card) : canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card), true)
+    if (action.dest === "summon") {
+        if (action.pay !== "cost") return canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card), true)
+        const millSpec = selfMillDeckSpec(state, pid, card, soryo)
+        const maxMill = millSpec ? Math.min(millSpec.maxCount, player.deck.length) : 0
+        const origin = effectiveFrom(action) === "deck" || effectiveFrom(action) === "revealed" ? "deck" : effectiveFrom(action) === "trash" ? "trash" : undefined
+        return player.reserve + fieldCores >= summonMinCores(state, pid, card) + effectiveCost(state, pid, card, false, [], soryo, effectiveFrom(action) === "hand", action.fullReduction === true, origin, undefined, undefined, true, maxMill) + summonVoidToll(state, card)
+    }
     if (action.dest === "cast") return action.pay === "cost" ? canPayMagicCost(state, pid, effectiveCost(state, pid, card, false, [], false, true, false, effectiveFrom(action) === "trash" ? "trash" : undefined)) : true
     if (action.pay === "fieldCoresOnly") return fieldCoresSpendable(state, pid).reduce((sum, x) => sum + x.max, 0) >= effectiveCost(state, pid, card, false, [], false, true, false, effectiveFrom(action) === "trash" ? "trash" : undefined)
     return player.reserve >= summonMinCores(state, pid, card)
@@ -275,7 +281,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     if (action.dest === "summon" && action.from === "hand") {
         const before = zone.length
         summonFreeFromHandIndex(state, pid, sourceName, j, action.skipTensho, {
-            ...(action.pay === "cost" ? { payCost: true as const, ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
+            ...(action.pay === "cost" ? { payCost: true as const, ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             summonedBy: action.summonedBy ?? "freeEffect",
             surchargeBatch: true,
@@ -308,7 +314,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         const before = zone.length
         summonFreeFromTrashIndex(state, pid, sourceName, j, {
             ...(action.summonedBy ? { summonedBy: action.summonedBy } : {}),
-            ...(action.pay === "cost" ? { payCost: true as const, ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
+            ...(action.pay === "cost" ? { payCost: true as const, ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
@@ -601,7 +607,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         })
     }
     // 通常のコストを支払う召喚は、リザーブとフィールドのコアで払えるカードに限る（支払い方は revealApplyOne が置くコアの待ちで聞く）。公開中の札はデッキ出どころ（F2）
-    const payable = (id: string): boolean => action.pay !== "cost" || (dest !== "summon" && dest !== "summonOrPlace") || summonPayPlan(state, owner, summonMinCores(state, owner, getCard(id)) + effectiveCost(state, owner, getCard(id), false, [], false, false, false, "deck") + summonVoidToll(state, getCard(id))) !== null
+    const payable = (id: string): boolean => action.pay !== "cost" || (dest !== "summon" && dest !== "summonOrPlace") || summonPayPlan(state, owner, summonMinCores(state, owner, getCard(id)) + effectiveCost(state, owner, getCard(id), false, [], false, false, false, "deck", undefined, undefined, getCard(id).type !== "nexus") + summonVoidToll(state, getCard(id))) !== null
     // 召喚を禁じられているカード（コストを支払わなければ召喚できない等）は対象にできない＝候補に入れず、残りのカードとして後の手順へ回る
     const summonable = (id: string): boolean =>
         (dest !== "summon" && dest !== "summonOrPlace") ||

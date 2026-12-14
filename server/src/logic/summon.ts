@@ -23,6 +23,7 @@ import { bravesOf, currentLevel, battlers, matchesFamilyFilter } from "../../../
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { ownSummonedHandItems } from "./removal"
 import { effectiveCost, zoneCardCostAs } from "../../../shared/cost"
+import { askSummonMillCount } from "./summonMillCost"
 import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
 import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
 import { isSpiritCard, matchesPick } from "./actions/revealAction"
@@ -435,6 +436,7 @@ export function summonFreeFromHandIndex(
         reserveOnly?: true // payCost のコストと置くコアをリザーブだけで払う（BS12-075）
         declinable?: true // 任意の召喚：支払いの選択待ちで「召喚しない」を選べる
         zone?: "hand" | "tegamoto" // F9：手元からの効果召喚（summonFreeFromTegamotoIndex）。手札からの召喚として扱わない
+        millDeckCount?: number // F12：選択待ちで確定・破棄済みのデッキ破棄枚数
     },
 ): void {
     const player = state.players[owner]
@@ -453,11 +455,45 @@ export function summonFreeFromHandIndex(
     const card = getCard(cardId)
     // ダイレクトブレイヴは**維持コアを置かない**（合体状態のLv1が0コア。doSummonと同じ規則）
     const maintain = opts?.braveTargetInstanceId !== undefined ? 0 : opts?.placeCores ?? summonMinCores(state, owner, card)
-    // payCost 指定時は**通常の召喚コストも**支払う（効果文に「コストを支払わずに」が無いカード。
-    // BS08帝竜騎サイクル）。支払い元はリザーブに加えて**フィールドのコア**も使える
-    // （paySources。通常の召喚と同じ。2026-08-23 まではリザーブのみの簡略化で、
-    // 盤面のコアでなら払えるカードが候補にすら出なかった＝利用者報告）
-    const fullCost = opts?.payCost && !isTriggerCounterFree(state, owner, opts.summonedBy) ? Math.max(0, effectiveCost(state, owner, card, false, [], false, zone === "hand", opts?.fullReduction === true, undefined, opts.costOverride) - (opts.paidAsIf ?? 0)) : 0
+    const payCostActive = opts?.payCost === true && !isTriggerCounterFree(state, owner, opts.summonedBy)
+    const costAt = (n: number) =>
+        payCostActive
+            ? Math.max(0, effectiveCost(state, owner, card, false, [], false, zone === "hand", opts?.fullReduction === true, undefined, opts?.costOverride, undefined, true, n) - (opts?.paidAsIf ?? 0))
+            : 0
+    let millDeckCount = opts?.millDeckCount ?? 0
+    if (payCostActive && !opts?.costPaid && opts?.placeCores === undefined && opts?.paySources === undefined && opts?.millDeckCount === undefined) {
+        const millResume = {
+            type: "summonFreeIndexInternal" as const,
+            zone,
+            index: handIndex,
+            ...(skipTensho ? { skipTensho } : {}),
+            ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
+            ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+            ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
+            ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
+            payCost: true as const,
+            ...(opts?.fullReduction ? { fullReduction: true as const } : {}),
+            ...(opts?.costOverride !== undefined ? { costOverride: opts.costOverride } : {}),
+            ...(opts?.declinable ? { declinable: true as const } : {}),
+        }
+        const millRes = askSummonMillCount({
+            state,
+            pid: owner,
+            card,
+            costAt,
+            resume: millResume,
+            reserveOnly: opts?.reserveOnly === true,
+            declinable: opts?.declinable === true,
+            ...(opts?.braveTargetInstanceId !== undefined ? { payableAt: (c: number) => summonPayable(state, owner, card, c, 0, summonVoidToll(state, card), 0, opts) } : {}),
+        })
+        if (millRes.status === "suspended") return
+        if (millRes.status === "unpayable") {
+            log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
+            return
+        }
+        if (millRes.status === "done") millDeckCount = millRes.millDeckCount
+    }
+    const fullCost = costAt(millDeckCount)
     const cost = opts?.costPaid ? 0 : fullCost
     const askCores = opts?.payCost === true && !opts.costPaid && opts.placeCores === undefined && opts.paySources === undefined && opts.braveTargetInstanceId === undefined && state.interactiveTargets
     const fromField = (opts?.paySources ?? []).reduce((sum, s) => sum + s.count, 0)
@@ -487,6 +523,7 @@ export function summonFreeFromHandIndex(
         ...(opts?.fullReduction ? { fullReduction: true as const } : {}),
         ...(opts?.costOverride !== undefined ? { costOverride: opts.costOverride } : {}),
         ...(opts?.declinable ? { declinable: true as const } : {}),
+        ...(millDeckCount > 0 || opts?.millDeckCount !== undefined ? { millDeckCount } : {}),
     }
     if (askCores && askSummonCores(state, owner, card, cost, resume, false, opts?.reserveOnly === true, opts?.declinable === true)) return
     if (!opts?.payCost && opts?.placeCores === undefined && opts?.braveTargetInstanceId === undefined && voidToll === 0) {
@@ -579,7 +616,7 @@ export function summonFreeFromTrashIndex(
     owner: PlayerId,
     sourceName: string,
     trashIndex: number,
-    opts?: { payCost?: true; paySources?: PaySource[]; skipOnSummon?: true; destroyAtBattleEnd?: true; summonedBy?: string; surchargeBatch?: true; placeCores?: number; costPaid?: true; reserveOnly?: true; braveTargetInstanceId?: string; declinable?: true; ignoreSummonCondition?: true },
+    opts?: { payCost?: true; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; destroyAtBattleEnd?: true; summonedBy?: string; surchargeBatch?: true; placeCores?: number; costPaid?: true; reserveOnly?: true; braveTargetInstanceId?: string; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number },
 ): void {
     const player = state.players[owner]
     const cardId = player.trashCards[trashIndex]
@@ -595,10 +632,41 @@ export function summonFreeFromTrashIndex(
     const card = getCard(cardId)
     // 合体して出るブレイヴは維持コアを置かない（手札版と同じ）
     const maintain = opts?.braveTargetInstanceId !== undefined ? 0 : opts?.placeCores ?? summonMinCores(state, owner, card)
-    // payCost 指定時は**通常の召喚コストも**支払う（効果文に「コストを支払わずに」が無いカード。
-    // BS07常闇の聖堂＝「自分のフィールドのコアをコストとして使うことで〜召喚できる」）。
-    // 支払い元はリザーブに加えて**フィールドのコア**も使える（paySources。手札版と同じ）
-    const fullCost = opts?.payCost ? effectiveCost(state, owner, card, false, [], opts.summonedBy === "soryo", false, false, "trash") : 0
+    const costAt = (n: number) => (opts?.payCost ? effectiveCost(state, owner, card, false, [], opts.summonedBy === "soryo", false, opts.fullReduction === true, "trash", undefined, undefined, true, n) : 0)
+    let millDeckCount = opts?.millDeckCount ?? 0
+    if (opts?.payCost === true && !opts.costPaid && opts.placeCores === undefined && opts.paySources === undefined && opts.millDeckCount === undefined) {
+        const millResume = {
+            type: "summonFreeIndexInternal" as const,
+            zone: "trash" as const,
+            index: trashIndex,
+            ...(opts.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
+            ...(opts.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
+            ...(opts.skipOnSummon ? { skipOnSummon: true as const } : {}),
+            ...(opts.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
+            ...(opts.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+            payCost: true as const,
+            ...(opts.fullReduction ? { fullReduction: true as const } : {}),
+            ...(opts.declinable ? { declinable: true as const } : {}),
+        }
+        const millRes = askSummonMillCount({
+            state,
+            pid: owner,
+            card,
+            costAt,
+            resume: millResume,
+            reserveOnly: opts.reserveOnly === true,
+            declinable: opts.declinable === true,
+            viaSoryo: opts.summonedBy === "soryo",
+            ...(opts.braveTargetInstanceId !== undefined ? { payableAt: (c: number) => summonPayable(state, owner, card, c, 0, summonVoidToll(state, card), 0, opts) } : {}),
+        })
+        if (millRes.status === "suspended") return
+        if (millRes.status === "unpayable") {
+            log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
+            return
+        }
+        if (millRes.status === "done") millDeckCount = millRes.millDeckCount
+    }
+    const fullCost = costAt(millDeckCount)
     const cost = opts?.costPaid ? 0 : fullCost
     const askCores = opts?.payCost === true && !opts.costPaid && opts.placeCores === undefined && opts.paySources === undefined && opts.braveTargetInstanceId === undefined && state.interactiveTargets
     const fromField = (opts?.paySources ?? []).reduce((sum, s) => sum + s.count, 0)
@@ -617,7 +685,9 @@ export function summonFreeFromTrashIndex(
         ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}),
         ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
         ...(opts?.payCost ? { payCost: true as const, costPaid: true as const } : {}),
+        ...(opts?.fullReduction ? { fullReduction: true as const } : {}),
         ...(opts?.declinable ? { declinable: true as const } : {}),
+        ...(millDeckCount > 0 || opts?.millDeckCount !== undefined ? { millDeckCount } : {}),
     }
     if (askCores && askSummonCores(state, owner, card, cost, resume, false, opts?.reserveOnly === true, opts?.declinable === true)) return
     if (!opts?.payCost && opts?.placeCores === undefined && opts?.braveTargetInstanceId === undefined && voidToll === 0) {

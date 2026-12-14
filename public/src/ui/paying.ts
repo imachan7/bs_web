@@ -1,8 +1,8 @@
 // コスト支払いモードの状態と、残りコスト・軽減の計算
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
-import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, effectiveCost, exSymbolsOfTrashCard, soulCorePaymentError } from "../../../shared/cost"
-import { battlers, ownHandKeyword, flashSummonFromHandNow, hasKeyword, minLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, sokuPayableInstanceIds, handSizeOf, payAssistCandidates } from "../../../shared/rules"
+import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError } from "../../../shared/cost"
+import { battlers, ownHandKeyword, flashSummonFromHandNow, hasKeyword, minLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, sokuPayableInstanceIds, handSizeOf, payAssistCandidates } from "../../../shared/rules"
 import { master } from "../renderer"
 
 // 支払いに使える自分のフィールドのコア総数（スピリット/ネクサス上）。
@@ -55,7 +55,8 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const fromTrash = paying.fromTrash === true || paying.choiceZone === "trash"
     const isMagicUse = paying.asMagic === true || card.type === "magic"
     const fromHand = paying.fromTrash !== true && !(isMagicUse && paying.fromTegamoto === true)
-    const cost = paying.altSummonNexusInstanceIds ? 0 : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, fromTrash ? "trash" : undefined, undefined, isMagicUse)
+    const millDeckCount = !isMagicUse && !fromTrash && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
+    const cost = paying.altSummonNexusInstanceIds ? 0 : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, fromTrash ? "trash" : undefined, undefined, isMagicUse, false, millDeckCount)
     // 置くコア数。サーバー（placedCoresForSummon）と同じ計算。《真界放》マーカー付きで
     // [ソウルコア]を維持コアに使う選択ならwaiver配置（1コア）になる
     const maintain =
@@ -200,6 +201,7 @@ export interface PayingState {
     // 《継召》(kind:"exTrashReduction")：除外して軽減するトラッシュのインデックス（trashCards内）。
     // summon アクションと一緒に送る（省略/空配列＝使わない）
     exReductionTrashIndices?: number[]
+    millDeckCount?: number // F12（BS33-019-1）：召喚時にデッキ上から破棄する枚数（0〜maxCount）
 }
 
 // この支払いで使える代替コストの種類と上限。
@@ -319,4 +321,40 @@ export function payingShinsokuAssistCandidates(view: GameView, paying: PayingSta
 export function payingShinsokuAssistDiscount(view: GameView, paying: PayingState): number {
     const candidates = new Map(payingShinsokuAssistCandidates(view, paying).map((c) => [c.instanceId, c.discount]))
     return (paying.shinsokuAssistInstanceIds ?? []).reduce((sum, id) => sum + (candidates.get(id) ?? 0), 0)
+}
+
+// F12（BS33-019-1）：召喚時にデッキ上から破棄できる最大枚数（対象外の支払いなら 0）
+export function payingMillDeckMax(view: GameView, paying: PayingState): number {
+    if (
+        paying.fromTrash === true ||
+        paying.asMagic === true ||
+        paying.altSummonNexusInstanceIds !== undefined ||
+        paying.forChoiceCardIndex !== undefined ||
+        paying.forMeisai !== undefined ||
+        paying.forBlock !== undefined ||
+        paying.forAttack !== undefined ||
+        paying.forBraveKeep !== undefined ||
+        paying.forDetachBraveInstanceId !== undefined ||
+        paying.forHandBurst === true
+    ) return 0
+    const cardId = payingCardId(view, paying)
+    if (cardId === undefined) return 0
+    const card = master(cardId)
+    if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") return 0
+    const spec = selfMillDeckSpec(view, view.you, card)
+    if (!spec) return 0
+    return Math.min(spec.maxCount, view.players[view.you].deckCount)
+}
+
+// Q5530：破棄枚数 count のときのコスト＋最小維持コアが払えるか（召喚できない枚数は選べない）
+export function payingMillDeckCountAffordable(view: GameView, paying: PayingState, count: number): boolean {
+    const max = payingMillDeckMax(view, paying)
+    if (count < 0 || count > max) return false
+    const cardId = payingCardId(view, paying)
+    if (cardId === undefined) return false
+    const card = master(cardId)
+    const cost = payingStageNeeds(view, { ...paying, millDeckCount: count }).cost
+    const minPlace = paying.braveTargetInstanceId !== undefined ? 0 : summonMinCores(view, view.you, card)
+    const totalCores = view.players[view.you].reserve + payableFieldCores(view, cardId)
+    return totalCores >= cost + minPlace
 }

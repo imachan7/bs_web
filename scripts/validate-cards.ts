@@ -1056,6 +1056,7 @@ const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
     ["trashReturnToHandInternal", "kind:\"trashReturnOnOwnSpiritDestroyed\"／\"trashReturnOnOwnHeavyExhaust\" の「手札に戻しますか？」に答えたときの解決（トラッシュが発生源なのでカードデータには書かない。26RSD05-012・26RBS02-032）"],
     ["summonFreeFromTrashIndexInternal", "kind:\"trashSummonOnNameSummoned\" の「召喚しますか？」に答えたときの解決（トラッシュが発生源なのでカードデータには書かない。BS11-004 プロミネンスワイバーン）"],
     ["summonFreeIndexInternal", "無償召喚の余分（転召の祭壇など）の支払い待ちから再開する内部専用（カードデータには書かない）"],
+    ["summonMillChooseInternal", "効果召喚のコスト支払い時の任意デッキ破棄枚数選択から再開する内部専用（カードデータには書かない）"],
     ["shoraiDecide", "【招雷】の「発動しますか？」の確認と手札のカード選択に答えたときの解決（keywords/shorai.ts。カードデータには書かない）"],
     ["queueWhenSummonedInternal", "追加コストの支払いで中断した召喚の再開後に、summon.whenSummoned を並べる（whenSummoned.ts）"],
     ["shoraiDestroySelfInternal", "【招雷】の召喚の解決後に自己破壊する再開フレーム（Q4813：破壊時効果は召喚の後。keywords/shorai.ts）"],
