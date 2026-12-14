@@ -459,14 +459,14 @@ console.log("=== 16. BS32-049-1/2: 海竜明王アタック時2ドロー2破棄�
 {
     const s = game("bs32-049")
     enableSoulCore(s)
-    const kairyu = putSpirit(s, "p1", KAIRYU, 1) // 通常コア1＋ソウルコア1＝計2（Lv2）
+    const kairyu = putSpirit(s, "p1", KAIRYU, 2) // ソウルコアは数に含む（計2でLv2）
     s.players.p1.soulCore = { zone: "instance", instanceId: kairyu.instanceId }
     putSpirit(s, "p2", VANILLA, 1) // Sバーストの破壊対象（コスト1≦6）
     placeBurst(s, "p1", S_BURST_BLUE)
     s.phase = "attack"
     const err = handleAction(s, "p1", { type: "attack", instanceId: kairyu.instanceId })
     assert(err === null, `海竜明王のアタックが通る: ${err ?? ""}`)
-    assert(s.players.p1.soulCore?.zone === "trash", "【起導：青】でソウルコアがトラッシュに置かれた")
+    assert((s.players.p1.soulCore?.zone as string) === "trash", "【起導：青】でソウルコアがトラッシュに置かれた")
     assert(s.players.p1.burst === null, "セットしていた青Sバーストが発動した")
     assert(s.players.p2.field.spirits.length === 0, "Sバーストの効果で相手スピリットが破壊された")
 }

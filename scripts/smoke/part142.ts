@@ -389,6 +389,7 @@ console.log("=== BS07の各色ネクサス：fieldEvent.byOpponentEffectOnly（�
     // 破壊されたとき」だが、以前は破壊の発生源を問わず発火していた（自壊させるコンボが成立した）。
     // 第七弾の各色ネクサス6枚が同じ形なので、データから全部引いて同じ観点で回す
     const guarded = CARDS.filter((c) =>
+        c.type === "nexus" &&
         (c.effects ?? []).some(
             (e) => e["kind"] === "fieldEvent" && e["event"] === "ownNexusDestroyed" && e["byOpponentEffectOnly"] === true,
         ),
