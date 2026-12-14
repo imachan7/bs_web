@@ -83,6 +83,13 @@ export function magicConditionFailure(board: Board, owner: PlayerId, cond: Magic
     if ("ownBurstSet" in cond) {
         return board.players[owner].burstSet ? null : "自分のバーストがセットされていない"
     }
+    if ("ownAttackerBeforeBlockHasFamily" in cond) {
+        const b = board.battle
+        const attackerId = b?.attackerInstanceId
+        return b != null && attackerId != null && battleBlockerIds(b).length === 0 && !b.flashOneClosed && field.spirits.some((s) => s.instanceId === attackerId && spiritHasFamily(board, owner, s, cond.ownAttackerBeforeBlockHasFamily))
+            ? null
+            : `ブロック宣言前でアタックしている系統「${cond.ownAttackerBeforeBlockHasFamily}」の自分のスピリットがいない`
+    }
     // 数え方は shared/cost.ts の ownFieldSymbolColors に一本化してある（軽減計算とそろえるため。2026-08-20）
     if ("ownFieldSymbolColorsAtLeast" in cond) {
         return ownFieldSymbolColors(board, owner).size >= cond.ownFieldSymbolColorsAtLeast ? null : `シンボルの色が${cond.ownFieldSymbolColorsAtLeast}色未満`
@@ -103,7 +110,7 @@ const MAGIC_CONDITION_KEYS = new Set([
     "ownSpiritIsBlocking", "ownSpiritCountAtLeast", "opponentSpiritCountAtLeast",
     "ownFieldHasColorSpirits", "ownFieldHasAllNames", "ownNameIncludesCountAtLeast",
     "opponentFieldColorsAtLeast", "ownUltimateAttacking", "ownUltimateCountAtLeast",
-    "ownBurstSet",
+    "ownBurstSet", "ownAttackerBeforeBlockHasFamily",
 ])
 // 同じ分岐が読む添えキー（型のオプショナル欄）。分岐の主キーと一緒に書いてよい
 const MAGIC_CONDITION_COMPANION_KEYS: Record<string, string[]> = {

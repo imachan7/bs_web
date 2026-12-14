@@ -12,7 +12,7 @@ import { destroyDenial } from "./destroyGate"
 import { tryShoraiOnBattleEnd } from "./keywords/shorai"
 import { matchesPick } from "./actions/revealAction"
 import type { EffectAttempt } from "../../../shared/rules"
-import { battlers, blockPaymentRequired, cantBlockReason, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, noteLifeGuardTotal, bravesOf, effectiveBp } from "../../../shared/rules"
+import { battlers, blockPaymentRequired, cantBlockReason, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp } from "../../../shared/rules"
 import { unblockableReason } from "../../../shared/block"
 import {
     activeConstraints,
@@ -144,8 +144,7 @@ function applyNormalLifeDamage(state: GameState, attackerPid: PlayerId, attacker
     const toVoid = activeConstraints(state, attackerPid, attacker).some((c) => c.type === "lifeDamageToVoid") || timedTo === "void"
     const toTrash = !toVoid && (timedTo === "trash" || lifeDamageToTrashByOwnerSource(state, attackerPid, attacker))
     defender.life -= dealt
-    recordLifeLoss(state, defenderPid, dealt, attacker, "attack")
-    noteLifeGuardTotal(state, { pid: defenderPid, amount: dealt, cause: "attack", actorPid: attackerPid, sourceInstance: attacker }, dealt)
+    recordLifeLoss(state, defenderPid, dealt, attacker, "attack", attackerPid)
     if (toVoid) {
         log(
             state,
