@@ -456,7 +456,7 @@ export type EffectDefContinuous =
           costFilter?: number
           phase?: Phase
           turn?: "own" | "opponent"
-          condition?: { ownColorTotalAtLeast: { color: Color; count: number } } // スピリット+ネクサスの合計で数える
+          condition?: { ownColorTotalAtLeast: { color: Color; count: number } } | { ownSpiritMatches: ResolvedTargetFilter } // ownColorTotalAtLeast はスピリット+ネクサスの合計で数える。ownSpiritMatches は自分の場に絞りに合う個体が1体以上いる間（F21）
       }
     | {
           id: string

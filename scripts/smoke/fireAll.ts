@@ -1765,11 +1765,32 @@ for (const card of CARDS) {
         const steps = new Set<Phase>()
         for (const e of effects) if (e.kind === "step") steps.add(e.step)
         for (const st of steps.size > 0 ? [...steps] : []) {
-            for (const tp of ["p1", "p2"] as PlayerId[]) {
-                s.turnPlayer = tp
-                s.phase = st
-                shoot(`${card.cardId} step:${st} turn:${tp}`, () => fireStepTriggers(s, st), s)
-                fired++
+            // condition.soulCoreIn（ソウルコアがトラッシュ／フィールドにあるとき）は、その場所にソウルコアを置いてからも撃つ
+            const soulSpecs = effects.flatMap((e) =>
+                e.kind === "step" && e.step === st && e.condition && typeof e.condition === "object" && "soulCoreIn" in e.condition ? [e.condition.soulCoreIn] : [],
+            )
+            for (const spec of [undefined, ...soulSpecs]) {
+                const holder = spec === undefined ? undefined : s.players[spec.whose === "own" ? "p1" : "p2"]
+                const prevSoul = holder?.soulCore
+                const fieldInst = holder && spec?.zone === "field" ? (holder === s.players.p1 && selfInst ? selfInst : [...holder.field.spirits, ...holder.field.nexuses][0]) : undefined
+                if (holder && spec) {
+                    if (spec.zone !== "field") holder.soulCore = { zone: spec.zone }
+                    else if (fieldInst) {
+                        holder.soulCore = { zone: "instance", instanceId: fieldInst.instanceId }
+                        fieldInst.soulCoreOn = true
+                    }
+                }
+                try {
+                    for (const tp of ["p1", "p2"] as PlayerId[]) {
+                        s.turnPlayer = tp
+                        s.phase = st
+                        shoot(`${card.cardId} step:${st} turn:${tp}${spec ? ` soulCoreIn:${spec.whose}/${spec.zone}` : ""}`, () => fireStepTriggers(s, st), s)
+                        fired++
+                    }
+                } finally {
+                    if (fieldInst && fieldInst.instanceId !== (prevSoul?.zone === "instance" ? prevSoul.instanceId : undefined)) delete fieldInst.soulCoreOn
+                    if (holder) holder.soulCore = prevSoul ?? null
+                }
             }
         }
         // (6) 継続効果は「読まれた時点」で計測されるので、そのカードの継続効果が効くステップで読み直す。

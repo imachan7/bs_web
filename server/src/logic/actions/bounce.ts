@@ -1121,6 +1121,11 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
         // 破壊待機状態を解いてから抜けるので、あとで commitPendingDestruction がトラッシュへ送ることはない
         if (isTrashWaiting(self)) {
             if (blocked("field")) return
+            if (player.field.nexuses.includes(self)) {
+                delete self.waiting
+                returnNexusToHand(state, owner, self.instanceId)
+                return
+            }
             const redirected = bounceRedirectToDeckBottom(state, owner, self)
             if (leaveField(state, owner, self, false)) {
                 detachBravesOnLeave(state, owner, self, false, "hand") // 合体していたブレイヴを外す（§6.1.1。コアを移した後。§6.3.1。残さないなら手札へ §6.3.2）
