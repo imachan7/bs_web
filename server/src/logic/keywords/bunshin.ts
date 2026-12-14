@@ -177,8 +177,9 @@ const bunshinSeparateHandler: ActionHandler<"bunshinSeparate"> = (ctx, action) =
 }
 
 // globalConstraint "ownDestroyedBunshinToHand"。発生源は破壊された分身の持ち主のフィールドにあり、
-// Lv・条件（[ソウルコア]が置かれている間など）は entryActive が見る
-export function destroyedBunshinGoesToHand(state: GameState, ownerPid: PlayerId): boolean {
+// Lv・条件（[ソウルコア]が置かれている間など）は entryActive が見る。
+// 戻り値は有効な発生源の個体（手札が増えた出来事の原因として運ぶため）。無ければ undefined
+export function destroyedBunshinGoesToHand(state: GameState, ownerPid: PlayerId): CardInstance | undefined {
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
@@ -188,16 +189,18 @@ export function destroyedBunshinGoesToHand(state: GameState, ownerPid: PlayerId)
             if (effect.turn === "own" && ownerPid !== state.turnPlayer) continue
             if (effect.turn === "opponent" && ownerPid === state.turnPlayer) continue
             noteCoverage(effect, "globalConstraint")
-            return true
+            return source
         }
     }
-    return false
+    return undefined
 }
 
 // 自分の分身スピリット1体を表にする（BS33-076。2026-12-14 ユーザー確認）：
 // 表にした時点で個体は場を離れてコア（[ソウルコア]含む）はリザーブに戻り、
 // スピリットカードなら通常の無償召喚と同じく維持コアを選んで回復状態で召喚され、他種別は破棄する。
-// 召喚は公開ゾーン経由（revealApplyOne）の既存経路を使う。表にすること自体が公開なので相手にも見えてよい
+// 召喚は公開ゾーン経由（revealApplyOne）の既存経路を使う。表にすること自体が公開なので相手にも見えてよい。
+// ただし召喚元はデッキではない（フィールドの分身を表にした）ので summonedFrom:"field" を明示し、
+// selfSummonedFrom:"deck"（デッキからオープンして召喚されていたら）が誤って成り立たないようにする
 const flipBunshinHandler: ActionHandler<"flipBunshin"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
     const player = state.players[owner]
@@ -227,7 +230,7 @@ const flipBunshinHandler: ActionHandler<"flipBunshin"> = (ctx, action) => {
     // 別の公開が進行中でも公開ゾーンを上書きせず末尾へ積む（revealApplyOne の fromRevealed は末尾から抜く）
     if (state.revealedCards) state.revealedCards.cardIds.push(original)
     else state.revealedCards = { pid: owner, cardIds: [original] }
-    ctx.resolve({ type: "revealApplyOne", cardId: original, srcPid: owner, fromRevealed: true, dest: "summon" })
+    ctx.resolve({ type: "revealApplyOne", cardId: original, srcPid: owner, fromRevealed: true, dest: "summon", summonedFrom: "field" })
 }
 
 const handlers = { bunshin: bunshinHandler, bunshinStack: bunshinStackHandler, bunshinSeparate: bunshinSeparateHandler, flipBunshin: flipBunshinHandler } satisfies Partial<ActionRegistry>

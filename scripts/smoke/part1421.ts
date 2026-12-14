@@ -23,6 +23,8 @@ const YOROIZUMO = "BS33-028" // 鎧風魔ヨロイズモ（緑・スピリット
 const THOUSAND = "BS33-064" // No.12 サウザンドリーフ（緑・ネクサス・コスト3）
 const KUCHIYOSE = "BS33-076" // 口寄之術（緑・マジック・コスト1・フラッシュ）
 const SENPU = "BS33-077" // 獣牙旋風刃（緑・マジック・コスト3・フラッシュ）
+const HYAKUDE = "BS33-023" // 甲蛾忍ヒャクデ（緑・スピリット・コスト3。023-2 selfSummonedFrom:"deck" でブロックされない）
+const HYOKUTSU = "BS19-088" // 獣の氷窟（ネクサス。Lv2 相手のスピリット/マジックの効果で相手の手札が増えたとき1枚ドロー）
 const BUNSHIN = "BS22-T001" // 分身スピリットの仮カード
 const VANILLA = "BS01-002" // ロクケラトプス（赤・スピリット・コスト1・バニラ）
 const MAGIC = "BS01-121" // フレイムダンス（赤・マジック・コスト5）
@@ -36,6 +38,8 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(SENPU).name === "獣牙旋風刃" && getCard(SENPU).type === "magic", "BS33-077は獣牙旋風刃")
     assert(getCard(VANILLA).name === "ロクケラトプス" && getCard(VANILLA).type === "spirit", "VANILLAはスピリット")
     assert(getCard(MAGIC).name === "フレイムダンス" && getCard(MAGIC).type === "magic", "MAGICはマジック")
+    assert(getCard(HYAKUDE).name === "甲蛾忍ヒャクデ" && getCard(HYAKUDE).type === "spirit", "BS33-023は甲蛾忍ヒャクデ")
+    assert(getCard(HYOKUTSU).name === "獣の氷窟" && getCard(HYOKUTSU).type === "nexus", "BS19-088は獣の氷窟")
 }
 
 function game(seed: string, interactive = false): GameState {
@@ -243,6 +247,40 @@ console.log("=== 10. 077 動かない：ソウルコアを使わなければ付�
     assert(enemy.isRested, "相手スピリットは疲労する")
     assert(s.players.p1.soulCore?.zone === "reserve", "ソウルコアはリザーブに残る")
     assert((s.timedEffects ?? []).length === 0, "期間つき付与は置かれない")
+}
+
+
+console.log("=== 11. 076-1 召喚元：分身を表にして召喚したヒャクデは「デッキから」扱いにならない ===")
+{
+    const s = game("flip-not-from-deck")
+    putBunshin(s, "p1", HYAKUDE, 1)
+    s.players.p1.hand = [KUCHIYOSE]
+    assert(act(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "口寄之術を使える")
+    const hyakude = s.players.p1.field.spirits.find((sp) => sp.cardId === HYAKUDE)
+    assert(hyakude !== undefined, "表のヒャクデが召喚される")
+    assert(hyakude?.summonedFrom === "field", `召喚元は field（デッキからオープンではない） (${hyakude?.summonedFrom})`)
+    // 023-2「デッキからオープンして召喚されていたら、このターンの間、ブロックされない」は成り立たない
+    const unblockable = (s.timedEffects ?? []).some((r) => r.content.some((c) => c.type === "unblockable"))
+    assert(!unblockable, "ブロックされない付与は置かれない")
+}
+
+console.log("=== 12. 028-2 手札が増えたとき：相手の opponentHandAdded 誘発（獣の氷窟Lv2）が出る ===")
+{
+    const s = game("bunshin-hand-added-trigger")
+    enableSoulCore(s)
+    const yoro = put(s, "p1", YOROIZUMO, 3) // Lv2
+    moveSoulCore(s.players.p1, { zone: "instance", instanceId: yoro.instanceId })
+    const b = putBunshin(s, "p1", VANILLA, 1)
+    const nexus = createInstance(HYOKUTSU, s.turn, 1) // Lv2
+    s.players.p2.field.nexuses.push(nexus)
+    refreshLevelAsOverrides(s)
+    s.players.p1.hand = []
+    s.players.p2.hand = []
+    const p2DeckBefore = s.players.p2.deck.length
+    destroyTargetsBatch(s, "p2", [{ pid: "p1", instanceId: b.instanceId }], { sourcePid: "p2", sourceType: "magic" })
+    assert(s.players.p1.hand.includes(VANILLA), "元のカードが手札に加わる")
+    // 028（自分のスピリットの効果）で手札が増えたので、相手の獣の氷窟Lv2が1枚ドローする
+    assert(s.players.p2.hand.length === 1 && s.players.p2.deck.length === p2DeckBefore - 1, `相手の opponentHandAdded 誘発で1枚ドローする (hand=${s.players.p2.hand.length})`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1421）")
