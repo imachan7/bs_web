@@ -100,8 +100,8 @@ console.log("=== 3. ownDeckMilled：10枚以上で発火・eventCountに実枚�
             "9枚と10枚の違いは既存の汎用minEventCountフィルタ（triggers.ts）がeventCountで判定する",
     )
     assert(
-        mill.includes("bySpiritEffect: byOpponent && cause?.sourceType === \"spirit\""),
-        "相手のスピリットの効果による破棄だけbySpiritEffectがtrueになる配線を持つ（既存の汎用byOpponentSpiritEffectOnlyが読む）",
+        mill.includes("bySpiritEffect: byOpponent && effectSourceTypeMatches([\"spirit\"], cause?.sourceType, cause?.extraSourceTypes)"),
+        "相手のスピリットの効果による破棄だけbySpiritEffectがtrueになる配線を持つ（スピリットとしても扱う発生源はextraSourceTypes経由で数える。既存の汎用byOpponentSpiritEffectOnlyが読む）",
     )
 }
 

@@ -229,8 +229,22 @@ console.log("=== CP01-2 Sバーストの分に通常のバーストは選べな�
 }
 console.log("=== F1 007-2：ソウルコアありLv2でスピリットの上限に乗る／なし・Lv1・マジック・数値でない上限には乗らない ===")
 {
-    const destroy3000 = (s: GameState, srcType: "spirit" | "magic"): void =>
-        resolveAction(s, "p1", s.players.p1.field.spirits[0] ?? null, { type: "destroy", count: 1, filter: { maxBp: 3000 } }, undefined, ["red"], srcType)
+    // 通常マジックは self=null＋マジックカードの sourceCardId で解く。スピリットの個体を self にして
+    // srcType だけ "magic" にすると、発生源カードがそのスピリットになり「スピリットカードをマジックとして
+    // 使った効果」になってしまう（Q5438 でスピリットの効果でもあるため上限に乗るのが正しい）
+    const destroy3000 = (s: GameState, srcType: "spirit" | "magic", sourceCardId?: string): void =>
+        resolveAction(
+            s,
+            "p1",
+            srcType === "magic" ? null : (s.players.p1.field.spirits[0] ?? null),
+            { type: "destroy", count: 1, filter: { maxBp: 3000 } },
+            undefined,
+            ["red"],
+            srcType,
+            undefined,
+            undefined,
+            srcType === "magic" ? (sourceCardId ?? "BS01-117") : sourceCardId,
+        )
     const s = game("1390-f1-ok", false)
     put(s, "p1", "BS32-007", 2, true) // Lv2
     put(s, "p2", "BS32-007", 3) // BP8000
@@ -250,7 +264,12 @@ console.log("=== F1 007-2：ソウルコアありLv2でスピリットの上限�
     put(s4, "p1", "BS32-007", 2, true)
     put(s4, "p2", "BS32-007", 3)
     destroy3000(s4, "magic")
-    assert(onField(s4, "p2", "BS32-007"), "マジックの破壊効果には乗らない")
+    assert(onField(s4, "p2", "BS32-007"), "通常マジックの破壊効果には乗らない")
+    const s5 = game("1390-f1-spirit-as-magic", false)
+    put(s5, "p1", "BS32-007", 2, true)
+    put(s5, "p2", "BS32-007", 3)
+    destroy3000(s5, "magic", VANILLA) // スピリットカードをマジックとして使った効果
+    assert(!onField(s5, "p2", "BS32-007"), "スピリットカードをマジックとして使った破壊効果には乗る（Q5438）")
 }
 console.log("=== F1 すべて破壊とBP合計予算にも乗る ===")
 {

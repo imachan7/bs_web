@@ -1,6 +1,6 @@
 // 選択待ち（PendingChoice）と、中断した処理の再開情報（ResumeFrame）。2026-09-28 に type.ts から切り出した（type.ts が re-export）。
 
-import type { CardInstance, CardType, Color, DestroyContext, GameState, PaySource, PlayerId } from "../type"
+import type { CardInstance, CardType, Color, DestroyContext, GameState, MagicEntryDef, PaySource, PlayerId } from "../type"
 import type { EffectAction } from "./effectAction"
 import type { FieldEvent } from "./fieldEvent"
 
@@ -109,7 +109,7 @@ export interface PendingChoice {
     flashEffect?: true // 中断した効果がフラッシュ効果だったか（再開時に GameState.flashEffect へ戻す）
     confirmTargetInstanceId?: string // confirm を承認したら resolveAction に渡す効果の対象（イベント対象）
     sourceCardId?: string // 画面で「どのカードの効果か」を出して効果文を見られるようにするため（選ぶ本人にだけ送る。2026-11-12 ユーザー要望）
-    effectSource?: { type?: CardType; colors?: Color[]; instanceId?: string; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true } // 中断した効果の発生源の種別・色・個体（個体は fieldEvent で self と別になる。#682）。再開時に渡し直す（渡さないとマジックの効果が種別なしで続き、耐性や封印された魔導書が効かない）。usedVia＝バースト thenPay の使用経路（支払い待ちを挟んでも if の magicUsedVia 判定が読めるように運ぶ。BS29-078）
+    effectSource?: { type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; instanceId?: string; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true } // 中断した効果の発生源の種別・色・個体（個体は fieldEvent で self と別になる。#682）。再開時に渡し直す（渡さないとマジックの効果が種別なしで続き、耐性や封印された魔導書が効かない）。usedVia＝バースト thenPay の使用経路（支払い待ちを挟んでも if の magicUsedVia 判定が読めるように運ぶ。BS29-078）
     kind: "target" | "option" | "card" // target=フィールド上のインスタンスから選択／option=固定の選択肢ラベルから選択／card=自分の手札かトラッシュのカードから選択
     prompt: string // クライアント表示用の説明文（日本語）
     candidates: string[] // kind:"target" のとき使用する候補instanceId（kind:"option"/"card"のときは空配列）
@@ -154,6 +154,7 @@ export interface PendingChoice {
         triggers: MagicUsedDecision
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         isUse?: true // 【分散】の印（「使用」から来たときだけ立つ）。確認を挟んでも失わないよう、再開側へこの欄で運ぶ
+        grantedMagicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した magicAsGrant の仮想エントリ（BS32-X05-1）
     }
     handFreeSummon?: {
         // 手札のカード自身による召喚の確認待ち（kind:"freeSummonFromHandOnLifeDamaged" 等）。
@@ -412,6 +413,7 @@ export interface PendingChoice {
         triggers: MagicUsedDecision
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         isUse?: true // magicNegate と同じ【分散】の印
+        grantedMagicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した magicAsGrant の仮想エントリ（BS32-X05-1）
     }
     magicRepeat?: {
         // 「マジックの効果発揮後、同じ効果をもう1度だけ発揮できる」（kind:"magicRepeatGrant"）の確認待ち。
@@ -427,6 +429,7 @@ export interface PendingChoice {
         paidWithSoulCore?: true // magicNegate と同じ（部品 C）
         triggers: MagicUsedDecision
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
+        grantedMagicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した magicAsGrant の仮想エントリ（BS32-X05-1）
     }
     magicFreeChoice?: {
         // 「マジックをコストを支払わずに使用できる」（kind:"magicFreeGrant"）の使用時確認。

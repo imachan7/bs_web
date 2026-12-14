@@ -193,10 +193,10 @@ export type WaitingState =
     // skipRevive：「フィールドに残る」を見ない（復活を断った後の破壊）。
     // burstInfo：破壊後バースト用に、破壊直前（まだ場にいてコアも乗っている時点）で確定させた値。トラッシュ行きの確定で読む
     | { kind: "destroy"; event: string; context?: DestroyContext; skipRevive?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; nexus?: DerivedNexusDestroy; soulCoreAtLeave?: true } // soulCoreAtLeave＝待機に入る時点で[ソウルコア]が置かれていた（BS31-021-1。列の action に写して if の selfHasSoulCore だけが読む。instanceHasSoulCore は変えない。#1138）
-    | { kind: "vanish"; event: string; byOpponent?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; coreRemoval?: { actorPid: PlayerId; srcType?: CardType; sourceInstanceId?: string }; ownerAction?: true; levelAtVanish?: number; soulCoreAtLeave?: true } // levelAtVanish＝取り除き直前のLv。消滅待機の解決は直前のLvで行う（PENDING_STATE §1）
+    | { kind: "vanish"; event: string; byOpponent?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; coreRemoval?: { actorPid: PlayerId; srcType?: CardType; extraSourceTypes?: CardType[]; sourceInstanceId?: string }; ownerAction?: true; levelAtVanish?: number; soulCoreAtLeave?: true } // levelAtVanish＝取り除き直前のLv。消滅待機の解決は直前のLvで行う（PENDING_STATE §1）
     // resolving＝誘発の列を始めた（flushBounces が付ける）。列が選択待ちで止まっている間に flushBounces がもう一度呼ばれても、列を始め直さない
     // rank：効果の中で控えた「移す順番」（好きな順にデッキへ戻す）。出口で流すときに order へ戻す
-    | { kind: "return"; event: string; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true; sourcePid?: PlayerId; sourceType?: CardType; braveCantRemain?: true; resolving?: true; rank?: number; bounceRedirect?: true; bounceOrderChooser?: PlayerId; orderAfterTriggers?: true; orderChooser?: PlayerId } // bounceRedirect＝手札行きが opponentBounceToDeckBottom でデッキの下へ振り替わった（順番選択と、合体ブレイヴの行き先を手札のままにする判定が読む）。bounceOrderChooser＝デッキの下の順番を選ぶ人（戻す効果の使用者）。orderAfterTriggers＝待機時誘発の解決後に orderChooser が戻す順番を選ぶ（Q29480）
+    | { kind: "return"; event: string; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; braveCantRemain?: true; resolving?: true; rank?: number; bounceRedirect?: true; bounceOrderChooser?: PlayerId; orderAfterTriggers?: true; orderChooser?: PlayerId } // bounceRedirect＝手札行きが opponentBounceToDeckBottom でデッキの下へ振り替わった（順番選択と、合体ブレイヴの行き先を手札のままにする判定が読む）。bounceOrderChooser＝デッキの下の順番を選ぶ人（戻す効果の使用者）。orderAfterTriggers＝待機時誘発の解決後に orderChooser が戻す順番を選ぶ（Q29480）
 
 // 効果の中で待機に入った破壊・消滅が、効果の出口（derivedSettle）で列を集めるために持つ控え。effectId は出口で集めたら消す
 export type DerivedDestroy = {
@@ -214,4 +214,4 @@ export type DerivedDestroy = {
 // suppressOwnEffects＝DestroyContext の印の引き継ぎ（F13③。立っているときは破壊されたネクサス自身を発生源とする項目と「フィールドに残す」項目を出さない）
 export type DerivedNexusDestroy = { byOpponentEffect: boolean; after?: { actorPid: PlayerId; action: EffectAction }; suppressOwnEffects?: true }
 
-export type DestroyBurstInfo = { byOpponentEffect: boolean; bp: number; sourceType?: CardType; forbiddenBy?: PlayerId }
+export type DestroyBurstInfo = { byOpponentEffect: boolean; bp: number; sourceType?: CardType; extraSourceTypes?: CardType[]; forbiddenBy?: PlayerId }

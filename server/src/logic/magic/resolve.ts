@@ -1,7 +1,7 @@
 // マジック効果の解決と再発揮の付与
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
-import type { CardData, CardInstance, PendingChoice, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
+import type { CardData, CardInstance, PendingChoice, EffectAction, EffectDef, GameState, MagicEntryDef, PlayerId } from "../../type"
 import type { MagicUsedDecision } from "../../types/choice"
 import { currentLevel, findInstanceAnywhere, findSpirit, findBattler, getCard, log, pushResumeFrames, suspend } from "../GameState"
 import { isSelfInBattle, magicEffectiveColors } from "../../../../shared/cost"
@@ -40,38 +40,41 @@ export function resolveMagicEffects(
     // withEventTarget が timedEffect target:"event" へ印付けする（runMagicEntryAction）
     eventTargetInstanceId?: string,
     paidWithSoulCore?: boolean, // 使用コストの支払いに[ソウルコア]を使った（部品 C）
+    // 使用を決めた時点で捕捉した magicAsGrant の仮想エントリ（BS32-X05-1）。
+    // 渡されたら場を見直さずこれを使う（コスト支払い・解決途中で付与元が場を離れても効果は消えない）
+    grantedMagicEntries?: MagicEntryDef[],
 ): void {
     // BS07大天使イスフィール：使用者のフィールドに magicRepeatGrant が有効な発生源があれば、
     // 効果の並びをもう1周する。判定は1周目を始める前に固定する（1周目の結果で発生源が場を離れても
     // 「発揮後にもう1度」は約束どおり行う）
     const repeatSource = findMagicRepeatGrantSource(state, owner)
-    runMagicActions(state, owner, cardId, timing, targetInstanceId, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore)
+    runMagicActions(state, owner, cardId, timing, targetInstanceId, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, grantedMagicEntries)
     // 選択待ちで中断したら、残りのエントリ（runMagicActions が積んだ）の後に再発揮の確認と誘発を積む。
     // 積まないと選択のあるマジックで「マジックを使用したとき」が発火しなかった（BS09-X39 の報告。2026-11-11）
     if (state.pendingChoice) {
-        pushMagicAfterEffects(state, owner, cardId, timing, targetInstanceId, paidCost, repeatSource, triggers, hitCardId, eventTargetInstanceId, paidWithSoulCore)
+        pushMagicAfterEffects(state, owner, cardId, timing, targetInstanceId, paidCost, repeatSource, triggers, hitCardId, eventTargetInstanceId, paidWithSoulCore, grantedMagicEntries)
         return
     }
-    finishMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, repeatSource, triggers, hitCardId, eventTargetInstanceId, paidWithSoulCore)
+    finishMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, repeatSource, triggers, hitCardId, eventTargetInstanceId, paidWithSoulCore, grantedMagicEntries)
 }
 
-function pushMagicAfterEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision, hitCardId?: string, eventTargetInstanceId?: string, paidWithSoulCore?: boolean): void {
+function pushMagicAfterEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision, hitCardId?: string, eventTargetInstanceId?: string, paidWithSoulCore?: boolean, grantedMagicEntries?: MagicEntryDef[]): void {
     pushResumeFrames(state, [
         {
             kind: "action",
             selfInstanceId: null,
             actorPid: owner,
-            action: { type: "resumeMagicAfterEffects", cardId, timing, paidCost, triggers, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(hitCardId !== undefined ? { hitCardId } : {}), ...(targetInstanceId !== undefined ? { targetInstanceId } : {}), ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}), ...(repeatSource ? { repeatSourceId: repeatSource.instanceId } : {}) },
+            action: { type: "resumeMagicAfterEffects", cardId, timing, paidCost, triggers, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(hitCardId !== undefined ? { hitCardId } : {}), ...(targetInstanceId !== undefined ? { targetInstanceId } : {}), ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}), ...(repeatSource ? { repeatSourceId: repeatSource.instanceId } : {}), ...(grantedMagicEntries !== undefined ? { grantedMagicEntries } : {}) },
         },
     ])
 }
 
 export const resumeMagicAfterEffectsHandler: ActionHandler<"resumeMagicAfterEffects"> = (ctx, action) => {
     const repeatSource = action.repeatSourceId !== undefined ? (findInstanceAnywhere(ctx.state, action.repeatSourceId) ?? null) : null
-    finishMagicEffects(ctx.state, ctx.owner, action.cardId, action.timing, action.targetInstanceId, action.paidCost, repeatSource, action.triggers, action.hitCardId, action.eventTargetInstanceId, action.paidWithSoulCore)
+    finishMagicEffects(ctx.state, ctx.owner, action.cardId, action.timing, action.targetInstanceId, action.paidCost, repeatSource, action.triggers, action.hitCardId, action.eventTargetInstanceId, action.paidWithSoulCore, action.grantedMagicEntries)
 }
 
-function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision, hitCardId?: string, eventTargetInstanceId?: string, paidWithSoulCore?: boolean): void {
+function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision, hitCardId?: string, eventTargetInstanceId?: string, paidWithSoulCore?: boolean, grantedMagicEntries?: MagicEntryDef[]): void {
     if (repeatSource && !state.winner) {
         // 「もう1度だけ発揮**できる**」＝任意なので、1周目が解決しきってから聞く（2026-08-15 ユーザー確認）。
         // 非対話（テスト・自動解決）では従来どおり自動で2周目を走らせる
@@ -94,6 +97,7 @@ function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, t
                     ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
                     triggers,
                     ...(hitCardId !== undefined ? { hitCardId } : {}),
+                    ...(grantedMagicEntries !== undefined ? { grantedMagicEntries } : {}),
                 },
                 action: { type: "noop" },
                 selfInstanceId: repeatSource.instanceId,
@@ -102,9 +106,9 @@ function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, t
         }
         consumeMagicRepeatGrant(state, repeatSource)
         log(state, `${getCard(cardId).name}の効果をもう1度発揮する。`)
-        runMagicActions(state, owner, cardId, timing, targetInstanceId, hitCardId, undefined, eventTargetInstanceId, paidWithSoulCore)
+        runMagicActions(state, owner, cardId, timing, targetInstanceId, hitCardId, undefined, eventTargetInstanceId, paidWithSoulCore, grantedMagicEntries)
         if (state.pendingChoice) {
-            pushMagicAfterEffects(state, owner, cardId, timing, targetInstanceId, paidCost, null, triggers, hitCardId, eventTargetInstanceId, paidWithSoulCore)
+            pushMagicAfterEffects(state, owner, cardId, timing, targetInstanceId, paidCost, null, triggers, hitCardId, eventTargetInstanceId, paidWithSoulCore, grantedMagicEntries)
             return
         }
     }
@@ -164,9 +168,9 @@ export function applyMagicRepeatChoice(
         const source = findInstanceAnywhere(state, info.sourceInstanceId)
         if (source) consumeMagicRepeatGrant(state, source)
         log(state, `${card.name}の効果をもう1度発揮する。`)
-        runMagicActions(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.hitCardId, undefined, info.eventTargetInstanceId, info.paidWithSoulCore)
+        runMagicActions(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.hitCardId, undefined, info.eventTargetInstanceId, info.paidWithSoulCore, info.grantedMagicEntries)
         if (state.pendingChoice) {
-            pushMagicAfterEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, null, info.triggers, info.hitCardId, info.eventTargetInstanceId, info.paidWithSoulCore)
+            pushMagicAfterEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, null, info.triggers, info.hitCardId, info.eventTargetInstanceId, info.paidWithSoulCore, info.grantedMagicEntries)
             return
         }
         if (state.winner) return
@@ -221,7 +225,7 @@ function runMagicEntryAction(state: GameState, owner: PlayerId, card: CardData, 
 export const resumeMagicEntryHandler: ActionHandler<"resumeMagicEntry"> = (ctx, action) => {
     const { state, owner } = ctx
     const card = getCard(action.cardId)
-    const effect = magicEffectsOf(card, state, owner).find((e) => e.id === action.effectId)
+    const effect = action.magicEntry ?? magicEffectsOf(card, state, owner).find((e) => e.id === action.effectId)
     if (!effect || magicEntryBlocked(state, owner, card, effect)) return
     // 【分散】の値は再開時点のバトルで判定し直す（エントリの解決直前に掛ける作法と同じ）
     const entryAction = action.isUse === true && effect.keyword !== "rensa" ? applyBunsan(state, owner, effect.action, action.paidWithSoulCore) : effect.action
@@ -240,10 +244,14 @@ export function runMagicActions(
     isUse?: boolean,
     eventTargetInstanceId?: string,
     paidWithSoulCore?: boolean,
+    grantedMagicEntries?: MagicEntryDef[],
 ): void {
     const card = getCard(cardId)
     const matches = (effect: MagicEntry): boolean => effect.timing === timing
-    const effects = magicEffectsOf(card, state, owner)
+    // 捕捉済みの付与エントリが渡されたら場を見直さない（BS32-X05-1。使った時点の効果で最後まで解決する）
+    const effects = grantedMagicEntries !== undefined
+        ? [...card.effects.filter((e): e is MagicEntry => e.kind === "magic"), ...grantedMagicEntries]
+        : magicEffectsOf(card, state, owner)
     // 税を課されているときは、同じタイミングの効果をまとめて1回だけ払わせるため、集めてから解決する
     const taxed = hasEffectTax(state, owner, "magic")
     const collected: EffectAction[] = []
@@ -274,7 +282,7 @@ export function runMagicActions(
             const remaining = effects.slice(i + 1).filter(matches)
             pushResumeFrames(
                 state,
-                remaining.map((e) => ({ kind: "action" as const, selfInstanceId: null, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), action: { type: "resumeMagicEntry" as const, cardId, effectId: e.id, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(hitCardId !== undefined ? { hitCardId } : {}), ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}), ...(isUse === true ? { isUse: true as const } : {}) }, effectId })),
+                remaining.map((e) => ({ kind: "action" as const, selfInstanceId: null, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), action: { type: "resumeMagicEntry" as const, cardId, effectId: e.id, ...(grantedMagicEntries !== undefined ? { magicEntry: e } : {}), ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(hitCardId !== undefined ? { hitCardId } : {}), ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}), ...(isUse === true ? { isUse: true as const } : {}) }, effectId })),
             )
             return
         }

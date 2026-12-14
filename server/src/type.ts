@@ -218,6 +218,7 @@ export interface DestroyContext {
     effectId?: string // 破壊を起こした効果の id。あれば待機に入れるだけで、列の解決と確定は効果の出口（derivedSettle.settleDerived）
     sourcePid?: PlayerId // 破壊を引き起こした効果の持ち主（相手の効果による破壊か判定する）
     sourceType?: CardType
+    extraSourceTypes?: CardType[] // スピリットカードをマジックとして使用した効果（sourceType:"magic"）の元の種別（["spirit"]）。「スピリットの効果で破壊されたとき」等の判定（effectSourceTypeMatches）が破壊待機を挟んでも読めるよう文脈に載せて運ぶ（BS32-X05 C）
     trashedCount?: number // この破壊で実際にトラッシュへ置かれた体数（removal.ts の commitPendingDestruction が数える。手札へ戻った個体・トークンは数えない。BS22-073 Q25205）
     ownerAction?: true // 消滅（deplete）限定：持ち主自身の行動（コストの支払い・コアの手動移動・【転召】）で維持コアを割った。待機に ownerAction として載り、anySpiritVanished の vanishedBy:"ownerAction" が読む
     vanishedByOpponent?: true // 消滅（deplete）限定：相手の効果で消滅待機になった（waiting.byOpponent を列の項目から reviveOnDestroy の判定へ運ぶ。F4。BSC15-007-2）
@@ -236,6 +237,9 @@ export interface DestroyContext {
     renjinDestroyed?: { attackerPid: PlayerId; attackerInstanceId: string; destroyedSpiritIds: string[] } // 【連刃】でBPを比べ破壊した相手スピリット全員（BS31-X01-3）。破壊されたブロッカーの context に載せ、破壊待機の列で perRenjinDestroyedSpirit の battleWon を集める。相打ちでも立つ（Q5330）
     battle?: { attackerColors: Color[]; attackerLevel?: number; attackerBp?: number; byUltimate?: true } // byUltimate＝破壊した側がアルティメット（相打ちでも立つ）。 バトルによる破壊のときの「破壊した側（勝者）」の色・レベル・実効BP（装甲・reviveOnDestroy判定用。呼び出し側の命名は歴史的にattacker*だが、実際は勝者側の値を渡す）
 }
+
+// kind:"magic" エントリ（magicAsGrant の仮想エントリを含む）。使用決定時点で捕捉して解決まで運ぶ形（BS32-X05-1）
+export type MagicEntryDef = Extract<EffectDef, { kind: "magic" }>
 
 // 効果定義（kind による判別ユニオン）。
 // levels は発動するレベルの配列（null = レベル不問）。

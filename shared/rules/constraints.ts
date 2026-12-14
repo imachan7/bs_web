@@ -1140,6 +1140,7 @@ export interface LifeLossQuery {
     cause: "attack" | "effect" | "cost"
     actorPid: PlayerId
     sourceType?: CardType | undefined
+    extraSourceTypes?: CardType[] | undefined
     sourceInstance?: CardInstance | undefined // アタッカー、または効果・コストの発生源。スピリットのときだけ「1体から」の上限に数える
     floor?: number | undefined // この効果だけの下限（neverZero）
 }

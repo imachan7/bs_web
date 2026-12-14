@@ -19,6 +19,8 @@ function matchesMagicAsGrant(board: Board, ownerPid: PlayerId, target: CardData)
         const level = currentLevel(source).level
         for (const e of cardDb(source.cardId).effects) {
             if (e.kind !== "magicAsGrant") continue
+            // 同じ付与エントリが複数体から重なっても仮想フラッシュ効果は1回だけ（BS32-X05-1。X05が2体いても1回）
+            if (granted.some((g) => g.id === `${e.id}:grant`)) continue
             if (!entryActive(board, ownerPid, source, e, level)) continue
             if (!target.family.some((f) => e.families.includes(f))) continue
             noteCoverage(e, "magicAsGrant")
@@ -57,6 +59,12 @@ export function isMagicCard(
 // 場の外にあるカードがその種別か。マジックとしても扱うスピリットカードは spirit と magic の両方に当たる
 export function cardIsType(board: Board, ownerPid: PlayerId, cardData: CardData, type: CardType, zone: MagicCheckZone = "hand"): boolean {
     return cardData.type === type || (type === "magic" && isMagicCard(cardData, zone, board, ownerPid))
+}
+
+// magicAsGrant による仮想エントリだけの一覧。使用を決めた時点で捕捉し、引数/action で解決まで運ぶために使う
+// （コスト支払いや解決途中で付与元が場を離れても、使った時点の効果で最後まで解決する。BS32-X05-1）
+export function grantedMagicEntriesOf(cardData: CardData, board: Board, ownerPid: PlayerId): MagicEffectEntry[] {
+    return matchesMagicAsGrant(board, ownerPid, cardData)
 }
 
 // そのカードをマジックとして使用するときに使える kind:"magic" エントリ一覧（自身のエントリ＋magicAsGrant の仮想エントリ）

@@ -11,14 +11,14 @@ import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { burstCardIgnoresEffects, fireDiscardedBurstCheck } from "../keywords/burst"
 import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, findSpiritAny, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
-import { cardIsType, KEYWORDS, canDiscardHand, instanceSymbolCount, hasGlobalConstraint, hasKeyword, isMagicCard } from "../../../../shared/rules"
+import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, hasGlobalConstraint, hasKeyword, isMagicCard } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
 import { recordDrawn, recordMoved } from "../record"
 
 // ownHandDiscardMod（BS28-071-2 海帝国の秘宝）：持ち主の手札を破棄する枚数の増減。
 // 発生源の色・種別で絞る。entryActive が phaseTurn（『自分のアタックステップ』）を読む。
 // 破棄される側が効果の持ち主のときだけ呼ぶ（「自分の手札」）。count:"all"・downTo は減らさない（呼び出し側）
-export function ownHandDiscardModFor(state: GameState, owner: PlayerId, srcColors: Color[] | undefined, srcType: CardType | undefined): number {
+export function ownHandDiscardModFor(state: GameState, owner: PlayerId, srcColors: Color[] | undefined, srcType: CardType | undefined, srcExtraTypes?: CardType[]): number {
     const player = state.players[owner]
     let mod = 0
     for (const source of [...battlers(player), ...player.field.nexuses]) {
@@ -27,7 +27,7 @@ export function ownHandDiscardModFor(state: GameState, owner: PlayerId, srcColor
             if (effect.kind !== "ownHandDiscardMod") continue
             if (!entryActive(state, owner, source, effect, level)) continue
             if (!srcColors?.includes(effect.color)) continue
-            if (srcType === undefined || !effect.sourceTypes.includes(srcType)) continue
+            if (!effectSourceTypeMatches(effect.sourceTypes, srcType, srcExtraTypes ?? (state.currentEffectSource?.type === srcType ? state.currentEffectSource?.extraSourceTypes : undefined))) continue
             noteCoverage(effect, "ownHandDiscardMod")
             mod += effect.amount
         }

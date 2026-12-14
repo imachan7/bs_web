@@ -78,6 +78,21 @@ export interface EffectAttempt {
     pierce?: "all"
 }
 
+// 「スピリットの効果で」「マジックの効果で」等の発生源種別の条件判定の集約（BS32-X05 C）。
+// スピリットカードをマジックとして使用した効果はスピリットの効果でもマジックの効果でもある（Q5438）ため、
+// sourceType（"magic"）と extraSourceTypes（["spirit"]）のどちらかが条件に合えば成立する。
+// want 省略＝種別を問わない（1つの効果を2回数えることはない：判定は真偽1つ）。
+// want 指定時に発生源種別が不明（sourceType も extra も無い）なら不成立。
+export function effectSourceTypeMatches(
+    want: readonly CardType[] | undefined,
+    sourceType: CardType | undefined,
+    extraSourceTypes?: readonly CardType[],
+): boolean {
+    if (want === undefined) return true
+    if (sourceType !== undefined && want.includes(sourceType)) return true
+    return extraSourceTypes !== undefined && extraSourceTypes.some((t) => want.includes(t))
+}
+
 // 盤面だけで決まる耐性を判定する。防がれるなら理由を、通るなら null を返す。
 // 一時的な解決状態（対象の絞り込み・召喚時効果免疫）はここでは見ない＝サーバー側の
 // EffectModules.resistanceAgainst が上乗せする

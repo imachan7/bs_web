@@ -25,7 +25,7 @@ import type {
     PlayerId,
     ResolvedTargetFilter,
 } from "../type"
-import { cardIsType, instLevels, battlers, fieldCandidates, isMagicCard, ownFieldOnlySymbolColor } from "../../../shared/rules"
+import { cardIsType, effectSourceTypeMatches, instLevels, battlers, fieldCandidates, isMagicCard, ownFieldOnlySymbolColor } from "../../../shared/rules"
 import { CARD_DB, currentLevel, findInstanceAnywhere, findNexus, findSpirit, getCard, log, instMinLevelCores, noteMissedPayAsk, opponentOf, suspend, findBattler } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
@@ -533,7 +533,7 @@ export function destroyBpThresholdBonusFor(state: GameState, ownerPid: PlayerId,
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "destroyBpThresholdBonus") continue
-            if (effect.sourceTypes !== undefined ? !(srcType !== undefined && effect.sourceTypes.includes(srcType) && numeric) : effect.forUltimate ? !(srcType === "ultimate" && numeric) : !(srcType === "spirit" || srcType === "magic")) continue
+            if (effect.sourceTypes !== undefined ? !(effectSourceTypeMatches(effect.sourceTypes, srcType, srcType !== undefined && state.currentEffectSource?.type === srcType ? state.currentEffectSource.extraSourceTypes : undefined) && numeric) : effect.forUltimate ? !(srcType === "ultimate" && numeric) : !(srcType === "spirit" || srcType === "magic")) continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
             noteCoverage(effect, "destroyBpThresholdBonus")
             total += effect.amount
@@ -1420,7 +1420,7 @@ export function drawDoubleMultiplier(state: GameState, owner: PlayerId, opts?: {
             if (!entryActive(state, owner, source, effect, level)) continue
             if (state.phase !== effect.phaseTurn.phase) continue
             if (effect.phaseTurn.turn === "own" && owner !== state.turnPlayer) continue
-            if (effect.sourceTypes !== undefined && (opts?.srcType === undefined || !effect.sourceTypes.includes(opts.srcType))) continue
+            if (effect.sourceTypes !== undefined && !effectSourceTypeMatches(effect.sourceTypes, opts?.srcType, opts?.srcType !== undefined && state.currentEffectSource?.type === opts.srcType ? state.currentEffectSource.extraSourceTypes : undefined)) continue
             if (effect.cost !== undefined && source.instanceId !== opts?.paidInstanceId) continue
             noteCoverage(effect, "drawDouble")
             return 2
@@ -1442,7 +1442,7 @@ export function drawDoubleCostSource(state: GameState, owner: PlayerId, srcType?
             if (!entryActive(state, owner, source, effect, level)) continue
             if (state.phase !== effect.phaseTurn.phase) continue
             if (effect.phaseTurn.turn === "own" && owner !== state.turnPlayer) continue
-            if (effect.sourceTypes !== undefined && (srcType === undefined || !effect.sourceTypes.includes(srcType))) continue
+            if (effect.sourceTypes !== undefined && !effectSourceTypeMatches(effect.sourceTypes, srcType, srcType !== undefined && state.currentEffectSource?.type === srcType ? state.currentEffectSource.extraSourceTypes : undefined)) continue
             return source
         }
     }
@@ -1531,6 +1531,7 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
             gainerPid: pid,
             ...(src ? { causePid: src.pid } : {}),
             ...(src?.type !== undefined ? { causeType: src.type, destroySourceType: src.type } : {}),
+            ...(src?.extraSourceTypes !== undefined ? { causeExtraTypes: src.extraSourceTypes, destroyExtraSourceTypes: src.extraSourceTypes } : {}),
             ...(src?.instanceId !== undefined ? { sourceInstanceId: src.instanceId } : {}),
         }
         const gained = totalAfter - totalBefore
@@ -1605,10 +1606,20 @@ export function resolveAction(
     // 相手スピリットを破壊する際に渡す破壊コンテキスト（reviveOnDestroy判定用）。
     // exactOptionalPropertyTypes対応：srcTypeがundefinedのときはプロパティ自体を省略する
     const srcInstanceId = sourceInstanceId ?? self?.instanceId
+    // N3（BS32-040/042 等）：スピリットカードをマジックとして使用したときは sourceType:"magic" に固定し、
+    // 元のカード種別（"spirit"）を extraSourceTypes に載せて二重耐性（Q5438・Q5475）と
+    // 「スピリットの効果で」条件（BS32-X05 C）の両方を効かせる
+    const extraSourceTypes: CardType[] | undefined =
+        srcType === "magic" && srcCardId !== undefined && getCard(srcCardId).type !== "magic"
+            ? [getCard(srcCardId).type]
+            : state.currentEffectSource?.pid === owner && state.currentEffectSource.cardId === srcCardId
+              ? state.currentEffectSource.extraSourceTypes
+              : undefined
     const destroyContext: DestroyContext = {
         effectId,
         sourcePid: owner,
         ...(srcType !== undefined ? { sourceType: srcType } : {}),
+        ...(extraSourceTypes !== undefined ? { extraSourceTypes } : {}),
         // 発生源の色（「相手の**赤の**スピリット/マジックの効果では破壊されない」の判定用）
         ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
         // 発生源インスタンス（「その効果を発揮したスピリット」を対象にする軸用）
@@ -1625,6 +1636,7 @@ export function resolveAction(
         sourceName,
         srcColors,
         srcType,
+        srcExtraTypes: extraSourceTypes,
         sourceCardId: srcCardId,
         srcInstanceId,
         destroyContext,
@@ -1671,14 +1683,6 @@ export function resolveAction(
         burst === true ||
         (outerEffectSource?.burst === true && self === null && owner === outerEffectSource.pid && srcCardId === outerEffectSource.cardId) ||
         (outerEffectSource === undefined && resumed !== undefined && self === null && owner === resumed.pid && (srcCardId === undefined || srcCardId === resumed.cardId))
-    // N3（BS32-040/042 等）：スピリットカードをマジックとして使用したときは sourceType:"magic" に固定し、
-    // 元のカード種別（"spirit"）を extraSourceTypes に載せて二重耐性（Q5438・Q5475）を効かせる
-    const extraSourceTypes: CardType[] | undefined =
-        srcType === "magic" && srcCardId !== undefined && getCard(srcCardId).type !== "magic"
-            ? [getCard(srcCardId).type]
-            : state.currentEffectSource?.pid === owner && state.currentEffectSource.cardId === srcCardId
-              ? state.currentEffectSource.extraSourceTypes
-              : undefined
     state.currentEffectSource = {
         effectId,
         ...(inBurst ? { burst: true as const } : {}),

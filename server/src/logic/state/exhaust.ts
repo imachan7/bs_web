@@ -102,7 +102,7 @@ export function exhaustSpirit(
         state.enemyExhaustNotifiedPid = causePid
         // 「このスピリットの効果で疲労させたとき」（bySelfEffectOnly。P13-11）が原因の個体を見られるよう、解決中の効果の発生源を渡す
         const causeInstanceId = state.currentEffectSource?.pid === causePid ? state.currentEffectSource.instanceId : undefined
-        fireFieldEventTriggers(state, causePid, "opponentSpiritExhaustedByOwnSpiritEffect", { pid: ownerPid, inst }, undefined, undefined, undefined, { causeType, ...(causeInstanceId !== undefined ? { sourceInstanceId: causeInstanceId } : {}) })
+        fireFieldEventTriggers(state, causePid, "opponentSpiritExhaustedByOwnSpiritEffect", { pid: ownerPid, inst }, undefined, undefined, undefined, { causeType, ...(state.currentEffectSource?.pid === causePid && state.currentEffectSource.extraSourceTypes !== undefined ? { causeExtraTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(causeInstanceId !== undefined ? { sourceInstanceId: causeInstanceId } : {}) })
     }
     fireExhaustedTriggers(state, ownerPid, inst, causePid, causeType)
     return true
@@ -203,7 +203,7 @@ export function fireRefreshedSideEvents(
     // 両陣営から見える版（anySpiritAttackedと同じ形。BS14-085賛美するパイプオルガンLv2：
     // 「スピリット/マジックの効果で回復した赤/緑/白/青のスピリットすべてを破壊する」＝両陣営が対象）
     const selfOverride = { pid: ownerPid, inst }
-    const refreshEventInfo = sourceType === undefined ? {} : { refreshSourceType: sourceType }
+    const refreshEventInfo = sourceType === undefined ? {} : { refreshSourceType: sourceType, ...(state.currentEffectSource?.type === sourceType && state.currentEffectSource?.extraSourceTypes !== undefined ? { refreshExtraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}) }
     fireFieldEventTriggers(state, ownerPid, "anySpiritRefreshed", selfOverride, instColors(inst), undefined, undefined, refreshEventInfo)
     if (!state.winner) {
         fireFieldEventTriggers(
@@ -246,7 +246,7 @@ export function exhaustedEvents(
     causePid?: PlayerId,
     causeType?: CardType,
     cause?: "kyoshu",
-): { pid: PlayerId; event: "ownNexusExhausted" | "ownSpiritExhausted" | "anySpiritExhausted"; info: { costs: number[]; byOpponentEffect: boolean; causePid?: PlayerId; causeType?: CardType; cause?: "kyoshu" } }[] {
+): { pid: PlayerId; event: "ownNexusExhausted" | "ownSpiritExhausted" | "anySpiritExhausted"; info: { costs: number[]; byOpponentEffect: boolean; causePid?: PlayerId; causeType?: CardType; causeExtraTypes?: CardType[]; cause?: "kyoshu" } }[] {
     // 疲労したスピリットのコスト（道化師クランの付与コストも含む）を costFilter 用に渡す。
     // byOpponentEffect：「相手の**スピリット/ブレイヴ/マジック**の効果」で疲労したときのみtrue
     // （ネクサスの効果による疲労は含まない。BS12-062白煙の大山脈）

@@ -23,6 +23,7 @@ export interface ActionCtx {
     sourceName: string
     srcColors: Color[] | undefined
     srcType: CardType | undefined
+    srcExtraTypes: CardType[] | undefined // スピリットカードをマジックとして使用した効果の元の種別（["spirit"]。effectSourceTypeMatches 用。BS32-X05 C）
     sourceCardId: string | undefined // 発生源のカードID。マジックはselfがnullのため、resolveMagicが使用中のカードのcardIdをここに入れる
     // （スピリット/ネクサス発生源はself.cardIdからのフォールバックで自動的に入る）。lendSelfThisTurn専用（TURN_EFFECT_SOURCES.md §3.3）
     // 発生源の個体。fieldEvent では self がイベントの主語（アタックしたスピリット等）で発生源と別になるので、self から導かない（#682）

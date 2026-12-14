@@ -4,7 +4,7 @@
 import { entryActive } from "../../../shared/rules/effectStop"
 import type { CardType, GameState, PlayerId } from "../type"
 import { currentLevel, getCard } from "./GameState"
-import { effectSources, hasGlobalConstraint, isEndStepLocked } from "../../../shared/rules"
+import { effectSourceTypeMatches, effectSources, hasGlobalConstraint, isEndStepLocked } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 
 export type CoreGainFrom = "void" | "trash"
@@ -32,7 +32,7 @@ export function coreGainAllowance(
                 if (c.side !== "both" && sourcePid === pid) continue
                 // sourceTypes 省略＝原因を問わない（効果によらない動きも含む）。指定時は
                 // 効果の発生源種別で絞る（srcType が無い＝効果によらない動きは対象外）
-                if (c.sourceTypes !== undefined && (srcType === undefined || !c.sourceTypes.includes(srcType))) continue
+                if (c.sourceTypes !== undefined && !effectSourceTypeMatches(c.sourceTypes, srcType, srcType !== undefined && state.currentEffectSource?.type === srcType ? state.currentEffectSource.extraSourceTypes : undefined)) continue
                 if (!c.from.includes(from as "void" | "trash") || !c.to.includes(to as "life" | "field" | "reserve")) continue
                 // エントリ直下の phase / turn（「お互いのメインステップ」など。hasGlobalConstraint は
                 // この軸を見ないので、ここで先回りして見る。refreshBlockedByRule と同じ形）

@@ -2,7 +2,7 @@
 import { emitEffectNoticeFor } from "./effectNotice"
 import { canFireWhileWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
 import { levelStillMet } from "./levelRecheck"
-import { timedContentsOn, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { effectSourceTypeMatches, timedContentsOn, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
@@ -162,6 +162,8 @@ export function fireFieldEventTriggers(
         // 疲労イベント限定：疲労させた効果の実行者と発生源種別（効果によらない疲労＝アタック宣言等では undefined。causedByOwnEffect の判定に使う）
         causePid?: PlayerId
         causeType?: CardType
+        causeExtraTypes?: CardType[]
+        refreshExtraSourceTypes?: CardType[]
         cause?: "kyoshu"
         // event: "anySpiritVanished" 限定：消滅した個体の持ち主自身の行動による消滅か（vanishedBy:"ownerAction"）
         ownerAction?: boolean
@@ -170,6 +172,7 @@ export function fireFieldEventTriggers(
         vanishEvent?: string
         // event: "opponentSpiritDestroyed" 限定：破壊した側（発火する側）の効果による破壊のときの、その発生源の種別とカードID（destroyedByOwnEffect の判定に使う）
         ownEffectSourceType?: CardType
+        ownEffectExtraSourceTypes?: CardType[] // 同上：スピリットカードをマジックとして使用した効果の元の種別（BS32-X05 C）
         ownEffectSourceCardId?: string
         // destroyedByOwnEffect.sourceKeyword の判定に使う発生源の個体（場にいなければ sourceKeyword は不成立）
         ownEffectSourceInstanceId?: string
@@ -187,8 +190,10 @@ export function fireFieldEventTriggers(
         milledCardIds?: string[]
         // event: "ownSpiritDestroyed" 限定：破壊した効果の発生源の種別（opponentEffectSourceTypes の判定に使う）
         destroySourceType?: CardType
+        destroyExtraSourceTypes?: CardType[]
         // event: "ownSpiritReturned" 限定：戻した効果の発生源の種別
         returnSourceType?: CardType
+        returnExtraSourceTypes?: CardType[]
         // 同上：その効果を発揮したスピリットのインスタンスID（byOpponentSpiritEffectOnly 指定時の対象決定に使う。BS10-012/BS10-014）。
         // event: "ownSpiritSummoned" 限定：**召喚されたスピリット自身**のインスタンスID（summonedSpiritAsTarget が読む。BS13-053モクバオー）
         sourceInstanceId?: string
@@ -420,18 +425,17 @@ export function fireFieldEventTriggers(
             // 省略時はスピリット/ブレイヴの効果だけ（マジックで疲労させても発火しない）
             if (effect.sourceTypes !== undefined && event !== "opponentSpiritExhaustedByOwnSpiritEffect" && event !== "opponentSpiritCoresEmptied" && event !== "opponentSpiritCoresToReserve" && event !== "ownLifeDamaged") {
                 const src = state.currentEffectSource
-                if (!src || src.pid === pid || src.type === undefined || !effect.sourceTypes.includes(src.type)) continue
+                if (!src || src.pid === pid || !effectSourceTypeMatches(effect.sourceTypes, src.type, src.extraSourceTypes)) continue
             }
             // ownLifeDamaged：アタックならアタッカー、効果なら発生源の種別（eventInfo.causeType）。種別が取れなければ発火しない
             if (event === "ownLifeDamaged" && effect.sourceTypes !== undefined) {
-                const causeType = eventInfo?.causeType
-                if (causeType === undefined || !effect.sourceTypes.includes(causeType)) continue
+                if (!effectSourceTypeMatches(effect.sourceTypes, eventInfo?.causeType, eventInfo?.causeExtraTypes)) continue
             }
             if (event === "opponentSpiritExhaustedByOwnSpiritEffect" || event === "opponentSpiritCoresEmptied" || event === "opponentSpiritCoresToReserve") {
                 const causeType = eventInfo?.causeType
                 if (effect.sourceTypes !== undefined) {
-                    if (causeType === undefined || !effect.sourceTypes.includes(causeType)) continue
-                } else if (causeType !== "spirit" && causeType !== "brave") continue
+                    if (!effectSourceTypeMatches(effect.sourceTypes, causeType, eventInfo?.causeExtraTypes)) continue
+                } else if (!effectSourceTypeMatches(["spirit", "brave"], causeType, eventInfo?.causeExtraTypes)) continue
             }
             // bySelfEffectOnly（event:"opponentSpiritBpReachedZero"・"opponentDeckMilled"）：
             // 出来事の原因がこの発生源自身の効果だったか。合体スピリットは1体なので、
@@ -482,8 +486,9 @@ export function fireFieldEventTriggers(
                 if (eventInfo === undefined) continue
                 // 消滅（opponentSpiritVanished）の原因種別は causeType に載る。破壊の ownEffectSourceType と同じ軸で見る
                 const ownType = event === "opponentSpiritVanished" ? eventInfo.causeType : eventInfo.ownEffectSourceType
+                const ownExtra = event === "opponentSpiritVanished" ? eventInfo.causeExtraTypes : eventInfo.ownEffectExtraSourceTypes
                 if (want.sourceType !== undefined) {
-                    if (ownType !== want.sourceType) continue
+                    if (!effectSourceTypeMatches([want.sourceType], ownType, ownExtra)) continue
                 } else if (event === "opponentSpiritVanished" ? eventInfo.causeType === undefined : eventInfo.byOwnEffect !== true) {
                     // sourceType 省略＝種別を問わない「自分の効果で」。破壊は byOwnEffect の印、消滅は causeType の有無だけを見る
                     continue
@@ -535,17 +540,18 @@ export function fireFieldEventTriggers(
             // 自分の効果による破壊・発生源が不明な破壊・バトルでの破壊では発火しない（「相手によって」は byOpponentOnly）
             if (event === "ownNexusDestroyed" && eventInfo?.vanished === true && effect.alsoOnVanishByOpponent !== true) continue
             if (effect.byOpponentEffectOnly && !(eventInfo?.byOpponentEffect && !eventInfo.byBattle)) continue
-            if (effect.opponentEffectSourceTypes && event !== "ownSpiritReturned" && !(eventInfo?.destroySourceType !== undefined && effect.opponentEffectSourceTypes.includes(eventInfo.destroySourceType))) continue
+            if (effect.opponentEffectSourceTypes && event !== "ownSpiritReturned" && !effectSourceTypeMatches(effect.opponentEffectSourceTypes, eventInfo?.destroySourceType, eventInfo?.destroyExtraSourceTypes)) continue
             // 「スピリット/アルティメットの効果で消滅/破壊されたとき」（BS25-002 Q4733）：両陣営の効果で、バトルは含まない。
             // 破壊は待機の context.sourceType、消滅は coreRemoval.srcType を見る。原因が分からないときは発火しない側に倒す
             if (effect.removedByEffectSourceTypes !== undefined && event === "ownSpiritDestroyed") {
                 const subj = selfOverride?.inst
                 const w = subj?.waiting
                 const srcType = w?.kind === "destroy" ? w.context?.sourceType : w?.kind === "vanish" ? w.coreRemoval?.srcType : undefined
-                if (w === undefined || srcType === undefined || !effect.removedByEffectSourceTypes.includes(srcType)) continue
+                const srcExtra = w?.kind === "destroy" ? w.context?.extraSourceTypes : w?.kind === "vanish" ? w.coreRemoval?.extraSourceTypes : undefined
+                if (w === undefined || !effectSourceTypeMatches(effect.removedByEffectSourceTypes, srcType, srcExtra)) continue
                 if (w.kind === "destroy" && w.context?.battle !== undefined) continue
             }
-            if (event === "ownSpiritReturned" && effect.opponentEffectSourceTypes && !(eventInfo?.returnSourceType !== undefined && effect.opponentEffectSourceTypes.includes(eventInfo.returnSourceType))) continue
+            if (event === "ownSpiritReturned" && effect.opponentEffectSourceTypes && !effectSourceTypeMatches(effect.opponentEffectSourceTypes, eventInfo?.returnSourceType, eventInfo?.returnExtraSourceTypes)) continue
             // 「相手の〜の効果で増えたとき」：効果の持ち主が発生源の持ち主でないことも見る
             if (event === "coresGainedFromVoid" && effect.opponentEffectSourceTypes && eventInfo?.causePid === pid) continue
             if (effect.exhaustedBy !== undefined && eventInfo?.cause !== effect.exhaustedBy) continue
@@ -555,7 +561,7 @@ export function fireFieldEventTriggers(
             if (effect.causedByOpponent && !(eventInfo?.causePid !== undefined && eventInfo.causePid !== pid)) continue
             if (effect.causedByOwnEffect !== undefined) {
                 if (eventInfo?.causePid !== pid || eventInfo.causeType === undefined) continue
-                if (effect.causedByOwnEffect === "spirit" && eventInfo.causeType !== "spirit") continue
+                if (effect.causedByOwnEffect === "spirit" && !effectSourceTypeMatches(["spirit"], eventInfo.causeType, eventInfo.causeExtraTypes)) continue
             }
             // 「相手によって破壊されたとき」（BS15-061幼竜の揺り籠Lv2）：相手の効果による破壊 **または**
             // バトルのBP比較による破壊（reviveOnDestroy.when.byOpponentと同じ判定。byOpponentEffectOnlyより広い）
@@ -566,8 +572,7 @@ export function fireFieldEventTriggers(
             // 「スピリット/マジックの効果で回復した」＝ネクサスの効果・リフレッシュステップ由来（sourceType未指定）は対象外）
             if (
                 effect.refreshSourceTypeFilter !== undefined &&
-                (eventInfo?.refreshSourceType === undefined ||
-                    !effect.refreshSourceTypeFilter.includes(eventInfo.refreshSourceType))
+                !effectSourceTypeMatches(effect.refreshSourceTypeFilter, eventInfo?.refreshSourceType, eventInfo?.refreshExtraSourceTypes)
             ) {
                 continue
             }

@@ -474,7 +474,11 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                         (typeof mpCost === "number"
                             ? c.cost === mpCost
                             : (mpCost.min === undefined || (c.cost ?? 0) >= mpCost.min) && (mpCost.max === undefined || (c.cost ?? 99) <= mpCost.max)))
-                const magics = CARDS.filter((c) => c.type === "magic")
+                // magicPick.cardType（BS32-X05-2：スピリットカードをマジックとして使ったとき）は
+                // その種別でマジックとして使えるカード（magicAs 持ち）を使う
+                const magics = mp["cardType"] !== undefined
+                    ? CARDS.filter((c) => c.type === mp["cardType"] && JSON.stringify(c.effects ?? []).includes('"kind":"magicAs"'))
+                    : CARDS.filter((c) => c.type === "magic")
                 const usedMagic = magics.filter(matchesMagicPick).sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0))[0] ?? magics[0]!
                 const caster: PlayerId = event === "ownMagicUsed" ? "p1" : "p2"
                 const magicCard = getCard(usedMagic.cardId)

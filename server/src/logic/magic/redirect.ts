@@ -1,7 +1,7 @@
 // 両陣営を対象にするマジックの対象の付け替え
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
-import type { CardData, CardInstance, CardType, PendingChoice, EffectAction, GameState, PlayerId } from "../../type"
+import type { CardData, CardInstance, CardType, MagicEntryDef, PendingChoice, EffectAction, GameState, PlayerId } from "../../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, suspend } from "../GameState"
 import { effectSources } from "../../../../shared/rules"
 import type { MagicUsedDecision } from "../../types/choice"
@@ -111,6 +111,7 @@ export function askBothSidesRedirect(
     isUse?: boolean,
     eventTargetInstanceId?: string,
     paidWithSoulCore?: boolean,
+    grantedMagicEntries?: MagicEntryDef[],
 ): boolean {
     delete state.magicSideDecision
     if (!state.interactiveTargets) return false
@@ -140,6 +141,7 @@ export function askBothSidesRedirect(
             triggers,
             ...(hitCardId !== undefined ? { hitCardId } : {}),
             ...(isUse ? { isUse: true as const } : {}),
+            ...(grantedMagicEntries !== undefined ? { grantedMagicEntries } : {}),
         },
         action: { type: "noop" },
         selfInstanceId: found.inst.instanceId,
@@ -177,5 +179,5 @@ export function applyMagicSideChoice(
         const name = source ? getCard(source.cardId).name : "効果"
         log(state, `${name}：${getCard(info.cardId).name}の効果の対象を変更しなかった。`)
     }
-    resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore)
+    resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.grantedMagicEntries)
 }

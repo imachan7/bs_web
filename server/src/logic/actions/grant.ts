@@ -34,7 +34,7 @@ import { COLOR_LABELS } from "../../../../data/constants"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { normalReserveOf, wouldDeplete } from "../soulCore"
 import { destroySpirit } from "../removal"
-import { gateTargetedApply, notifyHandGained, placeCoresOnSpirit } from "../EffectModules"
+import { gateTargetedApply, notifyHandGained, placeCoresOnSpirit, summonFreeFromTrashIndex } from "../EffectModules"
 import { recordTargets } from "../record"
 
 const grantKeywordToHandCardHandler: ActionHandler<"grantKeywordToHandCard"> = (ctx, action) => {
@@ -646,11 +646,17 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
         log(state, `${sourceName}：${player.name}は使用した${card.name}を手元に置いた。`)
         return
     }
-    // to === "summonFree"（u10 BS32-X05-2 向け予約）
+    // to === "summonFree"（BS32-X05-2）：使ったそのカードだけを無償召喚する。
+    // 一旦トラッシュ末尾に置き、その正確なインデックスで召喚する（同名カードと取り違えない）。
+    // 召喚できない・支払い待ちで断った場合はそのままトラッシュに残り、二重には置かない
     if (fromField) return
-    entry.dest = "summoned"
+    // 使用中一覧から外してからトラッシュに置く（召喚のコア選択待ちの間、二重に数えないため。
+    // finishMagicUse は該当エントリが無ければ何もしない）
+    const inUseIdx = state.magicsInUse?.findIndex((e) => e.id === entry.id) ?? -1
+    if (inUseIdx >= 0) state.magicsInUse!.splice(inUseIdx, 1)
+    if (state.magicsInUse?.length === 0) delete state.magicsInUse
     player.trashCards.push(entry.cardId)
-    ctx.resolve({ type: "moveCards", from: "trash", dest: "summon", count: 1, pick: { name: card.name } })
+    summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1, { declinable: true })
 }
 
 const handlers = {
