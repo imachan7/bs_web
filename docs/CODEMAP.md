@@ -815,6 +815,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `blockerDesignateOffer`（fn）：BS31-004-1 の指定を出せるか（ブロック宣言に入る直前に GameEngine が見る）。
 - `validateTakeLife`（fn）
 
+## server/src/logic/actionTaxNegate.ts
+
+- `interceptActionTaxNegate`（fn）：対象動作の解決直前に呼ぶ。割り込み（確認待ち・無効化・支払い後の再入）を行ったら true を返し、元のハンドラを止める
+- `applyActionTaxNegateChoice`（fn）
+- `declineActionTaxNegateChoice`（fn）
+
 ## server/src/logic/actions/bounce.ts
 
 - `ownSideBounceCandidates`（fn）：side:"own"（return の to:"hand"／"deckTop" の自分側対象）の候補列挙。ハンドラ本体とpayの判定表
