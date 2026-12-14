@@ -35,6 +35,7 @@ export type AuraCondition =
     | { ownAllSpiritsHaveFamily: string; costIn?: number[] } // 自分のスピリットすべて（ネクサスは見ない。1体以上必要）が系統を持ち、costIn指定時はコストもそのどれかである間（26RBS03-055/060「すべてがコスト2/4/6/8で系統：「黄玉」を持つなら」。IfCond.ownAllSpiritsHaveFamily と同じ判定）
     | { allOf: AuraCondition[] } // すべてが成り立つ間（anyOf のAND版。BS25-027-1「相手がバーストをセットしていない間」×「自分のアルティメットがいない間」）
     | { selfInBattle: boolean } // 発生源自身が今のバトルのアタッカー/ブロッカーである(true)／でない(false)間（BS25-026-2「バトルしていない疲労状態のこのスピリットは〜」）
+    | { duringIkkidachi: true } // 一騎打のBP比べの間だけ（BS33-009-1）。通常の実効BPでは不成立で、一騎打の解決が effectiveBp の引数で明示したときだけ成立する
     | { anyOf: AuraCondition[] } // いずれか1つが成り立つ間（重ねない。X13-16 Lv2-4：「バーストをセットしている間／バースト効果を持つ相手のスピリットがいる間」＝どちらか成立で+10000。オーラを2つに分けると両方成立で二重になる）
     | { not: AuraCondition } // 条件が成り立っていない間（BS25-004-2・BS25-037-2「自分のアルティメットがいるとき、かわりに」＝排他のもう一方の aura）
     | { opponentSpiritMatches: TargetFilter } // 持ち主から見た相手のスピリットのうち絞り込みに合うものが1体以上いる間（ownSpiritMatches の相手側。X13-16）

@@ -49,6 +49,7 @@ import shorai from "../keywords/shorai"
 import myUnit from "../keywords/myUnit"
 import soulDrive from "../keywords/soulDrive"
 import onstage from "../keywords/onstage"
+import ikkidachi from "../keywords/ikkidachi"
 import declare from "./declare"
 import fireEffect from "./fireEffect"
 import forcedBlock from "./forcedBlock"
@@ -107,6 +108,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...myUnit,
     ...soulDrive,
     ...onstage,
+    ...ikkidachi,
     ...declare,
     ...fireEffect,
     ...forcedBlock,

@@ -55,6 +55,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `selfSetCost`（fn）：「手札のこのカードを召喚する時、〜なら、コストNにする」が効いているときの N（召喚側が「ターンに1回」の記録に使う）
 - `selfMillDeckSpec`（fn）
 - `effectiveCost`（fn）
+- `currentSummonCost`（fn）：召喚する時点のカードのコスト（軽減シンボルを当てる前の総コスト。effectiveCost の totalCost と同じ段）。
+- `cantSummonByCostDenial`（fn）：cantSummonByCostForPid に掛かるか。掛かるなら理由、掛からなければ null。
 - `magicFreeUseSurcharge`（fn）：globalConstraint "opponentSummonCostIncrease"：発生源の持ち主の**相手**が、条件を満たす
 - `summonSurcharge`（fn）
 
@@ -2068,6 +2070,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/ifCond.ts
 
 - `IfCond`（型）：last＝GameState.lastMoved に pick を満たすカードが1枚以上
+
+## server/src/types/internalAction.ts
+
+- `InternalAction`（型）
 
 ## server/src/types/keyword.ts
 

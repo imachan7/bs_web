@@ -289,6 +289,10 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // condition ownCoresTotalAtLeast（フィールド/リザーブ/トラッシュのコア合計。BS32-XX01-2）は、足りるだけリザーブに置く
             const coresNeeded = (entry["condition"] as { ownCoresTotalAtLeast?: number } | undefined)?.ownCoresTotalAtLeast
             if (coresNeeded !== undefined) s.players.p1.reserve = Math.max(s.players.p1.reserve, coresNeeded)
+            // placeCores from:"trash"（BS33-060-1）はトラッシュにコアが無いと何も動かない
+            if (JSON.stringify(entry["action"] ?? {}).includes('"type":"placeCores"') && JSON.stringify(entry["action"] ?? {}).includes('"from":"trash"')) {
+                s.players.p1.trashCores = Math.max(s.players.p1.trashCores, 2)
+            }
             // condition soulCoreIn（ソウルコアがリザーブ/トラッシュ/フィールドにある間。BS33-062-1）は、その場所にソウルコアを置く
             const soulIn = (entry["condition"] as { soulCoreIn?: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } | undefined)?.soulCoreIn
             if (soulIn !== undefined) {

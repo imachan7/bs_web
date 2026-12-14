@@ -307,11 +307,11 @@ function enterDestroyWaiting(
     else state.spiritVanishedThisTurn = { ...(state.spiritVanishedThisTurn ?? {}), [ownerPid]: true }
     // 相手の効果での除去だけを記録（バトルや維持コア割れは currentEffectSource が立っていない／自分の効果ではない）
     const src = state.currentEffectSource
-    if (src !== undefined && src.pid !== ownerPid && context?.battle === undefined) {
+    if (src !== undefined && src.pid !== ownerPid && context?.battle === undefined && context?.bpCompare === undefined) {
         const kind = cause === "destroy" ? "destroy" : "vanish"
         const smKind = src.type === "spirit" || src.type === "magic" ? [`sm:${kind}`] : []
         state.oppSpiritRemovedByEffectThisTurn = { ...(state.oppSpiritRemovedByEffectThisTurn ?? {}), [src.pid]: [...(state.oppSpiritRemovedByEffectThisTurn?.[src.pid] ?? []), kind, ...smKind] }
-    } else if (src !== undefined && src.pid === ownerPid && cause === "destroy" && context?.battle === undefined) {
+    } else if (src !== undefined && src.pid === ownerPid && cause === "destroy" && context?.battle === undefined && context?.bpCompare === undefined) {
         state.ownSpiritDestroyedByOwnEffectColors = { ...(state.ownSpiritDestroyedByOwnEffectColors ?? {}), [ownerPid]: [...(state.ownSpiritDestroyedByOwnEffectColors?.[ownerPid] ?? []), ...instColors(inst)] }
         if (getCard(inst.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === "onDestroy")) state.ownSpiritWithOnDestroyDestroyedByOwnEffect = { ...(state.ownSpiritWithOnDestroyDestroyedByOwnEffect ?? {}), [ownerPid]: true }
     }
@@ -328,7 +328,7 @@ function enterDestroyWaiting(
     // 「自分のスピリットが相手によって破壊されたとき」（byOpponentEffectOnly）：
     // バトルのBP比較で敗れた場合も、相手のスピリット/ネクサス/マジックの効果による場合も含める
     // 強制ブロックで同じ陣営どうしが戦ったバトル（context.sourcePid が持ち主自身）は相手による破壊ではない
-    const byOpponentEffect = byOpponentEffectOf(context, ownerPid) || (byBattle && context?.sourcePid !== ownerPid)
+    const byOpponentEffect = byOpponentEffectOf(context, ownerPid) || (byBattle && context?.sourcePid !== ownerPid) || (context?.bpCompare === true && context.sourcePid !== undefined && context.sourcePid !== ownerPid)
     // 破壊後バースト用の控え。BP は破壊直前（まだ場にいてコアも乗ったまま）のこの時点で確定させる
     waiting.burstInfo = { byOpponentEffect, bp: effectiveBp(state, ownerPid, inst), ...(context?.sourceType !== undefined ? { sourceType: context.sourceType } : {}), ...(context?.extraSourceTypes !== undefined ? { extraSourceTypes: context.extraSourceTypes } : {}), ...(context?.forbidOpponentDestroyBurst === true && context.sourcePid !== undefined ? { forbiddenBy: context.sourcePid } : {}) }
     // 効果の中なら、列の解決と確定は効果の出口へ送る。復活を断った後の破壊（skipRevive）は、出口の列の中の続きなのでその場で行う
@@ -586,6 +586,7 @@ function collectDestroyTriggers(
         vanilla: instIsVanilla(inst),
         vanishedByOpponent: inst.waiting?.kind === "vanish" && inst.waiting.byOpponent === true,
         byBattle,
+        byBpCompare: destroyContextOf(inst)?.bpCompare === true,
         wasAttacker,
         // 破壊直前の実効BPの近似値（既にフィールドを離れていると effectiveBp がオーラ等を欠くことがある）
         destroyedBp: effectiveBp(state, ownerPid, inst),
@@ -609,11 +610,12 @@ function collectDestroyTriggers(
     state.lastOpponentSpiritDestroyedFamilies = state.destroyGroup?.familiesByPid[ownerPid] ?? families
     // 破壊した側（発火する側）の効果による破壊なら、その発生源の種別とカード（「自分のスピリット/マジックの効果で」）。バトルは含まない
     const dctx = destroyContextOf(inst)
-    const ownEffect = !byBattle && dctx?.sourcePid !== undefined && dctx.sourcePid !== ownerPid ? dctx : undefined
+    const ownEffect = !byBattle && dctx?.bpCompare === undefined && dctx?.sourcePid !== undefined && dctx.sourcePid !== ownerPid ? dctx : undefined
     const killerPid = byBattle ? dctx?.battleOpponent?.pid : dctx?.sourcePid
     const killerInstanceId = byBattle ? dctx?.battleOpponent?.instanceId : dctx?.sourceInstanceId
     fireFieldEventTriggers(state, opponentOf(ownerPid), "opponentSpiritDestroyed", { pid: ownerPid, inst }, colors, undefined, undefined, {
         byBattle,
+        byBpCompare: dctx?.bpCompare === true,
         bySpiritEffect,
         byOpponentEffect,
         ...(ownEffect !== undefined ? { byOwnEffect: true as const } : {}),

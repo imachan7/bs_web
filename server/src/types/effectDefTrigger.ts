@@ -135,6 +135,7 @@ export type EffectDefTrigger =
     | {
           id: string
           kind: "step"
+          keyword?: Keyword // ラベルのみ（spiritHasLabeledKeyword が判定。一騎打の step エントリ用）
           // ⚠️ ステップ開始時に自動で発揮する（timing:"end" 指定時のみ終了時）。
           // 『自分のメインステップ』でも「ステップ開始時」の明記が無い（任意タイミングで使う）ものは kind:"activated" timing:"main" を使う
           step: Phase

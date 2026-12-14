@@ -189,7 +189,7 @@ function applyTimedCopies(state: GameState): void {
     // シンボル喪失は、BP の写しができたあとにもう一度照合する（「BP1000以下の相手のスピリットすべては〜」が、このターンのBP増減でも入れ替わるように。
     // 他の「すべて」は写しを空にして照合するので BP の増減は見えない。2026-10-11 ユーザー確認）
     for (const inst of all) {
-        for (const c of timedContentsOn(state, inst)) if (c.type === "symbolLoss" && c.color !== undefined) (inst.timedSymbolLoss ??= []).push(c.color)
+        for (const c of timedContentsOn(state, inst)) if (c.type === "symbolLoss" && (c.symbol ?? c.color) !== undefined) (inst.timedSymbolLoss ??= []).push(c.symbol ?? c.color!)
     }
 }
 
