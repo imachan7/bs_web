@@ -1321,6 +1321,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasJugekiOnBlockReplace`（fn）：持ち主のスピリットの【呪撃】が『ブロック時』へ差し替えられているか（BS06カウンターカース）。
 - `applyJugekiCoreToVoid`（fn）：魔影街Lv1（kind:"jugekiCoreToVoid"）：アタッカー側のフィールドに発生源がある間、
 
+## server/src/logic/keywords/kidoTargetAll.ts
+
+- `applyKidoTargetAll`（fn）：バースト効果の action を書き換えたコピーを返す（元のカードデータは変更しない）
+
 ## server/src/logic/keywords/kobo.ts
 
 - `hasKeywordAtLevel`（fn）：静的キーワード（レベル判定つき）‖ 一時付与 ‖ 継続付与のいずれかで keyword を持つか。

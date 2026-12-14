@@ -973,12 +973,70 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     }
 }
 
-// バースト専用：自分の手札にあるバースト効果（kind:"burst"）を持つカード1枚をセットする。
-// setBurst（GameAction）と異なりターン1回制限を受けない。from:"tegamoto" は手元からセット（F17：BS32-043-2）
+// バースト専用：自分の手札／手元にあるバースト効果（kind:"burst"）を持つカード1枚をセットする。
+// setBurst（GameAction）と異なりターン1回制限を受けない
 const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action) => {
-    const { state, owner, self, sourceName, chosenCardIndex } = ctx
+    const { state, owner, self, sourceName, chosenCardIndex, chosenOption } = ctx
     const player = state.players[owner]
-    const zone = action.from ?? "hand"
+    const from = action.from ?? "hand"
+    if (from === "handAndTegamoto") {
+        if (chosenOption !== undefined) {
+            const zone = chosenOption.startsWith("手札：") ? "hand" : "tegamoto"
+            const cardName = chosenOption.slice(3)
+            const pool = zone === "hand" ? player.hand : player.tegamoto
+            const idx = pool.findIndex((id) => getCard(id).name === cardName && getCard(id).effects.some((e) => e.kind === "burst"))
+            if (idx < 0) {
+                log(state, `${sourceName}：対象がいなかった。`)
+                return
+            }
+            const [cardId] = pool.splice(idx, 1)
+            if (cardId !== undefined) placeBurst(state, owner, cardId)
+            return
+        }
+        const handCands = player.hand
+            .map((cardId, i) => ({ cardId, i, zone: "hand" as const }))
+            .filter(({ cardId }) => getCard(cardId).effects.some((e) => e.kind === "burst"))
+        const tegamotoCands = player.tegamoto
+            .map((cardId, i) => ({ cardId, i, zone: "tegamoto" as const }))
+            .filter(({ cardId }) => getCard(cardId).effects.some((e) => e.kind === "burst"))
+        const all = [...handCands, ...tegamotoCands]
+        if (all.length === 0) {
+            log(state, `${sourceName}：セットできるバースト持ちのカードが手札/手元になかった。`)
+            return
+        }
+        const onlyZone = handCands.length === 0 ? "tegamoto" : tegamotoCands.length === 0 ? "hand" : null
+        if (onlyZone !== null) {
+            const cands = onlyZone === "hand" ? handCands : tegamotoCands
+            const nextAction: Extract<EffectAction, { type: "setBurstFromHand" }> = onlyZone === "tegamoto" ? { type: "setBurstFromHand", from: "tegamoto" } : { type: "setBurstFromHand" }
+            if (action.ask === true) {
+                requestCardChoice(
+                    state, owner, `${sourceName}：セットするバーストを選んでください（セットしない場合はスキップ）`, onlyZone,
+                    cands.map((c) => c.i), true, nextAction, self, true,
+                )
+                return
+            }
+            if (tryInteractiveCardChoice(state, owner, self, `${sourceName}：セットするバーストを選んでください`, onlyZone, cands.map((c) => c.i), nextAction, null)) {
+                return
+            }
+        } else if (action.ask === true || state.interactiveTargets) {
+            const options = all.map(({ cardId, zone }) => `${zone === "hand" ? "手札" : "手元"}：${getCard(cardId).name}`)
+            const prompt = action.ask === true
+                ? `${sourceName}：セットするバーストを選んでください（セットしない場合はスキップ）`
+                : `${sourceName}：セットするバーストを選んでください`
+            requestChoice(state, owner, prompt, [], action.ask === true, { type: "setBurstFromHand", from: "handAndTegamoto" }, self, "option", options)
+            return
+        }
+        // 非対話：コスト最大の1枚（決定的簡略化）
+        let best = all[0]!
+        for (const c of all) {
+            if (getCard(c.cardId).cost > getCard(best.cardId).cost) best = c
+        }
+        const pool = best.zone === "hand" ? player.hand : player.tegamoto
+        pool.splice(best.i, 1)
+        placeBurst(state, owner, best.cardId)
+        return
+    }
+    const zone = from
     const zoneCards = zone === "tegamoto" ? player.tegamoto : player.hand
     const zoneLabel = zone === "tegamoto" ? "手元" : "手札"
     const nextAction: Extract<EffectAction, { type: "setBurstFromHand" }> = zone === "tegamoto" ? { type: "setBurstFromHand", from: "tegamoto" } : { type: "setBurstFromHand" }

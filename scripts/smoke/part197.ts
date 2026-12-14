@@ -216,6 +216,14 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 return Object.values(o).some(hasHandSummon)
             }
             if (hasHandSummon(entry["action"])) s.players.p1.hand.push(foe.cardId)
+            // 手札/手元からバーストをセットする効果は、手札にバースト持ちが無いと払えない
+            if (JSON.stringify(entry["action"] ?? {}).includes('"type":"setBurstFromHand"')) {
+                const burstCard = CARDS.find((c) => (c.effects ?? []).some((e) => e["kind"] === "burst"))
+                if (burstCard) s.players.p1.hand.push(burstCard.cardId)
+                if (JSON.stringify(entry["action"] ?? {}).includes('"from":"trash"')) {
+                    s.players.p1.trashCores = Math.max(s.players.p1.trashCores, 2)
+                }
+            }
             const anyNexus = CARDS.find((c) => c.type === "nexus")!
             putNexus(s, "p1", anyNexus, coresFor(anyNexus, 1))
             // 相手のネクサスを破壊する効果（BS31-085-1 等）は相手側にもネクサスを置く
