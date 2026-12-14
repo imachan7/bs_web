@@ -6316,6 +6316,10 @@
        "amount": 3000
       },
       {
+       "type": "keyword",
+       "keyword": "shinGekitotsu"
+      },
+      {
        "type": "grantTrigger",
        "trigger": "onAttack",
        "action": {

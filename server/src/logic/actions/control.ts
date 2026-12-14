@@ -296,12 +296,16 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
 
 // exhaust メンバーの simultaneous（BS30-X02-2「相手のスピリット1体と相手のアルティメット1体を疲労させる」）。
 // 1文の複数対象は全部選んでから同時に適用する（BS30-006-1 と同じ読み）。書けるのは相手側を選ぶ
-// exhaust{count:数}（filter あり可）だけ。破壊との混在は未対応（findBadSimultaneous と同じ形にすること）。
+// exhaust{count:数}（filter あり可）と、if の then の timedEffect{side:"own", count:1}（自分のスピリット1体への
+// 期間つき付与。BS33-077「さらに」）だけ。破壊との混在は未対応（findBadSimultaneous と同じ形にすること）。
 // 候補は通常の exhaust と同じく疲労していない体だけ（既に疲労した体も選べる一般則は exhaust 本体側の話で、ここでは変えない）
 const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
+    const supportedTimed = (a: EffectAction): boolean =>
+        a.type === "if" && a.else === undefined && a.then.type === "timedEffect" && a.then.side === "own" && a.then.count === 1 && a.then.all !== true && a.then.target === undefined
     const supported = (a: EffectAction): boolean =>
-        a.type === "exhaust" &&
+        supportedTimed(a) ||
+        (a.type === "exhaust" &&
         typeof a.count === "number" &&
         a.all !== true &&
         a.anySide !== true &&
@@ -318,7 +322,7 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
         a.untilRefreshedCount === undefined &&
         a.noRefreshUntilOwnEndSteps === undefined &&
         a.excludeIds === undefined &&
-        a.excludeTarget !== true
+        a.excludeTarget !== true)
     if (!action.actions.every(supported)) {
         log(state, `${sourceName}：同時に解決できない効果が含まれているため発揮しなかった。`)
         return
@@ -327,8 +331,31 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
     if (action.choosing && ctx.targetInstanceId !== undefined && action.picked?.settled !== true) picked.push(ctx.targetInstanceId)
     const targets: string[] = []
     const poolIds: string[] = []
+    const timedPicks: { action: Extract<EffectAction, { type: "timedEffect" }>; id: string }[] = []
     let pickIdx = 0
     for (const a of action.actions) {
+        if (a.type === "if" && a.then.type === "timedEffect") {
+            if (!ifCondMet(ctx, a.cond)) continue
+            const timed = a.then
+            const filter = normalizeFilter(ctx, timed)
+            if (filter === SELF_REQUIRED) continue
+            const candidates = targetableSpirits(state, owner, (sp) => matchesTarget(state, owner, sp, filter, self?.instanceId), filter)
+            let id = picked[pickIdx]
+            if (id !== undefined) pickIdx++
+            if (id === undefined) {
+                if (candidates.length === 0) {
+                    log(state, `${sourceName}：効果を付与する自分のスピリットがいなかった。`)
+                    continue
+                }
+                if (state.interactiveTargets && candidates.length >= 2) {
+                    requestChoice(state, owner, `${sourceName}：効果を付与する自分のスピリットを選んでください`, candidates.map((sp) => sp.instanceId), false, { ...action, choosing: true, chosenIds: picked }, self)
+                    return
+                }
+                id = [...candidates].sort((x, y) => effectiveBp(state, owner, y) - effectiveBp(state, owner, x))[0]!.instanceId
+            }
+            timedPicks.push({ action: timed, id })
+            continue
+        }
         if (a.type !== "exhaust") continue
         const filter = normalizeFilter(ctx, a)
         if (filter === SELF_REQUIRED) continue
@@ -362,6 +389,8 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
             targets.push(id)
         }
     }
+    // 付与は疲労の適用より先に置く（同時なので、疲労で誘発する効果からも付与が見える）
+    for (const t of timedPicks) ctx.resolve(t.action, { targetInstanceId: t.id })
     if (targets.length === 0) return
     // 耐性・対象の付け替えは全部選び終えた対象にまとめて通す（途中経過 picked も action に載る）
     const passed = gatePickedTargets(
@@ -974,15 +1003,77 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     }
 }
 
-// バースト専用：自分の手札にあるバースト効果（kind:"burst"）を持つカード1枚をセットする。
-// setBurst（GameAction）と異なりターン1回制限を受けない。from:"tegamoto" は手元からセット（F17：BS32-043-2）
+// バースト専用：自分の手札／手元にあるバースト効果（kind:"burst"）を持つカード1枚をセットする。
+// setBurst（GameAction）と異なりターン1回制限を受けない
 const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action) => {
-    const { state, owner, self, sourceName, chosenCardIndex } = ctx
+    const { state, owner, self, sourceName, chosenCardIndex, chosenOption } = ctx
     const player = state.players[owner]
-    const zone = action.from ?? "hand"
-    const zoneCards = zone === "tegamoto" ? player.tegamoto : player.hand
-    const zoneLabel = zone === "tegamoto" ? "手元" : "手札"
-    const nextAction: Extract<EffectAction, { type: "setBurstFromHand" }> = zone === "tegamoto" ? { type: "setBurstFromHand", from: "tegamoto" } : { type: "setBurstFromHand" }
+    const from = action.from ?? "hand"
+    if (from === "handAndTegamoto") {
+        if (chosenOption !== undefined) {
+            const zone = chosenOption.startsWith("手札：") ? "hand" : "tegamoto"
+            const cardName = chosenOption.slice(3)
+            const pool = zone === "hand" ? player.hand : player.tegamoto
+            const idx = pool.findIndex((id) => getCard(id).name === cardName && getCard(id).effects.some((e) => e.kind === "burst"))
+            if (idx < 0) {
+                log(state, `${sourceName}：対象がいなかった。`)
+                return
+            }
+            const [cardId] = pool.splice(idx, 1)
+            if (cardId !== undefined) placeBurst(state, owner, cardId)
+            return
+        }
+        const handCands = player.hand
+            .map((cardId, i) => ({ cardId, i, zone: "hand" as const }))
+            .filter(({ cardId }) => getCard(cardId).effects.some((e) => e.kind === "burst"))
+        const tegamotoCands = player.tegamoto
+            .map((cardId, i) => ({ cardId, i, zone: "tegamoto" as const }))
+            .filter(({ cardId }) => getCard(cardId).effects.some((e) => e.kind === "burst"))
+        const all = [...handCands, ...tegamotoCands]
+        if (all.length === 0) {
+            log(state, `${sourceName}：セットできるバースト持ちのカードが手札/手元になかった。`)
+            return
+        }
+        const onlyZone = handCands.length === 0 ? "tegamoto" : tegamotoCands.length === 0 ? "hand" : null
+        if (onlyZone !== null) {
+            const cands = onlyZone === "hand" ? handCands : tegamotoCands
+            const nextAction: Extract<EffectAction, { type: "setBurstFromHand" }> = onlyZone === "tegamoto" ? { type: "setBurstFromHand", from: "tegamoto" } : { type: "setBurstFromHand" }
+            if (action.ask === true) {
+                requestCardChoice(
+                    state, owner, `${sourceName}：セットするバーストを選んでください（セットしない場合はスキップ）`, onlyZone,
+                    cands.map((c) => c.i), true, nextAction, self, true,
+                )
+                return
+            }
+            if (tryInteractiveCardChoice(state, owner, self, `${sourceName}：セットするバーストを選んでください`, onlyZone, cands.map((c) => c.i), nextAction, null)) {
+                return
+            }
+        } else if (action.ask === true || state.interactiveTargets) {
+            const options = all.map(({ cardId, zone }) => `${zone === "hand" ? "手札" : "手元"}：${getCard(cardId).name}`)
+            const prompt = action.ask === true
+                ? `${sourceName}：セットするバーストを選んでください（セットしない場合はスキップ）`
+                : `${sourceName}：セットするバーストを選んでください`
+            requestChoice(state, owner, prompt, [], action.ask === true, { type: "setBurstFromHand", from: "handAndTegamoto" }, self, "option", options)
+            return
+        }
+        // 非対話：コスト最大の1枚（決定的簡略化）
+        let best = all[0]!
+        for (const c of all) {
+            if (getCard(c.cardId).cost > getCard(best.cardId).cost) best = c
+        }
+        const pool = best.zone === "hand" ? player.hand : player.tegamoto
+        pool.splice(best.i, 1)
+        placeBurst(state, owner, best.cardId)
+        return
+    }
+    const zone = from
+    const zoneCards = zone === "tegamoto" ? player.tegamoto : zone === "trash" ? player.trashCards : player.hand
+    const zoneLabel = zone === "tegamoto" ? "手元" : zone === "trash" ? "トラッシュ" : "手札"
+    const nextAction: Extract<EffectAction, { type: "setBurstFromHand" }> = {
+        type: "setBurstFromHand",
+        ...(zone !== "hand" ? { from: zone } : {}),
+        ...(action.pick !== undefined ? { pick: action.pick } : {}),
+    }
     if (chosenCardIndex !== undefined) {
         const cardId = zoneCards[chosenCardIndex]
         if (cardId === undefined) {
@@ -995,7 +1086,10 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
     }
     const candidates = zoneCards
         .map((cardId, i) => ({ cardId, i }))
-        .filter(({ cardId }) => getCard(cardId).effects.some((e) => e.kind === "burst"))
+        .filter(({ cardId }) =>
+            getCard(cardId).effects.some((e) => e.kind === "burst") &&
+            matchesPick(cardId, action.pick, undefined, self?.cardId, state, owner),
+        )
     if (candidates.length === 0) {
         log(state, `${sourceName}：セットできるバースト持ちのカードが${zoneLabel}になかった。`)
         return

@@ -28,7 +28,7 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, hasPendingEffectFrames, holdDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { hasGrantedTrigger } from "./triggers"
-import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, fireQueuedHandGained, notifyHandGained, queueHandGained } from "./fieldEventTriggers"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
@@ -38,7 +38,7 @@ import { settleRuleProcessing } from "./ruleProcessing"
 import { currentRecordScope, recordDestroyedCount, recordLeftCombined, recordLeftCost } from "./record"
 import { isOnceNameUsed } from "./oncePerTurn"
 import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed"
-import { leavesNothingBehind } from "./keywords/bunshin"
+import { destroyedBunshinGoesToHand, leavesNothingBehind } from "./keywords/bunshin"
 import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
 import { leaveField, removeFromField } from "./leaveField"
@@ -883,8 +883,17 @@ export function commitPendingDestruction(
     removeFromField(state, ownerPid, inst)
     trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS19-X02。トラッシュでは下のカードが先）
     if (inst.bunshinOf !== undefined) {
-        player.trashCards.push(inst.bunshinOf) // Q787：元のカードが表向きでトラッシュへ（BP0でもデッキ下へは行かない）
-        if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
+        // BS33-028-2（2026-12-14 ユーザー確認）：破壊（消滅ではない）の処理の中で、元のカードだけを手札へ。
+        // 破壊として数え、コアは通常どおりリザーブへ。「手札が増えたとき」は列へ積み確定後に出す
+        const bunshinHandSource = inst.waiting?.kind === "destroy" ? destroyedBunshinGoesToHand(state, ownerPid) : undefined
+        if (bunshinHandSource !== undefined) {
+            player.hand.push(inst.bunshinOf)
+            queueHandGained(state, ownerPid, { causePid: ownerPid, causeType: getCard(bunshinHandSource.cardId).type, causeColors: instColors(bunshinHandSource) })
+            log(state, `${player.name}の破壊された分身スピリットは、元のカード（${getCard(inst.bunshinOf).name}）が手札に加わった。`)
+        } else {
+            player.trashCards.push(inst.bunshinOf) // Q787：元のカードが表向きでトラッシュへ（BP0でもデッキ下へは行かない）
+            if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
+        }
     } else if (!token) {
         if (toDeckBottom) player.deck.push(inst.cardId)
         else {
@@ -977,6 +986,9 @@ export function fireQueuedDestroyBursts(state: GameState): void {
     if ((state.pendingBraveKeeps?.length ?? 0) > 0) return
     // コアの行き先選び（destroyedCoresToSelf）も同じく、決着するまで待つ
     if ((state.pendingCoreDestinations?.length ?? 0) > 0) return
+    // 確定で手札に加わった分（BS33-028-2）の「手札が増えた」はこの地点でバーストより先に出す
+    fireQueuedHandGained(state)
+    if (state.pendingChoice || state.winner) return
     const queue = state.pendingBurstDestroyQueue
     if (!queue || queue.length === 0) return
     delete state.pendingBurstDestroyQueue

@@ -297,10 +297,14 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // discardUnder：発生源のスピリットの下に count 枚あること（BS19-X02）
     discardUnder: (state, owner, self, action) => action.type === "discardUnder" && self !== null && (self.underCards?.length ?? 0) >= action.count,
-    setBurstFromHand: (state, owner, _self, action) => {
+    setBurstFromHand: (state, owner, self, action) => {
         if (action.type !== "setBurstFromHand") return false
-        const cards = action.from === "tegamoto" ? state.players[owner].tegamoto : state.players[owner].hand
-        return cards.some((cardId) => getCard(cardId).effects.some((e) => e.kind === "burst"))
+        const p = state.players[owner]
+        const cards = action.from === "tegamoto" ? p.tegamoto : action.from === "trash" ? p.trashCards : action.from === "handAndTegamoto" ? [...p.hand, ...p.tegamoto] : p.hand
+        return cards.some((cardId) =>
+            getCard(cardId).effects.some((e) => e.kind === "burst") &&
+            matchesPick(cardId, action.pick, undefined, self?.cardId, state, owner),
+        )
     },
     // 自分自身に置くものは自分が場にいること。プレイヤーに掛ける制約（playerRule／battleLock）は対象を要らないので常に成立
     // target 未指定（相手のスピリットを指定する書き方）は、filter に合う相手のスピリットが count 体（数でなければ1体）以上いること
@@ -1019,6 +1023,24 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
 // onceRevert：確認を断った／押したが不発のとき「ターンに1回」の消費を戻す先（2026-10-01 ユーザー確認）。消費した側（誘発の解決）が付ける
 // skipRevealOpenConfirmed：revealOpen をコストにする pay だけ confirmed を付けない。バースト発動の確認ではオープンを済ませたことにせず、
 // 解決時に「オープンするか」を聞く（BS28-034-1）。requestActivationConfirm 経由の再入では skip しない（confirmed を付けないと確認が無限に繰り返す）
+// 発揮時点のLv（selfLevel）を定数へ束縛する（Q19432：ソウルコア除外でLvが下がる前の値で解決する）
+function bindActivationLevel(action: EffectAction, level: number): EffectAction {
+    if (action.type === "removeCores" && action.countCounter === "selfLevel") {
+        return { ...action, countCounter: { const: level } }
+    }
+    if (action.type === "sequence") {
+        return { ...action, actions: action.actions.map((a) => bindActivationLevel(a, level)) }
+    }
+    if (action.type === "if") {
+        return {
+            ...action,
+            then: bindActivationLevel(action.then, level),
+            ...(action.else !== undefined ? { else: bindActivationLevel(action.else, level) } : {}),
+        }
+    }
+    return action
+}
+
 export function markPays(action: EffectAction, fields: { confirmed?: true; onceRevert?: { instanceId: string; effectId: string } }, skipRevealOpenConfirmed = false): EffectAction {
     const walk = (v: unknown): unknown => {
         if (Array.isArray(v)) return v.map(walk)
@@ -1383,6 +1405,14 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     // ソウルドライブ（cost が [ソウルコア] のゲームからの除外）：then と派生効果まで解決し終えた後に
     // 「自分のソウルドライブの効果発揮後」（BS33-021-2）を起こす。断った・払えなかった経路はここへ来ない。
     // 発生源は除外で消滅しても主体として渡せるよう写しを action に入れる（Q983）
+    // 発揮時点のLvと色を束縛して then へ運ぶ（Q19432：コスト支払いによるLv低下・無色解除・消滅の前の値で解決する）
+    const boundColors: Color[] | undefined =
+        action.bindSourceAtActivation === true && self !== null
+            ? [...(srcColors ?? instColors(self))]
+            : undefined
+    if (action.bindSourceAtActivation === true && self !== null) {
+        then = bindActivationLevel(then, currentLevel(self).level)
+    }
     if (cost.type === "moveSoulCore" && cost.to === "removed" && self !== null) {
         then = { type: "sequence", actions: [then, { type: "settleDerived" }, { type: "soulDriveActivated", source: structuredClone(self) }] }
     }
@@ -1408,11 +1438,13 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             ctx.resolve(a, {
                 ...(target !== undefined ? { targetInstanceId: target } : {}),
                 ...(aSelf !== self ? { self: aSelf } : {}),
+                ...(a === then && boundColors !== undefined ? { sourceColors: boundColors } : {}),
             })
         },
         frame: (a) => {
             const aSelf = selfOf(a)
-            const aColors = aSelf !== self && aSelf ? instColors(aSelf) : srcColors
+            const useBound = a === then && boundColors !== undefined
+            const aColors = useBound ? boundColors : aSelf !== self && aSelf ? instColors(aSelf) : srcColors
             const aType = aSelf !== self && aSelf ? getCard(aSelf.cardId).type : srcType
             return {
                 kind: "action" as const,
@@ -1422,6 +1454,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
                 recordScope: scope,
                 ...(targetOf(a) !== undefined ? { targetInstanceId: targetOf(a)! } : {}),
                 ...(aColors !== undefined ? { sourceColors: aColors } : {}),
+                ...(useBound ? { sourceColorsBound: true as const } : {}),
                 ...(aType !== undefined ? { sourceType: aType } : {}),
             }
         },

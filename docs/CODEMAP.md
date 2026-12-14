@@ -190,6 +190,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instAttackRequiresCoreToll`（fn）：器BM：globalConstraint "attackRequiresCoreToll"（両陣営）：コストがmaxCost以下のスピリットが
 - `attackSelfCoreToll`（const）
 - `blockSelfCoreToll`（const）
+- `selfCoreToVoidToll`（fn）：期間つきプレイヤールール attackBlockSelfCoreToVoidToll。
 - `attackPayTollCount`（fn）：attackPayToll（26RSD06-011）：発生源の持ち主から見た相手のスピリットが、アタックのためにリザーブからトラッシュへ置くコア数。
 - `attackTollTotal`（fn）：アタックの宣言でリザーブからトラッシュへ置くコアの合計（attackRequiresCoreToll の1個と attackPayToll）
 - `instCantAttackByFewOwnSpirits`（fn）：器BV：globalConstraint "cantAttackIfFewOwnSpirits"（両陣営それぞれ独立に判定）：
@@ -276,6 +277,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `spiritHasKeyword`（fn）：状態を考慮したキーワード判定：カード静的 ‖ 一時付与（tempKeywords） ‖ 継続付与（keywordGrant）。
 - `noteHeldKeyword`（fn）：計測用：inst が実際に持つ【keyword】のエントリを記録する。合体中のブレイヴ経由のキーワードは
 - `LABELED_KEYWORDS`（const）：ラベルキーワード（kind:"keyword" の宣言エントリを持たず、triggered/activated の keyword ラベル
+- `mustBlockGrantMatches`（fn）：mustBlockGrant が target に適用されるかの共通判定（RuleValidator.hasMustBlockAgainst と
 - `spiritHasLabeledKeyword`（fn）：効果レコードの keyword ラベル（triggered/activated の effect.keyword、kind:"keyword" の宣言レコード）に
 - `spiritHasKeywordOrLabel`（fn）：キーワードを「持つ」かの共通判定：26系ラベルキーワードは spiritHasLabeledKeyword、旧キーワードは spiritHasKeyword
 - `instHasStaticKeyword`（fn）：場の個体がカード静的にキーワードを持つか（付与は見ない）。Lv表記のあるキーワードは現在のレベルのときだけ。
@@ -365,7 +367,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `lifeGuardsApplying`（fn）：この減少に当たる lifeGuard を集める。アタックでは sourceInstance がアタッカー
 - `lifeGuardBounds`（fn）：当たった lifeGuard 全部を畳んだ「減らせる量」の上限と、下回れない値
-- `noteLifeGuardTotal`（fn）：アタックで実際に減ったぶんを、記録してからの合計（total）の lifeGuard に足す。通常のアタック以外の減少で total を使うカードは無いので、呼ぶのはアタックの解決…
+- `noteLifeGuardTotal`（fn）：実際に減ったぶんを、記録してからの合計（total）の lifeGuard に足す（アタック・効果・コスト支払いすべて。recordLifeLoss から呼ぶ）。
 - `noteLifeGuardedDealt`（fn）：per:"sourceWhileActive" の累計に足す。ライフが減る前の盤面でこの制限が効いていたかを見るので、呼び出し側が
 
 ## shared/rules/magicAs.ts
@@ -377,6 +379,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MagicEntryCapture`（型）：使用を決めた時点で捕捉するマジック効果エントリの一覧。引数/action で解決まで運ぶ
 - `magicEntryCaptureOf`（fn）
 - `magicEffectsOf`（fn）：そのカードをマジックとして使用するときに使える kind:"magic" エントリ一覧（自身のエントリ＋magicAsGrant の仮想エントリ）
+
+## shared/rules/nexusCount.ts
+
+- `nexusCountWeight`（fn）
+- `countNexusesWeighted`（fn）
 
 ## shared/rules/onlyUsableBy.ts
 
@@ -929,7 +936,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `unpayablePayReason`（fn）：使用・起動の前に、最上位の pay が成立するかを見る（理由は「〜ため」に続く形。成立するなら null）。self はマジックなら null
 - `viableModeIndexes`（fn）：chooseActionMode viableOnly（「Aする。または、Bする」）の提示絞り用。成立するモードの番号を返す。
 - `skipUnpayablePay`（fn）：任意（optional）の誘発が出す「発動しますか？」の前に呼ぶ。最上位が pay で成立しないなら、確認を出さずに理由つきで不発にして true を返す
-- `markPays`（fn）：木の中の pay すべてに内部欄を付けた写しを返す（元は変えない）。
+- `markPays`（fn）
 - `markPayConfirmed`（fn）
 - `effectCostDiscountNexus`（fn）：発生源（sourceCardId）が team を持つ効果の「Nコスト支払う」を、疲労して肩代わりできるネクサス（〔重複不可〕なので回復状態の先頭の1つだけ）
 
@@ -956,6 +963,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `removeCoresKyokaBonus`（fn）：【強化】（紫）でリザーブに置くコアが+1個になる条件。行き先がリザーブ（既定）で、スピリットから
 - `removeCoresTargetCandidateCount`（fn）：マジックの使用可否判定（targetMissing）が使う、removeCores の候補数。
 - `removeCoresAchievableCountForPay`（fn）：pay の判定表（removeCores）が使う、取れる最大数。filter は self相対軸を解決せずに比べる
+
+## server/src/logic/actions/removeCoresDeclaredSpread.ts
+
+- `DeclaredSpreadSource`（型）
+- `DeclaredSpreadOps`（型）
+- `resolveDeclaredSpread`（fn）
 
 ## server/src/logic/actions/repeatBurst.ts
 
@@ -1235,6 +1248,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `claimGroupOnce`（fn）
 - `fireFieldEventTriggers`（fn）
 - `notifyHandGained`（fn）：フィールドイベント誘発「持ち主から見て相手の手札にカードが加えられたとき」：
+- `queueHandGained`（fn）：破壊の確定で手札に加わった分（BS33-028-2）の「手札が増えた」出来事を列へ積む。
+- `fireQueuedHandGained`（fn）：積まれた「手札が増えた」出来事を出す。ガードは破壊後バーストと同じ（選択待ち・ブレイヴの残す/残さない・
 - `notifyNexusDeployed`（fn）：フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
 - `tryHandFreeSummonOnOwnNexusDeployed`（fn）：手札のカード自身が持つ「自分のネクサスが配置されたとき、コストを支払わずに召喚できる」
 - `fireNexusDeployed`（fn）：ネクサスが「配置」されたときの発火をまとめたもの。通知は2種類あり別物:
@@ -1290,6 +1305,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `BUNSHIN_CARD_ID`（const）
 - `leavesNothingBehind`（fn）：場を離れたとき手札・デッキ・トラッシュのどこにも自分自身を残さない個体（トークン。分身は元のカードを別に残す）
 - `separateStackedBunshin`（fn）：上に重ねた分身を疲労状態で分離する。コアはQ4775「はい、その通りです。」：リザーブと自分のフィールド
+- `destroyedBunshinGoesToHand`（fn）：globalConstraint "ownDestroyedBunshinToHand"。発生源は破壊された分身の持ち主のフィールドにあり、
 
 ## server/src/logic/keywords/burst.ts
 
@@ -1342,6 +1358,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `hasJugekiOnBlockReplace`（fn）：持ち主のスピリットの【呪撃】が『ブロック時』へ差し替えられているか（BS06カウンターカース）。
 - `applyJugekiCoreToVoid`（fn）：魔影街Lv1（kind:"jugekiCoreToVoid"）：アタッカー側のフィールドに発生源がある間、
+
+## server/src/logic/keywords/kidoTargetAll.ts
+
+- `applyKidoTargetAll`（fn）：バースト効果の action を書き換えたコピーを返す（元のカードデータは変更しない）
 
 ## server/src/logic/keywords/kobo.ts
 
@@ -1660,6 +1680,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/ruleProcessing.ts
 
 - `settleRuleProcessing`（fn）：選択待ちで止まっている間・勝敗確定後は何もしない。
+
+## server/src/logic/selfCoreVoidToll.ts
+
+- `paySelfCoreToVoidToll`（fn）
 
 ## server/src/logic/soulCore.ts
 

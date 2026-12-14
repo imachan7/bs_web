@@ -7603,6 +7603,7 @@
    {
     "id": "CP14-X10-e1",
     "kind": "triggered",
+    "keyword": "shinGekitotsu",
     "trigger": "onAttack",
     "levels": null,
     "whileCombined": true,

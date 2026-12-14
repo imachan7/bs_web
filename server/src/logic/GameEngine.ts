@@ -4,6 +4,7 @@ import { checkMillSummonPayable, millForSummonCost, paySummonWithMillFallback } 
 import { summonFreeFromHandIndex } from "./summon"
 import { braveExchangeMode } from "../../../shared/summon"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
+import { paySelfCoreToVoidToll } from "./selfCoreVoidToll"
 import { takeFromTrash } from "./zones/trash"
 import { recordLifeLoss, settleAllLifeZero, settleLifeZero } from "./lifeGate"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
@@ -1387,6 +1388,7 @@ function doAttack(
         payCost(state, pid, selfToll, [{ instanceId, count: selfToll }], 0)
         log(state, `${player.name}はアタックのため${card.name}のコア${String(selfToll)}個をトラッシュに置いた。`)
     }
+    paySelfCoreToVoidToll(state, pid, inst, "アタック")
     // attackPayToll は、フィールドのコアも含めて払える（2026-10-11 ユーザー確認）
     const payToll = attackPayTollCount(state, pid, inst)
     if (payToll > 0) {
@@ -1672,6 +1674,7 @@ export function finishBlockDeclaration(state: GameState, pid: PlayerId, instance
             payCost(state, pid, selfToll, [{ instanceId: declared.instanceId, count: selfToll }], 0)
             log(state, `${state.players[pid].name}はブロックのため${getCard(declared.cardId).name}のコア${String(selfToll)}個をトラッシュに置いた。`)
         }
+        if (!forced) paySelfCoreToVoidToll(state, pid, declared, "ブロック")
         const reserveToll = forced ? 0 : blockReserveToTrashCount(state, opponentOf(pid), costAttacker)
         if (reserveToll > 0) {
             state.players[pid].reserve -= reserveToll

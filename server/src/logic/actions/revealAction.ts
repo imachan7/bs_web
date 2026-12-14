@@ -17,7 +17,7 @@ import { emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTur
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
 import { placeDenial, summonDenial } from "../summonGate"
-import { hasKeyword, instHasColor, countSymbols, battlers, effectSources } from "../../../../shared/rules"
+import { hasKeyword, instHasColor, countSymbols, countNexusesWeighted, battlers, effectSources } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { effectiveCost } from "../../../../shared/cost"
@@ -353,7 +353,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 placedFromField = payCost(state, owner, cost, action.placeCores === undefined ? ctx.paySources : undefined, maintain)
             }
             player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
-            const inst = createSummoned(state, owner, cardId, maintain, "deck")
+            const inst = createSummoned(state, owner, cardId, maintain, action.summonedFrom ?? "deck")
             if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
             // skipOnSummon（F16）：自身の『召喚時』だけ止める（noOnSummon を fireSummonSequence が読む。
             // 他のカードの「召喚されたとき」は通常どおり。noSummonEffects は全部止める別物）
@@ -509,7 +509,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
                 ? state.keishoExcludedCardIds?.length ?? 0
                 : "ownSymbols" in countPer
                 ? countSymbols(state.players[owner], [countPer.ownSymbols])
-                : state.players[owner].field.nexuses.length
+                : countNexusesWeighted(state, owner, undefined, srcType)
           : action.countCounter !== undefined
             ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
             : action.count ?? 0

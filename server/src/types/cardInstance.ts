@@ -3,7 +3,7 @@ import type { EffectDef } from "./effectDef"
 import type { CardPick } from "./effectAction"
 import { PlayerId, Color, SymbolMark, CardType, LevelDef, DestroyContext, ImmuneSource, EffectAction } from "../type"
 
-export type SummonedFrom = "hand" | "deck" | "trash" | "tegamoto" | "burst"
+export type SummonedFrom = "hand" | "deck" | "trash" | "tegamoto" | "burst" | "field" // field＝フィールドに裏向きで置かれていた分身を表にして召喚（BS33-076。デッキからオープンして召喚した扱いにはしない）
 
 // 盤面インスタンス（可変）。data.md 6.2 に対応
 export interface CardInstance {

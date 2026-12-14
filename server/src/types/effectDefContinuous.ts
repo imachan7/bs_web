@@ -70,10 +70,11 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "countAsMultiple" // 持ち主の効果が「スピリットの数を数える」とき、この個体をcount体分として数える
+          kind: "countAsMultiple" // 持ち主の効果が「スピリットの数を数える」とき（ネクサスでは数を数える効果すべてで）、この個体をcount体／つ分として数える
           levels: number[] | null
           count: number
           sourceTypes?: CardType[] // 数える側の効果の発生源種別。省略時は種別を問わない
+          whileOwnNameAttacking?: string // 自分のこのカード名の個体がアタックしている間だけ有効（Q22712）
       }
     | {
           id: string
@@ -692,6 +693,7 @@ export type EffectDefContinuous =
           orKeyword?: Keyword // familyFilter とOR。このキーワード（ラベル専用の【連鎖】等を含む）を持つスピリットも対象（「系統：「異合」を持つ／【連鎖】を持つ」）
           colorFilter?: Color // target:"ownAll" の絞り。その色を持つスピリットだけ（familyFilterと併用ならAND）
           minCores?: number // target:"ownAll" の絞り。載っているコアがこの数以上のスピリットだけ。毎回の再計算で判定するのでコアが減れば外れる
+          minBp?: number // target:"ownAll" の絞り。実効BPがこの値以上のスピリットだけ。毎回の再計算で判定するので下がれば外れる
           count: number
           color?: Color
           condition?: { ownBurstSet: true } // 自分のバーストがセットされている間だけ（BS28-043-3。symbolAddGrant の condition と同じ形）

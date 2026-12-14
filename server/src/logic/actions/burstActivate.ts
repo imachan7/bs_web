@@ -84,7 +84,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
             return
         }
         player.hand.splice(idx, 1)
-        if (!activateBurstCard(state, owner, cardId, true, false, action.via)) {
+        if (!activateBurstCard(state, owner, cardId, true, false, action.via, action.targetAll)) {
             player.hand.splice(idx, 0, cardId)
             log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
             return
@@ -102,7 +102,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
         requestActivationConfirm(state, owner, `${sourceName}：${getCard(cardId).name}のバーストを、バースト条件を無視して発動しますか？`, { ...action, confirmed: true }, self, undefined, { sourceCardId })
         return
     }
-    if (!activateBurstCard(state, owner, cardId, true, false, action.via)) {
+    if (!activateBurstCard(state, owner, cardId, true, false, action.via, action.targetAll)) {
         log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
         return
     }

@@ -247,6 +247,7 @@
    {
     "id": "BS28-004-e1",
     "kind": "triggered",
+    "keyword": "shinGekitotsu",
     "trigger": "onAttack",
     "levels": [
      1,

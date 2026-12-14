@@ -102,7 +102,8 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
     const wantNames = typeof nm === "string" ? [nm] : Array.isArray(nm) ? (nm as string[]) : []
     const col = sf["color"] ?? entry["colorFilter"]
     const wantColors = typeof col === "string" ? [col] : Array.isArray(col) ? (col as string[]) : []
-    const kw = (sf["keyword"] ?? entry["keywordFilter"]) as string | undefined
+    const rawKw = sf["keyword"] ?? entry["keywordFilter"]
+    const kw = (Array.isArray(rawKw) ? rawKw[0] : rawKw) as string | undefined
     const costFilter = (sf["cost"] ?? entry["costFilter"]) as Record<string, unknown> | undefined
     const maxCost = costFilter?.["max"] as number | undefined
     const minCost = costFilter?.["min"] as number | undefined
@@ -218,6 +219,14 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 return Object.values(o).some(hasHandSummon)
             }
             if (hasHandSummon(entry["action"])) s.players.p1.hand.push(foe.cardId)
+            // 手札/手元からバーストをセットする効果は、手札にバースト持ちが無いと払えない
+            if (JSON.stringify(entry["action"] ?? {}).includes('"type":"setBurstFromHand"')) {
+                const burstCard = CARDS.find((c) => (c.effects ?? []).some((e) => e["kind"] === "burst"))
+                if (burstCard) s.players.p1.hand.push(burstCard.cardId)
+                if (JSON.stringify(entry["action"] ?? {}).includes('"from":"trash"')) {
+                    s.players.p1.trashCores = Math.max(s.players.p1.trashCores, 2)
+                }
+            }
             const anyNexus = CARDS.find((c) => c.type === "nexus")!
             putNexus(s, "p1", anyNexus, coresFor(anyNexus, 1))
             // 相手のネクサスを破壊する効果（BS31-085-1 等）は相手側にもネクサスを置く

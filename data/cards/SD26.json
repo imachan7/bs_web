@@ -350,6 +350,7 @@
    {
     "id": "SD26-005-e3",
     "kind": "triggered",
+    "keyword": "shinGekitotsu",
     "trigger": "onAttack",
     "levels": [
      2,

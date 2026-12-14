@@ -166,6 +166,9 @@ export function fireFieldEventTriggers(
         // 疲労イベント限定：疲労させた効果の実行者と発生源種別（効果によらない疲労＝アタック宣言等では undefined。causedByOwnEffect の判定に使う）
         causePid?: PlayerId
         causeType?: CardType
+        // event: "opponentHandAdded" 限定：手札を増やした効果の発生源の色。確定の後に遅れて出す出来事
+        // （BS33-028-2）では currentEffectSource が原因を指していないため、控えた原因で判定する
+        causeColors?: Color[]
         causeExtraTypes?: CardType[]
         refreshExtraSourceTypes?: CardType[]
         cause?: "kyoshu"
@@ -424,7 +427,9 @@ export function fireFieldEventTriggers(
             // currentEffectSource が無い＝効果によらない動き（ドローステップのドロー・コアステップのコア置き）
             // なので発火させない。docs/design/EFFECT_SOURCE_CONTEXT.md
             if (effect.sourceColorFilter !== undefined) {
-                const src = state.currentEffectSource
+                // 遅れて出す手札増加（BS33-028-2）は控えた原因（causePid/causeColors）で判定する
+                const cause = event === "opponentHandAdded" && eventInfo?.causeColors !== undefined ? { pid: eventInfo.causePid, colors: eventInfo.causeColors } : undefined
+                const src = cause ?? state.currentEffectSource
                 if (!src) continue
                 if (src.pid === pid && effect.causedByOwnEffect === undefined) continue // causedByOwnEffect を書いたエントリは自分の効果も対象（BS22-014）
                 if (!(src.colors ?? []).includes(effect.sourceColorFilter)) continue
@@ -435,8 +440,14 @@ export function fireFieldEventTriggers(
             // opponentSpiritExhaustedByOwnSpiritEffect＝疲労させた効果の種別（eventInfo.causeType）の絞り込み。
             // 省略時はスピリット/ブレイヴの効果だけ（マジックで疲労させても発火しない）
             if (effect.sourceTypes !== undefined && event !== "opponentSpiritExhaustedByOwnSpiritEffect" && event !== "opponentSpiritCoresEmptied" && event !== "opponentSpiritCoresToReserve" && event !== "ownLifeDamaged") {
-                const src = state.currentEffectSource
-                if (!src || src.pid === pid || !effectSourceTypeMatches(effect.sourceTypes, src.type, src.extraSourceTypes)) continue
+                // 遅れて出す手札増加（BS33-028-2）は控えた原因（causePid/causeType）で判定する。
+                // 確定時点の currentEffectSource は破壊した側の効果を指しているため、そのままでは誤判定になる
+                if (event === "opponentHandAdded" && eventInfo?.causeType !== undefined) {
+                    if (eventInfo.causePid === pid || !effectSourceTypeMatches(effect.sourceTypes, eventInfo.causeType, eventInfo.causeExtraTypes)) continue
+                } else {
+                    const src = state.currentEffectSource
+                    if (!src || src.pid === pid || !effectSourceTypeMatches(effect.sourceTypes, src.type, src.extraSourceTypes)) continue
+                }
             }
             // ownLifeDamaged：アタックならアタッカー、効果なら発生源の種別（eventInfo.causeType）。種別が取れなければ発火しない
             if (event === "ownLifeDamaged" && effect.sourceTypes !== undefined) {
@@ -1120,13 +1131,57 @@ export function fireFieldEventTriggers(
 // ドロー・トラッシュ回収・deckReveal・バウンス（ネクサス／スピリット）・reviveOnDestroy の
 // toHand など、初期手札配布を除く手札加入箇所すべてから呼ぶ。count省略時/0以下・勝敗確定後は何もしない
 // effectPid：手札を増やした効果の持ち主。戻す待機の移動は効果の解決の後に行われ currentEffectSource が無いので、待機に控えた値を渡す
-export function notifyHandGained(state: GameState, gainerPid: PlayerId, count: number, effectPid?: PlayerId, burstForbiddenFor?: PlayerId): void {
+export function notifyHandGained(
+    state: GameState,
+    gainerPid: PlayerId,
+    count: number,
+    effectPid?: PlayerId,
+    burstForbiddenFor?: PlayerId,
+    // 手札を増やした効果の発生源を控えて運ぶ場合（破壊の確定の後に遅れて出す BS33-028-2）。
+    // sourceTypes／sourceColorFilter の判定が currentEffectSource でなくこちらを見る
+    cause?: { causePid: PlayerId; causeType: CardType; causeColors: Color[] },
+): void {
     if (count < 1 || state.winner) return
     const info =
-        effectPid !== undefined || burstForbiddenFor !== undefined
-            ? { ...(effectPid !== undefined ? { byOpponentEffect: effectPid === gainerPid } : {}), ...(burstForbiddenFor !== undefined ? { burstForbiddenFor } : {}) }
+        effectPid !== undefined || burstForbiddenFor !== undefined || cause !== undefined
+            ? {
+                  ...(effectPid !== undefined ? { byOpponentEffect: effectPid === gainerPid } : {}),
+                  ...(burstForbiddenFor !== undefined ? { burstForbiddenFor } : {}),
+                  ...(cause !== undefined ? cause : {}),
+              }
             : undefined
     fireFieldEventTriggers(state, opponentOf(gainerPid), "opponentHandAdded", undefined, undefined, undefined, count, info)
+}
+
+// 破壊の確定で手札に加わった分（BS33-028-2）の「手札が増えた」出来事を列へ積む。
+// 確定の途中で割り込ませず、破壊の列を確定し終えた地点（fireQueuedDestroyBursts の入口）で
+// fireQueuedHandGained が notifyHandGained へ渡す。cause* は手札を増やした効果の発生源
+export function queueHandGained(state: GameState, pid: PlayerId, cause: { causePid: PlayerId; causeType: CardType; causeColors: Color[] }): void {
+    ;(state.pendingHandGainedQueue ??= []).push({ pid, count: 1, ...cause })
+}
+
+// 積まれた「手札が増えた」出来事を出す。ガードは破壊後バーストと同じ（選択待ち・ブレイヴの残す/残さない・
+// コアの行き先選びが決着するまで待つ）。同じ持ち主・同じ原因の分は枚数をまとめて1回の出来事にする
+// （同時破壊で分身2体なら2枚増えた扱い）
+export function fireQueuedHandGained(state: GameState): void {
+    if (state.pendingChoice || state.winner) return
+    if ((state.pendingBraveKeeps?.length ?? 0) > 0 || (state.pendingCoreDestinations?.length ?? 0) > 0) return
+    const queue = state.pendingHandGainedQueue
+    if (!queue || queue.length === 0) return
+    delete state.pendingHandGainedQueue
+    const merged: typeof queue = []
+    for (const e of queue) {
+        const kept = merged.find((m) => m.pid === e.pid && m.causePid === e.causePid && m.causeType === e.causeType)
+        if (kept) kept.count += e.count
+        else merged.push({ ...e })
+    }
+    for (const e of merged) {
+        if (state.pendingChoice || state.winner) {
+            ;(state.pendingHandGainedQueue ??= []).push(e) // 誘発で選択待ちが立ったら残りは次の地点へ
+            continue
+        }
+        notifyHandGained(state, e.pid, e.count, e.causePid, undefined, { causePid: e.causePid, causeType: e.causeType, causeColors: e.causeColors })
+    }
 }
 
 // フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
