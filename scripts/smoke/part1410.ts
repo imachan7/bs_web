@@ -83,4 +83,21 @@ for (const [label, cardId] of [["異牙忍ジャガン", JAGAN], ["螺旋ニー�
     }
 }
 
+// 統合経路: notifyHandGained への直接指定ではなく、相手が実際にマジックの
+// 効果でドローし、効果解決中の currentEffectSource から相手起因が導かれる形
+for (const [label, cardId] of [["異牙忍ジャガン", JAGAN], ["螺旋ニードル", NEEDLE]] as const) {
+    console.log(`=== ${label}: 相手がマジックの効果でドローしたら発動できる（統合経路） ===`)
+    {
+        const s = game(`1221-${cardId}-magic-draw`)
+        setBurst(s, cardId)
+        // ストームドロー（BS01-132）: 3枚ドローして手札2枚を破棄する
+        s.players.p2.hand = ["BS01-132", VANILLA, VANILLA, VANILLA, VANILLA]
+        assert(act(s, "p2", { type: "castMagic", handIndex: 0 }) === null, "相手がストームドローを使用")
+        assert(s.players.p2.hand.length === 7, "効果で相手の手札が増えている")
+        assert(s.pendingChoice !== null && s.pendingChoice.pid === "p1", "発動確認が出る")
+        assert(act(s, "p1", { type: "resolveChoice" }) === null, "発動しないを選べる")
+        assert(s.players.p1.burst === cardId && s.players.p1.burstSet, "発動しなければセットされたまま残る")
+    }
+}
+
 console.log("すべてのチェックに合格しました 🎉（part1410）")
