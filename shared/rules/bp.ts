@@ -25,6 +25,7 @@ import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, 
 import { countSymbols, handSizeOf, instanceSymbolCount } from "./symbols"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { cardNameContains, fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
+import { countNexusesWeighted } from "./nexusCount"
 
 // ---- 常時BP修正（オーラ）と実効BP ----
 
@@ -60,11 +61,11 @@ export function countAuraCounter(
     if (counter === "ownLife") return board.players[sourcePid].life
     if (counter === "ownHand") return handSizeOf(board.players[sourcePid])
     if (counter === "opponentHand") return handSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
-    if (counter === "ownNexuses") return board.players[sourcePid].field.nexuses.length
+    if (counter === "ownNexuses") return countNexusesWeighted(board, sourcePid, undefined, countingSourceType)
     if (counter === "allNexuses") {
         return (
-            board.players.p1.field.nexuses.length +
-            board.players.p2.field.nexuses.length
+            countNexusesWeighted(board, "p1", undefined, countingSourceType) +
+            countNexusesWeighted(board, "p2", undefined, countingSourceType)
         )
     }
     if (counter === "ownExhausted") {
@@ -80,7 +81,7 @@ export function countAuraCounter(
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
         return countSpiritsWeighted(board, sourcePid, opp, (s) => s.isRested, countingSourceType)
     }
-    if (counter === "ownRestedNexuses") return board.players[sourcePid].field.nexuses.filter((n) => n.isRested).length
+    if (counter === "ownRestedNexuses") return countNexusesWeighted(board, sourcePid, (n) => n.isRested, countingSourceType)
     if (counter === "targetSymbols") return targetInst ? instanceSymbolCount(targetInst) : 0
     // counted.ts の同名軸（対象を選んだ後に数える版）と同じく重み付けしない素の件数（サーバー側の既存実装に合わせる）
     if (counter === "targetSameFamilyOwn") {
@@ -190,7 +191,7 @@ export function countAuraCounter(
     }
     // { ownNexusColor: Color }：自分フィールドの指定色ネクサス数
     if ("ownNexusColor" in counter) {
-        return board.players[sourcePid].field.nexuses.filter((n) => instHasColor(n, counter.ownNexusColor)).length
+        return countNexusesWeighted(board, sourcePid, (n) => instHasColor(n, counter.ownNexusColor), countingSourceType)
     }
     // { ownKeyword: Keyword }：自分フィールドで指定キーワードを持つスピリット数
     if ("ownKeyword" in counter) {
@@ -323,7 +324,7 @@ export function checkAuraCondition(
         return ownAllNexusesHaveFamily(board, sourcePid, condition.allOwnNexusesHaveFamily)
     }
     if ("ownNexusCountExactly" in condition) {
-        return player.field.nexuses.length === condition.ownNexusCountExactly
+        return countNexusesWeighted(board, sourcePid, undefined, srcType) === condition.ownNexusCountExactly
     }
     if ("ownFamilyCountAtLeast" in condition) {
         const { family, count } = condition.ownFamilyCountAtLeast
@@ -334,11 +335,11 @@ export function checkAuraCondition(
         return ownFamilyNameKindsAtLeast(board, sourcePid, condition.ownFamilyNameKindsAtLeast)
     }
     if ("ownNexusAtLeast" in condition) {
-        return player.field.nexuses.length >= condition.ownNexusAtLeast
+        return countNexusesWeighted(board, sourcePid, undefined, srcType) >= condition.ownNexusAtLeast
     }
     if ("ownNexusColorAtLeast" in condition) {
         const { color, count } = condition.ownNexusColorAtLeast
-        return player.field.nexuses.filter((n) => instHasColor(n, color)).length >= count
+        return countNexusesWeighted(board, sourcePid, (n) => instHasColor(n, color), srcType) >= count
     }
     if ("ownUltimateAtLeast" in condition) {
         const { ownUltimateAtLeast, color } = condition

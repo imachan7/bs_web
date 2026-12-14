@@ -379,6 +379,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicEntryCaptureOf`（fn）
 - `magicEffectsOf`（fn）：そのカードをマジックとして使用するときに使える kind:"magic" エントリ一覧（自身のエントリ＋magicAsGrant の仮想エントリ）
 
+## shared/rules/nexusCount.ts
+
+- `nexusCountWeight`（fn）
+- `countNexusesWeighted`（fn）
+
 ## shared/rules/onlyUsableBy.ts
 
 - `onlyUsableDenial`（fn）

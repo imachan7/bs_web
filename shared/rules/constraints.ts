@@ -1,5 +1,6 @@
 // 制約・免疫・期間つき効果の読み取り（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { cardIsType } from "./magicAs"
+import { countNexusesWeighted } from "./nexusCount"
 import { noteCoverage, noteGrantedFrom, noteKeyword } from "../coverage"
 
 import type {
@@ -103,7 +104,7 @@ export function activeConstraintsWithSource(
             const whileCount =
                 (c.type === "cantAttack" || c.type === "immuneToEffects") ? c.whileOwnNexusCount : undefined
             if (whileCount === undefined) return true
-            return board.players[pid].field.nexuses.length === whileCount
+            return countNexusesWeighted(board, pid) === whileCount
         })
         // 26RBS03-046：自分のフィールドに指定系統のスピリットがいない間だけ（自身も数える）
         .filter((c) => {
