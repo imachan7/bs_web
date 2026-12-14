@@ -6,6 +6,7 @@ import { getCard, log, opponentOf, pushResumeFrames } from "./GameState"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { uTriggerGuardedHandItems } from "./removal"
 import { resolveMilledFromDeck } from "./zones/mill"
+import { onDeckRemoveTop } from "./zones/deckFaceUp"
 import { trashUnderCards } from "./zones/underCards"
 import { matchesPick } from "./actions/revealAction"
 import { isWaiting, isTrashWaiting } from "../../../shared/rules/waiting"
@@ -52,6 +53,7 @@ function uTriggerPlace(ctx: ActionCtx, count: number): string[] {
     const placed: string[] = []
     const n = Math.min(count, opp.deck.length)
     for (let i = 0; i < n; i++) placed.push(opp.deck.shift()!)
+    if (n > 0) onDeckRemoveTop(opp, n)
     opp.trashCards.push(...placed)
     log(ctx.state, `${ctx.sourceName}のUトリガー：${opp.name}のデッキの上から${placed.length}枚をトラッシュに置いた。`)
     return placed

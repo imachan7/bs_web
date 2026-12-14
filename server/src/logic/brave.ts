@@ -5,6 +5,7 @@ import type { CardInstance, DestroyContext, EffectAction, GameState, PaySource, 
 import type { CollectedTrigger } from "./blockDeclared"
 import type { BraveLeaveDest } from "../types/gameState"
 import { notifyHandGained } from "./fieldEventTriggers"
+import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { committedSummonReserve, findInstanceAnywhere, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
@@ -307,6 +308,7 @@ export function returnCombinedBraveToDeckTop(state: GameState, ownerPid: PlayerI
     const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
     if (at !== -1) player.field.combinedBraves.splice(at, 1)
     player.deck.unshift(brave.cardId)
+    onDeckInsertAt(player, 0, 1)
     refreshLevelAsOverrides(state)
     const name = getCard(brave.cardId).name
     log(state, `${player.name}の${getCard(host.cardId).name}のブレイヴ「${name}」はデッキの一番上に戻った。`)
@@ -611,8 +613,11 @@ function sendUnkeptBrave(state: GameState, entry: { pid: PlayerId; brave: CardIn
     const dest = entry.dest ?? "trash"
     const cardId = entry.brave.cardId
     if (dest === "hand") player.hand.push(cardId)
-    else if (dest === "deckTop") player.deck.splice(Math.min(1, player.deck.length), 0, cardId)
-    else if (dest === "deckBottom") player.deck.push(cardId)
+    else if (dest === "deckTop") {
+        const at = Math.min(1, player.deck.length)
+        player.deck.splice(at, 0, cardId)
+        onDeckInsertAt(player, at, 1)
+    } else if (dest === "deckBottom") player.deck.push(cardId)
     else player.trashCards.push(cardId)
     log(state, `${player.name}の${getCard(cardId).name}は、${how}${DEST_LABEL[dest]}に置かれた。`)
     if (dest === "hand") notifyHandGained(state, entry.pid, 1)

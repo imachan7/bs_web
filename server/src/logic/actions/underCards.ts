@@ -2,6 +2,7 @@
 import type { ActionRegistry } from "./types"
 import type { CardInstance, GameState, PlayerId } from "../../type"
 import { trashUnderCards } from "../zones/underCards"
+import { onDeckRemoveTop } from "../zones/deckFaceUp"
 import { findInstanceAnywhere, getCard, log, opponentOf } from "../GameState"
 import { keywordCountBonus } from "../keywords/dokuba"
 import { pickEnemyCandidates, requestChoice } from "../targeting"
@@ -25,6 +26,7 @@ const handlers = {
             const n = Math.min(action.count ?? action.upTo, player.deck.length)
             const ids = player.deck.splice(0, n)
             if (ids.length === 0) return
+            onDeckRemoveTop(player, ids.length)
             ;(self.underCards ??= []).push(...ids)
             log(state, `${sourceName}：デッキの上から${ids.length}枚をこのカードの下に裏向きで置いた。`)
             fireCardPlacedUnder(state, owner, self)
@@ -57,6 +59,7 @@ const handlers = {
             target = candidates[0]!
         }
         ;(target.underCards ??= []).push(deck.shift()!)
+        onDeckRemoveTop(state.players[opp], 1)
         log(state, `${sourceName}：${state.players[opp].name}のデッキの上から1枚を相手のスピリット/アルティメットの下に裏向きで置いた。`)
         if (placedEventFired !== true) fireCardPlacedUnder(state, opp, target)
         if (count > 1) ctx.resolve({ ...next, count: count - 1, placedEventFired: true })

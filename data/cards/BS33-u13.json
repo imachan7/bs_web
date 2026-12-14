@@ -1,0 +1,506 @@
+[
+  {
+    "cardId": "BS33-043",
+    "name": "戦国姫 撫子",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "戦姫",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、系統：「戦姫」を持つ自分のスピリットすべては、相手の効果で消滅/破壊されたとき手札に戻る。",
+    "effects": [
+      {
+        "id": "BS33-043-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "family": "戦姫"
+        },
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "toHand": true
+        }
+      },
+      {
+        "id": "BS33-043-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "family": "戦姫"
+        },
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "when": {},
+        "onVanishByOpponent": true,
+        "revived": {
+          "toHand": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-045",
+    "name": "枕返しキッド",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分か相手のデッキの1番上のカードをひっくり返す。",
+    "effects": [
+      {
+        "id": "BS33-045-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "flipDeckTop",
+          "side": "any"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-046",
+    "name": "戦国姫 御影",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起導者",
+      "戦姫",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\n自分のライフのコア1個をこのスピリットに置くことで、このスピリットは疲労状態でフィールドに残る。\nこの効果で自分のバーストは発動できない。\nLv2【起導：黄】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分の黄のSバースト1つをただちに発動させる。",
+    "effects": [
+      {
+        "id": "BS33-046-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "optional": true,
+        "cost": {
+          "ownLifeOneToSelf": true,
+          "noOwnBurst": true
+        },
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "BS33-046-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "keyword": "kido",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "activateBurstIgnoringCondition",
+            "from": "set",
+            "filter": {
+              "hasSBurst": true,
+              "color": "yellow"
+            },
+            "via": "kido"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-047",
+    "name": "ジェネラル瀬戸大将",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "このスピリットカードは、マジックカードとしても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\nこのバトルの間、BPを比べるとき、BPのかわりにLvを比べ、Lvが同じか低いスピリット/アルティメットが破壊される。",
+    "effects": [
+      {
+        "id": "BS33-047-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "BS33-047-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "compareBy",
+              "by": "level"
+            }
+          ],
+          "duration": "battle"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-081",
+    "name": "魂円舞",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\n相手のスピリット/アルティメット1体を指定できる。\nこのターンの間、そのスピリット/アルティメットはアタック/ブロックできない。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nこのターンの間、相手のスピリット/アルティメット1体をBP-6000する。\nこの効果でBP0になったスピリット/アルティメットを破壊する。",
+    "effects": [
+      {
+        "id": "BS33-081-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "thenPay": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "designate",
+              "side": "opponent",
+              "count": 1,
+              "upTo": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "target": "lastTargets",
+              "content": [
+                {
+                  "type": "cantAttack"
+                },
+                {
+                  "type": "cantBlock"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS33-081-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 6000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-CP02",
+    "name": "砲天使カノン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星将",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\n自分のライフが3以下のとき、このターンの間、相手のスピリット/アルティメットすべてをBP-10000する。\nこの効果でBP0になったスピリット/アルティメットすべてを破壊する。\nこの効果発揮後、このスピリットカードを召喚する。\nLv2･Lv3\n相手のスピリット/アルティメットがBP0になったとき、そのスピリット/アルティメットすべてを破壊する。",
+    "effects": [
+      {
+        "id": "BS33-CP02-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownLife",
+            "atMost": 3
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "bpMinus",
+                "amount": 10000,
+                "all": true,
+                "onlyRecordNewlyZero": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              {
+                "type": "destroy",
+                "count": 1,
+                "all": true,
+                "filter": {
+                  "lastTarget": true,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "summon",
+                "from": "burst"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS33-CP02-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritBpReachedZero",
+        "levels": [
+          2,
+          3
+        ],
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "all": true,
+          "filter": {
+            "eventTargets": true,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

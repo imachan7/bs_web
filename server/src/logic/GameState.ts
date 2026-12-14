@@ -1,5 +1,6 @@
 // GameState / PlayerState の状態生成・更新の土台
 import { takeFromTrash } from "./zones/trash"
+import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { recordEffectDraw } from "./effectDrawStreak"
 import { costSpendableOn } from "./coreGate"
 import { summonConditionMet } from "./summonGate"
@@ -853,6 +854,8 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
             count = i
             break
         }
+        if (nth !== undefined) onDeckRemoveAt(player, nth - 1, 1)
+        else onDeckRemoveTop(player, 1)
         player.hand.push(cardId)
     }
     if (count === 0) return
@@ -1038,6 +1041,8 @@ function burstRevealedOf(state: GameState, pid: PlayerId): boolean {
 }
 
 function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState, burstRevealed: boolean): PlayerView {
+    const faceUp = deckFaceUpEntries(player)
+    const deckTopFaceUpCardId = faceUp[0]?.index === 0 ? faceUp[0].cardId : undefined
     return {
         id: player.id,
         name: player.name,
@@ -1046,6 +1051,8 @@ function playerView(player: PlayerState, isSelf: boolean, opponent: PlayerState,
         trashCores: player.trashCores,
         deckSideCores: player.deckSideCores,
         deckCount: player.deck.length,
+        ...(deckTopFaceUpCardId !== undefined ? { deckTopFaceUpCardId } : {}),
+        ...(faceUp.length > 0 ? { deckFaceUpCards: faceUp } : {}),
         hand: isSelf ? [...player.hand] : null,
         handCount: player.hand.length,
         trashCards: [...player.trashCards],

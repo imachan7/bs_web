@@ -1,6 +1,7 @@
 // デッキ破棄（mill）の上限とデッキ破棄の実行
 import { placeDenial } from "../summonGate"
 import { takeFromTrash } from "./trash"
+import { onDeckRemoveTop } from "./deckFaceUp"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { recordMoved } from "../record"
@@ -203,6 +204,7 @@ export function millDeck(
     for (let i = 0; i < plannedCount; i++) {
         const cardId = player.deck.shift()
         if (cardId === undefined) break
+        onDeckRemoveTop(player, 1)
         player.trashCards.push(cardId)
         milled.push(cardId)
         if (options?.until?.(cardId)) break

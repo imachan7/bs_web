@@ -1895,6 +1895,17 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `whenSummonedApplies`（fn）
 - `queueWhenSummoned`（fn）
 
+## server/src/logic/zones/deckFaceUp.ts
+
+- `isDeckIndexFaceUp`（fn）
+- `isDeckTopFaceUp`（fn）
+- `deckFaceUpEntries`（fn）
+- `flipDeckTop`（fn）：デッキの1番上をひっくり返す（裏→表／表→裏）。デッキ0枚なら null
+- `onDeckRemoveAt`（fn）：位置 index から count 枚をデッキから抜いた後の補正（抜かれたカードの表裏は消え、後ろの印を詰める）
+- `onDeckRemoveTop`（fn）：先頭から count 枚を抜いた後の補正（ドロー・オープン・デッキ破棄・Uトリガー・分身など）
+- `onDeckInsertAt`（fn）：位置 index に裏向きで count 枚を挿入した後の補正（Q5571：下の表向きカードはそのまま下にずれる）。
+- `clearDeckFaceUp`（fn）：シャッフル・全除外・リスタート・盤面差し替えで表向きの印をすべて消す
+
 ## server/src/logic/zones/fieldMagic.ts
 
 - `trashFieldMagic`（fn）：フィールドに置いてあるマジック1枚を持ち主のトラッシュへ破棄する（破棄条件の fieldEvent から呼ぶ）

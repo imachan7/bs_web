@@ -3,6 +3,7 @@
 // 継続効果の再計算は state/continuous.ts、対象の選び方と選択待ちの発行は targeting.ts、召喚時の誘発と無償召喚は summon.ts に分けてある。
 import { isOnceUsed, markOnceUsed } from "./oncePerTurn"
 import { trashUnderCards } from "./zones/underCards"
+import { onDeckRemoveTop } from "./zones/deckFaceUp"
 import { isTrashWaiting, isWaiting } from "../../../shared/rules/waiting"
 import { coreRemovalAllowed } from "./coreGate"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -584,6 +585,7 @@ export function tryLifeDamageMillGuard(
                 log(state, `${player.name}のデッキが尽きているため、${getCard(source.cardId).name}の効果は発揮されなかった。`)
                 return false
             }
+            onDeckRemoveTop(player, 1)
             noteMilled(state, defenderPid, [cardId], defenderPid, guardType)
             const milled = getCard(cardId)
             const guarded =

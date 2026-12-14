@@ -13,6 +13,7 @@ import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardPick, EffectAction, GameState, Keyword, PlayerId, PlayerState } from "../../type"
 import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, suspend } from "../GameState"
+import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 import { emitEvent, payAutoPlan, payCost, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestCardChoice, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
@@ -181,14 +182,22 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
     // 同名のカードが公開ゾーンに複数あり得るので、有無ではなく「末尾に積む／末尾のものを抜く」で対にする
     const deck = action.fromDeck ? state.players[action.srcPid].deck : undefined
     let deckAt = -1
+    let deckWasFaceUp = false
     const putBack = (): void => {
-        if (deck) deck.splice(Math.max(deckAt, 0), 0, cardId)
-        else zone?.cardIds.push(cardId)
+        if (deck) {
+            const at = Math.max(deckAt, 0)
+            deck.splice(at, 0, cardId)
+            onDeckInsertAt(state.players[action.srcPid], at, 1, deckWasFaceUp)
+        } else zone?.cardIds.push(cardId)
     }
     const takeOut = (): void => {
         if (deck) {
             deckAt = deck.indexOf(cardId)
-            if (deckAt >= 0) deck.splice(deckAt, 1)
+            if (deckAt >= 0) {
+                deckWasFaceUp = isDeckIndexFaceUp(state.players[action.srcPid], deckAt)
+                deck.splice(deckAt, 1)
+                onDeckRemoveAt(state.players[action.srcPid], deckAt, 1)
+            }
             return
         }
         const at = zone ? zone.cardIds.lastIndexOf(cardId) : -1
@@ -467,6 +476,7 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
             pool.splice(chosenCardIndex, 1)
             if (toTop) {
                 destPlayer.deck.splice(placed, 0, id)
+                onDeckInsertAt(destPlayer, placed, 1)
                 nextPlaced = placed + 1
             } else {
                 destPlayer.deck.push(id)
@@ -489,8 +499,10 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
         )
         return
     }
-    if (toTop) destPlayer.deck.splice(nextPlaced, 0, ...pool)
-    else destPlayer.deck.push(...pool)
+    if (toTop) {
+        destPlayer.deck.splice(nextPlaced, 0, ...pool)
+        onDeckInsertAt(destPlayer, nextPlaced, pool.length)
+    } else destPlayer.deck.push(...pool)
 }
 
 // オープンするだけ（選ぶ・残りを送るのは moveCards from:"revealed"）
@@ -535,6 +547,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
         ? Math.min(parseInt(ctx.chosenOption, 10) || 0, count)
         : count
     const revealed = from === "burst" ? takeOwnBurst(srcPlayer) : srcPlayer.deck.splice(0, openCount)
+    if (from !== "burst" && revealed.length > 0) onDeckRemoveTop(srcPlayer, revealed.length)
     recordMoved(state, [...revealed])
     if (revealed.length === 0) {
         log(state, from === "burst" ? `${sourceName}：バーストをセットしていなかった。` : action.upTo && openCount === 0 ? `${sourceName}：オープンしなかった。` : `${sourceName}：デッキにカードがないため公開できなかった。`)
@@ -562,6 +575,8 @@ const openBothCompareCostHandler: ActionHandler<"openBothCompareCost"> = (ctx, a
     }
     const ownCardId = own.deck.shift()!
     const oppCardId = foe.deck.shift()!
+    onDeckRemoveTop(own, 1)
+    onDeckRemoveTop(foe, 1)
     log(state, `${own.name}はデッキの上から${getCard(ownCardId).name}を、${foe.name}はデッキの上から${getCard(oppCardId).name}をオープンした。`)
     pushResumeFrames(state, [
         { kind: "action", selfInstanceId: null, actorPid: owner, action: { type: "returnOpenedToDeckBottom", ownCardId, oppCardId } },

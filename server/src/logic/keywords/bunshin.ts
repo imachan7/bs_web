@@ -11,6 +11,7 @@ import { destroySpirit } from "../removal"
 import { wouldDeplete } from "../soulCore"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { removeFromField } from "../leaveField"
+import { onDeckRemoveTop } from "../zones/deckFaceUp"
 import { isTokenCard } from "../../../../shared/cardDb"
 import { canBunshinFromVoid } from "../../../../shared/rules/activation"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
@@ -88,6 +89,7 @@ const bunshinHandler: ActionHandler<"bunshin"> = (ctx, action) => {
             player.reserve -= n
         }
         const original = player.deck.shift()!
+        onDeckRemoveTop(player, 1)
         const inst = createInstance(BUNSHIN_CARD_ID, state.turn, n)
         inst.bunshinOf = original
         player.field.spirits.push(inst)

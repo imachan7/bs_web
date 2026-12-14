@@ -5,6 +5,7 @@ import { summonPayPlan } from "./summonCores"
 import { payMagicCostThenResolve } from "./magic/payThenResolve"
 import { announceBurstMagicEffect } from "./keywords/burstMagicEffect"
 import { handGainDenial } from "./handGate"
+import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { applyBurstNegate, negateBurstActivation } from "./burstNegate"
 import { activateBurstCard, applyDeclaredBursts, declareBurst } from "./keywords/burst"
 import { resolveAttackDeclared } from "./attackDeclared"
@@ -428,6 +429,7 @@ function resolveChoiceInner(
         const player = state.players[info.pid]
         if (option === "デッキの上に置く" || handGainDenial(state, { pid: info.pid, from: "field", cause: "effect" })) {
             player.deck.unshift(info.cardId)
+            onDeckInsertAt(player, 0, 1)
             log(state, `${player.name}の${getCard(info.cardId).name}はデッキの上に置かれた。`)
         } else if (info.bounceRedirect) {
             player.deck.push(info.cardId)

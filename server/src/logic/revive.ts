@@ -33,6 +33,8 @@ import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { matchesPick } from "./actions/revealAction"
 import { removeFromField } from "./leaveField"
 import { placeSoulCoreOnSummoned, soulCoreLeavesField } from "./soulCore"
+import { selfHasSoulCore } from "../../../shared/rules/soulCore"
+import { onDeckInsertAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 
 import { handGainDenial } from "./handGate"
 import { bounceRedirectToDeckBottom } from "./bounceGate"
@@ -785,6 +787,7 @@ export function payOpponentMillCount(state: GameState, ownerPid: PlayerId, n: nu
     const oppPid = opponentOf(ownerPid)
     const oppPlayer = state.players[oppPid]
     const milledIds = oppPlayer.deck.splice(0, n)
+    onDeckRemoveTop(oppPlayer, milledIds.length)
     oppPlayer.trashCards.push(...milledIds)
     noteMilled(state, oppPid, milledIds, ownerPid, sourceType)
     log(state, `${oppPlayer.name}のデッキを上から${n}枚破棄した。`)
@@ -1151,6 +1154,7 @@ function tryReviveOnDestroy(
                 log(state, `${player.name}のデッキが尽きているため、破壊時の効果は成立しなかった。`)
                 return false
             }
+            onDeckRemoveTop(player, 1)
             const milled = getCard(cardId)
             player.trashCards.push(cardId)
             noteMilled(state, ownerPid, [cardId], ownerPid, costSourceType(source))
@@ -1220,6 +1224,23 @@ function tryReviveOnDestroy(
             if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, lifeLossCause: { pid: ownerPid, kind: "cost" } })
             return true
         }
+        // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置く。noOwnBurst 付きなら自分のバーストは発動できない
+        if (effect.cost?.ownLifeOneToSelf) {
+            if (player.life <= 0) return false
+            if (!canPayLife(state, lifeCostQuery(ownerPid, 1, inst))) return false
+            player.life -= 1
+            recordLifeLoss(state, ownerPid, 1, inst, "cost")
+            inst.cores += 1
+            log(state, `${player.name}はライフのコア1個を${getCard(inst.cardId).name}に置いた。（残りライフ${player.life}）`)
+            if (settleLifeZero(state, ownerPid) !== "lost") {
+                fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, {
+                    lifeReduced: 1,
+                    lifeLossCause: { pid: ownerPid, kind: "cost" },
+                    ...(effect.cost.noOwnBurst === true ? { lifeLossByNoOwnBurst: true } : {}),
+                })
+            }
+            return true
+        }
         // BS26-040：相手のデッキを上から N 枚破棄する（持ち主が払う。相手のデッキ保護が効けば払えない）
         if (effect.cost?.opponentMillCount !== undefined) {
             return payOpponentMillCount(state, ownerPid, effect.cost.opponentMillCount, costSourceType(source))
@@ -1244,6 +1265,7 @@ function tryReviveOnDestroy(
             const n = effect.cost.millSelfCount
             if (player.deck.length < n || millAllowed(state, { pid: ownerPid, count: n, actorPid: ownerPid, sourceType: costSourceType(source) }) < n) return false
             const milledIds = player.deck.splice(0, n)
+            onDeckRemoveTop(player, milledIds.length)
             player.trashCards.push(...milledIds)
             noteMilled(state, ownerPid, milledIds, ownerPid, costSourceType(source))
             log(state, `${player.name}はデッキを上から${n}枚破棄した。`)
@@ -1414,7 +1436,7 @@ function tryReviveOnDestroy(
             return has ? null : "疲労させられる相手のスピリットがいない"
         }
         if (cost.destroyOwnNexusOne) return player.field.nexuses.length === 0 ? "破壊できる自分のネクサスがない" : null
-        if (cost.ownLifeOneToVoid || cost.ownLifeOneToReserve) return player.life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) ? "ライフを減らせない" : null
+        if (cost.ownLifeOneToVoid || cost.ownLifeOneToReserve || cost.ownLifeOneToSelf) return player.life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) ? "ライフを減らせない" : null
         if (cost.opponentLifeOneToTrash) return state.players[opponentOf(ownerPid)].life <= 0 || !canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid)) ? "相手のライフを減らせない" : null
         if (cost.discardOwnBurst) return player.burst === null ? "破棄できるバーストがセットされていない" : null
         if (cost.opponentHandDiscardRandomOne) {
@@ -1493,6 +1515,7 @@ function tryReviveOnDestroy(
             // 破壊処理の途中では中断できないので、確認は handleAction の末尾で出す
             if (handBlocked) {
                 player.deck.unshift(inst.cardId)
+                onDeckInsertAt(player, 0, 1)
                 log(state, `${player.name}の${getCard(inst.cardId).name}は、手札が増やせないためデッキの上に置かれた。`)
             } else if ("handOrDeckTop" in revived && state.interactiveTargets) {
                 ;(state.pendingReviveDestinations ??= []).push({ pid: ownerPid, cardId: inst.cardId, ...(redirect ? { bounceRedirect: true as const } : {}) })
@@ -1529,9 +1552,11 @@ function tryReviveOnDestroy(
     // 発生源の持ち主から見た相手フィールドのシンボル色数（重複除く）がこの値以下か
     // （BS06夢中漂う桃幻郷Lv2：相手フィールドにシンボルが1色しかない間）
     const matchesReviveCondition = (
-        condition?: { opponentFieldSymbolColorsAtMost: number } | { ownBurstSet: boolean } | { ownFieldOnlyColor: Color; spiritsOnly?: true } | { ownHandAtLeast: number } | { ownSpiritMatches: ResolvedTargetFilter },
+        condition: { opponentFieldSymbolColorsAtMost: number } | { ownBurstSet: boolean } | { ownFieldOnlyColor: Color; spiritsOnly?: true } | { ownHandAtLeast: number } | { ownSpiritMatches: ResolvedTargetFilter } | { selfHasSoulCore: true } | undefined,
+        source: CardInstance,
     ): boolean => {
         if (!condition) return true
+        if ("selfHasSoulCore" in condition) return selfHasSoulCore(state, source)
         if ("ownSpiritMatches" in condition) return fieldCandidates(player, condition.ownSpiritMatches).some((s) => matchesTarget(state, ownerPid, s, condition.ownSpiritMatches, inst.instanceId))
         if ("ownHandAtLeast" in condition) return state.players[ownerPid].hand.length >= condition.ownHandAtLeast
         if ("ownBurstSet" in condition) return (player.burst !== null) === condition.ownBurstSet
@@ -1550,7 +1575,7 @@ function tryReviveOnDestroy(
         if ("toHand" in effect.revived && handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" })) return false // 手札へ戻れないなら復活しない＝通常どおり破壊される
         if (!matchesTarget(state, ownerPid, inst, effect.filter, inst.instanceId)) return false
         if (!matchesRequireOwnFieldHasName(effect.requireOwnFieldHasName)) return false
-        if (!matchesReviveCondition(effect.condition)) return false
+        if (!matchesReviveCondition(effect.condition, source)) return false
         if (!matchesWhen(effect.when)) return false
         if (!matchesPhaseTurn(effect.phaseTurn)) return false
         if (oncePerTurnBlocked(effect, source)) return false
@@ -1661,7 +1686,7 @@ function tryReviveOnDestroy(
             if (effect.keywordFilter && ![effect.keywordFilter].flat().some((k) => spiritHasKeyword(state, ownerPid, inst, k))) continue
             // BS03エスケープルート：カード静的な family 配列の要素数が指定数以上のスピリットのみ対象
             if (effect.minFamilies !== undefined && getCard(inst.cardId).family.length < effect.minFamilies) continue
-            if (!matchesReviveCondition(effect.condition)) continue
+            if (!matchesReviveCondition(effect.condition, source)) continue
             if (!matchesWhen(effect.when)) continue
             if (!matchesPhaseTurn(effect.phaseTurn)) continue
             if (oncePerTurnBlocked(effect, source)) continue

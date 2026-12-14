@@ -8,6 +8,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { battlerKind, battlers, effectSourceTypeMatches, instIsCombined, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
+import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { kyokaBonus } from "./keywords/kyoka"
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge, surchargeOwed } from "./summonSurcharge"
@@ -1665,6 +1666,7 @@ export function returnNexusToDeckTop(
     soulCoreLeavesField(player, inst)
     player.reserve += inst.cores
     player.deck.unshift(inst.cardId)
+    onDeckInsertAt(player, 0, 1)
     log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）はデッキの上に戻った。`)
 }
 
@@ -1909,8 +1911,10 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             } else {
                 const top = pb.to === "deckTop"
                 if (!isTokenCard(inst.cardId)) {
-                    if (top) player.deck.unshift(inst.cardId)
-                    else player.deck.push(inst.cardId)
+                    if (top) {
+                        player.deck.unshift(inst.cardId)
+                        onDeckInsertAt(player, 0, 1)
+                    } else player.deck.push(inst.cardId)
                 }
                 log(state, `${prefix}${player.name}の${name}はデッキの一番${top ? "上" : "下"}に戻った。`)
                 emitEvent(state, {
