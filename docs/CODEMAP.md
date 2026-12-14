@@ -2065,6 +2065,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `IfCond`（型）：last＝GameState.lastMoved に pick を満たすカードが1枚以上
 
+## server/src/types/internalAction.ts
+
+- `InternalAction`（型）
+
 ## server/src/types/keyword.ts
 
 - `Keyword`（型）：キーワード効果。今後同名キーワードを持つカードが多数追加されるため、
