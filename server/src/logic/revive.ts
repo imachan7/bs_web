@@ -863,8 +863,8 @@ function tryReviveOnDestroy(
     }): boolean => {
         if (when.refreshedAtDestroy && inst.isRested) return false
         if (when.byOpponentEffect) {
-            // バトルのBP比較による破壊は「効果」ではない（BS19-X05。効果による破壊だけに効く）
-            if (context?.battle !== undefined) return false
+            // バトル／一騎打のBP比べによる破壊は「効果」ではない（BS19-X05・Q972。効果による破壊だけに効く）
+            if (context?.battle !== undefined || context?.bpCompare === true) return false
             if (context?.sourcePid === undefined || context.sourcePid === ownerPid) return false
             if (when.opponentEffectSourceTypes && !effectSourceTypeMatches(when.opponentEffectSourceTypes, context.sourceType, context.extraSourceTypes)) return false
         }
@@ -1206,7 +1206,7 @@ function tryReviveOnDestroy(
             player.life -= 1
             recordLifeLoss(state, ownerPid, 1, inst, "cost")
             log(state, `${player.name}はライフのコア1個をボイドに置いた。（残りライフ${player.life}）`)
-            if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1 })
+            if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, lifeLossCause: { pid: ownerPid, kind: "cost" } })
             return true
         }
         // 器AR：BS13-036星鳥クージャ「自分のライフのコア1個を自分のリザーブに置くことで」
@@ -1217,7 +1217,7 @@ function tryReviveOnDestroy(
             recordLifeLoss(state, ownerPid, 1, inst, "cost")
             player.reserve += 1
             log(state, `${player.name}はライフのコア1個を自分のリザーブに置いた。（残りライフ${player.life}）`)
-            if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1 })
+            if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, lifeLossCause: { pid: ownerPid, kind: "cost" } })
             return true
         }
         // BS26-040：相手のデッキを上から N 枚破棄する（持ち主が払う。相手のデッキ保護が効けば払えない）
@@ -1268,7 +1268,7 @@ function tryReviveOnDestroy(
                 log(state, `${oppPlayer.name}はライフのコア1個をトラッシュに置いた。（残りライフ${oppPlayer.life}）`)
             }
             // 王都は相手の効果で0になる瞬間も守る（コスト自体は支払われたうえで0を回避する）
-            if (settleLifeZero(state, oppPid) !== "lost") fireFieldEventTriggers(state, oppPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1 })
+            if (settleLifeZero(state, oppPid) !== "lost") fireFieldEventTriggers(state, oppPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, lifeLossCause: { pid: ownerPid, kind: "effect" } })
             return true
         }
         // BS14-X05神獣鳥アン・ズール：「自分のバースト1つを破棄することで」。
@@ -1358,7 +1358,7 @@ function tryReviveOnDestroy(
                 finishReplacedLifeLoss(state, ownerPid, 1)
                 return true
             }
-            if (coreGainBlocked(state, "void", "field")) return false
+            if (coreGainBlocked(state, "void", "field", instColors(source ?? inst))) return false
             if (takeCoreGainAllowance(state, ownerPid, costSourceType(source), "void", "field", 1) < 1) return false
             inst.cores += 1
             log(state, `${getCard(inst.cardId).name}：ボイドからコア1個を置いた。`)
@@ -1431,7 +1431,7 @@ function tryReviveOnDestroy(
         if (cost.exhaustOwnNexusOne) return !canExhaustNexus(state, ownerPid) || player.field.nexuses.every((n) => n.isRested) ? "疲労させられる自分のネクサスがない" : null
         if (cost.voidOneToSelf) {
             if (hasVoidCoreFromLife(state)) return availableReplacedLifeCores(state, ownerPid, source ?? inst, costSourceType(source), 1) < 1 ? "ライフからコアを置けない" : null
-            return coreGainBlocked(state, "void", "field") || coreGainAllowance(state, ownerPid, costSourceType(source), "void", "field") < 1 ? "ボイドからコアを置けない" : null
+            return coreGainBlocked(state, "void", "field", instColors(source ?? inst)) || coreGainAllowance(state, ownerPid, costSourceType(source), "void", "field") < 1 ? "ボイドからコアを置けない" : null
         }
         return null
     }
@@ -1591,7 +1591,7 @@ function tryReviveOnDestroy(
                     finishReplacedLifeLoss(state, ownerPid, placed)
                 }
             } else {
-                const placed = coreGainBlocked(state, "void", "reserve") ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(inst.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
+                const placed = coreGainBlocked(state, "void", "reserve", instColors(inst)) ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(inst.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
                 player.reserve += placed
                 log(state, `${sourceName}：ボイドからコア${placed}個を${player.name}のリザーブに置いた。`)
             }
@@ -1705,7 +1705,7 @@ function tryReviveOnDestroy(
                         finishReplacedLifeLoss(state, ownerPid, placed)
                     }
                 } else {
-                    const placed = coreGainBlocked(state, "void", "reserve") ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(source.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
+                    const placed = coreGainBlocked(state, "void", "reserve", instColors(source)) ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(source.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
                     player.reserve += placed
                     log(state, `${getCard(source.cardId).name}：ボイドからコア${placed}個を${player.name}のリザーブに置いた。`)
                 }

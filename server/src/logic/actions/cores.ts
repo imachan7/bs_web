@@ -142,8 +142,8 @@ const coreDrainAllOthersHandler: ActionHandler<"coreDrainAllOthers"> = (ctx, act
                 } else {
                     log(state, `${sourceName}：ライフからコアを置けなかった。`)
                 }
-            } else if (coreGainBlocked(state, "void", "field")) {
-                log(state, `${sourceName}：コアステップ以外はボイドからコアを置けないため置かなかった。`)
+            } else if (coreGainBlocked(state, "void", "field", ctx.srcColors)) {
+                log(state, `${sourceName}：${coreGainBlocked(state, "void", "field", ctx.srcColors)}ため置かなかった。`)
             } else {
                 const placed = takeCoreGainAllowance(state, owner, srcType, "void", "field", destroyed)
                 self.cores += placed

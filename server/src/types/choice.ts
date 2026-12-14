@@ -163,6 +163,7 @@ export interface PendingChoice {
         pid: PlayerId
         cardId: string
         cost?: number
+        then?: EffectAction
     }
     trashFreeSummon?: {
         // 手札から破棄されてトラッシュに置かれたカード自身による無償召喚

@@ -106,6 +106,7 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
     const costFilter = (sf["cost"] ?? entry["costFilter"]) as Record<string, unknown> | undefined
     const maxCost = costFilter?.["max"] as number | undefined
     const minCost = costFilter?.["min"] as number | undefined
+    const inCosts = costFilter?.["in"] as number[] | undefined
     const wantTeam = sf["team"] as string | undefined
     // subjectFilter.kinds がスピリットを含まないときは、その種別の札を主体にする（BS30-023-1 はアルティメット限定）
     const kinds = sf["kinds"] as string[] | undefined
@@ -124,6 +125,7 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
             (kw === undefined || (c.effects ?? []).some((e) => e["keyword"] === kw && (e["kind"] === "keyword" || LABELED_KEYWORDS.has(kw as Keyword)))) &&
             (maxCost === undefined || (c.cost ?? 99) <= maxCost) &&
             (minCost === undefined || (c.cost ?? 0) >= minCost) &&
+            (inCosts === undefined || inCosts.includes(c.cost ?? -1)) &&
             (wantTeam === undefined || (c.team ?? []).includes(wantTeam)),
     )
 }
@@ -295,6 +297,31 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // condition ownCoresTotalAtLeast（フィールド/リザーブ/トラッシュのコア合計。BS32-XX01-2）は、足りるだけリザーブに置く
             const coresNeeded = (entry["condition"] as { ownCoresTotalAtLeast?: number } | undefined)?.ownCoresTotalAtLeast
             if (coresNeeded !== undefined) s.players.p1.reserve = Math.max(s.players.p1.reserve, coresNeeded)
+            // placeCores from:"trash"（BS33-060-1）はトラッシュにコアが無いと何も動かない
+            if (JSON.stringify(entry["action"] ?? {}).includes('"type":"placeCores"') && JSON.stringify(entry["action"] ?? {}).includes('"from":"trash"')) {
+                s.players.p1.trashCores = Math.max(s.players.p1.trashCores, 2)
+            }
+            // condition soulCoreIn（ソウルコアがリザーブ/トラッシュ/フィールドにある間。BS33-062-1）は、その場所にソウルコアを置く
+            const soulIn = (entry["condition"] as { soulCoreIn?: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } | undefined)?.soulCoreIn
+            if (soulIn !== undefined) {
+                enableSoulCore(s)
+                const scPid: PlayerId = soulIn.whose === "own" ? "p1" : "p2"
+                if (soulIn.zone === "field") {
+                    const inst = s.players[scPid].field.spirits[0] ?? sourceInst
+                    if (inst) {
+                        s.players[scPid].soulCore = { zone: "instance", instanceId: inst.instanceId }
+                        inst.soulCoreOn = true
+                    }
+                } else {
+                    s.players[scPid].soulCore = { zone: soulIn.zone }
+                }
+            }
+            // action 内の count:"opponentTrashCards"（BS33-XX02-2）は、必要な枚数だけ相手トラッシュにカードを置く
+            const oppTrashMatch = JSON.stringify(entry["action"] ?? {}).match(/"count":"opponentTrashCards"[^}]*"atLeast":(\d+)/)
+            if (oppTrashMatch) {
+                const need = Number(oppTrashMatch[1])
+                while (s.players.p2.trashCards.length < need) s.players.p2.trashCards.push(foe.cardId)
+            }
             // 「回復する」効果は発生源が疲労していないと盤面が動かない（BSC16-021-3）
             if (sourceInst && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) sourceInst.isRested = true
             // ソウルコアの置き先そのものを回復させる形（paidDestination。BS32-067-2）は、
@@ -388,7 +415,9 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // 「相手によって破壊された」材料が無いと発火しない。直接発火の場面でもその材料を渡す
             const destroyCause = (entry["byOpponentOnly"] === true || entry["byOpponentEffectOnly"] === true || entry["byOpponentSpiritEffectOnly"] === true)
                 ? { byOpponentEffect: true, bySpiritEffect: true }
-                : undefined
+                : entry["byOpponentVanishOnly"] === true
+                  ? { vanishedByOpponent: true }
+                  : undefined
             // ownLifeDamaged／ownLifeLost は減ったライフの数を渡す（draw countCounter:"lifeReducedThisEvent" と
             // condition lifeReducedAtLeast が読む。BS24-090・BSC19-042-2・BS31-089-1）
             // opponentSpiritBpReachedZero は原因（発生源自身の効果）と「ターンで初めて」の材料を渡す（BSC16-029-2）
@@ -396,7 +425,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 ? { ...(sourceInst ? { sourceInstanceId: sourceInst.instanceId } : {}), firstZeroIds: [fireSubject.inst.instanceId], eventTargetIds: [fireSubject.inst.instanceId] }
                 : undefined
             const causeInfo0 = bpZeroInfo ?? (event === "ownLifeDamaged" || event === "ownLifeLost"
-                ? { lifeReduced: 2 }
+                ? { lifeReduced: 2, ...(entry["byOpponentEffectOnly"] === true ? { lifeLossCause: { pid: "p2" as PlayerId, kind: "effect" as const } } : {}) }
                 : event === "opponentSpiritExhaustedByOwnSpiritEffect"
                 ? { causeType: ((entry["sourceTypes"] as string[] | undefined)?.[0] ?? "spirit") as never }
                 : entry["refreshSourceTypeFilter"] !== undefined
@@ -445,6 +474,12 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const paidSoulInfo = JSON.stringify(entry["action"] ?? {}).includes('"paidWithSoulCore":true') ? { paidWithSoulCore: true } : undefined
             // firstSummonOfTurn（そのターンの最初の召喚のときだけ。BS31-091-1）は、その引数を立てて発火する
             const firstSummonInfo = entry["firstSummonOfTurn"] === true ? { firstSummonOfTurn: true } : undefined
+            const fromHandInfo = entry["fromHandOnly"] === true ? { fromHand: true } : undefined
+            let vanishInfo: { vanishEvent: string } | undefined
+            if (event === "anySpiritVanished" || event === "opponentSpiritVanished") {
+                fireSubject.inst.waiting = { kind: "vanish", event: "part197-vanish", levelAtVanish: 1 }
+                vanishInfo = { vanishEvent: "part197-vanish" }
+            }
             // soulCorePlaced は持ち主・置き先・原因を引数で渡す（soulCorePlacedBy／soulCorePlacedTo の絞り込み。BS31-008-2）
             const soulPlacedInfo = event === "soulCorePlaced"
                 ? {
@@ -522,12 +557,13 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const causeInfo5 = soulPlacedInfo ? { ...causeInfo4, ...soulPlacedInfo } : causeInfo4
                 const causeInfo6 = millInfo ? { ...causeInfo5, ...millInfo } : causeInfo5
                 const causeInfo7 = firstSummonInfo ? { ...causeInfo6, ...firstSummonInfo } : causeInfo6
+                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}) }
                 if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                     const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }
                 }
                 fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
-                    partnerId ?? s.players.p2.field.spirits[0]?.instanceId, event === "opponentHandAdded" ? 1 : undefined, waitingNexusInfo ? { ...causeInfo7, ...waitingNexusInfo } : causeInfo7)
+                    partnerId ?? s.players.p2.field.spirits[0]?.instanceId, event === "opponentHandAdded" ? 1 : undefined, causeInfo8)
             }
             // 選択待ちは先頭で解消する
             for (let i = 0; i < 20 && s.pendingChoice; i++) {

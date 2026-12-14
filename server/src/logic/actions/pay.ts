@@ -467,14 +467,14 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // placeCores：置き先（target self/one/all）があり、止める効果（coreGainAllowed・
     // ライフ専用ガード）に当たらず、取り元（reserve/trash/self/field）にcount個以上あるか
-    placeCores: (state, owner, self, action, _srcColors, srcType) => {
+    placeCores: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "placeCores") return false
         if (!isLegacyPlaceCores(action)) return gatherPayable({ state, owner, self } as ActionCtx, action)
         // 置く数が決まる形は、黒き聖杯・魂の海塔の上限まで含めて全部置けるときだけ（Q3721・Q22432）
         const need = action.to === "life" && action.fillTo !== undefined ? Math.max(0, action.fillTo - state.players[owner].life)
             : action.countCounter !== undefined && typeof action.count === "number" ? countedAmount(state, owner, self, action.count, action.countCounter, srcType, action.countMax)
             : typeof action.count === "number" ? action.count : 1
-        if (coreGainAllowed(state, { pid: owner, from: action.from, to: gainTo(action.to), count: need, srcType }) < need) return false
+        if (coreGainAllowed(state, { pid: owner, from: action.from, to: gainTo(action.to), count: need, srcType, srcColors }) < need) return false
         if (action.to === "spirit" || action.to === "nexus") {
             if (action.target === "self") {
                 if (!self) return false

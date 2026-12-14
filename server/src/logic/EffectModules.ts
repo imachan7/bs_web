@@ -30,6 +30,7 @@ import { CARD_DB, currentLevel, findInstanceAnywhere, findNexus, findSpirit, get
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
 import { destroySpirit, grantedFamilies, vanishNexus } from "./removal"
+import { coresGainedFromVoidHandItems } from "./handFreeSummon"
 import { interruptOtherEffectDrawStreaks } from "./effectDrawStreak"
 import { settleDerived, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation } from "./derivedSettle"
 import { wouldDeplete, soulCoreLeavesField, soulCoreInReserve, moveSoulCore, soulCoreOnInstance, normalReserveOf, normalCoresOn } from "./soulCore"
@@ -590,7 +591,7 @@ export function tryLifeDamageMillGuard(
             const toHand =
                 (effect.keepToHandIfType !== undefined && cardIsType(state, defenderPid, milled, effect.keepToHandIfType, "deck")) ||
                 (effect.keepToHandIfKeyword !== undefined && hasKeyword(cardId, effect.keepToHandIfKeyword))
-            if (toHand && !handGainDenial(state, { pid: defenderPid, from: "deck", cause: "effect" })) {
+            if (toHand && !handGainDenial(state, { pid: defenderPid, from: "deck", cause: "effect", srcColors: instColors(source) })) {
                 player.hand.push(cardId)
                 log(state, `${player.name}はデッキを上から1枚（${milled.name}）破棄し、手札に加えた。`)
                 notifyHandGained(state, defenderPid, 1)
@@ -1165,6 +1166,7 @@ export function countEffectCounter(
         return bofuCount
     }
     if (counter === "opponentTrashCores") return state.players[opp].trashCores
+    if (counter === "opponentTrashCards") return state.players[opp].trashCards.length
     if (counter === "selfSymbols") {
         if (!self) return 0
         // 合体中のブレイヴが発生源のときは、**合体スピリット全体**のシンボル数を数える（合体中は1体として扱う。2026-09-02 ユーザー確認）。
@@ -1197,6 +1199,7 @@ export function countEffectCounter(
     if (counter === "burstEventCount") return 0 // 適用の直前に count へ書き換え済み（withBurstEventCount）。ここへ来るのは宣言に枚数が載らなかった経路だけ
     if (counter === "eventSubjectCost") return 0 // 適用の直前に count へ書き換え済み（withEventSubjectCost）
     if (counter === "lifeReducedThisEvent") return 0 // 適用の直前に count へ書き換え済み（withLifeReducedCount）。ここへ来るのは eventInfo に減少数が載らなかった経路だけ
+    if (counter === "coresGainedThisEvent") return 0 // 適用の直前に count へ書き換え済み（withCoresGainedCount）。ここへ来るのは増加数が載らなかった経路だけ
     if (counter === "blockerCost") {
         const b = state.battle?.blockerInstanceId
         const f = b ? findSpiritAny(state, b) : undefined
@@ -1472,13 +1475,18 @@ export function drawDoubleCostSource(state: GameState, owner: PlayerId, srcType?
 // （2026-08-16 ユーザー確認）。減った側を差し引くと移動が0個になってしまうので引かない。
 type CorePlaces = Record<PlayerId, { reserve: number; life: number; byInstance: Map<string, number> }>
 
-// 監視するカードが1枚も場に無いなら、スナップショット自体を省く（毎アクション走るため）
+// 監視するカードが1枚も場・手札に無いなら、スナップショット自体を省く（毎アクション走るため）
 function hasCorePlacedWatcher(state: GameState): boolean {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
         for (const inst of [...battlers(player), ...player.field.nexuses]) {
             for (const effect of getCard(inst.cardId).effects) {
                 if (effect.kind === "fieldEvent" && (effect.event === "opponentCorePlaced" || effect.event === "coresGainedFromVoid" || effect.event === "lifeCorePlaced")) return true
+            }
+        }
+        for (const cardId of player.hand) {
+            for (const effect of getCard(cardId).effects) {
+                if (effect.kind === "freeSummonFromHand" && effect.event === "coresGainedFromVoid") return true
             }
         }
     }
@@ -1518,6 +1526,7 @@ function fireCorePlacedFromDiff(state: GameState, before: CorePlaces): void {
 // 同じ効果でトラッシュ等へ減らすと純増が相殺されて数え漏れる（簡略化）。増えた置き場所が純増より多いときは後ろから削る
 function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
     const src = state.currentEffectSource
+    const entries: { pid: PlayerId; gained: number; lifeUp: number; places: NonNullable<GameState["lastCoresGained"]>["places"]; info: Record<string, unknown> }[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
         const prev = before[pid]
@@ -1542,6 +1551,12 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
             ...(src?.instanceId !== undefined ? { sourceInstanceId: src.instanceId } : {}),
         }
         const gained = totalAfter - totalBefore
+        entries.push({ pid, gained, lifeUp, places, info })
+    }
+    const totalGained = entries.reduce((sum, e) => sum + Math.max(0, e.gained), 0)
+    const handTargetPid = src !== undefined && totalGained > 0 ? opponentOf(src.pid) : undefined
+    let handDelivered = false
+    for (const { pid, gained, lifeUp, places, info } of entries) {
         if (gained > 0) {
             let excess = places.reduce((a, p) => a + p.n, 0) - gained
             for (let i = places.length - 1; i >= 0 && excess > 0; i--) {
@@ -1550,7 +1565,11 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
                 excess -= cut
             }
             state.lastCoresGained = { gainerPid: pid, places: places.filter((p) => p.n > 0) }
-            for (const w of ["p1", "p2"] as PlayerId[]) fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, gained, info)
+            for (const w of ["p1", "p2"] as PlayerId[]) {
+                const extra = !handDelivered && w === handTargetPid ? coresGainedFromVoidHandItems(state, w, totalGained) : undefined
+                if (extra !== undefined) handDelivered = true
+                fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, gained, info, undefined, extra)
+            }
         }
         if (lifeUp > 0) for (const w of ["p1", "p2"] as PlayerId[]) fireFieldEventTriggers(state, w, "lifeCorePlaced", undefined, undefined, undefined, lifeUp, info)
     }

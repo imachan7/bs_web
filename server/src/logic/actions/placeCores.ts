@@ -193,6 +193,11 @@ export function placeCoresPoolCandidates(
 // （選んだ体数が targets を超えない範囲なら、先に指定した場合と同じ結果）。非対話は先に選んだ個体から順
 function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
+    const blocked = coreGainBlocked(state, action.from, gainTo(action.to), ctx.srcColors)
+    if (blocked) {
+        log(state, `${sourceName}：${blocked}ため発動しなかった。`)
+        return
+    }
     const available = availableFromSource(state, owner, action.from, self, ctx.srcType)
     // countCounter（「〜1個につき」）は配り始める時点で数える（BS33-029-2。配る途中で置いたコアは数え直さない）
     const wanted = action.countCounter !== undefined && action.count !== "all"
@@ -291,7 +296,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         return
     }
 
-    const blocked = coreGainBlocked(state, action.from, gainTo(action.to))
+    const blocked = coreGainBlocked(state, action.from, gainTo(action.to), ctx.srcColors)
     if (blocked) {
         log(state, `${sourceName}：${blocked}ため発動しなかった。`)
         return
