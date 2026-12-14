@@ -5,12 +5,15 @@
 import { targetableSpirits } from "../targeting"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import type { CardInstance, GameState, PlayerId, TimedRecord } from "../../type"
-import { createInstance, findInstanceAnywhere, getCard, log } from "../GameState"
+import { createInstance, currentLevel, findInstanceAnywhere, getCard, log } from "../GameState"
+import { effectSources } from "../../../../shared/rules/level"
+import { entryActive } from "../../../../shared/rules/effectStop"
+import { noteCoverage } from "../../../../shared/coverage"
 import { recordTimed, requestChoice, resolveAction } from "../EffectModules"
 import { destroySpirit } from "../removal"
 import { wouldDeplete } from "../soulCore"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
-import { removeFromField } from "../leaveField"
+import { leaveField, removeFromField } from "../leaveField"
 import { isTokenCard } from "../../../../shared/cardDb"
 import { canBunshinFromVoid } from "../../../../shared/rules/activation"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
@@ -173,6 +176,63 @@ const bunshinSeparateHandler: ActionHandler<"bunshinSeparate"> = (ctx, action) =
     separateStackedBunshin(ctx.state, pid, host)
 }
 
-const handlers = { bunshin: bunshinHandler, bunshinStack: bunshinStackHandler, bunshinSeparate: bunshinSeparateHandler } satisfies Partial<ActionRegistry>
+// globalConstraint "ownDestroyedBunshinToHand"。発生源は破壊された分身の持ち主のフィールドにあり、
+// Lv・条件（[ソウルコア]が置かれている間など）は entryActive が見る。
+// 戻り値は有効な発生源の個体（手札が増えた出来事の原因として運ぶため）。無ければ undefined
+export function destroyedBunshinGoesToHand(state: GameState, ownerPid: PlayerId): CardInstance | undefined {
+    for (const source of effectSources(state, ownerPid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "ownDestroyedBunshinToHand") continue
+            if (!entryActive(state, ownerPid, source, effect, level)) continue
+            if (effect.phase !== undefined && state.phase !== effect.phase) continue
+            if (effect.turn === "own" && ownerPid !== state.turnPlayer) continue
+            if (effect.turn === "opponent" && ownerPid === state.turnPlayer) continue
+            noteCoverage(effect, "globalConstraint")
+            return source
+        }
+    }
+    return undefined
+}
+
+// 自分の分身スピリット1体を表にする（BS33-076。2026-12-14 ユーザー確認）：
+// 表にした時点で個体は場を離れてコア（[ソウルコア]含む）はリザーブに戻り、
+// スピリットカードなら通常の無償召喚と同じく維持コアを選んで回復状態で召喚され、他種別は破棄する。
+// 召喚は公開ゾーン経由（revealApplyOne）の既存経路を使う。表にすること自体が公開なので相手にも見えてよい。
+// ただし召喚元はデッキではない（フィールドの分身を表にした）ので summonedFrom:"field" を明示し、
+// selfSummonedFrom:"deck"（デッキからオープンして召喚されていたら）が誤って成り立たないようにする
+const flipBunshinHandler: ActionHandler<"flipBunshin"> = (ctx, action) => {
+    const { state, owner, self, sourceName, targetInstanceId } = ctx
+    const player = state.players[owner]
+    const candidates = targetableSpirits(state, owner, (sp) => sp.bunshinOf !== undefined)
+    const pickedId = action.pickedId ?? targetInstanceId
+    let picked = pickedId !== undefined ? candidates.find((s) => s.instanceId === pickedId) : undefined
+    if (picked === undefined) {
+        if (candidates.length === 0) {
+            log(state, `${sourceName}：表にできる自分の分身スピリットがいなかった。`)
+            return
+        }
+        if (state.interactiveTargets && candidates.length >= 2) {
+            requestChoice(state, owner, `${sourceName}：表にする自分の分身スピリットを選んでください`, candidates.map((s) => s.instanceId), false, action, self)
+            return
+        }
+        picked = candidates[0]!
+    }
+    const original = picked.bunshinOf!
+    const card = getCard(original)
+    leaveField(state, owner, picked)
+    log(state, `${sourceName}：${player.name}は分身スピリットを表にした（${card.name}）。`)
+    if (card.type !== "spirit") {
+        player.trashCards.push(original)
+        log(state, `${sourceName}：${card.name}はスピリットカードではないため破棄された。`)
+        return
+    }
+    // 別の公開が進行中でも公開ゾーンを上書きせず末尾へ積む（revealApplyOne の fromRevealed は末尾から抜く）
+    if (state.revealedCards) state.revealedCards.cardIds.push(original)
+    else state.revealedCards = { pid: owner, cardIds: [original] }
+    ctx.resolve({ type: "revealApplyOne", cardId: original, srcPid: owner, fromRevealed: true, dest: "summon", summonedFrom: "field" })
+}
+
+const handlers = { bunshin: bunshinHandler, bunshinStack: bunshinStackHandler, bunshinSeparate: bunshinSeparateHandler, flipBunshin: flipBunshinHandler } satisfies Partial<ActionRegistry>
 
 export default handlers

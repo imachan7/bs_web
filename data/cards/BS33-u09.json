@@ -1,0 +1,511 @@
+[
+  {
+    "cardId": "BS33-026",
+    "name": "忠臣ユキノジョウ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "家臣",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\n系統：「主君」/「家臣」/「剣獣」を持つ自分のスピリット/アルティメットすべてのコアの数は、相手によって3個以下にならない。\nLv2『このスピリットのバトル時』\n相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS33-026-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "coresProtected",
+          "side": "own",
+          "by": "opponent",
+          "causes": [
+            "effect"
+          ],
+          "leaveAtLeast": 4,
+          "filter": {
+            "family": [
+              "主君",
+              "家臣",
+              "剣獣"
+            ],
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS33-026-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-027",
+    "name": "忠臣ヒグマル",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "家臣",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS33-028",
+    "name": "鎧風魔ヨロイズモ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2【分身：2】『このスピリットの召喚時』\n自分のデッキの上から2枚までを裏向きで自分のフィールドに置き、自分のリザーブのコア1個以上を置くことで、ゲーム終了時まで、そのカードを“コスト0/系統：「分身」/<1>Lv1/BP3000/[緑]”の緑の分身スピリットにする。\n(分身スピリットは、合体/煌臨できず、手札/デッキに戻るとき破棄される)\nLv2\nこのスピリットに[ソウルコア]が置かれている間、破壊された自分の分身スピリットすべてを手札に加える。",
+    "effects": [
+      {
+        "id": "BS33-028-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "keyword": "bunshin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "bunshin",
+          "max": 2
+        }
+      },
+      {
+        "id": "BS33-028-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "constraint": {
+          "type": "ownDestroyedBunshinToHand"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-030",
+    "name": "風魔上忍ケツアール",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\nこのスピリットカードをコストを支払わずに召喚する。\nLv1･Lv2【分身：4】『このスピリットの召喚時』\n自分のデッキの上から4枚までを裏向きで自分のフィールドに置き、自分のリザーブのコア1個以上を置くことで、ゲーム終了時まで、そのカードを“コスト0/系統：「分身」/<1>Lv1/BP3000/[緑]”の緑の分身スピリットにする。\n(分身スピリットは合体できず、手札/デッキに戻るとき破棄される)",
+    "effects": [
+      {
+        "id": "BS33-030-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "BS33-030-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "keyword": "bunshin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "bunshin",
+          "max": 4
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-064",
+    "name": "No.12 サウザンドリーフ",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ開始時』\n自分のデッキの上から2枚のカードの内容を見ることができる。\nそのカードを好きなだけ自分のデッキの下に置くことができる。残ったカードは好きな順番でデッキの上に戻す。\nLv2『自分のエンドステップ』\n自分のフィールドにソウルコアがあるとき、自分のトラッシュにある、カード名に「術」と入っているマジックカードすべてを手札に戻す。",
+    "effects": [
+      {
+        "id": "BS33-064-e1",
+        "kind": "step",
+        "step": "main",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "peekOwnDeckTop",
+          "count": 2
+        }
+      },
+      {
+        "id": "BS33-064-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "field"
+          }
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": "all",
+          "dest": "hand",
+          "pick": {
+            "cardType": "magic",
+            "nameIncludes": "術"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-065",
+    "name": "手裏剣大地",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green",
+      "green"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\nボイドからコア1個を自分のリザーブに置く。\nこの効果発揮後、このネクサスカードをコストを支払わずに配置する。\nLv1･Lv2『このネクサスの配置時』\n相手のスピリット2体を疲労させる。\nLv2『自分のエンドステップ』\n自分のスピリット2体を回復させる。",
+    "effects": [
+      {
+        "id": "BS33-065-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "reserve",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "deployNexus",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS33-065-e2",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 2
+        }
+      },
+      {
+        "id": "BS33-065-e3",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "refresh",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-076",
+    "name": "口寄之術",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 1,
+    "reduction": [],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n自分の分身スピリット1体を表にする。\nそのカードがスピリットカードのとき、コストを支払わずに召喚する。\n他のカードのときは破棄する。",
+    "effects": [
+      {
+        "id": "BS33-076-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "flipBunshin"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-077",
+    "name": "獣牙旋風刃",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体を疲労させる。\nコストの支払いに[ソウルコア]を使用していたら、さらに、このターンの間、系統：「主君」/「家臣」を持つ自分のスピリット1体は、アタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS33-077-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "simultaneous",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "grantTrigger",
+                    "trigger": "onLifeDealt",
+                    "action": {
+                      "type": "lifeCrush",
+                      "count": 1
+                    }
+                  }
+                ],
+                "duration": "turn",
+                "side": "own",
+                "count": 1,
+                "filter": {
+                  "family": [
+                    "主君",
+                    "家臣"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

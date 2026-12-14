@@ -77,6 +77,7 @@ export type EffectAction =
  | { type: "ikkidachi"; then: EffectAction; choosing?: true; chosenIds?: string[]; picked?: PickedTargets } // 一騎打（keywords/ikkidachi.ts）。相手が指定する相手のスピリット1体と self のBPを比べ、同じか低い方を破壊する。相手のスピリットだけを破壊したとき then を破壊の列で解決する。choosing 等は指定の選択から戻る再入用（pickTargets）
  | { type: "bunshinStack"; hostInstanceId?: string; pickedId?: string } // バトル中の自分の分身スピリット（self）に、回復状態の別の自分の分身スピリット1体を上に重ねる（BS25-023。keywords/bunshin.ts）。hostInstanceId／pickedId は選択から戻る再入用
  | { type: "bunshinSeparate"; hostInstanceId: string } // 上に重ねた分身スピリットを疲労状態で分離する（BS25-023。バトル終了時の予約から）
+ | { type: "flipBunshin"; pickedId?: string } // 自分の分身1体を表にし、スピリットなら無償召喚・他種別は破棄（BS33-076。keywords/bunshin.ts）
  | { type: "spawnToken"; token: string; count: number; upTo?: true } // 召喚ではない（actions/token.ts）。upTo＝「N体まで」
  | { type: "moveSoulCore"; asPayment?: true; from?: "reserve" | "trash" | "self" | "field"; fromFilter?: TargetFilter; to: "reserve" | "trash" | "instance" | "removed"; target?: "self" | "one"; filter?: TargetFilter } // [ソウルコア]を移す（部品 D）。from 省略＝どこにあっても（self＝発生源自身の上、field＝場の個体の上）。fromFilter は移し元の個体の絞り込み（kinds 未指定はスピリットのみ）。to:"removed" はゲームからの除外（ソウルドライブ。除外したソウルコアは再使用できない）。to:"instance" は自分のスピリット・ネクサス1体（target:"self"＝発生源自身、省略時は filter に合う自分の個体1体）。pay の cost に書ける（「コア2個か、ソウルコア1個」は chooseOne で並べる）。asPayment は内部用（pay が cost 側に付ける。支払いでトラッシュへ送るときは soulCorePlaced を出さない）
  | { type: "placeUnderSelf"; from: "hand" | "deck"; upTo: number; count?: number; declared?: "match" } // 自分の手札をupTo枚、発生源のスピリットの下に裏向きで置く（BS19-X02）。対話・非対話とも手札末尾から置けるだけ置く（決定的簡略化）。from:"deck" は山札の上からupTo枚（BS23-018）。count／declared は declare{what:"count"} で選んだ枚数（0〜upTo。BS25-069-1）
@@ -135,6 +136,7 @@ export type EffectAction =
  | { type: "peekOpponentBurst" } // 効果の持ち主だけが見る（盤面は変わらない）。PlayerState.peekedOpponentBurstCardId に控える。バーストが無ければ不発
  | { type: "peekOpponentHand" } // 相手の手札1枚を**内容を見ないで選び**（ランダム。SEMANTICS_AUDIT.md §3.14）、その内容だけを見る。PlayerState.peekedOpponentCardIds に積み、持ち主の PlayerView にだけ返す
 | { type: "peekOpponentDeckTop" } // 相手のデッキの1番上の内容だけを見る（盤面は変わらない。BS26-021）。PlayerState.peekedOpponentDeckTop に控え、持ち主の PlayerView にだけ返す
+ | { type: "peekOwnDeckTop"; count: number; stage?: "bottom" | "top"; bottom?: number[] } // 自分のデッキ上を自分だけが見て下／上へ振り分ける（BS33-064。Q22701。位置だけ運ぶ）
  // all＝countを無視し、各自の手札すべて（枚数は各自バラバラ。count自体は0を置く）
  // countCounter指定時はcountを無視し、EffectCounterの値を破棄枚数として使う（0ならログのみ）
  | { type: "renjin" } // 【連刃】（BS31-X01-3 の pay の then）：このバトルに2体ブロックの義務を立てる（BattleState.renjin）。指定アタックと競合したら後から発揮した方が残る（Q943）
