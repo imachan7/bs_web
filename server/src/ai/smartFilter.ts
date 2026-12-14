@@ -99,6 +99,7 @@ const DYNAMIC_FILTER_KEYS = new Set([
     "maxCostPerOwn",
     "sameCostAsLastTarget",
     "maxBpOfPaidDestination",
+    "maxCostOfPaidSource",
     "paidDestination",
     "maxBpOfInstance",
     "maxLv1BpOfLastTarget",

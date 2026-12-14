@@ -251,7 +251,9 @@ export function removeCoresToVoid(
 export function coreFloorFor(state: GameState, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId): number {
     // トークンのスピリットも守る対象（「ソーディッシュ」）。ほかの下限は従来どおりカード種別が spirit のものだけ
     if (leavesNothingBehind(inst)) return coreFloorOwnNamedFor(state, inst, ownerPid, actorPid)
-    if (getCard(inst.cardId).type !== "spirit") return 0
+    const cardType = getCard(inst.cardId).type
+    if (cardType === "ultimate") return coreFloorByCostFor(state, inst, ownerPid, actorPid)
+    if (cardType !== "spirit") return 0
     return Math.max(coreFloorByCostFor(state, inst, ownerPid, actorPid), coreFloorBlockingKeywordFor(state, inst), coreFloorOwnNamedFor(state, inst, ownerPid, actorPid))
 }
 
@@ -293,12 +295,15 @@ function coreFloorBlockingKeywordFor(state: GameState, inst: CardInstance): numb
 
 function coreFloorByCostFor(state: GameState, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId): number {
     // ownOnly は発生源の持ち主のスピリットだけを守るので、どちらの発生源から来た制約かを見る必要がある
+    const isUltimate = getCard(inst.cardId).type === "ultimate"
+    let floor = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(state, pid)) {
             const level = currentLevel(source).level
             for (const effect of getCard(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "coreFloorByCost") continue
+                if (isUltimate && !effect.constraint.filter?.kinds?.includes("ultimate")) continue
                 if (!entryActive(state, pid, source, effect, level)) continue
                 if (effect.phase !== undefined && state.phase !== effect.phase) continue
                 if (effect.turn === "own" && pid !== state.turnPlayer) continue
@@ -309,11 +314,11 @@ function coreFloorByCostFor(state: GameState, inst: CardInstance, ownerPid?: Pla
                 if (!matchesTarget(state, ownerPid ?? pid, inst, effect.constraint.filter, source.instanceId)) continue
                 // 「Lv1コスト」＝**Lv1に必要なコア数**（レベル表の「Lv1コスト：1」。2026-08-14 ユーザー確認）。以前はカードの召喚コストとして実装していた
                 noteCoverage(effect, "globalConstraint")
-                return effect.constraint.floor ?? instMinLevelCores(inst)
+                floor = Math.max(floor, effect.constraint.floor ?? instMinLevelCores(inst))
             }
         }
     }
-    return 0
+    return floor
 }
 
 // 効果でスピリットからリザーブへ置かれるコアの追加数（coreReturnBonus）。
