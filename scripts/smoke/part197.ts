@@ -291,6 +291,12 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             if (JSON.stringify(entry["action"] ?? {}).includes('"type":"placeCores"') && JSON.stringify(entry["action"] ?? {}).includes('"from":"trash"')) {
                 s.players.p1.trashCores = Math.max(s.players.p1.trashCores, 2)
             }
+            // action 内の count:"opponentTrashCards"（BS33-XX02-2）は、必要な枚数だけ相手トラッシュにカードを置く
+            const oppTrashMatch = JSON.stringify(entry["action"] ?? {}).match(/"count":"opponentTrashCards"[^}]*"atLeast":(\d+)/)
+            if (oppTrashMatch) {
+                const need = Number(oppTrashMatch[1])
+                while (s.players.p2.trashCards.length < need) s.players.p2.trashCards.push(foe.cardId)
+            }
             // 「回復する」効果は発生源が疲労していないと盤面が動かない（BSC16-021-3）
             if (sourceInst && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) sourceInst.isRested = true
             // ソウルコアの置き先そのものを回復させる形（paidDestination。BS32-067-2）は、
@@ -384,7 +390,9 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // 「相手によって破壊された」材料が無いと発火しない。直接発火の場面でもその材料を渡す
             const destroyCause = (entry["byOpponentOnly"] === true || entry["byOpponentEffectOnly"] === true || entry["byOpponentSpiritEffectOnly"] === true)
                 ? { byOpponentEffect: true, bySpiritEffect: true }
-                : undefined
+                : entry["byOpponentVanishOnly"] === true
+                  ? { vanishedByOpponent: true }
+                  : undefined
             // ownLifeDamaged／ownLifeLost は減ったライフの数を渡す（draw countCounter:"lifeReducedThisEvent" と
             // condition lifeReducedAtLeast が読む。BS24-090・BSC19-042-2・BS31-089-1）
             // opponentSpiritBpReachedZero は原因（発生源自身の効果）と「ターンで初めて」の材料を渡す（BSC16-029-2）

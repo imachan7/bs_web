@@ -283,10 +283,10 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             returnAllTargetsToHand(ctx, { side: action.anySide ? "both" : "opponent", ...(action.filter ? { filter: action.filter } : {}) }, action)
             return
         }
-        // BS15共通器：globalConstraint "noHandGainByEffect" が効いている間は、バウンス効果自体が
-        // 発揮されない＝戻すはずのスピリットは場に残る（お互い。BS15-052天蒼元帥チョウハッカイ）
-        if (hasGlobalConstraint(state, "noHandGainByEffect")) {
-            log(state, `${sourceName}：効果によって手札が増やせないため発動しなかった。`)
+        // 効果による手札増禁止がフィールドからの手札戻しに掛かるなら発揮しない（BS15-052）
+        const bounceDenied = handGainDenial(state, { pid: opp, from: "field", cause: "effect", srcColors: ctx.srcColors })
+        if (bounceDenied) {
+            log(state, `${sourceName}：${bounceDenied}ため発動しなかった。`)
             return
         }
         if (action.costBudget !== undefined || action.budget !== undefined) {
@@ -668,9 +668,9 @@ function returnAllTargetsToHand(
     source: Extract<EffectAction, { type: "return"; to: "hand" }>,
 ): void {
     const { state, opp, self, sourceName, srcType } = ctx
-        // 1体版と同じく、手札を増やせない間は発揮しない（全員が場に残る。2026-09-24 ユーザー確認）
-        if (hasGlobalConstraint(state, "noHandGainByEffect")) {
-            log(state, `${sourceName}：効果によって手札が増やせないため発動しなかった。`)
+        const bounceDenied = handGainDenial(state, { pid: opp, from: "field", cause: "effect", srcColors: ctx.srcColors })
+        if (bounceDenied) {
+            log(state, `${sourceName}：${bounceDenied}ため発動しなかった。`)
             return
         }
         // filter指定時はさらにTargetFilterの軸で絞り込む（既存costFilterは残す。BS06鎧神機ヴァルハランスLv3＝BP4000以下）
@@ -1067,7 +1067,7 @@ function returnDestroyedGroupToHand(ctx: ActionCtx, action: HandReturn): void {
     // デッキの下へ振り替わる分が2体以上なら、移す前に効果の使用者へ順番を聞く
     // （確認の後。orderedIds に選んだ順を積んで再入する。手札を増やせないときは戻す効果自体が
     // 発揮しないので聞かない。Q5341）
-    const redirectedIds = handGainDenial(state, { pid: owner, from: "field", cause: "effect" })
+    const redirectedIds = handGainDenial(state, { pid: owner, from: "field", cause: "effect", srcColors: ctx.srcColors })
         ? []
         : candidates.filter((inst) => bounceRedirectToDeckBottom(state, owner, inst)).map((inst) => inst.instanceId)
     let sequence = candidates.map((inst) => inst.instanceId)
@@ -1112,7 +1112,7 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
         if (!self) return
         const player = state.players[owner]
         const blocked = (from: "field" | "trash"): boolean => {
-            if (!handGainDenial(state, { pid: owner, from, cause: "effect" })) return false
+            if (!handGainDenial(state, { pid: owner, from, cause: "effect", srcColors: ctx.srcColors })) return false
             log(state, `${sourceName}：手札に加えられないため発動しなかった。`)
             return true
         }
