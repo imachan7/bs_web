@@ -509,7 +509,7 @@ export function scoreTacticalMove(
 
         const lvCores = isDirectBrave ? 0 : (lvDef?.cores ?? 1)
         const totalPool = spendablePoolCores(view, me)
-        const effCost = effectiveCost(view, me, card, false, [], false, fromHand)
+        const effCost = effectiveCost(view, me, card, false, [], false, fromHand, false, undefined, undefined, false, false, action.millDeckCount ?? 0)
         const remCores = totalPool - (effCost + lvCores)
 
         if (fromHand && !isDirectBrave) {

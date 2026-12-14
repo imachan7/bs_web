@@ -2378,6 +2378,10 @@ button:active {
 #choice-options .pay-sub-nav > button { flex: 1 1 0; min-width: 0; }
 #choice-options .pay-tools { display: flex; flex-direction: row; gap: 6px; }
 #choice-options .pay-tools > button { flex: 1 1 0; min-width: 0; }
+#choice-options .pay-mill-deck { display: flex; flex-direction: column; gap: 4px; }
+#choice-options .pay-mill-label { font-size: 12px; color: #cbd5e1; }
+#choice-options .pay-mill-row { display: flex; flex-direction: row; gap: 6px; width: 100%; }
+#choice-options .pay-mill-row > button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 4px 2px; font-size: 12px; }
 #choice-options .pay-sheet button.selected { border-color: #7fd1ff; box-shadow: 0 0 0 1px #7fd1ff inset; }
 #my-info [data-reserve="self"] { position: relative; }
 #mat-reserve-self.pay-source-active,

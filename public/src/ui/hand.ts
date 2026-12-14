@@ -2,7 +2,7 @@
 import { handToggleTarget, markSelected } from "../handToggleChoice"
 import type { GameView } from "../../../server/src/type"
 import { CARD_TYPE_LABELS, COLOR_LABELS } from "../../../data/constants"
-import { effectiveCost, hasMagicRestriction, ownFieldSymbolColors } from "../../../shared/cost"
+import { effectiveCost, hasMagicRestriction, ownFieldSymbolColors, selfMillDeckSpec } from "../../../shared/cost"
 import { attachCardArt } from "../cardArt"
 import { ownHandKeyword, zoneSpiritEffectsDisabled, hasHandKeywordGrant, flashSummonFromHandNow, hasKeyword, burstSetCoresRequired, timedFlashLocked, timedMagicLocked, magicColorBanned, isFlashLockedFor, handCardBanned, onlyUsableDenial, magicUseWindowDenial, isMagicCard, magicEffectsOf } from "../../../shared/rules"
 import { handBurstEffectDenial } from "../../../shared/handBurstEffect"
@@ -113,6 +113,11 @@ export function handCardEl(
                 magicUseWindowDenial(view, view.you, cardId, "flash") !== null)
 
         const fieldCores = payableFieldCores(view, cardId)
+        // F12（BS33-019-1）：デッキ破棄でコストが下がるカードは最大破棄時のコストで召喚可否を見る
+        const millSpec = m.type === "spirit" || m.type === "brave" || m.type === "ultimate" ? selfMillDeckSpec(view, view.you, m) : null
+        const maxMill = millSpec ? Math.min(millSpec.maxCount, view.players[view.you].deckCount) : 0
+        const minCostWithMill = maxMill > 0 ? effectiveCost(view, view.you, m, false, [], false, isHand, false, undefined, undefined, false, false, maxMill) : cost
+        const minNeedWithMill = minCostWithMill + minLevelCores(m)
         const summonTimingValid =
             myMainFree ||
             (inFlash && !flashLocked && (flashSummonable || resshinsokuReady))
@@ -122,8 +127,8 @@ export function handCardEl(
             !(isHand && view.summonConditionUnmet?.includes(cardId)) &&
             onlyUsableDenial(view, view.you, cardId) === null &&
             summonTimingValid
-        const summonUsable = summonStateOk && (resshinsokuReady || reserve >= need)
-        const summonUsableField = summonStateOk && !summonUsable && (reserve + fieldCores >= need)
+        const summonUsable = summonStateOk && (resshinsokuReady || reserve >= minNeedWithMill)
+        const summonUsableField = summonStateOk && !summonUsable && (reserve + fieldCores >= minNeedWithMill)
 
         const magicTimingValid =
             isMagic &&
@@ -145,6 +150,7 @@ export function handCardEl(
         const magicOnlyView = m.type === "magic" || (!summonStateOk && magicStateOk)
         const dispCost = magicOnlyView ? magicCost : cost
         const dispNeed = magicOnlyView ? magicCost : need
+        const dispMinNeed = magicOnlyView ? magicCost : minNeedWithMill
 
         let targetable = false
         let activeIndex = index
@@ -172,10 +178,11 @@ export function handCardEl(
                 el.dataset.payInfo = dispCost < m.cost ? `コスト 0（軽減後・元 ${m.cost}）` : "コスト 0"
             } else {
                 const lvPart = minLv && minLv.cores > 0 && !magicOnlyView ? `＋Lv${minLv.level}の${minLv.cores}` : ""
-                const fromField = Math.max(0, dispNeed - reserve)
+                const fromField = Math.max(0, dispMinNeed - reserve)
                 // 場のコアは、リザーブで足りないときだけ出す（足りるときに場の合計を出しても見比べに要らない）
-                const fieldPart = reserve >= dispNeed ? "" : usableField ? ` → 場から${fromField}` : `・場 ${fieldCores}`
-                el.dataset.payInfo = `必要 ${dispNeed}（コスト${dispCost}${lvPart}）／ リザーブ ${reserve}${fieldPart}`
+                const fieldPart = reserve >= dispMinNeed ? "" : usableField ? ` → 場から${fromField}` : `・場 ${fieldCores}`
+                const millPart = !magicOnlyView && maxMill > 0 && minCostWithMill < cost ? `（破棄で最大コスト${minCostWithMill}）` : ""
+                el.dataset.payInfo = `必要 ${dispNeed}（コスト${dispCost}${lvPart}）${millPart}／ リザーブ ${reserve}${fieldPart}`
             }
         }
         if (usable) el.classList.add("usable", "clickable")
@@ -189,7 +196,7 @@ export function handCardEl(
         else {
             el.classList.add("unusable")
             // 出せる場面なのにコアだけが足りないときは、欄の「召喚」を押せない形で残して足りない数を出す（コストと Lv1 の維持コアの合計で見る。2026-11-25 ユーザー指摘）
-            if (isUsableState) el.dataset.short = String(dispNeed - reserve - fieldCores)
+            if (isUsableState) el.dataset.short = String(dispMinNeed - reserve - fieldCores)
         }
 
         if (targetable) {

@@ -29,7 +29,7 @@ import { cardIsType, effectSourceTypeMatches, instLevels, battlers, fieldCandida
 import { CARD_DB, currentLevel, findInstanceAnywhere, findNexus, findSpirit, getCard, log, instMinLevelCores, noteMissedPayAsk, opponentOf, suspend, findBattler } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
-import { destroySpirit, vanishNexus } from "./removal"
+import { destroySpirit, grantedFamilies, vanishNexus } from "./removal"
 import { coresGainedFromVoidHandItems } from "./handFreeSummon"
 import { interruptOtherEffectDrawStreaks } from "./effectDrawStreak"
 import { settleDerived, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation } from "./derivedSettle"
@@ -591,7 +591,7 @@ export function tryLifeDamageMillGuard(
             const toHand =
                 (effect.keepToHandIfType !== undefined && cardIsType(state, defenderPid, milled, effect.keepToHandIfType, "deck")) ||
                 (effect.keepToHandIfKeyword !== undefined && hasKeyword(cardId, effect.keepToHandIfKeyword))
-            if (toHand && !handGainDenial(state, { pid: defenderPid, from: "deck", cause: "effect" })) {
+            if (toHand && !handGainDenial(state, { pid: defenderPid, from: "deck", cause: "effect", srcColors: instColors(source) })) {
                 player.hand.push(cardId)
                 log(state, `${player.name}はデッキを上から1枚（${milled.name}）破棄し、手札に加えた。`)
                 notifyHandGained(state, defenderPid, 1)
@@ -1166,6 +1166,7 @@ export function countEffectCounter(
         return bofuCount
     }
     if (counter === "opponentTrashCores") return state.players[opp].trashCores
+    if (counter === "opponentTrashCards") return state.players[opp].trashCards.length
     if (counter === "selfSymbols") {
         if (!self) return 0
         // 合体中のブレイヴが発生源のときは、**合体スピリット全体**のシンボル数を数える（合体中は1体として扱う。2026-09-02 ユーザー確認）。
@@ -1640,6 +1641,7 @@ export function resolveAction(
             : state.currentEffectSource?.pid === owner && state.currentEffectSource.cardId === srcCardId
               ? state.currentEffectSource.extraSourceTypes
               : undefined
+    const srcFamilies = self ? grantedFamilies(state, owner, self) : srcCardId !== undefined ? getCard(srcCardId).family : undefined
     const destroyContext: DestroyContext = {
         effectId,
         sourcePid: owner,
@@ -1650,6 +1652,7 @@ export function resolveAction(
         // 発生源インスタンス（「その効果を発揮したスピリット」を対象にする軸用）
         ...(srcInstanceId !== undefined ? { sourceInstanceId: srcInstanceId } : {}),
         ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}),
+        ...(srcFamilies !== undefined ? { sourceFamilies: srcFamilies } : {}),
     }
 
     // アクション本体は actions/ のドメイン別モジュール。ACTION_HANDLERS は全 EffectAction.type を網羅する型なので、書き漏れはコンパイル時に検出される

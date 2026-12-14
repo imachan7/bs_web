@@ -622,6 +622,7 @@ function collectDestroyTriggers(
         ...(ownEffect?.sourceType !== undefined ? { ownEffectSourceType: ownEffect.sourceType } : {}),
         ...(ownEffect?.extraSourceTypes !== undefined ? { ownEffectExtraSourceTypes: ownEffect.extraSourceTypes } : {}),
         ...(ownEffect?.sourceCardId !== undefined ? { ownEffectSourceCardId: ownEffect.sourceCardId } : {}),
+        ...(ownEffect?.sourceFamilies !== undefined ? { ownEffectSourceFamilies: ownEffect.sourceFamilies } : {}),
         ...(ownEffect?.sourceInstanceId !== undefined ? { ownEffectSourceInstanceId: ownEffect.sourceInstanceId } : {}),
         ...(state.destroyGroup ? { destroyedGroupIds: [...state.destroyGroup.memberIds] } : {}),
         families,
@@ -1414,7 +1415,7 @@ export function applyDestroyBatchAfter(
         const self = findInstanceAnywhere(state, after.selfInstanceId)
         if (self) {
             const name = getCard(self.cardId).name
-            const { placed, fromLife } = takeVoidOrLifeCores(state, ownerPid, self, getCard(self.cardId).type, "field", destroyed, name)
+            const { placed, fromLife } = takeVoidOrLifeCores(state, ownerPid, self, getCard(self.cardId).type, "field", destroyed, name, instColors(self))
             if (placed <= 0) return
             placeCoresOnSpirit(state, self, placed, ownerPid)
             log(state, `${name}は、破壊した${destroyed}体につき${fromLife ? "ライフ" : "ボイド"}からコア${placed}個を自身の上に置いた。`)

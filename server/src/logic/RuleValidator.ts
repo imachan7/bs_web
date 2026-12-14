@@ -32,7 +32,7 @@ import {
 import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreToll, blockSelfCoreToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
-import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, handCardBanned, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, handCardBanned, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
 import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
@@ -49,6 +49,7 @@ import {
     hasMagicColorBan,
     hasMagicRestriction,
     ownFieldSymbolColors,
+    selfMillDeckSpec,
     soulCorePaymentError,
     summonSurcharge,
 } from "../../../shared/cost"
@@ -216,6 +217,7 @@ export function validateSummon(
     // 手元から「手札にあるときと同様に」召喚する（手札へ一時的に移して検証する）。手札に限った使用禁止は掛からない（Q2592 と同じ考え方。#528）
     fromTegamoto?: boolean,
     cores?: number,
+    millDeckCount?: number,
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -351,13 +353,20 @@ export function validateSummon(
         payOff = summonPayOffOptions(state, pid, cardId).find((o) => o.targetInstanceId === payOffInstanceId)
         if (payOff === undefined) return "指定した個体を破壊して召喚コストを払うことはできません"
     }
+    if (millDeckCount !== undefined && millDeckCount !== 0) {
+        const millSpec = selfMillDeckSpec(state, pid, card)
+        if (!millSpec) return "このカードはデッキ破棄でコストを下げられません"
+        if (!Number.isInteger(millDeckCount) || millDeckCount < 0 || millDeckCount > millSpec.maxCount) return `デッキから破棄できる枚数は${millSpec.maxCount}枚までです`
+        if (deckMillBlockedByRule(state, pid, false)) return "効果によりデッキを破棄できません"
+        if (millDeckCount > player.deck.length) return "デッキの残り枚数が足りません"
+    }
     const costBeforeAssist = sokuFree
         ? 0
         : altSummon !== null
           ? summonSurcharge(state, pid, card)
           : payOff !== undefined
             ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
-            : effectiveCost(state, pid, card, false, exReductionSymbols)
+            : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, undefined, undefined, undefined, false, millDeckCount ?? 0)
     if (exactAssistDiscount > 0 && shinsokuDiscount > costBeforeAssist) {
         return "支払うコストを超える数のネクサスは疲労させられません"
     }
@@ -370,7 +379,7 @@ export function validateSummon(
     // kind:"summonNeedsCost"：肩代わり（ネクサスの疲労）は払ったものとして数えるが、軽減で0になるコスト・無償化は払ったことにならない
     const needsCost = card.effects.find((e) => e.kind === "summonNeedsCost")
     if (needsCost) {
-        const printedPaid = altSummon !== null ? summonSurcharge(state, pid, card) : effectiveCost(state, pid, card, false, exReductionSymbols)
+        const printedPaid = altSummon !== null ? summonSurcharge(state, pid, card) : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, undefined, undefined, undefined, false, millDeckCount ?? 0)
         if (sokuFree || printedPaid <= 0) {
             noteCoverage(needsCost, "summonNeedsCost")
             return "1コスト以上支払わなければ召喚できません"

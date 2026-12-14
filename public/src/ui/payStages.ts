@@ -5,7 +5,7 @@ import type { CardInstance, GameView } from "../../../server/src/type"
 import { battlers, flashSummonFromHandNow, minLevelCores, ownHandKeyword, sokuPayableInstanceIds, summonLevelCostBonus, summonMinCores } from "../../../shared/rules"
 import { master } from "../renderer"
 import type { UiState } from "../renderer"
-import { payableFieldCores, payingCardId, payingSoulCoreError, payingStageFilled, payingStageNeeds, paySourceSplitOf, type PayingState } from "./paying"
+import { payableFieldCores, payingCardId, payingMillDeckCountAffordable, payingMillDeckMax, payingSoulCoreError, payingStageFilled, payingStageNeeds, paySourceSplitOf, type PayingState } from "./paying"
 
 // 本体（main.ts）の状態と操作は起動時に受け取る。ここから main.ts や payInput.ts を読み込むと、
 // renderer 経由でブラウザの無い smoke に通信の初期化まで入って落ちる
@@ -649,6 +649,15 @@ export function onPayStageClick(e: Event): void {
                 pay.useSoulCore = false
             })
             break
+        case "mill": {
+            const count = Number(t.dataset.mill)
+            if (!Number.isInteger(count) || !payingMillDeckCountAffordable(v, pay, count)) return
+            pay.millDeckCount = count
+            const newNeeds = payingStageNeeds(v, pay)
+            const costOver = payingStageFilled(pay, "cost") - newNeeds.cost
+            if (costOver > 0) trimStage(pay, "cost", costOver)
+            break
+        }
     }
     syncPlaceToSources(v, pay)
     updatePayUi(v, pay)
@@ -755,7 +764,8 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
     const costFilled = payingStageFilled(pay, "cost")
     const placeFilled = payingStageFilled(pay, "place")
     const verb = payVerb(v, pay)
-    const hasCostStage = needs.cost > 0
+    const millMax = payingMillDeckMax(v, pay)
+    const hasCostStage = needs.cost > 0 || millMax > 0
     const hasPlaceStage = needs.place > 0
     const mobile = window.innerWidth <= 768
     const open = pay.folded !== true || !mobile
@@ -876,6 +886,22 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         sheet.append(list)
         const note = vanishingNote(v, pay.assigned)
         if (note) sheet.append(div("pay-warn", note))
+
+        // F12（BS33-019-1）：デッキ破棄でコスト軽減（0〜max、召喚できない枚数は選べない：Q5530）
+        if (stage === "cost" && millMax > 0) {
+            const millBox = div("pay-mill-deck")
+            millBox.append(div("pay-mill-label", `デッキ破棄でコスト軽減（0〜${millMax}枚）`))
+            const millRow = div("pay-mill-row")
+            const currentMill = pay.millDeckCount ?? 0
+            for (let n = 0; n <= millMax; n++) {
+                const affordable = payingMillDeckCountAffordable(v, pay, n)
+                const b = btn(n === 0 ? "0枚" : `${n}枚(-${n})`, "mill", { on: currentMill === n, disabled: !affordable })
+                b.dataset.mill = String(n)
+                millRow.append(b)
+            }
+            millBox.append(millRow)
+            sheet.append(millBox)
+        }
 
         const tools = div("pay-tools")
         tools.append(btn("おまかせ", "auto", { role: "ghost" }), btn("やり直す", "reset", { role: "ghost" }))

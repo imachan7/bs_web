@@ -174,6 +174,7 @@ export function fireFieldEventTriggers(
         ownEffectSourceType?: CardType
         ownEffectExtraSourceTypes?: CardType[] // 同上：スピリットカードをマジックとして使用した効果の元の種別（BS32-X05 C）
         ownEffectSourceCardId?: string
+        ownEffectSourceFamilies?: string[]
         // destroyedByOwnEffect.sourceKeyword の判定に使う発生源の個体（場にいなければ sourceKeyword は不成立）
         ownEffectSourceInstanceId?: string
         // event: "opponentSpiritDestroyed" 限定：破壊した側の個体（バトル＝battleOpponent、効果＝sourceInstanceId。killerFilter が読む。F3）
@@ -492,14 +493,15 @@ export function fireFieldEventTriggers(
                 // 消滅（opponentSpiritVanished）の原因種別は causeType に載る。破壊の ownEffectSourceType と同じ軸で見る
                 const ownType = event === "opponentSpiritVanished" ? eventInfo.causeType : eventInfo.ownEffectSourceType
                 const ownExtra = event === "opponentSpiritVanished" ? eventInfo.causeExtraTypes : eventInfo.ownEffectExtraSourceTypes
-                if (want.sourceType !== undefined) {
-                    if (!effectSourceTypeMatches([want.sourceType], ownType, ownExtra)) continue
+                const wantTypes = want.sourceTypes ?? (want.sourceType !== undefined ? [want.sourceType] : undefined)
+                if (wantTypes !== undefined) {
+                    if (!effectSourceTypeMatches(wantTypes, ownType, ownExtra)) continue
                 } else if (event === "opponentSpiritVanished" ? eventInfo.causeType === undefined : eventInfo.byOwnEffect !== true) {
-                    // sourceType 省略＝種別を問わない「自分の効果で」。破壊は byOwnEffect の印、消滅は causeType の有無だけを見る
+                    // sourceType／sourceTypes 省略＝種別を問わない「自分の効果で」。破壊は byOwnEffect の印、消滅は causeType の有無だけを見る
                     continue
                 }
                 if (want.sourceFamily !== undefined) {
-                    const fams = eventInfo.ownEffectSourceCardId !== undefined ? getCard(eventInfo.ownEffectSourceCardId).family : []
+                    const fams = eventInfo.ownEffectSourceFamilies ?? (eventInfo.ownEffectSourceCardId !== undefined ? getCard(eventInfo.ownEffectSourceCardId).family : [])
                     if (!(Array.isArray(want.sourceFamily) ? want.sourceFamily : [want.sourceFamily]).some((f) => fams.includes(f))) continue
                 }
                 // sourceKeyword（SD10-013「【強化】を持つ自分のスピリットが破壊したとき」）：発生源の個体が

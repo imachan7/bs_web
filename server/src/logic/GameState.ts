@@ -809,6 +809,10 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
         log(state, `${state.players[pid].name}は、ドローステップ以外で手札を増やせないため、ドローしなかった。`)
         return
     }
+    if (!fromDrawStep && handGainDenial(state, { pid, from: "deck", cause: "effect", srcColors: state.currentEffectSource?.colors })) {
+        log(state, `${state.players[pid].name}は、効果によって手札が増やせないため、ドローしなかった。`)
+        return
+    }
     // BS29-071：バースト効果の解決中は、青を含まない色のカードのドローを止める。
     // バースト効果そのもの（currentEffectSource.burst）だけが対象。色は「色として扱う」を含む
     // （#877 の回答⑤）。thenPay のメイン/フラッシュ効果はバースト効果そのものではないので止めない。

@@ -8,6 +8,7 @@ import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { isSummonableCardType } from "../../../../shared/summon"
 import { placeSummonedOnField } from "../summonPlacement"
+import { askSummonMillCount } from "../summonMillCost"
 import { keishoExcludedTeamAtLeast, normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import { selfHasSoulCore, soulCoreInZone } from "../../../../shared/rules/soulCore"
 import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId, TargetFilter } from "../../type"
@@ -909,11 +910,30 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     // 無いカード）。バースト確認では paySources を渡せないため、支払い元はリザーブのみ（決定的簡略化）
     // payCost でなくても、相手の転召の祭壇などの余分は払う（2026-10-15）
     if (action.surchargePrepaid) state.summonSurchargePaid = owner
-    const fullCost = action.payCost ? effectiveCost(state, owner, card, false, [], false, false) : 0
+    const costAt = (n: number) => (action.payCost ? effectiveCost(state, owner, card, false, [], false, false, false, undefined, undefined, undefined, true, n) : 0)
+    let millDeckCount = action.millDeckCount ?? 0
+    if (action.payCost === true && action.placeCores === undefined && action.millDeckCount === undefined) {
+        const millRes = askSummonMillCount({
+            state,
+            pid: owner,
+            card,
+            costAt,
+            resume: action,
+            ...(combineHostId !== undefined ? { payableAt: (c: number) => normalReserveOf(player) >= c + summonVoidToll(state, card) } : {}),
+        })
+        if (millRes.status === "suspended") return
+        if (millRes.status === "unpayable") {
+            log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
+            return
+        }
+        if (millRes.status === "done") millDeckCount = millRes.millDeckCount
+    }
+    const fullCost = costAt(millDeckCount)
     const cost = action.placeCores !== undefined ? 0 : fullCost
     const owed = action.payCost ? fullCost : surchargeOwed(state, owner, card, true)
     const surchargeOnly = !action.payCost && owed > 0
-    if (combineHostId === undefined && action.placeCores === undefined && askSummonCores(state, owner, card, owed, surchargeOnly ? { ...action, surchargePrepaid: true } : action, surchargeOnly)) return
+    const resumeAction = millDeckCount > 0 || action.millDeckCount !== undefined ? { ...action, millDeckCount } : action
+    if (combineHostId === undefined && action.placeCores === undefined && askSummonCores(state, owner, card, owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly)) return
     if (action.payCost ? normalReserveOf(player) < maintain + cost + summonVoidToll(state, card) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         return

@@ -8,11 +8,12 @@
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
 import { ifCondMet } from "../logic/actions/control"
 import type { ActionCtx } from "../logic/actions/types"
-import type { EffectAction, GameAction, GameState, PaySource, PlayerId } from "../type"
+import type { CardData, EffectAction, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { autoPayPlan } from "../logic/EffectModules"
 import { normalReserveOf } from "../logic/soulCore"
 import { getCard } from "../logic/GameState"
 import { trashSummonableIndices, trashSummonPayment } from "../logic/trashSummon"
+import { effectiveCost, selfMillDeckSpec } from "../../../shared/cost"
 import { magicTimingChoosable } from "../../../shared/magicTiming"
 import { isMagicCard } from "../../../shared/rules"
 import {
@@ -182,6 +183,23 @@ function payLevels(
     return out
 }
 
+// F12（BS33-019-1）：コストが最も下がる破棄枚数（同じ最小コストなら最小枚数）を返す
+function bestMillDeckCount(state: GameState, pid: PlayerId, card: CardData): number | undefined {
+    const spec = selfMillDeckSpec(state, pid, card)
+    if (!spec) return undefined
+    const maxMill = Math.min(spec.maxCount, state.players[pid].deck.length)
+    let bestCount = 0
+    let bestCost = effectiveCost(state, pid, card)
+    for (let m = 1; m <= maxMill; m++) {
+        const c = effectiveCost(state, pid, card, false, [], false, true, false, undefined, undefined, false, false, m)
+        if (c < bestCost) {
+            bestCost = c
+            bestCount = m
+        }
+    }
+    return bestCount > 0 ? bestCount : undefined
+}
+
 // 手札からのカード使用（召喚・配置・マジック）。メインとフラッシュの両方から呼ぶ。
 // 召喚と配置は、払える最大レベルと（召喚は）最低レベルだけを候補にする（全レベルを混ぜても評価が薄まるだけのため）
 function handMoves(state: GameState, pid: PlayerId): AiMove[] {
@@ -191,7 +209,10 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
         const card = getCard(cardId)
         const levelsDesc = card.type === "magic" ? [] : card.levels.map((l) => l.level).sort((a, b) => b - a)
         if (card.type === "spirit" || card.type === "ultimate") {
-            const summonOpts = payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv))
+            const millDeckCount = bestMillDeckCount(state, pid, card)
+            const checkSummon = (lv: number, ps?: PaySource[]) =>
+                validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount)
+            const summonOpts = payLevels(state, pid, levelsDesc, true, checkSummon)
             if (levelsDesc.length >= 3) {
                 const minLv = levelsDesc[levelsDesc.length - 1]!
                 for (const midLv of levelsDesc) {
@@ -201,35 +222,36 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
                         return Array.isArray(lvls) && lvls.includes(midLv) && !lvls.includes(minLv)
                     })
                     if (!unlocksEffect) continue
-                    if (validateSummon(state, pid, handIndex, undefined, midLv) === null) {
+                    if (checkSummon(midLv) === null) {
                         summonOpts.push({ level: midLv, added: true })
                     } else {
-                        const ps = fieldPaid(state, pid, (p) => validateSummon(state, pid, handIndex, p, midLv))
+                        const ps = fieldPaid(state, pid, (p) => checkSummon(midLv, p))
                         if (ps) summonOpts.push({ level: midLv, paySources: ps, added: true })
                     }
                 }
             }
             for (const o of summonOpts) {
                 moves.push({
-                    action: { type: "summon", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}) },
+                    action: { type: "summon", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}) },
                     reason: `${card.name}をLv${o.level}で召喚`,
                     ...(o.added ? { added: true as const } : {}),
                 })
             }
         } else if (card.type === "brave") {
+            const millDeckCount = bestMillDeckCount(state, pid, card)
             // ブレイヴは「スピリットとして単体で出す」手と「自分のスピリットに合体させて出す」手（ダイレクトブレイヴ）がある。
-            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv))) {
+            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount))) {
                 moves.push({
-                    action: { type: "summon", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}) },
+                    action: { type: "summon", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}) },
                     reason: `${card.name}をLv${o.level}で召喚`,
                     ...(o.added ? { added: true as const } : {}),
                 })
             }
             for (const hostId of braveCombineCandidates(state, pid, cardId)) {
                 const hostName = getCard(battlers(player).find((sp) => sp.instanceId === hostId)!.cardId).name
-                for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, hostId))) {
+                for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount))) {
                     moves.push({
-                        action: { type: "summon", handIndex, level: o.level, braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}) },
+                        action: { type: "summon", handIndex, level: o.level, braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}) },
                         reason: `${card.name}を${hostName}に合体させて召喚`,
                         ...(o.added ? { added: true as const } : {}),
                     })

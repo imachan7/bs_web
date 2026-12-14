@@ -14,6 +14,27 @@ import { moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { checkNexusDeplete, destroySpirit } from "../removal"
 
+// [ソウルコア]が載っている場の個体のうち fromFilter（省略時は場のスピリット／アルティメット／ネクサス）に合うものを返す
+export function moveSoulCoreSourceInstance(
+    state: GameState,
+    owner: PlayerId,
+    self: CardInstance | null,
+    fromFilter: TargetFilter | undefined,
+): CardInstance | undefined {
+    const player = state.players[owner]
+    const soul = player.soulCore
+    if (soul === null || soul.zone !== "instance") return undefined
+    if (!fromFilter) return findBattler(player, soul.instanceId) ?? findNexus(player, soul.instanceId)
+    const resolved = fromFilter as unknown as ResolvedTargetFilter
+    const pool: CardInstance[] = [
+        ...player.field.spirits,
+        ...(resolved.kinds?.includes("ultimate") ? player.field.ultimates : []),
+    ]
+    const fromInst = pool.find((inst) => inst.instanceId === soul.instanceId)
+    if (!fromInst) return undefined
+    return matchesTarget(state, owner, fromInst, resolved, self?.instanceId) ? fromInst : undefined
+}
+
 // fromFilter 指定時、[ソウルコア]が載っている場の個体が条件を満たすかを見る（ULTIMATE_PLAN B1: kinds 未指定はスピリットのみ）
 export function moveSoulCoreFromFilterOk(
     state: GameState,
@@ -22,17 +43,7 @@ export function moveSoulCoreFromFilterOk(
     fromFilter: TargetFilter | undefined,
 ): boolean {
     if (!fromFilter) return true
-    const player = state.players[owner]
-    const soul = player.soulCore
-    if (soul === null || soul.zone !== "instance") return false
-    const resolved = fromFilter as unknown as ResolvedTargetFilter
-    const pool: CardInstance[] = [
-        ...player.field.spirits,
-        ...(resolved.kinds?.includes("ultimate") ? player.field.ultimates : []),
-    ]
-    const fromInst = pool.find((inst) => inst.instanceId === soul.instanceId)
-    if (!fromInst) return false
-    return matchesTarget(state, owner, fromInst, resolved, self?.instanceId)
+    return moveSoulCoreSourceInstance(state, owner, self, fromFilter) !== undefined
 }
 
 // to:"instance" の置き先候補。target:"self"＝効果発生源自身、それ以外は filter に合う
