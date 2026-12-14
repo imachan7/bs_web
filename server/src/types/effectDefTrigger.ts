@@ -478,10 +478,12 @@ export type EffectDefTrigger =
               destroySelf?: true // 発生源自身を破壊することがコスト（BS25-047）。破壊されない状態・破壊待機中なら支払い不可＝不発
               exhaustOwnNexusOne?: true // コア最少の個体を選ぶ簡略化。候補が無い・相手のconstraintで疲労させられないなら不発
               voidOneToSelf?: true // F4（BSC15-007-2）：ボイドからコア1個をこのスピリット自身に置くことがコスト。ボイドからコアを増やせない制限（coreGainCap）で置けなければ支払い不可＝不発
+              ownLifeOneToSelf?: true // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置くことがコスト。ライフ0なら不発
+              noOwnBurst?: true // F29：ライフを減らすコストによる減少で、自分のバーストを発動できない
               revealHandCard?: CardPick // 手札の条件に合うカード1枚を相手に見せる（Q5553：見せ続けず手札のまま）
           }
           oncePerTurn?: boolean // 発生源1つにつきターン1回
-          condition?: { opponentFieldSymbolColorsAtMost: number } | { ownBurstSet: boolean } | { ownFieldOnlyColor: Color; spiritsOnly?: true } | { ownHandAtLeast: number } | { ownSpiritMatches: ResolvedTargetFilter } // AtMost＝相手シンボル色数（重複除く）がこの値以下／ownBurstSet＝セット中(true)/未(false)
+          condition?: { opponentFieldSymbolColorsAtMost: number } | { ownBurstSet: boolean } | { ownFieldOnlyColor: Color; spiritsOnly?: true } | { ownHandAtLeast: number } | { ownSpiritMatches: ResolvedTargetFilter } | { selfHasSoulCore: true } // AtMost＝相手シンボル色数（重複除く）がこの値以下／ownBurstSet＝セット中(true)/未(false)／selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間（F28・BS33-043-1）
           alsoVoidCoreToReserve?: number // 復活の成立とセットで、ボイドからリザーブに置くコアの数
           alsoOnReturn?: true // when.byOpponent と同じ条件で手札・デッキに戻るときも、同じコストで revived の状態で場に残る（BS19-X02）。cost が無ければ無償で残る（PX13 共通）
           returnOnly?: true // alsoOnReturn と併用。戻るときだけ残り、破壊・消滅では残らない（PX13 共通。cost・optional は書かない）

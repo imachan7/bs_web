@@ -136,6 +136,7 @@ export type EffectAction =
  | { type: "peekOpponentBurst" } // 効果の持ち主だけが見る（盤面は変わらない）。PlayerState.peekedOpponentBurstCardId に控える。バーストが無ければ不発
  | { type: "peekOpponentHand" } // 相手の手札1枚を**内容を見ないで選び**（ランダム。SEMANTICS_AUDIT.md §3.14）、その内容だけを見る。PlayerState.peekedOpponentCardIds に積み、持ち主の PlayerView にだけ返す
 | { type: "peekOpponentDeckTop" } // 相手のデッキの1番上の内容だけを見る（盤面は変わらない。BS26-021）。PlayerState.peekedOpponentDeckTop に控え、持ち主の PlayerView にだけ返す
+ | { type: "flipDeckTop"; side?: "own" | "opponent" | "any" } // 自分／相手のデッキの1番上のカードをひっくり返す（表↔裏。N7・BS33-045。side:"any"は持ち主が選ぶ）
  | { type: "peekOwnDeckTop"; count: number; stage?: "bottom" | "top"; bottom?: number[] } // 自分のデッキ上を自分だけが見て下／上へ振り分ける（BS33-064。Q22701。位置だけ運ぶ）
  // all＝countを無視し、各自の手札すべて（枚数は各自バラバラ。count自体は0を置く）
  // countCounter指定時はcountを無視し、EffectCounterの値を破棄枚数として使う（0ならログのみ）
@@ -171,7 +172,7 @@ export type EffectAction =
  // interactiveTargets では**両プレイヤーが順に**色を選ぶ。選択の進捗は chosenOwn / chosenOpp / awaiting に持たせて再入する
  // （相手に選ばせる段は PendingChoice.actorPid で「選択者＝相手・実行者＝発生源の持ち主」にする）。
  // 自動選択は従来どおり、お互い自分フィールドで最多の色を自動指定する
- | { type: "applyReviveOnDestroy"; instanceId: string; effectId: string } 
+ | { type: "applyReviveOnDestroy"; instanceId: string; effectId: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId } 
  | { type: "applyNexusReviveOnDestroy"; instanceId: string } 
  | { type: "mutualDestroyChoice"; chosenOwn?: string; chosenOpp?: string; awaiting?: "own" | "opponent"; keywordExclude?: Keyword; eachOwn?: true } // keywordExclude＝そのキーワードを持たないスピリットだけが候補（一時付与・継続付与も見る）。destroyAllExceptChosenColorsと同じ二段階choice：発生源の持ち主→相手の順にフィールド（両陣営どちらでも可）から1体を指定し、2体（重複可）をそれぞれ破壊する。進捗はchosenOwn/chosenOpp/awaiting。自動選択は各プレイヤーが相手フィールドの実効BP最大（決定的簡略化）
  | { type: "mutualKeepChoice"; chosenOwn?: string; chosenOpp?: string; awaiting?: "own" | "opponent" } // mutualDestroyChoiceの否定版：各自は**自分の**フィールドから1体を指定し、その2体を除く両陣営のスピリットすべてを破壊する。破壊待機中のself自身は候補に含めない。自動選択は各自の実効BP最大（決定的簡略化）

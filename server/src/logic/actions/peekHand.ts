@@ -6,6 +6,7 @@ import { recordMoved } from "../record"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { requestCardChoice } from "../targeting"
+import { onDeckInsertAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 
 // revealOpponentBurst の then の中にある colorNotInRevealed の印を、オープンしたカードの色で置き換える／外す。
 // 色は recordScope の記録から読まず、開いたカードから action へ載せ替えて運ぶ（設計の原則3。F13②）
@@ -159,9 +160,12 @@ const peekOwnDeckTopHandler: ActionHandler<"peekOwnDeckTop"> = (ctx, action) => 
     }
     const finish = (topOrder: number[], bottomOrder: number[] = bottom): void => {
         const top = player.deck.splice(0, count)
+        onDeckRemoveTop(player, count)
         // 下へ置く分は選んだ順に1枚ずつ下へ置いたものとして並べる
         for (const i of bottomOrder) player.deck.push(top[i]!)
         player.deck.unshift(...topOrder.map((i) => top[i]!))
+        // 見てから戻したカードは裏向き（オープンして戻すときと同じ扱い。Q5572）
+        onDeckInsertAt(player, 0, topOrder.length)
         // ログにはカード名を出さない（両者が読むため）
         log(state, `${player.name}は${sourceName}でデッキの上${count}枚を見て、${bottomOrder.length}枚をデッキの下に置いた。`)
     }

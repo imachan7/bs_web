@@ -16,6 +16,7 @@ export interface PlayerState {
     // ボイドは残量を持たない無限の供給源として実装しているため、置くときも戻すときもボイド側の増減は無い
     deckSideCores: number
     deck: string[] // cardId の配列（先頭がデッキトップ）
+    deckFaceUp?: number[] // デッキの中で表向きになっているカードの位置（0始まりの昇順ユニーク。N7・BS33-045）
     hand: string[]
     trashCards: string[]
     excludedCards: string[] // 除外ゾーン（ゲーム外）。《継召》でトラッシュのEXシンボルを除外して軽減したカードなどが入る

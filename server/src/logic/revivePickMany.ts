@@ -37,7 +37,14 @@ function nextOffer(state: GameState, targets: Target[], context?: DestroyContext
         if (taken.has(t.instanceId)) continue
         const inst = findBattler(state.players[t.pid], t.instanceId)
         if (!inst) continue
-        for (const e of collectPickManyEntries(state, t.pid, inst, t.context ?? context)) {
+        for (const e of collectPickManyEntries(
+            state,
+            t.pid,
+            inst,
+            inst.waiting?.kind === "vanish"
+                ? { ...(t.context ?? context), ...(inst.waiting.byOpponent === true ? { vanishedByOpponent: true as const } : {}) }
+                : (t.context ?? context),
+        )) {
             const key = keyOf(e.sourceInstanceId, e.effectId)
             if (group.pickMany[key] !== undefined) continue
             const row = found.get(key) ?? { pid: t.pid, sourceId: e.sourceInstanceId, effectId: e.effectId, candidates: [] }
@@ -73,9 +80,9 @@ function discardHand(state: GameState, pid: PlayerId, indices: number[]): void {
     for (const i of [...indices].sort((a, b) => b - a)) player.trashCards.push(player.hand.splice(i, 1)[0]!)
 }
 
-function record(state: GameState, offer: { pid: PlayerId; source: CardInstance; effect: ReviveEffect }, bodies: string[]): void {
+function record(state: GameState, offer: { pid: PlayerId; source: CardInstance; effect: ReviveEffect }, bodies: string[], withLog = true): void {
     state.destroyGroup!.pickMany![keyOf(offer.source.instanceId, offer.effect.id)] = bodies
-    if (bodies.length > 0) log(state, `${state.players[offer.pid].name}は${getCard(offer.source.cardId).name}の効果で、破壊される${bodies.length}体を復活させることにした。`)
+    if (withLog && bodies.length > 0) log(state, `${state.players[offer.pid].name}は${getCard(offer.source.cardId).name}の効果で、破壊される${bodies.length}体を復活させることにした。`)
 }
 
 function suspendBodies(state: GameState, offer: Offer, chosen: string[], context?: DestroyContext): void {
@@ -135,13 +142,14 @@ export function askNextPickMany(state: GameState, targets: Target[], context?: D
         const offer = nextOffer(state, targets, context)
         if (!offer) return false
         if (offer.effect.reviveGroupAll) {
-            if (state.interactiveTargets) {
+            const needsChoice = offer.effect.optional || offer.effect.cost !== undefined
+            if (state.interactiveTargets && needsChoice) {
                 suspendGroupConfirm(state, offer, context)
                 return true
             }
             const n = offer.effect.cost?.opponentMillCount
             const ok = n === undefined || payOpponentMillCount(state, offer.pid, n, getCard(offer.source.cardId).type)
-            record(state, offer, ok ? offer.candidates : [])
+            record(state, offer, ok ? offer.candidates : [], needsChoice)
             continue
         }
         if (state.interactiveTargets) {

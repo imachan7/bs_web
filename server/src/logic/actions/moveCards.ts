@@ -13,6 +13,7 @@ import { summonPayPlan } from "../summonCores"
 import { fchangeCostAs, flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { checkNexusDeplete } from "../removal"
+import { clearDeckFaceUp, onDeckInsertAt, onDeckRemoveAt } from "../zones/deckFaceUp"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { beginMagicUse } from "../magic/inUse"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
@@ -340,6 +341,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     // コストを支払わない配置／使用：オープンしたカードと同じ送り先の処理に渡す
     if (card.type !== (action.dest === "cast" ? "magic" : "nexus") || !affordable(state, pid, action, cardId)) return false
     zone.splice(j, 1)
+    if (zone === player.deck) onDeckRemoveAt(player, j, 1)
     ctx.resolve({ type: "revealApplyOne", cardId, srcPid: pid, dest: action.dest === "cast" ? "cast" : "placeNexus", ...declinableOf(action) })
     return true
 }
@@ -946,13 +948,18 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             return
         }
         const movedIds = order.map((j) => zone[j]!)
-        for (const j of [...order].sort((a, b) => b - a)) zone.splice(j, 1)
+        for (const j of [...order].sort((a, b) => b - a)) {
+            zone.splice(j, 1)
+            if (zone === player.deck) onDeckRemoveAt(player, j, 1)
+        }
         recordMoved(state, movedIds)
         const names = `「${movedIds.map((id) => getCard(id).name).join("、")}」`
         if (toDeck) {
             for (const id of movedIds) {
-                if (action.dest === "deckTop") player.deck.unshift(id)
-                else player.deck.push(id)
+                if (action.dest === "deckTop") {
+                    player.deck.unshift(id)
+                    onDeckInsertAt(player, 0, 1)
+                } else player.deck.push(id)
             }
             // 手札は非公開なので名前を出さない
             const what = action.from === "hand" ? (action.revealed ? `手札の${names}を見せて` : `手札${movedIds.length}枚`) : `トラッシュの${names}`
@@ -1098,6 +1105,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
 const shuffleDeckHandler: ActionHandler<"shuffleDeck"> = (ctx) => {
     const { state, owner, sourceName } = ctx
     shuffle(state.players[owner].deck)
+    clearDeckFaceUp(state.players[owner])
     delete state.players[ctx.opp].peekedOpponentDeckTop
     log(state, `${sourceName}：${state.players[owner].name}はデッキをシャッフルした。`)
 }
@@ -1108,6 +1116,7 @@ const removeDeckFromGameHandler: ActionHandler<"removeDeckFromGame"> = (ctx) => 
     const n = player.deck.length
     player.excludedCards.push(...player.deck)
     player.deck = []
+    clearDeckFaceUp(player)
     log(state, `${sourceName}：${player.name}はデッキ${n}枚をゲームから取り除いた。`)
 }
 

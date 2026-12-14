@@ -9,6 +9,7 @@
 import { createInstance, getCard } from "./GameState"
 import { refreshLevelAsOverrides } from "./EffectModules"
 import { attachBrave } from "./brave"
+import { clearDeckFaceUp } from "./zones/deckFaceUp"
 import type { CardInstance, GameState, Phase, PlayerId } from "../type"
 
 // 場に置く1体の指定。cores を省略するとLv1に必要なコア数（最低でも1個）
@@ -132,7 +133,10 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
         if (spec.trashCores !== undefined) p.trashCores = spec.trashCores
         if (spec.soulCore !== undefined) p.soulCore = spec.soulCore === null ? null : { zone: spec.soulCore }
         if (spec.hand !== undefined) p.hand = [...spec.hand]
-        if (spec.deck !== undefined) p.deck = [...spec.deck]
+        if (spec.deck !== undefined) {
+            p.deck = [...spec.deck]
+            clearDeckFaceUp(p)
+        }
         if (spec.trashCards !== undefined) p.trashCards = [...spec.trashCards]
         if (spec.tegamoto !== undefined) {
             p.tegamoto = [...spec.tegamoto]

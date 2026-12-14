@@ -2,6 +2,7 @@
 import { targetableSpirits } from "../targeting"
 import { canBeTargeted, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
+import { onDeckInsertAt } from "../zones/deckFaceUp"
 import { handGainDenial } from "../handGate"
 import { bounceDenial, bounceRedirectToDeckBottom } from "../bounceGate"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
@@ -1178,12 +1179,14 @@ function returnDestroyedSelfToDeckTop(ctx: ActionCtx): void {
             }
             delete self.waiting
             player.deck.unshift(self.cardId)
+            onDeckInsertAt(player, 0, 1)
             log(state, `${getCard(self.cardId).name}はデッキの一番上に戻った。`)
             return
         }
         const idx = player.trashCards.lastIndexOf(self.cardId)
         if (idx >= 0 && takeFromTrash(state, owner, idx, "effect") !== null) {
             player.deck.unshift(self.cardId)
+            onDeckInsertAt(player, 0, 1)
             log(state, `${getCard(self.cardId).name}はデッキの一番上に戻った。`)
         }
         return

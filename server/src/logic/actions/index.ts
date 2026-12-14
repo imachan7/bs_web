@@ -25,6 +25,7 @@ import gameRestart from "./gameRestart"
 import mill from "./mill"
 import pay from "./pay"
 import peekHand from "./peekHand"
+import flipDeckTop from "./flipDeckTop"
 import repeatBurst from "./repeatBurst"
 import combinedAttackRepeat from "./combinedAttackRepeat"
 import placeCores from "./placeCores"
@@ -85,6 +86,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...mill,
     ...pay,
     ...peekHand,
+    ...flipDeckTop,
     ...repeatBurst,
     ...combinedAttackRepeat,
     ...placeCores,

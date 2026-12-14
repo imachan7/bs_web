@@ -2,6 +2,7 @@
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { GameState, PlayerId } from "../../type"
 import { getCard, log } from "../GameState"
+import { onDeckInsertAt } from "../zones/deckFaceUp"
 import { notifyHandGained, requestCardChoice } from "../EffectModules"
 
 // 公開ゾーンの残りをデッキの下へ戻す。実対戦では戻す順番を1枚ずつ選ばせる
@@ -20,8 +21,10 @@ const revealReturnToDeckHandler: ActionHandler<"revealReturnToDeck"> = (ctx, act
     const where = toTop ? "上" : "下"
     const pushAllRemaining = (): void => {
         const remaining = zone.cardIds.length
-        if (toTop) player.deck.splice(placed, 0, ...zone.cardIds)
-        else for (const id of zone.cardIds) player.deck.push(id)
+        if (toTop) {
+            player.deck.splice(placed, 0, ...zone.cardIds)
+            onDeckInsertAt(player, placed, remaining)
+        } else for (const id of zone.cardIds) player.deck.push(id)
         if (remaining > 0) {
             log(state, `${player.name}は残り${remaining}枚をデッキの${where}に戻した。`)
         }
@@ -35,6 +38,7 @@ const revealReturnToDeckHandler: ActionHandler<"revealReturnToDeck"> = (ctx, act
             zone.cardIds.splice(chosenCardIndex, 1)
             if (toTop) {
                 player.deck.splice(placed, 0, id)
+                onDeckInsertAt(player, placed, 1)
                 nextPlaced = placed + 1
             } else {
                 player.deck.push(id)
@@ -68,6 +72,7 @@ const revealReturnToDeckHandler: ActionHandler<"revealReturnToDeck"> = (ctx, act
     if (toTop && nextPlaced !== placed) {
         const remaining = zone.cardIds.length
         player.deck.splice(nextPlaced, 0, ...zone.cardIds)
+        onDeckInsertAt(player, nextPlaced, remaining)
         log(state, `${player.name}は残り${remaining}枚をデッキの上に戻した。`)
         delete state.revealedCards
         return

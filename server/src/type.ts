@@ -411,6 +411,8 @@ export interface PlayerView {
     trashCores: number
     deckSideCores: number // デッキの横に置かれたコア（BS12-078）。公開情報なので両者分を配信する
     deckCount: number
+    deckTopFaceUpCardId?: string // デッキの1番上が表向きのとき、そのカードID（両者に公開。N7・BS33-045）
+    deckFaceUpCards?: { index: number; cardId: string }[] // デッキの中の表向きカードの位置とカードID（両者に公開。N7・BS33-045）
     hand: string[] | null // 自分のみ。相手は null
     handCount: number
     trashCards: string[]
