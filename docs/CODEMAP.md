@@ -372,7 +372,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MagicEffectEntry`（型）
 - `isMagicCard`（fn）：対象カードがそのゾーンでマジックカードとして扱われるか。
 - `cardIsType`（fn）：場の外にあるカードがその種別か。マジックとしても扱うスピリットカードは spirit と magic の両方に当たる
-- `grantedMagicEntriesOf`（fn）：magicAsGrant による仮想エントリだけの一覧。使用を決めた時点で捕捉し、引数/action で解決まで運ぶために使う
+- `MagicEntryCapture`（型）：使用を決めた時点で捕捉するマジック効果エントリの一覧。引数/action で解決まで運ぶ
+- `magicEntryCaptureOf`（fn）
 - `magicEffectsOf`（fn）：そのカードをマジックとして使用するときに使える kind:"magic" エントリ一覧（自身のエントリ＋magicAsGrant の仮想エントリ）
 
 ## shared/rules/onlyUsableBy.ts
@@ -1418,6 +1419,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `effectMagicUseDenial`（fn）
 - `useMagicByEffect`（fn）：使用を確定して解決する。カードは呼び出し側がゾーンから抜き、コストも払い済み。
 - `useMagicCardHandler`（const）
+
+## server/src/logic/magic/entryChoice.ts
+
+- `askMagicEntryChoice`（fn）
 
 ## server/src/logic/magic/freeUseSurcharge.ts
 
