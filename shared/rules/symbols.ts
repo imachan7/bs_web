@@ -57,7 +57,8 @@ function symbolsOf(inst: CardInstance, forSummon = false, summonedCard?: CardDat
         ...(inst.timedSymbolsAdded ?? []),
     ]
     for (const c of inst.timedSymbolLoss ?? []) {
-        const idx = symbols.indexOf(c)
+        // 神シンボルは現プールのカードが持たないので indexOf が -1 になり無変化
+        const idx = symbols.indexOf(c as SymbolMark)
         if (idx >= 0) symbols.splice(idx, 1)
     }
     return { symbols, fixed: false }

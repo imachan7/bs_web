@@ -33,7 +33,7 @@ import { gatherPayable } from "./placeCoresGather"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "../summon"
 import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./moveCards"
-import { moveSoulCoreDestinationCandidates, moveSoulCoreFromFilterOk } from "./soulCoreEffects"
+import { moveSoulCoreDestinationCandidates, moveSoulCoreFromFilterOk, moveSoulCoreSourceInstance } from "./soulCoreEffects"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { braveCombineOntoSelfCandidates } from "../../../../shared/rules/activation"
@@ -466,14 +466,14 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // placeCores：置き先（target self/one/all）があり、止める効果（coreGainAllowed・
     // ライフ専用ガード）に当たらず、取り元（reserve/trash/self/field）にcount個以上あるか
-    placeCores: (state, owner, self, action, _srcColors, srcType) => {
+    placeCores: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "placeCores") return false
         if (!isLegacyPlaceCores(action)) return gatherPayable({ state, owner, self } as ActionCtx, action)
         // 置く数が決まる形は、黒き聖杯・魂の海塔の上限まで含めて全部置けるときだけ（Q3721・Q22432）
         const need = action.to === "life" && action.fillTo !== undefined ? Math.max(0, action.fillTo - state.players[owner].life)
             : action.countCounter !== undefined && typeof action.count === "number" ? countedAmount(state, owner, self, action.count, action.countCounter, srcType, action.countMax)
             : typeof action.count === "number" ? action.count : 1
-        if (coreGainAllowed(state, { pid: owner, from: action.from, to: gainTo(action.to), count: need, srcType }) < need) return false
+        if (coreGainAllowed(state, { pid: owner, from: action.from, to: gainTo(action.to), count: need, srcType, srcColors }) < need) return false
         if (action.to === "spirit" || action.to === "nexus") {
             if (action.target === "self") {
                 if (!self) return false
@@ -744,6 +744,29 @@ function paidSpiritCandidates(
     })
 }
 
+// then が cost でソウルコアを移した元のコストを要るか（BS33-056-1）。移し元の今のコストを cost.max へ束縛して運ぶ
+function needsPaidSource(then: EffectAction): boolean {
+    const filter = (then as { filter?: TargetFilter }).filter
+    return filter?.maxCostOfPaidSource === true
+}
+
+function bindPaidSourceCost(then: EffectAction, maxCost: number): EffectAction {
+    const filter: TargetFilter = { ...(then as { filter?: TargetFilter }).filter }
+    if (filter.maxCostOfPaidSource === true) {
+        delete filter.maxCostOfPaidSource
+        const prevMax = filter.cost?.max
+        filter.cost = { ...filter.cost, max: prevMax === undefined ? maxCost : Math.min(prevMax, maxCost) }
+    }
+    return { ...then, filter } as EffectAction
+}
+
+function paidSourceInstance(
+    state: GameState, owner: PlayerId, self: CardInstance | null, cost: EffectAction,
+): CardInstance | undefined {
+    if (cost.type !== "moveSoulCore") return undefined
+    return moveSoulCoreSourceInstance(state, owner, self, cost.fromFilter)
+}
+
 // then が cost でソウルコアを置いた先を要るか（BS32-062-2「そのスピリットのBP以下」・
 // BS32-067-2「その自分のスピリットを回復させる」）。置き先は記録せず、then の写しに束縛して運ぶ
 function needsPaidDestination(then: EffectAction): boolean {
@@ -877,6 +900,15 @@ function judgePay(
             reason: ok ? null : action.then.type === "destroy" ? "破壊する相手のスピリットがいない" : action.then.type === "refresh" ? "回復させる対象がいない" : "条件を満たすスピリットがいない",
         }
     }
+    // then がソウルコアの移し元のコストを要るとき：移し元の今のコストを上限にして then が解決できるかを見る
+    if (needsPaidSource(action.then) && !skipThen) {
+        const src = paidSourceInstance(state, owner, self, c)
+        const ok = src !== undefined && canPayResolve(state, owner, self, bindPaidSourceCost(action.then, instBaseCost(src)), srcColors, srcType, eventTargetId)
+        return {
+            cost: c,
+            reason: ok ? null : action.then.type === "destroy" ? "破壊する相手のスピリットがいない" : "条件を満たすスピリットがいない",
+        }
+    }
     // then が払ったスピリットの値を要るとき：払える個体のうち then を解決できるものが1体でもいれば成立（値は解決時に入る）
     if (needsPaidSpirit(action.then) && !skipThen) {
         const ok = paidSpiritCandidates(state, owner, self, c, action.then, srcColors, srcType).length > 0
@@ -987,6 +1019,24 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
 // onceRevert：確認を断った／押したが不発のとき「ターンに1回」の消費を戻す先（2026-10-01 ユーザー確認）。消費した側（誘発の解決）が付ける
 // skipRevealOpenConfirmed：revealOpen をコストにする pay だけ confirmed を付けない。バースト発動の確認ではオープンを済ませたことにせず、
 // 解決時に「オープンするか」を聞く（BS28-034-1）。requestActivationConfirm 経由の再入では skip しない（confirmed を付けないと確認が無限に繰り返す）
+// 発揮時点のLv（selfLevel）を定数へ束縛する（Q19432：ソウルコア除外でLvが下がる前の値で解決する）
+function bindActivationLevel(action: EffectAction, level: number): EffectAction {
+    if (action.type === "removeCores" && action.countCounter === "selfLevel") {
+        return { ...action, countCounter: { const: level } }
+    }
+    if (action.type === "sequence") {
+        return { ...action, actions: action.actions.map((a) => bindActivationLevel(a, level)) }
+    }
+    if (action.type === "if") {
+        return {
+            ...action,
+            then: bindActivationLevel(action.then, level),
+            ...(action.else !== undefined ? { else: bindActivationLevel(action.else, level) } : {}),
+        }
+    }
+    return action
+}
+
 export function markPays(action: EffectAction, fields: { confirmed?: true; onceRevert?: { instanceId: string; effectId: string } }, skipRevealOpenConfirmed = false): EffectAction {
     const walk = (v: unknown): unknown => {
         if (Array.isArray(v)) return v.map(walk)
@@ -1073,6 +1123,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     const kyoshuAlt = isKyoshuNexusPay(action)
     const paidMode = needsPaidSpirit(action.then)
     const destinationMode = needsPaidDestination(action.then)
+    const sourceMode = needsPaidSource(action.then)
     // 置き先を選ぶ再入では ctx.targetInstanceId が選んだ置き先なので、イベント対象と混ぜない
     const eventTargetId = action.eventTargetId ?? (kyoshuAlt || paidMode || destinationMode ? undefined : ctx.targetInstanceId)
     const fizzle = (message: string): void => {
@@ -1339,25 +1390,15 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         paidId = dest.instanceId
         then = bindPaidDestination(action.then, dest.instanceId)
     }
-// 発揮時点のLv（selfLevel）を定数へ束縛する（Q19432：ソウルコア除外でLvが下がる前の値で解決する）
-function bindActivationLevel(action: EffectAction, level: number): EffectAction {
-    if (action.type === "removeCores" && action.countCounter === "selfLevel") {
-        return { ...action, countCounter: { const: level } }
-    }
-    if (action.type === "sequence") {
-        return { ...action, actions: action.actions.map((a) => bindActivationLevel(a, level)) }
-    }
-    if (action.type === "if") {
-        return {
-            ...action,
-            then: bindActivationLevel(action.then, level),
-            ...(action.else !== undefined ? { else: bindActivationLevel(action.else, level) } : {}),
+    if (sourceMode) {
+        const src = paidSourceInstance(state, owner, self, cost)
+        if (src === undefined) {
+            fizzle(unpaidLine("移せる[ソウルコア]がない"))
+            return
         }
+        then = bindPaidSourceCost(action.then, instBaseCost(src))
     }
-    return action
-}
-
-// ソウルドライブ（cost が [ソウルコア] のゲームからの除外）：then と派生効果まで解決し終えた後に
+    // ソウルドライブ（cost が [ソウルコア] のゲームからの除外）：then と派生効果まで解決し終えた後に
     // 「自分のソウルドライブの効果発揮後」（BS33-021-2）を起こす。断った・払えなかった経路はここへ来ない。
     // 発生源は除外で消滅しても主体として渡せるよう写しを action に入れる（Q983）
     // 発揮時点のLvと色を束縛して then へ運ぶ（Q19432：コスト支払いによるLv低下・無色解除・消滅の前の値で解決する）

@@ -13,6 +13,7 @@ import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoub
 import { exhaustNexus } from "../state/exhaust"
 import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, hasGlobalConstraint, hasKeyword, isMagicCard } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
+import { handGainDenial } from "../handGate"
 import { recordDrawn, recordMoved } from "../record"
 
 // ownHandDiscardMod（BS28-071-2 海帝国の秘宝）：持ち主の手札を破棄する枚数の増減。
@@ -40,11 +41,11 @@ const noopHandler: ActionHandler<"noop"> = () => {
 }
 
 const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
-    const { state, owner, opp, self, sourceName, srcType } = ctx
-        // BS15共通器：globalConstraint "noHandGainByEffect" が効いている間は、ドロー効果自体が
-        // 発揮されない（お互い。BS15-052天蒼元帥チョウハッカイ）
-        if (hasGlobalConstraint(state, "noHandGainByEffect")) {
-            log(state, `${sourceName}：効果によって手札が増やせないため発動しなかった。`)
+    const { state, owner, opp, self, sourceName, srcType, srcColors } = ctx
+        const drawer = action.side === "opponent" ? opp : owner
+        const denied = handGainDenial(state, { pid: drawer, from: "deck", cause: "effect", srcColors })
+        if (denied) {
+            log(state, `${sourceName}：${denied}ため発動しなかった。`)
             return
         }
         // costSkipCoreStep：「ボイドからコアを自分のリザーブに置かないことで」＝そのコアステップの
@@ -53,7 +54,6 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
         if (action.costSkipCoreStep === true) state.coreStepSkipped = true
         // countCounter（BS12-053オオヅツナナフシ：「相手の手札と同じ枚数」）：count×EffectCounterの値を枚数とする
         // side:"opponent"（BS30-083-1）：相手だけが引く。fillTo・drawDouble・「ドローした枚数につき」は自分のドロー用なので使わない
-        const drawer = action.side === "opponent" ? opp : owner
         if (action.side !== "opponent" && action.fillTo !== undefined && state.players[owner].hand.length >= action.fillTo) {
             log(state, `${sourceName}：手札がすでに${action.fillTo}枚以上のためドローしなかった。`)
             return
@@ -100,14 +100,15 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
         }
         // side:"both"指定時は自分→相手の順で両者が引く（BS03巨猫ブリンクス：お互いドロー）。
         // 封印された魔導書Lv1が働くと片側だけになる（ドローは受ける側の利得なので相手が外れる）
+        const burstForbiddenFor = ctx.suppressOpponentBurst === true ? opp : undefined
         if (action.side === "both") {
             const pids = bothSidesPids(state, srcType, true)
             for (const pid of [owner, opp]) {
                 if (!pids.includes(pid)) continue
-                draw(state, pid, count * drawDoubleMultiplier(state, pid, srcType !== undefined ? { srcType } : {}), undefined, action.nth)
+                draw(state, pid, count * drawDoubleMultiplier(state, pid, srcType !== undefined ? { srcType } : {}), undefined, action.nth, burstForbiddenFor)
             }
         } else {
-            draw(state, drawer, count * drawDoubleMultiplier(state, drawer, { ...(srcType !== undefined ? { srcType } : {}), ...(paidInstanceId !== undefined ? { paidInstanceId } : {}) }), undefined, action.nth)
+            draw(state, drawer, count * drawDoubleMultiplier(state, drawer, { ...(srcType !== undefined ? { srcType } : {}), ...(paidInstanceId !== undefined ? { paidInstanceId } : {}) }), undefined, action.nth, burstForbiddenFor)
         }
         // 「ドローしたカード1枚につき」が読む（自分が引いたカードだけ。相手が引いた分は0）
         recordDrawn(state, drawer === owner ? state.players[owner].hand.length - handBefore : 0)

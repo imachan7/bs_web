@@ -101,7 +101,7 @@ export function destroyCandidateCountForPay(
     }
     // ソウルコアの置き先の実効BP以下（BS32-062-2）。normalizeFilter を通らないのでここで解決する。
     // 束縛前の軸が残っていたら置き先が決まっていないので候補なし
-    if (action.filter?.maxBpOfPaidDestination || action.filter?.paidDestination) return 0
+    if (action.filter?.maxBpOfPaidDestination || action.filter?.maxCostOfPaidSource || action.filter?.paidDestination) return 0
     if (action.filter?.maxBpOfInstance !== undefined) {
         let bp: number | undefined
         for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -1464,7 +1464,7 @@ const resolveFushiSummonHandler: ActionHandler<"resolveFushiSummon"> = (ctx, act
 
 // 同じ列の手札の「〜が破壊されたときコストを支払わずに召喚できる」1枚分。手札からカードIDで引き直す
 const resolveHandFreeSummonHandler: ActionHandler<"resolveHandFreeSummon"> = (ctx, action) => {
-    resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.cost)
+    resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.cost, action.then)
 }
 
 // 破壊したカードを lastMoved に残す（if の cond.last・カウンタ lastCost が読む。IF_UNIFY.md §5）。

@@ -1,7 +1,7 @@
 // コスト支払いモードの状態と、残りコスト・軽減の計算
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
-import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError } from "../../../shared/cost"
+import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError } from "../../../shared/cost"
 import { battlers, ownHandKeyword, flashSummonFromHandNow, hasKeyword, minLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, sokuPayableInstanceIds, handSizeOf, payAssistCandidates } from "../../../shared/rules"
 import { master } from "../renderer"
 
@@ -353,6 +353,8 @@ export function payingMillDeckCountAffordable(view: GameView, paying: PayingStat
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return false
     const card = master(cardId)
+    const millSpec = selfMillDeckSpec(view, view.you, card)
+    if (millSpec && cantSummonByCostDenial(view, view.you, card, "hand", currentSummonCost(view, view.you, card, "hand") + count * millSpec.per) !== null) return false
     const cost = payingStageNeeds(view, { ...paying, millDeckCount: count }).cost
     const minPlace = paying.braveTargetInstanceId !== undefined ? 0 : summonMinCores(view, view.you, card)
     const totalCores = view.players[view.you].reserve + payableFieldCores(view, cardId)

@@ -160,7 +160,7 @@ function failDest(ctx: ActionCtx, orHand: boolean | undefined, cardId: string, f
         log(state, `${sourceName}：${getCard(cardId).name}はデッキに残った。`)
         return
     }
-    if (orHand && !handGainDenial(state, { pid: owner, from: "revealed", cause: "effect" })) {
+    if (orHand && !handGainDenial(state, { pid: owner, from: "revealed", cause: "effect", srcColors: ctx.srcColors })) {
         player.hand.push(cardId)
         notifyHandGained(state, owner, 1)
         log(state, `${sourceName}：${getCard(cardId).name}を手札に加えた。`)
@@ -206,7 +206,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
     switch (dest) {
         case "hand":
             // 手札へ加えられないカードは残りの行き先（デッキの上など）へは行かず、破棄される（Q3589・Q4506）
-            if (handGainDenial(state, { pid: owner, from: "revealed", cause: "effect" })) {
+            if (handGainDenial(state, { pid: owner, from: "revealed", cause: "effect", srcColors: ctx.srcColors })) {
                 player.trashCards.push(cardId)
                 log(state, `${sourceName}：効果によって手札が増やせないため、${card.name}は手札に加えられず破棄された。`)
                 return
@@ -310,6 +310,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                     card,
                     costAt,
                     resume: action,
+                    from: "other",
                     declinable: action.declinable === true,
                     ...(hostId !== undefined ? { payableAt: (c: number) => normalReserveOf(player) >= summonVoidToll(state, card) && summonPayPlan(state, owner, c + summonVoidToll(state, card)) !== null } : {}),
                 })
@@ -441,7 +442,7 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
             if (rest === "trash") {
                 destPlayer.trashCards.push(...ids)
                 log(state, `${destPlayer.name}は残り${ids.length}枚をトラッシュに置いた。`)
-            } else if (handGainDenial(state, { pid: action.destPid, from: "revealed", cause: "effect" })) {
+            } else if (handGainDenial(state, { pid: action.destPid, from: "revealed", cause: "effect", srcColors: ctx.srcColors })) {
                 destPlayer.trashCards.push(...ids)
                 log(state, `${sourceName}：効果によって手札が増やせないため、残り${ids.length}枚はトラッシュに置かれた。`)
             } else {

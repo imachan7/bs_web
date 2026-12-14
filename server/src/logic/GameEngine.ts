@@ -1700,7 +1700,7 @@ export function finishBlockDeclaration(state: GameState, pid: PlayerId, instance
                     return null
                 }
                 // この支払いで減ったライフのバーストだけ発動できない（Q4851の続き。BS26-016-2）
-                fireFieldEventTriggers(state, pid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeLossByNoOwnBurst: true, lifeReduced: c.count })
+                fireFieldEventTriggers(state, pid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeLossByNoOwnBurst: true, lifeReduced: c.count, lifeLossCause: { pid, kind: "cost" } })
                 continue
             }
             for (let i = 0; i < c.count; i++) {

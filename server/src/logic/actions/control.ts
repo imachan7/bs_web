@@ -919,6 +919,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             card,
             costAt,
             resume: action,
+            from: "other",
             ...(combineHostId !== undefined ? { payableAt: (c: number) => normalReserveOf(player) >= c + summonVoidToll(state, card) } : {}),
         })
         if (millRes.status === "suspended") return
@@ -1153,6 +1154,11 @@ const remainOnFieldSelfHandler: ActionHandler<"remainOnFieldSelf"> = (ctx, actio
     log(state, `${sourceName}は${action.rested ? "疲労" : "回復"}状態でフィールドに残った。`)
 }
 
+const suppressOpponentBurstHandler: ActionHandler<"suppressOpponentBurst"> = (ctx, action) => {
+    const suppress = action.cond === undefined || ifCondMet(ctx, action.cond)
+    ctx.resolve(action.action, suppress ? { suppressOpponentBurst: true } : undefined)
+}
+
 const handlers = {
     chooseActionMode: chooseActionModeHandler,
     sequence: sequenceHandler,
@@ -1161,6 +1167,7 @@ const handlers = {
     openAwakenMode: openAwakenModeHandler,
     rensaActivated: (ctx, action) => fireRensaActivated(ctx.state, ctx.owner, ctx.self, action.color, action.drawFrom),
     remainOnFieldSelf: remainOnFieldSelfHandler,
+    suppressOpponentBurst: suppressOpponentBurstHandler,
     forceEndMainStep: forceEndMainStepHandler,
     markUnblockableByIceWallColorThisTurn: markUnblockableByIceWallColorThisTurnHandler,
     setBurstFromHand: setBurstFromHandHandler,

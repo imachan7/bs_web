@@ -60,6 +60,7 @@ import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution
 import { newRecordScope } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
 import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
+import { applyActionTaxNegateChoice, declineActionTaxNegateChoice } from "./actionTaxNegate"
 
 // 選択を「やめた」ときに、「ターンに1回」を巻き戻す
 // （起動能力＝PendingChoice.revertActivated／誘発＝revertTriggered。2026-09-16）
@@ -212,6 +213,22 @@ function resolveChoiceInner(
         } else {
             log(state, `${getCard(info.cardId).name}の効果を無効にしなかった。`)
             declineMagicNegateChoice(state, info)
+        }
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 特定動作への割り込み税・無効化（kind:"actionTaxNegate"）の確認待ち（N4）
+    if (pending.actionTaxNegate) {
+        if (option !== undefined && !(pending.options ?? []).includes(option)) {
+            return "選択できない候補です"
+        }
+        const info = pending.actionTaxNegate
+        state.pendingChoice = null
+        if (option !== undefined) {
+            applyActionTaxNegateChoice(state, info)
+        } else {
+            declineActionTaxNegateChoice(state, info)
         }
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
@@ -540,6 +557,8 @@ function resolveChoiceInner(
             const card = getCard(pending.effectCostPay.sourceCardId)
             if (pending.skipLabel === "召喚しない" || pending.skipLabel === "配置しない") {
                 log(state, `${state.players[pending.pid].name}：${card.name}を${pending.skipLabel === "配置しない" ? "配置" : "召喚"}しなかった。`)
+            } else if (pending.skipLabel === "支払わない") {
+                log(state, `${state.players[pending.pid].name}は${pending.effectCostPay.need}コストを支払わなかったため、${card.name}の効果は無効になった。`)
             } else {
                 log(state, `${card.name}：効果を発動しなかった。`)
             }

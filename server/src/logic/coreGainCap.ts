@@ -2,7 +2,7 @@
 // 2026-10-17 ユーザー確認：マジックの効果は数えない／累計は相手の効果すべての合計／
 // コアステップ・コストの支払い（効果ではない）は対象外。
 import { entryActive } from "../../../shared/rules/effectStop"
-import type { CardType, GameState, PlayerId } from "../type"
+import type { CardType, Color, GameState, PlayerId } from "../type"
 import { currentLevel, getCard } from "./GameState"
 import { effectSourceTypeMatches, effectSources, hasGlobalConstraint, isEndStepLocked } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
@@ -70,7 +70,7 @@ export function takeCoreGainAllowance(
 }
 
 // コアを置くの問い合わせ（EFFECT_GATE.md §4 の 5j）：止める禁止の理由（無ければ null）。原因を問わない
-export function coreGainBlocked(state: GameState, from: string, to: string): string | null {
+export function coreGainBlocked(state: GameState, from: string, to: string, srcColors?: Color[]): string | null {
     if (to === "life") {
         if ((from === "void" || from === "reserve") && isEndStepLocked(state, "lifeChargeFromVoidOrReserve")) return "ボイド/リザーブからライフにコアを置けない"
         if (from === "void" && hasGlobalConstraint(state, "noVoidToLife")) return "ボイドからライフにコアを置けない"
@@ -78,11 +78,21 @@ export function coreGainBlocked(state: GameState, from: string, to: string): str
     if (from === "void" && (to === "field" || to === "reserve") && state.phase !== "core" && hasGlobalConstraint(state, "voidCoreBlockedOutsideCoreStep")) {
         return "コアステップ以外はボイドからコアを置けない"
     }
+    if (from === "void") {
+        const colors = srcColors ?? state.currentEffectSource?.colors
+        if (hasGlobalConstraint(state, "noVoidCoreGainByEffect", (effect) => {
+            const c = effect.constraint
+            if (c.type !== "noVoidCoreGainByEffect") return false
+            const except = c.exceptSourceColors
+            if (except !== undefined && colors?.some((col) => except.includes(col))) return false
+            return true
+        })) return "効果によってボイドからコアを増やせない"
+    }
     return null
 }
 
 // 置いてよい個数（0〜count）。禁止と、黒き聖杯・魂の海塔の上限をまとめて見る。累計には足さない（足すのは takeCoreGainAllowance）
-export function coreGainAllowed(state: GameState, a: { pid: PlayerId; from: string; to: string; count: number; srcType?: CardType | undefined }): number {
-    if (coreGainBlocked(state, a.from, a.to)) return 0
+export function coreGainAllowed(state: GameState, a: { pid: PlayerId; from: string; to: string; count: number; srcType?: CardType | undefined; srcColors?: Color[] | undefined }): number {
+    if (coreGainBlocked(state, a.from, a.to, a.srcColors)) return 0
     return Math.max(0, Math.min(a.count, coreGainAllowance(state, a.pid, a.srcType, a.from, a.to)))
 }

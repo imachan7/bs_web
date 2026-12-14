@@ -24,6 +24,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
         ...(action.declinable ? { declinable: true as const } : {}),
+        ...(action.then !== undefined ? { then: action.then } : {}),
         ...(action.millDeckCount !== undefined ? { millDeckCount: action.millDeckCount } : {}),
     }
     if (action.zone === "hand" || action.zone === "tegamoto") {

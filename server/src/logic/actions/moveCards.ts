@@ -31,6 +31,7 @@ import { cardNameIs, matchesTarget } from "../../../../shared/rules/targetFilter
 import type { ResolvedTargetFilter } from "../../type"
 import { lastMovedOf, recordMoved } from "../record"
 import { fieldMagicCandidates, moveFromFieldMagic } from "../zones/fieldMagic"
+import { moveCardsPicksCandidates, moveWithPicks } from "./moveCardsPicks"
 
 type MoveCards = Extract<EffectAction, { type: "moveCards" }>
 
@@ -153,6 +154,10 @@ function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "reveal" {
 
 // 候補（ゾーンのインデックス）。選び終わるまでゾーンは変わらないので、選択の途中でも同じ値になる
 export function moveCardCandidates(state: GameState, owner: PlayerId, action: MoveCards, targetInstanceId?: string, selfCardId?: string): number[] {
+    if (action.picks !== undefined) {
+        const { picks, ...rest } = action
+        return moveCardsPicksCandidates(picks, (p) => moveCardCandidates(state, owner, { ...rest, pick: p }, targetInstanceId, selfCardId))
+    }
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     const player = state.players[zonePid]
     const zone = zoneOf(player, effectiveFrom(action))
@@ -209,7 +214,7 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     if (action.upTo && typeof action.count === "number" && action.from === "hand" && action.dest === "trash") return true
     if (action.upTo && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) return action.count === "all"
     if (action.from === "hand" && action.dest === "trash" && !canDiscardHand(state, action.side === "opponent" ? opponentOf(owner) : owner)) return false
-    if (action.from === "trash" && action.dest === "hand" && handGainDenial(state, { pid: owner, from: "trash", cause: "effect" })) return false
+    if ((action.from === "trash" || action.from === "deck") && action.dest === "hand" && handGainDenial(state, { pid: owner, from: action.from, cause: "effect", srcColors })) return false
     // from:"fieldMagic"（F19）は候補が field.magics 側にある（moveCardCandidates はトラッシュを見てしまう）。
     // alsoFrom:"trash" ならトラッシュ側の候補も数える。pay のコストとして書くときの成立判定（BSC18-028-3・032-2）
     const found = action.from === "fieldMagic"
@@ -816,6 +821,11 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         moveCombineToEach(ctx, action)
         return
     }
+    if (action.picks !== undefined || action.picksQueue !== undefined) {
+        const { picks: _p, ...rest } = action
+        moveWithPicks(ctx, action, (p) => moveCardCandidates(state, owner, { ...rest, pick: p }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId))
+        return
+    }
     if (action.from === "revealed") {
         moveRevealed(ctx, action)
         return
@@ -877,7 +887,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         return
     }
     // 手札へ戻す禁止は、トラッシュから手札へのときだけ（配置／召喚には掛からない）
-    const denial = action.from === "trash" && action.dest === "hand" ? handGainDenial(state, { pid: owner, from: "trash", cause: "effect" }) : null
+    const denial = (action.from === "trash" || action.from === "deck") && action.dest === "hand" ? handGainDenial(state, { pid: owner, from: action.from, cause: "effect", srcColors: ctx.srcColors }) : null
     if (denial) {
         log(state, `${sourceName}：${denial}ため発動しなかった。`)
         return
@@ -961,7 +971,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             log(state, `${player.name}は${names}を手元に置いた。`)
             return
         }
-        if (handGainDenial(state, { pid: zonePid, from: "trash", cause: "effect" })) {
+        if (handGainDenial(state, { pid: zonePid, from: action.from === "deck" ? "deck" : "trash", cause: "effect", srcColors: ctx.srcColors })) {
             zone.push(...movedIds)
             recordMoved(state, [])
             log(state, `${player.name}：効果によって手札が増やせないため、${names}は元の場所に残った。`)

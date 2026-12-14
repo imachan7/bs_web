@@ -11,7 +11,7 @@ import { matchesPick } from "./actions/revealAction"
 import { withEventCards, withEventSubjectCost, withLifeReducedCount } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
 import { battleBlockerIds } from "../type"
-import { selfHasSoulCore } from "../../../shared/rules/soulCore"
+import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { currentLevel, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
 import { countSpiritsWeighted, isMagicCard, effectiveBp, receivesBpPlus, effectSources, instColors, instHasColor, isVirtualSource, instMatchesCostFilter, matchesCostFilter, matchesFamilyFilter, ownCoresTotal, spiritHasKeyword, spiritHasKeywordOrLabel, effectActiveOn, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
@@ -138,6 +138,8 @@ export function fireFieldEventTriggers(
         firstZeroIds?: string[]
         vanilla?: boolean
         byBattle?: boolean
+        // バトルでないBP比べ（一騎打）による破壊。相手起因だが相手の効果ではない（Q972）
+        byBpCompare?: boolean
         // event: "ownSpiritDestroyed" 限定：破壊されたスピリットがそのバトルのアタッカーだったか（attackerOnly の判定に使う）
         wasAttacker?: boolean
         // event: "ownSpiritDestroyed" 限定：破壊されたスピリットの実効BP（破壊直前の近似値。kind:"burst".destroyedMinBpの判定に使う。BS15-034ミブロック・ジーナス）
@@ -159,6 +161,8 @@ export function fireFieldEventTriggers(
         gainerPid?: PlayerId
         // event: "anyEffectDrewAtLeastTwo" 限定：2枚以上引かせた効果の持ち主（returnFieldAndHandToDeckBottom へ結ぶ）
         effectOwnerPid?: PlayerId
+        // この出来事をきっかけに条件を満たすバーストの発動を止める対象陣営（F10）
+        burstForbiddenFor?: PlayerId
         // 疲労イベント限定：疲労させた効果の実行者と発生源種別（効果によらない疲労＝アタック宣言等では undefined。causedByOwnEffect の判定に使う）
         causePid?: PlayerId
         causeType?: CardType
@@ -174,6 +178,7 @@ export function fireFieldEventTriggers(
         ownEffectSourceType?: CardType
         ownEffectExtraSourceTypes?: CardType[] // 同上：スピリットカードをマジックとして使用した効果の元の種別（BS32-X05 C）
         ownEffectSourceCardId?: string
+        ownEffectSourceFamilies?: string[]
         // destroyedByOwnEffect.sourceKeyword の判定に使う発生源の個体（場にいなければ sourceKeyword は不成立）
         ownEffectSourceInstanceId?: string
         // event: "opponentSpiritDestroyed" 限定：破壊した側の個体（バトル＝battleOpponent、効果＝sourceInstanceId。killerFilter が読む。F3）
@@ -264,6 +269,8 @@ export function fireFieldEventTriggers(
         // event: "ownLifeLost" 限定：noOwnBurst 付きの placeCores（BS21_PLAN §3 N14）で減ったライフか。
         // その減少をきっかけにしたバーストの発動確認は、ライフが減った本人に対しては出さない
         lifeLossByNoOwnBurst?: boolean
+        // event: "ownLifeLost"／"ownLifeDamaged" 限定：ライフ減少の原因の持ち主と種別（byOpponentEffectOnly が読む）
+        lifeLossCause?: { pid: PlayerId; kind: "attack" | "effect" | "cost" }
         // event: "soulCorePlaced" 限定：[ソウルコア]の持ち主・置き先・原因（部品 G）。
         // subjectSide は持ち主で判定し、効果の持ち主・種別は causePid／causeType、発生源個体は sourceInstanceId で運ぶ
         soulCoreOwnerPid?: PlayerId
@@ -490,14 +497,15 @@ export function fireFieldEventTriggers(
                 // 消滅（opponentSpiritVanished）の原因種別は causeType に載る。破壊の ownEffectSourceType と同じ軸で見る
                 const ownType = event === "opponentSpiritVanished" ? eventInfo.causeType : eventInfo.ownEffectSourceType
                 const ownExtra = event === "opponentSpiritVanished" ? eventInfo.causeExtraTypes : eventInfo.ownEffectExtraSourceTypes
-                if (want.sourceType !== undefined) {
-                    if (!effectSourceTypeMatches([want.sourceType], ownType, ownExtra)) continue
+                const wantTypes = want.sourceTypes ?? (want.sourceType !== undefined ? [want.sourceType] : undefined)
+                if (wantTypes !== undefined) {
+                    if (!effectSourceTypeMatches(wantTypes, ownType, ownExtra)) continue
                 } else if (event === "opponentSpiritVanished" ? eventInfo.causeType === undefined : eventInfo.byOwnEffect !== true) {
-                    // sourceType 省略＝種別を問わない「自分の効果で」。破壊は byOwnEffect の印、消滅は causeType の有無だけを見る
+                    // sourceType／sourceTypes 省略＝種別を問わない「自分の効果で」。破壊は byOwnEffect の印、消滅は causeType の有無だけを見る
                     continue
                 }
                 if (want.sourceFamily !== undefined) {
-                    const fams = eventInfo.ownEffectSourceCardId !== undefined ? getCard(eventInfo.ownEffectSourceCardId).family : []
+                    const fams = eventInfo.ownEffectSourceFamilies ?? (eventInfo.ownEffectSourceCardId !== undefined ? getCard(eventInfo.ownEffectSourceCardId).family : [])
                     if (!(Array.isArray(want.sourceFamily) ? want.sourceFamily : [want.sourceFamily]).some((f) => fams.includes(f))) continue
                 }
                 // sourceKeyword（SD10-013「【強化】を持つ自分のスピリットが破壊したとき」）：発生源の個体が
@@ -542,7 +550,11 @@ export function fireFieldEventTriggers(
             // 「相手のスピリット/ネクサス/マジックの効果で破壊されたとき」（BS07の各色ネクサス6枚・BS12-023ウドウ）：
             // 自分の効果による破壊・発生源が不明な破壊・バトルでの破壊では発火しない（「相手によって」は byOpponentOnly）
             if (event === "ownNexusDestroyed" && eventInfo?.vanished === true && effect.alsoOnVanishByOpponent !== true) continue
-            if (effect.byOpponentEffectOnly && !(eventInfo?.byOpponentEffect && !eventInfo.byBattle)) continue
+            if (effect.byOpponentEffectOnly) {
+                if (event === "ownLifeLost" || event === "ownLifeDamaged") {
+                    if (!(eventInfo?.lifeLossCause !== undefined && eventInfo.lifeLossCause.pid !== pid && eventInfo.lifeLossCause.kind === "effect")) continue
+                } else if (!(eventInfo?.byOpponentEffect && !eventInfo.byBattle && !eventInfo.byBpCompare)) continue
+            }
             if (effect.opponentEffectSourceTypes && event !== "ownSpiritReturned" && !effectSourceTypeMatches(effect.opponentEffectSourceTypes, eventInfo?.destroySourceType, eventInfo?.destroyExtraSourceTypes)) continue
             // 「スピリット/アルティメットの効果で消滅/破壊されたとき」（BS25-002 Q4733）：両陣営の効果で、バトルは含まない。
             // 破壊は待機の context.sourceType、消滅は coreRemoval.srcType を見る。原因が分からないときは発火しない側に倒す
@@ -750,6 +762,8 @@ export function fireFieldEventTriggers(
                 } else if ("selfHasSoulCore" in effect.condition) {
                     // BS31-CP01-1：発生源自身に[ソウルコア]が置かれている間だけ。集める時点で判定する
                     if (!selfHasSoulCore(state, inst)) continue
+                } else if ("soulCoreIn" in effect.condition) {
+                    if (!soulCoreInZone(state, pid, effect.condition.soulCoreIn)) continue
                 } else if ("ownCoresTotalAtLeast" in effect.condition) {
                     if (ownCoresTotal(state, pid) < effect.condition.ownCoresTotalAtLeast) continue
                 }
@@ -1100,9 +1114,13 @@ export function fireFieldEventTriggers(
 // ドロー・トラッシュ回収・deckReveal・バウンス（ネクサス／スピリット）・reviveOnDestroy の
 // toHand など、初期手札配布を除く手札加入箇所すべてから呼ぶ。count省略時/0以下・勝敗確定後は何もしない
 // effectPid：手札を増やした効果の持ち主。戻す待機の移動は効果の解決の後に行われ currentEffectSource が無いので、待機に控えた値を渡す
-export function notifyHandGained(state: GameState, gainerPid: PlayerId, count: number, effectPid?: PlayerId): void {
+export function notifyHandGained(state: GameState, gainerPid: PlayerId, count: number, effectPid?: PlayerId, burstForbiddenFor?: PlayerId): void {
     if (count < 1 || state.winner) return
-    fireFieldEventTriggers(state, opponentOf(gainerPid), "opponentHandAdded", undefined, undefined, undefined, count, effectPid !== undefined ? { byOpponentEffect: effectPid === gainerPid } : undefined)
+    const info =
+        effectPid !== undefined || burstForbiddenFor !== undefined
+            ? { ...(effectPid !== undefined ? { byOpponentEffect: effectPid === gainerPid } : {}), ...(burstForbiddenFor !== undefined ? { burstForbiddenFor } : {}) }
+            : undefined
+    fireFieldEventTriggers(state, opponentOf(gainerPid), "opponentHandAdded", undefined, undefined, undefined, count, info)
 }
 
 // フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。

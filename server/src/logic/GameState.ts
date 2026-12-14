@@ -794,7 +794,7 @@ export function clearBattle(state: GameState): void {
 // globalConstraint "noDrawOutsideDrawStep"（BS08豚人チョウハッカイ）は、この引数がfalseの
 // すべてのドロー（効果によるドロー）をここで一律に無効化する（draw 等の共通経路）
 // nth（2026-11-20）：デッキの上から nth 枚目を引く（上の nth-1 枚は残す）。デッキが nth 枚未満なら引かない
-export function draw(state: GameState, pid: PlayerId, count: number, fromDrawStep?: boolean, nth?: number): void {
+export function draw(state: GameState, pid: PlayerId, count: number, fromDrawStep?: boolean, nth?: number, burstForbiddenFor?: PlayerId): void {
     // BS11-065 満天の牧草地：『お互いのメインステップ』お互いドローできない
     if (state.phase === "main" && hasGlobalConstraint(state, "noDrawInMain")) {
         log(state, `${state.players[pid].name}は、効果によりメインステップにドローできない。`)
@@ -807,6 +807,10 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
     // handGainOnlyInDrawStep（BS19-103）：ドローも「手札を増やす」ので、ドローステップ以外では引けない
     if (!fromDrawStep && hasGlobalConstraint(state, "handGainOnlyInDrawStep")) {
         log(state, `${state.players[pid].name}は、ドローステップ以外で手札を増やせないため、ドローしなかった。`)
+        return
+    }
+    if (!fromDrawStep && handGainDenial(state, { pid, from: "deck", cause: "effect", srcColors: state.currentEffectSource?.colors })) {
+        log(state, `${state.players[pid].name}は、効果によって手札が増やせないため、ドローしなかった。`)
         return
     }
     // BS29-071：バースト効果の解決中は、青を含まない色のカードのドローを止める。
@@ -881,7 +885,7 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
         fireFieldEventTriggers(state, opponentOf(pid), "opponentDrewByEffect", undefined, undefined, undefined, count)
     }
     // フィールドイベント誘発「相手の手札にカードが加えられたとき」（犬人マードック／英雄の喪失）
-    notifyHandGained(state, pid, count)
+    notifyHandGained(state, pid, count, undefined, burstForbiddenFor)
 }
 
 // コア数のみによる素のレベル判定（levelAsContinuous / levelOverrideThisTurn による上書きは無視する）。
