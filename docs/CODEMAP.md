@@ -1268,6 +1268,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `BUNSHIN_CARD_ID`（const）
 - `leavesNothingBehind`（fn）：場を離れたとき手札・デッキ・トラッシュのどこにも自分自身を残さない個体（トークン。分身は元のカードを別に残す）
 - `separateStackedBunshin`（fn）：上に重ねた分身を疲労状態で分離する。コアはQ4775「はい、その通りです。」：リザーブと自分のフィールド
+- `destroyedBunshinGoesToHand`（fn）：globalConstraint "ownDestroyedBunshinToHand"。発生源は破壊された分身の持ち主のフィールドにあり、
 
 ## server/src/logic/keywords/burst.ts
 

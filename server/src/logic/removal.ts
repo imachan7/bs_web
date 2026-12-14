@@ -38,7 +38,7 @@ import { settleRuleProcessing } from "./ruleProcessing"
 import { currentRecordScope, recordDestroyedCount, recordLeftCombined, recordLeftCost } from "./record"
 import { isOnceNameUsed } from "./oncePerTurn"
 import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed"
-import { leavesNothingBehind } from "./keywords/bunshin"
+import { destroyedBunshinGoesToHand, leavesNothingBehind } from "./keywords/bunshin"
 import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
 import { leaveField, removeFromField } from "./leaveField"
@@ -877,8 +877,15 @@ export function commitPendingDestruction(
     removeFromField(state, ownerPid, inst)
     trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS19-X02。トラッシュでは下のカードが先）
     if (inst.bunshinOf !== undefined) {
-        player.trashCards.push(inst.bunshinOf) // Q787：元のカードが表向きでトラッシュへ（BP0でもデッキ下へは行かない）
-        if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
+        // BS33-028-2（2026-12-14 ユーザー確認）：破壊（消滅ではない）の処理の中で、元のカードだけを手札へ。
+        // 破壊自体は破壊として数え、コアは通常どおりリザーブへ戻る
+        if (inst.waiting?.kind === "destroy" && destroyedBunshinGoesToHand(state, ownerPid)) {
+            player.hand.push(inst.bunshinOf)
+            log(state, `${player.name}の破壊された分身スピリットは、元のカード（${getCard(inst.bunshinOf).name}）が手札に加わった。`)
+        } else {
+            player.trashCards.push(inst.bunshinOf) // Q787：元のカードが表向きでトラッシュへ（BP0でもデッキ下へは行かない）
+            if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
+        }
     } else if (!token) {
         if (toDeckBottom) player.deck.push(inst.cardId)
         else {

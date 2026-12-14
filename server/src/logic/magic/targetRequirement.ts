@@ -106,6 +106,8 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         return destroyBraveHostCandidates(ctx, "targeted", filter, undefined, action.hostKinds).length === 0
     }
     if (action.type === "destroyOwnBrave") return ownBraveCandidates(state, pid).length === 0
+    // 自分の分身スピリットを表にする形：表にできる分身がいなければ使用できない（BS33-076）
+    if (action.type === "flipBunshin") return !state.players[pid].field.spirits.some((sp) => sp.bunshinOf !== undefined && sp.waiting === undefined)
     // 自分のスピリットの効果を発揮させる形は、発揮させられる効果を持つスピリットがいなければ使用できない
     // （BS02-107 タイムリープ。CONFIRMED_RULES §6「対象を取る部分しかないマジック」。候補判定は fireEffect 側と共用）
     if (action.type === "fireEffect") return !fireEffectHasCandidate(state, pid, action)

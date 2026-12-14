@@ -296,12 +296,16 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
 
 // exhaust メンバーの simultaneous（BS30-X02-2「相手のスピリット1体と相手のアルティメット1体を疲労させる」）。
 // 1文の複数対象は全部選んでから同時に適用する（BS30-006-1 と同じ読み）。書けるのは相手側を選ぶ
-// exhaust{count:数}（filter あり可）だけ。破壊との混在は未対応（findBadSimultaneous と同じ形にすること）。
+// exhaust{count:数}（filter あり可）と、if の then の timedEffect{side:"own", count:1}（自分のスピリット1体への
+// 期間つき付与。BS33-077「さらに」）だけ。破壊との混在は未対応（findBadSimultaneous と同じ形にすること）。
 // 候補は通常の exhaust と同じく疲労していない体だけ（既に疲労した体も選べる一般則は exhaust 本体側の話で、ここでは変えない）
 const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
+    const supportedTimed = (a: EffectAction): boolean =>
+        a.type === "if" && a.else === undefined && a.then.type === "timedEffect" && a.then.side === "own" && a.then.count === 1 && a.then.all !== true && a.then.target === undefined
     const supported = (a: EffectAction): boolean =>
-        a.type === "exhaust" &&
+        supportedTimed(a) ||
+        (a.type === "exhaust" &&
         typeof a.count === "number" &&
         a.all !== true &&
         a.anySide !== true &&
@@ -318,7 +322,7 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
         a.untilRefreshedCount === undefined &&
         a.noRefreshUntilOwnEndSteps === undefined &&
         a.excludeIds === undefined &&
-        a.excludeTarget !== true
+        a.excludeTarget !== true)
     if (!action.actions.every(supported)) {
         log(state, `${sourceName}：同時に解決できない効果が含まれているため発揮しなかった。`)
         return
@@ -327,8 +331,31 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
     if (action.choosing && ctx.targetInstanceId !== undefined && action.picked?.settled !== true) picked.push(ctx.targetInstanceId)
     const targets: string[] = []
     const poolIds: string[] = []
+    const timedPicks: { action: Extract<EffectAction, { type: "timedEffect" }>; id: string }[] = []
     let pickIdx = 0
     for (const a of action.actions) {
+        if (a.type === "if" && a.then.type === "timedEffect") {
+            if (!ifCondMet(ctx, a.cond)) continue
+            const timed = a.then
+            const filter = normalizeFilter(ctx, timed)
+            if (filter === SELF_REQUIRED) continue
+            const candidates = targetableSpirits(state, owner, (sp) => matchesTarget(state, owner, sp, filter, self?.instanceId), filter)
+            let id = picked[pickIdx]
+            if (id !== undefined) pickIdx++
+            if (id === undefined) {
+                if (candidates.length === 0) {
+                    log(state, `${sourceName}：効果を付与する自分のスピリットがいなかった。`)
+                    continue
+                }
+                if (state.interactiveTargets && candidates.length >= 2) {
+                    requestChoice(state, owner, `${sourceName}：効果を付与する自分のスピリットを選んでください`, candidates.map((sp) => sp.instanceId), false, { ...action, choosing: true, chosenIds: picked }, self)
+                    return
+                }
+                id = [...candidates].sort((x, y) => effectiveBp(state, owner, y) - effectiveBp(state, owner, x))[0]!.instanceId
+            }
+            timedPicks.push({ action: timed, id })
+            continue
+        }
         if (a.type !== "exhaust") continue
         const filter = normalizeFilter(ctx, a)
         if (filter === SELF_REQUIRED) continue
@@ -362,6 +389,8 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
             targets.push(id)
         }
     }
+    // 付与は疲労の適用より先に置く（同時なので、疲労で誘発する効果からも付与が見える）
+    for (const t of timedPicks) ctx.resolve(t.action, { targetInstanceId: t.id })
     if (targets.length === 0) return
     // 耐性・対象の付け替えは全部選び終えた対象にまとめて通す（途中経過 picked も action に載る）
     const passed = gatePickedTargets(

@@ -1,7 +1,7 @@
 // 相手の手札を見るアクションのハンドラ
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { Color, EffectAction, TargetFilter } from "../../type"
-import { log, getCard } from "../GameState"
+import { log, getCard, suspend } from "../GameState"
 import { recordMoved } from "../record"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
@@ -123,12 +123,84 @@ const revealHandCardHandler: ActionHandler<"revealHandCard"> = (ctx, action) => 
     reveal(indices[0]!)
 }
 
+// 自分のデッキの上 count 枚を自分だけが見て、好きなだけ下へ置き、残りを好きな順で上に戻す（BS33-064）。
+// Q22701：相手は内容を見られない。選択は kind:"card" cardZone:"deck" で出し、
+// カードIDは viewFor が選ぶ本人の view にだけ付ける。action には位置（添字）だけを運ぶ
+// （相手視点の選択待ちにも action は残るため、IDを載せると漏れる）。
+// デッキは選び終わるまで動かさないので添字は安定する。非対話では順番を変えない（0枚を下へ・同じ順で上へ、も正しい選択）
+const peekOwnDeckTopHandler: ActionHandler<"peekOwnDeckTop"> = (ctx, action) => {
+    const { state, owner, self, sourceName, chosenCardIndex } = ctx
+    const player = state.players[owner]
+    const count = Math.min(action.count, player.deck.length)
+    if (count <= 0) {
+        log(state, `${sourceName}：デッキがなく、見るカードがなかった。`)
+        return
+    }
+    if (!state.interactiveTargets) {
+        log(state, `${player.name}は${sourceName}でデッキの上${count}枚を見た。`)
+        return
+    }
+    const bottom = action.bottom ?? []
+    const remaining = Array.from({ length: count }, (_, i) => i).filter((i) => !bottom.includes(i))
+    const ask = (prompt: string, indices: number[], optional: boolean, next: typeof action): void => {
+        suspend(state, {
+            pid: owner,
+            kind: "card",
+            prompt,
+            candidates: [],
+            cardZone: "deck",
+            cardOwner: owner,
+            cardIndices: indices,
+            optional,
+            resolveOnSkip: true,
+            action: next,
+            selfInstanceId: self ? self.instanceId : null,
+        })
+    }
+    const finish = (topOrder: number[], bottomOrder: number[] = bottom): void => {
+        const top = player.deck.splice(0, count)
+        // 下へ置く分は選んだ順に1枚ずつ下へ置いたものとして並べる
+        for (const i of bottomOrder) player.deck.push(top[i]!)
+        player.deck.unshift(...topOrder.map((i) => top[i]!))
+        // ログにはカード名を出さない（両者が読むため）
+        log(state, `${player.name}は${sourceName}でデッキの上${count}枚を見て、${bottomOrder.length}枚をデッキの下に置いた。`)
+    }
+    if (action.stage === "top") {
+        // 上に戻す順：先に選んだカードが一番上。残りが2枚以上なら続けて選ばせる
+        const order = chosenCardIndex !== undefined && remaining.includes(chosenCardIndex) ? [chosenCardIndex, ...remaining.filter((i) => i !== chosenCardIndex)] : remaining
+        finish(order)
+        return
+    }
+    if (action.stage === "bottom" && chosenCardIndex !== undefined && remaining.includes(chosenCardIndex)) {
+        const nextBottom = [...bottom, chosenCardIndex]
+        const rest = remaining.filter((i) => i !== chosenCardIndex)
+        if (rest.length === 0) {
+            finish([], nextBottom)
+            return
+        }
+        // 続けて下へ置くか聞く（スキップで上に戻す順へ）
+        ask(`${sourceName}：続けてデッキの下に置くカードを選んでください（選ばなければ残りを上に戻します）`, rest, true, { ...action, stage: "bottom", bottom: nextBottom })
+        return
+    }
+    if (action.stage === "bottom") {
+        // スキップ（resolveOnSkip で chosenCardIndex なし）：下へ置く分は確定し、上に戻す順へ
+        if (remaining.length >= 2) {
+            ask(`${sourceName}：デッキの上に戻す順番（先に選んだカードが上）`, remaining, false, { ...action, stage: "top" })
+            return
+        }
+        finish(remaining)
+        return
+    }
+    ask(`${sourceName}：デッキの上${count}枚を見ています。下に置くカードを選んでください（選ばなければ残りを上に戻します）`, remaining, true, { ...action, stage: "bottom", bottom: [] })
+}
+
 const handlers = {
     revealHandCard: revealHandCardHandler,
     revealOpponentBurst: revealOpponentBurstHandler,
     peekOpponentBurst: peekOpponentBurstHandler,
     peekOpponentHand: peekOpponentHandHandler,
     peekOpponentDeckTop: peekOpponentDeckTopHandler,
+    peekOwnDeckTop: peekOwnDeckTopHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers
