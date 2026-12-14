@@ -72,9 +72,9 @@ export function availableFromSource(
         case "life":
             return availableReplacedLifeCores(state, owner, self, srcType)
         case "reserve":
-            return player.reserve
+            return normalReserveOf(player)
         case "trash":
-            return player.trashCores
+            return normalTrashOf(player)
         case "self":
             return self ? self.cores : 0
         case "destroyed":
