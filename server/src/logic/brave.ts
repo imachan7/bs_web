@@ -37,6 +37,7 @@ import {
 } from "./EffectModules"
 import { randomId } from "../../../shared/randomId"
 import { removeFromField } from "./leaveField"
+import { transferSoulCorePointer } from "./soulCore"
 
 // **合体処理の唯一の入口。** ブレイヴの実体を field.combinedBraves へ入れ、
 // ホストが braveRefs で参照する（参照方式。§2.3）。かつては GameEngine.ts の
@@ -54,6 +55,9 @@ export function attachBrave(state: GameState, pid: PlayerId, host: CardInstance,
     // ブレイヴが載せていたコアは必ず一度ホストの上に置く（ブレイヴQ&A Q6。BRAVE.md §6 末尾）
     host.cores += brave.cores
     brave.cores = 0
+    // スピリット状態のブレイヴに[ソウルコア]が載っていたら、コア数と一緒にホストへ移す
+    // （数値は上で移っているので、ポインタと写しだけ。#1220）
+    transferSoulCorePointer(player, brave, host)
     // スピリット状態のブレイヴの下にあったカードは、合体したスピリットの下へ移す
     // （ルールQ&A【毒刃】編 Q890。分離してもホストの下に残り（Q891）、破壊されてもホストと一緒にトラッシュへ行く（Q892））
     if ((brave.underCards?.length ?? 0) > 0) {
