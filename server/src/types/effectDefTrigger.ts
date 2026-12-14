@@ -104,7 +104,7 @@ export type EffectDefTrigger =
           summonSourceTypes?: CardType[] // opponentSummonEffectResolved 限定：発揮した『召喚時』効果の発生源の種別（F26。省略時はスピリット／ブレイヴ。BS32-070 はスピリット／アルティメット）
           subjectSide?: "own" | "opponent" // fieldEvent の同名軸と同じ意味
           subjectKinds?: ("spirit" | "ultimate")[] // 事象の主体の種別。省略はスピリットだけ（TargetFilter.kinds と同じ読み方）
-          byOpponentEffectOnly?: true // ownSpiritDestroyed 限定
+          byOpponentEffectOnly?: true // 条件文が相手起因のバースト限定（ownSpiritDestroyed「相手による〜破壊後」／opponentHandAdded「相手の効果によって相手の手札が増えた後」。文面との対応は validate-cards が検査する）
           alsoOnVanishByOpponent?: true // ownSpiritDestroyed＋byOpponentEffectOnly 限定。「相手による自分のスピリット消滅/破壊後」：相手によって消滅したときも発動する（BSC15-005。消滅の事実と相手起因は破壊後バーストの列が info.vanishedByOpponentEffect で運ぶ。通常の破壊バーストは消滅では発動しない）
           destroyedColorFilter?: Color // ownSpiritDestroyed 限定
           destroyedMinBp?: number // ownSpiritDestroyed 限定。発動の条件ではなく効果の条件（満たさなければ発動して不発）

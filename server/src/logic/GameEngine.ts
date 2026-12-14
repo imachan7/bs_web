@@ -1524,6 +1524,8 @@ export function continueBlockDeclaration(state: GameState, pid: PlayerId, instan
             delete state.battle.pendingBlockerIds
             return finishBlockDeclaration(state, pid, declared[0]!)
         }
+        const renjinAttacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
+        if (renjinAttacker) noteHeldKeyword(state, opponentOf(pid), renjinAttacker, "renjin")
         const first = findBattler(state.players[pid], declared[0]!)
         log(state, `${state.players[pid].name}の${first ? getCard(first.cardId).name : "スピリット"}がブロック宣言。`)
         state.pendingChoice = {

@@ -298,6 +298,7 @@
         "kind": "burst",
         "event": "opponentHandAdded",
         "sBurst": true,
+        "byOpponentEffectOnly": true,
         "condition": {
           "opponentHandAtLeast": 5
         },

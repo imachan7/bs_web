@@ -1646,6 +1646,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `soulCoreInTrash`（fn）：トラッシュにソウルコアがあるか（「トラッシュの[ソウルコア]」効果・支払いの判定用）
 - `keishoExcludedTeamAtLeast`（fn）：直近の《継召》（exTrashReduction）で除外したカードのうち、指定チーム（CardData.team）所属が
 - `moveSoulCore`（fn）：ソウルコアを to へ移す。**ポインタと数値の両方を書き換えてよい唯一の関数**（案B-inside）。
+- `transferSoulCorePointer`（fn）：ソウルコアのポインタと写しだけを移す
 - `normalReserveOf`（fn）：リザーブの通常コア数（「リザーブからコアを置く」等の候補数・通常コアだけの支払い能力の検証で使う）
 - `normalTrashOf`（fn）：トラッシュの通常コア数（「トラッシュのコアを〜へ置く」効果の取り出し上限で使う）
 - `normalCoresOn`（fn）：個体の通常コア数（覚醒等「通常コアを移す」操作の取り出し上限で使う）
@@ -2314,7 +2315,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `spreadPlanTotal`（fn）
 - `spreadDoneCount`（fn）：帯に出す「選んだ数」：サーバー側で取り除き済みの数＋ドックでためている予定の数
 - `spreadSourceInfo`（fn）：取り元の表示名と、いま載っているコア数。ゾーンは[ソウルコア]を除いた通常コアの数
-- `stepSpreadPlan`（fn）：−／＋ や盤面クリックで予定を1つ動かす。押せない操作（候補外・0未満・取り元の残り超過・
+- `spreadCapOf`（fn）：候補ごとの上限（サーバーが床・ソウルコアの行き先制限込みで送る。#1222）
+- `stepSpreadPlan`（fn）：−／＋ や盤面クリックで予定を1つ動かす。押せない操作（候補外・0未満・取り元の上限超過・
 - `driveCoreSpread`（fn）：状態が届くたびに呼ぶ。spread の選択が終わっていたら予定を捨て、
 - `renderCoreSpreadDock`（fn）
 

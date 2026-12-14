@@ -74,8 +74,24 @@ export function spreadSourceInfo(
     return null
 }
 
-// −／＋ や盤面クリックで予定を1つ動かす。押せない操作（候補外・0未満・取り元の残り超過・
-// 全体の残り超過）は今のまま返す。取り元の残りは画面上の目安で、最終判定はサーバー
+// 候補ごとの上限（サーバーが床・ソウルコアの行き先制限込みで送る。#1222）
+export function spreadCapOf(pc: PendingChoice, id: string): { max: number; spirit?: true; used?: true } | undefined {
+    return pc.coreSpread?.caps.find((c) => c.id === id)
+}
+
+// 予定の中で分散の体数上限の新規枠を使う体の数（既に取った体は数えない）
+function plannedNewBodies(pc: PendingChoice, counts: Record<string, number>): number {
+    return Object.entries(counts).filter(([id, n]) => {
+        if (n <= 0) return false
+        const cap = spreadCapOf(pc, id)
+        return cap?.spirit === true && cap.used !== true
+    }).length
+}
+
+// −／＋ や盤面クリックで予定を1つ動かす。押せない操作（候補外・0未満・取り元の上限超過・
+// 全体の残り超過・分散の新規体数超過）は今のまま返す。
+// 取り元の上限はサーバーが送る caps（床込み）で見る。画面上の残りコア数だけだと、
+// 床で取れない分まで予定できて自動送信が途中で止まってしまう（#1222 レビュー対応）
 export function stepSpreadPlan(view: GameView, pc: PendingChoice, plan: CoreSpreadPlan | null, id: string, delta: number): CoreSpreadPlan | null {
     const s = pc.coreSpread
     if (!s || !pc.candidates.includes(id)) return plan
@@ -83,10 +99,13 @@ export function stepSpreadPlan(view: GameView, pc: PendingChoice, plan: CoreSpre
     const cur: CoreSpreadPlan = plan && plan.key === key ? plan : { key, counts: {}, order: [] }
     const nextCount = (cur.counts[id] ?? 0) + delta
     if (nextCount < 0) return cur
+    const cap = spreadCapOf(pc, id)
+    if (cap && nextCount > cap.max) return cur
     const info = spreadSourceInfo(view, id)
     if (info && nextCount > Math.max(info.have - pickedOf(pc, id), 0)) return cur
     const counts = { ...cur.counts, [id]: nextCount }
     if (s.remaining !== null && Object.values(counts).reduce((a, b) => a + b, 0) > s.remaining) return cur
+    if (s.newBodyLimit !== null && plannedNewBodies(pc, counts) > s.newBodyLimit) return cur
     const order = nextCount > 0 ? (cur.order.includes(id) ? cur.order : [...cur.order, id]) : cur.order.filter((x) => x !== id)
     if (nextCount === 0) delete counts[id]
     return { key, counts, order }
@@ -157,8 +176,11 @@ export function renderCoreSpreadDock(view: GameView, pc: PendingChoice, ui: UiSt
     const meter = el("div", "pay-meter")
     meter.append(el("span", "pay-stage-title", `${srcName}：コアを取り除く`))
     const count = el("span", "spread-count")
-    if (s.total !== null) {
-        count.append(el("b", "", String(done)), document.createTextNode(` / ${String(s.total)} 個`))
+    // 分母は要求数ではなく実際に取り切れる総数（取り除き済み＋残り）。
+    // 要求数が取り除ける総数を超えるとき「4 / 5個」のまま確定できる表示の食い違いを無くす（#1222）
+    const displayTotal = s.remaining !== null ? s.picked.reduce((a, p) => a + p.count, 0) + s.remaining : s.total
+    if (displayTotal !== null) {
+        count.append(el("b", "", String(done)), document.createTextNode(` / ${String(displayTotal)} 個`))
     } else {
         count.append(el("b", "", String(done)), document.createTextNode("個"))
     }
@@ -202,11 +224,13 @@ export function renderCoreSpreadDock(view: GameView, pc: PendingChoice, ui: UiSt
             const row = el("div", "stepper-row spread-row" + (picked > 0 ? " picked" : ""))
             const label = el("span", "stepper-value spread-src", `${info.label}（コア${String(info.have)}）${picked > 0 ? ` −${String(picked)}済み` : ""}`)
             const val = el("span", "spread-plan-n" + (planned > 0 ? "" : " zero"), String(planned))
+            // ＋ の可否は stepSpreadPlan と同じ判定（上限・残り・新規体数）で見る
+            const canStep = (stepSpreadPlan(view, pc, plan, id, 1)?.counts[id] ?? 0) > planned
             row.append(
                 stepBtn("−", id, -1, auto || planned <= 0),
                 label,
                 val,
-                stepBtn("＋", id, 1, auto || !pc.candidates.includes(id) || (s.remaining !== null && planSum >= s.remaining) || planned >= Math.max(info.have - picked, 0)),
+                stepBtn("＋", id, 1, auto || !canStep),
             )
             list.append(row)
         }

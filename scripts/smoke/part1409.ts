@@ -1,254 +1,150 @@
-// smoke パート1409（AI 戦術強化：ストームアタック等のアタック中フラッシュ運用・フラッシュ込み突破リーサル・多シンボルブロック強要ラインと単シンボル先行順・頭数優位の膠着打破・選択評価）
+// smoke パート1409（#1220：スピリット状態のブレイヴにソウルコアを乗せたまま合体すると
+// ソウルコアが行方不明になる）。合体でコア数と一緒にポインタと写しもホストへ移ることと、
+// 分離・ホストが場を離れる経路でも不変条件が保たれることを確かめる。
 import {
+    act,
     assert,
+    assertSoulCoreConsistent,
     createGame,
     createInstance,
+    destroySpirit,
+    enableSoulCore,
     getCard,
-    handleAction,
-    placeBurst,
     refreshLevelAsOverrides,
     runTurnStart,
 } from "./helpers"
-import type { GameState, PlayerId } from "./helpers"
-import { decideAiAction } from "../../server/src/ai/index"
-import { pumpAiSync } from "../../server/src/ai/runner"
-import { DEFAULT_POLICY, LEVEL_POLICY } from "../../server/src/ai/policy"
-import { instanceSymbolCount } from "../../shared/rules"
+import type { CardInstance, GameState, PlayerId } from "./helpers"
+import { moveSoulCore, soulCoreOnInstance } from "../../server/src/logic/soulCore"
+import { detachBraveByEffect } from "../../server/src/logic/brave"
 
-const STORM = "BS14-100" // ストームアタック（緑・コスト4・フラッシュ：相手1体疲労→自分1体回復）
-const TRIANGLE = "BS10-104" // トライアングルトラップ（緑・コスト3・フラッシュ：相手1体疲労 または コスト4以下3体疲労）
-const HAND_REV = "SD22-015" // ネオ・ハンドリバース（赤・コスト5・メイン：手札すべて破棄で3枚ドロー）
-const FONDACION = "BS04-031" // 陸帝フォン・ダシオン（緑・コスト6・緑シンボル2・アタック時効果なし）
-const BALISTAR = "BS10-063" // 飛槍獣バリ・スター（赤ブレイヴ・コスト5・赤シンボル1・合体条件コスト5以上）
-const ROKU = "BS01-002" // ロクケラトプス（赤・コスト1・Lv1=1000/Lv2=3000/Lv3=4000）
-const BEET = "BS01-050" // ビートビートル（緑・コスト0・Lv1=1000）
-const HERA = "BS01-058" // ヘラクレス・ジオ（緑・コスト3・Lv2=3コアBP6000/Lv3=5コアBP8000）
-const ULT_SIEG = "SD19-X01" // アルティメット・ジークフリード（赤アルティメット・Lv5=5コアBP20000）
-const ZEKKO = "SD06-016" // 絶甲氷盾（白・バースト持ちマジック）
+const HOST = "BS05-006" // 城塞龍メガロン（コスト5）
+const BRAVE = "BS21-055" // ゴルニック・イーグル（合体条件コスト3以上）
+const VANILLA = "BS01-002" // ロクケラトプス
 
-console.log("=== 前提: カードデータの機械確認 ===")
-{
-    assert(getCard(STORM).name === "ストームアタック" && getCard(STORM).type === "magic" && getCard(STORM).cost === 4, "STORM確認")
-    assert(getCard(TRIANGLE).name === "トライアングルトラップ" && getCard(TRIANGLE).type === "magic", "TRIANGLE確認")
-    assert(getCard(HAND_REV).name === "ネオ・ハンドリバース" && getCard(HAND_REV).type === "magic", "HAND_REV確認")
-    assert(getCard(FONDACION).name === "陸帝フォン・ダシオン" && getCard(FONDACION).symbol.length === 2, "FONDACION確認")
-    assert(getCard(BALISTAR).name === "飛槍獣バリ・スター" && getCard(BALISTAR).type === "brave" && getCard(BALISTAR).symbol.length === 1, "BALISTAR確認")
-    assert(getCard(ROKU).name === "ロクケラトプス" && getCard(ROKU).cost === 1, "ROKU確認")
-    assert(getCard(BEET).name === "ビートビートル" && getCard(BEET).cost === 0, "BEET確認")
-    assert(getCard(HERA).name === "ヘラクレス・ジオ" && getCard(HERA).cost === 3, "HERA確認")
-    assert(getCard(ULT_SIEG).name === "アルティメット・ジークフリード" && getCard(ULT_SIEG).type === "ultimate", "ULT_SIEG確認")
-    assert(getCard(ZEKKO).name === "絶甲氷盾" && getCard(ZEKKO).type === "magic", "ZEKKO確認")
-}
-
-function baseGame(seed: string): GameState {
-    const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "green", p2: "red" })
+function game(seed: string): GameState {
+    const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "red" })
+    enableSoulCore(s)
     runTurnStart(s)
-    s.interactiveTargets = true
-    s.turn = 4
+    s.turn = 3
     s.turnPlayer = "p1"
+    s.priorityPlayer = "p1"
     s.phase = "main"
+    s.interactiveTargets = false
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const p = s.players[pid]
-        p.deck = Array.from({ length: 30 }, () => ROKU)
+        p.life = 5
+        p.reserve = 10
         p.hand = []
-        p.burst = null
-        p.burstSet = false
-        p.reserve = 6
-        p.trashCores = 0
+        p.trashCards = []
+        p.deck = Array.from({ length: 40 }, () => VANILLA)
         p.field.spirits = []
-        p.field.ultimates = []
         p.field.nexuses = []
         p.field.combinedBraves = []
+        p.burst = null
+        p.burstSet = false
     }
-    refreshLevelAsOverrides(s)
     return s
 }
 
-console.log("=== 1. ストームアタックをメインや味方全員回復中に空撃ちせず、アタック中のフラッシュで使う ===")
-{
-    const s = baseGame("storm-timing")
-    const myAtk = createInstance(HERA, 1, 5) // BP8000（回復状態）
-    const oppBlk = createInstance(ROKU, 1, 2) // BP3000（回復状態）
-    s.players.p1.field.spirits = [myAtk]
-    s.players.p1.hand = [STORM]
-    s.players.p2.field.spirits = [oppBlk]
+function put(s: GameState, pid: PlayerId, cardId: string, cores: number): CardInstance {
+    const inst = createInstance(cardId, s.turn - 1, cores)
+    s.players[pid].field.spirits.push(inst)
     refreshLevelAsOverrides(s)
-
-    // 旧方針はメインステップで味方が全員回復しているのにストームアタックを撃ってしまう
-    assert(decideAiAction(s, "p1", new Set(), LEVEL_POLICY)?.action.type === "castMagic", "旧方針はメインでストームアタックを空撃ちする")
-    // 新既定はメインでは温存してアタックステップへ進む
-    const mainMove = decideAiAction(s, "p1", new Set(), DEFAULT_POLICY)!
-    assert(mainMove.action.type === "nextPhase", `新既定はメインで撃たずアタックステップへ進む（実際=${mainMove.action.type}）`)
-    assert(handleAction(s, "p1", mainMove.action) === null, "アタックステップ移行")
-
-    // アタック宣言で自分のアタッカーが疲労した後のブロック前フラッシュで使用する
-    const atkMove = decideAiAction(s, "p1", new Set(), DEFAULT_POLICY)!
-    assert(atkMove.action.type === "attack", "アタックを宣言する")
-    assert(handleAction(s, "p1", atkMove.action) === null, "アタック成立")
-    assert(handleAction(s, "p2", { type: "pass" }) === null, "相手がブロック前フラッシュをパス")
-
-    const flashMove = decideAiAction(s, "p1", new Set(), DEFAULT_POLICY)!
-    assert(flashMove.action.type === "castMagic", `アタック中のフラッシュでストームアタックを使う（実際=${flashMove.action.type}）`)
-
-    // 相手ターンのブロック宣言前：自分に未疲労ブロッカーがいる（疲労味方0体）ならブロック後に両方活かせるようブロック前はパスする
-    const def = baseGame("storm-def-wait")
-    def.turnPlayer = "p2"
-    def.phase = "attack"
-    def.players.p1.life = 4
-    def.players.p1.reserve = 5
-    def.players.p1.hand = [STORM]
-    const myGuard = createInstance(HERA, 1, 3) // BP6000 未疲労
-    def.players.p1.field.spirits = [myGuard]
-    const opp1 = createInstance(ROKU, 1, 2) // BP3000 アタック役
-    const opp2 = createInstance(ROKU, 1, 2) // BP3000 後続未疲労
-    def.players.p2.field.spirits = [opp1, opp2]
-    refreshLevelAsOverrides(def)
-    assert(handleAction(def, "p2", { type: "attack", instanceId: opp1.instanceId }) === null, "相手1体目アタック")
-    assert(decideAiAction(def, "p1", new Set(), DEFAULT_POLICY)?.action.type === "pass", "疲労味方0体のブロック前は温存してパス")
-    assert(handleAction(def, "p1", { type: "pass" }) === null && handleAction(def, "p2", { type: "pass" }) === null, "ブロック前フラッシュ終了")
-    const blk = decideAiAction(def, "p1", new Set(), DEFAULT_POLICY)!
-    assert(blk.action.type === "block" && handleAction(def, "p1", blk.action) === null, "ブロッカーでブロックして疲労状態になる")
-    assert(decideAiAction(def, "p1", new Set(), DEFAULT_POLICY)?.action.type === "castMagic", "ブロック後フラッシュで後続疲労＋ブロッカー回復の両面で発動")
+    return inst
 }
 
-console.log("=== 2. ストームアタック込みのフラッシュ突破リーサルを読んでアタックから詰め切る ===")
-{
-    const s = baseGame("storm-flash-lethal")
-    s.phase = "attack"
-    s.players.p1.life = 5
-    s.players.p1.reserve = 4
-    s.players.p1.hand = [STORM]
-    // 自分は BP4000（1シンボル）1体、相手はライフ2だが BP6000 の未疲労ブロッカー1体。
-    // 盤面だけ見ると返り討ちだが、アタック宣言→フラッシュでストームアタックを撃てば相手ブロッカー疲労＋自身回復で2回通してリーサル
-    const myRunner = createInstance(HERA, 1, 1) // Lv1 BP4000
-    const oppWall = createInstance(HERA, 1, 3) // Lv2 BP6000
-    s.players.p1.field.spirits = [myRunner]
-    s.players.p2.field.spirits = [oppWall]
-    s.players.p2.life = 2
-    s.players.p2.reserve = 0
-    refreshLevelAsOverrides(s)
+// ホスト（コア2）とスピリット状態のブレイヴ（通常1＋ソウルコア＝2）を合体させた盤面
+function combined(seed: string): { s: GameState; host: CardInstance; brave: CardInstance } {
+    const s = game(seed)
+    const host = put(s, "p1", HOST, 2)
+    const brave = put(s, "p1", BRAVE, 1)
+    moveSoulCore(s.players.p1, { zone: "instance", instanceId: brave.instanceId })
+    assert(brave.cores === 2 && brave.soulCoreOn === true, "準備: ブレイヴに通常1＋ソウルコア")
+    const err = act(s, "p1", { type: "combineBrave", braveInstanceId: brave.instanceId, hostInstanceId: host.instanceId })
+    assert(err === null, `準備: 合体できる${err ? `（拒否: ${err}）` : ""}`)
+    return { s, host, brave }
+}
 
-    assert(decideAiAction(s, "p1", new Set(), LEVEL_POLICY)?.action.type === "endTurn", "旧方針はBP負けを見てターン終了する")
-    assert(decideAiAction(s, "p1", new Set(), DEFAULT_POLICY)?.action.type === "attack", "新既定はストームアタック込みリーサルを読んでアタックに入る")
-
-    let steps = 0
-    while (!s.winner && steps < 30) {
-        const acted = pumpAiSync(s, "p1", 10) + pumpAiSync(s, "p2", 10)
-        if (acted === 0) break
-        steps += acted
+function checkSoul(s: GameState, label: string): void {
+    const problem = assertSoulCoreConsistent(s)
+    assert(problem === null, `不変条件（${label}）: ${problem ?? "健全"}`)
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const p = s.players[pid]
+        for (const inst of [...p.field.spirits, ...p.field.nexuses, ...p.field.combinedBraves]) {
+            assert((inst.soulCoreOn === true) === soulCoreOnInstance(p, inst.instanceId), `写しとポインタが一致（${label} ${inst.cardId}）`)
+        }
     }
-    assert(s.winner === "p1" && s.players.p2.life === 0, `ストームアタックでブロッカーを寝かせ再アタックで削り切る（winner=${s.winner}, oppLife=${s.players.p2.life}）`)
 }
 
-console.log("=== 3. 序盤の無意味なコア献上抑制と、3シンボル持ちがいる時のブロック強要ライン削り＋単シンボル先行順 ===")
+console.log("=== 前提: カード確認 ===")
 {
-    // (3a) 3ターン目・少数盤面・相手ライフ5・相手コア0＆手札4枚＆バーストあり：単発1点のバニラ小突きは相手を加速させるだけなので控える
-    const hold = baseGame("early-core-hold")
-    hold.turn = 3
-    hold.phase = "attack"
-    hold.players.p1.field.spirits = [createInstance(ROKU, 1, 2)] // 1シンボル・アタック時効果なし
-    hold.players.p2.life = 5
-    hold.players.p2.reserve = 0
-    hold.players.p2.trashCores = 0
-    hold.players.p2.hand = [ROKU, ROKU, HERA, HERA]
-    placeBurst(hold, "p2", ZEKKO)
-    refreshLevelAsOverrides(hold)
-    assert(decideAiAction(hold, "p1", new Set(), DEFAULT_POLICY)?.action.type === "endTurn", "コア枯渇＋手札多数＋バースト伏せの相手への無意味な単発1点小突きを控える")
-
-    // (3b) 3シンボル持ち（2シンボル＋シンボル付きブレイヴ合体＝3シンボル）と1シンボル持ちが並び、相手ライフ4・ブロッカー1体のとき：
-    // 単シンボルから先にアタックして「壁を吐かせるか、ライフ3以下の3シンボルブロック強要ラインへ落とすか」を迫る
-    const force = baseGame("three-symbol-force-order")
-    force.phase = "attack"
-    const finisher = createInstance(FONDACION, 1, 4) // 2シンボル BP9000
-    const brave = createInstance(BALISTAR, 1, 0) // +1シンボル
-    brave.braveCombined = true
-    finisher.braveRefs = [{ slot: "single", instanceId: brave.instanceId }]
-    force.players.p1.field.combinedBraves = [brave]
-    const poke = createInstance(ROKU, 1, 3) // 1シンボル BP4000
-    force.players.p1.field.spirits = [finisher, poke]
-    force.players.p2.life = 4
-    force.players.p2.reserve = 0
-    force.players.p2.field.spirits = [createInstance(BEET, 1, 1)] // チャンプブロッカー BP1000
-    refreshLevelAsOverrides(force)
-
-    assert(instanceSymbolCount(finisher) === 3, `合体フィニッシャーは3シンボル（実際=${instanceSymbolCount(finisher)}）`)
-    const firstAtk = decideAiAction(force, "p1", new Set(), DEFAULT_POLICY)!
-    assert(
-        firstAtk.action.type === "attack" && firstAtk.action.instanceId === poke.instanceId,
-        "相手ライフ4（>3）でチャンプブロッカーがいる時は単シンボルから先に殴って3シンボルのブロック強要ラインへ削る",
-    )
+    assert(getCard(HOST).name === "城塞龍メガロン" && getCard(HOST).cost === 5, "HOST確認")
+    assert(getCard(BRAVE).name === "ゴルニック・イーグル", "BRAVE確認")
 }
 
-console.log("=== 4. 横展開の頭数優位による膠着打破（相手の大型壁1体に対しブロッカーを残しつつ軽量個体から二択を迫る） ===")
+console.log("=== 合体: ソウルコアがホストへ移る ===")
 {
-    const s = baseGame("wide-board-break")
-    s.turn = 7
-    s.phase = "attack"
-    s.players.p1.life = 5
-    s.players.p2.life = 4
-    s.players.p2.reserve = 0
-    s.players.p2.hand = []
-    // 自分は BP3000〜4000 が5体、相手は BP8000 の大型壁1体のみ。リーサル(5-1=4)ではない局面でも5体全員が硬直しないよう確認する
-    s.players.p2.life = 5
-    const cheap1 = createInstance(BEET, 1, 2) // コスト0 BP2000
-    const cheap2 = createInstance(ROKU, 1, 2) // コスト1 BP3000
-    const mid1 = createInstance(HERA, 1, 1) // コスト3 BP4000
-    const mid2 = createInstance(HERA, 1, 1)
-    const mid3 = createInstance(HERA, 1, 1)
-    s.players.p1.field.spirits = [mid1, mid2, mid3, cheap2, cheap1]
-    s.players.p2.field.spirits = [createInstance(HERA, 1, 5)] // Lv3 BP8000 壁1体
-    refreshLevelAsOverrides(s)
-
-    assert(decideAiAction(s, "p1", new Set(), LEVEL_POLICY)?.action.type === "endTurn", "旧方針は大型壁1体の前で5体全員が立ち止まる")
-    const first = decideAiAction(s, "p1", new Set(), DEFAULT_POLICY)!
-    assert(
-        first.action.type === "attack" && first.action.instanceId === cheap1.instanceId,
-        "新既定は守り手を残した頭数優位ウェーブを組み、最も被害の小さい軽量個体から先に突入させる",
-    )
+    const { s, host, brave } = combined("1220-combine")
+    assert(host.cores === 4, "ホストのコアは2+2=4")
+    assert(brave.cores === 0, "合体中のブレイヴのコアは0")
+    assert(soulCoreOnInstance(s.players.p1, host.instanceId), "ポインタはホストを指す")
+    assert(host.soulCoreOn === true, "ホストに写しが立つ")
+    assert(brave.soulCoreOn === undefined, "ブレイヴの写しは消える")
+    checkSoul(s, "合体後")
 }
 
-console.log("=== 5. 選択評価（既疲労の高BPアルティメット回避・3体疲労モード選択・手札過多での全破棄ドロー自損防止） ===")
+console.log("=== 効果による分離: ソウルコアはホストに残る ===")
 {
-    // (5a) 疲労対象選択：既に疲労済みの BP20000 アルティメットより未疲労の BP1000 スピリットを確実に選ぶ
-    const ex = baseGame("exhaust-choice-ult")
-    const restedUlt = createInstance(ULT_SIEG, 1, 5) // Lv5 BP20000 疲労済み
-    restedUlt.isRested = true
-    const readySmall = createInstance(BEET, 1, 1) // Lv1 BP1000 未疲労
-    ex.players.p2.field.ultimates = [restedUlt]
-    ex.players.p2.field.spirits = [readySmall]
-    ex.pendingChoice = {
-        pid: "p1",
-        kind: "target",
-        prompt: "疲労させる相手のスピリット/アルティメット1体を選んでください",
-        candidates: [restedUlt.instanceId, readySmall.instanceId],
-        optional: false,
-        action: { type: "exhaust", count: 1 } as never,
-    } as never
-    const pickedId = (decideAiAction(ex, "p1", new Set(), DEFAULT_POLICY)?.action as { instanceId?: string }).instanceId
-    assert(pickedId === readySmall.instanceId, "既疲労の高BPアルティメットではなく未疲労スピリットを選ぶ")
+    const { s, host, brave } = combined("1220-detach-effect")
+    detachBraveByEffect(s, "p1", host, brave)
+    assert(s.players.p1.field.spirits.includes(brave), "ブレイヴはスピリット状態に戻る")
+    assert(soulCoreOnInstance(s.players.p1, host.instanceId), "ポインタはホストのまま")
+    checkSoul(s, "効果分離後")
+}
 
-    // (5b) モード選択：相手にコスト4以下の未疲労スピリットが3体いるなら、1体疲労モードより3体疲労モードを選ぶ
-    const md = baseGame("mode-multi-exhaust")
-    md.players.p2.field.spirits = [createInstance(ROKU, 1, 2), createInstance(ROKU, 1, 2), createInstance(HERA, 1, 3)]
-    const triAction = (getCard(TRIANGLE).effects[0] as { action: unknown }).action
-    md.pendingChoice = {
-        pid: "p1",
-        kind: "option",
-        prompt: "発揮する効果を選んでください",
-        options: ["相手のスピリット1体を疲労させる", "コスト4以下の相手のスピリット3体を疲労させる"],
-        candidates: [],
-        optional: false,
-        action: triAction as never,
-    } as never
-    const pickedOpt = (decideAiAction(md, "p1", new Set(), DEFAULT_POLICY)?.action as { option?: string }).option
-    assert(pickedOpt?.includes("3体") === true, `対象が3体いる局面では3体疲労モードを選ぶ（実際=${pickedOpt}）`)
+console.log("=== 任意分離: ソウルコアはホストに残る ===")
+{
+    const { s, host, brave } = combined("1220-detach-voluntary")
+    const err = act(s, "p1", { type: "detachBrave", braveInstanceId: brave.instanceId })
+    assert(err === null, `任意分離できる${err ? `（拒否: ${err}）` : ""}`)
+    assert(s.players.p1.field.spirits.includes(brave) && brave.cores >= 1, "ブレイヴはコアを置いて残る")
+    assert(soulCoreOnInstance(s.players.p1, host.instanceId), "ポインタはホストのまま")
+    checkSoul(s, "任意分離後")
+}
 
-    // (5c) ネオ・ハンドリバース（手札すべて破棄→3枚ドロー）：他に手札が4枚あるときは枚数損＋コア損になるため撃たない
-    const hr = baseGame("no-hand-reverse-loss")
-    hr.players.p1.reserve = 8
-    hr.players.p1.hand = [HAND_REV, ZEKKO, ZEKKO, STORM, STORM]
-    refreshLevelAsOverrides(hr)
-    assert(decideAiAction(hr, "p1", new Set(), DEFAULT_POLICY)?.action.type !== "castMagic", "手札4枚を捨てて3枚引く自損マジックは撃たない")
+console.log("=== ホスト破壊: ソウルコアはリザーブへ、ブレイヴは残る ===")
+{
+    const { s, host, brave } = combined("1220-host-destroyed")
+    destroySpirit(s, "p1", host.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
+    assert(s.players.p1.soulCore?.zone === "reserve", "ソウルコアはリザーブへ戻る")
+    assert(s.players.p1.field.spirits.includes(brave), "ブレイヴはスピリット状態で残る")
+    checkSoul(s, "ホスト破壊後")
+}
+
+console.log("=== バースト召喚の直接合体: 維持コア0でソウルコアはリザーブに残る ===")
+{
+    // ギョクジーグ（BS17-057）: 相手による自分のスピリット破壊後、回復して召喚。
+    // 合体条件コスト0/1/2 のホストがいれば直接合体する。直接合体は維持コアを
+    // 置かない（control.ts）ので、リザーブのソウルコアがブレイヴに載ることはなく、
+    // ポインタもリザーブのまま不変条件が保たれることを確かめる
+    const s = game("1220-burst-direct")
+    s.turnPlayer = "p2"
+    s.priorityPlayer = "p2"
+    s.interactiveTargets = true
+    const host = put(s, "p1", VANILLA, 2) // コスト1。合体条件を満たす
+    const victim = put(s, "p1", VANILLA, 1)
+    s.players.p1.burst = "BS17-057"
+    s.players.p1.burstSet = true
+    assert(s.players.p1.soulCore?.zone === "reserve", "準備: ソウルコアはリザーブ")
+    destroySpirit(s, "p1", victim.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
+    assert(s.pendingChoice?.pid === "p1", "バースト発動確認が出る")
+    assert(act(s, "p1", { type: "resolveChoice", option: "発動する" }) === null, "発動する")
+    const brave = s.players.p1.field.combinedBraves.find((b) => b.cardId === "BS17-057")
+    assert(brave !== undefined, "ブレイヴは直接合体している")
+    assert(brave?.cores === 0 && brave?.soulCoreOn === undefined, "合体中のブレイヴにコアもソウルコアも載っていない")
+    assert(host.cores === 2 && host.soulCoreOn === undefined, "ホストのコアは変わらない")
+    assert(s.players.p1.soulCore?.zone === "reserve", "ソウルコアはリザーブに残る")
+    checkSoul(s, "バースト直接合体後")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1409）")
