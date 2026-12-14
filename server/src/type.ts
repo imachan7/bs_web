@@ -236,6 +236,7 @@ export interface DestroyContext {
     battleOpponent?: { pid: PlayerId; instanceId: string } // バトルで破壊した相手（勝敗・相打ちを問わず立つ。battleWinner は勝者だけ）。reviveOnDestroy の when.killerFilter が「破壊した個体」として読む（F14）。同じ陣営どうしのバトルでは立てない
     battleLoser?: true // BPを比べて片方だけが破壊された敗者（『BPを比べ相手のスピリットに破壊されたとき』を破壊待機の列に積む。相打ちでは立てない）
     renjinDestroyed?: { attackerPid: PlayerId; attackerInstanceId: string; destroyedSpiritIds: string[] } // 【連刃】でBPを比べ破壊した相手スピリット全員（BS31-X01-3）。破壊されたブロッカーの context に載せ、破壊待機の列で perRenjinDestroyedSpirit の battleWon を集める。相打ちでも立つ（Q5330）
+    bpCompare?: true // バトルでないBP比べ（一騎打）による破壊。相手の効果による破壊にはしない（Q972・Q973）が、相手起因の破壊（バースト・byOpponent）には数える（Q974）。sourcePid／sourceInstanceId は比べた相手の個体、sourceType は付けない
     battle?: { attackerColors: Color[]; attackerLevel?: number; attackerBp?: number; byUltimate?: true } // byUltimate＝破壊した側がアルティメット（相打ちでも立つ）。 バトルによる破壊のときの「破壊した側（勝者）」の色・レベル・実効BP（装甲・reviveOnDestroy判定用。呼び出し側の命名は歴史的にattacker*だが、実際は勝者側の値を渡す）
 }
 
@@ -387,6 +388,7 @@ export type PlayerRuleDef =
     | { type: "handReductionVoidForPid"; cardType?: CardType; keywordExclude?: Keyword } // 手札にある、cardType が一致し keywordExclude を持たないカードすべての軽減シンボルを無いものとして扱う（BS19-078「相手の手札にある【連鎖】を持たないマジックカードすべての軽減シンボルすべてを無いものとして扱う」）
     | { type: "noDeckMill"; by?: "any" | "opponent" } // このターンの間デッキが破棄されない。by:"opponent" は相手の効果による破棄だけ止める（BS13-034）。既定は any
     | { type: "noBurstSpiritSummonForPid" } // バースト効果でスピリットを召喚できない（バーストの発動自体は止めない。ブレイヴは対象外）
+    | { type: "cantSummonByCostForPid"; maxCost: number; cardTypes: CardType[] } // このターンの間、現在のコストが maxCost 以下の cardTypes を召喚できない（BS33-004-1）。コストは印刷値でなく召喚する時点の値（Q5500・Q5501）。判定は shared/cost.ts の cantSummonByCostDenial、入口は summonGate.summonDenial
     | { type: "noBurstEffectForPid"; cost?: { min: number; max: number }; declared?: "match" } // バースト効果の解決だけが飛ぶ（発動は成立し、カードはトラッシュへ行く。誘発も起きる）。cost は印刷コストで比べ、省略時はすべてのバースト。declared は declare の then の中だけ（cost に置き換わる）
     | { type: "cantUseMagicForPid"; colors?: Color[] | "event"; allowColors?: "opponentFieldSymbols"; costs?: number[] | "ownerRestedNexuses"; declared?: "match" } // allowColors は、掛かった側のフィールドにシンボルを持つ色のマジックだけ使える（使うたびに見る）。costs は印刷コストが一致するマジックを禁じ、"ownerRestedNexuses" は掛けた側の疲労状態のネクサスのコストを使うたびに集める。declared は declare の then の中だけ（costs に置き換わる）。手札・手元・トラッシュなどどこからでも、その色をいずれか持つマジックを使用できない。"event"は置く時点で、直前に召喚時効果を発揮したカードの色すべてに解く（timedEffect.ts）
     | { type: "effectTaxForPid"; on: "magic" | "burst"; cost: EffectAction; source?: string } // 課された側が使うマジック／発動するバーストの効果は、cost を支払わなければ発揮できない（使用・発動は成立する。effectTax.ts）。source は確認文に出す税の発生源名で、timedEffect が置くときに埋める（カードデータには書かない）

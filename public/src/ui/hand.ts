@@ -2,7 +2,7 @@
 import { handToggleTarget, markSelected } from "../handToggleChoice"
 import type { GameView } from "../../../server/src/type"
 import { CARD_TYPE_LABELS, COLOR_LABELS } from "../../../data/constants"
-import { effectiveCost, hasMagicRestriction, ownFieldSymbolColors, selfMillDeckSpec } from "../../../shared/cost"
+import { cantSummonByCostDenial, effectiveCost, hasMagicRestriction, ownFieldSymbolColors, selfMillDeckSpec } from "../../../shared/cost"
 import { attachCardArt } from "../cardArt"
 import { ownHandKeyword, zoneSpiritEffectsDisabled, hasHandKeywordGrant, flashSummonFromHandNow, hasKeyword, burstSetCoresRequired, timedFlashLocked, timedMagicLocked, magicColorBanned, isFlashLockedFor, handCardBanned, onlyUsableDenial, magicUseWindowDenial, isMagicCard, magicEffectsOf } from "../../../shared/rules"
 import { handBurstEffectDenial } from "../../../shared/handBurstEffect"
@@ -126,6 +126,7 @@ export function handCardEl(
             !view.pendingChoice &&
             !(isHand && view.summonConditionUnmet?.includes(cardId)) &&
             onlyUsableDenial(view, view.you, cardId) === null &&
+            cantSummonByCostDenial(view, view.you, m, "hand") === null &&
             summonTimingValid
         const summonUsable = summonStateOk && (resshinsokuReady || reserve >= minNeedWithMill)
         const summonUsableField = summonStateOk && !summonUsable && (reserve + fieldCores >= minNeedWithMill)

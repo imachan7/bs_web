@@ -242,16 +242,18 @@ export function checkAuraCondition(
     condition: AuraCondition,
     sourceInst?: CardInstance,
     countingSourceType?: CardType, // F25：条件の数え方に重みを通すときの発生源種別（sourceInst があればそちら）
+    opts?: { duringIkkidachi?: true }, // 一騎打のBP比べの中だけ true（duringIkkidachi 条件。呼び出し側が明示する）
 ): boolean {
     const srcType = countingSourceType ?? (sourceInst ? card(sourceInst.cardId).type : undefined)
     const player = board.players[sourcePid]
-    if (typeof condition === "object" && "anyOf" in condition) return condition.anyOf.some((c) => checkAuraCondition(board, sourcePid, c, sourceInst, countingSourceType))
-    if (typeof condition === "object" && "allOf" in condition) return condition.allOf.every((c) => checkAuraCondition(board, sourcePid, c, sourceInst, countingSourceType))
+    if (typeof condition === "object" && "anyOf" in condition) return condition.anyOf.some((c) => checkAuraCondition(board, sourcePid, c, sourceInst, countingSourceType, opts))
+    if (typeof condition === "object" && "allOf" in condition) return condition.allOf.every((c) => checkAuraCondition(board, sourcePid, c, sourceInst, countingSourceType, opts))
+    if (typeof condition === "object" && "duringIkkidachi" in condition) return opts?.duringIkkidachi === true
     if (typeof condition === "object" && "selfInBattle" in condition) {
         const battling = sourceInst !== undefined && (board.battle?.attackerInstanceId === sourceInst.instanceId || battleBlockerIds(board.battle).includes(sourceInst.instanceId))
         return battling === condition.selfInBattle
     }
-    if (typeof condition === "object" && "not" in condition) return !checkAuraCondition(board, sourcePid, condition.not, sourceInst, countingSourceType)
+    if (typeof condition === "object" && "not" in condition) return !checkAuraCondition(board, sourcePid, condition.not, sourceInst, countingSourceType, opts)
     if (typeof condition === "object" && "selfNotCombined" in condition) return sourceInst !== undefined && !instIsCombined(sourceInst)
     if (typeof condition === "object" && "selfRested" in condition) return sourceInst !== undefined && sourceInst.isRested === condition.selfRested
     if (typeof condition === "object" && "selfBpAtMost" in condition) return sourceInst !== undefined && effectiveBp(board, sourcePid, sourceInst) <= condition.selfBpAtMost
@@ -422,7 +424,7 @@ export function checkAuraCondition(
 //  知らない形は上の hasOwnFamily へ落ちて無言で不成立になっていた。#897）
 const AURA_CONDITION_STRING_FORMS = new Set(["ownReserveNotEmpty", "hasOwnBurstSet", "opponentAttackerRefreshed"])
 const AURA_CONDITION_OBJECT_KEYS = new Set([
-    "anyOf", "allOf", "selfInBattle", "not", "selfNotCombined", "selfRested", "selfBpAtMost",
+    "anyOf", "allOf", "selfInBattle", "duringIkkidachi", "not", "selfNotCombined", "selfRested", "selfBpAtMost",
     "firstBattleOfTurn", "ownAttacksAtLeast", "ownTrashAllColor", "ownTrashOnlyColor",
     "opponentFieldColorsAtLeast", "ownFieldOnlyColor", "opponentBurstSet", "ownTeamAtLeast",
     "ownAllHaveTeam", "ownSpiritMatches", "opponentSpiritMatches", "ownEffectVanishedOpponentSpirit",
@@ -548,13 +550,14 @@ export function auraAmount(
     targetInst?: CardInstance,
     sourceType?: CardType, // オーラの発生源の種別（数え上げの限定に使う。呼び出し元が発生源インスタンスから求めて渡す）
     sourceInst?: CardInstance,
+    opts?: { duringIkkidachi?: true },
 ): number {
     let amount = 0
     if (aura.amountPer !== undefined && aura.counter !== undefined) {
         amount += aura.amountPer * countAuraCounter(board, sourcePid, aura.counter, targetInst, sourceType)
     }
     if (aura.amount !== undefined) {
-        if (!aura.condition || checkAuraCondition(board, sourcePid, aura.condition, sourceInst)) {
+        if (!aura.condition || checkAuraCondition(board, sourcePid, aura.condition, sourceInst, undefined, opts)) {
             amount += aura.amount
         }
     }
@@ -584,7 +587,7 @@ export function isBpBuffSuppressed(board: Board, effectOwnerPid: PlayerId): bool
 }
 
 // 常時のBP増減（オーラ）を1つずつ onAmount へ渡す。effectiveBp の合算と receivesBpPlus が同じ判定を通る
-function eachBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmount: (amount: number) => void): void {
+function eachBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmount: (amount: number) => void, opts?: { duringIkkidachi?: true }): void {
     const uniqueSeen = new Set<string>()
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         // 古代闘技場Lv1：この陣営の「BPを+する」効果は発揮されない。オーラは1体ぶんずつ加算されるため、
@@ -613,19 +616,19 @@ function eachBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmou
                     if (uniqueSeen.has(key)) continue
                     uniqueSeen.add(key)
                 }
-                const amount = auraAmount(board, pid, effect.aura, inst, card(source.cardId).type, source)
+                const amount = auraAmount(board, pid, effect.aura, inst, card(source.cardId).type, source, opts)
                 if (bpBuffSuppressed && amount > 0) continue
                 noteCoverage(effect, "aura")
                 onAmount(amount)
             }
         }
     }
-    eachLentBpAura(board, ownerPid, inst, onAmount)
+    eachLentBpAura(board, ownerPid, inst, onAmount, opts)
 }
 
 // 貸されたブレイヴの見出しつき常時効果（BS23-031 の lendFrom:"sourceBraves"）。「このスピリット」は貸された個体。
 // lendFrom:"self" は借り手自身のブレイヴなので、合体経由の通常の経路で効く
-function eachLentBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmount: (amount: number) => void): void {
+function eachLentBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmount: (amount: number) => void, opts?: { duringIkkidachi?: true }): void {
     const player = board.players[ownerPid]
     const suppressed = isBpBuffSuppressed(board, ownerPid)
     for (const source of effectSources(board, ownerPid)) {
@@ -638,7 +641,7 @@ function eachLentBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, on
                     if (effect.kind !== "aura" || effect.aura.type !== "bp" || effect.aura.heading !== "attack" || effect.whileCombined !== true) continue
                     if (effect.levels !== null && !effect.levels.includes(lv)) continue
                     if (!auraAppliesTo(board, ownerPid, inst, effect.aura, ownerPid, inst, effect)) continue
-                    const amount = auraAmount(board, ownerPid, effect.aura, inst, card(holder.cardId).type, inst)
+                    const amount = auraAmount(board, ownerPid, effect.aura, inst, card(holder.cardId).type, inst, opts)
                     if (suppressed && amount > 0) continue
                     noteCoverage(grant, "effectGrant")
                     onAmount(amount)
@@ -654,6 +657,7 @@ export function effectiveBp(
     board: Board,
     ownerPid: PlayerId,
     inst: CardInstance,
+    opts?: { duringIkkidachi?: true }, // 一騎打のBP比べだけが渡す（duringIkkidachi 条件のオーラを含む）
 ): number {
     // 「Lv◯BPを◯として扱う」は Lv の BP を置き換える：ブレイヴの合体時BP+ は含めて置き換わり（足さない）、
     // 効果による BP+ とオーラは掛かった前後を問わず上に乗る（Q3630・Q3632・Q18859。2026-09-25 ユーザー確認）。
@@ -668,7 +672,7 @@ export function effectiveBp(
             : currentLevel(inst).bp + braveBpBonus(board, board.players[ownerPid], inst)
     eachBpAura(board, ownerPid, inst, (amount) => {
         total += amount
-    })
+    }, opts)
     // BPは0未満にならない（0として扱う）
     return Math.max(0, total + timedRuleBp(board, ownerPid, inst))
 }

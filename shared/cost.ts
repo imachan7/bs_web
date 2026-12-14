@@ -1155,6 +1155,40 @@ base = Math.max(totalCost - reduction, 0)
     )
 }
 
+// 召喚する時点のカードのコスト（軽減シンボルを当てる前の総コスト。effectiveCost の totalCost と同じ段）。
+// 「コストN以下の〜を召喚できない」は印刷コストでなくこの値で比べる（BS33-004-1。Q5500：トラッシュで
+// コスト3として扱う印刷6は召喚できない）。軽減後の支払い額や余分コスト（surcharge）はカードのコストではない
+export function currentSummonCost(
+    board: Board,
+    pid: PlayerId,
+    cardData: CardData,
+    from: "hand" | "trash" | "deck" | "other" = "hand",
+): number {
+    const origin = from === "trash" || from === "deck" ? from : undefined
+    const baseCost = Math.max(0, (selfSetCost(board, pid, cardData) ?? costSetOverride(board, pid, cardData, from === "hand", origin) ?? cardData.cost) + handCostDelta(board, pid, cardData, from === "hand"))
+    return Math.max(0, baseCost + costModTotal(board, pid, cardData, true, from, false) + ownFamilySpiritCostAdjust(board, pid, cardData, false))
+}
+
+// cantSummonByCostForPid に掛かるか。掛かるなら理由、掛からなければ null。
+// chosenCost：召喚時に選んでコストを下げる効果（BS33-019 のデッキ破棄で-1等）で決まった値。
+// その選択を実装する側は、選んだ結果のコストをここへ渡して判定すること（Q5501：コスト4以下になる
+// 選び方はできず、5になる選び方はできる）。渡さなければ現在のコストで判定する
+export function cantSummonByCostDenial(
+    board: Board,
+    pid: PlayerId,
+    cardData: CardData,
+    from: "hand" | "trash" | "deck" | "other" = "hand",
+    chosenCost?: number,
+): string | null {
+    for (const r of timedPlayerRules(board, pid, from === "hand")) {
+        if (r.type !== "cantSummonByCostForPid") continue
+        if (!r.cardTypes.includes(cardData.type)) continue
+        const cost = chosenCost ?? currentSummonCost(board, pid, cardData, from)
+        if (cost <= r.maxCost) return `効果により、コスト${r.maxCost}以下のカードは召喚できません`
+    }
+    return null
+}
+
 // globalConstraint "opponentMagicCostIncrease"：発生源の持ち主の**相手**が、マジックの効果を
 // 使用するときに増える追加コストの合計（BS10-077 ギョクリューン＝2コスト）。
 // opponentSummonCostIncrease のマジック版で、絞り込み条件は持たない
