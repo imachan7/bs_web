@@ -1020,14 +1020,16 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
     }
     let target: CardInstance | null = null
     const matchesFilter = (s: CardInstance, pid: PlayerId) => matchesTarget(state, pid, s, filter, self?.instanceId)
-    if (action.picked?.settled === true || targetInstanceId !== undefined) {
+    if (action.target === "self") {
+        target = self
+    } else if (action.picked?.settled === true || targetInstanceId !== undefined) {
         const found = findSpiritAny(state, action.picked?.settled === true ? action.picked.ids[0]! : targetInstanceId!)
         if (found && matchesFilter(found.inst, found.pid)) {
             const moved = settleOneTimed(ctx, action, found.inst, (s) => matchesFilter(s, opp))
             if (moved === null) return
             target = moved ?? null
         }
-    } else if (action.side === undefined && action.target !== "self") {
+    } else if (action.side === undefined) {
         const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => matchesFilter(s, opp), srcColors, srcType, "other", filter)
         if (tryInteractiveTargetChoice(state, owner, self, `${sourceName}：シンボルを変えるスピリットを選んでください`, candidates, action, null)) return
         const best = pickEnemyByBp(state, opp, Infinity, (s) => matchesFilter(s, opp), srcColors, srcType)
