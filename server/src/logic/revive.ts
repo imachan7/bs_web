@@ -1206,7 +1206,7 @@ function tryReviveOnDestroy(
             player.life -= 1
             recordLifeLoss(state, ownerPid, 1, inst, "cost")
             log(state, `${player.name}はライフのコア1個をボイドに置いた。（残りライフ${player.life}）`)
-            if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1 })
+            if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, lifeLossCause: { pid: ownerPid, kind: "cost" } })
             return true
         }
         // 器AR：BS13-036星鳥クージャ「自分のライフのコア1個を自分のリザーブに置くことで」
@@ -1217,7 +1217,7 @@ function tryReviveOnDestroy(
             recordLifeLoss(state, ownerPid, 1, inst, "cost")
             player.reserve += 1
             log(state, `${player.name}はライフのコア1個を自分のリザーブに置いた。（残りライフ${player.life}）`)
-            if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1 })
+            if (settleLifeZero(state, ownerPid) !== "lost") fireFieldEventTriggers(state, ownerPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, lifeLossCause: { pid: ownerPid, kind: "cost" } })
             return true
         }
         // BS26-040：相手のデッキを上から N 枚破棄する（持ち主が払う。相手のデッキ保護が効けば払えない）
@@ -1268,7 +1268,7 @@ function tryReviveOnDestroy(
                 log(state, `${oppPlayer.name}はライフのコア1個をトラッシュに置いた。（残りライフ${oppPlayer.life}）`)
             }
             // 王都は相手の効果で0になる瞬間も守る（コスト自体は支払われたうえで0を回避する）
-            if (settleLifeZero(state, oppPid) !== "lost") fireFieldEventTriggers(state, oppPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1 })
+            if (settleLifeZero(state, oppPid) !== "lost") fireFieldEventTriggers(state, oppPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: 1, lifeLossCause: { pid: ownerPid, kind: "effect" } })
             return true
         }
         // BS14-X05神獣鳥アン・ズール：「自分のバースト1つを破棄することで」。

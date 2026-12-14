@@ -22,6 +22,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
         ...(action.declinable ? { declinable: true as const } : {}),
+        ...(action.then !== undefined ? { then: action.then } : {}),
     }
     if (action.zone === "hand" || action.zone === "tegamoto") {
         const summonFromZone = action.zone === "hand" ? summonFreeFromHandIndex : summonFreeFromTegamotoIndex

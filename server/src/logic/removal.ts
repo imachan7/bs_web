@@ -1113,7 +1113,7 @@ export function applyHandFreeSummon(
     if (index === -1) return
     // 有償版（コスト◯として召喚できる。BS30-X02-1）：支払いは summonFreeFromHandIndex の payCost 経路
     if (info.cost !== undefined) {
-        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { payCost: true, costOverride: info.cost })
+        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { payCost: true, costOverride: info.cost, ...(info.then !== undefined ? { then: info.then } : {}) })
         return
     }
     // ブレイヴは効果による召喚と同じ合体先の選択（選ばなければスピリット状態）。選択の解決は summon{from:"hand"} の combineHandIndex が受ける
@@ -1133,7 +1133,7 @@ export function applyHandFreeSummon(
             return
         }
     }
-    summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index)
+    summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, info.then !== undefined ? { then: info.then } : undefined)
 }
 
 // 自分の召喚をきっかけにした、手札の「召喚できる」すべて（1枚ずつ列に並ぶ。Q19150）。
@@ -1203,7 +1203,7 @@ export function deckMillHandItems(state: GameState, pid: PlayerId, milledCardIds
 
 // 破壊で誘発した効果の列に並んだ「〜が破壊されたとき召喚できる」1枚分（有償版は cost つき。BS30-X02-1）。
 // 実対戦では確認を出し、非対話では自動で召喚する
-export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: string, cost?: number): void {
+export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: string, cost?: number, then?: EffectAction): void {
     if (state.pendingChoice || state.winner) return
     const index = state.players[pid].hand.indexOf(cardId)
     if (index === -1) return
@@ -1222,14 +1222,14 @@ export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: s
             options: ["召喚する"],
             optional: true,
             confirm: true,
-            handFreeSummon: { pid, cardId, ...(cost !== undefined ? { cost } : {}) },
+            handFreeSummon: { pid, cardId, ...(cost !== undefined ? { cost } : {}), ...(then !== undefined ? { then } : {}) },
             action: { type: "noop" },
             selfInstanceId: null,
         })
         return
     }
-    if (cost !== undefined) summonFreeFromHandIndex(state, pid, card.name, index, undefined, { payCost: true, costOverride: cost })
-    else summonFreeFromHandIndex(state, pid, card.name, index)
+    if (cost !== undefined) summonFreeFromHandIndex(state, pid, card.name, index, undefined, { payCost: true, costOverride: cost, ...(then !== undefined ? { then } : {}) })
+    else summonFreeFromHandIndex(state, pid, card.name, index, undefined, then !== undefined ? { then } : undefined)
 }
 
 // 破壊で誘発した効果の列。持ち主側と相手側、同時に破壊された全員ぶんを1つの列で、ターンプレイヤーが順番を決めて解決する
