@@ -161,6 +161,8 @@ export function fireFieldEventTriggers(
         gainerPid?: PlayerId
         // event: "anyEffectDrewAtLeastTwo" 限定：2枚以上引かせた効果の持ち主（returnFieldAndHandToDeckBottom へ結ぶ）
         effectOwnerPid?: PlayerId
+        // この出来事をきっかけに条件を満たすバーストの発動を止める対象陣営（F10）
+        burstForbiddenFor?: PlayerId
         // 疲労イベント限定：疲労させた効果の実行者と発生源種別（効果によらない疲労＝アタック宣言等では undefined。causedByOwnEffect の判定に使う）
         causePid?: PlayerId
         causeType?: CardType
@@ -1112,9 +1114,13 @@ export function fireFieldEventTriggers(
 // ドロー・トラッシュ回収・deckReveal・バウンス（ネクサス／スピリット）・reviveOnDestroy の
 // toHand など、初期手札配布を除く手札加入箇所すべてから呼ぶ。count省略時/0以下・勝敗確定後は何もしない
 // effectPid：手札を増やした効果の持ち主。戻す待機の移動は効果の解決の後に行われ currentEffectSource が無いので、待機に控えた値を渡す
-export function notifyHandGained(state: GameState, gainerPid: PlayerId, count: number, effectPid?: PlayerId): void {
+export function notifyHandGained(state: GameState, gainerPid: PlayerId, count: number, effectPid?: PlayerId, burstForbiddenFor?: PlayerId): void {
     if (count < 1 || state.winner) return
-    fireFieldEventTriggers(state, opponentOf(gainerPid), "opponentHandAdded", undefined, undefined, undefined, count, effectPid !== undefined ? { byOpponentEffect: effectPid === gainerPid } : undefined)
+    const info =
+        effectPid !== undefined || burstForbiddenFor !== undefined
+            ? { ...(effectPid !== undefined ? { byOpponentEffect: effectPid === gainerPid } : {}), ...(burstForbiddenFor !== undefined ? { burstForbiddenFor } : {}) }
+            : undefined
+    fireFieldEventTriggers(state, opponentOf(gainerPid), "opponentHandAdded", undefined, undefined, undefined, count, info)
 }
 
 // フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。

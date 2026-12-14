@@ -984,6 +984,15 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "actionTaxNegate" // 相手の特定動作の解決直前に割り込み、任意コストを払うことで相手に taxCost コストを課し、払わなければその動作だけを無効にする（N4。Q5515・Q5516）
+          levels: number[] | null
+          sourceTypes: CardType[]
+          actionTypes: ("endAttackStep" | "endAttackStepAfterBattle")[]
+          cost: EffectAction
+          taxCost: number
+      }
+    | {
+          id: string
           kind: "sokuFreeSummon" // 持ち主が【神速】で手札から召喚するとき（フラッシュタイミング）、ターンに1回コストを支払わずに召喚できる（維持コアは置く）
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
