@@ -22,14 +22,14 @@ import { effectiveCost } from "../cost"
 import { combineOwnBraveCandidates } from "../summon"
 import { summonVoidToll } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
-import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, cantBounceActive, costExhaustLocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
+import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
 import { hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
 import { instanceSymbolCount } from "./symbols"
 import { boardResistanceAgainst, type EffectAttempt } from "./resistance"
 import { effectActiveOnBoard, entryActive } from "./effectStop"
 import { attackInsteadDenial } from "./onstage"
-import { bravesOf, cardHasColor, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instHasColor, keywordMatches, matchesBraveCondition } from "./level"
+import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instHasColor, keywordMatches, matchesBraveCondition } from "./level"
 
 // ---- 覚醒・起動能力・指定アタック（UIハイライトとサーバー検証で共有する判定） ----
 
@@ -73,20 +73,45 @@ export function payAssistCandidates(
     board: Board,
     pid: PlayerId,
     summoning: { cardId: string; flash: boolean },
-): { instanceId: string; discount: number; oncePerTurn: boolean; byRule?: true }[] {
-    const result: { instanceId: string; discount: number; oncePerTurn: boolean; byRule?: true }[] = []
+): { instanceId: string; discount: number; oncePerTurn: boolean; byRule?: true; exactPerCost?: true; byGrant?: true }[] {
+    const result: { instanceId: string; discount: number; oncePerTurn: boolean; byRule?: true; exactPerCost?: true; byGrant?: true }[] = []
     const player = board.players[pid]
     const summoned = card(summoning.cardId)
+    const nexusExhaustable = canExhaustNexus(board, pid)
     // summonPayByNexusExhaustForPid（BS23-084）：スピリット/ブレイヴの召喚で、回復状態のネクサスを1つ1コストとして疲労させられる
-    if ((summoned.type === "spirit" || summoned.type === "brave") && timedPlayerRules(board, pid).some((r) => r.type === "summonPayByNexusExhaustForPid")) {
-        for (const nx of player.field.nexuses) if (!nx.isRested) result.push({ instanceId: nx.instanceId, discount: 1, oncePerTurn: false, byRule: true })
+    if (nexusExhaustable && (summoned.type === "spirit" || summoned.type === "brave") && timedPlayerRules(board, pid).some((r) => r.type === "summonPayByNexusExhaustForPid")) {
+        for (const nx of player.field.nexuses) if (!nx.isRested && !isWaiting(nx)) result.push({ instanceId: nx.instanceId, discount: 1, oncePerTurn: false, byRule: true, exactPerCost: true })
+    }
+    // kind:"summonPayByNexusExhaustGrant"（BS32-047-1）：発生源の継続効果で、特定カードの召喚時に回復状態の自分のネクサスを好きなだけ疲労させて1つにつき costPerNexus コストを支払った扱い。
+    // 複数の発生源があっても同じネクサスは1回だけ候補に出す。BS23-084 の使い切りルールと重なる場合は継続効果側を優先し、使い切り枠を無駄に消費しない
+    if (nexusExhaustable) {
+        let grantCost: number | undefined
+        for (const source of effectSources(board, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "summonPayByNexusExhaustGrant") continue
+                if (!entryActive(board, pid, source, effect, level)) continue
+                if (effect.phaseTurn && (effect.phaseTurn.phase !== board.phase || (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) || (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer))) continue
+                if (!cardMatchesSummonPick(summoned, effect.pick)) continue
+                grantCost = Math.max(grantCost ?? 0, effect.costPerNexus)
+            }
+        }
+        if (grantCost !== undefined) {
+            for (const nx of player.field.nexuses) {
+                if (nx.isRested || isWaiting(nx)) continue
+                const at = result.findIndex((r) => r.instanceId === nx.instanceId)
+                if (at !== -1) result.splice(at, 1)
+                result.push({ instanceId: nx.instanceId, discount: grantCost, oncePerTurn: false, exactPerCost: true, byGrant: true })
+            }
+        }
     }
     if (summoned.type !== "spirit") return result
     const used = player.payAssistUsedThisTurn ?? []
     // 効果のコストとしての疲労も止める（BS23-071。Q22553）。ネクサスの疲労は対象外
     const spiritsLocked = hasGlobalConstraint(board, "noExhaustByEffect")
     for (const inst of [...player.field.spirits, ...player.field.nexuses]) {
-        if (inst.isRested || (spiritsLocked && player.field.spirits.includes(inst))) continue
+        const isNexus = player.field.nexuses.includes(inst)
+        if (inst.isRested || (spiritsLocked && !isNexus) || (!nexusExhaustable && isNexus)) continue
         const level = currentLevel(inst).level
         for (const effect of card(inst.cardId).effects) {
             if (effect.kind !== "payAssistByExhaust") continue

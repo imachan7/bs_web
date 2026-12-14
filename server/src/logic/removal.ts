@@ -18,7 +18,7 @@ import { askNextPickMany } from "./revivePickMany"
 import type { CardInstance, CardType, Color, EffectAction, EventBurstCheck, PendingChoice, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
 import type { WaitingState } from "../types/cardInstance"
 import { currentLevel, draw, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend, findBattler } from "./GameState"
-import { soulCoreOnInstance, moveSoulCore, soulCoreLeavesField } from "./soulCore"
+import { soulCoreOnInstance, moveSoulCore, soulCoreLeavesField, wouldDeplete } from "./soulCore"
 import { instanceHasSoulCore } from "../../../shared/rules/soulCore"
 import { getAllFamilies, resolveAction } from "./EffectModules"
 import { destroyDenial, hasIndestructibleConstraint } from "./destroyGate"
@@ -1503,7 +1503,7 @@ export function collectNexusDestructionItems(state: GameState, ownerPid: PlayerI
         : []
     // 破壊されたネクサス自身は破壊待機状態でまだ場にいるので、そのネクサス自身が持つ形も走査に含まれる。
     // eventColors を渡さないと fieldEvent.colorFilter が常に外れる
-    fireFieldEventTriggers(state, ownerPid, "ownNexusDestroyed", undefined, instColors(inst), undefined, undefined, { byOpponentEffect, ...guard }, undefined, extraItems, undefined, undefined, items)
+    fireFieldEventTriggers(state, ownerPid, "ownNexusDestroyed", undefined, instColors(inst), undefined, undefined, { byOpponentEffect, ...guard, eventTargetIds: [inst.instanceId] }, undefined, extraItems, undefined, undefined, items)
     if (suppressOwnEffects) {
         // 今回集めた分から、破壊されたネクサス自身を発生源とする項目（frame.levelRecheck が発生源の個体を持つ）を落とす
         for (let i = items.length - 1; i >= collectedFrom; i--) {
@@ -1594,19 +1594,8 @@ export function commitPendingNexusDestruction(
     return true
 }
 
-// Lvコスト上昇でLv1コストを満たさなくなったネクサスの消滅。破壊ではないので破壊時の誘発・破壊後バーストは出ない。抜き方は commitPendingNexusDestruction と同じ
-export function vanishNexus(state: GameState, ownerPid: PlayerId, instanceId: string): void {
-    const player = state.players[ownerPid]
-    const index = player.field.nexuses.findIndex((n) => n.instanceId === instanceId)
-    if (index === -1) return
-    const inst = player.field.nexuses[index]!
-    player.field.nexuses.splice(index, 1)
-    trashUnderCards(state, ownerPid, inst)
-    player.trashCards.push(inst.cardId)
-    soulCoreLeavesField(player, inst)
-    player.reserve += inst.cores
-    log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）はLv1のコストを満たさなくなり消滅した。`)
-}
+// ネクサスの消滅と維持コア割れ検査は nexusVanish.ts に切り出した（再エクスポートで既存の参照を保つ）
+export { vanishNexus, checkNexusDeplete } from "./nexusVanish"
 
 // ネクサスを持ち主の手札へ戻す（バウンス）。破壊ではないため destroyNexus とは別処理
 export function returnNexusToHand(

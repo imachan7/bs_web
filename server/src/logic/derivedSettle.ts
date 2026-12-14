@@ -215,6 +215,7 @@ function settleAll(state: GameState, effectId: string, recordTo?: string, separa
     // 確定（トラッシュに置く・「残る」の解除・破壊した側の続き・バースト）は列の後で、それぞれの今の手順のまま行う
     const items: CollectedTrigger[] = [...derived.items.splice(0)]
     const tail = collectBraveNexusItems(state, effectId, items)
+    mergeCollectedByKey(state, items)
     let trashed = 0
     if (entries.list.length === 0 && tail.length === 0) {
         // 破壊が無い効果の派生は、単独の列にする
@@ -370,14 +371,46 @@ export const settleDerivedHandler: ActionHandler<"settleDerived"> = (ctx, action
     }
 }
 
-// bindEventTargets が書いた instanceIn（from と同じ並びのもの）を ids に置き換える
+// bindEventTargets が書いた instanceIn / waitingEventSubjects（from と同じ並びのもの）を ids に置き換える
 function widenEventTargets(action: EffectAction, from: string[], ids: string[]): EffectAction {
     const widen = (v: unknown): unknown => {
         if (Array.isArray(v)) return v.map(widen)
         if (v === null || typeof v !== "object") return v
         const out: Record<string, unknown> = {}
-        for (const [k, x] of Object.entries(v as Record<string, unknown>)) out[k] = k === "instanceIn" && Array.isArray(x) && x.length === from.length && x.every((y, i) => y === from[i]) ? ids : widen(x)
+        for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+            out[k] = (k === "instanceIn" || k === "waitingEventSubjects") && Array.isArray(x) && x.length === from.length && x.every((y, i) => y === from[i]) ? ids : widen(x)
+        }
         return out
     }
     return widen(action) as EffectAction
+}
+
+// collectBraveNexusItems が直接 items へ積んだ項目も、holdDerived と同じ mergeKey＋subjectIds で1項目に束ねる
+function mergeCollectedByKey(state: GameState, items: CollectedTrigger[]): void {
+    const keptByKey = new Map<string, CollectedTrigger>()
+    for (let i = 0; i < items.length; ) {
+        const cur = items[i]!
+        if (cur.mergeKey === undefined) {
+            i++
+            continue
+        }
+        const kept = keptByKey.get(cur.mergeKey)
+        if (kept === undefined) {
+            keptByKey.set(cur.mergeKey, cur)
+            i++
+            continue
+        }
+        if (kept.subjectIds !== undefined && cur.subjectIds !== undefined && kept.frame.kind === "action") {
+            const ids = [...new Set([...kept.subjectIds, ...cur.subjectIds])]
+            const { requiresPendingDestructionOf: _r, ...restFrame } = kept.frame
+            const widenedFrame = { ...restFrame, action: widenEventTargets(kept.frame.action, kept.subjectIds, ids) }
+            kept.frame = widenedFrame
+            kept.subjectIds = ids
+            kept.run = () => {
+                runActionFrame(state, widenedFrame.actorPid ?? state.turnPlayer, widenedFrame)
+                setWaitingEvent(state, undefined)
+            }
+        }
+        items.splice(i, 1)
+    }
 }

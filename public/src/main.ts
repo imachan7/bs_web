@@ -7,9 +7,9 @@ import { attachCardArt, preloadCardArt } from "./cardArt"
 import { assignPayReserve, initStagedPay, onPaySoulCoreToggle, onPayStageClick, openBravePay, openEffectSummonPay, openEffectSummonScreen, installPayStages, togglePayFieldSoulCore, togglePayReserveSoulCore, updatePayUi } from "./ui/payStages"
 import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
 import { driveCoreSpread, stepSpreadPlan } from "./ui/coreSpreadDock"
-import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbolsFor, payingCardId, payingIsCostOnly, payingRemaining } from "./ui/paying"
+import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbolsFor, payingCardId, payingIsCostOnly, payingRemaining, payingStageNeeds } from "./ui/paying"
 import { setupEffectTooltip } from "./ui/tooltip"
-import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores, isMagicCard } from "../../shared/rules"
+import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores, isMagicCard, payAssistCandidates } from "../../shared/rules"
 import { magicUseTiming, magicTimingChoosable } from "../../shared/magicTiming"
 import { braveCombineCandidates, braveExchangeTargets } from "../../shared/summon"
 import { DECK_STORAGE_KEY, CUSTOM_DECK_PREFIX, customDecks, deckRecipes, setDeckRecipes, rebuildDeckSelects, rememberDeckSelection, rememberLobbyInputs, loadChangelog } from "./ui/lobby"
@@ -1143,7 +1143,14 @@ async function init(): Promise<void> {
         const list = (ui.paying.shinsokuAssistInstanceIds ??= [])
         const at = list.indexOf(id)
         if (at !== -1) list.splice(at, 1)
-        else list.push(id)
+        else {
+            if (view && payingStageNeeds(view, ui.paying).cost <= 0) {
+                const assistCard = payingCardId(view, ui.paying)
+                const cand = assistCard === undefined ? undefined : payAssistCandidates(view, view.you, { cardId: assistCard, flash: view.isFlashTiming }).find((x) => x.instanceId === id)
+                if (cand?.exactPerCost === true) return
+            }
+            list.push(id)
+        }
         rerender()
     })
     // kind:"summonPayOff"：破壊して払ったものとして扱う個体の選択（1つだけ。もう一度押すと外す）

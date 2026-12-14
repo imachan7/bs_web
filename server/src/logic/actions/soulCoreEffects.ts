@@ -12,7 +12,7 @@ import { requestChoice } from "../targeting"
 import { checkExhaustOnCoreChange } from "../state/exhaust"
 import { moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
-import { destroySpirit } from "../removal"
+import { checkNexusDeplete, destroySpirit } from "../removal"
 
 // fromFilter 指定時、[ソウルコア]が載っている場の個体が条件を満たすかを見る（ULTIMATE_PLAN B1: kinds 未指定はスピリットのみ）
 export function moveSoulCoreFromFilterOk(
@@ -78,6 +78,8 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
         checkExhaustOnCoreChange(state, owner, fromInst, { viaEffect: true, isRemoval: true })
         if (findSpirit(player, fromInst.instanceId) && wouldDeplete(state, owner, fromInst)) {
             destroySpirit(state, owner, fromInst.instanceId, "deplete")
+        } else {
+            checkNexusDeplete(state, owner, fromInst, owner)
         }
     }
     if (action.to !== "instance") {

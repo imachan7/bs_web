@@ -12,6 +12,7 @@ import { braveCombineCandidates } from "../../../../shared/summon"
 import { summonPayPlan } from "../summonCores"
 import { fchangeCostAs, flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
+import { checkNexusDeplete } from "../removal"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { beginMagicUse } from "../magic/inUse"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
@@ -345,14 +346,17 @@ function deployByFieldCores(ctx: ActionCtx, pid: PlayerId, zone: string[], j: nu
         return false
     }
     let remaining = cost
+    const paidFrom: CardInstance[] = []
     for (const x of [...pool].sort((a, b) => b.max - a.max)) {
         if (remaining <= 0) break
         const take = Math.min(remaining, x.max)
         x.inst.cores -= take
         player.trashCores += take
         remaining -= take
+        if (take > 0) paidFrom.push(x.inst)
     }
     log(state, `${player.name}はフィールドのコア${String(cost)}個を支払った。`)
+    for (const inst of paidFrom) checkNexusDeplete(state, pid, inst, pid)
     // 置くコアの数（Lv）の選択と配置は、コストを払わない配置と同じ（deployNexus）。カードは選択待ちのあいだ元のゾーンに残る
     ctx.resolve({ type: "deployNexus", from, deployIndex: j })
     return true

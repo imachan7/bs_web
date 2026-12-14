@@ -26,7 +26,7 @@ import type {
     ResolvedTargetFilter,
 } from "../type"
 import { cardIsType, effectSourceTypeMatches, instLevels, battlers, fieldCandidates, isMagicCard, ownFieldOnlySymbolColor } from "../../../shared/rules"
-import { CARD_DB, currentLevel, findNexus, findSpirit, getCard, log, instMinLevelCores, noteMissedPayAsk, opponentOf, suspend, findBattler } from "./GameState"
+import { CARD_DB, currentLevel, findInstanceAnywhere, findNexus, findSpirit, getCard, log, instMinLevelCores, noteMissedPayAsk, opponentOf, suspend, findBattler } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
 import { destroySpirit, vanishNexus } from "./removal"
@@ -875,12 +875,37 @@ export function sweepLevelCostDepletion(state: GameState): void {
                 if (state.winner || state.pendingChoice) return
             }
         }
-        // Lv1 コストを満たさなくなったネクサスも消滅する（Q19858）
+        // Lv1 コストを満たさなくなったネクサスも消滅する（Q19858）。
+        // コアを動かした経路はその場で消滅させているため、ここへ残るのはLvコスト上昇による消滅だけ。
+        // 相手側の発生源がLvコストを上げていれば「相手によって消滅」としてまとめて1回発火する
         for (const pid of ["p1", "p2"] as PlayerId[]) {
+            const opponentVanishedIds: string[] = []
+            const colors: Color[] = []
             for (const nexus of [...state.players[pid].field.nexuses]) {
                 if (isTrashWaiting(nexus) || !wouldDeplete(state, pid, nexus)) continue
-                vanishNexus(state, pid, nexus.instanceId)
+                if (nexus.levelCostBonusFromOpponentContinuous === true) {
+                    opponentVanishedIds.push(nexus.instanceId)
+                    for (const c of instColors(nexus)) if (!colors.includes(c)) colors.push(c)
+                }
+                vanishNexus(state, pid, nexus.instanceId, undefined, true)
                 destroyed = true
+            }
+            if (opponentVanishedIds.length > 0 && !state.winner) {
+                fireFieldEventTriggers(
+                    state,
+                    pid,
+                    "ownNexusDestroyed",
+                    undefined,
+                    colors,
+                    undefined,
+                    undefined,
+                    { byOpponentEffect: true, vanished: true, eventTargetIds: opponentVanishedIds },
+                    undefined,
+                    undefined,
+                    undefined,
+                    true,
+                )
+                if (state.winner || state.pendingChoice) return
             }
         }
         if (!destroyed) return
@@ -959,13 +984,17 @@ export function payCost(
         const placedNote = placedFromField > 0 ? `（うち${placedFromField}個は置くコアに充当）` : ""
         log(state, `${player.name}はフィールドのコア${takenFromField}個を含めて支払った。${placedNote}`)
     }
-    // （ここは意図的に findBattler（スピリット・アルティメット）のみを検索する。ネクサスは維持コアの概念がなく
-    //   自然に消滅対象から外れるため、findNexus を併用しないこと）
+    // 支払いがすべて終わってから維持コア割れを消滅させる（ネクサスもLvコスト上昇中は消滅する。自分の支払いなので原因は pid）
     if (paySources) {
         for (const src of paySources) {
             const inst = findBattler(player, src.instanceId)
             if (inst && !isTrashWaiting(inst) && wouldDeplete(state, pid, inst)) {
                 destroySpirit(state, pid, inst.instanceId, "deplete", { ownerAction: true })
+                continue
+            }
+            const nx = findNexus(player, src.instanceId)
+            if (nx && !isTrashWaiting(nx) && wouldDeplete(state, pid, nx)) {
+                vanishNexus(state, pid, nx.instanceId, pid)
             }
         }
     }
@@ -1092,6 +1121,11 @@ export function countEffectCounter(
     if (counter === "ownFieldSpiritColors") return fieldColorCount(state, owner, true)
     if (counter === "selfBraveCount") return self?.braveRefs?.length ?? 0
     if (counter === "ownNexuses") return state.players[owner].field.nexuses.length
+    if (typeof counter === "object" && "waitingEventSubjects" in counter) {
+        if (!Array.isArray(counter.waitingEventSubjects)) return 0
+        if (counter.vanished === true) return counter.waitingEventSubjects.length
+        return counter.waitingEventSubjects.filter((id) => isTrashWaiting(findInstanceAnywhere(state, id))).length
+    }
     if (counter === "allNexuses") {
         return (
             state.players.p1.field.nexuses.length + state.players.p2.field.nexuses.length

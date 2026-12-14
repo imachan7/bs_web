@@ -23,7 +23,7 @@ import { currentLevel, findInstanceAnywhere, getCard, log, instMinLevelCores, su
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
 import { revertDestroyGroupUsage } from "./triggers"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
-import { destroySpirit, destroyNexus, returnSpiritToHand, tryFreeSummonOnHandDiscard } from "./removal"
+import { checkNexusDeplete, destroySpirit, destroyNexus, returnSpiritToHand, tryFreeSummonOnHandDiscard } from "./removal"
 import { destroyDenial } from "./destroyGate"
 import { returnWaitingSpiritToHand } from "./actions/bounce"
 import { fieldCandidates, matchesTarget } from "../../../shared/rules/targetFilter"
@@ -1016,6 +1016,7 @@ function tryReviveOnDestroy(
             if (!source || source.cores < need || coreRemovalAllowed(state, { ownerPid: ownerPid, target: source, amount: need, cause: "cost", actorPid: ownerPid }) < need) return false
             source.cores -= need
             player.trashCores += need
+            checkNexusDeplete(state, ownerPid, source, ownerPid)
             return true
         }
         if (effect.cost?.keepOneCoreRestToTrash) {
@@ -1077,6 +1078,7 @@ function tryReviveOnDestroy(
             } else {
                 const from = fieldCands.find((i) => i.instanceId === pick)!
                 from.cores -= 1
+                checkNexusDeplete(state, ownerPid, from, ownerPid)
             }
             player.trashCores += 1
             return true

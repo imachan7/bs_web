@@ -277,16 +277,5 @@ export function isRefreshBlockedByMark(state: GameState, pid: PlayerId, inst: Ca
 }
 
 // BS09-063花の宮殿Lv2：発生源の持ち主から見た相手のネクサスは疲労させられない。
-// ownerPid のネクサスを疲労させてよいかを返す（【強襲】の疲労元・氷壁のネクサス支払いが見る）
-export function canExhaustNexus(state: GameState, ownerPid: PlayerId): boolean {
-    for (const source of effectSources(state, opponentOf(ownerPid))) {
-        for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "globalConstraint") continue
-            if (effect.constraint.type !== "opponentNexusesUnexhaustable") continue
-            if (!entryActive(state, opponentOf(ownerPid), source, effect, currentLevel(source).level)) continue
-            if (effect.constraint.phase !== undefined && state.phase !== effect.constraint.phase) continue
-            return false
-        }
-    }
-    return true
-}
+// 共有層（shared/rules/constraints.ts）の判定をそのまま再輸出する
+export { canExhaustNexus } from "../../../../shared/rules/constraints"

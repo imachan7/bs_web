@@ -20,7 +20,7 @@ import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThi
 import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
 import { revertOncePerTurn, revertDestroyGroupUsage, fireTrigger, activationPrompt, confirmPromptIfOptional, isStillOnField } from "./triggers"
-import { derivedHoldId, holdDerived } from "./derivedSettle"
+import { derivedHoldId, heldEffectId, holdDerived } from "./derivedSettle"
 import { bindEntry } from "./entryBinding"
 
 // 主体がアルティメット自身の出来事（主体の既定がスピリットでも止めない）
@@ -147,6 +147,8 @@ export function fireFieldEventTriggers(
         // event: "ownSpiritExhausted" 限定：**相手の**スピリット/ブレイヴ/マジックの効果による疲労か
         // （ネクサスの効果による疲労は含まない。fireExhaustedTriggers が計算する。BS12-062白煙の大山脈）
         byOpponentEffect?: boolean
+        // event: "ownNexusDestroyed" 限定：破壊でなく消滅（Lv1維持コア割れ）による発火か。alsoOnVanishByOpponent 指定のエントリだけが拾う（BS32-046-1）
+        vanished?: boolean
         // event: "opponentSpiritDestroyed" 限定：破壊した側（発火する側）の効果による破壊か（バトル破壊では立たない。
         // removal.ts が DestroyContext から求める。destroyedByOwnEffect の sourceType 省略時の判定に使う。BS29-X08）
         byOwnEffect?: boolean
@@ -536,6 +538,7 @@ export function fireFieldEventTriggers(
             }
             // 「相手のスピリット/ネクサス/マジックの効果で破壊されたとき」（BS07の各色ネクサス6枚・BS12-023ウドウ）：
             // 自分の効果による破壊・発生源が不明な破壊・バトルでの破壊では発火しない（「相手によって」は byOpponentOnly）
+            if (event === "ownNexusDestroyed" && eventInfo?.vanished === true && effect.alsoOnVanishByOpponent !== true) continue
             if (effect.byOpponentEffectOnly && !(eventInfo?.byOpponentEffect && !eventInfo.byBattle)) continue
             if (effect.opponentEffectSourceTypes && event !== "ownSpiritReturned" && !effectSourceTypeMatches(effect.opponentEffectSourceTypes, eventInfo?.destroySourceType, eventInfo?.destroyExtraSourceTypes)) continue
             // 「スピリット/アルティメットの効果で消滅/破壊されたとき」（BS25-002 Q4733）：両陣営の効果で、バトルは含まない。
@@ -915,7 +918,8 @@ export function fireFieldEventTriggers(
         skip: (e) =>
             groupOnceUsed(state, groupOnceOf(e)) ||
             (e.extra === undefined && !isVirtualSource(e.inst) && !extraSources?.some((x) => x.instanceId === e.inst.instanceId) && !isStillOnField(state, pid, e.inst.instanceId)) ||
-            (e.extra === undefined && destroyGuard !== undefined && !isTrashWaiting(findInstanceAnywhere(state, destroyGuard))) ||
+            (e.extra === undefined && destroyGuard !== undefined && !(event === "ownNexusDestroyed" && e.effect.alsoOnVanishByOpponent === true) && !isTrashWaiting(findInstanceAnywhere(state, destroyGuard))) ||
+            (e.extra === undefined && event === "ownNexusDestroyed" && e.effect.alsoOnVanishByOpponent === true && isTrashWaiting(e.inst)) ||
             (e.extra === undefined && restGuard !== undefined && !restStateHolds(state, restGuard)) ||
             (e.extra === undefined && returnGuard !== undefined && !isReturnWaiting(findInstanceAnywhere(state, returnGuard))) ||
             (e.extra === undefined && (event === "opponentSpiritVanished" || event === "anySpiritVanished" || eventInfo?.vanishEvent !== undefined) && !vanishWaitingHolds(state, eventInfo)) ||
@@ -1034,7 +1038,7 @@ export function fireFieldEventTriggers(
     // （#887 指摘：lifeCrush の ownLifeDamaged はバーストを聞かずに遅らせる必要がある。
     // 兼ねていた2役を分ける。skipBurst 付きの呼び出しで collect が無いものは lifeCrush の
     // ownLifeDamaged だけで、removal.ts の2か所は collect 付きなのでこの変更の影響を受けない）
-    const holdFor = collect === undefined ? derivedHoldId(state, event) : undefined
+    const holdFor = collect === undefined ? (event === "ownNexusDestroyed" && eventInfo?.vanished === true ? heldEffectId(state) : derivedHoldId(state, event)) : undefined
     const sink = collect ?? (holdFor !== undefined ? [] : undefined)
     if (sink !== undefined) {
         const ask = handlers.askOrder
@@ -1059,6 +1063,10 @@ export function fireFieldEventTriggers(
                     : {}),
                 // 1回の支払いで2体以上が消滅しても1回（効果の外の支払いは destroyGroup が無い）
                 ...(event === "anySpiritVanished" && e.extra === undefined && e.effect.perDestroyed !== true ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
+                // 自分のネクサスの同時破壊／消滅（BS32-046-1）：1項目に束ね、subjectIds にネクサスIDを集める
+                ...(event === "ownNexusDestroyed" && e.extra === undefined && e.effect.alsoOnVanishByOpponent === true
+                    ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}`, ...(bindInfo?.eventTargetIds !== undefined ? { subjectIds: bindInfo.eventTargetIds } : {}) }
+                    : {}),
             })
         }
         if (holdFor === undefined) return
@@ -1162,13 +1170,13 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
 // action に入れるので、確認の中断や後回しのフレームを挟んでも対象が一緒に運ばれる（CLAUDE.md 設計の3原則の3）
 function bindEventAction(
     effect: { action: EffectAction; placedPick?: CardPick },
-    eventInfo: { eventTargetIds?: string[]; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId } | undefined,
+    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId } | undefined,
 ): EffectAction {
     const action = withEffectOwnerPid(
         withDestroyedGroupIds(
             withDiscardedCard(
                 withEventSubjectCost(
-                    withLifeReducedCount(bindEventTargets(effect.action, eventInfo?.eventTargetIds), eventInfo?.lifeReduced),
+                    withLifeReducedCount(bindEventTargets(effect.action, eventInfo?.eventTargetIds, eventInfo?.vanished), eventInfo?.lifeReduced),
                     eventInfo?.costs?.[0],
                 ),
                 eventInfo?.discardedCardIds?.[0],
@@ -1227,7 +1235,7 @@ function withDiscardedCard(action: EffectAction, cardId: string | undefined): Ef
     return bind(action) as EffectAction
 }
 
-export function bindEventTargets(action: EffectAction, ids: string[] | undefined): EffectAction {
+export function bindEventTargets(action: EffectAction, ids: string[] | undefined, vanished?: boolean): EffectAction {
     if (ids === undefined) return action
     const bind = (v: unknown): unknown => {
         if (Array.isArray(v)) return v.map(bind)
@@ -1239,6 +1247,10 @@ export function bindEventTargets(action: EffectAction, ids: string[] | undefined
         if (f && f.eventTargets === true) {
             const { eventTargets: _e, ...rest } = f
             out.filter = { ...rest, instanceIn: ids }
+        }
+        const cc = out.countCounter as Record<string, unknown> | undefined
+        if (cc && cc.waitingEventSubjects === true) {
+            out.countCounter = { waitingEventSubjects: ids, ...(vanished === true ? { vanished: true } : {}) }
         }
         return out
     }

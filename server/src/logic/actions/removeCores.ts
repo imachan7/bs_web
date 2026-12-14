@@ -3,6 +3,7 @@
 import { takeCoreGainAllowance } from "../coreGainCap"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { checkNexusDeplete } from "../removal"
 import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInclusionDecision } from "../soulCore"
 import type { ActionCtx } from "./types"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, PendingChoice, PlayerId, ResolvedTargetFilter } from "../../type"
@@ -236,6 +237,7 @@ function applyToIndividual(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, am
     const taken = Math.min(amount, to === "void" || to === "life" ? normalCoresOn(state.players[pid], inst) : inst.cores)
     inst.cores -= taken
     depositTo(state, pid, to, taken, `${getCard(inst.cardId).name}（ネクサス）`)
+    checkNexusDeplete(state, pid, inst, owner)
 }
 
 function applyToSpirit(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, includeSoul = false, floorPayAnswer: boolean | undefined = undefined, vanishPayAnswer: number | undefined = undefined): void {
@@ -792,6 +794,7 @@ function takeOneFromSource(ctx: ActionCtx, s: RemoveSource, to: Dest, includeSou
         if (!nx || normalCoresOn(player, nx) <= 0) return 0
         nx.cores -= 1
         depositTo(state, s.pid, to, 1, `${getCard(nx.cardId).name}（ネクサス）`)
+        checkNexusDeplete(state, s.pid, nx, owner)
         return 1
     }
     const sp = findBattler(player, s.inst!.instanceId)
