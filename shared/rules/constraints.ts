@@ -985,6 +985,7 @@ export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, 
                 if (maxCost !== undefined && !costsOfAttacker.some((cost) => cost <= maxCost)) continue
                 if (constraint.filter !== undefined && !matchesTarget(board, attackerPid, inst, constraint.filter, source.instanceId)) continue
                 // 重複する（Q22609・Q24150・Q16650・Q3300）
+                noteCoverage(effect, "globalConstraint")
                 total += constraint.count ?? 1
             }
         }
