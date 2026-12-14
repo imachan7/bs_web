@@ -1,0 +1,508 @@
+[
+  {
+    "cardId": "BS33-031",
+    "name": "ザクロカブトカゲ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 1,
+    "reduction": [],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットに[ソウルコア]が置かれている間、コスト4以下の自分のスピリットすべてに“【超装甲：赤/青】このスピリットは、相手の赤/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない”を与える。",
+    "effects": [
+      {
+        "id": "BS33-031-e1",
+        "kind": "keywordGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "keyword": "superArmor",
+        "target": "ownAll",
+        "costFilter": {
+          "max": 4
+        },
+        "colors": [
+          "red",
+          "blue"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-033",
+    "name": "機巧獣ショウエン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "家臣",
+      "機巧",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【影武者】\nソウルコアが置かれている自分のスピリットが相手の効果の対象になるとき、手札にあるこのスピリットカードを召喚できる。\nその後、その効果の対象をこのスピリットのみにする。\nLv2『相手のアタックステップ』\nこのスピリットが【影武者】によって対象になった効果で消滅/破壊されたとき、このバトルが終了したら、アタックステップを終了する。",
+    "effects": [
+      {
+        "id": "BS33-033-e1",
+        "kind": "targetRedirect",
+        "levels": null,
+        "includes": {
+          "filter": {
+            "hasSoulCore": true
+          }
+        },
+        "to": "summoned",
+        "optional": true
+      },
+      {
+        "id": "BS33-033-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "selfOnly": true,
+        "byKagemushaEffect": true,
+        "action": {
+          "type": "endAttackStepAfterBattle"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-034",
+    "name": "ムシャリザード",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "機巧",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2【スピリットソウル：白】\n自分がアルティメットカードを召喚するとき、このスピリットに[白](白のシンボル1つ)を追加する。\nLv1･Lv2\nこのスピリットが相手の効果で破壊されたとき、自分の手札にあるアルティメットカード1枚を相手に見せることで、ボイドからコア3個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS33-034-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "color": "white",
+        "count": 1,
+        "pick": {
+          "cardType": "ultimate"
+        }
+      },
+      {
+        "id": "BS33-034-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "optional": true,
+        "when": {
+          "byOpponentEffect": true
+        },
+        "cost": {
+          "revealHandCard": {
+            "cardType": "ultimate"
+          }
+        },
+        "revived": {
+          "keepState": true
+        },
+        "then": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 3
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-078",
+    "name": "光翼之太刀",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、自分のスピリット/アルティメット1体をBP+3000する。\nその後、このターンの間、そのスピリット/アルティメットは疲労状態でブロックできる。",
+    "effects": [
+      {
+        "id": "BS33-078-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "designate",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 3000
+                }
+              ],
+              "duration": "turn",
+              "target": "lastTargets"
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "canBlockWhileRested"
+                }
+              ],
+              "duration": "turn",
+              "target": "lastTargets"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-CP01",
+    "name": "氷の覇王ミブロック・バラガン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "覇皇",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『自分のバースト発動後』\n自分のバーストをセットしていないとき、自分の手札にあるバースト効果を持つカード1枚をセットできる。\nLv2･Lv3『相手のアタックステップ開始時』\n自分のスピリット1体を手札に戻すことで、戻したスピリットのコスト合計まで、相手のスピリットを好きなだけ手札に戻す。",
+    "effects": [
+      {
+        "id": "BS33-CP01-e1",
+        "kind": "burst",
+        "sBurst": true,
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "BS33-CP01-e2",
+        "kind": "fieldEvent",
+        "event": "ownBurstActivated",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "condition": {
+          "ownBurstSet": false
+        },
+        "action": {
+          "type": "setBurstFromHand"
+        }
+      },
+      {
+        "id": "BS33-CP01-e3",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 1
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "costBudget": "lastCost"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-X04",
+    "name": "戦国六武将センリュウカク",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "次代",
+      "機巧",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 15000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 17000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 25000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ3以下】\nLv3･Lv4･Lv5【超装甲：赤/紫/白/青】\nこのアルティメットは、相手の赤/紫/白/青のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\nLv4･Lv5『このアルティメットのアタック時』\nコスト7以下の相手のスピリット/アルティメット1体を手札に戻す。\n【ソウルドライブ】このアルティメットの[ソウルコア]をゲームから除外すると、かわりに、相手のスピリット/アルティメットすべてを好きな順番でデッキの上に戻す。",
+    "summonConditionText": "自分のライフ3以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 3
+    },
+    "effects": [
+      {
+        "id": "BS33-X04-e1",
+        "kind": "keyword",
+        "keyword": "superArmor",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "colors": [
+          "red",
+          "purple",
+          "white",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS33-X04-e2",
+        "kind": "triggered",
+        "keyword": "soulDrive",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "selfHasSoulCore": true
+          },
+          "then": {
+            "type": "chooseActionMode",
+            "modes": [
+              {
+                "label": "コスト7以下の相手のスピリット/アルティメット1体を手札に戻す",
+                "actions": [
+                  {
+                    "type": "return",
+                    "to": "hand",
+                    "count": 1,
+                    "filter": {
+                      "cost": {
+                        "max": 7
+                      },
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "label": "【ソウルドライブ】ソウルコアを除外し、相手のスピリット/アルティメットすべてをデッキの上に戻す",
+                "actions": [
+                  {
+                    "type": "pay",
+                    "costOnly": true,
+                    "cost": {
+                      "type": "moveSoulCore",
+                      "from": "self",
+                      "to": "removed"
+                    },
+                    "then": {
+                      "type": "return",
+                      "to": "deckTop",
+                      "all": true,
+                      "filter": {
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "else": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 7
+              },
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+]

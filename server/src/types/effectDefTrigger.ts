@@ -378,6 +378,7 @@ export type EffectDefTrigger =
           keishoSummonOnly?: true // ownSpiritSummoned 限定。《継召》（トラッシュのEXシンボル持ちを除外してコスト軽減）による召喚のみ
           shoraiSummonOnly?: true // ownSpiritSummoned 限定。【招雷】の効果による召喚のみ（eventInfo.summonedBy === "shorai"。BS25-X02）
           byOpponentVanishOnly?: true // ownSpiritDestroyed 限定。消滅（維持コア割れ。破壊ではない）で、その原因が相手の効果のとき
+          byKagemushaEffect?: true // ownSpiritDestroyed 限定。【影武者】によって対象になった効果そのもので消滅/破壊されたとき（2026-12-14 ユーザー確認）
           sokuSummonOnly?: true // ownSpiritSummoned 限定。⚠️ keywordFilter:"soku"（召喚されたカードが【神速】を持つ）とは別物
           fushiSummonOnly?: true // ownSpiritSummoned 限定。【不死】召喚も通常と同じくこのイベントを起こすので限定したいときだけ指定
           firstSummonOfTurn?: true // ownSpiritSummoned 限定。そのターンに最初に召喚されたもの（スピリット・アルティメット・ブレイヴを通算。ネクサス配置は数えない）のときだけ（BS31-091-1。Q22674・Q22675。eventInfo.firstSummonOfTurn で判定）
@@ -479,6 +480,7 @@ export type EffectDefTrigger =
               voidOneToSelf?: true // F4（BSC15-007-2）：ボイドからコア1個をこのスピリット自身に置くことがコスト。ボイドからコアを増やせない制限（coreGainCap）で置けなければ支払い不可＝不発
               ownLifeOneToSelf?: true // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置くことがコスト。ライフ0なら不発
               noOwnBurst?: true // F29：ライフを減らすコストによる減少で、自分のバーストを発動できない
+              revealHandCard?: CardPick // 手札の条件に合うカード1枚を相手に見せる（Q5553：見せ続けず手札のまま）
           }
           oncePerTurn?: boolean // 発生源1つにつきターン1回
           condition?: { opponentFieldSymbolColorsAtMost: number } | { ownBurstSet: boolean } | { ownFieldOnlyColor: Color; spiritsOnly?: true } | { ownHandAtLeast: number } | { ownSpiritMatches: ResolvedTargetFilter } | { selfHasSoulCore: true } // AtMost＝相手シンボル色数（重複除く）がこの値以下／ownBurstSet＝セット中(true)/未(false)／selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間（F28・BS33-043-1）

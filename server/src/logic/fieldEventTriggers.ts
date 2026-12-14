@@ -231,6 +231,8 @@ export function fireFieldEventTriggers(
         summonedBy?: string | undefined
         // event: "ownSpiritDestroyed" 限定：消滅（維持コア割れ）で、その原因が相手の効果だったか（byOpponentVanishOnly の判定に使う。26RBS02-079）
         vanishedByOpponent?: boolean
+        // event: "ownSpiritDestroyed" 限定：【影武者】によって対象になった効果そのもので消滅/破壊されたか（byKagemushaEffect の判定に使う）
+        byKagemushaEffect?: boolean
         // 同上：手札からの召喚だったか（fromHandOnly の判定に使う。BS11-X05 魔導双神ジェミナイズ）
         fromHand?: boolean
         // event: "ownMagicUsed" 限定：そのマジックが「コストを支払って」使用されたか（paidCostOnly の判定に使う。BS11-X05 魔導双神ジェミナイズ Lv2-3）
@@ -679,6 +681,7 @@ export function fireFieldEventTriggers(
             // 【招雷】の効果で召喚されたときのみ（BS25-X02-2）
             if (effect.shoraiSummonOnly && eventInfo?.summonedBy !== "shorai") continue
             if (effect.byOpponentVanishOnly && eventInfo?.vanishedByOpponent !== true) continue
+            if (effect.byKagemushaEffect && eventInfo?.byKagemushaEffect !== true) continue
             if (effect.fromHandOnly && eventInfo?.fromHand !== true) continue
             // 「コストを支払って」使用されたときのみ（BS11-X05 魔導双神ジェミナイズLv2-3）。
             // このカード自身の無償使用（paidCost:false）からは連鎖しない

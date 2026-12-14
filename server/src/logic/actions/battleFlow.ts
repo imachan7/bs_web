@@ -1468,7 +1468,7 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
             return
         }
         if (spirits.some((s) => s.instanceId === chosen.instanceId)) {
-            if (action.mode === "destroy") destroySpirit(state, opp, chosen.instanceId, "destroy", destroyContext)
+            if (action.mode === "destroy") destroySpirit(state, opp, chosen.instanceId, "destroy", action.picked?.redirectedTo === chosen.instanceId ? { ...destroyContext, byKagemushaEffect: true } : destroyContext)
             else if (action.mode === "toDeckBottom") returnSpiritToDeckBottom(state, opp, chosen, sourceName)
             else returnSpiritToHand(state, opp, chosen, sourceName)
             return
