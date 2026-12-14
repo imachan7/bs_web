@@ -111,7 +111,7 @@ export type EffectAction =
 | { type: "refreshOwnNexus"; upTo?: true; chosenByPlayer?: true } // 自分の疲労状態のネクサス1つを回復させる。upTo＝指定そのものが任意（対話時は選ばずに終えられる）。chosenByPlayer は内部フラグ
 | { type: "refresh"; recordOnlyRefreshed?: true; target?: "self"; countCounter?: EffectCounter; filter?: TargetFilter; all?: boolean; anySide?: true; count?: number; chosenByPlayer?: true; eventTargetOnly?: true; thenLevelUpThisTurn?: true; thenCantAttackThisTurn?: true; thenBpIfCombined?: number; upTo?: true; kyokaSettled?: true; excludeIds?: string[] } // recordOnlyRefreshed＝実際に状態が変わった（疲労→回復・重疲労→疲労）個体だけを直前の対象として記録する（変わらなければ空を記録。BS31-103-1「この効果で回復したスピリット」）。// excludeIds は内部用（複数体を1体ずつ選ぶ連鎖で選んだ分を除く）。thenBpIfCombined＝回復させた1体が合体スピリットのとき、さらにこのターンの間その1体をBP+する（SJ14-19。回復と同じ action で運ぶ）。 自分のスピリット1体を回復（回復状態も選べる。確定規則298行目）（family は spiritHasFamily 判定＝付与系統も考慮）。eventTargetOnly＝誘発が渡す targetInstanceId だけを回復対象にする（選択しない）。chosenByPlayer は内部フラグ（これが無い targetInstanceId は誘発が渡すイベント対象であって回復対象ではない）。**interactiveTargets ならプレイヤーが選ぶ**（2026-08-23。候補1体なら聞かない）。count＝その体数まで回復（実効BP最大から順。cantAttackThisTurn は付与しない）。all も cantAttackThisTurn を付与しない。upTo の count は上限で、選ばずに終えたら以降も回復させない。thenCantAttackThisTurn＝回復させたそのスピリットはこのターンアタックできない。thenLevelUpThisTurn＝実際に回復させた対象へ levelUpThisTurn と同じ処理を続ける。kyokaSettled は内部用（【強化】の体数加算の判断済み。keywords/kyoka.ts）
 | { type: "swapRested"; filter?: TargetFilter } // 両陣営のスピリットについて疲労状態の回復と回復状態の疲労を同時に行う（Q26587）
- | { type: "endAttackStepAfterBattle"; excludeCombined?: true; cond?: IfCond; alsoOutsideBattle?: true } // バトル外はno-op（alsoOutsideBattle で終了。Q22606）。excludeCombined＝合体スピリットのバトルでは不発。cond＝バトル終了時に if と同じ条件型で判定（F17。BS23-081・BSC16-037）
+ | { type: "endAttackStepAfterBattle"; excludeCombined?: true; cond?: IfCond; alsoOutsideBattle?: true; taxNegateCheckedIds?: string[] } // バトル外はno-op（alsoOutsideBattle で終了。Q22606）。excludeCombined＝合体スピリットのバトルでは不発。cond＝バトル終了時に if と同じ条件型で判定（F17。BS23-081・BSC16-037）。taxNegateCheckedIds は actionTaxNegate の確認済み発生源（内部用）
  | { type: "remainOnFieldSelf"; rested: boolean } // 発生源（self）がいま破壊待機中なら破壊を取り消してフィールドに残る（rested＝疲労状態で残す）。破壊待機でなければ何もしない。『破壊時』効果の中で、直前のアクションの結果を見てから使う（BS20-X02）
  | { type: "destroyBlockerAfterBattle" } // 現在のバトルのブロッカーを**バトル終了後**（＞７。【呪撃】と同じ位置）に破壊する予約を立てる（BattleState.endBattleDestroy）。
  // self は発生源自身（fieldEvent 側で selfMode:"source" を指定する）。コアが足りない／バトルがない／ブロッカーがいないときは不発（ログのみ）。
@@ -165,7 +165,7 @@ export type EffectAction =
  | { type: "extraTurnAfterThis" } // このターン終了後に、発生源の持ち主の追加ターンをもう1回行う（PlayerState.pendingExtraTurns に積み、PhaseManager.endTurn が消費）
  | { type: "extraTurnSteps" } // このターンのアタックステップ終了後に、コア・ドロー・リフレッシュ・メイン・アタックの各ステップを1回ずつ行う（GameState.extraTurnStepsPending）。自分のターンでなければ不発
  | { type: "extraAttackStep" } // アタックステップとエンドステップを順番にもう1回ずつ行う（GameState.extraAttackStepPending を立てる）。既に立っていれば何もしない
- | { type: "endAttackStep"; onlyOpponentTurn?: boolean } // 今行っているアタックステップの終了フラグを立てる（onlyOpponentTurn=true時は自分のターンなら発動しない）
+ | { type: "endAttackStep"; onlyOpponentTurn?: boolean; taxNegateCheckedIds?: string[] } // 今行っているアタックステップの終了フラグを立てる（onlyOpponentTurn=true時は自分のターンなら発動しない）。taxNegateCheckedIds は actionTaxNegate の確認済み発生源（内部用）
  // interactiveTargets では**両プレイヤーが順に**色を選ぶ。選択の進捗は chosenOwn / chosenOpp / awaiting に持たせて再入する
  // （相手に選ばせる段は PendingChoice.actorPid で「選択者＝相手・実行者＝発生源の持ち主」にする）。
  // 自動選択は従来どおり、お互い自分フィールドで最多の色を自動指定する
@@ -282,6 +282,7 @@ export type EffectAction =
  | { type: "millUntilMagicCastFree"; maxCount?: number; discardCardType: "spirit" | "nexus" | "magic" } // 自分の手札の指定種別カード1枚を破棄して（任意コスト。該当なしはno-op）、自分のデッキを上からマジックカードが出るまで破棄し、出たらそのフラッシュ効果をコストを支払わずに発揮する（出ないままデッキ切れなら何も起きない）。maxCountは**省略時は上限なし**（デッキ枚数に上限が無いため、固定値を書くと原文に無い天井になる）
  | { type: "opponentLifeToReserve"; count: number } // お互いのフィールド+リザーブ+トラッシュのコア合計を比べ、多かった方の持ち主が、少ない方と同じ合計になるまでボイドへ置く（同数なら不発）。取り先は多かった方が選ぶ（coresDownToLimit へ委譲。CHOOSER_RULES.md）
  | { type: "returnFieldAndHandToDeckBottom"; picked?: PickedTargets; targetPid?: PlayerId; pickedHandIndices?: number[] } // 対象プレイヤーの手札を非公開で先にデッキの下へ戻し、スピリット/アルティメット/ネクサスは待機状態にして誘発後に戻される側が順番を決めてデッキの下へ戻す（Q5410・Q29480）。Q29481（手札で相手の効果を受けない個別カードを見せて除く選択）は該当カードを足すときに対応する
+ | { type: "suppressOpponentBurst"; cond?: IfCond; action: EffectAction } // 解決時点で cond を満たす（省略時は常に）とき、この効果の解決をきっかけに条件を満たす相手のバーストだけを抑止する（F10。2026-12-14 ユーザー確認）
 
 // selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ定義。
 // { ownFamily: string } は自分のフィールドの指定系統スピリット数、{ ownNameIncludes: string } は

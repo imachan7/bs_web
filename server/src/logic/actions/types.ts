@@ -47,6 +47,7 @@ export interface ActionCtx {
     paidWithSoulCore: boolean | undefined
     // 破壊／消滅の時点で発生源に[ソウルコア]が置かれていた（BS31-021-1。IfCond の selfHasSoulCore の枝だけが読む。paidWithSoulCore と同じ運び方）
     soulCoreAtLeave: boolean | undefined
+    suppressOpponentBurst?: boolean | undefined
     // 効果解決中の再入（同一アクションの繰り返し・別アクションへの委譲）に使う。
     // 旧実装の `resolveAction(state, owner, self, action, ...)` の置き換え。
     // **self だけは省略時に呼び出し元の self を引き継ぎ**（旧実装が常に self を渡していたため）、
@@ -70,6 +71,7 @@ export interface ResolveOpts {
     usedVia?: string | undefined
     paidWithSoulCore?: boolean | undefined
     soulCoreAtLeave?: boolean | undefined
+    suppressOpponentBurst?: boolean | undefined
 }
 
 // 単一アクションのハンドラ。action は type で絞り込まれた具体型が渡る
