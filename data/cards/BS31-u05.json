@@ -310,6 +310,7 @@
       {
         "id": "SD29-X01-e1",
         "kind": "triggered",
+        "keyword": "shinGekitotsu",
         "trigger": "onAttack",
         "levels": [
           1,
@@ -525,6 +526,7 @@
       {
         "id": "SD30-002-e2",
         "kind": "triggered",
+        "keyword": "shinGekitotsu",
         "trigger": "onAttack",
         "levels": [
           2

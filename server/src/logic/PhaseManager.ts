@@ -83,9 +83,13 @@ function endStepScoped(state: GameState): void {
     refreshLevelAsOverrides(state)
 }
 
-// skipSteps の記録は次のリフレッシュステップが消費するので、コア・ドローの区間では読むだけ
-function stepSkippedByRule(state: GameState, pid: PlayerId, step: "core" | "draw"): boolean {
+// skipSteps の記録はメインステップの冒頭で消費するので、コア〜リフレッシュの区間では読むだけ
+function stepSkippedByRule(state: GameState, pid: PlayerId, step: "core" | "draw" | "refresh" | "main"): boolean {
     return timedPlayerRules(state, pid).some((r) => r.type === "skipSteps" && r.steps.includes(step))
+}
+
+function isSkipStepsRecord(r: TimedRecord, pid: PlayerId): boolean {
+    return r.until === "nextRefresh" && r.target.kind === "player" && r.target.pid === pid && r.content.some((c) => c.type === "playerRule" && c.rule.type === "skipSteps")
 }
 
 // リフレッシュステップの本体（N4・BS25-033-3）。ターンプレイヤーの通常の回復と、
@@ -236,6 +240,10 @@ function turnStartSegments(state: GameState): (() => void)[] {
         // リフレッシュステップ：トラッシュのコアをリザーブに戻し、全回復
         () => {
             state.phase = "refresh"
+            if (stepSkippedByRule(state, pid, "refresh")) {
+                log(state, `${player.name}はリフレッシュステップを行えない。`)
+                return
+            }
             const refreshedInstanceIds = new Set<string>()
             refreshStepCore(state, pid, true, refreshedInstanceIds)
             // BS25-033-3（N4）：『相手のリフレッシュステップ』自分もリフレッシュステップを行う。
@@ -263,7 +271,9 @@ function turnStartSegments(state: GameState): (() => void)[] {
         },
         // メインステップ
         () => {
-            if (state.skipMainStepNow) {
+            const skipMain = state.skipMainStepNow === true || stepSkippedByRule(state, pid, "main")
+            state.timedEffects = state.timedEffects.filter((r) => !isSkipStepsRecord(r, pid))
+            if (skipMain) {
                 delete state.skipMainStepNow
                 log(state, `${player.name}はメインステップを行えない。`)
                 toAttackPhase(state)
@@ -665,6 +675,7 @@ function consumeNextRefreshRecords(state: GameState, pid: PlayerId): TimedRecord
     const anyField = new Set((["p1", "p2"] as PlayerId[]).flatMap((p) => [...battlers(state.players[p]), ...state.players[p].field.nexuses].map((i) => i.instanceId)))
     const mine = (r: TimedRecord): boolean =>
         r.until === "nextRefresh" &&
+        !isSkipStepsRecord(r, pid) &&
         ((r.target.kind === "player" && r.target.pid === pid) || (r.target.kind === "rule" && r.target.pid === pid) || (r.target.kind === "instance" && (onField.has(r.target.instanceId) || !anyField.has(r.target.instanceId))))
     const used = state.timedEffects.filter(mine)
     state.timedEffects = state.timedEffects.filter((r) => !mine(r))

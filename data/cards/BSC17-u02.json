@@ -741,6 +741,7 @@
       {
         "id": "BSC17-002-e1",
         "kind": "triggered",
+        "keyword": "shinGekitotsu",
         "trigger": "onAttack",
         "levels": [
           3,

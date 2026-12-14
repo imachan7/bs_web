@@ -5746,6 +5746,7 @@
       {
         "id": "PB15-03-e2",
         "kind": "triggered",
+        "keyword": "shinGekitotsu",
         "trigger": "onAttack",
         "levels": [
           1,

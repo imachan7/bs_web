@@ -362,7 +362,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 placedFromField = payCost(state, owner, cost, action.placeCores === undefined ? ctx.paySources : undefined, maintain)
             }
             player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
-            const inst = createSummoned(state, owner, cardId, maintain, "deck")
+            const inst = createSummoned(state, owner, cardId, maintain, action.summonedFrom ?? "deck")
             if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
             // skipOnSummon（F16）：自身の『召喚時』だけ止める（noOnSummon を fireSummonSequence が読む。
             // 他のカードの「召喚されたとき」は通常どおり。noSummonEffects は全部止める別物）

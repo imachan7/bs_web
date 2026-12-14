@@ -143,6 +143,11 @@ export interface GameState {
         forbiddenBy?: PlayerId // この破壊でバーストを発動できるのはこのプレイヤーだけ（BS24-099）
         setCardId: string | null // トラッシュに置かれた時点で持ち主がセットしていたバースト（EventBurstCheck.setCardId と同じ）
     }[]
+    // 破壊の確定で手札に加わった分（BS33-028-2 の分身の元のカード）の「手札が増えた」出来事の列。
+    // commitPendingDestruction が積み、破壊の列を確定し終えた地点（fireQueuedDestroyBursts と同じ地点）で
+    // fireQueuedHandGained が notifyHandGained へ渡す。cause* は手札を増やした効果の発生源
+    // （028 の持ち主・種別・色）で、確定時点では currentEffectSource が破壊した側の効果を指しているため控えて運ぶ
+    pendingHandGainedQueue?: { pid: PlayerId; count: number; causePid: PlayerId; causeType: CardType; causeColors: Color[] }[]
     burstEventColors?: Color[] // 破壊後バースト発動時、破壊された全メンバーの色の和集合（burstEventCostと同じ寿命）。条件{burstDestroyedColor}が読む
     burstTaxUnpaid?: number // 発動中のバーストに掛かった税のうち、まだ払われていない数。0でなければ thenPay も止める（effectTax.ts）
     burstEventLifeDamagerId?: string // event:"ownLifeDamaged"のバースト発動時、ライフを減らしたスピリットのinstanceId（burstEventCostと同じ寿命。取れなければundefined）

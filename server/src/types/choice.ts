@@ -12,6 +12,8 @@ export type MagicUsedDecision = {
     opponent: { key: string; label: string; frame: Extract<ResumeFrame, { kind: "action" }> }[]
 }
 
+export type PresentedHandCard = { cardId: string; count: number }
+
 // アタック時・ブロック時の効果を1つ解決するたびに集め直す（#1090。確定規則：先の効果で Lv が
 // 上がって新しく条件を満たした効果も、残りと一緒に順番の候補に入る。一度出た効果は二度出ない）。
 // 集め直しに要るのは「どの宣言の列か」と「すでに出た効果」だけなので、個体の実体参照は持たず
@@ -24,6 +26,7 @@ export type TriggerRecollect = {
     blockerInstanceId?: string // block のとき。ブロッカー無しで確定した場合は無い
     blockerInstanceIds?: string[] // block のとき。【連刃】の2体を含むブロッカー全員（1体が場を離れても集め直しを止めない）
     directed: boolean // 指定アタック（『バトル時』の集め方が変わる）
+    attackerNotExhausted?: true // 無限刃の指定アタック等、アタック宣言時に疲労しなかった
     exhaustedInstanceIds?: string[] // block のとき。ブロック宣言で疲労した個体（追加ブロッカーを含む）
     // すでに出た効果の識別子（発生源の instanceId と効果エントリ id の組＝CollectedTrigger.firedKey）。
     // グループ化の key はカード単位なので別に持つ
@@ -340,6 +343,7 @@ export interface PendingChoice {
         attackerPid: PlayerId
         attackerInstanceId: string
         directed: boolean
+        attackerNotExhausted?: true
     }
     fushiSummon?: {
         // 【不死】：トラッシュにあるこのカードを、コストを支払って召喚するかの確認待ち。
@@ -447,6 +451,7 @@ export interface PendingChoice {
         triggers: MagicUsedDecision
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
+        presentedHand?: PresentedHandCard[] // 派生効果の解決前に提示した手札のカード一覧（Q5582）
     }
     magicFreeChoice?: {
         // 「マジックをコストを支払わずに使用できる」（kind:"magicFreeGrant"）の使用時確認。
@@ -598,8 +603,8 @@ export type ResumeFrame =
           requiresRestStateOf?: { instanceId: string; rested: boolean } // 『疲労したとき』『回復したとき』の続き。解決する時点でこの個体の疲労状態が rested と違えば空振りさせる（公式Q230。#537・#567）
           requiresReturnWaitingOf?: string // 「手札に戻るとき／戻ったとき」の続き。解決する時点でこのカードが戻す待機でなければ空振りさせる（破壊されて待機が変わった。PENDING_STATE §3 C4）
           requiresVanishWaitingOf?: string // 同時消滅の続き。解決する時点でこの消滅の出来事（vanishEvent）の消滅待機が1体でも残っていなければ空振りさせる（CONFIRMED_RULES 2026-11-26。BS30-013-1）。バッチの後に解決する遅らせた誘発（COST_PAYMENT hold。BS27-071 ジュデッカ）には付けない（遅らせる側が skipVanishGuard で明示する）
-          // 名前スコープの「ターンに1回」（onceScope:"name"）の効果。消化時に枠を取り、取れなければ何もしない
-          onceClaim?: { instanceId: string; effectId: string }
+          // 名前スコープの「ターンに1回」（onceScope:"name"）や主体ごとの「ターンに1回」（oncePerTurnPerSubject）の効果。消化時に枠を取り、取れなければ何もしない
+          onceClaim?: { instanceId: string; effectId: string; key?: string }
           // effectGrant の付与エントリ id（付与の「ターンに1回」の記録のキー）。列の再開で発動確認を
           // 断ったとき、この id で記録を戻す。受け手のカードデータには付与エントリが無いので、
           // カードデータを引き直す onceClaim の形は使えない（BS29-X01。フレームに入れて運ぶ）
@@ -609,6 +614,7 @@ export type ResumeFrame =
           notice?: true // 解決の直前に、levelRecheck の発生源・効果の通知（effect イベント）を出す。決めた時点で集めた誘発が、通知なしになるのを防ぐ
           targetInstanceId?: string // 効果の対象（イベント対象を引き継ぐ）
           sourceColors?: Color[] // 発生源の色（self とずれるとき）
+          sourceColorsBound?: true // 発揮時点で束縛した色をそのまま使い、再開時に個体の今の色で上書きしない（Q19432）
           sourceInstanceId?: string // 発生源の個体。再開時はこの個体の今の色で判定する（集めた時点の色を焼き付けない。#579）。見つからないときだけ sourceColors を使う
           sourceType?: CardType // 発生源の種別（同上）
           sourceCardId?: string // 発生源のカード（同上。名前と召喚時効果の印・「〜の効果で」の記録に使う）

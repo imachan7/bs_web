@@ -58,6 +58,23 @@ export function pendingEffectIds(state: GameState): string[] {
     return [...ids]
 }
 
+// この効果から派生して settleDerived が解決する項目・待機があるか（Q5582 の提示判定に使う）
+export function hasDerivedForEffect(state: GameState, effectId: string): boolean {
+    if (state.derivedItems?.some((d) => d.effectId === effectId && d.items.length > 0)) return true
+    if ((state.effectDrawStreak?.[effectId]?.reachedTwoBy.length ?? 0) > 0) return true
+    for (const pid of PIDS) {
+        const f = state.players[pid].field
+        for (const inst of [...battlers(state.players[pid]), ...f.nexuses, ...f.combinedBraves]) {
+            const w = inst.waiting
+            if ((w?.kind === "destroy" || w?.kind === "vanish") && w.effectId === effectId) return true
+        }
+        for (const inst of [...battlers(state.players[pid]), ...f.nexuses]) {
+            if (inst.waiting?.kind === "return" && inst.waiting.resolving !== true) return true
+        }
+    }
+    return false
+}
+
 // 効果の中で起きたら、出来事の時点で誘発を集めて効果の出口まで遅らせる出来事（待機を持たない出来事。DERIVED_AFTER_EFFECT §10）。
 // 破壊・戻すは別の経路なので入れない。召喚は fireSummonSequence が自分の『召喚時』と一緒に積む
 const HELD_EVENTS = new Set<string>([

@@ -102,7 +102,7 @@ export function lifeGuardBounds(board: Board, q: LifeLossQuery): { max: number; 
     return { max, floor }
 }
 
-// アタックで実際に減ったぶんを、記録してからの合計（total）の lifeGuard に足す。通常のアタック以外の減少で total を使うカードは無いので、呼ぶのはアタックの解決だけ。
+// 実際に減ったぶんを、記録してからの合計（total）の lifeGuard に足す（アタック・効果・コスト支払いすべて。recordLifeLoss から呼ぶ）。
 // 足すのは期間つきの記録だけ（場のカードの lifeGuard はカードデータそのものなので書き換えない）
 export function noteLifeGuardTotal(board: Board, q: LifeLossQuery, dealt: number): void {
     if (dealt <= 0) return

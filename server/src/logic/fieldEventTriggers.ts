@@ -166,6 +166,9 @@ export function fireFieldEventTriggers(
         // 疲労イベント限定：疲労させた効果の実行者と発生源種別（効果によらない疲労＝アタック宣言等では undefined。causedByOwnEffect の判定に使う）
         causePid?: PlayerId
         causeType?: CardType
+        // event: "opponentHandAdded" 限定：手札を増やした効果の発生源の色。確定の後に遅れて出す出来事
+        // （BS33-028-2）では currentEffectSource が原因を指していないため、控えた原因で判定する
+        causeColors?: Color[]
         causeExtraTypes?: CardType[]
         refreshExtraSourceTypes?: CardType[]
         cause?: "kyoshu"
@@ -356,8 +359,9 @@ export function fireFieldEventTriggers(
             // fieldEvent は誘発なので止める。継続効果は止めない（isNonContinuousEntry）。
             // entryActive はここでは呼ばない（phaseTurn 等の判定がこのループに無いため）
             if (instNonContinuousEffectsSuppressed(inst) && isNonContinuousEntry(effect)) continue
-            // 個体ごとの枠は集める時点で取る。名前スコープの枠は resolve の直前に取る（同名の1体目が不発なら2体目が使える）
-            if (effect.oncePerTurn === true && isOnceUsed(state, pid, inst, effect, "triggeredUsedTurn")) continue
+            // 個体ごとの枠は集める時点で取る。名前スコープ・主体ごとの枠は resolve の直前に取る（同名の1体目が不発なら2体目が使える／2体同時誘発で片方を断っても戻せる）
+            const onceKey = effect.oncePerTurnPerSubject && selfOverride !== undefined ? `${effect.id}@${selfOverride.inst.instanceId}` : effect.id
+            if ((effect.oncePerTurn === true || effect.oncePerTurnPerSubject === true) && isOnceUsed(state, pid, inst, { id: onceKey, ...(effect.onceScope ? { onceScope: effect.onceScope } : {}) }, "triggeredUsedTurn")) continue
             if (effect.maxPerTurn !== undefined && usedCountThisTurn(state, inst, effect.id) >= effect.maxPerTurn) continue
             // 【合体時】の色条件（X008）
             if (!combinedBraveColorsOk(state.players[pid], inst, effect.combinedBraveColors)) continue
@@ -423,7 +427,9 @@ export function fireFieldEventTriggers(
             // currentEffectSource が無い＝効果によらない動き（ドローステップのドロー・コアステップのコア置き）
             // なので発火させない。docs/design/EFFECT_SOURCE_CONTEXT.md
             if (effect.sourceColorFilter !== undefined) {
-                const src = state.currentEffectSource
+                // 遅れて出す手札増加（BS33-028-2）は控えた原因（causePid/causeColors）で判定する
+                const cause = event === "opponentHandAdded" && eventInfo?.causeColors !== undefined ? { pid: eventInfo.causePid, colors: eventInfo.causeColors } : undefined
+                const src = cause ?? state.currentEffectSource
                 if (!src) continue
                 if (src.pid === pid && effect.causedByOwnEffect === undefined) continue // causedByOwnEffect を書いたエントリは自分の効果も対象（BS22-014）
                 if (!(src.colors ?? []).includes(effect.sourceColorFilter)) continue
@@ -434,8 +440,14 @@ export function fireFieldEventTriggers(
             // opponentSpiritExhaustedByOwnSpiritEffect＝疲労させた効果の種別（eventInfo.causeType）の絞り込み。
             // 省略時はスピリット/ブレイヴの効果だけ（マジックで疲労させても発火しない）
             if (effect.sourceTypes !== undefined && event !== "opponentSpiritExhaustedByOwnSpiritEffect" && event !== "opponentSpiritCoresEmptied" && event !== "opponentSpiritCoresToReserve" && event !== "ownLifeDamaged") {
-                const src = state.currentEffectSource
-                if (!src || src.pid === pid || !effectSourceTypeMatches(effect.sourceTypes, src.type, src.extraSourceTypes)) continue
+                // 遅れて出す手札増加（BS33-028-2）は控えた原因（causePid/causeType）で判定する。
+                // 確定時点の currentEffectSource は破壊した側の効果を指しているため、そのままでは誤判定になる
+                if (event === "opponentHandAdded" && eventInfo?.causeType !== undefined) {
+                    if (eventInfo.causePid === pid || !effectSourceTypeMatches(effect.sourceTypes, eventInfo.causeType, eventInfo.causeExtraTypes)) continue
+                } else {
+                    const src = state.currentEffectSource
+                    if (!src || src.pid === pid || !effectSourceTypeMatches(effect.sourceTypes, src.type, src.extraSourceTypes)) continue
+                }
             }
             // ownLifeDamaged：アタックならアタッカー、効果なら発生源の種別（eventInfo.causeType）。種別が取れなければ発火しない
             if (event === "ownLifeDamaged" && effect.sourceTypes !== undefined) {
@@ -922,8 +934,11 @@ export function fireFieldEventTriggers(
             : destroyGuard !== undefined
               ? findInstanceAnywhere(state, destroyGuard) ?? undefined
               : selfOverride?.inst
-    // 「ターンに1回」を、集める時点ではなく発揮する時点で記録するか（同名で1回の効果と、同時破壊の列の項目）
-    const claimsAtResolve = (e: Extract<PoolItem, { extra?: undefined }>): boolean => e.effect.onceScope === "name" || (e.effect.oncePerTurn === true && (e.groupOnce !== undefined || eventInfo?.claimOnceAtResolve === true))
+    // 「ターンに1回」を、集める時点ではなく発揮する時点で記録するか（同名で1回・主体ごとに1回の効果と、同時破壊の列の項目）
+    const onceKeyOf = (effect: Extract<EffectDef, { kind: "fieldEvent" }>): string =>
+        effect.oncePerTurnPerSubject && selfOverride !== undefined ? `${effect.id}@${selfOverride.inst.instanceId}` : effect.id
+    const claimsAtResolve = (e: Extract<PoolItem, { extra?: undefined }>): boolean =>
+        e.effect.onceScope === "name" || e.effect.oncePerTurnPerSubject === true || (e.effect.oncePerTurn === true && (e.groupOnce !== undefined || eventInfo?.claimOnceAtResolve === true))
     // 疲労した本人を「その誘発のまとまりの体」として渡す（同時疲労の束は derivedSettle が mergeKey で束ねるとき広げる）
     const bindInfo = (event === "ownSpiritExhausted" || event === "anySpiritExhausted") && selfOverride !== undefined && eventInfo?.eventTargetIds === undefined
         ? { ...eventInfo, eventTargetIds: [selfOverride.inst.instanceId] }
@@ -950,7 +965,8 @@ export function fireFieldEventTriggers(
                 resolveAction(state, e.extra.actorPid, e.extra.selfInstanceId ? findInstanceAnywhere(state, e.extra.selfInstanceId) ?? null : null, e.extra.action)
                 return
             }
-            if (claimsAtResolve(e) && !claimOnce(state, pid, e.inst, e.effect, "triggeredUsedTurn")) return
+            const onceKey = onceKeyOf(e.effect)
+            if (claimsAtResolve(e) && !claimOnce(state, pid, e.inst, { id: onceKey, ...(e.effect.onceScope ? { onceScope: e.effect.onceScope } : {}) }, "triggeredUsedTurn")) return
             const c = contextOf(e.inst, e.effect)
             // 「〜できる」（optional）は実対戦では発動可否を確認する（triggered/step/battleWonと同じ扱い。
             // interactiveTargets=false（テスト）では従来どおり常に発動する。BS08聖なる柱状彫刻Lv2）
@@ -962,21 +978,21 @@ export function fireFieldEventTriggers(
                     activationPrompt(e.inst),
                     bindEventAction(e.effect, bindInfo),
                     c.actionSelf,
-                    // oncePerTurn／同時破壊グループの仮消費どちらも、断ったときにここで戻す
+                    // oncePerTurn／oncePerTurnPerSubject／同時破壊グループの仮消費どれも、断ったときにここで戻す
                     // （revertDestroyGroupUsageは対象キーが無ければ何もしないので常に渡してよい）
-                    { instanceId: e.inst.instanceId, effectId: e.effect.id },
+                    { instanceId: e.inst.instanceId, effectId: onceKey },
                     // 発生源のカードはエントリの持ち主（合体中のブレイヴならブレイヴ。actionSelf はホスト。#1099）
                     { targetInstanceId: c.actionTargetId, sourceColors: c.srcColors, sourceType: c.srcType, sourceCardId: e.inst.cardId, sourceInstanceId: c.srcInstanceId, ...(paidOf(e) ? { paidWithSoulCore: true as const } : {}) },
                 )
             } else {
                 delete state.effectFizzled
                 // 中の pay が確認で止まったとき、断った／不発で消費を戻せるよう渡す（triggered と同じ）
-                const action = markPays(bindEventAction(e.effect, bindInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } })
+                const action = markPays(bindEventAction(e.effect, bindInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } })
                 emitEffectNoticeFor(state, c.actionPid, e.inst, e.effect)
                 resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId, undefined, paidOf(e) ? true : undefined)
                 // コストを払えないなどで何も起きなかったら、「ターンに1回」／同時破壊グループの消費を戻す（2026-09-16／fix/destroyed-trigger-once）
                 if (state.effectFizzled) {
-                    if (e.effect.oncePerTurn) revertOncePerTurn(state, e.inst, e.effect.id)
+                    if (e.effect.oncePerTurn || e.effect.oncePerTurnPerSubject) revertOncePerTurn(state, e.inst, onceKey)
                     if (e.effect.maxPerTurn !== undefined) {
                         const rec = e.inst.triggeredUsedCount?.[e.effect.id]
                         if (rec !== undefined && rec.turn === state.turn && rec.count > 0) rec.count -= 1
@@ -1001,14 +1017,15 @@ export function fireFieldEventTriggers(
                 }
             }
             const c = contextOf(e.inst, e.effect)
+            const onceKey = onceKeyOf(e.effect)
             return {
                 kind: "action" as const,
                 selfInstanceId: c.actionSelf.instanceId,
                 ...frameWaitingEvent(related, subjectOf(e)),
-                action: claimsAtResolve(e) ? markPays(bindEventAction(e.effect, bindInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } }) : bindEventAction(e.effect, bindInfo),
+                action: claimsAtResolve(e) ? markPays(bindEventAction(e.effect, bindInfo), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } }) : bindEventAction(e.effect, bindInfo),
                 actorPid: c.actionPid,
                 levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
-                ...(claimsAtResolve(e) ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id } } : {}),
+                ...(claimsAtResolve(e) ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id, ...(onceKey !== e.effect.id ? { key: onceKey } : {}) } } : {}),
                 ...(destroyGuard !== undefined ? { requiresPendingDestructionOf: destroyGuard } : {}),
                 ...(e.groupOnce !== undefined ? { groupOnce: e.groupOnce } : {}),
                 ...(restGuard !== undefined ? { requiresRestStateOf: restGuard } : {}),
@@ -1114,13 +1131,57 @@ export function fireFieldEventTriggers(
 // ドロー・トラッシュ回収・deckReveal・バウンス（ネクサス／スピリット）・reviveOnDestroy の
 // toHand など、初期手札配布を除く手札加入箇所すべてから呼ぶ。count省略時/0以下・勝敗確定後は何もしない
 // effectPid：手札を増やした効果の持ち主。戻す待機の移動は効果の解決の後に行われ currentEffectSource が無いので、待機に控えた値を渡す
-export function notifyHandGained(state: GameState, gainerPid: PlayerId, count: number, effectPid?: PlayerId, burstForbiddenFor?: PlayerId): void {
+export function notifyHandGained(
+    state: GameState,
+    gainerPid: PlayerId,
+    count: number,
+    effectPid?: PlayerId,
+    burstForbiddenFor?: PlayerId,
+    // 手札を増やした効果の発生源を控えて運ぶ場合（破壊の確定の後に遅れて出す BS33-028-2）。
+    // sourceTypes／sourceColorFilter の判定が currentEffectSource でなくこちらを見る
+    cause?: { causePid: PlayerId; causeType: CardType; causeColors: Color[] },
+): void {
     if (count < 1 || state.winner) return
     const info =
-        effectPid !== undefined || burstForbiddenFor !== undefined
-            ? { ...(effectPid !== undefined ? { byOpponentEffect: effectPid === gainerPid } : {}), ...(burstForbiddenFor !== undefined ? { burstForbiddenFor } : {}) }
+        effectPid !== undefined || burstForbiddenFor !== undefined || cause !== undefined
+            ? {
+                  ...(effectPid !== undefined ? { byOpponentEffect: effectPid === gainerPid } : {}),
+                  ...(burstForbiddenFor !== undefined ? { burstForbiddenFor } : {}),
+                  ...(cause !== undefined ? cause : {}),
+              }
             : undefined
     fireFieldEventTriggers(state, opponentOf(gainerPid), "opponentHandAdded", undefined, undefined, undefined, count, info)
+}
+
+// 破壊の確定で手札に加わった分（BS33-028-2）の「手札が増えた」出来事を列へ積む。
+// 確定の途中で割り込ませず、破壊の列を確定し終えた地点（fireQueuedDestroyBursts の入口）で
+// fireQueuedHandGained が notifyHandGained へ渡す。cause* は手札を増やした効果の発生源
+export function queueHandGained(state: GameState, pid: PlayerId, cause: { causePid: PlayerId; causeType: CardType; causeColors: Color[] }): void {
+    ;(state.pendingHandGainedQueue ??= []).push({ pid, count: 1, ...cause })
+}
+
+// 積まれた「手札が増えた」出来事を出す。ガードは破壊後バーストと同じ（選択待ち・ブレイヴの残す/残さない・
+// コアの行き先選びが決着するまで待つ）。同じ持ち主・同じ原因の分は枚数をまとめて1回の出来事にする
+// （同時破壊で分身2体なら2枚増えた扱い）
+export function fireQueuedHandGained(state: GameState): void {
+    if (state.pendingChoice || state.winner) return
+    if ((state.pendingBraveKeeps?.length ?? 0) > 0 || (state.pendingCoreDestinations?.length ?? 0) > 0) return
+    const queue = state.pendingHandGainedQueue
+    if (!queue || queue.length === 0) return
+    delete state.pendingHandGainedQueue
+    const merged: typeof queue = []
+    for (const e of queue) {
+        const kept = merged.find((m) => m.pid === e.pid && m.causePid === e.causePid && m.causeType === e.causeType)
+        if (kept) kept.count += e.count
+        else merged.push({ ...e })
+    }
+    for (const e of merged) {
+        if (state.pendingChoice || state.winner) {
+            ;(state.pendingHandGainedQueue ??= []).push(e) // 誘発で選択待ちが立ったら残りは次の地点へ
+            continue
+        }
+        notifyHandGained(state, e.pid, e.count, e.causePid, undefined, { causePid: e.causePid, causeType: e.causeType, causeColors: e.causeColors })
+    }
 }
 
 // フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。

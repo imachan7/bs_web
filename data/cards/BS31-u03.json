@@ -265,6 +265,7 @@
       {
         "id": "BS31-CP01-e2",
         "kind": "triggered",
+        "keyword": "shinGekitotsu",
         "trigger": "onAttack",
         "levels": [
           2

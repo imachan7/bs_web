@@ -1,0 +1,402 @@
+[
+  {
+    "cardId": "BS33-010",
+    "name": "覚醒龍スメラギ・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "家臣",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手札にあるこのスピリットカードは、【覚醒】で自分のスピリットが消滅したとき、コストを支払わずに召喚できる。\nLv2『お互いのアタックステップ』\n【覚醒】で自分のスピリットに[ソウルコア]が置かれたとき、ターンに1回ずつ、そのスピリットを回復できる。",
+    "effects": [
+      {
+        "id": "BS33-010-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritVanishedByAwaken",
+        "levels": null
+      },
+      {
+        "id": "BS33-010-e2",
+        "kind": "fieldEvent",
+        "event": "soulCorePlaced",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "soulCorePlacedTo": "instance",
+        "soulCorePlacedBy": "awaken",
+        "oncePerTurnPerSubject": true,
+        "optional": true,
+        "selfMode": "source",
+        "attackerAsTarget": true,
+        "action": {
+          "type": "refresh",
+          "eventTargetOnly": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-X01",
+    "name": "剣豪龍サムライ・ドラゴン・天",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "家臣",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 10,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【無限刃】『自分のアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、このスピリットは、相手のスピリット/アルティメット1体を指定してアタックできる。\nこのとき、このスピリットは疲労しない。\nLv2･Lv3\n系統：「主君」/「家臣」を持つ自分のスピリットすべてに“[フラッシュ]【覚醒】自分のスピリットのコアを、好きなだけこのスピリットに置くことができる”を与える。",
+    "effects": [
+      {
+        "id": "BS33-X01-e1",
+        "kind": "constraint",
+        "keyword": "mugenba",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true,
+          "noExhaust": true
+        }
+      },
+      {
+        "id": "BS33-X01-e2",
+        "kind": "keywordGrant",
+        "keyword": "awaken",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "familyFilter": [
+          "主君",
+          "家臣"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-050",
+    "name": "九尾フォックス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 9,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのスピリットカードは、アタックステップで自分が黄のマジックカードを使用したとき、その効果発揮後、コストを支払わずに召喚できる。\nLv2･Lv3『このスピリットのアタック時』\n自分が[ソウルコア]を使用して黄のマジックカードを使用したとき、このスピリットはブロックされない。",
+    "effects": [
+      {
+        "id": "BS33-050-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownMagicUsed",
+        "levels": null,
+        "phase": "attack",
+        "magicPick": {
+          "color": "yellow"
+        }
+      },
+      {
+        "id": "BS33-050-e2",
+        "kind": "fieldEvent",
+        "event": "ownMagicUsed",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": "selfIsAttacking",
+        "magicPick": {
+          "color": "yellow"
+        },
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "unblockable"
+              }
+            ],
+            "duration": "battle",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-041",
+    "name": "戦国姫 蒲公英",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 1,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "戦姫",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\n自分のバーストは破棄されない。",
+    "effects": [
+      {
+        "id": "BS33-041-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "both",
+        "constraint": {
+          "type": "noOwnBurstDiscard"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS33-042",
+    "name": "キヌタヌキ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "家臣",
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS33-044",
+    "name": "豆腐ボーイ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "このスピリットカードは、マジックカードとしても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\nこのターンの間、相手のスピリット1体のシンボルを0にする。",
+    "effects": [
+      {
+        "id": "BS33-044-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "BS33-044-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "symbolSet",
+              "count": 0
+            }
+          ],
+          "duration": "turn",
+          "side": "opponent",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
