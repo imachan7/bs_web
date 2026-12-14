@@ -61,7 +61,8 @@ export function counterUsesHitCard(card: CardData): boolean {
 }
 
 // 手札から使う側のコスト。BS26-X02 の無償化は「コストを支払わずに使用できる」で、軽減ではなく0
-const magicCounterCost = (state: GameState, pid: PlayerId, card: CardData): number => (triggerCounterFree(state, pid, "magic") ? 0 : effectiveCost(state, pid, card))
+// AI が窓で「払うつもりのある候補」だけを選ぶためにも読む（legalMoves.ts）
+export const magicCounterCost = (state: GameState, pid: PlayerId, card: CardData): number => (triggerCounterFree(state, pid, "magic") ? 0 : effectiveCost(state, pid, card))
 
 // ブレイヴの召喚は通常の召喚（直接合体の選択・維持コア・転召を含む）をそのまま通す。無償化は summonedBy:"triggerCounter" を見る（summon.ts）
 const BRAVE_SUMMON: Extract<EffectAction, { type: "summon"; from: "hand" }> = { type: "summon", from: "hand", bravesOnly: true, payCost: true, summonedBy: "triggerCounter" }
