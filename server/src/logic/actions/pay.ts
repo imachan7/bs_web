@@ -33,7 +33,7 @@ import { gatherPayable } from "./placeCoresGather"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "../summon"
 import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./moveCards"
-import { moveSoulCoreDestinationCandidates, moveSoulCoreFromFilterOk } from "./soulCoreEffects"
+import { moveSoulCoreDestinationCandidates, moveSoulCoreFromFilterOk, moveSoulCoreSourceInstance } from "./soulCoreEffects"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { braveCombineOntoSelfCandidates } from "../../../../shared/rules/activation"
@@ -744,6 +744,29 @@ function paidSpiritCandidates(
     })
 }
 
+// then が cost でソウルコアを移した元のコストを要るか（BS33-056-1）。移し元の今のコストを cost.max へ束縛して運ぶ
+function needsPaidSource(then: EffectAction): boolean {
+    const filter = (then as { filter?: TargetFilter }).filter
+    return filter?.maxCostOfPaidSource === true
+}
+
+function bindPaidSourceCost(then: EffectAction, maxCost: number): EffectAction {
+    const filter: TargetFilter = { ...(then as { filter?: TargetFilter }).filter }
+    if (filter.maxCostOfPaidSource === true) {
+        delete filter.maxCostOfPaidSource
+        const prevMax = filter.cost?.max
+        filter.cost = { ...filter.cost, max: prevMax === undefined ? maxCost : Math.min(prevMax, maxCost) }
+    }
+    return { ...then, filter } as EffectAction
+}
+
+function paidSourceInstance(
+    state: GameState, owner: PlayerId, self: CardInstance | null, cost: EffectAction,
+): CardInstance | undefined {
+    if (cost.type !== "moveSoulCore") return undefined
+    return moveSoulCoreSourceInstance(state, owner, self, cost.fromFilter)
+}
+
 // then が cost でソウルコアを置いた先を要るか（BS32-062-2「そのスピリットのBP以下」・
 // BS32-067-2「その自分のスピリットを回復させる」）。置き先は記録せず、then の写しに束縛して運ぶ
 function needsPaidDestination(then: EffectAction): boolean {
@@ -875,6 +898,15 @@ function judgePay(
         return {
             cost: c,
             reason: ok ? null : action.then.type === "destroy" ? "破壊する相手のスピリットがいない" : action.then.type === "refresh" ? "回復させる対象がいない" : "条件を満たすスピリットがいない",
+        }
+    }
+    // then がソウルコアの移し元のコストを要るとき：移し元の今のコストを上限にして then が解決できるかを見る
+    if (needsPaidSource(action.then) && !skipThen) {
+        const src = paidSourceInstance(state, owner, self, c)
+        const ok = src !== undefined && canPayResolve(state, owner, self, bindPaidSourceCost(action.then, instBaseCost(src)), srcColors, srcType, eventTargetId)
+        return {
+            cost: c,
+            reason: ok ? null : action.then.type === "destroy" ? "破壊する相手のスピリットがいない" : "条件を満たすスピリットがいない",
         }
     }
     // then が払ったスピリットの値を要るとき：払える個体のうち then を解決できるものが1体でもいれば成立（値は解決時に入る）
@@ -1073,6 +1105,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     const kyoshuAlt = isKyoshuNexusPay(action)
     const paidMode = needsPaidSpirit(action.then)
     const destinationMode = needsPaidDestination(action.then)
+    const sourceMode = needsPaidSource(action.then)
     // 置き先を選ぶ再入では ctx.targetInstanceId が選んだ置き先なので、イベント対象と混ぜない
     const eventTargetId = action.eventTargetId ?? (kyoshuAlt || paidMode || destinationMode ? undefined : ctx.targetInstanceId)
     const fizzle = (message: string): void => {
@@ -1338,6 +1371,14 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         }
         paidId = dest.instanceId
         then = bindPaidDestination(action.then, dest.instanceId)
+    }
+    if (sourceMode) {
+        const src = paidSourceInstance(state, owner, self, cost)
+        if (src === undefined) {
+            fizzle(unpaidLine("移せる[ソウルコア]がない"))
+            return
+        }
+        then = bindPaidSourceCost(action.then, instBaseCost(src))
     }
     // ソウルドライブ（cost が [ソウルコア] のゲームからの除外）：then と派生効果まで解決し終えた後に
     // 「自分のソウルドライブの効果発揮後」（BS33-021-2）を起こす。断った・払えなかった経路はここへ来ない。

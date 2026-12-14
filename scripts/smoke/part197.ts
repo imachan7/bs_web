@@ -417,7 +417,17 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const burstColorOf = (entry["condition"] as { burstColor?: string } | undefined)?.burstColor
                 ?? (JSON.stringify(entry["action"] ?? {}).match(/"burstColor":"(\w+)"/)?.[1])
             const burstInfo = burstColorOf !== undefined ? { burstColors: [burstColorOf] as never } : undefined
-            const causeInfo2 = { ...(myUnitInfo ? { ...causeInfo1, ...myUnitInfo } : causeInfo1), ...(keywordInfo ?? {}), ...(burstInfo ?? {}) }
+            const dbe = entry["destroyedByOwnEffect"] as { sourceType?: string; sourceTypes?: string[]; sourceFamily?: string | string[] } | undefined
+            const destroyedByOwnEffectInfo = dbe !== undefined
+                ? {
+                      byOwnEffect: true as const,
+                      ownEffectSourceType: (dbe.sourceTypes?.[0] ?? dbe.sourceType ?? "spirit") as never,
+                      ...(dbe.sourceFamily !== undefined
+                          ? { ownEffectSourceFamilies: Array.isArray(dbe.sourceFamily) ? dbe.sourceFamily : [dbe.sourceFamily] }
+                          : {}),
+                  }
+                : undefined
+            const causeInfo2 = { ...(myUnitInfo ? { ...causeInfo1, ...myUnitInfo } : causeInfo1), ...(keywordInfo ?? {}), ...(burstInfo ?? {}), ...(destroyedByOwnEffectInfo ?? {}) }
             // killerFilter（opponentSpiritDestroyed で破壊した自分の個体を絞る。BS31-085-2）は条件に合う自分の個体を置いて渡す
             let killerInfo: { killerPid: PlayerId; killerInstanceId: string } | undefined
             if (entry["killerFilter"] !== undefined) {

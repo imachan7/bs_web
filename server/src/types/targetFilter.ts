@@ -121,6 +121,7 @@ export interface TargetFilter {
     sameCostAsLastTarget?: true // 直前に指定した自分のスピリット（lastTargetsOf の先頭）と同じ印刷コスト。normalizeFilter が cost 軸へ解決する（P058）
     sameNameAsLastTarget?: true // 直前の対象（lastTargetsOf の先頭）と同じカード名。normalizeFilter が nameIs 軸へ解決する（BS31-103-1。「として扱う」名も一致）
     maxBpOfPaidDestination?: true // pay の cost（moveSoulCore）でソウルコアを置いた先のスピリットの実効BP以下。pay が置き先を選んで maxBpOfInstance へ束縛し、normalizeFilter が解決時点の実効BPへ解決する（BS32-062-2。数値で書かれた上限ではないので、BP破壊の上限加算は付かない）
+    maxCostOfPaidSource?: true // pay の cost（moveSoulCore）でソウルコアを移した元の個体の今のコスト以下。pay が移し元のコストを cost.max へ束縛する
     paidDestination?: true // pay の cost（moveSoulCore）でソウルコアを置いた先そのもの。pay が置き先を選んで instanceIn へ束縛する（BS32-067-2）
     maxBpOfInstance?: string // 内部用：この個体の実効BP以下（pay が maxBpOfPaidDestination から束縛する。カードデータには書かない）
     maxLv1BpOfLastTarget?: true // 直前の対象（自分のスピリット1体）のカードのLv1BP（印刷値。効果による増減は含めない）以下。normalizeFilter が maxBp 軸へ解決する（26RCB01-066）
