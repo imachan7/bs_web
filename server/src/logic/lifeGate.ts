@@ -1,6 +1,6 @@
 // ライフを減らす処理の入口。制限の判定本体は shared/rules/constraints.ts の lifeLossAllowed（クライアントのアタック判定と共有するため）
 import type { CardInstance, GameState, PlayerId } from "../type"
-import { effectSources, lifeLossAllowed, noteLifeGuardedDealt, ownFieldOnlySymbolColor } from "../../../shared/rules"
+import { effectSources, lifeLossAllowed, noteLifeGuardedDealt, noteLifeGuardTotal, ownFieldOnlySymbolColor } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { ownerPidOfInstance } from "./oncePerTurn"
@@ -27,12 +27,27 @@ export const lifeCostQuery = (pid: PlayerId, amount: number, source: CardInstanc
 })
 
 // 減らしたあとの記録。「スピリット×減らされた側」の組ごとに累計する
-// 呼ぶのはライフを減らした直後。cause は lifeGuard の per:"sourceWhileActive" の累計が原因（アタック・効果・コスト）で当たりを分けるために要る
-export function recordLifeLoss(state: GameState, pid: PlayerId, amount: number, sourceInstance: CardInstance | null | undefined, cause: LifeLossQuery["cause"]): void {
+// 呼ぶのはライフを減らした直後。cause は lifeGuard の total・per:"sourceWhileActive" が原因（アタック・効果・コスト）で当たりを分けるために要る
+export function recordLifeLoss(state: GameState, pid: PlayerId, amount: number, sourceInstance: CardInstance | null | undefined, cause: LifeLossQuery["cause"], actorPidOverride?: PlayerId): void {
     recordLifeLost(state, pid, amount)
+    const resolvedActorPid = actorPidOverride ?? (sourceInstance ? ownerPidOfInstance(state, sourceInstance) : undefined) ?? state.currentEffectSource?.pid ?? pid
+    const sourceType = sourceInstance ? getCard(sourceInstance.cardId).type : state.currentEffectSource?.type
+    noteLifeGuardTotal(
+        state,
+        {
+            pid,
+            amount,
+            cause,
+            actorPid: resolvedActorPid,
+            sourceType,
+            extraSourceTypes: state.currentEffectSource?.extraSourceTypes,
+            sourceInstance: sourceInstance ?? undefined,
+        },
+        amount,
+    )
     if (!sourceInstance) return
     addLifeDealt(sourceInstance, pid, amount)
-    const actorPid = ownerPidOfInstance(state, sourceInstance)
+    const actorPid = actorPidOverride ?? ownerPidOfInstance(state, sourceInstance)
     if (actorPid) noteLifeGuardedDealt(state, { pid, amount, cause, actorPid, sourceType: getCard(sourceInstance.cardId).type, sourceInstance }, amount)
 }
 
