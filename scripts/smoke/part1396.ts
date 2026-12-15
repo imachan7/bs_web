@@ -667,7 +667,8 @@ console.log("=== 19. 066 天守ドッグ（影武者無償召喚＋Lv2手札増�
     assert(state.players.p2.field.spirits.some((s) => s.instanceId === p2Sp.instanceId), "元のスピリットは助かる")
     assert(state.players.p2.trashCards.includes(S23), "対象が S23 に替わり破壊される")
 
-    // 19b: 天守ドッグがすでに疲労状態ならリザーブ1個では影武者を使えない
+    // 19b: 天守ドッグが疲労状態でも、ソウルコア込みで通常コスト＋維持コアが払えるなら【影武者】は出る（#1279）。
+    // リザーブ1個＋対象スピリットのコア2個（うち1個ソウルコア）＝3個、S23は軽減後コスト2＋維持1＝3個でちょうど払える
     const state2 = setup(true)
     const p2Sp2 = addSpirit(state2, "p2", VANILLA, 2, true)
     const tenshu2 = addNexus(state2, "p2", TENSHU, 0)
@@ -675,8 +676,26 @@ console.log("=== 19. 066 天守ドッグ（影武者無償召喚＋Lv2手札増�
     state2.players.p2.reserve = 1
     state2.players.p2.hand = [S23]
     resolveAction(state2, "p1", null, { type: "destroy", count: 1, filter: { maxBp: 5000 } }, p2Sp2.instanceId, ["red"], "magic")
-    assert(state2.pendingChoice === null, "疲労状態の天守ドッグでは無償召喚できず【影武者】が出ない")
-    assert(state2.players.p2.hand.includes(S23), "S23 は手札に残る")
+    assert(state2.pendingChoice?.pid === "p2" && state2.pendingChoice.kagemusha?.stage === "choose", "疲労状態の天守ドッグでもソウルコア込みで払えるなら【影武者】が出る")
+    act(state2, "p2", { type: "resolveChoice", option: state2.pendingChoice!.options![0]! })
+    // 無償召喚できないので確認を挟まず通常コスト支払いの召喚に入る。維持コア確認が出たら選ぶ
+    for (let i = 0; i < 3 && state2.pendingChoice?.pid === "p2"; i++) {
+        act(state2, "p2", { type: "resolveChoice", option: state2.pendingChoice.options![0]! })
+    }
+    assert(state2.pendingChoice === null, "通常コスト支払いで完了すること")
+    assert(state2.players.p2.trashCards.includes(S23), "対象が S23 に替わり破壊される")
+
+    // 19b2: ソウルコア込みでも通常コスト＋維持コアに足りなければ、疲労状態の天守ドッグでは【影武者】は出ない。
+    // リザーブ1個＋対象スピリットのコア1個（ソウルコアのみ）＝2個 < 3個
+    const state2b = setup(true)
+    const p2Sp2b = addSpirit(state2b, "p2", VANILLA, 1, true)
+    const tenshu2b = addNexus(state2b, "p2", TENSHU, 0)
+    tenshu2b.isRested = true
+    state2b.players.p2.reserve = 1
+    state2b.players.p2.hand = [S23]
+    resolveAction(state2b, "p1", null, { type: "destroy", count: 1, filter: { maxBp: 5000 } }, p2Sp2b.instanceId, ["red"], "magic")
+    assert(state2b.pendingChoice === null, "疲労状態の天守ドッグで通常コストも払えなければ【影武者】が出ない")
+    assert(state2b.players.p2.hand.includes(S23), "S23 は手札に残る")
 
     // 19c: 066-2 Lv2 相手メインステップ：相手が3枚引いて2枚破棄→増えた3枚ぶん相手が手札を3枚破棄（Q22685）
     const state3 = setup(false)
