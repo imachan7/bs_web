@@ -532,9 +532,7 @@ export function fieldCardEl(
     stats.className = "stats"
     const lvEl = document.createElement("span")
     lvEl.className = `stat-lv lv-color-${level}`
-    // 見た目は公式バッジ素材（CSS背景）。テキストは読み上げ・判定用に残す（#1287）
     lvEl.textContent = `Lv${level}`
-    lvEl.title = `Lv${level}`
     stats.appendChild(lvEl)
     if (!isNexus) {
         const bpEl = document.createElement("span")
