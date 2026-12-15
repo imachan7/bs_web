@@ -1,5 +1,6 @@
 // 常時BP修正（オーラ）と実効BP、数を数えるときの重み（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { continuousEffectReaches } from "./resistance"
+import { reductionColorCount } from "./symbols"
 import { battlers, hostsOf } from "./level"
 import { uTriggerHittingNow } from "./uTrigger"
 import { noteCoverage } from "../coverage"
@@ -533,10 +534,9 @@ export function auraAppliesTo(
         return false
     }
     // 軽減シンボルの色数（BS09-003角竜人ドラケンLv2＝「軽減シンボルを2色以上持つ」）。
-    // 軽減はカード固有の情報なので、付与色（timedColors）ではなくカード静的な reduction を見る
-    if (aura.reductionColorsAtLeast !== undefined) {
-        const colors = new Set(card(targetInst.cardId).reduction)
-        if (colors.size < aura.reductionColorsAtLeast) return false
+    // 軽減はカード固有の情報なので、付与色（timedColors）ではなくカード静的な reduction を 6色のみ数える（Q22719）
+    if (aura.reductionColorsAtLeast !== undefined && reductionColorCount(targetInst.cardId) < aura.reductionColorsAtLeast) {
+        return false
     }
     const costMax = aura.costMaxFilter
     if (costMax !== undefined && !instAllCosts(targetInst).some((cost) => cost <= costMax)) {

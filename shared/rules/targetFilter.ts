@@ -15,7 +15,7 @@ import { instanceHasSoulCore } from "./soulCore"
 import { activeConstraints, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
 import { familiesSuppressed, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel } from "./keywordState"
 import { bravesOf, currentLevel, effectActiveAtLevel, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
-import { instanceSymbolCount } from "./symbols"
+import { instanceSymbolCount, reductionColorCount } from "./symbols"
 
 // ---- 対象選択の絞り込み（TargetFilter） ----
 
@@ -86,6 +86,7 @@ export function matchesTarget(
     if (filter.colorExclude !== undefined && instColors(inst).includes(filter.colorExclude)) return false
     if (filter.onlyColor !== undefined && !(instColors(inst).length === 1 && instColors(inst)[0] === filter.onlyColor)) return false
     if (filter.minColors !== undefined && instColors(inst).length < filter.minColors) return false
+    if (filter.reductionColorsAtLeast !== undefined && reductionColorCount(inst.cardId) < filter.reductionColorsAtLeast) return false
     if (filter.minCores !== undefined && inst.cores < filter.minCores) return false
     if (filter.originallyNexus && card(inst.cardId).type !== "nexus") return false
     if (filter.colorNotIn !== undefined && !instColors(inst).some((c) => !filter.colorNotIn!.includes(c))) return false

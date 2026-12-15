@@ -19,6 +19,7 @@ export interface TargetFilter {
     colorExclude?: Color // この色を持つものを除外
     onlyColor?: Color // 今の色がちょうどこの1色だけ（合体ブレイヴの色・付与された色込みの instColors で判定。BS32-056-3「赤1色」。Q20554）
     minColors?: number // 今の色の種類数がこれ以上（colorAs や合体ブレイヴの色込みの instColors で判定。Q16779）
+    reductionColorsAtLeast?: number // 軽減シンボルの色数（6色のみ、究極シンボル等は数えない：Q22719）がこれ以上（BS34-068-2）
     colorNotIn?: Color[] // 並べた色以外の色を1つでも持つ（「指定されなかった色のスピリット」）
     declared?: "match" | "except" // declare の then の中だけで書く。解決前に color／family／cost／colorNotIn へ置き換わる（DECLARE_UNIFY §1）
     family?: FamilyFilter // 系統（配列＝いずれかでOR。付与系統も考慮）

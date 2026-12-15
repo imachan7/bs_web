@@ -28,6 +28,11 @@ export function effectiveColorOverride(inst: CardInstance): Color[] | undefined 
     return ov !== undefined && ov.length > 0 ? ov : undefined
 }
 
+// 軽減シンボルの色数（6色のみを数え、究極シンボル等は色として数えない：Q22719）
+export function reductionColorCount(cardId: string): number {
+    return new Set(onlyColors(card(cardId).reduction)).size
+}
+
 // 「◯色としても扱う」で与えられた色（期間つき・継続・合体中のブレイヴに与えられた色）。
 // 持つ個体はシンボルをその色としても数える（2026-08-20 ユーザー確認。合体スピリットは1体として扱う。#507）
 export function grantedColorsOf(inst: CardInstance): Color[] {
