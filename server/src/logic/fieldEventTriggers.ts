@@ -10,6 +10,7 @@ import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
 import { withEventCards, withEventSubjectCost, withLifeReducedCount } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
+import type { SummonedFrom } from "../types/cardInstance"
 import { battleBlockerIds } from "../type"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { currentLevel, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, suspend, resolveInOrder, withWaitingEvent } from "./GameState"
@@ -235,6 +236,7 @@ export function fireFieldEventTriggers(
         byKagemushaEffect?: boolean
         // 同上：手札からの召喚だったか（fromHandOnly の判定に使う。BS11-X05 魔導双神ジェミナイズ）
         fromHand?: boolean
+        summonedFrom?: SummonedFrom | undefined
         // event: "ownMagicUsed" 限定：そのマジックが「コストを支払って」使用されたか（paidCostOnly の判定に使う。BS11-X05 魔導双神ジェミナイズ Lv2-3）
         paidCost?: boolean
         // 召喚／マジック使用のコスト支払いに[ソウルコア]を使った（部品 C。誘発の解決へ引数で渡し IfCond が読む）
@@ -701,6 +703,7 @@ export function fireFieldEventTriggers(
             if (effect.byOpponentVanishOnly && eventInfo?.vanishedByOpponent !== true) continue
             if (effect.byKagemushaEffect && eventInfo?.byKagemushaEffect !== true) continue
             if (effect.fromHandOnly && eventInfo?.fromHand !== true) continue
+            if (effect.summonedFrom !== undefined && eventInfo?.summonedFrom !== effect.summonedFrom) continue
             // 「コストを支払って」使用されたときのみ（BS11-X05 魔導双神ジェミナイズLv2-3）。
             // このカード自身の無償使用（paidCost:false）からは連鎖しない
             if (effect.paidCostOnly && eventInfo?.paidCost !== true) continue

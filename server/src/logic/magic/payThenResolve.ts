@@ -31,6 +31,7 @@ export function canPayMagicCost(state: GameState, pid: PlayerId, cost: number): 
 export interface PayThenResolveOptions {
     drawnSeed?: number | undefined
     usedVia?: string
+    colorless?: true
     decline?: CostPayDecline // 支払い待ちを断ったときの後始末（#1118。手札から出したマジックを戻す等）
     announceBurstMagicEffect?: { pid: PlayerId; cardId: string; timing: "main" | "flash" } // 発揮通知は払えた時点で出す
 }
@@ -43,7 +44,7 @@ export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId:
         log(state, `${card.name}：コストを支払えないため発揮しなかった。`)
         return
     }
-    const colors = magicEffectiveColors(state, pid, card)
+    const colors = opts.colorless ? [] : magicEffectiveColors(state, pid, card)
     // 使用を決めた時点の効果エントリを捕捉して action に載せる（BS32-X05-1。
     // 支払い待ち・支払いで付与元が場を離れても使った時点の効果で解決する）。
     // 同じタイミングに自身と付与の両方があるときは、支払いの前にどちらで使うかを聞く（#1213）
@@ -57,6 +58,7 @@ export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId:
             action,
             ...(opts.drawnSeed !== undefined ? { drawnSeed: opts.drawnSeed } : {}),
             ...(opts.usedVia !== undefined ? { usedVia: opts.usedVia } : {}),
+            ...(opts.colorless ? { colorless: true as const } : {}),
             ...(opts.decline !== undefined ? { decline: opts.decline } : {}),
             ...(opts.announceBurstMagicEffect !== undefined ? { announceBurstMagicEffect: opts.announceBurstMagicEffect } : {}),
         })) return

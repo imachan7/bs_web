@@ -887,6 +887,7 @@ function resolveChoiceInner(
             payMagicCostThenResolve(state, pending.pid, continuation.cardId, continuation.cost, action, {
                 ...(continuation.drawnSeed !== undefined ? { drawnSeed: continuation.drawnSeed } : {}),
                 ...(continuation.usedVia !== undefined ? { usedVia: continuation.usedVia } : {}),
+                ...(continuation.colorless ? { colorless: true as const } : {}),
                 ...(continuation.decline !== undefined ? { decline: continuation.decline } : {}),
                 ...(continuation.announceBurstMagicEffect !== undefined
                     ? { announceBurstMagicEffect: continuation.announceBurstMagicEffect }
@@ -1040,6 +1041,7 @@ function resolveChoiceInner(
                     payMagicCostThenResolve(state, info.pid, info.cardId, info.cost, pending.action, {
                         drawnSeed: info.drawn,
                         usedVia: "burst",
+                        ...(info.colorless ? { colorless: true as const } : {}),
                         announceBurstMagicEffect: { pid: info.pid, cardId: info.cardId, timing: info.timing },
                     })
                 } else if (pending.burstActivate && !pending.burstNegateChecked && negateBurstActivation(state, pending.burstActivate.pid, pending.burstActivate.cardId, { kind: "confirm", original: pending, option })) {

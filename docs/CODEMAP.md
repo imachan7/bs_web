@@ -1838,6 +1838,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonZones`（fn）
 - `summonZoneCards`（fn）
 - `SUMMON_ZONE_LABEL`（const）
+- `resolveTrashSummonNameTrigger`（fn）
 - `startSummonBatch`（fn）：効果で複数体を同時に召喚するあいだは、召喚時効果を後回しにする（RESUME_STACK §6.2）
 - `flushSummonBatch`（fn）：全員を場に出し終えたら、それぞれの召喚時効果をターンプレイヤーが選んだ順に発揮する
 - `countSummonThisTurn`（fn）：このターンの召喚回数を1つ進め、その召喚が何回目かを返す（BS31-091-1。スピリット・アルティメット・

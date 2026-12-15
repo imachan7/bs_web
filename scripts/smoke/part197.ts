@@ -102,6 +102,7 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
     const wantFams = typeof fam === "string" ? [fam] : Array.isArray(fam) ? (fam as string[]) : []
     const nm = sf["nameContains"] ?? entry["nameIncludes"]
     const wantNames = typeof nm === "string" ? [nm] : Array.isArray(nm) ? (nm as string[]) : []
+    const wantExactName = sf["nameIs"] as string | undefined
     const col = sf["color"] ?? entry["colorFilter"]
     const wantColors = typeof col === "string" ? [col] : Array.isArray(col) ? (col as string[]) : []
     const rawKw = sf["keyword"] ?? entry["keywordFilter"]
@@ -125,6 +126,7 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
             c.cardId !== exclude &&
             (wantFams.length === 0 || wantFams.some((f) => (c.family ?? []).includes(f))) &&
             (wantNames.length === 0 || wantNames.some((n) => c.name.includes(n))) &&
+            (wantExactName === undefined || c.name === wantExactName) &&
             (wantColors.length === 0 || wantColors.some((x) => (c.colors ?? []).includes(x))) &&
             // ラベルだけのキーワード（【連鎖】など）は、宣言でなく効果エントリの keyword ラベルで持つ
             (kw === undefined || (c.effects ?? []).some((e) => e["keyword"] === kw && (e["kind"] === "keyword" || LABELED_KEYWORDS.has(kw as Keyword)))) &&
@@ -210,8 +212,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     actFamInst ??= placed
                     // 手札から召喚する効果は、手札に候補が無いと何も起きない
                     if ((entry["action"] as Record<string, unknown> | undefined)?.["from"] === "hand") s.players.p1.hand.push(helper.cardId)
-                    // 手元のみ／トラッシュからも召喚する効果（BSC18-035-3）は、トラッシュにも候補を置く
-                    if ((entry["action"] as Record<string, unknown> | undefined)?.["alsoFrom"] === "trash") s.players.p1.trashCards.push(helper.cardId)
+                    // 手元のみ／トラッシュからも召喚する効果（BSC18-035-3・BS34-X02）は、トラッシュにも候補を置く
+                    if ((entry["action"] as Record<string, unknown> | undefined)?.["alsoFrom"] === "trash" || (entry["action"] as Record<string, unknown> | undefined)?.["from"] === "trash") s.players.p1.trashCards.push(helper.cardId)
                 }
             }
             // 手札から召喚する効果は、系統指定が無くても手札に候補が無いと何も起きない
@@ -518,6 +520,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // firstSummonOfTurn（そのターンの最初の召喚のときだけ。BS31-091-1）は、その引数を立てて発火する
             const firstSummonInfo = entry["firstSummonOfTurn"] === true ? { firstSummonOfTurn: true } : undefined
             const fromHandInfo = entry["fromHandOnly"] === true ? { fromHand: true } : undefined
+            const summonedFromInfo = entry["summonedFrom"] !== undefined ? { summonedFrom: entry["summonedFrom"] as never } : undefined
             let vanishInfo: { vanishEvent: string } | undefined
             if (event === "anySpiritVanished" || event === "opponentSpiritVanished") {
                 fireSubject.inst.waiting = { kind: "vanish", event: "part197-vanish", levelAtVanish: 1 }
@@ -600,7 +603,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const causeInfo5 = soulPlacedInfo ? { ...causeInfo4, ...soulPlacedInfo } : causeInfo4
                 const causeInfo6 = millInfo ? { ...causeInfo5, ...millInfo } : causeInfo5
                 const causeInfo7 = firstSummonInfo ? { ...causeInfo6, ...firstSummonInfo } : causeInfo6
-                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}) }
+                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}) }
                 if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                     const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }
