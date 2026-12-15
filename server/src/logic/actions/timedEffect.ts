@@ -386,7 +386,10 @@ function placeLastBuffed(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
 }
 
 // target:"lastTargets"：直前の効果が実際に対象にした個体それぞれに置く（「この効果で回復したスピリットは〜」）。
-// all と違ってルールにしないので、後から場に出たスピリットには効かない。filter はいま判定する
+// all と違ってルールにしないので、後から場に出たスピリットには効かない。filter はいま判定する。
+// ただし種別（kinds）は直前の指定で既に確定しているので、filter に kinds が無ければ種別で弾かない
+// （matchesTarget の既定 ["spirit"] をそのまま使うと、designate でアルティメットを指定した
+// BS33-078 光翼之太刀などがここで落ちる。#1264）
 function placeLastTargets(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
     const { state, owner, self, sourceName } = ctx
     // duration:"battle" はバトル外では記録を置かない（placeLevel の target:"self" と同じ扱い。BS28-083：
@@ -396,7 +399,7 @@ function placeLastTargets(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
         return
     }
     const { lastTarget: _lt, ...rest } = action.filter ?? {}
-    const filter = rest as unknown as ResolvedTargetFilter
+    const filter = { kinds: ["spirit", "ultimate"] as const, ...rest } as unknown as ResolvedTargetFilter
     let n = 0
     for (const id of lastTargetsOf(state)) {
         const found = findSpiritAny(state, id)
