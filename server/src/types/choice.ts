@@ -65,7 +65,9 @@ export type DeclaredBurst = {
     cardId: string
     event: FieldEvent // 一致したバースト効果の event
     fromHand?: true // 【Uハンド】で手札から発動した宣言。適用・後始末はスロットを見ない
-    fromTrash?: true // 相手によって破棄されたセット中のバーストの宣言（BS28）。カードは既にトラッシュにあるので、適用・後始末はスロットを見ない
+    fromTrash?: true // 破棄されたセット中のバーストの宣言（BS28・BS34-054-3）。カードは既にトラッシュにあるので、適用・後始末はスロットを見ない
+    cardOwnerPid?: PlayerId // 発動者（pid）とカードの持ち主が異なる場合の持ち主（BS34-054-3）。省略時は pid
+    stayInTrash?: true // 発動したカードをトラッシュから移動させない（自己移動・thenPay・手札戻しを抑止。Q5714・Q5716・Q5717）
     targetInstanceId?: string
     destroyedCardId?: string // destroyedAsTarget：破壊されたスピリットの cardId（トラッシュには cardId でしか残らない）
     destroyedCardIds?: string[] // destroyedAsTarget で同時に2体以上破壊されたとき、その全員の cardId（戻す1枚は持ち主が選ぶ。SD23_PLAN 013-1）
@@ -720,7 +722,7 @@ export type ResumeFrame =
           byOpponentEffect: boolean // 同上（byOpponentEffectOnly）。相手によって破壊された（効果 or バトル敗北）か。BS12-005星角獣ユニゴーント
           sourceInstanceId?: string // 同上。その効果を発揮したスピリットのインスタンスID（DestroyContext.sourceInstanceId）
       }
-    | { kind: "burstFinish"; stage: "finish" | "settle" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; thenPay?: "main" | "flash"; toHand?: true; handUse?: true; fromHand?: true; fromTrash?: true; conditionFailed?: true; drawBaseline?: number; burstEffectId?: string; before: string[]; trashBefore?: string[]; trashReturnOnly?: true } // trashBefore＝発動開始時点の持ち主のトラッシュ（trashReturnOnOwnBurstActivated 用。BSC15-003）。trashReturnOnly＝場の『自分のバースト発動後』誘発の選択待ちで後回しにしたトラッシュ戻しだけを行う再開
+    | { kind: "burstFinish"; stage: "finish" | "settle" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; thenPay?: "main" | "flash"; toHand?: true; handUse?: true; fromHand?: true; fromTrash?: true; cardOwnerPid?: PlayerId; stayInTrash?: true; conditionFailed?: true; drawBaseline?: number; burstEffectId?: string; before: string[]; trashBefore?: string[]; trashReturnOnly?: true } // trashBefore＝発動開始時点の持ち主のトラッシュ（trashReturnOnOwnBurstActivated 用。BSC15-003）。trashReturnOnly＝場の『自分のバースト発動後』誘発の選択待ちで後回しにしたトラッシュ戻しだけを行う再開
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"

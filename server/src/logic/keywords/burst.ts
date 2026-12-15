@@ -11,6 +11,7 @@ import { withEffectTax } from "../effectTax"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { announceBurstMagicEffect } from "./burstMagicEffect"
 import { applyKidoTargetAll } from "./kidoTargetAll"
+import { stripBurstSelfMove } from "./opponentDiscardedBurst"
 import { emitEvent, hasBurstMagicFreeEffect, resolveAction } from "../EffectModules"
 import { anyWaiting } from "../../../../shared/rules/waiting"
 import type { BurstEvent, CardInstance, CardType, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
@@ -93,7 +94,7 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
         } else {
             drawn = frame.drawBaseline !== undefined ? (state.drawCount?.[frame.pid] ?? 0) - frame.drawBaseline : undefined
         }
-        if (!taxUnpaid) tryBurstThenPay(state, frame.pid, frame.cardId, frame.thenPay, frame.handUse, drawn)
+        if (!taxUnpaid && !frame.stayInTrash) tryBurstThenPay(state, frame.pid, frame.cardId, frame.thenPay, frame.handUse, drawn)
         if (state.winner) return
         if (state.pendingChoice) {
             pushResumeFrames(state, [{ ...frame, stage: "settle" }])
@@ -103,7 +104,7 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
     // handUse（手札からの発揮）はバーストエリアを経由せず、発動でもないので後始末と「バースト発動後」の誘発を飛ばす
     if (frame.handUse) return
     if (frame.stage !== "notify") {
-        finishBurstActivation(state, frame.pid, frame.cardId, frame.actionType, { ...(frame.toHand ? { toHand: true as const } : {}), ...(frame.fromHand ? { fromHand: true as const } : {}), ...(frame.fromTrash ? { fromTrash: true as const } : {}), ...(frame.conditionFailed ? { conditionFailed: true as const } : {}) })
+        finishBurstActivation(state, frame.pid, frame.cardId, frame.actionType, { ...(frame.toHand ? { toHand: true as const } : {}), ...(frame.fromHand ? { fromHand: true as const } : {}), ...(frame.fromTrash ? { fromTrash: true as const } : {}), ...(frame.stayInTrash ? { stayInTrash: true as const } : {}), ...(frame.conditionFailed ? { conditionFailed: true as const } : {}) })
     }
     fireOwnBurstActivated(state, frame.pid, new Set(frame.before), frame.cardId, frame.trashBefore)
 }
@@ -117,8 +118,10 @@ export function finishBurstActivation(
     pid: PlayerId,
     cardId: string,
     actionType: EffectAction["type"],
-    opts?: { toHand?: true; fromHand?: true; fromTrash?: true; conditionFailed?: true }, // returnSelfToHandAfter（docs/design/BURST.md）：既定の行き先（トラッシュ）を上書きして手札へ戻す（BS14-X02）。conditionFailed＝【Uハンド】で発動したバーストの条件が適用の時点で満たされなかった（Q902）：元の状態（手札）に戻す
+    opts?: { toHand?: true; fromHand?: true; fromTrash?: true; stayInTrash?: true; conditionFailed?: true }, // returnSelfToHandAfter（docs/design/BURST.md）：既定の行き先（トラッシュ）を上書きして手札へ戻す（BS14-X02）。conditionFailed＝【Uハンド】で発動したバーストの条件が適用の時点で満たされなかった（Q902）：元の状態（手札）に戻す
 ): void {
+    // トラッシュから移動しない発動（BS34-054-3・Q5714・Q5717）：カードは持ち主のトラッシュに残したまま動かさない
+    if (opts?.stayInTrash) return
     const player = state.players[pid]
     if (opts?.fromHand || opts?.fromTrash) {
         // 【Uハンド】：宣言の時点で手札から抜いているので、スロットには触れない。
@@ -528,6 +531,7 @@ function burstRecord(
     } | undefined,
     fromHand?: true,
     fromTrash?: true,
+    extra?: { cardOwnerPid?: PlayerId; stayInTrash?: true },
 ): DeclaredBurst {
     // destroyedAsTarget：破壊された個体はもう場に無く、トラッシュには cardId でしか残らないので、
     // instanceId ではなく **cardId** を渡す（受け手は recoverMagicFromTrash の onlyBurstDestroyedCard）
@@ -544,6 +548,8 @@ function burstRecord(
         event: effect.event,
         ...(fromHand ? { fromHand: true as const } : {}),
         ...(fromTrash ? { fromTrash: true as const } : {}),
+        ...(extra?.cardOwnerPid !== undefined ? { cardOwnerPid: extra.cardOwnerPid } : {}),
+        ...(extra?.stayInTrash ? { stayInTrash: true as const } : {}),
         ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
         ...(destroyedCardId !== undefined ? { destroyedCardId } : {}),
         ...(effect.destroyedAsTarget && eventInfo?.destroyedCardIds !== undefined ? { destroyedCardIds: eventInfo.destroyedCardIds } : {}),
@@ -797,13 +803,13 @@ export function fireBurstsForCheck(state: GameState, check: EventBurstCheck): vo
 // 宣言だけして、適用は applyDeclaredBursts が「以降に解決する効果が無くなってから」行う（Q473・Q474・Q5062）。
 // カードは既にトラッシュにあるので、宣言レコードには fromTrash を付け、スロットは見ない。
 // 戻り値 false＝宣言しなかった（バースト効果が無い／宣言済み／発動できない／無効にされた）
-export function declareDiscardedBurst(state: GameState, holderPid: PlayerId, cardId: string): boolean {
+export function declareDiscardedBurst(state: GameState, holderPid: PlayerId, cardId: string, opts?: { cardOwnerPid?: PlayerId; stayInTrash?: true }): boolean {
     const effect = getCard(cardId).effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
     if (!effect) return false
     // 宣言済みで適用を待っているバーストは宣言し直さない（カード自身の経路と 040 の経路が重なっても発動は1回）
     if ((state.declaredBursts ?? []).some((d) => d.pid === holderPid && d.cardId === cardId)) return false
     if (burstActivationBlocked(state, holderPid, cardId, effect.event)) return false
-    const record = burstRecord(state, holderPid, cardId, effect, effect.event, undefined, undefined, undefined, undefined, undefined, true)
+    const record = burstRecord(state, holderPid, cardId, effect, effect.event, undefined, undefined, undefined, undefined, undefined, true, opts)
     noteCoverage(effect, "burst")
     // 発動（宣言）は常に任意。実対戦では確認を出し、非対話（テスト）では自動で宣言する
     if (state.interactiveTargets) {
@@ -874,6 +880,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     // 宣言の後でバーストエリアを離れた（破棄されたなど）。【Uハンド】は宣言の時点で手札から抜いたカードなので、スロットを見ない。
     // fromTrash（破棄されたバーストの宣言）も、カードは宣言の時点で既にトラッシュにあるのでスロットを見ない
     if (!d.fromHand && !d.fromTrash && state.players[d.pid].burst !== d.cardId) return
+    if (d.fromTrash && d.cardOwnerPid !== undefined && !state.players[d.cardOwnerPid].trashCards.includes(d.cardId)) return
     const card = getCard(d.cardId)
     const effect = card.effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst" && e.event === d.event)
     if (!effect) return
@@ -899,7 +906,8 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
                 ? { ...baseAction, actions: [...baseAction.actions, { type: "draw", count: 1 }] }
                 : { type: "sequence", actions: [baseAction, { type: "draw", count: 1 }] }
             : baseAction
-    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstActivatedVia(withBurstSummonSourceType(withBurstEventCount(d.destroyedCardIds ? withEventCards(burstAction, d.destroyedCardIds) : burstAction, d.eventCount), d.summonSourceType), undefined))
+    const effectiveBurstAction: EffectAction = d.stayInTrash ? stripBurstSelfMove(burstAction) : burstAction
+    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstActivatedVia(withBurstSummonSourceType(withBurstEventCount(d.destroyedCardIds ? withEventCards(effectiveBurstAction, d.destroyedCardIds) : effectiveBurstAction, d.eventCount), d.summonSourceType), undefined))
     const before = fieldInstanceIdsOf(state, d.pid)
     const trashBefore = [...state.players[d.pid].trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算。
@@ -927,10 +935,12 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
         pid: d.pid,
         cardId: d.cardId,
         actionType: baseAction.type,
-        ...(effect.thenPay !== undefined && !blocked ? { thenPay: effect.thenPay } : {}),
-        ...(effect.returnSelfToHandAfter ? { toHand: true as const } : {}),
+        ...(effect.thenPay !== undefined && !blocked && !d.stayInTrash ? { thenPay: effect.thenPay } : {}),
+        ...(effect.returnSelfToHandAfter && !d.stayInTrash ? { toHand: true as const } : {}),
         ...(d.fromHand ? { fromHand: true as const } : {}),
         ...(d.fromTrash ? { fromTrash: true as const } : {}),
+        ...(d.cardOwnerPid !== undefined ? { cardOwnerPid: d.cardOwnerPid } : {}),
+        ...(d.stayInTrash ? { stayInTrash: true as const } : {}),
         ...(d.fromHand && conditionFailed ? { conditionFailed: true as const } : {}),
         drawBaseline,
         ...(burstEffectId !== undefined ? { burstEffectId } : {}),

@@ -84,6 +84,7 @@ export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: Car
         }
     }
     // アタック宣言の時点で付与される予約（BS27-059-3）はアタック時効果より前に反映する（2026-12-04 ユーザー確認）
+    delete inst.burstsDiscardedBySelf
     consumeNextAttackTimedEffects(state, pid, inst)
     const checks: EventBurstCheck[] = []
     const items = collectAttackTriggers(state, pid, inst, directed, checks, exhausted)
