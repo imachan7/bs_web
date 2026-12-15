@@ -536,6 +536,13 @@ export function fireFieldEventTriggers(
                 const killer = findInstanceAnywhere(state, eventInfo.killerInstanceId)
                 if (killer === undefined || !matchesTarget(state, pid, killer, effect.killerFilter)) continue
             }
+            if (effect.killerIsSelf) {
+                if (selfOverride === undefined || isVanishWaiting(selfOverride.inst)) continue
+                if (eventInfo?.killerPid !== pid || eventInfo.killerInstanceId === undefined) continue
+                const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const ownKillerIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
+                if (!ownKillerIds.has(eventInfo.killerInstanceId)) continue
+            }
             if (effect.vanishedBy === "ownerAction" && eventInfo?.ownerAction !== true) continue
             // 下のカード1枚につき繰り返す効果は、下のカードが無い消滅では出さない（repeatTimes の既定は1回）
             if (event === "anySpiritVanished" && effect.repeatPerCount && !eventCount) continue

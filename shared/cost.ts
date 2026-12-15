@@ -5,7 +5,7 @@ import { noteCoverage } from "./coverage"
 // 軽減シンボル・コスト修正・マジック使用制約・無償化の判定を一本化する。
 // クライアントは「軽減後のコスト表示」と「使用可能ハイライト」にこれを使うため、
 // サーバーと実装がズレると『使えるのに使えないように見える』表示バグになる（旧 renderer のミラーで実在した）。
-import type { CardData, CardType, Color, Keyword, PaySource, PlayerId, SoulCoreLocation, SymbolMark } from "../server/src/type"
+import type { CardData, CardType, Color, EffectCounter, Keyword, PaySource, PlayerId, SoulCoreLocation, SymbolMark } from "../server/src/type"
 import type { EffectDef } from "../server/src/types/effectDef"
 import type { CardPick } from "../server/src/types/effectAction"
 import type { Board } from "./board"
@@ -39,6 +39,19 @@ function costModSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, 
     return costModSum(board, usingPid, cardData, false, true, "hand", isMagicUse, effectSummon)
 }
 
+function countCostModCounter(board: Board, pid: PlayerId, counter: EffectCounter): number {
+    if (counter === "opponentFieldColors") return opponentFieldColorCount(board, pid)
+    if (typeof counter === "object") {
+        if ("ownFamily" in counter) {
+            return board.players[pid].field.spirits.filter((s) => matchesFamilyFilter(board, pid, s, counter.ownFamily)).length
+        }
+        if ("ownNameIncludes" in counter) {
+            return board.players[pid].field.spirits.filter((s) => cardNameContains(s, counter.ownNameIncludes)).length
+        }
+    }
+    return 0
+}
+
 function costModSum(
     board: Board,
     usingPid: PlayerId,
@@ -54,6 +67,54 @@ function costModSum(
     const useType: CardType = isMagicUse ? "magic" : cardData.type
     const matchesType = (types: readonly CardType[]): boolean =>
         types.includes(useType) || (!surchargeOnly && types.includes("magic") && isMagicCard(cardData, "hand", board, usingPid))
+    const evalAdditive = (pid: PlayerId, effect: Extract<EffectDef, { kind: "costMod"; mode?: undefined }>): number => {
+        if ((effect.asSurcharge === true) !== surchargeOnly) return 0
+        if (effect.fromHandOnly === true && zone !== "hand") return 0
+        if (effect.colorFilter !== undefined && !cardHasColor(cardData, effect.colorFilter)) return 0
+        if (effect.colorExclude !== undefined && cardHasColor(cardData, effect.colorExclude)) return 0
+        if (effect.familyFilter !== undefined) {
+            const wanted = Array.isArray(effect.familyFilter) ? effect.familyFilter : [effect.familyFilter]
+            if (!wanted.some((f) => cardData.family.includes(f))) return 0
+        }
+        if (effect.effectSummonOnly === true && !effectSummon) return 0
+        if (effect.cardType !== undefined && !matchesType([effect.cardType])) return 0
+        if (effect.cardTypes !== undefined && !matchesType(effect.cardTypes)) return 0
+        if (effect.costIn !== undefined && !effect.costIn.includes(cardData.cost)) return 0
+        // side:"opponent"：発生源の持ち主（pid）から見て相手（usingPid !== pid）のカードのみ
+        if (effect.side === "opponent" && usingPid === pid) return 0
+        if (effect.side === "own" && usingPid !== pid) return 0
+        if (effect.cardName !== undefined && cardData.name !== effect.cardName) return 0
+        if (effect.keywordFilter !== undefined && !hasKeyword(cardData.cardId, effect.keywordFilter)) return 0
+        if (effect.phaseTurn) {
+            if (board.phase !== effect.phaseTurn.phase) return 0
+            if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) return 0
+            if (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer) return 0
+        }
+        // turn（ステップ不問。BS15-068要塞都市ナウマンシティーLv2：見出しが『相手のターン』のみ）
+        if (effect.turn === "own" && pid !== board.turnPlayer) return 0
+        if (effect.turn === "opponent" && pid === board.turnPlayer) return 0
+        if (effect.condition) {
+            if ("ownFamilyCountAtLeast" in effect.condition) {
+                // 魔力満ちる泉：発生源の持ち主のフィールドに指定系統のスピリットがcount体以上のときのみ
+                const { family, count } = effect.condition.ownFamilyCountAtLeast
+                const owned = board.players[pid].field.spirits.filter((s) =>
+                    matchesFamilyFilter(board, pid, s, family),
+                ).length
+                if (owned < count) return 0
+            } else if ("opponentFieldColorsAtLeast" in effect.condition) {
+                // BS15共通器：虚神。発生源の持ち主から見た相手フィールドの色の種類数がこれ以上のときのみ
+                if (opponentFieldColorCount(board, pid) < effect.condition.opponentFieldColorsAtLeast) return 0
+            }
+        }
+        // beforeReduction が今回集計したい枝と一致するものだけを合計する（省略時=false は従来どおり後で足す枝）
+        if ((effect.beforeReduction === true) !== beforeReduction) return 0
+        const amt =
+            effect.amountCounter === undefined
+                ? effect.amount
+                : effect.amount * countCostModCounter(board, pid, effect.amountCounter)
+        noteCoverage(effect, "costMod")
+        return amt
+    }
     let total = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = board.players[pid]
@@ -62,56 +123,17 @@ function costModSum(
             const sourceLevel = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "costMod") continue
-                // mode:"set"（コスト置換。BS05パントマイスター／ゴッドスピード）はcostSetOverride側が
-                // 別途処理するため、加算合計のこちらでは読み飛ばす（二重適用を防ぐ）
-                if (effect.mode === "set") continue
-                if ((effect.asSurcharge === true) !== surchargeOnly) continue
-                if (effect.fromHandOnly === true && zone !== "hand") continue
+                // mode:"set"（コスト置換）はcostSetOverride側、scope:"self" は手札の自身側が別途処理する
+                if (effect.mode === "set" || effect.scope === "self") continue
                 if (!entryActive(board, pid, source, effect, sourceLevel)) continue
-                if (effect.colorFilter !== undefined && !cardHasColor(cardData, effect.colorFilter)) continue
-                if (effect.colorExclude !== undefined && cardHasColor(cardData, effect.colorExclude)) continue
-                if (effect.effectSummonOnly === true && !effectSummon) continue
-                if (effect.cardType !== undefined && !matchesType([effect.cardType])) continue
-                if (effect.cardTypes !== undefined && !matchesType(effect.cardTypes)) continue
-                if (effect.costIn !== undefined && !effect.costIn.includes(cardData.cost)) continue
-                // side:"opponent"：発生源の持ち主（pid）から見て相手（usingPid !== pid）のカードのみ
-                if (effect.side === "opponent" && usingPid === pid) continue
-                if (effect.side === "own" && usingPid !== pid) continue
-                if (effect.cardName !== undefined && cardData.name !== effect.cardName) continue
-                if (effect.keywordFilter !== undefined && !hasKeyword(cardData.cardId, effect.keywordFilter)) continue
-                if (effect.phaseTurn) {
-                    if (board.phase !== effect.phaseTurn.phase) continue
-                    if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
-                    if (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer) continue
-                }
-                // turn（ステップ不問。BS15-068要塞都市ナウマンシティーLv2：見出しが『相手のターン』のみ）
-                if (effect.turn === "own" && pid !== board.turnPlayer) continue
-                if (effect.turn === "opponent" && pid === board.turnPlayer) continue
-                if (effect.condition) {
-                    if ("ownFamilyCountAtLeast" in effect.condition) {
-                        // 魔力満ちる泉：発生源の持ち主のフィールドに指定系統のスピリットがcount体以上のときのみ
-                        const { family, count } = effect.condition.ownFamilyCountAtLeast
-                        const owned = board.players[pid].field.spirits.filter((s) =>
-                            matchesFamilyFilter(board, pid, s, family),
-                        ).length
-                        if (owned < count) continue
-                    } else if ("opponentFieldColorsAtLeast" in effect.condition) {
-                        // BS15共通器：虚神。発生源の持ち主から見た相手フィールドの色の種類数がこれ以上のときのみ
-                        if (opponentFieldColorCount(board, pid) < effect.condition.opponentFieldColorsAtLeast) continue
-                    }
-                }
-                // beforeReduction が今回集計したい枝と一致するものだけを合計する（省略時=false は従来どおり後で足す枝）
-                if ((effect.beforeReduction === true) !== beforeReduction) continue
-                // amountCounter 指定時：amount × カウンタ値（当面 "opponentFieldColors" のみ対応。BS15共通器：虚神）
-                const amt =
-                    effect.amountCounter === undefined
-                        ? effect.amount
-                        : effect.amountCounter === "opponentFieldColors"
-                          ? effect.amount * opponentFieldColorCount(board, pid)
-                          : 0
-                noteCoverage(effect, "costMod")
-                total += amt
+                total += evalAdditive(pid, effect)
             }
+        }
+    }
+    if (zone === "hand") {
+        for (const effect of cardData.effects) {
+            if (effect.kind !== "costMod" || effect.mode === "set" || effect.scope !== "self") continue
+            total += evalAdditive(usingPid, effect)
         }
     }
     return total

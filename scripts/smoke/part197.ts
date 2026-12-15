@@ -28,12 +28,13 @@ interface CardRow {
     family?: string[]
     team?: string[]
     effects?: Record<string, unknown>[]
-    levels?: { cores: number; bp: number }[]
+    levels?: { level?: number; cores: number; bp: number }[]
     braveCondition?: { minCost?: number }
 }
 const CARDS = loadAllCards() as unknown as CardRow[]
-const coresFor = (c: CardRow, level: number): number => c.levels?.[level - 1]?.cores ?? 1
-const topLevel = (c: CardRow): number => c.levels?.length ?? 1
+const coresFor = (c: CardRow, level: number): number =>
+    (c.levels?.find((l) => l.level === level) ?? c.levels?.[level - 1])?.cores ?? 1
+const topLevel = (c: CardRow): number => c.levels?.[c.levels.length - 1]?.level ?? c.levels?.length ?? 1
 function activeLevel(c: CardRow, entry: Record<string, unknown>): number {
     const levels = entry["levels"] as number[] | null
     if (levels && levels.length > 0) return Math.max(...levels)
@@ -173,6 +174,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // subjectFilter.hasSoulCore（ソウルコアが置かれている自分のスピリットが〜）は主体の上にソウルコアを置く
             if (((entry["subjectFilter"] ?? {}) as Record<string, unknown>)["hasSoulCore"] === true) {
                 enableSoulCore(s)
+                subject.soulCoreOn = true
                 s.players[subjectPid].soulCore = { zone: "instance", instanceId: subject.instanceId }
             }
             // ライフを減らしておく（「ライフが5になるように置く」系は満タンだと何も起きない）
@@ -484,6 +486,9 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     const killerInst = put(s, "p1", killerCard, coresFor(killerCard, 1))
                     killerInfo = { killerPid: "p1", killerInstanceId: killerInst.instanceId }
                 }
+            }
+            if (entry["killerIsSelf"] === true && sourceInst) {
+                killerInfo = { killerPid: "p1", killerInstanceId: sourceInst.instanceId }
             }
             const paidSoulInfo = JSON.stringify(entry["action"] ?? {}).includes('"paidWithSoulCore":true') ? { paidWithSoulCore: true } : undefined
             // firstSummonOfTurn（そのターンの最初の召喚のときだけ。BS31-091-1）は、その引数を立てて発火する
