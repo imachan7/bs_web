@@ -247,7 +247,7 @@ export function applyHandFreeSummon(
 
 // 自分の召喚をきっかけにした、手札の「召喚できる」すべて（1枚ずつ列に並ぶ。Q19150）。
 // summonedFamilies は when:"braveSummoned" のとき召喚されたブレイヴの系統（引数で運ぶ。#935 論点3）
-export function ownSummonedHandItems(state: GameState, pid: PlayerId, when: "ultimateSummoned" | "shoraiSummoned" | "braveSummoned", summonedFamilies?: string[]): CollectedTrigger[] {
+export function ownSummonedHandItems(state: GameState, pid: PlayerId, when: "ultimateSummoned" | "shoraiSummoned" | "braveSummoned" | "ownEffectSpiritOrBraveSummoned", summonedFamilies?: string[]): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     for (const cardId of state.players[pid].hand) {
         if (zoneSpiritEffectsDisabled(state, cardId)) continue

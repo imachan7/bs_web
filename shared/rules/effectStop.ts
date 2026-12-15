@@ -44,16 +44,17 @@ export function entryActive(
     // globalConstraint の condition はここ1か所で見る（読み側ごとに見ていたため、見ない型では条件が素通りしていた。2026-11-18）。
     // ほかの kind の condition は型が別（誘発の条件など）なので見ない
     if (effect.kind === "globalConstraint" && effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition as AuraCondition, source)) return false
-    // condition の { selfHasSoulCore: true } は kind を問わずここで読む（F1。条件欄の無い継続の器にも
+    // condition の { selfHasSoulCore } は kind を問わずここで読む（F1・F26。条件欄の無い継続の器にも
     // 同じ形で書けるようにし、後の単位は自分の kind の型に欄を足すだけでよい。誘発・起動の同名条件は
     // 各読み側でも見るが、同じ判定の二重確認になるだけ）
     if (
         effect.condition !== null &&
         typeof effect.condition === "object" &&
-        "selfHasSoulCore" in effect.condition &&
-        !selfHasSoulCore(board, source) &&
-        !((source.waiting?.kind === "destroy" || source.waiting?.kind === "vanish") && source.waiting.soulCoreAtLeave === true)
-    ) return false
+        "selfHasSoulCore" in effect.condition
+    ) {
+        const has = selfHasSoulCore(board, source) || ((source.waiting?.kind === "destroy" || source.waiting?.kind === "vanish") && source.waiting.soulCoreAtLeave === true)
+        if (has !== effect.condition.selfHasSoulCore) return false
+    }
     // condition の { soulCoreIn } も同じ形でここで読む（F5。継続の器 levelCostMod に条件欄を足すだけで
     // 済むようにする。誘発・起動・globalConstraint の同名条件は各読み側でも見るが二重確認になるだけ）
     if (effect.condition !== null && typeof effect.condition === "object" && "soulCoreIn" in effect.condition) {

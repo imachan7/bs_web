@@ -327,6 +327,10 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         const families = getAllFamilies().filter((f) => spiritHasFamily(state, pid, inst, f))
         items.push(...ownSummonedHandItems(state, pid, "braveSummoned", families))
     }
+    // 自分の効果でスピリット/ブレイヴが召喚されたとき（手札からの通常の召喚だけ除く。F25・BS34-044-1）
+    if (!state.winner && isOnFieldAnyZone(player, inst.instanceId) && (getCard(inst.cardId).type === "spirit" || getCard(inst.cardId).type === "brave") && !(inst.summonedFrom === "hand" && inst.summonedBy === "summon")) {
+        items.push(...ownSummonedHandItems(state, pid, "ownEffectSpiritOrBraveSummoned"))
+    }
     if (holdId !== undefined) holdDerived(state, holdId, items)
     else resolveInOrder(state, [...items, ...takeCostItems(state)], {
         skip: (i) => i.skip?.() === true,

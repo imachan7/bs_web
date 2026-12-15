@@ -1,0 +1,617 @@
+[
+  {
+    "cardId": "BS34-040",
+    "name": "戦国姫 珠希",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "戦姫",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n自分のスピリットすべてのコアの数は、相手によってLv1コストより少なくならない。\nLv2･Lv3『このスピリットのバトル時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、ボイドからコア1個をこのスピリット以外の系統：「戦姫」を持つ自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS34-040-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "coreFloorByCost",
+          "floor": 1,
+          "ownOnly": true,
+          "byOpponentOnly": true
+        }
+      },
+      {
+        "id": "BS34-040-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "count": 1,
+            "filter": {
+              "family": [
+                "戦姫"
+              ],
+              "excludeSelf": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-041",
+    "name": "側近衆ワンコマ吽",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "妖戒",
+      "戯狩"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2\nカード名に「戦国六武将」と入っている自分のアルティメットカードすべては、召喚コストに[ソウルコア]を使用することで、召喚条件を無視する。\nLv2『このスピリットのアタック時』\n自分の[戦国六武将バケルカッツェ]がいるとき、自分のライフのコア1個をこのスピリットに置くことで、このターンの間、このスピリットはブロックされない。\nこの効果で自分のバーストは発動できない。",
+    "effects": [
+      {
+        "id": "BS34-041-e1",
+        "kind": "summonConditionIgnore",
+        "levels": [
+          1,
+          2
+        ],
+        "nameIncludes": "戦国六武将",
+        "requiresSoulCorePayment": true
+      },
+      {
+        "id": "BS34-041-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "ownSpiritMatches": {
+            "kinds": [
+              "ultimate"
+            ],
+            "nameIs": "戦国六武将バケルカッツェ"
+          }
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "placeCores",
+            "from": "life",
+            "to": "self",
+            "count": 1,
+            "noOwnBurst": true
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "unblockable"
+              }
+            ],
+            "duration": "turn",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-042",
+    "name": "ギュウキ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "white",
+      "white"
+    ],
+    "family": [
+      "妖戒",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "このスピリットカードは、マジックカードとしても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\nこのターンの間、相手のスピリット1体をBP-3000する。\nこの効果でBP0になったスピリットを破壊する。\nLv1･Lv2\nこのスピリットの色とシンボルは白としても扱う。",
+    "effects": [
+      {
+        "id": "BS34-042-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "BS34-042-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS34-042-e3",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "white"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-044",
+    "name": "ドンぬらりひょん",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "家臣",
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、自分の効果でスピリット/ブレイヴが召喚されたとき、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3\n系統：「妖戒」を持つ自分のスピリットすべては、相手の効果で破壊されたとき、疲労状態でフィールドに残ることができる。\nこのスピリットに[ソウルコア]が置かれているとき、かわりに、回復状態でフィールドに残ることができる。",
+    "effects": [
+      {
+        "id": "BS34-044-e1",
+        "kind": "freeSummonFromHandOnOwnSummoned",
+        "when": "ownEffectSpiritOrBraveSummoned",
+        "levels": null
+      },
+      {
+        "id": "BS34-044-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "family": "妖戒"
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "condition": {
+          "selfHasSoulCore": false
+        },
+        "revived": {
+          "rested": true
+        },
+        "optional": true
+      },
+      {
+        "id": "BS34-044-e3",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "family": "妖戒"
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "revived": {
+          "rested": false
+        },
+        "optional": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-045",
+    "name": "のっぺらガール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "家臣",
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "このスピリットカードは、マジックカードとしても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\nこのターンの間、スピリット/アルティメット1体は効果すべてを失い、新たに得ることもない。",
+    "effects": [
+      {
+        "id": "BS34-045-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "BS34-045-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "effectsDisabled"
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-046",
+    "name": "戦国姫 綺羅＆沙羅",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "戦姫",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から5枚オープンできる。その中のカード名の異なる系統：「戦姫」/「楽族」を持つスピリットカード1枚ずつを手札に加える。\n残ったカードは破棄する。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット/アルティメット1体をBP-5000する。\nこの効果でBP0になったスピリット/アルティメットを破壊する。\nこの効果発揮後、このスピリットの[ソウルコア]を自分のトラッシュに置くことで、この効果をもう1度だけ発揮する。",
+    "effects": [
+      {
+        "id": "BS34-046-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 5
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "family": [
+                  "戦姫",
+                  "楽族"
+                ],
+                "distinctNames": true
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS34-046-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "pay",
+              "thenLevels": [
+                2,
+                3
+              ],
+              "cost": {
+                "type": "moveSoulCore",
+                "from": "self",
+                "to": "trash"
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "bpMinus",
+                    "amount": 5000,
+                    "count": 1,
+                    "onlyRecordNewlyZero": true,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "destroy",
+                    "count": 1,
+                    "all": true,
+                    "filter": {
+                      "lastTarget": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-048",
+    "name": "大ダラボッチ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  }
+]

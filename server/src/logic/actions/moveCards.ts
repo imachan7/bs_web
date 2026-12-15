@@ -492,7 +492,8 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             (action.dest !== "summon" || (action.pay !== "cost" ? canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true) : affordable(state, pid, action, zone[j]!, viaSoryo(action)))) &&
             (!(action.dest === "cast" && action.pay === "cost") || affordable(state, pid, action, zone[j]!)) &&
             // F1：既に送ったカードと合わせて色の割り当てが存在する候補だけ（担当は保存しない）
-            (action.pick?.distinctColors !== true || distinctColorsAssignable([...done, zone[j]!])),
+            (action.pick?.distinctColors !== true || distinctColorsAssignable([...done, zone[j]!])) &&
+            (action.pick?.distinctNames !== true || !done.some((id) => getCard(id).name === getCard(zone[j]!).name)),
     )
     if ((action.count !== "all" && action.count !== undefined && action.count <= 0) || choosable.length === 0) {
         end()
@@ -661,7 +662,16 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         return
     }
     if (action.count === "all") {
-        const ids = cands.map((i) => zone.cardIds[i]!)
+        let ids = cands.map((i) => zone.cardIds[i]!)
+        if (action.pick?.distinctNames === true) {
+            const seen = new Set<string>()
+            ids = ids.filter((id) => {
+                const name = getCard(id).name
+                if (seen.has(name)) return false
+                seen.add(name)
+                return true
+            })
+        }
         // askAll（BS28-034）：召喚できる候補が1枚以上あるときだけ、まとめて召喚する前に1回聞く。
         // 断れば1体も召喚せず、カードは公開ゾーンに残って次の「残りすべてを破棄」の対象になる。非対話は全召喚
         if (action.askAll === true && state.interactiveTargets && ids.length > 0) {
@@ -940,7 +950,8 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             (j) =>
                 !exclude.includes(j) &&
                 sameNameOk(exclude, j) &&
-                (action.pick?.distinctColors !== true || distinctColorsAssignable([...exclude, j].map((k) => zone[k]!))),
+                (action.pick?.distinctColors !== true || distinctColorsAssignable([...exclude, j].map((k) => zone[k]!))) &&
+                (action.pick?.distinctNames !== true || !exclude.some((k) => getCard(zone[k]!).name === getCard(zone[j]!).name)),
         )
     // 召喚・配置・使用と、手札の破棄（旧 discardSelfChoose：選んだ1枚をその場で捨ててから次を聞く）は1枚ずつ送る
     if (action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast" || action.dest === "exMark" || (action.from === "hand" && action.dest === "trash")) {
@@ -949,7 +960,8 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     }
 
     // all：候補すべて。選び終わるまでゾーンは変わらないので毎回同じ値になる
-    const count = action.count === "all" ? choosable([]).length : (action.count ?? 1)
+    const allCount = action.pick?.distinctNames === true ? new Set(choosable([]).map((j) => getCard(zone[j]!).name)).size : choosable([]).length
+    const count = action.count === "all" ? allCount : (action.count ?? 1)
     const finish = (inOrder: number[]): void => {
         const order = action.exact && inOrder.length < count ? [] : inOrder
         if (order.length === 0) {
@@ -1114,6 +1126,15 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         for (const j of candidates.reverse()) {
             if (taken.length >= count) break
             if (distinctColorsAssignable(taken.map((k) => zone[k]!).concat(zone[j]!))) taken.push(j)
+        }
+        finish(taken)
+        return
+    }
+    if (action.pick?.distinctNames === true) {
+        const taken: number[] = [...picked]
+        for (const j of candidates.reverse()) {
+            if (taken.length >= count) break
+            if (!taken.some((k) => getCard(zone[k]!).name === getCard(zone[j]!).name)) taken.push(j)
         }
         finish(taken)
         return
