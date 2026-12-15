@@ -175,6 +175,7 @@ export type EffectDefTrigger =
               | { soulCoreIn: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } // [ソウルコア]の居場所（部品 E）
               | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } // 直近の《継召》で除外したカードを数える
               | { summonedBy: string } // CardInstance.summonedBy と突合
+              | { ownFieldOnlyColor: Color; spiritsOnly?: true } // 自分のフィールドが指定色1色だけ
       }
     | {
           id: string
