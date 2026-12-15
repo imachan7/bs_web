@@ -159,6 +159,27 @@ export function decksInEraRange<T extends { eraIndex: number | null }>(candidate
     return candidates.filter((c) => eraInRange(c.eraIndex, range))
 }
 
+// ランダム対戦の抽選範囲の指定（#1285）。
+// 編ごとの範囲指定とは別に、「選択したデッキだけを相手にする」が ON のときは
+// 選択集合だけが候補（構築済みやネタデッキは環境区分と関係ないため、編区分とは分ける）。
+// OFF のときは編範囲が候補
+export interface RandomScopeSettings {
+    selectedOnly: boolean
+    selectedValues: readonly string[]
+}
+
+export function randomCandidates<T extends { value: string; eraIndex: number | null }>(
+    candidates: readonly T[],
+    range: EraRange,
+    scope: RandomScopeSettings,
+): T[] {
+    if (scope.selectedOnly) {
+        const selected = new Set(scope.selectedValues)
+        return candidates.filter((c) => selected.has(c.value))
+    }
+    return decksInEraRange(candidates, range)
+}
+
 // 範囲内の候補から1件選ぶ。候補が2件以上あれば現在のデッキを避ける。候補0件は null
 export function pickRandomDeck<T extends { value: string; eraIndex: number | null }>(
     candidates: readonly T[],

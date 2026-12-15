@@ -1978,6 +1978,83 @@ const SCENES = [
       c.notes.push("AI対戦の開始ボタン2つ（範囲13択）OK")
     },
   },
+  // #1285：ランダム対戦の範囲指定（選択したデッキだけを相手にする／候補件数／保存）
+  {
+    id: "aiDeckRandomScope", name: "21v ランダム対戦の範囲指定（選択したデッキだけを相手にする・候補件数）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      const win = c.A.defaultView
+      win.sessionStorage.clear()
+      win.localStorage.clear()
+      // マイデッキ1つ（40枚）と、保存済みの範囲指定（選択デッキだけ ON、候補は自作＋SD02）を仕込む
+      win.localStorage.setItem("bsweb:decks", JSON.stringify([
+        { name: "範囲テスト", cards: { "BS01-001": 40 }, updatedAt: "2026-12-15T00:00:00.000Z" },
+      ]))
+      win.localStorage.setItem("bsweb:aiRandomScope", JSON.stringify({
+        selectedOnly: true, selectedValues: ["custom:範囲テスト", "sd02"], rangeValue: "all",
+      }))
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("トップ画面の読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 40 && !doc.getElementById("ai-deck-random-count")?.textContent; i++) await sleep(150)
+      const selectedOnly = doc.getElementById("ai-random-selected-only")
+      const range = doc.getElementById("ai-deck-random-range")
+      const count = doc.getElementById("ai-deck-random-count")
+      const pickBtn = doc.getElementById("ai-random-pick-btn")
+      if (!selectedOnly?.checked) throw new Error("保存した「選択したデッキだけ」が復元されていない")
+      if (count.textContent !== "候補 2件") throw new Error(`選択デッキだけの候補件数が2でない: ${count.textContent}`)
+      if (!range.disabled) throw new Error("選択デッキだけのときに編範囲セレクトが無効化されていない")
+      if (doc.getElementById("ai-random-exclude-starters") || doc.getElementById("ai-random-exclude-sd")) {
+        throw new Error("構築済み・SDの除外チェックが残っている")
+      }
+      if (!pickBtn.textContent.includes("2件選択中")) throw new Error(`選択件数表示が無い: ${pickBtn.textContent}`)
+      c.notes.push("保存復元・候補2件・編範囲の無効化 OK")
+      // 候補選択モーダル：選択中の2件に印が付き、クリックで切り替わる
+      pickBtn.click()
+      await sleep(400)
+      const marked = [...doc.querySelectorAll(".deck-case .deck-case-check")].filter(vis)
+      if (marked.length !== 2) throw new Error(`候補の印が2件でない: ${marked.length}`)
+      const sjCase = doc.querySelector('.deck-case[data-deck-value="sj13_robo"] .deck-case-select')
+      if (!sjCase) throw new Error("構築済み（SJ13）のケースが候補選択に出ていない")
+      sjCase.click()
+      await sleep(300)
+      if (!doc.querySelector(".dp-title")?.textContent.includes("3件選択中")) {
+        throw new Error(`クリックで候補が増えていない: ${doc.querySelector(".dp-title")?.textContent}`)
+      }
+      doc.querySelector(".dp-close")?.click()
+      await sleep(300)
+      if (count.textContent !== "候補 3件") throw new Error(`候補追加後の件数が3でない: ${count.textContent}`)
+      const saved = JSON.parse(win.localStorage.getItem("bsweb:aiRandomScope"))
+      if (!saved.selectedValues.includes("sj13_robo")) throw new Error("選択デッキが保存されていない")
+      c.notes.push("候補モーダルの印・追加・保存 OK")
+      // トグルを切ると編範囲（全区分）の候補に戻る
+      selectedOnly.click()
+      await sleep(200)
+      if (range.disabled) throw new Error("トグルOFFで編範囲セレクトが有効になっていない")
+      if (count.textContent === "候補 3件") throw new Error(`トグルOFFでも候補が選択集合のまま: ${count.textContent}`)
+      // トグルを有効にするとデッキ棚のウィンドウが出て、そこでチェックを付けられる
+      selectedOnly.click()
+      await sleep(400)
+      const backdrop = doc.getElementById("pc-deck-picker-backdrop")
+      if (!backdrop || backdrop.classList.contains("hidden")) {
+        throw new Error("トグルを有効にしてもデッキ棚のウィンドウが出ていない")
+      }
+      if (!doc.querySelector(".dp-title")?.textContent.includes("3件選択中")) {
+        throw new Error(`棚の選択件数が3でない: ${doc.querySelector(".dp-title")?.textContent}`)
+      }
+      doc.querySelector(".dp-close")?.click()
+      await sleep(300)
+      if (count.textContent !== "候補 3件") throw new Error(`再度有効化後の候補件数が3でない: ${count.textContent}`)
+      c.notes.push("トグルOFFで編範囲に戻る・有効化で棚が開く OK")
+      if (doc.defaultView.innerWidth < 900) doc.querySelector(".mode-ai")?.scrollIntoView()
+      await sleep(200)
+    },
+  },
   // #1277：魂交換ボタン（ソウルコア画像＋交換）と Lv 表示の色
   {
     id: "soulSwapLvColor", expectNoStateVfx: true, name: "21t 魂交換ボタンとLv表示の色",

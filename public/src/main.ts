@@ -970,7 +970,8 @@ async function init(): Promise<void> {
     byId("ai-random-start-btn").addEventListener("click", () => {
         const oppDeck = pickRandomAiDeckValue()
         if (!oppDeck) {
-            showToast("この範囲に選べるデッキがありません")
+            // 理由は欄の下の表示と揃える（#1285：未選択／範囲に候補なし等）
+            showToast(document.getElementById("ai-deck-random-note")?.textContent || "この範囲に選べるデッキがありません")
             return
         }
         startAiBattle(oppDeck, byId("ai-random-start-btn"))
