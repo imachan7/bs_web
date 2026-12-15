@@ -311,7 +311,8 @@ export function hasArmorAgainst(board: Board, inst: CardInstance, sourceColors: 
     return true
 }
 
-// 【重装甲】。装甲との差は**ブレイヴの効果も防ぐ**ことだけで、判定の形は hasArmorAgainst と同じ。
+// 【重装甲】。装甲との差は**ブレイヴの効果も防ぐ**ことだけ（アルティメットの効果はどちらも防げない。
+// 発生源種別の除外は呼び出し側＝resistance.ts の判定表が持つ）。判定の形は hasArmorAgainst と同じ。
 // ⚠️ 装甲とは別枠（KEYWORD_INCLUDES に入れない。2026-09-03 ユーザー確認。docs/design/BS12_PLAN.md §1）。
 // 一時付与の重装甲は BS12 に無いので tempKeywords は見ない（必要になったら足す）
 export function hasHeavyArmorAgainst(inst: CardInstance, sourceColors: Color[] | undefined, board?: Board): boolean {

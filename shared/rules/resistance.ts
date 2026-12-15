@@ -158,15 +158,18 @@ function boardResistanceAgainstOne(
     // 【装甲：色】の効果文は「指定された色の相手の**スピリット/ネクサス/マジック**の効果を受けない」で、
     // ブレイヴを列挙していない。これを防ぐのは【重装甲】（ブレイヴ登場後のキーワード。プールに入ったら実装する）。
     // なお**合体中**にブレイヴがホストへ付与している効果は、発生源が合体スピリット＝"spirit" で来るのでここで防がれる
-    // 【重装甲】は装甲より先に見る。**sourceType を問わない**＝ブレイヴの効果も防ぐのが装甲との差。
+    // 【重装甲】は装甲より先に見る。効果文は「相手の（指定色）の**スピリット/ブレイヴ/ネクサス/マジック**の
+    // 効果を受けない」で、ブレイヴの効果も防ぐのが装甲との差。ただし**アルティメットは列挙されておらず防げない**
+    // （アルティメットの効果も防ぐのは【超装甲】。Q841「【超装甲】は、【装甲】に加えてアルティメットの効果も
+    // 受けません」。#1266）。
     // ⚠️ armorDisabled（アーマーパージ＝「【装甲】を無いものとして扱う」）では**消えない**。
     // 重装甲は装甲と別枠と確定したため（BS12_PLAN.md §1 の1）、「装甲」を名指しする効果は届かない
     // 第3の耐性軸：相手のブレイヴの効果を受けない（kind:"braveImmuneGrant"。BS12初出）。
-    // 重装甲と同じく sourceType を問わず判定するが、実際に防ぐのは attempt.sourceType==="brave" のときだけ
+    // 実際に防ぐのは attempt.sourceType==="brave" のときだけ
     if (attempt.sourceType === "brave" && hasBraveImmuneAgainst(target, attempt.sourceColors, board)) {
         return { category: "braveImmune", label: "相手のブレイヴの効果を受けない状態" }
     }
-    if (hasHeavyArmorAgainst(target, attempt.sourceColors, board)) {
+    if (attempt.sourceType !== "ultimate" && hasHeavyArmorAgainst(target, attempt.sourceColors, board)) {
         return { category: "armor", label: `【${KEYWORDS.heavyArmor.label}】` }
     }
     // 【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ。ブレイヴの効果は
@@ -176,7 +179,7 @@ function boardResistanceAgainstOne(
     if (attempt.sourceType !== "brave" && hasSuperArmorAgainst(board, target, attempt.sourceColors)) {
         return { category: "armor", label: `【${KEYWORDS.superArmor.label}】` }
     }
-    // アルティメットの効果も【装甲】では防げない（ULTIMATE_PLAN B10・Q490・Q492。【重装甲】は上で防ぐ）
+    // アルティメットの効果も【装甲】では防げない（ULTIMATE_PLAN B10・Q490・Q492。【重装甲】も防げない＝上）
     if (!armorDisabled && attempt.sourceType !== "brave" && attempt.sourceType !== "ultimate" && hasArmorAgainst(board, target, attempt.sourceColors)) {
         return { category: "armor", label: `【${KEYWORDS.armor.label}】` }
     }
