@@ -1,7 +1,7 @@
 // 召喚を止める禁止の問い合わせ。召喚の制限は効果文に「通常の召喚」と書かれていなければ、効果による召喚にも効く
 // （2026-10-29 ユーザー確認。docs/design/EFFECT_GATE.md §4 PR 2a）。新しい禁止はここへ足す
 import { noteCoverage } from "../../../shared/coverage"
-import { onlyUsableDenial, effectSources, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
+import { onlyUsableDenial, effectSources, instIsVanilla, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { cantSummonByCostDenial } from "../../../shared/cost"
@@ -265,7 +265,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     if (a.from === "hand") {
         for (const { effect } of globalConstraintsOf(state, opp, "summonLimitByEffectForOpponent")) {
             if (isVanillaCard(card)) continue
-            if (mine.filter((s) => s.summonedTurn === state.turn && !isVanillaCard(getCard(s.cardId))).length >= effect.constraint.limit) {
+            if (mine.filter((s) => s.summonedTurn === state.turn && !instIsVanilla(s)).length >= effect.constraint.limit) {
                 return "効果により、効果の記述を持つスピリットはこのターンあと召喚できません"
             }
         }

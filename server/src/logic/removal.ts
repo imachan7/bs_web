@@ -37,7 +37,7 @@ import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
 import { matchesPick } from "./actions/revealAction"
 import { separateBravesOverLimit } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
-import { currentRecordScope, recordDestroyedCount, recordLeftCombined, recordLeftCost } from "./record"
+import { currentRecordScope, recordDestroyedCount, recordDestroyedSymbols, recordLeftCombined, recordLeftCost } from "./record"
 import { isOnceNameUsed } from "./oncePerTurn"
 import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed"
 import { destroyedBunshinGoesToHand, leavesNothingBehind } from "./keywords/bunshin"
@@ -750,19 +750,21 @@ export function commitOrDefer(state: GameState, ownerPid: PlayerId, inst: CardIn
 // バッチの確定中は「残す」の確認を立てない（deferKeeps）。1体目の確定で順番の質問が
 // 中断すると、2体目の確定が同じ handleAction 内で盤面を変えて中断ガードに触れるため。
 // 確認は全員の確定が終わってから1回だけ flush する（#869 §C の相打ち）。
-function flushDeferredCommits(state: GameState): number {
+function flushDeferredCommits(state: GameState): { count: number; symbols: number } {
     const group = state.destroyGroup
     const deferred = group?.deferred ?? []
     if (group) group.deferred = []
     let n = 0
+    let symbols = 0
     for (const d of deferred) {
         const inst = findBattler(state.players[d.pid], d.instanceId)
         if (!inst || !isTrashWaiting(inst)) continue
+        symbols += instanceSymbolCount(inst)
         commitPendingDestruction(state, d.pid, inst, true)
         n++
     }
     if (n > 0) flushBraveKeeps(state)
-    return n
+    return { count: n, symbols }
 }
 
 export function resumeDestroyCommit(
@@ -1143,6 +1145,7 @@ function startDestroyBatch(state: GameState, frame: DestroyBatchFrame): number {
     if (entries.some((e) => isDerived(e.inst))) {
         for (const e of entries) if (e.inst.waiting?.kind !== "return" && e.inst.waiting?.derived && state.destroyGroup?.pickMany) e.inst.waiting.derived.pickMany = state.destroyGroup.pickMany
         recordDestroyedCount(state, entries.length, state.destroyGroup?.recordScope)
+        recordDestroyedSymbols(state, entries.reduce((sum, e) => sum + instanceSymbolCount(e.inst), 0), state.destroyGroup?.recordScope)
         restoreDestroyGroup(state, frame.prevGroup)
         applyDestroyBatchAfter(state, frame.ownerPid, entries.length, frame.after)
         return entries.length
@@ -1185,7 +1188,7 @@ function finishDestroyBatch(state: GameState, frame: DestroyBatchFrame): number 
             return 0
         }
     }
-    const destroyed = finishDestroyGroup(state, frame.context, frame.settle === true)
+    const { count: destroyed, symbols } = finishDestroyGroup(state, frame.context, frame.settle === true)
     // 効果の出口の settleDerived での破壊確定：確定で継続効果が消えて合体条件・合体数上限が崩れたら、
     // 確定の直後・この後に続く誘発（破壊後バースト等）の前に分離する（#885・imachan7 回答 2026-12-09）。
     // 効果の出口の分離では付与元がまだ破壊待機で効果が残っているため分離できない。
@@ -1205,7 +1208,10 @@ function finishDestroyBatch(state: GameState, frame: DestroyBatchFrame): number 
         }
     }
     // 区切りの後の続きが読む数。再開スタックを経ても書き先を失わないよう frame で運ぶ（確定の直後＝後処理や続きより前）
-    if (frame.recordTo !== undefined) recordDestroyedCount(state, destroyed, frame.recordTo)
+    if (frame.recordTo !== undefined) {
+        recordDestroyedCount(state, destroyed, frame.recordTo)
+        recordDestroyedSymbols(state, symbols, frame.recordTo)
+    }
     restoreDestroyGroup(state, frame.prevGroup)
     // 後処理が選択待ちで止まったら、バーストは handleAction 末尾の fireQueuedDestroyBursts が解決後に拾う
     if (!state.winner) applyDestroyBatchAfter(state, frame.ownerPid, destroyed, frame.after)
@@ -1222,11 +1228,14 @@ export function resumeDestroyBatch(state: GameState, frame: DestroyBatchFrame): 
 }
 
 // 確定した体数を数え、「この効果で破壊した数」として記録する。context が無い破壊は確定数で代用
-function finishDestroyGroup(state: GameState, context?: DestroyContext, settle?: boolean): number {
+function finishDestroyGroup(state: GameState, context?: DestroyContext, settle?: boolean): { count: number; symbols: number } {
     const scope = state.destroyGroup?.recordScope
-    const n = flushDeferredCommits(state)
-    if (!settle) recordDestroyedCount(state, context ? (context.trashedCount ?? 0) : n, scope)
-    return n
+    const { count: n, symbols } = flushDeferredCommits(state)
+    if (!settle) {
+        recordDestroyedCount(state, context ? (context.trashedCount ?? 0) : n, scope)
+        recordDestroyedSymbols(state, symbols, scope)
+    }
+    return { count: n, symbols }
 }
 
 export function restoreDestroyGroup(state: GameState, prev: GameState["destroyGroup"]): void {

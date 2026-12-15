@@ -26,7 +26,9 @@ import {
     instHasColor,
     instHasCost,
     colorlessWhenAttacking,
+    instEffectsSuppressed,
     instIsVanilla,
+    isVanillaCard,
     isVirtualSource,
     cardNameContains,
     cardNameIs,
@@ -106,6 +108,7 @@ function applyTimedCopies(state: GameState): void {
             delete inst.timedEffectsDisabledExceptContinuous
             delete inst.timedVanillaAs
             delete inst.timedAttackStepEffectsDisabled
+            delete inst.hasCombinedBraveEffects
         }
         // 合体中のブレイヴにも写す。スピリット状態で与えた色は合体しても残る（#507。2026-11-14 ユーザー確認）
         all.push(...battlers(state.players[pid]), ...field.nexuses, ...field.combinedBraves)
@@ -362,6 +365,9 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             }
             const composite = braveCompositeOf(state, pid, braves, host)
             host.braveComposite = composite
+            if (braves.some((b) => !isVanillaCard(getCard(b.cardId)))) {
+                host.hasCombinedBraveEffects = true
+            }
             for (const brave of braves) {
                 // ブレイヴが持つ静的【装甲】もホストへ反映する（hasArmorAgainstはstateを受け取らない
                 // 純粋述語で、ホストのカード自身しか見ないため。BS10フェンリルキャノンType-B）

@@ -1,7 +1,7 @@
 // 合体条件が後から厳しくなったときの強制分離（BS21-X06「合体条件をコスト7以上にする」。2026-11-06 ユーザー確認）
 import { isWaiting } from "../../../shared/rules/waiting"
 import type { CardInstance, GameState, PlayerId } from "../type"
-import { boardResistanceAgainst, braveExtraMinCostFor, bravesOf, matchesBraveCondition, battlers } from "../../../shared/rules"
+import { boardResistanceAgainst, braveExtraMinCostFor, bravesOf, instEffectsSuppressed, isVanillaCard, matchesBraveCondition, battlers } from "../../../shared/rules"
 import { braveCompositeOf, refreshLevelAsOverrides } from "./state/continuous"
 import { braveSlotsUsed } from "../../../shared/rules/braveExtraCombine"
 import { combineLimitFor } from "../../../shared/summon"
@@ -55,16 +55,24 @@ function separateOnce(state: GameState): void {
 function matchesWithout(state: GameState, pid: PlayerId, host: CardInstance, braves: CardInstance[], brave: CardInstance, ignoreExtraMinCost: boolean): boolean {
     const refs = host.braveRefs
     const composite = host.braveComposite
+    const hadCombined = host.hasCombinedBraveEffects
     const rest = braves.filter((b) => b !== brave)
     try {
         host.braveRefs = (refs ?? []).filter((r) => r.instanceId !== brave.instanceId)
         host.braveComposite = braveCompositeOf(state, pid, rest, host)
+        if (rest.some((b) => !isVanillaCard(getCard(b.cardId)))) {
+            host.hasCombinedBraveEffects = true
+        } else {
+            delete host.hasCombinedBraveEffects
+        }
         return matchesBraveCondition(state, pid, host, brave.cardId, false, ignoreExtraMinCost)
     } finally {
         if (refs === undefined) delete host.braveRefs
         else host.braveRefs = refs
         if (composite === undefined) delete host.braveComposite
         else host.braveComposite = composite
+        if (hadCombined === undefined) delete host.hasCombinedBraveEffects
+        else host.hasCombinedBraveEffects = hadCombined
     }
 }
 
