@@ -2945,11 +2945,7 @@
      "dest": "hand",
      "pick": {
       "cardType": "spirit",
-      "cost": {
-       "in": [
-        2
-       ]
-      }
+      "cost": 2
      }
     }
    },
