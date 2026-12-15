@@ -1004,6 +1004,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `resolveSummonRepeatPaid`（fn）
 
+## server/src/logic/actions/tegamoto.ts
+
+- `MagicFreeUseCandidate`（型）
+- `magicFreeUseCandidates`（fn）：手札/手元からコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
+
 ## server/src/logic/actions/timedEffect.ts
 
 - `isAllowedRuleCounter`（fn）

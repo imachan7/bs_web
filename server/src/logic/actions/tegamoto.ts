@@ -1,6 +1,6 @@
 // 手元（tegamoto）のマジックを使うアクションのハンドラ
 import type { ActionHandler, ActionRegistry } from "./types"
-import type { EffectDef } from "../../type"
+import type { EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import { getCard, log } from "../GameState"
 import { emitEvent, requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
 import { handCardBanned, instColors, isMagicCard, magicEffectsOf } from "../../../../shared/rules"
@@ -11,6 +11,55 @@ import { recordMagicUse, recordMoved } from "../record"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
 
+// 使うタイミングは効果が決める（バトル中はフラッシュ、それ以外はメインがあればメイン）
+function magicFreeUseTimingOf(state: GameState, owner: PlayerId, cardId: string): "main" | "flash" {
+    return state.battle ? "flash" : magicEffectsOf(getCard(cardId), state, owner).some((e) => e.timing === "main") ? "main" : "flash"
+}
+
+export interface MagicFreeUseCandidate {
+    id: string
+    i: number
+    zone: "hand" | "tegamoto"
+}
+
+// 手札/手元からコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
+export function magicFreeUseCandidates(
+    state: GameState,
+    owner: PlayerId,
+    action: Extract<EffectAction, { type: "magicFreeUseFromHandOrTegamoto" }>,
+): { hand: MagicFreeUseCandidate[]; tegamoto: MagicFreeUseCandidate[]; all: MagicFreeUseCandidate[] } {
+    const player = state.players[owner]
+    // 「使用」なので使用の制限を受ける（magic/effectUse.ts。#526）
+    const matchesFilter = (id: string, fromHand: boolean): boolean => {
+        const timing = magicFreeUseTimingOf(state, owner, id)
+        return (
+            isMagicCard(getCard(id), fromHand ? "hand" : "tegamoto", state, owner) &&
+            // 使うタイミングの効果を持たないマジックは候補にしない（バトル中はフラッシュ効果を持つ
+            // マジックだけ。通常使用の validateCastMagic の絞りと同じ。BS29-X01 の追加条件）
+            magicEffectsOf(getCard(id), state, owner).some((e) => e.timing === timing) &&
+            effectMagicUseDenial(state, owner, getCard(id), timing, undefined, fromHand) === null &&
+            canPayMagicFreeUseSurcharge(state, owner, getCard(id)) &&
+            (action.colorFilter === undefined || getCard(id).colors.includes(action.colorFilter)) &&
+            (action.familyFilter === undefined ||
+                (Array.isArray(action.familyFilter)
+                    ? action.familyFilter.some((f) => getCard(id).family.includes(f))
+                    : getCard(id).family.includes(action.familyFilter)))
+        )
+    }
+    const hand = player.hand
+        .map((id, i) => ({ id, i, zone: "hand" as const }))
+        .filter(({ id }) => matchesFilter(id, true) && handCardBanned(state, owner, id) === null)
+    // 手元のカードはどの効果で置いても手札と同様に使える（基本ルール。2026-11-29 ユーザー）
+    // handOnly（「自分の手札にあるマジックカード」）のときは手元を候補に入れない（BS29-X01）
+    const tegamoto =
+        action.handOnly === true
+            ? []
+            : player.tegamoto
+                  .map((id, i) => ({ id, i, zone: "tegamoto" as const }))
+                  .filter(({ id }) => matchesFilter(id, false))
+    return { hand, tegamoto, all: [...hand, ...tegamoto] }
+}
+
 // BS11-X05 魔導双神ジェミナイズLv2-3：自分の手札/手元(tegamoto)にあるマジックカード1枚を選び、
 // コストを支払わずに使用する（任意。候補0なら不発）。「ターンに2回」の判定は
 // fireFieldEventTriggers側（fieldEvent.magicFreeUseMaxPerTurn）が発火自体を止めるので、
@@ -19,30 +68,7 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
     const { state, owner, self, sourceName, chosenOption } = ctx
     if (!self) return
     const player = state.players[owner]
-    // 使うタイミングは効果が決める（バトル中はフラッシュ、それ以外はメインがあればメイン）
-    const timingOf = (id: string): "main" | "flash" => (state.battle ? "flash" : magicEffectsOf(getCard(id), state, owner).some((e) => e.timing === "main") ? "main" : "flash")
-    // 「使用」なので使用の制限を受ける（magic/effectUse.ts。#526）
-    const matchesFilter = (id: string, fromHand: boolean): boolean =>
-        isMagicCard(getCard(id), fromHand ? "hand" : "tegamoto", state, owner) &&
-        // 使うタイミングの効果を持たないマジックは候補にしない（バトル中はフラッシュ効果を持つ
-        // マジックだけ。通常使用の validateCastMagic の絞りと同じ。BS29-X01 の追加条件）
-        magicEffectsOf(getCard(id), state, owner).some((e) => e.timing === timingOf(id)) &&
-        effectMagicUseDenial(state, owner, getCard(id), timingOf(id), undefined, fromHand) === null &&
-        canPayMagicFreeUseSurcharge(state, owner, getCard(id)) &&
-        (action.colorFilter === undefined || getCard(id).colors.includes(action.colorFilter)) &&
-        (action.familyFilter === undefined ||
-            (Array.isArray(action.familyFilter)
-                ? action.familyFilter.some((f) => getCard(id).family.includes(f))
-                : getCard(id).family.includes(action.familyFilter)))
-    const handCandidates = player.hand
-        .map((id, i) => ({ id, i, zone: "hand" as const }))
-        .filter(({ id }) => matchesFilter(id, true) && handCardBanned(state, owner, id) === null)
-    // 手元のカードはどの効果で置いても手札と同様に使える（基本ルール。2026-11-29 ユーザー）
-    // handOnly（「自分の手札にあるマジックカード」）のときは手元を候補に入れない（BS29-X01）
-    const tegamotoCandidates = action.handOnly === true ? [] : player.tegamoto
-        .map((id, i) => ({ id, i, zone: "tegamoto" as const }))
-        .filter(({ id }) => matchesFilter(id, false))
-    const all = [...handCandidates, ...tegamotoCandidates]
+    const { hand: handCandidates, tegamoto: tegamotoCandidates, all } = magicFreeUseCandidates(state, owner, action)
     if (all.length === 0) {
         log(state, `${sourceName}：コストを支払わずに使用できるマジックカードがなかった。`)
         return
@@ -62,7 +88,7 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
             state,
             `${player.name}は${sourceName}の効果で、${zone === "hand" ? "手札" : "手元"}の${cardData.name}をコストを支払わずに使用した。`,
         )
-        const timing = timingOf(cardId)
+        const timing = magicFreeUseTimingOf(state, owner, cardId)
         // paidCost=false：BS11-X05自身のpaidCostOnlyから連鎖しない。
         // usedVia="majutsu"：発生源が【魔述】の起動効果を持つ場合だけ（26系「【魔述】でこのカードを使用していたなら」）。
         // 同じアクションをBS11-X05も使うため、魔述持ちか静的に判定してから渡す
