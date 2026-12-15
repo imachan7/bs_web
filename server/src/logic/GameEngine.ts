@@ -11,6 +11,7 @@ import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { askSurchargePay, payFreeSummonSurcharge, payVoidToll } from "./summonSurcharge"
 import { consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, noteSummonExtraDiscard, summonExtraDiscardPlan } from "./summonCostRules"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
+import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import { doTrashSummon } from "./trashSummon"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { exSymbolsOfTrashCard, findSokuFreeSummonSource, selfSetCost, summonSurcharge } from "../../../shared/cost"
@@ -102,6 +103,7 @@ import {
     millDeck,
     fireNexusDeployed,
     payCost,
+    payCostWithSoul,
     refreshLevelAsOverrides,
     resolveAction,
     resolveFunsai,
@@ -544,6 +546,7 @@ export function placeSummonedSpirit(
     placeSoulOnSummoned?: boolean,
     paidWithSoulCore?: boolean, // 召喚コストの支払いに[ソウルコア]を使った（部品 C）
     bySokuAction?: boolean, // 【神速】の追加 action を発揮する召喚（F8）
+    soulCoreTrashed?: boolean, // 召喚コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
 ): void {
     const player = state.players[pid]
     player.reserve -= reserveDelta
@@ -566,11 +569,11 @@ export function placeSummonedSpirit(
     flushPendingTenshoEvent(state)
     if (state.pendingChoice) {
         pushResumeFrames(state, [
-            { kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence", ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(bySokuAction === true ? { bySokuAction: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
+            { kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence", ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(bySokuAction === true ? { bySokuAction: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}) }, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}) },
         ])
         return
     }
-    if (!state.winner) fireSummonSequence(state, pid, inst, false, paidWithSoulCore, bySokuAction)
+    if (!state.winner) fireSummonSequence(state, pid, inst, false, paidWithSoulCore, bySokuAction, soulCoreTrashed)
 }
 
 // メインステップでも召喚コストと上に置くコアをすべてリザーブから出していれば【神速】の召喚として扱う（Q5396・2026-12-13 ユーザー確認）
@@ -786,7 +789,7 @@ export function doSummon(
         // 読み替えるとリザーブから引かれて負になっていた（2026-12-03 ユーザー指摘）
         if (payOff.payBy !== "exhaust") paySources = paySources?.filter((src) => src.instanceId !== payOff.targetInstanceId)
     }
-    const { placedFromField, soulMaintain: millFallbackSoulMaintain } = paySummonWithMillFallback(state, pid, soulSokuBase + cost - discardPaid, maintain, paySources, isSoulSoku || paySoulCoreFromReserve, millPay.fallbackPlan)
+    const { placedFromField, soulMaintain: millFallbackSoulMaintain, soulTrashed } = paySummonWithMillFallback(state, pid, soulSokuBase + cost - discardPaid, maintain, paySources, isSoulSoku || paySoulCoreFromReserve, millPay.fallbackPlan)
     // ⚠️ 維持コアをリザーブから引くのは**場に出す時点**（placeSummonedSpirit）。
     // 手順が「コストを支払う → 転召 → 維持コアを置く → 召喚完了」なのでここでは引かない
 
@@ -831,13 +834,14 @@ export function doSummon(
                 kind: "placeSummon", pid, inst, reserveDelta, logText, cardName: card.name,
                 ...(placeSoulOnSummon ? { placeSoul: true } : {}),
                 ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}),
+                ...(soulTrashed ? { soulCoreTrashed: true as const } : {}),
                 ...(bySokuAction ? { bySokuAction: true as const } : {}),
                 ...(braveTargetInstanceId !== undefined ? { braveTargetInstanceId } : {}),
             },
         ])
         return null
     }
-    placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, braveTargetInstanceId, placeSoulOnSummon, paidWithSoulCore, bySokuAction)
+    placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, braveTargetInstanceId, placeSoulOnSummon, paidWithSoulCore, bySokuAction, soulTrashed)
     passFlashPriority(state, pid)
     if (state.winner) state.battle = null
     return null
@@ -1047,7 +1051,7 @@ function doSetNexus(
         millDeck(state, pid, millPaid)
         log(state, `${player.name}は配置コスト${millPaid}を、デッキ${millPaid}枚の破棄で支払った。`)
     }
-    const placedFromField = payCost(state, pid, cost - millPaid, paySources, maintain, paySoulCoreFromReserve)
+    const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost - millPaid, paySources, maintain, paySoulCoreFromReserve)
     // [ソウルコア]を維持コアとして置く（2026-10-06）
     const soulFromFieldToMaintainNexus = paySources?.some((s) => s.soulCoreToMaintain === true) === true
     // 自動配置（paySources未指定）も維持コアはソウルコア優先（doSummonと同じ・#1096）
@@ -1068,7 +1072,28 @@ function doSetNexus(
     // 『このネクサスの配置時』と「自分のネクサスが配置されたとき」を発火する。
     // 2026-08-28 発覚：以前はここで onSummon を発火しておらず、ネクサスの『配置時』効果が実戦で一度も発揮されなかった。
     // ownSpiritSummoned のフィールドイベントは field.spirits だけが対象でネクサスには意図的に効かないため、スピリットとは別の経路
+    const presentedHand = soulTrashed ? presentSoulCoreTrashedHandCards(state, pid) : undefined
     fireNexusDeployed(state, pid, nexusInst, true)
+    if (soulTrashed && !state.winner) {
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [
+                {
+                    kind: "action",
+                    selfInstanceId: null,
+                    actorPid: pid,
+                    action: {
+                        type: "resolveSoulCoreTrashedAfterEffect",
+                        trashedPid: pid,
+                        effectId: "deploy",
+                        settled: true,
+                        ...(presentedHand !== undefined ? { presentedHand } : {}),
+                    },
+                },
+            ])
+        } else {
+            resolveSoulCoreTrashedHandItems(state, pid, presentedHand)
+        }
+    }
     return null
 }
 

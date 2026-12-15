@@ -3,7 +3,9 @@ import { matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardData, CardInstance, CardType, EffectAction, EffectDef, GameState, PendingChoice, PlayerId } from "../type"
 import type { MagicUsedDecision, PresentedHandCard } from "../types/choice"
-import { findBattler, getCard, log, summonMinCores, suspend } from "./GameState"
+import type { ActionHandler } from "./actions/types"
+import { findBattler, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, summonMinCores, suspend } from "./GameState"
+import { hasDerivedForEffect, settleDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { effectiveCost } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
@@ -430,4 +432,123 @@ export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: s
     }
     if (cost !== undefined) summonFreeFromHandIndex(state, pid, card.name, index, undefined, { payCost: true, costOverride: cost, ...(then !== undefined ? { then } : {}) })
     else summonFreeFromHandIndex(state, pid, card.name, index, undefined, then !== undefined ? { then } : undefined)
+}
+
+function matchesSoulCoreTrashedHandCard(state: GameState, holderPid: PlayerId, handCardId: string): Extract<EffectDef, { kind: "freeSummonFromHand" }> | null {
+    if (zoneSpiritEffectsDisabled(state, handCardId)) return null
+    const effect = getCard(handCardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "opponentSoulCoreTrashed")
+    if (!effect || effect.kind !== "freeSummonFromHand") return null
+    return effect
+}
+
+// 相手の[ソウルコア]が相手のトラッシュに置かれたとき、派生効果の解決前に手札の該当カードを提示する（BS34-X03-1・Q5740）
+export function presentSoulCoreTrashedHandCards(state: GameState, trashedPid: PlayerId): PresentedHandCard[] {
+    const holderPid = opponentOf(trashedPid)
+    const counts = new Map<string, number>()
+    for (const cardId of state.players[holderPid].hand) {
+        const effect = matchesSoulCoreTrashedHandCard(state, holderPid, cardId)
+        if (!effect) continue
+        noteCoverage(effect, "freeSummonFromHand")
+        counts.set(cardId, (counts.get(cardId) ?? 0) + 1)
+    }
+    const presented: PresentedHandCard[] = []
+    for (const [cardId, count] of counts) {
+        presented.push({ cardId, count })
+        const name = getCard(cardId).name
+        log(state, count > 1 ? `${name}を提示した（${count}枚）。` : `${name}を提示した。`)
+    }
+    return presented
+}
+
+// 相手の[ソウルコア]が相手のトラッシュに置かれたとき、手札から召喚できるカードすべて（BS34-X03-1・Q5733）
+export function soulCoreTrashedHandItems(
+    state: GameState,
+    trashedPid: PlayerId,
+    presented?: PresentedHandCard[],
+): MagicUsedDecision["opponent"] {
+    const holderPid = opponentOf(trashedPid)
+    const items: MagicUsedDecision["opponent"] = []
+    const pushItem = (cardId: string) => {
+        items.push({
+            key: `handFreeSummonOnSoulCoreTrashed:${holderPid}:${cardId}`,
+            label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
+            frame: {
+                kind: "action",
+                selfInstanceId: null,
+                actorPid: holderPid,
+                action: { type: "resolveHandFreeSummon", pid: holderPid, cardId },
+            },
+        })
+    }
+    if (presented !== undefined) {
+        for (const entry of presented) {
+            const effect = matchesSoulCoreTrashedHandCard(state, holderPid, entry.cardId)
+            if (!effect) continue
+            const inHand = state.players[holderPid].hand.filter((id) => id === entry.cardId).length
+            const usable = Math.min(entry.count, inHand)
+            if (usable <= 0) continue
+            noteCoverage(effect, "freeSummonFromHand")
+            for (let i = 0; i < usable; i++) pushItem(entry.cardId)
+        }
+        return items
+    }
+    for (const cardId of state.players[holderPid].hand) {
+        const effect = matchesSoulCoreTrashedHandCard(state, holderPid, cardId)
+        if (!effect) continue
+        noteCoverage(effect, "freeSummonFromHand")
+        pushItem(cardId)
+    }
+    return items
+}
+
+export function resolveSoulCoreTrashedHandItems(
+    state: GameState,
+    trashedPid: PlayerId,
+    presented?: PresentedHandCard[],
+): void {
+    if (state.winner) return
+    const items = soulCoreTrashedHandItems(state, trashedPid, presented)
+    if (items.length === 0) return
+    const holderPid = opponentOf(trashedPid)
+    resolveInOrder(state, items, {
+        resolve: (i) => {
+            if (i.frame.kind === "action" && i.frame.action.type === "resolveHandFreeSummon") {
+                resolveHandFreeSummon(state, holderPid, i.frame.action.cardId)
+            }
+        },
+        frame: (i) => i.frame,
+        askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+    })
+}
+
+// 効果・起導・召喚などの出口で、派生効果の前に手札の該当カードを提示し、派生効果解決後に召喚する（Q5740）
+export const resolveSoulCoreTrashedAfterEffectHandler: ActionHandler<"resolveSoulCoreTrashedAfterEffect"> = (ctx, action) => {
+    const { state } = ctx
+    if (state.winner) return
+    if (action.settled === true) {
+        resolveSoulCoreTrashedHandItems(state, action.trashedPid, action.presentedHand)
+        return
+    }
+    const hasDerived = hasDerivedForEffect(state, action.effectId)
+    const presented = hasDerived ? presentSoulCoreTrashedHandCards(state, action.trashedPid) : undefined
+    if (hasDerived) {
+        settleDerived(state, action.effectId, undefined, true)
+        if (state.pendingChoice && !state.winner) {
+            pushResumeFrames(state, [
+                {
+                    kind: "action",
+                    selfInstanceId: null,
+                    action: {
+                        type: "resolveSoulCoreTrashedAfterEffect",
+                        trashedPid: action.trashedPid,
+                        effectId: action.effectId,
+                        settled: true,
+                        ...(presented !== undefined ? { presentedHand: presented } : {}),
+                    },
+                },
+            ])
+            return
+        }
+    }
+    resolveSoulCoreTrashedHandItems(state, action.trashedPid, presented)
 }

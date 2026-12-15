@@ -96,7 +96,8 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
         }
     }
     if (action.to !== "instance") {
-        moveSoulCoreWithTrigger(state, owner, { zone: action.to }, cause)
+        const moved = moveSoulCoreWithTrigger(state, owner, { zone: action.to }, cause)
+        if (moved && action.to === "trash") ctx.notifySoulCoreTrashed?.(owner)
         log(state, action.to === "removed" ? `${sourceName}：[ソウルコア]をゲームから除外した。` : `${sourceName}：[ソウルコア]を${action.to === "trash" ? "トラッシュ" : "リザーブ"}に置いた。`)
         afterLeave()
         return
