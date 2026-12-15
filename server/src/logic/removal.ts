@@ -1502,9 +1502,10 @@ export function returnSpiritToHand(
     inst: CardInstance,
     // 効果の発生源カード名。渡すとログとイベントに載せる（何の効果で戻ったのかを対戦者が追えるように）
     sourceName?: string,
-): void {
-    markBounce(state, ownerPid, inst, "hand", sourceName)
+): boolean {
+    const ok = markBounce(state, ownerPid, inst, "hand", sourceName)
     flushBounces(state)
+    return ok
 }
 
 // バウンス待機状態にする。フィールドには留めたまま印だけ付ける。
