@@ -1696,6 +1696,34 @@ function tryReviveOnDestroy(
         if (tryEffect(effect, getCard(inst.cardId).name)) return true
     }
 
+    // 【呪滅撃】の実挙動はエンジン側の保持判定で実行する（形A。#1274）。
+    // 素持ち3枚（BS14-X02/BS24-X02/BS28-016）の個別 reviveOnDestroy は形が完全に同一
+    // （scope:"self"・when:{byOpponent:true}・cost:{opponentLifeOneToTrash:true}・optional・
+    // revived:{rested:false}）なので、付与された【呪滅撃】（クイン・メドゥーク BS24-X02-e3）にも
+    // 同じ形を合成して適用する。素持ち側の個別エントリは coverage 記録と計画書の id 参照を
+    // 保つため残し、現在Lvで有効な同形エントリがある個体では合成しない（二重確認の防止。
+    // 素持ちLv帯の外で付与された場合は合成側が働く）
+    const hasNativeJumetsugekiBody = getCard(inst.cardId).effects.some(
+        (e) =>
+            e.kind === "reviveOnDestroy" &&
+            e.scope === "self" &&
+            e.cost?.opponentLifeOneToTrash === true &&
+            effectActiveAtLevel(e.levels, level),
+    )
+    if (!hasNativeJumetsugekiBody && spiritHasKeyword(state, ownerPid, inst, "jumetsugeki")) {
+        const synthesized: Extract<EffectDef, { kind: "reviveOnDestroy" }> = {
+            id: "jumetsugeki",
+            kind: "reviveOnDestroy",
+            levels: null,
+            scope: "self",
+            when: { byOpponent: true },
+            revived: { rested: false },
+            cost: { opponentLifeOneToTrash: true },
+            optional: true,
+        }
+        if (tryEffect(synthesized, getCard(inst.cardId).name)) return true
+    }
+
     // 合体中ブレイヴの scope:"self" + whileCombined 由来（BS12-052デス・ヘイズ：
     // 合体しているホスト＝instが破壊されるとき、ブレイヴ自身が持つ「このスピリットは戻る」を代わりに適用する）。
     // effectSources() は合体中ブレイヴも含むが、あちらは scope:"ownAll"（複数対象への一般則）用の走査。

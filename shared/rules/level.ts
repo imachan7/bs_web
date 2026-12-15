@@ -9,6 +9,7 @@ import type {
     CardInstance,
     CardType,
     Color,
+    GrantableKeyword,
     Keyword,
     LevelDef,
     PlayerId,
@@ -86,6 +87,85 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     mugenba: { id: "mugenba", label: "無限刃" },
     shinGekitotsu: { id: "shinGekitotsu", label: "真・激突" },
 }
+
+// キーワード付与（kind:"keywordGrant"）の形。付与はラベルを与えるだけなので、
+// 実挙動の置き場がどこかで効くかどうかが決まる（#1274 クイン・メドゥークの【呪滅撃】付与が
+// 名前だけで発揮しなかった事故の再発防止。validate-cards がこの表で検査する）
+//   engine   ＝実挙動をエンジンが保持判定（spiritHasKeyword 等）で実行する。ラベル付与だけで効く
+//   paired   ＝実挙動は素持ちカードの個別記述。付与するカードが effectGrant（granted.keywordBody）／
+//              effectEntryGrant で実挙動も配るペアでなければ効かない
+//   labelOnly＝参照専用（【連鎖】等）か、手札・トラッシュ等場の外でしか意味を持たない。付与しても効かない
+// 新しいキーワードを足すときは、実挙動の置き場を決めてここへ分類すること
+export type KeywordGrantForm = "engine" | "paired" | "labelOnly"
+export const KEYWORD_GRANT_FORMS = {
+    soku: "labelOnly", // 神速：手札からの召喚判定はカード静的＋handKeywordGrant
+    resshinsoku: "labelOnly",
+    awaken: "engine",
+    superAwaken: "engine",
+    clash: "engine",
+    kido: "labelOnly",
+    soulDrive: "labelOnly",
+    renjin: "labelOnly", // 実挙動は素持ちの triggered＋action:"renjin"
+    armor: "engine",
+    heavyArmor: "engine",
+    superArmor: "engine",
+    jugeki: "engine",
+    funsai: "engine",
+    daifunsai: "paired",
+    kobo: "engine",
+    makobo: "engine", // kobo.ts の hasKeywordAtLevel が継続付与も見る
+    tensho: "labelOnly", // 転召の判定はカード静的エントリのみ
+    burstTensho: "labelOnly",
+    bofu: "paired",
+    seimei: "paired",
+    shinseimei: "labelOnly",
+    triggerCounter: "labelOnly",
+    kyoshu: "paired", // keywordGrant はペア必須。期間付与だけは下の上書きで engine
+    hyoheki: "paired",
+    fushi: "labelOnly", // トラッシュのカード静的判定のみ
+    jumetsugeki: "engine", // revive.ts が保持判定で合成する（#1274）
+    zofuku: "labelOnly",
+    suiryu: "labelOnly",
+    chimei: "labelOnly",
+    soryo: "labelOnly",
+    majutsu: "labelOnly",
+    kyoso: "labelOnly",
+    reawaken: "labelOnly",
+    fchange: "labelOnly",
+    meisai: "labelOnly",
+    levelup: "labelOnly",
+    rensa: "labelOnly",
+    myUnit: "labelOnly",
+    kyoka: "engine",
+    bunshin: "labelOnly",
+    batto: "labelOnly",
+    shorai: "labelOnly",
+    dokuba: "labelOnly",
+    bunsan: "labelOnly",
+    uHand: "labelOnly",
+    onstage: "labelOnly",
+    ikkidachi: "labelOnly",
+    mugenba: "labelOnly",
+    shinGekitotsu: "paired", // 本体は mustBlockGrant／opponentMustBlock。ラベル単独ではブロック義務は立たない
+} as const satisfies Record<Keyword, KeywordGrantForm>
+
+// 期間つき付与（timedContent の type:"keyword"）で形が keywordGrant と違うものだけ上書きする。
+// kyoshu は kyoshuLimitOf が期間付与の count を読むので単独で効く。
+// shinGekitotsu は opponentMustBlock（shinGekitotsu:true）とペアで配る形が既存（BS25-072）
+export const TIMED_KEYWORD_GRANT_FORMS: Partial<Record<Keyword, KeywordGrantForm>> = {
+    kyoshu: "engine",
+}
+
+// GrantableKeyword（types/keyword.ts。keywordGrant の keyword の型）と
+// この表の engine / paired が一致することをコンパイル時に照合する（片方だけ直すと落ちる）
+type GrantableFromForms = {
+    [K in Keyword]: (typeof KEYWORD_GRANT_FORMS)[K] extends "labelOnly" ? never : K
+}[Keyword]
+type _GrantableFormsMatch = (<T>() => T extends GrantableKeyword ? 1 : 2) extends <T>() => T extends GrantableFromForms ? 1 : 2
+    ? true
+    : false
+const _grantableFormsMatch: _GrantableFormsMatch = true
+void _grantableFormsMatch
 
 // キーワードの**包含関係**：左のキーワードを参照する効果は、右のキーワードを持つ個体にも当たる。
 // 【超覚醒】は【覚醒】を含む（効果文が「覚醒」を含む以上、参照されるべき。2026-08-25 ユーザー確認）。

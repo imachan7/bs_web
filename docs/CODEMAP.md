@@ -303,6 +303,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `KeywordInfo`（型）：キーワードの存在と表示名を一元管理する（挙動は GameEngine / RuleValidator が hasKeyword で参照する）
 - `KEYWORDS`（const）：キーワード効果のレジストリ。カードデータには名前だけを持たせ、挙動はエンジン側で解決する
+- `KeywordGrantForm`（型）：キーワード付与（kind:"keywordGrant"）の形。付与はラベルを与えるだけなので、
+- `KEYWORD_GRANT_FORMS`（const）
+- `TIMED_KEYWORD_GRANT_FORMS`（const）：期間つき付与（timedContent の type:"keyword"）で形が keywordGrant と違うものだけ上書きする。
 - `keywordMatches`（fn）
 - `hasKeyword`（fn）：カード静的なキーワード保持判定（一時付与・継続付与は spiritHasKeyword を使うこと）。配列＝いずれかでOR
 - `instHasTriggerEffect`（fn）：指定トリガーの誘発効果（kind:"triggered"）を現在のレベルで静的に持つか（TargetFilter.hasTrigger）。
@@ -2127,6 +2130,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/keyword.ts
 
 - `Keyword`（型）：キーワード効果。今後同名キーワードを持つカードが多数追加されるため、
+- `GrantableKeyword`（型）：kind:"keywordGrant" で付与できるキーワード（実挙動がエンジン側保持判定か、
 
 ## server/src/types/lifeGuard.ts
 
