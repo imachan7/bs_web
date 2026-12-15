@@ -20,6 +20,7 @@ import { moveSoulCore, soulCoreInReserve, soulCoreOnInstance } from "../../serve
 import type { GameState } from "./helpers"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・Lv1維持コア1）
+const ULTIMATE = "BS25-052" // アルティメット・ジークヴルム（Lv3維持コア1）
 
 function game(seed: string): GameState {
     const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "purple" })
@@ -137,6 +138,45 @@ console.log("=== 5. swapSoulCore の検証エラー ===")
         act(s, "p1", { type: "swapSoulCore", fromInstanceId: from.instanceId, toInstanceId: noSoul.instanceId }) !== null,
         "自分のターンでなければ交換できない",
     )
+}
+
+console.log("=== 6. swapSoulCore: アルティメットが交換元・交換先のどちらでも交換できる（#1260） ===")
+{
+    // スピリット（[ソウルコア]）→ アルティメット（通常コア3個）
+    const s = game("case6-ult-to")
+    enableSoulCore(s)
+    const from = put(s, "p1", 1)
+    moveSoulCore(s.players.p1, { zone: "instance", instanceId: from.instanceId })
+    const ult = createInstance(ULTIMATE, s.turn, 3)
+    s.players.p1.field.ultimates.push(ult)
+    refreshLevelAsOverrides(s)
+    assert(
+        act(s, "p1", { type: "swapSoulCore", fromInstanceId: from.instanceId, toInstanceId: ult.instanceId }) === null,
+        "アルティメットを交換先にできる",
+    )
+    assert(soulCoreOnInstance(s.players.p1, ult.instanceId), "[ソウルコア]はアルティメットへ移った")
+    assert(ult.cores === 3, "アルティメットは通常コア2個＋[ソウルコア]1個")
+    assert(from.cores === 2, "from には通常コア1個が移った")
+    assert(assertSoulCoreConsistent(s) === null, "不変条件は健全")
+}
+{
+    // アルティメット（[ソウルコア]）→ スピリット（通常コア1個）
+    const s = game("case6-ult-from")
+    enableSoulCore(s)
+    const ult = createInstance(ULTIMATE, s.turn, 2)
+    s.players.p1.field.ultimates.push(ult)
+    refreshLevelAsOverrides(s)
+    moveSoulCore(s.players.p1, { zone: "instance", instanceId: ult.instanceId })
+    const to = put(s, "p1", 1)
+    assert(
+        act(s, "p1", { type: "swapSoulCore", fromInstanceId: ult.instanceId, toInstanceId: to.instanceId }) === null,
+        "アルティメットを交換元にできる",
+    )
+    assert(soulCoreOnInstance(s.players.p1, to.instanceId), "[ソウルコア]はスピリットへ移った")
+    assert(ult.cores === 3, "アルティメットには通常コア1個が移った")
+    assert(to.cores === 1, "to は[ソウルコア]1個になった")
+    assert(s.players.p1.field.ultimates.length === 1, "アルティメットは場に残る")
+    assert(assertSoulCoreConsistent(s) === null, "不変条件は健全")
 }
 
 console.log("すべてのチェックに合格しました 🎉(part493)")

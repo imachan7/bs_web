@@ -3,7 +3,7 @@ import { coreRemovalAllowed } from "../coreGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { CardData, CardInstance, EffectDef, FamilyFilter, GameState, PlayerId } from "../../type"
-import { currentLevel, findNexus, findSpirit, getCard, log, instMinLevelCores, pushResumeFrames } from "../GameState"
+import { currentLevel, findBattler, findNexus, getCard, log, instMinLevelCores, pushResumeFrames } from "../GameState"
 import { destroySpirit, returnSpiritToHand } from "../removal"
 import { fireTrigger } from "../triggers"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
@@ -260,7 +260,7 @@ export function tenshoAfterTargetTrigger(
     // その場合は疲労するのは対象スピリット自身ではなく発生源自身
     const crossSource = substituteEntry !== undefined && substituteEntry.sourceInstanceId !== inst.instanceId
     const substituteSourceInst = crossSource
-        ? findSpirit(state.players[ownerPid], substituteEntry!.sourceInstanceId) ??
+        ? findBattler(state.players[ownerPid], substituteEntry!.sourceInstanceId) ??
           findNexus(state.players[ownerPid], substituteEntry!.sourceInstanceId)
         : undefined
     const substituteMode = substitute ? (substitute.mode ?? "rest") : undefined
