@@ -553,7 +553,7 @@ export interface PendingChoice {
         // card＝activateBurstCard を確認済みで呼び直す
         burstPid: PlayerId
         cardId: string
-        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; ignoreCondition: boolean; via?: "kido"; targetAll?: true }
+        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true }
     }
     burstNegateChecked?: true
     burstThenPay?: {
@@ -733,7 +733,7 @@ export type ResumeFrame =
           byOpponentEffect: boolean // 同上（byOpponentEffectOnly）。相手によって破壊された（効果 or バトル敗北）か。BS12-005星角獣ユニゴーント
           sourceInstanceId?: string // 同上。その効果を発揮したスピリットのインスタンスID（DestroyContext.sourceInstanceId）
       }
-    | { kind: "burstFinish"; stage: "finish" | "settle" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; thenPay?: "main" | "flash"; toHand?: true; handUse?: true; fromHand?: true; fromTrash?: true; cardOwnerPid?: PlayerId; stayInTrash?: true; conditionFailed?: true; drawBaseline?: number; burstEffectId?: string; before: string[]; trashBefore?: string[]; trashReturnOnly?: true } // trashBefore＝発動開始時点の持ち主のトラッシュ（trashReturnOnOwnBurstActivated 用。BSC15-003）。trashReturnOnly＝場の『自分のバースト発動後』誘発の選択待ちで後回しにしたトラッシュ戻しだけを行う再開
+    | { kind: "burstFinish"; stage: "finish" | "settle" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; thenPay?: "main" | "flash"; toHand?: true; handUse?: true; fromHand?: true; fromTrash?: true; cardOwnerPid?: PlayerId; stayInTrash?: true; via?: "kido"; viaSourceType?: CardType; conditionFailed?: true; drawBaseline?: number; burstEffectId?: string; before: string[]; trashBefore?: string[]; trashReturnOnly?: true } // trashBefore＝発動開始時点の持ち主のトラッシュ（trashReturnOnOwnBurstActivated 用。BSC15-003）。trashReturnOnly＝場の『自分のバースト発動後』誘発の選択待ちで後回しにしたトラッシュ戻しだけを行う再開
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"

@@ -458,10 +458,19 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const keywordInfo = entry["keywordActivatedFilter"] !== undefined && entry["keywordActivatedFilter"] !== "myUnit"
                 ? { keyword: entry["keywordActivatedFilter"] as never }
                 : undefined
-            // ownBurstActivated／opponentBurstActivated の burstColor（条件・if の両方。BS33-025-2）は発動したバーストの色を渡す
-            const burstColorOf = (entry["condition"] as { burstColor?: string } | undefined)?.burstColor
+            // ownBurstActivated／opponentBurstActivated の burstColor（条件・if の両方。BS33-025-2）と
+            // burstActivatedVia（BS34-065-1）は発動したバーストの情報を渡す
+            const burstCond = entry["condition"] as { burstColor?: string; burstActivatedVia?: "kido"; sourceType?: string } | undefined
+            const burstColorOf = burstCond?.burstColor
                 ?? (JSON.stringify(entry["action"] ?? {}).match(/"burstColor":"(\w+)"/)?.[1])
-            const burstInfo = burstColorOf !== undefined ? { burstColors: [burstColorOf] as never } : undefined
+            const burstInfo =
+                burstColorOf !== undefined || burstCond?.burstActivatedVia !== undefined
+                    ? {
+                          ...(burstColorOf !== undefined ? { burstColors: [burstColorOf] as never } : {}),
+                          ...(burstCond?.burstActivatedVia !== undefined ? { burstActivatedVia: burstCond.burstActivatedVia } : {}),
+                          ...(burstCond?.sourceType !== undefined ? { burstActivatedByType: burstCond.sourceType as never } : {}),
+                      }
+                    : undefined
             const dbe = entry["destroyedByOwnEffect"] as { sourceType?: string; sourceTypes?: string[]; sourceFamily?: string | string[] } | undefined
             const destroyedByOwnEffectInfo = dbe !== undefined
                 ? {

@@ -256,6 +256,9 @@ export function fireFieldEventTriggers(
         burstCost?: number
         // event: "ownBurstActivated"／"opponentBurstActivated" 限定：発動したバーストのカードの色（多色は全色。BS33-002-2・025-2）
         burstColors?: Color[]
+        // event: "ownBurstActivated" 限定：発動経路（起導）と発揮した発生源の種別（BS34-065-1）
+        burstActivatedVia?: "kido"
+        burstActivatedByType?: CardType
         // event: "opponentSummonEffectResolved" 限定：発揮されていた『召喚時』効果の発生源の種別（BSC17-006-2。F6）
         summonSourceType?: CardType
         // event: "anySpiritRefreshed" 限定：回復させた効果の発生源種別（refreshSpiritのsourceType引数をそのまま渡す。
@@ -771,6 +774,10 @@ export function fireFieldEventTriggers(
                 } else if ("burstColor" in effect.condition) {
                     // event: "ownBurstActivated"／"opponentBurstActivated" 限定：発動したバーストがその色のカードだったときのみ（BS33-002-2）
                     if (!(eventInfo?.burstColors ?? []).includes(effect.condition.burstColor)) continue
+                } else if ("burstActivatedVia" in effect.condition) {
+                    // event: "ownBurstActivated" 限定：指定経路（起導）かつ発揮個体の種別が一致したときのみ（BS34-065-1）
+                    if (eventInfo?.burstActivatedVia !== effect.condition.burstActivatedVia) continue
+                    if (effect.condition.sourceType !== undefined && eventInfo?.burstActivatedByType !== effect.condition.sourceType) continue
                 } else if ("burstCostAtMost" in effect.condition) {
                     // event: "ownBurstActivated" 限定：発動したバーストのカードのコストがこれ以下のときのみ
                     // （SD06-007英雄龍ロード・ドラゴン：「発動したカードがコスト5以下のとき」）

@@ -762,7 +762,9 @@ function checkKidoEffects(c: CardData, add: (cardId: string, message: string) =>
             for (const [key, value] of Object.entries(obj)) {
                 let child = false
                 if (!allowed) {
-                    child = e.kind === "burst" && obj === (e as unknown) && key === "action"
+                    child =
+                        (e.kind === "burst" && obj === (e as unknown) && key === "action") ||
+                        (e.kind === "fieldEvent" && (e as { event?: string }).event === "ownBurstActivated" && obj === (e as unknown) && key === "condition")
                 } else if (obj["type"] === "sequence" || obj["type"] === "simultaneous") {
                     child = key === "actions"
                 } else if (obj["type"] === "if") {
