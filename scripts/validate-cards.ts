@@ -21,7 +21,7 @@ import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter } from "../server/src/type"
 import { isAllowedRuleCounter } from "../server/src/logic/actions/timedEffect"
 import { loadAllCards } from "../data/loadCards"
-import { BURST_EVENTS } from "../server/src/types/fieldEvent"
+import { BURST_EVENTS, FIELD_EVENTS } from "../server/src/types/fieldEvent"
 import { checkPayGates } from "./payGateCheck"
 
 const VALID_ACTIONS = new Set(Object.keys(ACTION_HANDLERS))
@@ -781,6 +781,183 @@ function checkBurstEventValues(c: CardData, add: (cardId: string, message: strin
     walk(c.effects)
 }
 
+// ---- 「書けないものが書けてしまう」軸の検査（burst event の #1262 の横展開）----
+// 型は絞れているのに JSON が型検査の外で、誤記が無言で不発になる軸を、
+// 型側の宣言を正として突き合わせる。許可集合をここに手写しすると型の追加に追随できないため、
+// 型ファイルから読む（VALID_FILTER_KEYS と同じ方式）
+
+// 判別 union（ConstraintDef 等）の type リテラルを型ファイルから抽出する。
+// 別ファイルの型をそのまま部品にする部材（CantRefreshDef 等）と Extract<...> は名前で引く
+function unionTypeLiterals(file: string, typeName: string): Set<string> {
+    const src = fs.readFileSync(path.resolve(__dirname, "..", file), "utf-8")
+    const at = src.indexOf(`export type ${typeName} =`)
+    if (at === -1) throw new Error(`validate-cards: ${file} に ${typeName} の宣言が見つかりません`)
+    const rest = src.slice(at)
+    const end = rest.indexOf("\nexport ", 1)
+    const body = end === -1 ? rest : rest.slice(0, end)
+    const out = new Set<string>([...body.matchAll(/\|\s*\(?\{\s*type:\s*"(\w+)"/g)].map((m) => m[1]!))
+    if (/\|\s*CantRefreshDef\b/.test(body)) out.add("cantRefresh")
+    if (/\|\s*LifeGuardDef\b/.test(body)) out.add("lifeGuard")
+    for (const m of body.matchAll(/Extract<\w+,\s*\{\s*type:\s*"(\w+)"/g)) out.add(m[1]!)
+    if (out.size === 0) throw new Error(`validate-cards: ${typeName} から type リテラルを抽出できませんでした`)
+    return out
+}
+
+const VALID_CONSTRAINT_TYPES = unionTypeLiterals("server/src/types/constraintDef.ts", "ConstraintDef")
+const VALID_GLOBAL_CONSTRAINT_TYPES = unionTypeLiterals("server/src/types/globalConstraint.ts", "GlobalConstraintDef")
+const VALID_TIMED_CONTENT_TYPES = unionTypeLiterals("server/src/types/timedContent.ts", "TimedContent")
+const VALID_PLAYER_RULE_TYPES = unionTypeLiterals("server/src/type.ts", "PlayerRuleDef")
+
+// CardPick の軸名を型宣言から抽出する（入れ子の { min?: number } 等は軸ではないので深さ1だけ見る）
+const VALID_PICK_KEYS = (() => {
+    const src = fs.readFileSync(path.resolve(__dirname, "..", "server", "src", "types", "cardPick.ts"), "utf-8")
+    const at = src.indexOf("export type CardPick = {")
+    if (at === -1) throw new Error("validate-cards: types/cardPick.ts に CardPick の宣言が見つかりません")
+    const body = src.slice(at)
+    const out = new Set<string>()
+    let depth = 0
+    for (const m of body.matchAll(/([{}])|(\w+)\??:/g)) {
+        if (m[1] === "{") depth++
+        else if (m[1] === "}") {
+            depth--
+            if (depth === 0) break
+        } else if (depth === 1) out.add(m[2]!)
+    }
+    if (out.size === 0) throw new Error("validate-cards: CardPick から軸名を抽出できませんでした")
+    return out
+})()
+
+// CardPick を受け取る欄の名前（型の宣言から洗ったもの。filter は
+// activateBurstIgnoringCondition のときだけ CardPick で、通常は TargetFilter）
+const PICK_FIELD_NAMES = new Set([
+    "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick",
+    "guardIfHitCard", "summonedPick", "destroySelfIf", "until",
+    "last", "lastAll", "ownMagicUsedThisTurn", "uTriggerHitCard",
+    "lastMilled", "ownTrashCards", "ownFieldMagics", "ownTrash",
+])
+
+function checkPickObject(
+    cardId: string,
+    effectId: string,
+    field: string,
+    pick: Record<string, unknown>,
+    add: (cardId: string, message: string) => void,
+): void {
+    for (const key of Object.keys(pick)) {
+        if (!VALID_PICK_KEYS.has(key)) {
+            add(cardId, `${effectId} の ${field} に未知の軸 "${key}" がある（CardPick に無いキーは無言で無視され、絞り込みが消える）`)
+        }
+    }
+    const checkEnum = (axis: string, allowed: Set<string>): void => {
+        const v = pick[axis]
+        if (v === undefined) return
+        for (const x of Array.isArray(v) ? v : [v]) {
+            if (typeof x !== "string" || !allowed.has(x)) {
+                add(cardId, `${effectId} の ${field}.${axis} の "${String(x)}" は書けない値（読み手と一致せず、候補が無言で0枚になる）`)
+            }
+        }
+    }
+    checkEnum("cardType", VALID_TYPES)
+    checkEnum("color", VALID_COLORS)
+    checkEnum("keyword", VALID_KEYWORDS)
+    checkEnum("keywordExclude", VALID_KEYWORDS)
+    checkEnum("hasTrigger", VALID_TRIGGERS)
+    // burstEvent は checkBurstEventValues が全位置で見る
+    if (pick["declared"] !== undefined && pick["declared"] !== "match") {
+        add(cardId, `${effectId} の ${field}.declared は "match" のみ（"${String(pick["declared"])}" は無言で無視される）`)
+    }
+    const cost = pick["cost"]
+    if (cost !== undefined && typeof cost !== "number") {
+        if (typeof cost !== "object" || cost === null || Array.isArray(cost)) {
+            add(cardId, `${effectId} の ${field}.cost は数値か {min,max} のみ`)
+        } else {
+            for (const key of Object.keys(cost)) {
+                if (key !== "min" && key !== "max") {
+                    add(cardId, `${effectId} の ${field}.cost に未知の軸 "${key}" がある（matchesPick は min/max しか読まないため、コストの絞り込みが無言で消える）`)
+                }
+            }
+        }
+    }
+    const anyOf = pick["anyOf"]
+    if (Array.isArray(anyOf)) {
+        for (const el of anyOf) {
+            if (el && typeof el === "object") checkPickObject(cardId, effectId, `${field}.anyOf`, el as Record<string, unknown>, add)
+        }
+    }
+}
+
+// fieldEvent の event・内側判別子 type・CardPick の軸をまとめて照らす。
+// 廃止 type のブラックリスト（checkBlockConstraints）は移行先を案内する役目で残し、
+// そちらで案内済みの名前はここでは重ねて落とさない
+const RETIRED_INNER_TYPES = new Set([
+    ...RETIRED_REFRESH_TYPES, ...REMOVED_LIFE_GUARD_TYPES, ...REMOVED_CORE_PROTECT_TYPES,
+    "noBounceByEffect", "allSpiritsCantBounce",
+    "noDeckMillInMain", "noDeckMillByOpponent", "noDeckMillForPid", "noDeckMillByOpponentForPid",
+    "noRestWhenBlockingColor", "noRestWhenBlockingCost", "noRestWhenBlockingWithoutKeyword",
+])
+
+function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: string) => void): void {
+    const checkType = (effectId: string, where: string, value: unknown, allowed: Set<string>): void => {
+        if (typeof value !== "string" || !allowed.has(value)) {
+            if (typeof value === "string" && RETIRED_INNER_TYPES.has(value)) return
+            add(c.cardId, `${effectId} の ${where} の type "${String(value)}" は型に無い（読み手の分岐に当たらず、制約・内容が無言で消える）`)
+        }
+    }
+    const walk = (node: unknown, effectId: string): void => {
+        if (!node || typeof node !== "object") return
+        if (Array.isArray(node)) {
+            for (const x of node) walk(x, effectId)
+            return
+        }
+        const obj = node as Record<string, unknown>
+        if (typeof obj["id"] === "string" && typeof obj["kind"] === "string") effectId = obj["id"]
+        const kind = obj["kind"]
+        if (kind === "fieldEvent") {
+            const ev = obj["event"]
+            if (typeof ev !== "string" || !(FIELD_EVENTS as readonly string[]).includes(ev)) {
+                add(c.cardId, `${effectId} の fieldEvent の event "${String(ev)}" は FieldEvent に無い（発火点と一致せず、無言で一度も発火しない）`)
+            }
+        }
+        if ((kind === "constraint" || kind === "constraintGrant") && obj["constraint"] && typeof obj["constraint"] === "object") {
+            checkType(effectId, `${kind}.constraint`, (obj["constraint"] as Record<string, unknown>)["type"], VALID_CONSTRAINT_TYPES)
+        }
+        if (kind === "globalConstraint" && obj["constraint"] && typeof obj["constraint"] === "object") {
+            checkType(effectId, "globalConstraint.constraint", (obj["constraint"] as Record<string, unknown>)["type"], VALID_GLOBAL_CONSTRAINT_TYPES)
+        }
+        if (kind === "constraintSuppression") {
+            checkType(effectId, "constraintSuppression.constraintType", obj["constraintType"], VALID_CONSTRAINT_TYPES)
+        }
+        if (obj["type"] === "directAttack" && obj["constraint"] && typeof obj["constraint"] === "object") {
+            checkType(effectId, "directAttack.constraint", (obj["constraint"] as Record<string, unknown>)["type"], VALID_CONSTRAINT_TYPES)
+        }
+        if (obj["type"] === "timedEffect" && Array.isArray(obj["content"])) {
+            for (const x of obj["content"]) {
+                if (!x || typeof x !== "object") continue
+                const content = x as Record<string, unknown>
+                checkType(effectId, "timedEffect.content", content["type"], VALID_TIMED_CONTENT_TYPES)
+                if (content["type"] === "playerRule" && content["rule"] && typeof content["rule"] === "object") {
+                    checkType(effectId, "playerRule.rule", (content["rule"] as Record<string, unknown>)["type"], VALID_PLAYER_RULE_TYPES)
+                }
+            }
+        }
+        for (const [key, value] of Object.entries(obj)) {
+            const isPickField = PICK_FIELD_NAMES.has(key) || (key === "filter" && obj["type"] === "activateBurstIgnoringCondition")
+            if (isPickField && value && typeof value === "object") {
+                if (Array.isArray(value)) {
+                    for (const el of value) {
+                        if (el && typeof el === "object") checkPickObject(c.cardId, effectId, key, el as Record<string, unknown>, add)
+                    }
+                } else {
+                    checkPickObject(c.cardId, effectId, key, value as Record<string, unknown>, add)
+                }
+            }
+            walk(value, effectId)
+        }
+    }
+    walk(c.effects, c.cardId)
+    if (c.summonCondition !== undefined) walk(c.summonCondition, c.cardId)
+}
+
 // バースト条件が相手起因（「相手による自分のスピリット破壊後」
 // 「相手の効果によって相手の手札が増えた後」等）なら byOpponentEffectOnly が要る。
 // 印が無いと自分の効果・バトル以外・通常ドローでも発動してしまう
@@ -1028,6 +1205,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         checkKidoEffects(c, add)
         checkBurstByOpponentEffectOnly(c, add)
         checkBurstEventValues(c, add)
+        checkInnerDiscriminators(c, add)
 
         // --- TargetFilter（旧フィールド残存・未知の軸・無視される軸）の検査 ---
         checkTargetFilters(id, actions, add)

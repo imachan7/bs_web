@@ -158,7 +158,9 @@
               "ultimate"
             ],
             "color": "yellow",
-            "maxCost": 6
+            "cost": {
+              "max": 6
+            }
           }
         }
       },
