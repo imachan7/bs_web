@@ -2233,7 +2233,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `seriesGroupOf`（fn）：弾の絞り込み用の枠。BS・SD・BSC 以外（P13・PB12・EX13 など）は年代の数字で割らず、頭の英字ごとに1つにまとめる（seriesOf と画像の置き場は変えない）
 - `MERGED_SERIES_LABELS`（const）
 - `seriesLabel`（fn）
-- `seriesByEra`（fn）
+- `seriesByEra`（fn）：弾の絞り込みの見出し。編の定義は deckEra.ts と共用する（BSC とプロモは最後の枠）
 
 ## public/src/deck/state/cards.svelte.ts
 
@@ -2325,6 +2325,25 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `toast`（const）：画面下の通知。同時に1件だけ出し、次が来たら置き換える
 - `showToast`（fn）
+
+## public/src/deckEra.ts
+
+- `EraDef`（型）
+- `ERAS`（const）：BS・SD・BSC は番号の範囲で編に分ける（出典：バトルスピリッツ wiki「カードリスト/時期別」の期割り当て）。
+- `AFTER_ERA_INDEX`（const）：烈火伝編より後の弾（BS35〜・SD33〜・BSC25〜・PB等）。「〜烈火伝編」の範囲には入らない
+- `AFTER_ERA_LABEL`（const）
+- `OTHER_ERA_LABEL`（const）：BS・SD が無いデッキの区分名
+- `eraIndexOfSeries`（fn）：弾コード（BS12・SD03・BSC15 等）が属する編の番号。判定できないものは null（その他）
+- `eraIndexOfCardId`（fn）：カードID（BS12-001・P049・PX08 等）が属する編の番号。判定できないものは null（その他）
+- `deckEraIndex`（fn）：デッキの環境区分 = 入っているカードのうち最も新しい編。判定できるカードが無ければ null（その他）
+- `eraLabel`（fn）
+- `groupByEra`（fn）：編ごとの見出しで分ける。見出しは編の古い順、「その他」は最後。空の編は出さない
+- `EraRange`（型）：ランダム選択の範囲。「全区分」「〜○○編（それ以前全部）」「○○編のみ」
+- `eraRangeValue`（fn）
+- `parseEraRange`（fn）
+- `eraRangeOptions`（fn）：範囲セレクトの選択肢（値と表示名）。「その他」と「烈火伝編より後」は全区分にだけ含まれる
+- `eraInRange`（fn）
+- `pickRandomDeck`（fn）：範囲内の候補から1件選ぶ。候補が2件以上あれば現在のデッキを避ける。候補0件は null
 
 ## public/src/effectText.ts
 

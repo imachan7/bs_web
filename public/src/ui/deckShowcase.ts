@@ -5,6 +5,7 @@ import { COLOR_LABELS } from "../../../data/constants"
 import { cardImageSrcset, cardImageUrl } from "../cardArt"
 import { CUSTOM_DECK_PREFIX, deckRecipes, loadSavedDecks, showStarterDecks } from "./lobby"
 import { getDeckCover, parseStarterLabel, setDeckCover, summarizeDeck, SYMBOL_IMG, type DeckVisualSummary } from "./deckVisuals"
+import { deckEraIndex, eraLabel, eraRangeOptions, groupByEra, parseEraRange, pickRandomDeck } from "../deckEra"
 
 type TargetSelectId = "deck-select" | "ai-opp-deck-select"
 type PickerTab = "all" | "custom" | "starter"
@@ -16,6 +17,7 @@ interface DeckEntry {
     title: string
     rawName: string
     cards: Record<string, number>
+    eraIndex: number | null
     summary: DeckVisualSummary
 }
 
@@ -51,6 +53,7 @@ function collectEntries(targetId: TargetSelectId): DeckEntry[] {
             title: d.name,
             rawName: d.name,
             cards: d.cards,
+            eraIndex: deckEraIndex(d.cards),
             summary: summarizeDeck(d.cards, lookupCard, cover),
         })
     }
@@ -65,6 +68,7 @@ function collectEntries(targetId: TargetSelectId): DeckEntry[] {
                 title: parsed.title,
                 rawName: parsed.title,
                 cards: recipe.cards,
+                eraIndex: deckEraIndex(recipe.cards),
                 summary: summarizeDeck(recipe.cards, lookupCard),
             })
         }
@@ -119,6 +123,12 @@ function createDeckCaseCover(entry: DeckEntry): HTMLDivElement {
     code.className = `deck-case-code ${entry.kind}`
     code.textContent = entry.code
     topRow.appendChild(code)
+
+    const era = document.createElement("span")
+    era.className = "deck-case-era"
+    era.textContent = eraLabel(entry.eraIndex)
+    era.title = "環境区分（入っているカードのうち最も新しい編）"
+    topRow.appendChild(era)
 
     const count = document.createElement("span")
     count.className = `deck-case-count${summary.valid ? "" : " invalid"}`
@@ -230,13 +240,16 @@ function renderAiDeckTrigger(): void {
     const code = document.createElement("span")
     code.className = "ai-deck-code"
     code.textContent = current.code
+    const era = document.createElement("span")
+    era.className = "ai-deck-era"
+    era.textContent = eraLabel(current.eraIndex)
     const name = document.createElement("span")
     name.className = "ai-deck-name"
     name.textContent = current.title
     const arrow = document.createElement("span")
     arrow.className = "ai-deck-arrow"
     arrow.textContent = "▾"
-    btn.append(dot, code, name, arrow)
+    btn.append(dot, code, era, name, arrow)
 }
 
 function ensureModal(): HTMLDivElement {
@@ -446,6 +459,59 @@ function renderModalBody(): void {
     modal.replaceChildren(head, tools, gridWrap)
 }
 
+function createDeckCaseCard(entry: DeckEntry, selectedValue: string): HTMLDivElement {
+    const card = document.createElement("div")
+    card.className = `deck-case${entry.value === selectedValue ? " is-selected" : ""}${entry.summary.valid ? "" : " is-invalid"}`
+
+    const mainBtn = document.createElement("button")
+    mainBtn.type = "button"
+    mainBtn.className = "deck-case-select"
+    mainBtn.disabled = !entry.summary.valid
+    mainBtn.addEventListener("click", () => {
+        selectDeckValue(activeTarget, entry.value)
+        closeDeckPicker()
+    })
+
+    const cover = createDeckCaseCover(entry)
+    const cbar = createColorBar(entry.summary)
+    const info = document.createElement("div")
+    info.className = "deck-case-info"
+
+    const title = document.createElement("div")
+    title.className = "deck-case-title"
+    title.textContent = entry.title
+
+    const meta = document.createElement("div")
+    meta.className = "deck-case-meta"
+    meta.textContent = buildTypeMeta(entry.summary)
+
+    info.append(title, meta)
+    mainBtn.append(cover, cbar, info)
+    card.appendChild(mainBtn)
+
+    // 自作デッキには「表紙変更」「編集」の補助操作を添える
+    if (entry.kind === "custom") {
+        const foot = document.createElement("div")
+        foot.className = "deck-case-foot"
+        const coverBtn = document.createElement("button")
+        coverBtn.type = "button"
+        coverBtn.className = "deck-case-subbtn"
+        coverBtn.textContent = "表紙変更"
+        coverBtn.addEventListener("click", () => {
+            coverEditingDeck = entry
+            renderModalBody()
+        })
+        const editLink = document.createElement("a")
+        editLink.className = "deck-case-subbtn"
+        editLink.href = `/deck.html?deck=${encodeURIComponent(entry.rawName)}`
+        editLink.textContent = "編集する"
+        foot.append(coverBtn, editLink)
+        card.appendChild(foot)
+    }
+
+    return card
+}
+
 function renderModalGrid(container: HTMLElement, allEntries: DeckEntry[], selectedValue: string): void {
     const q = searchText.trim().toLowerCase()
     const filtered = allEntries.filter((e) => {
@@ -470,63 +536,17 @@ function renderModalGrid(container: HTMLElement, allEntries: DeckEntry[], select
         return
     }
 
-    const grid = document.createElement("div")
-    grid.className = "dp-grid"
-
-    for (const entry of filtered) {
-        const card = document.createElement("div")
-        card.className = `deck-case${entry.value === selectedValue ? " is-selected" : ""}${entry.summary.valid ? "" : " is-invalid"}`
-
-        const mainBtn = document.createElement("button")
-        mainBtn.type = "button"
-        mainBtn.className = "deck-case-select"
-        mainBtn.disabled = !entry.summary.valid
-        mainBtn.addEventListener("click", () => {
-            selectDeckValue(activeTarget, entry.value)
-            closeDeckPicker()
-        })
-
-        const cover = createDeckCaseCover(entry)
-        const cbar = createColorBar(entry.summary)
-        const info = document.createElement("div")
-        info.className = "deck-case-info"
-
-        const title = document.createElement("div")
-        title.className = "deck-case-title"
-        title.textContent = entry.title
-
-        const meta = document.createElement("div")
-        meta.className = "deck-case-meta"
-        meta.textContent = buildTypeMeta(entry.summary)
-
-        info.append(title, meta)
-        mainBtn.append(cover, cbar, info)
-        card.appendChild(mainBtn)
-
-        // 自作デッキには「表紙変更」「編集」の補助操作を添える
-        if (entry.kind === "custom") {
-            const foot = document.createElement("div")
-            foot.className = "deck-case-foot"
-            const coverBtn = document.createElement("button")
-            coverBtn.type = "button"
-            coverBtn.className = "deck-case-subbtn"
-            coverBtn.textContent = "表紙変更"
-            coverBtn.addEventListener("click", () => {
-                coverEditingDeck = entry
-                renderModalBody()
-            })
-            const editLink = document.createElement("a")
-            editLink.className = "deck-case-subbtn"
-            editLink.href = `/deck.html?deck=${encodeURIComponent(entry.rawName)}`
-            editLink.textContent = "編集する"
-            foot.append(coverBtn, editLink)
-            card.appendChild(foot)
-        }
-
-        grid.appendChild(card)
+    // 環境区分（編）ごとの見出しで区分けする。見出しは古い順、「その他」は最後
+    for (const group of groupByEra(filtered, (e) => e.eraIndex)) {
+        const heading = document.createElement("div")
+        heading.className = "dp-era-heading"
+        heading.textContent = `${group.heading}（${group.items.length}）`
+        container.appendChild(heading)
+        const grid = document.createElement("div")
+        grid.className = "dp-grid"
+        for (const entry of group.items) grid.appendChild(createDeckCaseCard(entry, selectedValue))
+        container.appendChild(grid)
     }
-
-    container.appendChild(grid)
 }
 
 export function refreshLobbyDeckShowcase(): void {
@@ -554,6 +574,8 @@ export function installLobbyDeckShowcase(): void {
         aiSelect.after(btn)
     }
 
+    installAiDeckRandom()
+
     // 既存のセレクト変更・ストレージ変更・合言葉入力に追従する
     for (const id of ["deck-select", "ai-opp-deck-select"]) {
         document.getElementById(id)?.addEventListener("change", () => refreshLobbyDeckShowcase())
@@ -563,4 +585,32 @@ export function installLobbyDeckShowcase(): void {
     }
 
     refreshLobbyDeckShowcase()
+}
+
+// AI対戦欄のランダム選択。範囲（全区分／〜○○編／○○編のみ）を選んで押すと、
+// 使用可能なデッキ（オリジナル40枚以上＋スタート）から1件選んで既存の change 経路で反映する
+function installAiDeckRandom(): void {
+    const rangeSelect = document.getElementById("ai-deck-random-range") as HTMLSelectElement | null
+    const randomBtn = document.getElementById("ai-deck-random-btn") as HTMLButtonElement | null
+    const note = document.getElementById("ai-deck-random-note")
+    if (!rangeSelect || !randomBtn || rangeSelect.dataset.installed) return
+    rangeSelect.dataset.installed = "1"
+    for (const opt of eraRangeOptions()) {
+        const o = document.createElement("option")
+        o.value = opt.value
+        o.textContent = opt.label
+        rangeSelect.appendChild(o)
+    }
+    randomBtn.addEventListener("click", () => {
+        const select = document.getElementById("ai-opp-deck-select") as HTMLSelectElement | null
+        if (!select) return
+        const candidates = collectEntries("ai-opp-deck-select").filter((e) => e.summary.valid)
+        const picked = pickRandomDeck(candidates, parseEraRange(rangeSelect.value), select.value)
+        if (!picked) {
+            if (note) note.textContent = "この範囲に選べるデッキがありません"
+            return
+        }
+        if (note) note.textContent = ""
+        selectDeckValue("ai-opp-deck-select", picked.value)
+    })
 }

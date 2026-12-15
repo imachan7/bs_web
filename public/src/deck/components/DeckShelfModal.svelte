@@ -7,6 +7,7 @@
     import { recipes } from "../state/recipes.svelte"
     import { coverEpoch, deckCoverOf, deleteSaved, duplicateSaved, loadSaved, renameSaved, saved, updateDeckCover, type SavedDeck } from "../state/savedDecks.svelte"
     import { parseStarterLabel, summarizeDeck, SYMBOL_IMG, type DeckVisualSummary } from "../../ui/deckVisuals"
+    import { deckEraIndex, eraLabel, groupByEra } from "../../deckEra"
 
     let { open = false, initialTab = "starter", onclose }: { open: boolean; initialTab?: "custom" | "starter"; onclose: () => void } = $props()
 
@@ -50,6 +51,7 @@
         return saved.list
             .map((d) => ({
                 deck: d,
+                eraIndex: deckEraIndex(d.cards),
                 summary: summarizeDeck(d.cards, cardOf, deckCoverOf(d.name)),
             }))
             .filter(({ deck: d, summary }) => {
@@ -69,6 +71,7 @@
                     recipe: r,
                     code: parsed.code,
                     title: parsed.title,
+                    eraIndex: deckEraIndex(r.cards),
                     summary: summarizeDeck(r.cards, cardOf),
                 }
             })
@@ -173,8 +176,10 @@
                                 {saved.list.length === 0 ? "保存済みのマイデッキはまだありません。「ブラウザに保存」で登録できます。" : "条件に合うマイデッキが見つかりません。"}
                             </div>
                         {:else}
+                            {#each groupByEra(customItems, (it) => it.eraIndex) as group (group.heading)}
+                            <div class="dp-era-heading">{group.heading}（{group.items.length}）</div>
                             <div class="dp-grid">
-                                {#each customItems as { deck: d, summary } (d.name)}
+                                {#each group.items as { deck: d, eraIndex, summary } (d.name)}
                                     {@const imgUrl = artFor(summary.aceCard?.cardId, "lg")}
                                     <div class="deck-case" class:is-selected={deck.name.trim() === d.name} class:is-invalid={!summary.valid}>
                                         <button type="button" class="deck-case-select" onclick={() => pickCustom(d.name)}>
@@ -189,6 +194,7 @@
                                                 {/if}
                                                 <div class="deck-case-top">
                                                     <span class="deck-case-code custom">マイデッキ</span>
+                                                    <span class="deck-case-era" title="環境区分（入っているカードのうち最も新しい編）">{eraLabel(eraIndex)}</span>
                                                     <span class="deck-case-count" class:invalid={!summary.valid}>
                                                         {summary.valid ? `${summary.total}枚` : `${summary.total}枚（不足）`}
                                                     </span>
@@ -224,13 +230,16 @@
                                     </div>
                                 {/each}
                             </div>
+                            {/each}
                         {/if}
                     {:else}
                         {#if starterItems.length === 0}
                             <div class="dp-empty">条件に合う構築済みデッキが見つかりません。</div>
                         {:else}
+                            {#each groupByEra(starterItems, (it) => it.eraIndex) as group (group.heading)}
+                            <div class="dp-era-heading">{group.heading}（{group.items.length}）</div>
                             <div class="dp-grid">
-                                {#each starterItems as { recipe, code, title, summary } (recipe.key)}
+                                {#each group.items as { recipe, code, title, eraIndex, summary } (recipe.key)}
                                     {@const imgUrl = artFor(summary.aceCard?.cardId, "lg")}
                                     <div class="deck-case">
                                         <button type="button" class="deck-case-select" onclick={() => pickStarter(title, recipe.cards)}>
@@ -245,6 +254,7 @@
                                                 {/if}
                                                 <div class="deck-case-top">
                                                     <span class="deck-case-code starter">{code}</span>
+                                                    <span class="deck-case-era" title="環境区分（入っているカードのうち最も新しい編）">{eraLabel(eraIndex)}</span>
                                                     <span class="deck-case-count">{summary.total}枚</span>
                                                 </div>
                                                 <div class="deck-case-symbols">
@@ -272,6 +282,7 @@
                                     </div>
                                 {/each}
                             </div>
+                            {/each}
                         {/if}
                     {/if}
                 </div>
