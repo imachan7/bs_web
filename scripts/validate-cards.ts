@@ -15,7 +15,7 @@ import * as fs from "node:fs"
 import * as path from "node:path"
 import ACTION_HANDLERS from "../server/src/logic/actions/index"
 import { PAYABLE_TYPES } from "../server/src/logic/actions/pay"
-import { KEYWORDS, auraConditionUnknownKeys } from "../shared/rules"
+import { KEYWORDS, KEYWORD_GRANT_FORMS, TIMED_KEYWORD_GRANT_FORMS, auraConditionUnknownKeys } from "../shared/rules"
 import { magicConditionUnknownKeys } from "../shared/magicCondition"
 import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter } from "../server/src/type"
@@ -809,6 +809,79 @@ function checkBurstEventValues(c: CardData, add: (cardId: string, message: strin
     walk(c.effects)
 }
 
+// キーワード付与の形（KEYWORD_GRANT_FORMS。shared/rules/level.ts）の検査。
+// 付与はラベルを与えるだけなので、実挙動の置き場が素持ちカードの個別記述なのに
+// ラベルだけ付与すると無言で発揮しない（#1274 クイン・メドゥークの【呪滅撃】）。
+// paired は同じカードに実挙動のペア（effectGrant の granted.keywordBody 一致、
+// keywordBody 無しの effectGrant、hyoheki の effectEntryGrant magicNegate）が要る。
+// shinGekitotsu のペアは opponentMustBlock（shinGekitotsu:true）。
+// 期間つき付与（timedContent の type:"keyword"）も同じ表で見る（形が違うものは
+// TIMED_KEYWORD_GRANT_FORMS で上書き。kyoshu は期間付与だけ単独で効く）
+function checkKeywordGrantForms(c: CardData, add: (cardId: string, message: string) => void): void {
+    const effects = c.effects as unknown as Record<string, unknown>[]
+    const hasPair = (keyword: string): boolean => {
+        if (keyword === "shinGekitotsu") {
+            let found = false
+            const walk = (node: unknown): void => {
+                if (Array.isArray(node)) {
+                    node.forEach(walk)
+                    return
+                }
+                if (node === null || typeof node !== "object") return
+                const obj = node as Record<string, unknown>
+                if (obj.type === "opponentMustBlock" && obj.shinGekitotsu === true) found = true
+                if (obj.kind === "mustBlockGrant" && obj.shinGekitotsu === true) found = true
+                Object.values(obj).forEach(walk)
+            }
+            walk(effects)
+            return found
+        }
+        return effects.some((e) => {
+            const granted = e.granted as Record<string, unknown> | undefined
+            if (e.kind === "effectGrant") {
+                return granted?.keywordBody === keyword || granted?.keywordBody === undefined
+            }
+            if (e.kind === "effectEntryGrant") {
+                return keyword === "hyoheki" && granted?.kind === "magicNegate"
+            }
+            return false
+        })
+    }
+    const check = (where: string, keyword: unknown, form: string | undefined): void => {
+        if (typeof keyword !== "string") return
+        if (form === undefined) {
+            add(c.cardId, `${where} の keyword:"${keyword}" は KEYWORD_GRANT_FORMS に無い（実挙動の置き場を決めて分類すること）`)
+            return
+        }
+        if (form === "labelOnly") {
+            add(c.cardId, `${where} の keyword:"${keyword}" は参照専用で付与しても発揮しない（KEYWORD_GRANT_FORMS で labelOnly。実挙動をエンジン側判定かペア付与に寄せること）`)
+            return
+        }
+        if (form === "paired" && !hasPair(keyword)) {
+            add(c.cardId, `${where} の keyword:"${keyword}" は実挙動のペア（effectGrant の granted.keywordBody:"${keyword}" 等）が同じカードに無いと発揮しない（KEYWORD_GRANT_FORMS で paired）`)
+        }
+    }
+    for (const e of effects) {
+        if (e.kind === "keywordGrant") {
+            check(`${String(e.id ?? "keywordGrant")}`, e.keyword, KEYWORD_GRANT_FORMS[e.keyword as keyof typeof KEYWORD_GRANT_FORMS])
+        }
+    }
+    const walkTimed = (node: unknown): void => {
+        if (Array.isArray(node)) {
+            node.forEach(walkTimed)
+            return
+        }
+        if (node === null || typeof node !== "object") return
+        const obj = node as Record<string, unknown>
+        if (obj.type === "keyword" && typeof obj.keyword === "string") {
+            const kw = obj.keyword as keyof typeof KEYWORD_GRANT_FORMS
+            check("timedContent keyword", obj.keyword, TIMED_KEYWORD_GRANT_FORMS[kw] ?? KEYWORD_GRANT_FORMS[kw])
+        }
+        Object.values(obj).forEach(walkTimed)
+    }
+    walkTimed(effects)
+}
+
 // ---- 「書けないものが書けてしまう」軸の検査（burst event の #1262 の横展開）----
 // 型は絞れているのに JSON が型検査の外で、誤記が無言で不発になる軸を、
 // 型側の宣言を正として突き合わせる。許可集合をここに手写しすると型の追加に追随できないため、
@@ -1317,6 +1390,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         checkKidoEffects(c, add)
         checkBurstByOpponentEffectOnly(c, add)
         checkBurstEventValues(c, add)
+        checkKeywordGrantForms(c, add)
         checkInnerDiscriminators(c, add)
         checkKeywordLabels(c, add)
         checkKeywordHeadings(c, add)

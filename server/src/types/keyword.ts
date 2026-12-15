@@ -36,9 +36,10 @@ export type Keyword =
     | "seimei" // 聖命：このスピリットのアタックで相手のライフを減らしたとき、ボイドからコア1個を自分のライフに置く（BS07初出）
     | "kyoshu" // 強襲：アタック時、ターン中に指定数まで、自分のネクサス1つを疲労させることで自身を回復できる（BS07初出）
     | "hyoheki" // 氷壁：相手が指定色のマジックの効果を使用したとき、このスピリットを疲労させることでその効果を無効にする（BS08初出）
-    | "jumetsugeki" // 呪滅撃：効果文に全文が書かれる（相手のライフのコア1個を相手のトラッシュに置くことで、
+    | "jumetsugeki" // 呪滅撃：『相手によるこのスピリットの破壊時』相手のライフのコア1個を相手のトラッシュに
+    // 置くことで、回復状態でフィールドに残る。実挙動は revive.ts が保持判定（spiritHasKeyword）で
+    // 合成して実行する（形A。付与されても効く。#1274）。素持ち3枚の個別 reviveOnDestroy は同形の残置
     | "makobo" // 魔光芒：【光芒】の回収＋マジック再発揮の合成。専用 kind は作らず kobo.ts で合流させる
-    // このスピリットは回復状態でフィールドに残る等）ため、**キーワード固有の処理は無く名前の登録だけ**（BS14初出）
     | "daifunsai" // 大粉砕：**このキーワードを持つカードはプールに存在しない**（BS14時点）。
     // 「【粉砕】/【大粉砕】を持つ自分のスピリットすべて」のように**参照する側**にのみ使う（BS14-062）
     | "fushi" // 不死：トラッシュにあるこのスピリットカードは、指定コストの自分のスピリットが破壊されたとき、
@@ -80,3 +81,27 @@ export type Keyword =
     | "ikkidachi" // 一騎打：ラベル専用（LABELED_KEYWORDS）。相手のスタートステップの step エントリに付ける。挙動は action ikkidachi（logic/keywords/ikkidachi.ts）
     | "mugenba" // 無限刃：ラベル専用（LABELED_KEYWORDS）。保持は Lv の条件だけで判定し、ソウルコアが置かれていなくても持っている扱い（2026-12-14 ユーザー回答）。ラベル判定に selfHasSoulCore を読まない
     | "shinGekitotsu" // 真・激突：ラベル専用（LABELED_KEYWORDS）。既存の triggered エントリにラベルを付け、mustBlockGrant・期間つき opponentMustBlock の付与分も含めて spiritHasLabeledKeyword で判定する
+
+// kind:"keywordGrant" で付与できるキーワード（実挙動がエンジン側保持判定か、
+// ペア付与で実挙動も配る形のもの）。分類の正は shared/rules/level.ts の
+// KEYWORD_GRANT_FORMS（engine / paired）で、level.ts 側で型の一致をコンパイル時に照合する。
+// 参照専用（labelOnly）をここに足すと、付与しても発揮しない形が書けてしまう（#1274）
+export type GrantableKeyword =
+    | "awaken"
+    | "superAwaken"
+    | "clash"
+    | "armor"
+    | "heavyArmor"
+    | "superArmor"
+    | "jugeki"
+    | "funsai"
+    | "daifunsai"
+    | "kobo"
+    | "makobo"
+    | "bofu"
+    | "seimei"
+    | "kyoshu"
+    | "hyoheki"
+    | "jumetsugeki"
+    | "kyoka"
+    | "shinGekitotsu"

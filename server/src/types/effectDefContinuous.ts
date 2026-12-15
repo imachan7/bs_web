@@ -1,5 +1,5 @@
 // 効果の定義のうち、場にある間ずっと効く継続効果と付与（〜Grant・〜As・抑制など）
-import type { AuraCondition, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, FamilyFilter, GlobalConstraintDef, Keyword, LevelDef, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent } from "../type"
+import type { AuraCondition, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent } from "../type"
 import type { EffectDef } from "./effectDef"
 
 export type EffectDefContinuous =
@@ -390,7 +390,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           whileCombined?: true
           onlyWhileSpiritState?: true // whileCombinedの逆。combinedBravesは合体中もeffectSourcesに含まれ続けるため、付けない継続付与は既定では合体後も効き続ける
-          keyword: Keyword
+          keyword: GrantableKeyword // 参照専用キーワードは付与しても発揮しないので型で書けなくする（#1274。分類は KEYWORD_GRANT_FORMS）
           kyoka?: "bpDestroy" | "coreRemove" | "exhaust" | "refresh" | "bpMinus" | "deckMill" // keyword:"kyoka" のとき、与える【強化】の種類（kyokaBonus が付与分を数える）
           exceptUltimate?: true // keyword:"kyoka" の付与がアルティメットの効果には乗らない（keyword エントリの同名欄と同じ）
           target: "ownAll"
