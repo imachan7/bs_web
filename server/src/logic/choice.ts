@@ -56,7 +56,7 @@ import { useMagicByEffect } from "./magic/effectUse"
 import { resumeBraveDestroy } from "./brave"
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
-import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit, revertActivatedUse } from "./GameEngine"
+import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, payBlockDestroyTolls, doActivateAbility, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit, revertActivatedUse } from "./GameEngine"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { newRecordScope } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
@@ -463,6 +463,29 @@ function resolveChoiceInner(
     if (pending.revivePickMany) {
         const err = resolveRevivePickMany(state, pending, instanceId, cardIndex, option)
         if (err) return err
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 起動能力の選択式コスト（疲労させる自分のスピリット／破棄する手札1枚）の選択。action は解決しない。
+    // 答えを持って doActivateAbility をやり直す（コストも「ターンに1回」もまだ済んでいない。#1269）
+    if (pending.activateCostPick) {
+        const entry = pending.activateCostPick
+        if (pending.kind === "card") {
+            if (cardIndex === undefined || !(pending.cardIndices ?? []).includes(cardIndex)) {
+                return "破棄するカードを選んでください"
+            }
+        } else {
+            if (instanceId === undefined || !pending.candidates.includes(instanceId)) {
+                return "対象を選択してください"
+            }
+        }
+        state.pendingChoice = null
+        const error = doActivateAbility(state, pid, entry.instanceId, entry.effectId, {
+            ...(instanceId !== undefined ? { instanceId } : {}),
+            ...(cardIndex !== undefined ? { cardIndex } : {}),
+        })
+        if (error) return error
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }

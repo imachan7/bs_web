@@ -57,6 +57,7 @@ import {
     timedContentsOn,
     activeConstraintsWithSource,
     cardHasColor,
+    costExhaustLocked,
     hostsOf,
     hasKeyword,
     instAllCosts,
@@ -1763,12 +1764,14 @@ export function revertActivatedUse(state: GameState, inst: CardInstance, effectI
     revertOncePerBattleUsed(state, inst, effectId)
 }
 
-// 起動能力（kind: "activated"）。個別の効果は effect.action に載っており、この関数はコスト支払いと発動の枠組みのみを担う
-function doActivateAbility(
+// 起動能力（kind: "activated"）。個別の効果は effect.action に載っており、この関数はコスト支払いと発動の枠組みのみを担う。
+// chosenCost は選択式コストの選択待ち（activateCostPick）に答えたあとの再入でだけ渡る（#1269）
+export function doActivateAbility(
     state: GameState,
     pid: PlayerId,
     instanceId: string,
     effectId: string,
+    chosenCost?: { instanceId?: string; cardIndex?: number },
 ): string | null {
     const error = validateActivateAbility(state, pid, instanceId, effectId)
     if (error) return error
@@ -1788,6 +1791,68 @@ function doActivateAbility(
         (e) => e.kind === "activated" && e.id === effectId,
     )
     if (!effect || effect.kind !== "activated") return "起動能力が見つかりません"
+
+    // 選択式コスト（疲労させる自分のスピリット／破棄する手札1枚）の候補。
+    // 対話モードで候補2つ以上なら持ち主に選ばせる（COST_MODEL.md §2。#1269）。
+    // 候補1つは即確定、非対話（smoke・AIの自動応答）は従来の自動選択（実効BP最小／コスト最大／末尾）を残す。
+    // 選択待ちを立てる時点ではコストも「ターンに1回」の消費も済んでいないので、答えを持って入り直しても二重に払わない
+    const handIndices = (match: (cardId: string) => boolean): number[] =>
+        player.hand.map((_, i) => i).filter((i) => match(player.hand[i]!))
+    const discardPrompt = `${getCard(inst.cardId).name}：破棄する手札1枚を選んでください`
+    let costPick: { kind: "target"; candidates: CardInstance[]; prompt: string } | { kind: "card"; indices: number[]; prompt: string } | undefined
+    const cost = effect.cost
+    if (cost !== undefined && "exhaustOwnFamilyOne" in cost) {
+        costPick = {
+            kind: "target",
+            // 効果では疲労しない（costExhaustLocked。Q22553）個体はコストとして疲労させられないので候補から外す
+            candidates: player.field.spirits.filter(
+                (s) => !s.isRested && !costExhaustLocked(state, pid, s) && matchesFamilyFilter(state, pid, s, cost.exhaustOwnFamilyOne),
+            ),
+            prompt: `${getCard(inst.cardId).name}：疲労させる自分のスピリットを選んでください`,
+        }
+    } else if (cost !== undefined && "discardHandFamily" in cost) {
+        const wanted = Array.isArray(cost.discardHandFamily) ? cost.discardHandFamily : [cost.discardHandFamily]
+        costPick = {
+            kind: "card",
+            indices: handIndices((cardId) => getCard(cardId).type === "spirit" && wanted.some((f) => getCard(cardId).family.includes(f))),
+            prompt: discardPrompt,
+        }
+    } else if (cost !== undefined && "discardHandColor" in cost) {
+        costPick = { kind: "card", indices: handIndices((cardId) => cardHasColor(getCard(cardId), cost.discardHandColor)), prompt: discardPrompt }
+    } else if (cost !== undefined && "discardHandKeyword" in cost) {
+        costPick = {
+            kind: "card",
+            indices: handIndices((cardId) => getCard(cardId).type === "spirit" && hasKeyword(cardId, cost.discardHandKeyword)),
+            prompt: discardPrompt,
+        }
+    } else if (cost !== undefined && "discardHandOne" in cost) {
+        costPick = { kind: "card", indices: player.hand.map((_, i) => i), prompt: discardPrompt }
+    }
+    if (costPick !== undefined && chosenCost === undefined && state.interactiveTargets) {
+        const count = costPick.kind === "target" ? costPick.candidates.length : costPick.indices.length
+        if (count >= 2) {
+            suspend(state, {
+                pid,
+                kind: costPick.kind,
+                prompt: costPick.prompt,
+                candidates: costPick.kind === "target" ? costPick.candidates.map((s) => s.instanceId) : [],
+                ...(costPick.kind === "card" ? { cardZone: "hand" as const, cardOwner: pid, cardIndices: costPick.indices } : {}),
+                optional: false,
+                activateCostPick: { instanceId, effectId },
+                action: { type: "noop" },
+                selfInstanceId: host.instanceId,
+                sourceCardId: inst.cardId,
+            })
+            return null
+        }
+    }
+    if (costPick !== undefined && chosenCost !== undefined) {
+        const ok =
+            costPick.kind === "target"
+                ? chosenCost.instanceId !== undefined && costPick.candidates.some((s) => s.instanceId === chosenCost.instanceId)
+                : chosenCost.cardIndex !== undefined && costPick.indices.includes(chosenCost.cardIndex)
+        if (!ok) return "選択できない対象です"
+    }
 
     // 「Nコスト支払う」は常に pay に任せる（フィールドのコアからも払える・疲労で肩代わりできるネクサスがあれば聞く）
     const reserveTollViaPay = effect.cost !== undefined && "reserveToTrash" in effect.cost
@@ -1809,16 +1874,13 @@ function doActivateAbility(
             `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（このカードの上のコア${n}個をトラッシュ）`,
         )
     } else if ("discardHandFamily" in effect.cost) {
-        // 候補2枚以上なら実対戦では持ち主が選ぶ（COST_MODEL.md §2）。ここは非対話（AI・テスト）の決定的簡略化として、コスト最大の1枚を自動選択する（validateActivate が手札の存在を保証済み）
-        const wanted = Array.isArray(effect.cost.discardHandFamily)
-            ? effect.cost.discardHandFamily
-            : [effect.cost.discardHandFamily]
-        const indices = player.hand
-            .map((_, i) => i)
-            .filter((i) => getCard(player.hand[i]!).type === "spirit" && wanted.some((f) => getCard(player.hand[i]!).family.includes(f)))
-        let bestIdx = indices[0]!
-        for (const i of indices) {
-            if (getCard(player.hand[i]!).cost > getCard(player.hand[bestIdx]!).cost) bestIdx = i
+        // 候補2枚以上なら対話モードでは持ち主が選ぶ（上の costPick）。非対話はコスト最大の1枚を自動選択する
+        const indices = costPick?.kind === "card" ? costPick.indices : []
+        let bestIdx = chosenCost?.cardIndex ?? indices[0]!
+        if (chosenCost?.cardIndex === undefined) {
+            for (const i of indices) {
+                if (getCard(player.hand[i]!).cost > getCard(player.hand[bestIdx]!).cost) bestIdx = i
+            }
         }
         const cardId = player.hand[bestIdx]!
         player.hand.splice(bestIdx, 1)
@@ -1828,12 +1890,13 @@ function doActivateAbility(
             `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（手札の${getCard(cardId).name}を破棄）`,
         )
     } else if ("discardHandColor" in effect.cost) {
-        // 手札の指定色のカード（種別を問わない）1枚を破棄する。discardHandFamily と同じく候補2枚以上ならコスト最大を自動選択する簡略化
-        const color = effect.cost.discardHandColor
-        const indices = player.hand.map((_, i) => i).filter((i) => cardHasColor(getCard(player.hand[i]!), color))
-        let bestIdx = indices[0]!
-        for (const i of indices) {
-            if (getCard(player.hand[i]!).cost > getCard(player.hand[bestIdx]!).cost) bestIdx = i
+        // 手札の指定色のカード（種別を問わない）1枚を破棄する。discardHandFamily と同じく対話モードでは持ち主が選ぶ
+        const indices = costPick?.kind === "card" ? costPick.indices : []
+        let bestIdx = chosenCost?.cardIndex ?? indices[0]!
+        if (chosenCost?.cardIndex === undefined) {
+            for (const i of indices) {
+                if (getCard(player.hand[i]!).cost > getCard(player.hand[bestIdx]!).cost) bestIdx = i
+            }
         }
         const cardId = player.hand[bestIdx]!
         player.hand.splice(bestIdx, 1)
@@ -1843,22 +1906,19 @@ function doActivateAbility(
             `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（手札の${getCard(cardId).name}を破棄）`,
         )
     } else if ("exhaustOwnFamilyOne" in effect.cost) {
-        // 指定系統の回復状態スピリット1体を疲労させる。候補2体以上は実効BP最小を自動選択する簡略化
-        const family = effect.cost.exhaustOwnFamilyOne
-        const candidates = player.field.spirits.filter(
-            (s) => !s.isRested && matchesFamilyFilter(state, pid, s, family),
-        )
-        const chosen = candidates.reduce((min, s) =>
-            effectiveBp(state, pid, s) < effectiveBp(state, pid, min) ? s : min,
-        )
+        // 指定系統の回復状態スピリット1体を疲労させる。候補2体以上は対話モードでは持ち主が選び、非対話は実効BP最小を自動選択する
+        const candidates = costPick?.kind === "target" ? costPick.candidates : []
+        const chosen =
+            candidates.find((s) => s.instanceId === chosenCost?.instanceId) ??
+            candidates.reduce((min, s) => (effectiveBp(state, pid, s) < effectiveBp(state, pid, min) ? s : min))
         exhaustSpirit(state, pid, chosen)
         log(
             state,
             `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（${getCard(chosen.cardId).name}を疲労）`,
         )
     } else if ("discardHandOne" in effect.cost) {
-        // 手札1枚（決定的簡略化：末尾）を破棄し、このスピリット自身を疲労させる
-        const cardId = player.hand.pop()!
+        // 手札1枚を破棄し、このスピリット自身を疲労させる。対話モードでは破棄する1枚を持ち主が選び、非対話は末尾
+        const cardId = player.hand.splice(chosenCost?.cardIndex ?? player.hand.length - 1, 1)[0]!
         player.trashCards.push(cardId)
         exhaustSpirit(state, pid, host)
         log(
@@ -1866,14 +1926,13 @@ function doActivateAbility(
             `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（手札の${getCard(cardId).name}を破棄し、このスピリットを疲労）`,
         )
     } else if ("discardHandKeyword" in effect.cost) {
-        // 指定キーワード持ちのスピリットカード1枚（コスト最大を自動選択する簡略化）を破棄する
-        const keyword = effect.cost.discardHandKeyword
-        const indices = player.hand
-            .map((_, i) => i)
-            .filter((i) => getCard(player.hand[i]!).type === "spirit" && hasKeyword(player.hand[i]!, keyword))
-        let bestIdx = indices[0]!
-        for (const i of indices) {
-            if (getCard(player.hand[i]!).cost > getCard(player.hand[bestIdx]!).cost) bestIdx = i
+        // 指定キーワード持ちのスピリットカード1枚を破棄する。対話モードでは持ち主が選び、非対話はコスト最大を自動選択する
+        const indices = costPick?.kind === "card" ? costPick.indices : []
+        let bestIdx = chosenCost?.cardIndex ?? indices[0]!
+        if (chosenCost?.cardIndex === undefined) {
+            for (const i of indices) {
+                if (getCard(player.hand[i]!).cost > getCard(player.hand[bestIdx]!).cost) bestIdx = i
+            }
         }
         const cardId = player.hand[bestIdx]!
         player.hand.splice(bestIdx, 1)

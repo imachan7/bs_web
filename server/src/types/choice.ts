@@ -209,6 +209,13 @@ export interface PendingChoice {
         chosenIds?: string[]
         context?: DestroyContext
     }
+    activateCostPick?: {
+        // 起動能力（kind:"activated"）の選択式コスト（疲労させる自分のスピリット／破棄する手札1枚）の選択待ち。
+        // **action は解決しない**。答えを持って doActivateAbility をやり直す（コストも「ターンに1回」の消費も
+        // まだ済んでいないので、選び直しで二重に払うことはない。#1269）
+        instanceId: string // 起動能力を持つ個体
+        effectId: string
+    }
     reviveCostPick?: {
         // 「フィールドに残る」のコストの「使う1体／1つ／1枚」の選択待ち（action は解決しない）。
         // 復活の確認（reviveConfirm）に「復活させる」と答えたあとに立つ。選んだ対象でコストを払って復活が確定する
