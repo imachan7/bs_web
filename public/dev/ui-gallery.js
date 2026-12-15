@@ -2037,6 +2037,9 @@ const SCENES = [
     run: async (c) => {
       // B（相手役）が BS31-X01 にソウルコアを載せてアタックし、【連刃】を発揮する
       await clickSel(c.B, '#my-spirits .card[data-card-id="BS31-X01"]', 350)
+      // スマホのドックではラベルを文字だけで写すとソウルコア画像が落ちてただの「＋」になる（再発防止）
+      const dockSoul = c.B.querySelector('#card-dock button[title="リザーブの[ソウルコア]をこの個体に置く"]')
+      if (dockSoul && vis(dockSoul) && !dockSoul.querySelector("img.soul-core-inline")) throw new Error("ドックのソウルコア置きボタンに画像が無い")
       await clickSel(c.B, '#card-dock button[title="リザーブの[ソウルコア]をこの個体に置く"], #my-spirits button[data-core="add-soul"]', 350)
       const dockClose = c.B.querySelector("#card-dock-close")
       if (dockClose && vis(dockClose)) { dockClose.click(); await sleep(250) }

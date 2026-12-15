@@ -22,6 +22,9 @@ interface Selection { zone: "field" | "hand"; id: string }
 // els が2つ以上なら、押したときにどのブレイヴかを選ぶ（names は els と同じ順のブレイヴ名）
 interface Entry {
     label: string
+    // 元のボタンが画像を含むとき（ソウルコアの置き／戻し等。§8.4 で文字ではなく画像＋記号）の子ノード複製。
+    // label は textContent なので画像が落ち、ただの「＋」「−」になって通常コアと見分けがつかなかった
+    labelNodes?: Node[]
     title: string
     disabled: boolean
     els: HTMLElement[]
@@ -57,10 +60,18 @@ function findCard(sel: Selection): HTMLElement | null {
         )
 }
 
+// 元のボタンの見た目をそのまま写す。画像を含むボタンは子ノードを複製し、文字だけのボタンは label で足りる
+function labelOf(btn: HTMLButtonElement): Pick<Entry, "label" | "labelNodes"> {
+    const label = btn.textContent ?? ""
+    return btn.querySelector("img")
+        ? { label, labelNodes: [...btn.childNodes].map((n) => n.cloneNode(true)) }
+        : { label }
+}
+
 function entriesOf(sel: Selection, card: HTMLElement): Entry[] {
     if (sel.zone === "field") {
         const actions = dockActionsOf(card)
-        const plain: Entry[] = actions.filter((a) => a.brave === undefined).map(({ btn }) => ({ els: [btn], title: btn.title, disabled: btn.disabled, label: btn.textContent ?? "" }))
+        const plain: Entry[] = actions.filter((a) => a.brave === undefined).map(({ btn }) => ({ els: [btn], title: btn.title, disabled: btn.disabled, ...labelOf(btn) }))
         const groups = new Map<string, { btn: HTMLButtonElement; brave: string }[]>()
         for (const a of actions) {
             if (a.brave === undefined) continue
@@ -80,7 +91,7 @@ function entriesOf(sel: Selection, card: HTMLElement): Entry[] {
     const m = master(sel.id)
     const verb = PLAY_LABEL[m.type]
     const short = card.dataset.short
-    const badges = [...card.querySelectorAll<HTMLButtonElement>(HAND_SOURCES)].map((src) => ({ els: [src], title: src.title, disabled: src.disabled, label: src.textContent ?? "" }))
+    const badges = [...card.querySelectorAll<HTMLButtonElement>(HAND_SOURCES)].map((src) => ({ els: [src], title: src.title, disabled: src.disabled, ...labelOf(src) }))
     const isMagic = view ? isMagicCard(m, "hand", view, view.you) : m.type === "magic"
     if (m.type === "magic" && card.classList.contains("clickable")) {
         const handIndex = Number(card.dataset.handIndex)
@@ -229,11 +240,13 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
     if (url !== null) art.src = url
     const pick = picking !== null ? entries[picking] : undefined
     if (pick?.names === undefined || pick.els.length < 2) picking = null
-    const button = (label: string, data: Record<string, string>, title = "", disabled = false, role: "primary" | "ghost" = "primary"): HTMLButtonElement => {
+    const button = (label: string, data: Record<string, string>, title = "", disabled = false, role: "primary" | "ghost" = "primary", labelNodes?: Node[]): HTMLButtonElement => {
         const btn = document.createElement("button")
         Object.assign(btn.dataset, data)
         btn.dataset.btnRole = role
-        btn.textContent = label
+        // 画像を含むラベルは子ノード複製で出す（cloneNode はイベントハンドラを写さないので二重発火しない）
+        if (labelNodes) btn.replaceChildren(...labelNodes.map((n) => n.cloneNode(true)))
+        else btn.textContent = label
         btn.title = title
         btn.disabled = disabled
         return btn
@@ -241,7 +254,7 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
     $("card-dock-buttons").replaceChildren(
         ...(picking !== null && pick?.names
             ? [...pick.names.map((name, j) => button(`${pick.label}：${name}`, { dockIndex: String(picking), dockPick: String(j) })), button("戻る", { dockBack: "" }, "", false, "ghost")]
-            : entries.map((entry, i) => button(entry.label, { dockIndex: String(i) }, entry.title, entry.disabled, entry.role ?? "primary"))),
+            : entries.map((entry, i) => button(entry.label, { dockIndex: String(i) }, entry.title, entry.disabled, entry.role ?? "primary", entry.labelNodes))),
     )
     dock.classList.remove("hidden")
 }

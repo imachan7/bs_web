@@ -660,6 +660,8 @@
         border: 1px solid #666;
         color: var(--text-main);
     }
+    /* ドックのボタンは文字14px・最小高44pxなので、ソウルコア画像（既定12px）も少し大きくする */
+    #card-dock-buttons button .soul-core-inline { height: 16px; vertical-align: -3px; }
     #card-dock-buttons button:disabled { opacity: 0.4; cursor: not-allowed; }
     #card-dock-buttons button[data-btn-role="primary"] {
         background: var(--t-btn-primary);
