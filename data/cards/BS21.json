@@ -4852,7 +4852,6 @@
     ],
     "phase": "attack",
     "selfMode": "source",
-    "optional": false,
     "action": {
      "type": "draw",
      "count": 1

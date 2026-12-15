@@ -892,7 +892,6 @@
     "subjectFilter": {
      "nameContains": "渚"
     },
-    "optional": false,
     "action": {
      "type": "if",
      "cond": {

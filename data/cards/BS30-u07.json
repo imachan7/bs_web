@@ -526,7 +526,6 @@
           4,
           5
         ],
-        "optional": false,
         "action": {
           "type": "uTrigger",
           "count": 1,

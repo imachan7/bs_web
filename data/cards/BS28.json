@@ -2695,7 +2695,6 @@
     "levels": [
      2
     ],
-    "optional": false,
     "partnerFilter": {
      "kinds": [
       "ultimate"
@@ -4574,7 +4573,6 @@
      4,
      5
     ],
-    "optional": false,
     "action": {
      "type": "uTrigger",
      "count": 1,
@@ -4841,7 +4839,6 @@
     "levels": [
      4
     ],
-    "optional": false,
     "action": {
      "type": "uTrigger",
      "count": 1,
@@ -5786,7 +5783,6 @@
     "levels": [
      2
     ],
-    "optional": false,
     "action": {
      "type": "refresh",
      "side": "own",

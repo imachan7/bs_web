@@ -727,7 +727,6 @@
         ],
         "byOpponentEffectOnly": true,
         "eventTargetIsSelf": true,
-        "optional": false,
         "action": {
           "type": "removeCores",
           "to": "trash",
@@ -1583,7 +1582,6 @@
           2
         ],
         "byOpponentEffectOnly": true,
-        "optional": false,
         "action": {
           "type": "refresh",
           "all": true,
@@ -4307,7 +4305,6 @@
         "phase": "main",
         "turn": "own",
         "selfMode": "source",
-        "optional": false,
         "action": {
           "type": "draw",
           "count": 1
@@ -4358,7 +4355,6 @@
           2
         ],
         "byOpponentEffectOnly": true,
-        "optional": false,
         "action": {
           "type": "destroy",
           "count": 1,
@@ -4506,7 +4502,6 @@
           2
         ],
         "byOpponentEffectOnly": true,
-        "optional": false,
         "action": {
           "type": "exhaust",
           "count": 1
@@ -5081,7 +5076,6 @@
         "levels": [
           2
         ],
-        "optional": false,
         "action": {
           "type": "discard",
           "from": "hand",

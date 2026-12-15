@@ -221,7 +221,6 @@
           "family": "剣刃"
         },
         "selfMode": "source",
-        "optional": false,
         "oncePerTurn": true,
         "onceScope": "name",
         "action": {

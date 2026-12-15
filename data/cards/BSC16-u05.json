@@ -323,7 +323,6 @@
     "subjectFilter": {
      "summonedBy": "onstage"
     },
-    "optional": false,
     "action": {
      "type": "timedEffect",
      "content": [

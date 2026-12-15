@@ -918,7 +918,6 @@
     ],
     "phase": "attack",
     "turn": "opponent",
-    "optional": false,
     "action": {
      "type": "draw",
      "count": 1

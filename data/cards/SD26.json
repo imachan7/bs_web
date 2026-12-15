@@ -816,7 +816,6 @@
     "selfMode": "source",
     "phase": "attack",
     "turn": "own",
-    "optional": false,
     "action": {
      "type": "timedEffect",
      "content": [
@@ -968,7 +967,6 @@
     "ignoreEventTarget": true,
     "phase": "attack",
     "turn": "opponent",
-    "optional": false,
     "action": {
      "type": "destroy",
      "count": 1,
@@ -1381,7 +1379,6 @@
     "hitCardPick": {
      "cardType": "ultimate"
     },
-    "optional": false,
     "action": {
      "type": "destroy",
      "count": 1,

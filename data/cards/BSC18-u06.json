@@ -202,7 +202,6 @@
         },
         "phase": "attack",
         "turn": "both",
-        "optional": false,
         "action": {
           "type": "placeCores",
           "from": "void",
@@ -223,7 +222,6 @@
         },
         "phase": "attack",
         "turn": "both",
-        "optional": false,
         "action": {
           "type": "draw",
           "count": 1

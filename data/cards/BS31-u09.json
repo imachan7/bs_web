@@ -148,7 +148,6 @@
     },
     "phase": "attack",
     "turn": "own",
-    "optional": false,
     "action": {
      "type": "return",
      "to": "hand",

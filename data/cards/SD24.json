@@ -328,7 +328,6 @@
      ],
      "family": "闘神"
     },
-    "optional": false,
     "action": {
      "type": "placeCores",
      "from": "void",
@@ -432,7 +431,6 @@
       "ultimate"
      ]
     },
-    "optional": false,
     "action": {
      "type": "timedEffect",
      "content": [

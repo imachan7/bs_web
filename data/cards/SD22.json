@@ -760,7 +760,6 @@
       "ultimate"
      ]
     },
-    "optional": false,
     "action": {
      "type": "timedEffect",
      "content": [
@@ -791,7 +790,6 @@
       "ultimate"
      ]
     },
-    "optional": false,
     "action": {
      "type": "placeCores",
      "from": "void",
@@ -849,7 +847,6 @@
      "spirit",
      "ultimate"
     ],
-    "optional": false,
     "action": {
      "type": "draw",
      "count": 1
@@ -868,7 +865,6 @@
       "ultimate"
      ]
     },
-    "optional": false,
     "action": {
      "type": "exhaust",
      "count": 1

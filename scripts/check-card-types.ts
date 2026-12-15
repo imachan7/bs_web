@@ -35,7 +35,7 @@ for (const f of readdirSync(cardsDir).filter(n => n.endsWith(".json")).sort()) {
 let out = ""
 try {
     execFileSync(join(root, "node_modules/.bin/tsc"), [
-        "--ignoreConfig", "--noEmit", "--strict", "--exactOptionalPropertyTypes", "--skipLibCheck",
+        "--ignoreConfig", "--noEmit", "--pretty", "false", "--strict", "--exactOptionalPropertyTypes", "--skipLibCheck",
         "--target", "esnext", "--module", "nodenext", "--allowImportingTsExtensions", "--types", "node",
         "--noErrorTruncation",
         ...[...lines.keys()].map(n => join(tmp, n)),

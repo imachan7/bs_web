@@ -1504,7 +1504,6 @@
      3
     ],
     "oncePerTurn": true,
-    "optional": false,
     "action": {
      "type": "placeCores",
      "from": "void",
@@ -1790,7 +1789,6 @@
      "family": "剣刃"
     },
     "selfMode": "source",
-    "optional": false,
     "action": {
      "type": "fireEffect",
      "trigger": "onSummon",
@@ -1983,7 +1981,6 @@
      "brave",
      "magic"
     ],
-    "optional": false,
     "action": {
      "type": "placeCores",
      "from": "void",
@@ -3486,7 +3483,6 @@
       ]
      }
     },
-    "optional": false,
     "action": {
      "type": "draw",
      "count": 1
@@ -4291,7 +4287,6 @@
     },
     "selfMode": "source",
     "paidCostOnly": true,
-    "optional": false,
     "oncePerTurn": true,
     "onceScope": "name",
     "action": {
@@ -5843,7 +5838,6 @@
      }
     },
     "selfMode": "source",
-    "optional": false,
     "action": {
      "type": "placeCores",
      "from": "void",
@@ -6033,7 +6027,6 @@
       "min": 5
      }
     },
-    "optional": false,
     "action": {
      "type": "draw",
      "count": 2
@@ -6096,7 +6089,6 @@
     },
     "selfMode": "source",
     "paidCostOnly": true,
-    "optional": false,
     "action": {
      "type": "placeCores",
      "from": "void",

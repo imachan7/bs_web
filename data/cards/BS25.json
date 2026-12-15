@@ -1871,7 +1871,6 @@
     "subjectFilter": {
      "bunshin": true
     },
-    "optional": false,
     "action": {
      "type": "bunshinStack"
     }
@@ -1890,7 +1889,6 @@
     "subjectFilter": {
      "bunshin": true
     },
-    "optional": false,
     "action": {
      "type": "bunshinStack"
     }
@@ -2591,7 +2589,6 @@
      ],
      "color": "white"
     },
-    "optional": false,
     "action": {
      "type": "sequence",
      "actions": [
@@ -4325,7 +4322,6 @@
       "ultimate"
      ]
     },
-    "optional": false,
     "action": {
      "type": "moveCards",
      "from": "trash",
@@ -4713,7 +4709,6 @@
     "condition": {
      "lastMilledHasUltimate": true
     },
-    "optional": false,
     "action": {
      "type": "lifeCrush",
      "count": 1
@@ -5872,7 +5867,6 @@
       "ultimate"
      ]
     },
-    "optional": false,
     "action": {
      "type": "moveCards",
      "from": "trash",
@@ -6275,7 +6269,6 @@
     ],
     "phase": "attack",
     "turn": "both",
-    "optional": false,
     "action": {
      "type": "discard",
      "from": "deck",
@@ -7498,7 +7491,6 @@
       }
      ]
     },
-    "optional": false,
     "action": {
      "type": "destroy",
      "count": 1,

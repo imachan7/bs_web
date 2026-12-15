@@ -140,8 +140,7 @@
     "action": {
      "type": "refresh",
      "target": "self"
-    },
-    "optional": false
+    }
    },
    {
     "id": "BS19-003-e2",
@@ -5977,7 +5976,6 @@
     "subjectFilter": {
      "keyword": "rensa"
     },
-    "optional": false,
     "action": {
      "type": "return",
      "to": "hand",
@@ -6599,7 +6597,6 @@
     "levels": null,
     "byOpponentEffectOnly": true,
     "selfMode": "source",
-    "optional": false,
     "action": {
      "type": "trashSelfFromField"
     }
@@ -6673,7 +6670,6 @@
     "levels": null,
     "byOpponentEffectOnly": true,
     "selfMode": "source",
-    "optional": false,
     "action": {
      "type": "trashSelfFromField"
     }
@@ -6880,7 +6876,6 @@
     "levels": null,
     "byAttackOnly": true,
     "selfMode": "source",
-    "optional": false,
     "action": {
      "type": "trashSelfFromField"
     }
@@ -7272,7 +7267,6 @@
     "levels": null,
     "byAttackOnly": true,
     "selfMode": "source",
-    "optional": false,
     "action": {
      "type": "trashSelfFromField"
     }
@@ -7397,7 +7391,6 @@
     "levels": null,
     "byAttackOnly": true,
     "selfMode": "source",
-    "optional": false,
     "action": {
      "type": "trashSelfFromField"
     }

@@ -471,7 +471,6 @@
     "levels": [
      2
     ],
-    "optional": false,
     "action": {
      "type": "timedEffect",
      "content": [

@@ -614,7 +614,6 @@
         },
         "selfMode": "source",
         "oncePerSimultaneousExhaust": true,
-        "optional": false,
         "action": {
           "type": "draw",
           "count": 1
@@ -631,7 +630,6 @@
         "subjectFilter": {
           "hasSoulCore": true
         },
-        "optional": false,
         "action": {
           "type": "destroy",
           "count": 1,
