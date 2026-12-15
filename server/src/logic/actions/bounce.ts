@@ -11,7 +11,7 @@ import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } fr
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { getCard, log, opponentOf, pushResumeFrames, suspend } from "../GameState"
-import { applyBothSidesRedirectToCandidates, returnNexusToDeckTop, voidCoreToOwnTrash, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand, tryInteractiveTargetChoice } from "../EffectModules"
+import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexusToDeckTop, voidCoreToOwnTrash, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand, tryInteractiveTargetChoice } from "../EffectModules"
 import { bravesOf, countNexusesWeighted, effectiveBp, heavyArmorColorsOf, instColors, hasGlobalConstraint, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
 import { instBaseCost } from "../../../../shared/rules/level"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
@@ -430,26 +430,29 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
         recordMoved(state, moved)
 }
 
-type NexusBounceAction = Extract<EffectAction, { type: "return"; to: "hand" | "deckTop" }>
+type NexusBounceAction = Extract<EffectAction, { type: "return"; to: "hand" | "deckTop" | "deckBottom" }>
 
-// nexus:"only" の入口（return の to:"hand"／"deckTop"）
+// nexus:"only" の入口（return の to:"hand"／"deckTop"／"deckBottom"）
 function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
-    const toDeck = action.to === "deckTop"
+    const toDeck = action.to !== "hand"
+    const destLabel = action.to === "deckTop" ? "デッキの上" : action.to === "deckBottom" ? "デッキの下" : "手札"
         // bounceProgress は選択の再入をまたぐ「戻した回数」（内部用）。再入時は戻した記録を消さない
         if (action.bounceProgress === undefined) recordMoved(state, []) // 戻したカードの記録（「ネクサスを戻したなら」が読む）。何も戻せなかった道筋でも空にする
         // voidCoreToOwnTrashIfOpponent は「戻したカードが相手のもの」を if で書けないので軸のまま持つ
         const voidCore = action.to === "hand" ? action.voidCoreToOwnTrashIfOpponent : undefined
         const bounceOne = (pid: PlayerId, nexus: CardInstance): void => {
             // ownNexusIndestructible の alsoBounce（BS28-068）：相手の効果では手札に戻らない。
-            // ネクサスの戻しは markBounce を通らないので、戻す時点でここで止める（デッキの上へは防がない）
+            // ネクサスの戻しは markBounce を通らないので、戻す時点でここで止める（デッキの上・下へは防がない）
             if (!toDeck && hasOwnNexusBounceProtection(state, pid, nexus, { sourcePid: owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) })) {
                 log(state, `${getCard(nexus.cardId).name}は${sourceName}の効果で手札に戻らなかった。`)
                 return
             }
             recordMoved(state, [...lastMovedOf(state), nexus.cardId])
-            if (toDeck) {
+            if (action.to === "deckTop") {
                 returnNexusToDeckTop(state, pid, nexus.instanceId)
+            } else if (action.to === "deckBottom") {
+                returnNexusToDeckBottom(state, pid, nexus.instanceId)
             } else {
                 returnNexusToHand(state, pid, nexus.instanceId)
             }
@@ -532,7 +535,8 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
             }
         }
         let picked = action.bounceProgress !== undefined ? targetInstanceId : undefined
-        for (let i = action.bounceProgress ?? 0; i < (action.count ?? 1); i++) {
+        const limit = typeof action.count === "number" ? action.count : 1
+        for (let i = action.bounceProgress ?? 0; i < limit; i++) {
             const cands = state.players[opp].field.nexuses
             let nexus: CardInstance | undefined
             if (picked !== undefined) {
@@ -542,7 +546,7 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
                 requestChoice(
                     state,
                     owner,
-                    `${sourceName}：${toDeck ? "デッキの上" : "手札"}に戻すネクサスを選んでください`,
+                    `${sourceName}：${destLabel}に戻すネクサスを選んでください`,
                     cands.map((n) => n.instanceId),
                     false,
                     { ...action, bounceProgress: i },
@@ -809,7 +813,7 @@ function returnSelfToDeckBottomAsCost(ctx: ActionCtx): void {
 const returnToDeckTopHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type: "return"; to: "deckTop" }>): void =>
     action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeckTop(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
 const returnToDeckBottomHandler = (ctx: ActionCtx, action: DeckReturnAction): void =>
-    action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.to === "deckBottom" && action.budget !== undefined ? returnToDeckBottomByBudget(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
+    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.to === "deckBottom" && action.budget !== undefined ? returnToDeckBottomByBudget(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
 
 type DeckBottomReturn = Extract<EffectAction, { type: "return"; to: "deckBottom" }>
 
