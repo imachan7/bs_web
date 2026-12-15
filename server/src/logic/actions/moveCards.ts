@@ -929,9 +929,19 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     const chooser = action.chooserIsTarget ? zonePid : owner
     const toDeck = action.dest === "deckTop" || action.dest === "deckBottom"
     const all = moveCardCandidates(state, owner, action, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId)
+    // F17（BS34-076-1）：最初に選んだカードと同じカード名だけを候補にする（既存の pick.name 照合をそのまま使う）
+    const sameNameOk = (exclude: number[], j: number): boolean =>
+        action.pick?.sameName !== true ||
+        exclude.length === 0 ||
+        matchesPick(zone[j]!, { name: getCard(zone[exclude[0]!]!).name }, undefined, undefined, state, zonePid)
     // F1：exclude＝既に選んだ位置。候補は、既に選んだカードと合わせて色の割り当てが存在するものだけ
     const choosable = (exclude: number[]): number[] =>
-        all.filter((j) => !exclude.includes(j) && (action.pick?.distinctColors !== true || distinctColorsAssignable([...exclude, j].map((k) => zone[k]!))))
+        all.filter(
+            (j) =>
+                !exclude.includes(j) &&
+                sameNameOk(exclude, j) &&
+                (action.pick?.distinctColors !== true || distinctColorsAssignable([...exclude, j].map((k) => zone[k]!))),
+        )
     // 召喚・配置・使用と、手札の破棄（旧 discardSelfChoose：選んだ1枚をその場で捨ててから次を聞く）は1枚ずつ送る
     if (action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast" || action.dest === "exMark" || (action.from === "hand" && action.dest === "trash")) {
         moveOneAtATime(ctx, action, all)
@@ -1090,6 +1100,15 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     // 非対話（テスト・AI）と選ぶ余地が無いとき：末尾（新しい方）から。既に選んだぶんが先
     // F1：まとめて取ると、個々には割り当て可でも全体で不可になる組み合わせが入るため、候補を
     // 1枚ずつ割り当て可否を見ながら積む（自動選択も同じ判定を通す。#933 承認）
+    if (action.pick?.sameName === true) {
+        const taken: number[] = [...picked]
+        for (const j of candidates.reverse()) {
+            if (taken.length >= count) break
+            if (sameNameOk(taken, j)) taken.push(j)
+        }
+        finish(taken)
+        return
+    }
     if (action.pick?.distinctColors === true) {
         const taken: number[] = [...picked]
         for (const j of candidates.reverse()) {

@@ -297,6 +297,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 enableSoulCore(s)
                 s.players.p1.soulCore = { zone: "instance", instanceId: sourceInst.instanceId }
                 sourceInst.soulCoreOn = true
+            } else if (JSON.stringify(entry["action"] ?? {}).includes('"type":"moveSoulCore"')) {
+                enableSoulCore(s)
             }
             // condition ownCoresTotalAtLeast（フィールド/リザーブ/トラッシュのコア合計。BS32-XX01-2）は、足りるだけリザーブに置く
             const coresNeeded = (entry["condition"] as { ownCoresTotalAtLeast?: number } | undefined)?.ownCoresTotalAtLeast
@@ -328,6 +330,12 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             }
             // 「回復する」効果は発生源が疲労していないと盤面が動かない（BSC16-021-3）
             if (sourceInst && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) sourceInst.isRested = true
+            // ネクサスが発生源で自分のスピリット/アルティメットを回復する効果（BS34-063-1）は、
+            // 自分側に疲労したスピリットが無いと盤面が動かない
+            if (src.type === "nexus" && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) {
+                const restedOwn = s.players.p1.field.spirits[0] ?? put(s, "p1", foe, coresFor(foe, 1))
+                restedOwn.isRested = true
+            }
             // ソウルコアの置き先そのものを回復させる形（paidDestination。BS32-067-2）は、
             // 置き先になる自分の疲労スピリットが要る
             if (JSON.stringify(entry["action"] ?? {}).includes('"paidDestination":true')) {
