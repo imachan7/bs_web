@@ -22,7 +22,7 @@ import { instMinLevelCores, suspend } from "../GameState"
 import { exhaustNexus } from "../state/exhaust"
 import { kyoshuAlternativePays, kyoshuLimitOf, kyoshuUsedOf } from "../keywords/kyoshu"
 import { lifeLossAllowed } from "../lifeGate"
-import { cardIsType, canDiscardHand, effectiveBp, hasGlobalConstraint, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, battlers } from "../../../../shared/rules"
+import { cardIsType, canDiscardHand, effectiveBp, hasGlobalConstraint, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, battlers, timedPlayerRules } from "../../../../shared/rules"
 import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
 import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay } from "./bounce"
 import { removeCoresAchievableCountForPay, removeCoresKyokaBonus } from "./removeCores"
@@ -855,6 +855,14 @@ function soulCoreCostVanishesSelf(state: GameState, owner: PlayerId, self: CardI
     return cost.type === "moveSoulCore" && soulCoreOnInstance(state.players[owner], self.instanceId) && self.cores - 1 < instMinLevelCores(self)
 }
 
+// F37（BS34-060-2）：「ソウルコアを自分のトラッシュに置いたものとして発揮する」期間つきルールに当てはまるか
+function soulCoreToTrashTreatedAsPaid(state: GameState, owner: PlayerId, self: CardInstance | null, cost: EffectAction): boolean {
+    if (cost.type !== "moveSoulCore" || cost.to !== "trash" || self === null) return false
+    const card = getCard(self.cardId)
+    if (card.type !== "spirit") return false
+    return timedPlayerRules(state, owner).some((r) => r.type === "treatSoulCorePaidToTrashForPid" && card.name.includes(r.nameContains))
+}
+
 function judgePay(
     state: GameState, owner: PlayerId, self: CardInstance | null, action: Extract<EffectAction, { type: "pay" }>,
     srcColors: Color[] | undefined, srcType: CardType | undefined, eventTargetId?: string, skipThen = false,
@@ -870,8 +878,11 @@ function judgePay(
     if (action.costOnly) skipThen = true
     // revealOpen をコストにするとき、then はオープンした中身で決まるため事前判定しない（skipThen と同じ扱い。BS28-034-1）
     if (action.cost.type === "revealOpen") skipThen = true
+    const soulPaidAsIf = soulCoreToTrashTreatedAsPaid(state, owner, self, c)
     // 「Nコスト支払う」はリザーブ＋フィールドのコアから払える。疲労で肩代わりできるネクサスがあれば、その分は払う数から引く
-    if (isReserveToll(c)) {
+    if (soulPaidAsIf) {
+        // ソウルコアをトラッシュに置いたものとして扱うのでコストの成立判定は不要
+    } else if (isReserveToll(c)) {
         const assist = effectCostDiscountNexus(state, owner, self?.cardId)
         if (costPayPlan(state, owner, Math.max(0, c.count - (assist?.amount ?? 0))) === null) return { cost: c, reason: UNPAYABLE_REASONS.removeCores ?? "コアが足りない" }
     } else if (isKyoshuNexusPay(action) && action.kyoshuPayVia !== undefined && action.kyoshuPayVia !== "nexus" && !("pickLabel" in action.kyoshuPayVia)) {
@@ -893,7 +904,7 @@ function judgePay(
         }
     }
     // [ソウルコア]を動かして自身が消滅しても発揮はできる（ルールマニュアル Ver.17.0）。then が自身にだけ掛かるときは、掛ける相手がいなくなるので払えない
-    if (!skipThen && self && soulCoreCostVanishesSelf(state, owner, self, c) && (action.then.type === "renjin" || ("target" in action.then && action.then.target === "self"))) {
+    if (!skipThen && !soulPaidAsIf && self && soulCoreCostVanishesSelf(state, owner, self, c) && (action.then.type === "renjin" || ("target" in action.then && action.then.target === "self"))) {
         return { cost: c, reason: "効果を受けるこのスピリットが消滅する" }
     }
     // then がソウルコアの置き先を要るとき：置き先候補のうち then を解決できる組が1つでもあれば成立
@@ -1224,6 +1235,8 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             // revealOpen は任意のオープンなので、発動の確認とは別に解決時に聞く（BS28-034-1。markPayConfirmed では confirmed を付けない）
             : action.cost.type === "revealOpen"
             ? `${sourceName}：デッキをオープンしますか？`
+            : soulCoreToTrashTreatedAsPaid(state, owner, self, action.cost)
+            ? `${sourceName}：ソウルコアをトラッシュに置いたものとして効果を発揮しますか？`
             : `${sourceName}：コストを支払って効果を発揮しますか？`
         requestActivationConfirm(state, owner, prompt, resume, self, action.onceRevert, { sourceCardId })
         return
@@ -1237,7 +1250,9 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     if (action.limitByKeyword === "kyoshu" && cost.type === "exhaust") cost = { ...cost, viaKyoshu: true }
     // [ソウルコア]を払う cost は支払いとして印を付ける（支払いでトラッシュへ送るときは soulCorePlaced を出さない。部品 G）
     cost = markSoulCorePayment(cost)
-    let tollCovered = false
+    const soulPaidAsIf = soulCoreToTrashTreatedAsPaid(state, owner, self, cost)
+    let tollCovered = soulPaidAsIf
+    if (soulPaidAsIf) log(state, `${sourceName}：ソウルコアをトラッシュに置いたものとして効果を発揮した。`)
     // 強襲の支払い方を決める。払える方法が複数あれば option 選択で聞き、答えは kyoshuPayVia で運ぶ。
     // 非対話時は通常のネクサス疲労を優先し、払えなければ先頭の代替を使う。
     // 代替を選んだら cost を代替 cost に差し替え、発生源（altSource）を self として解決する

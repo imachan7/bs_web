@@ -35,7 +35,8 @@ export function moveSoulCoreSourceInstance(
     return matchesTarget(state, owner, fromInst, resolved, self?.instanceId) ? fromInst : undefined
 }
 
-// fromFilter 指定時、[ソウルコア]が載っている場の個体が条件を満たすかを見る（ULTIMATE_PLAN B1: kinds 未指定はスピリットのみ）
+// fromFilter 指定時、[ソウルコア]が載っている場の個体が条件を満たすかを見る（ULTIMATE_PLAN B1: kinds 未指定はスピリットのみ）。
+// from に "reserve" 等と "field" を並べたとき、場の個体以外に載っている分は moveSoulCoreAllowed で既に判定済みなので通す
 export function moveSoulCoreFromFilterOk(
     state: GameState,
     owner: PlayerId,
@@ -43,6 +44,8 @@ export function moveSoulCoreFromFilterOk(
     fromFilter: TargetFilter | undefined,
 ): boolean {
     if (!fromFilter) return true
+    const soul = state.players[owner].soulCore
+    if (soul !== null && soul.zone !== "instance") return true
     return moveSoulCoreSourceInstance(state, owner, self, fromFilter) !== undefined
 }
 

@@ -678,7 +678,7 @@ export type EffectDefContinuous =
           whileSpirit?: true // ブレイヴがスピリット状態（単独）のときだけ。whileCombinedの逆
           levels: number[] | null
           target: "self" | "ownAll" // self=発生源自身／ownAll=持ち主のスピリットすべて
-          filter?: TargetFilter // ownAll の絞り。合体中のブレイヴの self（ホスト）にも当てる（「合体元が〜のとき」）
+          filter?: TargetFilter // ownAll・self（合体中ブレイヴのホスト含む）の絞り込み
           color: Color
           count?: number // 省略時1
           counter?: EffectCounter // 指定時はcountを無視（0なら追加しない）
