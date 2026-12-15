@@ -1,7 +1,7 @@
 // 効果の**流れ**を決めるだけのアクション（何かを破壊したりコアを動かしたりはしない）。
 // いまは「〜する。**または**、〜する」の分岐だけが入っている。
 import { createSummoned } from "../summonInstance"
-import { pickEnemyCandidates, targetableNexuses, targetableSpirits } from "../targeting"
+import { pickEnemyCandidates, requestActivationConfirm, targetableNexuses, targetableSpirits } from "../targeting"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { payMagicCostThenResolve } from "../magic/payThenResolve"
 import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
@@ -880,6 +880,10 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             log(state, `${sourceName}：${card.name}はコストを支払わなければ配置できない。`)
             return
         }
+        if (action.optional === true && !action.confirmed && state.interactiveTargets) {
+            requestActivationConfirm(state, owner, `${card.name}：コストを支払わずに配置しますか？`, { ...action, confirmed: true }, null, undefined, { sourceCardId: cardId })
+            return
+        }
         if (player.burst === cardId) {
             player.burst = null
             player.burstSet = false
@@ -904,6 +908,28 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         }
         player.trashCards.push(cardId)
         log(state, `${sourceName}：${denial}：${card.name}をトラッシュへ置いた。`)
+        return
+    }
+    if (action.optional === true && !action.confirmed && state.interactiveTargets) {
+        const combineHostId = card.type === "brave" ? braveCombineCandidates(state, owner, cardId)[0] : undefined
+        const minMaintain = combineHostId !== undefined ? 0 : summonMinCores(state, owner, card)
+        if (action.tenshoDone !== true && hasBurstTensho(card) && burstTenshoTargets(state, owner, card).length === 0) {
+            log(state, `${sourceName}：【バースト転召】で、コアをボイドに置いた後も召喚できる自分のスピリットがいないため、${card.name}を召喚できなかった。`)
+            return
+        }
+        if (!action.payCost && !canPayFreeSummonSurcharge(state, owner, card, minMaintain, true)) {
+            log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
+            return
+        }
+        requestActivationConfirm(
+            state,
+            owner,
+            `${card.name}：${action.payCost ? "コストを支払って" : "コストを支払わずに"}召喚しますか？`,
+            { ...action, confirmed: true },
+            null,
+            undefined,
+            { sourceCardId: cardId },
+        )
         return
     }
     // 手順は「転召（対象のコアをボイドへ）→ 置くコアを選んで払う → 場に出す → 召喚時効果」（RESUME_STACK.md §6。2026-08-13 ユーザー確認）。
@@ -963,7 +989,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     const owed = action.payCost ? fullCost : surchargeOwed(state, owner, card, true)
     const surchargeOnly = !action.payCost && owed > 0
     const resumeAction = millDeckCount > 0 || action.millDeckCount !== undefined ? { ...action, millDeckCount } : action
-    if (combineHostId === undefined && action.placeCores === undefined && askSummonCores(state, owner, card, owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly)) return
+    if (combineHostId === undefined && action.placeCores === undefined && askSummonCores(state, owner, card, owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly, false, action.optional === true)) return
     if (action.payCost ? normalReserveOf(player) < maintain + cost + summonVoidToll(state, card) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         return
