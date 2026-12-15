@@ -957,10 +957,19 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             log(state, `${sourceName}：シンボルを追加する対象がいなかった。`)
             return
         }
-        const record = { content: [content], target: { kind: "instance" as const, instanceId: self.instanceId }, until: action.duration, ownerPid: owner }
+        const count =
+            content.countCounter !== undefined
+                ? countedAmount(state, owner, self, content.count ?? 1, content.countCounter, srcType)
+                : (content.count ?? 1)
+        if (count <= 0) {
+            log(state, `${sourceName}：シンボルを追加しなかった。`)
+            return
+        }
+        const { countCounter: _cc, ...resolvedContent } = content
+        const record = { content: [{ ...resolvedContent, count }], target: { kind: "instance" as const, instanceId: self.instanceId }, until: action.duration, ownerPid: owner }
         if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
         else recordFrom(ctx, record)
-        log(state, `${sourceName}：${getCard(self.cardId).name}に、${action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : "このターンの間"}${symbolLabel(content.color)}シンボル${content.count ?? 1}つを追加した。`)
+        log(state, `${sourceName}：${getCard(self.cardId).name}に、${action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : "このターンの間"}${symbolLabel(content.color)}シンボル${count}つを追加した。`)
         return
     }
     if (content.type === "symbolAdd" && content.color) {
@@ -974,8 +983,17 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             log(state, `${sourceName}：シンボルを追加する対象がいなかった。`)
             return
         }
-        recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: target.instanceId }, until: action.duration, ownerPid: owner })
-        log(state, `${sourceName}：${getCard(target.cardId).name}に、${action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : "このターンの間"}${symbolLabel(content.color)}シンボル${content.count ?? 1}つを追加した。`)
+        const count =
+            content.countCounter !== undefined
+                ? countedAmount(state, owner, self, content.count ?? 1, content.countCounter, srcType)
+                : (content.count ?? 1)
+        if (count <= 0) {
+            log(state, `${sourceName}：シンボルを追加しなかった。`)
+            return
+        }
+        const { countCounter: _cc, ...resolvedContent } = content
+        recordFrom(ctx, { content: [{ ...resolvedContent, count }], target: { kind: "instance", instanceId: target.instanceId }, until: action.duration, ownerPid: owner })
+        log(state, `${sourceName}：${getCard(target.cardId).name}に、${action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : "このターンの間"}${symbolLabel(content.color)}シンボル${count}つを追加した。`)
         if (chosen.length + 1 < total) ctx.resolve({ ...action, chosenIds: [...chosen, target.instanceId] })
         return
     }

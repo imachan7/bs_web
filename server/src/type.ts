@@ -354,6 +354,8 @@ export interface BattleState {
     flashOneClosed?: true
     // このバトル中に【Uトリガー】がヒットしているアルティメットの instanceId。バトル外のUトリガーでは書かない。条件 uTriggerHitting だけが読む
     uTriggerHitters?: string[]
+    // アタック宣言時に attackStepEndPrevented ルールの attackerFilter を評価した結果、このバトル中の効果によるアタックステップ終了が禁じられるプレイヤー
+    attackStepEndPreventedFor?: PlayerId[]
 }
 
 // バトル参加者のブロッカー全員（【連刃】の2体目を含む）。参加者を読む場所はここを通す
@@ -416,6 +418,7 @@ export type PlayerRuleDef =
     | { type: "noBurstActivation"; byEvent?: BurstEvent } // このプレイヤーはバーストを発動できない（セットは残る。判定は fireBurstOnEvent）。byEvent＝そのバースト条件（【自分のライフ減少後】等）のバーストだけ
     | { type: "attackBlockSelfCoreToVoidToll"; count?: number; kinds?: ("spirit" | "ultimate")[] } // プレイヤーと個体の両方を対象にし、効果を受けない個体はコアをボイドに置けず宣言不可（Q25451）
     | { type: "treatSoulCorePaidToTrashForPid"; nameContains: string } // このターンの間、カード名に nameContains を含む自分のスピリットすべての効果の pay（moveSoulCore to:"trash"）を、実際にソウルコアを動かさずにトラッシュに置いたものとして発揮できる（後から場に出た個体にも効く。Q22713）
+    | { type: "attackStepEndPrevented"; byEffectOf: "opponent"; attackerFilter?: ResolvedTargetFilter } // このターンの間、attackerFilter に合うスピリット/アルティメットがアタックしたとき、byEffectOf 側の効果によってアタックステップを終了できない（BS34-070-2）
 
 
 // ---- クライアントへ送る公開ビュー（相手の手札・デッキ内容は隠す） ----

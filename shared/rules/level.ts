@@ -311,10 +311,11 @@ export function isTrashReturnAtEndStep(cardId: string): boolean {
 // インスタンス単位のバニラ判定：カード静的（効果テキストが空）‖ 継続付与された「バニラとしても扱う」
 // （kind:"vanillaAsGrant"。refreshLevelAsOverrides が CardInstance.treatedAsVanillaContinuous を都度再構築する）。
 // **場のインスタンスを判定するときは必ずこちらを使う**（isVanillaCard を直接呼ぶと付与が無言で無視される）
-export function instIsVanilla(inst: CardInstance): boolean {
+export function instIsVanilla(inst: CardInstance, excludeCombinedBrave = false): boolean {
     if (inst.treatedAsVanillaContinuous === true || inst.timedVanillaAs === true) return true
     // このターンだけスピリットとして扱われているネクサスは「効果の記述なし」（BS03ゴーレムクラフト）
     if (inst.asSpiritThisTurn !== undefined) return true
+    if (!excludeCombinedBrave && inst.hasCombinedBraveEffects === true) return false
     return isVanillaCard(card(inst.cardId))
 }
 
@@ -946,7 +947,7 @@ export function matchesBraveCondition(
         if (t.cardName !== undefined && !cardNameContains(host, t.cardName)) return false
         // 「合体条件：効果の記述を持たない」（BS10 の18枚中6枚）。
         // 継続付与の「バニラとしても扱う」（BS04スイッチヒッター）も見る instIsVanilla を通す
-        if (t.vanilla === true && !instIsVanilla(host)) return false
+        if (t.vanilla === true && !instIsVanilla(host, excludeBraveCost)) return false
         if (t.keyword !== undefined && !spiritHasKeyword(board, hostOwnerPid, host, t.keyword)) return false
         return true
     })

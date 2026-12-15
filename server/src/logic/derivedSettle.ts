@@ -10,7 +10,7 @@ import type { DestroyEntry } from "./removal"
 import { collectNexusDestructionItems, commitOrDefer, commitPendingDestruction, driveNexusDestruction, flushBounces, grantedFamilies, resumeDestroyNexusCommit, runDestroyQueue } from "./removal"
 import { askNextPickMany } from "./revivePickMany"
 import { collectBraveDestroyItems, resumeBraveDestroy } from "./brave"
-import { currentRecordScope, newRecordScope, recordDestroyedCount } from "./record"
+import { currentRecordScope, newRecordScope, recordDestroyedCount, recordDestroyedSymbols } from "./record"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { randomId } from "../../../shared/randomId"
 import { battlers } from "../../../shared/rules"
@@ -388,6 +388,7 @@ export const settleDerivedHandler: ActionHandler<"settleDerived"> = (ctx, action
         // 列が選択待ちで止まったときも、再開して確定した時点で destroyBatch の recordTo が書く。破壊が無ければ 0 のまま
         const scope = currentRecordScope(state)
         recordDestroyedCount(state, 0, scope)
+        recordDestroyedSymbols(state, 0, scope)
         settleDerived(state, effectId, scope, action.separateAfterCommit === true)
     } finally {
         if (saved !== undefined) state.currentEffectSource = saved

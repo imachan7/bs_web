@@ -160,6 +160,10 @@ const endAttackStepHandler: ActionHandler<"endAttackStep"> = (ctx, action) => {
             return
         }
         if (interceptActionTaxNegate(ctx, action)) return
+        if (state.battle?.attackStepEndPreventedFor?.includes(owner)) {
+            log(state, `${sourceName}：アタックステップを終了できない効果により、アタックステップは終了しない。`)
+            return
+        }
         state.endAttackStepAfterBattle = true
         log(state, `${sourceName}：このターンのアタックステップを終了する。`)
         return
@@ -189,6 +193,10 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
             }
         }
         if (interceptActionTaxNegate(ctx, action)) return
+        if (state.battle.attackStepEndPreventedFor?.includes(owner)) {
+            log(state, `${sourceName}：アタックステップを終了できない効果により、アタックステップは終了しない。`)
+            return
+        }
         // 無条件の終了が先にも後にも1つあれば、条件つき（081）より優先する
         const unconditionalAlready = state.endAttackStepAfterBattle && !state.endAttackStepCondCheck
         if (action.cond === undefined) delete state.endAttackStepCondCheck

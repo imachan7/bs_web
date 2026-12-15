@@ -135,6 +135,7 @@ export interface CardInstance {
     // （action:"reveal" の returnToDeckBottomAtEndStep が立てる。PhaseManager.endTurn がステップ誘発の直後に処理する）
     treatedAsVanillaContinuous?: boolean // 継続付与された「カードに効果の記述を持たないスピリットとしても扱う」（kind:"vanillaAsGrant"）。
     // EffectModules.refreshLevelAsOverrides が毎回全消去→再構築し、instIsVanilla が参照する（BS04スイッチヒッター）
+    hasCombinedBraveEffects?: true // 効果の記述を持つブレイヴと合体している（同上。matchesWithout で自ブレイヴ分を一時除外する）
     effectsDisabledContinuous?: boolean // このスピリットが持つ効果すべてを発揮させない（kind:"spiritEffectsDisabledGrant"）。
     // EffectModules.refreshLevelAsOverrides が毎回全消去→再構築し、shared/rules の effectSources・activeConstraints・
     // spiritHasKeyword と EffectModules.fireTrigger が参照する（BS07ルナースラッシュ）

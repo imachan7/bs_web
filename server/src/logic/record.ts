@@ -104,6 +104,14 @@ export function lastDestroyedCountOf(state: GameState): number {
     return probe ?? state.lastDestroyedCount?.[currentRecordScope(state)] ?? 0
 }
 
+export function recordDestroyedSymbols(state: GameState, n: number, scope: string = currentRecordScope(state)): void {
+    state.lastDestroyedSymbols = { ...(state.lastDestroyedSymbols ?? {}), [scope]: n }
+}
+
+export function lastDestroyedSymbolsOf(state: GameState): number {
+    return probe ?? state.lastDestroyedSymbols?.[currentRecordScope(state)] ?? 0
+}
+
 export function lastDrawnCount(state: GameState): number {
     return probe ?? state.lastDrawn?.[currentRecordScope(state)] ?? 0
 }

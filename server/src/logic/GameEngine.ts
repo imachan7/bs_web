@@ -64,6 +64,7 @@ import {
     instIsCombined,
     spiritHasKeyword,
     matchesTarget,
+    timedPlayerRules,
     resolveSelfRelative,
     hasSuperAwaken,
     isEndStepLocked,
@@ -1365,12 +1366,20 @@ function doAttack(
     const mustTarget = targetSpiritInstanceId !== undefined
         ? mandatoryAttackTargets(state, pid, inst).find((t) => t.instanceId === targetSpiritInstanceId)
         : undefined
+    const preventedFor: PlayerId[] = []
+    for (const r of timedPlayerRules(state, pid)) {
+        if (r.type !== "attackStepEndPrevented") continue
+        if (r.attackerFilter !== undefined && !matchesTarget(state, pid, inst, r.attackerFilter)) continue
+        const targetPid = r.byEffectOf === "opponent" ? opponentOf(pid) : pid
+        if (!preventedFor.includes(targetPid)) preventedFor.push(targetPid)
+    }
     state.battle = {
         attackerInstanceId: instanceId,
         blockerInstanceId: null,
         directed: targetSpiritInstanceId !== undefined,
         ...(targetSpiritInstanceId !== undefined ? { directedTargetInstanceId: targetSpiritInstanceId, directedSeq: ++state.eventSeq } : {}),
         ...(mustTarget ? { directedMustTarget: { ...(mustTarget.maxBp !== undefined ? { maxBp: mustTarget.maxBp } : {}) } } : {}),
+        ...(preventedFor.length > 0 ? { attackStepEndPreventedFor: preventedFor } : {}),
     }
     // アタッカーが場を離れてバトルが終わるときの＞７（【光芒】）で読むために実体参照を控える
     state.battleAttackerRef = inst
