@@ -3,7 +3,8 @@ import type { GameView, PaySource } from "../../../server/src/type"
 import { effectiveCost, master } from "../renderer"
 import { battlers, ownHandKeyword } from "../../../shared/rules"
 import { payingAltPay, spendableNormals } from "./paying"
-import { flashSummonFromHandNow, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, minLevelCores, sokuPayableInstanceIds } from "../../../shared/rules"
+import { flashHandSummonKind, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, minLevelCores, sokuPayableInstanceIds } from "../../../shared/rules"
+import { summonSurcharge } from "../../../shared/cost"
 import { view, ui, send, rerender } from "../main"
 import { sendPlay } from "./play"
 import { assignPayStageCore, initStagedPay } from "./payStages"
@@ -293,12 +294,10 @@ export function assignPayCore(instanceId: string): void {
         return
     }
     const card = master(cardId)
-    // 【神速】召喚は基礎ルールではリザーブからのみ支払える。
-    // sokuPaySourceGrant（旋風渦巻く渓谷Lv2／甲殻戦士ロングホーンLv2-3）が許可した対象のみ例外
-    // （判定はサーバー validateSummon と同一の共有実装）
-    if (view.isFlashTiming && (card.type === "spirit" || card.type === "brave" || card.type === "ultimate") && (ownHandKeyword(view, cardId, "soku") || flashSummonFromHandNow(view, view.you, cardId))) {
-        if (!sokuPayableInstanceIds(view, view.you).has(instanceId)) return
-    }
+    // 【神速】／【ソウル神速】召喚の支払い制限（判定はサーバー validateSummon と同一の共有実装）
+    const flashKind = pay.asMagic === true ? null : flashHandSummonKind(view, view.you, cardId)
+    if (flashKind === "soku" && !sokuPayableInstanceIds(view, view.you).has(instanceId)) return
+    if (flashKind === "soulSoku" && summonSurcharge(view, view.you, card) === 0) return
     // payingRemaining（renderer）と同じ計算にすること。
     // 代替召喚は召喚コスト0、ダイレクトブレイヴは維持コアを置かない
     const isMagicUse = pay.asMagic === true || card.type === "magic"

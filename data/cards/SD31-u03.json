@@ -1,0 +1,147 @@
+[
+  {
+    "cardId": "SD31-013",
+    "name": "土遁之術",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のスピリット1体を疲労させる。\nコストの支払いに[ソウルコア]を使用していたら、さらに、この効果で疲労したスピリットは次の『相手のリフレッシュステップ』が終了するまで回復できない。",
+    "effects": [
+      {
+        "id": "SD31-013-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "timedEffect",
+                "target": "lastTargets",
+                "duration": "nextOpponentRefreshEnd",
+                "content": [
+                  {
+                    "type": "cantRefresh"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD31-X01",
+    "name": "烈風忍者キリカゲ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "起導者",
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ【ソウル神速】『お互いのアタックステップ』\n手札にあるこのカードは、リザーブの[ソウルコア]1個で召喚コストすべてを支払うことができ、リザーブのコアを上に置くことで召喚できる。\nLv1･Lv2･Lv3【起導：緑】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]をトラッシュに置くことで、自分の緑のSバースト1つをただちに発動させる。\nLv3『このスピリットのアタック時』\n相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "SD31-X01-e1",
+        "kind": "keyword",
+        "keyword": "soulSoku",
+        "levels": null
+      },
+      {
+        "id": "SD31-X01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "kido",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "activateBurstIgnoringCondition",
+            "from": "set",
+            "via": "kido",
+            "filter": {
+              "hasSBurst": true,
+              "color": "green"
+            }
+          }
+        }
+      },
+      {
+        "id": "SD31-X01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      }
+    ]
+  }
+]

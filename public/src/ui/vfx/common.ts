@@ -81,6 +81,7 @@ export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     soulDrive: { label: "ソウルドライブ", caption: "ソウルコアを除外して発揮", color: "#E6A635", style: "soul" },
     renjin: { label: "連刃", caption: "相手は可能なら2体でブロック", color: "#D9432F", style: "clash" },
     soku: { label: "神速", caption: "手札から急襲召喚", color: "#2FA85A", style: "ambush" },
+    soulSoku: { label: "ソウル神速", caption: "ソウルコアで急襲召喚", color: "#2FA85A", style: "ambush" },
     resshinsoku: { label: "烈神速", caption: "手札から烈風急襲", color: "#36C269", style: "ambush" },
     bofu: { label: "暴風", caption: "疾風疲労", color: "#2F9E5A", style: "gale" },
     jugeki: { label: "呪撃", caption: "バトル後 破壊の呪い", color: "#8F4FC4", style: "curse" },

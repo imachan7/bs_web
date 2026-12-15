@@ -38,7 +38,7 @@ const GATE_KINDS = new Set([
 // cost 欄があるときだけ関門になる kind
 const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated", "drawDouble"]) // drawDouble の cost はドローの直前に「このネクサスを疲労させることで倍にするか」を必ず聞く（drawDiscard.ts。BS24-094）
 // キーワード（keyword エントリと handKeywordGrant の keyword）
-const GATE_KEYWORDS = new Set(["soku", "resshinsoku", "tensho", "hyoheki", "kyoshu", "shorai"]) // shorai は keywords/shorai.ts が「発動しますか？」を必ず出す（候補が無ければ聞かない）
+const GATE_KEYWORDS = new Set(["soku", "soulSoku", "resshinsoku", "tensho", "hyoheki", "kyoshu", "shorai"]) // shorai は keywords/shorai.ts が「発動しますか？」を必ず出す（候補が無ければ聞かない）
 // 支払いを引数で持つ action の欄
 const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreStep", "costSkipDraw", "thenPay"]
 

@@ -74,6 +74,7 @@ function apply(state: GameState, owner: PlayerId, inst: CardInstance, action: Ti
         recordTimed(state, { content: recorded, target: { kind: "instance", instanceId: inst.instanceId }, until: action.duration, ownerPid: owner, ...src })
     } else if (recorded.length > 0) pushInstanceRecord(state, owner, inst, recorded, action.duration)
     if (action.duration === "nextRefresh") return `${getCard(inst.cardId).name}は、次のリフレッシュステップで${contentLabel(action)}。`
+    if (action.duration === "nextOpponentRefreshEnd") return `${getCard(inst.cardId).name}は、次の『相手のリフレッシュステップ』が終了するまで${contentLabel(action)}。`
     if (action.duration === "nextOpponentAttackStep") return `${getCard(inst.cardId).name}は、次の相手のアタックステップ開始時まで${contentLabel(action)}。`
     if (action.duration === "firstAttack") return `${getCard(inst.cardId).name}は、このステップの最初に${contentLabel(action)}。`
     const period = action.duration === "turn" ? "このターン" : "このバトル"
@@ -1266,8 +1267,8 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
             }
         }
     }
-    // cantRefresh は「このターンの間」でも書ける（個体に付き、効果による回復も止める）。次のリフレッシュ専用の扱いは nextRefresh だけ
-    const nextOnly = (c: Content): boolean => (ONLY_NEXT_REFRESH as readonly string[]).includes(c.type) && !(c.type === "cantRefresh" && (action.duration === "turn" || action.duration === "nextOpponentAttackStep"))
+    // cantRefresh は「このターンの間」等でも書ける（個体に付き、効果による回復も止める）。次のリフレッシュ専用の扱いは nextRefresh だけ
+    const nextOnly = (c: Content): boolean => (ONLY_NEXT_REFRESH as readonly string[]).includes(c.type) && !(c.type === "cantRefresh" && (action.duration === "turn" || action.duration === "nextOpponentRefreshEnd" || action.duration === "nextOpponentAttackStep"))
     if ((action.duration === "nextRefresh") !== action.content.every((c) => nextOnly(c) || (c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps")))) {
         log(state, `${sourceName}：この期間と内容の組み合わせは未対応のため発揮しなかった。`)
         return

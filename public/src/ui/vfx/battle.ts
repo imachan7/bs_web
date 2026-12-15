@@ -331,7 +331,7 @@ export function classifyEffectEvent(heading: string, trigger?: string): EffectMe
     const kw = detectKeywordFromText(heading)
     if (kw && !PASSIVE_KEYWORDS.has(kw)) {
         const tone: VfxChainTone =
-            kw === "soku" || kw === "resshinsoku" || kw === "bofu" || kw === "bunshin" ? "green"
+            kw === "soku" || kw === "soulSoku" || kw === "resshinsoku" || kw === "bofu" || kw === "bunshin" ? "green"
                 : kw === "fushi" || kw === "jugeki" || kw === "jumetsugeki" ? "purple"
                     : kw === "funsai" || kw === "daifunsai" || kw === "hyoheki" ? "blue"
                         : "gold"

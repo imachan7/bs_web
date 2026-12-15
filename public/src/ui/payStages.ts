@@ -2,7 +2,8 @@
 // 状態は PayingState の step／costAssigned／costReserve／placeReserve に持つ。①②は画面の上で分けて数えるだけで、
 // サーバーへ送る形（assigned の合計＝paySources）は変えない。リザーブの取り分はサーバーが残りから取るので送らない
 import type { CardInstance, GameView } from "../../../server/src/type"
-import { battlers, flashSummonFromHandNow, minLevelCores, ownHandKeyword, sokuPayableInstanceIds, summonLevelCostBonus, summonMinCores } from "../../../shared/rules"
+import { battlers, flashHandSummonKind, isSoulSokuSummon, minLevelCores, sokuPayableInstanceIds, summonLevelCostBonus, summonMinCores } from "../../../shared/rules"
+import { summonSurcharge } from "../../../shared/cost"
 import { master } from "../renderer"
 import type { UiState } from "../renderer"
 import { payableFieldCores, payingCardId, payingMillDeckCountAffordable, payingMillDeckMax, payingSoulCoreError, payingStageFilled, payingStageNeeds, paySourceSplitOf, type PayingState } from "./paying"
@@ -40,10 +41,10 @@ function usableOn(v: GameView, pay: PayingState, inst: Inst): number {
     const soul = v.players[v.you].soulCore
     const soulHere = soul?.zone === "instance" && soul.instanceId === inst.instanceId ? 1 : 0
     const cardId = payingCardId(v, pay)
-    if (pay.forMeisai === undefined && cardId !== undefined && v.isFlashTiming) {
-        const t = master(cardId).type
-        const soku = (t === "spirit" || t === "brave" || t === "ultimate") && (ownHandKeyword(v, cardId, "soku") || flashSummonFromHandNow(v, v.you, cardId))
-        if (soku && !sokuPayableInstanceIds(v, v.you).has(inst.instanceId)) return 0
+    if (pay.forMeisai === undefined && pay.asMagic !== true && cardId !== undefined) {
+        const flashKind = flashHandSummonKind(v, v.you, cardId)
+        if (flashKind === "soku" && !sokuPayableInstanceIds(v, v.you).has(inst.instanceId)) return 0
+        if (flashKind === "soulSoku" && (pay.step === "place" || summonSurcharge(v, v.you, master(cardId)) === 0)) return 0
     }
     // コアの下限で取れないぶんは除く（GameView.costSpendable。#743）
     let normals = Math.min(inst.cores - soulHere, v.costSpendable?.[inst.instanceId] ?? Infinity)
@@ -56,8 +57,11 @@ function usableOn(v: GameView, pay: PayingState, inst: Inst): number {
 
 // すべての手動支払いを支払いシート（pay-sheet）で開くための初期化
 export function initStagedPay(v: GameView, pay: PayingState, opts: { forceCostStage?: boolean; levelChoosable?: boolean } = {}): void {
+    const cardId = payingCardId(v, pay)
+    const isSoulSoku = pay.forMeisai === undefined && pay.asMagic !== true && cardId !== undefined && isSoulSokuSummon(v, v.you, cardId)
+    if (isSoulSoku && v.players[v.you].soulCore?.zone === "reserve") pay.useSoulCore = true
     const needs = payingStageNeeds(v, pay)
-    pay.step = needs.cost > 0 || opts.forceCostStage === true ? "cost" : "place"
+    pay.step = (isSoulSoku ? needs.cost > 1 : needs.cost > 0) || opts.forceCostStage === true ? "cost" : "place"
     pay.costAssigned = {}
     pay.costReserve = 0
     pay.placeReserve = 0
@@ -102,10 +106,10 @@ export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "res
     if (usedOther) return false
     // 【神速】やアタック／ブロック宣言自身の維持コア制限で取れない個体は除外
     const cardId = payingCardId(v, pay)
-    if (pay.forMeisai === undefined && cardId !== undefined && v.isFlashTiming) {
-        const t = master(cardId).type
-        const soku = (t === "spirit" || t === "brave" || t === "ultimate") && (ownHandKeyword(v, cardId, "soku") || flashSummonFromHandNow(v, v.you, cardId))
-        if (soku && !sokuPayableInstanceIds(v, v.you).has(source)) return false
+    if (pay.forMeisai === undefined && pay.asMagic !== true && cardId !== undefined) {
+        const flashKind = flashHandSummonKind(v, v.you, cardId)
+        if (flashKind === "soku" && !sokuPayableInstanceIds(v, v.you).has(source)) return false
+        if (flashKind === "soulSoku" && (stage === "place" || summonSurcharge(v, v.you, master(cardId)) === 0)) return false
     }
     if ((pay.forBlock !== undefined && source === pay.forBlock.instanceId) || (pay.forAttack !== undefined && source === pay.forAttack.instanceId)) {
         if (inst.cores <= minLevelCores(master(inst.cardId))) return false

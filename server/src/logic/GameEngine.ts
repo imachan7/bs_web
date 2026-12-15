@@ -69,6 +69,7 @@ import {
     isEndStepLocked,
     burstSetCoresRequired,
     payAssistCandidates,
+    flashHandSummonKind,
     ownHandKeyword,
     noteHeldKeyword,
     battlers,
@@ -127,7 +128,6 @@ import {
     validateResshinsokuSummon,
     validateSetBurst,
     validateSetNexus,
-    isFlashHandSummon,
     validateSummon,
     validateTakeLife,
     renjinObligation,
@@ -633,12 +633,15 @@ export function doSummon(
         noteCoverage(card.effects.find((e) => e.kind === "altSummonFromHand"), "altSummonFromHand")
         for (const id of altSummonNexusInstanceIds) returnNexusToDeckBottom(state, pid, id)
     }
+    const flashKind = flashHandSummonKind(state, pid, cardId)
+    const isSoku = flashKind === "soku"
+    const isSoulSoku = flashKind === "soulSoku"
     // kind:"payAssistByExhaust"：指定した発生源を疲労させ、召喚コストの一部を肩代わりする
     let shinsokuDiscount = 0
     let usedNexusExhaustRule = false
     if (shinsokuAssistInstanceIds !== undefined && shinsokuAssistInstanceIds.length > 0) {
         const summonCardId = player.hand[handIndex]!
-        const candidates = new Map(payAssistCandidates(state, pid, { cardId: summonCardId, flash: isFlashHandSummon(state, pid, summonCardId) }).map((c) => [c.instanceId, c]))
+        const candidates = new Map(payAssistCandidates(state, pid, { cardId: summonCardId, flash: isSoku }).map((c) => [c.instanceId, c]))
         for (const id of shinsokuAssistInstanceIds) {
             const inst = [...player.field.spirits, ...player.field.nexuses].find((s) => s.instanceId === id)
             if (inst) inst.isRested = true
@@ -674,14 +677,14 @@ export function doSummon(
         )
     }
     const actualMilled = millForSummonCost(state, pid, card, millDeckCount)
-    // kind:"sokuFreeSummon"（BS19-087）：フラッシュでの【神速】召喚をターンに1回コスト0にする（維持コアは置く）。
+    // kind:"sokuFreeSummon"（BS19-087）：フラッシュでの【神速】召喚をターンに1回コスト0にする（維持コアは置く。Q16766：【ソウル神速】は対象外）。
     // 使用時確認は magicFreeGrant と同じ形：interactive で、リザーブで払える見込みがあるときだけ聞く
-    const sokuFreeSource = altSummonNexusInstanceIds === undefined ? findSokuFreeSummonSource(state, pid) : null
+    const sokuFreeSource = altSummonNexusInstanceIds === undefined && !isSoulSoku ? findSokuFreeSummonSource(state, pid) : null
     const sokuFree = sokuFreeSource !== null && sokuFreeChoice !== false
     const payOff = payOffInstanceId === undefined ? undefined : summonPayOffOptions(state, pid, cardId).find((o) => o.targetInstanceId === payOffInstanceId)
     const baseCost = Math.max(
         0,
-        (altSummonNexusInstanceIds !== undefined ? summonSurcharge(state, pid, card) : payOff !== undefined ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols) : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, undefined, undefined, undefined, false, actualMilled)) -
+        (altSummonNexusInstanceIds !== undefined || isSoulSoku ? summonSurcharge(state, pid, card) : payOff !== undefined ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols) : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, undefined, undefined, undefined, false, actualMilled)) -
             shinsokuDiscount,
     )
     if (sokuFreeChoice === undefined && sokuFree && baseCost > 0 && state.interactiveTargets && player.reserve >= baseCost) {
@@ -737,7 +740,8 @@ export function doSummon(
     // summonExtraDiscard の破棄対象も、抜く前のインデックスで確定させる
     const extraPlan = summonExtraDiscardPlan(state, pid, handIndex, card, extraDiscardHandIndices, discardHandIndices)
     const extraIds = "indices" in extraPlan ? extraPlan.indices.map((i) => player.hand[i]!) : []
-    const millPay = checkMillSummonPayable(state, pid, card, millDeckCount, cost - discardPaid + maintain, paySources, paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true)
+    const soulSokuBase = isSoulSoku ? 1 : 0
+    const millPay = checkMillSummonPayable(state, pid, card, millDeckCount, soulSokuBase + cost - discardPaid + maintain, paySources, isSoulSoku || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true)
     if (!millPay.ok) return null
     consumeSummonCostSetOnce(state, pid, card)
     consumeHandCostDelta(state, pid, cardId)
@@ -763,7 +767,7 @@ export function doSummon(
         // 「スピリットカード**1枚**の召喚に」＝実際に使った時点で貸与を使い切る
         consumeSummonHandDiscardPay(state, pid)
     }
-    const paidWithSoulCore = paySoulCoreFromReserve === true || paySources?.some((src) => src.includeSoulCore === true)
+    const paidWithSoulCore = isSoulSoku || paySoulCoreFromReserve === true || paySources?.some((src) => src.includeSoulCore === true)
     const bySokuAction = isSokuSummonPayment(state, cardId, {
         ...(fromTegamoto !== undefined ? { fromTegamoto } : {}),
         ...(paySources !== undefined ? { paySources } : {}),
@@ -781,13 +785,13 @@ export function doSummon(
         // 読み替えるとリザーブから引かれて負になっていた（2026-12-03 ユーザー指摘）
         if (payOff.payBy !== "exhaust") paySources = paySources?.filter((src) => src.instanceId !== payOff.targetInstanceId)
     }
-    const { placedFromField, soulMaintain: millFallbackSoulMaintain } = paySummonWithMillFallback(state, pid, cost - discardPaid, maintain, paySources, paySoulCoreFromReserve, millPay.fallbackPlan)
+    const { placedFromField, soulMaintain: millFallbackSoulMaintain } = paySummonWithMillFallback(state, pid, soulSokuBase + cost - discardPaid, maintain, paySources, isSoulSoku || paySoulCoreFromReserve, millPay.fallbackPlan)
     // ⚠️ 維持コアをリザーブから引くのは**場に出す時点**（placeSummonedSpirit）。
     // 手順が「コストを支払う → 転召 → 維持コアを置く → 召喚完了」なのでここでは引かない
 
-    // フラッシュでの手札からの召喚＝【神速】。「【神速】で召喚したとき」の連鎖（BS19-024・028）が summonedBy で見る
-    const inst = createSummoned(state, pid, cardId, maintain, fromTegamoto ? "tegamoto" : "hand", state.isFlashTiming ? "soku" : "summon")
-    const flashNote = state.isFlashTiming ? "【神速】で" : ""
+    // フラッシュでの手札からの召喚：【神速】は "soku"、【ソウル神速】は "soulSoku"（Q16766：【神速】として扱わない）
+    const inst = createSummoned(state, pid, cardId, maintain, fromTegamoto ? "tegamoto" : "hand", isSoulSoku ? "soulSoku" : isSoku ? "soku" : "summon")
+    const flashNote = isSoulSoku ? "【ソウル神速】で" : isSoku ? "【神速】で" : ""
     const soulWaiverNote = placeSoulCoreFromReserve === true && maintain === 1 && card.levels.some((l) => l.soulCoreRequired === true) ? "《真界放》で" : ""
     const levelNote = level !== undefined && level > 1 ? `Lv${level}で` : soulWaiverNote
     const braveNote =
@@ -795,13 +799,14 @@ export function doSummon(
             ? ""
             : `${getCard(battlers(player).find((sp) => sp.instanceId === braveTargetInstanceId)?.cardId ?? cardId).name}に合体させて`
     const altSummonNote = altSummonNexusInstanceIds !== undefined ? "、ネクサスをデッキの下に戻すことでコストを支払わずに" : ""
-    const logText = `${player.name}は${flashNote}${braveNote}${altSummonNote}${card.name}を${levelNote}召喚した。（コスト${cost}）`
+    const costNote = isSoulSoku ? `ソウルコア1${cost > 0 ? `+${cost}` : ""}` : String(cost)
+    const logText = `${player.name}は${flashNote}${braveNote}${altSummonNote}${card.name}を${levelNote}召喚した。（コスト${costNote}）`
     // [ソウルコア]を維持コアとして置く（2026-10-06）。リザーブの[ソウルコア]（placeSoulCoreFromReserve）でも、
     // フィールドの[ソウルコア]を維持コアに使う指定（soulCoreToMaintain。payCost が一旦リザーブへ移している）でも、
     // placeSoulCoreOnSummoned で新しい個体へ置く
     const soulFromFieldToMaintain = paySources?.some((s) => s.soulCoreToMaintain === true) === true
     // 自動の支払い（paySources 指定なし）では維持コアにソウルコアを優先して回す（SOULCORE.md §2）
-    const autoPlaceSoul = paySources === undefined && paySoulCoreFromReserve !== true
+    const autoPlaceSoul = paySources === undefined && paySoulCoreFromReserve !== true && !isSoulSoku
     const placeSoulOnSummon = millFallbackSoulMaintain || ((placeSoulCoreFromReserve === true || soulFromFieldToMaintain || autoPlaceSoul) && maintain >= 1 && soulCoreInReserve(player))
     // -1調整（リザーブから[ソウルコア]ぶんを引く）はリザーブ由来のときだけ。フィールド由来は placedFromField に既に含まれ、payCost がリザーブへ移し済みなので引かない
     const reserveDelta = maintain - placedFromField - (placeSoulOnSummon && !soulFromFieldToMaintain ? 1 : 0)
@@ -810,8 +815,8 @@ export function doSummon(
     // この時点でスピリットはまだ場に出ておらず、summoningInstanceId が立っている間は『転召したとき』の誘発が保留され、場に出た時点で発火する。
     // 召喚時効果は場に出た後（2026-08-13 修正）
     state.summoningInstanceId = inst.instanceId
-    // 【神速】による召喚か（fieldEvent.sokuSummonOnly）。フラッシュタイミングで手札から召喚できるのは神速だけ
-    if (state.isFlashTiming) {
+    // 【神速】による召喚か（fieldEvent.sokuSummonOnly）。【ソウル神速】は【神速】扱いしない（Q16766）
+    if (isSoku) {
         state.summoningBySoku = true
         // 「同じカード名のこの効果をターンに1回」＝手札からのフラッシュ召喚の許可を使った時点で枠を取る
         if (!ownHandKeyword(state, cardId, "soku")) for (const e of card.effects) if (e.kind === "flashSummonFromHand" && e.onceScope === "name") markOnceNameUsed(state, pid, cardId, e.id)

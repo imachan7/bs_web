@@ -265,6 +265,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isNonContinuousEntry`（fn）
 - `whileEntryHolds`（fn）：whileEntry つきの記録（宣言時の処理に続く BP+ など）は、置いた誘発エントリが今も有効な間だけ効く。
 
+## shared/rules/flashSummon.ts
+
+- `FlashHandSummonKind`（型）
+- `flashHandSummonKind`（fn）：【ソウル神速】は【神速】として扱わないため（Q16766）、呼び出し側が支払い・誘発の分岐に使えるよう種別で返す
+- `isFlashHandSummon`（fn）
+- `isSokuHandSummon`（fn）
+- `isSoulSokuSummon`（fn）
+
 ## shared/rules/handImmunity.ts
 
 - `handImmuneFor`（fn）
@@ -794,7 +802,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `checkMainTiming`（fn）
 - `validatePaySources`（fn）：コスト支払いの妥当性検証。paySources 未指定・空ならリザーブのみで cost を賄えるか見る。
-- `isFlashHandSummon`（fn）：フラッシュタイミングでの手札召喚（【神速】／付与された【神速】／flashSummonFromHand）かを判定する。
 - `validateSummon`（fn）
 - `validateResshinsokuSummon`（fn）：【烈神速】：お互いのアタックステップのフラッシュで、トラッシュのコア5個以上を自分のフィールド/リザーブに置くことで
 - `validateSwapSoulCore`（fn）

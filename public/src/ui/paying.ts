@@ -1,18 +1,19 @@
 // コスト支払いモードの状態と、残りコスト・軽減の計算
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
-import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError } from "../../../shared/cost"
-import { battlers, ownHandKeyword, flashSummonFromHandNow, hasKeyword, minLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, sokuPayableInstanceIds, handSizeOf, payAssistCandidates } from "../../../shared/rules"
+import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSurcharge } from "../../../shared/cost"
+import { battlers, flashHandSummonKind, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, sokuPayableInstanceIds, handSizeOf, payAssistCandidates } from "../../../shared/rules"
 import { master } from "../renderer"
 
 // 支払いに使える自分のフィールドのコア総数（スピリット/ネクサス上）。
 // 【神速】召喚のときは基礎ルールでリザーブのみのため、sokuPaySourceGrant が許可した対象だけ数える
-// （判定はサーバー validateSummon と同一の共有実装）
+// 【ソウル神速】は余分（COST_MODEL §11）のみフィールドから支払える（判定はサーバー validateSummon と同一の共有実装）
 export function payableFieldCores(view: GameView, cardId: string): number {
     const player = view.players[view.you]
     const card = master(cardId)
-    const isSoku = view.isFlashTiming && (card.type === "spirit" || card.type === "brave" || card.type === "ultimate") && (ownHandKeyword(view, cardId, "soku") || flashSummonFromHandNow(view, view.you, cardId))
-    const allowed = isSoku ? sokuPayableInstanceIds(view, view.you) : null
+    const flashKind = flashHandSummonKind(view, view.you, cardId)
+    if (flashKind === "soulSoku" && summonSurcharge(view, view.you, card) === 0) return 0
+    const allowed = flashKind === "soku" ? sokuPayableInstanceIds(view, view.you) : null
     // コアの下限（天守閣・マサムネなど）で取れないぶんは数えない。下限の判定はサーバーにしか無いので
     // GameView.costRemovalAllowed（[ソウルコア]込みの取り除ける合計）を使う（#743・#1279）
     return [...battlers(player), ...player.field.nexuses]
@@ -56,8 +57,9 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const fromTrash = paying.fromTrash === true || paying.choiceZone === "trash"
     const isMagicUse = paying.asMagic === true || card.type === "magic"
     const fromHand = paying.fromTrash !== true && !(isMagicUse && paying.fromTegamoto === true)
-    const millDeckCount = !isMagicUse && !fromTrash && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
-    const cost = paying.altSummonNexusInstanceIds ? 0 : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, fromTrash ? "trash" : undefined, undefined, isMagicUse, false, millDeckCount)
+    const isSoulSoku = !isMagicUse && !fromTrash && paying.forChoiceCardIndex === undefined && isSoulSokuSummon(view, view.you, cardId)
+    const millDeckCount = !isMagicUse && !fromTrash && !isSoulSoku && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
+    const cost = paying.altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card) : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, fromTrash ? "trash" : undefined, undefined, isMagicUse, false, millDeckCount)
     // 置くコア数。サーバー（placedCoresForSummon）と同じ計算。《真界放》マーカー付きで
     // [ソウルコア]を維持コアに使う選択ならwaiver配置（1コア）になる
     const maintain =
@@ -315,7 +317,7 @@ export function payingShinsokuAssistCandidates(view: GameView, paying: PayingSta
     if (paying.fromTrash === true) return []
     const card = payingCardId(view, paying)
     if (card === undefined) return []
-    return payAssistCandidates(view, view.you, { cardId: card, flash: view.isFlashTiming })
+    return payAssistCandidates(view, view.you, { cardId: card, flash: isSokuHandSummon(view, view.you, card) })
 }
 
 // 選択済みの肩代わり候補ぶんの合計割引
