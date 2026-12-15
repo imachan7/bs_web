@@ -1345,6 +1345,8 @@ function checkKeywordHeadings(c: CardData, add: (cardId: string, message: string
 }
 
 export function validateCards(cards: CardData[]): ValidationIssue[] {
+    // coverage:effects はカードデータのオブジェクトに計測用の __eid を刻むので、smoke から呼ばれたときに未知の軸と数えないよう外す
+    cards = JSON.parse(JSON.stringify(cards, (k, v: unknown) => (k === "__eid" ? undefined : v))) as CardData[]
     const issues: ValidationIssue[] = []
     const add = (cardId: string, message: string): void => {
         issues.push({ cardId, message })
