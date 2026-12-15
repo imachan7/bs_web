@@ -38,6 +38,7 @@ export interface KeywordInfo {
 // キーワード効果のレジストリ。カードデータには名前だけを持たせ、挙動はエンジン側で解決する
 export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     soku: { id: "soku", label: "神速" },
+    soulSoku: { id: "soulSoku", label: "ソウル神速" },
     resshinsoku: { id: "resshinsoku", label: "烈神速" },
     awaken: { id: "awaken", label: "覚醒" },
     superAwaken: { id: "superAwaken", label: "超覚醒" },
@@ -99,6 +100,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
 export type KeywordGrantForm = "engine" | "paired" | "labelOnly"
 export const KEYWORD_GRANT_FORMS = {
     soku: "labelOnly", // 神速：手札からの召喚判定はカード静的＋handKeywordGrant
+    soulSoku: "labelOnly", // ソウル神速：手札からのフラッシュ召喚判定のみ（Q16766：【神速】としては扱わない）
     resshinsoku: "labelOnly",
     awaken: "engine",
     superAwaken: "engine",

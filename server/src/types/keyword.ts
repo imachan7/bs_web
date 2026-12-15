@@ -4,6 +4,7 @@
 // カードデータには名前だけを持たせ、挙動は EffectModules のレジストリで解決する。
 export type Keyword =
     | "soku" // 神速：手札からフラッシュタイミングで召喚できる
+    | "soulSoku" // ソウル神速：お互いのアタックステップのフラッシュで、リザーブの[ソウルコア]1個で召喚コストすべてを支払い、リザーブのコアを上に置いて召喚できる（Q16765：通常コア不可／Q16766：【神速】としては扱わない）
     | "resshinsoku" // 烈神速：お互いのアタックステップ、自分のトラッシュのコアが5個以上のとき、
     // それを自分のフィールド/リザーブに置くことでコストを支払わずに召喚できる（BS16-X03）。【神速】とは別枠
     | "awaken" // 覚醒：フラッシュタイミングで自分のスピリットのコアを集められる
@@ -150,6 +151,7 @@ export const KEYWORD_ENTRY_AXES: Partial<Record<Keyword, KeywordEntryAxes>> = {
     daifunsai: { axes: [] },
     makobo: { axes: [] },
     renjin: { axes: [] },
+    soulSoku: { axes: [] },
     resshinsoku: { axes: [] },
     // 装甲系：colors（固定色）か colorsFrom（都度算出）のどちらか一方。
     // colorsFrom の読み手は opponentFieldSymbols＝armor/heavyArmor、

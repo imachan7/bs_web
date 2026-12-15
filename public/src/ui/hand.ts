@@ -2,9 +2,9 @@
 import { handToggleTarget, markSelected } from "../handToggleChoice"
 import type { GameView } from "../../../server/src/type"
 import { CARD_TYPE_LABELS, COLOR_LABELS } from "../../../data/constants"
-import { cantSummonByCostDenial, effectiveCost, hasMagicRestriction, ownFieldSymbolColors, selfMillDeckSpec } from "../../../shared/cost"
+import { cantSummonByCostDenial, effectiveCost, hasMagicRestriction, ownFieldSymbolColors, selfMillDeckSpec, summonSurcharge } from "../../../shared/cost"
 import { attachCardArt } from "../cardArt"
-import { ownHandKeyword, zoneSpiritEffectsDisabled, hasHandKeywordGrant, flashSummonFromHandNow, hasKeyword, burstSetCoresRequired, timedFlashLocked, timedMagicLocked, magicColorBanned, isFlashLockedFor, handCardBanned, onlyUsableDenial, magicUseWindowDenial, isMagicCard, magicEffectsOf } from "../../../shared/rules"
+import { ownHandKeyword, zoneSpiritEffectsDisabled, flashHandSummonKind, hasKeyword, burstSetCoresRequired, timedFlashLocked, timedMagicLocked, magicColorBanned, isFlashLockedFor, handCardBanned, onlyUsableDenial, magicUseWindowDenial, isMagicCard, magicEffectsOf } from "../../../shared/rules"
 import { handBurstEffectDenial } from "../../../shared/handBurstEffect"
 import { minLevelCores } from "../../../shared/rules/activation"
 import { payableFieldCores, payingAltPay } from "./paying"
@@ -61,28 +61,20 @@ export function handCardEl(
     // ディバインチェイン等でこのバトルの間フラッシュの手札使用を封じられているか
     const flashLocked = timedFlashLocked(view, view.you, isHand)
     const reserve = view.players[view.you].reserve
-
-    // grantKeywordToHandCard（ビートプリースト等）で一時的に神速を付与された手札カードのcardId一覧
-    const tempSokuCardIds = new Set(
-        (view.players[view.you].tempHandKeywordGrants ?? [])
-            .filter((g) => g.keyword === "soku")
-            .map((g) => g.cardId),
-    )
+    const soulInReserve = view.players[view.you].soulCore?.zone === "reserve"
 
     {
         const m = master(cardId)
-        const cost = effectiveCost(view, view.you, m)
+        const flashKind = flashHandSummonKind(view, view.you, cardId)
+        const isSoulSoku = flashKind === "soulSoku"
+        const soulSokuSurcharge = isSoulSoku ? summonSurcharge(view, view.you, m) : 0
+        const soulSokuReady = isSoulSoku && soulInReserve
+        const cost = isSoulSoku ? 1 + soulSokuSurcharge : effectiveCost(view, view.you, m)
         // 置くコアはいちばん低いレベルのぶん（アルティメットは Lv3 から。Lv1 で数えるとアルティメットの置くコアが0になり、
         // 足りないのに使える表示になっていた。2026-12-02 ユーザー指摘）。サーバーの召喚と同じ minLevelCores
         const minLv = m.levels.reduce<(typeof m.levels)[number] | undefined>((best, l) => (best === undefined || l.level < best.level ? l : best), undefined)
         const need = cost + minLevelCores(m)
-        // 神速：静的に持つか、grantKeywordToHandCardで一時付与されているか、
-        // 場の発生源から継続的に与えられているか（緑芽吹く原野Lv2。判定はサーバーと同一の共有実装）
-        const flashSummonable =
-            (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") &&
-            (ownHandKeyword(view, cardId, "soku") ||
-                ((tempSokuCardIds.has(cardId) || hasHandKeywordGrant(view, view.you, m, "soku")) && !zoneSpiritEffectsDisabled(view, cardId)) ||
-                flashSummonFromHandNow(view, view.you, cardId))
+        const flashSummonable = flashKind === "soku" || soulSokuReady
 
         // 【烈神速】：トラッシュのコア5個以上ならコストを支払わず召喚できる（BS16-X03）。
         // コストはトラッシュのコアから賄うので、reserve >= need の判定は通さない
@@ -128,8 +120,16 @@ export function handCardEl(
             onlyUsableDenial(view, view.you, cardId) === null &&
             cantSummonByCostDenial(view, view.you, m, "hand") === null &&
             summonTimingValid
-        const summonUsable = summonStateOk && (resshinsokuReady || reserve >= minNeedWithMill)
-        const summonUsableField = summonStateOk && !summonUsable && (reserve + fieldCores >= minNeedWithMill)
+        const summonUsable =
+            summonStateOk &&
+            (resshinsokuReady ||
+                (isSoulSoku ? soulSokuReady && reserve - 1 >= soulSokuSurcharge + minLevelCores(m) : reserve >= minNeedWithMill))
+        const summonUsableField =
+            summonStateOk &&
+            !summonUsable &&
+            (isSoulSoku
+                ? soulSokuReady && reserve - 1 >= minLevelCores(m) && reserve - 1 + fieldCores >= soulSokuSurcharge + minLevelCores(m)
+                : reserve + fieldCores >= minNeedWithMill)
 
         const magicTimingValid =
             isMagic &&

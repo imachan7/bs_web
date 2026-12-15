@@ -4,8 +4,8 @@ import { battlers, ownHandKeyword, onlyColors, zoneSpiritEffectsDisabled, isMagi
 import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds } from "./paying"
-import { canAltSummonFromHand, flashSummonFromHandNow, attackTollTotal, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, timedContentsOn } from "../../../shared/rules"
-import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, ownFieldSymbolColors, selfMillDeckSpec } from "../../../shared/cost"
+import { canAltSummonFromHand, flashHandSummonKind, isSoulSokuSummon, attackTollTotal, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, timedContentsOn } from "../../../shared/rules"
+import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, ownFieldSymbolColors, selfMillDeckSpec, summonSurcharge } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
 import { blockPayCost } from "../../../shared/block"
 import { magicTimingChoosable, magicUseTiming } from "../../../shared/magicTiming"
@@ -278,7 +278,8 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         }
     }
     // 代替召喚（kind:"altSummonFromHand"）は召喚コストを支払わない。維持コアは通常どおり必要
-    const cost = altSummonNexusInstanceIds ? 0 : effectiveCost(view, view.you, card, false, exReductionSymbolsFor(view, exReductionTrashIndices), actAsMagic)
+    const isSoulSoku = !actAsMagic && isSoulSokuSummon(view, view.you, card.cardId)
+    const cost = altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card) : effectiveCost(view, view.you, card, false, exReductionSymbolsFor(view, exReductionTrashIndices), actAsMagic)
     
     const reserve = view.players[view.you].reserve
     // 栄光の表彰台Lv1：ネクサスの配置コストを、コアの代わりにデッキ破棄で払える。
@@ -330,7 +331,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         // 維持コアより1個でも多く置けるなら選択を出す（Lv の境目以外の数も置けるように。2026-11-24 ユーザー決定：案B）
         const minCores = summonMinCores(view, view.you, card)
         const extraPlaceable = reserve + fieldCores >= cost + minCores + 1
-        const reserveOnlyOk = ui.payMode === "auto" && !altAvailable && reserve - (soulInReserve ? 1 : 0) >= cost + minCores
+        const reserveOnlyOk = ui.payMode === "auto" && !altAvailable && reserve - (soulInReserve ? 1 : 0) >= (isSoulSoku ? cost - 1 : cost) + minCores
         // 選べるときも Lv の画面は出さず、支払いのシートの②で選ぶ（Lv のボタンは1回押すと召喚まで進み、ほかの道と動きが違った。2026-11-25 ユーザー指摘）
         // PC は選ぶものが無くても1回シートを挟む（手札を1回押しただけで召喚まで進んでいた。2026-11-25 ユーザー指摘）。
         // スマホは手札を押すと下の欄の「召喚」を挟むので、選ぶものが無ければそのまま出す
@@ -353,8 +354,8 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         sendPlay(card.type, handIndex, targetInstanceId, undefined, undefined, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, exReductionTrashIndices, undefined, true, undefined, fromTegamoto, undefined, asMagic)
         return
     }
-    if (!chooseInSheet && ui.payMode === "auto" && !altAvailable && !requiresSoulCore && soulWaiver !== true && reserve - (soulInReserve ? 1 : 0) >= cost + maintain) {
-        sendPlay(card.type, handIndex, targetInstanceId, undefined, level, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, undefined, undefined, undefined, undefined, fromTegamoto, cores, asMagic)
+    if (!chooseInSheet && ui.payMode === "auto" && !altAvailable && !requiresSoulCore && soulWaiver !== true && (!isSoulSoku || soulInReserve) && reserve - (soulInReserve ? 1 : 0) >= (isSoulSoku ? cost - 1 : cost) + maintain) {
+        sendPlay(card.type, handIndex, targetInstanceId, undefined, level, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, undefined, isSoulSoku ? true : undefined, undefined, undefined, fromTegamoto, cores, asMagic)
         return
     }
     // コアが足りない、または代替コストを選べる → 支払いモードを開始（他のモードは排他的に解除する）
@@ -568,13 +569,10 @@ export function onHandClick(handIndex: number): void {
         }
     }
 
-    // 神速召喚または入れ替え召喚（フラッシュで手札のスピリットを使用）
+    // 神速召喚・ソウル神速召喚・入れ替え召喚（フラッシュで手札のスピリットを使用）
     if ((card.type === "spirit" || card.type === "brave" || card.type === "ultimate") && inFlash) {
         const swapOpt = card.type === "spirit" ? canBattleSwapSummon(view, view.you, handIndex) : null
-        const tempSoku = (view.players[view.you].tempHandKeywordGrants ?? []).some(
-            (g) => g.cardId === cardId && g.keyword === "soku",
-        )
-        const canSoku = ownHandKeyword(view, cardId, "soku") || (tempSoku && !zoneSpiritEffectsDisabled(view, cardId)) || flashSummonFromHandNow(view, view.you, cardId)
+        const flashKind = flashHandSummonKind(view, view.you, cardId)
 
         // 現在「神速」と「入れ替え召喚」を両方持つカードは存在しないため、排他的に処理する
         if (swapOpt) {
@@ -584,11 +582,11 @@ export function onHandClick(handIndex: number): void {
         }
 
         // ブレイヴの神速も、メインと同じく「スピリット状態／合体」を選ばせる
-        if (canSoku && card.type === "brave") {
+        if (flashKind !== null && card.type === "brave") {
             openBraveSummonSelect(handIndex, cardId)
             return
         }
-        if (canSoku) {
+        if (flashKind !== null) {
             tryPlay(handIndex, card, undefined)
             return
         }

@@ -32,7 +32,7 @@ import {
 import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, AWAKEN_FROM_RESERVE, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAwaken, canAwakenFromReserve, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackSelfCoreToll, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsOf, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
-import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, handCardBanned, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, flashHandSummonKind, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, ownHandKeyword, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
 import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
@@ -182,18 +182,7 @@ function paySourcesTotal(paySources: PaySource[] | undefined): number {
     return (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
 }
 
-// フラッシュタイミングでの手札召喚（【神速】／付与された【神速】／flashSummonFromHand）かを判定する。
-// validateSummon と doSummon の両方が同じ式を使い、肩代わり候補のズレを防ぐ
-export function isFlashHandSummon(state: GameState, pid: PlayerId, cardId: string): boolean {
-    if (!state.isFlashTiming) return false
-    const player = state.players[pid]
-    const card = getCard(cardId)
-    const hasTempSoku = (player.tempHandKeywordGrants ?? []).some((g) => g.cardId === cardId && g.keyword === "soku")
-    const hasFieldSoku = hasHandKeywordGrant(state, pid, card, "soku")
-    const staticSoku = ownHandKeyword(state, cardId, "soku")
-    const grantedSoku = (hasTempSoku || hasFieldSoku) && !zoneSpiritEffectsDisabled(state, cardId)
-    return staticSoku || grantedSoku || flashSummonFromHandNow(state, pid, cardId)
-}
+export { isFlashHandSummon }
 
 export function validateSummon(
     state: GameState,
@@ -266,17 +255,23 @@ export function validateSummon(
         return null
     }
 
-    const staticSoku = ownHandKeyword(state, cardId, "soku")
-    if (state.isFlashTiming && staticSoku) {
-        const sokuEntry = getCard(cardId).effects.find((e) => e.kind === "keyword" && e.keyword === "soku")
+    const flashKind = flashHandSummonKind(state, pid, cardId)
+    const flashSummon = flashKind !== null
+    const isSoku = flashKind === "soku"
+    const isSoulSoku = flashKind === "soulSoku"
+    if (isSoku && ownHandKeyword(state, cardId, "soku")) {
+        const sokuEntry = card.effects.find((e) => e.kind === "keyword" && e.keyword === "soku")
         if (sokuEntry) noteCoverage(sokuEntry, "keyword")
     }
-    const flashSummon = isFlashHandSummon(state, pid, cardId)
+    if (isSoulSoku) {
+        const soulSokuEntry = card.effects.find((e) => e.kind === "keyword" && e.keyword === "soulSoku")
+        if (soulSokuEntry) noteCoverage(soulSokuEntry, "keyword")
+    }
     if (!flashSummon) {
         const timing = checkMainTiming(state, pid)
         if (timing) return timing
     } else {
-        // フラッシュ中の神速召喚：優先権・lockFlash は validateHandFlash に共有
+        // フラッシュ中の【神速】／【ソウル神速】召喚：優先権・lockFlash は validateHandFlash に共有
         const flashError = validateHandFlash(state, pid)
         if (flashError) return flashError
     }
@@ -284,9 +279,16 @@ export function validateSummon(
     const denial = summonDenial(state, { pid, cardId, from: "hand", cause: "normal", braveTargetInstanceId, ...(flashSummon ? { flash: true as const } : {}) })
     if (denial) return denial
 
+    if (isSoulSoku) {
+        if (!soulCoreInReserve(player)) return "【ソウル神速】にはリザーブに[ソウルコア]が必要です"
+        if (placeSoulCoreFromReserve === true || paySources?.some((s) => s.soulCoreToMaintain === true)) {
+            return "[ソウルコア]をコストと維持コアの両方に使うことはできません"
+        }
+    }
+
     // 【神速】召喚の支払い制限：基礎ルールではリザーブからのみ。kind:"sokuPaySourceGrant" が許可した
-    // インスタンスの上のコアだけ例外的に使える
-    if (flashSummon && paySources && paySources.length > 0) {
+    // インスタンスの上のコアだけ例外的に使える（【ソウル神速】は【神速】として扱わないため除外。Q16766）
+    if (isSoku && paySources && paySources.length > 0) {
         const allowed = sokuPayableInstanceIds(state, pid)
         for (const src of paySources) {
             if (!allowed.has(src.instanceId)) {
@@ -298,7 +300,7 @@ export function validateSummon(
     let shinsokuDiscount = 0
     let exactAssistDiscount = 0
     if (shinsokuAssistInstanceIds && shinsokuAssistInstanceIds.length > 0) {
-        const candidates = new Map(payAssistCandidates(state, pid, { cardId, flash: flashSummon }).map((c) => [c.instanceId, c]))
+        const candidates = new Map(payAssistCandidates(state, pid, { cardId, flash: isSoku }).map((c) => [c.instanceId, c]))
         const seen = new Set<string>()
         for (const id of shinsokuAssistInstanceIds) {
             if (seen.has(id)) return "同じスピリットを重複して指定しています"
@@ -344,14 +346,15 @@ export function validateSummon(
         }
         exReductionSymbols = exReductionTrashIndices.flatMap((idx) => exSymbolsOfTrashCard(state, pid, idx))
     }
-    // kind:"sokuFreeSummon"（BS19-087）：フラッシュでの【神速】召喚が無償になるときは、支払い検証もコスト0で行う
-    const sokuFree = altSummonNexusInstanceIds === undefined &&
+    // kind:"sokuFreeSummon"（BS19-087）：フラッシュでの【神速】召喚が無償になるときは、支払い検証もコスト0で行う（【ソウル神速】は対象外。Q16766）
+    const sokuFree = !isSoulSoku &&
+        altSummonNexusInstanceIds === undefined &&
         substituteInstanceId === undefined &&
         findSokuFreeSummonSource(state, pid) !== null &&
         sokuFreeChoice !== false
     let payOff: SummonPayOffOption | undefined
     if (payOffInstanceId !== undefined) {
-        if (altSummon !== null || sokuFree) return "この召喚では破壊による支払いは使えません"
+        if (altSummon !== null || sokuFree || isSoulSoku) return "この召喚では破壊による支払いは使えません"
         payOff = summonPayOffOptions(state, pid, cardId).find((o) => o.targetInstanceId === payOffInstanceId)
         if (payOff === undefined) return "指定した個体を破壊して召喚コストを払うことはできません"
     }
@@ -367,7 +370,7 @@ export function validateSummon(
     }
     const costBeforeAssist = sokuFree
         ? 0
-        : altSummon !== null
+        : altSummon !== null || isSoulSoku
           ? summonSurcharge(state, pid, card)
           : payOff !== undefined
             ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
@@ -376,6 +379,12 @@ export function validateSummon(
         return "支払うコストを超える数のネクサスは疲労させられません"
     }
     const cost = Math.max(0, costBeforeAssist - shinsokuDiscount)
+    // 【ソウル神速】は余分（COST_MODEL §11）のみフィールドのコアから払える。召喚コスト（ソウルコア1個）と上に置くコアはリザーブ限定
+    if (isSoulSoku && paySourcesTotal(paySources) > cost) {
+        return cost === 0
+            ? "【ソウル神速】は、コストと上に置くコアをリザーブから支払う必要があります"
+            : "【ソウル神速】で上に置くコアはリザーブから支払う必要があります"
+    }
     const noFree = card.effects.find((e) => e.kind === "noFreeSummon")
     if (noFree && sokuFree) {
         noteCoverage(noFree, "noFreeSummon")
@@ -452,17 +461,18 @@ export function validateSummon(
     const discardPaid = summonHandDiscardPayAmount(state, pid, cost, maintain, paySources, discardHandIndices)
     // フィールドのコアはコストにも「置くコア」にも充当できる（need = cost + maintain）
     // 維持コアとして置くときもリザーブの[ソウルコア]は支払いに使える（使い方が違うだけ）
-    const payError = validatePaySources(state, pid, cost - discardPaid + maintain, paySources, paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true)
+    const soulSokuBase = isSoulSoku ? 1 : 0
+    const payError = validatePaySources(state, pid, soulSokuBase + cost - discardPaid + maintain, paySources, isSoulSoku || paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true)
     if (payError) {
         return payError === "コアが足りません"
-            ? `コアが足りません（コスト+置くコアで${cost + maintain}個必要）`
+            ? `コアが足りません（コスト+置くコアで${soulSokuBase + cost + maintain}個必要）`
             : payError
     }
     // ボイドの通行料はリザーブからだけ払う。支払いのあとに残るリザーブで賄えなければ召喚できない
     const toll = summonVoidToll(state, card)
     if (toll > 0) {
         const fromField = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
-        if (player.reserve - Math.max(0, cost - discardPaid + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
+        if (player.reserve - Math.max(0, soulSokuBase + cost - discardPaid + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
     }
     return null
 }

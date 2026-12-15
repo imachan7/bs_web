@@ -269,6 +269,12 @@ function turnStartSegments(state: GameState): (() => void)[] {
                 resolveAction(state, pid, null, { type: "refresh", filter: { uncombined: true } })
             }
         },
+        // リフレッシュステップ終了時：ステップを行えたときだけ「次の『相手のリフレッシュステップ』が終了するまで」の記録を消す
+        () => {
+            if (!stepSkippedByRule(state, pid, "refresh")) {
+                state.timedEffects = state.timedEffects.filter((r) => !(r.until === "nextOpponentRefreshEnd" && r.ownerPid !== pid))
+            }
+        },
         // メインステップ
         () => {
             const skipMain = state.skipMainStepNow === true || stepSkippedByRule(state, pid, "main")
@@ -312,8 +318,8 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
 }
 
 // turnStartSegments の区間番号（BS15-X04 の追加ステップで使う）
-const EXTRA_STEP_SEGMENTS = { ドローステップ: [3, 4], リフレッシュステップ: [5, 5], メインステップ: [6, 6] } as const
-const MAIN_SEGMENT = 6
+const EXTRA_STEP_SEGMENTS = { ドローステップ: [3, 4], リフレッシュステップ: [5, 6], メインステップ: [7, 7] } as const
+const MAIN_SEGMENT = 7
 export const EXTRA_STEP_OPTIONS = Object.keys(EXTRA_STEP_SEGMENTS) as (keyof typeof EXTRA_STEP_SEGMENTS)[]
 
 // BS15-X04 Lv2：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）
@@ -610,8 +616,8 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     delete state.endAttackStepCondCheck
     // このターン限りの全体制約（ヘビィゲート）もリセット
     // バトル限定の記録も、バトルが成立しないまま終わる経路のためにここで消す
-    // 「次のリフレッシュステップで」の記録だけはターンをまたいで残す
-    state.timedEffects = state.timedEffects.filter((r) => r.until === "nextRefresh" || r.until === "nextOpponentAttackStep")
+    // 「次のリフレッシュステップで」等の記録だけはターンをまたいで残す
+    state.timedEffects = state.timedEffects.filter((r) => r.until === "nextRefresh" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep")
     refreshLevelAsOverrides(state)
     delete state.extraStepAfterAttackUsed
     delete state.extraMainStep
