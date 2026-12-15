@@ -451,6 +451,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instanceSymbolCount`（fn）：インスタンスのシンボル数。ライフダメージ計算・シンボル数の条件・比較が共用する
 - `countSymbols`（fn）：軽減計算用：プレイヤーのフィールドにある指定色シンボルの数を数える。
 - `flexibleSymbolUnits`（fn）：軽減計算用：「◯色としても扱う」を持つ個体のシンボルを、1つずつ「満たせる色の集合」にして返す。
+- `ownSymbolColorCount`（fn）：自分のフィールドにあるシンボルから作れる異なる色の最大数（Q26613・Q16780・Q16781・Q16787・Q16788・Q16789・Q5752・Q5644）。
 - `countTrashSymbols`（fn）：軽減計算用：トラッシュにあるカードのシンボル数（BS10-092／BS10-X05）。
 - `handSizeOf`（fn）：手札の枚数（内容は隠匿されても枚数は公開情報）。BoardPlayer.handCountがあればそれを使い、
 
@@ -1452,7 +1453,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/leaveField.ts
 
 - `removeFromField`（fn）：場にいなければ false（何も動かさない）
-- `leaveField`（fn）：抜く → 下のカードを破棄 → [ソウルコア]退避 → 乗っていたコアをリザーブへ。この順は既存の各所と同じ。
+- `leaveField`（fn）：抜く → 下のカードを破棄 → [ソウルコア]退避 → 乗っていたコアをリザーブ（coreDest:"trash" ならトラッシュ）へ。この順は既存の各所と同じ。
 
 ## server/src/logic/levelRecheck.ts
 

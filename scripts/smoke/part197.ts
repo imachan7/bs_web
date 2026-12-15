@@ -115,10 +115,12 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
     const wantTypes = kinds !== undefined && !kinds.includes("spirit") ? kinds : ["spirit"]
     // subjectFilter.maxBp があるときは Lv1 の BP がそれ以下の札を主体にする（置くコア数も Lv1 に合わせる）
     const maxBp = sf["maxBp"] as number | undefined
+    const minColors = sf["minColors"] as number | undefined
     return CARDS.find(
         (c) =>
             wantTypes.includes(c.type ?? "") &&
             (maxBp === undefined || (c.levels?.[0]?.bp ?? 999999) <= maxBp) &&
+            (minColors === undefined || (c.colors ?? []).length >= minColors) &&
             c.cardId !== exclude &&
             (wantFams.length === 0 || wantFams.some((f) => (c.family ?? []).includes(f))) &&
             (wantNames.length === 0 || wantNames.some((n) => c.name.includes(n))) &&

@@ -25,6 +25,7 @@ import {
     continuousKeywordGrantCount,
     countAuraCounter,
     countSymbols,
+    ownSymbolColorCount,
     currentLevel,
     deckMillBlockedByRule,
     effectActiveAtLevel,
@@ -652,6 +653,12 @@ function flattenActiveFlashLeaves(view: GameView, me: PlayerId, actions: EffectA
             const c = x.cond as Record<string, any> | undefined
             if (c?.count && typeof c.count.ownColorSymbols === "string" && typeof c.atLeast === "number") {
                 if (countSymbols(view.players[me], [c.count.ownColorSymbols as Color]) >= c.atLeast) {
+                    flattenActiveFlashLeaves(view, me, [x.then], out)
+                } else if (x.else) {
+                    flattenActiveFlashLeaves(view, me, [x.else], out)
+                }
+            } else if (c?.count === "ownSymbolColors" && typeof c.atLeast === "number") {
+                if (ownSymbolColorCount(view.players[me]) >= c.atLeast) {
                     flattenActiveFlashLeaves(view, me, [x.then], out)
                 } else if (x.else) {
                     flattenActiveFlashLeaves(view, me, [x.else], out)

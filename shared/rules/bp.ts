@@ -22,7 +22,7 @@ import { firesAs, headingRewritesOn } from "./effectHeading"
 import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
 import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
-import { countSymbols, handSizeOf, instanceSymbolCount } from "./symbols"
+import { countSymbols, handSizeOf, instanceSymbolCount, ownSymbolColorCount } from "./symbols"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { cardNameContains, fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
 import { countNexusesWeighted } from "./nexusCount"
@@ -358,6 +358,9 @@ export function checkAuraCondition(
     if ("ownColorSymbolsAtLeast" in condition) {
         return countSymbols(player, [condition.ownColorSymbolsAtLeast.color]) >= condition.ownColorSymbolsAtLeast.count
     }
+    if ("ownSymbolColorsAtLeast" in condition) {
+        return ownSymbolColorCount(player) >= condition.ownSymbolColorsAtLeast
+    }
     if ("ownAllSpiritsHaveFamily" in condition) {
         return ownAllSpiritsHaveFamily(board, sourcePid, condition.ownAllSpiritsHaveFamily, condition.costIn)
     }
@@ -430,7 +433,7 @@ const AURA_CONDITION_OBJECT_KEYS = new Set([
     "ownAllHaveTeam", "ownSpiritMatches", "opponentSpiritMatches", "ownEffectVanishedOpponentSpirit",
     "ownVanillaSpiritsAtLeast", "allOwnNexusesHaveColor", "allOwnNexusesHaveFamily",
     "ownNexusCountExactly", "ownFamilyCountAtLeast", "ownFamilyNameKindsAtLeast", "ownNexusAtLeast", "ownNexusColorAtLeast",
-    "ownUltimateAtLeast", "ownFieldHasAllNames", "selfSpiritCores", "ownColorSymbolsAtLeast",
+    "ownUltimateAtLeast", "ownFieldHasAllNames", "selfSpiritCores", "ownColorSymbolsAtLeast", "ownSymbolColorsAtLeast",
     "ownAllSpiritsHaveFamily", "ownAllHaveFamily", "hasOwnColor", "hasOwnColorSpirit",
     "ownHasKeyword", "ownLifeAtMost", "ownLifeExactly", "opponentHandAtLeast", "uTriggerHitting", "maxOwnSpirits",
     "battleOpponentMatches", "hasOwnFamily", "ownFieldMagicTypeTag", "selfHasSoulCore", "soulCoreIn",

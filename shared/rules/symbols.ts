@@ -179,6 +179,52 @@ export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summ
     return units
 }
 
+// 自分のフィールドにあるシンボルから作れる異なる色の最大数（Q26613・Q16780・Q16781・Q16787・Q16788・Q16789・Q5752・Q5644）。
+// 2色以上として扱うシンボル1つはどれか1色だけ数える（1シンボル1色の二部グラフ最大マッチング）。
+// 純粋な究極シンボルは数えないが、色としても扱う究極シンボル（ultimateSymbolAsContinuous）はその色として数える
+export function ownSymbolColorCount(player: BoardPlayer): number {
+    const units: Color[][] = []
+    for (const inst of [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses]) {
+        if (inst.colorless) continue
+        const { symbols, fixed } = symbolsOf(inst)
+        if (symbols.length === 0) continue
+        const granted = grantedColorsOf(inst)
+        const ultimateAs = inst.ultimateSymbolAsContinuous ?? []
+        const colorsOf = (sym: SymbolMark): Color[] =>
+            sym === "ultimate" ? [...new Set(ultimateAs)] : [...new Set([sym, ...granted])]
+        for (const sym of symbols) {
+            const c = colorsOf(sym)
+            if (c.length > 0) units.push(c)
+        }
+        const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0
+        if (extra > 0) {
+            const first = colorsOf(symbols[0]!)
+            if (first.length > 0) for (let i = 0; i < extra; i++) units.push(first)
+        }
+    }
+    const matchedBy = new Map<Color, number>()
+    const tryAssign = (unitIdx: number, visited: Set<Color>): boolean => {
+        for (const color of units[unitIdx]!) {
+            if (visited.has(color)) continue
+            visited.add(color)
+            const prev = matchedBy.get(color)
+            if (prev === undefined || tryAssign(prev, visited)) {
+                matchedBy.set(color, unitIdx)
+                return true
+            }
+        }
+        return false
+    }
+    let matched = 0
+    for (let i = 0; i < units.length; i++) {
+        if (tryAssign(i, new Set())) {
+            matched++
+            if (matched === 6) return 6
+        }
+    }
+    return matched
+}
+
 // 軽減計算用：トラッシュにあるカードのシンボル数（BS10-092／BS10-X05）。
 // フィールドと違い個体（CardInstance）ではなくカードIDの列なので、カード静的な symbol だけで数える
 export function countTrashSymbols(player: BoardPlayer, colors: SymbolMark[]): number {

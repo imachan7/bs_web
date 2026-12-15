@@ -124,7 +124,7 @@ function returnToHandByBudget(ctx: ActionCtx, action: HandReturn): void {
         }
         picked = candidates.reduce((best, s) => (weightOf(s) > weightOf(best) ? s : best))
     }
-    returnSpiritToHand(state, opp, picked, sourceName)
+    returnSpiritToHand(state, opp, picked, sourceName, action.coresToTrash)
     recordMoved(state, [...lastMovedOf(state), picked.cardId])
     if (state.winner) return
     ctx.resolve({ ...action, budgetLeft: remaining - weightOf(picked) })
@@ -342,7 +342,7 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
                 log(state, `${getCard(found.inst.cardId).name}は${sourceName}の対象条件を満たさない。`)
                 return
             }
-            returnSpiritToHand(state, found.pid, found.inst, sourceName)
+            returnSpiritToHand(state, found.pid, found.inst, sourceName, action.coresToTrash)
             recordMoved(state, [found.inst.cardId])
             return
         }
@@ -422,7 +422,7 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
         for (const id of passed) {
             const found = findSpiritAny(state, id)
             if (!found) continue
-            markBounce(state, found.pid, found.inst, "hand", sourceName)
+            markBounce(state, found.pid, found.inst, "hand", sourceName, action.coresToTrash ? { coresToTrash: true } : undefined)
             moved.push(found.inst.cardId)
         }
         flushBounces(state)
@@ -616,7 +616,7 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
         const n = nexusOf(id)
         if (n) continue
         const found = findSpiritAny(state, id)
-        if (found && markBounce(state, found.pid, found.inst, "hand", sourceName)) moved.push(found.inst.cardId)
+        if (found && markBounce(state, found.pid, found.inst, "hand", sourceName, action.coresToTrash ? { coresToTrash: true } : undefined)) moved.push(found.inst.cardId)
     }
     for (const id of passed) {
         const n = nexusOf(id)
@@ -701,7 +701,7 @@ function returnAllTargetsToHand(
         if (settled === null) return
         // markBounce は待機させるだけで場を変えないので、一覧のまま順に待機させてよい
         for (const t of settled) {
-            markBounce(state, t.pid, t.s, "hand", sourceName)
+            markBounce(state, t.pid, t.s, "hand", sourceName, source.coresToTrash ? { coresToTrash: true } : undefined)
             moved.push(t.s.cardId)
             returned++
         }
