@@ -46,6 +46,7 @@ export const KEYWORDS: Record<Keyword, KeywordInfo> = {
     kido: { id: "kido", label: "起導" },
     soulDrive: { id: "soulDrive", label: "ソウルドライブ" },
     renjin: { id: "renjin", label: "連刃" },
+    shinRenjin: { id: "shinRenjin", label: "真・連刃" },
     armor: { id: "armor", label: "装甲" },
     heavyArmor: { id: "heavyArmor", label: "重装甲" },
     superArmor: { id: "superArmor", label: "超装甲" },
@@ -109,6 +110,7 @@ export const KEYWORD_GRANT_FORMS = {
     kido: "labelOnly",
     soulDrive: "labelOnly",
     renjin: "labelOnly", // 実挙動は素持ちの triggered＋action:"renjin"
+    shinRenjin: "labelOnly", // 実挙動は素持ちの triggered＋directAttack（maxTargets:2）と battleWon（perBattleOpponentLeft）
     armor: "engine",
     heavyArmor: "engine",
     superArmor: "engine",

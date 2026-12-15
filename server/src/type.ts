@@ -317,6 +317,11 @@ export interface BattleState {
     // （既存の処理に手を入れずに済ませるための形。BS10-X03巨蟹武神キャンサード）
     directed: boolean // 指定アタックか（canDirectAttack。通常アタックは false）
     directedTargetInstanceId?: string // 指定アタックで指定された相手スピリット。**アタック宣言の時点ではまだブロックは確定しない**（アタック時効果と【バースト】をすべて解決した後に確定する。2026-09-06 ユーザー確認）。GameEngine.doPass がフラッシュ①を閉じる時点で finishBlockDeclaration へ渡し、正規のブロック宣言として成立させる（疲労状態でも成立する＝『ブロック時』効果は発揮する）。指定先が場を離れた／耐性を得た／アタッカーが効果を失った場合は何もせず、通常のアタックに戻る
+    directedCoTargetInstanceId?: string // 2体まで指定する指定アタック（真・連刃等）の2体目
+    directedMinLevel?: number // 指定アタック発揮後にLvがこれを下回ったらブロック確定前に無効になる（Q5726）
+    directedOpponentLeftEffectId?: string // 指定アタックがブロック成立したときに battleOpponentLeftTrigger へ渡す効果ID
+    directedOpponents?: string[] // 指定アタックで成立したバトル相手（スワップがあれば後継も含む）
+    battleOpponentLeftTrigger?: { sourceInstanceId: string; effectId: string } // このバトルで消滅/破壊されたバトル相手1体につき解決する効果の発生源と効果ID
     skipBpCompare?: true // 器AV：バトル解決時にBP比較（とその結果の破壊）自体を飛ばす。outcomeが"none"になり、勝敗判定・onBattleWin/onBattleLose・fireBattleWonTriggersは発火しない。【呪撃】・endBattleDestroy等のBP比較に依らない処理はそのまま動く（BS13-082ペガサスフラップ）
     usedMagicCardIds?: { p1: string[]; p2: string[] } // このバトル中に使用されたマジックのcardId（光芒用）
     treatAsUnblocked?: ("always" | "blockerLevel1" | "levelAtLeastBlocker" | { blockerMaxBp: number } | { blockerMaxLevel: number } | { blockerBpBelowSelf: true; selfInstanceId: string })[] // バトルの解決で条件を満たせば、BPを比べずブロックされなかったものとして扱う（action treatAsUnblocked）。blockerBpBelowSelf の selfInstanceId は置くときに発生源を埋める

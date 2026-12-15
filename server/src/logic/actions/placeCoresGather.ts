@@ -2,15 +2,16 @@
 // どこから何個取るかは持ち主が選ぶ（取り元1つ＋個数ごとに中断して再入する。gathered／gatherNeed／gatherPick が持ち回る内部状態）
 import type { ActionCtx } from "./types"
 import type { CardInstance, EffectAction } from "../../type"
-import { getCard, log, suspend } from "../GameState"
+import { findBattler, findNexus, getCard, log, suspend } from "../GameState"
 import { fireFieldEventTriggers, placeCoresOnSpirit, requestChoice } from "../EffectModules"
-import { normalCoresOn, normalReserveOf, normalTrashOf } from "../soulCore"
+import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInTrash } from "../soulCore"
+import { fireSoulCorePlaced } from "../soulCorePlaced"
 import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
 import { matchesTarget } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { minLevelCores, battlers } from "../../../../shared/rules"
-import { recordPlacedCores } from "../record"
+import { lastTargetsOf, recordPlacedCores } from "../record"
 
 type WidePlaceCores = Extract<EffectAction, { type: "placeCores" }>
 type Single = Exclude<WidePlaceCores["from"], unknown[]>
@@ -44,7 +45,10 @@ function sourcesOf(ctx: ActionCtx, action: WidePlaceCores): Src[] {
     }
     for (const f of fromsOf(action)) {
         if (f === "reserve" && normalReserveOf(player) > 0) out.push({ key: "reserve", label: "リザーブ", cap: normalReserveOf(player), spare: Infinity })
-        else if (f === "trash" && normalTrashOf(player) > 0) out.push({ key: "trash", label: "トラッシュ", cap: normalTrashOf(player), spare: Infinity })
+        else if (f === "trash") {
+            const cap = action.count === "all" && action.to !== "life" && action.to !== "trash" ? player.trashCores : normalTrashOf(player)
+            if (cap > 0) out.push({ key: "trash", label: "トラッシュ", cap, spare: Infinity })
+        }
         else if (f === "life" && player.life > 0 && canPayLife(state, lifeCostQuery(owner, 1, self))) out.push({ key: "life", label: "ライフ", cap: player.life, spare: 0 })
         else if (f === "self" && self) addInst(self, `${getCard(self.cardId).name}`)
         else if (f === "ownSpirits") for (const s of player.field.spirits) addInst(s, getCard(s.cardId).name)
@@ -61,7 +65,7 @@ function sourcesOf(ctx: ActionCtx, action: WidePlaceCores): Src[] {
     return out
 }
 
-function take(ctx: ActionCtx, src: Src, n: number): number {
+function take(ctx: ActionCtx, action: WidePlaceCores, src: Src, n: number): number {
     const { state, owner } = ctx
     const player = state.players[owner]
     if (n <= 0) return 0
@@ -71,7 +75,8 @@ function take(ctx: ActionCtx, src: Src, n: number): number {
         return t
     }
     if (src.key === "trash") {
-        const t = Math.min(n, normalTrashOf(player))
+        const avail = action.count === "all" && action.to !== "life" && action.to !== "trash" ? player.trashCores : normalTrashOf(player)
+        const t = Math.min(n, avail)
         player.trashCores -= t
         return t
     }
@@ -120,7 +125,15 @@ export function gatherPayable(ctx: ActionCtx, action: WidePlaceCores): boolean {
     return sourcesOf(ctx, action).reduce((sum, s) => sum + s.cap, 0) >= action.count
 }
 
-export function placeCoresGather(ctx: ActionCtx, action: WidePlaceCores): void {
+export function placeCoresGather(inCtx: ActionCtx, action: WidePlaceCores): void {
+    const resolvedSelf =
+        inCtx.self ??
+        (action.to === "self"
+            ? (findBattler(inCtx.state.players[inCtx.owner], lastTargetsOf(inCtx.state)[0] ?? "") ??
+               findNexus(inCtx.state.players[inCtx.owner], lastTargetsOf(inCtx.state)[0] ?? "") ??
+               null)
+            : null)
+    const ctx = resolvedSelf === inCtx.self ? inCtx : { ...inCtx, self: resolvedSelf }
     const { state, owner, self, sourceName, chosenOption } = ctx
     const player = state.players[owner]
     if (!gatherPayable(ctx, { ...action, count: action.count === "all" || action.count === "any" ? action.count : 0 })) {
@@ -161,7 +174,7 @@ export function placeCoresGather(ctx: ActionCtx, action: WidePlaceCores): void {
         if (chosenOption === "やめる") return finish(ctx, action, gathered, lifeTakenCount())
         if (pick !== undefined) {
             const src = sourcesOf(ctx, action).find((s) => s.key === pick)
-            if (src) gathered += take(ctx, src, Math.min(Math.max(0, Number(chosenOption) || 0), src.cap, need - gathered))
+            if (src) gathered += take(ctx, action, src, Math.min(Math.max(0, Number(chosenOption) || 0), src.cap, need - gathered))
             // 取り元が1つで「好きなだけ」なら、選んだ個数で終える（続けるかを聞き直さない）
             if (optional && sourcesOf(ctx, action).length <= 1) return finish(ctx, action, gathered, lifeTakenCount())
         } else {
@@ -172,7 +185,7 @@ export function placeCoresGather(ctx: ActionCtx, action: WidePlaceCores): void {
                     requestChoice(state, owner, `${sourceName}：${src.label.split("：")[0]}から置くコアの数を選んでください（最大${max}個）`, [], false, next({ gatherPick: src.key }), self, "option", Array.from({ length: max }, (_, i) => String(i + 1)), undefined, true)
                     return
                 }
-                gathered += take(ctx, src, max)
+                gathered += take(ctx, action, src, max)
             }
         }
     }
@@ -180,12 +193,12 @@ export function placeCoresGather(ctx: ActionCtx, action: WidePlaceCores): void {
     while (gathered < need && !state.winner) {
         const srcs = sourcesOf(ctx, action)
         if (srcs.length === 0) break
-        if (!state.interactiveTargets || (srcs.length === 1 && !optional && Math.min(srcs[0]!.cap, need - gathered) <= 1)) {
+        if (!state.interactiveTargets || action.count === "all" || (srcs.length === 1 && !optional && Math.min(srcs[0]!.cap, need - gathered) <= 1)) {
             // 「好きなだけ」の自動選択は、消滅する取り方・ライフには手を付けない（置きすぎて自壊させない）
             const usable = optional ? srcs.filter((x) => x.key !== "life" && (!x.inst || x.spare > 0)) : srcs
             if (usable.length === 0) break
             const { src, n } = autoPick(usable, need - gathered)
-            const t = take(ctx, src, n)
+            const t = take(ctx, action, src, n)
             if (t <= 0) break
             gathered += t
             continue
@@ -228,13 +241,30 @@ function place(ctx: ActionCtx, action: WidePlaceCores, gathered: number): void {
         log(state, `${sourceName}：コアを置かなかった。`)
         return
     }
+    const moveTrashSoulCore = action.count === "all" && fromsOf(action).includes("trash") && action.to !== "life" && action.to !== "trash" && soulCoreInTrash(player)
+    const soulCause = { by: "effect" as const, effectPid: owner, ...(ctx.srcType !== undefined ? { effectType: ctx.srcType } : {}), ...(self ? { effectInstanceId: self.instanceId } : {}) }
     if (action.to === "life") player.life += gathered
-    else if (action.to === "reserve") player.reserve += gathered
-    else if (action.to === "trash") player.trashCores += gathered
-    else if (self && [...battlers(player), ...player.field.nexuses].includes(self)) placeCoresOnSpirit(state, self, gathered, owner)
-    else {
+    else if (action.to === "reserve") {
+        player.reserve += gathered
+        if (moveTrashSoulCore) {
+            player.soulCore = { zone: "reserve" }
+            fireSoulCorePlaced(state, owner, { zone: "reserve" }, soulCause)
+        }
+    } else if (action.to === "trash") player.trashCores += gathered
+    else if (self && [...battlers(player), ...player.field.nexuses].includes(self)) {
+        placeCoresOnSpirit(state, self, gathered, owner)
+        if (moveTrashSoulCore) {
+            player.soulCore = { zone: "instance", instanceId: self.instanceId }
+            self.soulCoreOn = true
+            fireSoulCorePlaced(state, owner, { zone: "instance", instanceId: self.instanceId }, soulCause)
+        }
+    } else {
         // 取っている間に行き先が場を離れていた。コアは失わずリザーブへ
         player.reserve += gathered
+        if (moveTrashSoulCore) {
+            player.soulCore = { zone: "reserve" }
+            fireSoulCorePlaced(state, owner, { zone: "reserve" }, soulCause)
+        }
         log(state, `${sourceName}：置き先が場にいないため、コア${gathered}個はリザーブに置いた。`)
         return
     }

@@ -80,6 +80,7 @@ export const KEYWORD_VFX_MAP: Record<Keyword, KeywordVfxSpec> = {
     kido: { label: "起導", caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" },
     soulDrive: { label: "ソウルドライブ", caption: "ソウルコアを除外して発揮", color: "#E6A635", style: "soul" },
     renjin: { label: "連刃", caption: "相手は可能なら2体でブロック", color: "#D9432F", style: "clash" },
+    shinRenjin: { label: "真・連刃", caption: "2体まで指定して同時にアタック", color: "#D9432F", style: "clash" },
     soku: { label: "神速", caption: "手札から急襲召喚", color: "#2FA85A", style: "ambush" },
     soulSoku: { label: "ソウル神速", caption: "ソウルコアで急襲召喚", color: "#2FA85A", style: "ambush" },
     resshinsoku: { label: "烈神速", caption: "手札から烈風急襲", color: "#36C269", style: "ambush" },

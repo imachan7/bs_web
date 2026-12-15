@@ -16,6 +16,7 @@ export type Keyword =
     | "kido" // 起導：アタック時、このスピリットの[ソウルコア]をトラッシュに置くことでセット中のSバーストを条件無視で発動させる（BS32）。挙動は triggered の pay→activateBurstIgnoringCondition が持ち、エントリの keyword ラベルだけ
     | "soulDrive" // ソウルドライブ：BS33。誘発効果（triggered）の keyword ラベル専用（LABELED_KEYWORDS）。挙動は pay のコスト moveSoulCore to:"removed"（ソウルコアのゲームからの除外）と、解決後に ownKeywordActivated（keyword:"soulDrive"）を発火する keywords/soulDrive.ts
     | "renjin" // 連刃：アタック時、[ソウルコア]をトラッシュに置くことで相手は可能なら2体でブロックし同時にバトルする（BS31-X01）。挙動は triggered の pay→action renjin が持ち、宣言エントリは名前の登録だけ
+    | "shinRenjin" // 真・連刃：アタック時、[ソウルコア]をトラッシュに置くことで相手のスピリット/アルティメット2体までを指定して同時にアタックする（BS34-X01）。挙動は triggered の pay→directAttack（maxTargets:2）と battleWon（perBattleOpponentLeft）が持つ
     | "armor" // 装甲（将来弾用に予約）
     | "heavyArmor" // 重装甲：指定色の相手の**スピリット/ブレイヴ/ネクサス/マジック**の効果を受けない（BS12初出）。
     // ⚠️ 【装甲】の上位だが**別枠**（KEYWORD_INCLUDES に足さない。2026-09-03 ユーザー確認）。
@@ -152,6 +153,7 @@ export const KEYWORD_ENTRY_AXES: Partial<Record<Keyword, KeywordEntryAxes>> = {
     daifunsai: { axes: [] },
     makobo: { axes: [] },
     renjin: { axes: [] },
+    shinRenjin: { axes: [] },
     soulSoku: { axes: [] },
     resshinsoku: { axes: [] },
     // 装甲系：colors（固定色）か colorsFrom（都度算出）のどちらか一方。

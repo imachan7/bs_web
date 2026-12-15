@@ -14,6 +14,7 @@ import { fireTrigger, isStillOnField } from "./triggers"
 import { resolveAction } from "./EffectModules"
 import { levelStillMet } from "./levelRecheck"
 import { withWaitingEvent, currentLevel, findBattler, findInstanceAnywhere, getCard } from "./GameState"
+import { findSpiritAny } from "./EffectModules"
 
 export type BattleWinner = { pid: PlayerId; instanceId: string; role: "attacker" | "blocker" }
 
@@ -120,4 +121,69 @@ export function collectRenjinDestroyedTriggers(
             })
         }
     }
+}
+
+// 指定アタックで成立したバトル相手がバトル中に消滅/破壊された1体につき解決する battleWon（perBattleOpponentLeft。BS34-X01-e4）。
+// 解決時点で発生源が場または破壊待機でLv条件を満たすときだけ発揮し、消滅/バウンス待機・Lv低下時は不発（Q5727・Q5729・Q5730）
+export function collectBattleOpponentLeftTriggers(
+    state: GameState,
+    sourceInstanceId: string,
+    effectId: string,
+    opponentIds: string[],
+    collect: CollectedTrigger[],
+    seen?: Set<string>,
+    alreadyCommitted?: true,
+): void {
+    const attackerPid = state.turnPlayer
+    const source = findBattler(state.players[attackerPid], sourceInstanceId)
+    if (!source || opponentIds.length === 0) return
+    if (source.waiting?.kind === "vanish" || source.waiting?.kind === "return") return
+    const card = getCard(source.cardId)
+    const effect = card.effects.find((e) => e.id === effectId && e.kind === "battleWon" && e.perBattleOpponentLeft === true)
+    if (!effect || effect.kind !== "battleWon") return
+    if (!entryActive(state, attackerPid, source, effect, currentLevel(source).level)) return
+    if (seen !== undefined) {
+        const key = `battleOpponentLeft:${sourceInstanceId}:${effectId}`
+        if (seen.has(key)) return
+        seen.add(key)
+    }
+    noteCoverage(effect, "battleWon")
+    const action = {
+        type: "battleOpponentLeftCount" as const,
+        opponentIds: [...opponentIds],
+        sourceInstanceId,
+        effectId,
+        ...(alreadyCommitted ? { alreadyCommitted: true as const } : {}),
+    }
+    const anyOpponentValid = (): boolean =>
+        opponentIds.some((id) => {
+            const found = findSpiritAny(state, id)
+            return alreadyCommitted ? (found === null || isTrashWaiting(found.inst)) : (found !== null && isTrashWaiting(found.inst))
+        })
+    collect.push({
+        key: `${attackerPid}:${source.cardId}`,
+        firedKey: `${source.instanceId}:${effect.id}`,
+        sourceInstanceId: source.instanceId,
+        label: `${state.players[attackerPid].name}の${card.name}`,
+        frame: {
+            kind: "action" as const,
+            selfInstanceId: source.instanceId,
+            action,
+            actorPid: attackerPid,
+            sourceCardId: source.cardId,
+            sourceInstanceId: source.instanceId,
+        },
+        skip: () => {
+            if (!anyOpponentValid()) return true
+            const cur = findBattler(state.players[attackerPid], sourceInstanceId)
+            if (!cur || cur.waiting?.kind === "vanish" || cur.waiting?.kind === "return") return true
+            return !entryActive(state, attackerPid, cur, effect, currentLevel(cur).level)
+        },
+        run: () => {
+            const event = findInstanceAnywhere(state, opponentIds[0]!)?.waiting?.event
+            withWaitingEvent(state, event, () =>
+                resolveAction(state, attackerPid, source, action, undefined, undefined, undefined, undefined, undefined, source.cardId, undefined, undefined, source.instanceId),
+            )
+        },
+    })
 }

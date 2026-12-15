@@ -17,13 +17,14 @@ import { placeDenial, summonDenial } from "../summonGate"
 import { askSummonCores } from "../summonCores"
 import { resolveFunsai } from "../keywords/funsai"
 import type { CardInstance, EffectAction } from "../../type"
-import { clearBattle, createInstance, draw, getCard, log, summonMinCores, opponentOf, pushResumeFrames, resolveInOrder, suspend, findBattler } from "../GameState"
+import { clearBattle, createInstance, currentLevel, draw, getCard, log, summonMinCores, opponentOf, pushResumeFrames, resolveInOrder, suspend, findBattler } from "../GameState"
 import { destroyCombinedBrave, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, returnNexusToHand, returnNexusToDeckBottom, returnSpiritToHand, returnSpiritToDeckBottom, destroyNexus, destroySpirit, emitEvent, findSpiritAny, resistanceAgainst, fireFieldEventTriggers, fireSummonSequence, fireSummonTrigger, fireTrigger, instanceSymbolCount, fireNexusDeployed, countEffectCounter, refreshSpirit, requestCardChoice, requestChoice, requestUpToChoice, requestActivationConfirm, resolveKoboOnBattleEnd, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveTargetChoice } from "../EffectModules"
-import { cardHasColor, cardNameContains, effectiveBp, instColors, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers } from "../../../../shared/rules"
+import { cardHasColor, cardNameContains, effectiveBp, instColors, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers, instEffectsSuppressed, noteHeldKeyword } from "../../../../shared/rules"
+import { entryActive } from "../../../../shared/rules/effectStop"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { attemptOf } from "./filter"
-import { redirectReentryId, settleOne } from "../designation"
+import { redirectReentryId, settleOne, settleTargets } from "../designation"
 import { countedAmount } from "../counted"
 import { currentRecordScope, lastTargetsOf, recordMoved } from "../record"
 import { withDesignatedInstanceIds } from "./braveActions"
@@ -1332,6 +1333,10 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
         log(state, `${sourceName}：指定してアタックする相手を立てられなかった。`)
         return
     }
+    if (action.minLevel !== undefined && (currentLevel(self).level < action.minLevel || instEffectsSuppressed(self))) {
+        log(state, `${sourceName}：Lvが足りないため指定アタックは無効になった。`)
+        return
+    }
     if (action.condition !== undefined && !checkAuraCondition(state, owner, action.condition, self)) {
         log(state, `${sourceName}：条件を満たさないため、指定しなかった。`)
         return
@@ -1340,15 +1345,88 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
     // F5③（BS29-002-2）：Uトリガーのヒット効果の中の指定アタックは、targetKindsGrant が効いていれば相手のアルティメットも指定できる。
     // 候補の列挙だけでなく、述語（matchesDirectedAttackFilter）の includeUltimate も広げないと候補が述語で落とされる
     const grant = grantedTargetKinds(state, owner, self, action.uTriggerHit === true)
-    const effectiveFilter = grant !== undefined ? { ...filter, includeUltimate: true as const } : filter
+    const effectiveFilter = grant !== undefined || action.kinds?.includes("ultimate") ? { ...filter, includeUltimate: true as const } : filter
+    const targetKinds = action.kinds !== undefined
+        ? { kinds: action.kinds }
+        : filter.includeUltimate || grant !== undefined
+        ? { kinds: ["spirit", "ultimate"] as ("spirit" | "ultimate")[] }
+        : undefined
     const candidates = targetableSpirits(
         state,
         opp,
         (t) => matchesDirectedAttackFilter(effectiveFilter, t, state, opp, { pid: owner, inst: self }) === null,
-        filter.includeUltimate || grant !== undefined ? { kinds: ["spirit", "ultimate"] } : undefined,
+        targetKinds,
     )
     if (candidates.length === 0) {
-        log(state, `${sourceName}：指定できる相手のスピリットがいなかった。`)
+        log(state, `${sourceName}：指定できる相手の対象がいなかった。`)
+        return
+    }
+    // 複数体指定（maxTargets 等）の分岐（真・連刃 BS34-X01 など）。欄が無ければ従来どおり1体指定へ進む
+    if (action.maxTargets !== undefined || action.allowRested !== undefined || action.kinds !== undefined || action.minLevel !== undefined || action.battleOpponentLeftEffectId !== undefined) {
+        const maxTargets = action.maxTargets ?? 1
+        const applyDirectedTargets = (finalIds: string[]) => {
+            const validTargets = finalIds
+                .map((id) => battlers(state.players[opp]).find((c) => c.instanceId === id))
+                .filter((c): c is CardInstance => c !== undefined)
+            if (validTargets.length === 0) return
+            battle.directed = true
+            battle.directedTargetInstanceId = validTargets[0]!.instanceId
+            if (validTargets[1] !== undefined) battle.directedCoTargetInstanceId = validTargets[1].instanceId
+            else delete battle.directedCoTargetInstanceId
+            battle.directedSeq = ++state.eventSeq
+            if (action.minLevel !== undefined) battle.directedMinLevel = action.minLevel
+            if (action.battleOpponentLeftEffectId !== undefined) {
+                battle.directedOpponentLeftEffectId = action.battleOpponentLeftEffectId
+                noteHeldKeyword(state, owner, self, "shinRenjin")
+            }
+            delete battle.renjin
+            const names = validTargets.map((t) => getCard(t.cardId).name).join("・")
+            log(state, `${state.players[owner].name}の${getCard(self.cardId).name}は${names}を指定してアタックする。`)
+        }
+        const candidateIds = candidates.map((c) => c.instanceId)
+        if (action.picked?.settled === true) {
+            const settled = settleTargets(ctx, action, action.chosenIds ?? [], candidateIds, attemptOf(ctx, "other", "targeted"))
+            if (settled === null) return
+            applyDirectedTargets(settled)
+            return
+        }
+        let ids: string[]
+        if (action.chosenIds !== undefined) {
+            ids = targetInstanceId !== undefined ? [...action.chosenIds, targetInstanceId] : [...action.chosenIds]
+            const remaining = candidateIds.filter((id) => !ids.includes(id))
+            if (targetInstanceId !== undefined && ids.length < maxTargets && remaining.length > 0 && state.interactiveTargets) {
+                suspend(state, {
+                    pid: owner,
+                    kind: "target",
+                    prompt: `${sourceName}：指定してアタックする2体目の対象を選んでください`,
+                    candidates: remaining,
+                    optional: true,
+                    resolveOnSkip: true,
+                    skipLabel: "この対象だけでアタックする",
+                    action: { ...action, chosenIds: ids },
+                    selfInstanceId: self.instanceId,
+                })
+                return
+            }
+        } else if (state.interactiveTargets) {
+            suspend(state, {
+                pid: owner,
+                kind: "target",
+                prompt: maxTargets > 1 ? `${sourceName}：指定してアタックする1体目の対象を選んでください` : `${sourceName}：指定してアタックする対象を選んでください`,
+                candidates: candidateIds,
+                optional: false,
+                action: { ...action, chosenIds: [] },
+                selfInstanceId: self.instanceId,
+            })
+            return
+        } else {
+            const sorted = [...candidates].sort((a, b) => effectiveBp(state, opp, a) - effectiveBp(state, opp, b))
+            ids = sorted.slice(0, maxTargets).map((c) => c.instanceId)
+        }
+        if (ids.length === 0) return
+        const settled = settleTargets(ctx, { ...action, chosenIds: ids }, ids, candidateIds, attemptOf(ctx, "other", "targeted"))
+        if (settled === null) return
+        applyDirectedTargets(settled)
         return
     }
     let chosen: CardInstance | undefined
@@ -1610,6 +1688,21 @@ const renjinDestroyedCountHandler: ActionHandler<"renjinDestroyedCount"> = (ctx,
     for (let i = 0; i < stillWaiting; i++) ctx.resolve(action.action)
 }
 
+// perBattleOpponentLeft（BS34-X01-e4）の解決形。解決時点で発生源が場または破壊待機でLv条件を満たすなら、
+// 消滅/破壊が有効な相手体数ぶんカードの効果エントリから action を引いて解決する（Q5727・Q5729・Q5730）
+const battleOpponentLeftCountHandler: ActionHandler<"battleOpponentLeftCount"> = (ctx, action) => {
+    const { state, owner } = ctx
+    const source = findBattler(state.players[owner], action.sourceInstanceId)
+    if (!source || source.waiting?.kind === "vanish" || source.waiting?.kind === "return") return
+    const effect = getCard(source.cardId).effects.find((e) => e.id === action.effectId && e.kind === "battleWon" && e.perBattleOpponentLeft === true)
+    if (!effect || effect.kind !== "battleWon" || !entryActive(state, owner, source, effect, currentLevel(source).level)) return
+    const count = action.opponentIds.filter((id) => {
+        const found = findSpiritAny(state, id)
+        return action.alreadyCommitted ? (found === null || isTrashWaiting(found.inst)) : (found !== null && isTrashWaiting(found.inst))
+    }).length
+    for (let i = 0; i < count; i++) ctx.resolve(effect.action)
+}
+
 const treatAsUnblockedHandler: ActionHandler<"treatAsUnblocked"> = (ctx, action) => {
     const { state, sourceName, self, owner } = ctx
     if (!state.battle) {
@@ -1634,6 +1727,7 @@ const handlers = {
     treatAsUnblocked: treatAsUnblockedHandler,
     renjin: renjinHandler,
     renjinDestroyedCount: renjinDestroyedCountHandler,
+    battleOpponentLeftCount: battleOpponentLeftCountHandler,
     battleLoserCoresToVoid: battleLoserCoresToVoidHandler,
     endStepLock: endStepLockHandler,
     skipBpCompare: skipBpCompareHandler,

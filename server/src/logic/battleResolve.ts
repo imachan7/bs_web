@@ -53,6 +53,9 @@ export function takeOverBattle(state: GameState, leavingInstanceId: string, succ
     if (battle.attackerInstanceId === leavingInstanceId) battle.attackerInstanceId = successorInstanceId
     else if (battle.blockerInstanceId === leavingInstanceId) battle.blockerInstanceId = successorInstanceId
     else if (battle.coBlockerInstanceId === leavingInstanceId) battle.coBlockerInstanceId = successorInstanceId
+    if (battle.directedOpponents) {
+        battle.directedOpponents = battle.directedOpponents.map((id) => (id === leavingInstanceId ? successorInstanceId : id))
+    }
 }
 
 // ライフで受けることを宣言した場でライフダメージを解決する（doTakeLifeから直接呼ばれる）。
@@ -363,43 +366,47 @@ function finishUnblockedBattle(state: GameState, attackerPid: PlayerId, attacker
 export function resolveDirectedBlock(state: GameState): void {
     if (!state.battle) return
     const id = state.battle.directedTargetInstanceId
+    const coId = state.battle.directedCoTargetInstanceId
+    const minLevel = state.battle.directedMinLevel
+    const leftEffectId = state.battle.directedOpponentLeftEffectId
     delete state.battle.directedTargetInstanceId
+    delete state.battle.directedCoTargetInstanceId
+    delete state.battle.directedMinLevel
+    delete state.battle.directedOpponentLeftEffectId
     const defenderPid = opponentOf(state.turnPlayer)
     const attacker = findBattler(state.players[state.turnPlayer], state.battle.attackerInstanceId)
-    const target = id !== undefined ? findBattler(state.players[defenderPid], id) : undefined
-    // アタッカーが場を離れた／指定アタックの効果そのものを失った場合も通常のアタックに戻る
-    // （2026-09-04 ユーザー確認。BS12-008 は Lv1-3 すべてで発揮するのでレベル低下は見なくてよい）
-    const resisted =
-        target && attacker
-            ? boardResistanceAgainst(state, defenderPid, target, {
-                  actorPid: state.turnPlayer,
-                  op: "other",
-                  scope: "targeted",
-                  sourceType: "spirit",
-                  sourceColors: instColors(attacker),
-              })
-            : null
-    // mustBeAttackTarget の mandatoryAttack（BS31-048-3）による指定アタックは、アタック時効果で
-    // BPが上限を超えた／ブロックされない効果が発揮したら無効になり、通常アタックに戻る（Q5309）。
-    // canDirectAttack 由来の指定アタック（印なし）では無効化しない。ブロック確定後のBP上昇も見ない
     const mustTarget = state.battle.directedMustTarget
     delete state.battle.directedMustTarget
-    const mustTargetInvalid =
-        mustTarget !== undefined &&
-        target !== undefined &&
-        attacker !== undefined &&
-        ((mustTarget.maxBp !== undefined && effectiveBp(state, state.turnPlayer, attacker) > mustTarget.maxBp) ||
-            unblockableReason(state, defenderPid, target, state.turnPlayer, attacker) !== null)
-    // 宣言の後に指定先がブロックできなくなった／ブロックに支払いが付いたら指定アタックは無効で、
-    // 通常のアタックに戻る（Q320・Q330。疲労は理由にしない。アタッカー側の「ブロックされない」は
-    // 上の mustTarget の扱いのまま）
-    const cantBlockInvalid =
-        target !== undefined &&
-        attacker !== undefined &&
-        (cantBlockReason(state, defenderPid, target, state.turnPlayer, attacker, { ignoreRested: true }) !== null ||
-            blockPaymentRequired(state, state.turnPlayer, attacker, target))
-    if (target && attacker && !instEffectsSuppressed(attacker) && !resisted && !mustTargetInvalid && !cantBlockInvalid) {
-        finishBlockDeclaration(state, defenderPid, id!, true)
+    const levelOk = attacker !== undefined && (minLevel === undefined || currentLevel(attacker).level >= minLevel)
+    const isTargetValid = (targetId: string | undefined): targetId is string => {
+        if (targetId === undefined || !attacker) return false
+        const target = findBattler(state.players[defenderPid], targetId)
+        if (!target) return false
+        const resisted = boardResistanceAgainst(state, defenderPid, target, {
+            actorPid: state.turnPlayer,
+            op: "other",
+            scope: "targeted",
+            sourceType: "spirit",
+            sourceColors: instColors(attacker),
+        })
+        if (resisted) return false
+        const mustTargetInvalid =
+            mustTarget !== undefined &&
+            ((mustTarget.maxBp !== undefined && effectiveBp(state, state.turnPlayer, attacker) > mustTarget.maxBp) ||
+                unblockableReason(state, defenderPid, target, state.turnPlayer, attacker) !== null)
+        if (mustTargetInvalid) return false
+        const cantBlockInvalid =
+            cantBlockReason(state, defenderPid, target, state.turnPlayer, attacker, { ignoreRested: true }) !== null ||
+            blockPaymentRequired(state, state.turnPlayer, attacker, target)
+        return !cantBlockInvalid
+    }
+    const validIds = [id, coId].filter(isTargetValid)
+    if (validIds.length > 0 && attacker && !instEffectsSuppressed(attacker) && levelOk) {
+        finishBlockDeclaration(state, defenderPid, validIds[0]!, true, validIds[1])
+        if (leftEffectId !== undefined && state.battle) {
+            state.battle.directedOpponents = [...validIds]
+            state.battle.battleOpponentLeftTrigger = { sourceInstanceId: attacker.instanceId, effectId: leftEffectId }
+        }
     }
     // アタッカーの『このスピリットのバトル時』は、指定アタックでは**ブロックが確定したこの時点**で
     // 発揮する（アタック宣言の時点ではまだ相手が決まっていないため。BS11-X02 滅神星龍ダークヴルム・ノヴァの
