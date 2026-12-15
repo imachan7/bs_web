@@ -18,6 +18,7 @@ export type EffectDefTrigger =
           id: string
           kind: "trashReturnAtEndStep" // トラッシュにある間、持ち主の『自分のエンドステップ』に自動で手札へ戻る
           maxCount?: number // cardIdごとの1ターンの上限枚数
+          condition?: { soulCoreIn: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } // あれば集める時点で[ソウルコア]の居場所を満たすときだけ戻る（BS34-080-1）
       }
     | {
           id: string
