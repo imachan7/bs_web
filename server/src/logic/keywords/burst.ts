@@ -13,7 +13,7 @@ import { announceBurstMagicEffect } from "./burstMagicEffect"
 import { applyKidoTargetAll } from "./kidoTargetAll"
 import { emitEvent, hasBurstMagicFreeEffect, resolveAction } from "../EffectModules"
 import { anyWaiting } from "../../../../shared/rules/waiting"
-import type { CardInstance, CardType, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
+import type { BurstEvent, CardInstance, CardType, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
 import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
@@ -407,7 +407,7 @@ function burstActivationBlocked(
     state: GameState,
     holderPid: PlayerId,
     burstCardId: string,
-    event: FieldEvent,
+    event: BurstEvent,
     eventInfo?: { lifeLossByNoOwnBurst?: boolean; destroyedBp?: number; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId },
     ignoreProhibition = false,
 ): boolean {

@@ -21,6 +21,7 @@ import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter } from "../server/src/type"
 import { isAllowedRuleCounter } from "../server/src/logic/actions/timedEffect"
 import { loadAllCards } from "../data/loadCards"
+import { BURST_EVENTS } from "../server/src/types/fieldEvent"
 import { checkPayGates } from "./payGateCheck"
 
 const VALID_ACTIONS = new Set(Object.keys(ACTION_HANDLERS))
@@ -750,6 +751,36 @@ function checkKidoEffects(c: CardData, add: (cardId: string, message: string) =>
     }
 }
 
+
+// kind:"burst" の event はバースト条件として書ける出来事（BURST_EVENTS）だけ。
+// 誘発側の名前（ownLifeLost 等）を書くと、バースト判定と一致せず無言で発動しなくなる
+// （#1261 フォースクローク）。JSON は型検査（BurstEvent）を通らないのでここで落とす。
+// 同じ集合を指す軸（byEvent／burstEvent／noBurstActivationByEvent の events）も一緒に見る
+function checkBurstEventValues(c: CardData, add: (cardId: string, message: string) => void): void {
+    const allowed = new Set<string>(BURST_EVENTS)
+    const check = (where: string, value: unknown): void => {
+        if (typeof value === "string" && !allowed.has(value)) {
+            add(c.cardId, `${where} の "${value}" はバースト条件として書けない出来事（許可: ${BURST_EVENTS.join(" / ")}）`)
+        }
+    }
+    const walk = (node: unknown): void => {
+        if (Array.isArray(node)) {
+            node.forEach(walk)
+            return
+        }
+        if (node === null || typeof node !== "object") return
+        const obj = node as Record<string, unknown>
+        if (obj.kind === "burst") check(`${String(obj.id ?? "burst")} の event`, obj.event)
+        if (obj.type === "noBurstActivation" && "byEvent" in obj) check("byEvent", obj.byEvent)
+        if ("burstEvent" in obj) check("burstEvent", obj.burstEvent)
+        if (obj.type === "noBurstActivationByEvent" && Array.isArray(obj.events)) {
+            obj.events.forEach((v) => check("noBurstActivationByEvent の events", v))
+        }
+        Object.values(obj).forEach(walk)
+    }
+    walk(c.effects)
+}
+
 // バースト条件が相手起因（「相手による自分のスピリット破壊後」
 // 「相手の効果によって相手の手札が増えた後」等）なら byOpponentEffectOnly が要る。
 // 印が無いと自分の効果・バトル以外・通常ドローでも発動してしまう
@@ -996,6 +1027,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         checkCostSetEffects(c, add)
         checkKidoEffects(c, add)
         checkBurstByOpponentEffectOnly(c, add)
+        checkBurstEventValues(c, add)
 
         // --- TargetFilter（旧フィールド残存・未知の軸・無視される軸）の検査 ---
         checkTargetFilters(id, actions, add)

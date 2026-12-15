@@ -389,7 +389,7 @@
       {
         "id": "BS32-079-e1",
         "kind": "burst",
-        "event": "ownLifeLost",
+        "event": "ownLifeDamaged",
         "sBurst": true,
         "thenPay": "flash",
         "action": {

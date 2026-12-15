@@ -89,3 +89,18 @@ export type FieldEvent =
     | "ownUltimateDeckMilledMagic" // 自分のアルティメットの「デッキ破棄効果」で、相手のデッキからマジックカードが破棄されたとき（millDeck から発火。eventCount＝破棄されたマジックの枚数。Uトリガーの「置く」は millDeck を通らないので含まない C2。BS24-056・BS24-078）
     | "soulCorePlaced" // どちらかの[ソウルコア]が置かれたとき（部品 G）。両者のフィールド発生源から発火し、置き先（個体／リザーブ／トラッシュ）と原因（【覚醒】／効果／操作／支払い）は eventInfo で渡す。個体へ置かれたときは **self にその個体が渡る**ので、「このスピリット」は selfOnly、「自分のスピリット」は subjectSide＋subjectFilter で書く。支払いでトラッシュへ送る経路では発火しない（2026-12-12 判断。取り込み時に確認）
     | "opponentSpiritExhaustedByOwnSpiritEffect" // 自分のスピリット/ブレイヴ/マジックの効果で相手のスピリットを疲労させたとき（実際に疲労状態になったときだけ。効果1回の解決につき1回＝2体疲労させても1回）。exhaustSpirit から効果の持ち主のフィールドへ発火。**self には疲労したスピリットが渡る**。eventInfo.causeType に疲労させた効果の種別（sourceTypes の絞り込みに使う。sourceTypes 省略のエントリはスピリット/ブレイヴの効果だけ）
+
+// バースト条件として書ける出来事（kind:"burst" の event。docs/design/BURST.md）。
+// FieldEvent 全体を受け付けると、誘発側の名前（ownLifeLost 等）を書いても型を通り、
+// バースト判定（fieldEventTriggers の burstCheck が ownLifeLost→ownLifeDamaged に読み替える側）
+// と一致せず無言で発動しなくなる（#1261 フォースクローク）。
+// 新しいバースト条件を足すときは、ここへ追加し、発火点（burstCheck に届く経路）も用意すること。
+// validate-cards が JSON データ側をこの集合で検査する（型と検査で同じ集合を使う）
+export const BURST_EVENTS = [
+    "ownLifeDamaged", // 【自分のライフ減少後】原因を問わない（読み替えは burstCheck）
+    "ownSpiritDestroyed", // 【相手による自分のスピリット破壊後】等
+    "opponentSummonEffectResolved", // 【相手の『このスピリット/ブレイヴの召喚時』発揮後】
+    "anySpiritAttacked", // 【相手のスピリット/アルティメットのアタック後】（subjectSide で絞る）
+    "opponentHandAdded", // 【相手の効果によって相手の手札が増えた後】
+] as const
+export type BurstEvent = (typeof BURST_EVENTS)[number]

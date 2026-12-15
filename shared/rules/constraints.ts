@@ -13,6 +13,7 @@ import type {
     CardType,
     ImmuneSource,
     Color,
+    BurstEvent,
     FieldEvent,
     Keyword,
     PlayerId,
@@ -1729,7 +1730,7 @@ function globalConstraintWindowOpen(board: Board, effect: { phase?: string; turn
 
 // globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動できないか。
 // burstCardId は色の軸（noBurstActivationByColor・battleLock colors）の判定に使う。省略時は色の軸を見ない
-export function burstActivationForbidden(board: Board, holderPid: PlayerId, event: FieldEvent, burstCardId?: string, destroyedBp?: number): boolean {
+export function burstActivationForbidden(board: Board, holderPid: PlayerId, event: BurstEvent, burstCardId?: string, destroyedBp?: number): boolean {
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     if (battleLockedByConstraint(board, holderPid, "burst", burstCardId)) return true
     // globalConstraint "burstMagicBanByOwnNexusCost"（BS32-052-2）：相手のネクサスの今のコストと
