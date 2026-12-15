@@ -947,7 +947,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `unpayablePayReason`（fn）：使用・起動の前に、最上位の pay が成立するかを見る（理由は「〜ため」に続く形。成立するなら null）。self はマジックなら null
 - `viableModeIndexes`（fn）：chooseActionMode viableOnly（「Aする。または、Bする」）の提示絞り用。成立するモードの番号を返す。
 - `skipUnpayablePay`（fn）：任意（optional）の誘発が出す「発動しますか？」の前に呼ぶ。最上位が pay で成立しないなら、確認を出さずに理由つきで不発にして true を返す
-- `markPays`（fn）
+- `markPays`（fn）：木の中の pay すべてに内部欄を付けた写しを返す（元は変えない）。
 - `markPayConfirmed`（fn）
 - `effectCostDiscountNexus`（fn）：発生源（sourceCardId）が team を持つ効果の「Nコスト支払う」を、疲労して肩代わりできるネクサス（〔重複不可〕なので回復状態の先頭の1つだけ）
 
@@ -1429,6 +1429,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `tryShoraiOnBattleEnd`（fn）：N5：バトル終了時の【招雷】。バトルに参加して生き残っている個体に fireBattleEndFor から呼ぶ
 - `tryTrashReturnOnShoraiSummon`（fn）：082-1：【招雷】で自分のスピリットが召喚されたとき、トラッシュのこのカード自身が手札に戻る。
+
+## server/src/logic/keywords/soulDrive.ts
+
+- `bindActivationLevel`（fn）：発揮時点のLv（selfLevel）を定数へ束縛する（Q19432：ソウルコア除外でLvが下がる前の値で解決する）
+- `findSoulDrivePays`（fn）：効果アクションの木から、ソウルドライブのコスト（moveSoulCore to:"removed"）を持つ pay をすべて見つける
+- `extractSoulDriveBody`（fn）：ソウルドライブ節の本体（コスト除外を省いた then と発動時点束縛の印）を1か所から取り出す
+- `fireSoulDrivesHasCandidate`（fn）：pay の成立判定用：発揮できる他のアルティメットが1体以上いるか（0体ならソウルコア除外を発動できない）
 
 ## server/src/logic/keywords/tensho.ts
 
