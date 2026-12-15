@@ -604,7 +604,15 @@ export function fireFieldEventTriggers(
             }
             // 「相手によって破壊されたとき」（BS15-061幼竜の揺り籠Lv2）：相手の効果による破壊 **または**
             // バトルのBP比較による破壊（reviveOnDestroy.when.byOpponentと同じ判定。byOpponentEffectOnlyより広い）
-            if (effect.byOpponentOnly && !(eventInfo?.byOpponentEffect || eventInfo?.byBattle)) continue
+            if (
+                effect.byOpponentOnly &&
+                !(
+                    eventInfo?.byOpponentEffect ||
+                    eventInfo?.byBattle ||
+                    (event === "ownSpiritDestroyed" && effect.alsoOnVanishByOpponent === true && eventInfo?.vanishedByOpponent === true)
+                )
+            )
+                continue
             // 「相手のスピリットの効果で破壊されたとき」（BS10-012アントイーター/BS10-014闇騎士マリス）
             if (effect.byOpponentSpiritEffectOnly && !eventInfo?.bySpiritEffect) continue
             // event: "anySpiritRefreshed" 限定：回復させた効果の発生源種別で絞る（BS14-085賛美するパイプオルガン：
@@ -1117,8 +1125,8 @@ export function fireFieldEventTriggers(
                     : {}),
                 // 1回の支払いで2体以上が消滅しても1回（効果の外の支払いは destroyGroup が無い）
                 ...(event === "anySpiritVanished" && e.extra === undefined && e.effect.perDestroyed !== true ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
-                // 自分のネクサスの同時破壊／消滅（BS32-046-1）：1項目に束ね、subjectIds にネクサスIDを集める
-                ...(event === "ownNexusDestroyed" && e.extra === undefined && e.effect.alsoOnVanishByOpponent === true
+                // 自分のネクサス／スピリットの同時破壊／消滅（BS32-046-1・BS34-068-1）：1項目に束ね、subjectIds に個体IDを集める
+                ...((event === "ownNexusDestroyed" || event === "ownSpiritDestroyed") && e.extra === undefined && e.effect.alsoOnVanishByOpponent === true
                     ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}`, ...(bindInfo?.eventTargetIds !== undefined ? { subjectIds: bindInfo.eventTargetIds } : {}) }
                     : {}),
             })

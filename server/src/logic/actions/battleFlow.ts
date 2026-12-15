@@ -1611,9 +1611,13 @@ const renjinDestroyedCountHandler: ActionHandler<"renjinDestroyedCount"> = (ctx,
 }
 
 const treatAsUnblockedHandler: ActionHandler<"treatAsUnblocked"> = (ctx, action) => {
-    const { state, sourceName, self } = ctx
+    const { state, sourceName, self, owner } = ctx
     if (!state.battle) {
         log(state, `${sourceName}：バトル中ではないため何も起きなかった。`)
+        return
+    }
+    if (action.attackerSideOnly && state.turnPlayer !== owner) {
+        log(state, `${sourceName}：自分のスピリット/アルティメットがアタックしているバトルではないため何も起きなかった。`)
         return
     }
     const when = action.when ?? "always"

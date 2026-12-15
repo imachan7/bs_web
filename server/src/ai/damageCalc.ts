@@ -18,6 +18,7 @@ import {
     auraAmount,
     auraAppliesTo,
     battlers,
+    reductionColorCount,
     boardResistanceAgainst,
     bravesOf,
     checkAuraCondition,
@@ -201,7 +202,7 @@ export function combatBp(
                     if (!fieldCandidates(mine, aura.filter).some((s) => s.instanceId === inst.instanceId)) continue
                     if (aura.refreshedOnly === true && inst.isRested) continue
                     if (aura.summonedByFilter !== undefined && inst.summonedBy !== aura.summonedByFilter) continue
-                    if (aura.reductionColorsAtLeast !== undefined && new Set(getCard(inst.cardId).reduction).size < aura.reductionColorsAtLeast) continue
+                    if (aura.reductionColorsAtLeast !== undefined && reductionColorCount(inst.cardId) < aura.reductionColorsAtLeast) continue
                     if (aura.costMaxFilter !== undefined && !instAllCosts(inst).some((c) => c <= aura.costMaxFilter!)) continue
                     if (aura.teamFilter !== undefined && !(getCard(inst.cardId).team ?? []).includes(aura.teamFilter)) continue
                     if (aura.keishoFilter && !getCard(inst.cardId).effects.some((e) => e.kind === "exTrashReduction")) continue
