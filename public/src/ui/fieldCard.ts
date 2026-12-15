@@ -6,7 +6,7 @@ import { braveCombineCandidates, braveExchangeTargets } from "../../../shared/su
 import { attachCardArt, cardImageUrl } from "../cardArt"
 import { activeConstraints, cantActByTimed, instCostCantAct, effectiveBp, hasGlobalConstraint, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost } from "../../../shared/rules"
 import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
-import { soulCoreSelectableOn } from "./payStages"
+import { soulCoreRemovableOn, soulCoreSelectableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
 import { plannedOf } from "./coreSpreadDock"
 import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbilities, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
@@ -779,7 +779,7 @@ export function fieldCardEl(
             const canSelectSoul =
                 stage !== undefined
                     ? soulCoreSelectableOn(view, ui.paying, inst.instanceId)
-                    : soulOnThis && ui.paying.forDetachBraveInstanceId === undefined && ui.paying.forBraveKeep === undefined
+                    : soulOnThis && ui.paying.forDetachBraveInstanceId === undefined && ui.paying.forBraveKeep === undefined && (soulPayHere || soulCoreRemovableOn(view, ui.paying, inst.instanceId))
             if (canSelectSoul) {
                 const soulBtn = document.createElement("button")
                 soulBtn.className = "soul-pay-badge"
@@ -870,7 +870,7 @@ export function fieldCardEl(
             const canSelectSoul =
                 stage !== undefined
                     ? soulCoreSelectableOn(view, ui.paying, inst.instanceId)
-                    : soulOnThis && ui.paying.forDetachBraveInstanceId === undefined && ui.paying.forBraveKeep === undefined
+                    : soulOnThis && ui.paying.forDetachBraveInstanceId === undefined && ui.paying.forBraveKeep === undefined && (soulPayHere || soulCoreRemovableOn(view, ui.paying, inst.instanceId))
             if (canSelectSoul) {
                 const soulBtn = document.createElement("button")
                 soulBtn.className = "soul-pay-badge"

@@ -636,11 +636,12 @@ export function handSummonCostPayable(board: Board, pid: PlayerId, cardData: Car
     return p.reserve + fieldCores >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + summonVoidToll(board, cardData)
 }
 
-// 画面側の「払いに使える場のコアの数」。サーバーが GameView.costSpendable で渡す（下限の判定はサーバーにしか無い）。無ければ全部を数える
+// 画面側の「払いに使える場のコアの数」。サーバーが GameView.costRemovalAllowed（[ソウルコア]込みの
+// 取り除ける合計）で渡す（下限の判定はサーバーにしか無い。#1279）。無ければ全部を数える
 export function viewCostSpendableField(board: Board, pid: PlayerId): number {
     const p = board.players[pid]
-    const view = board as { you?: PlayerId; costSpendable?: Record<string, number> }
-    const spendable = view.you === pid ? view.costSpendable : undefined
+    const view = board as { you?: PlayerId; costSpendable?: Record<string, number>; costRemovalAllowed?: Record<string, number> }
+    const spendable = view.you === pid ? (view.costRemovalAllowed ?? view.costSpendable) : undefined
     return [...battlers(p), ...p.field.nexuses].reduce((sum, i) => sum + (spendable?.[i.instanceId] ?? i.cores), 0)
 }
 

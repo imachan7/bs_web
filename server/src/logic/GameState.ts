@@ -2,7 +2,7 @@
 import { takeFromTrash } from "./zones/trash"
 import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { recordEffectDraw } from "./effectDrawStreak"
-import { costSpendableOn } from "./coreGate"
+import { costRemovalAllowedOn, costSpendableOn } from "./coreGate"
 import { summonConditionMet } from "./summonGate"
 import { validateEndTurn } from "./RuleValidator"
 import { trashSummonableIndices } from "./trashSummon"
@@ -1177,6 +1177,7 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
             return indices.length > 0 ? { trashSummonable: indices } : {}
         })()),
         costSpendable: Object.fromEntries([...battlers(state.players[viewer]), ...state.players[viewer].field.nexuses].map((i) => [i.instanceId, costSpendableOn(state, viewer, i)])),
+        costRemovalAllowed: Object.fromEntries([...battlers(state.players[viewer]), ...state.players[viewer].field.nexuses].map((i) => [i.instanceId, costRemovalAllowedOn(state, viewer, i)])),
         magicUsedThisTurn: { ...state.magicUsedThisTurn },
         ...(state.lifeLostThisTurn ? { lifeLostThisTurn: state.lifeLostThisTurn } : {}),
         ...(state.spiritVanishedThisTurn ? { spiritVanishedThisTurn: state.spiritVanishedThisTurn } : {}),
