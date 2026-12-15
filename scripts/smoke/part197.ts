@@ -343,9 +343,24 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             if (JSON.stringify(entry["action"] ?? {}).includes('"paidDestination":true')) {
                 put(s, "p1", foe, coresFor(foe, 1)).isRested = true
             }
-            // 主体自身が回復する形（「ブロックされたとき回復する」BSC18-013-3）は、主体も疲労させておく
-            // （実際のアタックではアタッカーは疲労している）
-            if (event === "ownSpiritBlocked" && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) subject.isRested = true
+            // 主体自身が回復する形（「ブロックされたとき回復する」BSC18-013-3・バトル終了時/勝利時回復 BS34-021-2/025-2）は、主体も疲労させておく
+            // （実際のアタック/ブロックでは参加者は疲労している）。コストに removeCores target:"self" がある場合は消滅しないコア数を持たせる
+            if ((event === "ownSpiritBlocked" || event === "ownSpiritBattleEnded" || event === "ownSpiritBattleWon") && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) {
+                subject.isRested = true
+                const rmMatch = JSON.stringify(entry["action"] ?? {}).match(/"type":"removeCores"[^}]*"target":"self"[^}]*"count":(\d+)/)
+                if (rmMatch) subject.cores = Math.max(subject.cores, Number(rmMatch[1]) + 1)
+            }
+            // action 内の ownSpirits.nameIs（BS34-021-2・025-2）は、指定名のカードを自分の場に置く
+            const ownNameMatch = JSON.stringify(entry["action"] ?? {}).match(/"ownSpirits":\{[^}]*"nameIs":"([^"]+)"/)
+            if (ownNameMatch) {
+                const named = CARDS.find((c) => c.name === ownNameMatch[1] && (c.type === "spirit" || c.type === "ultimate"))
+                if (named) {
+                    const inst = createInstance(named.cardId, s.turn, coresFor(named, 1))
+                    if (named.type === "ultimate") s.players.p1.field.ultimates.push(inst)
+                    else s.players.p1.field.spirits.push(inst)
+                    refreshLevelAsOverrides(s)
+                }
+            }
             // selfOnly（「このスピリットが〜したとき」）も主体は発生源自身（eventTargetIsSelf と同じ）。
             // 発生源のソウルコアを払う moveSoulCore from:"self"（BS31-070-2）も、self が発生源でないと払えない
             // （本番の opponentDeckMilled は主体を渡さないので self は発生源になる）。

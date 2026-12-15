@@ -52,6 +52,7 @@ import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { ownHandDiscardModFor } from "./drawDiscard"
 import { handImmuneFor } from "../../../../shared/rules/handImmunity"
+import { magicFreeUseCandidates } from "./tegamoto"
 
 // 手札・バースト・手元の破棄が払えるか（判定表の discard から呼ぶ）
 function discardPayable(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>, srcColors: Color[] | undefined, srcType: CardType | undefined): boolean {
@@ -90,6 +91,7 @@ export const PAYABLE_TYPES = [
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "treatAsUnblocked", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "endAttackStepAfterBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
+    "magicFreeUseFromHandOrTegamoto",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -548,6 +550,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         }
         return pickEnemyByBp(state, opponentOf(owner), Infinity, undefined, srcColors, srcType) !== null
     },
+    // magicFreeUseFromHandOrTegamoto：手札/手元にコストを支払わずに使用できるマジックカードが1枚以上（F14。tegamoto.ts の候補抽出と共用）
+    magicFreeUseFromHandOrTegamoto: (state, owner, _self, action) =>
+        action.type === "magicFreeUseFromHandOrTegamoto" && magicFreeUseCandidates(state, owner, action).all.length > 0,
 }
 
 // cost が「好きなだけ」のとき払える最大数（それ以外は undefined）
@@ -625,6 +630,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     skipHostUTrigger: "待機中のUトリガーがない",
     repeatBurstEffect: "もう1度発揮できるバースト効果がない",
     revealOpen: "デッキにオープンできるカードがない",
+    magicFreeUseFromHandOrTegamoto: "コストを支払わずに使用できるマジックカードがない",
 }
 
 // 成立しない最初の cost／then の理由を「〜ため」に続く形で返す。全部成立するなら null
@@ -855,8 +861,22 @@ function narrowCostByLastRecord(state: GameState, owner: PlayerId, self: CardIns
 
 // pay の成立判定の本体（payHandler と skipUnpayablePay が共有する）。好きなだけ払う cost は then を解決しきれる最大数までしか選べない
 // （2026-09-27 ユーザー確認）。skipThen：then を見ない（イベント対象が呼び出し側で分からないとき）
-function soulCoreCostVanishesSelf(state: GameState, owner: PlayerId, self: CardInstance, cost: EffectAction): boolean {
-    return cost.type === "moveSoulCore" && soulCoreOnInstance(state.players[owner], self.instanceId) && self.cores - 1 < instMinLevelCores(self)
+function coreCostVanishesSelf(
+    state: GameState, owner: PlayerId, self: CardInstance, cost: EffectAction, srcType: CardType | undefined,
+): boolean {
+    if (cost.type === "moveSoulCore") {
+        return soulCoreOnInstance(state.players[owner], self.instanceId) && self.cores - 1 < instMinLevelCores(self)
+    }
+    if (cost.type === "removeCores" && cost.target === "self" && cost.side === "own") {
+        if (cost.count === "all") return true
+        if (typeof cost.count === "number") {
+            const need = cost.countCounter !== undefined
+                ? countedAmount(state, owner, self, cost.count, cost.countCounter, srcType)
+                : cost.count
+            return self.cores - need < instMinLevelCores(self)
+        }
+    }
+    return false
 }
 
 // F37（BS34-060-2）：「ソウルコアを自分のトラッシュに置いたものとして発揮する」期間つきルールに当てはまるか
@@ -907,8 +927,8 @@ function judgePay(
             return { cost: c, reason: costReason }
         }
     }
-    // [ソウルコア]を動かして自身が消滅しても発揮はできる（ルールマニュアル Ver.17.0）。then が自身にだけ掛かるときは、掛ける相手がいなくなるので払えない
-    if (!skipThen && !soulPaidAsIf && self && soulCoreCostVanishesSelf(state, owner, self, c) && (action.then.type === "renjin" || ("target" in action.then && action.then.target === "self"))) {
+    // コアを動かして自身が消滅しても発揮はできるが、then が自身にだけ掛かるときは掛ける相手がいなくなるので払えない（F14）
+    if (!skipThen && !soulPaidAsIf && self && coreCostVanishesSelf(state, owner, self, c, srcType) && (action.then.type === "renjin" || ("target" in action.then && action.then.target === "self"))) {
         return { cost: c, reason: "効果を受けるこのスピリットが消滅する" }
     }
     // then がソウルコアの置き先を要るとき：置き先候補のうち then を解決できる組が1つでもあれば成立
