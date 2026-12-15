@@ -70,6 +70,14 @@ export function reservePayableNow(v: GameView, pay: PayingState): boolean {
     return canTakeMore(v, pay, pay.step) && paySourceSplitOf(pay, "reserve").normal < reservePool(v)
 }
 
+// その個体の[ソウルコア]を支払いで取り除けるか。割り当て済みの通常コアとの合計が、
+// サーバーが渡す取り除ける合計（GameView.costRemovalAllowed、コアの下限込み）を超えないこと。
+// 通常コア用の上限（costSpendable、[ソウルコア]を除く数）で見ると、ソウルコアのみの個体で
+// ソウルコア自体が選べなくなった（#1279）
+export function soulCoreRemovableOn(v: GameView, pay: PayingState, source: string): boolean {
+    return (v.costRemovalAllowed?.[source] ?? Infinity) > (pay.assigned[source] ?? 0)
+}
+
 // 支払い元のソウルコアが、この段で札として選んでよい状態か（§8.4：選べるときだけ表示する）。
 // 必要数まで取った後も出す（押すと通常コア1個と入れ替わる。2026-12-13 ユーザー決定）
 export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "reserve" | string): boolean {
@@ -102,7 +110,7 @@ export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "res
     if ((pay.forBlock !== undefined && source === pay.forBlock.instanceId) || (pay.forAttack !== undefined && source === pay.forAttack.instanceId)) {
         if (inst.cores <= minLevelCores(master(inst.cardId))) return false
     }
-    if ((v.costSpendable?.[source] ?? Infinity) <= (pay.assigned[source] ?? 0)) return false
+    if (!soulCoreRemovableOn(v, pay, source)) return false
     return canTakeMore(v, pay, stage) || payingStageNeeds(v, pay)[stage] >= 1
 }
 

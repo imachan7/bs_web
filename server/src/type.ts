@@ -474,7 +474,8 @@ export interface GameView {
     events: GameEvent[] // クライアント演出用の一時イベント列（隠匿情報なし。viewForがそのまま渡す）
     trashSummonable?: number[] // 自分のトラッシュのうち、いま召喚できるカードのインデックス（kind:"trashSummonGrant"。F8。本人にだけ返す）
     summonConditionUnmet?: string[] // 自分の手札のうち【召喚条件】を満たさないカード（summonGate.ts summonConditionMet。手札の「使える」表示がサーバーとずれないように渡す）
-    costSpendable?: Record<string, number> // 自分の場の各カードから支払いに使えるコアの数（コアの下限・[ソウルコア]を除く。coreGate.ts costSpendableOn。#743）
+    costSpendable?: Record<string, number> // 自分の場の各カードから支払いに使える通常コアの数（コアの下限・[ソウルコア]を除く。coreGate.ts costSpendableOn。#743）
+    costRemovalAllowed?: Record<string, number> // 自分の場の各カードから支払いで取り除けるコアの合計（[ソウルコア]込み、コアの下限を除く。coreGate.ts costRemovalAllowedOn。#1279）
     revealedCards?: { pid: PlayerId; cardIds: string[] } // 公開ゾーン（オープンされたカードは両者に見えるためマスクしない）
 }
 

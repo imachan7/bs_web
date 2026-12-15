@@ -116,7 +116,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `directAttackFilterOf`（fn）：canDirectAttack の定義から対象条件を組む。forced＝相手の効果で指定が決まっている個体（mustBeAttackTarget）
 - `directAttackFilter`（fn）：指定アタック（canDirectAttack）を現在レベルで持っていれば、その対象条件を返す
 - `handSummonCostPayable`（fn）：維持コア数＝そのカードが持つ**最小レベル**の必要コア数。
-- `viewCostSpendableField`（fn）：画面側の「払いに使える場のコアの数」。サーバーが GameView.costSpendable で渡す（下限の判定はサーバーにしか無い）。無ければ全部を数える
+- `viewCostSpendableField`（fn）：画面側の「払いに使える場のコアの数」。サーバーが GameView.costRemovalAllowed（[ソウルコア]込みの
 - `minLevelCores`（fn）
 - `minLevelCoresOf`（fn）：レベル表から最小レベルの必要コア数を求める素の計算（minLevelCores / instMinLevelCores の共通実体）
 - `placedCoresForSummon`（fn）：召喚/配置で置く維持コア数。サーバー（validateSummon/doSummon/validateSetNexus/doSetNexus）と
@@ -1126,8 +1126,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `coreProtectionLeaveFloor`（fn）：下限（leaveAtLeast）を持つルールだけが張る床（0＝床なし）。全止めのルールは含めない。
 - `coreProtectedBy`（fn）：個体の constraint・場全体の globalConstraint・このバトルのブロッカーへの期間つき効果のどれかが、この取り除きを止めるか
 - `coreRemovalAllowed`（fn）：取り除いてよい数（0〜min(amount, target.cores)）
-- `costSpendableOn`（fn）：支払い（コスト・置くコア）に使えるコアの数。コアの下限（天守閣・マサムネの coreFloorByCost など）と[ソウルコア]を除く（#743）。
-- `costSpendableField`（fn）
+- `costRemovalAllowedOn`（fn）：支払いでその個体から取り除けるコアの合計（[ソウルコア]込み）。コアの下限（天守閣・マサムネの
+- `costSpendableOn`（fn）：支払い（コスト・置くコア）に使える通常コアの数。コアの下限と[ソウルコア]を除く（#743）。
+- `costSpendableField`（fn）：「払えるか」を先に見る判定は、[ソウルコア]込みの取り除ける合計で数える（#1279）。
 
 ## server/src/logic/coreRemoval.ts
 
@@ -2553,6 +2554,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `installPayStages`（fn）
 - `initStagedPay`（fn）：すべての手動支払いを支払いシート（pay-sheet）で開くための初期化
 - `reservePayableNow`（fn）：初期描画（mat.ts / infoPanels.ts）と部分更新（updatePayUi）で共有するリザーブの支払い可否判定
+- `soulCoreRemovableOn`（fn）：その個体の[ソウルコア]を支払いで取り除けるか。割り当て済みの通常コアとの合計が、
 - `soulCoreSelectableOn`（fn）：支払い元のソウルコアが、この段で札として選んでよい状態か（§8.4：選べるときだけ表示する）。
 - `effectSummonSheet`（fn）：効果による召喚・配置の支払いを2段の画面で開く。②の置く数は index 番目から始める
 - `openEffectSummonPay`（fn）

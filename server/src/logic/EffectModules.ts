@@ -272,7 +272,8 @@ export function costPayPlan(state: GameState, pid: PlayerId, need: number): { pa
 }
 
 // 「Nコスト支払う」をリザーブ＋フィールドのコアから自動で払う計画（2026-10-08 ユーザー確定: 支払い元はフィールドも含む）。
-// 通常コアのリザーブ → ネクサス → コアの多いスピリット の順、最後にリザーブの[ソウルコア]。払えなければ null。
+// 通常コアのリザーブ → ネクサス → コアの多いスピリット の順、最後にリザーブの[ソウルコア]、
+// それでも足りなければ場の個体の上の[ソウルコア]（#1279）。払えなければ null。
 // ponytail: 支払い元スピリットの維持コア割れ（消滅）も避けない単純な貪欲法。AI が賢く払う必要が出たら見直す
 // keepLevel1：スピリットの維持コア（Lv1）は残す（効果のコスト用。消滅させてまで払わない）
 // keepAlive：ネクサスにも維持を掛け、"current"＝いまのレベルを保つぶんは残す・"lv1"＝Lv1を保つぶんだけ残す（レベルが下がるのは構わない）。AI の支払い計画用
@@ -296,6 +297,29 @@ export function autoPayPlan(state: GameState, pid: PlayerId, need: number, keepL
     if (rest > 0 && soulCoreInReserve(player)) {
         soulFromReserve = true
         rest -= 1
+    }
+    // 最後の手段：場の個体の上の[ソウルコア]（#1279）。数えないと、ソウルコアのみの個体しか
+    // 支払い元が無い場面で「払えない」になり、効果コストの選択肢自体が出なかった。
+    // 維持コアを残す指定（keepLevel1／keepAlive）のときは、その下限を割る取り方はしない
+    if (rest > 0 && player.soulCore?.zone === "instance") {
+        const hostId = player.soulCore.instanceId
+        const host = fieldInsts.find((i) => i.instanceId === hostId)
+        if (host) {
+            const taken = paySources.find((src) => src.instanceId === hostId)?.count ?? 0
+            const allowed = coreRemovalAllowed(state, { ownerPid: pid, target: host, amount: host.cores, cause: "cost", actorPid: pid })
+            const keepFloor = keepAlive === "current" ? instLevels(host).reduce((m, l) => (l.cores <= host.cores ? Math.max(m, l.cores) : m), 0) : instMinLevelCores(host)
+            const keepOk = isTrashWaiting(host) || (keepAlive === undefined && !(keepLevel1 && battlers(player).includes(host))) || host.cores - (taken + 1) >= keepFloor
+            if (keepOk && taken + 1 <= allowed) {
+                const existing = paySources.find((src) => src.instanceId === hostId)
+                if (existing) {
+                    existing.count += 1
+                    existing.includeSoulCore = true
+                } else {
+                    paySources.push({ instanceId: hostId, count: 1, includeSoulCore: true })
+                }
+                rest -= 1
+            }
+        }
     }
     return rest > 0 ? null : { paySources, soulFromReserve }
 }

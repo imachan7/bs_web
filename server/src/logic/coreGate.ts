@@ -118,14 +118,22 @@ export function coreRemovalAllowed(state: GameState, a: CoreRemovalAttempt): num
     return allowed
 }
 
-// 支払い（コスト・置くコア）に使えるコアの数。コアの下限（天守閣・マサムネの coreFloorByCost など）と[ソウルコア]を除く（#743）。
-// 「払えるか」を先に見る判定はすべてこれで数える（場のコアを全部足すと、候補に出したのに払えず止まった）。画面へは GameView.costSpendable で渡す
-export function costSpendableOn(state: GameState, pid: PlayerId, inst: CardInstance): number {
-    const allowed = coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: inst.cores, cause: "cost", actorPid: pid })
-    return Math.min(normalCoresOn(state.players[pid], inst), allowed)
+// 支払いでその個体から取り除けるコアの合計（[ソウルコア]込み）。コアの下限（天守閣・マサムネの
+// coreFloorByCost など）で止まる分は除く。サーバーの支払い検証（validatePaySources の
+// coreRemovalAllowed）と同じ数で、画面へは GameView.costRemovalAllowed で渡す（#1279）
+export function costRemovalAllowedOn(state: GameState, pid: PlayerId, inst: CardInstance): number {
+    return coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: inst.cores, cause: "cost", actorPid: pid })
 }
 
+// 支払い（コスト・置くコア）に使える通常コアの数。コアの下限と[ソウルコア]を除く（#743）。
+// 通常コアの割り当て上限はこれで数える。画面へは GameView.costSpendable で渡す
+export function costSpendableOn(state: GameState, pid: PlayerId, inst: CardInstance): number {
+    return Math.min(normalCoresOn(state.players[pid], inst), costRemovalAllowedOn(state, pid, inst))
+}
+
+// 「払えるか」を先に見る判定は、[ソウルコア]込みの取り除ける合計で数える（#1279）。
+// 通常コアだけを足すと、ソウルコアのみの個体が払えない扱いになった
 export function costSpendableField(state: GameState, pid: PlayerId): number {
     const f = state.players[pid].field
-    return [...battlers(state.players[pid]), ...f.nexuses].reduce((sum, i) => sum + costSpendableOn(state, pid, i), 0)
+    return [...battlers(state.players[pid]), ...f.nexuses].reduce((sum, i) => sum + costRemovalAllowedOn(state, pid, i), 0)
 }
