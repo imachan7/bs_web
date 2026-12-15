@@ -2014,16 +2014,29 @@ button:active {
 .symbols.symbols-compact .sym-count {
     flex: none;
 }
-.card.has-art.has-compact-symbols > .card-overlay {
-    padding-bottom: 11px;
+/* シンボル2つ以上：列が左へ伸びてコア数・Lv・BP に被るので、能力値の枠の下部にシンボル列ぶんの余白を空ける（#1283。5つ以上のまとめ表示も同じ） */
+.card.has-art.has-multi-symbols > .card-overlay {
+    padding-bottom: 15px;
 }
-.card[data-side="opp"].has-art.has-compact-symbols > .card-overlay {
+.card[data-side="opp"].has-art.has-multi-symbols > .card-overlay {
     padding-bottom: 2px;
-    padding-top: 11px;
+    padding-top: 15px;
+}
+/* 重疲労はカードが180度（相手は360度）回り、能力値の文字とシンボル列が同じ側に来る。
+   余白では小さい画面で文字がはみ出すので、シンボル列を反対の角へ逃がす（#1283） */
+.spirit-zone .card.has-multi-symbols.heavy-rested:not([data-side="opp"]) > .symbols {
+    top: -4px;
+    bottom: auto;
+}
+.spirit-zone .card[data-side="opp"].has-multi-symbols.heavy-rested > .symbols {
+    top: -4px;
+    left: -4px;
+    right: auto;
+    bottom: auto;
 }
 @media (min-width: 769px) {
-    .card.has-compact-symbols:not(.has-art) {
-        padding-bottom: 10px;
+    .card.has-multi-symbols:not(.has-art) {
+        padding-bottom: 14px;
     }
 }
 .sym-icon {
