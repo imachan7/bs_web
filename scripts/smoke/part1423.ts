@@ -12,6 +12,7 @@ import {
 } from "./helpers"
 import type { CardInstance, GameState, PlayerId } from "./helpers"
 import { hasSuperArmorAgainst } from "../../shared/rules/constraints"
+import { boardResistanceAgainst } from "../../shared/rules/resistance"
 import { destroyTargetsBatch } from "../../server/src/logic/removal"
 
 const ZAKURO = "BS33-031" // ザクロカブトカゲ（白・スピリット・コスト1・F23）
@@ -22,6 +23,7 @@ const VANILLA = "BS01-002" // ロクケラトプス（赤・スピリット・�
 const HIGH_COST = "BS01-023" // 原始鳥フェニキオス（赤・スピリット・コスト7・Lv1 BP5000）
 const ULT4 = "BS24-058" // アルティメット・ドラグサウルス（赤・アルティメット・コスト4）
 const GREEDY = "BSC05-022" // グリーディコア（紫・フラッシュ・コスト5・相手スピリットのコア2個をリザーブへ）
+const LEO = "BS13-X04" // 獅機龍神ストライクヴルム・レオ（コスト8・【重装甲：紫/緑/白/黄】）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -354,6 +356,50 @@ console.log("=== 4. BS33-X04: 戦国六武将センリュウカク（ソウル�
     assert(sNoSc.players.p1.soulCore?.zone === "reserve", "ソウルコアは除外されない")
     assert(sNoSc.players.p2.hand.length === 1, "通常効果で1体だけ手札に戻る")
     assert(sNoSc.players.p2.field.spirits.length + sNoSc.players.p2.field.ultimates.length === 1, "残る1体は場に残る")
+}
+
+console.log("=== 5. #1266: 【重装甲】はアルティメットの効果を防げない（センリュウカクのソウルドライブでレオが戻る） ===")
+{
+    assert(getCard(LEO).name === "獅機龍神ストライクヴルム・レオ" && getCard(LEO).cost === 8, "LEOはBS13-X04")
+    const s = game("x04_leo_sd", true)
+    const senryu = putUltimate(s, "p1", SENRYU, 2, true)
+    putSpirit(s, "p2", LEO, 1)
+    putSpirit(s, "p2", VANILLA, 1)
+    s.phase = "attack"
+    act(s, "p1", { type: "attack", instanceId: senryu.instanceId })
+    const sdOpt = s.pendingChoice!.options!.find((o) => o.includes("ソウルドライブ"))
+    assert(sdOpt !== undefined, "ソウルドライブの選択肢があること")
+    act(s, "p1", { type: "resolveChoice", option: sdOpt! })
+    for (let guard = 0; guard < 10 && s.pendingChoice?.pid === "p1"; guard++) {
+        if (s.pendingChoice.kind === "target") {
+            act(s, "p1", { type: "resolveChoice", instanceId: s.pendingChoice.candidates[0]! })
+        } else {
+            act(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options![0]! })
+        }
+    }
+    assert(s.players.p2.field.spirits.length === 0, "【重装甲：白】のレオも白アルティメットの効果でデッキ上に戻る")
+    const top2 = s.players.p2.deck.slice(0, 2)
+    assert(top2.includes(LEO) && top2.includes(VANILLA), `デッキの上2枚にレオとバニラが並んでいる（実際: ${top2.join(",")}）`)
+
+    // 判定表の両側：重装甲はスピリット/ブレイヴ/ネクサス/マジックを防ぎ、アルティメットは防げない。
+    // 超装甲（センリュウカク自身【超装甲：赤/紫/白/青】）はアルティメットも防ぐがブレイヴは防げない（Q841）
+    const s2 = game("armor_table")
+    const leo = putSpirit(s2, "p2", LEO, 1)
+    const senryu2 = putUltimate(s2, "p2", SENRYU, 2)
+    for (const sourceType of ["spirit", "brave", "nexus", "magic"] as const) {
+        const r = boardResistanceAgainst(s2, "p2", leo, { op: "bounce", scope: "area", actorPid: "p1", sourceType, sourceColors: ["white"] })
+        assert(r !== null && r.label.includes("重装甲"), `【重装甲：白】は白の${sourceType}の効果を防ぐ`)
+    }
+    assert(
+        boardResistanceAgainst(s2, "p2", leo, { op: "bounce", scope: "area", actorPid: "p1", sourceType: "ultimate", sourceColors: ["white"] }) === null,
+        "【重装甲：白】は白アルティメットの効果を防げない",
+    )
+    const rSuper = boardResistanceAgainst(s2, "p2", senryu2, { op: "bounce", scope: "area", actorPid: "p1", sourceType: "ultimate", sourceColors: ["white"] })
+    assert(rSuper !== null && rSuper.label.includes("超装甲"), "【超装甲：白】は白アルティメットの効果も防ぐ")
+    assert(
+        boardResistanceAgainst(s2, "p2", senryu2, { op: "bounce", scope: "area", actorPid: "p1", sourceType: "brave", sourceColors: ["white"] }) === null,
+        "【超装甲：白】は白ブレイヴの効果を防げない",
+    )
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1423）")
