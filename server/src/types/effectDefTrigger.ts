@@ -82,6 +82,7 @@ export type EffectDefTrigger =
               | { ownNexusNameKindsAtLeast: { nameContains: string; count: number } } // 枚数でなく異なるカード名の種類数
               | { ownFamilyNameKindsAtLeast: { family: string; count: number } } // 指定系統の自分のスピリットの異なるカード名の種類数（F14。BSC16-X01-3）
               | { ownBurstSet: boolean } // false 指定時はセットしていない間だけ
+              | { opponentBurstSet: boolean } // 相手がバーストをセットしている間だけ（false はしていない間）
               | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数
               | { ownFieldOnlyColor: Color; spiritsOnly?: true } // 自分のフィールドが指定色1色だけ
               | "selfWasAttacker" // state.battle.attackerInstanceId と突合
