@@ -160,9 +160,7 @@
           "type": "destroy",
           "count": 1,
           "filter": {
-            "cores": {
-              "max": 2
-            }
+            "maxCores": 2
           }
         }
       }

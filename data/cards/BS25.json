@@ -2688,6 +2688,7 @@
    {
     "id": "BS25-031-e1",
     "kind": "step",
+    "keyword": "rensa",
     "step": "attack",
     "turn": "opponent",
     "levels": [

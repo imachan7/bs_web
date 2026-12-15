@@ -452,7 +452,7 @@
               ],
               "duration": "turn",
               "count": 1,
-              "anySide": true
+              "side": "both"
             },
             {
               "type": "if",

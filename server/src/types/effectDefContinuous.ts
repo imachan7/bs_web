@@ -575,7 +575,7 @@ export type EffectDefContinuous =
           id: string
           kind: "levelAs"
           keyword?: Keyword // 【連鎖】の印。条件の無視（SD11-X02）と「【連鎖】を持つ」の参照に効く
-          levels: null
+          levels: number[] | null // null＝レベル不問。list＝発生源がその Lv のときだけ（BS08-039 等。entryActive が読む）
           whileCombined?: true
           combinedOnly?: true // 対象を合体している個体だけに絞る（BS29-036 竜人職人ガガ Lv1･Lv2。whileCombined は発生源側の条件で別物）
           whileAttacking?: true

@@ -2097,6 +2097,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `FieldEvent`（型）
 - `BURST_EVENTS`（const）：バースト条件として書ける出来事（kind:"burst" の event。docs/design/BURST.md）。
 - `BurstEvent`（型）
+- `BURST_EVENT_AXES`（const）：kind:"burst" の event 専用軸と、それを書ける event の許可表。
 
 ## server/src/types/gameAction.ts
 
