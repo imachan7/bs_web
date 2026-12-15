@@ -1175,12 +1175,12 @@ function pickCostModTarget(e: Extract<EffectDef, { kind: "costMod" }>): CardData
         if (e.colorFilter !== undefined && !c.colors.includes(e.colorFilter)) return false
         if (wantFams && !wantFams.some((f) => (c.family ?? []).includes(f))) return false
         if (e.keywordFilter !== undefined && !(c.effects ?? []).some((x) => x.kind === "keyword" && x.keyword === e.keywordFilter)) return false
+        if (e.cardName !== undefined && c.name !== e.cardName) return false
         if (e.mode === "set") {
             if (e.nameContains !== undefined && !c.name.includes(e.nameContains)) return false
             if (e.costFilter?.min !== undefined && c.cost < e.costFilter.min) return false
             if (e.costFilter?.max !== undefined && c.cost > e.costFilter.max) return false
         } else {
-            if (e.cardName !== undefined && c.name !== e.cardName) return false
             if (e.costIn !== undefined && !e.costIn.includes(c.cost)) return false
         }
         return true
