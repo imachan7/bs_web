@@ -2,7 +2,7 @@
 import { handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
-import type { CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
+import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
 import { battlers, currentLevel } from "../../../../shared/rules/level"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -209,7 +209,7 @@ function discardBothHands(ctx: ActionCtx, action: DiscardAction): void {
     }
 }
 
-function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, discarderPid: PlayerId, dest?: "hand"): void {
+function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, discarderPid: PlayerId, dest?: "hand", sourceInst?: CardInstance | null): void {
     const player = state.players[pid]
     const cardId = player.burst
     if (cardId === null) {
@@ -252,6 +252,7 @@ function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, dis
     // 「セットしている自分のバーストが相手によって破棄されたとき」（BS28）。自分の効果・自分のコストでの破棄では出ない。
     // バーストの発動・オープン・召喚でエリアを空にする場合は破棄ではないので、ここ（discard アクション）からだけ出す
     if (discarderPid === pid) return
+    if (sourceInst !== null && sourceInst !== undefined) (sourceInst.burstsDiscardedBySelf ??= []).push(cardId)
     // 破棄されたカード自身は場にいないので、仮想発生源を発生源として渡す（043-1 の selfOnly が働くため。grant.ts の pushVirtualSource と同じ形）
     const virtualInst = createInstance(cardId, state.turn, 0)
     virtualInst.instanceId = `virtual-${virtualInst.instanceId}`
@@ -352,7 +353,7 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     const sides = action.side === "both" ? bothSidesPids(state, srcType) : [action.side === "own" ? owner : opp]
     for (const pid of [owner, opp]) {
         if (!sides.includes(pid)) continue
-        if (action.from === "burst") discardBurstOf(state, pid, sourceName, owner, action.dest)
+        if (action.from === "burst") discardBurstOf(state, pid, sourceName, owner, action.dest, ctx.self)
         else if (action.count === "all") discardTegamotoOf(state, pid, sourceName)
         else discardTegamotoCount(ctx, action, pid)
     }

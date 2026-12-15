@@ -1416,6 +1416,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ONSTAGE_SUBSTITUTE_RETURN`（const）
 - `tryOnstageSubstitute`（fn）：【オンステージ】の起動能力の解決入口（doActivateAbility から）。
 
+## server/src/logic/keywords/opponentDiscardedBurst.ts
+
+- `stripBurstSelfMove`（fn）
+
 ## server/src/logic/keywords/rensa.ts
 
 - `markRensa`（fn）：【連鎖】の節の中のアクションすべてに rensa を付ける。選択待ちで中断しても、再開用の action（{...action}）が印を運ぶ。

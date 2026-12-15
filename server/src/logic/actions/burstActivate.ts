@@ -1,6 +1,6 @@
 // バースト条件を無視したバースト発動（BS18-016 セット中 / BS18-X05 公開中 / BS25-006 手札）
 import type { ActionHandler, ActionRegistry } from "./types"
-import { getCard, log, pushResumeFrames } from "../GameState"
+import { getCard, log, pushResumeFrames, suspend } from "../GameState"
 import { requestActivationConfirm, requestCardChoice } from "../targeting"
 import { activateBurstCard, declareDiscardedBurst } from "../keywords/burst"
 import { sourceAtLevels } from "../levelRecheck"
@@ -41,6 +41,45 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
         return
     }
     if (action.from === "discarded") {
+        if (action.side === "opponent") {
+            const oppTrash = state.players[ctx.opp].trashCards
+            const pool = action.cardId !== undefined ? [action.cardId] : (self?.burstsDiscardedBySelf ?? [])
+            const candidates = [...new Set(pool)].filter((id) => {
+                if (!oppTrash.includes(id)) return false
+                const entry = getCard(id).effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
+                return entry !== undefined && matchesPick(id, action.filter)
+            })
+            if (candidates.length === 0) {
+                log(state, `${sourceName}：発動できる破棄された相手のバーストがなかった。`)
+                return
+            }
+            let picked = candidates[0]!
+            if (candidates.length > 1 && state.interactiveTargets) {
+                if (ctx.chosenOption !== undefined) {
+                    const matched = candidates.find((id) => getCard(id).name === ctx.chosenOption)
+                    if (matched !== undefined) picked = matched
+                } else {
+                    suspend(state, {
+                        pid: owner,
+                        kind: "option",
+                        prompt: `${sourceName}：発動する相手のバーストを選んでください`,
+                        candidates: [],
+                        options: candidates.map((id) => getCard(id).name),
+                        optional: true,
+                        action,
+                        selfInstanceId: self ? self.instanceId : null,
+                    })
+                    return
+                }
+            }
+            // BS34-054-3（Q5715）：activateWhenDiscardedByOpponent を持つ札でも相手とは別に自分が宣言できる。
+            // 即解決せず declaredBursts へ積み、同時宣言時は applyDeclaredBursts でブロック側を先に解決する
+            declareDiscardedBurst(state, owner, picked, {
+                cardOwnerPid: ctx.opp,
+                ...(action.stayInTrash ? { stayInTrash: true as const } : {}),
+            })
+            return
+        }
         // 相手によって破棄されたばかりのセット中のバースト（BS28-040-1）。cardId は出来事が運んできたもの（bindEventAction が結ぶ）
         const cardId = action.cardId
         if (cardId === undefined || !state.players[owner].trashCards.includes(cardId)) {
