@@ -29,7 +29,6 @@
             {
               "type": "return",
               "to": "hand",
-              "side": "opponent",
               "count": 1
             },
             {

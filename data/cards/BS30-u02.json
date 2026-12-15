@@ -343,7 +343,6 @@
     },
     "action": {
      "type": "destroy",
-     "side": "opponent",
      "count": 1,
      "filter": {
       "maxBp": "subjectBp",

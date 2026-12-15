@@ -752,7 +752,6 @@
      2
     ],
     "phase": "attack",
-    "turn": "both",
     "subjectFilter": {
      "keyword": "soku",
      "kinds": [
@@ -780,7 +779,6 @@
      2
     ],
     "phase": "attack",
-    "turn": "both",
     "oncePerTurn": true,
     "onceScope": "name",
     "subjectFilter": {
@@ -859,7 +857,6 @@
     "levels": [
      2
     ],
-    "turn": "both",
     "subjectFilter": {
      "kinds": [
       "ultimate"

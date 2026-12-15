@@ -585,7 +585,6 @@
           3
         ],
         "phase": "attack",
-        "turn": "both",
         "selfOnly": true,
         "soulCorePlacedBy": "awaken",
         "oncePerTurn": true,

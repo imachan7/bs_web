@@ -366,7 +366,6 @@
           "actions": [
             {
               "type": "refresh",
-              "side": "own",
               "count": 1,
               "filter": {
                 "family": "闘神"
