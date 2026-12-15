@@ -30,6 +30,7 @@ export function attemptOf(
     ctx: ActionCtx,
     op: EffectAttempt["op"],
     scope: EffectAttempt["scope"],
+    extra?: { ignoreSuperArmor?: true },
 ): EffectAttempt {
     return {
         op,
@@ -37,6 +38,7 @@ export function attemptOf(
         actorPid: ctx.owner,
         ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
         ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
+        ...(extra?.ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
     }
 }
 

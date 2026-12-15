@@ -51,16 +51,23 @@ function globalConstraintsOf(state: GameState, pid: PlayerId, type: string, with
     return out
 }
 
-// 召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
-// 支払いの前に呼ぶこと。破壊待機のスピリットは場に残っているので countEffectCounter がそのまま数える（A6）
-// summonConditionIgnore（SD28-007）は、バースト効果による召喚（from:"burst"）には効かない（Q19740）。
-// ただし burstOnly:true のエントリ（BS28-066）はその逆で、バースト効果による召喚のときにだけ効く
-export function summonConditionMet(state: GameState, pid: PlayerId, card: CardData, from: SummonAttempt["from"] = "hand"): boolean {
-    if (card.summonCondition === undefined) return true
+function summonConditionIgnoreMatches(
+    state: GameState,
+    pid: PlayerId,
+    card: CardData,
+    from: SummonAttempt["from"],
+    requiresSoulCorePayment: boolean,
+): boolean {
     for (const source of effectSources(state, pid)) {
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "summonConditionIgnore") continue
-            if (effect.burstOnly === true ? from !== "burst" : from === "burst") continue
+            if ((effect.requiresSoulCorePayment === true) !== requiresSoulCorePayment) continue
+            // ソウルコア支払い必須の無視はコストを支払う召喚（バースト含む）すべてに効く。通常無視はバーストを除外（Q19740）
+            if (requiresSoulCorePayment) {
+                if (effect.burstOnly === true && from !== "burst") continue
+            } else {
+                if (effect.burstOnly === true ? from !== "burst" : from === "burst") continue
+            }
             if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
             if (effect.colorFilter !== undefined && !card.colors.includes(effect.colorFilter)) continue
             if (effect.familyFilter !== undefined) {
@@ -68,10 +75,21 @@ export function summonConditionMet(state: GameState, pid: PlayerId, card: CardDa
                 if (!wanted.some((f) => card.family.includes(f))) continue
             }
             if (effect.maxPrintedCost !== undefined && card.cost > effect.maxPrintedCost) continue
+            if (effect.nameIncludes !== undefined && !card.name.includes(effect.nameIncludes)) continue
             noteCoverage(effect, "summonConditionIgnore")
             return true
         }
     }
+    return false
+}
+
+// 召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
+// 支払いの前に呼ぶこと。破壊待機のスピリットは場に残っているので countEffectCounter がそのまま数える（A6）
+// summonConditionIgnore（SD28-007）は、バースト効果による召喚（from:"burst"）には効かない（Q19740）。
+// ただし burstOnly:true のエントリ（BS28-066）はその逆で、バースト効果による召喚のときにだけ効く
+export function summonConditionMet(state: GameState, pid: PlayerId, card: CardData, from: SummonAttempt["from"] = "hand"): boolean {
+    if (card.summonCondition === undefined) return true
+    if (summonConditionIgnoreMatches(state, pid, card, from, false)) return true
     let countOwnUltimatesAsSpirits = false
     let minSpiritCost: number | undefined
     const nexusAs: NonNullable<Extract<EffectDef, { kind: "summonConditionUltimatesAsSpirits" }>["selfAsSpirits"]>[] = []
@@ -133,12 +151,33 @@ export function summonConditionMet(state: GameState, pid: PlayerId, card: CardDa
     return met(card.summonCondition)
 }
 
+// 通常の召喚条件を満たさず、支払いに[ソウルコア]を含める summonConditionIgnore（BS34-002-1 等）でだけ
+// 条件を無視できるときに true。コストを支払わない召喚（paid=false）では選べない
+export function summonConditionIgnoreNeedsSoulCore(
+    state: GameState,
+    pid: PlayerId,
+    card: CardData,
+    from: SummonAttempt["from"] = "hand",
+    paid = true,
+): boolean {
+    if (!paid || card.summonCondition === undefined) return false
+    if (summonConditionMet(state, pid, card, from)) return false
+    return summonConditionIgnoreMatches(state, pid, card, from, true)
+}
+
 export function summonDenial(state: GameState, a: SummonAttempt): string | null {
     const card = getCard(a.cardId)
     const both: PlayerId[] = ["p1", "p2"]
 
     // 効果による召喚でも条件が要る（Q445）。満たさない召喚は呼び出し側で不発になり、カードは元の場所に残る
-    if (card.type === "ultimate" && a.ignoreCondition !== true && !summonConditionMet(state, a.pid, card, a.from)) return "召喚条件を満たしていません"
+    if (
+        card.type === "ultimate" &&
+        a.ignoreCondition !== true &&
+        !summonConditionMet(state, a.pid, card, a.from) &&
+        !(a.paid === true && summonConditionIgnoreNeedsSoulCore(state, a.pid, card, a.from, true))
+    ) {
+        return "召喚条件を満たしていません"
+    }
 
     const onlyBy = onlyUsableDenial(state, a.pid, a.cardId)
     if (onlyBy) return onlyBy

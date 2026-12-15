@@ -3,13 +3,36 @@ import type { CardData, EffectAction, GameState, PaySource, PlayerId } from "../
 import { costPayPlan } from "./EffectModules"
 import { suspend } from "./GameState"
 import { summonLevelCostBonus, summonMinCores } from "../../../shared/rules/summonLevelCost"
-import { normalReserveOf } from "./soulCore"
+import { normalReserveOf, soulCoreInReserve } from "./soulCore"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 
 // 効果による召喚の「払えるか」と「おまかせの払い方」は、すべてこれを通す（選択肢・召喚できるかの判定・自動の支払いの基準を揃える。#437 R9-2）。
 // 維持コアを残して払えればその払い方、払えなければ味方を0個にして消滅させる払い方（通常の召喚と同じ）。
 // 以前は選択肢が消滅払いを数え、自動の支払いは数えなかったため、出した選択肢を自動では払えず止まった
-export function summonPayPlan(state: GameState, pid: PlayerId, need: number, reserveOnly = false): { paySources: PaySource[]; soulFromReserve: boolean } | null {
+export function summonPayPlan(state: GameState, pid: PlayerId, need: number, reserveOnly = false, requireSoulForCost = false): { paySources: PaySource[]; soulFromReserve: boolean } | null {
+    if (requireSoulForCost) {
+        if (need < 1) return null
+        const player = state.players[pid]
+        if (soulCoreInReserve(player)) {
+            const rest = summonPayPlan(state, pid, need - 1, reserveOnly, false)
+            return rest ? { paySources: rest.paySources, soulFromReserve: true } : null
+        }
+        if (reserveOnly || player.soulCore === null || player.soulCore.zone !== "instance") return null
+        const scId = player.soulCore.instanceId
+        const base = costPayPlan(state, pid, need)
+        if (!base) return null
+        const hit = base.paySources.find((p) => p.instanceId === scId)
+        if (hit) {
+            return { paySources: base.paySources.map((p) => (p.instanceId === scId ? { ...p, includeSoulCore: true } : p)), soulFromReserve: false }
+        }
+        const rest = costPayPlan(state, pid, need - 1)
+        if (!rest) return null
+        const exist = rest.paySources.find((p) => p.instanceId === scId)
+        const paySources = exist
+            ? rest.paySources.map((p) => (p.instanceId === scId ? { ...p, count: p.count + 1, includeSoulCore: true } : p))
+            : [{ instanceId: scId, count: 1, includeSoulCore: true }, ...rest.paySources]
+        return { paySources, soulFromReserve: false }
+    }
     if (reserveOnly) return normalReserveOf(state.players[pid]) >= need ? { paySources: [], soulFromReserve: false } : null
     return costPayPlan(state, pid, need)
 }

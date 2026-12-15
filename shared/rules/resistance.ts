@@ -65,6 +65,7 @@ export interface EffectAttempt {
     sourceCardId?: string // 発生源カードID。発生源が場にいないときもカード名例外を判定するため、サーバーの resistanceAgainst が currentEffectSource から補う
     sourceColors?: Color[] // 装甲の判定に必要。**渡さないと装甲を判定できない**（不明時は防がない側に倒す）
     burst?: true // バースト効果の解決中（against:"burst"の一時耐性が読む。発生源の種別とは別の軸）。サーバーの resistanceAgainst が currentEffectSource から入れる
+    ignoreSuperArmor?: true // 【超装甲】でのみ防げない効果（BS34-002-2・Q5627・Q5628。ほかの「効果を受けない」は防ぐ）
     // 「候補を数えているだけで、まだ適用しない」問い合わせ。**候補列挙（pickEnemy* / pickAnySide*）だけが立てる。**
     //
     // コストを払って防ぐ耐性（kind:"targetNegateByHandDiscard"。BS08竜騎集う円卓Lv2）のためにある。
@@ -176,7 +177,7 @@ function boardResistanceAgainstOne(
     // 装甲と同じく防がない（確定規則：ブレイヴの効果は【装甲】で防げない。合体中のブレイヴがホストへ
     // 付与している効果は合体スピリット扱いで防げる）。「装甲」を名指しする効果（アーマーパージ）は届かない
     // （重装甲と同じ扱い）
-    if (attempt.sourceType !== "brave" && hasSuperArmorAgainst(board, target, attempt.sourceColors)) {
+    if (!attempt.ignoreSuperArmor && attempt.sourceType !== "brave" && hasSuperArmorAgainst(board, target, attempt.sourceColors)) {
         return { category: "armor", label: `【${KEYWORDS.superArmor.label}】` }
     }
     // アルティメットの効果も【装甲】では防げない（ULTIMATE_PLAN B10・Q490・Q492。【重装甲】も防げない＝上）
