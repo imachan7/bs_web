@@ -667,6 +667,8 @@ export function effectiveBp(
     inst: CardInstance,
     opts?: { duringIkkidachi?: true }, // 一騎打のBP比べだけが渡す（duringIkkidachi 条件のオーラを含む）
 ): number {
+    // 発生源の実効BPへの完全固定（bpEqualizeFamily の fixed:true。Q5686：受けた側へのBP修正や合体BP+を上乗せしない）
+    if (inst.bpFixedContinuous !== undefined) return Math.max(0, inst.bpFixedContinuous)
     // 「Lv◯BPを◯として扱う」は Lv の BP を置き換える：ブレイヴの合体時BP+ は含めて置き換わり（足さない）、
     // 効果による BP+ とオーラは掛かった前後を問わず上に乗る（Q3630・Q3632・Q18859。2026-09-25 ユーザー確認）。
     // 重なったら このバトル限定＞継続の同値化（百地ダイル）＞継続（X011）の順で1つだけ見る

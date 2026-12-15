@@ -582,7 +582,7 @@ export type EffectDefContinuous =
           combinedOnly?: true // 対象を合体している個体だけに絞る（BS29-036 竜人職人ガガ Lv1･Lv2。whileCombined は発生源側の条件で別物）
           whileAttacking?: true
           target: "self" | "ownNexusesAll" | "opponentNexusesAll" | "ownSpiritsAll" | "ownSpiritsByKeyword" | "ownSpiritsByFamily" | "ownSpiritsVanilla" | "opponentSpiritsAll" | "opponentBlockersOfOwnKeyword" // ByKeyword＝keywordFilter 一致（Lv不問）／ByFamily＝familyFilter のどれか／Vanilla＝効果の記述を持たないスピリット
-          treatAs: number | "max" | "coresScaled" | { plus: number } // 数値=固定／"max"=対象カードの最高Lv（対象ごとに算出）／"coresScaled"=コア数で換算／{plus:N}=相対（2026-08-25確認で「文字どおり」）。⚠️相対シフトは最高Lvで頭打ち（レベル定義が無いとlevelOfが黙って無視し効果が無言で消える）
+          treatAs: number | "max" | "coresScaled" | { plus: number } | "source" // 数値=固定／"max"=対象カードの最高Lv（対象ごとに算出）／"coresScaled"=コア数で換算／{plus:N}=相対（2026-08-25確認で「文字どおり」）。"source"=発生源の現在Lv。⚠️相対シフトは最高Lvで頭打ち（レベル定義が無いとlevelOfが黙って無視し効果が無言で消える）
           costMinFilter?: number
           subjectFilter?: ResolvedTargetFilter // 対象個体ごとの絞り込み（matchesTarget で判定。BS32-053-1 は hasSoulCore）。⚠️ Lv で変わる軸（BP 等）を入れると Lv 扱いの計算が循環するため書かない
           subjectCondition?: { ownSpiritSameColorWithFamily: FamilyFilter } // 対象個体ごとの条件。対象と色を1色以上共有する指定系統の自分のスピリットがいる間だけ効く（BS34-061-2）
@@ -611,6 +611,7 @@ export type EffectDefContinuous =
               | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数
               | { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間（ネクサスも数える。【連鎖：条件《青シンボル》】[青][青] 等。BS25-X01-2）
               | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } // AuraCondition.ownTeamAtLeast と同じ判定（BSC18-017-3）
+              | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）
           sourceMinLevel?: number // 素のレベル（コア数基準。上書き無視）
           sourceLevels?: number[] // 素のレベル（上書き無視）がこのどれかのとき
       }
@@ -653,7 +654,10 @@ export type EffectDefContinuous =
           kind: "bpEqualizeFamily" // Lv別BPを発生源の実効BP（合体時込み）と同じとして扱う全面上書き
           levels: number[] | null
           familyFilter?: FamilyFilter // nameContains とどちらか一方
-          nameContains?: string // カード名に含む文字列。発生源と同名のカードは対象外（「[発生源名]以外」。BS23-036）
+          nameContains?: string // カード名に含む文字列。includeSameName 無し時は発生源と同名のカードを除外（「[発生源名]以外」。BS23-036）
+          includeSameName?: true // 同名の別個体も対象に含める（BS34-039-3）
+          fixed?: true // 受けた側への他の BP 修正・ブレイヴ BP+ を上乗せしない固定（bpFixedContinuous。Q5686）
+          condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
@@ -697,17 +701,19 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "symbolFix" // 元々持つシンボルの1色目でcount個に固定する
+          kind: "symbolFix" // 元々持つシンボルの1色目でcount個に固定する（copyFromSource時は発生源のシンボルを写す）
           levels: number[] | null
           target: "ownAll" | "self"
           familyFilter?: FamilyFilter
+          nameContains?: string // カード名に含む文字列（BS34-039-3）
           orKeyword?: Keyword // familyFilter とOR。このキーワード（ラベル専用の【連鎖】等を含む）を持つスピリットも対象（「系統：「異合」を持つ／【連鎖】を持つ」）
           colorFilter?: Color // target:"ownAll" の絞り。その色を持つスピリットだけ（familyFilterと併用ならAND）
           minCores?: number // target:"ownAll" の絞り。載っているコアがこの数以上のスピリットだけ。毎回の再計算で判定するのでコアが減れば外れる
           minBp?: number // target:"ownAll" の絞り。実効BPがこの値以上のスピリットだけ。毎回の再計算で判定するので下がれば外れる
-          count: number
+          copyFromSource?: true // 発生源自身の現在のシンボル構成をそのまま写す（BS34-039-3）。指定時は count 省略可
+          count?: number
           color?: Color
-          condition?: { ownBurstSet: true } // 自分のバーストがセットされている間だけ（BS28-043-3。symbolAddGrant の condition と同じ形）
+          condition?: { ownBurstSet: true } | { selfHasSoulCore: true } // ownBurstSet＝自分のバーストがセットされている間だけ（BS28-043-3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）
           summonReductionOnly?: true // 召喚の軽減計算の間だけ。ライフダメージ等の他のシンボル参照には効かない（2026-09-02確認）
           summonedPick?: CardPick // 召喚するカードの絞り込み（BS30-068-1。summonReductionOnly と併用し、pick に合うカードを召喚するときだけ固定する。刻印に pick を持たせ、軽減計算が召喚中のカードを引数で渡して照合する。pick が無い既存 entry は従来どおりスピリットカードの召喚でのみ読む）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
