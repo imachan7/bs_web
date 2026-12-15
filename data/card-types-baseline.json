@@ -1,5 +1,4 @@
 {
- "BS19-009-e1\tTS2322\tType 'string' is not assignable to type 'number'.": 1,
  "BS25-030-e1\tTS2322\tType '\"both\"' is not assignable to type '\"opponent\" | \"own\" | undefined'.": 1,
  "BS25-066-e1\tTS2322\tType '\"both\"' is not assignable to type '\"opponent\" | \"own\" | undefined'.": 1,
  "BS25-070-e1\tTS2322\tType '\"both\"' is not assignable to type '\"opponent\" | \"own\" | undefined'.": 1,

@@ -2006,6 +2006,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PaySource`（型）：コスト支払い時に使うコアの割り当て（自分のスピリット上またはネクサス上のコア）
 - `FamilyFilter`（型）：系統フィルタ：単一文字列 or 配列（配列＝いずれかの系統を持てばよいOR条件）。
 - `ResolvedTargetFilter`（型）：normalizeFilter() が self 相対のBP指定（"selfBp"）を数値へ解決した後の形。
+- `SelfRelativeBpFilter`（型）：normalizeFilter() を通らない条件（battleOpponentMatches 等）で maxBp/minBp/exactBp に "selfBp" を書ける形。
 - `TriggerEvent`（型）：誘発イベント（data.md 5.1 のイベント層）。
 - `GameEvent`（型）：クライアント演出用のゲームイベント（アクション単位の一時データ）。
 - `EndStepLock`（型）：ブロック可否などの制約定義（RuleValidator が参照する宣言的ルール）

@@ -1,7 +1,7 @@
 // 継続効果が発揮される条件 AuraCondition
 import { TargetFilter } from "./targetFilter";
 import { Keyword } from "./keyword";
-import { Color, FamilyFilter, ResolvedTargetFilter } from "../type";
+import { Color, FamilyFilter, ResolvedTargetFilter, SelfRelativeBpFilter } from "../type";
 
 // 常時BP修正（オーラ）の発動条件。満たすときのみ amount を適用する。
 export type AuraCondition =
@@ -28,7 +28,7 @@ export type AuraCondition =
     | { opponentBurstSet: boolean } // 発生源の持ち主から見た**相手**がバーストをセットしている間（false指定時はセットしていない間）だけ有効（triggered.conditionの同名軸と同じ判定。BS15共通器：kind:"constraint"のcondition用。BS15-060バンディット・アームズ【合体時】：「相手がバーストをセットしている間」）
     | { uTriggerHitting: ResolvedTargetFilter } // このバトルで、絞り込みに合う持ち主のアルティメットの【Uトリガー】がヒットしている間（BattleState.uTriggerHitters。ULTIMATE_STAGE6.md §5）
     | { maxOwnSpirits: number } // 自分のスピリット（発生源を含む）がこの数以下の間
-    | { battleOpponentMatches: ResolvedTargetFilter } // 現在のバトルで、持ち主から見た相手側の当事者が絞り込みに合う間（triggered.condition の同名軸は発生源のバトル相手で引く）
+    | { battleOpponentMatches: SelfRelativeBpFilter } // 現在のバトルで、持ち主から見た相手側の当事者が絞り込みに合う間（triggered.condition の同名軸は発生源のバトル相手で引く）
     | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } // 自分フィールドに指定チーム（CardData.team）所属のスピリットがcount体以上いる間。restedOnly指定時は疲労状態の個体だけを数える（26系ジェーン・ボゥ：「疲労状態の【レッドステラ】を持つ自分のスピリットが2体以上いるなら」）
     | { ownAllHaveTeam: string } // 自分のフィールドのスピリット/ネクサスが1体以上あり、そのすべてが指定チーム（CardData.team）に所属する間（26系「自分のスピリット/ネクサスすべてが【X】を持つなら」。0体では不成立。条件系のownAllHaveTeamと同じ判定）
     | { ownAllHaveFamily: string }
