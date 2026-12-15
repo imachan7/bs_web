@@ -21,6 +21,13 @@
 
 ## 1. いまの本線と次の一手
 
+### 進行中：烈火伝の残り（BS34・SD31・SD32）と「書けない欄を書けなくする」（#1268。2026-12-15）
+
+- カードデータは `npm run typecheck` で型検査される（#1289。既存の食い違いは `data/card-types-baseline.json`）。**ベースラインは並行 PR で必ず衝突する**：衝突したら main の版を取って `npm run card-types:update` で作り直す
+- 型の正規化の方針（ユーザー了承の #1268 に沿って Claude が決めた）：count を省略できるのは all:true・target:"self" などの欄があるときだけ（count を省略可にする案は書き忘れを通すので採らない）／triggered の optional は省略せず明示する（「〜することで」は pay が確認を出すので false）／side は既定と同じ値の明示形を消す（destroy・exhaust は `side === undefined` のときだけ付与の kindSwitch の確認を出すため、明示形でその確認が消えていた）
+- 計画：BS34 は Muse（#1293）、SD31・SD32 は `docs/design/SD31_32_UNITS.md`（#1301）。【六天連鎖】と「自分のシンボルの色数」は BS34 と SD32 で共通の部品として1回だけ作る
+- Gemini は gemini-bg のデーモン経由（work a〜e）。Gemini の道具はコミット・push・ブランチの切り替えができないので、Claude が差分を読んでコミットし PR にして、次のブランチに切り替える。smoke の part 番号は並行の作業で重なるので、依頼のたびに Claude が番号を割り当てる
+
 ### 進行中：スマホの対戦画面（ブランチ `feat/mobile-battle-layout`。ユーザーに見せてから PR）
 
 - 状態（11-25 夜）：ユーザーが実機（Android 412×830 相当）で触りながら直している。点検ページ `/dev/ui-gallery.html`（場面×大きさ5、崩れを自動点検）で各回確かめている
