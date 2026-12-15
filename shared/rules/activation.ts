@@ -406,9 +406,10 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
         for (const s of effectSources(board, pid)) {
             const lv = currentLevel(s).level
             for (const e of card(s.cardId).effects) {
-                if (e.kind !== "destroyBpThresholdBonus" || !entryActive(board, pid, s, e, lv)) continue
+                if (e.kind !== "destroyBpThresholdBonus" || (e.metric ?? "bp") !== "bp" || !entryActive(board, pid, s, e, lv)) continue
                 if (e.phaseTurn !== undefined && (board.phase !== e.phaseTurn.phase || (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) || (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid))) continue
                 if (e.cardName !== undefined && srcName !== e.cardName) continue
+                if (e.sourceFamily !== undefined && !matchesFamilyFilter(board, pid, source, e.sourceFamily)) continue
                 if (e.sourceTypes !== undefined ? e.sourceTypes.includes(srcKind) && numeric : e.forUltimate ? srcKind === "ultimate" && numeric : srcKind === "spirit") {
                     filter.maxBp += e.amount
                     if (e.ignoreSuperArmor === true) ignoreSuperArmor = true
@@ -417,6 +418,23 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
         }
         // uTriggerDestroyBpBonus（期間つき。SJ14-27-3）も同じ条件で足す
         if ((srcKind === "ultimate" || srcKind === "spirit") && numeric) filter.maxBp += uTriggerDestroyBpBonusOn(board, source)
+    }
+    if (filter.cost?.max !== undefined && typeof action.filter?.cost?.max === "number" && (srcKind === "spirit" || srcKind === "ultimate")) {
+        const srcName = card(source.cardId).name
+        let costBonus = 0
+        for (const s of effectSources(board, pid)) {
+            const lv = currentLevel(s).level
+            for (const e of card(s.cardId).effects) {
+                if (e.kind !== "destroyBpThresholdBonus" || e.metric !== "cost" || !entryActive(board, pid, s, e, lv)) continue
+                if (e.phaseTurn !== undefined && (board.phase !== e.phaseTurn.phase || (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) || (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid))) continue
+                if (e.cardName !== undefined && srcName !== e.cardName) continue
+                if (e.sourceFamily !== undefined && !matchesFamilyFilter(board, pid, source, e.sourceFamily)) continue
+                if (e.sourceTypes !== undefined ? e.sourceTypes.includes(srcKind) : e.forUltimate ? srcKind === "ultimate" : srcKind === "spirit") {
+                    costBonus += e.amount
+                }
+            }
+        }
+        if (costBonus > 0) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
     }
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     const src = card(source.cardId)

@@ -14,6 +14,7 @@ export type AuraCondition =
     | { soulCoreIn: { whose: "own" | "opponent"; zone: "reserve" | "trash" | "field" } } // 自分／相手の[ソウルコア]が指定の場所にある間（部品 E）
     | "ownReserveNotEmpty" // 自分のリザーブが1個以上
     | { selfBpAtMost: number } // 発生源自身の実効BPがこの値以下の間（kind:"constraint" の condition だけが発生源を渡す。26RBS02-001「このスピリットがBP3000以下なら、アタック/ブロックできない」）
+    | { selfBpAtLeast: number } // 発生源自身の実効BPがこの値以上の間（kind:"constraint" の condition だけが発生源を渡す。BS34-059-2「このスピリットがBP20000以上のとき」）
     | { selfNotCombined: true } // 発生源自身が合体していない間（合体したらその場で外れる。auraAmount だけが発生源を渡す）
     | { selfRested: boolean } // 発生源自身が疲労状態(true)／回復状態(false)の間（auraAmount だけが発生源を渡す。それ以外の呼び出しでは不成立。26RBS03-035）
     | "opponentAttackerRefreshed" // アタックしている相手のスピリットが回復状態（疲労していない）のとき（バトル中のアタッカーが相手側の場合のみ。26RBS03-043）

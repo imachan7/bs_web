@@ -23,6 +23,7 @@ import {
     fushiSummonOrConfirm,
     destroyBpIgnoresSuperArmor,
     destroyBpThresholdBonusFor,
+    destroyCostThresholdBonusFor,
     fireTrigger,
     findSpiritAny,
     isResisted,
@@ -115,10 +116,16 @@ export function destroyCandidateCountForPay(
         delete filter.maxBpOfInstance
     }
     if (action.side === "own") return ownSideDestroyCandidates(state, owner, selfInstanceId, filter).length
-    // ハンドラと同じ「BP◯以下」の閾値加算（destroyBpThresholdBonus）
-    const srcCardId = selfInstanceId ? findSpiritAny(state, selfInstanceId)?.inst.cardId : undefined
+    // ハンドラと同じ「BP◯以下」「コスト◯以下」の閾値加算（destroyBpThresholdBonus）
+    const srcInst = selfInstanceId ? findSpiritAny(state, selfInstanceId)?.inst : undefined
+    const srcCardId = srcInst?.cardId
     const numericMaxBp = typeof action.filter?.maxBp === "number"
-    if (filter.maxBp !== undefined) filter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, srcCardId)
+    if (filter.maxBp !== undefined) filter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, srcCardId, srcInst)
+    const numericMaxCost = typeof action.filter?.cost?.max === "number"
+    if (filter.cost?.max !== undefined) {
+        const costBonus = destroyCostThresholdBonusFor(state, owner, srcType, numericMaxCost, srcCardId, srcInst)
+        if (costBonus > 0) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
+    }
     const ignoreSuperArmor = filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, srcCardId)
     if (filter.maxBp !== undefined && (srcType === "ultimate" || srcType === "spirit") && numericMaxBp) {
         filter.maxBp += uTriggerDestroyBpBonusOn(state, selfInstanceId ? findSpiritAny(state, selfInstanceId)?.inst : undefined)
@@ -268,9 +275,14 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         const ignoreSuperArmor = filter !== SELF_REQUIRED && filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, self?.cardId)
         const extraAttempt = ignoreSuperArmor ? { ignoreSuperArmor: true as const } : undefined
         if (filter !== SELF_REQUIRED && filter.maxBp !== undefined) {
-            const bonus = destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, self?.cardId)
+            const bonus = destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, self?.cardId, self)
             if (bonus > 0) filter.maxBp += bonus
             if ((srcType === "ultimate" || srcType === "spirit") && numericMaxBp) filter.maxBp += uTriggerDestroyBpBonusOn(state, self ?? undefined)
+        }
+        const numericMaxCost = typeof action.filter?.cost?.max === "number"
+        if (filter !== SELF_REQUIRED && filter.cost?.max !== undefined) {
+            const costBonus = destroyCostThresholdBonusFor(state, owner, srcType, numericMaxCost, self?.cardId, self)
+            if (costBonus > 0) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
         }
         // 【強化】（赤・BS19）：BP破壊効果の上限+1000×n。数値で書かれた上限だけ（「このスピリットのBP以下」には効かない：Q756）
         if (filter !== SELF_REQUIRED && filter.maxBp !== undefined && typeof action.filter?.maxBp === "number") {
@@ -479,7 +491,12 @@ export function destroyAllTargetList(ctx: ActionCtx, action: AllTargetsSpec): { 
             const kyoka = kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
             if (kyoka > 0) areaFilter.maxBp += kyoka
             // destroyBpThresholdBonus も「すべて破壊」の数値の上限に乗る（BS32 F1。Q22378 の文面どおり）
-            areaFilter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, true, self?.cardId)
+            areaFilter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, true, self?.cardId, self)
+        }
+        const numericMaxCost = areaFilter.cost?.max !== undefined && typeof action.filter?.cost?.max === "number"
+        if (numericMaxCost && areaFilter.cost?.max !== undefined) {
+            const costBonus = destroyCostThresholdBonusFor(state, owner, srcType, true, self?.cardId, self)
+            if (costBonus > 0) areaFilter.cost = { ...areaFilter.cost, max: areaFilter.cost.max + costBonus }
         }
         const extraAttempt = numericMaxBp && destroyBpIgnoresSuperArmor(state, owner, srcType, true, self?.cardId) ? { ignoreSuperArmor: true as const } : undefined
         const oppTargets = action.side === "own" ? [] : fieldCandidates(state.players[opp], areaFilter)
@@ -996,8 +1013,13 @@ function budgetOf(state: GameState, owner: PlayerId, self: CardInstance | null, 
     }
     // 【強化】（赤）は数値で書かれた予算だけに足す（counter・BP合計参照は除く：Q756）
     const kyoka = b.by === "bp" && b.counter === undefined && b.amount !== undefined ? kyokaBonus(state, owner, "bpDestroy", srcType) * 1000 : 0
-    // destroyBpThresholdBonus も BP合計の数値の予算に乗る（BS32 F1。Q22378・Q22381）
-    const threshold = b.by === "bp" && b.counter === undefined && b.amount !== undefined ? destroyBpThresholdBonusFor(state, owner, srcType, true, self?.cardId) : 0
+    // destroyBpThresholdBonus も BP合計・コスト合計の数値の予算に乗る（BS32 F1・BS34 F2）
+    const threshold =
+        b.by === "bp" && b.counter === undefined && b.amount !== undefined
+            ? destroyBpThresholdBonusFor(state, owner, srcType, true, self?.cardId, self)
+            : b.by === "cost" && b.counter === undefined && b.amount !== undefined
+              ? destroyCostThresholdBonusFor(state, owner, srcType, true, self?.cardId, self)
+              : 0
     return (b.counter !== undefined ? countedAmount(state, owner, self, b.amount ?? 1, b.counter, srcType) : (b.amount ?? 0)) + kyoka + threshold
 }
 

@@ -560,10 +560,13 @@ function destroyBpBonusEntryMatches(
     source: CardInstance,
     effect: Extract<EffectDef, { kind: "destroyBpThresholdBonus" }>,
     level: number,
+    metric: "bp" | "cost",
     srcType: CardType | undefined,
     numeric: boolean,
     sourceCardId: string | undefined,
+    sourceInst?: CardInstance | null,
 ): boolean {
+    if ((effect.metric ?? "bp") !== metric) return false
     if (effect.phaseTurn !== undefined) {
         if (state.phase !== effect.phaseTurn.phase) return false
         if (effect.phaseTurn.turn === "own" && state.turnPlayer !== ownerPid) return false
@@ -572,6 +575,18 @@ function destroyBpBonusEntryMatches(
     if (effect.cardName !== undefined) {
         const cid = sourceCardId ?? state.currentEffectSource?.cardId
         if (cid === undefined || getCard(cid).name !== effect.cardName) return false
+    }
+    if (effect.sourceFamily !== undefined) {
+        const famFilter = effect.sourceFamily
+        if (sourceInst) {
+            if (!matchesFamilyFilter(state, ownerPid, sourceInst, famFilter)) return false
+        } else {
+            const cid = sourceCardId ?? state.currentEffectSource?.cardId
+            if (cid === undefined) return false
+            const fam = getCard(cid).family
+            const ok = Array.isArray(famFilter) ? famFilter.some((f) => fam.includes(f)) : fam.includes(famFilter)
+            if (!ok) return false
+        }
     }
     if (
         effect.sourceTypes !== undefined
@@ -595,13 +610,36 @@ export function destroyBpThresholdBonusFor(
     srcType: CardType | undefined,
     numeric: boolean,
     sourceCardId?: string,
+    sourceInst?: CardInstance | null,
 ): number {
     let total = 0
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "destroyBpThresholdBonus") continue
-            if (!destroyBpBonusEntryMatches(state, ownerPid, source, effect, level, srcType, numeric, sourceCardId)) continue
+            if (!destroyBpBonusEntryMatches(state, ownerPid, source, effect, level, "bp", srcType, numeric, sourceCardId, sourceInst)) continue
+            noteCoverage(effect, "destroyBpThresholdBonus")
+            total += effect.amount
+        }
+    }
+    return total
+}
+
+// 発生源の持ち主の効果による「コスト◯以下を破壊する」判定の閾値ボーナス合計（kind:"destroyBpThresholdBonus" metric:"cost"）。BS34-051-1・Q5706〜Q5707
+export function destroyCostThresholdBonusFor(
+    state: GameState,
+    ownerPid: PlayerId,
+    srcType: CardType | undefined,
+    numeric: boolean,
+    sourceCardId?: string,
+    sourceInst?: CardInstance | null,
+): number {
+    let total = 0
+    for (const source of effectSources(state, ownerPid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "destroyBpThresholdBonus") continue
+            if (!destroyBpBonusEntryMatches(state, ownerPid, source, effect, level, "cost", srcType, numeric, sourceCardId, sourceInst)) continue
             noteCoverage(effect, "destroyBpThresholdBonus")
             total += effect.amount
         }
@@ -616,12 +654,13 @@ export function destroyBpIgnoresSuperArmor(
     srcType: CardType | undefined,
     numeric: boolean,
     sourceCardId?: string,
+    sourceInst?: CardInstance | null,
 ): boolean {
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "destroyBpThresholdBonus" || effect.ignoreSuperArmor !== true) continue
-            if (!destroyBpBonusEntryMatches(state, ownerPid, source, effect, level, srcType, numeric, sourceCardId)) continue
+            if (!destroyBpBonusEntryMatches(state, ownerPid, source, effect, level, "bp", srcType, numeric, sourceCardId, sourceInst)) continue
             noteCoverage(effect, "destroyBpThresholdBonus")
             return true
         }

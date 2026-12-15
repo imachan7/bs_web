@@ -1723,7 +1723,7 @@ export function cantActByTimed(board: Board, inst: CardInstance, act: "attack" |
 
 
 // globalConstraint の phase／turn 窓。turn は発生源の持ち主(ownerPid)基準
-function globalConstraintWindowOpen(board: Board, effect: { phase?: string; turn?: "own" | "opponent" | "both" }, ownerPid: PlayerId, phase: string = board.phase): boolean {
+export function globalConstraintWindowOpen(board: Board, effect: { phase?: string; turn?: "own" | "opponent" | "both" }, ownerPid: PlayerId, phase: string = board.phase): boolean {
     if (effect.phase !== undefined && phase !== effect.phase) return false
     if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === ownerPid)) return false
     return true
@@ -1791,21 +1791,6 @@ export function burstActivationForbidden(board: Board, holderPid: PlayerId, even
             if (!c.events.includes(event) || !entryActive(board, holderPid, source, effect, level)) continue
             if (!globalConstraintWindowOpen(board, effect, holderPid)) continue
             if (c.destroyedMaxBp !== undefined && (destroyedBp === undefined || destroyedBp > c.destroyedMaxBp)) continue
-            noteCoverage(effect, "globalConstraint")
-            return true
-        }
-    }
-    return false
-}
-
-// globalConstraint "burstActivationCost"：holderPid のバースト発動にコストの支払いが課されているか（金額は server/src/logic/burstActivationFee.ts が決める）
-export function burstActivationCostActive(board: Board, holderPid: PlayerId): boolean {
-    const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
-    for (const source of effectSources(board, opp)) {
-        const level = currentLevel(source).level
-        for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "burstActivationCost") continue
-            if (!entryActive(board, opp, source, effect, level) || !globalConstraintWindowOpen(board, effect, opp)) continue
             noteCoverage(effect, "globalConstraint")
             return true
         }

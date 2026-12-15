@@ -11,7 +11,7 @@ import type { CardPick } from "../server/src/types/effectAction"
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
-import { cardIsType, isMagicCard, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs } from "./rules"
+import { cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolColors, flexibleSymbolUnits, countTrashSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs } from "./rules"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
 // 走査し、レベル有効な costMod のうち条件（colorFilter・cardType・side・phaseTurn。すべて省略時は
@@ -1213,12 +1213,11 @@ export function cantSummonByCostDenial(
     return null
 }
 
-// globalConstraint "opponentMagicCostIncrease"：発生源の持ち主の**相手**が、マジックの効果を
-// 使用するときに増える追加コストの合計（BS10-077 ギョクリューン＝2コスト）。
-// opponentSummonCostIncrease のマジック版で、絞り込み条件は持たない
+// globalConstraint "opponentMagicCostIncrease" / "opponentActivationUseCost"：発生源の持ち主の**相手**が、
+// マジックの効果を使用するときに増える追加コストの合計（BS10-077 ギョクリューン＝2コスト、BS34-052-2＝3コスト）。
 function opponentMagicCostIncrease(board: Board, usingPid: PlayerId, cardData: CardData, isMagicUse: boolean): number {
     if (!isMagicUse) return 0
-    let total = 0
+    let total = magicFixedActivationFee(board, usingPid)
     for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
         if (ownerPid === usingPid) continue
         for (const source of effectSources(board, ownerPid)) {
