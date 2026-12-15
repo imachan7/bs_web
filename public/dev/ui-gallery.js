@@ -1793,6 +1793,46 @@ const SCENES = [
       c.notes.push("印は BP・コアの数・コストに重なっていない OK")
     },
   },
+  // 複数シンボル（2〜3個）のスピリット・ネクサスで、シンボル列がコア数・Lv・BP に被った（#1283。PC のスピリット／スマホのネクサスで報告）
+  {
+    id: "multiSymbolCores", name: "21u 複数シンボル（2〜3個）のコア数がシンボルと被らない（自分・相手 × スピリット・ネクサス × 通常・疲労・重疲労）",
+    board: () => {
+      const field = () => ({
+        spirits: [
+          { cardId: "BS05-X19", cores: 3 }, // 聖皇ジークフリーデン（赤白2シンボル）
+          { cardId: "BS55-XX01", cores: 3 }, // 絶対なる幻龍神アマテラス・ドラゴン（赤3シンボル）
+          { cardId: "BS05-X19", cores: 3, isRested: true },
+          { cardId: "BS05-X19", cores: 3 },
+        ],
+        nexuses: [
+          { cardId: "BS14-075", cores: 2 }, // 焔竜の城塞都市（赤2シンボル）
+          { cardId: "BS13-072", cores: 2, isRested: true }, // 未完成の古代戦艦：羅針盤（青2シンボル）
+        ],
+      })
+      return { me: base({ field: field() }), opp: base({ field: field() }) }
+    },
+    run: async (c) => {
+      const rectsOf = (el) => { const r = c.A.createRange(); r.selectNodeContents(el); return [...r.getClientRects()].filter((x) => x.width > 0) }
+      const bad = []
+      for (const zone of ["#my-spirits", "#opp-spirits", "#my-nexuses", "#opp-nexuses"]) {
+        const cards = [...c.A.querySelectorAll(`${zone} .card[data-card-id]`)]
+        if (zone.endsWith("spirits")) cards[3].classList.add("rested", "heavy-rested")
+        await sleep(700)
+        cards.forEach((el, i) => {
+          const s = el.querySelector(".symbols")?.getBoundingClientRect()
+          if (!s) return
+          for (const part of el.querySelectorAll(".cores, .stat-lv, .stat-bp")) {
+            for (const r of rectsOf(part)) {
+              const w = Math.min(s.right, r.right) - Math.max(s.left, r.left), h = Math.min(s.bottom, r.bottom) - Math.max(s.top, r.top)
+              if (w > 2 && h > 2) bad.push(`${zone}[${i}] ${part.className} に ${Math.round(w)}×${Math.round(h)}px`)
+            }
+          }
+        })
+      }
+      if (bad.length) throw new Error(`シンボルが重なった：${bad.join("、")}`)
+      c.notes.push("シンボルはコア数・Lv・BP に重なっていない OK")
+    },
+  },
   // §8.4 ソウルコアUI（各所の画像印・自動支払い不使用の注意・手動支払い別札）
   {
     id: "soulCoreUi", name: "21m ソウルコアUI（画像印・自動不使用注意・手動別札）",

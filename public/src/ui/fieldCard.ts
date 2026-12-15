@@ -575,6 +575,8 @@ export function fieldCardEl(
     // 極は色ではないので instanceSymbolUnits に出ない。元のシンボルのぶんだけ極の印を先に並べる
     const ultimateMarks = inst.colorless ? 0 : m.symbol.filter((s) => s === "ultimate").length
     const totalSymbols = ultimateMarks + symbols.length
+    // シンボル2つ以上は列が左へ伸びてコア数・Lv・BP に被るので、下部に余白を空ける（#1283。CSS の .has-multi-symbols）
+    if (totalSymbols >= 2) el.classList.add("has-multi-symbols")
     if (totalSymbols >= 5) {
         // シンボルが5つ以上は「シンボル×数」にまとめてカードの幅に収める（#985）
         el.classList.add("has-compact-symbols")
