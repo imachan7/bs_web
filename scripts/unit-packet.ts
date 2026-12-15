@@ -6,6 +6,7 @@ import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
 import { loadAllCards } from "../data/loadCards"
+import { PLAN_ROW_ID } from "./rules-check"
 
 const [set, unit] = process.argv.slice(2)
 if (set === undefined || unit === undefined) {
@@ -62,7 +63,7 @@ for (const id of ids) {
     const card = staging.find((c) => c.cardId === id)
     const plan = section(plans, /^## /m, id)
     rows += `## ${plan}\n`
-    console.log(`\n## ${id} ${card?.name}（${card?.type}・コスト${card?.cost}）\n${card?.effect ?? "効果なし"}\n\n### 処理順（確定済み）\n${plan.split("\n").filter((l) => /^\| *[0-9XCP]+/.test(l)).join("\n")}\n\n### 同じ文面の手本`)
+    console.log(`\n## ${id} ${card?.name}（${card?.type}・コスト${card?.cost}）\n${card?.effect ?? "効果なし"}\n\n### 処理順（確定済み）\n${plan.split("\n").filter((l) => PLAN_ROW_ID.test(l)).join("\n")}\n\n### 同じ文面の手本`)
     console.log(section(groups, /^### /m, id).split("\n").slice(1).filter((l) => !l.startsWith("## ")).map((l) => l.slice(0, 900)).join("\n"))
 }
 const tmp = path.join(os.tmpdir(), `packet-${set}-${unit}.md`)

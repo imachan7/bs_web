@@ -35,9 +35,11 @@ for (const f of fs.readdirSync(CARDS)) {
     if (!f.endsWith(".json") || f.startsWith(`${set}-`) || f === `${set}.json`) continue
     for (const c of JSON.parse(fs.readFileSync(path.join(CARDS, f), "utf-8")) as CardData[]) existing.add(c.cardId)
 }
-const merged = order.filter((id) => !existing.has(id) && byId.has(id)).map((id) => byId.get(id)!)
 const unknown = [...byId.keys()].filter((id) => !order.includes(id))
 if (unknown.length > 0) console.log(`⚠️ staging に無い cardId: ${unknown.join(", ")}`)
+// staging に無いカード（分割ファイルに同居する他弾のカードなど）も、staging の並びの後ろに
+// 分割ファイルでの出現順で入れる。入れないと分割ファイルの削除でカードが黙って消える
+const merged = [...order, ...unknown].filter((id) => !existing.has(id) && byId.has(id)).map((id) => byId.get(id)!)
 const notImplemented = order.filter((id) => !existing.has(id) && !byId.has(id))
 if (notImplemented.length > 0) console.log(`⚠️ 分割ファイルに無い cardId: ${notImplemented.join(", ")}`)
 

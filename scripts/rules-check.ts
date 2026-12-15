@@ -16,6 +16,9 @@ const PATTERNS = path.join(__dirname, "../docs/design/PATTERNS.md")
 // 人が読んで正しいと決めた候補。鍵は「カード-行 規則の先頭10文字」、値は理由
 const OK = path.join(__dirname, "../docs/design/rules-check-ok.json")
 const TYPE: Record<string, string> = { スピリット: "spirit", マジック: "magic", アルティメット: "ultimate", ブレイヴ: "brave", ネクサス: "nexus" }
+// 処理順の表の行頭の節ID。001-1（裸）・X01-1・CP01-1・XX01-1（弾の頭つき）・SD31-001-1（カード番号まで書いた形）を受ける。
+// unit-packet.ts と同じものを使う（片方だけ直ると、表にある行を片方の道具が落とす食い違いになるため）
+export const PLAN_ROW_ID = /^\| *((?:[A-Z]+\d+-)?[0-9X]+-\d+|[A-Z]+\d+-\d+) *\|/
 
 function loadRules(file: string = RULES): { rules: Rule[]; untagged: number[] } {
     const rules: Rule[] = []
@@ -73,7 +76,7 @@ function loadRows(plan: string): Row[] {
             type = TYPE[h[2]!] ?? h[2]!
             continue
         }
-        const r = l.match(/^\| *([0-9X]+-\d+) *\|/)
+        const r = l.match(PLAN_ROW_ID)
         if (!r) continue
         const cols = l.split("|").map((c) => c.trim())
         const read = cols[2] ?? ""
