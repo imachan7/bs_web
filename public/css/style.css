@@ -3907,3 +3907,4 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
 .ai-deck-random button { width: auto; flex: none; padding: 8px 10px; font-size: 12.5px; white-space: nowrap; }
 .ai-deck-random-note { flex-basis: 100%; font-size: 12px; color: var(--text-muted); }
 .ai-deck-random-note:empty { display: none; }
+.ai-deck-random button.is-active { background: var(--accent-hover, #60a5fa); color: #fff; font-weight: 700; }

@@ -154,6 +154,11 @@ export function eraInRange(eraIndex: number | null, range: EraRange): boolean {
     return range.kind === "upTo" ? eraIndex <= range.eraIndex : eraIndex === range.eraIndex
 }
 
+// 範囲内の候補だけに絞る（「開始まで不明ランダム」の候補数表示と開始時抽選で使う。#1281）
+export function decksInEraRange<T extends { eraIndex: number | null }>(candidates: readonly T[], range: EraRange): T[] {
+    return candidates.filter((c) => eraInRange(c.eraIndex, range))
+}
+
 // 範囲内の候補から1件選ぶ。候補が2件以上あれば現在のデッキを避ける。候補0件は null
 export function pickRandomDeck<T extends { value: string; eraIndex: number | null }>(
     candidates: readonly T[],
@@ -161,7 +166,7 @@ export function pickRandomDeck<T extends { value: string; eraIndex: number | nul
     currentValue: string,
     rand: () => number = Math.random,
 ): T | null {
-    const inRange = candidates.filter((c) => eraInRange(c.eraIndex, range))
+    const inRange = decksInEraRange(candidates, range)
     if (inRange.length === 0) return null
     const pool = inRange.length >= 2 ? inRange.filter((c) => c.value !== currentValue) : inRange
     const usable = pool.length > 0 ? pool : inRange

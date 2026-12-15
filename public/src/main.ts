@@ -21,7 +21,7 @@ import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
 import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, startTrashSummon, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
-import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, setShowcaseCards } from "./ui/deckShowcase"
+import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, resolveAiDeckValueForStart, setShowcaseCards } from "./ui/deckShowcase"
 import { installVfxTestPanel } from "./ui/battleVfx"
 import { noteOwnCoreAction } from "./ui/vfx/stateChange"
 import { createAiPacer } from "./ui/aiPacing"
@@ -914,7 +914,12 @@ async function init(): Promise<void> {
         const name =
             (byId("name-input") as HTMLInputElement).value.trim() || "プレイヤー"
         const myDeck = (byId("deck-select") as HTMLSelectElement).value
-        const oppDeck = (byId("ai-opp-deck-select") as HTMLSelectElement).value
+        // 「開始まで不明ランダム」有効中はここで抽選する（#1281）。候補が無ければ開始しない
+        const oppDeck = resolveAiDeckValueForStart()
+        if (!oppDeck) {
+            showToast("この範囲に選べるデッキがありません")
+            return
+        }
         preloadCardArt([...deckCardIdsOf(myDeck), ...deckCardIdsOf(oppDeck)])
 
         // AI対戦のペイロードを組み立てる

@@ -2344,6 +2344,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `parseEraRange`（fn）
 - `eraRangeOptions`（fn）：範囲セレクトの選択肢（値と表示名）。「その他」と「烈火伝編より後」は全区分にだけ含まれる
 - `eraInRange`（fn）
+- `decksInEraRange`（fn）：範囲内の候補だけに絞る（「開始まで不明ランダム」の候補数表示と開始時抽選で使う。#1281）
 - `pickRandomDeck`（fn）：範囲内の候補から1件選ぶ。候補が2件以上あれば現在のデッキを避ける。候補0件は null
 
 ## public/src/effectText.ts
@@ -2443,6 +2444,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `openDeckPicker`（fn）
 - `refreshLobbyDeckShowcase`（fn）
 - `installLobbyDeckShowcase`（fn）
+- `resolveAiDeckValueForStart`（fn）：対戦開始時に呼ぶ。不明ランダム有効中はその場で抽選してデッキ値を返し（セレクト・保存値は書き換えない）、
 
 ## public/src/ui/deckVisuals.ts
 
@@ -2508,6 +2510,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `DECK_STORAGE_KEY`（const）
 - `CUSTOM_DECK_PREFIX`（const）
+- `HIDDEN_RANDOM_DECK_VALUE`（const）：AIデッキ「開始まで不明ランダム」有効中のセレクト値。実際のデッキは開始時に抽選するので、
+- `HIDDEN_RANDOM_DECK_LABEL`（const）
 - `SavedDeck`（型）：デッキビルダー（デッキ構築画面）と同じ保存フォーマット
 - `customDecks`（const）：デッキ名 → カードリスト（cardId -> 枚数）。ページ表示時に読み込む
 - `loadSavedDecks`（fn）

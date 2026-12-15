@@ -3,9 +3,9 @@
 import type { CardData, Color } from "../../../server/src/type"
 import { COLOR_LABELS } from "../../../data/constants"
 import { cardImageSrcset, cardImageUrl } from "../cardArt"
-import { CUSTOM_DECK_PREFIX, deckRecipes, loadSavedDecks, showStarterDecks } from "./lobby"
+import { CUSTOM_DECK_PREFIX, HIDDEN_RANDOM_DECK_LABEL, HIDDEN_RANDOM_DECK_VALUE, deckRecipes, loadSavedDecks, showStarterDecks } from "./lobby"
 import { getDeckCover, parseStarterLabel, setDeckCover, summarizeDeck, SYMBOL_IMG, type DeckVisualSummary } from "./deckVisuals"
-import { deckEraIndex, eraLabel, eraRangeOptions, groupByEra, parseEraRange, pickRandomDeck } from "../deckEra"
+import { deckEraIndex, decksInEraRange, eraLabel, eraRangeOptions, groupByEra, parseEraRange, pickRandomDeck, type EraRange } from "../deckEra"
 
 type TargetSelectId = "deck-select" | "ai-opp-deck-select"
 type PickerTab = "all" | "custom" | "starter"
@@ -27,6 +27,9 @@ let activeTab: PickerTab = "all"
 let activeColor: Color | null = null
 let searchText = ""
 let coverEditingDeck: DeckEntry | null = null
+// AIデッキ「開始まで不明ランダム」（#1281）。有効中は抽選せず、開始時に resolveAiDeckValueForStart が引く
+let hiddenRandomActive = false
+let hiddenRandomPrevValue = ""
 
 const COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
 
@@ -227,9 +230,25 @@ function renderAiDeckTrigger(): void {
     const btn = document.getElementById("ai-deck-visual-btn")
     const select = document.getElementById("ai-opp-deck-select") as HTMLSelectElement | null
     if (!btn || !select) return
+    btn.replaceChildren()
+    if (hiddenRandomActive) {
+        const dot = document.createElement("span")
+        dot.className = "ai-deck-dot"
+        dot.style.background = "var(--text-muted, #888)"
+        const era = document.createElement("span")
+        era.className = "ai-deck-era"
+        era.textContent = hiddenRandomRangeLabel()
+        const name = document.createElement("span")
+        name.className = "ai-deck-name"
+        name.textContent = "？？？"
+        const arrow = document.createElement("span")
+        arrow.className = "ai-deck-arrow"
+        arrow.textContent = "▾"
+        btn.append(dot, era, name, arrow)
+        return
+    }
     const entries = collectEntries("ai-opp-deck-select")
     const current = entries.find((e) => e.value === select.value) ?? entries[0]
-    btn.replaceChildren()
     if (!current) {
         btn.textContent = "AIのデッキを選ぶ"
         return
@@ -587,12 +606,90 @@ export function installLobbyDeckShowcase(): void {
     refreshLobbyDeckShowcase()
 }
 
-// AI対戦欄のランダム選択。範囲（全区分／〜○○編／○○編のみ）を選んで押すと、
-// 使用可能なデッキ（オリジナル40枚以上＋スタート）から1件選んで既存の change 経路で反映する
+// AI対戦欄の「開始まで不明ランダム」（#1281）。範囲（全区分／〜○○編／○○編のみ）を選んで押すと
+// 不明ランダムが有効になり、実際のデッキは対戦開始時に抽選する。有効中はケース・セレクト・
+// 保存値のどこにも実際のデッキ名を出さない。もう一度押すか手動で選び直すと解除される
+function hiddenRandomRange(): EraRange {
+    const rangeSelect = document.getElementById("ai-deck-random-range") as HTMLSelectElement | null
+    return parseEraRange(rangeSelect?.value ?? "all")
+}
+
+function hiddenRandomRangeLabel(): string {
+    const rangeSelect = document.getElementById("ai-deck-random-range") as HTMLSelectElement | null
+    return rangeSelect?.selectedOptions[0]?.textContent ?? "全区分"
+}
+
+function hiddenRandomCandidates(): DeckEntry[] {
+    const range = hiddenRandomRange()
+    return decksInEraRange(collectEntries("ai-opp-deck-select").filter((e) => e.summary.valid), range)
+}
+
+function updateHiddenRandomUi(noteText?: string): void {
+    const randomBtn = document.getElementById("ai-deck-random-btn") as HTMLButtonElement | null
+    const note = document.getElementById("ai-deck-random-note")
+    if (randomBtn) {
+        randomBtn.setAttribute("aria-pressed", hiddenRandomActive ? "true" : "false")
+        randomBtn.classList.toggle("is-active", hiddenRandomActive)
+    }
+    if (note && noteText !== undefined) note.textContent = noteText
+    refreshLobbyDeckShowcase()
+}
+
+function removeHiddenRandomOption(select: HTMLSelectElement): void {
+    for (const o of Array.from(select.options)) if (o.value === HIDDEN_RANDOM_DECK_VALUE) o.remove()
+}
+
+function setHiddenRandom(on: boolean): void {
+    const select = document.getElementById("ai-opp-deck-select") as HTMLSelectElement | null
+    if (!select) return
+    if (on) {
+        const count = hiddenRandomCandidates().length
+        if (count === 0) {
+            updateHiddenRandomUi("この範囲に選べるデッキがありません")
+            return
+        }
+        if (!hiddenRandomActive) hiddenRandomPrevValue = select.value
+        hiddenRandomActive = true
+        if (!Array.from(select.options).some((o) => o.value === HIDDEN_RANDOM_DECK_VALUE)) {
+            const option = document.createElement("option")
+            option.value = HIDDEN_RANDOM_DECK_VALUE
+            option.textContent = HIDDEN_RANDOM_DECK_LABEL
+            select.prepend(option)
+        }
+        // change は発火させない（保存値に実際のデッキも目印も残さない）
+        select.value = HIDDEN_RANDOM_DECK_VALUE
+        updateHiddenRandomUi(`対戦開始時に抽選します（候補${count}件）。もう一度押すかデッキを選び直すと解除されます`)
+    } else {
+        const wasActive = hiddenRandomActive
+        hiddenRandomActive = false
+        if (wasActive && select.value === HIDDEN_RANDOM_DECK_VALUE) {
+            const restore = Array.from(select.options).find((o) => o.value === hiddenRandomPrevValue && !o.disabled)
+            select.value = restore?.value ?? Array.from(select.options).find((o) => !o.disabled && o.value !== HIDDEN_RANDOM_DECK_VALUE)?.value ?? ""
+        }
+        removeHiddenRandomOption(select)
+        updateHiddenRandomUi("")
+    }
+}
+
+// 対戦開始時に呼ぶ。不明ランダム有効中はその場で抽選してデッキ値を返し（セレクト・保存値は書き換えない）、
+// 候補が無ければ null。無効中はセレクトの現在値をそのまま返す
+export function resolveAiDeckValueForStart(): string | null {
+    const select = document.getElementById("ai-opp-deck-select") as HTMLSelectElement | null
+    if (!hiddenRandomActive) {
+        const value = select?.value ?? null
+        return value === HIDDEN_RANDOM_DECK_VALUE ? null : value
+    }
+    const picked = pickRandomDeck(hiddenRandomCandidates(), { kind: "all" }, "")
+    if (!picked) {
+        updateHiddenRandomUi("この範囲に選べるデッキがありません")
+        return null
+    }
+    return picked.value
+}
+
 function installAiDeckRandom(): void {
     const rangeSelect = document.getElementById("ai-deck-random-range") as HTMLSelectElement | null
     const randomBtn = document.getElementById("ai-deck-random-btn") as HTMLButtonElement | null
-    const note = document.getElementById("ai-deck-random-note")
     if (!rangeSelect || !randomBtn || rangeSelect.dataset.installed) return
     rangeSelect.dataset.installed = "1"
     for (const opt of eraRangeOptions()) {
@@ -601,16 +698,25 @@ function installAiDeckRandom(): void {
         o.textContent = opt.label
         rangeSelect.appendChild(o)
     }
-    randomBtn.addEventListener("click", () => {
-        const select = document.getElementById("ai-opp-deck-select") as HTMLSelectElement | null
-        if (!select) return
-        const candidates = collectEntries("ai-opp-deck-select").filter((e) => e.summary.valid)
-        const picked = pickRandomDeck(candidates, parseEraRange(rangeSelect.value), select.value)
-        if (!picked) {
-            if (note) note.textContent = "この範囲に選べるデッキがありません"
+    randomBtn.addEventListener("click", () => setHiddenRandom(!hiddenRandomActive))
+    rangeSelect.addEventListener("change", () => {
+        if (!hiddenRandomActive) return
+        const count = hiddenRandomCandidates().length
+        if (count === 0) {
+            // 開始時に失敗しないよう、候補0件の範囲へ変えた時点で解除して知らせる
+            setHiddenRandom(false)
+            updateHiddenRandomUi("この範囲に選べるデッキがありません")
             return
         }
-        if (note) note.textContent = ""
-        selectDeckValue("ai-opp-deck-select", picked.value)
+        updateHiddenRandomUi(`対戦開始時に抽選します（候補${count}件）。もう一度押すかデッキを選び直すと解除されます`)
+    })
+    // 手動でデッキを選び直したら不明ランダムは解除（目印への変更は自分でやった分なので除く）
+    document.getElementById("ai-opp-deck-select")?.addEventListener("change", (e) => {
+        const select = e.target as HTMLSelectElement
+        if (hiddenRandomActive && select.value !== HIDDEN_RANDOM_DECK_VALUE) {
+            hiddenRandomActive = false
+            removeHiddenRandomOption(select)
+            updateHiddenRandomUi("")
+        }
     })
 }

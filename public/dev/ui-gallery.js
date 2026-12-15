@@ -1905,10 +1905,30 @@ const SCENES = [
       if (!range || range.options.length !== 13) throw new Error(`範囲セレクトの選択肢が13でない: ${range?.options.length}`)
       const select = doc.getElementById("ai-opp-deck-select")
       const before = select.value
+      const beforeLabel = select.selectedOptions[0]?.textContent ?? ""
+      // #1281：開始まで不明ランダム。有効中はセレクト・ケース・保存値に実際のデッキ名が出ない
       doc.getElementById("ai-deck-random-btn").click()
       await sleep(300)
-      if (!select.value) throw new Error("ランダム選択でAIデッキが選ばれていない")
-      if (select.value === before && select.options.length > 1) throw new Error("再抽選で現在のデッキを避けていない")
+      if (select.value !== "__hidden_random__") throw new Error(`不明ランダム有効中のセレクト値が目印でない: ${select.value}`)
+      if (!(select.selectedOptions[0]?.textContent ?? "").includes("？？？")) throw new Error("セレクト表示が？？？でない")
+      const triggerText = doc.getElementById("ai-deck-visual-btn")?.textContent ?? ""
+      if (!triggerText.includes("？？？")) throw new Error(`AIデッキ表示が？？？でない: ${triggerText}`)
+      if (beforeLabel && triggerText.includes(beforeLabel)) throw new Error("不明ランダム有効中に元のデッキ名が表示されている")
+      const savedLast = doc.defaultView.localStorage.getItem("bsweb:lastDeck:ai-opp-deck-select")
+      if (savedLast === "__hidden_random__") throw new Error("保存値に不明ランダムの目印が残っている")
+      if (!(doc.getElementById("ai-deck-random-note")?.textContent ?? "").includes("対戦開始時に抽選")) throw new Error("候補数の表示が無い")
+      if (doc.getElementById("ai-deck-random-btn").getAttribute("aria-pressed") !== "true") throw new Error("不明ランダム中ボタンが押下状態でない")
+      // 手動で選び直すと解除される
+      const manual = [...select.options].find((o) => !o.disabled && o.value !== "__hidden_random__")
+      select.value = manual.value
+      select.dispatchEvent(new doc.defaultView.Event("change", { bubbles: true }))
+      await sleep(200)
+      if (doc.getElementById("ai-deck-random-btn").getAttribute("aria-pressed") !== "false") throw new Error("手動選択で不明ランダムが解除されていない")
+      if ([...select.options].some((o) => o.value === "__hidden_random__")) throw new Error("解除後に目印の選択肢が残っている")
+      // もう一度有効にして、モーダルの見出し・バッジ確認へ進む（選択中ケースは無い）
+      doc.getElementById("ai-deck-random-btn").click()
+      await sleep(300)
+      if (select.value !== "__hidden_random__") throw new Error("不明ランダムを再度有効にできない")
       // デッキ選択モーダルを開いて環境区分の見出しとバッジを見る
       const trigger = doc.getElementById("ai-deck-visual-btn")
       if (trigger && vis(trigger)) {
@@ -1920,7 +1940,11 @@ const SCENES = [
         if (badges.length === 0) throw new Error("デッキケースに環境区分バッジが無い")
         c.notes.push(`環境区分の見出し${headings.length}件・バッジ${badges.length}件 OK`)
       }
-      c.notes.push("AIデッキのランダム選択（範囲13択・現在を避ける）OK")
+      // モーダルを閉じて、不明ランダム有効中のロビー（？？？表示）を撮る
+      doc.querySelector(".dp-close")?.click()
+      await sleep(300)
+      if (select.value !== "__hidden_random__") throw new Error("モーダルを閉じても不明ランダムが有効でない")
+      c.notes.push("AIデッキの開始まで不明ランダム（範囲13択・名前が出ない・手動選択で解除）OK")
     },
   },
   // #1277：魂交換ボタン（ソウルコア画像＋交換）と Lv 表示の色
