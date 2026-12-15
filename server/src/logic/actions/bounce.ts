@@ -171,8 +171,7 @@ function returnOwnAsCost(ctx: ActionCtx, action: HandReturn, target: "self" | "s
         return
     }
     if (target === "self") {
-        returnSpiritToHand(state, owner, self, sourceName)
-        recordMoved(state, [self.cardId])
+        if (returnSpiritToHand(state, owner, self, sourceName)) recordMoved(state, [self.cardId])
         return
     }
     const refs = self.braveRefs ?? []
