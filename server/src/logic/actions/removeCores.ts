@@ -4,7 +4,17 @@ import { takeCoreGainAllowance } from "../coreGainCap"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { checkNexusDeplete } from "../removal"
-import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInclusionDecision } from "../soulCore"
+import {
+    moveSoulCore,
+    normalCoresOn,
+    normalReserveOf,
+    normalTrashOf,
+    soulCoreInReserve,
+    soulCoreInTrash,
+    soulCoreInclusionDecision,
+    soulCoreOnInstance,
+} from "../soulCore"
+import type { SoulCoreRemovalTarget } from "../soulCore"
 import type { ActionCtx } from "./types"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, PendingChoice, PlayerId, ResolvedTargetFilter } from "../../type"
 import { coresForLevel, getCard, log, opponentOf, pushResumeFrames, findBattler } from "../GameState"
@@ -22,7 +32,7 @@ import {
 } from "../EffectModules"
 import { coreProtectionLeaveFloor, coreRemovalAllowed } from "../coreGate"
 import type { CoreRemovalAttempt } from "../coreGate"
-import { coreZoneChoiceId, coresToOpponentReserveGoToTrash, currentLevel, effectiveBp, instBaseCost, matchesTarget, battlers } from "../../../../shared/rules"
+import { coreZoneChoiceId, coresToOpponentReserveGoToTrash, currentLevel, effectiveBp, instBaseCost, matchesTarget, battlers, removableCoresAt } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
 import { redirectReentryId, settleList, settleOne } from "../designation"
@@ -117,17 +127,104 @@ function depositTo(state: GameState, pid: PlayerId, to: Dest, amount: number, la
     log(state, `${player.name}の${label}のコア${amount}個をリザーブに置いた。`)
 }
 
-// 相手の効果でスピリットからリザーブ／トラッシュへ移すとき、[ソウルコア]を含めるかを持ち主に聞く（§1.3・2026-10-05 確定）。
-// 答えは action.soulAnswers に溜める。resume は「この個体の続きから」解決し直すアクション
-function soulFor(ctx: ActionCtx, resume0: RemoveCoresAction, pid: PlayerId, inst: CardInstance, to: Dest, amount: number): boolean | "asked" {
+function depositNormalAndLog(state: GameState, pid: PlayerId, to: Dest, normalAmount: number, totalAmount: number, label: string): void {
+    const player = state.players[pid]
+    if (to === "void") {
+        log(state, `${player.name}の${label}のコア${totalAmount}個をボイドに置いた。`)
+        return
+    }
+    if (to === "trash") {
+        player.trashCores += normalAmount
+        log(state, `${player.name}の${label}のコア${totalAmount}個をトラッシュに置いた。`)
+        return
+    }
+    if (to === "life") {
+        player.life += normalAmount
+        log(state, `${player.name}の${label}のコア${totalAmount}個をライフに置いた。`)
+        return
+    }
+    player.reserve += normalAmount
+    log(state, `${player.name}の${label}のコア${totalAmount}個をリザーブに置いた。`)
+}
+
+function takeFromZone(ctx: ActionCtx, pid: PlayerId, kind: "reserve" | "trash", amount: number, to: Dest, includeSoul: boolean): number {
+    const { state, owner, srcType } = ctx
+    const player = state.players[pid]
+    let taken = Math.min(amount, removableCoresAt(state, pid, { kind }, to))
+    if (kind === "trash" && pid === owner && (to === "reserve" || to === "life")) {
+        taken = Math.min(taken, takeCoreGainAllowance(state, owner, srcType, "trash", to, taken))
+    }
+    if (taken <= 0) return 0
+    const canMoveSoul = (to === "reserve" || to === "trash") && to !== kind
+    const hasSoul = canMoveSoul && (kind === "reserve" ? soulCoreInReserve(player) : soulCoreInTrash(player))
+    const normal = kind === "reserve" ? normalReserveOf(player) : normalTrashOf(player)
+    const takeSoul = hasSoul && (includeSoul || taken > normal)
+    const normalTaken = taken - (takeSoul ? 1 : 0)
+    if (normalTaken > 0) {
+        if (kind === "reserve") player.reserve -= normalTaken
+        else player.trashCores -= normalTaken
+    }
+    if (takeSoul) moveSoulCore(player, { zone: to as "reserve" | "trash" })
+    depositNormalAndLog(state, pid, to, normalTaken, taken, kind === "reserve" ? "リザーブ" : "トラッシュ")
+    return taken
+}
+
+function takeFromNexus(ctx: ActionCtx, pid: PlayerId, nx: CardInstance, amount: number, to: Dest, includeSoul: boolean): number {
+    const { state, owner } = ctx
+    const player = state.players[pid]
+    const taken = Math.min(amount, removableCoresAt(state, pid, { kind: "instance", inst: nx }, to))
+    if (taken <= 0) return 0
+    const hasSoul = (to === "reserve" || to === "trash") && soulCoreOnInstance(player, nx.instanceId)
+    const normal = normalCoresOn(player, nx)
+    const takeSoul = hasSoul && (includeSoul || taken > normal)
+    const normalTaken = taken - (takeSoul ? 1 : 0)
+    if (normalTaken > 0) nx.cores -= normalTaken
+    if (takeSoul) moveSoulCore(player, { zone: to as "reserve" | "trash" })
+    depositNormalAndLog(state, pid, to, normalTaken, taken, `${getCard(nx.cardId).name}（ネクサス）`)
+    checkNexusDeplete(state, pid, nx, owner)
+    return taken
+}
+
+// 相手の効果でスピリット／ネクサス／リザーブ／トラッシュからリザーブ／トラッシュへ移すとき、
+// [ソウルコア]を含めるかを持ち主に聞く（§1.3・2026-10-05 確定）。
+// 答えは action.soulAnswers に溜める。resume は「この取り元の続きから」解決し直すアクション
+function soulForSource(
+    ctx: ActionCtx,
+    resume0: RemoveCoresAction,
+    pid: PlayerId,
+    target: SoulCoreRemovalTarget,
+    to: Dest,
+    amount: number,
+): boolean | "asked" {
     const resume = continueWith(ctx, resume0)
     if (to !== "reserve" && to !== "trash") return false
-    if (!battlers(ctx.state.players[pid]).includes(inst)) return false
-    const answered = resume.soulAnswers?.[inst.instanceId]
+    const player = ctx.state.players[pid]
+    if (target.kind === to) return false
+    if (target.kind === "instance" && !battlers(player).includes(target.inst) && !player.field.nexuses.includes(target.inst)) return false
+    const hasSoul =
+        target.kind === "instance"
+            ? soulCoreOnInstance(player, target.inst.instanceId)
+            : target.kind === "reserve"
+              ? soulCoreInReserve(player)
+              : soulCoreInTrash(player)
+    if (!hasSoul) return false
+    const normal =
+        target.kind === "instance"
+            ? normalCoresOn(player, target.inst)
+            : target.kind === "reserve"
+              ? normalReserveOf(player)
+              : normalTrashOf(player)
+    // 全部取る・通常コアだけでは足りない数は必ず含むので聞かない（SOULCORE.md §5）。
+    // 同じ取り元で「残す」と答えた後でも、通常コアが尽きたら自動で含める
+    if (amount > normal) return true
+    const key = target.kind === "instance" ? target.inst.instanceId : target.choiceId
+    const answered = resume.soulAnswers?.[key]
     if (answered !== undefined) return answered
-    // 全部取る・通常コアだけでは足りない数は必ず含むので聞かない（SOULCORE.md §5）
-    if (amount > normalCoresOn(ctx.state.players[pid], inst)) return true
-    return soulCoreInclusionDecision(ctx.state, ctx.owner, pid, inst, to, resume, ctx.self, ctx.sourceName, ctx.chosenOption)
+    return soulCoreInclusionDecision(ctx.state, ctx.owner, pid, target, to, resume, ctx.self, ctx.sourceName, ctx.chosenOption)
+}
+
+function soulFor(ctx: ActionCtx, resume0: RemoveCoresAction, pid: PlayerId, inst: CardInstance, to: Dest, amount: number): boolean | "asked" {
+    return soulForSource(ctx, resume0, pid, { kind: "instance", inst }, to, amount)
 }
 
 // coreFloorByPay（BS24-022）：相手の効果でコアを取り除きLv1コストを下回るとき、持ち主がコストを払うかを聞く。
@@ -235,10 +332,7 @@ function applyToIndividual(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, am
         noteEmptied(ctx, pid, inst, before)
         return
     }
-    const taken = Math.min(amount, to === "void" || to === "life" ? normalCoresOn(state.players[pid], inst) : inst.cores)
-    inst.cores -= taken
-    depositTo(state, pid, to, taken, `${getCard(inst.cardId).name}（ネクサス）`)
-    checkNexusDeplete(state, pid, inst, owner)
+    takeFromNexus(ctx, pid, inst, amount, to, includeSoul)
 }
 
 function applyToSpirit(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, includeSoul = false, floorPayAnswer: boolean | undefined = undefined, vanishPayAnswer: number | undefined = undefined, byKagemushaEffect?: boolean): void {
@@ -288,12 +382,12 @@ export function removeCoresTargetCandidateCount(
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
     const pids = pidsFor(action.side ?? "opponent", owner, opponentOf(owner))
     const leaveAtLeast = action.leaveAtLeast ?? 0
-    const toVoidOrLife = action.to === "void" || action.to === "life"
+    const to = action.to ?? "reserve"
     let candidates = 0
     for (const pid of pids) {
         const player = state.players[pid]
-        if (from.includes("reserve") && normalReserveOf(player) > 0) candidates += 1
-        if (from.includes("trash") && normalTrashOf(player) > 0) candidates += 1
+        if (from.includes("reserve") && removableCoresAt(state, pid, { kind: "reserve" }, to) > 0) candidates += 1
+        if (from.includes("trash") && removableCoresAt(state, pid, { kind: "trash" }, to) > 0) candidates += 1
         if (takesSpirits(from)) {
             for (const s of spiritsIn(player, from)) {
                 if (s.cores <= leaveAtLeast) continue
@@ -304,7 +398,7 @@ export function removeCoresTargetCandidateCount(
         }
         if (takesNexusCandidates(from, filter)) {
             for (const n of player.field.nexuses) {
-                const cores = toVoidOrLife ? normalCoresOn(player, n) : n.cores
+                const cores = removableCoresAt(state, pid, { kind: "instance", inst: n }, to)
                 if (cores <= leaveAtLeast) continue
                 if (!matchesTarget(state, pid, n, filter)) continue
                 candidates += 1
@@ -718,20 +812,27 @@ function spreadSpiritRemovable(ctx: ActionCtx, pid: PlayerId, s: CardInstance, l
     }
     const floorLimit = Math.max(coreFloorFor(state, s, pid, owner), coreProtectionLeaveFloor(state, attempt), leaveAtLeast ?? 0)
     const removable = s.cores - floorLimit
-    // ソウルコアはボイド／ライフへ行けない（SOULCORE.md §1・§4）
-    return to === "void" || to === "life" ? Math.min(removable, normalCoresOn(state.players[pid], s)) : removable
+    return Math.min(removable, removableCoresAt(state, pid, { kind: "instance", inst: s }, to))
+}
+
+function spreadSourceRemovable(ctx: ActionCtx, c: RemoveSource, leaveAtLeast: number | undefined, to: Dest): number {
+    if (c.kind === "reserve" || c.kind === "trash") return removableCoresAt(ctx.state, c.pid, { kind: c.kind }, to)
+    if (c.kind === "nexus") return removableCoresAt(ctx.state, c.pid, { kind: "instance", inst: c.inst! }, to)
+    return Math.max(spreadSpiritRemovable(ctx, c.pid, c.inst!, leaveAtLeast, to), 0)
+}
+
+function soulForRemoveSource(ctx: ActionCtx, resume: RemoveCoresAction, s: RemoveSource, to: Dest, amount: number): boolean | "asked" {
+    if (s.kind === "reserve" || s.kind === "trash") {
+        return soulForSource(ctx, resume, s.pid, { kind: s.kind, choiceId: sourceIdOf(s) }, to, amount)
+    }
+    return soulFor(ctx, resume, s.pid, s.inst!, to, amount)
 }
 
 // 対話の再入で選ばれた取り元が「床・空で取り尽くしている」か。取り尽くした取り元からは
 // 何を選んでも0個しか取れないので、回数を消費せず除外して続ける（#857）。全止めの保護で
 // 止められた場合は取り尽くしていないので、従来どおり選んだ分を消費する
 function sourceExhausted(ctx: ActionCtx, c: RemoveSource, leaveAtLeast: number | undefined, to: Dest): boolean {
-    const { state } = ctx
-    const player = state.players[c.pid]
-    if (c.kind === "reserve") return normalReserveOf(player) <= 0
-    if (c.kind === "trash") return normalTrashOf(player) <= 0
-    if (c.kind === "nexus") return normalCoresOn(player, c.inst!) <= 0
-    return spreadSpiritRemovable(ctx, c.pid, c.inst!, leaveAtLeast, to) < 1
+    return spreadSourceRemovable(ctx, c, leaveAtLeast, to) < 1
 }
 
 function spreadCandidatesFor(
@@ -761,12 +862,12 @@ function spreadCandidatesFor(
             }
             if ((zone === "nexus" || zone === "field") && nexusIsRemoveCoresCandidate(filter)) {
                 for (const n of player.field.nexuses) {
-                    if (normalCoresOn(player, n) <= 0) continue
+                    if (removableCoresAt(state, pid, { kind: "instance", inst: n }, to) <= 0) continue
                     if (!matchesTarget(state, pid, n, filter, self?.instanceId)) continue
                     out.push({ pid, kind: "nexus", inst: n })
                 }
-            } else if (zone === "reserve" && normalReserveOf(player) > 0) out.push({ pid, kind: "reserve" })
-            else if (zone === "trash" && normalTrashOf(player) > 0) out.push({ pid, kind: "trash" })
+            } else if (zone === "reserve" && removableCoresAt(state, pid, { kind: "reserve" }, to) > 0) out.push({ pid, kind: "reserve" })
+            else if (zone === "trash" && removableCoresAt(state, pid, { kind: "trash" }, to) > 0) out.push({ pid, kind: "trash" })
         }
     }
     return out
@@ -774,29 +875,15 @@ function spreadCandidatesFor(
 
 // 選ばれた1つから1個だけ移す。実際に取れた数（0/1）を返す
 function takeOneFromSource(ctx: ActionCtx, s: RemoveSource, to: Dest, includeSoul = false, floorPayAnswer: boolean | undefined = undefined, vanishPayAnswer: number | undefined = undefined, byKagemushaEffect?: boolean): number {
-    const { state, owner, srcType } = ctx
+    const { state } = ctx
     const player = state.players[s.pid]
-    // 案B-inside: [ソウルコア]は明示的な指定でだけ動く。ここでは通常コアだけ移す
-    if (s.kind === "reserve") {
-        if (normalReserveOf(player) <= 0) return 0
-        player.reserve -= 1
-        depositTo(state, s.pid, to, 1, "リザーブ")
-        return 1
-    }
-    if (s.kind === "trash") {
-        if (normalTrashOf(player) <= 0) return 0
-        if (s.pid === owner && (to === "reserve" || to === "life") && takeCoreGainAllowance(state, owner, srcType, "trash", to, 1) <= 0) return 0
-        player.trashCores -= 1
-        depositTo(state, s.pid, to, 1, "トラッシュ")
-        return 1
+    if (s.kind === "reserve" || s.kind === "trash") {
+        return takeFromZone(ctx, s.pid, s.kind, 1, to, includeSoul)
     }
     if (s.kind === "nexus") {
         const nx = player.field.nexuses.find((n) => n.instanceId === s.inst!.instanceId)
-        if (!nx || normalCoresOn(player, nx) <= 0) return 0
-        nx.cores -= 1
-        depositTo(state, s.pid, to, 1, `${getCard(nx.cardId).name}（ネクサス）`)
-        checkNexusDeplete(state, s.pid, nx, owner)
-        return 1
+        if (!nx) return 0
+        return takeFromNexus(ctx, s.pid, nx, 1, to, includeSoul)
     }
     const sp = findBattler(player, s.inst!.instanceId)
     if (!sp) return 0
@@ -847,13 +934,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     const totalWanted = count === "all" ? Number.POSITIVE_INFINITY : (count as number)
 
     if (action.declareBeforeRedirect === true) {
-        const removableOf = (c: RemoveSource): number => {
-            const player = state.players[c.pid]
-            if (c.kind === "reserve") return normalReserveOf(player)
-            if (c.kind === "trash") return normalTrashOf(player)
-            if (c.kind === "nexus") return normalCoresOn(player, c.inst!)
-            return Math.max(spreadSpiritRemovable(ctx, c.pid, c.inst!, action.leaveAtLeast, to), 0)
-        }
+        const removableOf = (c: RemoveSource): number => spreadSourceRemovable(ctx, c, action.leaveAtLeast, to)
         resolveDeclaredSpread(ctx, action, {
             pids,
             drainPid,
@@ -868,11 +949,12 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             sourceIdOf,
             pickAutoSource: (cands, h) => pickAutoSource(state, cands, h),
             continueWith: (a) => continueWith(ctx, a),
-            depositTo: (pid, d, amount, label) => depositTo(state, pid, d, amount, label),
+            takeFromZone: (pid, kind, amount, d, includeSoul) => takeFromZone(ctx, pid, kind, amount, d, includeSoul),
             applyToIndividual: (pid, inst, amount, d, includeSoul, floorPay, vanishPay) => applyToIndividual(ctx, pid, inst, amount, d, includeSoul, floorPay, vanishPay),
             floorPayFor: (resume, pid, inst, amount) => floorPayFor(ctx, resume, pid, inst, amount),
             vanishPayFor: (resume, pid, inst, amount) => vanishPayFor(ctx, resume, pid, inst, amount),
             soulFor: (resume, pid, inst, d, amount) => soulFor(ctx, resume, pid, inst, d, amount),
+            soulForZone: (resume, pid, kind, choiceId, d, amount) => soulForSource(ctx, resume, pid, { kind, choiceId }, d, amount),
             takesNexus: takesNexusCandidates(from, filter),
         })
         return
@@ -918,13 +1000,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             // 全止めの保護は取り除ける数に数える（候補に残して取り除く時点で止め、選んだ分を
             // 消費する #857 の扱いは変えない）。分散の体数上限があるときは、新しく選べる体は
             // 上限の残りぶんだけ数える
-            const removableOf = (c: RemoveSource): number => {
-                const player = state.players[c.pid]
-                if (c.kind === "reserve") return normalReserveOf(player)
-                if (c.kind === "trash") return normalTrashOf(player)
-                if (c.kind === "nexus") return normalCoresOn(player, c.inst!)
-                return Math.max(spreadSpiritRemovable(ctx, c.pid, c.inst!, action.leaveAtLeast, to), 0)
-            }
+            const removableOf = (c: RemoveSource): number => spreadSourceRemovable(ctx, c, action.leaveAtLeast, to)
             const nonSpiritTotal = candidates.filter((c) => c.kind !== "spirit").reduce((n, c) => n + removableOf(c), 0)
             const spiritRemovable = candidates
                 .filter((c) => c.kind === "spirit")
@@ -988,7 +1064,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         if (floorPay === "asked") return
         const vanishPay = picked.kind === "spirit" && floorPay !== true ? vanishPayFor(ctx, resumeAction, picked.pid, picked.inst!, 1) : undefined
         if (vanishPay === "asked") return
-        const soul = picked.kind === "spirit" ? soulFor(ctx, resumeAction, picked.pid, picked.inst!, to, 1) : false
+        const soul = soulForRemoveSource(ctx, resumeAction, picked, to, 1)
         if (soul === "asked") return
         const taken = takeOneFromSource(ctx, picked, to, soul, floorPay === true, vanishPay, picked.inst?.instanceId === action.picked?.redirectedTo)
         notePicked(picked, taken)
@@ -999,6 +1075,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     // 対話の再入：選ばれた1つから1個取り、続きを解決する
     const reTarget = targetInstanceId ?? action.soulChoiceTarget ?? action.floorPayTarget ?? action.vanishPayTarget
     if (action.spreadRemaining !== undefined && reTarget !== undefined) {
+        const remaining = action.spreadRemaining
         const candidates = candidatesOf()
         const chosen = candidates.find((c) => sourceIdOf(c) === reTarget)
         let usedBodies = action.spreadBodiesUsed ?? []
@@ -1008,19 +1085,21 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             if (floorPay === "asked") return
             const vanishPay = chosen.kind === "spirit" && floorPay !== true ? vanishPayFor(ctx, action, chosen.pid, chosen.inst!, 1) : undefined
             if (vanishPay === "asked") return
-            const soul = chosen.kind === "spirit" ? soulFor(ctx, action, chosen.pid, chosen.inst!, to, 1) : false
+            const soul = soulForRemoveSource(ctx, action, chosen, to, 1)
             if (soul === "asked") return
             taken = takeOneFromSource(ctx, chosen, to, soul, floorPay === true, vanishPay, chosen.inst?.instanceId === action.picked?.redirectedTo)
             notePicked(chosen, taken)
             if (taken > 0 && chosen.kind === "spirit" && !usedBodies.includes(chosen.inst!.instanceId)) usedBodies = [...usedBodies, chosen.inst!.instanceId]
         }
+        const { soulChoiceTarget: _s, floorPayTarget: _f, vanishPayTarget: _v, ...cleanAction } = action
+        action = cleanAction
         // 取れたときだけ残り回数を減らす。0個しか取れなかった場合、取り元が床・空で取り尽くして
         // いたなら回数を消費せず除外して同じ残り回数で続ける（#857。候補が尽きれば step 側で終わる）。
         // 全止めの保護で止められた場合は、従来どおり選んだ分を消費する
-        if (taken > 0) step(action.spreadRemaining - 1, action.excludeIds ?? [], usedBodies)
+        if (taken > 0) step(remaining - 1, action.excludeIds ?? [], usedBodies)
         else if (chosen && sourceExhausted(ctx, chosen, action.leaveAtLeast, to)) {
-            step(action.spreadRemaining, [...(action.excludeIds ?? []), sourceIdOf(chosen)], usedBodies)
-        } else step(action.spreadRemaining - 1, action.excludeIds ?? [], usedBodies)
+            step(remaining, [...(action.excludeIds ?? []), sourceIdOf(chosen)], usedBodies)
+        } else step(remaining - 1, action.excludeIds ?? [], usedBodies)
         return
     }
     step(totalWanted, action.excludeIds ?? [], action.spreadBodiesUsed ?? [])

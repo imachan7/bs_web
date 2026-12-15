@@ -28,6 +28,7 @@ import {
     instCostWithoutBraves,
     instanceHasSoulCore,
     instanceSymbolCount,
+    removableCoresAt,
     isExhaustImmuneOnBoard,
     matchesTarget,
     refreshBlockedByRule,
@@ -440,22 +441,21 @@ function matchingOpponentTargets(
         case "removeCores": {
             const fromList = Array.isArray(x.from) ? (x.from as string[]) : ["spirit"]
             const minLeft = typeof x.leaveAtLeast === "number" ? x.leaveAtLeast : 0
-            const hasRemovableNormalCore = (t: CardInstance): boolean => {
-                const normalCores = Math.max(0, t.cores - (instanceHasSoulCore(view, t) ? 1 : 0))
-                return normalCores > 0 && t.cores > minLeft
-            }
+            const to = (x.to ?? "reserve") as "reserve" | "trash" | "void" | "life"
+            const hasRemovableCore = (t: CardInstance): boolean =>
+                removableCoresAt(view, opp, { kind: "instance", inst: t }, to) > 0 && t.cores > minLeft
             const out: CardInstance[] = []
             if (fromList.includes("spirit") || fromList.includes("field")) {
                 out.push(
                     ...pickFrom(
                         fieldCandidates(theirs, filterOf(x.filter)),
                         "coreRemove",
-                        (s) => hasRemovableNormalCore(s) && matchesFilterSafe(view, me, opp, s, x.filter, meta.sourceInst),
+                        (s) => hasRemovableCore(s) && matchesFilterSafe(view, me, opp, s, x.filter, meta.sourceInst),
                     ),
                 )
             }
             if (fromList.includes("nexus") || fromList.includes("field")) {
-                out.push(...pickFrom(theirs.field.nexuses, "coreRemove", hasRemovableNormalCore))
+                out.push(...pickFrom(theirs.field.nexuses, "coreRemove", hasRemovableCore))
             }
             return out
         }

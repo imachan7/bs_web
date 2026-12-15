@@ -9,7 +9,7 @@
 // 連投で、途中で別の選択（ソウルコア・床の確認など）が割り込んだら止まり、spread の選択に戻ったら再開する。
 // 予定していた取り元が候補から外れていたら自動送信は止まる（残りの予定は残し、手直しさせる）
 import type { GameAction, GameView, PendingChoice, PlayerId } from "../../../server/src/type"
-import { battlers } from "../../../shared/rules"
+import { battlers, removableCoresAt } from "../../../shared/rules"
 import { master, type UiState } from "../renderer"
 
 export type CoreSpreadPlan = NonNullable<UiState["coreSpreadPlan"]>
@@ -41,21 +41,19 @@ export function spreadDoneCount(pc: PendingChoice, plan: CoreSpreadPlan | null):
     return picked + spreadPlanTotal(plan)
 }
 
-// 取り元の表示名と、いま載っているコア数。ゾーンは[ソウルコア]を除いた通常コアの数
-// （spread で取り除けるのは通常コアだけ。サーバー側の normalReserveOf／normalTrashOf と同じ数え方）
+// 取り元の表示名と、いま取り除けるコア数。行き先に応じた[ソウルコア]の扱いは共有ヘルパー removableCoresAt に揃える
 export function spreadSourceInfo(
     view: GameView,
     id: string,
+    to: "reserve" | "trash" | "void" | "life" = "reserve",
 ): { label: string; have: number } | null {
     const zone = /^__(reserve|trash)__(p[12])$/.exec(id)
     if (zone) {
         const kind = zone[1] as "reserve" | "trash"
         const pid = zone[2] as PlayerId
-        const p = view.players[pid]
-        const soul = p.soulCore?.zone === kind ? 1 : 0
         return {
             label: `${pid === view.you ? "" : "相手の"}${kind === "reserve" ? "リザーブ" : "トラッシュ"}`,
-            have: (kind === "reserve" ? p.reserve : p.trashCores) - soul,
+            have: removableCoresAt(view, pid, { kind }, to),
         }
     }
     for (const pid of ["p1", "p2"] as const) {
@@ -63,12 +61,12 @@ export function spreadSourceInfo(
         const bi = battlers(p).findIndex((s) => s.instanceId === id)
         if (bi >= 0) {
             const inst = battlers(p)[bi]!
-            return { label: master(inst.cardId).name, have: inst.cores }
+            return { label: master(inst.cardId).name, have: removableCoresAt(view, pid, { kind: "instance", inst }, to) }
         }
         const ni = p.field.nexuses.findIndex((n) => n.instanceId === id)
         if (ni >= 0) {
             const nx = p.field.nexuses[ni]!
-            return { label: `${master(nx.cardId).name}（ネクサス）`, have: nx.cores }
+            return { label: `${master(nx.cardId).name}（ネクサス）`, have: removableCoresAt(view, pid, { kind: "instance", inst: nx }, to) }
         }
     }
     return null
@@ -101,7 +99,7 @@ export function stepSpreadPlan(view: GameView, pc: PendingChoice, plan: CoreSpre
     if (nextCount < 0) return cur
     const cap = spreadCapOf(pc, id)
     if (cap && nextCount > cap.max) return cur
-    const info = spreadSourceInfo(view, id)
+    const info = spreadSourceInfo(view, id, s.to)
     if (info && nextCount > Math.max(info.have - pickedOf(pc, id), 0)) return cur
     const counts = { ...cur.counts, [id]: nextCount }
     if (s.remaining !== null && Object.values(counts).reduce((a, b) => a + b, 0) > s.remaining) return cur
@@ -217,7 +215,7 @@ export function renderCoreSpreadDock(view: GameView, pc: PendingChoice, ui: UiSt
         const ids = [...pc.candidates]
         for (const p of s.picked) if (!ids.includes(p.id)) ids.push(p.id)
         for (const id of ids) {
-            const info = spreadSourceInfo(view, id)
+            const info = spreadSourceInfo(view, id, s.to)
             if (!info) continue
             const picked = pickedOf(pc, id)
             const planned = plan ? (plan.counts[id] ?? 0) : 0

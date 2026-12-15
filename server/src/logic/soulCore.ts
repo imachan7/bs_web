@@ -179,8 +179,12 @@ export function soulCoreLeavesField(player: PlayerState, inst: CardInstance, des
     if (soulCoreOnInstance(player, inst.instanceId)) moveSoulCore(player, { zone: dest }, inst)
 }
 
+export type SoulCoreRemovalTarget =
+    | { kind: "instance"; inst: CardInstance }
+    | { kind: "reserve" | "trash"; choiceId: string }
+
 // 段4（§1.3・2026-10-05 ユーザー確定「文言の有無にかかわらず一律に聞く」）:
-// 相手の効果で、[ソウルコア]が載った個体からリザーブ/トラッシュへコアを移すとき、
+// 相手の効果で、[ソウルコア]のある個体・リザーブ・トラッシュからリザーブ/トラッシュへコアを移すとき、
 // 持ち主に「ソウルコアを含めるか」を聞く。答えは効果アクションの再送（chosenOption）で戻る。
 // ボイド行きは選択なし（ソウルコアは行けないため）。非対話のデフォルトは含めない（通常コア優先）
 // 戻り値: true=含める / false=含めない / "asked"=聞いて中断した（呼び出し側はただちに抜けること）
@@ -188,28 +192,37 @@ export function soulCoreInclusionDecision(
     state: GameState,
     actorPid: PlayerId,
     targetPid: PlayerId,
-    inst: CardInstance,
+    target: SoulCoreRemovalTarget,
     dest: "reserve" | "trash",
     action: Extract<EffectAction, { type: "removeCores" }>,
     self: CardInstance | null,
     sourceName: string,
     chosenOption: string | undefined,
 ): boolean | "asked" {
-    // 再入: この個体についての答えが chosenOption で戻ってきている
-    if (action.soulChoiceTarget === inst.instanceId && chosenOption !== undefined) {
+    const targetKey = target.kind === "instance" ? target.inst.instanceId : target.choiceId
+    // 再入: この取り元についての答えが chosenOption で戻ってきている
+    if (action.soulChoiceTarget === targetKey && chosenOption !== undefined) {
         return chosenOption.includes("[ソウルコア]を含める")
     }
-    // 聞く条件: 効果の持ち主と対象の持ち主が違い、ソウルコアが載っていて、行き先がリザーブ/トラッシュ
+    // 聞く条件: 効果の持ち主と対象の持ち主が違い、ソウルコアがその場所にあり、行き先がリザーブ/トラッシュ
     if (targetPid === actorPid) return false
-    if (!soulCoreOnInstance(state.players[targetPid], inst.instanceId)) return false
+    const player = state.players[targetPid]
+    const hasSoul =
+        target.kind === "instance"
+            ? soulCoreOnInstance(player, target.inst.instanceId)
+            : target.kind === "reserve"
+              ? soulCoreInReserve(player)
+              : soulCoreInTrash(player)
+    if (!hasSoul) return false
     if (!state.interactiveTargets) return false // 非対話のデフォルトは含めない
+    const label = target.kind === "instance" ? getCard(target.inst.cardId).name : target.kind === "reserve" ? "リザーブ" : "トラッシュ"
     requestChoice(
         state,
         actorPid,
-        `${sourceName}：${getCard(inst.cardId).name}からコアを移す際、[ソウルコア]を含めますか？`,
+        `${sourceName}：${label}からコアを移す際、[ソウルコア]を含めますか？`,
         [],
         false,
-        { ...action, soulChoiceTarget: inst.instanceId },
+        { ...action, soulChoiceTarget: targetKey },
         self,
         "option",
         ["[ソウルコア]は残す", "[ソウルコア]を含める"],

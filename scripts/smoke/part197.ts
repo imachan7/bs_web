@@ -294,8 +294,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             }
             // eventTargetIsSelf（「このスピリットが〜したとき」）は主体が発生源自身でないと発火しない
             // action 内／condition の selfHasSoulCore（発生源にソウルコアが置かれている間〜。BS31-CP01-1）と、
-            // 発生源のソウルコアを払う moveSoulCore from:"self"（BS31-070-2）は発生源にソウルコアを置く
-            if (sourceInst && (JSON.stringify(entry["action"] ?? {}).includes('"selfHasSoulCore":true') || JSON.stringify(entry["condition"] ?? {}).includes('"selfHasSoulCore":true') || (JSON.stringify(entry["action"] ?? {}).includes('"type":"moveSoulCore"') && JSON.stringify(entry["action"] ?? {}).includes('"from":"self"')))) {
+            // 発生源のソウルコアを払う moveSoulCore from:"self"/"field"（BS31-070-2・BS34-015-1）は発生源にソウルコアを置く
+            if (sourceInst && (JSON.stringify(entry["action"] ?? {}).includes('"selfHasSoulCore":true') || JSON.stringify(entry["condition"] ?? {}).includes('"selfHasSoulCore":true') || (JSON.stringify(entry["action"] ?? {}).includes('"type":"moveSoulCore"') && (JSON.stringify(entry["action"] ?? {}).includes('"from":"self"') || JSON.stringify(entry["action"] ?? {}).includes('"from":"field"'))))) {
                 enableSoulCore(s)
                 s.players.p1.soulCore = { zone: "instance", instanceId: sourceInst.instanceId }
                 sourceInst.soulCoreOn = true
