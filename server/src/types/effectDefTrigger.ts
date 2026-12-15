@@ -1,5 +1,5 @@
 // 効果の定義のうち、事象で起きる誘発（召喚時・ステップ・盤面の出来事・破壊時の復活など）
-import type { BurstEvent, CardPick, CardType, Color, EffectAction, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent } from "../type"
+import type { BurstEvent, CardPick, CardType, Color, EffectAction, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, TargetFilter, TriggerEvent } from "../type"
 
 // partnerFilter の maxBp だけ、ResolvedTargetFilter に無い "subjectBp"（イベント主体の実効BP以下）を書ける。
 // 主体はイベントごとに違う（ownSpiritBlocked＝ブロックされた側）ので、解決は fieldEventTriggers が主体を見て行う
@@ -69,9 +69,9 @@ export type EffectDefTrigger =
               | { opponentHandAtLeast: number } // 相手の手札枚数
               | { ownHandAtLeast: number } // 発火しないので確認も出ない
               | { bothFieldsHaveMinBpSpirit: number } // 両陣営のフィールドにそれぞれ実効BPがこの値以上のスピリットがいる
-              | { battleOpponentMatches: ResolvedTargetFilter } // いま成立しているバトルの、発生源がアタッカーならブロッカー・ブロッカーならアタッカーが絞り込みに合う（AuraCondition 側は発生源でなく持ち主から見た相手側で引く）
+              | { battleOpponentMatches: SelfRelativeBpFilter } // いま成立しているバトルの、発生源がアタッカーならブロッカー・ブロッカーならアタッカーが絞り込みに合う（AuraCondition 側は発生源でなく持ち主から見た相手側で引く）
               | { blockedByDirectedTarget: true } // onBlocked 限定。このブロックが指定アタックの指定先によるもの。単独でも battleOpponentMatches と組み合わせても効く（判定は条件の分岐の連なりより前で独立に行う。指定の事実は fireTrigger の引数で運ぶ）
-              | { blockedByDirectedTarget: true; battleOpponentMatches: ResolvedTargetFilter } // 同上＋バトル相手が絞り込みに合う（BS30-X01-2 後半）
+              | { blockedByDirectedTarget: true; battleOpponentMatches: SelfRelativeBpFilter } // 同上＋バトル相手が絞り込みに合う（BS30-X01-2 後半）
               | { requirePrevAttackerCombined: true } // ターン開始でリセット
               | { ownLifeAtMost: number } // 自分のライフ
               | { selfSummonedByFushi: true } // onSummon 限定

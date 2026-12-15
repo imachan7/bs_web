@@ -119,6 +119,14 @@ export interface ResolvedTargetFilter extends Omit<TargetFilter, "maxBp" | "minB
     instanceIn?: string[] // bofuExhausted/damagedOwnLife の解決先（内部専用）。指定時はinstanceIdがこの配列に含まれるものだけ一致
 }
 
+// normalizeFilter() を通らない条件（battleOpponentMatches 等）で maxBp/minBp/exactBp に "selfBp" を書ける形。
+// matchesTarget が selfInstanceId の実効BPへ解決する
+export type SelfRelativeBpFilter = Omit<ResolvedTargetFilter, "maxBp" | "minBp" | "exactBp"> & {
+    maxBp?: number | "selfBp"
+    minBp?: number | "selfBp"
+    exactBp?: number | "selfBp"
+}
+
  // self の【暴風】の指定数（ブレイヴ合流・ボーナスは見ない）
 
 // 誘発イベント（data.md 5.1 のイベント層）。

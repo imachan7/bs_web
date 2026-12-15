@@ -14,6 +14,7 @@ import type {
     FamilyFilter,
     LevelDef,
     PlayerId,
+    ResolvedTargetFilter,
 } from "../../server/src/type"
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
@@ -387,7 +388,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
         return board.players[pid].field.spirits.filter((s) => !isWaiting(s) && s.instanceId !== excludedId).length >= action.count
     }
     if (action.type !== "destroy" || action.nexus !== undefined || action.side === "own" || action.anySide || action.all || action.countCounter || action.countPerOpponentTrashMagicColors) return true
-    const filter = { ...(action.filter ?? {}) } as unknown as NonNullable<Parameters<typeof matchesTarget>[3]>
+    const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
     if ([filter.maxBp, filter.minBp, filter.exactBp].some((v) => typeof v === "string")) return true
     // ソウルコアの置き先のBP以下（BS32-062-2）は置いた後の盤面で決まる。組の判定はサーバーの pay が行う
     if (filter.maxBpOfPaidDestination || filter.paidDestination || filter.maxBpOfInstance !== undefined) return true

@@ -5,6 +5,7 @@ import type {
     CardInstance,
     PlayerId,
     ResolvedTargetFilter,
+    SelfRelativeBpFilter,
 } from "../../server/src/type"
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
@@ -25,7 +26,7 @@ import { instanceSymbolCount } from "./symbols"
 // 判定していたため、新しい軸が必要になるたびにアクションごとの後付けフィールドが増えていた。
 // 以後は軸をここへ足せば、filter を受け取る全アクションが自動的にその軸を扱える。
 //
-// 注意: BP の self 相対指定（"selfBp"）は normalizeFilter が数値へ解決済みである前提。
+// 注意: BP の self 相対指定（"selfBp"）は selfInstanceId の個体の実効BPへここで解決する（場に無ければ不一致）。
 // 装甲・免疫・untargetable の判定はここには含まない（対象の「絞り込み」ではなく
 // 「そもそも対象に取れるか」の判定であり、pickEnemyCandidates 側の責務）
 // kinds の省略時は spirit だけ。判定は置き場でなくカードの種別で行う（ネクサスなどスピリット以外は spirit の側に入る）
@@ -64,14 +65,23 @@ export function matchesTarget(
     board: Board,
     ownerPid: PlayerId,
     inst: CardInstance,
-    filter: ResolvedTargetFilter | undefined,
+    filter: ResolvedTargetFilter | SelfRelativeBpFilter | undefined,
     selfInstanceId?: string,
 ): boolean {
     if (!filter) return true
     if (!filterKinds(filter, ownerPid).includes(card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit")) return false
-    if (filter.maxBp !== undefined && effectiveBp(board, ownerPid, inst) > filter.maxBp && !(filter.orMinBp !== undefined && effectiveBp(board, ownerPid, inst) >= filter.orMinBp)) return false
-    if (filter.minBp !== undefined && effectiveBp(board, ownerPid, inst) < filter.minBp) return false
-    if (filter.exactBp !== undefined && effectiveBp(board, ownerPid, inst) !== filter.exactBp) return false
+    if (filter.maxBp !== undefined) {
+        const limit = resolveBpBound(board, filter.maxBp, selfInstanceId)
+        if (limit === undefined || (effectiveBp(board, ownerPid, inst) > limit && !(filter.orMinBp !== undefined && effectiveBp(board, ownerPid, inst) >= filter.orMinBp))) return false
+    }
+    if (filter.minBp !== undefined) {
+        const limit = resolveBpBound(board, filter.minBp, selfInstanceId)
+        if (limit === undefined || effectiveBp(board, ownerPid, inst) < limit) return false
+    }
+    if (filter.exactBp !== undefined) {
+        const limit = resolveBpBound(board, filter.exactBp, selfInstanceId)
+        if (limit === undefined || effectiveBp(board, ownerPid, inst) !== limit) return false
+    }
     if (filter.color !== undefined && !(Array.isArray(filter.color) ? filter.color : [filter.color]).some((c) => instColors(inst).includes(c))) return false
     if (filter.colorExclude !== undefined && instColors(inst).includes(filter.colorExclude)) return false
     if (filter.onlyColor !== undefined && !(instColors(inst).length === 1 && instColors(inst)[0] === filter.onlyColor)) return false
@@ -225,6 +235,13 @@ export function matchesTarget(
     if (filter.instanceIn !== undefined && !filter.instanceIn.includes(inst.instanceId)) return false
     if (filter.instanceIds !== undefined && !filter.instanceIds.includes(inst.instanceId)) return false
     return true
+}
+
+function resolveBpBound(board: Board, bound: number | "selfBp", selfInstanceId: string | undefined): number | undefined {
+    if (typeof bound === "number") return bound
+    if (bound !== "selfBp" || selfInstanceId === undefined) return undefined
+    const self = findOnBoardWithPid(board, selfInstanceId)
+    return self === undefined ? undefined : effectiveBp(board, self.pid, self.inst)
 }
 
 // 場の個体と持ち主を同時に引く（self 相対の比較で、self 側の持ち主のBPが要る軸のため）

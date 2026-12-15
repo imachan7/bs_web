@@ -41,7 +41,7 @@ import { countCards } from "./countCards"
 import { ULTIMATE_SUBJECT_EVENTS } from "../../server/src/logic/fieldEventTriggers"
 import { loadAllCards } from "../../data/loadCards"
 import { KEYWORDS } from "../../shared/rules"
-import type { CardData, DestroyContext, EffectDef, FieldEvent, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent } from "../../server/src/type"
+import type { CardData, DestroyContext, EffectDef, FieldEvent, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, TargetFilter, TriggerEvent } from "../../server/src/type"
 
 export const CARDS = loadAllCards() as unknown as CardData[]
 const PHASES: Phase[] = ["start", "core", "draw", "refresh", "main", "attack", "end"]
@@ -498,7 +498,7 @@ function ensureSpareBrave(s: GameState, host: ReturnType<typeof createInstance>)
 function ensureMatchingUnit(
     s: GameState,
     pid: PlayerId,
-    filter: ResolvedTargetFilter,
+    filter: ResolvedTargetFilter | SelfRelativeBpFilter,
     defaultKinds: ("spirit" | "ultimate")[],
     selfId: string | undefined,
 ): void {
@@ -1484,7 +1484,7 @@ function fireTriggeredEvent(
     let needsSoulCore = false
     let needsFirstAttack = false
     let needsSelfRested = false
-    let oppFilter: ResolvedTargetFilter | undefined
+    let oppFilter: ResolvedTargetFilter | SelfRelativeBpFilter | undefined
     for (const e of entries) {
         if (e.phaseTurn) phases.add(e.phaseTurn.phase)
         if (e.heading === "block" && ev !== "onBlock") needsBlockerRole = true
