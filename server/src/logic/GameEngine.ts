@@ -1175,9 +1175,9 @@ function doSwapSoulCore(
     const error = validateSwapSoulCore(state, pid, fromInstanceId, toInstanceId)
     if (error) return error
     const player = state.players[pid]
-    const from = findSpirit(player, fromInstanceId) ?? findNexus(player, fromInstanceId)
-    const to = findSpirit(player, toInstanceId) ?? findNexus(player, toInstanceId)
-    if (!from || !to) return "自分のスピリット/ネクサスが見つかりません"
+    const from = findBattler(player, fromInstanceId) ?? findNexus(player, fromInstanceId)
+    const to = findBattler(player, toInstanceId) ?? findNexus(player, toInstanceId)
+    if (!from || !to) return "自分のスピリット/アルティメット/ネクサスが見つかりません"
     to.cores -= 1
     from.cores += 1
     moveSoulCore(player, { zone: "instance", instanceId: toInstanceId }, from)

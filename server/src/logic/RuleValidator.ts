@@ -498,9 +498,9 @@ export function validateSwapSoulCore(state: GameState, pid: PlayerId, fromInstan
     }
     const player = state.players[pid]
     if (fromInstanceId === toInstanceId) return "同じ個体同士では交換できません"
-    const from = findSpirit(player, fromInstanceId) ?? findNexus(player, fromInstanceId)
-    const to = findSpirit(player, toInstanceId) ?? findNexus(player, toInstanceId)
-    if (!from || !to) return "自分のスピリット/ネクサスが見つかりません"
+    const from = findBattler(player, fromInstanceId) ?? findNexus(player, fromInstanceId)
+    const to = findBattler(player, toInstanceId) ?? findNexus(player, toInstanceId)
+    if (!from || !to) return "自分のスピリット/アルティメット/ネクサスが見つかりません"
     if (!soulCoreOnInstance(player, fromInstanceId)) return "[ソウルコア]が載った個体を選んでください"
     if (to.cores - (soulCoreOnInstance(player, toInstanceId) ? 1 : 0) < 1) return "通常コア1個以上が置かれた個体と交換できます"
     // 「コアを取り除けない」は、プレイヤーの操作でも取り除けない。交換にも効く
