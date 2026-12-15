@@ -1,7 +1,8 @@
-// smoke パート1442（#1281：「ランダム対戦する」の候補絞り込みと押下時抽選）
-// 画面側（ボタン2つ・デッキ名表示・編バッジなし）は ui-gallery の aiDeckRandomEra 場面で固定する
+// smoke パート1442（#1281：「ランダム対戦する」の候補絞り込みと押下時抽選／#1285：範囲の細かい指定）
+// 画面側（ボタン2つ・デッキ名表示・編バッジなし）は ui-gallery の aiDeckRandomEra 場面で、
+// 範囲指定（トグル・候補選択・候補件数）は aiDeckRandomScope 場面で固定する
 import { assert } from "./helpers"
-import { decksInEraRange, pickRandomDeck } from "../../public/src/deckEra"
+import { decksInEraRange, pickRandomDeck, randomCandidates, type RandomScopeSettings } from "../../public/src/deckEra"
 
 console.log("=== ランダム対戦の候補は範囲内だけ ===")
 {
@@ -32,6 +33,34 @@ console.log("=== 押したその場の抽選は範囲内から引く ===")
         assert(picked?.value === "b" || picked?.value === "c", `星座編のみから引く（rand=${r}）`)
     }
     assert(pickRandomDeck(decksInEraRange(decks, { kind: "only", eraIndex: 5 }), { kind: "all" }, "") === null, "候補0件は引けない（null。開始せず表示する）")
+}
+
+console.log("=== 選択したデッキだけを相手にする（#1285） ===")
+{
+    const decks = [
+        { value: "custom:自作A", eraIndex: 1 },
+        { value: "custom:自作B", eraIndex: 4 },
+        { value: "sd02", eraIndex: 0 },
+        { value: "sd29", eraIndex: 5 },
+        { value: "sj13_robo", eraIndex: 3 },
+    ]
+    const off: RandomScopeSettings = { selectedOnly: false, selectedValues: ["sd29"] }
+    const values = (scope: RandomScopeSettings, range: Parameters<typeof randomCandidates>[1] = { kind: "all" }) =>
+        randomCandidates(decks, range, scope).map((d) => d.value).join(",")
+
+    // トグルOFFは今までどおり編範囲が候補（選択集合は効かない）
+    assert(values(off) === "custom:自作A,custom:自作B,sd02,sd29,sj13_robo", "トグルOFF・全区分は全候補")
+    assert(values(off, { kind: "upTo", eraIndex: 1 }) === "custom:自作A,sd02", "トグルOFFは編範囲で絞る")
+    // トグルONは選択集合だけが候補。編範囲とは別（構築済み・ネタデッキも環境と無関係に選べる）
+    const on: RandomScopeSettings = { selectedOnly: true, selectedValues: ["sd29", "custom:自作A"] }
+    assert(values(on, { kind: "only", eraIndex: 0 }) === "custom:自作A,sd29", "選択デッキだけは編範囲に関係なく選択集合")
+    assert(values({ ...on, selectedValues: [] }) === "", "未選択のまま選択デッキだけは候補0件")
+    assert(values({ ...on, selectedValues: ["消えたデッキ"] }) === "", "存在しない選択は候補に入らない")
+    // 選択集合からの抽選も集合内だけを引く
+    for (const r of [0, 0.49, 0.5, 0.99]) {
+        const picked = pickRandomDeck(randomCandidates(decks, { kind: "all" }, on), { kind: "all" }, "", () => r)
+        assert(picked?.value === "custom:自作A" || picked?.value === "sd29", `選択集合から引く（rand=${r}）`)
+    }
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1442）")

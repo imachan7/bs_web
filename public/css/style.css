@@ -3950,7 +3950,29 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
     text-overflow: ellipsis;
 }
 .ai-deck-field select:focus { outline: none; border-color: var(--accent); }
-.ai-deck-random { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ai-deck-random { display: flex; flex-direction: column; gap: 8px; }
+.ai-random-row { display: flex; align-items: center; gap: 8px; }
+/* ランダム対戦の範囲指定（#1285）：選択デッキだけのトグル（既存のスタートデッキ表示トグルと同じ見た目）／候補件数 */
+.ai-random-scope { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; font-size: 13px; }
+.ai-random-scope .starter-toggle { white-space: nowrap; }
+.ai-deck-random-count { margin-left: auto; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.ai-deck-random select:disabled { opacity: 0.45; }
+#ai-random-pick-btn { padding: 5px 10px; font-size: 12px; }
+/* 候補デッキ選択モーダルで選択中のケースに付く印 */
+.deck-case { position: relative; }
+.deck-case-check {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 2;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    pointer-events: none;
+}
 .ai-deck-random select {
     flex: 1 1 0;
     min-width: 0;
