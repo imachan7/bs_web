@@ -300,6 +300,7 @@ export type EffectDefTrigger =
           destroyedByOwnEffect?: { sourceType?: CardType; sourceTypes?: CardType[]; sourceFamily?: string | string[]; sourceKeyword?: Keyword } // opponentSpiritDestroyed／opponentSpiritVanished 限定。バトルは含まない。sourceType／sourceTypes 省略＝種別を問わない「自分の効果で」（破壊は eventInfo.byOwnEffect の印、消滅は causeType の有無で判定する。BS29-X08）。sourceFamily＝発生源の今の系統（配列＝OR。破壊では付与・合体込み）。sourceKeyword＝発生源のスピリットがその場で持つキーワード（【強化】など。Lv・合体条件は spiritHasKeyword が見る）
           destroyedByOwn?: true // opponentSpiritDestroyed 限定。自分のスピリット/アルティメットとのバトル、または自分の効果による破壊だけ（相手自身の効果・コスト・消滅は除く）
           killerFilter?: ResolvedTargetFilter // opponentSpiritDestroyed 限定。破壊した自分の個体（バトル＝battleOpponent、効果＝sourceInstanceId）を matchesTarget で絞る（消滅は除く。F3）
+          killerIsSelf?: true // opponentSpiritDestroyed 限定。破壊した自分の個体が発生源個体そのもの（合体中はホスト・合体中ブレイヴのいずれか）のときだけ（消滅は除く。BS34-CP07-3）
           destroyedMaxBp?: number // opponentSpiritDestroyed 限定。破壊直前の実効BP
           byBattleOnly?: true // ownSpiritDestroyed 限定
           attackerOnly?: true // ownSpiritDestroyed 限定

@@ -124,8 +124,10 @@ export type EffectDefCost =
           beforeReduction?: true // 指定時、この加算は軽減の前に総コストへ足す
           colorFilter?: Color // 対象カードの色（省略時は色不問。両陣営に効く）
           colorExclude?: Color // この色を含むカードは対象外（多色でも含むなら除外）
+          familyFilter?: FamilyFilter // 対象カードが持つ系統（配列＝OR。置換の枝と同じ判定）
           cardType?: CardType // 対象カードの種別
           cardTypes?: CardType[] // cardType の複数版（どれかに一致）。Q4338：コストは印刷のコストで見る
+          scope?: "self" // 指定時は「手札にあるこのカード自身」の効果（置換の枝と同じ）
           asSurcharge?: true // 余分のコストとして扱う：軽減の後に足し、「コストを支払わずに」の召喚でも払う（COST_MODEL §11。summonSurcharge が読む）
           effectSummonOnly?: true // 効果による召喚だけ（通常召喚には掛からない）
           fromHandOnly?: true // 「手札にある」カードだけ（トラッシュ・デッキから使うカードには効かない。BS31-059-2）

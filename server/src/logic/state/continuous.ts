@@ -1029,6 +1029,13 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 // 欄が無い既存データは素通りする
                 const applyLevelAs = (subject: CardInstance, subjectPid: PlayerId): boolean => {
                     if (effect.subjectFilter !== undefined && !matchesTarget(state, subjectPid, subject, effect.subjectFilter, source.instanceId)) return false
+                    if (effect.subjectCondition !== undefined) {
+                        if ("ownSpiritSameColorWithFamily" in effect.subjectCondition) {
+                            const colors = instColors(subject)
+                            const family = effect.subjectCondition.ownSpiritSameColorWithFamily
+                            if (colors.length === 0 || !player.field.spirits.some((s) => matchesFamilyFilter(state, pid, s, family) && colors.some((c) => instHasColor(s, c)))) return false
+                        }
+                    }
                     noteCoverage(effect, "levelAs")
                     setLevelAs(subject, resolveTreatAs(effect.treatAs, subject))
                     return true
