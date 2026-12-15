@@ -25,6 +25,7 @@ import {
     instColors,
     instHasColor,
     instHasCost,
+    instanceSymbolColors,
     colorlessWhenAttacking,
     instEffectsSuppressed,
     instIsVanilla,
@@ -293,6 +294,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.levelAsContinuous
             delete inst.bpAsContinuous
             delete inst.bpEqualizeContinuous
+            delete inst.bpFixedContinuous
             delete inst.levelAsEffectsOnly
             delete inst.levelCostBonusContinuous
             delete inst.levelCostBonusFromOpponentContinuous
@@ -396,9 +398,11 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     // 対象ごとに異なりうるため、発生源でなく対象カードのlevelsを参照する）。
     // "coresScaled" はコア数で換算する（1個→Lv1、2個→Lv2、3個以上→"max"と同じ。サファイアの城壁）
     const resolveTreatAs = (
-        treatAs: number | "max" | "coresScaled" | { plus: number },
+        treatAs: number | "max" | "coresScaled" | { plus: number } | "source",
         inst: CardInstance,
+        source: CardInstance,
     ): number => {
+        if (treatAs === "source") return currentLevel(source).level
         const maxLevel = () => getCard(inst.cardId).levels.reduce((max, lv) => Math.max(max, lv.level), 0)
         if (treatAs === "max") return maxLevel()
         if (treatAs === "coresScaled") {
@@ -860,6 +864,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     continue
                 }
                 if (effect.kind === "symbolFix") {
+                    if (effect.copyFromSource) continue
                     // 持ち主の対象スピリット（familyFilter一致）のシンボルを、そのスピリット元々の
                     // シンボル1色目でcount個に固定する（継続。BS08海底に眠りし古代都市Lv2）
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
@@ -877,6 +882,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // target:"self" は発生源自身だけ（BS11-039 天使ティアエル）
                     const symbolFixTargets = effect.target === "self" ? [source] : player.field.spirits
                     for (const spirit of symbolFixTargets) {
+                        if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                         if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter) && !(effect.orKeyword && spiritHasKeywordOrLabel(state, pid, spirit, effect.orKeyword))) continue
                         if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
                         if (effect.minCores !== undefined && spirit.cores < effect.minCores) continue
@@ -885,7 +891,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         const baseColor = effect.color ?? onlyColors(getCard(spirit.cardId).symbol)[0]
                         if (!baseColor) continue
                         noteCoverage(effect, "symbolFix")
-                        const fixed = new Array<Color>(effect.count).fill(baseColor)
+                        const fixed = new Array<Color>(effect.count ?? 0).fill(baseColor)
                         // summonReductionOnly：召喚の軽減計算のあいだだけ使う置き場へ入れる。
                         // summonedPick（BS30-068-1）は刻印に一緒に持たせ、読み側が召喚中のカードと照合する
                         if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = { symbols: fixed, ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}) }
@@ -1024,6 +1030,8 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     } else if ("ownColorSymbolsAtLeast" in effect.condition) {
                         // 【連鎖：条件《青シンボル》】[青][青]：自分のフィールドの指定色のシンボルがN個以上の間だけ（BS25-X01-2）
                         if (!ownColorSymbolsMet(state, pid, source, effect, effect.condition.ownColorSymbolsAtLeast)) continue
+                    } else if ("selfHasSoulCore" in effect.condition) {
+                        // entryActive が判定済み
                     } else {
                         // 斬竜刀のガイ：自分か相手のどちらかのフィールドに指定色のスピリットがいる間有効
                         const color = effect.condition.anyFieldHasColorSpirit
@@ -1046,7 +1054,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         }
                     }
                     noteCoverage(effect, "levelAs")
-                    setLevelAs(subject, resolveTreatAs(effect.treatAs, subject))
+                    setLevelAs(subject, resolveTreatAs(effect.treatAs, subject, source))
                     return true
                 }
                 if (effect.target === "self") {
@@ -1071,6 +1079,8 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // 都度全消去→再構築（このファイル冒頭のコメント参照）なので、解決より後に召喚された
                     // スピリットにもこのターン中ずっと自然に効く（levelAs は個体への印ではなく走査のたびに再適用されるため）
                     for (const spirit of player.field.spirits) {
+                        if (effect.treatAs === "source" && spirit.instanceId === source.instanceId) continue
+                        if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                         // costMinFilter（BS11-047 海王神獣トライ・ポセイドス＝コスト7以上）
                         if (
                             effect.costMinFilter !== undefined &&
@@ -1205,6 +1215,35 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     noteCoverage(effect, "armorEffectiveGrant")
                     const granted = (spirit.armorColorsGranted ??= [])
                     for (const c of ownArmorColors) if (!granted.includes(c)) granted.push(c)
+                }
+            }
+        }
+    }
+    // symbolFix の copyFromSource（BS34-039-3）：symbolAddGrant 等がすべて載った後の発生源のシンボル構成を写す
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const player = state.players[pid]
+        for (const source of effectSources(state, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of getCard(source.cardId).effects) {
+                if (effect.kind !== "symbolFix" || !effect.copyFromSource) continue
+                if (!entryActive(state, pid, source, effect, level)) continue
+                if (effect.phaseTurn) {
+                    if (state.phase !== effect.phaseTurn.phase) continue
+                    if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
+                    if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
+                }
+                if (effect.condition && "ownBurstSet" in effect.condition && !player.burstSet) continue
+                const sourceSymbols = instanceSymbolColors(source)
+                const symbolFixTargets = effect.target === "self" ? [source] : player.field.spirits
+                for (const spirit of symbolFixTargets) {
+                    if (effect.target !== "self" && spirit.instanceId === source.instanceId) continue
+                    if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
+                    if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter) && !(effect.orKeyword && spiritHasKeywordOrLabel(state, pid, spirit, effect.orKeyword))) continue
+                    if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
+                    if (effect.minCores !== undefined && spirit.cores < effect.minCores) continue
+                    if (effect.minBp !== undefined && effectiveBp(state, pid, spirit) < effect.minBp) continue
+                    noteCoverage(effect, "symbolFix")
+                    spirit.symbolsOverrideContinuous = [...sourceSymbols]
                 }
             }
         }
@@ -1365,11 +1404,12 @@ function applyBpAsOverrides(state: GameState): void {
                     if (spirit.instanceId === source.instanceId) continue
                     if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
                     if (effect.nameContains) {
-                        const name = getCard(spirit.cardId).name
-                        if (!name.includes(effect.nameContains) || name === getCard(source.cardId).name) continue
+                        if (!cardNameContains(spirit, effect.nameContains)) continue
+                        if (!effect.includeSameName && getCard(spirit.cardId).name === getCard(source.cardId).name) continue
                     }
                     noteCoverage(effect, "bpEqualizeFamily")
-                    spirit.bpEqualizeContinuous = sourceBp
+                    if (effect.fixed) spirit.bpFixedContinuous = sourceBp
+                    else spirit.bpEqualizeContinuous = sourceBp
                 }
             }
         }

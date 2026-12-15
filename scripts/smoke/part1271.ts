@@ -71,7 +71,7 @@ console.log("=== 前提: カードの機械確認 ===")
     const mirefa1 = getCard(MIREFA).effects.find((e) => e.id === "BS28-043-e1")
     assert(mirefa1 !== undefined && mirefa1.kind === "fieldEvent" && mirefa1.event === "ownBurstDiscardedByOpponent", "043-1 は新しい出来事")
     const mirefa3 = getCard(MIREFA).effects.find((e) => e.id === "BS28-043-e3")
-    assert(mirefa3 !== undefined && mirefa3.kind === "symbolFix" && mirefa3.condition !== undefined && mirefa3.condition.ownBurstSet === true, "043-3 に ownBurstSet の条件がある")
+    assert(mirefa3 !== undefined && mirefa3.kind === "symbolFix" && mirefa3.condition !== undefined && "ownBurstSet" in mirefa3.condition && mirefa3.condition.ownBurstSet === true, "043-3 に ownBurstSet の条件がある")
     const orcus2 = getCard(ORCUS).effects.find((e) => e.id === "BS28-017-e2")
     assert(orcus2 !== undefined && orcus2.kind === "triggered" && orcus2.keyword === "dokuba", "017-2 は【毒刃】")
 }
