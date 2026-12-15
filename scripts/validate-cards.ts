@@ -15,6 +15,7 @@ import * as fs from "node:fs"
 import * as path from "node:path"
 import ACTION_HANDLERS from "../server/src/logic/actions/index"
 import { PAYABLE_TYPES } from "../server/src/logic/actions/pay"
+import { findSoulDrivePays } from "../server/src/logic/keywords/soulDrive"
 import { KEYWORDS, KEYWORD_GRANT_FORMS, TIMED_KEYWORD_GRANT_FORMS, auraConditionUnknownKeys } from "../shared/rules"
 import { magicConditionUnknownKeys } from "../shared/magicCondition"
 import { COLOR_LABELS } from "../data/constants"
@@ -1341,6 +1342,14 @@ function checkKeywordHeadings(c: CardData, add: (cardId: string, message: string
     }
     for (const tag of c.typeTags ?? []) {
         if (!headingTypes.includes(tag)) add(c.cardId, `typeTags の「${tag}」に対応する【タイプ：${tag}】が効果文に無い`)
+    }
+    for (const e of c.effects) {
+        if (e.kind === "triggered" && e.keyword === "soulDrive") {
+            const count = findSoulDrivePays(e.action).length
+            if (count !== 1) {
+                add(c.cardId, `${e.id} は keyword:"soulDrive" なのにソウルコア除外の pay が ${count} 個ある（ちょうど1つ必要）`)
+            }
+        }
     }
 }
 

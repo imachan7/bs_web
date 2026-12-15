@@ -198,6 +198,20 @@ export function unblockableReason(
             if (c.fromMaxBpSelf && effectiveBp(board, blockerPid, blockerInst) <= effectiveBp(board, attackerPid, attackerInst)) {
                 return "このスピリットはこの相手にブロックされません"
             }
+            if (c.exceptHighestBpSpirit) {
+                // Q22724・Q22726：相手のアルティメットは不可。疲労した最高BPスピリットも母数に含める
+                if (card(blockerInst.cardId).type === "ultimate") {
+                    return "このスピリットは最もBPの高い相手のスピリットにしかブロックされません"
+                }
+                const oppSpirits = board.players[blockerPid].field.spirits
+                if (oppSpirits.length === 0) {
+                    return "このスピリットは最もBPの高い相手のスピリットにしかブロックされません"
+                }
+                const maxBp = Math.max(...oppSpirits.map((s) => effectiveBp(board, blockerPid, s)))
+                if (effectiveBp(board, blockerPid, blockerInst) < maxBp) {
+                    return "このスピリットは最もBPの高い相手のスピリットにしかブロックされません"
+                }
+            }
         }
     }
     return null

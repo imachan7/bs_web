@@ -28,6 +28,7 @@ import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCo
 import { removeCoresAchievableCountForPay, removeCoresKyokaBonus } from "./removeCores"
 import { kyokaBonus } from "../keywords/kyoka"
 import { canLineUp } from "../keywords/myUnit"
+import { bindActivationLevel, fireSoulDrivesHasCandidate } from "../keywords/soulDrive"
 import { availableFromSource, isLegacyPlaceCores, gainTo, placeCoresPoolCandidates } from "./placeCores"
 import { gatherPayable } from "./placeCoresGather"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
@@ -88,7 +89,7 @@ export const PAYABLE_TYPES = [
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "treatAsUnblocked", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "endAttackStepAfterBattle", "destroyBrave", "activateBurstIgnoringCondition",
-    "remainOnFieldSelf", "revealOpen", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame",
+    "remainOnFieldSelf", "revealOpen", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -247,6 +248,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     settleDerived: () => true,
     // soulDriveActivated：ソウルドライブの発揮を伝える内部専用（pay が then の後ろに積む）
     soulDriveActivated: () => true,
+    // fireSoulDrives：発揮できる他のアルティメットが1体以上いなければ発動できない（Q19438・確定規則）
+    fireSoulDrives: (state, owner, _self, action) =>
+        action.type === "fireSoulDrives" && fireSoulDrivesHasCandidate(state, owner, action),
     // destroyBrave：side:"own" は発生源（self＝ホスト）に cardId のブレイヴが合体していれば支払える。
     // 相手側（省略形）はブレイヴを壊せる相手の合体スピリットがいるか
     destroyBrave: (state, owner, self, action) => {
@@ -1034,24 +1038,6 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
 // onceRevert：確認を断った／押したが不発のとき「ターンに1回」の消費を戻す先（2026-10-01 ユーザー確認）。消費した側（誘発の解決）が付ける
 // skipRevealOpenConfirmed：revealOpen をコストにする pay だけ confirmed を付けない。バースト発動の確認ではオープンを済ませたことにせず、
 // 解決時に「オープンするか」を聞く（BS28-034-1）。requestActivationConfirm 経由の再入では skip しない（confirmed を付けないと確認が無限に繰り返す）
-// 発揮時点のLv（selfLevel）を定数へ束縛する（Q19432：ソウルコア除外でLvが下がる前の値で解決する）
-function bindActivationLevel(action: EffectAction, level: number): EffectAction {
-    if (action.type === "removeCores" && action.countCounter === "selfLevel") {
-        return { ...action, countCounter: { const: level } }
-    }
-    if (action.type === "sequence") {
-        return { ...action, actions: action.actions.map((a) => bindActivationLevel(a, level)) }
-    }
-    if (action.type === "if") {
-        return {
-            ...action,
-            then: bindActivationLevel(action.then, level),
-            ...(action.else !== undefined ? { else: bindActivationLevel(action.else, level) } : {}),
-        }
-    }
-    return action
-}
-
 export function markPays(action: EffectAction, fields: { confirmed?: true; onceRevert?: { instanceId: string; effectId: string } }, skipRevealOpenConfirmed = false): EffectAction {
     const walk = (v: unknown): unknown => {
         if (Array.isArray(v)) return v.map(walk)
