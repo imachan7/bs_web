@@ -2651,7 +2651,7 @@ button:active {
     color: inherit;
 }
 .card.has-art > .card-overlay .stat-lv,
-.card.has-art > .card-overlay .stat-bp { display: block; }
+.card.has-art > .card-overlay .stat-bp { display: inline-block; vertical-align: middle; }
 .card.has-art > .card-overlay .stat-bp { font-size: 14px; }
 .card.has-art > .card-overlay .cores { color: var(--accent-hover); }
 /* 疲労で90度回すときは、この枠だけ逆回転して文字を正位置のままにする。
@@ -2732,7 +2732,7 @@ button:active {
     transform: rotate(180deg);
 }
 .spirit-zone .card.has-art.rested.heavy-rested > .card-overlay .stat-lv,
-.spirit-zone .card.has-art.rested.heavy-rested > .card-overlay .stat-bp { display: block; }
+.spirit-zone .card.has-art.rested.heavy-rested > .card-overlay .stat-bp { display: inline-block; vertical-align: middle; }
 
 /* ---- コストバッジを種別ごとの形にする（デッキビルダーと同じ形。deck.css から移植） ----
    スピリットは丸（既定）、ネクサスは六角形、ブレイヴは八角形、マジックは0度と45度のひし形を重ねる */
@@ -3877,28 +3877,58 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
 }
 
 
-/* ---- Lv表示の色（実カード画像のLvバッジ色に合わせる。#1277） ----
-   BS10-X01（Lv1青・Lv2橙・Lv3黄緑・Lv4紫）と BS28-X03（Lv3黄緑・Lv4紫・Lv5緑・Lv6濃紺）で確認。
-   文字が読めるよう、明るい色（Lv2・Lv3）は濃い文字にする */
+/* ---- Lv表示（公式カード画像のLvバッジ素材。#1287） ----
+   BS10-X01（Lv1〜4）と BS28-X03（Lv5・6）のカード画像からバッジ部分を切り出した素材
+   （public/imgs/lv/lvN.png、原寸33×21を3倍に拡大して保存）。ベタ塗り（#1277）はやめた。
+   テキスト「LvN」は要素に残し、色だけ透明にして読み上げ・文字列判定に使う */
+.lv-color-1 { --lv-img: url('/imgs/lv/lv1.png'); }
+.lv-color-2 { --lv-img: url('/imgs/lv/lv2.png'); }
+.lv-color-3 { --lv-img: url('/imgs/lv/lv3.png'); }
+.lv-color-4 { --lv-img: url('/imgs/lv/lv4.png'); }
+.lv-color-5 { --lv-img: url('/imgs/lv/lv5.png'); }
+.lv-color-6 { --lv-img: url('/imgs/lv/lv6.png'); }
 .stat-lv {
     display: inline-block;
-    padding: 0 6px;
-    border-radius: 3px;
+    width: 36px;
+    height: 23px;
+    padding: 0;
+    background-image: var(--lv-img);
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    color: transparent;
     font-weight: 700;
-    line-height: 1.35;
+    line-height: 23px;
     text-shadow: none;
+    vertical-align: middle;
+    overflow: hidden;
 }
 .card.has-art > .card-overlay .stat-lv { display: inline-block; }
-.lv-color-1 { --lv-bg: #2f6fae; --lv-fg: #fff; }
-.lv-color-2 { --lv-bg: #e08a24; --lv-fg: #201300; }
-.lv-color-3 { --lv-bg: #9a9a33; --lv-fg: #1c1c05; }
-.lv-color-4 { --lv-bg: #6a4a96; --lv-fg: #fff; }
-.lv-color-5 { --lv-bg: #1f7a55; --lv-fg: #fff; }
-.lv-color-6 { --lv-bg: #26323c; --lv-fg: #fff; }
-[class*="lv-color-"] { background: var(--lv-bg); color: var(--lv-fg); }
-/* スマホのドックは操作ボタンの地色が強いので、LvボタンだけLv色を優先する */
-#card-dock-buttons button[class*="lv-color-"] { background: var(--lv-bg) !important; color: var(--lv-fg) !important; }
-.core-buttons button.lv-btn { font-weight: 700; border-color: rgba(255, 255, 255, 0.35); }
+/* 疲労時はLvとBPが横並びになるので、バッジを少し小さくしてBPをシンボル列へ押し出さない（#1283） */
+.spirit-zone .card.has-art.rested:not(.heavy-rested) > .card-overlay .stat-lv {
+    width: 23px;
+    height: 15px;
+    line-height: 15px;
+}
+/* コア移動のLvボタン（盤面・スマホドックともバッジ素材） */
+.core-buttons button.lv-btn,
+#card-dock-buttons button[class*="lv-color-"] {
+    width: 38px;
+    min-width: 38px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background-color: transparent;
+    background-image: var(--lv-img);
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    color: transparent;
+    font-weight: 700;
+    overflow: hidden;
+}
+#card-dock-buttons button[class*="lv-color-"] { background-color: transparent !important; color: transparent !important; }
 .core-buttons button.lv-btn:hover { filter: brightness(1.2); }
 
 /* 魂交換ボタンはソウルコア画像＋交換 */
