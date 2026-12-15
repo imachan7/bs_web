@@ -445,6 +445,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/symbols.ts
 
 - `onlyColors`（fn）：極は色ではないので、色を見る所（「◯のシンボルがある」・シンボルの色・色を写す）はこれで除く。
+- `effectiveColorOverride`（fn）：置き換え継続効果（colorOverrideContinuous）と色の追加（colorsAsContinuous・timedColors）の優先を1か所で決める。
 - `grantedColorsOf`（fn）：「◯色としても扱う」で与えられた色（期間つき・継続・合体中のブレイヴに与えられた色）。
 - `instanceSymbolColors`（fn）：画面に出すシンボルの色の列（効果の増減・合体を含む今の値）。ダブルハートの追加は持っている色で埋める
 - `ownFieldOnlySymbolColor`（fn）：自分のフィールドにあるシンボルが指定色だけか（Q5481・Q5482：他色としても扱うシンボルや究極シンボルがあれば false。
@@ -1282,6 +1283,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `notifyNexusDeployed`（fn）：フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
 - `tryHandFreeSummonOnOwnNexusDeployed`（fn）：手札のカード自身が持つ「自分のネクサスが配置されたとき、コストを支払わずに召喚できる」
 - `fireNexusDeployed`（fn）：ネクサスが「配置」されたときの発火をまとめたもの。通知は2種類あり別物:
+- `withBurstColor`（fn）：if の条件 { burstColor }（「発動したバーストが赤のカードだったら」。BS33-025-2）を、
 - `bindEventTargets`（fn）
 
 ## server/src/logic/forcedBlock.ts
@@ -1756,6 +1758,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SoulCorePlacedCause`（型）：置かれた原因。effect のときは、その効果の持ち主・種別・発生源個体も引数で渡す
 - `moveSoulCoreWithTrigger`（fn）：ソウルコアを to へ移し、実際に置かれた（元の場所と違う）ときは soulCorePlaced を発火する。
 - `fireSoulCorePlaced`（fn）：置かれた出来事だけを発火する。【覚醒】のように、移動の後に通常コアの移動や
+
+## server/src/logic/state/colorOverride.ts
+
+- `applyColorOverrides`（fn）
 
 ## server/src/logic/state/continuous.ts
 

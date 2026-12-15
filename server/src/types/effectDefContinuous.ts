@@ -667,10 +667,12 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "colorAs" // target:"ownAll"は持ち主のスピリットすべて
+          kind: "colorAs" // target:"ownAll"は持ち主のスピリットすべて、"bothAllFields"は両陣営のスピリット/アルティメット/ネクサスすべて
           levels: number[] | null
           colors: Color[]
-          target?: "self" | "ownAll" | "ownNexusesAll" // 省略時は"self"
+          target?: "self" | "ownAll" | "ownNexusesAll" | "bothAllFields" // 省略時は"self"
+          replace?: true // true は元の色とシンボルを置き換え（colorOverrideContinuous）。省略時は追加（colorsAsContinuous）
+          phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" }
           lentOnly?: boolean
           nameIncludes?: string
           turn?: "own" | "opponent"

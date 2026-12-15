@@ -3,6 +3,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, pushResumeFrames, suspend } from "../GameState"
 import { requestActivationConfirm, requestCardChoice } from "../targeting"
 import { activateBurstCard, declareDiscardedBurst } from "../keywords/burst"
+import { withBurstColor } from "../fieldEventTriggers"
 import { sourceAtLevels } from "../levelRecheck"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
@@ -13,16 +14,17 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
     // then（BSC17-X01-3）：実際に発動できたときだけ、そのバーストの解決後に続ける。
     // バーストの解決が選択待ちで止まっていたら、burstFinish フレームの後ろへ積む
     // （pushResumeFrames は積んだ順に実行されるので、後から積んだ then が後になる）
-    const runThen = (): void => {
+    const runThen = (activatedCardId: string): void => {
         if (action.then === undefined) return
         // 起導の後続（「そのバースト発動後、〜」）は、発生源が場にいて発揮できるLvのときだけ（Q952・Q954）。
         // バースト発動自体は止めない。選択待ちが残れば再開フレームに判定を添えて運ぶ
         const guard = action.via === "kido" && action.thenLevels !== undefined ? (self ? { instanceId: self.instanceId, levels: action.thenLevels } : null) : undefined
         if (guard === null) return
+        const boundThen = withBurstColor(action.then, getCard(activatedCardId).colors)
         if (state.pendingChoice) {
-            pushResumeFrames(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: action.then, actorPid: owner, ...(guard !== undefined ? { requiresSourceAtLevels: guard } : {}) }])
+            pushResumeFrames(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: boundThen, actorPid: owner, ...(guard !== undefined ? { requiresSourceAtLevels: guard } : {}) }])
         } else if (guard === undefined || sourceAtLevels(state, guard)) {
-            ctx.resolve(action.then)
+            ctx.resolve(boundThen)
         }
     }
     const treatLifeFor = (id: string): number | undefined => {
@@ -133,7 +135,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
             log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
             return
         }
-        runThen()
+        runThen(cardId)
         return
     }
     const cardId = state.players[owner].burst
@@ -150,7 +152,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
         log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
         return
     }
-    runThen()
+    runThen(cardId)
 }
 
 const handlers = {

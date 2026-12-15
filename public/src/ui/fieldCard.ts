@@ -4,7 +4,7 @@ import type { CardInstance, Color, GameView, PlayerId } from "../../../server/sr
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl } from "../cardArt"
-import { activeConstraints, cantActByTimed, instCostCantAct, effectiveBp, hasGlobalConstraint, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost } from "../../../shared/rules"
+import { activeConstraints, cantActByTimed, instCostCantAct, effectiveBp, effectiveColorOverride, hasGlobalConstraint, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost } from "../../../shared/rules"
 import { payingCardId, paySourceSplitOf, spendableNormals } from "./paying"
 import { soulCoreRemovableOn, soulCoreSelectableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
@@ -572,8 +572,8 @@ export function fieldCardEl(
     const symbolsDiv = document.createElement("div")
     symbolsDiv.className = "symbols"
     const symbols = instanceSymbolUnits(inst)
-    // 極は色ではないので instanceSymbolUnits に出ない。元のシンボルのぶんだけ極の印を先に並べる
-    const ultimateMarks = inst.colorless ? 0 : m.symbol.filter((s) => s === "ultimate").length
+    // 極は色ではないので instanceSymbolUnits に出ない。元のシンボルのぶんだけ極の印を先に並べる（置き換え中は色シンボルとして出るので 0）
+    const ultimateMarks = inst.colorless || effectiveColorOverride(inst) !== undefined ? 0 : m.symbol.filter((s) => s === "ultimate").length
     const totalSymbols = ultimateMarks + symbols.length
     // シンボル2つ以上は列が左へ伸びてコア数・Lv・BP に被るので、下部に余白を空ける（#1283。CSS の .has-multi-symbols）
     if (totalSymbols >= 2) el.classList.add("has-multi-symbols")

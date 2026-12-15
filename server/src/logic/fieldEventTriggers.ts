@@ -1294,7 +1294,7 @@ function bindEventAction(
 // if の条件 { burstColor }（「発動したバーストが赤のカードだったら」。BS33-025-2）を、
 // 発火時に渡された色で真偽（allOf:[]／anyOf:[]）へ解決した action を返す。
 // action に入れるので、確認の中断や後回しのフレームを挟んでも一緒に運ばれる（設計の3原則の3）
-function withBurstColor(action: EffectAction, colors: Color[] | undefined): EffectAction {
+export function withBurstColor(action: EffectAction, colors: Color[] | undefined): EffectAction {
     if (colors === undefined) return action
     const bind = (v: unknown): unknown => {
         if (Array.isArray(v)) return v.map(bind)

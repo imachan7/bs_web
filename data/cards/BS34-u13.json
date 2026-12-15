@@ -1,0 +1,113 @@
+[
+ {
+  "cardId": "BS34-036",
+  "name": "機巧法師ヤテンコウ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "起導者",
+   "家臣",
+   "機巧"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\nお互いのスピリット/アルティメット/ネクサスすべての色とシンボルは白として扱う。\nLv2･Lv3【起導：全色】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分のSバースト1つをただちに発動させる。\nそのバースト発動後、発動したバーストが白のカードだったら、相手のスピリット/アルティメット1体をデッキの下に戻す。",
+  "effects": [
+   {
+    "id": "BS34-036-e1",
+    "kind": "colorAs",
+    "levels": [
+     1,
+     2,
+     3
+    ],
+    "colors": [
+     "white"
+    ],
+    "target": "bothAllFields",
+    "replace": true,
+    "phaseTurn": {
+     "phase": "attack",
+     "turn": "both"
+    }
+   },
+   {
+    "id": "BS34-036-e2",
+    "kind": "triggered",
+    "trigger": "onAttack",
+    "levels": [
+     2,
+     3
+    ],
+    "keyword": "kido",
+    "optional": true,
+    "action": {
+     "type": "pay",
+     "cost": {
+      "type": "moveSoulCore",
+      "from": "self",
+      "to": "trash"
+     },
+     "then": {
+      "type": "activateBurstIgnoringCondition",
+      "from": "set",
+      "filter": {
+       "hasSBurst": true
+      },
+      "via": "kido",
+      "thenLevels": [
+       2,
+       3
+      ],
+      "then": {
+       "type": "if",
+       "cond": {
+        "burstColor": "white"
+       },
+       "then": {
+        "type": "return",
+        "to": "deckBottom",
+        "count": 1,
+        "filter": {
+         "kinds": [
+          "spirit",
+          "ultimate"
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  ]
+ }
+]

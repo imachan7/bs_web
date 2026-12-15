@@ -19,9 +19,18 @@ export function onlyColors(marks: readonly SymbolMark[]): Color[] {
     return marks.filter((s): s is Color => s !== "ultimate")
 }
 
+// 置き換え継続効果（colorOverrideContinuous）と色の追加（colorsAsContinuous・timedColors）の優先を1か所で決める。
+// 簡略化（Q5678）：現在は置き換えがあれば常に置き換え側を優先する（後から連番比較へ差し替えやすいようここへ集約）
+export function effectiveColorOverride(inst: CardInstance): Color[] | undefined {
+    const ov = inst.colorOverrideContinuous
+    return ov !== undefined && ov.length > 0 ? ov : undefined
+}
+
 // 「◯色としても扱う」で与えられた色（期間つき・継続・合体中のブレイヴに与えられた色）。
 // 持つ個体はシンボルをその色としても数える（2026-08-20 ユーザー確認。合体スピリットは1体として扱う。#507）
 export function grantedColorsOf(inst: CardInstance): Color[] {
+    const ov = effectiveColorOverride(inst)
+    if (ov !== undefined) return ov.slice(1)
     return [...inst.timedColors, ...(inst.colorsAsContinuous ?? []), ...(inst.braveComposite?.grantedColors ?? [])]
 }
 
@@ -48,9 +57,13 @@ function fixedSymbolsOf(inst: CardInstance, forSummon: boolean, summonedCard?: C
 // ダブルハートの timedExtraSymbols は色を持たない数だけの加算なので、呼び出し側で足す
 function symbolsOf(inst: CardInstance, forSummon = false, summonedCard?: CardData): { symbols: SymbolMark[]; fixed: boolean } {
     const fixed = fixedSymbolsOf(inst, forSummon, summonedCard)
-    if (fixed) return { symbols: [...fixed], fixed: true }
+    const ov = effectiveColorOverride(inst)
+    if (fixed) {
+        const syms: SymbolMark[] = ov !== undefined ? fixed.map(() => ov[0]!) : [...fixed]
+        return { symbols: syms, fixed: true }
+    }
     // 合体しているブレイヴのシンボルが加わる（BRAVE.md §3）。混色でも合成するだけ（§12.2）
-    const symbols = [
+    const symbols: SymbolMark[] = [
         ...card(inst.cardId).symbol,
         ...(inst.braveComposite?.symbols ?? []),
         ...(inst.symbolsAddedContinuous ?? []),
@@ -60,6 +73,9 @@ function symbolsOf(inst: CardInstance, forSummon = false, summonedCard?: CardDat
         // 神シンボルは現プールのカードが持たないので indexOf が -1 になり無変化
         const idx = symbols.indexOf(c as SymbolMark)
         if (idx >= 0) symbols.splice(idx, 1)
+    }
+    if (ov !== undefined) {
+        return { symbols: symbols.map(() => ov[0]!), fixed: false }
     }
     return { symbols, fixed: false }
 }
@@ -113,7 +129,7 @@ export function combinedSpiritSymbolColors(board: Board, ownerPid: PlayerId, ins
     const braves = (inst.braveRefs ?? []).flatMap((r) =>
         board.players[ownerPid].field.combinedBraves.filter((b) => b.instanceId === r.instanceId),
     )
-    if (braves.length === 0) return colors
+    if (braves.length === 0 || effectiveColorOverride(inst) !== undefined) return colors
     const braveSymbols = onlyColors(braves.flatMap((b) => card(b.cardId).symbol))
     return braveSymbols.every((c) => colors.includes(c)) ? colors : [...colors, ...braveSymbols]
 }
@@ -144,7 +160,7 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
         // 元の色を失うわけではないので、緑1シンボルの個体が白としても扱われるなら
         // 「緑シンボル1つ」としても「白シンボル1つ」としても数える（置き換えではない）
         const grantedColors = grantedColorsOf(inst)
-        const ultimateAs = inst.ultimateSymbolAsContinuous ?? []
+        const ultimateAs = effectiveColorOverride(inst) !== undefined ? [] : (inst.ultimateSymbolAsContinuous ?? [])
         if (skipGranted && (grantedColors.length > 0 || ultimateAs.length > 0)) continue
         const grantedMatches = grantedColors.some((c) => colors.includes(c))
         const ultimateMatches = ultimateAs.some((c) => colors.includes(c))
@@ -167,7 +183,7 @@ export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summ
     for (const inst of [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses]) {
         if (inst.colorless) continue
         const granted = grantedColorsOf(inst)
-        const ultimateAs = inst.ultimateSymbolAsContinuous ?? []
+        const ultimateAs = effectiveColorOverride(inst) !== undefined ? [] : (inst.ultimateSymbolAsContinuous ?? [])
         if (granted.length === 0 && ultimateAs.length === 0) continue
         const { symbols, fixed } = symbolsOf(inst, forSummon, summonedCard)
         const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0

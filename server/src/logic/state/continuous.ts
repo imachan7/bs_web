@@ -9,6 +9,7 @@ import { currentLevel, findInstanceAnywhere, getCard, opponentOf, rawLevel } fro
 import { ownFieldSymbolColors } from "../../../../shared/cost"
 import { combinedGateOk, effectActiveOnBoard, entryActive, whileEntryHolds } from "../../../../shared/rules/effectStop"
 import { continuousEffectReaches } from "../../../../shared/rules/resistance"
+import { applyColorOverrides } from "./colorOverride"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
 import { matchesPick } from "../actions/revealAction"
@@ -295,6 +296,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.levelCostLv1LockContinuous
             delete inst.namesAsContinuous
             delete inst.colorsAsContinuous
+            delete inst.colorOverrideContinuous
             delete inst.teamsAsContinuous
             delete inst.ultimateSymbolAsContinuous
             delete inst.symbolsOverrideContinuous
@@ -701,6 +703,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     continue
                 }
                 if (effect.kind === "colorAs") {
+                    if (effect.replace === true) continue
                     // 発生源自身（target:"ownAll" は持ち主のスピリットすべて）が指定色としても扱われる
                     // （継続。百面相のフラットフェイス／妖精ティングリー）
                     if (effect.lentOnly && !isVirtualSource(source)) continue
@@ -1200,6 +1203,8 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             }
         }
     }
+    // 色とシンボルの置き換え継続効果（colorAs replace:true。BS34-036）。【超装甲】等の付与が揃った後に耐性判定する
+    applyColorOverrides(state)
     // 期間つき symbolSet（1体指定・全体ルールの両方）を記録順に適用する（BS32-069-2）。
     // 継続効果のシンボル増減・固定と合体ブレイヴが載った後で評価するため、継続効果で増えた分も含めて
     // minSymbols を照合でき、後から掛けた symbolSet が先に掛けたものを上書きする
