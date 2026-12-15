@@ -429,6 +429,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instanceHasSoulCore`（fn）：この個体（合体中のブレイヴならホスト）に[ソウルコア]が置かれているか（部品 A・B 共通）
 - `selfHasSoulCore`（fn）：発生源自身に[ソウルコア]が置かれているか（部品 A。発生源が無い解決では不成立）
 - `soulCoreInZone`（fn）：自分／相手の[ソウルコア]が指定の場所にあるか（部品 E）。
+- `removableCoresAt`（fn）：行き先 to に応じて、指定の場所（リザーブ／トラッシュ／場の個体）から取り除けるコアの総数を返す。
 
 ## shared/rules/summonLevelCost.ts
 
@@ -1737,6 +1738,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `wouldDepleteOf`（fn）：維持コア（Lv1）を下回っているか（消滅判定）。数値にソウルコアが含まれるため inst.cores と直接比較する。
 - `wouldDeplete`（fn）：上の state + ownerPid 版（呼び出し側が pid しか持っていない場面で使う）
 - `soulCoreLeavesField`（fn）：個体が場を離れるときのソウルコア退避（破壊・消滅・手札/デッキへ戻る・バーストへ）。
+- `SoulCoreRemovalTarget`（型）
 - `soulCoreInclusionDecision`（fn）：段4（§1.3・2026-10-05 ユーザー確定「文言の有無にかかわらず一律に聞く」）:
 - `decksUseSoulCore`（fn）：2026-12-13 ユーザー決定：どちらかのデッキに効果文に「ソウルコア」を含むカードが1枚でもあれば、
 
@@ -2463,7 +2465,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `plannedOf`（fn）：ドックでためている予定の数（今の選択宛ての予定でなければ0）
 - `spreadPlanTotal`（fn）
 - `spreadDoneCount`（fn）：帯に出す「選んだ数」：サーバー側で取り除き済みの数＋ドックでためている予定の数
-- `spreadSourceInfo`（fn）：取り元の表示名と、いま載っているコア数。ゾーンは[ソウルコア]を除いた通常コアの数
+- `spreadSourceInfo`（fn）：取り元の表示名と、いま取り除けるコア数。行き先に応じた[ソウルコア]の扱いは共有ヘルパー removableCoresAt に揃える
 - `spreadCapOf`（fn）：候補ごとの上限（サーバーが床・ソウルコアの行き先制限込みで送る。#1222）
 - `stepSpreadPlan`（fn）：−／＋ や盤面クリックで予定を1つ動かす。押せない操作（候補外・0未満・取り元の上限超過・
 - `driveCoreSpread`（fn）：状態が届くたびに呼ぶ。spread の選択が終わっていたら予定を捨て、

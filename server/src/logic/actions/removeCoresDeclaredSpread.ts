@@ -3,10 +3,8 @@ import type { ActionCtx } from "./types"
 import type { CardInstance, EffectAction, PendingChoice, PlayerId, ResolvedTargetFilter } from "../../type"
 import { coreZoneChoiceId, matchesTarget, battlers } from "../../../../shared/rules"
 import { findSpiritAny, requestChoice } from "../EffectModules"
-import { takeCoreGainAllowance } from "../coreGainCap"
 import { settleTargets } from "../designation"
 import { attemptOf } from "./filter"
-import { normalReserveOf, normalTrashOf } from "../soulCore"
 
 type RemoveCoresAction = Extract<EffectAction, { type: "removeCores" }>
 type Dest = "reserve" | "trash" | "void" | "life"
@@ -32,11 +30,12 @@ export interface DeclaredSpreadOps {
     sourceIdOf: (c: DeclaredSpreadSource) => string
     pickAutoSource: (candidates: DeclaredSpreadSource[], hurting: boolean) => DeclaredSpreadSource
     continueWith: (action: RemoveCoresAction) => RemoveCoresAction
-    depositTo: (pid: PlayerId, to: Dest, amount: number, label: string) => void
+    takeFromZone: (pid: PlayerId, kind: "reserve" | "trash", amount: number, to: Dest, includeSoul: boolean) => number
     applyToIndividual: (pid: PlayerId, inst: CardInstance, amount: number, to: Dest, includeSoul: boolean, floorPayAnswer: boolean | undefined, vanishPayAnswer: number | undefined) => void
     floorPayFor: (resume: RemoveCoresAction, pid: PlayerId, inst: CardInstance, amount: number) => boolean | "asked"
     vanishPayFor: (resume: RemoveCoresAction, pid: PlayerId, inst: CardInstance, amount: number) => number | undefined | "asked"
     soulFor: (resume: RemoveCoresAction, pid: PlayerId, inst: CardInstance, to: Dest, amount: number) => boolean | "asked"
+    soulForZone: (resume: RemoveCoresAction, pid: PlayerId, kind: "reserve" | "trash", choiceId: string, to: Dest, amount: number) => boolean | "asked"
     takesNexus: boolean
 }
 
@@ -197,23 +196,10 @@ export function resolveDeclaredSpread(ctx: ActionCtx, action0: RemoveCoresAction
         const entry = execList[i]!
         const zoneInfo = parseCoreZoneChoiceId(entry.id)
         if (zoneInfo !== null) {
-            const player = state.players[zoneInfo.pid]
-            if (zoneInfo.zone === "reserve") {
-                const taken = Math.min(entry.count, normalReserveOf(player))
-                if (taken > 0) {
-                    player.reserve -= taken
-                    ops.depositTo(zoneInfo.pid, ops.to, taken, "リザーブ")
-                }
-            } else {
-                let taken = Math.min(entry.count, normalTrashOf(player))
-                if (zoneInfo.pid === owner && (ops.to === "reserve" || ops.to === "life")) {
-                    taken = Math.min(taken, takeCoreGainAllowance(state, owner, ctx.srcType, "trash", ops.to, taken))
-                }
-                if (taken > 0) {
-                    player.trashCores -= taken
-                    ops.depositTo(zoneInfo.pid, ops.to, taken, "トラッシュ")
-                }
-            }
+            const resumeAction: RemoveCoresAction = { ...action, spreadExec: execList.slice(i) }
+            const soul = ops.soulForZone(resumeAction, zoneInfo.pid, zoneInfo.zone, entry.id, ops.to, entry.count)
+            if (soul === "asked") return
+            ops.takeFromZone(zoneInfo.pid, zoneInfo.zone, entry.count, ops.to, soul)
             continue
         }
         const found = findSpiritAny(state, entry.id)
@@ -231,7 +217,10 @@ export function resolveDeclaredSpread(ctx: ActionCtx, action0: RemoveCoresAction
         for (const pid of ops.pids) {
             const nx = state.players[pid].field.nexuses.find((n) => n.instanceId === entry.id)
             if (nx) {
-                ops.applyToIndividual(pid, nx, entry.count, ops.to, false, undefined, undefined)
+                const resumeAction: RemoveCoresAction = { ...action, spreadExec: execList.slice(i) }
+                const soul = ops.soulFor(resumeAction, pid, nx, ops.to, entry.count)
+                if (soul === "asked") return
+                ops.applyToIndividual(pid, nx, entry.count, ops.to, soul, undefined, undefined)
                 break
             }
         }

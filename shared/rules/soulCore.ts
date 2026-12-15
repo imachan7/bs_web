@@ -36,3 +36,25 @@ export function soulCoreInZone(
     if (soul === null || soul === undefined) return false
     return spec.zone === "field" ? soul.zone === "instance" : soul.zone === spec.zone
 }
+
+// 行き先 to に応じて、指定の場所（リザーブ／トラッシュ／場の個体）から取り除けるコアの総数を返す。
+// ボイド／ライフ行きは[ソウルコア]を動かせないため1引く（SOULCORE.md §1・§4）
+export function removableCoresAt(
+    board: Board,
+    pid: PlayerId,
+    source: { kind: "reserve" } | { kind: "trash" } | { kind: "instance"; inst: CardInstance },
+    to: "reserve" | "trash" | "void" | "life",
+): number {
+    const player = board.players[pid]
+    const toVoidOrLife = to === "void" || to === "life"
+    if (source.kind === "reserve") {
+        const hasSoul = player.soulCore?.zone === "reserve"
+        return Math.max(0, player.reserve - (toVoidOrLife && hasSoul ? 1 : 0))
+    }
+    if (source.kind === "trash") {
+        const hasSoul = player.soulCore?.zone === "trash"
+        return Math.max(0, player.trashCores - (toVoidOrLife && hasSoul ? 1 : 0))
+    }
+    const hasSoul = instanceHasSoulCore(board, source.inst)
+    return Math.max(0, source.inst.cores - (toVoidOrLife && hasSoul ? 1 : 0))
+}
