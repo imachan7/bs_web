@@ -7633,6 +7633,7 @@
    {
     "id": "BS23-X07-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1
@@ -7661,6 +7662,7 @@
    {
     "id": "BS23-X07-e3",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": null,
     "whileCombined": true,

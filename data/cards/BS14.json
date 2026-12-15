@@ -750,6 +750,7 @@
    {
     "id": "BS14-013-e1",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onDestroy",
     "levels": [
      1,
@@ -849,6 +850,7 @@
    {
     "id": "BS14-015-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onDestroy",
     "levels": [
      2
@@ -909,6 +911,7 @@
    {
     "id": "BS14-016-e1",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1,
@@ -1002,6 +1005,7 @@
    {
     "id": "BS14-018-e1",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onDestroy",
     "levels": [
      2
@@ -1162,6 +1166,7 @@
    {
     "id": "BS14-020-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onDestroy",
     "levels": [
      1,
@@ -1179,6 +1184,7 @@
    {
     "id": "BS14-020-e3",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onDestroy",
     "levels": [
      3
@@ -1246,6 +1252,7 @@
    {
     "id": "BS14-021-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1,
@@ -1300,6 +1307,7 @@
    {
     "id": "BS14-022-e1",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1,
@@ -2168,6 +2176,7 @@
    {
     "id": "BS14-037-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onBlock",
     "eventTarget": "use",
     "levels": [
@@ -2262,6 +2271,7 @@
    {
     "id": "BS14-039-e1",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1,
@@ -4166,6 +4176,7 @@
    {
     "id": "BS14-066-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      1,

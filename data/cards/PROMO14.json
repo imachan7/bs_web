@@ -2711,6 +2711,7 @@
       {
         "id": "P14-22-e2",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           1,
@@ -5156,6 +5157,7 @@
       {
         "id": "P14-X04-e2",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           3,

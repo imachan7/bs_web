@@ -401,6 +401,7 @@
       {
         "id": "BS16-052-e2",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           1,
@@ -955,6 +956,7 @@
       {
         "id": "BS16-X06-e2",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           1,

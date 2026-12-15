@@ -728,6 +728,7 @@
    {
     "id": "BS29-065-e3",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": null,
     "whileCombined": true,

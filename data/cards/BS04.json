@@ -3364,6 +3364,7 @@
    {
     "id": "BS04-057-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1,

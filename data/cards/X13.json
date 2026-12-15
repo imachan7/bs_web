@@ -530,6 +530,7 @@
    {
     "id": "X13-06-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      1,

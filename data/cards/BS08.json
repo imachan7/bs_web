@@ -3538,6 +3538,7 @@
    {
     "id": "BS08-051-e3",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      2
@@ -6171,6 +6172,7 @@
    {
     "id": "BS08-X34-e4",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      2,

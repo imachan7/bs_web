@@ -350,7 +350,7 @@ for (const dest of ["hand", "deckBottom"] as const) {
     const s = game(`soul17-${dest}`)
     const carrier = put(s, "p2", VANILLA, 1, true)
     const totalBefore = totalCores(s, "p2")
-    resolveAction(s, "p1", null, { type: "return", to: dest, count: 1 })
+    resolveAction(s, "p1", null, dest === "hand" ? { type: "return", to: "hand", count: 1 } : { type: "return", to: "deckBottom", count: 1 })
     assert(!s.players.p2.field.spirits.some((sp) => sp.instanceId === carrier.instanceId), `場を離れた（${dest}）`)
     assert(soulCoreInReserve(s.players.p2), `ポインタは reserve（${dest}）`)
     assert(carrier.soulCoreOn !== true, `写しが残らない（${dest}）`)

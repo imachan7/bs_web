@@ -272,7 +272,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             if (withSelf && a.type === "destroy" && a.side === "own" && a.count !== "any" && self) {
                 const filter = { ...(a.filter ?? {}) } as unknown as ResolvedTargetFilter
                 const n = state.players[owner].field.spirits.filter((s) => s.instanceId !== self.instanceId && matchesTarget(state, owner, s, filter, self.instanceId)).length
-                return n >= a.count
+                return n >= (a.count ?? 1)
             }
             return canPayResolve(state, owner, self, a, srcColors, srcType, eventTarget)
         })
@@ -350,8 +350,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.budget) return budgetDestroyHasTarget(state, owner, self, action, srcColors, srcType)
         // ネクサス自身も自分自身として払える
         if (action.target === "self") return self !== null && [...battlers(state.players[owner]), ...state.players[owner].field.nexuses].some((s) => s.instanceId === self.instanceId)
-        if (action.nexus === "only") return action.count === "any" || destroyNexusCandidateCountForPay(state, owner, action, srcType) >= action.count
-        return action.count === "any" || destroyCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= action.count
+        if (action.nexus === "only") return action.count === "any" || destroyNexusCandidateCountForPay(state, owner, action, srcType) >= (action.count ?? 1)
+        return action.count === "any" || destroyCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= (action.count ?? 1)
     },
     return: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "return") return false
@@ -397,7 +397,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.target === "self") return self !== null && !self.isRested && !costExhaustLocked(state, owner, self)
         if (action.count === "any") return true
         if (action.nexusOnly) {
-            return canExhaustNexus(state, owner) && state.players[owner].field.nexuses.filter((n) => !n.isRested).length >= action.count
+            return canExhaustNexus(state, owner) && state.players[owner].field.nexuses.filter((n) => !n.isRested).length >= (action.count ?? 1)
         }
         // 「効果では疲労しない」（BS19-099・BS23-071）はコストとしての疲労も止める（2026-11-09 ユーザー確認。Q22553）
         if (action.side === "own") {
@@ -405,7 +405,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             const count = state.players[owner].field.spirits.filter(
                 (s) => !s.isRested && !costExhaustLocked(state, owner, s) && matchesTarget(state, owner, s, filter, self?.instanceId),
             ).length
-            return count >= action.count
+            return count >= (action.count ?? 1)
         }
         // 相手を疲労させる（then に置く書き方）：相手が数どおりいなければ発揮しない（COST_MODEL §1）。
         // 疲労状態も対象に選べる（確定規則298行目）。疲労耐性は見ない（耐性で減る分は解決時に任せる）
@@ -413,7 +413,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             ? (self ? bofuCountFor(state, owner, self) : 0)
             : (action.countCounter !== undefined
               ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
-              : action.count) + (action.anySide || action.nexus || action.all ? 0 : kyokaBonus(state, owner, "exhaust", srcType))
+              : (action.count ?? 1)) + (action.anySide || action.nexus || action.all ? 0 : kyokaBonus(state, owner, "exhaust", srcType))
         if (need <= 0) return false
         const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
         const opp = opponentOf(owner)
