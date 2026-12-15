@@ -268,6 +268,7 @@ export function coreButtonsEl(
         lvBtn.dataset.core = `set-${lv.cores}`
         lvBtn.dataset.currentCores = String(currentCores)
         lvBtn.dataset.instanceId = instanceId
+        lvBtn.className = `lv-btn lv-color-${lv.level}`
         lvBtn.textContent = `Lv${lv.level}`
         lvBtn.title = `コアを${lv.cores}個（Lv${lv.level}）にする`
         btns.appendChild(lvBtn)
@@ -530,7 +531,7 @@ export function fieldCardEl(
     const stats = document.createElement("div")
     stats.className = "stats"
     const lvEl = document.createElement("span")
-    lvEl.className = "stat-lv"
+    lvEl.className = `stat-lv lv-color-${level}`
     lvEl.textContent = `Lv${level}`
     stats.appendChild(lvEl)
     if (!isNexus) {
@@ -1022,7 +1023,8 @@ export function fieldCardEl(
             const btn = document.createElement("button")
             btn.className = "soul-swap-badge"
             btn.dataset.soulswap = inst.instanceId
-            btn.textContent = "魂交換"
+            btn.innerHTML = `<img src="/imgs/soulcore.png" class="soul-core-inline" alt="">⇄交換`
+            btn.setAttribute("aria-label", "魂交換")
             btn.title = "この個体の[ソウルコア]と、他の個体の通常コア1個を同時に交換する"
             offer(el, btn, (b) => el.appendChild(b))
         }

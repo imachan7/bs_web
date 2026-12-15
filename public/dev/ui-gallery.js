@@ -1885,6 +1885,73 @@ const SCENES = [
       }
     },
   },
+  // #1277：AIデッキのランダム選択（範囲セレクト）と、デッキ選択モーダルの環境区分の見出し・バッジ
+  {
+    id: "aiDeckRandomEra", name: "21s AIデッキのランダム選択と環境区分",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      c.A.defaultView.sessionStorage.clear()
+      c.A.defaultView.localStorage.clear()
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("トップ画面の読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 40 && doc.querySelectorAll("#ai-deck-random-range option").length < 13; i++) await sleep(150)
+      const range = doc.getElementById("ai-deck-random-range")
+      if (!range || range.options.length !== 13) throw new Error(`範囲セレクトの選択肢が13でない: ${range?.options.length}`)
+      const select = doc.getElementById("ai-opp-deck-select")
+      const before = select.value
+      doc.getElementById("ai-deck-random-btn").click()
+      await sleep(300)
+      if (!select.value) throw new Error("ランダム選択でAIデッキが選ばれていない")
+      if (select.value === before && select.options.length > 1) throw new Error("再抽選で現在のデッキを避けていない")
+      // デッキ選択モーダルを開いて環境区分の見出しとバッジを見る
+      const trigger = doc.getElementById("ai-deck-visual-btn")
+      if (trigger && vis(trigger)) {
+        trigger.click()
+        await sleep(400)
+        const headings = [...doc.querySelectorAll(".dp-era-heading")].filter(vis)
+        const badges = [...doc.querySelectorAll(".deck-case-era")].filter(vis)
+        if (headings.length === 0) throw new Error("デッキ選択モーダルに環境区分の見出しが無い")
+        if (badges.length === 0) throw new Error("デッキケースに環境区分バッジが無い")
+        c.notes.push(`環境区分の見出し${headings.length}件・バッジ${badges.length}件 OK`)
+      }
+      c.notes.push("AIデッキのランダム選択（範囲13択・現在を避ける）OK")
+    },
+  },
+  // #1277：魂交換ボタン（ソウルコア画像＋交換）と Lv 表示の色
+  {
+    id: "soulSwapLvColor", expectNoStateVfx: true, name: "21t 魂交換ボタンとLv表示の色",
+    board: () => ({
+      me: base({
+        reserve: 5, soulCore: "reserve", hand: [],
+        field: { spirits: [{ cardId: "BS10-X01", cores: 10 }, { cardId: "BS16-003", cores: 5 }, { cardId: "SD06-001", cores: 1 }], nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      // Lv4（BS10-X01 コア10）と Lv3（BS16-003 コア5）の色クラス
+      const lv4 = c.A.querySelector('#my-spirits .card[data-card-id="BS10-X01"] .stat-lv')
+      const lv3 = c.A.querySelector('#my-spirits .card[data-card-id="BS16-003"] .stat-lv')
+      if (!lv4?.classList.contains("lv-color-4")) throw new Error(`Lv4表示に lv-color-4 が無い: ${lv4?.className}`)
+      if (!lv3?.classList.contains("lv-color-3")) throw new Error(`Lv3表示に lv-color-3 が無い: ${lv3?.className}`)
+      // ソウルコアを載せて魂交換ボタンを出す
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD06-001"]', 350)
+      await clickSel(c.A, '#card-dock button[title="リザーブの[ソウルコア]をこの個体に置く"], #my-spirits button[data-core="add-soul"]', 450)
+      // スマホはドックに出る（ドックでも画像が落ちないこと）。置いた直後のドックが閉じていたら押し直す
+      if (isMobile(c) && ![...c.A.querySelectorAll("#card-dock button")].some((b) => vis(b) && b.textContent.includes("交換"))) {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="SD06-001"]', 350)
+      }
+      const swap = [...c.A.querySelectorAll(".soul-swap-badge, #card-dock button")].find((b) => vis(b) && b.textContent.includes("交換"))
+      if (!swap) throw new Error("魂交換ボタンが出ていない")
+      if (!swap.querySelector("img.soul-core-inline")) throw new Error("魂交換ボタンにソウルコア画像が無い")
+      c.notes.push("魂交換ボタン（画像＋交換）・Lv色クラス OK")
+    },
+  },
   // F8（BS31-088-2）：トラッシュからソウルコアで召喚できるカードがある場面（枚数印＋一覧の召喚ボタン）
   {
     id: "trashSummonable", name: "21o トラッシュ召喚可能（枚数印＋一覧の召喚ボタン）",

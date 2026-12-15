@@ -3863,3 +3863,47 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
     }
 }
 
+
+/* ---- Lv表示の色（実カード画像のLvバッジ色に合わせる。#1277） ----
+   BS10-X01（Lv1青・Lv2橙・Lv3黄緑・Lv4紫）と BS28-X03（Lv3黄緑・Lv4紫・Lv5緑・Lv6濃紺）で確認。
+   文字が読めるよう、明るい色（Lv2・Lv3）は濃い文字にする */
+.stat-lv {
+    display: inline-block;
+    padding: 0 6px;
+    border-radius: 3px;
+    font-weight: 700;
+    line-height: 1.35;
+    text-shadow: none;
+}
+.card.has-art > .card-overlay .stat-lv { display: inline-block; }
+.lv-color-1 { --lv-bg: #2f6fae; --lv-fg: #fff; }
+.lv-color-2 { --lv-bg: #e08a24; --lv-fg: #201300; }
+.lv-color-3 { --lv-bg: #9a9a33; --lv-fg: #1c1c05; }
+.lv-color-4 { --lv-bg: #6a4a96; --lv-fg: #fff; }
+.lv-color-5 { --lv-bg: #1f7a55; --lv-fg: #fff; }
+.lv-color-6 { --lv-bg: #26323c; --lv-fg: #fff; }
+[class*="lv-color-"] { background: var(--lv-bg); color: var(--lv-fg); }
+/* スマホのドックは操作ボタンの地色が強いので、LvボタンだけLv色を優先する */
+#card-dock-buttons button[class*="lv-color-"] { background: var(--lv-bg) !important; color: var(--lv-fg) !important; }
+.core-buttons button.lv-btn { font-weight: 700; border-color: rgba(255, 255, 255, 0.35); }
+.core-buttons button.lv-btn:hover { filter: brightness(1.2); }
+
+/* 魂交換ボタンはソウルコア画像＋交換 */
+.soul-swap-badge { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; }
+.soul-swap-badge .soul-core-inline { height: 11px; }
+
+/* AI対戦欄のランダム選択（範囲セレクト＋ボタン）。スマホでも1行に収める */
+.ai-deck-random { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ai-deck-random select {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid #333;
+    background: #14161b;
+    color: var(--text-main);
+    font-size: 13px;
+}
+.ai-deck-random button { width: auto; flex: none; padding: 8px 10px; font-size: 12.5px; white-space: nowrap; }
+.ai-deck-random-note { flex-basis: 100%; font-size: 12px; color: var(--text-muted); }
+.ai-deck-random-note:empty { display: none; }

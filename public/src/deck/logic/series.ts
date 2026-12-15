@@ -1,4 +1,5 @@
 // 弾（シリーズ）の判定と表示名
+import { ERAS, eraIndexOfSeries } from "../../deckEra"
 
 const SERIES_LABELS: Record<string, string> = {
     "BS01": "第一弾",
@@ -83,21 +84,13 @@ export function seriesLabel(series: string): string {
     return SERIES_LABELS[series] ?? ""
 }
 
-// 弾の絞り込みの見出し。BS・SD は番号の範囲で編に分ける（BSC とプロモは最後の枠）。新しい編が始まったらここに足す
-const ERAS: ReadonlyArray<{ heading: string; bs: [number, number]; sd: [number, number] }> = [
-    { heading: "第一弾〜超星", bs: [1, 9], sd: [1, 2] },
-    { heading: "星座編", bs: [10, 13], sd: [3, 5] },
-    { heading: "覇王編", bs: [14, 18], sd: [6, 9] },
-    { heading: "剣刃編", bs: [19, 23], sd: [10, 18] },
-    { heading: "アルティメット編", bs: [24, 30], sd: [19, 28] },
-    { heading: "烈火伝編", bs: [31, 34], sd: [29, 99] },
-]
-
+// 弾の絞り込みの見出し。編の定義は deckEra.ts と共用する（BSC とプロモは最後の枠）
 export function seriesByEra(all: string[]): { heading: string; series: string[] }[] {
     const eraOf = (s: string): string => {
-        const m = /^(BS|SD)(\d+)$/.exec(s)
-        const era = m && ERAS.find((e) => { const [lo, hi] = m[1] === "BS" ? e.bs : e.sd; return Number(m[2]) >= lo && Number(m[2]) <= hi })
-        return era ? era.heading : s.startsWith("BSC") ? "コレクション" : "プロモ・その他"
+        // 弾絞り込みでは BSC は従来どおりコレクション枠（環境区分の判定とは分ける）
+        if (s.startsWith("BSC")) return "コレクション"
+        const idx = eraIndexOfSeries(s)
+        return idx !== null && idx < ERAS.length ? ERAS[idx]!.heading : "プロモ・その他"
     }
     return [...ERAS.map((e) => e.heading), "コレクション", "プロモ・その他"].map((heading) => ({ heading, series: all.filter((s) => eraOf(s) === heading) }))
 }

@@ -25,6 +25,8 @@ interface Entry {
     // 元のボタンが画像を含むとき（ソウルコアの置き／戻し等。§8.4 で文字ではなく画像＋記号）の子ノード複製。
     // label は textContent なので画像が落ち、ただの「＋」「−」になって通常コアと見分けがつかなかった
     labelNodes?: Node[]
+    // Lvショートカットボタンの色クラス（lv-color-N）だけ写す
+    className?: string | undefined
     title: string
     disabled: boolean
     els: HTMLElement[]
@@ -71,7 +73,7 @@ function labelOf(btn: HTMLButtonElement): Pick<Entry, "label" | "labelNodes"> {
 function entriesOf(sel: Selection, card: HTMLElement): Entry[] {
     if (sel.zone === "field") {
         const actions = dockActionsOf(card)
-        const plain: Entry[] = actions.filter((a) => a.brave === undefined).map(({ btn }) => ({ els: [btn], title: btn.title, disabled: btn.disabled, ...labelOf(btn) }))
+        const plain: Entry[] = actions.filter((a) => a.brave === undefined).map(({ btn }) => ({ els: [btn], title: btn.title, disabled: btn.disabled, className: [...btn.classList].find((c) => c.startsWith("lv-color-")), ...labelOf(btn) }))
         const groups = new Map<string, { btn: HTMLButtonElement; brave: string }[]>()
         for (const a of actions) {
             if (a.brave === undefined) continue
@@ -240,8 +242,9 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
     if (url !== null) art.src = url
     const pick = picking !== null ? entries[picking] : undefined
     if (pick?.names === undefined || pick.els.length < 2) picking = null
-    const button = (label: string, data: Record<string, string>, title = "", disabled = false, role: "primary" | "ghost" = "primary", labelNodes?: Node[]): HTMLButtonElement => {
+    const button = (label: string, data: Record<string, string>, title = "", disabled = false, role: "primary" | "ghost" = "primary", labelNodes?: Node[], className?: string): HTMLButtonElement => {
         const btn = document.createElement("button")
+        if (className) btn.className = className
         Object.assign(btn.dataset, data)
         btn.dataset.btnRole = role
         // 画像を含むラベルは子ノード複製で出す（cloneNode はイベントハンドラを写さないので二重発火しない）
@@ -254,7 +257,7 @@ export function renderCardDock(v?: GameView, u?: UiState): void {
     $("card-dock-buttons").replaceChildren(
         ...(picking !== null && pick?.names
             ? [...pick.names.map((name, j) => button(`${pick.label}：${name}`, { dockIndex: String(picking), dockPick: String(j) })), button("戻る", { dockBack: "" }, "", false, "ghost")]
-            : entries.map((entry, i) => button(entry.label, { dockIndex: String(i) }, entry.title, entry.disabled, entry.role ?? "primary", entry.labelNodes))),
+            : entries.map((entry, i) => button(entry.label, { dockIndex: String(i) }, entry.title, entry.disabled, entry.role ?? "primary", entry.labelNodes, entry.className))),
     )
     dock.classList.remove("hidden")
 }

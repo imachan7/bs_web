@@ -6725,3 +6725,46 @@
         filter: none;
     }
 }
+
+/* ---- 環境区分（編）バッジ・見出し・AIランダム選択（#1277） ---- */
+@media all {
+    .dp-era-heading {
+        margin: 18px 0 10px;
+        padding: 4px 10px;
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        color: var(--t-gold, #d4a64a);
+        border-left: 3px solid var(--t-gold, #d4a64a);
+        background: var(--t-panel, #1d2420);
+    }
+    .dp-era-heading:first-child { margin-top: 0; }
+    .deck-case-era {
+        padding: 2px 7px;
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        border-radius: 2px;
+        background: rgba(12, 16, 13, 0.86);
+        border: 1px solid rgba(244, 239, 228, 0.45);
+        color: #F4EFE4;
+        white-space: nowrap;
+    }
+    .deck-case-top { flex-wrap: wrap; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .ai-deck-era {
+        font-size: 10.5px;
+        font-weight: 700;
+        padding: 1px 5px;
+        border: 1px solid var(--t-border-strong);
+        background: var(--t-panel);
+        color: var(--t-text);
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .ai-deck-random select {
+        background: var(--t-outer);
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: 2px;
+        color: var(--t-text);
+    }
+}
