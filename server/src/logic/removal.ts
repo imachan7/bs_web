@@ -2,8 +2,9 @@
 // CommonJS の循環 require で安全に動く（関数宣言はホイストされ、呼び出しは対戦処理中）。EffectModules.ts がここの export を再エクスポートしている
 import { isReturnWaiting, isTrashWaiting, isVanishWaiting, destroyContextOf, destroyBurstInfoOf } from "../../../shared/rules/waiting"
 import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay } from "./bounceGate"
+import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
-import { moveReturnedNexusIfNexus, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
+import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { battlerKind, battlers, effectSourceTypeMatches, instIsCombined, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
@@ -1580,21 +1581,33 @@ export function flushBounces(state: GameState, order?: string[]): void {
     if (state.currentEffectSource?.effectId !== undefined) {
         order?.forEach((id, i) => {
             for (const pid of ["p1", "p2"] as PlayerId[]) {
-                const w = findBattler(state.players[pid], id)?.waiting
+                const inst = findBattler(state.players[pid], id) ?? state.players[pid].field.nexuses.find((n) => n.instanceId === id)
+                const w = inst?.waiting
                 if (w?.kind === "return") w.rank = i
             }
         })
         return
     }
     const fresh: { pid: PlayerId; inst: CardInstance }[] = []
+    const freshBursts: PlayerId[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of [...battlers(state.players[pid]), ...state.players[pid].field.nexuses]) {
             if (inst.waiting?.kind === "return" && inst.waiting.resolving !== true) fresh.push({ pid, inst })
         }
+        const bw = state.players[pid].burstWaiting
+        if (bw?.kind === "return" && bw.resolving !== true) freshBursts.push(pid)
     }
-    if (fresh.length === 0) return
+    if (fresh.length === 0) {
+        for (const pid of freshBursts) {
+            const bw = state.players[pid].burstWaiting
+            delete state.players[pid].burstWaiting
+            if (bw) returnBurstToDeckBottom(state, pid, bw.sourceName)
+        }
+        return
+    }
     const ranked = fresh.filter((m) => m.inst.waiting?.kind === "return" && m.inst.waiting.rank !== undefined).sort((a, b) => (a.inst.waiting as { rank: number }).rank - (b.inst.waiting as { rank: number }).rank)
     if (order === undefined && ranked.length > 0) order = ranked.map((m) => m.inst.instanceId)
+    if (suspendBounceRedirectChoiceIfNeeded(state, fresh, order)) return
     // 振り替え分が2体以上ある組は、「戻ったとき」系の誘発より前に順番を聞く。
     // 1体だけ・非対話・勝敗決定後は聞かず、今の流れのまま（非対話は集めた順）。
     // 別の選択待ちが立っているときは上書きせず、再開スタックに積んでその答えの後に順番を聞く
@@ -1602,14 +1615,15 @@ export function flushBounces(state: GameState, order?: string[]): void {
     // 答えるまでの間に場が変わった個体は、再開時の集め直しで自然に外れる
     if (state.interactiveTargets && !state.winner) {
         const decided = new Set(order ?? [])
-        const groups: { chooser: PlayerId; ownerPid: PlayerId; ids: string[] }[] = []
+        const groups: { chooser: PlayerId; ownerPid: PlayerId; to: "deckTop" | "deckBottom"; ids: string[] }[] = []
         for (const m of fresh) {
             const w = m.inst.waiting
             if (w?.kind !== "return" || w.bounceRedirect !== true || w.rank !== undefined || decided.has(m.inst.instanceId)) continue
             const chooser = w.bounceOrderChooser ?? m.pid
-            const group = groups.find((g) => g.chooser === chooser && g.ownerPid === m.pid)
+            const to: "deckTop" | "deckBottom" = w.to === "deckTop" ? "deckTop" : "deckBottom"
+            const group = groups.find((g) => g.chooser === chooser && g.ownerPid === m.pid && g.to === to)
             if (group) group.ids.push(m.inst.instanceId)
-            else groups.push({ chooser, ownerPid: m.pid, ids: [m.inst.instanceId] })
+            else groups.push({ chooser, ownerPid: m.pid, to, ids: [m.inst.instanceId] })
         }
         const askGroups = groups.filter((g) => g.ids.length >= 2)
         if (askGroups.length > 0 && state.pendingChoice) {
@@ -1630,7 +1644,7 @@ export function flushBounces(state: GameState, order?: string[]): void {
                 freshIds: fresh.map((m) => m.inst.instanceId),
                 sequence: [...(order ?? []), ...fresh.map((m) => m.inst.instanceId).filter((id) => !decided.has(id))],
                 groups: rest,
-                current: { chooser: first!.chooser, ownerPid: first!.ownerPid, remaining: [...first!.ids], picked: [] },
+                current: { chooser: first!.chooser, ownerPid: first!.ownerPid, to: first!.to, remaining: [...first!.ids], picked: [] },
                 completed: [],
             })
             return
@@ -1646,6 +1660,12 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
     const event = randomId()
     for (const { inst } of fresh) {
         if (inst.waiting?.kind === "return") inst.waiting = { ...inst.waiting, event, resolving: true }
+    }
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const bw = state.players[pid].burstWaiting
+        if (bw?.kind === "return" && bw.resolving !== true) {
+            state.players[pid].burstWaiting = { ...bw, event, resolving: true }
+        }
     }
     // バーストは判定しない（skipBurst）。「手札に戻った後」のバーストは今のプールに無い。足すときは、移した後（moveReturned）で判定する
     const items: CollectedTrigger[] = []
@@ -1690,13 +1710,29 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
     if (suspendReturnMoveOrderIfNeeded(state, event, order)) return
     const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst"; byOpponent?: true; sourcePid?: PlayerId }[] = []
     const rank = (inst: CardInstance): number => {
+        if (inst.waiting?.kind === "return" && inst.waiting.rank !== undefined) return inst.waiting.rank
         if (!order) return 0
         const i = order.indexOf(inst.instanceId)
         return i === -1 ? order.length : i
     }
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
-        for (const inst of [...battlers(player), ...player.field.nexuses].sort((a, b) => rank(a) - rank(b))) {
+        const entries: ({ kind: "card"; inst: CardInstance; r: number } | { kind: "burst"; r: number; sourceName?: string })[] = []
+        for (const inst of [...battlers(player), ...player.field.nexuses]) {
+            if (inst.waiting?.kind === "return" && inst.waiting.event === event) entries.push({ kind: "card", inst, r: rank(inst) })
+        }
+        const bw = player.burstWaiting
+        if (bw?.kind === "return" && bw.event === event) {
+            entries.push({ kind: "burst", r: bw.rank, ...(bw.sourceName !== undefined ? { sourceName: bw.sourceName } : {}) })
+        }
+        entries.sort((a, b) => a.r - b.r)
+        for (const entry of entries) {
+            if (entry.kind === "burst") {
+                delete player.burstWaiting
+                returnBurstToDeckBottom(state, pid, entry.sourceName)
+                continue
+            }
+            const inst = entry.inst
             const pb = inst.waiting?.kind === "return" && inst.waiting.event === event ? inst.waiting : undefined
             if (!pb) continue
             if (moveReturnedNexusIfNexus(state, pid, inst, bounceSourceNames)) continue

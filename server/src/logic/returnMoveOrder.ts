@@ -101,6 +101,20 @@ export function applyReturnMoveOrderChoice(
     return null
 }
 
+// セット中のバーストを非公開のまま（カード名を出さず）持ち主のデッキの一番下へ戻す（BS34-079-2）
+export function returnBurstToDeckBottom(state: GameState, pid: PlayerId, sourceName?: string): boolean {
+    const player = state.players[pid]
+    const cardId = player.burst
+    if (cardId === null) return false
+    player.burst = null
+    player.burstSet = false
+    delete player.burstRevealedCardId
+    player.deck.push(cardId)
+    const prefix = sourceName !== undefined ? `${sourceName}：` : ""
+    log(state, `${prefix}${player.name}のバーストはデッキの一番下に戻った。`)
+    return true
+}
+
 // 戻す待機のネクサスなら実際にデッキの下へ移して true を返す（移動手順は returnNexusToDeckBottom と揃える）
 export function moveReturnedNexusIfNexus(state: GameState, pid: PlayerId, inst: CardInstance, sourceNames: Map<string, string>): boolean {
     if (getCard(inst.cardId).type !== "nexus") return false

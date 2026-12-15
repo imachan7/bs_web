@@ -22,7 +22,7 @@ import { firesAs, headingRewritesOn } from "./effectHeading"
 import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
 import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
-import { countSymbols, handSizeOf, instanceSymbolCount, ownSymbolColorCount } from "./symbols"
+import { countSymbols, handSizeOf, instanceSymbolCount, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { cardNameContains, fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
 import { countNexusesWeighted } from "./nexusCount"
@@ -285,6 +285,9 @@ export function checkAuraCondition(
     if ("ownFieldOnlyColor" in condition) {
         return ownFieldOnlyColor(board, sourcePid, condition.ownFieldOnlyColor, condition.spiritsOnly === true)
     }
+    if ("ownFieldOnlySymbolColor" in condition) {
+        return ownFieldOnlySymbolColor(board, sourcePid, condition.ownFieldOnlySymbolColor)
+    }
     // BS15共通器：発生源の持ち主から見た相手がバーストをセットしている間（false指定時はセットしていない間）
     if ("opponentBurstSet" in condition) {
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
@@ -429,7 +432,7 @@ const AURA_CONDITION_STRING_FORMS = new Set(["ownReserveNotEmpty", "hasOwnBurstS
 const AURA_CONDITION_OBJECT_KEYS = new Set([
     "anyOf", "allOf", "selfInBattle", "duringIkkidachi", "not", "selfNotCombined", "selfRested", "selfBpAtMost",
     "firstBattleOfTurn", "ownAttacksAtLeast", "ownTrashAllColor", "ownTrashOnlyColor",
-    "opponentFieldColorsAtLeast", "ownFieldOnlyColor", "opponentBurstSet", "ownTeamAtLeast",
+    "opponentFieldColorsAtLeast", "ownFieldOnlyColor", "ownFieldOnlySymbolColor", "opponentBurstSet", "ownTeamAtLeast",
     "ownAllHaveTeam", "ownSpiritMatches", "opponentSpiritMatches", "ownEffectVanishedOpponentSpirit",
     "ownVanillaSpiritsAtLeast", "allOwnNexusesHaveColor", "allOwnNexusesHaveFamily",
     "ownNexusCountExactly", "ownFamilyCountAtLeast", "ownFamilyNameKindsAtLeast", "ownNexusAtLeast", "ownNexusColorAtLeast",

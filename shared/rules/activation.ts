@@ -190,6 +190,11 @@ export function coreZoneChoiceId(zone: "reserve" | "trash", pid: PlayerId): stri
     return `__${zone}__${pid}`
 }
 
+// pendingChoice の候補に混ぜる「そのプレイヤーのセット中のバースト」の番兵（return の順番選択にバーストを含めるとき）。
+export function burstZoneChoiceId(pid: PlayerId): string {
+    return `__burst__${pid}`
+}
+
 // GameAction awaken の fromInstanceId に渡すと「自分のリザーブから」の意味になる番兵。
 // 通常の instanceId とは衝突しない固定文字列（BS05合成恐竜ディノゾールLv2）
 export const AWAKEN_FROM_RESERVE = "reserve"

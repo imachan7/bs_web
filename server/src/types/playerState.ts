@@ -74,6 +74,8 @@ export interface PlayerState {
     burstSet: boolean
     // 発動を宣言したバーストの cardId（宣言した時点で公開される。場を離れるまで、相手の画面でも表向き）。新しいカードをセットしたら消す
     burstRevealedCardId?: string
+    // バーストがデッキの下へ戻る待機中（cardId のみでインスタンスが無いため、CardInstance.waiting の代わりにここに置く）
+    burstWaiting?: { kind: "return"; to: "deckBottom"; rank: number; sourceName?: string; event?: string; resolving?: true }
     burstSetThisTurn: boolean // このターンにセット済みか（ターン終了でリセット。setBurstFromHandはこの制限を受けない）
     // ソウルコア（26系）。公開情報（盤上で区別できる形で置かれるため両者に見える）。初期値はリザーブ
     soulCore: SoulCoreLocation | null
