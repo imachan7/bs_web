@@ -337,6 +337,44 @@
           "type": "exhaust",
           "count": 1
         }
+      },
+      {
+        "id": "BS34-064-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "subjectSide": "opponent",
+        "selfMode": "source",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "fromFilter": {
+              "kinds": [
+                "spirit"
+              ]
+            },
+            "to": "trash"
+          },
+          "then": {
+            "type": "exhaust",
+            "count": 2,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
       }
     ]
   },

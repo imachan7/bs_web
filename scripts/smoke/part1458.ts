@@ -16,6 +16,7 @@ import { soulCoreInTrash } from "../../server/src/logic/soulCore"
 
 const KAMUI_WIND = "BS34-076" // 神威ウィンド（緑・マジック・コスト3）
 const NINPU_STORM = "BS34-077" // 忍風ストーム（緑・マジック・コスト4）
+const CLOUD_HORSE = "BS34-064" // No.10 クラウドホース（緑・ネクサス・コスト5・Lv2コア2）
 const DAIBEAT = "BS34-029" // 大地の忍ダイビート（緑・スピリット・コスト8・Sバースト）
 const AOGIRI = "BS34-CP03" // 緑影の起導士アオギリ（緑・スピリット・コスト5・起導：緑）
 const GORADON = "BS01-001" // ゴラドン（赤・コスト0）
@@ -26,6 +27,7 @@ console.log("=== 前提: カードの機械確認 ===")
 {
     assert(getCard(KAMUI_WIND).name === "神威ウィンド" && getCard(KAMUI_WIND).type === "magic", "BS34-076は神威ウィンド")
     assert(getCard(NINPU_STORM).name === "忍風ストーム" && getCard(NINPU_STORM).type === "magic", "BS34-077は忍風ストーム")
+    assert(getCard(CLOUD_HORSE).name === "No.10 クラウドホース" && getCard(CLOUD_HORSE).type === "nexus", "BS34-064はNo.10 クラウドホース")
     assert(getCard(DAIBEAT).name === "大地の忍ダイビート" && getCard(DAIBEAT).type === "spirit", "BS34-029は大地の忍ダイビート")
     assert(getCard(AOGIRI).name === "緑影の起導士アオギリ" && getCard(AOGIRI).type === "spirit", "BS34-CP03は緑影の起導士アオギリ")
     assert(getCard(GORADON).name === "ゴラドン" && getCard(GORADON).type === "spirit", "BS01-001はゴラドン")
@@ -163,6 +165,54 @@ console.log("=== 6. ソウルコアあり（BS34-CP03 緑影の起導士アオ�
         s.timedEffects.some((te) => te.content.some((c) => c.type === "playerRule" && c.rule.type === "noBurstActivation")),
         "起導発動の追加効果で相手バースト発動禁止が付与された",
     )
+}
+
+console.log("=== 7. BS34-064-2 動く：自分のスピリット／リザーブのソウルコアを払って相手2体（スピリット/アルティメット）を疲労 ===")
+{
+    for (const fromZone of ["spirit", "reserve"] as const) {
+        const s = game(`cloud-horse-ok-${fromZone}`, false)
+        enableSoulCore(s)
+        const nexus = createInstance(CLOUD_HORSE, s.turn, 2)
+        s.players.p1.field.nexuses.push(nexus)
+        const ownSp = put(s, "p1", GORADON, 2)
+        if (fromZone === "spirit") {
+            s.players.p1.soulCore = { zone: "instance", instanceId: ownSp.instanceId }
+            ownSp.soulCoreOn = true
+        } else {
+            s.players.p1.soulCore = { zone: "reserve" }
+        }
+        const atk = put(s, "p2", GORADON, 1)
+        const foeSp = put(s, "p2", ROKUKERA, 1)
+        const foeUlt = put(s, "p2", ULT_DRAG, 3)
+        s.turnPlayer = "p2"
+        s.priorityPlayer = "p2"
+        s.phase = "attack"
+        const err = handleAction(s, "p2", { type: "attack", instanceId: atk.instanceId })
+        assert(err === null, `(${fromZone}) 相手スピリットがアタックできる`)
+        assert(soulCoreInTrash(s.players.p1), `(${fromZone}) ソウルコアが自分のトラッシュへ置かれた`)
+        assert(foeSp.isRested && foeUlt.isRested, `(${fromZone}) 相手のスピリットとアルティメットの2体が疲労した`)
+    }
+}
+
+console.log("=== 8. BS34-064-2 動かない：ソウルコアがネクサス上にあるときは払えず疲労しない ===")
+{
+    const s = game("cloud-horse-ng-nexus", false)
+    enableSoulCore(s)
+    const nexus = createInstance(CLOUD_HORSE, s.turn, 2)
+    s.players.p1.field.nexuses.push(nexus)
+    s.players.p1.soulCore = { zone: "instance", instanceId: nexus.instanceId }
+    nexus.soulCoreOn = true
+    refreshLevelAsOverrides(s)
+    const atk = put(s, "p2", GORADON, 1)
+    const foeSp = put(s, "p2", ROKUKERA, 1)
+    const foeUlt = put(s, "p2", ULT_DRAG, 3)
+    s.turnPlayer = "p2"
+    s.priorityPlayer = "p2"
+    s.phase = "attack"
+    const err = handleAction(s, "p2", { type: "attack", instanceId: atk.instanceId })
+    assert(err === null, "相手スピリットがアタックできる")
+    assert(!soulCoreInTrash(s.players.p1), "ネクサス上のソウルコアは移せずトラッシュに置かれない")
+    assert(!foeSp.isRested && !foeUlt.isRested, "相手のスピリット/アルティメットは疲労しない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1458）")

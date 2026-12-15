@@ -297,6 +297,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 enableSoulCore(s)
                 s.players.p1.soulCore = { zone: "instance", instanceId: sourceInst.instanceId }
                 sourceInst.soulCoreOn = true
+            } else if (JSON.stringify(entry["action"] ?? {}).includes('"type":"moveSoulCore"')) {
+                enableSoulCore(s)
             }
             // condition ownCoresTotalAtLeast（フィールド/リザーブ/トラッシュのコア合計。BS32-XX01-2）は、足りるだけリザーブに置く
             const coresNeeded = (entry["condition"] as { ownCoresTotalAtLeast?: number } | undefined)?.ownCoresTotalAtLeast
