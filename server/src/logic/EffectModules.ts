@@ -554,23 +554,79 @@ export function consumeSummonHandDiscardPay(state: GameState, pid: PlayerId): vo
     list.splice(index, 1)
 }
 
+function destroyBpBonusEntryMatches(
+    state: GameState,
+    ownerPid: PlayerId,
+    source: CardInstance,
+    effect: Extract<EffectDef, { kind: "destroyBpThresholdBonus" }>,
+    level: number,
+    srcType: CardType | undefined,
+    numeric: boolean,
+    sourceCardId: string | undefined,
+): boolean {
+    if (effect.phaseTurn !== undefined) {
+        if (state.phase !== effect.phaseTurn.phase) return false
+        if (effect.phaseTurn.turn === "own" && state.turnPlayer !== ownerPid) return false
+        if (effect.phaseTurn.turn === "opponent" && state.turnPlayer === ownerPid) return false
+    }
+    if (effect.cardName !== undefined) {
+        const cid = sourceCardId ?? state.currentEffectSource?.cardId
+        if (cid === undefined || getCard(cid).name !== effect.cardName) return false
+    }
+    if (
+        effect.sourceTypes !== undefined
+            ? !(effectSourceTypeMatches(effect.sourceTypes, srcType, srcType !== undefined && state.currentEffectSource?.type === srcType ? state.currentEffectSource.extraSourceTypes : undefined) && numeric)
+            : effect.forUltimate
+              ? !(srcType === "ultimate" && numeric)
+              : !(srcType === "spirit" || srcType === "magic")
+    ) {
+        return false
+    }
+    return entryActive(state, ownerPid, source, effect, level)
+}
+
 // 発生源の持ち主の効果による「BP◯以下を破壊する」判定の閾値ボーナス合計（kind:"destroyBpThresholdBonus"）。
 // sourceTypes を書いたエントリはその種別の効果で上限が数値のときだけ乗る（BS32-007-2・009-3）。
 // 省略時は従来どおりスピリット/マジック（ブレイヴ自身・ネクサスの効果には効かない。Q22380）。
 // forUltimate の欄は srcType が ultimate で上限が数値のときだけ乗る
-export function destroyBpThresholdBonusFor(state: GameState, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean): number {
+export function destroyBpThresholdBonusFor(
+    state: GameState,
+    ownerPid: PlayerId,
+    srcType: CardType | undefined,
+    numeric: boolean,
+    sourceCardId?: string,
+): number {
     let total = 0
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "destroyBpThresholdBonus") continue
-            if (effect.sourceTypes !== undefined ? !(effectSourceTypeMatches(effect.sourceTypes, srcType, srcType !== undefined && state.currentEffectSource?.type === srcType ? state.currentEffectSource.extraSourceTypes : undefined) && numeric) : effect.forUltimate ? !(srcType === "ultimate" && numeric) : !(srcType === "spirit" || srcType === "magic")) continue
-            if (!entryActive(state, ownerPid, source, effect, level)) continue
+            if (!destroyBpBonusEntryMatches(state, ownerPid, source, effect, level, srcType, numeric, sourceCardId)) continue
             noteCoverage(effect, "destroyBpThresholdBonus")
             total += effect.amount
         }
     }
     return total
+}
+
+// 発生源の持ち主の「BP破壊効果」が【超装甲】では防げないか（kind:"destroyBpThresholdBonus" の ignoreSuperArmor。BS34-002-2・Q5627・Q5628）
+export function destroyBpIgnoresSuperArmor(
+    state: GameState,
+    ownerPid: PlayerId,
+    srcType: CardType | undefined,
+    numeric: boolean,
+    sourceCardId?: string,
+): boolean {
+    for (const source of effectSources(state, ownerPid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "destroyBpThresholdBonus" || effect.ignoreSuperArmor !== true) continue
+            if (!destroyBpBonusEntryMatches(state, ownerPid, source, effect, level, srcType, numeric, sourceCardId)) continue
+            noteCoverage(effect, "destroyBpThresholdBonus")
+            return true
+        }
+    }
+    return false
 }
 
 // kind:"lifeDamageMillGuard"：defenderPid のライフが減る直前に呼ぶ。発生源が有効なら持ち主のデッキを上から1枚破棄し、そのカードが match に一致していれば true（ライフを守る）。
@@ -1045,8 +1101,9 @@ export function payAutoPlan(
     cost: number,
     maintain: number,
     plan: { paySources: PaySource[]; soulFromReserve: boolean },
+    soulForCost = false,
 ): { placedFromField: number; soulMaintain: boolean } {
-    const soulMaintain = plan.soulFromReserve && maintain >= 1
+    const soulMaintain = !soulForCost && plan.soulFromReserve && maintain >= 1
     const placedFromField = payCost(state, pid, cost, plan.paySources, maintain, soulMaintain ? false : plan.soulFromReserve)
     return { placedFromField, soulMaintain }
 }

@@ -348,7 +348,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
               ? 0
               : placedCoresForSummon(card, level, { cores, levelCostBonus: summonLevelCostBonus(view, view.you, card), lv1Lock: summonLv1Lock(view, view.you, card) })
 
-    const requiresSoulCore = magicRequiresSoulCore(view, card, ui.magicTiming, actAsMagic)
+    const requiresSoulCore = magicRequiresSoulCore(view, card, ui.magicTiming, actAsMagic) || (!actAsMagic && !fromTegamoto && (view.summonConditionRequiresSoulCore?.includes(card.cardId) ?? false))
     // waiver配置は維持コア1個を[ソウルコア]が担うため、通常コアはコストぶんだけで足りる
     if (soulWaiver === true && ui.payMode === "auto" && !altAvailable && soulInReserve && reserve - 1 >= cost) {
         sendPlay(card.type, handIndex, targetInstanceId, undefined, undefined, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, exReductionTrashIndices, undefined, true, undefined, fromTegamoto, undefined, asMagic)

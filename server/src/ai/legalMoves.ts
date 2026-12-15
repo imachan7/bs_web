@@ -10,7 +10,8 @@ import { ifCondMet } from "../logic/actions/control"
 import type { ActionCtx } from "../logic/actions/types"
 import type { CardData, EffectAction, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { autoPayPlan } from "../logic/EffectModules"
-import { normalReserveOf } from "../logic/soulCore"
+import { normalReserveOf, soulCoreInReserve } from "../logic/soulCore"
+import { summonConditionIgnoreNeedsSoulCore } from "../logic/summonGate"
 import { getCard } from "../logic/GameState"
 import { trashSummonableIndices, trashSummonPayment } from "../logic/trashSummon"
 import { counterCandidates, counterCardOf, counterEntryOf, magicCounterCost } from "../logic/uTriggerCounter"
@@ -246,8 +247,10 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
         const levelsDesc = card.type === "magic" ? [] : card.levels.map((l) => l.level).sort((a, b) => b - a)
         if (card.type === "spirit" || card.type === "ultimate") {
             const millDeckCount = bestMillDeckCount(state, pid, card)
+            const needSoulForCond = card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true)
+            const paySoulRes = needSoulForCond && soulCoreInReserve(player) ? (true as const) : undefined
             const checkSummon = (lv: number, ps?: PaySource[]) =>
-                validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount)
+                validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, paySoulRes, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount)
             const summonOpts = payLevels(state, pid, levelsDesc, true, checkSummon)
             if (levelsDesc.length >= 3) {
                 const minLv = levelsDesc[levelsDesc.length - 1]!
@@ -268,7 +271,7 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
             }
             for (const o of summonOpts) {
                 moves.push({
-                    action: { type: "summon", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}) },
+                    action: { type: "summon", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}), ...(paySoulRes ? { paySoulCoreFromReserve: true as const } : {}), ...(millDeckCount ? { millDeckCount } : {}) },
                     reason: `${card.name}をLv${o.level}で召喚`,
                     ...(o.added ? { added: true as const } : {}),
                 })

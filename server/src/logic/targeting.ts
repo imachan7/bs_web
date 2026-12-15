@@ -54,6 +54,7 @@ export function pickEnemyCandidates(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: { kinds?: ("spirit" | "ultimate")[] },
+    ignoreSuperArmor?: boolean,
 ): CardInstance[] {
     const attempt: EffectAttempt = {
         // 「手札に戻らない」(bounceImmune)は対象に選べて解決で戻らないだけ（2026-10-23 ユーザー確認）なので、候補の列挙では bounce を渡さない。
@@ -66,6 +67,7 @@ export function pickEnemyCandidates(
         probing: true,
         ...(sourceType !== undefined ? { sourceType } : {}),
         ...(sourceColors !== undefined ? { sourceColors } : {}),
+        ...(ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
     }
     return targetableSpirits(
         state,
@@ -90,11 +92,12 @@ export function pickAnySideCandidates(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: { kinds?: ("spirit" | "ultimate")[] },
+    ignoreSuperArmor?: boolean,
 ): CardInstance[] {
     const opp = opponentOf(owner)
     // 封印された魔導書Lv1：マジックの効果なら、片側だけに変更する選択が済んでいる場合がある
     return applyBothSidesRedirectToCandidates(state, sourceType, [
-        ...pickEnemyCandidates(state, opp, Infinity, matches, sourceColors, sourceType, op, filter),
+        ...pickEnemyCandidates(state, opp, Infinity, matches, sourceColors, sourceType, op, filter, ignoreSuperArmor),
         // 自分側も待機状態は同じ判定
         ...targetableSpirits(state, owner, matches, filter),
     ])
@@ -113,6 +116,7 @@ export function pickAnySideByBp(
     op: EffectAttempt["op"] = "other",
     // 除去（破壊・手札に戻す・コアを取り除く）の自動選択は、BPに関わらず相手のスピリットを先に選ぶ
     preferOpponent = false,
+    ignoreSuperArmor?: boolean,
 ): { pid: PlayerId; inst: CardInstance } | null {
     const opp = opponentOf(owner)
     // 封印された魔導書Lv1：片側だけに変更する選択が済んでいれば、その側からしか選ばない
@@ -120,7 +124,7 @@ export function pickAnySideByBp(
     const oppCandidate =
         keepPid !== null && keepPid !== opp
             ? null
-            : pickEnemyByBp(state, opp, maxBp, matches, sourceColors, sourceType, op)
+            : pickEnemyByBp(state, opp, maxBp, matches, sourceColors, sourceType, op, undefined, ignoreSuperArmor)
     const ownCandidates =
         keepPid !== null && keepPid !== owner
             ? []
@@ -153,8 +157,9 @@ export function pickEnemyByBp(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: { kinds?: ("spirit" | "ultimate")[] },
+    ignoreSuperArmor?: boolean,
 ): CardInstance | null {
-    const all = pickEnemyCandidates(state, targetPid, maxBp, extraPredicate, sourceColors, sourceType, op, filter)
+    const all = pickEnemyCandidates(state, targetPid, maxBp, extraPredicate, sourceColors, sourceType, op, filter, ignoreSuperArmor)
     // 破壊待機状態の体も対象に取れるが、自動選択（AI・非対話）では、ほかに候補がいれば選ばない
     // （破壊した相手を手札に戻して助ける手になる。勝敗の誘発を破壊待機の列で解決するので、敗者がまだ場にいる。#554）
     const live = all.filter((s) => !isTrashWaiting(s))

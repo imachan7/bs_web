@@ -3,7 +3,7 @@ import { takeFromTrash } from "./zones/trash"
 import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { recordEffectDraw } from "./effectDrawStreak"
 import { costRemovalAllowedOn, costSpendableOn } from "./coreGate"
-import { summonConditionMet } from "./summonGate"
+import { summonConditionIgnoreNeedsSoulCore, summonConditionMet } from "./summonGate"
 import { validateEndTurn } from "./RuleValidator"
 import { trashSummonableIndices } from "./trashSummon"
 import { noteInstance } from "../../../shared/coverage"
@@ -1169,8 +1169,23 @@ export function viewFor(state: GameState, viewer: PlayerId): GameView {
         endStepLocks: state.endStepLocks.map((l) => ({ ...l, locks: [...l.locks] })),
         attacksThisTurn: state.attacksThisTurn,
         ...((() => {
-            const unmet = state.players[viewer].hand.filter((id) => getCard(id).summonCondition !== undefined && !summonConditionMet(state, viewer, getCard(id)))
-            return unmet.length > 0 ? { summonConditionUnmet: unmet } : {}
+            const sc = state.players[viewer].soulCore
+            const soulPayable = sc !== null && sc.zone !== "trash" && sc.zone !== "removed"
+            const unmet: string[] = []
+            const reqSoul: string[] = []
+            for (const id of state.players[viewer].hand) {
+                const c = getCard(id)
+                if (c.summonCondition === undefined || summonConditionMet(state, viewer, c)) continue
+                if (soulPayable && summonConditionIgnoreNeedsSoulCore(state, viewer, c, "hand", true)) {
+                    reqSoul.push(id)
+                } else {
+                    unmet.push(id)
+                }
+            }
+            return {
+                ...(unmet.length > 0 ? { summonConditionUnmet: unmet } : {}),
+                ...(reqSoul.length > 0 ? { summonConditionRequiresSoulCore: reqSoul } : {}),
+            }
         })()),
         ...((() => {
             const indices = trashSummonableIndices(state, viewer)

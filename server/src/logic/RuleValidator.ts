@@ -11,7 +11,7 @@ import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { moveCardCandidates } from "./actions/moveCards"
 import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, PaySource, PlayerId, TimedContent } from "../type"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summon"
-import { summonDenial } from "./summonGate"
+import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
 import { summonExtraDiscardPlan } from "./summonCostRules"
 import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance, keishoExcludedTeamAtLeast } from "./soulCore"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
@@ -276,7 +276,7 @@ export function validateSummon(
         if (flashError) return flashError
     }
 
-    const denial = summonDenial(state, { pid, cardId, from: "hand", cause: "normal", braveTargetInstanceId, ...(flashSummon ? { flash: true as const } : {}) })
+    const denial = summonDenial(state, { pid, cardId, from: "hand", cause: "normal", paid: true, braveTargetInstanceId, ...(flashSummon ? { flash: true as const } : {}) })
     if (denial) return denial
 
     if (isSoulSoku) {
@@ -379,6 +379,17 @@ export function validateSummon(
         return "支払うコストを超える数のネクサスは疲労させられません"
     }
     const cost = Math.max(0, costBeforeAssist - shinsokuDiscount)
+    if (card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true)) {
+        // 代替コスト・無償化は召喚コストに[ソウルコア]を使用できない（Q5624）
+        if (sokuFree || altSummon !== null) return "召喚条件を満たしていません"
+        const soulError = soulCorePaymentError({
+            cost,
+            paySoulCoreFromReserve: isSoulSoku || paySoulCoreFromReserve === true,
+            paySources,
+            soulCore: player.soulCore,
+        })
+        if (soulError) return soulError
+    }
     // 【ソウル神速】は余分（COST_MODEL §11）のみフィールドのコアから払える。召喚コスト（ソウルコア1個）と上に置くコアはリザーブ限定
     if (isSoulSoku && paySourcesTotal(paySources) > cost) {
         return cost === 0

@@ -1,0 +1,208 @@
+[
+  {
+    "cardId": "BS34-001",
+    "name": "角ペンギン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 1,
+    "reduction": [],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS34-002",
+    "name": "側近衆ホムラマンドリル",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "ultimate"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2\nカード名に「戦国六武将」と入っている自分のアルティメットカードすべては、召喚コストに[ソウルコア]を使用することで、召喚条件を無視する。\nLv2『自分のアタックステップ』\n自分の[戦国六武将レオンランサー]の「BP破壊効果」の上限を+10000し、その「BP破壊効果」は【超装甲】では防げない。",
+    "effects": [
+      {
+        "id": "BS34-002-e1",
+        "kind": "summonConditionIgnore",
+        "levels": [
+          1,
+          2
+        ],
+        "nameIncludes": "戦国六武将",
+        "requiresSoulCorePayment": true
+      },
+      {
+        "id": "BS34-002-e2",
+        "kind": "destroyBpThresholdBonus",
+        "levels": [
+          2
+        ],
+        "amount": 10000,
+        "forUltimate": true,
+        "cardName": "戦国六武将レオンランサー",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "ignoreSuperArmor": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-004",
+    "name": "鉄砲犬ザッシュ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2【スピリットソウル：赤】\n自分がアルティメットカードを召喚するとき、このスピリットに[赤](赤のシンボル1つ)を追加する。",
+    "effects": [
+      {
+        "id": "BS34-004-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "color": "red",
+        "count": 1,
+        "pick": {
+          "cardType": "ultimate"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-008",
+    "name": "聖炎龍",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP8000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS34-008-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 8000
+          }
+        }
+      }
+    ]
+  }
+]

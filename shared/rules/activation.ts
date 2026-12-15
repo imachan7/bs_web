@@ -393,14 +393,21 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     // ソウルコアの置き先のBP以下（BS32-062-2）は置いた後の盤面で決まる。組の判定はサーバーの pay が行う
     if (filter.maxBpOfPaidDestination || filter.paidDestination || filter.maxBpOfInstance !== undefined) return true
     const srcKind = card(source.cardId).type
+    let ignoreSuperArmor = false
     if (filter.maxBp !== undefined && (srcKind === "spirit" || srcKind === "ultimate")) {
         // forUltimate の欄はアルティメットの効果で数値の上限のときだけ。destroyBpThresholdBonusFor と同じ条件
         const numeric = typeof action.filter?.maxBp === "number"
+        const srcName = card(source.cardId).name
         for (const s of effectSources(board, pid)) {
             const lv = currentLevel(s).level
             for (const e of card(s.cardId).effects) {
                 if (e.kind !== "destroyBpThresholdBonus" || !entryActive(board, pid, s, e, lv)) continue
-                if (e.sourceTypes !== undefined ? e.sourceTypes.includes(srcKind) && numeric : e.forUltimate ? srcKind === "ultimate" && numeric : srcKind === "spirit") filter.maxBp += e.amount
+                if (e.phaseTurn !== undefined && (board.phase !== e.phaseTurn.phase || (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) || (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid))) continue
+                if (e.cardName !== undefined && srcName !== e.cardName) continue
+                if (e.sourceTypes !== undefined ? e.sourceTypes.includes(srcKind) && numeric : e.forUltimate ? srcKind === "ultimate" && numeric : srcKind === "spirit") {
+                    filter.maxBp += e.amount
+                    if (e.ignoreSuperArmor === true) ignoreSuperArmor = true
+                }
             }
         }
         // uTriggerDestroyBpBonus（期間つき。SJ14-27-3）も同じ条件で足す
@@ -408,7 +415,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     }
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     const src = card(source.cardId)
-    const attempt: EffectAttempt = { op: "destroy", scope: "targeted", actorPid: pid, sourceType: src.type, sourceColors: src.colors, probing: true }
+    const attempt: EffectAttempt = { op: "destroy", scope: "targeted", actorPid: pid, sourceType: src.type, sourceColors: src.colors, probing: true, ...(ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}) }
     const n = board.players[opp].field.spirits.filter((s) => matchesTarget(board, opp, s, filter, source.instanceId) && boardResistanceAgainst(board, opp, s, attempt) === null).length
     return n >= (action.upTo || action.count === "any" ? 1 : action.count)
 }

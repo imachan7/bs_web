@@ -531,6 +531,8 @@ export type EffectDefContinuous =
           familyFilter?: FamilyFilter // 対象カードが持つ系統（BS30-041-2。系統「竜人」のアルティメットカードだけ）
           maxPrintedCost?: number // カードに書かれたコストがこの値以下のものだけ（Q19191・Q19197。効果でコストが変わっていても印刷のコストで見る）
           burstOnly?: true // 指定時はバースト効果による召喚（from === "burst"）のときにだけ効く（BS28-066）
+          nameIncludes?: string // カード名にこの文字列を含むカードだけ（BS34-002-1）
+          requiresSoulCorePayment?: true // 召喚コストの支払いに[ソウルコア]を含めることで条件を無視する（BS34-002-1。Q5624）
       }
     | {
           // Q22600・Q22601：召喚条件の判定でだけ自分のアルティメットもスピリットに含めて数え、スピリット対象の他効果には当たらない
@@ -638,6 +640,9 @@ export type EffectDefContinuous =
           amount: number
           forUltimate?: true // アルティメットの効果（合体中のブレイヴ側の効果も、合体アルティメット1体として）の、数値で書かれた上限だけに乗る。省略時はスピリット・マジックの効果にだけ乗る（SD26-006）
           sourceTypes?: CardType[] // 乗る発生源の種別（BS32-007-2 は ["spirit"]、009-3 は ["spirit","brave","magic"]）。書いたエントリは数値で指定された上限だけに乗る。省略時は従来どおりスピリット・マジック（forUltimate ならアルティメット）
+          cardName?: string // 発生源のカード名（完全一致。合体ブレイヴの効果はホスト名で見る。BS34-002-2・Q5626）
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS34-002-2）
+          ignoreSuperArmor?: true // 対象の「BP破壊効果」は【超装甲】では防げない（BS34-002-2・Q5627・Q5628）
           condition?: { selfHasSoulCore: true } // このスピリットに[ソウルコア]が置かれている間だけ（BS32-007-2。entryActive が読む）
       }
     | {
