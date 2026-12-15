@@ -268,7 +268,11 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "sequence") return false
         // revealOpen より後ろの手はオープンした中身で決まるので、revealOpen まで見る（BSC18-015-2：デッキ0枚なら成立しない）
         const open = action.actions.findIndex((a) => a.type === "revealOpen")
-        return (open < 0 ? action.actions : action.actions.slice(0, open + 1)).every((a) => canPayResolve(state, owner, self, a, srcColors, srcType, eventTarget))
+        const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
+        return head.every((a, i) => {
+            if (i > 0 && a.type === "destroy" && a.filter?.lastTarget === true) return true
+            return canPayResolve(state, owner, self, a, srcColors, srcType, eventTarget)
+        })
     },
     // simultaneous：中の全部が成立するとき。自分自身を壊す組では、同じ個体を相手方の destroy の候補に数えない
     simultaneous: (state, owner, self, action, srcColors, srcType, eventTarget) => {
@@ -930,6 +934,14 @@ function judgePay(
     // コアを動かして自身が消滅しても発揮はできるが、then が自身にだけ掛かるときは掛ける相手がいなくなるので払えない（F14）
     if (!skipThen && !soulPaidAsIf && self && coreCostVanishesSelf(state, owner, self, c, srcType) && (action.then.type === "renjin" || ("target" in action.then && action.then.target === "self"))) {
         return { cost: c, reason: "効果を受けるこのスピリットが消滅する" }
+    }
+    // 「この効果発揮後、〜することで、この効果をもう1度だけ発揮する」：払った後の Lv が thenLevels を満たさなければ払えない（BS34-046-2）
+    if (!skipThen && !soulPaidAsIf && self && action.thenLevels !== undefined) {
+        const delta = c.type === "moveSoulCore" && soulCoreOnInstance(state.players[owner], self.instanceId) ? 1 : 0
+        const lvAfter = currentLevel({ ...self, cores: Math.max(0, self.cores - delta) }).level
+        if (!action.thenLevels.includes(lvAfter)) {
+            return { cost: c, reason: "コストを支払うと効果を発揮できるLvを満たさなくなる" }
+        }
     }
     // then がソウルコアの置き先を要るとき：置き先候補のうち then を解決できる組が1つでもあれば成立
     if (needsPaidDestination(action.then) && !skipThen) {
