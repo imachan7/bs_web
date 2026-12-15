@@ -30,8 +30,8 @@ const POISON = "BS01-129" // ポイズンシュート（紫マジック・コス
 const DOUBLE = "BS01-117" // ダブルドロー（赤マジック・コスト4。フラッシュあり。062-3 のコスト違いの囮）
 const TEMPEST = "BS01-122" // フレイムテンペスト（赤マジック・コスト6。フラッシュあり。062-3 のコスト違いの囮）
 const X06 = "BS29-X06" // アルティメット・グリフォン（白アルティメット・コスト8。Lv3：BP14000。Lv4-5：Uトリガー）
-const ZANI = "BS12-025" // ザニーガン（白スピリット・コスト1。Lv2：colorAs 赤＋）
-const SAIL = "BS12-028" // セイルフィッシュ（白スピリット・コスト3。Lv1･Lv2：）
+const ZANI = "BS12-025" // ザニーガン（白スピリット・コスト1。Lv2：colorAs 赤＋【重装甲：赤】）
+const SAIL = "BS12-028" // セイルフィッシュ（白スピリット・コスト3。Lv1･Lv2：【重装甲：白】）
 const MARCHEL = "BS29-033" // 天使マーチェル（黄スピリット・コスト6。Lv1：）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
 const RED5 = "BS01-016" // スケルトン・ジョウ（赤・コスト5）
@@ -257,29 +257,32 @@ assert(s.players.p2.field.spirits.length === 1 && s.players.p2.field.spirits[0]!
 finishBattle(s, "p2")
 }
 
-console.log("=== N5 062-3 装甲：赤装甲は止めない（Q20478・発生源は白のアルティメット） ===")
+console.log("=== N5 062-3 重装甲：【重装甲：赤】は止めない（Q20478・発生源は白のアルティメット） ===")
 {
 const s = game("part1295-062f-red")
 const x06 = put(s, "p1", X06, 1)
 putCombined(s, "p1", x06, SPIKA)
 s.players.p1.tegamoto = [FLAME]
-const zani = put(s, "p2", ZANI, 3) // Lv2・colorAs 赤・
+const zani = put(s, "p2", ZANI, 3) // Lv2・colorAs 赤・【重装甲：赤】
 assert(currentLevel(zani).level === 2, "ザニーガンは Lv2（前提）")
 attack(s, "p1", x06)
-assert(s.players.p2.field.spirits.length === 0, "赤のフラッシュ破壊でも、発生源が白のアルティメットなら赤装甲は止めない")
+assert(s.players.p2.field.spirits.length === 0, "赤のフラッシュ破壊でも、発生源が白のアルティメットなら【重装甲：赤】は止めない")
 assert(s.players.p2.trashCards.includes(ZANI), "ザニーガンは破壊された")
 finishBattle(s, "p2")
 }
 
-console.log("=== N5 062-3 装甲：白装甲は止める（発生源のホストが白） ===")
+console.log("=== N5 062-3 重装甲：【重装甲：白】でも止めない（Q20478・発生源のホストが白でもアルティメットの効果） ===")
 {
 const s = game("part1295-062f-white")
 const x06 = put(s, "p1", X06, 1)
 putCombined(s, "p1", x06, SPIKA)
 s.players.p1.tegamoto = [FLAME]
-const sail = put(s, "p2", SAIL, 1) // Lv1・・BP2000
+const sail = put(s, "p2", SAIL, 1) // Lv1・【重装甲：白】・BP2000
 attack(s, "p1", x06)
-assert(s.players.p2.field.spirits.length === 1 && s.players.p2.field.spirits[0]!.instanceId === sail.instanceId, "白のアルティメットの効果なので白装甲が止める")
+// Q20478「アルティメットの効果として発揮するので防げません」。【重装甲】の列挙は
+// スピリット/ブレイヴ/ネクサス/マジックで、アルティメットを含まない（#1266）
+assert(s.players.p2.field.spirits.length === 0 && !s.players.p2.field.spirits.some((sp) => sp.instanceId === sail.instanceId), "白のアルティメットの効果なので【重装甲：白】でも止めない")
+assert(s.players.p2.trashCards.includes(SAIL), "セイルフィッシュは破壊された")
 finishBattle(s, "p2")
 }
 
