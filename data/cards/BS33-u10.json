@@ -349,7 +349,6 @@
         },
         "granted": {
           "trigger": "onAttack",
-          "optional": false,
           "action": {
             "type": "pay",
             "cost": {
