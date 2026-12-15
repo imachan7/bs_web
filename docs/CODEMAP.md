@@ -2345,6 +2345,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `eraRangeOptions`（fn）：範囲セレクトの選択肢（値と表示名）。「その他」と「烈火伝編より後」は全区分にだけ含まれる
 - `eraInRange`（fn）
 - `decksInEraRange`（fn）：範囲内の候補だけに絞る（「ランダム対戦する」の抽選で使う。#1281）
+- `RandomScopeSettings`（型）：ランダム対戦の抽選範囲の細かい指定（#1285）。
+- `RandomCandidate`（型）
+- `isSdDeck`（fn）
+- `randomCandidates`（fn）
 - `pickRandomDeck`（fn）：範囲内の候補から1件選ぶ。候補が2件以上あれば現在のデッキを避ける。候補0件は null
 
 ## public/src/effectText.ts

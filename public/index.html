@@ -102,8 +102,26 @@
                         </div>
                         <button id="start-ai-btn" type="button" class="btn-outline">デッキ選んで対戦する</button>
                         <div class="ai-deck-random">
-                            <select id="ai-deck-random-range" aria-label="ランダム対戦の範囲（環境区分）"></select>
-                            <button id="ai-random-start-btn" type="button" class="btn-outline">ランダム対戦する</button>
+                            <div class="ai-random-row">
+                                <select id="ai-deck-random-range" aria-label="ランダム対戦の範囲（環境区分）"></select>
+                                <button id="ai-random-start-btn" type="button" class="btn-outline">ランダム対戦する</button>
+                            </div>
+                            <div class="ai-random-scope">
+                                <label class="ai-random-check">
+                                    <input id="ai-random-selected-only" type="checkbox" />
+                                    選択したデッキだけ
+                                </label>
+                                <button id="ai-random-pick-btn" type="button" class="btn-outline">候補デッキを選ぶ</button>
+                                <label class="ai-random-check">
+                                    <input id="ai-random-exclude-starters" type="checkbox" />
+                                    構築済みデッキを含まない
+                                </label>
+                                <label class="ai-random-check">
+                                    <input id="ai-random-exclude-sd" type="checkbox" />
+                                    SDデッキを含まない
+                                </label>
+                                <span id="ai-deck-random-count" class="ai-deck-random-count" role="status"></span>
+                            </div>
                             <span id="ai-deck-random-note" class="ai-deck-random-note" role="status"></span>
                         </div>
                     </section>

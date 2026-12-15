@@ -159,6 +159,43 @@ export function decksInEraRange<T extends { eraIndex: number | null }>(candidate
     return candidates.filter((c) => eraInRange(c.eraIndex, range))
 }
 
+// ランダム対戦の抽選範囲の細かい指定（#1285）。
+// 「選択したデッキだけ」が ON のときは選択集合だけが候補（編範囲・除外チェックより明示選択を優先）。
+// OFF のときは編範囲に加えて、構築済み全体／SD（商品コードが SD 始まりの構築済み）を外せる
+export interface RandomScopeSettings {
+    selectedOnly: boolean
+    selectedValues: readonly string[]
+    excludeStarters: boolean
+    excludeSd: boolean
+}
+
+export interface RandomCandidate {
+    value: string
+    kind: "custom" | "starter"
+    code: string
+    eraIndex: number | null
+}
+
+export function isSdDeck(candidate: { kind: "custom" | "starter"; code: string }): boolean {
+    return candidate.kind === "starter" && candidate.code.startsWith("SD")
+}
+
+export function randomCandidates<T extends RandomCandidate>(
+    candidates: readonly T[],
+    range: EraRange,
+    scope: RandomScopeSettings,
+): T[] {
+    if (scope.selectedOnly) {
+        const selected = new Set(scope.selectedValues)
+        return candidates.filter((c) => selected.has(c.value))
+    }
+    return decksInEraRange(candidates, range).filter((c) => {
+        if (scope.excludeStarters && c.kind === "starter") return false
+        if (scope.excludeSd && isSdDeck(c)) return false
+        return true
+    })
+}
+
 // 範囲内の候補から1件選ぶ。候補が2件以上あれば現在のデッキを避ける。候補0件は null
 export function pickRandomDeck<T extends { value: string; eraIndex: number | null }>(
     candidates: readonly T[],

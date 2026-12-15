@@ -5,10 +5,21 @@ import { COLOR_LABELS } from "../../../data/constants"
 import { cardImageSrcset, cardImageUrl } from "../cardArt"
 import { CUSTOM_DECK_PREFIX, deckRecipes, loadSavedDecks, showStarterDecks } from "./lobby"
 import { getDeckCover, parseStarterLabel, setDeckCover, summarizeDeck, SYMBOL_IMG, type DeckVisualSummary } from "./deckVisuals"
-import { deckEraIndex, decksInEraRange, eraRangeOptions, groupByEra, parseEraRange, pickRandomDeck } from "../deckEra"
+import {
+    deckEraIndex,
+    eraRangeOptions,
+    eraRangeValue,
+    groupByEra,
+    parseEraRange,
+    pickRandomDeck,
+    randomCandidates,
+    type RandomScopeSettings,
+} from "../deckEra"
 
 type TargetSelectId = "deck-select" | "ai-opp-deck-select"
 type PickerTab = "all" | "custom" | "starter"
+// single: デッキを1つ選ぶ通常の選択。randomScope: ランダム対戦の候補デッキを複数選ぶ（#1285）
+type PickerMode = "single" | "randomScope"
 
 interface DeckEntry {
     value: string
@@ -23,6 +34,7 @@ interface DeckEntry {
 
 let cardMap = new Map<string, CardData>()
 let activeTarget: TargetSelectId = "deck-select"
+let pickerMode: PickerMode = "single"
 let activeTab: PickerTab = "all"
 let activeColor: Color | null = null
 let searchText = ""
@@ -36,6 +48,58 @@ export function setShowcaseCards(cards: CardData[]): void {
 
 function lookupCard(cardId: string): CardData | undefined {
     return cardMap.get(cardId)
+}
+
+// ランダム対戦の範囲指定（#1285）。トグル・除外チェック・選択デッキ・編範囲を保存して次回も使う
+const AI_RANDOM_SCOPE_KEY = "bsweb:aiRandomScope"
+
+interface AiRandomScopeState extends RandomScopeSettings {
+    selectedValues: string[]
+    rangeValue: string
+}
+
+let aiRandomScope: AiRandomScopeState = {
+    selectedOnly: false,
+    selectedValues: [],
+    excludeStarters: false,
+    excludeSd: false,
+    rangeValue: "all",
+}
+
+function loadAiRandomScope(): void {
+    try {
+        const raw = localStorage.getItem(AI_RANDOM_SCOPE_KEY)
+        if (!raw) return
+        const parsed = JSON.parse(raw) as Partial<AiRandomScopeState>
+        aiRandomScope = {
+            selectedOnly: parsed.selectedOnly === true,
+            selectedValues: Array.isArray(parsed.selectedValues)
+                ? parsed.selectedValues.filter((v): v is string => typeof v === "string")
+                : [],
+            excludeStarters: parsed.excludeStarters === true,
+            excludeSd: parsed.excludeSd === true,
+            rangeValue: typeof parsed.rangeValue === "string" ? parsed.rangeValue : "all",
+        }
+    } catch {
+        // 読めなければ既定値のまま
+    }
+}
+
+function saveAiRandomScope(): void {
+    try {
+        localStorage.setItem(AI_RANDOM_SCOPE_KEY, JSON.stringify(aiRandomScope))
+    } catch {
+        // 覚えられないだけで動作には影響しない
+    }
+}
+
+// 現在の範囲指定での抽選候補（使用可能なデッキだけ）
+function currentRandomCandidates(): DeckEntry[] {
+    return randomCandidates(
+        collectEntries("ai-opp-deck-select").filter((e) => e.summary.valid),
+        parseEraRange(aiRandomScope.rangeValue),
+        aiRandomScope,
+    )
 }
 
 function collectEntries(targetId: TargetSelectId): DeckEntry[] {
@@ -280,8 +344,22 @@ function ensureModal(): HTMLDivElement {
 
 export function openDeckPicker(targetId: TargetSelectId): void {
     activeTarget = targetId
+    pickerMode = "single"
     coverEditingDeck = null
     const entries = collectEntries(targetId)
+    const hasCustom = entries.some((e) => e.kind === "custom")
+    if (!hasCustom && activeTab === "custom") activeTab = "all"
+    const backdrop = ensureModal()
+    backdrop.classList.remove("hidden")
+    renderModalBody()
+}
+
+// ランダム対戦の候補デッキを複数選ぶ（#1285）。マイデッキ・構築済みの両方から選べる
+function openRandomScopePicker(): void {
+    activeTarget = "ai-opp-deck-select"
+    pickerMode = "randomScope"
+    coverEditingDeck = null
+    const entries = collectEntries(activeTarget)
     const hasCustom = entries.some((e) => e.kind === "custom")
     if (!hasCustom && activeTab === "custom") activeTab = "all"
     const backdrop = ensureModal()
@@ -292,6 +370,7 @@ export function openDeckPicker(targetId: TargetSelectId): void {
 function closeDeckPicker(): void {
     coverEditingDeck = null
     document.getElementById("pc-deck-picker-backdrop")?.classList.add("hidden")
+    if (pickerMode === "randomScope") updateAiRandomScopeUI()
 }
 
 function renderCoverPicker(modal: HTMLElement, entry: DeckEntry): void {
@@ -388,14 +467,40 @@ function renderModalBody(): void {
     head.className = "dp-head"
     const title = document.createElement("div")
     title.className = "dp-title"
-    title.textContent = activeTarget === "ai-opp-deck-select" ? "AIのデッキを選ぶ" : "使用するデッキを選ぶ"
+    title.textContent = pickerMode === "randomScope"
+        ? `ランダム対戦の候補デッキを選ぶ（${aiRandomScope.selectedValues.length}件選択中）`
+        : activeTarget === "ai-opp-deck-select" ? "AIのデッキを選ぶ" : "使用するデッキを選ぶ"
 
+    const headActions = document.createElement("div")
+    headActions.className = "dp-head-actions"
+    if (pickerMode === "randomScope") {
+        const allBtn = document.createElement("button")
+        allBtn.type = "button"
+        allBtn.className = "dp-btn"
+        allBtn.textContent = "すべて選択"
+        allBtn.addEventListener("click", () => {
+            aiRandomScope.selectedValues = entries.filter((e) => e.summary.valid).map((e) => e.value)
+            saveAiRandomScope()
+            renderModalBody()
+        })
+        const clearBtn = document.createElement("button")
+        clearBtn.type = "button"
+        clearBtn.className = "dp-btn"
+        clearBtn.textContent = "すべて解除"
+        clearBtn.addEventListener("click", () => {
+            aiRandomScope.selectedValues = []
+            saveAiRandomScope()
+            renderModalBody()
+        })
+        headActions.append(allBtn, clearBtn)
+    }
     const closeBtn = document.createElement("button")
     closeBtn.type = "button"
     closeBtn.className = "dp-close"
     closeBtn.textContent = "閉じる"
     closeBtn.addEventListener("click", closeDeckPicker)
-    head.append(title, closeBtn)
+    headActions.appendChild(closeBtn)
+    head.append(title, headActions)
 
     // ツールバー（タブ・色絞り込み・検索）
     const tools = document.createElement("div")
@@ -454,14 +559,31 @@ function renderModalBody(): void {
 }
 
 function createDeckCaseCard(entry: DeckEntry, selectedValue: string): HTMLDivElement {
+    const inScope = pickerMode === "randomScope" && aiRandomScope.selectedValues.includes(entry.value)
+    const isSelected = pickerMode === "randomScope" ? inScope : entry.value === selectedValue
     const card = document.createElement("div")
-    card.className = `deck-case${entry.value === selectedValue ? " is-selected" : ""}${entry.summary.valid ? "" : " is-invalid"}`
+    card.className = `deck-case${isSelected ? " is-selected" : ""}${entry.summary.valid ? "" : " is-invalid"}`
+    card.dataset.deckValue = entry.value
 
     const mainBtn = document.createElement("button")
     mainBtn.type = "button"
     mainBtn.className = "deck-case-select"
     mainBtn.disabled = !entry.summary.valid
+    mainBtn.setAttribute("aria-pressed", String(isSelected))
     mainBtn.addEventListener("click", () => {
+        if (pickerMode === "randomScope") {
+            // 候補への追加／除外を切り替える。モーダルは開いたまま続けて選べる（スクロール位置は保つ）
+            aiRandomScope.selectedValues = inScope
+                ? aiRandomScope.selectedValues.filter((v) => v !== entry.value)
+                : [...aiRandomScope.selectedValues, entry.value]
+            saveAiRandomScope()
+            const wrap = document.querySelector(".dp-grid-wrap")
+            const scrollTop = wrap?.scrollTop ?? 0
+            renderModalBody()
+            const nextWrap = document.querySelector(".dp-grid-wrap")
+            if (nextWrap) nextWrap.scrollTop = scrollTop
+            return
+        }
         selectDeckValue(activeTarget, entry.value)
         closeDeckPicker()
     })
@@ -483,8 +605,15 @@ function createDeckCaseCard(entry: DeckEntry, selectedValue: string): HTMLDivEle
     mainBtn.append(cover, cbar, info)
     card.appendChild(mainBtn)
 
-    // 自作デッキには「表紙変更」「編集」の補助操作を添える
-    if (entry.kind === "custom") {
+    if (inScope) {
+        const check = document.createElement("span")
+        check.className = "deck-case-check"
+        check.textContent = "✓ 候補"
+        card.appendChild(check)
+    }
+
+    // 自作デッキには「表紙変更」「編集」の補助操作を添える（候補選択モードでは出さない）
+    if (entry.kind === "custom" && pickerMode === "single") {
         const foot = document.createElement("div")
         foot.className = "deck-case-foot"
         const coverBtn = document.createElement("button")
@@ -546,6 +675,7 @@ function renderModalGrid(container: HTMLElement, allEntries: DeckEntry[], select
 export function refreshLobbyDeckShowcase(): void {
     renderSelectedPreview()
     renderAiDeckTrigger()
+    updateAiRandomScopeUI()
 }
 
 export function installLobbyDeckShowcase(): void {
@@ -583,35 +713,84 @@ export function installLobbyDeckShowcase(): void {
 
 // AI対戦欄の「ランダム対戦する」（#1281）。範囲（全区分／〜○○編／○○編のみ）を選んで押すと、
 // その場で使用可能なデッキ（オリジナル40枚以上＋スタート）から抽選して対戦開始する。
-// 押すまでデッキは決まっていないので、開始まで何のデッキか分からない
+// 押すまでデッキは決まっていないので、開始まで何のデッキか分からない。
+// 範囲はさらに細かく指定できる（#1285）：「選択したデッキだけ」トグルで選択集合からのみ、
+// チェックで構築済み全体／SDだけを除外。設定は保存して次回も使う
 function installAiDeckRandom(): void {
     const rangeSelect = document.getElementById("ai-deck-random-range") as HTMLSelectElement | null
     if (!rangeSelect || rangeSelect.dataset.installed) return
     rangeSelect.dataset.installed = "1"
+    loadAiRandomScope()
     for (const opt of eraRangeOptions()) {
         const o = document.createElement("option")
         o.value = opt.value
         o.textContent = opt.label
         rangeSelect.appendChild(o)
     }
+    rangeSelect.value = eraRangeValue(parseEraRange(aiRandomScope.rangeValue))
     rangeSelect.addEventListener("change", () => {
-        const note = document.getElementById("ai-deck-random-note")
-        if (note) note.textContent = ""
+        aiRandomScope.rangeValue = rangeSelect.value
+        saveAiRandomScope()
+        clearAiRandomNote()
+        updateAiRandomScopeUI()
     })
+
+    const bindCheck = (id: string, apply: (checked: boolean) => void) => {
+        document.getElementById(id)?.addEventListener("change", (e) => {
+            apply((e.target as HTMLInputElement).checked)
+            saveAiRandomScope()
+            clearAiRandomNote()
+            updateAiRandomScopeUI()
+        })
+    }
+    bindCheck("ai-random-selected-only", (checked) => { aiRandomScope.selectedOnly = checked })
+    bindCheck("ai-random-exclude-starters", (checked) => { aiRandomScope.excludeStarters = checked })
+    bindCheck("ai-random-exclude-sd", (checked) => { aiRandomScope.excludeSd = checked })
+    document.getElementById("ai-random-pick-btn")?.addEventListener("click", openRandomScopePicker)
+
+    updateAiRandomScopeUI()
+}
+
+function clearAiRandomNote(): void {
+    const note = document.getElementById("ai-deck-random-note")
+    if (note) note.textContent = ""
+}
+
+// 範囲指定の表示を現在の設定・候補に合わせる（候補件数、選択件数、使えない指定の無効化）
+function updateAiRandomScopeUI(): void {
+    const rangeSelect = document.getElementById("ai-deck-random-range") as HTMLSelectElement | null
+    if (!rangeSelect) return
+    const setCheck = (id: string, checked: boolean, disabled: boolean) => {
+        const box = document.getElementById(id) as HTMLInputElement | null
+        if (!box) return
+        box.checked = checked
+        box.disabled = disabled
+    }
+    // 「選択したデッキだけ」のときは明示選択が候補のすべて。編範囲と除外チェックは効かないので無効化して見せる
+    rangeSelect.disabled = aiRandomScope.selectedOnly
+    setCheck("ai-random-selected-only", aiRandomScope.selectedOnly, false)
+    setCheck("ai-random-exclude-starters", aiRandomScope.excludeStarters, aiRandomScope.selectedOnly)
+    setCheck("ai-random-exclude-sd", aiRandomScope.excludeSd, aiRandomScope.selectedOnly)
+    const pickBtn = document.getElementById("ai-random-pick-btn")
+    if (pickBtn) pickBtn.textContent = `候補デッキを選ぶ（${aiRandomScope.selectedValues.length}件選択中）`
+    const count = document.getElementById("ai-deck-random-count")
+    if (count) count.textContent = `候補 ${currentRandomCandidates().length}件`
 }
 
 // 「ランダム対戦する」を押したときに呼ぶ。範囲内から抽選したデッキ値を返す。
-// 候補が無ければ開始せず、欄の下に分かる表示を出して null を返す（セレクト・保存値は書き換えない）
+// 候補が無ければ開始せず、欄の下に理由が分かる表示を出して null を返す（セレクト・保存値は書き換えない）
 export function pickRandomAiDeckValue(): string | null {
-    const rangeSelect = document.getElementById("ai-deck-random-range") as HTMLSelectElement | null
     const note = document.getElementById("ai-deck-random-note")
-    const candidates = decksInEraRange(
-        collectEntries("ai-opp-deck-select").filter((e) => e.summary.valid),
-        parseEraRange(rangeSelect?.value ?? "all"),
-    )
+    const candidates = currentRandomCandidates()
     const picked = pickRandomDeck(candidates, { kind: "all" }, "")
     if (!picked) {
-        if (note) note.textContent = "この範囲に選べるデッキがありません"
+        if (note) {
+            note.textContent = aiRandomScope.selectedOnly
+                ? aiRandomScope.selectedValues.length === 0
+                    ? "候補デッキが選ばれていません。「候補デッキを選ぶ」から選んでください"
+                    : "選択したデッキに使えるものがありません（40枚未満・削除済みなど）"
+                : "この範囲に選べるデッキがありません"
+        }
         return null
     }
     if (note) note.textContent = ""

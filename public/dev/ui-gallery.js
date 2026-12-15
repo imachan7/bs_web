@@ -1978,6 +1978,77 @@ const SCENES = [
       c.notes.push("AI対戦の開始ボタン2つ（範囲13択）OK")
     },
   },
+  // #1285：ランダム対戦の範囲指定（選択デッキだけ／構築済み・SD除外／候補件数／保存）
+  {
+    id: "aiDeckRandomScope", name: "21v ランダム対戦の範囲指定（選択デッキだけ・構築済み／SD除外・候補件数）",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      const win = c.A.defaultView
+      win.sessionStorage.clear()
+      win.localStorage.clear()
+      // マイデッキ1つ（40枚）と、保存済みの範囲指定（選択デッキだけ ON、候補は自作＋SD02）を仕込む
+      win.localStorage.setItem("bsweb:decks", JSON.stringify([
+        { name: "範囲テスト", cards: { "BS01-001": 40 }, updatedAt: "2026-12-15T00:00:00.000Z" },
+      ]))
+      win.localStorage.setItem("bsweb:aiRandomScope", JSON.stringify({
+        selectedOnly: true, selectedValues: ["custom:範囲テスト", "sd02"],
+        excludeStarters: false, excludeSd: false, rangeValue: "all",
+      }))
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("トップ画面の読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/"
+      })
+      const doc = frame.contentDocument
+      for (let i = 0; i < 40 && !doc.getElementById("ai-deck-random-count")?.textContent; i++) await sleep(150)
+      const selectedOnly = doc.getElementById("ai-random-selected-only")
+      const excludeStarters = doc.getElementById("ai-random-exclude-starters")
+      const excludeSd = doc.getElementById("ai-random-exclude-sd")
+      const range = doc.getElementById("ai-deck-random-range")
+      const count = doc.getElementById("ai-deck-random-count")
+      const pickBtn = doc.getElementById("ai-random-pick-btn")
+      if (!selectedOnly?.checked) throw new Error("保存した「選択したデッキだけ」が復元されていない")
+      if (count.textContent !== "候補 2件") throw new Error(`選択デッキだけの候補件数が2でない: ${count.textContent}`)
+      if (!range.disabled || !excludeStarters.disabled || !excludeSd.disabled) {
+        throw new Error("選択デッキだけのときに編範囲・除外チェックが無効化されていない")
+      }
+      if (!pickBtn.textContent.includes("2件選択中")) throw new Error(`選択件数表示が無い: ${pickBtn.textContent}`)
+      c.notes.push("保存復元・候補2件・編範囲と除外の無効化 OK")
+      // 候補選択モーダル：選択中の2件に印が付き、クリックで切り替わる
+      pickBtn.click()
+      await sleep(400)
+      const marked = [...doc.querySelectorAll(".deck-case .deck-case-check")].filter(vis)
+      if (marked.length !== 2) throw new Error(`候補の印が2件でない: ${marked.length}`)
+      const sjCase = doc.querySelector('.deck-case[data-deck-value="sj13_robo"] .deck-case-select')
+      if (!sjCase) throw new Error("構築済み（SJ13）のケースが候補選択に出ていない")
+      sjCase.click()
+      await sleep(300)
+      if (!doc.querySelector(".dp-title")?.textContent.includes("3件選択中")) {
+        throw new Error(`クリックで候補が増えていない: ${doc.querySelector(".dp-title")?.textContent}`)
+      }
+      doc.querySelector(".dp-close")?.click()
+      await sleep(300)
+      if (count.textContent !== "候補 3件") throw new Error(`候補追加後の件数が3でない: ${count.textContent}`)
+      const saved = JSON.parse(win.localStorage.getItem("bsweb:aiRandomScope"))
+      if (!saved.selectedValues.includes("sj13_robo")) throw new Error("選択デッキが保存されていない")
+      c.notes.push("候補モーダルの印・追加・保存 OK")
+      // トグルを切って SD だけ除外：自作＋SJ13 の2件（SDは全部外れる）
+      selectedOnly.click()
+      await sleep(200)
+      excludeSd.click()
+      await sleep(200)
+      if (count.textContent !== "候補 2件") throw new Error(`SD除外の候補件数が2でない: ${count.textContent}`)
+      // 構築済み全体を除外：自作だけの1件
+      excludeStarters.click()
+      await sleep(200)
+      if (count.textContent !== "候補 1件") throw new Error(`構築済み除外の候補件数が1でない: ${count.textContent}`)
+      c.notes.push("SD除外で2件・構築済み除外で1件 OK")
+      if (doc.defaultView.innerWidth < 900) doc.querySelector(".mode-ai")?.scrollIntoView()
+      await sleep(200)
+    },
+  },
   // #1277：魂交換ボタン（ソウルコア画像＋交換）と Lv 表示の色
   {
     id: "soulSwapLvColor", expectNoStateVfx: true, name: "21t 魂交換ボタンとLv表示の色",
