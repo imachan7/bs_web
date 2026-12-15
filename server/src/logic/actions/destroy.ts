@@ -53,7 +53,7 @@ import { payCoresFromFieldOrReserveToTrash } from "./cores"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { countedAmount } from "../counted"
 import { tryNexusReviveOnDestroy } from "../revive"
-import { recordDestroysOf, resolveHandFreeSummon } from "../removal"
+import { recordDestroysOf, resolveAttackEndedZoneFreeSummonInternal, resolveHandFreeSummon } from "../removal"
 import { destroyEachOwnSymbolColor } from "./destroyByOwnSymbols"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
@@ -1527,6 +1527,10 @@ const resolveHandFreeSummonHandler: ActionHandler<"resolveHandFreeSummon"> = (ct
     resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.cost, action.then)
 }
 
+const attackEndedZoneFreeSummonInternalHandler: ActionHandler<"attackEndedZoneFreeSummonInternal"> = (ctx, action) => {
+    resolveAttackEndedZoneFreeSummonInternal(ctx.state, action)
+}
+
 // 破壊したカードを lastMoved に残す（if の cond.last・カウンタ lastCost が読む。IF_UNIFY.md §5）。
 // recordAppend（「残りN体」の分割再開）のときは上書きでなく追記：対象選びのたびに再入しても
 // 「この効果で破壊したスピリット1体につき」が全数を見られる（nexusProgress の gone と同じ枠の渡し方）
@@ -1633,6 +1637,7 @@ function destroyOwnNexusesAny(ctx: ActionCtx, action: DestroyNexusAction): void 
 const handlers = {
     resolveFushiSummon: resolveFushiSummonHandler,
     resolveHandFreeSummon: resolveHandFreeSummonHandler,
+    attackEndedZoneFreeSummonInternal: attackEndedZoneFreeSummonInternalHandler,
     resolveOwnDestroyTriggers: resolveOwnDestroyTriggersHandler,
     resolveOwnBattleLoseTriggers: resolveOwnBattleLoseTriggersHandler,
     resolveOwnVanishTriggers: resolveOwnVanishTriggersHandler,

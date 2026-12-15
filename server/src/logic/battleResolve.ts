@@ -402,11 +402,13 @@ export function resolveDirectedBlock(state: GameState): void {
     }
     const validIds = [id, coId].filter(isTargetValid)
     if (validIds.length > 0 && attacker && !instEffectsSuppressed(attacker) && levelOk) {
-        finishBlockDeclaration(state, defenderPid, validIds[0]!, true, validIds[1])
+        // ブロックが成立した時点（ブロック宣言時の誘発より前）で記録する。誘発の中で指定先が
+        // 破壊・消滅しても、バトル相手として数えられるように（#1343）
         if (leftEffectId !== undefined && state.battle) {
             state.battle.directedOpponents = [...validIds]
             state.battle.battleOpponentLeftTrigger = { sourceInstanceId: attacker.instanceId, effectId: leftEffectId }
         }
+        finishBlockDeclaration(state, defenderPid, validIds[0]!, true, validIds[1])
     }
     // アタッカーの『このスピリットのバトル時』は、指定アタックでは**ブロックが確定したこの時点**で
     // 発揮する（アタック宣言の時点ではまだ相手が決まっていないため。BS11-X02 滅神星龍ダークヴルム・ノヴァの
