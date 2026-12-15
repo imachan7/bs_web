@@ -2084,6 +2084,60 @@ const SCENES = [
       c.notes.push("魂交換ボタン（画像＋交換）・Lv色クラス OK")
     },
   },
+  // #1287：Lv表示が公式バッジ素材（Lv1〜6）で、コア数・シンボルと重ならない
+  {
+    id: "lvBadgeMaterial", expectNoStateVfx: true, name: "21v Lv表示の公式バッジ素材（Lv1〜6・自分・相手・疲労・重疲労）",
+    board: () => ({
+      me: base({
+        hand: [],
+        field: {
+          spirits: [
+            { cardId: "BS10-X01", cores: 1 }, // Lv1
+            { cardId: "BS10-X01", cores: 3 }, // Lv2
+            { cardId: "BS10-X01", cores: 6 }, // Lv3
+            { cardId: "BS10-X01", cores: 10 }, // Lv4
+            { cardId: "BS28-X03", cores: 4 }, // Lv5
+            { cardId: "BS28-X03", cores: 7 }, // Lv6
+          ],
+          nexuses: [{ cardId: "BS14-075", cores: 2 }], // 2シンボル・Lv2
+        },
+      }),
+      opp: base({
+        hand: [],
+        field: {
+          spirits: [
+            { cardId: "BS10-X01", cores: 6, isRested: true }, // Lv3 疲労
+            { cardId: "BS28-X03", cores: 7 }, // Lv6（重疲労は run で付ける）
+          ],
+          nexuses: [],
+        },
+      }),
+    }),
+    run: async (c) => {
+      const oppCards = [...c.A.querySelectorAll('#opp-spirits .card[data-card-id="BS28-X03"]')]
+      oppCards[0]?.classList.add("rested", "heavy-rested")
+      await sleep(500)
+      const lvs = [...c.A.querySelectorAll(".stat-lv")].filter(vis)
+      if (lvs.length < 8) throw new Error(`Lv表示が足りない: ${lvs.length}件`)
+      for (const el of lvs) {
+        const m = el.className.match(/lv-color-(\d)/)
+        const bg = c.A.defaultView.getComputedStyle(el).backgroundImage
+        if (!m || !bg.includes(`/imgs/lv/lv${m[1]}.png`)) throw new Error(`バッジ素材が付いていない: ${el.className} / ${bg}`)
+        if (el.textContent !== `Lv${m[1]}`) throw new Error(`Lvテキストが残っていない: ${el.textContent}`)
+        const r = el.getBoundingClientRect()
+        if (r.width < 16 || r.height < 10) throw new Error(`バッジが小さい: ${r.width}×${r.height}`)
+        // 同じカードのコア数・シンボル列と重ならないこと
+        const card = el.closest(".card")
+        for (const part of card.querySelectorAll(".cores, .symbols")) {
+          const s = part.getBoundingClientRect()
+          const w = Math.min(r.right, s.right) - Math.max(r.left, s.left)
+          const h = Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top)
+          if (w > 2 && h > 2) throw new Error(`Lvバッジが ${part.className} と重なった: ${Math.round(w)}×${Math.round(h)}px`)
+        }
+      }
+      c.notes.push(`Lvバッジ素材${lvs.length}件（Lv1〜6含む）・重なりなし OK`)
+    },
+  },
   // F8（BS31-088-2）：トラッシュからソウルコアで召喚できるカードがある場面（枚数印＋一覧の召喚ボタン）
   {
     id: "trashSummonable", name: "21o トラッシュ召喚可能（枚数印＋一覧の召喚ボタン）",
@@ -2643,6 +2697,7 @@ function audit(f) {
   // 見切れ：部品の一部が、はみ出しを切る（overflow: hidden／clip）親の端で切られている。ネクサスのシンボルが欄の下端で欠けていた
   for (const l of leaves) {
     if (l.el.tagName === "IMG") continue // カードの絵は枠で切り抜いて見せる作り（合体ブレイヴの絵など）
+    if (l.el.classList.contains("stat-lv")) continue // Lv表示は公式バッジ素材の画像で、テキストは判定用（#1287）
     for (let a = l.el.parentElement; a && a !== d.body; a = a.parentElement) {
       const cs = w.getComputedStyle(a), r = a.getBoundingClientRect()
       if (/auto|scroll/.test(cs.overflowX) && (l.r.right <= r.left || l.r.left >= r.right)) break
@@ -2731,6 +2786,7 @@ function audit(f) {
   }
   for (const el of d.querySelectorAll("#game button, #card-dock button, #game h1, #game h2, #game h3")) {
     if (!el.offsetParent || el.disabled || w.getComputedStyle(el).visibility === "hidden") continue
+    if (el.className.includes("lv-color-")) continue // Lvボタンは公式バッジ素材の画像表示で、テキストは判定用（#1287）
     const t = el.textContent.trim()
     if (!t) continue
     const cs = w.getComputedStyle(el), fg0 = rgba(cs.color)
