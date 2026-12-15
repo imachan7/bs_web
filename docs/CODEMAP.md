@@ -2097,6 +2097,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `PartnerFilter`（型）：partnerFilter の maxBp だけ、ResolvedTargetFilter に無い "subjectBp"（イベント主体の実効BP以下）を書ける。
 - `EffectDefTrigger`（型）
+- `ReviveOnDestroyScope`（型）：── reviveOnDestroy の scope×軸 許可表（#1268 項目10）──────────────────
+- `REVIVE_ON_DESTROY_SCOPE_AXES`（const）：scope ごとに読まれる軸（id/kind/levels/scope/when/cost/revived を除く）
+- `REVIVE_ON_DESTROY_WHEN_AXES`（const）：when の軸（matchesWhen が読むもの。未知の軸は条件が無言で消える）
+- `REVIVE_ON_DESTROY_COST_AXES`（const）：cost の本軸。applyCost は if 連鎖で先頭の1つだけ払うため、本軸は最大1つ
+- `REVIVE_ON_DESTROY_COST_MODIFIERS`（const）：cost の修飾軸→併用必須の本軸（単独で書くと読まれない）
+- `REVIVE_ON_DESTROY_REVIVED_AXES`（const）：revived の軸（braveStay は toHand/handOrDeckTop の修飾）
 
 ## server/src/types/fieldEvent.ts
 
@@ -2131,6 +2137,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `Keyword`（型）：キーワード効果。今後同名キーワードを持つカードが多数追加されるため、
 - `GrantableKeyword`（型）：kind:"keywordGrant" で付与できるキーワード（実挙動がエンジン側保持判定か、
+- `KEYWORD_ENTRY_COMMON_AXES`（const）：全キーワード共通で読まれる軸（whileCombined・condition は entryActive、
+- `KeywordEntryAxes`（型）
+- `KEYWORD_ENTRY_AXES`（const）
+- `KEYWORD_GRANT_COMMON_AXES`（const）：kind:"keywordGrant" の軸。付与先の絞り込み・発揮条件は
+- `KEYWORD_GRANT_AXES`（const）
+- `TIMED_KEYWORD_AXES`（const）：期間つき付与（timedContent の type:"keyword"）の軸。colors を読むのは
 
 ## server/src/types/lifeGuard.ts
 

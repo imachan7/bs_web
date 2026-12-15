@@ -539,3 +539,76 @@ export type EffectDefTrigger =
           // 発動開始時点のトラッシュは burstFinish フレームの trashBefore で運び、fireOwnBurstActivated が走査する
           levels: null
       }
+
+// ── reviveOnDestroy の scope×軸 許可表（#1268 項目10）──────────────────
+// 読み手（logic/revive.ts）は scope ごとに経路が分かれ、読む軸集合が違う。
+// 対象外 scope に軸を書いても型（1つの optional 袋）は通ってしまい、
+// 制限が無言で消えて発火する（fail-open）か、軸自体が無視される。
+// JSON データは型検査の外なので、scripts/validate-cards.ts がこの表を import して落とす。
+// 許可集合は読み手由来（各経路が実際に読む軸だけ）。
+export type ReviveOnDestroyScope = "self" | "ownAll" | "opponentAll" | "ownNexus" | "chosenInstance"
+
+// scope ごとに読まれる軸（id/kind/levels/scope/when/cost/revived を除く）
+export const REVIVE_ON_DESTROY_SCOPE_AXES: Record<ReviveOnDestroyScope, readonly string[]> = {
+    // 自身の経路：keywordFilter/minFamilies/perDestroyed/pickMany/reviveGroupAll/lentOnly は読まれない
+    self: [
+        "whileCombined", "optional", "filter", "requireOwnFieldHasName", "phaseTurn", "then",
+        "oncePerTurn", "condition", "alsoVoidCoreToReserve", "alsoOnReturn", "returnOnly", "onVanishByOpponent",
+    ],
+    // 他の発生源の経路：requireOwnFieldHasName/alsoOnReturn/returnOnly は読まれない
+    // （alsoOnReturn は bounceGate が scope:"self" だけを見る）
+    ownAll: [
+        "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "lentOnly", "optional", "filter",
+        "keywordFilter", "minFamilies", "phaseTurn", "then", "oncePerTurn", "condition",
+        "alsoVoidCoreToReserve", "onVanishByOpponent",
+    ],
+    // ownAll と同じ経路だが対象は選んだ1体だけ
+    chosenInstance: [
+        "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "lentOnly", "optional", "filter",
+        "keywordFilter", "minFamilies", "phaseTurn", "then", "oncePerTurn", "condition",
+        "alsoVoidCoreToReserve", "onVanishByOpponent",
+    ],
+    // 相手側の発生源の経路。確認・コスト支払い・then・alsoVoidCoreToReserve は
+    // 破壊された側の持ち主に対して解決されるため、書くと支払者・受益者が逆になる。
+    // perDestroyed/pickMany/reviveGroupAll の選択も破壊された側に出るため書けない
+    opponentAll: [
+        "whileCombined", "lentOnly", "filter", "keywordFilter", "minFamilies", "phaseTurn", "condition",
+        "onVanishByOpponent",
+    ],
+    // ネクサス版は固定実装（tryNexusReviveOnDestroy）：発生源の疲労（cost.exhaustSelf）で
+    // 疲労状態で残るだけ。when/revived/then 等は読まれない（when は空、revived は {rested:true} のみ）
+    ownNexus: ["filter", "optional"],
+}
+
+// when の軸（matchesWhen が読むもの。未知の軸は条件が無言で消える）
+export const REVIVE_ON_DESTROY_WHEN_AXES = [
+    "byOpponentEffect", "opponentEffectSourceTypes", "byOpponent", "byBattleVsArmorColor",
+    "byBattleVsHeavyArmorColor", "byBattle", "byBattleKillerLevel", "byBattleKillerMaxBp",
+    "byBattleKillerMinBp", "byBattleKillerKinds", "killerFilter", "refreshedAtDestroy",
+] as const
+
+// cost の本軸。applyCost は if 連鎖で先頭の1つだけ払うため、本軸は最大1つ
+// （exhaustOwn* の3表記は同じ「自分の1体を疲労」スロットで、合わせて1つと数える。
+// exhaustOwnOne と系統表記の併用は候補の絞り込みとして両方読まれる）
+export const REVIVE_ON_DESTROY_COST_AXES = [
+    "returnSelfToHand", "returnCombinedBraveToHand", "exhaustSelf", "sourceCoresToTrash",
+    "keepOneCoreRestToTrash", "oneCoreToVoid", "oneCoreToTrash", "reserveOneToTrash",
+    "fieldOrReserveOneToTrash", "handDiscardOne", "millSelfOneMatching", "exhaustOwnFamilyOne",
+    "exhaustOwnOne", "exhaustOpponentOne", "destroyOwnNexusOne", "ownLifeOneToVoid",
+    "ownLifeOneToReserve", "millSelfCount", "opponentMillCount", "opponentUltimateCoreOneToReserve",
+    "opponentHandDiscardRandomOne", "exhaustOwnSameFamilyOne", "opponentLifeOneToTrash",
+    "discardOwnBurst", "discardUnderOne", "trashCardsToHandAll", "destroySelf",
+    "exhaustOwnNexusOne", "voidOneToSelf", "ownLifeOneToSelf", "revealHandCard",
+] as const
+
+// cost の修飾軸→併用必須の本軸（単独で書くと読まれない）
+export const REVIVE_ON_DESTROY_COST_MODIFIERS: Readonly<Record<string, string>> = {
+    alsoFromTegamoto: "handDiscardOne",
+    handDiscardCardType: "handDiscardOne",
+    noOwnBurst: "ownLifeOneToSelf",
+}
+
+// revived の軸（braveStay は toHand/handOrDeckTop の修飾）
+export const REVIVE_ON_DESTROY_REVIVED_AXES = [
+    "rested", "keepState", "toHand", "handOrDeckTop", "toBurst", "braveStay",
+] as const
