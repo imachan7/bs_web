@@ -1885,9 +1885,9 @@ const SCENES = [
       }
     },
   },
-  // #1277：AIデッキのランダム選択（範囲セレクト）と、デッキ選択モーダルの環境区分の見出し・バッジ
+  // #1277・#1281：AI対戦の開始ボタン2つ（デッキ選んで／ランダム）とデッキ名表示・編見出し
   {
-    id: "aiDeckRandomEra", name: "21s AIデッキのランダム選択と環境区分",
+    id: "aiDeckRandomEra", name: "21s AI対戦の開始ボタン2つとデッキ名表示",
     board: standby,
     run: async (c) => {
       const frame = c.A.defaultView.frameElement
@@ -1903,48 +1903,39 @@ const SCENES = [
       for (let i = 0; i < 40 && doc.querySelectorAll("#ai-deck-random-range option").length < 13; i++) await sleep(150)
       const range = doc.getElementById("ai-deck-random-range")
       if (!range || range.options.length !== 13) throw new Error(`範囲セレクトの選択肢が13でない: ${range?.options.length}`)
-      const select = doc.getElementById("ai-opp-deck-select")
-      const before = select.value
-      const beforeLabel = select.selectedOptions[0]?.textContent ?? ""
-      // #1281：開始まで不明ランダム。有効中はセレクト・ケース・保存値に実際のデッキ名が出ない
-      doc.getElementById("ai-deck-random-btn").click()
-      await sleep(300)
-      if (select.value !== "__hidden_random__") throw new Error(`不明ランダム有効中のセレクト値が目印でない: ${select.value}`)
-      if (!(select.selectedOptions[0]?.textContent ?? "").includes("？？？")) throw new Error("セレクト表示が？？？でない")
-      const triggerText = doc.getElementById("ai-deck-visual-btn")?.textContent ?? ""
-      if (!triggerText.includes("？？？")) throw new Error(`AIデッキ表示が？？？でない: ${triggerText}`)
-      if (beforeLabel && triggerText.includes(beforeLabel)) throw new Error("不明ランダム有効中に元のデッキ名が表示されている")
-      const savedLast = doc.defaultView.localStorage.getItem("bsweb:lastDeck:ai-opp-deck-select")
-      if (savedLast === "__hidden_random__") throw new Error("保存値に不明ランダムの目印が残っている")
-      if (!(doc.getElementById("ai-deck-random-note")?.textContent ?? "").includes("対戦開始時に抽選")) throw new Error("候補数の表示が無い")
-      if (doc.getElementById("ai-deck-random-btn").getAttribute("aria-pressed") !== "true") throw new Error("不明ランダム中ボタンが押下状態でない")
-      // 手動で選び直すと解除される
-      const manual = [...select.options].find((o) => !o.disabled && o.value !== "__hidden_random__")
-      select.value = manual.value
-      select.dispatchEvent(new doc.defaultView.Event("change", { bubbles: true }))
-      await sleep(200)
-      if (doc.getElementById("ai-deck-random-btn").getAttribute("aria-pressed") !== "false") throw new Error("手動選択で不明ランダムが解除されていない")
-      if ([...select.options].some((o) => o.value === "__hidden_random__")) throw new Error("解除後に目印の選択肢が残っている")
-      // もう一度有効にして、モーダルの見出し・バッジ確認へ進む（選択中ケースは無い）
-      doc.getElementById("ai-deck-random-btn").click()
-      await sleep(300)
-      if (select.value !== "__hidden_random__") throw new Error("不明ランダムを再度有効にできない")
-      // デッキ選択モーダルを開いて環境区分の見出しとバッジを見る
+      // 開始ボタンは2つ：選んだデッキで開始／範囲から抽選して開始
+      const startBtn = doc.getElementById("start-ai-btn")
+      const randomBtn = doc.getElementById("ai-random-start-btn")
+      if (!startBtn?.textContent.includes("デッキ選んで対戦する")) throw new Error(`選んで対戦ボタンが無い: ${startBtn?.textContent}`)
+      if (!randomBtn?.textContent.includes("ランダム対戦する")) throw new Error(`ランダム対戦ボタンが無い: ${randomBtn?.textContent}`)
+      if (doc.getElementById("ai-deck-random-btn")) throw new Error("旧トグルボタンが残っている")
+      // AIデッキ欄は名前が先頭で、編バッジが無く、名前が省略表示になっていない
       const trigger = doc.getElementById("ai-deck-visual-btn")
       if (trigger && vis(trigger)) {
+        const nameEl = trigger.querySelector(".ai-deck-name")
+        if (!nameEl?.textContent) throw new Error("AIデッキ名が表示されていない")
+        if (trigger.querySelector(".ai-deck-era, .deck-case-era")) throw new Error("AIデッキ欄に編バッジが残っている")
+        const firstText = [...trigger.children].find((el) => el.textContent.trim())?.textContent.trim()
+        if (firstText !== nameEl.textContent.trim()) throw new Error(`デッキ名が先頭でない: ${trigger.textContent}`)
+        const nameStyle = doc.defaultView.getComputedStyle(nameEl)
+        if (nameStyle.whiteSpace === "nowrap" || nameStyle.textOverflow === "ellipsis") throw new Error("デッキ名が省略表示になっている")
+        if (nameEl.scrollWidth > nameEl.clientWidth + 1) throw new Error(`デッキ名が欄からはみ出している: ${nameEl.scrollWidth}/${nameEl.clientWidth}`)
+        c.notes.push(`AIデッキ名「${nameEl.textContent}」が先頭・折り返し表示 OK`)
+        // デッキ選択モーダル：編見出しでの区分けは残し、ケースの編バッジは無い
         trigger.click()
         await sleep(400)
         const headings = [...doc.querySelectorAll(".dp-era-heading")].filter(vis)
         const badges = [...doc.querySelectorAll(".deck-case-era")].filter(vis)
         if (headings.length === 0) throw new Error("デッキ選択モーダルに環境区分の見出しが無い")
-        if (badges.length === 0) throw new Error("デッキケースに環境区分バッジが無い")
-        c.notes.push(`環境区分の見出し${headings.length}件・バッジ${badges.length}件 OK`)
+        if (badges.length !== 0) throw new Error(`デッキケースに編バッジが残っている: ${badges.length}件`)
+        c.notes.push(`環境区分の見出し${headings.length}件・ケースの編バッジなし OK`)
+        doc.querySelector(".dp-close")?.click()
+        await sleep(300)
       }
-      // モーダルを閉じて、不明ランダム有効中のロビー（？？？表示）を撮る
-      doc.querySelector(".dp-close")?.click()
-      await sleep(300)
-      if (select.value !== "__hidden_random__") throw new Error("モーダルを閉じても不明ランダムが有効でない")
-      c.notes.push("AIデッキの開始まで不明ランダム（範囲13択・名前が出ない・手動選択で解除）OK")
+      // スマホではAI対戦欄までスクロールして撮る
+      if (doc.defaultView.innerWidth < 900) doc.querySelector(".mode-ai")?.scrollIntoView()
+      await sleep(200)
+      c.notes.push("AI対戦の開始ボタン2つ（範囲13択）OK")
     },
   },
   // #1277：魂交換ボタン（ソウルコア画像＋交換）と Lv 表示の色

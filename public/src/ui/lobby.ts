@@ -6,11 +6,6 @@ export const DECK_STORAGE_KEY = "bsweb:decks"
 
 export const CUSTOM_DECK_PREFIX = "custom:"
 
-// AIデッキ「開始まで不明ランダム」有効中のセレクト値。実際のデッキは開始時に抽選するので、
-// セレクトにも保存値（lastDeck）にも実際のデッキ名を残さないための目印（#1281）
-export const HIDDEN_RANDOM_DECK_VALUE = "__hidden_random__"
-export const HIDDEN_RANDOM_DECK_LABEL = "？？？（開始まで不明）"
-
 // デッキビルダー（デッキ構築画面）と同じ保存フォーマット
 export interface SavedDeck {
     name: string
@@ -89,12 +84,6 @@ function buildDeckSelect(selectId: string, saved: SavedDeck[], withStarters: boo
     const select = byId(selectId) as HTMLSelectElement
     const want = select.value || readStore(lastDeckKey(selectId))
     select.replaceChildren()
-    if (selectId === "ai-opp-deck-select" && want === HIDDEN_RANDOM_DECK_VALUE) {
-        const option = document.createElement("option")
-        option.value = HIDDEN_RANDOM_DECK_VALUE
-        option.textContent = HIDDEN_RANDOM_DECK_LABEL
-        select.appendChild(option)
-    }
     if (saved.length > 0) {
         const group = document.createElement("optgroup")
         group.label = "オリジナル"
@@ -138,11 +127,7 @@ export function rememberLobbyInputs(): void {
 // 選んだデッキを覚える（対戦後はページを読み直してロビーへ戻るため、覚えておかないと先頭に戻る）
 export function rememberDeckSelection(): void {
     for (const id of ALL_DECK_SELECT_IDS) {
-        byId(id).addEventListener("change", (e) => {
-            const value = (e.target as HTMLSelectElement).value
-            // 不明ランダムの目印は保存しない（実際のデッキも保存しない。#1281）
-            if (value !== HIDDEN_RANDOM_DECK_VALUE) writeStore(lastDeckKey(id), value)
-        })
+        byId(id).addEventListener("change", (e) => writeStore(lastDeckKey(id), (e.target as HTMLSelectElement).value))
     }
     for (const box of document.querySelectorAll<HTMLInputElement>("input[data-show-starters]")) {
         box.checked = showStarterDecks()

@@ -154,7 +154,7 @@ export function eraInRange(eraIndex: number | null, range: EraRange): boolean {
     return range.kind === "upTo" ? eraIndex <= range.eraIndex : eraIndex === range.eraIndex
 }
 
-// 範囲内の候補だけに絞る（「開始まで不明ランダム」の候補数表示と開始時抽選で使う。#1281）
+// 範囲内の候補だけに絞る（「ランダム対戦する」の抽選で使う。#1281）
 export function decksInEraRange<T extends { eraIndex: number | null }>(candidates: readonly T[], range: EraRange): T[] {
     return candidates.filter((c) => eraInRange(c.eraIndex, range))
 }
