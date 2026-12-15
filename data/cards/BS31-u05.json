@@ -43,7 +43,6 @@
         ],
         "phase": "attack",
         "turn": "opponent",
-        "optional": false,
         "action": {
           "type": "destroy",
           "count": 1,
@@ -93,7 +92,6 @@
         "condition": {
           "selfHasSoulCore": true
         },
-        "optional": false,
         "action": {
           "type": "refresh",
           "target": "self"
@@ -391,7 +389,6 @@
         "condition": {
           "selfHasSoulCore": true
         },
-        "optional": false,
         "action": {
           "type": "lifeCrush",
           "count": 1

@@ -2869,7 +2869,6 @@
           2
         ],
         "byAttackOnly": true,
-        "optional": false,
         "action": {
           "type": "destroy",
           "count": 1,
@@ -2907,7 +2906,6 @@
           "sourceType": "spirit",
           "sourceKeyword": "kyoka"
         },
-        "optional": false,
         "action": {
           "type": "destroy",
           "nexus": "only",
@@ -10185,7 +10183,6 @@
         "braveInSpiritState": true
       },
       "selfMode": "source",
-      "optional": false,
       "action": {
         "type": "placeCores",
         "from": "void",

@@ -186,7 +186,6 @@
           "team": "アブソリューツ",
           "summonedBy": "onstage"
         },
-        "optional": false,
         "action": {
           "type": "sequence",
           "actions": [
@@ -508,7 +507,6 @@
         "subjectSide": "opponent",
         "selfMode": "source",
         "oncePerSimultaneousExhaust": true,
-        "optional": false,
         "action": {
           "type": "placeCores",
           "from": "void",
@@ -606,7 +604,6 @@
             "spirit"
           ]
         },
-        "optional": false,
         "action": {
           "type": "refresh",
           "target": "self"
@@ -732,7 +729,6 @@
         "phase": "attack",
         "keywordActivatedFilter": "myUnit",
         "selfMode": "source",
-        "optional": false,
         "action": {
           "type": "placeCores",
           "from": "void",

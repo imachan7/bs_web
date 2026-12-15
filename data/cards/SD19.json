@@ -792,7 +792,6 @@
     ],
     "phase": "attack",
     "turn": "opponent",
-    "optional": false,
     "action": {
      "type": "if",
      "cond": {
@@ -876,7 +875,6 @@
     "condition": {
      "firstAttackOfTurn": true
     },
-    "optional": false,
     "action": {
      "type": "draw",
      "count": 1
@@ -892,7 +890,6 @@
     "phase": "attack",
     "turn": "own",
     "byBattleOnly": true,
-    "optional": false,
     "action": {
      "type": "destroy",
      "nexus": "only",

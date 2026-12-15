@@ -836,7 +836,6 @@
       "ultimate"
      ]
     },
-    "optional": false,
     "action": {
      "type": "return",
      "to": "hand",
@@ -860,7 +859,6 @@
     },
     "phase": "attack",
     "turn": "opponent",
-    "optional": false,
     "action": {
      "type": "return",
      "to": "hand",

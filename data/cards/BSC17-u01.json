@@ -453,7 +453,6 @@
         "levels": [
           4
         ],
-        "optional": false,
         "action": {
           "type": "uTrigger",
           "count": 1,

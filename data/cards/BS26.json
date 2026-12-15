@@ -2143,7 +2143,6 @@
       "ultimate"
      ]
     },
-    "optional": false,
     "action": {
      "type": "timedEffect",
      "content": [
@@ -2482,7 +2481,6 @@
      ]
     },
     "selfMode": "source",
-    "optional": false,
     "action": {
      "type": "refresh",
      "target": "self"
@@ -2759,7 +2757,6 @@
       "min": 6
      }
     },
-    "optional": false,
     "action": {
      "type": "sequence",
      "actions": [
@@ -4591,7 +4588,6 @@
       "ultimate"
      ]
     },
-    "optional": false,
     "action": {
      "type": "draw",
      "count": 1
@@ -6292,7 +6288,6 @@
       "ultimate"
      ]
     },
-    "optional": false,
     "action": {
      "type": "exhaust",
      "count": 1,

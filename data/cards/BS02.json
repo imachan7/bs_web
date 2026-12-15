@@ -1543,8 +1543,7 @@
     ],
     "action": {
      "type": "linkNexusCoresChoice"
-    },
-    "optional": false
+    }
    }
   ]
  },

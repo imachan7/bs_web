@@ -1177,7 +1177,6 @@
     "phase": "attack",
     "turn": "own",
     "selfMode": "source",
-    "optional": false,
     "action": {
      "type": "refresh",
      "target": "self"
@@ -5781,7 +5780,6 @@
      "type": "refresh",
      "target": "self"
     },
-    "optional": false,
     "selfMode": "source"
    },
    {

@@ -137,7 +137,6 @@
      "summonedBy": "onstage"
     },
     "uniqueByName": true,
-    "optional": false,
     "action": {
      "type": "draw",
      "count": 1
@@ -574,7 +573,6 @@
     "duringSelfAttack": true,
     "selfMode": "source",
     "firstZeroOfSpiritThisTurn": true,
-    "optional": false,
     "action": {
      "type": "draw",
      "count": 1

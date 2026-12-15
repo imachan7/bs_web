@@ -4418,7 +4418,6 @@
      "nexus",
      "magic"
     ],
-    "optional": false,
     "action": {
      "type": "exhaust",
      "target": "self",
@@ -5860,7 +5859,6 @@
     "levels": null,
     "byAttackOnly": true,
     "selfMode": "source",
-    "optional": false,
     "action": {
      "type": "trashSelfFromField"
     }

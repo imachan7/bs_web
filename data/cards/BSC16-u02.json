@@ -559,7 +559,6 @@
     "subjectFilter": {
      "team": "アブソリューツ"
     },
-    "optional": false,
     "action": {
      "type": "draw",
      "count": 1
@@ -775,7 +774,6 @@
     "turn": "own",
     "selfMode": "source",
     "attackerAsTarget": true,
-    "optional": false,
     "action": {
      "type": "timedEffect",
      "side": "own",

@@ -1541,7 +1541,6 @@
         "subjectFilter": {
           "keyword": "funsai"
         },
-        "optional": false,
         "action": {
           "type": "if",
           "cond": {
@@ -3013,7 +3012,6 @@
             "ultimate"
           ]
         },
-        "optional": false,
         "action": {
           "type": "moveCards",
           "from": "trash",
@@ -4236,7 +4234,6 @@
             "max": 6
           }
         },
-        "optional": false,
         "action": {
           "type": "timedEffect",
           "content": [
@@ -5830,7 +5827,6 @@
         "event": "ownDeckMillPrevented",
         "levels": null,
         "whileCombined": true,
-        "optional": false,
         "action": {
           "type": "timedEffect",
           "content": [
@@ -6160,7 +6156,6 @@
             "ultimate"
           ]
         },
-        "optional": false,
         "action": {
           "type": "placeCores",
           "from": "void",
@@ -6376,7 +6371,6 @@
             "冥主"
           ]
         },
-        "optional": false,
         "action": {
           "type": "removeCores",
           "count": 1,

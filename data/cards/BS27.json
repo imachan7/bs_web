@@ -1528,7 +1528,6 @@
      ],
      "family": "新生"
     },
-    "optional": false,
     "action": {
      "type": "placeCores",
      "from": "void",
@@ -3885,8 +3884,7 @@
      "type": "destroy",
      "nexus": "only",
      "count": 1
-    },
-    "optional": false
+    }
    }
   ]
  },
@@ -5430,7 +5428,6 @@
      ]
     },
     "selfMode": "source",
-    "optional": false,
     "action": {
      "type": "draw",
      "count": 1
@@ -6066,7 +6063,6 @@
     "perDestroyed": true,
     "repeatPerCount": true,
     "selfMode": "source",
-    "optional": false,
     "action": {
      "type": "discard",
      "from": "hand",
@@ -6313,7 +6309,6 @@
      ]
     },
     "repeatPerCount": true,
-    "optional": false,
     "action": {
      "type": "draw",
      "count": 1
@@ -7714,7 +7709,6 @@
      ]
     },
     "selfMode": "source",
-    "optional": false,
     "action": {
      "type": "refresh",
      "target": "self"

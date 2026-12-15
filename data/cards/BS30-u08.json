@@ -497,7 +497,6 @@
         "phase": "attack",
         "turn": "own",
         "exhaustedBy": "kyoshu",
-        "optional": false,
         "action": {
           "type": "sequence",
           "actions": [

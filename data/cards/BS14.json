@@ -3344,7 +3344,6 @@
      2,
      3
     ],
-    "optional": false,
     "action": {
      "type": "refresh",
      "filter": {
