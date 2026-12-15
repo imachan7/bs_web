@@ -257,6 +257,7 @@ export function checkAuraCondition(
     if (typeof condition === "object" && "selfNotCombined" in condition) return sourceInst !== undefined && !instIsCombined(sourceInst)
     if (typeof condition === "object" && "selfRested" in condition) return sourceInst !== undefined && sourceInst.isRested === condition.selfRested
     if (typeof condition === "object" && "selfBpAtMost" in condition) return sourceInst !== undefined && effectiveBp(board, sourcePid, sourceInst) <= condition.selfBpAtMost
+    if (typeof condition === "object" && "selfBpAtLeast" in condition) return sourceInst !== undefined && effectiveBp(board, sourcePid, sourceInst) >= condition.selfBpAtLeast
     if (condition === "ownReserveNotEmpty") return player.reserve >= 1
     if (typeof condition === "object" && "selfHasSoulCore" in condition) return selfHasSoulCore(board, sourceInst)
     if (typeof condition === "object" && "soulCoreIn" in condition) return soulCoreInZone(board, sourcePid, condition.soulCoreIn)
@@ -348,9 +349,9 @@ export function checkAuraCondition(
         const { ownUltimateAtLeast, color } = condition
         return player.field.ultimates.filter((u) => color === undefined || instHasColor(u, color)).length >= ownUltimateAtLeast
     }
-    // { ownFieldHasAllNames: string[] }：指定したカード名すべてが1体ずつ揃っている間（MagicCondition と同じ判定。名前の完全一致）
+    // { ownFieldHasAllNames: string[] }：指定したカード名すべてが1体ずつ揃っている間（スピリット・アルティメット・ネクサス対象。名前の完全一致）
     if ("ownFieldHasAllNames" in condition) {
-        const names = new Set(player.field.spirits.map((s) => card(s.cardId).name))
+        const names = new Set([...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses].map((s) => card(s.cardId).name))
         return condition.ownFieldHasAllNames.every((n) => names.has(n))
     }
     if ("selfSpiritCores" in condition) {
@@ -430,7 +431,7 @@ export function checkAuraCondition(
 //  知らない形は上の hasOwnFamily へ落ちて無言で不成立になっていた。#897）
 const AURA_CONDITION_STRING_FORMS = new Set(["ownReserveNotEmpty", "hasOwnBurstSet", "opponentAttackerRefreshed"])
 const AURA_CONDITION_OBJECT_KEYS = new Set([
-    "anyOf", "allOf", "selfInBattle", "duringIkkidachi", "not", "selfNotCombined", "selfRested", "selfBpAtMost",
+    "anyOf", "allOf", "selfInBattle", "duringIkkidachi", "not", "selfNotCombined", "selfRested", "selfBpAtMost", "selfBpAtLeast",
     "firstBattleOfTurn", "ownAttacksAtLeast", "ownTrashAllColor", "ownTrashOnlyColor",
     "opponentFieldColorsAtLeast", "ownFieldOnlyColor", "ownFieldOnlySymbolColor", "opponentBurstSet", "ownTeamAtLeast",
     "ownAllHaveTeam", "ownSpiritMatches", "opponentSpiritMatches", "ownEffectVanishedOpponentSpirit",

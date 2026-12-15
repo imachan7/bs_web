@@ -131,3 +131,4 @@ export type GlobalConstraintDef =
     | { type: "burstMagicBanByOwnNexusCost" } // 発生源の持ち主の相手は、持ち主のフィールドのネクサスの今のコスト（instAllCosts）のどれかと印刷コストが同じバーストを発動できず、同じコストのマジックカードを使用できない（BS32-052-2。burstActivationForbidden と magicColorBanned が共通の集合計算で判定）
     | { type: "summonConditionExcludeSpiritCost"; maxCost: number } // Q22604：アルティメットの召喚条件を数えるとき、コスト maxCost 以下のスピリットは数に入れない
     | { type: "noDefeatAtZeroLife"; onlySymbolColor?: Color } // 発生源の持ち主は、ライフが0になっても敗北しない（BS32-XX02-1。onlySymbolColor 指定時は自分のフィールドのシンボルがその色だけの間。Q5484〜Q5488・Q12487）
+    | { type: "opponentActivationUseCost"; on: ("burst" | "magic")[]; amount: number } // 発生源の持ち主の相手は、on に含まれる種別（バースト発動／マジックカード使用）の宣言時に amount コスト余分に支払わなければ発動・使用できない（BS34-052-2。Q5709〜Q5712）

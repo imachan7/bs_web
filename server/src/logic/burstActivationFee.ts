@@ -1,12 +1,15 @@
 // 概念: バーストの発動コスト（globalConstraint "burstActivationCost"）。発動宣言時に払う。払えなければ発動できず、セットしたまま残る
 import { effectiveCost } from "../../../shared/cost"
-import { burstActivationCostActive } from "../../../shared/rules/constraints"
+import { burstActivationCostActive, burstFixedActivationFee } from "../../../shared/rules/activationUseFee"
 import type { GameState, PlayerId } from "../type"
 import { costPayPlan, payAutoPlan } from "./EffectModules"
 import { getCard, log } from "./GameState"
+import { burstCardIgnoresEffects } from "./keywords/burst"
 
 export function burstActivationFee(state: GameState, holderPid: PlayerId, cardId: string): number {
-    return burstActivationCostActive(state, holderPid) ? effectiveCost(state, holderPid, getCard(cardId)) : 0
+    const cardCostFee = burstActivationCostActive(state, holderPid) ? effectiveCost(state, holderPid, getCard(cardId)) : 0
+    const fixedFee = burstCardIgnoresEffects(cardId) ? 0 : burstFixedActivationFee(state, holderPid)
+    return cardCostFee + fixedFee
 }
 
 export function burstFeeUnpayable(state: GameState, holderPid: PlayerId, cardId: string): boolean {
