@@ -20,6 +20,7 @@ import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { attachBrave, countEffectCounter, destroyCombinedBraves, recordBp, recordTimed, findSpiritAny, fireNexusDeployed, fireSummonSequence, flushBounces, markBounce, placeBurst, requestChoice, resolveAction, resolveTensho, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
 import { destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
 import { matchesPick } from "./revealAction"
+import { withBoundCount } from "../eventCards"
 import { destroyAllTargetList, destroyTargetList, ownSideDestroyCandidates } from "./destroy"
 import { returnToHandCandidateCountForPay } from "./bounce"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
@@ -159,9 +160,15 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
 // 全部解決する（BS14-100ストームアタック）
 const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
     const { state, owner, self, srcColors, srcType } = ctx
+        const actions = action.bindCount !== undefined
+            ? (() => {
+                const n = countEffectCounter(state, owner, self ?? null, action.bindCount, srcType)
+                return action.actions.map((a) => withBoundCount(a, n))
+            })()
+            : action.actions
         // 自分の枠を作る。前半を選ばなかった（「〜できる」）とき後ろの if が前の効果の記録を見ない・途中に挟まった別の効果の記録と混ざらない（IF_UNIFY.md §6）
         const scope = action.keepScope ? currentRecordScope(state) : newRecordScope()
-        resolveInOrder(state, action.actions, {
+        resolveInOrder(state, actions, {
             resolve: (a) => {
                 state.recordScope = scope
                 ctx.resolve(a, { ...(action.passEventTarget && ctx.targetInstanceId !== undefined ? { targetInstanceId: ctx.targetInstanceId } : {}) })

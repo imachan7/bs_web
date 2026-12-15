@@ -21,6 +21,7 @@ import {
     emitEvent,
     applyJugekiCoreToVoid,
     tryHandFreeSummonOnLifeDamaged,
+    tryAttackEndedZoneFreeSummon,
     battleBp,
     bofuCountFor,
     fireFieldEventTriggers,
@@ -321,6 +322,7 @@ function fireBattleEndFor(state: GameState, pid: PlayerId, inst: CardInstance, r
     }
     // 【招雷】（BS25）：『バトル終了時』と同じ地点で、生き残っているときだけ発動する
     if (!state.winner) tryShoraiOnBattleEnd(state, pid, inst)
+    if (!state.winner && role === "attacker") tryAttackEndedZoneFreeSummon(state, pid, inst)
     if (!state.winner && inst.destroyAtBattleEnd && findBattler(state.players[pid], inst.instanceId)) destroySpirit(state, pid, inst.instanceId)
 }
 

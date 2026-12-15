@@ -98,6 +98,8 @@ export type EffectCounter =
     | "opponentFieldSpiritColors" // opponentFieldColorsのスピリット限定版（ネクサスを含めない。BS15共通器）
     | "ownFieldSpiritColors" // 自分のフィールドのスピリットの色の種類数（重複除く。多色1体は色の数だけ数える。ネクサスは含めない。fieldColorCount を自分側で使う）
     | "ownSymbolColors" // 自分のフィールドのシンボルから作れる異なる色の最大数（1シンボル1色・究極シンボル除外。ownSymbolColorCount。Q26613・Q16780・Q16781）
+    | { ownSpiritSymbolColors: FamilyFilter } // 系統で絞った自分のスピリットのシンボルの色数（BS34-009-2）
+    | "boundCount" // sequence.bindCount で解決開始時に1回だけ数えた値を展開する印（BS34-009-2）
     | "lastBattleDestroyedBp" // 直前のバトルで破壊されたスピリットの破壊直前の実効BP（記録が無ければ0）
     | "lastBattleDestroyedCost" // 直前のバトルで破壊されたスピリットのコスト
     | "lastBattleBlockerTrashCost" // このバトルでブロックした相手のスピリット（スピリットカードのみ）のうち、

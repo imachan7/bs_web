@@ -54,6 +54,7 @@ import { COLOR_LABELS } from "../../../../data/constants"
 import { countedAmount } from "../counted"
 import { tryNexusReviveOnDestroy } from "../revive"
 import { recordDestroysOf, resolveHandFreeSummon } from "../removal"
+import { destroyEachOwnSymbolColor } from "./destroyByOwnSymbols"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
 import { destroyDenial } from "../destroyGate"
@@ -211,6 +212,10 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
     }
         if (action.all) {
             destroyAllTargets(ctx, action)
+            return
+        }
+        if (action.eachOwnSymbolColor) {
+            destroyEachOwnSymbolColor(ctx, action, destroyContext)
             return
         }
         // eachFilter：「コスト0/1/2/3/4の相手のスピリット1体ずつを破壊する」。条件ごとに1体を選び終えてから、1つの同時破壊にまとめる

@@ -77,6 +77,7 @@ export function countAuraCounter(
     }
     if (counter === "opponentFieldColors") return opponentFieldColorCount(board, sourcePid)
     if (counter === "opponentFieldSpiritColors") return opponentFieldColorCount(board, sourcePid, true)
+    if (counter === "ownSymbolColors") return ownSymbolColorCount(board.players[sourcePid])
     if (counter === "exhaustedEnemies") {
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
         return countSpiritsWeighted(board, sourcePid, opp, (s) => s.isRested, countingSourceType)

@@ -176,13 +176,27 @@ export interface PendingChoice {
         checkedIds: string[]
     }
     handFreeSummon?: {
-        // 手札のカード自身による召喚の確認待ち（kind:"freeSummonFromHandOnLifeDamaged" 等）。
-        // **action は解決しない**。選べば手札のそのカードを召喚する。
+        // 手札/トラッシュのカード自身による召喚の確認待ち（kind:"freeSummonFromHandOnLifeDamaged" 等）。
+        // **action は解決しない**。選べばそのカードを召喚する。
         // cost があるときは有償版（そのコストとして召喚できる。BS30-X02-1）。無ければコストを支払わない
         pid: PlayerId
         cardId: string
+        zone?: "hand" | "trash"
         cost?: number
         then?: EffectAction
+        attackerInstanceId?: string
+        returnAttackerAsCost?: true
+        oncePerEvent?: true
+        remainingZoneCandidates?: {
+            pid: PlayerId
+            cardId: string
+            zone: "hand" | "trash"
+            cost?: number
+            then?: EffectAction
+            attackerInstanceId?: string
+            returnAttackerAsCost?: true
+            oncePerEvent?: true
+        }[]
     }
     trashFreeSummon?: {
         // 手札から破棄されてトラッシュに置かれたカード自身による無償召喚
