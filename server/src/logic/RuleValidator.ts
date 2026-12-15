@@ -1247,12 +1247,13 @@ export function validateActivateAbility(
         } else if ("exhaustOwnFamilyOne" in effect.cost) {
             const family = effect.cost.exhaustOwnFamilyOne
             const hasCandidate = state.players[pid].field.spirits.some(
-                (s) => !s.isRested && matchesFamilyFilter(state, pid, s, family),
+                (s) => !s.isRested && !costExhaustLocked(state, pid, s) && matchesFamilyFilter(state, pid, s, family),
             )
             if (!hasCandidate) return "疲労させられるスピリットがいません"
         } else if ("discardHandOne" in effect.cost) {
             if (!canDiscardHand(state, pid)) return "手札を破棄できません"
             if (host.isRested) return "すでに疲労しています"
+            if (costExhaustLocked(state, pid, host)) return "効果では疲労しない"
             if (state.players[pid].hand.length < 1) return "破棄できるカードが手札にありません"
         } else if ("discardHandKeyword" in effect.cost) {
             if (!canDiscardHand(state, pid)) return "手札を破棄できません"

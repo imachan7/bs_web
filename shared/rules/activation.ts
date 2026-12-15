@@ -531,7 +531,7 @@ function activatableAbilityOf(
             // 指定系統の回復状態スピリットが自分のフィールドに無ければ発動できない（BS14-051アルカナビーストクィーンLv2-3）
             const family = e.cost.exhaustOwnFamilyOne
             const hasCandidate = board.players[pid].field.spirits.some(
-                (s) => !s.isRested && matchesFamilyFilter(board, pid, s, family),
+                (s) => !s.isRested && !costExhaustLocked(board, pid, s) && matchesFamilyFilter(board, pid, s, family),
             )
             if (!hasCandidate) continue
             return { effectId: e.id, costLabel: "スピリットを疲労させて効果を発動" }
@@ -539,7 +539,7 @@ function activatableAbilityOf(
         if ("discardHandOne" in e.cost) {
             if (!canDiscardHand(board, pid)) continue
             // BS15-003ファイアファンサウル：手札1枚を破棄し、このスピリットを疲労させることで
-            if (host.isRested) continue
+            if (host.isRested || costExhaustLocked(board, pid, host)) continue
             if ((board.players[pid].hand ?? []).length < 1) continue
             return { effectId: e.id, costLabel: "手札を破棄しこのスピリットを疲労させて効果を発動" }
         }

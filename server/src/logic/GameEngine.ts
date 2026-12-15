@@ -49,16 +49,12 @@ import { applyDeclaredBursts, finishSummonEffect } from "./keywords/burst"
 import { markPayConfirmed } from "./actions/pay"
 import { ifCondMet } from "./actions/control"
 import type { ActionCtx } from "./actions/types"
-import { tryOnstageSubstitute } from "./keywords/onstage"
 import { doUseHandBurstEffect } from "./handBurstEffect"
 import { blockDestroyCandidates, blockDestroyCostOf, blockDestroyTolls, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockPayCost, blockReserveToTrashCount, blockRequiredCount } from "../../../shared/block"
 import {
     AWAKEN_FROM_RESERVE,
     timedContentsOn,
     activeConstraintsWithSource,
-    cardHasColor,
-    hostsOf,
-    hasKeyword,
     instAllCosts,
     instanceSymbolCount,
     attackTollTotal,
@@ -66,7 +62,6 @@ import {
     blockSelfCoreToll,
     attackPayTollCount,
     instIsCombined,
-    matchesFamilyFilter,
     spiritHasKeyword,
     matchesTarget,
     resolveSelfRelative,
@@ -117,7 +112,6 @@ import {
 } from "./EffectModules"
 import {
     effectiveCost,
-    validateActivateAbility,
     validateAttack,
     validateAwaken,
     validateBlock,
@@ -148,7 +142,8 @@ import { trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
 import { resolveBattle, resolveDirectedBlock, resolveLifeDamage } from "./battleResolve"
 import { resolveForcedBlock } from "./forcedBlock"
-import { markOnceUsed, markOnceNameUsed, revertOnceUsed, markOncePerBattleUsed, revertOncePerBattleUsed, markUsedOnceThisTurn, markNameUsedOnceThisTurn } from "./oncePerTurn"
+import { markOnceNameUsed } from "./oncePerTurn"
+import { doActivateAbility } from "./activateAbility"
 import { placeSummonedOnField } from "./summonPlacement"
 
 // 指定アタックのブロック確定（TIMING_CHART §1.10。2026-11-10 ユーザー確認）。
@@ -1756,184 +1751,6 @@ function doTakeLife(state: GameState, pid: PlayerId): string | null {
     return null
 }
 
-// 起動能力の「ターンに1回」の消費を取り消す（対象を見てからやめたとき／対象がいなかったとき）。
-// 記録が消えるので、同じターンにもう一度起動ボタンを押せる（2026-08-21 ユーザー確定）
-export function revertActivatedUse(state: GameState, inst: CardInstance, effectId: string): void {
-    revertOnceUsed(state, inst, effectId, "activatedUsedTurn")
-    revertOncePerBattleUsed(state, inst, effectId)
-}
-
-// 起動能力（kind: "activated"）。個別の効果は effect.action に載っており、この関数はコスト支払いと発動の枠組みのみを担う
-function doActivateAbility(
-    state: GameState,
-    pid: PlayerId,
-    instanceId: string,
-    effectId: string,
-): string | null {
-    const error = validateActivateAbility(state, pid, instanceId, effectId)
-    if (error) return error
-
-    const player = state.players[pid]
-    // ネクサスの起動能力と、【合体時】の起動能力を持つ合体中のブレイヴも通す
-    const brave = player.field.combinedBraves.find((b) => b.instanceId === instanceId)
-    const inst =
-        findBattler(player, instanceId) ??
-        player.field.nexuses.find((n) => n.instanceId === instanceId) ??
-        brave
-    if (!inst) return "対象のカードが見つかりません"
-    // 効果文の「このスピリット」は合体スピリット（ホスト）を指すので、self にはホストを渡す
-    const host = brave ? hostsOf(player, brave)[0] : inst
-    if (!host) return "合体先のスピリットが見つかりません"
-    const effect = getCard(inst.cardId).effects.find(
-        (e) => e.kind === "activated" && e.id === effectId,
-    )
-    if (!effect || effect.kind !== "activated") return "起動能力が見つかりません"
-
-    // 「Nコスト支払う」は常に pay に任せる（フィールドのコアからも払える・疲労で肩代わりできるネクサスがあれば聞く）
-    const reserveTollViaPay = effect.cost !== undefined && "reserveToTrash" in effect.cost
-    // cost 省略時は追加コストなし（「ターンに1回、〜できる」だけの効果）
-    if (effect.cost === undefined) {
-        log(state, `${player.name}の${getCard(inst.cardId).name}の効果を発動した。`)
-    } else if ("exhaustSelf" in effect.cost) {
-        exhaustSpirit(state, pid, host)
-        log(
-            state,
-            `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（このスピリットを疲労）`,
-        )
-    } else if ("selfCoresToTrash" in effect.cost) {
-        const n = effect.cost.selfCoresToTrash
-        host.cores -= n
-        player.trashCores += n
-        log(
-            state,
-            `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（このカードの上のコア${n}個をトラッシュ）`,
-        )
-    } else if ("discardHandFamily" in effect.cost) {
-        // 候補2枚以上なら実対戦では持ち主が選ぶ（COST_MODEL.md §2）。ここは非対話（AI・テスト）の決定的簡略化として、コスト最大の1枚を自動選択する（validateActivate が手札の存在を保証済み）
-        const wanted = Array.isArray(effect.cost.discardHandFamily)
-            ? effect.cost.discardHandFamily
-            : [effect.cost.discardHandFamily]
-        const indices = player.hand
-            .map((_, i) => i)
-            .filter((i) => getCard(player.hand[i]!).type === "spirit" && wanted.some((f) => getCard(player.hand[i]!).family.includes(f)))
-        let bestIdx = indices[0]!
-        for (const i of indices) {
-            if (getCard(player.hand[i]!).cost > getCard(player.hand[bestIdx]!).cost) bestIdx = i
-        }
-        const cardId = player.hand[bestIdx]!
-        player.hand.splice(bestIdx, 1)
-        player.trashCards.push(cardId)
-        log(
-            state,
-            `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（手札の${getCard(cardId).name}を破棄）`,
-        )
-    } else if ("discardHandColor" in effect.cost) {
-        // 手札の指定色のカード（種別を問わない）1枚を破棄する。discardHandFamily と同じく候補2枚以上ならコスト最大を自動選択する簡略化
-        const color = effect.cost.discardHandColor
-        const indices = player.hand.map((_, i) => i).filter((i) => cardHasColor(getCard(player.hand[i]!), color))
-        let bestIdx = indices[0]!
-        for (const i of indices) {
-            if (getCard(player.hand[i]!).cost > getCard(player.hand[bestIdx]!).cost) bestIdx = i
-        }
-        const cardId = player.hand[bestIdx]!
-        player.hand.splice(bestIdx, 1)
-        player.trashCards.push(cardId)
-        log(
-            state,
-            `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（手札の${getCard(cardId).name}を破棄）`,
-        )
-    } else if ("exhaustOwnFamilyOne" in effect.cost) {
-        // 指定系統の回復状態スピリット1体を疲労させる。候補2体以上は実効BP最小を自動選択する簡略化
-        const family = effect.cost.exhaustOwnFamilyOne
-        const candidates = player.field.spirits.filter(
-            (s) => !s.isRested && matchesFamilyFilter(state, pid, s, family),
-        )
-        const chosen = candidates.reduce((min, s) =>
-            effectiveBp(state, pid, s) < effectiveBp(state, pid, min) ? s : min,
-        )
-        exhaustSpirit(state, pid, chosen)
-        log(
-            state,
-            `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（${getCard(chosen.cardId).name}を疲労）`,
-        )
-    } else if ("discardHandOne" in effect.cost) {
-        // 手札1枚（決定的簡略化：末尾）を破棄し、このスピリット自身を疲労させる
-        const cardId = player.hand.pop()!
-        player.trashCards.push(cardId)
-        exhaustSpirit(state, pid, host)
-        log(
-            state,
-            `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（手札の${getCard(cardId).name}を破棄し、このスピリットを疲労）`,
-        )
-    } else if ("discardHandKeyword" in effect.cost) {
-        // 指定キーワード持ちのスピリットカード1枚（コスト最大を自動選択する簡略化）を破棄する
-        const keyword = effect.cost.discardHandKeyword
-        const indices = player.hand
-            .map((_, i) => i)
-            .filter((i) => getCard(player.hand[i]!).type === "spirit" && hasKeyword(player.hand[i]!, keyword))
-        let bestIdx = indices[0]!
-        for (const i of indices) {
-            if (getCard(player.hand[i]!).cost > getCard(player.hand[bestIdx]!).cost) bestIdx = i
-        }
-        const cardId = player.hand[bestIdx]!
-        player.hand.splice(bestIdx, 1)
-        player.trashCards.push(cardId)
-        log(
-            state,
-            `${player.name}の${getCard(inst.cardId).name}の効果を発動した。（手札の${getCard(cardId).name}を破棄）`,
-        )
-    } else {
-        // 払いは pay に任せる（持ち主に聞く・非対話は自動で払う。resolveAction 側）
-        log(state, `${player.name}の${getCard(inst.cardId).name}の効果を発動した。`)
-    }
-
-    // 「ターンに1回」の消費は、コスト支払い後・効果解決前に記録する（解決中に中断が入ってもこのターンの再発動を防ぐ）
-    if (effect.oncePerTurn) {
-        markOnceUsed(state, pid, inst, effect, "activatedUsedTurn")
-    }
-    // 「ターンにN回まで」も同じ位置で数える。不発・中断でも消費は戻さない（oncePerTurn の cancelable 巻き戻しと同じ簡略化）
-    if (effect.maxPerTurn !== undefined) {
-        if (effect.onceScope === "name") markNameUsedOnceThisTurn(state, pid, inst.cardId, effect.id)
-        else markUsedOnceThisTurn(state, inst, effect.id)
-    }
-    // 〔バトル1回〕も同じ位置で記録する（バトル単位。clearBattle で消える）
-    if (effect.oncePerBattle) {
-        markOncePerBattleUsed(state, inst, effect.id)
-    }
-    noteCoverage(effect, "activated")
-
-    // 対象を見てからやめられる起動能力か（いまは summon{from:"hand"}.cancelable）。「起動 → 対象を選ぶ → やめる」を効果を発揮しなかった扱いにする軸
-    const cancelable = "cancelable" in effect.action && effect.action.cancelable === true
-    delete state.effectFizzled
-    const prevFlash = state.flashEffect
-    if (effect.timing === "flash" || effect.timing === "flashBattle") state.flashEffect = true
-    try {
-        const markedAction = markPayConfirmed(reserveTollViaPay ? { type: "pay", cost: { type: "removeCores", side: "own", from: ["reserve"], to: "trash", count: (effect.cost as { reserveToTrash: number }).reserveToTrash, ...((effect.cost as { reserveOnly?: true }).reserveOnly ? { reserveOnly: true as const } : {}) }, then: effect.action, costOnly: true } : effect.action)
-        // 【オンステージ】の戻しをネクサスの疲労で代えられるなら、払う前に聞く（BSC18-039-1）
-        if (!tryOnstageSubstitute(state, pid, host, effect, markedAction)) {
-            // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
-            resolveAction(state, pid, host, markedAction, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId)
-        }
-    } finally {
-        if (prevFlash) state.flashEffect = true
-        else delete state.flashEffect
-    }
-    if (effect.oncePerTurn && cancelable && state.effectFizzled) {
-        revertActivatedUse(state, inst, effectId)
-    } else if (effect.oncePerTurn && state.pendingChoice && (cancelable || (state.pendingChoice.effectCostPay && state.pendingChoice.optional === true))) {
-        // 効果コストの支払い待ちを断ったときも「ターンに1回」を戻す（#1118）
-        state.pendingChoice.revertActivated = { instanceId, effectId }
-    }
-    // キーワードラベルを持つ起動効果の解決後に発火（FieldEvent "ownKeywordActivated"）。不発・選択待ちに入った場合は発火しない（選択待ちから再開した解決とキャンセル経路も発火しない簡略化）
-    if (effect.keyword !== undefined && !state.effectFizzled && !state.pendingChoice) {
-        fireFieldEventTriggers(state, pid, "ownKeywordActivated", { pid, inst: host }, undefined, undefined, undefined, {
-            keyword: effect.keyword,
-        })
-    }
-    delete state.effectFizzled
-    if (state.battle) passFlashPriority(state, pid)
-    return null
-}
 
 // 降参：相手の勝利としてただちにゲームを終了する。進行中のバトル・フラッシュ・選択待ちはすべて破棄する
 function doSurrender(state: GameState, pid: PlayerId): string | null {

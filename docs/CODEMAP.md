@@ -734,7 +734,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `exhaustBlockToll`（fn）
 - `continueBlockDeclaration`（fn）：ブロックのコストを払ったあとの宣言処理（blockExhaustSpirit の選択待ちからも再開する）
 - `finishBlockDeclaration`（fn）
-- `revertActivatedUse`（fn）：起動能力の「ターンに1回」の消費を取り消す（対象を見てからやめたとき／対象がいなかったとき）。
 
 ## server/src/logic/GameState.ts
 
@@ -1001,6 +1000,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ResolveOpts`（型）：ctx.resolve の任意引数。旧 resolveAction の第3・5〜9引数に対応する
 - `ActionHandler`（型）：単一アクションのハンドラ。action は type で絞り込まれた具体型が渡る
 - `ActionRegistry`（型）：全 EffectAction.type を網羅するハンドラ表。
+
+## server/src/logic/activateAbility.ts
+
+- `revertActivatedUse`（fn）：起動能力の「ターンに1回」の消費を取り消す（対象を見てからやめたとき／対象がいなかったとき）。
+- `doActivateAbility`（fn）：起動能力（kind: "activated"）。個別の効果は effect.action に載っており、この関数はコスト支払いと発動の枠組みのみを担う。
 
 ## server/src/logic/attackDeclared.ts
 
