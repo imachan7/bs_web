@@ -13,6 +13,7 @@ import { autoPayPlan } from "../logic/EffectModules"
 import { normalReserveOf } from "../logic/soulCore"
 import { getCard } from "../logic/GameState"
 import { trashSummonableIndices, trashSummonPayment } from "../logic/trashSummon"
+import { counterCandidates, counterCardOf, counterEntryOf, magicCounterCost } from "../logic/uTriggerCounter"
 import { cantSummonByCostDenial, currentSummonCost, effectiveCost, selfMillDeckSpec } from "../../../shared/cost"
 import { magicTimingChoosable } from "../../../shared/magicTiming"
 import { isMagicCard } from "../../../shared/rules"
@@ -83,6 +84,37 @@ function burstFutile(state: GameState, pid: PlayerId, cardId: string, event: unk
     return tagsOfAction([action]).tags.every((t) => t === "removal") && battlers(oppPlayer).length + opp.nexuses.length === 0
 }
 
+// トリガーカウンターの窓で、AI が支払いまで進める候補のラベルだけを残す。
+// 窓の候補判定は「消滅させてでも払えるか」までしか見ないが、AI は支払い待ちで
+// 場のスピリットを消滅させる払い方・リザーブのソウルコアを使う払い方を断る。
+// 断るとカードは手札に戻って窓が再び開くため、そのまま選ぶと「発動する→断る」を
+// 繰り返して進行不能になる（#1258）。払うつもりのある候補だけを手に出す。
+// 窓でない選択・ヒットした札の選択（counterCardId あり）では何も絞らない
+function counterWindowPayableOptions(state: GameState, pid: PlayerId, choice: NonNullable<GameState["pendingChoice"]>): Set<string> | null {
+    const action = choice.action
+    if (action?.type !== "uTrigger" || action.progress?.stage !== "window" || action.progress.counterCardId !== undefined) return null
+    const hits = action.progress.placed.filter((p) => p.verdict === "hit").map((p) => p.cardId)
+    const candidates = counterCandidates(state, pid, hits)
+    const payable = new Set<string>(["使わない"])
+    const seen = new Set<string>()
+    for (const cardId of candidates) {
+        // ラベルは候補が1枚なら「発動する」、複数ならカード名（uTrigger.ts の counterLabel）。
+        // 同名が複数あるときエンジンは先頭の候補を選ぶので、ラベルごとに先頭だけを見る
+        const label = candidates.length === 1 ? "発動する" : getCard(cardId).name
+        if (seen.has(label)) continue
+        seen.add(label)
+        const card = counterCardOf(state, pid, cardId)
+        if (counterEntryOf(card) === undefined) {
+            // ブレイヴは候補判定でリザーブから召喚＋維持コアを払えることを見ている
+            payable.add(label)
+            continue
+        }
+        const plan = autoPayPlan(state, pid, magicCounterCost(state, pid, card), false, "lv1")
+        if (plan && !plan.soulFromReserve) payable.add(label)
+    }
+    return payable
+}
+
 // 選択待ち（pendingChoice）への応答を列挙する。
 // 候補は pendingChoice がすでに絞り込んで持っているので、ここでは形に変換するだけでよい
 function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
@@ -118,7 +150,10 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
         }
         moves.push(...kept)
         const vanishOnly = pay !== undefined && !pay.reserveOnly && kept.length === 0 && choice.optional === true
-        for (const option of wasteful || kept.length > 0 || vanishOnly ? [] : choice.options ?? []) {
+        // トリガーカウンターの窓では、支払いを断ることになる候補を選ばない（#1258。counterWindowPayableOptions）
+        const counterPayable = counterWindowPayableOptions(state, pid, choice)
+        const options = (choice.options ?? []).filter((option) => counterPayable === null || counterPayable.has(option))
+        for (const option of wasteful || kept.length > 0 || vanishOnly ? [] : options) {
             const ba = choice.burstActivate
             const futile = ba !== undefined && burstFutile(state, pid, ba.cardId, ba.event)
             moves.push({ action: { type: "resolveChoice", option }, reason: `選択：${option}`, ...(futile ? { futile: true as const } : {}) })
