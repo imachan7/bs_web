@@ -22,7 +22,8 @@ import { instMinLevelCores, suspend } from "../GameState"
 import { exhaustNexus } from "../state/exhaust"
 import { kyoshuAlternativePays, kyoshuLimitOf, kyoshuUsedOf } from "../keywords/kyoshu"
 import { lifeLossAllowed } from "../lifeGate"
-import { cardIsType, canDiscardHand, effectiveBp, hasGlobalConstraint, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, battlers, timedPlayerRules } from "../../../../shared/rules"
+import { cardIsType, canDiscardHand, effectiveBp, hasGlobalConstraint, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds } from "../../../../shared/rules"
+import { matchesDirectedAttackFilter } from "../../../../shared/block"
 import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
 import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay } from "./bounce"
 import { removeCoresAchievableCountForPay, removeCoresKyokaBonus } from "./removeCores"
@@ -91,7 +92,7 @@ export const PAYABLE_TYPES = [
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "treatAsUnblocked", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "endAttackStepAfterBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
-    "magicFreeUseFromHandOrTegamoto",
+    "magicFreeUseFromHandOrTegamoto", "directAttack",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -401,6 +402,20 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     treatAsUnblocked: (state) => (state.battle?.blockerInstanceId ?? null) !== null,
     // 【連刃】：自分のアタック中で、まだブロックが確定していないときだけ成立（BS31-X01）
     renjin: (state, _owner, self) => self !== null && state.battle !== null && state.battle.attackerInstanceId === self.instanceId && state.battle.blockerInstanceId === null,
+    // 指定アタック：複数指定や真・連刃（maxTargets/kinds/allowRested）ではアタック中かつ指定できる相手が1体以上いるときだけ成立（Q5725・Q5726）
+    directAttack: (state, owner, self, action) => {
+        if (action.type !== "directAttack") return false
+        if (action.maxTargets === undefined && action.kinds === undefined && action.allowRested === undefined) return true
+        if (self === null || state.battle === null || state.battle.attackerInstanceId !== self.instanceId || state.battle.blockerInstanceId !== null) return false
+        const opp = opponentOf(owner)
+        const filter = directAttackFilterOf(action.constraint, mustBeAttackTargetIds(state, owner, self))
+        const kinds = action.kinds ?? (filter.includeUltimate ? ["spirit", "ultimate"] : ["spirit"])
+        return battlers(state.players[opp]).some((t) => {
+            const cardType = getCard(t.cardId).type
+            if (!kinds.includes(cardType === "ultimate" ? "ultimate" : "spirit")) return false
+            return matchesDirectedAttackFilter(filter, t, state, opp, { pid: owner, inst: self }) === null
+        })
+    },
     // exhaust：target:"self"（発生源自身が回復状態か）／side:"own"（自分の場に条件に合う回復状態の個体がcount体以上いるか）
     exhaust: (state, owner, self, action, _srcColors, srcType) => {
         if (action.type !== "exhaust") return false
@@ -630,6 +645,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     lifeCrush: "相手のライフを減らせない",
     treatAsUnblocked: "ブロックしたスピリットがいない",
     renjin: "【連刃】を発揮できるアタック中ではない",
+    directAttack: "指定アタックできる相手がいない",
     destroyBrave: "破壊できる合体中のブレイヴがない",
     skipHostUTrigger: "待機中のUトリガーがない",
     repeatBurstEffect: "もう1度発揮できるバースト効果がない",

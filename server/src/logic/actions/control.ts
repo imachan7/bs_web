@@ -40,7 +40,7 @@ import { combinedSpiritSymbolColors, effectiveBp, iceWallColorsOf, matchesTarget
 import { COLOR_LABELS } from "../../../../data/constants"
 import { uTriggerHittingNow } from "../../../../shared/rules/uTrigger"
 import { claimOnce, markOnceUsed } from "../oncePerTurn"
-import { currentRecordScope, lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastTargetsOf, newRecordScope, recordMoved } from "../record"
+import { currentRecordScope, lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastTargetsOf, newRecordScope, recordMoved, recordTargets } from "../record"
 
 // 効果文の「AするB。または、CするD。」。使用者がモードを1つ選び、その actions を順に解決する
 // （SD01-033 ヴィクトリーファイア）。
@@ -1037,6 +1037,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence" } }])
     } else if (!state.winner) fireSummonSequence(state, owner, inst)
     recordMoved(state, [cardId])
+    if (combineHost === undefined) recordTargets(state, [inst.instanceId])
     // 「その後、このターンの間、このスピリットをBP+」（BS15-X01）
     if (action.thenBuffSelf !== undefined && !state.winner && combineHost === undefined) {
         recordBp(state, owner, inst, action.thenBuffSelf, "turn")

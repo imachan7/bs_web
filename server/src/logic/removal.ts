@@ -44,7 +44,7 @@ import { destroyedBunshinGoesToHand, leavesNothingBehind } from "./keywords/buns
 import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
 import { leaveField, removeFromField } from "./leaveField"
-import { collectBattleOutcomeTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
+import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
 import { awakenVanishHandItems } from "./handFreeSummon"
 export { tryFreeSummonOnHandDiscard, tryHandFreeSummonOnLifeDamaged, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon } from "./handFreeSummon"
 import type { BattleWinner } from "./battleOutcomeTriggers"
@@ -687,13 +687,28 @@ function collectDestroyTriggers(
             // が誤って全件空振りさせる（BS27-071 ジュデッカ）。バッチの中で解決する誘発には付ける
             late !== undefined ? true : undefined)
         }
-        if (late !== undefined) holdDerived(state, COST_PAYMENT, late)
+        if (late !== undefined) {
+            const leftTrigger = state.battle?.battleOpponentLeftTrigger
+            const directedOpps = state.battle?.directedOpponents
+            if (leftTrigger && directedOpps && directedOpps.includes(inst.instanceId)) {
+                collectBattleOpponentLeftTriggers(state, leftTrigger.sourceInstanceId, leftTrigger.effectId, [inst.instanceId], late, undefined, true)
+            }
+            holdDerived(state, COST_PAYMENT, late)
+        }
     }
     if (battleWinner) collectBattleOutcomeTriggers(state, ownerPid, inst, battleWinner, items, battleOutcomeSeen)
     // 【連刃】で破壊した相手スピリット1体につき（BS31-X01-3）。敗者ごとに同じ項目が集まるので seen で1回にする
     const renjinDestroyed = destroyContextOf(inst)?.renjinDestroyed
     if (renjinDestroyed) {
         collectRenjinDestroyedTriggers(state, renjinDestroyed.attackerPid, renjinDestroyed.attackerInstanceId, renjinDestroyed.destroyedSpiritIds, items, battleOutcomeSeen)
+    }
+    // 指定アタックで成立したバトル相手がバトル中に消滅/破壊されたとき（BS34-X01-e4）。コスト支払い消滅は上の late へ積む
+    const leftTrigger = state.battle?.battleOpponentLeftTrigger
+    const directedOpps = state.battle?.directedOpponents
+    if (leftTrigger && directedOpps && directedOpps.includes(inst.instanceId) && !(vanishWaiting?.ownerAction === true && vanishWaiting.effectId === undefined)) {
+        const groupIds = state.destroyGroup?.memberIds.filter((id) => directedOpps.includes(id))
+        const targetIds = groupIds && groupIds.length > 0 ? groupIds : [inst.instanceId]
+        collectBattleOpponentLeftTriggers(state, leftTrigger.sourceInstanceId, leftTrigger.effectId, targetIds, items, battleOutcomeSeen)
     }
     return { pid: opponentOf(ownerPid), event: "opponentSpiritDestroyed", subject: { pid: ownerPid, cardId: inst.cardId }, colors, info: { destroyedBp: effectiveBp(state, ownerPid, inst), costs: instAllCosts(inst) } }
 }

@@ -1,0 +1,142 @@
+[
+    {
+        "cardId": "BS34-X01",
+        "name": "戦国龍皇バーニング・ソウルドラゴン",
+        "type": "spirit",
+        "colors": [
+            "red"
+        ],
+        "cost": 9,
+        "reduction": [
+            "red",
+            "red",
+            "red",
+            "red"
+        ],
+        "family": [
+            "主君",
+            "武竜"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 8000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 11000
+            },
+            {
+                "level": 3,
+                "cores": 5,
+                "bp": 22000
+            },
+            {
+                "level": 4,
+                "cores": 10,
+                "bp": 33000
+            }
+        ],
+        "symbol": [
+            "red"
+        ],
+        "flash": false,
+        "rarity": "X",
+        "limited": false,
+        "effect": "【Sバースト：自分のライフ減少後】\n自分のライフが3以下のとき、このカードをコストを支払わずに召喚する。\nその後、自分のトラッシュのコアすべてを、このスピリットに置く。\nLv2･Lv3･Lv4【真・連刃】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]をトラッシュに置くことで、相手のスピリット/アルティメット2体までを指定して同時にアタックする。\nそうしたとき、このバトルで消滅/破壊された、バトルしている相手の対象1体につき、相手のライフのコア1個をリザーブに置く。",
+        "effects": [
+            {
+                "id": "BS34-X01-e1",
+                "kind": "burst",
+                "event": "ownLifeDamaged",
+                "sBurst": true,
+                "action": {
+                    "type": "if",
+                    "cond": {
+                        "count": "ownLife",
+                        "atMost": 3
+                    },
+                    "then": {
+                        "type": "sequence",
+                        "actions": [
+                            {
+                                "type": "summon",
+                                "from": "burst"
+                            },
+                            {
+                                "type": "placeCores",
+                                "from": "trash",
+                                "to": "self",
+                                "count": "all"
+                            }
+                        ]
+                    }
+                }
+            },
+            {
+                "id": "BS34-X01-e2",
+                "kind": "keyword",
+                "keyword": "shinRenjin",
+                "levels": [
+                    2,
+                    3,
+                    4
+                ]
+            },
+            {
+                "id": "BS34-X01-e3",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "keyword": "shinRenjin",
+                "levels": [
+                    2,
+                    3,
+                    4
+                ],
+                "optional": true,
+                "action": {
+                    "type": "pay",
+                    "cost": {
+                        "type": "moveSoulCore",
+                        "from": "self",
+                        "to": "trash"
+                    },
+                    "then": {
+                        "type": "directAttack",
+                        "constraint": {
+                            "type": "canDirectAttack",
+                            "targetFilter": "any",
+                            "includeUltimate": true
+                        },
+                        "maxTargets": 2,
+                        "allowRested": true,
+                        "kinds": [
+                            "spirit",
+                            "ultimate"
+                        ],
+                        "minLevel": 2,
+                        "battleOpponentLeftEffectId": "BS34-X01-e4"
+                    }
+                }
+            },
+            {
+                "id": "BS34-X01-e4",
+                "kind": "battleWon",
+                "role": "attacker",
+                "levels": [
+                    2,
+                    3,
+                    4
+                ],
+                "selfOnly": true,
+                "perBattleOpponentLeft": true,
+                "action": {
+                    "type": "lifeCrush",
+                    "count": 1
+                }
+            }
+        ]
+    }
+]
