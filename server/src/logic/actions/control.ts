@@ -450,8 +450,11 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         a.highestCost !== true &&
         a.kindSwitch === undefined &&
         a.levelFilter === undefined
+    const supportedDestroyAll = (a: EffectAction): boolean =>
+        a.type === "destroy" && a.all === true && a.nexus === undefined
     const supportedEnemyDestroy = (a: EffectAction): boolean =>
         a.type === "destroy" &&
+        a.all !== true &&
         a.nexus === undefined &&
         a.side === undefined &&
         typeof a.count === "number" &&
@@ -465,7 +468,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         a.highestCost !== true &&
         a.kindSwitch === undefined
     const supported = (a: EffectAction): boolean => {
-        if (a.type === "if") return a.else === undefined && (supportedDestroyBrave(a.then) || supportedNexusDestroy(a.then) || supportedEnemyDestroy(a.then))
+        if (a.type === "if") return a.else === undefined && (supportedDestroyBrave(a.then) || supportedNexusDestroy(a.then) || supportedDestroyAll(a.then) || supportedEnemyDestroy(a.then))
         if (a.type !== "destroy") return false
         if (a.target === "self" || a.all === true || (a.side === "own" && typeof a.count === "number")) return a.nexus === undefined
         if (a.nexus === "only") return supportedNexusDestroy(a)
@@ -561,6 +564,11 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         if (a.type === "if") {
             if (!ifCondMet(ctx, a.cond)) continue
             if (a.then.type === "destroy") {
+                if (a.then.all === true) {
+                    const list = destroyAllTargetList(ctx, a.then)
+                    if (list !== SELF_REQUIRED) for (const t of list) add(t.pid, t.instanceId)
+                    continue
+                }
                 if (a.then.nexus === "only" ? pickNexuses(a.then.count as number) : pickDestroy(a.then)) return
                 continue
             }

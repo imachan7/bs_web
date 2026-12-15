@@ -33,23 +33,30 @@ export function soulCoreInReserve(player: PlayerState): boolean {
     return player.soulCore !== null && player.soulCore.zone === "reserve"
 }
 
-// moveSoulCore アクション（部品 D）が成立するか。from 省略＝どこにあってもよい。
+// moveSoulCore アクション（部品 D）が成立するか。from 省略＝どこにあってもよい（配列はOR）。
 // from:"self"＝発生源自身の上／"field"＝場の個体の上。既に行き先にあるときは成立しない
 // （to:"instance" の行き先個体はハンドラが選ぶので、ここでは「その個体に既に載っている」を見ない）
 export function moveSoulCoreAllowed(
     soul: SoulCoreLocation | null,
-    from: "reserve" | "trash" | "self" | "field" | undefined,
+    from: "reserve" | "trash" | "self" | "field" | ("reserve" | "trash" | "self" | "field")[] | undefined,
     to: "reserve" | "trash" | "instance" | "removed",
     selfId: string | undefined,
 ): boolean {
     if (soul === null) return false
     // 除外したソウルコアはゲーム中は再度使用できない（Q981）。どの行き先へも移せない
     if (soul.zone === "removed") return false
-    if (from === "reserve" && soul.zone !== "reserve") return false
-    if (from === "trash" && soul.zone !== "trash") return false
-    if (from === "field" && soul.zone !== "instance") return false
-    if (from === "self" && !(soul.zone === "instance" && soul.instanceId === selfId)) return false
     if (to !== "instance" && soul.zone === to) return false
+    if (from !== undefined) {
+        const list = Array.isArray(from) ? from : [from]
+        const matches = list.some(
+            (f) =>
+                (f === "reserve" && soul.zone === "reserve") ||
+                (f === "trash" && soul.zone === "trash") ||
+                (f === "field" && soul.zone === "instance") ||
+                (f === "self" && soul.zone === "instance" && soul.instanceId === selfId),
+        )
+        if (!matches) return false
+    }
     return true
 }
 

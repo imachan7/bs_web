@@ -994,7 +994,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/soulCoreEffects.ts
 
 - `moveSoulCoreSourceInstance`（fn）：[ソウルコア]が載っている場の個体のうち fromFilter（省略時は場のスピリット／アルティメット／ネクサス）に合うものを返す
-- `moveSoulCoreFromFilterOk`（fn）：fromFilter 指定時、[ソウルコア]が載っている場の個体が条件を満たすかを見る（ULTIMATE_PLAN B1: kinds 未指定はスピリットのみ）
+- `moveSoulCoreFromFilterOk`（fn）：fromFilter 指定時、[ソウルコア]が載っている場の個体が条件を満たすかを見る（ULTIMATE_PLAN B1: kinds 未指定はスピリットのみ）。
 - `moveSoulCoreDestinationCandidates`（fn）：to:"instance" の置き先候補。target:"self"＝効果発生源自身、それ以外は filter に合う
 
 ## server/src/logic/actions/summonRepeat.ts
@@ -1706,7 +1706,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `soulCoreIsAt`（fn）：ソウルコアが loc にいるか。soulCore === null（この対戦でソウルコアなし）なら常に false
 - `soulCoreOnInstance`（fn）：instanceId の個体（スピリット/ネクサス）の上にソウルコアが載っているか
 - `soulCoreInReserve`（fn）：リザーブにソウルコアがあるか（支払い・「リザーブの[ソウルコア]」効果の判定用）
-- `moveSoulCoreAllowed`（fn）：moveSoulCore アクション（部品 D）が成立するか。from 省略＝どこにあってもよい。
+- `moveSoulCoreAllowed`（fn）：moveSoulCore アクション（部品 D）が成立するか。from 省略＝どこにあってもよい（配列はOR）。
 - `soulCoreInTrash`（fn）：トラッシュにソウルコアがあるか（「トラッシュの[ソウルコア]」効果・支払いの判定用）
 - `keishoExcludedTeamAtLeast`（fn）：直近の《継召》（exTrashReduction）で除外したカードのうち、指定チーム（CardData.team）所属が
 - `moveSoulCore`（fn）：ソウルコアを to へ移す。**ポインタと数値の両方を書き換えてよい唯一の関数**（案B-inside）。

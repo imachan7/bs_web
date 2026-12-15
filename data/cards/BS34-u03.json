@@ -1,0 +1,271 @@
+[
+  {
+    "cardId": "BS34-007",
+    "name": "ムシャレックス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "green",
+      "green"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3：フラッシュ【覚醒】\n自分のスピリットのコアを、好きなだけこのスピリットに置くことができる。\nLv3『このスピリットのアタック時』\nこのスピリットに[ソウルコア]が置かれている間、このスピリットに緑のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS34-007-e1",
+        "kind": "keyword",
+        "keyword": "awaken",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS34-007-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          3
+        ],
+        "target": "self",
+        "filter": {
+          "attackingOnly": true
+        },
+        "color": "green",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-058",
+    "name": "炎龍刀オニマル・真打",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【Sバースト：自分のライフ減少後】\nBP6000以下の相手のスピリットすべてを破壊する。\nさらに、【起導】でこのバーストが発動していたら、【超装甲】を持つ相手のスピリットすべてを破壊する。\nこの効果発揮後、このブレイヴカードをコストを支払わずに召喚する。\n合体条件：コスト5以上\n【合体時】『このスピリットのアタック時』\nバトル終了時、BP12000以下の相手のスピリット1体を破壊する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "BS34-058-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "simultaneous",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "all": true,
+                  "filter": {
+                    "maxBp": 6000
+                  }
+                },
+                {
+                  "type": "if",
+                  "cond": {
+                    "burstActivatedVia": "kido"
+                  },
+                  "then": {
+                    "type": "destroy",
+                    "count": 1,
+                    "all": true,
+                    "filter": {
+                      "keyword": "superArmor"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS34-058-e2",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "levels": null,
+        "whileCombined": true,
+        "condition": "selfWasAttacker",
+        "eventTarget": "ignore",
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 12000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-060",
+    "name": "No.20 ロングフィールド",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「武竜」を持つ自分のスピリットがブロックされたとき、自分はデッキから1枚ドローする。\nLv2『自分のアタックステップ開始時』\n自分のスピリット/リザーブのソウルコアを自分のトラッシュに置くことで、このターンの間、カード名に「ソウルドラゴン」と入っている自分のスピリットすべての効果を、ソウルコアを自分のトラッシュに置いたものとして発揮する。",
+    "effects": [
+      {
+        "id": "BS34-060-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBlocked",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": "武竜"
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS34-060-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "fromFilter": {
+              "kinds": [
+                "spirit"
+              ]
+            },
+            "to": "trash"
+          },
+          "then": {
+            "type": "timedEffect",
+            "side": "own",
+            "duration": "turn",
+            "content": [
+              {
+                "type": "playerRule",
+                "rule": {
+                  "type": "treatSoulCorePaidToTrashForPid",
+                  "nameContains": "ソウルドラゴン"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
