@@ -1,0 +1,235 @@
+[
+  {
+    "cardId": "BS34-032",
+    "name": "側近衆シバドッグ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white",
+      "ultimate"
+    ],
+    "family": [
+      "家臣",
+      "機巧",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2\nカード名に「戦国六武将」と入っている自分のアルティメットカードすべては、召喚コストに[ソウルコア]を使用することで、召喚条件を無視する。\nLv2\n自分のアタックステップ終了後、自分の[戦国六武将センリュウカク]がいるとき、リフレッシュステップを行う。",
+    "effects": [
+      {
+        "id": "BS34-032-e1",
+        "kind": "summonConditionIgnore",
+        "levels": [
+          1,
+          2
+        ],
+        "nameIncludes": "戦国六武将",
+        "requiresSoulCorePayment": true
+      },
+      {
+        "id": "BS34-032-e2",
+        "kind": "extraStepAfterAttackStep",
+        "levels": [
+          2
+        ],
+        "fixedStep": "refresh",
+        "condition": {
+          "ownFieldHasNames": [
+            "戦国六武将センリュウカク"
+          ]
+        },
+        "noTurnLimit": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-038",
+    "name": "機巧武者ユキグレ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機巧",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "【影武者】\nソウルコアが置かれている自分のスピリットが相手の効果の対象になるとき、手札にあるこのスピリットカードを召喚できる。\nその後、その効果の対象をこのスピリットのみにする。\nLv2『このスピリットのブロック時』\nこのスピリットに[ソウルコア]が置かれている間、BPを比べ相手のスピリット/アルティメットだけを破壊したとき、相手のライフのコア1個を相手のトラッシュに置く。",
+    "effects": [
+      {
+        "id": "BS34-038-e1",
+        "kind": "targetRedirect",
+        "levels": null,
+        "includes": {
+          "filter": {
+            "hasSoulCore": true
+          }
+        },
+        "to": "summoned",
+        "optional": true
+      },
+      {
+        "id": "BS34-038-e2",
+        "kind": "triggered",
+        "trigger": "onBattleWin",
+        "heading": "block",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "battleOpponentMatches": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "selfHasSoulCore": true
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "trash"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-065",
+    "name": "燃える梵能寺テンプル",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のターン』\n自分のスピリットが【起導】を発揮したとき、そのバースト発動後、相手のスピリット/アルティメット1体を手札に戻す。\n発動したバーストが白のカードだったら、さらに、相手のスピリット/アルティメット1体を手札に戻す。\nLv2\n相手のスピリット/マジックの効果で相手の手札が増えたとき、増えたカード1枚につき、自分はデッキから1枚ドローできる。",
+    "effects": [
+      {
+        "id": "BS34-065-e1",
+        "kind": "fieldEvent",
+        "event": "ownBurstActivated",
+        "levels": [
+          1,
+          2
+        ],
+        "turn": "own",
+        "condition": {
+          "burstActivatedVia": "kido",
+          "sourceType": "spirit"
+        },
+        "action": {
+          "type": "if",
+          "cond": {
+            "burstColor": "white"
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 2,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "else": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS34-065-e2",
+        "kind": "fieldEvent",
+        "event": "opponentHandAdded",
+        "levels": [
+          2
+        ],
+        "sourceTypes": [
+          "spirit",
+          "magic"
+        ],
+        "repeatPerCount": true,
+        "optional": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  }
+]

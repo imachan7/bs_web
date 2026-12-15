@@ -343,7 +343,14 @@ function ownFieldStrictlyOnlyColor(state: GameState, pid: PlayerId, color: Color
     })
 }
 
-// BS15-X04 Lv2 の発生源（ターンプレイヤーの場の Lv2 の個体）。condition を満たさない発生源は飛ばし、次の発生源を探す
+// 自分の場のスピリット／アルティメット／ネクサスに指定したカード名がすべて揃っているか（完全一致）
+function ownFieldHasNames(state: GameState, pid: PlayerId, names: string[]): boolean {
+    const player = state.players[pid]
+    const insts = [...battlers(player), ...player.field.nexuses]
+    return names.every((name) => insts.some((inst) => getCard(inst.cardId).name === name))
+}
+
+// BS15-X04 Lv2 などの発生源（ターンプレイヤーの場の有効な個体）。condition を満たさない発生源は飛ばし、次の発生源を探す
 function extraStepSource(state: GameState): { inst: CardInstance; effect: Extract<EffectDefTrigger, { kind: "extraStepAfterAttackStep" }> } | undefined {
     const player = state.players[state.turnPlayer]
     for (const inst of battlers(player)) {
@@ -352,7 +359,9 @@ function extraStepSource(state: GameState): { inst: CardInstance; effect: Extrac
                 e.kind === "extraStepAfterAttackStep" && effectActiveOnBoard(state, state.turnPlayer, inst, e, currentLevel(inst).level),
         )
         if (!effect) continue
-        if (effect.condition?.ownFieldStrictlyOnlyColor !== undefined && !ownFieldStrictlyOnlyColor(state, state.turnPlayer, effect.condition.ownFieldStrictlyOnlyColor)) continue
+        if (state.extraStepAfterAttackUsed && effect.noTurnLimit !== true) continue
+        if (effect.condition && "ownFieldStrictlyOnlyColor" in effect.condition && !ownFieldStrictlyOnlyColor(state, state.turnPlayer, effect.condition.ownFieldStrictlyOnlyColor)) continue
+        if (effect.condition && "ownFieldHasNames" in effect.condition && !ownFieldHasNames(state, state.turnPlayer, effect.condition.ownFieldHasNames)) continue
         return { inst, effect }
     }
     return undefined
@@ -440,13 +449,18 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
             return
         }
 
-        // BS15-X04 Lv2：アタックステップ終了後・エンドステップの前に、ステップを1つ行う（ターンに1回・断れない）。
-        // phase が attack＝アタックステップを経由したときだけ（行った後に戻ってきたときは draw/refresh/main）
-        if (state.phase === "attack" && !state.extraStepAfterAttackUsed) {
+        // BS15-X04 Lv2・BS34-032 Lv2：アタックステップ終了後・エンドステップの前に、ステップを1つ行う（断れない）。
+        // phase が attack＝アタックステップを経由したときだけ（行った後に戻ってきたときは draw/refresh/main）。
+        // 既定はターン1回（extraStepAfterAttackUsed を共有）、noTurnLimit 指定時は追加アタックステップ後にも再判定する
+        if (state.phase === "attack") {
             const found = extraStepSource(state)
             if (found) {
                 noteCoverage(found.effect, "extraStepAfterAttackStep")
-                state.extraStepAfterAttackUsed = true
+                if (found.effect.noTurnLimit !== true) state.extraStepAfterAttackUsed = true
+                if (found.effect.fixedStep === "refresh") {
+                    runExtraStep(state, "リフレッシュステップ")
+                    return
+                }
                 if (found.effect.fixedStep === "draw" || !state.interactiveTargets) {
                     runExtraStep(state, "ドローステップ")
                     return

@@ -322,6 +322,14 @@ export function fireTrigger(
             "blockedByDirectedTarget" in effect.condition &&
             blockedByDirectedTarget !== true
         ) return false
+        // selfHasSoulCore も単独・battleOpponentMatches との併記（BS34-038-2）のどちらでも効くよう、
+        // 分岐の連なりより前で独立して判定する
+        if (
+            effect.condition !== undefined &&
+            typeof effect.condition === "object" &&
+            "selfHasSoulCore" in effect.condition &&
+            !selfHasSoulCore(state, src)
+        ) return false
         if (effect.condition && typeof effect.condition === "object") {
             if ("opponentNexusColorsAtLeast" in effect.condition) {
                 // 溶海竜プレシオスLv3：持ち主から見て相手フィールドのネクサスの色数（重複除く）が
@@ -505,8 +513,6 @@ export function fireTrigger(
                 // 26系「【X】を持つ自分のスピリットがN体以上いるなら」：
                 // AuraCondition.ownTeamAtLeastと同じ判定（restedOnly指定時は疲労状態の個体だけを数える）
                 if (!ownTeamAtLeast(state, owner, effect.condition.ownTeamAtLeast, getCard(src.cardId).type)) return false
-            } else if ("selfHasSoulCore" in effect.condition) {
-                if (!selfHasSoulCore(state, src)) return false
             } else if ("soulCoreIn" in effect.condition) {
                 if (!soulCoreInZone(state, owner, effect.condition.soulCoreIn)) return false
             } else if ("ownKeishoExcludedTeamAtLeast" in effect.condition) {

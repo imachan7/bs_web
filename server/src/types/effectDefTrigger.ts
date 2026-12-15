@@ -8,10 +8,11 @@ export type PartnerFilter = ResolvedTargetFilter | (Omit<ResolvedTargetFilter, "
 export type EffectDefTrigger =
     | {
           id: string
-          kind: "extraStepAfterAttackStep" // ターン1回・断れない。アタックステップが無いターンは発揮しない
+          kind: "extraStepAfterAttackStep" // 既定はターン1回・断れない。アタックステップが無いターンは発揮しない
           levels: number[]
-          fixedStep?: "draw" // あれば選択待ちを出さずドローステップを固定で行う
-          condition?: { ownFieldStrictlyOnlyColor: Color } // あれば自分の場がその色1色だけのときだけ
+          fixedStep?: "draw" | "refresh" // あれば選択待ちを出さず指定ステップを固定で行う
+          condition?: { ownFieldStrictlyOnlyColor: Color } | { ownFieldHasNames: string[] } // 自分の場がその色1色だけ／指定名のカードがすべている
+          noTurnLimit?: true // ターン1回制限が無い効果（追加のアタックステップ後にも改めて判定する。BS34-032-2）
       }
     | {
           id: string
@@ -70,6 +71,7 @@ export type EffectDefTrigger =
               | { ownHandAtLeast: number } // 発火しないので確認も出ない
               | { bothFieldsHaveMinBpSpirit: number } // 両陣営のフィールドにそれぞれ実効BPがこの値以上のスピリットがいる
               | { battleOpponentMatches: SelfRelativeBpFilter } // いま成立しているバトルの、発生源がアタッカーならブロッカー・ブロッカーならアタッカーが絞り込みに合う（AuraCondition 側は発生源でなく持ち主から見た相手側で引く）
+              | { battleOpponentMatches: SelfRelativeBpFilter; selfHasSoulCore: true } // 同上＋発生源自身に[ソウルコア]が置かれている（BS34-038-2）
               | { blockedByDirectedTarget: true } // onBlocked 限定。このブロックが指定アタックの指定先によるもの。単独でも battleOpponentMatches と組み合わせても効く（判定は条件の分岐の連なりより前で独立に行う。指定の事実は fireTrigger の引数で運ぶ）
               | { blockedByDirectedTarget: true; battleOpponentMatches: SelfRelativeBpFilter } // 同上＋バトル相手が絞り込みに合う（BS30-X01-2 後半）
               | { requirePrevAttackerCombined: true } // ターン開始でリセット
@@ -354,6 +356,7 @@ export type EffectDefTrigger =
               | { burstSummonedSpirit: true } // ownBurstActivated 限定。そのバースト効果の解決で自分のスピリットが召喚された
               | { burstEvent: BurstEvent } // ownBurstActivated 限定。発動したバーストのバースト条件（kind:"burst" の event）
               | { burstColor: Color } // ownBurstActivated／opponentBurstActivated 限定。発動したバーストのカードがその色を含む（多色を含む。BS33-002-2・025-2。eventInfo.burstColors で判定）
+              | { burstActivatedVia: "kido"; sourceType?: CardType } // ownBurstActivated 限定。指定の経路（起導）かつ発揮個体の種別で発動したバースト（BS34-065-1）
               | { ownBurstSet: boolean } // false 指定時はしていない間だけ
               | { lifeReducedAtLeast: number } // Q22606：1度の減少数で見る
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（BS31-CP01-1。集める時点で判定し、列の解決中に移っても集めた分は発揮する＝triggered 側と同じ）

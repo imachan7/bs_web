@@ -106,7 +106,7 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
     if (frame.stage !== "notify") {
         finishBurstActivation(state, frame.pid, frame.cardId, frame.actionType, { ...(frame.toHand ? { toHand: true as const } : {}), ...(frame.fromHand ? { fromHand: true as const } : {}), ...(frame.fromTrash ? { fromTrash: true as const } : {}), ...(frame.stayInTrash ? { stayInTrash: true as const } : {}), ...(frame.conditionFailed ? { conditionFailed: true as const } : {}) })
     }
-    fireOwnBurstActivated(state, frame.pid, new Set(frame.before), frame.cardId, frame.trashBefore)
+    fireOwnBurstActivated(state, frame.pid, new Set(frame.before), frame.cardId, frame.trashBefore, frame.via, frame.viaSourceType)
 }
 
 // 発揮し終えたバーストの行き先（docs/design/BURST.md）。summon{from:"burst"} はアクション自身が場へ出すので
@@ -280,6 +280,8 @@ export function fireOwnBurstActivated(
     before: Set<string>,
     cardId: string,
     trashBefore?: string[],
+    via?: "kido",
+    viaSourceType?: CardType,
 ): void {
     if (state.winner) return
     const after = fieldInstanceIdsOf(state, pid)
@@ -293,7 +295,12 @@ export function fireOwnBurstActivated(
         undefined,
         undefined,
         undefined,
-        { burstCost: getCard(cardId).cost, burstColors: getCard(cardId).colors },
+        {
+            burstCost: getCard(cardId).cost,
+            burstColors: getCard(cardId).colors,
+            ...(via !== undefined ? { burstActivatedVia: via } : {}),
+            ...(viaSourceType !== undefined ? { burstActivatedByType: viaSourceType } : {}),
+        },
         undefined,
         undefined,
         excludeInstanceIds,
@@ -955,7 +962,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
 // 出来事の情報を読む効果（破壊されたスピリットの色・コスト、ライフを減らしたスピリット）は読む先を消して不発にする
 // 戻り値 false＝相手の「バーストを発動できない」で発動できなかった（バースト条件を無視してもカード自身の条件は残る。2026-10-23 ユーザー確認）
 // negateChecked：BS21-052 の無効化を断られた後の呼び直し
-export function activateBurstCard(state: GameState, owner: PlayerId, cardId: string, ignoreCondition = false, negateChecked = false, via?: "kido", targetAll?: true): boolean {
+export function activateBurstCard(state: GameState, owner: PlayerId, cardId: string, ignoreCondition = false, negateChecked = false, via?: "kido", targetAll?: true, viaSourceType?: CardType): boolean {
     const player = state.players[owner]
     const card = getCard(cardId)
     const effect = card.effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
@@ -968,7 +975,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     noteCoverage(effect, "burst")
     player.burst = cardId
     player.burstSet = true
-    if (!negateChecked && negateBurstActivation(state, owner, cardId, { kind: "card", ignoreCondition, ...(via !== undefined ? { via } : {}), ...(targetAll ? { targetAll: true as const } : {}) })) return true
+    if (!negateChecked && negateBurstActivation(state, owner, cardId, { kind: "card", ignoreCondition, ...(via !== undefined ? { via } : {}), ...(viaSourceType !== undefined ? { viaSourceType } : {}), ...(targetAll ? { targetAll: true as const } : {}) })) return true
     payBurstActivationFee(state, owner, cardId)
     announceBurstActivation(state, owner, cardId)
     const blocked = burstEffectBlocked(state, owner, cardId)
@@ -1000,6 +1007,8 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
         actionType: baseAction.type,
         ...(effect.thenPay !== undefined && !blocked ? { thenPay: effect.thenPay } : {}),
         ...(effect.returnSelfToHandAfter ? { toHand: true as const } : {}),
+        ...(via !== undefined ? { via } : {}),
+        ...(viaSourceType !== undefined ? { viaSourceType } : {}),
         drawBaseline,
         ...(burstEffectId !== undefined ? { burstEffectId } : {}),
         before: [...before],

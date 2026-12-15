@@ -249,7 +249,7 @@ function resolveChoiceInner(
             return finishChoiceResolution(state, pending.pid)
         }
         if (info.resume.kind === "card") {
-            activateBurstCard(state, info.burstPid, info.cardId, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll)
+            activateBurstCard(state, info.burstPid, info.cardId, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType)
             if (state.winner) return null
             return finishChoiceResolution(state, pending.pid)
         }
