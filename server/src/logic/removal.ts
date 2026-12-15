@@ -1502,8 +1502,9 @@ export function returnSpiritToHand(
     inst: CardInstance,
     // 効果の発生源カード名。渡すとログとイベントに載せる（何の効果で戻ったのかを対戦者が追えるように）
     sourceName?: string,
+    coresToTrash?: true,
 ): boolean {
-    const ok = markBounce(state, ownerPid, inst, "hand", sourceName)
+    const ok = markBounce(state, ownerPid, inst, "hand", sourceName, coresToTrash ? { coresToTrash: true } : undefined)
     flushBounces(state)
     return ok
 }
@@ -1535,7 +1536,7 @@ export function withBounceBraveCantRemain(on: boolean, run: () => void): void {
     }
 }
 
-export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInstance, to: "hand" | "deckTop" | "deckBottom" | "burst", sourceName?: string, orderOpts?: { orderAfterTriggers?: true; orderChooser?: PlayerId }): boolean {
+export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInstance, to: "hand" | "deckTop" | "deckBottom" | "burst", sourceName?: string, orderOpts?: { orderAfterTriggers?: true; orderChooser?: PlayerId; coresToTrash?: true }): boolean {
     const player = state.players[ownerPid]
     if (!battlers(player).some((s) => s.instanceId === inst.instanceId)) return false
     if (isReturnWaiting(inst)) return false
@@ -1558,7 +1559,7 @@ export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInsta
     let dest = to === "hand" && bouncesToDeckTop(state) ? "deckTop" as const : to
     const redirected = to === "hand" && bounceRedirectToDeckBottom(state, ownerPid, inst)
     if (redirected) dest = "deckBottom"
-    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}) }
+    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(orderOpts?.coresToTrash ? { coresToTrash: true as const } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}) }
     recordLeftCost(state, inst.cardId, instBaseCost(inst))
     if (sourceName !== undefined) bounceSourceNames.set(inst.instanceId, sourceName)
     return true
@@ -1700,7 +1701,8 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             if (!pb) continue
             if (moveReturnedNexusIfNexus(state, pid, inst, bounceSourceNames)) continue
 
-            if (!leaveField(state, pid, inst)) continue // 下のカードの破棄（BS19-X02）・[ソウルコア]退避を含む
+            // 実際に手札へ戻ったときだけ coresToTrash を効かせる（デッキへ振り替えられた個体は通常どおりリザーブへ。SD32-X01-1）
+            if (!leaveField(state, pid, inst, true, pb.coresToTrash && pb.to === "hand" ? "trash" : "reserve")) continue // 下のカードの破棄（BS19-X02）・[ソウルコア]退避を含む
             // 合体していたブレイヴを外す（§6.1.1。コアを移した後。§6.3.1）。残すかの確認は全員を移し終えてから出す
             // （途中で確認の中断を立てると、その後の移動で盤面が変わる。smoke part778 の場面25）
             // 振り替え（bounceRedirect）はスピリット/アルティメットだけが対象なので、合体ブレイヴの行き先は手札のまま

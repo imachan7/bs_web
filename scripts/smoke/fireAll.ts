@@ -1437,7 +1437,7 @@ function fireFieldEvents(
         const rawPhases = typeof cond["phase"] === "string" ? [cond["phase"] as Phase] : (["attack", "main"] as Phase[])
         const phases = rawPhases.filter((ph) => ph !== e.excludePhase)
         const hasInfo = Object.keys(eventInfo).length > 0
-        try {
+        const runTrigger = () => {
             for (const tp of turns) {
                 for (const ph of phases) {
                     s.turnPlayer = tp
@@ -1453,6 +1453,13 @@ function fireFieldEvents(
                     if (needsVanishWaiting) delete subject.waiting
                     fired++
                 }
+            }
+        }
+        try {
+            if (hasSelfSoulCoreCond(e.condition) || actionUsesSelfSoulCore(e.action)) {
+                withSoulCoreOn(s, selfHost, runTrigger)
+            } else {
+                runTrigger()
             }
         } finally {
             if (needsVanishWaiting) delete subject.waiting

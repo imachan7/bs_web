@@ -17,6 +17,7 @@ import {
     boardResistanceAgainst,
     bravesOf,
     countSymbols,
+    ownSymbolColorCount,
     currentLevel,
     effectiveBp,
     fieldCandidates,
@@ -195,6 +196,9 @@ function evalSimpleCond(view: GameView, me: PlayerId, cond: unknown, meta?: Sour
     if (c.ownBurstSet === true) return view.players[me].burstSet
     if (c.count && typeof c.count === "object" && typeof c.count.ownColorSymbols === "string" && typeof c.atLeast === "number") {
         return countSymbols(view.players[me], [c.count.ownColorSymbols as Color]) >= c.atLeast
+    }
+    if (c.count === "ownSymbolColors" && typeof c.atLeast === "number") {
+        return ownSymbolColorCount(view.players[me]) >= c.atLeast
     }
     return true
 }

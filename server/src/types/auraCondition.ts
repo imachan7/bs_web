@@ -42,6 +42,7 @@ export type AuraCondition =
     | { ownSpiritMatches: TargetFilter } // 自分のスピリットのうち絞り込みに合うものが1体以上いる間（発生源自身も数える。excludeSelf は効かない。26RBS03-062「効果の記述を持たない自分の青のスピリットがいるなら」）
     | { selfSpiritCores: { atLeast?: number; atMost?: number } } // 発生源のスピリット（合体中のブレイヴはホスト）の上のコア数が範囲内の間（BS17-057「このスピリットのコアが2個の間」）
     | { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色シンボルの合計がcount個以上（スピリット/ネクサス両方。countSymbols と同じ数え方。26RSD04-002「自分の白シンボルが3つ以上あるなら」）
+    | { ownSymbolColorsAtLeast: number } // 自分のフィールドのシンボルから作れる異なる色の最大数がこれ以上（1シンボル1色・究極シンボル除外。ownSymbolColorCount。【六天連鎖】等。Q16787〜Q16789）
     | { ownTrashAllColor: Color } // 自分のトラッシュのカードすべてがこの色を持つ間（多色は色のどれかが一致すれば可。**0枚は不成立**＝ownTrashOnlyColor と逆。26RBS02-X06「トラッシュのカードすべてが紫なら」）
     | { ownEffectVanishedOpponentSpirit: true } // このターンに自分の効果で相手のスピリットが消滅（破壊ではない。コア0で場を離れた）していた間（oppSpiritRemovedByEffectThisTurn の "vanish"。26RSD02-X02）
     | { ownVanillaSpiritsAtLeast: number } // 自分のバニラスピリット（付与でバニラ扱いのものも含む）がN体以上

@@ -88,6 +88,7 @@ import {
     instIsCombined,
     opponentFieldColorCount,
     fieldColorCount,
+    ownSymbolColorCount,
    
 } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
@@ -1150,6 +1151,7 @@ export function countEffectCounter(
     if (counter === "opponentFieldColorsWithUltimates") return opponentFieldColorCount(state, owner, false, true)
     if (counter === "opponentFieldSpiritColors") return opponentFieldColorCount(state, owner, true)
     if (counter === "ownFieldSpiritColors") return fieldColorCount(state, owner, true)
+    if (counter === "ownSymbolColors") return ownSymbolColorCount(state.players[owner])
     if (counter === "selfBraveCount") return self?.braveRefs?.length ?? 0
     if (counter === "ownNexuses") return countNexusesWeighted(state, owner, undefined, sourceType)
     if (typeof counter === "object" && "waitingEventSubjects" in counter) {

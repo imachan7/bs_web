@@ -82,6 +82,7 @@ export type Keyword =
     | "ikkidachi" // 一騎打：ラベル専用（LABELED_KEYWORDS）。相手のスタートステップの step エントリに付ける。挙動は action ikkidachi（logic/keywords/ikkidachi.ts）
     | "mugenba" // 無限刃：ラベル専用（LABELED_KEYWORDS）。保持は Lv の条件だけで判定し、ソウルコアが置かれていなくても持っている扱い（2026-12-14 ユーザー回答）。ラベル判定に selfHasSoulCore を読まない
     | "shinGekitotsu" // 真・激突：ラベル専用（LABELED_KEYWORDS）。既存の triggered エントリにラベルを付け、mustBlockGrant・期間つき opponentMustBlock の付与分も含めて spiritHasLabeledKeyword で判定する
+    | "rokutenRensha" // 六天連鎖：ラベル専用（LABELED_KEYWORDS）。【連鎖】とは別枠（Q16785・Q28126・Q5642）
 
 // kind:"keywordGrant" で付与できるキーワード（実挙動がエンジン側保持判定か、
 // ペア付与で実挙動も配る形のもの）。分類の正は shared/rules/level.ts の

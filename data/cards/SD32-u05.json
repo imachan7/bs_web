@@ -1,0 +1,307 @@
+[
+  {
+    "cardId": "SD32-007",
+    "name": "魔王刃",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "red",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【Sバースト：相手のスピリットのアタック後】\n自分のシンボルの色1色につき、自分のスピリット1体を回復させる。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手のスピリット1体を手札に戻す。\n自分の赤/紫のスピリットにソウルコアが置かれているとき、さらに、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "SD32-007-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "sBurst": true,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "countCounter": "ownSymbolColors"
+        },
+        "thenPay": "flash"
+      },
+      {
+        "id": "SD32-007-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "color": [
+                      "red",
+                      "purple"
+                    ],
+                    "hasSoulCore": true
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD32-X01",
+    "name": "黒皇武将ダークネス・グリフォン",
+    "type": "spirit",
+    "colors": [
+      "purple",
+      "white"
+    ],
+    "cost": 9,
+    "reduction": [
+      "purple",
+      "purple",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機巧",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のシンボルの色1色につき、相手のスピリット/アルティメット1体を手札に戻す。\n召喚コストに[ソウルコア]を使用していたら、この効果で手札に戻した相手のスピリット/アルティメットのコアすべては、相手のリザーブではなくトラッシュに置かれる。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、疲労状態の相手のスピリット1体を破壊し、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "SD32-X01-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "countCounter": "ownSymbolColors",
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            "coresToTrash": true
+          },
+          "else": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "countCounter": "ownSymbolColors",
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "SD32-X01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "rested": true
+              }
+            },
+            {
+              "type": "refresh",
+              "target": "self"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD32-X02",
+    "name": "天魔王ゴッド・ゼクス",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "purple",
+      "purple",
+      "red",
+      "red"
+    ],
+    "family": [
+      "天魔王"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手のスピリット/マジックの効果を受けない。\n【六天連鎖：条件《シンボル3色》】\n自分のシンボルが3色以上ある間、相手のスピリット/アルティメットすべては回復できない。\nLv2･Lv3『自分のアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、自分の2色以上のスピリットがアタックしたとき、相手のスピリット/アルティメットのコア2個をトラッシュに置く。",
+    "effects": [
+      {
+        "id": "SD32-X02-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent"
+        }
+      },
+      {
+        "id": "SD32-X02-e2",
+        "kind": "globalConstraint",
+        "keyword": "rokutenRensha",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "ownSymbolColorsAtLeast": 3
+        },
+        "constraint": {
+          "type": "cantRefresh",
+          "side": "opponent",
+          "target": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD32-X02-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "subjectSide": "own",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "subjectFilter": {
+          "minColors": 2
+        },
+        "action": {
+          "type": "removeCores",
+          "from": [
+            "spirit"
+          ],
+          "to": "trash",
+          "target": "spread",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
