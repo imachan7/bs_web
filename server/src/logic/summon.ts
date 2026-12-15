@@ -64,38 +64,94 @@ export const SUMMON_ZONE_LABEL: Record<SummonZone, string> = { hand: "手札", t
 function tryTrashSummonOnNameSummoned(state: GameState, pid: PlayerId, summoned: CardInstance): void {
     const player = state.players[pid]
     const summonedName = getCard(summoned.cardId).name
+    const matches: { cardId: string; payCost: boolean }[] = []
     for (let i = 0; i < player.trashCards.length; i++) {
         const cardId = player.trashCards[i]
         if (cardId === undefined) continue
         if (trashCardEffectsDisabled(state, cardId)) continue
         const card = getCard(cardId)
         const hit = card.effects.find(
-            (e) =>
+            (e): e is Extract<EffectDefTrigger, { kind: "trashSummonOnNameSummoned" }> =>
                 e.kind === "trashSummonOnNameSummoned" &&
                 ((e.nameIncludes !== undefined && summonedName.includes(e.nameIncludes)) ||
                     (e.family !== undefined && getCard(summoned.cardId).type === "spirit" && matchesFamilyFilter(state, pid, summoned, e.family))),
         )
         if (!hit) continue
         noteCoverage(hit, "trashSummonOnNameSummoned")
-        // 維持コアを払えないなら確認自体を出さない（【不死】と同じ方針）
-        if (!canPayFreeSummonSurcharge(state, pid, card, summonMinCores(state, pid, card))) continue
+        matches.push({ cardId, payCost: hit.pay === "cost" })
+    }
+    for (let k = 0; k < matches.length; k++) {
+        const m = matches[k]!
+        const idx = player.trashCards.indexOf(m.cardId)
+        if (idx === -1 || trashCardEffectsDisabled(state, m.cardId)) continue
+        const card = getCard(m.cardId)
+        // 召喚コスト・維持コアを払えないなら確認自体を出さない（【不死】と同じ方針）
+        const maintain = summonMinCores(state, pid, card)
+        const cost = m.payCost ? effectiveCost(state, pid, card, false, [], false, false, false, "trash", undefined, undefined, true, 0) : 0
+        const toll = m.payCost ? summonVoidToll(state, card) : 0
+        if (!summonPayable(state, pid, card, cost, maintain, toll, 0, m.payCost ? { payCost: true } : undefined)) continue
+        const restFrames = matches.slice(k + 1).map((r) => ({
+            kind: "action" as const,
+            selfInstanceId: null,
+            actorPid: pid,
+            action: { type: "summonFreeFromTrashIndexInternal" as const, trashIndex: -1, cardId: r.cardId, ...(r.payCost ? { payCost: true as const } : {}), ask: true as const },
+        }))
         if (state.interactiveTargets) {
             suspend(state, {
                 pid,
                 kind: "option",
-                prompt: `トラッシュの${card.name}を、コストを支払わずに召喚しますか？`,
+                prompt: `トラッシュの${card.name}を、${m.payCost ? "コストを支払って" : "コストを支払わずに"}召喚しますか？`,
                 candidates: [],
                 options: ["召喚する"],
                 optional: true,
                 confirm: true,
-                action: { type: "summonFreeFromTrashIndexInternal", trashIndex: i },
+                action: { type: "summonFreeFromTrashIndexInternal", trashIndex: idx, cardId: m.cardId, ...(m.payCost ? { payCost: true as const } : {}) },
+                selfInstanceId: null,
+            })
+            if (restFrames.length > 0) pushResumeFrames(state, restFrames)
+            return
+        }
+        summonFreeFromTrashIndex(state, pid, card.name, idx, m.payCost ? { payCost: true } : undefined)
+        if (state.pendingChoice) {
+            if (restFrames.length > 0) pushResumeFrames(state, restFrames)
+            return
+        }
+    }
+}
+
+export function resolveTrashSummonNameTrigger(
+    state: GameState,
+    owner: PlayerId,
+    action: { trashIndex: number; payCost?: true; cardId?: string; ask?: true },
+): void {
+    const player = state.players[owner]
+    const idx = action.cardId !== undefined ? player.trashCards.indexOf(action.cardId) : action.trashIndex
+    const cardId = idx >= 0 ? player.trashCards[idx] : undefined
+    if (cardId === undefined) return
+    const payCost = action.payCost === true
+    if (action.ask) {
+        if (trashCardEffectsDisabled(state, cardId)) return
+        const card = getCard(cardId)
+        const maintain = summonMinCores(state, owner, card)
+        const cost = payCost ? effectiveCost(state, owner, card, false, [], false, false, false, "trash", undefined, undefined, true, 0) : 0
+        const toll = payCost ? summonVoidToll(state, card) : 0
+        if (!summonPayable(state, owner, card, cost, maintain, toll, 0, payCost ? { payCost: true } : undefined)) return
+        if (state.interactiveTargets) {
+            suspend(state, {
+                pid: owner,
+                kind: "option",
+                prompt: `トラッシュの${card.name}を、${payCost ? "コストを支払って" : "コストを支払わずに"}召喚しますか？`,
+                candidates: [],
+                options: ["召喚する"],
+                optional: true,
+                confirm: true,
+                action: { type: "summonFreeFromTrashIndexInternal", trashIndex: idx, cardId, ...(payCost ? { payCost: true as const } : {}) },
                 selfInstanceId: null,
             })
             return
         }
-        summonFreeFromTrashIndex(state, pid, card.name, i)
-        return
     }
+    summonFreeFromTrashIndex(state, owner, getCard(cardId).name, idx, payCost ? { payCost: true } : undefined)
 }
 
 // trashReturnOnNameSummoned の当たり判定（returnTrashOnNameSummoned と hasTrashSummonTrigger で共有）。
@@ -298,6 +354,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             byKeisho: state.summoningFromHand === true && (state.keishoExcludedCardIds?.length ?? 0) > 0,
             // 手札からの召喚か（doSummon / summonFreeFromHandIndex が立てる。BS11-X05 魔導双神ジェミナイズ）
             fromHand: state.summoningFromHand === true,
+            summonedFrom: inst.summonedFrom,
             paidCost: state.summoningPaid === true,
             paidWithSoulCore: paidWithSoulCore === true,
             // 召喚されたスピリットがバニラ（効果の記述を持たない）かどうか（BS10-080炎の結晶石Lv2）

@@ -871,6 +871,7 @@ export function drawStepBonusFor(state: GameState, pid: PlayerId): number {
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "drawStepBonus" || !entryActive(state, pid, inst, effect, level)) continue
+            if (effect.condition && "ownTrashAtLeast" in effect.condition && player.trashCards.length < effect.condition.ownTrashAtLeast) continue
             if (effect.uniqueByName) {
                 const name = getCard(inst.cardId).name
                 if (counted.has(name)) continue
