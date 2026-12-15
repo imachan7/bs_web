@@ -21,7 +21,7 @@ import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
 import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, startTrashSummon, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
-import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, setShowcaseCards } from "./ui/deckShowcase"
+import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, pickRandomAiDeckValue, setShowcaseCards } from "./ui/deckShowcase"
 import { installVfxTestPanel } from "./ui/battleVfx"
 import { noteOwnCoreAction } from "./ui/vfx/stateChange"
 import { createAiPacer } from "./ui/aiPacing"
@@ -910,11 +910,12 @@ async function init(): Promise<void> {
     syncLobbyPolling()
 
     // ---- AI対戦 ----
-    byId("start-ai-btn").addEventListener("click", () => {
+    // 「デッキ選んで対戦する」は選んだAIデッキで、「ランダム対戦する」は押したその場で
+    // 範囲内から抽選したデッキで開始する（開始まで何のデッキか分からない。#1281）
+    const startAiBattle = (oppDeck: string, startBtn: HTMLElement) => {
         const name =
             (byId("name-input") as HTMLInputElement).value.trim() || "プレイヤー"
         const myDeck = (byId("deck-select") as HTMLSelectElement).value
-        const oppDeck = (byId("ai-opp-deck-select") as HTMLSelectElement).value
         preloadCardArt([...deckCardIdsOf(myDeck), ...deckCardIdsOf(oppDeck)])
 
         // AI対戦のペイロードを組み立てる
@@ -961,7 +962,18 @@ async function init(): Promise<void> {
 
         cancelWaiting() // 相手を待っている最中に AI戦を選んだら、待ちは取り消す
         joinMode = "ai"
-        startLocalAi(byId("start-ai-btn"), payload)
+        startLocalAi(startBtn, payload)
+    }
+    byId("start-ai-btn").addEventListener("click", () => {
+        startAiBattle((byId("ai-opp-deck-select") as HTMLSelectElement).value, byId("start-ai-btn"))
+    })
+    byId("ai-random-start-btn").addEventListener("click", () => {
+        const oppDeck = pickRandomAiDeckValue()
+        if (!oppDeck) {
+            showToast("この範囲に選べるデッキがありません")
+            return
+        }
+        startAiBattle(oppDeck, byId("ai-random-start-btn"))
     })
 
     byId("btn-return-lobby").addEventListener("click", () => {
