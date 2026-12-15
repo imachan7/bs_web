@@ -21,7 +21,7 @@ import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter } from "../server/src/type"
 import { isAllowedRuleCounter } from "../server/src/logic/actions/timedEffect"
 import { loadAllCards } from "../data/loadCards"
-import { BURST_EVENTS, FIELD_EVENTS } from "../server/src/types/fieldEvent"
+import { BURST_EVENT_AXES, BURST_EVENTS, FIELD_EVENTS } from "../server/src/types/fieldEvent"
 import { checkPayGates } from "./payGateCheck"
 
 const VALID_ACTIONS = new Set(Object.keys(ACTION_HANDLERS))
@@ -33,11 +33,18 @@ const VALID_TYPES = new Set(["spirit", "nexus", "magic", "brave", "ultimate"])
 // TriggerEvent（server/src/type.ts）に対応する誘発イベント名。
 // cards.json は型検査対象外のため、trigger 名の改名・削除がここで検出されないと
 // 「未登録の trigger は無言で一度も発火しない」まま気づかれない（onBattle→onBattleWin改名事故の再発防止）。
-// TriggerEvent を追加・改名したらここにも追記すること
-const VALID_TRIGGERS = new Set([
-    "onSummon", "onDeploy", "onAttack", "onDestroy", "onVanish", "onBattleWin", "onBattleDestroy", "onBattleStart", "onBattleLose",
-    "onBlock", "onBlocked", "onUnblocked", "onBattleResolve", "onBattleEnd", "onLifeDealt", "onLifeReduced", "onRefreshed", "onTenshoTarget",
-])
+// 手写しだと型への追加に追記漏れが起きるため、型宣言から読む（VALID_FILTER_KEYS と同じ方式）
+const VALID_TRIGGERS = (() => {
+    const src = fs.readFileSync(path.resolve(__dirname, "..", "server", "src", "type.ts"), "utf-8")
+    const at = src.indexOf("export type TriggerEvent =")
+    if (at === -1) throw new Error("validate-cards: server/src/type.ts に TriggerEvent の宣言が見つかりません")
+    const rest = src.slice(at)
+    const next = rest.indexOf("\nexport ", 1)
+    const block = next === -1 ? rest : rest.slice(0, next)
+    const triggers = new Set([...block.matchAll(/^\s*\| "(\w+)"/gm)].map((m) => m[1]!))
+    if (triggers.size === 0) throw new Error("validate-cards: TriggerEvent のメンバーを読み取れませんでした")
+    return triggers
+})()
 
 // 『』で囲まれた効果は**カテゴリ**で、効果を借りる／発揮させない器は『』付きしか対象にできない
 // （docs/design/SEMANTICS_AUDIT.md §3.17）。`trigger` がそのカテゴリそのものなので、
@@ -84,31 +91,37 @@ const QUOTE_MISMATCH_KNOWN = new Map<string, string>([
     ["BS15-X04-e1", "見出し無しの「相手によって破壊されたとき」。fieldEvent selfOnlyの二重発火を避けるためtriggered.onDestroyを使用"],
 ])
 
-// 効果エントリの kind。EffectDef のユニオンに対応する（新しい kind を足したらここにも追記する）
-const VALID_KINDS = new Set([
-    "deckRule",
-    "rensaIgnoreCondition", "braveExtraCombine", "braveConditionLocked", "keywordCountBonus",
-    "triggered", "magic", "keyword", "constraint", "aura", "step", "fieldEvent", "jugekiCoreToVoid", "battleBpAsLevel", "destroyOpponentAtBattleEnd", "familySuppression", "handKeywordGrant", "magicNegate", "burstActivationNegate", "nexusCostMillPay", "countAsMultiple",
-    "reviveOnDestroy", "targetKindsGrant", "reductionGrant", "reductionAlsoColor", "levelAs", "battleWon", "magicRestriction",
-    "globalConstraint", "coreBonus", "coreReturnBonus", "costMod", "costDelta", "effectGrant", "colorAs", "funsaiBonus", "trashSummonOnNameSummoned", "trashReturnOnNameSummoned", "trashReturnOnOwnKeywordSpiritDestroyed", "trashReturnOnShoraiSummon", "trashReturnOnOwnBurstActivated",
-    "activated", "mustBlockGrant", "blockerDesignateGrant", "magicBuffBonus", "familyGrant", "exhaustOnManualCoreAdd",
-    "magicFreeGrant", "trashSummonGrant", "coreStepBonus", "drawStepBonus", "ownHandDiscardMod", "immunityGrant", "constraintGrant", "drawDouble",
-    "keywordGrant", "levelCostMod", "magicNegatePayByNexusGrant", "magicNegateTurnOverrideGrant", "freeSummonFromHandOnDiscardedByOpponent", "freeSummonFromHandOnOwnNexusDeployed", "freeSummonFromHandOnOwnSummoned", "lifeDamageNegate", "exhaustImmunityGrant", "funsaiOnBlock", "kyoshuOnBlock", "flashLockWhileAttackingFamily",
-    "triggerSuppression", "alsoCostGrant", "bpBuffSuppression", "awakenFromReserve", "bunshinCoreFromVoid", "constraintSuppression", "noDeckMillSuppression", "targetRedirect", "kagemushaFreeByExhaust", "kagemushaIncludesRelax", "voidCoreRedirect", "voidCoreFromLife", "sokuPaySourceGrant", "payAssistByExhaust", "summonPayByNexusExhaustGrant", "summonPayOff", "burstSetCost",
-    "destroyedCoresToTrash", "destroyedCoresToSelf", "nameAsGrant", "trashNameAs", "vanillaAsGrant", "nexusEffectsDisabled",
-    "koboOnBlock", "attackTriggersAsBlockGrant", "summonedExhaustGrant", "millCapBonus", "uTriggerGuard",
-    "spiritEffectsDisabledGrant", "magicRepeatGrant", "bofuOnBlock", "bofuChooserSelf", "blockTriggersAsAttackGrant", "lifeDamageMillGuard", "battleSwapSummon",
-    "bofuCountBonus", "tenshoSelfCostBonus", "symbolFix", "onMilledFromDeck", "milledMagicToTegamoto", "jugekiOnBlockReplace", "freeSummonFromHandOnLifeDamaged", "deckMillNegate", "summonCostHandDiscardPay", "targetNegateByHandDiscard", "exhaustPreventByPay", "coreFloorByPay", "vanishSaveByPay",
-    "kyoshuAlternativePayGrant", "coresAs", "colorlessGrant", "summonConditionIgnore", "summonConditionUltimatesAsSpirits", "deckMillStopOnType", "ultimateSymbolAs", "exhaustKindSwitch", "grantTeams",
-    "summonNeedsCost", "noFreeSummon", "summonExtraDiscard", "braveFreeSummonByCoreTrash",
-    "sokuFreeSummon", "braveTriggerCounter", "triggerCounterFree",
-    "trashSymbolReduction", "altSummonFromHand", "braveStatsAs", "trashImmunity", "symbolAddGrant",
-    "braveImmuneGrant", "armorEffectiveGrant", "effectEntryGrant", "destroyAsMaxLevelGrant", "bpAs",
-    "trashReturnAtEndStep", "trashSummonAtEndStep", "handDrawStepBonus", "nexusAsSpiritDuringAttackStep", "burst", "extraStepAfterAttackStep",
-    "handActivated", "ownMagicColorless", "fushiFreeByExhaust", "freeSummonFromHand", "freeSummonFromHandOnOwnDeckMill",
-    "bpEqualizeFamily", "destroyBpThresholdBonus", "burstMagicFreeEffect", "handBurstEffectGrant", "shoraiTrashSource", "handAsSpiritCard", "handTriggerCounterGrant", "lifeDamageReplace", "seimeiReplace", "symbolWhenSummoning", "effectTax", "uTriggerHitSummonCount", "uTriggerPlacedCostBonus", "uTriggerForceCritical", "uTriggerRepeat", "uTriggerHitReplace", "alsoRefreshAtOpponentRefreshStep", "selfSummonCost",
-    "magicAs", "magicAsGrant", "actionTaxNegate",
-])
+// 効果エントリの kind と、その kind の型に宣言されたトップレベルキー。
+// EffectDef の union は types/effectDef.ts と types/effectDef<分類>.ts にまたがるため全部を読む。
+// 手写しの VALID_KINDS は型184 kind に対し173で、26系の11 kind が未登録だった
+// （26系カードを入れた瞬間に正しいデータが「未知の kind」で落ちる）。
+// 型宣言から読めば kind の追加・改名に自動で追随する（findUndeclaredEffectKeys と共有）
+function readEffectDefDeclared(): Map<string, Set<string>> {
+    const typesDir = path.resolve(__dirname, "../server/src/types")
+    const typeSrc = fs
+        .readdirSync(typesDir)
+        .filter((f) => /^effectDef\w*\.ts$/.test(f))
+        .map((f) => fs.readFileSync(path.join(typesDir, f), "utf-8"))
+        .join("\n")
+    if (!typeSrc.includes("export type EffectDef =")) {
+        throw new Error("validate-cards: types/effectDef.ts の EffectDef を読み取れませんでした（検査を追随させてください）")
+    }
+    const declared = new Map<string, Set<string>>()
+    for (const block of typeSrc.split("\n    | {")) {
+        const kindLine = /kind:\s*("[^"]+"(?:\s*\|\s*"[^"]+")*)/.exec(block)
+        if (!kindLine?.[1]) continue
+        const keys = new Set<string>()
+        for (const m of block.matchAll(/^\s{6,}(\w+)\??:/gm)) if (m[1]) keys.add(m[1])
+        for (const k of kindLine[1].matchAll(/"([^"]+)"/g)) {
+            if (k[1]) declared.set(k[1], new Set([...(declared.get(k[1]) ?? []), ...keys]))
+        }
+    }
+    if (declared.size === 0) throw new Error("validate-cards: EffectDef の kind を読み取れませんでした")
+    return declared
+}
+
+const EFFECT_DEF_DECLARED = readEffectDefDeclared()
+const VALID_KINDS = new Set(EFFECT_DEF_DECLARED.keys())
 
 export interface ValidationIssue {
     cardId: string
@@ -770,7 +783,22 @@ function checkBurstEventValues(c: CardData, add: (cardId: string, message: strin
         }
         if (node === null || typeof node !== "object") return
         const obj = node as Record<string, unknown>
-        if (obj.kind === "burst") check(`${String(obj.id ?? "burst")} の event`, obj.event)
+        if (obj.kind === "burst") {
+            check(`${String(obj.id ?? "burst")} の event`, obj.event)
+            // event 専用軸（BURST_EVENT_AXES）を対象外の event に書くと、制限が無言で消える／
+            // 一度も発動しなくなる。alsoOnVanishByOpponent は byOpponentEffectOnly の内側でしか
+            // 読まれないため、単独で書くと死に軸になる
+            if (typeof obj.event === "string" && allowed.has(obj.event)) {
+                for (const [axis, events] of Object.entries(BURST_EVENT_AXES)) {
+                    if (axis in obj && !(events as readonly string[]).includes(obj.event)) {
+                        add(c.cardId, `${String(obj.id ?? "burst")} の ${axis} は event:"${obj.event}" には書けない（書けるのは ${events.join(" / ")} のみ。対象外では無言で無視される）`)
+                    }
+                }
+            }
+            if ("alsoOnVanishByOpponent" in obj && obj.byOpponentEffectOnly !== true) {
+                add(c.cardId, `${String(obj.id ?? "burst")} の alsoOnVanishByOpponent は byOpponentEffectOnly と併用しないと読まれない（死に軸）`)
+            }
+        }
         if (obj.type === "noBurstActivation" && "byEvent" in obj) check("byEvent", obj.byEvent)
         if ("burstEvent" in obj) check("burstEvent", obj.burstEvent)
         if (obj.type === "noBurstActivationByEvent" && Array.isArray(obj.events)) {
@@ -984,6 +1012,71 @@ function checkBurstByOpponentEffectOnly(c: CardData, add: (cardId: string, messa
     })
 }
 
+// keyword ラベルの値の検査。従来は kind:"keyword" のエントリだけを見ていたが、
+// ラベルは triggered / magic / step 等にも付く（【連鎖】【起導】等。kind:"keyword" 以外が約400件）。
+// 誤記すると「【連鎖】を持つ」等の参照に当たらなくなるだけで、他は正常に動くため気づけない。
+// 兄弟軸（keywordFilter 等、型が Keyword / Keyword[] の欄）も欄名リストの再帰 walk で一括して見る
+// （欄名は型宣言から洗ったもの。has / asked のような汎用名は同名異義の誤検出を避けて入れない）
+const KEYWORD_FIELD_NAMES = new Set([
+    "keyword", "keywordFilter", "keywordExclude", "keywordFilterAny", "ownKeyword", "ownHasKeyword",
+    "winnerKeywordFilter", "whileOwnAttackerKeyword", "sourceKeyword", "requireOwnKeyword",
+    "ownFieldHasKeywordAny", "orKeyword", "keywords", "keywordBody", "keywordActivatedFilter",
+    "keepToHandIfKeyword", "attackerKeyword", "discardHandKeyword",
+])
+
+function checkKeywordLabels(c: CardData, add: (cardId: string, message: string) => void): void {
+    const walk = (node: unknown, effectId: string): void => {
+        if (Array.isArray(node)) {
+            for (const x of node) walk(x, effectId)
+            return
+        }
+        if (node === null || typeof node !== "object") return
+        const obj = node as Record<string, unknown>
+        if (typeof obj["id"] === "string" && typeof obj["kind"] === "string") effectId = obj["id"]
+        for (const [key, value] of Object.entries(obj)) {
+            if (KEYWORD_FIELD_NAMES.has(key)) {
+                for (const v of Array.isArray(value) ? value : [value]) {
+                    if (typeof v !== "string" || !VALID_KEYWORDS.has(v)) {
+                        add(c.cardId, `${effectId} の ${key} が未知の keyword: ${String(v)}（「そのキーワードを持つ」参照に当たらなくなる）`)
+                    }
+                }
+            }
+            walk(value, effectId)
+        }
+    }
+    walk(c.effects, c.cardId)
+    if (c.summonCondition !== undefined) walk(c.summonCondition, c.cardId)
+}
+
+// 効果文の見出しとデータ側ラベルの対応検査。見出しがあるのにラベルが無いと、
+// 「【連鎖】を持つ」「【チーム：X】」参照に一切当たらない（BS25-031 / BS29-X02 の rensa、
+// BS26-035 の team が実際に欠けていた）。逆にラベルだけあって見出しが無いのも取り込みミス。
+// 【チーム：A/B】は複数チーム所属の表記なので / で割る
+function checkKeywordHeadings(c: CardData, add: (cardId: string, message: string) => void): void {
+    const text = c.effect ?? ""
+    const hasRensaLabel = (c.effects as { keyword?: unknown }[]).some((e) => e.keyword === "rensa")
+    if (/【連鎖：/.test(text) && !hasRensaLabel) {
+        add(c.cardId, "効果文に【連鎖：条件】があるのに keyword:\"rensa\" のラベルが無い（「【連鎖】を持つ」に当たらない）")
+    }
+    if (!/【連鎖/.test(text) && hasRensaLabel) {
+        add(c.cardId, "keyword:\"rensa\" のラベルがあるのに効果文に【連鎖】の見出しが無い")
+    }
+    const headingTeams = [...text.matchAll(/【チーム：([^】]+)】/g)].flatMap((m) => m[1]!.split("/"))
+    for (const team of headingTeams) {
+        if (!(c.team ?? []).includes(team)) add(c.cardId, `効果文に【チーム：${team}】があるのに team 欄に無い（チーム参照に当たらない）`)
+    }
+    for (const team of c.team ?? []) {
+        if (!headingTeams.includes(team)) add(c.cardId, `team 欄の「${team}」に対応する【チーム：${team}】が効果文に無い`)
+    }
+    const headingTypes = [...text.matchAll(/【タイプ：([^】]+)】/g)].map((m) => m[1]!)
+    for (const tag of headingTypes) {
+        if (!(c.typeTags ?? []).includes(tag)) add(c.cardId, `効果文に【タイプ：${tag}】があるのに typeTags に無い（タイプ参照に当たらない）`)
+    }
+    for (const tag of c.typeTags ?? []) {
+        if (!headingTypes.includes(tag)) add(c.cardId, `typeTags の「${tag}」に対応する【タイプ：${tag}】が効果文に無い`)
+    }
+}
+
 export function validateCards(cards: CardData[]): ValidationIssue[] {
     const issues: ValidationIssue[] = []
     const add = (cardId: string, message: string): void => {
@@ -991,6 +1084,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
     }
     const seenIds = new Set<string>()
     const nameById = new Map<string, string>()
+    // 効果エントリの levels の上限。カード表の最大 Lv から導出するので、Lv7 のセットが来たら自動で広がる。
+    // 下限6は、単体カードだけを渡す呼び出し（smoke の誤記確認）でも現行の Lv6 までを許すため
+    const maxEffectLevel = Math.max(6, ...cards.flatMap((c) => (c.levels ?? []).map((lv) => lv.level)))
 
     for (const c of cards) {
         const id = c?.cardId ?? "(cardId なし)"
@@ -1103,7 +1199,22 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             onceScope?: string
             maxPerTurn?: number
             eventTarget?: string
+            levels?: unknown
         }[]) {
+            // levels の形：null（レベル不問）か、空でない・重複なし・整数・上限以下の list のみ。
+            // 範囲外（levels:[7] 等）や空 list は「その Lv にならない」ため無言で一度も発火しない。
+            // 「効果 levels ⊆ カード表」は検査しない（BS31-XX01 は表が Lv1/Lv3 でも levels:[1,2,3] が正しい）
+            if ("levels" in e && e.levels !== null) {
+                const lv = e.levels
+                if (
+                    !Array.isArray(lv) ||
+                    lv.length === 0 ||
+                    lv.some((x) => typeof x !== "number" || !Number.isInteger(x) || x < 1 || x > maxEffectLevel) ||
+                    new Set(lv).size !== lv.length
+                ) {
+                    add(id, `${String(e.id)} の levels が不正: ${JSON.stringify(lv)}（null か、1〜${maxEffectLevel} の重複なし整数 list のみ。範囲外・空は無言で発火しなくなる）`)
+                }
+            }
             // kind:"triggerSuppression" の trigger（発揮させないイベント名）も同様に検証する
             if (
                 e.kind === "triggerSuppression" &&
@@ -1128,8 +1239,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             for (const m of JSON.stringify(e).matchAll(/"uTriggerHitting":(\{[^{}]*\})/g)) {
                 if (!/"kinds":\[[^\]]*"ultimate"/.test(m[1]!)) add(id, `uTriggerHitting の絞り込みに kinds:["ultimate"] が無い（${String(e.id)}）`)
             }
-            if (e.kind === "keyword" && (!e.keyword || !VALID_KEYWORDS.has(e.keyword))) {
-                add(id, `未知の keyword: ${String(e.keyword)}`)
+            // kind:"keyword" は keyword 欄そのものが必須（値の検査は checkKeywordLabels が全 kind で見る）
+            if (e.kind === "keyword" && !e.keyword) {
+                add(id, "kind:\"keyword\" なのに keyword が無い")
             }
             // trigger 名の検証（TriggerEvent と突き合わせ。未登録なら一度も発火しない）
             if (e.kind === "triggered" && (!e.trigger || !VALID_TRIGGERS.has(e.trigger))) {
@@ -1206,6 +1318,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         checkBurstByOpponentEffectOnly(c, add)
         checkBurstEventValues(c, add)
         checkInnerDiscriminators(c, add)
+        checkKeywordLabels(c, add)
+        checkKeywordHeadings(c, add)
 
         // --- TargetFilter（旧フィールド残存・未知の軸・無視される軸）の検査 ---
         checkTargetFilters(id, actions, add)
@@ -1422,26 +1536,7 @@ export function findUnusedActions(cards: CardData[]): string[] {
 //     → 『自分のアタックステップ』限定が効かず常時発揮（テストもその状態を固定していた）
 // type.ts を正として読むので、型を直せば検査も自動で追随する（陳腐化しない）。
 export function findUndeclaredEffectKeys(cards: CardData[]): { cardId: string; message: string }[] {
-    // EffectDef の union は types/effectDef.ts と、2026-10-16 に分けた types/effectDef<分類>.ts にまたがる。全部を読む
-    const typesDir = path.resolve(__dirname, "../server/src/types")
-    const typeSrc = fs
-        .readdirSync(typesDir)
-        .filter((f) => /^effectDef\w*\.ts$/.test(f))
-        .map((f) => fs.readFileSync(path.join(typesDir, f), "utf-8"))
-        .join("\n")
-    if (!typeSrc.includes("export type EffectDef =")) {
-        return [{ cardId: "(全体)", message: "types/effectDef.ts の EffectDef を読み取れませんでした（検査を追随させてください）" }]
-    }
-    const declared = new Map<string, Set<string>>()
-    for (const block of typeSrc.split("\n    | {")) {
-        const kindLine = /kind:\s*("[^"]+"(?:\s*\|\s*"[^"]+")*)/.exec(block)
-        if (!kindLine?.[1]) continue
-        const keys = new Set<string>()
-        for (const m of block.matchAll(/^\s{6,}(\w+)\??:/gm)) if (m[1]) keys.add(m[1])
-        for (const k of kindLine[1].matchAll(/"([^"]+)"/g)) {
-            if (k[1]) declared.set(k[1], new Set([...(declared.get(k[1]) ?? []), ...keys]))
-        }
-    }
+    const declared = EFFECT_DEF_DECLARED
     const issues: { cardId: string; message: string }[] = []
     for (const card of cards) {
         for (const effect of (card.effects ?? []) as unknown as Record<string, unknown>[]) {

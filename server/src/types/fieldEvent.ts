@@ -109,3 +109,23 @@ export const BURST_EVENTS = [
     "opponentHandAdded", // 【相手の効果によって相手の手札が増えた後】
 ] as const
 export type BurstEvent = (typeof BURST_EVENTS)[number]
+
+// kind:"burst" の event 専用軸と、それを書ける event の許可表。
+// 専用軸を対象外の event に書くと、読み手（keywords/burst.ts の burstEventMatches 等）が
+// その出来事の情報（破壊された個体・色・BP、召喚時効果の発生源種別…）を受け取れないため、
+// 制限が無言で消えて広く発動する（summonSourceTypes 等の fail-open）か、逆に一度も発動しなくなる。
+// 型は1つのエントリ型に全軸が並ぶ形なので、JSON 側は validate-cards がこの表で落とす。
+// ここに無い軸（sBurst / condition / thenPay / returnSelfToHandAfter /
+// activateWhenDiscardedByOpponent）は event を問わず書ける。
+// alsoOnVanishByOpponent は byOpponentEffectOnly との併用も要る（validate 側で見る）
+export const BURST_EVENT_AXES: Record<string, readonly BurstEvent[]> = {
+    summonSourceTypes: ["opponentSummonEffectResolved"],
+    subjectSide: ["ownSpiritDestroyed", "anySpiritAttacked"],
+    subjectKinds: ["ownSpiritDestroyed", "anySpiritAttacked"],
+    byOpponentEffectOnly: ["ownSpiritDestroyed", "opponentHandAdded"],
+    alsoOnVanishByOpponent: ["ownSpiritDestroyed"],
+    destroyedColorFilter: ["ownSpiritDestroyed"],
+    destroyedMinBp: ["ownSpiritDestroyed"],
+    destroyedAsTarget: ["ownSpiritDestroyed"],
+    alsoDrawIfDestroyedColor: ["ownSpiritDestroyed"],
+}

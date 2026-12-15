@@ -1223,6 +1223,7 @@
    {
     "id": "BS29-X02-e1",
     "kind": "triggered",
+    "keyword": "rensa",
     "trigger": "onSummon",
     "levels": [
      1,
