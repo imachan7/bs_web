@@ -224,7 +224,7 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
         : moveCardCandidates(state, owner, action).length
     // 召喚・配置・使用は1枚でもあれば成り立つ（旧 summonFromTrashFree と同じ）
     if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") return found >= 1
-    const need = action.countCounter !== undefined ? countedAmount(state, owner, self, action.count, action.countCounter, srcType) : action.count
+    const need = action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType) : (typeof action.count === "number" ? action.count : 1)
     // ownHandDiscardMod（BS28-071-2）：手札→トラッシュの枚数は count − 減算で、0 以下なら払えない（Q22641）。count:"all"・downTo は減らさない。
     // 破棄される側が効果の持ち主のときだけ適用する（「自分の手札」）
     if (action.from === "hand" && action.dest === "trash") {
@@ -428,7 +428,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     // 1回の効果で続けて召喚するあいだだけ余分の支払い済みを持つ
     if (done.length === 0 && action.dest === "summon" && action.combineIndex === undefined) {
         delete state.summonSurchargePaid
-        if (action.count === "all" || action.count >= 2 || action.costBudget !== undefined) startSummonBatch(state)
+        if (action.count === "all" || (action.count ?? 1) >= 2 || action.costBudget !== undefined) startSummonBatch(state)
     }
     const end = (): void => {
         recordMoved(state, done)
@@ -445,7 +445,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
         const { asked: _a, picked: _p, combineIndex: _c, ...rest } = action
         const next: MoveCards = {
             ...rest,
-            count: action.count === "all" ? "all" : action.count - 1,
+            count: action.count === "all" || action.count === undefined ? "all" : action.count - 1,
             done: [...done, cardId],
             ...(action.costBudget !== undefined ? { costBudget: action.costBudget - zoneCardCost(state, action, pid, cardId) } : {}),
         }
@@ -494,7 +494,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             // F1：既に送ったカードと合わせて色の割り当てが存在する候補だけ（担当は保存しない）
             (action.pick?.distinctColors !== true || distinctColorsAssignable([...done, zone[j]!])),
     )
-    if ((action.count !== "all" && action.count <= 0) || choosable.length === 0) {
+    if ((action.count !== "all" && action.count !== undefined && action.count <= 0) || choosable.length === 0) {
         end()
         return
     }
@@ -683,7 +683,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         sendAll(ids)
         return
     }
-    const n = action.count
+    const n = action.count ?? 1
     if (state.interactiveTargets) {
         // 2枚以上は「Nまで」（選ばずに終えられる。続きの選択も upTo を引き継ぐ）。1枚は「できる」なら候補1枚でも聞く
         const optional = n >= 2 || action.upTo === true || action.optional === true
@@ -939,7 +939,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     }
 
     // all：候補すべて。選び終わるまでゾーンは変わらないので毎回同じ値になる
-    const count = action.count === "all" ? choosable([]).length : action.count
+    const count = action.count === "all" ? choosable([]).length : (action.count ?? 1)
     const finish = (inOrder: number[]): void => {
         const order = action.exact && inOrder.length < count ? [] : inOrder
         if (order.length === 0) {

@@ -246,6 +246,7 @@
       {
         "id": "BS32-049-e1",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           1,

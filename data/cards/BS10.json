@@ -1097,6 +1097,7 @@
       {
         "id": "BS10-076-e3",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": null,
         "whileCombined": true,
@@ -1360,6 +1361,7 @@
       {
         "id": "BS10-003-e1",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           1,
@@ -1521,6 +1523,7 @@
       {
        "id": "BS10-006-e1",
        "kind": "triggered",
+       "optional": false,
        "trigger": "onSummon",
        "levels": [
         1,
@@ -1747,6 +1750,7 @@
       {
         "id": "BS10-010-e1",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onSummon",
         "levels": [
           1,
@@ -1764,6 +1768,7 @@
       {
         "id": "BS10-010-e2",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           2
@@ -2003,6 +2008,7 @@
       {
         "id": "BS10-096-e1",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onDeploy",
         "levels": [
           1,
@@ -4024,6 +4030,7 @@
       {
         "id": "BS10-X03-e2",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onLifeDealt",
         "heading": "attack",
         "levels": [
@@ -5573,6 +5580,7 @@
       {
         "id": "BS10-041-e1",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onBattleEnd",
         "eventTarget": "use",
         "levels": [
@@ -5633,6 +5641,7 @@
       {
         "id": "BS10-042-e2",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onDestroy",
         "levels": [
           2
@@ -6352,6 +6361,7 @@
       {
         "id": "BS10-054-e3",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           2,
@@ -6580,6 +6590,7 @@
       {
         "id": "BS10-059-e3",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           1,
@@ -7004,6 +7015,7 @@
       {
         "id": "BS10-056-e2",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onSummon",
         "levels": [
           1,
@@ -7154,6 +7166,7 @@
       {
         "id": "BS10-029-e2",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "whileCombined": true,
         "levels": [
@@ -7300,6 +7313,7 @@
       {
         "id": "X005R-e2",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onBattleWin",
         "heading": "attack",
         "whileCombined": true,

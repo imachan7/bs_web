@@ -264,7 +264,7 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             return
         }
         if (action.countCounter !== undefined) {
-            const n = countedAmount(state, owner, self, action.count, action.countCounter, srcType)
+            const n = countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
             if (n <= 0) {
                 log(state, `${sourceName}：カウントが0のため手札に戻さなかった。`)
                 return
@@ -578,7 +578,7 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
         ? pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce")
         : []
     const nexuses = [...oppField.nexuses]
-    const count = action.count
+    const count = action.count ?? 1
     let ids: string[] | null
     if (state.interactiveTargets) {
         ids = pickTargets(ctx, action, {

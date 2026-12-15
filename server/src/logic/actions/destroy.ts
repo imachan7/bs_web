@@ -1490,7 +1490,7 @@ const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
     const scope = currentRecordScope(ctx.state)
     if (!action.recordAppend) recordLeftCombined(ctx.state, false, scope)
     const ids = recordDestroysOf(ctx.destroyContext, () =>
-        count === "any" ? destroyOwnSpiritsAny(ctx, action) : destroyHandler(ctx, { ...action, count }),
+        count === "any" ? destroyOwnSpiritsAny(ctx, action) : destroyHandler(ctx, { ...action, count: count ?? 1 }),
     )
     recordMoved(ctx.state, action.recordAppend ? [...lastMovedOf(ctx.state, scope), ...ids] : ids, scope)
 }
@@ -1510,7 +1510,7 @@ const destroyEntryHandler: ActionHandler<"destroy"> = (ctx, action) => {
     if (action.nexus === "only") {
         const { count } = action
         if (count === "any") destroyOwnNexusesAny(ctx, action)
-        else destroyNexusHandler(ctx, { ...action, count })
+        else destroyNexusHandler(ctx, { ...action, count: count ?? 1 })
         return
     }
     destroyRecordedHandler(ctx, action)

@@ -536,6 +536,7 @@
       {
         "id": "SD02-008-e3",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           2
@@ -705,6 +706,7 @@
       {
         "id": "SD02-010-e3",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           2,

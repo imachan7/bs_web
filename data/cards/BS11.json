@@ -2830,6 +2830,7 @@
    {
     "id": "BS11-046-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      1,

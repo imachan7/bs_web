@@ -36,7 +36,7 @@ export function moveFromFieldMagic(ctx: ActionCtx, action: MoveCards): void {
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     const player = state.players[zonePid]
     const done = action.done ?? []
-    const left = action.count === "all" ? Infinity : action.count - done.length
+    const left = action.count === "all" ? Infinity : (action.count ?? 1) - done.length
     const finish = (): void => recordMoved(state, done)
     if (action.dest !== "trash" && action.dest !== "hand") {
         log(state, `${sourceName}：フィールドのマジックをその行き先へは動かせない。`)

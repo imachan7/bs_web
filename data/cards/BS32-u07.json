@@ -227,6 +227,7 @@
       {
         "id": "BS32-033-e3",
         "kind": "triggered",
+        "optional": false,
         "levels": [
           2,
           3

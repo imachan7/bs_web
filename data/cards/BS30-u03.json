@@ -211,6 +211,7 @@
       {
         "id": "BS30-009-e1",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onSummon",
         "levels": [
           1,
@@ -273,6 +274,7 @@
       {
         "id": "BS30-010-e1",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onSummon",
         "levels": [
           1,
@@ -339,6 +341,7 @@
       {
         "id": "BS30-011-e1",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           1,

@@ -3557,6 +3557,7 @@
       {
         "id": "BS09-052-eK",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           2
@@ -3715,6 +3716,7 @@
       {
         "id": "BS09-054-eK",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           2,

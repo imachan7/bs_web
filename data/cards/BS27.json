@@ -3848,6 +3848,7 @@
    {
     "id": "BS27-048-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      1,
@@ -7115,6 +7116,7 @@
    {
     "id": "BS27-X02-e3",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      1,

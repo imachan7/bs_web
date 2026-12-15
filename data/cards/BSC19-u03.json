@@ -462,6 +462,7 @@
    {
     "id": "BSC19-X01-e3",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      2,

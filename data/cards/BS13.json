@@ -624,6 +624,7 @@
    {
     "id": "BS13-049-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      1
@@ -1030,6 +1031,7 @@
    {
     "id": "BS13-X01-e3",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      3
@@ -1174,6 +1176,7 @@
    {
     "id": "X011-e1",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1,
@@ -3880,6 +3883,7 @@
    {
     "id": "BS13-030-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onBattleStart",
     "eventTarget": "ignore",
     "levels": [
@@ -4025,6 +4029,7 @@
    {
     "id": "BS13-032-e2",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1,
@@ -4042,6 +4047,7 @@
    {
     "id": "BS13-032-e3",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      3
@@ -4103,6 +4109,7 @@
    {
     "id": "BS13-055-e1",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onSummon",
     "levels": [
      1
@@ -6117,6 +6124,7 @@
    {
     "id": "BS13-046-e5",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      2
@@ -6859,6 +6867,7 @@
    {
     "id": "BS13-X06-e4",
     "kind": "triggered",
+    "optional": false,
     "trigger": "onAttack",
     "levels": [
      2

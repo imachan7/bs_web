@@ -61,6 +61,7 @@
       {
         "id": "BS30-053-e2",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           3,

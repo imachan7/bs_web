@@ -526,6 +526,7 @@
       {
         "id": "BS30-039-e3",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           2,

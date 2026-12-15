@@ -746,6 +746,7 @@
       {
         "id": "EX006-e3",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           2
@@ -1489,6 +1490,7 @@
       {
         "id": "SD03-009-e3",
         "kind": "triggered",
+        "optional": false,
         "trigger": "onAttack",
         "levels": [
           1,
@@ -9756,6 +9758,7 @@
     {
       "id": "BSC05-011-e1",
       "kind": "triggered",
+      "optional": false,
       "trigger": "onDestroy",
       "levels": [
         1,
