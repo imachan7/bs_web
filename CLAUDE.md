@@ -162,7 +162,7 @@ Q&A に裏付けがある行と既存の部品と同じ処理の行は確認せ�
 
 ## 検証コマンド
 
-- `npm run typecheck` — tsc --noEmit
+- `npm run typecheck` — tsc --noEmit。**カードデータ（JSON）も一時 TS に写して型検査する**（`scripts/check-card-types.ts`。#1268）。型に無い欄・値は書いた時点で落ちる。既存の食い違いは `data/card-types-baseline.json` に固定してあり、直したら `npm run card-types:update` で縮める。**落ちたらベースラインに足して通さない**（型が古いなら型を、誤記ならデータを直す）
 - `npm run smoke` — エンジン単体テスト（scripts/smoke.ts）
 - `npm run validate:cards` — カードデータの構造検査（旧フィールド・未知の軸・未知の trigger 名）
 - **`npm run validate:gaps` — 効果の実装漏れが増えていないかの検査**（下記）
