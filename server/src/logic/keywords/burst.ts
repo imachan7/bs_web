@@ -94,7 +94,7 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
         } else {
             drawn = frame.drawBaseline !== undefined ? (state.drawCount?.[frame.pid] ?? 0) - frame.drawBaseline : undefined
         }
-        if (!taxUnpaid && !frame.stayInTrash) tryBurstThenPay(state, frame.pid, frame.cardId, frame.thenPay, frame.handUse, drawn)
+        if (!taxUnpaid && !frame.stayInTrash) tryBurstThenPay(state, frame.pid, frame.cardId, frame.thenPay, frame.handUse, drawn, frame.colorless)
         if (state.winner) return
         if (state.pendingChoice) {
             pushResumeFrames(state, [{ ...frame, stage: "settle" }])
@@ -163,12 +163,13 @@ function tryBurstThenPay(
     thenPay: "main" | "flash" | undefined,
     handUse?: true,
     drawn?: number, // バースト効果の解決中に pid が引いた枚数（Q22650：thenPay との合算上限の元になる）
+    colorless?: true,
 ): void {
     if (state.winner) return
     const card = getCard(cardId)
     // burstMagicFreeEffect持ちがいれば、こちらの分岐（無償選択肢つき）に委ねる（BS16-070）
     if (isMagicCard(card, "revealed", state, pid) && !handUse && hasBurstMagicFreeEffect(state, pid)) {
-        tryBurstMagicFreeOrThenPay(state, pid, cardId, thenPay, drawn)
+        tryBurstMagicFreeOrThenPay(state, pid, cardId, thenPay, drawn, colorless)
         return
     }
     if (thenPay === undefined) return
@@ -197,12 +198,13 @@ function tryBurstThenPay(
             undefined,
             { sourceCardId: cardId },
         )
-        if (state.pendingChoice) state.pendingChoice.burstThenPay = { pid, cost, cardId, timing: thenPay, ...(drawn !== undefined ? { drawn } : {}) }
+        if (state.pendingChoice) state.pendingChoice.burstThenPay = { pid, cost, cardId, timing: thenPay, ...(drawn !== undefined ? { drawn } : {}), ...(colorless ? { colorless: true as const } : {}) }
         return
     }
     payMagicCostThenResolve(state, pid, cardId, cost, entry.action, {
         drawnSeed: drawn,
         usedVia: "burst",
+        ...(colorless ? { colorless: true as const } : {}),
         announceBurstMagicEffect: { pid, cardId, timing: thenPay },
     })
 }
@@ -216,6 +218,7 @@ function tryBurstMagicFreeOrThenPay(
     cardId: string,
     thenPay: "main" | "flash" | undefined,
     drawn?: number,
+    colorless?: true,
 ): void {
     const card = getCard(cardId)
     const player = state.players[pid]
@@ -231,7 +234,7 @@ function tryBurstMagicFreeOrThenPay(
         announceBurstMagicEffect(state, pid, cardId, entry.timing as "main" | "flash")
         // マジックの「使用」ではないのでresolveMagicは通さない（Q22399。docs/design/BURST.md §7.1）
         // 経路は "burst"（バースト発動時の発揮。BS29-078 の if が ctx.usedVia で読む）
-        resolveAction(state, pid, null, markPayConfirmed(entry.action), undefined, magicEffectiveColors(state, pid, card, true), "magic", undefined, undefined, cardId, undefined, undefined, undefined, "burst")
+        resolveAction(state, pid, null, markPayConfirmed(entry.action), undefined, colorless ? [] : magicEffectiveColors(state, pid, card, true), "magic", undefined, undefined, cardId, undefined, undefined, undefined, "burst")
     }
     if (!state.interactiveTargets) {
         // 非対話の既定：無償でフラッシュがあればそれ、無ければ無償でメイン（2026-09-28ユーザー決定）
@@ -241,6 +244,7 @@ function tryBurstMagicFreeOrThenPay(
             payMagicCostThenResolve(state, pid, cardId, payCost, payEntry.action, {
                 drawnSeed: drawn,
                 usedVia: "burst",
+                ...(colorless ? { colorless: true as const } : {}),
                 announceBurstMagicEffect: { pid, cardId, timing: payEntry.timing as "main" | "flash" },
             })
         }
@@ -258,7 +262,7 @@ function tryBurstMagicFreeOrThenPay(
         candidates: [],
         options,
         optional: true,
-        action: { type: "burstMagicFreeOrThenPay", cardId, ...(payEntry && thenPay !== undefined ? { payTiming: thenPay, payCost } : {}), ...(drawn !== undefined ? { drawn } : {}) },
+        action: { type: "burstMagicFreeOrThenPay", cardId, ...(payEntry && thenPay !== undefined ? { payTiming: thenPay, payCost } : {}), ...(drawn !== undefined ? { drawn } : {}), ...(colorless ? { colorless: true as const } : {}) },
         selfInstanceId: null,
     })
 }
@@ -998,7 +1002,8 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     // 入れ子のバースト（reveal からの発動など）は effectId を共有するので、id は載せず drawBaseline の差分を使う
     const burstEffectId = state.currentEffectSource === undefined ? randomId() : undefined
     if (burstEffectId !== undefined) state.resumeEffectId = burstEffectId
-    resolveAction(state, owner, null, actionToRun, undefined, magicEffectiveColors(state, owner, card, true), card.type, undefined, undefined, cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs)
+    const colorless = !blocked && effect.colorlessWhenVia !== undefined && via === effect.colorlessWhenVia
+    resolveAction(state, owner, null, actionToRun, undefined, colorless ? [] : magicEffectiveColors(state, owner, card, true), card.type, undefined, undefined, cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs)
     continueBurstActivation(state, {
         kind: "burstFinish",
         stage: "finish",
@@ -1006,6 +1011,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
         cardId,
         actionType: baseAction.type,
         ...(effect.thenPay !== undefined && !blocked ? { thenPay: effect.thenPay } : {}),
+        ...(colorless ? { colorless: true as const } : {}),
         ...(effect.returnSelfToHandAfter ? { toHand: true as const } : {}),
         ...(via !== undefined ? { via } : {}),
         ...(viaSourceType !== undefined ? { viaSourceType } : {}),

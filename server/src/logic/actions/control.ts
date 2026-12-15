@@ -1262,7 +1262,7 @@ const burstMagicFreeOrThenPayHandler: ActionHandler<"burstMagicFreeOrThenPay"> =
         if (!entry) return
         announceBurstMagicEffect(state, owner, action.cardId, entry.timing as "main" | "flash")
         // 経路は "burst"（バースト発動時の無償発揮。BS29-078 の if が ctx.usedVia で読む）
-        resolveAction(state, owner, null, entry.action, undefined, magicEffectiveColors(state, owner, card, true), "magic", undefined, undefined, action.cardId, undefined, undefined, undefined, "burst")
+        resolveAction(state, owner, null, entry.action, undefined, action.colorless ? [] : magicEffectiveColors(state, owner, card, true), "magic", undefined, undefined, action.cardId, undefined, undefined, undefined, "burst")
     }
     if (chosenOption === BURST_MAGIC_FREE_MAIN_LABEL) {
         resolveFree(magicEntry("main"))
@@ -1278,6 +1278,7 @@ const burstMagicFreeOrThenPayHandler: ActionHandler<"burstMagicFreeOrThenPay"> =
         payMagicCostThenResolve(state, owner, action.cardId, action.payCost, entry.action, {
             drawnSeed: action.drawn,
             usedVia: "burst",
+            ...(action.colorless ? { colorless: true as const } : {}),
             announceBurstMagicEffect: { pid: owner, cardId: action.cardId, timing: action.payTiming },
         })
     }

@@ -365,6 +365,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           amount: number
           uniqueByName?: true
+          condition?: { ownTrashAtLeast: number }
       }
     | {
           id: string

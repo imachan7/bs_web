@@ -4,6 +4,7 @@ import { handGainDenial } from "../handGate"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, requestTrashReturn, returnTrashCardToHand } from "../GameState"
 import { summonFreeFromTrashIndex, payCost, notifyHandGained, requestCardChoice, resolveMagic } from "../EffectModules"
+import { resolveTrashSummonNameTrigger } from "../summon"
 import { cardHasColor, isTrashCardProtected, timedMagicLocked } from "../../../../shared/rules"
 import { effectiveCost, trashCardCostAs } from "../../../../shared/cost"
 import { lastMovedOf, recordMagicUsed } from "../record"
@@ -13,12 +14,9 @@ import { matchesPick } from "./revealAction"
 // 出ればそのカード1枚を手札に戻す。デッキ切れ・上限到達まで出なければ手札には戻らない
 // デッキを上から、指定コストのスピリットカードが出るまで破棄し（上限あり）、
 // 出たらトラッシュからコストを支払わずに召喚する（BS11-038 天星馬ペガシーダ）
-// kind:"trashSummonOnNameSummoned" の確認に「召喚する」と答えたときの解決（内部専用）
+// kind:"trashSummonOnNameSummoned" の確認に「召喚する」と答えたとき／複数枚目の確認の解決（内部専用）
 const summonFreeFromTrashIndexInternalHandler: ActionHandler<"summonFreeFromTrashIndexInternal"> = (ctx, action) => {
-    const { state, owner } = ctx
-    const cardId = state.players[owner].trashCards[action.trashIndex]
-    if (cardId === undefined) return
-    summonFreeFromTrashIndex(state, owner, getCard(cardId).name, action.trashIndex)
+    resolveTrashSummonNameTrigger(ctx.state, ctx.owner, action)
 }
 
 // 「手札に戻せる」の確認（ask）に「戻す」と答えたとき／再開スタックから確認を出すときの解決（内部専用）
