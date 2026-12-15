@@ -10,6 +10,7 @@ import type { CardInstance, GameView, PlayerId } from "../../../server/src/type"
 import {
     battlers,
     boardResistanceAgainst,
+    burstZoneChoiceId,
     canAwakenFromReserve,
     coreZoneChoiceId,
     currentLevel,
@@ -291,6 +292,11 @@ export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: b
     const el = document.createElement("div")
     el.className = "burst-slot"
     el.setAttribute("aria-label", "バースト：セット中")
+    const burstChoice = burstZoneChoiceId(pid)
+    if (view.pendingChoice?.pid === view.you && (view.pendingChoice.candidates ?? []).includes(burstChoice)) {
+        el.dataset.corezone = burstChoice
+        el.classList.add("targetable", "clickable")
+    }
 
     if (isMine && player.burst) {
         // 自分のバースト：裏向き（相手には見えない）だが、自分にはカード名を出し、

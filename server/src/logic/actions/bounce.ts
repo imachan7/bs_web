@@ -1,6 +1,6 @@
 // バウンス（手札・デッキ上へ戻す）アクションのハンドラと候補数の判定
 import { targetableSpirits } from "../targeting"
-import { canBeTargeted, isTrashWaiting } from "../../../../shared/rules/waiting"
+import { canBeTargeted, isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
 import { onDeckInsertAt } from "../zones/deckFaceUp"
 import { handGainDenial } from "../handGate"
@@ -10,9 +10,11 @@ import { settleList, settleOne } from "../designation"
 import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
-import { getCard, log, opponentOf, pushResumeFrames, suspend } from "../GameState"
+import { findNexus, getCard, log, opponentOf, pushResumeFrames, suspend } from "../GameState"
 import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexusToDeckTop, voidCoreToOwnTrash, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand, tryInteractiveTargetChoice } from "../EffectModules"
-import { bravesOf, countNexusesWeighted, effectiveBp, heavyArmorColorsOf, instColors, hasGlobalConstraint, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
+import { bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, heavyArmorColorsOf, instColors, hasGlobalConstraint, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
+import { markNexusBounce } from "../returnMoveOrder"
+import { burstCardIgnoresEffects } from "../keywords/burst"
 import { instBaseCost } from "../../../../shared/rules/level"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { lastMovedOf, recordMoved } from "../record"
@@ -760,39 +762,89 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
             remaining.splice(0, remaining.length, ...settled)
             action = { ...action, picked: { ids: settled.map((s) => s.instanceId), passed: [], failed: [], settled: true } }
         }
-        // 選択から戻ってきた：選ばれた1体を順番の末尾に積んで、残りを聞き直す
-        if (!answeredRedirect && targetInstanceId !== undefined && remaining.some((s) => s.instanceId === targetInstanceId)) {
+        const includeNexus = position === "bottom" && action.to === "deckBottom" && action.nexus === "also"
+        const includeBurst = position === "bottom" && action.to === "deckBottom" && action.includeBurst === true
+        const burstId = burstZoneChoiceId(targetPid)
+        const remainingIds = remaining.map((s) => s.instanceId)
+        if (includeNexus) {
+            for (const n of state.players[targetPid].field.nexuses) {
+                if (ordered.includes(n.instanceId) || isReturnWaiting(n)) continue
+                const denied = bounceDenial(state, targetPid, n, "deckBottom")
+                if (denied) {
+                    if (logResisted) log(state, `${getCard(n.cardId).name}は${sourceName}の効果でデッキの下に戻らなかった（${denied}）。`)
+                    continue
+                }
+                remainingIds.push(n.instanceId)
+            }
+        }
+        if (includeBurst && !ordered.includes(burstId)) {
+            const burstCardId = state.players[targetPid].burst
+            if (burstCardId !== null) {
+                if (targetPid !== owner && burstCardIgnoresEffects(burstCardId)) {
+                    if (logResisted) log(state, `${sourceName}：${state.players[targetPid].name}のバーストは相手の効果を受けないためデッキの下に戻らなかった。`)
+                } else {
+                    remainingIds.push(burstId)
+                }
+            }
+        }
+        // 選択から戻ってきた：選ばれた1つを順番の末尾に積んで、残りを聞き直す
+        if (!answeredRedirect && targetInstanceId !== undefined && remainingIds.includes(targetInstanceId)) {
             ctx.resolve(
                 { ...action, orderedIds: [...ordered, targetInstanceId] },
                 { sourceColors: srcColors, sourceType: srcType },
             )
             return
         }
-        // 2体以上残っているうちは順番を聞く（1体なら聞くまでもない）
-        if (state.interactiveTargets && remaining.length >= 2) {
+        // 2つ以上残っているうちは順番を聞く（1つなら聞くまでもない）
+        if (state.interactiveTargets && remainingIds.length >= 2) {
+            const unit = includeNexus || includeBurst ? "枚" : "体"
             requestChoice(
                 state,
                 owner,
-                `${sourceName}：デッキの${posLabel}に戻す順番を選んでください（残り${remaining.length}体）`,
-                remaining.map((s) => s.instanceId),
+                `${sourceName}：デッキの${posLabel}に戻す順番を選んでください（残り${remainingIds.length}${unit}）`,
+                remainingIds,
                 false,
                 { ...action, orderedIds: ordered },
                 self,
             )
             return
         }
-        const finalOrder = [...ordered, ...remaining.map((s) => s.instanceId)]
+        const finalOrder = [...ordered, ...remainingIds]
         let returned = 0
-        for (const id of finalOrder) {
+        for (let i = 0; i < finalOrder.length; i++) {
+            const id = finalOrder[i]!
+            if (includeBurst && id === burstId) {
+                if (state.players[targetPid].burst !== null) {
+                    state.players[targetPid].burstWaiting = {
+                        kind: "return",
+                        to: "deckBottom",
+                        rank: i,
+                        ...(sourceName !== undefined ? { sourceName } : {}),
+                    }
+                    returned += 1
+                }
+                continue
+            }
             const found = findSpiritAny(state, id)
-            if (!found) continue
-            markBounce(state, found.pid, found.inst, position === "top" ? "deckTop" : "deckBottom", sourceName)
-            returned += 1
+            if (found) {
+                if (markBounce(state, found.pid, found.inst, position === "top" ? "deckTop" : "deckBottom", sourceName)) {
+                    if (found.inst.waiting?.kind === "return") found.inst.waiting.rank = i
+                    returned += 1
+                }
+                continue
+            }
+            if (includeNexus) {
+                const nexus = findNexus(state.players[targetPid], id)
+                if (nexus && markNexusBounce(state, targetPid, nexus, "deckBottom")) {
+                    if (nexus.waiting?.kind === "return") nexus.waiting.rank = i
+                    returned += 1
+                }
+            }
         }
-        // 全部を待機させてから、選ばれた順に一度に戻す
-        flushBounces(state, finalOrder)
+        // 全部を待機させてから、選ばれた順（waiting.rank / burstWaiting.rank）に一度に戻す
+        if (returned > 0) flushBounces(state)
         if (returned === 0) {
-            log(state, `${sourceName}：デッキの${posLabel}に戻せるスピリットがいなかった。`)
+            log(state, `${sourceName}：デッキの${posLabel}に戻せる${includeNexus || includeBurst ? "対象" : "スピリット"}がいなかった。`)
         }
         return
 }

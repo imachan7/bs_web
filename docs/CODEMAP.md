@@ -101,6 +101,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicPayAssistCandidates`（fn）：kind:"payAssistByExhaust" via:"magic"（BS19-054）：持ち主がマジックカードを使用するときに
 - `burstSetCoresRequired`（fn）：kind:"burstSetCost"（BS16-067氷聖女の塔Lv2）が課す、pidがバーストをセットするために必要な
 - `coreZoneChoiceId`（fn）：pendingChoice の候補に混ぜる「そのプレイヤーのリザーブ／トラッシュのコア」の番兵（removeCores で取り先を1個ずつ選ぶとき）。
+- `burstZoneChoiceId`（fn）：pendingChoice の候補に混ぜる「そのプレイヤーのセット中のバースト」の番兵（return の順番選択にバーストを含めるとき）。
 - `AWAKEN_FROM_RESERVE`（const）：GameAction awaken の fromInstanceId に渡すと「自分のリザーブから」の意味になる番兵。
 - `canAwakenFromReserve`（fn）：【覚醒】のコア移動元に自分のリザーブを使えるか（kind:"awakenFromReserve" が有効な発生源が
 - `canBunshinFromVoid`（fn）：【分身】で置くコアの出所をボイドに置き換えられるか（kind:"bunshinCoreFromVoid" が有効な発生源が
@@ -1057,6 +1058,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `bounceRedirectToDeckBottom`（fn）：globalConstraint opponentBounceToDeckBottom（BS31-X04-3）：手札に戻る相手の
 - `reviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn（BS19-X02）：相手の効果で手札・デッキに戻るときも、
 
+## server/src/logic/bounceRedirectChoice.ts
+
+- `suspendBounceRedirectChoiceIfNeeded`（fn）
+- `applyBounceRedirectChoice`（fn）
+
 ## server/src/logic/bounceRedirectOrder.ts
 
 - `BounceRedirectOrderInfo`（型）
@@ -1674,6 +1680,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `markNexusBounce`（fn）
 - `suspendReturnMoveOrderIfNeeded`（fn）：待機時誘発の解決後に、まだ戻す待機に残っているカードが2枚以上あれば戻される側へ順番を聞く（Q29480）
 - `applyReturnMoveOrderChoice`（fn）
+- `returnBurstToDeckBottom`（fn）：セット中のバーストを非公開のまま（カード名を出さず）持ち主のデッキの一番下へ戻す（BS34-079-2）
 - `moveReturnedNexusIfNexus`（fn）：戻す待機のネクサスなら実際にデッキの下へ移して true を返す（移動手順は returnNexusToDeckBottom と揃える）
 
 ## server/src/logic/revive.ts

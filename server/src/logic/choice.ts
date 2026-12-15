@@ -17,6 +17,7 @@ import { claimOnce, ownerPidOfInstance } from "./oncePerTurn"
 import { emitEffectNoticeFor } from "./effectNotice"
 import { EXTRA_STEP_OPTIONS, driveTurnStart, endTurn, runExtraStep, toAttackPhase } from "./PhaseManager"
 import { resumeDestroyBatch, resumeDestroyCommit, resumeDestroyNexusCommit, applyCoreDestination, flushCoreDestinations, flushBounces, flushBouncesAfterOrder } from "./removal"
+import { applyBounceRedirectChoice } from "./bounceRedirectChoice"
 import { applyBounceRedirectOrderChoice } from "./bounceRedirectOrder"
 import { applyReturnMoveOrderChoice } from "./returnMoveOrder"
 import { resolveRevivePickMany } from "./revivePickMany"
@@ -406,7 +407,15 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
-    // 手札行きがデッキの下へ振り替わった複数体の順番選択。action は解決しない
+    // 手札行きをコスト支払い等でデッキの上/下へ振り替える確認。action は解決しない
+    if (pending.bounceRedirectChoice) {
+        const err = applyBounceRedirectChoice(state, pending, option, flushBounces)
+        if (err) return err
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 手札行きがデッキの上/下へ振り替わった複数体の順番選択。action は解決しない
     if (pending.bounceRedirectOrder) {
         const err = applyBounceRedirectOrderChoice(state, pending, instanceId, flushBouncesAfterOrder)
         if (err) return err

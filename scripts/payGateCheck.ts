@@ -76,6 +76,8 @@ function countGates(node: unknown): number {
     if (typeof obj["type"] === "string" && GATE_TYPES.has(obj["type"])) n++
     // moveCards の pay（コストを支払う召喚・使用、フィールドのコアだけで払う配置）
     if (obj["type"] === "moveCards" && obj["pay"] !== undefined) n++
+    // globalConstraint bounceRedirect の cost（bounceRedirectChoice が確認を必ず出す）
+    if (obj["type"] === "bounceRedirect" && obj["cost"] !== undefined) n++
     if (typeof obj["kind"] === "string") {
         if (GATE_KINDS.has(obj["kind"])) n++
         if (GATE_KINDS_WITH_COST.has(obj["kind"]) && obj["cost"] !== undefined) n++

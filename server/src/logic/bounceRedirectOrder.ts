@@ -9,10 +9,11 @@ import type { CardInstance, GameState, PendingChoice, PlayerId } from "../type"
 export type BounceRedirectOrderInfo = NonNullable<PendingChoice["bounceRedirectOrder"]>
 
 export function suspendBounceRedirectOrder(state: GameState, info: BounceRedirectOrderInfo): void {
+    const pos = info.current.to === "deckTop" ? "上" : "下"
     suspend(state, {
         pid: info.current.chooser,
         kind: "target",
-        prompt: `デッキの下に戻す順番を選んでください（残り${info.current.remaining.length}体）`,
+        prompt: `デッキの${pos}に戻す順番を選んでください（残り${info.current.remaining.length}体）`,
         candidates: [...info.current.remaining],
         optional: false,
         bounceRedirectOrder: info,
@@ -57,7 +58,7 @@ export function applyBounceRedirectOrderChoice(
         suspendBounceRedirectOrder(state, {
             ...info,
             groups: rest,
-            current: { chooser: next.chooser, ownerPid: next.ownerPid, remaining: [...next.ids], picked: [] },
+            current: { chooser: next.chooser, ownerPid: next.ownerPid, ...(next.to ? { to: next.to } : {}), remaining: [...next.ids], picked: [] },
             completed,
         })
         return null
