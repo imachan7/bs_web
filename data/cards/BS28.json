@@ -126,7 +126,6 @@
      },
      "then": {
       "type": "destroy",
-      "side": "opponent",
       "count": 1,
       "nexus": "only"
      }
@@ -2070,7 +2069,6 @@
        },
        "then": {
         "type": "exhaust",
-        "side": "opponent",
         "count": 2,
         "filter": {
          "kinds": [
@@ -2148,12 +2146,10 @@
      "actions": [
       {
        "type": "exhaust",
-       "side": "opponent",
        "count": 1
       },
       {
        "type": "refresh",
-       "side": "own",
        "count": 1,
        "filter": {
         "kinds": [
@@ -2187,7 +2183,6 @@
      "type": "pay",
      "cost": {
       "type": "exhaust",
-      "side": "opponent",
       "count": 1,
       "filter": {
        "cost": {
@@ -2789,7 +2784,6 @@
       {
        "type": "return",
        "to": "deckTop",
-       "side": "opponent",
        "count": 1,
        "filter": {
         "kinds": [
@@ -2887,7 +2881,6 @@
        },
        "then": {
         "type": "refresh",
-        "side": "own",
         "count": 1,
         "filter": {
          "color": "yellow",
@@ -2926,7 +2919,6 @@
        },
        "then": {
         "type": "refresh",
-        "side": "own",
         "count": 1,
         "filter": {
          "color": "yellow",
@@ -3413,8 +3405,7 @@
     "cardTypes": [
      "magic"
     ],
-    "phase": "attack",
-    "turn": "both"
+    "phase": "attack"
    }
   ]
  },
@@ -4306,7 +4297,6 @@
      "hit": [
       {
        "type": "destroy",
-       "side": "opponent",
        "count": 1,
        "filter": {
         "hasTrigger": "onSummon"
@@ -4667,7 +4657,6 @@
        },
        "then": {
         "type": "exhaust",
-        "side": "opponent",
         "count": 1,
         "all": true
        }
@@ -4689,7 +4678,6 @@
      "hit": [
       {
        "type": "refresh",
-       "side": "own",
        "all": true
       }
      ]
@@ -5785,7 +5773,6 @@
     ],
     "action": {
      "type": "refresh",
-     "side": "own",
      "count": 1,
      "filter": {
       "kinds": [
@@ -6191,7 +6178,6 @@
      "type": "pay",
      "cost": {
       "type": "refresh",
-      "side": "own",
       "count": 1,
       "filter": {
        "nameContains": "四甲天",
@@ -6265,7 +6251,6 @@
        "actions": [
         {
          "type": "exhaust",
-         "side": "opponent",
          "count": 1
         }
        ]
@@ -6275,7 +6260,6 @@
        "actions": [
         {
          "type": "exhaust",
-         "side": "opponent",
          "count": 1,
          "all": true,
          "filter": {
@@ -6767,7 +6751,6 @@
       "actions": [
        {
         "type": "exhaust",
-        "side": "opponent",
         "count": 1,
         "filter": {
          "kinds": [
@@ -7144,7 +7127,6 @@
        "actions": [
         {
          "type": "destroy",
-         "side": "opponent",
          "count": 1,
          "filter": {
           "rested": true,
@@ -7308,7 +7290,6 @@
             "spirit"
            ]
           },
-          "side": "opponent",
           "to": "deckTop",
           "type": "return"
          },
@@ -7781,7 +7762,6 @@
       "actions": [
        {
         "type": "destroy",
-        "side": "opponent",
         "count": 1,
         "filter": {
          "maxBp": 20000,

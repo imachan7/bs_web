@@ -201,7 +201,6 @@
           "family": "詩姫"
         },
         "phase": "attack",
-        "turn": "both",
         "action": {
           "type": "placeCores",
           "from": "void",
@@ -221,7 +220,6 @@
           "family": "詩姫"
         },
         "phase": "attack",
-        "turn": "both",
         "action": {
           "type": "draw",
           "count": 1

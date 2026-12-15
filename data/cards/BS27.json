@@ -378,7 +378,6 @@
      "type": "pay",
      "cost": {
       "type": "destroy",
-      "side": "opponent",
       "count": 1,
       "filter": {
        "maxBp": 5000
@@ -2511,7 +2510,6 @@
     ],
     "byOpponentOnly": true,
     "phase": "attack",
-    "turn": "both",
     "optional": true,
     "subjectFilter": {
      "nameContains": "運命姫神"
