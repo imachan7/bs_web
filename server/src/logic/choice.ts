@@ -30,6 +30,7 @@ import {
     applyMagicSideChoice,
     applyMagicRepeatChoice,
     applyHandFreeSummon,
+    declineHandFreeSummon,
     applyDeckMillNegate,
     applyProvocationUse,
     applyReviveConfirm,
@@ -382,7 +383,8 @@ function resolveChoiceInner(
         if (option !== undefined) {
             applyHandFreeSummon(state, info)
         } else {
-            log(state, `${getCard(info.cardId).name}：手札から召喚しなかった。`)
+            log(state, `${getCard(info.cardId).name}：${info.zone === "trash" ? "トラッシュ" : "手札"}から召喚しなかった。`)
+            declineHandFreeSummon(state, info)
         }
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)

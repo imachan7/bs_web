@@ -1,15 +1,16 @@
 // 手札のカード自身が誘発してコストを支払わずに召喚できる効果（kind:"freeSummonFromHand"）の監視
-import { zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardData, CardInstance, CardType, EffectAction, EffectDef, GameState, PendingChoice, PlayerId } from "../type"
 import type { MagicUsedDecision, PresentedHandCard } from "../types/choice"
-import { getCard, log, summonMinCores, suspend } from "./GameState"
+import { findBattler, getCard, log, summonMinCores, suspend } from "./GameState"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { effectiveCost } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import type { CollectedTrigger } from "./blockDeclared"
 import { summonPayPlan } from "./summonCores"
 import { summonFreeFromHandIndex, summonFreeFromTrashIndex } from "./summon"
+import { returnSpiritToHand } from "./removal"
 import { withCoresGainedCount } from "./eventCards"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import { canPayFreeSummonSurcharge, surchargeOwed } from "./summonSurcharge"
@@ -213,13 +214,35 @@ export function tryHandFreeSummonOnLifeDamaged(state: GameState, pid: PlayerId):
     }
 }
 
-// 確認を出したあとに手札から失われていた場合は何もしない
+// 確認を出したあとに手札/トラッシュから失われていた場合やコストのアタッカーが場を離れていた場合は何もしない
 export function applyHandFreeSummon(
     state: GameState,
     info: NonNullable<PendingChoice["handFreeSummon"]>,
 ): void {
-    const index = state.players[info.pid].hand.indexOf(info.cardId)
-    if (index === -1) return
+    const zoneList = info.zone === "trash" ? state.players[info.pid].trashCards : state.players[info.pid].hand
+    const index = zoneList.indexOf(info.cardId)
+    if (index === -1) {
+        if (info.remainingZoneCandidates?.length) declineHandFreeSummon(state, info)
+        return
+    }
+    if (info.returnAttackerAsCost && info.attackerInstanceId !== undefined) {
+        const attacker = findBattler(state.players[info.pid], info.attackerInstanceId)
+        if (!attacker) {
+            if (info.remainingZoneCandidates?.length) declineHandFreeSummon(state, info)
+            return
+        }
+        const ok = returnSpiritToHand(state, info.pid, attacker, getCard(info.cardId).name)
+        if (!ok || findBattler(state.players[info.pid], info.attackerInstanceId) !== undefined) {
+            if (info.remainingZoneCandidates?.length) declineHandFreeSummon(state, info)
+            return
+        }
+    }
+    if (info.zone === "trash") {
+        const trashIndex = state.players[info.pid].trashCards.indexOf(info.cardId)
+        if (trashIndex === -1) return
+        summonFreeFromTrashIndex(state, info.pid, getCard(info.cardId).name, trashIndex)
+        return
+    }
     // 有償版（コスト◯として召喚できる。BS30-X02-1）：支払いは summonFreeFromHandIndex の payCost 経路
     if (info.cost !== undefined) {
         summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { payCost: true, costOverride: info.cost, ...(info.then !== undefined ? { then: info.then } : {}) })
@@ -243,6 +266,74 @@ export function applyHandFreeSummon(
         }
     }
     summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, info.then !== undefined ? { then: info.then } : undefined)
+}
+
+function askNextZoneFreeSummon(
+    state: GameState,
+    candidates: NonNullable<NonNullable<PendingChoice["handFreeSummon"]>["remainingZoneCandidates"]>,
+): void {
+    const [head, ...rest] = candidates
+    if (!head) return
+    const card = getCard(head.cardId)
+    const zoneLabel = head.zone === "trash" ? "トラッシュ" : "手札"
+    suspend(state, {
+        pid: head.pid,
+        kind: "option",
+        prompt: `${card.name}：${zoneLabel}からコストを支払わずに召喚しますか？`,
+        candidates: [],
+        options: ["召喚する"],
+        optional: true,
+        confirm: true,
+        handFreeSummon: {
+            ...head,
+            ...(rest.length > 0 ? { remainingZoneCandidates: rest } : {}),
+        },
+        action: { type: "noop" },
+        selfInstanceId: null,
+    })
+}
+
+export function declineHandFreeSummon(
+    state: GameState,
+    info: NonNullable<PendingChoice["handFreeSummon"]>,
+): void {
+    if (info.remainingZoneCandidates?.length) {
+        askNextZoneFreeSummon(state, info.remainingZoneCandidates)
+    }
+}
+
+// 自分のスピリットのアタック終了時（生存しているアタッカー）、手札/トラッシュの「アタック終了時〜召喚する」を確認する（BS34-XX02-1）
+export function tryAttackEndedZoneFreeSummon(state: GameState, pid: PlayerId, attacker: CardInstance): void {
+    if (state.pendingChoice || state.winner) return
+    type Cand = NonNullable<NonNullable<PendingChoice["handFreeSummon"]>["remainingZoneCandidates"]>[number]
+    const candidates: Cand[] = []
+    const scanZone = (zone: "hand" | "trash", cards: readonly string[]) => {
+        for (const cardId of cards) {
+            if (zoneSpiritEffectsDisabled(state, cardId)) continue
+            const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownAttackEnded")
+            if (!effect || effect.kind !== "freeSummonFromHand") continue
+            const zones = effect.zones ?? ["hand"]
+            if (!zones.includes(zone)) continue
+            if (effect.attackerFilter !== undefined && !matchesTarget(state, pid, attacker, effect.attackerFilter)) continue
+            noteCoverage(effect, "freeSummonFromHand")
+            candidates.push({
+                pid,
+                cardId,
+                zone,
+                attackerInstanceId: attacker.instanceId,
+                ...(effect.returnAttackerAsCost ? { returnAttackerAsCost: true as const } : {}),
+                ...(effect.oncePerEvent ? { oncePerEvent: true as const } : {}),
+            })
+        }
+    }
+    scanZone("hand", state.players[pid].hand)
+    scanZone("trash", state.players[pid].trashCards)
+    if (candidates.length === 0) return
+    if (state.interactiveTargets) {
+        askNextZoneFreeSummon(state, candidates)
+        return
+    }
+    applyHandFreeSummon(state, candidates[0]!)
 }
 
 // 自分の召喚をきっかけにした、手札の「召喚できる」すべて（1枚ずつ列に並ぶ。Q19150）。

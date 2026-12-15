@@ -83,6 +83,8 @@ function countGates(node: unknown): number {
         if (GATE_KINDS_WITH_COST.has(obj["kind"]) && obj["cost"] !== undefined) n++
         // summonConditionIgnore の requiresSoulCorePayment（BS34 側近衆6種）は召喚支払い時の soulCorePaymentError を必ず通る
         if (obj["kind"] === "summonConditionIgnore" && obj["requiresSoulCorePayment"] === true) n++
+        // freeSummonFromHand の returnAttackerAsCost（BS34-XX02-1）は確認待ちで断れる
+        if (obj["kind"] === "freeSummonFromHand" && obj["returnAttackerAsCost"] === true) n++
     }
     if (typeof obj["keyword"] === "string" && GATE_KEYWORDS.has(obj["keyword"])) n++
     for (const k of GATE_PARAMS) if (obj[k] !== undefined) n++

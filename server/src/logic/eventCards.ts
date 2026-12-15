@@ -49,6 +49,20 @@ export function withCoresGainedCount(a: EffectAction, n: number | undefined): Ef
     return a
 }
 
+// sequence.bindCount で解決開始時に1回だけ数えた値を、actions 内の countCounter:"boundCount" へ展開して運ぶ（BS34-009-2）
+export function withBoundCount(a: EffectAction, n: number): EffectAction {
+    if ("countCounter" in a && a.countCounter === "boundCount") {
+        const { countCounter: _c, ...rest } = a
+        const unit = "count" in a && typeof a.count === "number" ? a.count : 1
+        return { ...rest, count: unit * n } as EffectAction
+    }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withBoundCount(x, n)) }
+    if (a.type === "if") return { ...a, then: withBoundCount(a.then, n), ...(a.else ? { else: withBoundCount(a.else, n) } : {}) }
+    if (a.type === "pay") return { ...a, then: withBoundCount(a.then, n) }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withBoundCount(x, n)) })) }
+    return a
+}
+
 // 「破壊されたスピリットのコストと同じ枚数」。コストは eventInfo に載せて運び、適用の直前に discard の count へ書き換える。
 // if の中の discard にも届く（同じ出来事の中だけで使う）
 export function withEventSubjectCost(a: EffectAction, n: number | undefined): EffectAction {

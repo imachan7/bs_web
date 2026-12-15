@@ -89,6 +89,7 @@ import {
     opponentFieldColorCount,
     fieldColorCount,
     ownSymbolColorCount,
+    ownSpiritSymbolColorCount,
    
 } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
@@ -1253,6 +1254,10 @@ export function countEffectCounter(
     if (counter === "opponentFieldSpiritColors") return opponentFieldColorCount(state, owner, true)
     if (counter === "ownFieldSpiritColors") return fieldColorCount(state, owner, true)
     if (counter === "ownSymbolColors") return ownSymbolColorCount(state.players[owner])
+    if (typeof counter === "object" && "ownSpiritSymbolColors" in counter) {
+        return ownSpiritSymbolColorCount(state, owner, counter.ownSpiritSymbolColors)
+    }
+    if (counter === "boundCount") return 0
     if (counter === "selfBraveCount") return self?.braveRefs?.length ?? 0
     if (counter === "ownNexuses") return countNexusesWeighted(state, owner, undefined, sourceType)
     if (typeof counter === "object" && "waitingEventSubjects" in counter) {
@@ -1936,6 +1941,8 @@ export {
     tryFreeSummonOnHandDiscard,
     tryHandFreeSummonOnLifeDamaged,
     applyHandFreeSummon,
+    declineHandFreeSummon,
+    tryAttackEndedZoneFreeSummon,
     destroyNexus,
     returnNexusToHand,
     returnNexusToDeckTop,

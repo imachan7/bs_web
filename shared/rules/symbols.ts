@@ -4,12 +4,14 @@ import type {
     CardData,
     CardInstance,
     Color,
+    FamilyFilter,
     PlayerId,
     SymbolMark,
 } from "../../server/src/type"
 import type { Board, BoardPlayer } from "../board"
 import { card } from "../cardDb"
 import { battlers, cardMatchesSummonPick } from "./level"
+import { spiritHasFamily } from "./keywordState"
 
 // ---- シンボル ----
 
@@ -198,9 +200,12 @@ export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summ
 // 自分のフィールドにあるシンボルから作れる異なる色の最大数（Q26613・Q16780・Q16781・Q16787・Q16788・Q16789・Q5752・Q5644）。
 // 2色以上として扱うシンボル1つはどれか1色だけ数える（1シンボル1色の二部グラフ最大マッチング）。
 // 純粋な究極シンボルは数えないが、色としても扱う究極シンボル（ultimateSymbolAsContinuous）はその色として数える
-export function ownSymbolColorCount(player: BoardPlayer): number {
+export function ownSymbolColorUnits(
+    player: BoardPlayer,
+    insts: readonly CardInstance[] = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses],
+): Color[][] {
     const units: Color[][] = []
-    for (const inst of [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses]) {
+    for (const inst of insts) {
         if (inst.colorless) continue
         const { symbols, fixed } = symbolsOf(inst)
         if (symbols.length === 0) continue
@@ -218,6 +223,10 @@ export function ownSymbolColorCount(player: BoardPlayer): number {
             if (first.length > 0) for (let i = 0; i < extra; i++) units.push(first)
         }
     }
+    return units
+}
+
+function maxColorCountFromUnits(units: Color[][]): number {
     const matchedBy = new Map<Color, number>()
     const tryAssign = (unitIdx: number, visited: Set<Color>): boolean => {
         for (const color of units[unitIdx]!) {
@@ -239,6 +248,19 @@ export function ownSymbolColorCount(player: BoardPlayer): number {
         }
     }
     return matched
+}
+
+export function ownSymbolColorCount(player: BoardPlayer): number {
+    return maxColorCountFromUnits(ownSymbolColorUnits(player))
+}
+
+// 系統で絞った自分のスピリットのシンボルの色数（BS34-009-2）。合体ブレイヴのシンボルはホストの一部として数え、アルティメット・ネクサスは含めない
+export function ownSpiritSymbolColorCount(board: Board, ownerPid: PlayerId, family: FamilyFilter): number {
+    const families = Array.isArray(family) ? family : [family]
+    const spirits = board.players[ownerPid].field.spirits.filter((s) =>
+        families.some((f) => spiritHasFamily(board, ownerPid, s, f)),
+    )
+    return maxColorCountFromUnits(ownSymbolColorUnits(board.players[ownerPid], spirits))
 }
 
 // 軽減計算用：トラッシュにあるカードのシンボル数（BS10-092／BS10-X05）。
