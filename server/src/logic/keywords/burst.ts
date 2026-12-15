@@ -962,7 +962,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
 // 出来事の情報を読む効果（破壊されたスピリットの色・コスト、ライフを減らしたスピリット）は読む先を消して不発にする
 // 戻り値 false＝相手の「バーストを発動できない」で発動できなかった（バースト条件を無視してもカード自身の条件は残る。2026-10-23 ユーザー確認）
 // negateChecked：BS21-052 の無効化を断られた後の呼び直し
-export function activateBurstCard(state: GameState, owner: PlayerId, cardId: string, ignoreCondition = false, negateChecked = false, via?: "kido", targetAll?: true, viaSourceType?: CardType): boolean {
+export function activateBurstCard(state: GameState, owner: PlayerId, cardId: string, ignoreCondition = false, negateChecked = false, via?: "kido", targetAll?: true, viaSourceType?: CardType, treatOwnLifeAs?: number): boolean {
     const player = state.players[owner]
     const card = getCard(cardId)
     const effect = card.effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
@@ -975,7 +975,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     noteCoverage(effect, "burst")
     player.burst = cardId
     player.burstSet = true
-    if (!negateChecked && negateBurstActivation(state, owner, cardId, { kind: "card", ignoreCondition, ...(via !== undefined ? { via } : {}), ...(viaSourceType !== undefined ? { viaSourceType } : {}), ...(targetAll ? { targetAll: true as const } : {}) })) return true
+    if (!negateChecked && negateBurstActivation(state, owner, cardId, { kind: "card", ignoreCondition, ...(via !== undefined ? { via } : {}), ...(viaSourceType !== undefined ? { viaSourceType } : {}), ...(targetAll ? { targetAll: true as const } : {}), ...(treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}) })) return true
     payBurstActivationFee(state, owner, cardId)
     announceBurstActivation(state, owner, cardId)
     const blocked = burstEffectBlocked(state, owner, cardId)
@@ -986,7 +986,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     }
     // destroyedMinBp は破壊の出来事が無い経路（ignoreCondition・reveal）では満たせないので不発。
     // ignoreCondition が無視するのは発動の条件（【バースト：〜】の中。Q450）だけで、「〜のとき」は効果の解決時に見る（CONFIRMED_RULES 2026-10-22）
-    const baseAction: EffectAction = burstConditionMet(state, owner, effect.condition, card.type) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
+    const baseAction: EffectAction = burstConditionMet(state, owner, effect.condition, card.type, undefined, treatOwnLifeAs) && !blocked && effect.destroyedMinBp === undefined ? markPayConfirmed(effect.action) : { type: "noop" }
     const prepared = targetAll ? applyKidoTargetAll(baseAction) : baseAction
     const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstActivatedVia(withBurstSummonSourceType(prepared, undefined), via))
     const before = fieldInstanceIdsOf(state, owner)
@@ -998,7 +998,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     // 入れ子のバースト（reveal からの発動など）は effectId を共有するので、id は載せず drawBaseline の差分を使う
     const burstEffectId = state.currentEffectSource === undefined ? randomId() : undefined
     if (burstEffectId !== undefined) state.resumeEffectId = burstEffectId
-    resolveAction(state, owner, null, actionToRun, undefined, magicEffectiveColors(state, owner, card, true), card.type, undefined, undefined, cardId, undefined, true)
+    resolveAction(state, owner, null, actionToRun, undefined, magicEffectiveColors(state, owner, card, true), card.type, undefined, undefined, cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs)
     continueBurstActivation(state, {
         kind: "burstFinish",
         stage: "finish",
@@ -1026,10 +1026,12 @@ export function burstConditionMet(
     burstCardType: CardType,
     // 破壊後バーストのときだけ渡る（破壊されたメンバーごとの色・コスト・系統）
     members?: { colors: Color[]; cost: number; families: string[] }[],
+    // 発動したバーストの解決中だけ自分のライフをこの値として扱う（BS34-006-1）
+    treatOwnLifeAs?: number,
 ): boolean {
     if (condition === undefined) return true
     const player = state.players[pid]
-    if ("ownLifeAtMost" in condition) return player.life <= condition.ownLifeAtMost
+    if ("ownLifeAtMost" in condition) return (treatOwnLifeAs ?? player.life) <= condition.ownLifeAtMost
     if ("ownNexusAtLeast" in condition) return countNexusesWeighted(state, pid, undefined, burstCardType) >= condition.ownNexusAtLeast
     if ("ownTrashColorCountAtLeast" in condition) {
         const { color, count } = condition.ownTrashColorCountAtLeast

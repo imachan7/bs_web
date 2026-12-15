@@ -811,7 +811,7 @@ export function ifCondMet(ctx: ActionCtx, cond: Extract<EffectAction, { type: "i
           : self !== null && typeof cond.count === "object" && "ownColorSymbols" in cond.count && rensaIgnoresCondition(state, owner, self)
         ? true // 【連鎖】の条件無視（SD11-X02【合体時】）：合体中のブレイヴが rensaIgnoreCondition を持つなら、シンボル条件を満た扱いにする
         : ((n) => (cond.atLeast === undefined || n >= cond.atLeast) && (cond.atMost === undefined || n <= cond.atMost))(
-              countEffectCounter(state, owner, self, cond.count, srcType),
+              countEffectCounter(state, owner, self, cond.count, srcType, ctx.treatOwnLifeAs),
           )
 }
 

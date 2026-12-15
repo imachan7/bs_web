@@ -249,7 +249,7 @@ function resolveChoiceInner(
             return finishChoiceResolution(state, pending.pid)
         }
         if (info.resume.kind === "card") {
-            activateBurstCard(state, info.burstPid, info.cardId, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType)
+            activateBurstCard(state, info.burstPid, info.cardId, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs)
             if (state.winner) return null
             return finishChoiceResolution(state, pending.pid)
         }
@@ -579,7 +579,7 @@ function resolveChoiceInner(
         log(state, `${getCard(info.targetCardId).name}の【迷彩】：${state.players[info.pid].name}は${info.need}コストを支払った。`)
         state.meisaiPaidFor = info.targetInstanceId
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
-        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -632,7 +632,7 @@ function resolveChoiceInner(
             placeCores === undefined && !soulFromFieldToMaintain
                 ? pending.action
                 : ({ ...pending.action, ...(placeCores !== undefined ? { placeCores } : {}), ...(soulFromFieldToMaintain ? { placeSoulCore: true as const } : {}) } as typeof pending.action)
-        resolveAction(state, pending.actorPid ?? pending.pid, self, resume, info.targetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore === true || soul || plan.paySources.some((s) => s.includeSoulCore === true), pending.effectSource?.soulCoreAtLeave)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, resume, info.targetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore === true || soul || plan.paySources.some((s) => s.includeSoulCore === true), pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -1060,16 +1060,16 @@ function resolveChoiceInner(
                         }
                     }
                     delete state.effectFizzled
-                    resolveAction(state, actor, self, pending.action, pending.confirmTargetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave)
+                    resolveAction(state, actor, self, pending.action, pending.confirmTargetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs)
                     // 発動を選んだがコストを払えず不発だった＝発揮していないので「ターンに1回」を戻す（2026-09-16）
                     if (state.effectFizzled) revertActivatedIfSkipped(state, pending)
                     delete state.effectFizzled
                 }
             } else {
-                resolveAction(state, actor, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, option, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave)
+                resolveAction(state, actor, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, option, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs)
             }
         } else if (pending.resolveOnSkip) {
-            resolveAction(state, actor, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave)
+            resolveAction(state, actor, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs)
         } else {
             const name = self ? getCard(self.cardId).name : "効果"
             log(state, pending.confirm ? `${name}：効果を発動しなかった。` : `${name}：選択しなかった。`)
@@ -1091,11 +1091,11 @@ function resolveChoiceInner(
         state.pendingChoice = null
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
         if (cardIndex !== undefined) {
-            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, cardIndex, undefined, paySources, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave)
+            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, cardIndex, undefined, paySources, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs)
         } else if (pending.resolveOnSkip) {
             // 「選び終わったら後処理がある」効果（BS08堕天使ミカファール：破棄した枚数ぶんドローする）。
             // スキップ＝「もう選ばない」の合図なので、cardIndex なしで action をもう一度解決させる
-            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave)
+            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs)
         } else {
             // 起動能力から出た選択をやめた＝発揮しなかった扱いにして、同じターンにもう一度起動できるようにする
             revertActivatedIfSkipped(state, pending)
@@ -1116,11 +1116,11 @@ function resolveChoiceInner(
     const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
 
     if (instanceId !== undefined) {
-        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, instanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, instanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs)
     } else if (pending.resolveOnSkip) {
         // 「選び終わったら後処理がある」効果（予算内で好きなだけ破壊するトグル選択）。
         // スキップ＝「これで確定」の合図なので、対象なしで action をもう一度解決させる
-        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, undefined, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs)
     } else {
         log(state, `${self ? getCard(self.cardId).name : "効果"}：対象を選ばなかった。`)
     }
@@ -1209,6 +1209,7 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
                 sourceInstanceId: frame.sourceInstanceId,
                 ...(frame.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
                 ...(frame.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
+                ...(frame.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: frame.treatOwnLifeAs } : {}),
             },
         )
         return
@@ -1236,6 +1237,8 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
         undefined,
         frame.paidWithSoulCore,
         frame.soulCoreAtLeave,
+        undefined,
+        frame.treatOwnLifeAs,
     )
     delete state.resumeEffectId
     if (prevBurst) state.resumeBurst = prevBurst

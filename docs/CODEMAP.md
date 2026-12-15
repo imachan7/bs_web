@@ -1390,6 +1390,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasFunsaiOnBlock`（fn）：持ち主フィールドに funsaiOnBlock（士気高き大本営）が有効な発生源があるか
 - `resolveFunsai`（fn）：【粉砕】の解決：spirit が現在レベルで粉砕を持つなら、相手のデッキを
 
+## server/src/logic/keywords/ikkidachi.ts
+
+- `hasIkkidachiChooserSelf`（fn）
+
 ## server/src/logic/keywords/jugeki.ts
 
 - `hasJugekiOnBlockReplace`（fn）：持ち主のスピリットの【呪撃】が『ブロック時』へ差し替えられているか（BS06カウンターカース）。

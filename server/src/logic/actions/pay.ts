@@ -1074,21 +1074,6 @@ export function markPays(action: EffectAction, fields: { confirmed?: true; onceR
     return walk(action) as EffectAction
 }
 
-// cost の木の中の moveSoulCore すべてに asPayment を付けた写しを返す（元は変えない）
-function markSoulCorePayment(cost: EffectAction): EffectAction {
-    const walk = (v: unknown): unknown => {
-        if (Array.isArray(v)) return v.map(walk)
-        if (v !== null && typeof v === "object") {
-            const out: Record<string, unknown> = {}
-            for (const [k, x] of Object.entries(v)) out[k] = walk(x)
-            if (out.type === "moveSoulCore") out.asPayment = true
-            return out
-        }
-        return v
-    }
-    return walk(cost) as EffectAction
-}
-
 export function markPayConfirmed(action: EffectAction): EffectAction {
     return markPays(action, { confirmed: true }, true)
 }
@@ -1254,8 +1239,6 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     }
     cost = verdict.cost
     if (action.limitByKeyword === "kyoshu" && cost.type === "exhaust") cost = { ...cost, viaKyoshu: true }
-    // [ソウルコア]を払う cost は支払いとして印を付ける（支払いでトラッシュへ送るときは soulCorePlaced を出さない。部品 G）
-    cost = markSoulCorePayment(cost)
     const soulPaidAsIf = soulCoreToTrashTreatedAsPaid(state, owner, self, cost)
     let tollCovered = soulPaidAsIf
     if (soulPaidAsIf) log(state, `${sourceName}：ソウルコアをトラッシュに置いたものとして効果を発揮した。`)
@@ -1313,7 +1296,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
                 return
             }
             altSource = grant.source
-            cost = markSoulCorePayment(grant.effect.cost)
+            cost = grant.effect.cost
         }
     }
     const assist = isReserveToll(cost) ? effectCostDiscountNexus(state, owner, ctx.sourceCardId) : null

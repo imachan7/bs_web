@@ -3,15 +3,33 @@
 // 無い（Q976）。破壊はBP比べによる破壊で、相手の効果で破壊されたことにはならない（Q972・Q973）。
 // 相手のスピリットだけを破壊したときの追加効果は action.then で受け取り、破壊の列に並べる
 import type { ActionHandler, ActionRegistry } from "../actions/types"
-import type { DestroyContext, PlayerId, ResumeFrame } from "../../type"
-import { getCard, log } from "../GameState"
+import type { DestroyContext, GameState, PlayerId, ResumeFrame } from "../../type"
+import { currentLevel, getCard, log } from "../GameState"
 import { pickEnemyCandidates } from "../targeting"
 import { pickTargets } from "../pickTargets"
 import { destroyTargetsBatch } from "../removal"
 import { destroyDenial } from "../destroyGate"
 import { holdDerived } from "../derivedSettle"
 import { runActionFrame } from "../choice"
-import { effectiveBp, instColors } from "../../../../shared/rules"
+import { effectiveBp, effectSources, instColors } from "../../../../shared/rules"
+import { entryActive } from "../../../../shared/rules/effectStop"
+import { noteCoverage } from "../../../../shared/coverage"
+
+export function hasIkkidachiChooserSelf(state: GameState, ownerPid: PlayerId): boolean {
+    for (const source of effectSources(state, ownerPid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "ikkidachiChooserSelf") continue
+            if (!entryActive(state, ownerPid, source, effect, level)) continue
+            if (effect.phase !== undefined && state.phase !== effect.phase) continue
+            if (effect.turn === "own" && ownerPid !== state.turnPlayer) continue
+            if (effect.turn === "opponent" && ownerPid === state.turnPlayer) continue
+            noteCoverage(effect, "ikkidachiChooserSelf")
+            return true
+        }
+    }
+    return false
+}
 
 const ikkidachiHandler: ActionHandler<"ikkidachi"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName } = ctx
@@ -24,18 +42,31 @@ const ikkidachiHandler: ActionHandler<"ikkidachi"> = (ctx, action) => {
         log(state, `${sourceName}：一騎打で指定できる相手のスピリットがいなかった。`)
         return
     }
+    const selfChooses = hasIkkidachiChooserSelf(state, owner)
     let designatedId: string
     if (state.interactiveTargets) {
         const ids = pickTargets(ctx, action, {
             candidates: candidates.map((s) => s.instanceId),
             count: 1,
             upTo: false,
-            prompt: `${sourceName}：一騎打でBPを比べる自分のスピリットを指定してください`,
+            prompt: selfChooses
+                ? `${sourceName}：一騎打でBPを比べる相手のスピリットを指定してください`
+                : `${sourceName}：一騎打でBPを比べる自分のスピリットを指定してください`,
             verb: "指定する",
-            chooserPid: opp,
+            chooserPid: selfChooses ? owner : opp,
         })
         if (ids === null) return
         designatedId = ids[0]!
+    } else if (selfChooses) {
+        // 非対話（持ち主指定）：一方的に勝てる（BPが自分より低い）相手がいればその中でBP最大、いなければBP最小
+        const myBp = effectiveBp(state, owner, self, { duringIkkidachi: true })
+        const beatable = candidates.filter((s) => effectiveBp(state, opp, s, { duringIkkidachi: true }) < myBp)
+        const pool = beatable.length > 0 ? beatable : candidates
+        designatedId = pool.reduce((a, b) => {
+            const bpA = effectiveBp(state, opp, a, { duringIkkidachi: true })
+            const bpB = effectiveBp(state, opp, b, { duringIkkidachi: true })
+            return (beatable.length > 0 ? bpB > bpA : bpB < bpA) ? b : a
+        }).instanceId
     } else {
         // 非対話：指定する相手にとって最も有利な、一騎打の間のBPが最大のスピリット
         designatedId = candidates.reduce((a, b) =>
