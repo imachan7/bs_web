@@ -6802,7 +6802,6 @@
       "type": "summon",
       "from": "hand",
       "count": 1,
-      "cardTypeFilter": "spirit",
       "familyFilter": "殻人"
      },
      "then": {
