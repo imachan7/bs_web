@@ -2019,6 +2019,16 @@ const SCENES = [
       await sleep(400)
       const marked = [...doc.querySelectorAll(".deck-case .deck-case-check")].filter(vis)
       if (marked.length !== 2) throw new Error(`候補の印が2件でない: ${marked.length}`)
+      // ヘッダーの3ボタンが潰れて縦長になっていないこと（#1290。スマホで文字が縦に並んでいた）
+      const headBtns = [...doc.querySelectorAll(".dp-head-actions button")].filter(vis)
+      if (headBtns.length !== 3) throw new Error(`ヘッダーボタンが3つでない: ${headBtns.length}`)
+      for (const b of headBtns) {
+        const r = b.getBoundingClientRect()
+        if (r.height > 48 || r.width < r.height * 1.5) {
+          throw new Error(`ヘッダーボタンが縦長: ${b.textContent} ${Math.round(r.width)}×${Math.round(r.height)}`)
+        }
+      }
+      c.notes.push("候補モーダルのヘッダーボタンが横書きで収まる OK")
       const sjCase = doc.querySelector('.deck-case[data-deck-value="sj13_robo"] .deck-case-select')
       if (!sjCase) throw new Error("構築済み（SJ13）のケースが候補選択に出ていない")
       sjCase.click()
@@ -2051,8 +2061,9 @@ const SCENES = [
       await sleep(300)
       if (count.textContent !== "候補 3件") throw new Error(`再度有効化後の候補件数が3でない: ${count.textContent}`)
       c.notes.push("トグルOFFで編範囲に戻る・有効化で棚が開く OK")
-      if (doc.defaultView.innerWidth < 900) doc.querySelector(".mode-ai")?.scrollIntoView()
-      await sleep(200)
+      // 撮影用に候補選択モーダルを開いた状態で終わる（ヘッダーボタンの見た目確認。#1290）
+      pickBtn.click()
+      await sleep(400)
     },
   },
   // #1277：魂交換ボタン（ソウルコア画像＋交換）と Lv 表示の色
