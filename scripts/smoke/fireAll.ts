@@ -2297,9 +2297,22 @@ for (const card of CARDS) {
                 }
             }
             // (6c) trashReturnAtEndStep：トラッシュにある状態で自分のエンドステップを通す
-            if (effects.some((e) => e.kind === "trashReturnAtEndStep")) {
+            const trashReturnEff = effects.find((e) => e.kind === "trashReturnAtEndStep")
+            if (trashReturnEff && trashReturnEff.kind === "trashReturnAtEndStep") {
                 const tb = buildBoard(card)
                 hooks.setup?.(tb.s, card)
+                const spec = trashReturnEff.condition?.soulCoreIn
+                if (spec) {
+                    const holder = tb.s.players[spec.whose === "own" ? "p1" : "p2"]
+                    if (spec.zone !== "field") holder.soulCore = { zone: spec.zone }
+                    else {
+                        const inst = [...holder.field.spirits, ...holder.field.nexuses][0]
+                        if (inst) {
+                            holder.soulCore = { zone: "instance", instanceId: inst.instanceId }
+                            inst.soulCoreOn = true
+                        }
+                    }
+                }
                 tb.s.players.p1.trashCards.push(card.cardId)
                 tb.s.turnPlayer = "p1"
                 tb.s.phase = "end"

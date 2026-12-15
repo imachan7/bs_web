@@ -513,6 +513,7 @@ function collectTrashReturns(state: GameState): TrashReturn[] {
         const cardId = trash[i]
         if (cardId === undefined || !isTrashReturnAtEndStep(cardId) || trashCardEffectsDisabled(state, cardId)) continue
         const eff = getCard(cardId).effects.find((x) => x.kind === "trashReturnAtEndStep")
+        if (eff?.kind === "trashReturnAtEndStep" && eff.condition?.soulCoreIn !== undefined && !soulCoreInZone(state, pid, eff.condition.soulCoreIn)) continue
         const max = eff?.kind === "trashReturnAtEndStep" ? (eff.maxCount ?? Infinity) : Infinity
         const n = counts.get(cardId) ?? 0
         if (n >= max) continue
