@@ -3922,11 +3922,9 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
 .ai-deck-field select:focus { outline: none; border-color: var(--accent); }
 .ai-deck-random { display: flex; flex-direction: column; gap: 8px; }
 .ai-random-row { display: flex; align-items: center; gap: 8px; }
-/* ランダム対戦の範囲指定（#1285）：選択デッキだけ／構築済み・SDの除外／候補件数 */
+/* ランダム対戦の範囲指定（#1285）：選択デッキだけのトグル（既存のスタートデッキ表示トグルと同じ見た目）／候補件数 */
 .ai-random-scope { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; font-size: 13px; }
-.ai-random-check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap; }
-.ai-random-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
-.ai-random-check:has(input:disabled) { opacity: 0.45; cursor: default; }
+.ai-random-scope .starter-toggle { white-space: nowrap; }
 .ai-deck-random-count { margin-left: auto; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
 .ai-deck-random select:disabled { opacity: 0.45; }
 #ai-random-pick-btn { padding: 5px 10px; font-size: 12px; }

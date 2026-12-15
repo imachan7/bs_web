@@ -1978,9 +1978,9 @@ const SCENES = [
       c.notes.push("AI対戦の開始ボタン2つ（範囲13択）OK")
     },
   },
-  // #1285：ランダム対戦の範囲指定（選択デッキだけ／構築済み・SD除外／候補件数／保存）
+  // #1285：ランダム対戦の範囲指定（選択したデッキだけを相手にする／候補件数／保存）
   {
-    id: "aiDeckRandomScope", name: "21v ランダム対戦の範囲指定（選択デッキだけ・構築済み／SD除外・候補件数）",
+    id: "aiDeckRandomScope", name: "21v ランダム対戦の範囲指定（選択したデッキだけを相手にする・候補件数）",
     board: standby,
     run: async (c) => {
       const frame = c.A.defaultView.frameElement
@@ -1993,8 +1993,7 @@ const SCENES = [
         { name: "範囲テスト", cards: { "BS01-001": 40 }, updatedAt: "2026-12-15T00:00:00.000Z" },
       ]))
       win.localStorage.setItem("bsweb:aiRandomScope", JSON.stringify({
-        selectedOnly: true, selectedValues: ["custom:範囲テスト", "sd02"],
-        excludeStarters: false, excludeSd: false, rangeValue: "all",
+        selectedOnly: true, selectedValues: ["custom:範囲テスト", "sd02"], rangeValue: "all",
       }))
       await new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error("トップ画面の読み込みがタイムアウト")), 10000)
@@ -2004,18 +2003,17 @@ const SCENES = [
       const doc = frame.contentDocument
       for (let i = 0; i < 40 && !doc.getElementById("ai-deck-random-count")?.textContent; i++) await sleep(150)
       const selectedOnly = doc.getElementById("ai-random-selected-only")
-      const excludeStarters = doc.getElementById("ai-random-exclude-starters")
-      const excludeSd = doc.getElementById("ai-random-exclude-sd")
       const range = doc.getElementById("ai-deck-random-range")
       const count = doc.getElementById("ai-deck-random-count")
       const pickBtn = doc.getElementById("ai-random-pick-btn")
       if (!selectedOnly?.checked) throw new Error("保存した「選択したデッキだけ」が復元されていない")
       if (count.textContent !== "候補 2件") throw new Error(`選択デッキだけの候補件数が2でない: ${count.textContent}`)
-      if (!range.disabled || !excludeStarters.disabled || !excludeSd.disabled) {
-        throw new Error("選択デッキだけのときに編範囲・除外チェックが無効化されていない")
+      if (!range.disabled) throw new Error("選択デッキだけのときに編範囲セレクトが無効化されていない")
+      if (doc.getElementById("ai-random-exclude-starters") || doc.getElementById("ai-random-exclude-sd")) {
+        throw new Error("構築済み・SDの除外チェックが残っている")
       }
       if (!pickBtn.textContent.includes("2件選択中")) throw new Error(`選択件数表示が無い: ${pickBtn.textContent}`)
-      c.notes.push("保存復元・候補2件・編範囲と除外の無効化 OK")
+      c.notes.push("保存復元・候補2件・編範囲の無効化 OK")
       // 候補選択モーダル：選択中の2件に印が付き、クリックで切り替わる
       pickBtn.click()
       await sleep(400)
@@ -2034,17 +2032,25 @@ const SCENES = [
       const saved = JSON.parse(win.localStorage.getItem("bsweb:aiRandomScope"))
       if (!saved.selectedValues.includes("sj13_robo")) throw new Error("選択デッキが保存されていない")
       c.notes.push("候補モーダルの印・追加・保存 OK")
-      // トグルを切って SD だけ除外：自作＋SJ13 の2件（SDは全部外れる）
+      // トグルを切ると編範囲（全区分）の候補に戻る
       selectedOnly.click()
       await sleep(200)
-      excludeSd.click()
-      await sleep(200)
-      if (count.textContent !== "候補 2件") throw new Error(`SD除外の候補件数が2でない: ${count.textContent}`)
-      // 構築済み全体を除外：自作だけの1件
-      excludeStarters.click()
-      await sleep(200)
-      if (count.textContent !== "候補 1件") throw new Error(`構築済み除外の候補件数が1でない: ${count.textContent}`)
-      c.notes.push("SD除外で2件・構築済み除外で1件 OK")
+      if (range.disabled) throw new Error("トグルOFFで編範囲セレクトが有効になっていない")
+      if (count.textContent === "候補 3件") throw new Error(`トグルOFFでも候補が選択集合のまま: ${count.textContent}`)
+      // トグルを有効にするとデッキ棚のウィンドウが出て、そこでチェックを付けられる
+      selectedOnly.click()
+      await sleep(400)
+      const backdrop = doc.getElementById("pc-deck-picker-backdrop")
+      if (!backdrop || backdrop.classList.contains("hidden")) {
+        throw new Error("トグルを有効にしてもデッキ棚のウィンドウが出ていない")
+      }
+      if (!doc.querySelector(".dp-title")?.textContent.includes("3件選択中")) {
+        throw new Error(`棚の選択件数が3でない: ${doc.querySelector(".dp-title")?.textContent}`)
+      }
+      doc.querySelector(".dp-close")?.click()
+      await sleep(300)
+      if (count.textContent !== "候補 3件") throw new Error(`再度有効化後の候補件数が3でない: ${count.textContent}`)
+      c.notes.push("トグルOFFで編範囲に戻る・有効化で棚が開く OK")
       if (doc.defaultView.innerWidth < 900) doc.querySelector(".mode-ai")?.scrollIntoView()
       await sleep(200)
     },

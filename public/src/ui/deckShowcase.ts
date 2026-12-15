@@ -50,7 +50,7 @@ function lookupCard(cardId: string): CardData | undefined {
     return cardMap.get(cardId)
 }
 
-// ランダム対戦の範囲指定（#1285）。トグル・除外チェック・選択デッキ・編範囲を保存して次回も使う
+// ランダム対戦の範囲指定（#1285）。トグル・選択デッキ・編範囲を保存して次回も使う
 const AI_RANDOM_SCOPE_KEY = "bsweb:aiRandomScope"
 
 interface AiRandomScopeState extends RandomScopeSettings {
@@ -61,8 +61,6 @@ interface AiRandomScopeState extends RandomScopeSettings {
 let aiRandomScope: AiRandomScopeState = {
     selectedOnly: false,
     selectedValues: [],
-    excludeStarters: false,
-    excludeSd: false,
     rangeValue: "all",
 }
 
@@ -76,8 +74,6 @@ function loadAiRandomScope(): void {
             selectedValues: Array.isArray(parsed.selectedValues)
                 ? parsed.selectedValues.filter((v): v is string => typeof v === "string")
                 : [],
-            excludeStarters: parsed.excludeStarters === true,
-            excludeSd: parsed.excludeSd === true,
             rangeValue: typeof parsed.rangeValue === "string" ? parsed.rangeValue : "all",
         }
     } catch {
@@ -714,8 +710,9 @@ export function installLobbyDeckShowcase(): void {
 // AI対戦欄の「ランダム対戦する」（#1281）。範囲（全区分／〜○○編／○○編のみ）を選んで押すと、
 // その場で使用可能なデッキ（オリジナル40枚以上＋スタート）から抽選して対戦開始する。
 // 押すまでデッキは決まっていないので、開始まで何のデッキか分からない。
-// 範囲はさらに細かく指定できる（#1285）：「選択したデッキだけ」トグルで選択集合からのみ、
-// チェックで構築済み全体／SDだけを除外。設定は保存して次回も使う
+// 編範囲とは別に「選択したデッキだけを相手にする」指定もできる（#1285）：
+// 有効にするとデッキ棚のウィンドウで候補にチェックを付け、その集合からのみ抽選する。
+// 設定は保存して次回も使う
 function installAiDeckRandom(): void {
     const rangeSelect = document.getElementById("ai-deck-random-range") as HTMLSelectElement | null
     if (!rangeSelect || rangeSelect.dataset.installed) return
@@ -743,9 +740,11 @@ function installAiDeckRandom(): void {
             updateAiRandomScopeUI()
         })
     }
-    bindCheck("ai-random-selected-only", (checked) => { aiRandomScope.selectedOnly = checked })
-    bindCheck("ai-random-exclude-starters", (checked) => { aiRandomScope.excludeStarters = checked })
-    bindCheck("ai-random-exclude-sd", (checked) => { aiRandomScope.excludeSd = checked })
+    bindCheck("ai-random-selected-only", (checked) => {
+        aiRandomScope.selectedOnly = checked
+        // 有効にしたらデッキ棚のウィンドウを出して、そこで候補にチェックを付ける
+        if (checked) openRandomScopePicker()
+    })
     document.getElementById("ai-random-pick-btn")?.addEventListener("click", openRandomScopePicker)
 
     updateAiRandomScopeUI()
@@ -766,11 +765,9 @@ function updateAiRandomScopeUI(): void {
         box.checked = checked
         box.disabled = disabled
     }
-    // 「選択したデッキだけ」のときは明示選択が候補のすべて。編範囲と除外チェックは効かないので無効化して見せる
+    // 「選択したデッキだけ」のときは明示選択が候補のすべて。編範囲は効かないので無効化して見せる
     rangeSelect.disabled = aiRandomScope.selectedOnly
     setCheck("ai-random-selected-only", aiRandomScope.selectedOnly, false)
-    setCheck("ai-random-exclude-starters", aiRandomScope.excludeStarters, aiRandomScope.selectedOnly)
-    setCheck("ai-random-exclude-sd", aiRandomScope.excludeSd, aiRandomScope.selectedOnly)
     const pickBtn = document.getElementById("ai-random-pick-btn")
     if (pickBtn) pickBtn.textContent = `候補デッキを選ぶ（${aiRandomScope.selectedValues.length}件選択中）`
     const count = document.getElementById("ai-deck-random-count")
