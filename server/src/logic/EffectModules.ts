@@ -1179,6 +1179,8 @@ export function countEffectCounter(
     // 数えている効果の発生源の種別（ActionHandler の ctx.srcType をそのまま渡す）。
     // 「自分のスピリット/マジックの効果で数えるとき」のような限定（シーサーズ／スリーカード）の判定に使う
     sourceType?: CardType,
+    // 発動したバーストの解決中だけ自分のライフをこの値として扱う（BS34-006-1）
+    treatOwnLifeAs?: number,
 ): number {
     const opp = opponentOf(owner)
     if (counter === "ownAttacksThisTurn") return state.turnPlayer === owner ? state.attacksThisTurn : 0
@@ -1202,7 +1204,10 @@ export function countEffectCounter(
     }
     if (counter === "opponentUnderCardsTotal") return fieldCandidates(state.players[opp], { kinds: ["spirit", "ultimate"] }).reduce((n, s) => n + (s.underCards?.length ?? 0), 0)
     if (counter === "opponentReserve") return state.players[opponentOf(owner)].reserve
-    if (counter === "ownLife") return state.players[owner].life
+    if (counter === "ownLife") {
+        const as = treatOwnLifeAs ?? (self === null && state.currentEffectSource?.burst === true && state.currentEffectSource.pid === owner ? state.currentEffectSource.treatOwnLifeAs : undefined)
+        return as ?? state.players[owner].life
+    }
     if (counter === "opponentLife") return state.players[opponentOf(owner)].life
     if (counter === "opponentFieldColors") return opponentFieldColorCount(state, owner)
     if (counter === "opponentFieldColorsWithUltimates") return opponentFieldColorCount(state, owner, false, true)
@@ -1319,15 +1324,15 @@ export function countEffectCounter(
     }
     if (typeof counter === "object" && "div" in counter) {
         const [a, d] = counter.div
-        return Math.floor(countEffectCounter(state, owner, self, a, sourceType) / d)
+        return Math.floor(countEffectCounter(state, owner, self, a, sourceType, treatOwnLifeAs) / d)
     }
     if (typeof counter === "object" && "plus" in counter) {
         const [a, n] = counter.plus
-        return countEffectCounter(state, owner, self, a, sourceType) + (typeof n === "number" ? n : countEffectCounter(state, owner, self, n, sourceType))
+        return countEffectCounter(state, owner, self, a, sourceType, treatOwnLifeAs) + (typeof n === "number" ? n : countEffectCounter(state, owner, self, n, sourceType, treatOwnLifeAs))
     }
     if (typeof counter === "object" && "minus" in counter) {
         const [a, b] = counter.minus
-        return Math.max(0, countEffectCounter(state, owner, self, a, sourceType) - countEffectCounter(state, owner, self, b, sourceType))
+        return Math.max(0, countEffectCounter(state, owner, self, a, sourceType, treatOwnLifeAs) - countEffectCounter(state, owner, self, b, sourceType, treatOwnLifeAs))
     }
     if (counter === "ownReserveBattlerCores") {
         const p = state.players[owner]
@@ -1687,6 +1692,8 @@ export function resolveAction(
     soulCoreAtLeave?: boolean,
     // 効果の解決をきっかけに条件を満たす相手のバーストだけを抑止する（F10）
     suppressOpponentBurst?: boolean,
+    // 発動したバーストの解決中だけ自分のライフをこの値として扱う（BS34-006-1）
+    treatOwnLifeAs?: number,
 ): void {
     // 召喚時効果を発揮した印。pay は払えないと発動していないので、確認を済ませたか払った時点で付ける（pay.ts）
     // summonSequence は召喚の手順の続き（内部専用）で、召喚時効果の発揮ではない
@@ -1767,6 +1774,7 @@ export function resolveAction(
         paidWithSoulCore,
         soulCoreAtLeave,
         suppressOpponentBurst,
+        treatOwnLifeAs,
         // 発生源（色・種別・カード）は、self を差し替えない限り引き継ぐ。効果の途中で発生源は変わらないため
         // （以前は毎回手で渡す形で、渡し忘れた再入だけ【装甲】・色指定の耐性を素通りした。#437 R4-2 色F2）
         resolve: (next, opts) => {
@@ -1789,6 +1797,7 @@ export function resolveAction(
                 opts?.paidWithSoulCore ?? (sameSource ? paidWithSoulCore : undefined),
                 opts?.soulCoreAtLeave ?? (sameSource ? soulCoreAtLeave : undefined),
                 opts?.suppressOpponentBurst ?? (sameSource ? suppressOpponentBurst : undefined),
+                opts?.treatOwnLifeAs ?? (sameSource ? treatOwnLifeAs : undefined),
             )
         },
     }
@@ -1815,6 +1824,7 @@ export function resolveAction(
         ...(srcCardId !== undefined ? { cardId: srcCardId } : {}),
         ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
         ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
+        ...(inBurst && treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}),
     }
     // 「効果でコアが置かれた」の検出用スナップショット。**一番外側の効果でだけ**取る
     // （ネストで取ると同じ配置を二重に数える）。監視するカードが場に無ければ何もしない

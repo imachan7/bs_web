@@ -114,7 +114,7 @@ export interface PendingChoice {
     flashEffect?: true // 中断した効果がフラッシュ効果だったか（再開時に GameState.flashEffect へ戻す）
     confirmTargetInstanceId?: string // confirm を承認したら resolveAction に渡す効果の対象（イベント対象）
     sourceCardId?: string // 画面で「どのカードの効果か」を出して効果文を見られるようにするため（選ぶ本人にだけ送る。2026-11-12 ユーザー要望）
-    effectSource?: { type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; instanceId?: string; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true } // 中断した効果の発生源の種別・色・個体（個体は fieldEvent で self と別になる。#682）。再開時に渡し直す（渡さないとマジックの効果が種別なしで続き、耐性や封印された魔導書が効かない）。usedVia＝バースト thenPay の使用経路（支払い待ちを挟んでも if の magicUsedVia 判定が読めるように運ぶ。BS29-078）
+    effectSource?: { type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; instanceId?: string; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number } // 中断した効果の発生源の種別・色・個体（個体は fieldEvent で self と別になる。#682）。再開時に渡し直す（渡さないとマジックの効果が種別なしで続き、耐性や封印された魔導書が効かない）。usedVia＝バースト thenPay の使用経路（支払い待ちを挟んでも if の magicUsedVia 判定が読めるように運ぶ。BS29-078）
     kind: "target" | "option" | "card" // target=フィールド上のインスタンスから選択／option=固定の選択肢ラベルから選択／card=自分の手札かトラッシュのカードから選択
     prompt: string // クライアント表示用の説明文（日本語）
     candidates: string[] // kind:"target" のとき使用する候補instanceId（kind:"option"/"card"のときは空配列）
@@ -553,7 +553,7 @@ export interface PendingChoice {
         // card＝activateBurstCard を確認済みで呼び直す
         burstPid: PlayerId
         cardId: string
-        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true }
+        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number }
     }
     burstNegateChecked?: true
     burstThenPay?: {
@@ -640,6 +640,7 @@ export type ResumeFrame =
           sourceCardId?: string // 発生源のカード（同上。名前と召喚時効果の印・「〜の効果で」の記録に使う）
           paidWithSoulCore?: true // 召喚／マジックのコスト支払いに[ソウルコア]を使った（部品 C。選択待ちをまたいで IfCond が読む）
           soulCoreAtLeave?: true // 破壊／消滅の時点で[ソウルコア]が置かれていた（BS31-021-1。選択待ちをまたいで IfCond の selfHasSoulCore が読む）
+          treatOwnLifeAs?: number // 発動したバーストの解決中だけ自分のライフをこの値として扱う（BS34-006-1。バースト自身のフレームだけ）
       }
     | {
           // 宣言のあとのバースト判定（アタック後バースト等。TIMING_CHART ＞１-3）。同時発揮の列が選択待ちで中断しても、

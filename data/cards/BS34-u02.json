@@ -1,0 +1,257 @@
+[
+  {
+    "cardId": "BS34-003",
+    "name": "弩弓竜スイハ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n自分のスピリットの効果で自分のトラッシュにソウルコアが置かれたとき、ターンに1回、自分のトラッシュにあるソウルコアをこのスピリットに置くことができる。\nLv3『このスピリットのアタック時』\nこのスピリットに[ソウルコア]が置かれているとき、BP10000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS34-003-e1",
+        "kind": "fieldEvent",
+        "event": "soulCorePlaced",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "soulCorePlacedTo": "trash",
+        "causedByOwnEffect": "spirit",
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "trash",
+          "to": "instance",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS34-003-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 10000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-005",
+    "name": "暴武将ゴウジン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "家臣",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n自分の【一騎打】で、相手のスピリットを自分が指定できる。\nLv2･Lv3【一騎打】『相手のスタートステップ』\nこのスピリットと相手が指定する相手のスピリット1体のBPを比べる。\nBPが同じか低いスピリットが破壊され、相手のスピリットだけを破壊したとき、次の効果を発揮する。\n■自分はデッキから2枚ドローする。",
+    "effects": [
+      {
+        "id": "BS34-005-e1",
+        "kind": "ikkidachiChooserSelf",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS34-005-e2",
+        "kind": "step",
+        "keyword": "ikkidachi",
+        "step": "start",
+        "turn": "opponent",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "ikkidachi",
+          "then": {
+            "type": "draw",
+            "count": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS34-006",
+    "name": "武者法師スオウ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "起導者",
+      "家臣",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【起導：赤/白/青】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分の赤/白/青のSバースト1つをただちに発動させる。\n発動したバーストのカード名に「ソウルドラゴン」と入っているとき、自分のライフを3として扱う。\nLv2･Lv3『自分のアタックステップ』\n系統：「主君」を持つ自分のスピリットすべてをBP+10000する。",
+    "effects": [
+      {
+        "id": "BS34-006-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "keyword": "kido",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "activateBurstIgnoringCondition",
+            "from": "set",
+            "filter": {
+              "hasSBurst": true,
+              "color": [
+                "red",
+                "white",
+                "blue"
+              ]
+            },
+            "via": "kido",
+            "treatOwnLifeAs": {
+              "value": 3,
+              "nameContains": "ソウルドラゴン"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS34-006-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "主君"
+          },
+          "amount": 10000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      }
+    ]
+  }
+]

@@ -307,10 +307,10 @@ export function setWaitingEvent(state: GameState, event: string | null | undefin
 export function suspend(state: GameState, choice: PendingChoice): void {
     const src = state.currentEffectSource
     const withSource: PendingChoice =
-        src !== undefined && choice.effectSource === undefined && (src.type !== undefined || src.colors !== undefined || src.instanceId !== undefined || src.paidWithSoulCore === true || src.soulCoreAtLeave === true)
-            ? { ...choice, effectSource: { ...(src.type !== undefined ? { type: src.type } : {}), ...(src.colors !== undefined ? { colors: src.colors } : {}), ...(src.instanceId !== undefined ? { instanceId: src.instanceId } : {}), ...(src.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) } }
-            : choice.effectSource !== undefined && ((src?.paidWithSoulCore === true && choice.effectSource.paidWithSoulCore === undefined) || (src?.soulCoreAtLeave === true && choice.effectSource.soulCoreAtLeave === undefined))
-              ? { ...choice, effectSource: { ...choice.effectSource, ...(src?.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src?.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) } }
+        src !== undefined && choice.effectSource === undefined && (src.type !== undefined || src.colors !== undefined || src.instanceId !== undefined || src.paidWithSoulCore === true || src.soulCoreAtLeave === true || src.treatOwnLifeAs !== undefined)
+            ? { ...choice, effectSource: { ...(src.type !== undefined ? { type: src.type } : {}), ...(src.colors !== undefined ? { colors: src.colors } : {}), ...(src.instanceId !== undefined ? { instanceId: src.instanceId } : {}), ...(src.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(src.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: src.treatOwnLifeAs } : {}) } }
+            : choice.effectSource !== undefined && ((src?.paidWithSoulCore === true && choice.effectSource.paidWithSoulCore === undefined) || (src?.soulCoreAtLeave === true && choice.effectSource.soulCoreAtLeave === undefined) || (src?.treatOwnLifeAs !== undefined && choice.effectSource.treatOwnLifeAs === undefined))
+              ? { ...choice, effectSource: { ...choice.effectSource, ...(src?.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src?.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(src?.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: src.treatOwnLifeAs } : {}) } }
               : choice
     const withCard: PendingChoice = src?.cardId !== undefined && withSource.sourceCardId === undefined ? { ...withSource, sourceCardId: src.cardId } : withSource
     const withBurst: PendingChoice = src?.burst && src.cardId !== undefined && withCard.burst === undefined ? { ...withCard, burst: { pid: src.pid, cardId: src.cardId } } : withCard
@@ -388,7 +388,8 @@ export function pushResumeFrames(state: GameState, frames: ResumeFrame[]): void 
         const g0 = f.kind === "action" && f.waitingEvent === undefined && state.waitingEvent !== undefined ? { ...f, waitingEvent: state.waitingEvent } : f
         const g1 = g0.kind === "action" && g0.effectId === undefined && burst?.effectId !== undefined ? { ...g0, effectId: burst.effectId } : g0
         const g2 = g1.kind === "action" && g1.paidWithSoulCore === undefined && burst?.paidWithSoulCore === true ? { ...g1, paidWithSoulCore: true as const } : g1
-        const g = g2.kind === "action" && g2.soulCoreAtLeave === undefined && burst?.soulCoreAtLeave === true ? { ...g2, soulCoreAtLeave: true as const } : g2
+        const g3 = g2.kind === "action" && g2.soulCoreAtLeave === undefined && burst?.soulCoreAtLeave === true ? { ...g2, soulCoreAtLeave: true as const } : g2
+        const g = g3.kind === "action" && g3.selfInstanceId === null && g3.treatOwnLifeAs === undefined && burst?.treatOwnLifeAs !== undefined ? { ...g3, treatOwnLifeAs: burst.treatOwnLifeAs } : g3
         state.resumeStack.splice(state.resumeInsertAt++, 0, g)
     }
 }

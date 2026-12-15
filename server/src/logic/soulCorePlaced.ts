@@ -13,8 +13,6 @@ import { fireFieldEventTriggers } from "./fieldEventTriggers"
 // （「自分のスピリットの効果で」は causedByOwnEffect:"spirit" で絞る）
 export interface SoulCorePlacedCause {
     by: "awaken" | "effect" | "manual"
-    // pay の cost として払う移動。トラッシュ行きでは出来事を出さないための区別（原因の選択肢にはしない）
-    asPayment?: true
     effectPid?: PlayerId
     effectType?: CardType
     effectInstanceId?: string
@@ -43,7 +41,6 @@ export function moveSoulCoreWithTrigger(
 // 置かれた出来事だけを発火する。【覚醒】のように、移動の後に通常コアの移動や
 // ログ・回復が続く手順では、手順を終えてからこれを呼ぶ（途中の盤面で誘発を解かない）
 export function fireSoulCorePlaced(state: GameState, pid: PlayerId, to: SoulCoreLocation, cause: SoulCorePlacedCause): void {
-    if (cause.asPayment === true && to.zone === "trash") return
     // 除外はどこにも「置かれない」ので soulCorePlaced は出さない（ソウルドライブの発揮は ownKeywordActivated が伝える）
     if (to.zone === "removed") return
     const player = state.players[pid]

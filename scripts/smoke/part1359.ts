@@ -196,7 +196,7 @@ console.log("=== G. soulCorePlaced ===")
         effectsA.pop()
         effectsW.pop()
     }
-    // 場面3・4：自分のスピリットの効果で自分のトラッシュ（動く）／支払いでトラッシュ（動かない）
+    // 場面3・4：自分のスピリットの効果（pay の cost を含む）で自分のトラッシュ（動く）／召喚コストの支払いでトラッシュ（動かない）
     const s2 = game("1359g2")
     const me = put(s2, "p1", VANILLA, 2)
     const effects2 = getCard(VANILLA).effects as unknown as object[]
@@ -206,7 +206,12 @@ console.log("=== G. soulCorePlaced ===")
         assert(s2.players.p1.soulCore?.zone === "trash" && s2.players.p1.hand.length === 1, "自分のスピリットの効果でトラッシュに置かれたら発揮して引く")
         moveSoulCore(s2.players.p1, { zone: "reserve" })
         resolveAction(s2, "p1", me, { type: "pay", cost: { type: "moveSoulCore", from: "reserve", to: "trash" }, then: { type: "draw", count: 1 } } as never)
-        assert(s2.players.p1.soulCore?.zone === "trash" && s2.players.p1.hand.length === 2, "支払いでトラッシュへ送っても発揮しない（then の1枚だけ）")
+        assert(s2.players.p1.soulCore?.zone === "trash" && s2.players.p1.hand.length === 3, "スピリット効果の pay の cost でトラッシュに置かれたときも発揮する（then 1枚＋誘発 1枚）")
+        moveSoulCore(s2.players.p1, { zone: "reserve" })
+        s2.players.p1.hand.push(AWAKENER)
+        const handBefore = s2.players.p1.hand.length
+        assert(act(s2, "p1", { type: "summon", handIndex: handBefore - 1, paySoulCoreFromReserve: true }) === null, "ソウルコアでコストを払って召喚できる")
+        assert(s2.players.p1.soulCore?.zone === "trash" && s2.players.p1.hand.length === handBefore - 1, "召喚のコスト支払いでトラッシュへ送っても発揮しない")
     } finally {
         effects2.pop()
     }

@@ -170,6 +170,13 @@ export type EffectDef =
       }
     | {
           id: string
+          kind: "ikkidachiChooserSelf" // 発生源が場にありレベル有効の間、持ち主の【一騎打】でBPを比べる相手のスピリットを持ち主自身が指定できる（Q5632）
+          levels: number[] | null
+          phase?: Phase
+          turn?: "own" | "opponent"
+      }
+    | {
+          id: string
           kind: "kyoshuOnBlock" // 持ち主のスピリットの【強襲】を『このスピリットのブロック時』にも発揮させる
           levels: number[] | null
           phase?: Phase // 指定時はこのステップでのみ有効
