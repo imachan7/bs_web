@@ -22,6 +22,22 @@ import type { CardData, EffectCounter } from "../server/src/type"
 import { isAllowedRuleCounter } from "../server/src/logic/actions/timedEffect"
 import { loadAllCards } from "../data/loadCards"
 import { BURST_EVENT_AXES, BURST_EVENTS, FIELD_EVENTS } from "../server/src/types/fieldEvent"
+import {
+    KEYWORD_ENTRY_AXES,
+    KEYWORD_ENTRY_COMMON_AXES,
+    KEYWORD_GRANT_AXES,
+    KEYWORD_GRANT_COMMON_AXES,
+    TIMED_KEYWORD_AXES,
+} from "../server/src/types/keyword"
+import type { KeywordEntryAxes } from "../server/src/types/keyword"
+import {
+    REVIVE_ON_DESTROY_COST_AXES,
+    REVIVE_ON_DESTROY_COST_MODIFIERS,
+    REVIVE_ON_DESTROY_REVIVED_AXES,
+    REVIVE_ON_DESTROY_SCOPE_AXES,
+    REVIVE_ON_DESTROY_WHEN_AXES,
+} from "../server/src/types/effectDefTrigger"
+import type { ReviveOnDestroyScope } from "../server/src/types/effectDefTrigger"
 import { checkPayGates } from "./payGateCheck"
 
 const VALID_ACTIONS = new Set(Object.keys(ACTION_HANDLERS))
@@ -882,6 +898,184 @@ function checkKeywordGrantForms(c: CardData, add: (cardId: string, message: stri
     walkTimed(effects)
 }
 
+// kind:"keyword"／kind:"keywordGrant"／期間つき付与（timedContent type:"keyword"）の
+// キーワード専用軸の検査（#1268 項目8）。対象外キーワードに専用軸を書くと読み手が読まず、
+// 制限が無言で消える／必須軸の書き忘れで一度も発揮しない。許可表は型ファイル側
+// （types/keyword.ts）が実体で、ここは突き合わせだけを行う
+function checkKeywordEntryAxes(c: CardData, add: (cardId: string, message: string) => void): void {
+    const checkAxes = (
+        where: string,
+        keyword: string,
+        obj: Record<string, unknown>,
+        common: readonly string[],
+        spec: KeywordEntryAxes | undefined,
+        tableHasKeyword: boolean,
+    ): void => {
+        if (!tableHasKeyword) {
+            add(c.cardId, `${where} の keyword:"${keyword}" は専用軸の許可表（types/keyword.ts）に無い。実挙動の読み手を用意して表へ追加すること`)
+            return
+        }
+        const allowed = new Set([...common, ...(spec?.axes ?? []), "id", "kind", "keyword", "levels", "type"])
+        for (const key of Object.keys(obj)) {
+            if (!allowed.has(key)) {
+                add(c.cardId, `${where} の ${key} は keyword:"${keyword}" には書けない軸（読み手が読まず無言で無視される）`)
+            }
+        }
+        for (const axis of spec?.required ?? []) {
+            if (!(axis in obj)) add(c.cardId, `${where} は keyword:"${keyword}" に必須の ${axis} が無い（発揮しない）`)
+        }
+        for (const axis of spec?.requiredUnlessOutsideFieldOnly ?? []) {
+            if (!(axis in obj) && obj.outsideFieldOnly !== true) {
+                add(c.cardId, `${where} は keyword:"${keyword}" に必須の ${axis} が無い（outsideFieldOnly の宣言でない限り発揮しない）`)
+            }
+        }
+        for (const group of spec?.exactlyOneOf ?? []) {
+            const present = group.filter((axis) => axis in obj)
+            if (present.length !== 1) {
+                add(c.cardId, `${where} は keyword:"${keyword}" で ${group.join(" / ")} のちょうど1つを書くこと（現在: ${present.length === 0 ? "なし" : present.join(" + ")}）`)
+            }
+        }
+        for (const [axis, needs] of Object.entries(spec?.requires ?? {})) {
+            if (axis in obj && !(needs in obj)) {
+                add(c.cardId, `${where} の ${axis} は ${needs} と併用しないと読まれない（死に軸）`)
+            }
+        }
+        if (spec?.colorsFromValues && typeof obj.colorsFrom === "string" && !spec.colorsFromValues.includes(obj.colorsFrom)) {
+            add(c.cardId, `${where} の colorsFrom:"${obj.colorsFrom}" は keyword:"${keyword}" では読まれない（書けるのは ${spec.colorsFromValues.join(" / ")} のみ）`)
+        }
+    }
+    const walk = (node: unknown): void => {
+        if (Array.isArray(node)) {
+            node.forEach(walk)
+            return
+        }
+        if (node === null || typeof node !== "object") return
+        const obj = node as Record<string, unknown>
+        if (obj.kind === "keyword" && typeof obj.keyword === "string") {
+            const spec = KEYWORD_ENTRY_AXES[obj.keyword as keyof typeof KEYWORD_ENTRY_AXES]
+            checkAxes(`${String(obj.id ?? "keyword")}（kind:"keyword"）`, obj.keyword, obj, KEYWORD_ENTRY_COMMON_AXES, spec, spec !== undefined)
+        }
+        if (obj.kind === "keywordGrant" && typeof obj.keyword === "string") {
+            // 付与の形（ラベルだけで効くか）は KEYWORD_GRANT_FORMS の検査が見る。ここは軸だけ
+            const spec = KEYWORD_GRANT_AXES[obj.keyword as keyof typeof KEYWORD_GRANT_AXES]
+            checkAxes(`${String(obj.id ?? "keywordGrant")}（kind:"keywordGrant"）`, obj.keyword, obj, KEYWORD_GRANT_COMMON_AXES, spec, true)
+        }
+        if (obj.type === "keyword" && typeof obj.keyword === "string") {
+            const spec = TIMED_KEYWORD_AXES[obj.keyword as keyof typeof TIMED_KEYWORD_AXES]
+            checkAxes(`期間つき付与（type:"keyword"）`, obj.keyword, obj, [], spec, true)
+        }
+        Object.values(obj).forEach(walk)
+    }
+    walk(c.effects)
+}
+
+// kind:"reviveOnDestroy" の scope×軸の検査（#1268 項目10）。読み手（logic/revive.ts）は
+// scope ごとに経路が分かれ、対象外 scope の軸は制限が無言で消えて発火する（fail-open）か
+// 無視される。許可表は型ファイル側（types/effectDefTrigger.ts）が実体
+function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: string) => void): void {
+    const walk = (node: unknown): void => {
+        if (Array.isArray(node)) {
+            node.forEach(walk)
+            return
+        }
+        if (node === null || typeof node !== "object") return
+        const obj = node as Record<string, unknown>
+        if (obj.kind === "reviveOnDestroy") {
+            const where = String(obj.id ?? "reviveOnDestroy")
+            const scope = obj.scope as ReviveOnDestroyScope
+            const scopeAxes = REVIVE_ON_DESTROY_SCOPE_AXES[scope]
+            if (scopeAxes === undefined) {
+                add(c.cardId, `${where} の scope:"${String(obj.scope)}" は未知の scope（読み手の経路が無い）`)
+            } else {
+                const allowed = new Set([...scopeAxes, "id", "kind", "levels", "scope", "when", "cost", "revived"])
+                for (const key of Object.keys(obj)) {
+                    if (!allowed.has(key)) {
+                        add(c.cardId, `${where} の ${key} は scope:"${scope}" には書けない軸（読み手が読まず、制限が無言で消える／無視される）`)
+                    }
+                }
+                // グループ復活の3形は併用しない（読み手は先に当たった形で解決する）
+                const groupForms = ["perDestroyed", "pickMany", "reviveGroupAll"].filter((axis) => axis in obj)
+                if (groupForms.length > 1) {
+                    add(c.cardId, `${where} は ${groupForms.join(" + ")} を併用できない（同時破壊の扱いは1形だけ）`)
+                }
+                if ("returnOnly" in obj && !("alsoOnReturn" in obj)) {
+                    add(c.cardId, `${where} の returnOnly は alsoOnReturn と併用しないと読まれない（死に軸）`)
+                }
+                if ("returnOnly" in obj && ("cost" in obj || "optional" in obj)) {
+                    add(c.cardId, `${where} の returnOnly は cost・optional と併用できない（戻る経路では読まれない）`)
+                }
+                if ("onVanishByOpponent" in obj) {
+                    const when = (obj.when ?? {}) as Record<string, unknown>
+                    if (Object.keys(when).length > 0) {
+                        add(c.cardId, `${where} の onVanishByOpponent は when を使わない（消滅の条件は相手の効果であることだけ）`)
+                    }
+                }
+                // when の軸
+                const when = (obj.when ?? {}) as Record<string, unknown>
+                for (const key of Object.keys(when)) {
+                    if (!(REVIVE_ON_DESTROY_WHEN_AXES as readonly string[]).includes(key)) {
+                        add(c.cardId, `${where} の when.${key} は未知の軸（条件が無言で消える）`)
+                    }
+                }
+                if ("opponentEffectSourceTypes" in when && !when.byOpponentEffect) {
+                    add(c.cardId, `${where} の when.opponentEffectSourceTypes は byOpponentEffect と併用しないと読まれない（死に軸）`)
+                }
+                // revived の軸
+                const revived = (obj.revived ?? {}) as Record<string, unknown>
+                for (const key of Object.keys(revived)) {
+                    if (!(REVIVE_ON_DESTROY_REVIVED_AXES as readonly string[]).includes(key)) {
+                        add(c.cardId, `${where} の revived.${key} は未知の軸（無言で無視される）`)
+                    }
+                }
+                if ("braveStay" in revived && !("toHand" in revived) && !("handOrDeckTop" in revived)) {
+                    add(c.cardId, `${where} の revived.braveStay は toHand / handOrDeckTop と併用しないと読まれない（死に軸）`)
+                }
+                // cost の軸・併用
+                const cost = (obj.cost ?? {}) as Record<string, unknown>
+                const costKeys = Object.keys(cost)
+                for (const key of costKeys) {
+                    if (!(REVIVE_ON_DESTROY_COST_AXES as readonly string[]).includes(key) && !(key in REVIVE_ON_DESTROY_COST_MODIFIERS)) {
+                        add(c.cardId, `${where} の cost.${key} は未知の軸（コストが無言で消える）`)
+                    }
+                }
+                for (const [axis, needs] of Object.entries(REVIVE_ON_DESTROY_COST_MODIFIERS)) {
+                    if (axis in cost && !(needs in cost)) {
+                        add(c.cardId, `${where} の cost.${axis} は cost.${needs} と併用しないと読まれない（死に軸）`)
+                    }
+                }
+                if ("pickMany" in obj && "alsoFromTegamoto" in cost) {
+                    add(c.cardId, `${where} は pickMany と cost.alsoFromTegamoto を併用できない`)
+                }
+                if ("exhaustOwnFamilyOne" in cost && "exhaustOwnSameFamilyOne" in cost) {
+                    add(c.cardId, `${where} は cost.exhaustOwnFamilyOne と cost.exhaustOwnSameFamilyOne を併用できない（後者は無言で無視される）`)
+                }
+                // 本軸は最大1つ（exhaustOwn* の3表記は同じスロット）。applyCost は先頭の1つだけ払う
+                const mainAxes = costKeys.filter((key) => (REVIVE_ON_DESTROY_COST_AXES as readonly string[]).includes(key))
+                const slots = new Set(mainAxes.map((key) => (key.startsWith("exhaustOwn") ? "exhaustOwn*" : key)))
+                if (slots.size > 1) {
+                    add(c.cardId, `${where} の cost は本軸を1つだけ書くこと（現在: ${mainAxes.join(" + ")}。2つ目以降は払われない）`)
+                }
+                if (scope === "opponentAll" && costKeys.length > 0) {
+                    add(c.cardId, `${where} は scope:"opponentAll" に cost を書けない（支払者が破壊された側になってしまう）`)
+                }
+                if (scope === "ownNexus") {
+                    if (Object.keys(when).length > 0) {
+                        add(c.cardId, `${where} は scope:"ownNexus" に when を書けない（固定実装で読まれない）`)
+                    }
+                    if (!(costKeys.length === 1 && costKeys[0] === "exhaustSelf")) {
+                        add(c.cardId, `${where} は scope:"ownNexus" の cost が exhaustSelf のみでなければならない（発生源の疲労だけが読まれる）`)
+                    }
+                    if (!(Object.keys(revived).length === 1 && revived.rested === true)) {
+                        add(c.cardId, `${where} は scope:"ownNexus" の revived が {rested:true} のみでなければならない（固定実装で疲労状態で残る）`)
+                    }
+                }
+            }
+        }
+        Object.values(obj).forEach(walk)
+    }
+    walk(c.effects)
+}
+
 // ---- 「書けないものが書けてしまう」軸の検査（burst event の #1262 の横展開）----
 // 型は絞れているのに JSON が型検査の外で、誤記が無言で不発になる軸を、
 // 型側の宣言を正として突き合わせる。許可集合をここに手写しすると型の追加に追随できないため、
@@ -1394,6 +1588,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         checkInnerDiscriminators(c, add)
         checkKeywordLabels(c, add)
         checkKeywordHeadings(c, add)
+        checkKeywordEntryAxes(c, add)
+        checkReviveOnDestroyAxes(c, add)
 
         // --- TargetFilter（旧フィールド残存・未知の軸・無視される軸）の検査 ---
         checkTargetFilters(id, actions, add)
