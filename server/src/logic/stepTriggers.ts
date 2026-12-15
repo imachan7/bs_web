@@ -377,6 +377,9 @@ export function fireStepTriggers(
                     // 26系「【Fチェンジ】で召喚されているか」など（step軸。triggeredの条件判定と同じ。発生源自身の召喚経路と突合）
                     if (inst.summonedBy !== effect.condition.summonedBy) continue
                 }
+                if (effect.condition && typeof effect.condition === "object" && "ownFieldOnlyColor" in effect.condition) {
+                    if (!ownFieldOnlyColor(state, pid, effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly === true)) continue
+                }
                 if (effect.uniqueByName === true) {
                     const key = `${pid}|${card.name}|${effect.id}`
                     if (noStackSeen.has(key)) continue
