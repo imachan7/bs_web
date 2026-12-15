@@ -2367,6 +2367,7 @@
         padding: 6px 14px;
         font-size: 12.5px;
         font-weight: 700;
+        white-space: nowrap;
         background: var(--t-surface, #252e28);
         border: 1px solid var(--t-border-strong, #738377);
         border-radius: 2px;
@@ -6048,9 +6049,22 @@
     }
     .dp-head {
         padding: 10px 12px;
+        flex-wrap: wrap;
     }
     .dp-title {
         font-size: 15px;
+    }
+    /* 候補選択モード（すべて選択／すべて解除／閉じるの3ボタン）はタイトルと横並びだと
+       ボタンが潰れて縦長になるので、タイトルを1行目・ボタンを2行目に回す（#1290） */
+    .dp-head:has(.dp-btn) .dp-title {
+        flex: 1 1 100%;
+    }
+    .dp-head:has(.dp-btn) .dp-head-actions {
+        width: 100%;
+    }
+    .dp-head:has(.dp-btn) .dp-head-actions button {
+        flex: 1;
+        padding: 8px 6px;
     }
     .dp-tools {
         padding: 8px 12px;
