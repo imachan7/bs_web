@@ -5,7 +5,7 @@ import { COLOR_LABELS } from "../../../data/constants"
 import { cardImageSrcset, cardImageUrl } from "../cardArt"
 import { CUSTOM_DECK_PREFIX, deckRecipes, loadSavedDecks, showStarterDecks } from "./lobby"
 import { getDeckCover, parseStarterLabel, setDeckCover, summarizeDeck, SYMBOL_IMG, type DeckVisualSummary } from "./deckVisuals"
-import { deckEraIndex, eraLabel, eraRangeOptions, groupByEra, parseEraRange, pickRandomDeck } from "../deckEra"
+import { deckEraIndex, decksInEraRange, eraRangeOptions, groupByEra, parseEraRange, pickRandomDeck } from "../deckEra"
 
 type TargetSelectId = "deck-select" | "ai-opp-deck-select"
 type PickerTab = "all" | "custom" | "starter"
@@ -124,12 +124,6 @@ function createDeckCaseCover(entry: DeckEntry): HTMLDivElement {
     code.textContent = entry.code
     topRow.appendChild(code)
 
-    const era = document.createElement("span")
-    era.className = "deck-case-era"
-    era.textContent = eraLabel(entry.eraIndex)
-    era.title = "環境区分（入っているカードのうち最も新しい編）"
-    topRow.appendChild(era)
-
     const count = document.createElement("span")
     count.className = `deck-case-count${summary.valid ? "" : " invalid"}`
     count.textContent = summary.valid ? `${summary.total}枚` : `${summary.total}枚（不足）`
@@ -222,7 +216,9 @@ function renderSelectedPreview(): void {
     host.appendChild(card)
 }
 
-// AI対戦欄の相手デッキ選択プレビューボタンを更新
+// AI対戦欄の相手デッキ選択プレビューボタンを更新。
+// 名前を先頭に置いて折り返し表示し、前置き（マイデッキ／商品番号）で名前が切れないようにする（#1281）。
+// 編バッジは出さない（編は棚の見出しとランダム対戦の範囲で使う）
 function renderAiDeckTrigger(): void {
     const btn = document.getElementById("ai-deck-visual-btn")
     const select = document.getElementById("ai-opp-deck-select") as HTMLSelectElement | null
@@ -234,22 +230,20 @@ function renderAiDeckTrigger(): void {
         btn.textContent = "AIのデッキを選ぶ"
         return
     }
+    btn.title = `${current.title}（${current.code}）`
     const dot = document.createElement("span")
     dot.className = "ai-deck-dot"
     dot.style.background = `var(--c-${current.summary.primaryColor})`
-    const code = document.createElement("span")
-    code.className = "ai-deck-code"
-    code.textContent = current.code
-    const era = document.createElement("span")
-    era.className = "ai-deck-era"
-    era.textContent = eraLabel(current.eraIndex)
     const name = document.createElement("span")
     name.className = "ai-deck-name"
     name.textContent = current.title
+    const code = document.createElement("span")
+    code.className = "ai-deck-code"
+    code.textContent = current.code
     const arrow = document.createElement("span")
     arrow.className = "ai-deck-arrow"
     arrow.textContent = "▾"
-    btn.append(dot, code, era, name, arrow)
+    btn.append(dot, name, code, arrow)
 }
 
 function ensureModal(): HTMLDivElement {
@@ -587,13 +581,12 @@ export function installLobbyDeckShowcase(): void {
     refreshLobbyDeckShowcase()
 }
 
-// AI対戦欄のランダム選択。範囲（全区分／〜○○編／○○編のみ）を選んで押すと、
-// 使用可能なデッキ（オリジナル40枚以上＋スタート）から1件選んで既存の change 経路で反映する
+// AI対戦欄の「ランダム対戦する」（#1281）。範囲（全区分／〜○○編／○○編のみ）を選んで押すと、
+// その場で使用可能なデッキ（オリジナル40枚以上＋スタート）から抽選して対戦開始する。
+// 押すまでデッキは決まっていないので、開始まで何のデッキか分からない
 function installAiDeckRandom(): void {
     const rangeSelect = document.getElementById("ai-deck-random-range") as HTMLSelectElement | null
-    const randomBtn = document.getElementById("ai-deck-random-btn") as HTMLButtonElement | null
-    const note = document.getElementById("ai-deck-random-note")
-    if (!rangeSelect || !randomBtn || rangeSelect.dataset.installed) return
+    if (!rangeSelect || rangeSelect.dataset.installed) return
     rangeSelect.dataset.installed = "1"
     for (const opt of eraRangeOptions()) {
         const o = document.createElement("option")
@@ -601,16 +594,26 @@ function installAiDeckRandom(): void {
         o.textContent = opt.label
         rangeSelect.appendChild(o)
     }
-    randomBtn.addEventListener("click", () => {
-        const select = document.getElementById("ai-opp-deck-select") as HTMLSelectElement | null
-        if (!select) return
-        const candidates = collectEntries("ai-opp-deck-select").filter((e) => e.summary.valid)
-        const picked = pickRandomDeck(candidates, parseEraRange(rangeSelect.value), select.value)
-        if (!picked) {
-            if (note) note.textContent = "この範囲に選べるデッキがありません"
-            return
-        }
+    rangeSelect.addEventListener("change", () => {
+        const note = document.getElementById("ai-deck-random-note")
         if (note) note.textContent = ""
-        selectDeckValue("ai-opp-deck-select", picked.value)
     })
+}
+
+// 「ランダム対戦する」を押したときに呼ぶ。範囲内から抽選したデッキ値を返す。
+// 候補が無ければ開始せず、欄の下に分かる表示を出して null を返す（セレクト・保存値は書き換えない）
+export function pickRandomAiDeckValue(): string | null {
+    const rangeSelect = document.getElementById("ai-deck-random-range") as HTMLSelectElement | null
+    const note = document.getElementById("ai-deck-random-note")
+    const candidates = decksInEraRange(
+        collectEntries("ai-opp-deck-select").filter((e) => e.summary.valid),
+        parseEraRange(rangeSelect?.value ?? "all"),
+    )
+    const picked = pickRandomDeck(candidates, { kind: "all" }, "")
+    if (!picked) {
+        if (note) note.textContent = "この範囲に選べるデッキがありません"
+        return null
+    }
+    if (note) note.textContent = ""
+    return picked.value
 }

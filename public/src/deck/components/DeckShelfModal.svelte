@@ -7,7 +7,7 @@
     import { recipes } from "../state/recipes.svelte"
     import { coverEpoch, deckCoverOf, deleteSaved, duplicateSaved, loadSaved, renameSaved, saved, updateDeckCover, type SavedDeck } from "../state/savedDecks.svelte"
     import { parseStarterLabel, summarizeDeck, SYMBOL_IMG, type DeckVisualSummary } from "../../ui/deckVisuals"
-    import { deckEraIndex, eraLabel, groupByEra } from "../../deckEra"
+    import { deckEraIndex, groupByEra } from "../../deckEra"
 
     let { open = false, initialTab = "starter", onclose }: { open: boolean; initialTab?: "custom" | "starter"; onclose: () => void } = $props()
 
@@ -194,7 +194,6 @@
                                                 {/if}
                                                 <div class="deck-case-top">
                                                     <span class="deck-case-code custom">マイデッキ</span>
-                                                    <span class="deck-case-era" title="環境区分（入っているカードのうち最も新しい編）">{eraLabel(eraIndex)}</span>
                                                     <span class="deck-case-count" class:invalid={!summary.valid}>
                                                         {summary.valid ? `${summary.total}枚` : `${summary.total}枚（不足）`}
                                                     </span>
@@ -254,7 +253,6 @@
                                                 {/if}
                                                 <div class="deck-case-top">
                                                     <span class="deck-case-code starter">{code}</span>
-                                                    <span class="deck-case-era" title="環境区分（入っているカードのうち最も新しい編）">{eraLabel(eraIndex)}</span>
                                                     <span class="deck-case-count">{summary.total}枚</span>
                                                 </div>
                                                 <div class="deck-case-symbols">

@@ -2344,6 +2344,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `parseEraRange`（fn）
 - `eraRangeOptions`（fn）：範囲セレクトの選択肢（値と表示名）。「その他」と「烈火伝編より後」は全区分にだけ含まれる
 - `eraInRange`（fn）
+- `decksInEraRange`（fn）：範囲内の候補だけに絞る（「ランダム対戦する」の抽選で使う。#1281）
 - `pickRandomDeck`（fn）：範囲内の候補から1件選ぶ。候補が2件以上あれば現在のデッキを避ける。候補0件は null
 
 ## public/src/effectText.ts
@@ -2443,6 +2444,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `openDeckPicker`（fn）
 - `refreshLobbyDeckShowcase`（fn）
 - `installLobbyDeckShowcase`（fn）
+- `pickRandomAiDeckValue`（fn）：「ランダム対戦する」を押したときに呼ぶ。範囲内から抽選したデッキ値を返す。
 
 ## public/src/ui/deckVisuals.ts
 

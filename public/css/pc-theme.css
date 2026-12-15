@@ -2249,6 +2249,7 @@
         font-weight: 700;
         color: var(--t-text);
         line-height: 1.35;
+        overflow-wrap: anywhere;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .deck-showcase-meta {
         font-size: 11.5px;
@@ -2304,10 +2305,9 @@
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .ai-deck-name {
         flex: 1;
         min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        font-weight: 600;
+        overflow-wrap: anywhere;
+        line-height: 1.35;
+        font-weight: 700;
     }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .ai-deck-arrow {
         color: var(--t-muted);
@@ -6726,7 +6726,7 @@
     }
 }
 
-/* ---- 環境区分（編）バッジ・見出し・AIランダム選択（#1277） ---- */
+/* ---- 環境区分（編）の見出し・AIランダム対戦（#1277・#1281） ---- */
 @media all {
     .dp-era-heading {
         margin: 18px 0 10px;
@@ -6739,32 +6739,34 @@
         background: var(--t-panel, #1d2420);
     }
     .dp-era-heading:first-child { margin-top: 0; }
-    .deck-case-era {
-        padding: 2px 7px;
-        font-size: 10.5px;
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        border-radius: 2px;
-        background: rgba(12, 16, 13, 0.86);
-        border: 1px solid rgba(244, 239, 228, 0.45);
-        color: #F4EFE4;
-        white-space: nowrap;
-    }
     .deck-case-top { flex-wrap: wrap; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .ai-deck-era {
-        font-size: 10.5px;
-        font-weight: 700;
-        padding: 1px 5px;
-        border: 1px solid var(--t-border-strong);
-        background: var(--t-panel);
-        color: var(--t-text);
-        flex-shrink: 0;
-        white-space: nowrap;
-    }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .ai-deck-random select {
         background: var(--t-outer);
         border: 1.5px solid var(--t-border-strong);
         border-radius: 2px;
         color: var(--t-text);
     }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .ai-deck-field select {
+        background: var(--t-outer);
+        border: 1.5px solid var(--t-border-strong);
+        border-radius: 2px;
+        color: var(--t-text);
+    }
+}
+
+/* PCでは「AIと対戦」欄の下の空きを使い、デッキ名と開始ボタン2つをゆったり置く（#1281） */
+@media (min-width: 900px) {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode-ai { gap: 10px; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode-ai #ai-deck-visual-btn {
+        min-height: 58px;
+        padding: 12px 14px;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode-ai .ai-deck-name { font-size: 15px; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode-ai #start-ai-btn,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode-ai #ai-random-start-btn {
+        padding: 12px 14px;
+        font-size: 14px;
+        font-weight: 700;
+    }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mode-ai .ai-deck-random select { padding: 11px 10px; }
 }
