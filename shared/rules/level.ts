@@ -20,7 +20,7 @@ import type { CardPick } from "../../server/src/types/effectAction"
 import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
 import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
-import { grantedColorsOf, instanceSymbolColors, instanceSymbolCount } from "./symbols"
+import { effectiveColorOverride, grantedColorsOf, instanceSymbolColors, instanceSymbolCount } from "./symbols"
 import { LABELED_KEYWORDS, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { selfHasSoulCore } from "./soulCore"
@@ -554,6 +554,8 @@ export function cardMatchesSummonPick(c: CardData, pick: CardPick): boolean {
 //    付与色も含めて常に無色（false）を返す
 export function instHasColor(inst: CardInstance, color: Color): boolean {
     if (inst.colorless) return false
+    const ov = effectiveColorOverride(inst)
+    if (ov !== undefined) return ov.includes(color)
     if (cardHasColor(card(inst.cardId), color)) return true
     if (inst.timedColors.includes(color)) return true
     if (grantedColorsOf(inst).includes(color)) return true
@@ -566,6 +568,8 @@ export function instHasColor(inst: CardInstance, color: Color): boolean {
 // colorless が立っている間は常に空配列（instHasColorと同じ扱い）
 export function instColors(inst: CardInstance): Color[] {
     if (inst.colorless) return []
+    const ov = effectiveColorOverride(inst)
+    if (ov !== undefined) return [...ov]
     const colors = new Set<Color>(card(inst.cardId).colors)
     for (const c of grantedColorsOf(inst)) colors.add(c)
     // 合体しているブレイヴの色が加わり、合体スピリットは**混色扱い**になる

@@ -97,6 +97,7 @@ export interface CardInstance {
     namesAsContinuous?: string[] // 継続的な「カード名に〜が入っているものとして扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（BS02アルカナプリンス・オベロ／BS03アルカナプリンセス・アン）
     ultimateSymbolAsContinuous?: Color[] // 究極シンボルを色のシンボルとしても数える（ultimateSymbolAs）。colorsAsContinuous と違い極のシンボルにだけ効く
     colorsAsContinuous?: Color[] // 継続的な「〜の色としても扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（百面相のフラットフェイス／妖精ティングリー）
+    colorOverrideContinuous?: Color[] // 継続的な「色とシンボルは◯として扱う」置き換え（colorAs replace:true）。元の色・シンボルを置き換える（BS34-036）
     teamsAsContinuous?: string[] // 継続的な「チーム：◯◯としても扱う」上書き。refreshLevelAsOverridesが毎回再計算する（grantTeams。BS28-038）
     symbolsForSummonReduction?: { symbols: Color[]; pick?: CardPick } // 「召喚の軽減計算のあいだだけ」置き換わるシンボル（kind:"symbolFix" の summonReductionOnly。countSymbols が forSummon のときだけ読む。BS11-039 天使ティアエル）。pick があるときは召喚中のカードが pick に合うときだけ固定し（BS30-068-1）、pick が無いときは従来どおりスピリットカードの召喚でのみ読む
     symbolsOverrideContinuous?: Color[] // 継続的な「シンボルを◯個に固定する」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（kind:"symbolFix"）。instanceSymbolCount / countSymbols が、カード静的なsymbolの代わりにこちらを見る（BS08海底に眠りし古代都市）

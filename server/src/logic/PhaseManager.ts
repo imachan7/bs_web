@@ -437,10 +437,18 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         endStepScoped(state)
         if (state.winner) return
 
+        // アタックステップ終了後の効果（extraStepAfterAttackStep 等）より先にアタックステップを終え、
+        // アタックステップ限定の効果（BS34-036 等）を無効にする（Q5681）
+        const fromAttack = state.phase === "attack"
+        if (fromAttack) {
+            state.phase = "end"
+            refreshLevelAsOverrides(state)
+        }
+
         // GX08：アタックステップ終了後に、コア〜メインを順に行い、メインの後にもう1回アタックステップを行う。
         // 追加のメインは通常のメイン（runExtraStep と違い extraMainStep を立てないので、アタックステップへ進める）。
         // 戻ってきた2回目のアタックステップの後は予約が無いので、そのままエンドステップへ進む
-        if (state.phase === "attack" && state.extraTurnStepsPending === true) {
+        if (fromAttack && state.extraTurnStepsPending === true) {
             delete state.extraTurnStepsPending
             state.endAttackStepAfterBattle = false
             delete state.endAttackStepCondCheck
@@ -452,7 +460,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         // BS15-X04 Lv2・BS34-032 Lv2：アタックステップ終了後・エンドステップの前に、ステップを1つ行う（断れない）。
         // phase が attack＝アタックステップを経由したときだけ（行った後に戻ってきたときは draw/refresh/main）。
         // 既定はターン1回（extraStepAfterAttackUsed を共有）、noTurnLimit 指定時は追加アタックステップ後にも再判定する
-        if (state.phase === "attack") {
+        if (fromAttack) {
             const found = extraStepSource(state)
             if (found) {
                 noteCoverage(found.effect, "extraStepAfterAttackStep")
