@@ -1,5 +1,5 @@
 // smoke パート1498（BSC20_24 u39：return の chooserIsTarget＋optionalByTarget、borrowOpponentAttackEffect）
-import { assert, createGame, createInstance, effectiveBp, getCard, handleAction, refreshLevelAsOverrides, runTurnStart } from "./helpers"
+import { assert, createGame, createInstance, effectiveBp, getCard, handleAction, refreshLevelAsOverrides, runTurnStart, takeLifeAndResolve } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 
 const ZERO = "BSC24-030" // ダークロプスゼロ
@@ -142,11 +142,8 @@ console.log("=== BSC24-035-1: 相手アタックでライフが減ったとき�
     s.turnPlayer = "p2"
     s.phase = "attack"
     handleAction(s, "p2", { type: "attack", instanceId: attacker.instanceId })
-    answer(s)
-    handleAction(s, "p1", { type: "pass" })
-    handleAction(s, "p2", { type: "pass" })
-    // ブロックせずライフで受ける
-    handleAction(s, "p1", { type: "pass" })
+    // ブロックせずライフで受ける（フラッシュ終了→ブロック宣言なし→ライフ減少まで進める）
+    assert(takeLifeAndResolve(s, "p1") === null, "ライフで受ける")
     answer(s)
     assert(s.players.p1.field.spirits.some((x) => x.cardId === "BSC24-035"), "ライフ減少で手札のミクラスを無償召喚できる")
 }
