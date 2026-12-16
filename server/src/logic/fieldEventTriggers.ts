@@ -544,10 +544,17 @@ export function fireFieldEventTriggers(
             }
             if (effect.killerIsSelf) {
                 if (selfOverride === undefined || isVanishWaiting(selfOverride.inst)) continue
-                if (eventInfo?.killerPid !== pid || eventInfo.killerInstanceId === undefined) continue
                 const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
                 const ownKillerIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
-                if (!ownKillerIds.has(eventInfo.killerInstanceId)) continue
+                if (event === "ownSpiritDestroyed") {
+                    // 自分のスピリットを自分の効果で破壊した場合（BSC24-010-2）。破壊の発生源個体は
+                    // eventInfo.sourceInstanceId で渡る。バトルによる破壊は除く
+                    if (eventInfo?.byBattle || eventInfo?.sourceInstanceId === undefined) continue
+                    if (!ownKillerIds.has(eventInfo.sourceInstanceId)) continue
+                } else {
+                    if (eventInfo?.killerPid !== pid || eventInfo.killerInstanceId === undefined) continue
+                    if (!ownKillerIds.has(eventInfo.killerInstanceId)) continue
+                }
             }
             if (effect.vanishedBy === "ownerAction" && eventInfo?.ownerAction !== true) continue
             if (effect.vanishedBy === "awaken" && eventInfo?.byAwaken !== true) continue

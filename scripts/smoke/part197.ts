@@ -500,7 +500,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 : undefined
             const causeInfo2 = { ...(myUnitInfo ? { ...causeInfo1, ...myUnitInfo } : causeInfo1), ...(keywordInfo ?? {}), ...(burstInfo ?? {}), ...(destroyedByOwnEffectInfo ?? {}) }
             // killerFilter（opponentSpiritDestroyed で破壊した自分の個体を絞る。BS31-085-2）は条件に合う自分の個体を置いて渡す
-            let killerInfo: { killerPid: PlayerId; killerInstanceId: string } | undefined
+            let killerInfo: { killerPid: PlayerId; killerInstanceId: string; sourceInstanceId?: string } | undefined
             if (entry["killerFilter"] !== undefined) {
                 const kf = entry["killerFilter"] as Record<string, unknown>
                 const kCol = kf["color"] as string | undefined
@@ -514,7 +514,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 }
             }
             if (entry["killerIsSelf"] === true && sourceInst) {
-                killerInfo = { killerPid: "p1", killerInstanceId: sourceInst.instanceId }
+                // ownSpiritDestroyed 側は破壊の発生源個体（sourceInstanceId）で突合する（BSC24-010-2）
+                killerInfo = { killerPid: "p1", killerInstanceId: sourceInst.instanceId, sourceInstanceId: sourceInst.instanceId }
             }
             const paidSoulInfo = JSON.stringify(entry["action"] ?? {}).includes('"paidWithSoulCore":true') ? { paidWithSoulCore: true } : undefined
             // firstSummonOfTurn（そのターンの最初の召喚のときだけ。BS31-091-1）は、その引数を立てて発火する
