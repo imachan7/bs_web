@@ -5,6 +5,7 @@
 import { effectiveCost, exSymbolsOfTrashCard, exTrashReductionCandidateIndices, soulCorePaymentError} from "../../../shared/cost"
 import { noteCoverage} from "../../../shared/coverage"
 import { placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, zoneSpiritEffectsDisabled} from "../../../shared/rules"
+import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
 import { entryActive} from "../../../shared/rules/effectStop"
 import { summonVoidToll} from "../../../shared/rules/summonToll"
 import type { CardData, Color, EffectDef, GameState, PaySource, PlayerId} from "../type"
@@ -22,6 +23,7 @@ import { payVoidToll} from "./summonSurcharge"
 import { takeFromTrash} from "./zones/trash"
 
 type TrashSummonGrant = Extract<EffectDef, { kind: "trashSummonGrant"}>
+type FlashSummonFromTrash = Extract<EffectDef, { kind: "flashSummonFromTrash"}>
 
 export interface TrashSummonOptions {
     level?: number | undefined
@@ -51,6 +53,36 @@ function grantFor(state: GameState, pid: PlayerId, cardId: string): TrashSummonG
     return null
 }
 
+// トラッシュにあるこのカード自身が持つフラッシュ召喚許可（N1：BSC20-006-1。無ければ null）
+function selfFlashGrantFor(state: GameState, pid: PlayerId, cardId: string): FlashSummonFromTrash | null {
+    if (trashCardEffectsDisabled(state, cardId)) return null
+    for (const effect of getCard(cardId).effects) {
+        if (effect.kind !== "flashSummonFromTrash") continue
+        if (state.phase !== effect.phaseTurn.phase) continue
+        if (effect.phaseTurn.turn === "own" && state.turnPlayer !== pid) continue
+        if (effect.phaseTurn.turn === "opponent" && state.turnPlayer === pid) continue
+        return effect
+    }
+    return null
+}
+
+// いまのタイミングと盤面で有効なトラッシュ召喚許可（メインの trashSummonGrant かフラッシュの flashSummonFromTrash）
+function activeTrashSummonPermit(
+    state: GameState,
+    pid: PlayerId,
+    cardId: string,
+): { kind: "trashSummonGrant"; effect: TrashSummonGrant } | { kind: "flashSummonFromTrash"; effect: FlashSummonFromTrash } | null {
+    if (checkMainTiming(state, pid) === null) {
+        const grant = grantFor(state, pid, cardId)
+        if (grant !== null) return { kind: "trashSummonGrant", effect: grant }
+    }
+    if (state.isFlashTiming && (!state.battle || state.priorityPlayer === pid)) {
+        const selfGrant = selfFlashGrantFor(state, pid, cardId)
+        if (selfGrant !== null) return { kind: "flashSummonFromTrash", effect: selfGrant }
+    }
+    return null
+}
+
 // 《継召》の除外軽減シンボル（召喚するカード自身は候補から外す。トラッシュにいるため）
 function exReductionSymbolsOf(state: GameState, pid: PlayerId, card: CardData, trashIndex: number, indices: number[] | undefined): Color[] | string {
     if (!indices || indices.length === 0) return []
@@ -70,13 +102,21 @@ function trashSummonCost(state: GameState, pid: PlayerId, card: CardData, exSymb
 }
 
 export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex: number, opts: TrashSummonOptions = {}): string | null {
-    const timing = checkMainTiming(state, pid)
-    if (timing) return timing
     const player = state.players[pid]
     const cardId = player.trashCards[trashIndex]
     if (cardId === undefined) return "トラッシュにカードがありません"
     const card = getCard(cardId)
-    if (grantFor(state, pid, cardId) === null) return "このカードはトラッシュから召喚できません"
+    const permit = activeTrashSummonPermit(state, pid, cardId)
+    if (permit === null) {
+        if (card.effects.some((e) => e.kind === "flashSummonFromTrash")) {
+            if (!state.isFlashTiming) return "フラッシュタイミングではありません"
+            if (state.battle && pid !== state.priorityPlayer) return "現在フラッシュの優先権がありません"
+            return "このカードはトラッシュから召喚できません"
+        }
+        const timing = checkMainTiming(state, pid)
+        if (timing) return timing
+        return "このカードはトラッシュから召喚できません"
+    }
     // 召喚条件・召喚禁止は通常召喚として見る
     const denial = summonDenial(state, { pid, cardId, from: "trash", cause: "normal", paid: true})
     if (denial) return denial
@@ -171,7 +211,7 @@ export function trashSummonableIndices(state: GameState, pid: PlayerId): number[
     if (state.winner || state.pendingChoice) return []
     const result: number[] = []
     state.players[pid].trashCards.forEach((cardId, i) => {
-            if (grantFor(state, pid, cardId) === null) return
+            if (activeTrashSummonPermit(state, pid, cardId) === null) return
             if (trashSummonPayment(state, pid, i) !== null) result.push(i)
         })
     return result
@@ -183,8 +223,8 @@ export function doTrashSummon(state: GameState, pid: PlayerId, trashIndex: numbe
     const player = state.players[pid]
     const cardId = player.trashCards[trashIndex]!
     const card = getCard(cardId)
-    const grant = grantFor(state, pid, cardId)
-    if (grant) noteCoverage(grant, "trashSummonGrant")
+    const permit = activeTrashSummonPermit(state, pid, cardId)
+    if (permit) noteCoverage(permit.effect, permit.kind)
     // 《継召》：除外は召喚するカードを取り出す前に、インデックスの大きい順に抜く
     const exSymbols = exReductionSymbolsOf(state, pid, card, trashIndex, opts.exReductionTrashIndices)
     const symbols = typeof exSymbols === "string"? []: exSymbols

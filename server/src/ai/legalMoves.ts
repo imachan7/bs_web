@@ -595,7 +595,7 @@ function awakenMoves(state: GameState, pid: PlayerId): AiMove[] {
 
 // フラッシュタイミング（優先権を持っているとき）。パスは常に候補に入れる
 function flashMoves(state: GameState, pid: PlayerId): AiMove[] {
-    const moves = [...handMoves(state, pid), ...abilityMoves(state, pid), ...awakenMoves(state, pid)]
+    const moves = [...handMoves(state, pid), ...trashSummonMoves(state, pid), ...abilityMoves(state, pid), ...awakenMoves(state, pid)]
     if (validatePass(state, pid) === null) {
         moves.push({ action: { type: "pass" }, reason: "フラッシュをパス" })
     }
