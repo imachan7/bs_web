@@ -36,7 +36,7 @@ import { coreZoneChoiceId, coresToOpponentReserveGoToTrash, currentLevel, effect
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
 import { redirectReentryId, settleList, settleOne } from "../designation"
-import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, lastEmptiedSpiritsOf, lastVanishedOf, recordVanished } from "../record"
+import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, lastEmptiedSpiritsOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { kyokaBonus } from "../keywords/kyoka"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -304,9 +304,19 @@ function vanishPayFor(ctx: ActionCtx, resume0: RemoveCoresAction, pid: PlayerId,
     return "asked"
 }
 
-// 中断・再入の続きのアクション。ここまでに0個にした体数を持たせる（入口で記録をこの値から数え直す）
+// 中断・再入の続きのアクション。ここまでに0個にした体数と動いた個体を持たせる（入口で記録をこの値から数え直す）
 function continueWith(ctx: ActionCtx, action: RemoveCoresAction): RemoveCoresAction {
-    return { ...action, emptiedSoFar: lastEmptiedSpiritsOf(ctx.state), vanishedSoFar: lastVanishedOf(ctx.state) }
+    return {
+        ...action,
+        emptiedSoFar: lastEmptiedSpiritsOf(ctx.state),
+        vanishedSoFar: lastVanishedOf(ctx.state),
+        ...(action.recordMovedTargets === true ? { movedTargetsSoFar: lastTargetsOf(ctx.state) } : {}),
+    }
+}
+
+function noteMovedTarget(ctx: ActionCtx, instId: string): void {
+    const prev = lastTargetsOf(ctx.state)
+    if (!prev.includes(instId)) recordTargets(ctx.state, [...prev, instId])
 }
 
 // この効果でスピリットのコアが0個になったことを記録し、相手のスピリットなら「コアが0個になったとき」を起こす。
@@ -324,22 +334,23 @@ function noteEmptied(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, before: 
 
 // スピリット／ネクサス1体から amount 個取る（スピリットは保護・下限・維持コア割れを見る removeCores* を通す。
 // ネクサスは装甲・維持コアの概念が無いので直接動かす＝bothSidesCoreToVoid等と同じ扱い）
-function applyToIndividual(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, includeSoul = false, floorPayAnswer: boolean | undefined = undefined, vanishPayAnswer: number | undefined = undefined, byKagemushaEffect?: boolean): void {
+function applyToIndividual(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, includeSoul = false, floorPayAnswer: boolean | undefined = undefined, vanishPayAnswer: number | undefined = undefined, byKagemushaEffect?: boolean, recordMoved = false): void {
     const { state, owner, srcType } = ctx
     if (battlers(state.players[pid]).includes(inst)) {
         const before = inst.cores
-        applyToSpirit(ctx, pid, inst, amount, to, includeSoul, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
+        const taken = applyToSpirit(ctx, pid, inst, amount, to, includeSoul, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
         noteEmptied(ctx, pid, inst, before)
+        if (recordMoved && taken > 0) noteMovedTarget(ctx, inst.instanceId)
         return
     }
     takeFromNexus(ctx, pid, inst, amount, to, includeSoul)
 }
 
-function applyToSpirit(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, includeSoul = false, floorPayAnswer: boolean | undefined = undefined, vanishPayAnswer: number | undefined = undefined, byKagemushaEffect?: boolean): void {
+function applyToSpirit(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount: number, to: Dest, includeSoul = false, floorPayAnswer: boolean | undefined = undefined, vanishPayAnswer: number | undefined = undefined, byKagemushaEffect?: boolean): number {
     const { state, owner, srcType } = ctx
-    if (to === "void") removeCoresToVoid(state, pid, inst, amount, owner, srcType, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
-    else if (to === "trash") removeCoresToTrash(state, pid, inst, amount, owner, includeSoul, srcType, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, ctx.notifySoulCoreTrashed)
-    else if (to === "life") {
+    if (to === "void") return removeCoresToVoid(state, pid, inst, amount, owner, srcType, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
+    if (to === "trash") return removeCoresToTrash(state, pid, inst, amount, owner, includeSoul, srcType, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, ctx.notifySoulCoreTrashed)
+    if (to === "life") {
         // removeCores はリザーブへ置くところまで面倒を見るので、実際に取り除けたぶんだけリザーブからライフへ移す
         const taken = removeCores(state, pid, inst, amount, owner, srcType, undefined, true, floorPayAnswer, vanishPayAnswer, byKagemushaEffect)
         if (taken > 0) {
@@ -348,8 +359,9 @@ function applyToSpirit(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount
             state.players[pid].life += moved
             log(state, `${state.players[pid].name}は${getCard(inst.cardId).name}から取り除いたコア${moved}個をライフに置いた。`)
         }
+        return taken
     }
-    else removeCores(state, pid, inst, amount, owner, srcType, includeSoul, undefined, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, ctx.notifySoulCoreTrashed)
+    return removeCores(state, pid, inst, amount, owner, srcType, includeSoul, undefined, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, ctx.notifySoulCoreTrashed)
 }
 
 // side:"both" は removeCoresHandler が dispatchByTarget へ渡す前に own/opponent へ分解済みなので、
@@ -505,7 +517,7 @@ const resolveSelfTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         log(state, `${sourceName}のコア除去：${getCard(self.cardId).name}のコアは取り除けなかった。`)
         return
     }
-    applyToIndividual(ctx, owner, self, amount, to)
+    applyToIndividual(ctx, owner, self, amount, to, false, undefined, undefined, undefined, action.recordMovedTargets === true)
 }
 
 const resolveEventTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
@@ -531,7 +543,7 @@ const resolveEventTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => 
     if (vanishPay === "asked") return
     const soul = soulFor(ctx, action, found.pid, found.inst, to, amount)
     if (soul === "asked") return
-    applyToIndividual(ctx, found.pid, found.inst, amount, to, soul, floorPay === true, vanishPay)
+    applyToIndividual(ctx, found.pid, found.inst, amount, to, soul, floorPay === true, vanishPay, undefined, action.recordMovedTargets === true)
 }
 
 // ============ target: "all" ============
@@ -602,7 +614,7 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         const floorPay = floorPayFor(ctx, action, pid, inst, amount) === true
         const vanishPay = floorPay ? undefined : vanishPayFor(ctx, action, pid, inst, amount)
         if (vanishPay === "asked") return
-        applyToIndividual(ctx, pid, inst, amount, to, soulFor(ctx, action, pid, inst, to, amount) === true, floorPay, vanishPay, inst.instanceId === action.picked?.redirectedTo)
+        applyToIndividual(ctx, pid, inst, amount, to, soulFor(ctx, action, pid, inst, to, amount) === true, floorPay, vanishPay, inst.instanceId === action.picked?.redirectedTo, action.recordMovedTargets === true)
     }
 }
 
@@ -692,7 +704,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         if (vanishPay === "asked") return true
         const soul = soulFor(ctx, resume, pid, inst, to, amount)
         if (soul === "asked") return true
-        applyToIndividual(ctx, pid, inst, amount, to, soul, floorPay === true, vanishPay, inst.instanceId === action.picked?.redirectedTo)
+        applyToIndividual(ctx, pid, inst, amount, to, soul, floorPay === true, vanishPay, inst.instanceId === action.picked?.redirectedTo, action.recordMovedTargets === true)
         return false
     }
 
@@ -950,7 +962,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             pickAutoSource: (cands, h) => pickAutoSource(state, cands, h),
             continueWith: (a) => continueWith(ctx, a),
             takeFromZone: (pid, kind, amount, d, includeSoul) => takeFromZone(ctx, pid, kind, amount, d, includeSoul),
-            applyToIndividual: (pid, inst, amount, d, includeSoul, floorPay, vanishPay) => applyToIndividual(ctx, pid, inst, amount, d, includeSoul, floorPay, vanishPay),
+            applyToIndividual: (pid, inst, amount, d, includeSoul, floorPay, vanishPay) => applyToIndividual(ctx, pid, inst, amount, d, includeSoul, floorPay, vanishPay, undefined, action.recordMovedTargets === true),
             floorPayFor: (resume, pid, inst, amount) => floorPayFor(ctx, resume, pid, inst, amount),
             vanishPayFor: (resume, pid, inst, amount) => vanishPayFor(ctx, resume, pid, inst, amount),
             soulFor: (resume, pid, inst, d, amount) => soulFor(ctx, resume, pid, inst, d, amount),
@@ -1067,6 +1079,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         const soul = soulForRemoveSource(ctx, resumeAction, picked, to, 1)
         if (soul === "asked") return
         const taken = takeOneFromSource(ctx, picked, to, soul, floorPay === true, vanishPay, picked.inst?.instanceId === action.picked?.redirectedTo)
+        if (action.recordMovedTargets === true && taken > 0 && picked.kind === "spirit") noteMovedTarget(ctx, picked.inst!.instanceId)
         notePicked(picked, taken)
         const nextUsed = taken > 0 && picked.kind === "spirit" && !usedBodies.includes(picked.inst!.instanceId) ? [...usedBodies, picked.inst!.instanceId] : usedBodies
         step(left - (taken > 0 ? 1 : 0), taken > 0 ? excludeIds : [...excludeIds, sourceIdOf(picked)], nextUsed)
@@ -1088,6 +1101,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             const soul = soulForRemoveSource(ctx, action, chosen, to, 1)
             if (soul === "asked") return
             taken = takeOneFromSource(ctx, chosen, to, soul, floorPay === true, vanishPay, chosen.inst?.instanceId === action.picked?.redirectedTo)
+            if (action.recordMovedTargets === true && taken > 0 && chosen.kind === "spirit") noteMovedTarget(ctx, chosen.inst!.instanceId)
             notePicked(chosen, taken)
             if (taken > 0 && chosen.kind === "spirit" && !usedBodies.includes(chosen.inst!.instanceId)) usedBodies = [...usedBodies, chosen.inst!.instanceId]
         }
@@ -1213,6 +1227,7 @@ const removeCoresHandler: ActionHandler<"removeCores"> = (ctx, action0) => {
     }
     recordEmptiedSpirits(state, action.emptiedSoFar ?? 0)
     recordVanished(state, action.vanishedSoFar ?? [])
+    if (action.recordMovedTargets === true) recordTargets(state, action.movedTargetsSoFar ?? [])
     if (action.count === "any") {
         resolveAny(ctx, action)
         return

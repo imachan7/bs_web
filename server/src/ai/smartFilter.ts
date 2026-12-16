@@ -194,6 +194,7 @@ function evalSimpleCond(view: GameView, me: PlayerId, cond: unknown, meta?: Sour
     }
     if (c.turn === "opponent") return view.turnPlayer !== me
     if (c.turn === "own") return view.turnPlayer === me
+    if (c.ownTurn === true) return view.turnPlayer === me
     if (c.ownBurstSet === true) return view.players[me].burstSet
     if (c.count && typeof c.count === "object" && typeof c.count.ownColorSymbols === "string" && typeof c.atLeast === "number") {
         return countSymbols(view.players[me], [c.count.ownColorSymbols as Color]) >= c.atLeast

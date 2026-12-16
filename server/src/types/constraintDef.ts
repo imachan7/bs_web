@@ -42,3 +42,5 @@ export type ConstraintDef =
     //  2026-08-16 ユーザー確認）。疲労版と違い、既に疲労していても使える。「疲労させることで」は**任意**なので、interactiveTargets時は「疲労する／コアを置く」の選択を出す（自動時は疲労を選ぶ決定的簡略化）
     | { type: "canBlockWhileRested"; filter?: ResolvedTargetFilter } // 疲労状態でもブロックできる。filter があるときは、それに合うアタッカーに対してだけ（アタッカー不明なら不可）
     | { type: "blockersMustBeRested" } // アタッカー側に付けるブロックのルール変更（BS32-018-2。Q5392「ブロックのルールを変更する効果。重装甲：紫では防げず、ブロックした疲労状態のスピリットは回復する」）。相手のスピリットは回復状態ではブロックできず、疲労状態でブロックでき、ブロック成立時に回復する。判定は shared/rules/constraints.ts の cantBlockReason 1か所（指定アタックの指定可否もそこを通る。Q320）。アルティメットには効かない
+    | { type: "invertBattleWinner"; spiritsOnly?: true } // アタッカー側のバトル解決の逆転（BSC22-044-2。Q11739〜Q11741：超装甲では防げず、BP比べ時点で発生源と条件を見直す。spiritsOnly＝スピリットだけを破壊しアルティメットは破壊しない）
+
