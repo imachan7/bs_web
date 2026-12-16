@@ -252,7 +252,7 @@ function place(ctx: ActionCtx, action: WidePlaceCores, gathered: number): void {
         }
     } else if (action.to === "trash") player.trashCores += gathered
     else if (self && [...battlers(player), ...player.field.nexuses].includes(self)) {
-        placeCoresOnSpirit(state, self, gathered, owner)
+        placeCoresOnSpirit(state, self, gathered, owner, { from: "other", srcType: ctx.srcType, srcExtraTypes: ctx.srcExtraTypes })
         if (moveTrashSoulCore) {
             player.soulCore = { zone: "instance", instanceId: self.instanceId }
             self.soulCoreOn = true

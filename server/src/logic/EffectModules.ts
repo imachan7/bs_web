@@ -850,13 +850,21 @@ export function hasLifeDamageNegate(
     return false
 }
 
-// このスピリットに効果でコアが置かれるときの追加数（coreBonus）。コアを置く各アクション（coreCharge / voidCoreToSelf / voidCoreToOther）が参照する
-function coreBonusFor(inst: CardInstance): number {
+type PlaceCoresOnSpiritOpts = {
+    from?: string | undefined
+    srcType?: CardType | undefined
+    srcExtraTypes?: CardType[] | undefined
+}
+
+// このスピリットに効果でコアが置かれるときの追加数（coreBonus）。コアを置く各アクション（placeCores 等）が参照する
+function coreBonusFor(inst: CardInstance, opts?: PlaceCoresOnSpiritOpts): number {
     const level = currentLevel(inst).level
     let bonus = 0
     for (const e of getCard(inst.cardId).effects) {
         if (e.kind !== "coreBonus") continue
         if (!effectActiveAtLevel(e.levels, level)) continue
+        if (e.from !== undefined && opts?.from !== e.from) continue
+        if (e.sourceTypes !== undefined && !effectSourceTypeMatches(e.sourceTypes, opts?.srcType, opts?.srcExtraTypes)) continue
         noteCoverage(e, "coreBonus")
         bonus += e.amount
     }
@@ -956,9 +964,10 @@ export function placeCoresOnSpirit(
     inst: CardInstance,
     baseCount: number,
     ownerPid: PlayerId,
+    opts?: PlaceCoresOnSpiritOpts,
 ): void {
     // 「Lv2：コアが置かれるとき+1個」は置く前の Lv で見る（置いた結果 Lv2 になっても足さない。SD14-005）
-    const bonus = coreBonusFor(inst)
+    const bonus = baseCount > 0 ? coreBonusFor(inst, opts) : 0
     inst.cores += baseCount
     if (bonus > 0) {
         if (hasVoidCoreFromLife(state)) {

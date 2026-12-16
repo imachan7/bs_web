@@ -570,7 +570,7 @@ const nexusAsSpiritThisStepHandler: ActionHandler<"nexusAsSpiritThisStep"> = (ct
             richest.cores -= 1
             if (wouldDeplete(state, owner, richest)) destroySpirit(state, owner, richest.instanceId, "deplete")
         }
-        placeCoresOnSpirit(state, nexus, n, owner)
+        placeCoresOnSpirit(state, nexus, n, owner, { from: "field", srcType: ctx.srcType, srcExtraTypes: ctx.srcExtraTypes })
         log(state, `${sourceName}：フィールド/リザーブのコア${n}個を${getCard(nexus.cardId).name}に置いた。`)
     }
     const card = getCard(nexus.cardId)

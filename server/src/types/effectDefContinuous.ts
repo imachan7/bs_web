@@ -349,6 +349,8 @@ export type EffectDefContinuous =
           kind: "coreBonus" // ボイド由来
           levels: number[] | null
           amount: number
+          from?: "void" // 省略時は取り元を問わない（BS01-057 等）。"void" はボイドから置かれるときだけ（BSC22-057-2）
+          sourceTypes?: CardType[] // 省略時は発生源種別を問わない。指定時は effectSourceTypeMatches で判定
       }
     | {
           id: string
