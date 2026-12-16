@@ -314,9 +314,11 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
                 const ps = fieldPaid(state, pid, check)
                 return ps ? { paySources: ps } : null
             }
-            const push = (o: { paySources?: PaySource[]; paySoulCoreFromReserve?: true }, extra: Record<string, unknown>, reason: string, timing: "main" | "flash"): void => {
-                moves.push({ action: { type: "castMagic", handIndex, ...extra, ...(o.paySources ? { paySources: o.paySources } : {}), ...(o.paySoulCoreFromReserve ? { paySoulCoreFromReserve: true } : {}) } as GameAction, reason, tags: magicTags(cardId, timing), ...(o.paySources ? { added: true as const } : {}) })
+            const push = (o: { paySources?: PaySource[]; paySoulCoreFromReserve?: true; useSoulCoreOnly?: true }, extra: Record<string, unknown>, reason: string, timing: "main" | "flash"): void => {
+                moves.push({ action: { type: "castMagic", handIndex, ...extra, ...(o.paySources ? { paySources: o.paySources } : {}), ...(o.paySoulCoreFromReserve ? { paySoulCoreFromReserve: true } : {}), ...(o.useSoulCoreOnly ? { useSoulCoreOnly: true } : {}) } as GameAction, reason, tags: magicTags(cardId, timing), ...(o.paySources ? { added: true as const } : {}) })
             }
+            const soulOnlyCast = (target: string | undefined, timing?: "main" | "flash"): { useSoulCoreOnly: true } | null =>
+                validateCastMagic(state, pid, handIndex, target, undefined, undefined, undefined, undefined, true, timing) === null ? { useSoulCoreOnly: true } : null
             // requiresSoulCorePayment（BS31-101-2）：[ソウルコア]を含む支払い方でも試す
             const soulCast = (target: string | undefined, timing?: "main" | "flash"): { paySources?: PaySource[]; paySoulCoreFromReserve?: true } | null => {
                 if (!card.effects.some((e) => e.kind === "magic" && e.requiresSoulCorePayment === true)) return null
@@ -340,12 +342,12 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
                 }
                 return null
             }
-            const plain = cast((ps) => validateCastMagic(state, pid, handIndex, undefined, ps)) ?? soulCast(undefined)
+            const plain = cast((ps) => validateCastMagic(state, pid, handIndex, undefined, ps)) ?? soulCast(undefined) ?? soulOnlyCast(undefined)
             if (plain) {
                 push(plain, {}, `${card.name}を使用`, state.battle ? "flash" : "main")
                 // メインステップではフラッシュ効果も選べる（既定はメイン効果）
                 if (!state.battle && magicTimingChoosable(card)) {
-                    const flash = cast((ps) => validateCastMagic(state, pid, handIndex, undefined, ps, undefined, undefined, undefined, undefined, "flash")) ?? soulCast(undefined, "flash")
+                    const flash = cast((ps) => validateCastMagic(state, pid, handIndex, undefined, ps, undefined, undefined, undefined, undefined, "flash")) ?? soulCast(undefined, "flash") ?? soulOnlyCast(undefined, "flash")
                     if (flash) push(flash, { timing: "flash" }, `${card.name}のフラッシュ効果を使用`, "flash")
                 }
             } else {

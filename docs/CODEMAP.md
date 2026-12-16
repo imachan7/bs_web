@@ -59,6 +59,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `cantSummonByCostDenial`（fn）：cantSummonByCostForPid に掛かるか。掛かるなら理由、掛からなければ null。
 - `magicFreeUseSurcharge`（fn）：globalConstraint "opponentSummonCostIncrease"：発生源の持ち主の**相手**が、条件を満たす
 - `summonSurcharge`（fn）
+- `magicSurcharge`（fn）：マジック使用時の余分コスト（asSurcharge:true。ソウルコア1個でコスト全額を払うときも余分コストは別に払う）
+- `hasMagicSoulCoreOnlyGrant`（fn）：場の発生源から持ち主のマジック使用へ「自分の[ソウルコア]1個でコストすべてを支払える」を付与する（PX15-05）
+- `canCastMagicBySoulCoreOnly`（fn）：マジックを[ソウルコア]1個でコスト全額支払いできるか（カード自身の soulCoreOnlyCast または場の magicSoulCoreOnlyGrant）
 
 ## shared/coverage.ts
 

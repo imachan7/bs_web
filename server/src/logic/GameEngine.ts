@@ -1710,10 +1710,16 @@ export function finishBlockDeclaration(state: GameState, pid: PlayerId, instance
             log(state, `${state.players[pid].name}はブロックのため${getCard(declared.cardId).name}のコア${String(selfToll)}個をトラッシュに置いた。`)
         }
         if (!forced) paySelfCoreToVoidToll(state, pid, declared, "ブロック")
+        const moveReserveToTrash = (p: GameState["players"]["p1"], count: number): void => {
+            const soulMoves = soulCoreInReserve(p) && count > normalReserveOf(p)
+            if (soulMoves) moveSoulCore(p, { zone: "trash" })
+            const rest = count - (soulMoves ? 1 : 0)
+            p.reserve -= rest
+            p.trashCores += rest
+        }
         const reserveToll = forced ? 0 : blockReserveToTrashCount(state, opponentOf(pid), costAttacker)
         if (reserveToll > 0) {
-            state.players[pid].reserve -= reserveToll
-            state.players[pid].trashCores += reserveToll
+            moveReserveToTrash(state.players[pid], reserveToll)
             log(state, `${state.players[pid].name}はブロックのためリザーブのコア${reserveToll}個をトラッシュに置いた。`)
         }
         for (const c of costAttacker && !forced ? timedContentsOn(state, costAttacker) : []) {
@@ -1721,8 +1727,7 @@ export function finishBlockDeclaration(state: GameState, pid: PlayerId, instance
             const blockerPlayer = state.players[pid]
             if (c.cost === "destroyOwnSpirit") continue
             if (c.cost === "reserveCoreToTrash") {
-                blockerPlayer.reserve -= c.count
-                blockerPlayer.trashCores += c.count
+                moveReserveToTrash(blockerPlayer, c.count)
                 log(state, `${blockerPlayer.name}はブロックのためリザーブのコア${c.count}個をトラッシュに置いた。`)
                 continue
             }

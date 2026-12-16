@@ -5,7 +5,7 @@ import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter } f
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds } from "./paying"
 import { canAltSummonFromHand, flashHandSummonKind, isSoulSokuSummon, attackTollTotal, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonMinCores, timedContentsOn } from "../../../shared/rules"
-import { canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, ownFieldSymbolColors, selfMillDeckSpec, summonSurcharge } from "../../../shared/cost"
+import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, selfMillDeckSpec, summonSurcharge } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
 import { blockPayCost } from "../../../shared/block"
 import { magicTimingChoosable, magicUseTiming } from "../../../shared/magicTiming"
@@ -223,9 +223,9 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         soulOnlyDeclined !== true &&
         actAsMagic &&
         effectiveCost(view, view.you, card, false, undefined, true) > 0 &&
-        // [ソウルコア]はリザーブでも自分のスピリット/ネクサスの上でも使える（2026-10-06 ユーザー確認）
+        // [ソウルコア]はリザーブでも自分のスピリット/ネクサスの上でも使える（2026-10-06・2026-12-16 ユーザー確認）
         (view.players[view.you].soulCore?.zone === "reserve" || view.players[view.you].soulCore?.zone === "instance") &&
-        card.effects.some((e) => e.kind === "soulCoreOnlyCast" && ownFieldSymbolColors(v, v.you, e.symbolAs).has(e.color))
+        canCastMagicBySoulCoreOnly(v, v.you, card)
     ) {
         ui.targeting = null
         ui.awakenTarget = null

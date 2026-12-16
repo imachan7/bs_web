@@ -2,7 +2,7 @@
 import { handToggleTarget, markSelected } from "../handToggleChoice"
 import type { GameView } from "../../../server/src/type"
 import { CARD_TYPE_LABELS, COLOR_LABELS } from "../../../data/constants"
-import { cantSummonByCostDenial, effectiveCost, hasMagicRestriction, ownFieldSymbolColors, selfMillDeckSpec, summonSurcharge } from "../../../shared/cost"
+import { canCastMagicBySoulCoreOnly, cantSummonByCostDenial, effectiveCost, hasMagicRestriction, magicSurcharge, ownFieldSymbolColors, selfMillDeckSpec, summonSurcharge } from "../../../shared/cost"
 import { attachCardArt } from "../cardArt"
 import { ownHandKeyword, zoneSpiritEffectsDisabled, flashHandSummonKind, hasKeyword, burstSetCoresRequired, timedFlashLocked, timedMagicLocked, magicColorBanned, isFlashLockedFor, handCardBanned, onlyUsableDenial, magicUseWindowDenial, isMagicCard, magicEffectsOf } from "../../../shared/rules"
 import { handBurstEffectDenial } from "../../../shared/handBurstEffect"
@@ -142,7 +142,13 @@ export function handCardEl(
             !magicColorLocked &&
             !magicBattleLocked &&
             magicTimingValid
-        const magicUsable = magicStateOk && reserve >= magicCost
+        const soulCoreOnlyReady =
+            isMagic &&
+            canCastMagicBySoulCoreOnly(view, view.you, m) &&
+            (view.players[view.you].soulCore?.zone === "reserve" || view.players[view.you].soulCore?.zone === "instance")
+        const soulSurcharge = soulCoreOnlyReady ? magicSurcharge(view, view.you, m) : 0
+        const normalRes = reserve - (view.players[view.you].soulCore?.zone === "reserve" ? 1 : 0)
+        const magicUsable = magicStateOk && (reserve >= magicCost || (soulCoreOnlyReady && normalRes >= soulSurcharge))
         const magicUsableField = magicStateOk && !magicUsable && (reserve + fieldCores >= magicCost)
 
         const isUsableState = m.type === "magic" ? magicStateOk : (summonStateOk || magicStateOk)

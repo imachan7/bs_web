@@ -329,6 +329,12 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "magicSoulCoreOnlyGrant" // 発生源が場にありレベル有効の間、持ち主がマジックカードを使用するとき自分の[ソウルコア]1個（リザーブ／自フィールド）でコストすべてを支払える（余分コストは別。バーストの thenPay では読まない。PX15-05）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
           kind: "trashSummonGrant" // 発生源が場にある間、持ち主は自分のトラッシュにある pick に合うカードを、召喚コストを通常どおり支払って召喚できる（F8。BS31-088-2）。道そのものは GameAction "summonFromTrash"（logic/trashSummon.ts）で、ここは「どのカードを・いつ・どんな支払い条件で」の付与だけを持つ
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はこのステップかつturn条件のときのみ有効（BS31-088-2 は自分のメインステップ）
