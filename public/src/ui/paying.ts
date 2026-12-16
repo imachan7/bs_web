@@ -59,7 +59,8 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const fromHand = paying.fromTrash !== true && !(isMagicUse && paying.fromTegamoto === true)
     const isSoulSoku = !isMagicUse && !fromTrash && paying.forChoiceCardIndex === undefined && isSoulSokuSummon(view, view.you, cardId)
     const millDeckCount = !isMagicUse && !fromTrash && !isSoulSoku && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
-    const cost = paying.altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card) : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, fromTrash ? "trash" : undefined, undefined, isMagicUse, false, millDeckCount)
+    const costOrigin = fromTrash ? "trash" : paying.fromTegamoto === true ? "tegamoto" : undefined
+    const cost = paying.altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card) : payOff !== undefined ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols) : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, undefined, isMagicUse, false, millDeckCount)
     // 置くコア数。サーバー（placedCoresForSummon）と同じ計算。《真界放》マーカー付きで
     // [ソウルコア]を維持コアに使う選択ならwaiver配置（1コア）になる
     const maintain =

@@ -690,7 +690,7 @@ export function doSummon(
     const payOff = payOffInstanceId === undefined ? undefined : summonPayOffOptions(state, pid, cardId).find((o) => o.targetInstanceId === payOffInstanceId)
     const baseCost = Math.max(
         0,
-        (altSummonNexusInstanceIds !== undefined || isSoulSoku ? summonSurcharge(state, pid, card) : payOff !== undefined ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols) : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, undefined, undefined, undefined, false, actualMilled)) -
+        (altSummonNexusInstanceIds !== undefined || isSoulSoku ? summonSurcharge(state, pid, card) : payOff !== undefined ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols) : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, undefined, undefined, false, actualMilled)) -
             shinsokuDiscount,
     )
     if (sokuFreeChoice === undefined && sokuFree && baseCost > 0 && state.interactiveTargets && player.reserve >= baseCost) {

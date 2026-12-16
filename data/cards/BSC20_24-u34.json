@@ -1,0 +1,390 @@
+[
+  {
+    "cardId": "BSC23-048",
+    "name": "夜想のトワイライトゴシックステージ",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のドローステップ』\nドローするかわりに、自分のフィールド/トラッシュにある【歌】を持つマジックカード1枚を手札に戻せる。\nLv2\n自分のフィールドにある【歌】を持つマジックカード1枚につき、【トワイライトゴシック】を持つ自分のスピリットすべてをBP+2000する。",
+    "effects": [
+      {
+        "id": "BSC23-048-e1",
+        "kind": "step",
+        "step": "draw",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "beforeStepAction": true,
+        "uniqueByName": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "fieldMagic",
+              "alsoFrom": "trash",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "magic",
+                "typeTag": "歌"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "skipDrawStep"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC23-048-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "team": "トワイライトゴシック"
+          },
+          "amountPer": 2000,
+          "counter": {
+            "ownFieldMagics": {
+              "typeTag": "歌"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-049",
+    "name": "溢れる奇跡",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "【タイプ：歌】\nメイン：\n自分はデッキから1枚ドローする。\nコストの支払いに[ソウルコア]を使用していたら、さらに、このターンの間、自分の手札/手元にある系統：「詩姫」を持つスピリットカードすべてのコストを-1する。\nその後、このカードを自分のフィールドに置ける。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-049-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "lendSelfThisTurn"
+              }
+            },
+            {
+              "type": "placeSelfOnField",
+              "ask": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC23-049-e2",
+        "kind": "costMod",
+        "levels": null,
+        "lentOnly": true,
+        "amount": -1,
+        "side": "own",
+        "cardType": "spirit",
+        "familyFilter": "詩姫",
+        "zones": [
+          "hand",
+          "tegamoto"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-050",
+    "name": "ネバーアゲイン もう一度",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "U",
+    "limited": false,
+    "effect": "【タイプ：歌】\nフラッシュ：\nこのターンの間、系統：「詩姫」を持つ自分のスピリット1体は疲労状態でブロックできる。\nコストの支払いに[ソウルコア]を使用していたら、さらに、このターンの間、自分のスピリット1体をBP+3000する。\nその後、このマジックカードを自分のフィールドに置くことができる。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-050-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "canBlockWhileRested"
+                }
+              ],
+              "duration": "turn",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "family": "詩姫"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 3000
+                  }
+                ],
+                "duration": "turn",
+                "side": "own",
+                "count": 1
+              }
+            },
+            {
+              "type": "placeSelfOnField",
+              "ask": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-051",
+    "name": "跪いて エブリワン",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C,U",
+    "limited": false,
+    "effect": "【タイプ：歌】\nフラッシュ：\nこのターンの間、自分のライフは、コスト4以上の相手のスピリットのアタックでは減らない。\nその後、このカードを自分のフィールドに置ける。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-051-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "lifeGuard",
+                    "from": "attack",
+                    "source": {
+                      "kinds": [
+                        "spirit"
+                      ],
+                      "cost": {
+                        "min": 4
+                      }
+                    },
+                    "byOpponentOnly": true,
+                    "max": 0
+                  }
+                }
+              ],
+              "duration": "turn",
+              "side": "own"
+            },
+            {
+              "type": "placeSelfOnField",
+              "ask": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-052",
+    "name": "戦乱魂歌",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【タイプ：歌】\n【Sバースト：自分のライフ減少後】\nボイドからコア1個を自分のライフに置き、相手のフィールドの【歌】を持つマジックカード1枚を破棄する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nこのターンの間、相手のスピリット/アルティメット1体をBP-10000する。\nこの効果でBP0になったスピリット/アルティメットを破壊する。\nその後、このカードを自分のフィールドに置ける。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-052-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "thenPay": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "life",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "fieldMagic",
+              "side": "opponent",
+              "count": 1,
+              "dest": "trash",
+              "pick": {
+                "cardType": "magic",
+                "typeTag": "歌"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC23-052-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 10000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "placeSelfOnField",
+              "ask": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

@@ -46,4 +46,5 @@ export type AuraCounter =
     | { opponentSpirits: TargetFilter } // 絞り込みに合う相手の個体数（filter.kinds でアルティメットも数えられる。EffectCounter の同名軸と同じ形。BSC22-135-1）
     | { ownNexusColor: Color } // 自分フィールドの指定色ネクサス数（EffectCounterの同名軸と同じ判定）
     | { ownKeyword: Keyword | Keyword[] } // 自分フィールドで指定キーワードを持つスピリット数（EffectCounterの同名軸と同じ判定）
+    | { ownFieldMagics: { typeTag?: string } } // 自分フィールドに残っているマジック（field.magics）で条件に合う枚数（BSC23-048-2）
     | { enemyCost: { max?: number; min?: number } }
