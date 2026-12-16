@@ -24,7 +24,7 @@ import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
 import { recordTargets } from "../record"
 import { placeCoresGather } from "./placeCoresGather"
-import { offerSeimeiReplace } from "../keywords/seimei"
+import { offerSeimeiReplace, seimeiCoreCountOverride } from "../keywords/seimei"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
 
@@ -524,6 +524,10 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             log(state, `${sourceName}：カウントが0のため発動しなかった。`)
             return
         }
+    }
+    if (action.to === "life" && action.from === "void" && self && getCard(self.cardId).type !== "ultimate" && spiritHasKeyword(state, owner, self, "seimei")) {
+        const override = seimeiCoreCountOverride(state, owner)
+        if (override !== null) perTarget = override
     }
     if (!Number.isFinite(perTarget) || perTarget <= 0) {
         log(state, `${sourceName}：置けるコアがなかった。`)

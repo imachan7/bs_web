@@ -2,7 +2,8 @@
 // いまは「〜する。**または**、〜する」の分岐だけが入っている。
 import { createSummoned } from "../summonInstance"
 import { pickEnemyCandidates, requestActivationConfirm, targetableNexuses, targetableSpirits } from "../targeting"
-import { canBeTargeted, isTrashWaiting } from "../../../../shared/rules/waiting"
+import { canBeTargeted, isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
+import { markNexusBounce } from "../returnMoveOrder"
 import { bounceDenial } from "../bounceGate"
 import { payMagicCostThenResolve } from "../magic/payThenResolve"
 import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
@@ -193,8 +194,9 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
         return
 }
 
-// return メンバーの simultaneous（BS25-X06・BSC22-090・BSC22-145）。
+// return メンバーの simultaneous（BS25-X06・BSC22-090・BSC22-145・BSC20-013）。
 // 書けるのは return{to:"deckBottom", leaveCount}（「残す体」を count 体選び、候補の残り全部をデッキの下へ）、
+// return{to:"deckBottom", nexus:"only", count}（相手のネクサスをデッキの下へ）、
 // return{to:"hand", count}（相手側・自分側、素のメンバーまたは if の then）、および endBattle。
 // 各メンバーの対象を順に選び（後のメンバーの候補は、前のメンバーで移動が決まったものを除く）、
 // 全部選び終えてから相手側だけ耐性・付け替えを通して、選び済みの対象をまとめてバウンス待機に入れ、endBattle があれば実行する。
@@ -203,6 +205,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
     const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
     type Member =
         | { kind: "leave"; count: number; filter?: TargetFilter }
+        | { kind: "nexusDeckBottom"; count: number }
         | { kind: "hand"; side: "opponent" | "own"; count: number; filter?: TargetFilter }
         | { kind: "endBattle" }
         | null
@@ -212,6 +215,9 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
         if (m.type === "endBattle") return { kind: "endBattle" }
         if (m.type === "return" && m.to === "deckBottom" && m.leaveCount === true) {
             return { kind: "leave", count: typeof m.count === "number" ? m.count : 1, ...(m.filter !== undefined ? { filter: m.filter } : {}) }
+        }
+        if (m.type === "return" && m.to === "deckBottom" && m.nexus === "only" && m.side === undefined && m.all !== true && m.anySide !== true && m.upTo !== true && typeof m.count === "number") {
+            return { kind: "nexusDeckBottom", count: m.count }
         }
         if (m.type === "return" && m.to === "hand" && (m.side === undefined || m.side === "own") && m.target === undefined && m.all !== true && typeof m.count === "number") {
             return { kind: "hand", side: m.side === "own" ? "own" : "opponent", count: m.count, ...(m.filter !== undefined ? { filter: m.filter } : {}) }
@@ -229,6 +235,9 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
     if (action.choosingMember !== undefined && action.chosenIds !== undefined) memberChosen[action.choosingMember] = [...action.chosenIds]
     const leaveMember = members.find((m): m is Extract<Member, { kind: "leave" }> => m !== null && m !== "unsupported" && m.kind === "leave")
     const candidatesFor = (m: Exclude<Member, null | { kind: "endBattle" }>): CardInstance[] => {
+        if (m.kind === "nexusDeckBottom") {
+            return targetableNexuses(state, opp, (n) => !isReturnWaiting(n))
+        }
         const resolvedFilter = m.filter === undefined ? undefined : normalizeFilter(ctx, { filter: m.filter })
         if (resolvedFilter === SELF_REQUIRED) return []
         if (m.kind === "hand" && m.side === "own") {
@@ -244,14 +253,16 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
     // メンバーを順に選ぶ。moved＝前のメンバーで移動が決まった対象（後のメンバーの候補から除く）
     const moved = new Set<string>()
     const deckBottomIds: string[] = []
+    const nexusDeckBottomIds: string[] = []
     const oppHandIds: string[] = []
     const ownHandIds: string[] = []
     for (let i = 0; i < members.length; i++) {
         const m = members[i]
         if (m === undefined || m === null || m === "unsupported" || m.kind === "endBattle") continue
         let chosen = memberChosen[i] ?? []
-        const rawPool = leavePool !== undefined && (m.kind === "leave" || m.side === "opponent") ? leavePool : candidatesFor(m)
-        if (m.kind === "leave" || m.side === "opponent") {
+        const isOppBattler = m.kind === "leave" || (m.kind === "hand" && m.side === "opponent")
+        const rawPool = leavePool !== undefined && isOppBattler ? leavePool : candidatesFor(m)
+        if (isOppBattler) {
             for (const s of rawPool) if (!oppPoolIds.includes(s.instanceId)) oppPoolIds.push(s.instanceId)
         }
         const candidates = rawPool.filter((s) => !moved.has(s.instanceId))
@@ -263,6 +274,11 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
                     if (chosen.includes(s.instanceId)) continue
                     moved.add(s.instanceId)
                     deckBottomIds.push(s.instanceId)
+                }
+            } else if (member.kind === "nexusDeckBottom") {
+                for (const id of chosen) {
+                    moved.add(id)
+                    nexusDeckBottomIds.push(id)
                 }
             } else {
                 const dest = member.side === "own" ? ownHandIds : oppHandIds
@@ -283,21 +299,26 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
             const prompt =
                 m.kind === "leave"
                     ? `${sourceName}：残す相手のスピリットを選んでください`
-                    : m.side === "own"
-                      ? `${sourceName}：手札に戻す自分のスピリットを選んでください`
-                      : `${sourceName}：手札に戻す相手のスピリットを選んでください`
+                    : m.kind === "nexusDeckBottom"
+                      ? `${sourceName}：デッキの下に戻す相手のネクサスを選んでください`
+                      : m.side === "own"
+                        ? `${sourceName}：手札に戻す自分のスピリットを選んでください`
+                        : `${sourceName}：手札に戻す相手のスピリットを選んでください`
+            const verb = m.kind === "leave" ? "残す" : m.kind === "nexusDeckBottom" ? "デッキの下に戻す" : "手札に戻す"
             const ids = pickTargets(ctx, { ...rest, ...(isCurrent ? { choosing: true as const } : {}), memberChosen, choosingMember: i, chosenIds: chosen }, {
                 candidates: candidates.map((s) => s.instanceId),
                 count: need,
                 upTo: false,
                 prompt,
-                verb: m.kind === "leave" ? "残す" : "手札に戻す",
+                verb,
             })
             if (ids === null) return
             chosen = ids
         } else if (m.kind === "leave") {
             // 非対話の決定的簡略化：残す体は実効BPが低い方（bounce.ts の leaveCount と同じ分け方）
             chosen = [...candidates].sort((a, b) => effectiveBp(state, opp, a) - effectiveBp(state, opp, b)).slice(0, need).map((s) => s.instanceId)
+        } else if (m.kind === "nexusDeckBottom") {
+            chosen = candidates.slice(0, need).map((n) => n.instanceId)
         } else {
             const targetPid = m.side === "own" ? owner : opp
             chosen = [...candidates].sort((a, b) => effectiveBp(state, targetPid, b) - effectiveBp(state, targetPid, a)).slice(0, need).map((s) => s.instanceId)
@@ -315,7 +336,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
         endBattleNow(state)
     }
     const oppIds = [...deckBottomIds, ...oppHandIds]
-    if (oppIds.length + ownHandIds.length === 0) {
+    if (oppIds.length + ownHandIds.length + nexusDeckBottomIds.length === 0) {
         if (hasReturnMember) log(state, `${sourceName}：戻す対象がいなかった。`)
         recordMoved(state, [])
         finishEndBattle()
@@ -344,12 +365,16 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
         const found = findSpiritAny(state, id)
         if (found && passedSet.has(id) && markBounce(state, found.pid, found.inst, "deckBottom", sourceName)) movedCards.push(found.inst.cardId)
     }
+    for (const id of nexusDeckBottomIds) {
+        const nexus = state.players[opp].field.nexuses.find((n) => n.instanceId === id)
+        if (nexus && markNexusBounce(state, opp, nexus, "deckBottom")) movedCards.push(nexus.cardId)
+    }
     for (const id of [...oppHandIds, ...ownHandIds]) {
         const found = findSpiritAny(state, id)
         if (found && passedSet.has(id) && markBounce(state, found.pid, found.inst, "hand", sourceName)) movedCards.push(found.inst.cardId)
     }
     // デッキの下へ戻す順番は場の並び順（残す体の選び順からは決まらない）
-    flushBounces(state, deckBottomIds.filter((id) => passedSet.has(id)))
+    flushBounces(state, [...deckBottomIds.filter((id) => passedSet.has(id)), ...nexusDeckBottomIds])
     recordMoved(state, movedCards)
     finishEndBattle()
 }
