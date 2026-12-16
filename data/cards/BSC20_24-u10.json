@@ -1,0 +1,651 @@
+[
+  {
+    "cardId": "BSC22-017",
+    "name": "ランスラプトル",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP2000以下の相手のスピリット1体を破壊する。\n召喚コストに[ソウルコア]を使用していたら、かわりに、BP10000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC22-017-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 10000
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 2000
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-018",
+    "name": "リザードマン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "爬獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手のアタックステップ』\nこのスピリットは、このスピリットよりBPが低い相手のスピリットをブロックできない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットに[ソウルコア]が置かれているとき、このスピリットのBP以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC22-018-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "cantBlockLowerBp"
+        }
+      },
+      {
+        "id": "BSC22-018-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": "selfBp"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-019",
+    "name": "ジュラシックル",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n召喚コストに[ソウルコア]を使用していたら、このターンの間、系統：「地竜」を持つ自分のスピリットすべてに赤のシンボル1つを追加する。\nLv1･Lv2『このスピリットのアタック時』\nこのスピリットをBP+6000する。",
+    "effects": [
+      {
+        "id": "BSC22-019-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "paidWithSoulCore": true
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "symbolAdd",
+                "color": "red",
+                "count": 1
+              }
+            ],
+            "duration": "turn",
+            "all": true,
+            "side": "own",
+            "filter": {
+              "family": "地竜"
+            }
+          }
+        }
+      },
+      {
+        "id": "BSC22-019-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 6000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-020",
+    "name": "翼刃竜スティラノドン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "翼竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "U",
+    "limited": false,
+    "effect": "Lv1･Lv2：フラッシュ【覚醒】\n自分のスピリットのコアを、好きなだけこのスピリットに置くことができる。\nLv2\nこのスピリットに[ソウルコア]が置かれている間、このスピリットをBP+10000する。",
+    "effects": [
+      {
+        "id": "BSC22-020-e1",
+        "kind": "keyword",
+        "keyword": "awaken",
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "BSC22-020-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 10000,
+          "condition": {
+            "selfHasSoulCore": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-021",
+    "name": "焔竜魔人マ・グー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "竜人",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 7,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「竜人」を持つ自分のスピリット1体につき、このスピリットをBP+5000する。\nLv2･Lv3『このスピリットのアタック時』\nBP10000以下の相手のスピリット1体を破壊する。\nこの効果でスピリットを破壊したとき、このスピリットの[ソウルコア]を、他のスピリットに置くことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BSC22-021-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amountPer": 5000,
+          "counter": {
+            "ownFamily": "竜人"
+          }
+        }
+      },
+      {
+        "id": "BSC22-021-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 10000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "pay",
+                "cost": {
+                  "type": "moveSoulCore",
+                  "from": "self",
+                  "to": "instance",
+                  "target": "one",
+                  "filter": {
+                    "kinds": [
+                      "spirit"
+                    ],
+                    "excludeSelf": true
+                  }
+                },
+                "then": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-022",
+    "name": "大鎌フール・ジョーカー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "道化"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv2『このスピリットのアタック時』\nBP3000以下のスピリット1体を破壊できる。\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、かわりに、BP13000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC22-022-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "selfHasSoulCore": true
+          },
+          "then": {
+            "type": "chooseActionMode",
+            "viableOnly": true,
+            "modes": [
+              {
+                "label": "BP3000以下のスピリット1体を破壊する",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "count": 1,
+                    "anySide": true,
+                    "filter": {
+                      "maxBp": 3000
+                    }
+                  }
+                ]
+              },
+              {
+                "label": "このスピリットの[ソウルコア]をトラッシュに置き、BP13000以下の相手のスピリット1体を破壊する",
+                "actions": [
+                  {
+                    "type": "pay",
+                    "costOnly": true,
+                    "cost": {
+                      "type": "moveSoulCore",
+                      "from": "self",
+                      "to": "trash"
+                    },
+                    "then": {
+                      "type": "destroy",
+                      "count": 1,
+                      "filter": {
+                        "maxBp": 13000
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "anySide": true,
+            "filter": {
+              "maxBp": 3000
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-023",
+    "name": "原始鳥フェニキオス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "空牙"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP6000以下の相手のスピリットすべてを破壊する。\nこの効果でスピリットを破壊したとき、ボイドからコア2個を自分のリザーブに置く。\nLv2『このスピリットのバトル時』\nボイドからコア1個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BSC22-023-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "all": true,
+              "filter": {
+                "maxBp": 6000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "reserve",
+                "count": 2
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC22-023-e2",
+        "kind": "triggered",
+        "trigger": "onBattleStart",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-024",
+    "name": "晶輝龍ディアマット",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "巨獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nソウルコアが置かれていない相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BSC22-024-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "hasSoulCore": false
+          }
+        }
+      }
+    ]
+  }
+]
