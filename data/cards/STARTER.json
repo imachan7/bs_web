@@ -1629,9 +1629,7 @@
         "bp": 3000
       }
     ],
-    "symbol": [
-      "red"
-    ],
+    "symbol": [],
     "flash": false,
     "rarity": "R",
     "limited": false,
