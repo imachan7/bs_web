@@ -1645,6 +1645,8 @@ const INTERNAL_ONLY_ACTIONS = new Map<string, string>([
     ["battleOpponentLeftCount", "perBattleOpponentLeft の battleWon が消滅/破壊待機の列で解決する形（battleOutcomeTriggers.ts が集める。BS34-X01-e4。カードデータには書かない）"],
     ["attackEndedZoneFreeSummonInternal", "アタック終了時の手札/トラッシュ無償召喚（BS34-XX02）が選択待ちと重なったときの再開フレーム（handFreeSummon.ts。カードデータには書かない）"],
     ["returnOpenedToDeckBottom", "openBothCompareCost が開いた2枚を、それぞれの持ち主のデッキの下へ戻す再開フレーム（logic/actions/revealAction.ts。BS29-081-1。カードデータには書かない）"],
+    ["openBothSummonStep", "openBothSummon で開いた2枚を相手・自分の順に無償召喚するか決める再開フレーム（logic/actions/openBothSummon.ts。P15-19-1。カードデータには書かない）"],
+    ["openBothSummonFinish", "openBothSummon で場に出た両者のスピリットの召喚時効果をまとめて解決する再開フレーム（logic/actions/openBothSummon.ts。P15-19-1。カードデータには書かない）"],
     ["resolveOwnVanishTriggers", "消滅で誘発した効果の列に「消滅したカード自身の『消滅時』ぜんぶ」を1グループとして入れるための再開フレーム（removal.ts。カードデータには書かない）"],
     ["bunshinSeparate", "重ねた分身を分離するバトル終了時の予約（keywords/bunshin.ts の bunshinStack が atBattleEnd に積む。カードデータには書かない）"],
     ["rensaActivated", "【連鎖】の[色]の節（if の then）の解決後に if ハンドラが積む（keywords/rensa.ts。027・033 の「【連鎖】が発揮したとき」用）"],

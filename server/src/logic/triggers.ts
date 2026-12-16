@@ -29,6 +29,7 @@ import { canFireWhileWaiting, destroyContextOf, isLeaveRelatedTrigger, waitingEv
 import type { KeywordInfo } from "../../../shared/rules"
 import type { Keyword } from "../types/keyword"
 import { entryActive } from "../../../shared/rules/effectStop"
+import { instStaticKidoColors, kidoActionColors } from "../../../shared/rules/keywordState"
 import { grantReaches } from "../../../shared/rules/lend"
 import { isCombinedAttackEntry } from "../../../shared/rules/effectHeading"
 import { isTriggerSuppressed, triggerStopped } from "../../../shared/rules/triggerSuppression"
@@ -849,6 +850,7 @@ function collectGrantedTriggerActions(
     const sources = fieldSources.includes(selfInstance) ? fieldSources : [...fieldSources, selfInstance]
     const actions: { action: EffectAction; grantId?: string }[] = []
     const grantedBodies = new Set<Keyword>()
+    const grantedKidoColors = new Set<string>()
     for (const source of sources) {
         const sourceLevel = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
@@ -896,7 +898,12 @@ function collectGrantedTriggerActions(
                 continue
             }
             const body = effect.granted.keywordBody
-            if (body !== undefined) {
+            if (body === "kido") {
+                const grantColors = kidoActionColors(effect.granted.action)
+                const held = instStaticKidoColors(state, owner, selfInstance)
+                if (grantColors.length > 0 && grantColors.every((c) => held.includes(c) || grantedKidoColors.has(c))) continue
+                for (const c of grantColors) grantedKidoColors.add(c)
+            } else if (body !== undefined) {
                 if (grantedBodies.has(body) || instHasStaticKeyword(selfInstance, body)) continue
                 grantedBodies.add(body)
             }

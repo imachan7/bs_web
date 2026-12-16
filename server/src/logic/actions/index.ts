@@ -35,6 +35,7 @@ import soulCoreEffects from "./soulCoreEffects"
 import removeCores from "./removeCores"
 import reveal from "./reveal"
 import revealAction from "./revealAction"
+import openBothSummon from "./openBothSummon"
 import destroyOwnBrave from "./destroyOwnBrave"
 import tegamoto from "./tegamoto"
 import tensho from "./tensho"
@@ -96,6 +97,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...removeCores,
     ...reveal,
     ...revealAction,
+    ...openBothSummon,
     ...destroyOwnBrave,
     ...tegamoto,
     ...tensho,

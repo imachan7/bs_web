@@ -107,7 +107,7 @@ export const KEYWORD_GRANT_FORMS = {
     awaken: "engine",
     superAwaken: "engine",
     clash: "engine",
-    kido: "labelOnly",
+    kido: "paired",
     soulDrive: "labelOnly",
     renjin: "labelOnly", // 実挙動は素持ちの triggered＋action:"renjin"
     shinRenjin: "labelOnly", // 実挙動は素持ちの triggered＋directAttack（maxTargets:2）と battleWon（perBattleOpponentLeft）
