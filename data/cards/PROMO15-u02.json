@@ -1,0 +1,740 @@
+[
+  {
+    "cardId": "P15-09",
+    "name": "夏とスイカとトリックスター",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "道化",
+      "導魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\n自分のトラッシュにあるマジックカード1枚を手札に戻す。\nこのスピリットに[ソウルコア]が置かれているとき、かわりに、自分のトラッシュにあるマジックカード2枚を手札に戻す。",
+    "effects": [
+      {
+        "id": "P15-09-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "selfHasSoulCore": true
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "count": 2,
+            "dest": "hand",
+            "pick": {
+              "cardType": "magic"
+            }
+          },
+          "else": {
+            "type": "moveCards",
+            "from": "trash",
+            "count": 1,
+            "dest": "hand",
+            "pick": {
+              "cardType": "magic"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-10",
+    "name": "裏・忍将軍シロハガネ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【Sバースト：相手による自分のスピリット消滅/破壊後】\n相手のスピリット/アルティメット1体を疲労させる。\n【起導】でこのバーストが発動していたら、さらに、バトルしていない自分のスピリット1体を回復させる。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "P15-10-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "simultaneous",
+              "actions": [
+                {
+                  "type": "exhaust",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                },
+                {
+                  "type": "if",
+                  "cond": {
+                    "burstActivatedVia": "kido"
+                  },
+                  "then": {
+                    "type": "refresh",
+                    "count": 1,
+                    "filter": {
+                      "notInBattle": true
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "P15-10-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-11",
+    "name": "白波明王",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "家臣",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 8,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "【Sバースト：相手の効果によって相手の手札が増えた後】\n相手の手札が4枚以上のとき、相手は、相手の手札を3枚になるように破棄する。\nこの効果発揮後、このスピリットカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットのコスト以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "P15-11-e1",
+        "kind": "burst",
+        "event": "opponentHandAdded",
+        "byOpponentEffectOnly": true,
+        "sBurst": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "opponentHand",
+            "atLeast": 4
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "discard",
+                "from": "hand",
+                "side": "opponent",
+                "downTo": 3
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "summon",
+                "from": "burst"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "P15-11-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxCostAsSelf": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-12",
+    "name": "ハロウィン・フーリン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "このスピリットカードは、マジックカードとしても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\n相手のスピリット/アルティメット2体を指定する。\n指定したスピリット/アルティメットのコアすべてを入れ替える。",
+    "effects": [
+      {
+        "id": "P15-12-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "P15-12-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "swapOpponentCores",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-13",
+    "name": "戦国龍ソウルドラゴン・勝",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "主君",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【連刃】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、相手は可能ならスピリット/アルティメット2体でブロックし、同時にバトルする。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+3000する。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "P15-13-e1",
+        "kind": "keyword",
+        "keyword": "renjin",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "P15-13-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "renjin"
+          }
+        }
+      },
+      {
+        "id": "P15-13-e3",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 3000
+        }
+      },
+      {
+        "id": "P15-13-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-14",
+    "name": "ジンライドラゴン・真",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "家臣",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nこのスピリットに[ソウルコア]が置かれている間、さらに、このスピリットは“【真・激突】相手は可能ならスピリット/アルティメットでブロックする”を得る。",
+    "effects": [
+      {
+        "id": "P15-14-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "P15-14-e2",
+        "kind": "mustBlockGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "selfOnly": true,
+        "includeUltimate": true,
+        "shinGekitotsu": true
+      }
+    ]
+  },
+  {
+    "cardId": "P15-15",
+    "name": "素顔のアンターク",
+    "type": "ultimate",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "極女王"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 11000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 5,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 6,
+        "cores": 6,
+        "bp": 24000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ3以下】\nLv3･Lv4･Lv5･Lv6\n系統：「調査員」を持つ自分のスピリットすべてをBP+5000する。\nLv4･Lv5･Lv6『このアルティメットのアタック時』\n【ソウルドライブ】このアルティメットの[ソウルコア]をゲームから除外すると、自分のデッキを上から20枚オープンできる。\nその中の系統：「調査員」を持つスピリットカードすべてを、コストを支払わずに好きなだけ召喚できる。\n召喚しない、または、残ったカードは破棄する。",
+    "summonConditionText": "自分のライフ3以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 3
+    },
+    "effects": [
+      {
+        "id": "P15-15-e1",
+        "kind": "aura",
+        "levels": [
+          3,
+          4,
+          5,
+          6
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "調査員"
+          },
+          "amount": 5000
+        }
+      },
+      {
+        "id": "P15-15-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "soulDrive",
+        "levels": [
+          4,
+          5,
+          6
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "removed"
+          },
+          "then": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 20
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "count": "all",
+                "upTo": true,
+                "dest": "summon",
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "調査員"
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "count": "all",
+                "dest": "trash"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P15-16",
+    "name": "豹刀鬼ガクウ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "家臣",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "P",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分の手札にある紫のスピリットカード/アルティメットカード1枚を破棄することで、疲労状態の相手のスピリット1体を破壊する。\nLv2『相手によるこのスピリットの破壊時』\n自分のトラッシュにある紫のスピリットカード/アルティメットカード1枚を手札に戻す。",
+    "effects": [
+      {
+        "id": "P15-16-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "trash",
+            "count": 1,
+            "pick": {
+              "cardType": [
+                "spirit",
+                "ultimate"
+              ],
+              "color": "purple"
+            }
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "rested": true
+            }
+          }
+        }
+      },
+      {
+        "id": "P15-16-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "cardType": [
+              "spirit",
+              "ultimate"
+            ],
+            "color": "purple"
+          }
+        }
+      }
+    ]
+  }
+]
