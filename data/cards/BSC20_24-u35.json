@@ -1,0 +1,381 @@
+[
+  {
+    "cardId": "BSC23-X01",
+    "name": "［輝き天女］レイ・オーバ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3\n【シャイニーハーツ】を持つ自分のスピリットすべては、ブレイヴ2つまでと合体できる。\nさらに、【オンステージ】で召喚されたとき、フィールドにある自分のブレイヴ2つまでと合体できる。\nLv2･Lv3『自分のアタックステップ』\n【シャイニーハーツ】を持つ自分のスピリットがアタックしたとき、そのスピリットのブレイヴ1つにつき、相手のスピリット1体をデッキの下に戻す。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-X01-e1",
+        "kind": "constraintGrant",
+        "levels": [1, 2, 3],
+        "target": "ownAll",
+        "filter": { "team": "シャイニーハーツ" },
+        "constraint": { "type": "combineLimit", "limit": 2 }
+      },
+      {
+        "id": "BSC23-X01-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [1, 2, 3],
+        "optional": true,
+        "selfMode": "source",
+        "summonedSpiritAsTarget": true,
+        "subjectFilter": { "team": "シャイニーハーツ", "summonedBy": "onstage", "excludeSelf": true },
+        "action": {
+          "type": "combineOwnBrave",
+          "hostTarget": "event",
+          "alsoCombinedBraves": true,
+          "count": 2,
+          "upTo": true
+        }
+      },
+      {
+        "id": "BSC23-X01-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "subjectSide": "own",
+        "subjectFilter": { "team": "シャイニーハーツ" },
+        "phase": "attack",
+        "turn": "own",
+        "levels": [2, 3],
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "countCounter": "selfBraveCount"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-X02",
+    "name": "リゼ・クロムウェル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 0,
+    "reduction": [],
+    "family": [
+      "詩姫",
+      "私服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『自分のアタックステップ』\nこのスピリットに[ソウルコア]が置かれている間、自分のスピリットが【オンステージ】するとき、そのスピリットを疲労させることで、【オンステージ】した自分のスピリット1体をデッキの下に戻したものとして扱う。\nLv3\n系統：「私服」を持つ自分のスピリットすべては、相手のスピリット/アルティメットの効果を受けない。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-X02-e1",
+        "kind": "globalConstraint",
+        "levels": [1, 2, 3],
+        "phase": "attack",
+        "turn": "own",
+        "condition": { "selfHasSoulCore": true },
+        "constraint": { "type": "onstageReturnSubstitute", "restTarget": "subject" }
+      },
+      {
+        "id": "BSC23-X02-e2",
+        "kind": "constraintGrant",
+        "levels": [3],
+        "target": "ownAll",
+        "filter": { "family": "私服", "kinds": ["spirit"] },
+        "constraint": { "type": "immuneToEffects", "from": "opponent", "against": ["spirit", "ultimate"] }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-X03",
+    "name": "［戦国の女神］ディアナ・フルール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「ディアナ・フルール」すべては、相手の効果で破壊されない。\nLv2･Lv3『このスピリットのアタック時』\n自分のフィールドにある【歌】を持つマジックカード2枚につき、相手のスピリット/アルティメット1体を破壊する。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-X03-e1",
+        "kind": "immunityGrant",
+        "keyword": "soloPart",
+        "levels": [1, 2, 3],
+        "target": "ownAll",
+        "nameIncludes": ["ディアナ・フルール"],
+        "against": "destroy",
+        "condition": { "selfHasSoulCore": true }
+      },
+      {
+        "id": "BSC23-X03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2, 3],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "countCounter": { "div": [{ "ownFieldMagics": { "typeTag": "歌" } }, 2] },
+          "filter": { "kinds": ["spirit", "ultimate"] }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-X04",
+    "name": "戦国姫 真姫奈",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "戦姫",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：百華繚乱】\n【Sバースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\n相手のスピリット/アルティメット1体の効果を無効にし、そのスピリット/アルティメットをデッキの下に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv3\n系統：「詩姫」/「戦姫」を持つ自分のスピリットすべてに黄シンボル1つを追加する。",
+    "team": [
+      "百華繚乱"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-X04-e1",
+        "kind": "burst",
+        "sBurst": true,
+        "event": "opponentSummonEffectResolved",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            { "type": "designate", "side": "opponent", "count": 1, "filter": { "kinds": ["spirit", "ultimate"] } },
+            { "type": "timedEffect", "content": [{ "type": "effectsDisabled" }], "duration": "turn", "target": "lastTargets" },
+            { "type": "return", "to": "deckBottom", "count": 1, "filter": { "lastTarget": true, "kinds": ["spirit", "ultimate"] } },
+            { "type": "settleDerived" },
+            { "type": "summon", "from": "burst" }
+          ]
+        }
+      },
+      {
+        "id": "BSC23-X04-e2",
+        "kind": "symbolAddGrant",
+        "levels": [3],
+        "target": "ownAll",
+        "filter": { "family": ["詩姫", "戦姫"] },
+        "color": "yellow",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BSC23-X05",
+    "name": "［戦国艶姫］ブラックスター",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：レジェンドール】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「詩姫」を持つ自分のスピリット1体につき、自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を手札に戻す。\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、さらに、自分の手札にある、系統：「詩姫」を持つスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "team": [
+      "レジェンドール"
+    ],
+    "effects": [
+      {
+        "id": "BSC23-X05-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2, 3],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1,
+          "countCounter": { "ownFamily": "詩姫" }
+        }
+      },
+      {
+        "id": "BSC23-X05-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2, 3],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            { "type": "return", "to": "hand", "count": 1 },
+            { "type": "settleDerived" },
+            {
+              "type": "pay",
+              "cost": { "type": "moveSoulCore", "from": "self", "to": "trash" },
+              "thenLevels": [2, 3],
+              "then": {
+                "type": "moveCards",
+                "from": "hand",
+                "dest": "summon",
+                "count": 1,
+                "pick": { "cardType": "spirit", "family": "詩姫" }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

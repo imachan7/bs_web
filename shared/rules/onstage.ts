@@ -23,9 +23,39 @@ export function attackInsteadDenial(board: Board, pid: PlayerId, inst: CardInsta
     return null
 }
 
-// 【オンステージ】の戻しを疲労で代えられる発生源（globalConstraint "onstageReturnSubstitute"。BSC18-039-1）。
-// 自分の、回復状態の、効いている発生源を1つ返す（複数あれば先に見つかったもの。疲労させるのは1つで足りる）。
-// Lv は entryActive、時間帯（自分のアタックステップ）はエントリの phase／turn をここで見る
+// 【オンステージ】の戻しを疲労で代えられる発生源（globalConstraint "onstageReturnSubstitute"。BSC18-039-1・BSC23-X02-2）。
+// 使える候補をすべて返す（発生源を疲労させる側とオンステージ主体を疲労させる側が両方あるときは両方返す）。
+// 同じ restTarget（かつ同じカード名）の重複は先頭の1つにまとめる。
+// Lv・condition（selfHasSoulCore など）は entryActive、時間帯はエントリの phase／turn をここで見る
+export function onstageSubstituteOptions(
+    board: Board,
+    pid: PlayerId,
+    host: CardInstance,
+): { source: CardInstance; restTarget: "self" | "subject" }[] {
+    const out: { source: CardInstance; restTarget: "self" | "subject" }[] = []
+    const seen = new Set<string>()
+    for (const inst of effectSources(board, pid)) {
+        const level = currentLevel(inst).level
+        for (const effect of card(inst.cardId).effects) {
+            if (effect.kind !== "globalConstraint") continue
+            if (effect.constraint.type !== "onstageReturnSubstitute") continue
+            const restTarget = effect.constraint.restTarget ?? "self"
+            if (restTarget === "self" && inst.isRested) continue
+            if (restTarget === "subject" && host.isRested) continue
+            if (!entryActive(board, pid, inst, effect, level)) continue
+            // globalConstraint の phase／turn は entryActive が見ないので読み側で見る（lifeGuard と同じ）
+            if (effect.phase !== undefined && board.phase !== effect.phase) continue
+            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (pid === board.turnPlayer)) continue
+            noteCoverage(effect, "globalConstraint")
+            const key = restTarget === "subject" ? "subject" : `self:${card(inst.cardId).type}:${card(inst.cardId).name}`
+            if (seen.has(key)) continue
+            seen.add(key)
+            out.push({ source: inst, restTarget })
+        }
+    }
+    return out
+}
+
 export function onstageSubstituteSource(board: Board, pid: PlayerId): CardInstance | undefined {
     for (const inst of effectSources(board, pid)) {
         if (inst.isRested) continue
@@ -33,8 +63,8 @@ export function onstageSubstituteSource(board: Board, pid: PlayerId): CardInstan
         for (const effect of card(inst.cardId).effects) {
             if (effect.kind !== "globalConstraint") continue
             if (effect.constraint.type !== "onstageReturnSubstitute") continue
+            if ((effect.constraint.restTarget ?? "self") !== "self") continue
             if (!entryActive(board, pid, inst, effect, level)) continue
-            // globalConstraint の phase／turn は entryActive が見ないので読み側で見る（lifeGuard と同じ）
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (pid === board.turnPlayer)) continue
             noteCoverage(effect, "globalConstraint")

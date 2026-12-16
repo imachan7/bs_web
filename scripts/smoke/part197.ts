@@ -109,7 +109,9 @@ function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardR
     const kw = (Array.isArray(rawKw) ? rawKw[0] : rawKw) as string | undefined
     const costFilter = (sf["cost"] ?? entry["costFilter"]) as Record<string, unknown> | undefined
     const maxCost = costFilter?.["max"] as number | undefined
-    const minCost = costFilter?.["min"] as number | undefined
+    const actJson = JSON.stringify(entry["action"] ?? {})
+    // ブレイヴ合体（combineOwnBrave）や合体ブレイヴ数参照（selfBraveCount）は合体条件を満たすコストの主体を選ぶ
+    const minCost = (costFilter?.["min"] as number | undefined) ?? (actJson.includes('"type":"combineOwnBrave"') || actJson.includes('"selfBraveCount"') ? 4 : undefined)
     const inCosts = costFilter?.["in"] as number[] | undefined
     const wantTeam = sf["team"] as string | undefined
     // subjectFilter.kinds がスピリットを含まないときは、その種別の札を主体にする（BS30-023-1 はアルティメット限定）
@@ -173,6 +175,21 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // subjectFilter.summonedBy（【オンステージ】で召喚されたとき等）は主体の召喚経路に合わせる
             const wantSummonedBy = ((entry["subjectFilter"] ?? {}) as Record<string, unknown>)["summonedBy"] as string | undefined
             if (wantSummonedBy !== undefined) subject.summonedBy = wantSummonedBy
+            // combineOwnBrave（BSC23-X01-e2）は合体できる自分のブレイヴを場に置き、selfBraveCount（BSC23-X01-e3）は主体にブレイヴを合体させておく
+            const entryActJson = JSON.stringify(entry["action"] ?? {})
+            if (entryActJson.includes('"type":"combineOwnBrave"')) {
+                const braveCard = CARDS.find((c) => c.type === "brave" && (c.effects ?? []).length === 0 && (c.braveCondition?.minCost ?? 0) <= (subjectCard.cost ?? 0))
+                if (braveCard) put(s, "p1", braveCard, coresFor(braveCard, 1))
+            }
+            if (entryActJson.includes('"selfBraveCount"')) {
+                const braveCard = CARDS.find((c) => c.type === "brave" && (c.effects ?? []).length === 0 && (c.braveCondition?.minCost ?? 0) <= (subjectCard.cost ?? 0))
+                if (braveCard) {
+                    const brave = createInstance(braveCard.cardId, s.turn, 0)
+                    s.players[subjectPid].field.combinedBraves.push(brave)
+                    subject.braveRefs = [{ slot: "single", instanceId: brave.instanceId }]
+                    refreshLevelAsOverrides(s)
+                }
+            }
             // subjectFilter.hasSoulCore（ソウルコアが置かれている自分のスピリットが〜）は主体の上にソウルコアを置く
             if (((entry["subjectFilter"] ?? {}) as Record<string, unknown>)["hasSoulCore"] === true) {
                 enableSoulCore(s)
@@ -615,7 +632,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const causeInfo6 = millInfo ? { ...causeInfo5, ...millInfo } : causeInfo5
                 const causeInfo7 = firstSummonInfo ? { ...causeInfo6, ...firstSummonInfo } : causeInfo6
                 const byAnyEffectInfo = entry["byAnyEffectOnly"] === true ? { causePid: "p2" as const } : undefined
-                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}) }
+                const summonedTargetInfo = entry["summonedSpiritAsTarget"] === true ? { sourceInstanceId: fireSubject.inst.instanceId } : undefined
+                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(summonedTargetInfo ?? {}) }
                 if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                     const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }
