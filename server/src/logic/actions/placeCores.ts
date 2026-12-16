@@ -252,7 +252,11 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
         const taken = takeCapped(ctx, action, "field", 1)
         if (taken <= 0) break
         if (action.from === "life") lifeTaken += taken
-        placeCoresOnSpirit(state, t, taken, owner, { from: action.from, srcType: ctx.srcType, srcExtraTypes: ctx.srcExtraTypes })
+        const targetOwner =
+            state.players[owner].field.spirits.includes(t) || state.players[owner].field.ultimates.includes(t) || state.players[owner].field.nexuses.includes(t)
+                ? owner
+                : opponentOf(owner)
+        placeCoresOnSpirit(state, t, taken, targetOwner, { from: action.from, srcType: ctx.srcType, srcExtraTypes: ctx.srcExtraTypes, actorPid: owner })
         recordTargets(state, [t.instanceId])
         log(state, `${sourceName}：${action.from === "life" ? "ライフから" : action.from === "trash" ? "トラッシュから" : ""}コア${taken}個を${getCard(t.cardId).name}に置いた。`)
         if (!chosen.includes(t.instanceId)) chosen = [...chosen, t.instanceId]
@@ -577,7 +581,11 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         const fromLabel = (action.from === "self" || action.from === "destroyed") && self ? `${getCard(self.cardId).name}の` : FROM_LABEL[action.from]
         log(state, `${sourceName}：${fromLabel}コア${taken}個を${t ? `${getCard(t.cardId).name}に` : TO_LABEL[action.to]}置いた。`)
         if (t) {
-            placeCoresOnSpirit(state, t, taken, owner, { from: action.from, srcType: ctx.srcType, srcExtraTypes: ctx.srcExtraTypes })
+            const targetOwner =
+                state.players[owner].field.spirits.includes(t) || state.players[owner].field.ultimates.includes(t) || state.players[owner].field.nexuses.includes(t)
+                    ? owner
+                    : opponentOf(owner)
+            placeCoresOnSpirit(state, t, taken, targetOwner, { from: action.from, srcType: ctx.srcType, srcExtraTypes: ctx.srcExtraTypes, actorPid: owner })
             recordTargets(state, [t.instanceId])
         } else {
             switch (action.to) {

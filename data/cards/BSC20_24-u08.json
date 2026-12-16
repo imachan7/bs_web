@@ -1,0 +1,395 @@
+[
+  {
+    "cardId": "BSC22-001",
+    "name": "ゴラドン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 0,
+    "reduction": [],
+    "family": [
+      "爬獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BSC22-002",
+    "name": "ロクケラトプス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 1,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BSC22-003",
+    "name": "テラノセイバー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [],
+    "family": [
+      "空牙"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1『相手のアタックステップ』\nこのスピリットは、相手のスピリットをブロックできない。",
+    "effects": [
+      {
+        "id": "BSC22-003-e1",
+        "kind": "constraint",
+        "levels": [
+          1
+        ],
+        "constraint": {
+          "type": "cantBlock"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-004",
+    "name": "ドラグノ偵察兵",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nこのスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "BSC22-004-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 5000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-005",
+    "name": "アイバーン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "翼竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BSC22-006",
+    "name": "メラット",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のスタートステップ』\nこのスピリットのコア1個を自分のリザーブに置く。\nこの効果でこのスピリットが消滅したとき、BP12000以下の相手のスピリット/アルティメット1体を破壊する。\nLv1･Lv2\n自分の効果以外で、このスピリットにコアを置いたターンは、このスピリットはアタックできない。",
+    "effects": [
+      {
+        "id": "BSC22-006-e1",
+        "kind": "step",
+        "step": "start",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "own",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastEmptied": true
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "maxBp": 12000,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC22-006-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "cantAttack",
+          "ifCorePlacedByNonOwnEffectThisTurn": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-007",
+    "name": "ハンマドレイク",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 7,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のフィールドかトラッシュのコア1個をボイドに置く。",
+    "effects": [
+      {
+        "id": "BSC22-007-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "own",
+          "from": [
+            "field",
+            "trash"
+          ],
+          "to": "void",
+          "target": "spread",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC22-008",
+    "name": "メタルバーン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "機竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 8,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  }
+]

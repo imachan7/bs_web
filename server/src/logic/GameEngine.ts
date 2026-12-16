@@ -85,6 +85,7 @@ import {
     attachBrave,
     detachBraveVoluntary,
     checkExhaustOnCoreChange,
+    recordCorePlaced,
     consumeSummonHandDiscardPay,
     destroySpirit,
     effectiveBp,
@@ -1145,7 +1146,10 @@ function doCombineBrave(state: GameState, pid: PlayerId, braveInstanceId: string
     const moved = brave.cores
     attachBrave(state, pid, host, brave)
     // 効果以外でホストのコアが増えたので、相手の魔帝の寝所などで疲労する（ブレイヴQ&A Q7）
-    if (moved > 0) checkExhaustOnCoreChange(state, pid, host)
+    if (moved > 0) {
+        recordCorePlaced(state, host, false)
+        checkExhaustOnCoreChange(state, pid, host)
+    }
     log(state, `${player.name}は${getCard(brave.cardId).name}を${getCard(host.cardId).name}に合体させた。`)
     return null
 }
@@ -1212,6 +1216,8 @@ function doSwapSoulCore(
         state,
         `${player.name}は${getCard(from.cardId).name}の[ソウルコア]と${getCard(to.cardId).name}の通常コア1個を交換した。`,
     )
+    recordCorePlaced(state, from, false)
+    recordCorePlaced(state, to, false)
     checkExhaustOnCoreChange(state, pid, from)
     checkExhaustOnCoreChange(state, pid, to)
     fireSoulCorePlaced(state, pid, { zone: "instance", instanceId: to.instanceId }, { by: "manual" })
@@ -1240,7 +1246,10 @@ function doMoveCore(
             moveSoulCore(player, { zone: "instance", instanceId })
             log(state, `${player.name}はリザーブの[ソウルコア]を${getCard(inst.cardId).name}に置いた。`)
             // ソウルコアでも「コアを増やした」誘発は発火する（コアとして置かれたため）
-            if (spirit) checkExhaustOnCoreChange(state, pid, spirit)
+            if (spirit) {
+                recordCorePlaced(state, spirit, false)
+                checkExhaustOnCoreChange(state, pid, spirit)
+            }
             fireSoulCorePlaced(state, pid, { zone: "instance", instanceId: inst.instanceId }, { by: "manual" })
         } else {
             moveSoulCore(player, { zone: "reserve" })
@@ -1262,7 +1271,10 @@ function doMoveCore(
         player.reserve -= 1
         inst.cores += 1
         // コアを増やしたスピリットが疲労する効果はネクサスへのコア追加では発火させない
-        if (spirit) checkExhaustOnCoreChange(state, pid, spirit)
+        if (spirit) {
+            recordCorePlaced(state, spirit, false)
+            checkExhaustOnCoreChange(state, pid, spirit)
+        }
     } else {
         inst.cores -= 1
         player.reserve += 1

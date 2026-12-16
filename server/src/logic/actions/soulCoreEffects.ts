@@ -9,7 +9,7 @@ import type { CardInstance, EffectAction, GameState, PlayerId, ResolvedTargetFil
 import { findBattler, findNexus, getCard, log } from "../GameState"
 import { matchesTarget } from "../../../../shared/rules"
 import { requestChoice } from "../targeting"
-import { checkExhaustOnCoreChange } from "../state/exhaust"
+import { checkExhaustOnCoreChange, recordCorePlaced } from "../state/exhaust"
 import { moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { checkNexusDeplete, destroySpirit } from "../removal"
@@ -127,6 +127,7 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
     moveSoulCoreWithTrigger(state, owner, { zone: "instance", instanceId: chosen.instanceId }, cause)
     log(state, `${sourceName}：${getCard(chosen.cardId).name}に[ソウルコア]を置いた。`)
     // [ソウルコア]もコアとして置かれたため、コア増加の誘発（夢魔の寝所）を通す
+    recordCorePlaced(state, chosen, true)
     checkExhaustOnCoreChange(state, owner, chosen)
     afterLeave()
 }
