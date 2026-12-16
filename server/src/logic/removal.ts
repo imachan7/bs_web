@@ -356,7 +356,7 @@ function enterDestroyWaiting(
 
 // 破壊されたカード自身と、列に並ぶ「残る」・【不死】・手札からの召喚の項目
 function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExtraItem[] {
-    const { pid: ownerPid, inst, cause, context, options, byOpponentEffect, wasAttacker } = entry
+    const { pid: ownerPid, inst, cause, context, options, byBattle, bySpiritEffect, byOpponentEffect, sourceInstanceId, wasAttacker } = entry
     const player = state.players[ownerPid]
     const master = getCard(inst.cardId)
 
@@ -472,6 +472,10 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
             const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed")
             if (!effect || effect.kind !== "freeSummonFromHand") continue
             if (effect.byOpponent && !byOpponentEffect) continue
+            if (effect.byOpponentSpirit) {
+                const byOppSpiritBattle = byBattle && context?.sourcePid !== ownerPid && context?.battle?.byUltimate !== true && context?.battleOpponent !== undefined
+                if (!bySpiritEffect && !byOppSpiritBattle) continue
+            }
             // この kind の filter は色・コストなど静的な軸だけ。self 相対のBP軸はここでは解決しないので除外する
             if (effect.filter) {
                 const { maxBp: _maxBp, minBp: _minBp, exactBp: _exactBp, ...resolvedFilter } = effect.filter
@@ -480,11 +484,17 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
             if (!canPayFreeSummonSurcharge(state, ownerPid, getCard(cardId), summonMinCores(state, ownerPid, getCard(cardId)))) continue
             noteCoverage(effect, "freeSummonFromHand")
             const nth = (seen[cardId] = (seen[cardId] ?? 0) + 1)
+            const killerInstanceId = byBattle ? context?.battleOpponent?.instanceId : sourceInstanceId
             extraItems.push({
                 groupOnce: `handFreeSummon:${inst.waiting?.event ?? ""}:${ownerPid}:${cardId}:${nth}`, // 手札の1枚につき1回
                 key: `handFreeSummonOnDestroy:${ownerPid}:${cardId}`,
                 label: `${getCard(cardId).name}（手札からのコスト不払い召喚）`,
-                action: { type: "resolveHandFreeSummon", pid: ownerPid, cardId },
+                action: {
+                    type: "resolveHandFreeSummon",
+                    pid: ownerPid,
+                    cardId,
+                    ...(effect.then !== undefined ? { then: effect.then, ...(killerInstanceId !== undefined ? { thenTargetInstanceId: killerInstanceId } : {}) } : {}),
+                },
                 selfInstanceId: null,
                 actorPid: ownerPid,
                 requiresPendingDestructionOf: inst.instanceId,

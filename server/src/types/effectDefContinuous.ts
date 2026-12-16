@@ -80,7 +80,7 @@ export type EffectDefContinuous =
           id: string
           kind: "magicNegate" // カード自体は通常どおりトラッシュへ。「マジック使用時」誘発は発揮される
           levels: number[] | null
-          cost: { selfCoresToVoid: number } | { selfCoresToTrash: number } | { exhaustSelf: true } | { none: true } // exhaustSelf=発生源を疲労（回復状態でなければ使えない）。selfCoresToTrash=selfCoresToVoid と同じ判定・支払いで行き先が持ち主のトラッシュ（BS21-X04 Lv3）
+          cost: { selfCoresToVoid: number } | { selfCoresToTrash: number } | { exhaustSelf: true } | { none: true } | { moveSoulCore: { from: "self" | "ownSpirit"; to: "trash" } } // exhaustSelf=発生源を疲労（回復状態でなければ使えない）。selfCoresToTrash=selfCoresToVoid と同じ判定・支払いで行き先が持ち主のトラッシュ（BS21-X04 Lv3）。moveSoulCore=ソウルコアそのものをトラッシュへ置く（通常コア不可。from:"self"＝発生源上、"ownSpirit"＝自分のスピリット上）
           colors?: Color[]
           phase?: Phase
           turn?: "own" | "opponent"

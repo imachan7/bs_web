@@ -325,6 +325,10 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         // 勝敗の誘発を敗者の破壊待機の列で解決するので、敗者がまだ場にいる（#554）
         const matchesFilter = (s: CardInstance) =>
             s.instanceId !== excludedId && !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId)
+        if (action.eventTargetOnly && targetInstanceId === undefined) {
+            log(state, `${sourceName}の破壊効果：対象がいなかった。`)
+            return
+        }
         if (targetInstanceId !== undefined && !action.excludeTarget && !action.choosing && !action.picked) {
             // pendingChoice解決：選ばれた1体のみ破壊する。
             // 候補列挙（pickEnemyCandidates）では除外済みでも、この経路はここで改めて免疫を判定する
@@ -1534,7 +1538,7 @@ const resolveFushiSummonHandler: ActionHandler<"resolveFushiSummon"> = (ctx, act
 
 // 同じ列の手札の「〜が破壊されたときコストを支払わずに召喚できる」1枚分。手札からカードIDで引き直す
 const resolveHandFreeSummonHandler: ActionHandler<"resolveHandFreeSummon"> = (ctx, action) => {
-    resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.cost, action.then)
+    resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.cost, action.then, action.thenTargetInstanceId)
 }
 
 const attackEndedZoneFreeSummonInternalHandler: ActionHandler<"attackEndedZoneFreeSummonInternal"> = (ctx, action) => {

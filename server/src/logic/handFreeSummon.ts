@@ -287,7 +287,7 @@ function summonZoneCandidate(state: GameState, info: HandFreeSummonInfo): boolea
         summonFreeFromTrashIndex(state, info.pid, getCard(info.cardId).name, index)
     } else if (info.cost !== undefined) {
         // 有償版（コスト◯として召喚できる。BS30-X02-1）：支払いは summonFreeFromHandIndex の payCost 経路
-        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { payCost: true, costOverride: info.cost, ...(info.then !== undefined ? { then: info.then } : {}) })
+        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { payCost: true, costOverride: info.cost, ...(info.then !== undefined ? { then: info.then } : {}), ...(info.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: info.thenTargetInstanceId } : {}) })
     } else if (getCard(info.cardId).type === "brave" && state.interactiveTargets) {
         // ブレイヴは効果による召喚と同じ合体先の選択（選ばなければスピリット状態）。選択の解決は summon{from:"hand"} の combineHandIndex が受ける
         const hosts = braveCombineCandidates(state, info.pid, info.cardId)
@@ -304,9 +304,9 @@ function summonZoneCandidate(state: GameState, info: HandFreeSummonInfo): boolea
             })
             return true
         }
-        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, info.then !== undefined ? { then: info.then } : undefined)
+        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, info.then !== undefined ? { then: info.then, ...(info.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: info.thenTargetInstanceId } : {}) } : undefined)
     } else {
-        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, info.then !== undefined ? { then: info.then } : undefined)
+        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, info.then !== undefined ? { then: info.then, ...(info.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: info.thenTargetInstanceId } : {}) } : undefined)
     }
     if (state.pendingChoice) return true
     return zoneList.filter((id) => id === info.cardId).length < before
@@ -493,7 +493,7 @@ export function deckMillHandItems(state: GameState, pid: PlayerId, milledCardIds
 
 // 破壊で誘発した効果の列に並んだ「〜が破壊されたとき召喚できる」1枚分（有償版は cost つき。BS30-X02-1）。
 // 実対戦では確認を出し、非対話では自動で召喚する
-export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: string, cost?: number, then?: EffectAction): void {
+export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: string, cost?: number, then?: EffectAction, thenTargetInstanceId?: string): void {
     if (state.pendingChoice || state.winner) return
     const index = state.players[pid].hand.indexOf(cardId)
     if (index === -1) return
@@ -512,14 +512,14 @@ export function resolveHandFreeSummon(state: GameState, pid: PlayerId, cardId: s
             options: ["召喚する"],
             optional: true,
             confirm: true,
-            handFreeSummon: { pid, cardId, ...(cost !== undefined ? { cost } : {}), ...(then !== undefined ? { then } : {}) },
+            handFreeSummon: { pid, cardId, ...(cost !== undefined ? { cost } : {}), ...(then !== undefined ? { then } : {}), ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}) },
             action: { type: "noop" },
             selfInstanceId: null,
         })
         return
     }
-    if (cost !== undefined) summonFreeFromHandIndex(state, pid, card.name, index, undefined, { payCost: true, costOverride: cost, ...(then !== undefined ? { then } : {}) })
-    else summonFreeFromHandIndex(state, pid, card.name, index, undefined, then !== undefined ? { then } : undefined)
+    if (cost !== undefined) summonFreeFromHandIndex(state, pid, card.name, index, undefined, { payCost: true, costOverride: cost, ...(then !== undefined ? { then } : {}), ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}) })
+    else summonFreeFromHandIndex(state, pid, card.name, index, undefined, then !== undefined ? { then, ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}) } : undefined)
 }
 
 function matchesSoulCoreTrashedHandCard(state: GameState, holderPid: PlayerId, handCardId: string): Extract<EffectDef, { kind: "freeSummonFromHand" }> | null {

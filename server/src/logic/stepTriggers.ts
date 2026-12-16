@@ -395,7 +395,7 @@ export function fireStepTriggers(
     const restartsAtStart = state.gameRestartCount ?? 0
     resolveInOrder(state, firing, {
         // 集めたあとに場を離れた発生源は発火させない（先に解決した効果で破壊されうる）。ゲームが再開されたら残りはすべて飛ばす
-        skip: (e) => (state.gameRestartCount ?? 0) !== restartsAtStart ? true : e.kind === "atEndStep" ? false : e.kind === "trashReturn" || e.kind === "trashSummon" ? !state.players[e.pid].trashCards.includes(e.cardId) : e.kind === "handDrawBonus" ? !state.players[e.pid].hand.includes(e.cardId) : !isStillOnField(state, e.pid, e.inst.instanceId) || !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id }),
+        skip: (e) => (state.gameRestartCount ?? 0) !== restartsAtStart ? true : e.kind === "atEndStep" ? (e.selfInstanceId !== undefined && !isStillOnField(state, e.pid, e.selfInstanceId)) : e.kind === "trashReturn" || e.kind === "trashSummon" ? !state.players[e.pid].trashCards.includes(e.cardId) : e.kind === "handDrawBonus" ? !state.players[e.pid].hand.includes(e.cardId) : !isStillOnField(state, e.pid, e.inst.instanceId) || !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id }),
         resolve: (e) => withWaitingEvent(state, undefined, () => {
             if (e.kind === "trashReturn") {
                 resolveTrashReturn(state, e)
@@ -410,9 +410,11 @@ export function fireStepTriggers(
                 return
             }
             if (e.kind === "atEndStep") {
+                const targetInst = e.selfInstanceId !== undefined ? battlers(state.players[e.pid]).find((s) => s.instanceId === e.selfInstanceId) ?? null : null
+                if (e.selfInstanceId !== undefined && targetInst === null) return
                 log(state, `${state.players[e.pid].name}の${e.sourceCardId ? getCard(e.sourceCardId).name : "効果"}の効果が発動した。（エンドステップ）`)
                 emitReservedNotice(state, e.pid, e.sourceCardId, "エンドステップ")
-                resolveAction(state, e.pid, null, e.action, undefined, undefined, undefined, undefined, undefined, e.sourceCardId)
+                resolveAction(state, e.pid, targetInst, e.action, undefined, undefined, undefined, undefined, undefined, e.sourceCardId)
                 return
             }
             // 「ターンに1回」の消費を記録する（BS10-008：発火が確定した時点で記録し、再入で二重発火しない）
@@ -448,7 +450,7 @@ export function fireStepTriggers(
         }),
         frame: (e) => e.kind === "trashReturn" ? trashReturnFrame(state, e) : e.kind === "trashSummon" ? trashSummonFrame(state, e) : e.kind === "handDrawBonus" ? handDrawBonusFrame(state, e) : e.kind === "atEndStep" ? ({
             kind: "action" as const,
-            selfInstanceId: null,
+            selfInstanceId: e.selfInstanceId ?? null,
             action: e.action,
             actorPid: e.pid,
             waitingEvent: null,
@@ -487,7 +489,7 @@ type StepFiring =
     | { kind: "trashReturn"; pid: PlayerId; cardId: string }
     | { kind: "trashSummon"; pid: PlayerId; cardId: string }
     | { kind: "handDrawBonus"; pid: PlayerId; cardId: string }
-    | { kind: "atEndStep"; pid: PlayerId; action: EffectAction; sourceCardId?: string }
+    | { kind: "atEndStep"; pid: PlayerId; action: EffectAction; sourceCardId?: string; selfInstanceId?: string }
 type TrashReturn = Extract<StepFiring, { kind: "trashReturn" }>
 type TrashSummon = Extract<StepFiring, { kind: "trashSummon" }>
 type HandDrawBonus = Extract<StepFiring, { kind: "handDrawBonus" }>
@@ -499,7 +501,7 @@ function collectAtEndStepActions(state: GameState): StepFiring[] {
     const mine = records.filter((r) => r.atEndStep === true)
     if (mine.length === 0) return []
     state.turnEndActions = records.filter((r) => r.atEndStep !== true)
-    return mine.map((r) => ({ kind: "atEndStep" as const, pid: r.ownerPid, action: r.action, ...(r.sourceCardId !== undefined ? { sourceCardId: r.sourceCardId } : {}) }))
+    return mine.map((r) => ({ kind: "atEndStep" as const, pid: r.ownerPid, action: r.action, ...(r.sourceCardId !== undefined ? { sourceCardId: r.sourceCardId } : {}), ...(r.selfInstanceId !== undefined ? { selfInstanceId: r.selfInstanceId } : {}) }))
 }
 
 // ターンプレイヤーのトラッシュから、『自分のエンドステップ』に手札へ戻るカードを集める（kind:"trashReturnAtEndStep"）。
