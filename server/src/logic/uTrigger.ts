@@ -2,7 +2,7 @@
 // 段1 置く → 段2 判定 → 段3 窓 → 段4 ヒット効果 → 段5 派生。段1〜3 は同期。段4 以降の中断は sequence の再開スタックに乗る
 import type { ActionCtx } from "./actions/types"
 import type { CardInstance, EffectAction, EffectDef, FieldEvent, PlayerId, UTriggerProgress } from "../type"
-import { getCard, log, opponentOf, pushResumeFrames } from "./GameState"
+import { getCard, log, opponentOf, pushSameEffectContinuation } from "./GameState"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { uTriggerGuardedHandItems } from "./removal"
 import { resolveMilledFromDeck } from "./zones/mill"
@@ -394,7 +394,7 @@ function uTriggerPlacedPay(ctx: ActionCtx, action: UTriggerAction, progress: UTr
     if (milled.length > 0) {
         resolveMilledFromDeck(state, opp, milled, undefined, true)
         if (state.pendingChoice) {
-            pushResumeFrames(state, [{ kind: "action", selfInstanceId: self.instanceId, action: { ...action, progress: { ...next, stage: n >= 1 ? "window" : "after" } }, actorPid: ctx.owner }])
+            pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self.instanceId, action: { ...action, progress: { ...next, stage: n >= 1 ? "window" : "after" } }, actorPid: ctx.owner }])
             return
         }
     }

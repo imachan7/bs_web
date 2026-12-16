@@ -15,7 +15,7 @@ import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId, Target
 import { burstTenshoTargets, hasBurstTensho } from "../keywords/tensho"
 import { rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { fireRensaActivated, markRensa } from "../keywords/rensa"
-import { createInstance, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, resolveInOrder } from "../GameState"
+import { createInstance, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder } from "../GameState"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { attachBrave, countEffectCounter, destroyCombinedBraves, recordBp, recordTimed, findSpiritAny, fireNexusDeployed, fireSummonSequence, flushBounces, markBounce, placeBurst, requestChoice, resolveAction, resolveTensho, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
 import { destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
@@ -963,7 +963,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         const provisional = createInstance(cardId, state.turn, summonMinCores(state, owner, card))
         resolveTensho(state, owner, provisional, true, false, new Set(targets.map((t) => t.instanceId)))
         if (state.pendingChoice) {
-            pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: owner, action: { ...action, tenshoDone: true } }])
+            pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: null, actorPid: owner, action: { ...action, tenshoDone: true } }])
             return
         }
         action = { ...action, tenshoDone: true }

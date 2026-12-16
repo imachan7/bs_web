@@ -3,7 +3,7 @@
 import { entryActive } from "../../../../shared/rules/effectStop"
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
-import { getCard, log, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
+import { getCard, log, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
 import { fireSummonTrigger, fireTrigger, requestChoice, resolveAction } from "../EffectModules"
 import { summonedByBurst } from "../triggers"
 import { requestCardChoice, targetableSpirits } from "../targeting"
@@ -190,7 +190,7 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
             if (state.winner) return
             if (state.pendingChoice) {
                 const rest = ids.slice(i + 1)
-                if (rest.length > 0) pushResumeFrames(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: { ...action, instanceIds: rest } }])
+                if (rest.length > 0) pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: { ...action, instanceIds: rest } }])
                 return
             }
         }

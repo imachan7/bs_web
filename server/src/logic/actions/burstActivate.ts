@@ -1,6 +1,6 @@
 // バースト条件を無視したバースト発動（BS18-016 セット中 / BS18-X05 公開中 / BS25-006 手札）
 import type { ActionHandler, ActionRegistry } from "./types"
-import { getCard, log, pushResumeFrames, suspend } from "../GameState"
+import { getCard, log, pushResumeFrames, pushSameEffectContinuation, suspend } from "../GameState"
 import { requestActivationConfirm, requestCardChoice } from "../targeting"
 import { activateBurstCard, declareDiscardedBurst } from "../keywords/burst"
 import { withBurstColor } from "../fieldEventTriggers"
@@ -22,7 +22,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
         if (guard === null) return
         const boundThen = withBurstColor(action.then, getCard(activatedCardId).colors)
         if (state.pendingChoice) {
-            pushResumeFrames(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: boundThen, actorPid: owner, ...(guard !== undefined ? { requiresSourceAtLevels: guard } : {}) }])
+            pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, action: boundThen, actorPid: owner, ...(guard !== undefined ? { requiresSourceAtLevels: guard } : {}) }])
         } else if (guard === undefined || sourceAtLevels(state, guard)) {
             ctx.resolve(boundThen)
         }
