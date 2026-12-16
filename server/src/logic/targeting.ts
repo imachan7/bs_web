@@ -2,9 +2,8 @@
 import { canBeTargeted, isTrashWaiting } from "../../../shared/rules/waiting"
 import { isResisted, resolveAction } from "./EffectModules"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PendingChoice, PlayerId } from "../type"
-import { getCard, log, opponentOf, pushResumeFrames, suspend } from "./GameState"
+import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "./GameState"
 import { applyBothSidesRedirectToCandidates, bothSidesRedirectKeepPid } from "./triggers"
-import { currentRecordScope } from "./record"
 import { markPays, skipUnpayablePay } from "./actions/pay"
 import type { EffectAttempt } from "../../../shared/rules"
 import { battlers, boardResistanceAgainst, effectiveBp, fieldCandidates } from "../../../shared/rules"
@@ -222,12 +221,10 @@ export function tryInteractiveTargetChoice(
     )
     if (state.pendingChoice && chooser !== owner) state.pendingChoice.actorPid = owner
     if (remainingAction && state.pendingChoice) {
-        pushResumeFrames(state, [{
+        pushSameEffectContinuation(state, [{
             kind: "action",
             selfInstanceId: self ? self.instanceId : null,
             action: remainingAction,
-            // 続きは同じ効果の同じ記録枠で（枠が変わると lastMoved の記録が再開のたびに分断される）
-            recordScope: currentRecordScope(state),
             ...(chooser !== owner ? { actorPid: owner } : {}),
         }])
     }
@@ -253,7 +250,7 @@ export function tryInteractiveCardChoice(
     if (cardIndices.length < 2) return false
     requestCardChoice(state, pid, prompt, cardZone, cardIndices, false, firstAction, self)
     if (remainingAction && state.pendingChoice) {
-        pushResumeFrames(state, [{
+        pushSameEffectContinuation(state, [{
             kind: "action",
             selfInstanceId: self ? self.instanceId : null,
             action: remainingAction,

@@ -10,7 +10,7 @@ import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { refreshLevelAsOverrides } from "./state/continuous"
 import { settleRuleProcessing } from "./ruleProcessing"
 import type { CardData, CardInstance, EffectAction, EffectDefTrigger, GameState, PaySource, PlayerId } from "../type"
-import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
+import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend } from "./GameState"
 import { attachBrave } from "./brave"
 import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
 import { fireSummonTrigger, hasGrantedSummonTrigger, summonedByBurst } from "./triggers"
@@ -686,7 +686,8 @@ export function summonFreeFromHandIndex(
             sourceInstanceId: inst.instanceId,
         }
         if (state.pendingChoice) {
-            pushResumeFrames(state, [thenFrame, seqFrame])
+            pushSameEffectContinuation(state, [thenFrame])
+            pushResumeFrames(state, [seqFrame])
         } else {
             resolveAction(state, owner, inst, opts.then, undefined, card.colors, card.type, undefined, undefined, card.cardId, undefined, undefined, inst.instanceId)
             if (!state.winner) {

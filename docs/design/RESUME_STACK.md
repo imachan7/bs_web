@@ -392,6 +392,7 @@ if (inst.cores < instMinLevelCores(inst)) destroySpirit(state, ownerPid, inst.in
 2. 集めた順に解決する。**解決の直前に発生源がまだ場に居るか確かめる**
    （先に解決した効果で破壊されうる。仮想発生源は実体が無いので在否を見ない）
 3. **中断したら残りを `pushResumeFrames` で積む**
+   - 残りが**同じ効果の続き**（残りの回数・後段の手順）なら `pushSameEffectContinuation` で積む（記録の枠 recordScope を引き継ぐ。#1358・#1360）。別の効果・手順の残りは `pushResumeFrames` のまま新しい枠で解決する
 
 ```ts
 if (state.pendingChoice) {

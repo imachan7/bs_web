@@ -5,7 +5,7 @@
 import { createSummoned } from "../summonInstance"
 import type { ActionCtx } from "./types"
 import type { CardData, EffectAction, PlayerId } from "../../type"
-import { findSpirit, getCard, log, summonMinCores, pushResumeFrames, suspend } from "../GameState"
+import { findSpirit, getCard, log, summonMinCores, pushResumeFrames, pushSameEffectContinuation, suspend } from "../GameState"
 import { payAutoPlan, requestChoice } from "../EffectModules"
 import { placeSoulCoreOnSummoned } from "../soulCore"
 import { placeSummonedOnField } from "../summonPlacement"
@@ -33,7 +33,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
             if (!target) log(state, `【転召】${r.name}：対象がいなかった。`)
             else dumpAllCoresTensho(state, owner, target, r.dest)
             if (state.pendingChoice && k + 1 < rest.length) {
-                pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: owner, action: { ...action, tenshoRest: rest.slice(k + 1) } }])
+                pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: null, actorPid: owner, action: { ...action, tenshoRest: rest.slice(k + 1) } }])
                 return
             }
         }

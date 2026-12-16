@@ -780,6 +780,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `checkNoMutationAfterSuspend`（fn）：handleAction の出口から呼ぶ。中断中に盤面が変わっていたら記録する
 - `takeMutationAfterSuspend`（fn）：検査結果の取り出し（smoke のハーネスが集計に使う）
 - `pushResumeFrames`（fn）：中断した残りの処理を再開スタックへ積む。
+- `pushSameEffectContinuation`（fn）：同じ効果の続き（残りの回数・後段の手順）を積む入口。記録の枠（recordScope）を
 - `requestTrashReturn`（fn）：トラッシュのカードを「手札に戻せる」（任意）。持ち主に確認する（非対話なら戻す）。
 - `returnTrashCardToHand`（fn）：選択待ちをはさむ間にトラッシュから無くなっていたら何もしない
 - `resolveInOrder`（fn）：複数の効果／アクションを**順に解決する**共通形（docs/design/RESUME_STACK.md §9）。
